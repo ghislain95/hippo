@@ -337,6 +337,8 @@ Les écrans sont **maquettés et validés** avant d'être codés. Le gros travai
 
 ### E5-01 — Socle de l'appli · M
 
+✅ Terminé le 30 novembre 2026 par le change `app-foundation-share` ([archive](../openspec/changes/archive/2026-11-30-app-foundation-share/proposal.md)), avec E5-02. QA sur l'iPhone faite le 18 novembre 2026.
+
 ADR-0012, ADR-0017
 - Navigation (`expo-router`), client d'API généré, gestion du token et de l'URL du serveur injectés au build.
 - Thèmes clair et sombre suivant iOS, taille du texte respectant le réglage iOS.
@@ -344,6 +346,8 @@ ADR-0012, ADR-0017
 - Déplacé avec Ghislain le 13 novembre 2026 (change `app-foundation-share`) : la couleur d'accent par catégorie va en E5-03 (les catégories ne sont pas servies avant E4) ; le thème forcé clair ou sombre va en E5-08 (il demande l'écran Réglages).
 
 ### E5-02 — Extension de partage · M
+
+✅ Terminé le 30 novembre 2026 par le change `app-foundation-share` ([archive](../openspec/changes/archive/2026-11-30-app-foundation-share/proposal.md)), avec E5-01 — **QA iPhone différée** : la QA du 18 novembre 2026 est passée sauf deux photos partagées d'un coup (corrigé) ; les revérifications sur l'iPhone avec le nouveau build sont différées à une session de QA groupée, décision de Ghislain du 30 novembre 2026. La règle d'activation corrigée après la QA du 18 novembre (deux photos refusées) n'est vérifiée que sur le simulateur ; Instagram, Notes, Live Photo et la mémoire avec une très grosse image restent à vérifier sur l'iPhone. Précise RG-01 (forme d'un partage).
 
 RG-01 à RG-06, RG-10 · ADR-0014, ADR-0036
 - Partager un lien, un texte ou une image ouvre un mini formulaire : aperçu, note facultative, interrupteur Privé décoché, bouton Enregistrer.

@@ -299,6 +299,14 @@ Built with `make ipa` (the long xcodebuild output, with « error » lines of Exp
 - Q5, next morning: the batch logs (`images_without_copy`, `analysis follow-up` ended) to read on 2026-11-19.
 - Task 6.3: the `swift` job passed on the pull request with Xcode 26.6 (macOS 26 runner) in about 1 minute; the formatting of swift-format 26.6 matches the Mac's 27.1.
 
+## QA deferred (2026-11-30)
+
+The QA checklist was run on the iPhone on 2026-11-18 (QA results); its only deviation, Q9, is fixed by task 9.1a. **Decided by Ghislain on 2026-11-30**: the re-checks on the iPhone with the new build, listed above « To check again on the iPhone with the new build » (Q9, Q5 with a Live Photo, Q3, Q4, Q6, Q7, Q8, Q21), are deferred to a later grouped QA session, so that development goes on. The change is merged without them, on a green `ci-ok` and a clean review. Until then, the `NSPredicate` activation rule of the Q9 fix is checked on the simulator only (« As built (QA) »), and Instagram (Q4), Notes (Q7), Live Photos (Q5) and the memory risk of Q21 (Risks / Trade-offs) are unverified on the new build. A deviation found then is fixed in its own change.
+
+## As built (merge with main, 2026-11-30)
+
+The branch took `main`, then `npx expo install --fix` (expo-doctor « Check that packages match versions required by installed Expo SDK », docs/dev/workflow.md « Correctifs du SDK Expo »): `expo` ~58.0.25 → ~58.1.0, `expo-dev-client` ~58.0.20 → ~58.0.22, `expo-router` ~58.0.31 → ~58.0.33, `jest-expo` ~58.0.14 → ~58.0.16; no package added or removed, no major version.
+
 ## Risks / Trade-offs
 
 - [Memory of the extension, ~120 MB, with a 48 Mpx HEIC or a 20 MB PNG] → file reading, ImageIO thumbnail, upload from file (D5, D6); JPEG conversion of an odd format decodes the whole image (rare). Unverified until Q16.
