@@ -1,0 +1,239 @@
+# Spec Delta
+
+## Purpose
+
+Describes what the app pulls into its offline cache through `GET /api/sync`: a full sync of the user's live items, categories, content types and tags, then incremental syncs of what changed since a sync token, deletions as tombstones, page by page, and when a token or cursor is refused so that the app drops its cache and syncs everything again.
+
+Terms used below: **the user** is the authenticated user, **another user** a second user of the same database; a **row** is an item, a category, a content type or a tag; a **tombstone** is the `{id, deleted_at}` of a deleted row (a content type by its key); a **full sync** is a sync without `sync_token`, an **incremental sync** one with it; the **modification sequence** is the database-wide counter every write of a row advances (ADR-0035). Every scenario runs on a real SQLite database with every migration applied, in a temporary folder; deleted rows, renamed tags and content types, and the dates of tokens are written by test fixtures or set by a fake clock.
+
+## ADDED Requirements
+
+### Requirement: A full sync returns every live row of the user
+`GET /api/sync` without `sync_token` SHALL answer, across its pages, every live item, category and tag of the user, private items included, and every live content type, and no tombstone. Other users' items, categories and tags MUST NOT be answered (RG-11, RG-79, RG-90, RG-97, ADR-0018, ADR-0035).
+
+#### Scenario: A first sync returns every live row of the user
+- **GIVEN** a user with two items, their 24 starting categories, a tag, and the 7 starting content types
+- **WHEN** the user sends `GET /api/sync` with `limit=100`
+- **THEN** the answer is `200` with the two items, the 24 categories, the tag and the 7 content types, every `deleted` array empty, `next_cursor` null and a `sync_token`
+
+#### Scenario: A full sync carries no tombstone
+- **GIVEN** a user with a live item, a deleted item, a deleted category and a deleted tag
+- **WHEN** the user sends a full sync
+- **THEN** the live item is answered, none of the deleted rows is answered, and every `deleted` array is empty
+
+#### Scenario: A private item is synced
+- **GIVEN** a private item of the user
+- **WHEN** the user sends a full sync
+- **THEN** the item is answered with `is_private` true and its capture note
+
+#### Scenario: Another user's rows are never synced
+- **GIVEN** another user with an item, a private item, a proposed category and a tag
+- **WHEN** the user sends a full sync, then an incremental sync after the other user's rows changed again
+- **THEN** no answer holds an item, a category or a tag of the other user, nor their ids among the tombstones
+
+### Requirement: A synced item never carries its extracted content
+Every item a sync answers SHALL be the complete `Item` the detail answers: fiche, content type key, category id, tag ids in ascending order and assets; it MUST NOT carry `content_text` (RG-79, ADR-0018, ADR-0035).
+
+#### Scenario: A synced item carries its fiche and never its extracted content
+- **GIVEN** an analysed link of the user whose extracted content holds the word `zanzibar`, with a fiche, a category and two tags
+- **WHEN** the user sends a full sync
+- **THEN** the item is answered as `GET /api/items/{item_id}` answers it, with no `content_text` member, and no part of the body holds `zanzibar`
+
+#### Scenario: An item whose stored fiche is unreadable fails the sync
+- **GIVEN** an item of the user whose stored fiche does not decode into a fiche of a known template
+- **WHEN** the user sends a full sync
+- **THEN** the answer is `500` with a generic `detail`, and the log line names the item id and holds nothing of the fiche
+
+### Requirement: Content types are shared, their counts are the user's
+Every live content type SHALL be answered to every user, a proposed type's `proposal_reason` included, even when it was written for another user's item: the only data of another user a sync answers, accepted as a V1 limit. A content type's `item_count` SHALL count the user's live items only, private ones included (RG-57, RG-90, ADR-0022).
+
+#### Scenario: A type proposed for another user is synced with its reason
+- **GIVEN** a content type `wine` proposed by the analysis of another user's item, with a `proposal_reason`
+- **WHEN** the user sends a full sync
+- **THEN** the type `wine` is answered with `status` `proposed` and its `proposal_reason`, and `item_count` 0
+
+#### Scenario: A content type counts the user's items only
+- **GIVEN** the user with a public `recipe` item, a private `recipe` item and a deleted `recipe` item, and another user with three `recipe` items
+- **WHEN** the user sends a full sync
+- **THEN** the type `recipe` is answered with `item_count` 2
+
+### Requirement: Categories and tags carry their counts and colours
+A category's `item_count` SHALL count the user's live items in it and in its subcategories; a tag's `item_count` the user's live items carrying it. A category's `display_color` SHALL be its own colour, else its root's, else the default category colour (RG-51, RG-58, RG-59, ADR-0035).
+
+#### Scenario: A category counts the items of its subcategories
+- **GIVEN** a root category with one live item, its subcategory with two live items and one deleted item
+- **WHEN** the user sends a full sync
+- **THEN** the root is answered with `item_count` 3 and the subcategory with `item_count` 2
+
+#### Scenario: A tag counts the user's live items
+- **GIVEN** a tag carried by two live items and one deleted item of the user
+- **WHEN** the user sends a full sync
+- **THEN** the tag is answered with `item_count` 2
+
+#### Scenario: A subcategory inherits the colour of its root
+- **GIVEN** a root category with colour `#3A7D44`, a subcategory without colour and a subcategory with colour `#AA0000`
+- **WHEN** the user sends a full sync
+- **THEN** the first subcategory has `color` null and `display_color` `#3A7D44`, the second `display_color` `#AA0000`
+
+#### Scenario: A category without any colour takes the default colour
+- **GIVEN** a root category without colour and its subcategory without colour
+- **WHEN** the user sends a full sync
+- **THEN** both have `color` null and `display_color` the default category colour
+
+### Requirement: An incremental sync returns what changed since its token
+With `sync_token`, a sync SHALL answer every row of the user, and every content type, written since the sync that returned the token: live rows complete, deleted rows as tombstones `{id, deleted_at}` without any other member (a content type by its key). Nothing changed SHALL answer one empty last page with a new token (RG-79, RG-97, ADR-0035).
+
+#### Scenario: An incremental sync returns only what changed since the token
+- **GIVEN** a full sync done, then an item made private, a new item captured and a new tag created
+- **WHEN** the user sends a sync with the token of the full sync
+- **THEN** the answer holds the two items and the tag, and no other row
+
+#### Scenario: Nothing changed returns an empty page with a new token
+- **GIVEN** a full sync done, and nothing written since
+- **WHEN** the user sends a sync with its token
+- **THEN** the answer is `200` with every array empty, `next_cursor` null and a `sync_token`
+
+#### Scenario: Deleted rows come as tombstones without content
+- **GIVEN** a full sync done, then an item, a category and a tag of the user deleted, and a content type merged into another
+- **WHEN** the user sends a sync with the token of the full sync
+- **THEN** `deleted.items`, `deleted.categories` and `deleted.tags` hold the id and `deleted_at` of each row and no other member, `deleted.content_types` holds the key of the merged type and its `deleted_at`, and none of these rows is in the live arrays
+
+#### Scenario: A row written twice since the token comes once
+- **GIVEN** a full sync done, then an item made private and then public again
+- **WHEN** the user sends a sync with the token of the full sync
+- **THEN** the item is answered once, public
+
+### Requirement: Rows come page by page in modification order
+A sync SHALL answer its rows and tombstones in the order of the modification sequence across the four tables, at most `limit` of them per page (default 50, from 1 to 100, rows and tombstones of every table counted together). Only the last page, with `next_cursor` null, SHALL carry the `sync_token` (ADR-0035).
+
+#### Scenario: Rows come in modification order across tables
+- **GIVEN** a full sync done, then in this order: an item captured, a tag created, a category deleted, another item changed
+- **WHEN** the user sends a sync with the token and `limit=1`, following `next_cursor` until it is null
+- **THEN** the four pages hold, in this order, the first item, the tag, the category's tombstone and the second item
+
+#### Scenario: limit counts rows and tombstones of every table
+- **GIVEN** a full sync done, then two items captured, a tag created and a category deleted
+- **WHEN** the user sends a sync with the token and `limit=3`
+- **THEN** the first page holds three entries in total, across `items`, `tags` and `deleted`, and a `next_cursor`; the second page holds the fourth and `next_cursor` null
+
+#### Scenario: Only the last page carries the token
+- **GIVEN** a user whose full sync holds 60 rows (the 24 starting categories, the 7 content types and 29 items)
+- **WHEN** the user sends a full sync without `limit`, then follows `next_cursor`
+- **THEN** the first page holds 50 rows, a `next_cursor` and `sync_token` null; the second holds the rest, `next_cursor` null and a `sync_token`
+
+#### Scenario: A sync limit out of bounds is refused
+- **WHEN** the user sends a sync with `limit=0`, then with `limit=101`
+- **THEN** both answers are `400` with type `about:blank`
+
+### Requirement: A write during the pages of a sync comes in the next sync
+The first page of a sync SHALL fix the upper bound of the modification sequence for every page of that sync: a row written after the first page MUST NOT be answered by the following pages, and SHALL be answered by the next sync, so that no write is ever missed nor answered twice by one sync (RG-97, ADR-0035).
+
+#### Scenario: A write between two pages arrives at the next sync
+- **GIVEN** a user with three items, and a full sync with `limit=1` read up to the page that holds the first item
+- **WHEN** a new item is captured and the second item is made private, then the user follows `next_cursor` to the last page, then sends a sync with the token of that last page
+- **THEN** the items answered by the full sync are the first and the third only, and the next sync answers the new item and the second item, made private
+
+#### Scenario: A row deleted during the pages of a full sync comes as a tombstone next time
+- **GIVEN** a user with two items, and a full sync with `limit=1` read up to the page that holds the first item
+- **WHEN** the first item is deleted, then the user finishes the full sync, then sends a sync with its token
+- **THEN** the next sync holds the tombstone of the first item
+
+### Requirement: A token or cursor that no longer matches the database is refused with 410
+A `sync_token` or sync `cursor` whose bound was fixed more than 30 days ago, issued by another database epoch (another database, a restored backup), ahead of the database's modification sequence, or of an unknown format version MUST answer `410` with type `urn:hippo:problem:sync-expired`; the app then drops its cache and syncs everything (RG-97, RG-98, ADR-0035).
+
+#### Scenario: A token older than 30 days answers 410
+- **GIVEN** a token returned by a sync 31 days ago
+- **WHEN** the user sends a sync with it
+- **THEN** the answer is `410` with type `urn:hippo:problem:sync-expired`
+
+#### Scenario: A token younger than 30 days is accepted
+- **GIVEN** a token returned by a sync 29 days ago
+- **WHEN** the user sends a sync with it
+- **THEN** the answer is `200`
+
+#### Scenario: A token from another database answers 410
+- **GIVEN** a token returned by a sync of another database
+- **WHEN** the user sends a sync with it
+- **THEN** the answer is `410` with type `urn:hippo:problem:sync-expired`
+
+#### Scenario: A token ahead of the database answers 410
+- **GIVEN** a copy of the database made by hand with the service stopped, then an item written and a sync done on the database, then the copy put back in its place
+- **WHEN** the service starts on it and the user sends a sync with the token of that sync
+- **THEN** the answer is `410` with type `urn:hippo:problem:sync-expired`
+
+#### Scenario: A token of an unknown version answers 410
+- **GIVEN** a token in the format of a version the server does not know
+- **WHEN** the user sends a sync with it
+- **THEN** the answer is `410` with type `urn:hippo:problem:sync-expired`
+
+#### Scenario: A cursor older than 30 days answers 410
+- **GIVEN** a `next_cursor` of a sync whose first page was read 31 days ago
+- **WHEN** the user follows it
+- **THEN** the answer is `410` with type `urn:hippo:problem:sync-expired`
+
+#### Scenario: A cursor from another database answers 410
+- **GIVEN** a `next_cursor` of a sync of another database
+- **WHEN** the user follows it
+- **THEN** the answer is `410` with type `urn:hippo:problem:sync-expired`
+
+#### Scenario: A cursor ahead of the database answers 410
+- **GIVEN** a copy of the database made by hand with the service stopped, then an item written and the first page of a full sync read on the database, then the copy put back in its place
+- **WHEN** the service starts on it and the user follows the `next_cursor` of that first page
+- **THEN** the answer is `410` with type `urn:hippo:problem:sync-expired`
+
+#### Scenario: A cursor of an unknown version answers 410
+- **GIVEN** a sync cursor in the format of a version the server does not know
+- **WHEN** the user follows it
+- **THEN** the answer is `410` with type `urn:hippo:problem:sync-expired`
+
+#### Scenario: A token survives a restart of the service
+- **GIVEN** a token returned by a sync
+- **WHEN** the service restarts on the same database and the user sends a sync with the token
+- **THEN** the answer is `200`
+
+### Requirement: An unreadable token or cursor is refused with 400
+A `sync_token` or `cursor` that cannot be read, a list cursor, or a `cursor` sent with another `sync_token` than the request that issued it MUST answer `400` with type `about:blank` (ADR-0017, ADR-0035).
+
+#### Scenario: An unreadable token is refused
+- **WHEN** the user sends a sync with `sync_token=garbage`
+- **THEN** the answer is `400` with type `about:blank`
+
+#### Scenario: An unreadable sync cursor is refused
+- **WHEN** the user sends a sync with `cursor=garbage`
+- **THEN** the answer is `400` with type `about:blank`
+
+#### Scenario: A list cursor is refused by the sync
+- **GIVEN** a `next_cursor` returned by `GET /api/items`
+- **WHEN** the user sends it to `GET /api/sync`
+- **THEN** the answer is `400` with type `about:blank`
+
+#### Scenario: A cursor sent with another sync token is refused
+- **GIVEN** a `next_cursor` of an incremental sync started with a token `T1`, and another valid token `T2`
+- **WHEN** the user follows the cursor with `T2`, then without any `sync_token`
+- **THEN** both answers are `400` with type `about:blank`
+
+#### Scenario: A cursor of a full sync sent with a token is refused
+- **GIVEN** a `next_cursor` of a full sync, and a valid token
+- **WHEN** the user follows the cursor with that token
+- **THEN** the answer is `400` with type `about:blank`
+
+### Requirement: A token or cursor never reveals another user's rows
+A token or cursor carries no user: used by another user, it SHALL answer only that other user's rows, filtered as if they had issued it themselves, content types excepted (RG-90, ADR-0022).
+
+#### Scenario: A token used by another user returns only that user's rows
+- **GIVEN** the user's token, then an item written by the user and an item written by another user
+- **WHEN** the other user sends a sync with the user's token
+- **THEN** the answer holds the other user's item and no row of the user
+
+#### Scenario: A cursor used by another user returns only that user's rows
+- **GIVEN** a `next_cursor` of a full sync of the user, both users having items
+- **WHEN** the other user follows it
+- **THEN** every page answered holds only rows of the other user, and content types
+
+### Requirement: Neither the token nor the cursor is logged
+No log line SHALL hold a `sync_token`, a sync `cursor` nor any item content, on success, refusal or failure (ADR-0027, ADR-0035).
+
+#### Scenario: A sync logs neither its token nor its cursor
+- **GIVEN** an item titled « Tarte tatin », a token and a `next_cursor`
+- **WHEN** the user sends a sync with the token, then with the cursor, then with a token from another database
+- **THEN** the answers are `200`, `200` and `410`, and no log line holds the token, the cursor nor `Tarte tatin`

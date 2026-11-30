@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Hippo API
-  version: 0.2.0
+  version: 0.3.0
   summary: Personal second brain — capture, nightly analysis, reading.
   description: |
     Contract between the Hippo backend (Go, on the home NAS) and the Expo app and its share
@@ -63,7 +63,7 @@ info:
     | `category-not-empty` | 409 | Only an empty category can be deleted (backlog E4-07) |
     | `invalid-merge-target` | 400 | A category, type or tag cannot be merged into itself or into its own subcategory (backlog E4-07) |
     | `type-not-proposed` | 409 | Only a proposed content type can be merged into another one (RG-72) |
-    | `sync-expired` | 410 | The sync token is older than the 30-day retention of deletions: resync without a token (ADR-0035) |
+    | `sync-expired` | 410 | The sync token or cursor is no longer valid (older than 30 days, from another database or a restored backup): drop the cache and sync again without a token (ADR-0035) |
     | `not-implemented` | 501 | Declared in this contract, not implemented yet |
 servers:
   - url: http://127.0.0.1:8080
@@ -195,32 +195,69 @@ paths:
       operationId: listItems
       summary: List, filter and search items
       description: |
-        Items of the user, newest first, pinned items first within a category (RG-77). `q`
-        searches the title, fiche, capture note, annotations and tags, ignoring case and
-        accents (RG-95); every filter combines with the others and with `q` (RG-96).
-        `category` includes its subcategories.
+        Live items of the user, private ones included (RG-11), as `ItemSummary` entries; deleted
+        items and other users' items are never listed (RG-90). Every filter combines with the
+        others and with `q` (RG-96).
+
+        **Search** (`q`, RG-95): `q` is split on white space; each word must appear in the
+        title, fiche, capture note, annotations or tag names of the item, as a whole word or as
+        the start of a word (`kube` finds « Kubernetes », `bernetes` does not), ignoring case and
+        accents. The extracted content is not searched. `q` is plain text, never search syntax:
+        quotes, `*`, `-`, `+`, `:`, parentheses and the words `AND`, `OR`, `NOT`, `NEAR` are
+        ordinary characters; a word cut by punctuation (`spring-boot`, `title:citron`) matches its
+        parts in sequence. Words without any letter or digit are dropped; a `q` with no such word
+        answers an empty page with `next_cursor` null.
+
+        **Order**: without `q`, newest capture first (`created_at`, then `id`, both
+        descending); a duplicate capture keeps the item's first `created_at` (RG-04). With a
+        `category` filter and no `q`, pinned items come first, then the others, each group
+        newest first (RG-77). Without `category`, with `unsorted=true` (À trier is not a
+        category) or with `q`, pinned items are not put first. With `q`, by relevance, a match in
+        the title weighing more than elsewhere, then newest first, a `category` filter included.
+
+        **Filters**: `pinned=false` and `unsorted=false` filter nothing. An unknown, deleted or
+        another user's `type`, `category` or `tag` answers `200` with an empty page.
+        `unsorted=true` with `category` answers an empty page.
+
+        **Pages**: `next_cursor` is bound to the filters and `q` of the request that issued it
+        (not to `limit`, which may change between pages). Without `q`, an item captured or
+        deleted between two pages does not shift the next page. With `q`, pages follow each
+        other while the library does not change; they are not guaranteed stable when it changes
+        (an entry may repeat or be skipped).
+
+        `400` (`about:blank`): `limit` outside 1 to 100, an empty `q`, a `type` that is not a
+        content type key, a `status` or `read_status` outside its values, more than 20 distinct
+        `tag` values, a `cursor` that cannot be read, a sync cursor, or a cursor sent with other
+        filters or another `q` than the request that issued it.
       tags: [items]
       parameters:
         - name: q
           in: query
-          description: Full-text search terms.
+          description: >-
+            Full-text search: every word must match, as a whole word or the start of a word,
+            ignoring case and accents; plain text, never search syntax. Never logged.
           schema:
             type: string
             minLength: 1
         - name: type
           in: query
-          description: Content type key.
+          description: Content type key; an unknown or deleted key answers an empty page.
           schema:
             $ref: "#/components/schemas/ContentTypeKey"
         - name: category
           in: query
-          description: Category id; includes its subcategories.
+          description: >-
+            Category id; includes its subcategories. An unknown, deleted or another user's
+            category answers an empty page.
           schema:
             type: integer
             format: int64
         - name: tag
           in: query
-          description: Tag id; repeat the parameter to require several tags.
+          description: >-
+            Tag id; repeat the parameter to require several tags (every one required). A
+            repeated id counts once; at most 20 distinct ids. An unknown, deleted or another
+            user's tag answers an empty page.
           style: form
           explode: true
           schema:
@@ -239,12 +276,12 @@ paths:
             $ref: "#/components/schemas/ReadStatus"
         - name: pinned
           in: query
-          description: Only pinned items.
+          description: "`true`: only pinned items; `false` filters nothing."
           schema:
             type: boolean
         - name: unsorted
           in: query
-          description: Only items without a category (À trier).
+          description: "`true`: only items without a category (À trier, RG-13); `false` filters nothing."
           schema:
             type: boolean
         - $ref: "#/components/parameters/Cursor"
@@ -267,7 +304,11 @@ paths:
     get:
       operationId: getItem
       summary: Item detail
-      description: The item with its fiche and its images. An item of another user answers `404` (RG-90).
+      description: |
+        The live item of the user, private or not (RG-11), complete: fiche, content type key,
+        category id, tag ids in ascending order and images, the same body capture and `PATCH`
+        answer. Never its extracted content (`content_text`). An unknown, deleted, another
+        user's (RG-90) or malformed `item_id` answers `404` with `about:blank`, as `PATCH` does.
       tags: [items]
       responses:
         "200":
@@ -766,14 +807,41 @@ paths:
       operationId: syncChanges
       summary: Changes for the offline cache
       description: |
-        Without `sync_token`, everything; with it, what changed since (ADR-0018, ADR-0035).
-        Rows come in change order, page by page; only the last page (`next_cursor` null)
-        carries the new `sync_token`, to send next time. Items never carry `content_text`.
+        Fills and updates the offline cache of the app (ADR-0018, ADR-0035).
+
+        **Full sync** (no `sync_token`): every live item, category and tag of the user, private
+        items included (RG-11), and every live content type; no tombstone. At the last page the
+        app replaces its cache with what this sync answered. **Incremental sync** (with
+        `sync_token`): every row of the user, and every content type, written since the sync
+        that returned the token; live rows complete, deleted rows as tombstones `{id,
+        deleted_at}` without any other member (a content type by its key, RG-79). Nothing
+        changed answers one empty last page with a new token.
+
+        Items are the complete `Item` of `getItem`, never `content_text`. Content types are
+        shared by every user (ADR-0022): every one is answered, `proposal_reason` included,
+        with an `item_count` of the user's items only.
+
+        **Order and pages**: rows and tombstones come in the order of the modification sequence
+        across the four tables, at most `limit` entries per page, rows and tombstones of every
+        table counted together. The first page fixes the upper bound of the sequence for every
+        page of this sync: a row written after the first page is not answered by the following
+        pages and comes in the next sync. During the pages, a row may reference a row the app
+        has not received yet (an item in a category changed meanwhile): the app tolerates it
+        until the next sync. Only the last page (`next_cursor` null) carries the new
+        `sync_token`, to send next time. A `cursor` is sent with the same `sync_token` as the
+        request that issued it, or without any for a full sync.
+
+        `410 sync-expired`: a token or cursor whose bound was fixed more than 30 days ago,
+        issued by another database (another database, a restored backup), ahead of the
+        database, or of an unknown format version; the app drops its cache and syncs again
+        without a token (RG-98). `400 about:blank`: `limit` outside 1 to 100, a token or cursor
+        that cannot be read, a list cursor, or a cursor sent with another `sync_token` than the
+        request that issued it. Neither the token nor the cursor is ever logged.
       tags: [sync]
       parameters:
         - name: sync_token
           in: query
-          description: Token of the previous sync, as returned by its last page.
+          description: Token of the previous sync, as returned by its last page. Opaque. Never logged.
           schema:
             type: string
             minLength: 1
@@ -791,7 +859,7 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthorized"
         "410":
-          description: "`sync-expired`: drop the cache and sync again without a token."
+          description: "`sync-expired`: the token or cursor is older than 30 days, from another database or a restored backup, ahead of the database, or of an unknown format; drop the cache and sync again without a token."
           $ref: "#/components/responses/Problem"
 
   /api/export:
@@ -1208,6 +1276,9 @@ components:
             $ref: "#/components/schemas/ItemSummary"
         next_cursor:
           type: [string, "null"]
+          description: >-
+            Cursor of the next page, null on the last page. Bound to the filters and `q` of the
+            request that issued it: sent with other filters or another `q`, it answers `400`.
 
     CaptureRequest:
       type: object
@@ -1585,7 +1656,7 @@ components:
 
     SyncPage:
       type: object
-      description: One page of changes. The `item_count` of categories, content types and tags reflects the moment the row changed; the app recomputes the counts from its cache rather than relying on them after a delta sync.
+      description: One page of changes. The `item_count` of categories, content types and tags is computed when the page is read; the app recomputes the counts from its cache rather than relying on them after a delta sync.
       required: [items, categories, content_types, tags, deleted, next_cursor, sync_token]
       properties:
         items:

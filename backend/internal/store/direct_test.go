@@ -384,7 +384,7 @@ func TestReadingPositionOnReanalysis(t *testing.T) {
 			e.mustAnalyse(t, e.users[0], batchID, id, validTip(e.categoryID(t, e.users[0], "Dev")))
 			storetest.SetReading(t, e.path, e.users[0], id, "in_progress", 0.6)
 			storetest.SetPinned(t, e.path, e.users[0], id, true)
-			storetest.SetAnnotations(t, e.path, e.users[0], id, "An annotation")
+			storetest.SetAnnotations(t, e.path, e.users[0], id, new("An annotation"))
 			e.clock.Advance(time.Minute)
 
 			p.reanalyse(t, e, id)

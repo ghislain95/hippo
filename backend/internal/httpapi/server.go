@@ -12,6 +12,7 @@ import (
 
 	"github.com/ghislain95/hippo/backend/internal/assetfs"
 	"github.com/ghislain95/hippo/backend/internal/capture"
+	"github.com/ghislain95/hippo/backend/internal/library"
 	"github.com/ghislain95/hippo/backend/internal/store"
 )
 
@@ -41,6 +42,14 @@ type ItemEditor interface {
 	SetPrivate(ctx context.Context, userID, id string, private bool) (store.Item, error)
 }
 
+// Library reads the library of a user: the list, the search, the detail of an item and the
+// offline sync (internal/library).
+type Library interface {
+	List(ctx context.Context, userID string, req library.ListRequest) (library.ListPage, error)
+	Item(ctx context.Context, userID, id string) (store.Item, error)
+	Sync(ctx context.Context, userID string, req library.SyncRequest) (library.SyncResult, error)
+}
+
 // Analyses runs the immediate analysis and « Relancer » of the items of a user
 // (internal/analysis, *analysis.Pass): the handlers map its refusals to problems, no rule
 // lives here (analyze-and-retry design D1).
@@ -56,6 +65,7 @@ type Options struct {
 	Capture Capturer
 	Assets  AssetStore
 	Items   ItemEditor
+	Library Library
 	// Analyses is nil when no analysis is wired: analyze answers 503 analysis-unavailable.
 	Analyses   Analyses
 	AssetFiles *assetfs.Dir // the image files: uploads are written there, assets read from there
@@ -67,9 +77,8 @@ type Options struct {
 // /api/ requires a valid bearer token.
 func NewServer(opts Options) http.Handler {
 	handlers := &handlers{
-		store: opts.Store, capture: opts.Capture, assets: opts.Assets, items: opts.Items, analyses: opts.Analyses,
-		assetFiles: opts.AssetFiles,
-		logger:     opts.Logger, version: opts.Version,
+		store: opts.Store, capture: opts.Capture, assets: opts.Assets, items: opts.Items, library: opts.Library,
+		analyses: opts.Analyses, assetFiles: opts.AssetFiles, logger: opts.Logger, version: opts.Version,
 	}
 	strict := NewStrictHandlerWithOptions(handlers, nil, StrictHTTPServerOptions{
 		// A body the generated decoder cannot read: 413 over the JSON limit, 400 otherwise.
@@ -115,6 +124,7 @@ type handlers struct {
 	capture    Capturer
 	assets     AssetStore
 	items      ItemEditor
+	library    Library
 	analyses   Analyses
 	assetFiles *assetfs.Dir
 	logger     *slog.Logger

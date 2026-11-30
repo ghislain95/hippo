@@ -13,13 +13,14 @@ import (
 	"github.com/ghislain95/hippo/backend/internal/store/storetest"
 )
 
-// version7 seeds a version-7 base: the version-6 seed of E3-01, migrated to 00007, with a tag
-// attached to the extracted link, as E3-02 left it. It returns the seed and the path.
-func version7(t *testing.T) (store.Version6ForTest, string) {
+// version8 seeds a version-8 base: the version-6 seed of E3-01, migrated to 00008 (the search
+// index of read-api), with a tag attached to the extracted link. It returns the seed and the
+// path.
+func version8(t *testing.T) (store.Version6ForTest, string) {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "hippo.db")
 	seed := store.SeedVersion6ForTest(t, path)
-	storetest.CreateAtVersion(t, path, 7)
+	storetest.CreateAtVersion(t, path, 8)
 	db := rawDB(t, path)
 	if _, err := db.ExecContext(t.Context(),
 		`INSERT INTO tags (id, user_id, name, updated_at, change_seq) VALUES (1, ?, 'go', '2026-11-07T10:00:00.000Z', 100)`,
@@ -117,7 +118,7 @@ func TestMigrationAnalysisCalls(t *testing.T) {
 	ctx := context.Background()
 
 	t.Run("creates an empty analysis_calls table and changes no existing row", func(t *testing.T) {
-		seed, path := version7(t)
+		seed, path := version8(t)
 		before := dumpRows(t, rawDB(t, path))
 
 		db := store.MigrateOnlyForTest(t, path)
@@ -139,7 +140,7 @@ func TestMigrationAnalysisCalls(t *testing.T) {
 	})
 
 	t.Run("refuses a text in input_tokens", func(t *testing.T) {
-		seed, path := version7(t)
+		seed, path := version8(t)
 		db := store.MigrateOnlyForTest(t, path)
 
 		insert := func(inputTokens any) error {
@@ -159,7 +160,7 @@ func TestMigrationAnalysisCalls(t *testing.T) {
 	})
 
 	t.Run("creates the index on user and creation date", func(t *testing.T) {
-		_, path := version7(t)
+		_, path := version8(t)
 		db := store.MigrateOnlyForTest(t, path)
 
 		rows, err := db.QueryContext(ctx, `SELECT name FROM pragma_index_info('analysis_calls_user_created') ORDER BY seqno`)
@@ -185,17 +186,18 @@ func TestMigrationAnalysisCalls(t *testing.T) {
 
 	// Task 2.2: a binary older than the database (a rollback without restoring the backup)
 	// opens it. goose v3.29.0 lists no missing migration below the database's highest version
-	// and nothing above the binary's, so it applies nothing and does not fail.
+	// and nothing above the binary's, so it applies nothing and does not fail. 00009 is this
+	// change's migration (renumbered after read-api's 00008, task 7.1).
 	t.Run("an older binary opens a database ahead of its migrations without applying anything", func(t *testing.T) {
 		path := filepath.Join(t.TempDir(), "hippo.db")
-		storetest.CreateAtVersion(t, path, 8)
+		storetest.CreateAtVersion(t, path, 9)
 
-		applied, err := store.MigrateFirstForTest(t, path, 7)
+		applied, err := store.MigrateFirstForTest(t, path, 8)
 		if err != nil || len(applied) != 0 {
-			t.Errorf("Up with the first 7 migrations on a version-8 base = %v, %v; want nothing applied, no error", applied, err)
+			t.Errorf("Up with the first 8 migrations on a version-9 base = %v, %v; want nothing applied, no error", applied, err)
 		}
-		if got := storetest.MigrationVersion(t, path); got != 8 {
-			t.Errorf("version after the older binary = %d, want 8", got)
+		if got := storetest.MigrationVersion(t, path); got != 9 {
+			t.Errorf("version after the older binary = %d, want 9", got)
 		}
 	})
 }

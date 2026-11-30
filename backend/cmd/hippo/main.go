@@ -40,6 +40,7 @@ import (
 	"github.com/ghislain95/hippo/backend/internal/extraction"
 	"github.com/ghislain95/hippo/backend/internal/httpapi"
 	"github.com/ghislain95/hippo/backend/internal/imagecopy"
+	"github.com/ghislain95/hippo/backend/internal/library"
 	"github.com/ghislain95/hippo/backend/internal/schedule"
 	"github.com/ghislain95/hippo/backend/internal/store"
 )
@@ -242,6 +243,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdout 
 		Capture:    capture.NewService(st, worker, paris, logger),
 		Assets:     st,
 		Items:      st,
+		Library:    library.NewService(st, time.Now),
 		Analyses:   pass,
 		AssetFiles: assets,
 		Logger:     logger,

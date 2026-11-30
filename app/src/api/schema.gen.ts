@@ -33,10 +33,40 @@ export interface paths {
         };
         /**
          * List, filter and search items
-         * @description Items of the user, newest first, pinned items first within a category (RG-77). `q`
-         *     searches the title, fiche, capture note, annotations and tags, ignoring case and
-         *     accents (RG-95); every filter combines with the others and with `q` (RG-96).
-         *     `category` includes its subcategories.
+         * @description Live items of the user, private ones included (RG-11), as `ItemSummary` entries; deleted
+         *     items and other users' items are never listed (RG-90). Every filter combines with the
+         *     others and with `q` (RG-96).
+         *
+         *     **Search** (`q`, RG-95): `q` is split on white space; each word must appear in the
+         *     title, fiche, capture note, annotations or tag names of the item, as a whole word or as
+         *     the start of a word (`kube` finds « Kubernetes », `bernetes` does not), ignoring case and
+         *     accents. The extracted content is not searched. `q` is plain text, never search syntax:
+         *     quotes, `*`, `-`, `+`, `:`, parentheses and the words `AND`, `OR`, `NOT`, `NEAR` are
+         *     ordinary characters; a word cut by punctuation (`spring-boot`, `title:citron`) matches its
+         *     parts in sequence. Words without any letter or digit are dropped; a `q` with no such word
+         *     answers an empty page with `next_cursor` null.
+         *
+         *     **Order**: without `q`, newest capture first (`created_at`, then `id`, both
+         *     descending); a duplicate capture keeps the item's first `created_at` (RG-04). With a
+         *     `category` filter and no `q`, pinned items come first, then the others, each group
+         *     newest first (RG-77). Without `category`, with `unsorted=true` (À trier is not a
+         *     category) or with `q`, pinned items are not put first. With `q`, by relevance, a match in
+         *     the title weighing more than elsewhere, then newest first, a `category` filter included.
+         *
+         *     **Filters**: `pinned=false` and `unsorted=false` filter nothing. An unknown, deleted or
+         *     another user's `type`, `category` or `tag` answers `200` with an empty page.
+         *     `unsorted=true` with `category` answers an empty page.
+         *
+         *     **Pages**: `next_cursor` is bound to the filters and `q` of the request that issued it
+         *     (not to `limit`, which may change between pages). Without `q`, an item captured or
+         *     deleted between two pages does not shift the next page. With `q`, pages follow each
+         *     other while the library does not change; they are not guaranteed stable when it changes
+         *     (an entry may repeat or be skipped).
+         *
+         *     `400` (`about:blank`): `limit` outside 1 to 100, an empty `q`, a `type` that is not a
+         *     content type key, a `status` or `read_status` outside its values, more than 20 distinct
+         *     `tag` values, a `cursor` that cannot be read, a sync cursor, or a cursor sent with other
+         *     filters or another `q` than the request that issued it.
          */
         get: operations["listItems"];
         put?: never;
@@ -92,7 +122,10 @@ export interface paths {
         };
         /**
          * Item detail
-         * @description The item with its fiche and its images. An item of another user answers `404` (RG-90).
+         * @description The live item of the user, private or not (RG-11), complete: fiche, content type key,
+         *     category id, tag ids in ascending order and images, the same body capture and `PATCH`
+         *     answer. Never its extracted content (`content_text`). An unknown, deleted, another
+         *     user's (RG-90) or malformed `item_id` answers `404` with `about:blank`, as `PATCH` does.
          */
         get: operations["getItem"];
         put?: never;
@@ -469,9 +502,36 @@ export interface paths {
         };
         /**
          * Changes for the offline cache
-         * @description Without `sync_token`, everything; with it, what changed since (ADR-0018, ADR-0035).
-         *     Rows come in change order, page by page; only the last page (`next_cursor` null)
-         *     carries the new `sync_token`, to send next time. Items never carry `content_text`.
+         * @description Fills and updates the offline cache of the app (ADR-0018, ADR-0035).
+         *
+         *     **Full sync** (no `sync_token`): every live item, category and tag of the user, private
+         *     items included (RG-11), and every live content type; no tombstone. At the last page the
+         *     app replaces its cache with what this sync answered. **Incremental sync** (with
+         *     `sync_token`): every row of the user, and every content type, written since the sync
+         *     that returned the token; live rows complete, deleted rows as tombstones `{id,
+         *     deleted_at}` without any other member (a content type by its key, RG-79). Nothing
+         *     changed answers one empty last page with a new token.
+         *
+         *     Items are the complete `Item` of `getItem`, never `content_text`. Content types are
+         *     shared by every user (ADR-0022): every one is answered, `proposal_reason` included,
+         *     with an `item_count` of the user's items only.
+         *
+         *     **Order and pages**: rows and tombstones come in the order of the modification sequence
+         *     across the four tables, at most `limit` entries per page, rows and tombstones of every
+         *     table counted together. The first page fixes the upper bound of the sequence for every
+         *     page of this sync: a row written after the first page is not answered by the following
+         *     pages and comes in the next sync. During the pages, a row may reference a row the app
+         *     has not received yet (an item in a category changed meanwhile): the app tolerates it
+         *     until the next sync. Only the last page (`next_cursor` null) carries the new
+         *     `sync_token`, to send next time. A `cursor` is sent with the same `sync_token` as the
+         *     request that issued it, or without any for a full sync.
+         *
+         *     `410 sync-expired`: a token or cursor whose bound was fixed more than 30 days ago,
+         *     issued by another database (another database, a restored backup), ahead of the
+         *     database, or of an unknown format version; the app drops its cache and syncs again
+         *     without a token (RG-98). `400 about:blank`: `limit` outside 1 to 100, a token or cursor
+         *     that cannot be read, a list cursor, or a cursor sent with another `sync_token` than the
+         *     request that issued it. Neither the token nor the cursor is ever logged.
          */
         get: operations["syncChanges"];
         put?: never;
@@ -730,6 +790,7 @@ export interface components {
         };
         ItemPage: {
             items: components["schemas"]["ItemSummary"][];
+            /** @description Cursor of the next page, null on the last page. Bound to the filters and `q` of the request that issued it: sent with other filters or another `q`, it answers `400`. */
             next_cursor: string | null;
         };
         /** @description A link or a note. Exactly one of `url` and `note`; a note holds no `user_note` (RG-07). */
@@ -945,7 +1006,7 @@ export interface components {
             /** Format: date-time */
             deleted_at: string;
         };
-        /** @description One page of changes. The `item_count` of categories, content types and tags reflects the moment the row changed; the app recomputes the counts from its cache rather than relying on them after a delta sync. */
+        /** @description One page of changes. The `item_count` of categories, content types and tags is computed when the page is read; the app recomputes the counts from its cache rather than relying on them after a delta sync. */
         SyncPage: {
             items: components["schemas"]["Item"][];
             categories: components["schemas"]["Category"][];
@@ -1239,20 +1300,20 @@ export interface operations {
     listItems: {
         parameters: {
             query?: {
-                /** @description Full-text search terms. */
+                /** @description Full-text search: every word must match, as a whole word or the start of a word, ignoring case and accents; plain text, never search syntax. Never logged. */
                 q?: string;
-                /** @description Content type key. */
+                /** @description Content type key; an unknown or deleted key answers an empty page. */
                 type?: components["schemas"]["ContentTypeKey"];
-                /** @description Category id; includes its subcategories. */
+                /** @description Category id; includes its subcategories. An unknown, deleted or another user's category answers an empty page. */
                 category?: number;
-                /** @description Tag id; repeat the parameter to require several tags. */
+                /** @description Tag id; repeat the parameter to require several tags (every one required). A repeated id counts once; at most 20 distinct ids. An unknown, deleted or another user's tag answers an empty page. */
                 tag?: number[];
                 /** @description Processing status. */
                 status?: components["schemas"]["ProcessingStatus"];
                 read_status?: components["schemas"]["ReadStatus"];
-                /** @description Only pinned items. */
+                /** @description `true`: only pinned items; `false` filters nothing. */
                 pinned?: boolean;
-                /** @description Only items without a category (À trier). */
+                /** @description `true`: only items without a category (À trier, RG-13); `false` filters nothing. */
                 unsorted?: boolean;
                 /** @description Opaque cursor returned as `next_cursor` by the previous page. Omit it for the first page. */
                 cursor?: components["parameters"]["Cursor"];
@@ -1850,7 +1911,7 @@ export interface operations {
     syncChanges: {
         parameters: {
             query?: {
-                /** @description Token of the previous sync, as returned by its last page. */
+                /** @description Token of the previous sync, as returned by its last page. Opaque. Never logged. */
                 sync_token?: string;
                 /** @description Opaque cursor returned as `next_cursor` by the previous page. Omit it for the first page. */
                 cursor?: components["parameters"]["Cursor"];
@@ -1874,7 +1935,7 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
-            /** @description `sync-expired`: drop the cache and sync again without a token. */
+            /** @description `sync-expired`: the token or cursor is older than 30 days, from another database or a restored backup, ahead of the database, or of an unknown format; drop the cache and sync again without a token. */
             410: components["responses"]["Problem"];
         };
     };

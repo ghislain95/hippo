@@ -771,7 +771,7 @@ func TestImmediateChangesDuringTheCall(t *testing.T) {
 		id := e.analysedLink(t, "https://example.com/noted", ptr("Une note de capture"))
 		storetest.AttachTag(t, e.path, e.userID, id, storetest.AddTag(t, e.path, e.userID, "perso"))
 		storetest.SetUserEdited(t, e.path, e.userID, id, "category", "tags")
-		storetest.SetAnnotations(t, e.path, e.userID, id, "Une annotation")
+		storetest.SetAnnotations(t, e.path, e.userID, id, new("Une annotation"))
 		storetest.SetPinned(t, e.path, e.userID, id, true)
 		storetest.SetReading(t, e.path, e.userID, id, "in_progress", 0.6)
 		before := e.item(t, e.userID, id)

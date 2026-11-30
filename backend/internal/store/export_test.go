@@ -1,6 +1,7 @@
 package store
 
 import (
+	"context"
 	"database/sql"
 	"io/fs"
 	"sort"
@@ -602,4 +603,10 @@ func MigrateFirstForTest(t testing.TB, path string, n int) (applied []int64, err
 		applied = append(applied, r.Source.Version)
 	}
 	return applied, err
+}
+
+// StampEpochForTest writes a new epoch into the database copy at path, as Snapshot does after
+// its VACUUM INTO (tests of a stamping that fails).
+func StampEpochForTest(ctx context.Context, path string) error {
+	return stampEpoch(ctx, path)
 }

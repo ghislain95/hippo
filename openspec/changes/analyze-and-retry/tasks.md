@@ -168,7 +168,7 @@ Within each group: tests first, see them fail, then implement, then the group's 
 
 ## 7. Integration checks
 
-- [ ] 7.1 Rebase on `main`. Rename the migration to « highest number on `main` + 1 » (design D7) and re-run the migration tests. Check that the numbers on the branch follow `main`'s without a gap or a duplicate (`ls backend/internal/store/migrations`).
+- [x] 7.1 Rebase on `main`. Rename the migration to « highest number on `main` + 1 » (design D7) and re-run the migration tests. Check that the numbers on the branch follow `main`'s without a gap or a duplicate (`ls backend/internal/store/migrations`).
 - [ ] 7.2 `make check` green (lint, tests with `-race`, generated files, contract, schemas, docs, infra, OpenSpec).
 - [ ] 7.3 `code-reviewer` pass on the uncommitted diff. Points to check:
   - RG-12: four privacy checks, the `beforeSend` scenario, D6 on every put-back.

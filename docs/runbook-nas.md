@@ -453,13 +453,13 @@ Après une mise à jour automatique, commencer par « Après une mise à jour au
 
 - **Sans migration entre les deux versions** : remettre l'ancien tag dans `HIPPO_IMAGE_TAG` (et les anciens fichiers, section 1 avec l'ancien `SHA`, s'ils ont changé), puis `sudo docker compose -f "$HIPPO_DIR/docker-compose.yml" up -d`.
 - **Avec une migration** : l'ancienne image démarrerait sans erreur sur le nouveau schéma, qu'elle ne connaît pas (goose ignore les versions inconnues). Il faut restaurer la sauvegarde faite avant la mise à jour (section 7, point 5, nom noté dans le journal) : « Restaurer une sauvegarde » ci-dessous. Son manifeste donne l'ancien tag.
-- **Depuis une copie manuelle** de `copies/` (mise à jour qui installe les sauvegardes). NAS :
+- **Depuis une copie manuelle** de `copies/` (seulement pour la mise à jour qui installe les sauvegardes ; toute autre restauration part du `hippo.db` d'une sauvegarde, « Restaurer une sauvegarde » ci-dessous). NAS :
 
   ```bash
   sudo docker compose -f "$HIPPO_DIR/docker-compose.yml" stop hippo && sudo mv -n "$HIPPO_DIR/data" "$HIPPO_DIR/copies/data-abandonnee-$(date +%F-%H%M)" && sudo cp -a "$HIPPO_DIR/copies/<nom de la copie, noté dans le journal>" "$HIPPO_DIR/data" && sudo ls -ldn "$HIPPO_DIR/data"
   ```
 
-  Attendu : `data` appartient à `65532 65532` (`cp -a` garde le propriétaire). Puis remettre l'ancien tag et les anciens fichiers, et `sudo docker compose -f "$HIPPO_DIR/docker-compose.yml" up -d`. Les captures faites depuis la copie sont perdues (elles restent dans `copies/data-abandonnee-…`).
+  Attendu : `data` appartient à `65532 65532` (`cp -a` garde le propriétaire). Puis remettre l'ancien tag et les anciens fichiers, et `sudo docker compose -f "$HIPPO_DIR/docker-compose.yml" up -d`. Les captures faites depuis la copie sont perdues (elles restent dans `copies/data-abandonnee-…`). Cette copie date d'avant la migration `00008_reading.sql` : la première version qui l'applique lui donne une époque neuve, et l'appli resynchronise tout. Une copie de `data/` faite à la main après cette migration garderait l'époque de la base, et l'appli pourrait ne pas voir qu'il faut tout resynchroniser : jamais de copie à la main comme restauration.
 
 ### Après une mise à jour automatique
 
@@ -499,7 +499,9 @@ Le retour arrière reste à la main : la mise à jour automatique ne revient jam
 
 ### Restaurer une sauvegarde
 
-Restaurer une sauvegarde rend les éléments supprimés depuis et perd les captures faites depuis (RG-98) ; ces captures restent dans le `data/` mis de côté. Hippo n'a pas de commande de restauration : tout se fait à la main.
+Restaurer une sauvegarde rend les éléments supprimés depuis et perd les captures faites depuis (RG-98) ; ces captures restent dans le `data/` mis de côté. Hippo n'a pas de commande de restauration : tout se fait à la main, toujours à partir du `hippo.db` d'une sauvegarde, jamais d'une copie à la main de `data/`.
+
+Après la restauration, **l'appli resynchronise tout d'elle-même** (RG-98) : chaque sauvegarde porte sa propre époque de la base, et le serveur refuse le jeton de synchronisation de l'appli (`410 sync-expired`), qui vide alors son cache et recharge tout. Rien à faire sur l'iPhone.
 
 1. Choisir la sauvegarde (NAS, `SAUVEGARDES` défini à la section 1, point 4) :
 
@@ -590,7 +592,7 @@ Chaque nuit à `BACKUP_SCHEDULE` (3 h, heure de Paris), et avant chaque mise à 
 
 **Ce qu'une sauvegarde contient** : un dossier par sauvegarde, nommé d'après l'heure de Paris de son début (`2026-11-13T030000+0100`), avec :
 
-- `hippo.db` : une copie cohérente de la base, faite Hippo en marche, sans rien y écrire ;
+- `hippo.db` : une copie cohérente de la base, faite Hippo en marche, sans rien écrire dans la base en service ; la copie reçoit sa propre époque de la base, pour que l'appli resynchronise tout après une restauration (section 8) ;
 - `assets/` : les images ; une image inchangée depuis la sauvegarde précédente n'est pas recopiée, mais liée en dur (le même fichier sur le disque) ;
 - `manifest.json` : versions, nombres, tailles ; aucun nom de fichier, aucun contenu d'élément.
 

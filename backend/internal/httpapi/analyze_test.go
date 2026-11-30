@@ -65,8 +65,6 @@ func (f fixture) extractedItem(t *testing.T, userID string, in store.NewItem) st
 	return it.ID
 }
 
-func ptrTo[T any](v T) *T { return &v }
-
 // linkTo is a link capture of rawURL.
 func linkTo(rawURL string) store.NewItem {
 	return store.NewItem{Kind: "link", Source: "share", Status: "queued", Title: "example.com", URL: &rawURL, NormalizedURL: &rawURL}
@@ -705,6 +703,70 @@ func TestImmediateAnalysisLogs(t *testing.T) {
 		}
 		if !bytes.Contains([]byte(logs), []byte(`"msg":"retry item"`)) {
 			t.Error("no retry line")
+		}
+	})
+}
+
+// TestReanalysisSearchIndex checks, after both changes merged, that a reanalysis is found by its
+// new fiche and no longer by the old one, through the search index of read-api (its triggers on
+// title and search_text; objection 21 of the adversarial pass of analyze-and-retry).
+func TestReanalysisSearchIndex(t *testing.T) {
+	ficheWith := func(word string) string {
+		return `{"template":"tip","tip":"Une astuce ` + word + `.","steps":["Faire cela."],"materials":[],"warnings":[]}`
+	}
+
+	t.Run("an immediate reanalysis is found by its new fiche", func(t *testing.T) {
+		f := newAnalysisFixture(t)
+		id := f.extracted(t, "a")
+		f.analyse(t, id, "tip", ficheWith("ancienmot"), "go", "testing")
+		storetest.SetSearchText(t, f.dbPath, f.userID, id, "Une astuce ancienmot.") // as the pass flattens it
+		if got := f.search(t, "ancienmot").IDs; !slices.Equal(got, []string{id}) {
+			t.Fatalf("search of the old fiche before = %v, want [%s]", got, id)
+		}
+		f.ai.ScriptMessages(f.validAnswer(t, ficheWith("zephyrine")))
+		capturedItem(t, f.analyzeNow(t, testToken, id), http.StatusOK)
+		if got := f.search(t, "zephyrine").IDs; !slices.Equal(got, []string{id}) {
+			t.Errorf("search of the new fiche = %v, want [%s]", got, id)
+		}
+		if got := f.search(t, "ancienmot").IDs; len(got) != 0 {
+			t.Errorf("search of the old fiche = %v, want nothing", got)
+		}
+	})
+
+	t.Run("a nightly reanalysis is found by its new fiche", func(t *testing.T) {
+		f := newAnalysisFixture(t)
+		id := f.extracted(t, "a")
+		f.analyse(t, id, "tip", ficheWith("ancienmot"), "go", "testing")
+		storetest.SetSearchText(t, f.dbPath, f.userID, id, "Une astuce ancienmot.") // as the pass flattens it
+		if got := f.search(t, "ancienmot").IDs; !slices.Equal(got, []string{id}) {
+			t.Fatalf("search of the old fiche before = %v, want [%s]", got, id)
+		}
+		capturedItem(t, f.retry(t, testToken, id), http.StatusOK)
+		ctx := context.Background()
+		if err := f.pass.Run(ctx); err != nil {
+			t.Fatalf("Run: %v", err)
+		}
+		batches, err := f.store.BatchesToFollow(ctx, f.userID)
+		if err != nil || len(batches) != 1 || batches[0].AnthropicBatchID == nil {
+			t.Fatalf("batches to follow = %+v, %v; want the nightly batch", batches, err)
+		}
+		result := analysis.Result{
+			CustomID: id, Kind: analysis.ResultSucceeded, StopReason: "tool_use",
+			ToolCalls: []analysis.ToolCall{{Name: "classify_item", Input: f.classifyInput(t, ficheWith("zephyrine"))}},
+		}
+		f.ai.ScriptStates(*batches[0].AnthropicBatchID, analysistest.Ended(f.clock.Now()))
+		f.ai.ScriptResults(*batches[0].AnthropicBatchID, analysistest.Download{Lines: analysistest.Lines(result)})
+		if err := f.pass.Follow(ctx); err != nil {
+			t.Fatalf("Follow: %v", err)
+		}
+		if it := f.storedItem(t, f.userID, id); it.Status != "analyzed" {
+			t.Fatalf("item %s after the batch, want analyzed", it.Status)
+		}
+		if got := f.search(t, "zephyrine").IDs; !slices.Equal(got, []string{id}) {
+			t.Errorf("search of the new fiche = %v, want [%s]", got, id)
+		}
+		if got := f.search(t, "ancienmot").IDs; len(got) != 0 {
+			t.Errorf("search of the old fiche = %v, want nothing", got)
 		}
 	})
 }
