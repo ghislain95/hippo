@@ -1,8 +1,10 @@
 // Package analysistest fakes the AI service for the tests of the analysis (docs/dev/testing.md,
 // « Dépendances externes »): an analysis.Analyzer that records every body it is sent and plays
 // scripted outcomes: creates, lists, the processing states of a batch and its results files
-// (lines, unreadable lines, cut downloads, not found, archived). It is the boundary with a
-// third-party service, not a mock of the store. No test reaches the network.
+// (lines, unreadable lines, cut downloads, not found, archived), and the direct calls of an
+// immediate analysis (answers, error statuses, no answer, unreadable answers, calls held until
+// the test releases them). It is the boundary with a third-party service, not a mock of the
+// store. No test reaches the network.
 package analysistest
 
 import (
@@ -154,6 +156,17 @@ type Analyzer struct {
 	onLine   func(ctx context.Context, n int)
 	gets     int
 	reads    int
+	// Direct calls (Message).
+	answers  []Answer
+	messages [][]byte
+	hold     *hold
+}
+
+// hold is the gate of the direct calls held by HoldMessages.
+type hold struct {
+	started chan struct{}
+	release chan struct{}
+	once    sync.Once
 }
 
 // New returns a fake whose batches are created at now(); every create is accepted until Script
@@ -455,5 +468,122 @@ func (a *Analyzer) Reads() int {
 func (a *Analyzer) Calls() int {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	return a.creates + a.lists + a.gets + a.reads
+	return a.creates + a.lists + a.gets + a.reads + len(a.messages)
+}
+
+// Answer is what one direct call (Message) answers: a result, an error status, no answer, or
+// an unreadable answer.
+type Answer struct {
+	// Result is the answer of a call that got a message (Kind ResultSucceeded is set when empty).
+	Result analysis.Result
+	// Rejected answers a client error status (4xx) with its error type.
+	Rejected *analysis.RejectedError
+	// Server answers a server error status (5xx) with its error type.
+	Server *analysis.ServerError
+	// NoAnswer answers no answer at all (ErrLost), as a lost connection does.
+	NoAnswer bool
+	// Unreadable answers an answer that cannot be read (analysis.ErrUnreadableAnswer).
+	Unreadable bool
+}
+
+// Rejected is a direct call answered with the client error status and errorType.
+func Rejected(status int, errorType string) Answer {
+	return Answer{Rejected: &analysis.RejectedError{Status: status, Type: errorType}}
+}
+
+// ServerFailure is a direct call answered with the server error status and errorType.
+func ServerFailure(status int, errorType string) Answer {
+	return Answer{Server: &analysis.ServerError{Status: status, Type: errorType}}
+}
+
+// Answered is a direct call answered with the message r.
+func Answered(r analysis.Result) Answer { return Answer{Result: r} }
+
+// ScriptMessages sets what the next direct calls answer, in order; the last one is answered
+// again once they are played. Without a script, a call gets no answer.
+func (a *Analyzer) ScriptMessages(answers ...Answer) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.answers = append(a.answers, answers...)
+}
+
+// HoldMessages makes each later direct call wait, once its body is recorded, until release is
+// called or its context ends (then it answers the context's error: no answer). started
+// receives one value per call that starts waiting: the test acts there « during the call ».
+func (a *Analyzer) HoldMessages() (started <-chan struct{}, release func()) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	h := &hold{started: make(chan struct{}, 16), release: make(chan struct{})}
+	a.hold = h
+	return h.started, func() { h.once.Do(func() { close(h.release) }) }
+}
+
+// Message records the body and plays the next scripted answer. The body must be valid JSON of
+// a Messages API call, exactly size bytes long: anything else answers a 400, so that a test
+// sees it.
+func (a *Analyzer) Message(ctx context.Context, body io.ReadSeeker, size int64) (analysis.Result, error) {
+	if err := ctx.Err(); err != nil {
+		return analysis.Result{}, err
+	}
+	raw, err := io.ReadAll(body)
+	if err != nil {
+		return analysis.Result{}, fmt.Errorf("analysistest: read body: %w", err)
+	}
+	a.mu.Lock()
+	a.messages = append(a.messages, raw)
+	h := a.hold
+	answer := Answer{NoAnswer: true}
+	if len(a.answers) > 0 {
+		answer = a.answers[0]
+		if len(a.answers) > 1 {
+			a.answers = a.answers[1:]
+		}
+	}
+	a.mu.Unlock()
+	if !json.Valid(raw) {
+		return analysis.Result{}, &analysis.RejectedError{Status: 400, Type: "analysistest_not_json"}
+	}
+	if int64(len(raw)) != size {
+		return analysis.Result{}, &analysis.RejectedError{Status: 400, Type: "analysistest_wrong_size"}
+	}
+	if h != nil {
+		h.started <- struct{}{}
+		select {
+		case <-h.release:
+		case <-ctx.Done():
+			return analysis.Result{}, ctx.Err()
+		}
+	}
+	switch {
+	case answer.Rejected != nil:
+		rejected := *answer.Rejected
+		return analysis.Result{}, &rejected
+	case answer.Server != nil:
+		server := *answer.Server
+		return analysis.Result{}, &server
+	case answer.Unreadable:
+		return analysis.Result{}, fmt.Errorf("analysistest: %w", analysis.ErrUnreadableAnswer)
+	case answer.NoAnswer:
+		return analysis.Result{}, ErrLost
+	}
+	result := answer.Result
+	if result.Kind == "" {
+		result.Kind = analysis.ResultSucceeded
+	}
+	result.ToolCalls = slices.Clone(result.ToolCalls)
+	return result, nil
+}
+
+// MessageBodies returns the bodies of the direct calls received so far, in order.
+func (a *Analyzer) MessageBodies() [][]byte {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return slices.Clone(a.messages)
+}
+
+// Messages is the number of direct calls received.
+func (a *Analyzer) Messages() int {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return len(a.messages)
 }

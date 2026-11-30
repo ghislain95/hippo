@@ -16,6 +16,13 @@ import (
 // not found either).
 var ErrNotFound = errors.New("not found")
 
+// ErrPrivate is returned when an item is private and the operation would send it to the AI or
+// reanalyse it (RG-12, RG-14).
+var ErrPrivate = errors.New("item is private")
+
+// ErrNotRetryable is returned by RetryItem for an item neither failed nor analysed (RG-35).
+var ErrNotRetryable = errors.New("item is neither failed nor analysed")
+
 // NewItem is a captured item to store. Nil pointers are stored as NULL, never as "".
 type NewItem struct {
 	Kind   string
@@ -198,7 +205,8 @@ func (s *Store) resolveCapture(ctx context.Context, tx *sql.Tx, userID string, i
 }
 
 // mergeDuplicate applies a duplicate capture to the existing item: the note merge, and the
-// privacy that only tightens (RG-04, RG-15). Nothing is written when neither changes.
+// privacy that only tightens (RG-04, RG-15), which cancels a queued reanalysis as SetPrivate
+// does (design D6 of analyze-and-retry). Nothing is written when neither changes.
 func (s *Store) mergeDuplicate(ctx context.Context, tx *sql.Tx, existing Item, in NewItem, merge NoteMerge, now time.Time) (Item, error) {
 	note, noteChanged := existing.UserNote, false
 	if merge != nil {
@@ -223,6 +231,11 @@ func (s *Store) mergeDuplicate(ctx context.Context, tx *sql.Tx, existing Item, i
 	if becomesPrivate {
 		if err := setPrivate(ctx, tx, existing.UserID, existing.ID, true, now, seq); err != nil {
 			return Item{}, err
+		}
+		// Checked Privé, a queued reanalysis goes back to its fiche, as through SetPrivate
+		// (RG-14, design D6 of analyze-and-retry).
+		if err := cancelQueuedReanalysis(ctx, tx, existing.UserID, []string{existing.ID}); err != nil {
+			return Item{}, fmt.Errorf("merge duplicate: %w", err)
 		}
 	}
 	return itemByID(ctx, tx, existing.UserID, existing.ID)
@@ -268,11 +281,13 @@ func recordClientID(ctx context.Context, tx *sql.Tx, userID string, clientID *st
 
 // SetPrivate sets the privacy flag of the item id of userID, or returns ErrNotFound. It leaves
 // the status and the fiche alone: making an analysed item private keeps its fiche, and the flag
-// alone prevents any re-analysis (RG-12, RG-14). No requeue is needed when an item is made
-// public: the queue of the nightly batch is the extracted items that are not private, so an
-// extracted item is back in it, while an analysed item keeps its fiche without reanalysis and
-// a failed one waits for « Relancer » (RG-14 as made precise on 2026-11-05, RG-35). Nothing is
-// written when the flag already has this value.
+// alone prevents any re-analysis (RG-12, RG-14). One exception: checked Privé, an extracted item
+// that has a fiche (a queued reanalysis) goes back to analyzed with its fiche and its counters
+// reset, so that it is never reanalysed (decision Q9, design D6 of analyze-and-retry). No
+// requeue is needed when an item is made public: the queue of the nightly batch is the
+// extracted items that are not private, so an extracted item is back in it, while an analysed
+// item keeps its fiche without reanalysis and a failed one waits for « Relancer » (RG-14 as made
+// precise on 2026-11-05, RG-35). Nothing is written when the flag already has this value.
 func (s *Store) SetPrivate(ctx context.Context, userID, id string, private bool) (Item, error) {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -292,12 +307,70 @@ func (s *Store) SetPrivate(ctx context.Context, userID, id string, private bool)
 		if err := setPrivate(ctx, tx, userID, id, private, s.now().UTC(), seq); err != nil {
 			return Item{}, err
 		}
+		if private {
+			if err := cancelQueuedReanalysis(ctx, tx, userID, []string{id}); err != nil {
+				return Item{}, fmt.Errorf("set item privacy: %w", err)
+			}
+		}
 		if item, err = itemByID(ctx, tx, userID, id); err != nil {
 			return Item{}, err
 		}
 	}
 	if err := tx.Commit(); err != nil {
 		return Item{}, fmt.Errorf("set item privacy: %w", err)
+	}
+	return item, nil
+}
+
+// RetryItem puts the item id of userID back in the queue of the nightly batch (« Relancer »,
+// RG-35, design D8 of analyze-and-retry), in one write transaction: a failed or analysed public
+// item becomes extracted without batch, with no attempt and no last error, a new updated_at and
+// change_seq. Its cut-retry mark is kept, so that an item failed as too long gets one more try
+// at the doubled cap (RG-36); its fiche, classification and analyzed_at are kept until its
+// reanalysis. It returns the item as written, ErrNotFound for an unknown, deleted or another
+// user's item, ErrPrivate for a private one (RG-14) and ErrNotRetryable for any other status;
+// nothing is written then. It sends nothing.
+func (s *Store) RetryItem(ctx context.Context, userID, id string) (Item, error) {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return Item{}, fmt.Errorf("retry item: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }() // no-op after Commit
+
+	item, err := itemByID(ctx, tx, userID, id)
+	if err != nil {
+		return Item{}, err
+	}
+	if item.IsPrivate {
+		return Item{}, ErrPrivate
+	}
+	if item.Status != "failed" && item.Status != "analyzed" {
+		return Item{}, ErrNotRetryable
+	}
+	seq, err := nextChangeSeq(ctx, tx)
+	if err != nil {
+		return Item{}, err
+	}
+	result, err := tx.ExecContext(ctx,
+		`UPDATE items SET status = 'extracted', batch_id = NULL, attempts = 0, last_error = NULL, updated_at = ?, change_seq = ?
+		 WHERE user_id = ? AND id = ? AND status IN ('failed', 'analyzed') AND is_private = 0 AND deleted_at IS NULL`,
+		s.now().UTC().Format(TimeLayout), seq, userID, id)
+	if err != nil {
+		return Item{}, fmt.Errorf("retry item: %w", err)
+	}
+	n, err := result.RowsAffected()
+	if err != nil {
+		return Item{}, fmt.Errorf("retry item: %w", err)
+	}
+	if n != 1 {
+		// itemByID read the item retryable in this transaction: a programming error.
+		return Item{}, fmt.Errorf("retry item: %d rows written, want 1", n)
+	}
+	if item, err = itemByID(ctx, tx, userID, id); err != nil {
+		return Item{}, err
+	}
+	if err := tx.Commit(); err != nil {
+		return Item{}, fmt.Errorf("retry item: %w", err)
 	}
 	return item, nil
 }

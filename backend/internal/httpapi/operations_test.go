@@ -44,6 +44,8 @@ var implementedOperations = map[string]bool{
 	"listItems":   true, // read-api (E4-01)
 	"getItem":     true, // read-api (E4-02)
 	"syncChanges": true, // read-api (E4-09)
+	"analyzeItem": true, // analyze-and-retry (E3-06)
+	"retryItem":   true, // analyze-and-retry (E3-07)
 }
 
 type contractOperation struct {

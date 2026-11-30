@@ -66,18 +66,8 @@ func (notImplemented) DeleteItem(context.Context, DeleteItemRequestObject) (Dele
 	return nil, errNotImplemented
 }
 
-// AnalyzeItem is not implemented yet.
-func (notImplemented) AnalyzeItem(context.Context, AnalyzeItemRequestObject) (AnalyzeItemResponseObject, error) {
-	return nil, errNotImplemented
-}
-
 // UpdateReadingProgress is not implemented yet.
 func (notImplemented) UpdateReadingProgress(context.Context, UpdateReadingProgressRequestObject) (UpdateReadingProgressResponseObject, error) {
-	return nil, errNotImplemented
-}
-
-// RetryItem is not implemented yet.
-func (notImplemented) RetryItem(context.Context, RetryItemRequestObject) (RetryItemResponseObject, error) {
 	return nil, errNotImplemented
 }
 

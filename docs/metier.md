@@ -81,19 +81,30 @@ stateDiagram-v2
     queued --> extracted : extraction (réussie ou repli)
     extracted --> submitted : envoi dans le batch de la nuit
     extracted --> analyzed : analyse immédiate
+    failed --> analyzed : analyse immédiate
+    analyzed --> analyzed : réanalyse immédiate
+    extracted --> extracted : analyse immédiate invalide (tentatives < 3), ou coupée une première fois
+    extracted --> failed : analyse immédiate invalide (3e tentative) ou coupée deux fois
+    failed --> extracted : analyse immédiate invalide, ou coupée une première fois
+    failed --> failed : analyse immédiate coupée d'un élément déjà retenté
+    analyzed --> extracted : réanalyse immédiate invalide ou coupée, fiche gardée
+    extracted --> analyzed : coché Privé, réanalyse en file annulée
     submitted --> analyzed : résultat valide
     submitted --> extracted : erreur, tentatives < 3
     submitted --> extracted : coché Privé avant le départ du batch
+    submitted --> analyzed : coché Privé avant le départ, réanalyse annulée
+    submitted --> analyzed : élément devenu privé avec une fiche, remis en file (réponse invalide ou coupée, batch refusé, en échec ou fermé), réanalyse annulée
     submitted --> extracted : batch refusé par le service, sans tentative comptée
     submitted --> extracted : requête expirée ou annulée, sans résultat lisible, batch indisponible ou autre version d'enveloppe, sans tentative comptée
     submitted --> failed : erreur, 3e tentative
     failed --> extracted : « Relancer »
-    analyzed --> extracted : réanalyse demandée
+    analyzed --> extracted : « Relancer »
     analyzed --> [*]
 ```
 
 - Un **élément privé** s'arrête à `extracted` : il n'est jamais soumis à l'IA (RG-12).
 - Une réponse de l'IA **coupée** par son plafond de sortie ramène l'élément à `extracted` pour une seule nouvelle tentative avec un plafond doublé, puis à `failed` si elle est encore coupée (RG-36).
+- Un élément `extracted` qui a déjà une fiche est une **réanalyse en file** : sa fiche reste affichée en attendant la nouvelle (RG-36). Coché Privé, il revient à `analyzed` avec cette fiche (RG-14).
 
 ### Statut de lecture
 
@@ -126,8 +137,8 @@ stateDiagram-v2
 - **RG-10** — L'option **Privé** est proposée à chaque capture, **décochée par défaut**.
 - **RG-11** — Un élément privé est stocké, cherchable et lisible comme les autres.
 - **RG-12** — Un élément privé n'est **jamais** envoyé à l'IA : ni dans le batch, ni en analyse immédiate. Aucune exception, y compris en cas d'erreur de configuration.
-- **RG-13** — Un élément privé n'a pas de fiche générée et apparaît dans **À trier** jusqu'à ce que l'utilisateur lui donne une catégorie. Exception : un élément coché Privé après le départ de son batch garde le résultat de ce batch, fiche et classement compris (RG-14). *(Précisée le 7 novembre 2026 avec Ghislain.)*
-- **RG-14** — Décocher « Privé » sur un élément existant le remet dans la file d'analyse s'il n'a pas encore de fiche. Un élément déjà analysé garde sa fiche, sans réanalyse : la réanalyse se demande à la main. Un élément en échec attend « Relancer » (RG-35). Cocher « Privé » sur un élément déjà analysé conserve sa fiche mais empêche toute réanalyse. Un élément déjà parti dans le batch de la nuit garde le résultat de ce batch. Coché Privé avant le départ effectif du batch, il en est retiré et n'est pas envoyé : il reste dans la file, sans fiche ; les autres éléments du batch partent la même nuit. *(Précisée le 5 novembre 2026 : un élément analysé dont on décoche « Privé » n'est pas réanalysé. Précisée le 6 novembre 2026 avec Ghislain : un élément coché Privé pendant l'envoi du batch de la nuit.)*
+- **RG-13** — Un élément privé n'a pas de fiche générée et apparaît dans **À trier** jusqu'à ce que l'utilisateur lui donne une catégorie. Exception : un élément coché Privé après le départ de son batch, ou pendant son analyse immédiate, garde le résultat de cet envoi, fiche et classement compris (RG-14). *(Précisée le 7 novembre 2026 avec Ghislain. Précisée le 30 novembre 2026 avec Ghislain : un élément coché Privé pendant son analyse immédiate.)*
+- **RG-14** — Décocher « Privé » sur un élément existant le remet dans la file d'analyse s'il n'a pas encore de fiche. Un élément déjà analysé garde sa fiche, sans réanalyse : la réanalyse se demande à la main. Un élément en échec attend « Relancer » (RG-35) ou une analyse immédiate (RG-33). Cocher « Privé » sur un élément déjà analysé conserve sa fiche mais empêche toute réanalyse : coché Privé alors qu'il attend sa réanalyse dans la file, il en sort et revient à son état analysé, avec sa fiche ; le décocher ensuite ne le remet pas en file. Un élément déjà parti dans le batch de la nuit garde le résultat de ce batch ; de même, un élément coché Privé pendant son analyse immédiate en garde le résultat. Coché Privé avant le départ effectif du batch, il en est retiré et n'est pas envoyé : il reste dans la file, sans fiche ; s'il y attendait sa réanalyse, il revient à son état analysé, avec sa fiche ; les autres éléments du batch partent la même nuit. *(Précisée le 5 novembre 2026 : un élément analysé dont on décoche « Privé » n'est pas réanalysé. Précisée le 6 novembre 2026 avec Ghislain : un élément coché Privé pendant l'envoi du batch de la nuit. Précisée le 30 novembre 2026 avec Ghislain : un élément coché Privé pendant son analyse immédiate garde son résultat ; cocher Privé annule une réanalyse en file, et le décocher n'en remet aucune.)*
 - **RG-15** — Une capture en doublon (RG-04) cochée « Privé » rend privé l'élément existant, comme le ferait la fiche (RG-14). Une capture en doublon non cochée ne rend jamais public un élément privé. *(Ajoutée le 27 octobre 2026.)*
 
 ### Extraction
@@ -147,10 +158,10 @@ stateDiagram-v2
 - **RG-30** — Les éléments en attente sont analysés **une fois par nuit**, en un seul batch, à l'heure de Paris (2 h par défaut). Un changement d'heure ne saute ni ne double jamais une nuit : une heure qui n'existe pas ce jour-là donne l'envoi à 3 h. Une nuit manquée (NAS éteint ou en veille) n'est pas rattrapée. Un élément capturé dans la journée est analysé au plus tard le lendemain matin, sauf budget atteint (RG-81). *(Précisée le 6 novembre 2026 avec Ghislain : heure de Paris, changements d'heure, nuit manquée.)*
 - **RG-31** — S'il n'y a rien à analyser, aucun appel n'est fait.
 - **RG-32** — Un batch contient au maximum 200 éléments. Le surplus attend la nuit suivante, les plus anciens en premier. Le corps d'un batch ne dépasse pas non plus 200 Mio ; le surplus attend de la même façon, les plus anciens en premier. *(Complétée le 6 novembre 2026 avec Ghislain : limite de 200 Mio.)*
-- **RG-33** — L'**analyse immédiate** d'un élément est possible à la demande, au plein tarif. Elle respecte RG-12 et RG-81. Elle est refusée tant que l'extraction n'est pas terminée (`queued`) et quand l'élément fait déjà partie du batch de la nuit (`submitted`), pour ne pas payer deux fois. *(Complétée le 25 octobre 2026.)*
+- **RG-33** — L'**analyse immédiate** d'un élément est possible à la demande, au plein tarif. Elle respecte RG-12 et RG-81. Elle accepte un élément en attente (`extracted`), déjà analysé (réanalyse immédiate, RG-63) ou en échec (`failed`, ses tentatives repartent de zéro). Elle est refusée pour un élément privé, tant que l'extraction n'est pas terminée (`queued`) et quand l'élément fait déjà partie du batch de la nuit (`submitted`), pour ne pas payer deux fois. **Une seule analyse à la fois** : pendant une autre analyse immédiate ou le travail de la nuit (envoi, suivi, réconciliation du batch), elle est refusée sans attendre (« analyse occupée »), à refaire plus tard. Quand le service d'IA ne peut pas donner de réponse utilisable (clé absente, service en erreur, saturé ou muet), elle est refusée (« analyse indisponible ») : rien ne change, aucune tentative n'est comptée. Elle n'est jamais renvoyée d'elle-même. Sa réponse suit RG-35 et RG-36, comme une ligne du batch. *(Complétée le 25 octobre 2026. Précisée le 30 novembre 2026 avec Ghislain : statuts acceptés, une analyse à la fois, refus.)*
 - **RG-34** — L'analyse produit, pour chaque élément : un type de contenu, une catégorie, 2 à 5 tags, un titre, une fiche au format du type, la langue de l'original, la fraîcheur, et un indicateur de contenu pauvre.
-- **RG-35** — Une réponse de l'IA qui ne respecte pas le schéma attendu est rejetée entièrement : rien n'est écrit, l'élément compte une tentative. Une requête que le service signale en erreur compte aussi une tentative. Une réponse valide que le serveur n'arrive pas à enregistrer compte aussi une tentative. Une requête que le service n'a pas traitée (expirée, annulée), un élément resté sans résultat lisible, ou dont le batch n'est plus disponible, revient dans la file sans compter de tentative. Après 3 tentatives, il passe en `failed` et apparaît dans À trier et dans Réglages avec un bouton « Relancer ». *(Précisée le 7 novembre 2026 avec Ghislain.)*
-- **RG-36** — **Fiche incomplète.** Si l'IA atteint son plafond de sortie, sa réponse est coupée et inutilisable : rien n'est enregistré, et l'élément est remis dans la file **une seule fois**, avec un plafond doublé, pour la nuit suivante. S'il s'agit d'une réanalyse, la fiche précédente reste en place en attendant. Si la réponse est encore coupée, l'élément passe en `failed` avec la raison « fiche trop longue » ; le contenu extrait reste conservé. *(Modifiée le 25 octobre 2026 : auparavant, la fiche coupée était enregistrée et marquée incomplète.)*
+- **RG-35** — Une réponse de l'IA qui ne respecte pas le schéma attendu est rejetée entièrement : rien n'est écrit, l'élément compte une tentative. Une requête que le service signale en erreur compte aussi une tentative. Une réponse valide que le serveur n'arrive pas à enregistrer compte aussi une tentative. Une requête que le service n'a pas traitée (expirée, annulée), un élément resté sans résultat lisible, ou dont le batch n'est plus disponible, revient dans la file sans compter de tentative. Après 3 tentatives, il passe en `failed` et apparaît dans À trier et dans Réglages avec un bouton « Relancer ». En analyse immédiate, seule une requête que le service refuse comme invalide compte une tentative ; un service indisponible ne change rien à l'élément (RG-33). **« Relancer »** remet un élément en échec dans la file de la nuit, ses tentatives remises à zéro ; sur un élément déjà analysé, il le remet en file pour une réanalyse la nuit suivante, sa fiche gardée jusque-là (RG-36). « Relancer » n'envoie rien : l'analyse se fait la nuit, au tarif du batch. Un élément privé n'est jamais relancé (RG-14). *(Précisée le 7 novembre 2026 avec Ghislain. Précisée le 30 novembre 2026 avec Ghislain : « Relancer » sur un élément en échec ou analysé ; tentatives de l'analyse immédiate.)*
+- **RG-36** — **Fiche incomplète.** Si l'IA atteint son plafond de sortie, sa réponse est coupée et inutilisable : rien n'est enregistré, et l'élément est remis dans la file **une seule fois**, avec un plafond doublé, pour la nuit suivante. Une analyse immédiate coupée le remet aussi dans la file ; sa tentative suivante, de nuit ou immédiate, a le plafond doublé. S'il s'agit d'une réanalyse, la fiche précédente reste en place en attendant. Si la réponse est encore coupée, l'élément passe en `failed` avec la raison « fiche trop longue » ; le contenu extrait reste conservé. *(Modifiée le 25 octobre 2026 : auparavant, la fiche coupée était enregistrée et marquée incomplète. Précisée le 30 novembre 2026 avec Ghislain : l'analyse immédiate coupée.)*
 - **RG-37** — **Contenu pauvre.** Quand l'IA signale un contenu insuffisant, la fiche contient seulement ce qui est connu ; l'appli affiche « contenu partiel » et propose d'ouvrir l'original. L'IA ne doit **jamais inventer** d'information pour compléter.
 - **RG-38** — **Copie de l'image.** L'IA ne reçoit pas le fichier d'une image mais sa **copie** : redressée, réduite à 1 568 px au plus sur son grand côté (jamais agrandie), réencodée en JPEG sans aucune métadonnée (position GPS, appareil). Le fichier gardé sur le NAS reste intact. Une photo HEIC est convertie. Une image trop grande ou illisible est envoyée sans l'image, et la fiche est marquée contenu partiel (RG-37). *(Ajoutée le 6 novembre 2026 avec Ghislain.)*
 
@@ -180,8 +191,8 @@ stateDiagram-v2
 
 - **RG-60** — L'utilisateur peut à tout moment changer le type, la catégorie et les tags d'un élément. Chaque champ modifié est enregistré comme **correction manuelle**.
 - **RG-61** — Une réanalyse **ne modifie jamais** un champ corrigé à la main, ni les annotations, la note de capture, l'épingle ou le statut de lecture.
-- **RG-62** — Une réanalyse remplace la fiche et remet la position de lecture à zéro (le contenu a changé), sans changer le statut de lecture.
-- **RG-63** — La réanalyse se fait à partir du contenu extrait conservé ; on ne retélécharge pas l'original.
+- **RG-62** — Une réanalyse remplace la fiche et remet la position de lecture à zéro (le contenu a changé), sans changer le statut de lecture. C'est vrai pour une réanalyse de nuit comme pour une réanalyse immédiate ; une première analyse ne touche pas la position. *(Précisée le 30 novembre 2026 avec Ghislain : le batch et l'analyse immédiate.)*
+- **RG-63** — La réanalyse se fait à partir du contenu extrait conservé ; on ne retélécharge pas l'original. Elle se demande à la main : tout de suite, par l'analyse immédiate, au plein tarif (RG-33), ou pour la nuit suivante, par « Relancer », au tarif du batch (RG-35). *(Précisée le 30 novembre 2026 avec Ghislain : comment se demande une réanalyse.)*
 - **RG-64** — Chaque fiche enregistre le modèle, la version du prompt et la version du schéma qui l'ont produite, pour pouvoir réanalyser de façon ciblée.
 
 ### Revue
@@ -203,7 +214,7 @@ stateDiagram-v2
 ### Coûts
 
 - **RG-80** — Chaque batch enregistre les tokens consommés et son coût calculé. Un batch dont les résultats ne sont plus disponibles enregistre les tokens déjà lus, zéro sinon. *(Précisée le 7 novembre 2026 avec Ghislain.)*
-- **RG-81** — **Budget mensuel.** Si le coût cumulé du mois atteint le budget (5 $ par défaut), plus aucune analyse n'est lancée jusqu'au 1er du mois suivant, ni batch ni analyse immédiate. Réglages affiche une alerte ; les éléments restent en file.
+- **RG-81** — **Budget mensuel.** Si le coût cumulé du mois atteint le budget (5 $ par défaut), plus aucune analyse n'est lancée jusqu'au 1er du mois suivant, ni batch ni analyse immédiate. Le coût cumulé additionne les batchs (RG-80) et les analyses immédiates : chacune qui a reçu une réponse enregistre ses tokens et son coût, au plein tarif. Réglages affiche une alerte ; les éléments restent en file. *(Précisée le 30 novembre 2026 avec Ghislain : les analyses immédiates comptent dans le coût du mois.)*
 - **RG-82** — Le coût du mois en cours est visible dans Réglages.
 
 ### Données et multi-utilisateur

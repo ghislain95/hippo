@@ -66,6 +66,24 @@ func TestBoundTransfers(t *testing.T) {
 		}
 	})
 
+	t.Run("an immediate analysis gets 5 minutes to be answered", func(t *testing.T) {
+		r := httptest.NewRequest(http.MethodPost, "/api/items/01JB8Z6Q4M1X2Y3Z4A5B6C7D8E/analyze", nil)
+		r.Pattern = analyzeItemPattern
+		start := time.Now()
+		w := serve(t, r)
+		assertTransferDeadline(t, "write", w.write, start)
+		assertTransferDeadline(t, "read", w.read, start)
+	})
+
+	t.Run("a retry keeps the server's timeouts", func(t *testing.T) {
+		r := httptest.NewRequest(http.MethodPost, "/api/items/01JB8Z6Q4M1X2Y3Z4A5B6C7D8E/retry", nil)
+		r.Pattern = "POST /api/items/{item_id}/retry"
+		w := serve(t, r)
+		if !w.read.IsZero() || !w.write.IsZero() {
+			t.Errorf("deadlines = %v, %v; want the server's", w.read, w.write)
+		}
+	})
+
 	t.Run("a JSON capture keeps the server's timeouts", func(t *testing.T) {
 		r := httptest.NewRequest(http.MethodPost, "/api/items", strings.NewReader("{}"))
 		r.Pattern = createItemPattern

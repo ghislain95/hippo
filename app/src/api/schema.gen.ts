@@ -191,7 +191,21 @@ export interface paths {
         put?: never;
         /**
          * Analyse an item now
-         * @description Analyses the item at once, out of the nightly batch, at the full price (RG-33).
+         * @description Analyses the item at once, out of the nightly batch, by one direct call to the AI
+         *     service at the standard price, built from the stored content (RG-33, RG-63). The
+         *     request waits for the call: up to a few minutes. Accepted for an `extracted`,
+         *     `analyzed` (immediate reanalysis) or `failed` public item; a `failed` item counts its
+         *     attempts from zero. Whatever the outcome of the response, the answer is `200` with the
+         *     item as the call left it: `analyzed` for a valid response; one attempt counted, back to
+         *     `extracted` with any fiche kept or `failed` at the third, for an invalid response or a
+         *     request the service refuses as invalid; as RG-36 for a response cut by its output cap.
+         *     A reanalysis keeps the fields corrected by hand, the annotations, the capture note,
+         *     the pin and the read status, and sets the reading position to 0 (RG-61, RG-62). One
+         *     analysis runs at a time.
+         *
+         *     Not idempotent: each call may be billed. A client never retries it automatically (after
+         *     a timeout or a lost connection, the call may have gone on and written its result); it
+         *     refreshes the item instead.
          */
         post: operations["analyzeItem"];
         delete?: never;
@@ -212,8 +226,12 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Queue a failed item again
-         * @description Puts a `failed` item back in the queue with its attempts reset (RG-35).
+         * Queue an item again
+         * @description Puts the item back in the nightly queue, `extracted` without batch, at the batch price
+         *     (RG-35). A `failed` item gets its attempts reset and its last error cleared; an
+         *     `analyzed` item is queued for a reanalysis next night and keeps its fiche until then
+         *     (RG-36). Nothing is sent to the AI service. A private item is never queued again
+         *     (RG-14).
          */
         post: operations["retryItem"];
         delete?: never;
@@ -1477,7 +1495,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The analysed item. */
+            /** @description The item as the call left it. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -1488,8 +1506,10 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
-            /** @description `private-item`, `budget-exceeded`, `not-ready`, `already-submitted`. */
+            /** @description `private-item`, `not-ready`, `already-submitted`, `analysis-busy`, `budget-exceeded`. */
             409: components["responses"]["Problem"];
+            /** @description `analysis-unavailable`: nothing written, no attempt counted. */
+            503: components["responses"]["Problem"];
         };
     };
     retryItem: {
@@ -1514,7 +1534,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
-            /** @description `not-failed`. */
+            /** @description `private-item`, `not-retryable`. */
             409: components["responses"]["Problem"];
         };
     };

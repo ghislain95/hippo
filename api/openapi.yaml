@@ -51,11 +51,13 @@ info:
     | `ambiguous-capture` | 400 | The capture holds a URL and a note, or a note and a capture note (RG-07) |
     | `unsupported-image` | 400 | The image is not JPEG, PNG, HEIC or WebP (RG-02) |
     | `image-too-large` | 413 | The image exceeds 20 MB (RG-02) |
-    | `private-item` | 409 | A private item is never sent to the AI (RG-12, RG-33) |
+    | `private-item` | 409 | A private item is never sent to the AI nor reanalysed (RG-12, RG-14, RG-33) |
     | `budget-exceeded` | 409 | The monthly AI budget is reached (RG-81) |
     | `not-ready` | 409 | The item is still being extracted (RG-33) |
     | `already-submitted` | 409 | The item is already in tonight's batch (RG-33) |
-    | `not-failed` | 409 | Only a failed item can be retried (RG-35) |
+    | `analysis-busy` | 409 | Another analysis is running (RG-33) |
+    | `analysis-unavailable` | 503 | No usable answer can come from the AI service (RG-33) |
+    | `not-retryable` | 409 | Only a failed or analysed item can be queued again (RG-35) |
     | `name-taken` | 409 | Another category under the same parent, or another tag, has this name (RG-54, RG-74) |
     | `category-too-deep` | 400 | Categories have two levels at most (RG-51) |
     | `category-not-empty` | 409 | Only an empty category can be deleted (backlog E4-07) |
@@ -403,11 +405,26 @@ paths:
     post:
       operationId: analyzeItem
       summary: Analyse an item now
-      description: Analyses the item at once, out of the nightly batch, at the full price (RG-33).
+      description: |
+        Analyses the item at once, out of the nightly batch, by one direct call to the AI
+        service at the standard price, built from the stored content (RG-33, RG-63). The
+        request waits for the call: up to a few minutes. Accepted for an `extracted`,
+        `analyzed` (immediate reanalysis) or `failed` public item; a `failed` item counts its
+        attempts from zero. Whatever the outcome of the response, the answer is `200` with the
+        item as the call left it: `analyzed` for a valid response; one attempt counted, back to
+        `extracted` with any fiche kept or `failed` at the third, for an invalid response or a
+        request the service refuses as invalid; as RG-36 for a response cut by its output cap.
+        A reanalysis keeps the fields corrected by hand, the annotations, the capture note,
+        the pin and the read status, and sets the reading position to 0 (RG-61, RG-62). One
+        analysis runs at a time.
+
+        Not idempotent: each call may be billed. A client never retries it automatically (after
+        a timeout or a lost connection, the call may have gone on and written its result); it
+        refreshes the item instead.
       tags: [analysis]
       responses:
         "200":
-          description: The analysed item.
+          description: The item as the call left it.
           content:
             application/json:
               schema:
@@ -417,7 +434,10 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
         "409":
-          description: "`private-item`, `budget-exceeded`, `not-ready`, `already-submitted`."
+          description: "`private-item`, `not-ready`, `already-submitted`, `analysis-busy`, `budget-exceeded`."
+          $ref: "#/components/responses/Problem"
+        "503":
+          description: "`analysis-unavailable`: nothing written, no attempt counted."
           $ref: "#/components/responses/Problem"
 
   /api/items/{item_id}/retry:
@@ -425,8 +445,13 @@ paths:
       - $ref: "#/components/parameters/ItemId"
     post:
       operationId: retryItem
-      summary: Queue a failed item again
-      description: Puts a `failed` item back in the queue with its attempts reset (RG-35).
+      summary: Queue an item again
+      description: |
+        Puts the item back in the nightly queue, `extracted` without batch, at the batch price
+        (RG-35). A `failed` item gets its attempts reset and its last error cleared; an
+        `analyzed` item is queued for a reanalysis next night and keeps its fiche until then
+        (RG-36). Nothing is sent to the AI service. A private item is never queued again
+        (RG-14).
       tags: [analysis]
       responses:
         "200":
@@ -440,7 +465,7 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
         "409":
-          description: "`not-failed`."
+          description: "`private-item`, `not-retryable`."
           $ref: "#/components/responses/Problem"
 
   /api/assets/{asset_id}:

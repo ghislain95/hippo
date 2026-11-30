@@ -222,12 +222,16 @@ RG-36 (modifiée le 25 octobre 2026)
 
 ### E3-06 — Analyser un élément immédiatement · M
 
+✅ Terminé le 30 novembre 2026 par le change `analyze-and-retry` ([archive](../openspec/changes/archive/2026-11-30-analyze-and-retry/proposal.md)), avec E3-07 et les deux premiers points d'E3-08. Décisions Q1 à Q9 prises avec Ghislain le 30 novembre 2026 : appel direct synchrone au plein tarif ; statuts `extracted`, `analyzed` (réanalyse immédiate) et `failed` acceptés ; une seule analyse à la fois, partagée avec la passe de nuit (`analysis-busy`) ; service indisponible, facturation ou limite de débit : `503 analysis-unavailable` sans tentative ; un appel facturé sans réponse n'est pas compté (perte acceptée) ; un élément coché Privé pendant l'appel garde son résultat. Précise RG-13, RG-14, RG-33, RG-35, RG-36, RG-62, RG-63 et RG-81. Migration `00009_analysis_calls.sql`.
+
 RG-33, RG-12, RG-81
 - `POST /api/items/{id}/analyze` analyse l'élément en appel direct et renvoie l'élément mis à jour.
 - Refus `409` si l'élément est privé (`private-item`) ; refus `409` avec le type d'erreur `budget-exceeded` si le budget du mois est atteint. Le message est affichable tel quel dans l'appli.
 - Refus `409` tant que l'extraction n'est pas terminée (`not-ready`) et quand l'élément est déjà dans le batch de la nuit (`already-submitted`) (RG-33).
 
 ### E3-07 — Relancer et réanalyser · M
+
+✅ Terminé le 30 novembre 2026 par le change `analyze-and-retry` ([archive](../openspec/changes/archive/2026-11-30-analyze-and-retry/proposal.md)). « Relancer » remet dans la file de nuit un élément `failed` (tentatives à zéro) ou `analyzed` (réanalyse de nuit, fiche gardée jusqu'à la nouvelle) ; refusé pour un élément privé. Cocher Privé, par la fiche ou par une capture en doublon, annule une réanalyse en file (RG-14).
 
 RG-35, RG-60 à RG-64
 - `POST /api/items/{id}/retry` remet un élément `failed` en file avec `attempts = 0`.
@@ -237,12 +241,9 @@ RG-35, RG-60 à RG-64
 
 RG-80 à RG-82 · ADR-0021
 
-La garde du batch de la nuit est faite par E3-01 (budget du mois de Paris vérifié avant chaque batch, refus journalisé, change `submit-nightly-batch`). Reste ici l'analyse immédiate et l'alerte :
+La garde du batch de la nuit est faite par E3-01 (change `submit-nightly-batch`). La garde de l'analyse immédiate, la table `analysis_calls` et le coût du mois qui additionne batchs et analyses immédiates sont faits par E3-06 (change `analyze-and-retry`, 30 novembre 2026). Reste ici l'alerte :
 
-- Avant chaque analyse immédiate, le coût cumulé du mois est comparé au budget ; s'il est atteint, rien n'est envoyé et l'événement est journalisé.
-- Les analyses immédiates sont enregistrées dans `analysis_calls` (tokens, coût) ; le coût du mois additionne batchs et analyses immédiates, pour les deux gardes.
 - Réglages affiche une alerte quand le budget est atteint (RG-81).
-- Le coût d'une analyse immédiate est calculé à partir des tokens réels et des tarifs configurés, comme celui d'un batch (E3-02).
 
 ### E3-09 — Jeu de test du prompt · M
 

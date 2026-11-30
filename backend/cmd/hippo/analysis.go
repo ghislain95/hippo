@@ -44,11 +44,13 @@ type analysisOptions struct {
 // reconciliation of the batches left pending at the last stop, then the follow-up of the
 // batches in progress, at once and every 15 minutes (apply-batch-results design D1), and the
 // schedule of the nightly pass. All use the same pass, whose lock keeps a reconciliation or a
-// follow-up from settling a batch whose send is in flight (design.md D8). stop cancels them and
-// returns once every goroutine has returned: the store, the images and the temporary files can
-// then be closed.
-func startAnalysis(ctx context.Context, opts analysisOptions) (stop func(), err error) {
-	pass, err := analysis.NewPass(analysis.PassConfig{
+// follow-up from settling a batch whose send is in flight (design.md D8); the HTTP server gets
+// it too, for the immediate analysis and « Relancer » (analyze-and-retry design D9). stop
+// cancels them, returns once every goroutine has returned, then closes the pass, which waits
+// for an immediate analysis in flight: the store, the images and the temporary files can then
+// be closed.
+func startAnalysis(ctx context.Context, opts analysisOptions) (pass *analysis.Pass, stop func(), err error) {
+	pass, err = analysis.NewPass(analysis.PassConfig{
 		Store:     opts.Store,
 		Analyzer:  opts.Analyzer,
 		Model:     opts.Model,
@@ -63,7 +65,7 @@ func startAnalysis(ctx context.Context, opts analysisOptions) (stop func(), err 
 		Logger:    opts.Logger,
 	})
 	if err != nil {
-		return nil, fmt.Errorf("start the analysis: %w", err)
+		return nil, nil, fmt.Errorf("start the analysis: %w", err)
 	}
 
 	// The analysis has its own context: a server that fails without any signal stops it too.
@@ -101,8 +103,9 @@ func startAnalysis(ctx context.Context, opts analysisOptions) (stop func(), err 
 		slog.String("batch_schedule", opts.Schedule.String()),
 		slog.String("time_zone", opts.Location.String()),
 		slog.Time("next_run", opts.Schedule.Next(opts.Clock.Now(), opts.Location).UTC()))
-	return func() {
+	return pass, func() {
 		cancel()
 		wg.Wait()
+		pass.Close()
 	}, nil
 }
