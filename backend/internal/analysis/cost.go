@@ -7,10 +7,12 @@ type Prices struct {
 	OutputPerMTok float64
 }
 
-// Ratios of the price (RG-80, ADR-0021, design D12 of apply-batch-results, checked on
-// 2026-11-07 and again on 2026-11-30, https://platform.claude.com/docs/en/about-claude/pricing): the Batch API charges half the standard prices, and the cache multipliers stack
-// with that discount; a direct call (analyze-and-retry design D11) pays the standard prices,
-// the cache multipliers applying to the standard input price.
+// Ratios of the price (RG-80, ADR-0021, design D12 of apply-batch-results), checked on
+// 2026-11-07 and again on 2026-11-30 at
+// https://platform.claude.com/docs/en/about-claude/pricing: the Batch API charges half the
+// standard prices, and the cache multipliers stack with that discount; a direct call
+// (analyze-and-retry design D11) pays the standard prices, the cache multipliers applying to
+// the standard input price.
 const (
 	batchDiscount     = 0.5
 	standardPrice     = 1

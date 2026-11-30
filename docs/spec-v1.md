@@ -541,7 +541,7 @@ Mise en œuvre de RG-12 à RG-14, RG-30, RG-35 à RG-37, RG-50 à RG-59, RG-61, 
 - Chaque issue s'écrit en une transaction `BEGIN IMMEDIATE` qui relit l'élément pour l'utilisateur, et n'écrit que s'il est encore `submitted` dans ce batch et non supprimé : c'est la clé d'idempotence. Un élément supprimé depuis l'envoi ne reçoit rien (RG-79), et aucune proposition ni aucun tag n'est créé pour lui. Chaque écriture avance `updated_at` et `change_seq` ([ADR-0035](adr/0035-contrat-identifiants-et-synchronisation.md)).
 - Une remise en file ne remet jamais `attempts` à zéro, sauf la réanalyse annulée ci-dessous. Un élément `failed` par une ligne de batch garde son `batch_id` (trace de la dernière tentative) ; un élément `extracted` l'a nul.
 - Un élément coché Privé après le départ de son batch en reçoit le résultat (RG-13, RG-14). Revenu à `extracted` sans fiche (réponse coupée, requête non traitée), il ne repart pas : il est privé (RG-12).
-- **Réanalyse en file annulée** (RG-14, décidé le 30 novembre 2026 avec Ghislain) : un élément privé qui a une fiche n'est jamais laissé `extracted`. Toute transaction qui remet des éléments à `extracted` (issue d'une ligne ou d'un appel direct, retrait d'éléments devenus privés, batch refusé ou en échec, fermeture du batch) et le fait de cocher Privé le ramènent à `analyzed`, avec sa fiche, son classement et `analyzed_at` inchangés, `batch_id` nul, `attempts`, `last_error` et `incomplete_retried` remis à zéro, dans la même transaction et avec son `change_seq`. Décocher Privé ensuite ne le remet pas en file.
+- **Réanalyse en file annulée** (RG-14, décidé le 30 novembre 2026 avec Ghislain) : un élément privé qui a une fiche n'est jamais laissé `extracted`. Toute transaction qui remet des éléments à `extracted` (issue d'une ligne ou d'un appel direct, retrait d'éléments devenus privés, batch refusé ou en échec, fermeture du batch) et le fait de cocher Privé, par la fiche ou par une capture en doublon (RG-15), le ramènent à `analyzed`, avec sa fiche, son classement et `analyzed_at` inchangés, `batch_id` nul, `attempts`, `last_error` et `incomplete_retried` remis à zéro, dans la même transaction et avec son `change_seq`. Décocher Privé ensuite ne le remet pas en file.
 - `last_error` ne contient qu'un **code d'échec**, jamais le message de l'API ni celui du validateur, qui peuvent citer la requête ou la fiche.
 
 #### Validation
@@ -617,11 +617,11 @@ Mise en œuvre de RG-12 à RG-14, RG-33, RG-35, RG-36, RG-61 à RG-64, RG-79 à 
 | --- | --- | --- |
 | Valide | `analyzed` ([écriture](#écriture-dune-réponse-valide)) | `200` avec l'élément |
 | Invalide (validation en échec, autre `stop_reason`) | Une tentative, `last_error = invalid_response` ; `extracted`, fiche gardée s'il en avait une, ou `failed` à la 3e tentative (RG-35) | `200` avec l'élément |
-| Refusée par le service comme invalide (`400 invalid_request_error`) | Une tentative, `last_error = request_errored` ; même suite | `200` avec l'élément |
+| Refusée par le service comme invalide (`400 invalid_request_error`), hors facturation | Une tentative, `last_error = request_errored` ; même suite | `200` avec l'élément |
 | Coupée (`max_tokens`), première fois | `extracted`, `incomplete_retried` à 1, sans tentative ; prochaine analyse, de nuit ou immédiate, à 8 000 tokens ; la fiche d'une réanalyse reste (RG-36) | `200` avec l'élément |
 | Coupée, déjà retentée | `failed`, `last_error = too_long`, sans tentative (RG-36) | `200` avec l'élément |
 | Valide, que la base refuse d'écrire | Une tentative, `last_error = storage_failed` ; même suite que l'invalide | `200` avec l'élément |
-| Aucune réponse utilisable : autre refus du service (401, 402, 403, 404, 413, 429), erreur du service (5xx, 529), délai, connexion perdue, réponse illisible ou de plus de 4 Mio, arrêt du service | Rien n'est écrit, aucune tentative | `503 analysis-unavailable` |
+| Aucune réponse utilisable : `400 invalid_request_error` de facturation (crédit épuisé, limite de dépense atteinte, reconnu à son message, logué `billing`), autre refus du service (401, 402, 403, 404, 409, 413, 429), erreur du service (500, 504, 529), délai, connexion perdue, réponse illisible ou de plus de 4 Mio, arrêt du service | Rien n'est écrit, aucune tentative | `503 analysis-unavailable` |
 | Élément supprimé pendant l'appel | Rien n'est écrit (RG-79), ni proposition ni tag | `404` |
 
 - La réponse est appliquée par le code d'une ligne de batch ([issue de chaque ligne](#issue-de-chaque-ligne)), sans copie : seule la condition d'écriture change. Au lieu de « encore `submitted` dans ce batch », l'élément doit être `extracted`, `analyzed` ou `failed` et non supprimé. Toute écriture d'un appel direct remet `batch_id` à nul.
@@ -642,7 +642,7 @@ Mise en œuvre de RG-12 à RG-14, RG-33, RG-35, RG-36, RG-61 à RG-64, RG-79 à 
 
 **Logs**
 
-- Une ligne par analyse immédiate (`immediate analysis`) : `user_id`, `item_id`, `outcome`, `reason` (classe de motif de la validation), `status` et `error_type` d'un refus du service, tokens, `cost_usd`, `duration_ms`. `outcome` est une issue (`analyzed`, `invalid`, `cut`, `too_long`, `errored`, `deleted`) ou un refus (`not_found`, `private_item`, `not_ready`, `already_submitted`, `no_api_key`, `analysis_busy`, `budget_reached`, `no_answer`, `server_error`, `rejected`, `unreadable`, `stopped`, `copier_unavailable`, `storage_unavailable`, `too_large`, `failed`).
+- Une ligne par analyse immédiate (`immediate analysis`) : `user_id`, `item_id`, `outcome`, `reason` (classe de motif de la validation), `status` et `error_type` d'un refus du service, tokens, `cost_usd`, `duration_ms`. `outcome` est une issue (`analyzed`, `invalid`, `cut`, `too_long`, `errored`, `deleted`) ou un refus (`not_found`, `private_item`, `not_ready`, `already_submitted`, `no_api_key`, `analysis_busy`, `budget_reached`, `no_answer`, `server_error`, `rejected`, `billing`, `unreadable`, `stopped`, `copier_unavailable`, `storage_unavailable`, `too_large`, `failed`).
 - Jamais un titre, un contenu, une réponse, une fiche, le message de l'API ni celui du validateur ; un test le vérifie.
 
 ### Relancer

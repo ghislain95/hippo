@@ -163,7 +163,7 @@ An immediate analysis SHALL run only while no other immediate analysis, nightly 
 - **THEN** the item is `analyzed` before the pass selects anything, and the nightly batch does not carry it
 
 ### Requirement: The outcome of a direct call follows the batch outcomes
-A direct call's response SHALL be validated and applied as a result line of a batch, whatever the starting status, and the answer SHALL be `200` with the item: valid, `analyzed`; invalid, or refused by the service with `400` `invalid_request_error`, one attempt, back to `extracted` with any fiche kept, `failed` at the third; cut, as RG-36. A `failed` item SHALL count its attempts from zero (RG-35, RG-36).
+A direct call's response SHALL be validated and applied as a result line of a batch, whatever the starting status, and the answer SHALL be `200` with the item: valid, `analyzed`; invalid, or refused by the service with `400` `invalid_request_error` not about billing, credit or a spend limit, one attempt, back to `extracted` with any fiche kept, `failed` at the third; cut, as RG-36. A `failed` item SHALL count its attempts from zero (RG-35, RG-36).
 
 #### Scenario: An invalid response counts an attempt
 - **GIVEN** an `extracted` public item with `attempts` 0, and a response holding only text
@@ -211,12 +211,17 @@ A direct call's response SHALL be validated and applied as a result line of a ba
 - **THEN** the answer is `200` with the item `failed`, `last_error` `too_long`, its `attempts` unchanged and its extracted content kept
 
 ### Requirement: A direct call without a usable answer changes nothing
-A call that gets no usable answer SHALL write nothing on the item, count no attempt, record no cost and answer `503 analysis-unavailable`: an error status other than `400` `invalid_request_error`, no answer within its time bound, a lost connection, or an answer that cannot be read. The call SHALL be sent once, never retried (RG-35, ADR-0021).
+A call that gets no usable answer SHALL write nothing on the item, count no attempt, record no cost and answer `503 analysis-unavailable`: an error status other than `400` `invalid_request_error`, a `400` `invalid_request_error` whose message is about billing, credit or a spend limit (the message is read for this classification only, never kept), no answer within its time bound, a lost connection, or an answer that cannot be read. The call SHALL be sent once, never retried (RG-35, ADR-0021).
 
 #### Scenario: Errors of the service change nothing
 - **GIVEN** an `extracted` public item with `attempts` 1, and an AI service answering in turn `401`, `402` with the error type `billing_error`, `403`, `404`, `413`, `429`, `500` and `529`
 - **WHEN** the user analyses the item now once per answer
 - **THEN** every answer is `503` with the problem type `urn:hippo:problem:analysis-unavailable`, and the item keeps its status, `attempts`, `updated_at` and `change_seq`, and no immediate analysis cost is recorded
+
+#### Scenario: A refusal about billing, credit or a spend limit changes nothing
+- **GIVEN** an `extracted` public item, and an AI service answering in turn `400` with the error type `invalid_request_error` and a message about a credit balance too low, about a spend limit, and about billing
+- **WHEN** the user analyses the item now once per answer
+- **THEN** every answer is `503` with the problem type `urn:hippo:problem:analysis-unavailable`, the item keeps its status, `attempts`, `updated_at` and `change_seq`, no immediate analysis cost is recorded, and no log line quotes the message
 
 #### Scenario: A server error is not retried
 - **GIVEN** an `extracted` public item and an AI service answering `500`

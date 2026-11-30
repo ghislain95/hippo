@@ -100,7 +100,7 @@ func TestImmediateClient(t *testing.T) {
 
 	// A spend limit reached answers a 400 invalid_request_error (https://platform.claude.com/docs/en/api/errors,
 	// read on 2026-11-30); an exhausted prepaid credit most likely too: not the item's fault.
-	t.Run("a refusal about billing, credit or a spend limit changes nothing", func(t *testing.T) {
+	t.Run("A refusal about billing, credit or a spend limit changes nothing", func(t *testing.T) {
 		messages := []string{
 			"Your credit balance is too low to access the Anthropic API. Please go to Plans & Billing to upgrade.",
 			"You have reached your specified workspace API usage limits: SPEND LIMIT reached.",

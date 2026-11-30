@@ -205,7 +205,8 @@ func (s *Store) resolveCapture(ctx context.Context, tx *sql.Tx, userID string, i
 }
 
 // mergeDuplicate applies a duplicate capture to the existing item: the note merge, and the
-// privacy that only tightens (RG-04, RG-15). Nothing is written when neither changes.
+// privacy that only tightens (RG-04, RG-15), which cancels a queued reanalysis as SetPrivate
+// does (design D6 of analyze-and-retry). Nothing is written when neither changes.
 func (s *Store) mergeDuplicate(ctx context.Context, tx *sql.Tx, existing Item, in NewItem, merge NoteMerge, now time.Time) (Item, error) {
 	note, noteChanged := existing.UserNote, false
 	if merge != nil {
@@ -230,6 +231,11 @@ func (s *Store) mergeDuplicate(ctx context.Context, tx *sql.Tx, existing Item, i
 	if becomesPrivate {
 		if err := setPrivate(ctx, tx, existing.UserID, existing.ID, true, now, seq); err != nil {
 			return Item{}, err
+		}
+		// Checked Privé, a queued reanalysis goes back to its fiche, as through SetPrivate
+		// (RG-14, design D6 of analyze-and-retry).
+		if err := cancelQueuedReanalysis(ctx, tx, existing.UserID, []string{existing.ID}); err != nil {
+			return Item{}, fmt.Errorf("merge duplicate: %w", err)
 		}
 	}
 	return itemByID(ctx, tx, existing.UserID, existing.ID)

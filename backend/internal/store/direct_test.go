@@ -659,3 +659,40 @@ func TestCancelQueuedReanalysis(t *testing.T) {
 		}
 	})
 }
+
+func TestDuplicateCaptureCancelsQueuedReanalysis(t *testing.T) {
+	t.Run("A duplicate capture checked Privé cancels a queued reanalysis", func(t *testing.T) {
+		e := newResultsEnv(t)
+		id := e.analysed(t, e.users[0])
+		if _, err := e.st.RetryItem(context.Background(), e.users[0], id); err != nil {
+			t.Fatalf("RetryItem: %v", err)
+		}
+		before := e.item(t, e.users[0], id)
+		if before.Status != "extracted" || before.FicheJSON == nil || before.URL == nil {
+			t.Fatalf("set-up: item %s, fiche %s; want a queued reanalysis", before.Status, before.FicheJSON)
+		}
+		e.clock.Advance(time.Minute)
+
+		duplicate := link(*before.URL)
+		duplicate.IsPrivate = true
+		got, created := capture(t, e.st, e.users[0], duplicate, keepNote)
+		if created || got.ID != id {
+			t.Fatalf("capture = %s, created %v; want the existing item", got.ID, created)
+		}
+		after := e.item(t, e.users[0], id)
+		if after.Status != "analyzed" || !after.IsPrivate || string(after.FicheJSON) != string(before.FicheJSON) ||
+			!after.AnalyzedAt.Equal(*before.AnalyzedAt) || after.Attempts != 0 || after.LastError != nil {
+			t.Errorf("item %s, private %v, fiche %s, analyzed_at %v; want analyzed, private, its fiche and date",
+				after.Status, after.IsPrivate, after.FicheJSON, after.AnalyzedAt)
+		}
+		if got.Status != "analyzed" {
+			t.Errorf("the capture answered the item %s, want analyzed", got.Status)
+		}
+		if after.ChangeSeq <= before.ChangeSeq || after.ChangeSeq != store.SequenceForTest(t, e.st) {
+			t.Errorf("change_seq %d → %d; want the capture's, the last drawn", before.ChangeSeq, after.ChangeSeq)
+		}
+		if queue := queueIDs(t, e.st, e.users[0], 200); len(queue) != 0 {
+			t.Errorf("queue = %v, want empty", queue)
+		}
+	})
+}
