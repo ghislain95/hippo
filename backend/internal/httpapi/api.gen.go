@@ -939,7 +939,9 @@ type ItemKind string
 
 // ItemPage defines model for ItemPage.
 type ItemPage struct {
-	Items      []ItemSummary             `json:"items"`
+	Items []ItemSummary `json:"items"`
+
+	// NextCursor Cursor of the next page, null on the last page. Bound to the filters and `q` of the request that issued it: sent with other filters or another `q`, it answers `400`.
 	NextCursor nullable.Nullable[string] `json:"next_cursor"`
 }
 
@@ -1102,7 +1104,7 @@ type Stats struct {
 	QueueSize int `json:"queue_size"`
 }
 
-// SyncPage One page of changes. The `item_count` of categories, content types and tags reflects the moment the row changed; the app recomputes the counts from its cache rather than relying on them after a delta sync.
+// SyncPage One page of changes. The `item_count` of categories, content types and tags is computed when the page is read; the app recomputes the counts from its cache rather than relying on them after a delta sync.
 type SyncPage struct {
 	Categories   []Category    `json:"categories"`
 	ContentTypes []ContentType `json:"content_types"`
@@ -1192,26 +1194,26 @@ type Unauthorized = Problem
 
 // ListItemsParams defines parameters for ListItems.
 type ListItemsParams struct {
-	// Q Full-text search terms.
+	// Q Full-text search: every word must match, as a whole word or the start of a word, ignoring case and accents; plain text, never search syntax. Never logged.
 	Q *string `form:"q,omitempty" json:"q,omitempty"`
 
-	// Type Content type key.
+	// Type Content type key; an unknown or deleted key answers an empty page.
 	Type *ContentTypeKey `form:"type,omitempty" json:"type,omitempty"`
 
-	// Category Category id; includes its subcategories.
+	// Category Category id; includes its subcategories. An unknown, deleted or another user's category answers an empty page.
 	Category *int64 `form:"category,omitempty" json:"category,omitempty"`
 
-	// Tag Tag id; repeat the parameter to require several tags.
+	// Tag Tag id; repeat the parameter to require several tags (every one required). A repeated id counts once; at most 20 distinct ids. An unknown, deleted or another user's tag answers an empty page.
 	Tag *[]int64 `form:"tag,omitempty" json:"tag,omitempty"`
 
 	// Status Processing status.
 	Status     *ProcessingStatus `form:"status,omitempty" json:"status,omitempty"`
 	ReadStatus *ReadStatus       `form:"read_status,omitempty" json:"read_status,omitempty"`
 
-	// Pinned Only pinned items.
+	// Pinned `true`: only pinned items; `false` filters nothing.
 	Pinned *bool `form:"pinned,omitempty" json:"pinned,omitempty"`
 
-	// Unsorted Only items without a category (À trier).
+	// Unsorted `true`: only items without a category (À trier, RG-13); `false` filters nothing.
 	Unsorted *bool `form:"unsorted,omitempty" json:"unsorted,omitempty"`
 
 	// Cursor Opaque cursor returned as `next_cursor` by the previous page. Omit it for the first page.
@@ -1223,7 +1225,7 @@ type ListItemsParams struct {
 
 // SyncChangesParams defines parameters for SyncChanges.
 type SyncChangesParams struct {
-	// SyncToken Token of the previous sync, as returned by its last page.
+	// SyncToken Token of the previous sync, as returned by its last page. Opaque. Never logged.
 	SyncToken *string `form:"sync_token,omitempty" json:"sync_token,omitempty"`
 
 	// Cursor Opaque cursor returned as `next_cursor` by the previous page. Omit it for the first page.

@@ -2,7 +2,9 @@ package store
 
 import (
 	"context"
+	"crypto/rand"
 	"database/sql"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"net/url"
@@ -20,6 +22,10 @@ import (
 //   - VACUUM INTO, which opens a read transaction only on the source, so the copy holds what was
 //     committed when it started and an uncommitted write of the service is not in it; it refuses
 //     a target that exists and is not empty;
+//   - the copy, and the copy only, gets a new random database epoch (stampEpoch), so that a
+//     restored backup refuses every sync token and cursor of the live database (read-api design
+//     D14, RG-98); a copy without the table database_epoch (a database behind the binary) is
+//     left without one;
 //   - the copy is synced, then read back read-only for its migration version (goose reads
 //     goose_db_version only).
 //
@@ -27,6 +33,9 @@ import (
 // a restore. Its errors name no file.
 func Snapshot(ctx context.Context, dbPath, outPath string) (migrationVersion int64, err error) {
 	if err := vacuumInto(ctx, dbPath, outPath); err != nil {
+		return 0, err
+	}
+	if err := stampEpoch(ctx, outPath); err != nil {
 		return 0, err
 	}
 	if err := syncFile(outPath); err != nil {
@@ -70,6 +79,43 @@ func vacuumInto(ctx context.Context, dbPath, outPath string) (err error) {
 	if _, err := db.ExecContext(ctx, `VACUUM INTO ?`, outPath); err != nil {
 		// SQLite's message names the file it could not open: « unable to open database: <path> ».
 		return fmt.Errorf("copy database: %w", withoutPaths(err, outPath, dbPath))
+	}
+	return nil
+}
+
+// stampEpoch writes a new random epoch into the copy at path, when the copy has the table
+// database_epoch, on its own read-write connection: never store.Open, no migration, no WAL (the
+// copy keeps its rollback journal). The live database is never opened for writing. Its errors
+// name no file.
+func stampEpoch(ctx context.Context, path string) (err error) {
+	random := make([]byte, 16)
+	if _, err := rand.Read(random); err != nil {
+		return fmt.Errorf("stamp the copy's epoch: %w", err)
+	}
+	query := url.Values{}
+	query.Set("mode", "rw") // never creates the file
+	uri := url.URL{Scheme: "file", OmitHost: true, Path: path, RawQuery: query.Encode()}
+	db, err := sql.Open("sqlite", uri.String())
+	if err != nil {
+		return fmt.Errorf("open database copy: %w", err)
+	}
+	defer func() {
+		if closeErr := db.Close(); closeErr != nil && err == nil {
+			err = fmt.Errorf("close database copy: %w", withoutPaths(closeErr, path))
+		}
+	}()
+	db.SetMaxOpenConns(1)
+	var tables int
+	if err := db.QueryRowContext(ctx,
+		`SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'database_epoch'`).Scan(&tables); err != nil {
+		return fmt.Errorf("stamp the copy's epoch: %w", withoutPaths(err, path))
+	}
+	if tables == 0 {
+		// A database behind the binary: the migration gives it an epoch when a service opens it.
+		return nil
+	}
+	if _, err := db.ExecContext(ctx, `UPDATE database_epoch SET value = ? WHERE id = 1`, hex.EncodeToString(random)); err != nil {
+		return fmt.Errorf("stamp the copy's epoch: %w", withoutPaths(err, path))
 	}
 	return nil
 }

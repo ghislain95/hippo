@@ -49,7 +49,7 @@ Terms this change introduces or makes precise; `doc-keeper` adds them to `docs/g
 | --- | --- |
 | `api/openapi.yaml` | descriptions of `listItems` (its parameters included), `getItem`, `syncChanges`, `ItemPage.next_cursor`, `SyncPage`, the `sync-expired` row of the problem catalogue; `info.version` 0.2.0 → 0.3.0; no operation, parameter or component schema added or removed (D18); `make generate` |
 | `internal/store` | migration `00008_reading.sql` (D1–D3, D14); new `reading.go` (list, search, bulk item loading, D4–D9), `sync.go` (sync state and pages, D11–D12), `epoch.go` (D14); `snapshot.go` stamps the copy (D14); `items.go`: `Item` reads in a read-only transaction (D9) |
-| `internal/store/storetest` | helpers for states no store function writes yet: pin, annotations, category of an item, category colour, tag renamed, tag detached, content type deleted, `created_at` of an item; a read of `items_fts` rowids and of the epoch of a database file |
+| `internal/store/storetest` | helpers for states no store function writes yet: pin, annotations, category of an item, content type of an item, reading status, category colour, title, search text, tag renamed, tag detached, content type deleted, proposed type for an item, `created_at` of an item, search index dropped; a read of `items_fts` rowids and of the epoch of a database file; an SQL write that does not advance the sequence, for the trigger tests only; a database stopped at migration 7 with its rows (`SeedBeforeSearch`, shared by the store and the HTTP test of « Items captured before the search existed are found ») and a store opened on an existing file (`OpenAt`: a service started on that database, or restarted) |
 | `internal/library` (new domain package, planned by `docs/dev/conventions-backend.md` « Organisation ») | `List`, `Item`, `Sync`: validation of what the generated code does not check, words of `q`, list cursor, sync token and cursor, expiry rules, default category colour (D4, D6, D8, D13, D17) |
 | `internal/httpapi` | `ListItems`, `GetItem`, `SyncChanges` in `reading.go` and `sync.go`; the three stubs removed; `itemSummaryFromStore`; `Options.Library`; `operations_test.go` `implementedOperations` |
 | `internal/backup` | none in code: `store.Snapshot` stamps the copy before `Run` measures it; new tests only |
@@ -125,7 +125,7 @@ No `change_seq` is advanced: nothing synced changes. Test « Items captured befo
 - `library` trims `q` and splits it on Unicode white space (`strings.Fields`). A word is **searchable** when it holds at least one letter or digit (`unicode.IsLetter`, `unicode.IsNumber`), the characters `unicode61` keeps as tokens; other words are dropped. No searchable word → empty page, `next_cursor` null, without querying the store (spec « A query without searchable word answers an empty page »). `q` empty before trimming → `400` (`minLength: 1`).
 - `store` alone writes FTS5 syntax: each word becomes a string `"` + word with every `"` doubled + `"`, followed by `*`; words are joined by a space, FTS5's implicit `AND` (https://sqlite.org/fts5.html § 3.1 « strings », § 3.3 « prefix queries », § 3.6 implicit AND). The expression is bound as a parameter: `items_fts MATCH ?`. Consequences, all in the specs: `OR`, `NEAR`, `NOT`, `AND`, `*`, `:`, `(`, `-`, `+` are characters of a string; a word that splits into several tokens (`spring-boot`, `title:citron`) is a phrase whose last token is a prefix: its parts must follow each other, which is how a hyphenated tag is found; `c++` is the prefix `c`.
 - Rejected: stripping punctuation in Go (it would duplicate the tokenizer, and miss its rules); FTS5's own query syntax (the user would have to learn it, and a stray quote would error).
-- Unverified: an empty phrase (a word whose characters are all letters `unicode61` does not keep, such as some private-use or combining marks) may make FTS5 refuse the expression. It would answer `500` without the query (D16). Not reachable from the French keyboard; logged and observable if it ever happens.
+- Verified during implementation (store test `TestSearchWordWithoutToken`, HTTP sub-test « a word the tokenizer keeps nothing of is ignored, and alone finds nothing »): a word `library` keeps but `unicode61` keeps nothing of (U+19B0 or U+1CF2: letters for Go, separators for the tokenizer; private-use characters and letters newer than the tokenizer's tables are kept by both) becomes an empty phrase, which FTS5 accepts without error: ignored next to other words, and alone it matches nothing (`200`, empty page). No `500`, so `library` does not need to drop such words; the test pins the behaviour should a driver update change it.
 
 ### D5. Relevance
 
@@ -152,7 +152,7 @@ Every list query is `FROM items i [JOIN items_fts_rowids m ON m.item_id = i.id J
 | Filter | SQL |
 | --- | --- |
 | `type` | `i.type_id = (SELECT id FROM content_types WHERE key = ? AND deleted_at IS NULL)` (shared table, ADR-0022) |
-| `category` | `i.category_id IN (SELECT id FROM categories WHERE user_id = ? AND deleted_at IS NULL AND (id = ? OR parent_id = ?))`: the user's live category and its live subcategories (two levels, RG-51). `items.category_id` has no composite foreign key: an item pointing at another user's category id is never matched, because the set is the user's (spec « Another user's category answers an empty page ») |
+| `category` | `i.category_id IN (SELECT c.id FROM categories c JOIN categories r ON r.id = ? AND r.user_id = c.user_id AND r.deleted_at IS NULL WHERE c.user_id = ? AND c.deleted_at IS NULL AND (c.id = r.id OR c.parent_id = r.id))`: the user's live category and its live subcategories (two levels, RG-51); a deleted category lists nothing, its live subcategories included (the join on `r`, made precise during implementation). `items.category_id` has no composite foreign key: an item pointing at another user's category id is never matched, because the set is the user's (spec « Another user's category answers an empty page ») |
 | `tag` (each) | `EXISTS (SELECT 1 FROM item_tags it JOIN tags t ON t.id = it.tag_id AND t.user_id = it.user_id WHERE it.user_id = ? AND it.item_id = i.id AND it.tag_id = ? AND t.deleted_at IS NULL)` |
 | `status`, `read_status` | `i.status = ?`, `i.read_status = ?` |
 | `pinned=true` | `i.is_pinned = 1` |
@@ -212,6 +212,7 @@ The generated code binds types only (`docs/dev/conventions-backend.md` « Contra
   3. `epoch` ≠ the database's → `410`;
   4. `bound` > the current sequence value → `410` (a database put back by hand keeps its epoch: the runbook's manual copy before `hippo backup` existed);
   5. `now − bound_at` > 30 × 24 h → `410` (ADR-0035). A `bound_at` in the future is accepted (a clock set back must not lock the app out).
+- **A cursor ages like its token**: a cursor carries the `bound_at` of the first page of its sync, the date the contract gives its bound, so check 5 applies to every page and a sync still paging 30 days after its first page ends in `410`.
 - **Cursor and token together**: a cursor carries `full` and `from`. With `full`, the request MUST NOT carry `sync_token`; otherwise it MUST carry a token whose `bound` equals the cursor's `from` and whose epoch is the cursor's. Mismatch → `400` (spec « A cursor sent with another sync token is refused »).
 - **No signature**: a token or cursor carries no user and gives no right. Every query filters by the authenticated `user_id` (content types aside, shared by design): a token of the user used by another user, or a hand-made one, can only choose which slice of the caller's own rows is answered (spec « A token used by another user returns only that user's rows »). A forged epoch or date only produces a `410`. An HMAC would need a server secret and its rotation, for no protection gained.
 - `now` comes from the clock given to `library.Service` (`time.Now` in `cmd/hippo`, a fake in tests).
@@ -299,6 +300,9 @@ type ListQuery struct {
     Limit      int        // entries to read (library asks limit + 1)
 }
 type ListPosition struct { Pinned bool; CreatedAt string; ID string }
+func PositionOf(item Item) ListPosition // the position of a listed item, for the next cursor
+const MaxListTags = 20                  // ListItems refuses more, as it refuses Limit < 1,
+                                        // a keyset with words, an offset without, an empty word
 
 type SyncState struct { Epoch string; Sequence int64 }
 type SyncWindow struct {
@@ -323,6 +327,21 @@ type SyncPage struct {
 
 - `httpapi` decodes, calls `library`, maps errors (`ValidationError`, `ErrBadCursor`, `ErrBadToken` → `400 about:blank`; `ErrSyncExpired` → `410 urn:hippo:problem:sync-expired`; `store.ErrNotFound` → `404`) and maps rows (`itemFromStore`, new `itemSummaryFromStore`, category, type, tag, tombstones). No rule in the handlers (conventions « Dépendances entre couches »).
 - Bodies are not written here; signatures may move during implementation, with this section updated in the same move (`openspec/config.yaml`, apply guidance).
+- **Made precise during implementation (list and detail):**
+  - `library.Store` holds `ListItems` and `Item` only until the sync is implemented; `SyncState` and `ReadSync` join it with `Sync`.
+  - `List` checks in this order: the bounds of D8 (`*ValidationError`, field named, value never quoted), then the cursor (`ErrBadCursor` when it is not an `l1.` cursor, when its fingerprint is not the request's, or when its position is not of the request's order: a keyset without search, an offset with), then answers an empty page without reading the store for `unsorted` with `category` and for a `q` without searchable word. A bad cursor is therefore a `400` even on a request that would answer an empty page.
+  - The fingerprint hashes a length-prefixed canonical text of the filters (`q`, `type`, `category`, distinct sorted `tag` ids, `status`, `read_status`, `pinned` and `unsorted` as « true or not »), not their JSON: no encoding error path. A keyset cursor is refused unless its `created_at` parses with `store.TimeLayout` and its id is not empty; an offset cursor unless its offset is at least 0. The cursor JSON is read strictly (no unknown member, nothing after the value, `k` or `o` but not both).
+  - `httpapi.Library` is the interface the handlers consume (`List`, `Item`); `cmd/hippo` passes `library.NewService(st, time.Now)`.
+- **Made precise during implementation (sync):**
+  - `library.Store` gains `SyncState` and `ReadSync`, `httpapi.Library` gains `Sync`.
+  - `store`: the table rank is a type, `SyncRank`, with `RankContentType`, `RankCategory`, `RankTag`, `RankItem` (0 to 3); `SyncPosition.Rank` and `Tombstone.Rank` use it; `Tombstone.ID` is the item id, the content type's key, or the decimal id of a category or tag (the union projects every id as text; `httpapi` maps it back to an integer). `SyncCategory` embeds `Category` with `ProposalReason`, `Color`, `RootColor`, `CreatedAt`, `UpdatedAt`, `ItemCount`; `SyncContentType` embeds `ContentType` with `ProposalReason`, `ItemCount`; `SyncTag` is `{ID, Name, ItemCount}`.
+  - `ReadSync` reads `Limit + 1` entries itself and sets `More` and `Last`; it refuses a window it cannot read (limit below 1, a full sync not from 0, a position without bound or outside `(From, Bound]`): programming errors of `library`.
+  - Counts are a correlated subquery of each table's bulk read (still one query per table and per page), not a separate grouped query (D12). The root's colour is the parent's `color`, read without its `deleted_at` (a live subcategory of a deleted root keeps the colour it showed).
+  - `library.SyncResult` lists its members instead of embedding `store.SyncPage`: `Items`, `Categories []library.SyncCategory` (`store.SyncCategory` plus `DisplayColor`, where `library` applies `DefaultCategoryColor`), `ContentTypes`, `Tags`, `Tombstones`, `NextCursor`, `Token`.
+  - Order of the checks of `Sync`: `limit` (`*ValidationError`); the token, then the cursor, checks 1 and 2 of D13 (`ErrBadToken`/`ErrBadCursor` 400, then `ErrSyncExpired` 410 for another version); then the consistency of cursor and token (`ErrBadCursor`, so a mismatch is a `400` even when one of them would expire); then `SyncState` and checks 3 to 5 for the token, then the cursor. Check 1 wants the expected letter, one or more digits, a dot and a non-empty base64url text (no padding); the JSON is read strictly (every member present, no unknown one, nothing after it). A cursor is also refused (`400`) when its `from` is above its bound, a full one does not start at 0, or its position is not inside `(from, bound]` with a known rank and an id. Check 5 refuses strictly more than 30 × 24 h: a token exactly 30 days old is accepted. The epoch put in a new token or cursor is the `SyncState` one, read before the page (the service is stopped for any change of epoch); the bound is the page's own (D11).
+  - The `410` problem: title `Sync expired`, `detail` « La synchronisation a expiré : videz le cache et synchronisez tout de nouveau. », `instance` `/api/sync` without the query string.
+  - `stampEpoch` opens the copy with `mode=rw` (never creates a file), checks `sqlite_master` for `database_epoch`, writes 16 bytes of `crypto/rand` as lower hex; its errors go through `withoutPaths`.
+  - Tests: `storetest.HasDatabaseEpoch` (a copy behind the binary has no table); in `httpapi` tests, `serve` is split out of `newFixtureAt` so that a test stops the service (server and store closed) and starts it again on the same file with the same users (restart, hand copy put back). The backup scenarios that need a sync run in `cmd/hippo` (`restore_sync_test.go`; `hippo backup` as a process, the restore of the runbook); « Each backup gets its own epoch » waits for the next second, backups being named to the second. The others are in `internal/backup/epoch_test.go`, whose depguard rule forbids `internal/httpapi`.
 
 ### D18. Contract edits (first task, contract first)
 
@@ -358,7 +377,7 @@ No service path writes a tombstone yet (E4-05 deletes, E4-07/E4-08 merge). Tests
 - [The index triggers add work to every write of a searched field] → `WHEN` clauses skip writes that change nothing searched; a refresh is a few index pages.
 - [A `500` on one unreadable fiche blocks the whole sync] → chosen on purpose (D15); the log names the item, a repair unblocks it.
 - [The default category colour is a design value without a business rule] → Open Questions; changing it later changes one constant and no spec.
-- [The empty-phrase edge of D4 is unverified] → `500` without the query, logged; a test with an unusual private-use character documents what FTS5 does.
+- [The empty-phrase edge of D4] → verified: FTS5 ignores an empty phrase, no `500`; `TestSearchWordWithoutToken` fails if a driver update changes that.
 
 ## Migration Plan
 

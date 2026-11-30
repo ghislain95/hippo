@@ -313,9 +313,16 @@ func setPrivate(ctx context.Context, tx *sql.Tx, userID, id string, private bool
 	return nil
 }
 
-// Item returns the item id of userID, or ErrNotFound.
+// Item returns the live item id of userID, or ErrNotFound, for an unknown, deleted or another
+// user's item (RG-90). It reads in one read-only transaction, so that the item, its assets and
+// its tags come from one state of the database and no write waits for it (read-api design D9).
 func (s *Store) Item(ctx context.Context, userID, id string) (Item, error) {
-	return itemByID(ctx, s.db, userID, id)
+	tx, err := readOnlyTx(ctx, s.db)
+	if err != nil {
+		return Item{}, fmt.Errorf("read item: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }() // read only: nothing to commit
+	return itemByID(ctx, tx, userID, id)
 }
 
 // querier is what a read needs from a *sql.DB or a *sql.Tx.
@@ -362,7 +369,7 @@ func itemByNormalizedURL(ctx context.Context, db querier, userID, normalizedURL 
 // withAssetsAndTags reads the item of row, its assets and its tags, so that every item read back
 // carries them.
 func withAssetsAndTags(ctx context.Context, db querier, row *sql.Row) (Item, error) {
-	item, err := scanItem(row)
+	item, err := scanItem(row.Scan)
 	if err != nil {
 		return Item{}, err
 	}
@@ -375,7 +382,9 @@ func withAssetsAndTags(ctx context.Context, db querier, row *sql.Row) (Item, err
 	return item, nil
 }
 
-func scanItem(row *sql.Row) (Item, error) {
+// scanItem reads a row of itemColumns through scan (a *sql.Row or *sql.Rows Scan); a missing
+// *sql.Row is ErrNotFound.
+func scanItem(scan func(dest ...any) error) (Item, error) {
 	var (
 		item                                         Item
 		url, siteName, userNote                      sql.Null[string]
@@ -388,7 +397,7 @@ func scanItem(row *sql.Row) (Item, error) {
 		batchID, typeKey, fiche                      sql.Null[string]
 		categoryID, envelopeVersion                  sql.Null[int64]
 	)
-	err := row.Scan(&item.ID, &item.UserID, &item.Kind, &item.Source, &item.Title, &url, &siteName, &userNote,
+	err := scan(&item.ID, &item.UserID, &item.Kind, &item.Source, &item.Title, &url, &siteName, &userNote,
 		&item.IsPrivate, &item.Status, &extractionMode, &item.ContentTruncated, &readingMinutes,
 		&contentOK, &contentIssue, &language, &freshness, &model, &promptVersion, &schemaVersion, &userEdited,
 		&annotations, &item.IsPinned, &item.ReadStatus, &item.ReadProgress, &item.Attempts, &lastError,

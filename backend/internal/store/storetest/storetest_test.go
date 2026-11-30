@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"net/url"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -228,6 +229,215 @@ func TestSetFicheJSON(t *testing.T) {
 		got, err := st.Item(ctx, userID, item.ID)
 		if err != nil || string(got.FicheJSON) != `{"template":"tip"` || got.ChangeSeq <= item.ChangeSeq {
 			t.Errorf("fiche %q, change_seq %d (was %d), %v; want the raw fiche written", got.FicheJSON, got.ChangeSeq, item.ChangeSeq, err)
+		}
+	})
+}
+
+// sequenceOf reads the value of the modification sequence of the database at path.
+func sequenceOf(t *testing.T, path string) int64 {
+	t.Helper()
+	var value int64
+	readOne(t, path, `SELECT value FROM sync_sequence WHERE id = 1`, &value)
+	return value
+}
+
+func TestReadingHelpers(t *testing.T) {
+	ctx := context.Background()
+
+	t.Run("SetPinned, SetAnnotations, SetTitle and SetCreatedAt write the item with a new change_seq", func(t *testing.T) {
+		st, path, userID, itemID := ownerWithItem(t)
+		captured, err := st.Item(ctx, userID, itemID)
+		if err != nil {
+			t.Fatalf("Item: %v", err)
+		}
+		created := time.Date(2026, 11, 2, 9, 30, 0, 0, time.UTC)
+		storetest.SetPinned(t, path, userID, itemID, true)
+		storetest.SetAnnotations(t, path, userID, itemID, new("Relu"))
+		storetest.SetTitle(t, path, userID, itemID, "Un titre")
+		storetest.SetCreatedAt(t, path, userID, itemID, created)
+
+		item, err := st.Item(ctx, userID, itemID)
+		if err != nil {
+			t.Fatalf("Item: %v", err)
+		}
+		if !item.IsPinned || item.Annotations == nil || *item.Annotations != "Relu" || item.Title != "Un titre" ||
+			!item.CreatedAt.Equal(created) {
+			t.Errorf("item = pinned %v, annotations %v, title %q, created %v; want pinned, Relu, Un titre, %v",
+				item.IsPinned, item.Annotations, item.Title, item.CreatedAt, created)
+		}
+		if item.ChangeSeq != captured.ChangeSeq+4 {
+			t.Errorf("change_seq = %d, want %d", item.ChangeSeq, captured.ChangeSeq+4)
+		}
+
+		storetest.SetPinned(t, path, userID, itemID, false)
+		storetest.SetAnnotations(t, path, userID, itemID, nil)
+		if item, err = st.Item(ctx, userID, itemID); err != nil || item.IsPinned || item.Annotations != nil {
+			t.Errorf("item = pinned %v, annotations %v (%v); want unpinned without annotations", item.IsPinned, item.Annotations, err)
+		}
+	})
+
+	t.Run("SetItemType and SetReadStatus write the type and the reading status", func(t *testing.T) {
+		st, path, userID, itemID := ownerWithItem(t)
+		storetest.SetItemType(t, path, userID, itemID, "recipe")
+		storetest.SetReadStatus(t, path, userID, itemID, "read")
+		item, err := st.Item(ctx, userID, itemID)
+		if err != nil || item.TypeKey == nil || *item.TypeKey != "recipe" || item.ReadStatus != "read" {
+			t.Errorf("type %v, read status %q (%v); want recipe, read", item.TypeKey, item.ReadStatus, err)
+		}
+	})
+
+	t.Run("SetSearchText writes the flattened fiche", func(t *testing.T) {
+		_, path, userID, itemID := ownerWithItem(t)
+		storetest.SetSearchText(t, path, userID, itemID, "Une fiche à plat")
+		if got := storetest.ItemAnalysisColumns(t, path, userID, itemID).SearchText; got == nil || *got != "Une fiche à plat" {
+			t.Errorf("search_text = %v, want the text written", got)
+		}
+	})
+
+	t.Run("SetItemCategory writes any category id, another user's included, and nil", func(t *testing.T) {
+		st, path, userID, itemID := ownerWithItem(t)
+		otherID, err := st.CreateUser(ctx, "other", "hash-other")
+		if err != nil {
+			t.Fatal(err)
+		}
+		foreign := storetest.AddCategory(t, path, otherID, storetest.NewCategory{Name: "Ailleurs", Status: "active"})
+		storetest.SetItemCategory(t, path, userID, itemID, &foreign)
+		item, err := st.Item(ctx, userID, itemID)
+		if err != nil || item.CategoryID == nil || *item.CategoryID != foreign {
+			t.Errorf("category = %v (%v), want %d", item.CategoryID, err, foreign)
+		}
+		storetest.SetItemCategory(t, path, userID, itemID, nil)
+		if item, err = st.Item(ctx, userID, itemID); err != nil || item.CategoryID != nil {
+			t.Errorf("category = %v (%v), want none", item.CategoryID, err)
+		}
+	})
+
+	t.Run("SetCategoryColor writes the colour of the user's category", func(t *testing.T) {
+		_, path, userID, _ := ownerWithItem(t)
+		id := storetest.AddCategory(t, path, userID, storetest.NewCategory{Name: "Couleurs", Status: "active"})
+		storetest.SetCategoryColor(t, path, userID, id, new("#FF8800"))
+		var color string
+		readOne(t, path, `SELECT COALESCE(color, 'null') FROM categories WHERE user_id = ? AND id = ?`, &color, userID, id)
+		if color != "#FF8800" {
+			t.Errorf("color = %s, want #FF8800", color)
+		}
+	})
+
+	t.Run("RenameTag and DetachTag write the tags of the user", func(t *testing.T) {
+		st, path, userID, itemID := ownerWithItem(t)
+		goID := storetest.AddTag(t, path, userID, "golang")
+		keptID := storetest.AddTag(t, path, userID, "kept")
+		storetest.AttachTag(t, path, userID, itemID, goID)
+		storetest.AttachTag(t, path, userID, itemID, keptID)
+		storetest.RenameTag(t, path, userID, goID, "go-lang")
+		storetest.DetachTag(t, path, userID, itemID, keptID)
+
+		if ids := storetest.TagIDs(t, path, userID); ids["go-lang"] != goID || ids["golang"] != 0 {
+			t.Errorf("tags = %v, want golang renamed go-lang", ids)
+		}
+		item, err := st.Item(ctx, userID, itemID)
+		if err != nil || len(item.TagIDs) != 1 || item.TagIDs[0] != goID {
+			t.Errorf("TagIDs = %v (%v), want only %d", item.TagIDs, err, goID)
+		}
+	})
+
+	t.Run("AddProposedType gives a proposed type to the item, DeleteContentType deletes it", func(t *testing.T) {
+		st, path, userID, itemID := ownerWithItem(t)
+		id := storetest.AddProposedType(t, path, userID, itemID,
+			storetest.NewProposedType{Key: "podcast", Name: "Podcast", Reason: "An episode"})
+		item, err := st.Item(ctx, userID, itemID)
+		if err != nil || item.TypeKey == nil || *item.TypeKey != "podcast" {
+			t.Fatalf("type = %v (%v), want podcast", item.TypeKey, err)
+		}
+		var state string
+		readOne(t, path, `SELECT status || '|' || proposal_reason FROM content_types WHERE id = ?`, &state, id)
+		if state != "proposed|An episode" {
+			t.Errorf("type = %s, want proposed with its reason", state)
+		}
+		storetest.DeleteContentType(t, path, "podcast")
+		var deleted bool
+		readOne(t, path, `SELECT deleted_at IS NOT NULL FROM content_types WHERE key = 'podcast'`, &deleted)
+		if !deleted {
+			t.Error("content type podcast is not deleted")
+		}
+	})
+
+	t.Run("SearchRowids reads one row per live item, DropSearchIndex drops the index", func(t *testing.T) {
+		_, path, userID, itemID := ownerWithItem(t)
+		if got := storetest.SearchRowids(t, path); len(got) != 1 {
+			t.Errorf("search rowids = %v, want one for the live item", got)
+		}
+		storetest.DeleteItem(t, path, userID, itemID)
+		if got := storetest.SearchRowids(t, path); len(got) != 0 {
+			t.Errorf("search rowids = %v after the deletion, want none", got)
+		}
+		storetest.DropSearchIndex(t, path)
+		var tables int
+		readOne(t, path, `SELECT COUNT(*) FROM sqlite_master WHERE name = 'items_fts'`, &tables)
+		if tables != 0 {
+			t.Error("items_fts still exists")
+		}
+	})
+
+	t.Run("DatabaseEpoch reads the epoch of the database", func(t *testing.T) {
+		_, path := storetest.OpenWithPath(t)
+		epoch := storetest.DatabaseEpoch(t, path)
+		if len(epoch) != 32 {
+			t.Errorf("epoch = %q, want 32 hex digits", epoch)
+		}
+	})
+
+	t.Run("HasDatabaseEpoch tells a database with an epoch from one behind the binary", func(t *testing.T) {
+		_, path := storetest.OpenWithPath(t)
+		behind := filepath.Join(t.TempDir(), "hippo.db")
+		storetest.CreateAtVersion(t, behind, 7)
+		if !storetest.HasDatabaseEpoch(t, path) || storetest.HasDatabaseEpoch(t, behind) {
+			t.Errorf("HasDatabaseEpoch = %v at the latest version, %v at version 7; want true, false",
+				storetest.HasDatabaseEpoch(t, path), storetest.HasDatabaseEpoch(t, behind))
+		}
+	})
+
+	t.Run("SeedBeforeSearch stops the database at version 7 with its items and the sequence", func(t *testing.T) {
+		path := filepath.Join(t.TempDir(), "hippo.db")
+		seed := storetest.SeedBeforeSearch(t, path)
+		if v := storetest.MigrationVersion(t, path); v != 7 {
+			t.Errorf("migration version = %d, want 7", v)
+		}
+		if got := storetest.ItemCount(t, path, seed.UserID); got != 3 {
+			t.Errorf("items = %d, want 3", got)
+		}
+		if got := sequenceOf(t, path); got != seed.Sequence {
+			t.Errorf("sequence = %d, want %d", got, seed.Sequence)
+		}
+	})
+
+	t.Run("OpenAt migrates the database at path and reads the time from its clock", func(t *testing.T) {
+		path := filepath.Join(t.TempDir(), "hippo.db")
+		seed := storetest.SeedBeforeSearch(t, path)
+		now := time.Date(2026, 11, 30, 8, 0, 0, 0, time.UTC)
+		st := storetest.OpenAt(t, path, func() time.Time { return now })
+		if v := storetest.MigrationVersion(t, path); v < 8 {
+			t.Errorf("migration version = %d, want the latest", v)
+		}
+		item, _, err := st.CaptureItem(ctx, seed.UserID, store.NewItem{Kind: "note", Source: "share", Status: "queued", Title: "Note"},
+			func(existing *string, _ time.Time) (*string, bool) { return existing, false })
+		if err != nil || !item.CreatedAt.Equal(now) {
+			t.Errorf("CaptureItem = %v, %v; want an item created at %v", item.CreatedAt, err, now)
+		}
+	})
+
+	t.Run("ExecWithoutSequence writes without advancing the sequence", func(t *testing.T) {
+		st, path, userID, itemID := ownerWithItem(t)
+		before := sequenceOf(t, path)
+		n := storetest.ExecWithoutSequence(t, path, `UPDATE items SET title = 'Autre' WHERE user_id = ? AND id = ?`, userID, itemID)
+		if n != 1 {
+			t.Errorf("rows written = %d, want 1", n)
+		}
+		if after := sequenceOf(t, path); after != before {
+			t.Errorf("sequence = %d, want %d", after, before)
+		}
+		if item, err := st.Item(ctx, userID, itemID); err != nil || item.Title != "Autre" {
+			t.Errorf("title = %q (%v), want Autre", item.Title, err)
 		}
 	})
 }

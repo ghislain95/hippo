@@ -1,6 +1,7 @@
 package store
 
 import (
+	"context"
 	"database/sql"
 	"testing"
 )
@@ -556,4 +557,10 @@ func SnapshotDBForTest(t testing.TB, path string) *sql.DB {
 	}
 	t.Cleanup(func() { _ = db.Close() })
 	return db
+}
+
+// StampEpochForTest writes a new epoch into the database copy at path, as Snapshot does after
+// its VACUUM INTO (tests of a stamping that fails).
+func StampEpochForTest(ctx context.Context, path string) error {
+	return stampEpoch(ctx, path)
 }
