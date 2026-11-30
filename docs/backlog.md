@@ -337,28 +337,35 @@ Les écrans sont **maquettés et validés** avant d'être codés. Le gros travai
 
 ### E5-01 — Socle de l'appli · M
 
+✅ Terminé le 30 novembre 2026 par le change `app-foundation-share` ([archive](../openspec/changes/archive/2026-11-30-app-foundation-share/proposal.md)), avec E5-02. QA sur l'iPhone faite le 18 novembre 2026.
+
 ADR-0012, ADR-0017
 - Navigation (`expo-router`), client d'API généré, gestion du token et de l'URL du serveur injectés au build.
-- Thèmes clair et sombre (automatique, forçable), taille du texte respectant le réglage iOS.
-- Couleur d'accent par catégorie.
+- Thèmes clair et sombre suivant iOS, taille du texte respectant le réglage iOS.
+- Accueil provisoire en attendant la Bibliothèque : nom, état du serveur, comment capturer.
+- Déplacé avec Ghislain le 13 novembre 2026 (change `app-foundation-share`) : la couleur d'accent par catégorie va en E5-03 (les catégories ne sont pas servies avant E4) ; le thème forcé clair ou sombre va en E5-08 (il demande l'écran Réglages).
 
 ### E5-02 — Extension de partage · M
+
+✅ Terminé le 30 novembre 2026 par le change `app-foundation-share` ([archive](../openspec/changes/archive/2026-11-30-app-foundation-share/proposal.md)), avec E5-01 — **QA iPhone différée** : la QA du 18 novembre 2026 est passée sauf deux photos partagées d'un coup (corrigé) ; les revérifications sur l'iPhone avec le nouveau build sont différées à une session de QA groupée, décision de Ghislain du 30 novembre 2026. La règle d'activation corrigée après la QA du 18 novembre (deux photos refusées) n'est vérifiée que sur le simulateur ; Instagram, Notes, Live Photo et la mémoire avec une très grosse image restent à vérifier sur l'iPhone. Précise RG-01 (forme d'un partage).
 
 RG-01 à RG-06, RG-10 · ADR-0014, ADR-0036
 - Partager un lien, un texte ou une image ouvre un mini formulaire : aperçu, note facultative, interrupteur Privé décoché, bouton Enregistrer.
 - Confirmation visible en moins de 5 secondes avec un bon réseau ; message clair et bouton « Copier le lien » si le serveur est injoignable.
 - Extension en Swift et SwiftUI, cible générée par `@bacons/apple-targets` (nouvelle dépendance de l'appli, ADR-0036).
-- Points ouverts par le prototype E1, à trancher au cadrage :
-  - conventions du code Swift (format, lint, tests) ;
-  - format des images : Photos les fournit en JPEG, même une capture d'écran ; garder le JPEG ou demander l'original (RG-02).
-- Hérité d'E2-04 (27 octobre 2026) : vérifier la taille de l'image (20 Mo, RG-02) avant l'envoi. Un `413` reçu en plein envoi peut arriver comme une erreur réseau, et l'extension afficherait à tort « serveur injoignable ».
-- Hérité d'E2-08 (2 novembre 2026) : partager un fichier PDF (et non un lien) depuis Fichiers ou une autre appli n'est pas une forme de capture ; à cadrer avec Ghislain si le besoin se confirme.
+- Tranché au cadrage avec Ghislain le 13 novembre 2026 (change `app-foundation-share`) :
+  - format des images (point ouvert par le prototype E1) : l'original quand l'appli source le propose, HEIC, puis PNG, puis WebP, sinon JPEG (RG-02, [spec](spec-v1.md#application-mobile)) ;
+  - conventions du code Swift (point ouvert par le prototype E1) : `swift format` et `swift test`, sans dépendance ([conventions](dev/conventions-app.md#swift-de-lextension)) ;
+  - taille de l'image (héritée d'E2-04) : vérifiée avant l'envoi, pour qu'une image trop lourde ne s'affiche jamais comme « serveur injoignable » ;
+  - fichier PDF (hérité d'E2-08) : partager un fichier, PDF ou autre, est hors V1 ; un lien vers un PDF reste un lien ;
+  - texte partagé : il devient une note, ou la note de capture d'un lien ou d'une image (RG-01, précisée le même jour).
 
 ### E5-03 — Bibliothèque · M
 
 RG-95, RG-96
 - Liste des éléments en cartes (titre, site, type, pastille de catégorie, badge « en attente » tant que non analysé).
 - Repère du prototype E1 pour les maquettes : effet verre apprécié, arrondi des cartes d'environ 16 points plutôt que 24.
+- Couleur d'accent par catégorie (venue d'E5-01 le 13 novembre 2026).
 - Recherche et filtres combinables ; bandeau « Reprendre la lecture » pour le dernier élément en cours.
 
 ### E5-04 — Fiche et templates · M
@@ -389,6 +396,7 @@ RG-70 à RG-73
 ### E5-08 — Réglages · M
 
 - Thème, taille du texte, état du serveur, file d'attente, coût du mois et alerte de budget, échecs avec bouton Relancer, export Markdown.
+- Thème forcé clair ou sombre, en plus de l'automatique (venu d'E5-01 le 13 novembre 2026).
 
 ### E5-09 — Hors ligne · M
 
@@ -435,6 +443,17 @@ RG-92 · RG-98 · ADR-0020 · ADR-0039
 - Logs JSON lisibles depuis l'interface Docker du NAS ; aucun secret ni contenu d'élément dans les logs.
 - Procédure de mise à jour et de retour arrière dans `docs/runbook-nas.md`.
 
+### E6-05 — Mise à jour automatique · S
+
+✅ Terminé le 24 novembre 2026 par le change `nightly-update` ([archive](../openspec/changes/archive/2026-11-24-nightly-update/proposal.md), [ADR-0040](adr/0040-mise-a-jour-automatique-de-nuit.md), [runbook NAS](runbook-nas.md#11-mise-à-jour-automatique)) : QA d'avant fusion faite sur le NAS par Ghislain (script installé, frein à main, passage réel arrêté sans rien toucher, ACL d'UGOS retirée) ; la QA d'après fusion (première mise à jour de nuit) se fait sur le NAS après la fusion, ses résultats dans une PR de suivi.
+
+RG-98 · RG-99 · ADR-0019 · ADR-0039 · ADR-0040
+- Chaque nuit à 4 h, une ligne cron de root sur le NAS lance `infra/hippo-update.sh` : il installe l'image `latest` et les fichiers de déploiement du même commit, après une sauvegarde ; s'il n'y a rien de nouveau, rien ne se passe.
+- Un échec est noté dans le journal de mise à jour et laissé tel quel, sans retour arrière automatique ; le retour arrière à la main est dans le [runbook NAS](runbook-nas.md#après-une-mise-à-jour-automatique).
+- Un `sha-…` épinglé dans `HIPPO_IMAGE_TAG` suspend la mise à jour automatique (frein à main).
+- Script testé dans `make check-infra`, donc en CI, avec `docker`, `curl`, `flock` et `ls` remplacés par des faux ; QA sur le NAS par Ghislain, avant puis après la fusion.
+- Change `nightly-update`, cadré avec Ghislain du 14 au 24 novembre 2026 ([ADR-0040](adr/0040-mise-a-jour-automatique-de-nuit.md)).
+
 ---
 
 ## Après la V1
@@ -460,3 +479,5 @@ Sans détail pour l'instant ; chaque ligne deviendra un epic le moment venu.
 | V3 | Badge « peut-être obsolète » |
 | V3 | Serveur MCP sur la base |
 | Plus tard | Questions posées à la base, suggestions de sujets, radar techno, widget iOS |
+| Plus tard | État de la mise à jour automatique du NAS visible dans l'appli (RG-99, ADR-0040) |
+| Plus tard | Sortir le dossier du projet du partage `docker` d'UGOS, pour fermer la course sur les montages de la mise à jour automatique (ADR-0040, risque accepté le 24 novembre 2026) ; à reconsidérer si ce partage est monté sur un autre appareil |
