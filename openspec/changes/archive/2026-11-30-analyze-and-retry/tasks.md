@@ -185,4 +185,4 @@ Within each group: tests first, see them fail, then implement, then the group's 
   - Doc impact.
   - Purpose of `item-analysis` (immediate analysis, « Relancer » and reanalysis are now in) and of `item-editing` (the queued reanalysis exception).
   - `graphify update .`.
-- [ ] 7.6 `/dod-check` passes (make check green, definition of done in docs/dev/workflow.md, migration numbers contiguous after `main`'s).
+- [x] 7.6 `/dod-check` passes (make check green, definition of done in docs/dev/workflow.md, migration numbers contiguous after `main`'s).
