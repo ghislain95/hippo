@@ -51,7 +51,7 @@ Every error response of the API SHALL be `application/problem+json` (RFC 9457) w
 A route, request format or field that is declared in the contract but not implemented yet SHALL answer `501` with the problem type `urn:hippo:problem:not-implemented` to an authenticated request, until the story that owns it implements it.
 
 #### Scenario: Declared route not implemented yet
-- **WHEN** an authenticated client sends `GET /api/items`
+- **WHEN** an authenticated client sends `GET /api/categories`
 - **THEN** the API answers `501` with the problem type `urn:hippo:problem:not-implemented`
 
 #### Scenario: Every declared operation answers 501 until implemented

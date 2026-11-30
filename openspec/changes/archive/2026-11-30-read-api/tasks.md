@@ -67,5 +67,5 @@ Before starting: `graphify check-update .` (then `graphify update .` if stale); 
 ## 12. Pull request and archive
 
 - [ ] 12.1 Commit `feat(read-api)`, push, open the PR (French description, User QA: no), enable Auto-fix; merge on `ci-ok` green and a clean review (ADR-0034).
-- [ ] 12.2 Post-archive: backlog E4-01, E4-02 and E4-09 marked done; `/opsx:archive read-api` and the post-archive steps of `docs/dev/workflow.md` (doc impact through doc-keeper, Purpose of the new `item-reading` and `offline-sync` specs); `graphify update .`; commit `chore(read-api): archive change, post-archive`.
+- [x] 12.2 Post-archive: backlog E4-01, E4-02 and E4-09 marked done; `/opsx:archive read-api` and the post-archive steps of `docs/dev/workflow.md` (doc impact through doc-keeper, Purpose of the new `item-reading` and `offline-sync` specs); `graphify update .`; commit `chore(read-api): archive change, post-archive`.
 - [ ] 12.3 `/dod-check` passes (make check green, definition of done in docs/dev/workflow.md)
