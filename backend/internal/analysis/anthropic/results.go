@@ -221,9 +221,9 @@ func transportError(err error) error {
 }
 
 // resultLine holds the fields of a results line Hippo reads (field names of
-// MessageBatchIndividualResponse and its nested types, anthropic-sdk-go v2.7.0, design D3).
-// Everything else, the text blocks and the API's error message included, is skipped by the
-// decoder.
+// MessageBatchIndividualResponse and its nested types, anthropic-sdk-go v2.7.0, design D3 of
+// apply-batch-results; unchanged in v2.15.0). Everything else, the text blocks and the API's
+// error message included, is skipped by the decoder.
 type resultLine struct {
 	CustomID string `json:"custom_id"`
 	Result   struct {

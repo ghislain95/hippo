@@ -64,7 +64,7 @@ iPhone ──HTTPS (Tailscale)──► service Go ──► SQLite (+ images su
 | Backend | Go, librairie standard `net/http`, `log/slog` | [0003](adr/0003-backend-go.md) |
 | Base de données | SQLite (WAL) + FTS5, driver `modernc.org/sqlite`, images sur disque | [0004](adr/0004-sqlite.md) |
 | Extraction | go-readability (fork Readeck, voir [Extraction d'un élément](#extraction-dun-élément)) et `golang.org/x/net/html` ; PDF par `github.com/ledongthuc/pdf` et une couche de mise en page maison ; métadonnées des vidéos YouTube lues dans leur page, sinon par oEmbed, sans transcription en V1 ([ADR-0037](adr/0037-youtube-sans-transcription.md)) | [0008](adr/0008-extraction-et-reanalyse.md) |
-| IA | Claude Haiku 4.5, API Message Batches, SDK `github.com/anthropics/anthropic-sdk-go/v2` (v2.7.0), derrière l'interface `analysis.Analyzer` | [0005](adr/0005-haiku-batch.md) |
+| IA | Claude Haiku 4.5, API Message Batches, SDK `github.com/anthropics/anthropic-sdk-go/v2` (v2.15.0), derrière l'interface `analysis.Analyzer` | [0005](adr/0005-haiku-batch.md) |
 | Copie des images pour l'IA | `golang.org/x/image` (WebP, mise à l'échelle) et `github.com/gen2brain/h265` (HEIC), dans un processus enfant (voir [Copie de l'image](#copie-de-limage)) | [0038](adr/0038-limite-memoire-384-mo.md) |
 | Sortie de l'IA | Outil `classify_item` forcé, validé par JSON Schema | [0006](adr/0006-sortie-structuree.md) |
 | Contrat d'API | OpenAPI 3.1, `oapi-codegen` côté Go, client TypeScript généré | [0017](adr/0017-contrat-openapi.md) |
