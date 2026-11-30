@@ -424,11 +424,13 @@ ADR-0015
 
 ### E6-03 — Sauvegardes · M
 
-ADR-0020
-- Sauvegarde locale nocturne (base et images), 14 jours conservés.
+✅ Terminé le 14 novembre 2026 par le change `nightly-backup` ([archive](../openspec/changes/archive/2026-11-14-nightly-backup/proposal.md), [ADR-0039](adr/0039-sauvegardes-sur-le-nas.md), [runbook NAS](runbook-nas.md#9-sauvegardes)) : sauvegarde et restauration testées sur le NAS par Ghislain le 13 novembre 2026, première sauvegarde de nuit réussie le 14.
+
+RG-92 · RG-98 · ADR-0020 · ADR-0039
+- Sauvegardes locales seulement, sur le NAS, dans le dossier partagé `Sauvegardes/hippo` : chaque nuit à 3 h et avant chaque mise à jour (`hippo backup`), base et images, 14 jours conservés. Aucune copie externe : décidé avec Ghislain le 12 novembre 2026 ([ADR-0039](adr/0039-sauvegardes-sur-le-nas.md), qui remplace la copie externe chiffrée de l'ADR-0020).
 - Hérité d'E2-04 (27 octobre 2026) : copier la base (`VACUUM INTO`) puis les images de `DATA_DIR/assets`, en excluant les fichiers temporaires `.tmp-*`. Dans cet ordre, une image orpheline est possible, une ligne sans fichier ne l'est pas.
-- Sauvegarde externe chiffrée (service à choisir).
-- Restauration testée une fois, procédure dans `docs/runbook-nas.md`.
+- Restauration testée une fois sur le NAS, procédure dans [`docs/runbook-nas.md`](runbook-nas.md).
+- Change `nightly-backup`, cadré avec Ghislain le 12 novembre 2026.
 
 ### E6-04 — Exploitation · S
 
@@ -436,6 +438,17 @@ ADR-0020
 
 - Logs JSON lisibles depuis l'interface Docker du NAS ; aucun secret ni contenu d'élément dans les logs.
 - Procédure de mise à jour et de retour arrière dans `docs/runbook-nas.md`.
+
+### E6-05 — Mise à jour automatique · S
+
+✅ Terminé le 24 novembre 2026 par le change `nightly-update` ([archive](../openspec/changes/archive/2026-11-24-nightly-update/proposal.md), [ADR-0040](adr/0040-mise-a-jour-automatique-de-nuit.md), [runbook NAS](runbook-nas.md#11-mise-à-jour-automatique)) : QA d'avant fusion faite sur le NAS par Ghislain (script installé, frein à main, passage réel arrêté sans rien toucher, ACL d'UGOS retirée) ; la QA d'après fusion (première mise à jour de nuit) se fait sur le NAS après la fusion, ses résultats dans une PR de suivi.
+
+RG-98 · RG-99 · ADR-0019 · ADR-0039 · ADR-0040
+- Chaque nuit à 4 h, une ligne cron de root sur le NAS lance `infra/hippo-update.sh` : il installe l'image `latest` et les fichiers de déploiement du même commit, après une sauvegarde ; s'il n'y a rien de nouveau, rien ne se passe.
+- Un échec est noté dans le journal de mise à jour et laissé tel quel, sans retour arrière automatique ; le retour arrière à la main est dans le [runbook NAS](runbook-nas.md#après-une-mise-à-jour-automatique).
+- Un `sha-…` épinglé dans `HIPPO_IMAGE_TAG` suspend la mise à jour automatique (frein à main).
+- Script testé dans `make check-infra`, donc en CI, avec `docker`, `curl`, `flock` et `ls` remplacés par des faux ; QA sur le NAS par Ghislain, avant puis après la fusion.
+- Change `nightly-update`, cadré avec Ghislain du 14 au 24 novembre 2026 ([ADR-0040](adr/0040-mise-a-jour-automatique-de-nuit.md)).
 
 ---
 
@@ -462,3 +475,5 @@ Sans détail pour l'instant ; chaque ligne deviendra un epic le moment venu.
 | V3 | Badge « peut-être obsolète » |
 | V3 | Serveur MCP sur la base |
 | Plus tard | Questions posées à la base, suggestions de sujets, radar techno, widget iOS |
+| Plus tard | État de la mise à jour automatique du NAS visible dans l'appli (RG-99, ADR-0040) |
+| Plus tard | Sortir le dossier du projet du partage `docker` d'UGOS, pour fermer la course sur les montages de la mise à jour automatique (ADR-0040, risque accepté le 24 novembre 2026) ; à reconsidérer si ce partage est monté sur un autre appareil |
