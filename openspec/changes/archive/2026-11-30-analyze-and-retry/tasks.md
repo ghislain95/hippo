@@ -169,8 +169,8 @@ Within each group: tests first, see them fail, then implement, then the group's 
 ## 7. Integration checks
 
 - [x] 7.1 Rebase on `main`. Rename the migration to « highest number on `main` + 1 » (design D7) and re-run the migration tests. Check that the numbers on the branch follow `main`'s without a gap or a duplicate (`ls backend/internal/store/migrations`).
-- [ ] 7.2 `make check` green (lint, tests with `-race`, generated files, contract, schemas, docs, infra, OpenSpec).
-- [ ] 7.3 `code-reviewer` pass on the uncommitted diff. Points to check:
+- [x] 7.2 `make check` green (lint, tests with `-race`, generated files, contract, schemas, docs, infra, OpenSpec).
+- [x] 7.3 `code-reviewer` pass on the uncommitted diff. Points to check:
   - RG-12: four privacy checks, the `beforeSend` scenario, D6 on every put-back.
   - RG-90: every new statement filtered by `user_id`.
   - RG-81: guard under the mutex, cost row before the item.
@@ -179,8 +179,8 @@ Within each group: tests first, see them fail, then implement, then the group's 
   - SDK only in `analysis/anthropic`; no copy of `validate`, `writeAnalysis` or `settle`.
 
   Fix findings.
-- [ ] 7.4 `/opsx:verify` on `analyze-and-retry`: every scenario has its test, and design deviations are written back into design.md.
-- [ ] 7.5 `/opsx:archive` and the post-archive steps of `docs/dev/workflow.md`:
+- [x] 7.4 `/opsx:verify` on `analyze-and-retry`: every scenario has its test, and design deviations are written back into design.md.
+- [x] 7.5 `/opsx:archive` and the post-archive steps of `docs/dev/workflow.md`:
   - Backlog E3-06 and E3-07 marked done, E3-08 narrowed to the alert in Réglages.
   - Doc impact.
   - Purpose of `item-analysis` (immediate analysis, « Relancer » and reanalysis are now in) and of `item-editing` (the queued reanalysis exception).
