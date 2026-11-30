@@ -1636,7 +1636,7 @@ type ServerInterface interface {
 	// UpdateReadingProgress Reading position and status
 	// (PUT /api/items/{item_id}/progress)
 	UpdateReadingProgress(w http.ResponseWriter, r *http.Request, itemId ItemId)
-	// RetryItem Queue a failed item again
+	// RetryItem Queue an item again
 	// (POST /api/items/{item_id}/retry)
 	RetryItem(w http.ResponseWriter, r *http.Request, itemId ItemId)
 	// GetReview What to review
@@ -3573,6 +3573,20 @@ func (response AnalyzeItem409ApplicationProblemPlusJSONResponse) VisitAnalyzeIte
 	return err
 }
 
+type AnalyzeItem503ApplicationProblemPlusJSONResponse Problem
+
+func (response AnalyzeItem503ApplicationProblemPlusJSONResponse) VisitAnalyzeItemResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type UpdateReadingProgressRequestObject struct {
 	ItemId ItemId `json:"item_id"`
 	Body   *UpdateReadingProgressJSONRequestBody
@@ -4178,7 +4192,7 @@ type StrictServerInterface interface {
 	// UpdateReadingProgress Reading position and status
 	// (PUT /api/items/{item_id}/progress)
 	UpdateReadingProgress(ctx context.Context, request UpdateReadingProgressRequestObject) (UpdateReadingProgressResponseObject, error)
-	// RetryItem Queue a failed item again
+	// RetryItem Queue an item again
 	// (POST /api/items/{item_id}/retry)
 	RetryItem(ctx context.Context, request RetryItemRequestObject) (RetryItemResponseObject, error)
 	// GetReview What to review

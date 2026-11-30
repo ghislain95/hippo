@@ -41,6 +41,9 @@ var implementedOperations = map[string]bool{
 	"getHealth":  true,
 	"createItem": true, // capture-link (E2-01), capture-image (E2-04)
 	"getAsset":   true, // capture-image (E2-04)
+	// analyze-and-retry (E3-06, E3-07)
+	"analyzeItem": true,
+	"retryItem":   true,
 }
 
 type contractOperation struct {

@@ -41,13 +41,23 @@ type ItemEditor interface {
 	SetPrivate(ctx context.Context, userID, id string, private bool) (store.Item, error)
 }
 
+// Analyses runs the immediate analysis and « Relancer » of the items of a user
+// (internal/analysis, *analysis.Pass): the handlers map its refusals to problems, no rule
+// lives here (analyze-and-retry design D1).
+type Analyses interface {
+	Analyze(ctx context.Context, userID, itemID string) (store.Item, error)
+	Retry(ctx context.Context, userID, itemID string) (store.Item, error)
+}
+
 // Options are the dependencies of the HTTP server.
 type Options struct {
-	Store      Pinger
-	Auth       Authenticator
-	Capture    Capturer
-	Assets     AssetStore
-	Items      ItemEditor
+	Store   Pinger
+	Auth    Authenticator
+	Capture Capturer
+	Assets  AssetStore
+	Items   ItemEditor
+	// Analyses is nil when no analysis is wired: analyze answers 503 analysis-unavailable.
+	Analyses   Analyses
 	AssetFiles *assetfs.Dir // the image files: uploads are written there, assets read from there
 	Logger     *slog.Logger
 	Version    string
@@ -57,8 +67,9 @@ type Options struct {
 // /api/ requires a valid bearer token.
 func NewServer(opts Options) http.Handler {
 	handlers := &handlers{
-		store: opts.Store, capture: opts.Capture, assets: opts.Assets, items: opts.Items, assetFiles: opts.AssetFiles,
-		logger: opts.Logger, version: opts.Version,
+		store: opts.Store, capture: opts.Capture, assets: opts.Assets, items: opts.Items, analyses: opts.Analyses,
+		assetFiles: opts.AssetFiles,
+		logger:     opts.Logger, version: opts.Version,
 	}
 	strict := NewStrictHandlerWithOptions(handlers, nil, StrictHTTPServerOptions{
 		// A body the generated decoder cannot read: 413 over the JSON limit, 400 otherwise.
@@ -104,6 +115,7 @@ type handlers struct {
 	capture    Capturer
 	assets     AssetStore
 	items      ItemEditor
+	analyses   Analyses
 	assetFiles *assetfs.Dir
 	logger     *slog.Logger
 	version    string

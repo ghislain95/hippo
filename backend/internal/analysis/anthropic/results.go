@@ -227,31 +227,56 @@ func transportError(err error) error {
 type resultLine struct {
 	CustomID string `json:"custom_id"`
 	Result   struct {
-		Type    string `json:"type"`
-		Message *struct {
-			StopReason string `json:"stop_reason"`
-			Content    []struct {
-				Type  string          `json:"type"`
-				Name  string          `json:"name"`
-				Input json.RawMessage `json:"input"`
-			} `json:"content"`
-			Usage struct {
-				InputTokens              int64 `json:"input_tokens"`
-				OutputTokens             int64 `json:"output_tokens"`
-				CacheCreationInputTokens int64 `json:"cache_creation_input_tokens"`
-				CacheReadInputTokens     int64 `json:"cache_read_input_tokens"`
-				CacheCreation            *struct {
-					Ephemeral5m int64 `json:"ephemeral_5m_input_tokens"`
-					Ephemeral1h int64 `json:"ephemeral_1h_input_tokens"`
-				} `json:"cache_creation"`
-			} `json:"usage"`
-		} `json:"message"`
-		Error *struct {
+		Type    string       `json:"type"`
+		Message *messageBody `json:"message"`
+		Error   *struct {
 			Error struct {
 				Type string `json:"type"`
 			} `json:"error"`
 		} `json:"error"`
 	} `json:"result"`
+}
+
+// messageBody holds the fields of a message Hippo reads: the message of a succeeded line of a
+// batch, and the answer of a direct call (analyze-and-retry design D10), decoded alike.
+type messageBody struct {
+	Type       string `json:"type"`
+	StopReason string `json:"stop_reason"`
+	Content    []struct {
+		Type  string          `json:"type"`
+		Name  string          `json:"name"`
+		Input json.RawMessage `json:"input"`
+	} `json:"content"`
+	Usage struct {
+		InputTokens              int64 `json:"input_tokens"`
+		OutputTokens             int64 `json:"output_tokens"`
+		CacheCreationInputTokens int64 `json:"cache_creation_input_tokens"`
+		CacheReadInputTokens     int64 `json:"cache_read_input_tokens"`
+		CacheCreation            *struct {
+			Ephemeral5m int64 `json:"ephemeral_5m_input_tokens"`
+			Ephemeral1h int64 `json:"ephemeral_1h_input_tokens"`
+		} `json:"cache_creation"`
+	} `json:"usage"`
+}
+
+// fill sets the stop reason, the tool calls and the usage of m on result.
+func (m *messageBody) fill(result *analysis.Result) {
+	result.StopReason = m.StopReason
+	for _, block := range m.Content {
+		if block.Type == "tool_use" {
+			result.ToolCalls = append(result.ToolCalls, analysis.ToolCall{Name: block.Name, Input: block.Input})
+		}
+	}
+	u := m.Usage
+	result.Usage = analysis.Usage{Input: u.InputTokens, Output: u.OutputTokens, CacheRead: u.CacheReadInputTokens}
+	// Without a breakdown, every cache write is a 5-minute one, the only duration the requests
+	// set (E3-01 D4); a breakdown short of the total counts the rest the same way.
+	if b := u.CacheCreation; b != nil {
+		result.Usage.CacheWrite5m, result.Usage.CacheWrite1h = b.Ephemeral5m, b.Ephemeral1h
+	}
+	if rest := u.CacheCreationInputTokens - result.Usage.CacheWrite5m - result.Usage.CacheWrite1h; rest > 0 {
+		result.Usage.CacheWrite5m += rest
+	}
 }
 
 // decodeLine decodes one line into a Result, or answers analysis.ErrUnreadableLine: not JSON,
@@ -272,22 +297,7 @@ func decodeLine(raw []byte) (analysis.Result, error) {
 		if m == nil {
 			return analysis.Result{}, fmt.Errorf("succeeded without message: %w", analysis.ErrUnreadableLine)
 		}
-		result.StopReason = m.StopReason
-		for _, block := range m.Content {
-			if block.Type == "tool_use" {
-				result.ToolCalls = append(result.ToolCalls, analysis.ToolCall{Name: block.Name, Input: block.Input})
-			}
-		}
-		u := m.Usage
-		result.Usage = analysis.Usage{Input: u.InputTokens, Output: u.OutputTokens, CacheRead: u.CacheReadInputTokens}
-		// Without a breakdown, every cache write is a 5-minute one, the only duration the
-		// requests set (E3-01 D4); a breakdown short of the total counts the rest the same way.
-		if b := u.CacheCreation; b != nil {
-			result.Usage.CacheWrite5m, result.Usage.CacheWrite1h = b.Ephemeral5m, b.Ephemeral1h
-		}
-		if rest := u.CacheCreationInputTokens - result.Usage.CacheWrite5m - result.Usage.CacheWrite1h; rest > 0 {
-			result.Usage.CacheWrite5m += rest
-		}
+		m.fill(&result)
 	case analysis.ResultErrored:
 		if line.Result.Error != nil {
 			result.ErrorType = ErrorTypeClass(line.Result.Error.Error.Type)

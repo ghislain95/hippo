@@ -15,6 +15,13 @@ const (
 	problemTypeEmptyNote        = "urn:hippo:problem:empty-note"
 	problemTypeUnsupportedImage = "urn:hippo:problem:unsupported-image"
 	problemTypeImageTooLarge    = "urn:hippo:problem:image-too-large"
+	problemTypePrivateItem      = "urn:hippo:problem:private-item"
+	problemTypeBudgetExceeded   = "urn:hippo:problem:budget-exceeded"
+	problemTypeNotReady         = "urn:hippo:problem:not-ready"
+	problemTypeAlreadySubmitted = "urn:hippo:problem:already-submitted"
+	problemTypeAnalysisBusy     = "urn:hippo:problem:analysis-busy"
+	problemTypeAnalysisDown     = "urn:hippo:problem:analysis-unavailable"
+	problemTypeNotRetryable     = "urn:hippo:problem:not-retryable"
 )
 
 // newProblem returns a problem document for a typed response of the strict server.

@@ -202,7 +202,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdout 
 	// The nightly pass, and the reconciliation of the batches a stop left pending. Stopped
 	// before the store, the images and the temporary files are closed (deferred functions run
 	// in reverse order); each image is copied by a child of this binary (`hippo copy-image`).
-	stopAnalysis, err := startAnalysis(ctx, analysisOptions{
+	pass, stopAnalysis, err := startAnalysis(ctx, analysisOptions{
 		Store:         st,
 		Analyzer:      analyzer,
 		Model:         cfg.AnalysisModel,
@@ -236,25 +236,36 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdout 
 	})
 	defer stopBackup()
 
+	server := newServer(cfg.HTTPAddr, httpapi.NewServer(httpapi.Options{
+		Store:      st,
+		Auth:       auth.NewSingleUser(userID, tokenHash),
+		Capture:    capture.NewService(st, worker, paris, logger),
+		Assets:     st,
+		Items:      st,
+		Analyses:   pass,
+		AssetFiles: assets,
+		Logger:     logger,
+		Version:    version,
+	}), pass)
+	return serve(ctx, server, logger)
+}
+
+// newServer returns the HTTP server of handler on addr, with its timeouts. When its shutdown
+// starts, the analysis is aborted: an immediate analysis in flight ends at once, nothing
+// written, and the shutdown does not wait for its answer (analyze-and-retry design D9).
+func newServer(addr string, handler http.Handler, pass *analysis.Pass) *http.Server {
 	server := &http.Server{
-		Addr: cfg.HTTPAddr,
-		Handler: httpapi.NewServer(httpapi.Options{
-			Store:      st,
-			Auth:       auth.NewSingleUser(userID, tokenHash),
-			Capture:    capture.NewService(st, worker, paris, logger),
-			Assets:     st,
-			Items:      st,
-			AssetFiles: assets,
-			Logger:     logger,
-			Version:    version,
-		}),
+		Addr:              addr,
+		Handler:           handler,
 		ReadHeaderTimeout: 10 * time.Second,
-		// Image uploads and downloads get 5 minutes, set per request by httpapi.
+		// Image uploads and downloads, and an immediate analysis, get 5 minutes, set per request
+		// by httpapi.
 		ReadTimeout:  60 * time.Second,
 		WriteTimeout: 60 * time.Second,
 		IdleTimeout:  120 * time.Second,
 	}
-	return serve(ctx, server, logger)
+	server.RegisterOnShutdown(pass.Abort)
+	return server
 }
 
 // newAnalyzer returns the client of the AI service, or nil without an API key: the pass then

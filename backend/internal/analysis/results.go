@@ -251,7 +251,7 @@ func (p *Pass) applyResults(ctx context.Context, userID string, b store.Batch, r
 			report.Counts.UnreadableLines++
 			continue
 		}
-		item, err := p.applyResult(ctx, userID, b.ID, sameEnvelope, result)
+		item, err := p.applyResult(ctx, userID, batchTarget(b.ID), sameEnvelope, result)
 		if err != nil {
 			report.Err = err
 			return lines, err
@@ -293,12 +293,44 @@ func (r *followReport) count(item appliedItem) {
 	}
 }
 
+// resultTarget is where a result comes from: a line of the batch batchID, or the answer of a
+// direct call (call set: the versions its request was built with), analyze-and-retry design D3.
+type resultTarget struct {
+	batchID string
+	call    *store.Provenance
+}
+
+// batchTarget is the target of a line of the batch batchID.
+func batchTarget(batchID string) resultTarget { return resultTarget{batchID: batchID} }
+
+// callTarget is the target of the answer of a direct call built with prov.
+func callTarget(prov store.Provenance) resultTarget { return resultTarget{call: &prov} }
+
+// settle writes outcome on the item of userID for the target.
+func (p *Pass) settle(ctx context.Context, userID, itemID string, target resultTarget, outcome store.Outcome) (store.Settlement, error) {
+	if target.call != nil {
+		return p.cfg.Store.SettleCall(ctx, userID, itemID, outcome)
+	}
+	return p.cfg.Store.SettleItem(ctx, userID, target.batchID, itemID, outcome)
+}
+
+// write writes the valid response a on the item of userID for the target.
+func (p *Pass) write(ctx context.Context, userID, itemID string, target resultTarget, a store.Analysis) (store.AnalysisWrite, error) {
+	if target.call != nil {
+		return p.cfg.Store.WriteCallAnalysis(ctx, userID, itemID, *target.call, a)
+	}
+	return p.cfg.Store.WriteAnalysis(ctx, userID, target.batchID, itemID, a)
+}
+
 // applyResult decides the outcome of one result and writes it in one store transaction (design
-// D4): only while the item of userID is still submitted in batchID and not deleted.
-func (p *Pass) applyResult(ctx context.Context, userID, batchID string, sameEnvelope bool, r Result) (appliedItem, error) {
+// D4): for a line of a batch, only while the item of userID is still submitted in that batch
+// and not deleted; for a direct call, while the item is extracted, analyzed or failed and not
+// deleted (analyze-and-retry design D3). The same code serves both: no copy of the validation
+// nor of the writes.
+func (p *Pass) applyResult(ctx context.Context, userID string, target resultTarget, sameEnvelope bool, r Result) (appliedItem, error) {
 	item := appliedItem{itemReport: itemReport{ItemID: r.CustomID}}
 	settle := func(outcome store.Outcome, class string) (appliedItem, error) {
-		settled, err := p.cfg.Store.SettleItem(ctx, userID, batchID, r.CustomID, outcome)
+		settled, err := p.settle(ctx, userID, r.CustomID, target, outcome)
 		if err != nil {
 			return appliedItem{}, err
 		}
@@ -333,7 +365,7 @@ func (p *Pass) applyResult(ctx context.Context, userID, batchID string, sameEnve
 		item.Reason = reason
 		return settle(store.OutcomeInvalid, itemInvalid)
 	}
-	written, err := p.cfg.Store.WriteAnalysis(ctx, userID, batchID, r.CustomID, a)
+	written, err := p.write(ctx, userID, r.CustomID, target, a)
 	if err != nil {
 		if ctx.Err() != nil || errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
 			return appliedItem{}, err // a cut read: read again at the next occasion

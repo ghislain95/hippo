@@ -15,6 +15,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"strings"
 	"time"
 
 	sdk "github.com/anthropics/anthropic-sdk-go/v2"
@@ -212,6 +213,27 @@ func (c *Client) ListBatches(ctx context.Context, since time.Time) ([]analysis.B
 	}
 }
 
+// billingWords are the words of the API's message that tell a 400 invalid_request_error about
+// billing from one about the request: a spend limit reached answers so
+// (https://platform.claude.com/docs/en/api/errors, read on 2026-11-30), an exhausted prepaid
+// credit most likely too (« credit balance is too low », unverified).
+var billingWords = []string{"credit balance", "spend limit", "billing"}
+
+// isBilling tells whether apiErr is a 400 invalid_request_error about billing. The message is
+// read for this classification only: never kept, logged nor stored (it may quote the request).
+func isBilling(apiErr *sdk.Error) bool {
+	if apiErr.StatusCode != http.StatusBadRequest || apiErr.Type() != "invalid_request_error" {
+		return false
+	}
+	message := strings.ToLower(apiErr.Message)
+	for _, word := range billingWords {
+		if strings.Contains(message, word) {
+			return true
+		}
+	}
+	return false
+}
+
 // outcome turns an error of the SDK into Hippo's: a RejectedError for a client error status
 // (4xx), a ServerError for a server error status (5xx), the context's error when it is done,
 // errUnknown otherwise. The SDK's errors are never wrapped: an *sdk.Error prints the URL and the
@@ -220,7 +242,9 @@ func outcome(ctx context.Context, err error) error {
 	var apiErr *sdk.Error
 	if errors.As(err, &apiErr) {
 		if apiErr.StatusCode >= 400 && apiErr.StatusCode < 500 {
-			return &analysis.RejectedError{Status: apiErr.StatusCode, Type: ErrorTypeClass(string(apiErr.Type()))}
+			return &analysis.RejectedError{
+				Status: apiErr.StatusCode, Type: ErrorTypeClass(string(apiErr.Type())), Billing: isBilling(apiErr),
+			}
 		}
 		return fmt.Errorf("%w: %w", errUnknown, &analysis.ServerError{Status: apiErr.StatusCode, Type: ErrorTypeClass(string(apiErr.Type()))})
 	}

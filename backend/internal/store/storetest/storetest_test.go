@@ -231,3 +231,73 @@ func TestSetFicheJSON(t *testing.T) {
 		}
 	})
 }
+
+func TestReadingStateHelpers(t *testing.T) {
+	ctx := context.Background()
+
+	t.Run("SetReading, SetPinned and SetAnnotations write the item with a new change_seq each", func(t *testing.T) {
+		st, path, userID, itemID := ownerWithItem(t)
+		captured, err := st.Item(ctx, userID, itemID)
+		if err != nil {
+			t.Fatalf("Item: %v", err)
+		}
+		storetest.SetReading(t, path, userID, itemID, "in_progress", 0.6)
+		storetest.SetPinned(t, path, userID, itemID, true)
+		storetest.SetAnnotations(t, path, userID, itemID, "An annotation")
+
+		item, err := st.Item(ctx, userID, itemID)
+		if err != nil {
+			t.Fatalf("Item: %v", err)
+		}
+		if item.ReadStatus != "in_progress" || item.ReadProgress != 0.6 || !item.IsPinned ||
+			item.Annotations == nil || *item.Annotations != "An annotation" {
+			t.Errorf("item = read %s at %v, pinned %v, annotations %v; want in_progress at 0.6, pinned, An annotation",
+				item.ReadStatus, item.ReadProgress, item.IsPinned, item.Annotations)
+		}
+		if item.ChangeSeq != captured.ChangeSeq+3 {
+			t.Errorf("change_seq = %d, want %d", item.ChangeSeq, captured.ChangeSeq+3)
+		}
+	})
+}
+
+func TestAnalysisCallHelpers(t *testing.T) {
+	t.Run("InsertAnalysisCall writes a row that AnalysisCalls reads for its user only", func(t *testing.T) {
+		st, path, userID, itemID := ownerWithItem(t)
+		created := time.Date(2027, 1, 31, 23, 30, 0, 0, time.UTC)
+		want := storetest.AnalysisCall{
+			ID: "01JB8Z6Q4M1X2Y3Z4A5B6C7DA9", ItemID: itemID, Model: "claude-haiku-test", PromptVersion: 3, EnvelopeVersion: 1,
+			Input: 1000, Output: 200, CacheCreation: 30, CacheRead: 40, CostUSD: 5, CreatedAt: created,
+		}
+		storetest.InsertAnalysisCall(t, path, userID, storetest.AnalysisCall{
+			ID: want.ID, ItemID: itemID, Input: 1000, Output: 200, CacheCreation: 30, CacheRead: 40, CostUSD: 5, CreatedAt: created,
+		})
+		if got := storetest.AnalysisCalls(t, path, userID); len(got) != 1 || got[0] != want {
+			t.Errorf("AnalysisCalls = %+v, want [%+v]", got, want)
+		}
+		other, err := st.CreateUser(context.Background(), "other", "hash-other")
+		if err != nil {
+			t.Fatalf("CreateUser: %v", err)
+		}
+		if got := storetest.AnalysisCalls(t, path, other); len(got) != 0 {
+			t.Errorf("AnalysisCalls of another user = %+v, want none", got)
+		}
+	})
+}
+
+func TestRefuseAnalysisCalls(t *testing.T) {
+	t.Run("RefuseAnalysisCalls makes the user's cost rows fail, not another user's", func(t *testing.T) {
+		st, path, userID, itemID := ownerWithItem(t)
+		other, err := st.CreateUser(context.Background(), "other", "hash-other")
+		if err != nil {
+			t.Fatal(err)
+		}
+		storetest.RefuseAnalysisCalls(t, path, userID)
+		call := store.NewAnalysisCall{ItemID: itemID, Model: "m", PromptVersion: 1, EnvelopeVersion: 1, SentAt: time.Now()}
+		if _, err := st.RecordAnalysisCall(context.Background(), userID, call); err == nil {
+			t.Error("the user's row was recorded, want a refusal")
+		}
+		if _, err := st.RecordAnalysisCall(context.Background(), other, call); err != nil {
+			t.Errorf("another user's row: %v, want recorded", err)
+		}
+	})
+}

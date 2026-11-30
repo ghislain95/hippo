@@ -509,10 +509,17 @@ func RefuseBatchWrites(t testing.TB, path, userID, batchID string) {
 // from values quoted checked.
 func refuse(t testing.TB, path, table, name, when string) {
 	t.Helper()
+	refuseOn(t, path, "UPDATE", table, name, when)
+}
+
+// refuseOn creates the trigger name that aborts the statements event (UPDATE, INSERT) of table
+// matching when.
+func refuseOn(t testing.TB, path, event, table, name, when string) {
+	t.Helper()
 	db := openForWrite(t, path)
 	defer func() { _ = db.Close() }() // the statement below is committed when Exec returns
 	if _, err := db.ExecContext(context.Background(),
-		`CREATE TRIGGER `+name+` BEFORE UPDATE ON `+table+` WHEN `+when+
+		`CREATE TRIGGER `+name+` BEFORE `+event+` ON `+table+` WHEN `+when+
 			` BEGIN SELECT RAISE(ABORT, 'storetest: write refused'); END`); err != nil {
 		t.Fatalf("refuse writes of %s: %v", table, err)
 	}

@@ -440,6 +440,25 @@ func TestPassGuards(t *testing.T) {
 		})
 	}
 
+	t.Run("Immediate analyses count in the nightly guard", func(t *testing.T) {
+		e := newPassEnv(t)
+		userID := e.user(t, "owner")
+		endedBatch(t, e, userID, 0, passStart.Add(-48*time.Hour), 3)
+		id := e.link(t, userID, "https://example.com/a", nil, full)
+		for i, cost := range []float64{1.5, 0.5} {
+			storetest.InsertAnalysisCall(t, e.path, userID, storetest.AnalysisCall{
+				ID: fmt.Sprintf("01JB8Z6Q4M1X2Y3Z4A5B6C7E1%d", i), ItemID: id, Input: 1000, Output: 200, CostUSD: cost,
+				CreatedAt: passStart.Add(-time.Duration(i+1) * time.Hour),
+			})
+		}
+		e.run(t, e.passConfig(t))
+		if e.ai.Creates() != 0 {
+			t.Errorf("%d batches sent, want none", e.ai.Creates())
+		}
+		e.wantStatus(t, userID, id, "extracted")
+		e.wantLog(t, map[string]string{"user_id": userID, "outcome": "budget_reached"})
+	})
+
 	t.Run("Another user's spend does not count", func(t *testing.T) {
 		e := newPassEnv(t)
 		owner, other := e.user(t, "owner"), e.user(t, "other")

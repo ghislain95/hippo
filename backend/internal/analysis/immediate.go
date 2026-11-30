@@ -1,0 +1,383 @@
+package analysis
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"log/slog"
+	"time"
+
+	"github.com/ghislain95/hippo/backend/internal/capture"
+	"github.com/ghislain95/hippo/backend/internal/store"
+)
+
+// This file runs an immediate analysis and « Relancer » (analyze-and-retry, design D1 to D4,
+// D8, D9, D11, D12): one item sent at once by a direct call to the Messages API, at the
+// standard price, with the request the nightly batch would carry for it, its answer applied by
+// the code of a result line; or an item put back in the nightly queue, without any call.
+
+const (
+	// DirectAnalysisTimeout bounds an immediate analysis once it holds the pass: request
+	// building, image copy, call and writes (design D9).
+	DirectAnalysisTimeout = 4 * time.Minute
+	// DirectCallTimeout bounds the direct call itself, under the transport's response header
+	// timeout, which a non-streaming answer waits for whole (design D9).
+	DirectCallTimeout = 3 * time.Minute
+	// MaxMessageBody bounds the body of a direct call: the Messages API's request size limit,
+	// 128 MB (https://platform.claude.com/docs/en/api/errors, read on 2026-11-30; design D4).
+	MaxMessageBody int64 = 128_000_000
+	// invalidRequestType is the only error type of a refused call that counts an attempt: the
+	// request is the item's fault (design D10).
+	invalidRequestType = "invalid_request_error"
+)
+
+// Refusals of an immediate analysis and of « Relancer », one per problem type of the contract
+// (design D1). An unknown, deleted or another user's item answers an error wrapping
+// store.ErrNotFound.
+var (
+	// ErrPrivate: the item is private; it is never sent nor reanalysed (RG-12, RG-14).
+	ErrPrivate = errors.New("the item is private")
+	// ErrNotReady: the item is still being extracted (RG-33).
+	ErrNotReady = errors.New("the item is still being extracted")
+	// ErrSubmitted: the item is in tonight's batch (RG-33).
+	ErrSubmitted = errors.New("the item is in tonight's batch")
+	// ErrBusy: another analysis runs: an immediate analysis, the nightly pass, the follow-up or
+	// the reconciliation (design D2).
+	ErrBusy = errors.New("another analysis is running")
+	// ErrBudgetReached: the month's spend reached MONTHLY_BUDGET_USD (RG-81).
+	ErrBudgetReached = errors.New("the month's AI budget is reached")
+	// ErrUnavailable: no usable answer can come from the AI service (no API key, an error
+	// status, no answer, an unreadable answer, the request not built, the backend stopping):
+	// nothing written, no attempt (design D10).
+	ErrUnavailable = errors.New("no usable answer can come from the AI service")
+	// ErrNotRetryable: « Relancer » on an item neither failed nor analysed (RG-35).
+	ErrNotRetryable = errors.New("the item is neither failed nor analysed")
+)
+
+// Outcome classes of the log line of an immediate analysis and of « Relancer », besides the
+// outcomes of a result line (itemAnalyzed, itemInvalid…) and the classes shared with the pass
+// (outcomeNoAPIKey, outcomeBudget, outcomeCopier, outcomeStorage, outcomeStopped,
+// outcomeFailed). Classes only: never an item content, an answer nor a message.
+const (
+	immediateNotFound    = "not_found"
+	immediatePrivate     = "private_item"
+	immediateNotReady    = "not_ready"
+	immediateSubmitted   = "already_submitted"
+	immediateBusy        = "analysis_busy"
+	immediateTooLarge    = "too_large"
+	immediateNoAnswer    = "no_answer"
+	immediateServerError = "server_error"
+	immediateRejected    = "rejected"
+	immediateBilling     = "billing"
+	immediateUnreadable  = "unreadable"
+	immediateQueued      = "queued"
+	immediateNotRetry    = "not_retryable"
+	costNotRecorded      = "cost_not_recorded"
+)
+
+// immediateLine is the log line of one immediate analysis: ids, classes, tokens, cost and
+// duration (RG-92).
+type immediateLine struct {
+	userID, itemID  string
+	outcome, reason string
+	status          int
+	errorType       string
+	usage           *Usage
+	costUSD         float64
+	level           slog.Level
+	err             error
+	start           time.Time
+}
+
+// Analyze analyses the item itemID of userID now (design D1, D12) and returns it as the call
+// left it. The refusals come in a fixed order, before anything is sent: the item (unknown,
+// private, queued, submitted), the API key, another analysis running, the month's spend. The
+// request is the nightly batch's, from the stored content; its privacy is checked again just
+// before the call. The call is sent once, under a context detached from ctx: a client that
+// leaves does not abort a call that may be billed; Abort does. An answered call records its
+// cost before its outcome is written, as a result line's. One log line per call.
+func (p *Pass) Analyze(ctx context.Context, userID, itemID string) (store.Item, error) {
+	line := &immediateLine{userID: userID, itemID: itemID, start: p.cfg.Now(), level: slog.LevelInfo}
+	item, err := p.analyze(ctx, line)
+	p.logImmediate(ctx, line)
+	return item, err
+}
+
+func (p *Pass) analyze(ctx context.Context, line *immediateLine) (store.Item, error) {
+	userID, itemID := line.userID, line.itemID
+	refuse := func(outcome string, err error) (store.Item, error) {
+		line.outcome, line.level = outcome, slog.LevelWarn
+		return store.Item{}, err
+	}
+	// 1. The item, before anything is locked: a private item never waits for nor takes the lock.
+	if _, err := p.refusal(ctx, line); err != nil {
+		return store.Item{}, err
+	}
+	// 2. An API key, a pass still open.
+	if p.cfg.Analyzer == nil {
+		return refuse(outcomeNoAPIKey, ErrUnavailable)
+	}
+	if p.closed.Load() || p.life.Err() != nil {
+		return refuse(outcomeStopped, ErrUnavailable)
+	}
+	// 3. One analysis at a time, without waiting (design D2).
+	if !p.mu.TryLock() {
+		return refuse(immediateBusy, ErrBusy)
+	}
+	defer p.mu.Unlock()
+	if p.afterLock != nil {
+		p.afterLock()
+	}
+	// Abort may have come between the check above and the lock (a shutdown starting).
+	if p.closed.Load() || p.life.Err() != nil {
+		return refuse(outcomeStopped, ErrUnavailable)
+	}
+	// 4. The item again, read under the lock.
+	item, err := p.refusal(ctx, line)
+	if err != nil {
+		return store.Item{}, err
+	}
+	// 5. The month's spend, under the lock: no other call nor batch passes it meanwhile. A batch
+	// without a recorded cost does not block (design D12).
+	from, to := monthBounds(p.cfg.Now(), p.cfg.Location)
+	spent, err := p.cfg.Store.MonthSpend(ctx, userID, from, to)
+	if err != nil {
+		line.outcome, line.level, line.err = outcomeFailed, slog.LevelError, err
+		return store.Item{}, fmt.Errorf("analyze item: %w", err)
+	}
+	if spent >= p.cfg.BudgetUSD {
+		return refuse(outcomeBudget, ErrBudgetReached)
+	}
+
+	// From here the work no longer depends on the client: bounded, ended by Abort.
+	work, cancel := context.WithTimeout(context.WithoutCancel(ctx), DirectAnalysisTimeout)
+	defer cancel()
+	stop := context.AfterFunc(p.life, cancel)
+	defer stop()
+
+	// 6. The request of the nightly batch, as one call's params (design D4).
+	reqs, outcome, err := p.newRequests(work, userID, MaxMessageBody)
+	if err != nil {
+		if work.Err() != nil {
+			outcome = outcomeStopped
+		}
+		return p.unavailable(line, outcome, err)
+	}
+	defer func() { _ = reqs.Close() }() // the data of its unnamed files goes with them
+	added, err := reqs.Add(work, item)
+	switch {
+	case errors.Is(err, ErrItemGone):
+		return refuse(immediateNotFound, fmt.Errorf("analyze item: %w", store.ErrNotFound))
+	case err != nil:
+		return p.unavailable(line, buildOutcome(err), err)
+	case !added:
+		return p.unavailable(line, immediateTooLarge, nil)
+	}
+	bodyW, bodyR, err := p.cfg.Temp.NewFile()
+	if err != nil {
+		return p.unavailable(line, outcomeStorage, fmt.Errorf("%w: body file: %w", errStorage, err))
+	}
+	defer closeFiles(bodyW, bodyR)
+	size, err := reqs.WriteParams(bodyW, itemID)
+	if err != nil {
+		return p.unavailable(line, outcomeStorage, err)
+	}
+
+	// 7. The last check before the send: the item may have been made private or deleted while
+	// its request was built (RG-12).
+	if p.cfg.beforeSend != nil {
+		p.cfg.beforeSend(work, userID, itemID)
+	}
+	if work.Err() != nil {
+		return p.unavailable(line, outcomeStopped, nil)
+	}
+	if _, err := p.refusal(work, line); err != nil {
+		return store.Item{}, err
+	}
+
+	// 8. The call, once.
+	sentAt := p.cfg.Now()
+	callCtx, cancelCall := context.WithTimeout(work, p.cfg.CallTimeout)
+	answer, err := p.cfg.Analyzer.Message(callCtx, io.NewSectionReader(bodyR, 0, size), size)
+	cancelCall()
+	prov := store.Provenance{Model: p.cfg.Model, PromptVersion: p.cfg.Prompt.Version, EnvelopeVersion: p.cfg.Prompt.EnvelopeVersion}
+	if err != nil {
+		var rejected *RejectedError
+		if errors.As(err, &rejected) && rejected.Status == 400 && rejected.Type == invalidRequestType && !rejected.Billing {
+			// The request is the item's fault: one attempt, as an errored line (design D10). A
+			// 400 about billing, credit or a spend limit is not: no usable answer, below.
+			line.status, line.errorType = rejected.Status, rejected.Type
+			return p.applyCall(ctx, line, prov, Result{CustomID: itemID, Kind: ResultErrored, ErrorType: rejected.Type})
+		}
+		// 9. No usable answer: nothing written, no attempt, no cost (decision Q7).
+		return p.unavailable(line, p.noAnswerClass(err, line), nil)
+	}
+
+	// 10. The cost first, then the outcome: an item deleted or a write that fails keeps its cost.
+	answer.CustomID = itemID
+	usage := answer.Usage
+	line.usage, line.costUSD = &usage, CallCost(usage, p.cfg.Prices)
+	wctx, cancelWrite := context.WithTimeout(context.WithoutCancel(ctx), writeTimeout)
+	_, err = p.cfg.Store.RecordAnalysisCall(wctx, userID, store.NewAnalysisCall{
+		ItemID: itemID, Model: prov.Model, PromptVersion: prov.PromptVersion, EnvelopeVersion: prov.EnvelopeVersion,
+		Tokens: batchTokens(usage), CostUSD: line.costUSD, SentAt: sentAt,
+	})
+	cancelWrite()
+	if err != nil {
+		// The database is failing: a few cents lost is the accepted bound (decision Q7).
+		p.cfg.Logger.Error("immediate analysis: cost not recorded", slog.String("user_id", userID),
+			slog.String("item_id", itemID), slog.String("outcome", costNotRecorded), slog.String("error", err.Error()))
+	}
+	return p.applyCall(ctx, line, prov, answer)
+}
+
+// refusal reads the item of line and refuses it when it may not be sent now: unknown, deleted
+// or another user's, private, queued or submitted (design D12 step 1).
+func (p *Pass) refusal(ctx context.Context, line *immediateLine) (store.AnalysisQueueItem, error) {
+	item, err := p.cfg.Store.ItemForAnalysis(ctx, line.userID, line.itemID)
+	refuse := func(outcome string, err error) (store.AnalysisQueueItem, error) {
+		line.outcome, line.level = outcome, slog.LevelWarn
+		return store.AnalysisQueueItem{}, err
+	}
+	switch {
+	case errors.Is(err, store.ErrNotFound):
+		return refuse(immediateNotFound, fmt.Errorf("analyze item: %w", store.ErrNotFound))
+	case err != nil && (ctx.Err() != nil || p.life.Err() != nil):
+		// The analysis is stopping (Abort, a shutdown): no usable answer, not a failure.
+		_, err := p.unavailable(line, outcomeStopped, nil)
+		return store.AnalysisQueueItem{}, err
+	case err != nil:
+		line.outcome, line.level, line.err = outcomeFailed, slog.LevelError, err
+		return store.AnalysisQueueItem{}, fmt.Errorf("analyze item: %w", err)
+	case item.IsPrivate:
+		return refuse(immediatePrivate, ErrPrivate)
+	case item.Status == capture.StatusQueued:
+		return refuse(immediateNotReady, ErrNotReady)
+	case item.Status == "submitted":
+		return refuse(immediateSubmitted, ErrSubmitted)
+	case item.Status != "extracted" && item.Status != "analyzed" && item.Status != "failed":
+		return refuse(immediateNotReady, ErrNotReady)
+	}
+	return item, nil
+}
+
+// unavailable refuses with ErrUnavailable, the class outcome logged.
+func (p *Pass) unavailable(line *immediateLine, outcome string, err error) (store.Item, error) {
+	line.outcome, line.level, line.err = outcome, slog.LevelWarn, err
+	if outcome == outcomeFailed || outcome == outcomeStorage || outcome == outcomeCopier {
+		line.level = slog.LevelError
+	}
+	return store.Item{}, ErrUnavailable
+}
+
+// noAnswerClass is the class of a call without usable answer, its status and error type set on
+// line: the error of the service is never logged, only its class.
+func (p *Pass) noAnswerClass(err error, line *immediateLine) string {
+	var (
+		rejected *RejectedError
+		server   *ServerError
+	)
+	switch {
+	case p.life.Err() != nil:
+		return outcomeStopped
+	case errors.As(err, &rejected) && rejected.Billing:
+		line.status, line.errorType = rejected.Status, rejected.Type
+		return immediateBilling
+	case errors.As(err, &rejected):
+		line.status, line.errorType = rejected.Status, rejected.Type
+		return immediateRejected
+	case errors.As(err, &server):
+		line.status, line.errorType = server.Status, server.Type
+		return immediateServerError
+	case errors.Is(err, ErrUnreadableAnswer):
+		return immediateUnreadable
+	}
+	return immediateNoAnswer
+}
+
+// applyCall applies the answer r of a direct call as a result line (design D3) and returns the
+// item as written: ErrNotFound when it was deleted during the call (RG-79).
+func (p *Pass) applyCall(ctx context.Context, line *immediateLine, prov store.Provenance, r Result) (store.Item, error) {
+	wctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), writeTimeout)
+	defer cancel()
+	applied, err := p.applyResult(wctx, line.userID, callTarget(prov), true, r)
+	if err != nil {
+		line.outcome, line.level, line.err = outcomeFailed, slog.LevelError, err
+		return store.Item{}, fmt.Errorf("analyze item: %w", err)
+	}
+	line.outcome, line.reason = applied.Outcome, applied.Reason
+	if applied.ErrorType == errorTypeStore {
+		line.errorType, line.err, line.level = errorTypeStore, applied.Err, slog.LevelError
+	}
+	if applied.Outcome == itemDeleted {
+		return store.Item{}, fmt.Errorf("analyze item: deleted during the call: %w", store.ErrNotFound)
+	}
+	item, err := p.cfg.Store.Item(wctx, line.userID, line.itemID)
+	if err != nil {
+		return store.Item{}, fmt.Errorf("analyze item: %w", err)
+	}
+	return item, nil
+}
+
+// logImmediate writes the line of an immediate analysis.
+func (p *Pass) logImmediate(ctx context.Context, line *immediateLine) {
+	attrs := []slog.Attr{
+		slog.String("user_id", line.userID), slog.String("item_id", line.itemID), slog.String("outcome", line.outcome),
+		slog.Int64("duration_ms", p.cfg.Now().Sub(line.start).Milliseconds()),
+	}
+	if line.reason != "" {
+		attrs = append(attrs, slog.String("reason", line.reason))
+	}
+	if line.status != 0 {
+		attrs = append(attrs, slog.Int("status", line.status))
+	}
+	if line.errorType != "" {
+		attrs = append(attrs, slog.String("error_type", line.errorType))
+	}
+	if u := line.usage; u != nil {
+		attrs = append(attrs, slog.Int64("input_tokens", u.Input), slog.Int64("output_tokens", u.Output),
+			slog.Int64("cache_write_tokens", u.CacheWrite5m+u.CacheWrite1h), slog.Int64("cache_read_tokens", u.CacheRead),
+			slog.Float64("cost_usd", line.costUSD))
+	}
+	if line.err != nil {
+		// The errors here name ids and columns at most (store, requests.go); the AI service's
+		// are never logged, only their class.
+		attrs = append(attrs, slog.String("error", line.err.Error()))
+	}
+	p.cfg.Logger.LogAttrs(ctx, line.level, "immediate analysis", attrs...)
+}
+
+// Retry puts the item itemID of userID back in the nightly queue (« Relancer », RG-35, design
+// D8): a failed item with its attempts reset, an analysed one for a reanalysis next night, its
+// fiche kept until then. It sends nothing, so neither the budget nor the lock is involved. It
+// answers ErrPrivate, ErrNotRetryable or an error wrapping store.ErrNotFound, and writes one
+// log line.
+func (p *Pass) Retry(ctx context.Context, userID, itemID string) (store.Item, error) {
+	start := p.cfg.Now()
+	item, err := p.cfg.Store.RetryItem(ctx, userID, itemID)
+	outcome, level := immediateQueued, slog.LevelInfo
+	switch {
+	case err == nil:
+	case errors.Is(err, store.ErrPrivate):
+		outcome, level, err = immediatePrivate, slog.LevelWarn, fmt.Errorf("retry item: %w", ErrPrivate)
+	case errors.Is(err, store.ErrNotRetryable):
+		outcome, level, err = immediateNotRetry, slog.LevelWarn, fmt.Errorf("retry item: %w", ErrNotRetryable)
+	case errors.Is(err, store.ErrNotFound):
+		outcome, level = immediateNotFound, slog.LevelWarn
+	default:
+		outcome, level = outcomeFailed, slog.LevelError
+	}
+	attrs := []slog.Attr{
+		slog.String("user_id", userID), slog.String("item_id", itemID), slog.String("outcome", outcome),
+		slog.Int64("duration_ms", p.cfg.Now().Sub(start).Milliseconds()),
+	}
+	if level == slog.LevelError {
+		attrs = append(attrs, slog.String("error", err.Error()))
+	}
+	p.cfg.Logger.LogAttrs(ctx, level, "retry item", attrs...)
+	if err != nil {
+		return store.Item{}, err
+	}
+	return item, nil
+}

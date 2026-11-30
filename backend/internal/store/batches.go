@@ -63,17 +63,56 @@ func (s *Store) HasBatchWithoutCost(ctx context.Context, userID string) (bool, e
 	return found, nil
 }
 
-// MonthSpend returns the recorded cost of userID's batches created in [from, to), in US
-// dollars: the caller gives the bounds of the Paris calendar month. A batch counts in the month
-// it was created (sent), whenever it ends (RG-81, design.md D3).
+// MonthSpend returns the recorded cost of userID's batches and immediate analyses created in
+// [from, to), in US dollars: the caller gives the bounds of the Paris calendar month. A batch
+// counts in the month it was created (sent), whenever it ends; an immediate analysis in the
+// month its call was sent. The nightly guard and the guard of an immediate analysis both read
+// it (RG-81, design.md D3 of nightly-batch, D11 of analyze-and-retry).
 func (s *Store) MonthSpend(ctx context.Context, userID string, from, to time.Time) (float64, error) {
 	var spent float64
+	lo, hi := from.UTC().Format(TimeLayout), to.UTC().Format(TimeLayout)
 	if err := s.db.QueryRowContext(ctx,
-		`SELECT COALESCE(SUM(cost_usd), 0) FROM batches WHERE user_id = ? AND created_at >= ? AND created_at < ?`,
-		userID, from.UTC().Format(TimeLayout), to.UTC().Format(TimeLayout)).Scan(&spent); err != nil {
+		`SELECT (SELECT COALESCE(SUM(cost_usd), 0) FROM batches WHERE user_id = ? AND created_at >= ? AND created_at < ?)
+		      + (SELECT COALESCE(SUM(cost_usd), 0) FROM analysis_calls WHERE user_id = ? AND created_at >= ? AND created_at < ?)`,
+		userID, lo, hi, userID, lo, hi).Scan(&spent); err != nil {
 		return 0, fmt.Errorf("read month spend: %w", err)
 	}
 	return spent, nil
+}
+
+// NewAnalysisCall is what RecordAnalysisCall records of a direct call answered with a message
+// (analyze-and-retry design D7, D11).
+type NewAnalysisCall struct {
+	ItemID          string
+	Model           string // the model, prompt and envelope versions the request was built with
+	PromptVersion   int
+	EnvelopeVersion int
+	Tokens          BatchTokens // CacheCreation sums both cache-write durations
+	CostUSD         float64     // computed from the split usage before it is summed
+	SentAt          time.Time
+}
+
+// RecordAnalysisCall records the tokens and the cost of a direct call of userID, in its own
+// write, and returns the row's id. It is written before the item, so that a call whose item is
+// deleted, or whose write fails, is still counted in the month's spend (RG-81). The row keeps
+// the item's id only, never its content.
+func (s *Store) RecordAnalysisCall(ctx context.Context, userID string, c NewAnalysisCall) (string, error) {
+	if c.ItemID == "" || c.Model == "" || c.PromptVersion < 1 || c.EnvelopeVersion < 1 || c.SentAt.IsZero() {
+		return "", errors.New("record analysis call: item, model, prompt version, envelope version and send time are required")
+	}
+	id, err := s.newID(s.now())
+	if err != nil {
+		return "", fmt.Errorf("record analysis call: %w", err)
+	}
+	if _, err := s.db.ExecContext(ctx,
+		`INSERT INTO analysis_calls (id, user_id, item_id, model, prompt_version, envelope_version, input_tokens,
+		   output_tokens, cache_creation_input_tokens, cache_read_input_tokens, cost_usd, created_at)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		id, userID, c.ItemID, c.Model, c.PromptVersion, c.EnvelopeVersion, c.Tokens.Input, c.Tokens.Output,
+		c.Tokens.CacheCreation, c.Tokens.CacheRead, c.CostUSD, c.SentAt.UTC().Format(TimeLayout)); err != nil {
+		return "", fmt.Errorf("record analysis call: %w", err)
+	}
+	return id, nil
 }
 
 // SubmitBatch moves the items ids of userID to submitted with a new pending batch, in one write
@@ -180,8 +219,9 @@ func (s *Store) MarkBatchSent(ctx context.Context, userID, batchID, anthropicID 
 // FailBatch records that the pending batch batchID of userID was not sent (refused, or never
 // arrived), in one write transaction: the batch is failed, and each of its items still
 // submitted goes back to extracted without batch, with a new updated_at and change_seq, its
-// attempts unchanged: no attempt is counted (RG-30, RG-35, design.md D7). It returns the
-// number of items put back, or ErrNotFound when the user has no pending batch of this id.
+// attempts unchanged: no attempt is counted (RG-30, RG-35, design.md D7); a private one with a
+// fiche goes back to analyzed (design D6 of analyze-and-retry). It returns the number of items
+// put back, or ErrNotFound when the user has no pending batch of this id.
 func (s *Store) FailBatch(ctx context.Context, userID, batchID string) (int, error) {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -216,6 +256,9 @@ func (s *Store) FailBatch(ctx context.Context, userID, batchID string) (int, err
 			date, seq, userID, id, batchID); err != nil {
 			return 0, fmt.Errorf("fail batch %s: put item %s back: %w", batchID, id, err)
 		}
+	}
+	if err := cancelQueuedReanalysis(ctx, tx, userID, ids); err != nil {
+		return 0, fmt.Errorf("fail batch %s: %w", batchID, err)
 	}
 	if err := tx.Commit(); err != nil {
 		return 0, fmt.Errorf("fail batch %s: %w", batchID, err)
@@ -320,7 +363,8 @@ func (s *Store) WaitingCount(ctx context.Context, userID string) (int, error) {
 // DropPrivateFromBatch leaves out of the pending batch batchID of userID its items checked
 // Privé since the submission, in one write transaction (RG-12, design.md D7, D11): each goes
 // back to extracted without batch, with a new updated_at and change_seq, its attempts
-// unchanged, and the batch's item_count becomes the number of items still submitted with it.
+// unchanged, or to analyzed when it has a fiche (a queued reanalysis, cancelled: design D6 of
+// analyze-and-retry), and the batch's item_count becomes the number of items still submitted with it.
 // When none remains, the batch is failed in the same transaction (nothing is sent). It returns
 // the ids left out and the ids remaining, both in id order (the order of the submission): the
 // body is built from the remaining ids, so that item_count is the number of requests sent.
@@ -369,6 +413,10 @@ func (s *Store) DropPrivateFromBatch(ctx context.Context, userID, batchID string
 			date, seq, userID, id, batchID); err != nil {
 			return nil, nil, fmt.Errorf("drop private items of batch %s: item %s: %w", batchID, id, err)
 		}
+	}
+	// A dropped reanalysis goes back to its fiche (design D6 of analyze-and-retry).
+	if err := cancelQueuedReanalysis(ctx, tx, userID, dropped); err != nil {
+		return nil, nil, fmt.Errorf("drop private items of batch %s: %w", batchID, err)
 	}
 	// item_count is between 1 and 200 (CHECK): a batch left empty keeps its count and fails.
 	update := `UPDATE batches SET item_count = ? WHERE user_id = ? AND id = ? AND status = 'pending'`

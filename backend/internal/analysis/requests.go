@@ -60,10 +60,18 @@ type imageWithoutCopy struct {
 	assetID, reason string
 }
 
-// segment is the place of one request in the segment file.
+// segment is the place of one request in the segment file, and the length of its
+// `{"custom_id":<id>,"params":` prefix.
 type segment struct {
-	offset, length int64
+	offset, length, prefix int64
 }
+
+// Fixed bytes around the params of a request: its prefix before the id, between the id and
+// the params, and the brace that closes the request after them.
+const (
+	segmentOpen   = `{"custom_id":`
+	segmentParams = `,"params":`
+)
 
 // Requests writes the requests of one user's batch, in order, to a segment file: an unnamed
 // file of DATA_DIR/tmp, so that the service never holds a body and a crash leaves nothing
@@ -210,7 +218,7 @@ func (r *Requests) Add(ctx context.Context, item store.AnalysisQueueItem) (added
 	out := &limitedWriter{w: io.NewOffsetWriter(r.segW, r.end), room: room}
 	buf := bufio.NewWriterSize(out, segmentBuffer)
 	r.pending = r.pending[:0]
-	length, err := r.write(ctx, buf, item, content)
+	length, prefix, err := r.write(ctx, buf, item, content)
 	if err == nil {
 		err = buf.Flush()
 	}
@@ -224,7 +232,7 @@ func (r *Requests) Add(ctx context.Context, item store.AnalysisQueueItem) (added
 		}
 		return false, fmt.Errorf("request of item %s: %w", item.ID, err)
 	}
-	r.segments[item.ID] = segment{offset: r.end, length: length}
+	r.segments[item.ID] = segment{offset: r.end, length: length, prefix: prefix}
 	r.ids = append(r.ids, item.ID)
 	r.end += length
 	r.body += separator + length
@@ -239,26 +247,27 @@ func (r *Requests) Add(ctx context.Context, item store.AnalysisQueueItem) (added
 	return true, nil
 }
 
-// write writes the request of item to w and returns its length.
-func (r *Requests) write(ctx context.Context, w *bufio.Writer, item store.AnalysisQueueItem, content *string) (int64, error) {
+// write writes the request of item to w and returns its length and the length of its prefix
+// before the params.
+func (r *Requests) write(ctx context.Context, w *bufio.Writer, item store.AnalysisQueueItem, content *string) (length, prefix int64, err error) {
 	text, err := elementText(item, content)
 	if err != nil {
-		return 0, err
+		return 0, 0, err
 	}
 	id, err := marshal(item.ID)
 	if err != nil {
-		return 0, err
+		return 0, 0, err
 	}
 	model, err := marshal(r.cfg.Model)
 	if err != nil {
-		return 0, err
+		return 0, 0, err
 	}
 	textBlock, err := marshal(struct {
 		Type string `json:"type"`
 		Text string `json:"text"`
 	}{Type: "text", Text: text})
 	if err != nil {
-		return 0, err
+		return 0, 0, err
 	}
 	capTokens := maxTokens
 	if item.IncompleteRetried {
@@ -266,26 +275,27 @@ func (r *Requests) write(ctx context.Context, w *bufio.Writer, item store.Analys
 	}
 
 	counter := &countingWriter{w: w}
+	prefix = int64(len(segmentOpen) + len(id) + len(segmentParams))
 	for _, part := range [][]byte{
-		[]byte(`{"custom_id":`), id, []byte(`,"params":{"model":`), model,
+		[]byte(segmentOpen), id, []byte(segmentParams + `{"model":`), model,
 		[]byte(`,"max_tokens":` + strconv.Itoa(capTokens) + `,`), r.shared,
 		[]byte(`,"messages":[{"role":"user","content":[`), textBlock,
 	} {
 		if _, err := counter.Write(part); err != nil {
-			return 0, err
+			return 0, 0, err
 		}
 	}
 	if item.Kind == capture.KindImage {
 		for _, asset := range item.Assets {
 			if err := r.writeImage(ctx, counter, asset); err != nil {
-				return 0, err
+				return 0, 0, err
 			}
 		}
 	}
 	if _, err := counter.Write([]byte(requestClose)); err != nil {
-		return 0, err
+		return 0, 0, err
 	}
-	return counter.n, nil
+	return counter.n, prefix, nil
 }
 
 // writeImage copies the stored image of asset and writes its image block to w, the base64 data
@@ -390,6 +400,26 @@ func (r *Requests) WriteBody(dst io.Writer, ids []string) (int64, error) {
 		return counter.n, fmt.Errorf("write body: %w", err)
 	}
 	return counter.n, nil
+}
+
+// WriteParams writes to dst the params of the request of id, the body of a direct call to the
+// Messages API (analyze-and-retry design D4): its segment without the `{"custom_id":<id>,
+// "params":` prefix and the brace that closes it, so that a direct call carries exactly the
+// bytes the nightly batch would. It returns the size written; an id without a request is an
+// error.
+func (r *Requests) WriteParams(dst io.Writer, id string) (int64, error) {
+	if r.closed {
+		return 0, errors.New("request writer: closed")
+	}
+	seg, ok := r.segments[id]
+	if !ok {
+		return 0, fmt.Errorf("write params: no request for item %s", id)
+	}
+	n, err := io.Copy(dst, io.NewSectionReader(r.segR, seg.offset+seg.prefix, seg.length-seg.prefix-1))
+	if err != nil {
+		return n, fmt.Errorf("write params: %w", wrapRead(err))
+	}
+	return n, nil
 }
 
 // Close closes the temporary files; their data goes with them. It may run more than once.

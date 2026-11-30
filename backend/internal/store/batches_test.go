@@ -367,6 +367,86 @@ func TestMonthSpend(t *testing.T) {
 			t.Errorf("MonthSpend of a user without batch = %v, %v; want 0", got, err)
 		}
 	})
+
+	t.Run("sums the user's batches and immediate analyses created in the bounds", func(t *testing.T) {
+		st, path := storetest.OpenWithPath(t)
+		owner, other := newUser(t, st, "owner"), newUser(t, st, "other")
+		from := time.Date(2027, 1, 31, 23, 0, 0, 0, time.UTC) // 1 February 2027, 00:00 in Paris
+		to := time.Date(2027, 2, 28, 23, 0, 0, 0, time.UTC)
+		storetest.InsertBatch(t, path, owner, storetest.Batch{
+			ID: "01JB8Z6Q4M1X2Y3Z4A5B6C7DD0", Status: "ended", AnthropicBatchID: ptr("msgbatch_0"),
+			ItemCount: 1, CostUSD: ptr(1.5), CreatedAt: from.Add(time.Hour),
+		})
+		for i, c := range []struct {
+			user    string
+			created time.Time
+			cost    float64
+		}{
+			{owner, from.Add(-time.Millisecond), 5.0}, // the month before
+			{owner, from, 0.25},
+			{owner, to.Add(-time.Millisecond), 0.5},
+			{owner, to, 7.0}, // the month after
+			{other, from.Add(time.Hour), 9.0},
+		} {
+			storetest.InsertAnalysisCall(t, path, c.user, storetest.AnalysisCall{
+				ID: fmt.Sprintf("01JB8Z6Q4M1X2Y3Z4A5B6C7DE%d", i), ItemID: "01JB8Z6Q4M1X2Y3Z4A5B6C7DF0",
+				Input: 1000, Output: 200, CostUSD: c.cost, CreatedAt: c.created,
+			})
+		}
+		if got, err := st.MonthSpend(ctx, owner, from, to); err != nil || got != 2.25 {
+			t.Errorf("MonthSpend = %v, %v; want 2.25 (a batch of 1.50 and calls of 0.25 and 0.50)", got, err)
+		}
+		if got, err := st.MonthSpend(ctx, other, from, to); err != nil || got != 9 {
+			t.Errorf("MonthSpend of the other user = %v, %v; want 9 (calls only)", got, err)
+		}
+	})
+}
+
+func TestRecordAnalysisCall(t *testing.T) {
+	ctx := context.Background()
+
+	t.Run("writes every column of the call for the user", func(t *testing.T) {
+		st, path := storetest.OpenWithPath(t)
+		owner, other := newUser(t, st, "owner"), newUser(t, st, "other")
+		sent := time.Date(2027, 2, 2, 9, 30, 0, 123e6, time.UTC)
+		call := store.NewAnalysisCall{
+			ItemID: "01JB8Z6Q4M1X2Y3Z4A5B6C7DF0", Model: "claude-haiku-4-5", PromptVersion: 3, EnvelopeVersion: 1,
+			Tokens:  store.BatchTokens{Input: 10000, Output: 2000, CacheCreation: 4000, CacheRead: 36000},
+			CostUSD: 0.0286, SentAt: sent,
+		}
+
+		id, err := st.RecordAnalysisCall(ctx, owner, call)
+		if err != nil || id == "" {
+			t.Fatalf("RecordAnalysisCall = %q, %v", id, err)
+		}
+		got := storetest.AnalysisCalls(t, path, owner)
+		want := storetest.AnalysisCall{
+			ID: id, ItemID: call.ItemID, Model: "claude-haiku-4-5", PromptVersion: 3, EnvelopeVersion: 1,
+			Input: 10000, Output: 2000, CacheCreation: 4000, CacheRead: 36000, CostUSD: 0.0286, CreatedAt: sent,
+		}
+		if len(got) != 1 || got[0] != want {
+			t.Errorf("analysis calls of the user = %+v, want [%+v]", got, want)
+		}
+		if calls := storetest.AnalysisCalls(t, path, other); len(calls) != 0 {
+			t.Errorf("analysis calls of the other user = %+v, want none", calls)
+		}
+	})
+
+	t.Run("refuses a call without item or model", func(t *testing.T) {
+		st, path := storetest.OpenWithPath(t)
+		owner := newUser(t, st, "owner")
+		for _, call := range []store.NewAnalysisCall{
+			{Model: "claude-haiku-4-5", PromptVersion: 3, EnvelopeVersion: 1, SentAt: time.Now()},
+			{ItemID: "01JB8Z6Q4M1X2Y3Z4A5B6C7DF0", PromptVersion: 3, EnvelopeVersion: 1, SentAt: time.Now()},
+		} {
+			if _, err := st.RecordAnalysisCall(ctx, owner, call); err == nil {
+				t.Errorf("RecordAnalysisCall(%+v) = nil error, want a refusal", call)
+			}
+		}
+		if calls := storetest.AnalysisCalls(t, path, owner); len(calls) != 0 {
+			t.Errorf("analysis calls = %+v, want none", calls)
+		}
+	})
 }
 
 func TestWaitingCount(t *testing.T) {

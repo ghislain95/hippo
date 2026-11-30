@@ -158,12 +158,19 @@ const (
 // timeouts of 60 s: a 20 MB image on a slow mobile link.
 const transferTimeout = 5 * time.Minute
 
+// analysisTimeout is the time an immediate analysis has to be answered, beyond the server's
+// 60 s: the analysis itself is bounded at 4 minutes (analysis.DirectAnalysisTimeout,
+// analyze-and-retry design D9).
+const analysisTimeout = 5 * time.Minute
+
 // Route patterns (http.Request.Pattern) of the operations that move image files or have a
 // strict JSON body.
 const (
 	createItemPattern = "POST /api/items"
 	getAssetPattern   = "GET /api/assets/{asset_id}"
 	updateItemPattern = "PATCH /api/items/{item_id}"
+	// analyzeItemPattern waits for a direct call to the AI service: up to a few minutes.
+	analyzeItemPattern = "POST /api/items/{item_id}/analyze"
 )
 
 // isMultipart tells whether the generated code reads the body as multipart (same test as
@@ -175,7 +182,8 @@ func isMultipart(r *http.Request) bool {
 // boundTransfers bounds the multipart body of POST /api/items to maxMultipartBody (a declared
 // Content-Length over it answers 413 at once) and gives the upload transferTimeout to be read
 // and answered, and gives GET /api/assets/{asset_id} transferTimeout to be written. net/http
-// sets the write deadline when the request headers are read, so an upload needs both. It runs
+// sets the write deadline when the request headers are read, so an upload needs both. It gives
+// POST /api/items/{item_id}/analyze analysisTimeout for both deadlines. It runs
 // inside the router, where r.Pattern is the matched operation.
 func boundTransfers(logger *slog.Logger) MiddlewareFunc {
 	return func(next http.Handler) http.Handler {
@@ -187,9 +195,14 @@ func boundTransfers(logger *slog.Logger) MiddlewareFunc {
 					return
 				}
 				r.Body = http.MaxBytesReader(w, r.Body, maxMultipartBody)
-				extendDeadlines(w, r, logger, true)
+				extendDeadlines(w, r, logger, transferTimeout, true)
 			case r.Pattern == getAssetPattern:
-				extendDeadlines(w, r, logger, false)
+				extendDeadlines(w, r, logger, transferTimeout, false)
+			case r.Pattern == analyzeItemPattern:
+				// The read deadline too: once it passes, net/http cancels the request's context.
+				// The analysis does not depend on it (context.WithoutCancel), but its answer is
+				// then written to a client the server already gave up on.
+				extendDeadlines(w, r, logger, analysisTimeout, true)
 			}
 			next.ServeHTTP(w, r)
 		})
@@ -197,11 +210,11 @@ func boundTransfers(logger *slog.Logger) MiddlewareFunc {
 }
 
 // extendDeadlines moves the write deadline, and the read deadline when read is true, to
-// transferTimeout from now. A writer that cannot (http.ErrNotSupported) keeps the server's
-// timeouts; this is logged, not refused.
-func extendDeadlines(w http.ResponseWriter, r *http.Request, logger *slog.Logger, read bool) {
+// timeout from now. A writer that cannot (http.ErrNotSupported) keeps the server's timeouts;
+// this is logged, not refused.
+func extendDeadlines(w http.ResponseWriter, r *http.Request, logger *slog.Logger, timeout time.Duration, read bool) {
 	controller := http.NewResponseController(w)
-	deadline := time.Now().Add(transferTimeout)
+	deadline := time.Now().Add(timeout)
 	if read {
 		if err := controller.SetReadDeadline(deadline); err != nil {
 			logger.WarnContext(r.Context(), "extend read deadline", slog.String("error", err.Error()))

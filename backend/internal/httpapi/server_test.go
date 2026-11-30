@@ -15,11 +15,16 @@ import (
 	"time"
 	_ "time/tzdata" // the Paris zone without the machine's time zone database
 
+	"github.com/ghislain95/hippo/backend/internal/analysis"
+	"github.com/ghislain95/hippo/backend/internal/analysis/analysistest"
+	"github.com/ghislain95/hippo/backend/internal/analysis/prompt"
 	"github.com/ghislain95/hippo/backend/internal/assetfs"
 	"github.com/ghislain95/hippo/backend/internal/auth"
 	"github.com/ghislain95/hippo/backend/internal/capture"
 	"github.com/ghislain95/hippo/backend/internal/capture/imagetest"
+	"github.com/ghislain95/hippo/backend/internal/extraction"
 	"github.com/ghislain95/hippo/backend/internal/httpapi"
+	"github.com/ghislain95/hippo/backend/internal/imagecopy"
 	"github.com/ghislain95/hippo/backend/internal/store"
 	"github.com/ghislain95/hippo/backend/internal/store/storetest"
 )
@@ -34,6 +39,8 @@ const notImplementedType = "urn:hippo:problem:not-implemented"
 
 type fixture struct {
 	server    *httptest.Server
+	pass      *analysis.Pass         // the analysis of newAnalysisFixture, nil otherwise
+	ai        *analysistest.Analyzer // its fake AI service
 	store     *store.Store
 	dbPath    string
 	assetsDir string // DATA_DIR/assets of this test
@@ -48,6 +55,27 @@ type fixture struct {
 // the time from f.clock, and the capture dates notes in the Paris zone of the embedded time
 // zone database, whatever the zone of the machine.
 func newFixture(t *testing.T) fixture {
+	t.Helper()
+	return newFixtureWith(t, nil)
+}
+
+// newAnalysisFixture is newFixture with the real analysis pass (analyze-and-retry): the fake AI
+// service, a budget of 5 dollars, the store's clock, the prices of Haiku. configure changes its
+// configuration (no API key, another AI service…). f.pass.Run runs the nightly pass on demand.
+func newAnalysisFixture(t *testing.T, configure ...func(*analysis.PassConfig)) fixture {
+	t.Helper()
+	if configure == nil {
+		configure = []func(*analysis.PassConfig){func(*analysis.PassConfig) {}}
+	}
+	return newFixtureWith(t, func(cfg *analysis.PassConfig) {
+		for _, c := range configure {
+			c(cfg)
+		}
+	})
+}
+
+// newFixtureWith builds the fixture; a non-nil configure wires the analysis pass.
+func newFixtureWith(t *testing.T, configure func(*analysis.PassConfig)) fixture {
 	t.Helper()
 	clock := &testClock{now: time.Date(2026, 10, 27, 10, 0, 0, 0, time.UTC)}
 	st, dbPath := storetest.OpenWithClock(t, clock.Now)
@@ -72,7 +100,17 @@ func newFixture(t *testing.T) fixture {
 	t.Cleanup(func() { _ = assets.Close() }) // after the server: nothing reads it any more
 	logs := &syncBuffer{}
 	logger := slog.New(slog.NewJSONHandler(logs, nil))
+	var (
+		pass     *analysis.Pass
+		ai       *analysistest.Analyzer
+		analyses httpapi.Analyses
+	)
+	if configure != nil {
+		pass, ai = newPass(t, st, assets, clock, paris, logger, configure)
+		analyses = pass
+	}
 	handler := httpapi.NewServer(httpapi.Options{
+		Analyses:   analyses,
 		Store:      st,
 		Auth:       twoUsers{auth.NewSingleUser(userID, auth.HashToken(testToken)), auth.NewSingleUser(otherID, auth.HashToken(otherToken))},
 		Capture:    capture.NewService(st, noWake{}, paris, logger),
@@ -85,9 +123,39 @@ func newFixture(t *testing.T) fixture {
 	server := httptest.NewServer(handler)
 	t.Cleanup(server.Close)
 	return fixture{
-		server: server, store: st, dbPath: dbPath, assetsDir: assetsDir, logs: logs, clock: clock,
+		server: server, pass: pass, ai: ai, store: st, dbPath: dbPath, assetsDir: assetsDir, logs: logs, clock: clock,
 		userID: userID, otherID: otherID,
 	}
+}
+
+// newPass returns the real analysis pass over the fake AI service, closed at the end of the
+// test after the server.
+func newPass(t *testing.T, st *store.Store, assets *assetfs.Dir, clock *testClock, paris *time.Location, logger *slog.Logger,
+	configure func(*analysis.PassConfig),
+) (*analysis.Pass, *analysistest.Analyzer) {
+	t.Helper()
+	p, err := prompt.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	tmp, _, err := extraction.OpenTempDir(filepath.Join(t.TempDir(), "tmp"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	ai := analysistest.New(clock.Now)
+	cfg := analysis.PassConfig{
+		Store: st, Analyzer: ai, Model: "claude-haiku-4-5", Prompt: p, BudgetUSD: 5, Location: paris, Now: clock.Now,
+		Prices: analysis.Prices{InputPerMTok: 1, OutputPerMTok: 5}, Assets: assets, Temp: tmp, Logger: logger,
+		// Links and notes only: no image is copied in these tests.
+		Copier: imagecopy.NewCopier([]string{"/nonexistent/hippo", imagecopy.ChildCommand}, imagecopy.DefaultLimits()),
+	}
+	configure(&cfg)
+	pass, err := analysis.NewPass(cfg)
+	if err != nil {
+		t.Fatalf("NewPass: %v", err)
+	}
+	t.Cleanup(pass.Close)
+	return pass, ai
 }
 
 // testClock is a settable clock, safe for the goroutines of concurrent requests.
