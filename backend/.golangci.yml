@@ -22,10 +22,11 @@ linters:
     - usestdlibvars
   settings:
     misspell:
-      # French words of the domain (docs/metier.md section 6, the starting categories), not
-      # English misspellings.
+      # French words of the domain (docs/metier.md section 6, the starting categories) and of
+      # the scenarios (read-api, « A private item is found »), not English misspellings.
       ignore-rules:
         - conteneurs
+        - confidentiel
         - plantes
     depguard:
       # Architecture rules (docs/dev/conventions-backend.md, "Dépendances entre couches").
@@ -51,6 +52,16 @@ linters:
           deny:
             - pkg: net/http
               desc: a domain knows nothing of HTTP; httpapi translates its errors
+        library-knows-no-http:
+          # The library reads items for the API without knowing it: httpapi decodes, calls it
+          # and encodes (read-api design D17).
+          files:
+            - "**/internal/library/**"
+          deny:
+            - pkg: net/http
+              desc: a domain knows nothing of HTTP; httpapi translates its errors
+            - pkg: github.com/ghislain95/hippo/backend/internal/httpapi
+              desc: the library sits below the transport and never sees the generated API code
         capture-knows-no-file-store:
           files:
             - "**/internal/capture/**"

@@ -257,6 +257,8 @@ La garde du batch de la nuit est faite par E3-01 (budget du mois de Paris vérif
 
 ### E4-01 — Lister, filtrer et chercher · M
 
+✅ Terminé le 30 novembre 2026 par le change `read-api` ([archive](../openspec/changes/archive/2026-11-30-read-api/proposal.md)). RG-95 précisée avec Ghislain (chaque mot, entier ou début de mot ; pertinence, titre d'abord) et RG-77 (pas d'épinglés en tête pendant une recherche ni dans À trier). Index FTS5 `items_fts` ; le point hérité d'E2-05 est couvert : l'index lit le titre écrit par l'extraction.
+
 RG-95, RG-96 · ADR-0024
 - `GET /api/items` accepte `q`, `type`, `category` (inclut les sous-catégories), `tag`, `status`, `read_status`, `pinned`, `unsorted` (À trier), combinables.
 - La recherche ignore casse et accents (« detartrer » trouve « détartrer ») et porte sur titre, fiche, note, annotations et tags.
@@ -265,7 +267,9 @@ RG-95, RG-96 · ADR-0024
 
 ### E4-02 — Détail d'un élément · M
 
-- `GET /api/items/{id}` renvoie l'élément complet avec sa fiche, sa catégorie (chemin), ses tags, ses images.
+✅ Terminé le 30 novembre 2026 par le change `read-api` ([archive](../openspec/changes/archive/2026-11-30-read-api/proposal.md)). La catégorie est renvoyée par son id, pas par son chemin ([ADR-0035](adr/0035-contrat-identifiants-et-synchronisation.md)) : l'appli construit le chemin depuis son cache.
+
+- `GET /api/items/{id}` renvoie l'élément complet avec sa fiche, sa catégorie (id), ses tags, ses images.
 - Un élément d'un autre utilisateur renvoie `404`.
 
 ### E4-03 — Corriger, épingler, annoter · M
@@ -307,6 +311,8 @@ RG-57, RG-74
 - `GET /api/tags` avec compteurs ; renommer et fusionner des tags. Renommer un tag vers un nom déjà pris est refusé (`409 name-taken`, RG-74) ; fusionner un type qui n'est pas proposé aussi (`409 type-not-proposed`).
 
 ### E4-09 — Synchronisation pour le hors ligne · M
+
+✅ Terminé le 30 novembre 2026 par le change `read-api` ([archive](../openspec/changes/archive/2026-11-30-read-api/proposal.md)). Le jeton porte aussi l'**époque de la base**, refaite dans chaque copie de sauvegarde : après une restauration, l'appli resynchronise tout (RG-98 précisée avec Ghislain). La purge des marques de suppression après 30 jours arrive avec E4-05.
 
 ADR-0018, ADR-0035
 - `GET /api/sync?sync_token=` renvoie, page par page, les éléments, catégories, types et tags créés ou modifiés depuis le jeton, et les suppressions (`{id, deleted_at}`), sans `content_text` ; seule la dernière page porte le nouveau jeton.

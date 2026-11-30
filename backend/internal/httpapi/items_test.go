@@ -91,6 +91,12 @@ func assertEmptyArray(t *testing.T, item map[string]any, name string) {
 // itemSchema compiles the Item schema of the bundled contract.
 func itemSchema(t *testing.T) *jsonschema.Schema {
 	t.Helper()
+	return componentSchema(t, "Item")
+}
+
+// componentSchema compiles the component schema name of the bundled contract.
+func componentSchema(t *testing.T, name string) *jsonschema.Schema {
+	t.Helper()
 	raw, err := os.ReadFile(bundledContract)
 	if err != nil {
 		t.Fatalf("read bundled contract: %v", err)
@@ -105,9 +111,9 @@ func itemSchema(t *testing.T) *jsonschema.Schema {
 	if err := compiler.AddResource("openapi.json", doc); err != nil {
 		t.Fatalf("load bundled contract: %v", err)
 	}
-	schema, err := compiler.Compile("openapi.json#/components/schemas/Item")
+	schema, err := compiler.Compile("openapi.json#/components/schemas/" + name)
 	if err != nil {
-		t.Fatalf("compile Item schema: %v", err)
+		t.Fatalf("compile %s schema: %v", name, err)
 	}
 	return schema
 }
