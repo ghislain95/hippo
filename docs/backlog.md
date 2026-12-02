@@ -277,17 +277,23 @@ RG-95, RG-96 · ADR-0024
 
 ### E4-03 — Corriger, épingler, annoter · M
 
+✅ Terminé le 2 décembre 2026 par le change `edit-and-delete` ([archive](../openspec/changes/archive/2026-12-02-edit-and-delete/proposal.md)). RG-58, RG-60 et RG-78 précisées avec Ghislain : seul un vrai changement est une correction, 0 à 5 tags à la main, catégorie ou type proposés utilisables, annotations nettoyées ; package de domaine `editing`.
+
 RG-60, RG-77, RG-78
 - `PATCH /api/items/{id}` modifie type, catégorie, tags, épingle, annotations, note, privé.
 - Une modification de type, catégorie ou tags est ajoutée à `user_edited`.
 
 ### E4-04 — Suivre la lecture · M
 
+✅ Terminé le 2 décembre 2026 par le change `edit-and-delete` ([archive](../openspec/changes/archive/2026-12-02-edit-and-delete/proposal.md)). RG-75 précisée avec Ghislain (95 % lit, « Lu » le reste, « Non lu » remet à zéro) ; `read_progress_at` ajouté au contrat.
+
 RG-75, RG-76
 - `PUT /api/items/{id}/progress` enregistre `read_progress` et fait évoluer `read_status` selon RG-75 ; « marquer lu / non lu » est possible.
 - Ajout au contrat, décidé par Ghislain le 2 décembre 2026 : une date d'avancée de lecture (`read_progress_at`, « Date de dernière lecture », change `edit-and-delete`), écrite par le serveur quand la position ou le statut de lecture change. « Reprendre la lecture » (E5-03) s'appuie dessus.
 
 ### E4-05 — Supprimer · M
+
+✅ Terminé le 2 décembre 2026 par le change `edit-and-delete` ([archive](../openspec/changes/archive/2026-12-02-edit-and-delete/proposal.md)). RG-08 précisée avec Ghislain (une capture rejouée après suppression crée un nouvel élément). Marque de suppression sans contenu, fichiers retirés après la transaction, purge à 30 jours au démarrage et avant la sauvegarde de nuit avec un **horizon de purge** (migration `00010_edit_and_delete.sql`), fichiers orphelins retirés au démarrage ; un élément supprimé avant l'envoi du batch n'est plus envoyé. Les deux points hérités (E2-04, E4-09) sont couverts.
 
 RG-79
 - `DELETE /api/items/{id}` supprime l'élément, ses tags associés et ses images sur disque ; une trace `deleted_at` reste pour la synchronisation (ADR-0018).

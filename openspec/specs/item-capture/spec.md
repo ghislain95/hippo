@@ -107,7 +107,7 @@ A capture holding both a `url` and a `note`, or both a `note` and a `user_note`,
 - **THEN** the answer is `400` with type `urn:hippo:problem:ambiguous-capture`
 
 ### Requirement: A replayed capture returns the existing item
-A valid capture carrying a `client_id` that the same user already used, for a capture that created an item or for one merged into an existing item, SHALL create nothing, change nothing and answer `200` with that item in its current state, whatever the rest of the body. A `client_id` used by another user SHALL have no effect. A `client_id` that is not a ULID SHALL be refused with `400` type `about:blank` (RG-08, RG-90).
+A valid capture carrying a `client_id` that the same user already used, for a capture that created an item or for one merged into an existing item, SHALL create nothing, change nothing and answer `200` with that item in its current state, whatever the rest of the body, as long as that item is not deleted. A `client_id` used by another user SHALL have no effect. A `client_id` that is not a ULID SHALL be refused with `400` type `about:blank` (RG-08, RG-90).
 
 #### Scenario: Replay of the same capture
 - **GIVEN** the user captured `{"url": "https://example.com/a", "client_id": "01JB8Z6Q4M1X2Y3Z4A5B6C7D8E"}` and got `201`
@@ -467,3 +467,21 @@ A duplicate link capture of an `analyzed` item SHALL answer `200` with the item'
 - **GIVEN** an `analyzed` item for `https://example.com/a` with the type `recipe`, a category, two tags and a `recipe` fiche
 - **WHEN** the user captures `{"url": "https://example.com/a"}`
 - **THEN** the answer is `200` with `content_type` `recipe`, its `category_id`, its two tag ids and its fiche, and the item is unchanged
+
+### Requirement: A capture after a deletion creates a new item
+A capture replayed with the `client_id` of a deleted item, or a link whose normalised URL was the one of a deleted item, SHALL create a new item and answer `201`; the deleted item SHALL stay deleted (RG-04, RG-08, RG-79).
+
+#### Scenario: A replayed capture after the deletion of its item creates a new item
+- **GIVEN** the user captured `{"url": "https://example.com/a", "client_id": "01JB8Z6Q4M1X2Y3Z4A5B6C7D8E"}`, then deleted the item
+- **WHEN** they send exactly the same capture again
+- **THEN** the answer is `201` with a new item `id`, and the deleted item still answers `404`
+
+#### Scenario: A replayed image capture after deletion stores the image again
+- **GIVEN** the user captured an image with a `client_id`, then deleted the item
+- **WHEN** they send the same capture again
+- **THEN** the answer is `201` with a new item carrying one new asset, served byte for byte
+
+#### Scenario: A link captured again after its deletion creates a new item
+- **GIVEN** the user captured `https://example.com/a`, then deleted the item
+- **WHEN** they capture `https://example.com/a/?utm_source=x`
+- **THEN** the answer is `201` with a new item `id`, `queued`, without the deleted item's note nor classification
