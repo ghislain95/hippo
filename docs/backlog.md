@@ -412,6 +412,8 @@ RG-70 à RG-73
 
 ### E5-09 — Hors ligne · M
 
+🟡 Partie lecture et recherche terminée le 2 décembre 2026 par le change `offline-cache` ([archive](../openspec/changes/archive/2026-12-02-offline-cache/proposal.md)), vérifiée sur le simulateur ; QA iPhone avec la Bibliothèque (E5-03), lors de la QA groupée. Les écritures hors ligne restent ouvertes.
+
 RG-97 · ADR-0018
 - Cache local synchronisé ; lecture et recherche sans réseau ; écritures rejouées au retour du réseau.
 - Scindée avec Ghislain le 2 décembre 2026 : la copie locale, sa synchronisation, la lecture et la recherche hors ligne sont le change `offline-cache` ; les écritures hors ligne rejouées (capture, épingle, annotations, position de lecture) restent ouvertes et viennent avec les actions de la fiche (E5-04).
