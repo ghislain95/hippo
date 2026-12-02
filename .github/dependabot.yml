@@ -10,6 +10,14 @@ updates:
     groups:
       go:
         patterns: ["*"]
+    # goose 3.30 and later require modernc.org/libc 1.80.2, while the SQLite driver is built against
+    # the libc of its own go.mod (1.80.1 for modernc.org/sqlite 1.63.0), which Hippo must pin
+    # (docs/dev/conventions-backend.md, "Stockage SQLite"; TestLibcMatchesTheSQLiteDriver). Patch
+    # releases of goose 3.29, if any, still come through. Remove this rule once a modernc.org/sqlite
+    # release requires the libc that the latest goose requires: check it on each Go group pull request.
+    ignore:
+      - dependency-name: "github.com/pressly/goose/v3"
+        update-types: ["version-update:semver-minor"]
     commit-message:
       prefix: build
       include: scope
