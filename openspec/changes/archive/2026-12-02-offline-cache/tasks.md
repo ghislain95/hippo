@@ -51,4 +51,4 @@ No contract, server migration, prompt or fiche schema change in this change: the
 - [x] 9.1 `make check` green
 - [x] 9.2 `code-reviewer` pass on the uncommitted diff, no 🛑 or 🔴 left
 - [x] 9.3 `/opsx:verify`
-- [ ] 9.4 /dod-check passes (make check green, definition of done in docs/dev/workflow.md)
+- [x] 9.4 /dod-check passes (make check green, definition of done in docs/dev/workflow.md)
