@@ -51,4 +51,4 @@ Within each group: tests first, see them fail, then implement, then the group's 
 - [x] 7.1 Rebase or merge `main`; check that `00010` is still the next migration number.
 - [x] 7.2 `make check` green.
 - [x] 7.3 `code-reviewer` on the uncommitted diff, no 🛑 nor 🔴 open; then `/opsx:verify`.
-- [ ] 7.4 /dod-check passes (make check green, definition of done in docs/dev/workflow.md)
+- [x] 7.4 /dod-check passes (make check green, definition of done in docs/dev/workflow.md)
