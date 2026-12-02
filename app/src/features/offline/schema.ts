@@ -1,0 +1,210 @@
+import type { CacheDb, CacheExecutor } from '@/features/offline/db/CacheDb';
+import { sha256Hex } from '@/features/offline/sha256';
+
+/** The schema version of the copy this build creates (`PRAGMA user_version`, design D3). */
+export const SCHEMA_VERSION = 1;
+
+/** The live copy's tables, or the next copy's a full sync fills (design D8). */
+export type CopyTarget = 'live' | 'next';
+
+export type CopyTables = {
+  items: string;
+  itemTags: string;
+  categories: string;
+  contentTypes: string;
+  tags: string;
+  fts: string;
+};
+
+/** Table names of a target: a fixed list, never built from data. */
+export function tablesOf(target: CopyTarget): CopyTables {
+  const prefix = target === 'next' ? 'next_' : '';
+  return {
+    items: `${prefix}items`,
+    itemTags: `${prefix}item_tags`,
+    categories: `${prefix}categories`,
+    contentTypes: `${prefix}content_types`,
+    tags: `${prefix}tags`,
+    fts: `${prefix}items_fts`,
+  };
+}
+
+/**
+ * The data tables of a copy (design D3), without their secondary indexes: those keep their name
+ * through a rename, so they are created on the live tables only (`createIndexes`).
+ */
+function dataTables(target: CopyTarget): string {
+  const t = tablesOf(target);
+  return `
+    CREATE TABLE ${t.items} (
+      key INTEGER PRIMARY KEY,
+      id TEXT NOT NULL UNIQUE,
+      kind TEXT NOT NULL,
+      status TEXT NOT NULL,
+      is_private INTEGER NOT NULL,
+      content_type TEXT,
+      category_id INTEGER,
+      is_pinned INTEGER NOT NULL,
+      read_status TEXT NOT NULL,
+      created_ms INTEGER NOT NULL,
+      updated_ms INTEGER NOT NULL,
+      summary TEXT NOT NULL,
+      item TEXT NOT NULL
+    ) STRICT;
+    CREATE TABLE ${t.itemTags} (
+      item_id TEXT NOT NULL,
+      tag_id INTEGER NOT NULL,
+      PRIMARY KEY (item_id, tag_id)
+    ) STRICT, WITHOUT ROWID;
+    CREATE TABLE ${t.categories} (
+      id INTEGER PRIMARY KEY,
+      parent_id INTEGER,
+      name TEXT NOT NULL,
+      color TEXT,
+      display_color TEXT NOT NULL,
+      row TEXT NOT NULL
+    ) STRICT;
+    CREATE TABLE ${t.contentTypes} (key TEXT PRIMARY KEY, name TEXT NOT NULL, row TEXT NOT NULL) STRICT;
+    CREATE TABLE ${t.tags} (id INTEGER PRIMARY KEY, name TEXT NOT NULL) STRICT;
+    CREATE VIRTUAL TABLE ${t.fts} USING fts5(
+      title, fiche, user_note, annotations, tags,
+      tokenize = 'unicode61 remove_diacritics 2'
+    );`;
+}
+
+/** The secondary indexes of the live tables. */
+export async function createIndexes(tx: CacheExecutor): Promise<void> {
+  await tx.exec(`
+    CREATE INDEX items_created ON items (created_ms DESC, id DESC);
+    CREATE INDEX items_category ON items (category_id);
+    CREATE INDEX item_tags_tag ON item_tags (tag_id);`);
+}
+
+/**
+ * The migrations, in order: entry n brings a copy from version n to n + 1. A later version adds
+ * an entry, it never edits one (design D4).
+ */
+const MIGRATIONS: ((tx: CacheExecutor) => Promise<void>)[] = [
+  async (tx) => {
+    await tx.exec(dataTables('live'));
+    await createIndexes(tx);
+    await tx.exec(`
+      CREATE TABLE sync_state (
+        id INTEGER PRIMARY KEY CHECK (id = 1),
+        fingerprint TEXT,
+        sync_token TEXT,
+        next_cursor TEXT,
+        last_success_ms INTEGER
+      ) STRICT;
+      INSERT INTO sync_state (id) VALUES (1);`);
+  },
+];
+
+/**
+ * The fingerprint that binds the copy to its server and token: the first 16 bytes of the
+ * SHA-256 of `<server URL>\n<token>`, in hex. The token itself is never stored (design D4).
+ */
+export function copyFingerprint(serverUrl: string, token: string): string {
+  return sha256Hex(`${serverUrl}\n${token}`).slice(0, 32);
+}
+
+/**
+ * Opens the copy (design D4): creates or migrates its schema, drops a copy of a newer or
+ * unknown version or whose migration fails, drops the next copy a killed app left unless a full
+ * sync can resume it, and empties a copy filled for another fingerprint. Throws only when the
+ * current schema cannot be created (an SQLite without FTS5): the copy is then unavailable.
+ */
+export async function openCopy(db: CacheDb, fingerprint: string): Promise<void> {
+  const version = await schemaVersion(db);
+  if (version === 0) {
+    await create(db);
+  } else if (version > SCHEMA_VERSION) {
+    await recreate(db);
+  } else if (version < SCHEMA_VERSION) {
+    try {
+      await db.write(async (tx) => {
+        for (let next = version; next < SCHEMA_VERSION; next++) {
+          await MIGRATIONS[next]?.(tx);
+        }
+        await tx.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`);
+      });
+    } catch {
+      await recreate(db);
+    }
+  }
+
+  await db.write(async (tx) => {
+    const state = await tx.first<{ fingerprint: string | null; next_cursor: string | null }>(
+      'SELECT fingerprint, next_cursor FROM sync_state WHERE id = 1',
+    );
+    if (state?.fingerprint != null && state.fingerprint !== fingerprint) {
+      await dropNextCopy(tx);
+      await tx.exec(`
+        DELETE FROM items; DELETE FROM item_tags; DELETE FROM categories;
+        DELETE FROM content_types; DELETE FROM tags; DELETE FROM items_fts;
+        UPDATE sync_state SET sync_token = NULL, next_cursor = NULL, last_success_ms = NULL;`);
+    } else if (state?.next_cursor == null) {
+      // Leftovers of a killed app with no cursor to resume them; with a cursor, the next sync
+      // continues the interrupted full sync into them (D8).
+      await dropNextCopy(tx);
+    }
+    await tx.run('UPDATE sync_state SET fingerprint = ? WHERE id = 1', [fingerprint]);
+  });
+  await db.write((tx) => tx.exec('PRAGMA incremental_vacuum'));
+}
+
+export async function schemaVersion(db: CacheDb): Promise<number> {
+  const row = await db.first<{ user_version: number }>('PRAGMA user_version');
+  return row?.user_version ?? 0;
+}
+
+/** Drops the next copy's tables, if any, the index first (its shadow tables go with it). */
+export async function dropNextCopy(tx: CacheExecutor): Promise<void> {
+  const t = tablesOf('next');
+  await tx.exec(`
+    DROP TABLE IF EXISTS ${t.fts};
+    DROP TABLE IF EXISTS ${t.items};
+    DROP TABLE IF EXISTS ${t.itemTags};
+    DROP TABLE IF EXISTS ${t.categories};
+    DROP TABLE IF EXISTS ${t.contentTypes};
+    DROP TABLE IF EXISTS ${t.tags};`);
+}
+
+/** Creates the next copy, empty, for a full sync that starts without a cursor (D8). */
+export async function createNextCopy(tx: CacheExecutor): Promise<void> {
+  await dropNextCopy(tx);
+  await tx.exec(dataTables('next'));
+}
+
+async function create(db: CacheDb): Promise<void> {
+  // auto_vacuum only takes effect before the first table, or through a VACUUM; the adapter has
+  // already set WAL, which wrote the file's header, hence the VACUUM (cheap on an empty file).
+  await db.exec('PRAGMA auto_vacuum = INCREMENTAL');
+  await db.exec('VACUUM');
+  await db.write(async (tx) => {
+    for (const migration of MIGRATIONS) {
+      await migration(tx);
+    }
+    await tx.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`);
+  });
+}
+
+/** Drops every table, then creates the current version, empty: the next sync fills it. */
+async function recreate(db: CacheDb): Promise<void> {
+  await db.write(async (tx) => {
+    // Virtual tables first: their shadow tables go with them.
+    for (const pass of ['virtual', 'other'] as const) {
+      const tables = await tx.all<{ name: string; sql: string | null }>(
+        "SELECT name, sql FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'",
+      );
+      for (const table of tables) {
+        const isVirtual = /^CREATE VIRTUAL TABLE/i.test(table.sql ?? '');
+        if ((pass === 'virtual') === isVirtual) {
+          await tx.exec(`DROP TABLE IF EXISTS "${table.name.replaceAll('"', '""')}"`);
+        }
+      }
+    }
+    await tx.exec('PRAGMA user_version = 0');
+  });
+  await create(db);
+}

@@ -1,6 +1,7 @@
 /** @type {import('jest').Config} */
 module.exports = {
   preset: 'jest-expo',
+  globalSetup: '<rootDir>/jest.globalSetup.js',
   moduleNameMapper: {
     '^@/(.*)$': '<rootDir>/src/$1',
   },

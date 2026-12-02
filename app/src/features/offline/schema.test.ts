@@ -1,0 +1,138 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+import { anItem, lastPage, middlePage } from '@/features/offline/__fixtures__/builders';
+import { answers } from '@/features/offline/__fixtures__/fakeServer';
+import {
+  openTestCopy,
+  setUp,
+  syncLast,
+  syncPages,
+  tearDown,
+  tempFolder,
+} from '@/features/offline/__fixtures__/harness';
+import { getItem, listCategories, listItems } from '@/features/offline/queries';
+import { SCHEMA_VERSION, schemaVersion } from '@/features/offline/schema';
+import { readSyncState } from '@/features/offline/sync';
+
+afterEach(tearDown);
+
+async function itemIds(db: Parameters<typeof listItems>[0]) {
+  return (await listItems(db)).map((entry) => entry.summary.id);
+}
+
+async function tablesOf(db: Parameters<typeof listItems>[0]) {
+  const rows = await db.all<{ name: string }>(
+    "SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name",
+  );
+  return rows.map((row) => row.name);
+}
+
+describe("The copy's schema is versioned and never blocks the app", () => {
+  test('A new copy is created at the current version', async () => {
+    const db = await openTestCopy(tempFolder());
+
+    expect(await schemaVersion(db)).toBe(SCHEMA_VERSION);
+    // 2 is INCREMENTAL: a replaced copy frees its space (D3).
+    expect(await db.first('PRAGMA auto_vacuum')).toEqual({ auto_vacuum: 2 });
+    expect(await listItems(db)).toEqual([]);
+    expect(await listCategories(db)).toEqual([]);
+    expect(await readSyncState(db)).toEqual({
+      syncToken: null,
+      nextCursor: null,
+      lastSuccessMs: null,
+    });
+  });
+
+  test('A copy of an unknown version is dropped and refilled', async () => {
+    const folder = tempFolder();
+    const first = await setUp(folder);
+    const itemA = anItem({ title: 'Élément A' });
+    await syncLast(first, { items: [itemA] }, 'T1');
+    // A later build of the app wrote this copy.
+    await first.db.write((tx) => tx.exec(`PRAGMA user_version = ${SCHEMA_VERSION + 1}`));
+    await first.db.close();
+
+    const h = await setUp(folder);
+    const itemB = anItem({ title: 'Élément B' });
+    await syncLast(h, { items: [itemB] }, 'T2');
+
+    expect(h.server.requests).toHaveLength(1);
+    expect(h.server.requests[0]?.syncToken).toBeNull();
+    expect(await itemIds(h.db)).toEqual([itemB.id]);
+    expect(await schemaVersion(h.db)).toBe(SCHEMA_VERSION);
+  });
+
+  test('the next copy left by a killed app without a cursor is dropped at opening', async () => {
+    const folder = tempFolder();
+    const first = await setUp(folder);
+    first.server.answer(answers.page(middlePage({ items: [anItem()] }, 'C1')), answers.noAnswer());
+    await first.engine.sync();
+    expect(await tablesOf(first.db)).toContain('next_items');
+    // The app was killed in a state that left the next copy without its cursor.
+    await first.db.write((tx) => tx.run('UPDATE sync_state SET next_cursor = NULL'));
+    await first.db.close();
+
+    const db = await openTestCopy(folder);
+
+    expect((await tablesOf(db)).filter((name) => name.startsWith('next_'))).toEqual([]);
+  });
+
+  test('a full sync interrupted, then the copy closed and reopened, resumes at its cursor', async () => {
+    const folder = tempFolder();
+    const first = await setUp(folder);
+    const itemA = anItem({ created_at: '2026-11-01T10:00:00Z' });
+    const itemB = anItem({ created_at: '2026-11-02T10:00:00Z' });
+    first.server.answer(answers.page(middlePage({ items: [itemA] }, 'C1')), answers.noAnswer());
+    await first.engine.sync();
+    await first.db.close();
+
+    const h = await setUp(folder);
+    await syncPages(h, lastPage({ items: [itemB] }, 'T1'));
+
+    expect(h.server.requests[0]).toMatchObject({ cursor: 'C1', syncToken: null });
+    expect(await itemIds(h.db)).toEqual([itemB.id, itemA.id]);
+    expect((await readSyncState(h.db)).syncToken).toBe('T1');
+  });
+});
+
+describe('The copy is bound to its server and token', () => {
+  test('A copy filled for another token is emptied', async () => {
+    const folder = tempFolder();
+    const tokenA = 'token-a-0123456789abcdef0123456789';
+    const tokenB = 'token-b-0123456789abcdef0123456789';
+    const withA = await setUp(folder, tokenA);
+    const itemA = anItem();
+    await syncLast(withA, { items: [itemA] }, 'T1');
+    expect(await itemIds(withA.db)).toEqual([itemA.id]);
+    await withA.db.close();
+
+    const h = await setUp(folder, tokenB);
+    const itemB = anItem();
+    await syncLast(h, { items: [itemB] }, 'T2');
+
+    expect(h.server.requests[0]?.syncToken).toBeNull();
+    expect(h.server.requests[0]?.cursor).toBeNull();
+    expect(await itemIds(h.db)).toEqual([itemB.id]);
+    expect(await getItem(h.db, itemA.id)).toBeNull();
+    const encode = (text: string) => new TextEncoder().encode(text);
+    for (const file of readdirSync(folder)) {
+      const bytes = readFileSync(join(folder, file));
+      for (const marker of [tokenA, tokenB]) {
+        expect(indexOf(bytes, encode(marker))).toBe(-1);
+      }
+    }
+  });
+});
+
+function indexOf(haystack: Uint8Array, needle: Uint8Array): number {
+  outer: for (let i = 0; i + needle.length <= haystack.length; i++) {
+    for (let j = 0; j < needle.length; j++) {
+      if (haystack[i + j] !== needle[j]) {
+        continue outer;
+      }
+    }
+    return i;
+  }
+  return -1;
+}
