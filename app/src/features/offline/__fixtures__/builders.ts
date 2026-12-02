@@ -72,6 +72,7 @@ export function anItem(overrides: Partial<Item> = {}): Item {
     extracted_at: null,
     analyzed_at: null,
     read_at: null,
+    read_progress_at: null,
     ...overrides,
   };
 }

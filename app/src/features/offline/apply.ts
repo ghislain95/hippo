@@ -139,6 +139,7 @@ function summaryOf(item: Item): ItemSummary {
     is_pinned: item.is_pinned,
     read_status: item.read_status,
     read_progress: item.read_progress,
+    read_progress_at: item.read_progress_at,
     reading_minutes: item.reading_minutes,
     content_ok: item.content_ok,
     created_at: item.created_at,
