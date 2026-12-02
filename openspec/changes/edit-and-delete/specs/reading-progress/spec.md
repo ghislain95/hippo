@@ -66,6 +66,29 @@ Records where the user is in reading a fiche through `PUT /api/items/{item_id}/p
 - **WHEN** the user sends `{"read_status": "read"}` for this item
 - **THEN** the answer is `200` with `read_at` still 2026-11-01, and the item's `change_seq` is unchanged
 
+### Requirement: The date of the last reading write is recorded
+Every write of `PUT /progress` that changes the reading position or the read status SHALL set `read_progress_at` to now; a write that changes nothing SHALL keep it. Forced `to_read` SHALL set it to null. It SHALL be null on an item never read, and answered by every `Item` and `ItemSummary`, so that the app can show the item read most recently. Pins, edits and reanalyses SHALL never change it (RG-75, RG-76).
+
+#### Scenario: A position saved records its date
+- **GIVEN** an item of the user `to_read` with `read_progress_at` null
+- **WHEN** the user sends `{"read_progress": 0.3}` for this item at 2026-12-02T08:00:00Z
+- **THEN** the answer is `200` with `read_progress_at` 2026-12-02T08:00:00Z, and `GET /api/items` answers the item with the same `read_progress_at`
+
+#### Scenario: The same position keeps the date
+- **GIVEN** an item of the user `in_progress` at 0.4 with `read_progress_at` 2026-12-01T08:00:00Z
+- **WHEN** the user sends `{"read_progress": 0.4}` for this item on 2026-12-02
+- **THEN** the answer is `200` with `read_progress_at` still 2026-12-01T08:00:00Z
+
+#### Scenario: Marked unread clears the date
+- **GIVEN** an item of the user `read` with a `read_progress_at`
+- **WHEN** the user sends `{"read_status": "to_read"}` for this item
+- **THEN** the answer is `200` with `read_progress_at` null
+
+#### Scenario: A pin does not change the date
+- **GIVEN** an item of the user `in_progress` with `read_progress_at` 2026-12-01T08:00:00Z
+- **WHEN** the user sends `PATCH` with `{"is_pinned": true}` for this item
+- **THEN** the answer is `200` with `read_progress_at` still 2026-12-01T08:00:00Z
+
 ### Requirement: The progress body follows the contract strictly
 The body SHALL be a JSON object with `read_progress`, `read_status` or both. An empty object, an undeclared member, data after the value, a member of the wrong type or `null`, a position below 0 or above 1, or a `read_status` other than `read` and `to_read` (`in_progress` included) SHALL answer `400` with type `about:blank` and change nothing (ADR-0019).
 

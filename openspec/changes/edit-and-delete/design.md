@@ -38,11 +38,11 @@ Alternative rejected: rules in the store, as `SetPrivate`. The store would impor
 1. read the live item (`ErrNotFound`);
 2. resolve `ContentType` to a live type by key (`ErrUnknownContentType`) and `CategoryID` to a live category of the user (`ErrUnknownCategory`); `proposed` is accepted (Q3);
 3. resolve each tag name (already normalised and checked by `editing`) with `resolveTag`, which creates the missing ones, each with its own `change_seq` (existing behaviour);
-4. compare each member with the current value: type key, category id (nullable), tag id set, pin, annotations, note, privacy; build `user_edited` by adding `content_type`, `category_id` or `tags` when, and only when, its value changes (Q1); keep the existing order and never duplicate an entry;
-5. when the note changes and `analyzed_at IS NULL`, the title is recomputed by `ItemEdit.ProvisionalTitle func(kind string, note *string, createdAt time.Time) string`, a value `editing` passes (built on the capture helpers, D3), so that the rule stays out of the store while the read and the write share one snapshot;
+4. compare each member with the current value: type key, category id (nullable), tag id set, pin, annotations, note, privacy; build `user_edited` by adding `content_type`, `category` or `tags` when, and only when, its value changes (Q1); keep the existing order and never duplicate an entry. The category entry is `category`, the value of `CorrectedField` in the contract and the one the analysis already honours (`editedCategory`, RG-61), not `category_id` (deviation found at implementation: writing `category_id` would let a reanalysis overwrite the correction);
+5. when the note changes and `analyzed_at IS NULL`, the title is recomputed by `ItemEdit.ProvisionalTitle func(kind string, note *string, createdAt time.Time) (string, bool)` (`false` keeps the current title: a link, or a note without text), a value `editing` passes (built on the capture helpers, D3), so that the rule stays out of the store while the read and the write share one snapshot;
 6. nothing changed: commit nothing, return the item; otherwise one `nextChangeSeq`, one `UPDATE items` with every changed column, `replaceItemTags` when the set changed, then `setPrivate`'s path (privacy and `cancelQueuedReanalysis`, D6 of analyze-and-retry) when `is_private` changes; return `itemByID`.
 
-`ItemEdit` carries each member as « absent / value » (and « absent / null / value » for `category_id`, `annotations`, `user_note`). `UpdateItem` no longer calls `SetPrivate`; `SetPrivate` stays for the capture path and its tests. Writing the tags before `items` would reindex FTS twice; the `UPDATE` comes first, then `item_tags` (both triggers fire inside the transaction).
+`ItemEdit` carries each member as « absent / value » (and « absent / null / value », `store.Change[T]`, for `category_id`, `annotations`, `user_note`). The write is one static `UPDATE` of every editable column with its final value (unchanged ones with the value read), so that no SQL is assembled at run time; privacy goes through that `UPDATE` and `cancelQueuedReanalysis` when the item becomes private. `UpdateItem` no longer calls `SetPrivate`; `SetPrivate` stays for the capture path and its tests. Writing the tags before `items` would reindex FTS twice; the `UPDATE` comes first, then `item_tags` (both triggers fire inside the transaction).
 
 The tags read by the AI's référentiel (`ReferentielTags`) already exclude private items: a tag typed on a private item never reaches the AI (RG-12).
 
@@ -52,7 +52,7 @@ The tags read by the AI's référentiel (`ReferentielTags`) already exclude priv
 
 ### D4. Validation in `editing`, errors typed
 
-`editing.ValidationError{Field, Reason}` for the shape (`about:blank`): malformed content type key (pattern of `ContentTypeKey`), `read_status` outside `read`/`to_read`, position outside `[0, 1]` or not finite, `{}`. Business errors are sentinels mapped to problem types: `ErrInvalidTag` → `invalid-tag`, `ErrTooManyTags` → `too-many-tags`, `ErrEmptyNote` → `empty-note`, `store.ErrUnknownCategory` → `unknown-category`, `store.ErrUnknownContentType` → `unknown-content-type`, `store.ErrNotFound` → `404`. Tags: each name goes through `naming.Tag`; an empty result, or one that does not match `^[a-z0-9]+(-[a-z0-9]+)*$` (the pattern of the envelope's tags, RG-58), is `ErrInvalidTag`; duplicates after normalisation are merged; more than `MaxManualTags = 5` distinct names is `ErrTooManyTags` (Q2). The count is after normalisation, so the contract does not declare `maxItems` (a body of 7 names that are 5 tags is valid). Whether a `note` item's text is emptied needs the kind: `editing` passes `RequireNote` semantics to the store as `ErrEmptyNote` checked in the transaction (the store knows the kind), so that no extra read is needed.
+`editing.ValidationError{Field, Reason}` for the shape (`about:blank`): malformed content type key (pattern of `ContentTypeKey`), `read_status` outside `read`/`to_read`, position outside `[0, 1]` or not finite, `{}`. Business errors are sentinels mapped to problem types: `ErrInvalidTag` → `invalid-tag`, `ErrTooManyTags` → `too-many-tags`, `ErrEmptyNote` → `empty-note`, `store.ErrUnknownCategory` → `unknown-category`, `store.ErrUnknownContentType` → `unknown-content-type`, `store.ErrNotFound` → `404`. Tags: each name goes through `naming.Tag`; an empty result, or one that does not match `^[a-z0-9]+(-[a-z0-9]+)*$` (the pattern of the envelope's tags, RG-58), is `ErrInvalidTag`; duplicates after normalisation are merged; more than `MaxManualTags = 5` distinct names is `ErrTooManyTags` (Q2). The count is after normalisation, so the contract does not declare `maxItems` (a body of 7 names that are 5 tags is valid). Whether a `note` item's text is emptied needs the kind: the store checks it in the transaction and returns `store.ErrEmptyNote` (`editing.ErrEmptyNote` is the same value) (the store knows the kind), so that no extra read is needed.
 
 `null` for `is_private`, `is_pinned`, `content_type` or `tags` is refused by the strict body middleware, as `is_private` already is: these members are non-nullable in `ItemPatch`, and the registry entry of `updateItem` declares them so.
 
@@ -63,7 +63,11 @@ The tags read by the AI's référentiel (`ReferentielTags`) already exclude priv
 - forced `read`: status `read`, `read_at` kept when already `read`, else now; progress = the sent one, else unchanged;
 - position only: progress = sent; `to_read` → `in_progress`; `progress >= 0.95` → `read` with `read_at` now unless already `read`; `read` stays `read`.
 
-`store.UpdateReading(ctx, userID, itemID, func(store.Reading) store.Reading) (Item, error)` reads `read_status`, `read_progress`, `read_at` of the live item in the transaction, calls the function, and writes only when the result differs (a new `change_seq` then). The comparison is on the resulting state, so `{"read_progress": 0}` on a `to_read` item at 0 does write (status changes; objection 8). The forced status uses a new contract schema `ForcedReadStatus` (`read`, `to_read`); `in_progress` is refused by the generated enum check in `editing` (`about:blank`).
+`store.Reading` also carries `read_progress_at` (added after the framing, decision of Ghislain relayed by the app session on 2 December 2026: the app's « Reprendre la lecture » needs the item read most recently, and `updated_at` moves on every write): `NextReading` sets it to now when the status or the position changes, to null on a forced `to_read`, and keeps it otherwise. Only `UpdateReading` writes it; the reanalysis (RG-62), `EditItem` and `DeleteItem` (cleared with the content) never touch it otherwise.
+
+`store.UpdateReading(ctx, userID, itemID, func(store.Reading) store.Reading) (Item, error)` reads `read_status`, `read_progress`, `read_at`, `read_progress_at` of the live item in the transaction, calls the function, and writes only when the result differs (a new `change_seq` then). The comparison is on the resulting state, so `{"read_progress": 0}` on a `to_read` item at 0 does write (status changes; objection 8). The forced status uses a new contract schema `ForcedReadStatus` (`read`, `to_read`); `in_progress` is refused by the generated enum check in `editing` (`about:blank`).
+
+Deviations found at implementation: the function `UpdateReading` takes is `func(current store.Reading, now time.Time) store.Reading`, the store passing its own clock, as `NoteMerge` and `ProvisionalTitle` do, so that `read_at`, `read_progress_at` and `updated_at` share one clock reading; the write the user sent is `editing.Progress` (`Position`, `Status`), not `Change`, a name `store.Change[T]` already holds; the store function lives in `store/progress.go`, `store/reading.go` being the list and the search. `read_progress` is declared `format: double` in `Item`, `ItemSummary` and `ReadingProgress` (review of slice 1): the generated type is a `float64`, so `0.95` reaches `NextReading` as `0.95` and the handler converts nothing (a first version took a `float32` back to its shortest decimal). Dates compare at the stored precision (`TimeLayout`).
 
 ### D6. Deletion: tombstone, then rows, then files
 
@@ -75,6 +79,8 @@ The tags read by the AI's référentiel (`ReferentielTags`) already exclude priv
 
 Then `editing.Delete` removes each file through `AssetRemover.Remove(rel)` (`assetfs.Dir.Remove`, through `os.Root`, a missing file being no error). A failure is logged (`item_id`, `asset_id`, error class) and the answer is still `204`; the file is an orphan, removed at the next start (D9). Order chosen with Ghislain (Q6): a crash can leave a file without row, never a row without file (conventions « Fichiers des images »).
 
+Deviations found at implementation: `DeletedItem` is `{AlreadyDeleted bool; Assets []Asset}`, the asset rows deleted, whose `Path` the caller removes; `read_progress_at` is cleared with the content (D5), `read_status`, `read_progress` and `read_at` are kept (they are no content). `editing.Delete(ctx, userID, itemID, files AssetRemover)` receives the remover per call: `httpapi` passes its `*assetfs.Dir`, as it passes the upload to `capture`, so `editing.NewService` and `cmd/hippo` are unchanged. A file not removed logs a warning `delete item: file not removed` (`item_id`, `asset_id`, the error of `assetfs`, which names no file); every deletion logs `delete item` at info with `assets` and `files_not_removed`; a repeated delete logs at debug only.
+
 A backup copies the database, then the images (`backup/run.go`): a deletion between the two gives a backup with a live item whose image is missing (`ImagesGone` counter). Accepted, written in the spec-v1 and runbook notes on backups.
 
 ### D7. Deleted items stay out of the batch
@@ -83,9 +89,11 @@ A backup copies the database, then the images (`backup/run.go`): a deletion betw
 
 `StartExtractionAttempt` gets an `EXISTS (live item)` guard, so that an extraction selected before a deletion cannot recreate an attempt for a tombstone (objection 3); `WriteExtraction` already refuses a deleted item.
 
+Deviations found at implementation: a dropped tombstone keeps its `status` (`submitted`) and its `change_seq`, only `batch_id` becomes NULL (« nothing else »: the sync answers nothing new for it), and `cancelQueuedReanalysis` runs on the private items only. `StartExtractionAttempt` answers `ErrNotFound` when no live item of the user matches (another user's, unknown or deleted), in place of the unexported error it had for another user's row; the extraction worker logs `extraction skipped: item deleted` (`item_id`) at debug for it and moves on to the next item, any other error staying at error level. The pass keeps the outcome `private_after_submit` for a round that leaves out private or deleted items (its log message now says « made private or deleted »): `docs/spec-v1.md` (logs of the pass) names private items only, to align by doc-keeper.
+
 ### D8. Purge of tombstones and the purge horizon
 
-Migration `00010_purge_horizon.sql`: `ALTER TABLE sync_sequence ADD COLUMN purged_through INTEGER NOT NULL DEFAULT 0` (an added column with a constant default is allowed on a `STRICT` table). No other schema change; no backfill (nothing is purged yet).
+Migration `00010_edit_and_delete.sql`: `ALTER TABLE sync_sequence ADD COLUMN purged_through INTEGER NOT NULL DEFAULT 0` (an added column with a constant default is allowed on a `STRICT` table) and `ALTER TABLE items ADD COLUMN read_progress_at TEXT` (D5). No backfill: nothing is purged yet, and no reading date was ever recorded.
 
 `store.PurgeTombstones(ctx, before time.Time) (PurgeCounts, error)`, one transaction, across every user: the purge is maintenance of the database, like the migrations and the `name_key` backfill; it reads no content and answers nobody (documented exception to RG-90 in the code and in conventions-backend). In this order:
 1. items deleted before `before`: delete their `items_fts_rowids` row through the existing `items_fts_ad` trigger (it removes the map row), and any remaining dependant row (none after D6, but the statements are kept for tombstones written by older fixtures); then the items;
@@ -97,39 +105,50 @@ Migration `00010_purge_horizon.sql`: `ALTER TABLE sync_sequence ADD COLUMN purge
 
 Each step is one statement with `NOT EXISTS` guards, so a referenced tombstone is kept rather than failing a foreign key (objection 3). `before` is `now − 30 × 24 h`, the same retention as tokens.
 
-`store.SyncState` returns `PurgedThrough` with the epoch and the sequence; `library` refuses (`ErrSyncExpired`) a token or cursor whose `bound < PurgedThrough`. A token whose bound is at or above the horizon has seen every purged tombstone's row before its deletion or after; one below may have missed one: `410`, the app syncs everything (spec offline-sync). This removes the race of objection 1 (a deletion committed after a token's `bound_at` but dated before it, or a clock that jumps) without any margin on dates.
+Deviations found at implementation: the retention is `store.TombstoneRetention`, which `cmd/hippo` subtracts from its clock; each step is a `DELETE … RETURNING change_seq`, which gives the count and the highest sequence in one statement; the category step runs again until it deletes nothing, so that a deleted parent whose deleted subcategory goes in the same purge is not kept until the next night; `items.category_id` and `capture_ids.item_id` reference the id alone, so their guards and deletes match the id alone; the horizon is raised by `raisePurgeHorizon` in `store/sequence.go`, beside `nextChangeSeq`, and never touches `value`; a purge that removes nothing rolls back and writes nothing (no `optimize`, no horizon write). `PurgeCounts` returns the four counts and `purged_through` after the purge.
 
-Where it runs (Q8): `cmd/hippo` calls `PurgeTombstones` at start-up, after the migrations and before the server listens, and `startBackup` gets a `beforeRun func(ctx context.Context)` hook that runs it just before each nightly backup. A failure is logged at error level (`purge tombstones`, counts and error class) and never stops the start-up nor the backup. The manual `hippo backup` command does not purge (it runs beside the service).
+The horizon is checked in the snapshot that reads the page (review of slice 1): `ReadSync` reads `value` and `purged_through` in the first statement of its read-only transaction and returns `SyncPage.PurgedThrough`; `library` refuses the token and the cursor whose bound is below it, after the page is read and before answering it. A purge committed between `SyncState` and `ReadSync` therefore cannot let a token miss a tombstone (test with a store whose `SyncState` runs a purge before returning). `SyncState` no longer carries the horizon: it answers the epoch and the sequence, checked before the page as before.
+
+`store.ReadSync` returns `SyncPage.PurgedThrough`, read in the snapshot of the page (deviation, review of slice 1); `library` refuses (`ErrSyncExpired`) a token or cursor whose `bound < PurgedThrough`. A token whose bound is at or above the horizon has seen every purged tombstone's row before its deletion or after; one below may have missed one: `410`, the app syncs everything (spec offline-sync). This removes the race of objection 1 (a deletion committed after a token's `bound_at` but dated before it, or a clock that jumps) without any margin on dates.
+
+Where it runs (Q8): `cmd/hippo` calls `PurgeTombstones` at start-up, after the migrations and before the server listens, and `startBackup` gets a `BeforeRun func(ctx context.Context)` hook (a field of `backupOptions`) that runs it just before each nightly backup. A failure is logged at error level (`purge tombstones`, counts and error class) and never stops the start-up nor the backup. The manual `hippo backup` command does not purge (it runs beside the service).
 
 ### D9. Orphan image files at start-up
 
 `assetfs.Dir.AssetFiles() ([]string, error)` lists, one level under each user folder, the files whose name matches `^[0-9A-HJKMNP-TV-Z]{26}\.(jpg|png|heic|webp)$` (the names `capture` writes), as `<user_id>/<name>`; everything else (`.DS_Store`, `@eaDir/`, unknown files, `.tmp-*` handled by `RemoveTemps`) is ignored. `store.AssetPaths(ctx) (map[string]bool, error)` returns every `assets.path` of every user (same maintenance exception). `cmd/hippo` (`openAssets`, then after the store is open) removes the listed files not in the map, logs `removed orphan images` with the count, and does nothing but a warning `orphan scan skipped` when the map is empty while files exist (a new or wrong database must never empty the folder, objection 5). It runs only at start-up, before the server accepts captures: a file renamed by a capture whose transaction is not committed yet is never seen (Q8).
 
+Deviations found at implementation: `AssetFiles` reads only the top folders named as a ULID (the user ids), and lists regular files only: a symbolic link, a folder named as an asset, a top-level `@eaDir` are left out (the pattern is checked against capture by a capture test that lists every format it stores). The scan runs after the start-up purge, which may drop the asset rows of old tombstones. A failure to list the folder or to read the paths logs `orphan scan failed` at error level and removes nothing; a file that cannot be removed is counted in a warning `orphan images not removed` (`count`, the error of `assetfs`, which names no file); none of them stops the start-up. The guard counts the files named as an asset: when the only image of the database was deleted and its file could not be removed, the file stays until another asset exists (accepted: the guard protects the folder first).
+
 ### D10. Contract
 
 `api/openapi.yaml`, `info.version` 0.4.0:
 - problem catalogue: `invalid-tag`, `too-many-tags`, `unknown-category`, `unknown-content-type` (400); `empty-note` reads « The text of a note is empty (RG-02) », for a capture or an edit;
-- `updateItem`: description rewritten (every member, corrections, all or nothing, `null` rules), `400` lists its problem types; the 501 sentence removed; `ItemPatch.tags` description (0 to 5 once normalised);
+- `updateItem`: description rewritten (every member, corrections, all or nothing, `null` rules), `400` lists its problem types; the 501 sentence removed; `ItemPatch.tags` description (0 to 5 once normalised), its items without `minLength` (an empty name is the normalisation's `invalid-tag`, review of slice 1);
 - `updateReadingProgress`: description (RG-75 rules), `ReadingProgress.read_status` → `ForcedReadStatus`;
-- `deleteItem`: description (tombstone, 204 for an item already deleted, 404 unknown, purged or another user's; a 404 or a 400 replayed from the app's queue drops the entry);
+- `deleteItem`: description (tombstone, 204 for an item already deleted, 404 unknown, purged or another user's; a 404 replayed from the app's queue drops the entry);
 - `createItem`: a replay after a deletion creates a new item;
-- `syncChanges` and `sync-expired`: a token older than a purged tombstone answers 410.
+- `syncChanges` and `sync-expired`: a token older than a purged tombstone answers 410;
+- `Item` and `ItemSummary`: `read_progress_at` (`[string, "null"]`, `date-time`, required), D5.
 
 `make generate` regenerates `api.gen.go`, `openapi.bundled.gen.json` and `app/src/api/schema.gen.ts`; the app's code does not use these routes yet. The strict body registry gets `PUT /api/items/{item_id}/progress` (`ReadingProgress`) and the non-nullable members of `ItemPatch`.
 
 ### D11. Logs
 
-`edit item`, `update reading` and `delete item` log at debug the item id and the members changed (names only, never values); `delete item` logs at info the item id, the number of assets and of files not removed. No title, note, annotation, tag name or URL, ever (conventions « Logs »). `purge tombstones` logs counts per table and `purged_through`.
+`edit item` and `update reading` log at debug the item id and the members sent (names only, never values; a member sent with the current value is listed too, the comparison being the store's); `delete item` logs at info the item id, the number of assets and of files not removed (at debug for an item already deleted), and `delete item: file not removed` at warn with the item and asset ids. No title, note, annotation, tag name or URL, ever (conventions « Logs »). `purge tombstones` logs counts per table and `purged_through` at info (at start-up and before each nightly backup), or the error at error level. The orphan scan logs `removed orphan images` (`count`) at info, `orphan scan skipped` (`reason`, `files`) and `orphan images not removed` (`count`, `error`) at warn, `orphan scan failed` (`error`) at error.
+
+### D11b. An item's sequence moves with what its `Item` answers
+
+The app's offline copy keeps an item as its last sync answered it. Every write that changes what an `Item` answers (its `tag_ids`, `category_id`, `content_type`, assets, reading state) advances that item's own `change_seq` in the same transaction. In this change: `EditItem` (tags, category, type), `UpdateReading`, `DeleteItem`. The purge only removes tombstones no row references, so it changes no live `Item`. The merges and moves of E4-07 and E4-08 (RG-72, RG-74) must do the same; a tag rename does not, `tag_ids` being unchanged. Written in conventions-backend « Stockage SQLite » (task 6.4).
 
 ### D12. Packages and files touched
 
 - `internal/editing` (new): `edit.go`, `progress.go`, `delete.go`, tests.
-- `internal/store`: `edit.go` (`EditItem`, `ItemEdit`), `reading.go` (`UpdateReading`), `delete.go` (`DeleteItem`, `PurgeTombstones`, `AssetPaths`), `batches.go` (D7), `extraction.go` (D7), `sync.go` (`SyncState.PurgedThrough`), migration `00010_purge_horizon.sql`.
+- `internal/store`: `edit.go` (`EditItem`, `ItemEdit`), `progress.go` (`UpdateReading`, `Reading`; D5), `delete.go` (`DeleteItem`, `PurgeTombstones`, `AssetPaths`), `batches.go` (D7), `extraction.go` (D7), `sync.go` (`SyncPage.PurgedThrough`, D8), `items.go` and the list summary (`read_progress_at`), migration `00010_edit_and_delete.sql`.
 - `internal/library/sync.go`: horizon check.
 - `internal/capture`: exported title helpers.
 - `internal/assetfs`: `Remove`, `AssetFiles`.
-- `internal/httpapi`: `edit.go`, `reading.go` or a new `progress.go`, `delete.go`, `body.go` registry, problem mapping; stubs removed.
-- `cmd/hippo`: start-up purge and orphan scan, `beforeRun` of the backup.
+- `internal/httpapi`: `edit.go`, `progress.go`, `delete.go`, `body.go` registry, problem mapping; stubs removed.
+- `cmd/hippo`: start-up purge and orphan scan (`maintenance.go`), `BeforeRun` of the backup.
 - `.golangci.yml`: rule `editing-knows-no-http`.
 - No prompt nor fiche schema change; no app change except the regenerated types.
 
@@ -150,7 +169,7 @@ Where it runs (Q8): `cmd/hippo` calls `PurgeTombstones` at start-up, after the m
 
 ## Migration Plan
 
-- `00010_purge_horizon.sql` is additive; the service starts on an existing database with `purged_through = 0`. Check on rebase that `00010` is still the next number on `main` (a gap stops the service on the NAS).
+- `00010_edit_and_delete.sql` is additive; the service starts on an existing database with `purged_through = 0`. Check on rebase that `00010` is still the next number on `main` (a gap stops the service on the NAS).
 - Rollback: restore a backup (ADR-0039); the column is harmless to an older binary only if the older binary never sees it — goose refuses an unknown higher version, so rollback is by backup, as for every migration.
 
 ## Open Questions

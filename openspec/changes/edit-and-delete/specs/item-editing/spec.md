@@ -48,12 +48,12 @@
 #### Scenario: An item is filed in another category
 - **GIVEN** an `analyzed` item of the user in the category « Dev »
 - **WHEN** the user sends `{"category_id": <id of « Cuisine »>}` for this item
-- **THEN** the answer is `200` with that `category_id`, and `user_edited` holding `category_id`
+- **THEN** the answer is `200` with that `category_id`, and `user_edited` holding `category`
 
 #### Scenario: An item is moved to À trier
 - **GIVEN** an `analyzed` item of the user in the category « Dev »
 - **WHEN** the user sends `{"category_id": null}` for this item
-- **THEN** the answer is `200` with `category_id` null, and `user_edited` holding `category_id`
+- **THEN** the answer is `200` with `category_id` null, and `user_edited` holding `category`
 
 #### Scenario: A private item is given a category
 - **GIVEN** a private `extracted` item of the user, in À trier
@@ -110,7 +110,7 @@
 - **THEN** a sync with the token of the full sync answers the item and the new tag `rust`
 
 ### Requirement: Only a real change is a manual correction
-A content type, category or tags set to a value different from the current one SHALL add that field (`content_type`, `category_id`, `tags`) to `user_edited` once. A value equal to the current one SHALL add nothing; tags are compared as a set of tags. No other member SHALL ever be added to `user_edited` (RG-60, RG-71).
+A content type, category or tags set to a value different from the current one SHALL add that field (`content_type`, `category`, `tags`, the values of `CorrectedField`) to `user_edited` once. A value equal to the current one SHALL add nothing; tags are compared as a set of tags. No other member SHALL ever be added to `user_edited` (RG-60, RG-71).
 
 #### Scenario: The current category sent again is not a correction
 - **GIVEN** an `analyzed` item of the user in the category « Dev », with `user_edited` empty
@@ -123,9 +123,9 @@ A content type, category or tags set to a value different from the current one S
 - **THEN** the answer is `200` with `user_edited` empty
 
 #### Scenario: A correction is recorded once
-- **GIVEN** an item of the user whose `user_edited` holds `category_id`
+- **GIVEN** an item of the user whose `user_edited` holds `category`
 - **WHEN** the user moves it to another category, then to a third one
-- **THEN** `user_edited` holds `category_id` once
+- **THEN** `user_edited` holds `category` once
 
 #### Scenario: Pin, annotations and note are not corrections
 - **WHEN** the user sends `{"is_pinned": true, "annotations": "x", "user_note": "y"}` for one of their links
