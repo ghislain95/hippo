@@ -1,0 +1,181 @@
+// Builders of the rows GET /api/sync answers, typed by the contract. Fictitious data only (the
+// repository is public).
+import type { components } from '@/api/schema.gen';
+
+import recipeExample from '../../../../../docs/prompt/schemas/examples/recipe.json';
+
+export type Item = components['schemas']['Item'];
+export type Category = components['schemas']['Category'];
+export type ContentType = components['schemas']['ContentType'];
+export type Tag = components['schemas']['Tag'];
+export type SyncPage = components['schemas']['SyncPage'];
+export type Fiche = components['schemas']['Fiche'];
+
+const CROCKFORD = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
+let itemSequence = 0;
+
+/** A fresh ULID-shaped id: 26 Crockford characters, unique within a test run. */
+export function nextItemId(): string {
+  itemSequence += 1;
+  let n = itemSequence;
+  let tail = '';
+  for (let i = 0; i < 8; i++) {
+    tail = CROCKFORD[n % 32] + tail;
+    n = Math.floor(n / 32);
+  }
+  return `01JB8Z6Q4M1X2Y3Z4A${tail}`;
+}
+
+/** The recipe fiche of docs/prompt/schemas/examples. */
+export const recipeFiche: Fiche = { ...recipeExample.fiche, template: 'recipe' };
+
+/** A generic fiche whose only text is `text`. */
+export function genericFiche(text: string): Fiche {
+  return { template: 'generic', summary: text, sections: [], key_points: [] };
+}
+
+export function anItem(overrides: Partial<Item> = {}): Item {
+  const id = overrides.id ?? nextItemId();
+  return {
+    id,
+    kind: 'link',
+    source: 'share',
+    title: 'Élément de test',
+    url: `https://example.com/${id.toLowerCase()}`,
+    site_name: 'example.com',
+    user_note: null,
+    is_private: false,
+    status: 'analyzed',
+    extraction_mode: 'full',
+    content_truncated: false,
+    reading_minutes: 4,
+    content_type: null,
+    category_id: null,
+    tag_ids: [],
+    content_ok: true,
+    content_issue: null,
+    language: 'fr',
+    freshness: 'timeless',
+    model: 'claude-haiku',
+    prompt_version: 1,
+    schema_version: 1,
+    user_edited: [],
+    annotations: null,
+    is_pinned: false,
+    read_status: 'to_read',
+    read_progress: 0,
+    attempts: 1,
+    last_error: null,
+    assets: [],
+    created_at: '2026-11-01T10:00:00Z',
+    updated_at: '2026-11-01T10:00:00Z',
+    extracted_at: null,
+    analyzed_at: null,
+    read_at: null,
+    ...overrides,
+  };
+}
+
+export function aCategory(id: number, name: string, overrides: Partial<Category> = {}): Category {
+  return {
+    id,
+    name,
+    description: null,
+    parent_id: null,
+    status: 'active',
+    proposal_reason: null,
+    color: null,
+    display_color: '#3A5BC7',
+    item_count: 0,
+    created_at: '2026-10-01T08:00:00Z',
+    updated_at: '2026-10-01T08:00:00Z',
+    ...overrides,
+  };
+}
+
+export function aContentType(key: string, name: string, overrides: Partial<ContentType> = {}) {
+  const type: ContentType = {
+    key,
+    name,
+    status: 'active',
+    has_template: true,
+    proposal_reason: null,
+    item_count: 0,
+    ...overrides,
+  };
+  return type;
+}
+
+export function aTag(id: number, name: string, itemCount = 0): Tag {
+  return { id, name, item_count: itemCount };
+}
+
+/** 24 fictitious starting categories: 6 roots, each with 3 subcategories (ids 1 to 24). */
+export function startingCategories(): Category[] {
+  const roots = ['Dev', 'Cuisine', 'Voyages', 'Maison', 'Lectures', 'Santé'];
+  const categories: Category[] = [];
+  roots.forEach((root, r) => {
+    const rootId = r * 4 + 1;
+    categories.push(aCategory(rootId, root));
+    for (let s = 1; s <= 3; s++) {
+      categories.push(aCategory(rootId + s, `${root} ${s}`, { parent_id: rootId }));
+    }
+  });
+  return categories;
+}
+
+/** The 7 fictitious starting content types. */
+export function startingContentTypes(): ContentType[] {
+  return [
+    aContentType('tech_article', 'Article technique'),
+    aContentType('tutorial', 'Tutoriel'),
+    aContentType('tip', 'Astuce'),
+    aContentType('recipe', 'Recette'),
+    aContentType('place', 'Lieu'),
+    aContentType('resource', 'Ressource'),
+    aContentType('note', 'Note'),
+  ];
+}
+
+type PageContent = {
+  items?: Item[];
+  categories?: Category[];
+  contentTypes?: ContentType[];
+  tags?: Tag[];
+  deletedItems?: string[];
+  deletedCategories?: number[];
+  deletedContentTypes?: string[];
+  deletedTags?: number[];
+};
+
+const DELETED_AT = '2026-12-01T09:00:00Z';
+
+function page(content: PageContent, nextCursor: string | null, token: string | null): SyncPage {
+  return {
+    items: content.items ?? [],
+    categories: content.categories ?? [],
+    content_types: content.contentTypes ?? [],
+    tags: content.tags ?? [],
+    deleted: {
+      items: (content.deletedItems ?? []).map((id) => ({ id, deleted_at: DELETED_AT })),
+      categories: (content.deletedCategories ?? []).map((id) => ({ id, deleted_at: DELETED_AT })),
+      content_types: (content.deletedContentTypes ?? []).map((id) => ({
+        id,
+        deleted_at: DELETED_AT,
+      })),
+      tags: (content.deletedTags ?? []).map((id) => ({ id, deleted_at: DELETED_AT })),
+    },
+    next_cursor: nextCursor,
+    sync_token: token,
+  };
+}
+
+/** A page followed by another one, reached with `cursor`. */
+export function middlePage(content: PageContent, cursor: string): SyncPage {
+  return page(content, cursor, null);
+}
+
+/** The last page of a sync, which carries the token to send next time. */
+export function lastPage(content: PageContent, token: string): SyncPage {
+  return page(content, null, token);
+}

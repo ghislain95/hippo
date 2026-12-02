@@ -62,6 +62,7 @@ cd backend && go test -race -coverprofile=coverage.out ./... && go tool cover -f
 
 - jest-expo + React Native Testing Library. On interroge l'écran comme l'utilisateur : `getByRole`, `getByText`, `getByLabelText`.
 - Le réseau est simulé **au niveau du client généré** (réponse conforme au contrat), jamais par un vrai serveur.
+- Le stockage local se teste sur une vraie SQLite, jamais un mock ([Copie locale](#copie-locale)).
 - **Templates de fiches** : un test de rendu par template, sur l'exemple du type (`docs/prompt/schemas/examples/<type>.json`). Il vérifie que les informations de la fiche sont affichées (code recopié tel quel, ingrédients et quantités, adresse…), pas une capture d'écran.
 - Pas de snapshot géant : il passe quand tout est cassé à l'identique, et casse à chaque espace.
 
@@ -69,6 +70,18 @@ cd backend && go test -race -coverprofile=coverage.out ./... && go tool cover -f
 make test-app            # jest
 cd app && npx jest src/features/health
 ```
+
+### Copie locale
+
+Les tests de la [copie locale](conventions-app.md#copie-locale) (`src/features/offline/`, depuis le change `offline-cache`, 2 décembre 2026) :
+
+- **Vraie SQLite, jamais de mock** : l'implémentation de `CacheDb` sur `node:sqlite` (`testing/nodeCacheDb.ts`), le SQLite intégré à Node 22 (`app/.nvmrc`, FTS5 compris, aucun paquet npm), sur un fichier d'un dossier temporaire, avec toutes les migrations locales. Une seconde connexion lit le même fichier, pour lire entre deux pages. Son `ExperimentalWarning` est masqué par `app/jest.globalSetup.js`, dans jest seulement ; `testing/node-sqlite.d.ts` déclare les quelques membres de `node:sqlite`, `node:fs`, `node:os` et `node:path` utilisés (le `tsconfig.json` de l'appli ne charge que les types de jest).
+- **État posé par de fausses pages de synchronisation** : un test remplit la copie comme l'appli, en lui faisant appliquer des pages `GET /api/sync`, jamais par du SQL recopié.
+- **Faux serveur au niveau du client généré** : `createApiClient({ fetch })` reçoit un `fetch` qui répond des pages conformes au contrat, des statuts d'erreur, ou rien (pour le délai de 30 s, avec les minuteurs factices de jest).
+- **Horloge injectée** (`now: () => number`) pour la date du dernier succès.
+- **Pannes à la frontière `CacheDb`** : `__fixtures__/faultyDb.ts` enveloppe une vraie copie `node:sqlite` et fait échouer une instruction choisie (SQLite sans FTS5, écriture refusée) avant de la déléguer ; il ne simule jamais un résultat, comme `RefuseItemWrites` côté backend.
+- **Aucun log** : `src/testing/captureConsole.ts` capte la console pendant un test, pour prouver qu'aucune sortie ne contient un jeton, un curseur ou un contenu ; il vit hors de `features/offline/` pour que `git grep -n console app/src/features/offline` reste vide.
+- `expoCacheDb.ts`, sans logique, n'a pas de test jest : il se vérifie sur le simulateur, avant la PR du change qui le touche.
 
 ## Jeu de test du prompt
 
