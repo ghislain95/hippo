@@ -80,7 +80,10 @@ type Item struct {
 	ExtractedAt      *time.Time
 	AnalyzedAt       *time.Time
 	ReadAt           *time.Time
-	ChangeSeq        int64
+	// ReadProgressAt is the last write of the reading position or status (PUT /progress), nil
+	// until then and after « non lu ».
+	ReadProgressAt *time.Time
+	ChangeSeq      int64
 	// BatchID is the batch the item was last submitted with (batches.id), nil before its first
 	// batch and after a batch that was not sent.
 	BatchID *string
@@ -410,7 +413,7 @@ const itemColumns = `i.id, i.user_id, i.kind, i.source, i.title, i.url, i.site_n
 	i.extraction_mode, i.content_truncated, i.reading_minutes, i.content_ok, i.content_issue, i.language, i.freshness, i.model,
 	i.prompt_version, i.schema_version, i.user_edited, i.annotations, i.is_pinned, i.read_status, i.read_progress, i.attempts,
 	i.last_error, i.created_at, i.updated_at, i.extracted_at, i.analyzed_at, i.read_at, i.change_seq, i.batch_id,
-	ct.key, i.category_id, i.fiche_json, i.envelope_version`
+	ct.key, i.category_id, i.fiche_json, i.envelope_version, i.read_progress_at`
 
 const itemsFrom = ` FROM items i LEFT JOIN content_types ct ON ct.id = i.type_id`
 
@@ -431,8 +434,8 @@ func itemByClientID(ctx context.Context, db querier, userID, clientID string) (I
 }
 
 // itemByNormalizedURL returns the item of userID with this normalised URL (RG-04). The
-// predicate is the one of the unique index items_user_normalized_url: the story that deletes
-// items must keep both aligned if it filters deleted_at here.
+// predicate is the one of the unique index items_user_normalized_url. It needs no deleted_at
+// filter: DeleteItem clears the normalised URL of a tombstone, which frees the index too.
 func itemByNormalizedURL(ctx context.Context, db querier, userID, normalizedURL string) (Item, error) {
 	row := db.QueryRowContext(ctx,
 		`SELECT `+itemColumns+itemsFrom+` WHERE i.user_id = ? AND i.normalized_url = ?`, userID, normalizedURL)
@@ -467,6 +470,7 @@ func scanItem(scan func(dest ...any) error) (Item, error) {
 		contentOK                                    sql.Null[bool]
 		userEdited, createdAt, updatedAt             string
 		extractedAt, analyzedAt, readAt              sql.Null[string]
+		readProgressAt                               sql.Null[string]
 		batchID, typeKey, fiche                      sql.Null[string]
 		categoryID, envelopeVersion                  sql.Null[int64]
 	)
@@ -475,7 +479,7 @@ func scanItem(scan func(dest ...any) error) (Item, error) {
 		&contentOK, &contentIssue, &language, &freshness, &model, &promptVersion, &schemaVersion, &userEdited,
 		&annotations, &item.IsPinned, &item.ReadStatus, &item.ReadProgress, &item.Attempts, &lastError,
 		&createdAt, &updatedAt, &extractedAt, &analyzedAt, &readAt, &item.ChangeSeq, &batchID,
-		&typeKey, &categoryID, &fiche, &envelopeVersion)
+		&typeKey, &categoryID, &fiche, &envelopeVersion, &readProgressAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Item{}, ErrNotFound
 	}
@@ -509,7 +513,12 @@ func scanItem(scan func(dest ...any) error) (Item, error) {
 		raw  sql.Null[string]
 		dest **time.Time
 		name string
-	}{{extractedAt, &item.ExtractedAt, "extracted_at"}, {analyzedAt, &item.AnalyzedAt, "analyzed_at"}, {readAt, &item.ReadAt, "read_at"}} {
+	}{
+		{extractedAt, &item.ExtractedAt, "extracted_at"},
+		{analyzedAt, &item.AnalyzedAt, "analyzed_at"},
+		{readAt, &item.ReadAt, "read_at"},
+		{readProgressAt, &item.ReadProgressAt, "read_progress_at"},
+	} {
 		if !date.raw.Valid {
 			continue
 		}

@@ -19,3 +19,14 @@ func nextChangeSeq(ctx context.Context, tx *sql.Tx) (int64, error) {
 	}
 	return value, nil
 }
+
+// raisePurgeHorizon raises the purge horizon of the sync to seq, the highest change_seq of the
+// tombstones purged in tx, and never lowers it (edit-and-delete design D8). It leaves the
+// sequence itself alone: a purge writes no synced row.
+func raisePurgeHorizon(ctx context.Context, tx *sql.Tx, seq int64) error {
+	if _, err := tx.ExecContext(ctx,
+		`UPDATE sync_sequence SET purged_through = MAX(purged_through, ?) WHERE id = 1`, seq); err != nil {
+		return fmt.Errorf("raise the purge horizon: %w", err)
+	}
+	return nil
+}

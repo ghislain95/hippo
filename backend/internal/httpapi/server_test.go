@@ -22,6 +22,7 @@ import (
 	"github.com/ghislain95/hippo/backend/internal/auth"
 	"github.com/ghislain95/hippo/backend/internal/capture"
 	"github.com/ghislain95/hippo/backend/internal/capture/imagetest"
+	"github.com/ghislain95/hippo/backend/internal/editing"
 	"github.com/ghislain95/hippo/backend/internal/extraction"
 	"github.com/ghislain95/hippo/backend/internal/httpapi"
 	"github.com/ghislain95/hippo/backend/internal/imagecopy"
@@ -140,7 +141,7 @@ func serveWith(t *testing.T, st *store.Store, dbPath string, clock *testClock, u
 		Auth:       twoUsers{auth.NewSingleUser(userID, auth.HashToken(testToken)), auth.NewSingleUser(otherID, auth.HashToken(otherToken))},
 		Capture:    capture.NewService(st, noWake{}, paris, logger),
 		Assets:     st,
-		Items:      st,
+		Items:      editing.NewService(st, paris, logger),
 		Library:    library.NewService(st, clock.Now),
 		AssetFiles: assets,
 		Logger:     logger,

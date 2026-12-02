@@ -121,7 +121,9 @@ func TestMigrationAnalysisCalls(t *testing.T) {
 		seed, path := version8(t)
 		before := dumpRows(t, rawDB(t, path))
 
-		db := store.MigrateOnlyForTest(t, path)
+		// Up to 00009 only: later migrations add columns of their own (00010).
+		storetest.CreateAtVersion(t, path, 9)
+		db := rawDB(t, path)
 
 		var count int
 		if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM analysis_calls`).Scan(&count); err != nil {

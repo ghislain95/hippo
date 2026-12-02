@@ -103,12 +103,16 @@ type Tombstone struct {
 // SyncPage is one page of a sync, each table's rows in modification order.
 type SyncPage struct {
 	// Bound is the bound of this sync: fixed by its first page.
-	Bound        int64
-	Items        []Item
-	Categories   []SyncCategory
-	ContentTypes []SyncContentType
-	Tags         []SyncTag
-	Tombstones   []Tombstone
+	Bound int64
+	// PurgedThrough is the highest change_seq of a tombstone already purged, 0 before any purge,
+	// read in the snapshot of the page (edit-and-delete design D8): a token or cursor whose bound
+	// is below it may have missed that deletion, and the page must not be answered.
+	PurgedThrough int64
+	Items         []Item
+	Categories    []SyncCategory
+	ContentTypes  []SyncContentType
+	Tags          []SyncTag
+	Tombstones    []Tombstone
 	// Last is the position of the last entry answered, nil for an empty page.
 	Last *SyncPosition
 	// More tells that entries follow under the bound.
@@ -139,7 +143,8 @@ func (s *Store) SyncState(ctx context.Context) (SyncState, error) {
 // categories and tags are userID's only (RG-90); content types are every user's (ADR-0022),
 // with userID's counts. A full sync answers live rows only; an incremental one answers deleted
 // rows as tombstones, with their id or key and their deletion date only (RG-79). Never
-// content_text.
+// content_text. The page carries the purge horizon of its own snapshot, which the caller checks
+// the token and the cursor against before answering it.
 func (s *Store) ReadSync(ctx context.Context, userID string, w SyncWindow) (SyncPage, error) {
 	if err := w.check(); err != nil {
 		return SyncPage{}, err
@@ -153,11 +158,15 @@ func (s *Store) ReadSync(ctx context.Context, userID string, w SyncWindow) (Sync
 		Bound: w.Bound, Items: []Item{}, Categories: []SyncCategory{}, ContentTypes: []SyncContentType{},
 		Tags: []SyncTag{}, Tombstones: []Tombstone{},
 	}
+	// The first statement of the transaction: its snapshot holds every row up to the current
+	// value, and the purge horizon of exactly the rows the page reads.
+	var current int64
+	if err := tx.QueryRowContext(ctx,
+		`SELECT value, purged_through FROM sync_sequence WHERE id = 1`).Scan(&current, &page.PurgedThrough); err != nil {
+		return SyncPage{}, fmt.Errorf("read sync bound: %w", err)
+	}
 	if page.Bound == 0 {
-		// The first statement of the transaction: its snapshot holds every row up to this value.
-		if err := tx.QueryRowContext(ctx, `SELECT value FROM sync_sequence WHERE id = 1`).Scan(&page.Bound); err != nil {
-			return SyncPage{}, fmt.Errorf("read sync bound: %w", err)
-		}
+		page.Bound = current
 	}
 	entries, err := syncEntries(ctx, tx, userID, w, page.Bound)
 	if err != nil {

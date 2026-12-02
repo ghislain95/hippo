@@ -12,6 +12,7 @@ import (
 
 	"github.com/ghislain95/hippo/backend/internal/assetfs"
 	"github.com/ghislain95/hippo/backend/internal/capture"
+	"github.com/ghislain95/hippo/backend/internal/editing"
 	"github.com/ghislain95/hippo/backend/internal/library"
 	"github.com/ghislain95/hippo/backend/internal/store"
 )
@@ -37,9 +38,12 @@ type AssetStore interface {
 	Asset(ctx context.Context, userID, id string) (store.Asset, error)
 }
 
-// ItemEditor changes the items of a user (internal/store).
+// ItemEditor changes the items of a user (internal/editing, *editing.Service): the handlers map
+// its refusals to problems, no rule lives here (edit-and-delete design D1).
 type ItemEditor interface {
-	SetPrivate(ctx context.Context, userID, id string, private bool) (store.Item, error)
+	Edit(ctx context.Context, userID, itemID string, patch editing.Patch) (store.Item, error)
+	UpdateReading(ctx context.Context, userID, itemID string, progress editing.Progress) (store.Item, error)
+	Delete(ctx context.Context, userID, itemID string, files editing.AssetRemover) error
 }
 
 // Library reads the library of a user: the list, the search, the detail of an item and the

@@ -61,16 +61,6 @@ func (notImplemented) ExportArchive(context.Context, ExportArchiveRequestObject)
 	return nil, errNotImplemented
 }
 
-// DeleteItem is not implemented yet.
-func (notImplemented) DeleteItem(context.Context, DeleteItemRequestObject) (DeleteItemResponseObject, error) {
-	return nil, errNotImplemented
-}
-
-// UpdateReadingProgress is not implemented yet.
-func (notImplemented) UpdateReadingProgress(context.Context, UpdateReadingProgressRequestObject) (UpdateReadingProgressResponseObject, error) {
-	return nil, errNotImplemented
-}
-
 // GetReview is not implemented yet.
 func (notImplemented) GetReview(context.Context, GetReviewRequestObject) (GetReviewResponseObject, error) {
 	return nil, errNotImplemented

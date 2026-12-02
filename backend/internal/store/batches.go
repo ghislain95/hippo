@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 )
 
@@ -266,10 +267,12 @@ func (s *Store) FailBatch(ctx context.Context, userID, batchID string) (int, err
 	return len(ids), nil
 }
 
-// submittedItems returns the ids of the items of userID still submitted with batchID.
+// submittedItems returns the ids of the live items of userID still submitted with batchID: a
+// tombstone is never put back in the queue (edit-and-delete design D7).
 func submittedItems(ctx context.Context, tx *sql.Tx, userID, batchID string) ([]string, error) {
 	rows, err := tx.QueryContext(ctx,
-		`SELECT id FROM items WHERE user_id = ? AND batch_id = ? AND status = 'submitted' ORDER BY id`, userID, batchID)
+		`SELECT id FROM items WHERE user_id = ? AND batch_id = ? AND status = 'submitted' AND deleted_at IS NULL ORDER BY id`,
+		userID, batchID)
 	if err != nil {
 		return nil, fmt.Errorf("list submitted items: %w", err)
 	}
@@ -361,15 +364,17 @@ func (s *Store) WaitingCount(ctx context.Context, userID string) (int, error) {
 }
 
 // DropPrivateFromBatch leaves out of the pending batch batchID of userID its items checked
-// Privé since the submission, in one write transaction (RG-12, design.md D7, D11): each goes
-// back to extracted without batch, with a new updated_at and change_seq, its attempts
-// unchanged, or to analyzed when it has a fiche (a queued reanalysis, cancelled: design D6 of
-// analyze-and-retry), and the batch's item_count becomes the number of items still submitted with it.
+// Privé or deleted since the submission, in one write transaction (RG-12, RG-79, design.md D7,
+// D11; design D7 of edit-and-delete). A private item goes back to extracted without batch, with
+// a new updated_at and change_seq, its attempts unchanged, or to analyzed when it has a fiche (a
+// queued reanalysis, cancelled: design D6 of analyze-and-retry); a deleted item loses its batch
+// and nothing else, its tombstone unchanged for the sync. The batch's item_count becomes the
+// number of items still submitted with it.
 // When none remains, the batch is failed in the same transaction (nothing is sent). It returns
 // the ids left out and the ids remaining, both in id order (the order of the submission): the
 // body is built from the remaining ids, so that item_count is the number of requests sent.
-// Nothing is written when no item was made private. It returns ErrNotFound when the user has no
-// pending batch of this id.
+// Nothing is written when no item was made private or deleted. It returns ErrNotFound when the
+// user has no pending batch of this id.
 func (s *Store) DropPrivateFromBatch(ctx context.Context, userID, batchID string) (dropped, remaining []string, err error) {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -386,23 +391,40 @@ func (s *Store) DropPrivateFromBatch(ctx context.Context, userID, batchID string
 	if !pending {
 		return nil, nil, fmt.Errorf("drop private items of batch %s: no pending batch: %w", batchID, ErrNotFound)
 	}
-	dropped, err = queryIDs(ctx, tx,
-		`SELECT id FROM items WHERE user_id = ? AND batch_id = ? AND status = 'submitted' AND is_private = 1 ORDER BY id`,
+	private, err := queryIDs(ctx, tx,
+		`SELECT id FROM items WHERE user_id = ? AND batch_id = ? AND status = 'submitted' AND is_private = 1
+		   AND deleted_at IS NULL ORDER BY id`,
+		userID, batchID)
+	if err != nil {
+		return nil, nil, fmt.Errorf("drop private items of batch %s: %w", batchID, err)
+	}
+	deleted, err := queryIDs(ctx, tx,
+		`SELECT id FROM items WHERE user_id = ? AND batch_id = ? AND status = 'submitted' AND deleted_at IS NOT NULL ORDER BY id`,
 		userID, batchID)
 	if err != nil {
 		return nil, nil, fmt.Errorf("drop private items of batch %s: %w", batchID, err)
 	}
 	remaining, err = queryIDs(ctx, tx,
-		`SELECT id FROM items WHERE user_id = ? AND batch_id = ? AND status = 'submitted' AND is_private = 0 ORDER BY id`,
+		`SELECT id FROM items WHERE user_id = ? AND batch_id = ? AND status = 'submitted' AND is_private = 0
+		   AND deleted_at IS NULL ORDER BY id`,
 		userID, batchID)
 	if err != nil {
 		return nil, nil, fmt.Errorf("drop private items of batch %s: %w", batchID, err)
 	}
+	dropped = slices.Sorted(slices.Values(append(slices.Clone(private), deleted...)))
 	if len(dropped) == 0 {
 		return nil, remaining, nil
 	}
+	// A tombstone only leaves the batch: no new sequence, its row answers nothing new.
+	for _, id := range deleted {
+		if _, err := tx.ExecContext(ctx,
+			`UPDATE items SET batch_id = NULL WHERE user_id = ? AND id = ? AND batch_id = ? AND deleted_at IS NOT NULL`,
+			userID, id, batchID); err != nil {
+			return nil, nil, fmt.Errorf("drop private items of batch %s: item %s: %w", batchID, id, err)
+		}
+	}
 	date := s.now().UTC().Format(TimeLayout)
-	for _, id := range dropped {
+	for _, id := range private {
 		seq, err := nextChangeSeq(ctx, tx)
 		if err != nil {
 			return nil, nil, fmt.Errorf("drop private items of batch %s: %w", batchID, err)
@@ -415,7 +437,7 @@ func (s *Store) DropPrivateFromBatch(ctx context.Context, userID, batchID string
 		}
 	}
 	// A dropped reanalysis goes back to its fiche (design D6 of analyze-and-retry).
-	if err := cancelQueuedReanalysis(ctx, tx, userID, dropped); err != nil {
+	if err := cancelQueuedReanalysis(ctx, tx, userID, private); err != nil {
 		return nil, nil, fmt.Errorf("drop private items of batch %s: %w", batchID, err)
 	}
 	// item_count is between 1 and 200 (CHECK): a batch left empty keeps its count and fails.

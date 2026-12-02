@@ -87,27 +87,27 @@ func (s *Store) QueuedItems(ctx context.Context, userID, afterID string, limit i
 	return items, nil
 }
 
-// errOtherUsersAttempt: the attempt row of the item belongs to another user.
-var errOtherUsersAttempt = errors.New("extraction attempt of another user")
-
 // StartExtractionAttempt records that the extraction of the item itemID of userID starts: its
 // attempt row is created, or an attempt released earlier gets its started_at back, keeping its
 // network retries. The row is committed before the page is downloaded, so that a crash while
-// reading it is seen at the next start. An item of another user is refused (RG-90): by the
-// foreign key for a new row, by the user of an existing one.
+// reading it is seen at the next start. Only a live item of userID gets an attempt: another
+// user's item (RG-90), an unknown one, or one deleted since the worker selected it (edit-and-delete
+// design D7) returns ErrNotFound and writes nothing.
 func (s *Store) StartExtractionAttempt(ctx context.Context, userID, itemID string) error {
+	// The WHERE of the SELECT is also what SQLite needs to parse INSERT … SELECT … ON CONFLICT.
 	result, err := s.db.ExecContext(ctx,
-		`INSERT INTO extraction_attempts (item_id, user_id, started_at) VALUES (?, ?, ?)
+		`INSERT INTO extraction_attempts (item_id, user_id, started_at)
+		 SELECT ?, ?, ? WHERE EXISTS (SELECT 1 FROM items WHERE user_id = ? AND id = ? AND deleted_at IS NULL)
 		 ON CONFLICT (item_id) DO UPDATE SET started_at = excluded.started_at
 		 WHERE extraction_attempts.user_id = excluded.user_id`,
-		itemID, userID, s.now().UTC().Format(TimeLayout))
+		itemID, userID, s.now().UTC().Format(TimeLayout), userID, itemID)
 	if err != nil {
 		return fmt.Errorf("start extraction attempt: %w", err)
 	}
 	if n, err := result.RowsAffected(); err != nil {
 		return fmt.Errorf("start extraction attempt: %w", err)
 	} else if n == 0 {
-		return fmt.Errorf("start extraction attempt: %w", errOtherUsersAttempt)
+		return fmt.Errorf("start extraction attempt: %w", ErrNotFound)
 	}
 	return nil
 }

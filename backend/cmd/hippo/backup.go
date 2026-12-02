@@ -13,6 +13,7 @@ import (
 	"github.com/ghislain95/hippo/backend/internal/capture"
 	"github.com/ghislain95/hippo/backend/internal/config"
 	"github.com/ghislain95/hippo/backend/internal/schedule"
+	"github.com/ghislain95/hippo/backend/internal/store"
 )
 
 const (
@@ -68,11 +69,34 @@ type backupOptions struct {
 	Assets   string // DATA_DIR/assets
 	Dir      string // BACKUP_DIR
 	Version  string
+	// BeforeRun, when set, runs just before each nightly backup: the purge of tombstones
+	// (edit-and-delete design D8), so that a backup no longer holds what the purge removed. It
+	// reports its own failures and never stops the backup.
+	BeforeRun func(ctx context.Context)
+}
+
+// nightlyBackupOptions is the nightly backup of the service configured by cfg: the database and
+// the images of DATA_DIR into BACKUP_DIR at BACKUP_SCHEDULE in Paris time (paris), on clock,
+// and the purge of the tombstones of st just before each run (edit-and-delete design D8).
+func nightlyBackupOptions(cfg config.Config, st *store.Store, paris *time.Location, clock schedule.Clock, logger *slog.Logger) backupOptions {
+	return backupOptions{
+		Schedule: cfg.BackupSchedule,
+		Location: paris,
+		Clock:    clock,
+		Logger:   logger,
+		Database: filepath.Join(cfg.DataDir, databaseFile),
+		Assets:   filepath.Join(cfg.DataDir, assetsDirectory),
+		Dir:      cfg.BackupDir,
+		Version:  version,
+		BeforeRun: func(ctx context.Context) {
+			purgeTombstones(ctx, st, clock.Now(), logger)
+		},
+	}
 }
 
 // startBackup starts, in the background, the nightly backup at its schedule in Paris time: one
 // backup per date, never caught up, skipped when another backup holds the lock (trigger
-// nightly, no wait). Its log line reports each outcome. stop cancels it and returns once a
+// nightly, no wait), each one after opts.BeforeRun. Its log line reports each outcome. stop cancels it and returns once a
 // backup in flight has ended (a stop removes its partial folder).
 func startBackup(ctx context.Context, opts backupOptions) (stop func()) {
 	ctx, cancel := context.WithCancel(ctx)
@@ -81,6 +105,9 @@ func startBackup(ctx context.Context, opts backupOptions) (stop func()) {
 		// The With tells the missed runs of the backup from those of the analysis.
 		schedule.Run(ctx, opts.Schedule, opts.Location, opts.Clock, opts.Logger.With(slog.String("schedule", "backup")),
 			func(ctx context.Context) {
+				if opts.BeforeRun != nil {
+					opts.BeforeRun(ctx)
+				}
 				// Its one log line reports the outcome and the error: nothing more to do here.
 				_, _ = backup.Run(ctx, backup.Options{
 					Database: opts.Database,

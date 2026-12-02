@@ -1,0 +1,158 @@
+package editing
+
+import (
+	"context"
+	"log/slog"
+	"regexp"
+	"strings"
+	"time"
+
+	"github.com/ghislain95/hippo/backend/internal/capture"
+	"github.com/ghislain95/hippo/backend/internal/naming"
+	"github.com/ghislain95/hippo/backend/internal/store"
+)
+
+// MaxManualTags is the most tags an item carries by hand, once normalised (RG-58, RG-60): the
+// AI gives 2 to 5, the user 0 to 5.
+const MaxManualTags = 5
+
+// tagPattern is the form of a normalised tag, the pattern of the tags of the AI's envelope
+// (RG-58).
+var tagPattern = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
+
+// contentTypeKeyPattern is the pattern of ContentTypeKey in api/openapi.yaml, which the
+// generated decoder does not check.
+var contentTypeKeyPattern = regexp.MustCompile(`^[a-z][a-z0-9_]{1,30}$`)
+
+// Patch is the edit of an item as the user sent it (ItemPatch): a nil pointer, or a Change not
+// Set, is an absent member; a Change Set with a nil Value is an explicit null.
+type Patch struct {
+	ContentType *string
+	CategoryID  store.Change[int64]
+	Tags        *[]string
+	IsPinned    *bool
+	Annotations store.Change[string]
+	UserNote    store.Change[string]
+	IsPrivate   *bool
+}
+
+// members are the names of the members the patch carries, in the order of the contract.
+func (p Patch) members() []string {
+	var names []string
+	for _, m := range []struct {
+		name    string
+		present bool
+	}{
+		{"content_type", p.ContentType != nil},
+		{"category_id", p.CategoryID.Set},
+		{"tags", p.Tags != nil},
+		{"is_pinned", p.IsPinned != nil},
+		{"annotations", p.Annotations.Set},
+		{"user_note", p.UserNote.Set},
+		{"is_private", p.IsPrivate != nil},
+	} {
+		if m.present {
+			names = append(names, m.name)
+		}
+	}
+	return names
+}
+
+// Edit applies p to the item itemID of userID, all or nothing (E4-03, edit-and-delete design
+// D2, D4), and returns the item as stored. The shape is checked first (*ValidationError: no
+// member, malformed content type key), then the tags (ErrInvalidTag, ErrTooManyTags); the
+// annotations and the note are trimmed, blank clearing them (RG-09, RG-78). The store refuses an
+// unknown item (store.ErrNotFound), content type (store.ErrUnknownContentType) or category
+// (store.ErrUnknownCategory), and a note emptied (ErrEmptyNote), and records the corrections
+// (RG-60). Until the item is first analysed, a new note recomputes its provisional title
+// (RG-26). Nothing is queued for analysis (RG-63).
+func (s *Service) Edit(ctx context.Context, userID, itemID string, p Patch) (store.Item, error) {
+	members := p.members()
+	if len(members) == 0 {
+		return store.Item{}, &ValidationError{Field: "body", Reason: "no member"}
+	}
+	if p.ContentType != nil && !contentTypeKeyPattern.MatchString(*p.ContentType) {
+		return store.Item{}, &ValidationError{Field: "content_type", Reason: "malformed key"}
+	}
+	edit := store.ItemEdit{
+		ContentType: p.ContentType,
+		CategoryID:  p.CategoryID,
+		IsPinned:    p.IsPinned,
+		Annotations: trimmed(p.Annotations),
+		UserNote:    trimmed(p.UserNote),
+		IsPrivate:   p.IsPrivate,
+		ProvisionalTitle: func(kind string, note *string, createdAt time.Time) (string, bool) {
+			return ProvisionalTitle(kind, note, createdAt, s.paris)
+		},
+	}
+	if p.Tags != nil {
+		tags, err := NormalizeTags(*p.Tags)
+		if err != nil {
+			return store.Item{}, err
+		}
+		edit.Tags = &tags
+	}
+	item, err := s.store.EditItem(ctx, userID, itemID, edit)
+	if err != nil {
+		return store.Item{}, err
+	}
+	s.logger.DebugContext(ctx, "edit item", slog.String("item_id", item.ID), slog.Any("members", members))
+	return item, nil
+}
+
+// NormalizeTags returns the tags named names as the item will carry them (RG-58): each name
+// normalised as the AI's tags are (naming.Tag), duplicates merged in their first order. A name
+// empty or still malformed once normalised is ErrInvalidTag; more than MaxManualTags distinct
+// tags is ErrTooManyTags. The count is taken after normalisation: seven names that are five
+// tags are accepted. Never nil.
+func NormalizeTags(names []string) ([]string, error) {
+	tags := make([]string, 0, len(names))
+	seen := map[string]bool{}
+	for _, name := range names {
+		tag := naming.Tag(name)
+		if !tagPattern.MatchString(tag) {
+			return nil, ErrInvalidTag
+		}
+		if seen[tag] {
+			continue
+		}
+		seen[tag] = true
+		tags = append(tags, tag)
+	}
+	if len(tags) > MaxManualTags {
+		return nil, ErrTooManyTags
+	}
+	return tags, nil
+}
+
+// ProvisionalTitle is the title of an item never analysed after its note changed to note, as a
+// capture computes it (RG-26, edit-and-delete design D3): the first line of a note's text; the
+// first line of an image's capture note, or else « Image du <day> » of its capture day createdAt
+// in paris. A link's title never follows its note, nor does a note without text: false keeps
+// the current title.
+func ProvisionalTitle(kind string, note *string, createdAt time.Time, paris *time.Location) (string, bool) {
+	switch kind {
+	case capture.KindNote:
+		if note == nil {
+			return "", false
+		}
+		return capture.NoteTitle(*note), true
+	case capture.KindImage:
+		return capture.ImageTitle(note, createdAt, paris), true
+	default:
+		return "", false
+	}
+}
+
+// trimmed is c without surrounding whitespace, inner whitespace kept; a blank value clears the
+// member (RG-09).
+func trimmed(c store.Change[string]) store.Change[string] {
+	if !c.Set || c.Value == nil {
+		return c
+	}
+	value := strings.TrimSpace(*c.Value)
+	if value == "" {
+		return store.Change[string]{Set: true}
+	}
+	return store.Change[string]{Set: true, Value: &value}
+}

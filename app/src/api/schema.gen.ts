@@ -75,7 +75,8 @@ export interface paths {
          * @description Creates an item from a link, a note (JSON body) or an image (multipart body) and answers
          *     at once; extraction and analysis come later (RG-01 to RG-08). A duplicate link (same
          *     normalised URL, RG-04, RG-05) or a replayed `client_id` (RG-08) returns the existing
-         *     item with `200`. A JSON body holds exactly one of `url` and `note`; a note capture holds
+         *     item with `200`. Once that item is deleted (RG-79), the same link or the same
+         *     `client_id` creates a new item with `201`. A JSON body holds exactly one of `url` and `note`; a note capture holds
          *     no `user_note` (RG-07). Surrounding whitespace is trimmed from `url`, `note` and
          *     `user_note`, inner whitespace kept, and a blank `user_note` counts as absent (RG-09).
          *     Until extraction runs, the title of a link is the host name of its URL; until analysis
@@ -132,26 +133,54 @@ export interface paths {
         post?: never;
         /**
          * Delete an item
-         * @description Deletes the item, its fiche, extracted content and images for good (RG-79); only a tombstone stays for the sync.
+         * @description Deletes the item for good (RG-79): its fiche, extracted content, note, annotations,
+         *     URL, tags and images; only a tombstone `{id, deleted_at}` stays for the sync, purged
+         *     after 30 days. Capturing the same link or replaying the same `client_id` afterwards
+         *     creates a new item. An item in tonight's batch or under an immediate analysis can be
+         *     deleted; its result is dropped. Deleting an item already deleted and not purged yet
+         *     answers `204`, so that a delete replayed by the app's offline queue succeeds; an
+         *     unknown, purged, another user's (RG-90) or malformed `item_id` answers `404`. A `404`
+         *     replayed from the app's queue drops the entry.
          */
         delete: operations["deleteItem"];
         options?: never;
         head?: never;
         /**
          * Correct, pin, annotate an item
-         * @description Changes the content type, category, tags, pin, annotations, capture note or private
-         *     flag. A change of content type, category or tags is recorded as a manual correction
-         *     (RG-60) that no reanalysis overwrites (RG-61).
+         * @description Applies every member of the body in one write, all or nothing: when one member is
+         *     refused, nothing is applied. An absent member changes nothing; `null` clears
+         *     `category_id` (back to À trier), `annotations` and `user_note`; `null` for any other
+         *     member answers `400 about:blank`. A write advances `updated_at` and the modification
+         *     sequence once; a body that changes nothing writes nothing (RG-77, RG-78).
          *
-         *     Changing the private flag never changes the processing status (RG-14). Unchecking
-         *     private puts an item without fiche back in the analysis queue: an `extracted` item that
-         *     is no longer private is selected by the nightly batch again. An analysed item keeps its
-         *     fiche and is not reanalysed (reanalysis is asked by hand); a `failed` item waits for
-         *     « Relancer » (RG-35). Checking private keeps the status and the fiche, and keeps the
-         *     item from the AI (RG-12). Setting the flag to its current value changes nothing.
+         *     **Corrections** (RG-60): a `content_type`, `category_id` or `tags` set to a value
+         *     different from the current one adds `content_type`, `category` or `tags` to
+         *     `user_edited`, once; the current value sent again records nothing (tags compared as a
+         *     set). No reanalysis overwrites a correction (RG-61). A content type or category may be
+         *     a proposed one; choosing it does not accept it. Changing the content type keeps the
+         *     fiche with its own template and queues no reanalysis (RG-63): render by
+         *     `fiche.template`. An unknown or deleted content type answers `unknown-content-type`; an
+         *     unknown, deleted or another user's category answers `unknown-category` (RG-90).
          *
-         *     Until the corrections are implemented (E4-03), only `is_private` is applied: a body with
-         *     any other member answers 501 `not-implemented` and applies nothing.
+         *     **Tags** replace the item's tags by name: each name is normalised as the AI's tags are
+         *     (lower case, no accent, spaces and `_` as dashes, 40 characters at most, RG-58),
+         *     duplicates merged, a name without a live tag of the user creating one. `[]` removes
+         *     every tag. A name that stays empty or holds another character than unaccented
+         *     lower-case letters, digits and dashes answers `invalid-tag`; more than 5 distinct names
+         *     once normalised answer `too-many-tags`.
+         *
+         *     **Annotations and note**: `annotations` and `user_note` are trimmed (RG-09), inner
+         *     whitespace kept; blank clears them. For a `note` item, `user_note` is its text: blank or
+         *     `null` answers `empty-note` (RG-02). Until the item is first analysed, a new `user_note`
+         *     recomputes its provisional title as a capture does (RG-26); a link's title never
+         *     follows its note. Nothing is reanalysed.
+         *
+         *     **Privacy**: changing the private flag never changes the processing status (RG-14).
+         *     Unchecking private puts an item without fiche back in the analysis queue: an
+         *     `extracted` item that is no longer private is selected by the nightly batch again. An
+         *     analysed item keeps its fiche and is not reanalysed (reanalysis is asked by hand); a
+         *     `failed` item waits for « Relancer » (RG-35). Checking private keeps the status and the
+         *     fiche, cancels a queued reanalysis, and keeps the item from the AI (RG-12).
          */
         patch: operations["updateItem"];
         trace?: never;
@@ -168,7 +197,13 @@ export interface paths {
         get?: never;
         /**
          * Reading position and status
-         * @description Records the reading position and moves the read status by RG-75, or forces read / unread.
+         * @description Records the reading position and moves the read status on the server (RG-75, RG-76).
+         *     Any position sent moves `to_read` to `in_progress`; a position of 0.95 or more moves
+         *     the item to `read` and sets `read_at`; a `read` item stays `read` when its position
+         *     goes back. `read_status` forces `read` (`read_at` kept when already read, else now) or
+         *     `to_read` (position 0, `read_at` null); a forced status wins over a position sent with
+         *     it. Values equal to the stored ones write nothing. `in_progress` cannot be forced
+         *     (`400 about:blank`).
          */
         put: operations["updateReadingProgress"];
         post?: never;
@@ -527,8 +562,9 @@ export interface paths {
          *     request that issued it, or without any for a full sync.
          *
          *     `410 sync-expired`: a token or cursor whose bound was fixed more than 30 days ago,
-         *     issued by another database (another database, a restored backup), ahead of the
-         *     database, or of an unknown format version; the app drops its cache and syncs again
+         *     below the modification sequence of a tombstone already purged (purge horizon: the app
+         *     could miss that deletion), issued by another database (another database, a restored
+         *     backup), ahead of the database, or of an unknown format version; the app drops its cache and syncs again
          *     without a token (RG-98). `400 about:blank`: `limit` outside 1 to 100, a token or cursor
          *     that cannot be read, a list cursor, or a cursor sent with another `sync_token` than the
          *     request that issued it. Neither the token nor the cursor is ever logged.
@@ -659,6 +695,11 @@ export interface components {
          */
         ReadStatus: "to_read" | "in_progress" | "read";
         /**
+         * @description A read status the user forces (RG-75); `in_progress` only comes from a position.
+         * @enum {string}
+         */
+        ForcedReadStatus: "read" | "to_read";
+        /**
          * @description `full`: main content extracted; `fallback`: metadata only (RG-23); `none`: image or note.
          * @enum {string}
          */
@@ -719,7 +760,13 @@ export interface components {
             tag_ids: number[];
             is_pinned: boolean;
             read_status: components["schemas"]["ReadStatus"];
+            /** Format: double */
             read_progress: number;
+            /**
+             * Format: date-time
+             * @description Last time the reading position or status was written by PUT /progress; null until then, and again after unread.
+             */
+            read_progress_at: string | null;
             /** @description Reading time of the original, computed at extraction (RG-25). */
             reading_minutes: number | null;
             /** @description False when the AI found the content too poor (RG-37); null until analysed. */
@@ -772,6 +819,7 @@ export interface components {
             annotations: string | null;
             is_pinned: boolean;
             read_status: components["schemas"]["ReadStatus"];
+            /** Format: double */
             read_progress: number;
             attempts: number;
             /** @description Why the last analysis failed, shown with the Relancer button (RG-35, RG-36); a code, never a message. */
@@ -787,6 +835,11 @@ export interface components {
             analyzed_at: string | null;
             /** Format: date-time */
             read_at: string | null;
+            /**
+             * Format: date-time
+             * @description Last time the reading position or status was written by PUT /progress; null until then, and again after unread.
+             */
+            read_progress_at: string | null;
         };
         ItemPage: {
             items: components["schemas"]["ItemSummary"][];
@@ -844,7 +897,7 @@ export interface components {
              * @description New category; null moves the item to À trier.
              */
             category_id?: number | null;
-            /** @description Replaces the tags of the item; names are normalised (RG-58), new ones are created. */
+            /** @description Replaces the tags of the item by name: normalised as the AI's (RG-58), duplicates merged, unknown names created; 0 to 5 distinct tags once normalised, so a longer list whose names merge is accepted. `[]` removes every tag. */
             tags?: string[];
             is_pinned?: boolean;
             annotations?: string | null;
@@ -853,8 +906,9 @@ export interface components {
         };
         /** @description The reading position, a forced read status, or both. */
         ReadingProgress: {
+            /** Format: double */
             read_progress?: number;
-            read_status?: components["schemas"]["ReadStatus"];
+            read_status?: components["schemas"]["ForcedReadStatus"];
         };
         Category: {
             /** Format: int64 */
@@ -1415,7 +1469,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Deleted. */
+            /** @description Deleted, or already deleted. */
             204: {
                 headers: {
                     [name: string]: unknown;
@@ -1450,7 +1504,8 @@ export interface operations {
                     "application/json": components["schemas"]["Item"];
                 };
             };
-            400: components["responses"]["BadRequest"];
+            /** @description `unknown-content-type`, `unknown-category`, `invalid-tag`, `too-many-tags`, `empty-note`; `about:blank` for a body that breaks this contract (undeclared member, data after the value, wrong type, `{}`, `null` for a member that cannot be cleared, malformed content type key). */
+            400: components["responses"]["Problem"];
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
         };
@@ -1479,7 +1534,8 @@ export interface operations {
                     "application/json": components["schemas"]["Item"];
                 };
             };
-            400: components["responses"]["BadRequest"];
+            /** @description `about:blank` for a body that breaks this contract (undeclared member, data after the value, wrong type, `{}`, `null`, a position outside 0 to 1, a forced status other than `read` or `to_read`). */
+            400: components["responses"]["Problem"];
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
         };
@@ -1935,7 +1991,7 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
-            /** @description `sync-expired`: the token or cursor is older than 30 days, from another database or a restored backup, ahead of the database, or of an unknown format; drop the cache and sync again without a token. */
+            /** @description `sync-expired`: the token or cursor is older than 30 days, older than a purged tombstone, from another database or a restored backup, ahead of the database, or of an unknown format; drop the cache and sync again without a token. */
             410: components["responses"]["Problem"];
         };
     };

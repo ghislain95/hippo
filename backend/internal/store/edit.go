@@ -1,0 +1,329 @@
+package store
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"slices"
+	"time"
+)
+
+// ErrUnknownCategory is returned by EditItem for a category that is not a live category of the
+// user: unknown, deleted or another user's (RG-50, RG-90).
+var ErrUnknownCategory = errors.New("unknown category")
+
+// ErrUnknownContentType is returned by EditItem for a content type key that is not a live
+// content type: unknown or deleted (RG-57).
+var ErrUnknownContentType = errors.New("unknown content type")
+
+// ErrEmptyNote is returned by EditItem when the edit would leave a note item without text
+// (RG-02): the text of a note is its user_note.
+var ErrEmptyNote = errors.New("the text of a note is empty")
+
+// Change is a member of an edit that may be absent (Set false), cleared (Set, Value nil) or set
+// to Value.
+type Change[T any] struct {
+	Set   bool
+	Value *T
+}
+
+// ItemEdit is the edit of an item by its user (PATCH /api/items/{item_id}, edit-and-delete
+// design D2). A nil pointer, or a Change not Set, leaves the member as it is. The rules that
+// need no database (trimming, tag normalisation and count) are applied by the caller
+// (internal/editing).
+type ItemEdit struct {
+	// ContentType is the key of a live content type, active or proposed.
+	ContentType *string
+	// CategoryID is a live category of the user, active or proposed; cleared, À trier.
+	CategoryID Change[int64]
+	// Tags are the item's tags by name, already normalised and distinct; empty removes them.
+	Tags *[]string
+	// IsPinned pins or unpins the item (RG-77).
+	IsPinned *bool
+	// Annotations are trimmed by the caller; cleared, none (RG-78).
+	Annotations Change[string]
+	// UserNote is the capture note, or the text of a note item, trimmed by the caller;
+	// cleared, none, which a note item refuses (ErrEmptyNote).
+	UserNote Change[string]
+	// IsPrivate changes the privacy flag (RG-14).
+	IsPrivate *bool
+	// ProvisionalTitle computes the title of an item never analysed from its kind, its new
+	// note and its creation date (RG-26); false keeps the current title. Called only when the
+	// note changes and analyzed_at is NULL; nil keeps the title.
+	ProvisionalTitle func(kind string, note *string, createdAt time.Time) (string, bool)
+}
+
+// Fields of user_edited this edit may add, in the order they are added (RG-60).
+var editedOrder = []string{editedContentType, editedCategory, editedTags}
+
+// EditItem applies edit to the live item itemID of userID in one write transaction, all or
+// nothing (edit-and-delete design D2). It returns ErrNotFound for an unknown, deleted or another
+// user's item; ErrUnknownContentType, ErrUnknownCategory or ErrEmptyNote for a refused member;
+// nothing is written then. A content type, category or tag set different from the current one
+// adds content_type, category or tags to user_edited once, the current value sent again adds
+// nothing (RG-60, decision Q1); tags compare as a set. Missing tags are created, each with its
+// own change_seq, only when the set changes. A body that changes nothing writes nothing;
+// otherwise the item gets one new change_seq and updated_at. When the note changes and the item
+// was never analysed, its title is recomputed by edit.ProvisionalTitle (RG-26). Checking Privé
+// cancels a queued reanalysis, as SetPrivate does (RG-14, design D6 of analyze-and-retry). Nothing
+// is ever queued for analysis (RG-63).
+func (s *Store) EditItem(ctx context.Context, userID, itemID string, edit ItemEdit) (Item, error) {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return Item{}, fmt.Errorf("edit item: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }() // no-op after Commit
+
+	item, err := itemByID(ctx, tx, userID, itemID)
+	if err != nil {
+		return Item{}, err
+	}
+	plan, err := planEdit(ctx, tx, item, edit)
+	if err != nil {
+		return Item{}, err
+	}
+	if plan.empty() {
+		return item, nil // nothing to commit
+	}
+
+	date := s.now().UTC().Format(TimeLayout)
+	if plan.tags != nil {
+		ids, err := resolveTags(ctx, tx, userID, *plan.tags, date)
+		if err != nil {
+			return Item{}, err
+		}
+		plan.tagIDs = ids
+	}
+	seq, err := nextChangeSeq(ctx, tx)
+	if err != nil {
+		return Item{}, err
+	}
+	// The items row first, then its tags: both search index triggers fire inside this
+	// transaction, the tag one reading the row already written. Every editable column is
+	// written with its final value, unchanged ones with the value read above.
+	if _, err := tx.ExecContext(ctx,
+		`UPDATE items SET type_id = ?, category_id = ?, is_pinned = ?, annotations = ?, user_note = ?, title = ?,
+		   is_private = ?, user_edited = ?, updated_at = ?, change_seq = ?
+		 WHERE user_id = ? AND id = ? AND deleted_at IS NULL`,
+		plan.typeID, plan.categoryID, boolInt(plan.isPinned), plan.annotations, plan.userNote, plan.title,
+		boolInt(plan.isPrivate), plan.userEdited, date, seq, userID, itemID); err != nil {
+		return Item{}, fmt.Errorf("edit item: %w", err)
+	}
+	if plan.tags != nil {
+		if err := replaceItemTags(ctx, tx, userID, itemID, plan.tagIDs); err != nil {
+			return Item{}, err
+		}
+	}
+	if plan.becomesPrivate {
+		if err := cancelQueuedReanalysis(ctx, tx, userID, []string{itemID}); err != nil {
+			return Item{}, fmt.Errorf("edit item: %w", err)
+		}
+	}
+	if item, err = itemByID(ctx, tx, userID, itemID); err != nil {
+		return Item{}, err
+	}
+	if err := tx.Commit(); err != nil {
+		return Item{}, fmt.Errorf("edit item: %w", err)
+	}
+	return item, nil
+}
+
+// editPlan is what an edit writes: the final value of every editable column of the items
+// row, the tag names when the set changes, whether anything changes, and whether the item
+// becomes private.
+type editPlan struct {
+	changed        bool
+	typeID         sql.Null[int64]
+	categoryID     *int64
+	isPinned       bool
+	annotations    *string
+	userNote       *string
+	title          string
+	isPrivate      bool
+	userEdited     string // JSON array
+	tags           *[]string
+	tagIDs         []int64
+	becomesPrivate bool
+}
+
+func (p *editPlan) empty() bool { return !p.changed }
+
+// planEdit compares edit with item, read in tx, and returns what to write. It reads the
+// database only: the content type and category are resolved, the tags looked up; nothing is
+// written, so a refusal leaves nothing behind.
+func planEdit(ctx context.Context, tx *sql.Tx, item Item, edit ItemEdit) (editPlan, error) {
+	typeID, err := itemTypeID(ctx, tx, item)
+	if err != nil {
+		return editPlan{}, err
+	}
+	plan := editPlan{
+		typeID: typeID, categoryID: item.CategoryID, isPinned: item.IsPinned, annotations: item.Annotations,
+		userNote: item.UserNote, title: item.Title, isPrivate: item.IsPrivate,
+	}
+	edited := map[string]bool{}
+
+	if edit.ContentType != nil {
+		newTypeID, err := liveContentType(ctx, tx, *edit.ContentType)
+		if err != nil {
+			return editPlan{}, err
+		}
+		if !typeID.Valid || typeID.V != newTypeID {
+			plan.typeID = sql.Null[int64]{V: newTypeID, Valid: true}
+			edited[editedContentType] = true
+		}
+	}
+	if edit.CategoryID.Set {
+		if edit.CategoryID.Value != nil {
+			if err := checkCategoryOf(ctx, tx, item.UserID, *edit.CategoryID.Value); err != nil {
+				return editPlan{}, err
+			}
+		}
+		if !equalPtr(item.CategoryID, edit.CategoryID.Value) {
+			plan.categoryID = edit.CategoryID.Value
+			edited[editedCategory] = true
+		}
+	}
+	if edit.Tags != nil {
+		changed, err := tagsChange(ctx, tx, item, *edit.Tags)
+		if err != nil {
+			return editPlan{}, err
+		}
+		if changed {
+			plan.tags = edit.Tags
+			plan.changed = true
+			edited[editedTags] = true
+		}
+	}
+	if edit.IsPinned != nil && *edit.IsPinned != item.IsPinned {
+		plan.isPinned, plan.changed = *edit.IsPinned, true
+	}
+	if edit.Annotations.Set && !equalPtr(item.Annotations, edit.Annotations.Value) {
+		plan.annotations, plan.changed = edit.Annotations.Value, true
+	}
+	if edit.UserNote.Set {
+		if item.Kind == "note" && edit.UserNote.Value == nil {
+			return editPlan{}, ErrEmptyNote
+		}
+		if !equalPtr(item.UserNote, edit.UserNote.Value) {
+			plan.userNote, plan.changed = edit.UserNote.Value, true
+			if item.AnalyzedAt == nil && edit.ProvisionalTitle != nil {
+				if title, ok := edit.ProvisionalTitle(item.Kind, edit.UserNote.Value, item.CreatedAt); ok {
+					plan.title = title
+				}
+			}
+		}
+	}
+	if edit.IsPrivate != nil && *edit.IsPrivate != item.IsPrivate {
+		plan.isPrivate, plan.changed = *edit.IsPrivate, true
+		plan.becomesPrivate = *edit.IsPrivate
+	}
+
+	userEdited := slices.Clone(item.UserEdited)
+	for _, field := range editedOrder {
+		if edited[field] {
+			plan.changed = true
+			if !slices.Contains(userEdited, field) {
+				userEdited = append(userEdited, field)
+			}
+		}
+	}
+	if plan.userEdited, err = marshalUserEdited(userEdited); err != nil {
+		return editPlan{}, err
+	}
+	return plan, nil
+}
+
+// itemTypeID reads the type_id of item, which Item carries as a key only.
+func itemTypeID(ctx context.Context, tx *sql.Tx, item Item) (sql.Null[int64], error) {
+	var typeID sql.Null[int64]
+	if err := tx.QueryRowContext(ctx,
+		`SELECT type_id FROM items WHERE user_id = ? AND id = ?`, item.UserID, item.ID).Scan(&typeID); err != nil {
+		return typeID, fmt.Errorf("read item type: %w", err)
+	}
+	return typeID, nil
+}
+
+// liveContentType returns the id of the live content type key, active or proposed, or
+// ErrUnknownContentType. Content types are shared by every user (ADR-0022).
+func liveContentType(ctx context.Context, tx *sql.Tx, key string) (int64, error) {
+	var id int64
+	err := tx.QueryRowContext(ctx, `SELECT id FROM content_types WHERE key = ? AND deleted_at IS NULL`, key).Scan(&id)
+	switch {
+	case errors.Is(err, sql.ErrNoRows):
+		return 0, ErrUnknownContentType
+	case err != nil:
+		return 0, fmt.Errorf("read content type: %w", err)
+	}
+	return id, nil
+}
+
+// checkCategoryOf fails with ErrUnknownCategory unless id is a live category of userID, active
+// or proposed (RG-90).
+func checkCategoryOf(ctx context.Context, tx *sql.Tx, userID string, id int64) error {
+	var alive bool
+	if err := tx.QueryRowContext(ctx,
+		`SELECT EXISTS (SELECT 1 FROM categories WHERE user_id = ? AND id = ? AND deleted_at IS NULL)`,
+		userID, id).Scan(&alive); err != nil {
+		return fmt.Errorf("read category: %w", err)
+	}
+	if !alive {
+		return ErrUnknownCategory
+	}
+	return nil
+}
+
+// tagsChange tells whether the tags named names differ, as a set, from the live tags of item.
+// A name without a live tag of the user is a change.
+func tagsChange(ctx context.Context, tx *sql.Tx, item Item, names []string) (bool, error) {
+	if len(names) != len(item.TagIDs) {
+		return true, nil
+	}
+	ids := make([]int64, 0, len(names))
+	for _, name := range names {
+		var id int64
+		err := tx.QueryRowContext(ctx,
+			`SELECT id FROM tags WHERE user_id = ? AND name = ? AND deleted_at IS NULL`, item.UserID, name).Scan(&id)
+		if errors.Is(err, sql.ErrNoRows) {
+			return true, nil
+		}
+		if err != nil {
+			return false, fmt.Errorf("read tag: %w", err)
+		}
+		ids = append(ids, id)
+	}
+	slices.Sort(ids)
+	return !slices.Equal(ids, item.TagIDs), nil
+}
+
+// resolveTags returns the ids of userID's live tags named names, creating the missing ones
+// (RG-58).
+func resolveTags(ctx context.Context, tx *sql.Tx, userID string, names []string, date string) ([]int64, error) {
+	ids := make([]int64, 0, len(names))
+	for _, name := range names {
+		id, err := resolveTag(ctx, tx, userID, name, date)
+		if err != nil {
+			return nil, err
+		}
+		ids = append(ids, id)
+	}
+	return ids, nil
+}
+
+// equalPtr tells whether two nullable values are both nil or hold the same value.
+func equalPtr[T comparable](a, b *T) bool {
+	if a == nil || b == nil {
+		return a == b
+	}
+	return *a == *b
+}
+
+// marshalUserEdited is the JSON array stored in items.user_edited.
+func marshalUserEdited(fields []string) (string, error) {
+	raw, err := json.Marshal(fields)
+	if err != nil {
+		return "", fmt.Errorf("edit item: user_edited: %w", err)
+	}
+	return string(raw), nil
+}

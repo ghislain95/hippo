@@ -498,3 +498,19 @@ func TestAnalysisCallHelpers(t *testing.T) {
 		}
 	})
 }
+
+func TestReadProgressAtHelper(t *testing.T) {
+	t.Run("SetReadProgressAt writes the date with a new change_seq", func(t *testing.T) {
+		st, path, userID, itemID := ownerWithItem(t)
+		at := time.Date(2026, 12, 1, 8, 0, 0, 0, time.UTC)
+		before := sequenceOf(t, path)
+		storetest.SetReadProgressAt(t, path, userID, itemID, &at)
+		item, err := st.Item(context.Background(), userID, itemID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if item.ReadProgressAt == nil || !item.ReadProgressAt.Equal(at) || item.ChangeSeq != before+1 {
+			t.Errorf("read_progress_at %v, change_seq %d; want %v, %d", item.ReadProgressAt, item.ChangeSeq, at, before+1)
+		}
+	})
+}

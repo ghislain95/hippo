@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/ghislain95/hippo/backend/internal/library"
+	"github.com/ghislain95/hippo/backend/internal/store"
 	"github.com/ghislain95/hippo/backend/internal/store/storetest"
 )
 
@@ -325,5 +326,96 @@ func TestSyncCategoryColour(t *testing.T) {
 				t.Errorf("category %d display colour %q, want %q", id, got[id], want)
 			}
 		}
+	})
+}
+
+// deleteAndPurge deletes the item id of the user, then purges its tombstone as the purge does
+// 30 days later: the cutoff is just after the deletion, so that the token under test stays
+// younger than its 30 days and only the purge horizon can refuse it.
+func (e *env) deleteAndPurge(t *testing.T, id string) {
+	t.Helper()
+	e.deleteItem(t, id)
+	e.purge(t)
+}
+
+func (e *env) deleteItem(t *testing.T, id string) {
+	t.Helper()
+	e.clock.advance(time.Minute)
+	if _, err := e.st.DeleteItem(context.Background(), e.user, id); err != nil {
+		t.Fatalf("DeleteItem: %v", err)
+	}
+}
+
+// purge purges every tombstone deleted before the clock's present.
+func (e *env) purge(t *testing.T) {
+	t.Helper()
+	e.clock.advance(time.Minute)
+	counts, err := e.st.PurgeTombstones(context.Background(), e.clock.Now())
+	if err != nil || counts.Items == 0 {
+		t.Fatalf("PurgeTombstones = %+v, %v; want a purged item", counts, err)
+	}
+}
+
+// purgeAfterState is the real store, which runs purge once SyncState has answered: a purge
+// committed between the state the token is checked against and the page the sync reads.
+type purgeAfterState struct {
+	*store.Store
+	purge func()
+}
+
+func (p purgeAfterState) SyncState(ctx context.Context) (store.SyncState, error) {
+	state, err := p.Store.SyncState(ctx)
+	p.purge()
+	return state, err
+}
+
+// TestSyncPurgeHorizon follows openspec/changes/edit-and-delete/specs/offline-sync/spec.md,
+// requirement « A token older than a purged tombstone is refused with 410 » (design D8). The
+// horizon is read in the snapshot of the page (review of slice 1).
+func TestSyncPurgeHorizon(t *testing.T) {
+	t.Run("A token issued before a purged deletion answers 410", func(t *testing.T) {
+		e := newEnv(t)
+		id := e.item(t, "Un")
+		e.item(t, "Deux")
+		_, token := e.syncAll(t, library.SyncRequest{})
+		e.deleteAndPurge(t, id)
+		_, err := e.lib.Sync(context.Background(), e.user, library.SyncRequest{Token: &token})
+		wantErr(t, "token before the purged deletion", err, library.ErrSyncExpired)
+	})
+
+	t.Run("A token issued after the purged deletion is accepted", func(t *testing.T) {
+		e := newEnv(t)
+		id := e.item(t, "Un")
+		e.item(t, "Deux")
+		e.deleteItem(t, id)
+		_, token := e.syncAll(t, library.SyncRequest{})
+		e.purge(t)
+		if _, err := e.lib.Sync(context.Background(), e.user, library.SyncRequest{Token: &token}); err != nil {
+			t.Errorf("token after the purged deletion: Sync = %v, want accepted", err)
+		}
+	})
+
+	t.Run("A cursor issued before a purged deletion answers 410", func(t *testing.T) {
+		e := newEnv(t)
+		id := e.item(t, "Un")
+		e.item(t, "Deux")
+		first := e.sync(t, library.SyncRequest{Limit: ptrTo(1)})
+		if first.NextCursor == nil {
+			t.Fatal("want a next cursor")
+		}
+		e.deleteAndPurge(t, id)
+		_, err := e.lib.Sync(context.Background(), e.user, library.SyncRequest{Cursor: first.NextCursor, Limit: ptrTo(1)})
+		wantErr(t, "cursor before the purged deletion", err, library.ErrSyncExpired)
+	})
+
+	t.Run("a purge committed between the state and the page refuses the token", func(t *testing.T) {
+		e := newEnv(t)
+		id := e.item(t, "Un")
+		e.item(t, "Deux")
+		_, token := e.syncAll(t, library.SyncRequest{})
+		e.deleteItem(t, id)
+		lib := library.NewService(purgeAfterState{Store: e.st, purge: func() { e.purge(t) }}, e.clock.Now)
+		_, err := lib.Sync(context.Background(), e.user, library.SyncRequest{Token: &token})
+		wantErr(t, "token checked before a purge the page sees", err, library.ErrSyncExpired)
 	})
 }

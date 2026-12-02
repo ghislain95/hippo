@@ -22,6 +22,11 @@ const (
 	problemTypeAnalysisBusy     = "urn:hippo:problem:analysis-busy"
 	problemTypeAnalysisDown     = "urn:hippo:problem:analysis-unavailable"
 	problemTypeNotRetryable     = "urn:hippo:problem:not-retryable"
+
+	problemTypeInvalidTag         = "urn:hippo:problem:invalid-tag"
+	problemTypeTooManyTags        = "urn:hippo:problem:too-many-tags"
+	problemTypeUnknownCategory    = "urn:hippo:problem:unknown-category"
+	problemTypeUnknownContentType = "urn:hippo:problem:unknown-content-type"
 )
 
 // newProblem returns a problem document for a typed response of the strict server.

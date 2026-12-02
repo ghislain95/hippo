@@ -295,3 +295,163 @@ func TestRemoveTemps(t *testing.T) {
 		}
 	})
 }
+
+// TestRemove: the removal of the file of a deleted item's asset (edit-and-delete design D6).
+func TestRemove(t *testing.T) {
+	committed := func(t *testing.T, dir *assetfs.Dir, rel string) {
+		t.Helper()
+		up := upload(t, dir, "image")
+		if err := up.Commit(rel); err != nil {
+			t.Fatalf("Commit: %v", err)
+		}
+		up.Keep()
+	}
+
+	t.Run("removes a committed file and leaves the others", func(t *testing.T) {
+		dir, path := openDir(t)
+		committed(t, dir, "u/a.png")
+		committed(t, dir, "u/b.png")
+		if err := dir.Remove("u/a.png"); err != nil {
+			t.Fatalf("Remove: %v", err)
+		}
+		if got := files(t, path); len(got) != 1 || got[0] != "u/b.png" {
+			t.Errorf("files = %v, want only u/b.png", got)
+		}
+	})
+
+	t.Run("a missing file is no error", func(t *testing.T) {
+		dir, _ := openDir(t)
+		for _, rel := range []string{"u/missing.png", "nobody/missing.png"} {
+			if err := dir.Remove(rel); err != nil {
+				t.Errorf("Remove(%q) = %v, want nil", rel, err)
+			}
+		}
+	})
+
+	t.Run("never leaves the directory", func(t *testing.T) {
+		dir, path := openDir(t)
+		outside := filepath.Join(filepath.Dir(path), "outside.png")
+		if err := os.WriteFile(outside, []byte("marker"), 0o600); err != nil {
+			t.Fatalf("write outside file: %v", err)
+		}
+		for _, rel := range []string{"../outside.png", outside} {
+			if err := dir.Remove(rel); err == nil {
+				t.Errorf("Remove(%q) succeeded, want an error", rel)
+			}
+		}
+		if _, err := os.Stat(outside); err != nil {
+			t.Errorf("the file outside is gone: %v", err)
+		}
+	})
+
+	t.Run("a file that cannot be removed is an error that names no file", func(t *testing.T) {
+		dir, path := openDir(t)
+		committed(t, dir, "u/a.png")
+		userDir := filepath.Join(path, "u")
+		if err := os.Chmod(userDir, 0o500); err != nil {
+			t.Fatalf("chmod: %v", err)
+		}
+		t.Cleanup(func() { _ = os.Chmod(userDir, 0o750) })
+		err := dir.Remove("u/a.png")
+		if err == nil {
+			t.Fatal("the file was removed from a read-only folder: the tests must not run as root")
+		}
+		if msg := err.Error(); strings.Contains(msg, "a.png") || strings.Contains(msg, path) {
+			t.Errorf("error %q names a file", msg)
+		}
+		if got := files(t, path); len(got) != 1 {
+			t.Errorf("files = %v, want the file still there", got)
+		}
+	})
+}
+
+// TestAssetFiles follows design D9 of edit-and-delete: the files named as an asset under each
+// user folder, for the start-up removal of orphan files; nothing else.
+func TestAssetFiles(t *testing.T) {
+	const (
+		user  = "01JB8Z6Q4M1X2Y3Z4A5B6C7D8E"
+		other = "01JB8Z6Q4M1X2Y3Z4A5B6C7D8F"
+	)
+	write := func(t *testing.T, root, rel string) {
+		t.Helper()
+		path := filepath.Join(root, filepath.FromSlash(rel))
+		if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte("x"), 0o640); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	t.Run("lists the files named as an asset in every user folder", func(t *testing.T) {
+		dir, root := openDir(t)
+		want := []string{
+			user + "/01JB8Z6Q4M1X2Y3Z4A5B6C7D90.jpg", user + "/01JB8Z6Q4M1X2Y3Z4A5B6C7D91.png",
+			user + "/01JB8Z6Q4M1X2Y3Z4A5B6C7D92.heic", other + "/01JB8Z6Q4M1X2Y3Z4A5B6C7D93.webp",
+		}
+		for _, rel := range want {
+			write(t, root, rel)
+		}
+		got, err := dir.AssetFiles()
+		if err != nil {
+			t.Fatal(err)
+		}
+		sort.Strings(got)
+		sort.Strings(want)
+		if strings.Join(got, ",") != strings.Join(want, ",") {
+			t.Errorf("AssetFiles = %v, want %v", got, want)
+		}
+	})
+
+	t.Run("ignores every other file and folder", func(t *testing.T) {
+		dir, root := openDir(t)
+		for _, rel := range []string{
+			user + "/.DS_Store", user + "/@eaDir/x.jpg", user + "/notes.txt",
+			user + "/@eaDir/01JB8Z6Q4M1X2Y3Z4A5B6C7D90.jpg", // one level only
+			user + "/01JB8Z6Q4M1X2Y3Z4A5B6C7D90.gif",        // not an extension capture writes
+			user + "/01JB8Z6Q4M1X2Y3Z4A5B6C7D9.jpg",         // 25 characters
+			user + "/01jb8z6q4m1x2y3z4a5b6c7d90.jpg",        // lower case
+			user + "/01JB8Z6Q4M1X2Y3Z4A5B6C7DIL.jpg",        // I and L are no ULID letters
+			user + "/01JB8Z6Q4M1X2Y3Z4A5B6C7D90.jpg.tmp",
+			"01JB8Z6Q4M1X2Y3Z4A5B6C7D90.jpg",        // at the top, outside a user folder
+			"@eaDir/01JB8Z6Q4M1X2Y3Z4A5B6C7D90.jpg", // a folder that is no user's
+			".tmp-0123456789abcdef0123456789abcdef", // a temporary upload
+		} {
+			write(t, root, rel)
+		}
+		// A folder named as an asset is no file.
+		if err := os.MkdirAll(filepath.Join(root, user, "01JB8Z6Q4M1X2Y3Z4A5B6C7D95.png"), 0o750); err != nil {
+			t.Fatal(err)
+		}
+		got, err := dir.AssetFiles()
+		if err != nil || len(got) != 0 {
+			t.Errorf("AssetFiles = %v, %v; want nothing", got, err)
+		}
+	})
+
+	t.Run("a symbolic link named as an asset is not listed", func(t *testing.T) {
+		dir, root := openDir(t)
+		target := filepath.Join(t.TempDir(), "outside.jpg")
+		if err := os.WriteFile(target, []byte("x"), 0o640); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.MkdirAll(filepath.Join(root, user), 0o750); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Symlink(target, filepath.Join(root, user, "01JB8Z6Q4M1X2Y3Z4A5B6C7D90.jpg")); err != nil {
+			t.Fatal(err)
+		}
+		got, err := dir.AssetFiles()
+		if err != nil || len(got) != 0 {
+			t.Errorf("AssetFiles = %v, %v; want nothing", got, err)
+		}
+	})
+
+	t.Run("an empty directory lists nothing", func(t *testing.T) {
+		dir, _ := openDir(t)
+		got, err := dir.AssetFiles()
+		if err != nil || got == nil || len(got) != 0 {
+			t.Errorf("AssetFiles = %#v, %v; want an empty list", got, err)
+		}
+	})
+}

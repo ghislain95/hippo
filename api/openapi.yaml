@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Hippo API
-  version: 0.3.0
+  version: 0.4.0
   summary: Personal second brain — capture, nightly analysis, reading.
   description: |
     Contract between the Hippo backend (Go, on the home NAS) and the Expo app and its share
@@ -46,10 +46,14 @@ info:
     | Type (`urn:hippo:problem:…`) | Status | Meaning |
     | --- | --- | --- |
     | `invalid-url` | 400 | The URL of a capture is not a valid `http` or `https` URL (RG-02) |
-    | `empty-note` | 400 | The note of a capture is empty (RG-02) |
+    | `empty-note` | 400 | The text of a note is empty (RG-02), for a capture or an edit |
     | `empty-capture` | 400 | The capture holds neither a URL, a note nor an image (RG-02) |
     | `ambiguous-capture` | 400 | The capture holds a URL and a note, or a note and a capture note (RG-07) |
     | `unsupported-image` | 400 | The image is not JPEG, PNG, HEIC or WebP (RG-02) |
+    | `invalid-tag` | 400 | A tag name holds another character than unaccented lower-case letters, digits and dashes once normalised, or is empty (RG-58) |
+    | `too-many-tags` | 400 | More than 5 distinct tags once normalised (RG-58, RG-60) |
+    | `unknown-category` | 400 | The category is unknown, deleted or another user's (RG-50, RG-90) |
+    | `unknown-content-type` | 400 | The content type is unknown or deleted (RG-57) |
     | `image-too-large` | 413 | The image exceeds 20 MB (RG-02) |
     | `private-item` | 409 | A private item is never sent to the AI nor reanalysed (RG-12, RG-14, RG-33) |
     | `budget-exceeded` | 409 | The monthly AI budget is reached (RG-81) |
@@ -63,7 +67,7 @@ info:
     | `category-not-empty` | 409 | Only an empty category can be deleted (backlog E4-07) |
     | `invalid-merge-target` | 400 | A category, type or tag cannot be merged into itself or into its own subcategory (backlog E4-07) |
     | `type-not-proposed` | 409 | Only a proposed content type can be merged into another one (RG-72) |
-    | `sync-expired` | 410 | The sync token or cursor is no longer valid (older than 30 days, from another database or a restored backup): drop the cache and sync again without a token (ADR-0035) |
+    | `sync-expired` | 410 | The sync token or cursor is no longer valid (older than 30 days, older than a purged tombstone, from another database or a restored backup): drop the cache and sync again without a token (ADR-0035) |
     | `not-implemented` | 501 | Declared in this contract, not implemented yet |
 servers:
   - url: http://127.0.0.1:8080
@@ -119,7 +123,8 @@ paths:
         Creates an item from a link, a note (JSON body) or an image (multipart body) and answers
         at once; extraction and analysis come later (RG-01 to RG-08). A duplicate link (same
         normalised URL, RG-04, RG-05) or a replayed `client_id` (RG-08) returns the existing
-        item with `200`. A JSON body holds exactly one of `url` and `note`; a note capture holds
+        item with `200`. Once that item is deleted (RG-79), the same link or the same
+        `client_id` creates a new item with `201`. A JSON body holds exactly one of `url` and `note`; a note capture holds
         no `user_note` (RG-07). Surrounding whitespace is trimmed from `url`, `note` and
         `user_note`, inner whitespace kept, and a blank `user_note` counts as absent (RG-09).
         Until extraction runs, the title of a link is the host name of its URL; until analysis
@@ -325,19 +330,40 @@ paths:
       operationId: updateItem
       summary: Correct, pin, annotate an item
       description: |
-        Changes the content type, category, tags, pin, annotations, capture note or private
-        flag. A change of content type, category or tags is recorded as a manual correction
-        (RG-60) that no reanalysis overwrites (RG-61).
+        Applies every member of the body in one write, all or nothing: when one member is
+        refused, nothing is applied. An absent member changes nothing; `null` clears
+        `category_id` (back to À trier), `annotations` and `user_note`; `null` for any other
+        member answers `400 about:blank`. A write advances `updated_at` and the modification
+        sequence once; a body that changes nothing writes nothing (RG-77, RG-78).
 
-        Changing the private flag never changes the processing status (RG-14). Unchecking
-        private puts an item without fiche back in the analysis queue: an `extracted` item that
-        is no longer private is selected by the nightly batch again. An analysed item keeps its
-        fiche and is not reanalysed (reanalysis is asked by hand); a `failed` item waits for
-        « Relancer » (RG-35). Checking private keeps the status and the fiche, and keeps the
-        item from the AI (RG-12). Setting the flag to its current value changes nothing.
+        **Corrections** (RG-60): a `content_type`, `category_id` or `tags` set to a value
+        different from the current one adds `content_type`, `category` or `tags` to
+        `user_edited`, once; the current value sent again records nothing (tags compared as a
+        set). No reanalysis overwrites a correction (RG-61). A content type or category may be
+        a proposed one; choosing it does not accept it. Changing the content type keeps the
+        fiche with its own template and queues no reanalysis (RG-63): render by
+        `fiche.template`. An unknown or deleted content type answers `unknown-content-type`; an
+        unknown, deleted or another user's category answers `unknown-category` (RG-90).
 
-        Until the corrections are implemented (E4-03), only `is_private` is applied: a body with
-        any other member answers 501 `not-implemented` and applies nothing.
+        **Tags** replace the item's tags by name: each name is normalised as the AI's tags are
+        (lower case, no accent, spaces and `_` as dashes, 40 characters at most, RG-58),
+        duplicates merged, a name without a live tag of the user creating one. `[]` removes
+        every tag. A name that stays empty or holds another character than unaccented
+        lower-case letters, digits and dashes answers `invalid-tag`; more than 5 distinct names
+        once normalised answer `too-many-tags`.
+
+        **Annotations and note**: `annotations` and `user_note` are trimmed (RG-09), inner
+        whitespace kept; blank clears them. For a `note` item, `user_note` is its text: blank or
+        `null` answers `empty-note` (RG-02). Until the item is first analysed, a new `user_note`
+        recomputes its provisional title as a capture does (RG-26); a link's title never
+        follows its note. Nothing is reanalysed.
+
+        **Privacy**: changing the private flag never changes the processing status (RG-14).
+        Unchecking private puts an item without fiche back in the analysis queue: an
+        `extracted` item that is no longer private is selected by the nightly batch again. An
+        analysed item keeps its fiche and is not reanalysed (reanalysis is asked by hand); a
+        `failed` item waits for « Relancer » (RG-35). Checking private keeps the status and the
+        fiche, cancels a queued reanalysis, and keeps the item from the AI (RG-12).
       tags: [items]
       requestBody:
         required: true
@@ -353,7 +379,8 @@ paths:
               schema:
                 $ref: "#/components/schemas/Item"
         "400":
-          $ref: "#/components/responses/BadRequest"
+          description: "`unknown-content-type`, `unknown-category`, `invalid-tag`, `too-many-tags`, `empty-note`; `about:blank` for a body that breaks this contract (undeclared member, data after the value, wrong type, `{}`, `null` for a member that cannot be cleared, malformed content type key)."
+          $ref: "#/components/responses/Problem"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "404":
@@ -361,11 +388,19 @@ paths:
     delete:
       operationId: deleteItem
       summary: Delete an item
-      description: Deletes the item, its fiche, extracted content and images for good (RG-79); only a tombstone stays for the sync.
+      description: |
+        Deletes the item for good (RG-79): its fiche, extracted content, note, annotations,
+        URL, tags and images; only a tombstone `{id, deleted_at}` stays for the sync, purged
+        after 30 days. Capturing the same link or replaying the same `client_id` afterwards
+        creates a new item. An item in tonight's batch or under an immediate analysis can be
+        deleted; its result is dropped. Deleting an item already deleted and not purged yet
+        answers `204`, so that a delete replayed by the app's offline queue succeeds; an
+        unknown, purged, another user's (RG-90) or malformed `item_id` answers `404`. A `404`
+        replayed from the app's queue drops the entry.
       tags: [items]
       responses:
         "204":
-          description: Deleted.
+          description: Deleted, or already deleted.
         "401":
           $ref: "#/components/responses/Unauthorized"
         "404":
@@ -377,7 +412,14 @@ paths:
     put:
       operationId: updateReadingProgress
       summary: Reading position and status
-      description: Records the reading position and moves the read status by RG-75, or forces read / unread.
+      description: |
+        Records the reading position and moves the read status on the server (RG-75, RG-76).
+        Any position sent moves `to_read` to `in_progress`; a position of 0.95 or more moves
+        the item to `read` and sets `read_at`; a `read` item stays `read` when its position
+        goes back. `read_status` forces `read` (`read_at` kept when already read, else now) or
+        `to_read` (position 0, `read_at` null); a forced status wins over a position sent with
+        it. Values equal to the stored ones write nothing. `in_progress` cannot be forced
+        (`400 about:blank`).
       tags: [items]
       requestBody:
         required: true
@@ -393,7 +435,8 @@ paths:
               schema:
                 $ref: "#/components/schemas/Item"
         "400":
-          $ref: "#/components/responses/BadRequest"
+          description: "`about:blank` for a body that breaks this contract (undeclared member, data after the value, wrong type, `{}`, `null`, a position outside 0 to 1, a forced status other than `read` or `to_read`)."
+          $ref: "#/components/responses/Problem"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "404":
@@ -832,8 +875,9 @@ paths:
         request that issued it, or without any for a full sync.
 
         `410 sync-expired`: a token or cursor whose bound was fixed more than 30 days ago,
-        issued by another database (another database, a restored backup), ahead of the
-        database, or of an unknown format version; the app drops its cache and syncs again
+        below the modification sequence of a tombstone already purged (purge horizon: the app
+        could miss that deletion), issued by another database (another database, a restored
+        backup), ahead of the database, or of an unknown format version; the app drops its cache and syncs again
         without a token (RG-98). `400 about:blank`: `limit` outside 1 to 100, a token or cursor
         that cannot be read, a list cursor, or a cursor sent with another `sync_token` than the
         request that issued it. Neither the token nor the cursor is ever logged.
@@ -859,7 +903,7 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthorized"
         "410":
-          description: "`sync-expired`: the token or cursor is older than 30 days, from another database or a restored backup, ahead of the database, or of an unknown format; drop the cache and sync again without a token."
+          description: "`sync-expired`: the token or cursor is older than 30 days, older than a purged tombstone, from another database or a restored backup, ahead of the database, or of an unknown format; drop the cache and sync again without a token."
           $ref: "#/components/responses/Problem"
 
   /api/export:
@@ -1052,6 +1096,10 @@ components:
       type: string
       description: Where the user is in reading (glossary "Statut de lecture").
       enum: [to_read, in_progress, read]
+    ForcedReadStatus:
+      type: string
+      description: A read status the user forces (RG-75); `in_progress` only comes from a position.
+      enum: [read, to_read]
     ExtractionMode:
       type: string
       description: "`full`: main content extracted; `fallback`: metadata only (RG-23); `none`: image or note."
@@ -1101,7 +1149,7 @@ components:
     ItemSummary:
       type: object
       description: An item as shown in a list (cards of the library and of the review).
-      required: [id, kind, title, url, site_name, status, is_private, content_type, category_id, tag_ids, is_pinned, read_status, read_progress, reading_minutes, content_ok, created_at, updated_at]
+      required: [id, kind, title, url, site_name, status, is_private, content_type, category_id, tag_ids, is_pinned, read_status, read_progress, read_progress_at, reading_minutes, content_ok, created_at, updated_at]
       properties:
         id:
           $ref: "#/components/schemas/Ulid"
@@ -1138,8 +1186,13 @@ components:
           $ref: "#/components/schemas/ReadStatus"
         read_progress:
           type: number
+          format: double
           minimum: 0
           maximum: 1
+        read_progress_at:
+          type: [string, "null"]
+          format: date-time
+          description: Last time the reading position or status was written by PUT /progress; null until then, and again after unread.
         reading_minutes:
           type: [integer, "null"]
           description: Reading time of the original, computed at extraction (RG-25).
@@ -1156,7 +1209,7 @@ components:
     Item:
       type: object
       description: An item with everything shown on its fiche screen and kept in the offline cache. Never carries the extracted content.
-      required: [id, kind, source, title, url, site_name, user_note, is_private, status, extraction_mode, content_truncated, reading_minutes, content_type, category_id, tag_ids, content_ok, content_issue, language, freshness, model, prompt_version, schema_version, user_edited, annotations, is_pinned, read_status, read_progress, attempts, last_error, assets, created_at, updated_at, extracted_at, analyzed_at, read_at]
+      required: [id, kind, source, title, url, site_name, user_note, is_private, status, extraction_mode, content_truncated, reading_minutes, content_type, category_id, tag_ids, content_ok, content_issue, language, freshness, model, prompt_version, schema_version, user_edited, annotations, is_pinned, read_status, read_progress, read_progress_at, attempts, last_error, assets, created_at, updated_at, extracted_at, analyzed_at, read_at]
       properties:
         id:
           $ref: "#/components/schemas/Ulid"
@@ -1237,6 +1290,7 @@ components:
           $ref: "#/components/schemas/ReadStatus"
         read_progress:
           type: number
+          format: double
           minimum: 0
           maximum: 1
         attempts:
@@ -1265,6 +1319,10 @@ components:
         read_at:
           type: [string, "null"]
           format: date-time
+        read_progress_at:
+          type: [string, "null"]
+          format: date-time
+          description: Last time the reading position or status was written by PUT /progress; null until then, and again after unread.
 
     ItemPage:
       type: object
@@ -1349,10 +1407,12 @@ components:
           description: New category; null moves the item to À trier.
         tags:
           type: array
-          description: Replaces the tags of the item; names are normalised (RG-58), new ones are created.
+          description: >-
+            Replaces the tags of the item by name: normalised as the AI's (RG-58), duplicates
+            merged, unknown names created; 0 to 5 distinct tags once normalised, so a longer
+            list whose names merge is accepted. `[]` removes every tag.
           items:
             type: string
-            minLength: 1
         is_pinned:
           type: boolean
         annotations:
@@ -1370,10 +1430,11 @@ components:
       properties:
         read_progress:
           type: number
+          format: double
           minimum: 0
           maximum: 1
         read_status:
-          $ref: "#/components/schemas/ReadStatus"
+          $ref: "#/components/schemas/ForcedReadStatus"
 
     Category:
       type: object

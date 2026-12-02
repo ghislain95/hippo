@@ -587,6 +587,38 @@ func TestExtractionWorker(t *testing.T) {
 		}
 	})
 
+	// edit-and-delete design D7: StartExtractionAttempt answers ErrNotFound for an item deleted
+	// after the pass selected it.
+	t.Run("an item deleted after its selection is skipped without an error", func(t *testing.T) {
+		h := newHarness(t)
+		const first, second = "https://blog.example.com/first", "https://blog.example.com/second"
+		h.web.page(second, "text/html", fixture(t, "article.html"))
+		body := fixture(t, "article.html")
+		var deleted store.Item
+		// Both items are selected by the pass; the second is deleted while the first downloads.
+		h.web.handle(first, func(rw http.ResponseWriter, _ *http.Request) {
+			if _, err := h.store.DeleteItem(context.Background(), h.owner, deleted.ID); err != nil {
+				t.Errorf("DeleteItem: %v", err)
+			}
+			rw.Header().Set("Content-Type", "text/html")
+			_, _ = rw.Write(body)
+		})
+		kept := h.captureLink(first, false)
+		deleted = h.captureLink(second, false)
+		h.start()
+		assertExtracted(t, h.item(h.owner, kept.ID), "full")
+		if got := h.web.requestsTo(second); got != 0 {
+			t.Errorf("the deleted item's page was requested %d times, want never", got)
+		}
+		logs := h.logs.String()
+		if strings.Contains(logs, `"level":"ERROR"`) {
+			t.Errorf("logs hold an error:\n%s", logs)
+		}
+		if !strings.Contains(logs, `"level":"DEBUG","msg":"extraction skipped: item deleted","item_id":"`+deleted.ID+`"`) {
+			t.Errorf("logs lack the skipped item at debug:\n%s", logs)
+		}
+	})
+
 	t.Run("Items left queued are extracted at start-up", func(t *testing.T) {
 		h := newHarness(t)
 		const link = "https://blog.example.com/left"

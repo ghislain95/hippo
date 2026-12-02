@@ -234,6 +234,18 @@ func withVersion(t *testing.T, value, version string) string {
 	return value[:1] + version + "." + rest
 }
 
+// purgeTombstones purges every tombstone deleted before the clock's present, as the purge does
+// 30 days later: the cutoff is a minute ahead, so that the token under test stays younger than
+// its 30 days and only the purge horizon can refuse it.
+func (f fixture) purgeTombstones(t *testing.T) {
+	t.Helper()
+	f.clock.Advance(time.Minute)
+	counts, err := f.store.PurgeTombstones(context.Background(), f.clock.Now())
+	if err != nil || counts.Items == 0 {
+		t.Fatalf("PurgeTombstones = %+v, %v; want a purged item", counts, err)
+	}
+}
+
 // stop stops the service of f: its server and its store closed, the database at rest.
 func (f fixture) stop(t *testing.T) {
 	t.Helper()
@@ -775,6 +787,36 @@ func TestSyncChanges(t *testing.T) {
 			_, token := f.fullSync(t)
 			f = f.restart(t)
 			f.syncOK(t, testToken, params("sync_token", token))
+		})
+	})
+
+	t.Run("A token older than a purged tombstone is refused with 410", func(t *testing.T) {
+		t.Run("A token issued before a purged deletion answers 410", func(t *testing.T) {
+			f := newFixture(t)
+			id := f.syncLink(t, testToken, false)
+			_, token := f.fullSync(t)
+			f.deleted(t, id)
+			f.purgeTombstones(t)
+			wantExpired(t, f.sync(t, testToken, params("sync_token", token)))
+		})
+
+		t.Run("A token issued after the purged deletion is accepted", func(t *testing.T) {
+			f := newFixture(t)
+			id := f.syncLink(t, testToken, false)
+			f.deleted(t, id)
+			_, token := f.fullSync(t)
+			f.purgeTombstones(t)
+			f.syncOK(t, testToken, params("sync_token", token))
+		})
+
+		t.Run("A cursor issued before a purged deletion answers 410", func(t *testing.T) {
+			f := newFixture(t)
+			id := f.syncLink(t, testToken, false)
+			f.syncLink(t, testToken, false)
+			p := f.syncOK(t, testToken, "limit=1")
+			f.deleted(t, id)
+			f.purgeTombstones(t)
+			wantExpired(t, f.sync(t, testToken, params("limit", "1", "cursor", *p.NextCursor)))
 		})
 	})
 

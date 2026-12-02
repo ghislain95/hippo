@@ -234,3 +234,118 @@ func TestReadRoutesLogNothing(t *testing.T) {
 		t.Errorf("%d log lines without a handler failed line: the test would prove nothing", lines)
 	}
 }
+
+// The isolation of the users across the three write routes of edit-and-delete (RG-90, design
+// D13): PATCH /api/items/{item_id}, PUT /api/items/{item_id}/progress and
+// DELETE /api/items/{item_id}.
+
+// writeRequests are the writes sent on another user's item; each must answer 404.
+var writeRequests = []struct{ method, suffix, body string }{
+	{http.MethodPatch, "", `{"is_pinned": true, "annotations": "intrus"}`},
+	{http.MethodPut, "/progress", `{"read_status": "read"}`},
+	{http.MethodDelete, "", ""},
+}
+
+// stateOf is what a write would change of the items of r, deleted ones included: the change_seq
+// of each row, read by SQL.
+func (f fixture) stateOf(t *testing.T, r *reader) map[string]int64 {
+	t.Helper()
+	state := map[string]int64{}
+	for _, id := range []string{r.public, r.private, r.tagged} {
+		state[id] = f.storedItem(t, r.userID, id).ChangeSeq
+	}
+	state[r.deleted] = storetest.TombstoneOf(t, f.dbPath, r.userID, r.deleted).ChangeSeq
+	return state
+}
+
+func TestWriteRoutesIsolateUsers(t *testing.T) {
+	f := newFixture(t)
+	owner := f.readerOf(t, testToken, f.userID, "Pomme")
+	other := f.readerOf(t, otherToken, f.otherID, "Poire")
+
+	for _, c := range []struct{ viewer, other *reader }{{owner, other}, {other, owner}} {
+		t.Run("as "+c.viewer.marker, func(t *testing.T) {
+			before := f.stateOf(t, c.other)
+			own := f.stateOf(t, c.viewer)
+			foreign := append([]string{c.other.marker, c.other.tagName}, c.other.titles...)
+			for _, id := range []string{c.other.public, c.other.private, c.other.deleted, c.other.tagged} {
+				for _, w := range writeRequests {
+					contentType := ""
+					if w.body != "" {
+						contentType = "application/json"
+					}
+					resp := f.do(t, w.method, "/api/items/"+id+w.suffix, c.viewer.token, contentType, w.body)
+					raw, err := io.ReadAll(resp.Body)
+					if err != nil {
+						t.Fatal(err)
+					}
+					if resp.StatusCode != http.StatusNotFound {
+						t.Fatalf("%s %s of the other's item: status %d, want 404; %s", w.method, w.suffix, resp.StatusCode, raw)
+					}
+					text := answered(t, raw)
+					for _, value := range foreign {
+						if strings.Contains(text, value) {
+							t.Errorf("%s %s answers %q of the other user: %s", w.method, w.suffix, value, raw)
+						}
+					}
+				}
+			}
+			// The other's category on the user's own item is refused, as an unknown one.
+			assertProblemType(t, f.patchItem(t, c.viewer.token, c.viewer.public, `{"category_id": `+idKey(c.other.categoryID)+`}`),
+				http.StatusBadRequest, "urn:hippo:problem:unknown-category")
+			for what, state := range map[string][2]map[string]int64{
+				"the other's items": {before, f.stateOf(t, c.other)},
+				"the own items":     {own, f.stateOf(t, c.viewer)},
+			} {
+				for id, seq := range state[0] {
+					if state[1][id] != seq {
+						t.Errorf("%s: %s moved from seq %d to %d", what, id, seq, state[1][id])
+					}
+				}
+			}
+			capturedItem(t, f.get(t, "/api/items/"+c.other.public, c.other.token), http.StatusOK)
+		})
+	}
+}
+
+func TestWriteRoutesLogNothing(t *testing.T) {
+	f := newFixture(t)
+	owner := f.readerOf(t, testToken, f.userID, "Pomme")
+	other := f.readerOf(t, otherToken, f.otherID, "Poire")
+	// The positions sent are not checked here: a duration of a request line could hold their
+	// digits. editing's own tests check that the update reading line holds none.
+	values := []string{"zanzibar-annotation", "zanzibar-note", "zanzibar-tag", "intrus"}
+	f.patchOK(t, owner.public, `{"annotations": "zanzibar-annotation", "user_note": "zanzibar-note", "tags": ["zanzibar-tag"]}`)
+	f.progressOK(t, owner.public, `{"read_progress": 0.4321}`)
+	f.progressOK(t, owner.tagged, `{"read_status": "read", "read_progress": 0.9876}`)
+	// Refusals log nothing of the request either.
+	wantBadRequest(t, f.putProgress(t, testToken, owner.public, `{"read_progress": 0.4321, "zanzibar-note": 1}`))
+	assertProblemType(t, f.patchItem(t, testToken, owner.public, `{"tags": ["zanzibar-tag+"]}`), http.StatusBadRequest,
+		"urn:hippo:problem:invalid-tag")
+	for _, w := range writeRequests {
+		contentType := ""
+		if w.body != "" {
+			contentType = "application/json"
+		}
+		assertProblem(t, f.do(t, w.method, "/api/items/"+other.public+w.suffix, testToken, contentType, w.body), http.StatusNotFound)
+	}
+	f.deleted(t, owner.public)
+	f.deleted(t, owner.tagged)
+
+	logs := f.logs.String()
+	values = append(append(values, owner.titles...), owner.tagName, other.tagName)
+	values = append(values, other.titles...)
+	for _, value := range values {
+		if strings.Contains(logs, value) {
+			t.Errorf("the logs hold %q", value)
+		}
+	}
+	for _, route := range []string{"PATCH /api/items/{item_id}", "PUT /api/items/{item_id}/progress", "DELETE /api/items/{item_id}"} {
+		if !strings.Contains(logs, `"route":"`+route+`"`) {
+			t.Errorf("no request line of %s: the test would prove nothing\n%s", route, logs)
+		}
+	}
+	if !strings.Contains(logs, `"msg":"delete item"`) {
+		t.Errorf("no delete item line:\n%s", logs)
+	}
+}

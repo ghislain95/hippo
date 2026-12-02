@@ -62,6 +62,19 @@ linters:
               desc: a domain knows nothing of HTTP; httpapi translates its errors
             - pkg: github.com/ghislain95/hippo/backend/internal/httpapi
               desc: the library sits below the transport and never sees the generated API code
+        editing-knows-no-http:
+          # The edits, reading progress and deletion of an item know neither HTTP nor the image
+          # files: httpapi decodes, calls editing and maps its errors; editing removes files
+          # through the AssetRemover it declares (edit-and-delete design D1).
+          files:
+            - "**/internal/editing/**"
+          deny:
+            - pkg: net/http
+              desc: a domain knows nothing of HTTP; httpapi translates its errors
+            - pkg: github.com/ghislain95/hippo/backend/internal/httpapi
+              desc: editing sits below the transport and never sees the generated API code
+            - pkg: github.com/ghislain95/hippo/backend/internal/assetfs
+              desc: editing declares the AssetRemover it needs; httpapi wires *assetfs.Dir
         capture-knows-no-file-store:
           files:
             - "**/internal/capture/**"

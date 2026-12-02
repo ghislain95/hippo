@@ -32,6 +32,8 @@ func strictBody(pattern string) (any, bool) {
 		return &CaptureRequest{}, true
 	case updateItemPattern:
 		return &ItemPatch{}, true
+	case updateReadingProgressPattern:
+		return &ReadingProgress{}, true
 	default:
 		return nil, false
 	}
@@ -45,6 +47,8 @@ func nonNullMembers(pattern string) []string {
 	switch pattern {
 	case updateItemPattern:
 		return []string{"content_type", "tags", "is_pinned", "is_private"}
+	case updateReadingProgressPattern:
+		return []string{"read_progress", "read_status"}
 	default:
 		return nil
 	}
@@ -169,6 +173,8 @@ const (
 	createItemPattern = "POST /api/items"
 	getAssetPattern   = "GET /api/assets/{asset_id}"
 	updateItemPattern = "PATCH /api/items/{item_id}"
+	// updateReadingProgressPattern is PUT /progress (edit-and-delete, E4-04).
+	updateReadingProgressPattern = "PUT /api/items/{item_id}/progress"
 	// analyzeItemPattern waits for a direct call to the AI service: up to a few minutes.
 	analyzeItemPattern = "POST /api/items/{item_id}/analyze"
 )

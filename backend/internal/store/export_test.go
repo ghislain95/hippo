@@ -610,3 +610,93 @@ func MigrateFirstForTest(t testing.TB, path string, n int) (applied []int64, err
 func StampEpochForTest(ctx context.Context, path string) error {
 	return stampEpoch(ctx, path)
 }
+
+// TombstoneColumnsForTest reads, for an item of a user deleted or not, every column the deletion
+// clears or keeps, by name; a NULL is nil (tests of DeleteItem only).
+func TombstoneColumnsForTest(t testing.TB, s *Store, userID, itemID string) map[string]any {
+	t.Helper()
+	columns := []string{
+		"title", "search_text", "user_edited", "url", "normalized_url", "site_name", "user_note", "content_text",
+		"fiche_json", "content_ok", "content_issue", "language", "freshness", "annotations", "reading_minutes", "type_id",
+		"category_id", "model", "prompt_version", "schema_version", "envelope_version", "last_error", "read_progress_at",
+		"is_pinned", "kind", "source", "status", "batch_id", "is_private", "created_at", "attempts", "deleted_at",
+		"updated_at", "change_seq",
+	}
+	values := make([]any, len(columns))
+	dest := make([]any, len(columns))
+	for i := range values {
+		dest[i] = &values[i]
+	}
+	query := `SELECT `
+	for i, column := range columns {
+		if i > 0 {
+			query += ", "
+		}
+		query += column
+	}
+	if err := s.db.QueryRowContext(t.Context(), query+` FROM items WHERE user_id = ? AND id = ?`, userID, itemID).Scan(dest...); err != nil {
+		t.Fatalf("read tombstone columns: %v", err)
+	}
+	row := make(map[string]any, len(columns))
+	for i, column := range columns {
+		row[column] = values[i]
+	}
+	return row
+}
+
+// SearchIndexRowsForTest counts the rows of the search index of an item (tests only).
+func SearchIndexRowsForTest(t testing.TB, s *Store, itemID string) int {
+	t.Helper()
+	var count int
+	if err := s.db.QueryRowContext(t.Context(),
+		`SELECT COUNT(*) FROM items_fts WHERE rowid IN (SELECT fts_rowid FROM items_fts_rowids WHERE item_id = ?)`,
+		itemID).Scan(&count); err != nil {
+		t.Fatalf("count search index rows: %v", err)
+	}
+	return count
+}
+
+// CaptureIDCountForTest counts the client ids recorded for an item of a user (tests only).
+func CaptureIDCountForTest(t testing.TB, s *Store, userID, itemID string) int {
+	t.Helper()
+	var count int
+	if err := s.db.QueryRowContext(t.Context(),
+		`SELECT COUNT(*) FROM capture_ids WHERE user_id = ? AND item_id = ?`, userID, itemID).Scan(&count); err != nil {
+		t.Fatalf("count capture ids: %v", err)
+	}
+	return count
+}
+
+// RowExistsForTest tells whether table holds the row of value, live or deleted, any user's
+// (tests of PurgeTombstones): an item or its search map row by item id, a category or a tag by
+// id, a content type by key.
+func RowExistsForTest(t testing.TB, s *Store, table string, value any) bool {
+	t.Helper()
+	queries := map[string]string{
+		"items":            `SELECT COUNT(*) FROM items WHERE id = ?`,
+		"items_fts_rowids": `SELECT COUNT(*) FROM items_fts_rowids WHERE item_id = ?`,
+		"categories":       `SELECT COUNT(*) FROM categories WHERE id = ?`,
+		"tags":             `SELECT COUNT(*) FROM tags WHERE id = ?`,
+		"content_types":    `SELECT COUNT(*) FROM content_types WHERE key = ?`,
+	}
+	query, ok := queries[table]
+	if !ok {
+		t.Fatalf("no row lookup for table %s", table)
+	}
+	var count int
+	if err := s.db.QueryRowContext(t.Context(), query, value).Scan(&count); err != nil {
+		t.Fatalf("look for a row of %s: %v", table, err)
+	}
+	return count > 0
+}
+
+// SearchSegmentsForTest counts the segments of the search index: one after the FTS5 optimize
+// command, more after writes in separate transactions (tests of PurgeTombstones).
+func SearchSegmentsForTest(t testing.TB, s *Store) int {
+	t.Helper()
+	var count int
+	if err := s.db.QueryRowContext(t.Context(), `SELECT COUNT(DISTINCT segid) FROM items_fts_idx`).Scan(&count); err != nil {
+		t.Fatalf("count search index segments: %v", err)
+	}
+	return count
+}

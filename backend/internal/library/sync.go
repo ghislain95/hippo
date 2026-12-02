@@ -16,8 +16,9 @@ import (
 var ErrBadToken = errors.New("sync token is not readable")
 
 // ErrSyncExpired is a sync token or cursor that no longer matches the database: older than the
-// retention, of another database epoch, ahead of the database, or of an unknown format version
-// (→ 410 sync-expired; the app drops its cache and syncs everything, RG-98).
+// retention, below the purge horizon, of another database epoch, ahead of the database, or of
+// an unknown format version (→ 410 sync-expired; the app drops its cache and syncs everything,
+// RG-98).
 var ErrSyncExpired = errors.New("sync token or cursor expired")
 
 // DefaultCategoryColor is the display colour of a category when neither it nor its root has a
@@ -88,8 +89,10 @@ type syncCursor struct {
 // Checks, in order: limit (*ValidationError); token and cursor readable (ErrBadToken,
 // ErrBadCursor) and of a known version (ErrSyncExpired); the cursor consistent with the token
 // (ErrBadCursor); then each against the database: same epoch, bound not ahead of the sequence,
-// bound fixed at most 30 days ago (ErrSyncExpired). A bound dated in the future is accepted: a
-// clock set back must not lock the app out. No error quotes the token or the cursor.
+// bound fixed at most 30 days ago (ErrSyncExpired); then, once the page is read, bound not below
+// the purge horizon of the page's own snapshot (ErrSyncExpired), so that a purge committed
+// between the two reads cannot let a token miss a tombstone. A bound dated in the future is
+// accepted: a clock set back must not lock the app out. No error quotes the token or the cursor.
 func (s *Service) Sync(ctx context.Context, userID string, req SyncRequest) (SyncResult, error) {
 	limit, err := pageLimit(req.Limit)
 	if err != nil {
@@ -146,6 +149,11 @@ func (s *Service) Sync(ctx context.Context, userID string, req SyncRequest) (Syn
 	if err != nil {
 		return SyncResult{}, fmt.Errorf("sync: %w", err)
 	}
+	for _, t := range []*syncToken{token, cursorToken(cursor)} {
+		if t != nil && !t.seenPurged(page.PurgedThrough) {
+			return SyncResult{}, ErrSyncExpired
+		}
+	}
 
 	res := SyncResult{
 		Items: page.Items, ContentTypes: page.ContentTypes, Tags: page.Tags, Tombstones: page.Tombstones,
@@ -181,6 +189,13 @@ func cursorToken(c *syncCursor) *syncToken {
 // valid tells whether t still matches the database (read-api design D13, checks 3 to 5).
 func (t syncToken) valid(state store.SyncState, now time.Time) bool {
 	return t.epoch == state.Epoch && t.bound <= state.Sequence && now.Sub(t.boundAt) <= syncRetention
+}
+
+// seenPurged tells whether t's bound is at or above the purge horizon purgedThrough
+// (edit-and-delete design D8): such a bound saw every purged row, live or deleted, so no margin
+// on dates is needed; one below it may have missed a tombstone purged since.
+func (t syncToken) seenPurged(purgedThrough int64) bool {
+	return t.bound >= purgedThrough
 }
 
 // displayColor is the colour of c, else its root's, else the default (RG-59).
