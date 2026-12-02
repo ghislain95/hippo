@@ -283,6 +283,11 @@ func (w *Worker) extract(ctx context.Context, userID string, item store.QueuedIt
 		if ctx.Err() != nil {
 			return stepStop
 		}
+		if errors.Is(err, store.ErrNotFound) {
+			// Deleted since the pass selected it (edit-and-delete design D7): nothing to do.
+			w.logger.DebugContext(ctx, "extraction skipped: item deleted", slog.String("item_id", item.ID))
+			return stepNext
+		}
 		w.logStoreError(ctx, "start extraction attempt", item.ID, err)
 		return stepNext
 	}

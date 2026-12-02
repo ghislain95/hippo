@@ -16,6 +16,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 )
 
@@ -28,6 +29,15 @@ const (
 // tempPrefix starts the name of every temporary file, at the top of the assets directory only.
 // Start-up removes the files left by a crash (RemoveTemps), and backups skip them.
 const tempPrefix = ".tmp-"
+
+// The names of the asset files: a user folder named by the user's ULID, holding files named
+// <asset ULID>.<extension> with an extension capture writes (internal/capture, detectImage).
+// The orphan scan lists these names only; any other file or folder (.DS_Store, @eaDir, a file
+// copied by hand) is never touched.
+var (
+	userFolderName = regexp.MustCompile(`^[0-9A-HJKMNP-TV-Z]{26}$`)
+	assetFileName  = regexp.MustCompile(`^[0-9A-HJKMNP-TV-Z]{26}\.(jpg|png|heic|webp)$`)
+)
 
 // Dir is the assets directory.
 type Dir struct {
@@ -68,16 +78,9 @@ func (d *Dir) CheckWritable() error {
 // upload, and returns how many it removed. Committed files are never touched: a file without
 // row after a crash is harmless.
 func (d *Dir) RemoveTemps() (int, error) {
-	top, err := d.root.Open(".")
+	entries, err := d.readDir(".")
 	if err != nil {
-		return 0, fmt.Errorf("list assets directory: %w", err)
-	}
-	entries, err := top.ReadDir(-1)
-	if closeErr := top.Close(); err == nil && closeErr != nil {
-		err = closeErr
-	}
-	if err != nil {
-		return 0, fmt.Errorf("list assets directory: %w", err)
+		return 0, err
 	}
 	removed := 0
 	for _, entry := range entries {
@@ -92,6 +95,51 @@ func (d *Dir) RemoveTemps() (int, error) {
 	return removed, nil
 }
 
+// AssetFiles lists the committed asset files of the directory, as paths relative to it,
+// slash-separated (<user_id>/<asset_id>.<ext>), for the start-up removal of the files no asset
+// references (edit-and-delete design D9). It reads one level under each folder named as a
+// user, and lists the regular files named as an asset only: a symbolic link, a folder, a
+// temporary upload or any other name is left out.
+func (d *Dir) AssetFiles() ([]string, error) {
+	users, err := d.readDir(".")
+	if err != nil {
+		return nil, err
+	}
+	found := []string{}
+	for _, user := range users {
+		if !user.IsDir() || !userFolderName.MatchString(user.Name()) {
+			continue
+		}
+		entries, err := d.readDir(user.Name())
+		if err != nil {
+			return nil, err
+		}
+		for _, entry := range entries {
+			if entry.Type().IsRegular() && assetFileName.MatchString(entry.Name()) {
+				found = append(found, user.Name()+"/"+entry.Name())
+			}
+		}
+	}
+	return found, nil
+}
+
+// readDir lists the entries of the folder name, relative to the directory, without following a
+// symbolic link out of it.
+func (d *Dir) readDir(name string) ([]fs.DirEntry, error) {
+	dir, err := d.root.Open(name)
+	if err != nil {
+		return nil, fmt.Errorf("list assets directory: %w", pathless(err))
+	}
+	entries, err := dir.ReadDir(-1)
+	if closeErr := dir.Close(); err == nil && closeErr != nil {
+		err = closeErr
+	}
+	if err != nil {
+		return nil, fmt.Errorf("list assets directory: %w", pathless(err))
+	}
+	return entries, nil
+}
+
 // Open opens the committed file rel, relative to the directory, for reading. It never follows a
 // path out of the directory, symbolic links included.
 func (d *Dir) Open(rel string) (*os.File, error) {
@@ -100,6 +148,21 @@ func (d *Dir) Open(rel string) (*os.File, error) {
 		return nil, fmt.Errorf("open asset file: %w", pathless(err))
 	}
 	return file, nil
+}
+
+// Remove removes the committed file rel, relative to the directory, slash-separated: the file of
+// an asset whose row was deleted with its item (edit-and-delete design D6). A missing file is no
+// error. It never removes a path out of the directory. A file it cannot remove is left to the
+// start-up removal of orphan files.
+func (d *Dir) Remove(rel string) error {
+	target := filepath.FromSlash(rel)
+	if !filepath.IsLocal(target) {
+		return errors.New("remove asset file: invalid asset path")
+	}
+	if err := d.root.Remove(target); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return fmt.Errorf("remove asset file: %w", pathless(err))
+	}
+	return nil
 }
 
 // CreateTemp creates an empty temporary file in the directory, for one upload.

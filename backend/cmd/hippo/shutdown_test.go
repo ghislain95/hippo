@@ -30,7 +30,7 @@ func TestShutdownDuringImmediateAnalysis(t *testing.T) {
 		pass, stop := e.startPass(t)
 		const token = "test-token-of-the-shutdown-test-0123"
 		server := newServer("127.0.0.1:0", httpapi.NewServer(httpapi.Options{
-			Store: e.st, Auth: auth.NewSingleUser(e.userID, auth.HashToken(token)), Items: e.st, Analyses: pass,
+			Store: e.st, Auth: auth.NewSingleUser(e.userID, auth.HashToken(token)), Analyses: pass,
 			Logger: e.opts.Logger, Version: "test",
 		}), pass)
 		listener, err := (&net.ListenConfig{}).Listen(context.Background(), "tcp", server.Addr)

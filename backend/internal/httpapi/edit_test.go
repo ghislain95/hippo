@@ -48,8 +48,10 @@ func (f fixture) storedItem(t *testing.T, userID, id string) store.Item {
 // analysedAt is the analysis date of the items analysed by SQL in these tests.
 var analysedAt = time.Date(2026, 10, 28, 2, 0, 0, 0, time.UTC)
 
-// TestItemEditing follows openspec/changes/mark-private/specs/item-editing/spec.md: one subtest
-// per scenario, named after it, grouped by requirement. Statuses no code writes yet (analyzed,
+// TestItemEditing follows openspec/changes/mark-private/specs/item-editing/spec.md and the
+// MODIFIED requirement of openspec/changes/edit-and-delete/specs/item-editing/spec.md (the
+// ADDED ones are in edit_corrections_test.go): one subtest per scenario, named after it, grouped
+// by requirement. Statuses no code writes yet (analyzed,
 // failed) are set by SQL on the test database (storetest.SetAnalysisState).
 func TestItemEditing(t *testing.T) {
 	t.Run("The privacy flag of an item can be changed", func(t *testing.T) {
@@ -220,22 +222,28 @@ func TestItemEditing(t *testing.T) {
 		})
 
 		// The members the contract does not declare nullable: encoding/json alone would take
-		// their null for an absent member and apply is_private.
-		t.Run("null for a member that is not nullable", func(t *testing.T) {
+		// their null for an absent member.
+		t.Run("Null for a member that cannot be cleared", func(t *testing.T) {
 			f := newFixture(t)
 			id := f.newLink(t, testToken, false)
 			before := f.storedItem(t, f.userID, id)
 			for _, body := range []string{
+				`{"is_pinned": null}`,
+				`{"content_type": null}`,
+				`{"tags": null}`,
 				`{"is_private": true, "is_pinned": null}`,
-				`{"is_private": true, "tags": null}`,
-				`{"is_private": true, "content_type": null}`,
 				`{"is_private": true, "content_type": null, "category_id": null}`,
 			} {
-				resp := f.patchItem(t, testToken, id, body)
-				if resp.StatusCode != http.StatusBadRequest {
-					t.Errorf("%s: status = %d, want 400", body, resp.StatusCode)
-				}
+				assertProblemType(t, f.patchItem(t, testToken, id, body), http.StatusBadRequest, blankType)
 			}
+			f.assertUnchanged(t, id, before)
+		})
+
+		t.Run("A malformed content type key", func(t *testing.T) {
+			f := newFixture(t)
+			id := f.newLink(t, testToken, false)
+			before := f.storedItem(t, f.userID, id)
+			assertProblemType(t, f.patchItem(t, testToken, id, `{"content_type": "Not A Key"}`), http.StatusBadRequest, blankType)
 			f.assertUnchanged(t, id, before)
 		})
 
@@ -257,46 +265,6 @@ func TestItemEditing(t *testing.T) {
 			id := f.newLink(t, testToken, false)
 			before := f.storedItem(t, f.userID, id)
 			assertProblemType(t, f.patchItem(t, testToken, id, `{"is_private": true} {"is_private": false}`), http.StatusBadRequest, blankType)
-			f.assertUnchanged(t, id, before)
-		})
-	})
-
-	t.Run("Members other than the privacy flag answer 501 until implemented", func(t *testing.T) {
-		t.Run("Pin not implemented yet", func(t *testing.T) {
-			f := newFixture(t)
-			id := f.newLink(t, testToken, false)
-			assertProblemType(t, f.patchItem(t, testToken, id, `{"is_pinned": true}`), http.StatusNotImplemented, notImplementedType)
-		})
-
-		t.Run("A mixed request applies nothing", func(t *testing.T) {
-			f := newFixture(t)
-			id := f.newLink(t, testToken, false)
-			before := f.storedItem(t, f.userID, id)
-			f.clock.Advance(time.Minute)
-			assertProblemType(t, f.patchItem(t, testToken, id, `{"is_private": true, "tags": ["travel"]}`), http.StatusNotImplemented, notImplementedType)
-			f.assertUnchanged(t, id, before)
-		})
-
-		t.Run("every other member answers 501, null included", func(t *testing.T) {
-			f := newFixture(t)
-			id := f.newLink(t, testToken, false)
-			before := f.storedItem(t, f.userID, id)
-			for _, body := range []string{
-				`{"is_private": true, "content_type": "recipe"}`,
-				`{"is_private": true, "category_id": 1}`,
-				`{"is_private": true, "category_id": null}`,
-				`{"is_private": true, "tags": []}`,
-				`{"is_private": true, "is_pinned": false}`,
-				`{"is_private": true, "annotations": "x"}`,
-				`{"is_private": true, "annotations": null}`,
-				`{"is_private": true, "user_note": "x"}`,
-				`{"is_private": true, "user_note": null}`,
-			} {
-				resp := f.patchItem(t, testToken, id, body)
-				if resp.StatusCode != http.StatusNotImplemented {
-					t.Errorf("%s: status = %d, want 501", body, resp.StatusCode)
-				}
-			}
 			f.assertUnchanged(t, id, before)
 		})
 	})

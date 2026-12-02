@@ -22,6 +22,7 @@ import (
 
 	"github.com/ghislain95/hippo/backend/internal/capture"
 	"github.com/ghislain95/hippo/backend/internal/capture/imagetest"
+	"github.com/ghislain95/hippo/backend/internal/config"
 	"github.com/ghislain95/hippo/backend/internal/schedule"
 	"github.com/ghislain95/hippo/backend/internal/schedule/scheduletest"
 	"github.com/ghislain95/hippo/backend/internal/store"
@@ -48,9 +49,16 @@ func serviceEnv(t *testing.T) map[string]string {
 // waits for its end.
 func startService(t *testing.T, env map[string]string) (stop func()) {
 	t.Helper()
+	stop, _ = startServiceWithLogs(t, env)
+	return stop
+}
+
+// startServiceWithLogs is startService, and returns the logs of the service too.
+func startServiceWithLogs(t *testing.T, env map[string]string) (stop func(), logs *syncBuffer) {
+	t.Helper()
 	getenv := func(name string) string { return env[name] }
 	ctx, cancel := context.WithCancel(context.Background())
-	logs := &syncBuffer{}
+	logs = &syncBuffer{}
 	done := make(chan error, 1)
 	go func() { done <- run(ctx, nil, getenv, logs) }()
 	deadline := time.Now().Add(5 * time.Second)
@@ -74,7 +82,7 @@ func startService(t *testing.T, env map[string]string) (stop func()) {
 		}
 	}
 	t.Cleanup(stop)
-	return stop
+	return stop, logs
 }
 
 // backupCommandProcess runs `hippo backup` as the test binary with env, as `docker compose
@@ -407,6 +415,56 @@ func TestNightlyBackup(t *testing.T) {
 		e.clock.Wait(t)
 		if names := backupNames(t, e.backupDir); len(names) != 1 || names[0] != "2026-11-14T030000+0100" {
 			t.Errorf("backups %v, want the next night's", names)
+		}
+	})
+}
+
+// TestNightlyPurge follows the requirement « Tombstones are purged after 30 days » of
+// openspec/changes/edit-and-delete/specs/item-deletion/spec.md for the nightly backup, with the
+// options run builds (nightlyBackupOptions). It starts no service: newNightlyEnv sets
+// time.Local, which the goroutines of a stopped server may still read.
+func TestNightlyPurge(t *testing.T) {
+	// nightlyPurgeEnv is the nightly backup of run on the database of a new nightlyEnv, with an
+	// item of the owner deleted 31 days before now.
+	nightlyPurgeEnv := func(t *testing.T, refusePurge bool) (e *nightlyEnv, userID, itemID string) {
+		t.Helper()
+		now := time.Date(2026, 11, 13, 0, 0, 0, 0, time.UTC)
+		e = newNightlyEnv(t, now)
+		userID, itemID = deletedAgo(t, e.opts.Database, 31*day, now)
+		if refusePurge {
+			storetest.RefuseItemPurge(t, e.opts.Database)
+		}
+		st := storetest.OpenAt(t, e.opts.Database, time.Now)
+		cfg := config.Config{DataDir: filepath.Dir(e.opts.Database), BackupDir: e.backupDir, BackupSchedule: e.opts.Schedule}
+		e.opts = nightlyBackupOptions(cfg, st, e.opts.Location, e.clock, e.opts.Logger)
+		e.start(t)
+		e.clock.Set(e.clock.Wait(t))
+		e.clock.Wait(t) // the backup has run and the schedule waits for the next night
+		return e, userID, itemID
+	}
+
+	t.Run("The purge runs before the nightly backup", func(t *testing.T) {
+		e, userID, itemID := nightlyPurgeEnv(t, false)
+		names := backupNames(t, e.backupDir)
+		if len(names) != 1 || !complete(t, e.backupDir, names[0]) {
+			t.Fatalf("backups %v, want one complete", names)
+		}
+		if storetest.HasItem(t, filepath.Join(e.backupDir, names[0], "hippo.db"), userID, itemID) {
+			t.Error("the backup copy still holds the item deleted 31 days ago")
+		}
+	})
+
+	t.Run("A failed purge does not stop the backup", func(t *testing.T) {
+		e, userID, itemID := nightlyPurgeEnv(t, true)
+		if entry := logEntry(t, e.logs.String(), "purge tombstones"); entry["level"] != "ERROR" || entry["error"] == nil {
+			t.Errorf("purge log line %v, want the failure at error level", entry)
+		}
+		names := backupNames(t, e.backupDir)
+		if len(names) != 1 || !complete(t, e.backupDir, names[0]) {
+			t.Fatalf("backups %v, want one complete", names)
+		}
+		if !storetest.HasItem(t, filepath.Join(e.backupDir, names[0], "hippo.db"), userID, itemID) {
+			t.Error("the backup copy lost the tombstone the failed purge left")
 		}
 	})
 }

@@ -6,41 +6,32 @@ import (
 	"fmt"
 	"net/http"
 
+	"github.com/oapi-codegen/nullable"
+
 	"github.com/ghislain95/hippo/backend/internal/auth"
+	"github.com/ghislain95/hippo/backend/internal/editing"
 	"github.com/ghislain95/hippo/backend/internal/store"
 )
 
-// UpdateItem changes an item of the authenticated user, PATCH /api/items/{item_id}. Only the
-// privacy flag is implemented (E2-07): a body with any other member of ItemPatch answers 501
-// before anything is read or written, so that a mixed request applies nothing, until E4-03
-// implements the corrections. The flag never changes the processing status (RG-14). Another
-// user's item or an unknown one answers 404 (RG-90).
+// UpdateItem changes an item of the authenticated user, PATCH /api/items/{item_id} (E4-03,
+// edit-and-delete design D1, D4): it decodes the patch, calls editing and maps its errors. Every
+// member is applied in one write, all or nothing; the rules live in editing and the store. A
+// null for a member the contract does not declare nullable is refused before, by
+// strictJSONBodies. Another user's item or an unknown one answers 404 (RG-90).
 func (h *handlers) UpdateItem(ctx context.Context, request UpdateItemRequestObject) (UpdateItemResponseObject, error) {
 	instance := itemsPath + "/" + request.ItemId
-	badRequest := UpdateItem400ApplicationProblemPlusJSONResponse{BadRequestApplicationProblemPlusJSONResponse(newProblem(
-		http.StatusBadRequest, problemTypeBlank, "Bad request", "La requête est invalide.", instance))}
-	patch := request.Body
-	if patch == nil {
-		return badRequest, nil
-	}
-	if patch.ContentType != nil || patch.CategoryId.IsSpecified() || patch.Tags != nil || patch.IsPinned != nil ||
-		patch.Annotations.IsSpecified() || patch.UserNote.IsSpecified() {
-		return nil, errNotImplemented
-	}
-	// {} (minProperties: 1); a null is_private is refused before, by strictJSONBodies.
-	if patch.IsPrivate == nil {
-		return badRequest, nil
+	if request.Body == nil {
+		return updateItemProblem(http.StatusBadRequest, problemTypeBlank, "Bad request", "La requête est invalide.", instance), nil
 	}
 	userID, ok := auth.UserID(ctx)
 	if !ok {
 		return nil, errors.New("update item: no authenticated user")
 	}
-	item, err := h.items.SetPrivate(ctx, userID, request.ItemId, *patch.IsPrivate)
-	if errors.Is(err, store.ErrNotFound) {
-		return UpdateItem404ApplicationProblemPlusJSONResponse{NotFoundApplicationProblemPlusJSONResponse(newProblem(
-			http.StatusNotFound, problemTypeBlank, "Not found", "Cet élément n'existe pas.", instance))}, nil
-	}
+	item, err := h.items.Edit(ctx, userID, request.ItemId, patchFromBody(*request.Body))
 	if err != nil {
+		if problem, ok := editProblem(err, instance); ok {
+			return problem, nil
+		}
 		// No item id here: the path segment is the client's, not checked as a ULID.
 		return nil, fmt.Errorf("update item: %w", err)
 	}
@@ -49,4 +40,72 @@ func (h *handlers) UpdateItem(ctx context.Context, request UpdateItemRequestObje
 		return nil, fmt.Errorf("update item: %w", err)
 	}
 	return UpdateItem200JSONResponse(answer), nil
+}
+
+// patchFromBody maps the decoded ItemPatch to the patch of editing: absent members stay
+// absent, an explicit null of a nullable member clears it.
+func patchFromBody(body ItemPatch) editing.Patch {
+	var contentType *string
+	if body.ContentType != nil {
+		key := *body.ContentType
+		contentType = &key
+	}
+	return editing.Patch{
+		ContentType: contentType,
+		CategoryID:  changeOf(body.CategoryId),
+		Tags:        body.Tags,
+		IsPinned:    body.IsPinned,
+		Annotations: changeOf(body.Annotations),
+		UserNote:    changeOf(body.UserNote),
+		IsPrivate:   body.IsPrivate,
+	}
+}
+
+// changeOf is the store.Change of a nullable member: absent, null or its value.
+func changeOf[T any](member nullable.Nullable[T]) store.Change[T] {
+	switch {
+	case !member.IsSpecified():
+		return store.Change[T]{}
+	case member.IsNull():
+		return store.Change[T]{Set: true}
+	default:
+		value := member.GetOrEmpty()
+		return store.Change[T]{Set: true, Value: &value}
+	}
+}
+
+// editProblem maps a refusal of editing or of the store to its problem; false for any other
+// error, a failure of the server.
+func editProblem(err error, instance string) (UpdateItemResponseObject, bool) {
+	var validation *editing.ValidationError
+	switch {
+	case errors.As(err, &validation):
+		return updateItemProblem(http.StatusBadRequest, problemTypeBlank, "Bad request", "La requête est invalide.", instance), true
+	case errors.Is(err, editing.ErrInvalidTag):
+		return updateItemProblem(http.StatusBadRequest, problemTypeInvalidTag, "Invalid tag",
+			"Un tag ne peut contenir que des lettres sans accent, des chiffres et des tirets.", instance), true
+	case errors.Is(err, editing.ErrTooManyTags):
+		return updateItemProblem(http.StatusBadRequest, problemTypeTooManyTags, "Too many tags",
+			"Un élément porte 5 tags au plus.", instance), true
+	case errors.Is(err, editing.ErrEmptyNote):
+		return updateItemProblem(http.StatusBadRequest, problemTypeEmptyNote, "Empty note",
+			"Le texte d'une note ne peut pas être vide.", instance), true
+	case errors.Is(err, store.ErrUnknownCategory):
+		return updateItemProblem(http.StatusBadRequest, problemTypeUnknownCategory, "Unknown category",
+			"Cette catégorie n'existe pas.", instance), true
+	case errors.Is(err, store.ErrUnknownContentType):
+		return updateItemProblem(http.StatusBadRequest, problemTypeUnknownContentType, "Unknown content type",
+			"Ce type de contenu n'existe pas.", instance), true
+	case errors.Is(err, store.ErrNotFound):
+		return UpdateItem404ApplicationProblemPlusJSONResponse{NotFoundApplicationProblemPlusJSONResponse(newProblem(
+			http.StatusNotFound, problemTypeBlank, "Not found", "Cet élément n'existe pas.", instance))}, true
+	default:
+		return nil, false
+	}
+}
+
+// updateItemProblem is a 400 answer of PATCH /api/items/{item_id}.
+func updateItemProblem(status int, problemType, title, detail, instance string) UpdateItemResponseObject {
+	return UpdateItem400ApplicationProblemPlusJSONResponse{ProblemApplicationProblemPlusJSONResponse(newProblem(
+		status, problemType, title, detail, instance))}
 }

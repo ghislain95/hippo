@@ -14,17 +14,13 @@ const bundledContract = "../../../api/openapi.bundled.gen.json"
 // requestBodies holds one valid JSON body per operation whose request body is required. A new
 // operation with a required body and no entry here fails the test, so that it gets a case.
 var requestBodies = map[string]string{
-	// updateItem applies is_private only (mark-private, E2-07); is_pinned still answers 501
-	// until E4-03, so the operation stays in the sweep and out of implementedOperations.
-	"updateItem":            `{"is_pinned": true}`,
-	"updateReadingProgress": `{"read_progress": 0.5}`,
-	"createCategory":        `{"name": "Kubernetes"}`,
-	"updateCategory":        `{"name": "Orchestration"}`,
-	"mergeCategory":         `{"target_id": 2}`,
-	"updateContentType":     `{"name": "Évènement"}`,
-	"mergeContentType":      `{"target_key": "note"}`,
-	"updateTag":             `{"name": "go"}`,
-	"mergeTag":              `{"target_id": 2}`,
+	"createCategory":    `{"name": "Kubernetes"}`,
+	"updateCategory":    `{"name": "Orchestration"}`,
+	"mergeCategory":     `{"target_id": 2}`,
+	"updateContentType": `{"name": "Évènement"}`,
+	"mergeContentType":  `{"target_key": "note"}`,
+	"updateTag":         `{"name": "go"}`,
+	"mergeTag":          `{"target_id": 2}`,
 }
 
 // pathValues gives a value of the right type to every path parameter of the contract.
@@ -46,6 +42,10 @@ var implementedOperations = map[string]bool{
 	"syncChanges": true, // read-api (E4-09)
 	"analyzeItem": true, // analyze-and-retry (E3-06)
 	"retryItem":   true, // analyze-and-retry (E3-07)
+	"updateItem":  true, // mark-private (E2-07), edit-and-delete (E4-03)
+	// edit-and-delete (E4-04, E4-05)
+	"updateReadingProgress": true,
+	"deleteItem":            true,
 }
 
 type contractOperation struct {

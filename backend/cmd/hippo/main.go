@@ -37,6 +37,7 @@ import (
 	"github.com/ghislain95/hippo/backend/internal/backup"
 	"github.com/ghislain95/hippo/backend/internal/capture"
 	"github.com/ghislain95/hippo/backend/internal/config"
+	"github.com/ghislain95/hippo/backend/internal/editing"
 	"github.com/ghislain95/hippo/backend/internal/extraction"
 	"github.com/ghislain95/hippo/backend/internal/httpapi"
 	"github.com/ghislain95/hippo/backend/internal/imagecopy"
@@ -141,6 +142,8 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdout 
 	if filled := st.CategoryKeysFilled(); filled > 0 {
 		logger.Info("category names normalised", slog.Int("count", filled))
 	}
+	// After the migrations, before the server listens (edit-and-delete design D8).
+	purgeTombstones(ctx, st, time.Now(), logger)
 
 	assets, err := openAssets(filepath.Join(cfg.DataDir, assetsDirectory), logger)
 	if err != nil {
@@ -151,6 +154,9 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdout 
 			logger.Error("close assets directory", slog.String("error", err.Error()))
 		}
 	}()
+	// After the purge, which may drop the asset rows of old tombstones, and before the server
+	// accepts captures (design D9).
+	removeOrphanImages(ctx, st, assets, logger)
 
 	// Closed after the worker has stopped: the deferred functions run in reverse order.
 	tmp, err := openTempDir(filepath.Join(cfg.DataDir, tempDirectory), logger)
@@ -225,16 +231,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdout 
 
 	// The nightly backup reads the database through its own read-only connection and the
 	// images through its own root: it is stopped before they are closed all the same.
-	stopBackup := startBackup(ctx, backupOptions{
-		Schedule: cfg.BackupSchedule,
-		Location: paris,
-		Clock:    schedule.SystemClock{},
-		Logger:   logger,
-		Database: filepath.Join(cfg.DataDir, databaseFile),
-		Assets:   filepath.Join(cfg.DataDir, assetsDirectory),
-		Dir:      cfg.BackupDir,
-		Version:  version,
-	})
+	stopBackup := startBackup(ctx, nightlyBackupOptions(cfg, st, paris, schedule.SystemClock{}, logger))
 	defer stopBackup()
 
 	server := newServer(cfg.HTTPAddr, httpapi.NewServer(httpapi.Options{
@@ -242,7 +239,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdout 
 		Auth:       auth.NewSingleUser(userID, tokenHash),
 		Capture:    capture.NewService(st, worker, paris, logger),
 		Assets:     st,
-		Items:      st,
+		Items:      editing.NewService(st, paris, logger),
 		Library:    library.NewService(st, time.Now),
 		Analyses:   pass,
 		AssetFiles: assets,

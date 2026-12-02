@@ -219,6 +219,34 @@ func TestCaptureImage(t *testing.T) {
 		}
 	})
 
+	// The orphan scan at start-up removes only the files named as capture names them
+	// (edit-and-delete design D9): a capture of every format is listed by it.
+	t.Run("every stored image is named as the orphan scan expects", func(t *testing.T) {
+		s := newImageService(t)
+		want := map[string]bool{}
+		for _, content := range [][]byte{
+			imagetest.JPEG(8, 8), imagetest.PNG(8, 8), imagetest.HEIC("heic", "mif1", "heic"), imagetest.WebP("VP8 "),
+		} {
+			result, err := s.service.CaptureImage(ctx, s.userID, capture.ImageRequest{Image: s.upload(t, content)})
+			if err != nil {
+				t.Fatalf("CaptureImage: %v", err)
+			}
+			want[result.Item.Assets[0].Path] = true
+		}
+		listed, err := s.assets.AssetFiles()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(listed) != len(want) {
+			t.Errorf("AssetFiles = %v, want %v", listed, want)
+		}
+		for _, rel := range listed {
+			if !want[rel] {
+				t.Errorf("AssetFiles lists %s, want only the stored images %v", rel, want)
+			}
+		}
+	})
+
 	t.Run("dated title from the store's clock without note", func(t *testing.T) {
 		s := newImageService(t)
 		result, err := s.service.CaptureImage(ctx, s.userID, capture.ImageRequest{Image: s.upload(t, imagetest.JPEG(8, 8)), UserNote: ptr("  \n ")})

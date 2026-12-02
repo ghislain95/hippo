@@ -91,7 +91,7 @@ Identifiants ([ADR-0035](adr/0035-contrat-identifiants-et-synchronisation.md)) :
 | kind | TEXT | `link`, `image`, `note` |
 | source | TEXT | `share`, `manual` (V2 : `rss`) ; pas de `CHECK` en base, la valeur est vérifiée par le domaine |
 | url | TEXT, nullable | URL d'origine, telle que capturée |
-| normalized_url | TEXT, nullable | URL normalisée (RG-05) d'un lien, unique par utilisateur ; nulle pour une image, une note et un lien capturé avant E2-02 |
+| normalized_url | TEXT, nullable | URL normalisée (RG-05) d'un lien, unique par utilisateur ; nulle pour une image, une note, un lien capturé avant E2-02 et un élément supprimé |
 | site_name | TEXT, nullable | Nom du site, issu de l'extraction |
 | user_note | TEXT, nullable | Note de capture (contenu de l'élément pour `kind = note`) |
 | is_private | INTEGER (0/1) | 1 = jamais envoyé à l'IA ; 0 par défaut |
@@ -117,6 +117,7 @@ Identifiants ([ADR-0035](adr/0035-contrat-identifiants-et-synchronisation.md)) :
 | is_pinned | INTEGER (0/1) | Épingle |
 | read_status | TEXT | `to_read`, `in_progress`, `read` |
 | read_progress | REAL | 0 à 1 |
+| read_progress_at | TEXT, nullable | **Date de dernière lecture** : dernière écriture de la position ou du statut de lecture par `PUT /progress` ; nulle tant que l'élément n'a jamais été lu, et après « Non lu » ([position de lecture](#position-de-lecture)) ; ajoutée par E4-04 |
 | attempts, last_error | INTEGER, TEXT | Tentatives comptées (RG-35) ; **code d'échec** de la dernière tentative : `invalid_response`, `request_errored`, `too_long` ou `storage_failed`, jamais un message ([issues](#issue-de-chaque-ligne)) |
 | batch_id | TEXT (ULID), nullable | Batch de la nuit qui porte l'élément (`batches.id`), écrit à l'envoi ; remis à nul par toute écriture d'une analyse immédiate ; ajouté par E3-01 |
 | created_at, updated_at, extracted_at, analyzed_at, read_at, deleted_at | TEXT | Horodatage |
@@ -131,6 +132,13 @@ La table `items` naît avec E2-01 (migration `00002_items.sql`). Elle évolue ai
 | `type_id`, `category_id`, `batch_id`, index `items_user_status` sur `(user_id, status, id)` et `items_batch` sur `batch_id` (partiel, hors valeurs nulles) | E3-01 (migration `00006_analysis.sql`) | Les colonnes référencent `content_types`, `categories`, `batches` ; ajoutées par `ALTER TABLE items ADD COLUMN … REFERENCES …`, nulles pour les éléments existants. Le premier index sert la sélection du batch, le second le retour des éléments d'un batch |
 | `envelope_version` | E3-02 (migration `00007_results.sql`) | La version de l'enveloppe qui a produit la fiche (RG-64), recopiée du batch comme le modèle et la version du prompt. Nulle pour les éléments existants et tant qu'un élément n'est pas analysé |
 | Index `items_user_created` sur `(user_id, created_at, id)`, partiel `WHERE deleted_at IS NULL`, et `items_user_category` sur `(user_id, category_id)` | E4-01 (migration `00008_reading.sql`) | Le premier sert l'ordre par défaut de la bibliothèque (du plus récent au plus ancien) et son curseur ; le second le filtre par catégorie |
+| `read_progress_at` | E4-04 (change `edit-and-delete`, migration `00010_edit_and_delete.sql`) | Le bandeau « Reprendre la lecture » cherche l'élément lu le plus récemment, et `updated_at` bouge à chaque écriture. Nulle pour les éléments existants : aucune date de lecture n'avait été enregistrée |
+
+**Élément supprimé** (E4-05, change `edit-and-delete`, 2 décembre 2026) — la ligne reste comme marque de suppression jusqu'à la [purge](#supprimer-un-élément) (RG-79) :
+
+- **Vidées** : `title` et `search_text` (chaîne vide), `user_edited` (`[]`), `is_pinned` (0), et à nul `url`, `normalized_url`, `site_name`, `user_note`, `content_text`, `fiche_json`, `content_ok`, `content_issue`, `language`, `freshness`, `annotations`, `reading_minutes`, `type_id`, `category_id`, `model`, `prompt_version`, `schema_version`, `envelope_version`, `last_error`, `read_progress_at`.
+- **Gardées** : `id`, `user_id`, `kind`, `source`, `status`, `batch_id`, `is_private`, `extraction_mode`, `content_truncated`, `incomplete_retried`, `attempts`, `read_status`, `read_progress`, `change_seq` et les dates. Aucune n'est un contenu ; elles tiennent les contraintes `NOT NULL` et `CHECK` de la table, et un résultat d'analyse qui revient pour l'élément trouve encore une ligne supprimée, qu'il n'écrit pas.
+- Vider `normalized_url` libère l'index unique : la même URL capturée ensuite crée un nouvel élément (RG-04).
 
 **capture_ids** — l'identifiant de chaque capture reçue (RG-08), créée par E2-02 (migration `00003_capture_ids.sql`).
 
@@ -141,7 +149,7 @@ La table `items` naît avec E2-01 (migration `00002_items.sql`). Elle évolue ai
 | item_id | TEXT (ULID) | Élément auquel la capture a abouti : créé, fusionné (doublon, RG-04) ou rejoué |
 | created_at | TEXT | Réception de la capture |
 
-Clé primaire : `(user_id, client_id)`. Une capture fusionnée dans un doublon y est aussi enregistrée, pour que son rejeu n'ajoute pas sa note une seconde fois et ne rende pas l'élément privé à nouveau (RG-08 prime sur RG-04). La table n'est pas synchronisée vers l'appli : elle n'a ni `updated_at` ni `change_seq`.
+Clé primaire : `(user_id, client_id)`. Une capture fusionnée dans un doublon y est aussi enregistrée, pour que son rejeu n'ajoute pas sa note une seconde fois et ne rende pas l'élément privé à nouveau (RG-08 prime sur RG-04). Les lignes d'un élément sont supprimées avec lui (E4-05) : une capture rejouée après la suppression crée un nouvel élément (RG-08). La table n'est pas synchronisée vers l'appli : elle n'a ni `updated_at` ni `change_seq`.
 
 **assets** — les images rattachées à un élément, créée par E2-04 (migration `00004_assets.sql`). Le fichier est sur le disque, la ligne le référence ([ADR-0004](adr/0004-sqlite.md)).
 
@@ -159,7 +167,7 @@ Clé primaire : `(user_id, client_id)`. Une capture fusionnée dans un doublon y
 - Clé étrangère `(item_id, user_id)` vers `items (id, user_id)` (index unique `items_id_user`) : une image n'appartient qu'à un élément du même utilisateur (RG-90). Index `assets_item` sur `item_id`.
 - `assets` n'est pas réservée à `kind = image` : RG-23 prévoit une image d'aperçu pour un lien.
 - La table n'est pas synchronisée seule : les images voyagent dans `Item` (`SyncPage.items`). Elles sont insérées dans la transaction qui avance le `change_seq` de l'élément ; toute modification ultérieure des images d'un élément doit l'avancer aussi.
-- Le fichier est écrit et renommé **avant** la transaction, et supprimé si elle n'aboutit pas ([conventions du backend](dev/conventions-backend.md#fichiers-des-images)) : aucune ligne ne pointe vers un fichier absent. Un fichier orphelin reste possible après un crash entre l'écriture et la validation ; il est sans effet.
+- Le fichier est écrit et renommé **avant** la transaction, et supprimé si elle n'aboutit pas ; à la suppression d'un élément, il est retiré **après** la transaction ([conventions du backend](dev/conventions-backend.md#fichiers-des-images)) : aucune ligne ne pointe vers un fichier absent. Un fichier orphelin reste possible après un crash pendant une capture, ou un fichier qui n'a pas pu être retiré à une suppression ; il est retiré au démarrage suivant ([fichiers orphelins](#supprimer-un-élément)).
 
 **extraction_attempts** — la tentative d'extraction en cours d'un lien, créée par E2-05 (migration `00005_extraction_attempts.sql`). Rôle : [marqueur de tentative](#extraction-dun-élément).
 
@@ -265,7 +273,7 @@ Tous les champs sont `NOT NULL`. Index `analysis_calls_user_created` sur `(user_
 **Autres tables**
 
 - **settings** : réglages clé-valeur par utilisateur, dont `last_review_at`.
-- **sync_sequence** : une seule ligne (`id = 1`), la valeur courante de la séquence de modification. Elle n'avance que par une seule fonction du store, dans la transaction de l'écriture ([conventions du backend](dev/conventions-backend.md#stockage-sqlite)).
+- **sync_sequence** : une seule ligne (`id = 1`), la valeur courante de la séquence de modification (`value`). Elle n'avance que par une seule fonction du store, dans la transaction de l'écriture ([conventions du backend](dev/conventions-backend.md#stockage-sqlite)). `purged_through` (E4-05, migration `00010_edit_and_delete.sql`, 0 par défaut) est l'**horizon de purge** : le plus grand `change_seq` d'une marque de suppression déjà purgée. Seule la purge le relève, jamais ne le baisse, et elle n'avance pas `value` ([synchronisation](#lecture-recherche-et-synchronisation)).
 - **database_epoch** : une seule ligne (`id = 1`), l'**époque de la base**, 128 bits aléatoires en hexadécimal minuscule, créée par E4-09 (migration `00008_reading.sql`). Le service ne l'écrit jamais ; chaque sauvegarde en écrit une nouvelle dans sa copie seulement ([Sauvegardes](dev/conventions-backend.md#sauvegardes)). Un jeton ou un curseur de synchronisation d'une autre époque est refusé ([synchronisation](#lecture-recherche-et-synchronisation)). Commune à toute la base, comme `sync_sequence` : pas de `user_id`.
 - **items_fts**, **items_fts_rowids** : l'index de recherche, ci-dessous.
 
@@ -311,7 +319,7 @@ Mise en œuvre de RG-20 à RG-28 : les pages web, livrées par E2-05 (change `ex
 - Réveil après chaque capture qui crée un élément, au démarrage, et toutes les 5 minutes en filet de sécurité.
 - Une note ou une image passe à `extracted` tout de suite, mode `none`, sans réseau.
 - Un lien est téléchargé une fois, lu par Readability (page HTML) ou par le lecteur de PDF (réponse PDF, voir « PDF » ci-dessous), puis écrit en mode `full` ou `fallback`. Un lien ne finit jamais en `none`, réservé aux notes et aux images.
-- L'élément est écrit une fois, en une transaction : colonnes d'extraction seulement (jamais `user_note` ni `is_private`), `extracted_at`, `updated_at` et `change_seq` ([ADR-0035](adr/0035-contrat-identifiants-et-synchronisation.md)). Un élément supprimé ou modifié entre-temps n'est pas écrit.
+- L'élément est écrit une fois, en une transaction : colonnes d'extraction seulement (jamais `user_note` ni `is_private`), `extracted_at`, `updated_at` et `change_seq` ([ADR-0035](adr/0035-contrat-identifiants-et-synchronisation.md)). Un élément supprimé ou modifié entre-temps n'est pas écrit ; un lien supprimé avant le début de sa tentative n'en reçoit pas (`StartExtractionAttempt` répond `ErrNotFound`, le worker passe au suivant).
 
 **Modes d'extraction**
 
@@ -439,7 +447,7 @@ Chaque refus logue l'utilisateur, la raison et le nombre d'éléments en attente
 
 1. **Transaction** (`BEGIN IMMEDIATE`) : le statut, `is_private` et `deleted_at` de chaque élément sont relus pour l'utilisateur ; seuls ceux encore `extracted`, non privés et non supprimés sont gardés. Le batch est inséré en `pending` et ces éléments passent à `submitted` (`batch_id`, `updated_at`, `change_seq`), sans changer `attempts`. Aucun élément gardé : aucune ligne, aucun appel (RG-31).
 2. **Assemblage du corps** à partir des éléments soumis.
-3. **Retrait des éléments devenus privés** : les éléments soumis sont relus ; un élément coché Privé depuis la transaction est retiré du batch et revient à `extracted`, sans nouvelle fiche (à `analyzed` avec sa fiche s'il en avait une, [ci-dessous](#issue-de-chaque-ligne)), et le corps est réécrit sans lui. Cette étape se répète jusqu'à ce qu'aucun élément ne soit retiré ; les autres partent la même nuit (RG-12, RG-14). S'il n'en reste aucun, le batch passe en `failed` et rien n'est envoyé.
+3. **Retrait des éléments devenus privés ou supprimés** : les éléments soumis sont relus ; un élément coché Privé depuis la transaction est retiré du batch et revient à `extracted`, sans nouvelle fiche (à `analyzed` avec sa fiche s'il en avait une, [ci-dessous](#issue-de-chaque-ligne)) ; un élément supprimé depuis la transaction (E4-05) perd seulement son `batch_id`, sa marque de suppression inchangée (statut, `change_seq`). Le corps est réécrit sans eux. Cette étape se répète jusqu'à ce qu'aucun élément ne soit retiré ; les autres partent la même nuit (RG-12, RG-14, RG-79). S'il n'en reste aucun, le batch passe en `failed` et rien n'est envoyé. Un élément supprimé n'est jamais remis à `extracted`, ni par un arrêt, ni par un refus, ni par la réconciliation.
 4. **Arrêt** : un service qui s'arrête à ce moment n'envoie rien ; le batch passe en `failed`, ses éléments reviennent à `extracted`.
 5. **Envoi** : un seul appel, sans nouvelle tentative automatique (une création rejouée serait un double envoi), 10 minutes au plus. Pour un élément coché Privé, il ne reste comme fenêtre que l'envoi lui-même.
 6. **Issue** :
@@ -463,7 +471,7 @@ Les écritures après l'envoi passent par un contexte non annulable, borné à 1
 **Logs**
 
 - Une ligne par utilisateur et par passe : `user_id`, `outcome` (`sent`, `nothing_to_send`, ou la raison du refus ou de l'échec), éléments sélectionnés, soumis et laissés en attente, images sans copie, taille du corps, identifiants du batch, durée.
-- Un avertissement par batch dont des éléments cochés Privé ont été retirés avant l'envoi : `user_id`, `batch_id`, `outcome` `private_after_submit`, `removed` (éléments retirés), `remaining` (éléments restants).
+- Un avertissement par batch dont des éléments cochés Privé ou supprimés ont été retirés avant l'envoi (`analysis pass: items made private or deleted before the send left out`) : `user_id`, `batch_id`, `outcome` `private_after_submit` (le nom reste, il couvre aussi les éléments supprimés), `removed` (éléments retirés), `remaining` (éléments restants).
 - Une ligne par image sans copie : `item_id`, `asset_id`, `reason`. Une ligne par batch réconcilié : `batch_id`, `item_count`, `outcome` (`adopted`, `possible_double_send`, `list_failed`, `not_pending`).
 - Jamais un titre, une URL, une note, un contenu, une image, un corps, le message d'erreur de l'API ni la clé ; un test le vérifie.
 
@@ -662,12 +670,12 @@ Le contrat fait foi : `api/openapi.yaml` ([ADR-0017](adr/0017-contrat-openapi.md
 
 | Méthode | Route | Rôle |
 | --- | --- | --- |
-| POST | /api/items | Capturer : JSON `{url ou note, user_note?, is_private?, client_id?, source?}`, ou multipart avec une image (voir ci-dessous) ; `source` facultatif dans les deux formats, `share` par défaut, ou `manual` ; `201` nouvel élément, `200` doublon ou capture rejouée avec l'élément existant (RG-04, RG-07, RG-08) ; un doublon ajoute sa note datée (RG-04) et ne fait que resserrer la confidentialité : il peut rendre l'élément privé, jamais public (RG-15) |
+| POST | /api/items | Capturer : JSON `{url ou note, user_note?, is_private?, client_id?, source?}`, ou multipart avec une image (voir ci-dessous) ; `source` facultatif dans les deux formats, `share` par défaut, ou `manual` ; `201` nouvel élément, `200` doublon ou capture rejouée avec l'élément existant (RG-04, RG-07, RG-08) ; après la suppression de cet élément, la même URL ou le même `client_id` crée un nouvel élément (`201`) ; un doublon ajoute sa note datée (RG-04) et ne fait que resserrer la confidentialité : il peut rendre l'élément privé, jamais public (RG-15) |
 | GET | /api/items | Lister : `q`, `type` (clé), `category` (id), `tag` (id, répétable, 20 au plus), `status`, `read_status`, `pinned`, `unsorted` ; curseur lié aux filtres et à `q` ; correspondance et ordre : RG-77, RG-95 ([lecture](#lecture-recherche-et-synchronisation)) |
 | GET | /api/items/{item_id} | Détail complet avec la fiche et les images, jamais `content_text` ; `404` pour un élément inconnu, supprimé, d'un autre utilisateur ou un id mal formé |
-| PATCH | /api/items/{item_id} | Corriger type, catégorie, tags ; épingle, annotations, note, privé (`null` efface). Seul `is_private` est appliqué depuis E2-07 (change `mark-private`, 5 novembre 2026) : il ne change jamais le statut de traitement (RG-14) ; une requête qui porte un autre champ répond `501` en entier, sans rien appliquer, jusqu'à E4-03 |
-| PUT | /api/items/{item_id}/progress | Position et statut de lecture |
-| DELETE | /api/items/{item_id} | Supprimer |
+| PATCH | /api/items/{item_id} | Corriger type, catégorie, tags ; épingle, annotations, note, privé ; tous les membres appliqués, tout ou rien ; `200` avec l'élément ; `400` `invalid-tag`, `too-many-tags`, `unknown-category`, `unknown-content-type`, `empty-note` ([détail](#modifier-un-élément)) |
+| PUT | /api/items/{item_id}/progress | Position (`read_progress`, 0 à 1) et statut forcé (`read_status`, schéma `ForcedReadStatus` : `read` ou `to_read`) selon RG-75 ; `200` avec l'élément, `read_progress_at` compris ; `in_progress` forcé, `{}` ou position hors de 0 à 1 : `400 about:blank` ([détail](#position-de-lecture)) |
+| DELETE | /api/items/{item_id} | Supprimer pour de bon (RG-79) : `204`, aussi pour un élément déjà supprimé et pas encore purgé ; `404` pour un élément inconnu, purgé ou d'un autre utilisateur ([détail](#supprimer-un-élément)) |
 | POST | /api/items/{item_id}/analyze | Analyse immédiate, synchrone ([détail](#analyse-immédiate)) : `200` avec l'élément quelle que soit l'issue de la réponse de l'IA ; `409` `private-item`, `not-ready`, `already-submitted`, `analysis-busy`, `budget-exceeded` ; `503 analysis-unavailable`. Non idempotente (ci-dessous) |
 | POST | /api/items/{item_id}/retry | « Relancer » : remettre un élément `failed`, ou `analyzed` pour sa réanalyse, dans la file de la nuit ([détail](#relancer)) ; `200` avec l'élément ; `409` `private-item`, `not-retryable` |
 | GET | /api/assets/{asset_id} | Récupérer une image, intacte, à son propriétaire seul (voir ci-dessous) |
@@ -682,12 +690,12 @@ Le contrat fait foi : `api/openapi.yaml` ([ADR-0017](adr/0017-contrat-openapi.md
 | GET | /api/tags | Tags avec compteurs |
 | PATCH | /api/tags/{tag_id} | Renommer un tag (nom déjà pris refusé, RG-74) |
 | POST | /api/tags/{tag_id}/merge | Fusionner deux tags |
-| GET | /api/sync | Changements depuis un `sync_token`, pour le cache hors ligne ; `410 sync-expired` pour un jeton ou un curseur dont la borne a plus de 30 jours, d'une autre époque de la base (autre base, sauvegarde restaurée), en avance sur la base ou d'une version de format inconnue ([ADR-0035](adr/0035-contrat-identifiants-et-synchronisation.md), [synchronisation](#lecture-recherche-et-synchronisation)) |
+| GET | /api/sync | Changements depuis un `sync_token`, pour le cache hors ligne ; `410 sync-expired` pour un jeton ou un curseur dont la borne a plus de 30 jours ou est sous l'horizon de purge, d'une autre époque de la base (autre base, sauvegarde restaurée), en avance sur la base ou d'une version de format inconnue ([ADR-0035](adr/0035-contrat-identifiants-et-synchronisation.md), [synchronisation](#lecture-recherche-et-synchronisation)) |
 | GET | /api/export | Archive Markdown |
 | GET | /api/stats | Éléments par statut, file, échecs, coût du mois |
 | GET | /healthz | État du service, sans authentification |
 
-**Élément répondu** (E3-02, change `apply-batch-results`, novembre 2026 ; étendu par E4-02 et E4-09, change `read-api`, 30 novembre 2026) — l'`Item` que renvoient les opérations qui en répondent un, `createItem` (doublon, capture rejouée), `updateItem`, `getItem`, `syncChanges` (`SyncPage.items`), `analyzeItem` et `retryItem` (E3-06, E3-07), porte la clé du type de contenu, l'id de la catégorie, les ids des tags non supprimés par ordre croissant et la fiche d'un élément analysé ; avant l'analyse, `content_type` et `category_id` sont `null`, `tag_ids` vaut `[]` et le membre `fiche` est absent. `last_error` est `null` ou un **code d'échec** du schéma `AnalysisError` : `invalid_response` (réponse invalide, RG-35), `request_errored` (requête en erreur chez le service, RG-35), `too_long` (fiche trop longue, RG-36), `storage_failed` (réponse valide que la base a refusé d'écrire, RG-35). Une fiche enregistrée qui ne se décode pas, ou un code hors de cette liste, répond `500` sans rien citer de la fiche, y compris pour la page de synchronisation qui porte l'élément : le log `handler failed` nomme l'élément, et la synchronisation reprend une fois la fiche réparée.
+**Élément répondu** (E3-02, change `apply-batch-results`, novembre 2026 ; étendu par E4-02 et E4-09, change `read-api`, 30 novembre 2026) — l'`Item` que renvoient les opérations qui en répondent un, `createItem` (doublon, capture rejouée), `updateItem`, `updateReadingProgress` (E4-04), `getItem`, `syncChanges` (`SyncPage.items`), `analyzeItem` et `retryItem` (E3-06, E3-07), porte la clé du type de contenu, l'id de la catégorie, les ids des tags non supprimés par ordre croissant et la fiche d'un élément analysé ; avant l'analyse, `content_type` et `category_id` sont `null`, `tag_ids` vaut `[]` et le membre `fiche` est absent. `last_error` est `null` ou un **code d'échec** du schéma `AnalysisError` : `invalid_response` (réponse invalide, RG-35), `request_errored` (requête en erreur chez le service, RG-35), `too_long` (fiche trop longue, RG-36), `storage_failed` (réponse valide que la base a refusé d'écrire, RG-35). Une fiche enregistrée qui ne se décode pas, ou un code hors de cette liste, répond `500` sans rien citer de la fiche, y compris pour la page de synchronisation qui porte l'élément : le log `handler failed` nomme l'élément, et la synchronisation reprend une fois la fiche réparée.
 
 **Analyse immédiate et « Relancer »** (E3-06, E3-07, change `analyze-and-retry`, novembre 2026) — comportement : [Analyse immédiate](#analyse-immédiate), [Relancer](#relancer).
 
@@ -702,10 +710,52 @@ Le contrat fait foi : `api/openapi.yaml` ([ADR-0017](adr/0017-contrat-openapi.md
 - Format : JPEG, PNG, HEIC ou WebP, reconnu au contenu du fichier ; le type et le nom de fichier déclarés par le client sont ignorés. Sinon `400 unsupported-image` (RG-02).
 - Taille : 20 Mo au plus, soit 20 × 1024 × 1024 octets ; au-delà, `413 image-too-large`. Le corps entier est borné à 21 Mio (`413 about:blank`), chaque champ texte à 1 Mio.
 - L'envoi dispose de 5 minutes, au lieu des 60 s du serveur, pour qu'une image de 20 Mo passe sur un réseau mobile lent.
-- Rien n'est stocké en cas de refus. Une capture rejouée répond `200` avec l'élément et son image existante, sans nouveau fichier (RG-08) ; une image n'est jamais un doublon (RG-04).
+- Rien n'est stocké en cas de refus. Une capture rejouée répond `200` avec l'élément et son image existante, sans nouveau fichier (RG-08) ; une image n'est jamais un doublon (RG-04). Rejouée après la suppression de son élément, elle crée un nouvel élément et stocke l'image à nouveau (`201`).
 - L'ordre exact des vérifications est dans le contrat.
 
 **Lecture d'une image** — `GET /api/assets/{asset_id}` renvoie le fichier tel que capturé, métadonnées comprises, avec son `Content-Type` enregistré et `Cache-Control: private, max-age=31536000, immutable`. Une image d'un autre utilisateur ou inconnue répond `404`. Toutes les réponses portent `X-Content-Type-Options: nosniff`.
+
+### Modifier un élément
+
+E4-03, change `edit-and-delete` (2 décembre 2026) ; remplace l'application du seul `is_private` d'E2-07 (change `mark-private`, 5 novembre 2026). Les règles vivent dans `internal/editing` et `store.EditItem` ; les réponses exactes, dans le contrat (`updateItem`).
+
+- **Tout ou rien** : tous les membres d'`ItemPatch` du corps sont appliqués dans une seule transaction ; un membre refusé n'en applique aucun. Un membre absent ne change rien. `null` efface `category_id` (retour dans À trier), `annotations` et `user_note` ; pour `is_private`, `is_pinned`, `content_type` et `tags`, il répond `400 about:blank`, comme `{}`.
+- **Une écriture au plus** : `updated_at` et `change_seq` de l'élément avancent une fois, même quand seuls ses tags changent ([conventions du backend](dev/conventions-backend.md#stockage-sqlite)) ; un tag créé prend sa propre séquence. Un corps qui ne change rien n'écrit rien et répond l'élément tel quel.
+- **Correction manuelle** : `content_type`, `category` ou `tags` n'entre dans `user_edited` que sur un vrai changement de valeur, une seule fois (RG-60).
+- **Tags** : donnés par nom, normalisés comme ceux de l'IA (`naming.Tag`), doublons fusionnés, noms inconnus créés ; 0 à 5 après normalisation, `[]` les retire tous (RG-58). Un nom encore invalide répond `400 invalid-tag` ; plus de 5 tags distincts, `400 too-many-tags` ; rien n'est créé.
+- **Catégorie et type** : un `proposed` peut être choisi sans être accepté (RG-73). Une catégorie inconnue, supprimée ou d'un autre utilisateur répond `400 unknown-category` ; un type inconnu ou supprimé, `400 unknown-content-type`. Changer le type garde la fiche et son format, sans réanalyse (RG-63).
+- **Note et annotations** : nettoyées comme une capture, vides effacées (RG-09, RG-78). Le texte d'une note ne se vide pas : `400 empty-note` (RG-02). Avant la première analyse, le titre provisoire suit la note (RG-26). Rien n'est réanalysé.
+- **Privé** : `is_private` ne change jamais le statut de traitement ; rendre un élément privé annule sa réanalyse en file (RG-14).
+- Log `edit item` en debug : l'id de l'élément et le nom des membres reçus, jamais leur valeur.
+
+### Position de lecture
+
+E4-04, change `edit-and-delete` (2 décembre 2026). Les règles vivent dans `editing.NextReading` (seuils et statuts forcés : [RG-75](metier.md#lecture-et-organisation)) ; `store.UpdateReading` relit l'état de lecture dans sa transaction et l'écrit ; les réponses exactes, dans le contrat (`updateReadingProgress`).
+
+- **Une écriture seulement si l'état change** : statut, position, `read_at` et `read_progress_at` sont comparés après la règle ; un changement avance `updated_at` et `change_seq`, une même valeur n'écrit rien. `{"read_progress": 0}` sur un élément « À lire » à 0 écrit donc : son statut passe « En cours ».
+- **Date de dernière lecture** (`read_progress_at`) : maintenant quand la position ou le statut change ; nulle après « Non lu » forcé ; gardée sinon. Seule cette route l'écrit : ni `PATCH`, ni une réanalyse ne la touchent ; la suppression l'efface avec le contenu.
+- **Rien d'autre ne change** : statut de traitement, fiche, privé, `user_edited` ; un élément privé se lit comme un autre (RG-11, RG-61). Rien n'est mis en file d'analyse.
+- Un élément inconnu, supprimé ou d'un autre utilisateur répond `404` (RG-90).
+- Log `update reading` en debug : l'id de l'élément et le nom des membres reçus, jamais la position.
+
+### Supprimer un élément
+
+E4-05, change `edit-and-delete` (2 décembre 2026) ; RG-79. Les règles vivent dans `editing.Delete` et `store.DeleteItem` ; les réponses exactes, dans le contrat (`deleteItem`).
+
+- **Une transaction** : la ligne devient une [marque de suppression](#modèle-de-données) (contenu vidé, `deleted_at`, `updated_at`, nouveau `change_seq`), puis ses lignes `item_tags`, `assets`, `extraction_attempts` et `capture_ids` sont supprimées. L'index de recherche perd la ligne de l'élément dans la même transaction.
+- **Puis les fichiers** : `editing.Delete` retire chaque image après la validation, par l'interface `AssetRemover` (`*assetfs.Dir`, passé par `httpapi` à chaque appel). Un fichier qui ne peut pas être retiré ne fait pas échouer la suppression : la réponse reste `204`, et le fichier est retiré au démarrage suivant ([ordre et rattrapage](dev/conventions-backend.md#fichiers-des-images)).
+- **Rejouable** : un élément déjà supprimé et pas encore purgé répond `204` sans rien écrire, pour la file hors ligne de l'appli. Inconnu, purgé ou d'un autre utilisateur : `404` (RG-90).
+- **À tout statut** : un élément en file, soumis dans le batch de la nuit ou en analyse immédiate se supprime. Un élément supprimé avant l'envoi de son batch en est retiré ([soumission et envoi](#envoi-du-batch-de-la-nuit)) ; un résultat qui revient pour lui n'écrit rien (compteur `deleted` du suivi).
+- **Après** : `GET`, `PATCH` et `PUT /progress` répondent `404` ; la synchronisation incrémentale répond la marque de suppression jusqu'à la purge. La même URL ou le même `client_id` crée un nouvel élément (RG-04, RG-08).
+- **Logs**, des identifiants et des nombres seulement : `delete item` en info (`item_id`, `assets`, `files_not_removed`) ; `delete item: file not removed` en avertissement (`item_id`, `asset_id`, `error`, qui ne nomme aucun fichier) ; un élément déjà supprimé, en debug seulement.
+
+**Purge des marques de suppression** — `store.PurgeTombstones`, appelée par `cmd/hippo` au démarrage (après les migrations, avant que le serveur écoute) et juste avant chaque sauvegarde de nuit (`backupOptions.BeforeRun`) ; jamais par `hippo backup`.
+
+- Supprime pour de bon, en une transaction, les marques de suppression de plus de 30 jours (`store.TombstoneRetention`) : éléments, puis tags, catégories et types de contenu. Une marque encore référencée par une autre ligne (catégorie parente d'une sous-catégorie, catégorie ou type d'un élément, tag encore attaché) est gardée pour une purge suivante.
+- Relève l'**horizon de purge** (`sync_sequence.purged_through`) au plus grand `change_seq` purgé, sans avancer la séquence : une purge n'écrit aucune ligne synchronisée. Quand des éléments partent, `optimize` réécrit l'index de recherche sans leurs mots. Rien à purger : rien n'est écrit.
+- Log `purge tombstones` en info, avec le nombre par table (`items`, `categories`, `content_types`, `tags`) et `purged_through` ; en erreur avec `error` en cas d'échec, qui n'arrête ni le démarrage ni la sauvegarde.
+
+**Fichiers orphelins** — au démarrage seulement, après la purge et avant que le serveur accepte une capture, `cmd/hippo` retire les fichiers d'images qu'aucune ligne `assets` ne référence : un crash pendant une capture, ou un fichier qui n'a pas pu être retiré à une suppression. Gardes et logs : [conventions du backend](dev/conventions-backend.md#fichiers-des-images).
 
 ### Lecture, recherche et synchronisation
 
@@ -733,7 +783,8 @@ E4-01, E4-02 et E4-09, change `read-api` (30 novembre 2026). Le contrat donne ch
   1. `limit` hors de 1 à 100 : `400` ;
   2. le jeton, puis le curseur : pas de la forme `<lettre><chiffres>.<base64url>` avec la lettre attendue (`t`, `s` ; un curseur de liste `l1.` est refusé ici), illisible ou JSON mal formé : `400` ; la bonne lettre avec une version autre que `1` : `410`, pour qu'un futur format fasse resynchroniser une ancienne appli au lieu de l'arrêter ;
   3. cohérence : un curseur de synchronisation complète va sans jeton ; un autre va avec le jeton dont la borne est son départ et l'époque la sienne ; sinon `400`, même si l'un des deux aurait expiré ;
-  4. contre la base, le jeton puis le curseur : une autre **époque de la base** (une autre base, une sauvegarde restaurée) : `410` ; une borne au-dessus de la valeur courante de la séquence (une base remise en place à la main, qui garde son époque) : `410` ; une borne fixée il y a plus de 30 × 24 h : `410` (30 jours tout juste passent ; une date dans le futur aussi, pour qu'une horloge remise en arrière ne bloque pas l'appli).
+  4. contre la base, le jeton puis le curseur : une autre **époque de la base** (une autre base, une sauvegarde restaurée) : `410` ; une borne au-dessus de la valeur courante de la séquence (une base remise en place à la main, qui garde son époque) : `410` ; une borne fixée il y a plus de 30 × 24 h : `410` (30 jours tout juste passent ; une date dans le futur aussi, pour qu'une horloge remise en arrière ne bloque pas l'appli) ;
+  5. après la lecture de la page, dans le même instantané en lecture seule : une borne de jeton ou de curseur sous l'**horizon de purge** (`purged_through`, lu dans la première requête de la page) : `410`, même à moins de 30 jours. Une telle borne a pu manquer la suppression d'une ligne dont la marque est purgée depuis. Lire l'horizon dans l'instantané de la page, et non avant, empêche qu'une purge validée entre les contrôles et la page laisse passer ce jeton (E4-05, change `edit-and-delete`).
 - Sur `410 sync-expired`, l'appli resynchronise tout, sans jeton ; sa copie reste lisible jusqu'au remplacement (RG-98, [Hors ligne](#hors-ligne)). Limite : une base remise en place à la main garde son époque, et n'est plus reconnue une fois que de nouvelles écritures ont dépassé la borne du jeton ; une restauration part donc toujours d'une sauvegarde ([runbook NAS](runbook-nas.md#restaurer-une-sauvegarde)).
 - **Contenu** : un élément est l'`Item` complet, jamais `content_text` ; une catégorie porte `display_color` (sa couleur, sinon celle de sa racine, RG-59, sinon la couleur par défaut, [point ouvert](#points-ouverts)) et `item_count` (ses éléments et ceux de ses sous-catégories) ; un tag, `item_count`. Les types de contenu sont partagés ([ADR-0022](adr/0022-preparation-multi-utilisateur.md)) : chaque synchronisation les porte tous, `item_count` ne comptant que les éléments de l'utilisateur, et `proposal_reason` compris, même écrit pour l'élément d'un autre utilisateur : c'est la [limite connue de la V1 des types proposés](#modèle-de-données), seule exception du test d'isolation. Les compteurs sont calculés à la lecture de la page.
 - Ni `q`, ni un jeton, ni un curseur n'atteignent un log ni un corps d'erreur ([conventions du backend](dev/conventions-backend.md#logs)).

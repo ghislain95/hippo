@@ -466,7 +466,8 @@ func (p *Pass) send(ctx context.Context, line *userPass, reqs *Requests, moved [
 	line.bodyBytes = size
 
 	// Last check before the send: an item checked Privé since the submission is left out of
-	// the batch, back to extracted, and the body is assembled again from the remaining ids, so
+	// the batch, back to extracted, and so is an item deleted since then, which only loses its
+	// batch (RG-79, edit-and-delete design D7); the body is assembled again from the remaining ids, so
 	// that item_count is the number of requests sent; the others go the same night. Repeated
 	// until a round leaves nothing out, so that an item checked Privé during a rewrite is left
 	// out too: the window left is the upload itself. When none is left, nothing is sent (RG-12,
@@ -486,7 +487,7 @@ func (p *Pass) send(ctx context.Context, line *userPass, reqs *Requests, moved [
 		if len(dropped) == 0 {
 			break
 		}
-		p.cfg.Logger.Warn("analysis pass: items made private before the send left out",
+		p.cfg.Logger.Warn("analysis pass: items made private or deleted before the send left out",
 			slog.String("user_id", userID), slog.String("batch_id", batchID), slog.String("outcome", outcomePrivateAfter),
 			slog.Int("removed", len(dropped)), slog.Int("remaining", len(remaining)))
 		line.submitted = len(remaining)

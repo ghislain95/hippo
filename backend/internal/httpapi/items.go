@@ -230,7 +230,7 @@ func itemFromStore(item store.Item) (Item, error) {
 		Annotations:      nullableOf(item.Annotations),
 		IsPinned:         item.IsPinned,
 		ReadStatus:       ReadStatus(item.ReadStatus),
-		ReadProgress:     float32(item.ReadProgress),
+		ReadProgress:     item.ReadProgress,
 		Attempts:         int(item.Attempts),
 		LastError:        nullableOf(lastError),
 		Assets:           assetsFromStore(item.Assets),
@@ -239,6 +239,7 @@ func itemFromStore(item store.Item) (Item, error) {
 		ExtractedAt:      nullableOf(item.ExtractedAt),
 		AnalyzedAt:       nullableOf(item.AnalyzedAt),
 		ReadAt:           nullableOf(item.ReadAt),
+		ReadProgressAt:   nullableOf(item.ReadProgressAt),
 	}, nil
 }
 

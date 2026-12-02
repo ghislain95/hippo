@@ -156,7 +156,7 @@ func (s *Service) captureNote(ctx context.Context, userID, text, source string, 
 		Kind:      KindNote,
 		Source:    source,
 		Status:    StatusQueued,
-		Title:     noteTitle(text),
+		Title:     NoteTitle(text),
 		UserNote:  &text,
 		ClientID:  req.ClientID,
 		IsPrivate: req.IsPrivate != nil && *req.IsPrivate,
@@ -265,11 +265,12 @@ func ProvisionalTitle(rawURL string) (string, bool) {
 // maxNoteTitle is the length of the provisional title of a note, in Unicode code points (RG-26).
 const maxNoteTitle = 80
 
-// noteTitle is the title of a note until analysis (RG-26): its first line that is not blank,
+// NoteTitle is the title of a note until analysis (RG-26): its first line that is not blank,
 // trimmed (so a \r left by a \r\n line end goes too), cut after maxNoteTitle code points and
 // followed by "…" when longer. A grapheme of several code points may be cut; the analysis
-// replaces the title. text is the trimmed, non-empty text of the note, so a line is found.
-func noteTitle(text string) string {
+// replaces the title. text is the trimmed, non-empty text of the note, so a line is found. It is
+// exported for the edit of a note not analysed yet (internal/editing, edit-and-delete design D3).
+func NoteTitle(text string) string {
 	for line := range strings.SplitSeq(text, "\n") {
 		line = strings.TrimSpace(line)
 		if line == "" {

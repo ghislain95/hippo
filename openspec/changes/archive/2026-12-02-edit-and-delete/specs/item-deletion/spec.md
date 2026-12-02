@@ -1,0 +1,127 @@
+# Spec Delta
+
+## Purpose
+
+Deletes an item for good through `DELETE /api/items/{item_id}`: its fiche, extracted content, tags and image files go, a tombstone without content stays 30 days for the offline sync, then is purged; image files left behind by a crash are removed at start-up.
+
+## ADDED Requirements
+
+### Requirement: Deleting an item removes it for good
+`DELETE /api/items/{item_id}` SHALL answer `204` and, in one write, remove from the item every content (title, URL, notes, annotations, extracted content, fiche, classification), its tags and its images, leaving a tombstone that the sync answers until purged. The item SHALL then answer `404` everywhere it was read (RG-79, ADR-0018, ADR-0035).
+
+#### Scenario: A deleted item is gone from reading and search
+- **GIVEN** an `analyzed` link of the user whose fiche and annotations hold the word `zanzibar`
+- **WHEN** the user sends `DELETE` for this item
+- **THEN** the answer is `204`, `GET /api/items/{item_id}` answers `404`, `GET /api/items` does not list it and `GET /api/items?q=zanzibar` lists nothing
+
+#### Scenario: A deleted item comes as a tombstone in the next sync
+- **GIVEN** a full sync done, then an item of the user deleted
+- **WHEN** the user sends a sync with the token of the full sync
+- **THEN** `deleted.items` holds the item's id and `deleted_at`, and no other part of the answer holds its id
+
+#### Scenario: A tag no longer counts a deleted item
+- **GIVEN** a tag of the user carried by two items, one of which is deleted
+- **WHEN** the user sends a full sync
+- **THEN** the tag is answered with `item_count` 1
+
+#### Scenario: Patching or reading progress of a deleted item answers 404
+- **GIVEN** an item of the user deleted
+- **WHEN** the user sends `PATCH` with `{"is_pinned": true}`, then `PUT /progress` with `{"read_progress": 0.5}`, for this item
+- **THEN** both answers are `404`
+
+### Requirement: The images of a deleted item are removed from disk
+Deleting an image item SHALL make its assets answer `404` and remove their files under the assets folder. A file that cannot be removed SHALL not fail the deletion: the answer is still `204`, and the file is removed at the next start-up (RG-79, ADR-0004).
+
+#### Scenario: The image file of a deleted item is removed
+- **GIVEN** an image item of the user with its asset
+- **WHEN** the user sends `DELETE` for this item
+- **THEN** the answer is `204`, `GET /api/assets/{asset_id}` answers `404`, and the asset's file is no longer in the assets folder
+
+#### Scenario: A file that cannot be removed is removed at the next start
+- **GIVEN** an image item of the user whose file cannot be removed when it is deleted
+- **WHEN** the user sends `DELETE` for this item, then the service starts again
+- **THEN** the answer is `204`, and after the start the file is no longer in the assets folder
+
+### Requirement: Deleting is repeatable and limited to the owner
+`DELETE` of an item already deleted and not purged yet SHALL answer `204` and change nothing, so that a delete replayed by the app's offline queue succeeds. An unknown or purged item, or another user's item, SHALL answer `404` with type `about:blank` and change nothing (RG-90, ADR-0018).
+
+#### Scenario: A delete sent twice
+- **GIVEN** an item of the user deleted
+- **WHEN** the user sends `DELETE` for this item again
+- **THEN** the answer is `204`, and the tombstone keeps its `deleted_at` and `change_seq`
+
+#### Scenario: Another user's item
+- **GIVEN** an item of another user
+- **WHEN** the user sends `DELETE` for this item
+- **THEN** the answer is `404`, and the other user's item is still readable by its owner
+
+#### Scenario: Unknown item
+- **WHEN** the user sends `DELETE` for an id that matches no item
+- **THEN** the answer is `404` with type `about:blank`
+
+### Requirement: An item can be deleted at any processing status
+An item SHALL be deletable whatever its processing status and privacy, including while it waits in tonight's batch or during its immediate analysis; a result that comes back for it SHALL write nothing (RG-79).
+
+#### Scenario: A submitted item is deleted
+- **GIVEN** an item of the user `submitted` in a batch already sent
+- **WHEN** the user sends `DELETE` for this item
+- **THEN** the answer is `204`, and when the batch is applied the item gets no fiche
+
+#### Scenario: A private item is deleted
+- **GIVEN** a private item of the user
+- **WHEN** the user sends `DELETE` for this item
+- **THEN** the answer is `204` and the item answers `404`
+
+### Requirement: Tombstones are purged after 30 days
+At start-up and every night just before the nightly backup, every tombstone of an item, category, content type or tag deleted more than 30 days ago SHALL be removed for good, unless another row still references it. A younger tombstone SHALL stay (RG-79, ADR-0018, ADR-0035).
+
+#### Scenario: A tombstone of 31 days is purged
+- **GIVEN** an item of the user deleted 31 days ago and another deleted 29 days ago
+- **WHEN** the purge runs
+- **THEN** the first item no longer exists in the database, and the second is still a tombstone
+
+#### Scenario: The purge runs before the nightly backup
+- **GIVEN** an item of the user deleted 31 days ago
+- **WHEN** the nightly backup runs
+- **THEN** the copy of the database it writes no longer holds that item
+
+#### Scenario: The purge runs at start-up
+- **GIVEN** an item of the user deleted 31 days ago
+- **WHEN** the service starts
+- **THEN** the item no longer exists in the database
+
+#### Scenario: A referenced category tombstone is kept
+- **GIVEN** a category of the user deleted 31 days ago, still the parent of a live subcategory
+- **WHEN** the purge runs
+- **THEN** the category's tombstone is still there, and the subcategory is unchanged
+
+#### Scenario: A failed purge does not stop the backup
+- **GIVEN** a purge that fails on a database error
+- **WHEN** the nightly backup runs
+- **THEN** the failure is logged and the backup is written
+
+### Requirement: Orphan image files are removed at start-up
+Before the service accepts requests, every file of a user's assets folder named as an asset (`<ULID>.<jpg|png|heic|webp>`) that no asset of that user references SHALL be removed and their number logged. Any other file or folder SHALL be left as is. When the database holds no asset at all while files exist, nothing SHALL be removed and a warning SHALL be logged (RG-79, ADR-0004).
+
+#### Scenario: A file left by a crash during a capture is removed
+- **GIVEN** an image file of the user in the assets folder, named as an asset, that no asset references, and a referenced image file
+- **WHEN** the service starts
+- **THEN** the first file is removed, the referenced file is kept, and a log line counts one removed file
+
+#### Scenario: Unknown files are left alone
+- **GIVEN** the files `.DS_Store`, `@eaDir/x.jpg` and `notes.txt` in the user's assets folder
+- **WHEN** the service starts
+- **THEN** the three files are still there
+
+#### Scenario: An empty database never empties the assets folder
+- **GIVEN** image files in the assets folder and a database with no asset
+- **WHEN** the service starts
+- **THEN** every file is still there, and a warning is logged
+
+### Requirement: Deletion and purge keep content out of the logs
+The log lines of a deletion, of the purge and of the start-up cleanup SHALL hold ids and counts only, never a title, URL, note, annotation or file content (RG-90, ADR-0027).
+
+#### Scenario: A deletion logs no content
+- **GIVEN** an item of the user titled `zanzibar` with the capture note `zanzibar`
+- **WHEN** the user sends `DELETE` for this item
+- **THEN** no log line contains `zanzibar`

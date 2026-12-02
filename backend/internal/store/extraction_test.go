@@ -2,6 +2,7 @@ package store_test
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"testing"
 	"time"
@@ -339,6 +340,26 @@ func TestWriteExtraction(t *testing.T) {
 		item, _ := capture(t, st, owner, link("https://example.com/a"), keepNote)
 		if _, err := st.ItemContent(ctx, other, item.ID); err == nil {
 			t.Error("ItemContent of another user's item: want ErrNotFound")
+		}
+	})
+}
+
+// TestStartExtractionAttemptOfDeletedItem: an extraction selected before a deletion cannot
+// recreate an attempt for the tombstone (design D7 of edit-and-delete).
+func TestStartExtractionAttemptOfDeletedItem(t *testing.T) {
+	t.Run("an attempt of a deleted item is refused and writes nothing", func(t *testing.T) {
+		st, _ := openWithClock(t)
+		ctx := context.Background()
+		owner := newUser(t, st, "owner")
+		item, _ := capture(t, st, owner, link("https://example.com/a"), keepNote)
+		if _, err := st.DeleteItem(ctx, owner, item.ID); err != nil {
+			t.Fatal(err)
+		}
+		if err := st.StartExtractionAttempt(ctx, owner, item.ID); !errors.Is(err, store.ErrNotFound) {
+			t.Errorf("StartExtractionAttempt = %v, want ErrNotFound", err)
+		}
+		if n := store.AttemptCountForTest(t, st, owner); n != 0 {
+			t.Errorf("%d attempts, want none", n)
 		}
 	})
 }

@@ -127,7 +127,7 @@ func (s *Service) CaptureImage(ctx context.Context, userID string, req ImageRequ
 		Kind:      KindImage,
 		Source:    source,
 		Status:    StatusQueued,
-		TitleAt:   func(now time.Time) string { return imageTitle(userNote, now, s.paris) },
+		TitleAt:   func(now time.Time) string { return ImageTitle(userNote, now, s.paris) },
 		UserNote:  userNote,
 		ClientID:  req.ClientID,
 		IsPrivate: req.IsPrivate != nil && *req.IsPrivate,
@@ -262,12 +262,14 @@ var frenchMonths = [12]string{
 	"juillet", "août", "septembre", "octobre", "novembre", "décembre",
 }
 
-// imageTitle is the title of an image until analysis (RG-26): the first non-empty line of its
+// ImageTitle is the title of an image until analysis (RG-26): the first non-empty line of its
 // trimmed capture note userNote, cut as a note's title, or else "Image du <day> <month>
-// <year>", the day of now in loc (Paris), "1er" for the first day of a month.
-func imageTitle(userNote *string, now time.Time, loc *time.Location) string {
+// <year>", the day of now in loc (Paris), "1er" for the first day of a month. The edit of an
+// image not analysed yet passes its capture date as now (internal/editing, edit-and-delete
+// design D3).
+func ImageTitle(userNote *string, now time.Time, loc *time.Location) string {
 	if userNote != nil {
-		if title := noteTitle(*userNote); title != "" {
+		if title := NoteTitle(*userNote); title != "" {
 			return title
 		}
 	}

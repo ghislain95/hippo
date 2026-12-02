@@ -280,6 +280,24 @@ func (e FicheTutorialTemplate) Valid() bool {
 	}
 }
 
+// Defines values for ForcedReadStatus.
+const (
+	ForcedReadStatusRead   ForcedReadStatus = "read"
+	ForcedReadStatusToRead ForcedReadStatus = "to_read"
+)
+
+// Valid indicates whether the value is a known member of the ForcedReadStatus enum.
+func (e ForcedReadStatus) Valid() bool {
+	switch e {
+	case ForcedReadStatusRead:
+		return true
+	case ForcedReadStatusToRead:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for Freshness.
 const (
 	Dated    Freshness = "dated"
@@ -381,19 +399,19 @@ func (e ProposalStatus) Valid() bool {
 
 // Defines values for ReadStatus.
 const (
-	InProgress ReadStatus = "in_progress"
-	Read       ReadStatus = "read"
-	ToRead     ReadStatus = "to_read"
+	ReadStatusInProgress ReadStatus = "in_progress"
+	ReadStatusRead       ReadStatus = "read"
+	ReadStatusToRead     ReadStatus = "to_read"
 )
 
 // Valid indicates whether the value is a known member of the ReadStatus enum.
 func (e ReadStatus) Valid() bool {
 	switch e {
-	case InProgress:
+	case ReadStatusInProgress:
 		return true
-	case Read:
+	case ReadStatusRead:
 		return true
-	case ToRead:
+	case ReadStatusToRead:
 		return true
 	default:
 		return false
@@ -833,6 +851,9 @@ type FicheTutorial struct {
 // FicheTutorialTemplate defines model for FicheTutorial.Template.
 type FicheTutorialTemplate string
 
+// ForcedReadStatus A read status the user forces (RG-75); `in_progress` only comes from a position.
+type ForcedReadStatus string
+
 // Freshness defines model for Freshness.
 type Freshness string
 
@@ -905,7 +926,10 @@ type Item struct {
 	Model         nullable.Nullable[string]    `json:"model"`
 	PromptVersion nullable.Nullable[int]       `json:"prompt_version"`
 	ReadAt        nullable.Nullable[time.Time] `json:"read_at"`
-	ReadProgress  float32                      `json:"read_progress"`
+	ReadProgress  float64                      `json:"read_progress"`
+
+	// ReadProgressAt Last time the reading position or status was written by PUT /progress; null until then, and again after unread.
+	ReadProgressAt nullable.Nullable[time.Time] `json:"read_progress_at"`
 
 	// ReadStatus Where the user is in reading (glossary "Statut de lecture").
 	ReadStatus     ReadStatus             `json:"read_status"`
@@ -959,7 +983,7 @@ type ItemPatch struct {
 	IsPinned    *bool           `json:"is_pinned,omitempty"`
 	IsPrivate   *bool           `json:"is_private,omitempty"`
 
-	// Tags Replaces the tags of the item; names are normalised (RG-58), new ones are created.
+	// Tags Replaces the tags of the item by name: normalised as the AI's (RG-58), duplicates merged, unknown names created; 0 to 5 distinct tags once normalised, so a longer list whose names merge is accepted. `[]` removes every tag.
 	Tags     *[]string                 `json:"tags,omitempty"`
 	UserNote nullable.Nullable[string] `json:"user_note,omitempty"`
 }
@@ -985,7 +1009,10 @@ type ItemSummary struct {
 
 	// Kind What was captured (glossary "Forme de l'élément").
 	Kind         ItemKind `json:"kind"`
-	ReadProgress float32  `json:"read_progress"`
+	ReadProgress float64  `json:"read_progress"`
+
+	// ReadProgressAt Last time the reading position or status was written by PUT /progress; null until then, and again after unread.
+	ReadProgressAt nullable.Nullable[time.Time] `json:"read_progress_at"`
 
 	// ReadStatus Where the user is in reading (glossary "Statut de lecture").
 	ReadStatus ReadStatus `json:"read_status"`
@@ -1063,10 +1090,10 @@ type ReadStatus string
 
 // ReadingProgress The reading position, a forced read status, or both.
 type ReadingProgress struct {
-	ReadProgress *float32 `json:"read_progress,omitempty"`
+	ReadProgress *float64 `json:"read_progress,omitempty"`
 
-	// ReadStatus Where the user is in reading (glossary "Statut de lecture").
-	ReadStatus *ReadStatus `json:"read_status,omitempty"`
+	// ReadStatus A read status the user forces (RG-75); `in_progress` only comes from a position.
+	ReadStatus *ForcedReadStatus `json:"read_status,omitempty"`
 }
 
 // Review defines model for Review.
@@ -3458,7 +3485,7 @@ func (response UpdateItem200JSONResponse) VisitUpdateItemResponse(w http.Respons
 }
 
 type UpdateItem400ApplicationProblemPlusJSONResponse struct {
-	BadRequestApplicationProblemPlusJSONResponse
+	ProblemApplicationProblemPlusJSONResponse
 }
 
 func (response UpdateItem400ApplicationProblemPlusJSONResponse) VisitUpdateItemResponse(w http.ResponseWriter) error {
@@ -3613,7 +3640,7 @@ func (response UpdateReadingProgress200JSONResponse) VisitUpdateReadingProgressR
 }
 
 type UpdateReadingProgress400ApplicationProblemPlusJSONResponse struct {
-	BadRequestApplicationProblemPlusJSONResponse
+	ProblemApplicationProblemPlusJSONResponse
 }
 
 func (response UpdateReadingProgress400ApplicationProblemPlusJSONResponse) VisitUpdateReadingProgressResponse(w http.ResponseWriter) error {

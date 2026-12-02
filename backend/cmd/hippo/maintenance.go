@@ -1,0 +1,78 @@
+package main
+
+import (
+	"context"
+	"log/slog"
+	"time"
+
+	"github.com/ghislain95/hippo/backend/internal/assetfs"
+	"github.com/ghislain95/hippo/backend/internal/store"
+)
+
+// The maintenance of the data at start-up and before the nightly backup (edit-and-delete
+// design D8, D9). Both run across every user, as the migrations do: they read no content and
+// answer no client, the documented exception to RG-90. Their logs hold counts only, never a
+// file name nor an item's content.
+
+// purgeTombstones removes the tombstones deleted more than 30 days before now (RG-79). A failure
+// is logged at error level and stops nothing: neither the start-up nor the backup that follows.
+func purgeTombstones(ctx context.Context, st *store.Store, now time.Time, logger *slog.Logger) {
+	counts, err := st.PurgeTombstones(ctx, now.Add(-store.TombstoneRetention))
+	if err != nil {
+		// The store's errors name tables and statements, never a value of a row.
+		logger.ErrorContext(ctx, "purge tombstones", slog.String("error", err.Error()))
+		return
+	}
+	logger.InfoContext(ctx, "purge tombstones",
+		slog.Int("items", counts.Items), slog.Int("categories", counts.Categories),
+		slog.Int("content_types", counts.ContentTypes), slog.Int("tags", counts.Tags),
+		slog.Int64("purged_through", counts.PurgedThrough))
+}
+
+// removeOrphanImages removes the image files no asset references: a crash between the rename of
+// a capture's file and its commit, or a deletion whose file could not be removed (RG-79,
+// ADR-0004). It runs at start-up only, before the server accepts captures, so that no file of
+// a capture under way is ever seen. Only the files named as an asset are considered
+// (assetfs.Dir.AssetFiles). When the database holds no asset at all while such files exist, it
+// removes nothing and warns: a new or wrong database must never empty the folder. A failure is
+// logged and stops nothing.
+func removeOrphanImages(ctx context.Context, st *store.Store, assets *assetfs.Dir, logger *slog.Logger) {
+	files, err := assets.AssetFiles()
+	if err != nil {
+		logger.ErrorContext(ctx, "orphan scan failed", slog.String("error", err.Error())) // assetfs errors name no file
+		return
+	}
+	if len(files) == 0 {
+		return
+	}
+	referenced, err := st.AssetPaths(ctx)
+	if err != nil {
+		logger.ErrorContext(ctx, "orphan scan failed", slog.String("error", err.Error()))
+		return
+	}
+	if len(referenced) == 0 {
+		logger.WarnContext(ctx, "orphan scan skipped", slog.String("reason", "no asset in the database"),
+			slog.Int("files", len(files)))
+		return
+	}
+	removed, notRemoved := 0, 0
+	var lastErr error
+	for _, rel := range files {
+		if referenced[rel] {
+			continue
+		}
+		if err := assets.Remove(rel); err != nil {
+			notRemoved++
+			lastErr = err
+			continue
+		}
+		removed++
+	}
+	if removed > 0 {
+		logger.InfoContext(ctx, "removed orphan images", slog.Int("count", removed))
+	}
+	if notRemoved > 0 {
+		logger.WarnContext(ctx, "orphan images not removed", slog.Int("count", notRemoved),
+			slog.String("error", lastErr.Error()))
+	}
+}

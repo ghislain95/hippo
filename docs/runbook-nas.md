@@ -264,7 +264,8 @@ La coller dans `TS_AUTHKEY` du `.env`. Elle ne sert qu'au premier démarrage : l
    - `"msg":"hippo started"` avec `"version"` : le SHA complet, qui **commence par** les 7 caractères du tag ;
    - `"msg":"analysis prices"` avec le modèle et les deux prix ;
    - `"msg":"no ANTHROPIC_API_KEY: the nightly analysis sends nothing"` (attendu en phase 1) ;
-   - `"msg":"backup scheduled"` avec `"backup_schedule"` et `"next_run"` : la prochaine sauvegarde de nuit, en UTC.
+   - `"msg":"backup scheduled"` avec `"backup_schedule"` et `"next_run"` : la prochaine sauvegarde de nuit, en UTC ;
+   - `"msg":"purge tombstones"` : les éléments, catégories, types et tags supprimés depuis plus de 30 jours, effacés pour de bon (à 0 sur une base neuve) ; s'il y en a, `"msg":"removed orphan images"` avec `"count"` : des images qu'aucun élément ne référence plus, retirées.
 
    Aucune ligne ne contient de token, de clé ni de contenu d'élément.
 
@@ -613,10 +614,10 @@ sudo du -sh "$SAUVEGARDES"
 **Lire la sauvegarde de la nuit**, le matin (NAS) :
 
 ```bash
-sudo docker compose -f "$HIPPO_DIR/docker-compose.yml" logs --since 24h hippo | grep -E '"msg":"backup|"schedule":"backup"'
+sudo docker compose -f "$HIPPO_DIR/docker-compose.yml" logs --since 24h hippo | grep -E '"msg":"(backup|purge tombstones)|"schedule":"backup"'
 ```
 
-Attendu : une ligne `backup` vers 3 h avec `"trigger":"nightly"` et `"outcome":"ok"`. Ses champs : `backup` (le nom), `backend_version`, `migration_version`, `database_bytes`, `images`, `images_copied`, `images_linked`, `images_gone` (une image supprimée pendant la sauvegarde : sans gravité), `image_bytes_written`, `duration_ms`, `backups_removed`, `leftovers_removed`. Les autres `outcome` :
+Attendu : une ligne `backup` vers 3 h avec `"trigger":"nightly"` et `"outcome":"ok"`. Ses champs : `backup` (le nom), `backend_version`, `migration_version`, `database_bytes`, `images`, `images_copied`, `images_linked`, `images_gone` (une image supprimée pendant la sauvegarde : sans gravité ; la base de cette sauvegarde peut garder l'élément sans son image), `image_bytes_written`, `duration_ms`, `backups_removed`, `leftovers_removed`. Les autres `outcome` :
 
 | `outcome` | Sens |
 | --- | --- |
@@ -628,6 +629,8 @@ Attendu : une ligne `backup` vers 3 h avec `"trigger":"nightly"` et `"outcome":"
 | `stopped` | Hippo s'est arrêté pendant la sauvegarde ; rien ne reste de cette sauvegarde |
 
 Une ligne `backup retention` (`error`) signale un effacement impossible : la sauvegarde existe quand même.
+
+Juste avant, une ligne `purge tombstones` : les suppressions de plus de 30 jours effacées pour de bon, pour que la sauvegarde ne les garde pas. En `"level":"ERROR"`, la purge a échoué ; la sauvegarde est faite quand même, et la purge est retentée au prochain démarrage ou la nuit suivante. `hippo backup` ne purge pas.
 
 **Risques acceptés** par Ghislain le 12 novembre 2026 ([ADR-0039](adr/0039-sauvegardes-sur-le-nas.md)) : un vol, un incendie, une surtension ou un rançongiciel qui atteint le NAS emporte Hippo et ses sauvegardes ensemble ; une image abîmée sur le disque l'est dans toutes les sauvegardes qui la lient. Le RAID 1 couvre la panne d'un disque, pas ces risques.
 
@@ -645,6 +648,9 @@ Une ligne `backup retention` (`error`) signale un effacement impossible : la sau
 | Aucune ligne `backup` la nuit alors que `backup scheduled` est au démarrage | `LOG_LEVEL` au-dessus d'`info` dans `.env` masque la ligne d'une sauvegarde réussie : remettre `info` (la commande `hippo backup`, elle, imprime toujours sa ligne) |
 | `hippo backup` : `"outcome":"name_taken"` | deux sauvegardes lancées dans la même seconde : relancer |
 | Un dossier `.partial-…` dans `$SAUVEGARDES` alors qu'aucune sauvegarde ne tourne | laissé par un arrêt brutal pendant une sauvegarde : la suivante le supprime, n'y rien toucher |
+| Au démarrage, `"msg":"orphan scan skipped"` (`"level":"WARN"`, `"files"`) | la base n'a aucune image alors que `data/assets` contient des fichiers d'images : Hippo n'a rien retiré. Vérifier que le volume monté est le bon (`sudo ls -ln "$HIPPO_DIR/data"`), que la base n'a pas été remplacée par une base neuve ; une restauration remet la base et les images ensemble (section 8) |
+| `"msg":"orphan images not removed"` ou `"msg":"delete item: file not removed"` (`"level":"WARN"`) | une image n'a pas pu être retirée de `data/assets`, le plus souvent un fichier qui n'appartient pas à 65532 : `sudo ls -lnR "$HIPPO_DIR/data/assets"`. L'élément est quand même supprimé ; le fichier est retenté à chaque démarrage |
+| `"msg":"orphan scan failed"` ou `"msg":"purge tombstones"` en `"level":"ERROR"` | le dossier des images ou la base n'a pas pu être lu, ou la base a refusé la purge ; rien n'a été retiré et Hippo tourne quand même. Lire `error`, puis les droits de `data/` (section 1 point 3) ; c'est retenté au démarrage suivant |
 | Pas de ligne `backup` le matin | NAS éteint ou Hippo arrêté à 3 h (pas de rattrapage) ; une ligne `scheduled run missed` avec `"schedule":"backup"` ; sinon chercher `backup scheduled` au dernier démarrage (section 9) |
 | Après un `exec -u root`, Hippo n'arrive plus à ouvrir ou à écrire sa base | des fichiers `hippo.db-wal` ou `hippo.db-shm` appartiennent à root : `sudo sh -c 'chown 65532:65532 "$1"/data/hippo.db*' sh "$HIPPO_DIR"` (le `*` doit s'étendre en root), puis redémarrer ; ne jamais lancer `hippo backup` avec `-u root` |
 | `pull` : « manifest unknown » | le tag n'existe pas : le relire sur la page du paquet GHCR |
