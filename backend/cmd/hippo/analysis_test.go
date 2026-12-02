@@ -177,14 +177,22 @@ func (e *analysisEnv) status(t *testing.T, id string) string {
 
 func (e *analysisEnv) start(t *testing.T) func() {
 	t.Helper()
-	stop, err := startAnalysis(context.Background(), e.opts)
+	_, stop := e.startPass(t)
+	return stop
+}
+
+// startPass starts the analysis and returns its pass and its stop, run at the end of the test
+// unless the test runs it.
+func (e *analysisEnv) startPass(t *testing.T) (*analysis.Pass, func()) {
+	t.Helper()
+	pass, stop, err := startAnalysis(context.Background(), e.opts)
 	if err != nil {
 		t.Fatalf("startAnalysis: %v", err)
 	}
 	var once sync.Once
 	stopOnce := func() { once.Do(stop) }
 	t.Cleanup(stopOnce)
-	return stopOnce
+	return pass, stopOnce
 }
 
 func receive(t *testing.T, ch <-chan struct{}, what string) {

@@ -60,3 +60,13 @@ func FollowBatch(ctx context.Context, p *Pass, userID string, b store.Batch) Fol
 	defer p.mu.Unlock()
 	return p.followBatch(ctx, userID, b)
 }
+
+// WithBeforeSend runs hook between the request building of an immediate analysis and its last
+// privacy check before the call (RG-12 tests, analyze-and-retry design D12).
+func WithBeforeSend(cfg *PassConfig, hook func(ctx context.Context, userID, itemID string)) {
+	cfg.beforeSend = hook
+}
+
+// SetAfterLock runs hook in Analyze right after the pass lock is taken, before the checks
+// under it (tests of a shutdown starting in that window).
+func SetAfterLock(p *Pass, hook func()) { p.afterLock = hook }

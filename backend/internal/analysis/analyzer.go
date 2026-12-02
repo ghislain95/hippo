@@ -10,7 +10,7 @@ import (
 )
 
 // Analyzer is the AI service, behind which the Anthropic SDK hides (ADR-0005, design.md D9):
-// internal/analysis/anthropic implements it, analysistest fakes it. E3-06 adds its methods.
+// internal/analysis/anthropic implements it, analysistest fakes it.
 type Analyzer interface {
 	// CreateBatch sends the Message Batches create body, size bytes read from body, once: never
 	// retried, since a second create would be a second batch. It returns the batch Anthropic
@@ -30,7 +30,19 @@ type Analyzer interface {
 	// ErrResultsUnavailable on a 404, a *QueryError for any other error status. The caller
 	// closes the reader.
 	Results(ctx context.Context, anthropicID string) (ResultReader, error)
+	// Message sends the body of one Messages API request, size bytes read from body, once:
+	// never retried, since a second call would be a second bill (design D10 of
+	// analyze-and-retry). It returns the result of an answered call (Kind ResultSucceeded,
+	// StopReason, ToolCalls, Usage; no CustomID), a *RejectedError for a client error status
+	// (4xx), a *ServerError for a server error status (5xx), an error wrapping
+	// ErrUnreadableAnswer for an answer that cannot be read, or another error when no answer
+	// came (none, cut, the context done).
+	Message(ctx context.Context, body io.ReadSeeker, size int64) (Result, error)
 }
+
+// ErrUnreadableAnswer: the answer of a direct call is not a message Hippo can read (not JSON,
+// over 4 MiB, not a message). No usable answer: nothing is written (analyze-and-retry D10).
+var ErrUnreadableAnswer = errors.New("unreadable answer")
 
 // Processing states of a batch, as the service reports them (BatchState.Processing).
 const (
@@ -150,6 +162,11 @@ var ErrRejected = errors.New("batch rejected")
 type RejectedError struct {
 	Status int
 	Type   string
+	// Billing is set for a 400 invalid_request_error whose message speaks of billing, credit
+	// or a spend limit: the API answers so when a spend limit is reached, and most likely when
+	// the prepaid credit is exhausted. Not the request's fault: an immediate analysis counts no
+	// attempt for it (analyze-and-retry design D10). The message itself is never kept.
+	Billing bool
 }
 
 func (e *RejectedError) Error() string {

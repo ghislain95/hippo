@@ -139,41 +139,91 @@ type AnalysisWrite struct {
 	Reason string
 }
 
-// submittedItem is the state of an item read under the write transaction of its result.
-type submittedItem struct {
+// resultTarget is where a result comes from, and so which items it may be written on (design
+// D3 of analyze-and-retry): a line of the batch batchID, written only while the item is still
+// submitted in that batch; or a direct call (batchID ""), written while the item is extracted,
+// analyzed or failed, whatever changed on it during the call but its deletion.
+type resultTarget struct {
+	batchID string
+	direct  bool
+}
+
+// batchTarget is the target of a result line of the batch batchID.
+func batchTarget(batchID string) resultTarget { return resultTarget{batchID: batchID} }
+
+// callTarget is the target of the answer of a direct call.
+var callTarget = resultTarget{direct: true}
+
+// inTarget is the SQL condition, on the items row, of an item the target may write; its
+// arguments are targetArgs. One constant condition serves both targets, so that no statement
+// is built by concatenation.
+const inTarget = `((? = 1 AND status IN ('extracted', 'analyzed', 'failed'))
+	OR (? = 0 AND status = 'submitted' AND batch_id IS ?))`
+
+// targetWhere is the WHERE clause of a write of an item by a target: its arguments are userID,
+// itemID, then targetArgs. It is the condition lockItem read under the same transaction.
+const targetWhere = ` WHERE user_id = ? AND id = ? AND deleted_at IS NULL AND ` + inTarget
+
+// clearBatch is the SET fragment that leaves the item without batch, whatever its new status,
+// for a direct call: its result was not produced by the batch a failed or analysed item kept
+// (design D3). A batch keeps its id on a failed or analysed item, for traceability. Its
+// argument is clearArg.
+const clearBatch = `batch_id = CASE WHEN ? = 1 THEN NULL ELSE batch_id END, `
+
+// targetArgs are the arguments of inTarget.
+func (r resultTarget) targetArgs() []any {
+	return []any{boolInt(r.direct), boolInt(r.direct), r.batchID}
+}
+
+// whereArgs are the arguments of targetWhere for the item itemID of userID.
+func (r resultTarget) whereArgs(userID, itemID string) []any {
+	return append([]any{userID, itemID}, r.targetArgs()...)
+}
+
+// clearArg is the argument of clearBatch.
+func (r resultTarget) clearArg() any { return boolInt(r.direct) }
+
+// lockedItem is the state of an item read under the write transaction of its result.
+type lockedItem struct {
 	attempts   int64
+	lastError  sql.Null[string]
 	retried    bool
 	typeID     sql.Null[int64]
 	categoryID sql.Null[int64]
 	userEdited []string
 }
 
-// lockSubmitted reads the item itemID of userID inside tx and tells whether it is still
-// submitted in batchID and not deleted: the idempotence key of a result (design D4). A
-// settlement other than "" means nothing is to be written.
-func lockSubmitted(ctx context.Context, tx *sql.Tx, userID, batchID, itemID string) (submittedItem, Settlement, error) {
+// lockItem reads the item itemID of userID inside tx and tells whether the target may write it
+// and it is not deleted (design D4 of apply-batch-results, D3 of analyze-and-retry). A
+// settlement other than "" means nothing is to be written. For a direct call on a failed item,
+// the attempts count from zero and the last error is cleared (decision Q6): the new values are
+// computed from this state and written explicitly.
+func lockItem(ctx context.Context, tx *sql.Tx, userID, itemID string, target resultTarget) (lockedItem, Settlement, error) {
 	var (
-		item             submittedItem
-		inBatch, deleted bool
-		userEdited       string
+		item                     lockedItem
+		matches, deleted, failed bool
+		userEdited               string
 	)
 	err := tx.QueryRowContext(ctx,
-		`SELECT status = 'submitted' AND batch_id IS ?, deleted_at IS NOT NULL, attempts, incomplete_retried, type_id,
+		`SELECT `+inTarget+`, deleted_at IS NOT NULL, status = 'failed', attempts, last_error, incomplete_retried, type_id,
 		   category_id, user_edited
-		 FROM items WHERE user_id = ? AND id = ?`, batchID, userID, itemID).Scan(
-		&inBatch, &deleted, &item.attempts, &item.retried, &item.typeID, &item.categoryID, &userEdited)
+		 FROM items WHERE user_id = ? AND id = ?`, append(target.targetArgs(), userID, itemID)...).Scan(
+		&matches, &deleted, &failed, &item.attempts, &item.lastError, &item.retried, &item.typeID, &item.categoryID, &userEdited)
 	switch {
 	case errors.Is(err, sql.ErrNoRows):
-		return submittedItem{}, SettledNotSubmitted, nil
+		return lockedItem{}, SettledNotSubmitted, nil
 	case err != nil:
-		return submittedItem{}, "", fmt.Errorf("read item %s: %w", itemID, err)
-	case !inBatch:
-		return submittedItem{}, SettledNotSubmitted, nil
+		return lockedItem{}, "", fmt.Errorf("read item %s: %w", itemID, err)
+	case !matches:
+		return lockedItem{}, SettledNotSubmitted, nil
 	case deleted:
-		return submittedItem{}, SettledDeleted, nil
+		return lockedItem{}, SettledDeleted, nil
 	}
 	if err := json.Unmarshal([]byte(userEdited), &item.userEdited); err != nil {
-		return submittedItem{}, "", fmt.Errorf("read item %s: user_edited: %w", itemID, err)
+		return lockedItem{}, "", fmt.Errorf("read item %s: user_edited: %w", itemID, err)
+	}
+	if target.direct && failed {
+		item.attempts, item.lastError = 0, sql.Null[string]{}
 	}
 	return item, "", nil
 }
@@ -182,24 +232,46 @@ func lockSubmitted(ctx context.Context, tx *sql.Tx, userID, batchID, itemID stri
 // batchID, when it writes no analysis (design D4), in one write transaction: only while the
 // item is still submitted in that batch and not deleted, re-read under the transaction, so
 // that a line applied before a stop, or repeated, writes nothing. Each write advances
-// updated_at and change_seq. An extracted item has no batch; a failed one keeps it.
+// updated_at and change_seq. An extracted item has no batch; a failed one keeps it. A private
+// item with a fiche put back in the queue goes back to analyzed instead (design D6 of
+// analyze-and-retry); the settlement stays the outcome's.
 func (s *Store) SettleItem(ctx context.Context, userID, batchID, itemID string, outcome Outcome) (Settlement, error) {
 	switch outcome {
 	case OutcomeRequeue, OutcomeCut, OutcomeInvalid, OutcomeErrored, OutcomeStorageFailed:
 	default:
 		return "", fmt.Errorf("settle item %s: unknown outcome %q", itemID, outcome)
 	}
+	return s.settleTx(ctx, userID, itemID, batchTarget(batchID), outcome)
+}
+
+// SettleCall writes the outcome of the answer of a direct call on the item itemID of userID,
+// when it writes no analysis (design D3 of analyze-and-retry), in one write transaction: only
+// while the item is extracted, analyzed or failed and not deleted, re-read under the
+// transaction. It applies the outcomes of a result line (RG-35, RG-36), except a requeue, which
+// a call never asks: a failed item counts its attempts from zero, the item is left without
+// batch in every outcome, a fiche it had is kept. Each write advances updated_at and change_seq.
+func (s *Store) SettleCall(ctx context.Context, userID, itemID string, outcome Outcome) (Settlement, error) {
+	switch outcome {
+	case OutcomeCut, OutcomeInvalid, OutcomeErrored, OutcomeStorageFailed:
+	default:
+		return "", fmt.Errorf("settle call on item %s: outcome %q is not one of a call", itemID, outcome)
+	}
+	return s.settleTx(ctx, userID, itemID, callTarget, outcome)
+}
+
+// settleTx runs settle in its own write transaction.
+func (s *Store) settleTx(ctx context.Context, userID, itemID string, target resultTarget, outcome Outcome) (Settlement, error) {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return "", fmt.Errorf("settle item %s: %w", itemID, err)
 	}
 	defer func() { _ = tx.Rollback() }() // no-op after Commit
 
-	item, skipped, err := lockSubmitted(ctx, tx, userID, batchID, itemID)
+	item, skipped, err := lockItem(ctx, tx, userID, itemID, target)
 	if err != nil || skipped != "" {
 		return skipped, err
 	}
-	settled, err := s.settle(ctx, tx, userID, batchID, itemID, item, outcome)
+	settled, err := s.settle(ctx, tx, userID, itemID, target, item, outcome)
 	if err != nil {
 		return "", fmt.Errorf("settle item %s: %w", itemID, err)
 	}
@@ -209,15 +281,15 @@ func (s *Store) SettleItem(ctx context.Context, userID, batchID, itemID string, 
 	return settled, nil
 }
 
-// settle writes outcome on the submitted item inside tx.
-func (s *Store) settle(ctx context.Context, tx *sql.Tx, userID, batchID, itemID string, item submittedItem, outcome Outcome) (Settlement, error) {
+// settle writes outcome on the item locked for target inside tx. The attempts and the last
+// error are written from the locked state (lockItem).
+func (s *Store) settle(ctx context.Context, tx *sql.Tx, userID, itemID string, target resultTarget, item lockedItem, outcome Outcome) (Settlement, error) {
 	seq, err := nextChangeSeq(ctx, tx)
 	if err != nil {
 		return "", err
 	}
 	date := s.now().UTC().Format(TimeLayout)
-	const where = ` WHERE user_id = ? AND id = ? AND batch_id = ? AND status = 'submitted'`
-	key := []any{userID, itemID, batchID}
+	key := target.whereArgs(userID, itemID)
 	var (
 		result  sql.Result
 		settled = SettledExtracted
@@ -225,17 +297,19 @@ func (s *Store) settle(ctx context.Context, tx *sql.Tx, userID, batchID, itemID 
 	switch {
 	case outcome == OutcomeRequeue:
 		result, err = tx.ExecContext(ctx,
-			`UPDATE items SET status = 'extracted', batch_id = NULL, updated_at = ?, change_seq = ?`+where,
+			`UPDATE items SET status = 'extracted', batch_id = NULL, updated_at = ?, change_seq = ?`+targetWhere,
 			append([]any{date, seq}, key...)...)
 	case outcome == OutcomeCut && item.retried:
 		settled = SettledFailed
 		result, err = tx.ExecContext(ctx,
-			`UPDATE items SET status = 'failed', last_error = ?, updated_at = ?, change_seq = ?`+where,
-			append([]any{LastErrorTooLong, date, seq}, key...)...)
+			`UPDATE items SET status = 'failed', `+clearBatch+`attempts = ?, last_error = ?, updated_at = ?,
+			   change_seq = ?`+targetWhere,
+			append([]any{target.clearArg(), item.attempts, LastErrorTooLong, date, seq}, key...)...)
 	case outcome == OutcomeCut:
 		result, err = tx.ExecContext(ctx,
-			`UPDATE items SET status = 'extracted', batch_id = NULL, incomplete_retried = 1, updated_at = ?, change_seq = ?`+where,
-			append([]any{date, seq}, key...)...)
+			`UPDATE items SET status = 'extracted', batch_id = NULL, attempts = ?, last_error = ?, incomplete_retried = 1,
+			   updated_at = ?, change_seq = ?`+targetWhere,
+			append([]any{item.attempts, item.lastError, date, seq}, key...)...)
 	default: // OutcomeInvalid, OutcomeErrored, OutcomeStorageFailed: one attempt (RG-35)
 		code := LastErrorInvalidResponse
 		switch outcome {
@@ -247,13 +321,14 @@ func (s *Store) settle(ctx context.Context, tx *sql.Tx, userID, batchID, itemID 
 		if item.attempts+1 >= MaxAttempts {
 			settled = SettledFailed
 			result, err = tx.ExecContext(ctx,
-				`UPDATE items SET status = 'failed', attempts = attempts + 1, last_error = ?, updated_at = ?, change_seq = ?`+where,
-				append([]any{code, date, seq}, key...)...)
+				`UPDATE items SET status = 'failed', `+clearBatch+`attempts = ?, last_error = ?, updated_at = ?,
+				   change_seq = ?`+targetWhere,
+				append([]any{target.clearArg(), item.attempts + 1, code, date, seq}, key...)...)
 		} else {
 			result, err = tx.ExecContext(ctx,
-				`UPDATE items SET status = 'extracted', batch_id = NULL, attempts = attempts + 1, last_error = ?, updated_at = ?,
-				   change_seq = ?`+where,
-				append([]any{code, date, seq}, key...)...)
+				`UPDATE items SET status = 'extracted', batch_id = NULL, attempts = ?, last_error = ?, updated_at = ?,
+				   change_seq = ?`+targetWhere,
+				append([]any{item.attempts + 1, code, date, seq}, key...)...)
 		}
 	}
 	if err != nil {
@@ -264,10 +339,41 @@ func (s *Store) settle(ctx context.Context, tx *sql.Tx, userID, batchID, itemID 
 		return "", fmt.Errorf("write outcome %s: %w", outcome, err)
 	}
 	if n != 1 {
-		// lockSubmitted read the item submitted in this transaction: a programming error.
+		// lockItem read the item in the target in this transaction: a programming error.
 		return "", fmt.Errorf("write outcome %s: %d rows written, want 1", outcome, n)
 	}
+	if settled == SettledExtracted {
+		if err := cancelQueuedReanalysis(ctx, tx, userID, []string{itemID}); err != nil {
+			return "", fmt.Errorf("write outcome %s: %w", outcome, err)
+		}
+	}
 	return settled, nil
+}
+
+// cancelQueuedReanalysis puts back to analyzed, with its fiche, each item of ids of userID that
+// is extracted, private and has a fiche: a queued reanalysis of a private item, which checking
+// Privé cancels (RG-14, decision Q9, design D6 of analyze-and-retry). Its counters are reset;
+// its fiche, classification and analyzed_at are untouched. It runs at the end of every
+// transaction that puts items back to extracted, which already wrote these rows with a fresh
+// change_seq and updated_at: it draws no sequence of its own.
+func cancelQueuedReanalysis(ctx context.Context, tx *sql.Tx, userID string, ids []string) error {
+	for _, id := range ids {
+		if _, err := tx.ExecContext(ctx,
+			`UPDATE items SET status = 'analyzed', batch_id = NULL, attempts = 0, last_error = NULL, incomplete_retried = 0
+			 WHERE user_id = ? AND id = ? AND status = 'extracted' AND is_private = 1 AND fiche_json IS NOT NULL
+			   AND deleted_at IS NULL`, userID, id); err != nil {
+			return fmt.Errorf("cancel queued reanalysis of item %s: %w", id, err)
+		}
+	}
+	return nil
+}
+
+// Provenance is what an analysis records of the request that produced it (RG-64): the model,
+// prompt version and envelope version it was built with.
+type Provenance struct {
+	Model           string
+	PromptVersion   int
+	EnvelopeVersion int
 }
 
 // WriteAnalysis writes a valid response of the item itemID of userID in its batch batchID, in
@@ -280,15 +386,35 @@ func (s *Store) settle(ctx context.Context, tx *sql.Tx, userID, batchID, itemID 
 // RG-57, RG-59), the tags reused or created (RG-58), each new row with its own change_seq;
 // nothing existing is changed (RG-56). A field of user_edited keeps its value and proposes
 // nothing (RG-61). The item gets status analyzed, the model, prompt and envelope versions of
-// its batch row (RG-64), and its failure counters reset.
+// its batch row (RG-64), and its failure counters reset. When it already had a fiche, its
+// reading position goes back to 0, its read status, pin, annotations and capture note
+// untouched (RG-61, RG-62).
 func (s *Store) WriteAnalysis(ctx context.Context, userID, batchID, itemID string, a Analysis) (AnalysisWrite, error) {
+	return s.writeAnalysisTx(ctx, userID, itemID, batchTarget(batchID), nil, a)
+}
+
+// WriteCallAnalysis writes the valid response of a direct call on the item itemID of userID, in
+// one write transaction, as WriteAnalysis writes a line of a batch (design D3 of
+// analyze-and-retry): only while the item is extracted, analyzed or failed and not deleted,
+// whatever else changed on it during the call (privacy, a correction, « Relancer »). The item
+// records the versions of p, those the request was built with (RG-64), and is left without
+// batch. A failed item counts its attempts from zero when a database step rejects the response.
+func (s *Store) WriteCallAnalysis(ctx context.Context, userID, itemID string, p Provenance, a Analysis) (AnalysisWrite, error) {
+	if p.Model == "" || p.PromptVersion < 1 || p.EnvelopeVersion < 1 {
+		return AnalysisWrite{}, errors.New("write call analysis: model, prompt version and envelope version are required")
+	}
+	return s.writeAnalysisTx(ctx, userID, itemID, callTarget, &p, a)
+}
+
+// writeAnalysisTx runs writeAnalysis in its own write transaction.
+func (s *Store) writeAnalysisTx(ctx context.Context, userID, itemID string, target resultTarget, p *Provenance, a Analysis) (AnalysisWrite, error) {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return AnalysisWrite{}, fmt.Errorf("write analysis of item %s: %w", itemID, err)
 	}
 	defer func() { _ = tx.Rollback() }() // no-op after Commit
 
-	written, err := s.writeAnalysis(ctx, tx, userID, batchID, itemID, a)
+	written, err := s.writeAnalysis(ctx, tx, userID, itemID, target, p, a)
 	if err != nil {
 		return AnalysisWrite{}, fmt.Errorf("write analysis of item %s: %w", itemID, err)
 	}
@@ -298,19 +424,20 @@ func (s *Store) WriteAnalysis(ctx context.Context, userID, batchID, itemID strin
 	return written, nil
 }
 
-func (s *Store) writeAnalysis(ctx context.Context, tx *sql.Tx, userID, batchID, itemID string, a Analysis) (AnalysisWrite, error) {
-	item, skipped, err := lockSubmitted(ctx, tx, userID, batchID, itemID)
+// writeAnalysis writes a on the item locked for target inside tx. A nil provenance is read in
+// the target's batch row, in the same transaction.
+func (s *Store) writeAnalysis(ctx context.Context, tx *sql.Tx, userID, itemID string, target resultTarget, p *Provenance, a Analysis) (AnalysisWrite, error) {
+	item, skipped, err := lockItem(ctx, tx, userID, itemID, target)
 	if err != nil || skipped != "" {
 		return AnalysisWrite{Settlement: skipped}, err
 	}
-	var (
-		model                          string
-		promptVersion, envelopeVersion int64
-	)
-	if err := tx.QueryRowContext(ctx,
-		`SELECT model, prompt_version, envelope_version FROM batches WHERE user_id = ? AND id = ?`, userID, batchID).Scan(
-		&model, &promptVersion, &envelopeVersion); err != nil {
-		return AnalysisWrite{}, fmt.Errorf("read batch %s: %w", batchID, err)
+	if p == nil {
+		p = &Provenance{}
+		if err := tx.QueryRowContext(ctx,
+			`SELECT model, prompt_version, envelope_version FROM batches WHERE user_id = ? AND id = ?`, userID, target.batchID).Scan(
+			&p.Model, &p.PromptVersion, &p.EnvelopeVersion); err != nil {
+			return AnalysisWrite{}, fmt.Errorf("read batch %s: %w", target.batchID, err)
+		}
 	}
 
 	// Validation steps that read the database; nothing is written before they all pass.
@@ -322,7 +449,7 @@ func (s *Store) writeAnalysis(ctx context.Context, tx *sql.Tx, userID, batchID, 
 		return AnalysisWrite{}, err
 	}
 	if reason != "" {
-		settled, err := s.settle(ctx, tx, userID, batchID, itemID, item, OutcomeInvalid)
+		settled, err := s.settle(ctx, tx, userID, itemID, target, item, OutcomeInvalid)
 		return AnalysisWrite{Settlement: settled, Reason: reason}, err
 	}
 
@@ -363,14 +490,18 @@ func (s *Store) writeAnalysis(ctx context.Context, tx *sql.Tx, userID, batchID, 
 	if err != nil {
 		return AnalysisWrite{}, err
 	}
+	// read_progress is evaluated on the row before this write: reset when the item had a fiche
+	// (RG-62, design D5 of analyze-and-retry).
 	result, err := tx.ExecContext(ctx,
-		`UPDATE items SET status = 'analyzed', type_id = ?, category_id = ?, title = ?, fiche_json = ?, search_text = ?,
-		   language = ?, freshness = ?, content_ok = ?, content_issue = ?, model = ?, prompt_version = ?,
+		`UPDATE items SET status = 'analyzed', `+clearBatch+`type_id = ?, category_id = ?, title = ?, fiche_json = ?,
+		   search_text = ?, language = ?, freshness = ?, content_ok = ?, content_issue = ?, model = ?, prompt_version = ?,
 		   envelope_version = ?, schema_version = ?, analyzed_at = ?, updated_at = ?, attempts = 0, last_error = NULL,
-		   incomplete_retried = 0, change_seq = ?
-		 WHERE user_id = ? AND id = ? AND batch_id = ? AND status = 'submitted'`,
-		typeID, categoryID, a.Title, string(a.FicheJSON), a.SearchText, a.Language, a.Freshness, boolInt(a.ContentOK),
-		a.ContentIssue, model, promptVersion, envelopeVersion, a.SchemaVersion, date, date, seq, userID, itemID, batchID)
+		   incomplete_retried = 0, read_progress = CASE WHEN fiche_json IS NULL THEN read_progress ELSE 0 END,
+		   change_seq = ?`+targetWhere,
+		append([]any{
+			target.clearArg(), typeID, categoryID, a.Title, string(a.FicheJSON), a.SearchText, a.Language, a.Freshness,
+			boolInt(a.ContentOK), a.ContentIssue, p.Model, p.PromptVersion, p.EnvelopeVersion, a.SchemaVersion, date, date, seq,
+		}, target.whereArgs(userID, itemID)...)...)
 	if err != nil {
 		return AnalysisWrite{}, fmt.Errorf("write item: %w", err)
 	}
@@ -379,7 +510,7 @@ func (s *Store) writeAnalysis(ctx context.Context, tx *sql.Tx, userID, batchID, 
 		return AnalysisWrite{}, fmt.Errorf("write item: %w", err)
 	}
 	if n != 1 {
-		// lockSubmitted read the item submitted in this transaction: a programming error.
+		// lockItem read the item in the target in this transaction: a programming error.
 		return AnalysisWrite{}, fmt.Errorf("write item: %d rows written, want 1", n)
 	}
 	return AnalysisWrite{Settlement: SettledAnalyzed}, nil
@@ -482,7 +613,8 @@ func (s *Store) RecordCutRead(ctx context.Context, userID, batchID string, token
 // CloseBatch ends the batch batchID of userID once every line of its results was read (design
 // D8), in one write transaction: every item still submitted with it and not deleted goes back
 // to extracted without batch, its attempts unchanged, with a new updated_at and change_seq
-// (no readable result: RG-35); the batch gets the token sums of this full read, its cost, and
+// (no readable result: RG-35), or to analyzed when private with a fiche (design D6 of
+// analyze-and-retry); the batch gets the token sums of this full read, its cost, and
 // ended_at (endedAt, or now when zero). It returns ErrNotFound when the user has no batch of
 // this id in progress or ended without cost: a batch closed already is never written again,
 // so its cost is written once.
@@ -573,6 +705,9 @@ func (s *Store) closeBatch(ctx context.Context, userID, batchID string,
 			date, seq, userID, id, batchID); err != nil {
 			return ClosedBatch{}, fmt.Errorf("close batch %s: put item %s back: %w", batchID, id, err)
 		}
+	}
+	if err := cancelQueuedReanalysis(ctx, tx, userID, ids); err != nil {
+		return ClosedBatch{}, fmt.Errorf("close batch %s: %w", batchID, err)
 	}
 	if err := tx.Commit(); err != nil {
 		return ClosedBatch{}, fmt.Errorf("close batch %s: %w", batchID, err)

@@ -110,15 +110,15 @@ Identifiants ([ADR-0035](adr/0035-contrat-identifiants-et-synchronisation.md)) :
 | incomplete_retried | INTEGER (0/1) | La seconde tentative avec le plafond doublé a déjà eu lieu (RG-36) |
 | language | TEXT, nullable | Langue de l'original |
 | freshness | TEXT, nullable | `dated` ou `timeless` |
-| model, prompt_version, schema_version | TEXT, INTEGER, INTEGER | Traçabilité (RG-64) ; le modèle et la version du prompt viennent du batch, la version du schéma de la fiche du schéma assemblé |
-| envelope_version | INTEGER, nullable | Version de l'enveloppe de la réponse, recopiée du batch à l'écriture du résultat (RG-64) ; ajoutée par E3-02 |
+| model, prompt_version, schema_version | TEXT, INTEGER, INTEGER | Traçabilité (RG-64) ; le modèle et la version du prompt viennent du batch, ou de la configuration avec laquelle la requête d'une analyse immédiate a été construite ; la version du schéma de la fiche vient du schéma assemblé |
+| envelope_version | INTEGER, nullable | Version de l'enveloppe de la réponse, recopiée du batch à l'écriture du résultat, ou de la configuration pour une analyse immédiate (RG-64) ; ajoutée par E3-02 |
 | user_edited | TEXT (JSON) | Liste des champs corrigés à la main (RG-60) |
 | annotations | TEXT, nullable | Annotations de l'utilisateur |
 | is_pinned | INTEGER (0/1) | Épingle |
 | read_status | TEXT | `to_read`, `in_progress`, `read` |
 | read_progress | REAL | 0 à 1 |
 | attempts, last_error | INTEGER, TEXT | Tentatives comptées (RG-35) ; **code d'échec** de la dernière tentative : `invalid_response`, `request_errored`, `too_long` ou `storage_failed`, jamais un message ([issues](#issue-de-chaque-ligne)) |
-| batch_id | TEXT (ULID), nullable | Batch de la nuit qui porte l'élément (`batches.id`), écrit à l'envoi ; ajouté par E3-01 |
+| batch_id | TEXT (ULID), nullable | Batch de la nuit qui porte l'élément (`batches.id`), écrit à l'envoi ; remis à nul par toute écriture d'une analyse immédiate ; ajouté par E3-01 |
 | created_at, updated_at, extracted_at, analyzed_at, read_at, deleted_at | TEXT | Horodatage |
 | change_seq | INTEGER | Séquence de modification, pour la synchronisation |
 
@@ -130,6 +130,7 @@ La table `items` naît avec E2-01 (migration `00002_items.sql`). Elle évolue ai
 | Suppression de `client_id` et de son index | E2-02 (migration `00003_capture_ids.sql`) | Les identifiants de capture passent dans `capture_ids`, seule référence des rejeux ; les valeurs existantes y sont copiées avant la suppression |
 | `type_id`, `category_id`, `batch_id`, index `items_user_status` sur `(user_id, status, id)` et `items_batch` sur `batch_id` (partiel, hors valeurs nulles) | E3-01 (migration `00006_analysis.sql`) | Les colonnes référencent `content_types`, `categories`, `batches` ; ajoutées par `ALTER TABLE items ADD COLUMN … REFERENCES …`, nulles pour les éléments existants. Le premier index sert la sélection du batch, le second le retour des éléments d'un batch |
 | `envelope_version` | E3-02 (migration `00007_results.sql`) | La version de l'enveloppe qui a produit la fiche (RG-64), recopiée du batch comme le modèle et la version du prompt. Nulle pour les éléments existants et tant qu'un élément n'est pas analysé |
+| Index `items_user_created` sur `(user_id, created_at, id)`, partiel `WHERE deleted_at IS NULL`, et `items_user_category` sur `(user_id, category_id)` | E4-01 (migration `00008_reading.sql`) | Le premier sert l'ordre par défaut de la bibliothèque (du plus récent au plus ancien) et son curseur ; le second le filtre par catégorie |
 
 **capture_ids** — l'identifiant de chaque capture reçue (RG-08), créée par E2-02 (migration `00003_capture_ids.sql`).
 
@@ -247,18 +248,41 @@ Index `batches_user_created` sur `(user_id, created_at)`, pour le coût du mois.
 - Clé primaire `(item_id, tag_id)`. Clés étrangères `(item_id, user_id)` vers `items (id, user_id)` et `(tag_id, user_id)` vers `tags (id, user_id)` : un élément ne porte que des tags de son utilisateur, même par erreur de code (RG-90). Index `item_tags_tag` sur `tag_id`. Table `STRICT`, `WITHOUT ROWID`.
 - La table n'est pas synchronisée seule : les tags d'un élément voyagent dans `Item` (`tag_ids`), et toute écriture de `item_tags` avance le `change_seq` de l'élément dans la même transaction.
 
+**analysis_calls** — les **appels directs** des analyses immédiates, créée par E3-06 à E3-08 (change `analyze-and-retry`, migration `00009_analysis_calls.sql`). Une ligne par appel qui a reçu une réponse, pour la [dépense du mois](#tokens-et-coût) (RG-80, RG-81). Non synchronisée vers l'appli : ni `updated_at` ni `change_seq`.
+
+| Champ | Type | Rôle |
+| --- | --- | --- |
+| id | TEXT (ULID) | Identifiant de l'appel |
+| user_id | TEXT | Propriétaire (clé étrangère vers `users`) |
+| item_id | TEXT (ULID) | Élément analysé, sans clé étrangère : l'élément peut être purgé (RG-79), son coût reste compté. Un identifiant seul, jamais de contenu |
+| model, prompt_version, envelope_version | TEXT, INTEGER, INTEGER | Ceux avec lesquels la requête a été construite (RG-64) |
+| input_tokens, output_tokens, cache_creation_input_tokens, cache_read_input_tokens | INTEGER | Tokens de la réponse ; `cache_creation_input_tokens` additionne les écritures en cache de 5 minutes et d'1 heure |
+| cost_usd | REAL | Coût au plein tarif ([formule](#tokens-et-coût)), écrit une seule fois, avec la ligne |
+| created_at | TEXT | Envoi de l'appel ; l'appel compte dans le mois de Paris de son envoi (RG-81) |
+
+Tous les champs sont `NOT NULL`. Index `analysis_calls_user_created` sur `(user_id, created_at)`, pour la dépense du mois. Table `STRICT`. Un appel sans réponse n'écrit aucune ligne ([coût de l'analyse immédiate](#analyse-immédiate)).
+
 **Autres tables**
 
-- **analysis_calls** : les analyses immédiates, de même forme que `batches`, pour le calcul du budget (E3-08).
 - **settings** : réglages clé-valeur par utilisateur, dont `last_review_at`.
 - **sync_sequence** : une seule ligne (`id = 1`), la valeur courante de la séquence de modification. Elle n'avance que par une seule fonction du store, dans la transaction de l'écriture ([conventions du backend](dev/conventions-backend.md#stockage-sqlite)).
-- **items_fts** : table virtuelle FTS5 sur `title`, `search_text`, `user_note`, `annotations` et les tags, tokenizer `unicode61 remove_diacritics 2`, tenue à jour par des triggers.
+- **database_epoch** : une seule ligne (`id = 1`), l'**époque de la base**, 128 bits aléatoires en hexadécimal minuscule, créée par E4-09 (migration `00008_reading.sql`). Le service ne l'écrit jamais ; chaque sauvegarde en écrit une nouvelle dans sa copie seulement ([Sauvegardes](dev/conventions-backend.md#sauvegardes)). Un jeton ou un curseur de synchronisation d'une autre époque est refusé ([synchronisation](#lecture-recherche-et-synchronisation)). Commune à toute la base, comme `sync_sequence` : pas de `user_id`.
+- **items_fts**, **items_fts_rowids** : l'index de recherche, ci-dessous.
+
+**items_fts** — l'**index de recherche** de la recherche plein texte (RG-95, [ADR-0024](adr/0024-recherche.md)), créé par E4-01 (migration `00008_reading.sql`). Table virtuelle FTS5 sur cinq colonnes : `title`, `search_text`, `user_note`, `annotations` et `tags` (les noms des tags non supprimés de l'élément, séparés par une espace). Tokenizer `unicode61 remove_diacritics 2` : casse et accents ignorés, pour l'index comme pour la requête.
+
+- **Sans contenu** (`content = ''`, `contentless_delete = 1`) : l'index garde les mots et les tailles de colonnes dont bm25 a besoin, pas une seconde copie du texte ; une ligne se supprime par son rowid. Rien ne relit le texte dans l'index : l'API répond depuis `items`.
+- **Une ligne exactement par élément non supprimé**, sous le rowid que lui donne la table de correspondance `items_fts_rowids` (`fts_rowid INTEGER PRIMARY KEY`, `item_id` unique, `STRICT`) : une ligne par élément, supprimé ou non, créée avec lui. Pourquoi une table à part : `items` a une clé `TEXT`, donc un rowid implicite, que `VACUUM` et `VACUUM INTO` (chaque sauvegarde) peuvent renuméroter ; une clé `INTEGER PRIMARY KEY` explicite est gardée par toute copie, et une sauvegarde restaurée se cherche comme avant.
+- Ni `items_fts` ni `items_fts_rowids` n'ont de `user_id` : ce sont des structures d'index de `items`, jamais lues seules ; chaque recherche joint `items` et filtre `items.user_id` (RG-90).
+- **Triggers** : l'index est tenu à jour dans la transaction de chaque écriture, par des triggers SQL sur `items` (insertion ; mise à jour de `title`, `search_text`, `user_note`, `annotations` ou du passage à supprimé ; suppression définitive), sur `item_tags` (tag attaché, détaché) et sur `tags` (renommé, supprimé). Une écriture qui ne change rien de cherché (statut, confidentialité, lecture, dates) ne touche pas l'index (clause `WHEN`). Ce sont les seuls triggers du schéma, et ils ne lisent ni n'écrivent `sync_sequence` ni `change_seq` : l'index n'est pas synchronisé ([conventions du backend](dev/conventions-backend.md#stockage-sqlite)).
+- **Remplissage** : la migration remplit l'index à partir des éléments existants, avant de créer les triggers ; elle n'avance aucune séquence. Un élément capturé avant la migration se trouve donc comme les autres.
+- Pas d'index de préfixe : à l'échelle de la V1, chercher un début de mot parcourt une plage de l'index en quelques millisecondes. Une migration pourra l'ajouter.
 
 Les migrations sont versionnées et appliquées au démarrage.
 
 ## Pipeline d'analyse
 
-Un élément passe par cinq étapes ; seule l'étape 3 appelle l'IA, une fois par nuit, en un seul batch. Le cycle de vie complet est dans le [document métier](metier.md#4-cycle-de-vie-dun-élément).
+Un élément passe par cinq étapes ; seule l'étape 3 appelle l'IA, une fois par nuit, en un seul batch, hors analyse immédiate. Le cycle de vie complet est dans le [document métier](metier.md#4-cycle-de-vie-dun-élément).
 
 1. **Capture** — `POST /api/items` crée l'élément en `queued` et répond tout de suite (RG-01 à RG-06).
 2. **Extraction** — en arrière-plan, juste après : page web via go-readability, texte d'un PDF, titre, chaîne, durée et description d'une vidéo YouTube (sans transcription en V1), rien pour une image ou une note. Repli sur les métadonnées `og:*` (ou le titre du PDF) en cas d'échec ; l'élément passe toujours à `extracted` (RG-20 à RG-28). Détail ci-dessous, [Extraction d'un élément](#extraction-dun-élément).
@@ -266,7 +290,7 @@ Un élément passe par cinq étapes ; seule l'étape 3 appelle l'IA, une fois pa
 4. **Suivi** — l'état de chaque batch en cours est demandé à Anthropic au démarrage, toutes les 15 minutes, et juste avant les gardes de la passe de nuit, jusqu'à la fin du batch (24 h au maximum). Des résultats qu'Anthropic ne sert plus ferment le batch. Détail ci-dessous, [Suivi du batch et résultats](#suivi-du-batch-et-résultats).
 5. **Résultats** — lecture ligne par ligne, validation puis écriture, création des propositions, normalisation et réutilisation des tags, gestion des échecs et des réponses coupées par le plafond de sortie, coût du batch (RG-34 à RG-37, RG-53 à RG-58, RG-80). Statut `analyzed`, `extracted` ou `failed`. Même section.
 
-L'**analyse immédiate** (`POST /api/items/{id}/analyze`) envoie la même requête en appel direct.
+L'**analyse immédiate** (`POST /api/items/{id}/analyze`) envoie la même requête en appel direct ; « Relancer » (`POST /api/items/{id}/retry`) remet un élément dans la file de la nuit. Détail : [Analyse immédiate](#analyse-immédiate), [Relancer](#relancer).
 
 Le format exact des requêtes, le prompt, les schémas des fiches et l'ordre de validation sont dans [`prompt/`](prompt/README.md). Ils ne sont volontairement pas recopiés ici.
 
@@ -393,7 +417,7 @@ Mise en œuvre de RG-12, RG-14, RG-30 à RG-32, RG-38 et RG-81 par E3-01 (change
 
 1. **Clé d'API** : sans `ANTHROPIC_API_KEY`, rien n'est envoyé, réconcilié ni suivi (`no_api_key`, une ligne par passe). Le service démarre quand même.
 2. **Batch sans coût** : après la réconciliation de ses batchs `pending` puis le [suivi](#suivi-du-batch-et-résultats) de ses batchs en cours, un utilisateur qui a encore un batch `pending`, `in_progress`, ou `ended` sans coût enregistré n'envoie rien (`cost_pending`). Un batch `failed` ne bloque jamais. Le suivi ferme chaque batch avec son coût, y compris quand ses résultats ne sont plus disponibles : la garde ne bloque que tant qu'Anthropic traite le batch, ou tant que son état ne peut pas être demandé (clé révoquée, panne du service). Un batch terminé à 1 h 56 est appliqué avant la garde de 2 h (RG-30).
-3. **Budget (RG-81)** : somme des `cost_usd` des batchs de l'utilisateur créés dans le mois en cours, de minuit le 1er à minuit le 1er du mois suivant, heure de Paris. Atteint (`>=`, donc un budget de 0 n'envoie jamais) : rien n'est envoyé (`budget_reached`). Un batch compte dans le mois de son envoi, même s'il finit le mois suivant.
+3. **Budget (RG-81)** : [dépense du mois](#tokens-et-coût) de l'utilisateur, batchs et analyses immédiates créés dans le mois en cours, de minuit le 1er à minuit le 1er du mois suivant, heure de Paris. Atteinte (`>=`, donc un budget de 0 n'envoie jamais) : rien n'est envoyé (`budget_reached`). Un batch compte dans le mois de son envoi, même s'il finit le mois suivant.
 
 Chaque refus logue l'utilisateur, la raison et le nombre d'éléments en attente. Aucune image n'est décodée pour une passe qui n'enverra rien.
 
@@ -415,7 +439,7 @@ Chaque refus logue l'utilisateur, la raison et le nombre d'éléments en attente
 
 1. **Transaction** (`BEGIN IMMEDIATE`) : le statut, `is_private` et `deleted_at` de chaque élément sont relus pour l'utilisateur ; seuls ceux encore `extracted`, non privés et non supprimés sont gardés. Le batch est inséré en `pending` et ces éléments passent à `submitted` (`batch_id`, `updated_at`, `change_seq`), sans changer `attempts`. Aucun élément gardé : aucune ligne, aucun appel (RG-31).
 2. **Assemblage du corps** à partir des éléments soumis.
-3. **Retrait des éléments devenus privés** : les éléments soumis sont relus ; un élément coché Privé depuis la transaction est retiré du batch et revient à `extracted`, sans fiche, et le corps est réécrit sans lui. Cette étape se répète jusqu'à ce qu'aucun élément ne soit retiré ; les autres partent la même nuit (RG-12, RG-14). S'il n'en reste aucun, le batch passe en `failed` et rien n'est envoyé.
+3. **Retrait des éléments devenus privés** : les éléments soumis sont relus ; un élément coché Privé depuis la transaction est retiré du batch et revient à `extracted`, sans nouvelle fiche (à `analyzed` avec sa fiche s'il en avait une, [ci-dessous](#issue-de-chaque-ligne)), et le corps est réécrit sans lui. Cette étape se répète jusqu'à ce qu'aucun élément ne soit retiré ; les autres partent la même nuit (RG-12, RG-14). S'il n'en reste aucun, le batch passe en `failed` et rien n'est envoyé.
 4. **Arrêt** : un service qui s'arrête à ce moment n'envoie rien ; le batch passe en `failed`, ses éléments reviennent à `extracted`.
 5. **Envoi** : un seul appel, sans nouvelle tentative automatique (une création rejouée serait un double envoi), 10 minutes au plus. Pour un élément coché Privé, il ne reste comme fenêtre que l'envoi lui-même.
 6. **Issue** :
@@ -515,8 +539,9 @@ Mise en œuvre de RG-12 à RG-14, RG-30, RG-35 à RG-37, RG-50 à RG-59, RG-61, 
 | Ligne illisible, ou aucune ligne pour l'élément | `extracted`, `batch_id` nul, sans tentative, à la fermeture du batch (RG-35) |
 
 - Chaque issue s'écrit en une transaction `BEGIN IMMEDIATE` qui relit l'élément pour l'utilisateur, et n'écrit que s'il est encore `submitted` dans ce batch et non supprimé : c'est la clé d'idempotence. Un élément supprimé depuis l'envoi ne reçoit rien (RG-79), et aucune proposition ni aucun tag n'est créé pour lui. Chaque écriture avance `updated_at` et `change_seq` ([ADR-0035](adr/0035-contrat-identifiants-et-synchronisation.md)).
-- Une remise en file ne remet jamais `attempts` à zéro. Un élément `failed` garde son `batch_id` (trace de la dernière tentative) ; un élément `extracted` l'a nul.
-- Un élément coché Privé après le départ de son batch en reçoit le résultat (RG-13, RG-14). Revenu à `extracted` (réponse coupée, requête non traitée), il ne repart pas : il est privé (RG-12).
+- Une remise en file ne remet jamais `attempts` à zéro, sauf la réanalyse annulée ci-dessous. Un élément `failed` par une ligne de batch garde son `batch_id` (trace de la dernière tentative) ; un élément `extracted` l'a nul.
+- Un élément coché Privé après le départ de son batch en reçoit le résultat (RG-13, RG-14). Revenu à `extracted` sans fiche (réponse coupée, requête non traitée), il ne repart pas : il est privé (RG-12).
+- **Réanalyse en file annulée** (RG-14, décidé le 30 novembre 2026 avec Ghislain) : un élément privé qui a une fiche n'est jamais laissé `extracted`. Toute transaction qui remet des éléments à `extracted` (issue d'une ligne ou d'un appel direct, retrait d'éléments devenus privés, batch refusé ou en échec, fermeture du batch) et le fait de cocher Privé, par la fiche ou par une capture en doublon (RG-15), le ramènent à `analyzed`, avec sa fiche, son classement et `analyzed_at` inchangés, `batch_id` nul, `attempts`, `last_error` et `incomplete_retried` remis à zéro, dans la même transaction et avec son `change_seq`. Décocher Privé ensuite ne le remet pas en file.
 - `last_error` ne contient qu'un **code d'échec**, jamais le message de l'API ni celui du validateur, qui peuvent citer la requête ou la fiche.
 
 #### Validation
@@ -527,13 +552,13 @@ L'ordre de validation d'une réponse, ses classes de motif et ce qui est rejeté
 
 #### Écriture d'une réponse valide
 
-Une transaction par élément (`store.WriteAnalysis`), dans cet ordre :
+Une transaction par élément (`store.WriteAnalysis` pour une ligne de batch, `store.WriteCallAnalysis` pour un appel direct, même code), dans cet ordre :
 
 1. **Type** (RG-57) : un type existant choisi par sa clé ; un type proposé dont la clé existe déjà range l'élément sous ce type, sans le modifier, avec sa fiche générique (RG-72) ; sinon le type est créé `proposed`, sans template, partagé par tous les utilisateurs ([limite de la V1](#modèle-de-données), `content_types`).
 2. **Catégorie** (RG-53 à RG-55, RG-59) : une catégorie de l'utilisateur choisie par son id ; une catégorie proposée a d'abord son parent corrigé (RG-55), puis est rapprochée par **nom normalisé** des catégories non supprimées de l'utilisateur sous ce parent (RG-54) ; sans correspondance, elle est créée `proposed`, sans couleur propre (héritée du parent, RG-59), et l'élément y est rangé.
 3. **Tags** (RG-58) : chaque tag normalisé reprend le tag non supprimé de l'utilisateur de ce nom, sinon un tag est créé. Les tags de l'élément sont remplacés par ce jeu.
 4. **Corrections manuelles** (RG-61) : un champ listé dans `user_edited` (type, catégorie, tags) est validé, mais garde sa valeur et ne crée rien.
-5. **Élément** : statut `analyzed`, type, catégorie, titre, fiche (telle que reçue, compactée), texte de recherche, langue, fraîcheur, contenu pauvre et ce qui manque (RG-37), modèle, version du prompt et version de l'enveloppe **du batch**, version du schéma de la fiche (RG-64), `analyzed_at` ; `attempts`, `last_error` et `incomplete_retried` remis à zéro ; nouveau `change_seq`.
+5. **Élément** : statut `analyzed`, type, catégorie, titre, fiche (telle que reçue, compactée), texte de recherche, langue, fraîcheur, contenu pauvre et ce qui manque (RG-37), modèle, version du prompt et version de l'enveloppe **du batch**, ou pour un appel direct ceux de la configuration avec laquelle la requête a été construite, version du schéma de la fiche (RG-64), `analyzed_at` ; `attempts`, `last_error` et `incomplete_retried` remis à zéro ; `batch_id` nul pour un appel direct ; position de lecture (`read_progress`) remise à 0 si l'élément avait déjà une fiche avant cette écriture, gardée sinon (RG-62) ; nouveau `change_seq`. Le statut de lecture, l'épingle, les annotations et la note de capture ne sont jamais écrits (RG-61).
 
 - Rien de ce qui existe ne change : aucune catégorie, aucun type, aucun tag n'est renommé, déplacé, fusionné ni supprimé (RG-56). Une catégorie, un type ou un tag réutilisé l'est tel quel.
 - Deux éléments d'un même batch qui proposent la même catégorie, le même type ou le même nouveau tag n'en créent qu'un : les transactions se suivent, la seconde trouve la ligne de la première ; les index uniques rendent un doublon impossible.
@@ -556,12 +581,80 @@ Le bloc `<tags>` du référentiel (RG-52, format dans [`prompt/system-prompt.md`
 - Une lecture coupée n'enregistre que la somme des deux durées : le coût d'un batch aux résultats indisponibles compte ses écritures en cache comme des écritures de 5 minutes, la seule durée que posent les requêtes.
 - **Prix** : `ANALYSIS_INPUT_PRICE_USD_PER_MTOK` et `ANALYSIS_OUTPUT_PRICE_USD_PER_MTOK`, prix standard de `ANALYSIS_MODEL` par million de tokens, 1 et 5 par défaut (Haiku 4.5) ; une valeur qui n'est pas un décimal fini et positif arrête le démarrage avec une erreur qui nomme la variable. Le démarrage logue le modèle et les deux prix (`analysis prices`). Les variables sont dans `infra/.env.example` ; on les change avec le modèle ou ses tarifs.
 - Un batch compte dans le mois de sa création, même s'il finit le mois suivant (RG-81).
+- **Coût d'un appel direct** (analyse immédiate, `CallCost`) : la même formule au plein tarif, sans la remise batch (rapport 1 au lieu de 0,5) ; les rapports du cache s'appliquent au prix d'entrée standard. Exemple : l'usage qui coûte 0,0143 $ en batch coûte 0,0286 $ en appel direct. Il est enregistré dans `analysis_calls`.
+- **Dépense du mois** (`store.MonthSpend`) : somme des `cost_usd` des batchs et des appels directs de l'utilisateur dont `created_at` tombe dans `[début, fin)` du mois de Paris, chaque table filtrée par `user_id`. C'est la seule fonction lue par les deux gardes du budget : la passe de nuit et l'analyse immédiate.
 
 #### Logs
 
 - Une ligne par batch suivi (`analysis follow-up`) : `user_id`, `batch_id`, `anthropic_batch_id`, `outcome` (`in_progress`, `ended`, `results_unavailable`, `poll_failed`, `read_failed`, `not_in_progress`), compteurs (`analyzed`, `invalid`, `cut`, `too_long`, `errored`, `requeued`, `failed`, `deleted`, `unknown`, `unreadable_lines`, `without_result`), sommes de tokens, `cost_usd`, `duration_ms`. Pour `poll_failed` et `read_failed`, seulement le statut HTTP et la classe d'erreur ; quand la classe est `store`, la ligne porte aussi `error`, le texte de l'erreur de la base, qui ne cite que des identifiants et des colonnes. Un réglage de la lecture coupée qui échoue donne une ligne à part, `analysis follow-up: record the cut read`, au niveau erreur avec `error_type=store` et ce seul texte. Une réponse réglée en `storage_failed` est comptée dans `invalid`. Niveau : info pour `ended` et `in_progress`, avertissement pour les autres, erreur quand une écriture de la base a échoué.
 - Une ligne par élément, au niveau debug (`analysis follow-up item`) : `item_id`, `outcome`, `reason` (classe de motif de la validation) ou `error_type` (type d'erreur de l'API, borné à `[a-z_]`, 64 caractères au plus, `other` sinon). Pour le repli `storage_failed`, la ligne sort au niveau erreur, avec `error_type=store` et `error`.
 - Jamais une réponse, une fiche, un titre, un nom de tag ou de catégorie, un message du validateur ni le message d'erreur de l'API ; un test le vérifie.
+
+### Analyse immédiate
+
+Mise en œuvre de RG-12 à RG-14, RG-33, RG-35, RG-36, RG-61 à RG-64, RG-79 à RG-81 et RG-90 par E3-06 et le début d'E3-08 (change `analyze-and-retry`, novembre 2026). `Pass.Analyze` dans `internal/analysis`, l'appel direct dans `internal/analysis/anthropic` (`Message`), la route dans `internal/httpapi`. Contrat de la route : [API REST](#api-rest).
+
+**Requête**
+
+- Celle que porterait le batch de la nuit pour cet élément, octet pour octet : le membre `params` de son segment (`Requests.WriteParams`), avec la partie fixe du prompt, le référentiel, l'outil forcé, le plafond de sortie (8 000 après une réponse coupée, RG-36), la copie de l'image (RG-38), à partir du contenu conservé (RG-63). Format : [`prompt/`](prompt/README.md).
+- Envoyée **une seule fois** à l'API Messages, au plein tarif, sans aucune nouvelle tentative, ni de Hippo ni du SDK : un second envoi serait une seconde facture ([client Anthropic](dev/conventions-backend.md#http-sortant)).
+- Corps écrit dans un fichier temporaire sans nom, 128 Mo au plus (`MaxMessageBody`, limite des requêtes de l'API, `413 request_too_large` au-delà, lue le 30 novembre 2026 sur https://platform.claude.com/docs/en/api/errors ; une requête de 120 000 caractères et d'une image réduite fait moins de 2 Mo).
+- Statuts acceptés : `extracted`, `analyzed` (réanalyse immédiate), `failed`.
+
+**Refus, dans cet ordre, avant tout envoi**
+
+1. **Élément** : inconnu, supprimé ou d'un autre utilisateur, `404` ; privé, `409 private-item` ; `queued`, `409 not-ready` ; `submitted`, `409 already-submitted`. Rien n'est encore verrouillé : un élément privé n'attend ni ne prend jamais le verrou.
+2. **Clé d'API** absente, ou service en cours d'arrêt : `503 analysis-unavailable`.
+3. **Une analyse à la fois** : le verrou de la passe de nuit, pris sans attendre ; déjà tenu (autre analyse immédiate, passe de nuit, suivi, réconciliation), `409 analysis-busy`. Il est gardé jusqu'à l'écriture du coût et de l'élément. L'attente peut durer : jusqu'à 10 minutes pendant l'envoi d'un batch ou la lecture de ses résultats, 3 minutes pendant un autre appel direct. Une passe de nuit, un suivi ou une réconciliation qui commencent pendant un appel attendent sa fin.
+4. **Élément relu** sous le verrou : mêmes refus qu'à l'étape 1.
+5. **Budget (RG-81)** : [dépense du mois](#tokens-et-coût) de Paris `>=` `MONTHLY_BUDGET_USD`, `409 budget-exceeded`, logué `budget_reached`. Lue sous le verrou : aucun autre appel ni batch ne passe la garde en même temps. **Un batch en cours sans coût enregistré ne bloque pas**, à la différence de la passe de nuit : il n'a pas de coût connu pendant des minutes ou des heures après 2 h, et le bloquer rendrait l'analyse immédiate inutilisable la plupart des matins. Le dépassement est borné au coût d'un batch et d'un appel.
+6. **Construction** de la requête, copie de l'image comprise. Élément supprimé entre-temps, `404` ; enfant de copie qui ne démarre pas (`copier_unavailable`), disque plein (`storage_unavailable`) ou requête trop grande (`too_large`), `503`.
+7. **Dernière relecture**, juste avant l'envoi : supprimé, `404` ; privé, `409 private-item` ; autre statut, son refus. Rien n'est envoyé. Pour un élément coché Privé, il ne reste comme fenêtre que l'envoi lui-même, comme pour un batch.
+
+**Issue**
+
+| Réponse | Élément ensuite | Réponse HTTP |
+| --- | --- | --- |
+| Valide | `analyzed` ([écriture](#écriture-dune-réponse-valide)) | `200` avec l'élément |
+| Invalide (validation en échec, autre `stop_reason`) | Une tentative, `last_error = invalid_response` ; `extracted`, fiche gardée s'il en avait une, ou `failed` à la 3e tentative (RG-35) | `200` avec l'élément |
+| Refusée par le service comme invalide (`400 invalid_request_error`), hors facturation | Une tentative, `last_error = request_errored` ; même suite | `200` avec l'élément |
+| Coupée (`max_tokens`), première fois | `extracted`, `incomplete_retried` à 1, sans tentative ; prochaine analyse, de nuit ou immédiate, à 8 000 tokens ; la fiche d'une réanalyse reste (RG-36) | `200` avec l'élément |
+| Coupée, déjà retentée | `failed`, `last_error = too_long`, sans tentative (RG-36) | `200` avec l'élément |
+| Valide, que la base refuse d'écrire | Une tentative, `last_error = storage_failed` ; même suite que l'invalide | `200` avec l'élément |
+| Aucune réponse utilisable : `400 invalid_request_error` de facturation (crédit épuisé, limite de dépense atteinte, reconnu à son message, logué `billing`), autre refus du service (401, 402, 403, 404, 409, 413, 429), erreur du service (500, 504, 529), délai, connexion perdue, réponse illisible ou de plus de 4 Mio, arrêt du service | Rien n'est écrit, aucune tentative | `503 analysis-unavailable` |
+| Élément supprimé pendant l'appel | Rien n'est écrit (RG-79), ni proposition ni tag | `404` |
+
+- La réponse est appliquée par le code d'une ligne de batch ([issue de chaque ligne](#issue-de-chaque-ligne)), sans copie : seule la condition d'écriture change. Au lieu de « encore `submitted` dans ce batch », l'élément doit être `extracted`, `analyzed` ou `failed` et non supprimé. Toute écriture d'un appel direct remet `batch_id` à nul.
+- **Élément en échec** : il part de zéro tentative et sans `last_error`, comme après « Relancer ». Une réponse invalide le met en `extracted` avec une tentative. Sans réponse utilisable, il reste `failed` avec ses compteurs.
+- **Élément modifié pendant l'appel** : le résultat est écrit quoi qu'il ait subi, sauf sa suppression. Coché Privé, il le garde (RG-13, RG-14) ; une correction à la main reste (RG-61) ; une épingle ou une annotation ne fait pas perdre un résultat payé ; remis en file par « Relancer », il est analysé par l'appel et la nuit ne le reprend pas.
+- Une réanalyse immédiate invalide ou coupée d'un élément devenu privé revient à `analyzed` avec sa fiche ([réanalyse en file annulée](#issue-de-chaque-ligne)).
+
+**Coût**
+
+- Chaque appel qui a reçu une réponse (valide, invalide, coupée, élément supprimé) enregistre une ligne [`analysis_calls`](#modèle-de-données) au [plein tarif](#tokens-et-coût), dans sa propre transaction, **avant** l'élément : un élément supprimé, ou dont l'écriture échoue, garde son coût. Si cette ligne ne s'écrit pas, l'erreur est loguée (`cost_not_recorded`) et l'issue est appliquée quand même.
+- **Appel sans réponse** (délai, connexion perdue, arrêt, crash) : facturé peut-être, il n'est pas enregistré, faute de tokens connus. Perte acceptée le 30 novembre 2026 avec Ghislain : quelques centimes au plus par cas, bornée par les crédits prépayés ([ADR-0021](adr/0021-garde-fous-couts.md), inchangé), un appel à la fois et l'absence de nouvelle tentative. Chaque cas est logué (`no_answer`, avec l'id de l'élément), ce qui permet de le compter.
+
+**Délais et arrêt**
+
+- Une fois le verrou pris, le travail ne dépend plus du client : un client qui se déconnecte (appli mise en arrière-plan, changement de réseau) n'annule pas un appel peut-être déjà facturé. Le résultat est écrit ; l'appli le reçoit à sa synchronisation suivante.
+- Bornes : 4 minutes pour tout le travail sous le verrou (`DirectAnalysisTimeout` : construction, copie de l'image, appel, écritures), dont 3 minutes pour l'appel (`DirectCallTimeout`) et 30 s pour la copie de l'image ; 10 s pour chaque écriture après la réponse. Le serveur HTTP accorde 5 minutes à la réponse de la route ([API REST](#api-rest)).
+- **Arrêt du service** : dès le début de l'arrêt du serveur HTTP, l'appel en cours est abandonné (`Pass.Abort`) : rien n'est écrit, aucun coût, la route répond `503`, et l'arrêt n'attend pas son délai de grâce de 10 s. La passe est fermée (`Pass.Close`) après ses goroutines et avant la base : aucune écriture dans une base fermée. Une passe fermée répond `503`.
+
+**Logs**
+
+- Une ligne par analyse immédiate (`immediate analysis`) : `user_id`, `item_id`, `outcome`, `reason` (classe de motif de la validation), `status` et `error_type` d'un refus du service, tokens, `cost_usd`, `duration_ms`. `outcome` est une issue (`analyzed`, `invalid`, `cut`, `too_long`, `errored`, `deleted`) ou un refus (`not_found`, `private_item`, `not_ready`, `already_submitted`, `no_api_key`, `analysis_busy`, `budget_reached`, `no_answer`, `server_error`, `rejected`, `billing`, `unreadable`, `stopped`, `copier_unavailable`, `storage_unavailable`, `too_large`, `failed`).
+- Jamais un titre, un contenu, une réponse, une fiche, le message de l'API ni celui du validateur ; un test le vérifie.
+
+### Relancer
+
+Mise en œuvre de RG-14, RG-35, RG-36 et RG-90 par E3-07 (change `analyze-and-retry`, novembre 2026). `Pass.Retry` et `store.RetryItem`.
+
+- Une transaction `BEGIN IMMEDIATE`, sans le verrou de la passe ni le budget : rien n'est envoyé. La réanalyse se fait la nuit suivante, au tarif du batch.
+- **Élément `failed`** : `extracted`, `batch_id` nul, `attempts` à 0, `last_error` nul. `incomplete_retried` est gardé : un élément en échec « fiche trop longue » a encore une tentative à 8 000 tokens.
+- **Élément `analyzed`** : `extracted` pour une réanalyse la nuit suivante (**réanalyse en file**) ; sa fiche, son classement et `analyzed_at` restent jusqu'à la nouvelle fiche (RG-36), écrite selon les mêmes règles (RG-61, RG-62).
+- **Refus**, rien n'est écrit : inconnu, supprimé ou d'un autre utilisateur, `404` ; privé, `409 private-item` (RG-14) ; `queued`, `extracted` ou `submitted`, `409 not-retryable`.
+- Un élément relancé pendant la passe de nuit n'est pas dans sa sélection : il attend la nuit suivante. Relancé pendant son analyse immédiate, il reçoit le résultat de l'appel.
+- Une ligne de log par appel (`retry item`) : `user_id`, `item_id`, `outcome` (`queued`, `private_item`, `not_retryable`, `not_found`, `failed`), `duration_ms`.
 
 ## API REST
 
@@ -570,13 +663,13 @@ Le contrat fait foi : `api/openapi.yaml` ([ADR-0017](adr/0017-contrat-openapi.md
 | Méthode | Route | Rôle |
 | --- | --- | --- |
 | POST | /api/items | Capturer : JSON `{url ou note, user_note?, is_private?, client_id?, source?}`, ou multipart avec une image (voir ci-dessous) ; `source` facultatif dans les deux formats, `share` par défaut, ou `manual` ; `201` nouvel élément, `200` doublon ou capture rejouée avec l'élément existant (RG-04, RG-07, RG-08) ; un doublon ajoute sa note datée (RG-04) et ne fait que resserrer la confidentialité : il peut rendre l'élément privé, jamais public (RG-15) |
-| GET | /api/items | Lister : `q`, `type` (clé), `category` (id), `tag` (id, répétable), `status`, `read_status`, `pinned`, `unsorted` ; curseur |
-| GET | /api/items/{item_id} | Détail complet avec la fiche et les images |
+| GET | /api/items | Lister : `q`, `type` (clé), `category` (id), `tag` (id, répétable, 20 au plus), `status`, `read_status`, `pinned`, `unsorted` ; curseur lié aux filtres et à `q` ; correspondance et ordre : RG-77, RG-95 ([lecture](#lecture-recherche-et-synchronisation)) |
+| GET | /api/items/{item_id} | Détail complet avec la fiche et les images, jamais `content_text` ; `404` pour un élément inconnu, supprimé, d'un autre utilisateur ou un id mal formé |
 | PATCH | /api/items/{item_id} | Corriger type, catégorie, tags ; épingle, annotations, note, privé (`null` efface). Seul `is_private` est appliqué depuis E2-07 (change `mark-private`, 5 novembre 2026) : il ne change jamais le statut de traitement (RG-14) ; une requête qui porte un autre champ répond `501` en entier, sans rien appliquer, jusqu'à E4-03 |
 | PUT | /api/items/{item_id}/progress | Position et statut de lecture |
 | DELETE | /api/items/{item_id} | Supprimer |
-| POST | /api/items/{item_id}/analyze | Analyse immédiate |
-| POST | /api/items/{item_id}/retry | Remettre un élément `failed` en file |
+| POST | /api/items/{item_id}/analyze | Analyse immédiate, synchrone ([détail](#analyse-immédiate)) : `200` avec l'élément quelle que soit l'issue de la réponse de l'IA ; `409` `private-item`, `not-ready`, `already-submitted`, `analysis-busy`, `budget-exceeded` ; `503 analysis-unavailable`. Non idempotente (ci-dessous) |
+| POST | /api/items/{item_id}/retry | « Relancer » : remettre un élément `failed`, ou `analyzed` pour sa réanalyse, dans la file de la nuit ([détail](#relancer)) ; `200` avec l'élément ; `409` `private-item`, `not-retryable` |
 | GET | /api/assets/{asset_id} | Récupérer une image, intacte, à son propriétaire seul (voir ci-dessous) |
 | GET | /api/review | Éléments analysés depuis la dernière revue, propositions |
 | POST | /api/review/done | Marquer la revue comme faite |
@@ -589,12 +682,19 @@ Le contrat fait foi : `api/openapi.yaml` ([ADR-0017](adr/0017-contrat-openapi.md
 | GET | /api/tags | Tags avec compteurs |
 | PATCH | /api/tags/{tag_id} | Renommer un tag (nom déjà pris refusé, RG-74) |
 | POST | /api/tags/{tag_id}/merge | Fusionner deux tags |
-| GET | /api/sync | Changements depuis un `sync_token`, pour le cache hors ligne ; `410` si le jeton a plus de 30 jours ([ADR-0035](adr/0035-contrat-identifiants-et-synchronisation.md)) |
+| GET | /api/sync | Changements depuis un `sync_token`, pour le cache hors ligne ; `410 sync-expired` pour un jeton ou un curseur dont la borne a plus de 30 jours, d'une autre époque de la base (autre base, sauvegarde restaurée), en avance sur la base ou d'une version de format inconnue ([ADR-0035](adr/0035-contrat-identifiants-et-synchronisation.md), [synchronisation](#lecture-recherche-et-synchronisation)) |
 | GET | /api/export | Archive Markdown |
 | GET | /api/stats | Éléments par statut, file, échecs, coût du mois |
 | GET | /healthz | État du service, sans authentification |
 
-**Élément répondu** (E3-02, change `apply-batch-results`, novembre 2026) — l'`Item` que renvoient les deux opérations implémentées qui en répondent un, `createItem` (doublon, capture rejouée) et `updateItem`, porte la clé du type de contenu, l'id de la catégorie, les ids des tags non supprimés par ordre croissant et la fiche d'un élément analysé ; avant l'analyse, `content_type` et `category_id` sont `null`, `tag_ids` vaut `[]` et le membre `fiche` est absent. `last_error` est `null` ou un **code d'échec** du schéma `AnalysisError` : `invalid_response` (réponse invalide, RG-35), `request_errored` (requête en erreur chez le service, RG-35), `too_long` (fiche trop longue, RG-36), `storage_failed` (réponse valide que la base a refusé d'écrire, RG-35). Une fiche enregistrée qui ne se décode pas, ou un code hors de cette liste, répond `500` sans rien citer de la fiche.
+**Élément répondu** (E3-02, change `apply-batch-results`, novembre 2026 ; étendu par E4-02 et E4-09, change `read-api`, 30 novembre 2026) — l'`Item` que renvoient les opérations qui en répondent un, `createItem` (doublon, capture rejouée), `updateItem`, `getItem`, `syncChanges` (`SyncPage.items`), `analyzeItem` et `retryItem` (E3-06, E3-07), porte la clé du type de contenu, l'id de la catégorie, les ids des tags non supprimés par ordre croissant et la fiche d'un élément analysé ; avant l'analyse, `content_type` et `category_id` sont `null`, `tag_ids` vaut `[]` et le membre `fiche` est absent. `last_error` est `null` ou un **code d'échec** du schéma `AnalysisError` : `invalid_response` (réponse invalide, RG-35), `request_errored` (requête en erreur chez le service, RG-35), `too_long` (fiche trop longue, RG-36), `storage_failed` (réponse valide que la base a refusé d'écrire, RG-35). Une fiche enregistrée qui ne se décode pas, ou un code hors de cette liste, répond `500` sans rien citer de la fiche, y compris pour la page de synchronisation qui porte l'élément : le log `handler failed` nomme l'élément, et la synchronisation reprend une fois la fiche réparée.
+
+**Analyse immédiate et « Relancer »** (E3-06, E3-07, change `analyze-and-retry`, novembre 2026) — comportement : [Analyse immédiate](#analyse-immédiate), [Relancer](#relancer).
+
+- `analyzeItem` attend la réponse de l'IA : jusqu'à quelques minutes. Le serveur lui accorde 5 minutes (`analysisTimeout`) pour ses délais de lecture et d'écriture, au lieu des 60 s des autres routes : passé le délai de lecture, `net/http` annulerait le contexte de la requête pendant l'appel.
+- **Non idempotente** : chaque appel peut être facturé. Un client ne la rejoue jamais de lui-même : après un délai ou une connexion perdue, l'appel a pu continuer et écrire son résultat ; le client relit l'élément à la place.
+- Trois types d'erreur ([catalogue du contrat](../api/openapi.yaml)) : `analysis-busy` (`409`, une autre analyse tourne), `analysis-unavailable` (`503`, aucune réponse utilisable ne peut venir du service d'IA : rien n'est écrit, aucune tentative), `not-retryable` (`409`, seul un élément en échec ou analysé peut être relancé). `not-failed` est retiré : il n'a jamais été servi, la route répondait `501`. `private-item` cite aussi RG-14 : un élément privé n'est ni envoyé ni réanalysé.
+- Le `detail` de ces refus est en français, affiché tel quel par l'appli ; celui d'`analysis-busy` dit que l'attente peut durer quelques minutes. Aucun en-tête `Retry-After`.
 
 **Capture d'une image** (E2-04) — `POST /api/items` en `multipart/form-data` :
 
@@ -606,6 +706,37 @@ Le contrat fait foi : `api/openapi.yaml` ([ADR-0017](adr/0017-contrat-openapi.md
 - L'ordre exact des vérifications est dans le contrat.
 
 **Lecture d'une image** — `GET /api/assets/{asset_id}` renvoie le fichier tel que capturé, métadonnées comprises, avec son `Content-Type` enregistré et `Cache-Control: private, max-age=31536000, immutable`. Une image d'un autre utilisateur ou inconnue répond `404`. Toutes les réponses portent `X-Content-Type-Options: nosniff`.
+
+### Lecture, recherche et synchronisation
+
+E4-01, E4-02 et E4-09, change `read-api` (30 novembre 2026). Le contrat donne chaque cas de réponse ; cette section donne ce qui les fonde.
+
+**Lecture** — Chaque page (liste, recherche, synchronisation) et chaque détail se lisent dans une seule transaction en lecture seule, avec une requête par table et par page : une lecture ne prend jamais le verrou d'écriture, ne retarde ni une capture ni le batch, et voit un état cohérent ([conventions du backend](dev/conventions-backend.md#stockage-sqlite)). Rien de ces routes n'atteint l'IA. Les éléments privés sont listés, cherchés et synchronisés comme les autres (RG-11), à leur propriétaire seul.
+
+**Liste et recherche** (`GET /api/items`) :
+
+- Correspondance et ordre : [RG-95](metier.md#recherche) et [RG-77](metier.md#lecture-et-organisation). Sans `q`, du plus récent au plus ancien (`created_at`, puis `id`), les épinglés d'abord avec un filtre `category` ; un doublon (RG-04) garde la date de sa première capture. Avec `q`, la pertinence (bm25 de l'[index de recherche](#modèle-de-données), un mot du titre pesant 10 fois plus que dans les autres colonnes), puis du plus récent au plus ancien.
+- `q` est découpé en mots sur les espaces ; un mot sans lettre ni chiffre est ignoré, et une requête sans mot cherchable répond une page vide. Seul le store écrit la syntaxe FTS5 : chaque mot devient une chaîne entre guillemets suivie de `*` (début de mot), et les mots se cumulent. `OR`, `NEAR`, `-`, `*` ou `"` dans `q` ne sont donc que des caractères ; un mot coupé par la ponctuation (`spring-boot`) trouve ses parties qui se suivent.
+- Un `type`, une `category` ou un `tag` inconnu, supprimé ou d'un autre utilisateur donne une page vide, jamais `404` (RG-90). `category` comprend ses sous-catégories non supprimées ; `unsorted` avec `category` répond une page vide.
+- **Curseur de liste** : `l1.` puis le base64url (sans remplissage) d'un JSON qui porte une empreinte des filtres et de `q` (les 12 premiers octets d'un SHA-256 : `q` n'y est jamais en clair, `limit` n'y entre pas) et la position : la clé `(is_pinned, created_at, id)` sans `q`, le nombre d'entrées déjà répondues avec `q`. Un curseur réutilisé avec d'autres filtres ou un autre `q` répond `400`. Sans `q`, un élément capturé ou supprimé entre deux pages ne décale rien ; avec `q`, la pertinence dépend de toute la bibliothèque, et les pages ne sont pas garanties stables si elle change entre deux pages.
+
+**Détail** (`GET /api/items/{item_id}`) — l'**élément répondu** ci-dessus, lu par le même code que la capture et `PATCH`. Un élément inconnu, supprimé, d'un autre utilisateur, ou un id mal formé répondent le même `404`.
+
+**Synchronisation** (`GET /api/sync`, [ADR-0018](adr/0018-lecture-hors-ligne.md), [ADR-0035](adr/0035-contrat-identifiants-et-synchronisation.md)) :
+
+- **Complète** (sans `sync_token`) : toutes les lignes non supprimées de l'utilisateur, sans marque de suppression ; à sa dernière page, l'appli **remplace son cache** par ce que cette synchronisation a répondu. **Incrémentale** (avec un jeton) : chaque ligne dont la séquence de modification dépasse la borne du jeton, les lignes supprimées en marques de suppression `{id, deleted_at}` (un type de contenu par sa clé, RG-79).
+- **Ordre** : les quatre tables réunies, triées par `(change_seq, rang de la table, id)`. Rang : types de contenu 0, catégories 1, tags 2, éléments 3, pour qu'à séquence égale une ligne référencée passe avant l'élément qui la référence ; `change_seq` n'est pas unique, d'où la clé complète. `limit` compte toutes les entrées de la page, lignes et marques de suppression de toutes les tables.
+- **Borne de synchronisation** : la première page lit la valeur de la séquence dans sa propre transaction de lecture ; c'est la borne. Chaque page de cette synchronisation ne répond que les lignes dont `change_seq` est au plus la borne (et au-dessus de celle du jeton, pour une incrémentale). Seule la dernière page (`next_cursor` nul) porte le nouveau jeton, qui garde cette borne ; la synchronisation suivante part de là. Une ligne écrite pendant les pages passe au-dessus de la borne et vient à la synchronisation suivante ; entre-temps, une ligne peut en référencer une que l'appli n'a pas encore reçue, et l'appli le tolère.
+- **Invariant de l'écrivain unique** : chaque écriture d'une ligne synchronisée tourne en `BEGIN IMMEDIATE` et tire son `change_seq` dans sa transaction (`nextChangeSeq`). Les écrivains sont sérialisés, donc les transactions sont validées dans l'ordre de leur séquence : une lecture dont l'instantané contient la valeur B voit toutes les lignes de `change_seq` au plus B, et aucune ne peut apparaître plus tard à B ou en dessous. Rien n'est manqué, rien n'est répondu deux fois par une même synchronisation. L'invariant tient tant que toute écriture d'une ligne synchronisée passe par `nextChangeSeq` et qu'aucun trigger ne touche la séquence ; il est écrit dans l'en-tête de `backend/internal/store/sync.go`.
+- **Jeton et curseur**, opaques pour l'appli : le jeton est `t1.` puis le base64url (sans remplissage) d'un JSON `{"e": époque, "s": borne, "t": date de la borne en millisecondes Unix}` ; le curseur de synchronisation, `s1.` puis le base64url de `{"e", "s", "t", "f": départ (la borne du jeton, 0 pour une complète), "full", "p": [change_seq, rang, id] de la dernière entrée répondue}`. Ni l'un ni l'autre n'est signé ni ne porte l'utilisateur : chaque requête filtre par le `user_id` authentifié, donc un jeton utilisé par un autre utilisateur ne fait que choisir une tranche des lignes de celui-ci, et une époque ou une date forgée ne mène qu'à un `410`.
+- **Contrôles, dans l'ordre** :
+  1. `limit` hors de 1 à 100 : `400` ;
+  2. le jeton, puis le curseur : pas de la forme `<lettre><chiffres>.<base64url>` avec la lettre attendue (`t`, `s` ; un curseur de liste `l1.` est refusé ici), illisible ou JSON mal formé : `400` ; la bonne lettre avec une version autre que `1` : `410`, pour qu'un futur format fasse resynchroniser une ancienne appli au lieu de l'arrêter ;
+  3. cohérence : un curseur de synchronisation complète va sans jeton ; un autre va avec le jeton dont la borne est son départ et l'époque la sienne ; sinon `400`, même si l'un des deux aurait expiré ;
+  4. contre la base, le jeton puis le curseur : une autre **époque de la base** (une autre base, une sauvegarde restaurée) : `410` ; une borne au-dessus de la valeur courante de la séquence (une base remise en place à la main, qui garde son époque) : `410` ; une borne fixée il y a plus de 30 × 24 h : `410` (30 jours tout juste passent ; une date dans le futur aussi, pour qu'une horloge remise en arrière ne bloque pas l'appli).
+- Sur `410 sync-expired`, l'appli vide son cache et resynchronise tout, sans jeton (RG-98). Limite : une base remise en place à la main garde son époque, et n'est plus reconnue une fois que de nouvelles écritures ont dépassé la borne du jeton ; une restauration part donc toujours d'une sauvegarde ([runbook NAS](runbook-nas.md#restaurer-une-sauvegarde)).
+- **Contenu** : un élément est l'`Item` complet, jamais `content_text` ; une catégorie porte `display_color` (sa couleur, sinon celle de sa racine, RG-59, sinon la couleur par défaut, [point ouvert](#points-ouverts)) et `item_count` (ses éléments et ceux de ses sous-catégories) ; un tag, `item_count`. Les types de contenu sont partagés ([ADR-0022](adr/0022-preparation-multi-utilisateur.md)) : chaque synchronisation les porte tous, `item_count` ne comptant que les éléments de l'utilisateur, et `proposal_reason` compris, même écrit pour l'élément d'un autre utilisateur : c'est la [limite connue de la V1 des types proposés](#modèle-de-données), seule exception du test d'isolation. Les compteurs sont calculés à la lecture de la page.
+- Ni `q`, ni un jeton, ni un curseur n'atteignent un log ni un corps d'erreur ([conventions du backend](dev/conventions-backend.md#logs)).
 
 ## Application mobile
 
@@ -683,9 +814,9 @@ Tarifs de Haiku 4.5 relevés le 7 novembre 2026 : 1 $ / 5 $ par million de token
 | Article technique | 6 000 tokens entrée, 2 000 sortie | ~0,008 $ |
 | Très long contenu | 30 000 tokens entrée, 4 000 sortie | ~0,025 $ |
 | Capture d'écran | image + prompt, 800 sortie | ~0,004 $ |
-| Analyse immédiate (hors batch) | contenu moyen | ~0,01 $ |
+| Analyse immédiate (hors batch, plein tarif) | contenu habituel ; article long | ~0,02 $ ; ~0,05 $ |
 
-**Garde-fous** : crédits prépayés sans recharge automatique ; budget mensuel applicatif (`MONTHLY_BUDGET_USD`, 5 $) vérifié avant chaque envoi ; plafonds de 200 éléments et 200 Mio par batch, ~120 000 caractères en entrée, 4 000 tokens en sortie. Clé d'API dédiée au projet. Pour le batch de la nuit, les gardes s'appliquent dans cet ordre : clé d'API, batch sans coût enregistré, budget du mois ([détail](#envoi-du-batch-de-la-nuit)). Aucune nouvelle tentative automatique d'un envoi : un envoi à l'issue inconnue est réconcilié plutôt que renvoyé.
+**Garde-fous** : crédits prépayés sans recharge automatique ; budget mensuel applicatif (`MONTHLY_BUDGET_USD`, 5 $) vérifié avant chaque envoi ; plafonds de 200 éléments et 200 Mio par batch, ~120 000 caractères en entrée, 4 000 tokens en sortie. Clé d'API dédiée au projet. Pour le batch de la nuit, les gardes s'appliquent dans cet ordre : clé d'API, batch sans coût enregistré, budget du mois ([détail](#envoi-du-batch-de-la-nuit)). Pour l'analyse immédiate, une à la fois, budget vérifié sous le verrou ([ordre des refus](#analyse-immédiate)). Aucune nouvelle tentative automatique d'un envoi : un envoi de batch à l'issue inconnue est réconcilié plutôt que renvoyé, un appel direct sans réponse n'est pas renvoyé.
 
 ## Risques et points à vérifier
 
@@ -734,3 +865,4 @@ Le détail des étapes est dans la [backlog](backlog.md).
 - **Médias pour l'actualité générale** : liste à définir, lignes éditoriales variées.
 - **Reels Instagram** : surveiller les outils qui simplifieraient l'extraction d'ici la V1.5.
 - **Compte Apple Developer payant** : seulement si d'autres projets iOS le justifient.
+- **Couleur par défaut d'une catégorie** : `display_color` est exigé par le contrat, RG-59 ne règle que l'héritage et les catégories de départ n'ont pas de couleur. Valeur provisoire `#3A5BC7` (l'accent clair de l'appli, `library.DefaultCategoryColor`, change `read-api`, 30 novembre 2026), jusqu'au choix de la palette des catégories avec les maquettes de la Bibliothèque (E5-03).

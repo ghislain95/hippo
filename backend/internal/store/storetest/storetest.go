@@ -7,8 +7,8 @@
 // when that story ships. Only tests import it.
 // Those helpers advance sync_sequence by SQL, outside the store's single sequence function: a
 // test-only exception to that rule, like the seeding of migration 00006. A few others read,
-// read-only, states no store function reads yet (tags, search text, a batch's tokens), each
-// naming the story that will.
+// read-only, states no store function reads yet (tags, search text, a batch's tokens, the rowids
+// of the search index, the database epoch), each naming the story that will or why.
 package storetest
 
 import (
@@ -44,9 +44,22 @@ func OpenWithClock(t testing.TB, now func() time.Time) (*store.Store, string) {
 	return open(t, store.WithClock(now))
 }
 
+// OpenAt returns a store on the database file at path, created or migrated to the latest
+// version as the service does at start-up, reading the time from now, closed when the test ends:
+// a service started on a database left behind (SeedBeforeSearch), or restarted on its own.
+func OpenAt(t testing.TB, path string, now func() time.Time) *store.Store {
+	t.Helper()
+	return openAt(t, path, store.WithClock(now))
+}
+
 func open(t testing.TB, opts ...store.Option) (*store.Store, string) {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "hippo.db")
+	return openAt(t, path, opts...), path
+}
+
+func openAt(t testing.TB, path string, opts ...store.Option) *store.Store {
+	t.Helper()
 	st, err := store.Open(context.Background(), path, opts...)
 	if err != nil {
 		t.Fatalf("open test database: %v", err)
@@ -56,7 +69,7 @@ func open(t testing.TB, opts ...store.Option) (*store.Store, string) {
 			t.Errorf("close test database: %v", err)
 		}
 	})
-	return st, path
+	return st
 }
 
 // ItemCount counts the items of userID in the database at path, through a read-only
@@ -509,10 +522,17 @@ func RefuseBatchWrites(t testing.TB, path, userID, batchID string) {
 // from values quoted checked.
 func refuse(t testing.TB, path, table, name, when string) {
 	t.Helper()
+	refuseOn(t, path, "UPDATE", table, name, when)
+}
+
+// refuseOn creates the trigger name that aborts the statements event (UPDATE, INSERT) of table
+// matching when.
+func refuseOn(t testing.TB, path, event, table, name, when string) {
+	t.Helper()
 	db := openForWrite(t, path)
 	defer func() { _ = db.Close() }() // the statement below is committed when Exec returns
 	if _, err := db.ExecContext(context.Background(),
-		`CREATE TRIGGER `+name+` BEFORE UPDATE ON `+table+` WHEN `+when+
+		`CREATE TRIGGER `+name+` BEFORE `+event+` ON `+table+` WHEN `+when+
 			` BEGIN SELECT RAISE(ABORT, 'storetest: write refused'); END`); err != nil {
 		t.Fatalf("refuse writes of %s: %v", table, err)
 	}
@@ -621,4 +641,329 @@ func HoldItemInsert(t testing.TB, path, userID, itemID string) (rollback func())
 			t.Errorf("close database: %v", err)
 		}
 	}
+}
+
+// SetPinned pins or unpins the item itemID of userID, by SQL, until E4-03 writes the pin
+// (RG-77): the tests of the library order put pinned items first within a category.
+func SetPinned(t testing.TB, path, userID, itemID string, pinned bool) {
+	t.Helper()
+	value := 0
+	if pinned {
+		value = 1
+	}
+	writeSynced(t, path, "set pinned", func(tx *sql.Tx, seq int64, date string) (sql.Result, error) {
+		return tx.ExecContext(context.Background(),
+			`UPDATE items SET is_pinned = ?, updated_at = ?, change_seq = ? WHERE user_id = ? AND id = ?`,
+			value, date, seq, userID, itemID)
+	})
+}
+
+// SetAnnotations writes the annotations of the item itemID of userID, nil for none, by SQL,
+// until E4-03 writes them: the search reads them (RG-95).
+func SetAnnotations(t testing.TB, path, userID, itemID string, annotations *string) {
+	t.Helper()
+	writeSynced(t, path, "set annotations", func(tx *sql.Tx, seq int64, date string) (sql.Result, error) {
+		return tx.ExecContext(context.Background(),
+			`UPDATE items SET annotations = ?, updated_at = ?, change_seq = ? WHERE user_id = ? AND id = ?`,
+			annotations, date, seq, userID, itemID)
+	})
+}
+
+// SetItemCategory sets the category of the item itemID of userID, nil for À trier, by SQL,
+// until E4-03 writes a correction of the category. The id is written as given, even another
+// user's category: items.category_id references categories (id) only, and the tests of the
+// library prove that such an item is never listed under the other user's category (RG-90).
+func SetItemCategory(t testing.TB, path, userID, itemID string, categoryID *int64) {
+	t.Helper()
+	writeSynced(t, path, "set item category", func(tx *sql.Tx, seq int64, date string) (sql.Result, error) {
+		return tx.ExecContext(context.Background(),
+			`UPDATE items SET category_id = ?, updated_at = ?, change_seq = ? WHERE user_id = ? AND id = ?`,
+			categoryID, date, seq, userID, itemID)
+	})
+}
+
+// SetCategoryColor writes the colour of the category id of userID, nil for none, by SQL, until
+// E4-07 writes the colour of a category (RG-59).
+func SetCategoryColor(t testing.TB, path, userID string, id int64, color *string) {
+	t.Helper()
+	writeSynced(t, path, "set category color", func(tx *sql.Tx, seq int64, date string) (sql.Result, error) {
+		return tx.ExecContext(context.Background(),
+			`UPDATE categories SET color = ?, updated_at = ?, change_seq = ? WHERE user_id = ? AND id = ?`,
+			color, date, seq, userID, id)
+	})
+}
+
+// SetTitle writes the title of the item itemID of userID, by SQL: the extraction (RG-26) and
+// the analysis write it, each after a longer setup; the tests of the search set it in one step.
+func SetTitle(t testing.TB, path, userID, itemID, title string) {
+	t.Helper()
+	writeSynced(t, path, "set title", func(tx *sql.Tx, seq int64, date string) (sql.Result, error) {
+		return tx.ExecContext(context.Background(),
+			`UPDATE items SET title = ?, updated_at = ?, change_seq = ? WHERE user_id = ? AND id = ?`,
+			title, date, seq, userID, itemID)
+	})
+}
+
+// SetSearchText writes the flattened fiche of the item itemID of userID, by SQL: the analysis
+// writes it with a batch's results (E3-05); the tests of the search set it in one step.
+func SetSearchText(t testing.TB, path, userID, itemID, text string) {
+	t.Helper()
+	writeSynced(t, path, "set search text", func(tx *sql.Tx, seq int64, date string) (sql.Result, error) {
+		return tx.ExecContext(context.Background(),
+			`UPDATE items SET search_text = ?, updated_at = ?, change_seq = ? WHERE user_id = ? AND id = ?`,
+			text, date, seq, userID, itemID)
+	})
+}
+
+// SetCreatedAt writes the capture date of the item itemID of userID, by SQL: only the capture
+// writes it, from the store's clock; the tests of the library order set dates without a clock
+// (two items of the same millisecond, an order given out of sequence).
+func SetCreatedAt(t testing.TB, path, userID, itemID string, createdAt time.Time) {
+	t.Helper()
+	writeSynced(t, path, "set created at", func(tx *sql.Tx, seq int64, date string) (sql.Result, error) {
+		return tx.ExecContext(context.Background(),
+			`UPDATE items SET created_at = ?, updated_at = ?, change_seq = ? WHERE user_id = ? AND id = ?`,
+			createdAt.UTC().Format(store.TimeLayout), date, seq, userID, itemID)
+	})
+}
+
+// RenameTag renames the tag id of userID, by SQL, until E4-08 writes a renaming. name must be
+// the normalised form (RG-58).
+func RenameTag(t testing.TB, path, userID string, id int64, name string) {
+	t.Helper()
+	writeSynced(t, path, "rename tag", func(tx *sql.Tx, seq int64, date string) (sql.Result, error) {
+		return tx.ExecContext(context.Background(),
+			`UPDATE tags SET name = ?, updated_at = ?, change_seq = ? WHERE user_id = ? AND id = ?`,
+			name, date, seq, userID, id)
+	})
+}
+
+// DetachTag removes the tag tagID from the item itemID, both of userID, by SQL, with a new
+// change_seq of the item, until E4-03 writes a correction of the tags.
+func DetachTag(t testing.TB, path, userID, itemID string, tagID int64) {
+	t.Helper()
+	writeSynced(t, path, "detach tag", func(tx *sql.Tx, seq int64, date string) (sql.Result, error) {
+		result, err := tx.ExecContext(context.Background(),
+			`DELETE FROM item_tags WHERE user_id = ? AND item_id = ? AND tag_id = ?`, userID, itemID, tagID)
+		if err != nil {
+			return nil, err
+		}
+		if n, err := result.RowsAffected(); err != nil || n != 1 {
+			return result, err
+		}
+		return tx.ExecContext(context.Background(),
+			`UPDATE items SET updated_at = ?, change_seq = ? WHERE user_id = ? AND id = ?`, date, seq, userID, itemID)
+	})
+}
+
+// DeleteContentType marks the content type key deleted, by SQL, until E4-08 writes a merge of
+// types (RG-72). Content types are shared by every user (ADR-0022): no user_id.
+func DeleteContentType(t testing.TB, path, key string) {
+	t.Helper()
+	writeSynced(t, path, "delete content type", func(tx *sql.Tx, seq int64, date string) (sql.Result, error) {
+		return tx.ExecContext(context.Background(),
+			`UPDATE content_types SET deleted_at = ?, updated_at = ?, change_seq = ? WHERE key = ? AND deleted_at IS NULL`,
+			date, date, seq, key)
+	})
+}
+
+// NewProposedType is a content type proposed by the AI, written by AddProposedType.
+type NewProposedType struct {
+	Key, Name, Reason string
+}
+
+// AddProposedType inserts a proposed content type, as the analysis does when it reads a
+// proposal in an item's result, and gives it to the item itemID of userID, both writes with
+// one new change_seq, and returns the type's id. The analysis writes it only through a batch's
+// results (E3-02); the tests of the sync use this helper to write a type proposed for another
+// user's item: content types are shared (ADR-0022), so its reason is synced to every user.
+func AddProposedType(t testing.TB, path, userID, itemID string, p NewProposedType) int64 {
+	t.Helper()
+	var id int64
+	writeSynced(t, path, "add proposed type", func(tx *sql.Tx, seq int64, date string) (sql.Result, error) {
+		if err := tx.QueryRowContext(context.Background(),
+			`INSERT INTO content_types (key, name, status, has_template, proposal_reason, updated_at, change_seq)
+			 VALUES (?, ?, 'proposed', 0, ?, ?, ?) RETURNING id`, p.Key, p.Name, p.Reason, date, seq).Scan(&id); err != nil {
+			return nil, err
+		}
+		return tx.ExecContext(context.Background(),
+			`UPDATE items SET type_id = ?, updated_at = ?, change_seq = ? WHERE user_id = ? AND id = ?`,
+			id, date, seq, userID, itemID)
+	})
+	return id
+}
+
+// DropSearchIndex drops the search index of the database at path: a real SQLite on which every
+// search fails, for the tests that a failed search logs no query (read-api design D16). Any
+// later write of a searched field fails too: its trigger no longer finds the index.
+func DropSearchIndex(t testing.TB, path string) {
+	t.Helper()
+	db := openForWrite(t, path)
+	defer func() { _ = db.Close() }() // the statement below is committed when Exec returns
+	if _, err := db.ExecContext(context.Background(), `DROP TABLE items_fts`); err != nil {
+		t.Fatalf("drop search index: %v", err)
+	}
+}
+
+// SearchRowids returns the rowids of the search index of the database at path, ascending, read
+// only: the index invariant is one row per live item, under its fts_rowid (read-api design D2).
+func SearchRowids(t testing.TB, path string) []int64 {
+	t.Helper()
+	db := openForRead(t, path)
+	defer func() { _ = db.Close() }() // read-only: nothing to flush
+	rows, err := db.QueryContext(context.Background(), `SELECT rowid FROM items_fts ORDER BY rowid`)
+	if err != nil {
+		t.Fatalf("read search index: %v", err)
+	}
+	defer func() { _ = rows.Close() }() // read only
+	rowids := []int64{}
+	for rows.Next() {
+		var rowid int64
+		if err := rows.Scan(&rowid); err != nil {
+			t.Fatalf("read search index: %v", err)
+		}
+		rowids = append(rowids, rowid)
+	}
+	if err := rows.Err(); err != nil {
+		t.Fatalf("read search index: %v", err)
+	}
+	return rowids
+}
+
+// DatabaseEpoch returns the epoch of the database at path, read only, and fails the test unless
+// database_epoch holds exactly one row (read-api design D14).
+func DatabaseEpoch(t testing.TB, path string) string {
+	t.Helper()
+	db := openForRead(t, path)
+	defer func() { _ = db.Close() }() // read-only: nothing to flush
+	var (
+		count int
+		value string
+	)
+	if err := db.QueryRowContext(context.Background(),
+		`SELECT COUNT(*), COALESCE(MAX(value), '') FROM database_epoch`).Scan(&count, &value); err != nil {
+		t.Fatalf("read database epoch: %v", err)
+	}
+	if count != 1 {
+		t.Fatalf("database_epoch holds %d rows, want 1", count)
+	}
+	return value
+}
+
+// HasDatabaseEpoch tells whether the database at path has the table database_epoch, read only:
+// a database behind the binary, and its backup copy, have none (read-api design D14).
+func HasDatabaseEpoch(t testing.TB, path string) bool {
+	t.Helper()
+	db := openForRead(t, path)
+	defer func() { _ = db.Close() }() // read-only: nothing to flush
+	var n int
+	if err := db.QueryRowContext(context.Background(),
+		`SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'database_epoch'`).Scan(&n); err != nil {
+		t.Fatalf("look for the database epoch: %v", err)
+	}
+	return n == 1
+}
+
+// ExecWithoutSequence runs one SQL write on the database at path and returns the number of rows
+// it changed, without advancing the modification sequence: only the tests of the search
+// index's triggers use it, to prove that the triggers never touch sync_sequence nor change_seq
+// (read-api design D2). Every other state goes through a store function or a helper above.
+func ExecWithoutSequence(t testing.TB, path, query string, args ...any) int64 {
+	t.Helper()
+	db := openForWrite(t, path)
+	defer func() { _ = db.Close() }() // the statement below is committed when Exec returns
+	result, err := db.ExecContext(context.Background(), query, args...)
+	if err != nil {
+		t.Fatalf("write without sequence: %v", err)
+	}
+	n, err := result.RowsAffected()
+	if err != nil {
+		t.Fatalf("write without sequence: %v", err)
+	}
+	return n
+}
+
+// SetItemType gives the content type key to the item itemID of userID, by SQL, until E4-03
+// writes a correction of the type: the analysis writes it only through a batch's results.
+func SetItemType(t testing.TB, path, userID, itemID, key string) {
+	t.Helper()
+	writeSynced(t, path, "set item type", func(tx *sql.Tx, seq int64, date string) (sql.Result, error) {
+		return tx.ExecContext(context.Background(),
+			`UPDATE items SET type_id = (SELECT id FROM content_types WHERE key = ?), updated_at = ?, change_seq = ?
+			 WHERE user_id = ? AND id = ?`, key, date, seq, userID, itemID)
+	})
+}
+
+// SetReadStatus writes the reading status of the item itemID of userID (to_read, in_progress,
+// read), by SQL, until E4-04 writes the reading progress.
+func SetReadStatus(t testing.TB, path, userID, itemID, status string) {
+	t.Helper()
+	writeSynced(t, path, "set read status", func(tx *sql.Tx, seq int64, date string) (sql.Result, error) {
+		return tx.ExecContext(context.Background(),
+			`UPDATE items SET read_status = ?, updated_at = ?, change_seq = ? WHERE user_id = ? AND id = ?`,
+			status, date, seq, userID, itemID)
+	})
+}
+
+// BeforeSearch is what SeedBeforeSearch wrote: the user, the item ids and the value of the
+// modification sequence.
+type BeforeSearch struct {
+	UserID                      string
+	Tagged, OldLink, OldDeleted string // item ids
+	Sequence                    int64
+}
+
+// SeedBeforeSearch creates the database at path with the migrations up to 00007 only, the
+// migration before the search index, and stores by SQL, as E3 left them: a user, an analysed
+// item tagged `ancien`, a live link titled « Vieux lien » and a deleted one titled « Vieux
+// supprimé » (read-api, « Items captured before the search existed are found »). SQL is the only
+// way to write a schema no store function writes any more (docs/dev/testing.md).
+func SeedBeforeSearch(t testing.TB, path string) BeforeSearch {
+	t.Helper()
+	ctx := context.Background()
+	CreateAtVersion(t, path, 7)
+	db := openForWrite(t, path)
+	defer func() { _ = db.Close() }() // every write below is committed
+	seed := BeforeSearch{
+		UserID: "01JB8Z6Q4M1X2Y3Z4A5B6C7E00", Tagged: "01JB8Z6Q4M1X2Y3Z4A5B6C7E03",
+		OldLink: "01JB8Z6Q4M1X2Y3Z4A5B6C7E01", OldDeleted: "01JB8Z6Q4M1X2Y3Z4A5B6C7E02",
+	}
+	const date = "2026-11-20T10:00:00.000Z"
+	var base int64
+	if err := db.QueryRowContext(ctx, `SELECT value FROM sync_sequence WHERE id = 1`).Scan(&base); err != nil {
+		t.Fatalf("read sequence: %v", err)
+	}
+	statements := []struct {
+		query string
+		args  []any
+	}{
+		{`INSERT INTO users (id, name, api_token_hash, created_at) VALUES (?, 'owner', 'hash', ?)`, []any{seed.UserID, date}},
+		{
+			`INSERT INTO items (id, user_id, kind, source, url, normalized_url, status, title, created_at, updated_at, change_seq)
+		  VALUES (?, ?, 'link', 'share', 'https://example.com/old', 'https://example.com/old', 'extracted', 'Vieux lien', ?, ?, ?)`,
+			[]any{seed.OldLink, seed.UserID, date, date, base + 1},
+		},
+		{
+			`INSERT INTO items (id, user_id, kind, source, url, normalized_url, status, title, created_at, updated_at, deleted_at, change_seq)
+		  VALUES (?, ?, 'link', 'share', 'https://example.com/gone', 'https://example.com/gone', 'extracted', 'Vieux supprimé', ?, ?, ?, ?)`,
+			[]any{seed.OldDeleted, seed.UserID, date, date, date, base + 2},
+		},
+		{
+			`INSERT INTO items (id, user_id, kind, source, url, normalized_url, status, title, search_text, fiche_json, type_id,
+		    analyzed_at, created_at, updated_at, change_seq)
+		  VALUES (?, ?, 'link', 'share', 'https://example.com/tip', 'https://example.com/tip', 'analyzed', 'Un article',
+		    'Une fiche', '{"template":"tip","summary":"A tip","steps":["Do it"]}', 3, ?, ?, ?, ?)`,
+			[]any{seed.Tagged, seed.UserID, date, date, date, base + 3},
+		},
+		{`INSERT INTO tags (id, user_id, name, updated_at, change_seq) VALUES (1, ?, 'ancien', ?, ?)`, []any{seed.UserID, date, base + 4}},
+		{`INSERT INTO item_tags (item_id, tag_id, user_id) VALUES (?, 1, ?)`, []any{seed.Tagged, seed.UserID}},
+		{`UPDATE sync_sequence SET value = ? WHERE id = 1`, []any{base + 4}},
+	}
+	for _, st := range statements {
+		if _, err := db.ExecContext(ctx, st.query, st.args...); err != nil {
+			t.Fatalf("seed the database before the search: %v", err)
+		}
+	}
+	seed.Sequence = base + 4
+	return seed
 }

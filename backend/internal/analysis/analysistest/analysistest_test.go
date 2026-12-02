@@ -231,3 +231,100 @@ func TestAnalyzer(t *testing.T) {
 		}
 	})
 }
+
+const oneMessage = `{"model":"m","max_tokens":4000,"messages":[]}`
+
+func message(ctx context.Context, a *analysistest.Analyzer, body string) (analysis.Result, error) {
+	return a.Message(ctx, bytes.NewReader([]byte(body)), int64(len(body)))
+}
+
+func TestAnalyzerMessages(t *testing.T) {
+	ctx := context.Background()
+
+	t.Run("records each body, counts the calls, and plays the scripted answers in order", func(t *testing.T) {
+		a := analysistest.New(nil)
+		a.ScriptMessages(
+			analysistest.Answered(analysis.Result{StopReason: "tool_use", Usage: analysis.Usage{Input: 10}}),
+			analysistest.Rejected(400, "invalid_request_error"),
+			analysistest.ServerFailure(529, "overloaded_error"),
+			analysistest.Answer{NoAnswer: true},
+			analysistest.Answer{Unreadable: true},
+		)
+		got, err := message(ctx, a, oneMessage)
+		if err != nil || got.Kind != analysis.ResultSucceeded || got.StopReason != "tool_use" || got.Usage.Input != 10 {
+			t.Errorf("first call = %+v, %v; want the scripted message", got, err)
+		}
+		var rejected *analysis.RejectedError
+		if _, err := message(ctx, a, oneMessage); !errors.As(err, &rejected) || rejected.Status != 400 || rejected.Type != "invalid_request_error" {
+			t.Errorf("second call = %v, want a 400 invalid_request_error", err)
+		}
+		var server *analysis.ServerError
+		if _, err := message(ctx, a, oneMessage); !errors.As(err, &server) || server.Status != 529 {
+			t.Errorf("third call = %v, want a 529", err)
+		}
+		if _, err := message(ctx, a, oneMessage); !errors.Is(err, analysistest.ErrLost) {
+			t.Errorf("fourth call = %v, want no answer", err)
+		}
+		if _, err := message(ctx, a, oneMessage); !errors.Is(err, analysis.ErrUnreadableAnswer) {
+			t.Errorf("fifth call = %v, want an unreadable answer", err)
+		}
+		if _, err := message(ctx, a, oneMessage); !errors.Is(err, analysis.ErrUnreadableAnswer) {
+			t.Errorf("sixth call = %v, want the last answer again", err)
+		}
+		if a.Messages() != 6 || a.Calls() != 6 || len(a.MessageBodies()) != 6 || string(a.MessageBodies()[0]) != oneMessage {
+			t.Errorf("messages %d, calls %d, bodies %d; want 6 each, the bodies kept", a.Messages(), a.Calls(), len(a.MessageBodies()))
+		}
+	})
+
+	t.Run("answers no answer without a script, and refuses a body that is not JSON or of another size", func(t *testing.T) {
+		a := analysistest.New(nil)
+		if _, err := message(ctx, a, oneMessage); !errors.Is(err, analysistest.ErrLost) {
+			t.Errorf("unscripted call = %v, want no answer", err)
+		}
+		if _, err := message(ctx, a, "not json"); err == nil {
+			t.Error("a body that is not JSON was answered")
+		}
+		if _, err := a.Message(ctx, bytes.NewReader([]byte(oneMessage)), int64(len(oneMessage)+1)); err == nil {
+			t.Error("a body of another size was answered")
+		}
+	})
+
+	t.Run("holds a call until it is released", func(t *testing.T) {
+		a := analysistest.New(nil)
+		a.ScriptMessages(analysistest.Answered(analysis.Result{StopReason: "tool_use"}))
+		started, release := a.HoldMessages()
+		done := make(chan error, 1)
+		go func() {
+			_, err := message(ctx, a, oneMessage)
+			done <- err
+		}()
+		<-started
+		select {
+		case err := <-done:
+			t.Fatalf("the held call returned %v before its release", err)
+		default:
+		}
+		release()
+		if err := <-done; err != nil {
+			t.Errorf("released call = %v, want the message", err)
+		}
+	})
+
+	t.Run("a held call ends with its context", func(t *testing.T) {
+		a := analysistest.New(nil)
+		a.ScriptMessages(analysistest.Answered(analysis.Result{StopReason: "tool_use"}))
+		started, release := a.HoldMessages()
+		defer release()
+		callCtx, cancel := context.WithCancel(ctx)
+		done := make(chan error, 1)
+		go func() {
+			_, err := message(callCtx, a, oneMessage)
+			done <- err
+		}()
+		<-started
+		cancel()
+		if err := <-done; !errors.Is(err, context.Canceled) {
+			t.Errorf("cancelled call = %v, want context.Canceled", err)
+		}
+	})
+}

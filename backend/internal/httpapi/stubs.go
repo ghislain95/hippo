@@ -61,33 +61,13 @@ func (notImplemented) ExportArchive(context.Context, ExportArchiveRequestObject)
 	return nil, errNotImplemented
 }
 
-// ListItems is not implemented yet.
-func (notImplemented) ListItems(context.Context, ListItemsRequestObject) (ListItemsResponseObject, error) {
-	return nil, errNotImplemented
-}
-
 // DeleteItem is not implemented yet.
 func (notImplemented) DeleteItem(context.Context, DeleteItemRequestObject) (DeleteItemResponseObject, error) {
 	return nil, errNotImplemented
 }
 
-// GetItem is not implemented yet.
-func (notImplemented) GetItem(context.Context, GetItemRequestObject) (GetItemResponseObject, error) {
-	return nil, errNotImplemented
-}
-
-// AnalyzeItem is not implemented yet.
-func (notImplemented) AnalyzeItem(context.Context, AnalyzeItemRequestObject) (AnalyzeItemResponseObject, error) {
-	return nil, errNotImplemented
-}
-
 // UpdateReadingProgress is not implemented yet.
 func (notImplemented) UpdateReadingProgress(context.Context, UpdateReadingProgressRequestObject) (UpdateReadingProgressResponseObject, error) {
-	return nil, errNotImplemented
-}
-
-// RetryItem is not implemented yet.
-func (notImplemented) RetryItem(context.Context, RetryItemRequestObject) (RetryItemResponseObject, error) {
 	return nil, errNotImplemented
 }
 
@@ -103,11 +83,6 @@ func (notImplemented) CompleteReview(context.Context, CompleteReviewRequestObjec
 
 // GetStats is not implemented yet.
 func (notImplemented) GetStats(context.Context, GetStatsRequestObject) (GetStatsResponseObject, error) {
-	return nil, errNotImplemented
-}
-
-// SyncChanges is not implemented yet.
-func (notImplemented) SyncChanges(context.Context, SyncChangesRequestObject) (SyncChangesResponseObject, error) {
 	return nil, errNotImplemented
 }
 

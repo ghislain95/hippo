@@ -15,11 +15,17 @@ import (
 	"time"
 	_ "time/tzdata" // the Paris zone without the machine's time zone database
 
+	"github.com/ghislain95/hippo/backend/internal/analysis"
+	"github.com/ghislain95/hippo/backend/internal/analysis/analysistest"
+	"github.com/ghislain95/hippo/backend/internal/analysis/prompt"
 	"github.com/ghislain95/hippo/backend/internal/assetfs"
 	"github.com/ghislain95/hippo/backend/internal/auth"
 	"github.com/ghislain95/hippo/backend/internal/capture"
 	"github.com/ghislain95/hippo/backend/internal/capture/imagetest"
+	"github.com/ghislain95/hippo/backend/internal/extraction"
 	"github.com/ghislain95/hippo/backend/internal/httpapi"
+	"github.com/ghislain95/hippo/backend/internal/imagecopy"
+	"github.com/ghislain95/hippo/backend/internal/library"
 	"github.com/ghislain95/hippo/backend/internal/store"
 	"github.com/ghislain95/hippo/backend/internal/store/storetest"
 )
@@ -34,6 +40,8 @@ const notImplementedType = "urn:hippo:problem:not-implemented"
 
 type fixture struct {
 	server    *httptest.Server
+	pass      *analysis.Pass         // the analysis of newAnalysisFixture, nil otherwise
+	ai        *analysistest.Analyzer // its fake AI service
 	store     *store.Store
 	dbPath    string
 	assetsDir string // DATA_DIR/assets of this test
@@ -49,11 +57,37 @@ type fixture struct {
 // zone database, whatever the zone of the machine.
 func newFixture(t *testing.T) fixture {
 	t.Helper()
+	return newFixtureAt(t, "")
+}
+
+// newFixtureAt is newFixture on the database at dbPath, migrated as the service does at
+// start-up; its first user becomes the owner of testToken. An empty dbPath is a new database.
+func newFixtureAt(t *testing.T, dbPath string) fixture {
+	t.Helper()
+	return newFixtureWith(t, dbPath, nil)
+}
+
+// newAnalysisFixture is newFixture with the real analysis pass (analyze-and-retry): the fake AI
+// service, a budget of 5 dollars, the store's clock, the prices of Haiku. configure changes its
+// configuration (no API key, another AI service…). f.pass.Run runs the nightly pass on demand.
+func newAnalysisFixture(t *testing.T, configure ...func(*analysis.PassConfig)) fixture {
+	t.Helper()
+	return newFixtureWith(t, "", func(cfg *analysis.PassConfig) {
+		for _, c := range configure {
+			c(cfg)
+		}
+	})
+}
+
+// newFixtureWith is newFixtureAt; a non-nil configure wires the analysis pass.
+func newFixtureWith(t *testing.T, dbPath string, configure func(*analysis.PassConfig)) fixture {
+	t.Helper()
 	clock := &testClock{now: time.Date(2026, 10, 27, 10, 0, 0, 0, time.UTC)}
-	st, dbPath := storetest.OpenWithClock(t, clock.Now)
-	paris, err := capture.LoadParis()
-	if err != nil {
-		t.Fatalf("LoadParis: %v", err)
+	var st *store.Store
+	if dbPath == "" {
+		st, dbPath = storetest.OpenWithClock(t, clock.Now)
+	} else {
+		st = storetest.OpenAt(t, dbPath, clock.Now)
 	}
 	ctx := context.Background()
 	userID, err := st.EnsureSingleUser(ctx, auth.HashToken(testToken))
@@ -64,6 +98,25 @@ func newFixture(t *testing.T) fixture {
 	if err != nil {
 		t.Fatalf("CreateUser: %v", err)
 	}
+	return serveWith(t, st, dbPath, clock, userID, otherID, configure)
+}
+
+// serve starts the real handler on st, the store of the database at dbPath, for the two users
+// userID (testToken) and otherID (otherToken), whatever created them.
+func serve(t *testing.T, st *store.Store, dbPath string, clock *testClock, userID, otherID string) fixture {
+	t.Helper()
+	return serveWith(t, st, dbPath, clock, userID, otherID, nil)
+}
+
+// serveWith is serve; a non-nil configure wires the analysis pass (newPass).
+func serveWith(t *testing.T, st *store.Store, dbPath string, clock *testClock, userID, otherID string,
+	configure func(*analysis.PassConfig),
+) fixture {
+	t.Helper()
+	paris, err := capture.LoadParis()
+	if err != nil {
+		t.Fatalf("LoadParis: %v", err)
+	}
 	assetsDir := filepath.Join(t.TempDir(), "assets")
 	assets, err := assetfs.Open(assetsDir)
 	if err != nil {
@@ -72,12 +125,23 @@ func newFixture(t *testing.T) fixture {
 	t.Cleanup(func() { _ = assets.Close() }) // after the server: nothing reads it any more
 	logs := &syncBuffer{}
 	logger := slog.New(slog.NewJSONHandler(logs, nil))
+	var (
+		pass     *analysis.Pass
+		ai       *analysistest.Analyzer
+		analyses httpapi.Analyses
+	)
+	if configure != nil {
+		pass, ai = newPass(t, st, assets, clock, paris, logger, configure)
+		analyses = pass
+	}
 	handler := httpapi.NewServer(httpapi.Options{
+		Analyses:   analyses,
 		Store:      st,
 		Auth:       twoUsers{auth.NewSingleUser(userID, auth.HashToken(testToken)), auth.NewSingleUser(otherID, auth.HashToken(otherToken))},
 		Capture:    capture.NewService(st, noWake{}, paris, logger),
 		Assets:     st,
 		Items:      st,
+		Library:    library.NewService(st, clock.Now),
 		AssetFiles: assets,
 		Logger:     logger,
 		Version:    "test",
@@ -85,9 +149,39 @@ func newFixture(t *testing.T) fixture {
 	server := httptest.NewServer(handler)
 	t.Cleanup(server.Close)
 	return fixture{
-		server: server, store: st, dbPath: dbPath, assetsDir: assetsDir, logs: logs, clock: clock,
+		server: server, pass: pass, ai: ai, store: st, dbPath: dbPath, assetsDir: assetsDir, logs: logs, clock: clock,
 		userID: userID, otherID: otherID,
 	}
+}
+
+// newPass returns the real analysis pass over the fake AI service, closed at the end of the
+// test after the server.
+func newPass(t *testing.T, st *store.Store, assets *assetfs.Dir, clock *testClock, paris *time.Location, logger *slog.Logger,
+	configure func(*analysis.PassConfig),
+) (*analysis.Pass, *analysistest.Analyzer) {
+	t.Helper()
+	p, err := prompt.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	tmp, _, err := extraction.OpenTempDir(filepath.Join(t.TempDir(), "tmp"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	ai := analysistest.New(clock.Now)
+	cfg := analysis.PassConfig{
+		Store: st, Analyzer: ai, Model: "claude-haiku-4-5", Prompt: p, BudgetUSD: 5, Location: paris, Now: clock.Now,
+		Prices: analysis.Prices{InputPerMTok: 1, OutputPerMTok: 5}, Assets: assets, Temp: tmp, Logger: logger,
+		// Links and notes only: no image is copied in these tests.
+		Copier: imagecopy.NewCopier([]string{"/nonexistent/hippo", imagecopy.ChildCommand}, imagecopy.DefaultLimits()),
+	}
+	configure(&cfg)
+	pass, err := analysis.NewPass(cfg)
+	if err != nil {
+		t.Fatalf("NewPass: %v", err)
+	}
+	t.Cleanup(pass.Close)
+	return pass, ai
 }
 
 // testClock is a settable clock, safe for the goroutines of concurrent requests.
@@ -235,7 +329,7 @@ func TestAPIConventions(t *testing.T) {
 
 		t.Run("The bearer scheme is case-insensitive", func(t *testing.T) {
 			f := newFixture(t)
-			resp := f.send(t, http.MethodGet, "/api/items", "bearer "+testToken, "", "")
+			resp := f.send(t, http.MethodGet, "/api/categories", "bearer "+testToken, "", "")
 			// Reaching the route means the not-implemented answer of the declared operation.
 			problem := assertProblem(t, resp, http.StatusNotImplemented)
 			if problem.Type != notImplementedType {
@@ -282,7 +376,7 @@ func TestAPIConventions(t *testing.T) {
 
 		t.Run("A business error uses its catalogue type", func(t *testing.T) {
 			f := newFixture(t)
-			problem := assertProblem(t, f.get(t, "/api/items", testToken), http.StatusNotImplemented)
+			problem := assertProblem(t, f.get(t, "/api/categories", testToken), http.StatusNotImplemented)
 			if problem.Type != notImplementedType {
 				t.Errorf("type = %q, want %s", problem.Type, notImplementedType)
 			}
@@ -292,7 +386,7 @@ func TestAPIConventions(t *testing.T) {
 	t.Run("Declared but not implemented routes answer 501", func(t *testing.T) {
 		t.Run("Declared route not implemented yet", func(t *testing.T) {
 			f := newFixture(t)
-			problem := assertProblem(t, f.get(t, "/api/items", testToken), http.StatusNotImplemented)
+			problem := assertProblem(t, f.get(t, "/api/categories", testToken), http.StatusNotImplemented)
 			if problem.Type != notImplementedType {
 				t.Errorf("type = %q, want %s", problem.Type, notImplementedType)
 			}
@@ -429,7 +523,7 @@ func TestRequestLogs(t *testing.T) {
 
 	t.Run("logs a not implemented route below the error level", func(t *testing.T) {
 		f := newFixture(t)
-		f.get(t, "/api/items", testToken)
+		f.get(t, "/api/categories", testToken)
 		if strings.Contains(f.logs.String(), `"level":"ERROR"`) {
 			t.Errorf("a 501 was logged at ERROR:\n%s", f.logs.String())
 		}

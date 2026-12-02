@@ -1,8 +1,14 @@
 package store
 
 import (
+	"context"
 	"database/sql"
+	"io/fs"
+	"sort"
 	"testing"
+	"testing/fstest"
+
+	"github.com/pressly/goose/v3"
 )
 
 // TokenHashForTest reads the stored token hash of a user (tests only).
@@ -556,4 +562,51 @@ func SnapshotDBForTest(t testing.TB, path string) *sql.DB {
 	}
 	t.Cleanup(func() { _ = db.Close() })
 	return db
+}
+
+// MigrateFirstForTest opens the database at path with a goose provider over the first n
+// migration files only, as an older binary would after a rollback, and runs Up. It returns the
+// versions Up applied and its error (tests of analyze-and-retry, task 2.2).
+func MigrateFirstForTest(t testing.TB, path string, n int) (applied []int64, err error) {
+	t.Helper()
+	files, err := fs.Sub(migrations, "migrations")
+	if err != nil {
+		t.Fatalf("load migrations: %v", err)
+	}
+	names, err := fs.Glob(files, "*.sql")
+	if err != nil {
+		t.Fatalf("list migrations: %v", err)
+	}
+	sort.Strings(names)
+	if n > len(names) {
+		t.Fatalf("%d migrations wanted, %d embedded", n, len(names))
+	}
+	older := fstest.MapFS{}
+	for _, name := range names[:n] {
+		data, err := fs.ReadFile(files, name)
+		if err != nil {
+			t.Fatalf("read migration %s: %v", name, err)
+		}
+		older[name] = &fstest.MapFile{Data: data}
+	}
+	db, err := sql.Open("sqlite", dsn(path))
+	if err != nil {
+		t.Fatalf("open database: %v", err)
+	}
+	defer func() { _ = db.Close() }() // Up commits what it applies
+	provider, err := goose.NewProvider(goose.DialectSQLite3, db, older)
+	if err != nil {
+		t.Fatalf("load the first %d migrations: %v", n, err)
+	}
+	results, err := provider.Up(t.Context())
+	for _, r := range results {
+		applied = append(applied, r.Source.Version)
+	}
+	return applied, err
+}
+
+// StampEpochForTest writes a new epoch into the database copy at path, as Snapshot does after
+// its VACUUM INTO (tests of a stamping that fails).
+func StampEpochForTest(ctx context.Context, path string) error {
+	return stampEpoch(ctx, path)
 }

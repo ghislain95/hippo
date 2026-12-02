@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"os"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/ghislain95/hippo/backend/internal/analysis/prompt"
@@ -91,6 +92,9 @@ type PassConfig struct {
 	QueryTimeout time.Duration
 	// ReadTimeout bounds the read of a batch's results; zero or less means DefaultReadTimeout.
 	ReadTimeout time.Duration
+	// CallTimeout bounds the direct call of an immediate analysis; zero or less means
+	// DirectCallTimeout. Tests lower it.
+	CallTimeout time.Duration
 
 	// selected, beforeSubmit, afterSubmit and beforeRewrite are test hooks (export_test.go): the first replaces
 	// the selection handed to the request building, the second runs between the request
@@ -101,16 +105,28 @@ type PassConfig struct {
 	// beforeRewrite runs before each rewrite of the body after items were left out; its error
 	// fails the rewrite (test hook).
 	beforeRewrite func(ctx context.Context, userID, batchID string) error
+	// beforeSend runs between the request building of an immediate analysis and its last
+	// privacy check (test hook, analyze-and-retry design D12).
+	beforeSend func(ctx context.Context, userID, itemID string)
 }
 
 // Pass is the nightly analysis pass (RG-30 to RG-32, RG-81, design.md D2, D3, D7, D8): for
 // each user, it reconciles the batches whose send has an unknown outcome, follows the batches
 // in progress (follow.go), checks the guards, selects the waiting items, writes their requests,
-// submits them and sends one batch, once. Run, Reconcile and Follow exclude each other: a
-// reconciliation or a follow-up never settles a batch whose send is in flight.
+// submits them and sends one batch, once. Run, Reconcile, Follow and Analyze (immediate.go)
+// exclude each other: a reconciliation or a follow-up never settles a batch whose send is in
+// flight, and one analysis runs at a time (analyze-and-retry design D2).
 type Pass struct {
 	cfg PassConfig
 	mu  sync.Mutex
+	// life is the lifetime of the pass: Abort cancels it, which ends a direct call in flight;
+	// closed is set by Close, after which Analyze answers ErrUnavailable (design D9 of
+	// analyze-and-retry).
+	life   context.Context
+	abort  context.CancelFunc
+	closed atomic.Bool
+	// afterLock runs in Analyze right after the lock is taken (test hook, export_test.go).
+	afterLock func()
 	// validator checks every response against the bundled schema, compiled once (design D5 of
 	// apply-batch-results).
 	validator *schema.Validator
@@ -151,7 +167,26 @@ func NewPass(cfg PassConfig) (*Pass, error) {
 	if cfg.ReadTimeout <= 0 {
 		cfg.ReadTimeout = DefaultReadTimeout
 	}
-	return &Pass{cfg: cfg, validator: validator}, nil
+	if cfg.CallTimeout <= 0 {
+		cfg.CallTimeout = DirectCallTimeout
+	}
+	life, abort := context.WithCancel(context.Background())
+	return &Pass{cfg: cfg, validator: validator, life: life, abort: abort}, nil
+}
+
+// Abort cancels the lifetime of the pass: a direct call in flight ends at once, nothing
+// written nor recorded (decision Q7). It may run more than once; the HTTP server runs it when
+// its shutdown starts (design D9 of analyze-and-retry).
+func (p *Pass) Abort() { p.abort() }
+
+// Close aborts, then waits for a running Analyze, Run, Reconcile or Follow to return, and marks
+// the pass closed: a later Analyze answers ErrUnavailable. The store can then be closed: the
+// pass writes nothing more through an immediate analysis. It may run more than once.
+func (p *Pass) Close() {
+	p.abort()
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.closed.Store(true)
 }
 
 // Run runs the pass for every user, one after the other. A user's failure is logged and does
@@ -345,16 +380,9 @@ func (p *Pass) sendUser(ctx context.Context, line *userPass) {
 // build writes the requests of queue, in order, until one does not fit. It returns the
 // outcome class of an error.
 func (p *Pass) build(ctx context.Context, userID string, queue []store.AnalysisQueueItem) (*Requests, string, error) {
-	referentiel, err := LoadReferentiel(ctx, p.cfg.Store, userID)
+	reqs, outcome, err := p.newRequests(ctx, userID, p.cfg.BodyLimit)
 	if err != nil {
-		return nil, outcomeFailed, err
-	}
-	reqs, err := NewRequests(RequestsConfig{
-		UserID: userID, Model: p.cfg.Model, Prompt: p.cfg.Prompt, Referentiel: referentiel, BodyLimit: p.cfg.BodyLimit,
-		Contents: p.cfg.Store, Assets: p.cfg.Assets, Copier: p.cfg.Copier, Temp: p.cfg.Temp, Logger: p.cfg.Logger,
-	})
-	if err != nil {
-		return nil, buildOutcome(err), err
+		return nil, outcome, err
 	}
 	for _, item := range queue {
 		added, err := reqs.Add(ctx, item)
@@ -367,6 +395,23 @@ func (p *Pass) build(ctx context.Context, userID string, queue []store.AnalysisQ
 			// The body is full: this item and the later ones wait for the next pass (RG-32).
 			return reqs, "", nil
 		}
+	}
+	return reqs, "", nil
+}
+
+// newRequests returns the request writer of userID, its body bounded at limit, with the
+// référentiel of the user. It returns the outcome class of an error.
+func (p *Pass) newRequests(ctx context.Context, userID string, limit int64) (*Requests, string, error) {
+	referentiel, err := LoadReferentiel(ctx, p.cfg.Store, userID)
+	if err != nil {
+		return nil, outcomeFailed, err
+	}
+	reqs, err := NewRequests(RequestsConfig{
+		UserID: userID, Model: p.cfg.Model, Prompt: p.cfg.Prompt, Referentiel: referentiel, BodyLimit: limit,
+		Contents: p.cfg.Store, Assets: p.cfg.Assets, Copier: p.cfg.Copier, Temp: p.cfg.Temp, Logger: p.cfg.Logger,
+	})
+	if err != nil {
+		return nil, buildOutcome(err), err
 	}
 	return reqs, "", nil
 }

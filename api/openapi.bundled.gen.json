@@ -2,9 +2,9 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Hippo API",
-    "version": "0.2.0",
+    "version": "0.3.0",
     "summary": "Personal second brain — capture, nightly analysis, reading.",
-    "description": "Contract between the Hippo backend (Go, on the home NAS) and the Expo app and its share\nextension. This file is the source of truth (ADR-0017): the Go server and the TypeScript\ntypes are generated from it (ADR-0031), through `api/openapi.bundled.gen.json`, which\n`make generate` assembles with the fiche components of `api/fiches.gen.json` (ADR-0035).\n\n## Conventions\n\n- Every route lives under `/api` and requires `Authorization: Bearer <token>`, except\n  `/healthz` (ADR-0016). A missing or wrong token answers `401` before any routing.\n- JSON in `snake_case`; dates in ISO 8601 UTC (`format: date-time`).\n- Identifiers (ADR-0035): ULIDs for items, assets and batches; integers for categories and\n  tags; content types are named by their `key`. An item references its category, content\n  type and tags by identifier, never by name.\n- Collections are paginated by cursor: query parameters `cursor` and `limit`; the response\n  carries `next_cursor`, `null` on the last page.\n- Nullability: a nullable value is declared on its property; in a `PATCH` body an absent\n  field changes nothing and an explicit `null` clears the value.\n- The fiche of an item is rendered by `fiche.template`, never by the item's content type:\n  the two differ after a type correction (RG-60), a type merge (RG-72) or for a proposed\n  type. `schema_version` tells which version of the fiche schema produced it (RG-64).\n- Operations and schemas are binding. The status codes and problem types listed for each\n  operation are provisional until the story that implements it, which amends them here\n  first.\n- An operation, request format or field declared here but not implemented yet answers\n  `501` with the problem type `urn:hippo:problem:not-implemented`.\n- The JSON body of an implemented operation is strict: a member this contract does not\n  declare, or data after the JSON value, answers `400` with `about:blank` before the\n  operation runs, so that a misspelt field is refused rather than silently ignored.\n- A JSON body is 1 MiB at most; a larger one answers `413` with `about:blank`. A\n  multipart body is 21 MiB at most, each of its text fields 1 MiB.\n- Every response carries `X-Content-Type-Options: nosniff`.\n\n## Problem types\n\nErrors use `application/problem+json` (RFC 9457, schema `Problem`); `detail` is in French\nand can be shown as is. Generic HTTP errors (`400` for a request that breaks this\ncontract, `401`, `404` for an unknown route or another user's resource, `415`) use\n`about:blank`. Business errors use one of these types:\n\n| Type (`urn:hippo:problem:…`) | Status | Meaning |\n| --- | --- | --- |\n| `invalid-url` | 400 | The URL of a capture is not a valid `http` or `https` URL (RG-02) |\n| `empty-note` | 400 | The note of a capture is empty (RG-02) |\n| `empty-capture` | 400 | The capture holds neither a URL, a note nor an image (RG-02) |\n| `ambiguous-capture` | 400 | The capture holds a URL and a note, or a note and a capture note (RG-07) |\n| `unsupported-image` | 400 | The image is not JPEG, PNG, HEIC or WebP (RG-02) |\n| `image-too-large` | 413 | The image exceeds 20 MB (RG-02) |\n| `private-item` | 409 | A private item is never sent to the AI (RG-12, RG-33) |\n| `budget-exceeded` | 409 | The monthly AI budget is reached (RG-81) |\n| `not-ready` | 409 | The item is still being extracted (RG-33) |\n| `already-submitted` | 409 | The item is already in tonight's batch (RG-33) |\n| `not-failed` | 409 | Only a failed item can be retried (RG-35) |\n| `name-taken` | 409 | Another category under the same parent, or another tag, has this name (RG-54, RG-74) |\n| `category-too-deep` | 400 | Categories have two levels at most (RG-51) |\n| `category-not-empty` | 409 | Only an empty category can be deleted (backlog E4-07) |\n| `invalid-merge-target` | 400 | A category, type or tag cannot be merged into itself or into its own subcategory (backlog E4-07) |\n| `type-not-proposed` | 409 | Only a proposed content type can be merged into another one (RG-72) |\n| `sync-expired` | 410 | The sync token is older than the 30-day retention of deletions: resync without a token (ADR-0035) |\n| `not-implemented` | 501 | Declared in this contract, not implemented yet |\n"
+    "description": "Contract between the Hippo backend (Go, on the home NAS) and the Expo app and its share\nextension. This file is the source of truth (ADR-0017): the Go server and the TypeScript\ntypes are generated from it (ADR-0031), through `api/openapi.bundled.gen.json`, which\n`make generate` assembles with the fiche components of `api/fiches.gen.json` (ADR-0035).\n\n## Conventions\n\n- Every route lives under `/api` and requires `Authorization: Bearer <token>`, except\n  `/healthz` (ADR-0016). A missing or wrong token answers `401` before any routing.\n- JSON in `snake_case`; dates in ISO 8601 UTC (`format: date-time`).\n- Identifiers (ADR-0035): ULIDs for items, assets and batches; integers for categories and\n  tags; content types are named by their `key`. An item references its category, content\n  type and tags by identifier, never by name.\n- Collections are paginated by cursor: query parameters `cursor` and `limit`; the response\n  carries `next_cursor`, `null` on the last page.\n- Nullability: a nullable value is declared on its property; in a `PATCH` body an absent\n  field changes nothing and an explicit `null` clears the value.\n- The fiche of an item is rendered by `fiche.template`, never by the item's content type:\n  the two differ after a type correction (RG-60), a type merge (RG-72) or for a proposed\n  type. `schema_version` tells which version of the fiche schema produced it (RG-64).\n- Operations and schemas are binding. The status codes and problem types listed for each\n  operation are provisional until the story that implements it, which amends them here\n  first.\n- An operation, request format or field declared here but not implemented yet answers\n  `501` with the problem type `urn:hippo:problem:not-implemented`.\n- The JSON body of an implemented operation is strict: a member this contract does not\n  declare, or data after the JSON value, answers `400` with `about:blank` before the\n  operation runs, so that a misspelt field is refused rather than silently ignored.\n- A JSON body is 1 MiB at most; a larger one answers `413` with `about:blank`. A\n  multipart body is 21 MiB at most, each of its text fields 1 MiB.\n- Every response carries `X-Content-Type-Options: nosniff`.\n\n## Problem types\n\nErrors use `application/problem+json` (RFC 9457, schema `Problem`); `detail` is in French\nand can be shown as is. Generic HTTP errors (`400` for a request that breaks this\ncontract, `401`, `404` for an unknown route or another user's resource, `415`) use\n`about:blank`. Business errors use one of these types:\n\n| Type (`urn:hippo:problem:…`) | Status | Meaning |\n| --- | --- | --- |\n| `invalid-url` | 400 | The URL of a capture is not a valid `http` or `https` URL (RG-02) |\n| `empty-note` | 400 | The note of a capture is empty (RG-02) |\n| `empty-capture` | 400 | The capture holds neither a URL, a note nor an image (RG-02) |\n| `ambiguous-capture` | 400 | The capture holds a URL and a note, or a note and a capture note (RG-07) |\n| `unsupported-image` | 400 | The image is not JPEG, PNG, HEIC or WebP (RG-02) |\n| `image-too-large` | 413 | The image exceeds 20 MB (RG-02) |\n| `private-item` | 409 | A private item is never sent to the AI nor reanalysed (RG-12, RG-14, RG-33) |\n| `budget-exceeded` | 409 | The monthly AI budget is reached (RG-81) |\n| `not-ready` | 409 | The item is still being extracted (RG-33) |\n| `already-submitted` | 409 | The item is already in tonight's batch (RG-33) |\n| `analysis-busy` | 409 | Another analysis is running (RG-33) |\n| `analysis-unavailable` | 503 | No usable answer can come from the AI service (RG-33) |\n| `not-retryable` | 409 | Only a failed or analysed item can be queued again (RG-35) |\n| `name-taken` | 409 | Another category under the same parent, or another tag, has this name (RG-54, RG-74) |\n| `category-too-deep` | 400 | Categories have two levels at most (RG-51) |\n| `category-not-empty` | 409 | Only an empty category can be deleted (backlog E4-07) |\n| `invalid-merge-target` | 400 | A category, type or tag cannot be merged into itself or into its own subcategory (backlog E4-07) |\n| `type-not-proposed` | 409 | Only a proposed content type can be merged into another one (RG-72) |\n| `sync-expired` | 410 | The sync token or cursor is no longer valid (older than 30 days, from another database or a restored backup): drop the cache and sync again without a token (ADR-0035) |\n| `not-implemented` | 501 | Declared in this contract, not implemented yet |\n"
   },
   "servers": [
     {
@@ -156,7 +156,7 @@
       "get": {
         "operationId": "listItems",
         "summary": "List, filter and search items",
-        "description": "Items of the user, newest first, pinned items first within a category (RG-77). `q`\nsearches the title, fiche, capture note, annotations and tags, ignoring case and\naccents (RG-95); every filter combines with the others and with `q` (RG-96).\n`category` includes its subcategories.\n",
+        "description": "Live items of the user, private ones included (RG-11), as `ItemSummary` entries; deleted\nitems and other users' items are never listed (RG-90). Every filter combines with the\nothers and with `q` (RG-96).\n\n**Search** (`q`, RG-95): `q` is split on white space; each word must appear in the\ntitle, fiche, capture note, annotations or tag names of the item, as a whole word or as\nthe start of a word (`kube` finds « Kubernetes », `bernetes` does not), ignoring case and\naccents. The extracted content is not searched. `q` is plain text, never search syntax:\nquotes, `*`, `-`, `+`, `:`, parentheses and the words `AND`, `OR`, `NOT`, `NEAR` are\nordinary characters; a word cut by punctuation (`spring-boot`, `title:citron`) matches its\nparts in sequence. Words without any letter or digit are dropped; a `q` with no such word\nanswers an empty page with `next_cursor` null.\n\n**Order**: without `q`, newest capture first (`created_at`, then `id`, both\ndescending); a duplicate capture keeps the item's first `created_at` (RG-04). With a\n`category` filter and no `q`, pinned items come first, then the others, each group\nnewest first (RG-77). Without `category`, with `unsorted=true` (À trier is not a\ncategory) or with `q`, pinned items are not put first. With `q`, by relevance, a match in\nthe title weighing more than elsewhere, then newest first, a `category` filter included.\n\n**Filters**: `pinned=false` and `unsorted=false` filter nothing. An unknown, deleted or\nanother user's `type`, `category` or `tag` answers `200` with an empty page.\n`unsorted=true` with `category` answers an empty page.\n\n**Pages**: `next_cursor` is bound to the filters and `q` of the request that issued it\n(not to `limit`, which may change between pages). Without `q`, an item captured or\ndeleted between two pages does not shift the next page. With `q`, pages follow each\nother while the library does not change; they are not guaranteed stable when it changes\n(an entry may repeat or be skipped).\n\n`400` (`about:blank`): `limit` outside 1 to 100, an empty `q`, a `type` that is not a\ncontent type key, a `status` or `read_status` outside its values, more than 20 distinct\n`tag` values, a `cursor` that cannot be read, a sync cursor, or a cursor sent with other\nfilters or another `q` than the request that issued it.\n",
         "tags": [
           "items"
         ],
@@ -164,7 +164,7 @@
           {
             "name": "q",
             "in": "query",
-            "description": "Full-text search terms.",
+            "description": "Full-text search: every word must match, as a whole word or the start of a word, ignoring case and accents; plain text, never search syntax. Never logged.",
             "schema": {
               "type": "string",
               "minLength": 1
@@ -173,7 +173,7 @@
           {
             "name": "type",
             "in": "query",
-            "description": "Content type key.",
+            "description": "Content type key; an unknown or deleted key answers an empty page.",
             "schema": {
               "$ref": "#/components/schemas/ContentTypeKey"
             }
@@ -181,7 +181,7 @@
           {
             "name": "category",
             "in": "query",
-            "description": "Category id; includes its subcategories.",
+            "description": "Category id; includes its subcategories. An unknown, deleted or another user's category answers an empty page.",
             "schema": {
               "type": "integer",
               "format": "int64"
@@ -190,7 +190,7 @@
           {
             "name": "tag",
             "in": "query",
-            "description": "Tag id; repeat the parameter to require several tags.",
+            "description": "Tag id; repeat the parameter to require several tags (every one required). A repeated id counts once; at most 20 distinct ids. An unknown, deleted or another user's tag answers an empty page.",
             "style": "form",
             "explode": true,
             "schema": {
@@ -219,7 +219,7 @@
           {
             "name": "pinned",
             "in": "query",
-            "description": "Only pinned items.",
+            "description": "`true`: only pinned items; `false` filters nothing.",
             "schema": {
               "type": "boolean"
             }
@@ -227,7 +227,7 @@
           {
             "name": "unsorted",
             "in": "query",
-            "description": "Only items without a category (À trier).",
+            "description": "`true`: only items without a category (À trier, RG-13); `false` filters nothing.",
             "schema": {
               "type": "boolean"
             }
@@ -268,7 +268,7 @@
       "get": {
         "operationId": "getItem",
         "summary": "Item detail",
-        "description": "The item with its fiche and its images. An item of another user answers `404` (RG-90).",
+        "description": "The live item of the user, private or not (RG-11), complete: fiche, content type key,\ncategory id, tag ids in ascending order and images, the same body capture and `PATCH`\nanswer. Never its extracted content (`content_text`). An unknown, deleted, another\nuser's (RG-90) or malformed `item_id` answers `404` with `about:blank`, as `PATCH` does.\n",
         "tags": [
           "items"
         ],
@@ -405,13 +405,13 @@
       "post": {
         "operationId": "analyzeItem",
         "summary": "Analyse an item now",
-        "description": "Analyses the item at once, out of the nightly batch, at the full price (RG-33).",
+        "description": "Analyses the item at once, out of the nightly batch, by one direct call to the AI\nservice at the standard price, built from the stored content (RG-33, RG-63). The\nrequest waits for the call: up to a few minutes. Accepted for an `extracted`,\n`analyzed` (immediate reanalysis) or `failed` public item; a `failed` item counts its\nattempts from zero. Whatever the outcome of the response, the answer is `200` with the\nitem as the call left it: `analyzed` for a valid response; one attempt counted, back to\n`extracted` with any fiche kept or `failed` at the third, for an invalid response or a\nrequest the service refuses as invalid; as RG-36 for a response cut by its output cap.\nA reanalysis keeps the fields corrected by hand, the annotations, the capture note,\nthe pin and the read status, and sets the reading position to 0 (RG-61, RG-62). One\nanalysis runs at a time.\n\nNot idempotent: each call may be billed. A client never retries it automatically (after\na timeout or a lost connection, the call may have gone on and written its result); it\nrefreshes the item instead.\n",
         "tags": [
           "analysis"
         ],
         "responses": {
           "200": {
-            "description": "The analysed item.",
+            "description": "The item as the call left it.",
             "content": {
               "application/json": {
                 "schema": {
@@ -427,7 +427,11 @@
             "$ref": "#/components/responses/NotFound"
           },
           "409": {
-            "description": "`private-item`, `budget-exceeded`, `not-ready`, `already-submitted`.",
+            "description": "`private-item`, `not-ready`, `already-submitted`, `analysis-busy`, `budget-exceeded`.",
+            "$ref": "#/components/responses/Problem"
+          },
+          "503": {
+            "description": "`analysis-unavailable`: nothing written, no attempt counted.",
             "$ref": "#/components/responses/Problem"
           }
         }
@@ -441,8 +445,8 @@
       ],
       "post": {
         "operationId": "retryItem",
-        "summary": "Queue a failed item again",
-        "description": "Puts a `failed` item back in the queue with its attempts reset (RG-35).",
+        "summary": "Queue an item again",
+        "description": "Puts the item back in the nightly queue, `extracted` without batch, at the batch price\n(RG-35). A `failed` item gets its attempts reset and its last error cleared; an\n`analyzed` item is queued for a reanalysis next night and keeps its fiche until then\n(RG-36). Nothing is sent to the AI service. A private item is never queued again\n(RG-14).\n",
         "tags": [
           "analysis"
         ],
@@ -464,7 +468,7 @@
             "$ref": "#/components/responses/NotFound"
           },
           "409": {
-            "description": "`not-failed`.",
+            "description": "`private-item`, `not-retryable`.",
             "$ref": "#/components/responses/Problem"
           }
         }
@@ -1001,7 +1005,7 @@
       "get": {
         "operationId": "syncChanges",
         "summary": "Changes for the offline cache",
-        "description": "Without `sync_token`, everything; with it, what changed since (ADR-0018, ADR-0035).\nRows come in change order, page by page; only the last page (`next_cursor` null)\ncarries the new `sync_token`, to send next time. Items never carry `content_text`.\n",
+        "description": "Fills and updates the offline cache of the app (ADR-0018, ADR-0035).\n\n**Full sync** (no `sync_token`): every live item, category and tag of the user, private\nitems included (RG-11), and every live content type; no tombstone. At the last page the\napp replaces its cache with what this sync answered. **Incremental sync** (with\n`sync_token`): every row of the user, and every content type, written since the sync\nthat returned the token; live rows complete, deleted rows as tombstones `{id,\ndeleted_at}` without any other member (a content type by its key, RG-79). Nothing\nchanged answers one empty last page with a new token.\n\nItems are the complete `Item` of `getItem`, never `content_text`. Content types are\nshared by every user (ADR-0022): every one is answered, `proposal_reason` included,\nwith an `item_count` of the user's items only.\n\n**Order and pages**: rows and tombstones come in the order of the modification sequence\nacross the four tables, at most `limit` entries per page, rows and tombstones of every\ntable counted together. The first page fixes the upper bound of the sequence for every\npage of this sync: a row written after the first page is not answered by the following\npages and comes in the next sync. During the pages, a row may reference a row the app\nhas not received yet (an item in a category changed meanwhile): the app tolerates it\nuntil the next sync. Only the last page (`next_cursor` null) carries the new\n`sync_token`, to send next time. A `cursor` is sent with the same `sync_token` as the\nrequest that issued it, or without any for a full sync.\n\n`410 sync-expired`: a token or cursor whose bound was fixed more than 30 days ago,\nissued by another database (another database, a restored backup), ahead of the\ndatabase, or of an unknown format version; the app drops its cache and syncs again\nwithout a token (RG-98). `400 about:blank`: `limit` outside 1 to 100, a token or cursor\nthat cannot be read, a list cursor, or a cursor sent with another `sync_token` than the\nrequest that issued it. Neither the token nor the cursor is ever logged.\n",
         "tags": [
           "sync"
         ],
@@ -1009,7 +1013,7 @@
           {
             "name": "sync_token",
             "in": "query",
-            "description": "Token of the previous sync, as returned by its last page.",
+            "description": "Token of the previous sync, as returned by its last page. Opaque. Never logged.",
             "schema": {
               "type": "string",
               "minLength": 1
@@ -1040,7 +1044,7 @@
             "$ref": "#/components/responses/Unauthorized"
           },
           "410": {
-            "description": "`sync-expired`: drop the cache and sync again without a token.",
+            "description": "`sync-expired`: the token or cursor is older than 30 days, from another database or a restored backup, ahead of the database, or of an unknown format; drop the cache and sync again without a token.",
             "$ref": "#/components/responses/Problem"
           }
         }
@@ -1811,7 +1815,8 @@
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "description": "Cursor of the next page, null on the last page. Bound to the filters and `q` of the request that issued it: sent with other filters or another `q`, it answers `400`."
           }
         }
       },
@@ -2423,7 +2428,7 @@
       },
       "SyncPage": {
         "type": "object",
-        "description": "One page of changes. The `item_count` of categories, content types and tags reflects the moment the row changed; the app recomputes the counts from its cache rather than relying on them after a delta sync.",
+        "description": "One page of changes. The `item_count` of categories, content types and tags is computed when the page is read; the app recomputes the counts from its cache rather than relying on them after a delta sync.",
         "required": [
           "items",
           "categories",
