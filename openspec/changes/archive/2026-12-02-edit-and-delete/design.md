@@ -21,7 +21,7 @@ See proposal.md for the why and the decisions Q1 to Q8 taken with Ghislain on 2 
 - A purge that can never make a valid token miss a tombstone.
 
 **Non-Goals:**
-- `secure_delete`: SQLite frees the pages of deleted content without zeroing them, and FTS5 keeps the tokens of a deleted row until its segments merge. Backups keep deleted items 14 days anyway (RG-98). The purge runs the FTS5 `optimize` command; no `PRAGMA secure_delete` (to confirm with Ghislain, see Open Questions).
+- `secure_delete`: SQLite frees the pages of deleted content without zeroing them, and FTS5 keeps the tokens of a deleted row until its segments merge. Backups keep deleted items 14 days anyway (RG-98). The purge runs the FTS5 `optimize` command; no `PRAGMA secure_delete` (confirmed by Ghislain on 2 December 2026, after the merge).
 - Batching progress writes: the app (E5) throttles them (RG-76 « toutes les quelques secondes »).
 
 ## Decisions
@@ -174,4 +174,4 @@ The app's offline copy keeps an item as its last sync answered it. Every write t
 
 ## Open Questions
 
-- `secure_delete` (Non-Goals): Ghislain to confirm that free pages and backups keeping deleted content until overwritten or expired is acceptable under RG-79. Answering « activate it » adds one pragma to the DSN and its test, without changing the specs or the tasks' order.
+- Resolved on 2 December 2026, after the merge: Ghislain keeps `secure_delete` off. `secure_delete` (Non-Goals): Ghislain to confirm that free pages and backups keeping deleted content until overwritten or expired is acceptable under RG-79. Answering « activate it » adds one pragma to the DSN and its test, without changing the specs or the tasks' order.
