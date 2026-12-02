@@ -1,0 +1,439 @@
+## Purpose
+
+Gives the iPhone app its local copy of the user's library: how `GET /api/sync` fills it and keeps it in step, what happens on `410`, an error or an interrupted sync, the sync state the screens show, and the list, filters, search and counts that read it without the network (RG-97, ADR-0018, ADR-0035).
+
+Terms used below: **the copy** is the app's local database of the user's items, categories, content types and tags; **the server** answers `GET /api/sync` as `offline-sync` specifies, simulated at the generated API client; a **page** is one answer of `GET /api/sync`; a **full sync** is a sync without `sync_token`, an **incremental sync** one with the stored token. Every scenario runs in jest on a real SQLite database in a temporary folder, with every local migration applied; nothing mocks SQLite.
+
+## ADDED Requirements
+
+### Requirement: A first sync fills the copy and keeps the token of its last page
+With no copy, the app SHALL send a full sync and follow `next_cursor` until it is null, then hold every row the pages answered and keep the `sync_token` of the last page for the next sync. Every request SHALL carry the build-time token and ask `limit=100` (RG-97, ADR-0018, ADR-0035).
+
+#### Scenario: A first sync follows every page and keeps the last token
+- **GIVEN** an empty copy, and a server whose full sync answers three pages holding two items, the 24 starting categories, the 7 content types and a tag
+- **WHEN** the app syncs
+- **THEN** the app sent three requests without `sync_token`, the second and third with the previous page's `next_cursor`, each with `limit=100` and the bearer token, and the copy holds the two items, 24 categories, 7 content types and the tag, and the stored token is the third page's
+
+#### Scenario: A private item is kept in the copy
+- **GIVEN** a server whose full sync answers a private item with its capture note
+- **WHEN** the app syncs
+- **THEN** the copy holds the item, private, with its capture note
+
+### Requirement: A full sync replaces the copy only at its last page
+A full sync SHALL build a new copy beside the current one and replace it at once when the last page has been received; a row of the current copy that the full sync did not answer MUST NOT remain. A full sync that stops before its last page MUST leave the current copy and its token as they were (RG-97, RG-98, ADR-0035).
+
+#### Scenario: A full sync drops the rows it does not answer
+- **GIVEN** a copy holding items A and B, and a server whose full sync answers only item A and item C
+- **WHEN** the app sends a full sync to its end
+- **THEN** the copy holds items A and C, and not B
+
+#### Scenario: A full sync cut between two pages keeps the current copy
+- **GIVEN** a copy holding item A whose token the server refused, and a server whose full sync answers a first page with item C, then fails on the second page with no answer
+- **WHEN** the app sends that full sync
+- **THEN** the copy still holds item A and not C, and no token is stored
+
+#### Scenario: The copy stays readable during a full sync
+- **GIVEN** a copy holding item A, and a full sync whose second page has not been answered yet
+- **WHEN** the library list is read from the copy
+- **THEN** it holds item A
+
+### Requirement: An incremental sync applies changed rows and tombstones
+With a stored token, the app SHALL send an incremental sync: each live row answered SHALL replace the row of the same id (the same key for a content type) or be added; each tombstone SHALL remove the row it names, and a tombstone of a row the copy does not hold SHALL change nothing. The new token SHALL be kept only after the last page (RG-79, RG-97, ADR-0035).
+
+#### Scenario: Changed and new rows are applied
+- **GIVEN** a copy holding item A titled « Tarte » with its token, and a server whose incremental sync answers item A titled « Tarte tatin » and a new item B
+- **WHEN** the app syncs
+- **THEN** the app sent the stored token, and the copy holds A titled « Tarte tatin » and B
+
+#### Scenario: Tombstones remove their rows
+- **GIVEN** a copy holding an item, a category, a tag and the content type `wine`, and a server whose incremental sync answers a tombstone for each, `wine` by its key
+- **WHEN** the app syncs
+- **THEN** none of the four rows remains in the copy
+
+#### Scenario: A tombstone of an unknown row changes nothing
+- **GIVEN** a copy holding item A, and a server whose incremental sync answers a tombstone for an item the copy never held
+- **WHEN** the app syncs
+- **THEN** the sync succeeds and the copy holds item A
+
+#### Scenario: An incremental sync cut between two pages keeps the old token
+- **GIVEN** a copy with token T1, and a server whose incremental sync answers a first page with item B, then fails with no answer
+- **WHEN** the app syncs, then syncs again on a server that answers item B and item C in one last page with token T2
+- **THEN** the second sync sent T1, and the copy holds B and C once each, with token T2
+
+#### Scenario: Nothing changed keeps the copy and stores the new token
+- **GIVEN** a copy with token T1, and a server whose incremental sync answers one empty last page with token T2
+- **WHEN** the app syncs
+- **THEN** the copy is unchanged and the stored token is T2
+
+### Requirement: A row that references a row not received yet is tolerated
+An item whose category, content type or tag is not in the copy SHALL still be kept and listed; until a later sync brings the missing row, it SHALL show no category, no type name or no tag name for it (ADR-0035).
+
+#### Scenario: An item in a category not received yet is listed
+- **GIVEN** a server whose sync answers an item in category 99, and no category 99
+- **WHEN** the app syncs and reads the library list
+- **THEN** the item is listed without a category name, and the sync succeeded
+
+### Requirement: A refused token makes the app sync everything again
+A `410` with type `urn:hippo:problem:sync-expired` SHALL make the app forget its token and send a full sync at once; the current copy SHALL stay readable until that full sync replaces it. If the full sync does not reach its last page, the next sync SHALL again be a full sync (RG-97, RG-98, ADR-0035).
+
+#### Scenario: A 410 starts a full sync that replaces the copy
+- **GIVEN** a copy holding item A with token T1, and a server that answers T1 with `410` `sync-expired`, then answers a full sync with item B only
+- **WHEN** the app syncs
+- **THEN** the app sent T1, then a request without `sync_token`, and the copy holds B and not A
+
+#### Scenario: A full sync after a 410 cut by the network is a full sync again next time
+- **GIVEN** a copy holding item A with token T1, a server that answers T1 with `410`, then fails the full sync with no answer
+- **WHEN** the app syncs, then syncs again
+- **THEN** after the first sync the copy still holds item A, and the second sync sends no `sync_token`
+
+### Requirement: Only one sync runs at a time, and a request during it runs one more after
+A sync requested while another runs SHALL NOT run beside it: exactly one more sync SHALL run right after the running one ends, however many requests came meanwhile, so that a change written on the server during the running sync is received (ADR-0018).
+
+#### Scenario: Requests during a sync run one more sync after it
+- **GIVEN** a sync whose first page has not been answered yet
+- **WHEN** a second and a third sync are requested, then the server answers every request with a last page
+- **THEN** the server received two requests, one after the other, never at the same time
+
+#### Scenario: A capture made during a sync is received by the sync that follows
+- **GIVEN** a full sync running, and an item captured on the server after its first page
+- **WHEN** a sync is requested before the full sync ends
+- **THEN** once both syncs ended, the copy holds the new item
+
+### Requirement: Going to the background stops the sync without reporting offline
+When the app goes to the background, the running sync SHALL be cancelled: what it applied stays, its state SHALL NOT become offline, and coming back to the foreground SHALL start a new sync (ADR-0018).
+
+#### Scenario: A sync cancelled by the background is not offline
+- **GIVEN** a copy last synced at 2026-12-01 18:04 UTC, and a sync whose page has not been answered
+- **WHEN** the app goes to the background
+- **THEN** the request is cancelled, and the state is not offline: it is up to date since 2026-12-01 18:04 UTC
+
+### Requirement: A full sync cut before its end resumes where it stopped
+A full sync that did not reach its last page SHALL continue, at the next sync, from the page after the last one applied; if the server refuses that cursor (`400` or `410`), the full sync SHALL start over without a cursor. The current copy SHALL stay readable until the replacement (RG-97, RG-98, ADR-0035).
+
+#### Scenario: An interrupted full sync continues from its last page
+- **GIVEN** a full sync whose first page was applied with a `next_cursor` C1, and whose second page got no answer
+- **WHEN** the app syncs again
+- **THEN** its first request carries the cursor C1 and no `sync_token`, and at the end the copy holds the rows of both pages
+
+#### Scenario: A refused resume cursor starts the full sync over
+- **GIVEN** an interrupted full sync with a stored cursor C1
+- **WHEN** the app syncs again and the server answers C1 with `410` `sync-expired`
+- **THEN** the next request carries neither cursor nor token, and the rows of the interrupted sync are not in the copy unless answered again
+
+### Requirement: A 400 on an incremental sync starts a full sync once
+A `400` answered to an incremental sync SHALL make the app forget its token and send a full sync once; a `400` on a full sync SHALL end the sync as failed, without retrying it (ADR-0035).
+
+#### Scenario: An unreadable token is replaced by a full sync
+- **GIVEN** a copy holding item A with a token the server answers with `400`
+- **WHEN** the app syncs, and the server answers the full sync with item B
+- **THEN** the copy holds B only and a new token
+
+#### Scenario: A 400 on a full sync fails without a loop
+- **GIVEN** a server that answers every request with `400`
+- **WHEN** the app syncs with a token
+- **THEN** the server received two requests, the token's and one without, and the state is failed
+
+### Requirement: The copy is bound to its server and token
+The copy SHALL keep a fingerprint of the server URL and the token it was filled with, never the token itself; opened with another server URL or token, it SHALL be emptied and its next sync SHALL be a full sync (RG-90, ADR-0016, ADR-0022).
+
+#### Scenario: A copy filled for another token is emptied
+- **GIVEN** a copy filled with item A through a token T-A
+- **WHEN** the app opens it with a token T-B, then syncs with a server that answers item B
+- **THEN** the sync was a full sync, the copy holds B only, and no file of the copy holds T-A nor T-B
+
+### Requirement: The copy is never in the iPhone's backup
+The copy SHALL be stored in the app's caches folder (`Library/Caches`), never in `Documents`, so that no backup of the iPhone holds it, private items included (RG-92, decided on 2026-12-02).
+
+#### Scenario: The copy goes to the caches folder
+- **GIVEN** the default database folder of the app `/var/mobile/Containers/Data/Application/X/Documents/SQLite`
+- **WHEN** the folder of the copy is chosen
+- **THEN** it is `/var/mobile/Containers/Data/Application/X/Library/Caches/SQLite`
+
+#### Scenario: An unexpected default folder is refused
+- **GIVEN** a default database folder that does not end with `Documents/SQLite`
+- **WHEN** the folder of the copy is chosen
+- **THEN** no folder is chosen, the copy is not opened, and the state is copy unavailable
+
+### Requirement: The app syncs when it opens, comes back to the foreground, or is asked to
+The app SHALL request a sync when it starts, each time it comes back to the foreground, and when a screen asks for one (pull to refresh); it SHALL NOT sync on a timer (ADR-0018).
+
+#### Scenario: The app syncs when it starts and when it comes back to the foreground
+- **WHEN** the app starts, goes to the background, then comes back to the foreground
+- **THEN** two syncs were requested, one at the start and one at the return
+
+#### Scenario: A screen can ask for a sync
+- **GIVEN** the app started and synced
+- **WHEN** a screen asks for a sync
+- **THEN** one more sync is sent
+
+### Requirement: The sync state tells what the copy is worth
+The app SHALL expose a sync state: never synced; syncing, with the rows received; up to date, with the time of the last success; offline, with that time if any; full resync; token refused; failed; copy unavailable. No answer within 30 seconds, `502`, `503` and `504` SHALL be offline; `500` and other errors failed, never retried in a loop. Errors MUST keep the copy (RG-97, ADR-0016).
+
+#### Scenario: A sync in progress counts the rows received
+- **GIVEN** an empty copy and a full sync of two pages of 100 and 50 rows
+- **WHEN** the first page has been applied and the second is awaited
+- **THEN** the state is syncing with 100 rows received
+
+#### Scenario: A successful sync reports up to date with its time
+- **GIVEN** a clock at 2026-12-02 10:00 UTC
+- **WHEN** a sync succeeds
+- **THEN** the state is up to date since 2026-12-02 10:00 UTC
+
+#### Scenario: No answer reports offline and keeps the copy
+- **GIVEN** a copy holding item A, last synced at 2026-12-01 18:04 UTC
+- **WHEN** a sync gets no answer from the server
+- **THEN** the state is offline since 2026-12-01 18:04 UTC and the copy holds item A
+
+#### Scenario: A gateway error reports offline
+- **GIVEN** a copy holding item A
+- **WHEN** the server answers `502`, then on the next sync `503`, then `504`
+- **THEN** each time the state is offline and the copy holds item A
+
+#### Scenario: A page without answer within 30 seconds reports offline
+- **GIVEN** a copy holding item A, and a server that never answers
+- **WHEN** a sync has waited 30 seconds for its page
+- **THEN** the request is cancelled, the state is offline and the copy holds item A
+
+#### Scenario: A 401 reports a refused token and keeps the copy
+- **GIVEN** a copy holding item A
+- **WHEN** the server answers `401`
+- **THEN** the state is token refused and the copy holds item A
+
+#### Scenario: A server error reports a failed sync and keeps the copy
+- **GIVEN** a copy holding item A with token T1
+- **WHEN** the server answers `500`
+- **THEN** the state is failed, the copy holds item A and the stored token is T1
+
+#### Scenario: A refused token reports a full resync while the copy is kept
+- **GIVEN** a copy holding item A, a server that answers its token with `410`, and a full sync whose first page has not been answered
+- **WHEN** the state is read
+- **THEN** it is full resync, and the copy holds item A
+
+### Requirement: The library list reads the user's live items, newest first
+The copy SHALL list its items newest capture first (`created_at`, then `id`, both descending), private ones included, from the copy alone, with no request to the server (RG-11, RG-96, RG-97).
+
+#### Scenario: Items captured in the same second keep their order
+- **GIVEN** two items captured at `2026-11-01T10:00:05Z` and `2026-11-01T10:00:05.5Z`
+- **WHEN** the library list is read
+- **THEN** the item of `10:00:05.5Z` comes first
+
+#### Scenario: Items are listed newest first without the network
+- **GIVEN** a copy holding three items captured on 2026-11-01, 2026-11-03 and 2026-11-02, stored in that order, and a server that does not answer
+- **WHEN** the library list is read
+- **THEN** it holds the items of 2026-11-03, 2026-11-02 and 2026-11-01, in that order, and no request was sent
+
+### Requirement: Filters select items and combine
+The list SHALL filter by content type key, by category with its subcategories, by tags (every one required), by read status, by pinned and by À trier (no category); filters SHALL combine with each other and with the search. A filter on a type, category or tag absent from the copy SHALL answer an empty list (RG-13, RG-51, RG-96).
+
+#### Scenario: A category filter includes its subcategories
+- **GIVEN** an item in root category Dev, one in its subcategory Java & Spring and one in Cuisine
+- **WHEN** the list is filtered on Dev
+- **THEN** it holds the first two items only
+
+#### Scenario: Every tag filtered is required
+- **GIVEN** an item tagged `kubernetes` and `helm`, and an item tagged `kubernetes` only
+- **WHEN** the list is filtered on `kubernetes` and `helm`
+- **THEN** it holds the first item only
+
+#### Scenario: Filters combine with each other
+- **GIVEN** a `recipe` to read, a `recipe` read and a `tip` to read
+- **WHEN** the list is filtered on type `recipe` and read status to read
+- **THEN** it holds the first item only
+
+#### Scenario: À trier lists the items without a category
+- **GIVEN** an item without category and an item in Cuisine
+- **WHEN** the list is filtered on À trier
+- **THEN** it holds the first item only
+
+#### Scenario: Pinned lists the pinned items
+- **GIVEN** a pinned item and an item not pinned
+- **WHEN** the list is filtered on pinned
+- **THEN** it holds the pinned item only
+
+#### Scenario: A filter on an unknown category answers an empty list
+- **WHEN** the list is filtered on a category id the copy does not hold
+- **THEN** it is empty
+
+### Requirement: Pinned items come first within a category
+With a category filter and no search, pinned items SHALL come first, then the others, each group newest first. Without a category filter, with À trier or with a search, pinned items MUST NOT be put first (RG-77, RG-95).
+
+#### Scenario: Pinned items come first in a category
+- **GIVEN** in Cuisine an older pinned item and a newer item not pinned
+- **WHEN** the list is filtered on Cuisine
+- **THEN** the pinned item comes first
+
+#### Scenario: Pinned items keep their place without a category
+- **GIVEN** an older pinned item and a newer item not pinned
+- **WHEN** the list is read without filter
+- **THEN** the newer item comes first
+
+### Requirement: The search matches every word from its start, ignoring case and accents
+A search SHALL find the items where each word of the query appears in the title, the fiche, the capture note, the annotations or the tag names, as a whole word or as the start of a word, ignoring case and accents; private items SHALL be found (RG-11, RG-78, RG-95, RG-97).
+
+#### Scenario: Every word must match
+- **GIVEN** an item titled « Kubernetes probes » and an item titled « Kubernetes helm »
+- **WHEN** the copy is searched for `kubernetes probes`
+- **THEN** only the first item is found
+
+#### Scenario: The start of a word matches
+- **GIVEN** an item titled « Kubernetes en production »
+- **WHEN** the copy is searched for `kube`
+- **THEN** the item is found
+
+#### Scenario: Case and accents are ignored
+- **GIVEN** an item titled « Crème brûlée »
+- **WHEN** the copy is searched for `CREME brulee`
+- **THEN** the item is found
+
+#### Scenario: The fiche, the capture note, the annotations and the tags are searched
+- **GIVEN** four items, whose only occurrence of `zanzibar` is in the fiche, the capture note, the annotations and a tag name respectively
+- **WHEN** the copy is searched for `zanzibar`
+- **THEN** the four items are found
+
+#### Scenario: A word inside another word does not match
+- **GIVEN** an item titled « Microservices »
+- **WHEN** the copy is searched for `service`
+- **THEN** no item is found
+
+### Requirement: The query is never read as search syntax
+Each word of the query SHALL be matched as plain text: quotes, `*`, `-`, `+`, `:`, parentheses and the words `AND`, `OR`, `NOT`, `NEAR` MUST NOT change the meaning nor cause an error; a query without any letter or digit SHALL find nothing (RG-95).
+
+#### Scenario: Search operators are plain words
+- **GIVEN** an item titled « Spring OR Quarkus » and an item titled « Spring Boot »
+- **WHEN** the copy is searched for `spring OR`
+- **THEN** only the first item is found, and no error is raised
+
+#### Scenario: Quotes and parentheses cause no error
+- **WHEN** the copy is searched for `"tarte (tatin` and for `title:citron*`
+- **THEN** both searches answer a list, possibly empty, without error
+
+#### Scenario: A query without letter or digit finds nothing
+- **WHEN** the copy is searched for `*** --`
+- **THEN** the list is empty
+
+### Requirement: Search results come by relevance, the title first
+With a search, the list SHALL be ordered by relevance, a word found in the title weighing ten times more than elsewhere, then newest first; filters SHALL still apply, a category filter included, without putting pinned items first (RG-77, RG-95).
+
+#### Scenario: A title match ranks first
+- **GIVEN** a newer item with `tatin` in its fiche only and an older item with `tatin` in its title
+- **WHEN** the copy is searched for `tatin`
+- **THEN** the item with `tatin` in its title comes first
+
+#### Scenario: A search combines with filters
+- **GIVEN** a `recipe` titled « Tarte tatin » and a `tip` titled « Tatin sans moule »
+- **WHEN** the copy is searched for `tatin` with the type filter `recipe`
+- **THEN** only the recipe is found
+
+### Requirement: The search follows every change the sync brings
+A change of an item's title, fiche, capture note, annotations or tags, a tag renamed, and a row removed by a tombstone SHALL be reflected by the next search (RG-58, RG-78, RG-95).
+
+#### Scenario: An analysed item is found by its new title
+- **GIVEN** a copy holding an item titled « https://example.com/x »
+- **WHEN** a sync answers it titled « Tarte tatin » and the copy is searched for `tatin`
+- **THEN** the item is found
+
+#### Scenario: A renamed tag is searched under its new name
+- **GIVEN** an item tagged `k8s`
+- **WHEN** a sync answers the tag renamed `kubernetes`, and the copy is searched for `kubernetes`, then for `k8s`
+- **THEN** the item is found by the first search and not by the second
+
+#### Scenario: A deleted item is not found
+- **GIVEN** an item titled « Tarte tatin »
+- **WHEN** a sync answers its tombstone and the copy is searched for `tatin`
+- **THEN** no item is found
+
+### Requirement: Categories, types and tags carry counts computed from the copy
+The copy SHALL give the categories as a tree (roots, then their subcategories), the content types and the tags, each with the number of live items of the copy: a category counts its own items and those of its subcategories; the counts sent by the server are not used (RG-51, RG-57, RG-58, ADR-0035).
+
+#### Scenario: A category counts the items of its subcategories
+- **GIVEN** a root category with one item, and its subcategory with two items
+- **WHEN** the categories are read
+- **THEN** the root counts 3 and the subcategory 2, under the root
+
+#### Scenario: Counts follow the copy, not the server
+- **GIVEN** a tag answered by the server with `item_count` 7, carried by two items of the copy
+- **WHEN** the tags are read
+- **THEN** the tag counts 2
+
+#### Scenario: A deleted item no longer counts
+- **GIVEN** a content type `recipe` carried by two items
+- **WHEN** a sync answers the tombstone of one of them and the content types are read
+- **THEN** `recipe` counts 1
+
+#### Scenario: A subcategory whose category was deleted stays in the tree
+- **GIVEN** a root category and its subcategory, then a sync that answers the root's tombstone
+- **WHEN** the categories are read
+- **THEN** the subcategory is given without a root, with its count
+
+### Requirement: A category's colour is its own, else its root's
+The copy SHALL give each category the colour to show: its own colour; else, when its root is in the copy, the colour shown for its root (the root's `display_color`); else the `display_color` the server sent for it. A root recoloured or uncoloured thus changes its subcategories without the server rewriting them (RG-59).
+
+#### Scenario: A subcategory takes the new colour of its root
+- **GIVEN** a root `#3A7D44` and its subcategory without colour, synced
+- **WHEN** a sync answers the root recoloured `#AA0000` and nothing for the subcategory
+- **THEN** the subcategory's colour is `#AA0000`
+
+#### Scenario: A subcategory follows its root when the root loses its colour
+- **GIVEN** a root `#3A7D44` and its subcategory without colour, synced
+- **WHEN** a sync answers the root without colour, with `display_color` `#3A5BC7`, and nothing for the subcategory
+- **THEN** the subcategory's colour is `#3A5BC7`
+
+#### Scenario: A subcategory keeps its own colour
+- **GIVEN** a root `#3A7D44` and its subcategory coloured `#123456`
+- **WHEN** the categories are read
+- **THEN** the subcategory's colour is `#123456`
+
+#### Scenario: A category without any colour takes the colour the server sent
+- **GIVEN** a root without colour, sent with `display_color` `#3A5BC7`, and its subcategory without colour
+- **WHEN** the categories are read
+- **THEN** both colours are `#3A5BC7`
+
+### Requirement: Only rows still in the copy name, filter and index an item
+An item's category, content type and tags SHALL count, for the filters, the names given and the search, only while that category, type or tag is in the copy; a tag received or removed SHALL be reflected by the next search on every item carrying it. An item whose category was removed SHALL be neither in À trier nor under any category filter (RG-58, RG-95, RG-96, ADR-0035).
+
+#### Scenario: A removed tag no longer finds nor filters its items
+- **GIVEN** an item tagged `helm` and `kubernetes`
+- **WHEN** a sync answers the tombstone of `helm`, then the copy is searched for `helm` and filtered on `kubernetes`
+- **THEN** the search finds nothing, and the filter lists the item with `kubernetes` as its only tag name
+
+#### Scenario: An item received before its renamed tag is searched under the new name
+- **GIVEN** a full sync whose first page answers an item tagged with tag 5, and whose last page answers tag 5 named `kubernetes`
+- **WHEN** the full sync ends and the copy is searched for `kubernetes`
+- **THEN** the item is found
+
+#### Scenario: An item whose category was removed is neither in À trier nor in a category
+- **GIVEN** an item in Cuisine
+- **WHEN** a sync answers the tombstone of Cuisine, then the list is filtered on À trier
+- **THEN** the item is not listed, and it is still listed without filter
+
+### Requirement: An item is read complete from the copy
+The copy SHALL give an item by its id as the complete `Item` the server answered, its fiche included, and nothing for an id it does not hold (ADR-0018, ADR-0035).
+
+#### Scenario: An item is read with its fiche
+- **GIVEN** a copy holding an analysed recipe with its fiche
+- **WHEN** the item is read by its id
+- **THEN** it is the `Item` as the server answered it, fiche included
+
+#### Scenario: An unknown id gives nothing
+- **WHEN** an item is read by an id the copy does not hold
+- **THEN** there is none
+
+### Requirement: The copy's schema is versioned and never blocks the app
+The copy SHALL carry a schema version: a new copy is created at the current version; an older one SHALL be migrated in one transaction; a copy of a newer or unknown version, or whose migration fails, SHALL be dropped and recreated empty, so that the next sync fills it (RG-97).
+
+#### Scenario: A new copy is created at the current version
+- **WHEN** the copy is opened on an empty folder
+- **THEN** its schema version is the current one, and it is empty
+
+#### Scenario: A copy of an unknown version is dropped and refilled
+- **GIVEN** a copy file whose schema version is higher than the app knows, holding item A
+- **WHEN** the copy is opened, then the app syncs with a server that answers item B
+- **THEN** the sync was a full sync and the copy holds item B only
+
+### Requirement: The copy and the sync log nothing
+No log line of the app SHALL hold a `sync_token`, a cursor or any item content, on success or failure (ADR-0027).
+
+#### Scenario: A sync logs neither token nor content
+- **GIVEN** an item titled « Tarte tatin », a token T1 and a server that answers T1 with `410`, then `500`
+- **WHEN** the app syncs, then the copy is searched for `tatin`
+- **THEN** no console output holds T1, a cursor nor `Tarte tatin`

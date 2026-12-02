@@ -724,7 +724,7 @@ E4-01, E4-02 et E4-09, change `read-api` (30 novembre 2026). Le contrat donne ch
 
 **Synchronisation** (`GET /api/sync`, [ADR-0018](adr/0018-lecture-hors-ligne.md), [ADR-0035](adr/0035-contrat-identifiants-et-synchronisation.md)) :
 
-- **Complète** (sans `sync_token`) : toutes les lignes non supprimées de l'utilisateur, sans marque de suppression ; à sa dernière page, l'appli **remplace son cache** par ce que cette synchronisation a répondu. **Incrémentale** (avec un jeton) : chaque ligne dont la séquence de modification dépasse la borne du jeton, les lignes supprimées en marques de suppression `{id, deleted_at}` (un type de contenu par sa clé, RG-79).
+- **Complète** (sans `sync_token`) : toutes les lignes non supprimées de l'utilisateur, sans marque de suppression ; à sa dernière page, l'appli **remplace sa copie locale** par ce que cette synchronisation a répondu ([Hors ligne](#hors-ligne)). **Incrémentale** (avec un jeton) : chaque ligne dont la séquence de modification dépasse la borne du jeton, les lignes supprimées en marques de suppression `{id, deleted_at}` (un type de contenu par sa clé, RG-79).
 - **Ordre** : les quatre tables réunies, triées par `(change_seq, rang de la table, id)`. Rang : types de contenu 0, catégories 1, tags 2, éléments 3, pour qu'à séquence égale une ligne référencée passe avant l'élément qui la référence ; `change_seq` n'est pas unique, d'où la clé complète. `limit` compte toutes les entrées de la page, lignes et marques de suppression de toutes les tables.
 - **Borne de synchronisation** : la première page lit la valeur de la séquence dans sa propre transaction de lecture ; c'est la borne. Chaque page de cette synchronisation ne répond que les lignes dont `change_seq` est au plus la borne (et au-dessus de celle du jeton, pour une incrémentale). Seule la dernière page (`next_cursor` nul) porte le nouveau jeton, qui garde cette borne ; la synchronisation suivante part de là. Une ligne écrite pendant les pages passe au-dessus de la borne et vient à la synchronisation suivante ; entre-temps, une ligne peut en référencer une que l'appli n'a pas encore reçue, et l'appli le tolère.
 - **Invariant de l'écrivain unique** : chaque écriture d'une ligne synchronisée tourne en `BEGIN IMMEDIATE` et tire son `change_seq` dans sa transaction (`nextChangeSeq`). Les écrivains sont sérialisés, donc les transactions sont validées dans l'ordre de leur séquence : une lecture dont l'instantané contient la valeur B voit toutes les lignes de `change_seq` au plus B, et aucune ne peut apparaître plus tard à B ou en dessous. Rien n'est manqué, rien n'est répondu deux fois par une même synchronisation. L'invariant tient tant que toute écriture d'une ligne synchronisée passe par `nextChangeSeq` et qu'aucun trigger ne touche la séquence ; il est écrit dans l'en-tête de `backend/internal/store/sync.go`.
@@ -734,7 +734,7 @@ E4-01, E4-02 et E4-09, change `read-api` (30 novembre 2026). Le contrat donne ch
   2. le jeton, puis le curseur : pas de la forme `<lettre><chiffres>.<base64url>` avec la lettre attendue (`t`, `s` ; un curseur de liste `l1.` est refusé ici), illisible ou JSON mal formé : `400` ; la bonne lettre avec une version autre que `1` : `410`, pour qu'un futur format fasse resynchroniser une ancienne appli au lieu de l'arrêter ;
   3. cohérence : un curseur de synchronisation complète va sans jeton ; un autre va avec le jeton dont la borne est son départ et l'époque la sienne ; sinon `400`, même si l'un des deux aurait expiré ;
   4. contre la base, le jeton puis le curseur : une autre **époque de la base** (une autre base, une sauvegarde restaurée) : `410` ; une borne au-dessus de la valeur courante de la séquence (une base remise en place à la main, qui garde son époque) : `410` ; une borne fixée il y a plus de 30 × 24 h : `410` (30 jours tout juste passent ; une date dans le futur aussi, pour qu'une horloge remise en arrière ne bloque pas l'appli).
-- Sur `410 sync-expired`, l'appli vide son cache et resynchronise tout, sans jeton (RG-98). Limite : une base remise en place à la main garde son époque, et n'est plus reconnue une fois que de nouvelles écritures ont dépassé la borne du jeton ; une restauration part donc toujours d'une sauvegarde ([runbook NAS](runbook-nas.md#restaurer-une-sauvegarde)).
+- Sur `410 sync-expired`, l'appli resynchronise tout, sans jeton ; sa copie reste lisible jusqu'au remplacement (RG-98, [Hors ligne](#hors-ligne)). Limite : une base remise en place à la main garde son époque, et n'est plus reconnue une fois que de nouvelles écritures ont dépassé la borne du jeton ; une restauration part donc toujours d'une sauvegarde ([runbook NAS](runbook-nas.md#restaurer-une-sauvegarde)).
 - **Contenu** : un élément est l'`Item` complet, jamais `content_text` ; une catégorie porte `display_color` (sa couleur, sinon celle de sa racine, RG-59, sinon la couleur par défaut, [point ouvert](#points-ouverts)) et `item_count` (ses éléments et ceux de ses sous-catégories) ; un tag, `item_count`. Les types de contenu sont partagés ([ADR-0022](adr/0022-preparation-multi-utilisateur.md)) : chaque synchronisation les porte tous, `item_count` ne comptant que les éléments de l'utilisateur, et `proposal_reason` compris, même écrit pour l'élément d'un autre utilisateur : c'est la [limite connue de la V1 des types proposés](#modèle-de-données), seule exception du test d'isolation. Les compteurs sont calculés à la lecture de la page.
 - Ni `q`, ni un jeton, ni un curseur n'atteignent un log ni un corps d'erreur ([conventions du backend](dev/conventions-backend.md#logs)).
 
@@ -753,7 +753,7 @@ Une appli de lecture avant tout : six écrans, une extension de partage, et un t
 
 **Templates** : code coloré et copiable (`tech_article`, `tutorial`), versions en badges ; étapes dépliables (`tutorial`) ; ingrédients à cocher et mode pas à pas écran allumé (`recipe`) ; bouton « Ouvrir dans Plans » (`place`) ; template `generic` pour les types proposés.
 
-**Hors ligne** : copie locale dans `expo-sqlite`, synchronisée par `/api/sync`, écritures mises en file et rejouées ([ADR-0018](adr/0018-lecture-hors-ligne.md)).
+**Hors ligne** : copie locale dans `expo-sqlite`, synchronisée par `/api/sync`, écritures mises en file et rejouées ([ADR-0018](adr/0018-lecture-hors-ligne.md)). Lecture et recherche : [Hors ligne](#hors-ligne) ; les écritures hors ligne ne sont pas encore là.
 
 **Direction artistique** : style éditorial et sobre, typographie soignée, beaucoup d'air ; thèmes clair et sombre (automatique, forçable) ; couleur d'accent par catégorie ; animations discrètes (transition carte → fiche, retour haptique) ; taille du texte réglable en respectant iOS. Maquettes avant le code.
 
@@ -789,6 +789,48 @@ Une appli de lecture avant tout : six écrans, une extension de partage, et un t
 Code et conventions : [conventions de l'appli, « Swift de l'extension »](dev/conventions-app.md#swift-de-lextension) ; build et installation : [runbook iOS](runbook-ios.md).
 
 **Librairies prévues** : expo-router, TanStack Query, expo-sqlite, react-native-reanimated, expo-haptics, une librairie de coloration syntaxique. Extension de partage en Swift, générée par `@bacons/apple-targets` ([ADR-0036](adr/0036-extension-de-partage-swift.md)).
+
+### Hors ligne
+
+E5-09, change `offline-cache` (2 décembre 2026) : la lecture et la recherche sans réseau (RG-97, [ADR-0018](adr/0018-lecture-hors-ligne.md)). Les **écritures hors ligne** (capture, épingle, annotations, position de lecture, rejouées au retour du réseau) ne sont pas encore là : elles viennent avec les actions de la fiche (E5-04). Les images ne sont pas copiées : elles viendront à la demande, avec la fiche. Code : [conventions de l'appli, « Copie locale »](dev/conventions-app.md#copie-locale).
+
+**Copie locale** (`hippo-cache.db`) — une copie jetable de la bibliothèque de l'utilisateur, remplie seulement par `GET /api/sync` ([synchronisation](#lecture-recherche-et-synchronisation)). Les écrans la lisent toujours, même en ligne ; jamais l'API.
+
+- Elle garde les éléments, les tags de chaque élément, les catégories, les types de contenu et les tags. Un élément garde en colonnes ce qu'un filtre ou un tri lit (type, catégorie, épingle, statut de lecture, statut de traitement, privé, forme, dates de création et de modification en millisecondes), et l'`Item` complet en JSON, fiche comprise. Une carte lit un résumé gardé à côté, jamais la fiche.
+- Les compteurs (`item_count`) reçus sont ignorés : la copie les recalcule ([ADR-0035](adr/0035-contrat-identifiants-et-synchronisation.md)).
+- Couleur d'une catégorie : sa couleur ; sinon, si sa racine est dans la copie, la couleur affichée de sa racine (son `display_color`) ; sinon le `display_color` reçu (RG-59). Une racine recolorée ou décolorée change donc ses sous-catégories sans que le serveur les réécrive.
+- Dossier `Library/Caches` de l'appli, hors des sauvegardes iCloud et ordinateur de l'iPhone (RG-92). iOS peut vider ce dossier faute de place : l'appli resynchronise alors tout.
+- Liée à son serveur et à son token par une empreinte (16 octets d'un SHA-256 de l'URL et du token ; le token n'est jamais gardé) : une copie remplie pour une autre empreinte est vidée et resynchronisée (RG-90).
+- Les éléments privés y sont comme les autres (RG-11). Rien de la copie n'est loggé ni envoyé ailleurs ; rien ne va à l'IA (RG-12).
+
+**Déclencheurs** — l'ouverture de l'appli, chaque retour au premier plan, et la demande d'un écran (tirer pour rafraîchir, dans la Bibliothèque). Une seule synchronisation à la fois : une demande pendant qu'une tourne en lance **une seule** à la suite, pour qu'une capture partagée entre-temps ne soit jamais manquée. Passer en arrière-plan annule la synchronisation en cours, sans afficher « hors ligne ». Ni minuterie, ni synchronisation en arrière-plan.
+
+**Application des pages** :
+
+- **Complète** (pas de jeton) : chaque page est écrite, une transaction par page, dans la **copie suivante** ; à la dernière page, une seule transaction remplace la copie courante par la copie suivante et garde le jeton. Jusque-là, la copie courante reste lisible (RG-98).
+- **Incrémentale** (avec le jeton) : chaque page est appliquée à la copie courante dans sa transaction, les lignes par leur id, les marques de suppression en supprimant la ligne. Le nouveau jeton n'est gardé qu'après la dernière page ; une synchronisation coupée garde les pages appliquées et l'ancien jeton.
+- Un écran ne voit jamais une demi-page.
+- Une ligne qui en référence une pas encore reçue est tolérée jusqu'à la synchronisation suivante. Une catégorie, un type ou un tag absent de la copie ne compte ni dans les filtres, ni dans les noms de tags d'un élément, ni dans l'index local ; un élément dont la catégorie a été supprimée n'est ni dans À trier ni sous une catégorie, comme sur le serveur.
+- Le serveur ne réécrit pas les éléments d'un tag renommé ou supprimé : après chaque page, la copie réindexe les éléments de la page et ceux qui portent un tag reçu ou supprimé par elle.
+
+**`410 sync-expired`** (autre époque de la base, sauvegarde restaurée, jeton de plus de 30 jours) — l'appli oublie son jeton et lance tout de suite une synchronisation complète. La copie courante reste lisible jusqu'au remplacement ; si le réseau tombe entre-temps, elle reste, et la synchronisation suivante est encore complète (RG-98, décidé avec Ghislain le 2 décembre 2026). Un `400` sur une incrémentale lance de même une complète, une fois.
+
+**Reprise d'une complète interrompue** — le curseur de la dernière page appliquée est gardé avec elle ; la synchronisation suivante repart de ce curseur, sans jeton. Un `400` ou un `410` sur ce curseur efface la copie suivante et recommence la complète depuis le début, une fois.
+
+**État de la synchronisation**, montré par les écrans :
+
+| État | Quand | Copie |
+| --- | --- | --- |
+| jamais synchronisée | aucune synchronisation réussie | vide |
+| en cours | une synchronisation tourne, avec le nombre de lignes reçues | inchangée jusqu'à la page appliquée |
+| à jour | la dernière page est appliquée, avec sa date | à jour |
+| hors ligne | pas de réponse en 30 s, réseau absent, `502`, `503`, `504` (le sidecar Tailscale répond `502` pendant la mise à jour de nuit), avec la date du dernier succès | gardée |
+| resynchronisation | une complète remplace une copie existante, après un `410` ou un `400` | gardée, lisible |
+| token refusé | `401` | gardée |
+| échec | `500`, un autre statut, une réponse qui n'est pas une page | gardée ; pas de nouvel essai en boucle, le déclencheur suivant réessaie |
+| copie indisponible | la copie ne peut pas s'ouvrir (dossier inattendu, SQLite sans FTS5) | aucune |
+
+**Recherche locale** — toujours sur la copie, même en ligne (décidé avec Ghislain le 2 décembre 2026). Elle reproduit celle du serveur ([liste et recherche](#lecture-recherche-et-synchronisation), RG-95) : mêmes mots (découpés sur les espaces, un mot sans lettre ni chiffre ignoré), même expression FTS5 (chaque mot entre guillemets suivi de `*`), même tokenizer `unicode61 remove_diacritics 2`, même ordre (bm25, le titre pesant 10, puis du plus récent au plus ancien). Les filtres, l'ordre sans recherche et les épinglés suivent RG-96 et RG-77, comme le serveur. L'**index local** porte les mêmes colonnes que l'[index de recherche](#modèle-de-données) du serveur ; le [texte de recherche](#écriture-dune-réponse-valide) n'est pas dans le contrat : l'appli aplatit elle-même la fiche de l'`Item` reçu, par `searchText.ts`, miroir de `SearchText` (`backend/internal/analysis/searchtext.go`). Les deux se citent l'un l'autre ; un changement de l'un se reporte dans l'autre. De petits écarts avec le serveur sont acceptés (l'ordre des membres d'une fiche reçue peut changer l'adjacence de deux mots).
 
 ## Déploiement sur le NAS
 

@@ -12,14 +12,15 @@ app/
 │   │   ├── schema.gen.ts   types générés depuis api/openapi.yaml (jamais édité)
 │   │   └── client.ts       client openapi-fetch : seul point d'accès HTTP
 │   ├── config.ts           configuration injectée au build (URL du serveur, token)
-│   ├── features/<feature>/ hooks, composants et tests d'une fonctionnalité (health, library, fiche, capture, review…)
+│   ├── features/<feature>/ hooks, composants et tests d'une fonctionnalité (health, offline, library, fiche, capture, review…)
+│   ├── testing/            aides de test partagées entre fonctionnalités (captureConsole.ts), jamais importées par l'appli
 │   ├── templates/          un template par type de fiche + le template generic
 │   └── ui/                 composants transverses (ThemedText, Screen) et thème (theme/tokens.json)
 ├── plugins/                plugins de configuration Expo locaux (with-share-config.js)
 ├── scripts/                builds du simulateur et du .ipa (make build-ios-sim, make ipa)
 ├── targets/                extension de partage en Swift (voir « Swift de l'extension »)
 ├── app.config.ts           configuration Expo (nom, bundle id, plugins, variables de build)
-└── jest.config.js, eslint.config.js, tsconfig.json
+└── jest.config.js, jest.globalSetup.js, eslint.config.js, tsconfig.json
 ```
 
 - Une route (`src/app/`) reste mince : elle assemble des composants de `src/features/` ; aucun code hors route dans `src/app/` (convention d'Expo SDK 58).
@@ -29,10 +30,20 @@ app/
 ## Données
 
 - **Tout appel HTTP passe par `src/api/client.ts`** (openapi-fetch typé par `schema.gen.ts`, [ADR-0031](../adr/0031-generation-depuis-les-contrats.md)). Pas de `fetch` direct.
-- État serveur : **TanStack Query** (clés de requête par ressource, invalidation après une mutation). Pas de copie des données serveur dans un état local.
+- État serveur : **TanStack Query** (clés de requête par ressource, invalidation après une mutation). Pas de copie des données serveur dans un état local, sauf la copie locale ci-dessous.
 - État d'interface local (filtre ouvert, saisie en cours) : `useState` ou contexte, au plus près de l'usage.
-- Cache hors ligne : `expo-sqlite`, synchronisé par `/api/sync` ([ADR-0018](../adr/0018-lecture-hors-ligne.md)) ; arrive avec E5-09.
 - Les erreurs de l'API sont des problem+json : l'appli affiche `detail` et reconnaît les `type` métier (`urn:hippo:problem:<slug>`).
+
+### Copie locale
+
+La [copie locale](../glossary.md#lecture-et-organisation) du serveur, lue hors ligne ([ADR-0018](../adr/0018-lecture-hors-ligne.md), RG-97), vit dans `src/features/offline/` (change `offline-cache`, E5-09, 2 décembre 2026). Son comportement : [spec, « Hors ligne »](../spec-v1.md#hors-ligne).
+
+- **Une seule porte vers la base** : l'interface `CacheDb` (`db/CacheDb.ts`). Seul `db/expoCacheDb.ts` importe `expo-sqlite` ; seul `testing/` importe `node:sqlite`, et seuls les tests importent `testing/`. Tout le reste passe par `CacheDb`.
+- **Un seul écrivain** : toute écriture passe par `CacheDb.write` (seule exception : `PRAGMA auto_vacuum` puis `VACUUM` à la création de la copie, qui ne peuvent pas tourner dans une transaction et précèdent tout autre écrivain), enchaînée sur une seule promesse et exécutée par `withExclusiveTransactionAsync` (sa propre connexion), en mode WAL. Jamais `withTransactionAsync` (il partage la connexion des lectures), jamais l'API synchrone d'`expo-sqlite` (elle bloque le fil JavaScript).
+- **Dossier hors sauvegarde** : `hippo-cache.db` dans `Library/Caches/SQLite` de l'appli, déduit du dossier par défaut d'`expo-sqlite` (`Documents/SQLite`, sauvegardé par iOS) ; jamais `Documents`, jamais un conteneur partagé (RG-92). Un dossier par défaut d'une autre forme n'ouvre pas la copie.
+- **Copie jetable** : version du schéma par `PRAGMA user_version` ; une migration est une entrée nouvelle de la liste, jamais une entrée modifiée. Une version inconnue ou une migration qui échoue efface la copie, qui se resynchronise.
+- **Aucun log** : aucun appel à `console` dans `features/offline/`. Une erreur ne garde que sa catégorie, jamais une URL (elle porte le jeton), un corps, un message ni une requête. La relecture le vérifie (`git grep -n console app/src/features/offline` doit être vide).
+- **Exception assumée à « pas de copie des données serveur dans un état local »** : les écrans lisent la copie, jamais l'API, par TanStack Query, avec des clés sous `['offline', …]` ; le `SyncProvider` invalide ces clés après chaque page appliquée et chaque remplacement.
 
 ## Configuration au build
 

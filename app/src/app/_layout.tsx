@@ -3,6 +3,7 @@ import { Stack, ThemeProvider } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useMemo, useState } from 'react';
 
+import { SyncProvider } from '@/features/offline/SyncProvider';
 import { navigationThemeFor } from '@/ui/theme/theme';
 import { useTheme } from '@/ui/theme/useTheme';
 
@@ -13,12 +14,14 @@ export default function RootLayout() {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <ThemeProvider value={navigationTheme}>
-        <Stack screenOptions={{ title: 'Hippo' }}>
-          <Stack.Screen name="index" options={{ headerShown: false }} />
-        </Stack>
-        <StatusBar style="auto" />
-      </ThemeProvider>
+      <SyncProvider>
+        <ThemeProvider value={navigationTheme}>
+          <Stack screenOptions={{ title: 'Hippo' }}>
+            <Stack.Screen name="index" options={{ headerShown: false }} />
+          </Stack>
+          <StatusBar style="auto" />
+        </ThemeProvider>
+      </SyncProvider>
     </QueryClientProvider>
   );
 }
