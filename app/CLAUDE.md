@@ -6,6 +6,7 @@ Appli iPhone de capture et de lecture, Expo + React Native + TypeScript strict, 
 
 - Tout HTTP passe par `src/api/client.ts` (openapi-fetch) ; `src/api/schema.gen.ts` ne s'édite jamais (`make generate`).
 - État serveur dans TanStack Query ; configuration (URL, token) injectée au build par `app.config.ts`, jamais en dur.
+- Copie locale (`src/features/offline/`) : les écrans la lisent par TanStack Query (clés `['offline', …]`) ; seul `db/expoCacheDb.ts` importe `expo-sqlite`, jamais son API synchrone ; un seul écrivain ; base dans `Library/Caches`, hors sauvegarde ; aucun log ; tests sur `node:sqlite`, jamais de mock. Détail : [conventions, « Copie locale »](../docs/dev/conventions-app.md#copie-locale).
 - Textes de l'interface en français, vocabulaire du glossaire ; identifiants en anglais.
 - Pas d'`any`, de `@ts-ignore` ni d'`eslint-disable` sans raison écrite.
 - Couleurs et tailles depuis le thème ; accessibilité (labels, Dynamic Type, contraste) ; écrans maquettés avant d'être codés.

@@ -256,6 +256,8 @@ La garde du batch de la nuit est faite par E3-01 (change `submit-nightly-batch`)
 
 ## E4 — Bibliothèque, revue et recherche (API)
 
+**Invariant des écritures, pour la copie locale de l'appli** (change `offline-cache`, 2 décembre 2026) : toute écriture d'E4-03 à E4-08 qui change ce que répond un `Item` (une fusion de catégories, de types ou de tags, un déplacement, une référence supprimée) avance la séquence de modification de l'élément lui-même, pas seulement celle de la ligne touchée. Sinon la [copie locale](glossary.md#lecture-et-organisation) garde l'ancien état jusqu'à une synchronisation complète.
+
 ### E4-01 — Lister, filtrer et chercher · M
 
 ✅ Terminé le 30 novembre 2026 par le change `read-api` ([archive](../openspec/changes/archive/2026-11-30-read-api/proposal.md)). RG-95 précisée avec Ghislain (chaque mot, entier ou début de mot ; pertinence, titre d'abord) et RG-77 (pas d'épinglés en tête pendant une recherche ni dans À trier). Index FTS5 `items_fts` ; le point hérité d'E2-05 est couvert : l'index lit le titre écrit par l'extraction.
@@ -283,6 +285,7 @@ RG-60, RG-77, RG-78
 
 RG-75, RG-76
 - `PUT /api/items/{id}/progress` enregistre `read_progress` et fait évoluer `read_status` selon RG-75 ; « marquer lu / non lu » est possible.
+- Ajout au contrat, décidé par Ghislain le 2 décembre 2026 : une date d'avancée de lecture (`read_progress_at`, « Date de dernière lecture », change `edit-and-delete`), écrite par le serveur quand la position ou le statut de lecture change. « Reprendre la lecture » (E5-03) s'appuie dessus.
 
 ### E4-05 — Supprimer · M
 
@@ -372,8 +375,10 @@ RG-01 à RG-06, RG-10 · ADR-0014, ADR-0036
 RG-95, RG-96
 - Liste des éléments en cartes (titre, site, type, pastille de catégorie, badge « en attente » tant que non analysé).
 - Repère du prototype E1 pour les maquettes : effet verre apprécié, arrondi des cartes d'environ 16 points plutôt que 24.
-- Couleur d'accent par catégorie (venue d'E5-01 le 13 novembre 2026).
+- Couleur d'accent par catégorie (venue d'E5-01 le 13 novembre 2026). Le choix de la palette des catégories ([point ouvert](spec-v1.md#points-ouverts)) se fait avec ces maquettes ; son application est un change du backend, proposé après l'API d'écriture (décidé par Ghislain le 2 décembre 2026). Contrainte de la copie locale : ce change réécrit chaque catégorie dont la couleur affichée change (sa séquence avance), sinon l'appli garde l'ancienne couleur.
 - Recherche et filtres combinables ; bandeau « Reprendre la lecture » pour le dernier élément en cours.
+- Lit la [copie locale](spec-v1.md#hors-ligne) (change `offline-cache`) ; tirer pour rafraîchir demande une synchronisation.
+- « Reprendre la lecture » montre l'élément « En cours » dont la lecture a avancé le plus récemment, d'après la date d'avancée de lecture ajoutée au contrat par E4-04 (décidé par Ghislain le 2 décembre 2026) ; jamais `updated_at`, qui bouge aussi sur une épingle, une annotation, une correction ou une réanalyse. Le change `library` commence après la fusion de cet ajout.
 
 ### E5-04 — Fiche et templates · M
 
@@ -409,6 +414,7 @@ RG-70 à RG-73
 
 RG-97 · ADR-0018
 - Cache local synchronisé ; lecture et recherche sans réseau ; écritures rejouées au retour du réseau.
+- Scindée avec Ghislain le 2 décembre 2026 : la copie locale, sa synchronisation, la lecture et la recherche hors ligne sont le change `offline-cache` ; les écritures hors ligne rejouées (capture, épingle, annotations, position de lecture) restent ouvertes et viennent avec les actions de la fiche (E5-04).
 
 ### E5-10 — Animations et retour haptique · C
 

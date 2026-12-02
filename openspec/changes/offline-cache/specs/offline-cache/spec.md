@@ -28,9 +28,9 @@ A full sync SHALL build a new copy beside the current one and replace it at once
 - **THEN** the copy holds items A and C, and not B
 
 #### Scenario: A full sync cut between two pages keeps the current copy
-- **GIVEN** a copy holding item A with its token, and a server whose full sync answers a first page with item C, then fails on the second page with no answer
+- **GIVEN** a copy holding item A whose token the server refused, and a server whose full sync answers a first page with item C, then fails on the second page with no answer
 - **WHEN** the app sends that full sync
-- **THEN** the copy still holds item A and not C, and the stored token is unchanged
+- **THEN** the copy still holds item A and not C, and no token is stored
 
 #### Scenario: The copy stays readable during a full sync
 - **GIVEN** a copy holding item A, and a full sync whose second page has not been answered yet
@@ -366,12 +366,17 @@ The copy SHALL give the categories as a tree (roots, then their subcategories), 
 - **THEN** the subcategory is given without a root, with its count
 
 ### Requirement: A category's colour is its own, else its root's
-The copy SHALL give each category the colour to show: its own colour, else its root's own colour, else the `display_color` the server sent for it, so that a root recoloured recolours its subcategories without the server rewriting them (RG-59).
+The copy SHALL give each category the colour to show: its own colour; else, when its root is in the copy, the colour shown for its root (the root's `display_color`); else the `display_color` the server sent for it. A root recoloured or uncoloured thus changes its subcategories without the server rewriting them (RG-59).
 
 #### Scenario: A subcategory takes the new colour of its root
 - **GIVEN** a root `#3A7D44` and its subcategory without colour, synced
 - **WHEN** a sync answers the root recoloured `#AA0000` and nothing for the subcategory
 - **THEN** the subcategory's colour is `#AA0000`
+
+#### Scenario: A subcategory follows its root when the root loses its colour
+- **GIVEN** a root `#3A7D44` and its subcategory without colour, synced
+- **WHEN** a sync answers the root without colour, with `display_color` `#3A5BC7`, and nothing for the subcategory
+- **THEN** the subcategory's colour is `#3A5BC7`
 
 #### Scenario: A subcategory keeps its own colour
 - **GIVEN** a root `#3A7D44` and its subcategory coloured `#123456`
