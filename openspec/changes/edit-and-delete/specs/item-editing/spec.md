@@ -1,0 +1,239 @@
+# Spec Delta
+
+## ADDED Requirements
+
+### Requirement: A PATCH applies every member it carries, all or nothing
+`PATCH /api/items/{item_id}` SHALL apply every `ItemPatch` member of its body in one write and answer `200` with the complete item. When one member is refused, no member SHALL be applied. A write SHALL advance the item's `updated_at` and `change_seq` once; a body that changes nothing SHALL write nothing (RG-60, RG-77, RG-78, ADR-0035).
+
+#### Scenario: Several members are applied together
+- **GIVEN** a public `analyzed` item of the user, not pinned, without annotations
+- **WHEN** the user sends `{"is_pinned": true, "annotations": "voir la section 3", "is_private": true}` for this item
+- **THEN** the answer is `200` with `is_pinned` true, `annotations` `voir la section 3`, `is_private` true, and the stored item has a greater `change_seq`
+
+#### Scenario: A refused member applies nothing
+- **GIVEN** a public item of the user, not pinned
+- **WHEN** the user sends `{"is_pinned": true, "category_id": 999999}` for this item
+- **THEN** the answer is `400` with type `urn:hippo:problem:unknown-category`, and the item is still not pinned, with the same `updated_at` and `change_seq`
+
+#### Scenario: A body that changes nothing writes nothing
+- **GIVEN** a pinned item of the user with the annotations `déjà lu`
+- **WHEN** the user sends `{"is_pinned": true, "annotations": "déjà lu"}` for this item
+- **THEN** the answer is `200` and the item's `updated_at` and `change_seq` are unchanged
+
+### Requirement: The content type can be corrected
+`content_type` SHALL set the item's content type to the live type with this key, active or proposed, without accepting a proposed one. An unknown or deleted key SHALL answer `400` with type `urn:hippo:problem:unknown-content-type`. The fiche SHALL be kept as it is, with its own template, and no reanalysis SHALL be queued (RG-57, RG-60, RG-63, RG-73).
+
+#### Scenario: The type of an analysed item is corrected
+- **GIVEN** an `analyzed` item of the user of type `tip` with a `tip` fiche
+- **WHEN** the user sends `{"content_type": "tutorial"}` for this item
+- **THEN** the answer is `200` with `content_type` `tutorial`, the fiche's `template` still `tip`, `status` still `analyzed`, and `user_edited` holding `content_type`
+
+#### Scenario: A proposed type can be chosen
+- **GIVEN** a content type `wine` with status `proposed`
+- **WHEN** the user sends `{"content_type": "wine"}` for one of their items
+- **THEN** the answer is `200` with `content_type` `wine`, and the type `wine` is still `proposed`
+
+#### Scenario: An unknown type is refused
+- **WHEN** the user sends `{"content_type": "podcast"}` for one of their items, no type having this key
+- **THEN** the answer is `400` with type `urn:hippo:problem:unknown-content-type`
+
+#### Scenario: A merged type is refused
+- **GIVEN** a content type `wine` deleted by a merge
+- **WHEN** the user sends `{"content_type": "wine"}` for one of their items
+- **THEN** the answer is `400` with type `urn:hippo:problem:unknown-content-type`
+
+### Requirement: The category can be corrected or cleared
+`category_id` SHALL file the item in this live category of the user, active or proposed, without accepting a proposed one; `null` SHALL move it to À trier. An unknown, deleted or another user's category SHALL answer `400` with type `urn:hippo:problem:unknown-category` (RG-13, RG-50, RG-60, RG-73, RG-90).
+
+#### Scenario: An item is filed in another category
+- **GIVEN** an `analyzed` item of the user in the category « Dev »
+- **WHEN** the user sends `{"category_id": <id of « Cuisine »>}` for this item
+- **THEN** the answer is `200` with that `category_id`, and `user_edited` holding `category_id`
+
+#### Scenario: An item is moved to À trier
+- **GIVEN** an `analyzed` item of the user in the category « Dev »
+- **WHEN** the user sends `{"category_id": null}` for this item
+- **THEN** the answer is `200` with `category_id` null, and `user_edited` holding `category_id`
+
+#### Scenario: A private item is given a category
+- **GIVEN** a private `extracted` item of the user, in À trier
+- **WHEN** the user sends `{"category_id": <id of « Maison »>}` for this item
+- **THEN** the answer is `200` with that `category_id`, the item still private and `extracted`
+
+#### Scenario: A proposed category can be chosen
+- **GIVEN** a category « Œnologie » of the user with status `proposed`
+- **WHEN** the user sends its id as `category_id` for one of their items
+- **THEN** the answer is `200` with that `category_id`, and the category is still `proposed`
+
+#### Scenario: Another user's category is refused
+- **GIVEN** a category of another user
+- **WHEN** the user sends its id as `category_id` for one of their items
+- **THEN** the answer is `400` with type `urn:hippo:problem:unknown-category`, and the item is unchanged
+
+#### Scenario: A deleted category is refused
+- **GIVEN** a deleted category of the user
+- **WHEN** the user sends its id as `category_id` for one of their items
+- **THEN** the answer is `400` with type `urn:hippo:problem:unknown-category`
+
+### Requirement: The tags are replaced by name
+`tags` SHALL replace the item's tags by the named ones: each name normalised as the AI's tags are (lower case, no accent, spaces and `_` as dashes, 40 characters at most), duplicates merged, a name with no live tag of the user creating one. `[]` SHALL remove every tag. A name still holding another character than unaccented lower-case letters, digits and dashes SHALL answer `400` with type `urn:hippo:problem:invalid-tag`; more than 5 distinct names once normalised SHALL answer `400` with type `urn:hippo:problem:too-many-tags` (RG-58, RG-60, RG-90).
+
+#### Scenario: Tags are normalised, merged and created
+- **GIVEN** an item of the user carrying the tag `go`, and a live tag `go` of the user
+- **WHEN** the user sends `{"tags": ["Go", "Spring Boot", "spring_boot"]}` for this item
+- **THEN** the answer is `200` with two tag ids in ascending order, the id of `go` and the id of a new tag `spring-boot`, and `user_edited` holding `tags`
+
+#### Scenario: Every tag is removed
+- **GIVEN** an item of the user carrying two tags
+- **WHEN** the user sends `{"tags": []}` for this item
+- **THEN** the answer is `200` with `tag_ids` `[]`, and `user_edited` holding `tags`
+
+#### Scenario: A tag that stays invalid is refused
+- **WHEN** the user sends `{"tags": ["c++"]}` for one of their items
+- **THEN** the answer is `400` with type `urn:hippo:problem:invalid-tag`, and no tag is created
+
+#### Scenario: A blank tag is refused
+- **WHEN** the user sends `{"tags": ["  "]}` for one of their items
+- **THEN** the answer is `400` with type `urn:hippo:problem:invalid-tag`
+
+#### Scenario: Six tags are refused
+- **WHEN** the user sends six distinct tag names for one of their items
+- **THEN** the answer is `400` with type `urn:hippo:problem:too-many-tags`, and no tag is created
+
+#### Scenario: Five tags written twice are accepted
+- **WHEN** the user sends `["a", "b", "c", "d", "e", "A", "B"]` for one of their items
+- **THEN** the answer is `200` with five tag ids
+
+#### Scenario: A new tag is synced
+- **GIVEN** a full sync done
+- **WHEN** the user sends `{"tags": ["rust"]}` for one of their items, no tag `rust` existing
+- **THEN** a sync with the token of the full sync answers the item and the new tag `rust`
+
+### Requirement: Only a real change is a manual correction
+A content type, category or tags set to a value different from the current one SHALL add that field (`content_type`, `category_id`, `tags`) to `user_edited` once. A value equal to the current one SHALL add nothing; tags are compared as a set of tags. No other member SHALL ever be added to `user_edited` (RG-60, RG-71).
+
+#### Scenario: The current category sent again is not a correction
+- **GIVEN** an `analyzed` item of the user in the category « Dev », with `user_edited` empty
+- **WHEN** the user sends `{"category_id": <id of « Dev »>}` for this item
+- **THEN** the answer is `200` with `user_edited` empty, and the item's `change_seq` is unchanged
+
+#### Scenario: The same tags in another order are not a correction
+- **GIVEN** an item of the user carrying the tags `go` and `testing`, with `user_edited` empty
+- **WHEN** the user sends `{"tags": ["testing", "Go"]}` for this item
+- **THEN** the answer is `200` with `user_edited` empty
+
+#### Scenario: A correction is recorded once
+- **GIVEN** an item of the user whose `user_edited` holds `category_id`
+- **WHEN** the user moves it to another category, then to a third one
+- **THEN** `user_edited` holds `category_id` once
+
+#### Scenario: Pin, annotations and note are not corrections
+- **WHEN** the user sends `{"is_pinned": true, "annotations": "x", "user_note": "y"}` for one of their links
+- **THEN** the answer is `200` with `user_edited` empty
+
+#### Scenario: A corrected category survives a nightly reanalysis
+- **GIVEN** an `analyzed` item of the user moved by `PATCH` to the category « Cuisine », then queued again with « Relancer »
+- **WHEN** the nightly batch answers a valid response filing it in « Dev »
+- **THEN** the item is `analyzed` with its new fiche and still in « Cuisine »
+
+### Requirement: The pin can be set and removed
+`is_pinned` SHALL pin or unpin the item (RG-77).
+
+#### Scenario: An item is pinned
+- **WHEN** the user sends `{"is_pinned": true}` for one of their items
+- **THEN** the answer is `200` with `is_pinned` true, and `GET /api/items?pinned=true` lists it
+
+#### Scenario: An item is unpinned
+- **GIVEN** a pinned item of the user
+- **WHEN** the user sends `{"is_pinned": false}` for this item
+- **THEN** the answer is `200` with `is_pinned` false
+
+### Requirement: Annotations are trimmed and searchable
+`annotations` SHALL be stored without surrounding whitespace, inner whitespace kept; blank or `null` SHALL clear them. Stored annotations SHALL be found by the search (RG-09, RG-78, RG-95).
+
+#### Scenario: Annotations are trimmed and found
+- **WHEN** the user sends `{"annotations": "  à relire avant zanzibar  "}` for one of their items
+- **THEN** the answer is `200` with `annotations` `à relire avant zanzibar`, and `GET /api/items?q=zanzibar` lists the item
+
+#### Scenario: Blank annotations are cleared
+- **GIVEN** an item of the user with annotations
+- **WHEN** the user sends `{"annotations": " \n "}`, then on another item `{"annotations": null}`
+- **THEN** both answers are `200` with `annotations` null
+
+### Requirement: The capture note and the text of a note can be changed
+`user_note` SHALL be stored without surrounding whitespace. For a link or an image, a blank or `null` value SHALL clear the capture note. For a note item, `user_note` is its text: blank or `null` SHALL answer `400` with type `urn:hippo:problem:empty-note` (RG-02, RG-03, RG-09).
+
+#### Scenario: The capture note of a link is changed
+- **WHEN** the user sends `{"user_note": "  pour le projet X \n"}` for one of their links
+- **THEN** the answer is `200` with `user_note` `pour le projet X`
+
+#### Scenario: The capture note of an image is cleared
+- **GIVEN** an image item of the user with a capture note
+- **WHEN** the user sends `{"user_note": "   "}` for this item
+- **THEN** the answer is `200` with `user_note` null
+
+#### Scenario: The text of a note cannot be emptied
+- **GIVEN** a note item of the user
+- **WHEN** the user sends `{"user_note": " "}`, then `{"user_note": null}`, for this item
+- **THEN** both answers are `400` with type `urn:hippo:problem:empty-note`, and the note keeps its text
+
+### Requirement: A provisional title follows the new note
+Until the item is first analysed, changing `user_note` SHALL recompute its provisional title as a capture does: the first line of a note's text, the first line of an image's capture note or else `Image du <day>` of its capture day in Paris time; a link's title never changes. Once analysed, the title SHALL stay. No reanalysis SHALL be queued (RG-26, RG-63).
+
+#### Scenario: The title of a note not analysed yet follows its text
+- **GIVEN** an `extracted` note item of the user titled `Courses`
+- **WHEN** the user sends `{"user_note": "Idées cadeaux\n- livre"}` for this item
+- **THEN** the answer is `200` with `title` `Idées cadeaux`
+
+#### Scenario: An image without note keeps the day of its capture
+- **GIVEN** an image item of the user captured on 28 October 2026 in Paris, not analysed, with the capture note `Tarte`
+- **WHEN** the user sends `{"user_note": null}` for this item on 2 December 2026
+- **THEN** the answer is `200` with `title` `Image du 28 octobre 2026`
+
+#### Scenario: The title of an analysed note stays
+- **GIVEN** an `analyzed` note item of the user titled by the AI `Liste de courses de la semaine`
+- **WHEN** the user sends `{"user_note": "Autre texte"}` for this item
+- **THEN** the answer is `200` with the same `title`, `status` still `analyzed`
+
+#### Scenario: The title of a link never follows its note
+- **GIVEN** a link of the user titled `example.com`
+- **WHEN** the user sends `{"user_note": "Lire ce soir"}` for this item
+- **THEN** the answer is `200` with `title` `example.com`
+
+### Requirement: Edits keep item content out of the logs
+The log lines of `PATCH /api/items/{item_id}` SHALL not contain the annotations, the note, the tag names nor any other content of the item (RG-90, ADR-0027).
+
+#### Scenario: Annotations, note and tags are not logged
+- **WHEN** the user sends `{"annotations": "zanzibar-annot", "user_note": "zanzibar-note", "tags": ["zanzibar-tag"]}` for one of their links
+- **THEN** no log line of this request contains `zanzibar`
+
+## MODIFIED Requirements
+
+### Requirement: The edit body follows the contract strictly
+The body of `PATCH /api/items/{item_id}` SHALL be a JSON object with at least one member of `ItemPatch`. An undeclared member, data after the value, a member of the wrong type, an empty object, or `null` for `is_private`, `is_pinned`, `content_type` or `tags` SHALL answer `400` and change nothing (ADR-0019).
+
+#### Scenario: Undeclared member
+- **WHEN** the user sends `{"is_private": true, "favorite": true}` for one of their public items
+- **THEN** the answer is `400` and the item is still public
+
+#### Scenario: Empty object
+- **WHEN** the user sends `{}` for one of their items
+- **THEN** the answer is `400`
+
+#### Scenario: Wrong type or null
+- **WHEN** the user sends `{"is_private": "yes"}`, then `{"is_private": null}`, for one of their public items
+- **THEN** both answers are `400` and the item is still public
+
+#### Scenario: Null for a member that cannot be cleared
+- **WHEN** the user sends `{"is_pinned": null}`, then `{"content_type": null}`, then `{"tags": null}`, for one of their items
+- **THEN** the three answers are `400` with type `about:blank`, and the item is unchanged
+
+#### Scenario: A malformed content type key
+- **WHEN** the user sends `{"content_type": "Not A Key"}` for one of their items
+- **THEN** the answer is `400` with type `about:blank`
+
+## REMOVED Requirements
+
+### Requirement: Members other than the privacy flag answer 501 until implemented
+**Reason**: E4-03 implements every member of `ItemPatch`.
+**Migration**: None; clients send any member of `ItemPatch` and get `200`.
