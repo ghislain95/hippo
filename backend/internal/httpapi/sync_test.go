@@ -20,7 +20,6 @@ import (
 
 	"github.com/santhosh-tekuri/jsonschema/v6"
 
-	"github.com/ghislain95/hippo/backend/internal/library"
 	"github.com/ghislain95/hippo/backend/internal/store"
 	"github.com/ghislain95/hippo/backend/internal/store/storetest"
 )
@@ -50,7 +49,9 @@ type syncPage struct {
 	} `json:"deleted"`
 	NextCursor *string `json:"next_cursor"`
 	SyncToken  *string `json:"sync_token"`
-	raw        []byte
+	// LastReviewAt is the date of the last review, read with the page (morning-review).
+	LastReviewAt *time.Time `json:"last_review_at"`
+	raw          []byte
 }
 
 // sync sends GET /api/sync?query for the owner of token.
@@ -499,7 +500,7 @@ func TestSyncChanges(t *testing.T) {
 			sub := f.category(t, f.userID, "Terne aussi", &root)
 			p := f.syncOK(t, testToken, "limit=100")
 			for _, id := range []int64{root, sub} {
-				assertMembers(t, row(t, p.Categories, idKey(id)), map[string]any{"color": nil, "display_color": library.DefaultCategoryColor})
+				assertMembers(t, row(t, p.Categories, idKey(id)), map[string]any{"color": nil, "display_color": store.DefaultCategoryColor})
 			}
 		})
 	})

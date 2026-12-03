@@ -7,6 +7,7 @@ import (
 	"sort"
 	"testing"
 	"testing/fstest"
+	"time"
 
 	"github.com/pressly/goose/v3"
 )
@@ -699,4 +700,15 @@ func SearchSegmentsForTest(t testing.TB, s *Store) int {
 		t.Fatalf("count search index segments: %v", err)
 	}
 	return count
+}
+
+// LastReviewForTest reads the review date of a user, nil before any review (tests only: the API
+// answers it with the review and the sync).
+func LastReviewForTest(t testing.TB, s *Store, userID string) *time.Time {
+	t.Helper()
+	date, err := lastReviewAt(t.Context(), s.db, userID)
+	if err != nil {
+		t.Fatalf("read last review: %v", err)
+	}
+	return date
 }

@@ -1,7 +1,7 @@
 # item-analysis Specification
 
 ## Purpose
-Describes how an item is analysed by the AI: which items are sent each night, the guards checked before any send, the request built for each item, the copy of an image sent to the AI, the submission of the batch, the guarantee that a private item never leaves the NAS, the follow-up of a batch until it ends, the reading, validation and application of its results (cut responses, errors, requests the service did not process, unavailable results) and the tokens and cost recorded for it; the immediate analysis of one item by a direct call, its guards (private item, statuses, budget, one analysis at a time), its outcomes and its cost, « Relancer » and the reanalysis queued for the night, and the month's spend over batches and immediate calls. The budget alert in Réglages is added by a later story.
+Describes how an item is analysed by the AI: which items are sent each night, the guards checked before any send, the request built for each item, the copy of an image sent to the AI, the submission of the batch, the guarantee that a private item never leaves the NAS, the follow-up of a batch until it ends, the reading, validation and application of its results (cut responses, errors, requests the service did not process, unavailable results) the analysis dates of a user, which strictly increase, and the tokens and cost recorded for it; the immediate analysis of one item by a direct call, its guards (private item, statuses, budget, one analysis at a time), its outcomes and its cost, « Relancer » and the reanalysis queued for the night, and the month's spend over batches and immediate calls. The budget alert in Réglages is added by a later story.
 
 ## Requirements
 
@@ -1048,3 +1048,36 @@ No request of any batch SHALL contain an item deleted before the batch is sent, 
 - **GIVEN** a `submitted` item of the user deleted, in a batch the service then refuses
 - **WHEN** the pass handles the refusal
 - **THEN** the item still answers `404`, and the next nightly pass sends nothing for it
+
+### Requirement: The analysis dates of a user strictly increase
+A valid response written to an item, by a batch or an immediate analysis, SHALL set its `analyzed_at` to the server's time, unless that is not later than the `analyzed_at` of every item of the user and than the user's last review: it SHALL then be one millisecond after the latest of them. Other users' dates MUST NOT count (RG-70, RG-71, RG-90).
+
+#### Scenario: An analysis is dated by the server's clock
+- **GIVEN** an item of the user analysed at 02:00, and the server's clock at 09:00 the same day
+- **WHEN** another item of the user is analysed now
+- **THEN** its `analyzed_at` is 09:00
+
+#### Scenario: Two items analysed in the same millisecond get increasing dates
+- **GIVEN** a batch of two `submitted` items with valid responses, and a server's clock that does not move
+- **WHEN** the batch is applied
+- **THEN** both items are `analyzed`, and the `analyzed_at` of the second line's item is one millisecond after the first's
+
+#### Scenario: An item analysed after the clock went back gets a later date
+- **GIVEN** an item of the user analysed at 10:00:05, then the server's clock set back to 10:00:02
+- **WHEN** another item of the user is analysed now
+- **THEN** its `analyzed_at` is 10:00:05.001
+
+#### Scenario: A reanalysis within the same millisecond gets a later date
+- **GIVEN** an `analyzed` item of the user, and a server's clock that does not move
+- **WHEN** the user analyses it now
+- **THEN** its `analyzed_at` is one millisecond after the previous one
+
+#### Scenario: An item is dated after the last review even without a later item
+- **GIVEN** a user whose items were all analysed before a last review recorded at 10:00, then the server's clock set back to 09:00
+- **WHEN** an item of the user is analysed now
+- **THEN** its `analyzed_at` is 10:00:00.001
+
+#### Scenario: Another user's dates do not move an analysis date
+- **GIVEN** another user with an item analysed at 18:00 and a last review at 18:00, and the server's clock at 09:00 the same day
+- **WHEN** an item of the user is analysed now
+- **THEN** its `analyzed_at` is 09:00

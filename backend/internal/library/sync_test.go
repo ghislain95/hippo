@@ -317,10 +317,10 @@ func TestSyncCategoryColour(t *testing.T) {
 		res := e.sync(t, library.SyncRequest{Limit: ptrTo(100)})
 		got := map[int64]string{}
 		for _, c := range res.Categories {
-			got[c.ID] = c.DisplayColor
+			got[c.ID] = c.DisplayColor()
 		}
 		for id, want := range map[int64]string{
-			root: "#3A7D44", sub: "#3A7D44", bare: library.DefaultCategoryColor, bareSub: library.DefaultCategoryColor,
+			root: "#3A7D44", sub: "#3A7D44", bare: store.DefaultCategoryColor, bareSub: store.DefaultCategoryColor,
 		} {
 			if got[id] != want {
 				t.Errorf("category %d display colour %q, want %q", id, got[id], want)

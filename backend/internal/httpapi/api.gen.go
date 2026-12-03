@@ -1098,16 +1098,32 @@ type ReadingProgress struct {
 
 // Review defines model for Review.
 type Review struct {
-	// Items Items analysed since the last review (RG-70).
-	Items                []ItemSummary                `json:"items"`
-	LastReviewAt         nullable.Nullable[time.Time] `json:"last_review_at"`
-	ProposedCategories   []Category                   `json:"proposed_categories"`
-	ProposedContentTypes []ContentType                `json:"proposed_content_types"`
+	// Items Items analysed since the last review, latest analysis first (RG-70).
+	Items []ItemSummary `json:"items"`
+
+	// LastReviewAt Date of the last review (RG-71); null before any review.
+	LastReviewAt nullable.Nullable[time.Time] `json:"last_review_at"`
+
+	// ProposedCategories Every proposed category of the user, in creation order (RG-73).
+	ProposedCategories []Category `json:"proposed_categories"`
+
+	// ProposedContentTypes Every proposed content type, shared by every user (ADR-0022), in creation order (RG-57, RG-73).
+	ProposedContentTypes []ContentType `json:"proposed_content_types"`
+
+	// ReviewedUntil Value to complete this review with, the later of the greatest `analyzed_at` listed and `last_review_at`; null only when neither exists (RG-71).
+	ReviewedUntil nullable.Nullable[time.Time] `json:"reviewed_until"`
 }
 
-// ReviewDone defines model for ReviewDone.
+// ReviewDone The answer to a completed review.
 type ReviewDone struct {
+	// LastReviewAt The stored date of the last review, which may differ from the date sent (RG-71).
 	LastReviewAt time.Time `json:"last_review_at"`
+}
+
+// ReviewDoneRequest defines model for ReviewDoneRequest.
+type ReviewDoneRequest struct {
+	// ReviewedUntil The `reviewed_until` answered by `getReview` (RG-71).
+	ReviewedUntil time.Time `json:"reviewed_until"`
 }
 
 // Stats defines model for Stats.
@@ -1142,6 +1158,9 @@ type SyncPage struct {
 		Tags         []IdTombstone   `json:"tags"`
 	} `json:"deleted"`
 	Items []Item `json:"items"`
+
+	// LastReviewAt Date of the last review (RG-71), null before any review. The app keeps the value of the last page and replaces its own with it, never a maximum (a restored backup may carry an earlier one, RG-98). Compare instants, never texts (`.100` is written `.1`).
+	LastReviewAt nullable.Nullable[time.Time] `json:"last_review_at"`
 
 	// NextCursor Cursor of the next page of this sync; null on the last page.
 	NextCursor nullable.Nullable[string] `json:"next_cursor"`
@@ -1288,6 +1307,9 @@ type UpdateItemJSONRequestBody = ItemPatch
 
 // UpdateReadingProgressJSONRequestBody defines body for UpdateReadingProgress for application/json ContentType.
 type UpdateReadingProgressJSONRequestBody = ReadingProgress
+
+// CompleteReviewJSONRequestBody defines body for CompleteReview for application/json ContentType.
+type CompleteReviewJSONRequestBody = ReviewDoneRequest
 
 // UpdateTagJSONRequestBody defines body for UpdateTag for application/json ContentType.
 type UpdateTagJSONRequestBody = TagPatch
@@ -3795,6 +3817,7 @@ func (response GetReview401ApplicationProblemPlusJSONResponse) VisitGetReviewRes
 }
 
 type CompleteReviewRequestObject struct {
+	Body *CompleteReviewJSONRequestBody
 }
 
 type CompleteReviewResponseObject interface {
@@ -3811,6 +3834,22 @@ func (response CompleteReview200JSONResponse) VisitCompleteReviewResponse(w http
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CompleteReview400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response CompleteReview400ApplicationProblemPlusJSONResponse) VisitCompleteReviewResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -4842,6 +4881,13 @@ func (sh *strictHandler) GetReview(w http.ResponseWriter, r *http.Request) {
 // CompleteReview operation middleware
 func (sh *strictHandler) CompleteReview(w http.ResponseWriter, r *http.Request) {
 	var request CompleteReviewRequestObject
+
+	var body CompleteReviewJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
 		return sh.ssi.CompleteReview(ctx, request.(CompleteReviewRequestObject))

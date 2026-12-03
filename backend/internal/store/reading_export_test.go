@@ -157,3 +157,42 @@ func HoldReadForTest(t testing.TB, s *Store, userID string, q ListQuery) (list f
 	}
 	return list, func() { _ = tx.Rollback() }
 }
+
+// HoldReviewForTest begins the read-only transaction of a review and leaves it open: read reads
+// the review of userID inside it, as ReadReview does, until done ends it (tests that a review
+// reads one state and never delays a writer).
+func HoldReviewForTest(t testing.TB, s *Store, userID string) (read func() ReviewData, done func()) {
+	t.Helper()
+	tx, err := readOnlyTx(t.Context(), s.db)
+	if err != nil {
+		t.Fatalf("begin read: %v", err)
+	}
+	read = func() ReviewData {
+		t.Helper()
+		data, err := readReview(t.Context(), tx, userID)
+		if err != nil {
+			t.Fatalf("review in the held read: %v", err)
+		}
+		return data
+	}
+	return read, func() { _ = tx.Rollback() }
+}
+
+// HoldSyncForTest begins the read-only transaction of a sync page and leaves it open: read reads
+// the page of userID through w inside it, as ReadSync does, until done ends it.
+func HoldSyncForTest(t testing.TB, s *Store, userID string, w SyncWindow) (read func() SyncPage, done func()) {
+	t.Helper()
+	tx, err := readOnlyTx(t.Context(), s.db)
+	if err != nil {
+		t.Fatalf("begin read: %v", err)
+	}
+	read = func() SyncPage {
+		t.Helper()
+		page, err := readSync(t.Context(), tx, userID, w)
+		if err != nil {
+			t.Fatalf("sync in the held read: %v", err)
+		}
+		return page
+	}
+	return read, func() { _ = tx.Rollback() }
+}

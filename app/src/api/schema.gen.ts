@@ -309,7 +309,26 @@ export interface paths {
         };
         /**
          * What to review
-         * @description Items analysed since the last review, and the proposed categories and content types (RG-70).
+         * @description What the AI filed since the user's last review (RG-70, RG-73), read in one state of the
+         *     database.
+         *
+         *     `items`: every live item of the user whose `analyzed_at` is later than
+         *     `last_review_at`, every live analysed item before any review, ordered by `analyzed_at`
+         *     then `id`, latest first. A reanalysis, at night or immediate, brings an item back; an
+         *     item waiting for its reanalysis or whose reanalysis failed is listed with its current
+         *     status; an item checked Privé that kept its result is listed (RG-13, RG-14). An item
+         *     never analysed or deleted is not.
+         *
+         *     `proposed_categories` and `proposed_content_types`: every live proposal, whatever its
+         *     date, in creation order, as `syncChanges` answers them. Content types are shared by
+         *     every user (ADR-0022), `proposal_reason` included, with an `item_count` of the user's
+         *     items only.
+         *
+         *     Not paginated: a night analyses at most 200 items (RG-32), and the review is completed
+         *     as a whole (RG-71).
+         *
+         *     `reviewed_until` is the value to send to `completeReview` once the user has gone over
+         *     this answer.
          */
         get: operations["getReview"];
         put?: never;
@@ -331,7 +350,19 @@ export interface paths {
         put?: never;
         /**
          * Mark the review as done
-         * @description Records the date of the review (RG-71); proposals left untouched come back next time (RG-73).
+         * @description Records the date up to which the user has seen the analysed items (RG-71).
+         *     `reviewed_until` is a value answered by `getReview`, never the client's clock nor a
+         *     value computed from its copy: an item analysed after the review was read then comes
+         *     back at the next one.
+         *
+         *     Any offset is accepted; the date is recorded in UTC, truncated to the millisecond. The
+         *     recorded date never goes back (an earlier value, or the same one sent again, changes
+         *     nothing) and is never later than the server's clock when it is recorded (a later value
+         *     is recorded as the server's time). The answer is the stored date, which may be later or
+         *     earlier than the one sent.
+         *
+         *     Completing a review changes no item and no proposal: proposals left untouched come back
+         *     next time (RG-73).
          */
         post: operations["completeReview"];
         delete?: never;
@@ -560,6 +591,9 @@ export interface paths {
          *     until the next sync. Only the last page (`next_cursor` null) carries the new
          *     `sync_token`, to send next time. A `cursor` is sent with the same `sync_token` as the
          *     request that issued it, or without any for a full sync.
+         *
+         *     **Last review**: every page carries `last_review_at`, read with the page; it is not an
+         *     entry and no write of it makes a row come. The app keeps the value of the last page.
          *
          *     `410 sync-expired`: a token or cursor whose bound was fixed more than 30 days ago,
          *     below the modification sequence of a tombstone already purged (purge horizon: the app
@@ -1013,15 +1047,36 @@ export interface components {
             target_id: number;
         };
         Review: {
-            /** @description Items analysed since the last review (RG-70). */
+            /** @description Items analysed since the last review, latest analysis first (RG-70). */
             items: components["schemas"]["ItemSummary"][];
+            /** @description Every proposed category of the user, in creation order (RG-73). */
             proposed_categories: components["schemas"]["Category"][];
+            /** @description Every proposed content type, shared by every user (ADR-0022), in creation order (RG-57, RG-73). */
             proposed_content_types: components["schemas"]["ContentType"][];
-            /** Format: date-time */
+            /**
+             * Format: date-time
+             * @description Date of the last review (RG-71); null before any review.
+             */
             last_review_at: string | null;
+            /**
+             * Format: date-time
+             * @description Value to complete this review with, the later of the greatest `analyzed_at` listed and `last_review_at`; null only when neither exists (RG-71).
+             */
+            reviewed_until: string | null;
         };
+        ReviewDoneRequest: {
+            /**
+             * Format: date-time
+             * @description The `reviewed_until` answered by `getReview` (RG-71).
+             */
+            reviewed_until: string;
+        };
+        /** @description The answer to a completed review. */
         ReviewDone: {
-            /** Format: date-time */
+            /**
+             * Format: date-time
+             * @description The stored date of the last review, which may differ from the date sent (RG-71).
+             */
             last_review_at: string;
         };
         Stats: {
@@ -1076,6 +1131,11 @@ export interface components {
             next_cursor: string | null;
             /** @description Token to send at the next sync; set on the last page only. */
             sync_token: string | null;
+            /**
+             * Format: date-time
+             * @description Date of the last review (RG-71), null before any review. The app keeps the value of the last page and replaces its own with it, never a maximum (a restored backup may carry an earlier one, RG-98). Compare instants, never texts (`.100` is written `.1`).
+             */
+            last_review_at: string | null;
         };
         /** @description Texte en français. Mise en forme autorisée : **gras** et `code` en ligne uniquement. Pas de titres, pas de listes, pas de liens Markdown. */
         FicheText: string;
@@ -1650,9 +1710,13 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviewDoneRequest"];
+            };
+        };
         responses: {
-            /** @description The recorded date. */
+            /** @description The stored date. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -1661,6 +1725,8 @@ export interface operations {
                     "application/json": components["schemas"]["ReviewDone"];
                 };
             };
+            /** @description `about:blank` for a body that breaks this contract (no body, `{}`, undeclared member, data after the value, a `reviewed_until` that is null, not a date-time, the zero date `0001-01-01T00:00:00Z` or outside years 1 to 9999 in UTC). Nothing is recorded. */
+            400: components["responses"]["Problem"];
             401: components["responses"]["Unauthorized"];
         };
     };

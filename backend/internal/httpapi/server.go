@@ -14,6 +14,7 @@ import (
 	"github.com/ghislain95/hippo/backend/internal/capture"
 	"github.com/ghislain95/hippo/backend/internal/editing"
 	"github.com/ghislain95/hippo/backend/internal/library"
+	"github.com/ghislain95/hippo/backend/internal/review"
 	"github.com/ghislain95/hippo/backend/internal/store"
 )
 
@@ -62,6 +63,13 @@ type Analyses interface {
 	Retry(ctx context.Context, userID, itemID string) (store.Item, error)
 }
 
+// Reviews reads and completes the reviews of a user (internal/review, *review.Service): the
+// handlers map its rows and refusals, no rule lives here (morning-review design D5).
+type Reviews interface {
+	Read(ctx context.Context, userID string) (review.Review, error)
+	Complete(ctx context.Context, userID string, until time.Time) (time.Time, error)
+}
+
 // Options are the dependencies of the HTTP server.
 type Options struct {
 	Store   Pinger
@@ -70,6 +78,7 @@ type Options struct {
 	Assets  AssetStore
 	Items   ItemEditor
 	Library Library
+	Reviews Reviews
 	// Analyses is nil when no analysis is wired: analyze answers 503 analysis-unavailable.
 	Analyses   Analyses
 	AssetFiles *assetfs.Dir // the image files: uploads are written there, assets read from there
@@ -82,7 +91,7 @@ type Options struct {
 func NewServer(opts Options) http.Handler {
 	handlers := &handlers{
 		store: opts.Store, capture: opts.Capture, assets: opts.Assets, items: opts.Items, library: opts.Library,
-		analyses: opts.Analyses, assetFiles: opts.AssetFiles, logger: opts.Logger, version: opts.Version,
+		reviews: opts.Reviews, analyses: opts.Analyses, assetFiles: opts.AssetFiles, logger: opts.Logger, version: opts.Version,
 	}
 	strict := NewStrictHandlerWithOptions(handlers, nil, StrictHTTPServerOptions{
 		// A body the generated decoder cannot read: 413 over the JSON limit, 400 otherwise.
@@ -129,6 +138,7 @@ type handlers struct {
 	assets     AssetStore
 	items      ItemEditor
 	library    Library
+	reviews    Reviews
 	analyses   Analyses
 	assetFiles *assetfs.Dir
 	logger     *slog.Logger

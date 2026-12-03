@@ -27,6 +27,7 @@ import (
 	"github.com/ghislain95/hippo/backend/internal/httpapi"
 	"github.com/ghislain95/hippo/backend/internal/imagecopy"
 	"github.com/ghislain95/hippo/backend/internal/library"
+	"github.com/ghislain95/hippo/backend/internal/review"
 	"github.com/ghislain95/hippo/backend/internal/store"
 	"github.com/ghislain95/hippo/backend/internal/store/storetest"
 )
@@ -143,6 +144,7 @@ func serveWith(t *testing.T, st *store.Store, dbPath string, clock *testClock, u
 		Assets:     st,
 		Items:      editing.NewService(st, paris, logger),
 		Library:    library.NewService(st, clock.Now),
+		Reviews:    review.NewService(st),
 		AssetFiles: assets,
 		Logger:     logger,
 		Version:    "test",
