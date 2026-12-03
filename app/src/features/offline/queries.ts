@@ -1,6 +1,6 @@
 import type { components } from '@/api/schema.gen';
 import type { CacheExecutor, SqlValue } from '@/features/offline/db/CacheDb';
-import { matchExpression, searchWords } from '@/features/offline/searchQuery';
+import { isBlank, matchExpression, searchWords } from '@/features/offline/searchQuery';
 
 type Item = components['schemas']['Item'];
 type ItemSummary = components['schemas']['ItemSummary'];
@@ -23,13 +23,14 @@ export type ItemFilters = {
   pinned?: boolean;
   /** À trier: the items without category (RG-13). */
   unsorted?: boolean;
+  /** The items that have a fiche, kept while a new analysis is queued. */
+  hasFiche?: boolean;
   limit?: number;
   offset?: number;
 };
 
-/** One card of the library: the item's summary and the names the copy holds for it. */
-export type LibraryEntry = {
-  summary: ItemSummary;
+/** The names the copy holds for an item. */
+type Names = {
   /** Its category with the colour to show, null when the copy holds none. */
   category: {
     id: number;
@@ -42,6 +43,12 @@ export type LibraryEntry = {
   /** Its tags present in the copy, by name. */
   tags: { id: number; name: string }[];
 };
+
+/** One card of the library: the item's summary and the names the copy holds for it. */
+export type LibraryEntry = Names & { summary: ItemSummary };
+
+/** An item with the names the copy holds for it. */
+export type ItemEntry = Names & { item: Item };
 
 export type CategoryNode = Category & { subcategories: Category[] };
 
@@ -56,22 +63,19 @@ type CategoryRow = {
   row: string;
 };
 
-/**
- * The library list from the copy alone (design D13): newest capture first; pinned first within
- * a category; by relevance with a search, the title weighing 10. A filter on a type, category or
- * tag absent from the copy answers an empty list, as the server does.
- */
-export async function listItems(
-  db: CacheExecutor,
-  filters: ItemFilters = {},
-): Promise<LibraryEntry[]> {
+/** The rows a list holds; null when its filters and search can match none. */
+type Selection = { from: string; where: string; params: SqlValue[]; searching: boolean };
+
+/** Shared by the list and its count, so that they can never disagree (library design D3). */
+function selectionOf(filters: ItemFilters): Selection | null {
   const where: string[] = [];
   const params: SqlValue[] = [];
   let from = 'items';
-  const words = filters.q === undefined ? null : searchWords(filters.q);
+  const { q } = filters;
+  const words = q === undefined || isBlank(q) ? null : searchWords(q);
   // A query without any word has nothing to match; À trier holds no item of a category.
   if (words?.length === 0 || (filters.unsorted && filters.categoryId !== undefined)) {
-    return [];
+    return null;
   }
   if (words !== null) {
     from = 'items_fts JOIN items ON items.key = items_fts.rowid';
@@ -103,22 +107,107 @@ export async function listItems(
   if (filters.unsorted) {
     where.push('items.category_id IS NULL');
   }
-  const order =
-    words !== null
-      ? 'bm25(items_fts, 10.0, 1.0, 1.0, 1.0, 1.0), items.created_ms DESC, items.id DESC'
-      : filters.categoryId !== undefined
-        ? 'items.is_pinned DESC, items.created_ms DESC, items.id DESC'
-        : 'items.created_ms DESC, items.id DESC';
-  params.push(filters.limit ?? DEFAULT_LIST_LIMIT, filters.offset ?? 0);
+  if (filters.hasFiche) {
+    // Written with the fiche, cleared only by a deletion: kept while a new analysis is queued.
+    where.push("json_extract(items.summary, '$.content_ok') IS NOT NULL");
+  }
+  return {
+    from,
+    where: where.length > 0 ? `WHERE ${where.join(' AND ')}` : '',
+    params,
+    searching: words !== null,
+  };
+}
+
+/**
+ * The library list from the copy alone (offline-cache design D13): newest capture first; pinned
+ * first within a category; by relevance with a search, the title weighing 10. A filter on a type,
+ * category or tag absent from the copy answers an empty list, as the server does.
+ */
+export async function listItems(
+  db: CacheExecutor,
+  filters: ItemFilters = {},
+): Promise<LibraryEntry[]> {
+  const selection = selectionOf(filters);
+  if (selection === null) {
+    return [];
+  }
+  const order = selection.searching
+    ? 'bm25(items_fts, 10.0, 1.0, 1.0, 1.0, 1.0), items.created_ms DESC, items.id DESC'
+    : filters.categoryId !== undefined
+      ? 'items.is_pinned DESC, items.created_ms DESC, items.id DESC'
+      : 'items.created_ms DESC, items.id DESC';
 
   const rows = await db.all<{ summary: string }>(
-    `SELECT items.summary FROM ${from}
-     ${where.length > 0 ? `WHERE ${where.join(' AND ')}` : ''}
+    `SELECT items.summary FROM ${selection.from}
+     ${selection.where}
      ORDER BY ${order} LIMIT ? OFFSET ?`,
-    params,
+    [...selection.params, filters.limit ?? DEFAULT_LIST_LIMIT, filters.offset ?? 0],
   );
-  const summaries = rows.map((row) => JSON.parse(row.summary) as ItemSummary);
-  return entriesOf(db, summaries);
+  return entriesOf(db, rows.map(summaryOf));
+}
+
+/** The number of items the list would hold with the same filters and search, without any limit. */
+export async function countItems(db: CacheExecutor, filters: ItemFilters = {}): Promise<number> {
+  const selection = selectionOf(filters);
+  if (selection === null) {
+    return 0;
+  }
+  const row = await db.first<{ n: number }>(
+    `SELECT count(*) AS n FROM ${selection.from} ${selection.where}`,
+    selection.params,
+  );
+  return row?.n ?? 0;
+}
+
+/**
+ * The item in progress read last (RG-101), null when none is. Its date is compared as an instant,
+ * not as text: RFC 3339 without trailing zeros does not sort as text. A date missing or unreadable
+ * comes last, then the newest capture.
+ */
+export async function itemToResume(db: CacheExecutor): Promise<LibraryEntry | null> {
+  const rows = await db.all<{ id: string; read_at: string | null; created_ms: number }>(
+    `SELECT id, json_extract(item, '$.read_progress_at') AS read_at, created_ms
+     FROM items WHERE read_status = 'in_progress'
+     ORDER BY created_ms DESC, id DESC`,
+  );
+  const instantOf = (date: string | null) => {
+    const ms = date === null ? NaN : Date.parse(date);
+    return Number.isNaN(ms) ? -Infinity : ms;
+  };
+  let latest: { id: string; instant: number } | null = null;
+  for (const row of rows) {
+    const instant = instantOf(row.read_at);
+    if (latest === null || instant > latest.instant) {
+      latest = { id: row.id, instant };
+    }
+  }
+  if (latest === null) {
+    return null;
+  }
+  const row = await db.first<{ summary: string }>('SELECT summary FROM items WHERE id = ?', [
+    latest.id,
+  ]);
+  const [entry] = row === null ? [] : await entriesOf(db, [summaryOf(row)]);
+  return entry ?? null;
+}
+
+/** An item by its id, with the names the list gives; null for an id the copy lacks. */
+export async function getEntry(db: CacheExecutor, id: string): Promise<ItemEntry | null> {
+  const row = await db.first<{ item: string; summary: string }>(
+    'SELECT item, summary FROM items WHERE id = ?',
+    [id],
+  );
+  const [entry] = row === null ? [] : await entriesOf(db, [summaryOf(row)]);
+  if (row === null || entry === undefined) {
+    return null;
+  }
+  const { summary: _, ...names } = entry;
+  return { ...names, item: JSON.parse(row.item) as Item };
+}
+
+function summaryOf(row: { summary: string }): ItemSummary {
+  return JSON.parse(row.summary) as ItemSummary;
 }
 
 /** The complete Item the server answered, fiche included; null for an id the copy lacks. */

@@ -1,11 +1,21 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { Stack, ThemeProvider } from 'expo-router';
+import { Stack, ThemeProvider, type NativeStackNavigationOptions } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useMemo, useState } from 'react';
 
+import { LibraryFilters } from '@/features/library/LibraryFilters';
 import { SyncProvider } from '@/features/offline/SyncProvider';
 import { navigationThemeFor } from '@/ui/theme/theme';
 import { useTheme } from '@/ui/theme/useTheme';
+
+/** A sheet opened by a link has the tabs below it. */
+export const unstable_settings = { anchor: '(tabs)' };
+
+const sheet: NativeStackNavigationOptions = {
+  presentation: 'formSheet',
+  sheetAllowedDetents: [0.5, 1],
+  sheetGrabberVisible: true,
+};
 
 export default function RootLayout() {
   const [queryClient] = useState(() => new QueryClient());
@@ -15,12 +25,20 @@ export default function RootLayout() {
   return (
     <QueryClientProvider client={queryClient}>
       <SyncProvider>
-        <ThemeProvider value={navigationTheme}>
-          <Stack screenOptions={{ title: 'Hippo' }}>
-            <Stack.Screen name="index" options={{ headerShown: false }} />
-          </Stack>
-          <StatusBar style="auto" />
-        </ThemeProvider>
+        <LibraryFilters>
+          <ThemeProvider value={navigationTheme}>
+            <Stack screenOptions={{ contentStyle: { backgroundColor: theme.colors.background } }}>
+              <Stack.Screen name="(tabs)" options={{ title: 'Hippo', headerShown: false }} />
+              <Stack.Screen name="settings" options={{ ...sheet, title: 'Réglages' }} />
+              <Stack.Screen
+                name="filter/[kind]"
+                options={{ ...sheet, contentStyle: { backgroundColor: theme.colors.surface } }}
+              />
+              <Stack.Screen name="+not-found" options={{ title: '' }} />
+            </Stack>
+            <StatusBar style="auto" />
+          </ThemeProvider>
+        </LibraryFilters>
       </SyncProvider>
     </QueryClientProvider>
   );

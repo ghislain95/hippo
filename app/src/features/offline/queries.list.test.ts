@@ -16,7 +16,13 @@ import {
   tearDown,
   type Harness,
 } from '@/features/offline/__fixtures__/harness';
-import { listItems, type ItemFilters } from '@/features/offline/queries';
+import {
+  countItems,
+  getEntry,
+  itemToResume,
+  listItems,
+  type ItemFilters,
+} from '@/features/offline/queries';
 
 afterEach(tearDown);
 
@@ -118,11 +124,173 @@ describe('Filters select items and combine', () => {
     expect(await ids(h, { categoryId: 42 })).toEqual([]);
   });
 
+  test('The fiche filter keeps the items that have a fiche', async () => {
+    const never = anItem({ status: 'queued', content_ok: null });
+    const analysed = anItem({ status: 'analyzed', content_ok: true });
+    const poor = anItem({ status: 'analyzed', content_ok: false });
+    const queuedAgain = anItem({
+      status: 'queued',
+      content_ok: true,
+      fiche: genericFiche('Une fiche gardée.'),
+    });
+    const h = await copyWith({ items: [never, analysed, poor, queuedAgain] });
+
+    expect((await ids(h, { hasFiche: true })).sort()).toEqual(
+      [analysed.id, poor.id, queuedAgain.id].sort(),
+    );
+  });
+
+  test('À trier with a category is empty', async () => {
+    const unsorted = anItem({ category_id: null });
+    const inCuisine = anItem({ category_id: 3 });
+    const h = await copyWith({ items: [unsorted, inCuisine], categories: [CUISINE] });
+
+    expect(await ids(h, { unsorted: true, categoryId: 3 })).toEqual([]);
+  });
+
   test('a filter on a type or a tag absent from the copy answers an empty list', async () => {
     const h = await copyWith({ items: [anItem({ content_type: 'wine', tag_ids: [9] })] });
 
     expect(await ids(h, { type: 'wine' })).toEqual([]);
     expect(await ids(h, { tagIds: [9] })).toEqual([]);
+  });
+});
+
+describe('A blank query is no search', () => {
+  test('A blank query lists every item', async () => {
+    const older = anItem({ title: 'Tarte', created_at: '2026-11-01T09:00:00Z' });
+    const newer = anItem({ title: 'Kubernetes', created_at: '2026-11-02T09:00:00Z' });
+    const h = await copyWith({ items: [older, newer] });
+
+    expect(await ids(h, { q: '  ' })).toEqual([newer.id, older.id]);
+    expect(await ids(h, { q: '' })).toEqual([newer.id, older.id]);
+  });
+});
+
+describe('The copy counts the items of a list', () => {
+  test('The count equals the list for every filter', async () => {
+    const items = [
+      anItem({ title: 'Tarte tatin', content_type: 'recipe', category_id: 3, tag_ids: [1, 2] }),
+      anItem({ title: 'Tarte au citron', content_type: 'recipe', category_id: 3, tag_ids: [1] }),
+      anItem({ title: 'Tarte aux poires', is_pinned: true, read_status: 'in_progress' }),
+      anItem({ title: 'Spring Boot', category_id: 2, read_status: 'read', is_pinned: true }),
+      anItem({ title: 'Go', category_id: 1, status: 'queued', content_ok: null }),
+    ];
+    const h = await copyWith({
+      items,
+      categories: [DEV, JAVA, CUISINE],
+      contentTypes: [aContentType('recipe', 'Recette')],
+      tags: [aTag(1, 'dessert'), aTag(2, 'pommes')],
+    });
+    const cases: [ItemFilters, number][] = [
+      [{}, 5],
+      [{ q: 'tarte' }, 3],
+      [{ q: '  ' }, 5],
+      [{ q: '***' }, 0],
+      [{ type: 'recipe' }, 2],
+      [{ type: 'wine' }, 0],
+      [{ categoryId: 1 }, 2],
+      [{ categoryId: 42 }, 0],
+      [{ tagIds: [1] }, 2],
+      [{ tagIds: [1, 2] }, 1],
+      [{ readStatus: 'to_read' }, 3],
+      [{ pinned: true }, 2],
+      [{ unsorted: true }, 1],
+      [{ unsorted: true, categoryId: 3 }, 0],
+      [{ hasFiche: true }, 4],
+      [{ hasFiche: true, readStatus: 'to_read' }, 2],
+      [{ q: 'tarte', pinned: true }, 1],
+      [{ q: 'tarte', type: 'recipe', tagIds: [2] }, 1],
+    ];
+
+    for (const [filters, expected] of cases) {
+      expect(await ids(h, filters)).toHaveLength(expected);
+      expect([filters, await countItems(h.db, filters)]).toEqual([filters, expected]);
+    }
+    // Without any limit: the list is cut, its count is not.
+    expect(await ids(h, { limit: 2 })).toHaveLength(2);
+    expect(await countItems(h.db, { limit: 2 })).toBe(5);
+  });
+});
+
+describe('The item to resume is the one read last', () => {
+  test('The item read last is the one to resume', async () => {
+    const later = anItem({
+      read_status: 'in_progress',
+      read_progress_at: '2026-12-03T10:00:05.5Z',
+      created_at: '2026-11-01T09:00:00Z',
+    });
+    // As text, « 05Z » comes after « 05.5Z ».
+    const earlier = anItem({
+      read_status: 'in_progress',
+      read_progress_at: '2026-12-03T10:00:05Z',
+      created_at: '2026-11-05T09:00:00Z',
+    });
+    const read = anItem({ read_status: 'read', read_progress_at: '2026-12-03T11:00:00Z' });
+    const h = await copyWith({ items: [earlier, read, later] });
+
+    expect((await itemToResume(h.db))?.summary.id).toBe(later.id);
+  });
+
+  test('An item in progress without a date comes last', async () => {
+    const dated = anItem({
+      read_status: 'in_progress',
+      read_progress_at: '2026-11-10T10:00:00Z',
+      created_at: '2026-11-03T09:00:00Z',
+    });
+    // A row answered before the contract had the date: the member is absent, not null.
+    const { read_progress_at: _, ...undated } = anItem({
+      read_status: 'in_progress',
+      created_at: '2026-12-03T09:00:00Z',
+    });
+    const unreadable = anItem({ read_status: 'in_progress', read_progress_at: 'hier' });
+    const h = await copyWith({ items: [undated as Item, unreadable, dated] });
+
+    expect((await itemToResume(h.db))?.summary.id).toBe(dated.id);
+  });
+
+  test('without any date, the newest capture is the one to resume', async () => {
+    const older = anItem({ read_status: 'in_progress', created_at: '2026-11-01T09:00:00Z' });
+    const newer = anItem({ read_status: 'in_progress', created_at: '2026-11-02T09:00:00Z' });
+    const h = await copyWith({ items: [newer, older] });
+
+    expect((await itemToResume(h.db))?.summary.id).toBe(newer.id);
+  });
+
+  test('No item in progress gives none to resume', async () => {
+    const h = await copyWith({
+      items: [
+        anItem({ read_status: 'to_read' }),
+        anItem({ read_status: 'read', read_progress_at: '2026-12-03T11:00:00Z' }),
+      ],
+    });
+
+    expect(await itemToResume(h.db)).toBeNull();
+  });
+});
+
+describe('An item is read with the names the copy holds', () => {
+  test('An item is read with its category and type names', async () => {
+    const recipe = anItem({ title: 'Tarte', content_type: 'recipe', category_id: 3, tag_ids: [1] });
+    const h = await copyWith({
+      items: [recipe],
+      categories: [{ ...CUISINE, display_color: '#C2571A' }],
+      contentTypes: [aContentType('recipe', 'Recette')],
+      tags: [aTag(1, 'dessert')],
+    });
+
+    expect(await getEntry(h.db, recipe.id)).toEqual({
+      item: recipe,
+      category: { id: 3, name: 'Cuisine', color: '#C2571A', root: null },
+      contentTypeName: 'Recette',
+      tags: [{ id: 1, name: 'dessert' }],
+    });
+  });
+
+  test('An unknown id has no names', async () => {
+    const h = await copyWith({ items: [anItem()] });
+
+    expect(await getEntry(h.db, '01JB8Z6Q4M1X2Y3Z4A99999999')).toBeNull();
   });
 });
 

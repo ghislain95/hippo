@@ -19,7 +19,7 @@ export function Screen({ children, testID }: Props) {
       testID={testID}
       style={{ backgroundColor: theme.colors.background }}
       contentInsetAdjustmentBehavior="automatic"
-      contentContainerStyle={[styles.content, { padding: theme.spacing.xl, gap: theme.spacing.lg }]}
+      contentContainerStyle={[styles.content, { padding: theme.spacing.lg, gap: theme.spacing.lg }]}
     >
       {children}
     </ScrollView>

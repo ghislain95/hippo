@@ -5,7 +5,7 @@ import type { SyncEngine, SyncState } from '@/features/offline/sync';
 
 /**
  * The TanStack Query keys of everything read from the copy start with this: the provider
- * invalidates them after each applied page (design D15).
+ * invalidates them when the visible copy changed (library design D4).
  */
 export const OFFLINE_QUERY_KEY = ['offline'] as const;
 
@@ -17,6 +17,23 @@ function useSyncEngine(): SyncEngine {
     throw new Error('The offline copy is read inside SyncProvider only');
   }
   return engine;
+}
+
+/**
+ * A part of the sync state, for the components that must not follow the rest (the rows received
+ * change after each page): `select` answers a primitive.
+ */
+export function useSyncSelector<T extends string | number | boolean | null>(
+  select: (state: SyncState) => T,
+): T {
+  const engine = useSyncEngine();
+  return useSyncExternalStore(engine.subscribe, () => select(engine.getState()));
+}
+
+/** Whether a sync has started since the launch. */
+export function useSyncStarted(): boolean {
+  const engine = useSyncEngine();
+  return useSyncExternalStore(engine.subscribe, engine.hasStarted);
 }
 
 /** The state of the sync, for the screens. */

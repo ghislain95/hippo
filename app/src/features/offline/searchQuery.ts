@@ -29,6 +29,11 @@ export function searchWords(q: string): string[] {
   return fields.filter((word) => LETTER_OR_NUMBER.test(word));
 }
 
+/** Whether a query is made of white space only: no search at all (library design D3). */
+export function isBlank(q: string): boolean {
+  return [...q].every((char) => GO_SPACES.has(char.codePointAt(0) ?? 0));
+}
+
 /**
  * The FTS5 expression of the words: each one a string, its quotes doubled, followed by `*` (a
  * prefix query), joined by FTS5's implicit AND. Operators, column filters and punctuation are

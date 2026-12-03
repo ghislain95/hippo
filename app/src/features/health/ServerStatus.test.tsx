@@ -5,6 +5,7 @@ import type { ReactElement } from 'react';
 import { createApiClient } from '@/api/client';
 
 import { ServerStatus } from './ServerStatus';
+import { HEALTH_TIMEOUT_MS } from './useHealth';
 
 async function renderWithQuery(ui: ReactElement) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
@@ -25,5 +26,19 @@ describe('ServerStatus', () => {
 
     expect(screen.getByText('Vérification du serveur…')).toBeVisible();
     expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('keeps no timer once it is no longer shown', async () => {
+    const set = jest.spyOn(globalThis, 'setTimeout');
+    const clear = jest.spyOn(globalThis, 'clearTimeout');
+    await renderWithQuery(<ServerStatus client={pendingServer()} />);
+    const index = set.mock.calls.findIndex(([, ms]) => ms === HEALTH_TIMEOUT_MS);
+    expect(index).toBeGreaterThanOrEqual(0);
+    const timer = set.mock.results[index]?.value;
+
+    await screen.unmount();
+
+    expect(clear).toHaveBeenCalledWith(timer);
+    jest.restoreAllMocks();
   });
 });

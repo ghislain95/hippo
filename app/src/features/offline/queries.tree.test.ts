@@ -10,6 +10,7 @@ import {
 } from '@/features/offline/__fixtures__/builders';
 import { setUp, syncLast, syncPages, tearDown } from '@/features/offline/__fixtures__/harness';
 import {
+  countItems,
   getItem,
   listCategories,
   listContentTypes,
@@ -220,6 +221,7 @@ describe('The copy holds a year of captures', () => {
         const n = p * perPage + i;
         return anItem({
           title: n % 50 === 0 ? `Tarte tatin ${n}` : `Élément ${n}`,
+          content_ok: n % 4 === 0 ? null : true,
           fiche: genericFiche(`Résumé fictif de l'élément ${n}, avec quelques mots.`),
           created_at: new Date(Date.parse('2025-06-01T00:00:00Z') + n * 3_600_000).toISOString(),
         });
@@ -236,11 +238,23 @@ describe('The copy holds a year of captures', () => {
     started = Date.now();
     const found = await listItems(h.db, { q: 'tatin', limit: 50 });
     const searchMs = Date.now() - started;
+    started = Date.now();
+    const ready = await listItems(h.db, { readStatus: 'to_read', hasFiche: true, limit: 5 });
+    const readyCount = await countItems(h.db, { readStatus: 'to_read', hasFiche: true });
+    const readyMs = Date.now() - started;
+    started = Date.now();
+    const foundCount = await countItems(h.db, { q: 'tatin' });
+    const countMs = Date.now() - started;
 
     expect(list).toHaveLength(50);
     expect(found).toHaveLength(50);
+    expect(ready).toHaveLength(5);
+    expect(readyCount).toBe(7_500);
+    expect(foundCount).toBe(200);
     // Generous bounds, against a regression of an order of magnitude, not a benchmark.
     expect(listMs).toBeLessThan(1000);
     expect(searchMs).toBeLessThan(1000);
+    expect(readyMs).toBeLessThan(1000);
+    expect(countMs).toBeLessThan(1000);
   }, 60_000);
 });

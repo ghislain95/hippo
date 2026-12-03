@@ -1,0 +1,88 @@
+// French dates by local calendar day (library design D8), pure: « now » is always given. « Hier »
+// is the day before, not 24 hours.
+
+// A formatter keeps the time zone it was built in: one is built per date, so that a trip changes
+// the dates without restarting the app, as it changes the calendar day.
+function format(ms: number, options: Intl.DateTimeFormatOptions): string {
+  const text = new Intl.DateTimeFormat('fr-FR', options).format(ms);
+  // Intl writes « 1 décembre »; French writes « 1er décembre ».
+  return text.replace(/\b1 (?=\p{L})/u, '1er ');
+}
+
+const MINUTE_MS = 60_000;
+
+/** « Jeudi 3 décembre ». */
+export function formatToday(now: number): string {
+  const text = format(now, { weekday: 'long', day: 'numeric', month: 'long' });
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+/** The date of the copy in the sync line: « de 00:10 », « d'hier, 23:50 », « du 28 novembre, 18:04 ». */
+export function formatCopyDate(ms: number, now: number): string {
+  const time = formatTime(ms);
+  switch (calendarDay(ms, now)) {
+    case 'today':
+      return `de ${time}`;
+    case 'yesterday':
+      return `d'hier, ${time}`;
+    default:
+      return `du ${formatDay(ms, now)}, ${time}`;
+  }
+}
+
+/** When a sync succeeded, in a sentence: « à 18:04 », « hier à 18:04 », « le 28 novembre à 18:04 ». */
+export function formatSyncedAt(ms: number, now: number): string {
+  const time = formatTime(ms);
+  switch (calendarDay(ms, now)) {
+    case 'today':
+      return `à ${time}`;
+    case 'yesterday':
+      return `hier à ${time}`;
+    default:
+      return `le ${formatDay(ms, now)} à ${time}`;
+  }
+}
+
+/** How long ago, in Réglages: « à l'instant », « il y a 2 min », then as `formatSyncedAt`. */
+export function formatAgo(ms: number, now: number): string {
+  const minutes = Math.floor((now - ms) / MINUTE_MS);
+  if (minutes < 1 && calendarDay(ms, now) !== 'other') {
+    return "à l'instant";
+  }
+  if (minutes >= 1 && minutes < 60) {
+    return `il y a ${minutes} min`;
+  }
+  return formatSyncedAt(ms, now);
+}
+
+/** When the next local day starts, whatever the length of this one. */
+export function nextMidnight(now: number): number {
+  const day = new Date(now);
+  return new Date(day.getFullYear(), day.getMonth(), day.getDate() + 1).getTime();
+}
+
+function formatTime(ms: number): string {
+  return format(ms, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+}
+
+function formatDay(ms: number, now: number): string {
+  const sameYear = new Date(ms).getFullYear() === new Date(now).getFullYear();
+  return format(ms, { day: 'numeric', month: 'long', year: sameYear ? undefined : 'numeric' });
+}
+
+function calendarDay(ms: number, now: number): 'today' | 'yesterday' | 'other' {
+  const today = new Date(now);
+  if (sameDay(new Date(ms), today)) {
+    return 'today';
+  }
+  const yesterday = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1);
+  return sameDay(new Date(ms), yesterday) ? 'yesterday' : 'other';
+}
+
+function sameDay(a: Date, b: Date): boolean {
+  return (
+    a.getFullYear() === b.getFullYear() &&
+    a.getMonth() === b.getMonth() &&
+    a.getDate() === b.getDate()
+  );
+}

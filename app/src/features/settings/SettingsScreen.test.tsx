@@ -1,0 +1,118 @@
+import { act, screen } from 'expo-router/testing-library';
+
+import { anItem, lastPage, type Item } from '@/features/offline/__fixtures__/builders';
+import { answers, TEST_TOKEN, type Answer } from '@/features/offline/__fixtures__/fakeServer';
+import { tearDown } from '@/features/offline/__fixtures__/harness';
+import { inTab, press, renderApp, settle, type App, type AppOptions } from '@/testing/renderApp';
+
+jest.mock('expo-constants', () => ({ expoConfig: { version: '0.1.0' } }));
+
+afterEach(tearDown);
+
+async function showSettings(
+  options: AppOptions = { content: {} },
+  health: App['health']['answer'] = 200,
+): Promise<App> {
+  const app = await renderApp(options);
+  app.health.answer = health;
+  await press(inTab('today').getByRole('button', { name: 'Réglages' }));
+  await settle(100);
+  return app;
+}
+
+describe('Every call of the app carries the build-time token', () => {
+  test('Health check sent to the configured server', async () => {
+    const app = await showSettings();
+
+    expect(app.health.requests).toEqual([
+      {
+        url: 'http://hippo.test/healthz',
+        authorization: `Bearer ${TEST_TOKEN}`,
+        aborted: false,
+      },
+    ]);
+  });
+});
+
+describe('Réglages shows the state of the server and of the copy', () => {
+  test('Server reachable', async () => {
+    await showSettings();
+
+    expect(screen.getByText('Serveur joignable')).toBeVisible();
+    expect(screen.queryByText('Serveur injoignable')).toBeNull();
+  });
+
+  test('Server unreachable', async () => {
+    await showSettings({ content: {} }, 503);
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Serveur injoignable');
+    expect(screen.getByText('Serveur injoignable')).toBeVisible();
+    expect(screen.queryByText('Serveur joignable')).toBeNull();
+  });
+
+  test('A server that does not answer is unreachable', async () => {
+    const app = await showSettings({ content: {} }, 'never');
+    await settle(9_800);
+    expect(screen.getByText('Vérification du serveur…')).toBeVisible();
+
+    await settle(200);
+
+    expect(app.health.requests[0]?.aborted).toBe(true);
+    expect(screen.getByRole('alert')).toHaveTextContent('Serveur injoignable');
+  });
+
+  test('the server is asked again at each opening', async () => {
+    const app = await showSettings();
+    await press(screen.getByRole('button', { name: 'OK' }));
+    app.health.answer = 503;
+
+    await press(inTab('today').getByRole('button', { name: 'Réglages' }));
+    await settle(100);
+
+    expect(app.health.requests).toHaveLength(2);
+    expect(screen.getByText('Serveur injoignable')).toBeVisible();
+  });
+
+  test('Réglages tells what the copy holds', async () => {
+    const items: Item[] = Array.from({ length: 142 }, () => anItem());
+    await showSettings({
+      content: { items },
+      syncedAt: '2026-12-03T09:58:00+01:00',
+      now: '2026-12-03T10:00:00+01:00',
+      server: (server) => server.answer(answers.noAnswer()),
+    });
+
+    expect(screen.getByText('il y a 2 min')).toBeVisible();
+    expect(screen.getByText('142')).toBeVisible();
+    expect(screen.getByText('0.1.0')).toBeVisible();
+  });
+
+  test('a copy never synced has no last sync', async () => {
+    await showSettings({ server: (server) => server.answer(answers.noAnswer()) });
+
+    expect(screen.getByText('Jamais')).toBeVisible();
+    expect(screen.getByText('0')).toBeVisible();
+  });
+
+  test('Réglages asks for a sync', async () => {
+    const app = await showSettings();
+    const button = () => screen.getByRole('button', { name: 'Synchroniser maintenant' });
+    const sent = app.server.requests.length;
+    const held = app.server.hold();
+    app.server.answer(held.answer);
+    expect(button()).toBeEnabled();
+
+    await press(button());
+    expect(button()).toBeDisabled();
+    await press(button());
+    expect(app.server.requests).toHaveLength(sent + 1);
+
+    const last: Answer = answers.page(lastPage({ items: [anItem()] }, 'T3'));
+    await act(async () => held.release(last));
+    await settle();
+
+    expect(button()).toBeEnabled();
+    expect(app.server.requests).toHaveLength(sent + 1);
+    expect(screen.getByText('1')).toBeVisible();
+  });
+});
