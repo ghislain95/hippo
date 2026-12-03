@@ -1,7 +1,7 @@
 # offline-sync Specification
 
 ## Purpose
-Describes what the app pulls into its offline cache through `GET /api/sync`: a full sync of the user's live items, categories, content types and tags, then incremental syncs of what changed since a sync token, deletions as tombstones, page by page, and when a token or cursor is refused so that the app drops its cache and syncs everything again, including a token older than a purged tombstone.
+Describes what the app pulls into its offline cache through `GET /api/sync`: a full sync of the user's live items, categories, content types and tags, then incremental syncs of what changed since a sync token, deletions as tombstones, page by page, the date of the last review on every page, and when a token or cursor is refused so that the app drops its cache and syncs everything again, including a token older than a purged tombstone.
 
 Terms used below: **the user** is the authenticated user, **another user** a second user of the same database; a **row** is an item, a category, a content type or a tag; a **tombstone** is the `{id, deleted_at}` of a deleted row (a content type by its key); a **full sync** is a sync without `sync_token`, an **incremental sync** one with it; the **modification sequence** is the database-wide counter every write of a row advances (ADR-0035). Every scenario runs on a real SQLite database with every migration applied, in a temporary folder; deleted rows, renamed tags and content types, and the dates of tokens are written by test fixtures or set by a fake clock.
 
@@ -254,3 +254,36 @@ A `sync_token` or sync `cursor` whose bound is below the modification sequence o
 - **GIVEN** the first page of a full sync with `limit=1` read, then an item of the user deleted and its tombstone purged
 - **WHEN** the user follows the `next_cursor` of that first page
 - **THEN** the answer is `410` with type `urn:hippo:problem:sync-expired`
+
+### Requirement: Every page carries the date of the last review
+Every page of a sync SHALL carry `last_review_at`, the date of the authenticated user's last review as read with the page, null before any review. The date MUST NOT advance the modification sequence nor count as an entry of the page. The date of another user MUST NOT be answered (RG-70, RG-71, RG-90, RG-97, ADR-0018, ADR-0035).
+
+#### Scenario: A sync before any review carries a null date
+- **GIVEN** a user who never completed a review
+- **WHEN** the user sends a full sync
+- **THEN** every page is answered with `last_review_at` null
+
+#### Scenario: Every page of a sync carries the date of the last review
+- **GIVEN** a user with three items and a review completed
+- **WHEN** the user sends a full sync with `limit=1` and follows `next_cursor` to the last page
+- **THEN** every page carries `last_review_at`, the date the completion answered
+
+#### Scenario: A completed review comes with an empty incremental page
+- **GIVEN** a full sync done, then a review completed and nothing else written
+- **WHEN** the user sends a sync with the token of the full sync
+- **THEN** the answer is one last page with every array empty and `last_review_at` the date the completion answered
+
+#### Scenario: A review completed between two pages shows on the next page
+- **GIVEN** a user with three items, a first review completed, and the first page of a full sync with `limit=1` read
+- **WHEN** a later review is completed, then the user follows `next_cursor`
+- **THEN** the first page carried the first date and the next page carries the later one
+
+#### Scenario: A sync carries the date of its own user
+- **GIVEN** another user who completed a review, and the user who never did
+- **WHEN** the user sends a full sync, then a sync with a token the other user's sync returned
+- **THEN** both answers carry `last_review_at` null
+
+#### Scenario: A database put back answers its own review date
+- **GIVEN** a review completed, a copy of the database made with the service stopped, then a later review completed on the database, then the copy put back in its place
+- **WHEN** the service starts on it and the user sends a full sync
+- **THEN** every page carries the date of the first review

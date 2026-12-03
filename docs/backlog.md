@@ -301,6 +301,8 @@ RG-79
 
 ### E4-06 — Revue · M
 
+✅ Terminé le 3 décembre 2026 par le change `morning-review` ([archive](../openspec/changes/archive/2026-12-03-morning-review/proposal.md)). RG-70 et RG-71 précisées avec Ghislain : la première revue montre tout, un élément réanalysé revient, terminer enregistre la date jusqu'à laquelle l'utilisateur a vu (`reviewed_until`, donnée par la revue). `last_review_at` sur chaque page de synchronisation ; dates d'analyse strictement croissantes par utilisateur ; migration `00011_review.sql`, contrat 0.5.0. Accepter, renommer et fusionner : E4-07 pour les catégories, E4-08 pour les types.
+
 RG-70 à RG-73
 - `GET /api/review` renvoie les éléments analysés depuis la dernière revue et les catégories et types `proposed`.
 - `POST /api/review/done` enregistre la date de revue.

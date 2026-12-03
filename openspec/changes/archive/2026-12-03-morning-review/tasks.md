@@ -41,5 +41,5 @@ Within each group: tests first, see them fail, then implement, then the group's 
 
 ## 7. Integration
 
-- [ ] 7.1 `make check` green; `code-reviewer` on the uncommitted diff, no 🛑 nor 🔴 left; `/opsx:verify`.
-- [ ] 7.2 `/dod-check` passes (make check green, definition of done in `docs/dev/workflow.md`).
+- [x] 7.1 `make check` green; `code-reviewer` on the uncommitted diff, no 🛑 nor 🔴 left; `/opsx:verify`.
+- [x] 7.2 `/dod-check` passes (make check green, definition of done in `docs/dev/workflow.md`).
