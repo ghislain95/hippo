@@ -75,6 +75,21 @@ linters:
               desc: editing sits below the transport and never sees the generated API code
             - pkg: github.com/ghislain95/hippo/backend/internal/assetfs
               desc: editing declares the AssetRemover it needs; httpapi wires *assetfs.Dir
+        review-knows-no-http:
+          # The review reads what the AI filed and records the date seen, without knowing HTTP,
+          # the image files or the AI: no path from a review to the AI exists (RG-12,
+          # morning-review design D5).
+          files:
+            - "**/internal/review/**"
+          deny:
+            - pkg: net/http
+              desc: a domain knows nothing of HTTP; httpapi translates its errors
+            - pkg: github.com/ghislain95/hippo/backend/internal/httpapi
+              desc: the review sits below the transport and never sees the generated API code
+            - pkg: github.com/ghislain95/hippo/backend/internal/assetfs
+              desc: the review shows no image file
+            - pkg: github.com/ghislain95/hippo/backend/internal/analysis
+              desc: a review has no path to the AI (RG-12)
         capture-knows-no-file-store:
           files:
             - "**/internal/capture/**"

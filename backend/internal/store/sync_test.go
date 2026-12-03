@@ -85,6 +85,28 @@ func (e *listEnv) follow(t *testing.T, userID string, w store.SyncWindow) []entr
 
 func idOf(id int64) string { return strconv.FormatInt(id, 10) }
 
+func TestDisplayColor(t *testing.T) {
+	for _, c := range []struct {
+		name        string
+		color, root *string
+		want        string
+	}{
+		{"its own colour", ptr("#3A7D44"), nil, "#3A7D44"},
+		{"its own colour before its root's", ptr("#3A7D44"), ptr("#B5485D"), "#3A7D44"},
+		{"its root's colour without its own", nil, ptr("#B5485D"), "#B5485D"},
+		{"the default without either", nil, nil, "#3A5BC7"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			if got := (store.SyncCategory{Color: c.color, RootColor: c.root}).DisplayColor(); got != c.want {
+				t.Errorf("DisplayColor = %q, want %q", got, c.want)
+			}
+		})
+	}
+	if store.DefaultCategoryColor != "#3A5BC7" {
+		t.Errorf("DefaultCategoryColor = %q, want #3A5BC7", store.DefaultCategoryColor)
+	}
+}
+
 func TestSyncState(t *testing.T) {
 	t.Run("answers the epoch and the current value of the sequence", func(t *testing.T) {
 		e := newListEnv(t)
@@ -95,6 +117,45 @@ func TestSyncState(t *testing.T) {
 		}
 		if want := store.SequenceForTest(t, e.st); state.Sequence != want || want == 0 {
 			t.Errorf("Sequence = %d, want %d", state.Sequence, want)
+		}
+	})
+}
+
+func TestReadSyncLastReview(t *testing.T) {
+	t.Run("the page carries the review date of its user, which is no entry", func(t *testing.T) {
+		e := newListEnv(t)
+		e.item(t, e.owner, "")
+		w := store.SyncWindow{Full: true, Limit: 100}
+		before := e.readSync(t, e.owner, w)
+		if before.LastReviewAt != nil {
+			t.Errorf("LastReviewAt = %v before any review, want none", before.LastReviewAt)
+		}
+		updateReview(t, e.st, e.other, always(dec3(18, 0, 0, 0)))
+		if page := e.readSync(t, e.owner, w); page.LastReviewAt != nil {
+			t.Errorf("LastReviewAt = %v, another user's date", page.LastReviewAt)
+		}
+		updateReview(t, e.st, e.owner, always(dec3(9, 0, 0, 7)))
+		after := e.readSync(t, e.owner, w)
+		if after.LastReviewAt == nil || !after.LastReviewAt.Equal(dec3(9, 0, 0, 7)) {
+			t.Errorf("LastReviewAt = %v, want 09:00:00.007", after.LastReviewAt)
+		}
+		if after.Bound != before.Bound || !slices.Equal(entries(after), entries(before)) {
+			t.Errorf("bound %d → %d, %d entries → %d; want both unchanged", before.Bound, after.Bound, len(entries(before)), len(entries(after)))
+		}
+		if page := e.readSync(t, e.owner, store.SyncWindow{From: before.Bound, Limit: 100}); len(entries(page)) != 0 || page.LastReviewAt == nil {
+			t.Errorf("the incremental page has %v, date %v; want no entry and the date", entries(page), page.LastReviewAt)
+		}
+	})
+
+	t.Run("the date comes from the page's snapshot", func(t *testing.T) {
+		e := newListEnv(t)
+		updateReview(t, e.st, e.owner, always(dec3(9, 0, 0, 0)))
+		read, done := store.HoldSyncForTest(t, e.st, e.owner, store.SyncWindow{Full: true, Limit: 100})
+		defer done()
+		read()
+		updateReview(t, e.st, e.owner, always(dec3(10, 0, 0, 0)))
+		if page := read(); page.LastReviewAt == nil || !page.LastReviewAt.Equal(dec3(9, 0, 0, 0)) {
+			t.Errorf("LastReviewAt of the held read = %v, want 09:00", page.LastReviewAt)
 		}
 	})
 }

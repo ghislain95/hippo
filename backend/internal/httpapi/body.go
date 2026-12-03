@@ -34,6 +34,8 @@ func strictBody(pattern string) (any, bool) {
 		return &ItemPatch{}, true
 	case updateReadingProgressPattern:
 		return &ReadingProgress{}, true
+	case completeReviewPattern:
+		return &ReviewDoneRequest{}, true
 	default:
 		return nil, false
 	}
@@ -49,6 +51,9 @@ func nonNullMembers(pattern string) []string {
 		return []string{"content_type", "tags", "is_pinned", "is_private"}
 	case updateReadingProgressPattern:
 		return []string{"read_progress", "read_status"}
+	case completeReviewPattern:
+		// A null date decodes to the zero date without error.
+		return []string{"reviewed_until"}
 	default:
 		return nil
 	}
@@ -175,6 +180,8 @@ const (
 	updateItemPattern = "PATCH /api/items/{item_id}"
 	// updateReadingProgressPattern is PUT /progress (edit-and-delete, E4-04).
 	updateReadingProgressPattern = "PUT /api/items/{item_id}/progress"
+	// completeReviewPattern is POST /done (morning-review, E4-06).
+	completeReviewPattern = "POST /api/review/done"
 	// analyzeItemPattern waits for a direct call to the AI service: up to a few minutes.
 	analyzeItemPattern = "POST /api/items/{item_id}/analyze"
 )

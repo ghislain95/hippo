@@ -38,7 +38,7 @@ CREATE TABLE settings (
 ) STRICT;
 CREATE INDEX items_user_analyzed ON items (user_id, analyzed_at, id) WHERE analyzed_at IS NOT NULL;
 ```
-Not synced: no `change_seq`, no `updated_at`; it advances no sequence. The partial index serves the review (`analyzed_at > ?`, an empty text before any review) and the latest analysis (D3). It does not exclude tombstones, which D3 counts. Both plans are asserted by a store test with `EXPLAIN QUERY PLAN` on the pinned driver (modernc.org/sqlite v1.63.0); the plans were only seen with the `sqlite3` 3.54.0 shell so far, so « unverified » on the driver until that test. A missing key means « no review yet ».
+Not synced: no `change_seq`, no `updated_at`; it advances no sequence. The partial index serves the review (`analyzed_at > ?`, an empty text before any review) and the latest analysis (D3). It does not exclude tombstones, which D3 counts. Both plans are asserted by a store test with `EXPLAIN QUERY PLAN` on the pinned driver (modernc.org/sqlite v1.63.0): a covering search for the latest analysis, a search on `(user_id=? AND analyzed_at>?)` for the review, neither with a scan nor a sort. A missing key means « no review yet ». No test checked the numbering of the migrations: the migration test of this change adds one.
 
 *Alternative:* a column on `users`: simpler today, but `settings` is the documented model and the next settings would each need a migration.
 
@@ -50,9 +50,9 @@ Stored under key `last_review_at` in `TimeLayout`, read by one store helper insi
 func (s *Store) UpdateLastReview(ctx context.Context, userID string,
 	next func(current *time.Time, now time.Time) time.Time) (time.Time, error)
 ```
-One `BEGIN IMMEDIATE` transaction: read, `next`, write when the result differs, answer the stored date. `now` is the store's clock read inside the transaction, as `UpdateReading` does. Two completions are thus serialised (T3). The rule is `review.NextReviewDate(current, now, until)`, a pure function: `until` in UTC, truncated to the millisecond, then `min(until, now)`, `now` truncated alike, then the later of that and `current`. Formatting comes last, so no out-of-range year is ever compared or stored as text.
+One `BEGIN IMMEDIATE` transaction: read, `next`, write when the result differs, answer the stored date, as read back from its stored form (a date that form cannot read back is an error and nothing is written: a second guard behind `Complete`). `now` is the store's clock read inside the transaction, as `UpdateReading` does. Two completions are thus serialised (T3). The rule is `review.NextReviewDate(current, now, until)`, a pure function: `until` in UTC, truncated to the millisecond, then `min(until, now)`, `now` truncated alike, then the later of that and `current`. Formatting comes last, so no out-of-range year is ever compared or stored as text.
 
-`review.Service.Complete` refuses first (`*review.ValidationError`, → `400 about:blank`): the zero date (which is also what `{}` decodes to), and a year outside 1 to 9999 **after** conversion to UTC. Without it, `0000-01-01T00:00:00+23:59` is stored as `-0001-…`, which `parseTime` cannot read back: every review and every sync would answer `500`. `completeReview` enters `strictBody` and `nonNullMembers` (null decodes to the zero date without error).
+`review.Service.Complete` refuses first (`*review.ValidationError`, → `400 about:blank`): the zero date once truncated to the millisecond (which is also what `{}` decodes to), and a year outside 1 to 9999 **after** conversion to UTC. Without it, `0000-01-01T00:00:00+23:59` is stored as `-0001-…`, which `parseTime` cannot read back: every review and every sync would answer `500`. `completeReview` enters `strictBody` and `nonNullMembers` (null decodes to the zero date without error).
 
 *Alternative:* `400` for a date after the server's clock: a clock set back between the read and the completion would refuse a legitimate value.
 
@@ -80,8 +80,8 @@ func (s *Store) ReadReview(ctx context.Context, userID string) (ReviewData, erro
 ```
 One read-only transaction (deferred `begin`: modernc.org/sqlite v1.63.0 `tx.go:27`), so items, proposals, counts and the review date are one snapshot (M6). `review.Service.Read` computes `reviewed_until` from it.
 
-- Items: the columns of `itemColumns` with `NULL` in place of `user_note`, `annotations` and `fiche_json`, so that `scanItem` and `itemSummaryFromStore` are reused and no fiche is loaded (T5). Tags by `bulkTags` per `bulkChunk` (100 ids), split out of `loadAssetsAndTags`; assets are not read.
-- No `LIMIT`: at most 200 items a night (RG-32), some hundreds of bytes each; a month without review is of the order of 6,000 items and a few MB. Measured at 2,000 items by a task and recorded here; the V1 review is complete by decision (Q1 to Q6).
+- Items: the columns of `itemColumns` with `NULL` in place of `user_note`, `annotations` and `fiche_json` (a constant of its own, a test keeps the two in step: a query built at start-up is what gosec refuses as a concatenation), so that `scanItem` and `itemSummaryFromStore` are reused and no fiche is loaded (T5). Tags by `bulkTags` per `bulkChunk` (100 ids), split out of `loadAssetsAndTags`; assets are not read.
+- No `LIMIT`: at most 200 items a night (RG-32), some hundreds of bytes each; a month without review is of the order of 6,000 items and a few MB. Measured at 2,000 items (`BenchmarkReview` in `httpapi`, fiches of about 6 KB, notes, five tags; Apple M4 Max, Go 1.27.3, 3 December 2026, machine under load, so an upper bound): 83 ms per request, a response of 1.0 MB (508 bytes an item), a peak heap of 13 MB over the idle state, 22 MB allocated per request. The NAS is slower and was not measured. The V1 review is complete by decision (Q1 to Q6).
 - Proposals: ids of live `proposed` rows `ORDER BY id`, then `syncCategories` (filtered by `user_id`) and `syncContentTypes` (shared, ADR-0022, the user's counts): a proposal reads exactly as in the sync.
 
 ### D5. `internal/review`, not `library`

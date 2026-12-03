@@ -388,7 +388,8 @@ type Provenance struct {
 // nothing (RG-61). The item gets status analyzed, the model, prompt and envelope versions of
 // its batch row (RG-64), and its failure counters reset. When it already had a fiche, its
 // reading position goes back to 0, its read status, pin, annotations and capture note
-// untouched (RG-61, RG-62).
+// untouched (RG-61, RG-62). Its analyzed_at is later than every one of the user and than their
+// review date (nextAnalysisDate); updated_at stays the store's clock.
 func (s *Store) WriteAnalysis(ctx context.Context, userID, batchID, itemID string, a Analysis) (AnalysisWrite, error) {
 	return s.writeAnalysisTx(ctx, userID, itemID, batchTarget(batchID), nil, a)
 }
@@ -453,7 +454,8 @@ func (s *Store) writeAnalysis(ctx context.Context, tx *sql.Tx, userID, itemID st
 		return AnalysisWrite{Settlement: settled, Reason: reason}, err
 	}
 
-	date := s.now().UTC().Format(TimeLayout)
+	now := s.now().UTC()
+	date := now.Format(TimeLayout)
 	typeID, categoryID := item.typeID, item.categoryID
 	if !slices.Contains(item.userEdited, editedContentType) {
 		if chosenType == 0 {
@@ -486,6 +488,10 @@ func (s *Store) writeAnalysis(ctx context.Context, tx *sql.Tx, userID, itemID st
 		}
 	}
 
+	analyzedAt, err := nextAnalysisDate(ctx, tx, userID, now)
+	if err != nil {
+		return AnalysisWrite{}, err
+	}
 	seq, err := nextChangeSeq(ctx, tx)
 	if err != nil {
 		return AnalysisWrite{}, err
@@ -500,7 +506,7 @@ func (s *Store) writeAnalysis(ctx context.Context, tx *sql.Tx, userID, itemID st
 		   change_seq = ?`+targetWhere,
 		append([]any{
 			target.clearArg(), typeID, categoryID, a.Title, string(a.FicheJSON), a.SearchText, a.Language, a.Freshness,
-			boolInt(a.ContentOK), a.ContentIssue, p.Model, p.PromptVersion, p.EnvelopeVersion, a.SchemaVersion, date, date, seq,
+			boolInt(a.ContentOK), a.ContentIssue, p.Model, p.PromptVersion, p.EnvelopeVersion, a.SchemaVersion, analyzedAt, date, seq,
 		}, target.whereArgs(userID, itemID)...)...)
 	if err != nil {
 		return AnalysisWrite{}, fmt.Errorf("write item: %w", err)
@@ -514,6 +520,44 @@ func (s *Store) writeAnalysis(ctx context.Context, tx *sql.Tx, userID, itemID st
 		return AnalysisWrite{}, fmt.Errorf("write item: %d rows written, want 1", n)
 	}
 	return AnalysisWrite{Settlement: SettledAnalyzed}, nil
+}
+
+// latestAnalysisQuery reads the latest analysis date of a user, tombstones included, from the
+// index items_user_analyzed.
+const latestAnalysisQuery = `SELECT analyzed_at FROM items WHERE user_id = ? AND analyzed_at IS NOT NULL
+	ORDER BY analyzed_at DESC LIMIT 1`
+
+// nextAnalysisDate is the analysis date, in TimeLayout, of a valid response of userID written in
+// tx at now: now, unless it is not later than every analysis date of the user, the item's
+// previous one and the tombstones' included, and than their review date; then a millisecond
+// after the latest of them (morning-review design D3). The analysis dates of a user thus follow
+// the commit order, even within a millisecond or when the clock goes back: a comparison of dates
+// misses no item (RG-70, RG-71).
+func nextAnalysisDate(ctx context.Context, tx *sql.Tx, userID string, now time.Time) (string, error) {
+	date := now.UTC().Truncate(time.Millisecond)
+	reviewed, err := lastReviewAt(ctx, tx, userID)
+	if err != nil {
+		return "", err
+	}
+	if reviewed != nil && !date.After(*reviewed) {
+		date = reviewed.Add(time.Millisecond)
+	}
+	var raw string
+	err = tx.QueryRowContext(ctx, latestAnalysisQuery, userID).Scan(&raw)
+	switch {
+	case errors.Is(err, sql.ErrNoRows):
+		return date.Format(TimeLayout), nil
+	case err != nil:
+		return "", fmt.Errorf("read latest analysis: %w", err)
+	}
+	latest, err := parseTime(raw)
+	if err != nil {
+		return "", fmt.Errorf("read latest analysis: %w", err)
+	}
+	if !date.After(latest) {
+		date = latest.Add(time.Millisecond)
+	}
+	return date.Format(TimeLayout), nil
 }
 
 // checkType runs the type and template steps of the validation (design D6 steps 1 and 2). It

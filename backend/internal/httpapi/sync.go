@@ -58,6 +58,8 @@ func syncPageOf(res library.SyncResult) (SyncPage, error) {
 		Items: make([]Item, 0, len(res.Items)), Categories: make([]Category, 0, len(res.Categories)),
 		ContentTypes: make([]ContentType, 0, len(res.ContentTypes)), Tags: make([]Tag, 0, len(res.Tags)),
 		NextCursor: nullableOf(res.NextCursor), SyncToken: nullableOf(res.Token),
+		// Set explicitly: a Nullable left unset marshals the zero value, the year 1, not null.
+		LastReviewAt: nullableOf(res.LastReviewAt),
 	}
 	page.Deleted.Items, page.Deleted.Categories = []ItemTombstone{}, []IdTombstone{}
 	page.Deleted.ContentTypes, page.Deleted.Tags = []KeyTombstone{}, []IdTombstone{}
@@ -69,17 +71,10 @@ func syncPageOf(res library.SyncResult) (SyncPage, error) {
 		page.Items = append(page.Items, mapped)
 	}
 	for _, c := range res.Categories {
-		page.Categories = append(page.Categories, Category{
-			Id: c.ID, Name: c.Name, Description: nullableOf(c.Description), ParentId: nullableOf(c.ParentID),
-			Status: ProposalStatus(c.Status), ProposalReason: nullableOf(c.ProposalReason), Color: nullableOf(c.Color),
-			DisplayColor: c.DisplayColor, ItemCount: c.ItemCount, CreatedAt: c.CreatedAt, UpdatedAt: c.UpdatedAt,
-		})
+		page.Categories = append(page.Categories, categoryFromStore(c))
 	}
 	for _, ct := range res.ContentTypes {
-		page.ContentTypes = append(page.ContentTypes, ContentType{
-			Key: ct.Key, Name: ct.Name, Status: ProposalStatus(ct.Status), HasTemplate: ct.HasTemplate,
-			ProposalReason: nullableOf(ct.ProposalReason), ItemCount: ct.ItemCount,
-		})
+		page.ContentTypes = append(page.ContentTypes, contentTypeFromStore(ct))
 	}
 	for _, tag := range res.Tags {
 		page.Tags = append(page.Tags, Tag{Id: tag.ID, Name: tag.Name, ItemCount: tag.ItemCount})
@@ -105,4 +100,23 @@ func syncPageOf(res library.SyncResult) (SyncPage, error) {
 		}
 	}
 	return page, nil
+}
+
+// categoryFromStore maps a category of the store, its counts and colours read with it, to the
+// Category of the contract.
+func categoryFromStore(c store.SyncCategory) Category {
+	return Category{
+		Id: c.ID, Name: c.Name, Description: nullableOf(c.Description), ParentId: nullableOf(c.ParentID),
+		Status: ProposalStatus(c.Status), ProposalReason: nullableOf(c.ProposalReason), Color: nullableOf(c.Color),
+		DisplayColor: c.DisplayColor(), ItemCount: c.ItemCount, CreatedAt: c.CreatedAt, UpdatedAt: c.UpdatedAt,
+	}
+}
+
+// contentTypeFromStore maps a content type of the store, its count read with it, to the
+// ContentType of the contract.
+func contentTypeFromStore(ct store.SyncContentType) ContentType {
+	return ContentType{
+		Key: ct.Key, Name: ct.Name, Status: ProposalStatus(ct.Status), HasTemplate: ct.HasTemplate,
+		ProposalReason: nullableOf(ct.ProposalReason), ItemCount: ct.ItemCount,
+	}
 }

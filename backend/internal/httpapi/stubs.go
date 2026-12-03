@@ -61,16 +61,6 @@ func (notImplemented) ExportArchive(context.Context, ExportArchiveRequestObject)
 	return nil, errNotImplemented
 }
 
-// GetReview is not implemented yet.
-func (notImplemented) GetReview(context.Context, GetReviewRequestObject) (GetReviewResponseObject, error) {
-	return nil, errNotImplemented
-}
-
-// CompleteReview is not implemented yet.
-func (notImplemented) CompleteReview(context.Context, CompleteReviewRequestObject) (CompleteReviewResponseObject, error) {
-	return nil, errNotImplemented
-}
-
 // GetStats is not implemented yet.
 func (notImplemented) GetStats(context.Context, GetStatsRequestObject) (GetStatsResponseObject, error) {
 	return nil, errNotImplemented

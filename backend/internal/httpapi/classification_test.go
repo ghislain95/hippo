@@ -49,8 +49,13 @@ func (f fixture) submit(t *testing.T, id string) string {
 // filed under the category Dev, and returns the id of that category.
 func (f fixture) analyse(t *testing.T, id, typeKey, fiche string, tags ...string) int64 {
 	t.Helper()
+	return f.applied(t, f.submit(t, id), id, typeKey, fiche, tags...)
+}
+
+// applied is analyse for an item already submitted in the batch batchID.
+func (f fixture) applied(t *testing.T, batchID, id, typeKey, fiche string, tags ...string) int64 {
+	t.Helper()
 	ctx := context.Background()
-	batchID := f.submit(t, id)
 	dev := f.categoryID(t, "Dev")
 	var head struct {
 		Template string `json:"template"`

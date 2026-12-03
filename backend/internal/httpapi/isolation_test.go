@@ -12,9 +12,9 @@ import (
 	"github.com/ghislain95/hippo/backend/internal/store/storetest"
 )
 
-// The isolation of the users across the three read routes of read-api (RG-90, design D7, D12,
-// D13, D16): GET /api/items, GET /api/items/{item_id} and GET /api/sync. The sweep over every
-// route of the API stays E4-12.
+// The isolation of the users (RG-90) across the three read routes of read-api (design D7, D12,
+// D13, D16), GET /api/items, GET /api/items/{item_id} and GET /api/sync, and across GET
+// /api/review (morning-review). The sweep over every route of the API stays E4-12.
 
 // reader is a user of the isolation tests and what they own.
 type reader struct {
@@ -28,8 +28,8 @@ type reader struct {
 }
 
 // readerOf seeds, for the owner of token, a public, a private, a deleted and a tagged item, all
-// titled with the word « commun » and marker, a category holding the tagged item, and a type
-// proposed for the public item.
+// titled with the word « commun » and marker, a proposed category holding the tagged item, and a
+// type proposed for the public item. The public, private and tagged items are to review.
 func (f fixture) readerOf(t *testing.T, token, userID, marker string) *reader {
 	t.Helper()
 	r := &reader{token: token, userID: userID, marker: marker}
@@ -44,8 +44,11 @@ func (f fixture) readerOf(t *testing.T, token, userID, marker string) *reader {
 	storetest.DeleteItem(t, f.dbPath, userID, r.deleted)
 	r.tagName = strings.ToLower(marker) + "-etiquette"
 	r.tagID = f.tag(t, userID, r.tagName, r.tagged)
-	r.categoryID = storetest.AddCategory(t, f.dbPath, userID, storetest.NewCategory{Name: marker + " rangement", Status: "active"})
+	r.categoryID = storetest.AddCategory(t, f.dbPath, userID, storetest.NewCategory{Name: marker + " rangement", Status: "proposed"})
 	storetest.SetItemCategory(t, f.dbPath, userID, r.tagged, &r.categoryID)
+	for _, id := range []string{r.public, r.private, r.tagged} {
+		storetest.SetAnalysisState(t, f.dbPath, userID, id, "analyzed", &analysedAt, 0)
+	}
 	r.typeKey, r.typeReason = strings.ToLower(marker)+"_type", "Raison du type "+strings.ToLower(marker)
 	storetest.AddProposedType(t, f.dbPath, userID, r.public, storetest.NewProposedType{Key: r.typeKey, Name: "Type " + marker, Reason: r.typeReason})
 	return r
@@ -88,6 +91,7 @@ func (f fixture) readBodies(t *testing.T, viewer, other *reader, start string) m
 		read("the other's item "+id, "/api/items/"+id, http.StatusNotFound)
 	}
 	read("an own item", "/api/items/"+viewer.public, http.StatusOK)
+	read("review", "/api/review", http.StatusOK)
 	for what, query := range map[string]string{
 		"full sync":                       "limit=100",
 		"incremental sync":                params("sync_token", start, "limit", "100"),
@@ -104,8 +108,8 @@ func (f fixture) readBodies(t *testing.T, viewer, other *reader, start string) m
 }
 
 // answered is raw without what the request itself chose: the instance of a problem, the path
-// the client sent; and without the content types of a sync page, shared by every user
-// (ADR-0022), the one accepted exception (design D12).
+// the client sent; and without the content types of a sync page and of a review, shared by every
+// user (ADR-0022), the one accepted exception (design D12).
 func answered(t *testing.T, raw []byte) string {
 	t.Helper()
 	var body map[string]any
@@ -114,6 +118,7 @@ func answered(t *testing.T, raw []byte) string {
 	}
 	delete(body, "instance")
 	delete(body, "content_types")
+	delete(body, "proposed_content_types")
 	if deleted, ok := body["deleted"].(map[string]any); ok {
 		delete(deleted, "content_types")
 	}
@@ -189,11 +194,15 @@ func TestReadRoutesIsolateUsers(t *testing.T) {
 			if !sharedReason {
 				t.Error("the type proposed for the other user is not synced with its reason and a count of 0")
 			}
-			list := bodies["list"]
-			for _, id := range []string{c.viewer.public, c.viewer.private, c.viewer.tagged} {
-				if !strings.Contains(string(list), id) {
-					t.Errorf("the list misses the user's own item %s", id)
+			for _, what := range []string{"list", "review"} {
+				for _, id := range []string{c.viewer.public, c.viewer.private, c.viewer.tagged} {
+					if !strings.Contains(string(bodies[what]), id) {
+						t.Errorf("the %s misses the user's own item %s", what, id)
+					}
 				}
+			}
+			if !strings.Contains(string(bodies["review"]), c.viewer.marker+" rangement") {
+				t.Errorf("the review misses the user's own proposed category: %s", bodies["review"])
 			}
 		})
 	}

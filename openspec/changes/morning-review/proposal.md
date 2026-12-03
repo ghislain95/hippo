@@ -35,7 +35,7 @@ Framing decided with Ghislain on 3 December 2026 (Q1 to Q6, all recommendations 
 - **Business rules written in `docs/metier.md`** (decided with Ghislain on 3 December 2026): RG-70 made precise (first review, reanalysis, private and deleted items); RG-71 made precise (the date recorded is the one up to which the items were seen; it never goes back, as a rule of the server's writes).
 - **AI cost**: none. No path of this change calls the AI.
 - **Private items**: no new path to the AI. The review is read by the user only.
-- **Persisted data**: migration `00011_review.sql` creates `settings` (key-value per user, already described by `docs/spec-v1.md`), holding `last_review_at`, and an index on the analysis dates of `items`. Nothing existing is rewritten; from this change on, `analyzed_at` may be ahead of the clock by the few milliseconds its strict order needs.
+- **Persisted data**: migration `00011_review.sql` creates `settings` (key-value per user, already described by `docs/spec-v1.md`), holding `last_review_at`, and an index on the analysis dates of `items`. Nothing existing is rewritten; from this change on, `analyzed_at` may be ahead of the clock: by a few milliseconds usually, by the size of the set-back when the clock goes back.
 - **Backups** (RG-98): `settings` is in the database, hence in the backups. Restoring one puts back its review date; the app replaces its value by the server's.
 - **API contract**: `getReview`, `completeReview` (request body, `400`) and `syncChanges`; schemas `Review` (`reviewed_until`), `ReviewDoneRequest` (new), `ReviewDone` (description), `SyncPage` (`last_review_at`, required). `info.version` 0.5.0. An app already deployed ignores the new member.
 - **Prompt or fiche schemas**: none.

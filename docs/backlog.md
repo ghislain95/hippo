@@ -406,6 +406,7 @@ RG-01 à RG-08
 
 RG-70 à RG-73
 - Liste des éléments analysés depuis la dernière revue ; propositions mises en évidence ; accepter, renommer ou fusionner en un geste ; corriger un élément.
+- Hérité d'E4-06 (change `morning-review`, 3 décembre 2026) : terminer la revue avec le `reviewed_until` répondu par `GET /api/review`, jamais l'heure du téléphone (un élément analysé entre la lecture et la fin serait marqué vu) ; puis synchroniser. La copie locale ne sert qu'à montrer le bloc « Revue de la nuit » : `last_review_at` de la dernière page, remplacée et non maximisée, comparée comme un instant, absente tolérée (serveur plus ancien). Une colonne `analyzed_ms` de la copie se déduit des lignes déjà présentes, sans resynchronisation complète. Montrer « Terminer » quand il ne reste que des propositions est un choix de cet écran.
 
 ### E5-07 — Explorer · S
 
@@ -423,6 +424,7 @@ RG-70 à RG-73
 RG-97 · ADR-0018
 - Cache local synchronisé ; lecture et recherche sans réseau ; écritures rejouées au retour du réseau.
 - Scindée avec Ghislain le 2 décembre 2026 : la copie locale, sa synchronisation, la lecture et la recherche hors ligne sont le change `offline-cache` ; les écritures hors ligne rejouées (capture, épingle, annotations, position de lecture) restent ouvertes et viennent avec les actions de la fiche (E5-04).
+- Hérité d'E4-06 (change `morning-review`, 3 décembre 2026) : terminer une revue hors ligne rejoue le `reviewed_until` d'un `GET /api/review` gardé, jamais une valeur calculée depuis la copie locale : remplie en plusieurs pages, elle peut manquer un élément analysé plus tôt qu'un autre qu'elle contient. Le rejeu est sans risque : une date plus ancienne ne change rien.
 
 ### E5-10 — Animations et retour haptique · C
 

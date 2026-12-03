@@ -46,6 +46,9 @@ var implementedOperations = map[string]bool{
 	// edit-and-delete (E4-04, E4-05)
 	"updateReadingProgress": true,
 	"deleteItem":            true,
+	// morning-review (E4-06)
+	"getReview":      true,
+	"completeReview": true,
 }
 
 type contractOperation struct {

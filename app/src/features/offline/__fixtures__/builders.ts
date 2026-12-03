@@ -168,6 +168,7 @@ function page(content: PageContent, nextCursor: string | null, token: string | n
     },
     next_cursor: nextCursor,
     sync_token: token,
+    last_review_at: null,
   };
 }
 
