@@ -68,11 +68,11 @@ Dans la transaction d'écriture (`store.WriteAnalysis`), avant toute écriture :
 
 7. **Type** (`unknown_type`). `type.key` : un type non supprimé de cette clé. `type.proposed` dont la clé existe déjà : l'élément est rangé sous ce type, qui n'est pas modifié (RG-56, RG-57). Sinon le type est créé `proposed`. Une clé portée seulement par un type supprimé est refusée en attendant la fusion des types (E4).
 8. **Template** (`template`). `fiche.template` vaut `type.key` pour un type existant choisi par sa clé qui a un template, `generic` sinon : type sans template, type proposé, ou type proposé dont la clé existe déjà (sa fiche générique est gardée, comme après une fusion, RG-57, RG-72).
-9. **Catégorie** (`unknown_category`). `category.id` est une catégorie non supprimée de l'utilisateur (RG-90).
+9. **Catégorie** (`unknown_category`). `category.id` est une catégorie non supprimée de l'utilisateur, ou une catégorie fusionnée dont les fusions finissent à une catégorie non supprimée : l'élément est alors rangé dans cette **cible finale**, sans tentative comptée (RG-74, change `manage-categories`). Une catégorie supprimée à la main, ou dont la dernière cible l'a été, est un rejet (RG-35). Chaque saut est filtré par utilisateur (RG-90).
 
 Puis, la réponse étant valide, une catégorie proposée est rangée en deux temps, qui ne rejettent jamais :
 
-10. **Correction du parent** (RG-55), d'abord. Parent absent, inconnu, supprimé ou d'un autre utilisateur : racine. Parent sous-catégorie : sa racine si elle n'est pas supprimée, sinon racine. La profondeur (RG-51) tient donc toujours.
+10. **Correction du parent** (RG-55), d'abord. Parent fusionné : remplacé par sa cible finale, à laquelle s'applique la suite (RG-74). Parent absent, inconnu, supprimé à la main (lui ou sa dernière cible) ou d'un autre utilisateur : racine. Parent sous-catégorie : sa racine si elle n'est pas supprimée, sinon racine. La profondeur (RG-51) tient donc toujours.
 11. **Rapprochement** (RG-54), ensuite. Une catégorie non supprimée de l'utilisateur, sous le parent corrigé, de même nom normalisé, est réutilisée telle quelle (RG-56). Nom normalisé : minuscules, accents retirés, espaces intérieurs réduits à un, bords rognés ; « Ménage » = « menage », « Java & Spring » ≠ « Java et Spring ». Sinon la catégorie est créée `proposed`, sans couleur propre (RG-59).
 
 Un champ corrigé à la main (`user_edited`) est validé comme les autres : une réponse invalide sur ce champ reste rejetée. Il ne crée simplement rien et garde sa valeur (RG-61).

@@ -16,31 +16,6 @@ var errNotImplemented = errors.New("operation not implemented yet")
 // in part (a request format, a field) returns errNotImplemented for the rest.
 type notImplemented struct{}
 
-// ListCategories is not implemented yet.
-func (notImplemented) ListCategories(context.Context, ListCategoriesRequestObject) (ListCategoriesResponseObject, error) {
-	return nil, errNotImplemented
-}
-
-// CreateCategory is not implemented yet.
-func (notImplemented) CreateCategory(context.Context, CreateCategoryRequestObject) (CreateCategoryResponseObject, error) {
-	return nil, errNotImplemented
-}
-
-// DeleteCategory is not implemented yet.
-func (notImplemented) DeleteCategory(context.Context, DeleteCategoryRequestObject) (DeleteCategoryResponseObject, error) {
-	return nil, errNotImplemented
-}
-
-// UpdateCategory is not implemented yet.
-func (notImplemented) UpdateCategory(context.Context, UpdateCategoryRequestObject) (UpdateCategoryResponseObject, error) {
-	return nil, errNotImplemented
-}
-
-// MergeCategory is not implemented yet.
-func (notImplemented) MergeCategory(context.Context, MergeCategoryRequestObject) (MergeCategoryResponseObject, error) {
-	return nil, errNotImplemented
-}
-
 // ListContentTypes is not implemented yet.
 func (notImplemented) ListContentTypes(context.Context, ListContentTypesRequestObject) (ListContentTypesResponseObject, error) {
 	return nil, errNotImplemented

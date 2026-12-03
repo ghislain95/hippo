@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"io"
+	"maps"
 	"net/http"
 	"slices"
 	"strings"
@@ -13,8 +14,9 @@ import (
 )
 
 // The isolation of the users (RG-90) across the three read routes of read-api (design D7, D12,
-// D13, D16), GET /api/items, GET /api/items/{item_id} and GET /api/sync, and across GET
-// /api/review (morning-review). The sweep over every route of the API stays E4-12.
+// D13, D16), GET /api/items, GET /api/items/{item_id} and GET /api/sync, across GET /api/review
+// (morning-review) and GET /api/categories (manage-categories). The sweep over every route of the
+// API stays E4-12.
 
 // reader is a user of the isolation tests and what they own.
 type reader struct {
@@ -92,6 +94,7 @@ func (f fixture) readBodies(t *testing.T, viewer, other *reader, start string) m
 	}
 	read("an own item", "/api/items/"+viewer.public, http.StatusOK)
 	read("review", "/api/review", http.StatusOK)
+	read("categories", "/api/categories", http.StatusOK)
 	for what, query := range map[string]string{
 		"full sync":                       "limit=100",
 		"incremental sync":                params("sync_token", start, "limit", "100"),
@@ -201,8 +204,10 @@ func TestReadRoutesIsolateUsers(t *testing.T) {
 					}
 				}
 			}
-			if !strings.Contains(string(bodies["review"]), c.viewer.marker+" rangement") {
-				t.Errorf("the review misses the user's own proposed category: %s", bodies["review"])
+			for _, what := range []string{"review", "categories"} {
+				if !strings.Contains(string(bodies[what]), c.viewer.marker+" rangement") {
+					t.Errorf("the %s misses the user's own proposed category: %s", what, bodies[what])
+				}
 			}
 		})
 	}
@@ -246,7 +251,7 @@ func TestReadRoutesLogNothing(t *testing.T) {
 
 // The isolation of the users across the three write routes of edit-and-delete (RG-90, design
 // D13): PATCH /api/items/{item_id}, PUT /api/items/{item_id}/progress and
-// DELETE /api/items/{item_id}.
+// DELETE /api/items/{item_id}; then across the four writes of a category (manage-categories).
 
 // writeRequests are the writes sent on another user's item; each must answer 404.
 var writeRequests = []struct{ method, suffix, body string }{
@@ -313,6 +318,60 @@ func TestWriteRoutesIsolateUsers(t *testing.T) {
 				}
 			}
 			capturedItem(t, f.get(t, "/api/items/"+c.other.public, c.other.token), http.StatusOK)
+		})
+	}
+}
+
+// TestCategoryWritesIsolateUsers sends, as each user, the four writes of a category on the other's
+// category, and on an own one with the other's as parent or target: nothing of either changes, and
+// no answer holds anything of the other.
+func TestCategoryWritesIsolateUsers(t *testing.T) {
+	f := newFixture(t)
+	owner := f.readerOf(t, testToken, f.userID, "Pomme")
+	other := f.readerOf(t, otherToken, f.otherID, "Poire")
+
+	for _, c := range []struct{ viewer, other *reader }{{owner, other}, {other, owner}} {
+		t.Run("as "+c.viewer.marker, func(t *testing.T) {
+			rows, items := storetest.CategoryRows(t, f.dbPath), f.stateOf(t, c.other)
+			theirs, own := c.other.categoryID, c.viewer.categoryID
+			target := members{"target_id": theirs}.json(t)
+			for _, r := range []struct {
+				what, method, path, body string
+				status                   int
+				problemType              string
+			}{
+				{"edit theirs", http.MethodPatch, categoryPath(theirs), `{"name": "Intruse", "status": "active"}`, http.StatusNotFound, blankType},
+				{"delete theirs", http.MethodDelete, categoryPath(theirs), "", http.StatusNotFound, blankType},
+				{"merge theirs into an own one", http.MethodPost, categoryPath(theirs) + "/merge", members{"target_id": own}.json(t), http.StatusNotFound, blankType},
+				{"merge theirs into itself", http.MethodPost, categoryPath(theirs) + "/merge", target, http.StatusNotFound, blankType},
+				{"merge an own one into theirs", http.MethodPost, categoryPath(own) + "/merge", target, http.StatusBadRequest, problemUnknownCategory},
+				{"create under theirs", http.MethodPost, "/api/categories", members{"name": "Intruse", "parent_id": theirs}.json(t), http.StatusBadRequest, problemUnknownCategory},
+				{"move an own one under theirs", http.MethodPatch, categoryPath(own), members{"parent_id": theirs}.json(t), http.StatusBadRequest, problemUnknownCategory},
+			} {
+				contentType := ""
+				if r.body != "" {
+					contentType = "application/json"
+				}
+				resp := f.do(t, r.method, r.path, c.viewer.token, contentType, r.body)
+				raw, err := io.ReadAll(resp.Body)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if resp.StatusCode != r.status || !strings.Contains(string(raw), r.problemType) {
+					t.Errorf("%s: status %d, %s; want %d %s", r.what, resp.StatusCode, raw, r.status, r.problemType)
+				}
+				if strings.Contains(string(raw), c.other.marker) {
+					t.Errorf("%s answers something of the other user: %s", r.what, raw)
+				}
+			}
+			if after := storetest.CategoryRows(t, f.dbPath); !slices.Equal(after, rows) {
+				t.Errorf("the categories changed:\nbefore %v\nafter  %v", rows, after)
+			}
+			if after := f.stateOf(t, c.other); !maps.Equal(after, items) {
+				t.Errorf("the other's items changed: %v → %v", items, after)
+			}
+			// The owner of the category still manages it.
+			wantCategory(t, f.patchCategory(t, c.other.token, theirs, `{"color": "#AA0000"}`), http.StatusOK)
 		})
 	}
 }

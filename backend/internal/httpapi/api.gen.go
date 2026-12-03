@@ -514,7 +514,7 @@ type Category struct {
 	// ParentId Root category when null (two levels at most, RG-51).
 	ParentId nullable.Nullable[int64] `json:"parent_id"`
 
-	// ProposalReason Why the AI proposed it.
+	// ProposalReason Why the AI proposed it; kept once accepted.
 	ProposalReason nullable.Nullable[string] `json:"proposal_reason"`
 
 	// Status `proposed` by the AI and not yet accepted, or `active` (RG-53, RG-57).
@@ -524,10 +524,17 @@ type Category struct {
 
 // CategoryCreate defines model for CategoryCreate.
 type CategoryCreate struct {
-	Color       nullable.Nullable[string] `json:"color,omitempty"`
+	// Color Stored in upper case; null inherits from the root (RG-59).
+	Color nullable.Nullable[string] `json:"color,omitempty"`
+
+	// Description 200 characters at most after trimming (RG-09); blank or null, none. Given to the AI (RG-52).
 	Description nullable.Nullable[string] `json:"description,omitempty"`
-	Name        string                    `json:"name"`
-	ParentId    nullable.Nullable[int64]  `json:"parent_id,omitempty"`
+
+	// Name 1 to 50 characters after trimming (RG-09), on one line, with at least one visible one (RG-74).
+	Name string `json:"name"`
+
+	// ParentId A live root category of the user, active or proposed; null or absent creates a root.
+	ParentId nullable.Nullable[int64] `json:"parent_id,omitempty"`
 }
 
 // CategoryList defines model for CategoryList.
@@ -537,16 +544,22 @@ type CategoryList struct {
 
 // CategoryMerge defines model for CategoryMerge.
 type CategoryMerge struct {
+	// TargetId The live category of the user, active or proposed, to merge into.
 	TargetId int64 `json:"target_id"`
 }
 
 // CategoryPatch defines model for CategoryPatch.
 type CategoryPatch struct {
-	Color       nullable.Nullable[string] `json:"color,omitempty"`
-	Description nullable.Nullable[string] `json:"description,omitempty"`
-	Name        *string                   `json:"name,omitempty"`
+	// Color Stored in upper case; null inherits from the root (RG-59).
+	Color nullable.Nullable[string] `json:"color,omitempty"`
 
-	// ParentId New parent; null makes it a root category.
+	// Description 200 characters at most after trimming (RG-09); blank or null clears it. Given to the AI (RG-52).
+	Description nullable.Nullable[string] `json:"description,omitempty"`
+
+	// Name 1 to 50 characters after trimming (RG-09), on one line, with at least one visible one (RG-74).
+	Name *string `json:"name,omitempty"`
+
+	// ParentId New parent, a live root category of the user, active or proposed; null makes it a root category.
 	ParentId nullable.Nullable[int64] `json:"parent_id,omitempty"`
 
 	// Status `active` accepts a proposed category.
@@ -2788,6 +2801,22 @@ type DeleteCategory204Response struct {
 func (response DeleteCategory204Response) VisitDeleteCategoryResponse(w http.ResponseWriter) error {
 	w.WriteHeader(204)
 	return nil
+}
+
+type DeleteCategory400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteCategory400ApplicationProblemPlusJSONResponse) VisitDeleteCategoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
 }
 
 type DeleteCategory401ApplicationProblemPlusJSONResponse struct {

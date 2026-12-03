@@ -12,6 +12,7 @@ import (
 
 	"github.com/ghislain95/hippo/backend/internal/assetfs"
 	"github.com/ghislain95/hippo/backend/internal/capture"
+	"github.com/ghislain95/hippo/backend/internal/classification"
 	"github.com/ghislain95/hippo/backend/internal/editing"
 	"github.com/ghislain95/hippo/backend/internal/library"
 	"github.com/ghislain95/hippo/backend/internal/review"
@@ -70,15 +71,26 @@ type Reviews interface {
 	Complete(ctx context.Context, userID string, until time.Time) (time.Time, error)
 }
 
+// Categories manages the categories of a user (internal/classification, *classification.Service):
+// the handlers map its rows and refusals, no rule lives here (manage-categories design D3).
+type Categories interface {
+	List(ctx context.Context, userID string) ([]store.SyncCategory, error)
+	Create(ctx context.Context, userID string, c classification.Creation) (store.SyncCategory, error)
+	Edit(ctx context.Context, userID string, id int64, e classification.Edit) (store.SyncCategory, error)
+	Delete(ctx context.Context, userID string, id int64) error
+	Merge(ctx context.Context, userID string, id, targetID int64) (store.SyncCategory, error)
+}
+
 // Options are the dependencies of the HTTP server.
 type Options struct {
-	Store   Pinger
-	Auth    Authenticator
-	Capture Capturer
-	Assets  AssetStore
-	Items   ItemEditor
-	Library Library
-	Reviews Reviews
+	Store      Pinger
+	Auth       Authenticator
+	Capture    Capturer
+	Assets     AssetStore
+	Items      ItemEditor
+	Library    Library
+	Reviews    Reviews
+	Categories Categories
 	// Analyses is nil when no analysis is wired: analyze answers 503 analysis-unavailable.
 	Analyses   Analyses
 	AssetFiles *assetfs.Dir // the image files: uploads are written there, assets read from there
@@ -91,7 +103,8 @@ type Options struct {
 func NewServer(opts Options) http.Handler {
 	handlers := &handlers{
 		store: opts.Store, capture: opts.Capture, assets: opts.Assets, items: opts.Items, library: opts.Library,
-		reviews: opts.Reviews, analyses: opts.Analyses, assetFiles: opts.AssetFiles, logger: opts.Logger, version: opts.Version,
+		reviews: opts.Reviews, categories: opts.Categories, analyses: opts.Analyses, assetFiles: opts.AssetFiles,
+		logger: opts.Logger, version: opts.Version,
 	}
 	strict := NewStrictHandlerWithOptions(handlers, nil, StrictHTTPServerOptions{
 		// A body the generated decoder cannot read: 413 over the JSON limit, 400 otherwise.
@@ -139,6 +152,7 @@ type handlers struct {
 	items      ItemEditor
 	library    Library
 	reviews    Reviews
+	categories Categories
 	analyses   Analyses
 	assetFiles *assetfs.Dir
 	logger     *slog.Logger

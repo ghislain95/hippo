@@ -25,7 +25,7 @@ See proposal.md for the why, the decisions Q1, Q7 to Q10 and the adversarial pas
 
 ## Packages touched
 
-`internal/classification` (new), `internal/store` (`category_edit.go`, `category_merge.go` new; `categories.go`, `results.go`, `delete.go`, `sync.go`), `internal/store/storetest`, `internal/httpapi` (`categories.go` new; `body.go`, `problem.go`, `stubs.go`, `server.go`), `cmd/hippo`, `backend/.golangci.yml`. App: `src/api/schema.gen.ts` (generated). Conventions: conventions-backend « Dépendances entre couches », « Contrat d'API », « Stockage SQLite », « Migrations », « Logs ».
+`internal/classification` (new), `internal/store` (`category_edit.go`, `category_merge.go` new; `categories.go`, `results.go`, `delete.go`, `review.go`, and `sync.go`, whose count of items reads the index of the category), `internal/store/storetest`, `internal/httpapi` (`categories.go` new; `body.go`, `problem.go`, `stubs.go`, `server.go`), `cmd/hippo`, `backend/.golangci.yml`. App: `src/api/schema.gen.ts` (generated). Conventions: conventions-backend « Dépendances entre couches », « Contrat d'API », « Stockage SQLite », « Migrations », « Logs ».
 
 ## Decisions
 
@@ -34,7 +34,7 @@ See proposal.md for the why, the decisions Q1, Q7 to Q10 and the adversarial pas
 ALTER TABLE categories ADD COLUMN merged_into_id INTEGER REFERENCES categories (id)
     CHECK (merged_into_id IS NULL OR (deleted_at IS NOT NULL AND merged_into_id <> id));
 ```
-Null for every existing row; it advances no sequence. A column added with `REFERENCES` must default to NULL, and its `CHECK` is tested against existing rows (<https://sqlite.org/lang_altertable.html>); the statement ran on SQLite 3.54.1, **unverified** on modernc.org/sqlite v1.63.0 until task 2.1. `ALTER TABLE` adds no composite foreign key: the same user is the store's to keep (D6), as for `items.category_id`.
+Null for every existing row; it advances no sequence. A column added with `REFERENCES` must default to NULL, and its `CHECK` is tested against existing rows (<https://sqlite.org/lang_altertable.html>); modernc.org/sqlite v1.63.0, the pinned driver, accepts the statement and enforces it (`migrations_categories_test.go`). `ALTER TABLE` adds no composite foreign key: the same user is the store's to keep (D6), as for `items.category_id`.
 
 *Alternatives:* rebuilding `categories` for a composite key: it is referenced by `items`, for a guard the store needs anyway. A table of redirections: one more table to purge in step with the tombstones.
 
@@ -49,16 +49,16 @@ Null for every existing row; it advances no sequence. A column added with `REFER
 - name: `strings.TrimSpace`, then 1 to 50 runes, no `unicode.IsControl` rune nor U+2028 or U+2029, at least one letter, number, punctuation or symbol (a zero-width space or a lone accent is blank), and a non-empty `naming.CategoryKey`;
 - description: trimmed, 200 runes, blank clears; no control character but line feed, carriage return and tab, nor U+2028 or U+2029 (the référentiel writes one line per category);
 - colour: `^#[0-9A-Fa-f]{6}$`, upper-cased;
-- an edit without member, a `status` other than `active` (the decoder checks no `enum`), a `target_id` below 1 (a missing one decodes to 0).
+- an edit without member, a `status` other than `active` (the decoder checks no `enum`), a `target_id` below 1 (a missing one decodes to 0): `checkMergeTarget`.
 
-The normalised name comes from `naming.CategoryKey`, computed by the store as for proposals. Depguard `classification-knows-no-http`: no `net/http`, `internal/httpapi`, `internal/assetfs`, `internal/analysis`; and `internal/analysis` may not import `internal/classification` (RG-56, ADR-0009: the pipeline is offered no such operation; its store interface stays unchanged).
+The normalised name comes from `naming.CategoryKey`, computed by the store as for proposals. Depguard `classification-knows-no-http`: no `net/http`, `internal/httpapi`, `internal/assetfs`, `internal/analysis`; and `analysis-manages-no-category`: `internal/analysis` may not import `internal/classification` (RG-56, ADR-0009: the pipeline is offered no such operation; its store interface stays unchanged).
 
 ```go
 // store
 func (s *Store) ListCategories(ctx context.Context, userID string) ([]SyncCategory, error)
 func (s *Store) CreateCategory(ctx context.Context, userID string, c NewCategory) (SyncCategory, error)
 func (s *Store) UpdateCategory(ctx context.Context, userID string, id int64, edit CategoryEdit) (SyncCategory, error)
-func (s *Store) DeleteCategory(ctx context.Context, userID string, id int64) error
+func (s *Store) DeleteCategory(ctx context.Context, userID string, id int64) (deleted bool, err error)
 func (s *Store) MergeCategory(ctx context.Context, userID string, id, targetID int64) (CategoryMerge, error)
 
 type NewCategory struct{ Name string; ParentID *int64; Description, Color *string }
@@ -105,7 +105,14 @@ Tombstones last, because pages follow the sequence: with the tombstone of the so
 
 `DELETE` writes the tombstone after its emptiness check: no live item (index `items_user_category`), no live subcategory.
 
-**Size (T9).** Two statements an item (`nextChangeSeq`, `UPDATE`), prepared once, hold the write lock for the whole merge; another writer waits 5 s (`busy_timeout`), then fails. A benchmark merges 5,000 items (25 full nights, RG-32, in one category). Threshold: **1 s** on the Mac, leaving the NAS a factor of 5. Above it, the items are written by one `UPDATE … FROM` with `row_number()`, over a range reserved by a second function of `sequence.go` (`reserveChangeSeqs(ctx, tx, n)`), each row keeping its own value. The measure goes here: _to be filled by task 5.5_.
+**Size (T9).** Two statements an item (`nextChangeSeq`, and the `UPDATE` prepared once; preparing the first gained nothing measurable) hold the write lock for the whole merge; another writer waits 5 s (`busy_timeout`), then fails. A benchmark merges 5,000 items (25 full nights, RG-32, in one category). Threshold: **1 s** on the Mac, leaving the NAS a factor of 5. Above it, the items are written by one `UPDATE … FROM` with `row_number()`, over a range reserved by a second function of `sequence.go` (`reserveChangeSeqs(ctx, tx, n)`), each row keeping its own value. Measured on 3 December 2026 (`BenchmarkMergeCategory`, Apple M4 Max, modernc.org/sqlite v1.63.0, 5,000 items with 15 KB of content, a 6 KB fiche and a note, a capture sent once the merge started):
+
+| Case | Merge, mean | Longest merge | Longest wait of the capture |
+| --- | --- | --- | --- |
+| rows of the same size (both ids stored on as many bytes) | 0.27 to 0.30 s | 0.57 s | 0.53 s |
+| rows of another size (an id under 128 to one over it, or back: every row is rewritten whole) | 0.74 to 0.81 s | 0.80 to 1.04 s | 0.73 to 0.97 s |
+
+The mean is under the threshold in both cases: no range. One merge of some 200 in the worst case took 1.04 s, the Mac being loaded by other work. 68 % of the time is the writing of the rows to the WAL, some 100 MB, which a range does not avoid: tried, it takes 0.24 s and 0.58 s, about a fifth less, for a second way to advance the sequence. It stays the next step if a merge is ever slow on the NAS, whose disk is **unverified**: there the factor of 5 depends on its writes, not on its processor.
 
 ### D7. Tombstones without content
 A category deleted by hand or merged is written `name = ''`, `name_key = ''`, `description`, `proposal_reason` and `color` null, `deleted_at = updated_at = now` (conventions-backend: « une marque sans contenu »). `name_key` is `''` and not null, or `fillCategoryKeys` would count it at each start. `parent_id` and `status` stay. Redirections use ids only.
@@ -126,7 +133,7 @@ One recursive query (`WITH RECURSIVE … UNION`, so that even a forged cycle end
 - **`user_id`** (RG-90): every statement, every hop of D8, and `merged_into_id` only ever set to a category read for the same user; scenarios with a second user; `isolation_test.go` extended to the five operations. The purge stays the documented exception.
 - **Private items** (RG-12): nothing is sent nor queued; depguard (D3) and the scenario « Managing categories sends nothing to the AI ». Merged and counted like the others.
 - **Budget** (RG-81): not on these paths.
-- **Logs**: `merge category` in info (both ids, the three counts), `delete category` in info (id), creations and edits in debug (id, member names). Store errors name ids only; SQLite's constraint messages name columns.
+- **Logs**: `merge category` in info (both ids, the three counts), `delete category` in info (id), creations and edits in debug (id, member names); a deletion or a merge sent again, in debug only (`delete category: already deleted`, `merge category: already merged`, ids). Store errors name ids only; SQLite's constraint messages name columns.
 
 ### D10. Vocabulary
 Glossary (`domain-modeling`), French names for the docs: **Catégorie fusionnée** (`merged_into_id`), a category deleted by a merge, whose tombstone keeps its target, as opposed to one **supprimée à la main**; **Cible d'une fusion** (`target_id`) and **cible finale**, the live category successive merges end at; **Fusion** completed (subcategories of the same normalised name are reunited). `internal/classification` takes the name of the API tag and of the spec.

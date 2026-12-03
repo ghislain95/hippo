@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Hippo API
-  version: 0.5.0
+  version: 0.6.0
   summary: Personal second brain — capture, nightly analysis, reading.
   description: |
     Contract between the Hippo backend (Go, on the home NAS) and the Expo app and its share
@@ -63,10 +63,10 @@ info:
     | `analysis-busy` | 409 | Another analysis is running (RG-33) |
     | `analysis-unavailable` | 503 | No usable answer can come from the AI service (RG-33) |
     | `not-retryable` | 409 | Only a failed or analysed item can be queued again (RG-35) |
-    | `name-taken` | 409 | Another category under the same parent, or another tag, has this name (RG-54, RG-74) |
+    | `name-taken` | 409 | Another category under the same parent, or another tag, has this normalised name: at a creation, a renaming or a move (RG-54, RG-74) |
     | `category-too-deep` | 400 | Categories have two levels at most (RG-51) |
-    | `category-not-empty` | 409 | Only an empty category can be deleted (backlog E4-07) |
-    | `invalid-merge-target` | 400 | A category, type or tag cannot be merged into itself or into its own subcategory (backlog E4-07) |
+    | `category-not-empty` | 409 | Only an empty category can be deleted: no live item, private ones included, and no live subcategory, proposed ones included (RG-74) |
+    | `invalid-merge-target` | 400 | A category, type or tag cannot be merged into itself or into its own subcategory (RG-74) |
     | `type-not-proposed` | 409 | Only a proposed content type can be merged into another one (RG-72) |
     | `sync-expired` | 410 | The sync token or cursor is no longer valid (older than 30 days, older than a purged tombstone, from another database or a restored backup): drop the cache and sync again without a token (ADR-0035) |
     | `not-implemented` | 501 | Declared in this contract, not implemented yet |
@@ -626,7 +626,11 @@ paths:
     get:
       operationId: listCategories
       summary: Category tree
-      description: Every category of the user, active and proposed, flat with `parent_id` (two levels, RG-51).
+      description: |
+        Every live category of the user, active and proposed, flat with `parent_id` (two levels,
+        RG-51), in creation order (by id). Each is answered as the sync answers it: its own and
+        displayed colours, and the count of the user's live items in it and its subcategories,
+        private ones included (RG-59). Never a deleted or merged category.
       tags: [classification]
       responses:
         "200":
@@ -640,6 +644,16 @@ paths:
     post:
       operationId: createCategory
       summary: Create a category
+      description: |
+        Creates an `active` category: a root, or under a live root of the user, active or
+        proposed, whose status does not change (RG-51, RG-72). Name and description are trimmed
+        (RG-09); the colour is stored in upper case.
+
+        Refusals, in this order: `400 about:blank` (a body that breaks this contract, forms
+        included), `400 unknown-category` (the parent is unknown, deleted, merged or another
+        user's), `400 category-too-deep` (the parent is a subcategory), `409 name-taken` (a live
+        category, active or proposed, has the same normalised name under this parent, RG-54).
+        Nothing is written then. A deleted category's name is free.
       tags: [classification]
       requestBody:
         required: true
@@ -655,7 +669,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Category"
         "400":
-          description: "`category-too-deep`, or a request that breaks the contract."
+          description: "`unknown-category`, `category-too-deep`; `about:blank` for a body that breaks this contract (undeclared member, data after the value, wrong type, missing or null name, a name, description or colour outside its form)."
           $ref: "#/components/responses/Problem"
         "401":
           $ref: "#/components/responses/Unauthorized"
@@ -669,7 +683,30 @@ paths:
     patch:
       operationId: updateCategory
       summary: Rename, move, recolour a category, or accept a proposal
-      description: Setting `status` to `active` accepts a proposed category; renaming a proposed category also accepts it (RG-72).
+      description: |
+        Applies every member of the body in one write, all or nothing: when one member is
+        refused, nothing is applied. An absent member changes nothing; a body that changes
+        nothing writes nothing, `updated_at` included. `null` makes the category a root
+        (`parent_id`), clears `description`, makes the category inherit its colour (`color`).
+
+        **Acceptance** (RG-72): `status` `active`, or a name that differs, once trimmed, from the
+        stored name trimmed (« kubernetes » to « Kubernetes » does), makes a proposed category
+        `active`. Moving, describing or recolouring it does not. Accepting a subcategory does
+        not accept its root. `proposal_reason` is kept. An active category never becomes
+        proposed again.
+
+        **Move**: under any live root of the user, active or proposed, or to the root. A category
+        with live subcategories, proposed ones included, stays a root (RG-51).
+
+        **Colour** (RG-59): when the displayed colour of a root changes, its live subcategories
+        without a colour of their own are written too, so that the next sync answers them.
+
+        Refusals, in this order: `400 about:blank` (malformed id, body, forms); `404` (the
+        category is unknown, deleted, merged or another user's, RG-90); `400 unknown-category`
+        (the new parent is unknown, deleted, merged or another user's); `400 category-too-deep`
+        (the new parent is the category itself or a subcategory, or the category has live
+        subcategories); `409 name-taken` (a live category has the same normalised name under the
+        final parent, RG-54, RG-74). An unchanged parent is not checked.
       tags: [classification]
       requestBody:
         required: true
@@ -685,22 +722,31 @@ paths:
               schema:
                 $ref: "#/components/schemas/Category"
         "400":
-          description: "`category-too-deep`, or a request that breaks the contract."
+          description: "`unknown-category`, `category-too-deep`; `about:blank` for a malformed id or a body that breaks this contract (undeclared member, data after the value, wrong type, `{}`, null for `name` or `status`, another status than `active`, a name, description or colour outside its form)."
           $ref: "#/components/responses/Problem"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/NotFound"
         "409":
-          description: "`name-taken` (RG-74)."
+          description: "`name-taken` under the final parent (RG-54, RG-74)."
           $ref: "#/components/responses/Problem"
     delete:
       operationId: deleteCategory
       summary: Delete an empty category
+      description: |
+        Deletes for good a category, active or proposed, that holds no live item, private ones
+        included, and no live subcategory, proposed ones included; otherwise `409
+        category-not-empty` and nothing is written (RG-74). Only a tombstone `{id, deleted_at}`
+        stays for the sync, purged after 30 days (RG-79). A category already deleted or merged,
+        and not purged yet, answers `204` and writes nothing; an unknown, purged or another
+        user's one answers `404` (RG-90).
       tags: [classification]
       responses:
         "204":
-          description: Deleted.
+          description: Deleted, now or before.
+        "400":
+          $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "404":
@@ -715,7 +761,32 @@ paths:
     post:
       operationId: mergeCategory
       summary: Merge a category into another
-      description: Moves every item and subcategory of the category into the target, then deletes it (RG-72, RG-74); a merge that would create a third level is refused (RG-51).
+      description: |
+        Moves every live item, private ones included, and every live subcategory of the category
+        into the target, then deletes the category, in one write, all or nothing (RG-72, RG-74).
+        It cannot be undone.
+
+        - A subcategory whose normalised name a live subcategory of the target has is merged into
+          that one: its items move there, it is deleted. The others move under the target.
+        - A `proposed` target becomes `active` when the category merged into it is `active`, and
+          so does a subcategory of the target when the one reunited with it is. No other status
+          changes.
+        - The target, and the subcategories merged into, keep their name, colour and description.
+          Pins, corrections by hand, analysis dates and fiches do not change; nothing is queued
+          for analysis and no item comes back to the review (RG-61, RG-70).
+        - As long as the tombstone of the merged category lives (30 days), an answer of the AI
+          that names it by its id is filed in the live category its merges end at (RG-35).
+
+        Refusals, in this order: `400 about:blank` (malformed id, body); `404` (the category is
+        unknown, deleted, merged or another user's, RG-90); `400 invalid-merge-target` (into
+        itself); `400 unknown-category` (the target is unknown, deleted, merged or another
+        user's); `400 invalid-merge-target` (into its own subcategory); `400 category-too-deep`
+        (into a subcategory while the category has live subcategories, proposed ones included,
+        RG-51). Nothing is written then.
+
+        **Sent again**: a category already merged, and not purged yet, merged into the live
+        category its merges end at answers `200` with that category and writes nothing; into any
+        other one, `404`.
       tags: [classification]
       requestBody:
         required: true
@@ -731,7 +802,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Category"
         "400":
-          description: "`invalid-merge-target`, `category-too-deep`, or a request that breaks the contract."
+          description: "`invalid-merge-target`, `unknown-category`, `category-too-deep`; `about:blank` for a malformed id or a body that breaks this contract (undeclared member, data after the value, wrong type, missing or null target, target below 1)."
           $ref: "#/components/responses/Problem"
         "401":
           $ref: "#/components/responses/Unauthorized"
@@ -913,7 +984,11 @@ paths:
         page of this sync: a row written after the first page is not answered by the following
         pages and comes in the next sync. During the pages, a row may reference a row the app
         has not received yet (an item in a category changed meanwhile): the app tolerates it
-        until the next sync. Only the last page (`next_cursor` null) carries the new
+        until the next sync. The rows a merge of categories moves or makes active come before the
+        tombstones it leaves, the tombstone of a subcategory before that of its root, so that a
+        copy that applied some pages only does not lack the category of a row it holds (RG-74),
+        as long as nothing wrote these rows again since the merge.
+        Only the last page (`next_cursor` null) carries the new
         `sync_token`, to send next time. A `cursor` is sent with the same `sync_token` as the
         request that issued it, or without any for a full sync.
 
@@ -1502,7 +1577,7 @@ components:
           $ref: "#/components/schemas/ProposalStatus"
         proposal_reason:
           type: [string, "null"]
-          description: Why the AI proposed it.
+          description: Why the AI proposed it; kept once accepted.
         color:
           type: [string, "null"]
           description: Accent colour set on this category; null inherits from the root (RG-59).
@@ -1537,13 +1612,20 @@ components:
         name:
           type: string
           minLength: 1
+          maxLength: 50
+          description: 1 to 50 characters after trimming (RG-09), on one line, with at least one visible one (RG-74).
         parent_id:
           type: [integer, "null"]
           format: int64
+          description: A live root category of the user, active or proposed; null or absent creates a root.
         description:
           type: [string, "null"]
+          maxLength: 200
+          description: 200 characters at most after trimming (RG-09); blank or null, none. Given to the AI (RG-52).
         color:
           type: [string, "null"]
+          pattern: "^#[0-9A-Fa-f]{6}$"
+          description: Stored in upper case; null inherits from the root (RG-59).
 
     CategoryPatch:
       type: object
@@ -1553,14 +1635,20 @@ components:
         name:
           type: string
           minLength: 1
+          maxLength: 50
+          description: 1 to 50 characters after trimming (RG-09), on one line, with at least one visible one (RG-74).
         parent_id:
           type: [integer, "null"]
           format: int64
-          description: New parent; null makes it a root category.
+          description: New parent, a live root category of the user, active or proposed; null makes it a root category.
         description:
           type: [string, "null"]
+          maxLength: 200
+          description: 200 characters at most after trimming (RG-09); blank or null clears it. Given to the AI (RG-52).
         color:
           type: [string, "null"]
+          pattern: "^#[0-9A-Fa-f]{6}$"
+          description: Stored in upper case; null inherits from the root (RG-59).
         status:
           type: string
           enum: [active]
@@ -1574,6 +1662,8 @@ components:
         target_id:
           type: integer
           format: int64
+          minimum: 1
+          description: The live category of the user, active or proposed, to merge into.
 
     ContentType:
       type: object

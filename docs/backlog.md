@@ -413,6 +413,7 @@ RG-70 à RG-73
 ### E5-07 — Explorer · S
 
 - Arborescence des catégories avec compteurs, liste des types, nuage de tags.
+- Hérité d'E4-07 (change `manage-categories`, 3 décembre 2026) : demander confirmation avant une fusion, qui ne s'annule pas (RG-98) ; synchroniser après une fusion (une synchronisation complète en cours pendant la fusion ne l'apporte pas) ; renvoyer une fusion dont la réponse s'est perdue, l'API répond alors la cible sans rien écrire ; le formulaire d'une catégorie ne renvoie que les membres changés : un nom ou une description venus de l'IA peuvent sortir des formes exigées de l'utilisateur (un saut de ligne dans un nom) et, renvoyés tels quels, sont refusés. Vaut aussi pour la revue (E5-06).
 
 ### E5-08 — Réglages · M
 

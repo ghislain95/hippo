@@ -22,6 +22,7 @@ import (
 	"github.com/ghislain95/hippo/backend/internal/auth"
 	"github.com/ghislain95/hippo/backend/internal/capture"
 	"github.com/ghislain95/hippo/backend/internal/capture/imagetest"
+	"github.com/ghislain95/hippo/backend/internal/classification"
 	"github.com/ghislain95/hippo/backend/internal/editing"
 	"github.com/ghislain95/hippo/backend/internal/extraction"
 	"github.com/ghislain95/hippo/backend/internal/httpapi"
@@ -48,9 +49,10 @@ type fixture struct {
 	dbPath    string
 	assetsDir string // DATA_DIR/assets of this test
 	logs      *syncBuffer
-	clock     *testClock // the store's clock
-	userID    string     // owner of testToken
-	otherID   string     // owner of otherToken
+	logLevel  *slog.LevelVar // of logs: info, unless the test lowers it
+	clock     *testClock     // the store's clock
+	userID    string         // owner of testToken
+	otherID   string         // owner of otherToken
 }
 
 // newFixture starts the real handler on a real SQLite database (docs/dev/testing.md), with two
@@ -126,7 +128,8 @@ func serveWith(t *testing.T, st *store.Store, dbPath string, clock *testClock, u
 	}
 	t.Cleanup(func() { _ = assets.Close() }) // after the server: nothing reads it any more
 	logs := &syncBuffer{}
-	logger := slog.New(slog.NewJSONHandler(logs, nil))
+	logLevel := &slog.LevelVar{}
+	logger := slog.New(slog.NewJSONHandler(logs, &slog.HandlerOptions{Level: logLevel}))
 	var (
 		pass     *analysis.Pass
 		ai       *analysistest.Analyzer
@@ -145,6 +148,7 @@ func serveWith(t *testing.T, st *store.Store, dbPath string, clock *testClock, u
 		Items:      editing.NewService(st, paris, logger),
 		Library:    library.NewService(st, clock.Now),
 		Reviews:    review.NewService(st),
+		Categories: classification.NewService(st, logger),
 		AssetFiles: assets,
 		Logger:     logger,
 		Version:    "test",
@@ -152,7 +156,7 @@ func serveWith(t *testing.T, st *store.Store, dbPath string, clock *testClock, u
 	server := httptest.NewServer(handler)
 	t.Cleanup(server.Close)
 	return fixture{
-		server: server, pass: pass, ai: ai, store: st, dbPath: dbPath, assetsDir: assetsDir, logs: logs, clock: clock,
+		server: server, pass: pass, ai: ai, store: st, dbPath: dbPath, assetsDir: assetsDir, logs: logs, logLevel: logLevel, clock: clock,
 		userID: userID, otherID: otherID,
 	}
 }
@@ -332,7 +336,7 @@ func TestAPIConventions(t *testing.T) {
 
 		t.Run("The bearer scheme is case-insensitive", func(t *testing.T) {
 			f := newFixture(t)
-			resp := f.send(t, http.MethodGet, "/api/categories", "bearer "+testToken, "", "")
+			resp := f.send(t, http.MethodGet, "/api/tags", "bearer "+testToken, "", "")
 			// Reaching the route means the not-implemented answer of the declared operation.
 			problem := assertProblem(t, resp, http.StatusNotImplemented)
 			if problem.Type != notImplementedType {
@@ -379,7 +383,7 @@ func TestAPIConventions(t *testing.T) {
 
 		t.Run("A business error uses its catalogue type", func(t *testing.T) {
 			f := newFixture(t)
-			problem := assertProblem(t, f.get(t, "/api/categories", testToken), http.StatusNotImplemented)
+			problem := assertProblem(t, f.get(t, "/api/tags", testToken), http.StatusNotImplemented)
 			if problem.Type != notImplementedType {
 				t.Errorf("type = %q, want %s", problem.Type, notImplementedType)
 			}
@@ -389,7 +393,7 @@ func TestAPIConventions(t *testing.T) {
 	t.Run("Declared but not implemented routes answer 501", func(t *testing.T) {
 		t.Run("Declared route not implemented yet", func(t *testing.T) {
 			f := newFixture(t)
-			problem := assertProblem(t, f.get(t, "/api/categories", testToken), http.StatusNotImplemented)
+			problem := assertProblem(t, f.get(t, "/api/tags", testToken), http.StatusNotImplemented)
 			if problem.Type != notImplementedType {
 				t.Errorf("type = %q, want %s", problem.Type, notImplementedType)
 			}
@@ -480,7 +484,7 @@ func TestAPIConventions(t *testing.T) {
 		t.Run("oversized JSON body of another operation", func(t *testing.T) {
 			f := newFixture(t)
 			body := `{"name": "` + strings.Repeat("a", 2<<20) + `"}`
-			resp := f.do(t, http.MethodPatch, "/api/categories/1", testToken, "application/json", body)
+			resp := f.do(t, http.MethodPatch, "/api/tags/1", testToken, "application/json", body)
 			problem := assertProblem(t, resp, http.StatusRequestEntityTooLarge)
 			if problem.Type != "about:blank" {
 				t.Errorf("type = %q, want about:blank", problem.Type)
@@ -491,7 +495,7 @@ func TestAPIConventions(t *testing.T) {
 		// Content-Type: the bound does not depend on the header either.
 		t.Run("oversized body without the JSON content type", func(t *testing.T) {
 			f := newFixture(t)
-			for _, path := range []string{"/api/categories/1", "/api/items/01JB8Z6Q4M1X2Y3Z4A5B6C7D8E"} {
+			for _, path := range []string{"/api/tags/1", "/api/items/01JB8Z6Q4M1X2Y3Z4A5B6C7D8E"} {
 				for _, contentType := range []string{"", "text/plain"} {
 					body := `{"name": "` + strings.Repeat("a", 2<<20) + `"}`
 					resp := f.do(t, http.MethodPatch, path, testToken, contentType, body)
@@ -526,7 +530,7 @@ func TestRequestLogs(t *testing.T) {
 
 	t.Run("logs a not implemented route below the error level", func(t *testing.T) {
 		f := newFixture(t)
-		f.get(t, "/api/categories", testToken)
+		f.get(t, "/api/tags", testToken)
 		if strings.Contains(f.logs.String(), `"level":"ERROR"`) {
 			t.Errorf("a 501 was logged at ERROR:\n%s", f.logs.String())
 		}

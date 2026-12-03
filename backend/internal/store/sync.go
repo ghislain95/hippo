@@ -341,9 +341,9 @@ const (
 		 FROM content_types ct WHERE ct.deleted_at IS NULL AND ct.key IN `
 	syncCategoriesSelect = `SELECT c.id, c.name, c.description, c.parent_id, c.status, c.change_seq, c.proposal_reason, c.color, r.color,
 		   c.created_at, c.updated_at,
-		   (SELECT COUNT(*) FROM items i JOIN categories s ON s.id = i.category_id AND s.user_id = i.user_id
-		     WHERE i.user_id = c.user_id AND i.deleted_at IS NULL
-		       AND (s.id = c.id OR (s.parent_id = c.id AND s.deleted_at IS NULL)))
+		   (SELECT COUNT(*) FROM items i WHERE i.user_id = c.user_id AND i.deleted_at IS NULL
+		     AND i.category_id IN (SELECT s.id FROM categories s WHERE s.user_id = c.user_id
+		       AND (s.id = c.id OR (s.parent_id = c.id AND s.deleted_at IS NULL))))
 		 FROM categories c LEFT JOIN categories r ON r.id = c.parent_id AND r.user_id = c.user_id
 		 WHERE c.user_id = ? AND c.deleted_at IS NULL AND c.id IN `
 	syncTagsSelect = `SELECT t.id, t.name,

@@ -21,7 +21,7 @@ An incremental sync SHALL answer every category created, edited, accepted or mov
 - **THEN** the answer holds the root, `active`
 
 ### Requirement: A merge is answered after what left the category
-The rows a merge moves or makes active SHALL come, in the order of a sync, before the tombstones it leaves, the tombstone of a subcategory before that of its root, so that a copy that applied some pages only never lacks the category of a row it holds (RG-97, ADR-0035).
+The rows a merge moves or makes active SHALL come, in the order of a sync, before the tombstones it leaves, the tombstone of a subcategory before that of its root, so that a copy that applied some pages only does not lack the category of a row it holds, as long as nothing wrote these rows again since the merge (RG-97, ADR-0035).
 
 #### Scenario: The tombstones of a merge come last
 - **GIVEN** a full sync done, then a root with two items, a subcategory moved and one reunited, with an item, merged into a proposed root

@@ -27,6 +27,11 @@ const (
 	problemTypeTooManyTags        = "urn:hippo:problem:too-many-tags"
 	problemTypeUnknownCategory    = "urn:hippo:problem:unknown-category"
 	problemTypeUnknownContentType = "urn:hippo:problem:unknown-content-type"
+
+	problemTypeNameTaken          = "urn:hippo:problem:name-taken"
+	problemTypeCategoryTooDeep    = "urn:hippo:problem:category-too-deep"
+	problemTypeCategoryNotEmpty   = "urn:hippo:problem:category-not-empty"
+	problemTypeInvalidMergeTarget = "urn:hippo:problem:invalid-merge-target"
 )
 
 // newProblem returns a problem document for a typed response of the strict server.

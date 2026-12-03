@@ -3,6 +3,7 @@ package store_test
 import (
 	"context"
 	"errors"
+	"reflect"
 	"testing"
 	"time"
 
@@ -160,6 +161,88 @@ func TestPurgeTombstones(t *testing.T) {
 		}
 	})
 
+	// The three scenarios added by manage-categories (design D2).
+	t.Run("Merged categories are purged in their order", func(t *testing.T) {
+		e := newEditEnv(t)
+		now := e.clock.Now()
+		ids := e.newCategories(t, "Une fictive", "Deux fictive", "Trois fictive")
+		first, second, third := ids[0], ids[1], ids[2]
+		item := e.link(t, e.owner)
+		e.clock.Advance(-33 * day)
+		e.mustMerge(t, first, second)
+		e.clock.Advance(day)
+		e.mustMerge(t, second, third)
+		e.clock.Advance(day)
+		e.mustDelete(t, third)
+		if _, err := e.remove(t, e.owner, item.ID); err != nil {
+			t.Fatal(err)
+		}
+		counts := e.purge(t, now.Add(-store.TombstoneRetention))
+		if counts.Categories != 3 || counts.Items != 1 {
+			t.Errorf("purged %+v, want 3 categories and 1 item", counts)
+		}
+		for _, id := range ids {
+			if store.RowExistsForTest(t, e.st, "categories", id) {
+				t.Errorf("the tombstone of category %d is left", id)
+			}
+		}
+		if store.RowExistsForTest(t, e.st, "items", item.ID) {
+			t.Error("the item's tombstone is left")
+		}
+	})
+
+	t.Run("The target of a merge stays as long as the category merged into it", func(t *testing.T) {
+		e := newEditEnv(t)
+		now := e.clock.Now()
+		ids := e.newCategories(t, "Source fictive", "Cible fictive")
+		source, target := ids[0], ids[1]
+		item := e.link(t, e.owner)
+		e.clock.Advance(-29 * day)
+		e.mustMerge(t, source, target)
+		e.clock.Advance(-2 * day) // the server's clock goes back
+		e.mustDelete(t, target)
+		if _, err := e.remove(t, e.owner, item.ID); err != nil {
+			t.Fatal(err)
+		}
+		counts := e.purge(t, now.Add(-store.TombstoneRetention))
+		if counts.Items != 1 || counts.Categories != 0 || store.RowExistsForTest(t, e.st, "items", item.ID) {
+			t.Errorf("purged %+v, want the item only", counts)
+		}
+		for _, id := range ids {
+			if !store.RowExistsForTest(t, e.st, "categories", id) {
+				t.Errorf("the tombstone of category %d was purged", id)
+			}
+		}
+	})
+
+	t.Run("A subcategory reunited by a merge is purged with its category", func(t *testing.T) {
+		e := newEditEnv(t)
+		now := e.clock.Now()
+		ids := e.newCategories(t, "Racine source", "Racine cible")
+		root, target := ids[0], ids[1]
+		sub := storetest.AddCategory(t, e.path, e.owner, storetest.NewCategory{Name: "Outils fictifs", ParentID: &root, Status: "active"})
+		twin := storetest.AddCategory(t, e.path, e.owner, storetest.NewCategory{Name: "Outils fictifs", ParentID: &target, Status: "active"})
+		e.clock.Advance(-31 * day)
+		if merged := e.mustMerge(t, root, target); merged.MergedSubcategories != 1 {
+			t.Fatalf("merged = %+v, want a subcategory reunited", merged)
+		}
+		targetBefore, twinBefore := categoryByID(t, e, target), categoryByID(t, e, twin)
+		if counts := e.purge(t, now.Add(-store.TombstoneRetention)); counts.Categories != 2 {
+			t.Errorf("purged %d categories, want 2", counts.Categories)
+		}
+		for _, id := range []int64{root, sub} {
+			if store.RowExistsForTest(t, e.st, "categories", id) {
+				t.Errorf("the tombstone of category %d is left", id)
+			}
+		}
+		if after := categoryByID(t, e, target); !reflect.DeepEqual(after, targetBefore) {
+			t.Errorf("target = %+v, want %+v unchanged", after, targetBefore)
+		}
+		if after := categoryByID(t, e, twin); !reflect.DeepEqual(after, twinBefore) {
+			t.Errorf("its subcategory = %+v, want %+v unchanged", after, twinBefore)
+		}
+	})
+
 	t.Run("a tombstone that kept its rows goes with them, and a tag only it carried too", func(t *testing.T) {
 		// A tombstone written by SQL keeps its tags, assets, attempt and client id, as no
 		// deletion of the store does: the purge removes them first.
@@ -278,6 +361,16 @@ func TestPurgeTombstones(t *testing.T) {
 			t.Errorf("search after the purge = %d items, %v; want the 3 live links", len(found), err)
 		}
 	})
+}
+
+// newCategories adds active roots of the owner named names and returns their ids.
+func (e *editEnv) newCategories(t *testing.T, names ...string) []int64 {
+	t.Helper()
+	ids := make([]int64, 0, len(names))
+	for _, name := range names {
+		ids = append(ids, storetest.AddCategory(t, e.path, e.owner, storetest.NewCategory{Name: name, Status: "active"}))
+	}
+	return ids
 }
 
 // categoryByID is the live category id of the owner.

@@ -215,13 +215,34 @@ func AddCategory(t testing.TB, path, userID string, c NewCategory) int64 {
 	return id
 }
 
-// DeleteCategory marks the category id of userID deleted, by SQL, until E4 writes a deletion.
+// DeleteCategory deletes the category id of userID by hand, by SQL, at the time of the machine:
+// the tombstone store.DeleteCategory writes, for a category that may still hold items or
+// subcategories, which the store refuses.
 func DeleteCategory(t testing.TB, path, userID string, id int64) {
 	t.Helper()
-	writeSynced(t, path, "delete category", func(tx *sql.Tx, seq int64, date string) (sql.Result, error) {
+	buryCategory(t, path, "delete category", userID, id, nil, time.Now())
+}
+
+// MergeCategory marks the category id of userID merged into targetID at a date, by SQL: only the
+// tombstone and its redirection, without content (manage-categories design D6, D7). targetID may be
+// any category of the database, deleted or another user's: the tests of the redirections write
+// hops and cycles no merge of the store writes (RG-90).
+func MergeCategory(t testing.TB, path, userID string, id, targetID int64, at time.Time) {
+	t.Helper()
+	buryCategory(t, path, "merge category", userID, id, &targetID, at)
+}
+
+// buryCategory writes the tombstone of a category, without content, with a redirection when
+// targetID is set.
+func buryCategory(t testing.TB, path, what, userID string, id int64, targetID *int64, at time.Time) {
+	t.Helper()
+	writeSynced(t, path, what, func(tx *sql.Tx, seq int64, _ string) (sql.Result, error) {
+		date := at.UTC().Format(store.TimeLayout)
 		return tx.ExecContext(context.Background(),
-			`UPDATE categories SET deleted_at = ?, updated_at = ?, change_seq = ? WHERE user_id = ? AND id = ? AND deleted_at IS NULL`,
-			date, date, seq, userID, id)
+			`UPDATE categories SET name = '', name_key = '', description = NULL, proposal_reason = NULL, color = NULL,
+			   merged_into_id = ?, deleted_at = ?, updated_at = ?, change_seq = ?
+			 WHERE user_id = ? AND id = ? AND deleted_at IS NULL`,
+			targetID, date, date, seq, userID, id)
 	})
 }
 
