@@ -1,7 +1,7 @@
 # classification Specification
 
 ## Purpose
-Describes the content types, categories and tags an item is classified with: their starting set, who owns them, how they are listed for the AI in the référentiel, how the categories and types the AI proposes are created (parent corrected, normalised name matched) and how the tags it gives are normalised and reused, without the pipeline ever changing what exists. Their management by the user is added by later stories.
+Describes the content types, categories and tags an item is classified with: their starting set, who owns them, how they are listed for the AI in the référentiel, how the categories and types the AI proposes are created (parent corrected, normalised name matched) and how the tags it gives are normalised and reused, without the pipeline ever changing what exists. Managing the categories by hand is the category-management spec; the management of the types and tags is added by later stories.
 
 ## Requirements
 
@@ -126,7 +126,7 @@ When a valid response proposes a category that no existing one matches, the back
 - **THEN** its line reads `<id> | Infra & DevOps › Kubernetes | proposed | <its description>`
 
 ### Requirement: The parent of a proposed category is corrected, never a reason to reject
-A proposed category whose parent is a sub-category SHALL be placed under that sub-category's root; a parent that does not exist, is deleted, or belongs to another user SHALL make it a root. Such a proposal is never rejected for its parent (RG-51, RG-55, RG-90).
+A proposed category whose parent was merged SHALL first be given the final target of its merges as parent, as long as the tombstone of the merged one lives. Then a parent that is a sub-category SHALL be replaced by its root; a parent that does not exist, is deleted by hand (it or that final target), or belongs to another user SHALL make the proposal a root. Such a proposal is never rejected for its parent (RG-51, RG-55, RG-74, RG-90).
 
 #### Scenario: A sub-category as parent is replaced by its root
 - **GIVEN** a valid response proposing « Kubernetes » under the id of « Conteneurs & orchestration »
@@ -142,6 +142,41 @@ A proposed category whose parent is a sub-category SHALL be placed under that su
 - **GIVEN** a valid response proposing « Bonsaï » under the id of the user's deleted category « Plantes »
 - **WHEN** the batch is applied
 - **THEN** « Bonsaï » is created as a root
+
+#### Scenario: A merged parent is replaced by its target
+- **GIVEN** « Cuisine » merged into « Plantes » after the batch left, and a valid response proposing « Potager » under « Cuisine »
+- **WHEN** the batch is applied
+- **THEN** « Potager » is created under « Plantes » and the item is `analyzed`
+
+#### Scenario: A parent merged twice is followed to the end
+- **GIVEN** « Cuisine » merged into « Plantes », then « Plantes » into « Jeux vidéo », and a valid response proposing « Potager » under « Cuisine »
+- **WHEN** the batch is applied
+- **THEN** « Potager » is created under « Jeux vidéo »
+
+#### Scenario: A parent merged into a sub-category gives its root
+- **GIVEN** « Cuisine » merged into « Astuces pratiques », and a valid response proposing « Potager » under « Cuisine »
+- **WHEN** the batch is applied
+- **THEN** « Potager » is created under « Maison & quotidien »
+
+#### Scenario: A sub-category reunited by a merge gives the target as parent
+- **GIVEN** « Photo » with « Outils » merged into « Dev » with « Outils », and a valid response proposing « Helm » under the « Outils » of « Photo »
+- **WHEN** the batch is applied
+- **THEN** « Helm » is created under « Dev »
+
+#### Scenario: A merged parent whose target was deleted makes a root
+- **GIVEN** « Cuisine » merged into « Plantes », then « Plantes » deleted by hand, and a valid response proposing « Potager » under « Cuisine »
+- **WHEN** the batch is applied
+- **THEN** « Potager » is created as a root and the item is `analyzed`
+
+#### Scenario: The match is made under the target of a merged parent
+- **GIVEN** « Cuisine » merged into « Plantes », which holds « Potager », and a valid response proposing « potager » under « Cuisine »
+- **WHEN** the batch is applied
+- **THEN** no category is created and the item is filed in « Potager »
+
+#### Scenario: A parent moved under a root gives that root
+- **GIVEN** « Cuisine » moved under « Maison & quotidien » after the batch left, and a valid response proposing « Desserts » under « Cuisine »
+- **WHEN** the batch is applied
+- **THEN** « Desserts » is created under « Maison & quotidien »
 
 #### Scenario: Another user's category as parent makes a root
 - **GIVEN** a valid response proposing « Photo » under the id of another user's root category
@@ -272,3 +307,11 @@ An existing non-deleted tag of the user with the normalised name SHALL be reused
 - **GIVEN** another user with the tag `go`, and a valid response of the user with the tags `go` and `testing`
 - **WHEN** the batch is applied
 - **THEN** the user gets their own tag `go`, and the other user's tag carries no item of the user
+
+### Requirement: A proposal of the same name as a merged category is a new proposal
+A proposed category whose normalised name is that of a category merged or deleted by hand under the same parent SHALL be created `proposed`; only an id follows a merge (RG-54, RG-74).
+
+#### Scenario: A proposal of the name of a merged category is created
+- **GIVEN** a proposed « K8s » merged into « Kubernetes » under « Infra & DevOps », and a valid response proposing « K8s » under « Infra & DevOps »
+- **WHEN** the batch is applied
+- **THEN** a new proposed « K8s » is created there, and « Kubernetes » is unchanged

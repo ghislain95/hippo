@@ -309,6 +309,8 @@ RG-70 à RG-73
 
 ### E4-07 — Gérer les catégories · M
 
+✅ Terminé le 3 décembre 2026 par le change `manage-categories` ([archive](../openspec/changes/archive/2026-12-03-manage-categories/proposal.md)). RG-35, RG-55, RG-59, RG-72 et RG-74 précisées avec Ghislain : sous-catégories de même nom réunies par la fusion, cible proposée activée, réponse de l'IA qui suit une fusion (`merged_into_id`), épingles et corrections inchangées, catégorie vide. Package `classification`, migration `00012_categories.sql`, contrat 0.6.0. Reste ouvert : la palette (change à part, après les maquettes) et l'envoi à l'IA du nom d'une catégorie qui ne contient que des éléments privés (RG-52 inchangée, question posée à Ghislain).
+
 RG-51, RG-59, RG-72, RG-74
 - Créer, renommer, déplacer (dans la limite de 2 niveaux), changer la couleur et la description, supprimer une catégorie vide.
 - Accepter une proposition (`proposed` → `active`).
