@@ -77,6 +77,24 @@ type SyncCategory struct {
 	ItemCount      int
 }
 
+// DefaultCategoryColor is the display colour of a category when neither it nor its root has a
+// colour (RG-59 covers inheritance only; read-api design, Open Questions: the light accent of
+// the app until the category palette is chosen).
+const DefaultCategoryColor = "#3A5BC7"
+
+// DisplayColor is the colour to display: the category's own, else its root's, else the default
+// (RG-59).
+func (c SyncCategory) DisplayColor() string {
+	switch {
+	case c.Color != nil:
+		return *c.Color
+	case c.RootColor != nil:
+		return *c.RootColor
+	default:
+		return DefaultCategoryColor
+	}
+}
+
 // SyncContentType is a content type as a sync answers it: shared by every user (ADR-0022), its
 // proposal reason included, with the user's live items of that type.
 type SyncContentType struct {
@@ -108,11 +126,15 @@ type SyncPage struct {
 	// read in the snapshot of the page (edit-and-delete design D8): a token or cursor whose bound
 	// is below it may have missed that deletion, and the page must not be answered.
 	PurgedThrough int64
-	Items         []Item
-	Categories    []SyncCategory
-	ContentTypes  []SyncContentType
-	Tags          []SyncTag
-	Tombstones    []Tombstone
+	// LastReviewAt is the user's review date, nil before any review, read in the snapshot of the
+	// page. It is no entry: neither the limit nor the bound counts it, so it may be later than
+	// every row of the page (morning-review design D7).
+	LastReviewAt *time.Time
+	Items        []Item
+	Categories   []SyncCategory
+	ContentTypes []SyncContentType
+	Tags         []SyncTag
+	Tombstones   []Tombstone
 	// Last is the position of the last entry answered, nil for an empty page.
 	Last *SyncPosition
 	// More tells that entries follow under the bound.
@@ -154,6 +176,11 @@ func (s *Store) ReadSync(ctx context.Context, userID string, w SyncWindow) (Sync
 		return SyncPage{}, fmt.Errorf("read sync: %w", err)
 	}
 	defer func() { _ = tx.Rollback() }() // read only: nothing to commit
+	return readSync(ctx, tx, userID, w)
+}
+
+// readSync reads the page of ReadSync in tx.
+func readSync(ctx context.Context, tx *sql.Tx, userID string, w SyncWindow) (SyncPage, error) {
 	page := SyncPage{
 		Bound: w.Bound, Items: []Item{}, Categories: []SyncCategory{}, ContentTypes: []SyncContentType{},
 		Tags: []SyncTag{}, Tombstones: []Tombstone{},
@@ -167,6 +194,10 @@ func (s *Store) ReadSync(ctx context.Context, userID string, w SyncWindow) (Sync
 	}
 	if page.Bound == 0 {
 		page.Bound = current
+	}
+	var err error
+	if page.LastReviewAt, err = lastReviewAt(ctx, tx, userID); err != nil {
+		return SyncPage{}, fmt.Errorf("read sync: %w", err)
 	}
 	entries, err := syncEntries(ctx, tx, userID, w, page.Bound)
 	if err != nil {

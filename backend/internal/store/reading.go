@@ -248,10 +248,34 @@ func searchError(err error) error {
 // loadAssetsAndTags reads the assets and the live tags of items in bulk, a query per table and
 // per bulkChunk ids, and sets them on each item; every query is filtered by userID (RG-90).
 func loadAssetsAndTags(ctx context.Context, db querier, userID string, items []Item) error {
+	for i := range items {
+		items[i].Assets = []Asset{}
+	}
+	if err := inChunks(userID, items, func(in string, args []any, index map[string]int) error {
+		return bulkAssets(ctx, db, in, args, items, index)
+	}); err != nil {
+		return err
+	}
+	return loadTags(ctx, db, userID, items)
+}
+
+// loadTags reads the live tags of items in bulk, a query per bulkChunk ids, and sets them on each
+// item; every query is filtered by userID (RG-90).
+func loadTags(ctx context.Context, db querier, userID string, items []Item) error {
+	for i := range items {
+		items[i].TagIDs = []int64{}
+	}
+	return inChunks(userID, items, func(in string, args []any, index map[string]int) error {
+		return bulkTags(ctx, db, in, args, items, index)
+	})
+}
+
+// inChunks calls read for every bulkChunk of items, with the placeholders of their ids, the
+// arguments (userID, then the ids) and the index of each item by its id.
+func inChunks(userID string, items []Item, read func(in string, args []any, index map[string]int) error) error {
 	index := make(map[string]int, len(items))
 	for i := range items {
 		index[items[i].ID] = i
-		items[i].Assets, items[i].TagIDs = []Asset{}, []int64{}
 	}
 	for start := 0; start < len(items); start += bulkChunk {
 		end := min(start+bulkChunk, len(items))
@@ -260,11 +284,7 @@ func loadAssetsAndTags(ctx context.Context, db querier, userID string, items []I
 		for _, item := range items[start:end] {
 			args = append(args, item.ID)
 		}
-		in := placeholders(end - start)
-		if err := bulkAssets(ctx, db, in, args, items, index); err != nil {
-			return err
-		}
-		if err := bulkTags(ctx, db, in, args, items, index); err != nil {
+		if err := read(placeholders(end-start), args, index); err != nil {
 			return err
 		}
 	}

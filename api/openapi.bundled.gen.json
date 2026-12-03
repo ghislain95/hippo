@@ -2,9 +2,9 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Hippo API",
-    "version": "0.4.0",
+    "version": "0.5.0",
     "summary": "Personal second brain — capture, nightly analysis, reading.",
-    "description": "Contract between the Hippo backend (Go, on the home NAS) and the Expo app and its share\nextension. This file is the source of truth (ADR-0017): the Go server and the TypeScript\ntypes are generated from it (ADR-0031), through `api/openapi.bundled.gen.json`, which\n`make generate` assembles with the fiche components of `api/fiches.gen.json` (ADR-0035).\n\n## Conventions\n\n- Every route lives under `/api` and requires `Authorization: Bearer <token>`, except\n  `/healthz` (ADR-0016). A missing or wrong token answers `401` before any routing.\n- JSON in `snake_case`; dates in ISO 8601 UTC (`format: date-time`).\n- Identifiers (ADR-0035): ULIDs for items, assets and batches; integers for categories and\n  tags; content types are named by their `key`. An item references its category, content\n  type and tags by identifier, never by name.\n- Collections are paginated by cursor: query parameters `cursor` and `limit`; the response\n  carries `next_cursor`, `null` on the last page.\n- Nullability: a nullable value is declared on its property; in a `PATCH` body an absent\n  field changes nothing and an explicit `null` clears the value.\n- The fiche of an item is rendered by `fiche.template`, never by the item's content type:\n  the two differ after a type correction (RG-60), a type merge (RG-72) or for a proposed\n  type. `schema_version` tells which version of the fiche schema produced it (RG-64).\n- Operations and schemas are binding. The status codes and problem types listed for each\n  operation are provisional until the story that implements it, which amends them here\n  first.\n- An operation, request format or field declared here but not implemented yet answers\n  `501` with the problem type `urn:hippo:problem:not-implemented`.\n- The JSON body of an implemented operation is strict: a member this contract does not\n  declare, or data after the JSON value, answers `400` with `about:blank` before the\n  operation runs, so that a misspelt field is refused rather than silently ignored.\n- A JSON body is 1 MiB at most; a larger one answers `413` with `about:blank`. A\n  multipart body is 21 MiB at most, each of its text fields 1 MiB.\n- Every response carries `X-Content-Type-Options: nosniff`.\n\n## Problem types\n\nErrors use `application/problem+json` (RFC 9457, schema `Problem`); `detail` is in French\nand can be shown as is. Generic HTTP errors (`400` for a request that breaks this\ncontract, `401`, `404` for an unknown route or another user's resource, `415`) use\n`about:blank`. Business errors use one of these types:\n\n| Type (`urn:hippo:problem:…`) | Status | Meaning |\n| --- | --- | --- |\n| `invalid-url` | 400 | The URL of a capture is not a valid `http` or `https` URL (RG-02) |\n| `empty-note` | 400 | The text of a note is empty (RG-02), for a capture or an edit |\n| `empty-capture` | 400 | The capture holds neither a URL, a note nor an image (RG-02) |\n| `ambiguous-capture` | 400 | The capture holds a URL and a note, or a note and a capture note (RG-07) |\n| `unsupported-image` | 400 | The image is not JPEG, PNG, HEIC or WebP (RG-02) |\n| `invalid-tag` | 400 | A tag name holds another character than unaccented lower-case letters, digits and dashes once normalised, or is empty (RG-58) |\n| `too-many-tags` | 400 | More than 5 distinct tags once normalised (RG-58, RG-60) |\n| `unknown-category` | 400 | The category is unknown, deleted or another user's (RG-50, RG-90) |\n| `unknown-content-type` | 400 | The content type is unknown or deleted (RG-57) |\n| `image-too-large` | 413 | The image exceeds 20 MB (RG-02) |\n| `private-item` | 409 | A private item is never sent to the AI nor reanalysed (RG-12, RG-14, RG-33) |\n| `budget-exceeded` | 409 | The monthly AI budget is reached (RG-81) |\n| `not-ready` | 409 | The item is still being extracted (RG-33) |\n| `already-submitted` | 409 | The item is already in tonight's batch (RG-33) |\n| `analysis-busy` | 409 | Another analysis is running (RG-33) |\n| `analysis-unavailable` | 503 | No usable answer can come from the AI service (RG-33) |\n| `not-retryable` | 409 | Only a failed or analysed item can be queued again (RG-35) |\n| `name-taken` | 409 | Another category under the same parent, or another tag, has this name (RG-54, RG-74) |\n| `category-too-deep` | 400 | Categories have two levels at most (RG-51) |\n| `category-not-empty` | 409 | Only an empty category can be deleted (backlog E4-07) |\n| `invalid-merge-target` | 400 | A category, type or tag cannot be merged into itself or into its own subcategory (backlog E4-07) |\n| `type-not-proposed` | 409 | Only a proposed content type can be merged into another one (RG-72) |\n| `sync-expired` | 410 | The sync token or cursor is no longer valid (older than 30 days, older than a purged tombstone, from another database or a restored backup): drop the cache and sync again without a token (ADR-0035) |\n| `not-implemented` | 501 | Declared in this contract, not implemented yet |\n"
+    "description": "Contract between the Hippo backend (Go, on the home NAS) and the Expo app and its share\nextension. This file is the source of truth (ADR-0017): the Go server and the TypeScript\ntypes are generated from it (ADR-0031), through `api/openapi.bundled.gen.json`, which\n`make generate` assembles with the fiche components of `api/fiches.gen.json` (ADR-0035).\n\n## Conventions\n\n- Every route lives under `/api` and requires `Authorization: Bearer <token>`, except\n  `/healthz` (ADR-0016). A missing or wrong token answers `401` before any routing.\n- JSON in `snake_case`; dates in ISO 8601 UTC (`format: date-time`).\n- Identifiers (ADR-0035): ULIDs for items, assets and batches; integers for categories and\n  tags; content types are named by their `key`. An item references its category, content\n  type and tags by identifier, never by name.\n- Collections are paginated by cursor: query parameters `cursor` and `limit`; the response\n  carries `next_cursor`, `null` on the last page. One exception: the review (`getReview`)\n  answers everything to review in one response.\n- Nullability: a nullable value is declared on its property; in a `PATCH` body an absent\n  field changes nothing and an explicit `null` clears the value.\n- The fiche of an item is rendered by `fiche.template`, never by the item's content type:\n  the two differ after a type correction (RG-60), a type merge (RG-72) or for a proposed\n  type. `schema_version` tells which version of the fiche schema produced it (RG-64).\n- Operations and schemas are binding. The status codes and problem types listed for each\n  operation are provisional until the story that implements it, which amends them here\n  first.\n- An operation, request format or field declared here but not implemented yet answers\n  `501` with the problem type `urn:hippo:problem:not-implemented`.\n- The JSON body of an implemented operation is strict: a member this contract does not\n  declare, or data after the JSON value, answers `400` with `about:blank` before the\n  operation runs, so that a misspelt field is refused rather than silently ignored.\n- A JSON body is 1 MiB at most; a larger one answers `413` with `about:blank`. A\n  multipart body is 21 MiB at most, each of its text fields 1 MiB.\n- Every response carries `X-Content-Type-Options: nosniff`.\n\n## Problem types\n\nErrors use `application/problem+json` (RFC 9457, schema `Problem`); `detail` is in French\nand can be shown as is. Generic HTTP errors (`400` for a request that breaks this\ncontract, `401`, `404` for an unknown route or another user's resource, `415`) use\n`about:blank`. Business errors use one of these types:\n\n| Type (`urn:hippo:problem:…`) | Status | Meaning |\n| --- | --- | --- |\n| `invalid-url` | 400 | The URL of a capture is not a valid `http` or `https` URL (RG-02) |\n| `empty-note` | 400 | The text of a note is empty (RG-02), for a capture or an edit |\n| `empty-capture` | 400 | The capture holds neither a URL, a note nor an image (RG-02) |\n| `ambiguous-capture` | 400 | The capture holds a URL and a note, or a note and a capture note (RG-07) |\n| `unsupported-image` | 400 | The image is not JPEG, PNG, HEIC or WebP (RG-02) |\n| `invalid-tag` | 400 | A tag name holds another character than unaccented lower-case letters, digits and dashes once normalised, or is empty (RG-58) |\n| `too-many-tags` | 400 | More than 5 distinct tags once normalised (RG-58, RG-60) |\n| `unknown-category` | 400 | The category is unknown, deleted or another user's (RG-50, RG-90) |\n| `unknown-content-type` | 400 | The content type is unknown or deleted (RG-57) |\n| `image-too-large` | 413 | The image exceeds 20 MB (RG-02) |\n| `private-item` | 409 | A private item is never sent to the AI nor reanalysed (RG-12, RG-14, RG-33) |\n| `budget-exceeded` | 409 | The monthly AI budget is reached (RG-81) |\n| `not-ready` | 409 | The item is still being extracted (RG-33) |\n| `already-submitted` | 409 | The item is already in tonight's batch (RG-33) |\n| `analysis-busy` | 409 | Another analysis is running (RG-33) |\n| `analysis-unavailable` | 503 | No usable answer can come from the AI service (RG-33) |\n| `not-retryable` | 409 | Only a failed or analysed item can be queued again (RG-35) |\n| `name-taken` | 409 | Another category under the same parent, or another tag, has this name (RG-54, RG-74) |\n| `category-too-deep` | 400 | Categories have two levels at most (RG-51) |\n| `category-not-empty` | 409 | Only an empty category can be deleted (backlog E4-07) |\n| `invalid-merge-target` | 400 | A category, type or tag cannot be merged into itself or into its own subcategory (backlog E4-07) |\n| `type-not-proposed` | 409 | Only a proposed content type can be merged into another one (RG-72) |\n| `sync-expired` | 410 | The sync token or cursor is no longer valid (older than 30 days, older than a purged tombstone, from another database or a restored backup): drop the cache and sync again without a token (ADR-0035) |\n| `not-implemented` | 501 | Declared in this contract, not implemented yet |\n"
   },
   "servers": [
     {
@@ -530,7 +530,7 @@
       "get": {
         "operationId": "getReview",
         "summary": "What to review",
-        "description": "Items analysed since the last review, and the proposed categories and content types (RG-70).",
+        "description": "What the AI filed since the user's last review (RG-70, RG-73), read in one state of the\ndatabase.\n\n`items`: every live item of the user whose `analyzed_at` is later than\n`last_review_at`, every live analysed item before any review, ordered by `analyzed_at`\nthen `id`, latest first. A reanalysis, at night or immediate, brings an item back; an\nitem waiting for its reanalysis or whose reanalysis failed is listed with its current\nstatus; an item checked Privé that kept its result is listed (RG-13, RG-14). An item\nnever analysed or deleted is not.\n\n`proposed_categories` and `proposed_content_types`: every live proposal, whatever its\ndate, in creation order, as `syncChanges` answers them. Content types are shared by\nevery user (ADR-0022), `proposal_reason` included, with an `item_count` of the user's\nitems only.\n\nNot paginated: a night analyses at most 200 items (RG-32), and the review is completed\nas a whole (RG-71).\n\n`reviewed_until` is the value to send to `completeReview` once the user has gone over\nthis answer.\n",
         "tags": [
           "review"
         ],
@@ -555,13 +555,23 @@
       "post": {
         "operationId": "completeReview",
         "summary": "Mark the review as done",
-        "description": "Records the date of the review (RG-71); proposals left untouched come back next time (RG-73).",
+        "description": "Records the date up to which the user has seen the analysed items (RG-71).\n`reviewed_until` is a value answered by `getReview`, never the client's clock nor a\nvalue computed from its copy: an item analysed after the review was read then comes\nback at the next one.\n\nAny offset is accepted; the date is recorded in UTC, truncated to the millisecond. The\nrecorded date never goes back (an earlier value, or the same one sent again, changes\nnothing) and is never later than the server's clock when it is recorded (a later value\nis recorded as the server's time). The answer is the stored date, which may be later or\nearlier than the one sent.\n\nCompleting a review changes no item and no proposal: proposals left untouched come back\nnext time (RG-73).\n",
         "tags": [
           "review"
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewDoneRequest"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
-            "description": "The recorded date.",
+            "description": "The stored date.",
             "content": {
               "application/json": {
                 "schema": {
@@ -569,6 +579,10 @@
                 }
               }
             }
+          },
+          "400": {
+            "description": "`about:blank` for a body that breaks this contract (no body, `{}`, undeclared member, data after the value, a `reviewed_until` that is null, not a date-time, the zero date `0001-01-01T00:00:00Z` or outside years 1 to 9999 in UTC). Nothing is recorded.",
+            "$ref": "#/components/responses/Problem"
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
@@ -1007,7 +1021,7 @@
       "get": {
         "operationId": "syncChanges",
         "summary": "Changes for the offline cache",
-        "description": "Fills and updates the offline cache of the app (ADR-0018, ADR-0035).\n\n**Full sync** (no `sync_token`): every live item, category and tag of the user, private\nitems included (RG-11), and every live content type; no tombstone. At the last page the\napp replaces its cache with what this sync answered. **Incremental sync** (with\n`sync_token`): every row of the user, and every content type, written since the sync\nthat returned the token; live rows complete, deleted rows as tombstones `{id,\ndeleted_at}` without any other member (a content type by its key, RG-79). Nothing\nchanged answers one empty last page with a new token.\n\nItems are the complete `Item` of `getItem`, never `content_text`. Content types are\nshared by every user (ADR-0022): every one is answered, `proposal_reason` included,\nwith an `item_count` of the user's items only.\n\n**Order and pages**: rows and tombstones come in the order of the modification sequence\nacross the four tables, at most `limit` entries per page, rows and tombstones of every\ntable counted together. The first page fixes the upper bound of the sequence for every\npage of this sync: a row written after the first page is not answered by the following\npages and comes in the next sync. During the pages, a row may reference a row the app\nhas not received yet (an item in a category changed meanwhile): the app tolerates it\nuntil the next sync. Only the last page (`next_cursor` null) carries the new\n`sync_token`, to send next time. A `cursor` is sent with the same `sync_token` as the\nrequest that issued it, or without any for a full sync.\n\n`410 sync-expired`: a token or cursor whose bound was fixed more than 30 days ago,\nbelow the modification sequence of a tombstone already purged (purge horizon: the app\ncould miss that deletion), issued by another database (another database, a restored\nbackup), ahead of the database, or of an unknown format version; the app drops its cache and syncs again\nwithout a token (RG-98). `400 about:blank`: `limit` outside 1 to 100, a token or cursor\nthat cannot be read, a list cursor, or a cursor sent with another `sync_token` than the\nrequest that issued it. Neither the token nor the cursor is ever logged.\n",
+        "description": "Fills and updates the offline cache of the app (ADR-0018, ADR-0035).\n\n**Full sync** (no `sync_token`): every live item, category and tag of the user, private\nitems included (RG-11), and every live content type; no tombstone. At the last page the\napp replaces its cache with what this sync answered. **Incremental sync** (with\n`sync_token`): every row of the user, and every content type, written since the sync\nthat returned the token; live rows complete, deleted rows as tombstones `{id,\ndeleted_at}` without any other member (a content type by its key, RG-79). Nothing\nchanged answers one empty last page with a new token.\n\nItems are the complete `Item` of `getItem`, never `content_text`. Content types are\nshared by every user (ADR-0022): every one is answered, `proposal_reason` included,\nwith an `item_count` of the user's items only.\n\n**Order and pages**: rows and tombstones come in the order of the modification sequence\nacross the four tables, at most `limit` entries per page, rows and tombstones of every\ntable counted together. The first page fixes the upper bound of the sequence for every\npage of this sync: a row written after the first page is not answered by the following\npages and comes in the next sync. During the pages, a row may reference a row the app\nhas not received yet (an item in a category changed meanwhile): the app tolerates it\nuntil the next sync. Only the last page (`next_cursor` null) carries the new\n`sync_token`, to send next time. A `cursor` is sent with the same `sync_token` as the\nrequest that issued it, or without any for a full sync.\n\n**Last review**: every page carries `last_review_at`, read with the page; it is not an\nentry and no write of it makes a row come. The app keeps the value of the last page.\n\n`410 sync-expired`: a token or cursor whose bound was fixed more than 30 days ago,\nbelow the modification sequence of a tombstone already purged (purge horizon: the app\ncould miss that deletion), issued by another database (another database, a restored\nbackup), ahead of the database, or of an unknown format version; the app drops its cache and syncs again\nwithout a token (RG-98). `400 about:blank`: `limit` outside 1 to 100, a token or cursor\nthat cannot be read, a list cursor, or a cursor sent with another `sync_token` than the\nrequest that issued it. Neither the token nor the cursor is ever logged.\n",
         "tags": [
           "sync"
         ],
@@ -2303,24 +2317,27 @@
           "items",
           "proposed_categories",
           "proposed_content_types",
-          "last_review_at"
+          "last_review_at",
+          "reviewed_until"
         ],
         "properties": {
           "items": {
             "type": "array",
-            "description": "Items analysed since the last review (RG-70).",
+            "description": "Items analysed since the last review, latest analysis first (RG-70).",
             "items": {
               "$ref": "#/components/schemas/ItemSummary"
             }
           },
           "proposed_categories": {
             "type": "array",
+            "description": "Every proposed category of the user, in creation order (RG-73).",
             "items": {
               "$ref": "#/components/schemas/Category"
             }
           },
           "proposed_content_types": {
             "type": "array",
+            "description": "Every proposed content type, shared by every user (ADR-0022), in creation order (RG-57, RG-73).",
             "items": {
               "$ref": "#/components/schemas/ContentType"
             }
@@ -2330,19 +2347,44 @@
               "string",
               "null"
             ],
-            "format": "date-time"
+            "format": "date-time",
+            "description": "Date of the last review (RG-71); null before any review."
+          },
+          "reviewed_until": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "Value to complete this review with, the later of the greatest `analyzed_at` listed and `last_review_at`; null only when neither exists (RG-71)."
+          }
+        }
+      },
+      "ReviewDoneRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "reviewed_until"
+        ],
+        "properties": {
+          "reviewed_until": {
+            "type": "string",
+            "format": "date-time",
+            "description": "The `reviewed_until` answered by `getReview` (RG-71)."
           }
         }
       },
       "ReviewDone": {
         "type": "object",
+        "description": "The answer to a completed review.",
         "required": [
           "last_review_at"
         ],
         "properties": {
           "last_review_at": {
             "type": "string",
-            "format": "date-time"
+            "format": "date-time",
+            "description": "The stored date of the last review, which may differ from the date sent (RG-71)."
           }
         }
       },
@@ -2466,7 +2508,8 @@
           "tags",
           "deleted",
           "next_cursor",
-          "sync_token"
+          "sync_token",
+          "last_review_at"
         ],
         "properties": {
           "items": {
@@ -2541,6 +2584,14 @@
               "null"
             ],
             "description": "Token to send at the next sync; set on the last page only."
+          },
+          "last_review_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "Date of the last review (RG-71), null before any review. The app keeps the value of the last page and replaces its own with it, never a maximum (a restored backup may carry an earlier one, RG-98). Compare instants, never texts (`.100` is written `.1`)."
           }
         }
       },

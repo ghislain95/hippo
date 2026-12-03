@@ -934,3 +934,88 @@ func TestWriteAnalysis(t *testing.T) {
 		}
 	})
 }
+
+// The analysis date of WriteAnalysis and WriteCallAnalysis (morning-review design D3); the
+// scenarios of specs/item-analysis run through the pass in internal/analysis.
+func TestAnalysisDate(t *testing.T) {
+	analysedAt := func(t *testing.T, e *resultsEnv, userID, id string) time.Time {
+		t.Helper()
+		got := e.item(t, userID, id)
+		if got.AnalyzedAt == nil {
+			t.Fatalf("item %s is not analysed", id)
+		}
+		return *got.AnalyzedAt
+	}
+	want := func(t *testing.T, got, want time.Time) {
+		t.Helper()
+		if !got.Equal(want) {
+			t.Errorf("analyzed_at = %s, want %s", got.Format(store.TimeLayout), want.Format(store.TimeLayout))
+		}
+	}
+
+	t.Run("a deleted item still bounds the next date", func(t *testing.T) {
+		e := newResultsEnv(t)
+		user := e.users[0]
+		batchID, ids := e.submitted(t, user, 2)
+		e.mustAnalyse(t, user, batchID, ids[0], validTip(e.categoryID(t, user, "Dev")))
+		date := analysedAt(t, e, user, ids[0])
+		if _, err := e.st.DeleteItem(context.Background(), user, ids[0]); err != nil {
+			t.Fatal(err)
+		}
+		e.mustAnalyse(t, user, batchID, ids[1], validTip(e.categoryID(t, user, "Dev")))
+		want(t, analysedAt(t, e, user, ids[1]), date.Add(time.Millisecond))
+	})
+
+	t.Run("an item later than the review date wins over it, and the reverse", func(t *testing.T) {
+		e := newResultsEnv(t)
+		user := e.users[0]
+		ahead := e.clock.Now().Add(time.Hour)
+		_, ids := e.submitted(t, user, 3)
+		updateReview(t, e.st, user, always(ahead))
+		storetest.SetAnalysisState(t, e.path, user, ids[0], "analyzed", ptr(ahead.Add(time.Minute)), 0)
+		for _, id := range ids[1:] {
+			storetest.SetAnalysisState(t, e.path, user, id, "extracted", nil, 0)
+		}
+		e.writeCall(t, user, ids[1], validTip(e.categoryID(t, user, "Dev")))
+		want(t, analysedAt(t, e, user, ids[1]), ahead.Add(time.Minute+time.Millisecond))
+		updateReview(t, e.st, user, always(ahead.Add(time.Hour)))
+		e.writeCall(t, user, ids[2], validTip(e.categoryID(t, user, "Dev")))
+		want(t, analysedAt(t, e, user, ids[2]), ahead.Add(time.Hour+time.Millisecond))
+	})
+
+	t.Run("the clock is truncated to the millisecond before it is compared", func(t *testing.T) {
+		e := newResultsEnv(t)
+		user := e.users[0]
+		e.clock.Advance(500 * time.Microsecond)
+		batchID, ids := e.submitted(t, user, 2)
+		date := e.clock.Now().Truncate(time.Millisecond)
+		e.mustAnalyse(t, user, batchID, ids[0], validTip(e.categoryID(t, user, "Dev")))
+		want(t, analysedAt(t, e, user, ids[0]), date)
+		// Later than the stored date, but within its millisecond.
+		e.clock.Advance(300 * time.Microsecond)
+		e.mustAnalyse(t, user, batchID, ids[1], validTip(e.categoryID(t, user, "Dev")))
+		want(t, analysedAt(t, e, user, ids[1]), date.Add(time.Millisecond))
+	})
+
+	t.Run("updated_at and the dates of a proposal keep the clock", func(t *testing.T) {
+		e := newResultsEnv(t)
+		user := e.users[0]
+		updateReview(t, e.st, user, always(e.clock.Now().Add(time.Hour)))
+		batchID, ids := e.submitted(t, user, 1)
+		a := validTip(0)
+		a.Category = store.CategoryChoice{Proposed: &store.ProposedCategory{Name: "Pâtisserie", Description: "d", Reason: "r"}}
+		got := e.mustAnalyse(t, user, batchID, ids[0], a)
+		if !got.UpdatedAt.Equal(e.clock.Now()) || !got.AnalyzedAt.After(got.UpdatedAt) {
+			t.Errorf("updated_at %v, analyzed_at %v; want the clock %v and later", got.UpdatedAt, got.AnalyzedAt, e.clock.Now())
+		}
+		page, err := e.st.ReadSync(context.Background(), user, store.SyncWindow{Full: true, Limit: 100})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, c := range page.Categories {
+			if c.Name == "Pâtisserie" && (!c.CreatedAt.Equal(e.clock.Now()) || !c.UpdatedAt.Equal(e.clock.Now())) {
+				t.Errorf("category created_at %v, updated_at %v; want the clock %v", c.CreatedAt, c.UpdatedAt, e.clock.Now())
+			}
+		}
+	})
+}

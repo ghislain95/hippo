@@ -21,11 +21,6 @@ var ErrBadToken = errors.New("sync token is not readable")
 // RG-98).
 var ErrSyncExpired = errors.New("sync token or cursor expired")
 
-// DefaultCategoryColor is the display colour of a category when neither it nor its root has a
-// colour (RG-59 covers inheritance only; read-api design, Open Questions: the light accent of
-// the app until the category palette is chosen).
-const DefaultCategoryColor = "#3A5BC7"
-
 // syncRetention is how long a sync token or cursor stays valid after its bound was fixed: the
 // retention of tombstones (ADR-0035).
 const syncRetention = 30 * 24 * time.Hour
@@ -45,23 +40,19 @@ type SyncRequest struct {
 	Limit  *int
 }
 
-// SyncCategory is a synced category with the colour to display.
-type SyncCategory struct {
-	store.SyncCategory
-	DisplayColor string
-}
-
 // SyncResult is a page of a sync: each table's rows in modification order, the tombstones, the
 // cursor of the next page (nil on the last one) and, on the last page only, the token of the
 // next sync.
 type SyncResult struct {
 	Items        []store.Item
-	Categories   []SyncCategory
+	Categories   []store.SyncCategory
 	ContentTypes []store.SyncContentType
 	Tags         []store.SyncTag
 	Tombstones   []store.Tombstone
 	NextCursor   *string
 	Token        *string
+	// LastReviewAt is the user's review date, on every page; nil before any review.
+	LastReviewAt *time.Time
 }
 
 // syncToken is the content of a sync token: the epoch of the database, the bound of the sync
@@ -156,11 +147,8 @@ func (s *Service) Sync(ctx context.Context, userID string, req SyncRequest) (Syn
 	}
 
 	res := SyncResult{
-		Items: page.Items, ContentTypes: page.ContentTypes, Tags: page.Tags, Tombstones: page.Tombstones,
-		Categories: make([]SyncCategory, 0, len(page.Categories)),
-	}
-	for _, c := range page.Categories {
-		res.Categories = append(res.Categories, SyncCategory{SyncCategory: c, DisplayColor: displayColor(c)})
+		Items: page.Items, Categories: page.Categories, ContentTypes: page.ContentTypes, Tags: page.Tags,
+		Tombstones: page.Tombstones, LastReviewAt: page.LastReviewAt,
 	}
 	bound := syncToken{epoch: state.Epoch, bound: page.Bound, boundAt: boundAt}
 	if page.More {
@@ -196,18 +184,6 @@ func (t syncToken) valid(state store.SyncState, now time.Time) bool {
 // on dates is needed; one below it may have missed a tombstone purged since.
 func (t syncToken) seenPurged(purgedThrough int64) bool {
 	return t.bound >= purgedThrough
-}
-
-// displayColor is the colour of c, else its root's, else the default (RG-59).
-func displayColor(c store.SyncCategory) string {
-	switch {
-	case c.Color != nil:
-		return *c.Color
-	case c.RootColor != nil:
-		return *c.RootColor
-	default:
-		return DefaultCategoryColor
-	}
 }
 
 // tokenBody is the JSON of a token, and the members a cursor shares with it: e the epoch, s

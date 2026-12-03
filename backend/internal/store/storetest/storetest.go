@@ -518,6 +518,14 @@ func RefuseBatchWrites(t testing.TB, path, userID, batchID string) {
 		"OLD.user_id = "+quoted(t, userID)+" AND OLD.id = "+quoted(t, batchID))
 }
 
+// RefuseSettingWrites makes the database at path refuse every write of the settings table, so
+// that a test proves a call writes nothing (morning-review).
+func RefuseSettingWrites(t testing.TB, path string) {
+	t.Helper()
+	refuseOn(t, path, "INSERT", "settings", "storetest_refuse_setting_insert", "1")
+	refuseOn(t, path, "UPDATE", "settings", "storetest_refuse_setting_update", "1")
+}
+
 // refuse creates the trigger name that aborts the updates of table matching when; name is built
 // from values quoted checked.
 func refuse(t testing.TB, path, table, name, when string) {
