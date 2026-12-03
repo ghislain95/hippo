@@ -10,8 +10,9 @@ import (
 	"time"
 )
 
-// ErrUnknownCategory is returned by EditItem for a category that is not a live category of the
-// user: unknown, deleted or another user's (RG-50, RG-90).
+// ErrUnknownCategory is returned for a category chosen for an item (EditItem), or as the parent of
+// another (CreateCategory, UpdateCategory), that is not a live category of the user: unknown,
+// deleted, merged or another user's (RG-50, RG-90).
 var ErrUnknownCategory = errors.New("unknown category")
 
 // ErrUnknownContentType is returned by EditItem for a content type key that is not a live

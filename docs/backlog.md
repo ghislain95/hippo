@@ -309,6 +309,8 @@ RG-70 à RG-73
 
 ### E4-07 — Gérer les catégories · M
 
+✅ Terminé le 3 décembre 2026 par le change `manage-categories` ([archive](../openspec/changes/archive/2026-12-03-manage-categories/proposal.md)). RG-35, RG-55, RG-59, RG-72 et RG-74 précisées avec Ghislain : sous-catégories de même nom réunies par la fusion, cible proposée activée, réponse de l'IA qui suit une fusion (`merged_into_id`), épingles et corrections inchangées, catégorie vide. Package `classification`, migration `00012_categories.sql`, contrat 0.6.0. Reste ouvert : la palette (change à part, après les maquettes) et l'envoi à l'IA du nom d'une catégorie qui ne contient que des éléments privés (RG-52 inchangée, question posée à Ghislain).
+
 RG-51, RG-59, RG-72, RG-74
 - Créer, renommer, déplacer (dans la limite de 2 niveaux), changer la couleur et la description, supprimer une catégorie vide.
 - Accepter une proposition (`proposed` → `active`).
@@ -413,6 +415,7 @@ RG-70 à RG-73
 ### E5-07 — Explorer · S
 
 - Arborescence des catégories avec compteurs, liste des types, nuage de tags.
+- Hérité d'E4-07 (change `manage-categories`, 3 décembre 2026) : demander confirmation avant une fusion, qui ne s'annule pas (RG-98) ; synchroniser après une fusion (une synchronisation complète en cours pendant la fusion ne l'apporte pas) ; renvoyer une fusion dont la réponse s'est perdue, l'API répond alors la cible sans rien écrire ; le formulaire d'une catégorie ne renvoie que les membres changés : un nom ou une description venus de l'IA peuvent sortir des formes exigées de l'utilisateur (un saut de ligne dans un nom) et, renvoyés tels quels, sont refusés. Vaut aussi pour la revue (E5-06).
 
 ### E5-08 — Réglages · M
 

@@ -120,10 +120,14 @@ const (
 	purgeTags  = `DELETE FROM tags WHERE deleted_at IS NOT NULL AND deleted_at < ?
 		AND NOT EXISTS (SELECT 1 FROM item_tags it WHERE it.tag_id = tags.id AND it.user_id = tags.user_id)
 		RETURNING change_seq`
-	// items.category_id references the id alone: an item of any user keeps the category.
+	// items.category_id and merged_into_id reference the id alone: a row of any user keeps the
+	// category. The target of a merge outlives the tombstones that point at it, whatever their
+	// dates (a clock set back): ids are reused once purged, and an answer of the AI must never
+	// follow one to another category (manage-categories design D2).
 	purgeCategories = `DELETE FROM categories WHERE deleted_at IS NOT NULL AND deleted_at < ?
 		AND NOT EXISTS (SELECT 1 FROM items i WHERE i.category_id = categories.id)
 		AND NOT EXISTS (SELECT 1 FROM categories s WHERE s.parent_id = categories.id)
+		AND NOT EXISTS (SELECT 1 FROM categories m WHERE m.merged_into_id = categories.id)
 		RETURNING change_seq`
 	purgeContentTypes = `DELETE FROM content_types WHERE deleted_at IS NOT NULL AND deleted_at < ?
 		AND NOT EXISTS (SELECT 1 FROM items i WHERE i.type_id = content_types.id)
@@ -134,7 +138,7 @@ const (
 // category or content type deleted before the cutoff before, unless a row still references it
 // (RG-79, edit-and-delete design D8): first the items, with any row left referencing them, then
 // the tags, the categories (again until none goes, so that a deleted parent follows its deleted
-// subcategory) and the content types. It raises the purge horizon to the highest change_seq
+// subcategory and the target of a merge the categories merged into it) and the content types. It raises the purge horizon to the highest change_seq
 // purged, never lowers it, and advances no sequence: a purge writes no synced row. When items
 // went, the FTS5 optimize command rewrites the search index without their tokens.
 //

@@ -379,7 +379,8 @@ type Provenance struct {
 // WriteAnalysis writes a valid response of the item itemID of userID in its batch batchID, in
 // one write transaction (design D6), under the same check as SettleItem. The steps of the
 // validation that need the database run first and write nothing: the type exists (or is
-// proposed), the template matches it, the category is a non-deleted one of the user. A failure
+// proposed), the template matches it, the category is a non-deleted one of the user or was merged
+// into one, which the item is then filed in (RG-74). A failure
 // counts one attempt as an invalid response, in the same transaction, and writes nothing else:
 // no proposal, no tag (RG-35). Otherwise, in order: the proposed type is created or reused, the
 // proposed category's parent corrected and its normalised name matched or created (RG-53 to
@@ -443,8 +444,9 @@ func (s *Store) writeAnalysis(ctx context.Context, tx *sql.Tx, userID, itemID st
 
 	// Validation steps that read the database; nothing is written before they all pass.
 	chosenType, reason, err := checkType(ctx, tx, a)
+	var chosenCategory int64
 	if err == nil && reason == "" {
-		reason, err = checkCategory(ctx, tx, userID, a.Category)
+		chosenCategory, reason, err = checkCategory(ctx, tx, userID, a.Category)
 	}
 	if err != nil {
 		return AnalysisWrite{}, err
@@ -466,13 +468,13 @@ func (s *Store) writeAnalysis(ctx context.Context, tx *sql.Tx, userID, itemID st
 		typeID = sql.Null[int64]{V: chosenType, Valid: true}
 	}
 	if !slices.Contains(item.userEdited, editedCategory) {
-		id := a.Category.ID
+		// The id the answer ends at, never the one it names: that one may be a tombstone.
 		if a.Category.Proposed != nil {
-			if id, err = resolveProposedCategory(ctx, tx, userID, *a.Category.Proposed, date); err != nil {
+			if chosenCategory, err = resolveProposedCategory(ctx, tx, userID, *a.Category.Proposed, date); err != nil {
 				return AnalysisWrite{}, err
 			}
 		}
-		categoryID = sql.Null[int64]{V: id, Valid: true}
+		categoryID = sql.Null[int64]{V: chosenCategory, Valid: true}
 	}
 	if !slices.Contains(item.userEdited, editedTags) {
 		tagIDs := make([]int64, 0, len(a.Tags))
@@ -593,21 +595,23 @@ func checkType(ctx context.Context, tx *sql.Tx, a Analysis) (int64, string, erro
 	return id, "", nil // id is 0 when not found: a proposed type to create
 }
 
-// checkCategory runs the category step of the validation (design D6 step 3): a chosen id must
-// be a non-deleted category of userID. A proposal is never rejected (RG-55).
-func checkCategory(ctx context.Context, tx *sql.Tx, userID string, c CategoryChoice) (string, error) {
+// checkCategory runs the category step of the validation (design D6 step 3). It returns the id of
+// the category to file the item under, 0 for a proposed one, or a rejection reason: a chosen id
+// must be a live category of userID, or one merged into a live one, which is then the category
+// (RG-74, manage-categories design D8). A category deleted by hand is rejected; a proposal never
+// is (RG-55).
+func checkCategory(ctx context.Context, tx *sql.Tx, userID string, c CategoryChoice) (int64, string, error) {
 	if c.Proposed != nil {
-		return "", nil
+		return 0, "", nil
 	}
-	var exists bool
-	if err := tx.QueryRowContext(ctx,
-		`SELECT EXISTS (SELECT 1 FROM categories WHERE id = ? AND user_id = ? AND deleted_at IS NULL)`, c.ID, userID).Scan(&exists); err != nil {
-		return "", fmt.Errorf("read category: %w", err)
+	id, found, err := finalTarget(ctx, tx, userID, c.ID)
+	if err != nil {
+		return 0, "", err
 	}
-	if !exists {
-		return RejectUnknownCategory, nil
+	if !found {
+		return 0, RejectUnknownCategory, nil
 	}
-	return "", nil
+	return id, "", nil
 }
 
 // BatchTokens are the token sums of a batch's succeeded lines, as batches records them (RG-80).

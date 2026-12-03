@@ -712,3 +712,42 @@ func LastReviewForTest(t testing.TB, s *Store, userID string) *time.Time {
 	}
 	return date
 }
+
+// FinalTargetForTest runs finalTarget in a read-only transaction (tests of the redirections of
+// merged categories, manage-categories design D8).
+func FinalTargetForTest(t testing.TB, s *Store, userID string, id int64) (int64, bool) {
+	t.Helper()
+	tx, err := readOnlyTx(t.Context(), s.db)
+	if err != nil {
+		t.Fatalf("begin read: %v", err)
+	}
+	defer func() { _ = tx.Rollback() }() // read only: nothing to commit
+	target, found, err := finalTarget(t.Context(), tx, userID, id)
+	if err != nil {
+		t.Fatalf("finalTarget: %v", err)
+	}
+	return target, found
+}
+
+// CategoryRedirectionsForTest reads where each merged category of a user went, by id (tests only).
+func CategoryRedirectionsForTest(t testing.TB, s *Store, userID string) map[int64]int64 {
+	t.Helper()
+	rows, err := s.db.QueryContext(t.Context(),
+		`SELECT id, merged_into_id FROM categories WHERE user_id = ? AND merged_into_id IS NOT NULL`, userID)
+	if err != nil {
+		t.Fatalf("read redirections: %v", err)
+	}
+	defer func() { _ = rows.Close() }() // read only
+	redirections := map[int64]int64{}
+	for rows.Next() {
+		var id, target int64
+		if err := rows.Scan(&id, &target); err != nil {
+			t.Fatalf("read redirections: %v", err)
+		}
+		redirections[id] = target
+	}
+	if err := rows.Err(); err != nil {
+		t.Fatalf("read redirections: %v", err)
+	}
+	return redirections
+}

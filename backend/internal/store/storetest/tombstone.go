@@ -3,6 +3,8 @@ package storetest
 import (
 	"context"
 	"database/sql"
+	"fmt"
+	"strings"
 	"testing"
 )
 
@@ -58,4 +60,63 @@ func HasItem(t testing.TB, path, userID, itemID string) bool {
 func RefuseItemPurge(t testing.TB, path string) {
 	t.Helper()
 	refuseOn(t, path, "DELETE", "items", "storetest_refuse_item_purge", "1")
+}
+
+// CategoryRows returns every row of categories of the database at path, every user's, deleted ones
+// included, every column of it, as one text line each, by id, read only: no store function answers
+// a deleted category (tests of its tombstone, manage-categories design D7).
+func CategoryRows(t testing.TB, path string) []string {
+	t.Helper()
+	ctx := context.Background()
+	db := openForRead(t, path)
+	defer func() { _ = db.Close() }() // read-only: nothing to flush
+	rows, err := db.QueryContext(ctx, `SELECT * FROM categories ORDER BY id`)
+	if err != nil {
+		t.Fatalf("read categories: %v", err)
+	}
+	defer func() { _ = rows.Close() }() // read only
+	columns, err := rows.Columns()
+	if err != nil {
+		t.Fatalf("read categories: %v", err)
+	}
+	var lines []string
+	for rows.Next() {
+		values, pointers := make([]any, len(columns)), make([]any, len(columns))
+		for i := range values {
+			pointers[i] = &values[i]
+		}
+		if err := rows.Scan(pointers...); err != nil {
+			t.Fatalf("read categories: %v", err)
+		}
+		cells := make([]string, len(columns))
+		for i, column := range columns {
+			cells[i] = fmt.Sprintf("%s=%#v", column, values[i])
+		}
+		lines = append(lines, strings.Join(cells, ", "))
+	}
+	if err := rows.Err(); err != nil {
+		t.Fatalf("read categories: %v", err)
+	}
+	return lines
+}
+
+// RivalCategory makes every later write of a category of userID named name first insert a rival
+// of the same normalised name under the same parent, by triggers of the database at path: the
+// write then meets the unique index categories_user_parent_name, which the checks of the store,
+// made in the same transaction, leave no other way to reach (manage-categories design D4).
+func RivalCategory(t testing.TB, path, userID, name string) {
+	t.Helper()
+	db := openForWrite(t, path)
+	defer func() { _ = db.Close() }() // the statements below are committed when Exec returns
+	for _, event := range []string{"INSERT", "UPDATE"} {
+		if _, err := db.ExecContext(context.Background(),
+			`CREATE TRIGGER storetest_rival_`+event+` BEFORE `+event+` ON categories
+			 WHEN NEW.user_id = `+quoted(t, userID)+` AND NEW.name = `+quoted(t, name)+`
+			 BEGIN
+			   INSERT INTO categories (user_id, name, name_key, parent_id, status, created_at, updated_at, change_seq)
+			   VALUES (NEW.user_id, 'rival', NEW.name_key, NEW.parent_id, 'active', NEW.updated_at, NEW.updated_at, NEW.change_seq);
+			 END`); err != nil {
+			t.Fatalf("rival category: %v", err)
+		}
+	}
 }

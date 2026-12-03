@@ -36,6 +36,7 @@ import (
 	"github.com/ghislain95/hippo/backend/internal/auth"
 	"github.com/ghislain95/hippo/backend/internal/backup"
 	"github.com/ghislain95/hippo/backend/internal/capture"
+	"github.com/ghislain95/hippo/backend/internal/classification"
 	"github.com/ghislain95/hippo/backend/internal/config"
 	"github.com/ghislain95/hippo/backend/internal/editing"
 	"github.com/ghislain95/hippo/backend/internal/extraction"
@@ -243,6 +244,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdout 
 		Items:      editing.NewService(st, paris, logger),
 		Library:    library.NewService(st, time.Now),
 		Reviews:    review.NewService(st),
+		Categories: classification.NewService(st, logger),
 		Analyses:   pass,
 		AssetFiles: assets,
 		Logger:     logger,

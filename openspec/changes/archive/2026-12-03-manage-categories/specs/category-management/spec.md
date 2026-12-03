@@ -1,0 +1,501 @@
+# Delta: category-management
+
+## Purpose
+Describes how the user keeps the tree of categories in order: listing it, creating, renaming, moving, describing and recolouring a category, accepting what the AI proposed, deleting an empty category and merging one into another.
+
+Terms used below: **the user** is the authenticated user, **another user** a second user of the same database; a **live** row is not deleted; a **root** has no parent; a category **merged** was deleted by a merge, **deleted by hand** by `DELETE`; **creating**, **editing**, **deleting** and **merging** are `POST /api/categories`, `PATCH` and `DELETE /api/categories/{category_id}`, `POST /api/categories/{category_id}/merge`; **writes nothing** means that the next sync with the token of a sync done just before answers an empty page. Every scenario runs on a real SQLite database with every migration applied; proposed categories and the other user's data are written by test fixtures.
+
+## ADDED Requirements
+
+### Requirement: The categories are listed flat
+`GET /api/categories` SHALL answer every live category of the user, active and proposed, in creation order, flat with `parent_id`, each as the sync answers it: its own and displayed colours, and the count of the user's live items in it and its subcategories, private ones included. Another user's categories MUST NOT be answered (RG-51, RG-59, RG-90).
+
+#### Scenario: The starting tree is listed
+- **GIVEN** a user just created
+- **WHEN** the user lists the categories
+- **THEN** the answer is `200` with the 24 starting categories in creation order, each subcategory with the `parent_id` of its root
+
+#### Scenario: A proposed category is listed with its reason
+- **GIVEN** a proposed category « Kubernetes » under « Infra & DevOps », with a reason
+- **WHEN** the user lists the categories
+- **THEN** it is answered `proposed` with its `proposal_reason` and its `parent_id`
+
+#### Scenario: A deleted or merged category is not listed
+- **GIVEN** a category deleted by hand and a category merged into another
+- **WHEN** the user lists the categories
+- **THEN** neither is answered
+
+#### Scenario: The list counts live items, private ones included
+- **GIVEN** a root with a private item and a deleted item, and its subcategory with a public item
+- **WHEN** the user lists the categories
+- **THEN** the root has `item_count` 2 and the subcategory 1
+
+#### Scenario: The list gives the colour to display
+- **GIVEN** a root coloured `#3A7D44`, its subcategory without colour, and a root without colour
+- **WHEN** the user lists the categories
+- **THEN** the subcategory has `color` null and `display_color` `#3A7D44`, and the other root `display_color` the default category colour
+
+#### Scenario: Another user's categories are never listed
+- **GIVEN** another user with a category « Jardin secret »
+- **WHEN** the user lists the categories
+- **THEN** no category « Jardin secret » is answered
+
+### Requirement: A category is created active
+Creating SHALL answer `201` with an `active` category of the user, a root or under a live root of the user, active or proposed, whose status does not change. A parent that is unknown, deleted, merged or another user's MUST answer `400 unknown-category`, a parent that is a subcategory `400 category-too-deep`; nothing is written then (RG-51, RG-72, RG-90).
+
+#### Scenario: A root category is created
+- **WHEN** the user creates « Photo » without a parent
+- **THEN** the answer is `201` with a root « Photo », `active`, without description, colour nor reason, and the list holds it
+
+#### Scenario: A subcategory is created with its description and colour
+- **WHEN** the user creates « Rust » under « Dev » with a description and the colour `#aa0000`
+- **THEN** the answer is `201` with the description, the parent and the colour `#AA0000`
+
+#### Scenario: A category created under a proposed root leaves it proposed
+- **GIVEN** a proposed root « Photo »
+- **WHEN** the user creates « Argentique » under it
+- **THEN** « Argentique » is `active` and « Photo » still `proposed`
+
+#### Scenario: An unknown parent is refused at creation
+- **WHEN** the user creates « Photo » under an id that does not exist, a category deleted by hand, a merged category, and another user's root
+- **THEN** each answer is `400 unknown-category` and the list is unchanged
+
+#### Scenario: A third level is refused at creation
+- **WHEN** the user creates « Spring Boot » under « Java & Spring »
+- **THEN** the answer is `400 category-too-deep` and the list is unchanged
+
+### Requirement: A name is unique under its parent
+Creating, renaming or moving a category to a parent where another live category of the user, active or proposed, has the same normalised name MUST answer `409 name-taken` and write nothing. A deleted category's name is free (RG-54, RG-74).
+
+#### Scenario: A name taken is refused at creation
+- **GIVEN** the starting « Ménage » under « Maison & quotidien »
+- **WHEN** the user creates «  menage » under it
+- **THEN** the answer is `409 name-taken` and the list is unchanged
+
+#### Scenario: A name held by a proposal is taken
+- **GIVEN** a proposed root « Photo »
+- **WHEN** the user creates a root « photo »
+- **THEN** the answer is `409 name-taken`
+
+#### Scenario: The same name is free under another parent
+- **WHEN** the user creates « Cloud » under « Dev », while « Infra & DevOps » holds one
+- **THEN** the answer is `201`
+
+#### Scenario: The name of a deleted category is free
+- **GIVEN** « Plantes » deleted by hand
+- **WHEN** the user creates a root « Plantes »
+- **THEN** the answer is `201` with another id
+
+#### Scenario: A created category is matched by a later proposal
+- **GIVEN** « Rust » created under « Dev », and a valid response proposing « rust » under « Dev »
+- **WHEN** the batch is applied
+- **THEN** the item is filed in the created « Rust » and no category is created
+
+#### Scenario: Renaming to a taken name is refused
+- **WHEN** the user renames « Cloud » to « ci/cd », a name its parent already holds
+- **THEN** the answer is `409 name-taken` and « Cloud » is unchanged
+
+#### Scenario: Moving where the name is taken is refused
+- **GIVEN** « Cloud » created under « Dev »
+- **WHEN** the user moves it under « Infra & DevOps »
+- **THEN** the answer is `409 name-taken` and it stays under « Dev »
+
+#### Scenario: Only the final parent counts
+- **GIVEN** « Cloud » under « Infra & DevOps »
+- **WHEN** the user edits it with the name « CI/CD » and the parent « Dev »
+- **THEN** the answer is `200` with « CI/CD » under « Dev », although « Infra & DevOps » holds a « CI/CD »
+
+### Requirement: A name is trimmed and fits on one line
+A name SHALL be stored without surrounding white space, its inner spaces kept, and be, once trimmed, 1 to 50 characters with at least one visible one and no line break nor control character; any other name MUST answer `400 about:blank` and write nothing (RG-09, RG-74).
+
+#### Scenario: A name is trimmed
+- **WHEN** the user creates «  Jeux  de société  »
+- **THEN** the category is named « Jeux  de société »
+
+#### Scenario: A name of 50 characters is accepted
+- **WHEN** the user creates a category named by 50 accented characters surrounded by spaces
+- **THEN** the answer is `201` with the 50 characters
+
+#### Scenario: A name of 51 characters is refused
+- **WHEN** the user creates, then renames a category to, a name of 51 characters
+- **THEN** both answers are `400 about:blank` and nothing is written
+
+#### Scenario: A blank name is refused
+- **WHEN** the user creates categories named by nothing, by spaces, and by a zero-width space alone
+- **THEN** each answer is `400 about:blank`
+
+#### Scenario: A name on several lines is refused
+- **WHEN** the user creates categories whose name holds a line feed, a tab, U+0085, U+2028 and a NUL character
+- **THEN** each answer is `400 about:blank`
+
+### Requirement: A description is trimmed and holds 200 characters at most
+A description SHALL be stored without surrounding white space, 200 characters at most once trimmed; blank or null, it is cleared. A longer one, or one with a control character other than a line break or a tab, MUST answer `400 about:blank` and write nothing (RG-09, RG-74).
+
+#### Scenario: A description is trimmed and changed
+- **WHEN** the user edits « Cuisine » with the description «  Recettes d'ici.  »
+- **THEN** the answer is `200` with « Recettes d'ici. »
+
+#### Scenario: A blank or null description is cleared
+- **WHEN** the user edits « Cuisine » with the description «   », and « Plantes » with null
+- **THEN** both have `description` null
+
+#### Scenario: A description of 201 characters is refused
+- **WHEN** the user edits « Cuisine » with a description of 201 characters
+- **THEN** the answer is `400 about:blank` and the description is unchanged
+
+#### Scenario: A description with a control character is refused
+- **WHEN** the user edits « Cuisine » with a description that holds a NUL character
+- **THEN** the answer is `400 about:blank`
+
+### Requirement: A colour is a six-digit hexadecimal colour
+A colour SHALL be `#` and six hexadecimal digits, stored in upper case; null inherits the root's. Any other value MUST answer `400 about:blank` and write nothing (RG-59).
+
+#### Scenario: A colour is stored in upper case
+- **WHEN** the user edits « Cuisine » with the colour `#3a7d44`
+- **THEN** the answer is `200` with `color` and `display_color` `#3A7D44`
+
+#### Scenario: A null colour inherits again
+- **GIVEN** a root coloured `#3A7D44` and its subcategory coloured `#AA0000`
+- **WHEN** the user edits the subcategory with the colour null
+- **THEN** it is answered with `color` null and `display_color` `#3A7D44`
+
+#### Scenario: A malformed colour is refused
+- **WHEN** the user edits « Cuisine » with the colours `red`, `#FFF`, `#GGGGGG` and an empty text
+- **THEN** each answer is `400 about:blank` and the colour is unchanged
+
+### Requirement: An edit applies every member it carries, all or nothing
+Editing SHALL apply every member of the body together and answer `200` with the category; an absent member changes nothing, a refused member applies none. A body that changes nothing MUST write nothing (RG-72, RG-90).
+
+#### Scenario: Several members are applied together
+- **WHEN** the user edits « Cloud » with another name, description, colour and parent
+- **THEN** the answer holds the four, a later `updated_at`, and the same `status`
+
+#### Scenario: A refused member applies none
+- **WHEN** the user edits « Cloud » with a new description and an unknown parent
+- **THEN** the answer is `400 unknown-category` and the description is unchanged
+
+#### Scenario: An edit that changes nothing writes nothing
+- **WHEN** the user edits « Cuisine » with its current name surrounded by spaces, its current description, parent and colour, and the status `active`
+- **THEN** the answer is `200` with the category unchanged, `updated_at` included, and it writes nothing
+
+### Requirement: Accepting and renaming make a proposal active
+Sending `status` `active`, or a name that differs once trimmed from the stored name trimmed, SHALL make a proposed category `active`, its `proposal_reason` kept; moving, describing or recolouring it MUST NOT, and its root's status MUST NOT change. An active category never becomes proposed (RG-72).
+
+#### Scenario: A proposal is accepted
+- **GIVEN** a proposed « Kubernetes » under « Infra & DevOps »
+- **WHEN** the user edits it with the status `active`
+- **THEN** it is `active` with its name and its reason
+
+#### Scenario: Renaming a proposal accepts it
+- **GIVEN** a proposed root « Photo »
+- **WHEN** the user renames it « Photographie »
+- **THEN** it is « Photographie », `active`
+
+#### Scenario: Changing the case of a name is a rename
+- **GIVEN** a proposed root « photo »
+- **WHEN** the user renames it « Photo »
+- **THEN** it is « Photo », `active`
+
+#### Scenario: Moving, describing or recolouring does not accept
+- **GIVEN** a proposed « Kubernetes » under « Infra & DevOps »
+- **WHEN** the user moves it under « Dev », then describes it, then recolours it
+- **THEN** it has these values and is still `proposed`
+
+#### Scenario: Edge spaces written by the AI are no rename
+- **GIVEN** a proposed root stored with the name « Photo » preceded by a space
+- **WHEN** the user edits it with the name « Photo » and a colour
+- **THEN** it has the colour and is still `proposed`
+
+#### Scenario: Accepting a subcategory leaves its root proposed
+- **GIVEN** a proposed root « Photo » and its proposed subcategory « Argentique »
+- **WHEN** the user accepts « Argentique »
+- **THEN** « Argentique » is `active` and « Photo » still `proposed`
+
+#### Scenario: Another status is refused
+- **WHEN** the user edits « Cuisine » with the status `proposed`
+- **THEN** the answer is `400 about:blank` and « Cuisine » is still `active`
+
+### Requirement: A category moves within two levels
+A category SHALL move under any live root of the user, active or proposed, or become a root with a null parent. A parent that is the category itself or a subcategory, or any new parent for a category with live subcategories, MUST answer `400 category-too-deep`; an unknown, deleted, merged or another user's parent `400 unknown-category`; nothing is written then (RG-51, RG-90).
+
+#### Scenario: A subcategory moves under another root
+- **WHEN** the user moves « Cloud » under « Dev »
+- **THEN** the answer is `200` with the parent « Dev », and its items stay in it
+
+#### Scenario: A subcategory becomes a root
+- **WHEN** the user edits « Cloud » with the parent null
+- **THEN** it is a root
+
+#### Scenario: A root without subcategory moves under a root
+- **WHEN** the user moves « Cuisine » under « Maison & quotidien »
+- **THEN** it is its subcategory
+
+#### Scenario: Two levels are kept by a move
+- **WHEN** the user moves « Cuisine » under « Cloud », « Cuisine » under itself, « Dev » under « IA » and « Dev » under its subcategory « Java & Spring »
+- **THEN** each answer is `400 category-too-deep` and nothing moved
+
+#### Scenario: A proposed subcategory keeps its root from moving
+- **GIVEN** a root « Photo » whose only subcategory is proposed
+- **WHEN** the user moves « Photo » under « Dev »
+- **THEN** the answer is `400 category-too-deep`
+
+#### Scenario: A proposal created meanwhile refuses the move
+- **GIVEN** « Cuisine », listed without subcategory, then a valid response proposing « Desserts » under it, applied
+- **WHEN** the user moves « Cuisine » under « Maison & quotidien »
+- **THEN** the answer is `400 category-too-deep`
+
+#### Scenario: An unknown parent is refused at a move
+- **WHEN** the user moves « Cuisine » under an id that does not exist, a category deleted by hand, a merged category, and another user's root
+- **THEN** each answer is `400 unknown-category` and « Cuisine » is still a root
+
+### Requirement: Only an empty category is deleted
+Deleting SHALL answer `204` and delete for good a category, active or proposed, with no live item of the user, private ones included, and no live subcategory, proposed ones included; otherwise it MUST answer `409 category-not-empty` and write nothing (RG-74).
+
+#### Scenario: An empty category is deleted
+- **WHEN** the user deletes « Plantes », which holds nothing
+- **THEN** the answer is `204`, and the list and the next référentiel no longer hold it
+
+#### Scenario: An empty proposal is deleted
+- **GIVEN** a proposed category whose only item was moved elsewhere
+- **WHEN** the user deletes it
+- **THEN** the answer is `204`, and neither the list nor the review holds it
+
+#### Scenario: A category with an item is kept
+- **GIVEN** an item in « Plantes »
+- **WHEN** the user deletes « Plantes »
+- **THEN** the answer is `409 category-not-empty` and « Plantes » is still listed
+
+#### Scenario: A private item keeps its category
+- **GIVEN** a private item given the category « Plantes »
+- **WHEN** the user deletes « Plantes »
+- **THEN** the answer is `409 category-not-empty`
+
+#### Scenario: A proposed subcategory keeps its root from being deleted
+- **GIVEN** a root « Photo » whose only subcategory is proposed and empty
+- **WHEN** the user deletes « Photo »
+- **THEN** the answer is `409 category-not-empty`
+
+#### Scenario: A deleted item does not keep its category
+- **GIVEN** a deleted item that was the only one of « Plantes », and a deleted item whose tombstone still references it
+- **WHEN** the user deletes « Plantes »
+- **THEN** the answer is `204`
+
+#### Scenario: A category an analysis just filled is kept
+- **GIVEN** « Plantes » listed empty, then a valid response choosing it, applied
+- **WHEN** the user deletes « Plantes »
+- **THEN** the answer is `409 category-not-empty`
+
+### Requirement: Deleting a category is repeatable
+Deleting a category already deleted by hand or merged, and not purged yet, SHALL answer `204` and write nothing; an unknown or purged one `404` (RG-74, RG-79).
+
+#### Scenario: Deleting a category twice
+- **GIVEN** « Plantes » deleted by hand
+- **WHEN** the user deletes it again
+- **THEN** the answer is `204`, and it writes nothing
+
+#### Scenario: Deleting a merged category
+- **GIVEN** « Cuisine » merged into « Plantes »
+- **WHEN** the user deletes « Cuisine »
+- **THEN** the answer is `204`, it writes nothing, and the AI's answers naming it are still filed in « Plantes »
+
+#### Scenario: Deleting a purged category
+- **GIVEN** a category deleted 31 days ago and purged
+- **WHEN** the user deletes it
+- **THEN** the answer is `404`
+
+### Requirement: The tombstone of a category holds no content
+A category deleted by hand or merged SHALL keep no name, description, reason nor colour in the database, and another live category MAY take its name (RG-79).
+
+#### Scenario: A deleted category leaves no content
+- **GIVEN** a category named `zanzibar`, described `zanzibar`, proposed for the reason `zanzibar`
+- **WHEN** the user deletes it
+- **THEN** no row of the database's categories holds `zanzibar`, and a restart of the service changes nothing
+
+#### Scenario: A merged category leaves no content
+- **GIVEN** a root named `zanzibar` with a subcategory described `zanzibar`, and another root with a subcategory of the same name as the latter
+- **WHEN** the user merges the first root into the other
+- **THEN** no row of the database's categories holds `zanzibar`
+
+### Requirement: A merge moves what the category holds, then deletes it
+Merging SHALL move every live item, private ones included, and every live subcategory of the category into the target, delete the category, and answer `200` with the target, whose name, colour and description MUST NOT change; a subcategory may be merged into its own root. It is all or nothing (RG-72, RG-74).
+
+#### Scenario: A proposal is merged into a category
+- **GIVEN** a proposed « K8s » with two items, one private, and an active « Kubernetes », described and coloured, with one
+- **WHEN** the user merges « K8s » into « Kubernetes »
+- **THEN** the answer is « Kubernetes » unchanged but `item_count` 3, the three items are in it, and « K8s » is neither listed nor in the review
+
+#### Scenario: Subcategories move under the target
+- **GIVEN** « Dev » with items in its subcategories
+- **WHEN** the user merges « Dev » into « IA »
+- **THEN** its subcategories are under « IA » with the same ids, colours and items, and take the displayed colour of « IA » when they have none
+
+#### Scenario: A subcategory is merged into its own root
+- **GIVEN** an item in « Cloud »
+- **WHEN** the user merges « Cloud » into « Infra & DevOps »
+- **THEN** the item is in « Infra & DevOps » itself
+
+#### Scenario: A root without subcategory is merged into a subcategory
+- **GIVEN** an item in « Cuisine »
+- **WHEN** the user merges « Cuisine » into « Astuces pratiques »
+- **THEN** the item is in « Astuces pratiques »
+
+#### Scenario: The items go to the target, not to its subcategory of the same name
+- **GIVEN** a root « Cloud » with an item, and « Infra & DevOps » with its subcategory « Cloud »
+- **WHEN** the user merges the root into « Infra & DevOps »
+- **THEN** the item is in « Infra & DevOps » itself
+
+#### Scenario: An item being analysed moves with its category
+- **GIVEN** a `submitted` item queued again from « Cuisine », then « Cuisine » merged into « Plantes »
+- **WHEN** its request is reported in error
+- **THEN** the item is `extracted`, in « Plantes », with its fiche
+
+#### Scenario: A merge that fails writes nothing
+- **GIVEN** a database that refuses the write of the second item of « Cuisine »
+- **WHEN** the user merges « Cuisine » into « Plantes »
+- **THEN** the answer is `500`, both items are in « Cuisine », and « Cuisine » is listed
+
+### Requirement: A merge reunites the subcategories of the same name
+A subcategory of the merged category whose normalised name a live subcategory of the target has SHALL be merged into it: its items move there and it is deleted; the target's keeps its name, colour and description (RG-54, RG-74).
+
+#### Scenario: Subcategories of the same normalised name are reunited
+- **GIVEN** « Dev » with « Outils », two items, and « Photo » with « OUTILS » and « Argentique », one item in each
+- **WHEN** the user merges « Photo » into « Dev »
+- **THEN** « Dev » has one « Outils », its own, with three items, and « Argentique » with its item
+
+#### Scenario: A deleted subcategory of the target reunites nothing
+- **GIVEN** « Dev » whose « Outils » was deleted by hand, and « Photo » with « Outils »
+- **WHEN** the user merges « Photo » into « Dev »
+- **THEN** the « Outils » of « Photo » moves under « Dev » with its id
+
+### Requirement: An active category makes the proposal it is merged into active
+A proposed target SHALL become `active` when the category merged into it is active, and so SHALL a proposed subcategory when the one reunited with it is; no other status changes (RG-72, RG-74).
+
+#### Scenario: An active category makes a proposed target active
+- **GIVEN** an active « Cuisine » and a proposed root « Recettes »
+- **WHEN** the user merges « Cuisine » into « Recettes »
+- **THEN** « Recettes » is `active`
+
+#### Scenario: A proposal leaves a proposed target proposed
+- **GIVEN** two proposed roots
+- **WHEN** the user merges one into the other
+- **THEN** the target is still `proposed`
+
+#### Scenario: Each reunited pair is considered on its own
+- **GIVEN** a proposed root with an active « Outils » and a proposed « Argentique », and a proposed target with « Outils » and « Argentique », both proposed
+- **WHEN** the user merges the first into the target
+- **THEN** the target's « Outils » is `active`, and « Argentique » and the target still `proposed`
+
+#### Scenario: A subcategory made active leaves its root proposed
+- **GIVEN** an active « Cuisine » and a proposed subcategory of a proposed root
+- **WHEN** the user merges « Cuisine » into the subcategory
+- **THEN** the subcategory is `active` and its root still `proposed`
+
+### Requirement: A merge keeps pins, corrections and analyses
+A merge SHALL leave the pin, the manual corrections, the analysis date, the status and the fiche of every item it moves unchanged, queue nothing for analysis, and list no item again in the review (RG-61, RG-70, RG-74, RG-77).
+
+#### Scenario: Pins and corrections are kept
+- **GIVEN** a pinned item of « Cuisine » with a category corrected by hand, and an item without any correction
+- **WHEN** the user merges « Cuisine » into « Plantes »
+- **THEN** the first is pinned, first in « Plantes », with the same `user_edited`, and the second has an empty one
+
+#### Scenario: A corrected category stays locked on the target
+- **GIVEN** an item whose category was corrected to « Cuisine », merged into « Plantes »
+- **WHEN** a reanalysis answers another category
+- **THEN** the item stays in « Plantes »
+
+#### Scenario: A merge brings nothing back to the review
+- **GIVEN** analysed items of « Cuisine » and a review completed
+- **WHEN** the user merges « Cuisine » into « Plantes »
+- **THEN** the review lists no item, and no item is queued
+
+### Requirement: A merge is refused when it makes no sense
+Merging a category into itself or its own subcategory MUST answer `400 invalid-merge-target`; into an unknown, deleted, merged or another user's target `400 unknown-category`; into a subcategory while the category has live subcategories, proposed ones included, `400 category-too-deep`; nothing is written then (RG-51, RG-74, RG-90).
+
+#### Scenario: A category is not merged into itself
+- **WHEN** the user merges « Cuisine » into « Cuisine »
+- **THEN** the answer is `400 invalid-merge-target`
+
+#### Scenario: A root is not merged into its own subcategory
+- **WHEN** the user merges « Dev » into « Java & Spring »
+- **THEN** the answer is `400 invalid-merge-target` and the list is unchanged
+
+#### Scenario: An unknown target is refused
+- **WHEN** the user merges « Cuisine » into an id that does not exist, a category deleted by hand, a merged category, and another user's category
+- **THEN** each answer is `400 unknown-category` and « Cuisine » is still listed
+
+#### Scenario: A merge that would make a third level is refused
+- **GIVEN** a root whose only subcategory is proposed
+- **WHEN** the user merges it into « Cloud »
+- **THEN** the answer is `400 category-too-deep` and the list is unchanged
+
+### Requirement: A merge sent again answers its target
+Merging a category already merged, and not purged yet, into the live category that is the final target of its merges SHALL answer `200` with that category and write nothing; into any other one, `404` (RG-74).
+
+#### Scenario: A merge sent twice
+- **GIVEN** « Cuisine » merged into « Plantes »
+- **WHEN** the user merges « Cuisine » into « Plantes » again
+- **THEN** the answer is `200` with « Plantes », and it writes nothing
+
+#### Scenario: A merge sent again after the target was merged
+- **GIVEN** « Cuisine » merged into « Plantes », then « Plantes » into « Jeux vidéo »
+- **WHEN** the user merges « Cuisine » into « Jeux vidéo », then into « Dev »
+- **THEN** the answers are `200` with « Jeux vidéo », then `404`
+
+#### Scenario: A merge of a category deleted by hand
+- **GIVEN** « Cuisine » deleted by hand
+- **WHEN** the user merges « Cuisine » into « Plantes »
+- **THEN** the answer is `404`
+
+### Requirement: The bodies follow the contract strictly
+A body with an undeclared member, data after the value, a wrong type, a missing required member, null for a member that cannot be cleared, or without any member for an edit MUST answer `400 about:blank` and write nothing (ADR-0017).
+
+#### Scenario: A creation outside the contract is refused
+- **WHEN** the user creates with `{}`, a null name, a numeric name, an undeclared member `status`, and data after the object
+- **THEN** each answer is `400 about:blank` and the list is unchanged
+
+#### Scenario: An edit outside the contract is refused
+- **WHEN** the user edits « Cuisine » with `{}`, a null name, a null status, and an undeclared member
+- **THEN** each answer is `400 about:blank` and « Cuisine » is unchanged
+
+#### Scenario: A merge outside the contract is refused
+- **WHEN** the user merges « Cuisine » with `{}`, a null target, a target of `0`, and an undeclared member
+- **THEN** each answer is `400 about:blank` and « Cuisine » is still listed
+
+#### Scenario: The refusals come in a fixed order
+- **WHEN** the user edits an unknown category with a malformed colour, then an unknown category with a taken name, then « Cloud » with an unknown parent and a taken name, then « Cuisine » under itself with a taken name
+- **THEN** the answers are `400 about:blank`, `404`, `400 unknown-category`, `400 category-too-deep`
+
+### Requirement: Only the owner manages a category
+Every category operation SHALL require the token, and answer `404` for a category that is unknown, deleted (`DELETE` and a merge sent again excepted) or another user's, writing nothing (RG-90).
+
+#### Scenario: The category operations need the token
+- **WHEN** a client sends each of the five operations without a token, then with a wrong one
+- **THEN** each answer is `401` and nothing is written
+
+#### Scenario: Another user's category is not found
+- **GIVEN** another user's empty category
+- **WHEN** the user edits, deletes and merges it
+- **THEN** each answer is `404` and the other user's categories and items are unchanged
+
+#### Scenario: A deleted category is not edited
+- **GIVEN** a category deleted by hand and a merged one
+- **WHEN** the user edits each
+- **THEN** both answers are `404`
+
+#### Scenario: A merged category cannot be chosen by hand
+- **GIVEN** « Cuisine » merged into « Plantes »
+- **WHEN** the user gives an item the category « Cuisine »
+- **THEN** the answer is `400 unknown-category` and the item is unchanged
+
+### Requirement: Managing categories sends nothing to the AI and logs no content
+No category operation SHALL call the AI service nor queue an item; their log lines and error answers MUST hold ids and counts only, never a name, description, colour or title (RG-12, RG-56, ADR-0027).
+
+#### Scenario: Managing categories sends nothing to the AI
+- **GIVEN** public and private items, analysed and waiting
+- **WHEN** the user creates, edits, merges, deletes and lists categories
+- **THEN** the AI service receives no call and no item changes its status
+
+#### Scenario: Managing categories logs no content
+- **GIVEN** a category named and described `zanzibar` with an item titled `zanzibar`, and the log level `debug`
+- **WHEN** the user creates, edits, merges and deletes it, with refused requests of each kind, and one that fails on a database error
+- **THEN** no log line nor problem body contains `zanzibar`

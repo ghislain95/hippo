@@ -14,9 +14,6 @@ const bundledContract = "../../../api/openapi.bundled.gen.json"
 // requestBodies holds one valid JSON body per operation whose request body is required. A new
 // operation with a required body and no entry here fails the test, so that it gets a case.
 var requestBodies = map[string]string{
-	"createCategory":    `{"name": "Kubernetes"}`,
-	"updateCategory":    `{"name": "Orchestration"}`,
-	"mergeCategory":     `{"target_id": 2}`,
 	"updateContentType": `{"name": "Évènement"}`,
 	"mergeContentType":  `{"target_key": "note"}`,
 	"updateTag":         `{"name": "go"}`,
@@ -49,6 +46,12 @@ var implementedOperations = map[string]bool{
 	// morning-review (E4-06)
 	"getReview":      true,
 	"completeReview": true,
+	// manage-categories (E4-07)
+	"listCategories": true,
+	"createCategory": true,
+	"updateCategory": true,
+	"deleteCategory": true,
+	"mergeCategory":  true,
 }
 
 type contractOperation struct {

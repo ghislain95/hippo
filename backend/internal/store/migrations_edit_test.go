@@ -38,7 +38,9 @@ func TestMigrationEditAndDelete(t *testing.T) {
 	t.Run("adds a null reading date to the existing items and changes no other row", func(t *testing.T) {
 		seed, path := version9(t)
 		before := dumpRows(t, rawDB(t, path))
-		db := store.MigrateOnlyForTest(t, path)
+		// Up to 00010 only: later migrations add columns of their own (00012).
+		storetest.CreateAtVersion(t, path, 10)
+		db := rawDB(t, path)
 		var withDate int
 		if err := db.QueryRowContext(t.Context(), `SELECT COUNT(*) FROM items WHERE read_progress_at IS NOT NULL`).Scan(&withDate); err != nil {
 			t.Fatalf("read items: %v", err)
