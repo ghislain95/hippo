@@ -19,8 +19,9 @@ type startingRoot struct {
 }
 
 // startingTree mirrors the table of docs/metier.md section 6, in its order. Every user gets it
-// once (seedCategories). Two levels only (RG-51): this static tree is the only writer of
-// categories in E3-01.
+// once (seedCategories). Two levels only (RG-51), as every writer of a category keeps them: this
+// static tree, the proposals (resolveProposedCategory), and the creations, edits and merges of
+// the user (CreateCategory, UpdateCategory, MergeCategory).
 var startingTree = []startingRoot{
 	{
 		"Dev", "Développement logiciel : langages, frameworks, bases de données, conception, tests.",
@@ -122,6 +123,75 @@ func (s *Store) Categories(ctx context.Context, userID string) ([]Category, erro
 	return categories, nil
 }
 
+// NewCategory is a category created by its user, its members in their form
+// (internal/classification).
+type NewCategory struct {
+	Name        string
+	ParentID    *int64 // nil for a root
+	Description *string
+	Color       *string // nil inherits the root's (RG-59)
+}
+
+// ListCategories returns the live categories of userID, active and proposed, by id (creation
+// order), in one read-only transaction, each as a sync reads it: its root's colour, and the user's
+// live items in it and its subcategories (E4-07, RG-51, RG-59).
+func (s *Store) ListCategories(ctx context.Context, userID string) ([]SyncCategory, error) {
+	tx, err := readOnlyTx(ctx, s.db)
+	if err != nil {
+		return nil, fmt.Errorf("list categories: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }() // read only: nothing to commit
+	ids, err := syncIDs(ctx, tx, `SELECT CAST(id AS TEXT) FROM categories WHERE user_id = ? AND deleted_at IS NULL ORDER BY id`, userID)
+	if err != nil {
+		return nil, fmt.Errorf("list categories: %w", err)
+	}
+	return syncCategories(ctx, tx, userID, ids)
+}
+
+// CreateCategory creates an active category of userID in one write transaction, with its own
+// change_seq, and returns it as a sync reads it (E4-07, RG-72, manage-categories design D5). It
+// writes nothing and returns ErrUnknownCategory for a parent that is no live category of the user,
+// ErrCategoryTooDeep for one that is a subcategory (RG-51), ErrNameTaken when the normalised name
+// is taken under it (RG-54, RG-74). The status of the parent does not change.
+func (s *Store) CreateCategory(ctx context.Context, userID string, c NewCategory) (SyncCategory, error) {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return SyncCategory{}, fmt.Errorf("create category: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }() // no-op after Commit
+
+	if c.ParentID != nil {
+		if err := checkParent(ctx, tx, userID, *c.ParentID); err != nil {
+			return SyncCategory{}, err
+		}
+	}
+	key := naming.CategoryKey(c.Name)
+	if err := checkNameFree(ctx, tx, userID, nullOf(c.ParentID), key, 0); err != nil { // no row has the id 0
+		return SyncCategory{}, err
+	}
+	seq, err := nextChangeSeq(ctx, tx)
+	if err != nil {
+		return SyncCategory{}, err
+	}
+	date := s.now().UTC().Format(TimeLayout)
+	var id int64
+	err = tx.QueryRowContext(ctx,
+		`INSERT INTO categories (user_id, name, name_key, description, parent_id, status, color, created_at, updated_at, change_seq)
+		 VALUES (?, ?, ?, ?, ?, 'active', ?, ?, ?, ?) RETURNING id`,
+		userID, c.Name, key, c.Description, c.ParentID, c.Color, date, date, seq).Scan(&id)
+	if err := asNameTaken(err); err != nil {
+		return SyncCategory{}, fmt.Errorf("create category: %w", err)
+	}
+	created, err := syncCategory(ctx, tx, userID, id)
+	if err != nil {
+		return SyncCategory{}, err
+	}
+	if err := tx.Commit(); err != nil {
+		return SyncCategory{}, fmt.Errorf("create category: %w", err)
+	}
+	return created, nil
+}
+
 // fillCategoryKeys writes the normalised name of every category that has none (design D9):
 // migration 00007 adds the column, and a migration is SQL only, whose lower() folds ASCII
 // only. One transaction, user by user, each statement filtered by user_id (RG-90), deleted
@@ -209,8 +279,9 @@ func categoriesWithoutKey(ctx context.Context, tx *sql.Tx, userID string) ([]cat
 }
 
 // resolveProposedCategory files a proposed category of userID inside tx and returns its id
-// (design D6 step 3). Its parent is corrected first (RG-55): none, unknown, deleted or another
-// user's → a root; a sub-category → its root when that root is not deleted, else a root. Then
+// (design D6 step 3). Its parent is corrected first (RG-55): a merged one is followed to its
+// target; none, unknown, deleted by hand or another user's → a root; a sub-category → its root
+// when that root is not deleted, else a root. Then
 // a non-deleted category of the user under the same parent with the same normalised name is
 // reused unchanged (RG-54, RG-56); otherwise one is inserted proposed, without a colour of its
 // own (RG-59), with its own change_seq. The depth (RG-51) holds: a parent is always a root.
@@ -246,22 +317,27 @@ func resolveProposedCategory(ctx context.Context, tx *sql.Tx, userID string, p P
 }
 
 // correctedParent returns the parent a proposed category of userID goes under (RG-55): NULL
-// for a root. Only a non-deleted category of the user counts.
+// for a root. A merged parent is first replaced by the live category its merges end at (RG-74,
+// manage-categories design D8); only a live category of the user counts.
 func correctedParent(ctx context.Context, tx *sql.Tx, userID string, proposed *int64) (sql.Null[int64], error) {
 	root := sql.Null[int64]{}
 	if proposed == nil {
 		return root, nil
 	}
-	var grandParent sql.Null[int64]
-	err := tx.QueryRowContext(ctx,
-		`SELECT parent_id FROM categories WHERE id = ? AND user_id = ? AND deleted_at IS NULL`, *proposed, userID).Scan(&grandParent)
-	switch {
-	case errors.Is(err, sql.ErrNoRows):
+	parentID, found, err := finalTarget(ctx, tx, userID, *proposed)
+	if err != nil {
+		return root, err
+	}
+	if !found {
 		return root, nil
-	case err != nil:
+	}
+	var grandParent sql.Null[int64]
+	if err := tx.QueryRowContext(ctx,
+		`SELECT parent_id FROM categories WHERE id = ? AND user_id = ? AND deleted_at IS NULL`, parentID, userID).Scan(&grandParent); err != nil {
 		return root, fmt.Errorf("read proposed parent: %w", err)
-	case !grandParent.Valid:
-		return sql.Null[int64]{V: *proposed, Valid: true}, nil
+	}
+	if !grandParent.Valid {
+		return sql.Null[int64]{V: parentID, Valid: true}, nil
 	}
 	var alive bool
 	if err := tx.QueryRowContext(ctx,
@@ -273,4 +349,27 @@ func correctedParent(ctx context.Context, tx *sql.Tx, userID string, proposed *i
 		return root, nil
 	}
 	return grandParent, nil
+}
+
+// finalTarget returns the live category of userID that id is, or ends at following
+// merged_into_id (RG-74, manage-categories design D8); false when there is none: an unknown id, a
+// category deleted by hand, or one whose last target was. Every hop is filtered by user_id
+// (RG-90): the column references the id alone. At most one row of a chain is live, the last:
+// only a deleted row has a redirection. UNION ends even a forged cycle.
+func finalTarget(ctx context.Context, q querier, userID string, id int64) (int64, bool, error) {
+	var target int64
+	err := q.QueryRowContext(ctx,
+		`WITH RECURSIVE hops (id, next_id, live) AS (
+		   SELECT id, merged_into_id, deleted_at IS NULL FROM categories WHERE user_id = ? AND id = ?
+		   UNION
+		   SELECT c.id, c.merged_into_id, c.deleted_at IS NULL FROM categories c JOIN hops h ON c.id = h.next_id WHERE c.user_id = ?
+		 )
+		 SELECT id FROM hops WHERE live`, userID, id, userID).Scan(&target)
+	switch {
+	case errors.Is(err, sql.ErrNoRows):
+		return 0, false, nil
+	case err != nil:
+		return 0, false, fmt.Errorf("follow merged category: %w", err)
+	}
+	return target, true, nil
 }

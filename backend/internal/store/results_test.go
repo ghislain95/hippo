@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"reflect"
 	"testing"
 	"time"
 
@@ -71,6 +72,23 @@ func (e *resultsEnv) categoryID(t *testing.T, userID, name string) int64 {
 	}
 	t.Fatalf("no category %q", name)
 	return 0
+}
+
+// merge merges the category of the owner named source into the one named target, and returns the
+// id of source.
+func (e *resultsEnv) merge(t *testing.T, source, target string) int64 {
+	t.Helper()
+	id := e.categoryID(t, e.users[0], source)
+	e.mergeIDs(t, id, e.categoryID(t, e.users[0], target))
+	return id
+}
+
+// mergeIDs merges the owner's category id into target.
+func (e *resultsEnv) mergeIDs(t *testing.T, id, target int64) {
+	t.Helper()
+	if merged, err := e.st.MergeCategory(context.Background(), e.users[0], id, target); err != nil || merged.AlreadyMerged {
+		t.Fatalf("MergeCategory = %+v, %v", merged, err)
+	}
 }
 
 func (e *resultsEnv) settle(t *testing.T, userID, batchID, itemID string, outcome store.Outcome) store.Settlement {
@@ -449,6 +467,74 @@ func TestWriteAnalysis(t *testing.T) {
 			},
 			wantParent: func(*testing.T, *resultsEnv) *int64 { return nil },
 		},
+		// The scenarios of a merged or moved parent (manage-categories design D8).
+		{
+			name: "A merged parent is replaced by its target", category: "Potager",
+			parent:     func(t *testing.T, e *resultsEnv) *int64 { return ptr(e.merge(t, "Cuisine", "Plantes")) },
+			wantParent: func(t *testing.T, e *resultsEnv) *int64 { return ptr(e.categoryID(t, e.users[0], "Plantes")) },
+		},
+		{
+			name: "A parent merged twice is followed to the end", category: "Potager",
+			parent: func(t *testing.T, e *resultsEnv) *int64 {
+				cuisine := e.merge(t, "Cuisine", "Plantes")
+				e.merge(t, "Plantes", "Jeux vidéo")
+				return &cuisine
+			},
+			wantParent: func(t *testing.T, e *resultsEnv) *int64 { return ptr(e.categoryID(t, e.users[0], "Jeux vidéo")) },
+		},
+		{
+			name: "A parent merged into a sub-category gives its root", category: "Potager",
+			parent: func(t *testing.T, e *resultsEnv) *int64 { return ptr(e.merge(t, "Cuisine", "Astuces pratiques")) },
+			wantParent: func(t *testing.T, e *resultsEnv) *int64 {
+				return ptr(e.categoryID(t, e.users[0], "Maison & quotidien"))
+			},
+		},
+		{
+			name: "A sub-category reunited by a merge gives the target as parent", category: "Helm",
+			parent: func(t *testing.T, e *resultsEnv) *int64 {
+				dev := e.categoryID(t, e.users[0], "Dev")
+				photo := storetest.AddCategory(t, e.path, e.users[0], storetest.NewCategory{Name: "Photo", Status: "active"})
+				theirs := storetest.AddCategory(t, e.path, e.users[0], storetest.NewCategory{Name: "Outils", ParentID: &photo, Status: "active"})
+				storetest.AddCategory(t, e.path, e.users[0], storetest.NewCategory{Name: "Outils", ParentID: &dev, Status: "active"})
+				e.mergeIDs(t, photo, dev)
+				return &theirs
+			},
+			wantParent: func(t *testing.T, e *resultsEnv) *int64 { return ptr(e.categoryID(t, e.users[0], "Dev")) },
+		},
+		{
+			name: "A merged parent whose target was deleted makes a root", category: "Potager",
+			parent: func(t *testing.T, e *resultsEnv) *int64 {
+				plantes := e.categoryID(t, e.users[0], "Plantes")
+				cuisine := e.merge(t, "Cuisine", "Plantes")
+				if deleted, err := e.st.DeleteCategory(context.Background(), e.users[0], plantes); err != nil || !deleted {
+					t.Fatalf("DeleteCategory = %v, %v", deleted, err)
+				}
+				return &cuisine
+			},
+			wantParent: func(*testing.T, *resultsEnv) *int64 { return nil },
+		},
+		{
+			name: "A parent moved under a root gives that root", category: "Desserts",
+			parent: func(t *testing.T, e *resultsEnv) *int64 {
+				cuisine, maison := e.categoryID(t, e.users[0], "Cuisine"), e.categoryID(t, e.users[0], "Maison & quotidien")
+				if _, err := e.st.UpdateCategory(context.Background(), e.users[0], cuisine, store.CategoryEdit{ParentID: set(maison)}); err != nil {
+					t.Fatalf("UpdateCategory: %v", err)
+				}
+				return &cuisine
+			},
+			wantParent: func(t *testing.T, e *resultsEnv) *int64 {
+				return ptr(e.categoryID(t, e.users[0], "Maison & quotidien"))
+			},
+		},
+		{
+			name: "a parent merged into another user's category makes a root", category: "Potager",
+			parent: func(t *testing.T, e *resultsEnv) *int64 {
+				cuisine := e.categoryID(t, e.users[0], "Cuisine")
+				storetest.MergeCategory(t, e.path, e.users[0], cuisine, e.categoryID(t, e.users[1], "Plantes"), e.clock.Now())
+				return &cuisine
+			},
+			wantParent: func(*testing.T, *resultsEnv) *int64 { return nil },
+		},
 		{
 			name: "Another user's category as parent makes a root", category: "Photo",
 			parent:     func(t *testing.T, e *resultsEnv) *int64 { return ptr(e.categoryID(t, e.users[1], "Dev")) },
@@ -580,6 +666,39 @@ func TestWriteAnalysis(t *testing.T) {
 			}
 		})
 	}
+
+	t.Run("The match is made under the target of a merged parent", func(t *testing.T) {
+		e := newResultsEnv(t)
+		batchID, ids := e.submitted(t, e.users[0], 1)
+		plantes := e.categoryID(t, e.users[0], "Plantes")
+		potager := storetest.AddCategory(t, e.path, e.users[0], storetest.NewCategory{Name: "Potager", ParentID: &plantes, Status: "active"})
+		cuisine := e.merge(t, "Cuisine", "Plantes")
+		before := len(store.CategoryRowsForTest(t, e.st, e.users[0]))
+		got := e.mustAnalyse(t, e.users[0], batchID, ids[0], withProposedCategory(validTip(0), "potager", &cuisine))
+		if after := len(store.CategoryRowsForTest(t, e.st, e.users[0])); after != before || *got.CategoryID != potager {
+			t.Errorf("categories %d → %d, item in %d; want none created and the item in Potager (%d)", before, after, *got.CategoryID, potager)
+		}
+	})
+
+	// Requirement « A proposal of the same name as a merged category is a new proposal ».
+	t.Run("A proposal of the name of a merged category is created", func(t *testing.T) {
+		e := newResultsEnv(t)
+		batchID, ids := e.submitted(t, e.users[0], 1)
+		infra := e.categoryID(t, e.users[0], "Infra & DevOps")
+		storetest.AddCategory(t, e.path, e.users[0], storetest.NewCategory{Name: "Kubernetes", ParentID: &infra, Status: "active"})
+		k8s := storetest.AddCategory(t, e.path, e.users[0], storetest.NewCategory{Name: "K8s", ParentID: &infra, Status: "proposed"})
+		e.merge(t, "K8s", "Kubernetes")
+		before := categoryNamed(t, e.st, e.users[0], "Kubernetes")
+		got := e.mustAnalyse(t, e.users[0], batchID, ids[0], withProposedCategory(validTip(0), "K8s", &infra))
+		created := categoryNamed(t, e.st, e.users[0], "K8s")
+		if len(created) != 1 || created[0].ID == k8s || created[0].Status != "proposed" || created[0].ParentID == nil ||
+			*created[0].ParentID != infra || *got.CategoryID != created[0].ID {
+			t.Errorf("K8s = %+v, item in %d; want a new proposal under Infra & DevOps holding the item", created, *got.CategoryID)
+		}
+		if after := categoryNamed(t, e.st, e.users[0], "Kubernetes"); !reflect.DeepEqual(after, before) {
+			t.Errorf("Kubernetes = %+v, want %+v unchanged", after, before)
+		}
+	})
 
 	t.Run("Two items of a batch proposing the same category get one", func(t *testing.T) {
 		e := newResultsEnv(t)

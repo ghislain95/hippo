@@ -63,7 +63,7 @@ func readReview(ctx context.Context, tx *sql.Tx, userID string) (ReviewData, err
 	if data.Items, err = reviewItems(ctx, tx, userID, data.LastReviewAt); err != nil {
 		return ReviewData{}, err
 	}
-	categoryIDs, err := proposalIDs(ctx, tx,
+	categoryIDs, err := syncIDs(ctx, tx,
 		`SELECT CAST(id AS TEXT) FROM categories WHERE user_id = ? AND status = 'proposed' AND deleted_at IS NULL ORDER BY id`, userID)
 	if err != nil {
 		return ReviewData{}, fmt.Errorf("read proposed categories: %w", err)
@@ -72,7 +72,7 @@ func readReview(ctx context.Context, tx *sql.Tx, userID string) (ReviewData, err
 		return ReviewData{}, err
 	}
 	// content_types is shared by every user (ADR-0022).
-	keys, err := proposalIDs(ctx, tx,
+	keys, err := syncIDs(ctx, tx,
 		`SELECT key FROM content_types WHERE status = 'proposed' AND deleted_at IS NULL ORDER BY id`)
 	if err != nil {
 		return ReviewData{}, fmt.Errorf("read proposed content types: %w", err)
@@ -112,9 +112,9 @@ func reviewItems(ctx context.Context, tx *sql.Tx, userID string, since *time.Tim
 	return items, nil
 }
 
-// proposalIDs reads the ids of query, as text, in the form syncCategories and syncContentTypes
-// take them.
-func proposalIDs(ctx context.Context, tx *sql.Tx, query string, args ...any) ([]any, error) {
+// syncIDs reads the ids of query, as text, in the form syncCategories and syncContentTypes take
+// them.
+func syncIDs(ctx context.Context, tx *sql.Tx, query string, args ...any) ([]any, error) {
 	rows, err := tx.QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, err

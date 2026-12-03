@@ -124,26 +124,38 @@ func (f fixture) spent(t *testing.T, userID string, cost float64) {
 // the call waits; wait returns the status of the answer.
 func (f fixture) held(t *testing.T, id string) (release func(), wait func() int) {
 	t.Helper()
+	release, answer := f.heldAnswer(t, id)
+	return release, func() int { status, _ := answer(); return status }
+}
+
+// heldAnswer is held, and wait returns the status and the body of the answer.
+func (f fixture) heldAnswer(t *testing.T, id string) (release func(), wait func() (int, []byte)) {
+	t.Helper()
 	started, release := f.ai.HoldMessages()
 	t.Cleanup(release)
-	status := make(chan int, 1)
+	type answer struct {
+		status int
+		body   []byte
+	}
+	done := make(chan answer, 1)
 	go func() {
 		req, err := http.NewRequestWithContext(context.Background(), http.MethodPost, f.server.URL+fmt.Sprintf(analyzePathFormat, id), nil)
 		if err != nil {
-			status <- 0
+			done <- answer{}
 			return
 		}
 		req.Header.Set("Authorization", "Bearer "+testToken)
 		resp, err := f.server.Client().Do(req)
 		if err != nil {
-			status <- 0
+			done <- answer{}
 			return
 		}
+		body, _ := io.ReadAll(resp.Body) // a cut body fails the caller's decoding
 		_ = resp.Body.Close()
-		status <- resp.StatusCode
+		done <- answer{resp.StatusCode, body}
 	}()
 	<-started
-	return release, func() int { return <-status }
+	return release, func() (int, []byte) { a := <-done; return a.status, a.body }
 }
 
 // unchanged checks that the stored item of userID did not change since before.

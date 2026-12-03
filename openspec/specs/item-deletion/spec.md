@@ -72,7 +72,7 @@ An item SHALL be deletable whatever its processing status and privacy, including
 - **THEN** the answer is `204` and the item answers `404`
 
 ### Requirement: Tombstones are purged after 30 days
-At start-up and every night just before the nightly backup, every tombstone of an item, category, content type or tag deleted more than 30 days ago SHALL be removed for good, unless another row still references it. A younger tombstone SHALL stay (RG-79, ADR-0018, ADR-0035).
+At start-up and every night just before the nightly backup, every tombstone of an item, category, content type or tag deleted more than 30 days ago SHALL be removed for good, unless another row still references it, as a merged category does the one it was merged into. A younger tombstone SHALL stay (RG-79, ADR-0018, ADR-0035).
 
 #### Scenario: A tombstone of 31 days is purged
 - **GIVEN** an item of the user deleted 31 days ago and another deleted 29 days ago
@@ -93,6 +93,21 @@ At start-up and every night just before the nightly backup, every tombstone of a
 - **GIVEN** a category of the user deleted 31 days ago, still the parent of a live subcategory
 - **WHEN** the purge runs
 - **THEN** the category's tombstone is still there, and the subcategory is unchanged
+
+#### Scenario: Merged categories are purged in their order
+- **GIVEN** a category merged 33 days ago into a second one, itself merged 32 days ago into a third one, deleted by hand 31 days ago, and an item deleted 31 days ago
+- **WHEN** the purge runs
+- **THEN** none of the four is in the database any more
+
+#### Scenario: The target of a merge stays as long as the category merged into it
+- **GIVEN** a category merged 29 days ago into a second one whose tombstone, after the server's clock went back, is dated 31 days ago, and an item deleted 31 days ago
+- **WHEN** the purge runs
+- **THEN** the item is purged, and both categories' tombstones are still there
+
+#### Scenario: A subcategory reunited by a merge is purged with its category
+- **GIVEN** a root merged 31 days ago with a subcategory reunited with one of the target
+- **WHEN** the purge runs
+- **THEN** both tombstones are gone, and the target and its subcategory are unchanged
 
 #### Scenario: A failed purge does not stop the backup
 - **GIVEN** a purge that fails on a database error

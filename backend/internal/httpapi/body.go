@@ -36,6 +36,12 @@ func strictBody(pattern string) (any, bool) {
 		return &ReadingProgress{}, true
 	case completeReviewPattern:
 		return &ReviewDoneRequest{}, true
+	case createCategoryPattern:
+		return &CategoryCreate{}, true
+	case updateCategoryPattern:
+		return &CategoryPatch{}, true
+	case mergeCategoryPattern:
+		return &CategoryMerge{}, true
 	default:
 		return nil, false
 	}
@@ -54,6 +60,12 @@ func nonNullMembers(pattern string) []string {
 	case completeReviewPattern:
 		// A null date decodes to the zero date without error.
 		return []string{"reviewed_until"}
+	case createCategoryPattern:
+		return []string{"name"}
+	case updateCategoryPattern:
+		return []string{"name", "status"}
+	case mergeCategoryPattern:
+		return []string{"target_id"}
 	default:
 		return nil
 	}
@@ -182,6 +194,10 @@ const (
 	updateReadingProgressPattern = "PUT /api/items/{item_id}/progress"
 	// completeReviewPattern is POST /done (morning-review, E4-06).
 	completeReviewPattern = "POST /api/review/done"
+	// The writes of the tree that have a body (manage-categories, E4-07).
+	createCategoryPattern = "POST /api/categories"
+	updateCategoryPattern = "PATCH /api/categories/{category_id}"
+	mergeCategoryPattern  = "POST /api/categories/{category_id}/merge"
 	// analyzeItemPattern waits for a direct call to the AI service: up to a few minutes.
 	analyzeItemPattern = "POST /api/items/{item_id}/analyze"
 )
