@@ -49,7 +49,7 @@ No contract, server or local migration, prompt or fiche schema change: the work 
 
 ## 10. Checks
 
-- [ ] 10.1 `make check` green
+- [x] 10.1 `make check` green
 - [x] 10.2 `code-reviewer` on the uncommitted diff, `/web-design-guidelines` on the screens, no 🛑 or 🔴 left
-- [ ] 10.3 `/opsx:verify`
+- [x] 10.3 `/opsx:verify`
 - [ ] 10.4 /dod-check passes (make check green, definition of done in docs/dev/workflow.md)

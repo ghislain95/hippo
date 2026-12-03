@@ -380,6 +380,8 @@ RG-01 à RG-06, RG-10 · ADR-0014, ADR-0036
 
 ### E5-03 — Bibliothèque · M
 
+✅ Terminé le 3 décembre 2026 par le change `library` ([archive](../openspec/changes/archive/2026-12-03-library/proposal.md)), avec la navigation à onglets et Aujourd'hui, vérifié sur le simulateur (iPhone 18 Pro) — **QA iPhone différée** à la QA groupée : textes marqués *(session)* dans [`mockups.md`](../openspec/changes/archive/2026-12-03-library/mockups.md), VoiceOver, lien d'élément à froid, première synchro. Ajoute RG-100 et RG-101, précise RG-35. Explorer vient avec le change `explore` (E5-07).
+
 RG-95, RG-96, RG-97, RG-100, RG-101
 - Découpage décidé avec Ghislain le 3 décembre 2026 : le change `library` (navigation, Aujourd'hui, Bibliothèque, écran d'un élément en attendant la fiche, Réglages minimal), puis `explore` (E5-07), puis la fiche (E5-04).
 - Navigation décidée le 3 décembre 2026 : trois onglets à terme (Aujourd'hui, Bibliothèque, Explorer), ouverture sur Aujourd'hui ([spec](spec-v1.md#application-mobile)). L'accueil provisoire d'E5-01 est retiré.
