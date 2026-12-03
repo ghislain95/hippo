@@ -491,7 +491,7 @@ Sans détail pour l'instant ; chaque ligne deviendra un epic le moment venu.
 | V1.5 ou plus tard | Mémo vocal transcrit |
 | V2 | Sujets suivis et sources de veille |
 | V2 | Digest du matin, notification locale |
-| V2 | L'essentiel du jour (actualité générale) |
+| V2 | L'essentiel du jour (actualité générale). Idée de Ghislain notée le 3 décembre 2026, à cadrer, aucune règle : dans Aujourd'hui, rassembler ce qu'il y a à lire chaque jour, l'actualité générale (hors tech) d'abord, l'actualité tech en dessous ; l'organisation reste à penser |
 | V2 | Regroupement des articles, importance, diversité |
 | V2 | Rétention des articles non gardés |
 | V2 | Surlignage |
