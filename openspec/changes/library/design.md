@@ -33,10 +33,16 @@ Goals: the specs. Non-goals: the proposal's.
 
 `features/home/` is removed with its route; its tests' coverage moves (app-shell deltas). The route structure follows conventions-app (« Organisation »); `useSegments()` is not used in a screen (it is global).
 
+Implementation (2026-12-03): `src/app/+native-intent.ts` added. A link to an item matches both tabs, and at a cold start the router takes the first group in alphabetical order, `(library)`; it rewrites the first link to `/(tabs)/(today)/item/…`, as the spec asks. The Stack of a tab and its « Réglages » button are `features/navigation/TabStack`. The engine's overridable module (D12) is `features/offline/appEngine.ts`, taken by `SyncProvider`. `ui/` also holds `Button`, `HeaderButton`, `Notice`, `StateMessage`.
+
 ### D2. Filters, « Tout voir »
 
 - `LibraryFilters` is a context above the tabs (root layout): `{ q, pinned, unsorted, readStatus, type, category, tags }`, each choice kept with its **name** (a chip stays readable and removable when its target disappears). Route parameters cannot hold it: the sheet is another route, and an identical « Tout voir » would change nothing.
 - `openLibrary(filters)` is the only way to the library with filters (also for `explore`): replaces the whole state, empties the native search bar by its ref and sets `q` itself, sends `POP_TO_TOP` to the library's stack when it exists, then `navigate('/library')`. Tested from both states of the pass.
+
+Implementation (2026-12-03): the bar is emptied by `cancelSearch` of its ref, not `clearText`: it also closes the search, which would otherwise stay active over the new list (`RNSSearchBar.mm`). « Retirer les filtres » does the same.
+
+Implementation (2026-12-03, after the review): `replace` always gives a new state, `change` gives the same one when no value changes. Limits: a link opened while the app runs resolves against the tab shown, and one opened over a sheet is not handled (no such link is sent by anything today); an unknown link shows « Page introuvable. » with « Aller à Aujourd'hui » (`+not-found`), but expo-router's own `/_sitemap` stays, in English, reachable by a typed link only.
 - « Retirer les filtres » resets everything, `q` included.
 
 ### D3. Queries of the copy (no schema change)
@@ -54,6 +60,8 @@ Goals: the specs. Non-goals: the proposal's.
 - The engine notifies only when the visible copy changed: after an incremental page, and at the replacement of a full sync, not after each page of a next copy. The provider groups the invalidations of 300 ms. No screen depends on the suppressed ones (conventions-app « Copie locale » aligned).
 - `SyncState` gains `itemsReceived`; `rowsReceived` stays.
 - `q` goes through `useDeferredValue`; « Aucun résultat » needs a settled, non-placeholder answer.
+
+Implementation (2026-12-03): the first change is read at once and the changes of the next 300 ms together: a trailing group alone would leave an « upToDate » state over the list read before the first sync (a flash of « Bibliothèque vide »). An empty incremental page does not notify. `staleTime: Infinity`, the copy changing only with a notification; a settled answer is also not stale (an answer invalidated while its tab is hidden is not settled). `subscribed` follows the tab (`TabFocusContext`, from the state of the tabs), not `useIsFocused`, which is false below a sheet.
 
 ### D5. States
 
@@ -78,6 +86,8 @@ Goals: the specs. Non-goals: the proposal's.
 - Pull to refresh: the indicator is released at the end of the sync or after one second, whichever comes first.
 - Sheets: `formSheet`, « Effacer » and « OK »; they re-read after a sync; « Aucune catégorie », « Aucun type », « Aucun tag » when empty.
 
+Implementation (2026-12-03, after the review): the list goes back to its top when the identity of the filters changes (`BackToTop`), the row of chips when the active filters do. `scrollTo:` of RCTScrollViewComponentView.mm bounds by `contentInset` (zero with adjusted insets), not `adjustedContentInset`, and with `scrollToOverflowEnabled` nothing bounds the offset, UIKit included: the offset sent is exactly minus the native header's height (`useHeaderHeight`), and nothing is sent to a list already at its top. The large title may stay folded until the list is pulled.
+
 ### D7. Card, colours, text
 
 - Badge truth table (spec « A card tells where the item stands »): pending = `queued`, `extracted` or `submitted` and not private; À trier = `summary.category_id === null` and (private, failed, or analysed); no row for a non-null `category_id` = neither. `LibraryEntry.category === null` alone decides nothing.
@@ -85,10 +95,11 @@ Goals: the specs. Non-goals: the proposal's.
 - Title: three lines, no limit when `fontScale` reaches the accessibility sizes; exception written in conventions-app; whole title in the label. Meta and badges wrap.
 - `highlight(title, words)`: tokens cut like `unicode61` (letters, numbers, marks), compared from their start after folding (NFD without `\p{M}`, lower case) **token by token**; the original text is cut at grapheme boundaries of the token (`Intl.Segmenter` when present, else code points with their marks), never at indices of the folded text. No ligature folding (as FTS5). `c++` marks the token start `c`, as FTS5 finds it.
 - Remaining time: `max(1, ceil(reading_minutes × (1 − read_progress)))`; `reading_minutes` is the original's (RG-25): an estimate, hence « ~ ».
+- Implementation (2026-12-03): a type named as the kind is not written twice (a note of the type Note reads « Note »); « Reprendre » of an item without type shows its site, else its kind; the kind, drawn as an icon, is in the card's label. In a native header, which does not grow with the text size, the icon keeps its size and our texts (« Effacer », « OK ») keep font scaling, shrunk to fit the bar (`adjustsFontSizeToFit`). The marks of a token are the 25 that unicode61 keeps in a word (U+0300–0304, 0306–030C, 030F, 0311, 031B, 0323–0328, 032D–032E, 0330–0331, measured on SQLite 3.50); a mark after them completes the marked part.
 
 ### D8. Dates
 
-`dates.ts`, pure, with an injected now: French `Intl` forms by **local calendar day**; `useNow` re-reads at midnight and on the return to the foreground (the « no timer » rule is the sync's, ADR-0018). Tests fix `TZ=Europe/Paris` in the jest configuration and cover midnight and both clock changes.
+`dates.ts`, pure, with an injected now: French `Intl` forms by **local calendar day**; `useNow` re-reads at midnight (each minute in Réglages, for « il y a 2 min ») and on the return to the foreground (the « no timer » rule is the sync's, ADR-0018). Implementation (2026-12-03): « 1er décembre », which `Intl` writes « 1 décembre »; formatters are built per date, a kept one keeping its time zone. Tests fix `TZ=Europe/Paris` in the jest configuration and cover midnight and both clock changes.
 
 ### D9. Item screen
 
@@ -105,12 +116,13 @@ Reads `getEntry`; `null` → « Cet élément n'est plus dans ta bibliothèque. 
 ### D12. Tests
 
 - jest: `renderRouter` with the real routes, an injected engine (`RootLayout` takes it from an overridable module) on `node:sqlite` and the fake server; tab titles and search through native props; `headerRight` (not `unstable_headerRightItems`, which jest does not render). `renderRouter` turns fake timers on: the engine's bound must be advanced by hand.
+- Implementation (2026-12-03): `src/testing/renderApp.tsx` is the helper; the text of the native search bar is not drawn by jest, so the command sent to it is asserted.
 - Not in jest (simulator list, task 9, and the grouped QA): insets, large title collapse, search placement, sheet detents, glass, SF Symbols, VoiceOver, maximum Dynamic Type.
 
 ## Paths touched
 
 - App only; no Go package, no `api/openapi.yaml` operation or schema, no migration (server or local), no prompt or fiche schema, no eval run.
-- Docs: `docs/glossary.md` (Aujourd'hui, bloc « À lire », « Reprendre la lecture »; Accueil removed; Bibliothèque corrected; À trier), `docs/spec-v1.md` (screens, navigation, « Accueil provisoire » removed), `docs/metier.md` (the two blocks), `docs/dev/conventions-app.md`, `docs/dev/testing.md`, `docs/backlog.md`, `app/CLAUDE.md`.
+- Docs: `docs/glossary.md` (Aujourd'hui, bloc « À lire », « Reprendre la lecture »; Accueil removed; Bibliothèque corrected; À trier), `docs/spec-v1.md` (screens, navigation, « Accueil provisoire » removed), `docs/metier.md` (RG-100 and RG-101, the two blocks; RG-35 made precise with Ghislain on 2026-12-03: a failed item is in À trier only without category), `docs/dev/conventions-app.md`, `docs/dev/testing.md`, `docs/backlog.md`, `app/CLAUDE.md`.
 
 ## Guarantees
 
@@ -124,6 +136,8 @@ Reads `getEntry`; `null` → « Cet élément n'est plus dans ta bibliothèque. 
 - **Native tabs, search and sheets are only partly testable in jest**: the simulator run carries them.
 - **`json_extract` on every row to read**: the volume test of `offline-cache` (10 000 items) gains the `hasFiche` list and the count.
 - **`Intl.Segmenter` in Hermes is unverified**: hence the fallback, tested both ways.
+
+- **Checked on the iPhone 18 Pro simulator on 2026-12-03** (iOS 27.0, `make build-ios-sim`, a local fictitious API with 132 items, task 9.1): tabs, large titles, native search, SF Symbols, sheets, Réglages; a search with accents through the real `expo-sqlite` (`cre` finds and marks « Crème »); « Tout voir » from a scrolled library, then with a search and an opened item (list at its top, search emptied, 90 items as announced); a search typed in a scrolled list starts at its top; a choice in a sheet shows its chip; offline (« Hors ligne · copie de 14:17 ») and dark; full resync over a kept copy; maximum text size (nothing cut; the header buttons' text is reduced to the bar, whose title hides when there is no room). Two defects were found and fixed (chips scrolled away, header icon too large). Changing the text size while a screen is shown leaves its first line partly under the search until it is scrolled. Not checked there: VoiceOver, a cold item link (the development launcher takes it), the first sync on screen; the last two are covered in jest, all three go to the grouped QA.
 
 ## Migration Plan
 

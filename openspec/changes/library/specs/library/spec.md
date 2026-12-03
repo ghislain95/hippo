@@ -137,6 +137,19 @@ The library SHALL filter by Épinglés, À lire, En cours, Lu, À trier, type, c
 - **WHEN** the tag sheet is opened
 - **THEN** « Aucun tag » is visible
 
+### Requirement: A change of what is listed shows its beginning
+A change of the filters or of the search, and « Tout voir », SHALL bring the list back to its top and the row of chips back to the active filters, which come first; a change of the copy MUST NOT move the list (RG-95, RG-96).
+
+#### Scenario: A change of the filters or of the search goes back to the top
+- **GIVEN** the library scrolled down
+- **WHEN** a search is typed, then changed, then a filter is chosen
+- **THEN** the list is brought back to its top each time it is not there
+
+#### Scenario: The active filters are shown when they change
+- **GIVEN** the row of chips scrolled to its end
+- **WHEN** a tag is chosen in its sheet, then a category, then another category
+- **THEN** the row of chips is brought back to its start each time
+
 ### Requirement: The sheets list the choices with their counts
 The sheets SHALL list the categories as a tree, the types and the tags, each with its number of items of the copy, the proposed ones included (RG-51, RG-57, RG-58, RG-73).
 

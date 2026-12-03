@@ -29,7 +29,7 @@ The app SHALL use the light theme when iOS is in light appearance or reports non
 - **THEN** it uses the light tokens
 
 ### Requirement: Text sizes follow the iOS text size setting
-Every text the app draws SHALL take its size from the theme's text sizes and SHALL keep font scaling enabled, so that the iOS text size setting (Dynamic Type) enlarges or reduces it. The texts of the native bars (tabs, titles, search, buttons) are drawn by iOS.
+Every text the app draws SHALL take its size from the theme's text sizes and SHALL keep font scaling enabled, so that the iOS text size setting (Dynamic Type) enlarges or reduces it. The texts of the native bars (tabs, titles, search) are drawn by iOS; a button the app draws in a native bar may be reduced to fit it.
 
 #### Scenario: Texts of the home screen scale
 - **WHEN** Aujourd'hui (the screen the app opens on), the library, an item and Réglages are shown
@@ -52,6 +52,13 @@ The app SHALL open on Aujourd'hui and show a native tab bar with the tabs Aujour
 #### Scenario: An item link opened from a cold start can go back
 - **WHEN** the app starts on the link of an item
 - **THEN** the item is shown, and going back shows Aujourd'hui
+
+### Requirement: An unknown link is said in French
+A link to no screen of the app SHALL show « Page introuvable. » and « Aller à Aujourd'hui », which shows Aujourd'hui.
+
+#### Scenario: An unknown link offers to go to Aujourd'hui
+- **WHEN** the app is opened on an unknown link and « Aller à Aujourd'hui » is pressed
+- **THEN** « Page introuvable. » was visible, and Aujourd'hui is shown, with one set of tabs only
 
 ### Requirement: Réglages opens from every tab
 Each tab SHALL show a button labelled « Réglages » that opens Réglages above the tabs; there SHALL be no capture button yet (E5-05).

@@ -135,7 +135,7 @@ Ce qu'affiche le prebuild : un avertissement sur `ios.appleTeamId` quand `HIPPO_
 3. Supprimer la version installée par Xcode, si elle existe.
 4. SideStore › My Apps › **+** › choisir le `.ipa`. À la question sur les extensions, choisir **Keep app extension (register app ID for each extension)** : l'extension de partage prend son propre App ID.
 5. Réactiver Tailscale.
-6. Vérifier : l'appli s'ouvre sur l'accueil avec « Serveur joignable » ; dans Safari, Partager › **Hippo** ouvre le formulaire de l'extension.
+6. Vérifier : l'appli s'ouvre sur Aujourd'hui, et Réglages (⚙) affiche « Serveur joignable » ; dans Safari, Partager › **Hippo** ouvre le formulaire de l'extension.
 
 SideStore ajoute l'identifiant d'équipe à la fin des identifiants de bundle (`….spike.<équipe>` en E1). Rien ne doit en dépendre.
 

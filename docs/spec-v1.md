@@ -132,7 +132,7 @@ La table `items` naît avec E2-01 (migration `00002_items.sql`). Elle évolue ai
 | `type_id`, `category_id`, `batch_id`, index `items_user_status` sur `(user_id, status, id)` et `items_batch` sur `batch_id` (partiel, hors valeurs nulles) | E3-01 (migration `00006_analysis.sql`) | Les colonnes référencent `content_types`, `categories`, `batches` ; ajoutées par `ALTER TABLE items ADD COLUMN … REFERENCES …`, nulles pour les éléments existants. Le premier index sert la sélection du batch, le second le retour des éléments d'un batch |
 | `envelope_version` | E3-02 (migration `00007_results.sql`) | La version de l'enveloppe qui a produit la fiche (RG-64), recopiée du batch comme le modèle et la version du prompt. Nulle pour les éléments existants et tant qu'un élément n'est pas analysé |
 | Index `items_user_created` sur `(user_id, created_at, id)`, partiel `WHERE deleted_at IS NULL`, et `items_user_category` sur `(user_id, category_id)` | E4-01 (migration `00008_reading.sql`) | Le premier sert l'ordre par défaut de la bibliothèque (du plus récent au plus ancien) et son curseur ; le second le filtre par catégorie |
-| `read_progress_at` | E4-04 (change `edit-and-delete`, migration `00010_edit_and_delete.sql`) | Le bandeau « Reprendre la lecture » cherche l'élément lu le plus récemment, et `updated_at` bouge à chaque écriture. Nulle pour les éléments existants : aucune date de lecture n'avait été enregistrée |
+| `read_progress_at` | E4-04 (change `edit-and-delete`, migration `00010_edit_and_delete.sql`) | Le bloc « Reprendre la lecture » cherche l'élément lu le plus récemment, et `updated_at` bouge à chaque écriture. Nulle pour les éléments existants : aucune date de lecture n'avait été enregistrée |
 
 **Élément supprimé** (E4-05, change `edit-and-delete`, 2 décembre 2026) — la ligne reste comme marque de suppression jusqu'à la [purge](#supprimer-un-élément) (RG-79) :
 
@@ -791,16 +791,24 @@ E4-01, E4-02 et E4-09, change `read-api` (30 novembre 2026). Le contrat donne ch
 
 ## Application mobile
 
-Une appli de lecture avant tout : six écrans, une extension de partage, et un template par type de contenu.
+Une appli de lecture avant tout : sept écrans, une extension de partage, et un template par type de contenu. La dernière colonne donne la story de la [backlog](backlog.md#e5--appli-mobile) qui apporte l'écran.
 
-| Écran | Contenu |
-| --- | --- |
-| Bibliothèque (accueil) | Recherche, filtres (type, catégorie, À lire, épinglés, À trier), cartes avec titre, site, type, pastille de couleur, badge « en attente » ; bandeau « Reprendre la lecture » |
-| Fiche | Template du type, barre de progression, reprise de position, mentions (partiel, tronqué), épingle, annotations, type, catégorie et tags modifiables, ouvrir l'original, réanalyser, supprimer |
-| Capture | URL, note (dictée iOS possible), image depuis la photothèque, interrupteur « Privé » décoché |
-| Revue | Éléments analysés depuis la dernière revue, propositions en évidence ; accepter, renommer, fusionner |
-| Explorer | Arborescence des catégories, types, nuage de tags, avec compteurs |
-| Réglages | Thème, taille du texte, état du serveur, file d'attente, coût du mois, échecs à relancer, export |
+| Écran | Contenu | Story |
+| --- | --- | --- |
+| Aujourd'hui (écran d'ouverture) | Date du jour ; blocs « Reprendre la lecture » (RG-101) et « À lire » (RG-100) ; plus tard, la revue de la nuit | E5-03 ; bloc de revue : E5-06 |
+| Bibliothèque | Tous les éléments en cartes ; recherche locale ; filtres combinables (Épinglés, À lire, En cours, Lu, À trier, type, catégorie, tags) ; tirer pour rafraîchir | E5-03 |
+| Fiche | Template du type, barre de progression, reprise de position, mentions (partiel, tronqué), épingle, annotations, type, catégorie et tags modifiables, ouvrir l'original, réanalyser, supprimer | E5-04 ; [en attendant](#un-élément-en-attendant-la-fiche) |
+| Capture | URL, note (dictée iOS possible), image depuis la photothèque, interrupteur « Privé » décoché | E5-05 |
+| Revue | Éléments analysés depuis la dernière revue, propositions en évidence ; accepter, renommer, fusionner | E5-06 |
+| Explorer | Arborescence des catégories, types, nuage de tags, avec compteurs | E5-07 |
+| Réglages | Thème, taille du texte, état du serveur, file d'attente, coût du mois, échecs à relancer, export | E5-08 ; version minimale : E5-03 |
+
+**Navigation** (décidée avec Ghislain le 3 décembre 2026, change `library`) : une barre d'onglets native en bas (onglets natifs d'expo-router). À terme, trois onglets : Aujourd'hui, Bibliothèque, Explorer. L'appli s'ouvre sur Aujourd'hui.
+
+- Un onglet ou un bouton n'apparaît qu'avec son contenu. Le change `library` montre deux onglets ; Explorer arrive avec le change `explore` (E5-07), le bouton Capture (＋) avec E5-05.
+- En haut de chaque onglet, un bouton Réglages (⚙). Réglages est d'abord minimal : état du serveur, dernière synchronisation, nombre d'éléments sur l'iPhone, version, « Synchroniser maintenant ».
+
+**États** : chaque onglet montre une **ligne de synchro**, qui dit ce que vaut la copie locale ([états de la synchronisation](#hors-ligne)). Sans aucune copie, l'onglet dit pourquoi il est vide ; avec une copie, une erreur garde le contenu affiché. Textes et cas exacts : specs OpenSpec `app-shell` (ligne, première synchronisation, serveur injoignable, Réglages), `library` (cartes, recherche, filtres, listes vides) et `today` (blocs, « Rien à lire »).
 
 **Templates** : code coloré et copiable (`tech_article`, `tutorial`), versions en badges ; étapes dépliables (`tutorial`) ; ingrédients à cocher et mode pas à pas écran allumé (`recipe`) ; bouton « Ouvrir dans Plans » (`place`) ; template `generic` pour les types proposés.
 
@@ -808,9 +816,7 @@ Une appli de lecture avant tout : six écrans, une extension de partage, et un t
 
 **Direction artistique** : style éditorial et sobre, typographie soignée, beaucoup d'air ; thèmes clair et sombre (automatique, forçable) ; couleur d'accent par catégorie ; animations discrètes (transition carte → fiche, retour haptique) ; taille du texte réglable en respectant iOS. Maquettes avant le code.
 
-**Accueil provisoire** (E5-01, 13 novembre 2026) : tant que la Bibliothèque n'existe pas (E5-03), l'appli s'ouvre sur un accueil : le nom « Hippo », l'état du serveur (`GET /healthz`, « Serveur joignable » ou « Serveur injoignable »), et une explication : on capture depuis la feuille de partage, Hippo range dans la nuit. La Bibliothèque le remplacera comme écran d'accueil.
-
-**Thème** (E5-01) : clair et sombre suivant l'apparence d'iOS, taille du texte suivant le réglage iOS (Dynamic Type), couleurs communes à l'appli et à l'extension ([conventions](dev/conventions-app.md#interface)). Le thème forcé arrive avec Réglages (E5-08), la couleur d'accent par catégorie avec la Bibliothèque (E5-03).
+**Thème** (E5-01) : clair et sombre suivant l'apparence d'iOS, taille du texte suivant le réglage iOS (Dynamic Type), couleurs communes à l'appli et à l'extension ([conventions](dev/conventions-app.md#interface)). Le thème forcé arrive avec Réglages (E5-08). La couleur d'une catégorie vient du serveur (RG-59) ; l'appli ne s'en sert que comme repère décoratif ([conventions](dev/conventions-app.md#couleurs-de-catégorie)).
 
 **Extension de partage** ([ADR-0014](adr/0014-extension-de-partage-autonome.md), [ADR-0036](adr/0036-extension-de-partage-swift.md), E5-02) : en Swift et SwiftUI, elle envoie elle-même `POST /api/items` au NAS, avec l'URL et le token injectés au build. Elle ne stocke rien et n'écrit aucun log.
 
@@ -839,7 +845,17 @@ Une appli de lecture avant tout : six écrans, une extension de partage, et un t
 
 Code et conventions : [conventions de l'appli, « Swift de l'extension »](dev/conventions-app.md#swift-de-lextension) ; build et installation : [runbook iOS](runbook-ios.md).
 
-**Librairies prévues** : expo-router, TanStack Query, expo-sqlite, react-native-reanimated, expo-haptics, une librairie de coloration syntaxique. Extension de partage en Swift, générée par `@bacons/apple-targets` ([ADR-0036](adr/0036-extension-de-partage-swift.md)).
+**Librairies prévues** : expo-router, TanStack Query, expo-sqlite, expo-symbols (icônes SF Symbols, accord de Ghislain le 3 décembre 2026), react-native-reanimated, expo-haptics, une librairie de coloration syntaxique. Extension de partage en Swift, générée par `@bacons/apple-targets` ([ADR-0036](adr/0036-extension-de-partage-swift.md)).
+
+### Un élément, en attendant la fiche
+
+Change `library` (3 décembre 2026). Jusqu'à E5-04, une carte ouvre un écran provisoire : catégorie, titre, site, type, temps de lecture, note de capture, « Ouvrir l'original » (`http` et `https` seulement, RG-02). Une note montre son texte. Cet écran n'écrit rien : l'ouvrir n'est pas ouvrir la fiche (RG-75). Détail : spec OpenSpec `library`.
+
+Limites connues, jusqu'à E5-04 (dites à Ghislain le 3 décembre 2026) :
+
+- L'appli n'enregistre aucune lecture : aucun élément ne passe « En cours » ni « Lu » depuis elle. « Reprendre la lecture » reste absent et « À lire » ne diminue pas, sauf usage de l'API par ailleurs.
+- Un élément en échec ne montre ni sa raison ni « Relancer » (RG-35) ; les mentions « partiel » et « tronqué » ne s'affichent pas (RG-37, RG-24).
+- Jusqu'au change de la palette ([point ouvert](#points-ouverts)), toute catégorie sans couleur a la couleur par défaut du serveur.
 
 ### Hors ligne
 
@@ -854,7 +870,7 @@ E5-09, change `offline-cache` (2 décembre 2026) : la lecture et la recherche sa
 - Liée à son serveur et à son token par une empreinte (16 octets d'un SHA-256 de l'URL et du token ; le token n'est jamais gardé) : une copie remplie pour une autre empreinte est vidée et resynchronisée (RG-90).
 - Les éléments privés y sont comme les autres (RG-11). Rien de la copie n'est loggé ni envoyé ailleurs ; rien ne va à l'IA (RG-12).
 
-**Déclencheurs** — l'ouverture de l'appli, chaque retour au premier plan, et la demande d'un écran (tirer pour rafraîchir, dans la Bibliothèque). Une seule synchronisation à la fois : une demande pendant qu'une tourne en lance **une seule** à la suite, pour qu'une capture partagée entre-temps ne soit jamais manquée. Passer en arrière-plan annule la synchronisation en cours, sans afficher « hors ligne ». Ni minuterie, ni synchronisation en arrière-plan.
+**Déclencheurs** — l'ouverture de l'appli, chaque retour au premier plan, et la demande d'un écran (tirer pour rafraîchir, dans la Bibliothèque ; « Réessayer », sans copie ; « Synchroniser maintenant », dans Réglages). Une seule synchronisation à la fois : une demande pendant qu'une tourne en lance **une seule** à la suite, pour qu'une capture partagée entre-temps ne soit jamais manquée. Passer en arrière-plan annule la synchronisation en cours, sans afficher « hors ligne ». Ni minuterie, ni synchronisation en arrière-plan.
 
 **Application des pages** :
 
@@ -873,7 +889,7 @@ E5-09, change `offline-cache` (2 décembre 2026) : la lecture et la recherche sa
 | État | Quand | Copie |
 | --- | --- | --- |
 | jamais synchronisée | aucune synchronisation réussie | vide |
-| en cours | une synchronisation tourne, avec le nombre de lignes reçues | inchangée jusqu'à la page appliquée |
+| en cours | une synchronisation tourne, avec le nombre de lignes et d'éléments reçus | inchangée jusqu'à la page appliquée |
 | à jour | la dernière page est appliquée, avec sa date | à jour |
 | hors ligne | pas de réponse en 30 s, réseau absent, `502`, `503`, `504` (le sidecar Tailscale répond `502` pendant la mise à jour de nuit), avec la date du dernier succès | gardée |
 | resynchronisation | une complète remplace une copie existante, après un `410` ou un `400` | gardée, lisible |
@@ -958,4 +974,4 @@ Le détail des étapes est dans la [backlog](backlog.md).
 - **Médias pour l'actualité générale** : liste à définir, lignes éditoriales variées.
 - **Reels Instagram** : surveiller les outils qui simplifieraient l'extraction d'ici la V1.5.
 - **Compte Apple Developer payant** : seulement si d'autres projets iOS le justifient.
-- **Couleur par défaut d'une catégorie** : `display_color` est exigé par le contrat, RG-59 ne règle que l'héritage et les catégories de départ n'ont pas de couleur. Valeur provisoire `#3A5BC7` (l'accent clair de l'appli, `library.DefaultCategoryColor`, change `read-api`, 30 novembre 2026), jusqu'au choix de la palette des catégories avec les maquettes de la Bibliothèque (E5-03).
+- **Couleur par défaut d'une catégorie** : `display_color` est exigé par le contrat, RG-59 ne règle que l'héritage et les catégories de départ n'ont pas de couleur. Valeur provisoire `#3A5BC7` (l'accent clair de l'appli, `library.DefaultCategoryColor`, change `read-api`, 30 novembre 2026), jusqu'au choix de la palette des catégories. Les maquettes validées le 3 décembre 2026 (change `library`) ne la fixent pas : leurs couleurs étaient illustratives.

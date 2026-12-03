@@ -20,7 +20,7 @@ Aujourd'hui SHALL show the local date in French, its first letter capital, recom
 - **THEN** « Vendredi 4 décembre », then « Samedi 5 décembre », are visible
 
 ### Requirement: « Reprendre la lecture » shows the item read last
-Aujourd'hui SHALL show the item to resume with its title, category path, type, remaining time when known (reading time of the original times what is left, rounded up, 1 at least) and progress, in a block absent when there is none; pressing it SHALL open the item (RG-25, RG-76).
+Aujourd'hui SHALL show the item to resume with its title, category path, type, remaining time when known (reading time of the original times what is left, rounded up, 1 at least) and progress, in a block absent when there is none; pressing it SHALL open the item (RG-25, RG-101).
 
 #### Scenario: The item to resume is shown with what is left
 - **GIVEN** an item in progress at 45 % with a reading time of 11 minutes
@@ -38,7 +38,7 @@ Aujourd'hui SHALL show the item to resume with its title, category path, type, r
 - **THEN** « Reprendre la lecture » is absent
 
 ### Requirement: « À lire » shows the newest items ready to read
-Aujourd'hui SHALL show the items to read that have a fiche, newest capture first, five at most, in a block absent when there is none, with « Tout voir (n) », n being the number of items to read of the library, pending items included (RG-75, decided on 2026-12-03).
+Aujourd'hui SHALL show the items to read that have a fiche, newest capture first, five at most, in a block absent when there is none, with « Tout voir (n) », n being the number of items to read of the library, pending items included (RG-100).
 
 #### Scenario: À lire shows five items at most, newest first
 - **GIVEN** seven analysed items to read, two pending items, one item in progress and one read
@@ -56,7 +56,7 @@ Aujourd'hui SHALL show the items to read that have a fiche, newest capture first
 - **THEN** the « À lire » block is absent and « Rien à lire » is visible
 
 ### Requirement: « Tout voir » opens the library on what is to read
-« Tout voir » SHALL show the library's list itself with the filter « À lire » only, replacing any filter and search in place, whatever the library tab was showing (RG-96).
+« Tout voir » SHALL show the library's list itself with the filter « À lire » only, replacing any filter and search in place, whatever the library tab was showing (RG-96, RG-100).
 
 #### Scenario: Tout voir replaces the filters and the search
 - **GIVEN** the library filtered on Épinglés and searched for `kube`

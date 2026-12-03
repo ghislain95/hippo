@@ -83,6 +83,21 @@ Les tests de la [copie locale](conventions-app.md#copie-locale) (`src/features/o
 - **Aucun log** : `src/testing/captureConsole.ts` capte la console pendant un test, pour prouver qu'aucune sortie ne contient un jeton, un curseur ou un contenu ; il vit hors de `features/offline/` pour que `git grep -n console app/src/features/offline` reste vide.
 - `expoCacheDb.ts`, sans logique, n'a pas de test jest : il se vérifie sur le simulateur, avant la PR du change qui le touche.
 
+### Écrans et navigation
+
+Depuis le change `library` (3 décembre 2026) :
+
+- **Vraies routes** : `src/testing/renderApp.tsx`, sur `renderRouter` (`expo-router/testing-library`), monte les routes de `src/app/`, avec un moteur de synchronisation injecté (copie `node:sqlite`, faux serveur). Un scénario de navigation se prouve ainsi, pas en montant un écran seul.
+- **Minuteurs** : `renderRouter` active les minuteurs factices ; le délai de 30 s du moteur s'avance à la main.
+- **Barres natives** : onglets, titres et recherche se lisent par leurs propriétés natives. Un bouton d'en-tête passe par `headerRight` ; jest ne rend pas `unstable_headerRightItems`.
+- **Fuseau** : la configuration jest fixe `TZ=Europe/Paris`. Les tests de dates injectent « maintenant » et couvrent minuit et les deux changements d'heure.
+- **`Intl.Segmenter`** : non vérifié dans Hermes ; le repli se teste aussi, avec et sans.
+
+| Ne se prouve pas en jest | Vérifié par |
+| --- | --- |
+| Marges, repli du grand titre, place de la recherche, crans des feuilles, effet verre, SF Symbols | simulateur iPhone 18 Pro, avant la PR du change qui y touche, puis QA sur l'iPhone |
+| VoiceOver, taille de texte maximale | simulateur ou QA sur l'iPhone |
+
 ## Jeu de test du prompt
 
 Décrit dans [eval-set.md](../prompt/eval-set.md) ; lancé par `/eval-prompt`. Les cas sont figés dans `backend/testdata/eval/<nn-nom>/` (contenu extrait, attendus) et ne dépendent pas d'Internet. Un échec sur la validité du schéma, `must_contain`/`must_not_contain` ou `code_verbatim` bloque le changement. Le passage coûte quelques dizaines de centimes : **accord de Ghislain avant chaque passage**. Il ne tourne pas en CI.

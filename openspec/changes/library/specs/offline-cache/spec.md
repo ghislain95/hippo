@@ -109,7 +109,7 @@ The copy SHALL give the number of items a list would hold with the same filters 
 - **THEN** each count is the length of its list
 
 ### Requirement: The item to resume is the one read last
-The copy SHALL give as the item to resume the item in progress whose `read_progress_at` is the latest, compared as instants; a missing or null date comes last, then the newest capture; none when no item is in progress (RG-76, RG-97).
+The copy SHALL give as the item to resume the item in progress whose `read_progress_at` is the latest, compared as instants; a missing or null date comes last, then the newest capture; none when no item is in progress (RG-97, RG-101).
 
 #### Scenario: The item read last is the one to resume
 - **GIVEN** two items in progress with `read_progress_at` `2026-12-03T10:00:05Z` and `2026-12-03T10:00:05.5Z`, and an item read later

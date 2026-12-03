@@ -2,7 +2,7 @@
 
 Backlog story: **E5-03 — Library**, with the app's navigation and the « Aujourd'hui » screen decided on 2026-12-03. Next change: `explore` (E5-07), then the fiche (E5-04).
 
-Rules: RG-01, RG-02, RG-03, RG-11, RG-12, RG-13, RG-25, RG-36, RG-45, RG-51, RG-57, RG-58, RG-59, RG-73, RG-75, RG-76, RG-77, RG-92, RG-95, RG-96, RG-97, RG-98 · ADRs: ADR-0012, ADR-0016, ADR-0017, ADR-0018, ADR-0027, ADR-0031, ADR-0033, ADR-0035.
+Rules: RG-01, RG-02, RG-03, RG-11, RG-12, RG-13, RG-25, RG-35 (made precise on 2026-12-03), RG-36, RG-45, RG-51, RG-57, RG-58, RG-59, RG-73, RG-75, RG-76, RG-77, RG-92, RG-95, RG-96, RG-97, RG-98, RG-100, RG-101 (both new, decided on 2026-12-03) · ADRs: ADR-0012, ADR-0016, ADR-0017, ADR-0018, ADR-0027, ADR-0031, ADR-0033, ADR-0035.
 
 ## Why
 
