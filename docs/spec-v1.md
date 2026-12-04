@@ -893,7 +893,7 @@ Une appli de lecture avant tout : sept écrans, une extension de partage, et un 
 
 Code et conventions : [conventions de l'appli, « Swift de l'extension »](dev/conventions-app.md#swift-de-lextension) ; build et installation : [runbook iOS](runbook-ios.md).
 
-**Librairies prévues** : expo-router, TanStack Query, expo-sqlite, expo-symbols (icônes SF Symbols, accord de Ghislain le 3 décembre 2026), react-native-reanimated, expo-haptics, une librairie de coloration syntaxique. Extension de partage en Swift, générée par `@bacons/apple-targets` ([ADR-0036](adr/0036-extension-de-partage-swift.md)).
+**Librairies prévues** : expo-router, TanStack Query, expo-sqlite, expo-symbols (icônes SF Symbols, accord de Ghislain le 3 décembre 2026) et expo-font, qu'elle exige (accord du 4 décembre 2026), react-native-reanimated, expo-haptics, une librairie de coloration syntaxique. Extension de partage en Swift, générée par `@bacons/apple-targets` ([ADR-0036](adr/0036-extension-de-partage-swift.md)).
 
 ### Un élément, en attendant la fiche
 

@@ -389,7 +389,7 @@ RG-95, RG-96, RG-97, RG-100, RG-101
 - Navigation décidée le 3 décembre 2026 : trois onglets à terme (Aujourd'hui, Bibliothèque, Explorer), ouverture sur Aujourd'hui ([spec](spec-v1.md#application-mobile)). L'accueil provisoire d'E5-01 est retiré.
 - Aujourd'hui : blocs « Reprendre la lecture » (RG-101) et « À lire » (RG-100).
 - Bibliothèque : éléments en cartes, recherche et filtres combinables.
-- Dépendance `expo-symbols`, acceptée par Ghislain le 3 décembre 2026.
+- Dépendance `expo-symbols`, acceptée par Ghislain le 3 décembre 2026, avec `expo-font`, qu'elle exige comme dépendance déclarée (accord du 4 décembre 2026 ; déjà installée par `expo`).
 - Repère du prototype E1 pour les maquettes : effet verre apprécié, arrondi des cartes d'environ 16 points plutôt que 24.
 - Couleur d'accent par catégorie (venue d'E5-01 le 13 novembre 2026). Le choix de la palette des catégories reste un [point ouvert](spec-v1.md#points-ouverts) ; son application est un change du backend, proposé après l'API d'écriture (décidé par Ghislain le 2 décembre 2026). Contrainte de la copie locale : ce change réécrit chaque catégorie dont la couleur affichée change (sa séquence avance), sinon l'appli garde l'ancienne couleur.
 - Lit la [copie locale](spec-v1.md#hors-ligne) (change `offline-cache`) ; tirer pour rafraîchir demande une synchronisation.
