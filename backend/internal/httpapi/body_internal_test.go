@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -104,4 +105,85 @@ func TestBoundTransfers(t *testing.T) {
 			t.Errorf("answer %d %q, want 413 problem+json", w.Code, w.Header().Get("Content-Type"))
 		}
 	})
+}
+
+// TestStrictJSONBodiesMemberNames checks, on every operation with a strict body, that a member
+// name matches the contract exactly and only once (fix-strict-body-member-names): encoding/json
+// alone accepts another case and a member given twice, which also let a null through the
+// refusal of nonNullMembers.
+func TestStrictJSONBodiesMemberNames(t *testing.T) {
+	// A body each operation accepts, the name and value of one of its members, and bodies that
+	// set a nullable member to null, which still pass.
+	bodies := []struct {
+		pattern, valid, member, value string
+		nullable                      []string
+	}{
+		{createItemPattern, `{"url": "https://example.com/a"}`, "url", `"https://example.com/a"`, []string{`{"url": null, "note": "x"}`}},
+		{updateItemPattern, `{"is_pinned": true}`, "is_pinned", "true", []string{`{"category_id": null}`, `{"user_note": null, "annotations": null}`}},
+		{updateReadingProgressPattern, `{"read_progress": 0.5}`, "read_progress", "0.5", nil},
+		{completeReviewPattern, `{"reviewed_until": "2026-10-27T09:00:00Z"}`, "reviewed_until", `"2026-10-27T09:00:00Z"`, nil},
+		{createCategoryPattern, `{"name": "Photo"}`, "name", `"Photo"`, []string{`{"name": "Photo", "color": null, "parent_id": null}`}},
+		{updateCategoryPattern, `{"name": "Photo"}`, "name", `"Photo"`, []string{`{"color": null, "description": null}`}},
+		{mergeCategoryPattern, `{"target_id": 3}`, "target_id", "3", nil},
+	}
+	serve := func(pattern, body string) int {
+		r := httptest.NewRequest(http.MethodPost, "/", strings.NewReader(body))
+		r.Pattern = pattern
+		r.Header.Set("Content-Type", "application/json")
+		w := httptest.NewRecorder()
+		strictJSONBodies(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			w.WriteHeader(http.StatusNoContent)
+		})).ServeHTTP(w, r)
+		return w.Code
+	}
+	covered := map[string]bool{}
+	for _, b := range bodies {
+		covered[b.pattern] = true
+	}
+	for pattern := range strictBodies {
+		if !covered[pattern] {
+			t.Errorf("%s has a strict body this test does not cover", pattern)
+		}
+	}
+	for _, b := range bodies {
+		if _, ok := strictBody(b.pattern); !ok {
+			t.Fatalf("%s has no strict body", b.pattern)
+		}
+		t.Run(b.pattern, func(t *testing.T) {
+			for _, body := range append([]string{b.valid, `null`}, b.nullable...) {
+				if code := serve(b.pattern, body); code != http.StatusNoContent {
+					t.Errorf("%s answers %d, want it passed on", body, code)
+				}
+			}
+			upper, title := strings.ToUpper(b.member), strings.ToUpper(b.member[:1])+b.member[1:]
+			for _, body := range []string{
+				`{"` + upper + `": ` + b.value + `}`,
+				`{"` + title + `": ` + b.value + `}`,
+				`{"` + title + `": null}`,
+				`{"` + b.member + `": ` + b.value + `, "` + upper + `": ` + b.value + `}`,
+				`{"` + b.member + `": ` + b.value + `, "` + b.member + `": ` + b.value + `}`,
+				`{"` + b.member + `": ` + b.value + `, "` + b.member + `": null}`,
+				`{"` + b.member + `": null, "` + b.member + `": ` + b.value + `}`,
+			} {
+				if code := serve(b.pattern, body); code != http.StatusBadRequest {
+					t.Errorf("%s answers %d, want 400", body, code)
+				}
+			}
+		})
+	}
+}
+
+// TestStrictBodiesHaveNoAnonymousField guards declaredMembers, which reads the tags of the
+// fields of a strict body but not the members encoding/json flattens from an anonymous field:
+// a body with one would refuse its own members (design D4 of fix-strict-body-member-names).
+func TestStrictBodiesHaveNoAnonymousField(t *testing.T) {
+	for pattern, newBody := range strictBodies {
+		target := newBody()
+		typ := reflect.TypeOf(target).Elem()
+		for i := range typ.NumField() {
+			if field := typ.Field(i); field.Anonymous {
+				t.Errorf("%s: %s has the anonymous field %s", pattern, typ.Name(), field.Name)
+			}
+		}
+	}
 }

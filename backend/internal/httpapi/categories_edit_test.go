@@ -189,6 +189,7 @@ func TestCategoryBodies(t *testing.T) {
 		for _, body := range []string{
 			`{}`, `{"name": null}`, `{"name": 3}`, `{"name": "Photo", "status": "proposed"}`, `{"name": "Photo"} {}`,
 			`null`, `[]`, `{"name": "Photo", "parent_id": "1"}`, `{"name": "Photo", "parent_id": 1.5}`, `{"name": "Photo", "color": 3}`,
+			`{"NAME": "Photo"}`, `{"Name": null}`, `{"name": "Photo", "name": null}`, `{"name": null, "name": "Photo"}`,
 		} {
 			t.Run(body, func(t *testing.T) {
 				f.refused(t, func() *http.Response { return f.postCategory(t, testToken, body) }, http.StatusBadRequest, blankType)
@@ -201,6 +202,7 @@ func TestCategoryBodies(t *testing.T) {
 		cuisine := f.categoryID(t, "Cuisine")
 		for _, body := range []string{
 			`{}`, `{"name": null}`, `{"status": null}`, `{"name": null, "color": "#AA0000"}`, `{"status": null, "color": "#AA0000"}`, `{"id": 3}`, `{"name": "Photo"} {}`, `null`, `{"parent_id": "1"}`,
+			`{"NAME": "Photo"}`, `{"Name": null}`, `{"Status": null, "color": "#AA0000"}`, `{"name": "Photo", "name": null}`, `{"name": null, "name": "Photo"}`,
 		} {
 			t.Run(body, func(t *testing.T) {
 				f.refused(t, func() *http.Response { return f.patchCategory(t, testToken, cuisine, body) }, http.StatusBadRequest, blankType)
