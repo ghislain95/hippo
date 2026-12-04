@@ -10,6 +10,8 @@ import (
 	"mime/multipart"
 	"net/http"
 	"os"
+	"reflect"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -22,37 +24,32 @@ import (
 // bounded by boundTransfers.
 const maxJSONBody = 1 << 20
 
-// strictBody returns an empty value of the JSON body declared for the operation pattern
-// (http.Request.Pattern), or false when the operation has no strict body yet. Each story that
-// implements an operation with a JSON body adds it here: the generated decoder alone ignores
-// undeclared members and data after the value.
+// strictBodies maps each operation pattern (http.Request.Pattern) that has a strict body to a
+// constructor of an empty value of its JSON body. Each story that implements an operation with
+// a JSON body adds it here: the generated decoder alone ignores undeclared members and data
+// after the value.
+var strictBodies = map[string]func() any{
+	createItemPattern:            func() any { return &CaptureRequest{} },
+	updateItemPattern:            func() any { return &ItemPatch{} },
+	updateReadingProgressPattern: func() any { return &ReadingProgress{} },
+	completeReviewPattern:        func() any { return &ReviewDoneRequest{} },
+	createCategoryPattern:        func() any { return &CategoryCreate{} },
+	updateCategoryPattern:        func() any { return &CategoryPatch{} },
+	mergeCategoryPattern:         func() any { return &CategoryMerge{} },
+	updateContentTypePattern:     func() any { return &ContentTypePatch{} },
+	mergeContentTypePattern:      func() any { return &ContentTypeMerge{} },
+	updateTagPattern:             func() any { return &TagPatch{} },
+	mergeTagPattern:              func() any { return &TagMerge{} },
+}
+
+// strictBody returns an empty value of the JSON body declared for the operation pattern, or
+// false when the operation has no strict body yet.
 func strictBody(pattern string) (any, bool) {
-	switch pattern {
-	case createItemPattern:
-		return &CaptureRequest{}, true
-	case updateItemPattern:
-		return &ItemPatch{}, true
-	case updateReadingProgressPattern:
-		return &ReadingProgress{}, true
-	case completeReviewPattern:
-		return &ReviewDoneRequest{}, true
-	case createCategoryPattern:
-		return &CategoryCreate{}, true
-	case updateCategoryPattern:
-		return &CategoryPatch{}, true
-	case mergeCategoryPattern:
-		return &CategoryMerge{}, true
-	case updateContentTypePattern:
-		return &ContentTypePatch{}, true
-	case mergeContentTypePattern:
-		return &ContentTypeMerge{}, true
-	case updateTagPattern:
-		return &TagPatch{}, true
-	case mergeTagPattern:
-		return &TagMerge{}, true
-	default:
+	newBody, ok := strictBodies[pattern]
+	if !ok {
 		return nil, false
 	}
+	return newBody(), true
 }
 
 // nonNullMembers lists the members of the strict body of the operation pattern that the
@@ -118,25 +115,71 @@ func refuseMissing(raw []byte, members []string) error {
 	return nil
 }
 
-// errNullMember reports null for a member that is not nullable.
-var errNullMember = errors.New("null for a member that is not nullable")
+// Refusals of checkMembers. encoding/json matches a member name to a field without regard to
+// case and keeps the last of two members of the same name, so the strict decoding alone lets
+// both through.
+var (
+	errNotObject        = errors.New("the body is not a JSON object")
+	errUndeclaredMember = errors.New("a member the contract does not declare")
+	errDuplicateMember  = errors.New("a member given twice")
+	errNullMember       = errors.New("null for a member that is not nullable")
+)
 
-// refuseNulls fails when raw, a JSON object already decoded strictly, holds null for one of
-// members.
-func refuseNulls(raw []byte, members []string) error {
-	if len(members) == 0 {
-		return nil
+// checkMembers fails when raw, already decoded strictly into target (a pointer to a struct), is
+// neither a JSON object nor null, holds a member whose name is not exactly the name of a field
+// of target (case included), holds a member twice, or holds null for one of nonNull.
+func checkMembers(raw []byte, target any, nonNull []string) error {
+	declared := declaredMembers(target)
+	decoder := json.NewDecoder(bytes.NewReader(raw))
+	token, err := decoder.Token()
+	switch {
+	case err != nil:
+		return err // defensive: the strict decoding already refused it
+	case token == nil:
+		return nil // a null body has no member; each operation answers it as the contract says
+	case token != json.Delim('{'):
+		return errNotObject // defensive: the strict decoding already refused it
 	}
-	var object map[string]json.RawMessage
-	if err := json.Unmarshal(raw, &object); err != nil {
-		return err
-	}
-	for _, member := range members {
-		if value, present := object[member]; present && bytes.Equal(bytes.TrimSpace(value), []byte("null")) {
+	seen := make(map[string]bool, len(declared))
+	for decoder.More() {
+		token, err = decoder.Token()
+		if err != nil {
+			return err
+		}
+		name, _ := token.(string)
+		var value json.RawMessage
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		switch {
+		case !declared[name]:
+			return errUndeclaredMember
+		case seen[name]:
+			return errDuplicateMember
+		case slices.Contains(nonNull, name) && bytes.Equal(bytes.TrimSpace(value), []byte("null")):
 			return errNullMember
 		}
+		seen[name] = true
 	}
 	return nil
+}
+
+// declaredMembers returns the JSON names of the fields of target, a pointer to a struct.
+func declaredMembers(target any) map[string]bool {
+	typ := reflect.TypeOf(target).Elem()
+	names := make(map[string]bool, typ.NumField())
+	for i := range typ.NumField() {
+		field := typ.Field(i)
+		name, _, _ := strings.Cut(field.Tag.Get("json"), ",")
+		if name == "-" || !field.IsExported() {
+			continue
+		}
+		if name == "" {
+			name = field.Name
+		}
+		names[name] = true
+	}
+	return names
 }
 
 // isJSON tells whether the Content-Type of the request is JSON (same test as api.gen.go).
@@ -153,8 +196,9 @@ func readsJSON(r *http.Request) bool {
 }
 
 // strictJSONBodies bounds every body read as JSON (readsJSON) to maxJSONBody and, for the
-// operations of strictBody, refuses a body with an undeclared member or data after the value.
-// A member of nonNullMembers set to null, or one of requiredMembers absent, is refused too. It runs inside the router, where
+// operations of strictBody, refuses a body that holds a member it does not declare with this
+// exact name, a member twice, or data after the value. A member of nonNullMembers set to null,
+// or one of requiredMembers absent or empty, is refused too. It runs inside the router, where
 // r.Pattern is the matched operation; the body is then restored for the generated decoder. A
 // body over the limit answers 413, here or in the generated decoder (RequestErrorHandlerFunc).
 func strictJSONBodies(next http.Handler) http.Handler {
@@ -178,7 +222,7 @@ func strictJSONBodies(next http.Handler) http.Handler {
 			writeBodyError(w, r, err)
 			return
 		}
-		if err := refuseNulls(raw, nonNullMembers(r.Pattern)); err != nil {
+		if err := checkMembers(raw, target, nonNullMembers(r.Pattern)); err != nil {
 			writeBodyError(w, r, err)
 			return
 		}

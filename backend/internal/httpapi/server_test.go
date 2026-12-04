@@ -444,6 +444,21 @@ func TestAPIConventions(t *testing.T) {
 				t.Errorf("type = %q, want about:blank", problem.Type)
 			}
 		})
+
+		// Delta openspec/changes/fix-strict-body-member-names/specs/api-conventions/spec.md.
+		t.Run("Member name in another case", func(t *testing.T) {
+			f := newFixture(t)
+			cuisine := f.categoryID(t, "Cuisine")
+			f.refused(t, func() *http.Response { return f.patchCategory(t, testToken, cuisine, `{"NAME": "Photo"}`) }, http.StatusBadRequest, blankType)
+		})
+
+		t.Run("Member given twice", func(t *testing.T) {
+			f := newFixture(t)
+			cuisine := f.categoryID(t, "Cuisine")
+			f.refused(t, func() *http.Response {
+				return f.patchCategory(t, testToken, cuisine, `{"name": null, "name": "Photo"}`)
+			}, http.StatusBadRequest, blankType)
+		})
 	})
 
 	// Delta openspec/changes/capture-image/specs/api-conventions/spec.md.

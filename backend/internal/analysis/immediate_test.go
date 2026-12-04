@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"runtime"
 	"slices"
 	"sync/atomic"
 	"testing"
@@ -952,6 +953,10 @@ func TestImmediateStops(t *testing.T) {
 	})
 
 	t.Run("a stop while the request is built answers unavailable", func(t *testing.T) {
+		// On one processor, the function context.AfterFunc starts when Abort cancels the pass
+		// almost never runs before the checks that follow the hook: a check that misses an Abort
+		// already returned fails here nearly every time, not only on a loaded machine.
+		defer runtime.GOMAXPROCS(runtime.GOMAXPROCS(1))
 		e := newImmediateEnv(t)
 		id := e.items(t, e.userID, 1)[0]
 		var pass *analysis.Pass

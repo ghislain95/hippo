@@ -24,7 +24,7 @@ Appli iPhone de capture et de lecture, Expo + React Native + TypeScript strict, 
 
 ```bash
 make app                    # serveur Expo pour le development build
-make check-app              # eslint + tsc --noEmit + jest
+make check-app              # eslint + tsc --noEmit + jest + expo-doctor (doctor-app)
 make test-app               # jest
 make doctor-app             # expo-doctor, sans le contrôle des versions du SDK (dépend du registre du jour)
 make doctor-app-versions    # expo-doctor complet : paquets alignés sur le SDK ? sinon npx expo install --fix

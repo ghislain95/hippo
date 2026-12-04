@@ -309,7 +309,7 @@ jobs:
           curl -sSfLO "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/${archive}"
           echo "${ACTIONLINT_SHA256}  ${archive}" | sha256sum --check --strict
           sudo tar -xzf "${archive}" -C /usr/local/bin actionlint
-      - name: Hook regression suites, shellcheck and actionlint
+      - name: Hook regression suites, make check covers the CI, shellcheck and actionlint
         run: make check-tooling
 
   infra:

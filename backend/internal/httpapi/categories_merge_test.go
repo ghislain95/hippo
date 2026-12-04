@@ -372,6 +372,7 @@ func TestMergeCategory(t *testing.T) {
 		for _, body := range []string{
 			`{}`, `{"target_id": null}`, `{"target_id": 0}`, `{"target_id": -1}`, `{"target_id": ` + plantes + `, "name": "x"}`,
 			`{"target_id": "` + plantes + `"}`, `{"target_id": ` + plantes + `.5}`, `{"target_id": ` + plantes + `} {}`, `null`,
+			`{"TARGET_ID": ` + plantes + `}`, `{"target_id": ` + plantes + `, "target_id": null}`,
 		} {
 			t.Run(body, func(t *testing.T) {
 				f.refused(t, func() *http.Response { return f.postMerge(t, testToken, cuisine, body) }, http.StatusBadRequest, blankType)

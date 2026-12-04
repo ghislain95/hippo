@@ -159,7 +159,7 @@ func (p *Pass) analyze(ctx context.Context, line *immediateLine) (store.Item, er
 	// 6. The request of the nightly batch, as one call's params (design D4).
 	reqs, outcome, err := p.newRequests(work, userID, MaxMessageBody)
 	if err != nil {
-		if work.Err() != nil {
+		if p.stopping(work) {
 			outcome = outcomeStopped
 		}
 		return p.unavailable(line, outcome, err)
@@ -169,6 +169,8 @@ func (p *Pass) analyze(ctx context.Context, line *immediateLine) (store.Item, er
 	switch {
 	case errors.Is(err, ErrItemGone):
 		return refuse(immediateNotFound, fmt.Errorf("analyze item: %w", store.ErrNotFound))
+	case err != nil && p.stopping(work):
+		return p.unavailable(line, outcomeStopped, err)
 	case err != nil:
 		return p.unavailable(line, buildOutcome(err), err)
 	case !added:
@@ -189,11 +191,15 @@ func (p *Pass) analyze(ctx context.Context, line *immediateLine) (store.Item, er
 	if p.cfg.beforeSend != nil {
 		p.cfg.beforeSend(work, userID, itemID)
 	}
-	if work.Err() != nil {
+	if p.stopping(work) {
 		return p.unavailable(line, outcomeStopped, nil)
 	}
 	if _, err := p.refusal(work, line); err != nil {
 		return store.Item{}, err
+	}
+	// Abort may have come while the item was read.
+	if p.stopping(work) {
+		return p.unavailable(line, outcomeStopped, nil)
 	}
 
 	// 8. The call, once.
@@ -230,6 +236,15 @@ func (p *Pass) analyze(ctx context.Context, line *immediateLine) (store.Item, er
 			slog.String("item_id", itemID), slog.String("outcome", costNotRecorded), slog.String("error", err.Error()))
 	}
 	return p.applyCall(ctx, line, prov, answer)
+}
+
+// stopping tells whether the work of an immediate analysis must end: its bound passed, or Abort
+// came. Abort cancels p.life at once but reaches work through context.AfterFunc, whose function
+// runs in a goroutine of its own, maybe not yet: p.life is read too, so that an Abort returned
+// before the last check, just before the call, is always seen and nothing is sent. A later
+// Abort cuts the call in flight, once that goroutine cancels work.
+func (p *Pass) stopping(work context.Context) bool {
+	return work.Err() != nil || p.life.Err() != nil
 }
 
 // refusal reads the item of line and refuses it when it may not be sent now: unknown, deleted

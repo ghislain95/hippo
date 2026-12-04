@@ -133,7 +133,7 @@ Chaque job alimente la porte `ci-ok` ([ADR-0029](../adr/0029-workflow-git-autono
 | openspec | `openspec validate --all`, garde « specs modifiées à la main » |
 | migrations | aucune migration existante modifiée, supprimée ou renommée |
 | docs | liens internes valides |
-| tooling | suites de tests des hooks, shellcheck, actionlint |
+| tooling | suites de tests des hooks, `make check` couvre les cibles `make` de la CI, shellcheck, actionlint |
 | secrets | gitleaks sur l'historique de la PR |
 | image | l'image Docker se construit |
 
