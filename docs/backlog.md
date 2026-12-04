@@ -252,6 +252,16 @@ La garde du batch de la nuit est faite par E3-01 (change `submit-nightly-batch`)
 - `/eval-prompt` exécute les contrôles automatiques et produit le rapport.
 - Avant la mise en service : aucun échec bloquant.
 
+### E3-10 — Réanalyse de mise au format · M
+
+Décidée le 4 décembre 2026 avec Ghislain, pendant le cadrage d'E4-08. Après E3-09 : elle change le prompt.
+
+RG-32, RG-57, RG-60, RG-61, RG-63, RG-72
+- Le message d'une réanalyse dit à l'IA le type à garder (corrigé à la main, ou choisi par une fusion) ; elle rédige la fiche au template de ce type, et le backend le vérifie. Aujourd'hui, un type corrigé à la main garde une fiche rédigée au template du type que l'IA a choisi.
+- Toute fiche générique sous un type qui a un template est remise au format : après une fusion de types (E4-08), une clé proposée qui existe déjà (RG-57), un type accepté qui reçoit son template (`/new-content-type`).
+- Les premières analyses passent avant les réanalyses dans la file, chacune de la plus ancienne à la plus récente, pour qu'une grosse remise en file ne retarde pas les captures du jour (RG-30, RG-32 à préciser).
+- Prompt v4, jeu de test sans échec bloquant.
+
 ---
 
 ## E4 — Bibliothèque, revue et recherche (API)
@@ -321,7 +331,7 @@ RG-51, RG-59, RG-72, RG-74
 ### E4-08 — Gérer les types et les tags · S
 
 RG-57, RG-74
-- Accepter ou renommer un type proposé ; fusionner un type proposé dans un type existant (les fiches concernées sont remises en file pour être réanalysées au bon format).
+- Accepter ou renommer un type ; fusionner un type proposé dans un type existant (ses éléments y sont déplacés avec leur fiche générique ; la remise au format vient avec E3-10, décidé le 4 décembre 2026 avec Ghislain).
 - `GET /api/tags` avec compteurs ; renommer et fusionner des tags. Renommer un tag vers un nom déjà pris est refusé (`409 name-taken`, RG-74) ; fusionner un type qui n'est pas proposé aussi (`409 type-not-proposed`).
 
 ### E4-09 — Synchronisation pour le hors ligne · M
