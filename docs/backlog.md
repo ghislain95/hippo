@@ -434,6 +434,7 @@ RG-70 à RG-73
 - Arborescence des catégories avec compteurs, liste des types, nuage de tags.
 - Change `explore`, entre `library` et la fiche (E5-04) ; l'onglet Explorer s'affiche avec son contenu (décidé avec Ghislain le 3 décembre 2026).
 - Hérité d'E4-07 (change `manage-categories`, 3 décembre 2026) : demander confirmation avant une fusion, qui ne s'annule pas (RG-98) ; synchroniser après une fusion (une synchronisation complète en cours pendant la fusion ne l'apporte pas) ; renvoyer une fusion dont la réponse s'est perdue, l'API répond alors la cible sans rien écrire ; le formulaire d'une catégorie ne renvoie que les membres changés : un nom ou une description venus de l'IA peuvent sortir des formes exigées de l'utilisateur (un saut de ligne dans un nom) et, renvoyés tels quels, sont refusés ; l'écran de création ou de modification dit que le nom et la description sont lus par l'IA (RG-52). Vaut aussi pour la revue (E5-06).
+- Hérité d'E4-08 (change `manage-types-and-tags`, 4 décembre 2026) : mêmes gestes pour les types et les tags. Demander confirmation avant une fusion de type ou de tag, qui ne s'annule pas (RG-98) ; celle d'un type vaut pour tous les utilisateurs et laisse les fiches génériques jusqu'à E3-10. Synchroniser après une fusion. Une fusion renvoyée répond la cible sans rien écrire. Un tag renommé est normalisé par le serveur : afficher le nom répondu. Vaut aussi pour la revue (E5-06).
 
 ### E5-08 — Réglages · M
 
@@ -449,6 +450,7 @@ RG-97 · ADR-0018
 - Cache local synchronisé ; lecture et recherche sans réseau ; écritures rejouées au retour du réseau.
 - Scindée avec Ghislain le 2 décembre 2026 : la copie locale, sa synchronisation, la lecture et la recherche hors ligne sont le change `offline-cache` ; les écritures hors ligne rejouées (capture, épingle, annotations, position de lecture) restent ouvertes et viennent avec les actions de la fiche (E5-04).
 - Hérité d'E4-06 (change `morning-review`, 3 décembre 2026) : terminer une revue hors ligne rejoue le `reviewed_until` d'un `GET /api/review` gardé, jamais une valeur calculée depuis la copie locale : remplie en plusieurs pages, elle peut manquer un élément analysé plus tôt qu'un autre qu'elle contient. Le rejeu est sans risque : une date plus ancienne ne change rien.
+- Hérité d'E4-08 (change `manage-types-and-tags`, 4 décembre 2026) : une correction en attente qui donne à un élément un type fusionné entre-temps reçoit `400 unknown-content-type` ; elle est abandonnée, pas rejouée, et la synchronisation suivante apporte l'élément sous la cible.
 
 ### E5-10 — Animations et retour haptique · C
 
