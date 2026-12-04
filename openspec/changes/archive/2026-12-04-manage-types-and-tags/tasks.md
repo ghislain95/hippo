@@ -44,6 +44,6 @@ Within each group: tests first, see them fail, then implement, then the group's 
 
 ## 6. Integration
 
-- [ ] 6.1 `make check` green; `code-reviewer` on the uncommitted diff, no 🛑 nor 🔴 left; `/opsx:verify`.
-- [ ] 6.2 `/opsx:archive`, then the post-archive of `docs/dev/workflow.md`: E4-08 marked done in `docs/backlog.md`, doc impact through doc-keeper, the `## Purpose` of `classification` (types and tags now managed by `content-type-management` and `tag-management`) and of the two new specs checked, `graphify update .`; commit `chore(manage-types-and-tags)`.
-- [ ] 6.3 `/dod-check` passes (make check green, definition of done in `docs/dev/workflow.md`).
+- [x] 6.1 `make check` green; `code-reviewer` on the uncommitted diff, no 🛑 nor 🔴 left; `/opsx:verify`.
+- [x] 6.2 `/opsx:archive`, then the post-archive of `docs/dev/workflow.md`: E4-08 marked done in `docs/backlog.md`, doc impact through doc-keeper, the `## Purpose` of `classification` (types and tags now managed by `content-type-management` and `tag-management`) and of the two new specs checked, `graphify update .`; commit `chore(manage-types-and-tags)`.
+- [x] 6.3 `/dod-check` passes (make check green, definition of done in `docs/dev/workflow.md`).

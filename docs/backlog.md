@@ -330,6 +330,8 @@ RG-51, RG-59, RG-72, RG-74
 
 ### E4-08 — Gérer les types et les tags · S
 
+✅ Terminé le 4 décembre 2026 par le change `manage-types-and-tags` ([archive](../openspec/changes/archive/2026-12-04-manage-types-and-tags/proposal.md)). RG-57, RG-72 et RG-74 précisées avec Ghislain : types partagés, fusion de type sans remise en file (la remise au format devient E3-10, après E3-09), clé d'un type fusionné suivie, anciens noms de tags suivis 30 jours pour l'IA seulement et jamais vers un tag porté seulement par des éléments privés, tout type renommable. Package `classification`, migration `00013_types_and_tags.sql`, contrat 0.7.0.
+
 RG-57, RG-74
 - Accepter ou renommer un type ; fusionner un type proposé dans un type existant (ses éléments y sont déplacés avec leur fiche générique ; la remise au format vient avec E3-10, décidé le 4 décembre 2026 avec Ghislain).
 - `GET /api/tags` avec compteurs ; renommer et fusionner des tags. Renommer un tag vers un nom déjà pris est refusé (`409 name-taken`, RG-74) ; fusionner un type qui n'est pas proposé aussi (`409 type-not-proposed`).

@@ -1,7 +1,7 @@
 # classification Specification
 
 ## Purpose
-Describes the content types, categories and tags an item is classified with: their starting set, who owns them, how they are listed for the AI in the référentiel, how the categories and types the AI proposes are created (parent corrected, normalised name matched) and how the tags it gives are normalised and reused, without the pipeline ever changing what exists. Managing the categories by hand is the category-management spec; the management of the types and tags is added by later stories.
+Describes the content types, categories and tags an item is classified with: their starting set, who owns them, how they are listed for the AI in the référentiel, how the categories and types the AI proposes are created (parent corrected, normalised name matched) and how the tags it gives are normalised and reused, without the pipeline ever changing what exists. Managing the categories by hand is the category-management spec; managing the types and the tags by hand is the content-type-management and tag-management specs.
 
 ## Requirements
 
@@ -227,7 +227,7 @@ After the parent is corrected, a proposed category SHALL be matched against the 
 - **THEN** a new proposed root « Plantes » is created, and the deleted one stays deleted
 
 ### Requirement: A proposed type is created without template and keeps a generic fiche
-When a valid response proposes a type whose key no type holds, the backend SHALL create it `proposed` with its key, name and reason and without template, the item keeping its `generic` fiche. When the key already exists, the item SHALL be filed under the existing type with its `generic` fiche. Types stay shared by all users (RG-57, RG-72, ADR-0022).
+When a valid response proposes a type whose key no type holds, the backend SHALL create it `proposed` with its key, name and reason and without template, the item keeping its `generic` fiche. When the key is a live type's, the item SHALL be filed under that type with its `generic` fiche; when it is a merged type's whose tombstone is not purged, under the live type its merges end at, with its `generic` fiche, without an attempt counted. Types stay shared by all users (RG-57, RG-72, ADR-0022).
 
 #### Scenario: A proposed type is created
 - **GIVEN** a valid response proposing the type `event` « Évènement » with a reason, and a `generic` fiche
@@ -248,6 +248,16 @@ When a valid response proposes a type whose key no type holds, the backend SHALL
 - **GIVEN** a type `event` proposed from an item of a first user
 - **WHEN** the pass sends a second user's batch
 - **THEN** the second user's `<types>` block holds the line `event | Évènement | proposed`
+
+#### Scenario: A proposal of a merged type's key is filed under its target
+- **GIVEN** `podcast` merged into `resource`, and a `submitted` item whose valid response proposes the type `podcast` « Podcast » with a `generic` fiche
+- **WHEN** the batch is applied
+- **THEN** no type is created, the item is `analyzed` with the type `resource`, its `generic` fiche and `attempts` 0, and it is not queued
+
+#### Scenario: A proposal of a purged merged type's key creates a new type
+- **GIVEN** `podcast` merged into `resource` 31 days ago and purged, and a valid response proposing the type `podcast` « Podcast »
+- **WHEN** the batch is applied
+- **THEN** a new type `podcast` exists, `proposed`, and the item has it
 
 ### Requirement: The analysis never changes an existing category, type or tag
 Applying results SHALL only create categories, types and tags and attach them to items; it SHALL never rename, move, merge, delete or otherwise change one that existed before (RG-56, ADR-0009).
@@ -291,7 +301,7 @@ Each tag of a response SHALL be lower-cased, stripped of accents, its spaces and
 - **THEN** the item is `extracted` with one more attempt and nothing written
 
 ### Requirement: Tags are reused before they are created
-An existing non-deleted tag of the user with the normalised name SHALL be reused; otherwise a tag SHALL be created for that user once, with a `change_seq`. Tags are never shared between users (RG-58, RG-90).
+An existing non-deleted tag of the user with the normalised name SHALL be reused; failing that, a former name of one of the user's tags SHALL lead to it as the tag-management spec says; otherwise a tag SHALL be created for that user once, with a `change_seq`. Tags are never shared between users (RG-58, RG-74, RG-90).
 
 #### Scenario: An existing tag is reused
 - **GIVEN** a user with the tag `go`, and a valid response with the tags `go` and `testing`
@@ -315,3 +325,16 @@ A proposed category whose normalised name is that of a category merged or delete
 - **GIVEN** a proposed « K8s » merged into « Kubernetes » under « Infra & DevOps », and a valid response proposing « K8s » under « Infra & DevOps »
 - **WHEN** the batch is applied
 - **THEN** a new proposed « K8s » is created there, and « Kubernetes » is unchanged
+
+### Requirement: The référentiel follows the changes of the types and tags
+The next référentiel SHALL list a type under its current name and status, without the types merged, and the `<tags>` block the user's live tags under their current names; a former name of a tag MUST NOT be listed (RG-52, RG-57, RG-72, RG-74).
+
+#### Scenario: A renamed, accepted and merged type reach the référentiel
+- **GIVEN** `tip` renamed « Astuce rapide », a proposed `podcast` accepted, and a proposed `audio` merged into `resource`
+- **WHEN** the pass sends the user's batch
+- **THEN** the `<types>` block holds `tip | Astuce rapide` and `podcast | Podcast` without `| proposed`, and no line `audio`
+
+#### Scenario: A renamed or merged tag is listed under its current name only
+- **GIVEN** public items carrying `golang`, renamed `go`, and `k8s`, merged into `kubernetes`
+- **WHEN** the pass sends the user's batch
+- **THEN** the `<tags>` block holds `go` and `kubernetes`, and neither `golang` nor `k8s`

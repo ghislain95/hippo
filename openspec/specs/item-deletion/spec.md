@@ -72,7 +72,7 @@ An item SHALL be deletable whatever its processing status and privacy, including
 - **THEN** the answer is `204` and the item answers `404`
 
 ### Requirement: Tombstones are purged after 30 days
-At start-up and every night just before the nightly backup, every tombstone of an item, category, content type or tag deleted more than 30 days ago SHALL be removed for good, unless another row still references it, as a merged category does the one it was merged into. A younger tombstone SHALL stay (RG-79, ADR-0018, ADR-0035).
+At start-up and every night just before the nightly backup, every former tag name kept more than 30 days ago, then every tombstone of an item, category, content type or tag deleted more than 30 days ago SHALL be removed for good, unless another row still references it, as a merged category, type or tag does the one it was merged into. A younger one SHALL stay (RG-74, RG-79, ADR-0018, ADR-0035).
 
 #### Scenario: A tombstone of 31 days is purged
 - **GIVEN** an item of the user deleted 31 days ago and another deleted 29 days ago
@@ -113,6 +113,31 @@ At start-up and every night just before the nightly backup, every tombstone of a
 - **GIVEN** a purge that fails on a database error
 - **WHEN** the nightly backup runs
 - **THEN** the failure is logged and the backup is written
+
+#### Scenario: Merged types are purged in their order
+- **GIVEN** a type merged 32 days ago into a proposed one, itself merged 31 days ago into `resource`
+- **WHEN** the purge runs
+- **THEN** neither tombstone is in the database any more, and `resource` is unchanged
+
+#### Scenario: The target of a type merge stays as long as the type merged into it
+- **GIVEN** a type merged 29 days ago into a second one whose tombstone, after the server's clock went back, is dated 31 days ago
+- **WHEN** the purge runs
+- **THEN** both tombstones are still there, and an answer choosing the first is filed under the final target
+
+#### Scenario: Merged tags are purged in their order
+- **GIVEN** a tag merged 32 days ago into a second one, itself merged 31 days ago into a third
+- **WHEN** the purge runs
+- **THEN** neither tombstone is in the database any more, and the third tag is unchanged
+
+#### Scenario: A former tag name is purged after 30 days
+- **GIVEN** a tag renamed 31 days ago and another renamed 29 days ago
+- **WHEN** the purge runs
+- **THEN** the database no longer holds the first former name, and still holds the second
+
+#### Scenario: A purged tag id given again is never reached by a former name
+- **GIVEN** the last tag created, `golang`, merged 31 days ago into `go`, the purge run, then a new tag `rust` created with the same id, and a valid answer with the tags `golang` and `api`
+- **WHEN** the batch is applied
+- **THEN** the item carries a new tag `golang` and `api`, and not `rust`
 
 ### Requirement: Orphan image files are removed at start-up
 Before the service accepts requests, every file of a user's assets folder named as an asset (`<ULID>.<jpg|png|heic|webp>`) that no asset of that user references SHALL be removed and their number logged. Any other file or folder SHALL be left as is. When the database holds no asset at all while files exist, nothing SHALL be removed and a warning SHALL be logged (RG-79, ADR-0004).
