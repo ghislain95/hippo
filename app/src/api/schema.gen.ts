@@ -514,7 +514,10 @@ export interface paths {
         };
         /**
          * Content types
-         * @description Every content type, active and proposed, with the number of items of the user.
+         * @description Every live content type, active and proposed, in creation order (by id), each as the sync
+         *     answers it, with the count of the user's live items of that type, private ones included.
+         *     Content types are shared by every user (ADR-0022); a merged type is never answered
+         *     (RG-57, RG-72).
          */
         get: operations["listContentTypes"];
         put?: never;
@@ -541,8 +544,25 @@ export interface paths {
         options?: never;
         head?: never;
         /**
-         * Rename or accept a proposed content type
-         * @description Accepts a proposed type by setting `status` to `active`; renaming a proposed type also accepts it (RG-72).
+         * Rename or accept a content type
+         * @description Applies `name` and `status` in one write, all or nothing: when one member is refused,
+         *     nothing is applied. An absent member changes nothing; a body that changes nothing writes
+         *     nothing, `updated_at` included. The key of a type never changes.
+         *
+         *     **Acceptance** (RG-72): `status` `active`, or a name that differs, once trimmed, from the
+         *     stored name trimmed, makes a proposed type `active`; `proposal_reason` is kept. An active
+         *     type never becomes proposed again. Any type, active or proposed, can be renamed.
+         *
+         *     **Name** (RG-09, RG-72): trimmed, 1 to 40 characters on one line, with at least one
+         *     visible one. Another live type, active or proposed, with the same normalised name (RG-54)
+         *     answers `409 name-taken`, checked only when the name really changes: sending the current
+         *     name never answers `409`. A merged type's name is free.
+         *
+         *     Content types are shared by every user (ADR-0022): accepting or renaming a type holds for
+         *     every one of them, a limit of V1.
+         *
+         *     Refusals, in this order: `400 about:blank` (malformed key, body, forms); `404` (the type
+         *     is unknown, merged or purged); `409 name-taken`. Nothing is written then.
          */
         patch: operations["updateContentType"];
         trace?: never;
@@ -560,7 +580,30 @@ export interface paths {
         put?: never;
         /**
          * Merge a proposed content type into another
-         * @description Moves the items of the proposed type into the target and queues them for reanalysis, since their fiche is generic (RG-72).
+         * @description Moves every live item of the proposed type, of every user, private ones included, to the
+         *     target, active or proposed, then deletes the type, in one write, all or nothing (RG-72).
+         *     It cannot be undone.
+         *
+         *     - The target keeps its name and status. The fiche, the processing status, the pin, the
+         *       annotations, the reading status and position, the analysis date and the corrections by
+         *       hand of each item do not change: a type corrected by hand stays locked, on the target
+         *       (RG-61). **Nothing is queued** for analysis: an item keeps its generic fiche until a
+         *       reanalysis asked by hand (RG-63). No item comes back to the review (RG-70).
+         *     - Content types are shared by every user (ADR-0022): the items of every user move, a
+         *       limit of V1; the answer counts the user's items only.
+         *     - The merged type leaves a tombstone that keeps its key and its target. As long as it
+         *       exists (30 days), an answer of the AI that chooses or proposes that key is filed under
+         *       the live type its merges end at, with its generic fiche, without an attempt counted
+         *       (RG-57).
+         *
+         *     Refusals, in this order: `400 about:blank` (malformed key, body); `404` (the type is
+         *     unknown or purged); a merge sent again (below); `400 invalid-merge-target` (into itself);
+         *     `400 unknown-content-type` (the target is unknown or merged); `409 type-not-proposed`
+         *     (the type is active). Nothing is written then.
+         *
+         *     **Sent again**: a type already merged, and not purged yet, merged into a type whose
+         *     merges end where its own end answers `200` with that final type and writes nothing; into
+         *     any other type, `404`.
          */
         post: operations["mergeContentType"];
         delete?: never;
@@ -576,7 +619,12 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Tags with their counts */
+        /**
+         * Tags with their counts
+         * @description Every live tag of the user, including those no item carries, by name, each with the count
+         *     of the user's live items carrying it, private ones included (RG-58, RG-74). Never a
+         *     merged tag nor another user's.
+         */
         get: operations["listTags"];
         put?: never;
         post?: never;
@@ -603,7 +651,20 @@ export interface paths {
         head?: never;
         /**
          * Rename a tag
-         * @description The name is normalised (RG-58); a name already taken is refused, merging is the explicit gesture (RG-74).
+         * @description Stores the name normalised as a tag of the AI is (RG-58): lower case, without accent,
+         *     spaces and `_` as dashes, cut to 40 characters. Its id, its items and their corrections by
+         *     hand do not change; no item is queued. The same normalised name writes nothing.
+         *
+         *     **Former name** (RG-74): for 30 days, an answer of the AI that carries the former name
+         *     gets the renamed tag, unless a live tag has that name, or the renamed tag is carried by no
+         *     live item that is not private (RG-12, RG-52). A tag typed by hand never follows a former
+         *     name.
+         *
+         *     Refusals, in this order: `400 about:blank` (malformed id, body); `400 invalid-tag` (the
+         *     name is empty or keeps another character than lower-case letters, digits and dashes once
+         *     normalised); `404` (the tag is unknown, merged or another user's, RG-90); `409
+         *     name-taken` (another live tag of the user has this normalised name; merging is the
+         *     explicit gesture). Nothing is written then.
          */
         patch: operations["updateTag"];
         trace?: never;
@@ -619,7 +680,24 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Merge a tag into another */
+        /**
+         * Merge a tag into another
+         * @description Every live item carrying the tag, private ones included, carries the target instead,
+         *     once: an item that carried both keeps one, and no item carries more tags than before.
+         *     The tag is then deleted, in one write, all or nothing (RG-58, RG-74). It cannot be undone.
+         *     Corrections by hand, pins, fiches, statuses and analysis dates do not change; nothing is
+         *     queued and no item comes back to the review. The name of the merged tag becomes a former
+         *     name of the target, followed by the answers of the AI for 30 days, as a rename's.
+         *
+         *     Refusals, in this order: `400 about:blank` (malformed id, body); `404` (the tag is unknown,
+         *     purged or another user's, RG-90); a merge sent again (below); `400 invalid-merge-target`
+         *     (into itself); `400 unknown-tag` (the target is unknown, merged or another user's).
+         *     Nothing is written then.
+         *
+         *     **Sent again**: a tag already merged, and not purged yet, merged into a tag whose merges
+         *     end where its own end answers `200` with that final tag and writes nothing; into any
+         *     other tag, `404`.
+         */
         post: operations["mergeTag"];
         delete?: never;
         options?: never;
@@ -659,8 +737,9 @@ export interface paths {
          *     until the next sync. The rows a merge of categories moves or makes active come before the
          *     tombstones it leaves, the tombstone of a subcategory before that of its root, so that a
          *     copy that applied some pages only does not lack the category of a row it holds (RG-74),
-         *     as long as nothing wrote these rows again since the merge.
-         *     Only the last page (`next_cursor` null) carries the new
+         *     as long as nothing wrote these rows again since the merge. Likewise, the items a merge of
+         *     content types or tags moves come before the tombstone of the merged type or tag (RG-72,
+         *     RG-74). Only the last page (`next_cursor` null) carries the new
          *     `sync_token`, to send next time. A `cursor` is sent with the same `sync_token` as the
          *     request that issued it, or without any for a full sync.
          *
@@ -1099,6 +1178,7 @@ export interface components {
             content_types: components["schemas"]["ContentType"][];
         };
         ContentTypePatch: {
+            /** @description 1 to 40 characters after trimming (RG-09), on one line, with at least one visible one (RG-72). Never changes the key. */
             name?: string;
             /**
              * @description `active` accepts a proposed type.
@@ -1107,6 +1187,7 @@ export interface components {
             status?: "active";
         };
         ContentTypeMerge: {
+            /** @description The live content type, active or proposed, to merge into. */
             target_key: components["schemas"]["ContentTypeKey"];
         };
         Tag: {
@@ -1123,11 +1204,14 @@ export interface components {
             tags: components["schemas"]["Tag"][];
         };
         TagPatch: {
-            /** @description Normalised by the backend like any tag (RG-58). */
+            /** @description Normalised (RG-58): lower case, without accent, spaces and `_` as dashes, cut to 40 characters. */
             name: string;
         };
         TagMerge: {
-            /** Format: int64 */
+            /**
+             * Format: int64
+             * @description The live tag of the user to merge into.
+             */
             target_id: number;
         };
         Review: {
@@ -1987,7 +2071,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description The updated content type. */
+            /** @description The updated content type, with the user's `item_count`. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -1996,9 +2080,12 @@ export interface operations {
                     "application/json": components["schemas"]["ContentType"];
                 };
             };
-            400: components["responses"]["BadRequest"];
+            /** @description `about:blank` for a malformed key or a body that breaks this contract (undeclared member, data after the value, wrong type, `{}`, null for `name` or `status`, another status than `active`, a name outside its form). */
+            400: components["responses"]["Problem"];
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
+            /** @description `name-taken`: another live content type has this normalised name (RG-54, RG-72). */
+            409: components["responses"]["Problem"];
         };
     };
     mergeContentType: {
@@ -2016,7 +2103,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description The target content type. */
+            /** @description The target content type, with the user's `item_count`. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -2025,7 +2112,7 @@ export interface operations {
                     "application/json": components["schemas"]["ContentType"];
                 };
             };
-            /** @description `invalid-merge-target`, or a request that breaks the contract. */
+            /** @description `invalid-merge-target`, `unknown-content-type`; `about:blank` for a malformed key or a body that breaks this contract (undeclared member, data after the value, wrong type, missing or null target, malformed target key). */
             400: components["responses"]["Problem"];
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
@@ -2078,10 +2165,11 @@ export interface operations {
                     "application/json": components["schemas"]["Tag"];
                 };
             };
-            400: components["responses"]["BadRequest"];
+            /** @description `invalid-tag`; `about:blank` for a malformed id or a body that breaks this contract (undeclared member, data after the value, wrong type, missing or null name). */
+            400: components["responses"]["Problem"];
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
-            /** @description `name-taken`. */
+            /** @description `name-taken`: another live tag of the user has this normalised name (RG-74). */
             409: components["responses"]["Problem"];
         };
     };
@@ -2109,7 +2197,7 @@ export interface operations {
                     "application/json": components["schemas"]["Tag"];
                 };
             };
-            /** @description `invalid-merge-target`, or a request that breaks the contract. */
+            /** @description `invalid-merge-target`, `unknown-tag`; `about:blank` for a malformed id or a body that breaks this contract (undeclared member, data after the value, wrong type, missing or null target, target below 1). */
             400: components["responses"]["Problem"];
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];

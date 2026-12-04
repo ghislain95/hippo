@@ -42,6 +42,14 @@ func strictBody(pattern string) (any, bool) {
 		return &CategoryPatch{}, true
 	case mergeCategoryPattern:
 		return &CategoryMerge{}, true
+	case updateContentTypePattern:
+		return &ContentTypePatch{}, true
+	case mergeContentTypePattern:
+		return &ContentTypeMerge{}, true
+	case updateTagPattern:
+		return &TagPatch{}, true
+	case mergeTagPattern:
+		return &TagMerge{}, true
 	default:
 		return nil, false
 	}
@@ -64,11 +72,50 @@ func nonNullMembers(pattern string) []string {
 		return []string{"name"}
 	case updateCategoryPattern:
 		return []string{"name", "status"}
-	case mergeCategoryPattern:
+	case mergeCategoryPattern, mergeTagPattern:
 		return []string{"target_id"}
+	case updateContentTypePattern:
+		return []string{"name", "status"}
+	case mergeContentTypePattern:
+		return []string{"target_key"}
+	case updateTagPattern:
+		return []string{"name"}
 	default:
 		return nil
 	}
+}
+
+// requiredMembers lists the string members of the strict body of the operation pattern that the
+// contract requires with minLength 1, when the domain cannot tell them missing or empty from the
+// zero value: a missing or empty tag name decodes to "", which the domain would refuse as an
+// invalid tag rather than a body outside the contract. The other required members are refused by
+// their form.
+func requiredMembers(pattern string) []string {
+	if pattern == updateTagPattern {
+		return []string{"name"}
+	}
+	return nil
+}
+
+// errMissingMember reports a required member that is absent or the empty string.
+var errMissingMember = errors.New("a required member is missing or empty")
+
+// refuseMissing fails when raw, a JSON object already decoded strictly, lacks one of members or
+// holds the empty string for it (minLength 1 in the contract).
+func refuseMissing(raw []byte, members []string) error {
+	if len(members) == 0 {
+		return nil
+	}
+	var object map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &object); err != nil {
+		return err
+	}
+	for _, member := range members {
+		if value, present := object[member]; !present || string(value) == `""` {
+			return errMissingMember
+		}
+	}
+	return nil
 }
 
 // errNullMember reports null for a member that is not nullable.
@@ -107,7 +154,7 @@ func readsJSON(r *http.Request) bool {
 
 // strictJSONBodies bounds every body read as JSON (readsJSON) to maxJSONBody and, for the
 // operations of strictBody, refuses a body with an undeclared member or data after the value.
-// A member of nonNullMembers set to null is refused too. It runs inside the router, where
+// A member of nonNullMembers set to null, or one of requiredMembers absent, is refused too. It runs inside the router, where
 // r.Pattern is the matched operation; the body is then restored for the generated decoder. A
 // body over the limit answers 413, here or in the generated decoder (RequestErrorHandlerFunc).
 func strictJSONBodies(next http.Handler) http.Handler {
@@ -132,6 +179,10 @@ func strictJSONBodies(next http.Handler) http.Handler {
 			return
 		}
 		if err := refuseNulls(raw, nonNullMembers(r.Pattern)); err != nil {
+			writeBodyError(w, r, err)
+			return
+		}
+		if err := refuseMissing(raw, requiredMembers(r.Pattern)); err != nil {
 			writeBodyError(w, r, err)
 			return
 		}
@@ -198,6 +249,11 @@ const (
 	createCategoryPattern = "POST /api/categories"
 	updateCategoryPattern = "PATCH /api/categories/{category_id}"
 	mergeCategoryPattern  = "POST /api/categories/{category_id}/merge"
+	// The writes of the content types and the tags (manage-types-and-tags, E4-08).
+	updateContentTypePattern = "PATCH /api/content-types/{type_key}"
+	mergeContentTypePattern  = "POST /api/content-types/{type_key}/merge"
+	updateTagPattern         = "PATCH /api/tags/{tag_id}"
+	mergeTagPattern          = "POST /api/tags/{tag_id}/merge"
 	// analyzeItemPattern waits for a direct call to the AI service: up to a few minutes.
 	analyzeItemPattern = "POST /api/items/{item_id}/analyze"
 )

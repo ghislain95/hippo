@@ -44,7 +44,7 @@ Renaming SHALL store the name normalised as a tag of the AI is and answer `200` 
 - **THEN** the tag is named by its first 40
 
 #### Scenario: A name invalid once normalised is refused
-- **WHEN** the user renames `go` « c++ », « cœur », « » and « --- »
+- **WHEN** the user renames `go` « c++ », « cœur », a single space and « --- »
 - **THEN** each answer is `400 invalid-tag` and `go` is unchanged
 
 #### Scenario: The same normalised name writes nothing
@@ -219,7 +219,7 @@ A tag of an answer of the AI whose name a live tag of the user has SHALL be that
 A body with an undeclared member, data after the value, a wrong type, a missing required member, null for a member, a target below 1, or a malformed id in the path MUST answer `400 about:blank` and write nothing (ADR-0017).
 
 #### Scenario: A rename outside the contract is refused
-- **WHEN** the user renames `go` with `{}`, a null name, a numeric name, an undeclared member, and data after the object
+- **WHEN** the user renames `go` with `{}`, an empty name, a null name, a numeric name, an undeclared member, and data after the object
 - **THEN** each answer is `400 about:blank` and `go` is unchanged
 
 #### Scenario: A tag merge outside the contract is refused

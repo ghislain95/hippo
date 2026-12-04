@@ -1,11 +1,14 @@
 // Package classification holds the rules of the tree of categories a user keeps in order:
 // listing, creating, editing, deleting and merging a category (E4-07, RG-51, RG-59, RG-72, RG-74;
-// manage-categories design D3). The forms that need no database are here; the store checks the
-// rest inside the transaction that writes. It knows neither HTTP nor the AI (depguard rule
+// manage-categories design D3); and of the content types and the tags: listing, accepting,
+// renaming and merging them (E4-08, RG-57, RG-58, RG-72, RG-74; manage-types-and-tags design
+// D3). The forms that need no database are here; the store checks the rest inside the
+// transaction that writes. It knows neither HTTP nor the AI (depguard rule
 // classification-knows-no-http), and the analysis may not import it: the AI never renames, moves,
 // merges nor deletes a category (RG-56, ADR-0009).
 //
-// No error and no log line of this package holds a name, a description or a colour.
+// No error and no log line of this package holds a name, a description, a colour, a reason or a
+// content type key.
 package classification
 
 import (
@@ -23,9 +26,15 @@ type Store interface {
 	UpdateCategory(ctx context.Context, userID string, id int64, edit store.CategoryEdit) (store.SyncCategory, error)
 	DeleteCategory(ctx context.Context, userID string, id int64) (deleted bool, err error)
 	MergeCategory(ctx context.Context, userID string, id, targetID int64) (store.CategoryMerge, error)
+	ListContentTypes(ctx context.Context, userID string) ([]store.SyncContentType, error)
+	UpdateContentType(ctx context.Context, userID, key string, edit store.ContentTypeEdit) (store.SyncContentType, error)
+	MergeContentType(ctx context.Context, userID, key, targetKey string) (store.ContentTypeMerge, error)
+	ListTags(ctx context.Context, userID string) ([]store.SyncTag, error)
+	RenameTag(ctx context.Context, userID string, id int64, name string) (store.SyncTag, error)
+	MergeTag(ctx context.Context, userID string, id, targetID int64) (store.TagMerge, error)
 }
 
-// Service manages the categories of a user.
+// Service manages the categories, the content types and the tags of a user.
 type Service struct {
 	store  Store
 	logger *slog.Logger
@@ -94,7 +103,7 @@ func (e Edit) check() (store.CategoryEdit, error) {
 	}
 	edit := store.CategoryEdit{ParentID: e.ParentID}
 	if e.Name != nil {
-		name, err := checkName(*e.Name)
+		name, err := checkName(*e.Name, MaxNameLength)
 		if err != nil {
 			return store.CategoryEdit{}, err
 		}
@@ -125,7 +134,7 @@ func (s *Service) List(ctx context.Context, userID string) ([]store.SyncCategory
 // member is a *ValidationError; the store refuses the parent (store.ErrUnknownCategory,
 // store.ErrCategoryTooDeep) and the name (store.ErrNameTaken).
 func (s *Service) Create(ctx context.Context, userID string, c Creation) (store.SyncCategory, error) {
-	name, err := checkName(c.Name)
+	name, err := checkName(c.Name, MaxNameLength)
 	if err != nil {
 		return store.SyncCategory{}, err
 	}

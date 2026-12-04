@@ -26,7 +26,7 @@ func purgeTombstones(ctx context.Context, st *store.Store, now time.Time, logger
 	logger.InfoContext(ctx, "purge tombstones",
 		slog.Int("items", counts.Items), slog.Int("categories", counts.Categories),
 		slog.Int("content_types", counts.ContentTypes), slog.Int("tags", counts.Tags),
-		slog.Int64("purged_through", counts.PurgedThrough))
+		slog.Int("former_tag_names", counts.FormerTagNames), slog.Int64("purged_through", counts.PurgedThrough))
 }
 
 // removeOrphanImages removes the image files no asset references: a crash between the rename of

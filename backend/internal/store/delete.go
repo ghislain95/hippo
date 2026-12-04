@@ -95,6 +95,9 @@ type PurgeCounts struct {
 	Categories   int
 	ContentTypes int
 	Tags         int
+	// FormerTagNames counts the former names of tags removed (RG-74): no tombstone, they leave
+	// the purge horizon alone.
+	FormerTagNames int
 	// PurgedThrough is the purge horizon after the purge (sync_sequence.purged_through).
 	PurgedThrough int64
 }
@@ -115,10 +118,18 @@ const (
 		  AND i.deleted_at IS NOT NULL AND i.deleted_at < ?)`
 	purgeItemCaptureIDs = `DELETE FROM capture_ids WHERE EXISTS (SELECT 1 FROM items i
 		WHERE i.id = capture_ids.item_id AND i.deleted_at IS NOT NULL AND i.deleted_at < ?)`
+	// The former names of tags kept 30 days (RG-74, manage-types-and-tags design D9): first, so
+	// that the tags they lead to may go in the same purge. Not synced: no change_seq.
+	purgeFormerTagNames = `DELETE FROM tag_former_names WHERE recorded_at < ?`
 	// The trigger items_fts_ad removes each item's row of items_fts_rowids.
 	purgeItems = `DELETE FROM items WHERE deleted_at IS NOT NULL AND deleted_at < ? RETURNING change_seq`
-	purgeTags  = `DELETE FROM tags WHERE deleted_at IS NOT NULL AND deleted_at < ?
+	// A merged tag's target outlives the tombstones and the former names that lead to it,
+	// whatever their dates: ids are reused once purged, and a former name must never lead to
+	// another tag (manage-types-and-tags design D2).
+	purgeTags = `DELETE FROM tags WHERE deleted_at IS NOT NULL AND deleted_at < ?
 		AND NOT EXISTS (SELECT 1 FROM item_tags it WHERE it.tag_id = tags.id AND it.user_id = tags.user_id)
+		AND NOT EXISTS (SELECT 1 FROM tags m WHERE m.merged_into_id = tags.id)
+		AND NOT EXISTS (SELECT 1 FROM tag_former_names f WHERE f.tag_id = tags.id)
 		RETURNING change_seq`
 	// items.category_id and merged_into_id reference the id alone: a row of any user keeps the
 	// category. The target of a merge outlives the tombstones that point at it, whatever their
@@ -129,18 +140,22 @@ const (
 		AND NOT EXISTS (SELECT 1 FROM categories s WHERE s.parent_id = categories.id)
 		AND NOT EXISTS (SELECT 1 FROM categories m WHERE m.merged_into_id = categories.id)
 		RETURNING change_seq`
+	// A merged type's target outlives the tombstones that lead to it, as a category's.
 	purgeContentTypes = `DELETE FROM content_types WHERE deleted_at IS NOT NULL AND deleted_at < ?
 		AND NOT EXISTS (SELECT 1 FROM items i WHERE i.type_id = content_types.id)
+		AND NOT EXISTS (SELECT 1 FROM content_types m WHERE m.merged_into_id = content_types.id)
 		RETURNING change_seq`
 )
 
-// PurgeTombstones removes for good, in one write transaction, every tombstone of an item, tag,
-// category or content type deleted before the cutoff before, unless a row still references it
-// (RG-79, edit-and-delete design D8): first the items, with any row left referencing them, then
-// the tags, the categories (again until none goes, so that a deleted parent follows its deleted
-// subcategory and the target of a merge the categories merged into it) and the content types. It raises the purge horizon to the highest change_seq
-// purged, never lowers it, and advances no sequence: a purge writes no synced row. When items
-// went, the FTS5 optimize command rewrites the search index without their tokens.
+// PurgeTombstones removes for good, in one write transaction, every former name of a tag recorded
+// before the cutoff before, then every tombstone of an item, tag, category or content type
+// deleted before it, unless a row still references it (RG-74, RG-79, edit-and-delete design D8,
+// manage-types-and-tags design D9): first the rows left referencing the purged items, the former
+// names, the items, then the tags, the categories and the content types, each of these three
+// again until none goes, so that a deleted parent follows its deleted subcategory and the target
+// of a merge the rows merged into it. It raises the purge horizon to the highest change_seq of
+// the tombstones purged, never lowers it, and advances no sequence: a purge writes no synced row.
+// When items went, the FTS5 optimize command rewrites the search index without their tokens.
 //
 // Maintenance across users, as the migrations are: no statement filters user_id. It reads no
 // content and answers no client, the one documented exception to RG-90 with AssetPaths
@@ -162,6 +177,15 @@ func (s *Store) PurgeTombstones(ctx context.Context, before time.Time) (PurgeCou
 		counts  PurgeCounts
 		highest int64
 	)
+	formerNames, err := tx.ExecContext(ctx, purgeFormerTagNames, cutoff)
+	if err != nil {
+		return PurgeCounts{}, fmt.Errorf("purge tombstones: former tag names: %w", err)
+	}
+	n, err := formerNames.RowsAffected()
+	if err != nil {
+		return PurgeCounts{}, fmt.Errorf("purge tombstones: former tag names: %w", err)
+	}
+	counts.FormerTagNames = int(n)
 	for _, step := range []struct {
 		name      string
 		statement string
@@ -169,9 +193,9 @@ func (s *Store) PurgeTombstones(ctx context.Context, before time.Time) (PurgeCou
 		repeat    bool
 	}{
 		{"items", purgeItems, &counts.Items, false},
-		{"tags", purgeTags, &counts.Tags, false},
+		{"tags", purgeTags, &counts.Tags, true},
 		{"categories", purgeCategories, &counts.Categories, true},
-		{"content types", purgeContentTypes, &counts.ContentTypes, false},
+		{"content types", purgeContentTypes, &counts.ContentTypes, true},
 	} {
 		for {
 			n, seq, err := purgeRows(ctx, tx, step.statement, cutoff)
@@ -199,7 +223,7 @@ func (s *Store) PurgeTombstones(ctx context.Context, before time.Time) (PurgeCou
 	if err := tx.QueryRowContext(ctx, `SELECT purged_through FROM sync_sequence WHERE id = 1`).Scan(&counts.PurgedThrough); err != nil {
 		return PurgeCounts{}, fmt.Errorf("purge tombstones: read the purge horizon: %w", err)
 	}
-	if purged == 0 {
+	if purged == 0 && counts.FormerTagNames == 0 {
 		return counts, nil // nothing written: the rollback ends the transaction
 	}
 	if err := tx.Commit(); err != nil {

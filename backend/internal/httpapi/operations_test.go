@@ -52,6 +52,13 @@ var implementedOperations = map[string]bool{
 	"updateCategory": true,
 	"deleteCategory": true,
 	"mergeCategory":  true,
+	// manage-types-and-tags (E4-08)
+	"listContentTypes":  true,
+	"updateContentType": true,
+	"mergeContentType":  true,
+	"listTags":          true,
+	"updateTag":         true,
+	"mergeTag":          true,
 }
 
 type contractOperation struct {

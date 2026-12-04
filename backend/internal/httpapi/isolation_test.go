@@ -95,6 +95,8 @@ func (f fixture) readBodies(t *testing.T, viewer, other *reader, start string) m
 	read("an own item", "/api/items/"+viewer.public, http.StatusOK)
 	read("review", "/api/review", http.StatusOK)
 	read("categories", "/api/categories", http.StatusOK)
+	read("tags", "/api/tags", http.StatusOK)
+	read("content types", "/api/content-types", http.StatusOK)
 	for what, query := range map[string]string{
 		"full sync":                       "limit=100",
 		"incremental sync":                params("sync_token", start, "limit", "100"),
@@ -374,6 +376,75 @@ func TestCategoryWritesIsolateUsers(t *testing.T) {
 			wantCategory(t, f.patchCategory(t, c.other.token, theirs, `{"color": "#AA0000"}`), http.StatusOK)
 		})
 	}
+}
+
+// TestTypeAndTagWritesIsolateUsers extends the isolation to the six operations of
+// manage-types-and-tags (design D12): the other user's tag is not found, nor a target; a type is
+// shared (ADR-0022), but its merge writes each user's items under their own user_id, and answers
+// the caller's counts only.
+func TestTypeAndTagWritesIsolateUsers(t *testing.T) {
+	f := newFixture(t)
+	owner := f.readerOf(t, testToken, f.userID, "Pomme")
+	other := f.readerOf(t, otherToken, f.otherID, "Poire")
+
+	for _, c := range []struct{ viewer, other *reader }{{owner, other}, {other, owner}} {
+		t.Run("as "+c.viewer.marker, func(t *testing.T) {
+			rows, items := storetest.TagRows(t, f.dbPath), f.stateOf(t, c.other)
+			theirs, own := c.other.tagID, c.viewer.tagID
+			for _, r := range []struct {
+				what, method, path, body string
+				status                   int
+				problemType              string
+			}{
+				{"rename theirs", http.MethodPatch, tagPath(theirs), `{"name": "intrus"}`, http.StatusNotFound, blankType},
+				{"merge theirs into an own one", http.MethodPost, tagPath(theirs) + "/merge", members{"target_id": own}.json(t), http.StatusNotFound, blankType},
+				{"merge theirs into itself", http.MethodPost, tagPath(theirs) + "/merge", members{"target_id": theirs}.json(t), http.StatusNotFound, blankType},
+				{"merge an own one into theirs", http.MethodPost, tagPath(own) + "/merge", members{"target_id": theirs}.json(t), http.StatusBadRequest, problemUnknownTag},
+				{"rename an own one to their name", http.MethodPatch, tagPath(own), members{"name": c.other.tagName}.json(t), http.StatusOK, ""},
+			} {
+				resp := f.do(t, r.method, r.path, c.viewer.token, "application/json", r.body)
+				raw, err := io.ReadAll(resp.Body)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if resp.StatusCode != r.status || !strings.Contains(string(raw), r.problemType) {
+					t.Errorf("%s: status %d, %s; want %d %s", r.what, resp.StatusCode, raw, r.status, r.problemType)
+				}
+			}
+			// Back to its name, so that the other half of the test starts from the seeding.
+			wantTag(t, f.patchTag(t, c.viewer.token, own, members{"name": c.viewer.tagName}.json(t)), http.StatusOK)
+			theirRows := func(rows []string) []string {
+				var out []string
+				for _, r := range rows {
+					if strings.Contains(r, c.other.userID) {
+						out = append(out, r)
+					}
+				}
+				return out
+			}
+			if after := storetest.TagRows(t, f.dbPath); !slices.Equal(theirRows(after), theirRows(rows)) {
+				t.Errorf("the other's tags changed:\nbefore %v\nafter  %v", rows, after)
+			}
+			if after := f.stateOf(t, c.other); !maps.Equal(after, items) {
+				t.Errorf("the other's items changed: %v → %v", items, after)
+			}
+		})
+	}
+
+	t.Run("a type merge answers the caller's count and moves each user's items", func(t *testing.T) {
+		// owner.typeKey is given to the owner's public item; the other user gets one too.
+		f.typed(t, f.otherID, owner.typeKey, false)
+		got := wantType(t, f.postTypeMerge(t, otherToken, owner.typeKey, members{"target_key": "resource"}.json(t)), http.StatusOK)
+		assertMembers(t, got, map[string]any{"key": "resource"})
+		if key := f.typeOf(t, f.userID, owner.public); key != "resource" {
+			t.Errorf("the owner's item is of type %s, want resource", key)
+		}
+		mine := f.listedType(t, "resource")
+		theirs, _ := f.contentTypesOf(t, otherToken)
+		if mine["item_count"] != float64(1) || row(t, theirs, "resource")["item_count"] != got["item_count"] {
+			t.Errorf("counts %v for the owner, %v answered to the other; want 1 and the other's", mine["item_count"], got["item_count"])
+		}
+	})
 }
 
 func TestWriteRoutesLogNothing(t *testing.T) {

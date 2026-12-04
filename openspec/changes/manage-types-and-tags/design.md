@@ -60,7 +60,7 @@ CREATE TABLE tag_former_names (
 ) STRICT, WITHOUT ROWID;
 CREATE INDEX tag_former_names_tag ON tag_former_names (tag_id);
 ```
-Null for every existing row; no sequence advances: nothing synced is written. A column added with `REFERENCES` must default to NULL, and its `CHECK` is tested against the existing rows (<https://sqlite.org/lang_altertable.html>); `00012` already relies on it with modernc.org/sqlite v1.63.0 (`migrations_categories_test.go`). The composite foreign key needs a unique index on `tags (id, user_id)`: `tags_id_user` (`00007`; <https://sqlite.org/foreignkeys.html>, « parent key »). The migration test of task 2.1 proves both on the pinned driver; if it fails, stop.
+Null for every existing row; no sequence advances: nothing synced is written. A column added with `REFERENCES` must default to NULL, and its `CHECK` is tested against the existing rows (<https://sqlite.org/lang_altertable.html>); `00012` already relies on it with modernc.org/sqlite v1.63.0 (`migrations_categories_test.go`). The composite foreign key needs a unique index on `tags (id, user_id)`: `tags_id_user` (`00007`; <https://sqlite.org/foreignkeys.html>, « parent key »). The migration test of task 2.1 proves both on the pinned driver; if it fails, stop. *Done (task 2.1, `migrations_types_tags_test.go`): modernc.org/sqlite v1.63.0 accepts both `ALTER TABLE … REFERENCES … CHECK` on the existing rows and enforces them (a redirection on a live row and to itself fail the `CHECK`, to an unknown id the foreign key, a referenced target cannot be deleted), and enforces the composite foreign key of `tag_former_names` (another user's tag, an unknown tag refused).*
 
 *Alternatives:* the tombstone of a merged tag keeping its name for the AI: renames need a table anyway, and two places to look up a name for one rule. A `name_key` column and a unique index on types: refused (T7), the AI already writes duplicate names and the migration would fail on them.
 
@@ -175,6 +175,15 @@ The write lock is held for the whole merge; another writer waits 5 s (`busy_time
 
 Above the threshold: the items' `change_seq` over a reserved range (`reserveChangeSeqs`, D6 of `manage-categories`), then for the tag merge one `UPDATE … FROM` instead of one statement per item. The figures go into this decision.
 
+*Measured on 4 December 2026* (`go test ./internal/store/ -run '^$' -bench 'BenchmarkMerge(ContentType|Tag)$' -benchtime 5x`, Apple M4 Max, a chain of 40 types or tags merged in turn, a capture sent once each merge started):
+
+| Benchmark | Mean per merge | Longest merge | Longest capture wait |
+| --- | --- | --- | --- |
+| `BenchmarkMergeContentType` (5,000 items of two users, then 5,001) | 398 ms | 615 ms | 454 ms |
+| `BenchmarkMergeTag` (5,000 items, 500 reunited per round) | 477 ms | 591 ms | 445 ms |
+
+Both under the threshold of 1 s: one `nextChangeSeq` per item and one `UPDATE item_tags` statement stay; no reserved range.
+
 ### D12. Guarantees on the paths touched
 - **`user_id`** (RG-90): every statement on `items`, `tags`, `item_tags`, `tag_former_names`; every hop of `finalTag`; the type merge visits users through D4's exception only. Scenarios with a second user in each capability, and `isolation_test.go`.
 - **Private items** (RG-12): no operation of this change calls the AI or queues an item (scenarios « … sends nothing to the AI »); a private item is moved and counted like the others; a former name never leads to a tag no live non-private item carries (Q7, scenario of `tag-management`), so a name the user wrote on private items only never reaches the référentiel by this path. The référentiel query itself is unchanged.
@@ -202,3 +211,14 @@ Glossary (`domain-modeling`), French names for the docs:
 ## Migration Plan
 
 Applied at start-up: two nullable columns and one table. Rollback: an older binary opens the database (goose v3.29.0 lists nothing above its own versions, `migrations_calls_test.go`) but its purge lacks the guards of D9 and could fail on a foreign key, its `checkType` rejects the answers naming a merged type, and it ignores former names: restore the pre-update backup (RG-98) to stay on it. Server before app; no app version calls these routes yet.
+
+## Deviations from this design during the implementation
+
+Recorded on 4 December 2026, task by task (backend-dev).
+
+- **D3, the service and its interface.** The methods of `classification.Service` are `ListContentTypes`, `EditContentType` (body `TypeEdit{Name, Status}`), `MergeContentType`, `ListTags`, `RenameTag` and `MergeTag`; `classification.ErrInvalidTag` is new (the form of a tag name, `400 invalid-tag`). `httpapi` reaches them through its existing `Categories` interface, extended with these six methods: `cmd/hippo` is unchanged.
+- **D3, the merge of a type.** `store.ContentTypeMerge` gains `SourceID`, the id of the merged type: the log line `merge content type` names both type ids (D12), and the service only knows the key of the source.
+- **D5, a tag rename without name.** The decoder reads a missing `name` of `TagPatch` as `""`, which the form would refuse as `400 invalid-tag`. The strict body middleware gains `requiredMembers` (only `updateTag`'s `name`): a missing member answers `400 about:blank`, as `{}` must (scenario « A rename outside the contract is refused »). A present but blank name (`" "`, `"---"`) stays `400 invalid-tag`; the « » of the scenario « A name invalid once normalised is refused » is read as a space.
+- **D12, the instance of a problem.** A problem of a content type operation never names the path of the request, which holds the key: its `instance` is `/api/content-types` (handlers), and `writeProblem` writes the same for any path under `/api/content-types/` (strict body, path decoding). The scenario « Managing types logs no content » checks the problem bodies too.
+- **D7, a tombstone without redirection.** `checkType` now checks the template before following a tombstone; a fixture's tombstone without redirection, chosen with a template other than `generic`, is rejected with the reason `template` where it was `unknown_type` (both count one attempt, nothing else changes).
+- **D10, fixtures.** `storetest` also gains `FormerTagNames`, `ContentTypeRows` and `TagRows` (read-only), for the scenarios of former names and tombstones.

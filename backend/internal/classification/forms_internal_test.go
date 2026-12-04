@@ -46,7 +46,7 @@ func TestNameForm(t *testing.T) {
 		{"an inner zero-width joiner", "a\u200db", "a\u200db"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			got, err := checkName(c.value)
+			got, err := checkName(c.value, MaxNameLength)
 			if err != nil || got != c.want {
 				t.Errorf("checkName = %q, %v; want %q", got, err, c.want)
 			}
@@ -71,7 +71,7 @@ func TestNameForm(t *testing.T) {
 		{"delete", "a\x7fb"},
 	} {
 		t.Run("refuses "+c.name, func(t *testing.T) {
-			_, err := checkName(c.value)
+			_, err := checkName(c.value, MaxNameLength)
 			wantRefused(t, err, "name", c.value)
 		})
 	}

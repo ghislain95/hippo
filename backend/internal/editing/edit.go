@@ -16,10 +16,6 @@ import (
 // AI gives 2 to 5, the user 0 to 5.
 const MaxManualTags = 5
 
-// tagPattern is the form of a normalised tag, the pattern of the tags of the AI's envelope
-// (RG-58).
-var tagPattern = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
-
 // contentTypeKeyPattern is the pattern of ContentTypeKey in api/openapi.yaml, which the
 // generated decoder does not check.
 var contentTypeKeyPattern = regexp.MustCompile(`^[a-z][a-z0-9_]{1,30}$`)
@@ -110,7 +106,7 @@ func NormalizeTags(names []string) ([]string, error) {
 	seen := map[string]bool{}
 	for _, name := range names {
 		tag := naming.Tag(name)
-		if !tagPattern.MatchString(tag) {
+		if !naming.IsTag(tag) {
 			return nil, ErrInvalidTag
 		}
 		if seen[tag] {

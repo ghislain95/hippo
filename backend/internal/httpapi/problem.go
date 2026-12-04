@@ -3,6 +3,7 @@ package httpapi
 import (
 	"encoding/json"
 	"net/http"
+	"strings"
 )
 
 // Problem types (RFC 9457). Business errors use urn:hippo:problem:<slug> (api/openapi.yaml).
@@ -27,11 +28,13 @@ const (
 	problemTypeTooManyTags        = "urn:hippo:problem:too-many-tags"
 	problemTypeUnknownCategory    = "urn:hippo:problem:unknown-category"
 	problemTypeUnknownContentType = "urn:hippo:problem:unknown-content-type"
+	problemTypeUnknownTag         = "urn:hippo:problem:unknown-tag"
 
 	problemTypeNameTaken          = "urn:hippo:problem:name-taken"
 	problemTypeCategoryTooDeep    = "urn:hippo:problem:category-too-deep"
 	problemTypeCategoryNotEmpty   = "urn:hippo:problem:category-not-empty"
 	problemTypeInvalidMergeTarget = "urn:hippo:problem:invalid-merge-target"
+	problemTypeTypeNotProposed    = "urn:hippo:problem:type-not-proposed"
 )
 
 // newProblem returns a problem document for a typed response of the strict server.
@@ -51,10 +54,20 @@ func writeProblem(w http.ResponseWriter, r *http.Request, status int, problemTyp
 		body.Detail = &detail
 	}
 	if r != nil {
-		instance := r.URL.Path
+		instance := problemInstance(r.URL.Path)
 		body.Instance = &instance
 	}
 	w.Header().Set("Content-Type", "application/problem+json")
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(body) // the status is sent: nothing left to report
+}
+
+// problemInstance is the instance of a problem of the request path: the path, except under the
+// content types, where it holds a key, the AI's word for the user's item (manage-types-and-tags
+// design D12): their root then.
+func problemInstance(path string) string {
+	if strings.HasPrefix(path, contentTypesPath+"/") {
+		return contentTypesPath
+	}
+	return path
 }

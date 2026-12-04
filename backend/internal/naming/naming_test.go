@@ -42,6 +42,32 @@ func TestTag(t *testing.T) {
 	}
 }
 
+func TestIsTag(t *testing.T) {
+	for _, tt := range []struct {
+		in   string
+		want bool
+	}{
+		{"go", true},
+		{"spring-boot", true},
+		{"go-1-22", true},
+		{strings.Repeat("a", 40), true},
+		{"", false},
+		{"c++", false},
+		{"cœur", false},
+		{"go-", false},
+		{"-go", false},
+		{"a--b", false},
+		{"Go", false},
+		{"go 1", false},
+		{"go_lang", false},
+		{"go.1", false},
+	} {
+		if got := naming.IsTag(tt.in); got != tt.want {
+			t.Errorf("IsTag(%q) = %v, want %v", tt.in, got, tt.want)
+		}
+	}
+}
+
 func TestCategoryKey(t *testing.T) {
 	tests := []struct {
 		name, in, want string
