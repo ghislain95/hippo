@@ -30,13 +30,13 @@ Implémenter les tâches de l'appli d'un change : des écrans de lecture sobres 
 1. Lire le code existant de la fonctionnalité (`app/src/features/<feature>/`) et ses tests.
 2. Écrire le test (jest-expo + React Native Testing Library) qui traduit le scénario, le voir échouer.
 3. Implémenter.
-4. `make check-app` (lint, types, tests).
+4. `make check-app` (lint, types, tests, configuration Expo ; réseau requis).
 5. Finition : skills `emil-design-eng` (détails), `animate` (mouvement), `break-ui` (données extrêmes) ; revue `/web-design-guidelines` sur les fichiers d'UI touchés.
 
 ## Commandes
 ```bash
 make app                    # serveur Expo (development build)
-make check-app              # eslint, tsc --noEmit, jest
+make check-app              # eslint, tsc --noEmit, jest, expo-doctor (doctor-app)
 cd app && npx expo run:ios  # compile et installe le development build (Xcode requis)
 ```
 

@@ -47,7 +47,7 @@ Une story de la [backlog](../backlog.md) = un change OpenSpec (`openspec/changes
 
 ### 5. Vérifications locales
 
-`make check` lance exactement ce que lance la CI : secrets, liens de la doc, hooks, OpenSpec, lint et tests du backend, de l'appli et de l'extension de partage, lint du contrat, code généré et schéma assemblé à jour. Un agent ne déclare rien « terminé » sans l'avoir lancé et lu.
+`make check` lance exactement ce que lance la CI : secrets, liens de la doc, hooks, OpenSpec, lint et tests du backend, de l'appli et de l'extension de partage, configuration Expo (`make doctor-app`), lint du contrat, code généré et schéma assemblé à jour. Toute cible `make` que lance la CI est atteinte par `make check`, sauf `make doctor-app-versions`, lié à la date (voir [Dépendances](#dépendances-dependabot)) ; `make check-tooling` le vérifie. Restent propres à la CI, hors `make` : le garde des specs modifiées sans change (job `openspec`), le garde des migrations (job `migrations`) et la construction de l'image Docker (job `image`, en local `make image`). `make doctor-app` télécharge `expo-doctor` et interroge l'API d'Expo : `make check` a besoin du réseau. Un agent ne déclare rien « terminé » sans l'avoir lancé et lu.
 
 ### 6. Auto-relecture
 

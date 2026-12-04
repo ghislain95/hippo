@@ -80,10 +80,12 @@ check-docs: ## Check the internal links of the Markdown files
 	lychee $(LYCHEE_FLAGS) './**/*.md'
 
 .PHONY: check-tooling
-check-tooling: ## Test the agent hooks and lint the shell scripts
+check-tooling: ## Test the agent hooks, check that `make check` covers the CI, lint the shell scripts
 	bash .claude/hooks/block-git-writes.test.sh
 	bash .claude/hooks/protect-files.test.sh
-	shellcheck -S warning .claude/hooks/protect-files.sh .claude/hooks/protect-files.test.sh .claude/hooks/format-on-edit.sh app/scripts/*.sh
+	bash .github/scripts/check-ci-parity.test.sh
+	bash .github/scripts/check-ci-parity.sh
+	shellcheck -S warning .claude/hooks/protect-files.sh .claude/hooks/protect-files.test.sh .claude/hooks/format-on-edit.sh app/scripts/*.sh .github/scripts/*.sh
 	shellcheck -S error .claude/hooks/block-git-writes.sh .claude/hooks/block-git-writes.test.sh
 	actionlint
 
@@ -134,7 +136,7 @@ check-schemas: ## Validate the fiche examples and check both schema outputs are 
 EXPO_DOCTOR := expo-doctor@1.21.5
 
 .PHONY: check-app
-check-app: lint-app typecheck-app test-app ## Lint, type-check and test the app
+check-app: lint-app typecheck-app test-app doctor-app ## Lint, type-check and test the app, check its Expo configuration
 
 .PHONY: lint-app
 lint-app: ## Lint the app (ESLint, Prettier)
