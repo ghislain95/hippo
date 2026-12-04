@@ -125,6 +125,10 @@ func TestStrictJSONBodiesMemberNames(t *testing.T) {
 		{createCategoryPattern, `{"name": "Photo"}`, "name", `"Photo"`, []string{`{"name": "Photo", "color": null, "parent_id": null}`}},
 		{updateCategoryPattern, `{"name": "Photo"}`, "name", `"Photo"`, []string{`{"color": null, "description": null}`}},
 		{mergeCategoryPattern, `{"target_id": 3}`, "target_id", "3", nil},
+		{updateContentTypePattern, `{"name": "Podcast"}`, "name", `"Podcast"`, nil},
+		{mergeContentTypePattern, `{"target_key": "resource"}`, "target_key", `"resource"`, nil},
+		{updateTagPattern, `{"name": "golang"}`, "name", `"golang"`, nil},
+		{mergeTagPattern, `{"target_id": 3}`, "target_id", "3", nil},
 	}
 	serve := func(pattern, body string) int {
 		r := httptest.NewRequest(http.MethodPost, "/", strings.NewReader(body))

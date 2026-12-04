@@ -303,7 +303,7 @@ func tagsChange(ctx context.Context, tx *sql.Tx, item Item, names []string) (boo
 func resolveTags(ctx context.Context, tx *sql.Tx, userID string, names []string, date string) ([]int64, error) {
 	ids := make([]int64, 0, len(names))
 	for _, name := range names {
-		id, err := resolveTag(ctx, tx, userID, name, date)
+		id, err := resolveTypedTag(ctx, tx, userID, name, date)
 		if err != nil {
 			return nil, err
 		}

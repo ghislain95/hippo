@@ -36,6 +36,10 @@ var strictBodies = map[string]func() any{
 	createCategoryPattern:        func() any { return &CategoryCreate{} },
 	updateCategoryPattern:        func() any { return &CategoryPatch{} },
 	mergeCategoryPattern:         func() any { return &CategoryMerge{} },
+	updateContentTypePattern:     func() any { return &ContentTypePatch{} },
+	mergeContentTypePattern:      func() any { return &ContentTypeMerge{} },
+	updateTagPattern:             func() any { return &TagPatch{} },
+	mergeTagPattern:              func() any { return &TagMerge{} },
 }
 
 // strictBody returns an empty value of the JSON body declared for the operation pattern, or
@@ -65,11 +69,53 @@ func nonNullMembers(pattern string) []string {
 		return []string{"name"}
 	case updateCategoryPattern:
 		return []string{"name", "status"}
-	case mergeCategoryPattern:
+	case mergeCategoryPattern, mergeTagPattern:
 		return []string{"target_id"}
+	case updateContentTypePattern:
+		return []string{"name", "status"}
+	case mergeContentTypePattern:
+		return []string{"target_key"}
+	case updateTagPattern:
+		return []string{"name"}
 	default:
 		return nil
 	}
+}
+
+// requiredMembers lists the string members of the strict body of the operation pattern that the
+// contract requires with minLength 1, when the domain cannot tell them missing or empty from the
+// zero value: a missing or empty tag name decodes to "", which the domain would refuse as an
+// invalid tag rather than a body outside the contract. The other required members are refused by
+// their form.
+func requiredMembers(pattern string) []string {
+	if pattern == updateTagPattern {
+		return []string{"name"}
+	}
+	return nil
+}
+
+// errMissingMember reports a required member that is absent or the empty string.
+var errMissingMember = errors.New("a required member is missing or empty")
+
+// refuseMissing fails when raw, a JSON object already decoded strictly, lacks one of members or
+// holds the empty string for it (minLength 1 in the contract).
+func refuseMissing(raw []byte, members []string) error {
+	if len(members) == 0 {
+		return nil
+	}
+	var object map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &object); err != nil {
+		return err
+	}
+	if object == nil {
+		return nil // a null body has no member; each operation answers it as the contract says
+	}
+	for _, member := range members {
+		if value, present := object[member]; !present || string(value) == `""` {
+			return errMissingMember
+		}
+	}
+	return nil
 }
 
 // Refusals of checkMembers. encoding/json matches a member name to a field without regard to
@@ -154,8 +200,8 @@ func readsJSON(r *http.Request) bool {
 
 // strictJSONBodies bounds every body read as JSON (readsJSON) to maxJSONBody and, for the
 // operations of strictBody, refuses a body that holds a member it does not declare with this
-// exact name, a member twice, or data after the value. A member of
-// nonNullMembers set to null is refused too. It runs inside the router, where
+// exact name, a member twice, or data after the value. A member of nonNullMembers set to null,
+// or one of requiredMembers absent or empty, is refused too. It runs inside the router, where
 // r.Pattern is the matched operation; the body is then restored for the generated decoder. A
 // body over the limit answers 413, here or in the generated decoder (RequestErrorHandlerFunc).
 func strictJSONBodies(next http.Handler) http.Handler {
@@ -180,6 +226,10 @@ func strictJSONBodies(next http.Handler) http.Handler {
 			return
 		}
 		if err := checkMembers(raw, target, nonNullMembers(r.Pattern)); err != nil {
+			writeBodyError(w, r, err)
+			return
+		}
+		if err := refuseMissing(raw, requiredMembers(r.Pattern)); err != nil {
 			writeBodyError(w, r, err)
 			return
 		}
@@ -246,6 +296,11 @@ const (
 	createCategoryPattern = "POST /api/categories"
 	updateCategoryPattern = "PATCH /api/categories/{category_id}"
 	mergeCategoryPattern  = "POST /api/categories/{category_id}/merge"
+	// The writes of the content types and the tags (manage-types-and-tags, E4-08).
+	updateContentTypePattern = "PATCH /api/content-types/{type_key}"
+	mergeContentTypePattern  = "POST /api/content-types/{type_key}/merge"
+	updateTagPattern         = "PATCH /api/tags/{tag_id}"
+	mergeTagPattern          = "POST /api/tags/{tag_id}/merge"
 	// analyzeItemPattern waits for a direct call to the AI service: up to a few minutes.
 	analyzeItemPattern = "POST /api/items/{item_id}/analyze"
 )

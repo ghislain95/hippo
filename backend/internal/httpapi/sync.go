@@ -77,7 +77,7 @@ func syncPageOf(res library.SyncResult) (SyncPage, error) {
 		page.ContentTypes = append(page.ContentTypes, contentTypeFromStore(ct))
 	}
 	for _, tag := range res.Tags {
-		page.Tags = append(page.Tags, Tag{Id: tag.ID, Name: tag.Name, ItemCount: tag.ItemCount})
+		page.Tags = append(page.Tags, tagFromStore(tag))
 	}
 	for _, tomb := range res.Tombstones {
 		switch tomb.Rank {

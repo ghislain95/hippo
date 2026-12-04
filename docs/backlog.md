@@ -252,6 +252,16 @@ La garde du batch de la nuit est faite par E3-01 (change `submit-nightly-batch`)
 - `/eval-prompt` exécute les contrôles automatiques et produit le rapport.
 - Avant la mise en service : aucun échec bloquant.
 
+### E3-10 — Réanalyse de mise au format · M
+
+Décidée le 4 décembre 2026 avec Ghislain, pendant le cadrage d'E4-08. Après E3-09 : elle change le prompt.
+
+RG-32, RG-57, RG-60, RG-61, RG-63, RG-72
+- Le message d'une réanalyse dit à l'IA le type à garder (corrigé à la main, ou choisi par une fusion) ; elle rédige la fiche au template de ce type, et le backend le vérifie. Aujourd'hui, un type corrigé à la main garde une fiche rédigée au template du type que l'IA a choisi.
+- Toute fiche générique sous un type qui a un template est remise au format : après une fusion de types (E4-08), une clé proposée qui existe déjà (RG-57), un type accepté qui reçoit son template (`/new-content-type`).
+- Les premières analyses passent avant les réanalyses dans la file, chacune de la plus ancienne à la plus récente, pour qu'une grosse remise en file ne retarde pas les captures du jour (RG-30, RG-32 à préciser).
+- Prompt v4, jeu de test sans échec bloquant.
+
 ---
 
 ## E4 — Bibliothèque, revue et recherche (API)
@@ -320,8 +330,10 @@ RG-51, RG-59, RG-72, RG-74
 
 ### E4-08 — Gérer les types et les tags · S
 
+✅ Terminé le 4 décembre 2026 par le change `manage-types-and-tags` ([archive](../openspec/changes/archive/2026-12-04-manage-types-and-tags/proposal.md)). RG-57, RG-72 et RG-74 précisées avec Ghislain : types partagés, fusion de type sans remise en file (la remise au format devient E3-10, après E3-09), clé d'un type fusionné suivie, anciens noms de tags suivis 30 jours pour l'IA seulement et jamais vers un tag porté seulement par des éléments privés, tout type renommable. Package `classification`, migration `00013_types_and_tags.sql`, contrat 0.7.0.
+
 RG-57, RG-74
-- Accepter ou renommer un type proposé ; fusionner un type proposé dans un type existant (les fiches concernées sont remises en file pour être réanalysées au bon format).
+- Accepter ou renommer un type ; fusionner un type proposé dans un type existant (ses éléments y sont déplacés avec leur fiche générique ; la remise au format vient avec E3-10, décidé le 4 décembre 2026 avec Ghislain).
 - `GET /api/tags` avec compteurs ; renommer et fusionner des tags. Renommer un tag vers un nom déjà pris est refusé (`409 name-taken`, RG-74) ; fusionner un type qui n'est pas proposé aussi (`409 type-not-proposed`).
 
 ### E4-09 — Synchronisation pour le hors ligne · M
@@ -424,6 +436,7 @@ RG-70 à RG-73
 - Arborescence des catégories avec compteurs, liste des types, nuage de tags.
 - Change `explore`, entre `library` et la fiche (E5-04) ; l'onglet Explorer s'affiche avec son contenu (décidé avec Ghislain le 3 décembre 2026).
 - Hérité d'E4-07 (change `manage-categories`, 3 décembre 2026) : demander confirmation avant une fusion, qui ne s'annule pas (RG-98) ; synchroniser après une fusion (une synchronisation complète en cours pendant la fusion ne l'apporte pas) ; renvoyer une fusion dont la réponse s'est perdue, l'API répond alors la cible sans rien écrire ; le formulaire d'une catégorie ne renvoie que les membres changés : un nom ou une description venus de l'IA peuvent sortir des formes exigées de l'utilisateur (un saut de ligne dans un nom) et, renvoyés tels quels, sont refusés ; l'écran de création ou de modification dit que le nom et la description sont lus par l'IA (RG-52). Vaut aussi pour la revue (E5-06).
+- Hérité d'E4-08 (change `manage-types-and-tags`, 4 décembre 2026) : mêmes gestes pour les types et les tags. Demander confirmation avant une fusion de type ou de tag, qui ne s'annule pas (RG-98) ; celle d'un type vaut pour tous les utilisateurs et laisse les fiches génériques jusqu'à E3-10. Synchroniser après une fusion. Une fusion renvoyée répond la cible sans rien écrire. Un tag renommé est normalisé par le serveur : afficher le nom répondu. Vaut aussi pour la revue (E5-06).
 
 ### E5-08 — Réglages · M
 
@@ -439,6 +452,7 @@ RG-97 · ADR-0018
 - Cache local synchronisé ; lecture et recherche sans réseau ; écritures rejouées au retour du réseau.
 - Scindée avec Ghislain le 2 décembre 2026 : la copie locale, sa synchronisation, la lecture et la recherche hors ligne sont le change `offline-cache` ; les écritures hors ligne rejouées (capture, épingle, annotations, position de lecture) restent ouvertes et viennent avec les actions de la fiche (E5-04).
 - Hérité d'E4-06 (change `morning-review`, 3 décembre 2026) : terminer une revue hors ligne rejoue le `reviewed_until` d'un `GET /api/review` gardé, jamais une valeur calculée depuis la copie locale : remplie en plusieurs pages, elle peut manquer un élément analysé plus tôt qu'un autre qu'elle contient. Le rejeu est sans risque : une date plus ancienne ne change rien.
+- Hérité d'E4-08 (change `manage-types-and-tags`, 4 décembre 2026) : une correction en attente qui donne à un élément un type fusionné entre-temps reçoit `400 unknown-content-type` ; elle est abandonnée, pas rejouée, et la synchronisation suivante apporte l'élément sous la cible.
 
 ### E5-10 — Animations et retour haptique · C
 

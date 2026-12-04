@@ -336,7 +336,7 @@ func TestAPIConventions(t *testing.T) {
 
 		t.Run("The bearer scheme is case-insensitive", func(t *testing.T) {
 			f := newFixture(t)
-			resp := f.send(t, http.MethodGet, "/api/tags", "bearer "+testToken, "", "")
+			resp := f.send(t, http.MethodGet, "/api/stats", "bearer "+testToken, "", "")
 			// Reaching the route means the not-implemented answer of the declared operation.
 			problem := assertProblem(t, resp, http.StatusNotImplemented)
 			if problem.Type != notImplementedType {
@@ -383,7 +383,7 @@ func TestAPIConventions(t *testing.T) {
 
 		t.Run("A business error uses its catalogue type", func(t *testing.T) {
 			f := newFixture(t)
-			problem := assertProblem(t, f.get(t, "/api/tags", testToken), http.StatusNotImplemented)
+			problem := assertProblem(t, f.get(t, "/api/stats", testToken), http.StatusNotImplemented)
 			if problem.Type != notImplementedType {
 				t.Errorf("type = %q, want %s", problem.Type, notImplementedType)
 			}
@@ -393,7 +393,7 @@ func TestAPIConventions(t *testing.T) {
 	t.Run("Declared but not implemented routes answer 501", func(t *testing.T) {
 		t.Run("Declared route not implemented yet", func(t *testing.T) {
 			f := newFixture(t)
-			problem := assertProblem(t, f.get(t, "/api/tags", testToken), http.StatusNotImplemented)
+			problem := assertProblem(t, f.get(t, "/api/stats", testToken), http.StatusNotImplemented)
 			if problem.Type != notImplementedType {
 				t.Errorf("type = %q, want %s", problem.Type, notImplementedType)
 			}
@@ -495,7 +495,9 @@ func TestAPIConventions(t *testing.T) {
 			}
 		})
 
-		// Same rule on an operation without a strict body yet: the generated decoder hits it.
+		// Same rule on another operation with a strict body: every JSON body is strict since
+		// manage-types-and-tags, so the bound is met before the strict decoding, and the 413 of
+		// the generated decoder (RequestErrorHandlerFunc) is no longer reached by a JSON test.
 		t.Run("oversized JSON body of another operation", func(t *testing.T) {
 			f := newFixture(t)
 			body := `{"name": "` + strings.Repeat("a", 2<<20) + `"}`
@@ -545,7 +547,7 @@ func TestRequestLogs(t *testing.T) {
 
 	t.Run("logs a not implemented route below the error level", func(t *testing.T) {
 		f := newFixture(t)
-		f.get(t, "/api/tags", testToken)
+		f.get(t, "/api/stats", testToken)
 		if strings.Contains(f.logs.String(), `"level":"ERROR"`) {
 			t.Errorf("a 501 was logged at ERROR:\n%s", f.logs.String())
 		}

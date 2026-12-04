@@ -82,8 +82,9 @@ func TestTombstonePurge(t *testing.T) {
 		if !storetest.HasItem(t, path, userID, young) {
 			t.Error("the item deleted 29 days ago is gone")
 		}
-		if entry := logEntry(t, logs.String(), "purge tombstones"); entry["items"] != 1.0 || entry["level"] != "INFO" {
-			t.Errorf("purge log line %v, want one item purged at info", entry)
+		if entry := logEntry(t, logs.String(), "purge tombstones"); entry["items"] != 1.0 || entry["level"] != "INFO" ||
+			entry["former_tag_names"] != 0.0 {
+			t.Errorf("purge log line %v, want one item purged at info, and no former tag name", entry)
 		}
 	})
 

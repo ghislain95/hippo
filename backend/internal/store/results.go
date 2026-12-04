@@ -69,8 +69,8 @@ const (
 // Reasons WriteAnalysis rejects a response for, at the validation steps that need the database
 // (design D6). They are classes for the logs, never stored.
 const (
-	// RejectUnknownType: the chosen type does not exist, or a proposed key is held only by a
-	// deleted type.
+	// RejectUnknownType: the chosen type does not exist, or its key, chosen or proposed, is held
+	// by a deleted type that leads to no live one.
 	RejectUnknownType = "unknown_type"
 	// RejectTemplate: the fiche's template does not match the type.
 	RejectTemplate = "template"
@@ -479,7 +479,7 @@ func (s *Store) writeAnalysis(ctx context.Context, tx *sql.Tx, userID, itemID st
 	if !slices.Contains(item.userEdited, editedTags) {
 		tagIDs := make([]int64, 0, len(a.Tags))
 		for _, name := range a.Tags {
-			id, err := resolveTag(ctx, tx, userID, name, date)
+			id, err := resolveAnswerTag(ctx, tx, userID, name, date)
 			if err != nil {
 				return AnalysisWrite{}, err
 			}
@@ -564,7 +564,10 @@ func nextAnalysisDate(ctx context.Context, tx *sql.Tx, userID string, now time.T
 
 // checkType runs the type and template steps of the validation (design D6 steps 1 and 2). It
 // returns the id of the type to file the item under, 0 for a proposed type to create, or a
-// rejection reason.
+// rejection reason. A key held by the tombstone of a merged type, chosen or proposed, files the
+// item under the live type its merges end at, with a generic fiche, as long as the tombstone
+// exists (RG-57, RG-72, manage-types-and-tags design D7): a proposal of that key would otherwise
+// fail the unique key at every try.
 func checkType(ctx context.Context, tx *sql.Tx, a Analysis) (int64, string, error) {
 	key := a.Type.Key
 	if a.Type.Proposed != nil {
@@ -580,19 +583,28 @@ func checkType(ctx context.Context, tx *sql.Tx, a Analysis) (int64, string, erro
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return 0, "", fmt.Errorf("read content type: %w", err)
 	}
-	// A key held only by a deleted (merged) type cannot exist before E4 merges types: refused
-	// meanwhile (design, Open Questions).
-	if (found && deleted) || (!found && a.Type.Proposed == nil) {
+	if !found && a.Type.Proposed == nil {
 		return 0, RejectUnknownType, nil
 	}
 	want := genericTemplate
-	if a.Type.Proposed == nil && hasTemplate {
+	if found && !deleted && a.Type.Proposed == nil && hasTemplate {
 		want = key
 	}
 	if a.Template != want {
 		return 0, RejectTemplate, nil
 	}
-	return id, "", nil // id is 0 when not found: a proposed type to create
+	if !deleted {
+		return id, "", nil // id is 0 when not found: a proposed type to create
+	}
+	final, alive, err := finalType(ctx, tx, id)
+	if err != nil {
+		return 0, "", err
+	}
+	if !alive {
+		// A tombstone without redirection: a fixture's, no merge writes one.
+		return 0, RejectUnknownType, nil
+	}
+	return final, "", nil
 }
 
 // checkCategory runs the category step of the validation (design D6 step 3). It returns the id of

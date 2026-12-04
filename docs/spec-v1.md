@@ -213,10 +213,14 @@ Clé primaire : `(user_id, client_id)`. Une capture fusionnée dans un doublon y
 | status | TEXT | `active` ou `proposed` |
 | has_template | INTEGER (0/1) | 0 = fiche et template `generic` |
 | proposal_reason | TEXT, nullable | Justification donnée par l'IA |
+| merged_into_id | INTEGER, nullable | Pour un **type fusionné**, sa cible ; nul pour un type vivant ; ajouté par E4-08 (migration `00013_types_and_tags.sql`). Non synchronisé |
 | updated_at, deleted_at, change_seq | TEXT, INTEGER | Synchronisés vers l'appli ; un type fusionné laisse une trace `deleted_at` (RG-72) |
 
 - Un type proposé (E3-03, RG-57) est créé `proposed`, `has_template` à 0, avec sa justification ; sa fiche est `generic`.
-- **Limite connue de la V1 : les types proposés sont partagés.** Un type proposé à partir de l'élément d'un utilisateur, avec sa clé, son nom et sa justification, est visible de tous les utilisateurs, et chacun peut l'accepter ou le fusionner (RG-72, E4). Accepté pour la V1, qui n'a qu'un utilisateur (décidé avec Ghislain le 7 novembre 2026, change `apply-batch-results`). Un nouvel ADR qui amende [ADR-0022](adr/0022-preparation-multi-utilisateur.md) est exigé avant la création d'un second utilisateur.
+- `key` est unique sur toutes les lignes, marques de suppression comprises (`00006`). Le nom n'a pas d'index : son unicité, par nom normalisé (RG-54, RG-72), est vérifiée en Go à chaque renommage, car l'IA a pu proposer deux types du même nom sous deux clés ([Types de contenu](#types-de-contenu)).
+- **Redirection d'un type fusionné** (E4-08, change `manage-types-and-tags`) : `merged_into_id` n'est écrit qu'une fois, par la fusion, sur la ligne qu'elle supprime, vers un type vivant à ce moment. Un `CHECK` la refuse sur une ligne vivante et vers elle-même. Des fusions successives font une chaîne finie, qui finit à un type vivant (aucun type ne se supprime à la main), suivie par `finalType`. Elle sert aux réponses de l'IA parties avant la fusion (RG-57, [écriture](#écriture-dune-réponse-valide)) et au renvoi d'une fusion ; elle vit autant que la marque de suppression.
+- **Marque de suppression d'un type fusionné** : `name` vide et `proposal_reason` nulle (RG-79) ; `key`, `status`, `has_template` et `merged_into_id` restent. La clé est son identifiant dans la synchronisation et sert à suivre une réponse de l'IA ; elle n'est libre pour une nouvelle proposition qu'une fois la marque purgée.
+- **Limite connue de la V1 : les types sont partagés.** Un type proposé à partir de l'élément d'un utilisateur, avec sa clé, son nom et sa justification, est visible de tous les utilisateurs, et chacun peut l'accepter, le renommer ou le fusionner pour tous (RG-72, E4-08) ; la fusion déplace aussi les éléments des autres utilisateurs. Accepté pour la V1, qui n'a qu'un utilisateur (décidé avec Ghislain le 7 novembre 2026, change `apply-batch-results` ; confirmé le 4 décembre 2026, change `manage-types-and-tags`). Un nouvel ADR qui amende [ADR-0022](adr/0022-preparation-multi-utilisateur.md) est exigé avant la création d'un second utilisateur.
 
 **batches** — un batch de la nuit, créé par E3-01 (migration `00006_analysis.sql`). Non synchronisé vers l'appli. Rôle des statuts : [Envoi du batch de la nuit](#envoi-du-batch-de-la-nuit).
 
@@ -244,10 +248,26 @@ Index `batches_user_created` sur `(user_id, created_at)`, pour le coût du mois.
 | --- | --- | --- |
 | id | INTEGER | Identifiant |
 | user_id | TEXT | Propriétaire |
-| name | TEXT | Forme normalisée seulement (RG-58), de 1 à 40 caractères (`CHECK`, garde-fou derrière `naming.Tag`) |
+| name | TEXT | Forme normalisée seulement (RG-58), de 1 à 40 caractères (`CHECK`, garde-fou derrière `naming.Tag`) ; `-` pour un tag fusionné |
+| merged_into_id | INTEGER, nullable | Pour un **tag fusionné**, sa cible ; nul pour un tag vivant ; ajouté par E4-08 (migration `00013_types_and_tags.sql`). Non synchronisé |
 | updated_at, deleted_at, change_seq | TEXT, INTEGER | Synchronisation ; un tag fusionné laisse une trace `deleted_at` (RG-74) |
 
-- Index uniques `tags_id_user` sur `(id, user_id)`, cible de la clé composée de `item_tags`, et `tags_user_name` sur `(user_id, name)`, partiel `WHERE deleted_at IS NULL` : un tag supprimé n'interdit pas un nouveau tag du même nom. Index `tags_user_change_seq` sur `(user_id, change_seq)`. Table `STRICT`.
+- Index uniques `tags_id_user` sur `(id, user_id)`, cible de la clé composée de `item_tags` et de `tag_former_names`, et `tags_user_name` sur `(user_id, name)`, partiel `WHERE deleted_at IS NULL` : un tag supprimé n'interdit pas un nouveau tag du même nom. Index `tags_user_change_seq` sur `(user_id, change_seq)`. Table `STRICT`.
+- **Redirection d'un tag fusionné** (E4-08) : `merged_into_id` n'est écrit qu'une fois, par la fusion, vers un tag lu vivant **pour le même utilisateur** dans la transaction : `ALTER TABLE` ne permet pas la clé étrangère composite, c'est le store qui tient RG-90, et `finalTag` filtre chaque saut par `user_id`. Un `CHECK` la refuse sur une ligne vivante et vers elle-même. Elle ne sert qu'au renvoi d'une fusion : une réponse de l'IA suit l'ancien nom, pas la redirection.
+- **Marque de suppression d'un tag fusionné** : `name` vaut `-` (le `CHECK` interdit le vide, et `-` n'est jamais un tag normalisé) ; son nom ne vit plus que comme ancien nom, dans `tag_former_names`.
+
+**tag_former_names** — les **anciens noms** des tags d'un utilisateur, renommés ou fusionnés (RG-74), créée par E4-08 (migration `00013_types_and_tags.sql`). Non synchronisée : ni `updated_at` ni `change_seq`.
+
+| Champ | Type | Rôle |
+| --- | --- | --- |
+| user_id | TEXT | Propriétaire |
+| name | TEXT | L'ancien nom, normalisé (RG-58), de 1 à 40 caractères (`CHECK`) |
+| tag_id | INTEGER | Le tag vivant auquel ce nom mène |
+| recorded_at | TEXT | Renommage ou fusion qui a écrit le nom ; la [purge](#supprimer-un-élément) le retire 30 jours après |
+
+- Clé primaire `(user_id, name)` : un ancien nom par utilisateur et par nom, le dernier renommage ou la dernière fusion l'emporte. Clé étrangère `(tag_id, user_id)` vers `tags (id, user_id)` : un ancien nom ne mène qu'à un tag du même utilisateur (RG-90). Index `tag_former_names_tag` sur `tag_id`. Table `STRICT`, `WITHOUT ROWID`.
+- `tag_id` est toujours un tag vivant : une fusion déplace vers la cible les anciens noms de la source, leur date gardée. Un ancien nom est retiré dès qu'un tag vivant prend ce nom (renommage, création par l'IA ou à la main).
+- Seules les réponses de l'IA le suivent ([écriture](#écriture-dune-réponse-valide), [Tags](#tags)).
 
 **item_tags** — les tags portés par un élément, créée par E3-04 (migration `00007_results.sql`).
 
@@ -286,7 +306,7 @@ Tous les champs sont `NOT NULL`. Index `analysis_calls_user_created` sur `(user_
 - **Sans contenu** (`content = ''`, `contentless_delete = 1`) : l'index garde les mots et les tailles de colonnes dont bm25 a besoin, pas une seconde copie du texte ; une ligne se supprime par son rowid. Rien ne relit le texte dans l'index : l'API répond depuis `items`.
 - **Une ligne exactement par élément non supprimé**, sous le rowid que lui donne la table de correspondance `items_fts_rowids` (`fts_rowid INTEGER PRIMARY KEY`, `item_id` unique, `STRICT`) : une ligne par élément, supprimé ou non, créée avec lui. Pourquoi une table à part : `items` a une clé `TEXT`, donc un rowid implicite, que `VACUUM` et `VACUUM INTO` (chaque sauvegarde) peuvent renuméroter ; une clé `INTEGER PRIMARY KEY` explicite est gardée par toute copie, et une sauvegarde restaurée se cherche comme avant.
 - Ni `items_fts` ni `items_fts_rowids` n'ont de `user_id` : ce sont des structures d'index de `items`, jamais lues seules ; chaque recherche joint `items` et filtre `items.user_id` (RG-90).
-- **Triggers** : l'index est tenu à jour dans la transaction de chaque écriture, par des triggers SQL sur `items` (insertion ; mise à jour de `title`, `search_text`, `user_note`, `annotations` ou du passage à supprimé ; suppression définitive), sur `item_tags` (tag attaché, détaché) et sur `tags` (renommé, supprimé). Une écriture qui ne change rien de cherché (statut, confidentialité, lecture, dates) ne touche pas l'index (clause `WHEN`). Ce sont les seuls triggers du schéma, et ils ne lisent ni n'écrivent `sync_sequence` ni `change_seq` : l'index n'est pas synchronisé ([conventions du backend](dev/conventions-backend.md#stockage-sqlite)).
+- **Triggers** : l'index est tenu à jour dans la transaction de chaque écriture, par des triggers SQL sur `items` (insertion ; mise à jour de `title`, `search_text`, `user_note`, `annotations` ou du passage à supprimé ; suppression définitive), sur `item_tags` (tag attaché, détaché, remplacé par la fusion d'un tag) et sur `tags` (renommé, supprimé). Une écriture qui ne change rien de cherché (statut, confidentialité, lecture, dates) ne touche pas l'index (clause `WHEN`). Ce sont les seuls triggers du schéma, et ils ne lisent ni n'écrivent `sync_sequence` ni `change_seq` : l'index n'est pas synchronisé ([conventions du backend](dev/conventions-backend.md#stockage-sqlite)).
 - **Remplissage** : la migration remplit l'index à partir des éléments existants, avant de créer les triggers ; elle n'avance aucune séquence. Un élément capturé avant la migration se trouve donc comme les autres.
 - Pas d'index de préfixe : à l'échelle de la V1, chercher un début de mot parcourt une plage de l'index en quelques millisecondes. Une migration pourra l'ajouter.
 
@@ -558,7 +578,7 @@ Mise en œuvre de RG-12 à RG-14, RG-30, RG-35 à RG-37, RG-50 à RG-59, RG-61, 
 
 #### Validation
 
-L'ordre de validation d'une réponse, ses classes de motif et ce qui est rejeté sont dans [`prompt/README.md`](prompt/README.md#validation-dune-réponse). Les étapes qui ne lisent pas la base tournent dans `internal/analysis`, avant la transaction ; celles qui la lisent (type, template, catégorie) dans la transaction d'écriture. La première étape en échec rejette la réponse entière : rien n'est écrit, ni fiche, ni proposition, ni tag (RG-35). Le schéma assemblé est compilé une fois au démarrage ; un schéma de fiche sans `x-schema-version` arrête le démarrage.
+L'ordre de validation d'une réponse, ses classes de motif et ce qui est rejeté sont dans [`prompt/README.md`](prompt/README.md#validation-dune-réponse). Les étapes qui ne lisent pas la base tournent dans `internal/analysis`, avant la transaction ; celles qui la lisent (type, template, catégorie) dans la transaction d'écriture. La première étape en échec rejette la réponse entière : rien n'est écrit, ni fiche, ni proposition, ni tag (RG-35). Une réponse qui désigne un type ou une catégorie fusionnés entre-temps n'est pas un rejet : elle est rangée sous la cible finale, tant que la marque de suppression existe (RG-57, RG-74). Le schéma assemblé est compilé une fois au démarrage ; un schéma de fiche sans `x-schema-version` arrête le démarrage.
 
 **Déploiement d'un changement de schéma** : un schéma de fiche modifié sans changement de la version de l'enveloppe, déployé pendant qu'un batch est en cours, valide ses réponses contre le nouveau schéma, qui peut les rejeter avec une tentative. On déploie donc un tel changement quand aucun batch n'est en cours : la dernière ligne `analysis follow-up` du batch de la nuit donne `outcome=ended` ou `results_unavailable`.
 
@@ -566,9 +586,9 @@ L'ordre de validation d'une réponse, ses classes de motif et ce qui est rejeté
 
 Une transaction par élément (`store.WriteAnalysis` pour une ligne de batch, `store.WriteCallAnalysis` pour un appel direct, même code), dans cet ordre :
 
-1. **Type** (RG-57) : un type existant choisi par sa clé ; un type proposé dont la clé existe déjà range l'élément sous ce type, sans le modifier, avec sa fiche générique (RG-72) ; sinon le type est créé `proposed`, sans template, partagé par tous les utilisateurs ([limite de la V1](#modèle-de-données), `content_types`).
+1. **Type** (RG-57) : un type existant choisi par sa clé ; un type proposé dont la clé existe déjà range l'élément sous ce type, sans le modifier, avec sa fiche générique (RG-72) ; la clé d'un **type fusionné**, choisie ou proposée, range l'élément sous le type vivant où finissent ses fusions (`finalType`), avec sa fiche générique, sans rien créer, tant que la marque de suppression existe : 30 jours au moins, jusqu'à la purge suivante (E4-08) ; sinon le type est créé `proposed`, sans template, partagé par tous les utilisateurs ([limite de la V1](#modèle-de-données), `content_types`).
 2. **Catégorie** (RG-53 à RG-55, RG-59) : une catégorie de l'utilisateur choisie par son id, ou la **cible finale** d'une catégorie fusionnée choisie par son id, tant que la marque de suppression de celle-ci existe (`finalTarget`, RG-74 ; une catégorie supprimée à la main reste un rejet) ; une catégorie proposée a d'abord son parent fusionné remplacé par sa cible finale, puis son parent corrigé (RG-55), puis est rapprochée par **nom normalisé** des catégories non supprimées de l'utilisateur sous ce parent (RG-54) ; sans correspondance, elle est créée `proposed`, sans couleur propre (héritée du parent, RG-59), et l'élément y est rangé.
-3. **Tags** (RG-58) : chaque tag normalisé reprend le tag non supprimé de l'utilisateur de ce nom, sinon un tag est créé. Les tags de l'élément sont remplacés par ce jeu.
+3. **Tags** (RG-58, RG-74) : chaque tag normalisé reprend le tag non supprimé de l'utilisateur de ce nom ; sinon, un **ancien nom** de l'utilisateur mène au tag actuel, aux conditions des [anciens noms](#tags) (`store.resolveAnswerTag`, E4-08) ; sinon un tag est créé, et l'ancien nom identique est retiré. Les tags de l'élément sont remplacés par ce jeu, chacun une fois : deux noms qui mènent au même tag n'en donnent qu'un ([Tags](#tags)).
 4. **Corrections manuelles** (RG-61) : un champ listé dans `user_edited` (type, catégorie, tags) est validé, mais garde sa valeur et ne crée rien.
 5. **Élément** : statut `analyzed`, type, catégorie, titre, fiche (telle que reçue, compactée), texte de recherche, langue, fraîcheur, contenu pauvre et ce qui manque (RG-37), modèle, version du prompt et version de l'enveloppe **du batch**, ou pour un appel direct ceux de la configuration avec laquelle la requête a été construite, version du schéma de la fiche (RG-64), `analyzed_at` (ci-dessous) ; `attempts`, `last_error` et `incomplete_retried` remis à zéro ; `batch_id` nul pour un appel direct ; position de lecture (`read_progress`) remise à 0 si l'élément avait déjà une fiche avant cette écriture, gardée sinon (RG-62) ; nouveau `change_seq`. Le statut de lecture, l'épingle, les annotations et la note de capture ne sont jamais écrits (RG-61).
 
@@ -689,12 +709,12 @@ Le contrat fait foi : `api/openapi.yaml` ([ADR-0017](adr/0017-contrat-openapi.md
 | GET, POST | /api/categories | Catégories actives et proposées, à plat ; créer une catégorie active : `201` ; `400` `unknown-category`, `category-too-deep` ; `409 name-taken` ([détail](#catégories)) |
 | PATCH, DELETE | /api/categories/{category_id} | Renommer, déplacer, décrire, recolorer, accepter une proposition : `200` ; `400` `unknown-category`, `category-too-deep` ; `409 name-taken`. Supprimer une catégorie vide : `204`, aussi pour une catégorie déjà supprimée ou fusionnée et pas encore purgée ; `409 category-not-empty` ([détail](#catégories)) |
 | POST | /api/categories/{category_id}/merge | Fusionner une catégorie dans une autre : `200` avec la cible, aussi pour la même fusion renvoyée ; `400` `invalid-merge-target`, `unknown-category`, `category-too-deep` ([détail](#catégories)) |
-| GET | /api/content-types | Types de contenu |
-| PATCH | /api/content-types/{type_key} | Renommer ou accepter un type proposé |
-| POST | /api/content-types/{type_key}/merge | Fusionner un type proposé dans un type existant |
-| GET | /api/tags | Tags avec compteurs |
-| PATCH | /api/tags/{tag_id} | Renommer un tag (nom déjà pris refusé, RG-74) |
-| POST | /api/tags/{tag_id}/merge | Fusionner deux tags |
+| GET | /api/content-types | Types de contenu vivants, actifs et proposés, par id, avec le compteur d'éléments de l'utilisateur ([détail](#types-de-contenu)) |
+| PATCH | /api/content-types/{type_key} | Renommer un type ou accepter un type proposé, pour tous les utilisateurs : `200` ; `409 name-taken` ([détail](#types-de-contenu)) |
+| POST | /api/content-types/{type_key}/merge | Fusionner un type proposé dans un type vivant, actif ou proposé : `200` avec la cible, aussi pour la même fusion renvoyée ; `400` `invalid-merge-target`, `unknown-content-type` ; `409 type-not-proposed` ([détail](#types-de-contenu)) |
+| GET | /api/tags | Tags vivants de l'utilisateur, par nom, avec compteurs ([détail](#tags)) |
+| PATCH | /api/tags/{tag_id} | Renommer un tag : `200` ; `400 invalid-tag` ; `409 name-taken` (RG-74) ([détail](#tags)) |
+| POST | /api/tags/{tag_id}/merge | Fusionner un tag dans un autre : `200` avec la cible, aussi pour la même fusion renvoyée ; `400` `invalid-merge-target`, `unknown-tag` ([détail](#tags)) |
 | GET | /api/sync | Changements depuis un `sync_token`, pour le cache hors ligne ; `410 sync-expired` pour un jeton ou un curseur dont la borne a plus de 30 jours ou est sous l'horizon de purge, d'une autre époque de la base (autre base, sauvegarde restaurée), en avance sur la base ou d'une version de format inconnue ([ADR-0035](adr/0035-contrat-identifiants-et-synchronisation.md), [synchronisation](#lecture-recherche-et-synchronisation)) |
 | GET | /api/export | Archive Markdown |
 | GET | /api/stats | Éléments par statut, file, échecs, coût du mois |
@@ -756,9 +776,9 @@ E4-05, change `edit-and-delete` (2 décembre 2026) ; RG-79. Les règles vivent d
 
 **Purge des marques de suppression** — `store.PurgeTombstones`, appelée par `cmd/hippo` au démarrage (après les migrations, avant que le serveur écoute) et juste avant chaque sauvegarde de nuit (`backupOptions.BeforeRun`) ; jamais par `hippo backup`.
 
-- Supprime pour de bon, en une transaction, les marques de suppression de plus de 30 jours (`store.TombstoneRetention`) : éléments, puis tags, catégories et types de contenu. Une marque encore référencée par une autre ligne (catégorie parente d'une sous-catégorie, cible d'une catégorie fusionnée, catégorie ou type d'un élément, tag encore attaché) est gardée pour une purge suivante. Les catégories d'une chaîne de fusions partent donc de la première à la dernière : l'identifiant d'une catégorie purgée peut resservir, et une redirection ne doit jamais mener à une autre catégorie.
-- Relève l'**horizon de purge** (`sync_sequence.purged_through`) au plus grand `change_seq` purgé, sans avancer la séquence : une purge n'écrit aucune ligne synchronisée. Quand des éléments partent, `optimize` réécrit l'index de recherche sans leurs mots. Rien à purger : rien n'est écrit.
-- Log `purge tombstones` en info, avec le nombre par table (`items`, `categories`, `content_types`, `tags`) et `purged_through` ; en erreur avec `error` en cas d'échec, qui n'arrête ni le démarrage ni la sauvegarde.
+- Supprime pour de bon, en une transaction, ce qui a plus de 30 jours (`store.TombstoneRetention`), dans cet ordre : les lignes rattachées aux éléments purgés, les **anciens noms** des tags (`tag_former_names`, d'après `recorded_at`, E4-08), les éléments, puis les tags, les catégories et les types de contenu. Une marque encore référencée par une autre ligne est gardée pour une purge suivante : tag encore attaché à un élément, cible d'un tag fusionné ou d'un ancien nom ; catégorie parente d'une sous-catégorie ou cible d'une catégorie fusionnée ; catégorie ou type d'un élément ; cible d'un type fusionné. Les étapes des tags, des catégories et des types sont rejouées jusqu'à ne plus rien supprimer : une chaîne de fusions part donc de la première à la dernière marque, même quand l'horloge a reculé entre deux fusions. L'identifiant d'une ligne purgée peut resservir : une redirection ou un ancien nom ne doit jamais mener à une autre ligne.
+- Relève l'**horizon de purge** (`sync_sequence.purged_through`) au plus grand `change_seq` purgé, sans avancer la séquence : une purge n'écrit aucune ligne synchronisée. Un ancien nom n'est pas une marque de suppression et ne relève pas l'horizon. Quand des éléments partent, `optimize` réécrit l'index de recherche sans leurs mots. Rien à purger : rien n'est écrit.
+- Log `purge tombstones` en info, avec le nombre par table (`items`, `categories`, `content_types`, `tags`, `former_tag_names`) et `purged_through` ; en erreur avec `error` en cas d'échec, qui n'arrête ni le démarrage ni la sauvegarde.
 
 **Fichiers orphelins** — au démarrage seulement, après la purge et avant que le serveur accepte une capture, `cmd/hippo` retire les fichiers d'images qu'aucune ligne `assets` ne référence : un crash pendant une capture, ou un fichier qui n'a pas pu être retiré à une suppression. Gardes et logs : [conventions du backend](dev/conventions-backend.md#fichiers-des-images).
 
@@ -803,6 +823,58 @@ E4-07, change `manage-categories` (3 décembre 2026) ; RG-51, RG-54, RG-59, RG-7
 - **Renvoyée** : une catégorie déjà fusionnée et pas encore purgée, fusionnée dans sa **cible finale**, répond `200` avec cette cible sans rien écrire, pour une réponse perdue ; dans toute autre, `404`.
 - **Ordre dans la synchronisation** : les catégories rendues actives, les sous-catégories déplacées, les éléments dans l'ordre de leur identifiant, puis les marques de suppression, celles des sous-catégories avant celle de leur racine. Une copie coupée entre deux pages ne tient donc pas de ligne dont la catégorie lui manque, tant que rien n'a réécrit ces lignes depuis la fusion (une seconde fusion, une épingle) ; sinon la suite de la synchronisation la complète. Connu : une fusion pendant les pages d'une synchronisation complète n'arrive qu'avec la suivante, comme toute écriture.
 - **Taille** : une ligne écrite par élément, sous le verrou d'écriture ; les autres écritures attendent (5 s au plus, puis échouent). 5 000 éléments : 0,3 à 0,8 s en moyenne sur le Mac, 1 s au plus long (change `manage-categories`, design D6).
+
+### Types de contenu
+
+E4-08, change `manage-types-and-tags` (4 décembre 2026) ; RG-57, RG-72. Comme pour les [catégories](#catégories) : les formes dans `internal/classification`, ce qui lit la base dans le store, à l'intérieur de la transaction qui écrit ; les réponses exactes, dans le contrat (`listContentTypes`, `updateContentType`, `mergeContentType`). Rien de ces routes n'appelle l'IA ni ne met un élément en file (RG-12).
+
+- **Partagés** ([ADR-0022](adr/0022-preparation-multi-utilisateur.md)) : accepter, renommer ou fusionner un type vaut pour tous les utilisateurs, et une fusion déplace les éléments de chacun ([limite de la V1](#modèle-de-données)). Les compteurs ne comptent que les éléments de l'utilisateur qui demande.
+- **Lire** (`GET /api/content-types`) : tous les types vivants, actifs et proposés, par id, chacun comme la [synchronisation](#lecture-recherche-et-synchronisation) le répond, avec le compteur des éléments vivants de l'utilisateur, privés compris. Un type fusionné n'y est pas.
+- **Modifier** (`PATCH`, `name` et `status`) : tout ou rien ; un membre absent ne change rien ; un corps qui ne change rien n'écrit rien, `updated_at` compris ; sinon une seule écriture, un `change_seq`. La clé ne change jamais.
+  - **Accepter** : `status: active`, ou un nom qui diffère, une fois nettoyé, du nom enregistré nettoyé ; les espaces de bord écrits par l'IA ne sont pas un changement. La raison de la proposition est gardée ; un type actif ne redevient jamais proposé. Tout type, actif ou proposé, se renomme.
+  - **Nom pris** (`409 name-taken`) : un autre type vivant, actif ou proposé, a le même nom normalisé (RG-54). Vérifié seulement sur un vrai changement de nom : renvoyer le nom actuel avec `status: active` ne répond jamais `409`. Pas d'index : la dizaine de types est comparée en Go dans la transaction. Le nom d'un type fusionné est libre.
+- **Formes** (`400 about:blank`) : clé du chemin hors de la forme `ContentTypeKey` ; nom nettoyé (RG-09), de 1 à 40 caractères dont un visible au moins, sans caractère de contrôle ni séparateur U+2028 ou U+2029, au nom normalisé non vide ; un autre statut qu'`active` ; `{}`, `null` pour `name` ou `status`.
+- **Ordre des refus** : corps et formes (`400 about:blank`) ; type du chemin inconnu, fusionné ou purgé (`404`) ; nom pris (`409 name-taken`).
+- **Logs**, des identifiants et des noms de membres seulement, jamais une clé, un nom ni une raison (une clé est le mot de l'IA pour l'élément de l'utilisateur) : `edit content type` en debug (`type_id`, `members`), `merge content type` en info (`type_id`, `target_id`, `moved_items`, `users`) ; une fusion renvoyée, en debug seulement (`merge content type: already merged`). Le membre `instance` d'un problème de ces routes vaut `/api/content-types`, jamais le chemin, qui porte la clé.
+
+**Fusionner** (`POST /api/content-types/{type_key}/merge`, corps `{target_key}`) — `store.MergeContentType`, une transaction, tout ou rien ; ne s'annule que par la restauration d'une sauvegarde (RG-98).
+
+- **Ce qui bouge** : tous les éléments vivants du type, de tous les utilisateurs, privés compris, vont dans la cible, active ou proposée, puis le type devient une [marque de suppression](#modèle-de-données) qui garde sa clé et sa cible. Seul un type proposé se fusionne.
+- **Ce qui ne change pas** : le nom et le statut de la cible ; d'un élément, tout sauf son type, `updated_at` et `change_seq` (fiche, statut de traitement, épingle, annotations, lecture, date d'analyse, corrections manuelles). Un type corrigé à la main reste verrouillé, sur la cible (RG-61). Rien ne revient à la revue (RG-70).
+- **Rien n'est mis en file** (décidé avec Ghislain le 4 décembre 2026) : un élément garde sa fiche générique sous la cible, même si elle a un template, jusqu'à une réanalyse demandée à la main (RG-63) ; la remise au format vient avec E3-10 ([backlog](backlog.md#e3-10--réanalyse-de-mise-au-format--m)).
+- **Redirection** : tant que la marque existe, une [réponse de l'IA](#écriture-dune-réponse-valide) qui choisit ou propose la clé fusionnée est rangée sous la cible finale, sans tentative comptée. Choisir à la main un type fusionné répond `400 unknown-content-type` ([Modifier un élément](#modifier-un-élément)) : seules ces réponses la suivent.
+- **Ordre des refus** : corps et formes, `target_key` mal formée comprise (`400 about:blank`) ; type inconnu ou purgé (`404`) ; la fusion renvoyée (ci-dessous) ; lui-même (`invalid-merge-target`) ; cible inconnue ou fusionnée (`unknown-content-type`) ; type actif (`409 type-not-proposed`).
+- **Renvoyée** : un type déjà fusionné et pas encore purgé, fusionné dans un type dont les fusions finissent là où finissent les siennes, répond `200` avec ce type final sans rien écrire ; dans tout autre, `404`.
+- **Ordre dans la synchronisation** : les éléments déplacés, utilisateur par utilisateur puis par identifiant, chacun sa séquence, puis la marque de suppression du type, en dernier. La cible n'est pas réécrite : un compteur qui change n'écrit rien.
+- **Taille** : une ligne écrite par élément, sous le verrou d'écriture. 5 000 éléments sur deux utilisateurs : 398 ms en moyenne sur le Mac, 615 ms au plus long, une capture attendant 454 ms au plus (mesuré le 4 décembre 2026, change `manage-types-and-tags`, design D11).
+
+### Tags
+
+E4-08, change `manage-types-and-tags` (4 décembre 2026) ; RG-58, RG-74. Même répartition du code que pour les [types](#types-de-contenu) ; les réponses exactes, dans le contrat (`listTags`, `updateTag`, `mergeTag`). Un tag n'appartient qu'à son utilisateur : celui d'un autre répond `404` (RG-90). Rien de ces routes n'appelle l'IA ni ne met un élément en file (RG-12).
+
+- **Lire** (`GET /api/tags`) : tous les tags vivants de l'utilisateur, ceux qu'aucun élément ne porte compris, par nom, chacun avec le compteur de ses éléments vivants, privés compris. Ni un tag fusionné, ni celui d'un autre utilisateur.
+- **Renommer** (`PATCH`, `{name}`) : le nom est normalisé comme un tag de l'IA (`naming.Tag` : minuscules, sans accent, espaces et `_` en tirets, coupé à 40 caractères), puis doit être un tag (`naming.IsTag`) : vide ou gardant autre chose que des minuscules, des chiffres et des tirets (« c++ », « cœur », « --- »), `400 invalid-tag`. Le même nom normalisé n'écrit rien. Sinon une écriture du tag, un `change_seq` ; l'id, les éléments et leurs corrections manuelles ne changent pas, aucun élément n'est réécrit (un élément porte des ids de tags) et l'index de recherche suit par son trigger. L'ancien nom devient un **ancien nom** du tag ; l'ancien nom égal au nouveau nom est retiré.
+- **Nom pris** (`409 name-taken`) : un autre tag vivant de l'utilisateur a ce nom ; la fusion est le geste qui réunit deux tags. L'index unique `tags_user_name` est le filet. Le nom d'un tag fusionné, ou d'un autre utilisateur, est libre.
+- **Ordre des refus** : corps (`400 about:blank`, `name` absent ou nul compris) ; forme du nom (`400 invalid-tag`) ; tag inconnu, fusionné ou d'un autre utilisateur (`404`) ; nom pris (`409 name-taken`).
+- **Logs**, des identifiants et des nombres seulement : `rename tag` en debug (`tag_id`), `merge tag` en info (`tag_id`, `target_id`, `moved_items`, `reunited`) ; une fusion renvoyée, en debug seulement (`merge tag: already merged`).
+
+**Fusionner** (`POST /api/tags/{tag_id}/merge`, corps `{target_id}`) — `store.MergeTag`, une transaction, tout ou rien ; ne s'annule que par la restauration d'une sauvegarde (RG-98).
+
+- **Ce qui bouge** : chaque élément vivant de l'utilisateur qui porte le tag, privés compris, porte la cible à la place, une fois. Un élément qui portait les deux perd le tag (il est **réuni**) ; les autres voient leur ligne `item_tags` remplacée, pour que l'index de recherche ne réécrive chaque élément qu'une fois. Aucun élément ne porte plus de tags qu'avant (RG-58).
+- **Ce qui ne change pas** : d'un élément, tout sauf ses tags, `updated_at` et `change_seq` (corrections manuelles, épingle, fiche, statut, date d'analyse). Rien ne revient à la revue.
+- **Anciens noms** : ceux du tag fusionné passent à la cible, leur date gardée ; son propre nom devient un ancien nom de la cible, daté de la fusion. Puis le tag devient une [marque de suppression](#modèle-de-données) nommée `-`, avec sa cible.
+- **Ordre des refus** : corps (`400 about:blank`, `target_id` absente, nulle ou inférieure à 1 comprise) ; tag inconnu, purgé ou d'un autre utilisateur (`404`) ; la fusion renvoyée (ci-dessous) ; lui-même (`invalid-merge-target`) ; cible inconnue, fusionnée ou d'un autre utilisateur (`400 unknown-tag`).
+- **Renvoyée** : comme pour un type, `200` avec le tag final sans rien écrire quand la cible demandée finit là où finit le tag fusionné ; sinon `404`.
+- **Ordre dans la synchronisation** : les éléments par identifiant, chacun sa séquence, puis la marque de suppression du tag, en dernier. La cible n'est pas réécrite. Un renommage n'apporte que la ligne du tag.
+- **Taille** : 5 000 éléments portant le tag, dont 500 portant aussi la cible : 477 ms en moyenne sur le Mac, 591 ms au plus long, une capture attendant 445 ms au plus (mesuré le 4 décembre 2026, design D11).
+
+**Anciens noms** (`tag_former_names`, [modèle](#modèle-de-données)) — ce qui fait qu'une réponse de l'IA partie avant un renommage ou une fusion, ou qui reprend un nom d'hier, retrouve le tag actuel (RG-74). Suivis par `store.resolveAnswerTag` à l'[écriture d'une réponse](#écriture-dune-réponse-valide) :
+
+- Seulement par les **réponses de l'IA**, et seulement **tant que la ligne existe** : 30 jours, jusqu'à la purge suivante. Un tag tapé à la main (`PATCH /api/items/{item_id}`, `store.resolveTypedTag`) ne suit jamais un ancien nom : il reprend le tag vivant de ce nom, sinon il en crée un, qui prend le nom et retire l'ancien nom.
+- **Jamais au-dessus d'un tag vivant** : un tag vivant de ce nom est réutilisé (RG-58).
+- **Jamais vers un nom que l'IA n'a pas reçu** (décidé avec Ghislain le 4 décembre 2026) : le tag actuel doit être porté par au moins un élément vivant et non privé de l'utilisateur, l'élément en cours d'écriture compris tel qu'il est avant l'écriture ; sinon le nom est traité comme un nouveau nom (RG-12, RG-52).
+- Un ancien nom par utilisateur et par nom, le dernier renommage ou la dernière fusion l'emporte. Le minimum de 2 tags distincts d'une réponse se compte sur les noms, avant les anciens noms ([validation](prompt/README.md#validation-dune-réponse)) : `["go", "golang"]`, qui mènent au même tag, est valide et donne un tag.
+- Le bloc `<tags>` du référentiel ne liste jamais un ancien nom ([Tags du référentiel](#tags-du-référentiel)).
 
 ### Lecture, recherche et synchronisation
 

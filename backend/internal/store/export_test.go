@@ -751,3 +751,35 @@ func CategoryRedirectionsForTest(t testing.TB, s *Store, userID string) map[int6
 	}
 	return redirections
 }
+
+// FinalTypeForTest runs finalType in a read-only transaction (tests of the redirections of
+// merged content types, manage-types-and-tags design D2).
+func FinalTypeForTest(t testing.TB, s *Store, id int64) (int64, bool) {
+	t.Helper()
+	tx, err := readOnlyTx(t.Context(), s.db)
+	if err != nil {
+		t.Fatalf("begin read: %v", err)
+	}
+	defer func() { _ = tx.Rollback() }() // read only: nothing to commit
+	target, found, err := finalType(t.Context(), tx, id)
+	if err != nil {
+		t.Fatalf("finalType: %v", err)
+	}
+	return target, found
+}
+
+// FinalTagForTest runs finalTag in a read-only transaction (tests of the redirections of merged
+// tags, manage-types-and-tags design D2).
+func FinalTagForTest(t testing.TB, s *Store, userID string, id int64) (int64, bool) {
+	t.Helper()
+	tx, err := readOnlyTx(t.Context(), s.db)
+	if err != nil {
+		t.Fatalf("begin read: %v", err)
+	}
+	defer func() { _ = tx.Rollback() }() // read only: nothing to commit
+	target, found, err := finalTag(t.Context(), tx, userID, id)
+	if err != nil {
+		t.Fatalf("finalTag: %v", err)
+	}
+	return target, found
+}

@@ -600,7 +600,7 @@ type ContentTypeList struct {
 
 // ContentTypeMerge defines model for ContentTypeMerge.
 type ContentTypeMerge struct {
-	// TargetKey Key of a content type, in English snake_case (`tech_article`, `recipe`…).
+	// TargetKey The live content type, active or proposed, to merge into.
 	//
 	// Examples: recipe
 	TargetKey ContentTypeKey `json:"target_key"`
@@ -608,6 +608,7 @@ type ContentTypeMerge struct {
 
 // ContentTypePatch defines model for ContentTypePatch.
 type ContentTypePatch struct {
+	// Name 1 to 40 characters after trimming (RG-09), on one line, with at least one visible one (RG-72). Never changes the key.
 	Name *string `json:"name,omitempty"`
 
 	// Status `active` accepts a proposed type.
@@ -1201,12 +1202,13 @@ type TagList struct {
 
 // TagMerge defines model for TagMerge.
 type TagMerge struct {
+	// TargetId The live tag of the user to merge into.
 	TargetId int64 `json:"target_id"`
 }
 
 // TagPatch defines model for TagPatch.
 type TagPatch struct {
-	// Name Normalised by the backend like any tag (RG-58).
+	// Name Normalised (RG-58): lower case, without accent, spaces and `_` as dashes, cut to 40 characters.
 	Name string `json:"name"`
 }
 
@@ -1670,7 +1672,7 @@ type ServerInterface interface {
 	// ListContentTypes Content types
 	// (GET /api/content-types)
 	ListContentTypes(w http.ResponseWriter, r *http.Request)
-	// UpdateContentType Rename or accept a proposed content type
+	// UpdateContentType Rename or accept a content type
 	// (PATCH /api/content-types/{type_key})
 	UpdateContentType(w http.ResponseWriter, r *http.Request, typeKey ContentTypeKeyPath)
 	// MergeContentType Merge a proposed content type into another
@@ -3084,7 +3086,7 @@ func (response UpdateContentType200JSONResponse) VisitUpdateContentTypeResponse(
 }
 
 type UpdateContentType400ApplicationProblemPlusJSONResponse struct {
-	BadRequestApplicationProblemPlusJSONResponse
+	ProblemApplicationProblemPlusJSONResponse
 }
 
 func (response UpdateContentType400ApplicationProblemPlusJSONResponse) VisitUpdateContentTypeResponse(w http.ResponseWriter) error {
@@ -3127,6 +3129,20 @@ func (response UpdateContentType404ApplicationProblemPlusJSONResponse) VisitUpda
 	}
 	w.Header().Set("Content-Type", "application/problem+json")
 	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateContentType409ApplicationProblemPlusJSONResponse Problem
+
+func (response UpdateContentType409ApplicationProblemPlusJSONResponse) VisitUpdateContentTypeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -4067,7 +4083,7 @@ func (response UpdateTag200JSONResponse) VisitUpdateTagResponse(w http.ResponseW
 }
 
 type UpdateTag400ApplicationProblemPlusJSONResponse struct {
-	BadRequestApplicationProblemPlusJSONResponse
+	ProblemApplicationProblemPlusJSONResponse
 }
 
 func (response UpdateTag400ApplicationProblemPlusJSONResponse) VisitUpdateTagResponse(w http.ResponseWriter) error {
@@ -4114,9 +4130,7 @@ func (response UpdateTag404ApplicationProblemPlusJSONResponse) VisitUpdateTagRes
 	return err
 }
 
-type UpdateTag409ApplicationProblemPlusJSONResponse struct {
-	ProblemApplicationProblemPlusJSONResponse
-}
+type UpdateTag409ApplicationProblemPlusJSONResponse Problem
 
 func (response UpdateTag409ApplicationProblemPlusJSONResponse) VisitUpdateTagResponse(w http.ResponseWriter) error {
 
@@ -4259,7 +4273,7 @@ type StrictServerInterface interface {
 	// ListContentTypes Content types
 	// (GET /api/content-types)
 	ListContentTypes(ctx context.Context, request ListContentTypesRequestObject) (ListContentTypesResponseObject, error)
-	// UpdateContentType Rename or accept a proposed content type
+	// UpdateContentType Rename or accept a content type
 	// (PATCH /api/content-types/{type_key})
 	UpdateContentType(ctx context.Context, request UpdateContentTypeRequestObject) (UpdateContentTypeResponseObject, error)
 	// MergeContentType Merge a proposed content type into another

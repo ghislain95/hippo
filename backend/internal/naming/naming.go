@@ -5,6 +5,7 @@
 package naming
 
 import (
+	"regexp"
 	"strings"
 	"unicode"
 
@@ -13,6 +14,15 @@ import (
 
 // MaxTagLength is the length of a tag at most, in runes (RG-58, tags.name CHECK).
 const MaxTagLength = 40
+
+// tagPattern is the form of a normalised tag (RG-58): lower-case unaccented letters and digits,
+// in words joined by single dashes. The schema of the AI's envelope keeps its own copy.
+var tagPattern = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
+
+// IsTag tells whether s, a name already normalised by Tag, is a valid tag (RG-58): not empty,
+// and nothing but lower-case unaccented letters, digits and dashes between them. « c++ » and
+// « cœur » are not.
+func IsTag(s string) bool { return tagPattern.MatchString(s) }
 
 // CategoryKey returns the normalised name of a category (RG-54): lower case, accents removed,
 // each run of white space collapsed into one space, edges trimmed. « Ménage » and « menage »

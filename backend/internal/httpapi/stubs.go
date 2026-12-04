@@ -16,21 +16,6 @@ var errNotImplemented = errors.New("operation not implemented yet")
 // in part (a request format, a field) returns errNotImplemented for the rest.
 type notImplemented struct{}
 
-// ListContentTypes is not implemented yet.
-func (notImplemented) ListContentTypes(context.Context, ListContentTypesRequestObject) (ListContentTypesResponseObject, error) {
-	return nil, errNotImplemented
-}
-
-// UpdateContentType is not implemented yet.
-func (notImplemented) UpdateContentType(context.Context, UpdateContentTypeRequestObject) (UpdateContentTypeResponseObject, error) {
-	return nil, errNotImplemented
-}
-
-// MergeContentType is not implemented yet.
-func (notImplemented) MergeContentType(context.Context, MergeContentTypeRequestObject) (MergeContentTypeResponseObject, error) {
-	return nil, errNotImplemented
-}
-
 // ExportArchive is not implemented yet.
 func (notImplemented) ExportArchive(context.Context, ExportArchiveRequestObject) (ExportArchiveResponseObject, error) {
 	return nil, errNotImplemented
@@ -38,20 +23,5 @@ func (notImplemented) ExportArchive(context.Context, ExportArchiveRequestObject)
 
 // GetStats is not implemented yet.
 func (notImplemented) GetStats(context.Context, GetStatsRequestObject) (GetStatsResponseObject, error) {
-	return nil, errNotImplemented
-}
-
-// ListTags is not implemented yet.
-func (notImplemented) ListTags(context.Context, ListTagsRequestObject) (ListTagsResponseObject, error) {
-	return nil, errNotImplemented
-}
-
-// UpdateTag is not implemented yet.
-func (notImplemented) UpdateTag(context.Context, UpdateTagRequestObject) (UpdateTagResponseObject, error) {
-	return nil, errNotImplemented
-}
-
-// MergeTag is not implemented yet.
-func (notImplemented) MergeTag(context.Context, MergeTagRequestObject) (MergeTagResponseObject, error) {
 	return nil, errNotImplemented
 }

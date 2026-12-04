@@ -71,14 +71,21 @@ type Reviews interface {
 	Complete(ctx context.Context, userID string, until time.Time) (time.Time, error)
 }
 
-// Categories manages the categories of a user (internal/classification, *classification.Service):
-// the handlers map its rows and refusals, no rule lives here (manage-categories design D3).
+// Categories manages the categories, the content types and the tags of a user
+// (internal/classification, *classification.Service): the handlers map its rows and refusals, no
+// rule lives here (manage-categories design D3, manage-types-and-tags design D3).
 type Categories interface {
 	List(ctx context.Context, userID string) ([]store.SyncCategory, error)
 	Create(ctx context.Context, userID string, c classification.Creation) (store.SyncCategory, error)
 	Edit(ctx context.Context, userID string, id int64, e classification.Edit) (store.SyncCategory, error)
 	Delete(ctx context.Context, userID string, id int64) error
 	Merge(ctx context.Context, userID string, id, targetID int64) (store.SyncCategory, error)
+	ListContentTypes(ctx context.Context, userID string) ([]store.SyncContentType, error)
+	EditContentType(ctx context.Context, userID, key string, e classification.TypeEdit) (store.SyncContentType, error)
+	MergeContentType(ctx context.Context, userID, key, targetKey string) (store.SyncContentType, error)
+	ListTags(ctx context.Context, userID string) ([]store.SyncTag, error)
+	RenameTag(ctx context.Context, userID string, id int64, name string) (store.SyncTag, error)
+	MergeTag(ctx context.Context, userID string, id, targetID int64) (store.SyncTag, error)
 }
 
 // Options are the dependencies of the HTTP server.

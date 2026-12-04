@@ -11,9 +11,10 @@ import (
 	"github.com/ghislain95/hippo/backend/internal/naming"
 )
 
-// ErrNameTaken is returned for a category whose normalised name another live category of the user,
-// active or proposed, has under the same parent (RG-54, RG-74).
-var ErrNameTaken = errors.New("category name taken")
+// ErrNameTaken is returned for a name another live row has once normalised: a category of the
+// user under the same parent (RG-54, RG-74), a content type, active or proposed (RG-72), or a tag
+// of the user (RG-74).
+var ErrNameTaken = errors.New("name taken")
 
 // ErrCategoryTooDeep is returned for a write that would make a third level of categories (RG-51).
 var ErrCategoryTooDeep = errors.New("category too deep")

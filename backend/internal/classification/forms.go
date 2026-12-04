@@ -11,10 +11,11 @@ import (
 )
 
 // Lengths of a category's name and description at most, in code points once trimmed (RG-74), as
-// the AI's envelope bounds them.
+// the AI's envelope bounds them, and of a content type's name (RG-72).
 const (
 	MaxNameLength        = 50
 	MaxDescriptionLength = 200
+	MaxTypeNameLength    = 40
 )
 
 // statusActive is the only status a user gives: accepting a proposal (RG-72).
@@ -24,13 +25,17 @@ const statusActive = "active"
 // not check (RG-59).
 var colorPattern = regexp.MustCompile(`^#[0-9A-Fa-f]{6}$`)
 
+// contentTypeKeyPattern is the pattern of ContentTypeKey in api/openapi.yaml, which the generated
+// decoder does not check.
+var contentTypeKeyPattern = regexp.MustCompile(`^[a-z][a-z0-9_]{1,30}$`)
+
 // checkName returns name trimmed, its inner spaces kept (RG-09), or a *ValidationError: 1 to
-// MaxNameLength characters on one line, at least one of them visible (RG-74). The normalised
+// maxLength characters on one line, at least one of them visible (RG-72, RG-74). The normalised
 // name must not be empty either: two such names would be the same one.
-func checkName(name string) (string, error) {
+func checkName(name string, maxLength int) (string, error) {
 	name = strings.TrimSpace(name)
 	switch {
-	case utf8.RuneCountInString(name) > MaxNameLength:
+	case utf8.RuneCountInString(name) > maxLength:
 		return "", &ValidationError{Field: "name", Reason: "too long"}
 	case strings.ContainsFunc(name, func(r rune) bool { return unicode.IsControl(r) || isSeparator(r) }):
 		return "", &ValidationError{Field: "name", Reason: "a line break or a control character"}
@@ -82,6 +87,26 @@ func checkMergeTarget(targetID int64) error {
 		return &ValidationError{Field: "target_id", Reason: "missing or below 1"}
 	}
 	return nil
+}
+
+// checkTypeKey fails with a *ValidationError naming field for a key outside the pattern of
+// ContentTypeKey.
+func checkTypeKey(field, key string) error {
+	if !contentTypeKeyPattern.MatchString(key) {
+		return &ValidationError{Field: field, Reason: "not a content type key"}
+	}
+	return nil
+}
+
+// checkTagName returns name normalised as a tag of the AI is (naming.Tag, RG-58), or
+// ErrInvalidTag when it is empty or keeps another character than lower-case letters, digits and
+// dashes.
+func checkTagName(name string) (string, error) {
+	tag := naming.Tag(name)
+	if !naming.IsTag(tag) {
+		return "", ErrInvalidTag
+	}
+	return tag, nil
 }
 
 // isSeparator tells the two Unicode line separators, which are no control characters.
