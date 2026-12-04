@@ -107,6 +107,9 @@ func refuseMissing(raw []byte, members []string) error {
 	if err := json.Unmarshal(raw, &object); err != nil {
 		return err
 	}
+	if object == nil {
+		return nil // a null body has no member; each operation answers it as the contract says
+	}
 	for _, member := range members {
 		if value, present := object[member]; !present || string(value) == `""` {
 			return errMissingMember
