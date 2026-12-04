@@ -21,6 +21,8 @@ export type SyncState = {
   kind: SyncStateKind;
   /** Rows and tombstones of the run's applied pages, while syncing or resyncing. */
   rowsReceived?: number;
+  /** Items among them, tombstones excluded. */
+  itemsReceived?: number;
   /** When the last sync succeeded, in milliseconds since the Unix epoch. */
   lastSuccessMs: number | null;
 };
@@ -79,6 +81,7 @@ export class SyncEngine {
   private readonly options: SyncEngineOptions;
   private readonly now: () => number;
   private state: SyncState = { kind: 'never', lastSuccessMs: null };
+  private started = false;
   private readonly listeners = new Set<() => void>();
   private readonly appliedListeners = new Set<() => void>();
   private opened: Promise<CacheDb | null> | null = null;
@@ -100,7 +103,16 @@ export class SyncEngine {
     };
   };
 
-  /** Called after each applied page and each replacement of the copy. */
+  /**
+   * Whether a sync has started since the launch: until then, « up to date » only tells what the
+   * copy remembered (library design D5).
+   */
+  hasStarted = (): boolean => this.started;
+
+  /**
+   * Called when the visible copy changed: after an incremental page that holds rows and at the
+   * replacement of the copy, not after the pages of the next copy (library design D4).
+   */
   onApplied(listener: () => void): () => void {
     this.appliedListeners.add(listener);
     return () => {
@@ -223,14 +235,17 @@ export class SyncEngine {
     let resumedCursor = cursor !== null;
     let restarted = false;
     let rows = 0;
+    let items = 0;
     // A full sync that will replace a copy already synced is a full resync, whether it starts
     // after a refused token or resumes one cut before (D10).
     const progress = () =>
       this.publish({
         kind: token === null && lastSuccessMs !== null ? 'resyncing' : 'syncing',
         rowsReceived: rows,
+        itemsReceived: items,
         lastSuccessMs,
       });
+    this.started = true;
     progress();
 
     for (;;) {
@@ -282,7 +297,10 @@ export class SyncEngine {
             return;
           }
           rows += rowsOf(page);
-          this.applied();
+          items += page.items.length;
+          if (full ? last : rowsOf(page) > 0) {
+            this.applied();
+          }
           if (last) {
             if (full) {
               // Frees the pages of the replaced copy; a failure here loses nothing.
@@ -321,6 +339,7 @@ export class SyncEngine {
           restarted = true;
           // The rows of the abandoned next copy no longer count.
           rows = 0;
+          items = 0;
           progress();
           continue;
         }

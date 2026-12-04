@@ -26,6 +26,7 @@ beforeEach(() => {
 });
 
 afterEach(async () => {
+  jest.useRealTimers();
   jest.restoreAllMocks();
   await tearDown();
 });
@@ -71,6 +72,42 @@ async function mount(h: Harness) {
     </QueryClientProvider>,
   );
 }
+
+describe('The screens read the copy again when it changed', () => {
+  test('changes of less than 300 ms are read together, the first one at once', async () => {
+    const h = await setUp();
+    h.server.fallback = () => answers.page(lastPage({}, 'T1'));
+    const queryClient = new QueryClient();
+    const invalidate = jest.spyOn(queryClient, 'invalidateQueries');
+    let changed = () => {};
+    jest.spyOn(h.engine, 'onApplied').mockImplementation((listener) => {
+      changed = listener;
+      return () => undefined;
+    });
+    jest.useFakeTimers();
+    await render(
+      <QueryClientProvider client={queryClient}>
+        <SyncProvider engine={h.engine}>
+          <Text>screen</Text>
+        </SyncProvider>
+      </QueryClientProvider>,
+    );
+
+    changed();
+    expect(invalidate).toHaveBeenCalledTimes(1);
+    changed();
+    changed();
+    jest.advanceTimersByTime(299);
+    expect(invalidate).toHaveBeenCalledTimes(1);
+    jest.advanceTimersByTime(1);
+    expect(invalidate).toHaveBeenCalledTimes(2);
+    jest.advanceTimersByTime(1_000);
+
+    expect(invalidate).toHaveBeenCalledTimes(2);
+    changed();
+    expect(invalidate).toHaveBeenCalledTimes(3);
+  });
+});
 
 describe('The app syncs when it opens, comes back to the foreground, or is asked to', () => {
   test('The app syncs when it starts and when it comes back to the foreground', async () => {

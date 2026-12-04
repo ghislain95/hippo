@@ -2,9 +2,8 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState, type ReactNode } from 'react';
 import { AppState } from 'react-native';
 
-import { apiClient } from '@/api/client';
-import { openOfflineCopy } from '@/features/offline/db/expoCacheDb';
-import { createSyncEngine, type SyncEngine } from '@/features/offline/sync';
+import { createAppEngine } from '@/features/offline/appEngine';
+import type { SyncEngine } from '@/features/offline/sync';
 import { OFFLINE_QUERY_KEY, SyncContext } from '@/features/offline/useSyncState';
 
 type Props = {
@@ -13,25 +12,46 @@ type Props = {
   engine?: SyncEngine;
 };
 
+/** Changes of the copy closer than this are read once (library design D4). */
+export const INVALIDATION_GROUP_MS = 300;
+
 /**
  * Holds the offline copy and its sync for the whole app (design D15): syncs once mounted and
  * each time the app comes back from the background, cancels the running sync when it goes to
- * the background, and invalidates the `['offline', …]` queries after each applied page. Never
- * on a timer (ADR-0018).
+ * the background, and invalidates the `['offline', …]` queries when the visible copy changed: at
+ * once, then the changes of the next 300 ms together. Never syncs on a timer (ADR-0018).
  */
 export function SyncProvider({ children, engine: given }: Props) {
   const queryClient = useQueryClient();
-  const [engine] = useState(
-    () => given ?? createSyncEngine({ openDb: openOfflineCopy, client: apiClient }),
-  );
+  const [engine] = useState(() => given ?? createAppEngine());
 
-  useEffect(
-    () =>
-      engine.onApplied(() => {
-        void queryClient.invalidateQueries({ queryKey: OFFLINE_QUERY_KEY });
-      }),
-    [engine, queryClient],
-  );
+  useEffect(() => {
+    let grouping: ReturnType<typeof setTimeout> | null = null;
+    let changed = false;
+    const invalidate = () => {
+      void queryClient.invalidateQueries({ queryKey: OFFLINE_QUERY_KEY });
+      grouping = setTimeout(() => {
+        grouping = null;
+        if (changed) {
+          changed = false;
+          invalidate();
+        }
+      }, INVALIDATION_GROUP_MS);
+    };
+    const unsubscribe = engine.onApplied(() => {
+      if (grouping === null) {
+        invalidate();
+      } else {
+        changed = true;
+      }
+    });
+    return () => {
+      unsubscribe();
+      if (grouping !== null) {
+        clearTimeout(grouping);
+      }
+    };
+  }, [engine, queryClient]);
 
   useEffect(() => {
     void engine.sync();

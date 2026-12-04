@@ -12,10 +12,10 @@ app/
 │   │   ├── schema.gen.ts   types générés depuis api/openapi.yaml (jamais édité)
 │   │   └── client.ts       client openapi-fetch : seul point d'accès HTTP
 │   ├── config.ts           configuration injectée au build (URL du serveur, token)
-│   ├── features/<feature>/ hooks, composants et tests d'une fonctionnalité (health, offline, library, fiche, capture, review…)
-│   ├── testing/            aides de test partagées entre fonctionnalités (captureConsole.ts), jamais importées par l'appli
+│   ├── features/<feature>/ hooks, composants et tests d'une fonctionnalité (today, library, settings, health, offline ; plus tard fiche, capture, review…)
+│   ├── testing/            aides de test partagées entre fonctionnalités (captureConsole.ts, renderApp.tsx), jamais importées par l'appli
 │   ├── templates/          un template par type de fiche + le template generic
-│   └── ui/                 composants transverses (ThemedText, Screen) et thème (theme/tokens.json)
+│   └── ui/                 composants transverses (ThemedText, Screen, Icon), dates, couleurs, useNow, et thème (theme/tokens.json)
 ├── plugins/                plugins de configuration Expo locaux (with-share-config.js)
 ├── scripts/                builds du simulateur et du .ipa (make build-ios-sim, make ipa)
 ├── targets/                extension de partage en Swift (voir « Swift de l'extension »)
@@ -26,6 +26,28 @@ app/
 - Une route (`src/app/`) reste mince : elle assemble des composants de `src/features/` ; aucun code hors route dans `src/app/` (convention d'Expo SDK 58).
 - Imports internes par l'alias `@/` (`@/api/client`, `@/features/health/ServerStatus`).
 - Ce qui sert à plusieurs fonctionnalités va dans `src/ui/` ; rien n'est dupliqué entre deux features.
+
+### Routes et navigation
+
+Change `library` (3 décembre 2026). Les écrans et leur contenu : [spec, « Application mobile »](../spec-v1.md#application-mobile).
+
+| Fichier de `src/app/` | Rôle |
+| --- | --- |
+| `_layout.tsx` | fournisseurs et Stack racine (`anchor` sur `(tabs)`) : onglets, `settings` et `filter/[kind]` en `formSheet` |
+| `(tabs)/_layout.tsx` | onglets natifs (`expo-router/native-tabs`) : `(today)`, `(library)` |
+| `(tabs)/(today,library)/_layout.tsx` | le Stack de chaque onglet : grand titre, bouton « Réglages » en `headerRight` |
+| `(tabs)/(today)/index.tsx`, `(tabs)/(library)/library.tsx` | Aujourd'hui, Bibliothèque |
+| `(tabs)/(today,library)/item/[id].tsx` | un élément, dans l'onglet d'où il est ouvert |
+| `+not-found.tsx` | un lien inconnu : « Page introuvable. » (`features/navigation/NotFoundScreen`) |
+| `+native-intent.ts` | un lien d'élément ouvert à froid va dans Aujourd'hui (`features/navigation/initialPath`) |
+
+La pile commune aux onglets est `features/navigation/TabStack`. Les composants transverses des écrans (`Button`, `HeaderButton`, `Notice`, `StateMessage`, `Icon`) sont dans `src/ui/`.
+
+- Les deux onglets se montent au lancement. `useSegments()` ne sert pas dans un écran : il est global.
+- **Filtres de la Bibliothèque** : ils vivent dans le contexte `LibraryFilters`, au-dessus des onglets, jamais dans les paramètres de route. Chaque choix garde son nom, pour que sa puce reste lisible et retirable quand sa cible disparaît.
+- **`openLibrary(filters)` est le seul chemin vers la Bibliothèque avec des filtres** (« Tout voir », plus tard Explorer). Il remplace tous les filtres, vide la recherche native, ramène l'onglet à sa liste puis y va. Ni `router.navigate('/library')` ni `dismissTo` ne suffisent : le premier empile une seconde Bibliothèque sur un élément ouvert, le second ne fait rien depuis un autre onglet.
+- **Retour en haut d'une liste** : `features/library/BackToTop`. Le haut est `-useHeaderHeight()`, pas 0, avec `scrollToOverflowEnabled` : `react-native` borne sinon le défilement à 0, sous la barre native.
+- **Le premier enfant d'un écran est sa vue qui défile** (`FlatList`, `ScrollView`), et le seul à la racine : `react-native-screens` n'attache le grand titre et les marges qu'à la première sous-vue. Ligne de synchro, puces et compteur sont le `ListHeaderComponent` (un élément, pas un composant en ligne) ; les états plein écran, le `ListEmptyComponent`. Avec `contentInsetAdjustmentBehavior="automatic"`.
 
 ## Données
 
@@ -43,7 +65,10 @@ La [copie locale](../glossary.md#lecture-et-organisation) du serveur, lue hors l
 - **Dossier hors sauvegarde** : `hippo-cache.db` dans `Library/Caches/SQLite` de l'appli, déduit du dossier par défaut d'`expo-sqlite` (`Documents/SQLite`, sauvegardé par iOS) ; jamais `Documents`, jamais un conteneur partagé (RG-92). Un dossier par défaut d'une autre forme n'ouvre pas la copie.
 - **Copie jetable** : version du schéma par `PRAGMA user_version` ; une migration est une entrée nouvelle de la liste, jamais une entrée modifiée. Une version inconnue ou une migration qui échoue efface la copie, qui se resynchronise.
 - **Aucun log** : aucun appel à `console` dans `features/offline/`. Une erreur ne garde que sa catégorie, jamais une URL (elle porte le jeton), un corps, un message ni une requête. La relecture le vérifie (`git grep -n console app/src/features/offline` doit être vide).
-- **Exception assumée à « pas de copie des données serveur dans un état local »** : les écrans lisent la copie, jamais l'API, par TanStack Query, avec des clés sous `['offline', …]` ; le `SyncProvider` invalide ces clés après chaque page appliquée et chaque remplacement.
+- **Exception assumée à « pas de copie des données serveur dans un état local »** : les écrans lisent la copie, jamais l'API, par TanStack Query, avec des clés sous `['offline', …]`.
+- **Lire la copie depuis un écran** (change `library`, 3 décembre 2026) : toujours par `useCopyQuery` (clé sous `['offline', …]`, sans nouvel essai, réseau ignoré, réponse précédente gardée, abonné seulement quand son onglet est à l'écran). Une copie indisponible (`null`) se distingue d'une liste vide ; une lecture qui échoue s'affiche comme une copie indisponible.
+- **Une liste est une seule requête à limite croissante** (50, 100…), jamais des pages par décalage : une copie qui bouge ne peut alors ni répéter ni sauter une carte.
+- **Notifications** : le moteur ne notifie que si la copie visible a changé, après une page incrémentale ou au remplacement d'une complète ; jamais après une page de la copie suivante. Le `SyncProvider` groupe les invalidations de 300 ms.
 
 ## Configuration au build
 
@@ -84,10 +109,23 @@ La CI ne construit pas la cible de l'extension : un change qui touche l'extensio
 
 - **Textes en français**, vocabulaire du [glossaire](../glossary.md) (élément, fiche, épingle, revue, À trier ; jamais « favori », « article », « dossier »).
 - Thèmes clair et sombre, qui suivent l'apparence d'iOS (clair quand iOS n'en donne aucune) ; le choix forcé arrive avec Réglages (E5-08).
-- Couleurs, tailles et espacements uniquement depuis le thème (`src/ui/theme`, `useTheme()`). `src/ui/theme/tokens.json` est la seule source des couleurs : l'appli le lit, et la configuration de la cible de l'extension en tire ses couleurs (un test jest vérifie qu'elles sont identiques).
-- La taille du texte suit le réglage iOS (Dynamic Type) : tout texte passe par `ThemedText` ; jamais `allowFontScaling={false}` ni `maxFontSizeMultiplier`. Un écran défile plutôt que de couper son texte (`Screen`).
+- Couleurs, tailles et espacements uniquement depuis le thème (`src/ui/theme`, `useTheme()`) ; seule exception, la [couleur d'une catégorie](#couleurs-de-catégorie). `src/ui/theme/tokens.json` est la seule source des couleurs : l'appli le lit, et la configuration de la cible de l'extension en tire ses couleurs (un test jest vérifie qu'elles sont identiques).
+- La taille du texte suit le réglage iOS (Dynamic Type) : tout texte passe par `ThemedText` ; jamais `allowFontScaling={false}` ni `maxFontSizeMultiplier`. Un écran défile plutôt que de couper son texte (`Screen`). Deux exceptions (3 décembre 2026). Le titre d'une carte est coupé à trois lignes aux tailles standard, jamais aux tailles d'accessibilité ; son libellé d'accessibilité porte le titre entier. Les textes des barres natives sont dessinés par iOS. Un bouton que l'appli dessine dans une barre native (`ui/HeaderButton`), qui ne grandit pas, garde une icône à taille fixe et réduit son texte pour y tenir (`adjustsFontSizeToFit`).
+- **Icônes** : `ui/Icon`, seul importateur d'`expo-symbols` (SF Symbols). `expo-symbols` exige `expo-font` comme dépendance déclarée (`expo-doctor`, contrôle des dépendances pairs) : elle est dans `package.json` sans être importée (4 décembre 2026).
+- **Dates** : `ui/dates.ts`, pur, avec un « maintenant » injecté ; formes françaises par **jour calendaire local** (« hier » est le jour d'avant, pas 24 heures). `useNow` se relit à minuit et au retour au premier plan ; l'absence de minuterie (ADR-0018) ne vaut que pour la synchronisation.
 - Accessibilité : `accessibilityLabel` sur tout contrôle sans texte visible, `accessibilityRole`, cibles d'au moins 44 points, contraste suffisant dans les deux thèmes.
 - Les écrans sont maquettés et validés avant d'être codés ; finition avec les skills de design ([agent-toolbox.md](agent-toolbox.md)).
+
+### Couleurs de catégorie
+
+La couleur d'une catégorie vient du serveur (RG-59) et peut être n'importe laquelle. Contrastes calculés le 3 décembre 2026 (change `library`) : elle n'est jamais sûre pour un texte.
+
+- Validée (`#RRGGBB`) par `ui/colour.ts`, sinon la couleur `accent` du thème.
+- **Décorative** : une pastille avec un liseré fin ; le chemin de la catégorie est toujours écrit.
+- **Fond teinté à 12 % au plus** sur `surface` : `textMuted` et `accent` y gardent au moins 4,54:1, quelle que soit la couleur.
+- **Badges** sur `surface` avec une bordure : sur leur propre teinte à 15 %, ils passent sous 4,5:1 en clair.
+- **Progression** écrite (« 45 % ») à côté d'une barre à rail visible.
+- **Élément lu** : `textMuted`, jamais `opacity`.
 
 ## TypeScript et style
 
@@ -104,6 +142,7 @@ La CI ne construit pas la cible de l'extension : un change qui touche l'extensio
 
 - Toujours `npx expo install <paquet>` (pas `npm install`) : il choisit la version compatible avec le SDK. Une dépendance nouvelle se demande à Ghislain (`docs/dev/workflow.md`).
 - Expo change à chaque SDK : avant d'écrire du code qui touche une API Expo ou React Native, lire la doc **de la version installée** (`https://docs.expo.dev/versions/v58.0.0/`), et la doc embarquée des librairies (`node_modules/<lib>/README.md`, `docs/`), plutôt que sa mémoire.
+- **Aucun import d'un paquet transitif** : `expo-glass-effect`, `react-native-reanimated`, `react-native-gesture-handler` et `react-native-worklets` ne sont dans `node_modules` que par `expo-router`. ESLint (`no-restricted-imports`) les refuse tant qu'ils ne sont pas des dépendances déclarées ; `expo-symbols` n'est permis que dans `ui/Icon` (change `library`, 3 décembre 2026).
 - Pas d'EAS : l'appli se compile sur le Mac et s'installe avec SideStore (ADR-0013).
 - **`@bacons/apple-targets` est épinglé à `5.0.0` exactement** ([ADR-0036](../adr/0036-extension-de-partage-swift.md)) : il réécrit le projet Xcode à chaque prebuild. Le monter de version est un change délibéré, avec `make build-ios-sim` et la vérification de l'override ci-dessous. Il apporte un module natif, `ExtensionStorage`, inutilisé.
 - **Override `@xmldom/xmldom`** (décidé par Ghislain le 13 novembre 2026) : `@bacons/apple-targets` 5.0.0 tire `@bacons/xcode`, dont `@expo/plist` épingle `@xmldom/xmldom` `~0.7.0`, touché par une faille haute (`npm audit`, avis jusqu'à 0.8.14). `app/package.json` force la version corrigée sur cette seule branche : `"overrides": { "@bacons/xcode": { "@xmldom/xmldom": "0.8.15" } }`, pour ne pas faire descendre la 0.9 utilisée ailleurs. Seul `DOMParser.parseFromString` sert, inchangé en 0.8 ; le prebuild lit `share/Info.plist` correctement avec. **Retirer l'override** quand `@bacons/apple-targets` dépend lui-même d'une version corrigée. Les alertes modérées restantes viennent d'outils du prebuild, rien n'est embarqué dans l'appli.

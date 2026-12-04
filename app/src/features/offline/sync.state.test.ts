@@ -1,4 +1,10 @@
-import { anItem, lastPage, middlePage } from '@/features/offline/__fixtures__/builders';
+import {
+  anItem,
+  lastPage,
+  middlePage,
+  startingCategories,
+  startingContentTypes,
+} from '@/features/offline/__fixtures__/builders';
 import { faultyDb } from '@/features/offline/__fixtures__/faultyDb';
 import { answers } from '@/features/offline/__fixtures__/fakeServer';
 import {
@@ -49,9 +55,36 @@ describe('The sync state tells what the copy is worth', () => {
     expect(h.engine.getState()).toEqual({
       kind: 'syncing',
       rowsReceived: 100,
+      itemsReceived: 100,
       lastSuccessMs: null,
     });
     held.release(answers.page(lastPage({ items: secondPage }, 'T1')));
+    await running;
+  });
+
+  test('A sync in progress counts the items received', async () => {
+    const h = await setUp();
+    const held = h.server.hold();
+    h.server.answer(
+      answers.page(
+        middlePage(
+          {
+            items: [anItem(), anItem(), anItem()],
+            categories: startingCategories(),
+            contentTypes: startingContentTypes(),
+          },
+          'C1',
+        ),
+      ),
+      held.answer,
+    );
+
+    const running = h.engine.sync();
+    await h.server.receivedRequests(2);
+
+    expect(h.engine.getState()).toMatchObject({ kind: 'syncing', itemsReceived: 3 });
+    expect(h.engine.getState().rowsReceived).toBe(34);
+    held.release(answers.page(lastPage({}, 'T1')));
     await running;
   });
 
@@ -138,6 +171,7 @@ describe('The sync state tells what the copy is worth', () => {
     expect(h.engine.getState()).toEqual({
       kind: 'resyncing',
       rowsReceived: 0,
+      itemsReceived: 0,
       lastSuccessMs: LAST_SUCCESS,
     });
     expect(await itemIds(h.db)).toEqual([h.a.id]);
@@ -229,9 +263,71 @@ describe('The state outside a page', () => {
     const running = h.engine.sync();
     await h.server.receivedRequests(4);
 
-    expect(h.engine.getState()).toEqual({ kind: 'syncing', rowsReceived: 2, lastSuccessMs: null });
+    expect(h.engine.getState()).toEqual({
+      kind: 'syncing',
+      rowsReceived: 2,
+      itemsReceived: 2,
+      lastSuccessMs: null,
+    });
     held.release(answers.page(lastPage({}, 'T1')));
     await running;
+  });
+});
+
+describe('The engine tells when the visible copy changed', () => {
+  /** Counts the notifications of the engine from now on. */
+  function notifications(engine: ReturnType<typeof createSyncEngine>): () => number {
+    let count = 0;
+    engine.onApplied(() => {
+      count += 1;
+    });
+    return () => count;
+  }
+
+  test('once at the replacement of a full sync, not after each page of the next copy', async () => {
+    const h = await setUp();
+    const count = notifications(h.engine);
+    const held = h.server.hold();
+    h.server.answer(
+      answers.page(middlePage({ items: [anItem()] }, 'C1')),
+      answers.page(middlePage({ items: [anItem()] }, 'C2')),
+      held.answer,
+    );
+
+    const running = h.engine.sync();
+    await h.server.receivedRequests(3);
+    expect(count()).toBe(0);
+    held.release(answers.page(lastPage({ items: [anItem()] }, 'T1')));
+    await running;
+
+    expect(count()).toBe(1);
+  });
+
+  test('after each incremental page that holds rows, not after an empty one', async () => {
+    const h = await copyWithItemA();
+    const count = notifications(h.engine);
+
+    await syncPages(
+      h,
+      middlePage({ items: [anItem()] }, 'C1'),
+      lastPage({ deletedItems: [h.a.id] }, 'T2'),
+    );
+    expect(count()).toBe(2);
+    await syncLast(h, {}, 'T3');
+
+    expect(count()).toBe(2);
+  });
+
+  test('a sync has started once its run has read the copy, not when the copy is opened', async () => {
+    const h = await copyWithItemA();
+    const engine = createSyncEngine({ openDb: async () => h.db, client: h.server.client });
+
+    await engine.database();
+    expect(engine.hasStarted()).toBe(false);
+    h.server.answer(answers.noAnswer());
+    await engine.sync();
+
+    expect(engine.hasStarted()).toBe(true);
   });
 });
 

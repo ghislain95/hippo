@@ -382,13 +382,18 @@ RG-01 à RG-06, RG-10 · ADR-0014, ADR-0036
 
 ### E5-03 — Bibliothèque · M
 
-RG-95, RG-96
-- Liste des éléments en cartes (titre, site, type, pastille de catégorie, badge « en attente » tant que non analysé).
+✅ Terminé le 3 décembre 2026 par le change `library` ([archive](../openspec/changes/archive/2026-12-03-library/proposal.md)), avec la navigation à onglets et Aujourd'hui, vérifié sur le simulateur (iPhone 18 Pro) — **QA iPhone différée** à la QA groupée : textes marqués *(session)* dans [`mockups.md`](../openspec/changes/archive/2026-12-03-library/mockups.md), VoiceOver, lien d'élément à froid, première synchro. Ajoute RG-100 et RG-101, précise RG-35. Explorer vient avec le change `explore` (E5-07).
+
+RG-95, RG-96, RG-97, RG-100, RG-101
+- Découpage décidé avec Ghislain le 3 décembre 2026 : le change `library` (navigation, Aujourd'hui, Bibliothèque, écran d'un élément en attendant la fiche, Réglages minimal), puis `explore` (E5-07), puis la fiche (E5-04).
+- Navigation décidée le 3 décembre 2026 : trois onglets à terme (Aujourd'hui, Bibliothèque, Explorer), ouverture sur Aujourd'hui ([spec](spec-v1.md#application-mobile)). L'accueil provisoire d'E5-01 est retiré.
+- Aujourd'hui : blocs « Reprendre la lecture » (RG-101) et « À lire » (RG-100).
+- Bibliothèque : éléments en cartes, recherche et filtres combinables.
+- Dépendance `expo-symbols`, acceptée par Ghislain le 3 décembre 2026, avec `expo-font`, qu'elle exige comme dépendance déclarée (accord du 4 décembre 2026 ; déjà installée par `expo`).
 - Repère du prototype E1 pour les maquettes : effet verre apprécié, arrondi des cartes d'environ 16 points plutôt que 24.
-- Couleur d'accent par catégorie (venue d'E5-01 le 13 novembre 2026). Le choix de la palette des catégories ([point ouvert](spec-v1.md#points-ouverts)) se fait avec ces maquettes ; son application est un change du backend, proposé après l'API d'écriture (décidé par Ghislain le 2 décembre 2026). Contrainte de la copie locale : ce change réécrit chaque catégorie dont la couleur affichée change (sa séquence avance), sinon l'appli garde l'ancienne couleur.
-- Recherche et filtres combinables ; bandeau « Reprendre la lecture » pour le dernier élément en cours.
+- Couleur d'accent par catégorie (venue d'E5-01 le 13 novembre 2026). Le choix de la palette des catégories reste un [point ouvert](spec-v1.md#points-ouverts) ; son application est un change du backend, proposé après l'API d'écriture (décidé par Ghislain le 2 décembre 2026). Contrainte de la copie locale : ce change réécrit chaque catégorie dont la couleur affichée change (sa séquence avance), sinon l'appli garde l'ancienne couleur.
 - Lit la [copie locale](spec-v1.md#hors-ligne) (change `offline-cache`) ; tirer pour rafraîchir demande une synchronisation.
-- « Reprendre la lecture » montre l'élément « En cours » dont la lecture a avancé le plus récemment, d'après la date d'avancée de lecture ajoutée au contrat par E4-04 (décidé par Ghislain le 2 décembre 2026) ; jamais `updated_at`, qui bouge aussi sur une épingle, une annotation, une correction ou une réanalyse. Le change `library` commence après la fusion de cet ajout.
+- « Reprendre la lecture » lit la date de dernière lecture ajoutée au contrat par E4-04 (décidé par Ghislain le 2 décembre 2026) ; jamais `updated_at`, qui bouge aussi sur une épingle, une annotation, une correction ou une réanalyse.
 
 ### E5-04 — Fiche et templates · M
 
@@ -402,6 +407,7 @@ RG-40 à RG-45, RG-75 à RG-78 · ADR-0011
 ### E5-05 — Capture dans l'appli · M
 
 RG-01 à RG-08
+- Bouton Capture (＋) en haut de chaque onglet, affiché avec cette story seulement (décidé avec Ghislain le 3 décembre 2026).
 - Coller une URL, écrire ou dicter une note, choisir une image dans la photothèque, interrupteur Privé.
 - Hérité d'E2-04 (27 octobre 2026) : vérifier la taille de l'image (20 Mo, RG-02) avant l'envoi. Un `413` reçu en plein envoi peut arriver comme une erreur réseau, et une capture mise en attente hors ligne (RG-06) le rejouerait sans fin.
 - Hors ligne : la capture est mise en file locale et envoyée au retour du réseau, avec un `client_id` généré à la capture, pour qu'un renvoi ne crée jamais de doublon (RG-08).
@@ -410,15 +416,18 @@ RG-01 à RG-08
 
 RG-70 à RG-73
 - Liste des éléments analysés depuis la dernière revue ; propositions mises en évidence ; accepter, renommer ou fusionner en un geste ; corriger un élément.
+- Bloc « Revue de la nuit » dans Aujourd'hui, absent jusqu'à cette story et E4-06 (décidé avec Ghislain le 3 décembre 2026).
 - Hérité d'E4-06 (change `morning-review`, 3 décembre 2026) : terminer la revue avec le `reviewed_until` répondu par `GET /api/review`, jamais l'heure du téléphone (un élément analysé entre la lecture et la fin serait marqué vu) ; puis synchroniser. La copie locale ne sert qu'à montrer le bloc « Revue de la nuit » : `last_review_at` de la dernière page, remplacée et non maximisée, comparée comme un instant, absente tolérée (serveur plus ancien). Une colonne `analyzed_ms` de la copie se déduit des lignes déjà présentes, sans resynchronisation complète. Montrer « Terminer » quand il ne reste que des propositions est un choix de cet écran.
 
 ### E5-07 — Explorer · S
 
 - Arborescence des catégories avec compteurs, liste des types, nuage de tags.
+- Change `explore`, entre `library` et la fiche (E5-04) ; l'onglet Explorer s'affiche avec son contenu (décidé avec Ghislain le 3 décembre 2026).
 - Hérité d'E4-07 (change `manage-categories`, 3 décembre 2026) : demander confirmation avant une fusion, qui ne s'annule pas (RG-98) ; synchroniser après une fusion (une synchronisation complète en cours pendant la fusion ne l'apporte pas) ; renvoyer une fusion dont la réponse s'est perdue, l'API répond alors la cible sans rien écrire ; le formulaire d'une catégorie ne renvoie que les membres changés : un nom ou une description venus de l'IA peuvent sortir des formes exigées de l'utilisateur (un saut de ligne dans un nom) et, renvoyés tels quels, sont refusés ; l'écran de création ou de modification dit que le nom et la description sont lus par l'IA (RG-52). Vaut aussi pour la revue (E5-06).
 
 ### E5-08 — Réglages · M
 
+- Le change `library` (E5-03) pose un Réglages minimal : état du serveur, dernière synchronisation, nombre d'éléments, version, « Synchroniser maintenant » (décidé avec Ghislain le 3 décembre 2026). Cette story apporte le reste.
 - Thème, taille du texte, état du serveur, file d'attente, coût du mois et alerte de budget, échecs avec bouton Relancer, export Markdown.
 - Thème forcé clair ou sombre, en plus de l'automatique (venu d'E5-01 le 13 novembre 2026).
 
@@ -498,7 +507,7 @@ Sans détail pour l'instant ; chaque ligne deviendra un epic le moment venu.
 | V1.5 ou plus tard | Mémo vocal transcrit |
 | V2 | Sujets suivis et sources de veille |
 | V2 | Digest du matin, notification locale |
-| V2 | L'essentiel du jour (actualité générale) |
+| V2 | L'essentiel du jour (actualité générale). Idée de Ghislain notée le 3 décembre 2026, à cadrer, aucune règle : dans Aujourd'hui, rassembler ce qu'il y a à lire chaque jour, l'actualité générale (hors tech) d'abord, l'actualité tech en dessous ; l'organisation reste à penser |
 | V2 | Regroupement des articles, importance, diversité |
 | V2 | Rétention des articles non gardés |
 | V2 | Surlignage |

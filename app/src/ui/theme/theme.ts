@@ -13,8 +13,11 @@ export type TextSize = keyof typeof tokens.textSizes;
 export type Theme = {
   scheme: 'light' | 'dark';
   colors: ThemeColors;
+  /** The colour of a text drawn on the accent: the lightest token in light, the darkest in dark. */
+  onAccent: string;
   spacing: typeof tokens.spacing;
   radius: typeof tokens.radius;
+  sizes: typeof tokens.sizes;
   textSizes: typeof tokens.textSizes;
 };
 
@@ -22,8 +25,10 @@ function buildTheme(scheme: 'light' | 'dark'): Theme {
   return {
     scheme,
     colors: tokens.colors[scheme],
+    onAccent: scheme === 'dark' ? tokens.colors.dark.background : tokens.colors.light.surface,
     spacing: tokens.spacing,
     radius: tokens.radius,
+    sizes: tokens.sizes,
     textSizes: tokens.textSizes,
   };
 }
