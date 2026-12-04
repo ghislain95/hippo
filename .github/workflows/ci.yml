@@ -104,6 +104,8 @@ jobs:
               - *ci
               - .claude/hooks/**
               - .github/**
+              # check-gitignore.sh: the local agent state stays out of the public repository.
+              - .gitignore
               - lefthook.yml
               - app/scripts/**
             image:

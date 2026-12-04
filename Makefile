@@ -80,9 +80,10 @@ check-docs: ## Check the internal links of the Markdown files
 	lychee $(LYCHEE_FLAGS) './**/*.md'
 
 .PHONY: check-tooling
-check-tooling: ## Test the agent hooks, check that `make check` covers the CI, lint the shell scripts
+check-tooling: ## Test the agent hooks, check that `make check` covers the CI and that local agent state is ignored, lint the shell scripts
 	bash .claude/hooks/block-git-writes.test.sh
 	bash .claude/hooks/protect-files.test.sh
+	bash .github/scripts/check-gitignore.sh
 	bash .github/scripts/check-ci-parity.test.sh
 	bash .github/scripts/check-ci-parity.sh
 	shellcheck -S warning .claude/hooks/protect-files.sh .claude/hooks/protect-files.test.sh .claude/hooks/format-on-edit.sh app/scripts/*.sh .github/scripts/*.sh

@@ -62,4 +62,5 @@ graphify-out/
 # Claude Code: per-machine state (settings.local.json holds the GH_TOKEN)
 /.claude/settings.local.json
 /.claude/passation/
+/.claude/handoff/
 /.claude/worktrees/
