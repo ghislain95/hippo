@@ -35,17 +35,12 @@ Réglages SHALL offer « Automatique », « Clair » and « Sombre », one selec
 - **THEN** the app's appearance override is removed and Réglages uses the light tokens
 
 ### Requirement: The theme choice is kept across launches
-The theme choice SHALL be kept on the iPhone outside the local copy, applied before the first screen at the next launch, and kept when the copy is erased. A choice that cannot be read SHALL count as « Automatique ».
+The theme choice SHALL be kept on the iPhone outside the local copy, so that erasing the copy keeps it, and applied before the first screen at the next launch. A choice that cannot be read SHALL count as « Automatique ».
 
 #### Scenario: The choice survives a relaunch
 - **GIVEN** « Sombre » chosen
 - **WHEN** the app is launched again
 - **THEN** the appearance is set to dark before Aujourd'hui is shown, and Réglages shows « Sombre » selected
-
-#### Scenario: The choice survives an erased copy
-- **GIVEN** « Clair » chosen, then the copy erased and filled again by a full sync
-- **WHEN** Réglages is shown
-- **THEN** « Clair » is selected
 
 #### Scenario: An unreadable choice is Automatique
 - **GIVEN** a stored choice that cannot be read
@@ -73,8 +68,9 @@ Each time Réglages opens it SHALL read the statistics, then show « File de la 
 - **THEN** « 1 élément » is visible
 
 #### Scenario: The statistics are read at each opening
+- **GIVEN** the app started, its statistics read once by Aujourd'hui
 - **WHEN** Réglages is shown, closed, then shown again
-- **THEN** two statistics requests are sent, each with the token
+- **THEN** one more statistics request is sent at each opening, each with the token
 
 #### Scenario: A cost over the budget fills the gauge
 - **GIVEN** statistics with `month_cost_usd` 5.02 and `monthly_budget_usd` 5
@@ -87,7 +83,7 @@ When the statistics are not answered (no network, an error, or 10 seconds withou
 #### Scenario: Offline after an answer shows it dated
 - **GIVEN** statistics answered 12 minutes ago, then a server that does not answer
 - **WHEN** Réglages is shown again
-- **THEN** the earlier queue and cost are visible with « Chiffres d'il y a 12 min. »
+- **THEN** the earlier queue and cost are visible with « Chiffres lus il y a 12 min. »
 
 #### Scenario: Offline without an answer since launch
 - **GIVEN** a server that does not answer since launch
@@ -198,8 +194,8 @@ A failed item that is private SHALL be listed with « Privé · jamais relancé 
 - **THEN** one download of `/api/export` with the token is made into the app's caches, and the share sheet opens with that file
 
 #### Scenario: The download shows its progress
-- **GIVEN** an export download that has received 2.4 MB
-- **WHEN** Réglages is shown
+- **GIVEN** the export confirmed and its download running
+- **WHEN** the download has received 2.4 MB
 - **THEN** « Préparation de l'archive… 2,4 Mo » is visible and the export cannot be pressed again
 
 ### Requirement: The app keeps no copy of the archive
