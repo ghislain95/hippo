@@ -51,6 +51,7 @@ func jsonLine(t *testing.T, itemID string, in input) string {
 }
 
 func TestResultReading(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 
 	t.Run("An unreadable line does not stop the read", func(t *testing.T) {
@@ -166,6 +167,7 @@ func TestResultReading(t *testing.T) {
 }
 
 func TestResultCost(t *testing.T) {
+	t.Parallel()
 	t.Run("The cost follows the batch price", func(t *testing.T) {
 		e := newResultsEnv(t)
 		b, ids := e.submitted(t, 1)
@@ -247,6 +249,7 @@ func TestResultCost(t *testing.T) {
 }
 
 func TestUnavailableResults(t *testing.T) {
+	t.Parallel()
 	t.Run("A batch unknown to the service is closed", func(t *testing.T) {
 		e := newResultsEnv(t)
 		b, ids := e.submitted(t, 2)
@@ -329,6 +332,7 @@ func TestUnavailableResults(t *testing.T) {
 }
 
 func TestFollowSendsNothing(t *testing.T) {
+	t.Parallel()
 	t.Run("reading a batch never calls CreateBatch", func(t *testing.T) {
 		e := newResultsEnv(t)
 		b, ids := e.submitted(t, 3)

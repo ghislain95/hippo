@@ -11,6 +11,7 @@ import (
 )
 
 func TestWriteParams(t *testing.T) {
+	t.Parallel()
 	t.Run("writes the params of the batch segment of the item, byte for byte", func(t *testing.T) {
 		e := newEnv(t)
 		userID := e.user(t, "owner")

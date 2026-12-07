@@ -51,6 +51,7 @@ func (e *resultsEnv) wantFiled(t *testing.T, id string, want int64) {
 }
 
 func TestMergedCategoryAnswers(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 
 	t.Run("A line of a batch naming a merged category is filed in the target", func(t *testing.T) {

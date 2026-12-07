@@ -97,6 +97,7 @@ func (e *env) lastFollowLine(t *testing.T, batchID string) map[string]any {
 }
 
 func TestFollowUp(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 
 	t.Run("A batch is followed every 15 minutes", func(t *testing.T) {
@@ -319,6 +320,7 @@ func TestFollowUp(t *testing.T) {
 // (design D8, As built tranche C; item-analysis « A valid response the store cannot write
 // counts an attempt »).
 func TestFollowStoreFailures(t *testing.T) {
+	t.Parallel()
 	// wantStorageFailed checks that the item id is status with attempts and storage_failed, and
 	// nothing of its response.
 	wantStorageFailed := func(t *testing.T, e *resultsEnv, id, status string, attempts int64) {
@@ -467,6 +469,7 @@ func TestFollowStoreFailures(t *testing.T) {
 // TestFollowedBatches checks which batches the follow-up asks for: every user's batches in
 // progress, oldest first.
 func TestFollowedBatches(t *testing.T) {
+	t.Parallel()
 	t.Run("every user's batches in progress are followed, oldest first", func(t *testing.T) {
 		e := newResultsEnv(t)
 		other := e.user(t, "other")

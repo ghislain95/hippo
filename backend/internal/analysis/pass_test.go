@@ -154,6 +154,7 @@ func (e *env) wantLog(t *testing.T, want map[string]string) {
 var full = store.Extraction{Mode: "full", Title: ptr("Un titre de page"), ContentText: ptr("Le contenu")}
 
 func TestPassSelection(t *testing.T) {
+	t.Parallel()
 	t.Run("Only extracted items are sent", func(t *testing.T) {
 		e := newPassEnv(t)
 		userID := e.user(t, "owner")
@@ -341,6 +342,7 @@ func endedBatch(t *testing.T, e *passEnv, userID string, n int, createdAt time.T
 }
 
 func TestPassGuards(t *testing.T) {
+	t.Parallel()
 	t.Run("No API key, no send", func(t *testing.T) {
 		e := newPassEnv(t)
 		userID := e.user(t, "owner")
@@ -488,6 +490,7 @@ func TestPassGuards(t *testing.T) {
 }
 
 func TestPassSubmission(t *testing.T) {
+	t.Parallel()
 	t.Run("Items become submitted", func(t *testing.T) {
 		e := newPassEnv(t)
 		userID := e.user(t, "owner")
@@ -612,6 +615,7 @@ func TestPassSubmission(t *testing.T) {
 }
 
 func TestMatchPending(t *testing.T) {
+	t.Parallel()
 	created := time.Date(2027, 1, 10, 1, 0, 0, 0, time.UTC)
 	row := func(id string, at time.Time, count int) store.Batch {
 		return store.Batch{ID: id, Status: store.BatchPending, ItemCount: count, CreatedAt: at}
@@ -717,6 +721,7 @@ func privateItem(t *testing.T, e *passEnv, userID, status string) (id string, va
 }
 
 func TestPassPrivateItems(t *testing.T) {
+	t.Parallel()
 	t.Run("Private items at every status are never sent", func(t *testing.T) {
 		e := newPassEnv(t)
 		userID := e.user(t, "owner")
@@ -888,6 +893,7 @@ func pendingBatch(t *testing.T, e *passEnv, userID string) store.Batch {
 }
 
 func TestPassSendOutcomes(t *testing.T) {
+	t.Parallel()
 	t.Run("A server error leaves the batch pending until reconciled", func(t *testing.T) {
 		e := newPassEnv(t)
 		userID := e.user(t, "owner")
@@ -1073,6 +1079,7 @@ func TestPassSendOutcomes(t *testing.T) {
 }
 
 func TestPassPrivateAfterSubmit(t *testing.T) {
+	t.Parallel()
 	t.Run("An item made private after submission and before the send is left out of the send", func(t *testing.T) {
 		e := newPassEnv(t)
 		userID := e.user(t, "owner")

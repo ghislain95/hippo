@@ -598,3 +598,43 @@ func TestOpen(t *testing.T) {
 		}
 	})
 }
+
+func TestAddTagsCarriedBy(t *testing.T) {
+	t.Run("writes what AddTag then AttachTag write, one sequence value per write", func(t *testing.T) {
+		ctx := context.Background()
+		st, path := storetest.OpenWithPath(t)
+		userID, err := st.EnsureSingleUser(ctx, "hash")
+		if err != nil {
+			t.Fatalf("EnsureSingleUser: %v", err)
+		}
+		var items []store.Item
+		for _, u := range []string{"https://example.com/first", "https://example.com/second"} {
+			item, _, err := st.CaptureItem(ctx, userID, store.NewItem{Kind: "link", Source: "share", Status: "queued", Title: "t", URL: &u}, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			items = append(items, item)
+		}
+		before := sequenceOf(t, path)
+		ids := storetest.AddTagsCarriedBy(t, path, userID, []string{"alpha", "beta"}, items[0].ID, items[1].ID)
+		if len(ids) != 2 || ids[0] == 0 || ids[0] == ids[1] {
+			t.Fatalf("ids %v, want two distinct tags", ids)
+		}
+		if after := sequenceOf(t, path); after != before+6 {
+			t.Errorf("sequence %d → %d, want 6 writes: 2 tags and 4 attachments", before, after)
+		}
+		for i, name := range []string{"alpha", "beta"} {
+			var carriers int64
+			readOne(t, path, `SELECT COUNT(*) FROM item_tags t JOIN tags g ON g.id = t.tag_id WHERE t.tag_id = ? AND g.name = ? AND t.user_id = ?`, &carriers, ids[i], name, userID)
+			if carriers != 2 {
+				t.Errorf("tag %s carried by %d items, want 2", name, carriers)
+			}
+		}
+		for _, item := range items {
+			got, err := st.Item(ctx, userID, item.ID)
+			if err != nil || got.ChangeSeq <= item.ChangeSeq {
+				t.Errorf("item %s change_seq %d (was %d), %v; want a new one", item.ID, got.ChangeSeq, item.ChangeSeq, err)
+			}
+		}
+	})
+}

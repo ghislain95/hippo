@@ -12,6 +12,7 @@ import (
 )
 
 func TestVideoID(t *testing.T) {
+	t.Parallel()
 	const id = "aaaaaaaaaa1"
 	cases := []struct {
 		name, url string
@@ -113,6 +114,7 @@ func detailsWith(field string, value any) map[string]any {
 }
 
 func TestReadYouTube(t *testing.T) {
+	t.Parallel()
 	const id, provisional = "aaaaaaaaaa1", "www.youtube.com"
 	nested := strings.Repeat(`{"a":`, 10_001) + "1" + strings.Repeat("}", 10_001)
 	valid := string(pagestest.PlayerResponse(pagestest.Details(tuningVideo()), 3))
@@ -231,6 +233,7 @@ func assertVideoOutcome(t *testing.T, got extraction.Outcome, reason, title, sit
 }
 
 func TestReadYouTubeInChild(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	const id, provisional = "aaaaaaaaaa1", "www.youtube.com"
 	page := videoPage(pagestest.Details(tuningVideo()))

@@ -6,6 +6,7 @@ import (
 )
 
 func TestTempDirNewFile(t *testing.T) {
+	t.Parallel()
 	t.Run("the directory stays empty after creation and after close", func(t *testing.T) {
 		dir, path := tempDir(t)
 		w, r, err := dir.NewFile()

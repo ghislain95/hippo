@@ -27,6 +27,7 @@ func entries(t *testing.T, dir string) []string {
 }
 
 func TestTempDir(t *testing.T) {
+	t.Parallel()
 	t.Run("the directory is created for the service only", func(t *testing.T) {
 		_, path := tempDir(t)
 		info, err := os.Stat(path)

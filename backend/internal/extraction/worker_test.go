@@ -556,6 +556,7 @@ func (memImage) Keep()               {}
 func (memImage) Remove() error       { return nil }
 
 func TestExtractionWorker(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 
 	// Requirement: Every captured item reaches extracted without blocking.
@@ -1227,7 +1228,7 @@ func TestExtractionWorker(t *testing.T) {
 				var out io.Writer = rw
 				if compressed {
 					rw.Header().Set("Content-Encoding", "gzip")
-					gz := gzip.NewWriter(rw)
+					gz := fastGzip(rw)
 					defer func() { _ = gz.Close() }()
 					out = gz
 				}
@@ -1373,6 +1374,16 @@ func TestExtractionWorker(t *testing.T) {
 	})
 }
 
+// fastGzip compresses w at the fastest level: a test server that sends tens of MiB compresses
+// them 3 times faster under -race than at the default level, before the download time limit.
+func fastGzip(w io.Writer) *gzip.Writer {
+	gz, err := gzip.NewWriterLevel(w, gzip.BestSpeed)
+	if err != nil {
+		panic(err) // BestSpeed is a valid level
+	}
+	return gz
+}
+
 // Generated PDFs that take seconds to build are built once.
 var (
 	enormousPagePDF = sync.OnceValue(func() []byte {
@@ -1478,6 +1489,7 @@ func insertDeferredPDF(t *testing.T, dbPath, userID, itemID string) {
 }
 
 func TestPDFExtractionWorker(t *testing.T) {
+	t.Parallel()
 	// Requirement: Every captured item reaches extracted without blocking.
 
 	t.Run("No room on the NAS for a PDF leaves the item queued", func(t *testing.T) {
@@ -1846,7 +1858,7 @@ func TestPDFExtractionWorker(t *testing.T) {
 					rw.Header().Set("Content-Length", strconv.Itoa(extraction.MaxPDFSize+1))
 				case "gzip":
 					rw.Header().Set("Content-Encoding", "gzip")
-					gz := gzip.NewWriter(rw)
+					gz := fastGzip(rw)
 					defer func() { _ = gz.Close() }()
 					out = gz
 				case "announced":
@@ -1912,6 +1924,57 @@ func TestPDFExtractionWorker(t *testing.T) {
 		h.waitPass()
 		assertExtracted(t, h.item(h.owner, after.ID), "full")
 	})
+
+	// Requirement: Links left waiting as PDFs are picked up.
+
+	t.Run("Link left waiting as a PDF is extracted", func(t *testing.T) {
+		h := newHarness(t)
+		const link = "https://docs.example.com/papers/waiting.pdf"
+		pdf, _ := tuningPDF()
+		h.web.page(link, "application/pdf", pdf)
+		captured := h.captureLink(link, false) // no worker: the previous version deferred it
+		insertDeferredPDF(t, h.dbPath, h.owner, captured.ID)
+		h.start()
+		assertExtracted(t, h.item(h.owner, captured.ID), "full")
+		if got := h.web.requestsTo(link); got != 1 {
+			t.Errorf("URL requested %d times, want once", got)
+		}
+	})
+
+	t.Run("Links left waiting as PDFs of two users", func(t *testing.T) {
+		h := newHarness(t)
+		const mine, theirs = "https://docs.example.com/mine.pdf", "https://docs.example.com/theirs.pdf"
+		h.web.page(mine, "application/pdf", textPDF(pdftest.Doc{Title: []byte("Document du premier")}, "Texte du premier utilisateur"))
+		h.web.page(theirs, "application/pdf", textPDF(pdftest.Doc{Title: []byte("Document du second")}, "Texte du second utilisateur"))
+		first := h.captureFor(h.owner, mine, false)
+		second := h.captureFor(h.other, theirs, false)
+		insertDeferredPDF(t, h.dbPath, h.owner, first.ID)
+		insertDeferredPDF(t, h.dbPath, h.other, second.ID)
+		h.start()
+		ownerItem, otherItem := h.item(h.owner, first.ID), h.item(h.other, second.ID)
+		assertExtracted(t, ownerItem, "full")
+		assertExtracted(t, otherItem, "full")
+		if ownerItem.Title != "Document du premier" || !strings.HasPrefix(h.contentOf(ownerItem), "Texte du premier") {
+			t.Errorf("owner's item: title %q", ownerItem.Title)
+		}
+		otherContent, err := h.store.ItemContent(context.Background(), h.other, second.ID)
+		if otherItem.Title != "Document du second" || err != nil || otherContent == nil || !strings.HasPrefix(*otherContent, "Texte du second") {
+			t.Errorf("other user's item: title %q, content %v", otherItem.Title, err)
+		}
+		if _, err := h.store.Item(context.Background(), h.other, first.ID); !errors.Is(err, store.ErrNotFound) {
+			t.Errorf("the owner's item is visible to the other user: %v", err)
+		}
+	})
+}
+
+// TestPDFExtractionWorkerSerial holds the scenarios of the PDF worker that cannot run beside
+// other tests: they time the reading within a second of its limit, which a loaded process
+// misses, or measure the whole test process (its descriptors on files without name, its heap),
+// which a test running beside them would change.
+func TestPDFExtractionWorkerSerial(t *testing.T) {
+	// Requirement: A PDF that cannot be read falls back.
+
+	article, _ := pdftest.Article("", 2, 300)
 
 	t.Run("PDF whose structure loops", func(t *testing.T) {
 		for name, doc := range map[string]pdftest.Doc{
@@ -2017,47 +2080,6 @@ func TestPDFExtractionWorker(t *testing.T) {
 		assertExtracted(t, item, "full")
 		if grown > 8<<20 {
 			t.Errorf("the heap of the service grew by %d MiB, want less than 8", grown>>20)
-		}
-	})
-
-	// Requirement: Links left waiting as PDFs are picked up.
-
-	t.Run("Link left waiting as a PDF is extracted", func(t *testing.T) {
-		h := newHarness(t)
-		const link = "https://docs.example.com/papers/waiting.pdf"
-		pdf, _ := tuningPDF()
-		h.web.page(link, "application/pdf", pdf)
-		captured := h.captureLink(link, false) // no worker: the previous version deferred it
-		insertDeferredPDF(t, h.dbPath, h.owner, captured.ID)
-		h.start()
-		assertExtracted(t, h.item(h.owner, captured.ID), "full")
-		if got := h.web.requestsTo(link); got != 1 {
-			t.Errorf("URL requested %d times, want once", got)
-		}
-	})
-
-	t.Run("Links left waiting as PDFs of two users", func(t *testing.T) {
-		h := newHarness(t)
-		const mine, theirs = "https://docs.example.com/mine.pdf", "https://docs.example.com/theirs.pdf"
-		h.web.page(mine, "application/pdf", textPDF(pdftest.Doc{Title: []byte("Document du premier")}, "Texte du premier utilisateur"))
-		h.web.page(theirs, "application/pdf", textPDF(pdftest.Doc{Title: []byte("Document du second")}, "Texte du second utilisateur"))
-		first := h.captureFor(h.owner, mine, false)
-		second := h.captureFor(h.other, theirs, false)
-		insertDeferredPDF(t, h.dbPath, h.owner, first.ID)
-		insertDeferredPDF(t, h.dbPath, h.other, second.ID)
-		h.start()
-		ownerItem, otherItem := h.item(h.owner, first.ID), h.item(h.other, second.ID)
-		assertExtracted(t, ownerItem, "full")
-		assertExtracted(t, otherItem, "full")
-		if ownerItem.Title != "Document du premier" || !strings.HasPrefix(h.contentOf(ownerItem), "Texte du premier") {
-			t.Errorf("owner's item: title %q", ownerItem.Title)
-		}
-		otherContent, err := h.store.ItemContent(context.Background(), h.other, second.ID)
-		if otherItem.Title != "Document du second" || err != nil || otherContent == nil || !strings.HasPrefix(*otherContent, "Texte du second") {
-			t.Errorf("other user's item: title %q, content %v", otherItem.Title, err)
-		}
-		if _, err := h.store.Item(context.Background(), h.other, first.ID); !errors.Is(err, store.ErrNotFound) {
-			t.Errorf("the owner's item is visible to the other user: %v", err)
 		}
 	})
 }

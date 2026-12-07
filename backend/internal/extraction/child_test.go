@@ -49,6 +49,8 @@ func htmlResponse(t testing.TB, body []byte) extraction.Response {
 	return extraction.Response{Status: 200, ContentType: "text/html", Body: body, URL: mustURL(t, "https://example.com/page")}
 }
 
+// TestChildEnvironment is not parallel: it sets variables of the process environment
+// (t.Setenv).
 func TestChildEnvironment(t *testing.T) {
 	t.Run("the child gets no variable of the service", func(t *testing.T) {
 		t.Setenv("API_TOKEN", "test-token-that-must-not-reach-the-child")
@@ -64,6 +66,8 @@ func TestChildEnvironment(t *testing.T) {
 	})
 }
 
+// TestReadInChild is not parallel: it measures the heap of the whole test process (heapPeak),
+// which a test running beside it would grow.
 func TestReadInChild(t *testing.T) {
 	ctx := context.Background()
 	const provisional = "example.com"
@@ -169,6 +173,8 @@ func tempDir(t testing.TB) (*extraction.TempDir, string) {
 	return dir, path
 }
 
+// TestReadPDFInChild is not parallel: it sets variables of the process environment
+// (t.Setenv), and one of its scenarios times the deadline of the child within 450 ms.
 func TestReadPDFInChild(t *testing.T) {
 	ctx := context.Background()
 	const provisional = "example.com"
@@ -238,8 +244,7 @@ func TestReadPDFInChild(t *testing.T) {
 
 	t.Run("a string of 100 MB exits at the memory limit", func(t *testing.T) {
 		dir, _ := tempDir(t)
-		doc := pdftest.Doc{Compress: true, Pages: []pdftest.Page{pdftest.HugeString(100 << 20)}}
-		got, err := extraction.ReadPDFInChild(ctx, childArgv(extraction.ChildCommand), extraction.ReadTimeout, dir, doc.Bytes(), final, provisional)
+		got, err := extraction.ReadPDFInChild(ctx, childArgv(extraction.ChildCommand), extraction.ReadTimeout, dir, hugeStringPDF(), final, provisional)
 		if err != nil || got.Extraction.Mode != "fallback" || got.Reason != "too_large" {
 			t.Errorf("outcome %q, %q, %v; want fallback, too_large", got.Extraction.Mode, got.Reason, err)
 		}
