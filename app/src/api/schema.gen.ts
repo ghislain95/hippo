@@ -772,7 +772,22 @@ export interface paths {
         };
         /**
          * Markdown export
-         * @description A zip archive with one Markdown file per item, in one folder per category, with front matter, fiche, annotations and images (RG-91). Generated on demand, never stored.
+         * @description A zip archive of every live item of the user, private ones included, with one Markdown
+         *     file per item in one folder per category (`À trier/` for an item without one), each with
+         *     its front matter, capture note, fiche, annotations and images (RG-91, RG-92). Generated
+         *     on demand, never stored.
+         *
+         *     The body is streamed as it is built, without `Content-Length`: the size is not known in
+         *     advance. A failure before the first byte answers `500`. A failure after it aborts the
+         *     transfer, so that the client never receives a truncated archive that reads as complete:
+         *     a client must treat a transfer error as a failed export. The transfer lasts as long as
+         *     the client keeps reading, up to 2 hours, and is aborted after 2 minutes without any byte
+         *     accepted.
+         *
+         *     `HEAD` answers the headers only and builds nothing.
+         *
+         *     The app downloads the archive natively, to a file, not through the generated JSON
+         *     client: a body of hundreds of MB does not belong in JavaScript memory.
          */
         get: operations["exportArchive"];
         put?: never;
@@ -2253,9 +2268,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The archive. */
+            /** @description The archive, streamed. */
             200: {
                 headers: {
+                    /** @description `attachment`, with the file name `hippo-export-<YYYY-MM-DD>.zip`, the date of the request in Paris time. */
+                    "Content-Disposition"?: string;
+                    /** @description Always `no-store`. */
+                    "Cache-Control"?: "no-store";
                     [name: string]: unknown;
                 };
                 content: {
@@ -2263,6 +2282,8 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+            /** @description `about:blank`: the export failed before its first byte; nothing was sent. */
+            500: components["responses"]["Problem"];
         };
     };
     getStats: {

@@ -34,7 +34,7 @@ func TestBoundTransfers(t *testing.T) {
 	serve := func(t *testing.T, r *http.Request) *deadlineRecorder {
 		t.Helper()
 		w := &deadlineRecorder{ResponseRecorder: httptest.NewRecorder()}
-		boundTransfers(logger)(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		boundTransfers(logger, newExportLimits(0, 0))(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 			w.WriteHeader(http.StatusNoContent)
 		})).ServeHTTP(w, r)
 		return w

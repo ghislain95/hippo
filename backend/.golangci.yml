@@ -118,6 +118,24 @@ linters:
               desc: the statistics show no image file
             - pkg: github.com/ghislain95/hippo/backend/internal/analysis
               desc: reading the statistics has no path to the AI (RG-12); the month comes from schedule.MonthBounds
+        export-knows-no-http:
+          # The Markdown export writes a zip to the writer it is given, without knowing HTTP, the
+          # asset directory (it declares its Files interface) or the AI: private items are
+          # exported to their owner and no path leads from an export to the AI (RG-12, RG-92,
+          # markdown-export design D1).
+          files:
+            - "**/internal/export/**"
+          deny:
+            - pkg: net/http
+              desc: a domain knows nothing of HTTP; httpapi streams the archive and aborts it
+            - pkg: github.com/ghislain95/hippo/backend/internal/httpapi
+              desc: the export sits below the transport and never sees the generated API code
+            - pkg: github.com/ghislain95/hippo/backend/internal/assetfs
+              desc: the export opens image files through its Files interface, which assetfs.Dir implements
+            - pkg: github.com/ghislain95/hippo/backend/internal/analysis
+              desc: an export has no path to the AI (RG-12), nor do the analysis subpackages
+            - pkg: github.com/anthropics/anthropic-sdk-go
+              desc: an export has no path to the AI (RG-12, ADR-0005)
         analysis-manages-no-category:
           files:
             - "**/internal/analysis/**"

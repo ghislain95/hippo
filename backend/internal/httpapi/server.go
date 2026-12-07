@@ -14,6 +14,7 @@ import (
 	"github.com/ghislain95/hippo/backend/internal/capture"
 	"github.com/ghislain95/hippo/backend/internal/classification"
 	"github.com/ghislain95/hippo/backend/internal/editing"
+	"github.com/ghislain95/hippo/backend/internal/export"
 	"github.com/ghislain95/hippo/backend/internal/library"
 	"github.com/ghislain95/hippo/backend/internal/review"
 	"github.com/ghislain95/hippo/backend/internal/stats"
@@ -95,6 +96,13 @@ type Statistics interface {
 	Read(ctx context.Context, userID string) (stats.Stats, error)
 }
 
+// Exporter prepares the Markdown exports of a user (internal/export, *export.Service): the
+// handler streams the archive it writes, no rule lives here (markdown-export design D1, D8).
+type Exporter interface {
+	Prepare(ctx context.Context, userID string) (*export.Run, error)
+	ArchiveName() string
+}
+
 // Options are the dependencies of the HTTP server.
 type Options struct {
 	Store      Pinger
@@ -106,6 +114,12 @@ type Options struct {
 	Reviews    Reviews
 	Categories Categories
 	Stats      Statistics
+	Export     Exporter
+	// ExportIdleTimeout aborts an export after this long without a byte accepted by the client,
+	// and ExportMaxDuration at this long after its start (markdown-export design D9); zero means
+	// 2 minutes and 2 hours.
+	ExportIdleTimeout time.Duration
+	ExportMaxDuration time.Duration
 	// Analyses is nil when no analysis is wired: analyze answers 503 analysis-unavailable.
 	Analyses   Analyses
 	AssetFiles *assetfs.Dir // the image files: uploads are written there, assets read from there
@@ -116,12 +130,20 @@ type Options struct {
 // NewServer returns the HTTP handler of the whole API: /healthz is public, everything under
 // /api/ requires a valid bearer token.
 func NewServer(opts Options) http.Handler {
+	return newServer(opts, func(h *handlers) StrictServerInterface { return h })
+}
+
+// newServer is NewServer, the operations answered by serve(handlers): handlers itself, or, in a
+// test, handlers with an operation stubbed as not implemented, since every operation of the
+// contract is implemented (markdown-export design D12).
+func newServer(opts Options, serve func(*handlers) StrictServerInterface) http.Handler {
+	limits := newExportLimits(opts.ExportIdleTimeout, opts.ExportMaxDuration)
 	handlers := &handlers{
 		store: opts.Store, capture: opts.Capture, assets: opts.Assets, items: opts.Items, library: opts.Library,
-		reviews: opts.Reviews, categories: opts.Categories, stats: opts.Stats, analyses: opts.Analyses, assetFiles: opts.AssetFiles,
-		logger: opts.Logger, version: opts.Version,
+		reviews: opts.Reviews, categories: opts.Categories, stats: opts.Stats, export: opts.Export, exportLimits: limits,
+		analyses: opts.Analyses, assetFiles: opts.AssetFiles, logger: opts.Logger, version: opts.Version,
 	}
-	strict := NewStrictHandlerWithOptions(handlers, nil, StrictHTTPServerOptions{
+	strict := NewStrictHandlerWithOptions(serve(handlers), nil, StrictHTTPServerOptions{
 		// A body the generated decoder cannot read: 413 over the JSON limit, 400 otherwise.
 		RequestErrorHandlerFunc: writeBodyError,
 		ResponseErrorHandlerFunc: func(w http.ResponseWriter, r *http.Request, err error) {
@@ -136,9 +158,10 @@ func NewServer(opts Options) http.Handler {
 	})
 
 	mux := http.NewServeMux()
+	// The last middleware runs first: a HEAD of the export is answered before the others.
 	HandlerWithOptions(strict, StdHTTPServerOptions{
 		BaseRouter:  mux,
-		Middlewares: []MiddlewareFunc{strictJSONBodies, boundTransfers(opts.Logger)},
+		Middlewares: []MiddlewareFunc{strictJSONBodies, boundTransfers(opts.Logger, limits), headExport(opts.Export)},
 		ErrorHandlerFunc: func(w http.ResponseWriter, r *http.Request, _ error) {
 			writeProblem(w, r, http.StatusBadRequest, problemTypeBlank, "Bad request", "La requête est invalide.")
 		},
@@ -160,7 +183,10 @@ func NewServer(opts Options) http.Handler {
 // handlers implements StrictServerInterface. Operations no story has implemented yet come from
 // the embedded notImplemented stubs (stubs.go).
 type handlers struct {
+	// No stub is left since markdown-export (E4-10); the embedding stays for the next operation.
+	//nolint:unused // see above
 	notImplemented
+
 	store      Pinger
 	capture    Capturer
 	assets     AssetStore
@@ -169,10 +195,13 @@ type handlers struct {
 	reviews    Reviews
 	categories Categories
 	stats      Statistics
-	analyses   Analyses
-	assetFiles *assetfs.Dir
-	logger     *slog.Logger
-	version    string
+	export     Exporter
+	// exportLimits are the deadlines of an export (markdown-export design D9).
+	exportLimits exportLimits
+	analyses     Analyses
+	assetFiles   *assetfs.Dir
+	logger       *slog.Logger
+	version      string
 }
 
 // healthTimeout bounds the database check of /healthz.

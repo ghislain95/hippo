@@ -4,13 +4,17 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"log/slog"
+	"net"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 	_ "time/tzdata" // the Paris zone without the machine's time zone database
@@ -24,6 +28,7 @@ import (
 	"github.com/ghislain95/hippo/backend/internal/capture/imagetest"
 	"github.com/ghislain95/hippo/backend/internal/classification"
 	"github.com/ghislain95/hippo/backend/internal/editing"
+	"github.com/ghislain95/hippo/backend/internal/export"
 	"github.com/ghislain95/hippo/backend/internal/extraction"
 	"github.com/ghislain95/hippo/backend/internal/httpapi"
 	"github.com/ghislain95/hippo/backend/internal/imagecopy"
@@ -57,6 +62,70 @@ type fixture struct {
 	clock     *testClock     // the store's clock
 	userID    string         // owner of testToken
 	otherID   string         // owner of otherToken
+	// exportHook is the export's AfterPage, which a scenario sets to pause an export after a
+	// page; exportFiles counts the image files the exports open.
+	exportHook  *pageHook
+	exportFiles *countingFiles
+}
+
+// serverSetup changes the server of a fixture: the export's deadlines and the server's own
+// timeouts and socket buffers, for the transfer scenarios of markdown-export. The zero value is
+// the server of every other test.
+type serverSetup struct {
+	exportIdle, exportMax time.Duration // zero means the defaults of httpapi
+	// timeouts, when set, are the server's ReadTimeout and WriteTimeout (60 s in cmd/hippo).
+	timeouts time.Duration
+	// smallBuffers gives each accepted connection a small send buffer, so that a client that
+	// stops reading blocks the server's writes after a few kilobytes.
+	smallBuffers bool
+}
+
+// smallSocketBuffer is the send buffer of a connection under serverSetup.smallBuffers.
+const smallSocketBuffer = 8 << 10
+
+// pageHook is the AfterPage of a fixture's export service, settable once the fixture exists.
+type pageHook struct {
+	mu sync.Mutex
+	fn func(itemIDs []string)
+}
+
+func (h *pageHook) set(fn func(itemIDs []string)) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.fn = fn
+}
+
+func (h *pageHook) call(itemIDs []string) {
+	h.mu.Lock()
+	fn := h.fn
+	h.mu.Unlock()
+	if fn != nil {
+		fn(itemIDs)
+	}
+}
+
+// countingFiles opens the image files of the assets directory for the export, and counts them.
+type countingFiles struct {
+	dir   *assetfs.Dir
+	opens atomic.Int64
+}
+
+func (c *countingFiles) Open(rel string) (*os.File, error) {
+	c.opens.Add(1)
+	return c.dir.Open(rel)
+}
+
+// smallBufferListener gives each accepted TCP connection a small send buffer.
+type smallBufferListener struct{ net.Listener }
+
+func (l smallBufferListener) Accept() (net.Conn, error) {
+	conn, err := l.Listener.Accept()
+	if tcp, ok := conn.(*net.TCPConn); ok && err == nil {
+		if err := tcp.SetWriteBuffer(smallSocketBuffer); err != nil {
+			return nil, errors.Join(err, conn.Close())
+		}
+	}
+	return conn, err
 }
 
 // newFixture starts the real handler on a real SQLite database (docs/dev/testing.md), with two
@@ -90,6 +159,12 @@ func newAnalysisFixture(t *testing.T, configure ...func(*analysis.PassConfig)) f
 // newFixtureWith is newFixtureAt; a non-nil configure wires the analysis pass.
 func newFixtureWith(t *testing.T, dbPath string, configure func(*analysis.PassConfig)) fixture {
 	t.Helper()
+	return newFixtureSetup(t, dbPath, configure, serverSetup{})
+}
+
+// newFixtureSetup is newFixtureWith on a server changed by setup.
+func newFixtureSetup(t *testing.T, dbPath string, configure func(*analysis.PassConfig), setup serverSetup) fixture {
+	t.Helper()
 	clock := &testClock{now: time.Date(2026, 10, 27, 10, 0, 0, 0, time.UTC)}
 	var st *store.Store
 	if dbPath == "" {
@@ -106,7 +181,7 @@ func newFixtureWith(t *testing.T, dbPath string, configure func(*analysis.PassCo
 	if err != nil {
 		t.Fatalf("CreateUser: %v", err)
 	}
-	return serveWith(t, st, dbPath, clock, userID, otherID, configure)
+	return serveSetup(t, st, dbPath, clock, userID, otherID, configure, setup)
 }
 
 // serve starts the real handler on st, the store of the database at dbPath, for the two users
@@ -119,6 +194,15 @@ func serve(t *testing.T, st *store.Store, dbPath string, clock *testClock, userI
 // serveWith is serve; a non-nil configure wires the analysis pass (newPass).
 func serveWith(t *testing.T, st *store.Store, dbPath string, clock *testClock, userID, otherID string,
 	configure func(*analysis.PassConfig),
+) fixture {
+	t.Helper()
+	return serveSetup(t, st, dbPath, clock, userID, otherID, configure, serverSetup{})
+}
+
+// serveSetup is serveWith on a server changed by setup. The export reads pages of 2 items, so
+// that a few items make several pages.
+func serveSetup(t *testing.T, st *store.Store, dbPath string, clock *testClock, userID, otherID string,
+	configure func(*analysis.PassConfig), setup serverSetup,
 ) fixture {
 	t.Helper()
 	paris, err := capture.LoadParis()
@@ -148,6 +232,7 @@ func serveWith(t *testing.T, st *store.Store, dbPath string, clock *testClock, u
 		})
 		analyses = pass
 	}
+	hook, files := &pageHook{}, &countingFiles{dir: assets}
 	handler := httpapi.NewServer(httpapi.Options{
 		Analyses:   analyses,
 		Store:      st,
@@ -159,15 +244,30 @@ func serveWith(t *testing.T, st *store.Store, dbPath string, clock *testClock, u
 		Reviews:    review.NewService(st),
 		Categories: classification.NewService(st, logger),
 		Stats:      stats.NewService(st, stats.Config{Now: clock.Now, Location: paris, BudgetUSD: budget}),
-		AssetFiles: assets,
-		Logger:     logger,
-		Version:    "test",
+		Export: export.NewService(st, files, export.Config{
+			Now: clock.Now, Location: paris, PageSize: 2, Logger: logger, AfterPage: hook.call,
+		}),
+		ExportIdleTimeout: setup.exportIdle,
+		ExportMaxDuration: setup.exportMax,
+		AssetFiles:        assets,
+		Logger:            logger,
+		Version:           "test",
 	})
-	server := httptest.NewServer(handler)
+	server := httptest.NewUnstartedServer(handler)
+	if setup.timeouts > 0 {
+		server.Config.ReadTimeout, server.Config.WriteTimeout = setup.timeouts, setup.timeouts
+		// As cmd/hippo: the headers have their own bound, so that a loaded machine reading them
+		// slowly does not drop the connection before the export starts.
+		server.Config.ReadHeaderTimeout = 10 * time.Second
+	}
+	if setup.smallBuffers {
+		server.Listener = smallBufferListener{server.Listener}
+	}
+	server.Start()
 	t.Cleanup(server.Close)
 	return fixture{
 		server: server, pass: pass, ai: ai, store: st, dbPath: dbPath, assetsDir: assetsDir, logs: logs, logLevel: logLevel, clock: clock,
-		userID: userID, otherID: otherID,
+		userID: userID, otherID: otherID, exportHook: hook, exportFiles: files,
 	}
 }
 
@@ -390,25 +490,14 @@ func TestAPIConventions(t *testing.T) {
 			}
 		})
 
-		t.Run("A business error uses its catalogue type", func(t *testing.T) {
-			f := newFixture(t)
-			problem := assertProblem(t, f.get(t, "/api/export", testToken), http.StatusNotImplemented)
-			if problem.Type != notImplementedType {
-				t.Errorf("type = %q, want %s", problem.Type, notImplementedType)
-			}
-		})
+		// "A business error uses its catalogue type": TestNotImplementedOperation
+		// (notimplemented_internal_test.go), since markdown-export implemented the last operation.
 	})
 
-	t.Run("Declared but not implemented routes answer 501", func(t *testing.T) {
-		t.Run("Declared route not implemented yet", func(t *testing.T) {
-			f := newFixture(t)
-			problem := assertProblem(t, f.get(t, "/api/export", testToken), http.StatusNotImplemented)
-			if problem.Type != notImplementedType {
-				t.Errorf("type = %q, want %s", problem.Type, notImplementedType)
-			}
-		})
-		// "Every declared operation answers 501 until implemented": TestEveryOperationAnswers501.
-	})
+	// "Declared but not implemented routes answer 501": every operation of the contract is
+	// implemented since markdown-export (E4-10), so "Declared route not implemented yet" runs on
+	// an operation stubbed by the test, in TestNotImplementedOperation; "Every declared operation
+	// answers 501 until implemented": TestEveryOperationAnswers501.
 
 	t.Run("Unknown routes answer 404", func(t *testing.T) {
 		t.Run("Unknown path outside the API", func(t *testing.T) {
@@ -555,11 +644,5 @@ func TestRequestLogs(t *testing.T) {
 		}
 	})
 
-	t.Run("logs a not implemented route below the error level", func(t *testing.T) {
-		f := newFixture(t)
-		f.get(t, "/api/export", testToken)
-		if strings.Contains(f.logs.String(), `"level":"ERROR"`) {
-			t.Errorf("a 501 was logged at ERROR:\n%s", f.logs.String())
-		}
-	})
+	// "logs a not implemented route below the error level": TestNotImplementedOperation.
 }

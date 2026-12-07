@@ -347,6 +347,8 @@ ADR-0018, ADR-0035
 
 ### E4-10 — Export Markdown · S
 
+✅ Terminé le 7 décembre 2026 par le change `markdown-export` ([archive](../openspec/changes/archive/2026-12-07-markdown-export/proposal.md)), contrat 0.8.0. RG-91 et RG-92 précisées avec Ghislain : tous les éléments, privés compris ; l'élément sans fiche ; le dossier « À trier » ; les images HEIC en lien ; l'appli prévient que l'archive contient les éléments privés et dit où elle est enregistrée. L'archive est écrite en flux et la connexion est coupée sur une erreur après le premier octet. QA groupée : ouvrir une vraie archive dans Fichiers et dans Obsidian.
+
 RG-91 · ADR-0007
 - `GET /api/export` renvoie une archive zip : un fichier `.md` par élément dans un dossier par catégorie, avec front matter, fiche, annotations, et les images.
 - Le générateur couvre les 8 templates ; tests sur une fiche d'exemple par type.
@@ -417,6 +419,7 @@ RG-40 à RG-45, RG-75 à RG-78 · ADR-0011
 - Mentions visibles : contenu partiel, contenu tronqué ; un élément en échec « fiche trop longue » affiche sa raison et le bouton Relancer.
 - Actions : ouvrir l'original, épingler, annoter, modifier type, catégorie et tags, réanalyser, supprimer.
 - Tests de rendu sur une fiche d'exemple par template.
+- Hérité d'E4-10 (change `markdown-export`, 7 décembre 2026) : les libellés des sections de chaque template sont ceux du tableau « Libellés et rendu » de l'[export](spec-v1.md#export-markdown) ; ceux de `tech_article`, `tutorial` et `generic` viennent des maquettes de la fiche validées par Ghislain le 7 décembre 2026.
 - Hérité d'E5-06 (change `review`, 7 décembre 2026) : les feuilles de correction (type, catégorie, tags) serviront aussi à la revue, par « Corriger… » sur un élément de l'écran Revue (feuille « Corriger », décidé par Ghislain le 7 décembre 2026).
 
 ### E5-05 — Capture dans l'appli · M
@@ -451,6 +454,11 @@ RG-70 à RG-73
 - Le change `library` (E5-03) pose un Réglages minimal : état du serveur, dernière synchronisation, nombre d'éléments, version, « Synchroniser maintenant » (décidé avec Ghislain le 3 décembre 2026). Cette story apporte le reste.
 - Thème, taille du texte, état du serveur, file d'attente, coût du mois et alerte de budget, échecs avec bouton Relancer, export Markdown.
 - Thème forcé clair ou sombre, en plus de l'automatique (venu d'E5-01 le 13 novembre 2026).
+- Hérité d'E4-10 (change `markdown-export`, 7 décembre 2026 ; [spec](spec-v1.md#export-markdown)) :
+  - **Avertissement avant l'export** (RG-92) : l'archive contient les éléments privés ; dire où elle sera enregistrée, iCloud compris (l'archive peut y finir).
+  - **Téléchargement natif**, dans un fichier, avec le token en `Authorization: Bearer`, jamais par le client JSON généré (openapi-fetch) : le corps peut peser des centaines de Mo et n'a pas sa place en mémoire JavaScript ; ce que ferait openapi-fetch d'un tel corps n'est pas vérifié.
+  - **Succès seulement si l'archive s'ouvre** : une erreur de transfert est un export échoué ; et comme la transmission de l'interruption par `tailscale serve` n'est pas vérifiée, l'appli vérifie que le zip enregistré s'ouvre avant d'annoncer un succès.
+  - Progression indéterminée : la taille n'est pas connue d'avance (pas de `Content-Length`). L'export peut durer plusieurs minutes ; le serveur l'interrompt après 2 min sans octet accepté par le client.
 
 ### E5-09 — Hors ligne · M
 

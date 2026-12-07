@@ -1,10 +1,12 @@
 package httpapi
 
 import (
+	"bytes"
 	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/ghislain95/hippo/backend/internal/auth"
@@ -54,6 +56,33 @@ func TestRequireAuth(t *testing.T) {
 
 func TestRecoverPanics(t *testing.T) {
 	t.Parallel()
+	t.Run("lets the abort of a streamed response through, untouched", func(t *testing.T) {
+		var logs bytes.Buffer
+		handler := recoverPanics(slog.New(slog.NewJSONHandler(&logs, nil)), http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			w.WriteHeader(http.StatusOK)
+			_, _ = io.WriteString(w, "the start of a stream")
+			http.NewResponseController(w).Flush() //nolint:errcheck // a failed flush shows in the body read below
+			panic(http.ErrAbortHandler)
+		}))
+		server := httptest.NewServer(handler)
+		t.Cleanup(server.Close)
+		resp, err := server.Client().Get(server.URL)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = resp.Body.Close() }()
+		body, err := io.ReadAll(resp.Body)
+		if err == nil {
+			t.Errorf("the body %q ended cleanly, want the connection aborted", body)
+		}
+		if resp.StatusCode != http.StatusOK || strings.Contains(string(body), "problem") || string(body) != "the start of a stream" {
+			t.Errorf("answer %d %q, want 200 and the stream's start only, no problem", resp.StatusCode, body)
+		}
+		if logs.Len() != 0 {
+			t.Errorf("logged %s, want nothing", logs.String())
+		}
+	})
+
 	t.Run("turns a panic into a 500 problem", func(t *testing.T) {
 		handler := recoverPanics(slog.New(slog.NewJSONHandler(io.Discard, nil)), http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
 			panic("boom")

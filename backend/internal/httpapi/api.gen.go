@@ -3245,8 +3245,14 @@ type ExportArchiveResponseObject interface {
 	VisitExportArchiveResponse(w http.ResponseWriter) error
 }
 
+type ExportArchive200ResponseHeaders struct {
+	CacheControl       *string
+	ContentDisposition *string
+}
+
 type ExportArchive200ApplicationzipResponse struct {
 	Body          io.Reader
+	Headers       ExportArchive200ResponseHeaders
 	ContentLength int64
 }
 
@@ -3255,6 +3261,12 @@ func (response ExportArchive200ApplicationzipResponse) VisitExportArchiveRespons
 	w.Header().Set("Content-Type", "application/zip")
 	if response.ContentLength != 0 {
 		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	if response.Headers.CacheControl != nil {
+		w.Header().Set("Cache-Control", fmt.Sprint(*response.Headers.CacheControl))
+	}
+	if response.Headers.ContentDisposition != nil {
+		w.Header().Set("Content-Disposition", fmt.Sprint(*response.Headers.ContentDisposition))
 	}
 	w.WriteHeader(200)
 
@@ -3277,6 +3289,22 @@ func (response ExportArchive401ApplicationProblemPlusJSONResponse) VisitExportAr
 	}
 	w.Header().Set("Content-Type", "application/problem+json")
 	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportArchive500ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response ExportArchive500ApplicationProblemPlusJSONResponse) VisitExportArchiveResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(500)
 	_, err := buf.WriteTo(w)
 	return err
 }
