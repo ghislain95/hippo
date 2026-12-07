@@ -64,6 +64,7 @@ func wantDate(t *testing.T, what string, got, want time.Time) {
 }
 
 func TestAnalysisDatesStrictlyIncrease(t *testing.T) {
+	t.Parallel()
 	t.Run("An analysis is dated by the server's clock", func(t *testing.T) {
 		e := newImmediateEnv(t)
 		e.clock.Set(clockAt(2, 0, 0, 0))

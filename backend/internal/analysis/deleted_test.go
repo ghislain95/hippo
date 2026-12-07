@@ -35,6 +35,7 @@ func (e *env) wantGone(t *testing.T, userID, id string) {
 // openspec/changes/edit-and-delete/specs/item-analysis/spec.md (design D7): one subtest per
 // scenario, named after it.
 func TestPassDeletedItems(t *testing.T) {
+	t.Parallel()
 	t.Run("An item deleted after submission and before the send is left out of the send", func(t *testing.T) {
 		e := newPassEnv(t)
 		userID := e.user(t, "owner")

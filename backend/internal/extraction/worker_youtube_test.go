@@ -120,6 +120,8 @@ func assertLasted(t *testing.T, name string, lasted <-chan time.Duration, timeou
 	}
 }
 
+// TestYouTubeExtractionWorker is not parallel: its scenarios time the page and oEmbed within
+// fractions of a 900 ms limit, which a loaded process misses.
 func TestYouTubeExtractionWorker(t *testing.T) {
 	// Requirement: A YouTube video is read with its metadata.
 

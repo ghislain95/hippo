@@ -72,6 +72,7 @@ func withoutImage(t *testing.T, r request) {
 }
 
 func TestImageCopy(t *testing.T) {
+	t.Parallel()
 	t.Run("A large photo is scaled down", func(t *testing.T) {
 		e := newEnv(t)
 		r, _, _ := onlyImage(t, e, imagetest.QuadrantJPEG(4000, 3000), "image/jpeg")
@@ -220,6 +221,7 @@ func TestImageCopy(t *testing.T) {
 }
 
 func TestPrivateItem(t *testing.T) {
+	t.Parallel()
 	t.Run("A private item reaching the request building stops the batch", func(t *testing.T) {
 		e := newEnv(t)
 		userID := e.user(t, "owner")
@@ -256,6 +258,7 @@ func TestPrivateItem(t *testing.T) {
 }
 
 func TestPrivateLinkIsRefusedBeforeAnyRead(t *testing.T) {
+	t.Parallel()
 	t.Run("a private link is refused before its content is read", func(t *testing.T) {
 		e := newEnv(t)
 		userID := e.user(t, "owner")

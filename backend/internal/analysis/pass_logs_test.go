@@ -19,6 +19,7 @@ import (
 )
 
 func TestPassLogs(t *testing.T) {
+	t.Parallel()
 	t.Run("Logs carry no content", func(t *testing.T) {
 		const apiKey = "sk-ant-test-LOGKEY-5e8d1c"
 		secrets := []string{apiKey}

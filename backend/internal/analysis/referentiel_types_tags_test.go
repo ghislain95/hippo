@@ -14,6 +14,7 @@ import (
 // of the types and tags » of openspec/changes/manage-types-and-tags/specs/classification: the
 // changes are the store's, as a user writes them.
 func TestReferentielFollowsTypesAndTags(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 
 	t.Run("A renamed, accepted and merged type reach the référentiel", func(t *testing.T) {

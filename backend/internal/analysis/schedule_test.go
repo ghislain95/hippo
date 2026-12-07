@@ -117,6 +117,8 @@ func wantInstants(t *testing.T, what string, got []time.Time, want ...time.Time)
 	}
 }
 
+// TestPassSchedule is not parallel: it sets time.Local, a setting of the whole process
+// (newScheduledEnv).
 func TestPassSchedule(t *testing.T) {
 	t.Run("The pass runs at the scheduled Paris time", func(t *testing.T) {
 		e := newScheduledEnv(t, time.Date(2027, 1, 9, 23, 0, 0, 0, time.UTC)) // midnight in Paris

@@ -40,6 +40,7 @@ func (e *resultsEnv) requeue(t *testing.T, id string) {
 }
 
 func TestReanalysis(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 
 	t.Run("A reanalysis resets the reading position", func(t *testing.T) {

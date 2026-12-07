@@ -58,6 +58,7 @@ func (r request) text(t *testing.T) string {
 }
 
 func TestRequest(t *testing.T) {
+	t.Parallel()
 	full := store.Extraction{Mode: "full", Title: ptr("Un titre de page"), SiteName: ptr("Example Blog"), ContentText: ptr("Le contenu")}
 
 	t.Run("A request carries the tool, the system and the item", func(t *testing.T) {
@@ -161,6 +162,7 @@ func TestRequest(t *testing.T) {
 }
 
 func TestItemMessage(t *testing.T) {
+	t.Parallel()
 	t.Run("A fully extracted link", func(t *testing.T) {
 		e := newEnv(t)
 		userID := e.user(t, "owner")
@@ -269,6 +271,7 @@ func TestItemMessage(t *testing.T) {
 }
 
 func TestBody(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 
 	t.Run("the body holds only the requests of the ids asked, in their order", func(t *testing.T) {
@@ -470,6 +473,7 @@ func TestBody(t *testing.T) {
 }
 
 func TestItemMessageEncoding(t *testing.T) {
+	t.Parallel()
 	t.Run("credentials are cut and the rest of the URL is sent byte for byte", func(t *testing.T) {
 		cases := map[string]string{
 			"https://user:secret@example.com/a%2Fb?q=%7e&r=1#":     "https://example.com/a%2Fb?q=%7e&r=1#",

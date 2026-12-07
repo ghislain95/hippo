@@ -19,6 +19,7 @@ import (
 )
 
 func TestFetchPDF(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	setup := func(t *testing.T, timeout time.Duration) (*web, *extraction.TempDir, func(context.Context, string) (extraction.Response, error)) {
 		w := newWeb(t)
@@ -96,7 +97,7 @@ func TestFetchPDF(t *testing.T) {
 					rw.Header().Set("Content-Length", strconv.Itoa(extraction.MaxPDFSize+1))
 				case "gzip":
 					rw.Header().Set("Content-Encoding", "gzip")
-					gz := gzip.NewWriter(rw)
+					gz := fastGzip(rw)
 					defer func() { _ = gz.Close() }()
 					out = gz
 				}
@@ -214,6 +215,7 @@ type writerFunc func([]byte) (int, error)
 func (f writerFunc) Write(p []byte) (int, error) { return f(p) }
 
 func TestFetchModes(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	setup := func(t *testing.T) (*web, *extraction.TempDir, string, func(context.Context, string, extraction.FetchRequest) (extraction.Response, error)) {
 		w := newWeb(t)
@@ -300,6 +302,9 @@ func TestFetchModes(t *testing.T) {
 // the call the transport sends close_notify, then closes the connection; a server that ends its
 // body on seeing close_notify (here, a handler that returns when its request is cancelled) gets
 // the end of its chunked body in before the close, and the read ends on io.EOF.
+//
+// It is not parallel: the race it provokes needs the call to end within its 200 ms, which a
+// loaded process misses.
 func TestFetchBodyEndedAfterDeadline(t *testing.T) {
 	ctx := context.Background()
 	pdf := articlePDF()

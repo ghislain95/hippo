@@ -86,6 +86,7 @@ func (e *resultsEnv) wantNoTag(t *testing.T, name string) {
 }
 
 func TestFormerTagNames(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 
 	// Requirement « An answer of the AI follows the former name of a tag ».
