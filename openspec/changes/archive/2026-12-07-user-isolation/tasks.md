@@ -14,4 +14,4 @@
 
 - [x] 3.1 `make check` green
 - [x] 3.2 `code-reviewer` on the uncommitted diff, then `/opsx:verify`
-- [ ] 3.3 /dod-check passes (make check green, definition of done in docs/dev/workflow.md)
+- [x] 3.3 /dod-check passes (make check green, definition of done in docs/dev/workflow.md)

@@ -364,6 +364,8 @@ RG-82
 
 ### E4-12 — Isolation des utilisateurs · M
 
+✅ Terminé le 7 décembre 2026 par le change `user-isolation` ([archive](../openspec/changes/archive/2026-12-07-user-isolation/proposal.md)). Un balayage de toutes les opérations du contrat, dans les deux sens, avec deux utilisateurs marqués : aucune réponse ne révèle les données de l'autre, aucune écriture ne les change, et une nouvelle opération sans son entrée fait échouer le test. Aucune faille trouvée ; six mutations du code de production le prouvent non aveugle.
+
 RG-90 · ADR-0022
 - Test d'intégration : avec deux utilisateurs, aucune route ne permet à l'un de lire ou modifier les données de l'autre.
 
