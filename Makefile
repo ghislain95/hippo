@@ -111,7 +111,8 @@ lint-backend: ## Lint the Go code (golangci-lint, depguard architecture rules)
 
 # The default limit of go test (10 minutes per package) catches a hung test: since the tests
 # open a copy of a migrated database and those of internal/httpapi run in parallel
-# (docs/dev/testing.md), no package comes near it under -race on a CI runner.
+# (docs/dev/testing.md), the longest package under -race on a CI runner takes under 5 minutes
+# (internal/analysis, 275 s on 2026-12-07).
 .PHONY: test-backend
 test-backend: ## Run the Go tests (unit and integration on a real SQLite), with the race detector
 	cd backend && go test -race -cover ./...

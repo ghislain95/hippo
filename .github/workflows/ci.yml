@@ -120,8 +120,8 @@ jobs:
     if: needs.changes.outputs.backend == 'true'
     runs-on: ubuntu-latest
     # Lint, the tests under -race (make test-backend, the default limit of go test per
-    # package), then the build.
-    timeout-minutes: 15
+    # package), then the build: about 11 minutes on 2026-12-07, the tests 8 of them.
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
