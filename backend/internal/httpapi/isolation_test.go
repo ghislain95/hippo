@@ -16,7 +16,7 @@ import (
 // The isolation of the users (RG-90) across the three read routes of read-api (design D7, D12,
 // D13, D16), GET /api/items, GET /api/items/{item_id} and GET /api/sync, across GET /api/review
 // (morning-review), GET /api/categories (manage-categories) and GET /api/export (markdown-export).
-// The sweep over every route of the API stays E4-12.
+// The sweep of every operation of the contract is isolation_sweep_test.go (E4-12).
 
 // reader is a user of the isolation tests and what they own.
 type reader struct {
