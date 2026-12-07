@@ -1,0 +1,52 @@
+// The native dialogs of the gestures (explore design D9): React Native's alerts and prompts, wrapped
+// as promises. No decision here: texts come from confirmations.ts, problems.ts, renamePrompt.ts.
+import { Alert } from 'react-native';
+
+import type { Confirmation } from './confirmations';
+import type { AlertText } from './problems';
+import type { RenamePrompt } from './renamePrompt';
+
+/** Says something, with « OK ». */
+export function tell({ title, message }: AlertText): void {
+  Alert.alert(title, message);
+}
+
+/** Asks before a merge or a deletion; true once the destructive verb is pressed. */
+export function confirm({ title, message, verb }: Confirmation): Promise<boolean> {
+  return new Promise((resolve) => {
+    Alert.alert(title, message, [
+      { text: 'Annuler', style: 'cancel', onPress: () => resolve(false) },
+      { text: verb, style: 'destructive', onPress: () => resolve(true) },
+    ]);
+  });
+}
+
+/** Asks for a name; null when cancelled. iOS only, as the app (ADR-0012). */
+export function askName({ title, message, defaultValue }: RenamePrompt): Promise<string | null> {
+  return new Promise((resolve) => {
+    Alert.prompt(
+      title,
+      message,
+      [
+        { text: 'Annuler', style: 'cancel', onPress: () => resolve(null) },
+        { text: 'Renommer', onPress: (typed?: string) => resolve(typed ?? '') },
+      ],
+      'plain-text',
+      defaultValue,
+    );
+  });
+}
+
+/** H5: a merge without answer may have happened; true to send the very same request again. */
+export function askRetryMerge(): Promise<boolean> {
+  return new Promise((resolve) => {
+    Alert.alert(
+      'Serveur injoignable',
+      'La fusion a peut-être eu lieu. Réessayer la renvoie sans risque.',
+      [
+        { text: 'Annuler', style: 'cancel', onPress: () => resolve(false) },
+        { text: 'Réessayer', onPress: () => resolve(true) },
+      ],
+    );
+  });
+}

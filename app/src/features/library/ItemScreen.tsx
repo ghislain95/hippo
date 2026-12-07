@@ -5,11 +5,11 @@ import { CopyGate } from '@/features/offline/CopyGate';
 import { getEntry, type ItemEntry } from '@/features/offline/queries';
 import { useCopyGate } from '@/features/offline/useCopyGate';
 import { useCopyQuery } from '@/features/offline/useCopyQuery';
+import { CategoryDot } from '@/ui/CategoryDot';
 import { Screen } from '@/ui/Screen';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
 
-import { CategoryDot } from './CategoryDot';
 import { categoryPath, metaParts } from './itemText';
 import { OpenOriginal } from './OpenOriginal';
 

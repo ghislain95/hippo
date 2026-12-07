@@ -1,0 +1,118 @@
+import { useRouter } from 'expo-router';
+
+import type { components } from '@/api/schema.gen';
+import type { CategoryNode } from '@/features/offline/queries';
+
+import { deleteConfirmation } from './confirmations';
+import { askName, confirm, tell } from './dialogs';
+import { categoryActions, tagActions, typeActions, type MenuEntry } from './menus';
+import { alertOf, type Subject, type WriteOutcome } from './problems';
+import { renameDecision, renamePrompt, type RenameSubject } from './renamePrompt';
+import { useClassificationWrites } from './useClassificationWrites';
+
+type Category = components['schemas']['Category'];
+type ContentType = components['schemas']['ContentType'];
+type Tag = components['schemas']['Tag'];
+
+/** A gesture of a row, with what it does (explore design D9). */
+export type RowAction = MenuEntry & { run: () => void };
+
+/** Says an outcome by an alert, when it is said by one (explore design D7). */
+export function reportOutcome(outcome: WriteOutcome<unknown>, subject: Subject): void {
+  const text = alertOf(outcome, subject);
+  if (text !== null) {
+    tell(text);
+  }
+}
+
+/**
+ * The management gestures with their UI, for Explorer and the review (explore design D9): each
+ * row's gestures in order, disabled while a write waits, and the creation of a category.
+ */
+export function useClassificationActions() {
+  const router = useRouter();
+  const writes = useClassificationWrites();
+  const { pending } = writes;
+
+  const bind = (
+    entries: MenuEntry[],
+    run: Partial<Record<MenuEntry['key'], () => Promise<void> | void>>,
+  ): RowAction[] =>
+    entries.map((entry) => ({
+      ...entry,
+      run: () => {
+        void run[entry.key]?.();
+      },
+    }));
+
+  const newCategory = (parentId?: number) =>
+    router.navigate(
+      parentId === undefined
+        ? '/category/new'
+        : { pathname: '/category/new', params: { parent: String(parentId) } },
+    );
+
+  const mergeSheet = (kind: 'category' | 'type' | 'tag', id: string) =>
+    router.navigate({ pathname: '/merge/[kind]/[id]', params: { kind, id } });
+
+  /** Prompts for a name, then sends it when it is one to send. */
+  const rename = async (
+    subject: RenameSubject,
+    send: (name: string) => Promise<WriteOutcome<unknown>>,
+  ) => {
+    const typed = await askName(renamePrompt(subject));
+    if (typed === null) {
+      return;
+    }
+    const decision = renameDecision(typed, subject);
+    if (decision.kind === 'tooLong') {
+      tell({ title: decision.message });
+    } else if (decision.kind === 'send') {
+      reportOutcome(await send(decision.name), subject.kind);
+    }
+  };
+
+  return {
+    pending,
+    newCategory,
+    categoryActions: (category: Category, tree: CategoryNode[]): RowAction[] =>
+      bind(categoryActions(category, tree, pending), {
+        // At once, without confirmation: accepting is reversible (E2).
+        accept: async () =>
+          reportOutcome(
+            await writes.updateCategory({ id: category.id, body: { status: 'active' } }),
+            'category',
+          ),
+        edit: () =>
+          router.navigate({ pathname: '/category/[id]', params: { id: String(category.id) } }),
+        newSubcategory: () => newCategory(category.id),
+        merge: () => mergeSheet('category', String(category.id)),
+        delete: async () => {
+          if (await confirm(deleteConfirmation(category.name))) {
+            reportOutcome(await writes.deleteCategory(category.id), 'category');
+          }
+        },
+      }),
+    typeActions: (type: ContentType, types: ContentType[]): RowAction[] =>
+      bind(typeActions(type, types, pending), {
+        accept: async () =>
+          reportOutcome(
+            await writes.updateContentType({ key: type.key, body: { status: 'active' } }),
+            'type',
+          ),
+        rename: () =>
+          rename({ kind: 'type', name: type.name, proposed: type.status === 'proposed' }, (name) =>
+            writes.updateContentType({ key: type.key, body: { name } }),
+          ),
+        merge: () => mergeSheet('type', type.key),
+      }),
+    tagActions: (tag: Tag, tags: Tag[]): RowAction[] =>
+      bind(tagActions(tag, tags, pending), {
+        rename: () =>
+          rename({ kind: 'tag', name: tag.name }, (name) =>
+            writes.renameTag({ id: tag.id, body: { name } }),
+          ),
+        merge: () => mergeSheet('tag', String(tag.id)),
+      }),
+  };
+}

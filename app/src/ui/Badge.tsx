@@ -1,9 +1,9 @@
 import { StyleSheet, View } from 'react-native';
 
-import { Icon, type IconName } from '@/ui/Icon';
-import { ThemedText } from '@/ui/ThemedText';
-import type { ColorName } from '@/ui/theme/theme';
-import { useTheme } from '@/ui/theme/useTheme';
+import { Icon, type IconName } from './Icon';
+import { ThemedText } from './ThemedText';
+import type { ColorName } from './theme/theme';
+import { useTheme } from './theme/useTheme';
 
 type Props = {
   label: string;

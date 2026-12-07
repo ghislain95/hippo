@@ -1,7 +1,7 @@
 import { StyleSheet, View } from 'react-native';
 
-import { categoryColour } from '@/ui/colour';
-import { useTheme } from '@/ui/theme/useTheme';
+import { categoryColour } from './colour';
+import { useTheme } from './theme/useTheme';
 
 type Props = {
   colour: string;

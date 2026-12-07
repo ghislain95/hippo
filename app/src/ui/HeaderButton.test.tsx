@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { Dimensions, View } from 'react-native';
 
 import { HeaderButton } from './HeaderButton';
@@ -45,5 +45,26 @@ describe('A button of a native header, which does not grow with the text size', 
     expect(screen.getByRole('button', { name: 'Effacer' })).toHaveStyle({
       maxHeight: tokens.sizes.target,
     });
+  });
+});
+
+describe('A button of a native header, disabled or back', () => {
+  test('a disabled button says so, is muted and does nothing', async () => {
+    const onPress = jest.fn();
+    await render(<HeaderButton label="Créer" bold disabled onPress={onPress} />);
+
+    const button = screen.getByRole('button', { name: 'Créer' });
+    expect(button).toBeDisabled();
+    expect(screen.getByText('Créer')).toHaveStyle({ color: tokens.colors.light.textMuted });
+    await fireEvent.press(button);
+    expect(onPress).not.toHaveBeenCalled();
+  });
+
+  test('a back button draws its chevron beside its text, named by its text', async () => {
+    await render(<HeaderButton label="Modifier" back onPress={() => undefined} />);
+
+    expect(screen.getByRole('button', { name: 'Modifier' })).toBeVisible();
+    expect(screen.getByText('Modifier')).toBeVisible();
+    expect(symbolSizes()).toEqual([tokens.textSizes.body]);
   });
 });

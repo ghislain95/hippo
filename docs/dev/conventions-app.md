@@ -12,8 +12,8 @@ app/
 │   │   ├── schema.gen.ts   types générés depuis api/openapi.yaml (jamais édité)
 │   │   └── client.ts       client openapi-fetch : seul point d'accès HTTP
 │   ├── config.ts           configuration injectée au build (URL du serveur, token)
-│   ├── features/<feature>/ hooks, composants et tests d'une fonctionnalité (today, library, settings, health, offline ; plus tard fiche, capture, review…)
-│   ├── testing/            aides de test partagées entre fonctionnalités (captureConsole.ts, renderApp.tsx), jamais importées par l'appli
+│   ├── features/<feature>/ hooks, composants et tests d'une fonctionnalité (today, library, explore, classification, settings, health, offline ; plus tard fiche, capture, review…)
+│   ├── testing/            aides de test partagées entre fonctionnalités (captureConsole.ts, renderApp.tsx, fakeWrites.ts), jamais importées par l'appli
 │   ├── templates/          un template par type de fiche + le template generic
 │   └── ui/                 composants transverses (ThemedText, Screen, Icon), dates, couleurs, useNow, et thème (theme/tokens.json)
 ├── plugins/                plugins de configuration Expo locaux (with-share-config.js)
@@ -29,23 +29,25 @@ app/
 
 ### Routes et navigation
 
-Change `library` (3 décembre 2026). Les écrans et leur contenu : [spec, « Application mobile »](../spec-v1.md#application-mobile).
+Change `library` (3 décembre 2026), troisième onglet par le change `explore` (7 décembre 2026). Les écrans et leur contenu : [spec, « Application mobile »](../spec-v1.md#application-mobile).
 
 | Fichier de `src/app/` | Rôle |
 | --- | --- |
-| `_layout.tsx` | fournisseurs et Stack racine (`anchor` sur `(tabs)`) : onglets, `settings` et `filter/[kind]` en `formSheet` |
-| `(tabs)/_layout.tsx` | onglets natifs (`expo-router/native-tabs`) : `(today)`, `(library)` |
-| `(tabs)/(today,library)/_layout.tsx` | le Stack de chaque onglet : grand titre, bouton « Réglages » en `headerRight` |
-| `(tabs)/(today)/index.tsx`, `(tabs)/(library)/library.tsx` | Aujourd'hui, Bibliothèque |
+| `_layout.tsx` | fournisseurs et Stack racine (`anchor` sur `(tabs)`) : onglets ; `settings`, `filter/[kind]`, `category/new`, `category/[id]` et `merge/[kind]/[id]` en `formSheet` |
+| `(tabs)/_layout.tsx` | onglets natifs (`expo-router/native-tabs`) : `(today)`, `(library)`, `(explore)` |
+| `(tabs)/(today,library)/_layout.tsx`, `(tabs)/(explore)/_layout.tsx` | le Stack de chaque onglet (`TabStack`) : grand titre, bouton « Réglages » en `headerRight` |
+| `(tabs)/(today)/index.tsx`, `(tabs)/(library)/library.tsx`, `(tabs)/(explore)/explore.tsx` | Aujourd'hui, Bibliothèque, Explorer ; Explorer n'a pas d'élément à lui : une ligne ouvre la Bibliothèque |
 | `(tabs)/(today,library)/item/[id].tsx` | un élément, dans l'onglet d'où il est ouvert |
+| `category/new.tsx`, `category/[id].tsx` | créer une catégorie (paramètre facultatif `parent` : « Nouvelle sous-catégorie »), la modifier (`features/classification/CategoryForm`) ; un identifiant invalide ramène à Explorer |
+| `merge/[kind]/[id].tsx` | choisir où fusionner une catégorie, un type ou un tag (`kind` : `category`, `type`, `tag` ; `id` : identifiant ou clé) ; tout autre lien ramène à Explorer (`features/classification/MergeTargetSheet`) |
 | `+not-found.tsx` | un lien inconnu : « Page introuvable. » (`features/navigation/NotFoundScreen`) |
 | `+native-intent.ts` | un lien d'élément ouvert à froid va dans Aujourd'hui (`features/navigation/initialPath`) |
 
-La pile commune aux onglets est `features/navigation/TabStack`. Les composants transverses des écrans (`Button`, `HeaderButton`, `Notice`, `StateMessage`, `Icon`) sont dans `src/ui/`.
+La pile commune aux onglets est `features/navigation/TabStack`. Les composants transverses des écrans (`Button`, `HeaderButton`, `Notice`, `StateMessage`, `Icon`, `Badge`, `CategoryDot`, `ChoiceRow`, `ContextMenu`) sont dans `src/ui/`.
 
-- Les deux onglets se montent au lancement. `useSegments()` ne sert pas dans un écran : il est global.
+- Les trois onglets se montent au lancement. `useSegments()` ne sert pas dans un écran : il est global.
 - **Filtres de la Bibliothèque** : ils vivent dans le contexte `LibraryFilters`, au-dessus des onglets, jamais dans les paramètres de route. Chaque choix garde son nom, pour que sa puce reste lisible et retirable quand sa cible disparaît.
-- **`openLibrary(filters)` est le seul chemin vers la Bibliothèque avec des filtres** (« Tout voir », plus tard Explorer). Il remplace tous les filtres, vide la recherche native, ramène l'onglet à sa liste puis y va. Ni `router.navigate('/library')` ni `dismissTo` ne suffisent : le premier empile une seconde Bibliothèque sur un élément ouvert, le second ne fait rien depuis un autre onglet.
+- **`openLibrary(filters)` est le seul chemin vers la Bibliothèque avec des filtres** (« Tout voir », une ligne d'Explorer). Il remplace tous les filtres, vide la recherche native, ramène l'onglet à sa liste puis y va. Ni `router.navigate('/library')` ni `dismissTo` ne suffisent : le premier empile une seconde Bibliothèque sur un élément ouvert, le second ne fait rien depuis un autre onglet.
 - **Retour en haut d'une liste** : `features/library/BackToTop`. Le haut est `-useHeaderHeight()`, pas 0, avec `scrollToOverflowEnabled` : `react-native` borne sinon le défilement à 0, sous la barre native.
 - **Le premier enfant d'un écran est sa vue qui défile** (`FlatList`, `ScrollView`), et le seul à la racine : `react-native-screens` n'attache le grand titre et les marges qu'à la première sous-vue. Ligne de synchro, puces et compteur sont le `ListHeaderComponent` (un élément, pas un composant en ligne) ; les états plein écran, le `ListEmptyComponent`. Avec `contentInsetAdjustmentBehavior="automatic"`.
 
@@ -55,6 +57,19 @@ La pile commune aux onglets est `features/navigation/TabStack`. Les composants t
 - État serveur : **TanStack Query** (clés de requête par ressource, invalidation après une mutation). Pas de copie des données serveur dans un état local, sauf la copie locale ci-dessous.
 - État d'interface local (filtre ouvert, saisie en cours) : `useState` ou contexte, au plus près de l'usage.
 - Les erreurs de l'API sont des problem+json : l'appli affiche `detail` et reconnaît les `type` métier (`urn:hippo:problem:<slug>`).
+
+### Écritures de gestion
+
+Les premières écritures de l'appli (change `explore`, 7 décembre 2026) : créer, modifier, accepter, fusionner, supprimer une catégorie ; renommer, accepter, fusionner un type ; renommer, fusionner un tag. Elles vivent dans `src/features/classification/`, réutilisé par la revue (E5-06).
+
+- **Mutations TanStack** sous la clé `['classification']`, une par route (`useClassificationWrites`), par le client généré.
+- **En ligne seulement, sans file** : `networkMode: 'always'` et `retry: 0`. Avec le mode par défaut (`online`), TanStack met une mutation **en pause** quand il croit l'appareil hors ligne : ce serait une file. Pas de `scope` non plus : il les sérialise, autre file. Sans réponse, le geste échoue et rien n'est gardé.
+- **Une écriture à la fois**, pour toute l'appli : un geste pendant qu'une autre attend ne part pas (`busy`, lu dans le cache des mutations au moment de l'appel). L'écran qui porte les gestes montre « Envoi au serveur… » (`WritePending`).
+- **Bornée** : 15 s (`WRITE_TIMEOUT_MS`), puis la requête est annulée.
+- **Une synchronisation après chaque tentative**, réussie, refusée ou sans réponse, non attendue : c'est elle qui montre le changement. L'appli n'écrit jamais la copie locale et ne garde pas la réponse comme état affiché ; le nom de tag retenu par le serveur arrive par la synchronisation.
+- **Issues** (`problems.ts`, pur) : `done`, `nameTaken` (`409 name-taken`), `gone` (`404`), `tokenRefused` (`401`), `noAnswer` (pas de réseau, `502`, `503`, `504`, borne atteinte), `refused` (tout autre statut, avec le `detail` du serveur tel quel), `busy`. Une issue garde un statut, un type de problème et le `detail`, jamais la requête.
+- **Aucun log** : aucun appel à `console` dans `features/classification/` ; la relecture le vérifie (`git grep -n console app/src/features/classification` doit être vide).
+- **Menu contextuel** : `ui/ContextMenu` est le seul fichier qui utilise `Link.Menu` d'expo-router (`git grep -n "Link.Menu" app/src`). Il ne décide rien : la ligne garde son propre `onPress`, le lien ne sert qu'au menu et sa navigation est toujours empêchée. Une même liste de gestes donne le menu et les actions d'accessibilité de la ligne (`ui/menuAccessibility`), pour que VoiceOver atteigne chaque geste sans appui long. **Son enfant** est un seul `Pressable` dont le `style` est un seul objet (`StyleSheet.flatten`), jamais un tableau ni une fonction de `pressed` : le lien lui passe ses props par un `Slot` de Radix, qui les jette sur iOS, et la ligne perd sa mise en page (vu sur le simulateur iPhone 18 Pro, 7 décembre 2026). L'état pressé se garde par `onPressIn` et `onPressOut`.
 
 ### Copie locale
 
@@ -109,7 +124,7 @@ La CI ne construit pas la cible de l'extension : un change qui touche l'extensio
 
 - **Textes en français**, vocabulaire du [glossaire](../glossary.md) (élément, fiche, épingle, revue, À trier ; jamais « favori », « article », « dossier »).
 - Thèmes clair et sombre, qui suivent l'apparence d'iOS (clair quand iOS n'en donne aucune) ; le choix forcé arrive avec Réglages (E5-08).
-- Couleurs, tailles et espacements uniquement depuis le thème (`src/ui/theme`, `useTheme()`) ; seule exception, la [couleur d'une catégorie](#couleurs-de-catégorie). `src/ui/theme/tokens.json` est la seule source des couleurs : l'appli le lit, et la configuration de la cible de l'extension en tire ses couleurs (un test jest vérifie qu'elles sont identiques).
+- Couleurs, tailles et espacements uniquement depuis le thème (`src/ui/theme`, `useTheme()`) ; deux exceptions : la [couleur d'une catégorie](#couleurs-de-catégorie), et les huit pastilles provisoires du choix de couleur (`features/classification/palette.ts`, seul endroit où elles sont écrites), jusqu'au change du backend qui applique la palette des catégories ([point ouvert](../spec-v1.md#points-ouverts)). `src/ui/theme/tokens.json` est la seule source des couleurs : l'appli le lit, et la configuration de la cible de l'extension en tire ses couleurs (un test jest vérifie qu'elles sont identiques).
 - La taille du texte suit le réglage iOS (Dynamic Type) : tout texte passe par `ThemedText` ; jamais `allowFontScaling={false}` ni `maxFontSizeMultiplier`. Un écran défile plutôt que de couper son texte (`Screen`). Deux exceptions (3 décembre 2026). Le titre d'une carte est coupé à trois lignes aux tailles standard, jamais aux tailles d'accessibilité ; son libellé d'accessibilité porte le titre entier. Les textes des barres natives sont dessinés par iOS. Un bouton que l'appli dessine dans une barre native (`ui/HeaderButton`), qui ne grandit pas, garde une icône à taille fixe et réduit son texte pour y tenir (`adjustsFontSizeToFit`).
 - **Icônes** : `ui/Icon`, seul importateur d'`expo-symbols` (SF Symbols). `expo-symbols` exige `expo-font` comme dépendance déclarée (`expo-doctor`, contrôle des dépendances pairs) : elle est dans `package.json` sans être importée (4 décembre 2026).
 - **Dates** : `ui/dates.ts`, pur, avec un « maintenant » injecté ; formes françaises par **jour calendaire local** (« hier » est le jour d'avant, pas 24 heures). `useNow` se relit à minuit et au retour au premier plan ; l'absence de minuterie (ADR-0018) ne vaut que pour la synchronisation.

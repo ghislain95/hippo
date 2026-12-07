@@ -1,8 +1,9 @@
 // Test helper: the whole app on its real routes (library design D12), its sync engine on a real
-// SQLite copy (node:sqlite) and a fake server, its health check on another fake server. Imported
-// by tests only.
+// SQLite copy (node:sqlite) and a fake server, its health check and its management writes on two
+// other fake servers behind one client (explore design D15). Imported by tests only.
 import { act, cleanup, fireEvent, renderRouter, screen, within } from 'expo-router/testing-library';
-import { ScrollView, StyleSheet } from 'react-native';
+import type { ReactElement } from 'react';
+import { Alert, ScrollView, StyleSheet, type AlertButton } from 'react-native';
 
 import { createApiClient, type ApiClient } from '@/api/client';
 import { lastPage } from '@/features/offline/__fixtures__/builders';
@@ -11,10 +12,18 @@ import { setUp, syncLast, type Harness } from '@/features/offline/__fixtures__/h
 import type { CacheDb } from '@/features/offline/db/CacheDb';
 import { createSyncEngine, type SyncEngine } from '@/features/offline/sync';
 
+import { FakeWrites } from './fakeWrites';
+
 /** What the mocked modules below hand to the app. */
-const mockApp: { engine: SyncEngine | null; client: ApiClient | null } = {
+const mockApp: {
+  engine: SyncEngine | null;
+  client: ApiClient | null;
+  /** The props of each child the context menu was given, in order of drawing. */
+  menuChildren: Record<string, unknown>[];
+} = {
   engine: null,
   client: null,
+  menuChildren: [],
 };
 
 jest.mock('@/features/offline/appEngine', () => ({ createAppEngine: () => mockApp.engine }));
@@ -29,6 +38,15 @@ jest.mock('@/api/client', () =>
     { get: () => mockApp.client },
   ),
 );
+// The native context menu renders nothing in jest, its row included (explore design, Context): the
+// row alone is drawn, and its gestures are reached through its accessibility actions. The props of
+// the row are kept: the menu's link needs them in a given form (`menuChildStyles`).
+jest.mock('@/ui/ContextMenu', () => ({
+  ContextMenu: ({ children }: { children: ReactElement<Record<string, unknown>> }) => {
+    mockApp.menuChildren.push(children.props);
+    return children;
+  },
+}));
 
 export { within };
 
@@ -39,13 +57,7 @@ export class FakeHealth {
   readonly requests: { url: string; authorization: string | null; aborted: boolean }[] = [];
   answer: number | 'never' = 200;
 
-  readonly client = createApiClient({
-    baseUrl: TEST_SERVER_URL,
-    token: TEST_TOKEN,
-    fetch: (input) => this.handle(input instanceof Request ? input : new Request(input)),
-  });
-
-  private handle(request: Request): Promise<Response> {
+  handle(request: Request): Promise<Response> {
     const seen = {
       url: request.url,
       authorization: request.headers.get('Authorization'),
@@ -78,6 +90,8 @@ export class FakeHealth {
 
 export type App = Harness & {
   health: FakeHealth;
+  /** The management writes: `/api/…` but the sync. */
+  writes: FakeWrites;
   pathname: () => string;
   /** Syncs one page into the copy while the app is shown. */
   syncs: (content: Content, token?: string) => Promise<void>;
@@ -127,10 +141,22 @@ export async function renderApp({
     now: () => h.clock.ms,
   });
   const health = new FakeHealth();
+  const writes = new FakeWrites();
   mockApp.engine = engine;
-  mockApp.client = health.client;
+  mockApp.menuChildren = [];
+  mockApp.client = createApiClient({
+    baseUrl: TEST_SERVER_URL,
+    token: TEST_TOKEN,
+    fetch: (input) => {
+      const request = input instanceof Request ? input : new Request(input);
+      return new URL(request.url).pathname.startsWith('/api/')
+        ? writes.handle(request)
+        : health.handle(request);
+    },
+  });
 
   recordSearchCommands();
+  recordAlerts();
   scrollCommands();
   jest.useFakeTimers({ now: Date.parse(now) });
   const router = await renderRouter('./src/app', { initialUrl });
@@ -139,6 +165,7 @@ export async function renderApp({
     ...h,
     engine,
     health,
+    writes,
     pathname: () => router.getPathname(),
     syncs: async (next, token = 'T9') => {
       h.server.answer(answers.page(lastPage(next, token)));
@@ -157,7 +184,7 @@ export async function settle(ms = 400): Promise<void> {
 
 type Host = NonNullable<typeof screen.root>;
 type Queries = ReturnType<typeof within>;
-export type TabName = 'today' | 'library';
+export type TabName = 'today' | 'library' | 'explore';
 
 function hosts(match: (node: Host) => boolean, root: Host | null = screen.root): Host[] {
   return root?.queryAll(match) ?? [];
@@ -185,10 +212,11 @@ export function tabTitles(): unknown[] {
 
 /** The tab iOS is asked to show. */
 export function shownTab(): TabName {
-  return tabsHost().props.navStateRequest.selectedScreenKey === '(library)' ? 'library' : 'today';
+  const key: unknown = tabsHost().props.navStateRequest.selectedScreenKey;
+  return key === '(library)' ? 'library' : key === '(explore)' ? 'explore' : 'today';
 }
 
-/** What a tab draws, its bars included: both tabs are mounted at launch. */
+/** What a tab draws, its bars included: every tab is mounted at launch. */
 export function inTab(name: TabName): Queries {
   const tab = tabHosts().find((node) => String(node.props.nativeID).includes(`(${name})`));
   return within(only(tab === undefined ? [] : [tab], `tab ${name}`));
@@ -227,14 +255,18 @@ export async function pressTab(name: TabName): Promise<void> {
   await settle(50);
 }
 
-/** Types a text in the native search bar, as iOS tells it. */
-export async function typeSearch(text: string): Promise<void> {
-  const bar = only(
-    hosts((node) => node.type === 'RNSSearchBar'),
-    'search bar',
-  );
+/**
+ * Types a text in a native search bar, as iOS tells it: the library's, or the one of the sheet
+ * shown above the tabs (the last drawn).
+ */
+export async function typeSearch(
+  text: string,
+  bar: 'library' | 'sheet' = 'library',
+): Promise<void> {
+  const bars = hosts((node) => node.type === 'RNSSearchBar');
+  const found = only(bar === 'library' ? bars : bars.slice(-1), 'search bar');
   await act(async () => {
-    bar.props.onChangeText({ nativeEvent: { text } });
+    found.props.onChangeText({ nativeEvent: { text } });
   });
 }
 
@@ -357,4 +389,98 @@ export function allTexts(): Host[] {
 /** The tint of the native tab bar. */
 export function tabBarTint(): unknown {
   return tabsHost().props.tabBarTintColor;
+}
+
+type AccessibilityAction = { name: string; label?: string };
+
+function accessibilityActionsOf(element: Host): AccessibilityAction[] {
+  return (element.props.accessibilityActions as AccessibilityAction[] | undefined) ?? [];
+}
+
+/** The labels of the accessibility actions of a row, as VoiceOver offers them. */
+export function actionsOf(element: Host): string[] {
+  return accessibilityActionsOf(element).map((action) => action.label ?? action.name);
+}
+
+/** Chooses an accessibility action of a row by its label, as VoiceOver does. */
+export async function chooseAction(element: Host, label: string): Promise<void> {
+  const action = accessibilityActionsOf(element).find((a) => (a.label ?? a.name) === label);
+  if (action === undefined) {
+    throw new Error(`No action ${label} on the row, only ${actionsOf(element).join(', ')}`);
+  }
+  await fireEvent(element, 'accessibilityAction', { nativeEvent: { actionName: action.name } });
+  await settle(50);
+}
+
+export type ShownAlert = { title: string; message?: string; buttons: AlertButton[] };
+export type ShownPrompt = ShownAlert & { defaultValue?: string };
+
+const shown: { alerts: ShownAlert[]; prompts: ShownPrompt[] } = { alerts: [], prompts: [] };
+
+/** Records the native alerts and prompts, which jest does not draw. */
+function recordAlerts(): void {
+  shown.alerts = [];
+  shown.prompts = [];
+  jest.spyOn(Alert, 'alert').mockImplementation((title, message, buttons) => {
+    shown.alerts.push({
+      title: title ?? '',
+      message: message ?? undefined,
+      buttons: buttons ?? [{ text: 'OK' }],
+    });
+  });
+  jest
+    .spyOn(Alert, 'prompt')
+    .mockImplementation((title, message, callbackOrButtons, _type, defaultValue) => {
+      shown.prompts.push({
+        title: title ?? '',
+        message: message ?? undefined,
+        buttons: Array.isArray(callbackOrButtons) ? callbackOrButtons : [],
+        defaultValue,
+      });
+    });
+}
+
+/** The alerts shown since the app started, in order. */
+export function alertsShown(): ShownAlert[] {
+  return [...shown.alerts];
+}
+
+/** The prompts shown since the app started, in order. */
+export function promptsShown(): ShownPrompt[] {
+  return [...shown.prompts];
+}
+
+function buttonOf(dialog: ShownAlert | undefined, text: string): AlertButton {
+  const button = dialog?.buttons.find((b) => b.text === text);
+  if (dialog === undefined || button === undefined) {
+    throw new Error(`No button ${text} on the last dialog`);
+  }
+  return button;
+}
+
+/** Presses a button of the last alert. */
+export async function pressAlertButton(text: string): Promise<void> {
+  const button = buttonOf(shown.alerts.at(-1), text);
+  await act(async () => {
+    button.onPress?.();
+  });
+  await settle(50);
+}
+
+/** Types `value` in the last prompt and presses one of its buttons. */
+export async function answerPrompt(value: string, text: string): Promise<void> {
+  const button = buttonOf(shown.prompts.at(-1), text);
+  await act(async () => {
+    // The buttons of a prompt receive the typed text.
+    (button.onPress as ((typed: string) => void) | undefined)?.(value);
+  });
+  await settle(50);
+}
+
+/**
+ * The `style` given to each child of the context menu since the app started. The menu's link (a
+ * Radix `Slot`) keeps a plain object only: an array or a function is dropped on iOS.
+ */
+export function menuChildStyles(): unknown[] {
+  return mockApp.menuChildren.map((props) => props.style);
 }

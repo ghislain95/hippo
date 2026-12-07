@@ -3,13 +3,13 @@ import { memo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import type { LibraryEntry } from '@/features/offline/queries';
+import { Badge } from '@/ui/Badge';
+import { CategoryDot } from '@/ui/CategoryDot';
 import { categoryColour } from '@/ui/colour';
 import { Icon, type IconName } from '@/ui/Icon';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
 
-import { Badge } from './Badge';
-import { CategoryDot } from './CategoryDot';
 import { HighlightedTitle } from './HighlightedTitle';
 import {
   cardLabel,

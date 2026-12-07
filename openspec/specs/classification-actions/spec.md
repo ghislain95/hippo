@@ -1,0 +1,304 @@
+# classification-actions Specification
+
+## Purpose
+The app-side management gestures on categories, content types and tags: which gestures a row offers, the creation and edition sheets, confirmations, online-only writes to the server followed by a sync, a lost answer sent again, and the refusals told to the user. Reached from Explorer, and reused by the review (E5-06).
+
+## Requirements
+
+### Requirement: A row offers the gestures its state allows
+A long press on a row SHALL open the native context menu of its gestures, and VoiceOver SHALL offer the same gestures as actions of the row: a proposal offers « Accepter »; a category « Modifier… », a root « Nouvelle sous-catégorie », « Supprimer » only when the copy sees it empty; a type « Renommer… », a proposed one « Fusionner dans… »; a tag « Renommer… » and « Fusionner dans… », the latter only when a valid target exists (RG-56, RG-72, RG-74).
+
+#### Scenario: A proposed subcategory with items offers accept, edit and merge
+- **GIVEN** a copy holding the root Infra & DevOps and its proposed subcategory Kubernetes with 3 items
+- **WHEN** the actions of Kubernetes are read
+- **THEN** they are « Accepter », « Modifier… », « Fusionner dans… », in that order
+
+#### Scenario: An empty active root offers every category gesture
+- **GIVEN** a copy holding the active roots Ménage, without item nor subcategory, and Cuisine
+- **WHEN** the actions of Ménage are read
+- **THEN** they are « Modifier… », « Nouvelle sous-catégorie », « Fusionner dans… », « Supprimer », in that order
+
+#### Scenario: A root with an empty subcategory offers no deletion
+- **GIVEN** a copy holding the root Dev without item, and its subcategory Java & Spring without item
+- **WHEN** the actions of Dev are read
+- **THEN** « Supprimer » is not among them
+
+#### Scenario: A lone category offers no merge
+- **GIVEN** a copy holding the root Cuisine only
+- **WHEN** the actions of Cuisine are read
+- **THEN** « Fusionner dans… » is not among them
+
+#### Scenario: An active type offers renaming only
+- **GIVEN** a copy holding the active types Tuto and Recette
+- **WHEN** the actions of Tuto are read
+- **THEN** they are « Renommer… » only
+
+#### Scenario: A proposed type offers accept, rename and merge
+- **GIVEN** a copy holding the proposed type Guide vidéo and the active type Tuto
+- **WHEN** the actions of Guide vidéo are read
+- **THEN** they are « Accepter », « Renommer… », « Fusionner dans… », in that order
+
+#### Scenario: A tag offers rename and merge
+- **GIVEN** a copy holding the tags `k8s` and `kubernetes`, each carried by an item
+- **WHEN** the actions of `k8s` are read
+- **THEN** they are « Renommer… », « Fusionner dans… », in that order
+
+### Requirement: A gesture writes to the server, then asks for a sync
+A gesture SHALL write to the server through the management routes, online only, and once the server answered, or failed to, the app SHALL request one sync; the app MUST NOT change its local copy itself, which shows the change once the sync has applied it (RG-56, RG-97, ADR-0018, ADR-0035).
+
+#### Scenario: Accepting a proposed category writes its status, then syncs
+- **GIVEN** a copy holding the proposed category Kubernetes, id 7
+- **WHEN** « Accepter » is chosen on it, the server answers `200`, and the next sync answers Kubernetes active
+- **THEN** the server received `PATCH /api/categories/7` with the body `{"status":"active"}`, one sync was requested after its answer, and « Proposée » is no longer shown
+
+#### Scenario: Accepting a proposed type writes its status, then syncs
+- **GIVEN** a copy holding the proposed type `video_guide` named Guide vidéo
+- **WHEN** « Accepter » is chosen on it and the server answers `200`
+- **THEN** the server received `PATCH /api/content-types/video_guide` with the body `{"status":"active"}`, and one sync was requested after its answer
+
+#### Scenario: The copy is unchanged until the sync applies the change
+- **GIVEN** a copy holding the proposed category Kubernetes, and a sync that has not answered yet
+- **WHEN** « Accepter » is chosen and the server answers `200`
+- **THEN** « Proposée » is still shown on Kubernetes until the sync's page is applied
+
+#### Scenario: A refused write also asks for a sync
+- **GIVEN** a copy holding the empty category Ménage, id 9
+- **WHEN** it is deleted and the server answers `409` `urn:hippo:problem:category-not-empty`
+- **THEN** one sync was requested after the answer
+
+### Requirement: A category is created in a sheet that tells the AI reads it
+« Nouvelle catégorie » and « Nouvelle sous-catégorie » SHALL open a sheet with Nom, Description (facultative), Emplacement and Couleur, saying « Le nom et la description sont lus par l'IA pour ranger tes éléments. »; « Créer » SHALL stay disabled while the name is blank, and SHALL send only the members filled in (RG-51, RG-52, RG-59, RG-74).
+
+#### Scenario: Créer is disabled while the name is blank
+- **WHEN** « Nouvelle catégorie » is opened and the name is left blank, then holds spaces only
+- **THEN** « Créer » is disabled each time, and « Le nom et la description sont lus par l'IA pour ranger tes éléments. » is visible
+
+#### Scenario: A root is created with its swatch
+- **WHEN** « Nouvelle catégorie » is opened, « Jardin » typed, the swatch « Vert » chosen and « Créer » pressed, and the server answers `201`
+- **THEN** the server received `POST /api/categories` with the body `{"name":"Jardin","color":"#2F7D4A"}`, the sheet is closed and one sync was requested
+
+#### Scenario: A subcategory is created under its root with the root's colour
+- **GIVEN** a copy holding the root Voyages, id 4
+- **WHEN** « Nouvelle sous-catégorie » is chosen on Voyages, the emplacement reads « Sous Voyages » and « Couleur de la catégorie racine » is selected, « Lille » is typed and « Créer » pressed
+- **THEN** the server received `POST /api/categories` with the body `{"name":"Lille","parent_id":4}`
+
+#### Scenario: A taken name is said under the field with the way to merge
+- **WHEN** a root « Jardin » is created and the server answers `409` `urn:hippo:problem:name-taken`
+- **THEN** « « Jardin » existe déjà à la racine. Pour réunir les deux, fusionne-les. » is shown under the name, and the sheet stays open with what was typed
+
+#### Scenario: A name too long is refused before sending
+- **WHEN** a name of 51 characters is typed in « Nouvelle catégorie »
+- **THEN** « 50 caractères au plus. » is shown under the name, « Créer » is disabled, and nothing was sent
+
+### Requirement: A category is edited in one sheet that sends only what changed
+« Modifier… » SHALL open one sheet to rename, describe, move and recolour a category, starting from the copy; « Enregistrer » SHALL stay disabled while nothing changed, and SHALL send only the members changed, so that a name or description the AI wrote and the user did not touch is never sent back (RG-52, RG-72, RG-74).
+
+#### Scenario: Only the changed member is sent
+- **GIVEN** a copy holding the category Cuisine, id 2, described « Recettes »
+- **WHEN** « Modifier… » is chosen, the description changed to « Recettes et astuces » and « Enregistrer » pressed
+- **THEN** the server received `PATCH /api/categories/2` with the body `{"description":"Recettes et astuces"}` only
+
+#### Scenario: Nothing changed keeps Enregistrer disabled
+- **GIVEN** a copy holding the category Cuisine
+- **WHEN** « Modifier… » is chosen, the name changed and changed back
+- **THEN** « Enregistrer » is disabled and nothing was sent
+
+#### Scenario: A name with a line break is shown on one line and not sent untouched
+- **GIVEN** a copy holding a proposed category whose name holds a line break between « Infra » and « cloud », and whose description is 250 characters long
+- **WHEN** « Modifier… » is chosen, the colour changed and « Enregistrer » pressed
+- **THEN** the name field reads « Infra cloud », and the server received a body with `color` only
+
+#### Scenario: A cleared description is sent as null
+- **GIVEN** a copy holding the category Cuisine, id 2, described « Recettes »
+- **WHEN** its description is emptied and « Enregistrer » pressed
+- **THEN** the server received `PATCH /api/categories/2` with the body `{"description":null}`
+
+#### Scenario: The sheet of a proposal says what accepts it
+- **GIVEN** a copy holding the proposed category Kubernetes
+- **WHEN** « Modifier… » is chosen on it
+- **THEN** « Proposée par l'IA. Renommer l'accepte ; changer la description, l'emplacement ou la couleur, non. » is visible
+
+#### Scenario: A taken name under the parent is said under the field
+- **GIVEN** a copy holding the root Infra & DevOps and its subcategory Kubernetes
+- **WHEN** Kubernetes is renamed « Conteneurs » and the server answers `409` `urn:hippo:problem:name-taken`
+- **THEN** « « Conteneurs » existe déjà sous Infra & DevOps. Pour réunir les deux, fusionne-les. » is shown under the name, and the sheet stays open
+
+#### Scenario: A subcategory takes its root's colour again
+- **GIVEN** a copy holding the subcategory Lille, id 5, coloured `#B3366B`
+- **WHEN** « Couleur de la catégorie racine » is chosen and « Enregistrer » pressed
+- **THEN** the server received `PATCH /api/categories/5` with the body `{"color":null}`
+
+#### Scenario: A description too long is refused before sending
+- **GIVEN** a copy holding the category Cuisine
+- **WHEN** its description is replaced by 201 characters
+- **THEN** « 200 caractères au plus. » is shown under it, « Enregistrer » is disabled, and nothing was sent
+
+### Requirement: A category moves under a root only, and one with subcategories stays a root
+The emplacement SHALL offer « Catégorie racine » and the root categories, proposals included, the category itself excluded; a category that has subcategories in the copy SHALL show its emplacement as « Catégorie racine », not changeable, with « Une catégorie qui a des sous-catégories reste une racine (deux niveaux au plus). » (RG-51).
+
+#### Scenario: The emplacement offers the roots only
+- **GIVEN** a copy holding the roots Dev, with its subcategory Java & Spring, Infra & DevOps and Ménage, and the root Kubernetes without subcategory
+- **WHEN** « Modifier… » is chosen on Kubernetes and its emplacement opened
+- **THEN** « Catégorie racine », Dev, Infra & DevOps and Ménage are offered, and neither Java & Spring nor Kubernetes
+
+#### Scenario: A move sends the new parent
+- **GIVEN** a copy holding the roots Kubernetes, id 7, and Infra & DevOps, id 3
+- **WHEN** Kubernetes is placed under Infra & DevOps and « Enregistrer » pressed
+- **THEN** the server received `PATCH /api/categories/7` with the body `{"parent_id":3}`
+
+#### Scenario: A category with subcategories cannot be moved
+- **GIVEN** a copy holding the root Dev and its subcategory Java & Spring
+- **WHEN** « Modifier… » is chosen on Dev
+- **THEN** the emplacement reads « Catégorie racine » and cannot be opened, and « Une catégorie qui a des sous-catégories reste une racine (deux niveaux au plus). » is visible
+
+### Requirement: Colours are chosen among eight swatches
+The colour SHALL be chosen among eight swatches, each with a French name read by VoiceOver; a subcategory SHALL also offer « Couleur de la catégorie racine », which sends no colour of its own; a root created without a swatch takes the server's default colour (RG-59).
+
+#### Scenario: Eight swatches, and the root's colour for a subcategory
+- **GIVEN** a copy holding the root Voyages
+- **WHEN** « Nouvelle catégorie » is opened, then « Nouvelle sous-catégorie » on Voyages
+- **THEN** the first offers eight named swatches and no « Couleur de la catégorie racine », the second the same eight swatches and « Couleur de la catégorie racine », selected
+
+### Requirement: A merge chooses a valid target, then asks for confirmation
+« Fusionner dans… » SHALL list the possible targets only: for a category, every category but itself, its own subcategories and, when it has subcategories, any subcategory; for a type, every other type; for a tag, every other tag, by name, with a search. Choosing a target SHALL ask for a confirmation that says the merge cannot be undone; cancelling sends nothing (RG-51, RG-72, RG-74, RG-98).
+
+#### Scenario: The category targets leave out what is impossible
+- **GIVEN** a copy holding the roots Dev, with its subcategory Java & Spring, and Infra & DevOps, with its subcategory Kubernetes
+- **WHEN** « Fusionner dans… » is chosen on Infra & DevOps
+- **THEN** Dev is offered, and neither Infra & DevOps, Kubernetes nor Java & Spring
+
+#### Scenario: A category without subcategory can go into another's subcategory
+- **GIVEN** a copy holding the root Dev, with its subcategory Java & Spring, and the root Spring without subcategory
+- **WHEN** « Fusionner dans… » is chosen on Spring
+- **THEN** Dev and Java & Spring are offered
+
+#### Scenario: A cancelled merge sends nothing
+- **GIVEN** a copy holding the proposed subcategory Kubernetes with 3 items, and the root Infra & DevOps
+- **WHEN** Infra & DevOps is chosen as its target, then « Annuler » in the confirmation
+- **THEN** « Fusionner « Kubernetes » dans « Infra & DevOps » ? » and « Ses 3 éléments y passent et « Kubernetes » disparaît. Une fusion ne s'annule pas. » were shown, and nothing was sent
+
+#### Scenario: A confirmed category merge sends its target, then syncs
+- **GIVEN** a copy holding the category Kubernetes, id 7, and the root Infra & DevOps, id 3
+- **WHEN** Infra & DevOps is chosen as its target, « Fusionner » confirmed, and the server answers `200`
+- **THEN** the server received `POST /api/categories/7/merge` with the body `{"target_id":3}`, the sheet is closed and one sync was requested
+
+#### Scenario: The confirmation of a root with subcategories says where they go
+- **GIVEN** a copy holding the root Conteneurs, with its subcategory Helm, and the root Infra & DevOps
+- **WHEN** Infra & DevOps is chosen as the target of Conteneurs
+- **THEN** the confirmation also says « Ses sous-catégories passent sous Infra & DevOps ; celles de même nom y sont réunies. »
+
+#### Scenario: A type merge says the fiches stay generic
+- **GIVEN** a copy holding the proposed type `video_guide` named Guide vidéo with 4 items, and the type `tutorial` named Tuto
+- **WHEN** Tuto is chosen as its target and « Fusionner » confirmed
+- **THEN** « Fusionner le type « Guide vidéo » dans « Tuto » ? » and « Ses 4 éléments y passent. Leurs fiches restent génériques jusqu'à une réanalyse. Une fusion ne s'annule pas. » were shown, and the server received `POST /api/content-types/video_guide/merge` with the body `{"target_key":"tutorial"}`
+
+#### Scenario: A tag target is searched by name and confirmed
+- **GIVEN** a copy holding the tags `k8s`, id 5, on 6 items, `kubernetes`, id 3, and `nas`
+- **WHEN** « Fusionner dans… » is chosen on `k8s`, `kube` searched, `kubernetes` chosen and « Fusionner » confirmed
+- **THEN** only `kubernetes` was listed after the search, « Fusionner le tag « k8s » dans « kubernetes » ? » and « Ses 6 éléments portent désormais « kubernetes ». Une fusion ne s'annule pas. » were shown, and the server received `POST /api/tags/5/merge` with the body `{"target_id":3}`
+
+### Requirement: An empty category is deleted after a confirmation
+« Supprimer » SHALL ask « Supprimer « <nom> » ? » with « Elle est vide. La suppression ne s'annule pas. », then delete the category; a category the server finds not empty is not deleted and the refusal is shown (RG-74, RG-98).
+
+#### Scenario: A confirmed deletion is sent, then syncs
+- **GIVEN** a copy holding the empty root Ménage, id 9
+- **WHEN** « Supprimer » is chosen, « Supprimer » confirmed, and the server answers `204`
+- **THEN** « Supprimer « Ménage » ? » and « Elle est vide. La suppression ne s'annule pas. » were shown, the server received `DELETE /api/categories/9`, and one sync was requested
+
+#### Scenario: A category the server finds not empty is not deleted
+- **GIVEN** a copy holding the empty root Ménage
+- **WHEN** it is deleted and the server answers `409` `urn:hippo:problem:category-not-empty` with the detail « Seule une catégorie sans élément ni sous-catégorie peut être supprimée. »
+- **THEN** « Hippo a refusé » is shown with that detail as is
+
+### Requirement: A type or a tag is renamed in a native prompt
+« Renommer… » SHALL open a prompt filled with the current name; an unchanged or blank name sends nothing; a tag's prompt says « Minuscules, sans accent ; les espaces deviennent des tirets. », and the tag is then shown with the name the server kept, never the one typed (RG-58, RG-72, RG-74).
+
+#### Scenario: A tag is renamed and shown as the server kept it
+- **GIVEN** a copy holding the tag `helm`, id 8, carried by an item
+- **WHEN** « Renommer… » is chosen, « Kubernetes Helm » typed and « Renommer » pressed, the server answers `200` with the name `kubernetes-helm`, and the next sync answers the tag so named
+- **THEN** the server received `PATCH /api/tags/8` with the body `{"name":"Kubernetes Helm"}`, and the cloud shows `kubernetes-helm` and never « Kubernetes Helm »
+
+#### Scenario: A taken tag name points to merging
+- **GIVEN** a copy holding the tags `k8s` and `kubernetes`
+- **WHEN** `k8s` is renamed `kubernetes` and the server answers `409` `urn:hippo:problem:name-taken`
+- **THEN** « Ce tag existe déjà. Pour réunir les deux, fusionne-les. » is shown
+
+#### Scenario: An unchanged or blank name sends nothing
+- **GIVEN** a copy holding the type Tuto and the tag `helm`
+- **WHEN** Tuto is renamed « Tuto », then `helm` renamed with spaces only
+- **THEN** nothing was sent
+
+#### Scenario: A type is renamed with the name typed
+- **GIVEN** a copy holding the proposed type `video_guide` named Guide vidéo
+- **WHEN** « Renommer… » is chosen, « Vidéo pas à pas » typed and « Renommer » pressed
+- **THEN** the prompt said « Proposé par l'IA. Renommer l'accepte. », and the server received `PATCH /api/content-types/video_guide` with the body `{"name":"Vidéo pas à pas"}`
+
+#### Scenario: A type name too long is refused before sending
+- **GIVEN** a copy holding the type Tuto
+- **WHEN** it is renamed with 41 characters
+- **THEN** « Le nom d'un type a 40 caractères au plus. » is shown and nothing was sent
+
+### Requirement: Without network a gesture is refused and nothing is queued
+A gesture whose request gets no answer (no network, no answer within 15 seconds, or `502`, `503`, `504`) SHALL show « Pas de réseau » with « Ce changement se fait sur le serveur. Réessaie une fois connecté. » and SHALL NOT be kept to be sent later; a merge is the exception below (RG-97, ADR-0018).
+
+#### Scenario: Without network a gesture is refused
+- **GIVEN** a copy holding the proposed category Kubernetes, and no network
+- **WHEN** « Accepter » is chosen on it
+- **THEN** « Pas de réseau » and « Ce changement se fait sur le serveur. Réessaie une fois connecté. » are shown, « Proposée » is still shown, and once the network is back and the app synced, no write was sent again
+
+#### Scenario: A gateway error is no network
+- **GIVEN** a copy holding the tag `helm`
+- **WHEN** it is renamed and the server answers `503`
+- **THEN** « Pas de réseau » is shown
+
+#### Scenario: A server that does not answer within 15 seconds is no network
+- **GIVEN** a copy holding the category Ménage, and a server that never answers
+- **WHEN** it is deleted and 15 seconds pass
+- **THEN** the request is cancelled and « Pas de réseau » is shown
+
+### Requirement: A merge whose answer is lost can be sent again as is
+A merge whose request gets no answer SHALL show « Serveur injoignable » with « La fusion a peut-être eu lieu. Réessayer la renvoie sans risque. », « Annuler » and « Réessayer », which sends the very same request again; the server then answers the target without writing (RG-72, RG-74).
+
+#### Scenario: A merge sent again after a lost answer succeeds
+- **GIVEN** a copy holding the tag `k8s`, id 5, and the tag `kubernetes`, id 3
+- **WHEN** `k8s` is merged into `kubernetes`, the request gets no answer, « Réessayer » is pressed and the server answers `200` with `kubernetes`
+- **THEN** the server received `POST /api/tags/5/merge` with the body `{"target_id":3}` twice, and a sync was requested after each attempt
+
+### Requirement: A refusal of the server is said
+A refused gesture SHALL be said: `404` as « Cette catégorie n'existe plus. », « Ce type n'existe plus. » or « Ce tag n'existe plus. »; `401` as « Accès refusé » with « Le token de l'appli ne correspond plus au serveur. Reconstruis l'appli. »; any other refusal as « Hippo a refusé » with the server's `detail` as is, else « Le serveur a refusé ce changement (HTTP <code>). » (RG-56, RG-74).
+
+#### Scenario: A category removed meanwhile is said gone
+- **GIVEN** a copy holding the category Kubernetes, removed on the server meanwhile
+- **WHEN** « Modifier… » is chosen, its name changed and « Enregistrer » pressed, and the server answers `404`
+- **THEN** « Cette catégorie n'existe plus. » is shown and the sheet is closed
+
+#### Scenario: A type accepted meanwhile is not merged
+- **GIVEN** a copy holding the proposed type Guide vidéo, accepted on the server meanwhile
+- **WHEN** it is merged into Tuto and the server answers `409` `urn:hippo:problem:type-not-proposed` with the detail « Seul un type de contenu proposé peut être fusionné. »
+- **THEN** « Hippo a refusé » is shown with that detail
+
+#### Scenario: A refused token is said
+- **GIVEN** a copy holding the proposed category Kubernetes
+- **WHEN** « Accepter » is chosen and the server answers `401`
+- **THEN** « Accès refusé » and « Le token de l'appli ne correspond plus au serveur. Reconstruis l'appli. » are shown
+
+#### Scenario: A refusal without detail gives its status
+- **GIVEN** a copy holding the tag `helm`
+- **WHEN** it is renamed and the server answers `400` `about:blank` without detail
+- **THEN** « Hippo a refusé » and « Le serveur a refusé ce changement (HTTP 400). » are shown
+
+### Requirement: One gesture at a time
+While a write waits for its answer, the app SHALL show « Envoi au serveur… », SHALL disable the confirming button of its sheet, and SHALL NOT send another management write; a gesture chosen meanwhile sends nothing (RG-56).
+
+#### Scenario: A second gesture while a write waits sends nothing
+- **GIVEN** a copy holding the proposed categories Kubernetes and Helm, and a server that has not answered the acceptance of Kubernetes
+- **WHEN** « Accepter » is chosen on Helm
+- **THEN** « Envoi au serveur… » is visible, and the server received one request only
+
+### Requirement: Managing logs nothing
+No log line SHALL hold a category, type or tag name or description, a request body or the token, on success or failure (ADR-0027).
+
+#### Scenario: Managing logs no name
+- **GIVEN** a copy holding the category « Tarte tatin » and the tag `vinaigre`
+- **WHEN** the category is renamed « Pâtisserie » and the server answers `400`, then the tag is merged without answer
+- **THEN** no console output holds « Tarte », « Pâtisserie », `vinaigre` nor the token

@@ -34,6 +34,12 @@ export default function RootLayout() {
                 name="filter/[kind]"
                 options={{ ...sheet, contentStyle: { backgroundColor: theme.colors.surface } }}
               />
+              <Stack.Screen name="category/new" options={sheet} />
+              <Stack.Screen name="category/[id]" options={sheet} />
+              <Stack.Screen
+                name="merge/[kind]/[id]"
+                options={{ ...sheet, contentStyle: { backgroundColor: theme.colors.surface } }}
+              />
               <Stack.Screen name="+not-found" options={{ title: '' }} />
             </Stack>
             <StatusBar style="auto" />
