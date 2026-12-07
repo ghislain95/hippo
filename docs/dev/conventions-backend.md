@@ -19,7 +19,8 @@ backend/
 │   ├── extraction/         téléchargement et lecture des liens (pages, PDF), dossier DATA_DIR/tmp
 │   ├── childproc/          lancement et bornes des processus enfants (seul à lancer un sous-processus)
 │   ├── imagecopy/          copie d'une image pour l'IA, dans l'enfant `hippo copy-image`
-│   ├── schedule/           horaire quotidien à l'heure de Paris (BATCH_SCHEDULE, BACKUP_SCHEDULE)
+│   ├── schedule/           horaire quotidien à l'heure de Paris (BATCH_SCHEDULE, BACKUP_SCHEDULE),
+│   │                       bornes du mois de Paris (MonthBounds)
 │   ├── backup/             sauvegarde de la base et des images dans BACKUP_DIR ; ni réseau ni IA
 │   ├── freespace/          espace libre d'un système de fichiers et marge commune ; feuille
 │   ├── naming/             normalisation et forme des tags, noms de catégorie normalisés ; feuille
@@ -31,6 +32,8 @@ backend/
 │   ├── classification/     gestion des catégories, des types et des tags par l'utilisateur :
 │   │                       formes, liste, création, modification, suppression, fusion ;
 │   │                       ni HTTP, ni assetfs, ni IA
+│   ├── stats/              statistiques de GET /api/stats : mois de Paris, comparaison au budget ;
+│   │                       ni HTTP, ni assetfs, ni IA
 │   ├── analysis/           passe d'analyse : gardes, sélection, requêtes, soumission, réconciliation,
 │   │                       suivi des batchs, validation et application des résultats, coût
 │   │   ├── anthropic/      client de l'API Anthropic derrière analysis.Analyzer (seul importeur du SDK)
@@ -41,7 +44,7 @@ backend/
 └── testdata/               fixtures (pages enregistrées, réponses de l'IA, jeu de test)
 ```
 
-Les packages de domaine suivent le glossaire et naissent avec leurs stories : `capture` (E2), `extraction` (E2), `analysis` (E3, avec l'interface `Analyzer`), `library` (E4-01, E4-02, E4-09, change `read-api`), `editing` (E4-03 à E4-05, change `edit-and-delete`), `review` (E4-06, change `morning-review`), `classification` (E4-07, change `manage-categories` ; E4-08 l'étend aux types et aux tags), `export` (E4). Un nouveau package de premier niveau sous `internal/` se justifie dans le `design.md` du change.
+Les packages de domaine suivent le glossaire et naissent avec leurs stories : `capture` (E2), `extraction` (E2), `analysis` (E3, avec l'interface `Analyzer`), `library` (E4-01, E4-02, E4-09, change `read-api`), `editing` (E4-03 à E4-05, change `edit-and-delete`), `review` (E4-06, change `morning-review`), `classification` (E4-07, change `manage-categories` ; E4-08 l'étend aux types et aux tags), `stats` (E4-11, change `stats`), `export` (E4). Un nouveau package de premier niveau sous `internal/` se justifie dans le `design.md` du change.
 
 ### Dépendances entre couches
 
@@ -59,6 +62,7 @@ cmd/hippo ──► httpapi ──► <domaine> ──► store
 - `internal/classification` porte la gestion des catégories (E4-07), des types de contenu et des tags (E4-08) par leur utilisateur : les formes, qui n'ont pas besoin de la base ; ce qui lit la base est vérifié par le store, dans la transaction qui écrit. Il n'importe ni `net/http`, ni `internal/httpapi`, ni `internal/assetfs`, ni `internal/analysis` : règle `depguard` `classification-knows-no-http`. À l'inverse, `internal/analysis` ne peut pas l'importer (règle `analysis-manages-no-category`) : l'IA ne renomme, ne déplace, ne fusionne ni ne supprime aucune catégorie, aucun type ni aucun tag (RG-56, [ADR-0009](../adr/0009-ia-propose-utilisateur-dispose.md)). `httpapi` traduit ses erreurs (`ValidationError` → `400 about:blank` ; `classification.ErrInvalidTag`, `store.ErrUnknownCategory`, `store.ErrCategoryTooDeep`, `store.ErrInvalidMergeTarget`, `store.ErrUnknownContentType`, `store.ErrUnknownTag` → `400` de leur type ; `store.ErrNameTaken`, `store.ErrCategoryNotEmpty`, `store.ErrTypeNotProposed` → `409` de leur type ; `store.ErrNotFound` → `404`). La forme d'un tag (`naming.IsTag`) vit dans `naming`, partagée avec `editing`.
 - Ce que deux domaines lisent d'une catégorie ou d'un type de contenu (compteurs, couleur à afficher) vit dans la ligne du `store` (`SyncCategory.DisplayColor`, `DefaultCategoryColor`), jamais dans l'un des domaines : aucun domaine n'importe un autre pour lire une catégorie.
 - `store` ne connaît ni HTTP ni les domaines au-dessus de lui.
+- `internal/stats` lit les statistiques d'un utilisateur (E4-11) : il n'importe ni `net/http`, ni `internal/httpapi`, ni `internal/assetfs`, ni `internal/analysis` : règle `depguard` `stats-knows-no-http`. Aucun chemin ne mène des statistiques à l'IA (RG-12). Il déclare l'interface du store dont il a besoin et prend les bornes du mois à `schedule.MonthBounds`, la fonction que lisent aussi les deux gardes du budget de `internal/analysis` : le coût montré et le coût gardé sont lus entre les mêmes bornes (RG-81, RG-82).
 - Seul `internal/analysis/anthropic` importe `anthropic-sdk-go` ; il implémente l'interface `analysis.Analyzer`, branchée par `cmd/hippo` ([ADR-0005](../adr/0005-haiku-batch.md)). Règle `depguard` `anthropic-only-in-analysis`.
 - Seul `internal/naming` importe `golang.org/x/text` (normalisation Unicode, pour retirer les accents des tags et des noms de catégorie, RG-54, RG-58) : règle `depguard` `text-normalisation-only-in-naming` (E3-02 à E3-05). `naming` est une feuille : il n'importe que la librairie standard et `golang.org/x/text/unicode/norm`.
 - Seul `internal/imagecopy` importe les décodeurs d'images `golang.org/x/image` et `github.com/gen2brain` (HEIC), exécutés dans le processus enfant qui les borne : règle `depguard` `image-decoding-only-in-imagecopy` (E3-01).
