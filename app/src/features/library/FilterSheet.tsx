@@ -2,12 +2,12 @@ import { Stack, useRouter } from 'expo-router';
 import { FlatList, View } from 'react-native';
 
 import { CopyGate } from '@/features/offline/CopyGate';
+import { CategoryDot } from '@/ui/CategoryDot';
+import { ChoiceRow } from '@/ui/ChoiceRow';
 import { HeaderButton } from '@/ui/HeaderButton';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
 
-import { CategoryDot } from './CategoryDot';
-import { ChoiceRow } from './ChoiceRow';
 import type { FilterKind } from './filterKind';
 import { useLibraryFilters } from './LibraryFilters';
 import { useClearFilter, useFilterChoices } from './useFilterChoices';

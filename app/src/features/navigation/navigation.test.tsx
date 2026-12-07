@@ -28,7 +28,7 @@ describe("The app opens on Aujourd'hui, with its tabs at the bottom", () => {
     expect(shownTab()).toBe('today');
     expect(app.pathname()).toBe('/');
     expect(inTab('today').getByText('Jeudi 3 décembre')).toBeVisible();
-    expect(tabTitles()).toEqual(["Aujourd'hui", 'Bibliothèque']);
+    expect(tabTitles()).toEqual(["Aujourd'hui", 'Bibliothèque', 'Explorer']);
   });
 
   test('A tab keeps its place', async () => {
@@ -42,6 +42,9 @@ describe("The app opens on Aujourd'hui, with its tabs at the bottom", () => {
     await pressTab('today');
     expect(shownTab()).toBe('today');
     expect(app.pathname()).toBe('/');
+    await pressTab('explore');
+    expect(shownTab()).toBe('explore');
+    expect(app.pathname()).toBe('/explore');
     await pressTab('library');
 
     expect(shownTab()).toBe('library');
@@ -86,7 +89,7 @@ describe('An unknown link is said in French', () => {
     expect(app.pathname()).toBe('/');
     expect(shownTab()).toBe('today');
     expect(screen.queryByText('Page introuvable.')).toBeNull();
-    expect(tabTitles()).toEqual(["Aujourd'hui", 'Bibliothèque']);
+    expect(tabTitles()).toEqual(["Aujourd'hui", 'Bibliothèque', 'Explorer']);
   });
 });
 
@@ -94,7 +97,8 @@ describe('Réglages opens from every tab', () => {
   test('Réglages opens from a tab', async () => {
     const app = await renderApp({ content: {} });
 
-    for (const tab of ['today', 'library'] as const) {
+    const paths = { today: '/', library: '/library', explore: '/explore' } as const;
+    for (const tab of ['today', 'library', 'explore'] as const) {
       await pressTab(tab);
       await press(inTab(tab).getByRole('button', { name: 'Réglages' }));
       expect(app.pathname()).toBe('/settings');
@@ -102,7 +106,7 @@ describe('Réglages opens from every tab', () => {
       expect(screen.queryByRole('button', { name: /capture/i })).toBeNull();
 
       await press(screen.getByRole('button', { name: 'OK' }));
-      expect(app.pathname()).toBe(tab === 'today' ? '/' : '/library');
+      expect(app.pathname()).toBe(paths[tab]);
       expect(screen.queryByText('Synchroniser maintenant')).toBeNull();
       expect(shownTab()).toBe(tab);
     }

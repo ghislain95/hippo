@@ -1,9 +1,10 @@
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { Icon } from '@/ui/Icon';
-import { ThemedText } from '@/ui/ThemedText';
-import { useTheme } from '@/ui/theme/useTheme';
+import { Icon } from './Icon';
+import { itemCount } from './itemCount';
+import { ThemedText } from './ThemedText';
+import { useTheme } from './theme/useTheme';
 
 type Props = {
   label: string;
@@ -22,7 +23,7 @@ export function ChoiceRow({ label, count, selected, onPress, nested = false, lea
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${label}, ${count} ${count === 1 ? 'élément' : 'éléments'}`}
+      accessibilityLabel={`${label}, ${itemCount(count)}`}
       accessibilityState={{ selected }}
       onPress={onPress}
       style={({ pressed }) => [

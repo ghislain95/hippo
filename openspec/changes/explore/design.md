@@ -218,6 +218,49 @@ None: no data, no contract. Rollback is a revert of the app; nothing was written
 | A tag carried by no item can still be a name taken | minor | it stays a merge target (D11) |
 | `{}` refused by `PATCH` | minor | D10: « Enregistrer » disabled while nothing changed |
 
+## Deviations found while implementing (groups 1 to 5, 2026-12-07)
+
+| Where | Design said | Done | Why |
+| --- | --- | --- | --- |
+| D4, `ui/ContextMenu` | props `{ actions, title?, href, onPress, children }`; the row's `onPress` calls `preventDefault` then `openLibrary` | props `{ actions, title?, children }`; the row keeps its own `onPress` (`openLibrary`), the link's `onPress` only calls `event.preventDefault()`; without action, the child alone | `asChild` goes through Radix's `Slot` (`expo-router/build/ui/Slot.js`), which composes handlers: the child's first, then the link's (`@radix-ui/react-slot`, `mergeProps`); the link's own navigation then sees `defaultPrevented`. The row needs no knowledge of the menu, and the jest mock (the child alone) keeps the row's touch |
+| D4, rows | `accessibilityRole` `button` | `role="button"` on the rows and tags | the link passes `role: 'link'` to its child (`useLinkToPathProps.js`), and React Native's `role` wins over `accessibilityRole`; a prop of the child wins over the slot's |
+| D4 | the row maps its actions to `accessibilityActions` | `ui/menuAccessibility.ts` (pure) gives `accessibilityActions` and `onAccessibilityAction` from the same list | shared by Explorer's rows and tags; outside `ui/ContextMenu`, which route tests replace |
+| D1, `features/explore/` | `ExploreScreen`, `CategoryTree`, `TypeList`, `TagCloud`, `useExplore`, `cloudSize.ts` | also `ExploreRow.tsx` (a row with its menu), `ExploreSection.tsx` (heading and grouped rows), `labels.ts` (counts, accessibility labels, menu title of a proposal) | one row component for categories and types; texts in one place |
+| D5, D9 | `menus.ts` gives `{ key, title, icon, destructive? }`; `RowAction` adds `run` | `MenuEntry` always carries `destructive` and `disabled`; `categoryActions`, `typeActions`, `tagActions` take `pending` (all disabled while a write waits); `RowAction = MenuEntry & { run }`; Explorer maps `run` to the menu's `onPress` | the pending state is tested with the menus (task 5.1) |
+| D7, `problems.ts` | `classify(response \| error, aborted)` | `outcomeOf(answer)` for an answer, `failureOutcome(error)` for a rejection (always `noAnswer`), `alertOf(outcome, subject)` for the texts; a taken tag or type name is the alert's title alone | the app aborts a write only by its 15 s bound; a `2xx` whose body is not JSON also rejects (openapi-fetch parses it): the write may have happened, the sync after it tells, so it is `noAnswer` too |
+| D6, `WritePending` | « live region » | `AccessibilityInfo.announceForAccessibility` when the write starts; `pending` given by the screen | `accessibilityLiveRegion` is Android only |
+| D11, `mergeTargets.ts` | written with the merge (group 8) | written in group 5, its table tests stay in 8.1 | `menus.ts` offers « Fusionner dans… » only when a target exists |
+| D15, `FakeWrites` | answers `status` with a body or a problem | `json` (`ok`, `created`, `noContent`), `problem`, `text` (a body that is not JSON), `noAnswer`, `never`, `held`; an unscripted request answers `599` | the three body forms of design D7 |
+
+## Deviations found while implementing (groups 6 to 9, 2026-12-07)
+
+| Where | Design said | Done | Why |
+| --- | --- | --- | --- |
+| D1, `features/classification/` | the files of D1 | also `dialogs.ts` (React Native's alerts and prompt as promises: `tell`, `confirm`, `askName`, `askRetryMerge`), `names.ts` (`oneLine`, `lengthOf`), `routeParams.ts` (ids and type keys of the sheet routes), `OptionRow.tsx` and `FormSection.tsx` (rows and groups of the sheets); `reportOutcome` exported by `useClassificationActions.ts` for the sheets | the texts stay pure in `confirmations.ts`, `problems.ts`, `renamePrompt.ts`; the Alert calls are in one place |
+| D10, `ui/HeaderButton` | « Créer » or « Enregistrer » disabled; « ‹ Modifier » back | `HeaderButton` gains `disabled` (muted, `accessibilityState`) and `back` (a fixed `chevron.left` before the label, named by the label alone) | VoiceOver reads « Modifier », not the chevron |
+| D10, line breaks | the name field shows a stored name on one line | Explorer's rows, their accessibility labels, the confirmations and the merge sheet show category and type names on one line too (`oneLine`) | a row or an alert drawn over several lines; the stored name is never changed |
+| D10, checks | name 1 to 50, description 200 at most | in edition, a member is checked only when it is sent: an untouched description of 250 characters written by the AI does not disable « Enregistrer » | scenario « A name with a line break is shown on one line and not sent untouched » |
+| D10, Emplacement | one row « Catégorie racine » or « Sous … » (F2) | two rows, as F1: « Catégorie racine » (chosen at once) and « Sous une autre catégorie… », or « Sous {racine} » once chosen, which opens the picker; the picker says the RG-51 footnote at its top (F3); a category with subcategories shows « Catégorie racine » alone, disabled | « Nouvelle catégorie opens the creation sheet » asks for « Catégorie racine » selected |
+| D12, swatches | a check mark tells the choice | a check mark on a small `surface` disc inside the swatch | the check keeps its contrast on every swatch, in both themes, without a colour outside the theme |
+| D8, H5 | « Annuler », « Réessayer » | « Annuler » leaves the merge sheet open; a success or `gone` closes it; another refusal is said and the sheet stays | the user can choose another target |
+| Texts | singular and empty counts of « Texts » | type, one item: « Son élément y passe. Sa fiche reste générique jusqu'à une réanalyse. »; G1 line: « Son élément y passe. », « Elle n'a aucun élément. », each followed by « La cible garde son nom, sa couleur et sa description. » | session texts, to validate at the grouped QA |
+| D13 | the tag sent as typed | a tag or a type name is sent trimmed | the server trims both (contract); an unchanged name is compared trimmed |
+| D15, `renderApp` | — | `typeSearch(text, 'sheet')` types in the search bar of the sheet above the tabs | the library's search bar is drawn too |
+| D15, redirects | — | a merge or category link that is not valid is proven to land on `/explore` by its path only | as `/filter/unknown`: in jest, the native tab bar keeps Aujourd'hui after a redirect from a cold start (checked on the simulator, task 10) |
+
+## Changes after the review and the simulator (2026-12-07)
+
+| Where | Before | Now | Why |
+| --- | --- | --- | --- |
+| D4, children of `ui/ContextMenu` | the row's `style` as an array, its pressed look as a style function | one plain object (`StyleSheet.flatten`); the pressed look kept in a state set by `onPressIn` and `onPressOut`; the tag cloud draws each tag with its own `TagChip` | seen on the iPhone 18 Pro simulator: the link passes the row's props through a Radix `Slot`, which drops an array or a function, and the rows lost their layout. `renderApp` keeps the props of each child of the mocked menu; `menuChildStyles()` proves every row and tag of Explorer gives a plain object. `ExploreRow` and `TagChip` are the only children of `ContextMenu` |
+| D10, snapshot of the sheet | taken at the first answer of the copy | taken at the first fresh read (`settled`) | a cached answer (kept 5 minutes) may predate the last sync: a category synced after a sheet was closed was said gone |
+| D10, D11, closing a sheet | `router.back()` after the write | `useCloseSheet`: only while the sheet is still mounted and focused | closed meanwhile (« Annuler », swiped down), going back left the tab |
+| D10, taken name | said under the field | also announced by `AccessibilityInfo.announceForAccessibility` | a live region is Android only |
+| D11, merge sheet | targets from the first answer of the copy; any type key as source | targets once the copy was read fresh, then every answer followed, the list kept drawn while the copy is read again; a type that is not proposed is no source (said gone) | a stale list; a list taken down at each read (a flash, the search, the VoiceOver focus); RG-72 (only a proposed type is merged) |
+| D11, `categoryMergeTargets` | a subcategory listed among the roots is a target of a root with subcategories | it is still a subcategory: left out, as in `placeChoices` | contract `category-too-deep` |
+| D2, counts | « 0 éléments » | « 0 élément »: `ui/itemCount`, used by Explorer's labels and `ui/ChoiceRow` (filter sheets of the library, merge sheet) | French singular below two |
+| D3, tags | 44 points high | 44 points high and wide, centred | accessibility target |
+
 ## QA checklist (grouped QA, later)
 
 On the iPhone, light and dark, after `make build-ios-sim` on the iPhone 18 Pro simulator first:
@@ -225,7 +268,7 @@ On the iPhone, light and dark, after `make build-ios-sim` on the iPhone 18 Pro s
 1. Three tabs, Explorer last; its large title, « Réglages ».
 2. Tree, counts, « Proposée », « Proposé », empty category, tag cloud in three sizes; largest text size.
 3. Touching a category, a type, a tag opens the library filtered, also with an item opened in the library tab.
-4. Long press on each kind of row: lifted row, the AI's reason as the menu title, icons, « Supprimer » in red; no navigation after the menu closes.
+4. Long press on each kind of row: lifted row, the AI's reason as the menu title, icons, « Supprimer » in red; no navigation after the menu closes; the row not left greyed after the menu closes.
 5. VoiceOver: the actions rotor offers the same gestures; « Envoi au serveur… » is announced.
 6. Create a root with a swatch, a subcategory with the root's colour; edit a proposal (banner), move it, recolour it; taken name under the field.
 7. Merge a category (with subcategories), a proposed type, a tag (search); cancel one; delete an empty category.

@@ -499,7 +499,7 @@ describe('The sheets list the choices with their counts', () => {
       screen
         .getAllByRole('button', { name: /, \d+ éléments?$/ })
         .map((row) => row.props.accessibilityLabel);
-    expect(rows()).toEqual(['Cuisine, 0 éléments', 'Dev, 3 éléments', 'Java & Spring, 2 éléments']);
+    expect(rows()).toEqual(['Cuisine, 0 élément', 'Dev, 3 éléments', 'Java & Spring, 2 éléments']);
     expect(screen.getByText('3')).toBeVisible();
     expect(screen.getByText('2')).toBeVisible();
 

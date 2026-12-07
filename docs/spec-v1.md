@@ -920,19 +920,21 @@ Une appli de lecture avant tout : sept écrans, une extension de partage, et un 
 | Fiche | Template du type, barre de progression, reprise de position, mentions (partiel, tronqué), épingle, annotations, type, catégorie et tags modifiables, ouvrir l'original, réanalyser, supprimer | E5-04 ; [en attendant](#un-élément-en-attendant-la-fiche) |
 | Capture | URL, note (dictée iOS possible), image depuis la photothèque, interrupteur « Privé » décoché | E5-05 |
 | Revue | Éléments analysés depuis la dernière revue, propositions en évidence ; accepter, renommer, fusionner | E5-06 |
-| Explorer | Arborescence des catégories, types, nuage de tags, avec compteurs | E5-07 |
+| Explorer | Arbre des catégories, types et nuage de tags, avec compteurs et propositions de l'IA, lus dans la copie locale ; toucher une ligne ouvre la Bibliothèque filtrée ; appui long : gérer catégories, types et tags | E5-07 |
 | Réglages | Thème, taille du texte, état du serveur, file d'attente, coût du mois, échecs à relancer, export | E5-08 ; version minimale : E5-03 |
 
-**Navigation** (décidée avec Ghislain le 3 décembre 2026, change `library`) : une barre d'onglets native en bas (onglets natifs d'expo-router). À terme, trois onglets : Aujourd'hui, Bibliothèque, Explorer. L'appli s'ouvre sur Aujourd'hui.
+**Navigation** (décidée avec Ghislain le 3 décembre 2026, change `library`) : une barre d'onglets native en bas (onglets natifs d'expo-router), avec trois onglets : Aujourd'hui, Bibliothèque, Explorer. L'appli s'ouvre sur Aujourd'hui.
 
-- Un onglet ou un bouton n'apparaît qu'avec son contenu. Le change `library` montre deux onglets ; Explorer arrive avec le change `explore` (E5-07), le bouton Capture (＋) avec E5-05.
+- Un onglet ou un bouton n'apparaît qu'avec son contenu. Explorer est arrivé avec le change `explore` (E5-07) ; le bouton Capture (＋) arrive avec E5-05.
 - En haut de chaque onglet, un bouton Réglages (⚙). Réglages est d'abord minimal : état du serveur, dernière synchronisation, nombre d'éléments sur l'iPhone, version, « Synchroniser maintenant ».
 
 **États** : chaque onglet montre une **ligne de synchro**, qui dit ce que vaut la copie locale ([états de la synchronisation](#hors-ligne)). Sans aucune copie, l'onglet dit pourquoi il est vide ; avec une copie, une erreur garde le contenu affiché. Textes et cas exacts : specs OpenSpec `app-shell` (ligne, première synchronisation, serveur injoignable, Réglages), `library` (cartes, recherche, filtres, listes vides) et `today` (blocs, « Rien à lire »).
 
+**Gestion du classement** (change `explore`, E5-07) : depuis Explorer, et plus tard la revue (E5-06), l'utilisateur crée, modifie, accepte, fusionne et supprime les catégories, renomme, accepte et fusionne les types, renomme et fusionne les tags (RG-56). Chaque geste s'écrit **en ligne** sur le serveur par les routes de gestion, puis l'appli demande une synchronisation : la copie locale montre le changement une fois la synchronisation appliquée, jamais avant ; l'appli n'écrit jamais la copie elle-même. Sans réseau, le geste est refusé (« Pas de réseau ») et rien n'est mis en attente. Une fusion et une suppression demandent une confirmation (RG-98). Textes et cas exacts : specs OpenSpec `explore` et `classification-actions`.
+
 **Templates** : code coloré et copiable (`tech_article`, `tutorial`), versions en badges ; étapes dépliables (`tutorial`) ; ingrédients à cocher et mode pas à pas écran allumé (`recipe`) ; bouton « Ouvrir dans Plans » (`place`) ; template `generic` pour les types proposés.
 
-**Hors ligne** : copie locale dans `expo-sqlite`, synchronisée par `/api/sync`, écritures mises en file et rejouées ([ADR-0018](adr/0018-lecture-hors-ligne.md)). Lecture et recherche : [Hors ligne](#hors-ligne) ; les écritures hors ligne ne sont pas encore là.
+**Hors ligne** : copie locale dans `expo-sqlite`, synchronisée par `/api/sync`, écritures mises en file et rejouées ([ADR-0018](adr/0018-lecture-hors-ligne.md)). Lecture et recherche : [Hors ligne](#hors-ligne). Ces écritures en file viendront avec la fiche (E5-04) ; la gestion du classement, elle, se fait en ligne seulement, sans file (ci-dessus).
 
 **Direction artistique** : style éditorial et sobre, typographie soignée, beaucoup d'air ; thèmes clair et sombre (automatique, forçable) ; couleur d'accent par catégorie ; animations discrètes (transition carte → fiche, retour haptique) ; taille du texte réglable en respectant iOS. Maquettes avant le code.
 

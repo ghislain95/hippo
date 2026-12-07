@@ -1,6 +1,6 @@
 import { act, screen } from 'expo-router/testing-library';
 
-import { anItem, lastPage, middlePage } from '@/features/offline/__fixtures__/builders';
+import { aCategory, anItem, lastPage, middlePage } from '@/features/offline/__fixtures__/builders';
 import { answers, type Answer } from '@/features/offline/__fixtures__/fakeServer';
 import { tearDown } from '@/features/offline/__fixtures__/harness';
 import type { CacheDb } from '@/features/offline/db/CacheDb';
@@ -8,7 +8,7 @@ import { inTab, press, pressTab, renderApp, settle, type TabName } from '@/testi
 
 afterEach(tearDown);
 
-const TABS: TabName[] = ['today', 'library'];
+const TABS: TabName[] = ['today', 'library', 'explore'];
 const title = (tab: TabName, name: string) => inTab(tab).queryByRole('header', { name });
 
 describe('Without any copy, a tab says why it is empty', () => {
@@ -139,7 +139,10 @@ describe('Without any copy, a tab says why it is empty', () => {
 describe('A full resync is explained', () => {
   test('A full resync keeps the content and says why', async () => {
     await renderApp({
-      content: { items: [anItem({ title: 'Tarte tatin' })] },
+      content: {
+        categories: [aCategory(2, 'Cuisine')],
+        items: [anItem({ title: 'Tarte tatin', category_id: 2 })],
+      },
       server: (server) => server.answer(answers.expired(), answers.never()),
     });
     const why =
@@ -152,5 +155,9 @@ describe('A full resync is explained', () => {
 
     expect(inTab('today').getByText(why)).toBeVisible();
     expect(inTab('today').getByRole('button', { name: /^Tarte tatin/ })).toBeVisible();
+    await pressTab('explore');
+
+    expect(inTab('explore').getByText(why)).toBeVisible();
+    expect(inTab('explore').getByRole('button', { name: /^Cuisine, 1 élément/ })).toBeVisible();
   });
 });

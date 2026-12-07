@@ -1,7 +1,7 @@
 import { screen } from 'expo-router/testing-library';
 import * as ReactNative from 'react-native';
 
-import { anItem } from '@/features/offline/__fixtures__/builders';
+import { aCategory, aContentType, anItem, aTag } from '@/features/offline/__fixtures__/builders';
 import { tearDown } from '@/features/offline/__fixtures__/harness';
 import {
   allTexts,
@@ -67,9 +67,32 @@ describe('The theme follows the iOS appearance', () => {
 describe('Text sizes follow the iOS text size setting', () => {
   // Aujourd'hui is the screen the app opens on.
   test('Texts of the home screen scale', async () => {
-    const item = anItem({ title: 'Tarte tatin', user_note: 'Pour dimanche' });
-    const reading = anItem({ title: 'Pain', read_status: 'in_progress', read_progress: 0.4 });
-    await renderApp({ content: { items: [item, reading] } });
+    const item = anItem({
+      title: 'Tarte tatin',
+      user_note: 'Pour dimanche',
+      category_id: 2,
+      content_type: 'recipe',
+      tag_ids: [1, 2],
+    });
+    const reading = anItem({
+      title: 'Pain',
+      read_status: 'in_progress',
+      read_progress: 0.4,
+      category_id: 3,
+      tag_ids: [1],
+    });
+    await renderApp({
+      content: {
+        categories: [
+          aCategory(2, 'Cuisine'),
+          aCategory(3, 'Boulangerie', { parent_id: 2, status: 'proposed' }),
+        ],
+        contentTypes: [aContentType('recipe', 'Recette')],
+        // The cloud: « cuisson » large, the others medium.
+        tags: [aTag(1, 'cuisson'), aTag(2, 'dimanche'), aTag(3, 'four')],
+        items: [item, reading, anItem({ tag_ids: [1, 3] })],
+      },
+    });
     const sizes: number[] = Object.values(tokens.textSizes);
     const check = (atLeast: number) => {
       const texts = allTexts();
@@ -91,9 +114,23 @@ describe('Text sizes follow the iOS text size setting', () => {
     expect(inTab('library').getByText('Note de capture')).toBeVisible();
     check(24);
 
+    await pressTab('explore');
+    expect(inTab('explore').getByText('Proposée')).toBeVisible();
+    expect(inTab('explore').getByRole('button', { name: 'cuisson, 3 éléments' })).toBeVisible();
+    expect(inTab('explore').getByRole('button', { name: 'four, 1 élément' })).toBeVisible();
+    check(40);
+
+    await press(inTab('explore').getByRole('button', { name: 'Nouvelle catégorie' }));
+    expect(
+      screen.getByText("Le nom et la description sont lus par l'IA pour ranger tes éléments."),
+    ).toBeVisible();
+    check(48);
+    await press(screen.getByRole('button', { name: 'Annuler' }));
+
     await pressTab('today');
     await press(inTab('today').getByRole('button', { name: 'Réglages' }));
     expect(screen.getByText('Synchroniser maintenant')).toBeVisible();
-    check(30);
+    check(46);
+    expect(screen.queryByText('Couleur')).toBeNull();
   });
 });
