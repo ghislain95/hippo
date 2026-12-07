@@ -16,6 +16,7 @@ import (
 	"github.com/ghislain95/hippo/backend/internal/editing"
 	"github.com/ghislain95/hippo/backend/internal/library"
 	"github.com/ghislain95/hippo/backend/internal/review"
+	"github.com/ghislain95/hippo/backend/internal/stats"
 	"github.com/ghislain95/hippo/backend/internal/store"
 )
 
@@ -88,6 +89,12 @@ type Categories interface {
 	MergeTag(ctx context.Context, userID string, id, targetID int64) (store.SyncTag, error)
 }
 
+// Statistics reads the statistics of a user (internal/stats, *stats.Service): the handler maps
+// them, no rule lives here (stats design D1). Not Stats, the name of the contract's schema.
+type Statistics interface {
+	Read(ctx context.Context, userID string) (stats.Stats, error)
+}
+
 // Options are the dependencies of the HTTP server.
 type Options struct {
 	Store      Pinger
@@ -98,6 +105,7 @@ type Options struct {
 	Library    Library
 	Reviews    Reviews
 	Categories Categories
+	Stats      Statistics
 	// Analyses is nil when no analysis is wired: analyze answers 503 analysis-unavailable.
 	Analyses   Analyses
 	AssetFiles *assetfs.Dir // the image files: uploads are written there, assets read from there
@@ -110,7 +118,7 @@ type Options struct {
 func NewServer(opts Options) http.Handler {
 	handlers := &handlers{
 		store: opts.Store, capture: opts.Capture, assets: opts.Assets, items: opts.Items, library: opts.Library,
-		reviews: opts.Reviews, categories: opts.Categories, analyses: opts.Analyses, assetFiles: opts.AssetFiles,
+		reviews: opts.Reviews, categories: opts.Categories, stats: opts.Stats, analyses: opts.Analyses, assetFiles: opts.AssetFiles,
 		logger: opts.Logger, version: opts.Version,
 	}
 	strict := NewStrictHandlerWithOptions(handlers, nil, StrictHTTPServerOptions{
@@ -160,6 +168,7 @@ type handlers struct {
 	library    Library
 	reviews    Reviews
 	categories Categories
+	stats      Statistics
 	analyses   Analyses
 	assetFiles *assetfs.Dir
 	logger     *slog.Logger

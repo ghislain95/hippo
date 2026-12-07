@@ -254,9 +254,10 @@ type Batch struct {
 	ItemCount        int
 	CostUSD          *float64
 	CreatedAt        time.Time
-	Model            string // claude-haiku-test when empty
-	PromptVersion    int    // 3 when 0
-	EnvelopeVersion  int    // 1 when 0
+	EndedAt          *time.Time // ended_at stays NULL when nil
+	Model            string     // claude-haiku-test when empty
+	PromptVersion    int        // 3 when 0
+	EnvelopeVersion  int        // 1 when 0
 }
 
 // InsertBatch inserts a batch of userID by SQL, in any status, with any cost and any recorded
@@ -272,6 +273,11 @@ func InsertBatch(t testing.TB, path, userID string, b Batch) {
 		date := b.CreatedAt.UTC().Format(store.TimeLayout)
 		sentAt = &date
 	}
+	var endedAt *string
+	if b.EndedAt != nil {
+		date := b.EndedAt.UTC().Format(store.TimeLayout)
+		endedAt = &date
+	}
 	if b.Model == "" {
 		b.Model = "claude-haiku-test"
 	}
@@ -283,10 +289,10 @@ func InsertBatch(t testing.TB, path, userID string, b Batch) {
 	}
 	if _, err := db.ExecContext(context.Background(),
 		`INSERT INTO batches (id, user_id, anthropic_batch_id, status, model, prompt_version, envelope_version, item_count,
-		   cost_usd, created_at, sent_at)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		   cost_usd, created_at, sent_at, ended_at)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		b.ID, userID, b.AnthropicBatchID, b.Status, b.Model, b.PromptVersion, b.EnvelopeVersion, b.ItemCount, b.CostUSD,
-		b.CreatedAt.UTC().Format(store.TimeLayout), sentAt); err != nil {
+		b.CreatedAt.UTC().Format(store.TimeLayout), sentAt, endedAt); err != nil {
 		t.Fatalf("insert batch: %v", err)
 	}
 }

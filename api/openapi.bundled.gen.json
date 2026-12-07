@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Hippo API",
-    "version": "0.7.0",
+    "version": "0.7.1",
     "summary": "Personal second brain — capture, nightly analysis, reading.",
     "description": "Contract between the Hippo backend (Go, on the home NAS) and the Expo app and its share\nextension. This file is the source of truth (ADR-0017): the Go server and the TypeScript\ntypes are generated from it (ADR-0031), through `api/openapi.bundled.gen.json`, which\n`make generate` assembles with the fiche components of `api/fiches.gen.json` (ADR-0035).\n\n## Conventions\n\n- Every route lives under `/api` and requires `Authorization: Bearer <token>`, except\n  `/healthz` (ADR-0016). A missing or wrong token answers `401` before any routing.\n- JSON in `snake_case`; dates in ISO 8601 UTC (`format: date-time`).\n- Identifiers (ADR-0035): ULIDs for items, assets and batches; integers for categories and\n  tags; content types are named by their `key`. An item references its category, content\n  type and tags by identifier, never by name.\n- Collections are paginated by cursor: query parameters `cursor` and `limit`; the response\n  carries `next_cursor`, `null` on the last page. One exception: the review (`getReview`)\n  answers everything to review in one response.\n- Nullability: a nullable value is declared on its property; in a `PATCH` body an absent\n  field changes nothing and an explicit `null` clears the value.\n- The fiche of an item is rendered by `fiche.template`, never by the item's content type:\n  the two differ after a type correction (RG-60), a type merge (RG-72) or for a proposed\n  type. `schema_version` tells which version of the fiche schema produced it (RG-64).\n- Operations and schemas are binding. The status codes and problem types listed for each\n  operation are provisional until the story that implements it, which amends them here\n  first.\n- An operation, request format or field declared here but not implemented yet answers\n  `501` with the problem type `urn:hippo:problem:not-implemented`.\n- The JSON body of an implemented operation is strict: a member this contract does not\n  declare, or data after the JSON value, answers `400` with `about:blank` before the\n  operation runs, so that a misspelt field is refused rather than silently ignored.\n- A JSON body is 1 MiB at most; a larger one answers `413` with `about:blank`. A\n  multipart body is 21 MiB at most, each of its text fields 1 MiB.\n- Every response carries `X-Content-Type-Options: nosniff`.\n\n## Problem types\n\nErrors use `application/problem+json` (RFC 9457, schema `Problem`); `detail` is in French\nand can be shown as is. Generic HTTP errors (`400` for a request that breaks this\ncontract, `401`, `404` for an unknown route or another user's resource, `415`) use\n`about:blank`. Business errors use one of these types:\n\n| Type (`urn:hippo:problem:…`) | Status | Meaning |\n| --- | --- | --- |\n| `invalid-url` | 400 | The URL of a capture is not a valid `http` or `https` URL (RG-02) |\n| `empty-note` | 400 | The text of a note is empty (RG-02), for a capture or an edit |\n| `empty-capture` | 400 | The capture holds neither a URL, a note nor an image (RG-02) |\n| `ambiguous-capture` | 400 | The capture holds a URL and a note, or a note and a capture note (RG-07) |\n| `unsupported-image` | 400 | The image is not JPEG, PNG, HEIC or WebP (RG-02) |\n| `invalid-tag` | 400 | A tag name holds another character than unaccented lower-case letters, digits and dashes once normalised, or is empty (RG-58) |\n| `too-many-tags` | 400 | More than 5 distinct tags once normalised (RG-58, RG-60) |\n| `unknown-category` | 400 | The category is unknown, deleted or another user's (RG-50, RG-90) |\n| `unknown-content-type` | 400 | The content type is unknown, deleted or merged (RG-57, RG-72) |\n| `unknown-tag` | 400 | The tag is unknown, merged or another user's (RG-74, RG-90) |\n| `image-too-large` | 413 | The image exceeds 20 MB (RG-02) |\n| `private-item` | 409 | A private item is never sent to the AI nor reanalysed (RG-12, RG-14, RG-33) |\n| `budget-exceeded` | 409 | The monthly AI budget is reached (RG-81) |\n| `not-ready` | 409 | The item is still being extracted (RG-33) |\n| `already-submitted` | 409 | The item is already in tonight's batch (RG-33) |\n| `analysis-busy` | 409 | Another analysis is running (RG-33) |\n| `analysis-unavailable` | 503 | No usable answer can come from the AI service (RG-33) |\n| `not-retryable` | 409 | Only a failed or analysed item can be queued again (RG-35) |\n| `name-taken` | 409 | Another category under the same parent, another content type, or another tag of the user has this normalised name: at a creation, a renaming or a move (RG-54, RG-72, RG-74) |\n| `category-too-deep` | 400 | Categories have two levels at most (RG-51) |\n| `category-not-empty` | 409 | Only an empty category can be deleted: no live item, private ones included, and no live subcategory, proposed ones included (RG-74) |\n| `invalid-merge-target` | 400 | A category, type or tag cannot be merged into itself or into its own subcategory (RG-74) |\n| `type-not-proposed` | 409 | Only a proposed content type can be merged into another one (RG-72) |\n| `sync-expired` | 410 | The sync token or cursor is no longer valid (older than 30 days, older than a purged tombstone, from another database or a restored backup): drop the cache and sync again without a token (ADR-0035) |\n| `not-implemented` | 501 | Declared in this contract, not implemented yet |\n"
   },
@@ -2423,6 +2423,7 @@
       },
       "Stats": {
         "type": "object",
+        "description": "The authenticated user's statistics, read in one snapshot of the database (RG-90).",
         "required": [
           "items_by_status",
           "queue_size",
@@ -2434,6 +2435,7 @@
         "properties": {
           "items_by_status": {
             "type": "object",
+            "description": "The number of the user's live items at each processing status, private items included; a deleted item counts nowhere, and a status without items is 0.",
             "required": [
               "queued",
               "extracted",
@@ -2461,21 +2463,25 @@
           },
           "queue_size": {
             "type": "integer",
-            "description": "Items waiting for the next batch."
+            "description": "Items the next nightly batch would select, without its cap of 200 items per batch; live, `extracted` and not private (RG-12, RG-32). A queued reanalysis counts; an item waiting for its extraction does not."
           },
           "failed_count": {
-            "type": "integer"
+            "type": "integer",
+            "description": "The user's live items in `failed` (RG-35); always equal to `items_by_status.failed`."
           },
           "month_cost_usd": {
             "type": "number",
-            "description": "AI cost of the current month, from the tokens really used (RG-80, RG-82)."
+            "format": "double",
+            "description": "Recorded AI cost of the current calendar month in Paris time, from the tokens really used (RG-80, RG-82) - the user's batches, by the month they were sent, and immediate analyses. A batch still in progress counts once its cost is recorded. The very sum the budget guards compare; unrounded."
           },
           "monthly_budget_usd": {
-            "type": "number"
+            "type": "number",
+            "format": "double",
+            "description": "The configured monthly budget (`MONTHLY_BUDGET_USD`)."
           },
           "budget_reached": {
             "type": "boolean",
-            "description": "No analysis until the 1st of next month (RG-81)."
+            "description": "True when `month_cost_usd` is at least `monthly_budget_usd` (a budget of 0 is reached at once); no analysis is sent, nightly nor immediate, until the 1st of next month in Paris time (RG-81)."
           }
         }
       },

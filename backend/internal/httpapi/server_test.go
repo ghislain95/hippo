@@ -29,6 +29,7 @@ import (
 	"github.com/ghislain95/hippo/backend/internal/imagecopy"
 	"github.com/ghislain95/hippo/backend/internal/library"
 	"github.com/ghislain95/hippo/backend/internal/review"
+	"github.com/ghislain95/hippo/backend/internal/stats"
 	"github.com/ghislain95/hippo/backend/internal/store"
 	"github.com/ghislain95/hippo/backend/internal/store/storetest"
 )
@@ -40,6 +41,9 @@ const (
 )
 
 const notImplementedType = "urn:hippo:problem:not-implemented"
+
+// testBudgetUSD is the monthly budget of the fixtures (MONTHLY_BUDGET_USD), in US dollars.
+const testBudgetUSD = 5.0
 
 type fixture struct {
 	server    *httptest.Server
@@ -134,9 +138,14 @@ func serveWith(t *testing.T, st *store.Store, dbPath string, clock *testClock, u
 		pass     *analysis.Pass
 		ai       *analysistest.Analyzer
 		analyses httpapi.Analyses
+		// The statistics read the budget of the pass, as both read MONTHLY_BUDGET_USD in cmd/hippo.
+		budget = testBudgetUSD
 	)
 	if configure != nil {
-		pass, ai = newPass(t, st, assets, clock, paris, logger, configure)
+		pass, ai = newPass(t, st, assets, clock, paris, logger, func(cfg *analysis.PassConfig) {
+			configure(cfg)
+			budget = cfg.BudgetUSD
+		})
 		analyses = pass
 	}
 	handler := httpapi.NewServer(httpapi.Options{
@@ -149,6 +158,7 @@ func serveWith(t *testing.T, st *store.Store, dbPath string, clock *testClock, u
 		Library:    library.NewService(st, clock.Now),
 		Reviews:    review.NewService(st),
 		Categories: classification.NewService(st, logger),
+		Stats:      stats.NewService(st, stats.Config{Now: clock.Now, Location: paris, BudgetUSD: budget}),
 		AssetFiles: assets,
 		Logger:     logger,
 		Version:    "test",
@@ -177,7 +187,7 @@ func newPass(t *testing.T, st *store.Store, assets *assetfs.Dir, clock *testCloc
 	}
 	ai := analysistest.New(clock.Now)
 	cfg := analysis.PassConfig{
-		Store: st, Analyzer: ai, Model: "claude-haiku-4-5", Prompt: p, BudgetUSD: 5, Location: paris, Now: clock.Now,
+		Store: st, Analyzer: ai, Model: "claude-haiku-4-5", Prompt: p, BudgetUSD: testBudgetUSD, Location: paris, Now: clock.Now,
 		Prices: analysis.Prices{InputPerMTok: 1, OutputPerMTok: 5}, Assets: assets, Temp: tmp, Logger: logger,
 		// Links and notes only: no image is copied in these tests.
 		Copier: imagecopy.NewCopier([]string{"/nonexistent/hippo", imagecopy.ChildCommand}, imagecopy.DefaultLimits()),
@@ -337,10 +347,8 @@ func TestAPIConventions(t *testing.T) {
 		t.Run("The bearer scheme is case-insensitive", func(t *testing.T) {
 			f := newFixture(t)
 			resp := f.send(t, http.MethodGet, "/api/stats", "bearer "+testToken, "", "")
-			// Reaching the route means the not-implemented answer of the declared operation.
-			problem := assertProblem(t, resp, http.StatusNotImplemented)
-			if problem.Type != notImplementedType {
-				t.Errorf("type = %q, want %s", problem.Type, notImplementedType)
+			if resp.StatusCode != http.StatusOK {
+				t.Errorf("status = %d, want 200", resp.StatusCode)
 			}
 		})
 
@@ -383,7 +391,7 @@ func TestAPIConventions(t *testing.T) {
 
 		t.Run("A business error uses its catalogue type", func(t *testing.T) {
 			f := newFixture(t)
-			problem := assertProblem(t, f.get(t, "/api/stats", testToken), http.StatusNotImplemented)
+			problem := assertProblem(t, f.get(t, "/api/export", testToken), http.StatusNotImplemented)
 			if problem.Type != notImplementedType {
 				t.Errorf("type = %q, want %s", problem.Type, notImplementedType)
 			}
@@ -393,7 +401,7 @@ func TestAPIConventions(t *testing.T) {
 	t.Run("Declared but not implemented routes answer 501", func(t *testing.T) {
 		t.Run("Declared route not implemented yet", func(t *testing.T) {
 			f := newFixture(t)
-			problem := assertProblem(t, f.get(t, "/api/stats", testToken), http.StatusNotImplemented)
+			problem := assertProblem(t, f.get(t, "/api/export", testToken), http.StatusNotImplemented)
 			if problem.Type != notImplementedType {
 				t.Errorf("type = %q, want %s", problem.Type, notImplementedType)
 			}
@@ -547,7 +555,7 @@ func TestRequestLogs(t *testing.T) {
 
 	t.Run("logs a not implemented route below the error level", func(t *testing.T) {
 		f := newFixture(t)
-		f.get(t, "/api/stats", testToken)
+		f.get(t, "/api/export", testToken)
 		if strings.Contains(f.logs.String(), `"level":"ERROR"`) {
 			t.Errorf("a 501 was logged at ERROR:\n%s", f.logs.String())
 		}
