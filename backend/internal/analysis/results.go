@@ -253,12 +253,24 @@ func (p *Pass) applyResults(ctx context.Context, userID string, b store.Batch, r
 		}
 		item, err := p.applyResult(ctx, userID, batchTarget(b.ID), sameEnvelope, result)
 		if err != nil {
+			err = cutByContext(ctx, err)
 			report.Err = err
 			return lines, err
 		}
 		report.count(item)
 		report.Items = append(report.Items, item.itemReport)
 	}
+}
+
+// cutByContext returns err, a write that failed under ctx, joined to the error of ctx when ctx
+// is done: such a write was cut by the bound of the read or by the stop, whatever the store
+// answered. database/sql rolls a transaction back once its context ends, and the next statement
+// answers sql.ErrTxDone, not the context's error.
+func cutByContext(ctx context.Context, err error) error {
+	if cerr := ctx.Err(); cerr != nil && !errors.Is(err, cerr) {
+		return fmt.Errorf("%w: %w", err, cerr)
+	}
+	return err
 }
 
 // appliedItem is the outcome of one line and whether its item ended failed.
