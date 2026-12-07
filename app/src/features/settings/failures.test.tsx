@@ -86,6 +86,7 @@ describe('Réglages lists the failed items from the copy', () => {
       "Sans catégorie, À trier, Réponse de l'IA refusée",
       'Comprendre les generics en Go 1.24, Dev › Go, Fiche trop longue',
     ]);
+    expect(row('Sans catégorie').props.accessibilityHint).toBe("Ouvre l'élément");
     expect(within(row('Sans catégorie')).getByText('À trier')).toBeVisible();
     expect(within(row('Sans catégorie')).getByText("Réponse de l'IA refusée")).toBeVisible();
     expect(within(row('Comprendre les generics en Go 1.24')).getByText('Dev › Go')).toBeVisible();

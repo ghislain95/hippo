@@ -118,3 +118,14 @@ Deviations from the decisions above, found while coding:
 - D6: `downloadExport` resolves with the file's URI; `clearExports` swallows a native failure (the caches are iOS's to empty). A share sheet that rejects counts as a failed export. « Réessayer » runs the confirmation loop again; the failure alert also offers « Annuler » (session text, as `askRetryMerge`).
 - D7 (review of groups 1 to 3): `ChoiceSegment` stacks as soon as a label reports two lines (`onTextLayout`), until the text size changes; its container padding went from `md` to `sm` and the segments' horizontal padding from `sm` to `xs`, targets still 44 pt.
 - Test seams: `FakeExport.progress()` and `release()` throw « No download is running » without one. The review grep is `git grep -n --untracked console …`: without `--untracked`, new files are skipped.
+- Accessibility (interface guidelines review): « Synchroniser maintenant » says `busy` with a spinner while it runs; the export row, offline, has the hint « Disponible avec le réseau »; the theme choice is a `tablist` « Apparence » of `tab`s. Session texts to validate at the grouped QA: a value still awaited, drawn « – », is read « en attente » (`PENDING_LABEL`, `features/settings/texts.ts`: rows of Réglages, « Analyse », « Échecs »); a failure row has the hint « Ouvre l'élément ».
+
+## Simulator check (task 7.2, iPhone 18 Pro, 2026-12-07)
+
+Development build (`make build-ios-sim`) against a local backend on `127.0.0.1:18080` with a scratch database (five notes, three set `failed` by hand, one private; `MONTHLY_BUDGET_USD=0`):
+
+- Aujourd'hui headed by the budget alert, « Plus aucune analyse jusqu'au 1er janvier. » — Hermes' `Intl` with `timeZone` and `formatToParts` gives the right month (D4 verified); pressing it opens Réglages.
+- Réglages: the alert, « Serveur joignable », « 2 éléments », « 0,00 $ sur 0 $ » with a full red gauge, « Échecs · 3 » with the private item's « Privé · jamais relancé ». « Relancer » on one item: the sync takes it out, « Échecs · 2 ». The queue line keeps the figure read at the opening until Réglages opens again (statistics read at each opening, D3): to look at during the grouped QA.
+- « Sombre » applies at once to the sheet, its native bar, the status bar and the confirmation alert, and survives a relaunch (tab bar dark); `hippo-settings.db` sits in `Documents/SQLite`.
+- Export: confirmation, « Préparation de l'archive… 0,0 Mo », then the share sheet with `hippo-export-2026-12-07` (zip, 2 kB); once it closed, `Library/Caches/export` no longer exists.
+- No empty frame was visible at launch.

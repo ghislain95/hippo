@@ -209,6 +209,7 @@ describe('A failed export is said and leaves nothing', () => {
     });
 
     expect(exportButton()).toBeDisabled();
+    expect(exportButton().props.accessibilityHint).toBe('Disponible avec le réseau');
     expect(exportRow().getByText('Disponible avec le réseau')).toBeVisible();
     await press(exportButton());
     expect(alertsShown()).toEqual([]);

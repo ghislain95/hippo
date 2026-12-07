@@ -8,6 +8,8 @@ import { useTheme } from '@/ui/theme/useTheme';
 export type SegmentOption<T extends string> = { value: T; label: string };
 
 type Props<T extends string> = {
+  /** What VoiceOver calls the group of tabs. */
+  label: string;
   options: readonly SegmentOption<T>[];
   selected: T;
   onChange: (value: T) => void;
@@ -18,7 +20,7 @@ type Props<T extends string> = {
  * selected; side by side, one under the other at the accessibility text sizes, or as soon as a
  * label would take two lines (« Automatique » above the large standard sizes): never cut.
  */
-export function ChoiceSegment<T extends string>({ options, selected, onChange }: Props<T>) {
+export function ChoiceSegment<T extends string>({ label, options, selected, onChange }: Props<T>) {
   const theme = useTheme();
   const { fontScale } = useWindowDimensions();
   // The text size at which a label wrapped side by side; another size tries side by side again.
@@ -27,6 +29,8 @@ export function ChoiceSegment<T extends string>({ options, selected, onChange }:
   return (
     <View
       testID="choice-segment"
+      accessibilityRole="tablist"
+      accessibilityLabel={label}
       style={[
         styles.track,
         {
@@ -43,7 +47,7 @@ export function ChoiceSegment<T extends string>({ options, selected, onChange }:
         return (
           <Pressable
             key={value}
-            accessibilityRole="button"
+            accessibilityRole="tab"
             accessibilityState={{ selected: chosen }}
             onPress={() => {
               if (!chosen) {

@@ -8,6 +8,7 @@ import { useNow } from '@/ui/useNow';
 
 import { SettingsRow } from './SettingsRow';
 import { SettingsSection } from './SettingsSection';
+import { PENDING_VALUE } from './texts';
 import {
   analysisTexts,
   costLabel,
@@ -17,8 +18,6 @@ import {
   statsAgeText,
 } from './statsText';
 import type { StatsView } from './useStats';
-
-const UNKNOWN = '–';
 
 /**
  * « Analyse » (RG-82, settings design D3): the nightly queue and the cost of the month with its
@@ -33,8 +32,8 @@ export function AnalysisSection({ view }: { view: StatsView }) {
       <SettingsSection title="Analyse">
         {pending ? (
           [
-            <SettingsRow key="queue" label={analysisTexts.queue} value={UNKNOWN} />,
-            <SettingsRow key="cost" label={analysisTexts.cost} value={UNKNOWN} />,
+            <SettingsRow key="queue" label={analysisTexts.queue} value={PENDING_VALUE} />,
+            <SettingsRow key="cost" label={analysisTexts.cost} value={PENDING_VALUE} />,
           ]
         ) : (
           <NoteRow text={menuTexts.needsNetwork} />

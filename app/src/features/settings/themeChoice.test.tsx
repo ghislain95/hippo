@@ -8,6 +8,7 @@ import {
   press,
   renderApp,
   settle,
+  within,
   type AppOptions,
 } from '@/testing/renderApp';
 import tokens from '@/ui/theme/tokens.json';
@@ -35,7 +36,9 @@ async function showSettings(options: AppOptions = {}): Promise<void> {
   await openSettings();
 }
 
-const choice = (name: 'Automatique' | 'Clair' | 'Sombre') => screen.getByRole('button', { name });
+// The group is not an accessibility element itself (its tabs are): found by its test id.
+const choice = (name: 'Automatique' | 'Clair' | 'Sombre') =>
+  within(screen.getByTestId('choice-segment')).getByRole('tab', { name });
 
 /** Réglages is drawn with the tokens of `colors`. */
 function expectSettingsIn(colors: typeof tokens.colors.light) {

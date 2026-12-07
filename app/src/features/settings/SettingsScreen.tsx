@@ -1,6 +1,6 @@
 import Constants from 'expo-constants';
 import { useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { ActivityIndicator, Pressable, View } from 'react-native';
 
 import { ServerStatus } from '@/features/health/ServerStatus';
 import { countItems } from '@/features/offline/queries';
@@ -20,6 +20,7 @@ import { ExportSection } from './ExportSection';
 import { FailuresSection } from './FailuresSection';
 import { SettingsRow } from './SettingsRow';
 import { SettingsSection } from './SettingsSection';
+import { PENDING_VALUE } from './texts';
 import { useStats } from './useStats';
 
 const THEME_CHOICES: readonly SegmentOption<ThemeChoice>[] = [
@@ -45,13 +46,18 @@ export function SettingsScreen() {
         <FailuresSection />
         <SettingsSection title="Apparence">
           <View style={{ padding: theme.spacing.sm }}>
-            <ChoiceSegment options={THEME_CHOICES} selected={choice} onChange={setChoice} />
+            <ChoiceSegment
+              label="Apparence"
+              options={THEME_CHOICES}
+              selected={choice}
+              onChange={setChoice}
+            />
           </View>
           <SettingsRow label="Taille du texte" value="Suit le réglage d'iOS" />
         </SettingsSection>
         <ExportSection />
         <SettingsSection title="Application">
-          <SettingsRow label="Version" value={Constants.expoConfig?.version ?? '–'} />
+          <SettingsRow label="Version" value={Constants.expoConfig?.version ?? PENDING_VALUE} />
         </SettingsSection>
       </View>
     </Screen>
@@ -80,21 +86,28 @@ function ServerSection() {
         label="Dernière synchro"
         value={lastSuccessMs === null ? 'Jamais' : formatAgo(lastSuccessMs, now)}
       />
-      <SettingsRow label="Éléments sur l'iPhone" value={String(items.value ?? '–')} />
+      <SettingsRow label="Éléments sur l'iPhone" value={String(items.value ?? PENDING_VALUE)} />
       <Pressable
         accessibilityRole="button"
-        accessibilityState={{ disabled }}
+        accessibilityState={{ disabled, busy: disabled }}
         disabled={disabled}
         onPress={sync}
         style={({ pressed }) => ({
-          justifyContent: 'center',
+          alignItems: 'center',
+          flexDirection: 'row',
+          gap: theme.spacing.sm,
           minHeight: theme.sizes.target,
           paddingHorizontal: theme.spacing.lg,
           paddingVertical: theme.spacing.md,
           backgroundColor: pressed ? theme.colors.border : undefined,
         })}
       >
-        <ThemedText color={disabled ? 'textMuted' : 'accent'}>Synchroniser maintenant</ThemedText>
+        {disabled ? (
+          <ActivityIndicator testID="sync-spinner" color={theme.colors.textMuted} />
+        ) : null}
+        <ThemedText color={disabled ? 'textMuted' : 'accent'} style={{ flexShrink: 1 }}>
+          Synchroniser maintenant
+        </ThemedText>
       </Pressable>
     </SettingsSection>
   );

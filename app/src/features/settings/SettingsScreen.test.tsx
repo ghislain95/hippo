@@ -4,6 +4,7 @@ import { Dimensions } from 'react-native';
 import { anItem, lastPage, type Item } from '@/features/offline/__fixtures__/builders';
 import { answers, TEST_TOKEN, type Answer } from '@/features/offline/__fixtures__/fakeServer';
 import { tearDown } from '@/features/offline/__fixtures__/harness';
+import { statsAnswers } from '@/testing/fakeStats';
 import {
   inTab,
   press,
@@ -164,16 +165,49 @@ describe('The theme choice is never cut', () => {
     await setFontScale(1.235);
     const segment = () => screen.getByTestId('choice-segment');
     expect(segment()).toHaveStyle({ flexDirection: 'row' });
+    expect(segment().props).toEqual(
+      expect.objectContaining({ accessibilityRole: 'tablist', accessibilityLabel: 'Apparence' }),
+    );
+    expect(within(segment()).getAllByRole('tab')).toHaveLength(3);
 
     await act(async () => {
       screen.getByText('Automatique').props.onTextLayout({ nativeEvent: { lines: [{}, {}] } });
     });
 
     expect(segment()).toHaveStyle({ flexDirection: 'column' });
-    expect(screen.getByRole('button', { name: 'Automatique' })).toHaveStyle({ minHeight: 44 });
+    expect(screen.getByRole('tab', { name: 'Automatique' })).toHaveStyle({ minHeight: 44 });
 
     // Another text size tries side by side again.
     await setFontScale(1);
     expect(segment()).toHaveStyle({ flexDirection: 'row' });
+  });
+});
+
+describe('Réglages reads well with VoiceOver', () => {
+  test('Synchroniser maintenant says it is busy while it runs', async () => {
+    const app = await showSettings();
+    const held = app.server.hold();
+    app.server.answer(held.answer);
+    const button = () => screen.getByRole('button', { name: 'Synchroniser maintenant' });
+
+    await press(button());
+
+    expect(button().props.accessibilityState).toEqual({ disabled: true, busy: true });
+    expect(within(button()).getByTestId('sync-spinner')).toBeOnTheScreen();
+    await act(async () => held.release(answers.page(lastPage({}, 'T3'))));
+    await settle();
+    expect(button().props.accessibilityState).toEqual({ disabled: false, busy: false });
+    expect(within(button()).queryByTestId('sync-spinner')).toBeNull();
+  });
+
+  test('a value still awaited is read « en attente »', async () => {
+    await renderApp({ content: {}, stats: statsAnswers.never() });
+    await press(inTab('today').getByRole('button', { name: 'Réglages' }));
+    await settle(100);
+
+    const settings = within(screen.getByTestId('settings-screen'));
+    expect(settings.getByLabelText('File de la nuit : en attente')).toBeVisible();
+    expect(settings.getByLabelText('Coût du mois : en attente')).toBeVisible();
+    expect(settings.getAllByText('–').length).toBeGreaterThan(0);
   });
 });

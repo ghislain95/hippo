@@ -54,6 +54,7 @@ export function FailureRow({ entry, offline }: Props) {
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`${entry.title}, ${path}, ${reason}`}
+        accessibilityHint={failureTexts.openHint}
         // Leaves the sheet for the item, in Aujourd'hui's stack (settings design D5).
         onPress={() =>
           router.navigate({ pathname: '/(tabs)/(today)/item/[id]', params: { id: entry.id } })

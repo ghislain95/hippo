@@ -27,6 +27,7 @@ export function ExportSection() {
           accessibilityRole="button"
           accessibilityLabel={label}
           accessibilityState={{ disabled, busy: running }}
+          accessibilityHint={offline && !running ? menuTexts.needsNetwork : undefined}
           disabled={disabled}
           onPress={start}
           style={({ pressed }) => ({

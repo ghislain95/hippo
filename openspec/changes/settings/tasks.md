@@ -41,7 +41,7 @@ No contract, migration or schema change (design, Context): the work starts with 
 ## 7. Integration
 
 - [ ] 7.1 `make check` green (with `npm ci` in `api/` and `app/`), and `make doctor-app-versions` green (package.json changed).
-- [ ] 7.2 `make build-ios-sim`, then on the iPhone 18 Pro simulator: each theme forced and relaunched (native bars and alerts follow), the figures and the budget alert with a local backend, « Relancer », the export and its share sheet, the month name under Hermes (design D4); fix what differs and note it in `design.md`.
-- [ ] 7.3 `code-reviewer` on the uncommitted diff, then `/web-design-guidelines` on the settings and today files; no 🛑 nor 🔴 left open.
+- [x] 7.2 `make build-ios-sim`, then on the iPhone 18 Pro simulator: each theme forced and relaunched (native bars and alerts follow), the figures and the budget alert with a local backend, « Relancer », the export and its share sheet, the month name under Hermes (design D4); fix what differs and note it in `design.md`.
+- [x] 7.3 `code-reviewer` on the uncommitted diff, then `/web-design-guidelines` on the settings and today files; no 🛑 nor 🔴 left open.
 - [ ] 7.4 `/opsx:verify settings` passes.
 - [ ] 7.5 `/dod-check` passes (make check green, definition of done in docs/dev/workflow.md).

@@ -8,7 +8,7 @@ import { useTheme } from '@/ui/theme/useTheme';
 
 import { FailureRow } from './FailureRow';
 import { SettingsSection } from './SettingsSection';
-import { failuresTitle, failureTexts } from './texts';
+import { failuresTitle, failureTexts, PENDING_LABEL, PENDING_VALUE } from './texts';
 
 /**
  * « Échecs · N » (RG-35, RG-97, settings design D5): the failed items of the copy, offline too,
@@ -26,6 +26,8 @@ export function FailuresSection() {
     >
       {entries.length === 0 ? (
         <View
+          accessible
+          accessibilityLabel={failed.value === undefined ? PENDING_LABEL : failureTexts.none}
           style={{
             justifyContent: 'center',
             minHeight: theme.sizes.target,
@@ -34,7 +36,7 @@ export function FailuresSection() {
           }}
         >
           <ThemedText color="textMuted">
-            {failed.value === undefined ? '–' : failureTexts.none}
+            {failed.value === undefined ? PENDING_VALUE : failureTexts.none}
           </ThemedText>
         </View>
       ) : (

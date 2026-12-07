@@ -1,6 +1,10 @@
 // The texts of « Échecs » and « Export » in Réglages (mockups S1 to S5, settings design D5, D6).
 // Pure: no React. The reasons of a failure are the fiche's (`failureReasonOf`).
 
+/** A value not known yet, drawn as a dash; VoiceOver reads the session text « en attente ». */
+export const PENDING_VALUE = '–';
+export const PENDING_LABEL = 'en attente';
+
 export const failureTexts = {
   title: 'Échecs',
   none: 'Aucun échec.',
@@ -8,6 +12,8 @@ export const failureTexts = {
   /** Session text: while « Relancer » waits for its answer. */
   sending: 'Envoi…',
   privateItem: 'Privé · jamais relancé',
+  /** Session text: the hint of a row, which opens the item. */
+  openHint: "Ouvre l'élément",
   footnote: "« Relancer » remet l'élément dans la file de la nuit, au tarif du batch.",
 } as const;
 
