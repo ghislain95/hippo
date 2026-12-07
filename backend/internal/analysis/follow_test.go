@@ -452,7 +452,9 @@ func TestFollowStoreFailures(t *testing.T) {
 		e.ended(b, valid(t, ids[0], tipInput(dev)), valid(t, ids[1], tipInput(dev)))
 		cfg := e.cfg
 		cfg.ReadTimeout = 50 * time.Millisecond
-		// The bound passes while the second line is read: its write finds the context done.
+		// The bound passes while the second line is read at the latest: its write finds the
+		// context done. Under load it may pass during the first line's write instead, between
+		// two statements of its transaction (sql.ErrTxDone): a timeout all the same.
 		e.ai.OnLine(func(ctx context.Context, n int) {
 			if n == 1 {
 				<-ctx.Done()
