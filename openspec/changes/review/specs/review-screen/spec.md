@@ -273,7 +273,7 @@ Without an answer to `GET /api/review` within 15 seconds, or with `502`, `503` o
 - **THEN** « Revue indisponible » and « Le serveur a répondu HTTP 500. » are shown with « Réessayer », without « Terminer »
 
 ### Requirement: An empty review says there is nothing new and can still be completed
-A review with no item and no proposal SHALL show « Rien de neuf » and « Aucun élément rangé depuis ta dernière revue. », or « Aucun élément rangé pour l'instant. » when the review date is null, with « Terminer » in the header. A review with proposals and no item SHALL show the proposals, then « Aucun élément rangé depuis ta dernière revue. » in place of the items (RG-70, RG-73).
+A review with no item and no proposal SHALL show « Rien de neuf » and « Aucun élément rangé depuis ta dernière revue. », or « Aucun élément rangé pour l'instant. » when the review date is null, with « Terminer » in the header. A review with proposals and no item SHALL show the proposals, then « Aucun élément rangé depuis ta dernière revue. » in place of the items, or « Aucun élément rangé pour l'instant. » when the review date is null (RG-70, RG-73).
 
 #### Scenario: Nothing new is said and Terminer stays
 - **GIVEN** a review answering no item and no proposal, with `last_review_at` and `reviewed_until` set
@@ -284,6 +284,11 @@ A review with no item and no proposal SHALL show « Rien de neuf » and « Aucun
 - **GIVEN** a review answering the proposed category Kubernetes and no item
 - **WHEN** the review screen is shown
 - **THEN** Kubernetes is shown in « Propositions », followed by « Aucun élément rangé depuis ta dernière revue. », and « Rien de neuf » is absent
+
+#### Scenario: Proposals without item at a first review are shown alone
+- **GIVEN** a review answering the proposed category Kubernetes, no item, and `last_review_at` null
+- **WHEN** the review screen is shown
+- **THEN** Kubernetes is shown in « Propositions », followed by « Aucun élément rangé pour l'instant. », and « Aucun élément rangé depuis ta dernière revue. » is absent
 
 ### Requirement: The review logs nothing
 No log line of the app SHALL hold a title, a category, type or tag name, a proposal's reason or a date of the review, on success or failure (ADR-0027).

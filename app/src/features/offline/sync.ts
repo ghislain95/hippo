@@ -1,5 +1,12 @@
 import type { ApiClient } from '@/api/client';
-import { applyPage, replaceCopy, rowsOf, type SyncPage } from '@/features/offline/apply';
+import {
+  applyPage,
+  replaceCopy,
+  reviewDateOf,
+  rowsOf,
+  storeReviewDate,
+  type SyncPage,
+} from '@/features/offline/apply';
 import type { CacheDb, CacheExecutor } from '@/features/offline/db/CacheDb';
 import { createNextCopy, dropNextCopy } from '@/features/offline/schema';
 
@@ -265,6 +272,7 @@ export class SyncEngine {
           const last = page.next_cursor === null;
           const succeededAt = this.now();
           const firstOfFull = full && cursor === null;
+          let reviewDateChanged = false;
           try {
             await db.write(async (tx) => {
               if (full) {
@@ -284,6 +292,10 @@ export class SyncEngine {
                   : 'UPDATE sync_state SET next_cursor = ? WHERE id = 1',
                 last ? [page.sync_token, succeededAt] : [full ? page.next_cursor : null],
               );
+              if (last) {
+                // With the token of the last page only: a sync cut before it keeps the date.
+                reviewDateChanged = await storeReviewDate(tx, reviewDateOf(page));
+              }
             });
           } catch {
             if (full) {
@@ -298,7 +310,8 @@ export class SyncEngine {
           }
           rows += rowsOf(page);
           items += page.items.length;
-          if (full ? last : rowsOf(page) > 0) {
+          // A new review date alone changes the review block (review design D3).
+          if ((full ? last : rowsOf(page) > 0) || reviewDateChanged) {
             this.applied();
           }
           if (last) {

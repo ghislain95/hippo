@@ -1,0 +1,77 @@
+import { useRouter } from 'expo-router';
+import { Pressable, StyleSheet, View } from 'react-native';
+
+import type { ReviewCounts } from '@/features/offline/queries';
+import { blockLabel, blockLine, REVIEW_TITLE } from '@/features/review/texts';
+import { tint } from '@/ui/colour';
+import { Icon } from '@/ui/Icon';
+import { ThemedText } from '@/ui/ThemedText';
+import { useTheme } from '@/ui/theme/useTheme';
+
+type Props = {
+  counts: ReviewCounts;
+};
+
+/**
+ * « Revue de la nuit » (RG-70, review design D5): what the AI filed since the last review, from the
+ * copy only, as one button that opens the review.
+ */
+export function ReviewBlock({ counts }: Props) {
+  const theme = useTheme();
+  const router = useRouter();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={blockLabel(counts)}
+      onPress={() => router.navigate('/review')}
+      style={({ pressed }) => [
+        styles.card,
+        {
+          gap: theme.spacing.md,
+          padding: theme.spacing.lg,
+          minHeight: theme.sizes.target,
+          borderRadius: theme.radius.card,
+          borderColor: theme.colors.border,
+          backgroundColor: pressed ? theme.colors.border : theme.colors.surface,
+        },
+      ]}
+    >
+      <View
+        style={[
+          styles.icon,
+          {
+            padding: theme.spacing.sm,
+            borderRadius: theme.radius.control,
+            backgroundColor: tint(theme.colors.accent, theme.colors.surface),
+          },
+        ]}
+      >
+        <Icon name="moon.stars" size="subheading" color="accent" />
+      </View>
+      <View style={[styles.grow, { gap: theme.spacing.xxs }]}>
+        <ThemedText size="subheading" weight="semibold">
+          {REVIEW_TITLE}
+        </ThemedText>
+        <ThemedText size="caption" color="textMuted">
+          {blockLine(counts)}
+        </ThemedText>
+      </View>
+      <Icon name="chevron.right" />
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  card: {
+    alignItems: 'center',
+    borderWidth: StyleSheet.hairlineWidth,
+    flexDirection: 'row',
+  },
+  icon: {
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  grow: {
+    flex: 1,
+  },
+});

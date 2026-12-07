@@ -28,6 +28,48 @@ export function rowsOf(page: SyncPage): number {
 }
 
 /**
+ * The review date the copy knows (review design D2): unknown until a last page brings a readable
+ * one; known, null before any review.
+ */
+export type ReviewDate = { known: false } | { known: true; ms: number | null };
+
+/**
+ * The review date a last page brings (review design D3): replaced, never maximised. The member
+ * absent (an older server) or not a readable date leaves it unknown; it never fails the sync.
+ */
+export function reviewDateOf(page: SyncPage): ReviewDate {
+  if (!('last_review_at' in page)) {
+    return { known: false };
+  }
+  const value: unknown = page.last_review_at;
+  if (value === null) {
+    return { known: true, ms: null };
+  }
+  const ms = typeof value === 'string' ? Date.parse(value) : NaN;
+  return Number.isNaN(ms) ? { known: false } : { known: true, ms };
+}
+
+/** The review date the copy holds. */
+export async function storedReviewDate(db: CacheExecutor): Promise<ReviewDate> {
+  const row = await db.first<{ review_known: number; last_review_ms: number | null }>(
+    'SELECT review_known, last_review_ms FROM sync_state WHERE id = 1',
+  );
+  return row === null || row.review_known === 0
+    ? { known: false }
+    : { known: true, ms: row.last_review_ms };
+}
+
+/** Writes the review date of a last page; true when it changed what the copy held. */
+export async function storeReviewDate(tx: CacheExecutor, date: ReviewDate): Promise<boolean> {
+  const before = await storedReviewDate(tx);
+  await tx.run('UPDATE sync_state SET review_known = ?, last_review_ms = ? WHERE id = 1', [
+    date.known ? 1 : 0,
+    date.known ? date.ms : null,
+  ]);
+  return before.known !== date.known || (before.known && date.known && before.ms !== date.ms);
+}
+
+/**
  * Applies one page to the live copy or to the next one (design D5): live rows upserted by id
  * (a content type by its key), tombstones deleting their row, then the index rows of the page's
  * items and of every item carrying a tag the page received or removed rewritten (D6). On the
@@ -148,7 +190,12 @@ function summaryOf(item: Item): ItemSummary {
 }
 
 /** Milliseconds since the Unix epoch of an RFC 3339 date of the contract (design D3). */
-function millisOf(date: string): number {
+function millisOf(date: string): number;
+function millisOf(date: string | null): number | null;
+function millisOf(date: string | null): number | null {
+  if (date === null) {
+    return null;
+  }
   const ms = Date.parse(date);
   if (Number.isNaN(ms)) {
     throw new Error('A date of the page is not RFC 3339');
@@ -163,13 +210,14 @@ function bool(value: boolean): SqlValue {
 async function upsertItem(tx: CacheExecutor, t: CopyTables, item: Item): Promise<void> {
   await tx.run(
     `INSERT INTO ${t.items} (id, kind, status, is_private, content_type, category_id, is_pinned,
-       read_status, created_ms, updated_ms, summary, item)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       read_status, created_ms, updated_ms, analyzed_ms, summary, item)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT (id) DO UPDATE SET kind = excluded.kind, status = excluded.status,
        is_private = excluded.is_private, content_type = excluded.content_type,
        category_id = excluded.category_id, is_pinned = excluded.is_pinned,
        read_status = excluded.read_status, created_ms = excluded.created_ms,
-       updated_ms = excluded.updated_ms, summary = excluded.summary, item = excluded.item`,
+       updated_ms = excluded.updated_ms, analyzed_ms = excluded.analyzed_ms,
+       summary = excluded.summary, item = excluded.item`,
     [
       item.id,
       item.kind,
@@ -181,6 +229,7 @@ async function upsertItem(tx: CacheExecutor, t: CopyTables, item: Item): Promise
       item.read_status,
       millisOf(item.created_at),
       millisOf(item.updated_at),
+      millisOf(item.analyzed_at),
       JSON.stringify(summaryOf(item)),
       JSON.stringify(item),
     ],

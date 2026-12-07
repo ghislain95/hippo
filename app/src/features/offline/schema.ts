@@ -2,7 +2,7 @@ import type { CacheDb, CacheExecutor } from '@/features/offline/db/CacheDb';
 import { sha256Hex } from '@/features/offline/sha256';
 
 /** The schema version of the copy this build creates (`PRAGMA user_version`, design D3). */
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;
 
 /** The live copy's tables, or the next copy's a full sync fills (design D8). */
 export type CopyTarget = 'live' | 'next';
@@ -32,6 +32,10 @@ export function tablesOf(target: CopyTarget): CopyTables {
 /**
  * The data tables of a copy (design D3), without their secondary indexes: those keep their name
  * through a rename, so they are created on the live tables only (`createIndexes`).
+ *
+ * Frozen with entry 1, as `createIndexes`: entry 1 calls them, and `create` runs every entry, so
+ * a later migration never edits them. It adds a step that both its entry and `createNextCopy`
+ * call (review design D2): `addAnalysisColumn`.
  */
 function dataTables(target: CopyTarget): string {
   const t = tablesOf(target);
@@ -72,7 +76,7 @@ function dataTables(target: CopyTarget): string {
     );`;
 }
 
-/** The secondary indexes of the live tables. */
+/** The secondary indexes of the live tables. Frozen with entry 1, as `dataTables`. */
 export async function createIndexes(tx: CacheExecutor): Promise<void> {
   await tx.exec(`
     CREATE INDEX items_created ON items (created_ms DESC, id DESC);
@@ -80,11 +84,40 @@ export async function createIndexes(tx: CacheExecutor): Promise<void> {
     CREATE INDEX item_tags_tag ON item_tags (tag_id);`);
 }
 
+async function hasTable(tx: CacheExecutor, name: string): Promise<boolean> {
+  const row = await tx.first<{ found: number }>(
+    "SELECT 1 AS found FROM sqlite_master WHERE type = 'table' AND name = ?",
+    [name],
+  );
+  return row !== null;
+}
+
+/**
+ * Adds `analyzed_ms` (milliseconds since the epoch, null when never analysed) to a target's items
+ * and fills it from the stored Item JSON, as `apply.ts` parses `created_at`. An unreadable or
+ * missing date stays null rather than failing the migration, which would drop the copy. Frozen
+ * with entry 2 (review design D2).
+ */
+async function addAnalysisColumn(tx: CacheExecutor, target: CopyTarget): Promise<void> {
+  const { items } = tablesOf(target);
+  await tx.exec(`ALTER TABLE ${items} ADD COLUMN analyzed_ms INTEGER`);
+  const rows = await tx.all<{ key: number; analyzed_at: unknown }>(
+    `SELECT key, json_extract(item, '$.analyzed_at') AS analyzed_at FROM ${items}`,
+  );
+  for (const row of rows) {
+    const ms = typeof row.analyzed_at === 'string' ? Date.parse(row.analyzed_at) : NaN;
+    if (!Number.isNaN(ms)) {
+      await tx.run(`UPDATE ${items} SET analyzed_ms = ? WHERE key = ?`, [ms, row.key]);
+    }
+  }
+}
+
 /**
  * The migrations, in order: entry n brings a copy from version n to n + 1. A later version adds
- * an entry, it never edits one (design D4).
+ * an entry, it never edits one (design D4). Exported for the migration tests only.
  */
-const MIGRATIONS: ((tx: CacheExecutor) => Promise<void>)[] = [
+export const MIGRATIONS: readonly ((tx: CacheExecutor) => Promise<void>)[] = [
+  // Entry 1: the first copy.
   async (tx) => {
     await tx.exec(dataTables('live'));
     await createIndexes(tx);
@@ -97,6 +130,18 @@ const MIGRATIONS: ((tx: CacheExecutor) => Promise<void>)[] = [
         last_success_ms INTEGER
       ) STRICT;
       INSERT INTO sync_state (id) VALUES (1);`);
+  },
+  // Entry 2: each item's analysis date, and the review date of the last page (review design D2).
+  // The next copy of an interrupted full sync is migrated too, so that the sync resumes it.
+  async (tx) => {
+    await addAnalysisColumn(tx, 'live');
+    if (await hasTable(tx, tablesOf('next').items)) {
+      await addAnalysisColumn(tx, 'next');
+    }
+    // review_known 0: the date is unknown until the next sync's last page brings it.
+    await tx.exec(`
+      ALTER TABLE sync_state ADD COLUMN review_known INTEGER NOT NULL DEFAULT 0;
+      ALTER TABLE sync_state ADD COLUMN last_review_ms INTEGER;`);
   },
 ];
 
@@ -142,7 +187,8 @@ export async function openCopy(db: CacheDb, fingerprint: string): Promise<void> 
       await tx.exec(`
         DELETE FROM items; DELETE FROM item_tags; DELETE FROM categories;
         DELETE FROM content_types; DELETE FROM tags; DELETE FROM items_fts;
-        UPDATE sync_state SET sync_token = NULL, next_cursor = NULL, last_success_ms = NULL;`);
+        UPDATE sync_state SET sync_token = NULL, next_cursor = NULL, last_success_ms = NULL,
+          review_known = 0, last_review_ms = NULL;`);
     } else if (state?.next_cursor == null) {
       // Leftovers of a killed app with no cursor to resume them; with a cursor, the next sync
       // continues the interrupted full sync into them (D8).
@@ -174,6 +220,7 @@ export async function dropNextCopy(tx: CacheExecutor): Promise<void> {
 export async function createNextCopy(tx: CacheExecutor): Promise<void> {
   await dropNextCopy(tx);
   await tx.exec(dataTables('next'));
+  await addAnalysisColumn(tx, 'next');
 }
 
 async function create(db: CacheDb): Promise<void> {

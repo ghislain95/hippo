@@ -11,7 +11,9 @@ import {
   tearDown,
   tempFolder,
 } from '@/features/offline/__fixtures__/harness';
-import { getItem, listCategories, listItems } from '@/features/offline/queries';
+import { asVersion1 } from '@/features/offline/__fixtures__/olderCopy';
+import { storedReviewDate } from '@/features/offline/apply';
+import { getItem, listCategories, listItems, reviewCounts } from '@/features/offline/queries';
 import { SCHEMA_VERSION, schemaVersion } from '@/features/offline/schema';
 import { readSyncState } from '@/features/offline/sync';
 
@@ -32,6 +34,7 @@ describe("The copy's schema is versioned and never blocks the app", () => {
   test('A new copy is created at the current version', async () => {
     const db = await openTestCopy(tempFolder());
 
+    expect(SCHEMA_VERSION).toBe(2);
     expect(await schemaVersion(db)).toBe(SCHEMA_VERSION);
     // 2 is INCREMENTAL: a replaced copy frees its space (D3).
     expect(await db.first('PRAGMA auto_vacuum')).toEqual({ auto_vacuum: 2 });
@@ -42,6 +45,7 @@ describe("The copy's schema is versioned and never blocks the app", () => {
       nextCursor: null,
       lastSuccessMs: null,
     });
+    expect(await storedReviewDate(db)).toEqual({ known: false });
   });
 
   test('A copy of an unknown version is dropped and refilled', async () => {
@@ -96,6 +100,84 @@ describe("The copy's schema is versioned and never blocks the app", () => {
   });
 });
 
+describe('A copy of version 1 is migrated', () => {
+  const at = (time: string) => `2026-12-07T${time}:00Z`;
+
+  test('A copy of version 1 is migrated without a full sync', async () => {
+    const folder = tempFolder();
+    const first = await setUp(folder);
+    await syncLast(
+      first,
+      { items: [anItem({ analyzed_at: at('02:00') }), anItem({ analyzed_at: null })] },
+      'T1',
+    );
+    await asVersion1(first.db);
+    await first.db.close();
+
+    const h = await setUp(folder);
+    await syncPages(h, lastPage({ lastReviewAt: at('01:00') }, 'T2'));
+
+    expect(await schemaVersion(h.db)).toBe(SCHEMA_VERSION);
+    expect(h.server.requests[0]?.syncToken).toBe('T1');
+    expect(await reviewCounts(h.db)).toEqual({ items: 1, categories: 0, types: 0 });
+  });
+
+  test('A migrated copy does not know its review date before its next sync', async () => {
+    const folder = tempFolder();
+    const first = await setUp(folder);
+    await syncLast(first, { items: [anItem({ analyzed_at: at('02:00') })] }, 'T1');
+    await asVersion1(first.db);
+    await first.db.close();
+
+    const db = await openTestCopy(folder);
+
+    expect(await reviewCounts(db)).toBeNull();
+  });
+
+  test('a copy whose migration fails is recreated empty and refilled by a full sync', async () => {
+    const folder = tempFolder();
+    const first = await setUp(folder);
+    const itemA = anItem({ analyzed_at: at('02:00') });
+    await syncLast(first, { items: [itemA] }, 'T1');
+    // A version 1 copy that already has the column entry 2 adds: its ADD COLUMN fails.
+    await first.db.write((tx) => tx.exec('PRAGMA user_version = 1'));
+    await first.db.close();
+
+    const h = await setUp(folder);
+    expect(await schemaVersion(h.db)).toBe(SCHEMA_VERSION);
+    expect(await itemIds(h.db)).toEqual([]);
+    const itemB = anItem();
+    await syncPages(h, lastPage({ items: [itemB] }, 'T2'));
+
+    expect(h.server.requests[0]).toMatchObject({ syncToken: null, cursor: null });
+    expect(await itemIds(h.db)).toEqual([itemB.id]);
+  });
+
+  test('A full sync interrupted under version 1 resumes after the migration', async () => {
+    const folder = tempFolder();
+    const first = await setUp(folder);
+    const itemA = anItem();
+    const itemB = anItem({ analyzed_at: at('02:00') });
+    const itemC = anItem();
+    await syncLast(first, { items: [itemA] }, 'T1');
+    first.server.answer(
+      answers.expired(),
+      answers.page(middlePage({ items: [itemB] }, 'C1')),
+      answers.noAnswer(),
+    );
+    await first.engine.sync();
+    await asVersion1(first.db);
+    await first.db.close();
+
+    const h = await setUp(folder);
+    await syncPages(h, lastPage({ items: [itemC], lastReviewAt: at('01:00') }, 'T2'));
+
+    expect(h.server.requests[0]).toMatchObject({ cursor: 'C1', syncToken: null });
+    expect((await itemIds(h.db)).sort()).toEqual([itemB.id, itemC.id].sort());
+    expect(await reviewCounts(h.db)).toEqual({ items: 1, categories: 0, types: 0 });
+  });
+});
+
 describe('The copy is bound to its server and token', () => {
   test('A copy filled for another token is emptied', async () => {
     const folder = tempFolder();
@@ -122,6 +204,23 @@ describe('The copy is bound to its server and token', () => {
         expect(indexOf(bytes, encode(marker))).toBe(-1);
       }
     }
+  });
+
+  test('A copy filled for another token forgets its review date', async () => {
+    const folder = tempFolder();
+    const tokenA = 'token-a-0123456789abcdef0123456789';
+    const tokenB = 'token-b-0123456789abcdef0123456789';
+    const withA = await setUp(folder, tokenA);
+    await syncPages(withA, lastPage({ lastReviewAt: '2026-12-07T02:00:00Z' }, 'T1'));
+    expect(await storedReviewDate(withA.db)).toEqual({
+      known: true,
+      ms: Date.parse('2026-12-07T02:00:00Z'),
+    });
+    await withA.db.close();
+
+    const db = await openTestCopy(folder, tokenB);
+
+    expect(await storedReviewDate(db)).toEqual({ known: false });
   });
 });
 

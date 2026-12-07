@@ -1,0 +1,26 @@
+// A copy of schema version 1, for the migration tests (review design D13): a copy filled by sync
+// pages at the current version, then the schema of entry 2 reversed. The only schema SQL of the
+// fixtures; it writes no data, so the state stays the one the sync pages set (testing.md).
+import type { CacheDb, CacheExecutor } from '@/features/offline/db/CacheDb';
+
+async function hasTable(tx: CacheExecutor, name: string): Promise<boolean> {
+  const row = await tx.first<{ found: number }>(
+    "SELECT 1 AS found FROM sqlite_master WHERE type = 'table' AND name = ?",
+    [name],
+  );
+  return row !== null;
+}
+
+/** Turns a copy of the current version back into a copy of version 1, its rows kept. */
+export async function asVersion1(db: CacheDb): Promise<void> {
+  await db.write(async (tx) => {
+    await tx.exec('ALTER TABLE items DROP COLUMN analyzed_ms');
+    if (await hasTable(tx, 'next_items')) {
+      await tx.exec('ALTER TABLE next_items DROP COLUMN analyzed_ms');
+    }
+    await tx.exec(`
+      ALTER TABLE sync_state DROP COLUMN review_known;
+      ALTER TABLE sync_state DROP COLUMN last_review_ms;
+      PRAGMA user_version = 1;`);
+  });
+}

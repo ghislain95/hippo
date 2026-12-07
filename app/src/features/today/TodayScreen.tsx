@@ -14,11 +14,13 @@ import { useNow } from '@/ui/useNow';
 
 import { ReadingBlock } from './ReadingBlock';
 import { ResumeCard } from './ResumeCard';
+import { ReviewBlock } from './ReviewBlock';
 import { useToday } from './useToday';
 
 /**
- * Aujourd'hui, the screen the app opens on: what there is to read, from the copy only. Each block
- * is independent, and absent when it has nothing to show (RG-100, RG-101).
+ * Aujourd'hui, the screen the app opens on: what the AI filed since the last review and what there
+ * is to read, from the copy only. Each block is independent, and absent when it has nothing to show
+ * (RG-70, RG-100, RG-101); « Rien à lire » looks at the two reading blocks only.
  */
 export function TodayScreen() {
   const theme = useTheme();
@@ -39,6 +41,7 @@ export function TodayScreen() {
       ) : (
         <>
           <ResyncNotice />
+          {today.value?.review ? <ReviewBlock counts={today.value.review} /> : null}
           {today.value?.resume ? <ResumeCard entry={today.value.resume} /> : null}
           {today.value && today.value.reading.length > 0 ? (
             <ReadingBlock entries={today.value.reading} total={today.value.toRead} />

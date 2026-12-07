@@ -12,7 +12,11 @@ export default function TabLayout({ segment }: { segment: string }) {
   return (
     <TabStack>
       {segment === '(today)' ? (
-        <Stack.Screen name="index" options={{ title: "Aujourd'hui" }} />
+        // An array, not a fragment: the stack reads its screens from its direct children.
+        [
+          <Stack.Screen key="index" name="index" options={{ title: "Aujourd'hui" }} />,
+          <Stack.Screen key="review" name="review" options={{ title: 'Revue de la nuit' }} />,
+        ]
       ) : (
         <Stack.Screen name="library" options={{ title: 'Bibliothèque' }} />
       )}
