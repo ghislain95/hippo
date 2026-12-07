@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Hippo API
-  version: 0.7.0
+  version: 0.7.1
   summary: Personal second brain — capture, nightly analysis, reading.
   description: |
     Contract between the Hippo backend (Go, on the home NAS) and the Expo app and its share
@@ -1898,10 +1898,12 @@ components:
 
     Stats:
       type: object
+      description: The authenticated user's statistics, read in one snapshot of the database (RG-90).
       required: [items_by_status, queue_size, failed_count, month_cost_usd, monthly_budget_usd, budget_reached]
       properties:
         items_by_status:
           type: object
+          description: The number of the user's live items at each processing status, private items included; a deleted item counts nowhere, and a status without items is 0.
           required: [queued, extracted, submitted, analyzed, failed]
           properties:
             queued:
@@ -1916,17 +1918,21 @@ components:
               type: integer
         queue_size:
           type: integer
-          description: Items waiting for the next batch.
+          description: Items the next nightly batch would select, without its cap of 200 items per batch; live, `extracted` and not private (RG-12, RG-32). A queued reanalysis counts; an item waiting for its extraction does not.
         failed_count:
           type: integer
+          description: The user's live items in `failed` (RG-35); always equal to `items_by_status.failed`.
         month_cost_usd:
           type: number
-          description: AI cost of the current month, from the tokens really used (RG-80, RG-82).
+          format: double
+          description: Recorded AI cost of the current calendar month in Paris time, from the tokens really used (RG-80, RG-82) - the user's batches, by the month they were sent, and immediate analyses. A batch still in progress counts once its cost is recorded. The very sum the budget guards compare; unrounded.
         monthly_budget_usd:
           type: number
+          format: double
+          description: The configured monthly budget (`MONTHLY_BUDGET_USD`).
         budget_reached:
           type: boolean
-          description: No analysis until the 1st of next month (RG-81).
+          description: True when `month_cost_usd` is at least `monthly_budget_usd` (a budget of 0 is reached at once); no analysis is sent, nightly nor immediate, until the 1st of next month in Paris time (RG-81).
 
     ItemTombstone:
       type: object

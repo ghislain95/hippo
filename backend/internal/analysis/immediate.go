@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/ghislain95/hippo/backend/internal/capture"
+	"github.com/ghislain95/hippo/backend/internal/schedule"
 	"github.com/ghislain95/hippo/backend/internal/store"
 )
 
@@ -140,7 +141,7 @@ func (p *Pass) analyze(ctx context.Context, line *immediateLine) (store.Item, er
 	}
 	// 5. The month's spend, under the lock: no other call nor batch passes it meanwhile. A batch
 	// without a recorded cost does not block (design D12).
-	from, to := monthBounds(p.cfg.Now(), p.cfg.Location)
+	from, to := schedule.MonthBounds(p.cfg.Now(), p.cfg.Location)
 	spent, err := p.cfg.Store.MonthSpend(ctx, userID, from, to)
 	if err != nil {
 		line.outcome, line.level, line.err = outcomeFailed, slog.LevelError, err

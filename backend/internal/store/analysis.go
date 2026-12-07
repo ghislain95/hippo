@@ -68,6 +68,11 @@ func (s *Store) ItemForAnalysis(ctx context.Context, userID, id string) (Analysi
 	return item, nil
 }
 
+// analysisQueueWhere is the condition, besides the user, of an item waiting for the nightly
+// batch: extracted, not private, not deleted (RG-12, RG-32). AnalysisQueue selects by it and
+// Stats counts by it, so that the queue shown never differs from the queue sent (stats design D3).
+const analysisQueueWhere = `status = 'extracted' AND is_private = 0 AND deleted_at IS NULL`
+
 // AnalysisQueue returns at most limit items of userID waiting for the nightly batch: extracted,
 // not private, not deleted, oldest capture first (ULIDs from the store clock), the order in
 // which the batch takes them and leaves the surplus waiting (RG-12, RG-30 to RG-32, RG-90).
@@ -79,7 +84,7 @@ func (s *Store) AnalysisQueue(ctx context.Context, userID string, limit int) ([]
 	rows, err := s.db.QueryContext(ctx,
 		`SELECT `+analysisItemColumns+`
 		 FROM items
-		 WHERE user_id = ? AND status = 'extracted' AND is_private = 0 AND deleted_at IS NULL
+		 WHERE user_id = ? AND `+analysisQueueWhere+`
 		 ORDER BY id
 		 LIMIT ?`, userID, limit)
 	if err != nil {

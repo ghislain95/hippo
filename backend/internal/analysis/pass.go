@@ -13,6 +13,7 @@ import (
 
 	"github.com/ghislain95/hippo/backend/internal/analysis/prompt"
 	"github.com/ghislain95/hippo/backend/internal/analysis/schema"
+	"github.com/ghislain95/hippo/backend/internal/schedule"
 	"github.com/ghislain95/hippo/backend/internal/store"
 )
 
@@ -310,7 +311,7 @@ func (p *Pass) sendUser(ctx context.Context, line *userPass) {
 		return
 	}
 	// Guard 3: the spend of the Paris calendar month stays below the budget (RG-81).
-	from, to := monthBounds(p.cfg.Now(), p.cfg.Location)
+	from, to := schedule.MonthBounds(p.cfg.Now(), p.cfg.Location)
 	spent, err := p.cfg.Store.MonthSpend(ctx, userID, from, to)
 	if err != nil {
 		fail(outcomeFailed, slog.LevelError, err)
@@ -571,14 +572,6 @@ func closeFiles(files ...*os.File) {
 	for _, f := range files {
 		_ = f.Close() // nothing to flush: the data is dropped
 	}
-}
-
-// monthBounds returns midnight of the first day of the Paris month of now and of the next
-// month, in UTC (design.md D3). Midnight never falls in a clock change in Paris.
-func monthBounds(now time.Time, loc *time.Location) (from, to time.Time) {
-	local := now.In(loc)
-	start := time.Date(local.Year(), local.Month(), 1, 0, 0, 0, 0, loc)
-	return start.UTC(), start.AddDate(0, 1, 0).UTC()
 }
 
 // reconcile matches the pending batches of userID with the batches the key holds (design.md

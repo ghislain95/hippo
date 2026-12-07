@@ -109,9 +109,11 @@ check-backend: lint-backend test-backend build-backend ## Lint, test and build t
 lint-backend: ## Lint the Go code (golangci-lint, depguard architecture rules)
 	cd backend && golangci-lint run ./...
 
+# -timeout 20m: internal/httpapi alone takes about 10 minutes under -race on a CI runner,
+# the default limit of go test; the limit still catches a hung test.
 .PHONY: test-backend
 test-backend: ## Run the Go tests (unit and integration on a real SQLite), with the race detector
-	cd backend && go test -race -cover ./...
+	cd backend && go test -race -cover -timeout 20m ./...
 
 .PHONY: build-backend
 build-backend: ## Build the backend binary into backend/bin/
