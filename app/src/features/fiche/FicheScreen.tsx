@@ -89,7 +89,7 @@ export function FicheScreen({ id }: Props) {
     router.push(href);
   };
 
-  const colour = categoryColour(entry?.category?.color, theme.colors.accent);
+  const colour = categoryColour(entry?.category?.color, theme.scheme, theme.colors.accent);
 
   let menu: FicheMenuProps | null = null;
   if (item !== null) {
