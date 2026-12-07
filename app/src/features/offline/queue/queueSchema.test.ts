@@ -1,0 +1,140 @@
+import { mkdirSync, readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+import { anItem } from '@/features/offline/__fixtures__/builders';
+import { TEST_SERVER_URL } from '@/features/offline/__fixtures__/fakeServer';
+import {
+  QUEUE_FILE,
+  setUp,
+  syncLast,
+  tearDown,
+  tempFolder,
+} from '@/features/offline/__fixtures__/harness';
+import { cacheFolderFrom } from '@/features/offline/db/cacheFolder';
+import type { CacheDb } from '@/features/offline/db/CacheDb';
+import { COPY_FILE_NAME, openCopyInCaches } from '@/features/offline/db/openCopyInCaches';
+import { openQueueInCaches, QUEUE_FILE_NAME } from '@/features/offline/db/openQueueInCaches';
+import { copyFingerprint } from '@/features/offline/schema';
+import { openNodeCacheDb } from '@/features/offline/testing/nodeCacheDb';
+
+import { openQueue, QUEUE_VERSION } from './queueSchema';
+import { WriteQueue } from './WriteQueue';
+
+afterEach(tearDown);
+
+const TOKEN_A = 'token-a-0123456789abcdef0123456789';
+const TOKEN_B = 'token-b-0123456789abcdef0123456789';
+const opened: CacheDb[] = [];
+
+afterEach(async () => {
+  for (const db of opened.splice(0)) {
+    await db.close().catch(() => undefined);
+  }
+});
+
+/** Opens `fileName` in `folder` on node:sqlite, creating the folder as expo-sqlite does. */
+const openAtNode = (fileName: string) => async (folder: string) => {
+  mkdirSync(folder, { recursive: true });
+  const db = openNodeCacheDb(join(folder, fileName));
+  opened.push(db);
+  return db;
+};
+
+async function versionOf(db: CacheDb): Promise<number> {
+  return (await db.first<{ user_version: number }>('PRAGMA user_version'))?.user_version ?? 0;
+}
+
+describe('The queue lives next to the copy, out of the backups, bound to its token', () => {
+  test('The queue goes to the caches folder next to the copy', async () => {
+    expect(cacheFolderFrom('/var/mobile/Containers/Data/Application/X/Documents/SQLite')).toBe(
+      '/var/mobile/Containers/Data/Application/X/Library/Caches/SQLite',
+    );
+    const app = tempFolder();
+    const fingerprint = copyFingerprint(TEST_SERVER_URL, TOKEN_A);
+    const defaultFolder = join(app, 'Documents', 'SQLite');
+
+    const copy = await openCopyInCaches(defaultFolder, openAtNode(COPY_FILE_NAME), fingerprint);
+    const queue = await openQueueInCaches(defaultFolder, openAtNode(QUEUE_FILE_NAME), fingerprint);
+
+    const caches = join(app, 'Library', 'Caches', 'SQLite');
+    expect(QUEUE_FILE_NAME).toBe('hippo-writes.db');
+    expect(readdirSync(caches)).toEqual(expect.arrayContaining([COPY_FILE_NAME, QUEUE_FILE_NAME]));
+    expect(readdirSync(app)).not.toContain('Documents');
+    expect(queue).not.toBeNull();
+    expect(copy).not.toBeNull();
+    expect(await versionOf(queue as CacheDb)).toBe(QUEUE_VERSION);
+    expect(QUEUE_VERSION).toBe(1);
+  });
+
+  test('An unexpected default folder opens no queue', async () => {
+    const openAt = jest.fn(openAtNode(QUEUE_FILE_NAME));
+
+    const queue = await openQueueInCaches('/var/mobile/X/Library/SQLite', openAt, 'f');
+
+    expect(queue).toBeNull();
+    expect(openAt).not.toHaveBeenCalled();
+  });
+
+  test('A queue filled for another token is emptied', async () => {
+    const folder = tempFolder();
+    const item = anItem();
+    const withA = await setUp(folder, TOKEN_A);
+    await syncLast(withA, { items: [item] }, 'T1');
+    await withA.queue.setPinned(item.id, true, withA.clock.ms);
+    expect(await withA.queue.pending()).toHaveLength(1);
+    await withA.queueDb.close();
+    await withA.db.close();
+
+    const h = await setUp(folder, TOKEN_B);
+    await syncLast(h, { items: [item] }, 'T2');
+    await h.engine.idle();
+
+    expect(await h.queue.pending()).toEqual([]);
+    expect(h.writes.requests).toEqual([]);
+    const encode = (text: string) => new TextEncoder().encode(text);
+    for (const file of readdirSync(folder)) {
+      const bytes = readFileSync(join(folder, file));
+      for (const marker of [TOKEN_A, TOKEN_B]) {
+        expect(indexOf(bytes, encode(marker))).toBe(-1);
+      }
+    }
+  });
+
+  test('A queue of an unknown version is recreated empty at version 1', async () => {
+    const folder = tempFolder();
+    const fingerprint = copyFingerprint(TEST_SERVER_URL, TOKEN_A);
+    const first = openNodeCacheDb(join(folder, QUEUE_FILE));
+    opened.push(first);
+    await openQueue(first, fingerprint);
+    await new WriteQueue(first).setPinned('01JB8Z6Q4M1X2Y3Z4A00000001', true, 1);
+    // A later build's queue: another version, another table.
+    await first.write(async (tx) => {
+      await tx.exec('CREATE TABLE later_writes (n INTEGER) STRICT');
+      await tx.exec('PRAGMA user_version = 7');
+    });
+    await first.close();
+
+    const db = openNodeCacheDb(join(folder, QUEUE_FILE));
+    opened.push(db);
+    await openQueue(db, fingerprint);
+
+    expect(await versionOf(db)).toBe(1);
+    expect(await new WriteQueue(db).pending()).toEqual([]);
+    const tables = await db.all<{ name: string }>(
+      "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name",
+    );
+    expect(tables.map((table) => table.name)).toEqual(['queue_state', 'writes']);
+  });
+});
+
+function indexOf(haystack: Uint8Array, needle: Uint8Array): number {
+  outer: for (let i = 0; i + needle.length <= haystack.length; i++) {
+    for (let j = 0; j < needle.length; j++) {
+      if (haystack[i + j] !== needle[j]) {
+        continue outer;
+      }
+    }
+    return i;
+  }
+  return -1;
+}

@@ -90,7 +90,7 @@ export class FakeHealth {
 
 export type App = Harness & {
   health: FakeHealth;
-  /** The management writes: `/api/…` but the sync. */
+  /** The writes, management and item ones: `/api/…` but the sync. */
   writes: FakeWrites;
   pathname: () => string;
   /**
@@ -146,17 +146,10 @@ export async function renderApp({
   };
   h.server.fallback = () => answers.page(lastPage({ ...reviewDate }, 'T2'));
   server?.(h.server);
-  const engine = createSyncEngine({
-    openDb: () => openDb(h.db),
-    client: h.server.client,
-    now: () => h.clock.ms,
-  });
   const health = new FakeHealth();
   const writes = new FakeWrites();
   prepareWrites?.(writes);
-  mockApp.engine = engine;
-  mockApp.menuChildren = [];
-  mockApp.client = createApiClient({
+  const client = createApiClient({
     baseUrl: TEST_SERVER_URL,
     token: TEST_TOKEN,
     fetch: (input) => {
@@ -166,6 +159,17 @@ export async function renderApp({
         : health.handle(request);
     },
   });
+  const engine = createSyncEngine({
+    openDb: () => openDb(h.db),
+    openQueue: async () => h.queueDb,
+    client: h.server.client,
+    // The app's own client: the replay's writes reach `writes`, as the management writes do.
+    writeClient: client,
+    now: () => h.clock.ms,
+  });
+  mockApp.engine = engine;
+  mockApp.menuChildren = [];
+  mockApp.client = client;
 
   recordSearchCommands();
   recordAlerts();

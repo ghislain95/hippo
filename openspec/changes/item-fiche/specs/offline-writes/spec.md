@@ -95,7 +95,7 @@ A write the server accepted SHALL leave the queue only at the end of the first s
 - **THEN** the item was shown pinned all along, and the queue is empty after the second sync
 
 ### Requirement: A refused write is dropped and said once
-A write the server refuses with a `400` or another `4xx` than `401` and `404` SHALL be dropped, the item shown again as the copy holds it, and the app SHALL say it once with « Une modification n'a pas pu être appliquée »; the replay SHALL go on with the next writes (RG-58, RG-74, RG-102).
+A write the server refuses with a `400` or another `4xx` than `401`, `404`, `408` and `429` SHALL be dropped, the item shown again as the copy holds it, and the app SHALL say it once with « Une modification n'a pas pu être appliquée »; the replay SHALL go on with the next writes (RG-58, RG-74, RG-102).
 
 #### Scenario: A category merged meanwhile is dropped and said once
 - **GIVEN** an item moved to Kubernetes without network, and a server that answers `400 unknown-category`
@@ -116,7 +116,7 @@ A pending write answered `404` SHALL be dropped without any message (RG-79, RG-1
 - **THEN** the queue is empty and no alert was shown
 
 ### Requirement: Without a usable answer the writes are kept for later
-A `401`, a `5xx`, no answer within 15 seconds or no network SHALL stop the replay and keep every pending write, the one sent included, for the next replay (RG-102, ADR-0016).
+A `401`, a `408`, a `429`, a `5xx`, no answer within 15 seconds or no network SHALL stop the replay and keep every pending write, the one sent included, for the next replay (RG-102, ADR-0016).
 
 #### Scenario: A server error stops the replay and keeps the writes
 - **GIVEN** two pending writes, and a server that answers the first with `500`
@@ -132,6 +132,11 @@ A `401`, a `5xx`, no answer within 15 seconds or no network SHALL stop the repla
 - **GIVEN** a pending write, and a server that never answers
 - **WHEN** the replay runs and 15 seconds pass
 - **THEN** the write is still pending
+
+#### Scenario: A server that asks to try later keeps the writes
+- **GIVEN** a pending write, and a server that answers `408`, then `429`
+- **WHEN** the replay runs twice
+- **THEN** the write is still pending, it was sent each time, and no alert about it was shown
 
 ### Requirement: A position measured on a fiche replaced meanwhile is dropped
 Each position SHALL carry the analysis date of the fiche it was measured on; at the replay, a position whose date is not the copy's for that item SHALL be dropped silently, a forced status sent with it kept; an immediate analysis that succeeded SHALL drop the item's pending positions (RG-62, RG-102).

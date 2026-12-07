@@ -194,7 +194,12 @@ describe('The sync state tells what the copy is worth', () => {
 describe('The state outside a page', () => {
   test('a new engine on a copy already synced is up to date before any sync', async () => {
     const h = await copyWithItemA();
-    const engine = createSyncEngine({ openDb: async () => h.db, client: h.server.client });
+    const engine = createSyncEngine({
+      openDb: async () => h.db,
+      openQueue: async () => h.queueDb,
+      client: h.server.client,
+      writeClient: h.writes.client,
+    });
     const sent = h.server.requests.length;
 
     expect(await engine.database()).toBe(h.db);
@@ -209,7 +214,9 @@ describe('The state outside a page', () => {
       openDb: async () => {
         throw new Error('Cannot open');
       },
+      openQueue: async () => h.queueDb,
       client: h.server.client,
+      writeClient: h.writes.client,
     });
 
     await engine.sync();
@@ -221,7 +228,12 @@ describe('The state outside a page', () => {
   test('a write that throws during a run reports a failed sync and keeps the copy', async () => {
     const h = await copyWithItemA();
     const { db, faults } = faultyDb(h.db);
-    const engine = createSyncEngine({ openDb: async () => db, client: h.server.client });
+    const engine = createSyncEngine({
+      openDb: async () => db,
+      openQueue: async () => h.queueDb,
+      client: h.server.client,
+      writeClient: h.writes.client,
+    });
     faults.beforeWrite = () => {
       throw new Error('Injected failure');
     };
@@ -237,7 +249,12 @@ describe('The state outside a page', () => {
   test('a write that throws in a cancelled run does not report a failed sync', async () => {
     const h = await copyWithItemA();
     const { db, faults } = faultyDb(h.db);
-    const engine = createSyncEngine({ openDb: async () => db, client: h.server.client });
+    const engine = createSyncEngine({
+      openDb: async () => db,
+      openQueue: async () => h.queueDb,
+      client: h.server.client,
+      writeClient: h.writes.client,
+    });
     await engine.database();
     faults.beforeWrite = () => {
       engine.cancel();
@@ -320,7 +337,12 @@ describe('The engine tells when the visible copy changed', () => {
 
   test('a sync has started once its run has read the copy, not when the copy is opened', async () => {
     const h = await copyWithItemA();
-    const engine = createSyncEngine({ openDb: async () => h.db, client: h.server.client });
+    const engine = createSyncEngine({
+      openDb: async () => h.db,
+      openQueue: async () => h.queueDb,
+      client: h.server.client,
+      writeClient: h.writes.client,
+    });
 
     await engine.database();
     expect(engine.hasStarted()).toBe(false);

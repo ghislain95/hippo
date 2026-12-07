@@ -1,6 +1,7 @@
 import type { ApiClient } from '@/api/client';
 import {
   applyPage,
+  deleteItem,
   replaceCopy,
   reviewDateOf,
   rowsOf,
@@ -8,7 +9,10 @@ import {
   type SyncPage,
 } from '@/features/offline/apply';
 import type { CacheDb, CacheExecutor } from '@/features/offline/db/CacheDb';
-import { createNextCopy, dropNextCopy } from '@/features/offline/schema';
+import { recomputeOverlay } from '@/features/offline/overlay';
+import { WriteQueue } from '@/features/offline/queue/WriteQueue';
+import { Replayer, type Refusal } from '@/features/offline/replay';
+import { createNextCopy, dropNextCopy, tablesOf } from '@/features/offline/schema';
 
 // No log in this module (design D10): an error keeps only its category, never a URL (it holds
 // the token), a body, a message or a query.
@@ -70,15 +74,29 @@ type Outcome =
 export type SyncEngineOptions = {
   /** Opens the copy once; null when it cannot be opened (state « copy unavailable »). */
   openDb: () => Promise<CacheDb | null>;
+  /**
+   * Opens the queue of writes once, beside the copy (item-fiche design D2); null when it cannot
+   * be opened, which makes the copy unavailable too: the engine opens both or neither.
+   */
+  openQueue: () => Promise<CacheDb | null>;
+  /** The client of GET /api/sync. */
   client: ApiClient;
+  /** The client the replay sends the queued writes through (item-fiche design D6). */
+  writeClient: ApiClient;
   now?: () => number;
   pageTimeoutMs?: number;
 };
 
+/** The copy and its queue, opened together. */
+export type Stores = { db: CacheDb; queue: WriteQueue };
+
 type Deferred = { promise: Promise<void>; resolve: () => void };
 
-/** One run: its cancel signal and the state it started from, put back when it is cancelled. */
-type Run = { controller: AbortController; resting: SyncState };
+/**
+ * One run: its cancel signal, the state it started from, put back when it is cancelled, and
+ * whether it ended up to date (the replay follows only such a run, item-fiche design D6).
+ */
+type Run = { controller: AbortController; resting: SyncState; upToDate: boolean };
 
 /**
  * Fills and keeps the copy in step with GET /api/sync (design D8 to D10): one run at a time and
@@ -91,14 +109,52 @@ export class SyncEngine {
   private started = false;
   private readonly listeners = new Set<() => void>();
   private readonly appliedListeners = new Set<() => void>();
-  private opened: Promise<CacheDb | null> | null = null;
+  private opened: Promise<Stores | null> | null = null;
   private running: Promise<void> | null = null;
   private followUp: Deferred | null = null;
   private controller: AbortController | null = null;
+  private lastTick = 0;
+  private readonly replayer: Replayer;
 
   constructor(options: SyncEngineOptions) {
     this.options = options;
     this.now = options.now ?? Date.now;
+    this.replayer = new Replayer({
+      stores: () => this.stores(),
+      client: options.writeClient,
+      tick: () => this.tick(),
+      syncing: () => this.running !== null,
+      sync: () => void this.sync(),
+      recompute: async (itemIds) => {
+        const stores = await this.stores();
+        if (stores !== null) {
+          await this.recompute(stores, itemIds);
+        }
+      },
+      changed: () => this.applied(),
+    });
+  }
+
+  /**
+   * A strictly increasing instant, near the clock: the start of a sync and the acceptance of a
+   * write are ordered by it even within one millisecond, or under a test's frozen clock.
+   */
+  private tick(): number {
+    this.lastTick = Math.max(this.now(), this.lastTick + 1);
+    return this.lastTick;
+  }
+
+  /** Asks a replay of the queue (item-fiche design D6): now, or after the running sync. */
+  requestReplay = (): void => {
+    this.replayer.request();
+  };
+
+  /**
+   * Called once per replay run that had refusals, with their kinds and problem types only;
+   * answers its unsubscription (`ReplayRefusals`).
+   */
+  onRefusals(listener: (refusals: Refusal[]) => void): () => void {
+    return this.replayer.onRefusals(listener);
   }
 
   getState = (): SyncState => this.state;
@@ -127,12 +183,88 @@ export class SyncEngine {
     };
   }
 
-  /** The copy, opened once; null when it is unavailable. */
+  /** The copy, opened once with its queue; null when either is unavailable. */
   database(): Promise<CacheDb | null> {
+    return this.stores().then((stores) => stores?.db ?? null);
+  }
+
+  /** The copy and its queue, opened once; null when either is unavailable. */
+  stores(): Promise<Stores | null> {
     if (this.opened === null) {
       this.opened = this.open();
     }
     return this.opened;
+  }
+
+  /** Resolves once neither a sync nor a replay runs, nor follows (tests). */
+  async idle(): Promise<void> {
+    for (;;) {
+      if (this.running !== null) {
+        await this.running;
+      } else if (!(await this.replayer.settle())) {
+        return;
+      }
+    }
+  }
+
+  /**
+   * A local write of an item (item-fiche design D7): the queue's write, then the item's row of
+   * the copy written again with its writes (D5), then, unless `notify` is false, the screens
+   * told. Rejects when the copy is unavailable.
+   */
+  async writeItem(
+    itemId: string,
+    write: (queue: WriteQueue, nowMs: number) => Promise<void>,
+    { notify }: { notify: boolean },
+  ): Promise<void> {
+    const stores = await this.requireStores();
+    await write(stores.queue, this.now());
+    await this.recompute(stores, [itemId]);
+    if (notify) {
+      this.applied();
+    }
+    this.requestReplay();
+  }
+
+  /**
+   * An item the server deleted (item-fiche design D7): its rows of the queue dropped, then the
+   * item removed from the copy as its tombstone will, and from the next copy of a full sync
+   * under way, so that it does not come back at the switch; `items.item` is never written.
+   */
+  async forgetItem(itemId: string): Promise<void> {
+    const stores = await this.requireStores();
+    await stores.queue.dropItem(itemId);
+    await stores.db.write(async (tx) => {
+      await deleteItem(tx, tablesOf('live'), itemId);
+      if (await hasNextCopy(tx)) {
+        await deleteItem(tx, tablesOf('next'), itemId);
+      }
+    });
+    this.applied();
+  }
+
+  /** The accepted rows a sync started after them brought: out of the queue, items rewritten. */
+  private async dropAccepted(stores: Stores, startedMs: number): Promise<void> {
+    const itemIds = await stores.queue.dropAccepted(startedMs);
+    if (itemIds.length > 0) {
+      await this.recompute(stores, itemIds);
+      this.applied();
+    }
+  }
+
+  private async requireStores(): Promise<Stores> {
+    const stores = await this.stores();
+    if (stores === null) {
+      throw new Error('The offline copy is unavailable');
+    }
+    return stores;
+  }
+
+  /** Writes again the rows of `itemIds` with the queue's writes, read inside the copy's write. */
+  private async recompute(stores: Stores, itemIds: readonly string[]): Promise<void> {
+    await stores.db.write(async (tx) =>
+      recomputeOverlay(tx, 'live', await stores.queue.pending(), itemIds),
+    );
   }
 
   /**
@@ -177,21 +309,41 @@ export class SyncEngine {
     }
   }
 
-  private async open(): Promise<CacheDb | null> {
+  private async open(): Promise<Stores | null> {
     try {
       const db = await this.options.openDb();
-      if (db !== null) {
+      const queueDb = db === null ? null : await this.openQueueBeside(db);
+      if (db !== null && queueDb !== null) {
         const stored = await readSyncState(db);
         if (stored.lastSuccessMs !== null && this.state.kind === 'never') {
           this.publish({ kind: 'upToDate', lastSuccessMs: stored.lastSuccessMs });
         }
-        return db;
+        const stores = { db, queue: new WriteQueue(queueDb) };
+        // Repairs an app killed between a write of the queue and its write of the copy (D5).
+        // A failure leaves the copy as the sync wrote it; the next write of an item redoes it.
+        await stores.db
+          .write(async (tx) => recomputeOverlay(tx, 'live', await stores.queue.pending()))
+          .catch(() => undefined);
+        return stores;
       }
     } catch {
       // Unavailable, below: the error keeps nothing but its category.
     }
     this.publish({ kind: 'unavailable', lastSuccessMs: null });
     return null;
+  }
+
+  /**
+   * The queue, opened once the copy is; null when it cannot be, the copy then closed: the engine
+   * holds both or neither (item-fiche design D2).
+   */
+  private async openQueueBeside(db: CacheDb): Promise<CacheDb | null> {
+    const queueDb = await this.options.openQueue().catch(() => null);
+    if (queueDb === null) {
+      // The copy is unavailable anyway; a failed close changes nothing the app sees.
+      await db.close().catch(() => undefined);
+    }
+    return queueDb;
   }
 
   /** Ends a run with `state`, or with the state it started from when it was cancelled. */
@@ -202,7 +354,7 @@ export class SyncEngine {
   private start(): Promise<void> {
     const controller = new AbortController();
     this.controller = controller;
-    const current: Run = { controller, resting: this.state };
+    const current: Run = { controller, resting: this.state, upToDate: false };
     const run = this.runOnce(current)
       .catch(() => {
         this.settle(current, { kind: 'failed', lastSuccessMs: current.resting.lastSuccessMs });
@@ -214,6 +366,8 @@ export class SyncEngine {
         this.followUp = null;
         if (followUp !== null) {
           void this.start().then(followUp.resolve);
+        } else if (current.upToDate) {
+          this.replayer.request();
         }
       });
     this.running = run;
@@ -222,10 +376,14 @@ export class SyncEngine {
 
   private async runOnce(run: Run): Promise<void> {
     const { controller } = run;
-    const db = await this.database();
-    if (db === null) {
+    const stores = await this.stores();
+    if (stores === null) {
       return;
     }
+    const { db, queue } = stores;
+    // The rows the server accepted before this instant leave the queue if this run ends up to
+    // date: what it brings already holds them (item-fiche design D6).
+    const startedMs = this.tick();
     run.resting = this.state;
     const resting = run.resting;
     const stored = await readSyncState(db);
@@ -275,16 +433,19 @@ export class SyncEngine {
           let reviewDateChanged = false;
           try {
             await db.write(async (tx) => {
+              // The pending writes are shown again on what the page brings (item-fiche D5).
               if (full) {
                 if (firstOfFull) {
                   await createNextCopy(tx);
                 }
                 await applyPage(tx, page, 'next');
                 if (last) {
-                  await replaceCopy(tx);
+                  const writes = await queue.pending();
+                  await replaceCopy(tx, (next) => recomputeOverlay(next, 'next', writes));
                 }
               } else {
                 await applyPage(tx, page, 'live');
+                await recomputeOverlay(tx, 'live', await queue.pending());
               }
               await tx.run(
                 last
@@ -319,6 +480,10 @@ export class SyncEngine {
               // Frees the pages of the replaced copy; a failure here loses nothing.
               await db.write((tx) => tx.exec('PRAGMA incremental_vacuum')).catch(() => undefined);
             }
+            // A failure (storage full) keeps the accepted rows in the queue, still shown, and
+            // the next sync that ends up to date drops them; nothing is logged (ADR-0027).
+            await this.dropAccepted(stores, startedMs).catch(() => undefined);
+            run.upToDate = !controller.signal.aborted;
             this.publish({ kind: 'upToDate', lastSuccessMs: succeededAt });
             return;
           }

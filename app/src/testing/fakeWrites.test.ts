@@ -97,6 +97,29 @@ describe('FakeWrites, the fake server of the management writes', () => {
     expect((await sent).data).toEqual({ id: 8, name: 'kubernetes-helm', item_count: 1 });
   });
 
+  test('without network a request rejects at once and is not recorded', async () => {
+    const writes = new FakeWrites();
+    writes.answer(writeAnswers.ok({ id: 7, status: 'active' }));
+    writes.networkOff = true;
+
+    await expect(
+      writes.client.PATCH('/api/categories/{category_id}', {
+        params: { path: { category_id: 7 } },
+        body: { status: 'active' },
+      }),
+    ).rejects.toThrow('Network request failed');
+    expect(writes.requests).toHaveLength(0);
+
+    writes.networkOff = false;
+    const answer = await writes.client.PATCH('/api/categories/{category_id}', {
+      params: { path: { category_id: 7 } },
+      body: { status: 'active' },
+    });
+    // The script was kept for the first request that reaches the server.
+    expect(answer.response.status).toBe(200);
+    expect(writes.requests).toHaveLength(1);
+  });
+
   test('a request the script does not cover is refused', async () => {
     const writes = new FakeWrites();
 

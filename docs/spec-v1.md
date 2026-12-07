@@ -989,9 +989,9 @@ Limites connues, jusqu'à E5-04 (dites à Ghislain le 3 décembre 2026) :
 
 ### Hors ligne
 
-E5-09, change `offline-cache` (2 décembre 2026) : la lecture et la recherche sans réseau (RG-97, [ADR-0018](adr/0018-lecture-hors-ligne.md)). Les **écritures hors ligne** (capture, épingle, annotations, position de lecture, rejouées au retour du réseau) ne sont pas encore là : elles viennent avec les actions de la fiche (E5-04). Les images ne sont pas copiées : elles viendront à la demande, avec la fiche. Code : [conventions de l'appli, « Copie locale »](dev/conventions-app.md#copie-locale).
+E5-09, change `offline-cache` (2 décembre 2026) : la lecture et la recherche sans réseau (RG-97, [ADR-0018](adr/0018-lecture-hors-ligne.md)). Change `item-fiche` (E5-04, 7 décembre 2026) : les **écritures d'un élément** sans réseau (RG-102), par la [file d'écritures](#file-décritures). La capture hors ligne vient avec E5-05. Les images ne sont pas copiées : elles viendront à la demande, avec la fiche. Code : [conventions de l'appli, « Copie locale »](dev/conventions-app.md#copie-locale).
 
-**Copie locale** (`hippo-cache.db`) — une copie jetable de la bibliothèque de l'utilisateur, remplie seulement par `GET /api/sync` ([synchronisation](#lecture-recherche-et-synchronisation)). Les écrans la lisent toujours, même en ligne ; jamais l'API.
+**Copie locale** (`hippo-cache.db`) — une copie jetable de la bibliothèque de l'utilisateur. Chaque élément y garde l'`Item` tel que `GET /api/sync` l'a répondu ([synchronisation](#lecture-recherche-et-synchronisation)), écrit seulement par la synchronisation ; ce que les listes, filtres, compteurs et la recherche en montrent tient compte en plus des écritures en attente de la file. Les écrans la lisent toujours, même en ligne ; jamais l'API.
 
 - Elle garde les éléments, les tags de chaque élément, les catégories, les types de contenu et les tags. Un élément garde en colonnes ce qu'un filtre ou un tri lit (type, catégorie, épingle, statut de lecture, statut de traitement, privé, forme, dates de création et de modification en millisecondes), et l'`Item` complet en JSON, fiche comprise. Une carte lit un résumé gardé à côté, jamais la fiche.
 - Les compteurs (`item_count`) reçus sont ignorés : la copie les recalcule ([ADR-0035](adr/0035-contrat-identifiants-et-synchronisation.md)).
@@ -1028,6 +1028,36 @@ E5-09, change `offline-cache` (2 décembre 2026) : la lecture et la recherche sa
 | token refusé | `401` | gardée |
 | échec | `500`, un autre statut, une réponse qui n'est pas une page | gardée ; pas de nouvel essai en boucle, le déclencheur suivant réessaie |
 | copie indisponible | la copie ne peut pas s'ouvrir (dossier inattendu, SQLite sans FTS5) | aucune |
+
+#### File d'écritures
+
+Change `item-fiche` (E5-04, 7 décembre 2026), RG-102. L'épingle, les annotations, la position et le statut de lecture forcé, le type, la catégorie et les tags d'un élément s'écrivent d'abord dans la **file d'écritures** de l'iPhone, s'affichent tout de suite, et partent au serveur par le **rejeu**, avec ou sans réseau. Supprimer, analyser maintenant et relancer ne passent jamais par la file : ils demandent le réseau.
+
+**La file** (`hippo-writes.db`) — un fichier à part, à côté de la copie dans `Library/Caches` (hors des sauvegardes, RG-92), avec sa propre version de schéma ; jamais effacé avec la copie, qui reste jetable. Liée à la même empreinte de serveur et de token que la copie, jamais au token lui-même : ouverte avec une autre empreinte, elle est vidée (RG-90). La copie et la file s'ouvrent ensemble ; l'une indisponible rend la copie indisponible. Elle garde, par élément :
+
+- **une ligne par champ** (épingle, annotations, catégorie, type, tags), son corps `PATCH /api/items/{id}` exact, réduit à ce champ : une nouvelle écriture du même champ remplace la ligne en attente et passe en fin de file (pour un champ, la dernière gagne, RG-102). Annotations rognées à leurs bords (RG-09), vides effacées (`null`) ; tags déjà normalisés (RG-58), cinq au plus ; À trier est la catégorie `null` ;
+- **au plus deux lignes de lecture**, dans cet ordre, pour que le serveur finisse dans l'état que RG-75 donne aux gestes dans leur ordre : une ligne « Non lu » (`{"read_status":"to_read"}`), qui remplace toutes les lignes de lecture d'avant ; puis une ligne de lecture, où « Lu » et la position fusionnent (`{"read_status":"read","read_progress":p}` : le serveur donne le même état que les deux envois successifs). Une position après « Non lu » est donc une seconde requête. Chaque position garde la date d'analyse de la fiche sur laquelle elle a été mesurée.
+
+**Ce que montre la copie** — l'élément tel que le serveur l'a répondu, ses écritures de la file appliquées dans leur ordre, la lecture recalculée comme le serveur le fera (RG-75), datée du moment du geste. Une position mesurée sur une autre fiche que celle de la copie est ignorée (RG-62). Un tag nouveau d'une écriture, que la copie ne connaît pas encore, est cherché et nommé tout de suite, mais ne compte dans aucun filtre ni compteur avant la synchronisation qui apporte le tag. Chaque page appliquée, le remplacement d'une copie complète et l'ouverture de l'appli montrent de nouveau les écritures en attente.
+
+**Rejeu** — après chaque synchronisation qui finit à jour (donc à l'ouverture et à chaque retour au premier plan) et après chaque écriture de la file ; jamais pendant une synchronisation (demandé pendant l'une, il attend sa fin à jour) ; jamais deux à la fois. Il envoie les lignes en attente dans leur ordre, une requête à la fois, chacune bornée à 15 s ; l'ordre ne compte qu'au sein d'un élément. Avant d'envoyer une position, il compare sa date d'analyse à celle de la copie : différente, la position est abandonnée sans rien dire, un « Lu » envoyé avec elle gardé. Après un rejeu qui a reçu au moins une réponse, une synchronisation de plus est demandée. Aucune détection du réseau : une écriture faite sans réseau coûte une requête qui échoue.
+
+| Réponse | Effet |
+| --- | --- |
+| `2xx` | acceptée : gardée dans la file, et montrée, jusqu'à la fin de la première synchronisation **commencée après** la réponse qui finit à jour, même si une page apporte entre-temps l'élément d'avant |
+| `404` | abandonnée sans rien dire (élément supprimé entre-temps, RG-79) |
+| `400`, tout autre `4xx` que `401`, `408` et `429` | abandonnée, l'élément montré de nouveau comme le serveur l'a ; l'appli le dit une fois par rejeu : « Une modification n'a pas pu être appliquée », avec une ligne par cause (catégorie ou type qui n'existe plus, tags refusés, autre refus) |
+| `401` | arrêt, tout gardé ; la ligne de synchronisation dit déjà « token refusé » |
+| `408`, `429`, `5xx`, pas de réponse, 15 s | arrêt, tout gardé, la ligne envoyée comprise ; le déclencheur suivant réessaie |
+
+Une analyse immédiate réussie abandonne les positions en attente de son élément ; une suppression réussie, toutes ses écritures. Les écritures d'un élément privé se rejouent comme les autres, vers le serveur seulement (RG-12). Rien de la file ni du rejeu n'est loggé : ni valeur, ni nom de tag, ni annotation, ni id, ni token.
+
+**Limites acceptées** (RG-102, décidé avec Ghislain le 7 décembre 2026) :
+
+- les écritures pas encore parties sont perdues si iOS vide `Library/Caches` faute de place, si l'appli est reconstruite avec un autre token, ou si une version plus ancienne de l'appli rencontre une file d'une version plus récente (elle la recrée vide) ;
+- les dates du serveur (`read_at`, `read_progress_at`, `updated_at`) sont celles du rejeu, pas du geste ; la copie montre l'heure du geste jusqu'à la synchronisation ;
+- une écriture de tags envoie des noms : un tag fusionné ou renommé sur le serveur entre-temps est recréé sous l'ancien nom (RG-74 : un nom tapé à la main est un nouveau tag) ;
+- une écriture qui reçoit toujours `500` bloque les suivantes jusqu'à ce que le serveur réponde.
 
 **Recherche locale** — toujours sur la copie, même en ligne (décidé avec Ghislain le 2 décembre 2026). Elle reproduit celle du serveur ([liste et recherche](#lecture-recherche-et-synchronisation), RG-95) : mêmes mots (découpés sur les espaces, un mot sans lettre ni chiffre ignoré), même expression FTS5 (chaque mot entre guillemets suivi de `*`), même tokenizer `unicode61 remove_diacritics 2`, même ordre (bm25, le titre pesant 10, puis du plus récent au plus ancien). Les filtres, l'ordre sans recherche et les épinglés suivent RG-96 et RG-77, comme le serveur. L'**index local** porte les mêmes colonnes que l'[index de recherche](#modèle-de-données) du serveur ; le [texte de recherche](#écriture-dune-réponse-valide) n'est pas dans le contrat : l'appli aplatit elle-même la fiche de l'`Item` reçu, par `searchText.ts`, miroir de `SearchText` (`backend/internal/analysis/searchtext.go`). Les deux se citent l'un l'autre ; un changement de l'un se reporte dans l'autre. De petits écarts avec le serveur sont acceptés (l'ordre des membres d'une fiche reçue peut changer l'adjacence de deux mots).
 
