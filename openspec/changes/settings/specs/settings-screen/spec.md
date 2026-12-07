@@ -198,6 +198,19 @@ A failed item that is private SHALL be listed with « Privé · jamais relancé 
 - **WHEN** the download has received 2.4 MB
 - **THEN** « Préparation de l'archive… 2,4 Mo » is visible and the export cannot be pressed again
 
+### Requirement: An archive is shared only if it is complete
+After the download, the app SHALL check that the saved file is a complete zip archive (its end-of-central-directory record present, and the central directory it points to inside the file) before opening the share sheet; an incomplete or unreadable file SHALL count as a failed export, since a connection cut may reach the app as a clean end (backlog E4-10, RG-91).
+
+#### Scenario: A truncated archive is not shared
+- **GIVEN** a server whose export ends cleanly after sending only the first part of a zip, without its central directory
+- **WHEN** the export is confirmed
+- **THEN** « L'export n'a pas abouti. » is shown, no share sheet opens and the export folder is empty
+
+#### Scenario: An archive of no item is complete
+- **GIVEN** a server whose export is an empty zip (no entry, only its end-of-central-directory record)
+- **WHEN** the export is confirmed
+- **THEN** the share sheet opens with the file
+
 ### Requirement: The app keeps no copy of the archive
 The downloaded archive SHALL be deleted once the share sheet closes, whatever the user did in it, and any archive left by an interrupted export SHALL be deleted at the next launch (RG-92).
 

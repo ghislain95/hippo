@@ -38,6 +38,11 @@ No contract, migration or schema change (design, Context): the work starts with 
 - [x] 6.3 Test « Réglages logs no content » (failed item, refused retry, failed export, `captureConsole`); verify it passes and `git grep -n console app/src/features/settings app/src/api/download.ts` is empty.
 - [x] 6.4 Docs: `docs/dev/conventions-app.md` « Données » (`api/download.ts`, the one HTTP path outside `client.ts`, export folder in caches, deleted after the share sheet and at launch), `app/CLAUDE.md` rule « Tout HTTP passe par client.ts » made precise, `docs/dev/testing.md` (the new fakes of `renderApp`); verify `make check-docs`.
 
+## 6b. Complete archive check (backlog E4-10, found at post-archive)
+
+- [x] 6b.1 Tests first: pure `zipCheck.test.ts` (complete zip, empty zip with only its record, a comment after the record, cut before the record, record whose central directory does not end at it, Zip64 marker refused, tail shorter than the record); screen scenarios « A truncated archive is not shared » and « An archive of no item is complete »; the fake file system answers `readBytes` on what the fake download wrote; verify they fail.
+- [x] 6b.2 `api/zipCheck.ts` and the check in `api/download.ts` (design D6), the file deleted when it fails; verify 6b.1 passes and the export suites still pass.
+
 ## 7. Integration
 
 - [x] 7.1 `make check` green (with `npm ci` in `api/` and `app/`), and `make doctor-app-versions` green (package.json changed).

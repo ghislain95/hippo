@@ -1,12 +1,14 @@
 // expo-file-system in memory (settings design D6): the caches folder, its files and folders, and
 // the native download, answered by a `FakeExport` apart from the writes. `renderApp` mocks
 // `expo-file-system` with `fakeFileSystemModule`. Only what `api/download.ts` uses is there: the
-// classes `File`, `Directory` and `Paths`, `File.downloadFileAsync`. Imported by tests only.
+// classes `File`, `Directory` and `Paths`, `File.downloadFileAsync`, `File.open` and its
+// `FileHandle` (read only), `FileMode`. Imported by tests only.
+import { aTruncatedZip, aZip } from './zipBytes';
 
 const CACHE = 'file:///cache/';
 
-/** What the phone holds: the uris of its folders (with a trailing slash) and of its files. */
-const disk = { folders: new Set<string>([CACHE]), files: new Set<string>() };
+/** What the phone holds: the uris of its folders (with a trailing slash), its files and their bytes. */
+const disk = { folders: new Set<string>([CACHE]), files: new Map<string, Uint8Array>() };
 
 /** The server of the downloads, changed by each `renderApp`. */
 const servers: { current: FakeExport | null } = { current: null };
@@ -60,10 +62,11 @@ class FakeDirectory {
     if (!this.exists) {
       throw new Error('The folder does not exist');
     }
-    for (const set of [disk.folders, disk.files]) {
-      for (const uri of [...set].filter((u) => u.startsWith(this.uri))) {
-        set.delete(uri);
-      }
+    for (const uri of [...disk.folders].filter((u) => u.startsWith(this.uri))) {
+      disk.folders.delete(uri);
+    }
+    for (const uri of [...disk.files.keys()].filter((u) => u.startsWith(this.uri))) {
+      disk.files.delete(uri);
     }
   }
 
@@ -71,7 +74,7 @@ class FakeDirectory {
     const child = (uri: string) => uri !== this.uri && parentOf(uri) === this.uri;
     return [
       ...[...disk.folders].filter(child).map((uri) => new FakeDirectory(uri)),
-      ...[...disk.files].filter(child).map((uri) => new FakeFile(uri)),
+      ...[...disk.files.keys()].filter(child).map((uri) => new FakeFile(uri)),
     ];
   }
 }
@@ -106,6 +109,18 @@ class FakeFile {
     disk.files.delete(this.uri);
   }
 
+  /** A handle on its bytes; the fake reads only (`FileMode.ReadOnly`). */
+  open(mode: string = FileMode.ReadWrite): FakeFileHandle {
+    const bytes = disk.files.get(this.uri);
+    if (bytes === undefined) {
+      throw new Error('The file does not exist');
+    }
+    if (servers.current?.failOpen) {
+      throw new Error('The file cannot be opened');
+    }
+    return new FakeFileHandle(bytes, mode, servers.current?.reads ?? {});
+  }
+
   static downloadFileAsync(
     url: string,
     destination: FakeDirectory | FakeFile,
@@ -119,9 +134,81 @@ class FakeFile {
   }
 }
 
+/** expo-file-system's `FileMode`. */
+const FileMode = { ReadWrite: 'rw', ReadOnly: 'r' } as const;
+
+/** How the reads of a handle behave, set by the test on `FakeExport.reads`. */
+export type ReadFaults = {
+  /** The most bytes one `readBytes` answers, as a platform may. */
+  limit?: number;
+  /** After a first read, every read answers 0 bytes, before the end of the file. */
+  endEarly?: boolean;
+  /** Every read rejects. */
+  fail?: boolean;
+};
+
+/** The handles opened and not closed yet. */
+const handles = { open: 0 };
+
+/** A read-only `FileHandle` on the bytes of a file, with expo-file-system's offset rules. */
+class FakeFileHandle {
+  private closed = false;
+  private at = 0;
+  private reads = 0;
+
+  constructor(
+    private readonly bytes: Uint8Array,
+    readonly mode: string,
+    private readonly faults: ReadFaults,
+  ) {
+    handles.open += 1;
+  }
+
+  get size(): number | null {
+    return this.closed ? null : this.bytes.length;
+  }
+
+  get offset(): number | null {
+    return this.closed ? null : this.at;
+  }
+
+  set offset(value: number | null) {
+    if (this.closed) {
+      throw new Error('The file handle is closed');
+    }
+    this.at = value ?? 0;
+  }
+
+  /** Up to `length` bytes from the offset, fewer at the end of the file; the offset advances. */
+  async readBytes(length: number): Promise<Uint8Array> {
+    if (this.closed) {
+      throw new Error('The file handle is closed');
+    }
+    if (this.faults.fail) {
+      throw new Error('The file cannot be read');
+    }
+    this.reads += 1;
+    if (this.faults.endEarly && this.reads > 1) {
+      return new Uint8Array(0);
+    }
+    const count = Math.min(length, this.faults.limit ?? length);
+    const read = this.bytes.slice(this.at, this.at + count);
+    this.at += read.length;
+    return read;
+  }
+
+  close(): void {
+    if (!this.closed) {
+      this.closed = true;
+      handles.open -= 1;
+    }
+  }
+}
+
 /** The module `expo-file-system` is replaced by. */
 export const fakeFileSystemModule = {
   File: FakeFile,
+  FileMode,
   Directory: FakeDirectory,
   Paths: {
     get cache() {
@@ -131,8 +218,11 @@ export const fakeFileSystemModule = {
 };
 
 export type ExportAnswer =
-  /** 200, the archive named by the server, after these progress events (bytes written). */
-  | { kind: 'zip'; name: string; progress: number[] }
+  /**
+   * 200, the archive named by the server, after these progress events (bytes written), its bytes
+   * written to the file: a complete zip, or a cut one ended cleanly.
+   */
+  | { kind: 'zip'; name: string; progress: number[]; bytes: Uint8Array }
   /** A non-2xx status: the native download rejects and writes no file. */
   | { kind: 'status'; status: number }
   /** The connection breaks: the download rejects and writes no file. */
@@ -144,10 +234,17 @@ export type ExportAnswer =
 export type ExportEnd = Exclude<ExportAnswer, { kind: 'held' }>;
 
 export const exportAnswers = {
-  zip: (name = 'hippo-export-2026-12-03.zip', progress: number[] = []): ExportEnd => ({
+  zip: (
+    name = 'hippo-export-2026-12-03.zip',
+    progress: number[] = [],
+    bytes: Uint8Array = aZip(),
+  ): ExportEnd => ({ kind: 'zip', name, progress, bytes }),
+  /** A connection cut that reaches the app as a clean end: a zip without its central directory. */
+  truncated: (name = 'hippo-export-2026-12-03.zip'): ExportEnd => ({
     kind: 'zip',
     name,
-    progress,
+    progress: [],
+    bytes: aTruncatedZip(),
   }),
   status: (status: number): ExportEnd => ({ kind: 'status', status }),
   broken: (): ExportEnd => ({ kind: 'broken' }),
@@ -172,6 +269,15 @@ type Running = {
 export class FakeExport {
   readonly downloads: SeenDownload[] = [];
   answer: ExportAnswer = exportAnswers.zip();
+  /** How the reads of the files behave. */
+  reads: ReadFaults = {};
+  /** Opening a file fails. */
+  failOpen = false;
+
+  /** The file handles opened and not closed. */
+  openHandles(): number {
+    return handles.open;
+  }
 
   private running: Running | null = null;
 
@@ -195,7 +301,7 @@ export class FakeExport {
 
   /** The files of the caches, by their path under it (`export/hippo-export-….zip`). */
   cacheFiles(): string[] {
-    return [...disk.files]
+    return [...disk.files.keys()]
       .filter((uri) => uri.startsWith(CACHE))
       .map((uri) => uri.slice(CACHE.length))
       .sort();
@@ -241,7 +347,7 @@ export class FakeExport {
             reject(new Error('DestinationAlreadyExists'));
             return;
           }
-          disk.files.add(file.uri);
+          disk.files.set(file.uri, answer.bytes);
           resolve(file);
         }
       };
@@ -273,11 +379,12 @@ export class FakeExport {
  */
 export function resetFileSystem(cacheFiles: string[] = []): FakeExport {
   disk.folders = new Set([CACHE]);
-  disk.files = new Set();
+  disk.files = new Map();
+  handles.open = 0;
   for (const path of cacheFiles) {
     const file = new FakeFile(CACHE, path);
     new FakeDirectory(parentOf(file.uri)).create({ intermediates: true, idempotent: true });
-    disk.files.add(file.uri);
+    disk.files.set(file.uri, new Uint8Array(0));
   }
   const server = new FakeExport();
   servers.current = server;

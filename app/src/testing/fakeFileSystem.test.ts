@@ -1,6 +1,7 @@
 import { exportAnswers, fakeFileSystemModule, resetFileSystem } from './fakeFileSystem';
+import { aTruncatedZip, aZip } from './zipBytes';
 
-const { File, Directory, Paths } = fakeFileSystemModule;
+const { File, FileMode, Directory, Paths } = fakeFileSystemModule;
 const URL = 'http://hippo.test/api/export';
 
 function exportFolder() {
@@ -93,5 +94,77 @@ describe('the fake file system of the export', () => {
     server.release(exportAnswers.zip());
     await download;
     expect(() => server.progress(1)).toThrow('No download is running');
+  });
+
+  test('a handle reads what the download wrote, from its offset, until closed', async () => {
+    const server = resetFileSystem();
+    const zip = aZip();
+    server.answer = exportAnswers.zip('a.zip', [], zip);
+    const file = await File.downloadFileAsync(URL, exportFolder());
+
+    const handle = file.open(FileMode.ReadOnly);
+    expect(handle.size).toBe(zip.length);
+    handle.offset = zip.length - 4;
+    expect(await handle.readBytes(100)).toEqual(zip.slice(-4));
+    expect(handle.offset).toBe(zip.length);
+    expect(await handle.readBytes(10)).toEqual(new Uint8Array(0));
+
+    handle.close();
+    expect(handle.size).toBeNull();
+    await expect(handle.readBytes(1)).rejects.toThrow('closed');
+    expect(() => new File(Paths.cache, 'missing.zip').open()).toThrow('does not exist');
+  });
+
+  test('a truncated answer writes a zip cut before its central directory', async () => {
+    const server = resetFileSystem();
+    server.answer = exportAnswers.truncated('cut.zip');
+
+    const file = await File.downloadFileAsync(URL, exportFolder());
+
+    expect(file.open().size).toBe(aTruncatedZip().length);
+  });
+
+  test('a closed handle refuses its offset; open handles are counted', async () => {
+    const server = resetFileSystem();
+    const file = await File.downloadFileAsync(URL, exportFolder());
+
+    const handle = file.open(FileMode.ReadOnly);
+    expect(server.openHandles()).toBe(1);
+    handle.close();
+
+    expect(server.openHandles()).toBe(0);
+    expect(() => {
+      handle.offset = 0;
+    }).toThrow('closed');
+  });
+
+  test('reads can be capped, end early, or fail; opening can fail', async () => {
+    const server = resetFileSystem();
+    server.answer = exportAnswers.zip(
+      'a.zip',
+      [],
+      aZip({ entries: [{ name: 'a', text: 'x'.repeat(10_000) }] }),
+    );
+    const file = await File.downloadFileAsync(URL, exportFolder());
+
+    server.reads = { limit: 4_096 };
+    const capped = file.open(FileMode.ReadOnly);
+    expect(await capped.readBytes(8_000)).toHaveLength(4_096);
+    capped.close();
+
+    server.reads = { limit: 4_096, endEarly: true };
+    const early = file.open(FileMode.ReadOnly);
+    expect(await early.readBytes(8_000)).toHaveLength(4_096);
+    expect(await early.readBytes(8_000)).toHaveLength(0);
+    early.close();
+
+    server.reads = { fail: true };
+    const failing = file.open(FileMode.ReadOnly);
+    await expect(failing.readBytes(1)).rejects.toThrow('read');
+    failing.close();
+
+    server.failOpen = true;
+    expect(() => file.open(FileMode.ReadOnly)).toThrow('open');
+    expect(server.openHandles()).toBe(0);
   });
 });

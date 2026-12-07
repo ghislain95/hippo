@@ -7,6 +7,7 @@ import { answers, TEST_SERVER_URL, TEST_TOKEN } from '@/features/offline/__fixtu
 import { tearDown } from '@/features/offline/__fixtures__/harness';
 import { exportAnswers } from '@/testing/fakeFileSystem';
 import { statsAnswers } from '@/testing/fakeStats';
+import { aZip } from '@/testing/zipBytes';
 import {
   alertsShown,
   closeShareSheet,
@@ -120,6 +121,29 @@ describe('The export asks first, then shares the archive', () => {
     await settle();
     await closeShareSheet();
     expect(exportButton()).toBeEnabled();
+  });
+});
+
+describe('An archive is shared only if it is complete', () => {
+  test('A truncated archive is not shared', async () => {
+    const app = await showSettings();
+    app.export.answer = exportAnswers.truncated(ARCHIVE);
+
+    await confirmExport();
+
+    expect(alertsShown().at(-1)?.title).toBe("L'export n'a pas abouti.");
+    expect(shareSheetsShown()).toEqual([]);
+    expect(app.export.cacheFiles()).toEqual([]);
+  });
+
+  test('An archive of no item is complete', async () => {
+    const app = await showSettings();
+    app.export.answer = exportAnswers.zip(ARCHIVE, [], aZip({ entries: [] }));
+
+    await confirmExport();
+
+    expect(shareSheetsShown()).toEqual([{ url: `file:///cache/export/${ARCHIVE}` }]);
+    expect(alertsShown().map((a) => a.title)).not.toContain("L'export n'a pas abouti.");
   });
 });
 
