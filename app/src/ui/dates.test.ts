@@ -1,4 +1,12 @@
-import { formatAgo, formatCopyDate, formatSyncedAt, formatToday, nextMidnight } from '@/ui/dates';
+import {
+  formatAgo,
+  formatCopyDate,
+  formatNextMonthStart,
+  formatSyncedAt,
+  formatToday,
+  nextMidnight,
+} from '@/ui/dates';
+import { phoneInUtc } from '@/testing/phoneInUtc';
 
 const at = (date: string) => Date.parse(date);
 
@@ -71,5 +79,34 @@ describe('Dates are French, by local calendar day', () => {
     ['2026-03-29T00:30:00+01:00', '2026-03-30T00:00:00+02:00'],
   ])('the midnight after %s', (now, expected) => {
     expect(nextMidnight(at(now))).toBe(at(expected));
+  });
+});
+
+// The budget's month is the server's, in Paris time (settings design D4): run on a phone in UTC,
+// so that a month taken from the phone's own time zone fails (`testing/phoneInUtc`).
+describe('The next month starts in Paris time', () => {
+  let restore: () => void = () => undefined;
+
+  beforeAll(() => {
+    restore = phoneInUtc();
+  });
+
+  afterAll(() => restore());
+
+  test('these cases run on a phone in UTC', () => {
+    const late = at('2027-01-31T23:30:00Z');
+    expect(new Date(late).getHours()).toBe(23);
+    expect(new Date(late).getMonth()).toBe(0);
+    expect(new Intl.DateTimeFormat('fr-FR', { month: 'long' }).format(late)).toBe('janvier');
+  });
+
+  test.each([
+    ['2026-12-07T10:00:00Z', '1er janvier'],
+    ['2027-01-31T23:30:00Z', '1er mars'],
+    ['2027-01-31T22:59:00Z', '1er février'],
+    ['2026-11-30T23:00:00Z', '1er janvier'],
+    ['2026-06-15T12:00:00Z', '1er juillet'],
+  ])('the month after %s', (now, expected) => {
+    expect(formatNextMonthStart(at(now))).toBe(expected);
   });
 });

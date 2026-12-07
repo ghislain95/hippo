@@ -177,12 +177,20 @@ export class FakeExport {
 
   /** Tells the running download that `bytesWritten` bytes were written (no Content-Length). */
   progress(bytesWritten: number): void {
-    this.running?.options.onProgress?.({ bytesWritten, totalBytes: -1 });
+    this.current().options.onProgress?.({ bytesWritten, totalBytes: -1 });
   }
 
   /** Ends the running download with `answer`. */
   release(answer: ExportEnd): void {
-    this.running?.end(answer);
+    this.current().end(answer);
+  }
+
+  /** The held download; a test that speaks to none is wrong. */
+  private current(): Running {
+    if (this.running === null) {
+      throw new Error('No download is running');
+    }
+    return this.running;
   }
 
   /** The files of the caches, by their path under it (`export/hippo-export-….zip`). */

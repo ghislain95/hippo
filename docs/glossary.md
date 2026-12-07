@@ -144,6 +144,7 @@ Les règles métier qui utilisent ces termes sont dans [`metier.md`](metier.md).
 | Terme | Code | Définition |
 | --- | --- | --- |
 | **Budget mensuel** | `MONTHLY_BUDGET_USD` | Plafond de dépense IA par mois (5 $ par défaut). Une fois atteint, plus aucune analyse jusqu'au mois suivant. |
+| **Alerte de budget** | `BudgetAlert` (appli) | « Budget du mois atteint » : l'alerte qui ouvre Réglages et Aujourd'hui tant que les **statistiques** disent le **budget mensuel** atteint, avec le 1er du mois suivant à l'heure de Paris (RG-81, [spec](spec-v1.md#application-mobile)). |
 | **Coût d'un batch** | `batches.cost_usd` | Coût calculé à partir des tokens réellement consommés, au tarif batch ([formule](spec-v1.md#tokens-et-coût)). |
 | **Dépense du mois** | `MonthSpend` | Le coût enregistré des batchs et des analyses immédiates d'un utilisateur créés dans le mois calendaire en cours, à l'heure de Paris, comparé au budget par les deux gardes : passe de nuit et analyse immédiate (RG-81, [spec](spec-v1.md#tokens-et-coût)). |
 | **Statistiques** | `GET /api/stats`, `getStats`, schéma `Stats`, `stats.Service` | Ce que Réglages montre de l'état d'un utilisateur : ses éléments par statut de traitement, privés compris, la taille de la **file de la nuit**, les échecs, la **dépense du mois** et le **budget mensuel**, avec `budget_reached` quand la dépense l'atteint, par la comparaison des gardes (RG-81, RG-82, [spec](spec-v1.md#api-rest)). Lues seulement : rien n'est écrit ni envoyé à l'IA. |

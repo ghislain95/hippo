@@ -81,4 +81,17 @@ describe('the fake file system of the export', () => {
     expect(folder.exists).toBe(false);
     expect(server.cacheFiles()).toEqual([]);
   });
+
+  test('progress and release without a running download fail the test', async () => {
+    const server = resetFileSystem();
+
+    expect(() => server.progress(1)).toThrow('No download is running');
+    expect(() => server.release(exportAnswers.zip())).toThrow('No download is running');
+
+    server.answer = exportAnswers.held();
+    const download = File.downloadFileAsync(URL, exportFolder());
+    server.release(exportAnswers.zip());
+    await download;
+    expect(() => server.progress(1)).toThrow('No download is running');
+  });
 });

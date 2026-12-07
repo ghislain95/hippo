@@ -343,6 +343,37 @@ function byName(a: { name: string }, b: { name: string }): number {
   return a.name.localeCompare(b.name, 'fr');
 }
 
+/** A failed item, as « Échecs » of Réglages lists it (settings design D5). */
+export type FailedEntry = {
+  id: string;
+  title: string;
+  isPrivate: boolean;
+  /** Its category with the colour to show, null when the copy holds none (« À trier »). */
+  category: LibraryEntry['category'];
+  /** The reason of its last error, as the server sent it; null without one. */
+  lastError: string | null;
+};
+
+/**
+ * The items of the copy whose processing status is failed (RG-35), most recently updated first,
+ * with their names and the reason of their last error, read from the Item the server answered.
+ */
+export async function listFailed(db: CacheExecutor): Promise<FailedEntry[]> {
+  const rows = await db.all<{ summary: string; last_error: string | null }>(
+    `SELECT summary, json_extract(item, '$.last_error') AS last_error
+     FROM items WHERE status = 'failed'
+     ORDER BY updated_ms DESC, id`,
+  );
+  const entries = await entriesOf(db, rows.map(summaryOf));
+  return entries.map(({ summary, category }, index) => ({
+    id: summary.id,
+    title: summary.title,
+    isPrivate: summary.is_private,
+    category,
+    lastError: rows[index]?.last_error ?? null,
+  }));
+}
+
 /** What the « Revue de la nuit » block counts (review design D4). */
 export type ReviewCounts = { items: number; categories: number; types: number };
 

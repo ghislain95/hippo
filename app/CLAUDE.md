@@ -4,7 +4,7 @@ Appli iPhone de capture et de lecture, Expo + React Native + TypeScript strict, 
 
 ## Règles critiques
 
-- Tout HTTP passe par `src/api/client.ts` (openapi-fetch) ; `src/api/schema.gen.ts` ne s'édite jamais (`make generate`).
+- Tout HTTP passe par `src/api/client.ts` (openapi-fetch), sauf le téléchargement natif de l'export, dans `src/api/download.ts` seul (seul importateur d'`expo-file-system`, archive supprimée après la feuille de partage et au lancement) ; `src/api/schema.gen.ts` ne s'édite jamais (`make generate`). Détail : [conventions, « Données »](../docs/dev/conventions-app.md#données).
 - État serveur dans TanStack Query ; configuration (URL, token) injectée au build par `app.config.ts`, jamais en dur.
 - Copie locale (`src/features/offline/`) : les écrans la lisent par TanStack Query (clés `['offline', …]`) ; seul `db/expoCacheDb.ts` ouvre la copie avec `expo-sqlite` (l'autre importateur est `features/settings/themeChoiceStore.ts`, `expo-sqlite/kv-store`, pour le thème choisi), jamais son API synchrone ; un seul écrivain ; base dans `Library/Caches`, hors sauvegarde ; aucun log ; tests sur `node:sqlite`, jamais de mock. Détail : [conventions, « Copie locale »](../docs/dev/conventions-app.md#copie-locale).
 - Écritures de gestion (`src/features/classification/`) : en ligne seulement, sans file ni nouvel essai, une à la fois, suivies d'une synchronisation ; elles n'écrivent jamais la copie ; aucun log ; `ui/ContextMenu` est le seul utilisateur de `Link.Menu`. Détail : [conventions, « Écritures de gestion »](../docs/dev/conventions-app.md#écritures-de-gestion).

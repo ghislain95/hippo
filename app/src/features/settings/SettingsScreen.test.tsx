@@ -1,4 +1,5 @@
 import { act, screen } from 'expo-router/testing-library';
+import { Dimensions } from 'react-native';
 
 import { anItem, lastPage, type Item } from '@/features/offline/__fixtures__/builders';
 import { answers, TEST_TOKEN, type Answer } from '@/features/offline/__fixtures__/fakeServer';
@@ -147,5 +148,32 @@ describe('The text size follows iOS', () => {
       ...settings.queryAllByRole('adjustable'),
     ].map((control) => `${String(control.props.accessibilityLabel ?? '')} ${textOf(control)}`);
     expect(controls).not.toContainEqual(expect.stringMatching(/taille|texte/i));
+  });
+});
+
+describe('The theme choice is never cut', () => {
+  const window = Dimensions.get('window');
+  const setFontScale = (fontScale: number) =>
+    act(async () => Dimensions.set({ window: { ...window, fontScale } }));
+
+  afterEach(() => setFontScale(window.fontScale));
+
+  test('the choices stack as soon as a label takes two lines', async () => {
+    await showSettings();
+    // « Très grand » of iOS: a standard size, side by side until a label wraps.
+    await setFontScale(1.235);
+    const segment = () => screen.getByTestId('choice-segment');
+    expect(segment()).toHaveStyle({ flexDirection: 'row' });
+
+    await act(async () => {
+      screen.getByText('Automatique').props.onTextLayout({ nativeEvent: { lines: [{}, {}] } });
+    });
+
+    expect(segment()).toHaveStyle({ flexDirection: 'column' });
+    expect(screen.getByRole('button', { name: 'Automatique' })).toHaveStyle({ minHeight: 44 });
+
+    // Another text size tries side by side again.
+    await setFontScale(1);
+    expect(segment()).toHaveStyle({ flexDirection: 'row' });
   });
 });

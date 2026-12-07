@@ -8,10 +8,15 @@ type Props = {
   title: string;
   /** The rows of the group, separated by hairlines; the group is not drawn without any. */
   children?: ReactNode;
+  /** A muted note under the group. */
+  footnote?: string | null;
 };
 
-/** One group of Réglages: a muted caption title over rows on the surface (settings design D7). */
-export function SettingsSection({ title, children }: Props) {
+/**
+ * One group of Réglages: a muted caption title over rows on the surface, and an optional note
+ * under them (settings design D7).
+ */
+export function SettingsSection({ title, children, footnote = null }: Props) {
   const theme = useTheme();
   const rows = Children.toArray(children);
   return (
@@ -46,6 +51,15 @@ export function SettingsSection({ title, children }: Props) {
             </Fragment>
           ))}
         </View>
+      )}
+      {footnote === null ? null : (
+        <ThemedText
+          size="caption"
+          color="textMuted"
+          style={{ paddingHorizontal: theme.spacing.lg }}
+        >
+          {footnote}
+        </ThemedText>
       )}
     </View>
   );

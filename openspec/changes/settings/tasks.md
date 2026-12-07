@@ -21,22 +21,22 @@ No contract, migration or schema change (design, Context): the work starts with 
 
 ## 4. Statistics and budget alert
 
-- [ ] 4.1 Tests first: pure `statsText.test.ts` (cost to the cent with a comma, whole budget without decimals, singular queue, gauge capped, budget 0 full) and `dates.test.ts` under `TZ=UTC` (`formatNextMonthStart`: 7 December → « 1er janvier », 31 January 23:30 UTC → « 1er mars »); screen scenarios « Queue and cost are shown », « One item in the queue », « The statistics are read at each opening », « A cost over the budget fills the gauge », « Offline after an answer shows it dated », « Offline without an answer since launch », « A statistics request without answer is cancelled », « The budget reached is alerted », « No alert under the budget », « The next month follows Paris time », « A budget of zero is alerted »; verify they fail.
-- [ ] 4.2 `useStats` (D3), `statsText.ts`, `ui/dates.ts` `formatNextMonthStart`, `BudgetAlert` (D4), the « Analyse » section and the alert in Réglages; verify 4.1 passes.
-- [ ] 4.3 Tests first for `today`: « The budget reached heads Aujourd'hui », « No alert under the budget », « No alert without an answer », « The alert opens Réglages », and « Aujourd'hui offline shows the copy » still passing; then the alert in `TodayScreen`; verify they pass.
-- [ ] 4.4 Docs: `docs/spec-v1.md` « Application mobile » (Réglages content, the alert in Aujourd'hui, statistics read each opening and kept for the session); `docs/glossary.md` « Alerte de budget » (RG-81) if absent; verify `make check-docs`.
+- [x] 4.1 Tests first: pure `statsText.test.ts` (cost to the cent with a comma, whole budget without decimals, singular queue, gauge capped, budget 0 full) and `dates.test.ts` under `TZ=UTC` (`formatNextMonthStart`: 7 December → « 1er janvier », 31 January 23:30 UTC → « 1er mars »); screen scenarios « Queue and cost are shown », « One item in the queue », « The statistics are read at each opening », « A cost over the budget fills the gauge », « Offline after an answer shows it dated », « Offline without an answer since launch », « A statistics request without answer is cancelled », « The budget reached is alerted », « No alert under the budget », « The next month follows Paris time », « A budget of zero is alerted »; verify they fail.
+- [x] 4.2 `useStats` (D3), `statsText.ts`, `ui/dates.ts` `formatNextMonthStart`, `BudgetAlert` (D4), the « Analyse » section and the alert in Réglages; verify 4.1 passes.
+- [x] 4.3 Tests first for `today`: « The budget reached heads Aujourd'hui », « No alert under the budget », « No alert without an answer », « The alert opens Réglages », and « Aujourd'hui offline shows the copy » still passing; then the alert in `TodayScreen`; verify they pass.
+- [x] 4.4 Docs: `docs/spec-v1.md` « Application mobile » (Réglages content, the alert in Aujourd'hui, statistics read each opening and kept for the session); `docs/glossary.md` « Alerte de budget » (RG-81) if absent; verify `make check-docs`.
 
 ## 5. Failures and « Relancer »
 
-- [ ] 5.1 Tests first: `queries` test for `listFailed` on a real copy (order, category path, `last_error`, private flag, analysed items excluded); screen scenarios « Failed items are listed with their reason », « Each reason has its words », « No failure is said », « A failed item opens », « Failures are listed offline », « Relancer queues the item and syncs », « Relancer waits for its answer », « A refused retry is said », « Offline, Relancer is not offered », « A private failed item offers no Relancer »; verify they fail.
-- [ ] 5.2 `listFailed` in `queries.ts`, `FailureRow` with `useFicheActions` (D5), the « Échecs » section; verify 5.1 passes and the fiche suites still pass.
+- [x] 5.1 Tests first: `queries` test for `listFailed` on a real copy (order, category path, `last_error`, private flag, analysed items excluded); screen scenarios « Failed items are listed with their reason », « Each reason has its words », « No failure is said », « A failed item opens », « Failures are listed offline », « Relancer queues the item and syncs », « Relancer waits for its answer », « A refused retry is said », « Offline, Relancer is not offered », « A private failed item offers no Relancer »; verify they fail.
+- [x] 5.2 `listFailed` in `queries.ts`, `FailureRow` with `useFicheActions` (D5), the « Échecs » section; verify 5.1 passes and the fiche suites still pass.
 
 ## 6. Export
 
-- [ ] 6.1 Tests first: « The export asks for a confirmation », « Cancelling sends nothing », « The archive is downloaded then shared », « The download shows its progress », « The archive is deleted after the share sheet », « A leftover archive is deleted at launch », « A failed download is said », « Offline, the export is disabled »; verify they fail.
-- [ ] 6.2 `api/download.ts` (D6), `useExport`, the « Export » section, `clearExports()` at launch in `_layout.tsx`; verify 6.1 passes.
-- [ ] 6.3 Test « Réglages logs no content » (failed item, refused retry, failed export, `captureConsole`); verify it passes and `git grep -n console app/src/features/settings app/src/api/download.ts` is empty.
-- [ ] 6.4 Docs: `docs/dev/conventions-app.md` « Données » (`api/download.ts`, the one HTTP path outside `client.ts`, export folder in caches, deleted after the share sheet and at launch), `app/CLAUDE.md` rule « Tout HTTP passe par client.ts » made precise, `docs/dev/testing.md` (the new fakes of `renderApp`); verify `make check-docs`.
+- [x] 6.1 Tests first: « The export asks for a confirmation », « Cancelling sends nothing », « The archive is downloaded then shared », « The download shows its progress », « The archive is deleted after the share sheet », « A leftover archive is deleted at launch », « A failed download is said », « Offline, the export is disabled »; verify they fail.
+- [x] 6.2 `api/download.ts` (D6), `useExport`, the « Export » section, `clearExports()` at launch in `_layout.tsx`; verify 6.1 passes.
+- [x] 6.3 Test « Réglages logs no content » (failed item, refused retry, failed export, `captureConsole`); verify it passes and `git grep -n console app/src/features/settings app/src/api/download.ts` is empty.
+- [x] 6.4 Docs: `docs/dev/conventions-app.md` « Données » (`api/download.ts`, the one HTTP path outside `client.ts`, export folder in caches, deleted after the share sheet and at launch), `app/CLAUDE.md` rule « Tout HTTP passe par client.ts » made precise, `docs/dev/testing.md` (the new fakes of `renderApp`); verify `make check-docs`.
 
 ## 7. Integration
 

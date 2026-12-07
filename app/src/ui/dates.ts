@@ -75,6 +75,25 @@ export function formatAgo(ms: number, now: number): string {
   return formatSyncedAt(ms, now);
 }
 
+/** The time zone of the server's month (statistics spec): the budget restarts there. */
+const SERVER_TIME_ZONE = 'Europe/Paris';
+
+/**
+ * The first day of the month after `now` in Paris time, whatever the phone's time zone
+ * (settings design D4): « 1er janvier ».
+ */
+export function formatNextMonthStart(now: number): string {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: SERVER_TIME_ZONE,
+    year: 'numeric',
+    month: 'numeric',
+  }).formatToParts(now);
+  const part = (type: 'year' | 'month') => Number(parts.find((p) => p.type === type)?.value);
+  // `month` counts from 1: as a month index, it is the next month; December rolls over.
+  const next = Date.UTC(part('year'), part('month'), 1, 12);
+  return format(next, { day: 'numeric', month: 'long', timeZone: 'UTC' });
+}
+
 /** When the next local day starts, whatever the length of this one. */
 export function nextMidnight(now: number): number {
   const day = new Date(now);

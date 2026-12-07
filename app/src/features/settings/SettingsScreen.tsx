@@ -13,9 +13,14 @@ import { useThemeChoice, type ThemeChoice } from '@/ui/theme/themeChoice';
 import { useTheme } from '@/ui/theme/useTheme';
 import { useNow } from '@/ui/useNow';
 
+import { AnalysisSection } from './AnalysisSection';
+import { BudgetAlert } from './BudgetAlert';
 import { ChoiceSegment, type SegmentOption } from './ChoiceSegment';
+import { ExportSection } from './ExportSection';
+import { FailuresSection } from './FailuresSection';
 import { SettingsRow } from './SettingsRow';
 import { SettingsSection } from './SettingsSection';
+import { useStats } from './useStats';
 
 const THEME_CHOICES: readonly SegmentOption<ThemeChoice>[] = [
   { value: 'auto', label: 'Automatique' },
@@ -23,23 +28,28 @@ const THEME_CHOICES: readonly SegmentOption<ThemeChoice>[] = [
   { value: 'dark', label: 'Sombre' },
 ];
 
-/** Réglages: grouped sections in the order of the settings-screen spec (settings design D7). */
+/**
+ * Réglages: the budget alert when it is reached, then grouped sections in the order of the
+ * settings-screen spec (settings design D7).
+ */
 export function SettingsScreen() {
   const theme = useTheme();
   const { choice, setChoice } = useThemeChoice();
+  const stats = useStats();
   return (
     <Screen testID="settings-screen">
       <View style={{ gap: theme.spacing.xl }}>
+        {stats.stats?.budget_reached ? <BudgetAlert /> : null}
         <ServerSection />
-        <SettingsSection title="Analyse" />
-        <SettingsSection title="Échecs" />
+        <AnalysisSection view={stats} />
+        <FailuresSection />
         <SettingsSection title="Apparence">
-          <View style={{ padding: theme.spacing.md }}>
+          <View style={{ padding: theme.spacing.sm }}>
             <ChoiceSegment options={THEME_CHOICES} selected={choice} onChange={setChoice} />
           </View>
           <SettingsRow label="Taille du texte" value="Suit le réglage d'iOS" />
         </SettingsSection>
-        <SettingsSection title="Export" />
+        <ExportSection />
         <SettingsSection title="Application">
           <SettingsRow label="Version" value={Constants.expoConfig?.version ?? '–'} />
         </SettingsSection>

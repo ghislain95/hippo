@@ -1,4 +1,5 @@
-import { Pressable, StyleSheet, View } from 'react-native';
+import { useState } from 'react';
+import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { ThemedText } from '@/ui/ThemedText';
 import { useAccessibilityTextSize } from '@/ui/textScale';
@@ -14,13 +15,18 @@ type Props<T extends string> = {
 
 /**
  * A segmented choice drawn by the app (settings design D7): one button per option, the chosen one
- * selected; side by side, one under the other at the accessibility text sizes.
+ * selected; side by side, one under the other at the accessibility text sizes, or as soon as a
+ * label would take two lines (« Automatique » above the large standard sizes): never cut.
  */
 export function ChoiceSegment<T extends string>({ options, selected, onChange }: Props<T>) {
   const theme = useTheme();
-  const stacked = useAccessibilityTextSize();
+  const { fontScale } = useWindowDimensions();
+  // The text size at which a label wrapped side by side; another size tries side by side again.
+  const [wrappedAt, setWrappedAt] = useState<number | null>(null);
+  const stacked = useAccessibilityTextSize() || wrappedAt === fontScale;
   return (
     <View
+      testID="choice-segment"
       style={[
         styles.track,
         {
@@ -49,7 +55,7 @@ export function ChoiceSegment<T extends string>({ options, selected, onChange }:
               {
                 flexBasis: stacked ? undefined : 0,
                 minHeight: theme.sizes.target,
-                paddingHorizontal: theme.spacing.sm,
+                paddingHorizontal: theme.spacing.xs,
                 paddingVertical: theme.spacing.sm,
                 borderRadius: theme.radius.control - theme.spacing.xxs,
                 opacity: pressed && !chosen ? 0.6 : 1,
@@ -65,6 +71,11 @@ export function ChoiceSegment<T extends string>({ options, selected, onChange }:
               size="callout"
               weight={chosen ? 'semibold' : 'regular'}
               style={styles.label}
+              onTextLayout={({ nativeEvent }) => {
+                if (!stacked && nativeEvent.lines.length > 1) {
+                  setWrappedAt(fontScale);
+                }
+              }}
             >
               {label}
             </ThemedText>
