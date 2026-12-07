@@ -1,7 +1,7 @@
 # offline-cache Specification
 
 ## Purpose
-Gives the iPhone app its local copy of the user's library: how `GET /api/sync` fills it and keeps it in step, what happens on `410`, an error or an interrupted sync, the sync state the screens show, and the list, filters, search and counts that read it without the network (RG-97, ADR-0018, ADR-0035).
+Gives the iPhone app its local copy of the user's library: how `GET /api/sync` fills it and keeps it in step, what happens on `410`, an error or an interrupted sync, the sync state the screens show, and the list, filters, search and counts that read it without the network, the pending writes of the queue (`offline-writes`) included (RG-97, RG-102, ADR-0018, ADR-0035).
 
 Terms used below: **the copy** is the app's local database of the user's items, categories, content types and tags; **the server** answers `GET /api/sync` as `offline-sync` specifies, simulated at the generated API client; a **page** is one answer of `GET /api/sync`; a **full sync** is a sync without `sync_token`, an **incremental sync** one with the stored token. Every scenario runs in jest on a real SQLite database in a temporary folder, with every local migration applied; nothing mocks SQLite.
 
@@ -405,7 +405,7 @@ The copy SHALL give each category the colour to show: its own colour; else, when
 - **THEN** both colours are `#3A5BC7`
 
 ### Requirement: Only rows still in the copy name, filter and index an item
-An item's category, content type and tags SHALL count, for the filters, the names given and the search, only while that category, type or tag is in the copy; a tag received or removed SHALL be reflected by the next search on every item carrying it. An item whose category was removed SHALL be neither in À trier nor under any category filter (RG-58, RG-95, RG-96, ADR-0035).
+An item's category, content type and tags SHALL count, for the filters, the names given and the search, only while that category, type or tag is in the copy; a tag received or removed SHALL be reflected by the next search on every item carrying it. An item whose category was removed SHALL be neither in À trier nor under any category filter. Only the name of a new tag of a pending write is searched and named before the copy holds it (RG-58, RG-95, RG-96, RG-102, ADR-0035).
 
 #### Scenario: A removed tag no longer finds nor filters its items
 - **GIVEN** an item tagged `helm` and `kubernetes`
@@ -423,7 +423,7 @@ An item's category, content type and tags SHALL count, for the filters, the name
 - **THEN** the item is not listed, and it is still listed without filter
 
 ### Requirement: An item is read complete from the copy
-The copy SHALL give an item by its id as the complete `Item` the server answered, its fiche included, and nothing for an id it does not hold (ADR-0018, ADR-0035).
+The copy SHALL give an item by its id as the complete `Item` the server answered, its fiche included, and nothing for an id it does not hold; a pending write of the queue (`offline-writes`) MUST NOT change this `Item`, which only a sync writes (ADR-0018, ADR-0035).
 
 #### Scenario: An item is read with its fiche
 - **GIVEN** a copy holding an analysed recipe with its fiche
@@ -433,6 +433,11 @@ The copy SHALL give an item by its id as the complete `Item` the server answered
 #### Scenario: An unknown id gives nothing
 - **WHEN** an item is read by an id the copy does not hold
 - **THEN** there is none
+
+#### Scenario: A pending write leaves the item as the server answered it
+- **GIVEN** a copy holding an item not pinned, without annotations, in Dev
+- **WHEN** it is pinned, annotated and moved to Cuisine without network, then read by its id
+- **THEN** it is the `Item` as the server answered it: not pinned, without annotations, in Dev
 
 ### Requirement: The copy's schema is versioned and never blocks the app
 The copy SHALL carry a schema version: a new copy is created at the current version; an older one SHALL be migrated in one transaction, keeping its rows, its token and an interrupted full sync; a copy of a newer or unknown version, or whose migration fails, SHALL be dropped and recreated empty, so that the next sync fills it (RG-97).
@@ -593,3 +598,45 @@ The copy SHALL give, when its review date is known, the number of its items whos
 - **GIVEN** a copy filled by an older server whose last page had no `last_review_at`, with analysed items
 - **WHEN** the review counts are read
 - **THEN** there are none
+
+### Requirement: The copy lists, filters, counts and searches an item with its pending writes
+The list, the filters, the counts, the search and the names given for an item SHALL take its pending writes into account, as if the server had already accepted them: pin, annotations, read status and position, content type, category and tags (RG-77, RG-78, RG-95, RG-96, RG-102).
+
+#### Scenario: A pending write is listed, filtered, counted and searched
+- **GIVEN** a copy holding an item in Dev, not pinned, without annotations
+- **WHEN** it is pinned, annotated « zanzibar » and moved to Cuisine without network
+- **THEN** it is listed under « Épinglés » and under Cuisine, not under Dev, Cuisine counts it, and a search for `zanzibar` finds it
+
+#### Scenario: A pending item with its names is read as it will be
+- **GIVEN** a copy holding an item of type Article technique, tagged `java`
+- **WHEN** its type is set to Tuto and its tags to `java` and `go` without network, `go` being a tag of the copy
+- **THEN** the item read with its names has the type name « Tuto » and the tags `go` and `java`
+
+### Requirement: A sync keeps the pending writes shown
+Every page a sync applies to the live copy, and the replacement of the copy at the end of a full sync, SHALL show again the pending writes of the items they bring, and keep each item's analysis date as the server answered it (RG-97, RG-98, RG-102, ADR-0035).
+
+#### Scenario: An incremental page keeps a pending write shown
+- **GIVEN** a copy holding an item pinned without network
+- **WHEN** an incremental sync answers the item, not pinned, with a new title
+- **THEN** the item is listed under « Épinglés » with its new title
+
+#### Scenario: A full sync keeps the pending writes and the analysis dates
+- **GIVEN** a copy holding an item analysed after the review date, moved to Cuisine without network, and a token the server refuses with `410`
+- **WHEN** the full sync answers the item in Dev, analysed at the same date
+- **THEN** after the replacement the item is listed under Cuisine and the review counts still hold it
+
+### Requirement: A new tag of a pending write is searched before it is in the copy
+A tag name of a pending write that names no tag of the copy SHALL be searched and given with the item's names at once, but SHALL count in no filter nor count until a sync brings the tag (RG-58, RG-95, RG-96, RG-102).
+
+#### Scenario: A new tag is searched but not filtered before the sync
+- **GIVEN** a copy without the tag `zanzibar`
+- **WHEN** an item is tagged `zanzibar` without network
+- **THEN** a search for `zanzibar` finds it and its names hold `zanzibar`, while the tags of the copy do not list `zanzibar`
+
+### Requirement: The item to resume follows the pending reading writes
+The item to resume SHALL take into account the pending reading writes, dated when they were made (RG-75, RG-101, RG-102).
+
+#### Scenario: A fiche opened without network becomes the item to resume
+- **GIVEN** a copy holding an item in progress read yesterday and an item to read with a fiche
+- **WHEN** the second is opened without network
+- **THEN** it is the item to resume

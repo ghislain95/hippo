@@ -917,7 +917,7 @@ Une appli de lecture avant tout : sept écrans, une extension de partage, et un 
 | --- | --- | --- |
 | Aujourd'hui (écran d'ouverture) | Date du jour ; blocs « Revue de la nuit » en tête (RG-70), « Reprendre la lecture » (RG-101) et « À lire » (RG-100) | E5-03 ; bloc de revue : E5-06 |
 | Bibliothèque | Tous les éléments en cartes ; recherche locale ; filtres combinables (Épinglés, À lire, En cours, Lu, À trier, type, catégorie, tags) ; tirer pour rafraîchir | E5-03 |
-| Fiche | Template du type, barre de progression, reprise de position, mentions (partiel, tronqué), épingle, annotations, type, catégorie et tags modifiables, ouvrir l'original, réanalyser, supprimer | E5-04 (socle : [Fiche](#fiche)) |
+| Fiche | Template du type, barre de progression, reprise de position, mentions (partiel, tronqué), épingle, annotations, type, catégorie et tags modifiables, ouvrir l'original, réanalyser, supprimer | E5-04 : socle le 7 décembre 2026 ([Fiche](#fiche)), autres templates à venir |
 | Capture | URL, note (dictée iOS possible), image depuis la photothèque, interrupteur « Privé » décoché | E5-05 |
 | Revue | Ouverte depuis le bloc d'Aujourd'hui, en ligne seulement : les propositions d'abord (accepter, renommer, fusionner, un geste chacun), puis les éléments analysés depuis la dernière revue ; « Terminer » | E5-06 |
 | Explorer | Arbre des catégories, types et nuage de tags, avec compteurs et propositions de l'IA, lus dans la copie locale ; toucher une ligne ouvre la Bibliothèque filtrée ; appui long : gérer catégories, types et tags | E5-07 |
@@ -930,7 +930,7 @@ Une appli de lecture avant tout : sept écrans, une extension de partage, et un 
 
 **États** : chaque onglet montre une **ligne de synchro**, qui dit ce que vaut la copie locale ([états de la synchronisation](#hors-ligne)). Sans aucune copie, l'onglet dit pourquoi il est vide ; avec une copie, une erreur garde le contenu affiché. Textes et cas exacts : specs OpenSpec `app-shell` (ligne, première synchronisation, serveur injoignable, Réglages), `library` (cartes, recherche, filtres, listes vides) et `today` (blocs, « Rien à lire »).
 
-**Gestion du classement** (change `explore`, E5-07) : depuis Explorer, et depuis la revue pour les propositions (E5-06, [ci-dessous](#application-mobile)), l'utilisateur crée, modifie, accepte, fusionne et supprime les catégories, renomme, accepte et fusionne les types, renomme et fusionne les tags (RG-56). Chaque geste s'écrit **en ligne** sur le serveur par les routes de gestion, puis l'appli demande une synchronisation : la copie locale montre le changement une fois la synchronisation appliquée, jamais avant ; l'appli n'écrit jamais la copie elle-même. Sans réseau, le geste est refusé (« Pas de réseau ») et rien n'est mis en attente. Une fusion et une suppression demandent une confirmation : elles ne s'annulent pas, seule la restauration d'une sauvegarde ramène en arrière (RG-98). Textes et cas exacts : specs OpenSpec `explore` et `classification-actions`.
+**Gestion du classement** (change `explore`, E5-07) : depuis Explorer, et depuis la revue pour les propositions (E5-06, [ci-dessous](#application-mobile)), l'utilisateur crée, modifie, accepte, fusionne et supprime les catégories, renomme, accepte et fusionne les types, renomme et fusionne les tags (RG-56). Chaque geste s'écrit **en ligne** sur le serveur par les routes de gestion, puis l'appli demande une synchronisation : la copie locale montre le changement une fois la synchronisation appliquée, jamais avant ; ces gestes n'écrivent jamais la copie eux-mêmes (seules les écritures d'un élément passent par la [file d'écritures](#file-décritures)). Sans réseau, le geste est refusé (« Pas de réseau ») et rien n'est mis en attente. Une fusion et une suppression demandent une confirmation : elles ne s'annulent pas, seule la restauration d'une sauvegarde ramène en arrière (RG-98). Textes et cas exacts : specs OpenSpec `explore` et `classification-actions`.
 
 **Revue de la nuit** (change `review`, E5-06, décidé avec Ghislain le 7 décembre 2026) :
 
@@ -975,7 +975,7 @@ Une appli de lecture avant tout : sept écrans, une extension de partage, et un 
 
 Code et conventions : [conventions de l'appli, « Swift de l'extension »](dev/conventions-app.md#swift-de-lextension) ; build et installation : [runbook iOS](runbook-ios.md).
 
-**Librairies prévues** : expo-router, TanStack Query, expo-sqlite, expo-symbols (icônes SF Symbols, accord de Ghislain le 3 décembre 2026) et expo-font, qu'elle exige (accord du 4 décembre 2026), react-native-reanimated, expo-haptics, une librairie de coloration syntaxique. Extension de partage en Swift, générée par `@bacons/apple-targets` ([ADR-0036](adr/0036-extension-de-partage-swift.md)).
+**Librairies prévues** : expo-router, TanStack Query, expo-sqlite, expo-symbols (icônes SF Symbols, accord de Ghislain le 3 décembre 2026) et expo-font, qu'elle exige (accord du 4 décembre 2026), expo-clipboard (« Copier » d'un bloc de code, accord de Ghislain le 7 décembre 2026), react-native-reanimated, expo-haptics, une librairie de coloration syntaxique (avec les templates suivants). Extension de partage en Swift, générée par `@bacons/apple-targets` ([ADR-0036](adr/0036-extension-de-partage-swift.md)).
 
 ### Fiche
 
