@@ -119,7 +119,11 @@ func TestFetchPDF(t *testing.T) {
 	}
 
 	t.Run("a body that times out keeps its format and final URL", func(t *testing.T) {
-		w, _, fetch := setup(t, 300*time.Millisecond)
+		// The deadline covers the TLS handshakes, the redirect and the headers before the body it
+		// is meant to cut: 300 ms ran out before the headers on a loaded machine (format "", no
+		// URL). The handler holds the body until the call ends, so the subtest lasts the deadline
+		// whatever it is: 3 s leave the headers a wide margin and spend no CPU.
+		w, _, fetch := setup(t, 3*time.Second)
 		const link, final = "https://docs.example.com/download", "https://cdn.example.com/files/lent.pdf"
 		w.handle(link, func(rw http.ResponseWriter, r *http.Request) { http.Redirect(rw, r, final, http.StatusFound) })
 		w.handle(final, func(rw http.ResponseWriter, r *http.Request) {
