@@ -1,0 +1,314 @@
+// The reading of a fiche (RG-75, RG-76, item-fiche design D12): what opening records, the position
+// measured on the template only, recorded every five seconds, at 95 % and when leaving, and the
+// offer to resume. On the app's real routes, the writes answered by FakeWrites.
+import { act, screen } from 'expo-router/testing-library';
+import { AppState } from 'react-native';
+
+import { anAnalysedItem, genericExample, openFiche } from '@/features/fiche/__fixtures__/fiche';
+import { anItem, lastPage, type Item } from '@/features/offline/__fixtures__/builders';
+import { answers } from '@/features/offline/__fixtures__/fakeServer';
+import { tearDown } from '@/features/offline/__fixtures__/harness';
+import { writeAnswers } from '@/testing/fakeWrites';
+import {
+  chooseFromMenu,
+  ficheProgress,
+  goBack,
+  inTab,
+  layOutFiche,
+  press,
+  scrollCommands,
+  scrollFiche,
+  settle,
+  type App,
+  type AppOptions,
+} from '@/testing/renderApp';
+
+/** A template ending 3 000 points down, in a visible area of 800: 2 200 points to scroll. */
+const TEMPLATE_BOTTOM = 3_000;
+const SPAN = TEMPLATE_BOTTOM - 800;
+const at = (position: number) => position * SPAN;
+
+const progressBodies = (app: App) =>
+  app.writes.requests
+    .filter((request) => request.method === 'PUT' && request.path.endsWith('/progress'))
+    .map((request) => request.body);
+
+const card = (title: string) =>
+  inTab('library').getByRole('button', { name: new RegExp(`^${title}, `) });
+
+/**
+ * The server accepts every write and, from the first sync after the launch on, answers `item`
+ * as it then stands: what the real server would send back.
+ */
+function serverWith(item: Item | null, others: Item[] = []): Pick<AppOptions, 'server' | 'writes'> {
+  return {
+    server: (server) => {
+      server.answer(answers.page(lastPage({}, 'T2')));
+      if (item !== null) {
+        server.fallback = () => answers.page(lastPage({ items: [item, ...others] }, 'T3'));
+      }
+    },
+    writes: (writes) => {
+      writes.fallback = () => writeAnswers.ok(item ?? {});
+    },
+  };
+}
+
+const inProgress = (progress: number, overrides: Partial<Item> = {}) =>
+  anAnalysedItem(genericExample(), {
+    title: 'Conférence Go',
+    read_status: 'in_progress',
+    read_progress: progress,
+    read_progress_at: '2026-12-01T08:00:00Z',
+    ...overrides,
+  });
+
+afterEach(async () => {
+  jest.restoreAllMocks();
+  await tearDown();
+});
+
+describe('Opening a fiche to read starts its reading', () => {
+  test('Opening a fiche to read puts it in progress', async () => {
+    const item = anAnalysedItem(genericExample(), { title: 'Conférence Go' });
+    const app = await openFiche(
+      [item],
+      serverWith({ ...item, read_status: 'in_progress', read_progress_at: '2026-12-03T09:00:00Z' }),
+    );
+    await settle();
+
+    expect(progressBodies(app)).toEqual([{ read_progress: 0 }]);
+    await goBack();
+    expect(card('Conférence Go').props.accessibilityLabel).toMatch(/en cours, 0 %/);
+  });
+
+  test('Opening a fiche in progress or read records nothing', async () => {
+    const reading = inProgress(0.4);
+    const read = anAnalysedItem(genericExample(), {
+      title: 'Déjà lu',
+      read_status: 'read',
+      read_progress: 1,
+      read_at: '2026-11-25T08:00:00Z',
+    });
+    const app = await openFiche([reading, read], serverWith(null));
+    await goBack();
+    await press(card('Déjà lu'));
+    await goBack();
+    await settle();
+
+    expect(progressBodies(app)).toEqual([]);
+  });
+
+  test('Opening an item without fiche records nothing', async () => {
+    const item = anItem({ title: 'Sans fiche', status: 'extracted' });
+    const app = await openFiche([item], serverWith(null));
+    await goBack();
+    await settle();
+
+    expect(progressBodies(app)).toEqual([]);
+    expect(card('Sans fiche').props.accessibilityLabel).not.toMatch(/en cours|, lu/);
+  });
+});
+
+describe('The position is measured on the template only', () => {
+  test('Scrolling to the end of the template is the whole fiche', async () => {
+    await openFiche([inProgress(0.1)], serverWith(null));
+    await layOutFiche({ templateBottom: TEMPLATE_BOTTOM });
+
+    const shown: unknown[] = [];
+    for (const y of [1_100, 2_200, 3_200]) {
+      await scrollFiche(y);
+      shown.push(ficheProgress());
+    }
+
+    expect(shown).toEqual([50, 100, 100]);
+  });
+});
+
+describe('The position is recorded while reading and when leaving', () => {
+  test('The position is recorded every five seconds while it changes', async () => {
+    const app = await openFiche([inProgress(0.1)], serverWith(null));
+    await layOutFiche({ templateBottom: TEMPLATE_BOTTOM });
+
+    await scrollFiche(at(0.4));
+    await settle(5_000);
+    await settle(5_000);
+
+    expect(progressBodies(app)).toEqual([{ read_progress: 0.4 }]);
+  });
+
+  test('Leaving the fiche records its position', async () => {
+    const item = inProgress(0.1);
+    const app = await openFiche(
+      [item],
+      serverWith({ ...item, read_progress: 0.62, read_progress_at: '2026-12-03T09:00:00Z' }),
+    );
+    await layOutFiche({ templateBottom: TEMPLATE_BOTTOM });
+
+    await scrollFiche(at(0.62));
+    await goBack();
+    await settle();
+
+    expect(progressBodies(app)).toEqual([{ read_progress: 0.62 }]);
+    expect(card('Conférence Go').props.accessibilityLabel).toMatch(/en cours, 62 %/);
+  });
+
+  test('Reaching 95 % reads the fiche at once', async () => {
+    const app = await openFiche([inProgress(0.1)], serverWith(null));
+    await layOutFiche({ templateBottom: TEMPLATE_BOTTOM });
+    expect(screen.queryByText('Lu ✓')).toBeNull();
+
+    await scrollFiche(at(0.96));
+
+    expect(progressBodies(app)).toEqual([{ read_progress: 0.96 }]);
+    expect(screen.getByText('Lu ✓')).toBeVisible();
+  });
+
+  test('A fiche whose end shows without scrolling is read when left', async () => {
+    const item = anAnalysedItem(genericExample(), { title: 'Conférence Go' });
+    const app = await openFiche(
+      [item],
+      serverWith({
+        ...item,
+        read_status: 'read',
+        read_progress: 1,
+        read_at: '2026-12-03T09:00:00Z',
+      }),
+    );
+    await layOutFiche({ templateBottom: 500 });
+
+    await goBack();
+    await settle();
+
+    expect(progressBodies(app)).toEqual([{ read_progress: 0 }, { read_progress: 1 }]);
+    expect(card('Conférence Go').props.accessibilityLabel).toMatch(/, lu$/);
+  });
+
+  test('a position measured on a fiche replaced by a sync is never sent with the new one', async () => {
+    const item = inProgress(0.1);
+    const app = await openFiche([item], serverWith(null));
+    await layOutFiche({ templateBottom: TEMPLATE_BOTTOM });
+    await scrollFiche(at(0.4));
+
+    // A sync brings the item analysed again: another fiche, read from its start (RG-62).
+    await app.syncs({
+      items: [{ ...item, analyzed_at: '2026-12-03T03:00:00Z', read_progress: 0 }],
+    });
+    await settle(5_000);
+    await goBack();
+    await settle();
+
+    expect(progressBodies(app)).toEqual([]);
+  });
+
+  test('opening a sheet of the fiche is not leaving it', async () => {
+    const item = anAnalysedItem(genericExample(), { title: 'Conférence Go' });
+    const app = await openFiche([item], serverWith(null));
+    await layOutFiche({ templateBottom: 500 });
+
+    await chooseFromMenu('Corriger…');
+    await press(screen.getByRole('button', { name: 'Annuler' }));
+    await chooseFromMenu('Annoter');
+    await press(screen.getByRole('button', { name: 'Annuler' }));
+    await settle();
+    expect(progressBodies(app)).toEqual([{ read_progress: 0 }]);
+
+    await goBack();
+    await settle();
+    expect(progressBodies(app)).toEqual([{ read_progress: 0 }, { read_progress: 1 }]);
+  });
+
+  test('going to the background while a sheet of the fiche is shown records the position', async () => {
+    const app = await openFiche([inProgress(0.1)], serverWith(null));
+    await layOutFiche({ templateBottom: TEMPLATE_BOTTOM });
+    await scrollFiche(at(0.4));
+    await chooseFromMenu('Corriger…');
+
+    // The listeners still subscribed, as iOS would call them.
+    const listen = jest.mocked(AppState.addEventListener);
+    const live = listen.mock.calls.filter(
+      ([event], index) =>
+        event === 'change' &&
+        jest.mocked(listen.mock.results[index]?.value.remove).mock.calls.length === 0,
+    );
+    await act(async () => {
+      for (const [, listener] of live) {
+        listener('background');
+      }
+    });
+    await settle();
+
+    expect(progressBodies(app)).toEqual([{ read_progress: 0.4 }]);
+  });
+
+  test('A read item stays read when scrolled back', async () => {
+    const item = anAnalysedItem(genericExample(), {
+      title: 'Conférence Go',
+      read_status: 'read',
+      read_progress: 1,
+      read_at: '2026-11-25T08:00:00Z',
+    });
+    const app = await openFiche([item], serverWith({ ...item, read_progress: 0.3 }));
+    await layOutFiche({ templateBottom: TEMPLATE_BOTTOM });
+    await scrollFiche(at(1));
+
+    await scrollFiche(at(0.3));
+    await goBack();
+    await settle();
+
+    expect(progressBodies(app)).toEqual([{ read_progress: 0.3 }]);
+    expect(card('Conférence Go').props.accessibilityLabel).toMatch(/, lu$/);
+  });
+});
+
+describe('Reopening a fiche in progress offers to resume', () => {
+  test('Reprendre scrolls to the position', async () => {
+    await openFiche([inProgress(0.4)], serverWith(null));
+    await layOutFiche({ templateBottom: TEMPLATE_BOTTOM });
+    scrollCommands();
+
+    await press(screen.getByRole('button', { name: 'Reprendre à 40 %' }));
+
+    expect(scrollCommands()).toEqual([expect.objectContaining({ y: at(0.4) })]);
+    expect(screen.queryByRole('button', { name: 'Reprendre à 40 %' })).toBeNull();
+  });
+
+  test('The offer goes with its ✕ or a scroll', async () => {
+    await openFiche([inProgress(0.4)], serverWith(null));
+    await layOutFiche({ templateBottom: TEMPLATE_BOTTOM });
+    scrollCommands();
+
+    await press(screen.getByRole('button', { name: 'Fermer la reprise' }));
+    expect(screen.queryByRole('button', { name: 'Reprendre à 40 %' })).toBeNull();
+    await goBack();
+
+    await press(card('Conférence Go'));
+    await layOutFiche({ templateBottom: TEMPLATE_BOTTOM });
+    expect(screen.getByRole('button', { name: 'Reprendre à 40 %' })).toBeVisible();
+    await scrollFiche(100);
+    expect(screen.queryByRole('button', { name: 'Reprendre à 40 %' })).toBeNull();
+
+    expect(scrollCommands()).not.toContainEqual(expect.objectContaining({ y: at(0.4) }));
+  });
+
+  test('a position of the timer tells the screens around only when the status changes', async () => {
+    const app = await openFiche([inProgress(0.1)], serverWith(null));
+    await layOutFiche({ templateBottom: TEMPLATE_BOTTOM });
+    app.writes.networkOff = true;
+    let told = 0;
+    const stop = app.engine.onApplied(() => {
+      told += 1;
+    });
+
+    await scrollFiche(at(0.4));
+    await settle(5_000);
+    expect(told).toBe(0);
+    expect((await app.queue.pending()).map((write) => write.body)).toEqual([
+      { read_progress: 0.4 },
+    ]);
+
+    await scrollFiche(at(0.96));
+    expect(told).toBeGreaterThan(0);
+    stop();
+  });
+});

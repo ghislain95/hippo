@@ -9,7 +9,7 @@ import {
   percentRead,
   percentText,
 } from '@/features/library/itemText';
-import { ProgressBar } from '@/features/library/ProgressBar';
+import { ProgressBar } from '@/ui/ProgressBar';
 import type { LibraryEntry } from '@/features/offline/queries';
 import { categoryColour, tint } from '@/ui/colour';
 import { Icon } from '@/ui/Icon';

@@ -42,6 +42,11 @@ export default function RootLayout() {
                 name="merge/[kind]/[id]"
                 options={{ ...sheet, contentStyle: { backgroundColor: theme.colors.surface } }}
               />
+              <Stack.Screen name="annotations/[id]" options={sheet} />
+              <Stack.Screen
+                name="correct/[id]"
+                options={{ ...sheet, contentStyle: { backgroundColor: theme.colors.surface } }}
+              />
               <Stack.Screen name="+not-found" options={{ title: '' }} />
             </Stack>
             <StatusBar style="auto" />

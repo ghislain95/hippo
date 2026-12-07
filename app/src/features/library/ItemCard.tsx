@@ -19,7 +19,7 @@ import {
   percentText,
   standingOf,
 } from './itemText';
-import { ProgressBar } from './ProgressBar';
+import { ProgressBar } from '@/ui/ProgressBar';
 
 type Props = {
   entry: LibraryEntry;

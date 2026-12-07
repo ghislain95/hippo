@@ -6,6 +6,8 @@ import { useTheme } from '@/ui/theme/useTheme';
 
 type Props = {
   pending: boolean;
+  /** What is said while it waits; « Envoi au serveur… » by default. */
+  text?: string;
 };
 
 const TEXT = 'Envoi au serveur…';
@@ -14,13 +16,13 @@ const TEXT = 'Envoi au serveur…';
  * « Envoi au serveur… » while a management write waits for its answer (explore design D6), also
  * announced by VoiceOver (a live region is Android only).
  */
-export function WritePending({ pending }: Props) {
+export function WritePending({ pending, text = TEXT }: Props) {
   const theme = useTheme();
   useEffect(() => {
     if (pending) {
-      AccessibilityInfo.announceForAccessibility(TEXT);
+      AccessibilityInfo.announceForAccessibility(text);
     }
-  }, [pending]);
+  }, [pending, text]);
 
   if (!pending) {
     return null;
@@ -29,12 +31,12 @@ export function WritePending({ pending }: Props) {
     <View
       accessible
       accessibilityRole="text"
-      accessibilityLabel={TEXT}
+      accessibilityLabel={text}
       style={[styles.line, { gap: theme.spacing.sm }]}
     >
       <ActivityIndicator size="small" color={theme.colors.textMuted} />
       <ThemedText size="caption" color="textMuted">
-        {TEXT}
+        {text}
       </ThemedText>
     </View>
   );

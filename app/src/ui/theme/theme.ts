@@ -19,7 +19,12 @@ export type Theme = {
   radius: typeof tokens.radius;
   sizes: typeof tokens.sizes;
   textSizes: typeof tokens.textSizes;
+  /** Font families: iOS's own text font, and a monospace one for code (item-fiche design D10). */
+  fonts: { mono: string };
 };
+
+/** A monospace family every iOS version ships. */
+const MONO = 'Menlo';
 
 function buildTheme(scheme: 'light' | 'dark'): Theme {
   return {
@@ -30,6 +35,7 @@ function buildTheme(scheme: 'light' | 'dark'): Theme {
     radius: tokens.radius,
     sizes: tokens.sizes,
     textSizes: tokens.textSizes,
+    fonts: { mono: MONO },
   };
 }
 

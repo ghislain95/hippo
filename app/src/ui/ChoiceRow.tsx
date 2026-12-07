@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { Badge } from './Badge';
 import { Icon } from './Icon';
 import { itemCount } from './itemCount';
 import { ThemedText } from './ThemedText';
@@ -15,16 +16,30 @@ type Props = {
   nested?: boolean;
   /** Before the name: the dot of a category. */
   leading?: ReactNode;
+  /** After the name: « Proposée », « Proposé ». */
+  badge?: string;
+  /** Muted, and does nothing (a sixth tag). */
+  disabled?: boolean;
 };
 
 /** One choice of a filter sheet, with its number of items. */
-export function ChoiceRow({ label, count, selected, onPress, nested = false, leading }: Props) {
+export function ChoiceRow({
+  label,
+  count,
+  selected,
+  onPress,
+  nested = false,
+  leading,
+  badge,
+  disabled = false,
+}: Props) {
   const theme = useTheme();
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${label}, ${itemCount(count)}`}
-      accessibilityState={{ selected }}
+      accessibilityLabel={[label, badge, itemCount(count)].filter(Boolean).join(', ')}
+      accessibilityState={{ selected, disabled }}
+      disabled={disabled}
       onPress={onPress}
       style={({ pressed }) => [
         styles.row,
@@ -40,9 +55,14 @@ export function ChoiceRow({ label, count, selected, onPress, nested = false, lea
       ]}
     >
       {leading}
-      <ThemedText weight={selected ? 'semibold' : 'regular'} style={styles.label}>
+      <ThemedText
+        weight={selected ? 'semibold' : 'regular'}
+        color={disabled ? 'textMuted' : 'text'}
+        style={styles.label}
+      >
         {label}
       </ThemedText>
+      {badge === undefined ? null : <Badge label={badge} color="warning" />}
       <ThemedText size="callout" color="textMuted">
         {String(count)}
       </ThemedText>

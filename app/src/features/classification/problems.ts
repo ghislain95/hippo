@@ -20,6 +20,8 @@ export type ClientAnswer<T> = { data?: T; error?: unknown; response: Response };
 export type Subject = 'category' | 'type' | 'tag';
 
 const NAME_TAKEN = 'urn:hippo:problem:name-taken';
+/** A 503 the server itself answers: the analysis service is down, nothing was done (item-fiche). */
+const ANALYSIS_UNAVAILABLE = 'urn:hippo:problem:analysis-unavailable';
 const GATEWAY = new Set([502, 503, 504]);
 
 function problemOf(error: unknown): { type: string | null; detail: string | null } {
@@ -45,10 +47,13 @@ export function outcomeOf<T>(answer: ClientAnswer<T>): WriteOutcome<T> {
   if (status === 404) {
     return { kind: 'gone' };
   }
+  const problem = problemOf(answer.error);
+  if (status === 503 && problem.type === ANALYSIS_UNAVAILABLE) {
+    return { kind: 'refused', status, ...problem };
+  }
   if (GATEWAY.has(status)) {
     return { kind: 'noAnswer' };
   }
-  const problem = problemOf(answer.error);
   if (status === 409 && problem.type === NAME_TAKEN) {
     return { kind: 'nameTaken' };
   }

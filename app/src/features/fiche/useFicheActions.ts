@@ -1,0 +1,106 @@
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+
+import { confirm, tell } from '@/features/classification/dialogs';
+import {
+  CLASSIFICATION_MUTATION_KEY,
+  sendBounded,
+  type Send,
+} from '@/features/classification/useClassificationWrites';
+import { useCloseSheet } from '@/features/classification/useCloseSheet';
+import { useItemWrites } from '@/features/offline/useItemWrites';
+import { useRequestSync } from '@/features/offline/useSyncState';
+
+import { actionAlertOf, itemGone, type NetworkAction } from './actionOutcomes';
+import { analyzeConfirmation, deleteConfirmation } from './texts';
+
+/** Every network action of the fiche runs under this key: one at a time, with the management writes. */
+export const FICHE_MUTATION_KEY = ['fiche'] as const;
+
+/** The server gives an immediate analysis 5 minutes (spec-v1, « Analyse immédiate »): plus a margin. */
+export const ANALYZE_TIMEOUT_MS = 330_000;
+
+const senders: Record<NetworkAction, Send<string, unknown>> = {
+  retry: (client, itemId, signal) =>
+    client.POST('/api/items/{item_id}/retry', { params: { path: { item_id: itemId } }, signal }),
+  analyze: (client, itemId, signal) =>
+    client.POST('/api/items/{item_id}/analyze', { params: { path: { item_id: itemId } }, signal }),
+  delete: (client, itemId, signal) =>
+    client.DELETE('/api/items/{item_id}', { params: { path: { item_id: itemId } }, signal }),
+};
+
+export type FicheActions = {
+  /** The network action waiting for its answer, if any. */
+  pending: NetworkAction | null;
+  retry: () => void;
+  analyze: () => void;
+  delete: () => void;
+};
+
+/**
+ * The actions of the fiche that need the network (design D14): « Relancer » and « Réanalyser
+ * cette nuit » (retry) at once, « Réanalyser maintenant » (analyze, bounded to 330 s) and
+ * « Supprimer » after their confirmation. Never queued nor sent again (RG-33, RG-102); one at a
+ * time with the management writes; a sync requested after each attempt. `onDeleted` is called
+ * before a deleted item leaves the copy: the reading stops recording.
+ */
+export function useFicheActions(itemId: string, onDeleted: () => void): FicheActions {
+  const queryClient = useQueryClient();
+  const requestSync = useRequestSync();
+  const writes = useItemWrites();
+  const close = useCloseSheet();
+  const { mutateAsync, isPending, variables } = useMutation({
+    mutationKey: FICHE_MUTATION_KEY,
+    mutationFn: async (action: NetworkAction) => {
+      const outcome = await sendBounded(
+        senders[action],
+        itemId,
+        action === 'analyze' ? ANALYZE_TIMEOUT_MS : undefined,
+      );
+      // Before the sync that follows: its replay must not send what the outcome made void.
+      if (action === 'analyze' && outcome.kind === 'done') {
+        // A position measured on the fiche replaced means nothing (RG-62).
+        await writes.dropPositions(itemId).catch(() => undefined);
+      } else if (itemGone(action, outcome)) {
+        onDeleted();
+        await writes.forgetItem(itemId).catch(() => undefined);
+      }
+      return outcome;
+    },
+    networkMode: 'always',
+    retry: 0,
+  });
+
+  const busy = () =>
+    queryClient.isMutating({ mutationKey: FICHE_MUTATION_KEY }) > 0 ||
+    queryClient.isMutating({ mutationKey: CLASSIFICATION_MUTATION_KEY }) > 0;
+
+  const send = async (action: NetworkAction) => {
+    if (busy()) {
+      return;
+    }
+    const outcome = await mutateAsync(action);
+    // Shows the server's state after a success, a refusal or a lost answer. Not awaited.
+    void requestSync();
+    if (itemGone(action, outcome)) {
+      close();
+      return;
+    }
+    const text = actionAlertOf(action, outcome);
+    if (text !== null) {
+      tell(text);
+    }
+  };
+
+  const confirmed = async (action: NetworkAction, confirmation: Parameters<typeof confirm>[0]) => {
+    if (!busy() && (await confirm(confirmation))) {
+      await send(action);
+    }
+  };
+
+  return {
+    pending: isPending ? (variables ?? null) : null,
+    retry: () => void send('retry'),
+    analyze: () => void confirmed('analyze', analyzeConfirmation),
+    delete: () => void confirmed('delete', deleteConfirmation),
+  };
+}

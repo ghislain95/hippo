@@ -417,7 +417,7 @@ RG-40 à RG-45, RG-75 à RG-78 · ADR-0011
 - Mentions visibles : contenu partiel, contenu tronqué ; un élément en échec « fiche trop longue » affiche sa raison et le bouton Relancer.
 - Actions : ouvrir l'original, épingler, annoter, modifier type, catégorie et tags, réanalyser, supprimer.
 - Tests de rendu sur une fiche d'exemple par template.
-- Hérité d'E5-06 (change `review`, 7 décembre 2026) : les feuilles de correction (type, catégorie, tags) serviront aussi à la revue, par « Corriger… » sur un élément de l'écran Revue (feuille « Corriger », décidé par Ghislain le 7 décembre 2026).
+- Hérité d'E5-06 (change `review`, 7 décembre 2026) : les feuilles de correction (type, catégorie, tags) serviront aussi à la revue, par « Corriger… » sur un élément de l'écran Revue (feuille « Corriger », décidé par Ghislain le 7 décembre 2026). Fait par le change `item-fiche` : une seule feuille « Corriger » (`CorrectSheet`, route `correct/[id]`), ouverte par l'identifiant de l'élément ; la revue n'a plus qu'à ouvrir `correctionHref(id)` depuis une ligne d'élément.
 
 ### E5-05 — Capture dans l'appli · M
 
@@ -430,6 +430,8 @@ RG-01 à RG-08
 ### E5-06 — Revue · M
 
 ✅ Terminé le 7 décembre 2026 par le change `review` ([archive](../openspec/changes/archive/2026-12-07-review/proposal.md)) : bloc « Revue de la nuit » dans Aujourd'hui, écran Revue, migration 2 de la copie locale ; vérifié sur le simulateur (iPhone 18 Pro) — **QA iPhone différée** à la QA groupée. Reste ouvert : « Corriger… » un élément depuis la revue, à ajouter quand les feuilles de correction de la Fiche (E5-04) seront sur `main` (libellé « Corriger… », feuille « Corriger », décidé par Ghislain le 7 décembre 2026). À montrer à la QA groupée : l'heure « 08:12 » au lieu du « 8:12 » de la maquette ; la ligne d'aide « Tout est juste par défaut : corrige seulement ce qui est faux. », affichée avant que « Corriger… » existe ; le texte « Aucun élément rangé pour l'instant. » (avant une première revue).
+
+Note (change `item-fiche`, 7 décembre 2026) : « Corriger… » est disponible pour la revue. La feuille « Corriger » est la route `correct/[id]` ; `features/classification/index.ts` exporte `CorrectSheet({ itemId })` et `correctionHref(itemId)` (`/correct/<id>`). Ajouter « Corriger… » sur une ligne d'élément de l'écran Revue revient à `router.push(correctionHref(id))` ; la correction passe par la file d'écritures, hors ligne comprise.
 
 RG-70 à RG-73
 - Liste des éléments analysés depuis la dernière revue ; propositions mises en évidence ; accepter, renommer ou fusionner en un geste ; corriger un élément.

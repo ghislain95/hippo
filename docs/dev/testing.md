@@ -112,6 +112,14 @@ Depuis le change `review` (7 décembre 2026) :
 - **Titres natifs** : `headerTitles()` lit le titre de chaque en-tête natif dessiné.
 - `answerPrompt(valeur, texte)` presse le bouton dont le texte est donné : « Accepter » pour l'invite de la revue, « Renommer » ailleurs.
 
+Depuis le change `item-fiche` (7 décembre 2026), pour la fiche :
+
+- **Menu de la fiche** : jest ne dessine aucun élément de barre native ; `renderApp` remplace `@/features/fiche/FicheMenu` par des boutons simples : le bouton d'épingle (`fiche-pin-button`), puis une action par bouton dans `fiche-menu`, avec son titre, son sous-titre et `disabled`. `ficheMenu()` les lit, `chooseFromMenu(titre)` en presse une.
+- **Frontières natives** : `expo-clipboard` est remplacé (`clipboardTexts()` rend ce qu'il a reçu) ; `@/config` répond l'URL et le token des faux serveurs (`TEST_SERVER_URL`, `TEST_TOKEN`), pour prouver la source d'une image.
+- **Défilement et mise en page** : `layOutFiche({ templateBottom, height })` envoie le `layout` de la vue qui défile puis celui du template ; `scrollFiche(y, { insetTop, insetBottom, height, drag })` envoie un `scrollBeginDrag` puis l'évènement de défilement avec `contentOffset`, `contentInset` et `layoutMeasurement`, comme iOS ; `ficheProgress()` lit le pourcentage de la barre, cachée à VoiceOver (`includeHiddenElements`). `goBack()` revient en arrière comme le bouton de la barre.
+- **Textes** : `screenText(racine)` rend les textes dessinés, un par ligne, morceaux en ligne compris (`textOf`) ; un test de template vérifie que chaque texte de la fiche (les lignes de `searchText`, sans leurs marques) y figure. Un code se compare tel quel : `getDefaultNormalizer({ trim: false, collapseWhitespace: false })`.
+- **Serveur qui suit les écritures** : une écriture acceptée quitte la file à la synchronisation suivante ; sans page qui porte le changement, la copie reviendrait à l'état d'avant. Un scénario qui lit le résultat après coup fait répondre au faux serveur l'élément tel que le serveur l'a écrit (`server.fallback`).
+
 | Ne se prouve pas en jest | Vérifié par |
 | --- | --- |
 | Marges, repli du grand titre, place de la recherche, crans des feuilles, effet verre, SF Symbols | simulateur iPhone 18 Pro, avant la PR du change qui y touche, puis QA sur l'iPhone |

@@ -47,6 +47,56 @@ jest.mock('@/ui/ContextMenu', () => ({
     return children;
   },
 }));
+// The build's configuration, as the fake servers know it (`TEST_SERVER_URL`, `TEST_TOKEN`):
+// written out, the factory runs before the fixtures' module can be read.
+jest.mock('@/config', () => ({
+  readConfig: () => ({
+    apiUrl: 'http://hippo.test',
+    apiToken: 'test-token-0123456789abcdef012345',
+  }),
+}));
+// The system clipboard is a native boundary, like Alert (item-fiche design D17).
+jest.mock('expo-clipboard', () => ({ setStringAsync: jest.fn(() => Promise.resolve(true)) }));
+// Jest draws no native header item (testing.md, « Barres natives »): the fiche's pin button and
+// « ⋯ » menu become plain buttons, each with its title, subtitle and state.
+jest.mock('@/features/fiche/FicheMenu', () => {
+  const { createElement: h } = jest.requireActual<typeof import('react')>('react');
+  const { Pressable, View } = jest.requireActual<typeof import('react-native')>('react-native');
+  // Its texts follow the text size, as iOS draws those of the bar.
+  const { ThemedText } = jest.requireActual<typeof import('@/ui/ThemedText')>('@/ui/ThemedText');
+  return {
+    FicheMenu: ({ pin, actions }: import('@/features/fiche/FicheMenu').FicheMenuProps) =>
+      h(
+        View,
+        null,
+        h(Pressable, {
+          testID: 'fiche-pin-button',
+          accessibilityRole: 'button',
+          accessibilityLabel: pin.title,
+          onPress: pin.onPress,
+        }),
+        h(
+          View,
+          { testID: 'fiche-menu' },
+          ...actions.map((action) =>
+            h(
+              Pressable,
+              {
+                key: action.key,
+                accessibilityRole: 'button',
+                accessibilityLabel: action.title,
+                accessibilityState: { disabled: action.disabled },
+                disabled: action.disabled,
+                onPress: action.onPress,
+              },
+              h(ThemedText, null, action.title),
+              action.subtitle === null ? null : h(ThemedText, { size: 'caption' }, action.subtitle),
+            ),
+          ),
+        ),
+      ),
+  };
+});
 
 export { within };
 
@@ -173,6 +223,7 @@ export async function renderApp({
 
   recordSearchCommands();
   recordAlerts();
+  jest.requireMock<{ setStringAsync: jest.Mock }>('expo-clipboard').setStringAsync.mockClear();
   scrollCommands();
   jest.useFakeTimers({ now: Date.parse(now) });
   const router = await renderRouter('./src/app', { initialUrl });
@@ -400,9 +451,9 @@ export function styleOf(element: Host): Record<string, unknown> {
   return { ...StyleSheet.flatten(element.props.style) };
 }
 
-/** Every text drawn by the app. */
-export function allTexts(): Host[] {
-  return hosts((node) => node.type === 'Text');
+/** Every text drawn by the app, or under `root`. */
+export function allTexts(root: Host | null = screen.root): Host[] {
+  return hosts((node) => node.type === 'Text', root);
 }
 
 /** The titles of the native headers drawn, in order. */
@@ -509,4 +560,85 @@ export async function answerPrompt(value: string, text: string): Promise<void> {
  */
 export function menuChildStyles(): unknown[] {
   return mockApp.menuChildren.map((props) => props.style);
+}
+
+/** The fiche's « ⋯ » menu, drawn as plain buttons in jest. */
+export function ficheMenu(): Queries {
+  return within(screen.getByTestId('fiche-menu'));
+}
+
+/** Chooses an action of the fiche's menu by its title. */
+export async function chooseFromMenu(title: string): Promise<void> {
+  await press(ficheMenu().getByRole('button', { name: title }));
+}
+
+/** Goes back, as the back button of the bar does. */
+export async function goBack(): Promise<void> {
+  const { router } = jest.requireActual<typeof import('expo-router')>('expo-router');
+  await act(async () => router.back());
+  await settle(50);
+}
+
+/** The texts given to the system clipboard since the app started. */
+export function clipboardTexts(): string[] {
+  const { setStringAsync } = jest.requireMock<{ setStringAsync: jest.Mock }>('expo-clipboard');
+  return setStringAsync.mock.calls.map(([text]) => String(text));
+}
+
+/** The text content of a drawn text, its nested texts included. */
+export function textOf(node: Host | string): string {
+  return typeof node === 'string' ? node : node.children.map(textOf).join('');
+}
+
+/** Every text the app draws, or draws under `root`, one per line: what a reader can see. */
+export function screenText(root: Host | null = screen.root): string {
+  return allTexts(root).map(textOf).join('\n');
+}
+
+export type FicheLayout = {
+  /** The bottom of the template in the content. */
+  templateBottom: number;
+  /** The height of the scroll view. */
+  height?: number;
+};
+
+const FICHE_WIDTH = 400;
+
+/** Lays the fiche shown out, as iOS does: its scroll view, then its template. */
+export async function layOutFiche({ templateBottom, height = SCREEN_HEIGHT }: FicheLayout) {
+  const layout = (y: number, h: number) => ({
+    nativeEvent: { layout: { x: 0, y, width: FICHE_WIDTH, height: h } },
+  });
+  await fireEvent(screen.getByTestId('fiche-scroll'), 'layout', layout(0, height));
+  await fireEvent(screen.getByTestId('fiche-template'), 'layout', layout(0, templateBottom));
+  await settle(50);
+}
+
+/**
+ * Scrolls the fiche shown to `y` as a finger does: a drag, then the scroll event with the
+ * adjusted insets and the visible height.
+ */
+export async function scrollFiche(
+  y: number,
+  { height = SCREEN_HEIGHT, insetTop = 0, insetBottom = 0, drag = true } = {},
+): Promise<void> {
+  const scroll = screen.getByTestId('fiche-scroll');
+  if (drag) {
+    await fireEvent(scroll, 'scrollBeginDrag');
+  }
+  await fireEvent.scroll(scroll, {
+    nativeEvent: {
+      contentOffset: { x: 0, y },
+      contentInset: { top: insetTop, bottom: insetBottom, left: 0, right: 0 },
+      layoutMeasurement: { width: FICHE_WIDTH, height },
+      contentSize: { width: FICHE_WIDTH, height: 100_000 },
+    },
+  });
+  await settle(50);
+}
+
+/** The percentage the fiche's progress bar shows: hidden from VoiceOver, it is decorative. */
+export function ficheProgress(): unknown {
+  return screen.getByTestId('fiche-progress', { includeHiddenElements: true }).props
+    .accessibilityValue?.now;
 }
