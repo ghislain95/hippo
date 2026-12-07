@@ -68,7 +68,7 @@ export function pendingLine(count: number): string {
     : `Hors ligne · ${count} modifications en attente`;
 }
 
-/** The headings of the templates (E1 to E5). */
+/** The headings and labels of the templates (E1 to E5, H1 to I3: the export's labels). */
 export const templateTexts = {
   tldr: 'TL;DR',
   keyChanges: 'Ce qui change',
@@ -82,7 +82,78 @@ export const templateTexts = {
   keyPoints: 'Points clés',
   /** Session text: a link of a fiche that does not open. */
   linkFailed: "Impossible d'ouvrir le lien.",
+  // tip (H1)
+  tip: 'Astuce',
+  materials: 'Matériel',
+  warnings: 'Précautions',
+  // recipe (H2, H3)
+  servings: 'Portions',
+  prepTime: 'Préparation',
+  cookTime: 'Cuisson',
+  ingredients: 'Ingrédients',
+  otherIngredients: 'Autres ingrédients',
+  tips: 'Conseils',
+  // place (I1)
+  place: 'Lieu',
+  placeKind: 'Type de lieu',
+  city: 'Ville',
+  address: 'Adresse',
+  openInMaps: 'Ouvrir dans Plans',
+  whatToDo: 'À faire',
+  practicalInfo: 'Infos pratiques',
+  bestTime: 'Meilleur moment',
+  website: 'Site',
+  // resource (I2)
+  name: 'Nom',
+  link: 'Lien',
+  pricing: 'Prix ou licence',
+  whatItIs: "C'est quoi",
+  useCases: "Cas d'usage",
+  whenToUse: "Quand l'utiliser",
+  alternatives: 'Alternatives',
+  // note (I3)
+  idea: "L'idée",
+  leads: 'Pistes',
 } as const;
+
+/** « N min » (H2): a time of a recipe, its unit never alone on a line. */
+export function minutesText(minutes: number): string {
+  return `${minutes}${NO_BREAK_SPACE}min`;
+}
+
+/** An optional text of a fiche worth showing: neither absent, null, empty nor blank (as the export). */
+export function isShown(text: string | null | undefined): text is string {
+  return typeof text === 'string' && text.trim() !== '';
+}
+
+/** « Nom : note » of an alternative (I2): what follows its name, the colon kept with it. */
+export function alternativeNote(note: string): string {
+  return `${NO_BREAK_SPACE}: ${note}`;
+}
+
+/** Pas à pas (H4, design D5). */
+export const cookingTexts = {
+  open: 'Pas à pas',
+  /** Session text: the accessibility label of « Pas à pas ». */
+  openLabel: 'Suivre la recette pas à pas',
+  close: 'Fermer',
+  /** Session text: the title of its first page. */
+  ingredients: 'Ingrédients',
+  previous: 'Précédente',
+  next: 'Suivante',
+  done: 'Terminé',
+  awake: "L'écran reste allumé",
+} as const;
+
+/** « Étape N sur M », the title of a page of Pas à pas. */
+export function cookingStepTitle(step: number, steps: number): string {
+  return `Étape ${step} sur ${steps}`;
+}
+
+/** « Étape N », above the text of a step in Pas à pas (H4). */
+export function cookingStepLabel(step: number): string {
+  return `Étape ${step}`;
+}
 
 export const codeTexts = {
   copy: 'Copier',

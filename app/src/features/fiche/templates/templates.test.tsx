@@ -1,18 +1,38 @@
 // The templates of the fiche, one render test each on the example of its type (app/CLAUDE.md), and
 // their fallback, on the app's real routes (item-fiche design D10, D17).
-import { getDefaultNormalizer, screen, within } from 'expo-router/testing-library';
+import { fireEvent, getDefaultNormalizer, screen, within } from 'expo-router/testing-library';
+import { Dimensions, Linking } from 'react-native';
 
 import {
   anAnalysedItem,
   ficheLines,
   genericExample,
+  noteExample,
   openFiche,
+  placeExample,
+  plain,
+  recipeExample,
+  resourceExample,
   techArticleFiche,
+  tipExample,
   tutorialFiche,
 } from '@/features/fiche/__fixtures__/fiche';
-import { recipeFiche } from '@/features/offline/__fixtures__/builders';
+import { NO_BREAK_SPACE } from '@/features/fiche/texts';
 import { tearDown } from '@/features/offline/__fixtures__/harness';
-import { clipboardTexts, press, screenText, settle, styleOf, textOf } from '@/testing/renderApp';
+import {
+  clipboardTexts,
+  goBack,
+  inTab,
+  keepAwakeCalls,
+  layOutFiche,
+  press,
+  screenText,
+  scrollCommands,
+  scrollFiche,
+  settle,
+  styleOf,
+  textOf,
+} from '@/testing/renderApp';
 import { themeFor } from '@/ui/theme/theme';
 
 /** Compares a text as stored: spaces, tabs and line breaks kept. */
@@ -28,6 +48,68 @@ function expectWhole(fiche: unknown): void {
     expect(shown).toContain(line);
   }
 }
+
+/** Every string and number of the fiche, in the fiche's order, the template's name left out. */
+function expectInFicheOrder(fiche: unknown): void {
+  const expected: string[] = [];
+  const walk = (value: unknown, root: boolean): void => {
+    if (typeof value === 'string' || typeof value === 'number') {
+      expected.push(plain(String(value)));
+    } else if (Array.isArray(value)) {
+      value.forEach((element) => walk(element, false));
+    } else if (value !== null && typeof value === 'object') {
+      Object.entries(value).forEach(([key, member]) => {
+        if (!(root && key === 'template')) {
+          walk(member, false);
+        }
+      });
+    }
+  };
+  walk(fiche, true);
+  expectInOrder(expected);
+}
+
+/** Each text is in the template's text, after the one before it. */
+function expectInOrder(texts: readonly string[]): void {
+  const shown = templateText();
+  let from = 0;
+  for (const text of texts) {
+    const at = shown.indexOf(text, from);
+    expect([text, at]).not.toEqual([text, -1]);
+    from = at + text.length;
+  }
+}
+
+/** The headings of the template, in order. */
+const headers = () =>
+  within(template())
+    .getAllByRole('header')
+    .map((header) => textOf(header));
+
+/** The rows of the ingredients, as read: quantity, name and note. */
+const ingredientRows = () =>
+  within(template())
+    .getAllByRole('checkbox')
+    .map((row) => textOf(row));
+
+/** The rows of the `recipe` example. */
+const RECIPE_ROWS = [
+  '200 g spaghetti',
+  '1 citron non traité (zeste et jus)',
+  '40 g parmesan râpé',
+  'poivre (au goût)',
+];
+
+const cooking = () => within(screen.getByTestId('cooking-mode'));
+
+async function openCooking(): Promise<void> {
+  await press(within(template()).getByRole('button', { name: 'Suivre la recette pas à pas' }));
+}
+
+beforeEach(() => {
+  // React Native's jest setup replaces Linking by functions that keep their calls between tests.
+  jest.mocked(Linking.openURL).mockReset();
+});
 
 afterEach(async () => {
   jest.restoreAllMocks();
@@ -94,34 +176,18 @@ describe('The generic template shows every part of its fiche', () => {
   });
 });
 
-describe('Any other fiche falls back without hiding anything', () => {
-  test('A recipe fiche is shown by the fallback', async () => {
-    await openFiche([anAnalysedItem(recipeFiche, { title: 'Pâtes au citron' })]);
-
-    // Every string and number, in the fiche's order, the template's name left out.
-    const expected: string[] = [];
-    const walk = (value: unknown, root: boolean): void => {
-      if (typeof value === 'string' || typeof value === 'number') {
-        expected.push(String(value));
-      } else if (Array.isArray(value)) {
-        value.forEach((element) => walk(element, false));
-      } else if (value !== null && typeof value === 'object') {
-        Object.entries(value).forEach(([key, member]) => {
-          if (!(root && key === 'template')) {
-            walk(member, false);
-          }
-        });
-      }
+describe('A fiche without its own template falls back without hiding anything', () => {
+  test('A fiche of a template the app does not know is shown by the fallback', async () => {
+    const event = {
+      template: 'event',
+      what: 'Atelier de **cuisine** fictif.',
+      seats: 40,
+      agenda: ['Accueil', 'Atelier', 'Dégustation'],
     };
-    walk(recipeFiche, true);
-    const shown = templateText();
-    let from = 0;
-    for (const text of expected) {
-      const at = shown.indexOf(text, from);
-      expect([text, at]).not.toEqual([text, -1]);
-      from = at + text.length;
-    }
-    expect(shown).not.toContain('recipe');
+    await openFiche([anAnalysedItem(event, { title: 'Atelier' })]);
+
+    expectInFicheOrder(event);
+    expect(templateText()).not.toContain('event');
   });
 
   test('A fiche the app cannot read is shown by the fallback', async () => {
@@ -130,6 +196,490 @@ describe('Any other fiche falls back without hiding anything', () => {
 
     expectWhole(broken);
     expect(screen.queryByText(/erreur/i)).toBeNull();
+  });
+
+  test('A recipe the app cannot read is shown by the fallback', async () => {
+    const broken = {
+      ...recipeExample(),
+      ingredients: '200 g de spaghetti, 1 citron, 40 g de parmesan',
+    };
+    await openFiche([anAnalysedItem(broken, { title: 'Pâtes au citron' })]);
+
+    expectInFicheOrder(broken);
+    expect(screen.queryAllByRole('checkbox')).toEqual([]);
+    expect(screen.queryByRole('button', { name: 'Suivre la recette pas à pas' })).toBeNull();
+  });
+});
+
+describe('The tip template shows every part of its fiche', () => {
+  test('A tip fiche is shown whole', async () => {
+    const fiche = tipExample();
+    await openFiche([anAnalysedItem(fiche, { title: 'Détartrer' })]);
+
+    expectWhole(fiche);
+    expectInOrder([
+      'Astuce',
+      plain(fiche.tip),
+      'Étapes',
+      ...fiche.steps.map(plain),
+      'Matériel',
+      ...fiche.materials,
+      'Précautions',
+      ...fiche.warnings,
+    ]);
+    for (const heading of ['Astuce', 'Étapes', 'Matériel', 'Précautions']) {
+      expect(within(template()).getByRole('header', { name: heading })).toBeVisible();
+    }
+    expect(screen.getAllByTestId('fiche-step-number').map((n) => textOf(n))).toEqual([
+      '1',
+      '2',
+      '3',
+    ]);
+  });
+
+  test('A tip in one sentence has only its tip', async () => {
+    const fiche = { ...tipExample(), steps: [], materials: [], warnings: [] };
+    await openFiche([anAnalysedItem(fiche, { title: 'Détartrer' })]);
+
+    expect(within(template()).getByRole('header', { name: 'Astuce' })).toBeVisible();
+    expect(within(template()).getByText(plain(fiche.tip))).toBeVisible();
+    for (const heading of ['Étapes', 'Matériel', 'Précautions']) {
+      expect(within(template()).queryByText(heading)).toBeNull();
+    }
+  });
+});
+
+describe('The recipe template shows every part of its fiche', () => {
+  test('A recipe fiche is shown whole', async () => {
+    const fiche = recipeExample();
+    await openFiche([anAnalysedItem(fiche, { title: 'Pâtes au citron' })]);
+
+    expectWhole(fiche);
+    expectInOrder([
+      'Portions',
+      '2 personnes',
+      'Préparation',
+      `5${NO_BREAK_SPACE}min`,
+      'Cuisson',
+      `10${NO_BREAK_SPACE}min`,
+      'Ingrédients',
+      'Étapes',
+      ...fiche.steps,
+      'Conseils',
+      ...fiche.tips,
+    ]);
+    expect(ingredientRows()).toEqual(RECIPE_ROWS);
+    expect(screen.getAllByTestId('fiche-step-number').map((n) => textOf(n))).toEqual([
+      '1',
+      '2',
+      '3',
+    ]);
+    for (const heading of ['Ingrédients', 'Étapes', 'Conseils']) {
+      expect(within(template()).getByRole('header', { name: heading })).toBeVisible();
+    }
+  });
+
+  test('Unknown times are left out', async () => {
+    const fiche = {
+      ...recipeExample(),
+      servings: null,
+      prep_minutes: null,
+      cook_minutes: null,
+      tips: [],
+    };
+    await openFiche([anAnalysedItem(fiche, { title: 'Pâtes au citron' })]);
+
+    expect(within(template()).getByText('Ingrédients')).toBeVisible();
+    for (const label of ['Portions', 'Préparation', 'Cuisson', 'Conseils']) {
+      expect(within(template()).queryByText(label)).toBeNull();
+    }
+    expect(templateText()).not.toMatch(/min$/m);
+  });
+});
+
+describe('The ingredients of a recipe are grouped as in its export', () => {
+  test('Grouped ingredients are under their group', async () => {
+    const fiche = {
+      ...recipeExample(),
+      ingredients: [
+        { name: 'farine', quantity: '250 g', group: 'Pâte', note: null },
+        { name: 'beurre', quantity: '125 g', group: 'Pâte', note: 'mou' },
+        { name: 'pommes', quantity: '4', group: 'Garniture', note: null },
+        { name: 'sel', quantity: null, group: null, note: 'une pincée' },
+      ],
+    };
+    await openFiche([anAnalysedItem(fiche, { title: 'Tarte' })]);
+
+    expectInOrder([
+      'Ingrédients',
+      'Pâte',
+      '250 g farine',
+      '125 g beurre (mou)',
+      'Garniture',
+      '4 pommes',
+      'Autres ingrédients',
+      'sel (une pincée)',
+      'Étapes',
+    ]);
+    for (const group of ['Pâte', 'Garniture', 'Autres ingrédients']) {
+      expect(within(template()).getByRole('header', { name: group })).toBeVisible();
+    }
+  });
+
+  test('An empty or blank quantity or note is left out, as in the export', async () => {
+    const fiche = {
+      ...recipeExample(),
+      ingredients: [
+        { name: 'sel', quantity: '', group: null, note: '' },
+        { name: 'poivre', quantity: '  ', group: null, note: ' ' },
+        { name: 'huile', quantity: '1 c. à soupe', group: null, note: '' },
+      ],
+    };
+    await openFiche([anAnalysedItem(fiche, { title: 'Pâtes au citron' })]);
+
+    expect(ingredientRows()).toEqual(['sel', 'poivre', '1 c. à soupe huile']);
+  });
+
+  test('A recipe without group has no sub-heading', async () => {
+    await openFiche([anAnalysedItem(recipeExample(), { title: 'Pâtes au citron' })]);
+
+    expect(within(template()).queryByText('Autres ingrédients')).toBeNull();
+    expect(headers()).toEqual(['Ingrédients', 'Étapes', 'Conseils']);
+    expectInOrder(['Ingrédients', ...RECIPE_ROWS, 'Étapes']);
+  });
+});
+
+describe('An ingredient is ticked while the fiche is open', () => {
+  test('Pressing an ingredient ticks and unticks it', async () => {
+    const app = await openFiche([anAnalysedItem(recipeExample(), { title: 'Pâtes au citron' })]);
+    await settle();
+    const sent = app.writes.requests.length;
+    const spaghetti = () => within(template()).getByRole('checkbox', { name: '200 g spaghetti' });
+    expect(spaghetti()).not.toBeChecked();
+
+    await press(spaghetti());
+    expect(spaghetti()).toBeChecked();
+    expect(styleOf(within(spaghetti()).getByText('spaghetti', { exact: false }))).toMatchObject({
+      textDecorationLine: 'line-through',
+    });
+    expect(
+      within(template()).getByRole('checkbox', { name: '40 g parmesan râpé' }),
+    ).not.toBeChecked();
+
+    await press(spaghetti());
+    expect(spaghetti()).not.toBeChecked();
+    await settle();
+    expect(app.writes.requests.length).toBe(sent);
+  });
+
+  test('Ticks are dropped when a sync brings other ingredients, and do not come back', async () => {
+    const fiche = recipeExample();
+    const item = anAnalysedItem(fiche, { title: 'Pâtes au citron' });
+    const app = await openFiche([item]);
+    await press(within(template()).getByRole('checkbox', { name: '200 g spaghetti' }));
+    const other = {
+      ...fiche,
+      ingredients: [...fiche.ingredients, { name: 'sel', quantity: null, group: null, note: null }],
+    };
+
+    // A reanalysis brings another list, then the first one again.
+    await app.syncs({ items: [{ ...item, fiche: other, analyzed_at: '2026-12-03T03:00:00Z' }] });
+    expect(within(template()).getAllByRole('checkbox')).toHaveLength(5);
+    expect(within(template()).getByRole('checkbox', { name: '200 g spaghetti' })).not.toBeChecked();
+    await app.syncs({ items: [{ ...item, analyzed_at: '2026-12-04T03:00:00Z' }] });
+
+    expect(within(template()).getAllByRole('checkbox')).toHaveLength(4);
+    for (const checkbox of within(template()).getAllByRole('checkbox')) {
+      expect(checkbox).not.toBeChecked();
+    }
+  });
+
+  test('Ticks are forgotten when the fiche is left', async () => {
+    await openFiche([anAnalysedItem(recipeExample(), { title: 'Pâtes au citron' })]);
+    await press(within(template()).getByRole('checkbox', { name: '200 g spaghetti' }));
+    expect(within(template()).getByRole('checkbox', { name: '200 g spaghetti' })).toBeChecked();
+
+    await goBack();
+    await press(inTab('library').getByRole('button', { name: /^Pâtes au citron/ }));
+
+    expect(within(template()).getAllByRole('checkbox')).toHaveLength(4);
+    for (const checkbox of within(template()).getAllByRole('checkbox')) {
+      expect(checkbox).not.toBeChecked();
+    }
+  });
+});
+
+describe('Pas à pas shows a recipe one step at a time', () => {
+  test('Pas à pas walks through the ingredients then each step', async () => {
+    const fiche = recipeExample();
+    await openFiche([anAnalysedItem(fiche, { title: 'Pâtes au citron' })]);
+
+    await openCooking();
+    expect(cooking().getByRole('header', { name: 'Ingrédients' })).toBeVisible();
+    expect(
+      cooking()
+        .getAllByRole('checkbox')
+        .map((row) => textOf(row)),
+    ).toEqual(RECIPE_ROWS);
+    expect(cooking().queryByRole('button', { name: 'Précédente' })).toBeNull();
+    expect(cooking().getByText("L'écran reste allumé")).toBeVisible();
+
+    for (const [index, step] of fiche.steps.entries()) {
+      await press(cooking().getByRole('button', { name: 'Suivante' }));
+      expect(cooking().getByRole('header', { name: `Étape ${index + 1} sur 3` })).toBeVisible();
+      expect(cooking().getByText(step)).toBeVisible();
+      // The other pages are off screen, and VoiceOver does not read them.
+      for (const other of fiche.steps.filter((_, at) => at !== index)) {
+        expect(cooking().queryByText(other)).toBeNull();
+      }
+      expect(cooking().queryAllByRole('checkbox')).toEqual([]);
+    }
+    expect(cooking().queryByRole('button', { name: 'Suivante' })).toBeNull();
+
+    await press(cooking().getByRole('button', { name: 'Terminé' }));
+
+    expect(screen.queryByTestId('cooking-mode')).toBeNull();
+    expect(within(template()).getByRole('header', { name: 'Ingrédients' })).toBeVisible();
+    // « Terminé » lets the screen sleep again, as « Fermer » does.
+    expect(keepAwakeCalls()).toEqual([
+      { call: 'activate', tag: 'hippo-cooking' },
+      { call: 'deactivate', tag: 'hippo-cooking' },
+    ]);
+  });
+
+  test('Ticks are shared between the fiche and Pas à pas', async () => {
+    await openFiche([anAnalysedItem(recipeExample(), { title: 'Pâtes au citron' })]);
+    await press(within(template()).getByRole('checkbox', { name: '200 g spaghetti' }));
+
+    await openCooking();
+    expect(cooking().getByRole('checkbox', { name: '200 g spaghetti' })).toBeChecked();
+    await press(cooking().getByRole('checkbox', { name: '40 g parmesan râpé' }));
+    expect(cooking().getByRole('checkbox', { name: '40 g parmesan râpé' })).toBeChecked();
+    await press(cooking().getByRole('button', { name: 'Fermer' }));
+
+    expect(screen.queryByTestId('cooking-mode')).toBeNull();
+    expect(within(template()).getByRole('checkbox', { name: '200 g spaghetti' })).toBeChecked();
+    expect(within(template()).getByRole('checkbox', { name: '40 g parmesan râpé' })).toBeChecked();
+    expect(
+      within(template()).getByRole('checkbox', { name: '1 citron non traité (zeste et jus)' }),
+    ).not.toBeChecked();
+  });
+
+  test('Précédente goes back a page', async () => {
+    await openFiche([anAnalysedItem(recipeExample(), { title: 'Pâtes au citron' })]);
+    await openCooking();
+    const { width } = Dimensions.get('window');
+    scrollCommands();
+
+    // A swipe to the third page: « Étape 2 sur 3 ».
+    await fireEvent(cooking().getByTestId('cooking-pages'), 'momentumScrollEnd', {
+      nativeEvent: { contentOffset: { x: 2 * width, y: 0 } },
+    });
+    expect(cooking().getByRole('header', { name: 'Étape 2 sur 3' })).toBeVisible();
+
+    await press(cooking().getByRole('button', { name: 'Précédente' }));
+
+    expect(cooking().getByRole('header', { name: 'Étape 1 sur 3' })).toBeVisible();
+    expect(scrollCommands()).toEqual([{ x: width, animated: true }]);
+  });
+});
+
+describe('The screen stays awake while Pas à pas is open', () => {
+  test('Opening Pas à pas keeps the screen awake until it closes', async () => {
+    await openFiche([anAnalysedItem(recipeExample(), { title: 'Pâtes au citron' })]);
+    expect(keepAwakeCalls()).toEqual([]);
+
+    await openCooking();
+    expect(keepAwakeCalls()).toEqual([{ call: 'activate', tag: 'hippo-cooking' }]);
+    await press(cooking().getByRole('button', { name: 'Suivante' }));
+    expect(keepAwakeCalls()).toHaveLength(1);
+
+    await press(cooking().getByRole('button', { name: 'Fermer' }));
+    expect(keepAwakeCalls()).toEqual([
+      { call: 'activate', tag: 'hippo-cooking' },
+      { call: 'deactivate', tag: 'hippo-cooking' },
+    ]);
+  });
+
+  test('The fiche of a recipe does not keep the screen awake', async () => {
+    await openFiche([anAnalysedItem(recipeExample(), { title: 'Pâtes au citron' })]);
+
+    await layOutFiche({ templateBottom: 3_000 });
+    await scrollFiche(800);
+    await scrollFiche(2_000);
+
+    expect(keepAwakeCalls()).toEqual([]);
+  });
+});
+
+describe('The place template shows every part of its fiche', () => {
+  test('A place fiche is shown whole', async () => {
+    const fiche = placeExample();
+    await openFiche([anAnalysedItem(fiche, { title: 'Un café' })]);
+
+    // `maps_query` is not a text to read: « Ouvrir dans Plans » carries it, as the export's link
+    // does (I1); the scenario « Ouvrir dans Plans opens the search of the place » proves it.
+    const { maps_query: _query, ...shown } = fiche;
+    expectWhole(shown);
+    expectInOrder([
+      'Lieu',
+      'Café Exemple',
+      'Type de lieu',
+      'café, brunch',
+      'Ville',
+      'Lille',
+      'Ouvrir dans Plans',
+      'À faire',
+      plain(fiche.what_to_do),
+      'Infos pratiques',
+      ...fiche.practical_info,
+      'Meilleur moment',
+      'Le samedi matin, avant 10 h.',
+    ]);
+    expect(within(template()).getByRole('button', { name: 'Ouvrir dans Plans' })).toBeVisible();
+    expect(within(template()).queryByText('Adresse')).toBeNull();
+    expect(within(template()).queryByText('Site')).toBeNull();
+  });
+
+  test('A place with an address and a website shows both', async () => {
+    const fiche = {
+      ...placeExample(),
+      address: '1 rue de l’Exemple, 59000 Lille',
+      website: { label: 'Site officiel', url: 'https://example.com/cafe' },
+    };
+    await openFiche([anAnalysedItem(fiche, { title: 'Un café' })]);
+
+    expectInOrder(['Ville', 'Lille', 'Adresse', '1 rue de l’Exemple, 59000 Lille']);
+    expect(within(template()).getByText('1 rue de l’Exemple, 59000 Lille').props.selectable).toBe(
+      true,
+    );
+    expect(within(template()).getByRole('header', { name: 'Site' })).toBeVisible();
+    expect(within(template()).getByText('Site officiel')).toBeVisible();
+    expect(within(template()).getByText('https://example.com/cafe')).toBeVisible();
+  });
+});
+
+describe('Ouvrir dans Plans opens Apple Plans on the place', () => {
+  test('Ouvrir dans Plans opens the search of the place', async () => {
+    const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
+    await openFiche([anAnalysedItem(placeExample(), { title: 'Un café' })]);
+
+    await press(within(template()).getByRole('button', { name: 'Ouvrir dans Plans' }));
+
+    expect(openURL.mock.calls).toEqual([
+      ['https://maps.apple.com/?q=Caf%C3%A9%20Exemple%20Vieux-Lille%20Lille'],
+    ]);
+    expect(screen.queryByText("Impossible d'ouvrir le lien.")).toBeNull();
+  });
+
+  test('A failed opening is said', async () => {
+    jest.spyOn(Linking, 'openURL').mockRejectedValue(new Error('Cannot open'));
+    await openFiche([anAnalysedItem(placeExample(), { title: 'Un café' })]);
+
+    await press(within(template()).getByRole('button', { name: 'Ouvrir dans Plans' }));
+
+    expect(within(template()).getByRole('alert')).toHaveTextContent("Impossible d'ouvrir le lien.");
+    expectInOrder(['Ouvrir dans Plans', "Impossible d'ouvrir le lien.", 'À faire']);
+    expect(within(template()).getByText('Café Exemple')).toBeVisible();
+  });
+});
+
+describe('The resource template shows every part of its fiche', () => {
+  test('A resource fiche is shown whole', async () => {
+    const fiche = resourceExample();
+    await openFiche([anAnalysedItem(fiche, { title: 'Un outil' })]);
+
+    expectWhole(fiche);
+    expectInOrder([
+      'Nom',
+      'sqlite-inspect (exemple)',
+      'Lien',
+      'https://example.com/sqlite-inspect',
+      "C'est quoi",
+      plain(fiche.what_it_is),
+      "Cas d'usage",
+      ...fiche.use_cases,
+      "Quand l'utiliser",
+      'Pendant le développement, sur une copie de la base.',
+      'Alternatives',
+      `sqlite3${NO_BREAK_SPACE}: le shell officiel, moins lisible`,
+    ]);
+    expect(styleOf(within(template()).getByText('sqlite3'))).toMatchObject({ fontWeight: '700' });
+    expect(within(template()).queryByText('Prix ou licence')).toBeNull();
+  });
+
+  test('An alternative with an empty or blank note has no colon, as in the export', async () => {
+    const fiche = {
+      ...resourceExample(),
+      alternatives: [
+        { name: 'sqlite3', note: '' },
+        { name: 'litecli', note: '  ' },
+        { name: 'DB Browser' },
+      ],
+    };
+    await openFiche([anAnalysedItem(fiche, { title: 'Un outil' })]);
+
+    expectInOrder(['Alternatives', 'sqlite3', 'litecli', 'DB Browser']);
+    expect(templateText()).not.toContain(`${NO_BREAK_SPACE}:`);
+  });
+
+  test('A resource without link nor alternatives hides their labels', async () => {
+    const fiche = { ...resourceExample(), url: null, when_to_use: null, alternatives: [] };
+    await openFiche([anAnalysedItem(fiche, { title: 'Un outil' })]);
+
+    expect(within(template()).getByText('Nom')).toBeVisible();
+    for (const label of ['Lien', "Quand l'utiliser", 'Alternatives']) {
+      expect(within(template()).queryByText(label)).toBeNull();
+    }
+  });
+
+  test('The link of a resource opens outside the app', async () => {
+    const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
+    await openFiche([anAnalysedItem(resourceExample(), { title: 'Un outil' })]);
+
+    await press(
+      within(template()).getByRole('link', { name: 'https://example.com/sqlite-inspect' }),
+    );
+
+    expect(openURL.mock.calls).toEqual([['https://example.com/sqlite-inspect']]);
+  });
+});
+
+describe('The note template shows every part of its fiche', () => {
+  const noteText = 'idee rapport cout ia chaque lundi pour voir si ca derape avant la fin du mois';
+  const noteItem = (fiche: unknown) =>
+    anAnalysedItem(fiche, {
+      title: 'Idée',
+      kind: 'note',
+      url: null,
+      site_name: null,
+      user_note: noteText,
+    });
+
+  test('A note fiche is shown whole', async () => {
+    const fiche = noteExample();
+    await openFiche([noteItem(fiche)]);
+
+    expectWhole(fiche);
+    expectInOrder([
+      "L'idée",
+      plain(fiche.idea),
+      'Points clés',
+      ...fiche.key_points,
+      'Pistes',
+      ...fiche.leads,
+    ]);
+    const shown = screenText(screen.getByTestId('fiche-scroll'));
+    expect(shown.indexOf('Texte de la note')).toBeGreaterThan(shown.indexOf(fiche.leads[0]!));
+    expect(shown.indexOf(noteText)).toBeGreaterThan(shown.indexOf('Texte de la note'));
+  });
+
+  test('A note in one idea has only its idea', async () => {
+    await openFiche([noteItem({ ...noteExample(), key_points: [], leads: [] })]);
+
+    expect(within(template()).getByRole('header', { name: "L'idée" })).toBeVisible();
+    expect(within(template()).queryByText('Points clés')).toBeNull();
+    expect(within(template()).queryByText('Pistes')).toBeNull();
   });
 });
 

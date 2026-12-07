@@ -1,10 +1,12 @@
 import * as Clipboard from 'expo-clipboard';
-import { useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
+import { AccessibilityInfo, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
 
+import { codeColours } from './code/codeColours';
+import { highlight } from './code/highlight';
 import { codeTexts } from './texts';
 
 type Props = {
@@ -17,15 +19,19 @@ type Props = {
 const COPIED_MS = 2_000;
 
 /**
- * A code block of a fiche (design D10, RG-41): its language, its code verbatim in monospace,
- * scrolled sideways and never wrapped, selectable, its caption below, and « Copier ». No syntax
- * colouring yet.
+ * A code block of a fiche (item-fiche design D10, RG-41): its language, its code verbatim in
+ * monospace, scrolled sideways and never wrapped, selectable, its caption below, and « Copier ».
+ * The code is coloured by its language (fiche-templates design D7, D8): one text holds the whole
+ * code, its coloured pieces as nested spans, so that it is selected as one and follows the text
+ * size; « Copier » copies the stored code, never the pieces.
  */
 export function CodeBlock({ language, code, caption }: Props) {
   const theme = useTheme();
   const [copied, setCopied] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const mounted = useRef(true);
+  const lines = useMemo(() => highlight(code, language), [code, language]);
+  const colours = codeColours[theme.scheme];
 
   useEffect(() => {
     mounted.current = true;
@@ -103,7 +109,21 @@ export function CodeBlock({ language, code, caption }: Props) {
         contentContainerStyle={{ padding: theme.spacing.md }}
       >
         <ThemedText size="callout" mono selectable>
-          {code}
+          {lines.map((line, row) => (
+            // Lines and pieces never move: their position is their identity.
+            <Fragment key={row}>
+              {row > 0 ? '\n' : null}
+              {line.map((piece, at) =>
+                piece.role === null ? (
+                  piece.text
+                ) : (
+                  <Text key={at} style={colours[piece.role]}>
+                    {piece.text}
+                  </Text>
+                ),
+              )}
+            </Fragment>
+          ))}
         </ThemedText>
       </ScrollView>
       {caption ? (

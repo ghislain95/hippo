@@ -1,0 +1,138 @@
+import { Pressable, StyleSheet, View } from 'react-native';
+
+import { Icon } from '@/ui/Icon';
+import { ThemedText } from '@/ui/ThemedText';
+import { useTheme } from '@/ui/theme/useTheme';
+
+import { isShown } from '../texts';
+import { ingredientRuns, type Ingredient } from './ingredientRuns';
+import { SectionTitle } from './SectionTitle';
+
+type Props = {
+  ingredients: readonly Ingredient[];
+  /** The indexes of the ticked ingredients. */
+  ticked: ReadonlySet<number>;
+  onToggle: (index: number) => void;
+};
+
+/**
+ * The ingredients of a recipe to tick (H2, H3, design D4): grouped as in the export, each run in
+ * its box under its heading. A tick is shown, never written: it is not an edit of the fiche (RG-44).
+ */
+export function Ingredients({ ingredients, ticked, onToggle }: Props) {
+  const theme = useTheme();
+  return (
+    <View style={{ gap: theme.spacing.md }}>
+      {ingredientRuns(ingredients).map((run, runIndex) => (
+        <View key={runIndex} style={{ gap: theme.spacing.sm }}>
+          {run.heading === null ? null : <SectionTitle title={run.heading} minor />}
+          <View
+            style={[
+              styles.box,
+              {
+                paddingHorizontal: theme.spacing.lg,
+                borderRadius: theme.radius.card,
+                borderColor: theme.colors.border,
+                backgroundColor: theme.colors.surface,
+              },
+            ]}
+          >
+            {run.items.map(({ index, ingredient }, rowIndex) => (
+              <IngredientRow
+                key={index}
+                ingredient={ingredient}
+                checked={ticked.has(index)}
+                first={rowIndex === 0}
+                onPress={() => onToggle(index)}
+              />
+            ))}
+          </View>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+type RowProps = {
+  ingredient: Ingredient;
+  checked: boolean;
+  first: boolean;
+  onPress: () => void;
+};
+
+/** One ingredient, ticked or not by a touch anywhere on its row. */
+function IngredientRow({ ingredient, checked, first, onPress }: RowProps) {
+  const theme = useTheme();
+  const { quantity, name, note } = ingredient;
+  const struck = checked ? styles.struck : null;
+  return (
+    <Pressable
+      accessibilityRole="checkbox"
+      accessibilityState={{ checked }}
+      onPress={onPress}
+      style={[
+        styles.row,
+        {
+          gap: theme.spacing.md,
+          minHeight: theme.sizes.target,
+          paddingVertical: theme.spacing.md,
+          borderTopWidth: first ? 0 : StyleSheet.hairlineWidth,
+          borderColor: theme.colors.border,
+        },
+      ]}
+    >
+      <View
+        style={[
+          styles.check,
+          {
+            // The size of a step's circled number (`StepNumber`): one circle size per fiche.
+            width: theme.sizes.swatch,
+            height: theme.sizes.swatch,
+            borderRadius: theme.radius.pill,
+            borderColor: checked ? theme.colors.accent : theme.colors.textMuted,
+            backgroundColor: checked ? theme.colors.accent : 'transparent',
+          },
+        ]}
+      >
+        {checked ? <Icon name="checkmark" size="callout" tintColor={theme.onAccent} /> : null}
+      </View>
+      <ThemedText color={checked ? 'textMuted' : 'text'} style={[styles.text, struck]}>
+        {isShown(quantity) ? (
+          <ThemedText weight="semibold" color={checked ? 'textMuted' : 'text'} style={struck}>
+            {quantity}
+          </ThemedText>
+        ) : null}
+        {isShown(quantity) ? ' ' : null}
+        {name}
+        {isShown(note) ? ' ' : null}
+        {isShown(note) ? (
+          <ThemedText color="textMuted" style={struck}>
+            ({note})
+          </ThemedText>
+        ) : null}
+      </ThemedText>
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  box: {
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  check: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    // As `StepNumber`'s ring: the theme has no token for a line's width.
+    borderWidth: 1.5,
+  },
+  text: {
+    flex: 1,
+  },
+  struck: {
+    textDecorationLine: 'line-through',
+  },
+});
