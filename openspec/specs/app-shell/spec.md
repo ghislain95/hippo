@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Gives the iPhone app its frame: the build-time configuration shared with the share extension, the theme (light and dark, category colours drawn in the theme's shade, text sizes following iOS), the tabs and the screen it opens on, the sync line and the states every tab shows, and Réglages. Every scenario runs in jest; what only a device can show is in the QA checklist of the change's design.
+Gives the iPhone app its frame: the build-time configuration shared with the share extension, the theme (light and dark, following iOS unless Réglages forces it, category colours drawn in the theme's shade, text sizes following iOS), the tabs and the screen it opens on, the sync line and the states every tab shows, and Réglages. Every scenario runs in jest; what only a device can show is in the QA checklist of the change's design.
 
 ## Requirements
 
@@ -48,7 +48,7 @@ Every request of the app to `/api` SHALL carry `Authorization: Bearer <token>` w
 - **THEN** the request goes to `http://hippo.test/healthz` with the configured bearer token
 
 ### Requirement: The theme follows the iOS appearance
-The app SHALL use the light theme when iOS is in light appearance or reports none, and the dark theme when iOS is in dark appearance, for its screens and its bars; every colour SHALL come from the theme tokens, except the colour of a category, which the server sends (RG-59).
+Unless Réglages forces « Clair » or « Sombre » (`settings-screen`), the app SHALL use the light theme when iOS is in light appearance or reports none, and the dark theme when iOS is in dark appearance, for its screens and its bars; every colour SHALL come from the theme tokens, except the colour of a category, which the server sends (RG-59).
 
 #### Scenario: Dark appearance
 - **WHEN** iOS reports the dark appearance and Aujourd'hui is shown
@@ -61,6 +61,11 @@ The app SHALL use the light theme when iOS is in light appearance or reports non
 #### Scenario: No appearance reported
 - **WHEN** iOS reports no appearance and Aujourd'hui is shown
 - **THEN** it uses the light tokens
+
+#### Scenario: A forced theme wins over iOS
+- **GIVEN** « Sombre » chosen in Réglages
+- **WHEN** iOS reports the light appearance and Aujourd'hui is shown
+- **THEN** its background and text use the dark tokens
 
 ### Requirement: Text sizes follow the iOS text size setting
 Every text the app draws SHALL take its size from the theme's text sizes and SHALL keep font scaling enabled, so that the iOS text size setting (Dynamic Type) enlarges or reduces it. The texts of the native bars (tabs, titles, search) are drawn by iOS; a button the app draws in a native bar may be reduced to fit it.

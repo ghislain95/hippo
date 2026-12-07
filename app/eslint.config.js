@@ -26,6 +26,18 @@ const symbols = {
   group: ['expo-symbols', 'expo-symbols/*'],
   message: 'Icons are drawn by @/ui/Icon only (library design D11).',
 };
+// The copy's file is opened by one module, the theme choice's key-value file by another (settings
+// design D2): any other import of expo-sqlite would be a second door to a database.
+const sqlite = {
+  group: ['expo-sqlite', 'expo-sqlite/*'],
+  message:
+    'Only @/features/offline/db/expoCacheDb and @/features/settings/themeChoiceStore open SQLite (settings design D2).',
+};
+// The export's download is the one HTTP path outside @/api/client (settings design D6).
+const fileSystem = {
+  group: ['expo-file-system', 'expo-file-system/*'],
+  message: 'Only @/api/download touches the file system (settings design D6).',
+};
 const prism = {
   group: ['prismjs', 'prismjs/*'],
   message:
@@ -69,7 +81,7 @@ module.exports = defineConfig([
     rules: {
       'no-restricted-imports': [
         'error',
-        { ...transitive, patterns: [...transitive.patterns, symbols, prism] },
+        { ...transitive, patterns: [...transitive.patterns, symbols, prism, sqlite, fileSystem] },
       ],
     },
   },
@@ -83,7 +95,7 @@ module.exports = defineConfig([
         'error',
         {
           paths: transitive.paths,
-          patterns: [...transitive.patterns, symbols, prism, ...testOnly],
+          patterns: [...transitive.patterns, symbols, prism, sqlite, fileSystem, ...testOnly],
         },
       ],
     },
@@ -93,7 +105,55 @@ module.exports = defineConfig([
     rules: {
       'no-restricted-imports': [
         'error',
-        { paths: transitive.paths, patterns: [...transitive.patterns, prism, ...testOnly] },
+        {
+          paths: transitive.paths,
+          patterns: [...transitive.patterns, prism, sqlite, fileSystem, ...testOnly],
+        },
+      ],
+    },
+  },
+  {
+    files: ['src/features/offline/db/expoCacheDb.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: transitive.paths,
+          patterns: [...transitive.patterns, symbols, prism, fileSystem, ...testOnly],
+        },
+      ],
+    },
+  },
+  {
+    // The theme choice's store needs the key-value store only, never the database API. A
+    // negated pattern cannot re-include a path under an excluded one: the root is a path.
+    files: ['src/features/settings/themeChoiceStore.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [...transitive.paths, { name: 'expo-sqlite', message: sqlite.message }],
+          patterns: [
+            ...transitive.patterns,
+            symbols,
+            prism,
+            fileSystem,
+            { ...sqlite, group: ['expo-sqlite/*', '!expo-sqlite/kv-store'] },
+            ...testOnly,
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ['src/api/download.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: transitive.paths,
+          patterns: [...transitive.patterns, symbols, prism, sqlite, ...testOnly],
+        },
       ],
     },
   },
@@ -102,7 +162,10 @@ module.exports = defineConfig([
     rules: {
       'no-restricted-imports': [
         'error',
-        { paths: transitive.paths, patterns: [...transitive.patterns, symbols, ...testOnly] },
+        {
+          paths: transitive.paths,
+          patterns: [...transitive.patterns, symbols, sqlite, fileSystem, ...testOnly],
+        },
       ],
     },
   },

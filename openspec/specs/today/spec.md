@@ -1,7 +1,7 @@
 # today Specification
 
 ## Purpose
-The screen the app opens on: the night's review to go over and what there is to read today, from the local copy only. Each block is independent and absent when it has nothing to show.
+The screen the app opens on: the night's review to go over and what there is to read today, from the local copy, headed by the budget alert while the monthly budget is reached. Each block is independent and absent when it has nothing to show.
 
 Terms used below: **the copy** is the app's local copy (`offline-cache`); an item **has a fiche** once analysed, its fiche kept while a new analysis is queued. Every scenario runs in jest on a real SQLite copy filled by fake sync pages.
 
@@ -83,7 +83,7 @@ With a copy and neither « Reprendre la lecture » nor « À lire », Aujourd'hu
 - **THEN** the « Revue de la nuit » block is visible, then « Rien à lire »
 
 ### Requirement: Aujourd'hui works offline
-Aujourd'hui SHALL read the copy only; with the server unreachable, its blocks SHALL be shown as they are (RG-97).
+Aujourd'hui SHALL read the copy only, except the budget alert, which reads the statistics; with the server unreachable, its blocks SHALL be shown as they are (RG-97).
 
 #### Scenario: Aujourd'hui offline shows the copy
 - **GIVEN** a copy with an item in progress and an item to read, and a server that does not answer
@@ -150,3 +150,26 @@ Pressing the « Revue de la nuit » block SHALL open the review screen in the Au
 - **GIVEN** a copy with six items analysed since the review date, one proposed category and one proposed type
 - **WHEN** the block is read by its role and pressed
 - **THEN** it is a button labelled « Revue de la nuit, 6 éléments rangés, 1 catégorie et 1 type proposés », and the review screen is shown in the Aujourd'hui tab
+
+### Requirement: Aujourd'hui alerts when the budget is reached
+When Aujourd'hui is shown it SHALL read `GET /api/stats` and, while the last answer says `budget_reached`, head its content with the alert of Réglages, « Budget du mois atteint »; without an answer since launch it SHALL show no alert. Pressing the alert SHALL open Réglages (RG-81).
+
+#### Scenario: The budget reached heads Aujourd'hui
+- **GIVEN** statistics with `budget_reached` true, on 7 December in Paris, and a copy with an item to read
+- **WHEN** Aujourd'hui is shown
+- **THEN** the alert « Budget du mois atteint » with « Plus aucune analyse jusqu'au 1er janvier. Les éléments restent dans la file. » is shown above « À lire »
+
+#### Scenario: No alert under the budget
+- **GIVEN** statistics with `budget_reached` false
+- **WHEN** Aujourd'hui is shown
+- **THEN** no « Budget du mois atteint » is shown
+
+#### Scenario: No alert without an answer
+- **GIVEN** a server that does not answer since launch
+- **WHEN** Aujourd'hui is shown
+- **THEN** no « Budget du mois atteint » is shown and its blocks are visible
+
+#### Scenario: The alert opens Réglages
+- **GIVEN** the budget alert shown in Aujourd'hui
+- **WHEN** it is pressed
+- **THEN** Réglages is shown

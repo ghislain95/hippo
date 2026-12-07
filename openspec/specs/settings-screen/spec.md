@@ -1,0 +1,245 @@
+# settings-screen Specification
+
+## Purpose
+Describes Réglages beyond the server and the copy: the theme choice, the text size line, the nightly queue and the cost of the month read from the server, the budget alert, the failed items with « Relancer », and the Markdown export, as the user sees them (RG-14, RG-35, RG-81, RG-82, RG-91, RG-92).
+
+Terms used below: **the statistics** are the answer of `GET /api/stats`; **the copy** is the app's local copy (`offline-cache`); **offline** means the sync state says « Hors ligne ». Every scenario runs in jest on a real SQLite copy filled by fake sync pages, with a fake server; the native download, the share sheet and the appearance are replaced by fakes that record what they are asked.
+
+## Requirements
+
+### Requirement: Réglages shows its sections in order
+Réglages SHALL show, top to bottom: the budget alert when the budget is reached, then the sections « Serveur », « Analyse », « Échecs », « Apparence », « Export » and « Application » (the version) (RG-81, RG-82).
+
+#### Scenario: Sections are shown in order
+- **GIVEN** statistics with the budget not reached
+- **WHEN** Réglages is shown
+- **THEN** the section titles read « Serveur », « Analyse », « Échecs », « Apparence », « Export », « Application », in that order
+
+### Requirement: The theme can be forced
+Réglages SHALL offer « Automatique », « Clair » and « Sombre », one selected. « Clair » and « Sombre » SHALL apply at once to every screen, whatever the iOS appearance; « Automatique » SHALL follow iOS. Nothing is sent to the server.
+
+#### Scenario: Forcing the dark theme over a light iOS
+- **GIVEN** iOS in light appearance and « Automatique » selected
+- **WHEN** « Sombre » is pressed
+- **THEN** « Sombre » is selected, the app's appearance is set to dark, and Réglages uses the dark tokens
+
+#### Scenario: Forcing the light theme over a dark iOS
+- **GIVEN** iOS in dark appearance
+- **WHEN** « Clair » is pressed
+- **THEN** the app's appearance is set to light and Réglages uses the light tokens
+
+#### Scenario: Automatique follows iOS again
+- **GIVEN** « Sombre » selected and iOS in light appearance
+- **WHEN** « Automatique » is pressed
+- **THEN** the app's appearance override is removed and Réglages uses the light tokens
+
+### Requirement: The theme choice is kept across launches
+The theme choice SHALL be kept on the iPhone outside the local copy, so that erasing the copy keeps it, and applied before the first screen at the next launch. A choice that cannot be read SHALL count as « Automatique ».
+
+#### Scenario: The choice survives a relaunch
+- **GIVEN** « Sombre » chosen
+- **WHEN** the app is launched again
+- **THEN** the appearance is set to dark before Aujourd'hui is shown, and Réglages shows « Sombre » selected
+
+#### Scenario: An unreadable choice is Automatique
+- **GIVEN** a stored choice that cannot be read
+- **WHEN** the app is launched
+- **THEN** no appearance is forced and Réglages shows « Automatique » selected
+
+### Requirement: The text size follows iOS
+Réglages SHALL say « Taille du texte » with « Suit le réglage d'iOS », and SHALL offer no text size of its own.
+
+#### Scenario: Réglages says the text size follows iOS
+- **WHEN** Réglages is shown
+- **THEN** « Taille du texte » and « Suit le réglage d'iOS » are visible, and no control sets a text size
+
+### Requirement: Réglages shows the nightly queue and the cost of the month
+Each time Réglages opens it SHALL read the statistics, then show « File de la nuit » with `queue_size` items and « Coût du mois » as the cost rounded to the cent « sur » the budget, with a gauge of their ratio, at most full (RG-82).
+
+#### Scenario: Queue and cost are shown
+- **GIVEN** statistics with `queue_size` 7, `month_cost_usd` 1.2391 and `monthly_budget_usd` 5
+- **WHEN** Réglages is shown
+- **THEN** « 7 éléments » and « 1,24 $ sur 5 $ » are visible, and the gauge reads 25 %
+
+#### Scenario: One item in the queue
+- **GIVEN** statistics with `queue_size` 1
+- **WHEN** Réglages is shown
+- **THEN** « 1 élément » is visible
+
+#### Scenario: The statistics are read at each opening
+- **GIVEN** the app started, its statistics read once by Aujourd'hui
+- **WHEN** Réglages is shown, closed, then shown again
+- **THEN** one more statistics request is sent at each opening, each with the token
+
+#### Scenario: A cost over the budget fills the gauge
+- **GIVEN** statistics with `month_cost_usd` 5.02 and `monthly_budget_usd` 5
+- **WHEN** Réglages is shown
+- **THEN** « 5,02 $ sur 5 $ » is visible and the gauge reads 100 %
+
+### Requirement: Without an answer, Réglages shows the last statistics of the session
+When the statistics are not answered (no network, an error, or 10 seconds without answer), Réglages SHALL show the last answer received since launch with its age; without one, it SHALL say « Disponible avec le réseau » instead of the queue and the cost. Nothing is kept across launches.
+
+#### Scenario: Offline after an answer shows it dated
+- **GIVEN** statistics answered 12 minutes ago, then a server that does not answer
+- **WHEN** Réglages is shown again
+- **THEN** the earlier queue and cost are visible with « Chiffres lus il y a 12 min. »
+
+#### Scenario: Offline without an answer since launch
+- **GIVEN** a server that does not answer since launch
+- **WHEN** Réglages is shown
+- **THEN** « Disponible avec le réseau » is visible and no cost is shown
+
+#### Scenario: A statistics request without answer is cancelled
+- **GIVEN** a server that does not answer the statistics
+- **WHEN** Réglages has been shown for 10 seconds
+- **THEN** the request is cancelled and « Disponible avec le réseau » is visible
+
+### Requirement: Réglages alerts when the budget is reached
+When the last statistics say `budget_reached`, Réglages SHALL head with an alert « Budget du mois atteint » saying « Plus aucune analyse jusqu'au 1er <next month>. Les éléments restent dans la file. », the next month taken in Paris time (RG-81).
+
+#### Scenario: The budget reached is alerted
+- **GIVEN** statistics with `budget_reached` true, on 7 December in Paris
+- **WHEN** Réglages is shown
+- **THEN** the first element is an alert « Budget du mois atteint » with « Plus aucune analyse jusqu'au 1er janvier. Les éléments restent dans la file. »
+
+#### Scenario: No alert under the budget
+- **GIVEN** statistics with `budget_reached` false
+- **WHEN** Réglages is shown
+- **THEN** no « Budget du mois atteint » is shown
+
+#### Scenario: The next month follows Paris time
+- **GIVEN** statistics with `budget_reached` true, on 31 January at 23:30 UTC (1 February in Paris)
+- **WHEN** Réglages is shown
+- **THEN** « jusqu'au 1er mars » is visible
+
+#### Scenario: A budget of zero is alerted
+- **GIVEN** statistics with `monthly_budget_usd` 0, `month_cost_usd` 0 and `budget_reached` true
+- **WHEN** Réglages is shown
+- **THEN** the alert is shown and the gauge reads 100 %
+
+### Requirement: Réglages lists the failed items from the copy
+Réglages SHALL list, under « Échecs · N », the items of the copy whose processing status is failed, most recently updated first, each with its category path or « À trier », its title and the reason of its last error; without one, « Aucun échec. ». It SHALL work offline (RG-35, RG-97).
+
+#### Scenario: Failed items are listed with their reason
+- **GIVEN** a copy with a failed item « Comprendre les generics en Go 1.24 » in « Dev › Go » with reason too long, a failed item without category with reason invalid response, updated later, and an analysed item
+- **WHEN** Réglages is shown
+- **THEN** « Échecs · 2 » is visible, the second item comes first with « À trier » and « Réponse de l'IA refusée », then the first with « Dev › Go » and « Fiche trop longue », and the analysed item is not listed
+
+#### Scenario: Each reason has its words
+- **GIVEN** failed items with the reasons request errored, storage failed and none
+- **WHEN** Réglages is shown
+- **THEN** « Erreur du service d'analyse », « Enregistrement impossible » and « Analyse en échec » are visible
+
+#### Scenario: No failure is said
+- **GIVEN** a copy without failed item
+- **WHEN** Réglages is shown
+- **THEN** « Aucun échec. » is visible
+
+#### Scenario: A failed item opens
+- **GIVEN** a failed item in the list
+- **WHEN** its row is pressed
+- **THEN** its fiche screen is shown
+
+#### Scenario: Failures are listed offline
+- **GIVEN** a copy with a failed item and a server that does not answer
+- **WHEN** Réglages is shown
+- **THEN** the failed item is listed
+
+### Requirement: « Relancer » queues a failed item again
+« Relancer » SHALL send `POST /api/items/{id}/retry` once, online only, never queued nor sent again, one network write at a time, show « Envoi… » while it waits, then request a sync; a refusal SHALL be said. Offline, it SHALL be replaced by « Disponible avec le réseau » (RG-35, RG-102).
+
+#### Scenario: Relancer queues the item and syncs
+- **GIVEN** a failed item listed, and a server that answers the retry with the item `extracted`
+- **WHEN** « Relancer » is pressed
+- **THEN** one retry request is sent for that item with the token, a sync is requested, and once the sync brings the item `extracted` it leaves the list
+
+#### Scenario: Relancer waits for its answer
+- **GIVEN** a server that has not answered a retry yet
+- **WHEN** « Relancer » is pressed twice
+- **THEN** « Envoi… » is visible and one request only is sent
+
+#### Scenario: A refused retry is said
+- **GIVEN** a server that answers the retry `409` with detail « This item cannot be queued again »
+- **WHEN** « Relancer » is pressed
+- **THEN** an alert holds the server's detail, and a sync is requested
+
+#### Scenario: Offline, Relancer is not offered
+- **GIVEN** a failed item and the sync state « Hors ligne »
+- **WHEN** Réglages is shown
+- **THEN** « Disponible avec le réseau » is visible in its row and no « Relancer » button is shown
+
+### Requirement: A private failed item is never queued again
+A failed item that is private SHALL be listed with « Privé · jamais relancé » and no « Relancer », and no retry request SHALL ever be sent for it (RG-12, RG-14).
+
+#### Scenario: A private failed item offers no Relancer
+- **GIVEN** a private failed item in the copy
+- **WHEN** Réglages is shown and every button of its row is pressed
+- **THEN** « Privé · jamais relancé » is visible, no « Relancer » is shown and no retry request is sent
+
+### Requirement: The export asks first, then shares the archive
+« Exporter en Markdown » SHALL first ask « Exporter toutes les fiches ? », saying the archive holds the private items and leaves the NAS if saved to iCloud Drive; on « Exporter » it SHALL download `GET /api/export` with the token into the app's caches, showing the megabytes received, then open the iOS share sheet with the file (RG-91, RG-92).
+
+#### Scenario: The export asks for a confirmation
+- **WHEN** « Exporter en Markdown » is pressed
+- **THEN** an alert « Exporter toutes les fiches ? » says « L'archive contient aussi les éléments privés. Si tu l'enregistres dans iCloud Drive, elle quitte le NAS. » with « Annuler » and « Exporter », and nothing is downloaded
+
+#### Scenario: Cancelling sends nothing
+- **WHEN** « Exporter en Markdown » then « Annuler » are pressed
+- **THEN** no export request is sent and no share sheet opens
+
+#### Scenario: The archive is downloaded then shared
+- **GIVEN** a server that answers the export with a zip named `hippo-export-2026-12-07.zip`
+- **WHEN** « Exporter en Markdown » then « Exporter » are pressed
+- **THEN** one download of `/api/export` with the token is made into the app's caches, and the share sheet opens with that file
+
+#### Scenario: The download shows its progress
+- **GIVEN** the export confirmed and its download running
+- **WHEN** the download has received 2.4 MB
+- **THEN** « Préparation de l'archive… 2,4 Mo » is visible and the export cannot be pressed again
+
+### Requirement: An archive is shared only if it is complete
+After the download, the app SHALL check that the saved file is a complete zip archive (its end-of-central-directory record present, and the central directory it points to inside the file) before opening the share sheet; an incomplete or unreadable file SHALL count as a failed export, since a connection cut may reach the app as a clean end (backlog E4-10, RG-91).
+
+#### Scenario: A truncated archive is not shared
+- **GIVEN** a server whose export ends cleanly after sending only the first part of a zip, without its central directory
+- **WHEN** the export is confirmed
+- **THEN** « L'export n'a pas abouti. » is shown, no share sheet opens and the export folder is empty
+
+#### Scenario: An archive of no item is complete
+- **GIVEN** a server whose export is an empty zip (no entry, only its end-of-central-directory record)
+- **WHEN** the export is confirmed
+- **THEN** the share sheet opens with the file
+
+### Requirement: The app keeps no copy of the archive
+The downloaded archive SHALL be deleted once the share sheet closes, whatever the user did in it, and any archive left by an interrupted export SHALL be deleted at the next launch (RG-92).
+
+#### Scenario: The archive is deleted after the share sheet
+- **GIVEN** an archive downloaded and shared
+- **WHEN** the share sheet closes
+- **THEN** no file is left in the export folder of the caches
+
+#### Scenario: A leftover archive is deleted at launch
+- **GIVEN** an archive left in the export folder of the caches
+- **WHEN** the app is launched
+- **THEN** the export folder is empty
+
+### Requirement: A failed export is said and leaves nothing
+A download that fails (an error status, a broken connection, no network) SHALL open no share sheet, leave no file, and say « L'export n'a pas abouti. » with « Réessayer », which asks for the confirmation again. Offline, the export SHALL be disabled with « Disponible avec le réseau ».
+
+#### Scenario: A failed download is said
+- **GIVEN** a server that answers the export `500`
+- **WHEN** the export is confirmed
+- **THEN** « L'export n'a pas abouti. » is shown with « Réessayer », no share sheet opens and the export folder is empty
+
+#### Scenario: Offline, the export is disabled
+- **GIVEN** the sync state « Hors ligne »
+- **WHEN** Réglages is shown
+- **THEN** « Exporter en Markdown » is disabled with « Disponible avec le réseau »
+
+### Requirement: Réglages logs nothing
+Réglages SHALL write no log line holding a title, a URL, a token, a file path or a statistic, on success or failure (ADR-0027).
+
+#### Scenario: Réglages logs no content
+- **GIVEN** a failed item « Tarte tatin », a refused retry and a failed export
+- **WHEN** each is shown or tried in Réglages
+- **THEN** no console output holds `tatin`, the token or `hippo-export`

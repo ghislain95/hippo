@@ -1,12 +1,15 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Stack, ThemeProvider, type NativeStackNavigationOptions } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
+import { clearExports } from '@/api/download';
 import { LibraryFilters } from '@/features/library/LibraryFilters';
 import { ReplayRefusals } from '@/features/offline/ReplayRefusals';
 import { SyncProvider } from '@/features/offline/SyncProvider';
+import { createThemeChoiceStore } from '@/features/settings/themeChoiceStore';
 import { navigationThemeFor } from '@/ui/theme/theme';
+import { ThemeChoiceProvider } from '@/ui/theme/themeChoice';
 import { useTheme } from '@/ui/theme/useTheme';
 
 /** A sheet opened by a link has the tabs below it. */
@@ -18,7 +21,22 @@ const sheet: NativeStackNavigationOptions = {
   sheetGrabberVisible: true,
 };
 
+/**
+ * The theme chosen in Réglages, read before anything is drawn (settings design D1): the stack
+ * below reads it. At launch, the export folder is emptied (settings design D6).
+ */
 export default function RootLayout() {
+  const [store] = useState(createThemeChoiceStore);
+  // An archive left by an export the app was killed during: the app keeps none (RG-92).
+  useEffect(clearExports, []);
+  return (
+    <ThemeChoiceProvider store={store}>
+      <RootStack />
+    </ThemeChoiceProvider>
+  );
+}
+
+function RootStack() {
   const [queryClient] = useState(() => new QueryClient());
   const theme = useTheme();
   const navigationTheme = useMemo(() => navigationThemeFor(theme), [theme]);

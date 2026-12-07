@@ -13,6 +13,7 @@ import { copyFingerprint, openCopy } from '@/features/offline/schema';
 import { createSyncEngine, readSyncState, type SyncEngine } from '@/features/offline/sync';
 import { openNodeCacheDb } from '@/features/offline/testing/nodeCacheDb';
 import { FakeWrites } from '@/testing/fakeWrites';
+import { resetThemeChoice } from '@/testing/themeChoiceMemory';
 
 import { answers, FakeSyncServer, TEST_SERVER_URL, TEST_TOKEN } from './fakeServer';
 import { lastPage, type SyncPage } from './builders';
@@ -104,8 +105,12 @@ export async function storedToken(db: CacheDb): Promise<string | null> {
   return (await readSyncState(db)).syncToken;
 }
 
-/** Closes the copies and queues and removes the folders of the test. */
+/**
+ * Closes the copies and queues and removes the folders of the test; forgets the theme choice
+ * `renderApp` kept in memory.
+ */
 export async function tearDown(): Promise<void> {
+  resetThemeChoice();
   for (const db of databases.splice(0)) {
     await db.close().catch(() => undefined);
   }

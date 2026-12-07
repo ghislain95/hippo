@@ -1,6 +1,6 @@
 import Constants from 'expo-constants';
 import { useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { ActivityIndicator, Pressable, View } from 'react-native';
 
 import { ServerStatus } from '@/features/health/ServerStatus';
 import { countItems } from '@/features/offline/queries';
@@ -9,13 +9,63 @@ import { useRequestSync, useSyncSelector } from '@/features/offline/useSyncState
 import { formatAgo } from '@/ui/dates';
 import { Screen } from '@/ui/Screen';
 import { ThemedText } from '@/ui/ThemedText';
+import { useThemeChoice, type ThemeChoice } from '@/ui/theme/themeChoice';
 import { useTheme } from '@/ui/theme/useTheme';
 import { useNow } from '@/ui/useNow';
 
+import { AnalysisSection } from './AnalysisSection';
+import { BudgetAlert } from './BudgetAlert';
+import { ChoiceSegment, type SegmentOption } from './ChoiceSegment';
+import { ExportSection } from './ExportSection';
+import { FailuresSection } from './FailuresSection';
 import { SettingsRow } from './SettingsRow';
+import { SettingsSection } from './SettingsSection';
+import { PENDING_VALUE } from './texts';
+import { useStats } from './useStats';
 
-/** Réglages, minimal (the rest is E5-08): the state of the server and of the copy. */
+const THEME_CHOICES: readonly SegmentOption<ThemeChoice>[] = [
+  { value: 'auto', label: 'Automatique' },
+  { value: 'light', label: 'Clair' },
+  { value: 'dark', label: 'Sombre' },
+];
+
+/**
+ * Réglages: the budget alert when it is reached, then grouped sections in the order of the
+ * settings-screen spec (settings design D7).
+ */
 export function SettingsScreen() {
+  const theme = useTheme();
+  const { choice, setChoice } = useThemeChoice();
+  const stats = useStats();
+  return (
+    <Screen testID="settings-screen">
+      <View style={{ gap: theme.spacing.xl }}>
+        {stats.stats?.budget_reached ? <BudgetAlert /> : null}
+        <ServerSection />
+        <AnalysisSection view={stats} />
+        <FailuresSection />
+        <SettingsSection title="Apparence">
+          <View style={{ padding: theme.spacing.sm }}>
+            <ChoiceSegment
+              label="Apparence"
+              options={THEME_CHOICES}
+              selected={choice}
+              onChange={setChoice}
+            />
+          </View>
+          <SettingsRow label="Taille du texte" value="Suit le réglage d'iOS" />
+        </SettingsSection>
+        <ExportSection />
+        <SettingsSection title="Application">
+          <SettingsRow label="Version" value={Constants.expoConfig?.version ?? PENDING_VALUE} />
+        </SettingsSection>
+      </View>
+    </Screen>
+  );
+}
+
+/** The server, the last sync, what the copy holds, and « Synchroniser maintenant ». */
+function ServerSection() {
   const theme = useTheme();
   const now = useNow('minute');
   const requestSync = useRequestSync();
@@ -30,30 +80,35 @@ export function SettingsScreen() {
     void requestSync().then(() => setRequested(false));
   };
   return (
-    <Screen testID="settings-screen">
+    <SettingsSection title="Serveur">
       <ServerStatus />
-      <View>
-        <SettingsRow
-          label="Dernière synchro"
-          value={lastSuccessMs === null ? 'Jamais' : formatAgo(lastSuccessMs, now)}
-        />
-        <SettingsRow label="Éléments sur l'iPhone" value={String(items.value ?? '–')} />
-        <SettingsRow label="Version" value={Constants.expoConfig?.version ?? '–'} />
-        <Pressable
-          accessibilityRole="button"
-          accessibilityState={{ disabled }}
-          disabled={disabled}
-          onPress={sync}
-          style={({ pressed }) => ({
-            justifyContent: 'center',
-            minHeight: theme.sizes.target,
-            paddingVertical: theme.spacing.md,
-            opacity: pressed ? 0.6 : 1,
-          })}
-        >
-          <ThemedText color={disabled ? 'textMuted' : 'accent'}>Synchroniser maintenant</ThemedText>
-        </Pressable>
-      </View>
-    </Screen>
+      <SettingsRow
+        label="Dernière synchro"
+        value={lastSuccessMs === null ? 'Jamais' : formatAgo(lastSuccessMs, now)}
+      />
+      <SettingsRow label="Éléments sur l'iPhone" value={String(items.value ?? PENDING_VALUE)} />
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ disabled, busy: disabled }}
+        disabled={disabled}
+        onPress={sync}
+        style={({ pressed }) => ({
+          alignItems: 'center',
+          flexDirection: 'row',
+          gap: theme.spacing.sm,
+          minHeight: theme.sizes.target,
+          paddingHorizontal: theme.spacing.lg,
+          paddingVertical: theme.spacing.md,
+          backgroundColor: pressed ? theme.colors.border : undefined,
+        })}
+      >
+        {disabled ? (
+          <ActivityIndicator testID="sync-spinner" color={theme.colors.textMuted} />
+        ) : null}
+        <ThemedText color={disabled ? 'textMuted' : 'accent'} style={{ flexShrink: 1 }}>
+          Synchroniser maintenant
+        </ThemedText>
+      </Pressable>
+    </SettingsSection>
   );
 }

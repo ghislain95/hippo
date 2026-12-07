@@ -64,6 +64,14 @@ describe('The theme follows the iOS appearance', () => {
 
     expectTheme(tokens.colors.light);
   });
+
+  test('A forced theme wins over iOS', async () => {
+    mockColorScheme = 'light';
+    // « Sombre » chosen in Réglages, kept on the iPhone.
+    await renderApp({ content: {}, themeChoice: 'dark' });
+
+    expectTheme(tokens.colors.dark);
+  });
 });
 
 describe('A category colour is drawn in the shade of the theme', () => {

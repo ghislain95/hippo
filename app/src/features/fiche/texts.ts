@@ -33,6 +33,13 @@ export const failureReasons = {
   storage_failed: 'Enregistrement impossible',
 } as const;
 
+/** The reason of a failure in a list (Réglages, « Échecs »): « Analyse en échec » without one. */
+export function failureReasonOf(lastError: string | null): string {
+  return lastError !== null && Object.hasOwn(failureReasons, lastError)
+    ? failureReasons[lastError as keyof typeof failureReasons]
+    : analysisTexts.failed;
+}
+
 export const menuTexts = {
   pin: 'Épingler',
   unpin: 'Ne plus épingler',

@@ -10,6 +10,7 @@ import {
 } from '@/features/offline/__fixtures__/builders';
 import { answers } from '@/features/offline/__fixtures__/fakeServer';
 import { tearDown } from '@/features/offline/__fixtures__/harness';
+import { statsAnswers } from '@/testing/fakeStats';
 import {
   inTab,
   listedTitles,
@@ -266,6 +267,7 @@ describe("Aujourd'hui works offline", () => {
     await renderApp({
       content: { items: [inProgress(), anItem({ title: 'Élément 1' })] },
       server: (server) => server.answer(answers.noAnswer()),
+      stats: statsAnswers.noAnswer(),
     });
 
     expect(resumeCard()).toBeVisible();

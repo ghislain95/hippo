@@ -1,9 +1,20 @@
 import { act, screen } from 'expo-router/testing-library';
+import { Dimensions } from 'react-native';
 
 import { anItem, lastPage, type Item } from '@/features/offline/__fixtures__/builders';
 import { answers, TEST_TOKEN, type Answer } from '@/features/offline/__fixtures__/fakeServer';
 import { tearDown } from '@/features/offline/__fixtures__/harness';
-import { inTab, press, renderApp, settle, type App, type AppOptions } from '@/testing/renderApp';
+import { statsAnswers } from '@/testing/fakeStats';
+import {
+  inTab,
+  press,
+  renderApp,
+  settle,
+  textOf,
+  within,
+  type App,
+  type AppOptions,
+} from '@/testing/renderApp';
 
 jest.mock('expo-constants', () => ({ expoConfig: { version: '0.1.0' } }));
 
@@ -114,5 +125,89 @@ describe('Réglages shows the state of the server and of the copy', () => {
     expect(button()).toBeEnabled();
     expect(app.server.requests).toHaveLength(sent + 1);
     expect(screen.getByText('1')).toBeVisible();
+  });
+});
+
+describe('Réglages shows its sections in order', () => {
+  test('Sections are shown in order', async () => {
+    await showSettings();
+
+    const titles = within(screen.getByTestId('settings-screen')).getAllByRole('header').map(textOf);
+    expect(titles).toEqual(['Serveur', 'Analyse', 'Échecs', 'Apparence', 'Export', 'Application']);
+  });
+});
+
+describe('The text size follows iOS', () => {
+  test('Réglages says the text size follows iOS', async () => {
+    await showSettings();
+
+    expect(screen.getByText('Taille du texte')).toBeVisible();
+    expect(screen.getByText("Suit le réglage d'iOS")).toBeVisible();
+    const settings = within(screen.getByTestId('settings-screen'));
+    const controls = [
+      ...settings.queryAllByRole('button'),
+      ...settings.queryAllByRole('adjustable'),
+    ].map((control) => `${String(control.props.accessibilityLabel ?? '')} ${textOf(control)}`);
+    expect(controls).not.toContainEqual(expect.stringMatching(/taille|texte/i));
+  });
+});
+
+describe('The theme choice is never cut', () => {
+  const window = Dimensions.get('window');
+  const setFontScale = (fontScale: number) =>
+    act(async () => Dimensions.set({ window: { ...window, fontScale } }));
+
+  afterEach(() => setFontScale(window.fontScale));
+
+  test('the choices stack as soon as a label takes two lines', async () => {
+    await showSettings();
+    // « Très grand » of iOS: a standard size, side by side until a label wraps.
+    await setFontScale(1.235);
+    const segment = () => screen.getByTestId('choice-segment');
+    expect(segment()).toHaveStyle({ flexDirection: 'row' });
+    expect(segment().props).toEqual(
+      expect.objectContaining({ accessibilityRole: 'tablist', accessibilityLabel: 'Apparence' }),
+    );
+    expect(within(segment()).getAllByRole('tab')).toHaveLength(3);
+
+    await act(async () => {
+      screen.getByText('Automatique').props.onTextLayout({ nativeEvent: { lines: [{}, {}] } });
+    });
+
+    expect(segment()).toHaveStyle({ flexDirection: 'column' });
+    expect(screen.getByRole('tab', { name: 'Automatique' })).toHaveStyle({ minHeight: 44 });
+
+    // Another text size tries side by side again.
+    await setFontScale(1);
+    expect(segment()).toHaveStyle({ flexDirection: 'row' });
+  });
+});
+
+describe('Réglages reads well with VoiceOver', () => {
+  test('Synchroniser maintenant says it is busy while it runs', async () => {
+    const app = await showSettings();
+    const held = app.server.hold();
+    app.server.answer(held.answer);
+    const button = () => screen.getByRole('button', { name: 'Synchroniser maintenant' });
+
+    await press(button());
+
+    expect(button().props.accessibilityState).toEqual({ disabled: true, busy: true });
+    expect(within(button()).getByTestId('sync-spinner')).toBeOnTheScreen();
+    await act(async () => held.release(answers.page(lastPage({}, 'T3'))));
+    await settle();
+    expect(button().props.accessibilityState).toEqual({ disabled: false, busy: false });
+    expect(within(button()).queryByTestId('sync-spinner')).toBeNull();
+  });
+
+  test('a value still awaited is read « en attente »', async () => {
+    await renderApp({ content: {}, stats: statsAnswers.never() });
+    await press(inTab('today').getByRole('button', { name: 'Réglages' }));
+    await settle(100);
+
+    const settings = within(screen.getByTestId('settings-screen'));
+    expect(settings.getByLabelText('File de la nuit : en attente')).toBeVisible();
+    expect(settings.getByLabelText('Coût du mois : en attente')).toBeVisible();
+    expect(settings.getAllByText('–').length).toBeGreaterThan(0);
   });
 });
