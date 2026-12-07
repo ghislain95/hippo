@@ -74,7 +74,7 @@ No server path changes: `user_id` filtering and the budget guard stay the server
 ## Risks / Trade-offs
 
 - [The theme file is in the iPhone's backups] → one preference, no item data; accepted (Q1).
-- [Rendering `null` until the choice is read delays the first frame] → a single key read on a local file; the splash covers it. If it ever fails, `auto`.
+- [Rendering `null` until the choice is read delays the first frame] → a single key read on a local file: an empty frame, measured on the simulator (task 7.2). If it ever fails, `auto`.
 - [Statistics read at each opening of Aujourd'hui] → one small request; `refetchOnMount` only on mount and tab focus, never on a timer.
 - [`Intl` time zone support in Hermes] → unverified; simulator check; fallback if unsupported: the phone's local month (the user lives in Paris), noted in this design if used.
 - [A share sheet target that reads the file after the sheet closes] → iOS copies the file for « Enregistrer dans Fichiers » and AirDrop before completion; checked at the grouped QA.
@@ -97,3 +97,13 @@ Session texts to validate (not in a mockup): « Chiffres lus il y a N min. » wi
 ## Adversarial pass (2026-12-07)
 
 The `architect` pass of 7 December 2026 raised 1 blocking, 7 to fix and 4 minor objections, all resolved above: stats and export fakes routed apart from `FakeWrites` (D3, D6); `RootLayout` / `RootStack` split and the choice applied at mount (D1); no splash, an empty frame accepted (D1); the `expo-sqlite` lint restriction created (D2); the theme store reset in `tearDown` (D2); the export folder created and the download aborted at unmount (D6); the age footnote built on `formatAgo` (D3); `TZ=UTC` in the month test (D4); no conditional hook (D1); scenarios rewritten to be testable (statistics counted after each opening, progress, the erased-copy scenario dropped since `renderApp` always builds a new copy); the proposal no longer claims an `app-shell` change for Réglages' first section; `ProgressBar`, `itemCount` and `router.navigate` reused (D3, D5).
+
+## Implementation notes (groups 1 to 3)
+
+Deviations from the decisions above, found while coding:
+
+- D1: `setChoice` applies the choice (context and `Appearance.setColorScheme`) then writes it, instead of writing first: the theme changes on the press, never after a disk write; a failed write is still silent and the choice holds for the session. At mount the provider calls `Appearance.setColorScheme` with `unspecified` for « Automatique » too, so that no override is left from an earlier run of the same process (a development reload).
+- D1: `ThemeChoiceStore` (the type) lives in `ui/theme/themeChoice.tsx`, re-exported by `features/settings/themeChoiceStore.ts`: `ui/` never imports a feature, so the provider receives the store as a prop from `RootLayout`.
+- D2: `themeChoiceStore.ts` is allowed `expo-sqlite/kv-store` only, not `expo-sqlite` itself (`no-restricted-imports`: the root as a path, `expo-sqlite/*` with `!expo-sqlite/kv-store` as a pattern; a negated pattern cannot re-include a path under an excluded folder).
+- D7: the server row is `features/health/ServerStatus`, turned from a pill into a row (dot, body text, « Serveur injoignable » in `danger`); it has no other user. Until groups 4 to 6, « Analyse », « Échecs » and « Export » are titles without a group, so that « Sections are shown in order » reads the six titles of the spec.
+- Test seams (task 1.3): beside the options of the design, `renderApp` takes `stats` (the answer to every statistics request from launch), `holdThemeChoice` (the read held until `app.themeStore.release()`, to prove nothing is drawn before the choice is read), `themeChoice` as an `Error` (a file that cannot be read) and `cacheFiles` (files left in the caches at launch). The app gains `stats`, `export` and `themeStore`; the helpers `colorSchemesSet()`, `shareSheetsShown()` and `closeShareSheet(shared?)`. `fakeFileSystem.test.ts` pins the fake's behaviour (destination folder required, no file on an error status, a broken connection or an abort).

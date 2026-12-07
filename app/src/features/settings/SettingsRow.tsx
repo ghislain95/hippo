@@ -8,7 +8,7 @@ type Props = {
   value: string;
 };
 
-/** One line of Réglages, read as a whole. */
+/** One line of a section of Réglages, read as a whole. */
 export function SettingsRow({ label, value }: Props) {
   const theme = useTheme();
   return (
@@ -20,8 +20,8 @@ export function SettingsRow({ label, value }: Props) {
         {
           columnGap: theme.spacing.md,
           minHeight: theme.sizes.target,
+          paddingHorizontal: theme.spacing.lg,
           paddingVertical: theme.spacing.md,
-          borderBottomColor: theme.colors.border,
         },
       ]}
     >
@@ -37,6 +37,5 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     justifyContent: 'space-between',
-    borderBottomWidth: StyleSheet.hairlineWidth,
   },
 });

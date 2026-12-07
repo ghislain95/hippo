@@ -1,9 +1,19 @@
 // Test helper: the whole app on its real routes (library design D12), its sync engine on a real
-// SQLite copy (node:sqlite) and a fake server, its health check and its management writes on two
-// other fake servers behind one client (explore design D15). Imported by tests only.
+// SQLite copy (node:sqlite) and a fake server, its health check, its statistics and its writes on
+// three other fake servers behind one client (explore design D15, settings design D3). The native
+// boundaries of Réglages are fakes too: the theme choice's store, the appearance, the file system
+// and its download, the share sheet (settings design D2, D6). Imported by tests only.
 import { act, cleanup, fireEvent, renderRouter, screen, within } from 'expo-router/testing-library';
 import type { ReactElement } from 'react';
-import { Alert, ScrollView, StyleSheet, type AlertButton } from 'react-native';
+import {
+  Alert,
+  Appearance,
+  ScrollView,
+  Share,
+  StyleSheet,
+  type AlertButton,
+  type ShareContent,
+} from 'react-native';
 
 import { createApiClient, type ApiClient } from '@/api/client';
 import { lastPage } from '@/features/offline/__fixtures__/builders';
@@ -12,7 +22,14 @@ import { setUp, syncLast, type Harness } from '@/features/offline/__fixtures__/h
 import type { CacheDb } from '@/features/offline/db/CacheDb';
 import { createSyncEngine, type SyncEngine } from '@/features/offline/sync';
 
+import { resetFileSystem, type FakeExport } from './fakeFileSystem';
+import { FakeStats, type StatsAnswer } from './fakeStats';
 import { FakeWrites } from './fakeWrites';
+import {
+  resetThemeChoice,
+  themeChoiceMemory,
+  type MemoryThemeChoiceStore,
+} from './themeChoiceMemory';
 
 /** What the mocked modules below hand to the app. */
 const mockApp: {
@@ -55,6 +72,18 @@ jest.mock('@/config', () => ({
     apiToken: 'test-token-0123456789abcdef012345',
   }),
 }));
+// The theme choice's file (expo-sqlite/kv-store) is in memory, kept across a relaunch on demand.
+jest.mock('@/features/settings/themeChoiceStore', () => ({
+  createThemeChoiceStore: () =>
+    jest.requireActual<typeof import('./themeChoiceMemory')>('./themeChoiceMemory')
+      .themeChoiceMemory.store,
+}));
+// The caches folder and the native download of the export, in memory (settings design D6).
+jest.mock(
+  'expo-file-system',
+  () =>
+    jest.requireActual<typeof import('./fakeFileSystem')>('./fakeFileSystem').fakeFileSystemModule,
+);
 // The system clipboard is a native boundary, like Alert (item-fiche design D17).
 jest.mock('expo-clipboard', () => ({ setStringAsync: jest.fn(() => Promise.resolve(true)) }));
 // Jest draws no native header item (testing.md, « Barres natives »): the fiche's pin button and
@@ -140,6 +169,12 @@ export class FakeHealth {
 
 export type App = Harness & {
   health: FakeHealth;
+  /** GET /api/stats, apart from the writes. */
+  stats: FakeStats;
+  /** The native download of GET /api/export, and the caches folder it writes in. */
+  export: FakeExport;
+  /** The theme choice's store, in memory. */
+  themeStore: MemoryThemeChoiceStore;
   /** The writes, management and item ones: `/api/…` but the sync. */
   writes: FakeWrites;
   pathname: () => string;
@@ -164,6 +199,16 @@ export type AppOptions = {
   server?: (server: Harness['server']) => void;
   /** Prepares the answers to the app's other `/api/…` requests, before it starts. */
   writes?: (writes: FakeWrites) => void;
+  /** The answer to every statistics request, until the test changes `app.stats.answer`. */
+  stats?: StatsAnswer;
+  /** The raw theme choice stored before the app starts; an error makes it unreadable. */
+  themeChoice?: string | Error;
+  /** A relaunch: the theme choice's store of the previous `renderApp` is kept. */
+  keepThemeChoice?: boolean;
+  /** Holds the read of the theme choice at launch until `app.themeStore.release()`. */
+  holdThemeChoice?: boolean;
+  /** Files in the caches folder at launch, by their path under it (`export/old.zip`). */
+  cacheFiles?: string[];
 };
 
 export const NOW = '2026-12-03T10:00:00+01:00';
@@ -180,6 +225,11 @@ export async function renderApp({
   openDb = async (db) => db,
   server,
   writes: prepareWrites,
+  stats: statsAnswer,
+  themeChoice,
+  keepThemeChoice = false,
+  holdThemeChoice = false,
+  cacheFiles,
 }: AppOptions = {}): Promise<App> {
   await cleanup();
   jest.useRealTimers();
@@ -199,14 +249,20 @@ export async function renderApp({
   const health = new FakeHealth();
   const writes = new FakeWrites();
   prepareWrites?.(writes);
+  const stats = new FakeStats();
+  if (statsAnswer !== undefined) {
+    stats.answer = statsAnswer;
+  }
   const client = createApiClient({
     baseUrl: TEST_SERVER_URL,
     token: TEST_TOKEN,
     fetch: (input) => {
       const request = input instanceof Request ? input : new Request(input);
-      return new URL(request.url).pathname.startsWith('/api/')
-        ? writes.handle(request)
-        : health.handle(request);
+      const { pathname } = new URL(request.url);
+      if (pathname === '/api/stats') {
+        return stats.handle(request);
+      }
+      return pathname.startsWith('/api/') ? writes.handle(request) : health.handle(request);
     },
   });
   const engine = createSyncEngine({
@@ -221,8 +277,18 @@ export async function renderApp({
   mockApp.menuChildren = [];
   mockApp.client = client;
 
+  const themeStore = keepThemeChoice
+    ? themeChoiceMemory.store
+    : resetThemeChoice(themeChoice ?? null);
+  if (holdThemeChoice) {
+    themeStore.hold();
+  }
+  const exportServer = resetFileSystem(cacheFiles);
+
   recordSearchCommands();
   recordAlerts();
+  recordShareSheets();
+  recordColorSchemes();
   jest.requireMock<{ setStringAsync: jest.Mock }>('expo-clipboard').setStringAsync.mockClear();
   scrollCommands();
   jest.useFakeTimers({ now: Date.parse(now) });
@@ -232,6 +298,9 @@ export async function renderApp({
     ...h,
     engine,
     health,
+    stats,
+    export: exportServer,
+    themeStore,
     writes,
     pathname: () => router.getPathname(),
     syncs: async (next, token = 'T9') => {
@@ -641,4 +710,61 @@ export async function scrollFiche(
 export function ficheProgress(): unknown {
   return screen.getByTestId('fiche-progress', { includeHiddenElements: true }).props
     .accessibilityValue?.now;
+}
+
+/** What `Share.share` resolves with. */
+type ShareAction = Awaited<ReturnType<typeof Share.share>>;
+
+type ShownShareSheet = {
+  content: ShareContent;
+  /** Closes the sheet as iOS tells it: shared to a target, or dismissed. */
+  close: (action: ShareAction) => void;
+};
+
+const shareSheets: ShownShareSheet[] = [];
+
+/** Records the share sheets, which jest does not draw: each stays open until the test closes it. */
+function recordShareSheets(): void {
+  shareSheets.length = 0;
+  jest.spyOn(Share, 'share').mockImplementation(
+    (content) =>
+      new Promise<ShareAction>((resolve) => {
+        shareSheets.push({ content, close: resolve });
+      }),
+  );
+}
+
+/** What each share sheet opened since the app started was given, in order. */
+export function shareSheetsShown(): ShareContent[] {
+  return shareSheets.map((sheet) => sheet.content);
+}
+
+/** Closes the last share sheet: dismissed, or shared to a target. */
+export async function closeShareSheet(shared = false): Promise<void> {
+  const sheet = shareSheets.at(-1);
+  if (sheet === undefined) {
+    throw new Error('No share sheet is open');
+  }
+  await act(async () => {
+    sheet.close({
+      action: shared ? Share.sharedAction : Share.dismissedAction,
+      activityType: undefined,
+    });
+  });
+  await settle(50);
+}
+
+const colorSchemes: string[] = [];
+
+/** Records what the app tells iOS to draw: jest has no native appearance module. */
+function recordColorSchemes(): void {
+  colorSchemes.length = 0;
+  jest.spyOn(Appearance, 'setColorScheme').mockImplementation((scheme) => {
+    colorSchemes.push(scheme);
+  });
+}
+
+/** The appearances the app gave iOS since it started (`unspecified`: the override removed). */
+export function colorSchemesSet(): string[] {
+  return [...colorSchemes];
 }

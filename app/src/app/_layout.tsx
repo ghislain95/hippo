@@ -6,7 +6,9 @@ import { useMemo, useState } from 'react';
 import { LibraryFilters } from '@/features/library/LibraryFilters';
 import { ReplayRefusals } from '@/features/offline/ReplayRefusals';
 import { SyncProvider } from '@/features/offline/SyncProvider';
+import { createThemeChoiceStore } from '@/features/settings/themeChoiceStore';
 import { navigationThemeFor } from '@/ui/theme/theme';
+import { ThemeChoiceProvider } from '@/ui/theme/themeChoice';
 import { useTheme } from '@/ui/theme/useTheme';
 
 /** A sheet opened by a link has the tabs below it. */
@@ -18,7 +20,20 @@ const sheet: NativeStackNavigationOptions = {
   sheetGrabberVisible: true,
 };
 
+/**
+ * The theme chosen in Réglages, read before anything is drawn (settings design D1): the stack
+ * below reads it.
+ */
 export default function RootLayout() {
+  const [store] = useState(createThemeChoiceStore);
+  return (
+    <ThemeChoiceProvider store={store}>
+      <RootStack />
+    </ThemeChoiceProvider>
+  );
+}
+
+function RootStack() {
   const [queryClient] = useState(() => new QueryClient());
   const theme = useTheme();
   const navigationTheme = useMemo(() => navigationThemeFor(theme), [theme]);

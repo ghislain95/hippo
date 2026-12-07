@@ -3,7 +3,16 @@ import { act, screen } from 'expo-router/testing-library';
 import { anItem, lastPage, type Item } from '@/features/offline/__fixtures__/builders';
 import { answers, TEST_TOKEN, type Answer } from '@/features/offline/__fixtures__/fakeServer';
 import { tearDown } from '@/features/offline/__fixtures__/harness';
-import { inTab, press, renderApp, settle, type App, type AppOptions } from '@/testing/renderApp';
+import {
+  inTab,
+  press,
+  renderApp,
+  settle,
+  textOf,
+  within,
+  type App,
+  type AppOptions,
+} from '@/testing/renderApp';
 
 jest.mock('expo-constants', () => ({ expoConfig: { version: '0.1.0' } }));
 
@@ -114,5 +123,29 @@ describe('Réglages shows the state of the server and of the copy', () => {
     expect(button()).toBeEnabled();
     expect(app.server.requests).toHaveLength(sent + 1);
     expect(screen.getByText('1')).toBeVisible();
+  });
+});
+
+describe('Réglages shows its sections in order', () => {
+  test('Sections are shown in order', async () => {
+    await showSettings();
+
+    const titles = within(screen.getByTestId('settings-screen')).getAllByRole('header').map(textOf);
+    expect(titles).toEqual(['Serveur', 'Analyse', 'Échecs', 'Apparence', 'Export', 'Application']);
+  });
+});
+
+describe('The text size follows iOS', () => {
+  test('Réglages says the text size follows iOS', async () => {
+    await showSettings();
+
+    expect(screen.getByText('Taille du texte')).toBeVisible();
+    expect(screen.getByText("Suit le réglage d'iOS")).toBeVisible();
+    const settings = within(screen.getByTestId('settings-screen'));
+    const controls = [
+      ...settings.queryAllByRole('button'),
+      ...settings.queryAllByRole('adjustable'),
+    ].map((control) => `${String(control.props.accessibilityLabel ?? '')} ${textOf(control)}`);
+    expect(controls).not.toContainEqual(expect.stringMatching(/taille|texte/i));
   });
 });

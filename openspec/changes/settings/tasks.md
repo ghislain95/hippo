@@ -4,20 +4,20 @@ No contract, migration or schema change (design, Context): the work starts with 
 
 ## 1. Dependency and test seams
 
-- [ ] 1.1 `cd app && npx expo install expo-file-system` (accepted by Ghislain, Q6); verify `app/package.json` declares it at the version `expo` already embeds and `npm ls expo-file-system` shows one copy.
-- [ ] 1.2 ESLint: restrict `expo-sqlite` and `expo-sqlite/*` in every `no-restricted-imports` block, except `src/features/offline/db/expoCacheDb.ts` and `src/features/settings/themeChoiceStore.ts`, and `expo-file-system` except `src/api/download.ts` (design D2, D6); verify a probe import elsewhere fails `npx eslint` and the three files pass.
-- [ ] 1.3 `src/testing/renderApp.tsx`: route `/api/stats` to a `FakeStats` (default: budget not reached, empty queue) apart from `FakeWrites`; mock `@/features/settings/themeChoiceStore` with an in-memory store reset by `tearDown` (options `themeChoice` to preset a raw value, `keepThemeChoice` for a relaunch); mock `expo-file-system` with an in-memory export folder answered by a `FakeExport` (status, file name, progress events); record `Share.share` (resolves when the test closes the sheet) and `Appearance.setColorScheme`; verify the existing suites pass unchanged (`make test-app`), `writes.requests` included.
+- [x] 1.1 `cd app && npx expo install expo-file-system` (accepted by Ghislain, Q6); verify `app/package.json` declares it at the version `expo` already embeds and `npm ls expo-file-system` shows one copy.
+- [x] 1.2 ESLint: restrict `expo-sqlite` and `expo-sqlite/*` in every `no-restricted-imports` block, except `src/features/offline/db/expoCacheDb.ts` and `src/features/settings/themeChoiceStore.ts`, and `expo-file-system` except `src/api/download.ts` (design D2, D6); verify a probe import elsewhere fails `npx eslint` and the three files pass.
+- [x] 1.3 `src/testing/renderApp.tsx`: route `/api/stats` to a `FakeStats` (default: budget not reached, empty queue) apart from `FakeWrites`; mock `@/features/settings/themeChoiceStore` with an in-memory store reset by `tearDown` (options `themeChoice` to preset a raw value, `keepThemeChoice` for a relaunch); mock `expo-file-system` with an in-memory export folder answered by a `FakeExport` (status, file name, progress events); record `Share.share` (resolves when the test closes the sheet) and `Appearance.setColorScheme`; verify the existing suites pass unchanged (`make test-app`), `writes.requests` included.
 
 ## 2. Réglages layout
 
-- [ ] 2.1 Tests first (`SettingsScreen.test.tsx`): « Sections are shown in order », « Réglages says the text size follows iOS »; keep the `app-shell` Réglages scenarios passing with the server state as a row; verify they fail.
-- [ ] 2.2 `SettingsSection`, `ChoiceSegment` (D7) and `SettingsScreen` as a scroll view of sections in spec order, texts of `mockups.md`; verify 2.1 passes and the app-shell « Texts of the home screen scale » scenario covers Réglages.
+- [x] 2.1 Tests first (`SettingsScreen.test.tsx`): « Sections are shown in order », « Réglages says the text size follows iOS »; keep the `app-shell` Réglages scenarios passing with the server state as a row; verify they fail.
+- [x] 2.2 `SettingsSection`, `ChoiceSegment` (D7) and `SettingsScreen` as a scroll view of sections in spec order, texts of `mockups.md`; verify 2.1 passes and the app-shell « Texts of the home screen scale » scenario covers Réglages.
 
 ## 3. Theme choice
 
-- [ ] 3.1 Tests first: `settings-screen` « Forcing the dark theme over a light iOS », « Forcing the light theme over a dark iOS », « Automatique follows iOS again », « The choice survives a relaunch », « An unreadable choice is Automatique »; `app-shell` « A forced theme wins over iOS »; verify they fail.
-- [ ] 3.2 `ui/theme/themeChoice.tsx` (context, `setChoice` with `Appearance.setColorScheme`), `useTheme` reading the choice (no conditional hook), `features/settings/themeChoiceStore.ts` (kv-store, D2), `_layout.tsx` split into `RootLayout` (provider, nothing until read, choice applied) and `RootStack`; verify 3.1 passes and `ui/theme/appearance.test.tsx` still passes.
-- [ ] 3.3 Docs: `docs/dev/conventions-app.md` « Interface » (forced theme, context over iOS, native override) and « Dépendances » (second importer of `expo-sqlite`, `hippo-settings.db` in the backups, why); `docs/spec-v1.md` « Thème »; verify `make check-docs` (links).
+- [x] 3.1 Tests first: `settings-screen` « Forcing the dark theme over a light iOS », « Forcing the light theme over a dark iOS », « Automatique follows iOS again », « The choice survives a relaunch », « An unreadable choice is Automatique »; `app-shell` « A forced theme wins over iOS »; verify they fail.
+- [x] 3.2 `ui/theme/themeChoice.tsx` (context, `setChoice` with `Appearance.setColorScheme`), `useTheme` reading the choice (no conditional hook), `features/settings/themeChoiceStore.ts` (kv-store, D2), `_layout.tsx` split into `RootLayout` (provider, nothing until read, choice applied) and `RootStack`; verify 3.1 passes and `ui/theme/appearance.test.tsx` still passes.
+- [x] 3.3 Docs: `docs/dev/conventions-app.md` « Interface » (forced theme, context over iOS, native override) and « Dépendances » (second importer of `expo-sqlite`, `hippo-settings.db` in the backups, why); `docs/spec-v1.md` « Thème »; verify `make check-docs` (links).
 
 ## 4. Statistics and budget alert
 

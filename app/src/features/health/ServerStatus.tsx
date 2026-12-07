@@ -11,66 +11,58 @@ type Props = {
   client?: ApiClient;
 };
 
-/** Shows whether the Hippo server answers, as a pill (screen 1). */
+/** Shows whether the Hippo server answers, as a row with a dot (Réglages, section « Serveur »). */
 export function ServerStatus({ client }: Props) {
   const health = useHealth(client);
   const theme = useTheme();
 
-  const pill = (state: ColorName) => [
-    styles.pill,
+  const row = [
+    styles.row,
     {
-      backgroundColor: theme.colors.surface,
-      borderColor: theme.colors[state],
-      borderRadius: theme.radius.pill,
-      gap: theme.spacing.sm,
-      paddingHorizontal: theme.spacing.md,
-      paddingVertical: theme.spacing.sm,
+      gap: theme.spacing.md,
+      minHeight: theme.sizes.target,
+      paddingHorizontal: theme.spacing.lg,
+      paddingVertical: theme.spacing.md,
     },
   ];
-  const dot = (state: ColorName) => [styles.dot, { backgroundColor: theme.colors[state] }];
+  const dot = (state: ColorName) => [
+    {
+      width: theme.sizes.dot,
+      height: theme.sizes.dot,
+      borderRadius: theme.radius.pill,
+      backgroundColor: theme.colors[state],
+    },
+  ];
 
   if (health.isPending) {
     return (
-      <View style={pill('border')} accessible>
+      <View style={row} accessible>
         <ActivityIndicator color={theme.colors.textMuted} />
-        <ThemedText size="caption" color="textMuted">
-          Vérification du serveur…
-        </ThemedText>
+        <ThemedText color="textMuted">Vérification du serveur…</ThemedText>
       </View>
     );
   }
 
   if (health.isError) {
     return (
-      <View style={pill('danger')} accessible accessibilityRole="alert">
+      <View style={row} accessible accessibilityRole="alert">
         <View style={dot('danger')} />
-        <ThemedText size="caption" weight="semibold">
-          Serveur injoignable
-        </ThemedText>
+        <ThemedText color="danger">Serveur injoignable</ThemedText>
       </View>
     );
   }
 
   return (
-    <View style={pill('success')} accessible>
+    <View style={row} accessible>
       <View style={dot('success')} />
-      <ThemedText size="caption" weight="semibold">
-        Serveur joignable
-      </ThemedText>
+      <ThemedText>Serveur joignable</ThemedText>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  pill: {
-    alignSelf: 'flex-start',
+  row: {
     alignItems: 'center',
     flexDirection: 'row',
-    borderWidth: StyleSheet.hairlineWidth * 2,
-  },
-  dot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
   },
 });
