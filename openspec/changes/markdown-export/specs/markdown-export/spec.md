@@ -362,17 +362,22 @@ When the client closes the connection, the export SHALL stop reading the databas
 - **THEN** the server stops the export, logs it with the reason `client_gone`, and reads no further image
 
 ### Requirement: An item deleted during the export is left out
-An item deleted after the export started, before its file is written, SHALL be left out of the archive entirely (RG-79).
+An item deleted after the export started SHALL be left out of the archive entirely when it was deleted before its page was read, or when one of its image files is gone when its file is written and the item is no longer live. An item without image deleted after its page was read SHALL be exported as its page read it: each page is a copy at one point in time (RG-79).
 
 #### Scenario: An item deleted before its page is read is left out
 - **GIVEN** an export paused after its first page (test hook), and an item of a later page deleted by the user
 - **WHEN** the export resumes
 - **THEN** the archive opens and holds neither that item's file nor its images
 
-#### Scenario: An item deleted after its page is read is left out
+#### Scenario: An image item deleted after its page is read is left out
 - **GIVEN** an export paused right after reading the page of an image item (test hook), and that item then deleted by the user
 - **WHEN** the export resumes
 - **THEN** the archive opens and holds neither that item's file nor its image
+
+#### Scenario: A link deleted after its page is read is exported as read
+- **GIVEN** an export paused right after reading the page of a link (test hook), and that link then deleted by the user
+- **WHEN** the export resumes
+- **THEN** the archive opens and holds the link's file as its page read it
 
 ### Requirement: A live item's missing image does not stop the export
 When the file of a live item's image is missing, the item SHALL be exported without that image, its file holding « Image introuvable sur le serveur. » where the image would be, and the server SHALL log a warning naming the item and image ids (RG-79, RG-91).

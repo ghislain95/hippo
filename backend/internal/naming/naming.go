@@ -1,7 +1,8 @@
-// Package naming holds the two normalisations of names the analysis relies on: the form of a
-// tag (RG-58) and the normalised name of a category, its key for the match of a proposal
-// (RG-54). Both are pure functions. It is a leaf package, and the only importer of
-// golang.org/x/text (depguard rule text-normalisation-only-in-naming).
+// Package naming holds the normalisations of names: the form of a tag (RG-58), the normalised
+// name of a category, its key for the match of a proposal (RG-54), and the NFC form and the
+// collision key of a file name of the Markdown export (RG-91, markdown-export design D3). All
+// are pure functions. It is a leaf package, and the only importer of golang.org/x/text (depguard
+// rule text-normalisation-only-in-naming).
 package naming
 
 import (
@@ -80,4 +81,20 @@ func unaccented(s string) string {
 		b.WriteRune(r)
 	}
 	return strings.ToLower(b.String())
+}
+
+// NFC returns s in Unicode normalisation form C, the form every name of the export is written
+// in (markdown-export design D3): « Café » typed on two keyboards gives one name.
+func NFC(s string) string { return norm.NFC.String(s) }
+
+// FileKey returns the key two file names of one folder collide on when extracted (markdown-export
+// design D3): NFC, then each rune folded by lower-casing its upper case, so that « Go » and « GO »,
+// or the NFC and NFD forms of « Café », share a key, while a look-alike letter of another script
+// does not. It approximates how APFS compares names; APFS's exact folding is unverified.
+func FileKey(s string) string {
+	var b strings.Builder
+	for _, r := range NFC(s) {
+		b.WriteRune(unicode.ToLower(unicode.ToUpper(r)))
+	}
+	return b.String()
 }

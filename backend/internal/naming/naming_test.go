@@ -91,3 +91,37 @@ func TestCategoryKey(t *testing.T) {
 		})
 	}
 }
+
+func TestNFC(t *testing.T) {
+	nfd := "Cafe\u0301"
+	if got := naming.NFC(nfd); got != "Café" {
+		t.Errorf("NFC(%q) = %q, want %q", nfd, got, "Café")
+	}
+	if got := naming.NFC("Café"); got != "Café" {
+		t.Errorf("NFC of an NFC name changed it: %q", got)
+	}
+}
+
+func TestFileKey(t *testing.T) {
+	tests := []struct {
+		name string
+		a, b string
+		same bool
+	}{
+		{"the NFC and NFD forms of Café share a key", "Café", "Cafe\u0301", true},
+		{"Go and GO share a key", "Go", "GO", true},
+		{"accents are not removed", "Cafe", "Café", false},
+		{"a Cyrillic letter is another letter", "Java", "Jav\u0430", false},
+		{"the capital and small sharp s fold through upper case", "ß", "ẞ", true},
+		{"the final sigma folds with the sigma", "ΣΑΣ", "σας", true},
+		{"spaces count", "Go", "G o", false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			ka, kb := naming.FileKey(tt.a), naming.FileKey(tt.b)
+			if (ka == kb) != tt.same {
+				t.Errorf("FileKey(%q) = %q, FileKey(%q) = %q, same %v, want %v", tt.a, ka, tt.b, kb, ka == kb, tt.same)
+			}
+		})
+	}
+}

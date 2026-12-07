@@ -52,7 +52,7 @@ This design answers both points (D8, D9). It is a structuring change (new contra
 
 ### D1. A domain package `internal/export`, in two phases
 
-`export.Service` (config: `Now`, `Location`, `PageSize`, and an `AfterPage` hook that only tests set) depends on two interfaces it declares:
+`export.Service` (config: `Now`, `Location`, `PageSize`, `Logger` for the warnings of D15, and an `AfterPage(itemIDs []string)` hook that only tests set, called once a page is read and before its items are written) depends on two interfaces it declares:
 - `Store`: `Categories`, `ExportPage`, `Item`;
 - `Files`: `Open(rel string) (*os.File, error)`, the signature of `assetfs.Dir.Open`.
 
@@ -60,7 +60,8 @@ The API has two phases, so that a failure before the first byte can still answer
 
 - `Prepare(ctx, userID) (*Run, error)` reads the category tree and the first page.
 - `(*Run).Write(ctx, w io.Writer) (Summary, error)` writes the whole archive to `w`. It closes the zip writer (the central directory) **only on success** (D7).
-- `ArchiveName() string` returns the name of the day (D11).
+- `ArchiveName() string` returns the name of the day (D11). `(*Run).ArchiveName()` returns the name decided at `Prepare`: the `GET` handler names the response by it, so that the header and the root folder never straddle midnight; `HEAD` (D10) uses the service's.
+- `Summary` counts `Items`, `Images`, `SkippedItems`, `MissingImages` and `Bytes` (D15). The zip writer is flushed after each item, so that the transfer progresses item by item.
 
 The package imports neither `net/http`, nor `internal/httpapi`, nor `internal/assetfs`, nor `internal/analysis` (and its subpackages), nor the Anthropic SDK. This is the depguard rule `export-knows-no-http`, modelled on `stats-knows-no-http` (conventions-backend, « Dépendances entre couches »). No path leads from the export to the AI (RG-12).
 
@@ -72,12 +73,13 @@ The package imports neither `net/http`, nor `internal/httpapi`, nor `internal/as
 
 - `store.ExportPage(ctx, userID, after ExportCursor, limit) (ExportPage, error)` reads one page in **one read-only transaction** (conventions-backend, « Stockage SQLite »):
   - the live items of the user, in ascending `(created_at, id)` after the cursor, on the index `items_user_created`;
-  - their live tags (`tags.deleted_at IS NULL`, as in `reading.go:181`);
+  - their live tags (`tags.deleted_at IS NULL`, as in `reading.go:181`), by name, the order of the front matter;
   - their images.
 - Every query filters by `user_id`, the content-type join excepted (shared types, ADR-0022).
 - The item projection holds the type key **and name**, and **never `content_text`**. `itemColumns` (`items.go:412`) already leaves it out.
 - The category tree comes from `store.Categories` (live, active and proposed, `user_id`).
-- If an item names a category id the tree does not hold, the tree is read again once. Folders already named keep their names, and new categories get theirs. An id still unknown means the category is gone, and the item goes to `À trier/`.
+- If an item names a category id the tree does not hold, the tree is read again, once per such id. Folders already named keep their names, and new categories get theirs; the front matter reads the names last read. An id still unknown means the category is gone, and the item goes to `À trier/`. A category whose parent no read holds sits at the root.
+- `ExportPage` reads one item more than the page to tell whether another follows: `Next` is nil after the last page. Its limit is 1 to 100 (the bulk chunk of the store). A merged type (empty name) has no `type`.
 - Page size: 50. Tests set 2.
 
 *Alternatives*:
@@ -102,10 +104,13 @@ Cleaning a name (an item's title, a category's name), in this order:
 3. Collapse each run of white space (U+2028 and U+2029 included) to one space.
 4. Trim spaces and dots at both ends: no hidden name, no `.` or `..`.
 5. Cut to **120 bytes** on a rune boundary, then trim again.
+
+Unicode format characters (`Cf`: zero width space, direction marks and overrides, BOM…) are removed at step 2 rather than replaced, since they are invisible: a name never hides what it shows, and a name made only of them is empty, hence « Sans titre » (decided by the session on 7 December 2026, after the review).
 6. An empty name becomes « Sans titre » for an item and « Sans nom » for a category.
 
 Collisions are decided per folder on `naming.FileKey`, which is NFC followed by a per-rune `unicode.ToLower(unicode.ToUpper(r))`. This approximates how APFS compares names; APFS's exact folding is *unverified*.
-- **Categories** are named up front from the tree, in id order: the smallest id keeps the name and the others get ` (<id>)`.
+- **Categories** are named up front from the tree, level by level, in id order within a folder: the smallest id keeps the name and the others get ` (<id>)`.
+- A folder holds item files and sub-folders under one set of keys, the `.md` of a file included.
 - At the root, `images` and `À trier` are reserved and always win.
 - **Items** are named as they are written, in capture order (D2): the first one keeps the name and the later ones get ` (<last 6 characters of the ULID>)`. If the name still collides, which is improbable, the item gets the full ULID.
 - Memory: one key per item, about 100 bytes.
@@ -144,7 +149,7 @@ private: false
 
 - The keys and their order are fixed (T2).
 - A key without a value is left out: `url`, `type`, `type_key`, `analyzed_at`. `category` and `tags` are always present, possibly `[]`.
-- Each string from the data goes through `encoding/json` with `SetEscapeHTML(false)`. A JSON string is a valid YAML 1.2 double-quoted scalar (YAML 1.2.2 specification, « Relation to JSON »), so a `:`, a quote, a line break or a `---` in a title cannot break the YAML.
+- Each string from the data goes through `encoding/json` with `SetEscapeHTML(false)`, then U+007F, the C1 controls U+0080 to U+009F, U+FFFE and U+FFFF, which `encoding/json` writes raw and YAML refuses in a scalar, become `\uXXXX` escapes, valid in JSON and YAML alike. A JSON string is a valid YAML 1.2 double-quoted scalar (YAML 1.2.2 specification, « Relation to JSON »), so a `:`, a quote, a line break or a `---` in a title cannot break the YAML.
 - Dates (`2006-01-02T15:04:05Z`, UTC, as in the API), the ULID and the booleans are written plain: we write them, and they hold no YAML indicator.
 - Whether Obsidian recognises such a date as a date property is *unverified*. It reads as text otherwise.
 
@@ -155,14 +160,14 @@ private: false
 - An item's file holds the front matter, `# <title>`, its images, « Note de capture » or « Note », the fiche, and « Annotations » (spec).
 - Parts are separated by one blank line. The file is UTF-8 with LF line endings and ends with a line feed.
 - The fiche is decoded **by its own `template`** into structs of `export` (not the generated `httpapi.Fiche`, which depguard keeps out of reach), then rendered by the table below.
-- A fiche whose `template` the generator does not know, or that fails to decode, is written as a fenced `json` block of its raw JSON (nothing lost), with a warning `export fiche unreadable` (`item_id`). This is defensive only, since every stored fiche passed the schema (RG-35), so it gets a unit test and no scenario.
+- A fiche whose `template` the generator does not know, or that fails to decode (a member its template does not know included, as a later schema version would have), is written as a fenced `json` block of its raw JSON (nothing lost), with a warning `export fiche unreadable` (`item_id`). This is defensive only, since every stored fiche passed the schema (RG-35), so it gets a unit test and no scenario.
 
 Rendering rules:
 - **Single-line text** (a heading, a step title, a list entry's first line): line breaks become a space.
 - **Paragraph**: kept lines, each one escaped (D6).
-- **List**: `- `, numbered `1. `, or checklist `- [ ] `. The continuation lines of an entry are indented by the width of its marker.
-- **Link**: `[label](url)` only for `http://` and `https://`. Space, `<`, `>`, `(` and `)` in the URL are percent-encoded, and the label is escaped (D6). Any other URL is written as text.
-- **Code block**: an optional caption as an italic paragraph `*<caption>*`, then a fence of `max(3, longest run of backticks in the code + 1)` backticks. The language is reduced to `[A-Za-z0-9_+#.-]`. The code is unchanged, with a line feed added if it has none.
+- **List**: `- `, numbered `1. `, or checklist `- [ ] `. The continuation lines of an entry are indented by the width of its marker, `- ` for a checklist (`[ ] ` is part of the entry's text; 6 spaces after a blank line would open indented code).
+- **Link**: `[label](url)` only for `http://` and `https://`. Space, `<`, `>`, `(` and `)` in the URL are percent-encoded, and the label is escaped (D6). Any other URL is written as text: `<label> : <url>`, or the URL alone when it is its own label (`**Lien**` of a resource).
+- **Code block**: a fence of `max(3, longest run of backticks in the code + 1)` backticks, then an optional caption under it as an italic paragraph `*<caption>*` (as the app's fiche shows it). The language is reduced to `[A-Za-z0-9_+#.-]`. The code is unchanged, with a line feed added if it has none.
 
 #### Labels and rendering
 
@@ -181,10 +186,10 @@ The French labels below are the ones E5-04 must reuse in the app's templates (ta
 | Template | Field | Label | Rendering |
 | --- | --- | --- | --- |
 | `tech_article` | `tldr` | `## En bref` | paragraph |
-| | `key_changes` | `## À retenir` | bullet list |
-| | `details` | `## Détails` | each section: `### <heading>`, its body paragraph, its code blocks |
+| | `key_changes` | `## Ce qui change` | bullet list |
+| | `details` | — (each section's own `heading`) | each section: `## <heading>`, its body paragraph, its code blocks |
 | | `versions` | `## Versions` | bullet list `<name> <version>` |
-| | `pitfalls` | `## Pièges et limites` | bullet list |
+| | `pitfalls` | `## Pièges` | bullet list |
 | | `links` | `## Liens` | bullet list of links |
 | `tutorial` | `goal` | `## Objectif` | paragraph |
 | | `prerequisites` | `## Prérequis` | bullet list |
@@ -196,10 +201,10 @@ The French labels below are the ones E5-04 must reuse in the app's templates (ta
 | | `materials` | `## Matériel` | bullet list |
 | | `warnings` | `## Précautions` | bullet list |
 | `recipe` | `servings`, `prep_minutes`, `cook_minutes` | — (top of the fiche) | bullet list `**Portions** : <servings>`, `**Préparation** : <n> min`, `**Cuisson** : <n> min` |
-| | `ingredients` | `## Ingrédients` | checklist `- [ ] <quantity> <name> (<note>)`, quantity and note left out when null; each run of consecutive ingredients of the same non-null `group` under `### <group>` |
+| | `ingredients` | `## Ingrédients` | checklist `- [ ] <quantity> <name> (<note>)`, quantity and note left out when null; each run of consecutive ingredients of the same non-null `group` under `### <group>`; once the fiche has a group, each run of ingredients without group (null or blank) under `### Autres ingrédients`, so that it is not read as part of the group above it, and a recipe without any group keeps one list without sub-heading (decided by the session on 7 December 2026, reported to Ghislain) |
 | | `steps` | `## Étapes` | numbered list |
 | | `tips` | `## Conseils` | bullet list |
-| `place` | `name`, `place_kind`, `city`, `address`, `maps_query` | — (top of the fiche) | bullet list `**Lieu** : <name>`, `**Type de lieu** : <place_kind>`, `**Ville** : <city>`, `**Adresse** : <address>`, then `[Ouvrir dans Plans](https://maps.apple.com/?q=<maps_query, url.QueryEscape>)` |
+| `place` | `name`, `place_kind`, `city`, `address`, `maps_query` | — (top of the fiche) | bullet list `**Lieu** : <name>`, `**Type de lieu** : <place_kind>`, `**Ville** : <city>`, `**Adresse** : <address>`, then the paragraph `[Ouvrir dans Plans](https://maps.apple.com/?q=<maps_query, url.QueryEscape>)` |
 | | `what_to_do` | `## À faire` | paragraph |
 | | `practical_info` | `## Infos pratiques` | bullet list |
 | | `best_time` | `## Meilleur moment` | paragraph |
@@ -212,11 +217,11 @@ The French labels below are the ones E5-04 must reuse in the app's templates (ta
 | `note` | `idea` | `## L'idée` | paragraph |
 | | `key_points` | `## Points clés` | bullet list |
 | | `leads` | `## Pistes` | bullet list |
-| `generic` | `summary` | `## Résumé` | paragraph |
-| | `sections` | `## Détails` | each section: `### <heading>`, its body paragraph, its code blocks |
+| `generic` | `summary` | `## En bref` | paragraph |
+| | `sections` | — (each section's own `heading`) | each section: `## <heading>`, its body paragraph, its code blocks |
 | | `key_points` | `## Points clés` | bullet list |
 
-The expected Markdown of each example (`docs/prompt/schemas/examples/<template>.json`) is a golden file `backend/internal/export/testdata/fiches/<template>.md`, read by the unit test and by the HTTP scenario of the template.
+The labels of `tech_article`, `tutorial` and `generic` are those of the app's fiche, validated by Ghislain with its mock-ups on 7 December 2026 (change `item-fiche`, E5-04); the app will reuse this table as is for the other five templates. The expected Markdown of each example (`docs/prompt/schemas/examples/<template>.json`) is a golden file `backend/internal/export/testdata/fiches/<template>.md`, read by the unit test and by the HTTP scenario of the template.
 
 ### D6. Escaping
 
@@ -228,7 +233,7 @@ The expected Markdown of each example (`docs/prompt/schemas/examples/<template>.
   - a `#` at the start or after white space and before a non-space character → `\#` (an Obsidian tag);
   - in a heading, a trailing run of `#` → escaped, so it is not taken as a closing sequence;
   - `**` is kept when the `**` of the text pair up, otherwise it is escaped. Any other `*` is escaped. `_` is escaped unless it sits between two letters or digits.
-- **At each line start**: leading white space is removed (no indented code). Then a first `#`, `>`, `-`, `+`, `=` is escaped, and so is a run of 3 or more backticks or tildes (a fence). For a run of digits followed by `.` or `)`, that punctuation is escaped.
+- **At each line start**: leading white space is removed (no indented code). Then a first `#`, `>`, `-`, `+`, `=` is escaped (a `==` is escaped whole by the rule above), and so is a run of 3 or more backticks or tildes (a fence). For a run of digits followed by `.` or `)`, that punctuation is escaped. These rules apply where a line of the file starts (a paragraph line, a heading, the first piece of a list entry); a text that follows other text on its line (the value of `**Label** : <value>`, a version, an ingredient's name after its quantity) keeps its start.
 
 **User text** (capture note, text of a note, annotations) is written as the user wrote it (RG-78), with CRLF turned into LF. If a fence it opens (3 or more backticks or tildes after up to 3 spaces) is still open at its end, the matching closing fence is added. Its Markdown is the user's.
 
@@ -249,7 +254,7 @@ Over-escaping (a visible `\[` in the raw file) is accepted.
   3. Copy each image from its open descriptor.
   4. Close the files. A deferred close covers every path.
 
-  A file opened, then deleted by another request, is still read whole (POSIX unlink semantics). The item is exported as its page read it.
+  A file opened, then deleted by another request, is still read whole (POSIX unlink semantics). The item is exported as its page read it. So is a link or a note without image deleted after its page was read: nothing tells it apart before its file is written, and the page is a copy at one point in time (spec, « A link deleted after its page is read is exported as read »).
 - An open that fails with `fs.ErrNotExist` leads to `store.Item(userID, id)`:
   - **Not found** (the item was deleted after its page was read): the item is **left out entirely**, and `skipped_items` is counted. This matches deletion order, in which the transaction comes first and the files after (conventions-backend, « Fichiers des images »).
   - **Live** (a broken invariant: a row never points to a missing file): **decision: skip the image and keep the item**. The item's file gets the paragraph « Image introuvable sur le serveur. » in the image's place, with no entry for the image. The service logs a warning `export image missing` (`item_id`, `asset_id`) and counts `missing_images`.

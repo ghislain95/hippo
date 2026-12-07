@@ -3,29 +3,29 @@
 ## 1. Business rules and contract
 
 - [x] 1.1 Make RG-91 (front matter fields, every item, item without fiche, `À trier`, HEIC linked) and RG-92 (export to the user's device, warning and iCloud) precise in `docs/metier.md`, decided with Ghislain on 7 December 2026
-- [ ] 1.2 Change `exportArchive` in `api/openapi.yaml` (D14): 200 headers `Content-Disposition` and `Cache-Control: no-store`, a `500` problem, the description (streamed without `Content-Length`, abort after the first byte, HEAD, native download); `info.version` 0.8.0; `make generate`
-- [ ] 1.3 Tell the app sessions of the contract change (0.8.0, `exportArchive` only, native download for E5-08)
+- [x] 1.2 Change `exportArchive` in `api/openapi.yaml` (D14): 200 headers `Content-Disposition` and `Cache-Control: no-store`, a `500` problem, the description (streamed without `Content-Length`, abort after the first byte, HEAD, native download); `info.version` 0.8.0; `make generate`
+- [x] 1.3 Tell the app sessions of the contract change (0.8.0, `exportArchive` only, native download for E5-08)
 
 ## 2. Names in `internal/naming`
 
-- [ ] 2.1 Write the unit tests of `NFC` and `FileKey` (NFC and NFD of `Café` share a key, `Go` and `GO` share a key, `Java` and `Javа` with a Cyrillic letter do not)
-- [ ] 2.2 Implement `naming.NFC` and `naming.FileKey` (D3), the package staying a leaf
+- [x] 2.1 Write the unit tests of `NFC` and `FileKey` (NFC and NFD of `Café` share a key, `Go` and `GO` share a key, `Java` and `Javа` with a Cyrillic letter do not)
+- [x] 2.2 Implement `naming.NFC` and `naming.FileKey` (D3), the package staying a leaf
 - [ ] 2.3 `docs/dev/conventions-backend.md`: the `naming` line of the tree and of « Dépendances entre couches » names the file-name key
 
 ## 3. Store
 
-- [ ] 3.1 Write the store tests of `ExportPage` on a real SQLite: ascending `(created_at, id)`, cursor across pages, deleted items left out, private items included, live tags only, images of the page, type key and name, another user's items, tags and images never read
-- [ ] 3.2 Implement `store.ExportPage` in one read-only transaction, without `content_text`, every query filtered by `user_id` (D2)
+- [x] 3.1 Write the store tests of `ExportPage` on a real SQLite: ascending `(created_at, id)`, cursor across pages, deleted items left out, private items included, live tags only, images of the page, type key and name, another user's items, tags and images never read
+- [x] 3.2 Implement `store.ExportPage` in one read-only transaction, without `content_text`, every query filtered by `user_id` (D2)
 
 ## 4. Export domain
 
-- [ ] 4.1 Write the unit tests of the names (D3): the cleaning steps, the forbidden characters, leading and trailing dots and spaces, `..`, 120 bytes on a rune boundary, « Sans titre » and « Sans nom », collisions of items in capture order and of categories by id, the reserved `images` and `À trier`
-- [ ] 4.2 Write the unit tests of the front matter (D4): key order, keys left out, empty lists, a title with `:`, quotes, a line break and `---` that parses back unchanged
-- [ ] 4.3 Write the unit tests of the escaping (D6): line starts, HTML, wiki links, tags, math, comments, highlights, strikethrough, bold kept and unpaired `**` escaped, code spans kept, a trailing `#` in a heading, multi-line list entries, fences longer than the code's backticks, the reduced language, links and `maps.apple.com`, an open fence of user text closed
-- [ ] 4.4 Write the golden files `backend/internal/export/testdata/fiches/<template>.md` of the 8 examples by the table « Labels and rendering », their unit test, and the test of a fiche of unknown template written as JSON with its warning
-- [ ] 4.5 Implement the names, the front matter, the escaping and the rendering of the 8 templates (D3 to D6)
-- [ ] 4.6 Implement `export.Service` (`Prepare`, `Run.Write`, `ArchiveName`), with its `Store` and `Files` interfaces, the tree read again on an unknown category, the per-item order of D7, `Deflate` and `Store` entries, and the zip closed on success only (D1, D2, D7, D11, D13)
-- [ ] 4.7 Add the depguard rule `export-knows-no-http` (deny `net/http`, `internal/httpapi`, `internal/assetfs`, `internal/analysis` and its subpackages, the Anthropic SDK) to `backend/.golangci.yml`
+- [x] 4.1 Write the unit tests of the names (D3): the cleaning steps, the forbidden characters, leading and trailing dots and spaces, `..`, 120 bytes on a rune boundary, « Sans titre » and « Sans nom », collisions of items in capture order and of categories by id, the reserved `images` and `À trier`
+- [x] 4.2 Write the unit tests of the front matter (D4): key order, keys left out, empty lists, a title with `:`, quotes, a line break and `---` that parses back unchanged
+- [x] 4.3 Write the unit tests of the escaping (D6): line starts, HTML, wiki links, tags, math, comments, highlights, strikethrough, bold kept and unpaired `**` escaped, code spans kept, a trailing `#` in a heading, multi-line list entries, fences longer than the code's backticks, the reduced language, links and `maps.apple.com`, an open fence of user text closed
+- [x] 4.4 Write the golden files `backend/internal/export/testdata/fiches/<template>.md` of the 8 examples by the table « Labels and rendering », their unit test, and the test of a fiche of unknown template written as JSON with its warning
+- [x] 4.5 Implement the names, the front matter, the escaping and the rendering of the 8 templates (D3 to D6)
+- [x] 4.6 Implement `export.Service` (`Prepare`, `Run.Write`, `ArchiveName`), with its `Store` and `Files` interfaces, the tree read again on an unknown category, the per-item order of D7, `Deflate` and `Store` entries, and the zip closed on success only (D1, D2, D7, D11, D13)
+- [x] 4.7 Add the depguard rule `export-knows-no-http` (deny `net/http`, `internal/httpapi`, `internal/assetfs`, `internal/analysis` and its subpackages, the Anthropic SDK) to `backend/.golangci.yml`
 - [ ] 4.8 `docs/dev/conventions-backend.md`: package `export` in the tree and in « Dépendances entre couches » (two phases, depguard rule, no path to the AI); `docs/glossary.md`: « Export » is one file per item, with the folder « À trier »
 
 ## 5. HTTP scenarios (tests first)
