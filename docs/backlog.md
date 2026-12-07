@@ -347,6 +347,8 @@ ADR-0018, ADR-0035
 
 ### E4-10 — Export Markdown · S
 
+✅ Terminé le 7 décembre 2026 par le change `markdown-export` ([archive](../openspec/changes/archive/2026-12-07-markdown-export/proposal.md)), contrat 0.8.0. RG-91 et RG-92 précisées avec Ghislain : tous les éléments, privés compris ; l'élément sans fiche ; le dossier « À trier » ; les images HEIC en lien ; l'appli prévient que l'archive contient les éléments privés et dit où elle est enregistrée. L'archive est écrite en flux et la connexion est coupée sur une erreur après le premier octet. QA groupée : ouvrir une vraie archive dans Fichiers et dans Obsidian.
+
 RG-91 · ADR-0007
 - `GET /api/export` renvoie une archive zip : un fichier `.md` par élément dans un dossier par catégorie, avec front matter, fiche, annotations, et les images.
 - Le générateur couvre les 8 templates ; tests sur une fiche d'exemple par type.
