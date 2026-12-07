@@ -413,7 +413,7 @@ RG-95, RG-96, RG-97, RG-100, RG-101
 
 ### E5-04 — Fiche et templates · M
 
-🟡 Socle terminé le 7 décembre 2026 par le change `item-fiche` ([archive](../openspec/changes/archive/2026-12-07-item-fiche/proposal.md)) : écran Fiche, templates `generic`, `tech_article` et `tutorial` (les autres types s'affichent par le repli), lecture, actions, feuille « Corriger », vérifié sur le simulateur (iPhone 18 Pro) — **QA iPhone différée** à la QA groupée. Restent : les templates `tip`, `recipe`, `place`, `resource`, `note` (change suivant), la coloration du code.
+✅ Terminé le 7 décembre 2026. Socle par le change `item-fiche` ([archive](../openspec/changes/archive/2026-12-07-item-fiche/proposal.md)) : écran Fiche, templates `generic`, `tech_article` et `tutorial`, repli, lecture, actions, feuille « Corriger ». Puis le change `fiche-templates` ([archive](../openspec/changes/archive/2026-12-07-fiche-templates/proposal.md)) : templates `tip`, `recipe` (ingrédients à cocher le temps de la fiche ouverte, mode « Pas à pas » écran allumé), `place` (« Ouvrir dans Plans »), `resource`, `note`, et la coloration du code (`prismjs`). Vérifiés sur le simulateur (iPhone 18 Pro) — **QA iPhone différée** à la QA groupée : écran allumé sur l'appareil pendant « Pas à pas », grande taille de texte et VoiceOver dans « Pas à pas » et les lignes libellé/valeur, couleurs du code en clair et en sombre, textes de session (libellé VoiceOver « Suivre la recette pas à pas », « Étape N » au-dessus d'une étape).
 
 RG-40 à RG-45, RG-75 à RG-78 · ADR-0011
 - Un template par type : code coloré et copiable pour `tech_article` et `tutorial` ; ingrédients à cocher et mode pas à pas écran allumé pour `recipe` ; bouton « Ouvrir dans Plans » pour `place` ; template `generic`.
