@@ -94,7 +94,7 @@ func TestDisplayColor(t *testing.T) {
 		{"its own colour", ptr("#3A7D44"), nil, "#3A7D44"},
 		{"its own colour before its root's", ptr("#3A7D44"), ptr("#B5485D"), "#3A7D44"},
 		{"its root's colour without its own", nil, ptr("#B5485D"), "#B5485D"},
-		{"the default without either", nil, nil, "#3A5BC7"},
+		{"the default without either", nil, nil, "#3F71D3"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			if got := (store.SyncCategory{Color: c.color, RootColor: c.root}).DisplayColor(); got != c.want {
@@ -102,8 +102,8 @@ func TestDisplayColor(t *testing.T) {
 			}
 		})
 	}
-	if store.DefaultCategoryColor != "#3A5BC7" {
-		t.Errorf("DefaultCategoryColor = %q, want #3A5BC7", store.DefaultCategoryColor)
+	if store.DefaultCategoryColor != "#3F71D3" {
+		t.Errorf("DefaultCategoryColor = %q, want #3F71D3, the Dev blue of the category palette", store.DefaultCategoryColor)
 	}
 }
 

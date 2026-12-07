@@ -37,10 +37,13 @@ func TestEditCategory(t *testing.T) {
 		f := newFixture(t)
 		cuisine := f.categoryID(t, "Cuisine")
 		before := f.listed(t, cuisine)
+		if before["color"] != startingPalette["Cuisine"] {
+			t.Fatalf("Cuisine color = %v, want its palette colour %s", before["color"], startingPalette["Cuisine"])
+		}
 		f.clock.Advance(time.Hour)
 		f.writesNothing(t, func() {
 			assertMembers(t, f.edited(t, cuisine, members{
-				"name": "  Cuisine ", "description": before["description"], "parent_id": nil, "color": nil, "status": "active",
+				"name": "  Cuisine ", "description": before["description"], "parent_id": nil, "color": before["color"], "status": "active",
 			}), before)
 		})
 	})

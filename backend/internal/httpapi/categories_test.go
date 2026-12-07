@@ -32,7 +32,19 @@ const (
 	unknownCategoryID = int64(999999)
 	// defaultColor is the display colour of a category when neither it nor its root has one.
 	defaultColor = store.DefaultCategoryColor
+	// devBlue is the default category colour the deltas of category-palette name: the Dev blue
+	// of the category palette.
+	devBlue = "#3F71D3"
 )
+
+// startingPalette is the colour of each starting root of the category palette chosen on
+// 7 December 2026 (openspec/changes/category-palette): the oracle of the tests, written apart
+// from the store's starting tree.
+var startingPalette = map[string]string{
+	"Dev": "#3F71D3", "IA": "#895FC9", "Infra & DevOps": "#088187", "Actu tech": "#667789",
+	"Maison & quotidien": "#946F04", "Cuisine": "#BC5805", "Plantes": "#32851B", "Jeux vidéo": "#AD52A7",
+	"Voyages & sorties": "#C64955",
+}
 
 // members is a JSON object sent as a body.
 type members map[string]any
@@ -241,17 +253,18 @@ func TestListCategories(t *testing.T) {
 			t.Fatalf("%d categories listed, want 24", len(rows))
 		}
 		var (
-			root any
-			last int64
+			root      any
+			rootColor string
+			last      int64
 		)
 		for i, want := range startingNames {
 			name, sub := strings.CutPrefix(want, "  ")
-			assertMembers(t, rows[i], map[string]any{"name": name, "status": "active", "item_count": float64(0), "display_color": defaultColor})
+			assertMembers(t, rows[i], map[string]any{"name": name, "status": "active", "item_count": float64(0)})
 			if sub {
-				assertMembers(t, rows[i], map[string]any{"parent_id": root})
+				assertMembers(t, rows[i], map[string]any{"parent_id": root, "color": nil, "display_color": rootColor})
 			} else {
-				assertMembers(t, rows[i], map[string]any{"parent_id": nil})
-				root = rows[i]["id"]
+				root, rootColor = rows[i]["id"], startingPalette[name]
+				assertMembers(t, rows[i], map[string]any{"parent_id": nil, "color": rootColor, "display_color": rootColor})
 			}
 			if id := idOf(t, rows[i]); id <= last {
 				t.Errorf("category %d is listed after %d, want in creation order", id, last)
@@ -296,11 +309,12 @@ func TestListCategories(t *testing.T) {
 	t.Run("The list gives the colour to display", func(t *testing.T) {
 		f := newFixture(t)
 		root, plain := f.category(t, f.userID, "Colorée", nil), f.category(t, f.userID, "Sans couleur", nil)
-		sub := f.category(t, f.userID, "Sous", &root)
+		sub, plainSub := f.category(t, f.userID, "Sous", &root), f.category(t, f.userID, "Sous sans couleur", &plain)
 		storetest.SetCategoryColor(t, f.dbPath, f.userID, root, ptrTo("#3A7D44"))
 		assertMembers(t, f.listed(t, root), map[string]any{"color": "#3A7D44", "display_color": "#3A7D44"})
 		assertMembers(t, f.listed(t, sub), map[string]any{"color": nil, "display_color": "#3A7D44"})
-		assertMembers(t, f.listed(t, plain), map[string]any{"color": nil, "display_color": defaultColor})
+		assertMembers(t, f.listed(t, plain), map[string]any{"color": nil, "display_color": devBlue})
+		assertMembers(t, f.listed(t, plainSub), map[string]any{"color": nil, "display_color": devBlue})
 	})
 
 	t.Run("Another user's categories are never listed", func(t *testing.T) {
@@ -323,6 +337,44 @@ func TestListCategories(t *testing.T) {
 		synced := all(pages).Categories
 		for _, listed := range f.categories(t) {
 			assertMembers(t, listed, row(t, synced, key(listed)))
+		}
+	})
+}
+
+// TestStartingPalette follows the requirement « The starting roots carry the colours of the
+// category palette » of openspec/changes/category-palette/specs/category-management/spec.md; its
+// scenarios on a migrated database are tests of the store (migrations_palette_test.go).
+func TestStartingPalette(t *testing.T) {
+	t.Parallel()
+	t.Run("A new user's starting roots carry their palette colour", func(t *testing.T) {
+		f := newFixture(t)
+		rows := f.categories(t)
+		if len(rows) != 24 {
+			t.Fatalf("%d categories listed, want 24", len(rows))
+		}
+		colorOf := map[any]string{}
+		roots, subs := 0, 0
+		for _, r := range rows {
+			if r["parent_id"] != nil {
+				continue
+			}
+			want, ok := startingPalette[r["name"].(string)]
+			if !ok {
+				t.Fatalf("root %v is no starting root", r["name"])
+			}
+			assertMembers(t, r, map[string]any{"color": want, "display_color": want})
+			colorOf[r["id"]] = want
+			roots++
+		}
+		for _, r := range rows {
+			if r["parent_id"] == nil {
+				continue
+			}
+			assertMembers(t, r, map[string]any{"color": nil, "display_color": colorOf[r["parent_id"]]})
+			subs++
+		}
+		if roots != 9 || subs != 15 {
+			t.Errorf("%d roots and %d subcategories, want 9 and 15", roots, subs)
 		}
 	})
 }

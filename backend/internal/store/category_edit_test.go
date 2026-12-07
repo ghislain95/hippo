@@ -200,15 +200,17 @@ func TestUpdateCategory(t *testing.T) {
 		description := *e.categoryRow(t, cuisine).Description
 		infra := e.categoryID(t, "Infra & DevOps")
 		for what, edit := range map[string]store.CategoryEdit{
-			"every current value": {Name: ptr("Cuisine"), ParentID: cleared[int64](), Description: set(description), Color: cleared[string](), Accept: true},
-			"nothing":             {},
+			"every current value": {
+				Name: ptr("Cuisine"), ParentID: cleared[int64](), Description: set(description), Color: set(startingColor(t, "Cuisine")), Accept: true,
+			},
+			"nothing": {},
 		} {
 			t.Run(what, func(t *testing.T) {
 				e.wantUnwritten(t, nil, func() error { _, err := e.updateCategory(t, cuisine, edit); return err })
 			})
 		}
 		e.wantUnwritten(t, nil, func() error {
-			_, err := e.updateCategory(t, cloud, store.CategoryEdit{ParentID: set(infra), Description: cleared[string]()})
+			_, err := e.updateCategory(t, cloud, store.CategoryEdit{ParentID: set(infra), Description: cleared[string](), Color: cleared[string]()})
 			return err
 		})
 	})
