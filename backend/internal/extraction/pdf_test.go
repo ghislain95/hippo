@@ -42,6 +42,7 @@ func assertFull(t *testing.T, out extraction.Outcome) {
 }
 
 func TestReadPDF(t *testing.T) {
+	t.Parallel()
 	t.Run("article", func(t *testing.T) {
 		doc, sentences := pdftest.Article("Tuning SQLite", 10, 1951)
 		out, content, words := readPDF(t, doc)

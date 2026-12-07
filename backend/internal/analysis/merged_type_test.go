@@ -74,6 +74,7 @@ func (e *resultsEnv) wantNotQueued(t *testing.T, id string) {
 }
 
 func TestMergedTypeAnswers(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 
 	t.Run("A line of a batch choosing a merged type is filed under the target", func(t *testing.T) {

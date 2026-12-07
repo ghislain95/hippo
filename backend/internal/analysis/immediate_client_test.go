@@ -67,6 +67,7 @@ func (e *clientEnv) wantUnavailable(t *testing.T, id string) {
 }
 
 func TestImmediateClient(t *testing.T) {
+	t.Parallel()
 	t.Run("Errors of the service change nothing", func(t *testing.T) {
 		answers := []struct {
 			status    int

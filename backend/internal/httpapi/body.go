@@ -303,6 +303,9 @@ const (
 	mergeTagPattern          = "POST /api/tags/{tag_id}/merge"
 	// analyzeItemPattern waits for a direct call to the AI service: up to a few minutes.
 	analyzeItemPattern = "POST /api/items/{item_id}/analyze"
+	// exportPattern streams an archive for as long as bytes flow (markdown-export, E4-10). It
+	// matches HEAD too (headExport).
+	exportPattern = "GET /api/export"
 )
 
 // isMultipart tells whether the generated code reads the body as multipart (same test as
@@ -315,9 +318,10 @@ func isMultipart(r *http.Request) bool {
 // Content-Length over it answers 413 at once) and gives the upload transferTimeout to be read
 // and answered, and gives GET /api/assets/{asset_id} transferTimeout to be written. net/http
 // sets the write deadline when the request headers are read, so an upload needs both. It gives
-// POST /api/items/{item_id}/analyze analysisTimeout for both deadlines. It runs
-// inside the router, where r.Pattern is the matched operation.
-func boundTransfers(logger *slog.Logger) MiddlewareFunc {
+// POST /api/items/{item_id}/analyze analysisTimeout for both deadlines, and GET /api/export the
+// deadlines of limits (startExport). It runs inside the router, where r.Pattern is the matched
+// operation.
+func boundTransfers(logger *slog.Logger, limits exportLimits) MiddlewareFunc {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			switch {
@@ -335,6 +339,8 @@ func boundTransfers(logger *slog.Logger) MiddlewareFunc {
 				// The analysis does not depend on it (context.WithoutCancel), but its answer is
 				// then written to a client the server already gave up on.
 				extendDeadlines(w, r, logger, analysisTimeout, true)
+			case r.Pattern == exportPattern && r.Method == http.MethodGet:
+				r = startExport(w, r, logger, limits)
 			}
 			next.ServeHTTP(w, r)
 		})

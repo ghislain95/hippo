@@ -15,8 +15,8 @@ import (
 
 // The isolation of the users (RG-90) across the three read routes of read-api (design D7, D12,
 // D13, D16), GET /api/items, GET /api/items/{item_id} and GET /api/sync, across GET /api/review
-// (morning-review) and GET /api/categories (manage-categories). The sweep over every route of the
-// API stays E4-12.
+// (morning-review), GET /api/categories (manage-categories) and GET /api/export (markdown-export).
+// The sweep over every route of the API stays E4-12.
 
 // reader is a user of the isolation tests and what they own.
 type reader struct {
@@ -135,6 +135,7 @@ func answered(t *testing.T, raw []byte) string {
 }
 
 func TestReadRoutesIsolateUsers(t *testing.T) {
+	t.Parallel()
 	f := newFixture(t)
 	ctx := context.Background()
 	ownerStart := *f.syncPages(t, testToken, "limit=100")[0].SyncToken
@@ -215,7 +216,50 @@ func TestReadRoutesIsolateUsers(t *testing.T) {
 	}
 }
 
+// TestExportIsolatesUsers extends the isolation to GET /api/export (markdown-export): each user's
+// archive holds nothing of the other, names, contents and images alike.
+func TestExportIsolatesUsers(t *testing.T) {
+	t.Parallel()
+	t.Run("The export holds only the user's data", func(t *testing.T) {
+		t.Run("Another user's data is not in the archive", func(t *testing.T) {
+			f := newExportFixture(t)
+			owner := f.readerOf(t, testToken, f.userID, "Pomme")
+			other := f.readerOf(t, otherToken, f.otherID, "Poire")
+			images := map[*reader]seeded{
+				owner: f.seed(t, owner.userID, seed{kind: "image", title: "Image Pomme", image: pngImage("octets Pomme")}),
+				other: f.seed(t, other.userID, seed{kind: "image", title: "Image Poire", image: pngImage("octets Poire")}),
+			}
+			for _, c := range []struct{ viewer, other *reader }{{owner, other}, {other, owner}} {
+				t.Run("as "+c.viewer.marker, func(t *testing.T) {
+					_, a := f.exportOf(t, c.viewer.token)
+					foreign := []string{
+						c.other.marker, c.other.tagName, c.other.public, c.other.private, c.other.deleted, c.other.tagged,
+						images[c.other].id, images[c.other].assetID,
+					}
+					for _, value := range append(foreign, c.other.titles...) {
+						if found := a.holding(t, value); len(found) != 0 {
+							t.Errorf("entries %v hold %q of the other user", found, value)
+						}
+					}
+					for _, id := range []string{c.viewer.public, c.viewer.private, c.viewer.tagged, images[c.viewer].id} {
+						if !a.hasItem(t, id) {
+							t.Errorf("the archive misses the user's own item %s", id)
+						}
+					}
+					if _, ok := a.files[exportRoot+"images/"+images[c.viewer].assetID+".png"]; !ok {
+						t.Errorf("the archive misses the user's own image: %v", a.names())
+					}
+					if len(a.markdown()) != 4 {
+						t.Errorf("Markdown files %v, want the user's four live items", a.markdown())
+					}
+				})
+			}
+		})
+	})
+}
+
 func TestReadRoutesLogNothing(t *testing.T) {
+	t.Parallel()
 	f, elsewhere := newFixture(t), newFixture(t)
 	ownerStart := *f.syncPages(t, testToken, "limit=100")[0].SyncToken
 	owner := f.readerOf(t, testToken, f.userID, "Pomme")
@@ -275,6 +319,7 @@ func (f fixture) stateOf(t *testing.T, r *reader) map[string]int64 {
 }
 
 func TestWriteRoutesIsolateUsers(t *testing.T) {
+	t.Parallel()
 	f := newFixture(t)
 	owner := f.readerOf(t, testToken, f.userID, "Pomme")
 	other := f.readerOf(t, otherToken, f.otherID, "Poire")
@@ -328,6 +373,7 @@ func TestWriteRoutesIsolateUsers(t *testing.T) {
 // category, and on an own one with the other's as parent or target: nothing of either changes, and
 // no answer holds anything of the other.
 func TestCategoryWritesIsolateUsers(t *testing.T) {
+	t.Parallel()
 	f := newFixture(t)
 	owner := f.readerOf(t, testToken, f.userID, "Pomme")
 	other := f.readerOf(t, otherToken, f.otherID, "Poire")
@@ -383,6 +429,7 @@ func TestCategoryWritesIsolateUsers(t *testing.T) {
 // shared (ADR-0022), but its merge writes each user's items under their own user_id, and answers
 // the caller's counts only.
 func TestTypeAndTagWritesIsolateUsers(t *testing.T) {
+	t.Parallel()
 	f := newFixture(t)
 	owner := f.readerOf(t, testToken, f.userID, "Pomme")
 	other := f.readerOf(t, otherToken, f.otherID, "Poire")
@@ -448,6 +495,7 @@ func TestTypeAndTagWritesIsolateUsers(t *testing.T) {
 }
 
 func TestWriteRoutesLogNothing(t *testing.T) {
+	t.Parallel()
 	f := newFixture(t)
 	owner := f.readerOf(t, testToken, f.userID, "Pomme")
 	other := f.readerOf(t, otherToken, f.otherID, "Poire")

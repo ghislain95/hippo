@@ -71,6 +71,7 @@ func (e *env) categoryID(t *testing.T, userID, name string) int64 {
 }
 
 func TestReferentiel(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 
 	t.Run("The types are listed for the AI", func(t *testing.T) {
@@ -249,6 +250,7 @@ func (e *env) carry(t *testing.T, userID, name string, n int, tags map[string]in
 }
 
 func TestReferentielTags(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 
 	t.Run("The tags block is empty", func(t *testing.T) {
@@ -279,12 +281,11 @@ func TestReferentielTags(t *testing.T) {
 		e := newEnv(t)
 		userID := e.user(t, "owner")
 		carriers := []string{e.note(t, userID, "Premier"), e.note(t, userID, "Second")}
-		for i := range 300 {
-			tag := storetest.AddTag(t, e.path, userID, fmt.Sprintf("tag-%03d", i))
-			for _, item := range carriers {
-				storetest.AttachTag(t, e.path, userID, item, tag)
-			}
+		tags := make([]string, 300)
+		for i := range tags {
+			tags[i] = fmt.Sprintf("tag-%03d", i)
 		}
+		storetest.AddTagsCarriedBy(t, e.path, userID, tags, carriers...)
 		storetest.AttachTag(t, e.path, userID, carriers[0], storetest.AddTag(t, e.path, userID, "zzz-rare"))
 		got := refBlock(t, e.referentielOf(t, userID), "tags")
 		if len(got) != 1 {
@@ -350,6 +351,7 @@ func TestReferentielTags(t *testing.T) {
 }
 
 func TestReferentielFormat(t *testing.T) {
+	t.Parallel()
 	types := []store.ContentType{
 		{ID: 1, Key: "tech_article", Name: "Article technique", Status: "active"},
 		{ID: 8, Key: "podcast", Name: "Podcast\naudio", Status: "proposed"},

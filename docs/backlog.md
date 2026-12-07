@@ -347,6 +347,8 @@ ADR-0018, ADR-0035
 
 ### E4-10 — Export Markdown · S
 
+✅ Terminé le 7 décembre 2026 par le change `markdown-export` ([archive](../openspec/changes/archive/2026-12-07-markdown-export/proposal.md)), contrat 0.8.0. RG-91 et RG-92 précisées avec Ghislain : tous les éléments, privés compris ; l'élément sans fiche ; le dossier « À trier » ; les images HEIC en lien ; l'appli prévient que l'archive contient les éléments privés et dit où elle est enregistrée. L'archive est écrite en flux et la connexion est coupée sur une erreur après le premier octet. QA groupée : ouvrir une vraie archive dans Fichiers et dans Obsidian.
+
 RG-91 · ADR-0007
 - `GET /api/export` renvoie une archive zip : un fichier `.md` par élément dans un dossier par catégorie, avec front matter, fiche, annotations, et les images.
 - Le générateur couvre les 8 templates ; tests sur une fiche d'exemple par type.
@@ -405,7 +407,7 @@ RG-95, RG-96, RG-97, RG-100, RG-101
 - Bibliothèque : éléments en cartes, recherche et filtres combinables.
 - Dépendance `expo-symbols`, acceptée par Ghislain le 3 décembre 2026, avec `expo-font`, qu'elle exige comme dépendance déclarée (accord du 4 décembre 2026 ; déjà installée par `expo`).
 - Repère du prototype E1 pour les maquettes : effet verre apprécié, arrondi des cartes d'environ 16 points plutôt que 24.
-- Couleur d'accent par catégorie (venue d'E5-01 le 13 novembre 2026). Le choix de la palette des catégories reste un [point ouvert](spec-v1.md#points-ouverts) ; son application est un change du backend, proposé après l'API d'écriture (décidé par Ghislain le 2 décembre 2026). Contrainte de la copie locale : ce change réécrit chaque catégorie dont la couleur affichée change (sa séquence avance), sinon l'appli garde l'ancienne couleur.
+- Couleur d'accent par catégorie (venue d'E5-01 le 13 novembre 2026). Palette choisie par Ghislain le 7 décembre 2026 (option A) : appliquée dans l'appli par le change `app-category-palette` ([archive](../openspec/changes/archive/2026-12-07-app-category-palette/proposal.md) : neuf pastilles, paires clair → sombre), vérifié sur le simulateur (iPhone 18 Pro) — **QA iPhone différée** à la QA groupée : noms des neuf pastilles, rendu des points en sombre, couleur hors palette éclaircie ; reste le change du backend `category-palette` (couleurs des racines de départ, couleur par défaut), proposé après l'API d'écriture (décidé par Ghislain le 2 décembre 2026). Contrainte de la copie locale : ce change réécrit chaque catégorie dont la couleur affichée change (sa séquence avance), sinon l'appli garde l'ancienne couleur.
 - Lit la [copie locale](spec-v1.md#hors-ligne) (change `offline-cache`) ; tirer pour rafraîchir demande une synchronisation.
 - « Reprendre la lecture » lit la date de dernière lecture ajoutée au contrat par E4-04 (décidé par Ghislain le 2 décembre 2026) ; jamais `updated_at`, qui bouge aussi sur une épingle, une annotation, une correction ou une réanalyse.
 
@@ -419,6 +421,7 @@ RG-40 à RG-45, RG-75 à RG-78 · ADR-0011
 - Mentions visibles : contenu partiel, contenu tronqué ; un élément en échec « fiche trop longue » affiche sa raison et le bouton Relancer.
 - Actions : ouvrir l'original, épingler, annoter, modifier type, catégorie et tags, réanalyser, supprimer.
 - Tests de rendu sur une fiche d'exemple par template.
+- Hérité d'E4-10 (change `markdown-export`, 7 décembre 2026) : les libellés des sections de chaque template sont ceux du tableau « Libellés et rendu » de l'[export](spec-v1.md#export-markdown) ; ceux de `tech_article`, `tutorial` et `generic` viennent des maquettes de la fiche validées par Ghislain le 7 décembre 2026.
 - Hérité d'E5-06 (change `review`, 7 décembre 2026) : les feuilles de correction (type, catégorie, tags) serviront aussi à la revue, par « Corriger… » sur un élément de l'écran Revue (feuille « Corriger », décidé par Ghislain le 7 décembre 2026). Fait par le change `item-fiche` : une seule feuille « Corriger » (`CorrectSheet`, route `correct/[id]`), ouverte par l'identifiant de l'élément ; la revue n'a plus qu'à ouvrir `correctionHref(id)` depuis une ligne d'élément.
 - Décidé avec Ghislain le 7 décembre 2026 (change `item-fiche`) : code copiable sans coloration dans le socle, la coloration venant avec les templates suivants (le « code coloré » d'ADR-0011 n'est donc pas encore fait) ; dépendance `expo-clipboard` acceptée ; templates du socle `generic`, `tech_article`, `tutorial` ; une seule entrée « Corriger… » au lieu de Type, Catégorie et Tags ; RG-102 ajoutée et RG-76 précisée ([métier](metier.md)).
 - À montrer à la QA groupée : les textes absents des maquettes, listés dans [design.md, « Texts »](../openspec/changes/archive/2026-12-07-item-fiche/design.md#texts) et ses notes *As implemented* ; la plus grande taille de texte ; VoiceOver ; une image sans réseau ; le clavier au-dessus des feuilles Annotations et Tags ; « Reprendre à N % » dans le bandeau collé sous la barre au lieu d'un bouton flottant (maquette E3).
@@ -446,7 +449,7 @@ RG-70 à RG-73
 
 ### E5-07 — Explorer · S
 
-✅ Terminé le 7 décembre 2026 par le change `explore` ([archive](../openspec/changes/archive/2026-12-07-explore/proposal.md)), avec les gestes de gestion des catégories, des types et des tags (`features/classification/`), vérifié sur le simulateur (iPhone 18 Pro) — **QA iPhone différée** à la QA groupée. Reste ouvert : à la QA groupée, proposer à Ghislain une confirmation « Abandonner les modifications ? » quand la feuille d'une catégorie est fermée avec une saisie en cours (pas construite : la feuille se ferme et la saisie est perdue) ; le choix de couleur offre huit pastilles provisoires (constante `features/classification/palette.ts`), en attendant le change du backend qui applique la palette des catégories.
+✅ Terminé le 7 décembre 2026 par le change `explore` ([archive](../openspec/changes/archive/2026-12-07-explore/proposal.md)), avec les gestes de gestion des catégories, des types et des tags (`features/classification/`), vérifié sur le simulateur (iPhone 18 Pro) — **QA iPhone différée** à la QA groupée. Reste ouvert : à la QA groupée, proposer à Ghislain une confirmation « Abandonner les modifications ? » quand la feuille d'une catégorie est fermée avec une saisie en cours (pas construite : la feuille se ferme et la saisie est perdue) ; le choix de couleur offre les neuf pastilles de la palette des catégories depuis le change `app-category-palette` (7 décembre 2026).
 
 - Arborescence des catégories avec compteurs, liste des types, nuage de tags.
 - Change `explore`, entre `library` et la fiche (E5-04) ; l'onglet Explorer s'affiche avec son contenu (décidé avec Ghislain le 3 décembre 2026).
@@ -458,6 +461,11 @@ RG-70 à RG-73
 - Le change `library` (E5-03) pose un Réglages minimal : état du serveur, dernière synchronisation, nombre d'éléments, version, « Synchroniser maintenant » (décidé avec Ghislain le 3 décembre 2026). Cette story apporte le reste.
 - Thème, taille du texte, état du serveur, file d'attente, coût du mois et alerte de budget, échecs avec bouton Relancer, export Markdown.
 - Thème forcé clair ou sombre, en plus de l'automatique (venu d'E5-01 le 13 novembre 2026).
+- Hérité d'E4-10 (change `markdown-export`, 7 décembre 2026 ; [spec](spec-v1.md#export-markdown)) :
+  - **Avertissement avant l'export** (RG-92) : l'archive contient les éléments privés ; dire où elle sera enregistrée, iCloud compris (l'archive peut y finir).
+  - **Téléchargement natif**, dans un fichier, avec le token en `Authorization: Bearer`, jamais par le client JSON généré (openapi-fetch) : le corps peut peser des centaines de Mo et n'a pas sa place en mémoire JavaScript ; ce que ferait openapi-fetch d'un tel corps n'est pas vérifié.
+  - **Succès seulement si l'archive s'ouvre** : une erreur de transfert est un export échoué ; et comme la transmission de l'interruption par `tailscale serve` n'est pas vérifiée, l'appli vérifie que le zip enregistré s'ouvre avant d'annoncer un succès.
+  - Progression indéterminée : la taille n'est pas connue d'avance (pas de `Content-Length`). L'export peut durer plusieurs minutes ; le serveur l'interrompt après 2 min sans octet accepté par le client.
 
 ### E5-09 — Hors ligne · M
 

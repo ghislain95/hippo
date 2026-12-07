@@ -1,0 +1,444 @@
+## Purpose
+
+Describes the Markdown export of `GET /api/export`: a zip archive, built on demand and streamed, that gives the user every live item as one Markdown file in its category folder, with its front matter, capture note, fiche, annotations and images, readable in Obsidian, and never stored (RG-91, RG-92, ADR-0007).
+
+Terms used below: **the user** is the authenticated user, **another user** a second user of the same database; **the archive** is the body of a `200` answer to `GET /api/export`; **the root folder** is the folder `hippo-export-<date>/` that holds every entry of the archive; **an item's file** is its Markdown file in the archive; **AI text** is any text of a fiche. Every scenario runs on a real SQLite database with every migration applied and real image files in the assets directory; dates come from a clock the test sets; states the API cannot produce (a category gone under an item, a missing image file) are written by test fixtures. The French labels and the Markdown of each fiche field are the table « Labels and rendering » of the design.
+
+## ADDED Requirements
+
+### Requirement: The export answers a zip archive of the user's live items
+`GET /api/export` SHALL answer `200` with `Content-Type: application/zip`, `Content-Disposition: attachment; filename="hippo-export-<date>.zip"` where `<date>` is the request's date in Paris time (`YYYY-MM-DD`), `Cache-Control: no-store`, and no `Content-Length`. Every entry SHALL sit under the root folder of the same name. The archive SHALL hold one Markdown file per live item of the user, and nothing for a deleted item (RG-79, RG-91).
+
+#### Scenario: The archive holds one Markdown file per live item
+- **GIVEN** a user with a link, an image and a note, all live
+- **WHEN** the user sends `GET /api/export`
+- **THEN** the answer is `200` `application/zip` with `Cache-Control: no-store` and no `Content-Length`, and the archive opens and holds exactly three Markdown files, all under the root folder
+
+#### Scenario: The archive is named after the Paris date
+- **GIVEN** the clock at 6 December 2026, 23:30 UTC, which is 7 December at 0:30 in Paris
+- **WHEN** the user sends `GET /api/export`
+- **THEN** `Content-Disposition` is `attachment; filename="hippo-export-2026-12-07.zip"` and the root folder is `hippo-export-2026-12-07/`
+
+#### Scenario: A deleted item is not exported
+- **GIVEN** two items, one of them deleted by the user
+- **WHEN** the user sends `GET /api/export`
+- **THEN** the archive holds one Markdown file, and no text and no image of the deleted item
+
+#### Scenario: A user without items gets an empty archive
+- **GIVEN** a user who never captured anything
+- **WHEN** the user sends `GET /api/export`
+- **THEN** the answer is `200` and the archive opens and holds no Markdown file
+
+### Requirement: Each item is in the folder of its category
+An item's file SHALL be in the folder of its category under the root folder, nested as the categories are (`<root category>/<sub-category>/`), for an active or a proposed category alike. An item without a category, or whose category no longer exists, SHALL be in the folder `À trier/` (RG-50, RG-51, RG-91).
+
+#### Scenario: An item in a sub-category is in its nested folder
+- **GIVEN** an item in the sub-category « Spring » of the root category « Java »
+- **WHEN** the user exports
+- **THEN** its file is under `Java/Spring/`
+
+#### Scenario: An item in a proposed category is in its folder
+- **GIVEN** an item in the proposed root category « Jardinage »
+- **WHEN** the user exports
+- **THEN** its file is under `Jardinage/`
+
+#### Scenario: An item without a category is in À trier
+- **GIVEN** a private item that was never given a category
+- **WHEN** the user exports
+- **THEN** its file is under `À trier/`
+
+#### Scenario: An item whose category is gone is in À trier
+- **GIVEN** an item whose category row has been deleted (test fixture)
+- **WHEN** the user exports
+- **THEN** its file is under `À trier/` and the archive is complete
+
+### Requirement: The front matter holds the item's fields and nothing else
+An item's file SHALL start with a YAML front matter holding, in this order: `title`, `url` (when the item has one), `type` (content type name) and `type_key` (when it has one), `category` (the category names, root first, as written; empty in À trier), `tags` (the live tag names), `captured_at`, `analyzed_at` (when analysed), `id` and `private`. Dates SHALL be ISO 8601 UTC (RG-91).
+
+#### Scenario: An analysed link has every field
+- **GIVEN** an analysed link in « Java/Spring », content type « Article tech » (`tech_article`), tags `spring-boot` and `java`
+- **WHEN** the user exports
+- **THEN** its front matter holds exactly `title`, `url`, `type: "Article tech"`, `type_key: "tech_article"`, `category` with `"Java"` and `"Spring"`, both tags, `captured_at`, `analyzed_at`, `id` and `private: false`
+
+#### Scenario: A waiting note has no url, type nor analysis date
+- **GIVEN** a note waiting for its analysis, without category
+- **WHEN** the user exports
+- **THEN** its front matter has no `url`, no `type`, no `type_key` and no `analyzed_at`, and `category` is an empty list
+
+#### Scenario: A front matter value cannot break the YAML
+- **GIVEN** an item titled `Spring: "le" guide` followed by a line break and the line `---`
+- **WHEN** the user exports
+- **THEN** its front matter parses as YAML and `title` reads back exactly as the item's title
+
+### Requirement: An item's file follows a fixed order
+After the front matter, an item's file SHALL hold, in this order: the title as a level-1 heading, its images, its capture note under « Note de capture » (or, for an item of kind `note`, its text under « Note »), its fiche, then its annotations under « Annotations ». A part the item does not have SHALL be left out with its heading (RG-45, RG-91).
+
+#### Scenario: An analysed link reads in order
+- **GIVEN** an analysed link with a preview image, a capture note and annotations
+- **WHEN** the user exports
+- **THEN** its file holds, in order, the title heading, the image, « Note de capture » with the note, the fiche, and « Annotations » with the annotations
+
+#### Scenario: A note's text is under « Note »
+- **GIVEN** an analysed item of kind `note`
+- **WHEN** the user exports
+- **THEN** its text is under the heading « Note » and the file has no heading « Note de capture »
+
+### Requirement: The fiche is rendered by its own template
+The fiche SHALL be rendered from its stored JSON by the template it names, for each of the 8 templates, with the labels of the design, whatever the item's current content type (RG-43, RG-60, RG-72, ADR-0007, ADR-0011).
+
+#### Scenario: The tech_article example is rendered
+- **GIVEN** an analysed item whose fiche is the `tech_article` example of the fiche schemas
+- **WHEN** the user exports
+- **THEN** the fiche part of its file is exactly the expected Markdown of that example
+
+#### Scenario: The tutorial example is rendered
+- **GIVEN** an analysed item whose fiche is the `tutorial` example of the fiche schemas
+- **WHEN** the user exports
+- **THEN** the fiche part of its file is exactly the expected Markdown of that example
+
+#### Scenario: The tip example is rendered
+- **GIVEN** an analysed item whose fiche is the `tip` example of the fiche schemas
+- **WHEN** the user exports
+- **THEN** the fiche part of its file is exactly the expected Markdown of that example
+
+#### Scenario: The recipe example is rendered
+- **GIVEN** an analysed item whose fiche is the `recipe` example of the fiche schemas
+- **WHEN** the user exports
+- **THEN** the fiche part of its file is exactly the expected Markdown of that example, ingredients as a checklist
+
+#### Scenario: The place example is rendered
+- **GIVEN** an analysed item whose fiche is the `place` example of the fiche schemas
+- **WHEN** the user exports
+- **THEN** the fiche part of its file is exactly the expected Markdown of that example, with a link « Ouvrir dans Plans »
+
+#### Scenario: The resource example is rendered
+- **GIVEN** an analysed item whose fiche is the `resource` example of the fiche schemas
+- **WHEN** the user exports
+- **THEN** the fiche part of its file is exactly the expected Markdown of that example
+
+#### Scenario: The note example is rendered
+- **GIVEN** an analysed item whose fiche is the `note` example of the fiche schemas
+- **WHEN** the user exports
+- **THEN** the fiche part of its file is exactly the expected Markdown of that example
+
+#### Scenario: The generic example is rendered
+- **GIVEN** an analysed item whose fiche is the `generic` example of the fiche schemas
+- **WHEN** the user exports
+- **THEN** the fiche part of its file is exactly the expected Markdown of that example
+
+#### Scenario: A fiche keeps its template after a change of type
+- **GIVEN** an item analysed as a `recipe`, whose content type the user then changed to `tip`
+- **WHEN** the user exports
+- **THEN** its fiche is rendered by the `recipe` template, and its front matter says `type_key: "tip"`
+
+### Requirement: Empty fiche fields are left out
+A fiche field that is null or an empty list SHALL be left out of the item's file, with its label (RG-42).
+
+#### Scenario: A tutorial without expected result nor troubleshooting
+- **GIVEN** a `tutorial` fiche whose `expected_result` is null and `troubleshooting` is empty
+- **WHEN** the user exports
+- **THEN** its file has neither the heading « Résultat attendu » nor « Dépannage »
+
+### Requirement: An item without fiche is exported without body
+An item without fiche (waiting, failed, or private before any analysis) SHALL be exported with its front matter, title, images, capture note or text, and annotations, and without fiche part (RG-13, RG-35, RG-91).
+
+#### Scenario: A link waiting for its analysis has no fiche part
+- **GIVEN** a link at `extracted` with a capture note
+- **WHEN** the user exports
+- **THEN** its file holds its front matter, title and « Note de capture », and no other heading
+
+#### Scenario: A failed item keeps its annotations
+- **GIVEN** an item at `failed`, never analysed, with annotations
+- **WHEN** the user exports
+- **THEN** its file holds its front matter, title and « Annotations », and no other heading
+
+### Requirement: Private items are exported
+Private items SHALL be exported like the others, with `private: true` in their front matter, fiche included when they have one (RG-11, RG-14, RG-92).
+
+#### Scenario: A private item analysed before it was made private keeps its fiche
+- **GIVEN** an item analysed, then made private by the user
+- **WHEN** the user exports
+- **THEN** its file holds its fiche and `private: true`
+
+#### Scenario: A private image never analysed is exported with its image
+- **GIVEN** a private image captured with a capture note, never analysed
+- **WHEN** the user exports
+- **THEN** its file is under `À trier/`, embeds its image and holds its capture note and `private: true`
+
+### Requirement: The extracted text is never exported
+The archive SHALL hold no part of an item's extracted content (RG-91).
+
+#### Scenario: No extracted text in the archive
+- **GIVEN** analysed and waiting links whose extracted content holds a marker string found nowhere else
+- **WHEN** the user exports
+- **THEN** no entry of the archive contains the marker
+
+### Requirement: Images are exported unchanged and embedded by a relative path
+Each image of a live item SHALL be in the archive under `images/<image id>.<ext>` of the root folder (`jpg`, `png`, `webp`, `heic` from its type), byte for byte. A JPEG, PNG or WebP image SHALL be embedded in the item's file by a Markdown image whose path is relative to that file (RG-91).
+
+#### Scenario: An image in a sub-category is embedded from two levels down
+- **GIVEN** an image item in « Java/Spring » with a JPEG image
+- **WHEN** the user exports
+- **THEN** its file embeds `../../images/<image id>.jpg`, and that entry holds the same bytes as the image file on the server
+
+#### Scenario: An image in À trier is embedded from one level down
+- **GIVEN** a private image item without category, with a PNG image
+- **WHEN** the user exports
+- **THEN** its file embeds `../images/<image id>.png`
+
+### Requirement: HEIC images are linked, not embedded
+A HEIC image SHALL be in the archive as its original file, unconverted, and the item's file SHALL link to it, labelled « Image (HEIC) », instead of embedding it (RG-91).
+
+#### Scenario: A HEIC image is linked
+- **GIVEN** an image item whose image is HEIC
+- **WHEN** the user exports
+- **THEN** `images/<image id>.heic` holds the original bytes, and the item's file holds the link `[Image (HEIC)](../images/<image id>.heic)` and no image embed
+
+### Requirement: Folder and file names hold no forbidden character
+Every folder and file name SHALL be in Unicode NFC, and each control character and each of `/ \ : * ? " < > | # ^ [ ]` SHALL be replaced by `-`, runs of white space collapsed to one space (RG-91).
+
+#### Scenario: Separators and Obsidian characters are replaced
+- **GIVEN** an item titled `C# 12 : quoi de neuf ?` in the root category `CI/CD`
+- **WHEN** the user exports
+- **THEN** its file is `CI-CD/C- 12 - quoi de neuf -.md`
+
+### Requirement: No name is hidden or leaves its folder
+A name SHALL never start with a dot nor end with a dot or a space, and SHALL never be `.` or `..`. A name that is empty after cleaning SHALL be « Sans titre » for an item and « Sans nom » for a category (RG-91).
+
+#### Scenario: A category starting with a dot is visible
+- **GIVEN** an item in the root category `.NET`
+- **WHEN** the user exports
+- **THEN** its file is under `NET/`
+
+#### Scenario: A title of dots does not climb the tree
+- **GIVEN** an item titled `..` and another titled `...` in the same category
+- **WHEN** the user exports
+- **THEN** both files are inside that category's folder, one named `Sans titre.md` and the other `Sans titre (<suffix>).md`, and no entry name holds a `..` component
+
+### Requirement: Two names never collide on the iPhone
+Two entries of the same folder SHALL never have names that differ only by case or Unicode normalisation. On a collision, the earliest captured item, or the category of smallest id, SHALL keep the name, and each later one SHALL get the suffix ` (<last 6 characters of its id>)` for an item, ` (<id>)` for a category (RG-91).
+
+#### Scenario: Titles that differ by case get a suffix
+- **GIVEN** two items of the same category titled `Go` and `GO`, `Go` captured first
+- **WHEN** the user exports
+- **THEN** the files are `Go.md` and `GO (<last 6 characters of its id>).md`
+
+#### Scenario: Titles that differ by normalisation get a suffix
+- **GIVEN** two items of the same category titled `Café` in NFC and in NFD
+- **WHEN** the user exports
+- **THEN** two distinct files exist, both names in NFC, the second with its suffix
+
+#### Scenario: Categories that clean to the same name get a suffix
+- **GIVEN** the root categories `CI/CD` (created first) and `CI-CD`
+- **WHEN** the user exports
+- **THEN** their folders are `CI-CD/` and `CI-CD (<id of the second>)/`
+
+### Requirement: Category names never merge with the reserved folders
+At the root folder, the names `images` and `À trier` SHALL be reserved: a root category whose name collides with one of them SHALL get the suffix ` (<id>)` (RG-91).
+
+#### Scenario: A category named Images keeps its own folder
+- **GIVEN** a root category `Images` holding an item, and an image item elsewhere
+- **WHEN** the user exports
+- **THEN** the item of `Images` is under `Images (<id>)/`, and `images/` holds image files only
+
+### Requirement: Names are cut to fit the file system
+A folder or file name SHALL be cut, on a character boundary, so that it holds at most 120 bytes before its suffix and its `.md` extension (RG-91).
+
+#### Scenario: A very long title is cut
+- **GIVEN** an item whose title is 200 times `é`
+- **WHEN** the user exports
+- **THEN** its file name is 60 times `é` followed by `.md`
+
+### Requirement: AI text cannot break the Markdown
+AI text SHALL be written so that it renders as text: a line start cannot open a heading, list, quote, table, rule or code block; HTML, links, wiki links, tags, math, comments and highlights SHALL be escaped; bold (`**…**`) and inline code SHALL be kept; a line break SHALL stay inside its list item (RG-40, RG-91).
+
+#### Scenario: A heading-like line stays text
+- **GIVEN** a `generic` fiche whose summary holds a line `# Titre` and a line `---`
+- **WHEN** the user exports
+- **THEN** those lines read `\# Titre` and `\---`
+
+#### Scenario: HTML and Obsidian syntax are inert
+- **GIVEN** a fiche text holding `<script>x</script>`, `[[Page]]`, `voir #astuce`, `de $5 à $10`, `%%caché%%` and `==surligné==`
+- **WHEN** the user exports
+- **THEN** the file holds `&lt;script>x&lt;/script>`, `\[\[Page\]\]`, `voir \#astuce`, `de \$5 à \$10`, `\%\%caché\%\%` and `\=\=surligné\=\=`
+
+#### Scenario: Bold and inline code are kept
+- **GIVEN** a fiche text holding `**important**` and `` `go test -run X*` ``
+- **WHEN** the user exports
+- **THEN** both are written unchanged
+
+#### Scenario: A multi-line list entry stays in its item
+- **GIVEN** a `tip` fiche whose first warning holds a line break followed by `- autre`
+- **WHEN** the user exports
+- **THEN** the continuation line is indented under the first list item and does not start a new item
+
+### Requirement: Code blocks are kept exactly
+Each code block of a fiche SHALL be written unchanged in a fence longer than any run of backticks it holds (three at least), with its language reduced to letters, digits and `_ + # . -` (RG-41).
+
+#### Scenario: Code holding a fence keeps its content
+- **GIVEN** a `tutorial` step whose code holds a line of three backticks
+- **WHEN** the user exports
+- **THEN** the block is fenced with four backticks and its content is the code, byte for byte
+
+#### Scenario: A language with spaces is reduced
+- **GIVEN** a code block whose language is `` shell `zsh` ``
+- **WHEN** the user exports
+- **THEN** its fence's language is `shellzsh`
+
+### Requirement: Links of a fiche are safe links
+A link of a fiche SHALL be written as a Markdown link only when its URL starts with `http://` or `https://`, its label escaped as AI text; the place's search text SHALL be the link « Ouvrir dans Plans » to `https://maps.apple.com/?q=<search text, percent-encoded>` (RG-91).
+
+#### Scenario: A place opens in Plans
+- **GIVEN** a `place` fiche whose `maps_query` is `Café (Lyon) & co`
+- **WHEN** the user exports
+- **THEN** its file holds `[Ouvrir dans Plans](https://maps.apple.com/?q=Caf%C3%A9+%28Lyon%29+%26+co)`
+
+#### Scenario: A link label cannot close the link
+- **GIVEN** a `tech_article` link labelled `JEP [draft]` to `https://openjdk.org/jeps/1 (x)`
+- **WHEN** the user exports
+- **THEN** its file holds `[JEP \[draft\]](https://openjdk.org/jeps/1%20%28x%29)`
+
+### Requirement: The user's own text is kept as written
+A capture note, a note's text and annotations SHALL be written as the user wrote them, except that a code fence they leave open SHALL be closed at their end (RG-78, RG-91).
+
+#### Scenario: Annotations in Markdown are kept
+- **GIVEN** annotations holding a line `- à tester` and a line `# idée`
+- **WHEN** the user exports
+- **THEN** both lines are written unchanged under « Annotations »
+
+#### Scenario: An open fence in a note does not swallow the file
+- **GIVEN** a capture note ending inside an opened code fence, and annotations
+- **WHEN** the user exports
+- **THEN** a closing fence follows the note, and « Annotations » is a heading of the file
+
+### Requirement: The archive is never stored
+Building the archive SHALL write no file on the server (RG-91).
+
+#### Scenario: Nothing is written to the data directory
+- **GIVEN** a user with items and images
+- **WHEN** the user exports
+- **THEN** the data directory, its temporary folder and the assets directory hold the same files as before
+
+### Requirement: A failure before the archive starts answers 500
+A failure before the first byte of the archive SHALL answer `500` with an `about:blank` problem (ADR-0017).
+
+#### Scenario: An unreadable database answers 500
+- **GIVEN** a database that can no longer be read
+- **WHEN** the user exports
+- **THEN** the answer is `500` `application/problem+json` with `type` `about:blank`
+
+### Requirement: A failure during the transfer aborts it
+A failure after the archive has started SHALL abort the connection, so that the client receives a transfer error and never a complete-looking archive (RG-91).
+
+#### Scenario: An unreadable image aborts the transfer
+- **GIVEN** a user with several items, one of them a live image whose file can no longer be read (a folder in its place, test fixture)
+- **WHEN** the user exports
+- **THEN** the status is `200`, reading the body ends with a transfer error, and the bytes received do not open as a zip archive
+
+### Requirement: A transfer lasts as long as bytes flow
+A transfer SHALL go on as long as the client keeps reading, beyond the server's usual timeouts, up to 2 hours. It SHALL be aborted after 2 minutes without any byte accepted by the client, or at 2 hours (RG-91).
+
+#### Scenario: A slow client gets the whole archive
+- **GIVEN** a server whose usual timeouts are shorter than the transfer (test durations), and a client that reads slowly but steadily
+- **WHEN** the user exports
+- **THEN** the client receives a complete archive that opens
+
+#### Scenario: A stalled client is aborted
+- **GIVEN** an archive larger than the network buffers, and a client that stops reading after the first bytes
+- **WHEN** the idle time passes (test duration)
+- **THEN** the server aborts the transfer and logs it with the reason `write_timeout`
+
+#### Scenario: A transfer longer than the maximum is aborted
+- **GIVEN** a maximum duration shorter than the transfer (test durations), and a client that reads slowly but steadily
+- **WHEN** the maximum duration passes
+- **THEN** the server aborts the transfer and logs it with the reason `max_duration`
+
+### Requirement: A client that goes away stops the export
+When the client closes the connection, the export SHALL stop reading the database and the image files and log the reason `client_gone` (RG-91).
+
+#### Scenario: A client that goes away stops the export
+- **GIVEN** an archive larger than the network buffers
+- **WHEN** the client closes the connection after the first bytes
+- **THEN** the server stops the export, logs it with the reason `client_gone`, and reads no further image
+
+### Requirement: An item deleted during the export is left out
+An item deleted after the export started SHALL be left out of the archive entirely when it was deleted before its page was read, or when one of its image files is gone when its file is written and the item is no longer live. An item without image deleted after its page was read SHALL be exported as its page read it: each page is a copy at one point in time (RG-79).
+
+#### Scenario: An item deleted before its page is read is left out
+- **GIVEN** an export paused after its first page (test hook), and an item of a later page deleted by the user
+- **WHEN** the export resumes
+- **THEN** the archive opens and holds neither that item's file nor its images
+
+#### Scenario: An image item deleted after its page is read is left out
+- **GIVEN** an export paused right after reading the page of an image item (test hook), and that item then deleted by the user
+- **WHEN** the export resumes
+- **THEN** the archive opens and holds neither that item's file nor its image
+
+#### Scenario: A link deleted after its page is read is exported as read
+- **GIVEN** an export paused right after reading the page of a link (test hook), and that link then deleted by the user
+- **WHEN** the export resumes
+- **THEN** the archive opens and holds the link's file as its page read it
+
+### Requirement: A live item's missing image does not stop the export
+When the file of a live item's image is missing, the item SHALL be exported without that image, its file holding « Image introuvable sur le serveur. » where the image would be, and the server SHALL log a warning naming the item and image ids (RG-79, RG-91).
+
+#### Scenario: A live item with a missing image file is exported with a notice
+- **GIVEN** a live image item whose image file was removed from the disk (test fixture)
+- **WHEN** the user exports
+- **THEN** the archive opens, the item's file holds « Image introuvable sur le serveur. », the archive holds no entry for that image, and a warning names the item and image ids
+
+### Requirement: HEAD builds nothing
+`HEAD /api/export` SHALL answer `200` with the headers of the export and no body, without reading the user's items (RG-91).
+
+#### Scenario: HEAD answers the headers only
+- **GIVEN** a user with items, one of them an image whose file can no longer be read
+- **WHEN** the user sends `HEAD /api/export`
+- **THEN** the answer is `200` with `Content-Type: application/zip`, `Content-Disposition` and `Cache-Control: no-store`, no body, and no export is logged
+
+### Requirement: Two exports may run at once
+Two exports of the same user SHALL be able to run at the same time, each answering a complete archive (RG-91).
+
+#### Scenario: Two simultaneous exports both complete
+- **GIVEN** a user with items and images
+- **WHEN** two exports are read at the same time
+- **THEN** both archives open and hold the same entries
+
+### Requirement: The export holds only the user's data
+The archive SHALL hold only the items, categories, tags and images of the user (RG-90).
+
+#### Scenario: Another user's data is not in the archive
+- **GIVEN** another user with items, categories, tags and images whose names and contents hold a marker
+- **WHEN** the user exports
+- **THEN** no entry name nor entry content of the archive contains the marker, and no image of the other user is in it
+
+### Requirement: The export sends nothing to the AI
+Exporting SHALL send nothing to the AI, for private and non-private items alike (RG-12).
+
+#### Scenario: An export calls no AI
+- **GIVEN** a user with private and non-private items at every status, and a recording AI double
+- **WHEN** the user exports
+- **THEN** the AI double has received no request
+
+### Requirement: The export logs no item content
+The export SHALL log one line when it ends, finished or aborted, with counts, durations and its reason, and no title, URL, note, annotation, fiche text, category, type or tag name, nor any entry name (RG-90, ADR-0027).
+
+#### Scenario: A finished export logs no content
+- **GIVEN** items whose title, URL, notes, annotations, fiche, category, type and tags hold a marker
+- **WHEN** the user exports
+- **THEN** the logs hold a line `export finished` with the counts, and no line contains the marker
+
+#### Scenario: An aborted export logs no content
+- **GIVEN** the same items, one of them a live image whose file can no longer be read
+- **WHEN** the user exports
+- **THEN** the logs hold a line `export aborted` with the reason `failed`, and no line contains the marker
+
+### Requirement: The export requires the bearer token
+`GET /api/export` SHALL answer `401` without a valid bearer token, and build nothing (RG-90, ADR-0016).
+
+#### Scenario: An export without token is refused
+- **WHEN** a client sends `GET /api/export` without a token
+- **THEN** the answer is `401` `application/problem+json`
+
+#### Scenario: An export with a wrong token is refused
+- **WHEN** a client sends `GET /api/export` with a wrong token
+- **THEN** the answer is `401` `application/problem+json`

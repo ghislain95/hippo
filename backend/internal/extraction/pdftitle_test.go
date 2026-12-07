@@ -10,6 +10,7 @@ import (
 )
 
 func TestPDFTitle(t *testing.T) {
+	t.Parallel()
 	const provisional = "example.com"
 	const named = "https://example.com/docs/rapport-annuel-2025.pdf"
 	cases := []struct {

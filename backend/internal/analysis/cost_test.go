@@ -14,6 +14,7 @@ var haiku = analysis.Prices{InputPerMTok: 1, OutputPerMTok: 5}
 func sameCost(a, b float64) bool { return math.Abs(a-b) < 1e-8 }
 
 func TestBatchCost(t *testing.T) {
+	t.Parallel()
 	t.Run("The cost follows the batch price", func(t *testing.T) {
 		got := analysis.BatchCost(analysis.Usage{Input: 10000, Output: 2000, CacheWrite5m: 4000, CacheRead: 36000}, haiku)
 		if !sameCost(got, 0.0143) {
@@ -35,6 +36,7 @@ func TestBatchCost(t *testing.T) {
 }
 
 func TestCallCost(t *testing.T) {
+	t.Parallel()
 	t.Run("The cost follows the standard price", func(t *testing.T) {
 		got := analysis.CallCost(analysis.Usage{Input: 10000, Output: 2000, CacheWrite5m: 4000, CacheRead: 36000}, haiku)
 		if !sameCost(got, 0.0286) {

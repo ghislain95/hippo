@@ -60,6 +60,7 @@ var implementedOperations = map[string]bool{
 	"updateTag":         true,
 	"mergeTag":          true,
 	"getStats":          true, // stats (E4-11)
+	"exportArchive":     true, // markdown-export (E4-10)
 }
 
 type contractOperation struct {
@@ -73,6 +74,7 @@ type contractOperation struct {
 // implemented" of the api-conventions spec. It reads the bundled contract, so that every
 // operation added to api/openapi.yaml is covered as soon as it is generated.
 func TestEveryOperationAnswers501(t *testing.T) {
+	t.Parallel()
 	raw, err := os.ReadFile(bundledContract)
 	if err != nil {
 		t.Fatalf("read bundled contract: %v", err)
@@ -136,7 +138,9 @@ func checkEveryOperation(t *testing.T, contractPaths map[string]map[string]json.
 			})
 		}
 	}
-	// The V1 contract declares 26 operations; each implemented one leaves the sweep.
+	// The V1 contract declares 26 operations; each implemented one leaves the sweep. Since
+	// markdown-export none is left, which the sweep accepts: an operation added to the contract
+	// enters it as soon as it is generated (markdown-export design D12).
 	if want := 26 - len(implementedOperations); count < want {
 		t.Errorf("checked %d operations, want %d at least", count, want)
 	}

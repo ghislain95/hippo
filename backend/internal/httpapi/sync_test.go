@@ -296,6 +296,7 @@ func copyDatabase(t *testing.T, from, to string) {
 }
 
 func TestSyncChanges(t *testing.T) {
+	t.Parallel()
 	t.Run("A full sync returns every live row of the user", func(t *testing.T) {
 		t.Run("A first sync returns every live row of the user", func(t *testing.T) {
 			f := newFixture(t)
@@ -927,6 +928,7 @@ func TestSyncChanges(t *testing.T) {
 // TestListRefusesSyncCursor follows « A sync cursor is refused by the list » of
 // specs/item-reading.
 func TestListRefusesSyncCursor(t *testing.T) {
+	t.Parallel()
 	t.Run("A sync cursor is refused by the list", func(t *testing.T) {
 		f := newFixture(t)
 		cursor := f.syncOK(t, testToken, "limit=1").NextCursor

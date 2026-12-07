@@ -275,6 +275,7 @@ func kubernetes(parentID int64) map[string]any {
 var event = map[string]any{"proposed": map[string]any{"key": "event", "name": "Évènement", "reason": "Un évènement daté."}}
 
 func TestResultValidation(t *testing.T) {
+	t.Parallel()
 	t.Run("A response without tool call is rejected", func(t *testing.T) {
 		e := newResultsEnv(t)
 		b, ids := e.submitted(t, 1)
@@ -464,6 +465,7 @@ func TestResultValidation(t *testing.T) {
 }
 
 func TestResultTags(t *testing.T) {
+	t.Parallel()
 	analysed := func(t *testing.T, tags ...any) (*resultsEnv, store.Item) {
 		t.Helper()
 		e := newResultsEnv(t)
@@ -522,6 +524,7 @@ func TestResultTags(t *testing.T) {
 }
 
 func TestResultApplication(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 
 	t.Run("A valid response analyses the item", func(t *testing.T) {
@@ -888,6 +891,7 @@ func ptrString(s *string) string {
 }
 
 func TestPassPrices(t *testing.T) {
+	t.Parallel()
 	t.Run("a pass refuses a price that is not above zero", func(t *testing.T) {
 		e := newResultsEnv(t)
 		for _, prices := range []analysis.Prices{{}, {InputPerMTok: 1}, {OutputPerMTok: 5}, {InputPerMTok: -1, OutputPerMTok: 5}} {

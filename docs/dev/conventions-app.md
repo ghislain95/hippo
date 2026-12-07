@@ -153,7 +153,7 @@ Comportement : [spec, « Fiche »](../spec-v1.md#fiche).
 
 - **Textes en français**, vocabulaire du [glossaire](../glossary.md) (élément, fiche, épingle, revue, À trier ; jamais « favori », « article », « dossier »).
 - Thèmes clair et sombre, qui suivent l'apparence d'iOS (clair quand iOS n'en donne aucune) ; le choix forcé arrive avec Réglages (E5-08).
-- Couleurs, tailles et espacements uniquement depuis le thème (`src/ui/theme`, `useTheme()`) ; deux exceptions : la [couleur d'une catégorie](#couleurs-de-catégorie), et les huit pastilles provisoires du choix de couleur (`features/classification/palette.ts`, seul endroit où elles sont écrites), jusqu'au change du backend qui applique la palette des catégories ([point ouvert](../spec-v1.md#points-ouverts)). `src/ui/theme/tokens.json` est la seule source des couleurs : l'appli le lit, et la configuration de la cible de l'extension en tire ses couleurs (un test jest vérifie qu'elles sont identiques).
+- Couleurs, tailles et espacements uniquement depuis le thème (`src/ui/theme`, `useTheme()`) ; deux exceptions : la [couleur d'une catégorie](#couleurs-de-catégorie), et la palette des catégories (`ui/categoryPalette.ts`, seul endroit où elle est écrite). `src/ui/theme/tokens.json` est la seule source des couleurs : l'appli le lit, et la configuration de la cible de l'extension en tire ses couleurs (un test jest vérifie qu'elles sont identiques).
 - La taille du texte suit le réglage iOS (Dynamic Type) : tout texte passe par `ThemedText` ; jamais `allowFontScaling={false}` ni `maxFontSizeMultiplier`. Un écran défile plutôt que de couper son texte (`Screen`). Deux exceptions (3 décembre 2026). Le titre d'une carte est coupé à trois lignes aux tailles standard, jamais aux tailles d'accessibilité ; son libellé d'accessibilité porte le titre entier. Le seuil des tailles d'accessibilité est dans `ui/textScale` (`useAccessibilityTextSize`) : une rangée de boutons de même largeur (`ui/Button`, `fill`) n'y passe à la ligne qu'au-delà (change `review`). Les textes des barres natives sont dessinés par iOS. Un bouton que l'appli dessine dans une barre native (`ui/HeaderButton`), qui ne grandit pas, garde une icône à taille fixe et réduit son texte pour y tenir (`adjustsFontSizeToFit`).
 - **Icônes** : `ui/Icon`, seul importateur d'`expo-symbols` (SF Symbols). `expo-symbols` exige `expo-font` comme dépendance déclarée (`expo-doctor`, contrôle des dépendances pairs) : elle est dans `package.json` sans être importée (4 décembre 2026).
 - **Dates** : `ui/dates.ts`, pur, avec un « maintenant » injecté ; formes françaises par **jour calendaire local** (« hier » est le jour d'avant, pas 24 heures). `useNow` se relit à minuit et au retour au premier plan ; l'absence de minuterie (ADR-0018) ne vaut que pour la synchronisation.
@@ -164,7 +164,21 @@ Comportement : [spec, « Fiche »](../spec-v1.md#fiche).
 
 La couleur d'une catégorie vient du serveur (RG-59) et peut être n'importe laquelle. Contrastes calculés le 3 décembre 2026 (change `library`) : elle n'est jamais sûre pour un texte.
 
-- Validée (`#RRGGBB`) par `ui/colour.ts`, sinon la couleur `accent` du thème.
+- **Palette** (choisie par Ghislain le 7 décembre 2026, change `app-category-palette`) : neuf paires clair → sombre, une par racine de départ, dans `ui/categoryPalette.ts` ; le serveur ne garde que la couleur claire, seule envoyée par les pastilles « Couleur ». Claire ≥ 4,6:1 sur `surface` clair, sombre ≈ 7:1 sur `surface` sombre.
+
+  | Racine de départ | Pastille | Clair | Sombre |
+  | --- | --- | --- | --- |
+  | Dev | Bleu | `#3F71D3` | `#7BA7F8` |
+  | IA | Violet | `#895FC9` | `#B797EF` |
+  | Infra & DevOps | Bleu canard | `#088187` | `#0DB9C0` |
+  | Actu tech | Ardoise | `#667789` | `#9AA8B8` |
+  | Maison & quotidien | Ocre | `#946F04` | `#CCA13A` |
+  | Cuisine | Orange | `#BC5805` | `#EA915D` |
+  | Plantes | Vert | `#32851B` | `#76B668` |
+  | Jeux vidéo | Orchidée | `#AD52A7` | `#D98DD2` |
+  | Voyages & sorties | Corail | `#C64955` | `#F1888D` |
+
+- **Une seule fonction** dessine une couleur de catégorie, pastilles comprises : `categoryColour` (`ui/colour.ts`). Pas `#RRGGBB` : la couleur `accent` du thème. Thème clair : la couleur telle quelle. Thème sombre : la couleur sombre de sa paire (casse ignorée) ; hors palette, la couleur mêlée de blanc par pas de 5 %, au plus petit pas qui atteint 4,5:1 sur `surface` sombre (`#3A5BC7` devient `#6B84D5`).
 - **Décorative** : une pastille avec un liseré fin ; le chemin de la catégorie est toujours écrit.
 - **Fond teinté à 12 % au plus** sur `surface` : `textMuted` et `accent` y gardent au moins 4,54:1, quelle que soit la couleur.
 - **Badges** sur `surface` avec une bordure : sur leur propre teinte à 15 %, ils passent sous 4,5:1 en clair.

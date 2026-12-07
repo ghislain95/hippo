@@ -1,5 +1,5 @@
 import { fireEvent, screen, within } from 'expo-router/testing-library';
-import { AccessibilityInfo, StyleSheet } from 'react-native';
+import * as ReactNative from 'react-native';
 
 import { aCategory, lastPage } from '@/features/offline/__fixtures__/builders';
 import { answers } from '@/features/offline/__fixtures__/fakeServer';
@@ -11,18 +11,24 @@ import tokens from '@/ui/theme/tokens.json';
 
 import { explore, items, row, sent, showExplore } from './__fixtures__/explore';
 
-afterEach(tearDown);
+const { AccessibilityInfo, StyleSheet } = ReactNative;
+
+afterEach(async () => {
+  jest.restoreAllMocks();
+  await tearDown();
+});
 
 const AI_READS = "Le nom et la description sont lus par l'IA pour ranger tes éléments.";
 const SWATCHES = [
   'Bleu',
   'Violet',
   'Bleu canard',
+  'Ardoise',
+  'Ocre',
   'Orange',
   'Vert',
-  'Ocre',
-  'Framboise',
-  'Ardoise',
+  'Orchidée',
+  'Corail',
 ];
 const ROOT_COLOUR = 'Couleur de la catégorie racine';
 
@@ -81,10 +87,10 @@ describe('A category is created in a sheet that tells the AI reads it', () => {
     expect(selected('Vert')).toBeVisible();
     await press(button('Créer'));
     expect(app.server.requests).toHaveLength(syncsBefore);
-    held.release(writeAnswers.created(aCategory(12, 'Jardin', { color: '#2F7D4A' })));
+    held.release(writeAnswers.created(aCategory(12, 'Jardin', { color: '#32851B' })));
     await settle();
 
-    expect(sent(app)).toEqual([['POST', '/api/categories', { name: 'Jardin', color: '#2F7D4A' }]]);
+    expect(sent(app)).toEqual([['POST', '/api/categories', { name: 'Jardin', color: '#32851B' }]]);
     expect(app.pathname()).toBe('/explore');
     expect(screen.queryByText(AI_READS)).toBeNull();
     expect(app.server.requests).toHaveLength(syncsBefore + 1);
@@ -146,11 +152,19 @@ describe('A category is created in a sheet that tells the AI reads it', () => {
   });
 });
 
-describe('Colours are chosen among eight swatches', () => {
-  test("Eight swatches, and the root's colour for a subcategory", async () => {
+/** The swatches offered, in order. */
+const swatchesShown = () =>
+  screen
+    .getAllByRole('button')
+    .map((choice) => choice.props.accessibilityLabel)
+    .filter((label) => SWATCHES.includes(label));
+
+describe('Colours are chosen among the swatches of the category palette', () => {
+  test("Nine swatches, and the root's colour for a subcategory", async () => {
     await showExplore({ content: { categories: [aCategory(4, 'Voyages')] } });
 
     await openNew();
+    expect(swatchesShown()).toEqual(SWATCHES);
     for (const name of SWATCHES) {
       expect(button(name)).toBeVisible();
       expect(selected(name)).toBeNull();
@@ -159,15 +173,45 @@ describe('Colours are chosen among eight swatches', () => {
     await press(button('Annuler'));
 
     await chooseAction(row('Voyages'), 'Nouvelle sous-catégorie');
+    expect(swatchesShown()).toEqual(SWATCHES);
     for (const name of SWATCHES) {
       expect(button(name)).toBeVisible();
     }
     expect(selected(ROOT_COLOUR)).toBeVisible();
   });
+
+  test('A swatch is sent as its light colour in the dark theme', async () => {
+    jest.spyOn(ReactNative, 'useColorScheme').mockReturnValue('dark');
+    const app = await showExplore({ content: {} });
+    app.writes.answer(writeAnswers.created(aCategory(12, 'Jardin', { color: '#32851B' })));
+    await openNew();
+
+    await type('Nom', 'Jardin');
+    await press(button('Vert'));
+    expect(
+      StyleSheet.flatten(within(button('Vert')).getByTestId('swatch').props.style),
+    ).toMatchObject({ backgroundColor: '#76B668' });
+    await press(button('Créer'));
+    await settle();
+
+    expect(sent(app)).toEqual([['POST', '/api/categories', { name: 'Jardin', color: '#32851B' }]]);
+  });
+
+  test('A colour stored in lower case selects its swatch', async () => {
+    await showExplore({
+      content: { categories: [aCategory(2, 'Cuisine', { color: '#bc5805' })] },
+    });
+
+    await chooseAction(row('Cuisine'), 'Modifier…');
+
+    expect(selected('Orange')).toBeVisible();
+    await press(button('Orange'));
+    expect(button('Enregistrer')).toBeDisabled();
+  });
 });
 
 describe('A category is edited in one sheet that sends only what changed', () => {
-  const cuisine = aCategory(2, 'Cuisine', { description: 'Recettes', color: '#C2571A' });
+  const cuisine = aCategory(2, 'Cuisine', { description: 'Recettes', color: '#BC5805' });
 
   async function edit(name: string) {
     await chooseAction(row(name), 'Modifier…');
@@ -221,7 +265,7 @@ describe('A category is edited in one sheet that sends only what changed', () =>
     await press(button('Enregistrer'));
     await settle();
 
-    expect(sent(app)).toEqual([['PATCH', '/api/categories/7', { color: '#2F7D4A' }]]);
+    expect(sent(app)).toEqual([['PATCH', '/api/categories/7', { color: '#32851B' }]]);
   });
 
   test('A cleared description is sent as null', async () => {
@@ -283,7 +327,10 @@ describe('A category is edited in one sheet that sends only what changed', () =>
     app.writes.answer(writeAnswers.ok(aCategory(5, 'Lille', { parent_id: 4 })));
 
     await edit('Lille');
-    expect(selected('Framboise')).toBeVisible();
+    // A colour outside the palette selects no swatch (design D5).
+    for (const name of SWATCHES) {
+      expect(selected(name)).toBeNull();
+    }
     await press(button(ROOT_COLOUR));
     await press(button('Enregistrer'));
     await settle();

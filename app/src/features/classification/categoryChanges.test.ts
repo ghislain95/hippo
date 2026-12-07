@@ -11,7 +11,6 @@ import {
   placeChoices,
   type CategoryFields,
 } from './categoryChanges';
-import { PALETTE } from './palette';
 
 const LS = String.fromCodePoint(0x2028);
 
@@ -23,6 +22,11 @@ const cuisine: CategoryFields = {
 };
 
 describe('fieldsOf', () => {
+  test('a stored colour is read in upper case, as the swatches send it', () => {
+    expect(fieldsOf(aCategory(2, 'Cuisine', { color: '#bc5805' })).color).toBe('#BC5805');
+    expect(fieldsOf(aCategory(2, 'Cuisine', { color: null })).color).toBeNull();
+  });
+
   test('the stored category, its name on one line and no description as blank', () => {
     expect(
       fieldsOf(aCategory(7, 'Infra\n\ncloud', { parent_id: 3, color: null, description: null })),
@@ -149,16 +153,5 @@ describe('placeChoices', () => {
       'Infra & DevOps',
       'Kubernetes',
     ]);
-  });
-});
-
-describe('PALETTE', () => {
-  test('eight named colours, unique, as #RRGGBB', () => {
-    expect(PALETTE).toHaveLength(8);
-    expect(new Set(PALETTE.map((swatch) => swatch.hex)).size).toBe(8);
-    expect(new Set(PALETTE.map((swatch) => swatch.name)).size).toBe(8);
-    for (const swatch of PALETTE) {
-      expect(swatch.hex).toMatch(/^#[0-9A-F]{6}$/);
-    }
   });
 });

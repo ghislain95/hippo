@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Hippo API",
-    "version": "0.7.1",
+    "version": "0.8.0",
     "summary": "Personal second brain — capture, nightly analysis, reading.",
     "description": "Contract between the Hippo backend (Go, on the home NAS) and the Expo app and its share\nextension. This file is the source of truth (ADR-0017): the Go server and the TypeScript\ntypes are generated from it (ADR-0031), through `api/openapi.bundled.gen.json`, which\n`make generate` assembles with the fiche components of `api/fiches.gen.json` (ADR-0035).\n\n## Conventions\n\n- Every route lives under `/api` and requires `Authorization: Bearer <token>`, except\n  `/healthz` (ADR-0016). A missing or wrong token answers `401` before any routing.\n- JSON in `snake_case`; dates in ISO 8601 UTC (`format: date-time`).\n- Identifiers (ADR-0035): ULIDs for items, assets and batches; integers for categories and\n  tags; content types are named by their `key`. An item references its category, content\n  type and tags by identifier, never by name.\n- Collections are paginated by cursor: query parameters `cursor` and `limit`; the response\n  carries `next_cursor`, `null` on the last page. One exception: the review (`getReview`)\n  answers everything to review in one response.\n- Nullability: a nullable value is declared on its property; in a `PATCH` body an absent\n  field changes nothing and an explicit `null` clears the value.\n- The fiche of an item is rendered by `fiche.template`, never by the item's content type:\n  the two differ after a type correction (RG-60), a type merge (RG-72) or for a proposed\n  type. `schema_version` tells which version of the fiche schema produced it (RG-64).\n- Operations and schemas are binding. The status codes and problem types listed for each\n  operation are provisional until the story that implements it, which amends them here\n  first.\n- An operation, request format or field declared here but not implemented yet answers\n  `501` with the problem type `urn:hippo:problem:not-implemented`.\n- The JSON body of an implemented operation is strict: a member this contract does not\n  declare, or data after the JSON value, answers `400` with `about:blank` before the\n  operation runs, so that a misspelt field is refused rather than silently ignored.\n- A JSON body is 1 MiB at most; a larger one answers `413` with `about:blank`. A\n  multipart body is 21 MiB at most, each of its text fields 1 MiB.\n- Every response carries `X-Content-Type-Options: nosniff`.\n\n## Problem types\n\nErrors use `application/problem+json` (RFC 9457, schema `Problem`); `detail` is in French\nand can be shown as is. Generic HTTP errors (`400` for a request that breaks this\ncontract, `401`, `404` for an unknown route or another user's resource, `415`) use\n`about:blank`. Business errors use one of these types:\n\n| Type (`urn:hippo:problem:…`) | Status | Meaning |\n| --- | --- | --- |\n| `invalid-url` | 400 | The URL of a capture is not a valid `http` or `https` URL (RG-02) |\n| `empty-note` | 400 | The text of a note is empty (RG-02), for a capture or an edit |\n| `empty-capture` | 400 | The capture holds neither a URL, a note nor an image (RG-02) |\n| `ambiguous-capture` | 400 | The capture holds a URL and a note, or a note and a capture note (RG-07) |\n| `unsupported-image` | 400 | The image is not JPEG, PNG, HEIC or WebP (RG-02) |\n| `invalid-tag` | 400 | A tag name holds another character than unaccented lower-case letters, digits and dashes once normalised, or is empty (RG-58) |\n| `too-many-tags` | 400 | More than 5 distinct tags once normalised (RG-58, RG-60) |\n| `unknown-category` | 400 | The category is unknown, deleted or another user's (RG-50, RG-90) |\n| `unknown-content-type` | 400 | The content type is unknown, deleted or merged (RG-57, RG-72) |\n| `unknown-tag` | 400 | The tag is unknown, merged or another user's (RG-74, RG-90) |\n| `image-too-large` | 413 | The image exceeds 20 MB (RG-02) |\n| `private-item` | 409 | A private item is never sent to the AI nor reanalysed (RG-12, RG-14, RG-33) |\n| `budget-exceeded` | 409 | The monthly AI budget is reached (RG-81) |\n| `not-ready` | 409 | The item is still being extracted (RG-33) |\n| `already-submitted` | 409 | The item is already in tonight's batch (RG-33) |\n| `analysis-busy` | 409 | Another analysis is running (RG-33) |\n| `analysis-unavailable` | 503 | No usable answer can come from the AI service (RG-33) |\n| `not-retryable` | 409 | Only a failed or analysed item can be queued again (RG-35) |\n| `name-taken` | 409 | Another category under the same parent, another content type, or another tag of the user has this normalised name: at a creation, a renaming or a move (RG-54, RG-72, RG-74) |\n| `category-too-deep` | 400 | Categories have two levels at most (RG-51) |\n| `category-not-empty` | 409 | Only an empty category can be deleted: no live item, private ones included, and no live subcategory, proposed ones included (RG-74) |\n| `invalid-merge-target` | 400 | A category, type or tag cannot be merged into itself or into its own subcategory (RG-74) |\n| `type-not-proposed` | 409 | Only a proposed content type can be merged into another one (RG-72) |\n| `sync-expired` | 410 | The sync token or cursor is no longer valid (older than 30 days, older than a purged tombstone, from another database or a restored backup): drop the cache and sync again without a token (ADR-0035) |\n| `not-implemented` | 501 | Declared in this contract, not implemented yet |\n"
   },
@@ -1083,13 +1083,31 @@
       "get": {
         "operationId": "exportArchive",
         "summary": "Markdown export",
-        "description": "A zip archive with one Markdown file per item, in one folder per category, with front matter, fiche, annotations and images (RG-91). Generated on demand, never stored.",
+        "description": "A zip archive of every live item of the user, private ones included, with one Markdown\nfile per item in one folder per category (`À trier/` for an item without one), each with\nits front matter, capture note, fiche, annotations and images (RG-91, RG-92). Generated\non demand, never stored.\n\nThe body is streamed as it is built, without `Content-Length`: the size is not known in\nadvance. A failure before the first byte answers `500`. A failure after it aborts the\ntransfer, so that the client never receives a truncated archive that reads as complete:\na client must treat a transfer error as a failed export. The transfer lasts as long as\nthe client keeps reading, up to 2 hours, and is aborted after 2 minutes without any byte\naccepted.\n\n`HEAD` answers the headers only and builds nothing.\n\nThe app downloads the archive natively, to a file, not through the generated JSON\nclient: a body of hundreds of MB does not belong in JavaScript memory.\n",
         "tags": [
           "sync"
         ],
         "responses": {
           "200": {
-            "description": "The archive.",
+            "description": "The archive, streamed.",
+            "headers": {
+              "Content-Disposition": {
+                "description": "`attachment`, with the file name `hippo-export-<YYYY-MM-DD>.zip`, the date of the request in Paris time.",
+                "schema": {
+                  "type": "string",
+                  "examples": [
+                    "attachment; filename=\"hippo-export-2026-12-07.zip\""
+                  ]
+                }
+              },
+              "Cache-Control": {
+                "description": "Always `no-store`.",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
             "content": {
               "application/zip": {
                 "schema": {
@@ -1101,6 +1119,10 @@
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
+          },
+          "500": {
+            "description": "`about:blank`: the export failed before its first byte; nothing was sent.",
+            "$ref": "#/components/responses/Problem"
           }
         }
       }

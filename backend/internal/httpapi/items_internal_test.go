@@ -13,6 +13,7 @@ import (
 // TestItemFromStore covers the stored values the contract cannot answer (apply-batch-results
 // design D13): no store function writes them, so they are built here.
 func TestItemFromStore(t *testing.T) {
+	t.Parallel()
 	stored := func() store.Item {
 		return store.Item{
 			ID: "01JB8Z6Q4M1X2Y3Z4A5B6C7D8E", Kind: "link", Source: "share", Title: "t", Status: "analyzed",

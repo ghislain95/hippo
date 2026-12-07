@@ -29,11 +29,12 @@ func (d *deadlineRecorder) SetWriteDeadline(deadline time.Time) error {
 }
 
 func TestBoundTransfers(t *testing.T) {
+	t.Parallel()
 	logger := slog.New(slog.NewJSONHandler(io.Discard, nil))
 	serve := func(t *testing.T, r *http.Request) *deadlineRecorder {
 		t.Helper()
 		w := &deadlineRecorder{ResponseRecorder: httptest.NewRecorder()}
-		boundTransfers(logger)(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		boundTransfers(logger, newExportLimits(0, 0))(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 			w.WriteHeader(http.StatusNoContent)
 		})).ServeHTTP(w, r)
 		return w
@@ -112,6 +113,7 @@ func TestBoundTransfers(t *testing.T) {
 // alone accepts another case and a member given twice, which also let a null through the
 // refusal of nonNullMembers.
 func TestStrictJSONBodiesMemberNames(t *testing.T) {
+	t.Parallel()
 	// A body each operation accepts, the name and value of one of its members, and bodies that
 	// set a nullable member to null, which still pass.
 	bodies := []struct {
@@ -181,6 +183,7 @@ func TestStrictJSONBodiesMemberNames(t *testing.T) {
 // fields of a strict body but not the members encoding/json flattens from an anonymous field:
 // a body with one would refuse its own members (design D4 of fix-strict-body-member-names).
 func TestStrictBodiesHaveNoAnonymousField(t *testing.T) {
+	t.Parallel()
 	for pattern, newBody := range strictBodies {
 		target := newBody()
 		typ := reflect.TypeOf(target).Elem()

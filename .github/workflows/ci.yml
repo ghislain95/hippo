@@ -119,9 +119,9 @@ jobs:
     needs: changes
     if: needs.changes.outputs.backend == 'true'
     runs-on: ubuntu-latest
-    # Lint, then the tests, whose longest package (internal/httpapi) takes about 10 minutes
-    # under -race (make test-backend allows it 20).
-    timeout-minutes: 30
+    # Lint, the tests under -race (make test-backend, the default limit of go test per
+    # package), then the build: about 11 minutes on 2026-12-07, the tests 8 of them.
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7

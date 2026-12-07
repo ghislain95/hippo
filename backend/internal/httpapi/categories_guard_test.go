@@ -41,6 +41,7 @@ func (f fixture) sendCategory(t *testing.T, token string, r categoryRequest) *ht
 }
 
 func TestCategoryGuards(t *testing.T) {
+	t.Parallel()
 	// Requirement « Only the owner manages a category ».
 	t.Run("The category operations need the token", func(t *testing.T) {
 		f := newFixture(t)

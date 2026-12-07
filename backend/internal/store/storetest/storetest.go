@@ -9,6 +9,9 @@
 // test-only exception to that rule, like the seeding of migration 00006. A few others read,
 // read-only, states no store function reads yet (tags, search text, a batch's tokens, the rowids
 // of the search index, the database epoch), each naming the story that will or why.
+// A new database is a copy of a database migrated once per test binary (fresh.go), whose epoch
+// the copy rewrites by SQL: the service never writes it again after migration 00008, a
+// test-only exception that gives each new database its own life, as a migration would.
 package storetest
 
 import (
@@ -24,7 +27,9 @@ import (
 	"github.com/ghislain95/hippo/backend/internal/store"
 )
 
-// Open returns a store on a new database in t.TempDir(), closed when the test ends.
+// Open returns a store on a new database in t.TempDir(), closed when the test ends. The new
+// database is a copy of a database migrated once per test binary, with its own epoch (see
+// writeFresh): the same file the migrations give, without replaying them for every test.
 func Open(t testing.TB) *store.Store {
 	t.Helper()
 	st, _ := OpenWithPath(t)
@@ -55,6 +60,7 @@ func OpenAt(t testing.TB, path string, now func() time.Time) *store.Store {
 func open(t testing.TB, opts ...store.Option) (*store.Store, string) {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "hippo.db")
+	writeFresh(t, path)
 	return openAt(t, path, opts...), path
 }
 
@@ -131,10 +137,22 @@ func openForWrite(t testing.TB, path string) *sql.DB {
 	return db
 }
 
+// syncedUpdate writes one synced row in tx, with seq the next value of the modification
+// sequence and date the time of the write.
+type syncedUpdate func(tx *sql.Tx, seq int64, date string) (sql.Result, error)
+
 // writeSynced runs update in one transaction with the next value of the modification sequence,
 // as a store write of a synced row does (ADR-0035), and fails the test unless it wrote exactly
 // one row.
-func writeSynced(t testing.TB, path, what string, update func(tx *sql.Tx, seq int64, date string) (sql.Result, error)) {
+func writeSynced(t testing.TB, path, what string, update syncedUpdate) {
+	t.Helper()
+	writeAllSynced(t, path, what, update)
+}
+
+// writeAllSynced runs the updates in turn, as writeSynced runs one, through one connection and
+// in one transaction: opening a connection reads the whole schema again, which costs about
+// 15 ms under -race, and the tests that write hundreds of rows paid it for each.
+func writeAllSynced(t testing.TB, path, what string, updates ...syncedUpdate) {
 	t.Helper()
 	ctx := context.Background()
 	db := openForWrite(t, path)
@@ -144,16 +162,18 @@ func writeSynced(t testing.TB, path, what string, update func(tx *sql.Tx, seq in
 		t.Fatalf("%s: %v", what, err)
 	}
 	defer func() { _ = tx.Rollback() }() // no-op after Commit
-	var seq int64
-	if err := tx.QueryRowContext(ctx, `UPDATE sync_sequence SET value = value + 1 WHERE id = 1 RETURNING value`).Scan(&seq); err != nil {
-		t.Fatalf("%s: advance sequence: %v", what, err)
-	}
-	result, err := update(tx, seq, time.Now().UTC().Format(store.TimeLayout))
-	if err != nil {
-		t.Fatalf("%s: %v", what, err)
-	}
-	if n, err := result.RowsAffected(); err != nil || n != 1 {
-		t.Fatalf("%s: %d rows written (%v), want 1", what, n, err)
+	for _, update := range updates {
+		var seq int64
+		if err := tx.QueryRowContext(ctx, `UPDATE sync_sequence SET value = value + 1 WHERE id = 1 RETURNING value`).Scan(&seq); err != nil {
+			t.Fatalf("%s: advance sequence: %v", what, err)
+		}
+		result, err := update(tx, seq, time.Now().UTC().Format(store.TimeLayout))
+		if err != nil {
+			t.Fatalf("%s: %v", what, err)
+		}
+		if n, err := result.RowsAffected(); err != nil || n != 1 {
+			t.Fatalf("%s: %d rows written (%v), want 1", what, n, err)
+		}
 	}
 	if err := tx.Commit(); err != nil {
 		t.Fatalf("%s: %v", what, err)
@@ -350,15 +370,7 @@ func SetLastError(t testing.TB, path, userID, itemID, code string) {
 func AddTag(t testing.TB, path, userID, name string) int64 {
 	t.Helper()
 	var id int64
-	writeSynced(t, path, "add tag", func(tx *sql.Tx, seq int64, date string) (sql.Result, error) {
-		result, err := tx.ExecContext(context.Background(),
-			`INSERT INTO tags (user_id, name, updated_at, change_seq) VALUES (?, ?, ?, ?)`, userID, name, date, seq)
-		if err != nil {
-			return nil, err
-		}
-		id, err = result.LastInsertId()
-		return result, err
-	})
+	writeSynced(t, path, "add tag", addTag(userID, name, &id))
 	return id
 }
 
@@ -367,14 +379,49 @@ func AddTag(t testing.TB, path, userID, name string) int64 {
 // items that carry a tag (RG-52) and a correction by hand keeps them (RG-61).
 func AttachTag(t testing.TB, path, userID, itemID string, tagID int64) {
 	t.Helper()
-	writeSynced(t, path, "attach tag", func(tx *sql.Tx, seq int64, date string) (sql.Result, error) {
+	writeSynced(t, path, "attach tag", attachTag(userID, itemID, &tagID))
+}
+
+// AddTagsCarriedBy inserts a tag of userID for each name and attaches it to each item of
+// itemIDs, as AddTag then AttachTag do, but through one connection: for the tests that need
+// hundreds of tags. It returns the ids of the tags, in the order of names.
+func AddTagsCarriedBy(t testing.TB, path, userID string, names []string, itemIDs ...string) []int64 {
+	t.Helper()
+	ids := make([]int64, len(names))
+	updates := make([]syncedUpdate, 0, len(names)*(1+len(itemIDs)))
+	for i, name := range names {
+		updates = append(updates, addTag(userID, name, &ids[i]))
+		for _, itemID := range itemIDs {
+			updates = append(updates, attachTag(userID, itemID, &ids[i]))
+		}
+	}
+	writeAllSynced(t, path, "add tags", updates...)
+	return ids
+}
+
+// addTag inserts the tag name of userID and stores its id in id.
+func addTag(userID, name string, id *int64) syncedUpdate {
+	return func(tx *sql.Tx, seq int64, date string) (sql.Result, error) {
+		result, err := tx.ExecContext(context.Background(),
+			`INSERT INTO tags (user_id, name, updated_at, change_seq) VALUES (?, ?, ?, ?)`, userID, name, date, seq)
+		if err != nil {
+			return nil, err
+		}
+		*id, err = result.LastInsertId()
+		return result, err
+	}
+}
+
+// attachTag attaches the tag *tagID, read when the update runs, to the item itemID of userID.
+func attachTag(userID, itemID string, tagID *int64) syncedUpdate {
+	return func(tx *sql.Tx, seq int64, date string) (sql.Result, error) {
 		if _, err := tx.ExecContext(context.Background(),
-			`INSERT INTO item_tags (item_id, tag_id, user_id) VALUES (?, ?, ?)`, itemID, tagID, userID); err != nil {
+			`INSERT INTO item_tags (item_id, tag_id, user_id) VALUES (?, ?, ?)`, itemID, *tagID, userID); err != nil {
 			return nil, err
 		}
 		return tx.ExecContext(context.Background(),
 			`UPDATE items SET updated_at = ?, change_seq = ? WHERE user_id = ? AND id = ?`, date, seq, userID, itemID)
-	})
+	}
 }
 
 // DeleteTag marks the tag id of userID deleted, by SQL, until E4 writes a deletion or a merge

@@ -160,6 +160,7 @@ func (e *immediateEnv) held(t *testing.T, id string) (release func(), wait func(
 }
 
 func TestImmediateRequest(t *testing.T) {
+	t.Parallel()
 	t.Run("An extracted item is analysed now", func(t *testing.T) {
 		e := newImmediateEnv(t)
 		id := e.items(t, e.userID, 1)[0]
@@ -287,6 +288,7 @@ func TestImmediateRequest(t *testing.T) {
 }
 
 func TestImmediateBudget(t *testing.T) {
+	t.Parallel()
 	budget := []struct {
 		name    string
 		now     time.Time
@@ -384,6 +386,7 @@ func TestImmediateBudget(t *testing.T) {
 }
 
 func TestImmediateOneAtATime(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 
 	t.Run("The nightly pass holds the analysis", func(t *testing.T) {
@@ -450,6 +453,7 @@ func TestImmediateOneAtATime(t *testing.T) {
 }
 
 func TestImmediatePrivacy(t *testing.T) {
+	t.Parallel()
 	t.Run("An item made private while its request is built is not sent", func(t *testing.T) {
 		e := newImmediateEnv(t)
 		id := e.items(t, e.userID, 1)[0]
@@ -540,6 +544,7 @@ func TestImmediatePrivacy(t *testing.T) {
 }
 
 func TestImmediateOutcomes(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 
 	t.Run("An invalid response counts an attempt", func(t *testing.T) {
@@ -694,6 +699,7 @@ func TestImmediateOutcomes(t *testing.T) {
 }
 
 func TestImmediateChangesDuringTheCall(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 
 	t.Run("An item made private during the call keeps its result", func(t *testing.T) {
@@ -809,6 +815,7 @@ func TestImmediateChangesDuringTheCall(t *testing.T) {
 }
 
 func TestImmediateCost(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name   string
 		answer func(e *immediateEnv, t *testing.T, u analysis.Usage) analysis.Result
@@ -848,6 +855,7 @@ func TestImmediateCost(t *testing.T) {
 }
 
 func TestRetry(t *testing.T) {
+	t.Parallel()
 	t.Run("queues a failed item again and logs it, without calling the AI service", func(t *testing.T) {
 		e := newImmediateEnv(t)
 		id := e.failedLink(t, 3)
@@ -880,6 +888,7 @@ func TestRetry(t *testing.T) {
 }
 
 func TestImmediateRefusals(t *testing.T) {
+	t.Parallel()
 	t.Run("refuses an unknown, deleted or another user's item, then by status, before the key and the lock", func(t *testing.T) {
 		e := newImmediateEnv(t)
 		other := e.user(t, "other")
@@ -938,6 +947,8 @@ func (c privateDuringCopy) Copy(ctx context.Context, asset, out *os.File) (image
 	return c.ImageCopier.Copy(ctx, asset, out)
 }
 
+// TestImmediateStops is not parallel: one of its scenarios runs on one processor
+// (runtime.GOMAXPROCS), a setting of the whole process.
 func TestImmediateStops(t *testing.T) {
 	t.Run("a stop right after the lock is taken answers unavailable", func(t *testing.T) {
 		e := newImmediateEnv(t)
@@ -976,6 +987,7 @@ func TestImmediateStops(t *testing.T) {
 }
 
 func TestImmediatePrivateImage(t *testing.T) {
+	t.Parallel()
 	t.Run("An item made private while its request is built is not sent", func(t *testing.T) {
 		e := newImmediateEnv(t)
 		id, _ := e.image(t, e.userID, imagetest.QuadrantJPEG(640, 480), "image/jpeg", ptr("MARKER-IMAGE-NOTE"))
@@ -997,6 +1009,7 @@ func TestImmediatePrivateImage(t *testing.T) {
 }
 
 func TestImmediateStoreFailures(t *testing.T) {
+	t.Parallel()
 	markers := []string{"MARKER-STORE-TITLE", "MARKER-STORE-NOTE", "Une nouvelle astuce", "Le contenu"}
 	wantNoContent := func(t *testing.T, e *immediateEnv) {
 		t.Helper()

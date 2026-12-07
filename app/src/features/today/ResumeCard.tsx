@@ -25,7 +25,7 @@ export function ResumeCard({ entry }: Props) {
   const theme = useTheme();
   const router = useRouter();
   const { summary, category } = entry;
-  const colour = categoryColour(category?.color, theme.colors.accent);
+  const colour = categoryColour(category?.color, theme.scheme, theme.colors.accent);
   const percent = percentRead(summary);
   const minutes = minutesLeft(summary);
   const meta = [

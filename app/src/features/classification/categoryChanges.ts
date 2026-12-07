@@ -26,7 +26,8 @@ export function fieldsOf(category: Category): CategoryFields {
     name: oneLine(category.name),
     description: category.description ?? '',
     parentId: category.parent_id,
-    color: category.color,
+    // In upper case, as the swatches send it: touching the selected swatch changes nothing.
+    color: category.color?.toUpperCase() ?? null,
   };
 }
 

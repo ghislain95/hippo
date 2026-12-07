@@ -232,6 +232,7 @@ var startingNames = []string{
 }
 
 func TestListCategories(t *testing.T) {
+	t.Parallel()
 	// Requirement « The categories are listed flat ».
 	t.Run("The starting tree is listed", func(t *testing.T) {
 		f := newFixture(t)
@@ -327,6 +328,7 @@ func TestListCategories(t *testing.T) {
 }
 
 func TestCreateCategory(t *testing.T) {
+	t.Parallel()
 	// Requirement « A category is created active ».
 	t.Run("A root category is created", func(t *testing.T) {
 		f := newFixture(t)
@@ -380,6 +382,7 @@ func TestCreateCategory(t *testing.T) {
 }
 
 func TestCategoryNames(t *testing.T) {
+	t.Parallel()
 	// Requirement « A name is unique under its parent ».
 	t.Run("A name taken is refused at creation", func(t *testing.T) {
 		f := newFixture(t)
@@ -484,6 +487,7 @@ func TestCategoryNames(t *testing.T) {
 }
 
 func TestCategoryDescriptions(t *testing.T) {
+	t.Parallel()
 	// Requirement « A description is trimmed and holds 200 characters at most ».
 	t.Run("A description is trimmed and changed", func(t *testing.T) {
 		f := newFixture(t)
@@ -514,6 +518,7 @@ func TestCategoryDescriptions(t *testing.T) {
 }
 
 func TestCategoryColors(t *testing.T) {
+	t.Parallel()
 	// Requirement « A colour is a six-digit hexadecimal colour ».
 	t.Run("A colour is stored in upper case", func(t *testing.T) {
 		f := newFixture(t)

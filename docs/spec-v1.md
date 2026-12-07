@@ -716,7 +716,7 @@ Le contrat fait foi : `api/openapi.yaml` ([ADR-0017](adr/0017-contrat-openapi.md
 | PATCH | /api/tags/{tag_id} | Renommer un tag : `200` ; `400 invalid-tag` ; `409 name-taken` (RG-74) ([détail](#tags)) |
 | POST | /api/tags/{tag_id}/merge | Fusionner un tag dans un autre : `200` avec la cible, aussi pour la même fusion renvoyée ; `400` `invalid-merge-target`, `unknown-tag` ([détail](#tags)) |
 | GET | /api/sync | Changements depuis un `sync_token`, pour le cache hors ligne ; `410 sync-expired` pour un jeton ou un curseur dont la borne a plus de 30 jours ou est sous l'horizon de purge, d'une autre époque de la base (autre base, sauvegarde restaurée), en avance sur la base ou d'une version de format inconnue ([ADR-0035](adr/0035-contrat-identifiants-et-synchronisation.md), [synchronisation](#lecture-recherche-et-synchronisation)) |
-| GET | /api/export | Archive Markdown |
+| GET | /api/export | Export Markdown ([détail](#export-markdown)) : `200` `application/zip` diffusé à mesure qu'il est écrit, sans `Content-Length`, avec `Content-Disposition: attachment; filename="hippo-export-<date de Paris>.zip"` et `Cache-Control: no-store` ; `500` avant le premier octet seulement, connexion interrompue après ; dure tant que le client lit, 2 h au plus, interrompu après 2 min sans octet accepté ; `HEAD` répond les en-têtes sans rien construire |
 | GET | /api/stats | Statistiques de l'utilisateur, lues en un seul instantané, sans rien écrire ni rien envoyer à l'IA (E4-11) : éléments vivants par statut de traitement, privés compris (`items_by_status`) ; [file de la nuit](glossary.md#traitement) (`queue_size`), les éléments `extracted` non privés que le batch sélectionnerait, sans son plafond de 200 (RG-12, RG-32) ; échecs (`failed_count`, égal à `items_by_status.failed`, RG-35) ; [dépense du mois](#tokens-et-coût) (`month_cost_usd`, RG-82) ; budget (`monthly_budget_usd`) et `budget_reached`, par la même comparaison `>=` que les gardes, donc vrai d'emblée pour un budget de 0 (RG-81) |
 | GET | /healthz | État du service, sans authentification |
 
@@ -909,6 +909,145 @@ E4-01, E4-02 et E4-09, change `read-api` (30 novembre 2026). Le contrat donne ch
 - **Contenu** : un élément est l'`Item` complet, jamais `content_text` ; une catégorie porte `display_color` (sa couleur, sinon celle de sa racine, RG-59, sinon la couleur par défaut, [point ouvert](#points-ouverts)) et `item_count` (ses éléments et ceux de ses sous-catégories) ; un tag, `item_count`. Les types de contenu sont partagés ([ADR-0022](adr/0022-preparation-multi-utilisateur.md)) : chaque synchronisation les porte tous, `item_count` ne comptant que les éléments de l'utilisateur, et `proposal_reason` compris, même écrit pour l'élément d'un autre utilisateur : c'est la [limite connue de la V1 des types proposés](#modèle-de-données), seule exception du test d'isolation. Les compteurs sont calculés à la lecture de la page.
 - Ni `q`, ni un jeton, ni un curseur n'atteignent un log ni un corps d'erreur ([conventions du backend](dev/conventions-backend.md#logs)).
 
+### Export Markdown
+
+E4-10, change `markdown-export` (7 décembre 2026) ; RG-91, RG-92, [ADR-0007](adr/0007-fiche-json-source-de-verite.md). Les règles vivent dans `internal/export` ([conventions du backend](dev/conventions-backend.md#dépendances-entre-couches)), la lecture dans `store.ExportPage` ; les réponses exactes, dans le contrat (`exportArchive`). Rien de cette route n'atteint l'IA (RG-12).
+
+**Contenu** — tous les éléments non supprimés de l'utilisateur, privés compris (RG-92), avec ou sans fiche ; jamais le contenu extrait, la position de lecture, l'épingle ni les propositions de la revue. L'archive est écrite en flux dans la réponse et rien n'est écrit sur le disque du serveur (RG-91).
+
+**Arborescence** :
+
+```
+hippo-export-2026-12-07/
+├── images/<id de l'image>.<jpg|png|webp|heic>
+├── À trier/<élément>.md
+├── <catégorie racine>/<élément>.md
+└── <catégorie racine>/<sous-catégorie>/<élément>.md
+```
+
+- Le dossier racine porte le nom de l'archive sans `.zip` : la date du jour à Paris, lue une fois au début de l'export, pour que l'en-tête `Content-Disposition` et le dossier ne chevauchent jamais minuit.
+- Un élément est dans le dossier de sa catégorie, active ou proposée, imbriqué comme les catégories. Sans catégorie, ou si sa catégorie n'existe plus, il est dans `À trier/`. Une catégorie inconnue de l'arbre lu au début fait relire l'arbre une fois ; toujours inconnue, elle est tenue pour disparue.
+
+**En-tête** (front matter YAML), clés dans cet ordre :
+
+| Clé | Valeur | Absente |
+| --- | --- | --- |
+| `title` | titre de l'élément | jamais |
+| `url` | URL capturée | élément sans URL |
+| `type` | nom du type de contenu | élément sans type, ou type fusionné |
+| `type_key` | clé du type de contenu | élément sans type |
+| `category` | noms des catégories, racine d'abord, tels qu'écrits | jamais ; `[]` dans À trier |
+| `tags` | noms des tags vivants, par nom | jamais ; `[]` sans tag |
+| `captured_at` | date de capture, ISO 8601 UTC | jamais |
+| `analyzed_at` | date d'analyse, ISO 8601 UTC | élément jamais analysé |
+| `id` | ULID de l'élément | jamais |
+| `private` | `true` ou `false` | jamais |
+
+Chaque chaîne venue des données est écrite en chaîne JSON, qui est une chaîne YAML valide : un `:`, un guillemet, un saut de ligne ou `---` dans un titre ne cassent pas l'en-tête. Les noms y sont tels que stockés ; seuls les chemins sont nettoyés (ci-dessous).
+
+**Fichier d'un élément**, dans cet ordre : l'en-tête, le titre en `# `, les images, la note de capture sous « Note de capture » (pour un élément `note`, son texte sous « Note »), la fiche, les annotations sous « Annotations ». Une partie absente est omise avec son titre ; un élément sans fiche (en attente, en échec, privé jamais analysé) n'a donc pas de partie fiche (RG-91). UTF-8, fins de ligne LF, une ligne vide entre les parties.
+
+**Fiche** — rendue depuis son JSON par **son propre `template`**, quel que soit le type actuel de l'élément (RG-60). Un champ nul ou une liste vide est omis avec son libellé (RG-42). Une fiche dont le template est inconnu, ou qui ne se décode pas, est écrite telle quelle dans un bloc de code `json`, sans rien perdre, avec l'avertissement `export fiche unreadable`. Le rendu de chaque exemple de fiche est un fichier attendu ([stratégie de test](dev/testing.md#fixtures-et-données-de-test)) ; un changement de schéma de fiche met le générateur à jour ([`docs/prompt/`](prompt/README.md)).
+
+**Libellés et rendu** — ces libellés sont aussi ceux de la fiche de l'appli (E5-04) : ceux de `tech_article`, `tutorial` et `generic` ont été validés par Ghislain avec les maquettes de la fiche le 7 décembre 2026 (change `item-fiche`) ; l'appli reprend ce tableau tel quel pour les cinq autres templates.
+
+| Partie de l'élément | Libellé | Rendu |
+| --- | --- | --- |
+| titre | — | `# <titre>` (une ligne, échappé) |
+| image JPEG, PNG, WebP | — | `![Image](<chemin relatif>)` |
+| image HEIC | — | lien `[Image (HEIC)](<chemin relatif>)` |
+| fichier d'image absent | — | paragraphe « Image introuvable sur le serveur. » |
+| note de capture (`link`, `image`) | `## Note de capture` | texte de l'utilisateur |
+| texte d'un élément `note` | `## Note` | texte de l'utilisateur |
+| annotations | `## Annotations` | texte de l'utilisateur |
+
+| Template | Champ | Libellé | Rendu |
+| --- | --- | --- | --- |
+| `tech_article` | `tldr` | `## En bref` | paragraphe |
+| | `key_changes` | `## Ce qui change` | liste à puces |
+| | `details` | — (le `heading` de chaque section) | par section : `## <heading>`, son paragraphe, ses blocs de code |
+| | `versions` | `## Versions` | liste à puces `<nom> <version>` |
+| | `pitfalls` | `## Pièges` | liste à puces |
+| | `links` | `## Liens` | liste à puces de liens |
+| `tutorial` | `goal` | `## Objectif` | paragraphe |
+| | `prerequisites` | `## Prérequis` | liste à puces |
+| | `steps` | `## Étapes` | par étape : `### <n>. <titre>`, son paragraphe, ses blocs de code |
+| | `expected_result` | `## Résultat attendu` | paragraphe |
+| | `troubleshooting` | `## Dépannage` | liste à puces |
+| `tip` | `tip` | `## Astuce` | paragraphe |
+| | `steps` | `## Étapes` | liste numérotée |
+| | `materials` | `## Matériel` | liste à puces |
+| | `warnings` | `## Précautions` | liste à puces |
+| `recipe` | `servings`, `prep_minutes`, `cook_minutes` | — (haut de la fiche) | liste à puces `**Portions** : <servings>`, `**Préparation** : <n> min`, `**Cuisson** : <n> min` |
+| | `ingredients` | `## Ingrédients` | liste à cocher `- [ ] <quantité> <nom> (<note>)`, quantité et note omises si nulles ; chaque suite d'ingrédients d'un même `group` non nul sous `### <group>` ; dès que la fiche a un groupe, chaque suite d'ingrédients sans groupe sous `### Autres ingrédients` ; une recette sans groupe garde une seule liste sans sous-titre |
+| | `steps` | `## Étapes` | liste numérotée |
+| | `tips` | `## Conseils` | liste à puces |
+| `place` | `name`, `place_kind`, `city`, `address`, `maps_query` | — (haut de la fiche) | liste à puces `**Lieu** : <name>`, `**Type de lieu** : <place_kind>`, `**Ville** : <city>`, `**Adresse** : <address>`, puis le paragraphe `[Ouvrir dans Plans](https://maps.apple.com/?q=<maps_query encodé>)` |
+| | `what_to_do` | `## À faire` | paragraphe |
+| | `practical_info` | `## Infos pratiques` | liste à puces |
+| | `best_time` | `## Meilleur moment` | paragraphe |
+| | `website` | `## Site` | lien |
+| `resource` | `name`, `url`, `pricing` | — (haut de la fiche) | liste à puces `**Nom** : <name>`, `**Lien** : <lien vers url>`, `**Prix ou licence** : <pricing>` |
+| | `what_it_is` | `## C'est quoi` | paragraphe |
+| | `use_cases` | `## Cas d'usage` | liste à puces |
+| | `when_to_use` | `## Quand l'utiliser` | paragraphe |
+| | `alternatives` | `## Alternatives` | liste à puces `**<name>** : <note>` (` : <note>` omis si nulle) |
+| `note` | `idea` | `## L'idée` | paragraphe |
+| | `key_points` | `## Points clés` | liste à puces |
+| | `leads` | `## Pistes` | liste à puces |
+| `generic` | `summary` | `## En bref` | paragraphe |
+| | `sections` | — (le `heading` de chaque section) | par section : `## <heading>`, son paragraphe, ses blocs de code |
+| | `key_points` | `## Points clés` | liste à puces |
+
+Règles de rendu :
+
+- **Texte d'une ligne** (titre, titre d'étape, première ligne d'une entrée de liste) : un saut de ligne devient une espace. **Paragraphe** : lignes gardées, chacune échappée. **Liste** : les lignes suivantes d'une entrée sont indentées sous elle et n'ouvrent pas d'entrée.
+- **Lien** : `[libellé](url)` seulement pour `http://` et `https://`, espace, `<`, `>`, `(` et `)` encodés dans l'URL, libellé échappé ; toute autre URL est écrite en texte.
+- **Bloc de code** : gardé octet pour octet, dans une clôture d'au moins 3 accents graves, plus longue que toute suite d'accents graves du code ; langue réduite à `[A-Za-z0-9_+#.-]` ; légende éventuelle en italique sous le bloc.
+- **Texte de l'IA** (toute chaîne d'une fiche, et le titre) : écrit pour se lire comme du texte. Un début de ligne n'ouvre ni titre, ni liste, ni citation, ni tableau, ni ligne, ni bloc de code ; HTML, liens, liens wiki, tags, maths, commentaires, surlignage et barré sont échappés ; le gras (`**…**`) apparié et le code en ligne sont gardés. Des `\` visibles dans le fichier brut sont acceptés : Obsidian ne les affiche pas.
+- **Texte de l'utilisateur** (note de capture, texte d'une note, annotations) : tel qu'écrit (RG-78), CRLF devenu LF ; une clôture de code laissée ouverte est refermée à sa fin, pour qu'elle n'avale pas la suite du fichier.
+
+**Noms des dossiers et des fichiers** — nettoyés dans cet ordre :
+
+1. Normalisation NFC (`naming.NFC`).
+2. Chaque caractère de contrôle et chacun de `/ \ : * ? " < > | # ^ [ ]` devient `-` ; les caractères de format invisibles (espace sans chasse, marques de direction…) sont retirés.
+3. Chaque suite d'espaces devient une espace.
+4. Espaces et points retirés aux deux bouts : aucun nom caché, ni `.` ni `..`.
+5. Coupe à 120 octets, entre deux caractères, puis nouveau retrait.
+6. Un nom vide devient « Sans titre » (élément) ou « Sans nom » (catégorie).
+
+Deux noms d'un même dossier qui ne diffèrent que par la casse ou la normalisation entrent en collision une fois extraits sur l'iPhone ; la clé de comparaison est `naming.FileKey` (approximation du système de fichiers APFS). Les catégories sont nommées d'abord, par id croissant dans un dossier : la plus petite garde le nom, les autres prennent ` (<id>)`. Les éléments sont nommés dans l'ordre de capture : le premier garde le nom, les suivants prennent ` (<6 derniers caractères de l'id>)`, l'id entier dans le cas improbable d'une nouvelle collision. À la racine, `images` et `À trier` sont réservés : une catégorie racine de ce nom prend ` (<id>)`. Un suffixe peut changer d'un export à l'autre quand l'élément qui gardait le nom est supprimé.
+
+**Images** — chaque image d'un élément vivant est copiée octet pour octet, sans conversion, sous `images/<id de l'image>.<ext>` (extension tirée du type enregistré). Le fichier de l'élément la lie par un chemin relatif (`../` par niveau de dossier : un pour une catégorie racine et pour À trier, deux pour une sous-catégorie) : JPEG, PNG et WebP s'affichent, HEIC est un lien (choix de Ghislain, 7 décembre 2026 ; qu'Obsidian affiche le HEIC n'est pas vérifié).
+
+**Ordre d'écriture d'un élément** et suppressions pendant l'export :
+
+1. Ouvrir **tous** les fichiers d'images de l'élément.
+2. Écrire le fichier Markdown.
+3. Copier chaque image depuis son fichier ouvert.
+4. Fermer les fichiers.
+
+Un fichier ouvert puis supprimé par une autre requête se lit encore en entier : l'élément est exporté tel que sa page l'a lu. Une ouverture qui ne trouve pas le fichier fait relire l'élément :
+
+- **supprimé** depuis la lecture de sa page : l'élément est omis en entier (compté `skipped_items`) ; un élément supprimé avant la lecture de sa page n'est pas lu du tout ;
+- **vivant** (invariant cassé : une ligne pointe vers un fichier absent) : l'élément est exporté sans cette image, avec « Image introuvable sur le serveur. » à sa place, l'avertissement `export image missing` et le compteur `missing_images`. L'export continue : l'image est déjà perdue sur le serveur, et interrompre rendrait toute la bibliothèque inexportable.
+
+Toute autre erreur de lecture d'une image interrompt l'export. Un lien ou une note sans image supprimé après la lecture de sa page est exporté tel que lu. L'export n'est pas un instantané : chaque page est lue à son moment (un élément renommé ou déplacé pendant l'export apparaît comme sa page l'a lu) ; la sauvegarde, c'est RG-98.
+
+**Transfert** :
+
+- **Lecture par pages** : 50 éléments par page, dans l'ordre de capture croissant (`created_at`, puis `id`), chaque page dans sa propre transaction en lecture seule, pour ne pas retenir le WAL pendant un transfert de plusieurs minutes. Mémoire bornée, indépendante de la taille de la bibliothèque : moins de 10 Mo par export, à côté des 384 Mo du conteneur ([ADR-0038](adr/0038-limite-memoire-384-mo.md)). Fichiers Markdown compressés, images stockées sans compression (déjà compressées) ; zip64 au besoin.
+- **Statut à l'avance** : l'arbre des catégories et la première page sont lus avant d'envoyer quoi que ce soit ; un échec à ce moment répond `500 about:blank`. Puis `200` et les en-têtes partent aussitôt, et l'archive suit élément par élément.
+- **Échec après le premier octet** : la connexion est interrompue ([conventions du backend](dev/conventions-backend.md#erreurs)). Le client reçoit une erreur de transfert, et les octets reçus ne s'ouvrent pas comme une archive : le répertoire central du zip n'est écrit qu'en cas de succès.
+- **Délais** : le transfert dure tant que le client accepte des octets, 2 h au plus ; il est interrompu après 2 min sans aucun octet accepté (un changement de chemin Tailscale passe ; une appli suspendue en arrière-plan est arrêtée). 2 h portent 2 Go à moins de 300 Ko/s. Mécanique : [conventions du backend](dev/conventions-backend.md#contrat-dapi).
+- **Client parti** : l'export cesse de lire la base et les images.
+- **`HEAD /api/export`** répond `200` et les en-têtes de l'export, sans lire les éléments (HTTP attend `HEAD` partout où `GET` est servi).
+- **Exports simultanés** : permis, sans verrou ; chacun répond une archive complète.
+- **Arrêt du service** : après les 10 s d'arrêt propre, un export en cours échoue et s'interrompt, ou la connexion est coupée par la fin du processus ; le client reçoit dans les deux cas une erreur de transfert.
+- **Logs** : une ligne à la fin, terminée ou interrompue, avec des compteurs, des durées et une raison, jamais un contenu ([conventions du backend](dev/conventions-backend.md#logs)).
+
+**Points à vérifier** : que `tailscale serve` transmette l'interruption au lieu d'une fin propre n'est pas vérifié ; l'appli vérifie donc que l'archive enregistrée s'ouvre avant d'annoncer un succès (E5-08). L'extraction de l'archive dans Fichiers et dans Obsidian est vérifiée à la QA groupée.
+
 ## Application mobile
 
 Une appli de lecture avant tout : sept écrans, une extension de partage, et un template par type de contenu. La dernière colonne donne la story de la [backlog](backlog.md#e5--appli-mobile) qui apporte l'écran.
@@ -940,13 +1079,13 @@ Une appli de lecture avant tout : sept écrans, une extension de partage, et un 
 - **« Terminer »**, en haut et en bas de la liste, sans confirmation, envoie le `reviewed_until` répondu par la revue affichée, tel quel, jamais l'heure du téléphone ni une valeur tirée de la copie (RG-71) ; puis l'appli demande une synchronisation et revient sur Aujourd'hui, où le bloc disparaît dès que la synchronisation apporte la nouvelle date de revue. Sans réponse, « Réessayer » renvoie le même corps : une date égale ne change rien. Une revue sans aucune date (rien d'analysé, jamais de revue) revient sans rien envoyer. Les propositions non traitées restent (RG-73). Textes et cas exacts : specs OpenSpec `review-screen` et `today`.
 - « Corriger… » un élément depuis la revue reste à ajouter : la feuille « Corriger » de la fiche existe (change `item-fiche`) et s'ouvre par l'identifiant de l'élément ([Fiche](#fiche)).
 
-**Templates** : code copiable (`tech_article`, `tutorial`), coloré avec les templates suivants, versions en badges ; étapes toutes dépliées (`tutorial`) ; ingrédients à cocher et mode pas à pas écran allumé (`recipe`) ; bouton « Ouvrir dans Plans » (`place`) ; template `generic` pour les types proposés ; dans ce socle, tout autre type passe par le [repli](#fiche).
+**Templates** : code copiable (`tech_article`, `tutorial`), coloré avec les templates suivants, versions en badges ; étapes toutes dépliées (`tutorial`) ; ingrédients à cocher et mode pas à pas écran allumé (`recipe`) ; bouton « Ouvrir dans Plans » (`place`) ; template `generic` pour les types proposés ; dans ce socle, tout autre type passe par le [repli](#fiche). Les libellés des sections sont ceux de l'[export](#export-markdown).
 
 **Hors ligne** : copie locale dans `expo-sqlite`, synchronisée par `/api/sync`, écritures mises en file et rejouées ([ADR-0018](adr/0018-lecture-hors-ligne.md)). Lecture et recherche : [Hors ligne](#hors-ligne). Les écritures d'un élément passent par la file d'écritures ([Hors ligne](#hors-ligne)) ; la gestion du classement, elle, se fait en ligne seulement, sans file (ci-dessus).
 
 **Direction artistique** : style éditorial et sobre, typographie soignée, beaucoup d'air ; thèmes clair et sombre (automatique, forçable) ; couleur d'accent par catégorie ; animations discrètes (transition carte → fiche, retour haptique) ; taille du texte réglable en respectant iOS. Maquettes avant le code.
 
-**Thème** (E5-01) : clair et sombre suivant l'apparence d'iOS, taille du texte suivant le réglage iOS (Dynamic Type), couleurs communes à l'appli et à l'extension ([conventions](dev/conventions-app.md#interface)). Le thème forcé arrive avec Réglages (E5-08). La couleur d'une catégorie vient du serveur (RG-59) ; l'appli ne s'en sert que comme repère décoratif ([conventions](dev/conventions-app.md#couleurs-de-catégorie)).
+**Thème** (E5-01) : clair et sombre suivant l'apparence d'iOS, taille du texte suivant le réglage iOS (Dynamic Type), couleurs communes à l'appli et à l'extension ([conventions](dev/conventions-app.md#interface)). Le thème forcé arrive avec Réglages (E5-08). La couleur d'une catégorie vient du serveur (RG-59) ; l'appli ne s'en sert que comme repère décoratif, dans la teinte du thème : la palette des catégories (7 décembre 2026) donne à chaque couleur claire sa couleur sombre ([conventions](dev/conventions-app.md#couleurs-de-catégorie)).
 
 **Extension de partage** ([ADR-0014](adr/0014-extension-de-partage-autonome.md), [ADR-0036](adr/0036-extension-de-partage-swift.md), E5-02) : en Swift et SwiftUI, elle envoie elle-même `POST /api/items` au NAS, avec l'URL et le token injectés au build. Elle ne stocke rien et n'écrit aucun log.
 
@@ -993,6 +1132,8 @@ Change `item-fiche` (E5-04, socle, 7 décembre 2026 ; maquettes E1 à G6 validé
 - **Menu « ⋯ »** (menu natif de la barre, avec le bouton d'épingle) : « Épingler » / « Ne plus épingler », « Annoter », « Marquer comme lu » / « Marquer comme non lu » (un « Non lu » forcé arrête l'enregistrement jusqu'à la prochaine ouverture), « Corriger… » (catégorie ou À trier, type, tags, dans la feuille « Corriger »), « Réanalyser cette nuit · Tarif du batch » et « Réanalyser maintenant · Plein tarif » (élément analysé et public seulement ; la seconde après une confirmation qui dit le prix, jamais renvoyée sans réponse), « Supprimer » après confirmation. Les écritures de RG-102 marchent hors ligne et s'affichent aussitôt ; les réanalyses et « Supprimer » sont grisées hors ligne avec « Disponible avec le réseau ».
 - **Annotations** : « Mes annotations » avec « Modifier », ou « ＋ Ajouter une annotation » ; la feuille « Annotations » enregistre le texte rogné, un texte vide les efface (RG-09, RG-78) ; la fermer avec des changements demande « Abandonner les modifications ? ».
 - **Un élément absent** de la copie (inconnu, ou supprimé pendant qu'il est affiché) : « Cet élément n'est plus dans ta bibliothèque. », et rien n'est enregistré.
+
+Limite connue : jusqu'au change du backend `category-palette` ([point ouvert](#points-ouverts)), toute catégorie sans couleur, racines de départ comprises, a la couleur par défaut du serveur.
 
 ### Hors ligne
 
@@ -1143,4 +1284,4 @@ Le détail des étapes est dans la [backlog](backlog.md).
 - **Médias pour l'actualité générale** : liste à définir, lignes éditoriales variées.
 - **Reels Instagram** : surveiller les outils qui simplifieraient l'extraction d'ici la V1.5.
 - **Compte Apple Developer payant** : seulement si d'autres projets iOS le justifient.
-- **Couleur par défaut d'une catégorie** : `display_color` est exigé par le contrat, RG-59 ne règle que l'héritage et les catégories de départ n'ont pas de couleur. Valeur provisoire `#3A5BC7` (l'accent clair de l'appli, `store.DefaultCategoryColor`, change `read-api`, 30 novembre 2026), jusqu'au choix de la palette des catégories. Les maquettes validées le 3 décembre 2026 (change `library`) ne la fixent pas : leurs couleurs étaient illustratives. En attendant la palette, le choix de couleur d'une catégorie offre huit pastilles provisoires (change `explore`, 7 décembre 2026, [conventions de l'appli](dev/conventions-app.md#interface)).
+- **Couleur par défaut d'une catégorie** : `display_color` est exigé par le contrat, RG-59 ne règle que l'héritage et les catégories de départ n'ont pas de couleur. Valeur provisoire `#3A5BC7` (l'accent clair de l'appli, `store.DefaultCategoryColor`, change `read-api`, 30 novembre 2026). Les maquettes validées le 3 décembre 2026 (change `library`) ne la fixaient pas. La palette des catégories est choisie par Ghislain le 7 décembre 2026 (option A) : le serveur garde une seule couleur claire par catégorie, l'appli tient les paires clair → sombre et propose ses neuf pastilles (change `app-category-palette`, [conventions de l'appli](dev/conventions-app.md#couleurs-de-catégorie)). Reste au backend (change `category-palette`, date de fusion non fixée) : semer ces couleurs sur les racines de départ et remplacer le défaut, prévu `#3F71D3` (le bleu de Dev). L'appli n'en dépend pas : hors palette, une couleur est éclaircie dans le thème sombre.

@@ -41,6 +41,7 @@ func deref[T any](v *T) any {
 }
 
 func TestReadResponse(t *testing.T) {
+	t.Parallel()
 	const provisional = "example.com"
 	cases := []struct {
 		name        string
@@ -280,6 +281,7 @@ func TestReadResponse(t *testing.T) {
 }
 
 func TestTruncate(t *testing.T) {
+	t.Parallel()
 	limit := extraction.MaxContentLength
 	cases := []struct {
 		name      string
@@ -324,6 +326,7 @@ func TestTruncate(t *testing.T) {
 }
 
 func TestReadingMinutes(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		words int
 		want  int64
