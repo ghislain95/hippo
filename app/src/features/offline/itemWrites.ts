@@ -1,0 +1,69 @@
+import type { SyncEngine } from '@/features/offline/sync';
+
+export type ForcedReadStatus = 'read' | 'to_read';
+
+/**
+ * The writes of an item of RG-102 (item-fiche design D7), with or without network: each one is
+ * written to the queue, then shown by the copy, then told to the screens, then sent by the
+ * replay. Each rejects only when the copy is unavailable.
+ */
+export type ItemWrites = {
+  setPinned(itemId: string, pinned: boolean): Promise<void>;
+  /** Trimmed at its edges (RG-09); a blank text clears the annotations. */
+  setAnnotations(itemId: string, text: string): Promise<void>;
+  /** Null moves the item to À trier. */
+  setCategory(itemId: string, categoryId: number | null): Promise<void>;
+  setContentType(itemId: string, key: string): Promise<void>;
+  /** Names already normalised and checked (RG-58), five at most. */
+  setTags(itemId: string, names: readonly string[]): Promise<void>;
+  /**
+   * A position measured on the fiche analysed at `analyzedAt`: only a fiche records one (RG-76);
+   * `notify: false` keeps the screens around
+   * from reading the copy again (a timer's position that changes no status).
+   */
+  recordPosition(
+    itemId: string,
+    position: number,
+    analyzedAt: string,
+    options: { notify: boolean },
+  ): Promise<void>;
+  forceReadStatus(itemId: string, status: ForcedReadStatus): Promise<void>;
+  /** After an immediate analysis that succeeded: its pending positions are dropped (RG-62). */
+  dropPositions(itemId: string): Promise<void>;
+  /** After a deletion that succeeded: its writes dropped, the item removed from the copy. */
+  forgetItem(itemId: string): Promise<void>;
+  /** The writes of the item the server has not accepted yet. */
+  pendingCount(itemId: string): Promise<number>;
+};
+
+/** The item writes of an engine: its queue, its copy and its replay. */
+export function createItemWrites(engine: SyncEngine): ItemWrites {
+  const notified = { notify: true };
+  return {
+    setPinned: (itemId, pinned) =>
+      engine.writeItem(itemId, (queue, ms) => queue.setPinned(itemId, pinned, ms), notified),
+    setAnnotations: (itemId, text) =>
+      engine.writeItem(itemId, (queue, ms) => queue.setAnnotations(itemId, text, ms), notified),
+    setCategory: (itemId, categoryId) =>
+      engine.writeItem(itemId, (queue, ms) => queue.setCategory(itemId, categoryId, ms), notified),
+    setContentType: (itemId, key) =>
+      engine.writeItem(itemId, (queue, ms) => queue.setContentType(itemId, key, ms), notified),
+    setTags: (itemId, names) =>
+      engine.writeItem(itemId, (queue, ms) => queue.setTags(itemId, names, ms), notified),
+    recordPosition: (itemId, position, analyzedAt, options) =>
+      engine.writeItem(
+        itemId,
+        (queue, ms) => queue.recordPosition(itemId, position, analyzedAt, ms),
+        options,
+      ),
+    forceReadStatus: (itemId, status) =>
+      engine.writeItem(itemId, (queue, ms) => queue.forceReadStatus(itemId, status, ms), notified),
+    dropPositions: (itemId) =>
+      engine.writeItem(itemId, (queue) => queue.dropPositions(itemId), notified),
+    forgetItem: (itemId) => engine.forgetItem(itemId),
+    pendingCount: async (itemId) => {
+      const stores = await engine.stores();
+      return stores === null ? 0 : stores.queue.pendingCount(itemId);
+    },
+  };
+}

@@ -141,12 +141,19 @@ export async function applyPage(
 
 /**
  * Replaces the live copy by the next one, at the last page of a full sync (design D8), in the
- * transaction of that page: the live tables dropped, the next ones renamed, the indexes
- * created, and the tag names of every item rewritten (an item may have come before its tag).
+ * transaction of that page: the tag names of every item of the next copy rewritten (an item may
+ * have come before its tag), then `beforeRenames` on the next copy (the pending writes shown
+ * again, item-fiche design D5), then the live tables dropped, the next ones renamed and the
+ * indexes created: the copy that appears already shows the writes.
  */
-export async function replaceCopy(tx: CacheExecutor): Promise<void> {
+export async function replaceCopy(
+  tx: CacheExecutor,
+  beforeRenames: (tx: CacheExecutor) => Promise<void> = async () => undefined,
+): Promise<void> {
   const live = tablesOf('live');
   const next = tablesOf('next');
+  await tx.exec(`UPDATE ${next.fts} SET tags = ${tagNamesOf(next, `${next.fts}.rowid`)}`);
+  await beforeRenames(tx);
   // The index first: its shadow tables go with it.
   const order: (keyof CopyTables)[] = [
     'fts',
@@ -163,7 +170,6 @@ export async function replaceCopy(tx: CacheExecutor): Promise<void> {
     await tx.exec(`ALTER TABLE ${next[table]} RENAME TO ${live[table]}`);
   }
   await createIndexes(tx);
-  await tx.exec(`UPDATE ${live.fts} SET tags = ${tagNamesOf(live, `${live.fts}.rowid`)}`);
 }
 
 function summaryOf(item: Item): ItemSummary {
@@ -207,7 +213,27 @@ function bool(value: boolean): SqlValue {
   return value ? 1 : 0;
 }
 
+/** Writes an item as the server answered it, before any pending write. */
 async function upsertItem(tx: CacheExecutor, t: CopyTables, item: Item): Promise<void> {
+  await writeItemRow(tx, t, item, item, []);
+}
+
+/**
+ * The one writer of an item's row (item-fiche design D5): `item` is the server's Item, written by
+ * the sync only; every other column, the item's `item_tags` rows and its index row come from
+ * `shown`, the Item with its pending writes applied; the dates of creation, update and analysis
+ * always from the server's. The index's tags are the names of the present tags of `shown`, then
+ * `extraTagNames`, the names of a pending write that the copy holds no tag for (searched, never
+ * filtered nor counted).
+ */
+export async function writeItemRow(
+  tx: CacheExecutor,
+  t: CopyTables,
+  server: Item,
+  shown: Item,
+  extraTagNames: readonly string[],
+): Promise<void> {
+  const item = shown;
   await tx.run(
     `INSERT INTO ${t.items} (id, kind, status, is_private, content_type, category_id, is_pinned,
        read_status, created_ms, updated_ms, analyzed_ms, summary, item)
@@ -227,11 +253,11 @@ async function upsertItem(tx: CacheExecutor, t: CopyTables, item: Item): Promise
       item.category_id,
       bool(item.is_pinned),
       item.read_status,
-      millisOf(item.created_at),
-      millisOf(item.updated_at),
-      millisOf(item.analyzed_at),
+      millisOf(server.created_at),
+      millisOf(server.updated_at),
+      millisOf(server.analyzed_at),
       JSON.stringify(summaryOf(item)),
-      JSON.stringify(item),
+      JSON.stringify(server),
     ],
   );
   await tx.run(`DELETE FROM ${t.itemTags} WHERE item_id = ?`, [item.id]);
@@ -245,7 +271,7 @@ async function upsertItem(tx: CacheExecutor, t: CopyTables, item: Item): Promise
   await tx.run(`DELETE FROM ${t.fts} WHERE rowid = ?`, [row.key]);
   await tx.run(
     `INSERT INTO ${t.fts} (rowid, title, fiche, user_note, annotations, tags)
-     VALUES (?, ?, ?, ?, ?, ${tagNamesOf(t, '?')})`,
+     VALUES (?, ?, ?, ?, ?, trim(${tagNamesOf(t, '?')} || ' ' || ?))`,
     [
       row.key,
       item.title,
@@ -253,11 +279,13 @@ async function upsertItem(tx: CacheExecutor, t: CopyTables, item: Item): Promise
       item.user_note ?? '',
       item.annotations ?? '',
       row.key,
+      extraTagNames.join(' '),
     ],
   );
 }
 
-async function deleteItem(tx: CacheExecutor, t: CopyTables, id: string): Promise<void> {
+/** Removes an item, its tags and its index row, as its tombstone does. */
+export async function deleteItem(tx: CacheExecutor, t: CopyTables, id: string): Promise<void> {
   const row = await tx.first<{ key: number }>(`SELECT key FROM ${t.items} WHERE id = ?`, [id]);
   if (row === null) {
     return;

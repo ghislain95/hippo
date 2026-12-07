@@ -4,6 +4,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useMemo, useState } from 'react';
 
 import { LibraryFilters } from '@/features/library/LibraryFilters';
+import { ReplayRefusals } from '@/features/offline/ReplayRefusals';
 import { SyncProvider } from '@/features/offline/SyncProvider';
 import { navigationThemeFor } from '@/ui/theme/theme';
 import { useTheme } from '@/ui/theme/useTheme';
@@ -25,6 +26,7 @@ export default function RootLayout() {
   return (
     <QueryClientProvider client={queryClient}>
       <SyncProvider>
+        <ReplayRefusals />
         <LibraryFilters>
           <ThemeProvider value={navigationTheme}>
             <Stack screenOptions={{ contentStyle: { backgroundColor: theme.colors.background } }}>
@@ -38,6 +40,11 @@ export default function RootLayout() {
               <Stack.Screen name="category/[id]" options={sheet} />
               <Stack.Screen
                 name="merge/[kind]/[id]"
+                options={{ ...sheet, contentStyle: { backgroundColor: theme.colors.surface } }}
+              />
+              <Stack.Screen name="annotations/[id]" options={sheet} />
+              <Stack.Screen
+                name="correct/[id]"
                 options={{ ...sheet, contentStyle: { backgroundColor: theme.colors.surface } }}
               />
               <Stack.Screen name="+not-found" options={{ title: '' }} />

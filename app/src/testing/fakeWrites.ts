@@ -1,4 +1,4 @@
-// A fake server of the management writes behind the generated client (explore design D15): each
+// A fake server of the writes behind the generated client (explore design D15): each
 // request to /api/… takes the next scripted answer and is recorded with its method, path, parsed
 // body and token. Imported by tests only.
 import { createApiClient, type ApiClient } from '@/api/client';
@@ -44,16 +44,26 @@ export type SeenWrite = {
 
 export class FakeWrites {
   readonly requests: SeenWrite[] = [];
-  readonly client: ApiClient = createApiClient({
-    baseUrl: TEST_SERVER_URL,
-    token: TEST_TOKEN,
-    fetch: (input) => this.handle(input instanceof Request ? input : new Request(input)),
-  });
+  /** The app's client to this server, reached with the token given at construction. */
+  readonly client: ApiClient;
   /** The answer to a request the script does not cover. */
   fallback: () => WriteAnswer = () => writeAnswers.problem(599);
+  /**
+   * Without network (« without network » in the specs): every request rejects at once, before
+   * reaching the server, which records none and keeps its script.
+   */
+  networkOff = false;
 
   private script: WriteAnswer[] = [];
   private waiters: { count: number; resolve: () => void }[] = [];
+
+  constructor(token: string = TEST_TOKEN) {
+    this.client = createApiClient({
+      baseUrl: TEST_SERVER_URL,
+      token,
+      fetch: (input) => this.handle(input instanceof Request ? input : new Request(input)),
+    });
+  }
 
   /** Scripts the next answers, in order. */
   answer(...next: WriteAnswer[]): this {
@@ -80,6 +90,9 @@ export class FakeWrites {
 
   /** Answers one request of the app. */
   async handle(request: Request): Promise<Response> {
+    if (this.networkOff) {
+      throw new TypeError('Network request failed');
+    }
     const text = await request.text();
     const seen: SeenWrite = {
       method: request.method,

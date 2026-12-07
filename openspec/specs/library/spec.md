@@ -1,7 +1,7 @@
 # library Specification
 
 ## Purpose
-The library screen: every item of the local copy as a card, with its search, filters and states, and the screen an item opens on until the fiche exists (E5-04).
+The library screen: every item of the local copy as a card, with its search, filters and states; a card opens the item's fiche (`item-fiche`).
 
 Terms used below: **the copy** is the app's local copy (`offline-cache`), the only thing the library reads; a **pending** item is in the analysis queue (`queued`, `extracted`, `submitted`) and not private. Every scenario runs in jest on a real SQLite copy filled by fake sync pages.
 
@@ -200,30 +200,8 @@ Pulling the list SHALL request one sync and release its indicator after a second
 - **WHEN** the list is pulled
 - **THEN** one sync is requested, and the indicator is gone after one second
 
-### Requirement: An item opens on what is known of it
-Pressing a card SHALL open the item: category path, title, site, type, reading time, « Note de capture » when it has one, « La fiche arrive avec la prochaine version. »; a note item shows its text as its content; opening it MUST NOT write anything nor change its read status (RG-03, RG-75).
-
-#### Scenario: An item opens from its card and writes nothing
-- **GIVEN** a link to read with a capture note
-- **WHEN** its card is pressed
-- **THEN** its title, « Note de capture » and the note are visible, no request other than a sync was sent, and the item is still to read
-
-#### Scenario: A note shows its text
-- **GIVEN** a note item
-- **WHEN** it is opened
-- **THEN** its text is visible, without « Note de capture » nor « Ouvrir l'original »
-
-#### Scenario: An item removed while open says so
-- **GIVEN** an item opened
-- **WHEN** a sync removes it
-- **THEN** « Cet élément n'est plus dans ta bibliothèque. » is visible
-
-#### Scenario: An unknown item says so
-- **WHEN** an id the copy does not hold is opened
-- **THEN** « Cet élément n'est plus dans ta bibliothèque. » is visible
-
 ### Requirement: The original opens outside the app
-« Ouvrir l'original » SHALL open the item's URL when it is `http` or `https`, be absent otherwise, and say « Impossible d'ouvrir l'original. » when it fails (RG-02, RG-45).
+« Ouvrir l'original » of the fiche SHALL open the item's URL when it is `http` or `https`, be absent otherwise (a note shows its text, an image its image), and say « Impossible d'ouvrir l'original. » when it fails (RG-02, RG-45).
 
 #### Scenario: The original opens in the browser
 - **GIVEN** a link `https://example.com/a`
@@ -239,3 +217,11 @@ Pressing a card SHALL open the item: category path, title, site, type, reading t
 - **GIVEN** a link that cannot be opened
 - **WHEN** « Ouvrir l'original » is pressed
 - **THEN** « Impossible d'ouvrir l'original. » is visible
+
+### Requirement: A card opens the item's fiche
+Pressing a card SHALL open the fiche of its item (`item-fiche`) in the same tab; opening an item to read that has a fiche records its reading, so that its card reads « En cours » when the list is shown again (RG-45, RG-75, RG-76).
+
+#### Scenario: A card opens the fiche of its item
+- **GIVEN** a link to read with the `tech_article` example fiche
+- **WHEN** its card is pressed, then the back button
+- **THEN** the TL;DR of its fiche was visible, and the library shows its card « En cours »

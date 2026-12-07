@@ -1,0 +1,464 @@
+// The fiche screen: what an item is, its notices, why it has no fiche, its image, its notes and
+// its original (item-fiche, library), on the app's real routes (item-fiche design D17).
+import { act, fireEvent, screen } from 'expo-router/testing-library';
+import { router } from 'expo-router';
+import { Linking } from 'react-native';
+
+import {
+  anAnalysedItem,
+  genericExample,
+  openFiche,
+  techArticleFiche,
+} from '@/features/fiche/__fixtures__/fiche';
+import {
+  aCategory,
+  aContentType,
+  anItem,
+  aTag,
+  lastPage,
+  type Item,
+} from '@/features/offline/__fixtures__/builders';
+import { answers, TEST_SERVER_URL, TEST_TOKEN } from '@/features/offline/__fixtures__/fakeServer';
+import { tearDown } from '@/features/offline/__fixtures__/harness';
+import { captureConsole } from '@/testing/captureConsole';
+import { writeAnswers } from '@/testing/fakeWrites';
+import {
+  goBack,
+  inTab,
+  layOutFiche,
+  listedTitles,
+  press,
+  pressTab,
+  renderApp,
+  scrollFiche,
+  settle,
+  typeSearch,
+  within,
+} from '@/testing/renderApp';
+
+/** Two presses in a row, before the app has drawn anything, as a finger does. */
+const pressEvent = { stopPropagation: () => undefined, nativeEvent: {} };
+
+const GONE = "Cet élément n'est plus dans ta bibliothèque.";
+
+const fiche = () => within(screen.getByTestId('fiche-scroll'));
+const original = () => screen.queryByRole('button', { name: "Ouvrir l'original" });
+
+beforeEach(() => {
+  // React Native's jest setup replaces Linking by functions that keep their calls between tests.
+  jest.mocked(Linking.openURL).mockReset();
+});
+
+afterEach(async () => {
+  jest.restoreAllMocks();
+  await tearDown();
+});
+
+describe('The fiche shows what the item is', () => {
+  test('The header tells what the item is', async () => {
+    const item = anAnalysedItem(techArticleFiche(), {
+      title: 'Spring Boot 3.2 et les virtual threads',
+      site_name: 'spring.io',
+      category_id: 2,
+      content_type: 'tech_article',
+      reading_minutes: 8,
+      tag_ids: [1, 2],
+      is_pinned: true,
+      read_status: 'read',
+    });
+    const app = await openFiche([item], {
+      content: {
+        categories: [aCategory(1, 'Dev'), aCategory(2, 'Java & Spring', { parent_id: 1 })],
+        contentTypes: [aContentType('tech_article', 'Article technique')],
+        tags: [aTag(1, 'java'), aTag(2, 'spring-boot')],
+      },
+    });
+
+    expect(app.pathname()).toBe(`/item/${item.id}`);
+    expect(fiche().getByText('Dev › Java & Spring')).toBeVisible();
+    expect(fiche().getByRole('header', { name: item.title })).toBeVisible();
+    expect(fiche().getByText('spring.io · Article technique · 8 min')).toBeVisible();
+    expect(fiche().getByText('java')).toBeVisible();
+    expect(fiche().getByText('spring-boot')).toBeVisible();
+    expect(fiche().getByText('Épinglé')).toBeVisible();
+    expect(fiche().queryByText('Privé')).toBeNull();
+  });
+
+  test('A private item shows its lock', async () => {
+    await openFiche([
+      anAnalysedItem(genericExample(), {
+        title: 'Idée privée',
+        kind: 'note',
+        url: null,
+        is_private: true,
+        read_status: 'read',
+      }),
+    ]);
+
+    expect(fiche().getByText('Privé')).toBeVisible();
+    expect(fiche().queryByText('Épinglé')).toBeNull();
+  });
+});
+
+describe('An item without category says it is to sort', () => {
+  test('a failed item without category shows À trier above its title', async () => {
+    await openFiche([
+      anItem({ title: 'En échec', status: 'failed', last_error: 'too_long', category_id: null }),
+    ]);
+
+    expect(fiche().getByText('À trier')).toBeVisible();
+  });
+
+  test('an item with a category or still waiting for tonight shows no À trier', async () => {
+    await openFiche([anItem({ title: 'Ce soir', status: 'extracted', category_id: null })]);
+    expect(fiche().queryByText('À trier')).toBeNull();
+
+    await openFiche([readyItemInCategory()], {
+      content: { categories: [aCategory(1, 'Dev')] },
+    });
+    expect(fiche().getByText('Dev')).toBeVisible();
+    expect(fiche().queryByText('À trier')).toBeNull();
+  });
+});
+
+const readyItemInCategory = () =>
+  anAnalysedItem(genericExample(), { title: 'Rangé', category_id: 1, read_status: 'read' });
+
+describe('The fiche shows its notices', () => {
+  const opened = (overrides: Partial<Item>) =>
+    openFiche([anAnalysedItem(genericExample(), { read_status: 'read', ...overrides })]);
+
+  test('A partial content is said with its reason', async () => {
+    await opened({ content_ok: false, content_issue: "Seule l'introduction était lisible." });
+
+    expect(fiche().getByText('Contenu partiel')).toBeVisible();
+    expect(fiche().getByText("Seule l'introduction était lisible.")).toBeVisible();
+    expect(fiche().getByText("Ouvre l'original pour la suite.")).toBeVisible();
+  });
+
+  test('A truncated content is said', async () => {
+    await opened({ content_truncated: true });
+
+    expect(fiche().getByText('Contenu tronqué')).toBeVisible();
+    expect(fiche().getByText("La page était trop longue : sa fin n'a pas été lue.")).toBeVisible();
+  });
+
+  test('A queued reanalysis keeps the fiche and says so', async () => {
+    await opened({ status: 'extracted' });
+
+    expect(fiche().getByText(genericExample().summary)).toBeVisible();
+    expect(fiche().getByText('Réanalyse prévue cette nuit')).toBeVisible();
+    expect(fiche().getByText('Cette fiche reste affichée jusque-là.')).toBeVisible();
+  });
+
+  test('A private item with a fiche says it is never sent', async () => {
+    await opened({ is_private: true });
+
+    expect(fiche().getByText(genericExample().summary)).toBeVisible();
+    expect(fiche().getByText("Privé · jamais envoyé à l'IA")).toBeVisible();
+  });
+});
+
+describe('An item without fiche says why', () => {
+  test('Each pending status says why there is no fiche', async () => {
+    const said: Record<string, string[]> = {
+      extracted: [
+        'Fiche prévue cette nuit',
+        'Hippo analyse les éléments capturés pendant la nuit.',
+      ],
+      queued: ['Lecture de la page en cours…'],
+      submitted: ['Analyse en cours cette nuit'],
+    };
+    for (const [status, texts] of Object.entries(said)) {
+      await openFiche([
+        anItem({ title: `En attente ${status}`, status: status as Item['status'] }),
+      ]);
+      for (const text of texts) {
+        expect(fiche().getByText(text)).toBeVisible();
+      }
+      expect(screen.queryByTestId('fiche-template')).toBeNull();
+    }
+  });
+
+  test('A private item without fiche says it will have none', async () => {
+    await openFiche([anItem({ title: 'Lien privé', is_private: true, status: 'extracted' })]);
+
+    expect(fiche().getByText("Privé · jamais envoyé à l'IA")).toBeVisible();
+    expect(
+      fiche().getByText("Cet élément n'aura pas de fiche : il reste lisible et cherchable."),
+    ).toBeVisible();
+  });
+
+  test('A failed item says its reason', async () => {
+    const reasons = {
+      too_long: 'Fiche trop longue',
+      invalid_response: "Réponse de l'IA refusée",
+      request_errored: "Erreur du service d'analyse",
+      storage_failed: 'Enregistrement impossible',
+    } as const;
+    for (const [error, reason] of Object.entries(reasons)) {
+      await openFiche([
+        anItem({
+          title: `Échec ${error}`,
+          status: 'failed',
+          last_error: error as Item['last_error'],
+        }),
+      ]);
+      expect(fiche().getByText('Analyse en échec')).toBeVisible();
+      expect(fiche().getByText(reason)).toBeVisible();
+    }
+  });
+});
+
+describe('An image item shows its image, loaded on demand', () => {
+  const imageItem = () =>
+    anItem({
+      title: 'Capture d’écran',
+      kind: 'image',
+      url: null,
+      site_name: null,
+      assets: [{ id: 'A1', mime_type: 'image/png', width: 800, height: 600, size_bytes: 5_000 }],
+    });
+
+  test('The image is asked with the token', async () => {
+    await openFiche([imageItem()]);
+
+    expect(fiche().getByTestId('item-image').props.source).toEqual({
+      uri: `${TEST_SERVER_URL}/api/assets/A1`,
+      headers: { Authorization: `Bearer ${TEST_TOKEN}` },
+      cache: 'force-cache',
+    });
+  });
+
+  test('An image that does not load says so', async () => {
+    await openFiche([imageItem()]);
+
+    await fireEvent(fiche().getByTestId('item-image'), 'error', { nativeEvent: {} });
+
+    expect(fiche().getByText('Image disponible avec le réseau')).toBeVisible();
+  });
+
+  test('an image that did not load offline is asked again once the network is back', async () => {
+    const item = imageItem();
+    const app = await openFiche([item], {
+      server: (server) => {
+        server.fallback = () => answers.noAnswer();
+      },
+    });
+    await fireEvent(fiche().getByTestId('item-image'), 'error', { nativeEvent: {} });
+    expect(fiche().getByText('Image disponible avec le réseau')).toBeVisible();
+
+    await app.syncs({});
+
+    expect(fiche().getByTestId('item-image')).toBeVisible();
+    expect(fiche().queryByText('Image disponible avec le réseau')).toBeNull();
+  });
+
+  test('Pressing the image shows it full screen', async () => {
+    await openFiche([imageItem()]);
+
+    await press(fiche().getByRole('button', { name: "Agrandir l'image" }));
+    const viewer = within(screen.getByTestId('image-viewer'));
+    expect(viewer.getByTestId('item-image-full').props.source.uri).toBe(
+      `${TEST_SERVER_URL}/api/assets/A1`,
+    );
+    expect(viewer.getByRole('image', { name: 'Capture d’écran' })).toBeVisible();
+
+    await press(viewer.getByRole('button', { name: 'Fermer' }));
+    expect(screen.queryByTestId('image-viewer')).toBeNull();
+    expect(fiche().getByTestId('item-image')).toBeVisible();
+  });
+});
+
+describe('The fiche shows the capture note and the text of a note whole', () => {
+  test('A capture note is shown', async () => {
+    await openFiche([
+      anItem({ title: 'Spring Boot 4', user_note: 'À comparer avec notre version.' }),
+    ]);
+
+    expect(fiche().getByText('Note de capture')).toBeVisible();
+    expect(fiche().getByText('À comparer avec notre version.')).toBeVisible();
+    expect(fiche().queryByText('Texte de la note')).toBeNull();
+  });
+
+  test('A long note is shown whole', async () => {
+    const note = `${'a'.repeat(24_990)}👩 et la fin`;
+    await openFiche([
+      anItem({ title: 'Idée', kind: 'note', url: null, site_name: null, user_note: note }),
+    ]);
+
+    expect(fiche().getByText('Texte de la note')).toBeVisible();
+    expect(fiche().getByText(note).props.selectable).toBe(true);
+    expect(fiche().queryByText('Note de capture')).toBeNull();
+    expect(original()).toBeNull();
+  });
+});
+
+describe('A fiche that is not in the copy says so', () => {
+  test('An item removed while open says so', async () => {
+    const item = anAnalysedItem(genericExample(), {
+      title: 'Tarte tatin',
+      user_note: 'Pour dimanche',
+      read_status: 'in_progress',
+      read_progress: 0.1,
+    });
+    const app = await openFiche([item]);
+    await layOutFiche({ templateBottom: 3_000 });
+    await scrollFiche(1_100);
+    expect(fiche().getByText('Pour dimanche')).toBeVisible();
+
+    await app.syncs({ deletedItems: [item.id] });
+    expect(fiche().getByText(GONE)).toBeVisible();
+    expect(fiche().queryByText('Pour dimanche')).toBeNull();
+    await goBack();
+    await app.engine.idle();
+
+    expect(app.writes.requests.filter((request) => request.path.endsWith('/progress'))).toEqual([]);
+  });
+
+  test('An unknown item says so', async () => {
+    await renderApp({ content: {}, initialUrl: '/item/01JB8Z6Q4M1X2Y3Z4A99999999' });
+
+    expect(screen.getByText(GONE)).toBeVisible();
+  });
+
+  test('an item is not said removed before anything was copied', async () => {
+    await renderApp({
+      initialUrl: '/item/01JB8Z6Q4M1X2Y3Z4A99999999',
+      server: (server) => server.answer(answers.never()),
+    });
+
+    expect(screen.queryByText(GONE)).toBeNull();
+    expect(screen.getAllByText('Première synchronisation').length).toBeGreaterThan(0);
+  });
+});
+
+describe("A card opens the item's fiche", () => {
+  test('A card opens the fiche of its item', async () => {
+    const item = anAnalysedItem(techArticleFiche(), { title: 'Virtual threads' });
+    await openFiche([item], {
+      server: (server) => {
+        server.answer(answers.page(lastPage({}, 'T2')));
+        // The server's item once the opening's position is written.
+        server.fallback = () =>
+          answers.page(
+            lastPage(
+              {
+                items: [
+                  {
+                    ...item,
+                    read_status: 'in_progress',
+                    read_progress: 0,
+                    read_progress_at: '2026-12-03T09:00:00Z',
+                  },
+                ],
+              },
+              'T3',
+            ),
+          );
+      },
+      writes: (writes) => {
+        writes.fallback = () => writeAnswers.ok(item);
+      },
+    });
+
+    expect(fiche().getByText(/^Exemple fictif\. Spring Boot 3\.2/)).toBeVisible();
+    await goBack();
+
+    expect(
+      inTab('library').getByRole('button', { name: /^Virtual threads, .*en cours, 0 %/ }),
+    ).toBeVisible();
+  });
+
+  test('a double press opens an item once, and two items open one after the other', async () => {
+    const [first, second] = [anItem({ title: 'Tarte' }), anItem({ title: 'Soupe' })];
+    const app = await renderApp({ content: { items: [first, second] } });
+    const back = async () => {
+      await act(async () => router.back());
+      await settle(50);
+    };
+    for (const tab of ['library', 'today'] as const) {
+      const list = tab === 'library' ? '/library' : '/';
+      await pressTab(tab);
+      for (const item of [first, second]) {
+        const card = inTab(tab).getByRole('button', { name: new RegExp(`^${item.title}`) });
+        await act(async () => {
+          card.props.onClick(pressEvent);
+          card.props.onClick(pressEvent);
+        });
+        await settle(50);
+        expect(app.pathname()).toBe(`/item/${item.id}`);
+        await back();
+        expect(app.pathname()).toBe(list);
+      }
+    }
+  });
+
+  test('a double press on a filter opens its sheet once', async () => {
+    const app = await renderApp({ content: {} });
+    await pressTab('library');
+    const chip = inTab('library').getByRole('button', { name: 'Tags' });
+
+    await act(async () => {
+      chip.props.onClick(pressEvent);
+      chip.props.onClick(pressEvent);
+    });
+    await settle(50);
+    expect(app.pathname()).toBe('/filter/tags');
+    await press(screen.getByRole('button', { name: 'OK' }));
+
+    expect(app.pathname()).toBe('/library');
+  });
+});
+
+describe('The original opens outside the app', () => {
+  test('The original opens in the browser', async () => {
+    const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
+    await openFiche([anItem({ title: 'Tarte', url: 'https://example.com/a' })]);
+
+    await press(screen.getByRole('button', { name: "Ouvrir l'original" }));
+
+    expect(openURL.mock.calls).toEqual([['https://example.com/a']]);
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  test('Another scheme is never opened', async () => {
+    const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
+
+    for (const url of [null, 'javascript:alert(1)', 'file:///etc/hosts']) {
+      await openFiche([anItem({ title: 'Tarte', url, user_note: 'Ouvert' })]);
+      expect(fiche().getByText('Ouvert')).toBeVisible();
+      expect(original()).toBeNull();
+    }
+    expect(openURL).not.toHaveBeenCalled();
+  });
+
+  test('An original that does not open is said', async () => {
+    jest.spyOn(Linking, 'openURL').mockRejectedValue(new Error('Cannot open'));
+    await openFiche([anItem({ title: 'Tarte', url: 'https://example.com/a' })]);
+
+    await press(screen.getByRole('button', { name: "Ouvrir l'original" }));
+
+    expect(screen.getByText("Impossible d'ouvrir l'original.")).toBeVisible();
+  });
+});
+
+describe('The screens log nothing', () => {
+  test('Screens log no content', async () => {
+    const printed = captureConsole();
+    const url = 'https://marker.example.com/a';
+    jest.spyOn(Linking, 'openURL').mockRejectedValue(new Error(`Unable to open URL: ${url}`));
+    await renderApp({ content: { items: [anItem({ title: 'Tarte tatin', url })] } });
+    await pressTab('library');
+
+    await typeSearch('tatin');
+    await settle(50);
+    expect(listedTitles()).toEqual(['Tarte tatin']);
+    await press(inTab('library').getByRole('button', { name: /^Tarte tatin/ }));
+    await press(screen.getByRole('button', { name: "Ouvrir l'original" }));
+    expect(screen.getByText("Impossible d'ouvrir l'original.")).toBeVisible();
+
+    expect(printed()).not.toMatch(/tatin/i);
+    expect(printed()).not.toContain('marker.example.com');
+  });
+});

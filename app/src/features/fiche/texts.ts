@@ -1,0 +1,175 @@
+// Every text of the fiche screen and its accessibility labels (design D10 to D13, « Texts »),
+// as the mockups E1 to G6 give them. Pure: no React.
+
+/** Between « and », and before %, never on two lines. */
+export const NO_BREAK_SPACE = ' ';
+
+export const noticeTexts = {
+  private: "Privé · jamais envoyé à l'IA",
+  partial: 'Contenu partiel',
+  partialHint: "Ouvre l'original pour la suite.",
+  truncated: 'Contenu tronqué',
+  truncatedHint: "La page était trop longue : sa fin n'a pas été lue.",
+  reanalysis: 'Réanalyse prévue cette nuit',
+  reanalysisHint: 'Cette fiche reste affichée jusque-là.',
+} as const;
+
+export const analysisTexts = {
+  extracted: 'Fiche prévue cette nuit',
+  extractedHint: 'Hippo analyse les éléments capturés pendant la nuit.',
+  queued: 'Lecture de la page en cours…',
+  submitted: 'Analyse en cours cette nuit',
+  privateHint: "Cet élément n'aura pas de fiche : il reste lisible et cherchable.",
+  failed: 'Analyse en échec',
+  retry: 'Relancer cette nuit',
+  analyze: 'Analyser maintenant · plein tarif',
+} as const;
+
+/** The reason of a failed analysis (G3), by `last_error`. */
+export const failureReasons = {
+  too_long: 'Fiche trop longue',
+  invalid_response: "Réponse de l'IA refusée",
+  request_errored: "Erreur du service d'analyse",
+  storage_failed: 'Enregistrement impossible',
+} as const;
+
+export const menuTexts = {
+  pin: 'Épingler',
+  unpin: 'Ne plus épingler',
+  annotate: 'Annoter',
+  markRead: 'Marquer comme lu',
+  markUnread: 'Marquer comme non lu',
+  correct: 'Corriger…',
+  retry: 'Réanalyser cette nuit',
+  retrySubtitle: 'Tarif du batch',
+  analyze: 'Réanalyser maintenant',
+  analyzeSubtitle: 'Plein tarif',
+  delete: 'Supprimer',
+  /** The subtitle of an action that needs the network, offline. */
+  needsNetwork: 'Disponible avec le réseau',
+  /** The accessibility label of « ⋯ ». */
+  more: "Plus d'actions",
+} as const;
+
+/** An item the copy does not hold: unknown, or removed while shown (RG-79, RG-97). */
+export { ITEM_GONE as GONE } from '@/ui/itemGone';
+
+export const headerTexts = {
+  /** An item without category, as its card says (RG-13, G3). */
+  unsorted: 'À trier',
+  pinned: 'Épinglé',
+  private: 'Privé',
+} as const;
+
+/** « Hors ligne · N modifications en attente » (G1), the singular a session text. */
+export function pendingLine(count: number): string {
+  return count === 1
+    ? 'Hors ligne · 1 modification en attente'
+    : `Hors ligne · ${count} modifications en attente`;
+}
+
+/** The headings of the templates (E1 to E5). */
+export const templateTexts = {
+  tldr: 'TL;DR',
+  keyChanges: 'Ce qui change',
+  pitfalls: 'Pièges',
+  links: 'Liens',
+  goal: 'Objectif',
+  prerequisites: 'Prérequis',
+  steps: 'Étapes',
+  expectedResult: 'Résultat attendu',
+  troubleshooting: 'Dépannage',
+  keyPoints: 'Points clés',
+  /** Session text: a link of a fiche that does not open. */
+  linkFailed: "Impossible d'ouvrir le lien.",
+} as const;
+
+export const codeTexts = {
+  copy: 'Copier',
+  copied: 'Copié',
+  /** The accessibility label of « Copier ». */
+  copyLabel: 'Copier le code',
+} as const;
+
+export const noteTexts = {
+  capture: 'Note de capture',
+  note: 'Texte de la note',
+} as const;
+
+export const imageTexts = {
+  unavailable: 'Image disponible avec le réseau',
+  /** Session texts: the accessibility label of the image, the close button of the viewer. */
+  enlarge: "Agrandir l'image",
+  close: 'Fermer',
+} as const;
+
+export const readingTexts = {
+  read: 'Lu ✓',
+  /** Its accessibility label: the check mark is not read. */
+  readLabel: 'Lu',
+  /** Session text: the accessibility label of the ✕ of the offer. */
+  dismissResume: 'Fermer la reprise',
+} as const;
+
+/** « Reprendre à N % » (E3): the drawn text, its percent sign never alone on a line. */
+export function resumeText(percent: number): string {
+  return `Reprendre à ${percent}${NO_BREAK_SPACE}%`;
+}
+
+/** The same, read by VoiceOver, with plain spaces. */
+export function resumeLabel(percent: number): string {
+  return `Reprendre à ${percent} %`;
+}
+
+/** F5: the immediate analysis, its price said before it is sent (RG-33, RG-63). */
+export const analyzeConfirmation = {
+  title: 'Réanalyser maintenant ?',
+  message:
+    "L'analyse part tout de suite, au plein tarif, environ deux fois le prix de la nuit. La fiche sera remplacée et la lecture reprendra au début. Tes corrections et annotations sont gardées.",
+  verb: 'Réanalyser',
+  /** Not a deletion: « Réanalyser » is not red. */
+  destructive: false,
+} as const;
+
+/** F6: the deletion (RG-79). */
+export const deleteConfirmation = {
+  title: 'Supprimer cet élément ?',
+  message: 'La fiche, le contenu extrait et les images sont supprimés pour de bon.',
+  verb: 'Supprimer',
+} as const;
+
+export const actionTexts = {
+  /** While the immediate analysis waits (F5). */
+  analyzing: 'Analyse en cours…',
+  analysisBusy: 'Une analyse est déjà en cours, réessaie plus tard.',
+  budgetExceeded: 'Budget du mois atteint.',
+  analysisUnavailable: "Service d'analyse indisponible, rien n'a changé.",
+  /** Session texts: an immediate analysis without answer. */
+  analysisNoAnswer: 'Pas de réponse du serveur',
+  analysisNoAnswerHint:
+    "L'analyse a peut-être eu lieu : la fiche se mettra à jour à la prochaine synchronisation.",
+  deleteNoAnswer: 'Suppression impossible : serveur injoignable. Réessaie avec le réseau.',
+} as const;
+
+export const annotationTexts = {
+  heading: 'Mes annotations',
+  edit: 'Modifier',
+  /** Session text: the accessibility label of « Modifier ». */
+  editLabel: 'Modifier les annotations',
+  add: '＋ Ajouter une annotation',
+  addLabel: 'Ajouter une annotation',
+  /** The sheet (F4). */
+  title: 'Annotations',
+  save: 'Enregistrer',
+  cancel: 'Annuler',
+  help: "Cherchables et incluses dans l'export. Une réanalyse n'y touche jamais. Vider le texte efface les annotations.",
+  discard: 'Abandonner les modifications ?',
+  /** Session texts: the buttons of the discard question. */
+  keep: 'Annuler',
+  abandon: 'Abandonner',
+} as const;
+
+/** Said by VoiceOver after the meta line of a fiche in progress: how far it is read (plain spaces). */
+export function readLabel(percent: number): string {
+  return `lu à ${percent} %`;
+}

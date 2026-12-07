@@ -1,0 +1,174 @@
+import { anItem, genericFiche, type Item } from '@/features/offline/__fixtures__/builders';
+
+import { analysisStateOf, noticesOf } from './notices';
+
+const fiche = genericFiche('Résumé.');
+const analysed = (overrides: Partial<Item> = {}) =>
+  anItem({ status: 'analyzed', fiche, content_ok: true, ...overrides });
+const withoutFiche = (overrides: Partial<Item> = {}) =>
+  anItem({ fiche: undefined, content_ok: null, ...overrides });
+
+const titles = (item: Item) => noticesOf(item).map((notice) => [notice.title, ...notice.lines]);
+
+describe('noticesOf, the notices above a fiche (design D11)', () => {
+  test('an analysed item with a complete content has none', () => {
+    expect(noticesOf(analysed())).toEqual([]);
+  });
+
+  test('a private item with a fiche says it is never sent', () => {
+    expect(titles(analysed({ is_private: true }))).toEqual([["Privé · jamais envoyé à l'IA"]]);
+  });
+
+  test('a partial content is said with its reason, else without', () => {
+    expect(
+      titles(analysed({ content_ok: false, content_issue: "Seule l'introduction était lisible." })),
+    ).toEqual([
+      ['Contenu partiel', "Seule l'introduction était lisible.", "Ouvre l'original pour la suite."],
+    ]);
+    expect(titles(analysed({ content_ok: false, content_issue: null }))).toEqual([
+      ['Contenu partiel', "Ouvre l'original pour la suite."],
+    ]);
+  });
+
+  test('a truncated content is said', () => {
+    expect(titles(analysed({ content_truncated: true }))).toEqual([
+      ['Contenu tronqué', "La page était trop longue : sa fin n'a pas été lue."],
+    ]);
+  });
+
+  test.each(['extracted', 'submitted'] as const)(
+    'a fiche whose new analysis is %s says it stays until then',
+    (status) => {
+      expect(titles(analysed({ status }))).toEqual([
+        ['Réanalyse prévue cette nuit', 'Cette fiche reste affichée jusque-là.'],
+      ]);
+    },
+  );
+
+  test('a private fiche waiting for nothing says no reanalysis', () => {
+    expect(titles(analysed({ status: 'extracted', is_private: true }))).toEqual([
+      ["Privé · jamais envoyé à l'IA"],
+    ]);
+  });
+
+  test('the notices come in their order: private, partial, truncated', () => {
+    expect(
+      noticesOf(analysed({ is_private: true, content_ok: false, content_truncated: true })).map(
+        (notice) => notice.key,
+      ),
+    ).toEqual(['private', 'partial', 'truncated']);
+    expect(
+      noticesOf(analysed({ status: 'submitted', content_truncated: true })).map(
+        (notice) => notice.key,
+      ),
+    ).toEqual(['truncated', 'reanalysis']);
+  });
+
+  test('an item without fiche has no notice of a fiche', () => {
+    expect(noticesOf(withoutFiche({ is_private: true, status: 'queued' }))).toEqual([]);
+  });
+});
+
+describe('analysisStateOf, the state of an item without fiche or failed (design D11)', () => {
+  const online = { offline: false };
+
+  test('an analysed item with a fiche has none', () => {
+    expect(analysisStateOf(analysed(), online)).toBeNull();
+  });
+
+  test.each([
+    [
+      'extracted',
+      'Fiche prévue cette nuit',
+      ['Hippo analyse les éléments capturés pendant la nuit.'],
+    ],
+    ['queued', 'Lecture de la page en cours…', []],
+    ['submitted', 'Analyse en cours cette nuit', []],
+  ] as const)('an item without fiche at %s says why', (status, title, lines) => {
+    expect(analysisStateOf(withoutFiche({ status }), online)).toEqual({
+      key: status,
+      title,
+      lines,
+      actions: [],
+    });
+  });
+
+  test.each(['queued', 'extracted', 'failed'] as const)(
+    'a private item without fiche at %s says it will have none',
+    (status) => {
+      expect(analysisStateOf(withoutFiche({ status, is_private: true }), online)).toEqual({
+        key: 'private',
+        title: "Privé · jamais envoyé à l'IA",
+        lines: ["Cet élément n'aura pas de fiche : il reste lisible et cherchable."],
+        actions: [],
+      });
+    },
+  );
+
+  test.each([
+    ['too_long', 'Fiche trop longue'],
+    ['invalid_response', "Réponse de l'IA refusée"],
+    ['request_errored', "Erreur du service d'analyse"],
+    ['storage_failed', 'Enregistrement impossible'],
+  ] as const)('a failed item says its reason %s, with its two buttons', (error, reason) => {
+    expect(analysisStateOf(withoutFiche({ status: 'failed', last_error: error }), online)).toEqual({
+      key: 'failed',
+      title: 'Analyse en échec',
+      lines: [reason],
+      actions: [
+        { key: 'retry', title: 'Relancer cette nuit', disabled: false, note: null },
+        { key: 'analyze', title: 'Analyser maintenant · plein tarif', disabled: false, note: null },
+      ],
+    });
+  });
+
+  test('a failed item without reason says only that it failed', () => {
+    expect(
+      analysisStateOf(withoutFiche({ status: 'failed', last_error: null }), online)?.lines,
+    ).toEqual([]);
+  });
+
+  test('offline the buttons of a failed item wait for the network', () => {
+    expect(
+      analysisStateOf(withoutFiche({ status: 'failed', last_error: 'too_long' }), {
+        offline: true,
+      })?.actions,
+    ).toEqual([
+      {
+        key: 'retry',
+        title: 'Relancer cette nuit',
+        disabled: true,
+        note: 'Disponible avec le réseau',
+      },
+      {
+        key: 'analyze',
+        title: 'Analyser maintenant · plein tarif',
+        disabled: true,
+        note: 'Disponible avec le réseau',
+      },
+    ]);
+  });
+
+  test('a failed item that kept its fiche says it failed, with its buttons', () => {
+    const state = analysisStateOf(
+      analysed({ status: 'failed', last_error: 'request_errored' }),
+      online,
+    );
+    expect(state?.title).toBe('Analyse en échec');
+    expect(state?.actions.map((action) => action.key)).toEqual(['retry', 'analyze']);
+  });
+
+  test('a private failed item that kept its fiche offers neither button', () => {
+    expect(
+      analysisStateOf(
+        analysed({ status: 'failed', last_error: 'too_long', is_private: true }),
+        online,
+      ),
+    ).toEqual({
+      key: 'failed',
+      title: 'Analyse en échec',
+      lines: ['Fiche trop longue'],
+      actions: [],
+    });
+  });
+});

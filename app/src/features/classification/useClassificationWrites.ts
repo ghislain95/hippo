@@ -23,12 +23,17 @@ export type Send<A, T> = (
 ) => Promise<ClientAnswer<T>>;
 
 /**
- * Sends one write, bounded by `WRITE_TIMEOUT_MS`, and answers its outcome; never throws. Shared
- * with the completion of the review (review design D11).
+ * Sends one write, bounded by `WRITE_TIMEOUT_MS` unless another bound is given, and answers its
+ * outcome; never throws. Shared with the completion of the review (review design D11) and the
+ * network actions of the fiche (item-fiche design D14).
  */
-export async function sendBounded<A, T>(send: Send<A, T>, args: A): Promise<WriteOutcome<T>> {
+export async function sendBounded<A, T>(
+  send: Send<A, T>,
+  args: A,
+  timeoutMs: number = WRITE_TIMEOUT_MS,
+): Promise<WriteOutcome<T>> {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), WRITE_TIMEOUT_MS);
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
     return outcomeOf(await send(apiClient, args, controller.signal));
   } catch (error) {

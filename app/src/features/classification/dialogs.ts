@@ -11,12 +11,17 @@ export function tell({ title, message }: AlertText): void {
   Alert.alert(title, message);
 }
 
-/** Asks before a merge or a deletion; true once the destructive verb is pressed. */
-export function confirm({ title, message, verb }: Confirmation): Promise<boolean> {
+/** Asks before a merge, a deletion or a costly action; true once its verb is pressed. */
+export function confirm({
+  title,
+  message,
+  verb,
+  destructive = true,
+}: Confirmation): Promise<boolean> {
   return new Promise((resolve) => {
     Alert.alert(title, message, [
       { text: 'Annuler', style: 'cancel', onPress: () => resolve(false) },
-      { text: verb, style: 'destructive', onPress: () => resolve(true) },
+      { text: verb, style: destructive ? 'destructive' : 'default', onPress: () => resolve(true) },
     ]);
   });
 }

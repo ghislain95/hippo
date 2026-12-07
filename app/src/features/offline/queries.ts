@@ -1,5 +1,7 @@
 import type { components } from '@/api/schema.gen';
 import type { CacheExecutor, SqlValue } from '@/features/offline/db/CacheDb';
+import { overlayItem, tagIdsByName } from '@/features/offline/overlay';
+import type { QueuedWrite } from '@/features/offline/queue/WriteQueue';
 import { isBlank, matchExpression, searchWords } from '@/features/offline/searchQuery';
 
 type Item = components['schemas']['Item'];
@@ -49,6 +51,17 @@ export type LibraryEntry = Names & { summary: ItemSummary };
 
 /** An item with the names the copy holds for it. */
 export type ItemEntry = Names & { item: Item };
+
+/**
+ * An item as the fiche shows it (item-fiche design D8): the Item with its writes of the queue,
+ * its names, the names of its new tags the copy holds no tag for (id null), and how many of its
+ * writes the server has not accepted yet.
+ */
+export type FicheEntry = Omit<Names, 'tags'> & {
+  item: Item;
+  tags: { id: number | null; name: string }[];
+  pendingCount: number;
+};
 
 export type CategoryNode = Category & { subcategories: Category[] };
 
@@ -161,13 +174,14 @@ export async function countItems(db: CacheExecutor, filters: ItemFilters = {}): 
 }
 
 /**
- * The item in progress read last (RG-101), null when none is. Its date is compared as an instant,
- * not as text: RFC 3339 without trailing zeros does not sort as text. A date missing or unreadable
+ * The item in progress read last (RG-101), null when none is, with its pending reading writes
+ * (its summary carries them, item-fiche design D5). Its date is compared as an instant, not as
+ * text: RFC 3339 without trailing zeros does not sort as text. A date missing or unreadable
  * comes last, then the newest capture.
  */
 export async function itemToResume(db: CacheExecutor): Promise<LibraryEntry | null> {
   const rows = await db.all<{ id: string; read_at: string | null; created_ms: number }>(
-    `SELECT id, json_extract(item, '$.read_progress_at') AS read_at, created_ms
+    `SELECT id, json_extract(summary, '$.read_progress_at') AS read_at, created_ms
      FROM items WHERE read_status = 'in_progress'
      ORDER BY created_ms DESC, id DESC`,
   );
@@ -204,6 +218,42 @@ export async function getEntry(db: CacheExecutor, id: string): Promise<ItemEntry
   }
   const { summary: _, ...names } = entry;
   return { ...names, item: JSON.parse(row.item) as Item };
+}
+
+/**
+ * An item as the fiche shows it (item-fiche design D8): `writes` are the item's rows of the queue,
+ * pending and accepted; null for an id the copy lacks. The copy and the queue are two reads: any
+ * interleaving shows a write, since an accepted row stays until the sync after it.
+ */
+export async function getFicheEntry(
+  db: CacheExecutor,
+  writes: readonly QueuedWrite[],
+  id: string,
+): Promise<FicheEntry | null> {
+  const row = await db.first<{ item: string; summary: string }>(
+    'SELECT item, summary FROM items WHERE id = ?',
+    [id],
+  );
+  const [entry] = row === null ? [] : await entriesOf(db, [summaryOf(row)]);
+  if (row === null || entry === undefined) {
+    return null;
+  }
+  const { shown, extraTagNames } = overlayItem(
+    JSON.parse(row.item) as Item,
+    writes,
+    await tagIdsByName(db),
+  );
+  const tags: FicheEntry['tags'] = [
+    ...entry.tags,
+    ...extraTagNames.map((name) => ({ id: null, name })),
+  ].sort(byName);
+  return {
+    category: entry.category,
+    contentTypeName: entry.contentTypeName,
+    tags,
+    item: shown,
+    pendingCount: writes.filter((write) => write.itemId === id && write.acceptedMs === null).length,
+  };
 }
 
 function summaryOf(row: { summary: string }): ItemSummary {

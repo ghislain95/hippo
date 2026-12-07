@@ -1,0 +1,80 @@
+// The fictitious example fiches of docs/prompt/schemas/examples, and the opening of a fiche on the
+// app's real routes (item-fiche design D17). Imported by tests only.
+import { inlineText } from '@/features/fiche/templates/inlineText';
+import { anItem, type Fiche, type Item } from '@/features/offline/__fixtures__/builders';
+import { searchText } from '@/features/offline/searchText';
+import { inTab, press, pressTab, renderApp, type App, type AppOptions } from '@/testing/renderApp';
+
+import generic from '../../../../../docs/prompt/schemas/examples/generic.json';
+import techArticle from '../../../../../docs/prompt/schemas/examples/tech_article.json';
+import tutorial from '../../../../../docs/prompt/schemas/examples/tutorial.json';
+
+type FicheOf<T extends Fiche['template']> = Extract<Fiche, { template: T }>;
+
+/** The `tech_article` example. */
+export const techArticleFiche = (): FicheOf<'tech_article'> => ({
+  ...techArticle.fiche,
+  template: 'tech_article',
+});
+
+/** The `tutorial` example. */
+export const tutorialFiche = (): FicheOf<'tutorial'> => ({
+  ...tutorial.fiche,
+  template: 'tutorial',
+});
+
+/** The `generic` example. */
+export const genericExample = (): FicheOf<'generic'> => ({
+  ...generic.fiche,
+  template: 'generic',
+});
+
+/** When the example fiches were analysed. */
+export const ANALYZED_AT = '2026-11-20T03:00:00Z';
+
+/** An analysed item with a fiche. */
+export function anAnalysedItem(fiche: unknown, overrides: Partial<Item> = {}): Item {
+  return anItem({
+    status: 'analyzed',
+    analyzed_at: ANALYZED_AT,
+    // A fiche the contract cannot type is still what a server may have stored.
+    fiche: fiche as Fiche,
+    ...overrides,
+  });
+}
+
+/** A text of a fiche as it is read: its marks of bold and code left out. */
+export function plain(text: string): string {
+  return inlineText(text)
+    .map((piece) => piece.text)
+    .join('');
+}
+
+/** Every text of a fiche, as its index holds it, without the marks. */
+export function ficheLines(fiche: unknown): string[] {
+  return searchText(fiche)
+    .split('\n')
+    .filter((line) => line !== '')
+    .map(plain);
+}
+
+/** Starts the app on a copy holding `items`, then opens the first one from its library card. */
+export async function openFiche(
+  items: Item[],
+  options: Omit<AppOptions, 'content'> & { content?: AppOptions['content'] } = {},
+): Promise<App> {
+  const [item] = items;
+  if (item === undefined) {
+    throw new Error('No item to open');
+  }
+  const app = await renderApp({ ...options, content: { ...options.content, items } });
+  await pressTab('library');
+  await press(
+    inTab('library').getByRole('button', { name: new RegExp(`^${escaped(item.title)}`) }),
+  );
+  return app;
+}
+
+function escaped(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}

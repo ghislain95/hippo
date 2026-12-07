@@ -7,6 +7,8 @@ type Props = Omit<TextProps, 'allowFontScaling' | 'maxFontSizeMultiplier'> & {
   size?: TextSize;
   color?: ColorName;
   weight?: 'regular' | 'semibold' | 'bold';
+  /** Monospace, for code. */
+  mono?: boolean;
 };
 
 const weights = { regular: '400', semibold: '600', bold: '700' } as const;
@@ -19,6 +21,7 @@ export function ThemedText({
   size = 'body',
   color = 'text',
   weight = 'regular',
+  mono = false,
   style,
   ...props
 }: Props) {
@@ -31,6 +34,7 @@ export function ThemedText({
           fontSize: theme.textSizes[size],
           fontWeight: weights[weight],
           color: theme.colors[color],
+          ...(mono ? { fontFamily: theme.fonts.mono } : {}),
         },
         style,
       )}

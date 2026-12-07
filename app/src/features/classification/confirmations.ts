@@ -2,7 +2,13 @@
 // line. Pure.
 import { oneLine } from './names';
 
-export type Confirmation = { title: string; message: string; verb: string };
+export type Confirmation = {
+  title: string;
+  message: string;
+  verb: string;
+  /** Its verb in red: a deletion or a merge; true unless said otherwise. */
+  destructive?: boolean;
+};
 
 const FINAL_MERGE = "Une fusion ne s'annule pas.";
 

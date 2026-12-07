@@ -6,6 +6,11 @@ process.env.TZ = 'Europe/Paris';
 module.exports = {
   preset: 'jest-expo',
   globalSetup: '<rootDir>/jest.globalSetup.js',
+  // The first test of a screen suite loads every route of the app on a cold worker; on the CI
+  // runner, with coverage and parallel workers, that alone passed jest's 5 s default (item-fiche,
+  // PR #61), then every later test of the suite failed on overlapping act() calls. Locally the
+  // same suites take 4 s in all. A hung test still fails, after 20 s.
+  testTimeout: 20_000,
   moduleNameMapper: {
     '^@/(.*)$': '<rootDir>/src/$1',
   },

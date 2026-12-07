@@ -413,6 +413,8 @@ RG-95, RG-96, RG-97, RG-100, RG-101
 
 ### E5-04 — Fiche et templates · M
 
+🟡 Socle terminé le 7 décembre 2026 par le change `item-fiche` ([archive](../openspec/changes/archive/2026-12-07-item-fiche/proposal.md)) : écran Fiche, templates `generic`, `tech_article` et `tutorial` (les autres types s'affichent par le repli), lecture, actions, feuille « Corriger », vérifié sur le simulateur (iPhone 18 Pro) — **QA iPhone différée** à la QA groupée. Restent : les templates `tip`, `recipe`, `place`, `resource`, `note` (change suivant), la coloration du code.
+
 RG-40 à RG-45, RG-75 à RG-78 · ADR-0011
 - Un template par type : code coloré et copiable pour `tech_article` et `tutorial` ; ingrédients à cocher et mode pas à pas écran allumé pour `recipe` ; bouton « Ouvrir dans Plans » pour `place` ; template `generic`.
 - Barre de progression, enregistrement et reprise de la position, passage automatique en Lu.
@@ -420,7 +422,9 @@ RG-40 à RG-45, RG-75 à RG-78 · ADR-0011
 - Actions : ouvrir l'original, épingler, annoter, modifier type, catégorie et tags, réanalyser, supprimer.
 - Tests de rendu sur une fiche d'exemple par template.
 - Hérité d'E4-10 (change `markdown-export`, 7 décembre 2026) : les libellés des sections de chaque template sont ceux du tableau « Libellés et rendu » de l'[export](spec-v1.md#export-markdown) ; ceux de `tech_article`, `tutorial` et `generic` viennent des maquettes de la fiche validées par Ghislain le 7 décembre 2026.
-- Hérité d'E5-06 (change `review`, 7 décembre 2026) : les feuilles de correction (type, catégorie, tags) serviront aussi à la revue, par « Corriger… » sur un élément de l'écran Revue (feuille « Corriger », décidé par Ghislain le 7 décembre 2026).
+- Hérité d'E5-06 (change `review`, 7 décembre 2026) : les feuilles de correction (type, catégorie, tags) serviront aussi à la revue, par « Corriger… » sur un élément de l'écran Revue (feuille « Corriger », décidé par Ghislain le 7 décembre 2026). Fait par le change `item-fiche` : une seule feuille « Corriger » (`CorrectSheet`, route `correct/[id]`), ouverte par l'identifiant de l'élément ; la revue n'a plus qu'à ouvrir `correctionHref(id)` depuis une ligne d'élément.
+- Décidé avec Ghislain le 7 décembre 2026 (change `item-fiche`) : code copiable sans coloration dans le socle, la coloration venant avec les templates suivants (le « code coloré » d'ADR-0011 n'est donc pas encore fait) ; dépendance `expo-clipboard` acceptée ; templates du socle `generic`, `tech_article`, `tutorial` ; une seule entrée « Corriger… » au lieu de Type, Catégorie et Tags ; RG-102 ajoutée et RG-76 précisée ([métier](metier.md)).
+- À montrer à la QA groupée : les textes absents des maquettes, listés dans [design.md, « Texts »](../openspec/changes/archive/2026-12-07-item-fiche/design.md#texts) et ses notes *As implemented* ; la plus grande taille de texte ; VoiceOver ; une image sans réseau ; le clavier au-dessus des feuilles Annotations et Tags ; « Reprendre à N % » dans le bandeau collé sous la barre au lieu d'un bouton flottant (maquette E3).
 
 ### E5-05 — Capture dans l'appli · M
 
@@ -429,10 +433,13 @@ RG-01 à RG-08
 - Coller une URL, écrire ou dicter une note, choisir une image dans la photothèque, interrupteur Privé.
 - Hérité d'E2-04 (27 octobre 2026) : vérifier la taille de l'image (20 Mo, RG-02) avant l'envoi. Un `413` reçu en plein envoi peut arriver comme une erreur réseau, et une capture mise en attente hors ligne (RG-06) le rejouerait sans fin.
 - Hors ligne : la capture est mise en file locale et envoyée au retour du réseau, avec un `client_id` généré à la capture, pour qu'un renvoi ne crée jamais de doublon (RG-08).
+- Hérité d'E5-04 (change `item-fiche`, 7 décembre 2026) : la file d'écritures existe (`features/offline/queue`, fichier `hippo-writes.db`) avec son rejeu ([spec, « File d'écritures »](spec-v1.md#file-décritures)) ; la capture hors ligne la réutilise plutôt qu'une seconde file. Elle ne garde aujourd'hui que des écritures d'un élément existant (`PATCH`, `PUT /progress`) : une capture demande un nouveau genre de ligne et une montée de version de la file.
 
 ### E5-06 — Revue · M
 
 ✅ Terminé le 7 décembre 2026 par le change `review` ([archive](../openspec/changes/archive/2026-12-07-review/proposal.md)) : bloc « Revue de la nuit » dans Aujourd'hui, écran Revue, migration 2 de la copie locale ; vérifié sur le simulateur (iPhone 18 Pro) — **QA iPhone différée** à la QA groupée. Reste ouvert : « Corriger… » un élément depuis la revue, à ajouter quand les feuilles de correction de la Fiche (E5-04) seront sur `main` (libellé « Corriger… », feuille « Corriger », décidé par Ghislain le 7 décembre 2026). À montrer à la QA groupée : l'heure « 08:12 » au lieu du « 8:12 » de la maquette ; la ligne d'aide « Tout est juste par défaut : corrige seulement ce qui est faux. », affichée avant que « Corriger… » existe ; le texte « Aucun élément rangé pour l'instant. » (avant une première revue).
+
+Note (change `item-fiche`, 7 décembre 2026) : « Corriger… » est disponible pour la revue. La feuille « Corriger » est la route `correct/[id]` ; `features/classification/index.ts` exporte `CorrectSheet({ itemId })` et `correctionHref(itemId)` (`/correct/<id>`). Ajouter « Corriger… » sur une ligne d'élément de l'écran Revue revient à `router.push(correctionHref(id))` ; la correction passe par la file d'écritures, hors ligne comprise.
 
 RG-70 à RG-73
 - Liste des éléments analysés depuis la dernière revue ; propositions mises en évidence ; accepter, renommer ou fusionner en un geste ; corriger un élément.
@@ -462,7 +469,7 @@ RG-70 à RG-73
 
 ### E5-09 — Hors ligne · M
 
-🟡 Partie lecture et recherche terminée le 2 décembre 2026 par le change `offline-cache` ([archive](../openspec/changes/archive/2026-12-02-offline-cache/proposal.md)), vérifiée sur le simulateur ; QA iPhone avec la Bibliothèque (E5-03), lors de la QA groupée. Les écritures hors ligne restent ouvertes.
+✅ Terminé le 7 décembre 2026, en deux changes. Lecture et recherche : change `offline-cache`, 2 décembre 2026 ([archive](../openspec/changes/archive/2026-12-02-offline-cache/proposal.md)), vérifiées sur le simulateur ; QA iPhone avec la Bibliothèque (E5-03), lors de la QA groupée. Écritures hors ligne : change `item-fiche`, 7 décembre 2026 ([archive](../openspec/changes/archive/2026-12-07-item-fiche/proposal.md)) : épingle, annotations, position, Lu / Non lu, type, catégorie et tags, mis en file et rejoués (RG-102), vérifiées sur le simulateur (iPhone 18 Pro) — **QA iPhone différée** à la QA groupée. La capture hors ligne n'en fait pas partie : elle vient avec [E5-05](#e5-05--capture-dans-lappli--m).
 
 RG-97 · ADR-0018
 - Cache local synchronisé ; lecture et recherche sans réseau ; écritures rejouées au retour du réseau.

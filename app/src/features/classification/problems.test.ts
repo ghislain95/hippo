@@ -30,6 +30,16 @@ describe('outcomeOf', () => {
     ['401', answer(401, problem(401, 'about:blank')), { kind: 'tokenRefused' }],
     ['502', answer(502, '<html>Bad gateway</html>'), { kind: 'noAnswer' }],
     ['503', answer(503, problem(503, 'about:blank')), { kind: 'noAnswer' }],
+    [
+      '503 analysis-unavailable, said by the server',
+      answer(503, problem(503, 'urn:hippo:problem:analysis-unavailable', 'Down.')),
+      {
+        kind: 'refused',
+        status: 503,
+        type: 'urn:hippo:problem:analysis-unavailable',
+        detail: 'Down.',
+      },
+    ],
     ['504', answer(504), { kind: 'noAnswer' }],
     [
       '409 category-not-empty with its detail',

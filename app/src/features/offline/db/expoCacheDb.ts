@@ -8,17 +8,19 @@ import {
   type SqlParams,
 } from '@/features/offline/db/CacheDb';
 import { COPY_FILE_NAME, openCopyInCaches } from '@/features/offline/db/openCopyInCaches';
+import { openQueueInCaches, QUEUE_FILE_NAME } from '@/features/offline/db/openQueueInCaches';
 import { copyFingerprint } from '@/features/offline/schema';
 
 // The only module that imports expo-sqlite (design D1). It holds no logic: it is checked on the
 // simulator (task 8), the logic above it on node:sqlite in jest. Never the synchronous API.
 
 /**
- * Opens the copy's file in `folder` (created if missing): reads on the shared connection, every
- * write chained on `withExclusiveTransactionAsync`, its own connection, in WAL mode (D7).
+ * Opens the file `fileName` in `folder` (created if missing), the copy's or the queue's: reads on
+ * the shared connection, every write chained on `withExclusiveTransactionAsync`, its own
+ * connection, in WAL mode (D7; item-fiche design D2).
  */
-export async function openExpoCacheDb(folder: string): Promise<CacheDb> {
-  const db = await openDatabaseAsync(COPY_FILE_NAME, undefined, folder);
+export async function openExpoDb(folder: string, fileName: string): Promise<CacheDb> {
+  const db = await openDatabaseAsync(fileName, undefined, folder);
   await db.execAsync('PRAGMA journal_mode = WAL');
   const chain = createWriteChain();
 
@@ -46,7 +48,20 @@ export function openOfflineCopy(): Promise<CacheDb | null> {
   const config = readConfig();
   return openCopyInCaches(
     defaultDatabaseDirectory,
-    openExpoCacheDb,
+    (folder) => openExpoDb(folder, COPY_FILE_NAME),
+    copyFingerprint(config.apiUrl, config.apiToken),
+  );
+}
+
+/**
+ * Opens the app's queue of writes beside the copy, bound to the same fingerprint; null when
+ * unavailable (item-fiche design D2).
+ */
+export function openOfflineQueue(): Promise<CacheDb | null> {
+  const config = readConfig();
+  return openQueueInCaches(
+    defaultDatabaseDirectory,
+    (folder) => openExpoDb(folder, QUEUE_FILE_NAME),
     copyFingerprint(config.apiUrl, config.apiToken),
   );
 }

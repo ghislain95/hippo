@@ -1,0 +1,281 @@
+import type { components } from '@/api/schema.gen';
+import type { CacheDb, CacheExecutor, SqlValue } from '@/features/offline/db/CacheDb';
+
+type ItemPatch = components['schemas']['ItemPatch'];
+type ReadingProgress = components['schemas']['ReadingProgress'];
+type ForcedReadStatus = components['schemas']['ForcedReadStatus'];
+
+/** A field of the item, sent alone by `PATCH /api/items/{item_id}` (design D3). */
+export type FieldKind = 'pin' | 'annotations' | 'category' | 'content_type' | 'tags';
+
+/** A reading row, sent by `PUT /api/items/{item_id}/progress`: at most one of each per item. */
+export type ReadingKind = 'unread' | 'reading';
+
+type Row = {
+  seq: number;
+  itemId: string;
+  /** The analysis date of the fiche a position was measured on; null without a position. */
+  analyzedAt: string | null;
+  /** When the user made the write, in milliseconds since the epoch. */
+  writtenMs: number;
+  /** When the server accepted it; null while pending. */
+  acceptedMs: number | null;
+};
+
+/** A write of the queue, pending or accepted, as it is sent. */
+export type QueuedWrite =
+  | (Row & { kind: FieldKind; body: ItemPatch })
+  | (Row & { kind: ReadingKind; body: ReadingProgress });
+
+type StoredRow = {
+  seq: number;
+  item_id: string;
+  kind: string;
+  body: string;
+  analyzed_at: string | null;
+  written_ms: number;
+  accepted_ms: number | null;
+};
+
+const COLUMNS = 'seq, item_id, kind, body, analyzed_at, written_ms, accepted_ms';
+const FIELD_KINDS: readonly string[] = ['pin', 'annotations', 'category', 'content_type', 'tags'];
+const READING_KINDS: readonly string[] = ['unread', 'reading'];
+
+/**
+ * The local queue of the writes of RG-102 (item-fiche design D2, D3), on its own file. One method
+ * per gesture, each one write of the queue's chain; a row's `seq` follows its last change: a
+ * replaced or merged row is deleted and inserted again, so that a `seq` names one content only
+ * and the replay can accept exactly what it sent. The rows stay until the server accepted them
+ * and a sync started after brought them (`dropAccepted`).
+ */
+export class WriteQueue {
+  private readonly db: CacheDb;
+
+  constructor(db: CacheDb) {
+    this.db = db;
+  }
+
+  setPinned(itemId: string, pinned: boolean, writtenMs: number): Promise<void> {
+    return this.replace(itemId, 'pin', { is_pinned: pinned }, writtenMs);
+  }
+
+  /** Trimmed at its edges as RG-09 says; a blank text clears the annotations. */
+  setAnnotations(itemId: string, text: string, writtenMs: number): Promise<void> {
+    const trimmed = text.trim();
+    return this.replace(
+      itemId,
+      'annotations',
+      { annotations: trimmed === '' ? null : trimmed },
+      writtenMs,
+    );
+  }
+
+  /** Null moves the item to À trier. */
+  setCategory(itemId: string, categoryId: number | null, writtenMs: number): Promise<void> {
+    return this.replace(itemId, 'category', { category_id: categoryId }, writtenMs);
+  }
+
+  setContentType(itemId: string, key: string, writtenMs: number): Promise<void> {
+    return this.replace(itemId, 'content_type', { content_type: key }, writtenMs);
+  }
+
+  /** Names already normalised and checked by the caller (RG-58), five at most. */
+  setTags(itemId: string, names: readonly string[], writtenMs: number): Promise<void> {
+    return this.replace(itemId, 'tags', { tags: [...names] }, writtenMs);
+  }
+
+  /**
+   * A forced read status (RG-75): « Non lu » replaces every reading write of the item before
+   * it; « Lu » is merged into its reading row, so that a position after it is sent with it.
+   */
+  forceReadStatus(itemId: string, status: ForcedReadStatus, writtenMs: number): Promise<void> {
+    return this.db.write(async (tx) => {
+      if (status === 'to_read') {
+        await tx.run("DELETE FROM writes WHERE item_id = ? AND kind IN ('unread', 'reading')", [
+          itemId,
+        ]);
+        await insert(tx, itemId, 'unread', { read_status: 'to_read' }, null, writtenMs);
+        return;
+      }
+      const current = await readingRow(tx, itemId);
+      await tx.run("DELETE FROM writes WHERE item_id = ? AND kind = 'reading'", [itemId]);
+      await insert(
+        tx,
+        itemId,
+        'reading',
+        { ...current?.body, read_status: 'read' },
+        current?.analyzedAt ?? null,
+        writtenMs,
+      );
+    });
+  }
+
+  /** A position, merged into the item's reading row with the fiche it was measured on. */
+  recordPosition(
+    itemId: string,
+    position: number,
+    analyzedAt: string,
+    writtenMs: number,
+  ): Promise<void> {
+    return this.db.write(async (tx) => {
+      const current = await readingRow(tx, itemId);
+      await tx.run("DELETE FROM writes WHERE item_id = ? AND kind = 'reading'", [itemId]);
+      await insert(
+        tx,
+        itemId,
+        'reading',
+        { ...current?.body, read_progress: position },
+        analyzedAt,
+        writtenMs,
+      );
+    });
+  }
+
+  /** A field written again: its row deleted and inserted at the end, pending. */
+  private replace(
+    itemId: string,
+    kind: FieldKind,
+    body: ItemPatch,
+    writtenMs: number,
+  ): Promise<void> {
+    return this.db.write(async (tx) => {
+      await tx.run('DELETE FROM writes WHERE item_id = ? AND kind = ?', [itemId, kind]);
+      await insert(tx, itemId, kind, body, null, writtenMs);
+    });
+  }
+
+  /** Every row still in the queue, pending or accepted, in `seq` order. */
+  async pending(): Promise<QueuedWrite[]> {
+    const rows = await this.db.all<StoredRow>(`SELECT ${COLUMNS} FROM writes ORDER BY seq`);
+    return rows.map(writeOf);
+  }
+
+  /** The rows of one item still in the queue, pending or accepted, in `seq` order. */
+  async pendingFor(itemId: string): Promise<QueuedWrite[]> {
+    const rows = await this.db.all<StoredRow>(
+      `SELECT ${COLUMNS} FROM writes WHERE item_id = ? ORDER BY seq`,
+      [itemId],
+    );
+    return rows.map(writeOf);
+  }
+
+  /** The rows of one item the server has not accepted yet. */
+  async pendingCount(itemId: string): Promise<number> {
+    const row = await this.db.first<{ n: number }>(
+      'SELECT count(*) AS n FROM writes WHERE item_id = ? AND accepted_ms IS NULL',
+      [itemId],
+    );
+    return row?.n ?? 0;
+  }
+
+  /** The row `seq` was accepted at `acceptedMs`; nothing when it changed meanwhile. */
+  accept(seq: number, acceptedMs: number): Promise<void> {
+    return this.db.write((tx) =>
+      tx.run('UPDATE writes SET accepted_ms = ? WHERE seq = ?', [acceptedMs, seq]),
+    );
+  }
+
+  drop(seq: number): Promise<void> {
+    return this.db.write((tx) => tx.run('DELETE FROM writes WHERE seq = ?', [seq]));
+  }
+
+  /**
+   * Removes the position of the item's reading row, kept in its place with a forced Lu, deleted
+   * when nothing remains (RG-62).
+   */
+  dropPositions(itemId: string): Promise<void> {
+    return this.db.write(async (tx) => {
+      const current = await readingRow(tx, itemId);
+      if (current === null) {
+        return;
+      }
+      const { read_progress: _, ...rest } = current.body;
+      if (rest.read_status === undefined) {
+        await tx.run('DELETE FROM writes WHERE seq = ?', [current.seq]);
+      } else {
+        await tx.run('UPDATE writes SET body = ?, analyzed_at = NULL WHERE seq = ?', [
+          JSON.stringify(rest),
+          current.seq,
+        ]);
+      }
+    });
+  }
+
+  dropItem(itemId: string): Promise<void> {
+    return this.db.write((tx) => tx.run('DELETE FROM writes WHERE item_id = ?', [itemId]));
+  }
+
+  /** Removes the rows accepted strictly before `beforeMs`; answers their items. */
+  dropAccepted(beforeMs: number): Promise<string[]> {
+    return this.db.write(async (tx) => {
+      const rows = await tx.all<{ item_id: string }>(
+        `SELECT item_id FROM writes WHERE accepted_ms IS NOT NULL AND accepted_ms < ?
+         GROUP BY item_id ORDER BY min(seq)`,
+        [beforeMs],
+      );
+      await tx.run('DELETE FROM writes WHERE accepted_ms IS NOT NULL AND accepted_ms < ?', [
+        beforeMs,
+      ]);
+      return rows.map((row) => row.item_id);
+    });
+  }
+
+  /** The items that have a row in the queue, by their first row. */
+  async queuedItemIds(): Promise<string[]> {
+    const rows = await this.db.all<{ item_id: string }>(
+      'SELECT item_id FROM writes GROUP BY item_id ORDER BY min(seq)',
+    );
+    return rows.map((row) => row.item_id);
+  }
+}
+
+async function insert(
+  tx: CacheExecutor,
+  itemId: string,
+  kind: FieldKind | ReadingKind,
+  body: ItemPatch | ReadingProgress,
+  analyzedAt: string | null,
+  writtenMs: number,
+): Promise<void> {
+  const values: SqlValue[] = [itemId, kind, JSON.stringify(body), analyzedAt, writtenMs];
+  await tx.run(
+    'INSERT INTO writes (item_id, kind, body, analyzed_at, written_ms) VALUES (?, ?, ?, ?, ?)',
+    values,
+  );
+}
+
+async function readingRow(
+  tx: CacheExecutor,
+  itemId: string,
+): Promise<{ seq: number; body: ReadingProgress; analyzedAt: string | null } | null> {
+  const row = await tx.first<StoredRow>(
+    `SELECT ${COLUMNS} FROM writes WHERE item_id = ? AND kind = 'reading'`,
+    [itemId],
+  );
+  return row === null
+    ? null
+    : { seq: row.seq, body: JSON.parse(row.body) as ReadingProgress, analyzedAt: row.analyzed_at };
+}
+
+/** A stored row as the app reads it; its body is the JSON the queue wrote. */
+function writeOf(row: StoredRow): QueuedWrite {
+  const base: Row = {
+    seq: row.seq,
+    itemId: row.item_id,
+    analyzedAt: row.analyzed_at,
+    writtenMs: row.written_ms,
+    acceptedMs: row.accepted_ms,
+  };
+  if (FIELD_KINDS.includes(row.kind)) {
+    return { ...base, kind: row.kind as FieldKind, body: JSON.parse(row.body) as ItemPatch };
+  }
+  if (READING_KINDS.includes(row.kind)) {
+    return {
+      ...base,
+      kind: row.kind as ReadingKind,
+      body: JSON.parse(row.body) as ReadingProgress,
+    };
+  }
+  // The table's CHECK keeps any other kind out.
+  throw new Error('A write of the queue has an unknown kind');
+}
