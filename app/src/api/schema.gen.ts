@@ -1247,7 +1247,9 @@ export interface components {
              */
             last_review_at: string;
         };
+        /** @description The authenticated user's statistics, read in one snapshot of the database (RG-90). */
         Stats: {
+            /** @description The number of the user's live items at each processing status, private items included; a deleted item counts nowhere, and a status without items is 0. */
             items_by_status: {
                 queued: number;
                 extracted: number;
@@ -1255,13 +1257,21 @@ export interface components {
                 analyzed: number;
                 failed: number;
             };
-            /** @description Items waiting for the next batch. */
+            /** @description Items the next nightly batch would select, without its cap of 200 items per batch; live, `extracted` and not private (RG-12, RG-32). A queued reanalysis counts; an item waiting for its extraction does not. */
             queue_size: number;
+            /** @description The user's live items in `failed` (RG-35); always equal to `items_by_status.failed`. */
             failed_count: number;
-            /** @description AI cost of the current month, from the tokens really used (RG-80, RG-82). */
+            /**
+             * Format: double
+             * @description Recorded AI cost of the current calendar month in Paris time, from the tokens really used (RG-80, RG-82) - the user's batches, by the month they were sent, and immediate analyses. A batch still in progress counts once its cost is recorded. The very sum the budget guards compare; unrounded.
+             */
             month_cost_usd: number;
+            /**
+             * Format: double
+             * @description The configured monthly budget (`MONTHLY_BUDGET_USD`).
+             */
             monthly_budget_usd: number;
-            /** @description No analysis until the 1st of next month (RG-81). */
+            /** @description True when `month_cost_usd` is at least `monthly_budget_usd` (a budget of 0 is reached at once); no analysis is sent, nightly nor immediate, until the 1st of next month in Paris time (RG-81). */
             budget_reached: boolean;
         };
         /** @description A deleted item; nothing but its id stays (RG-79). */

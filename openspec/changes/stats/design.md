@@ -28,7 +28,7 @@ Not a structuring change (no new contract member, no migration, no new mechanism
 
 `store.Stats(ctx, userID, from, to)` opens a `BeginTx(ReadOnly)` (conventions: reads in one WAL snapshot) and runs:
 
-1. `SELECT status, is_private, COUNT(*) FROM items WHERE user_id = ? AND deleted_at IS NULL GROUP BY status, is_private`, from which it sums the counts by status and the queue (`extracted` and `is_private = 0`). The queue condition is the selection of `AnalysisQueue`; both read a shared constant (`analysisQueueWhere`) so that they cannot drift.
+1. `SELECT status, COUNT(*), COALESCE(SUM(<analysisQueueWhere>), 0) FROM items WHERE user_id = ? AND deleted_at IS NULL GROUP BY status`: the count of each status, and the queue as the sum of the queue condition read as a boolean (`extracted`, `is_private = 0`, not deleted). The queue condition is the selection of `AnalysisQueue`; both read the shared constant `analysisQueueWhere`, written once in the SQL text of each, so that they cannot drift.
 2. The spend query of `MonthSpend`, moved to a helper over a `querier` (the `*sql.DB` or the `*sql.Tx`), so that `MonthSpend` and `Stats` share one SQL text.
 
 It answers `store.Stats{ByStatus map[string]int, Queue int, MonthSpend float64}`, every status of the `CHECK` present (zero when absent). Both filter by `user_id` (RG-90). An index is not needed: one user, a few thousand items; the `GROUP BY` reads the `user_id` index already there.
@@ -39,7 +39,7 @@ It answers `store.Stats{ByStatus map[string]int, Queue int, MonthSpend float64}`
 
 ### D5. Contract
 
-No member changes. Descriptions made precise in `Stats`: `items_by_status` counts live items, private ones included; `queue_size` excludes private items and is not capped; `failed_count` equals `items_by_status.failed`; `month_cost_usd` is the month in Paris time, batches by their send date and immediate analyses. `info.version` 0.7.1 (descriptions only). The two app sessions are told; the generated TypeScript changes in its comments only.
+No member changes. Descriptions made precise in `Stats`: `items_by_status` counts live items, private ones included; `queue_size` excludes private items and is not capped; `failed_count` equals `items_by_status.failed`; `month_cost_usd` is the month in Paris time, batches by their send date and immediate analyses. `month_cost_usd` and `monthly_budget_usd` gain `format: double`, as `read_progress` has: without it oapi-codegen generates `float32`, which could answer a spend just under the budget rounded up to it next to `budget_reached: false`; the JSON number and the TypeScript type (`number`) do not change. `info.version` 0.7.1 (descriptions and format only). The two app sessions are told; the generated TypeScript changes in its comments only.
 
 ### D6. Wiring
 

@@ -8,6 +8,7 @@ import (
 	"sync"
 	"testing"
 	"time"
+	_ "time/tzdata" // Asia/Tokyo without a time zone database on the machine
 
 	"github.com/ghislain95/hippo/backend/internal/capture"
 	"github.com/ghislain95/hippo/backend/internal/schedule"
@@ -374,4 +375,68 @@ func (b *syncBuffer) String() string {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	return b.buf.String()
+}
+
+func TestMonthBounds(t *testing.T) {
+	loc := paris(t)
+	for _, tc := range []struct {
+		name     string
+		now      time.Time
+		from, to time.Time
+	}{
+		{
+			"the month in winter time starts at 23:00 UTC the day before",
+			utc(2027, 2, 15, 9, 0), utc(2027, 1, 31, 23, 0), utc(2027, 2, 28, 23, 0),
+		},
+		{
+			"the month in summer time starts at 22:00 UTC the day before",
+			utc(2027, 7, 15, 9, 0), utc(2027, 6, 30, 22, 0), utc(2027, 7, 31, 22, 0),
+		},
+		{
+			"a month across the spring clock change",
+			utc(2027, 3, 15, 9, 0), utc(2027, 2, 28, 23, 0), utc(2027, 3, 31, 22, 0),
+		},
+		{
+			"a month across the autumn clock change",
+			utc(2026, 10, 15, 9, 0), utc(2026, 9, 30, 22, 0), utc(2026, 10, 31, 23, 0),
+		},
+		{
+			"an instant still in the previous month in UTC is in the next month in Paris",
+			utc(2026, 10, 31, 23, 30), utc(2026, 10, 31, 23, 0), utc(2026, 11, 30, 23, 0),
+		},
+		{
+			"the last instant of a Paris month stays in it",
+			utc(2026, 11, 30, 22, 59), utc(2026, 10, 31, 23, 0), utc(2026, 11, 30, 23, 0),
+		},
+		{
+			"December runs to the first of January of the next year",
+			utc(2026, 12, 7, 9, 0), utc(2026, 11, 30, 23, 0), utc(2026, 12, 31, 23, 0),
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			from, to := schedule.MonthBounds(tc.now, loc)
+			if !from.Equal(tc.from) || !to.Equal(tc.to) {
+				t.Errorf("MonthBounds(%v) = [%v, %v), want [%v, %v)", tc.now, from, to, tc.from, tc.to)
+			}
+			if from.Location() != time.UTC || to.Location() != time.UTC {
+				t.Errorf("MonthBounds(%v) in %v and %v, want UTC", tc.now, from.Location(), to.Location())
+			}
+		})
+	}
+
+	t.Run("the zone of the machine does not count", func(t *testing.T) {
+		// time.Local is read once at start-up, so t.Setenv("TZ", …) would prove nothing; the
+		// test is not parallel.
+		local := time.Local
+		tokyo, err := time.LoadLocation("Asia/Tokyo")
+		if err != nil {
+			t.Fatal(err)
+		}
+		time.Local = tokyo
+		t.Cleanup(func() { time.Local = local })
+		from, to := schedule.MonthBounds(utc(2026, 10, 31, 23, 30).In(tokyo), loc)
+		if !from.Equal(utc(2026, 10, 31, 23, 0)) || !to.Equal(utc(2026, 11, 30, 23, 0)) {
+			t.Errorf("MonthBounds = [%v, %v), want November in Paris", from, to)
+		}
+	})
 }

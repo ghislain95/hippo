@@ -20,8 +20,3 @@ type notImplemented struct{}
 func (notImplemented) ExportArchive(context.Context, ExportArchiveRequestObject) (ExportArchiveResponseObject, error) {
 	return nil, errNotImplemented
 }
-
-// GetStats is not implemented yet.
-func (notImplemented) GetStats(context.Context, GetStatsRequestObject) (GetStatsResponseObject, error) {
-	return nil, errNotImplemented
-}

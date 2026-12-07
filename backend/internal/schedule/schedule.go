@@ -135,6 +135,16 @@ func (d Daily) Next(after time.Time, loc *time.Location) time.Time {
 	return run
 }
 
+// MonthBounds returns midnight of the first day of the calendar month of now in loc, and of the
+// next month, in UTC: the bounds of the month's AI spend, read by the budget guards and by the
+// statistics (RG-81, RG-82; nightly-batch design D3, stats design D2). Midnight never falls in a
+// clock change in Paris.
+func MonthBounds(now time.Time, loc *time.Location) (from, to time.Time) {
+	local := now.In(loc)
+	start := time.Date(local.Year(), local.Month(), 1, 0, 0, 0, 0, loc)
+	return start.UTC(), start.AddDate(0, 1, 0).UTC()
+}
+
 // Clock is the time source of Run: the real clock in production, a fake one in tests.
 type Clock interface {
 	Now() time.Time

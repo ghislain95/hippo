@@ -1140,11 +1140,15 @@ type ReviewDoneRequest struct {
 	ReviewedUntil time.Time `json:"reviewed_until"`
 }
 
-// Stats defines model for Stats.
+// Stats The authenticated user's statistics, read in one snapshot of the database (RG-90).
 type Stats struct {
-	// BudgetReached No analysis until the 1st of next month (RG-81).
+	// BudgetReached True when `month_cost_usd` is at least `monthly_budget_usd` (a budget of 0 is reached at once); no analysis is sent, nightly nor immediate, until the 1st of next month in Paris time (RG-81).
 	BudgetReached bool `json:"budget_reached"`
-	FailedCount   int  `json:"failed_count"`
+
+	// FailedCount The user's live items in `failed` (RG-35); always equal to `items_by_status.failed`.
+	FailedCount int `json:"failed_count"`
+
+	// ItemsByStatus The number of the user's live items at each processing status, private items included; a deleted item counts nowhere, and a status without items is 0.
 	ItemsByStatus struct {
 		Analyzed  int `json:"analyzed"`
 		Extracted int `json:"extracted"`
@@ -1153,11 +1157,13 @@ type Stats struct {
 		Submitted int `json:"submitted"`
 	} `json:"items_by_status"`
 
-	// MonthCostUsd AI cost of the current month, from the tokens really used (RG-80, RG-82).
-	MonthCostUsd     float32 `json:"month_cost_usd"`
-	MonthlyBudgetUsd float32 `json:"monthly_budget_usd"`
+	// MonthCostUsd Recorded AI cost of the current calendar month in Paris time, from the tokens really used (RG-80, RG-82) - the user's batches, by the month they were sent, and immediate analyses. A batch still in progress counts once its cost is recorded. The very sum the budget guards compare; unrounded.
+	MonthCostUsd float64 `json:"month_cost_usd"`
 
-	// QueueSize Items waiting for the next batch.
+	// MonthlyBudgetUsd The configured monthly budget (`MONTHLY_BUDGET_USD`).
+	MonthlyBudgetUsd float64 `json:"monthly_budget_usd"`
+
+	// QueueSize Items the next nightly batch would select, without its cap of 200 items per batch; live, `extracted` and not private (RG-12, RG-32). A queued reanalysis counts; an item waiting for its extraction does not.
 	QueueSize int `json:"queue_size"`
 }
 

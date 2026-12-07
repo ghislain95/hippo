@@ -16,7 +16,7 @@ Framed with Ghislain on 5 December 2026, together with E4-10 (`markdown-export`)
   - `monthly_budget_usd`: the configured budget (`MONTHLY_BUDGET_USD`);
   - `budget_reached`: true when `month_cost_usd` reaches the budget, by the same comparison as the guards (RG-81).
 - The route reads only; it sends nothing to the AI and writes nothing.
-- Contract: descriptions of `Stats` made precise (private items, deleted items, the month in Paris time); no member added or removed; `info.version` 0.7.1.
+- Contract: descriptions of `Stats` made precise (private items, deleted items, the month in Paris time), and `format: double` on `month_cost_usd` and `monthly_budget_usd` so that the generated Go types are `float64`, not `float32` (design D5); no member added or removed; `info.version` 0.7.1.
 
 ## Capabilities
 
@@ -34,7 +34,7 @@ None.
 - **AI cost**: none. No path of this change calls the AI.
 - **Private items**: no new path to the AI. They are counted by status, never sent.
 - **Persisted data**: none. No migration.
-- **API contract**: `getStats` implemented (was `501`); descriptions of `Stats` only, `info.version` 0.7.1. The generated client changes only in its comments.
+- **API contract**: `getStats` implemented (was `501`); descriptions of `Stats` and `format: double` on its two amounts, `info.version` 0.7.1. The JSON on the wire is unchanged; the generated Go types become `float64`, the generated TypeScript changes in its comments only.
 - **Prompt or fiche schemas**: none.
 - **Code**: `internal/store` (one read of the counts and the spend), a new domain package `internal/stats`, the Paris month bounds shared with `internal/analysis`, `internal/httpapi` (handler, stub removed), `cmd/hippo` (wiring).
 - **App**: none beyond the regenerated client; the screen is E5-08.

@@ -59,6 +59,7 @@ var implementedOperations = map[string]bool{
 	"listTags":          true,
 	"updateTag":         true,
 	"mergeTag":          true,
+	"getStats":          true, // stats (E4-11)
 }
 
 type contractOperation struct {

@@ -45,6 +45,7 @@ import (
 	"github.com/ghislain95/hippo/backend/internal/library"
 	"github.com/ghislain95/hippo/backend/internal/review"
 	"github.com/ghislain95/hippo/backend/internal/schedule"
+	"github.com/ghislain95/hippo/backend/internal/stats"
 	"github.com/ghislain95/hippo/backend/internal/store"
 )
 
@@ -245,6 +246,8 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdout 
 		Library:    library.NewService(st, time.Now),
 		Reviews:    review.NewService(st),
 		Categories: classification.NewService(st, logger),
+		// The statistics compare the month's spend to the very budget of the analysis guards.
+		Stats:      stats.NewService(st, stats.Config{Now: time.Now, Location: paris, BudgetUSD: cfg.MonthlyBudgetUSD}),
 		Analyses:   pass,
 		AssetFiles: assets,
 		Logger:     logger,

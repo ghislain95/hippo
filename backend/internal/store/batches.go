@@ -70,9 +70,15 @@ func (s *Store) HasBatchWithoutCost(ctx context.Context, userID string) (bool, e
 // month its call was sent. The nightly guard and the guard of an immediate analysis both read
 // it (RG-81, design.md D3 of nightly-batch, D11 of analyze-and-retry).
 func (s *Store) MonthSpend(ctx context.Context, userID string, from, to time.Time) (float64, error) {
+	return monthSpend(ctx, s.db, userID, from, to)
+}
+
+// monthSpend is the one SQL text of the month's spend, read by MonthSpend for the budget guards
+// and by Stats in its snapshot (stats design D3).
+func monthSpend(ctx context.Context, db querier, userID string, from, to time.Time) (float64, error) {
 	var spent float64
 	lo, hi := from.UTC().Format(TimeLayout), to.UTC().Format(TimeLayout)
-	if err := s.db.QueryRowContext(ctx,
+	if err := db.QueryRowContext(ctx,
 		`SELECT (SELECT COALESCE(SUM(cost_usd), 0) FROM batches WHERE user_id = ? AND created_at >= ? AND created_at < ?)
 		      + (SELECT COALESCE(SUM(cost_usd), 0) FROM analysis_calls WHERE user_id = ? AND created_at >= ? AND created_at < ?)`,
 		userID, lo, hi, userID, lo, hi).Scan(&spent); err != nil {
