@@ -19,7 +19,7 @@ No contract, prompt or fiche schema change. One new migration, data only: `00014
 
 ## 3. Integration checks
 
-- [ ] 3.1 `make check` green
-- [ ] 3.2 `code-reviewer` on the uncommitted diff (migration SQL, test fixture, the constant); no 🛑 nor 🔴 open
-- [ ] 3.3 `/opsx:verify`, then `doc-keeper` on the docs of groups 1 and 2
-- [ ] 3.4 /dod-check passes (make check green, definition of done in docs/dev/workflow.md)
+- [x] 3.1 `make check` green
+- [x] 3.2 `code-reviewer` on the uncommitted diff (migration SQL, test fixture, the constant); no 🛑 nor 🔴 open
+- [x] 3.3 `/opsx:verify`, then `doc-keeper` on the docs of groups 1 and 2
+- [x] 3.4 /dod-check passes (make check green, definition of done in docs/dev/workflow.md)
