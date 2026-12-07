@@ -110,12 +110,12 @@ While Pas à pas is open the app SHALL keep the screen from sleeping, and SHALL 
 - **THEN** the screen is never kept awake
 
 ### Requirement: The place template shows every part of its fiche
-A fiche of template `place` SHALL show « Lieu », « Type de lieu », « Ville » and « Adresse » (a null value without its label), « Ouvrir dans Plans », « À faire », « Infos pratiques », « Meilleur moment » and « Site » with its label and URL, every text as written, an empty list or a null value without its label (RG-40, RG-41, RG-42, RG-43, ADR-0011).
+A fiche of template `place` SHALL show « Lieu », « Type de lieu », « Ville » and « Adresse » (a null value without its label), « Ouvrir dans Plans » (which carries `maps_query`, a search text, as the export's link does), « À faire », « Infos pratiques », « Meilleur moment » and « Site » with its label and URL, every text as written, an empty list or a null value without its label (RG-40, RG-41, RG-42, RG-43, ADR-0011).
 
 #### Scenario: A place fiche is shown whole
 - **GIVEN** an item whose fiche is the `place` example
 - **WHEN** its fiche is opened
-- **THEN** « Café Exemple », « café, brunch », « Lille », « Ouvrir dans Plans » and every text of the fiche are visible, and neither « Adresse » nor « Site » is
+- **THEN** « Café Exemple », « café, brunch », « Lille », « Ouvrir dans Plans » and every text of the fiche but `maps_query` (carried by the button) are visible, and neither « Adresse » nor « Site » is
 
 #### Scenario: A place with an address and a website shows both
 - **GIVEN** the `place` example with an address and the website « Site officiel » `https://example.com/cafe`

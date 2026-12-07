@@ -10,8 +10,9 @@ import { TextList } from './TextList';
 type Fields = Record<string, unknown>;
 
 /**
- * Any fiche without a template of its own, or that the app cannot read as its template (design
- * D10, RG-41): every string and number in the fiche's order, a list of texts as a list, an
+ * Any fiche of a template the app has no template for (a proposed type), or that the app cannot
+ * read as its template (item-fiche design D10, fiche-templates D2, RG-41): every string and
+ * number in the fiche's order, a list of texts as a list, an
  * object with a `code` text as a code block; only null, booleans and keys are left out, and the
  * root's `template`. Nothing of the fiche is hidden.
  */

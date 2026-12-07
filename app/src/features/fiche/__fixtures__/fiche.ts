@@ -6,7 +6,12 @@ import { searchText } from '@/features/offline/searchText';
 import { inTab, press, pressTab, renderApp, type App, type AppOptions } from '@/testing/renderApp';
 
 import generic from '../../../../../docs/prompt/schemas/examples/generic.json';
+import note from '../../../../../docs/prompt/schemas/examples/note.json';
+import place from '../../../../../docs/prompt/schemas/examples/place.json';
+import recipe from '../../../../../docs/prompt/schemas/examples/recipe.json';
+import resource from '../../../../../docs/prompt/schemas/examples/resource.json';
 import techArticle from '../../../../../docs/prompt/schemas/examples/tech_article.json';
+import tip from '../../../../../docs/prompt/schemas/examples/tip.json';
 import tutorial from '../../../../../docs/prompt/schemas/examples/tutorial.json';
 
 type FicheOf<T extends Fiche['template']> = Extract<Fiche, { template: T }>;
@@ -28,6 +33,24 @@ export const genericExample = (): FicheOf<'generic'> => ({
   ...generic.fiche,
   template: 'generic',
 });
+
+/** The `tip` example. */
+export const tipExample = (): FicheOf<'tip'> => ({ ...tip.fiche, template: 'tip' });
+
+/** The `recipe` example. */
+export const recipeExample = (): FicheOf<'recipe'> => ({ ...recipe.fiche, template: 'recipe' });
+
+/** The `place` example. */
+export const placeExample = (): FicheOf<'place'> => ({ ...place.fiche, template: 'place' });
+
+/** The `resource` example. */
+export const resourceExample = (): FicheOf<'resource'> => ({
+  ...resource.fiche,
+  template: 'resource',
+});
+
+/** The `note` example. */
+export const noteExample = (): FicheOf<'note'> => ({ ...note.fiche, template: 'note' });
 
 /** When the example fiches were analysed. */
 export const ANALYZED_AT = '2026-11-20T03:00:00Z';

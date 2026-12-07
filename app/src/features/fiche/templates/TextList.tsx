@@ -1,8 +1,8 @@
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 
-import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
 
+import { BulletRow } from './BulletRow';
 import { FicheText } from './FicheText';
 
 type Props = {
@@ -15,24 +15,10 @@ export function TextList({ items }: Props) {
   return (
     <View style={{ gap: theme.spacing.sm }}>
       {items.map((item, index) => (
-        <View key={index} style={[styles.row, { gap: theme.spacing.sm }]}>
-          <ThemedText color="textMuted" importantForAccessibility="no">
-            •
-          </ThemedText>
-          <View style={styles.text}>
-            <FicheText text={item} />
-          </View>
-        </View>
+        <BulletRow key={index}>
+          <FicheText text={item} />
+        </BulletRow>
       ))}
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  row: {
-    flexDirection: 'row',
-  },
-  text: {
-    flex: 1,
-  },
-});

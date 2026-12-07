@@ -58,4 +58,4 @@ None.
 - **Q1 A** — Syntax colouring by `prismjs` 1.30.0 (`Prism.tokenize`), with `@types/prismjs` as a dev dependency; only the languages the fiches use are loaded.
 - **Q2 A** — Ticked ingredients last while the fiche is open (memory only, kept while the app is in the background, lost when the fiche is left or the app is closed by iOS).
 - **Q3 A** — « Pas à pas » opens a full-screen mode: « Ingrédients » first, then one step per page; the screen stays awake while it is open (`expo-keep-awake` declared).
-- Mockups H1 to J2: `fiche-templates-mockups.html` (session notes), built on these options.
+- Mockups H1 to J2: `fiche-templates-mockups.html` (session notes), built on these options; validated by Ghislain on 7 December 2026, texts included.

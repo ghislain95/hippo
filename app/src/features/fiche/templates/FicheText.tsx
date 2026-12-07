@@ -8,7 +8,7 @@ import { inlineText } from './inlineText';
 
 type Props = {
   text: string;
-  size?: 'body' | 'callout' | 'caption';
+  size?: 'heading' | 'body' | 'callout' | 'caption';
   color?: 'text' | 'textMuted';
   weight?: 'regular' | 'semibold';
 };
