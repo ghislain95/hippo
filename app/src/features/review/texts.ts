@@ -1,0 +1,173 @@
+// The texts of the « Revue de la nuit » block and of the review screen (review design D5, D6, D11).
+// Pure.
+import { oneLine } from '@/features/classification/names';
+import { alertOf, type AlertText, type WriteOutcome } from '@/features/classification/problems';
+import { categoryPath, metaParts, NO_BREAK_SPACE, standingOf } from '@/features/library/itemText';
+import type { ReviewCounts, ReviewEntry } from '@/features/offline/queries';
+import { formatReviewDate } from '@/ui/dates';
+import type { IconName } from '@/ui/Icon';
+import { itemCount } from '@/ui/itemCount';
+
+import type { ReviewRead } from './useReview';
+
+/** The title of the block and of the screen. */
+export const REVIEW_TITLE = 'Revue de la nuit';
+
+/** « 1 élément rangé », « 6 éléments rangés ». */
+export function filedCount(count: number): string {
+  return `${itemCount(count)} ${count < 2 ? 'rangé' : 'rangés'}`;
+}
+
+/** « 1 catégorie proposée », « 2 types proposés », « 1 catégorie et 2 types proposés ». */
+function proposalCount({ categories, types }: ReviewCounts): string | null {
+  const categoryWord = categories < 2 ? 'catégorie' : 'catégories';
+  const typeWord = types < 2 ? 'type' : 'types';
+  if (categories > 0 && types > 0) {
+    // The pair takes the masculine plural.
+    return `${categories} ${categoryWord} et ${types} ${typeWord} proposés`;
+  }
+  if (categories > 0) {
+    return `${categories} ${categoryWord} ${categories < 2 ? 'proposée' : 'proposées'}`;
+  }
+  if (types > 0) {
+    return `${types} ${typeWord} ${types < 2 ? 'proposé' : 'proposés'}`;
+  }
+  return null;
+}
+
+function blockParts(counts: ReviewCounts): string[] {
+  const proposals = proposalCount(counts);
+  return proposals === null ? [filedCount(counts.items)] : [filedCount(counts.items), proposals];
+}
+
+/** The line of the block: « 6 éléments rangés · 1 catégorie et 1 type proposés ». */
+export function blockLine(counts: ReviewCounts): string {
+  return blockParts(counts).join(' · ');
+}
+
+/** The block as VoiceOver reads it: its title and its parts, with commas. */
+export function blockLabel(counts: ReviewCounts): string {
+  return [REVIEW_TITLE, ...blockParts(counts)].join(', ');
+}
+
+/**
+ * Under the title of the screen: « 6 éléments rangés depuis ta revue de vendredi, 08:12 », or « Ta
+ * première revue : 3 éléments rangés » before any review; none without an item.
+ */
+export function reviewSubtitle(
+  count: number,
+  lastReviewAt: string | null,
+  now: number,
+): string | null {
+  if (count === 0) {
+    return null;
+  }
+  if (lastReviewAt === null) {
+    return `Ta première revue : ${filedCount(count)}`;
+  }
+  const ms = Date.parse(lastReviewAt);
+  return Number.isNaN(ms)
+    ? `${filedCount(count)} depuis ta dernière revue`
+    : `${filedCount(count)} depuis ta revue ${formatReviewDate(ms, now)}`;
+}
+
+/** The line of a proposed category: « Sous Infra & DevOps · 3 éléments », or its count alone. */
+export function categoryLine(count: number, rootName: string | null): string {
+  return rootName === null ? itemCount(count) : `Sous ${oneLine(rootName)} · ${itemCount(count)}`;
+}
+
+/** The line of a proposed type: its items get the generic fiche until it is accepted (RG-63). */
+export function typeLine(count: number): string {
+  return `${itemCount(count)} · fiche générique`;
+}
+
+/** The AI's reason, quoted; none when it gave none. */
+export function reasonText(reason: string | null): string | null {
+  const text = reason?.trim() ?? '';
+  return text === '' ? null : `«${NO_BREAK_SPACE}${text}${NO_BREAK_SPACE}»`;
+}
+
+/** The kicker of a proposal. */
+export function proposalKicker(kind: 'category' | 'type'): string {
+  return kind === 'category' ? 'Catégorie proposée' : 'Type proposé';
+}
+
+/** An item of the review as VoiceOver reads it: everything its row shows. */
+export function reviewRowLabel(entry: ReviewEntry): string {
+  const { summary } = entry;
+  const standing = standingOf(summary);
+  const meta = metaParts({ ...summary, reading_minutes: null }, entry.contentTypeName);
+  return [
+    summary.title,
+    categoryPath(entry.category) ?? (standing.unsorted && 'À trier'),
+    entry.category !== null && entry.categoryProposed && 'proposée',
+    ...meta,
+    entry.contentTypeName !== null && entry.typeProposed && 'proposé',
+    standing.pending && 'en attente',
+    standing.failed && 'échec',
+    summary.is_private && 'privé',
+    ...entry.tags.map((tag) => tag.name),
+  ]
+    .filter(Boolean)
+    .join(', ');
+}
+
+/** Below the items, above « Terminer la revue » (mockup R2). */
+export const DONE_HELP = 'Tout est juste par défaut : corrige seulement ce qui est faux.';
+
+/** In place of the items when none was filed since the last review (T3). */
+export const NOTHING_SINCE_LAST = 'Aucun élément rangé depuis ta dernière revue.';
+
+/** The same before any review. */
+export const NOTHING_YET = "Aucun élément rangé pour l'instant.";
+
+export type ReadState = { icon: IconName; title: string; text: string; retry: boolean };
+
+/** What the screen says when it cannot show a review (review design D12); null once it can. */
+export function readStateOf(read: ReviewRead): ReadState | null {
+  switch (read.kind) {
+    case 'done':
+      return null;
+    case 'noAnswer':
+      return {
+        icon: 'icloud.slash',
+        title: 'Pas de réseau',
+        text: 'La revue se fait avec le serveur. Tes éléments restent lisibles dans la Bibliothèque.',
+        retry: true,
+      };
+    case 'tokenRefused':
+      return {
+        icon: 'key',
+        title: 'Accès refusé',
+        text: "Le token de l'appli ne correspond plus au serveur. Reconstruis l'appli.",
+        retry: false,
+      };
+    case 'failed':
+      return {
+        icon: 'exclamationmark.triangle',
+        title: 'Revue indisponible',
+        text: `Le serveur a répondu HTTP ${read.status}.`,
+        retry: true,
+      };
+  }
+}
+
+/**
+ * What a completion says by an alert (review design D11): none once done, nor without answer
+ * (the retry dialog says it); a 404 is a refusal like any other, the review not being a category.
+ */
+export function completionAlertOf(outcome: WriteOutcome<unknown>): AlertText | null {
+  switch (outcome.kind) {
+    case 'done':
+    case 'busy':
+    case 'noAnswer':
+      return null;
+    case 'tokenRefused':
+    case 'refused':
+      return alertOf(outcome, 'category');
+    case 'gone':
+      return alertOf({ kind: 'refused', status: 404, type: null, detail: null }, 'category');
+    case 'nameTaken':
+      return alertOf({ kind: 'refused', status: 409, type: null, detail: null }, 'category');
+  }
+}

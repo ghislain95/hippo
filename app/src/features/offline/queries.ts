@@ -293,6 +293,89 @@ function byName(a: { name: string }, b: { name: string }): number {
   return a.name.localeCompare(b.name, 'fr');
 }
 
+/** What the « Revue de la nuit » block counts (review design D4). */
+export type ReviewCounts = { items: number; categories: number; types: number };
+
+/**
+ * The items analysed strictly after the copy's review date (every analysed item before a first
+ * review), compared as instants, with the live proposals of the copy; null while the review date
+ * is unknown (review design D4). Private items count as the others (RG-13, RG-70).
+ */
+export async function reviewCounts(db: CacheExecutor): Promise<ReviewCounts | null> {
+  // One statement: the review date and the counts come from the same state of the copy.
+  const row = await db.first<ReviewCounts & { known: number }>(
+    `SELECT s.review_known AS known,
+       (SELECT count(*) FROM items i WHERE i.analyzed_ms IS NOT NULL
+         AND (s.last_review_ms IS NULL OR i.analyzed_ms > s.last_review_ms)) AS items,
+       (SELECT count(*) FROM categories WHERE json_extract(row, '$.status') = 'proposed')
+         AS categories,
+       (SELECT count(*) FROM content_types WHERE json_extract(row, '$.status') = 'proposed')
+         AS types
+     FROM sync_state s WHERE s.id = 1`,
+  );
+  if (row === null || row.known === 0) {
+    return null;
+  }
+  return { items: row.items, categories: row.categories, types: row.types };
+}
+
+/** An item of the review, as the copy holds it, and whether its category and type are proposed. */
+export type ReviewEntry = LibraryEntry & { categoryProposed: boolean; typeProposed: boolean };
+
+/**
+ * The items of a review in its order (review design D8): each as the copy holds it now, else as
+ * the review answered it; the names from the copy, with whether its category and type are
+ * proposals. The list is the review's, what each card shows follows the syncs.
+ */
+export async function reviewEntries(
+  db: CacheExecutor,
+  summaries: ItemSummary[],
+): Promise<ReviewEntry[]> {
+  const current = new Map<string, ItemSummary>();
+  for (let start = 0; start < summaries.length; start += BULK) {
+    const ids = summaries.slice(start, start + BULK).map((summary) => summary.id);
+    const rows = await db.all<{ id: string; summary: string }>(
+      `SELECT id, summary FROM items WHERE id IN (${ids.map(() => '?').join(', ')})`,
+      ids,
+    );
+    for (const row of rows) {
+      current.set(row.id, summaryOf(row));
+    }
+  }
+  const entries = await entriesOf(
+    db,
+    summaries.map((summary) => current.get(summary.id) ?? summary),
+  );
+  const proposedCategories = new Set(
+    (
+      await db.all<{ id: number }>(
+        "SELECT id FROM categories WHERE json_extract(row, '$.status') = 'proposed'",
+      )
+    ).map((row) => row.id),
+  );
+  const proposedTypes = new Set(
+    (
+      await db.all<{ key: string }>(
+        "SELECT key FROM content_types WHERE json_extract(row, '$.status') = 'proposed'",
+      )
+    ).map((row) => row.key),
+  );
+  return entries.map((entry) => ({
+    ...entry,
+    categoryProposed: entry.category !== null && proposedCategories.has(entry.category.id),
+    typeProposed:
+      entry.contentTypeName !== null &&
+      entry.summary.content_type !== null &&
+      proposedTypes.has(entry.summary.content_type),
+  }));
+}
+
+/** The name of every category of the copy, by id. */
+export async function categoryNames(db: CacheExecutor): Promise<Record<number, string>> {
+  const rows = await db.all<{ id: number; name: string }>('SELECT id, name FROM categories');
+  return Object.fromEntries(rows.map((row) => [row.id, row.name]));
+}
+
 const BULK = 500;
 
 async function entriesOf(db: CacheExecutor, summaries: ItemSummary[]): Promise<LibraryEntry[]> {

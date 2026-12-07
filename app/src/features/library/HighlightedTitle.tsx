@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
-import { useWindowDimensions } from 'react-native';
 
 import { tint } from '@/ui/colour';
+import { useAccessibilityTextSize } from '@/ui/textScale';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
 
@@ -14,8 +14,6 @@ type Props = {
   muted?: boolean;
 };
 
-/** Between the largest standard text size of iOS (1.353) and its first accessibility size (1.786). */
-const ACCESSIBILITY_FONT_SCALE = 1.5;
 const MAX_LINES = 3;
 
 /**
@@ -24,14 +22,14 @@ const MAX_LINES = 3;
  */
 export function HighlightedTitle({ title, q, muted = false }: Props) {
   const theme = useTheme();
-  const { fontScale } = useWindowDimensions();
+  const accessibilitySize = useAccessibilityTextSize();
   const parts = useMemo(() => highlight(title, q), [title, q]);
   const color = muted ? 'textMuted' : 'text';
   return (
     <ThemedText
       weight="semibold"
       color={color}
-      numberOfLines={fontScale >= ACCESSIBILITY_FONT_SCALE ? undefined : MAX_LINES}
+      numberOfLines={accessibilitySize ? undefined : MAX_LINES}
     >
       {parts.map((part, index) =>
         part.marked ? (

@@ -15,9 +15,18 @@ export const CLASSIFICATION_MUTATION_KEY = ['classification'] as const;
 /** A write without an answer for this long is no answer (explore design D6). */
 export const WRITE_TIMEOUT_MS = 15_000;
 
-type Send<A, T> = (client: ApiClient, args: A, signal: AbortSignal) => Promise<ClientAnswer<T>>;
+/** One request of a write, by the generated client, cancelled with `signal`. */
+export type Send<A, T> = (
+  client: ApiClient,
+  args: A,
+  signal: AbortSignal,
+) => Promise<ClientAnswer<T>>;
 
-async function attempt<A, T>(send: Send<A, T>, args: A): Promise<WriteOutcome<T>> {
+/**
+ * Sends one write, bounded by `WRITE_TIMEOUT_MS`, and answers its outcome; never throws. Shared
+ * with the completion of the review (review design D11).
+ */
+export async function sendBounded<A, T>(send: Send<A, T>, args: A): Promise<WriteOutcome<T>> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), WRITE_TIMEOUT_MS);
   try {
@@ -39,7 +48,7 @@ function useWrite<A, T>(send: Send<A, T>): (args: A) => Promise<WriteOutcome<T>>
   const requestSync = useRequestSync();
   const { mutateAsync } = useMutation({
     mutationKey: CLASSIFICATION_MUTATION_KEY,
-    mutationFn: (args: A) => attempt(send, args),
+    mutationFn: (args: A) => sendBounded(send, args),
     networkMode: 'always',
     retry: 0,
   });

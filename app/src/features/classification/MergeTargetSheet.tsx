@@ -21,6 +21,7 @@ import {
 } from './confirmations';
 import { askRetryMerge, confirm } from './dialogs';
 import { FormSection } from './FormSection';
+import { announceMerged } from './mergeEvents';
 import {
   categoryMergeTargets,
   hasSubcategories,
@@ -51,7 +52,8 @@ type Target = {
   nested?: boolean;
   colour?: string;
   confirmation: Confirmation;
-  send: () => Promise<WriteOutcome<unknown>>;
+  /** The merge; a done one answers the final target. */
+  send: () => Promise<WriteOutcome<{ name: string }>>;
 };
 
 /** Said instead of an empty « Dans »: a search without result, or nothing to merge into. */
@@ -158,6 +160,10 @@ export function MergeTargetSheet({ kind, id }: Props) {
     }
     if (outcome.kind === 'noAnswer' || outcome.kind === 'busy') {
       return;
+    }
+    if (outcome.kind === 'done') {
+      // The screen that opened the sheet (the review) shows where the source went.
+      announceMerged({ kind, id, targetName: outcome.data.name });
     }
     if (outcome.kind === 'done' || outcome.kind === 'gone') {
       close();

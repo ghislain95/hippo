@@ -22,14 +22,19 @@ export function confirm({ title, message, verb }: Confirmation): Promise<boolean
 }
 
 /** Asks for a name; null when cancelled. iOS only, as the app (ADR-0012). */
-export function askName({ title, message, defaultValue }: RenamePrompt): Promise<string | null> {
+export function askName({
+  title,
+  message,
+  defaultValue,
+  verb = 'Renommer',
+}: RenamePrompt): Promise<string | null> {
   return new Promise((resolve) => {
     Alert.prompt(
       title,
       message,
       [
         { text: 'Annuler', style: 'cancel', onPress: () => resolve(null) },
-        { text: 'Renommer', onPress: (typed?: string) => resolve(typed ?? '') },
+        { text: verb, onPress: (typed?: string) => resolve(typed ?? '') },
       ],
       'plain-text',
       defaultValue,
@@ -43,6 +48,20 @@ export function askRetryMerge(): Promise<boolean> {
     Alert.alert(
       'Serveur injoignable',
       'La fusion a peut-être eu lieu. Réessayer la renvoie sans risque.',
+      [
+        { text: 'Annuler', style: 'cancel', onPress: () => resolve(false) },
+        { text: 'Réessayer', onPress: () => resolve(true) },
+      ],
+    );
+  });
+}
+
+/** A completion of the review without answer may have been recorded; true to send it again. */
+export function askRetryCompletion(): Promise<boolean> {
+  return new Promise((resolve) => {
+    Alert.alert(
+      'Pas de réseau',
+      "La revue n'a peut-être pas été enregistrée. Réessayer la renvoie sans risque.",
       [
         { text: 'Annuler', style: 'cancel', onPress: () => resolve(false) },
         { text: 'Réessayer', onPress: () => resolve(true) },

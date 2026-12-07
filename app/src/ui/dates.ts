@@ -30,6 +30,26 @@ export function formatCopyDate(ms: number, now: number): string {
   }
 }
 
+/**
+ * The date of the last review, after « depuis ta revue » (review design D6): « de 07:05 »,
+ * « d'hier, 22:30 », « de vendredi, 08:12 » from two to six days before, « du 28 novembre, 08:00 »
+ * beyond.
+ */
+export function formatReviewDate(ms: number, now: number): string {
+  const time = formatTime(ms);
+  const days = daysBetween(ms, now);
+  if (days === 0) {
+    return `de ${time}`;
+  }
+  if (days === 1) {
+    return `d'hier, ${time}`;
+  }
+  if (days >= 2 && days <= 6) {
+    return `de ${format(ms, { weekday: 'long' })}, ${time}`;
+  }
+  return `du ${formatDay(ms, now)}, ${time}`;
+}
+
 /** When a sync succeeded, in a sentence: « à 18:04 », « hier à 18:04 », « le 28 novembre à 18:04 ». */
 export function formatSyncedAt(ms: number, now: number): string {
   const time = formatTime(ms);
@@ -77,6 +97,12 @@ function calendarDay(ms: number, now: number): 'today' | 'yesterday' | 'other' {
   }
   const yesterday = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1);
   return sameDay(new Date(ms), yesterday) ? 'yesterday' : 'other';
+}
+
+/** How many local calendar days `ms` is before `now`, whatever the length of each day. */
+function daysBetween(ms: number, now: number): number {
+  const startOf = (date: Date) => Date.UTC(date.getFullYear(), date.getMonth(), date.getDate());
+  return Math.round((startOf(new Date(now)) - startOf(new Date(ms))) / (24 * 60 * MINUTE_MS));
 }
 
 function sameDay(a: Date, b: Date): boolean {

@@ -138,7 +138,7 @@ export function startingContentTypes(): ContentType[] {
   ];
 }
 
-type PageContent = {
+export type PageContent = {
   items?: Item[];
   categories?: Category[];
   contentTypes?: ContentType[];
@@ -147,12 +147,16 @@ type PageContent = {
   deletedCategories?: number[];
   deletedContentTypes?: string[];
   deletedTags?: number[];
+  /** The page's `last_review_at`; null when absent from the content. */
+  lastReviewAt?: string | null;
+  /** The page has no `last_review_at` member, as an older server answers. */
+  withoutReviewDate?: boolean;
 };
 
 const DELETED_AT = '2026-12-01T09:00:00Z';
 
 function page(content: PageContent, nextCursor: string | null, token: string | null): SyncPage {
-  return {
+  const built: SyncPage = {
     items: content.items ?? [],
     categories: content.categories ?? [],
     content_types: content.contentTypes ?? [],
@@ -168,8 +172,13 @@ function page(content: PageContent, nextCursor: string | null, token: string | n
     },
     next_cursor: nextCursor,
     sync_token: token,
-    last_review_at: null,
+    last_review_at: content.lastReviewAt ?? null,
   };
+  if (content.withoutReviewDate) {
+    // An older server: the member itself is missing, which the contract's type cannot say.
+    delete (built as Partial<SyncPage>).last_review_at;
+  }
+  return built;
 }
 
 /** A page followed by another one, reached with `cursor`. */

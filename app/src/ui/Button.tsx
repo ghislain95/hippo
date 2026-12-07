@@ -8,22 +8,43 @@ type Props = {
   onPress: () => void;
   /** Filled with the accent, or a plain surface. */
   kind?: 'primary' | 'secondary';
+  /** What VoiceOver says when the label alone is ambiguous (« Accepter Kubernetes »). */
+  accessibilityLabel?: string;
+  /** Muted, and does nothing (a write waits). */
+  disabled?: boolean;
+  /**
+   * In a row of buttons: `equal` shares the row in equal widths, `grow` takes the room its text
+   * needs and grows into what is left (where the row wraps). Its text is then a size smaller.
+   */
+  fill?: 'equal' | 'grow';
 };
 
 /** A button with its text, at least 44 points high. */
-export function Button({ label, onPress, kind = 'primary' }: Props) {
+export function Button({
+  label,
+  onPress,
+  kind = 'primary',
+  accessibilityLabel,
+  disabled = false,
+  fill,
+}: Props) {
   const theme = useTheme();
-  const primary = kind === 'primary';
+  const primary = kind === 'primary' && !disabled;
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      accessibilityState={{ disabled }}
+      disabled={disabled}
       onPress={onPress}
       style={({ pressed }) => [
         styles.button,
         {
           minHeight: theme.sizes.target,
           marginTop: theme.spacing.sm,
-          paddingHorizontal: theme.spacing.lg,
+          paddingHorizontal: fill === undefined ? theme.spacing.lg : theme.spacing.sm,
+          flexGrow: fill === undefined ? undefined : 1,
+          flexBasis: fill === 'equal' ? 0 : undefined,
           paddingVertical: theme.spacing.md,
           borderRadius: theme.radius.control,
           borderColor: primary ? theme.colors.accent : theme.colors.border,
@@ -37,8 +58,14 @@ export function Button({ label, onPress, kind = 'primary' }: Props) {
       ]}
     >
       <ThemedText
+        size={fill === undefined ? 'body' : 'callout'}
         weight="semibold"
-        style={[styles.label, { color: primary ? theme.onAccent : theme.colors.text }]}
+        style={[
+          styles.label,
+          {
+            color: disabled ? theme.colors.textMuted : primary ? theme.onAccent : theme.colors.text,
+          },
+        ]}
       >
         {label}
       </ThemedText>

@@ -7,7 +7,13 @@ export const TYPE_NAME_MAX = 40;
 export type RenameSubject =
   { kind: 'tag'; name: string } | { kind: 'type'; name: string; proposed: boolean };
 
-export type RenamePrompt = { title: string; message?: string; defaultValue: string };
+export type RenamePrompt = {
+  title: string;
+  message?: string;
+  defaultValue: string;
+  /** The confirming button; « Renommer » without it (review design D9). */
+  verb?: string;
+};
 
 /** What the prompt says, filled with the current name on one line. */
 export function renamePrompt(subject: RenameSubject): RenamePrompt {

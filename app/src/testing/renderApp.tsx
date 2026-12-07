@@ -93,7 +93,10 @@ export type App = Harness & {
   /** The management writes: `/api/…` but the sync. */
   writes: FakeWrites;
   pathname: () => string;
-  /** Syncs one page into the copy while the app is shown. */
+  /**
+   * Syncs one page into the copy while the app is shown. The page carries the server's review
+   * date: the one given, else the last one given (the content's at first).
+   */
   syncs: (content: Content, token?: string) => Promise<void>;
 };
 
@@ -109,6 +112,8 @@ export type AppOptions = {
   openDb?: (db: CacheDb) => Promise<CacheDb | null>;
   /** Prepares the server's answers to the app's syncs; none is answered otherwise. */
   server?: (server: Harness['server']) => void;
+  /** Prepares the answers to the app's other `/api/…` requests, before it starts. */
+  writes?: (writes: FakeWrites) => void;
 };
 
 export const NOW = '2026-12-03T10:00:00+01:00';
@@ -124,6 +129,7 @@ export async function renderApp({
   initialUrl = '/',
   openDb = async (db) => db,
   server,
+  writes: prepareWrites,
 }: AppOptions = {}): Promise<App> {
   await cleanup();
   jest.useRealTimers();
@@ -133,7 +139,12 @@ export async function renderApp({
     await syncLast(h, content, 'T1');
   }
   h.clock.ms = Date.parse(now);
-  h.server.fallback = () => answers.page(lastPage({}, 'T2'));
+  // The server's review date: every page answers it, until a test changes it.
+  let reviewDate: Content = {
+    lastReviewAt: content?.lastReviewAt,
+    withoutReviewDate: content?.withoutReviewDate,
+  };
+  h.server.fallback = () => answers.page(lastPage({ ...reviewDate }, 'T2'));
   server?.(h.server);
   const engine = createSyncEngine({
     openDb: () => openDb(h.db),
@@ -142,6 +153,7 @@ export async function renderApp({
   });
   const health = new FakeHealth();
   const writes = new FakeWrites();
+  prepareWrites?.(writes);
   mockApp.engine = engine;
   mockApp.menuChildren = [];
   mockApp.client = createApiClient({
@@ -168,7 +180,10 @@ export async function renderApp({
     writes,
     pathname: () => router.getPathname(),
     syncs: async (next, token = 'T9') => {
-      h.server.answer(answers.page(lastPage(next, token)));
+      if ('lastReviewAt' in next || 'withoutReviewDate' in next) {
+        reviewDate = { lastReviewAt: next.lastReviewAt, withoutReviewDate: next.withoutReviewDate };
+      }
+      h.server.answer(answers.page(lastPage({ ...reviewDate, ...next }, token)));
       await act(() => engine.sync());
       await settle();
     },
@@ -384,6 +399,13 @@ export function styleOf(element: Host): Record<string, unknown> {
 /** Every text drawn by the app. */
 export function allTexts(): Host[] {
   return hosts((node) => node.type === 'Text');
+}
+
+/** The titles of the native headers drawn, in order. */
+export function headerTitles(): unknown[] {
+  return hosts((node) => node.type === 'RNSScreenStackHeaderConfig').map(
+    (node) => node.props.title,
+  );
 }
 
 /** The tint of the native tab bar. */
