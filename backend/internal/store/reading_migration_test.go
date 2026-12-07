@@ -142,8 +142,15 @@ func TestMigrationReading(t *testing.T) {
 	})
 
 	t.Run("two new databases get different epochs", func(t *testing.T) {
-		_, first := storetest.OpenWithPath(t)
-		_, second := storetest.OpenWithPath(t)
+		// store.Open on two new files: the migration draws the epoch, not storetest's copy.
+		first, second := filepath.Join(t.TempDir(), "first.db"), filepath.Join(t.TempDir(), "second.db")
+		for _, path := range []string{first, second} {
+			st, err := store.Open(ctx, path)
+			if err != nil {
+				t.Fatalf("Open: %v", err)
+			}
+			t.Cleanup(func() { _ = st.Close() })
+		}
 		if a, b := storetest.DatabaseEpoch(t, first), storetest.DatabaseEpoch(t, second); a == b {
 			t.Errorf("two databases share the epoch %q", a)
 		}

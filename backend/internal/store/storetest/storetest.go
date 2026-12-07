@@ -9,6 +9,9 @@
 // test-only exception to that rule, like the seeding of migration 00006. A few others read,
 // read-only, states no store function reads yet (tags, search text, a batch's tokens, the rowids
 // of the search index, the database epoch), each naming the story that will or why.
+// A new database is a copy of a database migrated once per test binary (fresh.go), whose epoch
+// the copy rewrites by SQL: the service never writes it again after migration 00008, a
+// test-only exception that gives each new database its own life, as a migration would.
 package storetest
 
 import (
@@ -24,7 +27,9 @@ import (
 	"github.com/ghislain95/hippo/backend/internal/store"
 )
 
-// Open returns a store on a new database in t.TempDir(), closed when the test ends.
+// Open returns a store on a new database in t.TempDir(), closed when the test ends. The new
+// database is a copy of a database migrated once per test binary, with its own epoch (see
+// writeFresh): the same file the migrations give, without replaying them for every test.
 func Open(t testing.TB) *store.Store {
 	t.Helper()
 	st, _ := OpenWithPath(t)
@@ -55,6 +60,7 @@ func OpenAt(t testing.TB, path string, now func() time.Time) *store.Store {
 func open(t testing.TB, opts ...store.Option) (*store.Store, string) {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "hippo.db")
+	writeFresh(t, path)
 	return openAt(t, path, opts...), path
 }
 

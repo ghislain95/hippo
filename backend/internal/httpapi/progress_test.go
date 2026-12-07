@@ -61,6 +61,7 @@ func (f fixture) wantSeqUnchanged(t *testing.T, id string, before store.Item) {
 }
 
 func TestReadingProgress(t *testing.T) {
+	t.Parallel()
 	novemberFirst := time.Date(2026, 11, 1, 9, 0, 0, 0, time.UTC)
 	decemberSecond := time.Date(2026, 12, 2, 8, 0, 0, 0, time.UTC)
 

@@ -147,6 +147,7 @@ func (f fixture) callSpent(t *testing.T, userID, id string, sentAt time.Time, co
 }
 
 func TestStats(t *testing.T) {
+	t.Parallel()
 	t.Run("Items are counted by processing status", func(t *testing.T) {
 		t.Run("Items are counted at each status", func(t *testing.T) {
 			f := newFixture(t)

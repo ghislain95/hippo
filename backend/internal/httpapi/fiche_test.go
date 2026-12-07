@@ -16,6 +16,7 @@ const ficheExamples = "../../../docs/prompt/schemas/examples"
 // TestFicheExamplesDecode checks that the generated Fiche union accepts every fiche example
 // (docs/prompt/schemas/examples) and that its discriminator returns the type of its template.
 func TestFicheExamplesDecode(t *testing.T) {
+	t.Parallel()
 	files, err := filepath.Glob(filepath.Join(ficheExamples, "*.json"))
 	if err != nil || len(files) == 0 {
 		t.Fatalf("no fiche example in %s (%v)", ficheExamples, err)

@@ -20,6 +20,8 @@ Adaptée des playbooks de geomni et wifisense à la stack de Hippo ([ADR-0033](.
 ### Base de test
 
 - Chaque test (ou sous-test qui écrit) ouvre sa base par le helper du store, sur un fichier de `t.TempDir()`, avec **toutes les migrations** appliquées. Aucune base partagée entre tests : pas de nettoyage à écrire, pas de dépendance à l'ordre.
+- `storetest.Open` (et `OpenWithPath`, `OpenWithClock`) migre une seule base modèle par binaire de test, par `store.Open`, puis copie son fichier pour chaque test et lui donne une époque aléatoire à elle : la même base qu'une migration, sans rejouer les migrations à chaque test (180 ms sur 260 ms par sous-test d'`internal/httpapi` sous `-race`). Un test de `storetest` le prouve (schéma, lignes, version, époques distinctes). `OpenAt`, `CreateAtVersion` et `SeedBeforeSearch` migrent toujours leur fichier eux-mêmes.
+- **Tests en parallèle** : chaque fonction `Test…` d'`internal/httpapi` commence par `t.Parallel()` ; chacune a sa base, son serveur, son horloge et ses logs. Un nouveau test l'appelle aussi, sauf s'il touche un état du processus (`t.Setenv`, `time.Local`, `slog.SetDefault`, variable de package modifiée) : Go refuse `t.Setenv` dans un test parallèle, les autres se repèrent en relecture. Les sous-tests restent en série (ils partagent souvent une fixture).
 - Les données sont créées par les fonctions du store ou par l'API elle-même, jamais par du SQL recopié dans le test (le SQL suit les migrations, le test non). Seule exception : un test de migration amorce la version N-1 en SQL, puisqu'aucune fonction du store n'écrit plus ce schéma, figé par sa migration.
 - Pour vérifier un état, on le relit par l'API quand c'est observable ; sinon par une requête du store, jamais par une copie du schéma.
 

@@ -14,6 +14,7 @@ import (
 // rows it changes » and « A type or tag merge is answered after what left it » of
 // openspec/changes/manage-types-and-tags/specs/offline-sync/spec.md (design D4, D6).
 func TestSyncTypesAndTags(t *testing.T) {
+	t.Parallel()
 	// next is the incremental sync with token of the owner.
 	next := func(t *testing.T, f fixture, token string) syncPage {
 		t.Helper()

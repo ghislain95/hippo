@@ -147,6 +147,7 @@ func validateItem(t *testing.T, raw []byte) {
 // openspec/changes/capture-image/specs/item-capture/spec.md: one subtest per scenario, named
 // after it, grouped by requirement. Every refusal checks that no item and no file is left.
 func TestImageCapture(t *testing.T) {
+	t.Parallel()
 	t.Run("An image capture creates a queued image item with its asset", func(t *testing.T) {
 		t.Run("Capture a PNG screenshot", func(t *testing.T) {
 			f := newFixture(t)
@@ -466,6 +467,7 @@ func TestImageCapture(t *testing.T) {
 // TestImageAssets follows openspec/changes/capture-image/specs/image-assets/spec.md: one
 // subtest per scenario, named after it, grouped by requirement.
 func TestImageAssets(t *testing.T) {
+	t.Parallel()
 	t.Run("An asset is served to its owner as captured", func(t *testing.T) {
 		t.Run("Download a captured image", func(t *testing.T) {
 			f := newFixture(t)
@@ -551,6 +553,7 @@ func TestImageAssets(t *testing.T) {
 // TestTransferDeadlines checks, on a real server, that the per-route deadlines of an upload and
 // a download are applied: http.ResponseController reaches the connection, so nothing warns.
 func TestTransferDeadlines(t *testing.T) {
+	t.Parallel()
 	t.Run("an upload and a download extend their deadlines without warning", func(t *testing.T) {
 		f := newFixture(t)
 		_, item := capturedItem(t, f.captureImage(t, testToken, imagePart(imagetest.PNG(8, 8))), http.StatusCreated)

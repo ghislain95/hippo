@@ -8,6 +8,7 @@ import (
 )
 
 func TestEditCategory(t *testing.T) {
+	t.Parallel()
 	// Requirement « An edit applies every member it carries, all or nothing ».
 	t.Run("Several members are applied together", func(t *testing.T) {
 		f := newFixture(t)
@@ -103,6 +104,7 @@ func TestEditCategory(t *testing.T) {
 }
 
 func TestMoveCategory(t *testing.T) {
+	t.Parallel()
 	// Requirement « A category moves within two levels ».
 	t.Run("A subcategory moves under another root", func(t *testing.T) {
 		f := newFixture(t)
@@ -184,6 +186,7 @@ func TestMoveCategory(t *testing.T) {
 // TestCategoryBodies follows the requirement « The bodies follow the contract strictly »; its merge
 // is in categories_merge_test.go.
 func TestCategoryBodies(t *testing.T) {
+	t.Parallel()
 	t.Run("A creation outside the contract is refused", func(t *testing.T) {
 		f := newFixture(t)
 		for _, body := range []string{
@@ -231,6 +234,7 @@ func TestCategoryBodies(t *testing.T) {
 // TestCategoryOwner follows the requirement « Only the owner manages a category » with
 // TestCategoryGuards.
 func TestCategoryOwner(t *testing.T) {
+	t.Parallel()
 	t.Run("A deleted category is not edited", func(t *testing.T) {
 		f := newFixture(t)
 		plantes, cuisine := f.categoryID(t, "Plantes"), f.categoryID(t, "Cuisine")
