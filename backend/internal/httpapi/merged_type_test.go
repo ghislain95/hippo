@@ -35,6 +35,7 @@ func (f fixture) answerWith(t *testing.T, key, fiche string, tags ...any) {
 // follows the former name of a tag » of specs/tag-management (manage-types-and-tags design D7,
 // D8); their other scenarios are in internal/analysis.
 func TestMergedTypeAndTagImmediateAnswers(t *testing.T) {
+	t.Parallel()
 	t.Run("An immediate answer choosing a merged type is filed under the target", func(t *testing.T) {
 		f := newAnalysisFixture(t)
 		id := f.extracted(t, "a")

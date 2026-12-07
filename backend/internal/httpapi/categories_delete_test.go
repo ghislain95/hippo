@@ -50,6 +50,7 @@ func (f fixture) file(t *testing.T, id int64, itemIDs ...string) {
 }
 
 func TestDeleteCategory(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 
 	// Requirement « Only an empty category is deleted ».

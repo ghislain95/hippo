@@ -25,6 +25,7 @@ import (
 // only through real time: the deadlines, the reasons, and a client gone before the first byte.
 
 func TestExportLimits(t *testing.T) {
+	t.Parallel()
 	if got := newExportLimits(0, 0); got != (exportLimits{idle: 2 * time.Minute, max: 2 * time.Hour}) {
 		t.Errorf("defaults = %+v, want 2 minutes and 2 hours", got)
 	}
@@ -40,6 +41,7 @@ func TestExportLimits(t *testing.T) {
 }
 
 func TestBoundTransfersExport(t *testing.T) {
+	t.Parallel()
 	logger := slog.New(slog.NewJSONHandler(io.Discard, nil))
 	limits := exportLimits{idle: 2 * time.Minute, max: 2 * time.Hour}
 	serve := func(method string) (*deadlineRecorder, time.Time, time.Time) {
@@ -73,6 +75,7 @@ func TestBoundTransfersExport(t *testing.T) {
 }
 
 func TestDeadlineWriter(t *testing.T) {
+	t.Parallel()
 	start := time.Date(2026, 12, 7, 10, 0, 0, 0, time.UTC)
 	limits := exportLimits{idle: 2 * time.Minute, max: 2 * time.Hour}
 	newWriter := func() (*deadlineWriter, *deadlineRecorder, *time.Time) {
@@ -136,6 +139,7 @@ func TestDeadlineWriter(t *testing.T) {
 }
 
 func TestAbortReason(t *testing.T) {
+	t.Parallel()
 	cancelled, cancel := context.WithCancel(context.Background())
 	cancel()
 	live := context.Background()
@@ -168,6 +172,7 @@ func TestAbortReason(t *testing.T) {
 // was prepared logs it at info, as client_gone, and aborts the connection: no handler failed at
 // error, no answer written.
 func TestExportClientGoneBeforeTheFirstByte(t *testing.T) {
+	t.Parallel()
 	st := storetest.Open(t)
 	userID, err := st.CreateUser(context.Background(), "owner", "hash-owner")
 	if err != nil {

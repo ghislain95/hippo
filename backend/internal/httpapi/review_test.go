@@ -113,6 +113,7 @@ func (f fixture) private(t *testing.T, id string, private bool) {
 }
 
 func TestReview(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 
 	t.Run("The review lists the items analysed since the last review", func(t *testing.T) {

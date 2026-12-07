@@ -68,6 +68,7 @@ func (f fixture) answeredNow(t *testing.T, name string) string {
 }
 
 func TestCompleteReview(t *testing.T) {
+	t.Parallel()
 	t.Run("A private item with a result is reviewed like the others", func(t *testing.T) {
 		t.Run("The review sends nothing to the AI", func(t *testing.T) {
 			f := newAnalysisFixture(t)

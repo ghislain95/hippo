@@ -13,6 +13,7 @@ import (
 )
 
 func TestRequireAuth(t *testing.T) {
+	t.Parallel()
 	const token = "test-token-0123456789abcdef012345"
 	authenticator := auth.NewSingleUser("01JB8Z6Q4M1X2Y3Z4A5B6C7D8E", auth.HashToken(token))
 
@@ -54,6 +55,7 @@ func TestRequireAuth(t *testing.T) {
 }
 
 func TestRecoverPanics(t *testing.T) {
+	t.Parallel()
 	t.Run("lets the abort of a streamed response through, untouched", func(t *testing.T) {
 		var logs bytes.Buffer
 		handler := recoverPanics(slog.New(slog.NewJSONHandler(&logs, nil)), http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {

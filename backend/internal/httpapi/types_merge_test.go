@@ -19,6 +19,7 @@ const genericFiche = `{"template":"generic","summary":"Un résumé fictif.","sec
 	`"key_points":["Un point fictif."]}`
 
 func TestMergeContentType(t *testing.T) {
+	t.Parallel()
 	// Requirement « A merge moves the items of a proposed type, then deletes it ».
 	t.Run("A proposed type is merged into an active type", func(t *testing.T) {
 		f := newFixture(t)
@@ -270,6 +271,7 @@ func sameJSON(t *testing.T, a, b any) bool {
 }
 
 func TestContentTypeGuards(t *testing.T) {
+	t.Parallel()
 	// Requirement « Managing types needs the token, holds for every user and logs no content ».
 	t.Run("The type operations need the token", func(t *testing.T) {
 		f := newFixture(t)

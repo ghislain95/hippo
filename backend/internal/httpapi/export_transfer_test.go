@@ -269,6 +269,7 @@ func (f fixture) wantNoMarkerLogged(t *testing.T, marker string) {
 }
 
 func TestExportTransfer(t *testing.T) {
+	t.Parallel()
 	t.Run("The archive is never stored", func(t *testing.T) {
 		t.Run("Nothing is written to the data directory", func(t *testing.T) {
 			f := newExportFixture(t)

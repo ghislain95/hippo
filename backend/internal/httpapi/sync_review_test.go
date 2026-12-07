@@ -24,6 +24,7 @@ func wantPagesDate(t *testing.T, pages []syncPage, want *time.Time) {
 }
 
 func TestSyncLastReview(t *testing.T) {
+	t.Parallel()
 	t.Run("Every page carries the date of the last review", func(t *testing.T) {
 		t.Run("A sync before any review carries a null date", func(t *testing.T) {
 			f := newFixture(t)

@@ -396,6 +396,7 @@ func wantContains(t *testing.T, body string, want ...string) {
 }
 
 func TestExportArchive(t *testing.T) {
+	t.Parallel()
 	t.Run("The export answers a zip archive of the user's live items", func(t *testing.T) {
 		t.Run("The archive holds one Markdown file per live item", func(t *testing.T) {
 			f := newExportFixture(t)
@@ -598,6 +599,7 @@ func (f fixture) seedLibrary(t *testing.T) exportLibrary {
 // TestExportContent exports one library and checks each scenario of the archive's content on
 // its own item.
 func TestExportContent(t *testing.T) {
+	t.Parallel()
 	f := newExportFixture(t)
 	l := f.seedLibrary(t)
 	a := f.export(t)

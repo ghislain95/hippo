@@ -129,6 +129,7 @@ func wantItemSchema(t *testing.T, raw []byte) {
 }
 
 func TestItemClassification(t *testing.T) {
+	t.Parallel()
 	t.Run("An answered item carries its classification and its fiche", func(t *testing.T) {
 		t.Run("An analysed item is answered with its classification", func(t *testing.T) {
 			f := newFixture(t)
@@ -229,6 +230,7 @@ func TestItemClassification(t *testing.T) {
 }
 
 func TestDuplicateOfAnalysedLink(t *testing.T) {
+	t.Parallel()
 	t.Run("A duplicate of an analysed link answers its classification", func(t *testing.T) {
 		t.Run("Duplicate of an analysed link", func(t *testing.T) {
 			f := newFixture(t)

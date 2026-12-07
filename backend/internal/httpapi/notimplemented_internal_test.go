@@ -25,6 +25,7 @@ func (stubbedExport) ExportArchive(context.Context, ExportArchiveRequestObject) 
 // TestNotImplementedOperation follows the api-conventions spec, on the real server and its
 // router, the operation stubbed: one subtest per scenario, named after it.
 func TestNotImplementedOperation(t *testing.T) {
+	t.Parallel()
 	const (
 		token  = "test-token-0123456789abcdef012345"
 		userID = "01JB8Z6Q4M1X2Y3Z4A5B6C7D8E"

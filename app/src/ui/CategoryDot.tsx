@@ -20,7 +20,7 @@ export function CategoryDot({ colour }: Props) {
           height: theme.sizes.dot,
           borderRadius: theme.radius.pill,
           borderColor: theme.colors.textMuted,
-          backgroundColor: categoryColour(colour, theme.colors.accent),
+          backgroundColor: categoryColour(colour, theme.scheme, theme.colors.accent),
         },
       ]}
     />

@@ -183,6 +183,7 @@ func referentielBlock(t *testing.T, ref, name string) []string {
 }
 
 func TestListContentTypes(t *testing.T) {
+	t.Parallel()
 	// Requirement « The content types are listed with the user's counts ».
 	t.Run("The starting types are listed", func(t *testing.T) {
 		f := newFixture(t)
@@ -231,6 +232,7 @@ func TestListContentTypes(t *testing.T) {
 }
 
 func TestEditContentType(t *testing.T) {
+	t.Parallel()
 	// Requirement « An edit of a type applies its members all or nothing ».
 	t.Run("An active type is renamed", func(t *testing.T) {
 		f := newAnalysisFixture(t)
@@ -299,6 +301,7 @@ func TestEditContentType(t *testing.T) {
 }
 
 func TestContentTypeNames(t *testing.T) {
+	t.Parallel()
 	// Requirement « The name of a type is trimmed, fits on one line and is unique ».
 	t.Run("A name is trimmed", func(t *testing.T) {
 		f := newFixture(t)
@@ -360,6 +363,7 @@ func TestContentTypeNames(t *testing.T) {
 }
 
 func TestContentTypeBodies(t *testing.T) {
+	t.Parallel()
 	// Requirement « The type bodies follow the contract strictly ».
 	t.Run("An edit outside the contract is refused", func(t *testing.T) {
 		f := newFixture(t)

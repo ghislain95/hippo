@@ -123,6 +123,7 @@ func componentSchema(t *testing.T, name string) *jsonschema.Schema {
 // openspec/changes/capture-image/specs/item-capture/spec.md (images: TestImageCapture): one
 // subtest per scenario, named after it, grouped by requirement.
 func TestItemCapture(t *testing.T) {
+	t.Parallel()
 	t.Run("A link capture creates a queued item", func(t *testing.T) {
 		t.Run("Capture a link", func(t *testing.T) {
 			f := newFixture(t)

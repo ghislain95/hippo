@@ -49,6 +49,7 @@ func (f fixture) wantItemGone(t *testing.T, id string) {
 const zanzibarFiche = `{"template":"tip","tip":"Une astuce zanzibar.","steps":["Faire ceci."],"materials":[],"warnings":[]}`
 
 func TestItemDeletion(t *testing.T) {
+	t.Parallel()
 	t.Run("Deleting an item removes it for good", func(t *testing.T) {
 		t.Run("A deleted item is gone from reading and search", func(t *testing.T) {
 			f := newFixture(t)
@@ -230,6 +231,7 @@ func TestItemDeletion(t *testing.T) {
 }
 
 func TestCaptureAfterDeletion(t *testing.T) {
+	t.Parallel()
 	t.Run("A capture after a deletion creates a new item", func(t *testing.T) {
 		t.Run("A replayed capture after the deletion of its item creates a new item", func(t *testing.T) {
 			f := newFixture(t)
