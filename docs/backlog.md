@@ -405,7 +405,7 @@ RG-95, RG-96, RG-97, RG-100, RG-101
 - Bibliothèque : éléments en cartes, recherche et filtres combinables.
 - Dépendance `expo-symbols`, acceptée par Ghislain le 3 décembre 2026, avec `expo-font`, qu'elle exige comme dépendance déclarée (accord du 4 décembre 2026 ; déjà installée par `expo`).
 - Repère du prototype E1 pour les maquettes : effet verre apprécié, arrondi des cartes d'environ 16 points plutôt que 24.
-- Couleur d'accent par catégorie (venue d'E5-01 le 13 novembre 2026). Le choix de la palette des catégories reste un [point ouvert](spec-v1.md#points-ouverts) ; son application est un change du backend, proposé après l'API d'écriture (décidé par Ghislain le 2 décembre 2026). Contrainte de la copie locale : ce change réécrit chaque catégorie dont la couleur affichée change (sa séquence avance), sinon l'appli garde l'ancienne couleur.
+- Couleur d'accent par catégorie (venue d'E5-01 le 13 novembre 2026). Palette choisie par Ghislain le 7 décembre 2026 (option A) : appliquée dans l'appli par le change `app-category-palette` (neuf pastilles, paires clair → sombre) ; reste le change du backend `category-palette` (couleurs des racines de départ, couleur par défaut), proposé après l'API d'écriture (décidé par Ghislain le 2 décembre 2026). Contrainte de la copie locale : ce change réécrit chaque catégorie dont la couleur affichée change (sa séquence avance), sinon l'appli garde l'ancienne couleur.
 - Lit la [copie locale](spec-v1.md#hors-ligne) (change `offline-cache`) ; tirer pour rafraîchir demande une synchronisation.
 - « Reprendre la lecture » lit la date de dernière lecture ajoutée au contrat par E4-04 (décidé par Ghislain le 2 décembre 2026) ; jamais `updated_at`, qui bouge aussi sur une épingle, une annotation, une correction ou une réanalyse.
 
@@ -439,7 +439,7 @@ RG-70 à RG-73
 
 ### E5-07 — Explorer · S
 
-✅ Terminé le 7 décembre 2026 par le change `explore` ([archive](../openspec/changes/archive/2026-12-07-explore/proposal.md)), avec les gestes de gestion des catégories, des types et des tags (`features/classification/`), vérifié sur le simulateur (iPhone 18 Pro) — **QA iPhone différée** à la QA groupée. Reste ouvert : à la QA groupée, proposer à Ghislain une confirmation « Abandonner les modifications ? » quand la feuille d'une catégorie est fermée avec une saisie en cours (pas construite : la feuille se ferme et la saisie est perdue) ; le choix de couleur offre huit pastilles provisoires (constante `features/classification/palette.ts`), en attendant le change du backend qui applique la palette des catégories.
+✅ Terminé le 7 décembre 2026 par le change `explore` ([archive](../openspec/changes/archive/2026-12-07-explore/proposal.md)), avec les gestes de gestion des catégories, des types et des tags (`features/classification/`), vérifié sur le simulateur (iPhone 18 Pro) — **QA iPhone différée** à la QA groupée. Reste ouvert : à la QA groupée, proposer à Ghislain une confirmation « Abandonner les modifications ? » quand la feuille d'une catégorie est fermée avec une saisie en cours (pas construite : la feuille se ferme et la saisie est perdue) ; le choix de couleur offre les neuf pastilles de la palette des catégories depuis le change `app-category-palette` (7 décembre 2026).
 
 - Arborescence des catégories avec compteurs, liste des types, nuage de tags.
 - Change `explore`, entre `library` et la fiche (E5-04) ; l'onglet Explorer s'affiche avec son contenu (décidé avec Ghislain le 3 décembre 2026).

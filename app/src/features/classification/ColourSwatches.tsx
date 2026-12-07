@@ -1,10 +1,11 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { CATEGORY_PALETTE } from '@/ui/categoryPalette';
+import { categoryColour } from '@/ui/colour';
 import { Icon } from '@/ui/Icon';
 import { useTheme } from '@/ui/theme/useTheme';
 
 import { OptionRow } from './OptionRow';
-import { PALETTE } from './palette';
 
 type Props = {
   /** The swatch chosen; null for the root's colour, or none. */
@@ -15,8 +16,9 @@ type Props = {
 };
 
 /**
- * The eight swatches (explore design D12), each named for VoiceOver; a check mark, not the colour,
- * tells the one chosen. A colour stored outside the palette selects none.
+ * The nine swatches of the category palette (app-category-palette design D5), each named for
+ * VoiceOver and drawn in the theme's shade, its light colour the only one sent; a check mark, not
+ * the colour, tells the one chosen. A colour stored outside the palette selects none.
  */
 export function ColourSwatches({ value, onChange, withRootColour }: Props) {
   const theme = useTheme();
@@ -41,15 +43,15 @@ export function ColourSwatches({ value, onChange, withRootColour }: Props) {
           },
         ]}
       >
-        {PALETTE.map((swatch) => {
-          const selected = value === swatch.hex;
+        {CATEGORY_PALETTE.map((swatch) => {
+          const selected = value?.toUpperCase() === swatch.light;
           return (
             <Pressable
-              key={swatch.hex}
+              key={swatch.light}
               accessibilityRole="button"
               accessibilityLabel={swatch.name}
               accessibilityState={{ selected }}
-              onPress={() => onChange(swatch.hex)}
+              onPress={() => onChange(swatch.light)}
               style={[styles.target, { width: theme.sizes.target, height: theme.sizes.target }]}
             >
               <View
@@ -62,7 +64,11 @@ export function ColourSwatches({ value, onChange, withRootColour }: Props) {
                     borderRadius: theme.radius.pill,
                     borderColor: theme.colors.textMuted,
                     // A decorative category colour (conventions, « Couleurs de catégorie »).
-                    backgroundColor: swatch.hex,
+                    backgroundColor: categoryColour(
+                      swatch.light,
+                      theme.scheme,
+                      theme.colors.accent,
+                    ),
                   },
                 ]}
               >

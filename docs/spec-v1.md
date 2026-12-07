@@ -946,7 +946,7 @@ Une appli de lecture avant tout : sept écrans, une extension de partage, et un 
 
 **Direction artistique** : style éditorial et sobre, typographie soignée, beaucoup d'air ; thèmes clair et sombre (automatique, forçable) ; couleur d'accent par catégorie ; animations discrètes (transition carte → fiche, retour haptique) ; taille du texte réglable en respectant iOS. Maquettes avant le code.
 
-**Thème** (E5-01) : clair et sombre suivant l'apparence d'iOS, taille du texte suivant le réglage iOS (Dynamic Type), couleurs communes à l'appli et à l'extension ([conventions](dev/conventions-app.md#interface)). Le thème forcé arrive avec Réglages (E5-08). La couleur d'une catégorie vient du serveur (RG-59) ; l'appli ne s'en sert que comme repère décoratif ([conventions](dev/conventions-app.md#couleurs-de-catégorie)).
+**Thème** (E5-01) : clair et sombre suivant l'apparence d'iOS, taille du texte suivant le réglage iOS (Dynamic Type), couleurs communes à l'appli et à l'extension ([conventions](dev/conventions-app.md#interface)). Le thème forcé arrive avec Réglages (E5-08). La couleur d'une catégorie vient du serveur (RG-59) ; l'appli ne s'en sert que comme repère décoratif, dans la teinte du thème : la palette des catégories (7 décembre 2026) donne à chaque couleur claire sa couleur sombre ([conventions](dev/conventions-app.md#couleurs-de-catégorie)).
 
 **Extension de partage** ([ADR-0014](adr/0014-extension-de-partage-autonome.md), [ADR-0036](adr/0036-extension-de-partage-swift.md), E5-02) : en Swift et SwiftUI, elle envoie elle-même `POST /api/items` au NAS, avec l'URL et le token injectés au build. Elle ne stocke rien et n'écrit aucun log.
 
@@ -985,7 +985,7 @@ Limites connues, jusqu'à E5-04 (dites à Ghislain le 3 décembre 2026) :
 
 - L'appli n'enregistre aucune lecture : aucun élément ne passe « En cours » ni « Lu » depuis elle. « Reprendre la lecture » reste absent et « À lire » ne diminue pas, sauf usage de l'API par ailleurs.
 - Un élément en échec ne montre ni sa raison ni « Relancer » (RG-35) ; les mentions « partiel » et « tronqué » ne s'affichent pas (RG-37, RG-24).
-- Jusqu'au change de la palette ([point ouvert](#points-ouverts)), toute catégorie sans couleur a la couleur par défaut du serveur.
+- Jusqu'au change du backend `category-palette` ([point ouvert](#points-ouverts)), toute catégorie sans couleur, racines de départ comprises, a la couleur par défaut du serveur.
 
 ### Hors ligne
 
@@ -1106,4 +1106,4 @@ Le détail des étapes est dans la [backlog](backlog.md).
 - **Médias pour l'actualité générale** : liste à définir, lignes éditoriales variées.
 - **Reels Instagram** : surveiller les outils qui simplifieraient l'extraction d'ici la V1.5.
 - **Compte Apple Developer payant** : seulement si d'autres projets iOS le justifient.
-- **Couleur par défaut d'une catégorie** : `display_color` est exigé par le contrat, RG-59 ne règle que l'héritage et les catégories de départ n'ont pas de couleur. Valeur provisoire `#3A5BC7` (l'accent clair de l'appli, `store.DefaultCategoryColor`, change `read-api`, 30 novembre 2026), jusqu'au choix de la palette des catégories. Les maquettes validées le 3 décembre 2026 (change `library`) ne la fixent pas : leurs couleurs étaient illustratives. En attendant la palette, le choix de couleur d'une catégorie offre huit pastilles provisoires (change `explore`, 7 décembre 2026, [conventions de l'appli](dev/conventions-app.md#interface)).
+- **Couleur par défaut d'une catégorie** : `display_color` est exigé par le contrat, RG-59 ne règle que l'héritage et les catégories de départ n'ont pas de couleur. Valeur provisoire `#3A5BC7` (l'accent clair de l'appli, `store.DefaultCategoryColor`, change `read-api`, 30 novembre 2026). Les maquettes validées le 3 décembre 2026 (change `library`) ne la fixaient pas. La palette des catégories est choisie par Ghislain le 7 décembre 2026 (option A) : le serveur garde une seule couleur claire par catégorie, l'appli tient les paires clair → sombre et propose ses neuf pastilles (change `app-category-palette`, [conventions de l'appli](dev/conventions-app.md#couleurs-de-catégorie)). Reste au backend (change `category-palette`, date de fusion non fixée) : semer ces couleurs sur les racines de départ et remplacer le défaut, prévu `#3F71D3` (le bleu de Dev). L'appli n'en dépend pas : hors palette, une couleur est éclaircie dans le thème sombre.

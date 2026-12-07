@@ -50,7 +50,7 @@ Alternative: a hook `useCategoryColour` — rejected, a pure function is enough 
 
 ### D4. Lightening a colour outside the palette
 
-In the dark theme a colour outside the palette (the server's default `#3A5BC7`, a provisional swatch stored since 7 December 2026, a colour from another client) is mixed with white by the smallest step of 5 % (0 %, 5 %, … 100 %) that reaches a WCAG contrast of 4.5:1 or more on the dark `surface` token (`#1C1C1E`); a colour already there is kept (0 %). Each channel is `c + (255 − c) × t`, rounded; the result is written `#RRGGBB` in upper case. White reaches 17.9:1, so the loop always ends. Computed on 7 December 2026: `#3A5BC7` → `#6B84D5` (25 %, 4.77:1), `#000000` → `#8C8C8C` (55 %).
+In the dark theme a colour outside the palette (the server's default `#3A5BC7`, a provisional swatch stored since 7 December 2026, a colour from another client) is mixed with white by the smallest step of 5 % (0 %, 5 %, … 100 %) that reaches a WCAG contrast of 4.5:1 or more on the dark `surface` token (`#1C1C1E`); a colour already there is kept (0 %). Each channel is `c + (255 − c) × t`, rounded; the result is written `#RRGGBB` in upper case. White reaches 17.0:1, so the loop always ends. Computed on 7 December 2026: `#3A5BC7` → `#6B84D5` (25 %, 4.77:1), `#000000` → `#8C8C8C` (55 %).
 
 The surface, not the background (`#000000`), is the reference: a dot drawn on the background gets more contrast than on the surface, never less. The threshold is 4.5:1 as the brief asks; the palette's dark colours sit near 7:1 by design, so an off-palette colour stays a little darker than a palette one, which is acceptable for a decorative mark.
 
@@ -58,7 +58,7 @@ Alternative: a fixed mix (say 30 %) — rejected, it over-lightens bright colour
 
 ### D5. Swatches are drawn in the theme's shade
 
-`ColourSwatches` draws each swatch with `categoryColour(swatch.light, scheme, …)` — the colour the category will show — and still sends `swatch.light`. The selection compares upper-cased values, so a colour stored in lower case by another client selects its swatch (the server stores upper case, the copy may hold either).
+`ColourSwatches` draws each swatch with `categoryColour(swatch.light, scheme, …)` — the colour the category will show — and still sends `swatch.light`. The selection compares upper-cased values, so a colour stored in lower case by another client selects its swatch (the server stores upper case, the copy may hold either). The sheet also opens with the stored colour upper-cased (`fieldsOf`), so touching the swatch already selected changes nothing and « Enregistrer » stays disabled (found in review).
 
 ### D6. The default colour of the server
 
