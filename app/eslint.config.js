@@ -38,6 +38,11 @@ const fileSystem = {
   group: ['expo-file-system', 'expo-file-system/*'],
   message: 'Only @/api/download touches the file system (settings design D6).',
 };
+const prism = {
+  group: ['prismjs', 'prismjs/*'],
+  message:
+    'prismjs is imported by @/features/fiche/code/prismLanguages only: the order of its imports matters (fiche-templates design D7).',
+};
 const testOnly = [
   {
     group: ['node:*'],
@@ -76,7 +81,7 @@ module.exports = defineConfig([
     rules: {
       'no-restricted-imports': [
         'error',
-        { ...transitive, patterns: [...transitive.patterns, symbols, sqlite, fileSystem] },
+        { ...transitive, patterns: [...transitive.patterns, symbols, prism, sqlite, fileSystem] },
       ],
     },
   },
@@ -90,7 +95,7 @@ module.exports = defineConfig([
         'error',
         {
           paths: transitive.paths,
-          patterns: [...transitive.patterns, symbols, sqlite, fileSystem, ...testOnly],
+          patterns: [...transitive.patterns, symbols, prism, sqlite, fileSystem, ...testOnly],
         },
       ],
     },
@@ -102,7 +107,7 @@ module.exports = defineConfig([
         'error',
         {
           paths: transitive.paths,
-          patterns: [...transitive.patterns, sqlite, fileSystem, ...testOnly],
+          patterns: [...transitive.patterns, prism, sqlite, fileSystem, ...testOnly],
         },
       ],
     },
@@ -114,7 +119,7 @@ module.exports = defineConfig([
         'error',
         {
           paths: transitive.paths,
-          patterns: [...transitive.patterns, symbols, fileSystem, ...testOnly],
+          patterns: [...transitive.patterns, symbols, prism, fileSystem, ...testOnly],
         },
       ],
     },
@@ -131,6 +136,7 @@ module.exports = defineConfig([
           patterns: [
             ...transitive.patterns,
             symbols,
+            prism,
             fileSystem,
             { ...sqlite, group: ['expo-sqlite/*', '!expo-sqlite/kv-store'] },
             ...testOnly,
@@ -146,7 +152,19 @@ module.exports = defineConfig([
         'error',
         {
           paths: transitive.paths,
-          patterns: [...transitive.patterns, symbols, sqlite, ...testOnly],
+          patterns: [...transitive.patterns, symbols, prism, sqlite, ...testOnly],
+        },
+      ],
+    },
+  },
+  {
+    files: ['src/features/fiche/code/prismLanguages.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: transitive.paths,
+          patterns: [...transitive.patterns, symbols, sqlite, fileSystem, ...testOnly],
         },
       ],
     },

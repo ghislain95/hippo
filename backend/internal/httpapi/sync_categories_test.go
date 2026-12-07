@@ -60,7 +60,7 @@ func TestSyncCategoryColors(t *testing.T) {
 		f.edited(t, root, members{"color": nil})
 		p := next(t, f, token, root, sub)
 		for _, id := range []int64{root, sub} {
-			assertMembers(t, row(t, p.Categories, idKey(id)), map[string]any{"color": nil, "display_color": defaultColor})
+			assertMembers(t, row(t, p.Categories, idKey(id)), map[string]any{"color": nil, "display_color": devBlue})
 		}
 	})
 
@@ -68,9 +68,9 @@ func TestSyncCategoryColors(t *testing.T) {
 		f := newFixture(t)
 		root, _ := family(t, f, nil)
 		_, token := f.fullSync(t)
-		f.edited(t, root, members{"color": defaultColor})
+		f.edited(t, root, members{"color": devBlue})
 		p := next(t, f, token, root)
-		assertMembers(t, row(t, p.Categories, idKey(root)), map[string]any{"color": defaultColor})
+		assertMembers(t, row(t, p.Categories, idKey(root)), map[string]any{"color": devBlue, "display_color": devBlue})
 	})
 
 	t.Run("A subcategory moved under a coloured root comes with its colour", func(t *testing.T) {

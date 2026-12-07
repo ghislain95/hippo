@@ -783,3 +783,28 @@ func FinalTagForTest(t testing.TB, s *Store, userID string, id int64) (int64, bo
 	}
 	return target, found
 }
+
+// PaletteEntryForTest is a starting root's name and its palette colour.
+type PaletteEntryForTest struct {
+	Name, Color string
+}
+
+// StartingPaletteForTest returns the name and the colour of each root of the starting tree, in
+// its order, as the seeding writes them (tests of 00014_category_palette.sql).
+func StartingPaletteForTest() []PaletteEntryForTest {
+	palette := make([]PaletteEntryForTest, 0, len(startingTree))
+	for _, root := range startingTree {
+		palette = append(palette, PaletteEntryForTest{Name: root.name, Color: root.color})
+	}
+	return palette
+}
+
+// MigrationSQLForTest returns the embedded migration file name, as goose reads it (tests only).
+func MigrationSQLForTest(t testing.TB, name string) string {
+	t.Helper()
+	data, err := fs.ReadFile(migrations, "migrations/"+name)
+	if err != nil {
+		t.Fatalf("read migration %s: %v", name, err)
+	}
+	return string(data)
+}

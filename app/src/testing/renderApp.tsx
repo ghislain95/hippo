@@ -86,6 +86,11 @@ jest.mock(
 );
 // The system clipboard is a native boundary, like Alert (item-fiche design D17).
 jest.mock('expo-clipboard', () => ({ setStringAsync: jest.fn(() => Promise.resolve(true)) }));
+// Keeping the screen awake is a native boundary too (fiche-templates design D5, D9).
+jest.mock('expo-keep-awake', () => ({
+  activateKeepAwakeAsync: jest.fn(() => Promise.resolve()),
+  deactivateKeepAwake: jest.fn(() => Promise.resolve()),
+}));
 // Jest draws no native header item (testing.md, « Barres natives »): the fiche's pin button and
 // « ⋯ » menu become plain buttons, each with its title, subtitle and state.
 jest.mock('@/features/fiche/FicheMenu', () => {
@@ -290,6 +295,8 @@ export async function renderApp({
   recordShareSheets();
   recordColorSchemes();
   jest.requireMock<{ setStringAsync: jest.Mock }>('expo-clipboard').setStringAsync.mockClear();
+  keepAwakeMock().activateKeepAwakeAsync.mockClear();
+  keepAwakeMock().deactivateKeepAwake.mockClear();
   scrollCommands();
   jest.useFakeTimers({ now: Date.parse(now) });
   const router = await renderRouter('./src/app', { initialUrl });
@@ -652,6 +659,30 @@ export async function goBack(): Promise<void> {
 export function clipboardTexts(): string[] {
   const { setStringAsync } = jest.requireMock<{ setStringAsync: jest.Mock }>('expo-clipboard');
   return setStringAsync.mock.calls.map(([text]) => String(text));
+}
+
+type KeepAwakeMock = { activateKeepAwakeAsync: jest.Mock; deactivateKeepAwake: jest.Mock };
+
+function keepAwakeMock(): KeepAwakeMock {
+  return jest.requireMock<KeepAwakeMock>('expo-keep-awake');
+}
+
+/** Each call keeping the screen awake (`activate`) or letting it sleep (`deactivate`), in order. */
+export function keepAwakeCalls(): { call: 'activate' | 'deactivate'; tag: unknown }[] {
+  const { activateKeepAwakeAsync, deactivateKeepAwake } = keepAwakeMock();
+  const calls = [
+    ...activateKeepAwakeAsync.mock.calls.map(([tag], index) => ({
+      call: 'activate' as const,
+      tag,
+      order: activateKeepAwakeAsync.mock.invocationCallOrder[index]!,
+    })),
+    ...deactivateKeepAwake.mock.calls.map(([tag], index) => ({
+      call: 'deactivate' as const,
+      tag,
+      order: deactivateKeepAwake.mock.invocationCallOrder[index]!,
+    })),
+  ];
+  return calls.sort((a, b) => a.order - b.order).map(({ call, tag }) => ({ call, tag }));
 }
 
 /** The text content of a drawn text, its nested texts included. */

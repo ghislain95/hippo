@@ -8,6 +8,7 @@ import { CodeBlock } from '../CodeBlock';
 import { templateTexts } from '../texts';
 import { FicheText } from './FicheText';
 import { SectionTitle } from './SectionTitle';
+import { StepNumber } from './StepNumber';
 import { TextList } from './TextList';
 
 type Fiche = components['schemas']['FicheTutorial'];
@@ -59,21 +60,7 @@ function TutorialStep({ step, number }: { step: Step; number: number }) {
   const theme = useTheme();
   return (
     <View style={[styles.step, { gap: theme.spacing.md }]}>
-      <View
-        style={[
-          styles.number,
-          {
-            minWidth: theme.sizes.swatch,
-            minHeight: theme.sizes.swatch,
-            borderRadius: theme.radius.pill,
-            borderColor: theme.colors.accent,
-          },
-        ]}
-      >
-        <ThemedText testID="fiche-step-number" size="callout" weight="bold" color="accent">
-          {String(number)}
-        </ThemedText>
-      </View>
+      <StepNumber number={number} />
       <View style={[styles.body, { gap: theme.spacing.sm }]}>
         <ThemedText weight="semibold" accessibilityRole="header">
           {step.title}
@@ -95,11 +82,6 @@ function TutorialStep({ step, number }: { step: Step; number: number }) {
 const styles = StyleSheet.create({
   step: {
     flexDirection: 'row',
-  },
-  number: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1.5,
   },
   body: {
     flex: 1,

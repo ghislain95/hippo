@@ -78,9 +78,12 @@ type SyncCategory struct {
 }
 
 // DefaultCategoryColor is the display colour of a category when neither it nor its root has a
-// colour (RG-59 covers inheritance only; read-api design, Open Questions: the light accent of
-// the app until the category palette is chosen).
-const DefaultCategoryColor = "#3A5BC7"
+// colour (RG-59 covers inheritance only): the Dev blue of the category palette chosen on
+// 7 December 2026 (change category-palette), whose dark pair the app holds. Changing it changes
+// the displayed colour of every category that falls back to it, and the constant alone advances
+// no change_seq: such a change needs a migration that advances those categories, as
+// 00014_category_palette.sql does, or the app's copy keeps the old colour.
+const DefaultCategoryColor = "#3F71D3"
 
 // DisplayColor is the colour to display: the category's own, else its root's, else the default
 // (RG-59).

@@ -9,42 +9,59 @@ import (
 )
 
 // startingCategory is a category of the starting tree of docs/metier.md section 6: a root with
-// its description, or a sub-category (parent set) without one.
+// its description and its colour of the category palette, or a sub-category (parent set) without
+// either.
 type startingCategory struct {
-	name, parent, description string
+	name, parent, description, color string
 }
 
 // startingTree is docs/metier.md section 6, depth-first: each root followed by its
-// sub-categories, in the order of the table.
+// sub-categories, in the order of the table, each root with its colour of the category palette
+// chosen on 7 December 2026 (category-palette proposal; the light colours of
+// app/src/ui/categoryPalette.ts, in the same order). It is the oracle of the seeding and of
+// migration 00014, written independently of the store's startingTree.
 var startingTree = []startingCategory{
-	{name: "Dev", description: "Développement logiciel : langages, frameworks, bases de données, conception, tests."},
+	{name: "Dev", description: "Développement logiciel : langages, frameworks, bases de données, conception, tests.", color: "#3F71D3"},
 	{name: "Java & Spring", parent: "Dev"},
 	{name: "Bases de données", parent: "Dev"},
 	{name: "Front & mobile", parent: "Dev"},
 	{name: "Architecture & pratiques", parent: "Dev"},
-	{name: "IA", description: "Intelligence artificielle, en particulier appliquée au développement."},
+	{name: "IA", description: "Intelligence artificielle, en particulier appliquée au développement.", color: "#895FC9"},
 	{name: "Outils & agents", parent: "IA"},
 	{name: "Modèles", parent: "IA"},
 	{name: "Usages au quotidien", parent: "IA"},
-	{name: "Infra & DevOps", description: "Infrastructure, déploiement, exploitation, réseau, NAS."},
+	{name: "Infra & DevOps", description: "Infrastructure, déploiement, exploitation, réseau, NAS.", color: "#088187"},
 	{name: "Conteneurs & orchestration", parent: "Infra & DevOps"},
 	{name: "CI/CD", parent: "Infra & DevOps"},
 	{name: "Cloud", parent: "Infra & DevOps"},
 	{name: "Auto-hébergement", parent: "Infra & DevOps"},
-	{name: "Actu tech", description: "Actualités et annonces du monde de la tech qui ne relèvent pas d'un domaine précis."},
-	{name: "Maison & quotidien", description: "Entretien de la maison, astuces de la vie de tous les jours."},
+	{name: "Actu tech", description: "Actualités et annonces du monde de la tech qui ne relèvent pas d'un domaine précis.", color: "#667789"},
+	{name: "Maison & quotidien", description: "Entretien de la maison, astuces de la vie de tous les jours.", color: "#946F04"},
 	{name: "Ménage", parent: "Maison & quotidien"},
 	{name: "Bricolage", parent: "Maison & quotidien"},
 	{name: "Astuces pratiques", parent: "Maison & quotidien"},
-	{name: "Cuisine", description: "Recettes, techniques et astuces de cuisine."},
-	{name: "Plantes", description: "Entretien des plantes d'intérieur et d'extérieur."},
-	{name: "Jeux vidéo", description: "Jeux, matériel, émulation."},
-	{name: "Voyages & sorties", description: "Lieux à visiter, restaurants, sorties, voyages."},
+	{name: "Cuisine", description: "Recettes, techniques et astuces de cuisine.", color: "#BC5805"},
+	{name: "Plantes", description: "Entretien des plantes d'intérieur et d'extérieur.", color: "#32851B"},
+	{name: "Jeux vidéo", description: "Jeux, matériel, émulation.", color: "#AD52A7"},
+	{name: "Voyages & sorties", description: "Lieux à visiter, restaurants, sorties, voyages.", color: "#C64955"},
 	{name: "Lille", parent: "Voyages & sorties"},
 }
 
+// startingColor is the palette colour of the starting root name in the oracle.
+func startingColor(t *testing.T, name string) string {
+	t.Helper()
+	for _, c := range startingTree {
+		if c.name == name && c.parent == "" {
+			return c.color
+		}
+	}
+	t.Fatalf("%q is no starting root", name)
+	return ""
+}
+
 // assertStartingTree checks that the categories of userID are exactly the starting tree, once,
-// with ids in depth-first order.
+// with ids in depth-first order, each root with its palette colour and each sub-category without
+// a colour of its own.
 func assertStartingTree(t *testing.T, st *store.Store, userID string) []store.CategoryRowForTest {
 	t.Helper()
 	rows := store.CategoryRowsForTest(t, st, userID)
@@ -55,19 +72,20 @@ func assertStartingTree(t *testing.T, st *store.Store, userID string) []store.Ca
 	for i, row := range rows {
 		want := startingTree[i]
 		idByName[row.Name] = row.ID
-		if row.Name != want.name || row.UserID != userID || row.Status != "active" || row.Deleted ||
-			row.Color != nil || row.ProposalReason != nil {
-			t.Errorf("category %d = %+v, want %q of the user, active, without colour nor reason", i, row, want.name)
+		if row.Name != want.name || row.UserID != userID || row.Status != "active" || row.Deleted || row.ProposalReason != nil {
+			t.Errorf("category %d = %+v, want %q of the user, active, without reason", i, row, want.name)
 		}
 		switch want.parent {
 		case "":
-			if row.ParentID != nil || row.Description == nil || *row.Description != want.description {
-				t.Errorf("root %q: parent %v, description %v; want no parent and %q", row.Name, row.ParentID, row.Description, want.description)
+			if row.ParentID != nil || row.Description == nil || *row.Description != want.description ||
+				row.Color == nil || *row.Color != want.color {
+				t.Errorf("root %q: parent %v, description %v, colour %v; want no parent, %q and %s",
+					row.Name, row.ParentID, row.Description, row.Color, want.description, want.color)
 			}
 		default:
-			if row.ParentID == nil || *row.ParentID != idByName[want.parent] || row.Description != nil {
-				t.Errorf("sub-category %q: parent %v, description %v; want parent %q (%d) and no description",
-					row.Name, row.ParentID, row.Description, want.parent, idByName[want.parent])
+			if row.ParentID == nil || *row.ParentID != idByName[want.parent] || row.Description != nil || row.Color != nil {
+				t.Errorf("sub-category %q: parent %v, description %v, colour %v; want parent %q (%d), no description nor colour",
+					row.Name, row.ParentID, row.Description, row.Color, want.parent, idByName[want.parent])
 			}
 		}
 	}
