@@ -241,7 +241,9 @@ RG-35, RG-60 à RG-64
 
 RG-80 à RG-82 · ADR-0021
 
-La garde du batch de la nuit est faite par E3-01 (change `submit-nightly-batch`). La garde de l'analyse immédiate, la table `analysis_calls` et le coût du mois qui additionne batchs et analyses immédiates sont faits par E3-06 (change `analyze-and-retry`, 30 novembre 2026). Reste ici l'alerte :
+✅ Terminé le 7 décembre 2026 : son dernier point, l'alerte de budget, est fait par le change `settings` ([archive](../openspec/changes/archive/2026-12-07-settings/proposal.md)), avec E5-08. L'alerte « Budget du mois atteint » est en tête de Réglages et aussi d'Aujourd'hui, où la toucher ouvre Réglages (décision de Ghislain du 7 décembre 2026, Q5 du cadrage). Reste ouvert, hors de ce change : l'alerte d'une clé d'API révoquée ou fausse, que l'API n'expose pas ([spec, « Suivi du batch et résultats »](spec-v1.md#suivi-du-batch-et-résultats)) ; elle demande un changement du contrat.
+
+La garde du batch de la nuit est faite par E3-01 (change `submit-nightly-batch`). La garde de l'analyse immédiate, la table `analysis_calls` et le coût du mois qui additionne batchs et analyses immédiates sont faits par E3-06 (change `analyze-and-retry`, 30 novembre 2026).
 
 - Réglages affiche une alerte quand le budget est atteint (RG-81).
 
@@ -457,6 +459,12 @@ RG-70 à RG-73
 - Hérité d'E4-08 (change `manage-types-and-tags`, 4 décembre 2026) : mêmes gestes pour les types et les tags. Demander confirmation avant une fusion de type ou de tag, qui ne s'annule pas (RG-98) ; celle d'un type vaut pour tous les utilisateurs et laisse les fiches génériques jusqu'à E3-10. Synchroniser après une fusion. Une fusion renvoyée répond la cible sans rien écrire. Un tag renommé est normalisé par le serveur : afficher le nom répondu. Vaut aussi pour la revue (E5-06).
 
 ### E5-08 — Réglages · M
+
+✅ Terminé le 7 décembre 2026 par le change `settings` ([archive](../openspec/changes/archive/2026-12-07-settings/proposal.md), [maquettes](../openspec/changes/archive/2026-12-07-settings/mockups.md)), avec le dernier point d'E3-08 : thème choisi, taille du texte, file de la nuit et coût du mois, alerte de budget (aussi dans Aujourd'hui), échecs avec « Relancer », export Markdown. Vérifié sur le simulateur (iPhone 18 Pro) — **QA iPhone différée** à la QA groupée : forcer chaque thème et relancer ; lire les chiffres en ligne et hors ligne ; « Relancer » un élément en échec ; exporter une archive et l'ouvrir dans Fichiers et dans Obsidian. Textes de session à valider (design, [« Implementation notes »](../openspec/changes/archive/2026-12-07-settings/design.md#implementation-notes-groups-4-to-6)) : « Chiffres lus il y a N min. » sans « Hors ligne. » (écart à la maquette S3) ; « L'export n'a pas abouti. » avec « Réessayer » et « Annuler » ; « Envoi… » pendant un « Relancer » ; la raison « Analyse en échec » ; « – » lu « en attente » par VoiceOver ; les indices VoiceOver « Ouvre l'élément » (ligne d'échec) et « Ouvre Réglages » (alerte d'Aujourd'hui) ; le libellé « Relancer <titre> ». À regarder aussi : après un « Relancer », la ligne « File de la nuit » garde le chiffre lu à l'ouverture de Réglages jusqu'à l'ouverture suivante.
+
+Reste ouvert :
+- **Séparateur des milliers** : les nombres affichés n'en ont pas (« 1234 éléments » au lieu de « 1 234 éléments »).
+- L'alerte d'une clé d'API révoquée : voir [E3-08](#e3-08--respecter-le-budget-mensuel--m).
 
 - Le change `library` (E5-03) pose un Réglages minimal : état du serveur, dernière synchronisation, nombre d'éléments, version, « Synchroniser maintenant » (décidé avec Ghislain le 3 décembre 2026). Cette story apporte le reste.
 - Thème, taille du texte, état du serveur, file d'attente, coût du mois et alerte de budget, échecs avec bouton Relancer, export Markdown.

@@ -14,7 +14,7 @@ app/
 │   │   └── download.ts     téléchargement natif de l'export (expo-file-system), seul appel HTTP hors client.ts
 │   ├── config.ts           configuration injectée au build (URL du serveur, token)
 │   ├── features/<feature>/ hooks, composants et tests d'une fonctionnalité (today, library, fiche, explore, classification, review, settings, health, offline ; plus tard capture…)
-│   ├── testing/            aides de test partagées entre fonctionnalités (captureConsole.ts, renderApp.tsx, fakeWrites.ts, fakeStats.ts, fakeFileSystem.ts, themeChoiceMemory.ts), jamais importées par l'appli
+│   ├── testing/            aides de test partagées entre fonctionnalités (captureConsole.ts, renderApp.tsx, fakeWrites.ts, fakeStats.ts, fakeFileSystem.ts, themeChoiceMemory.ts, phoneInUtc.ts), jamais importées par l'appli
 │   └── ui/                 composants transverses (ThemedText, Screen, Icon), dates, couleurs, useNow, et thème (theme/tokens.json)
 ├── plugins/                plugins de configuration Expo locaux (with-share-config.js)
 ├── scripts/                builds du simulateur et du .ipa (make build-ios-sim, make ipa)
