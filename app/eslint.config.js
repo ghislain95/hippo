@@ -26,6 +26,11 @@ const symbols = {
   group: ['expo-symbols', 'expo-symbols/*'],
   message: 'Icons are drawn by @/ui/Icon only (library design D11).',
 };
+const prism = {
+  group: ['prismjs', 'prismjs/*'],
+  message:
+    'prismjs is imported by @/features/fiche/code/prismLanguages only: the order of its imports matters (fiche-templates design D7).',
+};
 const testOnly = [
   {
     group: ['node:*'],
@@ -64,7 +69,7 @@ module.exports = defineConfig([
     rules: {
       'no-restricted-imports': [
         'error',
-        { ...transitive, patterns: [...transitive.patterns, symbols] },
+        { ...transitive, patterns: [...transitive.patterns, symbols, prism] },
       ],
     },
   },
@@ -78,7 +83,7 @@ module.exports = defineConfig([
         'error',
         {
           paths: transitive.paths,
-          patterns: [...transitive.patterns, symbols, ...testOnly],
+          patterns: [...transitive.patterns, symbols, prism, ...testOnly],
         },
       ],
     },
@@ -88,7 +93,16 @@ module.exports = defineConfig([
     rules: {
       'no-restricted-imports': [
         'error',
-        { paths: transitive.paths, patterns: [...transitive.patterns, ...testOnly] },
+        { paths: transitive.paths, patterns: [...transitive.patterns, prism, ...testOnly] },
+      ],
+    },
+  },
+  {
+    files: ['src/features/fiche/code/prismLanguages.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        { paths: transitive.paths, patterns: [...transitive.patterns, symbols, ...testOnly] },
       ],
     },
   },
