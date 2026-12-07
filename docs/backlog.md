@@ -417,6 +417,7 @@ RG-40 à RG-45, RG-75 à RG-78 · ADR-0011
 - Mentions visibles : contenu partiel, contenu tronqué ; un élément en échec « fiche trop longue » affiche sa raison et le bouton Relancer.
 - Actions : ouvrir l'original, épingler, annoter, modifier type, catégorie et tags, réanalyser, supprimer.
 - Tests de rendu sur une fiche d'exemple par template.
+- Hérité d'E5-06 (change `review`, 7 décembre 2026) : les feuilles de correction (type, catégorie, tags) serviront aussi à la revue, par « Corriger… » sur un élément de l'écran Revue (feuille « Corriger », décidé par Ghislain le 7 décembre 2026).
 
 ### E5-05 — Capture dans l'appli · M
 
@@ -427,6 +428,8 @@ RG-01 à RG-08
 - Hors ligne : la capture est mise en file locale et envoyée au retour du réseau, avec un `client_id` généré à la capture, pour qu'un renvoi ne crée jamais de doublon (RG-08).
 
 ### E5-06 — Revue · M
+
+✅ Terminé le 7 décembre 2026 par le change `review` ([archive](../openspec/changes/archive/2026-12-07-review/proposal.md)) : bloc « Revue de la nuit » dans Aujourd'hui, écran Revue, migration 2 de la copie locale ; vérifié sur le simulateur (iPhone 18 Pro) — **QA iPhone différée** à la QA groupée. Reste ouvert : « Corriger… » un élément depuis la revue, à ajouter quand les feuilles de correction de la Fiche (E5-04) seront sur `main` (libellé « Corriger… », feuille « Corriger », décidé par Ghislain le 7 décembre 2026). À montrer à la QA groupée : l'heure « 08:12 » au lieu du « 8:12 » de la maquette ; la ligne d'aide « Tout est juste par défaut : corrige seulement ce qui est faux. », affichée avant que « Corriger… » existe ; le texte « Aucun élément rangé pour l'instant. » (avant une première revue).
 
 RG-70 à RG-73
 - Liste des éléments analysés depuis la dernière revue ; propositions mises en évidence ; accepter, renommer ou fusionner en un geste ; corriger un élément.
@@ -457,6 +460,7 @@ RG-97 · ADR-0018
 - Cache local synchronisé ; lecture et recherche sans réseau ; écritures rejouées au retour du réseau.
 - Scindée avec Ghislain le 2 décembre 2026 : la copie locale, sa synchronisation, la lecture et la recherche hors ligne sont le change `offline-cache` ; les écritures hors ligne rejouées (capture, épingle, annotations, position de lecture) restent ouvertes et viennent avec les actions de la fiche (E5-04).
 - Hérité d'E4-06 (change `morning-review`, 3 décembre 2026) : terminer une revue hors ligne rejoue le `reviewed_until` d'un `GET /api/review` gardé, jamais une valeur calculée depuis la copie locale : remplie en plusieurs pages, elle peut manquer un élément analysé plus tôt qu'un autre qu'elle contient. Le rejeu est sans risque : une date plus ancienne ne change rien.
+- Hérité d'E5-06 (change `review`, 7 décembre 2026) : l'écran Revue est en ligne seulement (seul son bloc dans Aujourd'hui se lit hors ligne) ; terminer une revue hors ligne n'est pas construit : sans réseau, « Terminer » propose « Réessayer » et rien n'est gardé pour plus tard.
 - Hérité d'E4-08 (change `manage-types-and-tags`, 4 décembre 2026) : une correction en attente qui donne à un élément un type fusionné entre-temps reçoit `400 unknown-content-type` ; elle est abandonnée, pas rejouée, et la synchronisation suivante apporte l'élément sous la cible.
 
 ### E5-10 — Animations et retour haptique · C

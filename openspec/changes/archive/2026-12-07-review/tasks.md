@@ -56,7 +56,7 @@ No contract, server migration, prompt or fiche schema change. The work starts wi
 
 ## 8. Checks
 
-- [ ] 8.1 `make check` green
+- [x] 8.1 `make check` green
 - [x] 8.2 `code-reviewer` on the uncommitted diff, plus `/web-design-guidelines` on the app UI files; findings fixed or answered
-- [ ] 8.3 `/opsx:verify` passes
-- [ ] 8.4 /dod-check passes (make check green, definition of done in docs/dev/workflow.md)
+- [x] 8.3 `/opsx:verify` passes
+- [x] 8.4 /dod-check passes (make check green, definition of done in docs/dev/workflow.md)
