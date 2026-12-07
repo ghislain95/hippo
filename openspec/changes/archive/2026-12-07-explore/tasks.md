@@ -69,5 +69,5 @@ No contract, migration (server or copy), prompt or fiche schema change: the work
 
 - [x] 11.1 `make check` green
 - [x] 11.2 `code-reviewer` on the uncommitted diff, plus `/web-design-guidelines` on the app UI files; findings fixed or answered
-- [ ] 11.3 `/opsx:verify` passes
-- [ ] 11.4 /dod-check passes (make check green, definition of done in docs/dev/workflow.md)
+- [x] 11.3 `/opsx:verify` passes
+- [x] 11.4 /dod-check passes (make check green, definition of done in docs/dev/workflow.md)

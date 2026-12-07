@@ -319,7 +319,7 @@ RG-70 à RG-73
 
 ### E4-07 — Gérer les catégories · M
 
-✅ Terminé le 3 décembre 2026 par le change `manage-categories` ([archive](../openspec/changes/archive/2026-12-03-manage-categories/proposal.md)). RG-35, RG-55, RG-59, RG-72 et RG-74 précisées avec Ghislain : sous-catégories de même nom réunies par la fusion, cible proposée activée, réponse de l'IA qui suit une fusion (`merged_into_id`), épingles et corrections inchangées, catégorie vide. Package `classification`, migration `00012_categories.sql`, contrat 0.6.0. Reste ouvert : la palette (change à part, après les maquettes) l'envoi à l'IA du nom d'une catégorie qui ne contient que des éléments privés a été tranché le 4 décembre 2026 avec Ghislain : il part, comme toute catégorie (RG-52).
+✅ Terminé le 3 décembre 2026 par le change `manage-categories` ([archive](../openspec/changes/archive/2026-12-03-manage-categories/proposal.md)). RG-35, RG-55, RG-59, RG-72 et RG-74 précisées avec Ghislain : sous-catégories de même nom réunies par la fusion, cible proposée activée, réponse de l'IA qui suit une fusion (`merged_into_id`), épingles et corrections inchangées, catégorie vide. Package `classification`, migration `00012_categories.sql`, contrat 0.6.0. Reste ouvert : la palette (change à part, après les maquettes) ; l'envoi à l'IA du nom d'une catégorie qui ne contient que des éléments privés a été tranché le 4 décembre 2026 avec Ghislain : il part, comme toute catégorie (RG-52).
 
 RG-51, RG-59, RG-72, RG-74
 - Créer, renommer, déplacer (dans la limite de 2 niveaux), changer la couleur et la description, supprimer une catégorie vide.
@@ -432,8 +432,11 @@ RG-70 à RG-73
 - Liste des éléments analysés depuis la dernière revue ; propositions mises en évidence ; accepter, renommer ou fusionner en un geste ; corriger un élément.
 - Bloc « Revue de la nuit » dans Aujourd'hui, absent jusqu'à cette story et E4-06 (décidé avec Ghislain le 3 décembre 2026).
 - Hérité d'E4-06 (change `morning-review`, 3 décembre 2026) : terminer la revue avec le `reviewed_until` répondu par `GET /api/review`, jamais l'heure du téléphone (un élément analysé entre la lecture et la fin serait marqué vu) ; puis synchroniser. La copie locale ne sert qu'à montrer le bloc « Revue de la nuit » : `last_review_at` de la dernière page, remplacée et non maximisée, comparée comme un instant, absente tolérée (serveur plus ancien). Une colonne `analyzed_ms` de la copie se déduit des lignes déjà présentes, sans resynchronisation complète. Montrer « Terminer » quand il ne reste que des propositions est un choix de cet écran.
+- Hérité d'E5-07 (change `explore`, 7 décembre 2026) : les gestes de gestion sont dans `app/src/features/classification/`, à réutiliser par la revue : les hooks d'écriture (`useClassificationWrites`, `useClassificationActions`), les feuilles `category/new`, `category/[id]` et `merge/[kind]/[id]`, et `ui/ContextMenu`, dont l'enfant prend un style aplati ([conventions, « Écritures de gestion »](dev/conventions-app.md#écritures-de-gestion)). « Corriger un élément » viendra des feuilles de la Fiche (E5-04).
 
 ### E5-07 — Explorer · S
+
+✅ Terminé le 7 décembre 2026 par le change `explore` ([archive](../openspec/changes/archive/2026-12-07-explore/proposal.md)), avec les gestes de gestion des catégories, des types et des tags (`features/classification/`), vérifié sur le simulateur (iPhone 18 Pro) — **QA iPhone différée** à la QA groupée. Reste ouvert : à la QA groupée, proposer à Ghislain une confirmation « Abandonner les modifications ? » quand la feuille d'une catégorie est fermée avec une saisie en cours (pas construite : la feuille se ferme et la saisie est perdue) ; le choix de couleur offre huit pastilles provisoires (constante `features/classification/palette.ts`), en attendant le change du backend qui applique la palette des catégories.
 
 - Arborescence des catégories avec compteurs, liste des types, nuage de tags.
 - Change `explore`, entre `library` et la fiche (E5-04) ; l'onglet Explorer s'affiche avec son contenu (décidé avec Ghislain le 3 décembre 2026).
