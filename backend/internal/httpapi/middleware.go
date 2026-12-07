@@ -53,11 +53,17 @@ func noSniff(next http.Handler) http.Handler {
 	})
 }
 
-// recoverPanics turns a panic in a handler into a 500 problem, logged with its route.
+// recoverPanics turns a panic in a handler into a 500 problem, logged with its route. It lets
+// http.ErrAbortHandler through untouched: that panic is how a streamed response aborts its
+// transfer once its status is sent (the export, markdown-export design D8), and net/http then
+// closes the connection without the final chunk and without a stack trace.
 func recoverPanics(logger *slog.Logger, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		defer func() {
 			if recovered := recover(); recovered != nil {
+				if recovered == http.ErrAbortHandler { //nolint:errorlint // net/http compares the value itself
+					panic(recovered)
+				}
 				logger.ErrorContext(r.Context(), "handler panicked", slog.String("route", routeOf(r.Context())), slog.Any("panic", recovered))
 				writeProblem(w, r, http.StatusInternalServerError, problemTypeBlank, "Internal server error", "Erreur interne du serveur.")
 			}
@@ -66,6 +72,10 @@ func recoverPanics(logger *slog.Logger, next http.Handler) http.Handler {
 	})
 }
 
+// requestIDHeader carries the request id of logRequests on the response; the export's own line
+// reads it there, as its abort skips the request line (markdown-export design D8).
+const requestIDHeader = "X-Request-Id"
+
 // logRequests writes one log line per request: request id, method, route pattern, status and
 // duration. It logs the route pattern ("GET /api/items/{id}"), never the raw path, headers,
 // query string nor body, which may hold the token or item content.
@@ -73,7 +83,7 @@ func logRequests(logger *slog.Logger, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		start := time.Now()
 		requestID := newRequestID()
-		w.Header().Set("X-Request-Id", requestID)
+		w.Header().Set(requestIDHeader, requestID)
 		route := &routeHolder{}
 		r = r.WithContext(context.WithValue(r.Context(), routeKey{}, route))
 		recorder := &statusRecorder{ResponseWriter: w, status: http.StatusOK}

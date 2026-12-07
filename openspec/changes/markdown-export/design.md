@@ -8,7 +8,7 @@ The adversarial pass of 7 December 2026 found that, as the server is wired today
 
 - the generated `VisitExportArchiveResponse` copies a body and **returns** the copy error after `WriteHeader(200)` (`backend/internal/httpapi/api.gen.go:3253-3266`). The strict wrapper passes it to `ResponseErrorHandlerFunc` (`api.gen.go:4655-4661`), which writes a problem **into the zip body** (`server.go:127-134`), and the response ends cleanly;
 - `recoverPanics` recovers every panic, `http.ErrAbortHandler` included, and writes a problem (`middleware.go:57-66`);
-- the server's `ReadTimeout` of 60 s (`cmd/hippo/main.go:269`) **cancels the request context** when it expires, through the background read of a request without body (go1.27.3 `net/http/server.go:745-777`, `813-817`; already noted in `body.go:333-336`). `transferTimeout` (5 min, `body.go:278`) would cut any export of a few hundred MB.
+- ~~the server's `ReadTimeout` of 60 s (`cmd/hippo/main.go:269`) **cancels the request context** when it expires, through the background read of a request without body (go1.27.3 `net/http/server.go:745-777`, `813-817`; already noted in `body.go:333-336`).~~ *Wrong, found in implementation: the background read of a request without body clears the read deadline (go1.27.3 `net/http/server.go:741`, `2146`), so `ReadTimeout` never cancels a GET's context; see D9.* The server's `WriteTimeout` of 60 s and `transferTimeout` (5 min, `body.go:278`) would cut any export of a few hundred MB.
 
 This design answers both points (D8, D9). It is a structuring change (new contract headers, a new streaming mechanism, a change to a server-wide middleware), so it went through the adversarial pass.
 
@@ -274,7 +274,7 @@ Over-escaping (a visible `\[` in the raw file) is accepted.
 4. On success, flushes and logs `export finished`.
 5. On error: logs `export aborted` (D15), then `panic(http.ErrAbortHandler)`. net/http recovers that value without a stack trace and closes the connection without the final chunk (go1.27.3 `net/http/server.go:1925-1929`, `1956`). The client gets a transfer error, and the zip lacks its central directory because `Run.Write` never closed it (D1; the central directory is written only by `zip.Writer.Close`, go1.27.3 `archive/zip/writer.go:82`).
 
-**Preflight.** The handler `ExportArchive` takes the user, calls `Prepare` and returns the response object. An error there is returned as an error, and the existing `ResponseErrorHandlerFunc` answers `500` `about:blank` before any byte is sent (api-conventions, « Errors are problem documents »).
+**Preflight.** The handler `ExportArchive` takes the user, calls `Prepare` and returns the response object. An error there is returned as an error, and the existing `ResponseErrorHandlerFunc` answers `500` `about:blank` before any byte is sent (api-conventions, « Errors are problem documents »). *Implementation*: when `Prepare` fails because the request context is already cancelled (the client went away while it was prepared), the handler returns `exportGone` instead, which logs `export aborted` with `client_gone` at info and panics with `http.ErrAbortHandler`: no `handler failed` at error for a client's choice, and no answer written to nobody.
 
 **`recoverPanics`.** It re-panics `http.ErrAbortHandler` untouched, and keeps writing a problem for every other panic. `graphify affected recoverPanics` reaches only `NewServer` and its tests. Because the request's own log line of `logRequests` is skipped when the panic goes through, the export's line carries the `request_id`, read from the `X-Request-Id` header `logRequests` set. Panicking here is a deliberate exception to conventions-backend, « Erreurs » (« `panic` seulement … au démarrage »). `doc-keeper` writes it down (task 6.1).
 
@@ -285,16 +285,18 @@ Over-escaping (a visible `\[` in the raw file) is accepted.
 
 ### D9. Deadlines
 
-- In `boundTransfers`, the case `GET /api/export` sets the **read** deadline to start + `ExportMaxDuration`, so that `ReadTimeout` no longer cancels the context. A client that goes away still cancels it (the background read sees EOF). It sets the **write** deadline to now + `ExportIdleTimeout`.
-- `deadlineWriter` (httpapi) moves the write deadline to `min(now + idle, start + max)` before a write, at most once a second (`ResponseController.SetWriteDeadline`, go1.27.3 `net/http/responsecontroller.go:105`). Once start + max has passed, it fails at once.
-- Defaults: **idle 2 minutes, maximum 2 hours**, from `httpapi.Options` (`ExportIdleTimeout`, `ExportMaxDuration`; zero means the default). Tests set milliseconds and give their `httptest.Server` short `ReadTimeout` and `WriteTimeout`.
+- In `boundTransfers`, the case `GET /api/export` sets the **read** deadline to start + `ExportMaxDuration`, ~~so that `ReadTimeout` no longer cancels the context~~ (*corrected below: `ReadTimeout` never did; this deadline bounds the transfer a second time, cancelling the context at the maximum*). A client that goes away still cancels it (the background read sees EOF). It sets the **write** deadline to now + `ExportIdleTimeout`. It puts the start in the request context, so that `deadlineWriter` and the reason count from the same instant.
+- *Correction found in implementation (go1.27.3 `net/http/server.go:741`, `2146`)*: for a request without body, net/http starts the background read before calling the handler, and `startBackgroundRead` **clears** the read deadline. `ReadTimeout` therefore never cancels the context of `GET /api/export`; the premise of the Context section was wrong on that point (a test without the `boundTransfers` case still streams past a 50 ms `ReadTimeout`). Setting the read deadline at start + max is kept: once it passes, the background read fails and cancels the context, a second bound beside `deadlineWriter`. Only the write deadline (`WriteTimeout`, then the idle time) needed the change, and `deadlineWriter` is what the slow-client scenario proves.
+- `deadlineWriter` (httpapi) moves the write deadline to `min(now + idle, start + max)` before a write, at most once a second (`ResponseController.SetWriteDeadline`, go1.27.3 `net/http/responsecontroller.go:105`), or every quarter of the idle time when that is shorter (the test durations: a deadline set at most a second ago would otherwise expire under an idle time of a few hundred milliseconds while bytes flow). Once start + max has passed, it fails at once.
+- Defaults: **idle 2 minutes, maximum 2 hours**, from `httpapi.Options` (`ExportIdleTimeout`, `ExportMaxDuration`; zero means the default). Tests set milliseconds and give their `httptest.Server` short `ReadTimeout` and `WriteTimeout` (and `ReadHeaderTimeout` 10 s, as `cmd/hippo`), idle times of a second or more, a maximum reached while the export is paused after its first page (so that `Prepare` and the headers never count against it under load), and small socket buffers on both ends (8 KiB, `SetWriteBuffer` on the accepted connections, `SetReadBuffer` on the client's), so that a client that stops reading blocks the server after a few kilobytes on any machine; the archive is 1 to 1.5 MB of stored images.
 - Why these values:
   - 2 hours carries 2 GB at under 300 KB/s.
   - 2 minutes outlasts a Tailscale path change (direct ↔ DERP), and stops a client that is gone without closing, such as an app suspended in the background.
   - A stalled export costs one goroutine, one open file and about 2 MB.
 - The reason logged for an abort:
-  - `os.ErrDeadlineExceeded` → `write_timeout`, or `max_duration` when the maximum has passed;
-  - context cancelled, `EPIPE` or `ECONNRESET` → `client_gone`;
+  - `max_duration` first, as soon as the maximum has passed, whatever the error (its read deadline also cancels the context);
+  - `os.ErrDeadlineExceeded` → `write_timeout`;
+  - context cancelled, `EPIPE` or `ECONNRESET`, or any error once the request context is done → `client_gone`;
   - anything else → `failed`.
 
 *Alternatives*:
@@ -315,7 +317,7 @@ The archive is named `hippo-export-<YYYY-MM-DD>.zip`, with the date of `Now()` i
 
 ### D12. Wiring
 
-`cmd/hippo` builds `export.NewService(st, assets, export.Config{Now: time.Now, Location: paris, PageSize: 50})` and passes it as `httpapi.Options.Export`. `httpapi` declares `Exporter` (`Prepare`, `ArchiveName`). The stub `ExportArchive` is removed. The `notImplemented` type and `errNotImplemented` stay for future operations (api-conventions, « Declared but not implemented routes answer 501 »). The 501 sweep then finds no operation left, which it accepts.
+`cmd/hippo` builds `export.NewService(st, assets, export.Config{Now: time.Now, Location: paris, PageSize: 50})` and passes it as `httpapi.Options.Export`. `httpapi` declares `Exporter` (`Prepare`, `ArchiveName`). The stub `ExportArchive` is removed. The `notImplemented` type and `errNotImplemented` stay for future operations (api-conventions, « Declared but not implemented routes answer 501 »). The 501 sweep then finds no operation left, which it accepts. *Implementation*: `notImplemented` holds no method any more, so its type and its embedding carry a `nolint:unused` with the reason. The two scenarios of api-conventions that used `GET /api/export` as their example (« A business error uses its catalogue type », « Declared route not implemented yet ») and the test that a `501` is logged below the error level run in `notimplemented_internal_test.go`, on the real server built by `newServer(opts, serve)` with `ExportArchive` stubbed to `errNotImplemented`; `NewServer` is `newServer` with the handlers themselves.
 
 ### D13. Concurrency, memory and shutdown
 
@@ -353,9 +355,11 @@ Each line carries ids, counts, durations and a reason, and never a name, title, 
 | Line | Level | Fields |
 | --- | --- | --- |
 | `export finished` | info | `request_id`, `items`, `images`, `skipped_items`, `missing_images`, `bytes`, `duration` |
-| `export aborted` | warn (`client_gone`, `write_timeout`, `max_duration`), error (`failed`) | `request_id`, `reason`, `items`, `duration`, `error` |
+| `export aborted` | info (`client_gone`), warn (`write_timeout`, `max_duration`), error (`failed`) | `request_id`, `reason`, `items`, `images`, `bytes`, `duration`, `error` |
 | `export image missing` | warn | `item_id`, `asset_id` |
 | `export fiche unreadable` | warn | `item_id` |
+
+*Implementation*: `client_gone` is logged at info, not warn: a client that closes the app mid-download is the user's choice, not a fault of the server (decided at implementation, at the request of the change's lead). `export aborted` also counts `images` and `bytes`, which the scenario « A client that goes away stops the export » reads.
 
 Errors in `export` are wrapped with ids only (`write item <id>`, `copy image <id>`). Errors of `assetfs` name no path (`pathless`). Store errors carry no value. The marker scenarios check every line, on success and on abort.
 

@@ -39,6 +39,7 @@ import (
 	"github.com/ghislain95/hippo/backend/internal/classification"
 	"github.com/ghislain95/hippo/backend/internal/config"
 	"github.com/ghislain95/hippo/backend/internal/editing"
+	"github.com/ghislain95/hippo/backend/internal/export"
 	"github.com/ghislain95/hippo/backend/internal/extraction"
 	"github.com/ghislain95/hippo/backend/internal/httpapi"
 	"github.com/ghislain95/hippo/backend/internal/imagecopy"
@@ -247,7 +248,12 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdout 
 		Reviews:    review.NewService(st),
 		Categories: classification.NewService(st, logger),
 		// The statistics compare the month's spend to the very budget of the analysis guards.
-		Stats:      stats.NewService(st, stats.Config{Now: time.Now, Location: paris, BudgetUSD: cfg.MonthlyBudgetUSD}),
+		Stats: stats.NewService(st, stats.Config{Now: time.Now, Location: paris, BudgetUSD: cfg.MonthlyBudgetUSD}),
+		// The archive is named after the Paris date and reads the image files through the
+		// assets directory's os.Root; its deadlines are httpapi's defaults (markdown-export D9, D12).
+		Export: export.NewService(st, assets, export.Config{
+			Now: time.Now, Location: paris, PageSize: export.DefaultPageSize, Logger: logger,
+		}),
 		Analyses:   pass,
 		AssetFiles: assets,
 		Logger:     logger,
@@ -265,7 +271,7 @@ func newServer(addr string, handler http.Handler, pass *analysis.Pass) *http.Ser
 		Handler:           handler,
 		ReadHeaderTimeout: 10 * time.Second,
 		// Image uploads and downloads, and an immediate analysis, get 5 minutes, set per request
-		// by httpapi.
+		// by httpapi; the export, as long as bytes flow, up to 2 hours.
 		ReadTimeout:  60 * time.Second,
 		WriteTimeout: 60 * time.Second,
 		IdleTimeout:  120 * time.Second,
