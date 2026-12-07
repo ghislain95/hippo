@@ -94,27 +94,46 @@ func itemSchema(t *testing.T) *jsonschema.Schema {
 	return componentSchema(t, "Item")
 }
 
+// contractSchemas holds the bundled contract, read and loaded into one compiler once per test
+// binary, and each component schema compiled from it once: reading, parsing and compiling the
+// whole contract for each check cost about a fifth of the package's time under -race
+// (docs/dev/testing.md). A compiled schema validates from several goroutines at once.
+var contractSchemas struct {
+	mu       sync.Mutex
+	compiler *jsonschema.Compiler
+	schemas  map[string]*jsonschema.Schema
+}
+
 // componentSchema compiles the component schema name of the bundled contract.
 func componentSchema(t *testing.T, name string) *jsonschema.Schema {
 	t.Helper()
-	raw, err := os.ReadFile(bundledContract)
-	if err != nil {
-		t.Fatalf("read bundled contract: %v", err)
+	contractSchemas.mu.Lock()
+	defer contractSchemas.mu.Unlock()
+	if schema, ok := contractSchemas.schemas[name]; ok {
+		return schema
 	}
-	doc, err := jsonschema.UnmarshalJSON(bytes.NewReader(raw))
-	if err != nil {
-		t.Fatalf("parse bundled contract: %v", err)
+	if contractSchemas.compiler == nil {
+		raw, err := os.ReadFile(bundledContract)
+		if err != nil {
+			t.Fatalf("read bundled contract: %v", err)
+		}
+		doc, err := jsonschema.UnmarshalJSON(bytes.NewReader(raw))
+		if err != nil {
+			t.Fatalf("parse bundled contract: %v", err)
+		}
+		compiler := jsonschema.NewCompiler()
+		compiler.DefaultDraft(jsonschema.Draft2020)
+		compiler.AssertFormat()
+		if err := compiler.AddResource("openapi.json", doc); err != nil {
+			t.Fatalf("load bundled contract: %v", err)
+		}
+		contractSchemas.compiler, contractSchemas.schemas = compiler, map[string]*jsonschema.Schema{}
 	}
-	compiler := jsonschema.NewCompiler()
-	compiler.DefaultDraft(jsonschema.Draft2020)
-	compiler.AssertFormat()
-	if err := compiler.AddResource("openapi.json", doc); err != nil {
-		t.Fatalf("load bundled contract: %v", err)
-	}
-	schema, err := compiler.Compile("openapi.json#/components/schemas/" + name)
+	schema, err := contractSchemas.compiler.Compile("openapi.json#/components/schemas/" + name)
 	if err != nil {
 		t.Fatalf("compile %s schema: %v", name, err)
 	}
+	contractSchemas.schemas[name] = schema
 	return schema
 }
 

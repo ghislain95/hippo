@@ -10,7 +10,7 @@
 // read-only, states no store function reads yet (tags, search text, a batch's tokens, the rowids
 // of the search index, the database epoch), each naming the story that will or why.
 // A new database is a copy of a database migrated once per test binary (fresh.go), whose epoch
-// the copy rewrites by SQL: the service never writes it again after migration 00008, a
+// the copy rewrites in its bytes: the service never writes it again after migration 00008, a
 // test-only exception that gives each new database its own life, as a migration would.
 package storetest
 
@@ -396,6 +396,24 @@ func AddTagsCarriedBy(t testing.TB, path, userID string, names []string, itemIDs
 		}
 	}
 	writeAllSynced(t, path, "add tags", updates...)
+	return ids
+}
+
+// AddTagPerItem inserts a tag of userID for each name and attaches the i-th to the i-th item of
+// itemIDs, as AddTag then AttachTag do for each pair, but through one connection: for the tests
+// that give each of a hundred items a tag of its own. It returns the ids of the tags, in the
+// order of names.
+func AddTagPerItem(t testing.TB, path, userID string, names, itemIDs []string) []int64 {
+	t.Helper()
+	if len(names) != len(itemIDs) {
+		t.Fatalf("add a tag per item: %d names for %d items", len(names), len(itemIDs))
+	}
+	ids := make([]int64, len(names))
+	updates := make([]syncedUpdate, 0, 2*len(names))
+	for i, name := range names {
+		updates = append(updates, addTag(userID, name, &ids[i]), attachTag(userID, itemIDs[i], &ids[i]))
+	}
+	writeAllSynced(t, path, "add a tag per item", updates...)
 	return ids
 }
 

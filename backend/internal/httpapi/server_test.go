@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"net"
@@ -165,24 +166,60 @@ func newFixtureWith(t *testing.T, dbPath string, configure func(*analysis.PassCo
 // newFixtureSetup is newFixtureWith on a server changed by setup.
 func newFixtureSetup(t *testing.T, dbPath string, configure func(*analysis.PassConfig), setup serverSetup) fixture {
 	t.Helper()
-	clock := &testClock{now: time.Date(2026, 10, 27, 10, 0, 0, 0, time.UTC)}
-	var st *store.Store
+	clock := &testClock{now: fixtureStart}
 	if dbPath == "" {
-		st, dbPath = storetest.OpenWithClock(t, clock.Now)
-	} else {
-		st = storetest.OpenAt(t, dbPath, clock.Now)
+		users, err := twoUsersDatabase()
+		if err != nil {
+			t.Fatalf("database of the two users: %v", err)
+		}
+		st, path := storetest.OpenImage(t, users.image, clock.Now)
+		return serveSetup(t, st, path, clock, users.userID, users.otherID, configure, setup)
 	}
-	ctx := context.Background()
-	userID, err := st.EnsureSingleUser(ctx, auth.HashToken(testToken))
+	st := storetest.OpenAt(t, dbPath, clock.Now)
+	userID, otherID, err := createTwoUsers(context.Background(), st)
 	if err != nil {
-		t.Fatalf("EnsureSingleUser: %v", err)
-	}
-	otherID, err := st.CreateUser(ctx, "other", auth.HashToken(otherToken))
-	if err != nil {
-		t.Fatalf("CreateUser: %v", err)
+		t.Fatal(err)
 	}
 	return serveSetup(t, st, dbPath, clock, userID, otherID, configure, setup)
 }
+
+// fixtureStart is the time of f.clock when a fixture starts, and the time its two users and
+// their starting categories were created.
+var fixtureStart = time.Date(2026, 10, 27, 10, 0, 0, 0, time.UTC)
+
+// createTwoUsers creates on st the owner of testToken (EnsureSingleUser, as the service does at
+// start-up) and the second user, of otherToken.
+func createTwoUsers(ctx context.Context, st *store.Store) (userID, otherID string, err error) {
+	if userID, err = st.EnsureSingleUser(ctx, auth.HashToken(testToken)); err != nil {
+		return "", "", fmt.Errorf("EnsureSingleUser: %w", err)
+	}
+	if otherID, err = st.CreateUser(ctx, "other", auth.HashToken(otherToken)); err != nil {
+		return "", "", fmt.Errorf("CreateUser: %w", err)
+	}
+	return userID, otherID, nil
+}
+
+// twoUsersImage is a new database once createTwoUsers ran on it at fixtureStart, and the ids of
+// its two users.
+type twoUsersImage struct {
+	image           storetest.Image
+	userID, otherID string
+}
+
+// twoUsersDatabase builds, once per test binary, the database every new fixture starts from:
+// creating the two users and their starting categories cost about a seventh of the package's
+// time under -race (docs/dev/testing.md). Each fixture opens a copy of its own, with an epoch of
+// its own: the same users, ids and categories as if it had created them at fixtureStart.
+var twoUsersDatabase = sync.OnceValues(func() (twoUsersImage, error) {
+	var users twoUsersImage
+	image, err := storetest.NewImage(func() time.Time { return fixtureStart }, func(ctx context.Context, st *store.Store) error {
+		var err error
+		users.userID, users.otherID, err = createTwoUsers(ctx, st)
+		return err
+	})
+	users.image = image
+	return users, err
+})
 
 // serve starts the real handler on st, the store of the database at dbPath, for the two users
 // userID (testToken) and otherID (otherToken), whatever created them.

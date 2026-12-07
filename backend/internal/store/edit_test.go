@@ -25,8 +25,8 @@ type editEnv struct {
 func newEditEnv(t *testing.T) *editEnv {
 	t.Helper()
 	clock := newClock()
-	st, path := storetest.OpenWithClock(t, clock.Now)
-	return &editEnv{st: st, path: path, clock: clock, owner: newUser(t, st, "owner"), other: newUser(t, st, "other")}
+	st, path, owner, other := openWithOwnerAndOther(t, clock)
+	return &editEnv{st: st, path: path, clock: clock, owner: owner, other: other}
 }
 
 // link captures a link of userID at a URL of its own and returns the item.

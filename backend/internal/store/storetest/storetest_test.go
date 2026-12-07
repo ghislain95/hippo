@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"net/url"
 	"path/filepath"
+	"regexp"
 	"testing"
 	"time"
 
@@ -23,6 +24,63 @@ func readOne(t *testing.T, path, query string, dest any, args ...any) {
 	defer func() { _ = db.Close() }() // read only
 	if err := db.QueryRowContext(context.Background(), query, args...).Scan(dest); err != nil {
 		t.Fatalf("read %q: %v", query, err)
+	}
+}
+
+// TestNewDatabases proves that a new database, a copy of an image whose epoch writeImage
+// writes into its bytes, is the database an UPDATE of the epoch gives: sound, holding what the
+// image holds, with an epoch of its own of 32 lower-case hex digits (read-api design D14).
+// TestOpen compares a new database with one store.Open migrates.
+func TestNewDatabases(t *testing.T) {
+	epochForm := regexp.MustCompile(`^[0-9a-f]{32}$`)
+	seen := map[string]bool{}
+	for range 3 {
+		st, path := storetest.OpenWithPath(t)
+		if _, err := st.EnsureSingleUser(context.Background(), "hash"); err != nil {
+			t.Fatalf("EnsureSingleUser on a new database: %v", err)
+		}
+		if got := storetest.IntegrityCheck(t, path); got != "ok" {
+			t.Errorf("integrity check of a new database = %q, want ok", got)
+		}
+		epoch := storetest.DatabaseEpoch(t, path)
+		if !epochForm.MatchString(epoch) {
+			t.Errorf("epoch of a new database = %q, want 32 lower-case hex digits", epoch)
+		}
+		if seen[epoch] {
+			t.Errorf("two new databases share the epoch %q, want one each", epoch)
+		}
+		seen[epoch] = true
+	}
+	// A copy of a prepared image holds what the preparation wrote, at the image's clock, with an
+	// epoch of its own.
+	at := time.Date(2026, 10, 27, 10, 0, 0, 0, time.UTC)
+	var owner string
+	img, err := storetest.NewImage(func() time.Time { return at }, func(ctx context.Context, st *store.Store) error {
+		var err error
+		owner, err = st.EnsureSingleUser(ctx, "hash")
+		return err
+	})
+	if err != nil {
+		t.Fatalf("NewImage: %v", err)
+	}
+	for range 2 {
+		st, path := storetest.OpenImage(t, img, time.Now)
+		if got, err := st.EnsureSingleUser(context.Background(), "hash"); err != nil || got != owner {
+			t.Errorf("EnsureSingleUser on a copy = %q, %v; want the image's owner %q", got, err, owner)
+		}
+		var created string
+		readOne(t, path, `SELECT created_at FROM users WHERE id = ?`, &created, owner)
+		if created != at.Format(store.TimeLayout) {
+			t.Errorf("owner created at %s, want the image's clock %s", created, at.Format(store.TimeLayout))
+		}
+		if got := storetest.IntegrityCheck(t, path); got != "ok" {
+			t.Errorf("integrity check of a copy = %q, want ok", got)
+		}
+		epoch := storetest.DatabaseEpoch(t, path)
+		if !epochForm.MatchString(epoch) || seen[epoch] {
+			t.Errorf("epoch of a copy = %q, want 32 lower-case hex digits of its own", epoch)
+		}
+		seen[epoch] = true
 	}
 }
 
@@ -628,6 +686,46 @@ func TestAddTagsCarriedBy(t *testing.T) {
 			readOne(t, path, `SELECT COUNT(*) FROM item_tags t JOIN tags g ON g.id = t.tag_id WHERE t.tag_id = ? AND g.name = ? AND t.user_id = ?`, &carriers, ids[i], name, userID)
 			if carriers != 2 {
 				t.Errorf("tag %s carried by %d items, want 2", name, carriers)
+			}
+		}
+		for _, item := range items {
+			got, err := st.Item(ctx, userID, item.ID)
+			if err != nil || got.ChangeSeq <= item.ChangeSeq {
+				t.Errorf("item %s change_seq %d (was %d), %v; want a new one", item.ID, got.ChangeSeq, item.ChangeSeq, err)
+			}
+		}
+	})
+}
+
+func TestAddTagPerItem(t *testing.T) {
+	t.Run("writes what AddTag then AttachTag write for each pair, one sequence value per write", func(t *testing.T) {
+		ctx := context.Background()
+		st, path := storetest.OpenWithPath(t)
+		userID, err := st.EnsureSingleUser(ctx, "hash")
+		if err != nil {
+			t.Fatalf("EnsureSingleUser: %v", err)
+		}
+		var items []store.Item
+		for _, u := range []string{"https://example.com/first", "https://example.com/second"} {
+			item, _, err := st.CaptureItem(ctx, userID, store.NewItem{Kind: "link", Source: "share", Status: "queued", Title: "t", URL: &u}, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			items = append(items, item)
+		}
+		before := sequenceOf(t, path)
+		ids := storetest.AddTagPerItem(t, path, userID, []string{"alpha", "beta"}, []string{items[0].ID, items[1].ID})
+		if len(ids) != 2 || ids[0] == 0 || ids[0] == ids[1] {
+			t.Fatalf("ids %v, want two distinct tags", ids)
+		}
+		if after := sequenceOf(t, path); after != before+4 {
+			t.Errorf("sequence %d → %d, want 4 writes: 2 tags and 2 attachments", before, after)
+		}
+		for i, name := range []string{"alpha", "beta"} {
+			var carrier string
+			readOne(t, path, `SELECT GROUP_CONCAT(t.item_id) FROM item_tags t JOIN tags g ON g.id = t.tag_id WHERE t.tag_id = ? AND g.name = ? AND t.user_id = ?`, &carrier, ids[i], name, userID)
+			if carrier != items[i].ID {
+				t.Errorf("tag %s carried by %q, want only the item %s", name, carrier, items[i].ID)
 			}
 		}
 		for _, item := range items {

@@ -23,9 +23,39 @@ func TestQuadrants(t *testing.T) {
 			t.Errorf("pixel %v = %v, want %v", p, got, want)
 		}
 	}
+	// Every pixel, on sizes whose halves are odd or empty, is the colour of its quadrant.
+	for _, size := range []image.Point{{5, 3}, {1, 1}, {7, 2}, {2, 7}} {
+		img := imagetest.Quadrants(size.X, size.Y)
+		if img.Bounds() != image.Rect(0, 0, size.X, size.Y) {
+			t.Errorf("Quadrants(%d, %d) has bounds %v", size.X, size.Y, img.Bounds())
+			continue
+		}
+		for y := range size.Y {
+			for x := range size.X {
+				want := imagetest.BottomRight
+				switch {
+				case x < size.X/2 && y < size.Y/2:
+					want = imagetest.TopLeft
+				case y < size.Y/2:
+					want = imagetest.TopRight
+				case x < size.X/2:
+					want = imagetest.BottomLeft
+				}
+				if got := img.RGBAAt(x, y); got != want {
+					t.Errorf("Quadrants(%d, %d) pixel (%d, %d) = %v, want %v", size.X, size.Y, x, y, got, want)
+				}
+			}
+		}
+	}
 	decoded, err := jpeg.Decode(bytes.NewReader(imagetest.QuadrantJPEG(400, 200)))
 	if err != nil || decoded.Bounds() != image.Rect(0, 0, 400, 200) {
 		t.Errorf("QuadrantJPEG: %v, %v; want a 400×200 JPEG", decoded, err)
+	}
+	// Each call gets bytes of its own: changing them changes no later call.
+	changed := imagetest.QuadrantJPEG(400, 200)
+	changed[len(changed)/2] ^= 0xFF
+	if again := imagetest.QuadrantJPEG(400, 200); bytes.Equal(again, changed) {
+		t.Error("QuadrantJPEG gave the bytes a previous caller changed, want a copy of its own")
 	}
 }
 

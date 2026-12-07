@@ -15,6 +15,7 @@ import (
 	"image/jpeg"
 	"image/png"
 	"math"
+	"sync"
 )
 
 // PNG is a valid width×height PNG.
@@ -141,32 +142,46 @@ var (
 
 // Quadrants is a width×height image of four flat quadrants (TopLeft, TopRight, BottomLeft,
 // BottomRight): after a rotation or a mirror, the colour of a corner tells where it came from.
+// It writes the top row and the bottom row once, then copies one of them into each row: the
+// same pixels as setting each one, without twelve million instrumented calls for a 12 Mpx
+// image under -race (docs/dev/testing.md).
 func Quadrants(width, height int) *image.RGBA {
 	img := image.NewRGBA(image.Rect(0, 0, width, height))
-	for y := range height {
-		for x := range width {
-			c := BottomRight
-			switch {
-			case x < width/2 && y < height/2:
-				c = TopLeft
-			case y < height/2:
-				c = TopRight
-			case x < width/2:
-				c = BottomLeft
-			}
-			img.SetRGBA(x, y, c)
+	top, bottom := make([]byte, 4*width), make([]byte, 4*width)
+	for x := range width {
+		up, down := TopRight, BottomRight
+		if x < width/2 {
+			up, down = TopLeft, BottomLeft
 		}
+		copy(top[4*x:], []byte{up.R, up.G, up.B, up.A})
+		copy(bottom[4*x:], []byte{down.R, down.G, down.B, down.A})
+	}
+	for y := range height {
+		row := bottom
+		if y < height/2 {
+			row = top
+		}
+		copy(img.Pix[y*img.Stride:], row)
 	}
 	return img
 }
 
-// QuadrantJPEG is Quadrants encoded as a JPEG of quality 90.
+// quadrantJPEGs holds, for each size, the encoding of QuadrantJPEG, done once per test binary:
+// a 12 Mpx image costs about a second to build and encode under -race, and several tests of a
+// package copy the same photo (docs/dev/testing.md).
+var quadrantJPEGs sync.Map // image.Point → func() []byte
+
+// QuadrantJPEG is Quadrants encoded as a JPEG of quality 90: a copy of its own, which the
+// caller may change, of the bytes encoded once per test binary for this size.
 func QuadrantJPEG(width, height int) []byte {
-	var buf bytes.Buffer
-	if err := jpeg.Encode(&buf, Quadrants(width, height), &jpeg.Options{Quality: 90}); err != nil {
-		panic("imagetest: encode jpeg: " + err.Error())
-	}
-	return buf.Bytes()
+	encoded, _ := quadrantJPEGs.LoadOrStore(image.Pt(width, height), sync.OnceValue(func() []byte {
+		var buf bytes.Buffer
+		if err := jpeg.Encode(&buf, Quadrants(width, height), &jpeg.Options{Quality: 90}); err != nil {
+			panic("imagetest: encode jpeg: " + err.Error())
+		}
+		return buf.Bytes()
+	}))
+	return bytes.Clone(encoded.(func() []byte)()) // only func() []byte is stored
 }
 
 // Fictitious values of the EXIF block of EXIF: distinctive bytes that a test searches for in a
