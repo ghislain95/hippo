@@ -39,4 +39,4 @@
 - [x] 6.1 `make check` green
 - [x] 6.2 `code-reviewer` on the uncommitted diff, then `/web-design-guidelines` on the new template files; no 🛑 nor 🔴 left
 - [x] 6.3 `/opsx:verify fiche-templates` passes
-- [ ] 6.4 /dod-check passes (make check green, definition of done in docs/dev/workflow.md)
+- [x] 6.4 /dod-check passes (make check green, definition of done in docs/dev/workflow.md)
