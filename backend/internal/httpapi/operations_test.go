@@ -75,6 +75,16 @@ type contractOperation struct {
 // operation added to api/openapi.yaml is covered as soon as it is generated.
 func TestEveryOperationAnswers501(t *testing.T) {
 	t.Parallel()
+	contractPaths, paths := readContract(t)
+	t.Run("Every declared operation answers 501 until implemented", func(t *testing.T) {
+		checkEveryOperation(t, contractPaths, paths)
+	})
+}
+
+// readContract reads the paths of the bundled contract, each with its operations by method, and
+// their sorted list.
+func readContract(t *testing.T) (contractPaths map[string]map[string]json.RawMessage, paths []string) {
+	t.Helper()
 	raw, err := os.ReadFile(bundledContract)
 	if err != nil {
 		t.Fatalf("read bundled contract: %v", err)
@@ -85,16 +95,38 @@ func TestEveryOperationAnswers501(t *testing.T) {
 	if err := json.Unmarshal(raw, &contract); err != nil {
 		t.Fatalf("parse bundled contract: %v", err)
 	}
-
-	paths := make([]string, 0, len(contract.Paths))
+	paths = make([]string, 0, len(contract.Paths))
 	for path := range contract.Paths {
 		paths = append(paths, path)
 	}
 	sort.Strings(paths)
+	return contract.Paths, paths
+}
 
-	t.Run("Every declared operation answers 501 until implemented", func(t *testing.T) {
-		checkEveryOperation(t, contract.Paths, paths)
-	})
+// contractRoute is the method and the path template of an operation of the contract.
+type contractRoute struct{ method, path string }
+
+// contractOperations reads every operation of the bundled contract, by operationId.
+func contractOperations(t *testing.T) map[string]contractRoute {
+	t.Helper()
+	contractPaths, paths := readContract(t)
+	operations := map[string]contractRoute{}
+	for _, path := range paths {
+		for method, rawOperation := range contractPaths[path] {
+			if method == "parameters" {
+				continue
+			}
+			var operation contractOperation
+			if err := json.Unmarshal(rawOperation, &operation); err != nil {
+				t.Fatalf("parse %s %s: %v", method, path, err)
+			}
+			if _, twice := operations[operation.OperationID]; twice || operation.OperationID == "" {
+				t.Fatalf("%s %s: operationId %q missing or given twice", method, path, operation.OperationID)
+			}
+			operations[operation.OperationID] = contractRoute{strings.ToUpper(method), path}
+		}
+	}
+	return operations
 }
 
 func checkEveryOperation(t *testing.T, contractPaths map[string]map[string]json.RawMessage, paths []string) {

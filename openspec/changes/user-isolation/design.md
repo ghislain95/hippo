@@ -40,6 +40,10 @@ The fixture wires the fake AI service of `analysistest`; after the sweep, the re
 
 A failure of the sweep that reveals a real gap is fixed in the production code within this change, with its own scenario and test; the design records it. None is expected: each route already has its own isolation test.
 
+*Outcome*: the sweep found no gap; no production code changed. Its checks were proven by temporary mutations of the production code, each failing the sweep: an item read by id, a duplicate link and a replayed client id without their user filter, the tags listed for every user, the counts of a shared type over every user's items, and the private check of an immediate analysis removed.
+
+*After review*: the sweep runs in both directions (`as marker-pomme`, `as marker-poire`), each on its own fixture, so that neither the first user nor the first library written is favoured; a filter `user_id <= ?` on the read of an item escapes the first direction and fails the second. The user's own state is read before and after the other user's library is written, so that a count, a cost or a date of the other's reaching the user fails as a leak.
+
 ### D7. Cost of the test
 
 The sweep runs once per run (one test, `t.Parallel()`), on its own database; its state reads are the costly part. Page sizes of the sync and of the export are the fixture's (small), and the state is read again only after write operations.
