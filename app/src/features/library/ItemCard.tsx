@@ -102,7 +102,7 @@ export const ItemCard = memo(function ItemCard({ entry, q = '' }: Props) {
       {inProgress ? (
         <ProgressBar
           percent={percentRead(summary)}
-          colour={categoryColour(category?.color, theme.colors.accent)}
+          colour={categoryColour(category?.color, theme.scheme, theme.colors.accent)}
           height="thinBar"
         />
       ) : null}
