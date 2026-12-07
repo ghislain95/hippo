@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Gives the iPhone app its frame: the build-time configuration shared with the share extension, the theme (light and dark, text sizes following iOS), the tabs and the screen it opens on, the sync line and the states every tab shows, and Réglages. Every scenario runs in jest; what only a device can show is in the QA checklist of the change's design.
+Gives the iPhone app its frame: the build-time configuration shared with the share extension, the theme (light and dark, category colours drawn in the theme's shade, text sizes following iOS), the tabs and the screen it opens on, the sync line and the states every tab shows, and Réglages. Every scenario runs in jest; what only a device can show is in the QA checklist of the change's design.
 
 ## Requirements
 
@@ -188,3 +188,30 @@ No log line SHALL hold a title, a URL, a note, a search or any item content, on 
 - **GIVEN** an item titled « Tarte tatin » with a URL that cannot be opened
 - **WHEN** it is searched for, opened, and its original fails to open
 - **THEN** no console output holds `tatin` nor the URL
+
+### Requirement: A category colour is drawn in the shade of the theme
+In the light theme, a category colour SHALL be drawn as the server sends it. In the dark theme, a colour of the category palette SHALL be drawn as the dark colour of its pair, case ignored, and any other colour SHALL be lightened towards white until it reaches a contrast of 4.5:1 at least on the dark surface. A value that is not a colour SHALL be drawn as the theme's accent (RG-59).
+
+#### Scenario: A palette colour keeps its light shade in the light theme
+- **GIVEN** iOS in light appearance and an item of Dev coloured `#3F71D3`
+- **WHEN** its card is shown in the library
+- **THEN** its dot is `#3F71D3`
+
+#### Scenario: A palette colour takes its dark pair in the dark theme
+- **GIVEN** iOS in dark appearance and an item of Dev coloured `#3F71D3`
+- **WHEN** its card is shown in the library
+- **THEN** its dot is `#7BA7F8`
+
+#### Scenario: A colour outside the palette is lightened in the dark theme
+- **GIVEN** iOS in dark appearance and an item of a category coloured `#3A5BC7`, outside the palette
+- **WHEN** its card is shown in the library
+- **THEN** its dot is lighter than `#3A5BC7` and has a contrast of 4.5:1 at least on the dark surface
+
+#### Scenario: A colour already readable in the dark theme is kept
+- **GIVEN** iOS in dark appearance and a category coloured `#FFFF00`, outside the palette
+- **WHEN** its colour is drawn
+- **THEN** it is `#FFFF00`
+
+#### Scenario: Every pair is readable in its theme
+- **WHEN** the nine pairs of the category palette are checked
+- **THEN** each light colour has a contrast of 4.5:1 at least on the light surface, and each dark colour one of 4.5:1 at least on the dark surface

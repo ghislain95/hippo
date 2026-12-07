@@ -75,7 +75,7 @@ A gesture SHALL write to the server through the management routes, online only, 
 
 #### Scenario: A root is created with its swatch
 - **WHEN** « Nouvelle catégorie » is opened, « Jardin » typed, the swatch « Vert » chosen and « Créer » pressed, and the server answers `201`
-- **THEN** the server received `POST /api/categories` with the body `{"name":"Jardin","color":"#2F7D4A"}`, the sheet is closed and one sync was requested
+- **THEN** the server received `POST /api/categories` with the body `{"name":"Jardin","color":"#32851B"}`, the sheet is closed and one sync was requested
 
 #### Scenario: A subcategory is created under its root with the root's colour
 - **GIVEN** a copy holding the root Voyages, id 4
@@ -150,14 +150,6 @@ The emplacement SHALL offer « Catégorie racine » and the root categories, pro
 - **GIVEN** a copy holding the root Dev and its subcategory Java & Spring
 - **WHEN** « Modifier… » is chosen on Dev
 - **THEN** the emplacement reads « Catégorie racine » and cannot be opened, and « Une catégorie qui a des sous-catégories reste une racine (deux niveaux au plus). » is visible
-
-### Requirement: Colours are chosen among eight swatches
-The colour SHALL be chosen among eight swatches, each with a French name read by VoiceOver; a subcategory SHALL also offer « Couleur de la catégorie racine », which sends no colour of its own; a root created without a swatch takes the server's default colour (RG-59).
-
-#### Scenario: Eight swatches, and the root's colour for a subcategory
-- **GIVEN** a copy holding the root Voyages
-- **WHEN** « Nouvelle catégorie » is opened, then « Nouvelle sous-catégorie » on Voyages
-- **THEN** the first offers eight named swatches and no « Couleur de la catégorie racine », the second the same eight swatches and « Couleur de la catégorie racine », selected
 
 ### Requirement: A merge chooses a valid target, then asks for confirmation
 « Fusionner dans… » SHALL list the possible targets only: for a category, every category but itself, its own subcategories and, when it has subcategories, any subcategory; for a type, every other type; for a tag, every other tag, by name, with a search. Choosing a target SHALL ask for a confirmation that says the merge cannot be undone; cancelling sends nothing (RG-51, RG-72, RG-74, RG-98).
@@ -302,3 +294,21 @@ No log line SHALL hold a category, type or tag name or description, a request bo
 - **GIVEN** a copy holding the category « Tarte tatin » and the tag `vinaigre`
 - **WHEN** the category is renamed « Pâtisserie » and the server answers `400`, then the tag is merged without answer
 - **THEN** no console output holds « Tarte », « Pâtisserie », `vinaigre` nor the token
+
+### Requirement: Colours are chosen among the swatches of the category palette
+The colour SHALL be chosen among the nine swatches of the category palette, one per starting root, each with a French name read by VoiceOver, drawn in the shade of the theme and always sent as its light colour; a subcategory SHALL also offer « Couleur de la catégorie racine », which sends no colour of its own; a root created without a swatch takes the server's default colour (RG-59).
+
+#### Scenario: Nine swatches, and the root's colour for a subcategory
+- **GIVEN** a copy holding the root Voyages
+- **WHEN** « Nouvelle catégorie » is opened, then « Nouvelle sous-catégorie » on Voyages
+- **THEN** the first offers the swatches « Bleu », « Violet », « Bleu canard », « Ardoise », « Ocre », « Orange », « Vert », « Orchidée » and « Corail », in that order, and no « Couleur de la catégorie racine », the second the same nine swatches and « Couleur de la catégorie racine », selected
+
+#### Scenario: A swatch is sent as its light colour in the dark theme
+- **GIVEN** iOS in dark appearance
+- **WHEN** « Nouvelle catégorie » is opened, « Jardin » typed, the swatch « Vert » chosen and « Créer » pressed
+- **THEN** the swatch « Vert » is drawn `#76B668`, and the server received the body `{"name":"Jardin","color":"#32851B"}`
+
+#### Scenario: A colour stored in lower case selects its swatch
+- **GIVEN** a copy holding the category Cuisine coloured `#bc5805`
+- **WHEN** « Modifier… » is chosen on it
+- **THEN** the swatch « Orange » is selected

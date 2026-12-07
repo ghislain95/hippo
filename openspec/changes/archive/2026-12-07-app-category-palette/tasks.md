@@ -17,8 +17,8 @@ No contract, migration, prompt or fiche schema change. Every scenario of the del
 
 ## 3. Integration checks
 
-- [ ] 3.1 `make check` green
+- [x] 3.1 `make check` green
 - [x] 3.2 Simulator (iPhone 18 Pro), light and dark: Explorer dots, a « Nouvelle catégorie » sheet with its nine swatches
 - [x] 3.3 `code-reviewer` on the uncommitted diff, then `/web-design-guidelines` on the UI files touched; no 🛑 nor 🔴 open
 - [x] 3.4 `/opsx:verify`
-- [ ] 3.5 /dod-check passes (make check green, definition of done in docs/dev/workflow.md)
+- [x] 3.5 /dod-check passes (make check green, definition of done in docs/dev/workflow.md)
