@@ -83,4 +83,4 @@ No contract, server migration, copy migration, prompt or fiche schema change (de
 - [x] 11.2 `code-reviewer` on the uncommitted diff, plus `/web-design-guidelines` on the app UI files; findings fixed or answered
 - [x] 11.3 `/opsx:verify` passes
 - [x] 11.4 At the archive: `/opsx:archive` and the post-archive steps (backlog E5-04 « socle » and E5-09 marked, Purpose of `library` updated, glossary, `graphify update .`), committed as `chore(item-fiche)`
-- [ ] 11.5 /dod-check passes (make check green, definition of done in docs/dev/workflow.md)
+- [x] 11.5 /dod-check passes (make check green, definition of done in docs/dev/workflow.md)
