@@ -127,6 +127,7 @@ func (f fixture) carriesTags(t *testing.T, id string, ids ...int64) {
 }
 
 func TestListTags(t *testing.T) {
+	t.Parallel()
 	// Requirement « The tags are listed by name with their counts ».
 	t.Run("The tags are listed by name", func(t *testing.T) {
 		f := newFixture(t)
@@ -170,6 +171,7 @@ func TestListTags(t *testing.T) {
 }
 
 func TestRenameTag(t *testing.T) {
+	t.Parallel()
 	// Requirement « A tag is renamed to its normalised name ».
 	t.Run("A tag is renamed", func(t *testing.T) {
 		f := newFixture(t)
@@ -259,6 +261,7 @@ func TestRenameTag(t *testing.T) {
 }
 
 func TestMergeTag(t *testing.T) {
+	t.Parallel()
 	// Requirement « A tag merge puts the target in place of the tag ».
 	t.Run("A tag is merged into another", func(t *testing.T) {
 		f := newFixture(t)
@@ -391,6 +394,7 @@ func TestMergeTag(t *testing.T) {
 }
 
 func TestTagBodies(t *testing.T) {
+	t.Parallel()
 	// Requirement « The tag bodies follow the contract strictly ».
 	t.Run("A rename outside the contract is refused", func(t *testing.T) {
 		f := newFixture(t)
@@ -415,6 +419,7 @@ func TestTagBodies(t *testing.T) {
 }
 
 func TestTagGuards(t *testing.T) {
+	t.Parallel()
 	// Requirement « Only the owner manages a tag, and nothing reaches the AI nor the logs ».
 	t.Run("The tag operations need the token", func(t *testing.T) {
 		f := newFixture(t)

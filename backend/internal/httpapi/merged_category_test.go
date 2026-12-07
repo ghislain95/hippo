@@ -14,6 +14,7 @@ import (
 // merged category is filed under its target » of openspec/changes/manage-categories/specs/
 // item-analysis; its other scenarios are in internal/analysis.
 func TestMergedCategoryImmediateAnswer(t *testing.T) {
+	t.Parallel()
 	t.Run("An immediate answer naming a merged category is filed in the target", func(t *testing.T) {
 		f := newAnalysisFixture(t)
 		id := f.extracted(t, "a")

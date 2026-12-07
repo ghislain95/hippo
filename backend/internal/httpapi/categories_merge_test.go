@@ -72,6 +72,7 @@ func (f fixture) under(t *testing.T, parent int64, name string) int64 {
 }
 
 func TestMergeCategory(t *testing.T) {
+	t.Parallel()
 	// Requirement « A merge moves what the category holds, then deletes it ».
 	t.Run("A proposal is merged into a category", func(t *testing.T) {
 		f := newFixture(t)

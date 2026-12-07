@@ -10,6 +10,7 @@ import (
 // TestSyncCategoryColors follows the requirement « A category whose displayed colour changes comes
 // with it » of openspec/changes/manage-categories/specs/offline-sync/spec.md.
 func TestSyncCategoryColors(t *testing.T) {
+	t.Parallel()
 	// family is a root and its live subcategory without colour, the root coloured when color is
 	// set.
 	family := func(t *testing.T, f fixture, color *string) (root, sub int64) {
@@ -102,6 +103,7 @@ func TestSyncCategoryColors(t *testing.T) {
 // TestSyncCategoryChanges follows the requirements « A change of the categories comes with the rows
 // it changes » and « A merge is answered after what left the category » of the same delta.
 func TestSyncCategoryChanges(t *testing.T) {
+	t.Parallel()
 	t.Run("A created, an edited and a deleted category come", func(t *testing.T) {
 		f := newFixture(t)
 		cloud, cuisine, plantes := f.categoryID(t, "Cloud"), f.categoryID(t, "Cuisine"), f.categoryID(t, "Plantes")

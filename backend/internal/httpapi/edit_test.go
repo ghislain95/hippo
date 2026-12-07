@@ -54,6 +54,7 @@ var analysedAt = time.Date(2026, 10, 28, 2, 0, 0, 0, time.UTC)
 // by requirement. Statuses no code writes yet (analyzed,
 // failed) are set by SQL on the test database (storetest.SetAnalysisState).
 func TestItemEditing(t *testing.T) {
+	t.Parallel()
 	t.Run("The privacy flag of an item can be changed", func(t *testing.T) {
 		t.Run("An item is made private", func(t *testing.T) {
 			f := newFixture(t)

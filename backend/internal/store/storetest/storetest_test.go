@@ -514,3 +514,87 @@ func TestReadProgressAtHelper(t *testing.T) {
 		}
 	})
 }
+
+// schemaAndCounts reads, read-only, the schema of the database at path (every table, index,
+// trigger and view, by name) and the row count of each table.
+func schemaAndCounts(t *testing.T, path string) (schema map[string]string, counts map[string]int) {
+	t.Helper()
+	uri := url.URL{Scheme: "file", OmitHost: true, Path: path, RawQuery: "mode=ro"}
+	db, err := sql.Open("sqlite", uri.String())
+	if err != nil {
+		t.Fatalf("open read-only: %v", err)
+	}
+	defer func() { _ = db.Close() }() // read only
+	ctx := context.Background()
+	rows, err := db.QueryContext(ctx, `SELECT type, name, COALESCE(sql, '') FROM sqlite_master`)
+	if err != nil {
+		t.Fatalf("read schema: %v", err)
+	}
+	defer func() { _ = rows.Close() }() // read only: rows.Err below reports what matters
+	schema = map[string]string{}
+	var tables []string
+	for rows.Next() {
+		var kind, name, text string
+		if err := rows.Scan(&kind, &name, &text); err != nil {
+			t.Fatalf("read schema: %v", err)
+		}
+		schema[kind+" "+name] = text
+		if kind == "table" {
+			tables = append(tables, name)
+		}
+	}
+	if err := rows.Err(); err != nil {
+		t.Fatalf("read schema: %v", err)
+	}
+	counts = map[string]int{}
+	for _, table := range tables {
+		var n int
+		if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM "`+table+`"`).Scan(&n); err != nil {
+			t.Fatalf("count %s: %v", table, err)
+		}
+		counts[table] = n
+	}
+	return schema, counts
+}
+
+func TestOpen(t *testing.T) {
+	t.Run("a new database is the database store.Open migrates, with an epoch of its own", func(t *testing.T) {
+		migratedPath := filepath.Join(t.TempDir(), "hippo.db")
+		st, err := store.Open(context.Background(), migratedPath)
+		if err != nil {
+			t.Fatalf("store.Open: %v", err)
+		}
+		if err := st.Close(); err != nil {
+			t.Fatalf("close: %v", err)
+		}
+		_, path := storetest.OpenWithPath(t)
+		_, otherPath := storetest.OpenWithPath(t)
+
+		wantSchema, wantCounts := schemaAndCounts(t, migratedPath)
+		gotSchema, gotCounts := schemaAndCounts(t, path)
+		if len(gotSchema) != len(wantSchema) {
+			t.Errorf("schema has %d objects, want %d", len(gotSchema), len(wantSchema))
+		}
+		for name, want := range wantSchema {
+			if got, ok := gotSchema[name]; !ok || got != want {
+				t.Errorf("%s = %q, want %q", name, got, want)
+			}
+		}
+		for table, want := range wantCounts {
+			if got := gotCounts[table]; got != want {
+				t.Errorf("%s holds %d rows, want %d", table, got, want)
+			}
+		}
+		if got, want := storetest.MigrationVersion(t, path), storetest.MigrationVersion(t, migratedPath); got != want {
+			t.Errorf("migration version = %d, want %d", got, want)
+		}
+		if got := storetest.IntegrityCheck(t, path); got != "ok" {
+			t.Errorf("integrity_check = %q, want ok", got)
+		}
+		epoch, otherEpoch := storetest.DatabaseEpoch(t, path), storetest.DatabaseEpoch(t, otherPath)
+		if len(epoch) != 32 || epoch == otherEpoch || epoch == storetest.DatabaseEpoch(t, migratedPath) {
+			t.Errorf("epochs %q, %q, migrated %q: want three different values of 128 bits",
+				epoch, otherEpoch, storetest.DatabaseEpoch(t, migratedPath))
+		}
+	})
+}

@@ -13,6 +13,7 @@ import (
 // integer and a rank no table has. Each fails the page with an error that names the rank and
 // the id only, never the deletion date (read-api design D16).
 func TestSyncPageOf(t *testing.T) {
+	t.Parallel()
 	deletedAt := time.Date(2026, 11, 30, 10, 0, 0, 0, time.UTC)
 
 	t.Run("a tombstone the contract cannot answer fails the page naming its rank and id only", func(t *testing.T) {

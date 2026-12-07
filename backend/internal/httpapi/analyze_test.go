@@ -211,6 +211,7 @@ func (f fixture) nightCarries(t *testing.T, id string) bool {
 }
 
 func TestAnalyzeItem(t *testing.T) {
+	t.Parallel()
 	t.Run("An item can be analysed now", func(t *testing.T) {
 		t.Run("An extracted item is analysed now", func(t *testing.T) {
 			f := newAnalysisFixture(t)
@@ -483,6 +484,7 @@ func TestAnalyzeItem(t *testing.T) {
 }
 
 func TestRetryItem(t *testing.T) {
+	t.Parallel()
 	t.Run("A failed item is queued again", func(t *testing.T) {
 		f := newAnalysisFixture(t)
 		id := f.failed(t, "a")
@@ -584,6 +586,7 @@ func TestRetryItem(t *testing.T) {
 }
 
 func TestQueuedReanalysisPrivacy(t *testing.T) {
+	t.Parallel()
 	t.Run("An extracted item without fiche made private stays extracted", func(t *testing.T) {
 		f := newAnalysisFixture(t)
 		id := f.extracted(t, "a")
@@ -629,6 +632,7 @@ func TestQueuedReanalysisPrivacy(t *testing.T) {
 // the real Anthropic client against a local server: the key and the API's message are really
 // handled.
 func TestImmediateAnalysisLogs(t *testing.T) {
+	t.Parallel()
 	t.Run("Immediate analysis logs carry no content", func(t *testing.T) {
 		const (
 			apiKey     = "sk-ant-MARKER-KEY-of-the-log-test-7f3a"
@@ -723,6 +727,7 @@ func TestImmediateAnalysisLogs(t *testing.T) {
 // new fiche and no longer by the old one, through the search index of read-api (its triggers on
 // title and search_text; objection 21 of the adversarial pass of analyze-and-retry).
 func TestReanalysisSearchIndex(t *testing.T) {
+	t.Parallel()
 	ficheWith := func(word string) string {
 		return `{"template":"tip","tip":"Une astuce ` + word + `.","steps":["Faire cela."],"materials":[],"warnings":[]}`
 	}

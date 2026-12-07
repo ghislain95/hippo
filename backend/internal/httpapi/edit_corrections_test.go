@@ -132,6 +132,7 @@ func (f fixture) wantStored(t *testing.T, id string, before store.Item) {
 // after it, grouped by requirement. The field a category correction adds to user_edited is
 // `category`, the value of CorrectedField in the contract, which the analysis honours (RG-61).
 func TestItemCorrections(t *testing.T) {
+	t.Parallel()
 	t.Run("A PATCH applies every member it carries, all or nothing", func(t *testing.T) {
 		t.Run("Several members are applied together", func(t *testing.T) {
 			f := newFixture(t)

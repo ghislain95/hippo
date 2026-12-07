@@ -239,6 +239,7 @@ func wantPageSchema(t *testing.T, raw []byte) {
 }
 
 func TestListItems(t *testing.T) {
+	t.Parallel()
 	t.Run("The library lists the user's live items, newest first", func(t *testing.T) {
 		t.Run("Items are listed newest first", func(t *testing.T) {
 			f := newFixture(t)
@@ -694,6 +695,7 @@ func TestListItems(t *testing.T) {
 }
 
 func TestSearchItems(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 
 	t.Run("The search matches every word, from its start, ignoring case and accents", func(t *testing.T) {
@@ -983,6 +985,7 @@ func TestSearchItems(t *testing.T) {
 }
 
 func TestGetItem(t *testing.T) {
+	t.Parallel()
 	t.Run("The detail of an item is answered complete", func(t *testing.T) {
 		t.Run("An analysed item is answered with its fiche and assets", func(t *testing.T) {
 			f := newFixture(t)

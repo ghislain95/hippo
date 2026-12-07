@@ -327,6 +327,7 @@ func assertProblem(t *testing.T, resp *http.Response, status int) httpapi.Proble
 // TestAPIConventions follows openspec/changes/api-contract-v1/specs/api-conventions/spec.md:
 // one subtest per scenario, named after it.
 func TestAPIConventions(t *testing.T) {
+	t.Parallel()
 	const wrongToken = "wrong-token-0123456789abcdef0123"
 
 	t.Run("API routes require the bearer token", func(t *testing.T) {
@@ -534,6 +535,7 @@ func TestAPIConventions(t *testing.T) {
 }
 
 func TestRequestLogs(t *testing.T) {
+	t.Parallel()
 	t.Run("never logs the token nor the requested path", func(t *testing.T) {
 		f := newFixture(t)
 		f.get(t, "/api/items/private-note-title", testToken)

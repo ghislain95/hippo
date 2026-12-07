@@ -73,6 +73,7 @@ type contractOperation struct {
 // implemented" of the api-conventions spec. It reads the bundled contract, so that every
 // operation added to api/openapi.yaml is covered as soon as it is generated.
 func TestEveryOperationAnswers501(t *testing.T) {
+	t.Parallel()
 	raw, err := os.ReadFile(bundledContract)
 	if err != nil {
 		t.Fatalf("read bundled contract: %v", err)
