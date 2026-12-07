@@ -1,11 +1,13 @@
 import { fireEvent, screen, within } from 'expo-router/testing-library';
-import { AccessibilityInfo } from 'react-native';
+import { AccessibilityInfo, StyleSheet } from 'react-native';
 
 import { aCategory, lastPage } from '@/features/offline/__fixtures__/builders';
 import { answers } from '@/features/offline/__fixtures__/fakeServer';
 import { tearDown } from '@/features/offline/__fixtures__/harness';
 import { writeAnswers } from '@/testing/fakeWrites';
 import { alertsShown, chooseAction, press, settle, shownTab } from '@/testing/renderApp';
+
+import tokens from '@/ui/theme/tokens.json';
 
 import { explore, items, row, sent, showExplore } from './__fixtures__/explore';
 
@@ -114,12 +116,12 @@ describe('A category is created in a sheet that tells the AI reads it', () => {
 
     // Read by VoiceOver once it is said (a live region is Android only).
     expect(announce).toHaveBeenLastCalledWith(
-      '« Jardin » existe déjà à la racine. Pour réunir les deux, fusionne-les.',
+      '« Jardin » existe déjà à la racine. Pour réunir les deux, fusionne-les.',
     );
     announce.mockRestore();
 
     expect(
-      screen.getByText('« Jardin » existe déjà à la racine. Pour réunir les deux, fusionne-les.'),
+      screen.getByText('« Jardin » existe déjà à la racine. Pour réunir les deux, fusionne-les.'),
     ).toBeVisible();
     expect(app.pathname()).toBe('/category/new');
     expect(field('Nom').props.value).toBe('Jardin');
@@ -128,11 +130,16 @@ describe('A category is created in a sheet that tells the AI reads it', () => {
 
   test('A name too long is refused before sending', async () => {
     const app = await showExplore({ content: {} });
+    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
     await openNew();
 
     await type('Nom', 'x'.repeat(51));
 
     expect(screen.getByText('50 caractères au plus.')).toBeVisible();
+    // Said by VoiceOver when it appears, and read with the field.
+    expect(announce).toHaveBeenLastCalledWith('50 caractères au plus.');
+    expect(field('Nom').props.accessibilityHint).toBe('50 caractères au plus.');
+    announce.mockRestore();
     expect(button('Créer')).toBeDisabled();
     await press(button('Créer'));
     expect(app.writes.requests).toHaveLength(0);
@@ -258,7 +265,7 @@ describe('A category is edited in one sheet that sends only what changed', () =>
 
     expect(
       screen.getByText(
-        '« Conteneurs » existe déjà sous Infra & DevOps. Pour réunir les deux, fusionne-les.',
+        '« Conteneurs » existe déjà sous Infra & DevOps. Pour réunir les deux, fusionne-les.',
       ),
     ).toBeVisible();
     expect(app.pathname()).toBe('/category/7');
@@ -287,10 +294,16 @@ describe('A category is edited in one sheet that sends only what changed', () =>
   test('A description too long is refused before sending', async () => {
     const app = await showExplore({ content: { categories: [cuisine] } });
 
+    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
     await edit('Cuisine');
     await type('Description (facultative)', 'd'.repeat(201));
 
     expect(screen.getByText('200 caractères au plus.')).toBeVisible();
+    expect(announce).toHaveBeenLastCalledWith('200 caractères au plus.');
+    expect(field('Description (facultative)').props.accessibilityHint).toBe(
+      '200 caractères au plus.',
+    );
+    announce.mockRestore();
     expect(button('Enregistrer')).toBeDisabled();
     expect(app.writes.requests).toHaveLength(0);
   });
@@ -344,7 +357,7 @@ describe('A category moves under a root only, and one with subcategories stays a
         .getAllByRole('button')
         .map((choice) => choice.props.accessibilityLabel),
     ).toEqual(['Catégorie racine', 'Dev', 'Infra & DevOps', 'Ménage']);
-    expect(picker().getByText('Placer « Kubernetes »')).toBeVisible();
+    expect(picker().getByText('Placer « Kubernetes »')).toBeVisible();
     expect(screen.getByRole('button', { name: 'Modifier' })).toBeVisible();
   });
 
@@ -375,6 +388,7 @@ describe('A category moves under a root only, and one with subcategories stays a
     await chooseAction(row('Dev'), 'Modifier…');
 
     expect(button('Catégorie racine')).toBeDisabled();
+    expect(selected('Catégorie racine')).toBeVisible();
     expect(screen.queryByRole('button', { name: /^Sous / })).toBeNull();
     expect(
       screen.getByText(
@@ -419,6 +433,8 @@ describe('The sheet of a category, opened and closed', () => {
     await type('Nom', 'Jardin');
     await press(button('Créer'));
 
+    expect(screen.getByText('Envoi au serveur…')).toBeVisible();
+    expect(screen.getAllByLabelText('Envoi au serveur…').length).toBeGreaterThanOrEqual(2);
     await press(button('Annuler'));
     expect(app.pathname()).toBe('/explore');
     held.release(writeAnswers.created(aCategory(12, 'Jardin')));
@@ -465,5 +481,23 @@ describe('The sheet of a category, opened and closed', () => {
         .getAllByRole('button')
         .map((choice) => choice.props.accessibilityLabel),
     ).toEqual(['Catégorie racine', 'Infra cloud', 'Ménage']);
+  });
+});
+
+test('a swatch takes its sizes from the theme', async () => {
+  await showExplore({ content: {} });
+  await openNew();
+  await press(button('Vert'));
+
+  const swatch = within(button('Vert')).getByTestId('swatch');
+  expect(StyleSheet.flatten(swatch.props.style)).toMatchObject({
+    width: tokens.sizes.swatch,
+    height: tokens.sizes.swatch,
+  });
+  expect(
+    StyleSheet.flatten(within(button('Vert')).getByTestId('swatch-check').props.style),
+  ).toMatchObject({
+    width: tokens.sizes.swatchCheck,
+    height: tokens.sizes.swatchCheck,
   });
 });

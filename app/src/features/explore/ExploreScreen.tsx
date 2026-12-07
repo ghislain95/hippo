@@ -76,9 +76,12 @@ export function ExploreScreen() {
                   />
                 </ExploreSection>
               )}
-              <ThemedText size="caption" color="textMuted" style={{ textAlign: 'center' }}>
-                Appui long sur une catégorie, un type ou un tag pour le gérer.
-              </ThemedText>
+              {/* Every row has gestures: the help line comes with the first one. */}
+              {value.categories.length + value.types.length + carried.length === 0 ? null : (
+                <ThemedText size="caption" color="textMuted" style={{ textAlign: 'center' }}>
+                  Appui long sur une catégorie, un type ou un tag pour le gérer.
+                </ThemedText>
+              )}
             </>
           )}
         </>

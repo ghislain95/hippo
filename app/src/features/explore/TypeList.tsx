@@ -14,7 +14,7 @@ type Props = {
   onOpen: (type: ContentType) => void;
 };
 
-/** The content types of the copy by name, with their counts and « Proposé » (explore design D2). */
+/** The content types of the copy by name, with their counts and « Proposé » (explore design D2). */
 export function TypeList({ types, actionsOf, onOpen }: Props) {
   return (
     <>

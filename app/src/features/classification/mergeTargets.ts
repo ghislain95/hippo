@@ -62,8 +62,8 @@ function foldedWords(text: string): string[] {
 }
 
 /**
- * The tags whose name holds every word searched, each from the start of one of its words (« kube »
- * finds `kubernetes`, « boot » `spring-boot`), case and accents ignored; all of them for a blank
+ * The tags whose name holds every word searched, each from the start of one of its words (« kube »
+ * finds `kubernetes`, « boot » `spring-boot`), case and accents ignored; all of them for a blank
  * search. Their order is kept.
  */
 export function searchTags(tags: Tag[], query: string): Tag[] {

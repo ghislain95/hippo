@@ -14,8 +14,6 @@ type Props = {
   withRootColour: boolean;
 };
 
-const SWATCH = 30;
-
 /**
  * The eight swatches (explore design D12), each named for VoiceOver; a check mark, not the colour,
  * tells the one chosen. A colour stored outside the palette selects none.
@@ -55,21 +53,27 @@ export function ColourSwatches({ value, onChange, withRootColour }: Props) {
               style={[styles.target, { width: theme.sizes.target, height: theme.sizes.target }]}
             >
               <View
+                testID="swatch"
                 style={[
                   styles.swatch,
                   {
+                    width: theme.sizes.swatch,
+                    height: theme.sizes.swatch,
                     borderRadius: theme.radius.pill,
                     borderColor: theme.colors.textMuted,
-                    // A decorative category colour (conventions, « Couleurs de catégorie »).
+                    // A decorative category colour (conventions, « Couleurs de catégorie »).
                     backgroundColor: swatch.hex,
                   },
                 ]}
               >
                 {selected ? (
                   <View
+                    testID="swatch-check"
                     style={[
                       styles.check,
                       {
+                        width: theme.sizes.swatchCheck,
+                        height: theme.sizes.swatchCheck,
                         borderRadius: theme.radius.pill,
                         backgroundColor: theme.colors.surface,
                       },
@@ -99,14 +103,10 @@ const styles = StyleSheet.create({
   swatch: {
     alignItems: 'center',
     justifyContent: 'center',
-    width: SWATCH,
-    height: SWATCH,
     borderWidth: StyleSheet.hairlineWidth,
   },
   check: {
     alignItems: 'center',
     justifyContent: 'center',
-    width: SWATCH - 10,
-    height: SWATCH - 10,
   },
 });

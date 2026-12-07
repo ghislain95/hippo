@@ -355,3 +355,25 @@ describe('The rows of Explorer and their context menu', () => {
     });
   });
 });
+
+describe('Explorer says where its gestures are, when it has some', () => {
+  test('without any row, no help line', async () => {
+    await showExplore({ content: { tags: [aTag(1, 'vinaigre')] } });
+
+    expect(explore().getByRole('button', { name: 'Nouvelle catégorie' })).toBeVisible();
+    expect(
+      explore().queryByText('Appui long sur une catégorie, un type ou un tag pour le gérer.'),
+    ).toBeNull();
+  });
+
+  test('a tag is shown and read on one line', async () => {
+    await showExplore({
+      content: { tags: [aTag(1, 'pain\nfrais')], items: [anItem({ tag_ids: [1] })] },
+    });
+
+    // Raw props: the queries of the testing library fold white space.
+    const tag = explore().getByRole('button', { name: /^pain/ });
+    expect(tag.props.accessibilityLabel).toBe('pain frais, 1 élément');
+    expect(within(tag).getByText(/^pain/).props.children).toBe('pain frais');
+  });
+});

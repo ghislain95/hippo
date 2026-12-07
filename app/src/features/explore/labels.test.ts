@@ -36,13 +36,13 @@ describe('menuTitle', () => {
       'a proposed category with its reason',
       { status: 'proposed', proposal_reason: reason },
       'Proposée',
-      `Proposée par l'IA : « ${reason} »`,
+      `Proposée par l'IA : « ${reason} »`,
     ],
     [
       'a proposed type with its reason',
       { status: 'proposed', proposal_reason: reason },
       'Proposé',
-      `Proposé par l'IA : « ${reason} »`,
+      `Proposé par l'IA : « ${reason} »`,
     ],
     [
       'a proposal without reason',

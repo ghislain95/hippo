@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import type { components } from '@/api/schema.gen';
+import { oneLine } from '@/features/classification/names';
 import { ContextMenu, type MenuAction } from '@/ui/ContextMenu';
 import { itemCount } from '@/ui/itemCount';
 import { menuAccessibility } from '@/ui/menuAccessibility';
@@ -74,7 +75,7 @@ function TagChip({ tag, look, actions, onOpen }: ChipProps) {
       <Pressable
         // `role`, as on the rows (ExploreRow): it wins over the link's `role="link"`.
         role="button"
-        accessibilityLabel={`${tag.name}, ${itemCount(tag.item_count)}`}
+        accessibilityLabel={`${oneLine(tag.name)}, ${itemCount(tag.item_count)}`}
         {...menuAccessibility(actions)}
         onPress={onOpen}
         onPressIn={() => setPressed(true)}
@@ -92,7 +93,7 @@ function TagChip({ tag, look, actions, onOpen }: ChipProps) {
         ])}
       >
         <ThemedText size={look.size} weight={look.weight}>
-          {tag.name}
+          {oneLine(tag.name)}
         </ThemedText>
       </Pressable>
     </ContextMenu>

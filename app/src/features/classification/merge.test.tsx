@@ -89,8 +89,8 @@ describe('A merge chooses a valid target, then asks for confirmation', () => {
     ).toBeVisible();
     await press(target('Infra & DevOps'));
     expect(lastAlert()).toMatchObject({
-      title: 'Fusionner « Kubernetes » dans « Infra & DevOps » ?',
-      message: "Ses 3 éléments y passent et « Kubernetes » disparaît. Une fusion ne s'annule pas.",
+      title: 'Fusionner « Kubernetes » dans « Infra & DevOps » ?',
+      message: "Ses 3 éléments y passent et « Kubernetes » disparaît. Une fusion ne s'annule pas.",
     });
     await pressAlertButton('Annuler');
     await settle();
@@ -153,7 +153,7 @@ describe('A merge chooses a valid target, then asks for confirmation', () => {
     await chooseAction(row('Guide vidéo'), 'Fusionner dans…');
     await press(target('Tuto'));
     expect(lastAlert()).toMatchObject({
-      title: 'Fusionner le type « Guide vidéo » dans « Tuto » ?',
+      title: 'Fusionner le type « Guide vidéo » dans « Tuto » ?',
       message:
         "Ses 4 éléments y passent. Leurs fiches restent génériques jusqu'à une réanalyse. Une fusion ne s'annule pas.",
     });
@@ -176,13 +176,18 @@ describe('A merge chooses a valid target, then asks for confirmation', () => {
 
     await chooseAction(tagRow('k8s'), 'Fusionner dans…');
     expect(offered()).toEqual(['kubernetes', 'nas']);
+    await typeSearch('vin', 'sheet');
+    await settle(50);
+    expect(screen.queryByTestId('merge-targets')).toBeNull();
+    expect(screen.getByText('Aucun tag')).toBeVisible();
     await typeSearch('kube', 'sheet');
     await settle(50);
     expect(offered()).toEqual(['kubernetes']);
+    expect(screen.queryByText('Aucun tag')).toBeNull();
     await press(target('kubernetes'));
     expect(lastAlert()).toMatchObject({
-      title: 'Fusionner le tag « k8s » dans « kubernetes » ?',
-      message: "Ses 6 éléments portent désormais « kubernetes ». Une fusion ne s'annule pas.",
+      title: 'Fusionner le tag « k8s » dans « kubernetes » ?',
+      message: "Ses 6 éléments portent désormais « kubernetes ». Une fusion ne s'annule pas.",
     });
     await pressAlertButton('Fusionner');
     await settle();

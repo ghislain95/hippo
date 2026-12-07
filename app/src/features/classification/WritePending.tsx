@@ -11,7 +11,7 @@ type Props = {
 const TEXT = 'Envoi au serveur…';
 
 /**
- * « Envoi au serveur… » while a management write waits for its answer (explore design D6), also
+ * « Envoi au serveur… » while a management write waits for its answer (explore design D6), also
  * announced by VoiceOver (a live region is Android only).
  */
 export function WritePending({ pending }: Props) {

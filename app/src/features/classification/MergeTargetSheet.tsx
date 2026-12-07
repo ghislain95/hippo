@@ -54,6 +54,13 @@ type Target = {
   send: () => Promise<WriteOutcome<unknown>>;
 };
 
+/** Said instead of an empty « Dans »: a search without result, or nothing to merge into. */
+const noTarget: Record<MergeKind, string> = {
+  category: 'Aucune catégorie',
+  type: 'Aucun type',
+  tag: 'Aucun tag',
+};
+
 /**
  * The sheet that chooses where a category, a type or a tag is merged (explore design D11): the
  * valid targets only, then a confirmation, then the write. A merge without answer can be sent
@@ -144,7 +151,7 @@ export function MergeTargetSheet({ kind, id }: Props) {
       return;
     }
     // The very same request each time: the server answers the target without writing when the
-    // first one went through (contract, « Sent again »).
+    // first one went through (contract, « Sent again »).
     let outcome = await target.send();
     while (outcome.kind === 'noAnswer' && (await askRetryMerge())) {
       outcome = await target.send();
@@ -162,7 +169,7 @@ export function MergeTargetSheet({ kind, id }: Props) {
     <>
       <Stack.Screen
         options={{
-          title: source === null ? '' : `Fusionner « ${oneLine(source.name)} »`,
+          title: source === null ? '' : `Fusionner « ${oneLine(source.name)} »`,
           headerLeft: () => <HeaderButton label="Annuler" onPress={() => router.back()} />,
           headerRight: () => null,
         }}
@@ -193,25 +200,29 @@ export function MergeTargetSheet({ kind, id }: Props) {
                 {source.line}
               </ThemedText>
             )}
-            <FormSection title="Dans">
-              <View testID="merge-targets">
-                {source.targets.map((target) => (
-                  <ChoiceRow
-                    key={target.key}
-                    label={oneLine(target.name)}
-                    count={target.count}
-                    selected={false}
-                    nested={target.nested}
-                    leading={
-                      target.colour === undefined ? undefined : (
-                        <CategoryDot colour={target.colour} />
-                      )
-                    }
-                    onPress={() => void choose(target)}
-                  />
-                ))}
-              </View>
-            </FormSection>
+            {source.targets.length === 0 ? (
+              <ThemedText color="textMuted">{noTarget[kind]}</ThemedText>
+            ) : (
+              <FormSection title="Dans">
+                <View testID="merge-targets">
+                  {source.targets.map((target) => (
+                    <ChoiceRow
+                      key={target.key}
+                      label={oneLine(target.name)}
+                      count={target.count}
+                      selected={false}
+                      nested={target.nested}
+                      leading={
+                        target.colour === undefined ? undefined : (
+                          <CategoryDot colour={target.colour} />
+                        )
+                      }
+                      onPress={() => void choose(target)}
+                    />
+                  ))}
+                </View>
+              </FormSection>
+            )}
           </>
         )}
       </ScrollView>

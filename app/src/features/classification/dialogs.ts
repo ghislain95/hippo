@@ -6,7 +6,7 @@ import type { Confirmation } from './confirmations';
 import type { AlertText } from './problems';
 import type { RenamePrompt } from './renamePrompt';
 
-/** Says something, with « OK ». */
+/** Says something, with « OK ». */
 export function tell({ title, message }: AlertText): void {
   Alert.alert(title, message);
 }

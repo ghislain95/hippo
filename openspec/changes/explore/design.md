@@ -196,6 +196,8 @@ From the mockups, as is: everything quoted in the specs except the session texts
 - [The Fiche session also edits `src/app/_layout.tsx` and `features/classification/`] → distinct file names; the root layout is a one-line merge per route.
 - [Counts of the confirmations come from the copy and may be stale] → they describe the copy the user sees; the server moves every live item.
 
+Simulator check (iPhone 18 Pro, iOS 27, local backend with fictitious data, 2026-12-07): iOS shows the root menu's title (the AI's reason) above the actions of a proposed category and a proposed type; the rows keep their layout once the menu child gets a flat style (see « Changes after the review and the simulator »); a type merge (sheet, G3 confirmation, write, sync) and the edit sheet of a proposal (F2) and the creation sheet in dark (F1) match the mockups; with the server stopped, a gesture ends on « Pas de réseau » (H4); the row is not left greyed after the menu closes. Not checked on the simulator: the largest text sizes and the taken-name refusal (the simulator refuses typed text there); both are covered by jest and left to the grouped QA.
+
 ## Migration Plan
 
 None: no data, no contract. Rollback is a revert of the app; nothing was written on the phone.
@@ -260,6 +262,13 @@ None: no data, no contract. Rollback is a revert of the app; nothing was written
 | D11, `categoryMergeTargets` | a subcategory listed among the roots is a target of a root with subcategories | it is still a subcategory: left out, as in `placeChoices` | contract `category-too-deep` |
 | D2, counts | « 0 éléments » | « 0 élément »: `ui/itemCount`, used by Explorer's labels and `ui/ChoiceRow` (filter sheets of the library, merge sheet) | French singular below two |
 | D3, tags | 44 points high | 44 points high and wide, centred | accessibility target |
+| Texts, French quotes | « … » with plain spaces, as the specs quote them | a non-breaking space (U+00A0) inside « … » in every text of this change (confirmations, taken name, menu title, « Placer « … » », merge sheet title); the tests compare with it | Web Interface Guidelines review: a quote never alone at the end or the start of a line |
+| D10, errors under a field | shown under it | also announced by `AccessibilityInfo.announceForAccessibility` when they appear (a name too long, a description too long, a taken name), and given as the field's `accessibilityHint` | VoiceOver reads the error with its field |
+| D10, sending | the header's indicator | « Envoi au serveur… » (`WritePending`) in the sheet too, and the header's indicator labelled so | as the merge sheet |
+| D10, a category that stays a root | « Catégorie racine », disabled | disabled and chosen (check mark, read as selected) | it is the place it has |
+| D11, merge sheet without target | an empty « Dans » group | « Aucun tag » (a search without result), « Aucune catégorie », « Aucun type » | the texts of the library's filter sheets |
+| D2, help line | always below the content | only with at least one row (each row has gestures) | a copy without category, type nor carried tag has nothing to long-press |
+| D3, D12, sizes | a tag's name as stored; swatch sizes written in `ColourSwatches` | a tag's name on one line too; `sizes.swatch` (30) and `sizes.swatchCheck` (20) in `tokens.json` | sizes from the theme |
 
 ## QA checklist (grouped QA, later)
 
@@ -279,3 +288,5 @@ On the iPhone, light and dark, after `make build-ios-sim` on the iPhone 18 Pro s
 ## Open Questions
 
 None blocking. The final palette comes with the backend change of track C (proposal); the swatch names follow it.
+
+- To show Ghislain at the grouped QA (not in a mockup, not built): ask « Abandonner les modifications ? » when the category sheet is cancelled or swiped down with changes typed. Today the sheet closes and what was typed is lost.

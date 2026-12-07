@@ -1,5 +1,5 @@
 import { Stack, useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   AccessibilityInfo,
   ActivityIndicator,
@@ -39,6 +39,7 @@ import { FIXED_ROOT, PlacePicker } from './PlacePicker';
 import { alertOf } from './problems';
 import { reportOutcome } from './useClassificationActions';
 import { useCloseSheet } from './useCloseSheet';
+import { WritePending } from './WritePending';
 import { useClassificationWrites } from './useClassificationWrites';
 
 type Category = components['schemas']['Category'];
@@ -127,6 +128,18 @@ function CategoryFormBody({ category, initial, tree }: BodyProps) {
   const checksDescription = patch === null || 'description' in patch;
   const nameProblem = checksName ? nameError(fields.name) : null;
   const descriptionProblem = checksDescription ? descriptionError(fields.description) : null;
+  const nameSaid = nameProblem ?? taken;
+  // An error under a field is read by VoiceOver when it appears (a live region is Android only).
+  useEffect(() => {
+    if (nameSaid !== null) {
+      AccessibilityInfo.announceForAccessibility(nameSaid);
+    }
+  }, [nameSaid]);
+  useEffect(() => {
+    if (descriptionProblem !== null) {
+      AccessibilityInfo.announceForAccessibility(descriptionProblem);
+    }
+  }, [descriptionProblem]);
   const canSend =
     !writes.pending &&
     (!checksName || isNameValid(fields.name)) &&
@@ -152,12 +165,9 @@ function CategoryFormBody({ category, initial, tree }: BodyProps) {
       case 'done':
         close();
         break;
-      case 'nameTaken': {
-        const message = takenNameMessage(fields.name.trim(), parentName);
-        setTaken(message);
-        AccessibilityInfo.announceForAccessibility(message);
+      case 'nameTaken':
+        setTaken(takenNameMessage(fields.name.trim(), parentName));
         break;
-      }
       case 'gone':
         reportOutcome(outcome, 'category');
         close();
@@ -206,7 +216,10 @@ function CategoryFormBody({ category, initial, tree }: BodyProps) {
           headerLeft: () => <HeaderButton label="Annuler" onPress={() => router.back()} />,
           headerRight: () =>
             writes.pending ? (
-              <ActivityIndicator color={theme.colors.textMuted} />
+              <ActivityIndicator
+                accessibilityLabel="Envoi au serveur…"
+                color={theme.colors.textMuted}
+              />
             ) : (
               <HeaderButton
                 label={creating ? 'Créer' : 'Enregistrer'}
@@ -223,6 +236,7 @@ function CategoryFormBody({ category, initial, tree }: BodyProps) {
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ padding: theme.spacing.lg, gap: theme.spacing.lg }}
       >
+        <WritePending pending={writes.pending} />
         {category?.status === 'proposed' ? (
           <View
             style={[
@@ -238,9 +252,10 @@ function CategoryFormBody({ category, initial, tree }: BodyProps) {
             <ThemedText size="callout">{PROPOSAL}</ThemedText>
           </View>
         ) : null}
-        <FormSection title="Nom" error={nameProblem ?? taken}>
+        <FormSection title="Nom" error={nameSaid}>
           <TextInput
             accessibilityLabel="Nom"
+            accessibilityHint={nameSaid ?? undefined}
             value={fields.name}
             onChangeText={(name) => {
               setTaken(null);
@@ -258,6 +273,7 @@ function CategoryFormBody({ category, initial, tree }: BodyProps) {
         >
           <TextInput
             accessibilityLabel="Description (facultative)"
+            accessibilityHint={descriptionProblem ?? undefined}
             value={fields.description}
             onChangeText={(description) => change({ description })}
             placeholder="Ce qui va dans cette catégorie"
@@ -268,7 +284,7 @@ function CategoryFormBody({ category, initial, tree }: BodyProps) {
         </FormSection>
         <FormSection title="Emplacement" footnote={fixedRoot ? FIXED_ROOT : undefined}>
           {fixedRoot ? (
-            <OptionRow label="Catégorie racine" disabled first onPress={() => undefined} />
+            <OptionRow label="Catégorie racine" selected disabled first onPress={() => undefined} />
           ) : (
             <>
               <OptionRow

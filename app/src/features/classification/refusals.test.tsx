@@ -64,7 +64,7 @@ describe('Without network a gesture is refused and nothing is queued', () => {
     await pressAlertButton('Supprimer');
     await settle(14_000);
     expect(app.writes.requests[0]?.aborted).toBe(false);
-    expect(lastAlert()?.title).toBe('Supprimer « Ménage » ?');
+    expect(lastAlert()?.title).toBe('Supprimer « Ménage » ?');
 
     await settle(1_000);
 

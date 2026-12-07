@@ -50,8 +50,8 @@ function menu(keys: (ActionKey | false)[], pending: boolean): MenuEntry[] {
 }
 
 /**
- * The gestures of a category row, in order (explore design D5): « Supprimer » when the copy sees
- * it empty (the server decides in the end); « Nouvelle sous-catégorie » on a real root only, not
+ * The gestures of a category row, in order (explore design D5): « Supprimer » when the copy sees
+ * it empty (the server decides in the end); « Nouvelle sous-catégorie » on a real root only, not
  * on a subcategory listed among the roots because its root is not in the copy.
  */
 export function categoryActions(

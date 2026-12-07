@@ -114,7 +114,7 @@ describe('searchTags', () => {
     ['spring boot', ['spring-boot']],
     ['spring-b', ['spring-boot']],
     ['nothing', []],
-  ])('« %s »', (query, expected) => {
+  ])('« %s »', (query, expected) => {
     expect(searchTags(tags, query).map((tag) => tag.name)).toEqual(expected);
   });
 });

@@ -118,5 +118,5 @@ export function findInTree(
 /** Said under the name when the server finds it taken where the category goes (RG-54, RG-74). */
 export function takenNameMessage(name: string, parentName: string | null): string {
   const where = parentName === null ? 'à la racine' : `sous ${parentName}`;
-  return `« ${name} » existe déjà ${where}. Pour réunir les deux, fusionne-les.`;
+  return `« ${name} » existe déjà ${where}. Pour réunir les deux, fusionne-les.`;
 }

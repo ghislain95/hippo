@@ -10,7 +10,7 @@ const FINAL_MERGE = "Une fusion ne s'annule pas.";
 export function deleteConfirmation(stored: string): Confirmation {
   const name = oneLine(stored);
   return {
-    title: `Supprimer « ${name} » ?`,
+    title: `Supprimer « ${name} » ?`,
     message: "Elle est vide. La suppression ne s'annule pas.",
     verb: 'Supprimer',
   };
@@ -27,15 +27,15 @@ export function categoryMergeConfirmation(
   const into = oneLine(target.name);
   const items =
     count === 0
-      ? `« ${name} » est vide et disparaît.`
+      ? `« ${name} » est vide et disparaît.`
       : count === 1
-        ? `Son élément y passe et « ${name} » disparaît.`
-        : `Ses ${count} éléments y passent et « ${name} » disparaît.`;
+        ? `Son élément y passe et « ${name} » disparaît.`
+        : `Ses ${count} éléments y passent et « ${name} » disparaît.`;
   const subcategories = withSubcategories
     ? ` Ses sous-catégories passent sous ${into} ; celles de même nom y sont réunies.`
     : '';
   return {
-    title: `Fusionner « ${name} » dans « ${into} » ?`,
+    title: `Fusionner « ${name} » dans « ${into} » ?`,
     message: `${items}${subcategories} ${FINAL_MERGE}`,
     verb: 'Fusionner',
   };
@@ -54,7 +54,7 @@ export function typeMergeConfirmation(
         ? "Son élément y passe. Sa fiche reste générique jusqu'à une réanalyse."
         : `Ses ${count} éléments y passent. Leurs fiches restent génériques jusqu'à une réanalyse.`;
   return {
-    title: `Fusionner le type « ${oneLine(source.name)} » dans « ${oneLine(target.name)} » ?`,
+    title: `Fusionner le type « ${oneLine(source.name)} » dans « ${oneLine(target.name)} » ?`,
     message: `${items} ${FINAL_MERGE}`,
     verb: 'Fusionner',
   };
@@ -70,10 +70,10 @@ export function tagMergeConfirmation(
     count === 0
       ? 'Aucun élément ne le porte.'
       : count === 1
-        ? `Son élément porte désormais « ${target.name} ».`
-        : `Ses ${count} éléments portent désormais « ${target.name} ».`;
+        ? `Son élément porte désormais « ${target.name} ».`
+        : `Ses ${count} éléments portent désormais « ${target.name} ».`;
   return {
-    title: `Fusionner le tag « ${source.name} » dans « ${target.name} » ?`,
+    title: `Fusionner le tag « ${source.name} » dans « ${target.name} » ?`,
     message: `${items} ${FINAL_MERGE}`,
     verb: 'Fusionner',
   };

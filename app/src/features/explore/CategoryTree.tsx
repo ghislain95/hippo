@@ -24,7 +24,7 @@ type Props = {
 
 /**
  * The category tree of the copy: roots by name, each followed by its subcategories by name, then
- * « Nouvelle catégorie » (explore design D2).
+ * « Nouvelle catégorie » (explore design D2).
  */
 export function CategoryTree({ categories, actionsOf, onOpen, onNew }: Props) {
   const theme = useTheme();

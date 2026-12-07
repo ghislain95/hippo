@@ -16,7 +16,7 @@ type Props = {
   actions: MenuAction[];
   /** The AI's reason, above the menu of a proposal. */
   menuTitle?: string;
-  /** « Proposée » or « Proposé ». */
+  /** « Proposée » or « Proposé ». */
   badge?: string;
   /** A subcategory, under its root. */
   nested?: boolean;

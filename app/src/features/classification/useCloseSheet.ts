@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef } from 'react';
 
 /**
  * Closes the sheet after its write, only while it is still the screen shown: closed meanwhile
- * (« Annuler », or swiped down while the write waited), going back would leave the tab instead.
+ * (« Annuler », or swiped down while the write waited), going back would leave the tab instead.
  */
 export function useCloseSheet(): () => void {
   const router = useRouter();

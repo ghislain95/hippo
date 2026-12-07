@@ -33,7 +33,7 @@ describe('An empty category is deleted after a confirmation', () => {
 
     await chooseAction(row('Ménage'), 'Supprimer');
     expect(lastAlert()).toEqual({
-      title: 'Supprimer « Ménage » ?',
+      title: 'Supprimer « Ménage » ?',
       message: "Elle est vide. La suppression ne s'annule pas.",
       buttons: [
         expect.objectContaining({ text: 'Annuler', style: 'cancel' }),

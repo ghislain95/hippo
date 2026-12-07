@@ -11,7 +11,7 @@ import { OptionRow } from './OptionRow';
 type Category = components['schemas']['Category'];
 
 type Props = {
-  /** The name typed, for « Placer « … » ». */
+  /** The name typed, for « Placer « … » ». */
   name: string;
   /** The roots it can go under (`placeChoices`). */
   roots: Category[];
@@ -37,7 +37,7 @@ export function PlacePicker({ name, roots, parentId, onChoose }: Props) {
         {FIXED_ROOT}
       </ThemedText>
       <View style={{ gap: theme.spacing.xs }}>
-        <FormSection title={shown === '' ? undefined : `Placer « ${shown} »`}>
+        <FormSection title={shown === '' ? undefined : `Placer « ${shown} »`}>
           <OptionRow
             label="Catégorie racine"
             selected={parentId === null}

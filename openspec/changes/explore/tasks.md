@@ -63,11 +63,11 @@ No contract, migration (server or copy), prompt or fiche schema change: the work
 
 ## 10. Device check
 
-- [ ] 10.1 `make build-ios-sim`, then the iPhone 18 Pro simulator with a local backend and fictitious categories, types and tags: items 1 to 9 of the design's QA checklist, light and dark, largest text size; record what the simulator shows of the menu title (design D4, unverified) in the design's Risks; light and dark screenshots for the grouped QA
+- [x] 10.1 `make build-ios-sim`, then the iPhone 18 Pro simulator with a local backend and fictitious categories, types and tags: items 1 to 9 of the design's QA checklist, light and dark, largest text size; record what the simulator shows of the menu title (design D4, unverified) in the design's Risks; light and dark screenshots for the grouped QA
 
 ## 11. Checks
 
-- [ ] 11.1 `make check` green
-- [ ] 11.2 `code-reviewer` on the uncommitted diff, plus `/web-design-guidelines` on the app UI files; findings fixed or answered
+- [x] 11.1 `make check` green
+- [x] 11.2 `code-reviewer` on the uncommitted diff, plus `/web-design-guidelines` on the app UI files; findings fixed or answered
 - [ ] 11.3 `/opsx:verify` passes
 - [ ] 11.4 /dod-check passes (make check green, definition of done in docs/dev/workflow.md)
