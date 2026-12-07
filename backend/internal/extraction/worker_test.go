@@ -1890,7 +1890,12 @@ func TestPDFExtractionWorker(t *testing.T) {
 		// The body stalls before any byte, before the 512 bytes that tell a PDF, and after them.
 		for _, sent := range []int{0, 100, 2000} {
 			h := newHarness(t)
-			h.timeout = 300 * time.Millisecond // the 15 s of production, shortened
+			// The 15 s of production, shortened. The deadline covers the TLS handshake and the
+			// headers before the body it is meant to cut, and the log must tell a PDF: 300 ms could
+			// run out before the headers on a loaded machine. The handler holds the body until the
+			// call ends, so each case lasts the deadline whatever it is: 2 s leave the headers a
+			// wide margin and spend no CPU.
+			h.timeout = 2 * time.Second
 			const link = "https://example.com/docs/lent.pdf"
 			h.web.handle(link, func(rw http.ResponseWriter, r *http.Request) {
 				rw.Header().Set("Content-Type", "application/pdf")
