@@ -167,4 +167,10 @@ No existing term changes meaning.
 
 ## Deviations from this design during the implementation
 
-None yet.
+No decision changed (D1 to D6 as written; the SQL of D5 is the file, its header comment added). The tests of D7 go slightly further, and three existing tests had to follow the new migration:
+
+- **Fixture** (`migrations_palette_test.go`): `version13Untouched` fills the `name_key` of the version-6 rows in Go (`naming.CategoryKey`), as `fillCategoryKeys` did on any database in service, and sets `sync_sequence` to 5000 and `purged_through` to 3 (non-zero, so that « unchanged » proves something). `version13` gives the second user a seeding date of its own (`2026-11-08T09:00:00.000Z`) and one more row, 908, a root « Dev » of the second user dated the **first** user's seeding: it must stay uncoloured, which proves the seeding date is read for the row's own user (D6). Ids 906 (the user's later « Plantes ») and 907 (the second user's starting « Cuisine ») are fixed.
+- **Byte-for-byte palette**: besides the « untouched tree » comparison with `CreateUser`, a subtest reads the embedded `00014_category_palette.sql` and compares its nine `(name, color)` pairs, in order, with the Go `startingTree` (test-only helpers `store.StartingPaletteForTest`, `store.MigrationSQLForTest` in `export_test.go`).
+- **Older binary**: « an older binary opens a version 14 base without applying anything », as each earlier migration has.
+- **Existing tests that assumed no migration after them moves the sequence**: `TestMigrationEditAndDelete` « adds a zero purge horizon and keeps the sequence » now migrates up to 00010 only (its sibling subtest already does), and `TestCategoryKeysBackfill` expects `9 + 24 + 24` (00014 advances the 24 starting categories of the version-6 seed, the backfill none). Same assertions otherwise.
+- **No-op edits**: `store` `TestUpdateCategory` « an edit that changes nothing writes nothing » and `httpapi` « An edit that changes nothing writes nothing » send « Cuisine »'s current colour (now its palette colour) instead of `null`, as the scenario says (« its current … colour »); the store variant also clears the colour of « Cloud », which has none, so that a cleared colour equal to none stays covered.

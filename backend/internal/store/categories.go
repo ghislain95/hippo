@@ -11,10 +11,12 @@ import (
 )
 
 // startingRoot is a root category of the starting tree, with the description given to the AI
-// (RG-52) and its sub-categories, which have none.
+// (RG-52), its colour of the category palette (#RRGGBB in upper case, RG-59) and its
+// sub-categories, which have neither: they inherit the root's colour.
 type startingRoot struct {
 	name          string
 	description   string
+	color         string
 	subCategories []string
 }
 
@@ -22,28 +24,33 @@ type startingRoot struct {
 // once (seedCategories). Two levels only (RG-51), as every writer of a category keeps them: this
 // static tree, the proposals (resolveProposedCategory), and the creations, edits and merges of
 // the user (CreateCategory, UpdateCategory, MergeCategory).
+//
+// Each root carries its colour of the category palette chosen by Ghislain on 7 December 2026
+// (change category-palette): the light colours of app/src/ui/categoryPalette.ts, in the same
+// order, the app holding their dark pairs. Migration 00014_category_palette.sql repeats the nine
+// name and colour pairs in SQL for the trees seeded before it; a test proves both agree.
 var startingTree = []startingRoot{
 	{
-		"Dev", "Développement logiciel : langages, frameworks, bases de données, conception, tests.",
+		"Dev", "Développement logiciel : langages, frameworks, bases de données, conception, tests.", "#3F71D3",
 		[]string{"Java & Spring", "Bases de données", "Front & mobile", "Architecture & pratiques"},
 	},
 	{
-		"IA", "Intelligence artificielle, en particulier appliquée au développement.",
+		"IA", "Intelligence artificielle, en particulier appliquée au développement.", "#895FC9",
 		[]string{"Outils & agents", "Modèles", "Usages au quotidien"},
 	},
 	{
-		"Infra & DevOps", "Infrastructure, déploiement, exploitation, réseau, NAS.",
+		"Infra & DevOps", "Infrastructure, déploiement, exploitation, réseau, NAS.", "#088187",
 		[]string{"Conteneurs & orchestration", "CI/CD", "Cloud", "Auto-hébergement"},
 	},
-	{"Actu tech", "Actualités et annonces du monde de la tech qui ne relèvent pas d'un domaine précis.", nil},
+	{"Actu tech", "Actualités et annonces du monde de la tech qui ne relèvent pas d'un domaine précis.", "#667789", nil},
 	{
-		"Maison & quotidien", "Entretien de la maison, astuces de la vie de tous les jours.",
+		"Maison & quotidien", "Entretien de la maison, astuces de la vie de tous les jours.", "#946F04",
 		[]string{"Ménage", "Bricolage", "Astuces pratiques"},
 	},
-	{"Cuisine", "Recettes, techniques et astuces de cuisine.", nil},
-	{"Plantes", "Entretien des plantes d'intérieur et d'extérieur.", nil},
-	{"Jeux vidéo", "Jeux, matériel, émulation.", nil},
-	{"Voyages & sorties", "Lieux à visiter, restaurants, sorties, voyages.", []string{"Lille"}},
+	{"Cuisine", "Recettes, techniques et astuces de cuisine.", "#BC5805", nil},
+	{"Plantes", "Entretien des plantes d'intérieur et d'extérieur.", "#32851B", nil},
+	{"Jeux vidéo", "Jeux, matériel, émulation.", "#AD52A7", nil},
+	{"Voyages & sorties", "Lieux à visiter, restaurants, sorties, voyages.", "#C64955", []string{"Lille"}},
 }
 
 // seedCategories inserts the starting tree for userID inside tx, depth-first so that ids read
@@ -53,12 +60,12 @@ var startingTree = []startingRoot{
 func seedCategories(ctx context.Context, tx *sql.Tx, userID string, now time.Time) error {
 	date := now.Format(TimeLayout)
 	for _, root := range startingTree {
-		rootID, err := insertStartingCategory(ctx, tx, userID, root.name, &root.description, nil, date)
+		rootID, err := insertStartingCategory(ctx, tx, userID, root.name, &root.description, &root.color, nil, date)
 		if err != nil {
 			return err
 		}
 		for _, name := range root.subCategories {
-			if _, err := insertStartingCategory(ctx, tx, userID, name, nil, &rootID, date); err != nil {
+			if _, err := insertStartingCategory(ctx, tx, userID, name, nil, nil, &rootID, date); err != nil {
 				return err
 			}
 		}
@@ -69,16 +76,18 @@ func seedCategories(ctx context.Context, tx *sql.Tx, userID string, now time.Tim
 	return nil
 }
 
-func insertStartingCategory(ctx context.Context, tx *sql.Tx, userID, name string, description *string, parentID *int64, date string) (int64, error) {
+// insertStartingCategory inserts one category of the starting tree: a root with its description
+// and its palette colour, a sub-category with neither (nil), which inherits its root's (RG-59).
+func insertStartingCategory(ctx context.Context, tx *sql.Tx, userID, name string, description, color *string, parentID *int64, date string) (int64, error) {
 	seq, err := nextChangeSeq(ctx, tx)
 	if err != nil {
 		return 0, err
 	}
 	var id int64
 	if err := tx.QueryRowContext(ctx,
-		`INSERT INTO categories (user_id, name, name_key, description, parent_id, status, created_at, updated_at, change_seq)
-		 VALUES (?, ?, ?, ?, ?, 'active', ?, ?, ?) RETURNING id`,
-		userID, name, naming.CategoryKey(name), description, parentID, date, date, seq).Scan(&id); err != nil {
+		`INSERT INTO categories (user_id, name, name_key, description, color, parent_id, status, created_at, updated_at, change_seq)
+		 VALUES (?, ?, ?, ?, ?, ?, 'active', ?, ?, ?) RETURNING id`,
+		userID, name, naming.CategoryKey(name), description, color, parentID, date, date, seq).Scan(&id); err != nil {
 		return 0, fmt.Errorf("seed category: %w", err)
 	}
 	return id, nil

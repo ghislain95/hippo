@@ -501,7 +501,7 @@ func TestSyncChanges(t *testing.T) {
 			sub := f.category(t, f.userID, "Terne aussi", &root)
 			p := f.syncOK(t, testToken, "limit=100")
 			for _, id := range []int64{root, sub} {
-				assertMembers(t, row(t, p.Categories, idKey(id)), map[string]any{"color": nil, "display_color": store.DefaultCategoryColor})
+				assertMembers(t, row(t, p.Categories, idKey(id)), map[string]any{"color": nil, "display_color": devBlue})
 			}
 		})
 	})

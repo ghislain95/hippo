@@ -25,7 +25,10 @@ func version9(t *testing.T) (store.Version6ForTest, string) {
 func TestMigrationEditAndDelete(t *testing.T) {
 	t.Run("adds a zero purge horizon and keeps the sequence", func(t *testing.T) {
 		_, path := version9(t)
-		db := store.MigrateOnlyForTest(t, path)
+		// Up to 00010 only: 00014 advances the sequence for the categories whose displayed colour
+		// it changes (category-palette).
+		storetest.CreateAtVersion(t, path, 10)
+		db := rawDB(t, path)
 		var value, purged int64
 		if err := db.QueryRowContext(t.Context(), `SELECT value, purged_through FROM sync_sequence WHERE id = 1`).Scan(&value, &purged); err != nil {
 			t.Fatalf("read sync_sequence: %v", err)

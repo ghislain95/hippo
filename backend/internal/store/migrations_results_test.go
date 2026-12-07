@@ -179,8 +179,10 @@ func TestCategoryKeysBackfill(t *testing.T) {
 		if err := st.Close(); err != nil {
 			t.Fatalf("Close: %v", err)
 		}
-		if sequence != 9+24 {
-			t.Errorf("sequence after the backfill = %d, want %d: the backfill advances no change_seq", sequence, 9+24)
+		// The seed's 9 + 24 values, then one per starting category by 00014, all 24 displaying the
+		// default colour before it (category-palette); the backfill adds none.
+		if sequence != 9+24+24 {
+			t.Errorf("sequence after the backfill = %d, want %d: the backfill advances no change_seq", sequence, 9+24+24)
 		}
 
 		again, err := store.Open(ctx, path)
