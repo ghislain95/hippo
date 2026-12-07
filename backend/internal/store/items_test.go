@@ -26,8 +26,11 @@ type testClock struct {
 }
 
 func newClock() *testClock {
-	return &testClock{now: time.Date(2026, 10, 27, 10, 0, 0, 0, time.UTC)}
+	return &testClock{now: clockStart}
 }
+
+// clockStart is the time of a new testClock.
+var clockStart = time.Date(2026, 10, 27, 10, 0, 0, 0, time.UTC)
 
 func (c *testClock) Now() time.Time {
 	c.mu.Lock()
@@ -55,6 +58,46 @@ func newUser(t *testing.T, st *store.Store, name string) string {
 		t.Fatalf("CreateUser: %v", err)
 	}
 	return id
+}
+
+// ownerAndOther is a new database where newUser created "owner" then "other" at clockStart, and
+// their ids.
+type ownerAndOther struct {
+	image        storetest.Image
+	owner, other string
+}
+
+// ownerAndOtherDatabase builds, once per test binary, the database the test environments start
+// from: creating the two users and their starting categories for each of them cost about a
+// tenth of the package's time under -race (docs/dev/testing.md).
+var ownerAndOtherDatabase = sync.OnceValues(func() (ownerAndOther, error) {
+	var users ownerAndOther
+	image, err := storetest.NewImage(func() time.Time { return clockStart }, func(ctx context.Context, st *store.Store) error {
+		var err error
+		if users.owner, err = st.CreateUser(ctx, "owner", "hash-owner"); err != nil {
+			return err
+		}
+		users.other, err = st.CreateUser(ctx, "other", "hash-other")
+		return err
+	})
+	users.image = image
+	return users, err
+})
+
+// openWithOwnerAndOther returns a store reading the time from clock, which must not have moved
+// since newClock, on a new database of its own where newUser created "owner" then "other": a
+// copy of ownerAndOtherDatabase, with an epoch of its own.
+func openWithOwnerAndOther(t *testing.T, clock *testClock) (st *store.Store, path, owner, other string) {
+	t.Helper()
+	if now := clock.Now(); !now.Equal(clockStart) {
+		t.Fatalf("clock at %v, want %v: the users were created then", now, clockStart)
+	}
+	users, err := ownerAndOtherDatabase()
+	if err != nil {
+		t.Fatalf("database of the owner and the other user: %v", err)
+	}
+	st, path = storetest.OpenImage(t, users.image, clock.Now)
+	return st, path, users.owner, users.other
 }
 
 // link is a link capture whose normalised URL is its URL: normalisation belongs to capture.

@@ -25,8 +25,8 @@ type listEnv struct {
 func newListEnv(t *testing.T) *listEnv {
 	t.Helper()
 	clock := newClock()
-	st, path := storetest.OpenWithClock(t, clock.Now)
-	return &listEnv{st: st, path: path, clock: clock, owner: newUser(t, st, "owner"), other: newUser(t, st, "other")}
+	st, path, owner, other := openWithOwnerAndOther(t, clock)
+	return &listEnv{st: st, path: path, clock: clock, owner: owner, other: other}
 }
 
 // item captures a link of userID a minute after the previous one and gives it title, unless
@@ -371,14 +371,13 @@ func TestListItemsLoading(t *testing.T) {
 
 	t.Run("a page of 100 items answers each item with exactly its own tags and assets", func(t *testing.T) {
 		e := newListEnv(t)
-		ids := make([]string, 0, 100)
+		ids, names := make([]string, 0, 100), make([]string, 0, 100)
 		for i := range 100 {
 			e.clock.Advance(time.Second)
 			item, _ := capture(t, e.st, e.owner, image(t, e.st, e.owner, nil), nil)
-			tag := storetest.AddTag(t, e.path, e.owner, fmt.Sprintf("tag-%03d", i))
-			storetest.AttachTag(t, e.path, e.owner, item.ID, tag)
-			ids = append(ids, item.ID)
+			ids, names = append(ids, item.ID), append(names, fmt.Sprintf("tag-%03d", i))
 		}
+		storetest.AddTagPerItem(t, e.path, e.owner, names, ids)
 		gone := storetest.AddTag(t, e.path, e.owner, "gone")
 		storetest.AttachTag(t, e.path, e.owner, ids[0], gone)
 		storetest.DeleteTag(t, e.path, e.owner, gone)

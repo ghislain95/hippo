@@ -24,10 +24,8 @@ type resultsEnv struct {
 func newResultsEnv(t *testing.T) *resultsEnv {
 	t.Helper()
 	clock := newClock()
-	st, path := storetest.OpenWithClock(t, clock.Now)
-	e := &resultsEnv{st: st, path: path, clock: clock}
-	e.users[0], e.users[1] = newUser(t, st, "owner"), newUser(t, st, "other")
-	return e
+	st, path, owner, other := openWithOwnerAndOther(t, clock)
+	return &resultsEnv{st: st, path: path, clock: clock, users: [2]string{owner, other}}
 }
 
 // submitted captures n extracted links of userID and submits them with a new batch accepted by
