@@ -353,6 +353,8 @@ RG-91 · ADR-0007
 
 ### E4-11 — Statistiques · S
 
+✅ Terminé le 7 décembre 2026 par le change `stats` ([archive](../openspec/changes/archive/2026-12-07-stats/proposal.md)), contrat 0.7.1. Les éléments privés comptent par statut ; la file est celle que lirait le batch de la nuit, sans son plafond ; le coût du mois et l'alerte de budget lisent la même somme et les mêmes bornes que les gardes (RG-81).
+
 RG-82
 - `GET /api/stats` renvoie le nombre d'éléments par statut, la taille de la file, les échecs et le coût du mois.
 

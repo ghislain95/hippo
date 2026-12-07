@@ -20,6 +20,6 @@
 
 ## 4. Checks and docs
 
-- [ ] 4.1 `make check` green
+- [x] 4.1 `make check` green
 - [x] 4.2 `code-reviewer` on the diff, then `/opsx:verify`
 - [x] 4.3 Docs: `docs/spec-v1.md` (route), `docs/dev/conventions-backend.md` (package `stats`, depguard), `docs/dev/testing.md` (isolation row), backlog E4-11
