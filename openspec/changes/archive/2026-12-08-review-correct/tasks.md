@@ -12,4 +12,4 @@
 - [x] 2.2 `code-reviewer` pass on the uncommitted diff, plus `/web-design-guidelines` on the review files; findings fixed
 - [x] 2.3 Simulator check on the iPhone 18 Pro: long press on a card of the review, menu, « Corriger… », sheet, card after « OK »
 - [x] 2.4 `/opsx:verify` passes
-- [ ] 2.5 /dod-check passes (make check green, definition of done in docs/dev/workflow.md)
+- [x] 2.5 /dod-check passes (make check green, definition of done in docs/dev/workflow.md)
