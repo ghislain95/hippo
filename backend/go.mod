@@ -6,8 +6,8 @@ tool github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen
 
 require (
 	codeberg.org/readeck/go-readability/v2 v2.1.3
-	github.com/anthropics/anthropic-sdk-go/v2 v2.15.0
-	github.com/gen2brain/h265 v0.3.0
+	github.com/anthropics/anthropic-sdk-go/v2 v2.18.0
+	github.com/gen2brain/h265 v0.3.2
 	github.com/ledongthuc/pdf v0.0.0-20261020125853-5e46805f718e
 	github.com/oapi-codegen/nullable v1.2.0
 	github.com/oapi-codegen/runtime v1.9.1
@@ -17,7 +17,7 @@ require (
 	golang.org/x/image v0.48.0
 	golang.org/x/net v0.63.0
 	golang.org/x/text v0.44.0
-	modernc.org/sqlite v1.63.0
+	modernc.org/sqlite v1.64.0
 )
 
 require (
