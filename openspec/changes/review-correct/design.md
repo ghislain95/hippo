@@ -50,3 +50,8 @@ Route tests in jest on the real routes (`renderApp`), real SQLite copy and queue
 ## Migration Plan
 
 None: app only, no data change. Rollback is reverting the commit.
+
+## Implementation notes
+
+- Simulator check (iPhone 18 Pro, iOS 27, local test backend with three fictitious items marked analysed, 2026-12-08): the cards keep their R2 layout; a long press opens the native menu « Ouvrir » / « Corriger… » with their icons (mockup S2); « Corriger… » opens the sheet « Corriger » above the review; changing the type to Article technique and « OK » shows it on the card at once, the server stored the `PATCH` (`user_edited` `content_type`) and the review was read once; « Ouvrir » opens the item with « ‹ Revue de la nuit » as back. Not checked on the simulator: the offline correction and VoiceOver; covered by jest, left to the grouped QA.
+- Review: the jest mock of `ui/ContextMenu` (`testing/renderApp.tsx`) now records the titles of each menu by its child's `testID` (`menuTitlesOf`) and the styles per child (`menuChildStylesOf`), so the native menu's actions are asserted, not only the VoiceOver ones.

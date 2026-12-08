@@ -112,6 +112,10 @@ export function reviewRowLabel(entry: ReviewEntry): string {
     .join(', ');
 }
 
+/** The gestures of an item of the review, by its context menu and VoiceOver (review-correct D2). */
+export const OPEN_ITEM = 'Ouvrir';
+export const CORRECT_ITEM = 'Corriger…';
+
 /** Below the items, above « Terminer la revue » (mockup R2). */
 export const DONE_HELP = 'Tout est juste par défaut : corrige seulement ce qui est faux.';
 

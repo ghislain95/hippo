@@ -37,10 +37,13 @@ const mockApp: {
   client: ApiClient | null;
   /** The props of each child the context menu was given, in order of drawing. */
   menuChildren: Record<string, unknown>[];
+  /** The titles of the actions of each context menu drawn, by the `testID` of its child. */
+  menuTitles: { testID: unknown; titles: string[] }[];
 } = {
   engine: null,
   client: null,
   menuChildren: [],
+  menuTitles: [],
 };
 
 jest.mock('@/features/offline/appEngine', () => ({ createAppEngine: () => mockApp.engine }));
@@ -59,8 +62,18 @@ jest.mock('@/api/client', () =>
 // row alone is drawn, and its gestures are reached through its accessibility actions. The props of
 // the row are kept: the menu's link needs them in a given form (`menuChildStyles`).
 jest.mock('@/ui/ContextMenu', () => ({
-  ContextMenu: ({ children }: { children: ReactElement<Record<string, unknown>> }) => {
+  ContextMenu: ({
+    actions,
+    children,
+  }: {
+    actions: { title: string }[];
+    children: ReactElement<Record<string, unknown>>;
+  }) => {
     mockApp.menuChildren.push(children.props);
+    mockApp.menuTitles.push({
+      testID: children.props.testID,
+      titles: actions.map((action) => action.title),
+    });
     return children;
   },
 }));
@@ -280,6 +293,7 @@ export async function renderApp({
   });
   mockApp.engine = engine;
   mockApp.menuChildren = [];
+  mockApp.menuTitles = [];
   mockApp.client = client;
 
   const themeStore = keepThemeChoice
@@ -636,6 +650,25 @@ export async function answerPrompt(value: string, text: string): Promise<void> {
  */
 export function menuChildStyles(): unknown[] {
   return mockApp.menuChildren.map((props) => props.style);
+}
+
+/**
+ * The `style` given to each child of the context menu whose `testID` is `testID`, since the app
+ * started: one per drawing of that child.
+ */
+export function menuChildStylesOf(testID: string): unknown[] {
+  return mockApp.menuChildren
+    .filter((props) => props.testID === testID)
+    .map((props) => props.style);
+}
+
+/**
+ * The titles of the native menu drawn last around the child whose `testID` is `testID`, in order;
+ * null when none was drawn. Jest draws no native menu: this is what it was given.
+ */
+export function menuTitlesOf(testID: string): string[] | null {
+  const drawn = mockApp.menuTitles.filter((menu) => menu.testID === testID);
+  return drawn.at(-1)?.titles ?? null;
 }
 
 /** The fiche's « ⋯ » menu, drawn as plain buttons in jest. */
