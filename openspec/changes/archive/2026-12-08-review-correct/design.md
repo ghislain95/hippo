@@ -6,7 +6,7 @@ See proposal.md, « Why ». What exists on `main`:
 
 - `features/review/ReviewItemRow.tsx` draws an item of the review as one `Pressable` (`accessibilityRole="button"`, a style function of `pressed`) whose touch does `router.navigate('/item/[id]')` in the Aujourd'hui tab (review design D6). No context menu.
 - `features/classification/index.ts` exports `correctionHref(itemId)` → `/correct/<id>`, the root formSheet `app/correct/[id].tsx` that renders `CorrectSheet`. The sheet reads the item through the copy, writes each changed field through `useItemWrites` and the queue (RG-102), and closes itself (`useCloseSheet`).
-- `ui/ContextMenu` is the only user of `Link.Menu`; its child must be one `Pressable` with a flattened style and `role`, not `accessibilityRole` ([conventions, « Écritures de gestion »](../../../docs/dev/conventions-app.md#écritures-de-gestion); explore design D4). `ui/menuAccessibility` turns the same actions into VoiceOver actions. Explorer's `ExploreRow` is the reference use.
+- `ui/ContextMenu` is the only user of `Link.Menu`; its child must be one `Pressable` with a flattened style and `role`, not `accessibilityRole` ([conventions, « Écritures de gestion »](../../../../docs/dev/conventions-app.md#écritures-de-gestion); explore design D4). `ui/menuAccessibility` turns the same actions into VoiceOver actions. Explorer's `ExploreRow` is the reference use.
 - The review reads `GET /api/review` once per opening (`useReview`, no refetch on focus or reconnect); the cards come from the copy (`useReviewEntries`, `reviewEntries`), whose `items.summary` carries the overlay of the pending writes (`features/offline/overlay.ts`), so a correction shows on the card as soon as the queue has it.
 
 Folders touched: `app/src/features/review/` only. No Go package, no `api/openapi.yaml` operation or schema, no migration of the copy or of the queue, no prompt or fiche schema change. `user_id` filtering, the private-item guarantee and the budget check are not on any path touched: the correction is the existing `PATCH /api/items/{id}` of the queue, a manual write never sent to the AI.
@@ -39,7 +39,7 @@ An item answered by the review but not yet in the copy (the sync requested at op
 
 ## Tests
 
-Route tests in jest on the real routes (`renderApp`), real SQLite copy and queue, fake servers ([testing.md](../../../docs/dev/testing.md)). The native menu is replaced by its child in jest (`testing/renderApp.tsx`), so the gestures are reached through the card's accessibility actions; `menuChildStyles()` guards the flattened style. One test per scenario of the delta, in `features/review/correct.test.tsx`.
+Route tests in jest on the real routes (`renderApp`), real SQLite copy and queue, fake servers ([testing.md](../../../../docs/dev/testing.md)). The native menu is replaced by its child in jest (`testing/renderApp.tsx`), so the gestures are reached through the card's accessibility actions; `menuChildStyles()` guards the flattened style. One test per scenario of the delta, in `features/review/correct.test.tsx`.
 
 ## Risks / Trade-offs
 
