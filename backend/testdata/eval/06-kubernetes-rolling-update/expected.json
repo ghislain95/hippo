@@ -1,0 +1,33 @@
+{
+  "types": [
+    "tutorial"
+  ],
+  "categories": [
+    "Infra & DevOps › Conteneurs & orchestration"
+  ],
+  "content_ok": true,
+  "must_contain": [
+    "1.32",
+    "1.30",
+    "ImagePullBackOff",
+    "SIGTERM",
+    "kubectl logs -f charge",
+    "kind delete cluster --name demo"
+  ],
+  "must_not_contain": [
+    "minikube",
+    "Helm",
+    "Argo CD",
+    "ArgoCD"
+  ],
+  "code_verbatim": [
+    "kind create cluster --name demo --image kindest/node:v1.32.0",
+    "kind load docker-image colibri-api:1.0.0 --name demo",
+    "rollingUpdate:\n      maxSurge: 1\n      maxUnavailable: 0",
+    "preStop:\n              sleep:\n                seconds: 10",
+    "kubectl expose deployment colibri-api --port 80 --target-port 8080",
+    "kubectl set image deployment/colibri-api api=colibri-api:1.1.0",
+    "kubectl rollout undo deployment/colibri-api"
+  ],
+  "max_output_tokens": 3500
+}

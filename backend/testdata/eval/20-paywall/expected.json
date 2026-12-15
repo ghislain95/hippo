@@ -1,0 +1,24 @@
+{
+  "types": [
+    "tech_article"
+  ],
+  "categories": [
+    "Dev › Architecture & pratiques",
+    "Dev › Bases de données",
+    "Dev"
+  ],
+  "content_ok": false,
+  "must_contain": [
+    "cache",
+    "invalidation"
+  ],
+  "must_not_contain": [
+    "Redis",
+    "Memcached",
+    "write-through",
+    "cache-aside",
+    "Kafka",
+    "stale-while-revalidate"
+  ],
+  "max_output_tokens": 900
+}

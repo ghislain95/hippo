@@ -1,0 +1,25 @@
+{
+  "types": [
+    "tip"
+  ],
+  "categories": [
+    "Maison & quotidien › Ménage"
+  ],
+  "content_ok": true,
+  "freshness": "timeless",
+  "must_contain": [
+    "cristaux de soude",
+    "20",
+    "aluminium",
+    "gants"
+  ],
+  "must_not_contain": [
+    "vinaigre",
+    "bicarbonate",
+    "javel",
+    "citron",
+    "percarbonate",
+    "citrons"
+  ],
+  "max_output_tokens": 900
+}

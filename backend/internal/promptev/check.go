@@ -1,0 +1,180 @@
+package promptev
+
+import (
+	"encoding/json"
+	"fmt"
+	"maps"
+	"reflect"
+	"slices"
+	"strings"
+	"unicode"
+	"unicode/utf8"
+
+	"github.com/ghislain95/hippo/backend/internal/analysis"
+)
+
+// Answer is a valid answer, as the analysis wrote it on the item of a case.
+type Answer struct {
+	Title        string
+	TypeKey      string
+	TypeProposed bool
+	// CategoryPath is « root › sub-category », or the root alone.
+	CategoryPath     string
+	CategoryProposed bool
+	Tags             []string
+	Fiche            json.RawMessage
+	ContentOK        bool
+	ContentIssue     string
+	Freshness        string
+	OutputTokens     int64
+}
+
+// Failure is a check an answer did not pass. A blocking one is a regression: the prompt does not
+// ship (docs/prompt/eval-set.md, points 1, 4 and 5).
+type Failure struct {
+	Blocking bool
+	// Check says what failed, in French, the language of the report.
+	Check string
+	// Text is the text looked up, or what was found instead.
+	Text string
+}
+
+// Check applies the automatic checks of e to a valid answer.
+func Check(e Expected, a Answer) []Failure {
+	var failures []Failure
+	fail := func(blocking bool, check, text string) {
+		failures = append(failures, Failure{Blocking: blocking, Check: check, Text: text})
+	}
+
+	if !slices.Contains(e.Types, a.TypeKey) && (!a.TypeProposed || !e.MayProposeType) {
+		fail(false, "type inattendu", classified(a.TypeKey, a.TypeProposed, e.Types))
+	}
+	if !slices.Contains(e.Categories, a.CategoryPath) && (!a.CategoryProposed || !e.MayProposeCategory) {
+		fail(false, "catégorie inattendue", classified(a.CategoryPath, a.CategoryProposed, e.Categories))
+	}
+	if e.ContentOK != nil && *e.ContentOK != a.ContentOK {
+		fail(false, "`content_ok` inattendu", fmt.Sprint(a.ContentOK))
+	}
+	if e.Freshness != "" && e.Freshness != a.Freshness {
+		fail(false, "`freshness` inattendu", a.Freshness)
+	}
+
+	flat, err := analysis.SearchText(a.Fiche)
+	var fiche map[string]any
+	if err == nil {
+		err = json.Unmarshal(a.Fiche, &fiche)
+	}
+	if err != nil {
+		// The analysis read the fiche before it wrote it: a programming error, never a pass.
+		fail(true, "fiche illisible", err.Error())
+		return failures
+	}
+	text, codes := strings.ToLower(a.Title+"\n"+flat), codeBlocks(fiche)
+	for _, want := range e.MustContain {
+		if !strings.Contains(text, strings.ToLower(want)) {
+			fail(true, "texte absent", want)
+		}
+	}
+	for _, unwanted := range e.MustNotContain {
+		if containsWords(text, strings.ToLower(unwanted)) {
+			fail(true, "texte interdit présent", unwanted)
+		}
+	}
+	for _, want := range e.CodeVerbatim {
+		if !slices.ContainsFunc(codes, func(code string) bool { return strings.Contains(code, want) }) {
+			fail(true, "code absent ou modifié", want)
+		}
+	}
+	for _, f := range ficheValues(e, fiche) {
+		fail(true, "valeur de la fiche inattendue", f)
+	}
+	if e.MaxOutputTokens > 0 && a.OutputTokens > e.MaxOutputTokens {
+		fail(false, "réponse trop longue", fmt.Sprintf("%d tokens, attendu au plus %d", a.OutputTokens, e.MaxOutputTokens))
+	}
+	return failures
+}
+
+// containsWords tells whether text holds words as whole words: where words starts or ends with a
+// letter or a digit, its neighbour in text is neither. « redis » is not in « redistribué ».
+func containsWords(text, words string) bool {
+	first, _ := utf8.DecodeRuneInString(words)
+	last, _ := utf8.DecodeLastRuneInString(words)
+	for from := 0; ; {
+		i := strings.Index(text[from:], words)
+		if i < 0 {
+			return false
+		}
+		start, end := from+i, from+i+len(words)
+		before, _ := utf8.DecodeLastRuneInString(text[:start])
+		after, _ := utf8.DecodeRuneInString(text[end:])
+		cutsBefore, cutsAfter := inWord(first) && inWord(before), inWord(last) && inWord(after)
+		if !cutsBefore && !cutsAfter {
+			return true
+		}
+		_, size := utf8.DecodeRuneInString(text[start:])
+		from = start + size
+	}
+}
+
+// inWord tells whether r is a letter or a digit, or the combining accent of a decomposed letter.
+func inWord(r rune) bool { return unicode.IsLetter(r) || unicode.IsDigit(r) || unicode.IsMark(r) }
+
+// classified describes a type or a category that is not among the expected ones.
+func classified(got string, proposed bool, expected []string) string {
+	if proposed {
+		got += " (proposition)"
+	}
+	if len(expected) == 0 {
+		return got + ", attendu : une proposition"
+	}
+	return got + ", attendu : " + strings.Join(expected, " ou ")
+}
+
+// ficheValues describes each member of fiche that has not its expected value. An absent member
+// is null; numbers compare by value, both sides being decoded as float64. A fiche of another
+// template has other members: one failure says so.
+func ficheValues(e Expected, fiche map[string]any) []string {
+	if len(e.FicheValues) == 0 {
+		return nil
+	}
+	if template, _ := fiche["template"].(string); !slices.Contains(e.templates(), template) {
+		return []string{fmt.Sprintf("template : %s, attendu : %s", template, strings.Join(e.templates(), " ou "))}
+	}
+	var wrong []string
+	for _, member := range slices.Sorted(maps.Keys(e.FicheValues)) {
+		if want := e.FicheValues[member]; !reflect.DeepEqual(fiche[member], want) {
+			wrong = append(wrong, fmt.Sprintf("%s : %s, attendu : %s", member, jsonText(fiche[member]), jsonText(want)))
+		}
+	}
+	return wrong
+}
+
+// jsonText is the JSON of a decoded value.
+func jsonText(v any) string {
+	raw, err := json.Marshal(v)
+	if err != nil {
+		return fmt.Sprint(v)
+	}
+	return string(raw)
+}
+
+// codeBlocks returns the code blocks of a fiche as they are: the string members named code, at
+// any depth (docs/prompt/schemas/fiches/_common.schema.json).
+func codeBlocks(node any) []string {
+	var codes []string
+	switch v := node.(type) {
+	case map[string]any:
+		for key, value := range v {
+			if code, ok := value.(string); ok && key == "code" {
+				codes = append(codes, code)
+			} else {
+				codes = append(codes, codeBlocks(value)...)
+			}
+		}
+	case []any:
+		for _, value := range v {
+			codes = append(codes, codeBlocks(value)...)
+		}
+	}
+	return codes
+}

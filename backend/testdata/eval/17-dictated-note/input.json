@@ -1,0 +1,4 @@
+{
+  "kind": "note",
+  "user_note": "alors idée pour les migrations de base de données il faudrait les testé avant chaque déploiement. on démarre un contenaire docker avec post gré dedans on charge une copie anonymisé avec 30 % des données et on joue les migrations est on mesure le temps. si sa dépasse 2 minutes on bloque le déploiement et on prévient l'équipe\n\nle but c'est de plus avoir de table verrouillé en pleine journée\n\na creuser comment on anonymise sans que sa prenne des heures. et aussi regardé la méthode expand and contract pour les grosses tables je crois qu'on peut tout faire en deux déploiements mais je suis pas sur"
+}

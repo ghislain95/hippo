@@ -35,7 +35,7 @@ Fait en séance sur le Mac, en reprenant les pratiques de geomni et wifisense. L
 | E0-04 | Initialiser OpenSpec | M | ✅ setup |
 | E0-05 | Écrire le contrat complet `api/openapi.yaml` des routes de la [spec](spec-v1.md#api-rest) : **premier change OpenSpec**, cadré avec Ghislain. Le squelette du contrat (sécurité Bearer, problem+json, pagination par curseur, `/healthz`) et la génération du serveur Go et du client TypeScript, avec la vérification « code généré à jour », sont en place depuis le setup | M | ✅ `api-contract-v1` (25 octobre 2026) |
 | E0-06 | CI GitHub Actions : lint, tests back et front, vérification du code généré, build de l'image Docker (filtres par chemin) | M | ✅ setup |
-| E0-07 | Commandes d'agent `/eval-prompt` et `/new-content-type` | S | ✅ setup (`/eval-prompt` attend le harnais d'E3-09) |
+| E0-07 | Commandes d'agent `/eval-prompt` et `/new-content-type` | S | ✅ setup (harnais de `/eval-prompt` : E3-09, change `prompt-eval`) |
 
 **Critères d'acceptation communs**
 - Un agent qui ouvre le repo trouve, depuis `CLAUDE.md`, le glossaire, le document métier, les ADR et la backlog.
@@ -250,9 +250,13 @@ La garde du batch de la nuit est faite par E3-01 (change `submit-nightly-batch`)
 ### E3-09 — Jeu de test du prompt · M
 
 [`prompt/eval-set.md`](prompt/eval-set.md)
-- Ghislain fournit les contenus ; les cas sont figés dans `backend/testdata/eval/`.
-- `/eval-prompt` exécute les contrôles automatiques et produit le rapport.
-- Avant la mise en service : aucun échec bloquant.
+
+En partie fait le 15 décembre 2026 par le change `prompt-eval` ([archive](../openspec/changes/archive/2026-12-15-prompt-eval/proposal.md)) : le harnais et douze cas fictifs. Les vrais contenus restent à venir.
+
+- ✅ `make eval-prompt`, lancé par `/eval-prompt`, exécute les contrôles automatiques et produit le rapport. Il compare plusieurs modèles (`MODELS`) et plafonne la dépense d'un passage (`MAX_USD`).
+- ✅ Douze cas fictifs sont figés dans `backend/testdata/eval/`.
+- À faire : Ghislain choisit de vrais contenus. Ils restent hors du dépôt, dans le dossier donné par `EVAL_DIR`, car le dépôt est public (ADR-0027).
+- À faire : premier passage payant, avec l'accord de Ghislain. Avant tout changement de prompt, de schéma ou de modèle : aucun échec bloquant.
 
 ### E3-10 — Réanalyse de mise au format · M
 

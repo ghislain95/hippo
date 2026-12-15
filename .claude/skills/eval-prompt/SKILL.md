@@ -10,33 +10,52 @@ Le jeu de test est le test le plus important du projet (`docs/prompt/eval-set.md
 
 ## 0. Préconditions (s'arrêter si l'une manque, en le disant)
 
-- Le harnais existe : `backend/cmd/evalprompt/` et des cas dans `backend/testdata/eval/<nn-nom>/` (story E3-09). Tant qu'il n'existe pas, répondre « Le harnais du jeu de test n'existe pas encore (E3-09) » et s'arrêter.
-- `ANTHROPIC_API_KEY` est disponible dans l'environnement du harnais **sans que l'agent lise `.env`** : le harnais se lance par `make eval-prompt`, qui charge `infra/.env` lui-même.
+- `ANTHROPIC_API_KEY` est disponible dans l'environnement du harnais **sans que l'agent lise `.env`** : `make eval-prompt` charge `infra/.env` lui-même. Sans clé, la commande s'arrête et le dit ; l'estimation (`DRY_RUN=1`) marche quand même.
 - La version du prompt (`docs/prompt/system-prompt.md`) et des schémas modifiés est incrémentée, et `make check-schemas` passe.
 
-## 1. Demander l'accord (obligatoire, à chaque passage)
+## 1. Estimer, puis demander l'accord (obligatoire, à chaque passage)
 
-Les appels sont directs, au plein tarif. Avant de lancer, écrire à Ghislain :
-- les cas qui vont tourner (tous, ou `$ARGUMENTS`) ;
-- l'estimation du coût : somme, par cas, des tokens d'entrée (contenu figé + partie fixe + référentiel) et du plafond de sortie (`max_output_tokens` de `expected.yaml`, sinon 4 000), aux tarifs de `docs/spec-v1.md` (« Coûts et garde-fous ») ; ordre de grandeur attendu : quelques dizaines de centimes ;
+```bash
+make eval-prompt DRY_RUN=1 CASES="<ids ou vide>" MODELS="<modèles ou vide>"
+```
+
+Rien n'est envoyé. Les appels réels sont directs, au plein tarif. Avant de les lancer, écrire à Ghislain :
+- les cas qui vont tourner (tous, ou `$ARGUMENTS`) et les modèles ;
+- le coût probable et le coût maximal affichés, et le plafond `MAX_USD` proposé ;
 - la raison du passage (changement testé).
 Attendre un « oui » explicite. Sans accord : s'arrêter.
 
 ## 2. Lancer
 
 ```bash
-make eval-prompt CASES="<ids ou vide>"
+make eval-prompt CASES="<ids ou vide>" MODELS="<modèles ou vide>" MAX_USD=<plafond accordé>
 ```
-Le harnais exécute chaque cas en appel direct (pas en batch), applique les contrôles automatiques et écrit le rapport `backend/testdata/eval/reports/<AAAA-MM-JJ>-prompt-v<n>.md`.
+
+| Variable | Rôle | Par défaut |
+| --- | --- | --- |
+| `CASES` | Cas à jouer, par numéro ou par nom, séparés par des espaces | Tous |
+| `MODELS` | Modèles à comparer ; chaque cas est joué sur chacun | Le modèle de production |
+| `EVAL_DIR` | Second dossier de cas, hors de tout dépôt git : les vrais contenus | Aucun |
+| `MAX_USD` | Plafond de dépense du passage, en dollars | 0.50 |
+| `PRICES` | Prix d'un modèle que la commande ne connaît pas : `modèle=entrée/sortie`, en dollars par million de tokens | — |
+| `DRY_RUN` | `1` : estimer sans rien envoyer | — |
+
+Chaque cas est un appel direct (pas un batch). Un appel qui pourrait dépasser le plafond n'est pas envoyé : le passage s'arrête et le rapport nomme les cas non joués. Une clé refusée ou un modèle inconnu arrête aussi le passage.
+
+La commande échoue si le passage s'arrête, si un contrôle bloquant échoue, ou si un cas reste **sans réponse**. Seul un passage qui a jugé chaque cas sans échec bloquant vaut feu vert.
+
+Le rapport est `reports/<AAAA-MM-JJ>-prompt-v<n>.md` dans le dossier des cas : un pour `backend/testdata/eval/`, un pour `EVAL_DIR`. Un rapport n'est jamais écrasé. Celui d'`EVAL_DIR` ne se copie jamais dans le dépôt.
 
 ## 3. Lire le rapport
 
-- **Bloquant** : un échec sur les points 1 (schéma), 4 (`must_contain` / `must_not_contain`) ou 5 (`code_verbatim`) de la notation. Le changement ne part pas.
+- **Bloquant** : un échec sur les points 1 (schéma), 4 (`must_contain`, `must_not_contain`, `fiche_values`) ou 5 (`code_verbatim`) de la notation. Le changement ne part pas.
+- Une réponse invalide garde sa classe d'erreur et sa réponse brute dans le rapport.
+- **Sans réponse** (dit en tête du rapport) : pas de réponse exploitable, le cas n'est pas jugé. Ce n'est ni un échec du prompt ni un succès : le changement ne part pas tant que ces cas n'ont pas été rejoués, avec un nouvel accord.
 - Non bloquant : type, catégorie, `content_ok`, `freshness` ; à expliquer.
-- Comparer au rapport précédent : régressions et améliorations par cas, tokens et coût total.
+- Comparer les modèles entre eux, et au rapport précédent : régressions et améliorations par cas, tokens et coût total.
 
 ## 4. Rendre compte
 
 En trois blocs : verdict (bloquant ou non), tableau des cas en échec avec la cause, coût réel du passage. Proposer à Ghislain la relecture humaine (fidélité, clarté, classement, notées de 1 à 5) pour les cas changés ; ses notes vont dans le rapport.
 
-Ne jamais : relancer en boucle pour « faire passer » un cas, modifier un `expected.yaml` pour l'aligner sur une réponse, ni committer un contenu de cas sans l'accord de Ghislain (dépôt public).
+Ne jamais : relancer en boucle pour « faire passer » un cas, modifier un `expected.json` pour l'aligner sur une réponse, ni committer un contenu de cas sans l'accord de Ghislain (dépôt public).

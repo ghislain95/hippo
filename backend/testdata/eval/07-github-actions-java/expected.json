@@ -1,0 +1,31 @@
+{
+  "types": [
+    "tutorial"
+  ],
+  "categories": [
+    "Infra & DevOps › CI/CD"
+  ],
+  "content_ok": true,
+  "must_contain": [
+    "git update-index --chmod=+x mvnw",
+    "write_package",
+    "test (21)",
+    "GHCR"
+  ],
+  "must_not_contain": [
+    "checkout@v4",
+    "setup-java@v4",
+    "ubuntu-latest",
+    "DOCKERHUB_TOKEN"
+  ],
+  "code_verbatim": [
+    "concurrency:\n  group: ci-${{ github.ref }}\n  cancel-in-progress: ${{ github.event_name == 'pull_request' }}",
+    "java: [\"21\", \"25\"]",
+    "java-version: ${{ matrix.java }}",
+    "if: github.ref == 'refs/heads/main'",
+    "password: ${{ secrets.GITHUB_TOKEN }}",
+    "tags: ghcr.io/exemple-org/colibri-api:${{ github.sha }}",
+    "cache-to: type=gha,mode=max"
+  ],
+  "max_output_tokens": 3500
+}

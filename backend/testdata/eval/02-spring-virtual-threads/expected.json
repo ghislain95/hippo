@@ -1,0 +1,32 @@
+{
+  "types": [
+    "tech_article"
+  ],
+  "categories": [
+    "Dev › Java & Spring"
+  ],
+  "content_ok": true,
+  "freshness": "dated",
+  "must_contain": [
+    "3.5.7",
+    "780",
+    "318",
+    "415",
+    "491",
+    "pinning",
+    "ThreadLocal",
+    "jdk.VirtualThreadPinned"
+  ],
+  "must_not_contain": [
+    "fils virtuels",
+    "WebFlux",
+    "Project Reactor"
+  ],
+  "code_verbatim": [
+    "spring.threads.virtual.enabled=true",
+    "spring.datasource.hikari.maximum-pool-size=40",
+    "private final Semaphore permits = new Semaphore(50);",
+    ".uri(\"/v1/stocks/{sku}\", sku)"
+  ],
+  "max_output_tokens": 3500
+}

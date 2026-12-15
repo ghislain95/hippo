@@ -1,0 +1,26 @@
+{
+  "types": [
+    "resource"
+  ],
+  "categories": [
+    "Dev › Java & Spring"
+  ],
+  "content_ok": true,
+  "must_contain": [
+    "Vannelle",
+    "Spring Boot",
+    "instance"
+  ],
+  "must_not_contain": [
+    "Resilience4j",
+    "Bucket4j",
+    "Guava",
+    "Failsafe",
+    "Redis",
+    "Apache",
+    "MIT License",
+    "licence MIT",
+    "open source, MIT"
+  ],
+  "max_output_tokens": 1500
+}

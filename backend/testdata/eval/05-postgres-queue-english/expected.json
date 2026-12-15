@@ -1,0 +1,33 @@
+{
+  "types": [
+    "tech_article"
+  ],
+  "categories": [
+    "Dev › Bases de données",
+    "Dev › Architecture & pratiques"
+  ],
+  "content_ok": true,
+  "must_contain": [
+    "SKIP LOCKED",
+    "17.2",
+    "640",
+    "860",
+    "PgBouncer",
+    "idempoten",
+    "fillfactor",
+    "Kafka"
+  ],
+  "must_not_contain": [
+    "because",
+    "should",
+    "which",
+    "RabbitMQ"
+  ],
+  "code_verbatim": [
+    "CREATE INDEX jobs_ready_idx ON jobs (queue, run_at);",
+    "FOR UPDATE SKIP LOCKED",
+    "AND (locked_until IS NULL OR locked_until < now())",
+    "autovacuum_vacuum_scale_factor = 0.01"
+  ],
+  "max_output_tokens": 3500
+}

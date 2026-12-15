@@ -20,5 +20,6 @@ make check-backend   # lint + tests (-race) + build
 make test-backend    # go test -race -cover ./...
 make lint-backend    # golangci-lint run
 make fmt             # formate le Go (gofumpt, goimports) et l'appli
+make eval-prompt DRY_RUN=1   # estime le coût du jeu de test du prompt, sans clé ni envoi ; sans DRY_RUN : payant, sur accord (/eval-prompt)
 make generate        # api.gen.go et schéma de fiches assemblé
 ```

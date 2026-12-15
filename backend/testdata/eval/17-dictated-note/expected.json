@@ -1,0 +1,29 @@
+{
+  "types": [
+    "note"
+  ],
+  "categories": [
+    "Dev › Bases de données",
+    "Infra & DevOps › CI/CD",
+    "Dev › Architecture & pratiques"
+  ],
+  "content_ok": true,
+  "must_contain": [
+    "migration",
+    "Docker",
+    "30",
+    "anonymis",
+    "expand"
+  ],
+  "must_not_contain": [
+    "post gré",
+    "contenaire",
+    "Flyway",
+    "Liquibase",
+    "Testcontainers",
+    "GitHub Actions",
+    "pg_dump",
+    "contenaires"
+  ],
+  "max_output_tokens": 900
+}
