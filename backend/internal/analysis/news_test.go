@@ -11,7 +11,7 @@ import (
 )
 
 // TestPassWatchArticles follows « An article is not an item » of
-// openspec/changes/news-collect/specs/news-collection/spec.md (RG-112, RG-113).
+// openspec/specs/news-collection/spec.md (RG-112, RG-113).
 func TestPassWatchArticles(t *testing.T) {
 	t.Parallel()
 	t.Run("The nightly analysis sends nothing of an article", func(t *testing.T) {

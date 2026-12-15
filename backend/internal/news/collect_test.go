@@ -15,7 +15,7 @@ import (
 	"github.com/ghislain95/hippo/backend/internal/store/storetest"
 )
 
-// The scenarios of openspec/changes/news-collect/specs/news-collection/spec.md that a round
+// The scenarios of openspec/specs/news-collection/spec.md that a round
 // answers, one subtest per scenario, named after it, grouped by requirement. Those of the
 // parsing alone are in internal/extraction/feedparse_test.go.
 

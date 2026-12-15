@@ -11,7 +11,7 @@ import (
 )
 
 // TestArticleIsNotAnItem follows « An article is not an item » of
-// openspec/changes/news-collect/specs/news-collection/spec.md (RG-113).
+// openspec/specs/news-collection/spec.md (RG-113).
 func TestArticleIsNotAnItem(t *testing.T) {
 	t.Parallel()
 	t.Run("The API answers nothing of an article", func(t *testing.T) {

@@ -553,7 +553,7 @@ Cadré avec Ghislain le 15 décembre 2026 : six changes, dans l'ordre. `news-tod
 
 | ID | Story | Change | Statut |
 | --- | --- | --- | --- |
-| E8-01 | Relever les sources de veille toutes les 2 heures, sans IA, et garder leurs articles 30 jours (RG-92, RG-110 à RG-113, [ADR-0041](adr/0041-articles-de-veille-a-part.md)) | `news-collect` | En cours |
+| E8-01 | Relever les sources de veille toutes les 2 heures, sans IA, et garder leurs articles 30 jours (RG-92, RG-110 à RG-113, [ADR-0041](adr/0041-articles-de-veille-a-part.md)) | `news-collect` | ✅ |
 | E8-02 | Composer l'édition du matin : tri par sujet suivi (quatre sujets de départ), regroupement et importance des articles par l'IA. Réunir d'abord « digest » et « édition » en un seul terme du glossaire. Décidé le 15 décembre 2026 : Haiku 5.5 en appel direct le matin, 1 $ par mois au plus, pris dans les 5 $ du budget mensuel (RG-81) | `news-edition` | À cadrer |
 | E8-03 | Lire l'édition du matin dans Aujourd'hui (première version utilisable). Idée de Ghislain du 3 décembre 2026 : l'actualité générale d'abord, l'actualité tech en dessous. Régler la trace légère des articles supprimés | `news-today` | À cadrer |
 | E8-04 | Garder un article de veille : il devient un élément ; régler le cas d'une source en lien seul | `news-keep` | À cadrer |

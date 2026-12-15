@@ -10,7 +10,7 @@ import (
 	"github.com/ghislain95/hippo/backend/internal/extraction"
 )
 
-// The scenarios of openspec/changes/news-collect/specs/news-collection/spec.md that the parsing of
+// The scenarios of openspec/specs/news-collection/spec.md that the parsing of
 // a feed answers, on bytes (design D8). The feeds are fictional.
 
 // utc is a date of the feeds of the tests.

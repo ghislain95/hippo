@@ -45,7 +45,7 @@ Before starting: `graphify check-update .` (then `graphify update .` if stale); 
 ## 6. Integration checks
 
 - [x] 6.1 One real round on the Mac, on a temporary data folder, with `NEWS_ENABLED=true`: 37 sources read, a second start within the same reading time asks nothing. Note in the pull request the sources that fail, the entries ignored, the duration, the size of the database and the peak memory of the process.
-- [ ] 6.2 `make check` is green.
-- [ ] 6.3 `code-reviewer` on the uncommitted diff, findings settled, then `/opsx:verify`.
-- [ ] 6.4 Just before merging: `main` merged into the branch, the migration renumbered if its number is taken, the CI green again, no deferred merge while another open pull request carries a migration (Migration Plan).
-- [ ] 6.5 `/dod-check` passes (make check green, definition of done in docs/dev/workflow.md)
+- [x] 6.2 `make check` is green.
+- [x] 6.3 `code-reviewer` on the uncommitted diff, findings settled, then `/opsx:verify`.
+- [x] 6.4 Just before merging: `main` merged into the branch, the migration renumbered if its number is taken, the CI green again, no deferred merge while another open pull request carries a migration (Migration Plan).
+- [x] 6.5 `/dod-check` passes (make check green, definition of done in docs/dev/workflow.md)

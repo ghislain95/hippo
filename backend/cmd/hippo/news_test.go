@@ -15,7 +15,7 @@ import (
 	"github.com/ghislain95/hippo/backend/internal/store/storetest"
 )
 
-// The scenarios of openspec/changes/news-collect/specs/news-collection/spec.md that the service
+// The scenarios of openspec/specs/news-collection/spec.md that the service
 // answers: the switch, and the deletion at start-up (the one before the nightly backup is in
 // TestNightlyPurge). The test that turns the switch on starts the service without network: no test
 // reaches the real sites.
