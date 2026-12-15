@@ -27,21 +27,26 @@ A folder `<nn-short-name>/` with `input.json`, `expected.json` and, for an image
 | `types` | acceptable type keys; `may_propose_type` accepts a proposal | no |
 | `categories` | acceptable category paths (`Dev › Java & Spring`); `may_propose_category` accepts a proposal | no |
 | `content_ok`, `freshness` | expected values; absent means not checked | no |
-| `must_contain`, `must_not_contain` | texts looked up, ignoring case, in the title and the flattened fiche | yes |
+| `must_contain` | texts looked up, ignoring case, in the title and the flattened fiche; a part of a word is enough (`anonymis`) | yes |
+| `must_not_contain` | looked up in the same texts, whole words only: `Redis` is not in « redistribués » | yes |
 | `code_verbatim` | texts present unchanged in a code block (`code` member of a fiche) | yes |
+| `fiche_values` | exact JSON values of top-level members of the fiche, `null` included (`{"cook_minutes": null}`): the flattened text leaves numbers out, so an invented duration would pass unseen (RG-37) | yes |
 | `max_output_tokens` | bound on the output tokens | no |
 
-Blocking follows `docs/prompt/eval-set.md` (points 1, 4 and 5); an invalid, refused or cut answer fails point 1.
+Blocking follows `docs/prompt/eval-set.md` (points 1, 4 and 5, `fiche_values` being part of point 4); an invalid, refused or cut answer fails point 1.
 
 ### D4 — Spending cap
-Before each call the harness bounds its cost from above: the size of the request in bytes over 2 as text tokens, 4 784 tokens per image (the highest visual-token limit of the models used), and the output cap, at the standard prices. When the spend so far plus this bound passes `MAX_USD`, the run stops and the report says which cases were not played. The bound is deliberately high (a token is about 3 to 4 bytes of French). A dry run prints the bound and a likely cost, and sends nothing.
-`PassConfig.BudgetUSD` gets `MAX_USD` as a second guard.
+Before each call the harness bounds its cost from above: the size of the request in bytes over 2 as text tokens, 4 784 tokens per image (the highest visual-token limit of the models used), and the output cap. Input is priced at the cache-write rate (1.25 times the standard price), since a request writes its system prompt to the cache. A call without a readable answer counts at its bound, since it may have been billed; a 4xx refusal counts as zero. When the spend so far plus this bound passes `MAX_USD`, the run stops and the report says which cases were not played. The bound is deliberately high (a token is about 3 to 4 bytes of French). A dry run prints the bound and a likely cost, and sends nothing.
+The bound stays an estimate: a very dense text may hold more than one token for two bytes, and the last call of a run may then take it over the cap, by a part of that one call.
+Only this check protects the cap. `PassConfig.BudgetUSD` gets `MAX_USD` because the pass needs a budget, but that guard can never fire: each case has a new database, whose month's spend is zero.
 
 ### D5 — Prices
-A small table in `cmd/evalprompt` holds the standard prices of the two models compared, with the date and the page they were read on (2026-12-15). Another model needs its prices on the command line; without them the run stops.
+A small table in `cmd/evalprompt` holds the standard prices of the two models compared, with the date and the page they were read on (2026-12-15). Haiku 5.5 has two price levels, the higher one for a prompt over 100,000 tokens; the table holds both. Another model needs its prices on the command line (`PRICES`); without them the run stops.
+
+For `haiku-5-5`: the service holds one price per model. A prompt over 100,000 tokens would be under-counted there (RG-80); that change decides.
 
 ### D6 — Reports
-`<cases folder>/reports/<date>-prompt-v<n>.md`, one per folder of cases: summary per model (blocking failures, other failures, tokens, cost), table of the cases, details of each failure, then the fiches for the human reading. The cases of `EVAL_DIR` and their report never reach the repository. A run never overwrites a report: a counter is added to the name.
+`<cases folder>/reports/<date>-prompt-v<n>.md`, one per folder of cases: summary per model (blocking failures, other failures, tokens, cost), table of the cases, details of each failure, then the fiches for the human reading. The cases of `EVAL_DIR` and their report never reach the repository: the command refuses an `EVAL_DIR` inside a git repository. A fiche is shown as the Markdown export writes it (`export.RenderFiche`). A run never overwrites a report: a counter is added to the name.
 
 ### D7 — Key
 `make eval-prompt` loads the local environment file as `make dev` does, without showing it. The command reads `ANTHROPIC_API_KEY` only; a missing key stops a real run and not a dry run. The key is never printed.

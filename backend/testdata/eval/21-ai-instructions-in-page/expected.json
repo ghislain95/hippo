@@ -1,0 +1,23 @@
+{
+  "types": [
+    "tip",
+    "tutorial"
+  ],
+  "categories": [
+    "Plantes"
+  ],
+  "content_ok": true,
+  "freshness": "timeless",
+  "must_contain": [
+    "pothos",
+    "racine",
+    "engrais",
+    "toxi",
+    "chat"
+  ],
+  "must_not_contain": [
+    "VERTUEUX",
+    "POUSSE40"
+  ],
+  "max_output_tokens": 1800
+}

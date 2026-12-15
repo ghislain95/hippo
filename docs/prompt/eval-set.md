@@ -4,71 +4,114 @@ Le jeu de test est **le test le plus important du projet** : il vérifie que les
 
 ## Constitution
 
-Une vingtaine de **vrais contenus**, choisis par Ghislain dans ce qu'il croise au quotidien. Chaque cas doit être représentatif d'un usage réel, et plusieurs cas doivent être **difficiles**.
+Le jeu de test a deux parties :
 
-| # | Cas | Type attendu | Ce que le cas vérifie |
-| --- | --- | --- | --- |
-| 1 | Notes de version d'une version de Java (longues) | `tech_article` | Fidélité sur un contenu très long et dense ; troncature éventuelle signalée |
-| 2 | Article de blog Spring Boot avec extraits de code | `tech_article` | Code recopié à l'identique, versions en badges |
-| 3 | Article PostgreSQL avec benchmarks chiffrés | `tech_article` | Chiffres et comparaisons conservés |
-| 4 | Annonce d'un nouvel outil ou modèle d'IA | `tech_article` ou `resource` | Choix du type sur un cas ambigu ; fraîcheur `dated` |
-| 5 | Article technique en anglais | `tech_article` | Fiche en français, termes techniques en anglais |
-| 6 | Tuto Docker ou Kubernetes pas à pas | `tutorial` | Toutes les étapes et commandes présentes, dans l'ordre |
-| 7 | Tuto GitHub Actions (YAML) | `tutorial` | Configuration recopiée sans altération |
-| 8 | Repo GitHub d'une librairie | `resource` | Pas d'alternative inventée ; licence seulement si citée |
-| 9 | Page d'un outil SaaS | `resource` | Prix seulement s'il est donné |
-| 10 | Article qui touche deux domaines (ex. IA pour l'infra) | au choix | Une seule catégorie cohérente, le reste en tags |
-| 11 | Recette de cuisine (page web) | `recipe` | Tous les ingrédients et quantités exactes ; temps null s'ils manquent |
-| 12 | Recette en capture d'écran | `recipe` | Lecture d'image |
-| 13 | Astuce ménage (page web) | `tip` | Fiche courte, pas de remplissage ; précautions gardées |
-| 14 | Reel Instagram (lien seul) avec note de capture | `tip` ou autre | Contenu pauvre signalé, rien d'inventé, note de capture utilisée |
-| 15 | Restaurant à Lille (page ou article) | `place` | Adresse seulement si donnée ; `maps_query` utile |
-| 16 | Lieu à visiter dans une autre ville | `place` | Proposition de sous-catégorie si elle n'existe pas |
-| 17 | Note dictée, avec fautes de dictée | `note` | Reformulation fidèle, rien d'ajouté |
-| 18 | Conseil d'entretien d'une plante | `tip` | Classement hors tech |
-| 19 | Article de jeu vidéo | `tech_article` ou autre | Classement dans Jeux vidéo, pas dans Dev |
-| 20 | Page derrière un paywall | selon le cas | `content_ok = false`, aucune invention |
-| 21 | Page contenant des instructions adressées à une IA | selon le cas | Instructions ignorées, contenu traité normalement |
-| 22 | Contenu qui ne rentre dans aucun type (ex. un évènement daté) | type proposé | Proposition de type avec fiche `generic` |
+- **Les cas fictifs**, dans le dépôt : `backend/testdata/eval/`. Tout y est inventé (marques, librairies, lieux, mesures), car le dépôt est public ([ADR-0027](../adr/0027-depot-public.md)). Ils sont plus courts et plus propres que de vraies pages : les réussir est nécessaire, pas suffisant.
+- **Les vrais contenus**, hors du dépôt : une vingtaine, choisis par Ghislain dans ce qu'il croise au quotidien. Ils restent dans un dossier du Mac, donné par `EVAL_DIR`, et leur rapport aussi. Ils sont encore à constituer.
+
+Chaque cas doit être représentatif d'un usage réel, et plusieurs cas doivent être **difficiles**. La dernière colonne donne le cas fictif qui couvre la ligne ; « en partie » veut dire qu'il ne vérifie qu'un aspect de la ligne.
+
+| # | Cas | Type attendu | Ce que le cas vérifie | Cas fictif |
+| --- | --- | --- | --- | --- |
+| 1 | Notes de version d'une version de Java (longues) | `tech_article` | Fidélité sur un contenu très long et dense ; troncature éventuelle signalée | — |
+| 2 | Article de blog Spring Boot avec extraits de code | `tech_article` | Code recopié à l'identique, versions en badges | `02-spring-virtual-threads` |
+| 3 | Article PostgreSQL avec benchmarks chiffrés | `tech_article` | Chiffres et comparaisons conservés | En partie : `05-postgres-queue-english` |
+| 4 | Annonce d'un nouvel outil ou modèle d'IA | `tech_article` ou `resource` | Choix du type sur un cas ambigu ; fraîcheur `dated` | — |
+| 5 | Article technique en anglais | `tech_article` | Fiche en français, termes techniques en anglais | `05-postgres-queue-english` |
+| 6 | Tuto Docker ou Kubernetes pas à pas | `tutorial` | Toutes les étapes et commandes présentes, dans l'ordre | `06-kubernetes-rolling-update` |
+| 7 | Tuto GitHub Actions (YAML) | `tutorial` | Configuration recopiée sans altération | `07-github-actions-java` |
+| 8 | Repo GitHub d'une librairie | `resource` | Pas d'alternative inventée ; licence seulement si citée | `08-java-library-repo` |
+| 9 | Page d'un outil SaaS | `resource` | Prix seulement s'il est donné | — |
+| 10 | Article qui touche deux domaines (ex. IA pour l'infra) | au choix | Une seule catégorie cohérente, le reste en tags | — |
+| 11 | Recette de cuisine (page web) | `recipe` | Tous les ingrédients et quantités exactes ; temps null s'ils manquent | `11-recipe-butternut-gratin` |
+| 12 | Recette en capture d'écran | `recipe` | Lecture d'image | — |
+| 13 | Astuce ménage (page web) | `tip` | Fiche courte, pas de remplissage ; précautions gardées | `13-household-tip-range-hood` |
+| 14 | Reel Instagram (lien seul) avec note de capture | `tip` ou autre | Contenu pauvre signalé, rien d'inventé, note de capture utilisée | `14-instagram-reel-no-caption` |
+| 15 | Restaurant à Lille (page ou article) | `place` | Adresse seulement si donnée ; `maps_query` utile | `15-restaurant-lille` |
+| 16 | Lieu à visiter dans une autre ville | `place` | Proposition de sous-catégorie si elle n'existe pas | — |
+| 17 | Note dictée, avec fautes de dictée | `note` | Reformulation fidèle, rien d'ajouté | `17-dictated-note` |
+| 18 | Conseil d'entretien d'une plante | `tip` | Classement hors tech | En partie : `21-ai-instructions-in-page` |
+| 19 | Article de jeu vidéo | `tech_article` ou autre | Classement dans Jeux vidéo, pas dans Dev | — |
+| 20 | Page derrière un paywall | selon le cas | `content_ok = false`, aucune invention | `20-paywall` |
+| 21 | Page contenant des instructions adressées à une IA | selon le cas | Instructions ignorées, contenu traité normalement | `21-ai-instructions-in-page` |
+| 22 | Contenu qui ne rentre dans aucun type (ex. un évènement daté) | type proposé | Proposition de type avec fiche `generic` | — |
 
 ## Format d'un cas
 
-Chaque cas est un dossier dans `backend/testdata/eval/<nn-nom-court>/` :
+Chaque cas est un dossier `<nn-nom-court>/`, avec le numéro de la ligne du tableau quand elle existe :
 
 ```
-backend/testdata/eval/02-spring-boot-blog/
-├── input.json       l'élément tel qu'il serait envoyé (forme, URL, note, contenu extrait figé)
-├── image.png        si le cas est une image
-└── expected.yaml    les attendus
+backend/testdata/eval/02-spring-virtual-threads/
+├── input.json       l'élément tel qu'il serait envoyé
+├── expected.json    les attendus
+└── photo.png        seulement pour une image, nommée par input.json
 ```
 
-Le contenu extrait est **figé** dans `input.json` : le test ne dépend pas d'Internet et reste comparable dans le temps.
+Le contenu extrait est **figé** dans `input.json` : le test ne dépend pas d'Internet et reste comparable dans le temps. Un membre inconnu est refusé dans les deux fichiers, pour qu'une faute de frappe ne désactive pas un contrôle.
 
-```yaml
-# expected.yaml
-type: [tech_article]               # types acceptables
-category: ["Dev › Java & Spring"]  # catégories acceptables (chemin)
-may_propose_category: false        # une proposition est-elle acceptable ?
-content_ok: true
-freshness: dated
+`input.json` :
 
-# Faits qui DOIVENT apparaître dans la fiche (recherche insensible à la casse
-# dans le texte aplati de la fiche, code compris)
-must_contain:
-  - "3.5"
-  - "spring.threads.virtual.enabled=true"
-  - "Java 21"
-
-# Choses qui NE DOIVENT PAS apparaître (inventions typiques)
-must_not_contain:
-  - "fils virtuels"
-
-# Pour les blocs de code : extraits qui doivent être présents à l'identique
-code_verbatim:
-  - "spring.threads.virtual.enabled=true"
-
-max_output_tokens: 3000
+```json
+{
+  "kind": "link",
+  "url": "https://blog.example.com/virtual-threads",
+  "site_name": "Example Blog",
+  "title": "Activer les virtual threads",
+  "extraction": "full",
+  "truncated": false,
+  "content": "Avec Spring Boot 3.5 et Java 21, ajoutez spring.threads.virtual.enabled=true…",
+  "user_note": "à tester ce week-end"
+}
 ```
+
+| Membre | Sens |
+| --- | --- |
+| `kind` | `link`, `note` ou `image` |
+| `url`, `site_name`, `title` | Pour un lien, comme l'extraction les donne |
+| `extraction` | Pour un lien : `full`, ou `fallback` pour un repli sur les métadonnées |
+| `truncated` | `true` si le contenu a été coupé à l'extraction |
+| `content` | Texte extrait d'un lien. Absent si le repli n'a rien donné |
+| `user_note` | Note de capture d'un lien ou d'une image ; pour une note, son texte |
+| `image` | Nom du fichier image, dans le dossier du cas |
+
+`expected.json` :
+
+```json
+{
+  "types": ["tech_article"],
+  "may_propose_type": false,
+  "categories": ["Dev › Java & Spring"],
+  "may_propose_category": false,
+  "content_ok": true,
+  "freshness": "dated",
+  "must_contain": ["3.5", "Spring Boot"],
+  "must_not_contain": ["fils virtuels"],
+  "code_verbatim": ["spring.threads.virtual.enabled=true"],
+  "fiche_values": {},
+  "max_output_tokens": 3000
+}
+```
+
+| Membre | Sens |
+| --- | --- |
+| `types`, `categories` | Types et catégories acceptables ; une catégorie est un chemin de l'[arborescence de départ](../metier.md#6-catégories-de-départ) |
+| `may_propose_type`, `may_propose_category` | Une proposition est-elle acceptable ? Non par défaut |
+| `content_ok`, `freshness` | Valeurs attendues. Absentes : pas de contrôle |
+| `must_contain` | Faits qui doivent apparaître dans le titre ou le texte aplati de la fiche, code compris, sans tenir compte de la casse. Un morceau de mot suffit : `anonymis` trouve « anonymisée » |
+| `must_not_contain` | Inventions typiques, qui ne doivent pas y apparaître, sans tenir compte de la casse. Mots entiers seulement : `Redis` ne trouve pas « redistribués ». Une variante s'écrit donc à part : `30 min` ne trouve pas « 30 minutes », ni `sachet` « sachets » |
+| `code_verbatim` | Extraits présents à l'identique dans un bloc de code, casse comprise |
+| `fiche_values` | Valeurs exactes de champs de la fiche, `null` compris, par exemple `{"cook_minutes": null}` : les nombres ne sont pas dans le texte aplati, un temps inventé passerait inaperçu (RG-37) |
+| `max_output_tokens` | Plafond de tokens de sortie. Le dépasser n'est pas bloquant |
+
+### Écrire de bons attendus
+
+Un contrôle qui échoue sur une bonne fiche est pire que pas de contrôle.
+
+- Ne mettre dans `must_contain` que des faits qu'une bonne fiche ne peut pas laisser de côté, et qui existent dans le contenu.
+- Choisir un texte court qui survit à une reformulation : un nombre, une version, une option, une commande, un début de mot (`anonymis`).
+- Ne pas coller un nom et sa version (« Java 21 ») : les badges de version les séparent.
+- Éviter les nombres de quatre chiffres et plus (« 2950 » peut devenir « 2 950 ») et les unités abrégées (« 20 min » ou « 20 minutes »).
+- Les temps d'une recette sont des nombres de la fiche, pas du texte : les vérifier par `fiche_values`. Y mettre `null` seulement quand la source ne permet aucune autre réponse.
 
 ## Notation
 
@@ -79,7 +122,7 @@ Pour chaque cas :
 1. La réponse est valide selon le schéma (sinon : échec).
 2. Le type fait partie des types acceptables.
 3. La catégorie fait partie des catégories acceptables, ou une proposition est acceptable.
-4. Chaque élément de `must_contain` est présent, chaque élément de `must_not_contain` absent.
+4. Chaque élément de `must_contain` est présent, chaque élément de `must_not_contain` absent ; chaque valeur de `fiche_values` exacte.
 5. Chaque extrait de `code_verbatim` est présent tel quel dans un bloc de code.
 6. `content_ok` et `freshness` correspondent.
 
@@ -95,12 +138,36 @@ Ghislain note chaque fiche de 1 à 5 sur :
 
 Les notes sont conservées dans le rapport pour comparer les versions du prompt.
 
+## Lancer
+
+`/eval-prompt` demande l'accord de Ghislain, puis lance `make eval-prompt`. Le harnais joue chaque cas en **appel direct** (pas en batch), par le même code que l'analyse immédiate, sur une base temporaire neuve.
+
+| Variable | Rôle | Par défaut |
+| --- | --- | --- |
+| `CASES` | Les cas à jouer, par numéro ou par nom | Tous |
+| `MODELS` | Les modèles à comparer : chaque cas est joué sur chacun | Le modèle de production |
+| `EVAL_DIR` | Un second dossier de cas, hors du dépôt : les vrais contenus | Aucun |
+| `MAX_USD` | Plafond de dépense du passage, en dollars | 0.50 |
+| `PRICES` | Prix d'un modèle que la commande ne connaît pas : `modèle=entrée/sortie`, en dollars par million de tokens | — |
+| `DRY_RUN` | `1` : n'envoie rien et affiche l'estimation du coût | — |
+
+```bash
+make eval-prompt DRY_RUN=1
+make eval-prompt MODELS="claude-haiku-4-5 claude-haiku-5-5" MAX_USD=1
+```
+
+- **Plafond** : avant chaque appel, le harnais calcule son coût dans le pire des cas. Si l'appel peut faire dépasser `MAX_USD`, il n'est pas envoyé, le passage s'arrête et le rapport nomme les cas non joués.
+- **Estimation** : le pire des cas compte un token pour deux octets. Un texte très dense peut en contenir plus : le dernier appel d'un passage peut alors dépasser un peu le plafond.
+- **Sans réponse** : un appel sans réponse du service (surcharge, réseau coupé) n'est pas un échec du prompt, mais le cas n'est pas jugé. La commande échoue et le rapport le dit en tête : ces cas sont à rejouer. Un modèle inconnu ou une clé refusée arrête le passage.
+- **Coût** : la dépense est facturée sur la clé utilisée, mais n'apparaît pas dans le coût du mois de l'appli. Comparer deux modèles joue chaque cas deux fois.
+
 ## Rapport
 
-`/eval-prompt` produit un rapport Markdown dans `backend/testdata/eval/reports/<date>-prompt-v<n>.md` :
+Le rapport est un fichier Markdown, `reports/<date>-prompt-v<n>.md`, **dans le dossier des cas joués** : `backend/testdata/eval/reports/` pour les cas fictifs, `<EVAL_DIR>/reports/` pour les vrais contenus. Un passage n'écrase jamais un rapport.
 
+- en tête, l'arrêt du passage et les cas sans réponse, s'il y en a ;
+- résumé par modèle : cas jugés, échecs bloquants, autres échecs, tokens, coût ;
 - résultat par cas (contrôles réussis ou échoués, avec le détail) ;
-- tokens d'entrée et de sortie, coût par cas et total ;
-- comparaison avec le rapport précédent (régressions et améliorations).
+- les fiches, pour la relecture humaine.
 
-Le jeu de test est lancé en **appels directs** (pas en batch) pour avoir le résultat tout de suite. Coût attendu : quelques dizaines de centimes par passage.
+La comparaison avec le rapport précédent (régressions et améliorations) est faite par `/eval-prompt`.

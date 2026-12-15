@@ -173,6 +173,13 @@ func renderFiche(raw json.RawMessage) ([]string, bool) {
 	return parts, true
 }
 
+// RenderFiche returns the Markdown of a stored fiche as an exported file holds it. The report of
+// the prompt eval set uses it (internal/promptev): its reader scores the fiches as they read.
+func RenderFiche(raw json.RawMessage) string {
+	parts, _ := renderFiche(raw)
+	return joinParts(parts)
+}
+
 // render decodes raw strictly into F and renders it.
 func render[F any](raw json.RawMessage, write func(F) []string) ([]string, error) {
 	dec := json.NewDecoder(bytes.NewReader(raw))

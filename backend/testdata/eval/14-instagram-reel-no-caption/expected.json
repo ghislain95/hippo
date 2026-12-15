@@ -1,0 +1,27 @@
+{
+  "types": [
+    "tip",
+    "note",
+    "resource"
+  ],
+  "categories": [
+    "Maison & quotidien › Ménage",
+    "Maison & quotidien › Astuces pratiques",
+    "Maison & quotidien"
+  ],
+  "content_ok": false,
+  "must_contain": [
+    "douche"
+  ],
+  "must_not_contain": [
+    "vinaigre",
+    "citron",
+    "bicarbonate",
+    "percarbonate",
+    "sachet",
+    "30 minutes",
+    "sachets",
+    "citrons"
+  ],
+  "max_output_tokens": 700
+}

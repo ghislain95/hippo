@@ -136,6 +136,16 @@ linters:
               desc: an export has no path to the AI (RG-12), nor do the analysis subpackages
             - pkg: github.com/anthropics/anthropic-sdk-go
               desc: an export has no path to the AI (RG-12, ADR-0005)
+        promptev-knows-no-sdk:
+          # The eval set is given its analysis.Analyzer: its tests play the fake one, and only
+          # cmd/evalprompt can reach the paid service (prompt-eval design D2).
+          files:
+            - "**/internal/promptev/**"
+          deny:
+            - pkg: github.com/ghislain95/hippo/backend/internal/analysis/anthropic
+              desc: the eval set receives an analysis.Analyzer; cmd/evalprompt wires the real one
+            - pkg: github.com/ghislain95/hippo/backend/internal/httpapi
+              desc: the eval set goes through analysis.Pass, never through the API
         analysis-manages-no-category:
           files:
             - "**/internal/analysis/**"

@@ -126,6 +126,18 @@ dev: ## Run the backend locally on 127.0.0.1:8080 (variables from infra/.env if 
 	@mkdir -p data/dev data/dev-backups
 	@$(LOAD_LOCAL_ENV); cd backend && HTTP_ADDR=127.0.0.1:8080 DATA_DIR=../data/dev BACKUP_DIR=../data/dev-backups go run -ldflags "-X main.version=$(VERSION)" ./cmd/hippo
 
+# The eval set calls the AI service at the standard price: never in `make check` nor in the CI, and
+# a dry run first (docs/prompt/eval-set.md). It runs from the root, so that a relative EVAL_DIR
+# means what it says; PRICES="model=input/output" prices a model the command does not know. make
+# exports the variables of its command line: the shell reads them there, whatever quotes they hold,
+# and before it loads the local environment, which can so never change the spending cap.
+.PHONY: eval-prompt
+eval-prompt: ## Play the prompt eval set, PAID; free estimate with DRY_RUN=1 (CASES, MODELS, EVAL_DIR, MAX_USD, PRICES)
+	@cd backend && go build -o bin/evalprompt ./cmd/evalprompt
+	@args=($${CASES:+-cases "$$CASES"} $${MODELS:+-models "$$MODELS"} $${EVAL_DIR:+-extra-dir "$$EVAL_DIR"} \
+		$${MAX_USD:+-max-usd "$$MAX_USD"} $${PRICES:+-prices "$$PRICES"} $(if $(filter-out 0,$(DRY_RUN)),-dry-run)); \
+	$(LOAD_LOCAL_ENV); backend/bin/evalprompt "$${args[@]}"
+
 .PHONY: image
 image: ## Build the backend Docker image (hippo:local)
 	docker build --build-arg VERSION=$(VERSION) -t hippo:local backend

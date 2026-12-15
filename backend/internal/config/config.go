@@ -61,15 +61,20 @@ type Prices struct {
 const (
 	defaultHTTPAddr         = ":8080"
 	defaultDataDir          = "/data"
-	defaultAnalysisModel    = "claude-haiku-4-5"
 	defaultBatchSchedule    = "0 2 * * *"
 	defaultBackupSchedule   = "0 3 * * *"
 	defaultBackupDir        = "/backups"
 	defaultMonthlyBudgetUSD = 5.0
-	// Standard prices of Claude Haiku 4.5, checked on 2026-11-07 at
-	// https://platform.claude.com/docs/en/about-claude/pricing (apply-batch-results D12).
-	defaultInputPricePerMTok  = 1.0
-	defaultOutputPricePerMTok = 5.0
+)
+
+// DefaultAnalysisModel is the model of the analysis unless ANALYSIS_MODEL is set, and the one
+// the prompt eval set plays by default (cmd/evalprompt); its standard prices, in US dollars per
+// million tokens, were checked on 2026-11-07 at
+// https://platform.claude.com/docs/en/about-claude/pricing (apply-batch-results D12).
+const (
+	DefaultAnalysisModel      = "claude-haiku-4-5"
+	DefaultInputPricePerMTok  = 1.0
+	DefaultOutputPricePerMTok = 5.0
 )
 
 // Load builds the configuration from getenv (os.Getenv in production, a map in tests).
@@ -86,7 +91,7 @@ func Load(getenv func(string) string) (Config, error) {
 		DataDir:         value("DATA_DIR", defaultDataDir),
 		APIToken:        getenv("API_TOKEN"),
 		AnthropicAPIKey: getenv("ANTHROPIC_API_KEY"),
-		AnalysisModel:   value("ANALYSIS_MODEL", defaultAnalysisModel),
+		AnalysisModel:   value("ANALYSIS_MODEL", DefaultAnalysisModel),
 		BackupDir:       value("BACKUP_DIR", defaultBackupDir),
 	}
 
@@ -123,11 +128,11 @@ func Load(getenv func(string) string) (Config, error) {
 	}
 	cfg.MonthlyBudgetUSD = budget
 
-	input, err := parsePrice("ANALYSIS_INPUT_PRICE_USD_PER_MTOK", getenv("ANALYSIS_INPUT_PRICE_USD_PER_MTOK"), defaultInputPricePerMTok)
+	input, err := parsePrice("ANALYSIS_INPUT_PRICE_USD_PER_MTOK", getenv("ANALYSIS_INPUT_PRICE_USD_PER_MTOK"), DefaultInputPricePerMTok)
 	if err != nil {
 		errs = append(errs, err)
 	}
-	output, err := parsePrice("ANALYSIS_OUTPUT_PRICE_USD_PER_MTOK", getenv("ANALYSIS_OUTPUT_PRICE_USD_PER_MTOK"), defaultOutputPricePerMTok)
+	output, err := parsePrice("ANALYSIS_OUTPUT_PRICE_USD_PER_MTOK", getenv("ANALYSIS_OUTPUT_PRICE_USD_PER_MTOK"), DefaultOutputPricePerMTok)
 	if err != nil {
 		errs = append(errs, err)
 	}
