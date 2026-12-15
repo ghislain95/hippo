@@ -44,9 +44,11 @@ SERVE=tailscale/config/serve.json
 
 # Variables of .env.example read by Compose itself, not by the backend: they never reach hippo.
 COMPOSE_ONLY_VARS='["TS_AUTHKEY", "HIPPO_IMAGE_TAG", "BACKUP_HOST_DIR"]'
-# Variables each compose sets on hippo itself, absent from .env.example on purpose.
-PROD_SET_VARS='{"HTTP_ADDR": "127.0.0.1:8080"}'
-LOCAL_SET_VARS='{}'
+# Variables each compose sets on hippo itself, never read from .env: .env.example only mentions
+# them in comments, since an uncommented line missing from the .env of the NAS would stop its
+# nightly update (hippo-update.sh).
+PROD_SET_VARS='{"HTTP_ADDR": "127.0.0.1:8080", "NEWS_ENABLED": "true"}'
+LOCAL_SET_VARS='{"NEWS_ENABLED": "false"}'
 
 for f in "$PROD" "$LOCAL" "$EXAMPLE" "$SERVE"; do
   [ -f "$COMPOSE_DIR/$f" ] || { echo "check-compose: $COMPOSE_DIR/$f not found." >&2; exit 1; }

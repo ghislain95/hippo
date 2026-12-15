@@ -47,6 +47,9 @@ type Config struct {
 	MonthlyBudgetUSD float64
 	// Prices are the standard prices of AnalysisModel, which price a batch's tokens (RG-80).
 	Prices Prices
+	// NewsEnabled turns on the reading of the watch sources (NEWS_ENABLED, RG-111): off by
+	// default, set by each compose file itself.
+	NewsEnabled bool
 }
 
 // Prices are the standard prices of the analysis model, in US dollars per million tokens
@@ -113,6 +116,12 @@ func Load(getenv func(string) string) (Config, error) {
 	}
 	cfg.BackupSchedule = backup
 
+	newsEnabled, err := parseSwitch("NEWS_ENABLED", value("NEWS_ENABLED", "false"))
+	if err != nil {
+		errs = append(errs, err)
+	}
+	cfg.NewsEnabled = newsEnabled
+
 	if err := checkBackupDir(cfg.BackupDir, cfg.DataDir); err != nil {
 		errs = append(errs, err)
 	}
@@ -145,6 +154,19 @@ func parseLogLevel(raw string) (slog.Level, error) {
 		return slog.LevelInfo, fmt.Errorf("LOG_LEVEL %q: want debug, info, warn or error", raw)
 	}
 	return level, nil
+}
+
+// parseSwitch reads the on-off variable name: only true and false are accepted, so that a typo
+// stops the start-up instead of leaving the feature off in silence.
+func parseSwitch(name, raw string) (bool, error) {
+	switch raw {
+	case "true":
+		return true, nil
+	case "false":
+		return false, nil
+	default:
+		return false, fmt.Errorf("%s %q: want true or false", name, raw)
+	}
 }
 
 func parseBudget(raw string) (float64, error) {

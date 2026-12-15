@@ -24,7 +24,7 @@ Adversarial pass done on 2026-12-15 (structuring change: migration, new mechanis
 
 ## Packages, contract, migration, prompt
 
-- **Go**: new `internal/news`; `internal/extraction` (new `feed.go`, `feedparse.go`; one mode and four fields in `fetch.go` and `page.go`); `internal/store` (new `feeds.go`, a migration); `internal/config`; `cmd/hippo` (new `news.go`, `maintenance.go`, `main.go`). No app folder.
+- **Go**: new `internal/news`; `internal/extraction` (new `feed.go`, `feedparse.go`, `feedguard.go`; one mode and four fields in `fetch.go` and `page.go`); `internal/store` (new `feeds.go`, a migration); `internal/config`; `cmd/hippo` (new `news.go`, `maintenance.go`, `main.go`). No app folder.
 - **`api/openapi.yaml`**: no operation nor schema changes; nothing to generate.
 - **Migration**: yes, a new file, `00015_news.sql` (next free number on 2026-12-15, see Migration Plan).
 - **Prompt, fiche schemas**: unchanged; no eval run.
@@ -34,7 +34,7 @@ Adversarial pass done on 2026-12-15 (structuring change: migration, new mechanis
 
 ### D1. The collector lives in `internal/news`, the feed reader in `internal/extraction`
 
-`extraction` exports a reader that downloads a feed and answers plain entries; `news` decides what is due, filters, and saves. `news` imports `extraction`, `store`, `schedule` and `capture` (`Normalize`, `ProvisionalTitle`: RG-05 has one implementation; `analysis` already imports `capture`). New depguard rule `news-knows-no-http`: deny `net/http`, `internal/httpapi`, `internal/assetfs`, `internal/analysis`, the Anthropic SDK.
+`extraction` exports a reader that downloads a feed and answers plain entries; `news` decides what is due, filters, and saves. `news` imports `extraction`, `store`, `schedule` and `capture` (`Normalize`, `ProvisionalTitle`: RG-05 has one implementation; `analysis` already imports `capture`). New depguard rule `news-knows-no-http` (tests aside, which serve their feeds by `httptest`): deny `net/http`, `internal/httpapi`, `internal/assetfs`, `internal/analysis`, the Anthropic SDK.
 
 ```go
 // package extraction
@@ -118,7 +118,7 @@ CREATE TABLE feed_entries (
 | becomes link-only | its summaries are erased first, then the cascade of D2 passes |
 | key gone from the list | `active = 0`; the row and its articles stay |
 
-A key is never reused nor renamed. *Alternatives*: insert only when the key is missing (a corrected address would never reach the NAS); the list in a migration (each correction a migration, and nothing for a second user).
+A key is never reused nor renamed. One put back in the list stays inactive: `active` belongs to the user's data, and nothing tells a source the list turned off from one the user did. *Alternatives*: insert only when the key is missing (a corrected address would never reach the NAS); the list in a migration (each correction a migration, and nothing for a second user).
 
 Starting list, checked on 2026-12-15 with the user agent `Hippo/dev (personal read-later)`: every answer `200`, UTF-8, dated, the largest 1.1 MB (Kubernetes).
 
@@ -170,11 +170,13 @@ The reading times are the 12 odd hours of Paris, each computed with `schedule.Da
 
 - is absent, or later than now (a clock that was wrong), or
 - is before the last reading time, the source failing for 24 hours at most or not at all, or
-- is more than 22 h 30 old, the source failing for longer.
+- is more than 22 h 30 before the last reading time, the source failing for longer.
 
-22 h 30 and not 24 h: an attempt made a few seconds after a reading time would otherwise slip by 2 hours each day.
+Both ages of a failing source, 24 hours and 22 h 30, are measured at the last reading time, not at the time of the round: rounds come every 15 minutes (D5), so a plain « more than 22 h 30 old » would ask the source between two reading times, over an hour earlier each day. 22 h 30 and not 24 h: an attempt made a few seconds after a reading time would otherwise slip by 2 hours each day.
 
 Odd hours put a reading at 5:00, before the edition, and none during the batch (2:00) or the update (4:00). The backup (3:00) reads its own snapshot: both can run together.
+
+A last attempt later than now also tells that the source was read under a wrong clock, which may have refused its articles as too old or deleted them: no validator is sent, so that the site gives the whole feed and not `304`. A failure of that request clears the stored validators, since it also replaces the date that told.
 
 *Alternatives*: « 2 hours after the last success » (no reading is guaranteed before the edition, and the time drifts); waits that double, 2, 4, 8 hours (an outage of a little over 2 hours would leave 8 hours between two readings of a feed that covers 6); honouring `Retry-After` (an exception to RG-111 and one more stored date, when the next request is already up to 2 hours away).
 
@@ -182,7 +184,7 @@ Odd hours put a reading at 5:00, before the edition, and none during the batch (
 
 `Collector.Run` repeats: a round, then a wait on `schedule.Clock` until the next reading time, 15 minutes at most. `Collector.Collect(ctx)` is one round: for each user (`store.UserIDs`), it reads the due sources one after the other and returns once everything is saved. A round without any due source asks nothing and logs nothing.
 
-The short wait is the only retry mechanism: a source left unrecorded (no network, a write refused) is still due at the next round, and a suspended NAS or a corrected clock is noticed within 15 minutes.
+The next reading time is computed from the start of the round, so that one reached while the round ran is not skipped. The short wait is the only retry mechanism: a source left unrecorded (no network, a write refused) is still due at the next round, and a suspended NAS or a corrected clock is noticed within 15 minutes.
 
 `Collect` is the round that `news-edition` can start and wait for; today only `Run` calls it, so it has no lock of its own.
 
@@ -192,20 +194,25 @@ A failure without any answer (`Answered` false) is held until the end of the use
 
 ### D7. `modeFeed` in the fetcher
 
-`fetchRequest` gains the two validators, `response` the two the site gave; a new mode reads the body in memory whatever its declared type, up to 2 MiB decompressed (`MaxFeedSize`), and beyond keeps what was read with `TooLarge` set, where the other modes drop it. `304` already returns before the body (`fetch.go:217`). The address policy, the deadline and the user agent are shared, not copied. `FeedReader` has its own `fetcher`, without temporary folder: no PDF is ever streamed in this mode.
+`fetchRequest` gains the two validators, `response` the two the site gave; a new mode reads the body in memory whatever its declared type, up to 2 MiB decompressed (`MaxFeedSize`), and beyond keeps what was read with `TooLarge` set, where the other modes drop it. `304` already returns before the body (`fetch.go:217`); to a request that carried no validator, it is a failure of class `status`, since nothing says what did not change. The address policy, the deadline and the user agent are shared, not copied. A connection cut in the middle of the body is a failure, `unreachable`: nothing read is kept, as at the deadline, and the next reading time asks again. `FeedReader` has its own `fetcher`, without temporary folder: no PDF is ever streamed in this mode.
 
 ### D8. One token loop reads the three formats
 
-`encoding/xml` with `Strict = false`, `Entity = xml.HTMLEntity` (Go 1.27.3, `encoding/xml/xml.go:149-186`) and `CharsetReader = charset.NewReaderLabel` (`golang.org/x/net` v0.65.0, `html/charset/charset.go:127-131`). The loop walks the tokens and collects the text of a few named elements, by namespace, so that the `atom:link` of an RSS feed is not its link.
+`encoding/xml` with `Strict = false`, `Entity = xml.HTMLEntity` (Go 1.27.3, `encoding/xml/xml.go:149-186`) and, for the character set, `charset.NewReaderLabel` (`golang.org/x/net` v0.65.0, `html/charset/charset.go:127-131`). The loop walks the tokens and collects the text of a few named elements, by namespace, so that the `atom:link` of an RSS feed is not its link.
 
 - **Root**: `rss`, `RDF`, `feed`; another root, or an error before it, is `not_feed`.
-- **An entry counts once closed.** An error or the end of the 2 MiB stops the loop: the entries already closed are kept and the feed is `Partial`. The entry under way is dropped.
+- **An entry counts once closed.** An error or the end of the 2 MiB stops the loop: the entries already closed are kept and the feed is `Partial`. The entry under way is dropped, including when the decoder itself closes it: on a closing tag that does not match, `Strict = false` closes the elements left open in its place, at the same `InputOffset`, and fails if none matches.
+- **An entry left open is dropped, the next ones are read**, and the feed is `Partial`, so that no validator hides the loss. Two signs: an `item` or `entry` of the same namespace opened right inside the entry under way (one deeper, or of another namespace, is part of the entry), or an entry closed at the same offset as the element around it. Any other element left open makes the feed `Partial` too (a title left open hides the link after it), except inside a title or a summary: there it is HTML written as is, and nothing is lost.
 - **Depth**: beyond 100 open elements, the loop stops and the feed is `not_feed`. Unbounded, 2 MB of nested elements would hold about 45 MB in the decoder (computed from its `stack` record, `xml.go:380`).
+- **Tags**: a tag over 256 KiB stops the loop before the decoder builds its attributes, and the feed is `Partial` (`not_feed` when it is the root): one of 2 MiB took 100 to 126 MiB. The limit leaves room for an image embedded in an attribute (`data:`), which the XHTML of some feeds holds. The decoder reads through a `ByteReader` of ours (`feedguard.go`) that counts the bytes of the token under way and spares texts, CDATA sections and comments. The loop resets it after each token, so it needs no reading of XML of its own, and it counts after the conversion of the character set.
+- **Character set**: declared once. Each declaration stacks its buffers on the ones before: 2 MiB of them took 585 MiB and 30 s. A second one stops the loop, the feed is `Partial`.
+- **Entries**: 5,000 at most, `Partial` beyond: 300,000 empty ones took 100 MiB. The longest feed of the starting list had 1,470 on 2026-12-15.
+- **Fields**: the first 128 KiB of a title, a summary or a content are read; a title to escape took 77 MiB. A summary that starts with an embedded image longer than that is therefore empty, and nothing tells it. Accepted.
 - **Link**: RSS `link`; Atom `link` with `rel` `alternate` or absent. **Date**: `pubDate`, `dc:date`, `published`, else `updated`. **Summary**: `description` or `summary`, else the beginning of `content:encoded` or `content`: some feeds (Spring) give no summary, and the beginning is what they announce.
 - **Time zones**: Go reads an unknown abbreviation as offset zero (`time.Parse`, `time/format.go:1017-1025`). The abbreviations of RFC 822, `CET`, `CEST` and `BST` (British) are replaced by their offset first; any other makes the date unreadable.
 - **Plain text**: the HTML tokenizer of `x/net` drops tags, scripts and styles, entities are decoded, white space is collapsed, the cut falls on a whole word (title 300 characters, summary 1,000).
 
-It runs in the service, not in a child: no tree is built, and the memory is bounded by the 2 MiB read and the depth.
+It runs in the service, not in a child: no tree is built, and these bounds hold the memory. The hostile feeds of 2 MiB of the tests peak at 39 MiB of heap above the body (tags full of attributes, just under the limit; 46 under the race detector), and the tests refuse more than 60.
 
 ### D9. One short transaction per source, after the download
 
@@ -213,13 +220,18 @@ It runs in the service, not in a child: no tree is built, and the memory is boun
 
 - Before it, `news` drops the entries without title, link or date, those published more than 7 days before, brings a future date back to now, and keeps the first of two entries with the same normalised link.
 - `ON CONFLICT (user_id, feed_id, normalized_url) DO UPDATE` sets the title and the summary only, and only where one differs. `published_at` and `collected_at` are written once: `news-edition` selects on the collection, so that an article published at 4:55 and announced at 5:10 is in one edition and only one.
-- Validators are stored by a complete reading, cleared by a partial one, left alone by a `304` or a failure. They are never stored without the articles they stand for.
+- Validators are stored by a complete reading, cleared by a partial one, left alone by a `304` or a failure, except under a clock that was wrong (D4, D10). They are never stored without the articles they stand for.
+- A failure keeps the date of the first one since the last success; a date later than the attempt, left by a clock that was wrong, becomes the one of the attempt.
 
 The 7 days also keep a deleted article from coming back while its feed still announces it: its publication date is at least 30 days old.
 
 ### D10. The deletion is maintenance, not collection
 
-`store.PurgeFeedEntries(ctx, before)` joins `purgeTombstones` in `maintenance.go`: at start-up and before the nightly backup, whether the reading is on or not. Like it, it runs across every user, the documented exception to RG-90: it reads no content and answers no client. *Alternative*: at the end of each round; the articles would stay for ever once the switch is off.
+`store.PurgeFeedEntries(ctx, before)` joins `purgeTombstones` in `maintenance.go`: at start-up and before the nightly backup, whether the reading is on or not. Like it, it runs across every user, the documented exception to RG-90: it reads no content and answers no client.
+
+In the same transaction, it clears the validators of the sources not asked for more than 7 days. An active source is asked every day at least (D4), so this happens after a stop of several days, at the cost of one whole reading, or under a clock set far ahead, where the deletion takes articles still announced. An article that can still be collected is at most 7 days old, so the clock that deletes it at 30 days is at least 23 days ahead: 7 days of silence always catch it. The date of the last attempt (D4) is not enough: a NAS without the right time often has no network either, and then records no attempt.
+
+*Alternative*: at the end of each round; the articles would stay for ever once the switch is off.
 
 ### D11. `NEWS_ENABLED`, a literal in each compose file
 
@@ -237,9 +249,14 @@ Cost accepted: turning the reading off on the NAS takes a pull request (or pinni
 | --- | --- | --- |
 | `news sources synchronised` | info | `added`, `changed`, `deactivated` (at start) |
 | `news round` | info; warn for `network` | `outcome` (`ok`, `network`), `read`, `unchanged`, `partial`, `failed`, `added`, `updated`, `ignored`, `duration` |
-| `news source failing`, `news source recovered` | warn, info | `feed` (key), `reason`, `status`: on the change only |
+| `news source failing` | warn | `feed` (key), `reason`, `status`: on the change only |
+| `news source recovered` | info | `feed` (key), `reason` (the class it leaves): on the change only |
 | `news source read in part` | warn | `feed` (key) |
-| `purge news articles` | info | `count` |
+| `news reading not saved` | error | `feed` (key), `error` (the store's, which names no value): the source stays due |
+| `news round failed` | error | `error`: the sources or the users cannot be read, tried again at the next round |
+| `purge news articles` | info; error when it fails | `count`; `error` |
+
+A source counts once, in `read` (a whole feed), `unchanged`, `partial` or `failed`; without network, nothing is recorded and `failed` is 0. A round that a stop interrupts writes no line.
 
 `ignored` counts the entries without title, link or date, not those older than 7 days. A key comes from the public starting list, never from the user. `*url.Error` names the address: only the class of D1 leaves `extraction`.
 
@@ -284,7 +301,8 @@ To add to `docs/glossary.md`, section Veille:
 - [A site changes its `robots.txt` after the check by hand] → nothing goes to the AI in this change; `news-edition` settles it.
 - [A site rewrites the date of an old article after its deletion] → collected again as new. Accepted.
 - [One illegal character breaks a feed at the same place at each reading] → the articles before it are kept and the partial reading is logged with its key.
-- [A clock far ahead deletes every article] → those still announced come back at the next reading. Same exposure as the tombstones.
+- [A clock far ahead deletes every article] → those published less than 7 days before and still announced come back at the first reading with the right time, asked without validator (D4, D10). The older ones are lost. Same exposure as the tombstones.
+- [A feed always written with an element left open is `Partial` at each reading] → it is asked in full each time and logged with its key. The `partial` count of a real round (task 6.1) tells whether the starting list holds one.
 - [An unusual time zone name makes the dates of a source unreadable] → `ignored` grows in the log of the round. The starting list was checked.
 
 ## Migration Plan

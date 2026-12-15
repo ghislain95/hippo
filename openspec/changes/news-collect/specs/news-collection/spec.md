@@ -60,12 +60,12 @@ Every active source SHALL be read once at each reading time, one source after th
 - **THEN** 01:00, 03:00 and 05:00 in Paris each occur exactly once, 1 hour then 2 hours apart in March, 3 hours then 2 hours apart in October
 
 #### Scenario: A source read in the future is read again
-- **GIVEN** a source whose last reading is dated three months ahead, because the clock of the NAS was wrong
+- **GIVEN** a source whose site gives a validator, and whose last reading is dated three months ahead, because the clock of the NAS was wrong: an article of the day was then too old to be kept
 - **WHEN** the service runs with the right time
-- **THEN** the source is read at once, and its last reading is dated with the right time
+- **THEN** the source is read at once and without validator, the article is kept, and the last reading is dated with the right time
 
 ### Requirement: A failed reading is recorded and the source asked again
-A reading SHALL fail when the site answers with an error status, does not answer completely within 15 seconds, or answers with something that is not a feed. The service SHALL record since when the source fails and the class of the last failure, never the address nor the text of an error. A source failing for 24 hours or less SHALL be asked at each reading time; beyond, once a day. A successful reading SHALL clear the failure (RG-111).
+A reading SHALL fail when the site answers with an error status, does not answer completely within 15 seconds, breaks the connection before the end of its answer, or answers with something that is not a feed. The service SHALL record since when the source fails and the class of the last failure, never the address nor the text of an error. A source failing for 24 hours or less SHALL be asked at each reading time; beyond, once a day. A successful reading SHALL clear the failure (RG-111).
 
 #### Scenario: An error status is a failed reading
 - **GIVEN** a source read successfully at 05:00
@@ -76,6 +76,11 @@ A reading SHALL fail when the site answers with an error status, does not answer
 - **GIVEN** two sources, one of which starts its answer and never ends it
 - **WHEN** a reading time comes
 - **THEN** the slow source is failing with the class `timeout`, none of its articles is kept, and the other source is read
+
+#### Scenario: A connection cut in the middle of an answer is a failed reading
+- **GIVEN** a source whose site closes the connection after the first article of its feed
+- **WHEN** a reading time comes
+- **THEN** the source is failing with the class `unreachable`, and none of its articles is kept
 
 #### Scenario: A page that is not a feed is a failed reading
 - **GIVEN** a source that answers `200` with a web page
@@ -106,7 +111,7 @@ When no site answered any request of a round of readings, the service SHALL reco
 - **THEN** only the second is failing, with the class `unreachable`
 
 ### Requirement: A source is asked only for what changed
-After a complete reading whose articles are saved, the next request SHALL carry the validators the site gave, and an answer that nothing changed SHALL be a successful reading. After any other reading, the next request SHALL carry none, so that no article is lost behind an answer that nothing changed (RG-111).
+After a complete reading whose articles are saved, the next request SHALL carry the validators the site gave, and an answer that nothing changed SHALL be a successful reading. A failed or an unchanged reading SHALL leave those validators as they are. After a reading in part, or one whose articles are not saved, the next request SHALL carry none from it, so that no article is lost behind an answer that nothing changed. Nor SHALL it carry any when the clock was wrong: after a reading dated in the future, until a reading succeeds, and after a deletion of old articles made while the source had not been asked for more than 7 days (RG-111).
 
 #### Scenario: An unchanged source is a successful reading
 - **GIVEN** a source whose site gave an `ETag` and a `Last-Modified` date
@@ -117,6 +122,11 @@ After a complete reading whose articles are saved, the next request SHALL carry 
 - **GIVEN** a source with a validator, whose feed is broken halfway
 - **WHEN** it is read, then read again at the next reading time
 - **THEN** the second request carries no validator
+
+#### Scenario: Articles deleted by a wrong clock come back
+- **GIVEN** an article collected the same day, from a source whose site gives a validator, then deleted because the service started with a clock three months ahead
+- **WHEN** the service starts again with the right time, whether or not the source was read with the wrong one
+- **THEN** the source is read without validator, and the article is kept again
 
 #### Scenario: A reading whose articles are not saved is asked again in full
 - **GIVEN** a source whose site gives a validator, and a database that refuses to write its articles
@@ -147,12 +157,22 @@ The service SHALL read feeds in RSS 2.0, RSS 1.0 and Atom, in the character set 
 - **THEN** the articles are kept as published at 06:00 and 13:00 UTC
 
 ### Requirement: A damaged or hostile feed never costs more than itself
-A feed broken before its end, or longer than 2 MB once decompressed, SHALL keep the articles read whole before that point and count as a successful, incomplete reading. A feed without any readable beginning, or nested beyond reason, SHALL be a failed reading. The other sources SHALL still be read (RG-111).
+A feed broken before its end, longer than 2 MB once decompressed, of more than 5,000 entries, or with a tag of more than 256 KB SHALL keep the articles read whole before that point and count as a successful, incomplete reading. An entry left open SHALL be dropped, the entries after it read, and the reading SHALL count as incomplete too. A feed without any readable beginning, or nested beyond reason, SHALL be a failed reading. The other sources SHALL still be read (RG-111).
 
 #### Scenario: A feed broken halfway keeps the articles before the break
 - **GIVEN** a feed of three entries whose third is cut in the middle
 - **WHEN** it is read
 - **THEN** the first two articles are kept, and the source is not failing
+
+#### Scenario: An entry left open is dropped and the feed asked again in full
+- **GIVEN** a feed of three entries, the closing tag of the first missing, whose site gives a validator
+- **WHEN** it is read, then read again, mended, at the next reading time
+- **THEN** the last two articles are kept, then the first one too
+
+#### Scenario: A feed of more than 5,000 entries keeps the first 5,000
+- **GIVEN** a feed of 5,001 entries, whose site gives a validator
+- **WHEN** it is read
+- **THEN** the first 5,000 articles are kept, the source is not failing, and no validator is kept
 
 #### Scenario: A feed over 2 MB keeps the articles of its beginning
 - **GIVEN** a compressed feed of more than 2 MB once decompressed
@@ -163,6 +183,11 @@ A feed broken before its end, or longer than 2 MB once decompressed, SHALL keep 
 - **GIVEN** two sources, the first answering 2 MB of elements opened one inside the other
 - **WHEN** a reading time comes
 - **THEN** the first source is failing with the class `not_feed`, and the second is read
+
+#### Scenario: A feed with a tag beyond reason keeps the articles before it
+- **GIVEN** two sources, the first answering a validator and a feed of two entries, the second of which starts with a tag of 1 MB, full of attributes
+- **WHEN** a reading time comes
+- **THEN** the first article of that feed is kept, its source is not failing and no validator is kept, and the second source is read
 
 ### Requirement: An article is kept as its source announces it
 Of an article, the service SHALL keep its title, its link, its publication date, the time it was collected and, as plain text of at most 1,000 characters, its summary or else the beginning of the content the feed gives. An entry without a title, a web link or a readable date SHALL be ignored and counted; an entry published more than 7 days before the reading SHALL be ignored. A publication date later than the reading SHALL become the time of the reading (RG-113).
@@ -295,7 +320,7 @@ When the service is asked to stop during a reading, it SHALL abandon it at once 
 - **THEN** the stop does not wait for the site, the source is not failing, and it is read at once at the new start
 
 ### Requirement: The logs of the readings hold no content
-Each round of readings SHALL write, for each user, one log line with its outcome, the number of sources read, unchanged, read in part and failed, of articles added and updated, of entries ignored, and its duration. A source that starts or stops failing, and a feed read in part, SHALL write one line with the key of the source in the starting list. No line SHALL hold a title, a summary, an address, a host nor the text of a network error.
+Each round of readings that ends SHALL write, for each user, one log line with its outcome, the number of sources read, unchanged, read in part and failed, of articles added and updated, of entries ignored, and its duration. A source that starts or stops failing, and a feed read in part, SHALL write one line with the key of the source in the starting list. No line SHALL hold a title, a summary, an address, a host nor the text of a network error.
 
 #### Scenario: The log lines name sources by key and hold no content
 - **GIVEN** a source that gives articles, one read in part and one whose site refuses the connection
