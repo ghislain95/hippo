@@ -1,8 +1,10 @@
 // expo-file-system in memory (settings design D6): the caches folder, its files and folders, and
 // the native download, answered by a `FakeExport` apart from the writes. `renderApp` mocks
-// `expo-file-system` with `fakeFileSystemModule`. Only what `api/download.ts` uses is there: the
-// classes `File`, `Directory` and `Paths`, `File.downloadFileAsync`, `File.open` and its
-// `FileHandle` (read only), `FileMode`. Imported by tests only.
+// `expo-file-system` with `fakeFileSystemModule`. Only what the app uses is there: the classes
+// `File`, `Directory` and `Paths`, `FileMode`; for `api/download.ts`, `File.downloadFileAsync`,
+// `File.open` and its `FileHandle` (read only); for the images of the captures (app-capture design
+// D4, D7), `size`, `copy` and the multipart `upload`, answered by `answerUploadsWith`. Imported by
+// tests only.
 import { aTruncatedZip, aZip } from './zipBytes';
 
 const CACHE = 'file:///cache/';
@@ -12,6 +14,39 @@ const disk = { folders: new Set<string>([CACHE]), files: new Map<string, Uint8Ar
 
 /** The server of the downloads, changed by each `renderApp`. */
 const servers: { current: FakeExport | null } = { current: null };
+
+/** What a native multipart upload sends, as a server receives it. */
+export type NativeUpload = {
+  url: string;
+  method: string;
+  headers: Record<string, string>;
+  /** The text parts. */
+  fields: Record<string, string>;
+  file: { field: string; name: string; type: string; bytes: Uint8Array };
+  sessionType: string;
+  signal: AbortSignal | undefined;
+};
+
+export type NativeUploadAnswer = { status: number; body: string; headers: Record<string, string> };
+
+/** Answers an upload, or rejects without an answer or once its signal is aborted. */
+export type UploadServer = (upload: NativeUpload) => Promise<NativeUploadAnswer>;
+
+/** The server of the uploads, and whether the copies fail (a full disk). */
+const phone: { uploadServer: UploadServer | null; copiesFail: boolean } = {
+  uploadServer: null,
+  copiesFail: false,
+};
+
+/** Every upload from now on goes to `server`: `setUp` gives the `FakeWrites` of the harness. */
+export function answerUploadsWith(server: UploadServer): void {
+  phone.uploadServer = server;
+}
+
+/** Makes every copy of a file reject, as a full disk does, until the next `resetFileSystem`. */
+export function failCopies(fail: boolean): void {
+  phone.copiesFail = fail;
+}
 
 type Part = string | FakeFile | FakeDirectory;
 
@@ -87,6 +122,26 @@ type DownloadOptions = {
   signal?: AbortSignal;
 };
 
+type UploadOptions = {
+  httpMethod?: string;
+  uploadType?: number;
+  headers?: Record<string, string>;
+  fieldName?: string;
+  mimeType?: string;
+  parameters?: Record<string, string>;
+  sessionType?: string;
+  signal?: AbortSignal;
+};
+
+/** expo-file-system's `UploadType`. */
+const UploadType = { BINARY_CONTENT: 0, MULTIPART: 1 } as const;
+
+function abortError(message: string): Error {
+  const error = new Error(message);
+  error.name = 'AbortError';
+  return error;
+}
+
 class FakeFile {
   readonly uri: string;
 
@@ -107,6 +162,59 @@ class FakeFile {
       throw new Error('The file does not exist');
     }
     disk.files.delete(this.uri);
+  }
+
+  /** Its bytes; 0 for a file that does not exist, as the native property. */
+  get size(): number {
+    return disk.files.get(this.uri)?.length ?? 0;
+  }
+
+  async copy(
+    destination: FakeDirectory | FakeFile,
+    { overwrite = false }: { overwrite?: boolean } = {},
+  ): Promise<void> {
+    const bytes = disk.files.get(this.uri);
+    const target =
+      destination instanceof FakeDirectory ? new FakeFile(destination, this.name) : destination;
+    if (bytes === undefined || phone.copiesFail || !disk.folders.has(parentOf(target.uri))) {
+      throw new Error('The file cannot be copied');
+    }
+    if (target.exists && !overwrite) {
+      throw new Error('The destination already exists');
+    }
+    disk.files.set(target.uri, bytes);
+  }
+
+  /** The native upload, multipart only: any answer resolves, whatever its status. */
+  async upload(url: string, options: UploadOptions = {}): Promise<NativeUploadAnswer> {
+    const { signal } = options;
+    const bytes = disk.files.get(this.uri);
+    if (signal?.aborted) {
+      throw abortError('The upload was aborted');
+    }
+    if (bytes === undefined) {
+      throw new Error('UnableToUpload: the file cannot be read');
+    }
+    if (options.uploadType !== UploadType.MULTIPART) {
+      throw new Error('The fake file system uploads in multipart only');
+    }
+    if (phone.uploadServer === null) {
+      throw new Error('No upload server in this test');
+    }
+    return phone.uploadServer({
+      url,
+      method: options.httpMethod ?? 'POST',
+      headers: { ...options.headers },
+      fields: { ...options.parameters },
+      file: {
+        field: options.fieldName ?? 'file',
+        name: this.name,
+        type: options.mimeType ?? 'application/octet-stream',
+        bytes,
+      },
+      sessionType: options.sessionType ?? 'background',
+      signal,
+    });
   }
 
   /** A handle on its bytes; the fake reads only (`FileMode.ReadOnly`). */
@@ -209,6 +317,7 @@ class FakeFileHandle {
 export const fakeFileSystemModule = {
   File: FakeFile,
   FileMode,
+  UploadType,
   Directory: FakeDirectory,
   Paths: {
     get cache() {
@@ -301,10 +410,7 @@ export class FakeExport {
 
   /** The files of the caches, by their path under it (`export/hippo-export-….zip`). */
   cacheFiles(): string[] {
-    return [...disk.files.keys()]
-      .filter((uri) => uri.startsWith(CACHE))
-      .map((uri) => uri.slice(CACHE.length))
-      .sort();
+    return cacheFiles();
   }
 
   download(
@@ -354,9 +460,7 @@ export class FakeExport {
       const abort = () => {
         this.running = null;
         seen.aborted = true;
-        const error = new Error('The download was aborted');
-        error.name = 'AbortError';
-        reject(error);
+        reject(abortError('The download was aborted'));
       };
       if (options.signal?.aborted) {
         abort();
@@ -373,18 +477,43 @@ export class FakeExport {
   }
 }
 
+/** The files of the caches, by their path under it (`captures/….heic`), sorted. */
+export function cacheFiles(): string[] {
+  return [...disk.files.keys()]
+    .filter((uri) => uri.startsWith(CACHE))
+    .map((uri) => uri.slice(CACHE.length))
+    .sort();
+}
+
+/** The bytes of a file of the caches; null when it is not there. */
+export function cacheFileBytes(path: string): Uint8Array | null {
+  return disk.files.get(`${CACHE}${path}`) ?? null;
+}
+
+/** Writes a file in the caches, its folders created; answers its uri. */
+export function putCacheFile(path: string, bytes: Uint8Array = new Uint8Array(0)): string {
+  const file = new FakeFile(CACHE, path);
+  new FakeDirectory(parentOf(file.uri)).create({ intermediates: true, idempotent: true });
+  disk.files.set(file.uri, bytes);
+  return file.uri;
+}
+
+/** iOS makes room: every file of the caches is deleted. */
+export function emptyCaches(): void {
+  disk.files.clear();
+}
+
 /**
- * A new phone: the caches folder holding `cacheFiles` (paths under it) and nothing else, its
- * downloads answered by a new `FakeExport`.
+ * A new phone: the caches folder holding `paths` (under it) and nothing else, its downloads
+ * answered by a new `FakeExport`; its uploads still go to the server given last.
  */
-export function resetFileSystem(cacheFiles: string[] = []): FakeExport {
+export function resetFileSystem(paths: string[] = []): FakeExport {
   disk.folders = new Set([CACHE]);
   disk.files = new Map();
   handles.open = 0;
-  for (const path of cacheFiles) {
-    const file = new FakeFile(CACHE, path);
-    new FakeDirectory(parentOf(file.uri)).create({ intermediates: true, idempotent: true });
-    disk.files.set(file.uri, new Uint8Array(0));
+  phone.copiesFail = false;
+  for (const path of paths) {
+    putCacheFile(path);
   }
   const server = new FakeExport();
   servers.current = server;

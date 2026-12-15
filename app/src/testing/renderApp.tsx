@@ -6,8 +6,11 @@
 import { act, cleanup, fireEvent, renderRouter, screen, within } from 'expo-router/testing-library';
 import type { ReactElement } from 'react';
 import {
+  ActionSheetIOS,
   Alert,
   Appearance,
+  DeviceEventEmitter,
+  Dimensions,
   ScrollView,
   Share,
   StyleSheet,
@@ -18,11 +21,17 @@ import {
 import { createApiClient, type ApiClient } from '@/api/client';
 import { lastPage } from '@/features/offline/__fixtures__/builders';
 import { answers, TEST_SERVER_URL, TEST_TOKEN } from '@/features/offline/__fixtures__/fakeServer';
-import { setUp, syncLast, type Harness } from '@/features/offline/__fixtures__/harness';
+import {
+  imageOptions,
+  setUp,
+  syncLast,
+  type Harness,
+} from '@/features/offline/__fixtures__/harness';
 import type { CacheDb } from '@/features/offline/db/CacheDb';
 import { createSyncEngine, type SyncEngine } from '@/features/offline/sync';
 
-import { resetFileSystem, type FakeExport } from './fakeFileSystem';
+import { answerUploadsWith, resetFileSystem, type FakeExport } from './fakeFileSystem';
+import { resetImagePicker, type FakeImagePicker } from './fakeImagePicker';
 import { FakeStats, type StatsAnswer } from './fakeStats';
 import { FakeWrites } from './fakeWrites';
 import {
@@ -30,6 +39,9 @@ import {
   themeChoiceMemory,
   type MemoryThemeChoiceStore,
 } from './themeChoiceMemory';
+
+/** A text, a URL without any text (as some apps copy a link), or a clipboard that cannot be read. */
+export type ClipboardContent = string | { url: string } | Error;
 
 /** What the mocked modules below hand to the app. */
 const mockApp: {
@@ -39,11 +51,17 @@ const mockApp: {
   menuChildren: Record<string, unknown>[];
   /** The titles of the actions of each context menu drawn, by the `testID` of its child. */
   menuTitles: { testID: unknown; titles: string[] }[];
+  /** What the clipboard gives: its text, empty without any; an error when it cannot be read. */
+  clipboard: ClipboardContent;
+  /** How many times its content was read: iOS may ask the user at each. */
+  clipboardReads: number;
 } = {
   engine: null,
   client: null,
   menuChildren: [],
   menuTitles: [],
+  clipboard: '',
+  clipboardReads: 0,
 };
 
 jest.mock('@/features/offline/appEngine', () => ({ createAppEngine: () => mockApp.engine }));
@@ -97,8 +115,36 @@ jest.mock(
   () =>
     jest.requireActual<typeof import('./fakeFileSystem')>('./fakeFileSystem').fakeFileSystemModule,
 );
+// The iOS photo picker (app-capture design D7).
+jest.mock(
+  'expo-image-picker',
+  () =>
+    jest.requireActual<typeof import('./fakeImagePicker')>('./fakeImagePicker')
+      .fakeImagePickerModule,
+);
 // The system clipboard is a native boundary, like Alert (item-fiche design D17).
-jest.mock('expo-clipboard', () => ({ setStringAsync: jest.fn(() => Promise.resolve(true)) }));
+jest.mock('expo-clipboard', () => ({
+  setStringAsync: jest.fn(() => Promise.resolve(true)),
+  // What the clipboard holds is told without reading it; its content is read by the two others.
+  hasStringAsync: async () => mockApp.clipboard !== '' && !mockClipboardUrl(),
+  hasUrlAsync: async () => mockClipboardUrl() !== null,
+  // iOS answers an empty text when the user refuses the paste, as for an empty clipboard.
+  getStringAsync: async () => {
+    mockApp.clipboardReads += 1;
+    if (mockApp.clipboard instanceof Error) {
+      throw mockApp.clipboard;
+    }
+    return typeof mockApp.clipboard === 'string' ? mockApp.clipboard : '';
+  },
+  getUrlAsync: async () => {
+    mockApp.clipboardReads += 1;
+    return mockClipboardUrl();
+  },
+}));
+const mockClipboardUrl = () =>
+  typeof mockApp.clipboard === 'object' && 'url' in mockApp.clipboard
+    ? mockApp.clipboard.url
+    : null;
 // Keeping the screen awake is a native boundary too (fiche-templates design D5, D9).
 jest.mock('expo-keep-awake', () => ({
   activateKeepAwakeAsync: jest.fn(() => Promise.resolve()),
@@ -191,9 +237,11 @@ export type App = Harness & {
   stats: FakeStats;
   /** The native download of GET /api/export, and the caches folder it writes in. */
   export: FakeExport;
+  /** The iOS photo picker: cancelled, until the test says what the user chooses. */
+  picker: FakeImagePicker;
   /** The theme choice's store, in memory. */
   themeStore: MemoryThemeChoiceStore;
-  /** The writes, management and item ones: `/api/…` but the sync. */
+  /** The writes, management and item ones, and the captures: `/api/…` but the sync. */
   writes: FakeWrites;
   pathname: () => string;
   /**
@@ -213,6 +261,8 @@ export type AppOptions = {
   initialUrl?: string;
   /** Wraps the copy the app opens; null makes it unavailable. */
   openDb?: (db: CacheDb) => Promise<CacheDb | null>;
+  /** Wraps the queue the app opens, to make its writes fail. */
+  openQueue?: (db: CacheDb) => Promise<CacheDb | null>;
   /** Prepares the server's answers to the app's syncs; none is answered otherwise. */
   server?: (server: Harness['server']) => void;
   /** Prepares the answers to the app's other `/api/…` requests, before it starts. */
@@ -227,6 +277,11 @@ export type AppOptions = {
   holdThemeChoice?: boolean;
   /** Files in the caches folder at launch, by their path under it (`export/old.zip`). */
   cacheFiles?: string[];
+  /**
+   * The app opened again on the same phone as this previous `renderApp`, which it ends, whatever it
+   * was doing: its copy, its queue and its files are kept. The servers and the picker are new.
+   */
+  relaunch?: App;
 };
 
 export const NOW = '2026-12-03T10:00:00+01:00';
@@ -241,6 +296,7 @@ export async function renderApp({
   now = NOW,
   initialUrl = '/',
   openDb = async (db) => db,
+  openQueue = async (db) => db,
   server,
   writes: prepareWrites,
   stats: statsAnswer,
@@ -248,10 +304,14 @@ export async function renderApp({
   keepThemeChoice = false,
   holdThemeChoice = false,
   cacheFiles,
+  relaunch,
 }: AppOptions = {}): Promise<App> {
   await cleanup();
   jest.useRealTimers();
-  const h = await setUp();
+  // Closed first: what the ended app still waited for can write nothing more.
+  await relaunch?.db.close();
+  await relaunch?.queueDb.close();
+  const h = await setUp(relaunch?.folder);
   if (content !== undefined) {
     h.clock.ms = Date.parse(syncedAt ?? now);
     await syncLast(h, content, 'T1');
@@ -267,6 +327,7 @@ export async function renderApp({
   const health = new FakeHealth();
   const writes = new FakeWrites();
   prepareWrites?.(writes);
+  answerUploadsWith(writes.receiveUpload);
   const stats = new FakeStats();
   if (statsAnswer !== undefined) {
     stats.answer = statsAnswer;
@@ -285,16 +346,19 @@ export async function renderApp({
   });
   const engine = createSyncEngine({
     openDb: () => openDb(h.db),
-    openQueue: async () => h.queueDb,
+    openQueue: () => openQueue(h.queueDb),
     client: h.server.client,
     // The app's own client: the replay's writes reach `writes`, as the management writes do.
     writeClient: client,
+    ...imageOptions(),
     now: () => h.clock.ms,
   });
   mockApp.engine = engine;
   mockApp.menuChildren = [];
   mockApp.menuTitles = [];
   mockApp.client = client;
+  mockApp.clipboard = '';
+  mockApp.clipboardReads = 0;
 
   const themeStore = keepThemeChoice
     ? themeChoiceMemory.store
@@ -302,10 +366,12 @@ export async function renderApp({
   if (holdThemeChoice) {
     themeStore.hold();
   }
-  const exportServer = resetFileSystem(cacheFiles);
+  const exportServer = relaunch?.export ?? resetFileSystem(cacheFiles);
+  const picker = resetImagePicker();
 
   recordSearchCommands();
   recordAlerts();
+  recordActionSheets();
   recordShareSheets();
   recordColorSchemes();
   jest.requireMock<{ setStringAsync: jest.Mock }>('expo-clipboard').setStringAsync.mockClear();
@@ -321,6 +387,7 @@ export async function renderApp({
     health,
     stats,
     export: exportServer,
+    picker,
     themeStore,
     writes,
     pathname: () => router.getPathname(),
@@ -387,11 +454,14 @@ export function inLibraryList(): Queries {
   return within(inTab('library').getByTestId('library-list'));
 }
 
-/** The titles of the cards listed, in order. */
+/** The titles of the cards listed, in order; the captures to send above them are not cards. */
 export function listedTitles(): string[] {
   const list = inTab('library').getByTestId('library-list');
   return hosts(
-    (node) => node.props.accessibilityRole === 'button' && /, /.test(labelOf(node)),
+    (node) =>
+      node.props.accessibilityRole === 'button' &&
+      node.props.testID !== 'to-send-line' &&
+      /, /.test(labelOf(node)),
     list,
   ).map((node) => labelOf(node).split(', ')[0] ?? '');
 }
@@ -644,6 +714,43 @@ export async function answerPrompt(value: string, text: string): Promise<void> {
   await settle(50);
 }
 
+export type ShownActionSheet = {
+  title?: string;
+  options: string[];
+  /** The option drawn in red, if any. */
+  destructive?: string;
+};
+
+const actionSheets: { sheet: ShownActionSheet; choose: (index: number) => void }[] = [];
+
+/** Records the native action sheets, which jest does not draw. */
+function recordActionSheets(): void {
+  actionSheets.length = 0;
+  jest
+    .spyOn(ActionSheetIOS, 'showActionSheetWithOptions')
+    .mockImplementation(({ title, options, destructiveButtonIndex }, callback) => {
+      const destructive =
+        typeof destructiveButtonIndex === 'number' ? options[destructiveButtonIndex] : undefined;
+      actionSheets.push({ sheet: { title, options, destructive }, choose: callback });
+    });
+}
+
+/** The action sheets shown since the app started, in order. */
+export function actionSheetsShown(): ShownActionSheet[] {
+  return actionSheets.map(({ sheet }) => sheet);
+}
+
+/** Chooses an option of the last action sheet. */
+export async function chooseInActionSheet(option: string): Promise<void> {
+  const last = actionSheets.at(-1);
+  const index = last?.sheet.options.indexOf(option) ?? -1;
+  if (last === undefined || index < 0) {
+    throw new Error(`No option ${option} on the last action sheet`);
+  }
+  await act(async () => last.choose(index));
+  await settle(50);
+}
+
 /**
  * The `style` given to each child of the context menu since the app started. The menu's link (a
  * Radix `Slot`) keeps a plain object only: an array or a function is dropped on iOS.
@@ -686,6 +793,47 @@ export async function goBack(): Promise<void> {
   const { router } = jest.requireActual<typeof import('expo-router')>('expo-router');
   await act(async () => router.back());
   await settle(50);
+}
+
+/**
+ * Swipes the sheet shown above the tabs down, as iOS tells it: closed, or, while its screen prevents
+ * its removal, the attempt alone (`presentationControllerDidAttemptToDismiss`, `RNSScreen.mm`).
+ */
+export async function swipeSheetDown(): Promise<void> {
+  const sheets = hosts((node) => node.props.stackPresentation === 'formSheet');
+  const { props } = only(sheets.slice(-1), 'sheet');
+  if (props.gestureEnabled === false) {
+    return;
+  }
+  await act(async () => {
+    const event = { nativeEvent: { dismissCount: 1 } };
+    if (props.preventNativeDismiss) {
+      props.onNativeDismissCancelled(event);
+    } else {
+      props.onDismissed(event);
+    }
+  });
+  await settle(50);
+}
+
+/** What the system clipboard holds from now on. */
+export function fillClipboard(content: ClipboardContent): void {
+  mockApp.clipboard = content;
+}
+
+/** How many times the app read the content of the clipboard since it started. */
+export function clipboardReads(): number {
+  return mockApp.clipboardReads;
+}
+
+/** Shows the keyboard over the bottom `height` points of the screen, or hides it (0), as iOS tells. */
+export async function moveKeyboard(height: number): Promise<void> {
+  const screenY = Dimensions.get('window').height - height;
+  await act(async () => {
+    DeviceEventEmitter.emit('keyboardWillChangeFrame', {
+      endCoordinates: { screenX: 0, screenY, width: 400, height: height || 336 },
+    });
+  });
 }
 
 /** The texts given to the system clipboard since the app started. */

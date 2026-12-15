@@ -1,4 +1,14 @@
-import { exportAnswers, fakeFileSystemModule, resetFileSystem } from './fakeFileSystem';
+import {
+  answerUploadsWith,
+  cacheFileBytes,
+  cacheFiles,
+  emptyCaches,
+  exportAnswers,
+  failCopies,
+  fakeFileSystemModule,
+  putCacheFile,
+  resetFileSystem,
+} from './fakeFileSystem';
 import { aTruncatedZip, aZip } from './zipBytes';
 
 const { File, FileMode, Directory, Paths } = fakeFileSystemModule;
@@ -166,5 +176,49 @@ describe('the fake file system of the export', () => {
     server.failOpen = true;
     expect(() => file.open(FileMode.ReadOnly)).toThrow('open');
     expect(server.openHandles()).toBe(0);
+  });
+});
+
+describe('the fake file system of the captures', () => {
+  const BYTES = new Uint8Array([1, 2, 3]);
+
+  test('a copy needs its folder, a free name and room on the disk', async () => {
+    resetFileSystem();
+    const file = new File(putCacheFile('a.png', BYTES));
+    const folder = new Directory(Paths.cache, 'captures');
+
+    await expect(file.copy(new File(folder, 'b.png'))).rejects.toThrow('copied');
+    folder.create();
+    await file.copy(new File(folder, 'b.png'));
+    await expect(file.copy(new File(folder, 'b.png'))).rejects.toThrow('already exists');
+    await file.copy(new File(folder, 'b.png'), { overwrite: true });
+    failCopies(true);
+    await expect(file.copy(new File(folder, 'c.png'))).rejects.toThrow('copied');
+
+    expect(cacheFiles()).toEqual(['a.png', 'captures/b.png']);
+    expect(cacheFileBytes('captures/b.png')).toEqual(BYTES);
+    expect([file.size, new File(folder, 'c.png').size]).toEqual([3, 0]);
+    emptyCaches();
+    expect(cacheFiles()).toEqual([]);
+  });
+
+  test('an upload reaches the server given, or rejects before it', async () => {
+    resetFileSystem();
+    const file = new File(putCacheFile('a.png', BYTES));
+    const server = jest.fn(async () => ({ status: 201, body: '{}', headers: {} }));
+    answerUploadsWith(server);
+    const options = { uploadType: fakeFileSystemModule.UploadType.MULTIPART };
+
+    expect(await file.upload(URL, options)).toEqual({ status: 201, body: '{}', headers: {} });
+    const controller = new AbortController();
+    controller.abort();
+    await expect(file.upload(URL, { ...options, signal: controller.signal })).rejects.toMatchObject(
+      { name: 'AbortError' },
+    );
+    await expect(file.upload(URL)).rejects.toThrow('multipart');
+    file.delete();
+    await expect(file.upload(URL, options)).rejects.toThrow('UnableToUpload');
+
+    expect(server).toHaveBeenCalledTimes(1);
   });
 });

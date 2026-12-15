@@ -100,7 +100,8 @@ export function nextMidnight(now: number): number {
   return new Date(day.getFullYear(), day.getMonth(), day.getDate() + 1).getTime();
 }
 
-function formatTime(ms: number): string {
+/** « 09:38 ». */
+export function formatTime(ms: number): string {
   return format(ms, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 }
 

@@ -4,7 +4,10 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect, useMemo, useState } from 'react';
 
 import { clearExports } from '@/api/download';
+import { CaptureNotices } from '@/features/capture/CaptureNotices';
+import { captureTexts } from '@/features/capture/texts';
 import { LibraryFilters } from '@/features/library/LibraryFilters';
+import { clearLeftoverPhotos } from '@/features/offline/queue/captureFiles';
 import { ReplayRefusals } from '@/features/offline/ReplayRefusals';
 import { SyncProvider } from '@/features/offline/SyncProvider';
 import { createThemeChoiceStore } from '@/features/settings/themeChoiceStore';
@@ -23,12 +26,16 @@ const sheet: NativeStackNavigationOptions = {
 
 /**
  * The theme chosen in Réglages, read before anything is drawn (settings design D1): the stack
- * below reads it. At launch, the export folder is emptied (settings design D6).
+ * below reads it. At launch, the export folder is emptied (settings design D6), and what a killed
+ * app left of a photo being chosen or sent (app-capture design D7).
  */
 export default function RootLayout() {
   const [store] = useState(createThemeChoiceStore);
-  // An archive left by an export the app was killed during: the app keeps none (RG-92).
-  useEffect(clearExports, []);
+  // Left by an app killed during an export, a choice or an upload: the app keeps none (RG-92).
+  useEffect(() => {
+    clearExports();
+    clearLeftoverPhotos();
+  }, []);
   return (
     <ThemeChoiceProvider store={store}>
       <RootStack />
@@ -45,11 +52,16 @@ function RootStack() {
     <QueryClientProvider client={queryClient}>
       <SyncProvider>
         <ReplayRefusals />
+        <CaptureNotices />
         <LibraryFilters>
           <ThemeProvider value={navigationTheme}>
             <Stack screenOptions={{ contentStyle: { backgroundColor: theme.colors.background } }}>
               <Stack.Screen name="(tabs)" options={{ title: 'Hippo', headerShown: false }} />
               <Stack.Screen name="settings" options={{ ...sheet, title: 'Réglages' }} />
+              <Stack.Screen
+                name="capture"
+                options={{ ...sheet, sheetAllowedDetents: [1], title: captureTexts.title }}
+              />
               <Stack.Screen
                 name="filter/[kind]"
                 options={{ ...sheet, contentStyle: { backgroundColor: theme.colors.surface } }}

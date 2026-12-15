@@ -105,11 +105,15 @@ A link to no screen of the app SHALL show « Page introuvable. » and « Aller �
 - **THEN** « Page introuvable. » was visible, and Aujourd'hui is shown, with one set of tabs only
 
 ### Requirement: Réglages opens from every tab
-Each tab SHALL show a button labelled « Réglages » that opens Réglages above the tabs; there SHALL be no capture button yet (E5-05).
+Each tab SHALL show a button labelled « Réglages » that opens Réglages above the tabs, and, before it, a button labelled « Capturer » that opens the Capture sheet above the tabs (`capture-screen`, RG-01).
 
 #### Scenario: Réglages opens from a tab
 - **WHEN** the « Réglages » button of Aujourd'hui, then of Bibliothèque, then of Explorer, is pressed
-- **THEN** Réglages is shown each time, and no capture button is shown
+- **THEN** Réglages is shown each time
+
+#### Scenario: The capture opens from a tab
+- **WHEN** the « Capturer » button of Aujourd'hui, then of Bibliothèque, then of Explorer, is pressed
+- **THEN** the Capture sheet is shown each time
 
 ### Requirement: Réglages shows the state of the server and of the copy
 Réglages SHALL show the server state (« Serveur joignable » when `GET /healthz` answers `200`, « Serveur injoignable » as an alert otherwise or after 10 seconds without answer), the last sync, the number of items on the iPhone, the version, and « Synchroniser maintenant », disabled while a sync runs.

@@ -8,6 +8,7 @@ import {
   type NativeSyntheticEvent,
 } from 'react-native';
 
+import { ToSendBlock } from '@/features/capture/ToSendBlock';
 import { CopyGate } from '@/features/offline/CopyGate';
 import type { LibraryEntry } from '@/features/offline/queries';
 import { ResyncNotice } from '@/features/offline/ResyncNotice';
@@ -101,6 +102,11 @@ export function LibraryScreen() {
                 ) : null}
               </View>
             ) : null}
+            {hasSearch(filters) || hasFilter(filters) ? null : (
+              <View style={{ paddingHorizontal: theme.spacing.lg }}>
+                <ToSendBlock />
+              </View>
+            )}
           </View>
         }
         ListEmptyComponent={

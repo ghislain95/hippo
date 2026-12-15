@@ -127,4 +127,39 @@ describe('FakeWrites, the fake server of the management writes', () => {
 
     expect(answer.response.status).toBe(599);
   });
+
+  test('an upload takes the same script and is recorded among the requests', async () => {
+    const writes = new FakeWrites();
+    const upload = {
+      url: 'http://hippo.test/api/items',
+      method: 'POST',
+      headers: { Authorization: 'Bearer t' },
+      fields: { is_private: 'false' },
+      file: { field: 'image', name: 'a.png', type: 'image/png', bytes: new Uint8Array([1]) },
+      sessionType: 'foreground',
+      signal: undefined,
+    };
+    writes.answer(writeAnswers.created({ id: 'A' }), writeAnswers.noAnswer());
+
+    expect(await writes.receiveUpload(upload)).toEqual({
+      status: 201,
+      body: '{"id":"A"}',
+      headers: {},
+    });
+    await expect(writes.receiveUpload(upload)).rejects.toThrow();
+    writes.networkOff = true;
+    await expect(writes.receiveUpload(upload)).rejects.toThrow('UnableToUpload');
+
+    expect(writes.requests).toHaveLength(2);
+    expect(writes.requests[0]).toEqual({
+      method: 'POST',
+      path: '/api/items',
+      body: {
+        is_private: 'false',
+        image: { name: 'a.png', type: 'image/png', bytes: new Uint8Array([1]) },
+      },
+      authorization: 'Bearer t',
+      aborted: false,
+    });
+  });
 });

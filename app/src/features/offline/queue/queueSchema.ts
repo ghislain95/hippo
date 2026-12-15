@@ -1,15 +1,18 @@
 import type { CacheDb, CacheExecutor } from '@/features/offline/db/CacheDb';
 
 /** The schema version of the queue this build creates (`PRAGMA user_version`, design D2). */
-export const QUEUE_VERSION = 1;
+export const QUEUE_VERSION = 2;
 
 /**
- * The queue's tables, version 1 (item-fiche design D2): its own file, never dropped with the
- * copy. `seq` follows the last change of a row and is never reused; `body` is the JSON body sent,
- * exactly; `analyzed_at` is the analysis date of the fiche a position was measured on;
- * `written_ms` is when the user made the write; `accepted_ms` is null while pending.
+ * The migrations, in order: entry n brings a queue from version n to n + 1. A later version adds
+ * an entry, it never edits one, as the copy's (`schema.ts`).
  */
-const TABLES = `
+const MIGRATIONS: readonly string[] = [
+  // Entry 1 (item-fiche design D2), the writes of existing items: `seq` follows the last change of
+  // a row and is never reused; `body` is the JSON body sent, exactly; `analyzed_at` is the
+  // analysis date of the fiche a position was measured on; `written_ms` is when the user made the
+  // write; `accepted_ms` is null while pending.
+  `
   CREATE TABLE queue_state (id INTEGER PRIMARY KEY CHECK (id = 1), fingerprint TEXT) STRICT;
   INSERT INTO queue_state (id) VALUES (1);
   CREATE TABLE writes (
@@ -21,26 +24,51 @@ const TABLES = `
     written_ms INTEGER NOT NULL,
     accepted_ms INTEGER,
     UNIQUE (item_id, kind)
-  ) STRICT;`;
+  ) STRICT;`,
+  // Entry 2 (app-capture design D1), the captures: `body` is the JSON of the contract's members,
+  // `client_id` included, without the image; `image` is the format of an image and `size` its
+  // bytes, its file being `<client_id>.<format>`; `attempted` is set before the first sending
+  // leaves; `item_id` is the item the server answered; `known_ms` is the newest creation date the
+  // copy knew at the capture, null for an empty copy (D5).
+  `
+  CREATE TABLE captures (
+    seq INTEGER PRIMARY KEY AUTOINCREMENT,
+    client_id TEXT NOT NULL UNIQUE,
+    kind TEXT NOT NULL CHECK (kind IN ('link', 'note', 'image')),
+    body TEXT NOT NULL,
+    image TEXT CHECK (image IN ('heic', 'png', 'webp', 'jpeg')),
+    size INTEGER,
+    captured_ms INTEGER NOT NULL,
+    attempted INTEGER NOT NULL DEFAULT 0 CHECK (attempted IN (0, 1)),
+    accepted_ms INTEGER,
+    item_id TEXT,
+    known_ms INTEGER,
+    refused_status INTEGER,
+    refused_detail TEXT,
+    CHECK ((kind = 'image') = (image IS NOT NULL AND size IS NOT NULL))
+  ) STRICT;`,
+];
 
 /**
- * Opens the queue (design D2): creates version 1 on a new file; drops and creates again a queue
- * of another version (a build older than its queue) or whose creation failed; empties a queue
- * written for another fingerprint of server and token, which it then keeps, never the token.
- * Throws when the schema cannot be created twice: the copy is then unavailable.
+ * Opens the queue (item-fiche design D2, app-capture design D1): creates the current version on a
+ * new file; migrates an older queue in one transaction, what waits in it kept; drops and creates
+ * again a queue of a newer version (a build older than its queue) or whose migration failed;
+ * empties a queue written for another fingerprint of server and token, which it then keeps, never
+ * the token. Throws when the schema cannot be created twice: the copy is then unavailable.
  */
 export async function openQueue(db: CacheDb, fingerprint: string): Promise<void> {
   const row = await db.first<{ user_version: number }>('PRAGMA user_version');
-  const version = row?.user_version ?? 0;
-  if (version !== QUEUE_VERSION) {
-    if (version !== 0) {
-      await dropTables(db);
-    }
+  let version = row?.user_version ?? 0;
+  if (version > QUEUE_VERSION) {
+    await dropTables(db);
+    version = 0;
+  }
+  if (version < QUEUE_VERSION) {
     try {
-      await create(db);
+      await migrate(db, version);
     } catch {
       await dropTables(db);
-      await create(db);
+      await migrate(db, 0);
     }
   }
   await db.write(async (tx) => {
@@ -48,15 +76,19 @@ export async function openQueue(db: CacheDb, fingerprint: string): Promise<void>
       'SELECT fingerprint FROM queue_state WHERE id = 1',
     );
     if (state?.fingerprint != null && state.fingerprint !== fingerprint) {
-      await tx.exec('DELETE FROM writes');
+      // The images of these captures have no row any more: the engine deletes them (D7, D8).
+      await tx.exec('DELETE FROM writes; DELETE FROM captures;');
     }
     await tx.run('UPDATE queue_state SET fingerprint = ? WHERE id = 1', [fingerprint]);
   });
 }
 
-async function create(db: CacheDb): Promise<void> {
+/** Brings a queue from version `from` to the current one, in one transaction. */
+async function migrate(db: CacheDb, from: number): Promise<void> {
   await db.write(async (tx) => {
-    await tx.exec(TABLES);
+    for (const migration of MIGRATIONS.slice(from)) {
+      await tx.exec(migration);
+    }
     await tx.exec(`PRAGMA user_version = ${QUEUE_VERSION}`);
   });
 }

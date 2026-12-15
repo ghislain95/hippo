@@ -143,6 +143,8 @@ SideStore ajoute l'identifiant d'équipe à la fin des identifiants de bundle (`
 
 L'URL et le token sont figés dans l'appli et l'extension au build ([ADR-0014](adr/0014-extension-de-partage-autonome.md)). Les changer demande un **nouveau build** : reprendre « Construire le `.ipa` » avec les nouvelles valeurs, puis « Installer ». Les identifiants de bundle ne changent pas : aucun nouvel App ID n'est consommé.
 
+**Avant** de changer le token sur le NAS et d'installer le nouveau build : ouvrir l'appli, Tailscale actif, et attendre que le bloc « À envoyer » disparaisse (copier puis retirer une capture refusée). Les captures et les modifications pas encore envoyées sont perdues au changement d'URL ou de token (RG-06, RG-102).
+
 ## 6. Rafraîchir chaque semaine
 
 iOS ne garde **qu'un seul VPN actif**. LocalDevVPN (pour SideStore) et Tailscale (pour joindre le NAS) s'excluent (ADR-0013).
@@ -154,7 +156,7 @@ iOS ne garde **qu'un seul VPN actif**. LocalDevVPN (pour SideStore) et Tailscale
 
 Vérifié en E1 le 2026-10-27. Le rafraîchissement automatique en arrière-plan n'avait pas encore été observé à cette date : à revoir avant l'expiration du 2026-11-03.
 
-Une appli expirée ne fait rien perdre : les données sont sur le NAS.
+Une appli expirée ne fait rien perdre : les données sont sur le NAS, sauf les captures et les modifications pas encore envoyées, qui attendent dans l'appli (RG-06, RG-102) : ne pas la supprimer.
 
 ## Limites du compte gratuit
 

@@ -1,22 +1,40 @@
 // A copy and its queue of writes on two real SQLite files of one temporary folder (node:sqlite),
 // its sync engine on a fake server, its writes on another one, and a fake clock. The starting
 // state of a test is set by syncing fake pages and by the app's own write methods, never by SQL
-// (testing.md; item-fiche design D17).
+// (testing.md; item-fiche design D17). The images of the captures are on the file system's fake,
+// which outlives `setUp` as a phone's disk does, until `tearDown`; their upload reaches the server
+// of the writes (app-capture design D4, D7).
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import { createImageUpload } from '@/api/upload';
 import type { CacheDb } from '@/features/offline/db/CacheDb';
+import { captureFiles } from '@/features/offline/queue/captureFiles';
+import { CaptureQueue } from '@/features/offline/queue/CaptureQueue';
 import { openQueue } from '@/features/offline/queue/queueSchema';
 import { WriteQueue } from '@/features/offline/queue/WriteQueue';
 import { copyFingerprint, openCopy } from '@/features/offline/schema';
-import { createSyncEngine, readSyncState, type SyncEngine } from '@/features/offline/sync';
+import {
+  createSyncEngine,
+  readSyncState,
+  type SyncEngine,
+  type SyncEngineOptions,
+} from '@/features/offline/sync';
 import { openNodeCacheDb } from '@/features/offline/testing/nodeCacheDb';
+import { answerUploadsWith, resetFileSystem } from '@/testing/fakeFileSystem';
 import { FakeWrites } from '@/testing/fakeWrites';
 import { resetThemeChoice } from '@/testing/themeChoiceMemory';
 
 import { answers, FakeSyncServer, TEST_SERVER_URL, TEST_TOKEN } from './fakeServer';
 import { lastPage, type SyncPage } from './builders';
+
+jest.mock(
+  'expo-file-system',
+  () =>
+    jest.requireActual<typeof import('@/testing/fakeFileSystem')>('@/testing/fakeFileSystem')
+      .fakeFileSystemModule,
+);
 
 export const COPY_FILE = 'hippo-cache.db';
 export const QUEUE_FILE = 'hippo-writes.db';
@@ -47,6 +65,16 @@ export async function openTestQueue(folder: string, token: string = TEST_TOKEN):
   return db;
 }
 
+/** The app's own images and upload, on the file system's fake, for an engine of a test. */
+export function imageOptions(
+  token: string = TEST_TOKEN,
+): Pick<SyncEngineOptions, 'captureFiles' | 'uploadImage'> {
+  return {
+    captureFiles,
+    uploadImage: createImageUpload({ baseUrl: TEST_SERVER_URL, token }),
+  };
+}
+
 export type Clock = { ms: number };
 
 export type Harness = {
@@ -56,8 +84,10 @@ export type Harness = {
   queueDb: CacheDb;
   /** The queue, to read it and to write it as the app's writes do. */
   queue: WriteQueue;
+  /** The captures of the queue, to read them. */
+  captures: CaptureQueue;
   server: FakeSyncServer;
-  /** The server of the item writes the replay sends. */
+  /** The server of what the replay sends: the item writes and the captures, images included. */
   writes: FakeWrites;
   engine: SyncEngine;
   clock: Clock;
@@ -75,15 +105,27 @@ export async function setUp(
   const queueDb = await openTestQueue(folder, token);
   const server = new FakeSyncServer(token);
   const writes = new FakeWrites(token);
+  answerUploadsWith(writes.receiveUpload);
   const clock: Clock = { ms: Date.parse('2026-12-02T10:00:00Z') };
   const engine = createSyncEngine({
     openDb: async () => db,
     openQueue: async () => queueDb,
     client: server.client,
     writeClient: writes.client,
+    ...imageOptions(token),
     now: () => clock.ms,
   });
-  return { folder, db, queueDb, queue: new WriteQueue(queueDb), server, writes, engine, clock };
+  return {
+    folder,
+    db,
+    queueDb,
+    queue: new WriteQueue(queueDb),
+    captures: new CaptureQueue(queueDb),
+    server,
+    writes,
+    engine,
+    clock,
+  };
 }
 
 /** Fills the copy by a full sync answering `pages`; resolves when the sync has ended. */
@@ -107,10 +149,11 @@ export async function storedToken(db: CacheDb): Promise<string | null> {
 
 /**
  * Closes the copies and queues and removes the folders of the test; forgets the theme choice
- * `renderApp` kept in memory.
+ * `renderApp` kept in memory, and the files of the phone.
  */
 export async function tearDown(): Promise<void> {
   resetThemeChoice();
+  resetFileSystem();
   for (const db of databases.splice(0)) {
     await db.close().catch(() => undefined);
   }

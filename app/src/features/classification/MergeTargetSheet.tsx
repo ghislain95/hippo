@@ -5,6 +5,7 @@ import { ScrollView, View } from 'react-native';
 import { CopyGate } from '@/features/offline/CopyGate';
 import { listCategories, listContentTypes, listTags } from '@/features/offline/queries';
 import { useCopyQuery } from '@/features/offline/useCopyQuery';
+import { FormSection } from '@/ui/FormSection';
 import { CategoryDot } from '@/ui/CategoryDot';
 import { ChoiceRow } from '@/ui/ChoiceRow';
 import { HeaderButton } from '@/ui/HeaderButton';
@@ -20,7 +21,6 @@ import {
   type Confirmation,
 } from './confirmations';
 import { askRetryMerge, confirm } from './dialogs';
-import { FormSection } from './FormSection';
 import { announceMerged } from './mergeEvents';
 import {
   categoryMergeTargets,

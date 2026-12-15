@@ -7,7 +7,7 @@ import {
   TEST_TOKEN,
 } from '@/features/offline/__fixtures__/fakeServer';
 import { faultyDb } from '@/features/offline/__fixtures__/faultyDb';
-import { tearDown, tempFolder } from '@/features/offline/__fixtures__/harness';
+import { imageOptions, tearDown, tempFolder } from '@/features/offline/__fixtures__/harness';
 import { copyFingerprint } from '@/features/offline/schema';
 import { createSyncEngine } from '@/features/offline/sync';
 import { openNodeCacheDb } from '@/features/offline/testing/nodeCacheDb';
@@ -70,6 +70,7 @@ describe("The copy is never in the iPhone's backup", () => {
       openQueue: () => openQueueInCaches('/var/mobile/X/Library/SQLite', openAtNode, FINGERPRINT),
       client: server.client,
       writeClient: new FakeWrites().client,
+      ...imageOptions(),
     });
     await engine.sync();
 
@@ -98,6 +99,7 @@ describe('A copy whose schema cannot be created', () => {
         openQueueInCaches(join(app, 'Documents', 'SQLite'), openQueueAt, FINGERPRINT),
       client: server.client,
       writeClient: new FakeWrites().client,
+      ...imageOptions(),
     });
 
     expect(await engine.database()).toBeNull();
@@ -134,6 +136,7 @@ describe('A queue that cannot be opened', () => {
         openQueueInCaches(join(app, 'Documents', 'SQLite'), openBrokenQueue, FINGERPRINT),
       client: server.client,
       writeClient: new FakeWrites().client,
+      ...imageOptions(),
     });
 
     expect(await engine.database()).toBeNull();

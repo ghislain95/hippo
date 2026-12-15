@@ -1,16 +1,11 @@
-import type { ApiClient } from '@/api/client';
+import { CaptureReplay, type CaptureReplayDeps } from '@/features/offline/captureReplay';
 import type { CacheExecutor } from '@/features/offline/db/CacheDb';
 import type { FieldKind, QueuedWrite, ReadingKind } from '@/features/offline/queue/WriteQueue';
+import { RETRIED_LATER, WRITE_TIMEOUT_MS } from '@/features/offline/replayRules';
 import type { Stores } from '@/features/offline/sync';
 
 // No log in this module (item-fiche design D6, ADR-0027): an answer keeps its status and its
 // problem type, never a body, a value, an id nor the token.
-
-/** One request of the replay waits this long at most, then it is cancelled. */
-export const WRITE_TIMEOUT_MS = 15_000;
-
-/** The 4xx statuses that stop the replay, every row kept, rather than refuse the write. */
-const RETRIED_LATER: ReadonlySet<number> = new Set([401, 408, 429]);
 
 /** A write the server refused: its kind and the problem type answered, nothing else. */
 export type Refusal = { kind: FieldKind | ReadingKind; problemType: string };
@@ -22,24 +17,19 @@ type Answer =
   /** 401, 408, 429, 5xx, no answer, the bound reached: the replay stops, every row kept. */
   | { kind: 'stop' };
 
-export type ReplayerDeps = {
+export type ReplayerDeps = CaptureReplayDeps & {
   stores: () => Promise<Stores | null>;
-  client: ApiClient;
-  /** A strictly increasing instant, shared with the start of the syncs (design D6). */
-  tick: () => number;
   /** Whether a sync runs: the replay never starts during one. */
   syncing: () => boolean;
   /** Asks one more sync, after a replay that got at least one answer. */
   sync: () => void;
   /** Writes again the rows of these items with the queue's writes (design D5). */
   recompute: (itemIds: readonly string[]) => Promise<void>;
-  /** The visible copy changed. */
-  changed: () => void;
-  timeoutMs?: number;
 };
 
 /**
- * Sends the queue's pending writes to the server (item-fiche design D6): asked after each local
+ * Sends the queue to the server, the pending writes first, then the captures (item-fiche design
+ * D6, app-capture design D3: a pin does not wait for an image of 20 MB): asked after each local
  * write and at the end of each sync that ends up to date; never during a sync (asked meanwhile,
  * it waits for the end of one that ends up to date); never two at a time, a replay asked while
  * one runs running once after it.
@@ -49,9 +39,16 @@ export class Replayer {
   private asked = false;
   private running: Promise<void> | null = null;
   private readonly listeners = new Set<(refusals: Refusal[]) => void>();
+  private readonly captureReplay: CaptureReplay;
 
   constructor(deps: ReplayerDeps) {
     this.deps = deps;
+    this.captureReplay = new CaptureReplay(deps);
+  }
+
+  /** Whether the request of this capture is under way (app-capture design D9). */
+  isSending(clientId: string): boolean {
+    return this.captureReplay.isSending(clientId);
   }
 
   /** Asks a replay: now when nothing runs, else once the running sync or replay allows. */
@@ -98,9 +95,24 @@ export class Replayer {
     if (stores === null) {
       return;
     }
-    const { db, queue } = stores;
-    const refusals: Refusal[] = [];
     let answered = false;
+    const onAnswer = () => {
+      answered = true;
+    };
+    try {
+      if (await this.sendWrites(stores, onAnswer)) {
+        await this.captureReplay.run(stores.captures, onAnswer);
+      }
+    } finally {
+      if (answered) {
+        this.deps.sync();
+      }
+    }
+  }
+
+  /** Sends the pending writes in their order; false when the replay must stop, all kept. */
+  private async sendWrites({ db, queue }: Stores, onAnswer: () => void): Promise<boolean> {
+    const refusals: Refusal[] = [];
     let lastSeq = 0;
     try {
       for (;;) {
@@ -108,7 +120,7 @@ export class Replayer {
           (write) => write.acceptedMs === null && write.seq > lastSeq,
         );
         if (next === undefined) {
-          return;
+          return true;
         }
         lastSeq = next.seq;
         let write: QueuedWrite | undefined = next;
@@ -130,21 +142,21 @@ export class Replayer {
           case 'accepted':
             // Kept, and shown, until the end of the first sync started after now (D6).
             await queue.accept(write.seq, this.deps.tick());
-            answered = true;
+            onAnswer();
             break;
           case 'gone':
             await queue.drop(write.seq);
             await this.changedItem(write.itemId);
-            answered = true;
+            onAnswer();
             break;
           case 'refused':
             await queue.drop(write.seq);
             await this.changedItem(write.itemId);
             refusals.push({ kind: write.kind, problemType: answer.problemType });
-            answered = true;
+            onAnswer();
             break;
           case 'stop':
-            return;
+            return false;
         }
       }
     } finally {
@@ -152,9 +164,6 @@ export class Replayer {
         for (const listener of this.listeners) {
           listener(refusals);
         }
-      }
-      if (answered) {
-        this.deps.sync();
       }
     }
   }
@@ -167,7 +176,7 @@ export class Replayer {
   /** One request, bounded by its own timer; reduced to what the table of design D6 needs. */
   private async send(write: QueuedWrite): Promise<Answer> {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), this.deps.timeoutMs ?? WRITE_TIMEOUT_MS);
+    const timer = setTimeout(() => controller.abort(), WRITE_TIMEOUT_MS);
     const params = { path: { item_id: write.itemId } };
     try {
       const { response, error } =

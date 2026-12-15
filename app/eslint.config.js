@@ -33,10 +33,12 @@ const sqlite = {
   message:
     'Only @/features/offline/db/expoCacheDb and @/features/settings/themeChoiceStore open SQLite (settings design D2).',
 };
-// The export's download is the one HTTP path outside @/api/client (settings design D6).
+// The export's download and an image's upload are the only HTTP paths outside @/api/client
+// (settings design D6, app-capture design D4); the images of the queue have their own module.
 const fileSystem = {
   group: ['expo-file-system', 'expo-file-system/*'],
-  message: 'Only @/api/download touches the file system (settings design D6).',
+  message:
+    'Only @/api/download, @/api/upload and @/features/offline/queue/captureFiles touch the file system (app-capture design D7).',
 };
 const prism = {
   group: ['prismjs', 'prismjs/*'],
@@ -146,7 +148,11 @@ module.exports = defineConfig([
     },
   },
   {
-    files: ['src/api/download.ts'],
+    files: [
+      'src/api/download.ts',
+      'src/api/upload.ts',
+      'src/features/offline/queue/captureFiles.ts',
+    ],
     rules: {
       'no-restricted-imports': [
         'error',

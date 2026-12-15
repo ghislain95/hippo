@@ -1,7 +1,7 @@
 # today Specification
 
 ## Purpose
-The screen the app opens on: the night's review to go over and what there is to read today, from the local copy, headed by the budget alert while the monthly budget is reached. Each block is independent and absent when it has nothing to show.
+The screen the app opens on: the captures still to send, the night's review to go over and what there is to read today, from the local copy, headed by the budget alert while the monthly budget is reached. Each block is independent and absent when it has nothing to show.
 
 Terms used below: **the copy** is the app's local copy (`offline-cache`); an item **has a fiche** once analysed, its fiche kept while a new analysis is queued. Every scenario runs in jest on a real SQLite copy filled by fake sync pages.
 
@@ -91,7 +91,7 @@ Aujourd'hui SHALL read the copy only, except the budget alert, which reads the s
 - **THEN** both blocks are visible and the line starts with « Hors ligne »
 
 ### Requirement: « Revue de la nuit » shows what the AI filed since the last review
-Aujourd'hui SHALL show first, above « Reprendre la lecture », a block « Revue de la nuit » read from the copy only, when at least one item of the copy was analysed after the review date of the copy, or any item was analysed when that date is null. It SHALL count those items and the proposed categories and types of the copy; it MUST be absent when no such item exists, even with proposals left, and while the copy does not know the review date (RG-70, RG-73, RG-97, RG-100).
+Aujourd'hui SHALL show above « Reprendre la lecture », and under the captures to send when there are any, a block « Revue de la nuit » read from the copy only, when at least one item of the copy was analysed after the review date of the copy, or any item was analysed when that date is null. It SHALL count those items and the proposed categories and types of the copy; it MUST be absent when no such item exists, even with proposals left, and while the copy does not know the review date (RG-70, RG-73, RG-97, RG-100).
 
 #### Scenario: The block counts the items filed and the proposals
 - **GIVEN** a copy whose review date is 4 December 2026 at 08:12, six items analysed after it, one item analysed before it, a proposed category and a proposed content type
@@ -173,3 +173,16 @@ When Aujourd'hui is shown it SHALL read `GET /api/stats` and, while the last ans
 - **GIVEN** the budget alert shown in Aujourd'hui
 - **WHEN** it is pressed
 - **THEN** Réglages is shown
+
+### Requirement: Aujourd'hui shows the captures to send first
+While captures wait to be sent, Aujourd'hui SHALL show the « À envoyer » block (`capture-screen`) above « Revue de la nuit » and the reading blocks, even before the first sync; « Rien à lire » SHALL NOT depend on it (RG-06, RG-70).
+
+#### Scenario: The captures come before the review
+- **GIVEN** a copy whose review has items to show, and a link captured without network
+- **WHEN** Aujourd'hui is shown
+- **THEN** « À envoyer · 1 » is visible above « Revue de la nuit »
+
+#### Scenario: A capture made before the first sync is shown
+- **GIVEN** an app never synced and a server that does not answer
+- **WHEN** a note is captured
+- **THEN** Aujourd'hui shows « À envoyer · 1 » above the reason why it is empty

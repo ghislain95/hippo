@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { ThemedText } from '@/ui/ThemedText';
-import { useTheme } from '@/ui/theme/useTheme';
+import { ThemedText } from './ThemedText';
+import { useTheme } from './theme/useTheme';
 
 type Props = {
   title?: string;
