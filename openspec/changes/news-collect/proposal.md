@@ -2,7 +2,7 @@
 
 Backlog story: **E8-01 — Relevé des sources de veille** (new epic **E8 — Veille (V2)**, framed with Ghislain on 2026-12-15). First of six changes: `news-collect`, `news-edition`, `news-today` (first usable version), `news-keep`, `news-sources`, `news-follow`.
 
-Rules: RG-05, RG-12, RG-23, RG-27, RG-79, RG-90, **RG-92 (third exception)**, RG-98, **RG-110 to RG-113 (new, below)** · ADRs: ADR-0004, ADR-0005, ADR-0019, ADR-0022, ADR-0027, ADR-0032, ADR-0033, ADR-0038, **a new ADR on the watch articles kept apart from the items**.
+Rules: RG-05, RG-12, RG-23, RG-27, RG-79, RG-90, **RG-92 (third exception)**, RG-98, **RG-110 to RG-113 (new, below)** · ADRs: ADR-0004, ADR-0005, ADR-0019, ADR-0022, ADR-0027, ADR-0032, ADR-0033, ADR-0038, **ADR-0041 (new: the watch articles are kept apart from the items)**.
 
 ## Why
 
@@ -52,7 +52,7 @@ None. The address policy and the HTTP rules of `item-extraction` are reused, unc
 - **API contract, prompt, fiche schemas**: none.
 - **Dependencies**: none; the standard library reads XML, `golang.org/x/net` is already there for character sets.
 - **NAS**: about 2.5 MB transferred for a full reading of the 37 sources (7 MB once decompressed), less with conditional requests; one source at a time, within the memory limit of ADR-0038.
-- **Docs**: `metier.md`, `glossary.md`, `spec-v1.md`, `backlog.md`, `infra/.env.example`, runbook, the new ADR.
+- **Docs**: `metier.md`, `glossary.md`, `spec-v1.md`, `backlog.md`, `infra/.env.example`, runbook, ADR-0041.
 - **Parallel work**: the Reels session changes `fetch.go` neighbours, `metier.md` and takes a migration number. Two migrations with the same number, or one that arrives late, stop the service from starting: before merging, `main` is merged into the branch, the migration renumbered if needed and the CI run again; no deferred merge while another open pull request carries a migration.
 
 User QA: no (nothing visible in the app).
