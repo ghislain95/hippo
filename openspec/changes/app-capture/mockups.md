@@ -1,0 +1,22 @@
+# Mockups
+
+Validated by Ghislain on 2026-12-08 (E5 rule: screens are mocked up and validated before they are coded). HTML mockups: `capture-mockups.html` in the session notes (artifact « Hippo Capture maquettes »), same style as the validated library, review, fiche and settings mockups. The user-facing texts are in French and part of the validation; layout details are indicative; sample items are illustrative.
+
+| # | Screen | Content |
+| --- | --- | --- |
+| C1 | Capture sheet, « Lien », light | Sheet « Capturer » with « Annuler » (left) and « Enregistrer » (right, accent). Segmented « Lien · Note · Image », « Lien » selected, URL keyboard up. URL field with a « Coller » button (iOS asks « Autoriser à coller ? »; a long press in the field pastes too). « NOTE (FACULTATIVE) » with the placeholder « Pourquoi tu le gardes ? L'IA s'en sert pour ranger. ». « Privé » switch, off, with the footnote « Un élément privé attend dans À trier et n'est jamais envoyé à l'IA. ». A text that is not an `http`/`https` link greys « Enregistrer » and says « Ce n'est pas un lien web. » under the field. |
+| C2 | « Note », dictated, private, dark | The note's text alone (no capture note, RG-07), the iOS keyboard with its dictation microphone; « Privé » switched on by hand (always off when the sheet opens, RG-10). An empty note greys « Enregistrer ». |
+| C3 | « Image » chosen, light | Choosing « Image » opens the iOS photo picker at once (the whole library, one photo, no access prompt); cancelled, the sheet shows « Choisir une photo ». A chosen photo shows its thumbnail, « Image · HEIC · 2,4 Mo », « Envoyée telle quelle, l'original. » and « Choisir une autre photo »; then the optional note and « Privé ». |
+| C4 | Image too heavy, dark | « Image · PNG · 24,3 Mo » and, in red, « Image trop lourde : 20 Mo au plus. »; « Enregistrer » greyed; nothing is queued. A text or capture note over 1 MB: « Texte trop long : 1,2 Mo, 1 Mo au plus. » under its field. |
+| C5 | Aujourd'hui offline, light | ＋ left of ⚙ in every tab (VoiceOver « Capturer »). At the top, before « Revue de la nuit », the block « À envoyer · 2 », only while a capture remains: one line each with the form's icon, the URL without `https://`, the note's first line or « Image · HEIC · 2,4 Mo », then its state and the capture's time (« Pas encore envoyée · 9:38 », « Privée · pas encore envoyée · 9:40 » with a lock). |
+| C6 | Library, three states, dark | The same block at the top of the list, only without search nor filter; it is in no count nor result. States: « Envoi… » (spinner), « Pas encore envoyée · 9:38 », « Refusée : » with the server's `detail` as is (else « Le serveur a refusé cette capture (HTTP 400). »). An accepted capture leaves the block when the sync brings its item, an ordinary card « En attente ». |
+| C7 | Touching a line, dark | An action sheet: a title (refused: « Refusée par Hippo. Copie le lien pour le garder ailleurs, ou retire la capture de l'iPhone. »; not sent yet: « Pas encore envoyée. Retirée, elle ne partira pas. »), « Copier le lien » or « Copier le texte » (nothing for an image, which stays in Photos), « Retirer » in red, « Annuler ». « Retirer » is not offered during « Envoi… ». |
+| C8 | Duplicate link, light | Alert « Déjà dans Hippo » — « Ce lien était déjà enregistré. Ta note lui a été ajoutée. » (without a note: « Ce lien était déjà enregistré. »; captured private: « … Il est maintenant privé. », RG-15) — « OK » / « Ouvrir », which opens its fiche. Said once, when the first sending of a link answers `200` (RG-04); a `200` to a sending again says nothing (RG-08). |
+| C9 | Image lost, dark | Alert « Une image n'a pas pu partir » — « iOS a fait de la place et l'a effacée avant l'envoi. Elle est toujours dans Photos : capture-la de nouveau. » — « OK ». The capture is removed; said once, at the next replay. |
+
+Behaviours shown in the mockups' notes, validated with them:
+
+- « Annuler » closes without keeping anything; a sheet holding text or a photo first asks « Abandonner la capture ? » (« Abandonner » / « Continuer »).
+- « Enregistrer » writes the capture to the queue with its capture id, closes the sheet at once and starts the sending; no « Enregistré » screen: the line shows in « À envoyer » until the item arrives.
+- Switching form keeps what was typed in each form until the sheet closes; only the visible form is captured.
+- Sizes in MB of 1 048 576 bytes, one decimal rounded up, as the share extension.
