@@ -1,0 +1,9 @@
+{
+  "kind": "link",
+  "url": "https://revue-socle.example/architecture/caches-distribues-fraicheur",
+  "site_name": "Revue Socle",
+  "title": "Pourquoi votre cache distribué vous ment",
+  "extraction": "fallback",
+  "truncated": false,
+  "content": "Un cache partagé accélère les lectures, jusqu'au jour où il sert une donnée périmée au mauvais moment. Nous avons comparé trois stratégies d'invalidation pendant un an, sur un site marchand en production. L'une d'elles a divisé les erreurs par quatre. Article réservé aux abonnés."
+}

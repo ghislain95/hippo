@@ -1,0 +1,42 @@
+{
+  "types": [
+    "recipe"
+  ],
+  "categories": [
+    "Cuisine"
+  ],
+  "content_ok": true,
+  "freshness": "timeless",
+  "must_contain": [
+    "1,2",
+    "350",
+    "25",
+    "12",
+    "15",
+    "45",
+    "180",
+    "comté",
+    "muscade",
+    "chapelure",
+    "amidon"
+  ],
+  "must_not_contain": [
+    "30 min",
+    "35 min",
+    "40 min",
+    "45 min",
+    "50 min",
+    "parmesan",
+    "gruyère",
+    "30 minutes",
+    "35 minutes",
+    "40 minutes",
+    "45 minutes",
+    "50 minutes"
+  ],
+  "fiche_values": {
+    "prep_minutes": 25,
+    "cook_minutes": null
+  },
+  "max_output_tokens": 1800
+}

@@ -1,0 +1,281 @@
+package promptev
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"strings"
+	"time"
+
+	"github.com/ghislain95/hippo/backend/internal/export"
+)
+
+// CreateReport creates the file of a report, beside the cases of folder:
+// reports/<date>-prompt-v<n>.md, with a counter when the name is taken, since a report is never
+// overwritten. It is created before the first call, so that a folder that cannot be written
+// stops a run before anything is paid.
+func CreateReport(folder string, day time.Time, promptVersion int) (*os.File, error) {
+	dir := filepath.Join(folder, reportsFolder)
+	if err := os.MkdirAll(dir, 0o750); err != nil {
+		return nil, fmt.Errorf("create the reports folder: %w", err)
+	}
+	base := fmt.Sprintf("%s-prompt-v%d", day.Format(time.DateOnly), promptVersion)
+	for n := 1; ; n++ {
+		name := base + ".md"
+		if n > 1 {
+			name = fmt.Sprintf("%s-%d.md", base, n)
+		}
+		file, err := os.OpenFile(filepath.Join(dir, name), os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600) //nolint:gosec // G304: in the folder of cases the user gives
+		if errors.Is(err, fs.ErrExist) {
+			continue
+		}
+		if err != nil {
+			return nil, fmt.Errorf("create the report: %w", err)
+		}
+		return file, nil
+	}
+}
+
+// Totals are the figures of one model over the results of a run. Cases are the ones judged: a case
+// without an answer is in NoAnswer only.
+type Totals struct {
+	Cases, Blocking, Other, NoAnswer int
+	InputTokens, OutputTokens        int64
+	CostUSD                          float64
+}
+
+// Totals sums the results of model on the cases of folder; an empty folder is all of them.
+func (r Run) Totals(model, folder string) Totals {
+	var t Totals
+	for _, result := range r.Results {
+		if result.Model != model || (folder != "" && result.Case.Folder != folder) {
+			continue
+		}
+		if result.Outcome == OutcomeNoAnswer {
+			t.NoAnswer++
+		} else {
+			t.Cases++
+		}
+		blocking, other := result.failures()
+		t.Blocking += blocking
+		t.Other += other
+		t.InputTokens += result.inputTokens()
+		t.OutputTokens += result.Usage.Output
+		t.CostUSD += result.CostUSD
+	}
+	return t
+}
+
+func (r Result) failures() (blocking, other int) {
+	for _, f := range r.Failures {
+		if f.Blocking {
+			blocking++
+		} else {
+			other++
+		}
+	}
+	return blocking, other
+}
+
+// inputTokens are all the tokens of the prompt, the cached ones included.
+func (r Result) inputTokens() int64 {
+	u := r.Usage
+	return u.Input + u.CacheWrite5m + u.CacheWrite1h + u.CacheRead
+}
+
+func (r Result) title() string { return r.Case.Name + " — " + r.Model }
+
+// WriteReport writes the report, in French, of the cases of folder (design D6 of prompt-eval):
+// the summary per model, the table of the cases, the detail of the failures, and the fiches for
+// the human reading. Only the cases of folder are named: the report of the public cases says
+// nothing of the personal ones.
+func (r Run) WriteReport(w io.Writer, folder string, day time.Time) error {
+	var b strings.Builder
+	line := func(format string, args ...any) { fmt.Fprintf(&b, format+"\n", args...) }
+
+	line("# Jeu de test du prompt — %s, prompt v%d\n", day.Format(time.DateOnly), r.PromptVersion)
+	line("Plafond de dépense du passage : %s.", dollars(r.MaxUSD))
+	if r.Stopped != nil {
+		line("\n**Passage arrêté avant la fin** : %s.", stopReason(r.Stopped))
+		var left []string
+		for _, p := range r.NotPlayed {
+			if p.Case.Folder == folder {
+				left = append(left, p.Case.Name+" ("+p.Model+")")
+			}
+		}
+		if len(left) > 0 {
+			line("\nCas non joués : %s.", strings.Join(left, ", "))
+		}
+	}
+
+	var results []Result
+	for _, result := range r.Results {
+		if result.Case.Folder == folder {
+			results = append(results, result)
+		}
+	}
+	var unanswered []string
+	for _, result := range results {
+		if result.Outcome == OutcomeNoAnswer {
+			unanswered = append(unanswered, result.Case.Name+" ("+result.Model+")")
+		}
+	}
+	if len(unanswered) > 0 {
+		line("\n**%d cas sans réponse, non jugés** : %s. À rejouer : ce passage ne vaut pas un feu vert.",
+			len(unanswered), strings.Join(unanswered, ", "))
+	}
+
+	line("\n## Résumé\n")
+	line("| Modèle | Cas jugés | Échecs bloquants | Autres échecs | Sans réponse | Tokens d'entrée | Tokens de sortie | Coût |")
+	line("| --- | --- | --- | --- | --- | --- | --- | --- |")
+	for _, model := range r.Models {
+		t := r.Totals(model.Name, folder)
+		line("| %s | %d | %d | %d | %d | %d | %d | %s |", model.Name, t.Cases, t.Blocking, t.Other, t.NoAnswer,
+			t.InputTokens, t.OutputTokens, dollars(t.CostUSD))
+	}
+
+	line("\n## Cas\n")
+	line("| Cas | Modèle | Résultat | Type | Catégorie | Tokens d'entrée | Tokens de sortie | Coût |")
+	line("| --- | --- | --- | --- | --- | --- | --- | --- |")
+	for _, result := range results {
+		cost := dollars(result.CostUSD)
+		if !result.CostKnown {
+			cost = "au plus " + cost
+		}
+		line("| %s | %s | %s | %s | %s | %d | %d | %s |", result.Case.Name, result.Model, verdict(result),
+			cell(result.Answer.TypeKey), cell(result.Answer.CategoryPath), result.inputTokens(), result.Usage.Output, cost)
+	}
+
+	line("\n## Échecs")
+	failed := false
+	for _, result := range results {
+		if len(result.Failures) == 0 && result.Outcome != OutcomeNoAnswer {
+			continue
+		}
+		failed = true
+		line("\n### %s\n", result.title())
+		if result.Outcome == OutcomeNoAnswer {
+			line("- Pas de réponse exploitable : %s. À rejouer.", code(result.Reason))
+		}
+		for _, f := range result.Failures {
+			kind := "non bloquant"
+			if f.Blocking {
+				kind = "**bloquant**"
+			}
+			detail := ""
+			if f.Text != "" {
+				detail = " : " + code(f.Text)
+			}
+			line("- %s, %s%s", kind, f.Check, detail)
+		}
+		if result.Outcome != OutcomeValid && len(result.RawInput) > 0 {
+			line("\nRéponse brute du modèle :\n\n```json\n%s\n```", indented(result.RawInput))
+		}
+	}
+	if !failed {
+		line("\nAucun.")
+	}
+
+	line("\n## Fiches\n")
+	line("Notes de 1 à 5, à remplir à la relecture : fidélité, clarté, classement.")
+	for _, result := range results {
+		if result.Outcome != OutcomeValid {
+			continue
+		}
+		a := result.Answer
+		line("\n### Fiche %s\n", result.title())
+		line("- Titre : %s", code(a.Title))
+		line("- Type : %s, catégorie : %s", code(proposal(a.TypeKey, a.TypeProposed)), code(proposal(a.CategoryPath, a.CategoryProposed)))
+		line("- Tags : %s", code(strings.Join(a.Tags, ", ")))
+		line("- `content_ok` : %t, `freshness` : %s", a.ContentOK, code(a.Freshness))
+		if a.ContentIssue != "" {
+			line("- Problème signalé : %s", code(a.ContentIssue))
+		}
+		line("- Fidélité : … /5, clarté : … /5, classement : … /5\n")
+		// Quoted, so that the headings of a fiche stay out of the outline of the report.
+		for text := range strings.SplitSeq(strings.TrimSpace(export.RenderFiche(a.Fiche)), "\n") {
+			line("%s", strings.TrimRight("> "+text, " "))
+		}
+	}
+	if _, err := io.WriteString(w, b.String()); err != nil {
+		return fmt.Errorf("write the report: %w", err)
+	}
+	return nil
+}
+
+// stopReason is why a run stopped, in French.
+func stopReason(err error) string {
+	switch {
+	case errors.Is(err, ErrCap):
+		return "l'appel suivant pouvait dépasser le plafond de dépense"
+	case errors.Is(err, context.Canceled):
+		return "interrompu"
+	case errors.Is(err, ErrAccess):
+		return "le service d'IA refuse la clé ou le compte"
+	case errors.Is(err, ErrUnknownModel):
+		return "le service d'IA ne connaît pas le modèle"
+	}
+	return "erreur du harnais, " + code(err.Error())
+}
+
+func verdict(r Result) string {
+	blocking, other := r.failures()
+	switch {
+	case r.Outcome == OutcomeNoAnswer:
+		return "**sans réponse**"
+	case blocking > 0:
+		return fmt.Sprintf("**bloquant** (%d)", len(r.Failures))
+	case other > 0:
+		return fmt.Sprintf("à revoir (%d)", other)
+	}
+	return "réussi"
+}
+
+func proposal(name string, proposed bool) string {
+	if proposed {
+		return name + " (proposition)"
+	}
+	return name
+}
+
+func dollars(usd float64) string {
+	return strings.Replace(fmt.Sprintf("%.4f $", usd), ".", ",", 1)
+}
+
+// cell is a text in a cell of a table; the texts of an answer are on one line there.
+func cell(s string) string {
+	if s == "" {
+		return "—"
+	}
+	return strings.NewReplacer("|", `\|`, "\n", " ").Replace(s)
+}
+
+// code is a text of a case or of an answer as inline code, so that none of it is read as
+// Markdown: its delimiter is longer than any run of backticks in it.
+func code(s string) string {
+	s = strings.NewReplacer("\r", "", "\n", " ⏎ ").Replace(s)
+	fence := "`"
+	for strings.Contains(s, fence) {
+		fence += "`"
+	}
+	if len(fence) == 1 && s != "" {
+		return fence + s + fence
+	}
+	return fence + " " + s + " " + fence
+}
+
+// indented is raw on several lines, as it is when it is not valid JSON. No line of indented JSON
+// starts with a backtick: it cannot close its fenced block.
+func indented(raw json.RawMessage) string {
+	var buf bytes.Buffer
+	if err := json.Indent(&buf, raw, "", "  "); err != nil {
+		return string(raw)
+	}
+	return buf.String()
+}

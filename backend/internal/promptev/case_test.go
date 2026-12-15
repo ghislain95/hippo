@@ -1,0 +1,128 @@
+package promptev_test
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/ghislain95/hippo/backend/internal/capture/imagetest"
+	"github.com/ghislain95/hippo/backend/internal/extraction"
+	"github.com/ghislain95/hippo/backend/internal/promptev"
+)
+
+func TestLoad(t *testing.T) {
+	t.Parallel()
+	t.Run("the cases of a folder are read in the order of their names", func(t *testing.T) {
+		t.Parallel()
+		folder := t.TempDir()
+		writeCase(t, folder, "02-note", object{"kind": "note", "user_note": "Penser au vinaigre."}, linkExpected, nil)
+		writeCase(t, folder, "01-link", linkInput, linkExpected, nil)
+		writeCase(t, folder, "03-image", object{"kind": "image", "image": "photo.png"}, linkExpected,
+			map[string][]byte{"photo.png": imagetest.PNG(8, 8)})
+		// What a run and the Finder leave beside the cases is no case.
+		if err := os.MkdirAll(filepath.Join(folder, "reports"), 0o750); err != nil {
+			t.Fatal(err)
+		}
+		for _, file := range []string{".DS_Store", "README.md"} {
+			if err := os.WriteFile(filepath.Join(folder, file), []byte("x"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}
+		cases := load(t, folder)
+		var names []string
+		for _, c := range cases {
+			names = append(names, c.Name)
+			if c.Folder != folder {
+				t.Errorf("folder of %s = %q, want %q", c.Name, c.Folder, folder)
+			}
+		}
+		if got := strings.Join(names, " "); got != "01-link 02-note 03-image" {
+			t.Errorf("cases = %s", got)
+		}
+		if got := cases[0].Expected.MustContain; len(got) != 1 || got[0] != "VINAIGRE blanc" {
+			t.Errorf("must_contain = %q", got)
+		}
+	})
+
+	refused := []struct {
+		name            string
+		folder          string
+		input, expected object
+		files           map[string][]byte
+		want            string
+	}{
+		{name: "an unknown member of input.json", input: linkInput.with("titel", "x"), expected: linkExpected, want: "titel"},
+		{name: "a case marked private", input: linkInput.with("is_private", true), expected: linkExpected, want: "is_private"},
+		{name: "an unknown member of expected.json", input: linkInput, expected: linkExpected.with("must_contains", []string{"x"}), want: "must_contains"},
+		{name: "a member in another case", input: linkInput, expected: linkExpected.with("Must_Contain", []string{"x"}), want: "Must_Contain"},
+		{name: "a missing input.json", expected: linkExpected, want: "input.json"},
+		{name: "a missing expected.json", input: linkInput, want: "expected.json"},
+		{name: "a name that is not nn-short-name", folder: "Spring Boot", input: linkInput, expected: linkExpected, want: "nn-short-name"},
+		{name: "an unknown kind", input: linkInput.with("kind", "video"), expected: linkExpected, want: "kind"},
+		{name: "a link without url", input: linkInput.without("url"), expected: linkExpected, want: "url"},
+		{name: "a link without extraction", input: linkInput.without("extraction"), expected: linkExpected, want: "extraction"},
+		{name: "a full extraction without content", input: linkInput.without("content"), expected: linkExpected, want: "content"},
+		{
+			name:  "a content longer than Hippo ever sends",
+			input: linkInput.with("content", strings.Repeat("é", extraction.MaxContentLength+1)), expected: linkExpected, want: "content",
+		},
+		{name: "a note without text", input: object{"kind": "note"}, expected: linkExpected, want: "user_note"},
+		{name: "a note with its text in content", input: object{"kind": "note", "user_note": "x", "content": "x"}, expected: linkExpected, want: "content"},
+		{name: "a note with a url", input: object{"kind": "note", "user_note": "x", "url": "https://example.com"}, expected: linkExpected, want: "url"},
+		{name: "a missing image", input: object{"kind": "image", "image": "photo.png"}, expected: linkExpected, want: "photo.png"},
+		{name: "an image out of its folder", input: object{"kind": "image", "image": "../photo.png"}, expected: linkExpected, want: "image"},
+		{name: "an image case without image", input: object{"kind": "image"}, expected: linkExpected, want: "image"},
+		{name: "no acceptable type", input: linkInput, expected: linkExpected.without("types"), want: "types"},
+		{name: "no acceptable category", input: linkInput, expected: linkExpected.without("categories"), want: "categories"},
+		{name: "an unknown freshness", input: linkInput, expected: linkExpected.with("freshness", "fresh"), want: "freshness"},
+		// A member no fiche of the type has would count as null in every answer.
+		{name: "a fiche value of an unknown member", input: linkInput, expected: linkExpected.with("fiche_values", object{"cook_minutes": nil}), want: "cook_minutes"},
+		{name: "an empty text to look up", input: linkInput, expected: linkExpected.with("must_contain", []string{" "}), want: "must_contain"},
+	}
+	for _, tt := range refused {
+		t.Run("refuses "+tt.name, func(t *testing.T) {
+			t.Parallel()
+			folder, name := t.TempDir(), tt.folder
+			if name == "" {
+				name = "01-case"
+			}
+			writeCase(t, folder, name, tt.input, tt.expected, tt.files)
+			_, err := promptev.Load(folder)
+			if err == nil || !strings.Contains(err.Error(), tt.want) || !strings.Contains(err.Error(), name) {
+				t.Errorf("Load = %v; want an error naming %s and %q", err, name, tt.want)
+			}
+		})
+	}
+
+	t.Run("refuses a folder without any case", func(t *testing.T) {
+		t.Parallel()
+		if _, err := promptev.Load(t.TempDir()); err == nil {
+			t.Error("an empty folder was accepted")
+		}
+	})
+}
+
+func TestSelect(t *testing.T) {
+	t.Parallel()
+	cases := linkCases(t, "01-link", "02-link", "11-link")
+	t.Run("by name or by number, in the order of the folder", func(t *testing.T) {
+		t.Parallel()
+		got, err := promptev.Select(cases, []string{"11", "01-link"})
+		if err != nil || len(got) != 2 || got[0].Name != "01-link" || got[1].Name != "11-link" {
+			t.Errorf("Select = %+v, %v", got, err)
+		}
+	})
+	t.Run("no name selects every case", func(t *testing.T) {
+		t.Parallel()
+		if got, err := promptev.Select(cases, nil); err != nil || len(got) != 3 {
+			t.Errorf("Select = %d cases, %v", len(got), err)
+		}
+	})
+	t.Run("refuses an unknown name", func(t *testing.T) {
+		t.Parallel()
+		if _, err := promptev.Select(cases, []string{"01", "1"}); err == nil || !strings.Contains(err.Error(), `"1"`) {
+			t.Errorf("Select = %v; want an error naming the unknown case", err)
+		}
+	})
+}

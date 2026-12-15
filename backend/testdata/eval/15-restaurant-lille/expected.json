@@ -1,0 +1,37 @@
+{
+  "types": [
+    "place"
+  ],
+  "categories": [
+    "Voyages & sorties › Lille"
+  ],
+  "content_ok": true,
+  "freshness": "dated",
+  "must_contain": [
+    "Le Tilleul Penché",
+    "Lille",
+    "Wazemmes",
+    "carbonade",
+    "potjevleesch",
+    "19",
+    "35",
+    "jeudi"
+  ],
+  "must_not_contain": [
+    "59000",
+    "59800",
+    "boulevard",
+    "avenue ",
+    "rue de",
+    "http",
+    "03 20",
+    "https",
+    "rue des",
+    "rue du",
+    "rue d'"
+  ],
+  "fiche_values": {
+    "website": null
+  },
+  "max_output_tokens": 900
+}
