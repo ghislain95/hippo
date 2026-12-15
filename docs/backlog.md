@@ -251,7 +251,7 @@ La garde du batch de la nuit est faite par E3-01 (change `submit-nightly-batch`)
 
 [`prompt/eval-set.md`](prompt/eval-set.md)
 
-En partie fait par le change `prompt-eval` (décembre 2026) : le harnais et douze cas fictifs. Les vrais contenus restent à venir.
+En partie fait le 15 décembre 2026 par le change `prompt-eval` ([archive](../openspec/changes/archive/2026-12-15-prompt-eval/proposal.md)) : le harnais et douze cas fictifs. Les vrais contenus restent à venir.
 
 - ✅ `make eval-prompt`, lancé par `/eval-prompt`, exécute les contrôles automatiques et produit le rapport. Il compare plusieurs modèles (`MODELS`) et plafonne la dépense d'un passage (`MAX_USD`).
 - ✅ Douze cas fictifs sont figés dans `backend/testdata/eval/`.
