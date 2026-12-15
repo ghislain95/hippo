@@ -1,21 +1,16 @@
 import { Stack, useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
-import {
-  AccessibilityInfo,
-  ActivityIndicator,
-  ScrollView,
-  StyleSheet,
-  TextInput,
-  View,
-} from 'react-native';
+import { useState } from 'react';
+import { ActivityIndicator, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
 import type { components } from '@/api/schema.gen';
 import { CopyGate } from '@/features/offline/CopyGate';
 import { listCategories, type CategoryNode } from '@/features/offline/queries';
 import { useCopyQuery } from '@/features/offline/useCopyQuery';
+import { FormSection } from '@/ui/FormSection';
 import { HeaderButton } from '@/ui/HeaderButton';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
+import { useAnnounced } from '@/ui/useAnnounced';
 
 import {
   changedMembers,
@@ -31,7 +26,6 @@ import {
   type CategoryFields,
 } from './categoryChanges';
 import { ColourSwatches } from './ColourSwatches';
-import { FormSection } from './FormSection';
 import { hasSubcategories } from './mergeTargets';
 import { oneLine } from './names';
 import { OptionRow } from './OptionRow';
@@ -129,17 +123,8 @@ function CategoryFormBody({ category, initial, tree }: BodyProps) {
   const nameProblem = checksName ? nameError(fields.name) : null;
   const descriptionProblem = checksDescription ? descriptionError(fields.description) : null;
   const nameSaid = nameProblem ?? taken;
-  // An error under a field is read by VoiceOver when it appears (a live region is Android only).
-  useEffect(() => {
-    if (nameSaid !== null) {
-      AccessibilityInfo.announceForAccessibility(nameSaid);
-    }
-  }, [nameSaid]);
-  useEffect(() => {
-    if (descriptionProblem !== null) {
-      AccessibilityInfo.announceForAccessibility(descriptionProblem);
-    }
-  }, [descriptionProblem]);
+  useAnnounced(nameSaid);
+  useAnnounced(descriptionProblem);
   const canSend =
     !writes.pending &&
     (!checksName || isNameValid(fields.name)) &&

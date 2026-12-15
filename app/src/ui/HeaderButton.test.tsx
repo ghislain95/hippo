@@ -46,6 +46,24 @@ describe('A button of a native header, which does not grow with the text size', 
       maxHeight: tokens.sizes.target,
     });
   });
+
+  test('two texts fit the bar beside its title: iOS folds none into a « … » that opens nothing', async () => {
+    await setFontScale(3.571);
+    await render(
+      <View>
+        <HeaderButton label="Annuler" onPress={() => undefined} />
+        <HeaderButton label="Enregistrer" bold onPress={() => undefined} />
+        <HeaderButton label="Nouvelle catégorie" back onPress={() => undefined} />
+      </View>,
+    );
+
+    const widest = { maxWidth: window.width * 0.3 };
+    expect(screen.getByRole('button', { name: 'Annuler' })).toHaveStyle(widest);
+    expect(screen.getByRole('button', { name: 'Enregistrer' })).toHaveStyle(widest);
+    expect(screen.getByRole('button', { name: 'Nouvelle catégorie' })).toHaveStyle({
+      maxWidth: window.width * 0.45,
+    });
+  });
 });
 
 describe('A button of a native header, disabled or back', () => {

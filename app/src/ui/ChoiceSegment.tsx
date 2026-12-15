@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
-import { ThemedText } from '@/ui/ThemedText';
-import { useAccessibilityTextSize } from '@/ui/textScale';
-import { useTheme } from '@/ui/theme/useTheme';
+import { ThemedText } from './ThemedText';
+import { useAccessibilityTextSize } from './textScale';
+import { useTheme } from './theme/useTheme';
 
 export type SegmentOption<T extends string> = { value: T; label: string };
 
@@ -13,6 +13,8 @@ type Props<T extends string> = {
   options: readonly SegmentOption<T>[];
   selected: T;
   onChange: (value: T) => void;
+  /** Muted, and does nothing (a capture being kept). */
+  disabled?: boolean;
 };
 
 /**
@@ -20,7 +22,13 @@ type Props<T extends string> = {
  * selected; side by side, one under the other at the accessibility text sizes, or as soon as a
  * label would take two lines (« Automatique » above the large standard sizes): never cut.
  */
-export function ChoiceSegment<T extends string>({ label, options, selected, onChange }: Props<T>) {
+export function ChoiceSegment<T extends string>({
+  label,
+  options,
+  selected,
+  onChange,
+  disabled = false,
+}: Props<T>) {
   const theme = useTheme();
   const { fontScale } = useWindowDimensions();
   // The text size at which a label wrapped side by side; another size tries side by side again.
@@ -48,7 +56,8 @@ export function ChoiceSegment<T extends string>({ label, options, selected, onCh
           <Pressable
             key={value}
             accessibilityRole="tab"
-            accessibilityState={{ selected: chosen }}
+            accessibilityState={{ selected: chosen, disabled }}
+            disabled={disabled}
             onPress={() => {
               if (!chosen) {
                 onChange(value);
@@ -74,6 +83,7 @@ export function ChoiceSegment<T extends string>({ label, options, selected, onCh
             <ThemedText
               size="callout"
               weight={chosen ? 'semibold' : 'regular'}
+              color={disabled ? 'textMuted' : 'text'}
               style={styles.label}
               onTextLayout={({ nativeEvent }) => {
                 if (!stacked && nativeEvent.lines.length > 1) {

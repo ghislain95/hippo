@@ -20,10 +20,10 @@ The sheet SHALL offer « Lien », « Note » and « Image », open on « Lien »
 - **THEN** « Lien » still held `https://example.com/a`, and one capture was queued, the note `Idée`, without a URL nor a capture note
 
 ### Requirement: A link must be an http or https URL
-The sheet SHALL accept as a link only an absolute `http` or `https` URL with a host once trimmed, and otherwise say « Ce n'est pas un lien web. » under a field that is not blank, « Enregistrer » disabled (RG-02, RG-09).
+The sheet SHALL accept as a link only an absolute `http` or `https` URL with a host once trimmed, its `%` escapes well formed outside the query, and otherwise say « Ce n'est pas un lien web. » under a field that is not blank, « Enregistrer » disabled (RG-02, RG-09).
 
 #### Scenario: A text that is not a web link cannot be saved
-- **WHEN** `ftp://example.com`, then `pas un lien`, is typed in « Lien »
+- **WHEN** `ftp://example.com`, then `pas un lien`, then `https://example.com/100%`, is typed in « Lien »
 - **THEN** « Ce n'est pas un lien web. » is shown each time and « Enregistrer » is disabled
 
 #### Scenario: Spaces around a link are removed
@@ -31,7 +31,7 @@ The sheet SHALL accept as a link only an absolute `http` or `https` URL with a h
 - **THEN** the queued capture's URL is `https://example.com/a`
 
 ### Requirement: « Coller » fills the link from the clipboard
-« Coller » SHALL put the trimmed text of the clipboard in the URL field, and change nothing when the clipboard holds no text or iOS refuses to give it.
+« Coller » SHALL put the trimmed text of the clipboard, or its URL when it holds one without text, in the URL field, reading one content of the clipboard at most, and change nothing when it holds neither or iOS refuses to give it.
 
 #### Scenario: A copied link is pasted
 - **GIVEN** a clipboard holding `https://example.com/a`
@@ -42,6 +42,11 @@ The sheet SHALL accept as a link only an absolute `http` or `https` URL with a h
 - **GIVEN** `https://example.com/a` typed and an empty clipboard
 - **WHEN** « Coller » is pressed
 - **THEN** the URL field still holds `https://example.com/a`
+
+#### Scenario: A URL alone is pasted too
+- **GIVEN** a clipboard holding the URL `https://example.com/a` and no text
+- **WHEN** « Coller » is pressed
+- **THEN** the URL field holds `https://example.com/a`, and the content of the clipboard was read once
 
 ### Requirement: A note is its text, without a capture note
 « Note » SHALL offer the text of the note only, no « Note (facultative) » field; a text blank once trimmed MUST NOT be saved (RG-02, RG-07, RG-09).
@@ -66,7 +71,7 @@ The sheet SHALL offer a « Privé » switch, off each time it opens, with « Un 
 - **THEN** « Privé » is off, and the first capture was queued as private
 
 ### Requirement: An image comes from the photo library, one at a time
-« Image » SHALL open the iOS photo picker, for one image, without asking any access to the photos; cancelled, the sheet SHALL offer « Choisir une photo »; a chosen image SHALL offer « Choisir une autre photo » (RG-01).
+« Image » SHALL open the iOS photo picker, for one image, without asking any access to the photos; cancelled, the sheet SHALL offer « Choisir une photo »; a chosen image SHALL offer « Choisir une autre photo »; a photo iOS cannot give SHALL be said, and leave the one chosen before when that one can be saved (RG-01).
 
 #### Scenario: Cancelling the picker offers to choose again
 - **WHEN** « Image » is chosen and the picker is cancelled
@@ -80,6 +85,11 @@ The sheet SHALL offer a « Privé » switch, off each time it opens, with « Un 
 #### Scenario: A photo that cannot be read is said
 - **WHEN** the picker fails to give the chosen photo
 - **THEN** « Photo illisible. Choisis-en une autre. » is shown and « Enregistrer » is disabled
+
+#### Scenario: A photo that cannot be read leaves the one chosen before
+- **GIVEN** a chosen HEIC image
+- **WHEN** « Choisir une autre photo » is pressed and the picker fails to give the chosen photo
+- **THEN** « Photo illisible. Choisis-en une autre. » is shown with the HEIC image, which « Enregistrer » can still save
 
 ### Requirement: The original image is kept, in four formats
 The sheet SHALL keep the chosen image as the photo library holds it, never compressed nor converted, when it is a HEIC, PNG, WebP or JPEG, and show « Image · <format> · <size> »; any other format SHALL be refused with « Format non pris en charge : <format>. Hippo garde les photos JPEG, PNG, HEIC et WebP. » (RG-02, RG-38).
@@ -113,7 +123,7 @@ The sheet SHALL refuse an image over 20 × 1 048 576 bytes, measured on the file
 - **THEN** « Texte trop long » is shown under the note and « Enregistrer » is disabled
 
 ### Requirement: « Enregistrer » closes the sheet at once
-« Enregistrer » SHALL keep the capture on the iPhone, close the sheet without waiting for the network, and start the sending; a second press SHALL NOT make a second capture (RG-01, RG-06).
+« Enregistrer » SHALL keep the capture on the iPhone, close the sheet without waiting for the network, and start the sending; a second press SHALL NOT make a second capture. While the capture is being kept, nothing in the sheet SHALL be changeable; when it cannot be kept, everything SHALL be again (RG-01, RG-06, RG-10).
 
 #### Scenario: A capture without network closes the sheet
 - **GIVEN** a server that does not answer
@@ -124,6 +134,11 @@ The sheet SHALL refuse an image over 20 × 1 048 576 bytes, measured on the file
 - **GIVEN** an iPhone that refuses to write the capture
 - **WHEN** « Enregistrer » is pressed
 - **THEN** « Enregistrement impossible » is shown, the sheet stays open with what was typed, and nothing is sent
+
+#### Scenario: Nothing can be changed while the capture is being kept
+- **GIVEN** an iPhone slow to write a link, then refusing it
+- **WHEN** « Enregistrer » is pressed
+- **THEN** « Enregistrer », the forms, the fields, « Coller » and « Privé » are disabled until « Enregistrement impossible » is shown, then enabled, with what was typed
 
 ### Requirement: A started capture is not lost by a slip
 Closing a sheet that holds a text or an image SHALL ask « Abandonner la capture ? », with « Abandonner » and « Continuer »; an empty sheet SHALL close at once.
@@ -177,7 +192,7 @@ A capture the server accepted SHALL stay in the block, « Envoyée », until the
 - **THEN** its line says « Envoyée »
 
 ### Requirement: A line offers to copy and to remove
-Touching a line SHALL offer « Copier le lien » for a link or « Copier le texte » for a note, nothing to copy for an image, and « Retirer », which removes the capture from the iPhone for good; « Retirer » MUST NOT be offered nor applied while the capture is being sent, nor once it is accepted (RG-06).
+Touching a line SHALL offer « Copier le lien » for a link or « Copier le texte » for a note, nothing to copy for an image, and « Retirer », which removes the capture from the iPhone for good; « Retirer » MUST NOT be offered nor applied while the capture is being sent, nor once it is accepted. A removal the iPhone cannot write SHALL be said, « Retrait impossible », the capture being kept (RG-06).
 
 #### Scenario: A refused note is copied, then removed
 - **GIVEN** a refused note `Idée corrigée`
@@ -194,6 +209,11 @@ Touching a line SHALL offer « Copier le lien » for a link or « Copier le text
 - **WHEN** « Retirer » is chosen
 - **THEN** the capture is still in the block, « Envoi… »
 
+#### Scenario: A removal that fails is said
+- **GIVEN** a waiting link and an iPhone that refuses to write
+- **WHEN** « Retirer » is chosen
+- **THEN** « Retrait impossible » is shown and the capture is still in the block
+
 ### Requirement: A refused capture says why
 A refused capture SHALL show the server's detail as it is, else « Le serveur a refusé cette capture (HTTP <status>). », and stay until removed; it MUST NOT be sent again (RG-06).
 
@@ -208,7 +228,7 @@ A refused capture SHALL show the server's detail as it is, else « Le serveur a 
 - **THEN** the line says « Refusée : Le serveur a refusé cette capture (HTTP 404). »
 
 ### Requirement: A duplicate link is said once
-When a link is answered `200` at its very first sending, or with an item older than the capture as the copy knew it, the app SHALL say once « Déjà dans Hippo » and « Ce lien était déjà enregistré. », adding « Ta note lui a été ajoutée. » when a capture note was sent and « Il est maintenant privé. » when it was captured private; « Ouvrir » SHALL open the item, and be offered only when the copy holds it (RG-04, RG-15).
+When a link is answered `200` at its very first sending, or with an item older than the capture as the copy knew it, the app SHALL say once « Déjà dans Hippo » and « Ce lien était déjà enregistré. », adding « Ta note lui a été ajoutée. » when a capture note was sent and « Il est maintenant privé. » when it was captured private; « Ouvrir » SHALL open the item, and be offered only when the copy holds it and no sheet is open (RG-04, RG-15).
 
 #### Scenario: A duplicate is said and opened
 - **GIVEN** a copy holding the item of `https://example.com/a`
@@ -219,6 +239,11 @@ When a link is answered `200` at its very first sending, or with an item older t
 - **GIVEN** a copy without the item of the link
 - **WHEN** the first sending of the link is answered `200`
 - **THEN** « Déjà dans Hippo » is shown without « Ouvrir »
+
+#### Scenario: A duplicate said over a sheet has no Ouvrir, and leaves what is typed there
+- **GIVEN** a copy holding the item of `https://example.com/a`, that link captured again, and the sheet opened anew with another link typed
+- **WHEN** the sending is answered `200` with the item
+- **THEN** « Déjà dans Hippo » is shown without « Ouvrir », and the sheet still holds the other link
 
 #### Scenario: A capture sent again is not called a duplicate
 - **GIVEN** a link whose first sending got no answer

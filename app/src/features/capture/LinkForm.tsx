@@ -1,0 +1,131 @@
+import * as Clipboard from 'expo-clipboard';
+import { Pressable, StyleSheet, TextInput, View } from 'react-native';
+
+import { FormSection } from '@/ui/FormSection';
+import { ThemedText } from '@/ui/ThemedText';
+import { useAccessibilityTextSize } from '@/ui/textScale';
+import { useTheme } from '@/ui/theme/useTheme';
+
+import { CaptureNoteField } from './CaptureNoteField';
+import { captureTexts } from './texts';
+
+type Props = {
+  url: string;
+  onChangeUrl: (url: string) => void;
+  urlError: string | null;
+  note: string;
+  onChangeNote: (note: string) => void;
+  noteError: string | null;
+  /** The capture is being kept. */
+  disabled: boolean;
+};
+
+/** « Lien » (C1): a URL typed or pasted, and its optional capture note. */
+export function LinkForm({
+  url,
+  onChangeUrl,
+  urlError,
+  note,
+  onChangeNote,
+  noteError,
+  disabled,
+}: Props) {
+  const theme = useTheme();
+  // At the accessibility sizes, « Coller » goes under the field, which keeps its width.
+  const stacked = useAccessibilityTextSize();
+
+  const paste = () => {
+    clipboardLink()
+      .then((text) => {
+        if (text !== '') {
+          onChangeUrl(text);
+        }
+      })
+      // iOS gave nothing: the field stays as it is, and nothing is logged (design D12).
+      .catch(() => undefined);
+  };
+
+  return (
+    <>
+      <FormSection error={urlError}>
+        <View style={stacked ? undefined : styles.row}>
+          <TextInput
+            accessibilityLabel={captureTexts.url}
+            accessibilityHint={urlError ?? undefined}
+            value={url}
+            onChangeText={onChangeUrl}
+            placeholder="https://"
+            placeholderTextColor={theme.colors.textMuted}
+            editable={!disabled}
+            autoFocus
+            autoCapitalize="none"
+            autoCorrect={false}
+            keyboardType="url"
+            returnKeyType="done"
+            textContentType="URL"
+            style={[
+              stacked ? undefined : styles.field,
+              {
+                minHeight: theme.sizes.target,
+                paddingHorizontal: theme.spacing.lg,
+                paddingVertical: theme.spacing.md,
+                fontSize: theme.textSizes.body,
+                color: theme.colors.text,
+              },
+            ]}
+          />
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ disabled }}
+            disabled={disabled}
+            onPress={paste}
+            style={({ pressed }) => [
+              styles.paste,
+              {
+                minHeight: theme.sizes.target,
+                paddingHorizontal: theme.spacing.lg,
+                opacity: pressed ? 0.6 : 1,
+              },
+            ]}
+          >
+            <ThemedText size="callout" weight="semibold" color={disabled ? 'textMuted' : 'accent'}>
+              {captureTexts.paste}
+            </ThemedText>
+          </Pressable>
+        </View>
+      </FormSection>
+      <CaptureNoteField
+        value={note}
+        onChangeText={onChangeNote}
+        placeholder={captureTexts.linkNotePlaceholder}
+        error={noteError}
+        disabled={disabled}
+      />
+    </>
+  );
+}
+
+/**
+ * The trimmed text of the clipboard, else its URL: some apps copy a link without any text. What it
+ * holds is asked first (`hasStrings`, `hasURLs`, which read nothing), then one content only is read:
+ * iOS may ask the user at each read.
+ */
+async function clipboardLink(): Promise<string> {
+  if (await Clipboard.hasStringAsync()) {
+    return (await Clipboard.getStringAsync()).trim();
+  }
+  return (await Clipboard.hasUrlAsync()) ? ((await Clipboard.getUrlAsync()) ?? '') : '';
+}
+
+const styles = StyleSheet.create({
+  row: {
+    alignItems: 'center',
+    flexDirection: 'row',
+  },
+  field: {
+    flex: 1,
+  },
+  paste: {
+    justifyContent: 'center',
+  },
+});

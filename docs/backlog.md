@@ -438,6 +438,7 @@ RG-01 à RG-08
 - Hérité d'E2-04 (27 octobre 2026) : vérifier la taille de l'image (20 Mo, RG-02) avant l'envoi. Un `413` reçu en plein envoi peut arriver comme une erreur réseau, et une capture mise en attente hors ligne (RG-06) le rejouerait sans fin.
 - Hors ligne : la capture est mise en file locale et envoyée au retour du réseau, avec un `client_id` généré à la capture, pour qu'un renvoi ne crée jamais de doublon (RG-08).
 - Hérité d'E5-04 (change `item-fiche`, 7 décembre 2026) : la file d'écritures existe (`features/offline/queue`, fichier `hippo-writes.db`) avec son rejeu ([spec, « File d'écritures »](spec-v1.md#file-décritures)) ; la capture hors ligne la réutilise plutôt qu'une seconde file. Elle ne garde aujourd'hui que des écritures d'un élément existant (`PATCH`, `PUT /progress`) : une capture demande un nouveau genre de ligne et une montée de version de la file.
+- À montrer à la QA groupée (change `app-capture`) : l'état « Envoyée » d'une ligne, absent des maquettes ; les formats refusés (GIF, RAW : « Format non pris en charge ») ; les textes absents des maquettes ([design.md, « D11 »](../openspec/changes/app-capture/design.md#d11-the-sheet)) ; « Déjà dans Hippo » sans « Ouvrir » quand une feuille est ouverte ; la question d'iOS au collage, la dictée, VoiceOver et la plus grande taille de texte dans la feuille.
 
 ### E5-06 — Revue · M
 

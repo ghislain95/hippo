@@ -1,4 +1,4 @@
-import { Pressable, StyleSheet } from 'react-native';
+import { Pressable, StyleSheet, useWindowDimensions } from 'react-native';
 
 import { Icon, type IconName } from './Icon';
 import { ThemedText } from './ThemedText';
@@ -17,6 +17,14 @@ type Props = {
 };
 
 /**
+ * The widest a text button may be, as a share of the bar: one on each side leaves the title its
+ * room. Wider, iOS folds the right one into a « … » that opens nothing (a custom view has no menu).
+ * A back button names the view before, which is longer, and faces a short « OK » at most.
+ */
+const WIDEST_TEXT = 0.3;
+const WIDEST_BACK = 0.45;
+
+/**
  * A button of a native header, 44 points: the bar does not grow with the text size. Its icon keeps
  * its size; its text follows the text size (specs/app-shell) up to what the bar holds.
  */
@@ -29,6 +37,7 @@ export function HeaderButton({
   back = false,
 }: Props) {
   const theme = useTheme();
+  const { width } = useWindowDimensions();
   return (
     <Pressable
       accessibilityRole="button"
@@ -43,6 +52,7 @@ export function HeaderButton({
           minWidth: theme.sizes.target,
           minHeight: theme.sizes.target,
           maxHeight: theme.sizes.target,
+          maxWidth: icon === undefined ? width * (back ? WIDEST_BACK : WIDEST_TEXT) : undefined,
           paddingHorizontal: theme.spacing.xs,
         },
       ]}

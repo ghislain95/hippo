@@ -27,19 +27,19 @@ Each scenario of the deltas has one test named after it (docs/dev/testing.md). T
 
 ## 4. The Capture sheet
 
-- [ ] 4.1 Failing tests then `captureForm.ts` (pure): validity, sizes, formats, what is captured
-- [ ] 4.2 Failing tests of the sheet's scenarios (`capture-screen` delta) on the real routes (`renderApp`)
-- [ ] 4.3 `CaptureScreen` and its three forms, « Coller », the picker, « Privé », « Abandonner la capture ? », the route and its header (D11)
-- [ ] 4.4 « Capturer » before « Réglages » in `TabStack`, with the two scenarios of the `app-shell` delta
-- [ ] 4.5 Docs: `spec-v1.md` « Capture », glossary (the Capture sheet), `conventions-app.md` « Routes et navigation »
+- [x] 4.1 Failing tests then `captureForm.ts` (pure): validity, sizes, formats, what is captured
+- [x] 4.2 Failing tests of the sheet's scenarios (`capture-screen` delta) on the real routes (`renderApp`)
+- [x] 4.3 `CaptureScreen` and its three forms, « Coller », the picker, « Privé », « Abandonner la capture ? », the route and its header (D11)
+- [x] 4.4 « Capturer » before « Réglages » in `TabStack`, with the two scenarios of the `app-shell` delta
+- [x] 4.5 Docs: `spec-v1.md` « Capture », glossary (the Capture sheet), `conventions-app.md` « Routes et navigation »
 
 ## 5. « À envoyer » and the notices
 
-- [ ] 5.1 Failing tests of the block, the line's choices, the duplicate, the lost image, and the `today` and `library` deltas
-- [ ] 5.2 `ToSendBlock` with its four states and its choices (copy, remove)
-- [ ] 5.3 The block in Aujourd'hui (outside the copy's gate) and in the library (without search nor filter)
-- [ ] 5.4 `CaptureNotices`: duplicate with « Ouvrir », lost image
-- [ ] 5.5 Docs: `spec-v1.md` (Aujourd'hui, Bibliothèque), backlog notes for the grouped QA (« Envoyée », formats refused)
+- [x] 5.1 Failing tests of the block, the line's choices, the duplicate, the lost image, and the `today` and `library` deltas
+- [x] 5.2 `ToSendBlock` with its four states and its choices (copy, remove)
+- [x] 5.3 The block in Aujourd'hui (outside the copy's gate) and in the library (without search nor filter)
+- [x] 5.4 `CaptureNotices`: duplicate with « Ouvrir », lost image
+- [x] 5.5 Docs: `spec-v1.md` (Aujourd'hui, Bibliothèque), backlog notes for the grouped QA (« Envoyée », formats refused)
 
 ## 6. Integration
 

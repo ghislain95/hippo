@@ -4,6 +4,7 @@ import { router } from 'expo-router';
 import { anItem } from '@/features/offline/__fixtures__/builders';
 import { tearDown } from '@/features/offline/__fixtures__/harness';
 import {
+  headerTitles,
   inTab,
   press,
   pressTab,
@@ -103,11 +104,32 @@ describe('Réglages opens from every tab', () => {
       await press(inTab(tab).getByRole('button', { name: 'Réglages' }));
       expect(app.pathname()).toBe('/settings');
       expect(screen.getByText('Synchroniser maintenant')).toBeVisible();
-      expect(screen.queryByRole('button', { name: /capture/i })).toBeNull();
 
       await press(screen.getByRole('button', { name: 'OK' }));
       expect(app.pathname()).toBe(paths[tab]);
       expect(screen.queryByText('Synchroniser maintenant')).toBeNull();
+      expect(shownTab()).toBe(tab);
+    }
+  });
+
+  test('The capture opens from a tab', async () => {
+    const app = await renderApp({ content: {} });
+
+    const paths = { today: '/', library: '/library', explore: '/explore' } as const;
+    for (const tab of ['today', 'library', 'explore'] as const) {
+      await pressTab(tab);
+      const buttons = inTab(tab)
+        .getAllByRole('button', { name: /^(Capturer|Réglages)$/ })
+        .map((button) => button.props.accessibilityLabel);
+      expect(buttons).toEqual(['Capturer', 'Réglages']);
+
+      await press(inTab(tab).getByRole('button', { name: 'Capturer' }));
+      expect(app.pathname()).toBe('/capture');
+      expect(headerTitles()).toContain('Capturer');
+      expect(screen.getByRole('tab', { name: 'Lien' })).toBeVisible();
+
+      await press(screen.getByRole('button', { name: 'Annuler' }));
+      expect(app.pathname()).toBe(paths[tab]);
       expect(shownTab()).toBe(tab);
     }
   });

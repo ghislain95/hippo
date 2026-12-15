@@ -6,6 +6,7 @@ import { ServerStatus } from '@/features/health/ServerStatus';
 import { countItems } from '@/features/offline/queries';
 import { useCopyQuery } from '@/features/offline/useCopyQuery';
 import { useRequestSync, useSyncSelector } from '@/features/offline/useSyncState';
+import { ChoiceSegment, type SegmentOption } from '@/ui/ChoiceSegment';
 import { formatAgo } from '@/ui/dates';
 import { Screen } from '@/ui/Screen';
 import { ThemedText } from '@/ui/ThemedText';
@@ -15,7 +16,6 @@ import { useNow } from '@/ui/useNow';
 
 import { AnalysisSection } from './AnalysisSection';
 import { BudgetAlert } from './BudgetAlert';
-import { ChoiceSegment, type SegmentOption } from './ChoiceSegment';
 import { ExportSection } from './ExportSection';
 import { FailuresSection } from './FailuresSection';
 import { SettingsRow } from './SettingsRow';

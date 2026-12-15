@@ -1,10 +1,10 @@
 import { ScrollView, View } from 'react-native';
 
 import type { components } from '@/api/schema.gen';
+import { FormSection } from '@/ui/FormSection';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
 
-import { FormSection } from './FormSection';
 import { oneLine } from './names';
 import { OptionRow } from './OptionRow';
 
