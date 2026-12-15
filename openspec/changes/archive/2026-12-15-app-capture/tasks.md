@@ -43,8 +43,8 @@ Each scenario of the deltas has one test named after it (docs/dev/testing.md). T
 
 ## 6. Integration
 
-- [ ] 6.1 `make check` green; `make doctor-app-versions` green
-- [ ] 6.2 `code-reviewer` on the uncommitted diff and `/web-design-guidelines` on the screens; findings fixed
-- [ ] 6.3 `make build-ios-sim`, then on the iPhone 18 Pro simulator with a local backend: the three forms, the picker and its original HEIC, a real multipart upload, offline then back, a refusal, a duplicate, the swipe over a started capture, light and dark
-- [ ] 6.4 `/opsx:verify`
-- [ ] 6.5 /dod-check passes (make check green, definition of done in docs/dev/workflow.md)
+- [x] 6.1 `make check` green; `make doctor-app-versions` green
+- [x] 6.2 `code-reviewer` on the uncommitted diff and `/web-design-guidelines` on the screens; findings fixed
+- [x] 6.3 `make build-ios-sim`, then on the iPhone 18 Pro simulator with a local backend: the three forms, the picker and its original HEIC, a real multipart upload, offline then back, a refusal, a duplicate, the swipe over a started capture, light and dark
+- [x] 6.4 `/opsx:verify`
+- [x] 6.5 /dod-check passes (make check green, definition of done in docs/dev/workflow.md)

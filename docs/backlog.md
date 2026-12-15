@@ -432,13 +432,15 @@ RG-40 à RG-45, RG-75 à RG-78 · ADR-0011
 
 ### E5-05 — Capture dans l'appli · M
 
+✅ Terminé le 15 décembre 2026 par le change `app-capture` ([archive](../openspec/changes/archive/2026-12-15-app-capture/proposal.md)) : bouton ＋, feuille « Capturer » (lien, note, image), captures gardées sur l'iPhone puis envoyées par la file d'écritures (version 2), bloc « À envoyer » ; vérifié sur le simulateur (iPhone 18 Pro) avec un backend local — **QA iPhone différée** à la QA groupée.
+
 RG-01 à RG-08
 - Bouton Capture (＋) en haut de chaque onglet, affiché avec cette story seulement (décidé avec Ghislain le 3 décembre 2026).
 - Coller une URL, écrire ou dicter une note, choisir une image dans la photothèque, interrupteur Privé.
 - Hérité d'E2-04 (27 octobre 2026) : vérifier la taille de l'image (20 Mo, RG-02) avant l'envoi. Un `413` reçu en plein envoi peut arriver comme une erreur réseau, et une capture mise en attente hors ligne (RG-06) le rejouerait sans fin.
 - Hors ligne : la capture est mise en file locale et envoyée au retour du réseau, avec un `client_id` généré à la capture, pour qu'un renvoi ne crée jamais de doublon (RG-08).
-- Hérité d'E5-04 (change `item-fiche`, 7 décembre 2026) : la file d'écritures existe (`features/offline/queue`, fichier `hippo-writes.db`) avec son rejeu ([spec, « File d'écritures »](spec-v1.md#file-décritures)) ; la capture hors ligne la réutilise plutôt qu'une seconde file. Elle ne garde aujourd'hui que des écritures d'un élément existant (`PATCH`, `PUT /progress`) : une capture demande un nouveau genre de ligne et une montée de version de la file.
-- À montrer à la QA groupée (change `app-capture`) : l'état « Envoyée » d'une ligne, absent des maquettes ; les formats refusés (GIF, RAW : « Format non pris en charge ») ; les textes absents des maquettes ([design.md, « D11 »](../openspec/changes/app-capture/design.md#d11-the-sheet)) ; « Déjà dans Hippo » sans « Ouvrir » quand une feuille est ouverte ; la question d'iOS au collage, la dictée, VoiceOver et la plus grande taille de texte dans la feuille.
+- Hérité d'E5-04 (change `item-fiche`, 7 décembre 2026) : la file d'écritures existe (`features/offline/queue`, fichier `hippo-writes.db`) avec son rejeu ([spec, « File d'écritures »](spec-v1.md#file-décritures)) ; la capture hors ligne la réutilise plutôt qu'une seconde file. Elle ne garde aujourd'hui que des écritures d'un élément existant (`PATCH`, `PUT /progress`) : une capture demande un nouveau genre de ligne et une montée de version de la file. Fait par le change `app-capture` : table `captures`, file en version 2.
+- À montrer à la QA groupée (change `app-capture`) : l'état « Envoyée » d'une ligne, absent des maquettes ; les formats refusés (GIF, RAW : « Format non pris en charge ») ; les textes absents des maquettes ([design.md, « D11 »](../openspec/changes/archive/2026-12-15-app-capture/design.md#d11-the-sheet)) ; « Déjà dans Hippo » sans « Ouvrir » quand une feuille est ouverte ; la question d'iOS au collage, la dictée, VoiceOver et la plus grande taille de texte dans la feuille.
 
 ### E5-06 — Revue · M
 
@@ -478,7 +480,7 @@ Reste ouvert :
 
 ### E5-09 — Hors ligne · M
 
-✅ Terminé le 7 décembre 2026, en deux changes. Lecture et recherche : change `offline-cache`, 2 décembre 2026 ([archive](../openspec/changes/archive/2026-12-02-offline-cache/proposal.md)), vérifiées sur le simulateur ; QA iPhone avec la Bibliothèque (E5-03), lors de la QA groupée. Écritures hors ligne : change `item-fiche`, 7 décembre 2026 ([archive](../openspec/changes/archive/2026-12-07-item-fiche/proposal.md)) : épingle, annotations, position, Lu / Non lu, type, catégorie et tags, mis en file et rejoués (RG-102), vérifiées sur le simulateur (iPhone 18 Pro) — **QA iPhone différée** à la QA groupée. La capture hors ligne n'en fait pas partie : elle vient avec [E5-05](#e5-05--capture-dans-lappli--m).
+✅ Terminé le 7 décembre 2026, en deux changes. Lecture et recherche : change `offline-cache`, 2 décembre 2026 ([archive](../openspec/changes/archive/2026-12-02-offline-cache/proposal.md)), vérifiées sur le simulateur ; QA iPhone avec la Bibliothèque (E5-03), lors de la QA groupée. Écritures hors ligne : change `item-fiche`, 7 décembre 2026 ([archive](../openspec/changes/archive/2026-12-07-item-fiche/proposal.md)) : épingle, annotations, position, Lu / Non lu, type, catégorie et tags, mis en file et rejoués (RG-102), vérifiées sur le simulateur (iPhone 18 Pro) — **QA iPhone différée** à la QA groupée. La capture hors ligne n'en fait pas partie : elle est venue avec [E5-05](#e5-05--capture-dans-lappli--m), le 15 décembre 2026.
 
 RG-97 · ADR-0018
 - Cache local synchronisé ; lecture et recherche sans réseau ; écritures rejouées au retour du réseau.

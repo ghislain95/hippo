@@ -6,11 +6,11 @@
 
 ## Statut
 
-**Setup terminé, développement des fonctionnalités pas encore commencé** (25 octobre 2026). La documentation décrit la V1 à construire ; le squelette du code (backend Go, appli Expo, contrat OpenAPI, CI) compile et passe ses vérifications. Le contrat complet de l'API (story E0-05) est écrit, premier change OpenSpec : chaque route répond `501` jusqu'à la story qui l'implémente. Prochaines étapes : le prototype iOS (E1) et la capture (E2).
+**V1 presque complète** (15 décembre 2026) : le backend tourne sur le NAS ; l'appli capture, range, lit et cherche, même hors ligne. Restent la QA groupée sur l'iPhone et les stories sans ✅ de la [backlog](docs/backlog.md).
 
 ## Ce que fait Hippo
 
-1. **Capturer en un geste** : un lien, une capture d'écran ou une note, depuis la feuille de partage de l'iPhone, en moins de 5 secondes.
+1. **Capturer en un geste** : un lien, une capture d'écran ou une note, depuis la feuille de partage de l'iPhone ou l'appli, en moins de 5 secondes.
 2. **Ranger pendant la nuit** : une IA (Claude Haiku) choisit le type de contenu et la catégorie, ajoute des tags et rédige une **fiche** adaptée (article technique, tuto, astuce, recette, lieu, ressource, note), sans perdre d'information technique.
 3. **Retrouver et lire** : recherche plein texte, filtres, lecture confortable avec reprise de la position, même hors ligne.
 4. *(V2)* **Se tenir au courant** : un digest du matin construit à partir des sujets suivis.
@@ -48,7 +48,7 @@ Chaque choix est justifié dans un [ADR](docs/adr/README.md).
 ```
 hippo/
 ├── backend/   service Go (API, SQLite, migrations, schéma de fiches assemblé)
-├── app/       appli Expo (l'extension de partage arrive avec E1)
+├── app/       appli Expo et extension de partage iOS (Swift)
 ├── api/       contrat OpenAPI et son outillage (lint, types TypeScript)
 ├── infra/     docker compose (NAS avec Tailscale, Mac sans), .env.example
 ├── openspec/  specs et changes OpenSpec
