@@ -24,7 +24,7 @@ import (
 )
 
 // testModel is the model of the tests' requests, the default of the configuration.
-const testModel = "claude-haiku-4-5"
+const testModel = "claude-haiku-5-5"
 
 // TestMain makes the test binary the child that copies an image: the requests are built with
 // the real child, as in production.

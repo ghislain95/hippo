@@ -1,7 +1,7 @@
 # Prompt système d'analyse
 
 - **Version** : 3 (`prompt_version = 3`)
-- **Modèle** : Claude Haiku 4.5
+- **Modèle** : Claude Haiku 5.5 ([ADR-0042](../adr/0042-haiku-5-5.md))
 - **Utilisé par** : le batch de nuit et l'analyse immédiate
 - **Sortie** : appel obligatoire de l'outil `classify_item` ([schéma](schemas/classify-item.schema.json))
 

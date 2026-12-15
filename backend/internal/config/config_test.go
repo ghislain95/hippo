@@ -25,12 +25,12 @@ func TestLoad(t *testing.T) {
 			DataDir:          "/data",
 			APIToken:         validToken,
 			LogLevel:         slog.LevelInfo,
-			AnalysisModel:    "claude-haiku-4-5",
+			AnalysisModel:    "claude-haiku-5-5",
 			BatchSchedule:    schedule.Daily{Hour: 2, Minute: 0},
 			BackupSchedule:   schedule.Daily{Hour: 3, Minute: 0},
 			BackupDir:        "/backups",
 			MonthlyBudgetUSD: 5,
-			Prices:           Prices{InputPerMTok: 1, OutputPerMTok: 5},
+			Prices:           Prices{InputPerMTok: 0.1, OutputPerMTok: 0.5},
 		}
 		if cfg != want {
 			t.Errorf("Load() = %+v, want %+v", cfg, want)
@@ -191,13 +191,42 @@ func TestBackupDir(t *testing.T) {
 }
 
 func TestPrices(t *testing.T) {
-	t.Run("The prices default to the Haiku 4.5 prices", func(t *testing.T) {
+	t.Run("The prices default to the Haiku 5.5 prices", func(t *testing.T) {
 		cfg, err := Load(env(map[string]string{"API_TOKEN": validToken}))
 		if err != nil {
 			t.Fatalf("Load: %v", err)
 		}
-		if cfg.AnalysisModel != "claude-haiku-4-5" || cfg.Prices != (Prices{InputPerMTok: 1, OutputPerMTok: 5}) {
-			t.Errorf("model %q, prices %+v; want claude-haiku-4-5 at 1 and 5", cfg.AnalysisModel, cfg.Prices)
+		if cfg.AnalysisModel != "claude-haiku-5-5" || cfg.Prices != (Prices{InputPerMTok: 0.1, OutputPerMTok: 0.5}) {
+			t.Errorf("model %q, prices %+v; want claude-haiku-5-5 at 0.1 and 0.5", cfg.AnalysisModel, cfg.Prices)
+		}
+	})
+
+	t.Run("Another model without its prices stops the start-up", func(t *testing.T) {
+		const model, input, output = "ANALYSIS_MODEL", "ANALYSIS_INPUT_PRICE_USD_PER_MTOK", "ANALYSIS_OUTPUT_PRICE_USD_PER_MTOK"
+		for _, tt := range []struct {
+			name    string
+			set     map[string]string
+			missing []string
+		}{
+			{"no price", map[string]string{model: "claude-haiku-4-5"}, []string{input, output}},
+			{"no output price", map[string]string{model: "claude-haiku-4-5", input: "1"}, []string{output}},
+			{"an empty input price", map[string]string{model: "claude-haiku-4-5", input: " ", output: "5"}, []string{input}},
+		} {
+			tt.set["API_TOKEN"] = validToken
+			_, err := Load(env(tt.set))
+			if err == nil {
+				t.Errorf("%s: want an error", tt.name)
+				continue
+			}
+			for _, name := range append(tt.missing, "claude-haiku-4-5") {
+				if !strings.Contains(err.Error(), name) {
+					t.Errorf("%s: error %q does not name %s", tt.name, err, name)
+				}
+			}
+		}
+		cfg, err := Load(env(map[string]string{"API_TOKEN": validToken, model: "claude-haiku-4-5", input: "1", output: "5"}))
+		if err != nil || cfg.Prices != (Prices{InputPerMTok: 1, OutputPerMTok: 5}) {
+			t.Errorf("both prices given: prices %+v, error %v; want 1 and 5", cfg.Prices, err)
 		}
 	})
 

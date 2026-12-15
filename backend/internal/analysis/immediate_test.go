@@ -204,7 +204,7 @@ func TestImmediateRequest(t *testing.T) {
 		}
 		r := directRequest(t, got)
 		p := r.Params.parsed
-		if p.Model != testModel || p.MaxTokens != 4000 || p.ToolChoice["name"] != "classify_item" || len(p.System) != 2 ||
+		if p.Model != testModel || p.MaxTokens != 6000 || p.ToolChoice["name"] != "classify_item" || len(p.System) != 2 ||
 			p.System[1].CacheControl["type"] != "ephemeral" || len(p.Messages) != 1 {
 			t.Errorf("params = model %s, cap %d, tool choice %v, %d system blocks, %d messages", p.Model, p.MaxTokens,
 				p.ToolChoice, len(p.System), len(p.Messages))
@@ -217,8 +217,8 @@ func TestImmediateRequest(t *testing.T) {
 		storetest.SetIncompleteRetried(t, e.path, e.userID, id)
 		e.answer(e.validTip(t, analysis.Usage{}))
 		e.mustAnalyze(t, id)
-		if got := directRequest(t, e.onlyCall(t)).Params.parsed.MaxTokens; got != 8000 {
-			t.Errorf("output cap %d, want 8000", got)
+		if got := directRequest(t, e.onlyCall(t)).Params.parsed.MaxTokens; got != 12000 {
+			t.Errorf("output cap %d, want 12000", got)
 		}
 	})
 
@@ -643,8 +643,8 @@ func TestImmediateOutcomes(t *testing.T) {
 		if err := json.Unmarshal(bodies[0].Raw, &b); err != nil {
 			t.Fatal(err)
 		}
-		if got := b.of(t, id).Params.parsed.MaxTokens; got != 8000 {
-			t.Errorf("nightly cap %d, want 8000", got)
+		if got := b.of(t, id).Params.parsed.MaxTokens; got != 12000 {
+			t.Errorf("nightly cap %d, want 12000", got)
 		}
 	})
 
@@ -656,8 +656,8 @@ func TestImmediateOutcomes(t *testing.T) {
 			t.Errorf("item %s, fiche %s; want extracted with the old fiche", it.Status, it.FicheJSON)
 		}
 		e.mustAnalyze(t, id)
-		if got := directRequest(t, e.ai.MessageBodies()[1]).Params.parsed.MaxTokens; got != 8000 {
-			t.Errorf("next request cap %d, want 8000", got)
+		if got := directRequest(t, e.ai.MessageBodies()[1]).Params.parsed.MaxTokens; got != 12000 {
+			t.Errorf("next request cap %d, want 12000", got)
 		}
 	})
 
@@ -829,7 +829,7 @@ func TestImmediateCost(t *testing.T) {
 		}, analysis.Usage{Input: 1000, Output: 200}},
 		{"A cut response is paid", func(_ *immediateEnv, _ *testing.T, u analysis.Usage) analysis.Result {
 			return cutAnswer(u)
-		}, analysis.Usage{Input: 1000, Output: 4000}},
+		}, analysis.Usage{Input: 1000, Output: 6000}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			e := newImmediateEnv(t)

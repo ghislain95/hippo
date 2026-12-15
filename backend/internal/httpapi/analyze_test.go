@@ -510,8 +510,8 @@ func TestRetryItem(t *testing.T) {
 		storetest.SetIncompleteRetried(t, f.dbPath, f.userID, id)
 		_, item := capturedItem(t, f.retry(t, testToken, id), http.StatusOK)
 		assertMembers(t, item, map[string]any{"status": "extracted", "last_error": nil})
-		if got := string(f.nightRequest(t, id)["max_tokens"]); got != "8000" {
-			t.Errorf("nightly cap %s, want 8000", got)
+		if got := string(f.nightRequest(t, id)["max_tokens"]); got != "12000" {
+			t.Errorf("nightly cap %s, want 12000", got)
 		}
 	})
 

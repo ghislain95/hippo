@@ -71,8 +71,8 @@ func TestRequest(t *testing.T) {
 		}
 		r := parsed.of(t, id)
 		p := r.Params.parsed
-		if r.CustomID != id || p.Model != testModel || p.MaxTokens != 4000 {
-			t.Errorf("custom_id %s, model %s, max_tokens %d; want %s, %s, 4000", r.CustomID, p.Model, p.MaxTokens, id, testModel)
+		if r.CustomID != id || p.Model != testModel || p.MaxTokens != 6000 {
+			t.Errorf("custom_id %s, model %s, max_tokens %d; want %s, %s, 6000", r.CustomID, p.Model, p.MaxTokens, id, testModel)
 		}
 		want, err := prompt.Load()
 		if err != nil {
@@ -112,11 +112,11 @@ func TestRequest(t *testing.T) {
 		other := e.note(t, userID, "Une idée")
 		storetest.SetIncompleteRetried(t, e.path, userID, id)
 		_, parsed := e.build(t, userID)
-		if got := parsed.of(t, id).Params.parsed.MaxTokens; got != 8000 {
-			t.Errorf("max_tokens = %d, want 8000", got)
+		if got := parsed.of(t, id).Params.parsed.MaxTokens; got != 12000 {
+			t.Errorf("max_tokens = %d, want 12000", got)
 		}
-		if got := parsed.of(t, other).Params.parsed.MaxTokens; got != 4000 {
-			t.Errorf("max_tokens of another item = %d, want 4000", got)
+		if got := parsed.of(t, other).Params.parsed.MaxTokens; got != 6000 {
+			t.Errorf("max_tokens of another item = %d, want 6000", got)
 		}
 	})
 

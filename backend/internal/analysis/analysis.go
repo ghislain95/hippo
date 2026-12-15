@@ -48,9 +48,10 @@ const (
 	// design.md D2).
 	MaxBodySize int64 = 200 << 20
 	// maxTokens is the output cap of a request; maxTokensRetried that of an item whose response
-	// was already cut once (RG-36).
-	maxTokens        = 4000
-	maxTokensRetried = 8000
+	// was already cut once (RG-36). Sized for the tokenizer of Claude Haiku 5.5, which counts about
+	// 30% more tokens for the same text than that of Haiku 4.5 (haiku-5-5 design D2).
+	maxTokens        = 6000
+	maxTokensRetried = 12000
 	// toolName is the name of the only tool of a request, forced by tool_choice (ADR-0006).
 	toolName = "classify_item"
 )

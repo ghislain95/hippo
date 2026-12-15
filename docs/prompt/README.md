@@ -19,7 +19,7 @@ system:
   [2] <referentiel> (types, catégories, tags)      ← cache (identique dans un batch)
 tools: [classify_item]                             ← cache
 tool_choice: { type: "tool", name: "classify_item" }
-max_tokens: 4000   (8000 pour la seconde tentative d'une réponse coupée)
+max_tokens: 6000   (12000 pour la seconde tentative d'une réponse coupée)
 messages:
   user: <element>…</element> + <contenu>…</contenu> ou image(s)
 ```
@@ -27,7 +27,7 @@ messages:
 - **Batch de nuit** : une requête par élément dans un seul appel à l'API Message Batches, avec `custom_id` = id de l'élément.
 - **Analyse immédiate** : la même requête, en appel direct.
 - **Cache de prompt** : la partie fixe, le référentiel et l'outil sont identiques d'une requête à l'autre dans un batch ; on pose un point de cache (`cache_control`) après le référentiel. Le gain dans un batch n'est pas garanti mais ne coûte rien.
-- **Fiche incomplète** : détectée par `stop_reason = "max_tokens"`. La réponse coupée n'est pas enregistrée ; l'élément est retenté une fois avec un plafond de 8 000, puis passe en échec « fiche trop longue » (RG-36).
+- **Fiche incomplète** : détectée par `stop_reason = "max_tokens"`. La réponse coupée n'est pas enregistrée ; l'élément est retenté une fois avec un plafond de 12 000, puis passe en échec « fiche trop longue » (RG-36).
 
 ## Assemblage du schéma de l'outil
 
@@ -53,7 +53,7 @@ Chaque réponse `succeeded` d'un batch est validée dans l'ordre ci-dessous ([AD
 Deux cas précèdent la validation et ne sont pas des rejets :
 
 - **Version d'enveloppe** : un batch envoyé avec une autre version de l'enveloppe que celle du binaire remet ses éléments dans la file, sans tentative comptée (`envelope_version`).
-- **Réponse coupée** : `stop_reason = "max_tokens"`. Elle n'est ni validée ni enregistrée ; l'élément est retenté une fois avec un plafond de 8 000, puis passe en échec « fiche trop longue » (RG-36, voir « Structure d'une requête »).
+- **Réponse coupée** : `stop_reason = "max_tokens"`. Elle n'est ni validée ni enregistrée ; l'élément est retenté une fois avec un plafond de 12 000, puis passe en échec « fiche trop longue » (RG-36, voir « Structure d'une requête »).
 
 Sans la base (`internal/analysis`) :
 

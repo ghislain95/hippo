@@ -69,12 +69,13 @@ const (
 
 // DefaultAnalysisModel is the model of the analysis unless ANALYSIS_MODEL is set, and the one
 // the prompt eval set plays by default (cmd/evalprompt); its standard prices, in US dollars per
-// million tokens, were checked on 2026-11-07 at
-// https://platform.claude.com/docs/en/about-claude/pricing (apply-batch-results D12).
+// million tokens, were checked on 2026-12-15 at
+// https://platform.claude.com/docs/en/about-claude/pricing (ADR-0042). A prompt over 100,000
+// tokens costs five times these prices, which is not counted (haiku-5-5 design D3).
 const (
-	DefaultAnalysisModel      = "claude-haiku-4-5"
-	DefaultInputPricePerMTok  = 1.0
-	DefaultOutputPricePerMTok = 5.0
+	DefaultAnalysisModel      = "claude-haiku-5-5"
+	DefaultInputPricePerMTok  = 0.10
+	DefaultOutputPricePerMTok = 0.50
 )
 
 // Load builds the configuration from getenv (os.Getenv in production, a map in tests).
@@ -137,6 +138,15 @@ func Load(getenv func(string) string) (Config, error) {
 		errs = append(errs, err)
 	}
 	cfg.Prices = Prices{InputPerMTok: input, OutputPerMTok: output}
+	// The default prices are those of the default model only: another model priced with them
+	// could cost ten times what the budget counts (RG-81).
+	if cfg.AnalysisModel != DefaultAnalysisModel {
+		for _, name := range []string{"ANALYSIS_INPUT_PRICE_USD_PER_MTOK", "ANALYSIS_OUTPUT_PRICE_USD_PER_MTOK"} {
+			if strings.TrimSpace(getenv(name)) == "" {
+				errs = append(errs, fmt.Errorf("%s is required with ANALYSIS_MODEL %q: the default prices are those of %s", name, cfg.AnalysisModel, DefaultAnalysisModel))
+			}
+		}
+	}
 
 	if err := errors.Join(errs...); err != nil {
 		return Config{}, fmt.Errorf("invalid configuration: %w", err)

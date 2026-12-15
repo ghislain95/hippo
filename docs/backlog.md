@@ -217,7 +217,7 @@ RG-58
 ✅ Terminé le 7 novembre 2026 par le change `apply-batch-results` ([archive](../openspec/changes/archive/2026-11-07-apply-batch-results/proposal.md)).
 
 RG-36 (modifiée le 25 octobre 2026)
-- `stop_reason = max_tokens` : rien n'est enregistré, l'élément revient à `extracted` pour une seule nouvelle tentative la nuit suivante avec un plafond de 8 000 tokens ; s'il s'agit d'une réanalyse, la fiche précédente reste en place.
+- `stop_reason = max_tokens` : rien n'est enregistré, l'élément revient à `extracted` pour une seule nouvelle tentative la nuit suivante avec un plafond de 8 000 tokens (12 000 depuis l'[ADR-0042](adr/0042-haiku-5-5.md)) ; s'il s'agit d'une réanalyse, la fiche précédente reste en place.
 - Encore coupée : l'élément passe en `failed` avec la raison « fiche trop longue », le contenu extrait est conservé.
 
 ### E3-06 — Analyser un élément immédiatement · M

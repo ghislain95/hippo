@@ -2,12 +2,12 @@
 
 ## Context
 
-The model and its prices are configuration (ADR-0005). Facts on Haiku 5.5 were read on 2026-12-15 in the pricing page and the migration guide of Anthropic (links in ADR-0041).
+The model and its prices are configuration (ADR-0005). Facts on Haiku 5.5 were read on 2026-12-15 in the pricing page and the migration guide of Anthropic (links in ADR-0042).
 
 ## Decisions
 
 ### D1 — Defaults in one place, the compose files alongside
-`config.DefaultAnalysisModel` and its prices change; `cmd/evalprompt` follows them, and a test ties its price table to them. The compose files and the example environment file repeat them, as today.
+`config.DefaultAnalysisModel` and its prices change; `cmd/evalprompt` follows them, and a test ties its price table to them. The example environment file repeats the three values; the compose files repeat the model only.
 The NAS environment file was copied from the example, so it sets the three old values: model and prices stay consistent there until Ghislain changes them together. No code guesses a price from a model name. The default prices are those of the default model only: with another model, a missing price stops the start-up. Otherwise an environment that names Haiku 4.5 and no price would be counted ten times too low, and the budget would let 50 $ through (RG-81). The compose files therefore pass an absent price as empty instead of hiding it behind a default.
 
 ### D2 — Output caps 6000 and 12000
@@ -29,5 +29,5 @@ None changes. The eval set plays both models on the 12 fictional cases.
 None.
 
 ## Risks
-- A fiche of lower quality than before: the gate run, then daily use; going back is the same command with the old values.
+- A fiche of lower quality than before: the gate run, then daily use; going back is the same runbook procedure with the old values.
 - A batch in flight during the switch is priced with the new prices: once, a few cents.

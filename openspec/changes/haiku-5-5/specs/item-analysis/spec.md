@@ -210,7 +210,7 @@ A direct call's response SHALL be validated and applied as a result line of a ba
 ## REMOVED Requirements
 
 ### Requirement: The token prices are configured
-**Reason**: replaced by « The analysis model and its prices are configured », with the prices of Claude Haiku 5.5 as defaults (ADR-0041).
+**Reason**: replaced by « The analysis model and its prices are configured », with the prices of Claude Haiku 5.5 as defaults (ADR-0042).
 **Migration**: an environment that sets the model sets both prices with it.
 
 ## ADDED Requirements
