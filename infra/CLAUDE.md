@@ -50,6 +50,7 @@ Exceptions de la dernière ligne, listées dans le script :
 - `TS_AUTHKEY`, `HIPPO_IMAGE_TAG` et `BACKUP_HOST_DIR` (`COMPOSE_ONLY_VARS`) : lues par Compose, pas par le backend ; elles n'atteignent pas `hippo`.
 - `DATA_DIR` et `BACKUP_DIR` : fixées par l'image (`/data`, `/backups`) et par `make dev`, commentées dans `.env.example`, jamais dans `infra/.env`.
 - `HTTP_ADDR` (`PROD_SET_VARS`) : fixée par le compose de production à `127.0.0.1:8080`, absente de `.env.example` exprès.
+- `NEWS_ENABLED` (`PROD_SET_VARS` et `LOCAL_SET_VARS`) : écrite en dur par chaque compose, `true` en production, `false` en local ; seulement en commentaire dans `.env.example`, pour que la mise à jour de nuit ne l'exige pas dans le `.env` du NAS (RG-99). Chaque compose est vérifié contre sa propre valeur : couper le relevé de la veille change le compose **et** `PROD_SET_VARS`, dans la même PR.
 
 Une nouvelle variable de Compose, ou fixée par un compose, s'ajoute à ces listes dans le même commit. Pour voir un invariant échouer, sur une copie hors du dépôt : `make check-infra COMPOSE_DIR=<copie>`.
 

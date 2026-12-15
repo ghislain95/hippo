@@ -46,3 +46,4 @@ Chaque décision structurante du projet, avec son contexte et les alternatives �
 | [0038](0038-limite-memoire-384-mo.md) | Limite mémoire du conteneur à 384 Mo | Accepté | Infra |
 | [0039](0039-sauvegardes-sur-le-nas.md) | Sauvegardes sur le NAS, sans copie externe | Accepté | Infra, backend |
 | [0040](0040-mise-a-jour-automatique-de-nuit.md) | Mise à jour automatique de nuit sur le NAS | Accepté | Infra |
+| [0041](0041-articles-de-veille-a-part.md) | Les articles de veille sont à part des éléments | Accepté | Données, métier |

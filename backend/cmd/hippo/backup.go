@@ -69,15 +69,17 @@ type backupOptions struct {
 	Assets   string // DATA_DIR/assets
 	Dir      string // BACKUP_DIR
 	Version  string
-	// BeforeRun, when set, runs just before each nightly backup: the purge of tombstones
-	// (edit-and-delete design D8), so that a backup no longer holds what the purge removed. It
-	// reports its own failures and never stops the backup.
+	// BeforeRun, when set, runs just before each nightly backup: the purges of the tombstones
+	// (edit-and-delete design D8) and of the old watch articles (news-collect design D10), so
+	// that a backup no longer holds what they removed. It reports its own failures and never
+	// stops the backup.
 	BeforeRun func(ctx context.Context)
 }
 
 // nightlyBackupOptions is the nightly backup of the service configured by cfg: the database and
 // the images of DATA_DIR into BACKUP_DIR at BACKUP_SCHEDULE in Paris time (paris), on clock,
-// and the purge of the tombstones of st just before each run (edit-and-delete design D8).
+// and the purges of the tombstones and of the old watch articles of st just before each run
+// (edit-and-delete design D8, news-collect design D10).
 func nightlyBackupOptions(cfg config.Config, st *store.Store, paris *time.Location, clock schedule.Clock, logger *slog.Logger) backupOptions {
 	return backupOptions{
 		Schedule: cfg.BackupSchedule,
@@ -90,6 +92,7 @@ func nightlyBackupOptions(cfg config.Config, st *store.Store, paris *time.Locati
 		Version:  version,
 		BeforeRun: func(ctx context.Context) {
 			purgeTombstones(ctx, st, clock.Now(), logger)
+			purgeNewsArticles(ctx, st, clock.Now(), logger)
 		},
 	}
 }

@@ -967,7 +967,8 @@ func HasDatabaseEpoch(t testing.TB, path string) bool {
 // ExecWithoutSequence runs one SQL write on the database at path and returns the number of rows
 // it changed, without advancing the modification sequence: only the tests of the search
 // index's triggers use it, to prove that the triggers never touch sync_sequence nor change_seq
-// (read-api design D2). Every other state goes through a store function or a helper above.
+// (read-api design D2), and the helpers of tables that are not synced (feeds.go). Every other
+// state goes through a store function or a helper above.
 func ExecWithoutSequence(t testing.TB, path, query string, args ...any) int64 {
 	t.Helper()
 	db := openForWrite(t, path)

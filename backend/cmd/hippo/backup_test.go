@@ -56,11 +56,17 @@ func startService(t *testing.T, env map[string]string) (stop func()) {
 // startServiceWithLogs is startService, and returns the logs of the service too.
 func startServiceWithLogs(t *testing.T, env map[string]string) (stop func(), logs *syncBuffer) {
 	t.Helper()
+	return startServiceWith(t, env, startNews)
+}
+
+// startServiceWith is startServiceWithLogs, the reading of the watch sources started by news.
+func startServiceWith(t *testing.T, env map[string]string, news newsStarter) (stop func(), logs *syncBuffer) {
+	t.Helper()
 	getenv := func(name string) string { return env[name] }
 	ctx, cancel := context.WithCancel(context.Background())
 	logs = &syncBuffer{}
 	done := make(chan error, 1)
-	go func() { done <- run(ctx, nil, getenv, logs) }()
+	go func() { done <- runWith(ctx, nil, getenv, logs, news) }()
 	deadline := time.Now().Add(5 * time.Second)
 	for healthcheck(context.Background(), getenv) != nil {
 		if time.Now().After(deadline) {
@@ -451,6 +457,30 @@ func TestNightlyPurge(t *testing.T) {
 		}
 		if storetest.HasItem(t, filepath.Join(e.backupDir, names[0], "hippo.db"), userID, itemID) {
 			t.Error("the backup copy still holds the item deleted 31 days ago")
+		}
+	})
+
+	t.Run("An old article is deleted before the nightly backup", func(t *testing.T) {
+		now := time.Date(2026, 11, 13, 0, 0, 0, 0, time.UTC)
+		e := newNightlyEnv(t, now)
+		userID := articlesAgo(t, e.opts.Database, now)
+		st := storetest.OpenAt(t, e.opts.Database, time.Now)
+		cfg := config.Config{DataDir: filepath.Dir(e.opts.Database), BackupDir: e.backupDir, BackupSchedule: e.opts.Schedule}
+		e.opts = nightlyBackupOptions(cfg, st, e.opts.Location, e.clock, e.opts.Logger)
+		e.start(t)
+		e.clock.Set(e.clock.Wait(t))
+		e.clock.Wait(t) // the backup has run and the schedule waits for the next night
+		names := backupNames(t, e.backupDir)
+		if len(names) != 1 || !complete(t, e.backupDir, names[0]) {
+			t.Fatalf("backups %v, want one complete", names)
+		}
+		for what, path := range map[string]string{"database": e.opts.Database, "backup": filepath.Join(e.backupDir, names[0], "hippo.db")} {
+			if articles := storetest.FeedEntries(t, path, userID); len(articles) != 1 || articles[0].Title != "29 jours" {
+				t.Errorf("articles of the %s: %+v, want the one collected 29 days ago", what, articles)
+			}
+		}
+		if entry := logEntry(t, e.logs.String(), "purge news articles"); entry["count"] != 1.0 || entry["level"] != "INFO" {
+			t.Errorf("purge log line %v, want one article counted at info", entry)
 		}
 	})
 

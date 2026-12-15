@@ -19,7 +19,7 @@ Les règles métier qui utilisent ces termes sont dans [`metier.md`](metier.md).
 | --- | --- | --- |
 | **Élément** | `item` | L'unité de base de Hippo : une chose que l'utilisateur a voulu garder (un lien, une image ou une note), avec tout ce qui s'y rattache (contenu extrait, fiche, classement, état de lecture). |
 | **Capture** | `capture` (action), `POST /api/items` | Le geste qui crée un élément. Une capture est instantanée : elle enregistre et rend la main, l'analyse vient plus tard. |
-| **Source de capture** | `source` : `share`, `manual`, `rss` *(V2)* | D'où vient l'élément : la feuille de partage iOS (`share`), l'écran Capture de l'appli (`manual`), ou la veille automatique (`rss`, V2). |
+| **Source de capture** | `source` : `share`, `manual`, `rss` *(V2)* | D'où vient l'élément : la feuille de partage iOS (`share`), l'écran Capture de l'appli (`manual`), ou un **article de veille** que l'utilisateur garde (`rss`, V2). |
 | **Forme de l'élément** | `kind` : `link`, `image`, `note` | Ce qui a été capturé, techniquement : une URL, une image, ou un texte libre. À ne pas confondre avec le *type de contenu*. |
 | **Note de capture** | `user_note` | Le texte que l'utilisateur ajoute au moment de la capture (« pour le projet X », « à tester »). C'est un indice précieux sur l'intention, transmis à l'IA. Pour un élément de forme `note`, c'est le contenu lui-même. |
 | **Élément privé** | `is_private = 1` | Élément stocké et cherchable, mais **jamais envoyé à l'IA**. Décoché par défaut. L'utilisateur le range lui-même. |
@@ -39,7 +39,7 @@ Les règles métier qui utilisent ces termes sont dans [`metier.md`](metier.md).
 | **Tentative d'extraction** | table `extraction_attempts` | Ligne écrite avant le téléchargement d'un lien et effacée avec son résultat. Une ligne dont `started_at` est renseigné signale une tentative interrompue (crash) : le lien passe en repli sans être retéléchargé. |
 | **Format de la réponse** | `format` : `html`, `pdf`, `other`, `youtube` | Ce qu'un lien a renvoyé, décidé sur le type déclaré et les premiers octets avant de lire le corps : une page HTML, lue par Readability ; un **PDF** (`application/pdf`, ou un corps qui commence par `%PDF-`), lu par le lecteur de PDF (RG-28) ; autre chose, en repli. `youtube` n'est pas un type de média mais un lecteur : la page d'une vidéo YouTube, lue pour les données de son lecteur (RG-22). |
 | **Fichier temporaire** | `TempDir`, `TempDir.NewFile()`, dossier `DATA_DIR/tmp` | Fichier sans nom de `DATA_DIR/tmp` : le PDF téléchargé avant sa lecture (extraction), les requêtes et le corps d'un batch ou d'un appel direct, la copie d'une image (analyse). Son nom est supprimé dès sa création, avant toute donnée : il disparaît avec son dernier descripteur ouvert, crash compris. Rien ne reste sur le NAS ni dans les sauvegardes. À ne pas confondre avec les fichiers `.tmp-*` des images. |
-| **Classe de raison** | `reason` (logs) | Pourquoi une extraction a donné son mode, ou pourquoi l'élément reste en file : `ok`, `timeout`, `status`, `not_html`, `too_large`, `blocked`, `short`, `unreachable`, `reading_failed`, `crashed_before` ; pour un PDF, aussi `encrypted` (mot de passe ou chiffrement non lu) et `damaged` (PDF abîmé) ; pour une vidéo YouTube, aussi `oembed` (page sans métadonnées, titre donné par oEmbed) et `no_metadata` (page répondue sans données du lecteur utilisables, ou redirigée hors de YouTube, oEmbed en échec aussi) ; élément laissé en file : `network`, `reader_unavailable`, `storage_unavailable` (le NAS ne peut pas écrire le fichier temporaire). Jamais en base. |
+| **Classe de raison** | `reason` (logs) | Pourquoi une extraction a donné son mode, ou pourquoi l'élément reste en file : `ok`, `timeout`, `status`, `not_html`, `too_large`, `blocked`, `short`, `unreachable`, `reading_failed`, `crashed_before` ; pour un PDF, aussi `encrypted` (mot de passe ou chiffrement non lu) et `damaged` (PDF abîmé) ; pour une vidéo YouTube, aussi `oembed` (page sans métadonnées, titre donné par oEmbed) et `no_metadata` (page répondue sans données du lecteur utilisables, ou redirigée hors de YouTube, oEmbed en échec aussi) ; élément laissé en file : `network`, `reader_unavailable`, `storage_unavailable` (le NAS ne peut pas écrire le fichier temporaire). Jamais en base pour une extraction. Pour un **relevé** en échec : `status`, `timeout`, `unreachable`, `network`, `blocked`, et `not_feed` (la réponse n'est pas un flux lisible) ; la dernière est gardée avec la source (`feeds.failure_reason`). |
 | **Contenu tronqué** | `content_truncated` | Le contenu extrait dépassait la limite (~120 000 caractères) et a été coupé. |
 | **Contenu pauvre** | `content_ok = false` | L'IA a jugé le contenu insuffisant pour produire une vraie fiche (paywall, page vide, reel sans légende). La fiche se limite à ce qui est connu. |
 | **Analyse** | `analysis` | Le traitement d'un élément par l'IA : choix du type, de la catégorie, des tags, et rédaction de la fiche. |
@@ -171,24 +171,30 @@ Les règles métier qui utilisent ces termes sont dans [`metier.md`](metier.md).
 | **Token d'API** | `API_TOKEN` | Secret partagé entre l'appli et le backend, envoyé dans `Authorization: Bearer`. |
 | **Version de migration** | `migration_version` | La dernière migration goose appliquée à une base, notée dans le manifeste d'une sauvegarde. À ne pas confondre avec la *version de schéma* (`schema_version`), qui est celle du schéma JSON d'une fiche (RG-64). |
 
-### Veille *(V2)*
+### Veille
 
 | Terme | Code | Définition |
 | --- | --- | --- |
-| **Sujet suivi** | `topic` | Un centre d'intérêt déclaré en langage naturel (« Java et JVM », « DevOps, niveau débutant »), auquel sont rattachées des sources. |
-| **Source de veille** | `feed` | Un flux suivi automatiquement : RSS, blog officiel, releases GitHub, Hacker News filtré. |
-| **Digest** | `digest` | La sélection du matin : un élément à la une puis les autres par pertinence. Aucun quota : un article n'y entre que s'il dépasse le seuil de pertinence. |
-| **L'essentiel du jour** | `daily_brief` | Le bloc d'actualité générale du digest : 5 à 10 points factuels, chacun lié à ses sources. |
-| **Pertinence** | `relevance` | À quel point un contenu compte pour l'utilisateur, d'après ses sujets et ses habitudes. |
-| **Importance** | `importance` : `info`, `notable`, `important`, `major` | À quel point une actualité compte pour tout le monde. « Majeur » reste rare. Ne s'applique qu'aux actualités. |
-| **Groupe** | `story` | Plusieurs articles qui parlent du même événement, réunis en une seule fiche qui cite toutes les sources. |
-| **Trace de lecture** | `digest_trace` | Ce qu'on garde d'un article du digest non sauvegardé, une fois son contenu supprimé (30 jours) : le lien, le sujet, ouvert ou ignoré. |
+| **Veille** | `news` (paquet `internal/news`, `NEWS_ENABLED`) | L'actualité générale et la veille tech ensemble : des sources lues dans la journée, leurs articles gardés 30 jours (RG-110 à RG-113). |
+| **Source de veille** | `feed`, table `feeds` | Un flux RSS ou Atom suivi automatiquement pour un utilisateur : un média, un blog officiel, Hacker News filtré (RG-110). À ne pas confondre avec la **source de capture**. |
+| **Liste de départ** | `news.StartingSources` | Les sources de veille données à chaque utilisateur, toutes actives. Elle est dans le code. |
+| **Section** | `section` : `general`, `tech` | La partie de la veille à laquelle une source appartient : Actualités (`general`) ou Veille tech (`tech`). |
+| **Source en lien seul** | `link_only` | Source de veille dont on ne garde que le titre, le lien et les dates des articles ; la veille n'en envoie rien à l'IA (RG-112). |
+| **Article de veille** | table `feed_entries`, `store.FeedEntry` | Ce qu'une source a annoncé : titre, lien, dates, et un résumé sauf en lien seul. Ce n'est pas un élément (RG-113, [ADR-0041](adr/0041-articles-de-veille-a-part.md)). |
+| **Relevé** | `Collector.Collect` | Un passage sur les sources de veille à lire, une par une, sans IA (RG-111, [spec](spec-v1.md#relevé-des-sources-de-veille)). Le code évite « reading » pour un passage : le mot y nomme déjà la lecture d'un élément (`read_progress`). |
+| **Sujet suivi** *(V2)* | `topic` | Un centre d'intérêt déclaré en langage naturel (« Java et JVM », « DevOps, niveau débutant »), auquel sont rattachées des sources. |
+| **Digest** *(V2)* | `digest` | La sélection du matin : un article à la une puis les autres par pertinence. Aucun quota : un article n'y entre que s'il dépasse le seuil de pertinence. |
+| **L'essentiel du jour** *(V2)* | `daily_brief` | Le bloc d'actualité générale du digest : 5 à 10 points factuels, chacun lié à ses sources. |
+| **Pertinence** *(V2)* | `relevance` | À quel point un contenu compte pour l'utilisateur, d'après ses sujets et ses habitudes. |
+| **Importance** *(V2)* | `importance` : `info`, `notable`, `important`, `major` | À quel point une actualité compte pour tout le monde. « Majeur » reste rare. Ne s'applique qu'aux actualités. |
+| **Groupe** *(V2)* | `story` | Plusieurs articles qui parlent du même événement, réunis en une seule fiche qui cite toutes les sources. |
+| **Trace de lecture** *(V2)* | `digest_trace` | Ce qu'on garde d'un article du digest non sauvegardé, une fois son contenu supprimé (30 jours) : le lien, le sujet, ouvert ou ignoré. |
 
 ## Mots à éviter
 
 | Ne pas dire | Dire | Pourquoi |
 | --- | --- | --- |
-| article, bookmark, post | **élément** | Un élément n'est pas toujours un article : ce peut être une recette, une photo ou une note. |
+| article, bookmark, post | **élément** | Un élément n'est pas toujours un article : ce peut être une recette, une photo ou une note. Seule exception : **article de veille**, qui n'est justement pas un élément (RG-113). |
 | résumé | **fiche** | Une fiche n'est pas qu'un résumé : une recette ou un tuto gardent toutes leurs étapes. |
 | favori | **épingle** | Une seule notion pour « à ne pas oublier ». |
 | dossier | **catégorie** | Évite de penser à un système de fichiers. |

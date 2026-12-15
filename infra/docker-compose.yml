@@ -64,6 +64,9 @@ services:
       # Listen on loopback only: in the network of the sidecar, :8080 would be reachable in plain
       # HTTP from the tailnet, around tailscale serve.
       - HTTP_ADDR=127.0.0.1:8080
+      # The reading of the watch sources (RG-111), on. A literal, not a variable of infra/.env: a
+      # new required line there would stop the nightly update (RG-99).
+      - NEWS_ENABLED=true
       - API_TOKEN=${API_TOKEN:?set API_TOKEN in infra/.env}
       - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
       - ANALYSIS_MODEL=${ANALYSIS_MODEL:-claude-haiku-4-5}

@@ -1,5 +1,5 @@
 // Command hippo is the Hippo backend: HTTP API, SQLite storage, the extraction of captured
-// items and the nightly analysis pass (ADR-0003).
+// items, the nightly analysis pass and the reading of the watch sources (ADR-0003).
 //
 // Usage:
 //
@@ -91,7 +91,14 @@ func main() {
 	}
 }
 
+// run runs the command args, the service without any.
 func run(ctx context.Context, args []string, getenv func(string) string, stdout io.Writer) error {
+	return runWith(ctx, args, getenv, stdout, startNews)
+}
+
+// runWith is run, the reading of the watch sources started by news: a test turns it on without
+// reaching their sites.
+func runWith(ctx context.Context, args []string, getenv func(string) string, stdout io.Writer, news newsStarter) error {
 	if len(args) > 0 {
 		switch args[0] {
 		case "healthcheck":
@@ -148,6 +155,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdout 
 	}
 	// After the migrations, before the server listens (edit-and-delete design D8).
 	purgeTombstones(ctx, st, time.Now(), logger)
+	purgeNewsArticles(ctx, st, time.Now(), logger)
 
 	assets, err := openAssets(filepath.Join(cfg.DataDir, assetsDirectory), logger)
 	if err != nil {
@@ -237,6 +245,20 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdout 
 	// images through its own root: it is stopped before they are closed all the same.
 	stopBackup := startBackup(ctx, nightlyBackupOptions(cfg, st, paris, schedule.SystemClock{}, logger))
 	defer stopBackup()
+
+	// The reading of the watch sources, off unless NEWS_ENABLED is true: no test nor `make dev`
+	// reaches their sites (news-collect design D11). Like the extraction, it never reaches a
+	// local or private address (RG-27), and it is stopped before the store is closed.
+	if cfg.NewsEnabled {
+		stopNews := news(ctx, newsOptions{
+			Store:    st,
+			Feeds:    extraction.FeedReaderOptions{Policy: extraction.PublicAddress, Version: version},
+			Location: paris,
+			Clock:    schedule.SystemClock{},
+			Logger:   logger,
+		})
+		defer stopNews()
+	}
 
 	server := newServer(cfg.HTTPAddr, httpapi.NewServer(httpapi.Options{
 		Store:      st,

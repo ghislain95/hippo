@@ -40,6 +40,8 @@ const (
 	// maxJSONSize is the largest JSON body read in modeJSON, decompressed, in bytes: an oEmbed
 	// answer is a few hundred bytes.
 	maxJSONSize = 64 << 10
+	// MaxFeedSize is what is read of a feed in modeFeed, decompressed, in bytes.
+	MaxFeedSize = 2 << 20
 )
 
 // fetchMode is how fetch reads the body of a success status.
@@ -55,6 +57,9 @@ const (
 	// modeJSON reads the body in memory up to maxJSONSize whatever its type, TooLarge beyond.
 	// An oEmbed answer.
 	modeJSON
+	// modeFeed reads the body in memory whatever its type and keeps its first MaxFeedSize
+	// bytes, TooLarge set beyond. A feed of the watch (feed.go).
+	modeFeed
 )
 
 // fetchRequest are the options of one download.
@@ -64,6 +69,9 @@ type fetchRequest struct {
 	Timeout time.Duration
 	Accept  string
 	Mode    fetchMode
+	// ETag and LastModified are the validators the site gave earlier, "" for none: it answers
+	// 304, without body, when nothing changed since.
+	ETag, LastModified string
 }
 
 // pageRequest is the download of a captured link: the page path, PDF included.
@@ -198,6 +206,12 @@ func (f *fetcher) fetch(ctx context.Context, target *url.URL, req fetchRequest) 
 	httpReq.Header.Set("User-Agent", f.userAgent)
 	httpReq.Header.Set("Accept", req.Accept)
 	httpReq.Header.Set("Accept-Language", "fr,en")
+	if req.ETag != "" {
+		httpReq.Header.Set("If-None-Match", req.ETag)
+	}
+	if req.LastModified != "" {
+		httpReq.Header.Set("If-Modified-Since", req.LastModified)
+	}
 	// No Accept-Encoding: the transport asks for gzip itself and decompresses transparently.
 
 	// A jar for this item only: consent redirects that set a cookie do not loop, and nothing is
@@ -213,7 +227,10 @@ func (f *fetcher) fetch(ctx context.Context, target *url.URL, req fetchRequest) 
 	}
 	defer func() { _ = resp.Body.Close() }() // read only
 
-	out := response{Status: resp.StatusCode, ContentType: resp.Header.Get("Content-Type"), URL: resp.Request.URL}
+	out := response{
+		Status: resp.StatusCode, ContentType: resp.Header.Get("Content-Type"), URL: resp.Request.URL,
+		ETag: resp.Header.Get("ETag"), LastModified: resp.Header.Get("Last-Modified"),
+	}
 	if out.Status < 200 || out.Status > 299 {
 		return out, nil
 	}
@@ -240,6 +257,9 @@ func (f *fetcher) fetch(ctx context.Context, target *url.URL, req fetchRequest) 
 func (f *fetcher) readBody(resp *http.Response, mode fetchMode, out response) (response, error) {
 	if mode == modeJSON {
 		return readJSON(resp.Body, out)
+	}
+	if mode == modeFeed {
+		return readFeed(resp.Body, out)
 	}
 	if mode == modePage && mediaTypeOf(out.ContentType) == "application/pdf" && resp.ContentLength > MaxPDFSize {
 		// Announced too large: not a byte of the body is read.
@@ -287,6 +307,18 @@ func readJSON(body io.Reader, out response) (response, error) {
 		return out, nil
 	}
 	out.Body = data
+	return out, nil
+}
+
+// readFeed reads the first MaxFeedSize bytes of the decompressed stream; out is TooLarge when
+// there are more.
+func readFeed(body io.Reader, out response) (response, error) {
+	data, err := io.ReadAll(io.LimitReader(body, MaxFeedSize+1))
+	if err != nil {
+		return out, fmt.Errorf("fetch: read body: %w", err)
+	}
+	out.TooLarge = len(data) > MaxFeedSize
+	out.Body = data[:min(len(data), MaxFeedSize)]
 	return out, nil
 }
 
