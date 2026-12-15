@@ -55,9 +55,10 @@ export function FailureRow({ entry, offline }: Props) {
         accessibilityRole="button"
         accessibilityLabel={`${entry.title}, ${path}, ${reason}`}
         accessibilityHint={failureTexts.openHint}
-        // Leaves the sheet for the item, in Aujourd'hui's stack (settings design D5).
+        // Closes the sheet and opens the item in Aujourd'hui's stack (settings design D5):
+        // `navigate` would stack a second set of tabs over the sheet.
         onPress={() =>
-          router.navigate({ pathname: '/(tabs)/(today)/item/[id]', params: { id: entry.id } })
+          router.dismissTo({ pathname: '/(tabs)/(today)/item/[id]', params: { id: entry.id } })
         }
         style={({ pressed }) => [
           stacked ? styles.itemStacked : styles.item,

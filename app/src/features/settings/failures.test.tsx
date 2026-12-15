@@ -10,10 +10,14 @@ import { statsAnswers } from '@/testing/fakeStats';
 import { writeAnswers } from '@/testing/fakeWrites';
 import {
   alertsShown,
+  goBack,
   inTab,
   press,
+  pressTab,
   renderApp,
   settle,
+  shownTab,
+  tabSets,
   within,
   type App,
   type AppOptions,
@@ -131,6 +135,32 @@ describe('Réglages lists the failed items from the copy', () => {
     ).toBeVisible();
     expect(screen.queryByTestId('settings-screen')).toBeNull();
   });
+
+  test.each(['today', 'library'] as const)(
+    'A failed item opens in the tabs below the sheet, opened from %s',
+    async (tab) => {
+      const item = failed({ title: 'En échec' });
+      const app = await renderApp({ content: { items: [item] } });
+      await pressTab(tab);
+      await press(inTab(tab).getByRole('button', { name: 'Réglages' }));
+      await settle(100);
+
+      await press(row('En échec'));
+      await settle();
+
+      expect(tabSets()).toBe(1);
+      expect(screen.queryByTestId('settings-screen')).toBeNull();
+      expect(shownTab()).toBe('today');
+      expect(inTab('today').getByTestId('fiche-scroll')).toBeVisible();
+
+      await goBack();
+
+      expect(app.pathname()).toBe('/');
+      expect(shownTab()).toBe('today');
+      expect(screen.queryByTestId('fiche-scroll')).toBeNull();
+      expect(screen.queryByTestId('settings-screen')).toBeNull();
+    },
+  );
 
   test('Failures are listed offline', async () => {
     await showSettings({ content: { items: [failed({ title: 'En échec' })] }, ...offline });

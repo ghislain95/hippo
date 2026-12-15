@@ -432,6 +432,11 @@ const tabsHost = () =>
     'tab bar',
   );
 
+/** How many sets of tabs are mounted: one, or a navigation stacked a second one over the first. */
+export function tabSets(): number {
+  return hosts((node) => node.type === 'RNSTabsHostIOS').length;
+}
+
 /** The titles of the native tabs. */
 export function tabTitles(): unknown[] {
   return tabHosts().map((node) => node.props.title);
