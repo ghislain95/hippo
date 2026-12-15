@@ -1,4 +1,5 @@
 import type { ApiClient } from '@/api/client';
+import type { ImageUpload } from '@/api/upload';
 import {
   applyPage,
   deleteItem,
@@ -8,8 +9,23 @@ import {
   storeReviewDate,
   type SyncPage,
 } from '@/features/offline/apply';
+import {
+  imageCaptureFields,
+  imageFileName,
+  textCaptureBody,
+  type CaptureDraft,
+  type CaptureNotice,
+  type CaptureState,
+  type CaptureToSend,
+} from '@/features/offline/captures';
 import type { CacheDb, CacheExecutor } from '@/features/offline/db/CacheDb';
 import { recomputeOverlay } from '@/features/offline/overlay';
+import type { CaptureFiles } from '@/features/offline/queue/captureFiles';
+import {
+  CaptureQueue,
+  type CaptureMoment,
+  type QueuedCapture,
+} from '@/features/offline/queue/CaptureQueue';
 import { WriteQueue } from '@/features/offline/queue/WriteQueue';
 import { Replayer, type Refusal } from '@/features/offline/replay';
 import { createNextCopy, dropNextCopy, tablesOf } from '@/features/offline/schema';
@@ -83,12 +99,15 @@ export type SyncEngineOptions = {
   client: ApiClient;
   /** The client the replay sends the queued writes through (item-fiche design D6). */
   writeClient: ApiClient;
+  /** The images of the captures to send, and their upload (app-capture design D4, D7). */
+  captureFiles: CaptureFiles;
+  uploadImage: ImageUpload;
   now?: () => number;
   pageTimeoutMs?: number;
 };
 
-/** The copy and its queue, opened together. */
-export type Stores = { db: CacheDb; queue: WriteQueue };
+/** The copy, and its queue of item writes and captures, opened together. */
+export type Stores = { db: CacheDb; queue: WriteQueue; captures: CaptureQueue };
 
 type Deferred = { promise: Promise<void>; resolve: () => void };
 
@@ -115,6 +134,9 @@ export class SyncEngine {
   private controller: AbortController | null = null;
   private lastTick = 0;
   private readonly replayer: Replayer;
+  private readonly noticeListeners = new Set<(notice: CaptureNotice) => void>();
+  /** The notices given before anyone listened: what is lost is always said (RG-06). */
+  private unheardNotices: CaptureNotice[] = [];
 
   constructor(options: SyncEngineOptions) {
     this.options = options;
@@ -122,6 +144,9 @@ export class SyncEngine {
     this.replayer = new Replayer({
       stores: () => this.stores(),
       client: options.writeClient,
+      captureFiles: options.captureFiles,
+      uploadImage: options.uploadImage,
+      notify: (notice) => this.notify(notice),
       tick: () => this.tick(),
       syncing: () => this.running !== null,
       sync: () => void this.sync(),
@@ -157,6 +182,29 @@ export class SyncEngine {
     return this.replayer.onRefusals(listener);
   }
 
+  /**
+   * Called once per notice about a capture (app-capture design D5, D7), the ones given before the
+   * first listener included; answers its unsubscription (`CaptureNotices`).
+   */
+  onCaptureNotice(listener: (notice: CaptureNotice) => void): () => void {
+    this.noticeListeners.add(listener);
+    for (const notice of this.unheardNotices.splice(0)) {
+      listener(notice);
+    }
+    return () => {
+      this.noticeListeners.delete(listener);
+    };
+  }
+
+  private notify(notice: CaptureNotice): void {
+    if (this.noticeListeners.size === 0) {
+      this.unheardNotices.push(notice);
+    }
+    for (const listener of this.noticeListeners) {
+      listener(notice);
+    }
+  }
+
   getState = (): SyncState => this.state;
 
   subscribe = (listener: () => void): (() => void) => {
@@ -174,7 +222,8 @@ export class SyncEngine {
 
   /**
    * Called when the visible copy changed: after an incremental page that holds rows and at the
-   * replacement of the copy, not after the pages of the next copy (library design D4).
+   * replacement of the copy, not after the pages of the next copy (library design D4). Also when
+   * the captures to send changed, or the state of one (app-capture design D6).
    */
   onApplied(listener: () => void): () => void {
     this.appliedListeners.add(listener);
@@ -243,11 +292,128 @@ export class SyncEngine {
     this.applied();
   }
 
-  /** The accepted rows a sync started after them brought: out of the queue, items rewritten. */
+  /**
+   * Keeps a capture of the app (RG-06, app-capture design D1, D7), online or not, then asks its
+   * sending without waiting for it. Rejects when the capture cannot be kept, nothing of it being
+   * left and the picker's photo being still there: the sheet may try again.
+   */
+  capture = async (draft: CaptureDraft): Promise<void> => {
+    const { db, captures } = await this.requireStores();
+    const capturedMs = this.now();
+    const clientId = await captures.newId(capturedMs);
+    // Only tells a duplicate later (design D5): a copy that cannot be read must not stop a capture.
+    const knownMs = await newestCreation(db).catch(() => null);
+    const moment = { capturedMs, knownMs };
+    if (draft.kind === 'image') {
+      await this.captureImage(captures, draft, clientId, moment);
+    } else {
+      const body = textCaptureBody(draft, clientId);
+      await captures.add({ clientId, kind: draft.kind, body }, moment);
+    }
+    this.applied();
+    this.requestReplay();
+  };
+
+  private async captureImage(
+    captures: CaptureQueue,
+    draft: Extract<CaptureDraft, { kind: 'image' }>,
+    clientId: string,
+    moment: CaptureMoment,
+  ): Promise<void> {
+    const files = this.options.captureFiles;
+    const { format } = draft;
+    const name = imageFileName(clientId, format);
+    try {
+      // The file first: a row never names an image that was not written.
+      const size = await files.keep(draft.uri, name);
+      const body = imageCaptureFields(draft, clientId);
+      await captures.add({ clientId, kind: 'image', body, format, size }, moment);
+    } catch {
+      files.delete(name);
+      // The native error names the file: only its category is kept (design D12).
+      throw new Error('The image cannot be kept');
+    }
+    files.discardPicked(draft.uri);
+  }
+
+  /**
+   * Removes a capture from the iPhone for good, its image with it (RG-06); false when it is being
+   * sent, accepted or already gone: nothing is then changed (design D9).
+   */
+  removeCapture = async (clientId: string): Promise<boolean> => {
+    const { captures } = await this.requireStores();
+    const removed = await captures.remove(clientId, () => this.replayer.isSending(clientId));
+    if (removed === null) {
+      return false;
+    }
+    if (removed.kind === 'image') {
+      this.options.captureFiles.delete(imageFileName(clientId, removed.format));
+    }
+    this.applied();
+    return true;
+  };
+
+  /**
+   * The captures to send, in the order they were made: every one of the queue but those whose
+   * item the copy already holds (design D6). None when the copy is unavailable.
+   */
+  capturesToSend = async (): Promise<CaptureToSend[]> => {
+    const stores = await this.stores();
+    if (stores === null) {
+      return [];
+    }
+    // The queue first: an item that arrives in between hides its capture.
+    const queued = await stores.captures.all();
+    const arrived = await itemsIn(
+      stores.db,
+      queued.flatMap((capture) => capture.itemId ?? []),
+    );
+    return queued
+      .filter((capture) => capture.itemId === null || !arrived.has(capture.itemId))
+      .map((capture) => captureToSend(capture, this.replayer.isSending(capture.clientId)));
+  };
+
+  /**
+   * At launch, once the stores are open and before anything is sent (design D7): the captures not
+   * accepted whose image iOS deleted are dropped, and said once; the files without one of these
+   * captures are deleted.
+   */
+  private async sweepImages(captures: CaptureQueue): Promise<void> {
+    const files = this.options.captureFiles;
+    const kept = new Set<string>();
+    let imageLost = false;
+    try {
+      for (const capture of await captures.all()) {
+        if (capture.kind === 'image' && capture.acceptedMs === null) {
+          const name = imageFileName(capture.clientId, capture.format);
+          if (files.exists(name)) {
+            kept.add(name);
+          } else {
+            await captures.drop(capture.seq);
+            imageLost = true;
+          }
+        }
+      }
+      files.sweep(kept);
+    } finally {
+      // Even when a later drop fails: what is dropped is never found again.
+      if (imageLost) {
+        this.notify({ kind: 'imageLost' });
+      }
+    }
+  }
+
+  /**
+   * The accepted rows a sync started after them brought: out of the queue, items rewritten; and
+   * the captures accepted before it, whose items it brought.
+   */
   private async dropAccepted(stores: Stores, startedMs: number): Promise<void> {
     const itemIds = await stores.queue.dropAccepted(startedMs);
+    const capturesDropped = await stores.captures.dropAccepted(startedMs);
     if (itemIds.length > 0) {
       await this.recompute(stores, itemIds);
+    }
+    if (itemIds.length > 0 || capturesDropped) {
       this.applied();
     }
   }
@@ -318,12 +484,19 @@ export class SyncEngine {
         if (stored.lastSuccessMs !== null && this.state.kind === 'never') {
           this.publish({ kind: 'upToDate', lastSuccessMs: stored.lastSuccessMs });
         }
-        const stores = { db, queue: new WriteQueue(queueDb) };
+        const stores = {
+          db,
+          queue: new WriteQueue(queueDb),
+          captures: new CaptureQueue(queueDb),
+        };
         // Repairs an app killed between a write of the queue and its write of the copy (D5).
         // A failure leaves the copy as the sync wrote it; the next write of an item redoes it.
         await stores.db
           .write(async (tx) => recomputeOverlay(tx, 'live', await stores.queue.pending()))
           .catch(() => undefined);
+        // A failure (storage full) changes nothing the user has: the replay checks each image
+        // again, and the next launch sweeps again.
+        await this.sweepImages(stores.captures).catch(() => undefined);
         return stores;
       }
     } catch {
@@ -589,6 +762,53 @@ export class SyncEngine {
 
 export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
   return new SyncEngine(options);
+}
+
+/** The newest creation date of the copy's items, in milliseconds; null for an empty copy. */
+async function newestCreation(db: CacheExecutor): Promise<number | null> {
+  const row = await db.first<{ newest: number | null }>(
+    'SELECT max(created_ms) AS newest FROM items',
+  );
+  return row?.newest ?? null;
+}
+
+/** Which of these items the copy holds. */
+async function itemsIn(db: CacheExecutor, ids: readonly string[]): Promise<ReadonlySet<string>> {
+  if (ids.length === 0) {
+    return new Set();
+  }
+  const rows = await db.all<{ id: string }>(
+    'SELECT id FROM items WHERE id IN (SELECT value FROM json_each(?))',
+    [JSON.stringify(ids)],
+  );
+  return new Set(rows.map((row) => row.id));
+}
+
+function captureToSend(capture: QueuedCapture, sending: boolean): CaptureToSend {
+  const base = {
+    clientId: capture.clientId,
+    isPrivate: capture.body.is_private,
+    capturedMs: capture.capturedMs,
+    state: stateOf(capture, sending),
+  };
+  switch (capture.kind) {
+    case 'image':
+      return { ...base, kind: 'image', format: capture.format, size: capture.size };
+    case 'link':
+      return { ...base, kind: 'link', url: capture.body.url ?? '' };
+    case 'note':
+      return { ...base, kind: 'note', note: capture.body.note ?? '' };
+  }
+}
+
+function stateOf({ acceptedMs, itemId, refusal }: QueuedCapture, sending: boolean): CaptureState {
+  if (acceptedMs !== null) {
+    return { kind: 'accepted', itemId };
+  }
+  if (refusal !== null) {
+    return { kind: 'refused', ...refusal };
+  }
+  return { kind: sending ? 'sending' : 'waiting' };
 }
 
 /** Drops the next copy and its cursor: the next full sync starts without a cursor. */

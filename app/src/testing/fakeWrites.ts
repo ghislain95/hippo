@@ -1,8 +1,11 @@
 // A fake server of the writes behind the generated client (explore design D15): each
 // request to /api/… takes the next scripted answer and is recorded with its method, path, parsed
-// body and token. Imported by tests only.
+// body and token. The native upload of an image reaches the same server (`receiveUpload`), in the
+// same script and the same record. Imported by tests only.
 import { createApiClient, type ApiClient } from '@/api/client';
 import { TEST_SERVER_URL, TEST_TOKEN } from '@/features/offline/__fixtures__/fakeServer';
+
+import type { NativeUpload, NativeUploadAnswer } from './fakeFileSystem';
 
 export type WriteAnswer =
   /** A status with a JSON body (none for 204). */
@@ -36,7 +39,10 @@ export const writeAnswers = {
 export type SeenWrite = {
   method: string;
   path: string;
-  /** The body parsed as JSON; null without one. */
+  /**
+   * The body parsed as JSON, null without one; for an upload, its text parts and its file
+   * (`name`, `type`, `bytes`) under the name of its part.
+   */
   body: unknown;
   authorization: string | null;
   aborted: boolean;
@@ -44,6 +50,8 @@ export type SeenWrite = {
 
 export class FakeWrites {
   readonly requests: SeenWrite[] = [];
+  /** The JSON bodies received, as they were written, in order. */
+  readonly jsonTexts: string[] = [];
   /** The app's client to this server, reached with the token given at construction. */
   readonly client: ApiClient;
   /** The answer to a request the script does not cover. */
@@ -94,13 +102,42 @@ export class FakeWrites {
       throw new TypeError('Network request failed');
     }
     const text = await request.text();
-    const seen: SeenWrite = {
-      method: request.method,
-      path: new URL(request.url).pathname,
-      body: text === '' ? null : (JSON.parse(text) as unknown),
-      authorization: request.headers.get('Authorization'),
-      aborted: false,
-    };
+    if (text !== '') {
+      this.jsonTexts.push(text);
+    }
+    return this.receive(
+      {
+        method: request.method,
+        path: new URL(request.url).pathname,
+        body: text === '' ? null : (JSON.parse(text) as unknown),
+        authorization: request.headers.get('Authorization'),
+        aborted: false,
+      },
+      request.signal,
+    );
+  }
+
+  /** Answers one native upload of the app (`answerUploadsWith`). */
+  receiveUpload = async (upload: NativeUpload): Promise<NativeUploadAnswer> => {
+    if (this.networkOff) {
+      throw new Error('UnableToUpload: the network connection was lost');
+    }
+    const { field, ...file } = upload.file;
+    const response = await this.receive(
+      {
+        method: upload.method,
+        path: new URL(upload.url).pathname,
+        body: { ...upload.fields, [field]: file },
+        authorization: upload.headers.Authorization ?? null,
+        aborted: false,
+      },
+      upload.signal,
+    );
+    return { status: response.status, body: await response.text(), headers: {} };
+  };
+
+  /** Records a request and gives it the next answer. */
+  private receive(seen: SeenWrite, signal: AbortSignal | undefined): Promise<Response> {
     this.requests.push(seen);
     const scripted = this.script.shift() ?? this.fallback();
     for (const waiter of this.waiters.filter((w) => this.requests.length >= w.count)) {
@@ -115,11 +152,11 @@ export class FakeWrites {
         error.name = 'AbortError';
         reject(error);
       };
-      if (request.signal.aborted) {
+      if (signal?.aborted) {
         abort();
         return;
       }
-      request.signal.addEventListener('abort', abort);
+      signal?.addEventListener('abort', abort);
       void settle(scripted).then((answer) => {
         if (answer.kind === 'noAnswer') {
           reject(new TypeError('Network request failed'));

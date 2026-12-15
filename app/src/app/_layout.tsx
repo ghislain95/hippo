@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from 'react';
 
 import { clearExports } from '@/api/download';
 import { LibraryFilters } from '@/features/library/LibraryFilters';
+import { clearLeftoverPhotos } from '@/features/offline/queue/captureFiles';
 import { ReplayRefusals } from '@/features/offline/ReplayRefusals';
 import { SyncProvider } from '@/features/offline/SyncProvider';
 import { createThemeChoiceStore } from '@/features/settings/themeChoiceStore';
@@ -23,12 +24,16 @@ const sheet: NativeStackNavigationOptions = {
 
 /**
  * The theme chosen in Réglages, read before anything is drawn (settings design D1): the stack
- * below reads it. At launch, the export folder is emptied (settings design D6).
+ * below reads it. At launch, the export folder is emptied (settings design D6), and what a killed
+ * app left of a photo being chosen or sent (app-capture design D7).
  */
 export default function RootLayout() {
   const [store] = useState(createThemeChoiceStore);
-  // An archive left by an export the app was killed during: the app keeps none (RG-92).
-  useEffect(clearExports, []);
+  // Left by an app killed during an export, a choice or an upload: the app keeps none (RG-92).
+  useEffect(() => {
+    clearExports();
+    clearLeftoverPhotos();
+  }, []);
   return (
     <ThemeChoiceProvider store={store}>
       <RootStack />

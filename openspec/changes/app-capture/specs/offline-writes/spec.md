@@ -55,7 +55,7 @@ A capture answered with a `4xx` other than `401`, `408` and `429`, `404` include
 - **THEN** the server received the first link once and the second once, the second is accepted, and no alert was shown
 
 ### Requirement: Without a usable answer the captures are kept for later
-A `401`, a `408`, a `429`, a `5xx`, no network, or no answer within 15 seconds for a link or a note and 330 seconds for an image SHALL stop the replay and keep the capture for the next one (RG-06, ADR-0016).
+A `401`, a `408`, a `429`, any status that is neither a `2xx` nor a `4xx`, no network, or no answer within 15 seconds for a link or a note and 330 seconds for an image SHALL stop the replay and keep the capture for the next one (RG-06, ADR-0016).
 
 #### Scenario: A server error keeps the capture
 - **GIVEN** two notes captured, and a server that answers `500`

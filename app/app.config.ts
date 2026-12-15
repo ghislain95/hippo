@@ -27,9 +27,19 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       ? { NSAppTransportSecurity: { NSAllowsLocalNetworking: true } }
       : {},
   },
-  // The share extension's target comes from targets/share/ (ADR-0036); its configuration is written
-  // after it, at prebuild.
-  plugins: ['expo-router', '@bacons/apple-targets', './plugins/with-share-config'],
+  // The photo picker runs in iOS's own process and asks no access (app-capture design D7): its
+  // plugin, applied even when it is not listed, must declare no use of the photos, the camera nor
+  // the microphone. The share extension's target comes from targets/share/ (ADR-0036); its
+  // configuration is written after it, at prebuild.
+  plugins: [
+    'expo-router',
+    [
+      'expo-image-picker',
+      { photosPermission: false, cameraPermission: false, microphonePermission: false },
+    ],
+    '@bacons/apple-targets',
+    './plugins/with-share-config',
+  ],
   experiments: {
     typedRoutes: true,
   },

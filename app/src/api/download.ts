@@ -1,7 +1,7 @@
-// The native download of the export (settings design D6): the one HTTP call of the app outside
-// `client.ts`, for the one body that is not JSON (contract 0.8.0: an archive of hundreds of MB
-// never goes through JavaScript memory). The only importer of expo-file-system. Nothing is logged:
-// the URL, the token and the file's path stay here.
+// The native download of the export (settings design D6): with the upload of an image
+// (`upload.ts`), the only HTTP of the app outside `client.ts`, for a body that is not JSON
+// (contract 0.8.0: an archive of hundreds of MB never goes through JavaScript memory). Nothing is
+// logged: the URL, the token and the file's path stay here.
 import { Directory, File, FileMode, Paths } from 'expo-file-system';
 
 import { readConfig } from '@/config';

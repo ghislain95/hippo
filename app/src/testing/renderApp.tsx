@@ -18,11 +18,17 @@ import {
 import { createApiClient, type ApiClient } from '@/api/client';
 import { lastPage } from '@/features/offline/__fixtures__/builders';
 import { answers, TEST_SERVER_URL, TEST_TOKEN } from '@/features/offline/__fixtures__/fakeServer';
-import { setUp, syncLast, type Harness } from '@/features/offline/__fixtures__/harness';
+import {
+  imageOptions,
+  setUp,
+  syncLast,
+  type Harness,
+} from '@/features/offline/__fixtures__/harness';
 import type { CacheDb } from '@/features/offline/db/CacheDb';
 import { createSyncEngine, type SyncEngine } from '@/features/offline/sync';
 
-import { resetFileSystem, type FakeExport } from './fakeFileSystem';
+import { answerUploadsWith, resetFileSystem, type FakeExport } from './fakeFileSystem';
+import { resetImagePicker, type FakeImagePicker } from './fakeImagePicker';
 import { FakeStats, type StatsAnswer } from './fakeStats';
 import { FakeWrites } from './fakeWrites';
 import {
@@ -96,6 +102,13 @@ jest.mock(
   'expo-file-system',
   () =>
     jest.requireActual<typeof import('./fakeFileSystem')>('./fakeFileSystem').fakeFileSystemModule,
+);
+// The iOS photo picker (app-capture design D7).
+jest.mock(
+  'expo-image-picker',
+  () =>
+    jest.requireActual<typeof import('./fakeImagePicker')>('./fakeImagePicker')
+      .fakeImagePickerModule,
 );
 // The system clipboard is a native boundary, like Alert (item-fiche design D17).
 jest.mock('expo-clipboard', () => ({ setStringAsync: jest.fn(() => Promise.resolve(true)) }));
@@ -191,9 +204,11 @@ export type App = Harness & {
   stats: FakeStats;
   /** The native download of GET /api/export, and the caches folder it writes in. */
   export: FakeExport;
+  /** The iOS photo picker: cancelled, until the test says what the user chooses. */
+  picker: FakeImagePicker;
   /** The theme choice's store, in memory. */
   themeStore: MemoryThemeChoiceStore;
-  /** The writes, management and item ones: `/api/…` but the sync. */
+  /** The writes, management and item ones, and the captures: `/api/…` but the sync. */
   writes: FakeWrites;
   pathname: () => string;
   /**
@@ -267,6 +282,7 @@ export async function renderApp({
   const health = new FakeHealth();
   const writes = new FakeWrites();
   prepareWrites?.(writes);
+  answerUploadsWith(writes.receiveUpload);
   const stats = new FakeStats();
   if (statsAnswer !== undefined) {
     stats.answer = statsAnswer;
@@ -289,6 +305,7 @@ export async function renderApp({
     client: h.server.client,
     // The app's own client: the replay's writes reach `writes`, as the management writes do.
     writeClient: client,
+    ...imageOptions(),
     now: () => h.clock.ms,
   });
   mockApp.engine = engine;
@@ -303,6 +320,7 @@ export async function renderApp({
     themeStore.hold();
   }
   const exportServer = resetFileSystem(cacheFiles);
+  const picker = resetImagePicker();
 
   recordSearchCommands();
   recordAlerts();
@@ -321,6 +339,7 @@ export async function renderApp({
     health,
     stats,
     export: exportServer,
+    picker,
     themeStore,
     writes,
     pathname: () => router.getPathname(),

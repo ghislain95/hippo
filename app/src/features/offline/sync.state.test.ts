@@ -8,6 +8,7 @@ import {
 import { faultyDb } from '@/features/offline/__fixtures__/faultyDb';
 import { answers } from '@/features/offline/__fixtures__/fakeServer';
 import {
+  imageOptions,
   setUp,
   storedToken,
   syncLast,
@@ -199,6 +200,7 @@ describe('The state outside a page', () => {
       openQueue: async () => h.queueDb,
       client: h.server.client,
       writeClient: h.writes.client,
+      ...imageOptions(),
     });
     const sent = h.server.requests.length;
 
@@ -217,6 +219,7 @@ describe('The state outside a page', () => {
       openQueue: async () => h.queueDb,
       client: h.server.client,
       writeClient: h.writes.client,
+      ...imageOptions(),
     });
 
     await engine.sync();
@@ -233,6 +236,7 @@ describe('The state outside a page', () => {
       openQueue: async () => h.queueDb,
       client: h.server.client,
       writeClient: h.writes.client,
+      ...imageOptions(),
     });
     faults.beforeWrite = () => {
       throw new Error('Injected failure');
@@ -254,6 +258,7 @@ describe('The state outside a page', () => {
       openQueue: async () => h.queueDb,
       client: h.server.client,
       writeClient: h.writes.client,
+      ...imageOptions(),
     });
     await engine.database();
     faults.beforeWrite = () => {
@@ -342,6 +347,7 @@ describe('The engine tells when the visible copy changed', () => {
       openQueue: async () => h.queueDb,
       client: h.server.client,
       writeClient: h.writes.client,
+      ...imageOptions(),
     });
 
     await engine.database();

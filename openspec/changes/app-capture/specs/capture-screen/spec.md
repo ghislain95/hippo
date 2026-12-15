@@ -208,7 +208,7 @@ A refused capture SHALL show the server's detail as it is, else « Le serveur a 
 - **THEN** the line says « Refusée : Le serveur a refusé cette capture (HTTP 404). »
 
 ### Requirement: A duplicate link is said once
-When the very first sending of a link is answered `200`, the app SHALL say once « Déjà dans Hippo » and « Ce lien était déjà enregistré. », adding « Ta note lui a été ajoutée. » when a capture note was sent and « Il est maintenant privé. » when it was captured private; « Ouvrir » SHALL open the item, and be offered only when the copy holds it (RG-04, RG-15).
+When a link is answered `200` at its very first sending, or with an item older than the capture as the copy knew it, the app SHALL say once « Déjà dans Hippo » and « Ce lien était déjà enregistré. », adding « Ta note lui a été ajoutée. » when a capture note was sent and « Il est maintenant privé. » when it was captured private; « Ouvrir » SHALL open the item, and be offered only when the copy holds it (RG-04, RG-15).
 
 #### Scenario: A duplicate is said and opened
 - **GIVEN** a copy holding the item of `https://example.com/a`
@@ -222,8 +222,13 @@ When the very first sending of a link is answered `200`, the app SHALL say once 
 
 #### Scenario: A capture sent again is not called a duplicate
 - **GIVEN** a link whose first sending got no answer
-- **WHEN** it is sent again and answered `200`
+- **WHEN** it is sent again and answered `200` with the item that first sending created
 - **THEN** « Déjà dans Hippo » is not shown
+
+#### Scenario: A duplicate captured without network is said too
+- **GIVEN** a copy holding the item of `https://example.com/a`, and that link captured again without network, its first sending failing
+- **WHEN** it is sent again and answered `200` with that item
+- **THEN** « Déjà dans Hippo » is shown once
 
 #### Scenario: A capture cut by the end of the app is not called a duplicate
 - **GIVEN** a link whose first sending started, then the app was killed
