@@ -19,7 +19,7 @@
   },
   "dependencies": {
     "@bacons/apple-targets": "5.0.0",
-    "@tanstack/react-query": "^5.108.4",
+    "@tanstack/react-query": "^5.108.7",
     "expo": "~58.1.3",
     "expo-clipboard": "~58.0.4",
     "expo-constants": "~58.0.13",
