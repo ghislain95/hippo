@@ -86,6 +86,8 @@ So what the user did not touch is never moved by what his screen did not know:
 
 Refusals, in this order, all checked on the **final** tree before the first write: `400 about:blank` (contract, an id below 1, a category moved twice, siblings ordered twice, an id twice in an order); `400 unknown-category`, the same for another user's id (RG-90); `400 category-loop`; `409 name-taken`, for the siblings a move joins. A loop written in the base by other means is refused only when a moved category is in it at the end: moving one to the root still repairs it.
 
+**Form**: the objects of the two lists are held to the strict body too, by their generated type (`checkNested` in `body.go`): another case, a member twice, a missing `parent_id`, a null where none is declared are `400`. An empty `moves` or `orders` is accepted and changes nothing.
+
 **Size**: each id is a live category of the user and appears once per list, and a body is 1 MiB at most (`413`): no limit of its own.
 
 *Rejected*:
@@ -108,7 +110,7 @@ func (s *Store) ArrangeCategories(ctx context.Context, userID string, a Category
 In one `BEGIN IMMEDIATE` transaction: read the tree (`readCategoryTree`), build the final one in memory, check it, then write.
 
 1. **The names of the categories that change parent are released** (`releaseName`, category-levels design D5), so that names swapped between two parents never meet in the unique index. No `change_seq`: `name_key` is not synced. Step 2 writes each of them back.
-2. **One pass down the final tree**, each category after the one above it, those no root reaches last, by id. A category whose parent or position changes is written whole. Another one whose displayed colour or icon changes gets a `change_seq` and an `updated_at` only (RG-59, RG-130). The others are not written. Each row is written once.
+2. **One pass down the final tree**, each category after the one above it. Those no root reaches come last, in the same way: from a category whose parent is not live, then from the lowest id of a stored loop (by id alone, a category moved under a stored loop could come after one it received, and a cut copy would hold a new loop). A category whose parent or position changes is written whole. Another one whose displayed colour or icon changes gets a `change_seq` and an `updated_at` only (RG-59, RG-130). The others are not written. Each row is written once.
 
 `writeChangedDisplays` is not reused: it supposes that no written category is below another.
 
@@ -152,15 +154,15 @@ type Place =
   | { kind: 'onto'; parentId: number | null };                           // null: a root
 
 function drafted(rows: readonly CategoryRow[], draft: Draft): CategoryRow[];   // what categoryTree draws
-function placed(rows: readonly CategoryRow[], draft: Draft, id: number, place: Place): Draft;
+function placed(rows: readonly CategoryRow[], draft: Draft, id: number, place: Place): Draft | null; // null: no such place
 function arrangementOf(rows: readonly CategoryRow[], draft: Draft): CategoryArrangement | null;
 ```
 
 The screen never holds a tree of its own. It draws `categoryTree(drafted(rows, draft), own)`: counts, colours, icons, proposals and loops come out right with no more code. The same two notions as the contract make the rest simple:
 
-- **The copy changes while the screen is open**: a newcomer appears at its place, what disappeared leaves, what the user did stays. A move towards a parent that is gone is dropped.
+- **The copy changes while the screen is open**: a newcomer appears at its place, what disappeared leaves, what the user did stays. A move that does not hold any more is taken out: its category or its parent is gone, or another phone made it a loop (X dropped onto A, A put under X meanwhile), which the server would refuse at every « Terminé » with nothing to correct on the screen. Of several moves in one loop, the last made goes first, and no more than needed. It is said once, « Tes catégories ont changé », after the drag if there is one, in its own words: those of the refusal, « rien n'a été enregistré », are false when an answer was lost. When a refusal has just said it, the sync that follows says nothing more. The next change forgets the move: it does not come back by itself.
 - **After a refusal**, the sync that follows brings what changed, the draft is laid over it, and « Terminé » sends what still holds. Nothing the user did is lost.
-- **`arrangementOf`** leaves out a move to the parent the copy already has, and an order that changes nothing of what is shown. So dropping a category back where it was is no change, and neither is an arrangement whose answer was lost once the sync has brought it.
+- **`arrangementOf`** leaves out a move to the parent the copy already has, and an order that changes nothing of what is shown. So dropping a category back where it was is no change, and neither is an arrangement whose answer was lost once the sync has brought it. One dropped back *onto* the category the copy has it under takes back the position it had there: the server would keep it.
 
 During a drag the rows stay those of its start; a change of the copy is drawn at the release.
 
@@ -197,6 +199,8 @@ function dropAt(y: number, boxes: readonly RowBox[], dragged: ReadonlySet<number
 
 **Interrupted** (a call, the app left): `onResponderTerminate` drops nothing.
 
+**Two fingers.** A second one neither grabs nor leads. With one still on the list, lifting the one that drags gives no release, only `onResponderEnd`: the row is dropped there. Alone, its end also comes before a termination, which it does not tell apart (`ResponderEventPlugin`): the release, or the termination, then decides.
+
 **Haptics: none.** React Native's own vibration is a long buzz on iOS, and `expo-haptics` is a dependency. It can come with E5-10.
 
 ### D10 — Proved first, with a stop
@@ -213,6 +217,25 @@ What jest cannot say is tried before anything else (task 1.2), in a throw-away s
 
 The simulator runs on the Mac's processor: the fluidity on the iPhone itself stays unverified until Ghislain uses it.
 
+**Seen on 2026-12-16** (iPhone 18 Pro simulator, development build, 104 categories, 83 rows, heights of one to four lines), all five passed:
+
+| Point | Result |
+| --- | --- |
+| 1 | No scroll event that was not ours during a drag by the handle; beside it, the list scrolls |
+| 2 | From the first rows to the last and back in one drag each; the place under the finger right to the point |
+| 3 | 1.3 unfolded under the finger, the drag went on and the drop went inside what it showed |
+| 4 | 58 to 60 frames a second on the JavaScript thread, the longest frame 34 ms. The development build already passes the bar, so no release build was made; the UI thread was not measured |
+| 5 | Native header shown; neither a swipe down nor one from the edge closes it |
+
+What it changes in D9:
+
+- **The floating row must not hide the name it is dropped on.** In the trial it covers it: over the middle of Cuisine, nothing on screen says Cuisine. It floats above the finger instead, its bottom edge above the finger by the height of the row aimed at, so never lower than the top of that row; the frame and the line stay on the place itself. That distance only grows during a drag: an edge set at the top of each row in turn would make the floating row jump at every row while the list scrolls by itself.
+- **A list still moving is not grabbed.** Catching a handle during a fling gave the touch to both: the list followed the finger and the drop changed nothing. The view takes the touch only once the list has been still for 100 ms; before, the touch stops the list, as anywhere in iOS.
+- **The auto-scroll is faster at the edge**: 300 points a second where its zone begins, up to 900 at the very edge. At a constant 300, crossing 83 rows took over ten seconds.
+- Above every row means before the first root, as on the mock-up.
+- The insets of the list are measured rather than supposed, and the mark follows the list by a native `Animated.event`.
+- While a row is dragged, « Annuler » and « Terminé » are disabled: a second finger on the bar would leave, or send, without what the first one still holds.
+
 ### D11 — « Déplacer vers… »
 
 - In the menu after « Modifier… », offered when another place than its own exists (a lone root has none). It opens `move/[id].tsx`, a sheet like « Fusionner dans… »: « Tout en haut, sans parent », then every category but itself and those below it (`placeChoices`), with icons, the current parent checked. A touch on another place sends `PATCH {"parent_id": …}` at once, without confirmation: it can be undone by the same gesture. The current place closes the sheet and sends nothing.
@@ -222,7 +245,7 @@ The simulator runs on the Mac's processor: the fluidity on the iPhone itself sta
 
 ### D12 — Without dragging, and at every text size
 
-- A row is one element for VoiceOver, with the label of the shelves and its place, « 2 sur 5 »; the handle is not one. Its actions: « Monter » and « Descendre », absent at an end, which arrange the siblings; « Déplacer vers… », the list of places as a second view of the same screen, which changes the draft and sends nothing. A double tap folds or unfolds.
+- A row is one element for VoiceOver, with the label of the shelves and its place, « 2 sur 5 »; the handle is not one. Its actions: « Monter » and « Descendre », absent at an end, which arrange the siblings; « Déplacer vers… », the list of places as a second view of the same screen, laid over the list so that it keeps where it was, which changes the draft and sends nothing. A double tap folds or unfolds.
 - `announceForAccessibility` says the result of each change. The app has no passing message on the screen and gets none: the moved row is the visible answer. The short messages of the mock-ups are what VoiceOver says.
 - Whether VoiceOver stays on a row that moved is unverified: the row keeps its key. To be checked with the Accessibility Inspector.
 - The handle is 44 points wide on the whole height of the row. At the accessibility sizes the name has its own line, as on the shelves (`ShelfRow`).

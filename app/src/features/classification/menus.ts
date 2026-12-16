@@ -2,6 +2,7 @@ import type { components } from '@/api/schema.gen';
 import type { CategoryNode } from '@/features/offline/categoryTree';
 import type { IconName } from '@/ui/Icon';
 
+import { canMove } from './categoryChanges';
 import {
   categoryMergeTargets,
   hasSubcategories,
@@ -13,7 +14,8 @@ type Category = components['schemas']['Category'];
 type ContentType = components['schemas']['ContentType'];
 type Tag = components['schemas']['Tag'];
 
-export type ActionKey = 'accept' | 'edit' | 'newSubcategory' | 'merge' | 'delete' | 'rename';
+export type ActionKey =
+  'accept' | 'edit' | 'move' | 'newSubcategory' | 'merge' | 'delete' | 'rename';
 
 export type MenuEntry = {
   key: ActionKey;
@@ -27,6 +29,7 @@ export type MenuEntry = {
 const entries: Record<ActionKey, Omit<MenuEntry, 'disabled'>> = {
   accept: { key: 'accept', title: 'Accepter', icon: 'checkmark', destructive: false },
   edit: { key: 'edit', title: 'Modifier…', icon: 'pencil', destructive: false },
+  move: { key: 'move', title: 'Déplacer vers…', icon: 'folder', destructive: false },
   newSubcategory: {
     key: 'newSubcategory',
     title: 'Nouvelle sous-catégorie',
@@ -50,8 +53,9 @@ function menu(keys: (ActionKey | false)[], pending: boolean): MenuEntry[] {
 }
 
 /**
- * The gestures of a category row, in order (explore design D5): « Supprimer » when the copy sees
- * it without item nor subcategory (the server decides in the end).
+ * The gestures of a category row, in order (explore design D5): « Déplacer vers… » when another
+ * place than its own exists, « Supprimer » when the copy sees it without item nor subcategory (the
+ * server decides in the end).
  */
 export function categoryActions(
   category: Category,
@@ -62,6 +66,7 @@ export function categoryActions(
     [
       category.status === 'proposed' && 'accept',
       'edit',
+      canMove(category, tree) && 'move',
       'newSubcategory',
       categoryMergeTargets(category, tree).length > 0 && 'merge',
       category.item_count === 0 && !hasSubcategories(category, tree) && 'delete',

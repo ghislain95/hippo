@@ -28,13 +28,13 @@ describe('categoryActions', () => {
       'a proposed subcategory with items',
       kubernetes,
       [node(infra, [node(kubernetes)])],
-      ['Accepter', 'Modifier…', 'Nouvelle sous-catégorie', 'Fusionner dans…'],
+      ['Accepter', 'Modifier…', 'Déplacer vers…', 'Nouvelle sous-catégorie', 'Fusionner dans…'],
     ],
     [
       'an empty active root beside another',
       menage,
       [node(aCategory(2, 'Cuisine')), node(menage)],
-      ['Modifier…', 'Nouvelle sous-catégorie', 'Fusionner dans…', 'Supprimer'],
+      ['Modifier…', 'Déplacer vers…', 'Nouvelle sous-catégorie', 'Fusionner dans…', 'Supprimer'],
     ],
     [
       'an empty root with an empty subcategory',
@@ -46,26 +46,26 @@ describe('categoryActions', () => {
       'an empty subcategory',
       java,
       [node(dev, [node(java)])],
-      ['Modifier…', 'Nouvelle sous-catégorie', 'Fusionner dans…', 'Supprimer'],
+      ['Modifier…', 'Déplacer vers…', 'Nouvelle sous-catégorie', 'Fusionner dans…', 'Supprimer'],
     ],
     [
       'an empty subcategory with an empty subcategory',
       java,
       [node(dev, [node(java, [node(aCategory(6, 'Spring Boot', { parent_id: 4 }))])])],
-      ['Modifier…', 'Nouvelle sous-catégorie', 'Fusionner dans…'],
+      ['Modifier…', 'Déplacer vers…', 'Nouvelle sous-catégorie', 'Fusionner dans…'],
     ],
     ['a lone root', menage, [node(menage)], ['Modifier…', 'Nouvelle sous-catégorie', 'Supprimer']],
     [
       'a root with items',
       aCategory(2, 'Cuisine', { item_count: 1 }),
       [node(aCategory(2, 'Cuisine', { item_count: 1 })), node(menage)],
-      ['Modifier…', 'Nouvelle sous-catégorie', 'Fusionner dans…'],
+      ['Modifier…', 'Déplacer vers…', 'Nouvelle sous-catégorie', 'Fusionner dans…'],
     ],
     [
       'an orphan subcategory among the roots',
       lille,
       [node(lille), node(menage)],
-      ['Modifier…', 'Nouvelle sous-catégorie', 'Fusionner dans…', 'Supprimer'],
+      ['Modifier…', 'Déplacer vers…', 'Nouvelle sous-catégorie', 'Fusionner dans…', 'Supprimer'],
     ],
     [
       'a proposed empty root',
@@ -86,6 +86,7 @@ describe('categoryActions', () => {
     expect(entries.map(({ key, icon, destructive }) => [key, icon, destructive])).toEqual([
       ['accept', 'checkmark', false],
       ['edit', 'pencil', false],
+      ['move', 'folder', false],
       ['newSubcategory', 'plus', false],
       ['merge', 'arrow.triangle.merge', false],
       ['delete', 'trash', true],
@@ -100,8 +101,10 @@ describe('categoryActions', () => {
       false,
       false,
       false,
+      false,
     ]);
     expect(categoryActions(menage, tree, true).map((entry) => entry.disabled)).toEqual([
+      true,
       true,
       true,
       true,

@@ -178,6 +178,102 @@ describe('Categories, types and tags carry counts computed from the copy', () =>
   });
 });
 
+describe('The copy gives the categories in the order of the user', () => {
+  /** The paths of the tree, in order. */
+  const order = async (h: Harness) => (await treeRows(h)).map(([names]) => names.join(' › '));
+
+  test('Arranged siblings come first, then the others by name', async () => {
+    const h = await setUp();
+    await syncLast(
+      h,
+      {
+        categories: [
+          aCategory(1, 'Zéro déchet', { parent_id: 9 }),
+          aCategory(2, 'Dev', { parent_id: 9, position: 2 }),
+          aCategory(3, 'Écologie', { parent_id: 9 }),
+          aCategory(4, 'IA', { parent_id: 9, position: 1 }),
+          aCategory(5, 'Cloud', { parent_id: 9 }),
+          aCategory(9, 'Tech'),
+        ],
+      },
+      'T1',
+    );
+
+    expect(await order(h)).toEqual([
+      'Tech',
+      'Tech › IA',
+      'Tech › Dev',
+      'Tech › Cloud',
+      'Tech › Écologie',
+      'Tech › Zéro déchet',
+    ]);
+  });
+
+  test('Siblings never arranged come by name whatever the others do', async () => {
+    const h = await setUp();
+    await syncLast(
+      h,
+      {
+        categories: [
+          aCategory(3, 'Cuisine', { position: 2 }),
+          aCategory(9, 'Tech', { position: 1 }),
+          aCategory(1, 'Java', { parent_id: 9 }),
+          aCategory(2, 'Go', { parent_id: 9 }),
+        ],
+      },
+      'T1',
+    );
+
+    expect(await order(h)).toEqual(['Tech', 'Tech › Go', 'Tech › Java', 'Cuisine']);
+  });
+
+  test('A copy filled before the positions keeps its order', async () => {
+    const h = await setUp();
+    /** A category as a server older than the positions answered it. */
+    const older = (category: Category): Category => {
+      const row: Partial<Category> = { ...category };
+      delete row.position;
+      return row as Category;
+    };
+    const tech = aCategory(9, 'Tech');
+    await syncLast(
+      h,
+      { categories: [tech, aCategory(3, 'Cuisine'), aCategory(4, 'Maison')].map(older) },
+      'T1',
+    );
+    expect(await order(h)).toEqual(['Cuisine', 'Maison', 'Tech']);
+    expect((await listCategories(h.db)).map((root) => root.position)).toEqual([null, null, null]);
+
+    await syncLast(h, { categories: [{ ...tech, position: 1 }] }, 'T2');
+
+    expect(await order(h)).toEqual(['Tech', 'Cuisine', 'Maison']);
+  });
+
+  test('Positions half received still give every category', async () => {
+    const h = await setUp();
+    const tech = aCategory(9, 'Tech', { position: 3 });
+    await syncLast(
+      h,
+      {
+        categories: [
+          tech,
+          aCategory(5, 'Voyages', { position: 1 }),
+          aCategory(3, 'Cuisine', { position: 2 }),
+        ],
+      },
+      'T1',
+    );
+
+    h.server.answer(
+      answers.page(middlePage({ categories: [{ ...tech, position: 1 }] }, 'C1')),
+      answers.noAnswer(),
+    );
+    await h.engine.sync();
+
+    expect(await order(h)).toEqual(['Tech', 'Voyages', 'Cuisine']);
+  });
+});
+
 describe("A category's colour is its own, else that of the nearest category above", () => {
   test('A subcategory takes the new colour of its root', async () => {
     const h = await setUp();

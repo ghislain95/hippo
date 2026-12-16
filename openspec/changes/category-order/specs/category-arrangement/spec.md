@@ -90,7 +90,7 @@ Nothing SHALL be sent before « Terminé », which SHALL send the categories mov
 - **THEN** « Envoi au serveur… » is shown, one request was sent, and nothing moved
 
 ### Requirement: The work of the user is never lost in silence
-« Annuler » SHALL close the screen and send nothing; any other way out SHALL ask « Abandonner ton rangement ? » when something changed. An arrangement without answer or refused SHALL be said, and stay on the screen to be sent again. When the copy changes meanwhile, the screen SHALL show what it brings, with what the user did still applied to the categories that remain; during a drag, only once it ends (RG-97, RG-132).
+« Annuler » SHALL close the screen and send nothing; any other way out SHALL ask « Abandonner ton rangement ? » when something changed. An arrangement without answer or refused SHALL be said, and stay on the screen to be sent again. When the copy changes meanwhile, the screen SHALL show what it brings, with what the user did still applied to the categories that remain; during a drag, only once it ends. A move this makes impossible, its category or its parent gone or a loop closed, SHALL be taken out and said once, the rest kept (RG-97, RG-132).
 
 #### Scenario: Annuler changes nothing
 - **GIVEN** Tech dropped above Cuisine
@@ -121,6 +121,11 @@ Nothing SHALL be sent before « Terminé », which SHALL send the categories mov
 - **GIVEN** a changed arrangement
 - **WHEN** « Terminé » is answered `400` `urn:hippo:problem:category-loop`, then `409` `urn:hippo:problem:name-taken`
 - **THEN** « Tes catégories ont changé » is shown each time, and the arrangement is still on the screen
+
+#### Scenario: A move that became impossible is taken out and said
+- **GIVEN** the roots Cuisine, Maison, Plantes and Tech, Plantes dropped onto Maison and Tech above Cuisine
+- **WHEN** a sync puts Maison under Plantes, another brings the root Photo, then « Terminé » is pressed
+- **THEN** « Tes catégories ont changé » with « Ce qui n'est plus possible a été retiré. Vérifie ton rangement, puis touche « Terminé ». » was shown once, Plantes is a root again, and the request holds no move, with Tech still above Cuisine
 
 #### Scenario: A server that does not know the gesture is said
 - **GIVEN** a changed arrangement and a server older than the gesture

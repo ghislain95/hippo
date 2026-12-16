@@ -32,8 +32,9 @@ type Props = {
 };
 
 /**
- * The categories of the copy: the roots by name and, under each one unfolded, « Tout Dev » then
- * those directly under it by name; last, « Nouvelle catégorie » (RG-131, library-shelves design D8).
+ * The categories of the copy in the order of the user (RG-132): the roots and, under each one
+ * unfolded, « Tout Dev » then those directly under it; last, « Nouvelle catégorie » (RG-131,
+ * library-shelves design D8).
  */
 export function CategoryTree({ rows, reducedMotion, actionsOf, onToggle, onOpen, onNew }: Props) {
   const theme = useTheme();

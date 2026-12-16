@@ -45,6 +45,7 @@ Then the categories on one surface, unfolded as on the shelves. A row, from the 
 | Dropped where its name is taken | « « Outils » existe déjà sous Maison. Pour réunir les deux, fusionne-les. », or « … à la racine. … » *(existing text)* | | « OK » |
 | No answer | « Pas de réseau » | « Ton rangement reste à l'écran. Touche « Terminé » une fois connecté. » | « OK » |
 | A category deleted, merged, renamed or moved meanwhile | « Tes catégories ont changé » | « L'une d'elles a été modifiée entre-temps : rien n'a été enregistré. Vérifie ton rangement, puis touche « Terminé ». » | « OK » |
+| A move became impossible meanwhile, said as soon as the copy shows it | « Tes catégories ont changé » | « Ce qui n'est plus possible a été retiré. Vérifie ton rangement, puis touche « Terminé ». » | « OK » |
 | Server without this gesture yet | « Serveur pas encore à jour » | « Il ne sait pas encore enregistrer un rangement. Réessaie après sa mise à jour de la nuit. » | « OK » |
 | Left otherwise than by « Annuler », with changes | « Abandonner ton rangement ? » | | « Continuer » · « Abandonner » |
 

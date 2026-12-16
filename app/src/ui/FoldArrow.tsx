@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Animated } from 'react-native';
 
-import { Icon } from '@/ui/Icon';
+import { Icon } from './Icon';
 
 /** How long the arrow takes to turn. */
 const TURN_MS = 180;
@@ -13,10 +13,10 @@ type Props = {
 };
 
 /**
- * The arrow of a row that unfolds: to the right, then down (library-shelves design D8). Decorative:
- * the state is told by the row.
+ * The arrow of a row that unfolds: to the right, then down (library-shelves design D8). Shared by
+ * the shelves and « Organiser ». Decorative: the state is told by the row.
  */
-export function ShelfArrow({ expanded, reducedMotion }: Props) {
+export function FoldArrow({ expanded, reducedMotion }: Props) {
   const [turn] = useState(() => new Animated.Value(expanded ? 1 : 0));
   const pointed = useRef(expanded);
 
