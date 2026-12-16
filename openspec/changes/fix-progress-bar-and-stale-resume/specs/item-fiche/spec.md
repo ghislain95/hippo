@@ -16,7 +16,7 @@ The position SHALL be how far the top of the visible area went from the top of t
 - **THEN** the progress bar is right under the native bar, as before the scroll
 
 ### Requirement: Reopening a fiche in progress offers to resume
-Opening a fiche « En cours » whose position is 1 % or more SHALL show a floating « Reprendre à N % », which scrolls the fiche to that position; its ✕, or any scroll by the user, SHALL remove it, and so SHALL another analysis that replaces the open fiche. The position resumed SHALL be the one recorded, not the rounded percentage shown, in the fiche as it is laid out once the offer is gone: resuming alone MUST NOT mark the fiche « Lu » (RG-62, RG-75, RG-76).
+Opening a fiche « En cours » whose position is 1 % or more SHALL show « Reprendre à N % » at the top of the content, under the progress bar, which scrolls the fiche to that position; its ✕, or any scroll by the user, SHALL remove it, and so SHALL another analysis that replaces the open fiche. The position resumed SHALL be the one recorded, not the rounded percentage shown, in the fiche as it is laid out once the offer is gone: resuming alone MUST NOT mark the fiche « Lu » (RG-62, RG-75, RG-76).
 
 #### Scenario: Reprendre scrolls to the position
 - **GIVEN** an item in progress at 40 % with a fiche

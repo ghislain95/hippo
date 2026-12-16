@@ -22,7 +22,7 @@ Rejected: giving the height of the bar as `contentInset` with the automatic adju
 
 ### D2. The offer stays in the content, and the content keeps its layout
 
-`ResumeOffer` stays the first thing of the content, no longer sticky: any scroll by the user removes it (RG-76), so it never had to stick. The target of « Reprendre » is computed as before: the height measured by `onOfferLayout` still counts in the bottom of the template while the offer is shown. The first child of the content keeps the height of the progress bar as its top padding: nothing moves at rest, and the bar covers nothing of the offer.
+`ResumeOffer` stays the first thing of the content, no longer sticky: any scroll by the user removes it (RG-76), so it never had to stick. The target of « Reprendre » is computed as before: the height measured by `onOfferLayout` still counts in the bottom of the template while the offer is shown. With a fiche, the first child of the content keeps the height of the progress bar as its top padding: nothing moves at rest, and the bar covers nothing of the offer.
 
 Rejected: the offer laid over the content with the progress bar, which would hide the top of the fiche (already rejected by the design D2 of `fix-fiche-title-and-resume`) and make its height leave the target.
 
