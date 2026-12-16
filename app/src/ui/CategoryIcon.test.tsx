@@ -102,13 +102,16 @@ describe('The icon of a category is shown wherever the category is', () => {
 
     const listed = () =>
       ['Tech', 'Dev'].map((name) =>
-        categoryIconIn(screen.getByRole('button', { name: new RegExp(`^${name}, `) })),
+        // By its label: a row of « Organiser » that does not unfold is no button.
+        categoryIconIn(screen.getByLabelText(new RegExp(`^${name}(, |$)`))),
       );
 
-    await act(async () => router.push('/merge/category/4'));
-    await settle();
-    expect(listed()).toEqual(expected);
-    await act(async () => router.back());
+    for (const url of ['/merge/category/4', '/move/4', '/arrange?unfolded=9'] as const) {
+      await act(async () => router.push(url));
+      await settle();
+      expect(listed()).toEqual(expected);
+      await act(async () => router.back());
+    }
 
     await act(async () => router.push('/filter?of=search'));
     await settle();

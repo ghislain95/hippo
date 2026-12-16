@@ -8,12 +8,12 @@ Terms used below: **the copy** is the app's local copy (`offline-cache`); a **sh
 ## Requirements
 
 ### Requirement: The library opens on its shelves
-The library SHALL open on its shelves, its search in sight until they scroll, in this order: the sync line, the captures to send, the shortcuts, « Catégories » with the roots and « Nouvelle catégorie », then « Types » and « Tags », folded; without any item the shortcuts read 0, and without any type or carried tag its row is absent (RG-06, RG-131).
+The library SHALL open on its shelves, its search in sight until they scroll, in this order: the sync line, the captures to send, the shortcuts, « Catégories », with « Organiser » when there are two categories or more, the roots and « Nouvelle catégorie », then « Types » and « Tags », folded; without any item the shortcuts read 0, and without any type or carried tag its row is absent (RG-06, RG-131, RG-132).
 
 #### Scenario: The shelves are in order and folded
 - **GIVEN** a copy with Tech, Dev under it and Cuisine, the type Recette and the tag `helm`, carried by an item
 - **WHEN** the library is shown
-- **THEN** it reads, in order, « À jour », « À lire », « En cours », « Épinglés », « À trier », « Tous les éléments », « Catégories », Cuisine, Tech, « Nouvelle catégorie », « Types » 1, « Tags » 1, and neither Dev, Recette nor `helm`
+- **THEN** it reads, in order, « À jour », « À lire », « En cours », « Épinglés », « À trier », « Tous les éléments », « Catégories », « Organiser », Cuisine, Tech, « Nouvelle catégorie », « Types » 1, « Tags » 1, and neither Dev, Recette nor `helm`
 
 #### Scenario: Without any item the shelves are still there
 - **GIVEN** a copy with the category Cuisine, without any item, type nor tag
@@ -98,7 +98,7 @@ Every category, « Types » and « Tags » SHALL be folded when the app starts a
 - **THEN** the list « helm » holds every item tagged `helm`, and going back shows the shelves
 
 ### Requirement: The tree has its order, its counts and its setting in
-The shelves SHALL list the roots by name and, once unfolded, those under a category by name, at every level, each with the number of the copy's items in it and below it, private items included, an empty category included. A category SHALL be set in further than its parent down to the fifth level, and no further beyond, by a smaller step at the accessibility text sizes, and VoiceOver SHALL read the path above it (RG-11, RG-50, RG-51).
+The shelves SHALL list the roots and, once unfolded, those under a category, at every level, in the order of the user: those arranged first, as arranged, then the others by name, each with the number of the copy's items in it and below it, private items included, an empty category included. A category SHALL be set in further than its parent down to the fifth level, and no further beyond, by a smaller step at the accessibility text sizes, and VoiceOver SHALL read the path above it (RG-11, RG-50, RG-51, RG-132).
 
 #### Scenario: The unfolded tree lists its levels by name with their counts
 - **GIVEN** Dev, its subcategories Java & Spring and Bases de données, and Cuisine, with one item in Dev, two in Java & Spring and one in Cuisine
@@ -134,6 +134,11 @@ The shelves SHALL list the roots by name and, once unfolded, those under a categ
 - **GIVEN** Tech unfolded on Dev
 - **WHEN** it is shown at a standard text size, then iOS is set to its largest accessibility size
 - **THEN** Dev is set in further than Tech each time, by less at the accessibility size
+
+#### Scenario: The unfolded tree follows the order of the user
+- **GIVEN** the roots Tech and Cuisine arranged in that order, a root Actus created since, and Dev and Cloud, never arranged, under Tech
+- **WHEN** Tech is unfolded
+- **THEN** the categories read, in order, Tech, « Tout Tech », Cloud, Dev, Cuisine, Actus
 
 ### Requirement: A row of the shelves leaves its name its room
 At the accessibility text sizes a row SHALL give its name the whole line: no empty room for an arrow it has not, its number under the name when both do not fit on a line, and its badge on a line of its own. At the standard sizes the numbers SHALL stay under each other (RG-131).

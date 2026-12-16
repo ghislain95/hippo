@@ -7,15 +7,21 @@ type Props = {
   /** Whether a category is seen unfolded: « Tout replier » is then offered. */
   foldable: boolean;
   onFold: () => void;
+  /** Opens « Organiser »; undefined when there is nothing to arrange. */
+  onArrange?: () => void;
+  /** While a management write waits. */
+  arrangeDisabled?: boolean;
 };
 
 /**
- * « Catégories », and « Tout replier » at its right. The button keeps its room while it is not
- * offered, unseen and unread: the heading has one height at every text size, and nothing above a
- * row just unfolded moves it (library-shelves design D8).
+ * « Catégories », and at its right « Tout replier », then « Organiser » (category-order design D13).
+ * « Tout replier » keeps its room while it is not offered, unseen and unread: the heading has one
+ * height at every text size, and nothing above a row just unfolded moves it (library-shelves design
+ * D8).
  */
-export function CategoriesHeading({ foldable, onFold }: Props) {
+export function CategoriesHeading({ foldable, onFold, onArrange, arrangeDisabled = false }: Props) {
   const theme = useTheme();
+  const room = { columnGap: theme.spacing.lg };
   return (
     <View
       testID="categories-heading"
@@ -31,27 +37,42 @@ export function CategoriesHeading({ foldable, onFold }: Props) {
       <ThemedText size="subheading" weight="bold" accessibilityRole="header">
         Catégories
       </ThemedText>
-      <View
-        style={{ opacity: foldable ? 1 : 0 }}
-        pointerEvents={foldable ? 'auto' : 'none'}
-        accessibilityElementsHidden={!foldable}
-        importantForAccessibility={foldable ? 'auto' : 'no-hide-descendants'}
-      >
-        <Pressable
-          accessibilityRole="button"
-          disabled={!foldable}
-          onPress={onFold}
-          style={({ pressed }) => [
-            styles.fold,
-            { minHeight: theme.sizes.target, opacity: pressed ? 0.6 : 1 },
-          ]}
+      <View style={[styles.buttons, room]}>
+        <View
+          style={{ opacity: foldable ? 1 : 0 }}
+          pointerEvents={foldable ? 'auto' : 'none'}
+          accessibilityElementsHidden={!foldable}
+          importantForAccessibility={foldable ? 'auto' : 'no-hide-descendants'}
         >
-          <ThemedText size="callout" color="accent">
-            Tout replier
-          </ThemedText>
-        </Pressable>
+          <HeadingButton label="Tout replier" disabled={!foldable} onPress={onFold} />
+        </View>
+        {onArrange === undefined ? null : (
+          <HeadingButton label="Organiser" disabled={arrangeDisabled} onPress={onArrange} />
+        )}
       </View>
     </View>
+  );
+}
+
+type ButtonProps = { label: string; disabled: boolean; onPress: () => void };
+
+function HeadingButton({ label, disabled, onPress }: ButtonProps) {
+  const theme = useTheme();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ disabled }}
+      disabled={disabled}
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.button,
+        { minHeight: theme.sizes.target, opacity: pressed ? 0.6 : 1 },
+      ]}
+    >
+      <ThemedText size="callout" color={disabled ? 'textMuted' : 'accent'}>
+        {label}
+      </ThemedText>
+    </Pressable>
   );
 }
 
@@ -62,7 +83,12 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     justifyContent: 'space-between',
   },
-  fold: {
+  buttons: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+  },
+  button: {
     justifyContent: 'center',
   },
 });

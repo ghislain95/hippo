@@ -125,6 +125,7 @@ func TestStrictJSONBodiesMemberNames(t *testing.T) {
 		{updateReadingProgressPattern, `{"read_progress": 0.5}`, "read_progress", "0.5", nil},
 		{completeReviewPattern, `{"reviewed_until": "2026-10-27T09:00:00Z"}`, "reviewed_until", `"2026-10-27T09:00:00Z"`, nil},
 		{createCategoryPattern, `{"name": "Photo"}`, "name", `"Photo"`, []string{`{"name": "Photo", "color": null, "parent_id": null}`}},
+		{arrangeCategoriesPattern, `{"moves": []}`, "moves", "[]", []string{`{"moves": [{"category_id": 3, "parent_id": null}]}`}},
 		{updateCategoryPattern, `{"name": "Photo"}`, "name", `"Photo"`, []string{`{"color": null, "description": null}`}},
 		{mergeCategoryPattern, `{"target_id": 3}`, "target_id", "3", nil},
 		{updateContentTypePattern, `{"name": "Podcast"}`, "name", `"Podcast"`, nil},
@@ -188,8 +189,22 @@ func TestStrictBodiesHaveNoAnonymousField(t *testing.T) {
 		target := newBody()
 		typ := reflect.TypeOf(target).Elem()
 		for i := range typ.NumField() {
-			if field := typ.Field(i); field.Anonymous {
+			field := typ.Field(i)
+			if field.Anonymous {
 				t.Errorf("%s: %s has the anonymous field %s", pattern, typ.Name(), field.Name)
+			}
+			// The objects of a list (checkNested).
+			nested := field.Type
+			if nested.Kind() == reflect.Pointer {
+				nested = nested.Elem()
+			}
+			if nested.Kind() != reflect.Slice || nested.Elem().Kind() != reflect.Struct {
+				continue
+			}
+			for j := range nested.Elem().NumField() {
+				if inner := nested.Elem().Field(j); inner.Anonymous {
+					t.Errorf("%s: %s has the anonymous field %s", pattern, nested.Elem().Name(), inner.Name)
+				}
 			}
 		}
 	}

@@ -21,7 +21,7 @@ import { Shortcuts } from './Shortcuts';
 import { TagList } from './TagList';
 import { TypeList } from './TypeList';
 import type { Shelves } from './useShelves';
-import { categoryKey, type useUnfolded } from './useUnfolded';
+import { categoryKey, unfoldedCategories, type useUnfolded } from './useUnfolded';
 
 type Props = {
   shelves: Shelves;
@@ -78,7 +78,16 @@ export function ShelvesContent({ shelves, folding, onOpen }: Props) {
       </ShelfSection>
       <ShelfSection
         heading={
-          <CategoriesHeading foldable={rows.some((row) => row.unfolded)} onFold={foldCategories} />
+          <CategoriesHeading
+            foldable={rows.some((row) => row.unfolded)}
+            onFold={foldCategories}
+            onArrange={
+              flattenTree(categories).length < 2
+                ? undefined
+                : () => actions.arrange(unfoldedCategories(unfolded))
+            }
+            arrangeDisabled={actions.pending}
+          />
         }
       >
         <CategoryTree

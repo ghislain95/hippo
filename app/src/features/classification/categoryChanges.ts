@@ -117,12 +117,22 @@ export function placeChoices(selfId: number | null, tree: CategoryNode[]): Categ
   );
 }
 
+/** Whether a category has another place to go than its own: a lone root has none. */
+export function canMove(category: Category, tree: CategoryNode[]): boolean {
+  return category.parent_id !== null || placeChoices(category.id, tree).length > 0;
+}
+
 /** A category of the tree by its id, with those above it. */
 export function findInTree(tree: CategoryNode[], id: number): CategoryRowOfTree | null {
   return flattenTree(tree).find(({ category }) => category.id === id) ?? null;
 }
 
-/** Said under the name when the server finds it taken where the category goes (RG-54, RG-74). */
+/** Said by VoiceOver once a category has another parent; a null one for the root. */
+export function movedAnnouncement(name: string, parentName: string | null): string {
+  return parentName === null ? `${name} est tout en haut` : `${name} est dans ${parentName}`;
+}
+
+/** Said when the name of a category is taken where it goes (RG-54, RG-74). */
 export function takenNameMessage(name: string, parentName: string | null): string {
   const where = parentName === null ? 'à la racine' : `sous ${parentName}`;
   return `« ${name} » existe déjà ${where}. Pour réunir les deux, fusionne-les.`;

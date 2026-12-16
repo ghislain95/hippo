@@ -82,6 +82,7 @@ type Categories interface {
 	Edit(ctx context.Context, userID string, id int64, e classification.Edit) (store.SyncCategory, error)
 	Delete(ctx context.Context, userID string, id int64) error
 	Merge(ctx context.Context, userID string, id, targetID int64) (store.SyncCategory, error)
+	Arrange(ctx context.Context, userID string, a store.CategoryArrangement) error
 	ListContentTypes(ctx context.Context, userID string) ([]store.SyncContentType, error)
 	EditContentType(ctx context.Context, userID, key string, e classification.TypeEdit) (store.SyncContentType, error)
 	MergeContentType(ctx context.Context, userID, key, targetKey string) (store.SyncContentType, error)

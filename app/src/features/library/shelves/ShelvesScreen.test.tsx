@@ -14,6 +14,7 @@ import {
 } from '@/features/offline/__fixtures__/builders';
 import { answers } from '@/features/offline/__fixtures__/fakeServer';
 import { tearDown } from '@/features/offline/__fixtures__/harness';
+import { writeAnswers } from '@/testing/fakeWrites';
 import {
   actionsOf,
   activeFilters,
@@ -26,6 +27,7 @@ import {
   listedTitles,
   menuChildStyles,
   press,
+  pressAlertButton,
   pressTab,
   pullLibrary,
   renderApp,
@@ -131,7 +133,7 @@ describe('The library opens on its shelves', () => {
       'À jour',
       ...['1', 'À lire', '0', 'En cours', '0', 'Épinglés', '0', 'À trier'],
       ...['Tous les éléments', '1'],
-      'Catégories',
+      ...['Catégories', 'Organiser'],
       ...['Cuisine', '0', 'Tech', '1', 'Nouvelle catégorie'],
       ...['Types', '1', 'Tags', '1'],
       HELP,
@@ -254,10 +256,26 @@ describe('Categories are folded and unfold in place', () => {
     await unfold('Tech');
 
     expect(unread()).toEqual([]);
-    expect(within(heading()).getByRole('button', { name: 'Tout replier' })).toBeVisible();
+    expect(
+      within(heading())
+        .getAllByRole('button')
+        .map((shown) => textOf(allTexts(shown)[0]!)),
+    ).toEqual(['Tout replier', 'Organiser']);
     expect(layout()).toEqual(before);
     expect(before.removed).toBe(0);
     expect(before.style.minHeight).toBe(tokens.sizes.target);
+  });
+
+  test('« Organiser » waits for the answer of a management write', async () => {
+    const app = await showShelves({ content: { categories: [CUISINE, TECH] } });
+    app.writes.answer(writeAnswers.never());
+
+    await chooseAction(row('Cuisine'), 'Supprimer');
+    await pressAlertButton('Supprimer');
+    await press(button('Organiser'));
+
+    expect(app.pathname()).toBe('/library');
+    expect(button('Organiser')).toBeDisabled();
   });
 
   test('A folded category keeps what was unfolded in it', async () => {
@@ -530,6 +548,24 @@ describe('The tree has its order, its counts and its setting in', () => {
       'Bases de données, dans Dev, 0 élément',
       'Java & Spring, dans Dev, 2 éléments',
     ]);
+  });
+
+  test('The unfolded tree follows the order of the user', async () => {
+    await showShelves({
+      content: {
+        categories: [
+          aCategory(4, 'Dev', { parent_id: 9 }),
+          aCategory(8, 'Actus'),
+          aCategory(3, 'Cuisine', { position: 2 }),
+          aCategory(9, 'Tech', { position: 1 }),
+          aCategory(5, 'Cloud', { parent_id: 9 }),
+        ],
+      },
+    });
+
+    await unfold('Tech');
+
+    expect(names()).toEqual(['Tech', 'Tout Tech', 'Cloud', 'Dev', 'Cuisine', 'Actus']);
   });
 
   test('Private items are counted', async () => {
@@ -1115,6 +1151,7 @@ describe('The shelves say where their gestures are and how to create a category'
 
     expect(actionsOf(row('Dev'))).toEqual([
       'Modifier…',
+      'Déplacer vers…',
       'Nouvelle sous-catégorie',
       'Fusionner dans…',
     ]);

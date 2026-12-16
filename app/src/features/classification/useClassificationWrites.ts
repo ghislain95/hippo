@@ -105,6 +105,12 @@ const sendMergeCategory: Send<
     signal,
   });
 
+const sendArrangeCategories: Send<Schemas['CategoryArrangement'], undefined> = (
+  client,
+  body,
+  signal,
+) => client.PATCH('/api/categories', { body, signal });
+
 const sendUpdateContentType: Send<
   { key: string; body: Schemas['ContentTypePatch'] },
   Schemas['ContentType']
@@ -149,6 +155,7 @@ export function useClassificationWrites() {
     updateCategory: useWrite(sendUpdateCategory),
     deleteCategory: useWrite(sendDeleteCategory),
     mergeCategory: useWrite(sendMergeCategory),
+    arrangeCategories: useWrite(sendArrangeCategories),
     updateContentType: useWrite(sendUpdateContentType),
     mergeContentType: useWrite(sendMergeContentType),
     renameTag: useWrite(sendRenameTag),
