@@ -172,7 +172,7 @@ Decided by Ghislain on 2026-12-16, after the paid run `-v7-9.md` missed the gate
 - **Case 08, the three still refused**: a broken text; `key_points` beside four free sections; and the second answer of the lost play of `-v7-9.md`, an unknown `body_type` filled inside a section. The first answer of that play, with `when_to_use` written twice alike, is now read: that second answer would not have been asked. So the four rejected plays of `-v7-9.md` would all have kept their first answer.
 - **`max_extra_sections`**: none is exceeded in these answers; case 25 reaches its 2. In the first run (`-v7.md`), both `summary` of case 11 would now make a section, where 0 is allowed: a blocking failure instead of a retry. So cases 11, 13, 14, 15 and 17 may now get a section where none, or only one, is expected. The expectations do not change.
 - **Measured on the final code**, the gate of D9 passes. Every case three times (`-v7-10.md`): 51 valid fiches of 51, no blocking failure, one rejected answer, 0.0720 $. Cases 02 and 08 eight times each (`-v7-11.md`): 16 of 16, no rejected answer, 0.0347 $. The cases that expect no section got none from the move. The library got « Points clés » in two of its eleven plays.
-- **Cost of the gate**: 0.61 $ for all the runs of this change. Ghislain raised the cap from 0.60 to 0.65 $ on 2026-12-16, before the last run.
+- **Cost of the gate**: 0.61 $ for all the runs of this change: 0.595 $ in the eleven `v7` reports, and 0.014 $ for a first try of four cases, whose report was not kept. Ghislain raised the cap from 0.60 to 0.65 $ on 2026-12-16, before the last run.
 
 ### D10 — Simpler ways, set aside
 - **More fields per type** (`compatibility`, `configuration`…): the next content would lack another one.

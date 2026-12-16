@@ -564,10 +564,9 @@ RG-12, RG-33, RG-35 à RG-37, RG-39, RG-80, RG-81 · ADR-0043
 
 ### E7-02 — Sections libres dans chaque fiche · M
 
-> En tant que Ghislain, je veux que l'IA suive le modèle de la fiche mais puisse y ajouter ce qui n'y a pas sa place, afin de ne perdre aucune information importante.
+RG-35, RG-37, RG-39, RG-103 · ADR-0006, ADR-0011, ADR-0043
 
-- Constat : la fiche Ressource perd les versions, la compatibilité et les options d'une librairie, faute de champ.
-- La seconde passe (RG-39) vaut alors aussi pour la fiche Ressource.
+✅ Terminé le 16 décembre 2026 par le change `free-sections` ([archive](../openspec/changes/archive/2026-12-16-free-sections/proposal.md)). L'IA suit le format du type et peut ajouter jusqu'à quatre sections libres à la fin de six types de fiche. Un champ utile qu'elle écrit au mauvais endroit en devient une, et la seconde passe vaut aussi pour la fiche Ressource. Jeu de test, joué avec `proposal-depth` : 67 essais réussis sur 67. L'appli est à réinstaller : une version plus ancienne montre ces fiches avec l'affichage de secours.
 
 ### E7-03 — Légende d'un reel et coût d'une analyse · M
 
