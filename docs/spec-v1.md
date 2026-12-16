@@ -50,13 +50,13 @@ Un seul utilisateur en V1 ; le modèle de données prévoit plusieurs utilisateu
 
 ## Architecture et stack
 
-Un seul binaire Go sur le NAS porte l'API, le stockage SQLite, l'extraction et le planificateur nocturne. L'appli iPhone lui parle via Tailscale. L'IA n'est appelée que par le backend, en batch la nuit ou à la demande.
+Un seul binaire Go sur le NAS porte l'API, le stockage SQLite, l'extraction et le planificateur nocturne. L'appli iPhone lui parle via Tailscale. L'IA n'est appelée que par le backend : en batch la nuit, en appel direct à la demande et pour l'édition du matin.
 
 ```
 iPhone ──HTTPS (Tailscale)──► service Go ──► SQLite (+ images sur disque)
  ├─ appli Expo                    │
- └─ extension de partage          ├──► sites web (extraction, relevé de la veille)
-                                  └──► API Anthropic (Haiku 5.5, batch)
+ └─ extension de partage          ├──► sites web (extraction, relevé de la veille, robots.txt et pages de l'édition)
+                                  └──► API Anthropic (Haiku 5.5 : batch, appels directs)
 ```
 
 | Couche | Choix | ADR |
@@ -341,7 +341,7 @@ Tous les champs sont `NOT NULL`. Index `analysis_calls_user_created` sur `(user_
 | made_at | TEXT | Fabrication de l'édition ; un article relevé après est nouveau pour la suivante |
 | unread | INTEGER (0/1) | 1 = les sources n'ont pas pu être lues |
 
-**edition_stories** — les **groupes** d'une édition, créée par la même migration.
+**edition_stories** — les **groupes** d'une édition, ou ses **événements** quand l'IA les a triés, créée par la même migration. Les trois derniers champs viennent de la migration `00020_edition_text.sql` (change `news-writing`) ; ils sont nuls dans une édition sans IA (RG-116).
 
 | Champ | Type | Rôle |
 | --- | --- | --- |
@@ -349,6 +349,9 @@ Tous les champs sont `NOT NULL`. Index `analysis_calls_user_created` sur `(user_
 | edition_id | INTEGER | Édition |
 | section | TEXT | `general` ou `tech` |
 | position | INTEGER | Place dans la section, à partir de 1 |
+| title | TEXT, nullable | Titre écrit par l'IA, 120 caractères au plus ; nul : le titre du premier article en tient lieu |
+| importance | TEXT, nullable | `info`, `notable`, `important` ou `major` (RG-117) ; Actualités seulement |
+| topic | TEXT, nullable | Clé du **sujet suivi** (RG-118), 40 caractères au plus ; Veille tech seulement |
 
 **edition_articles** — les articles d'un groupe, créée par la même migration. Clé primaire `(story_id, position)`, sans `id`.
 
@@ -361,10 +364,44 @@ Tous les champs sont `NOT NULL`. Index `analysis_calls_user_created` sur `(user_
 | title, url, published_at | TEXT | Titre, lien et date de publication, ce matin-là |
 | normalized_url | TEXT | Lien normalisé (RG-05) : une page déjà donnée ne revient pas |
 
-- Les trois tables sont `STRICT` et non synchronisées. Une suppression ne laisse aucune marque.
+**edition_sentences** — les phrases écrites par l'IA sur un événement, créée par la migration `00020_edition_text.sql`. Clé primaire `(story_id, position)`.
+
+| Champ | Type | Rôle |
+| --- | --- | --- |
+| user_id | TEXT | Propriétaire |
+| story_id | INTEGER | Événement |
+| position | INTEGER | Place dans l'événement, à partir de 1 : la plus importante d'abord |
+| text | TEXT | La phrase, 300 caractères au plus |
+
+**edition_sentence_sources** — les articles dont vient une phrase (RG-119), créée par la même migration. Clé primaire `(story_id, sentence, article)`.
+
+| Champ | Type | Rôle |
+| --- | --- | --- |
+| user_id | TEXT | Propriétaire |
+| story_id | INTEGER | Événement |
+| sentence | INTEGER | Place de la phrase dans l'événement |
+| article | INTEGER | Place de l'article dans l'événement |
+
+- Les cinq tables sont `STRICT` et non synchronisées. Une suppression ne laisse aucune marque.
 - `edition_articles` est une **copie**, sans clé vers `feed_entries` : un article qui change de titre ou qui est supprimé ne change pas l'édition.
-- Clés étrangères `(edition_id, user_id)` et `(story_id, user_id)`, en `ON DELETE CASCADE` : un groupe et un article sont à l'utilisateur de l'édition (RG-90), et partent avec elle.
+- Clés étrangères `(edition_id, user_id)` et `(story_id, user_id)`, en `ON DELETE CASCADE` : un groupe et tout ce qu'il contient sont à l'utilisateur de l'édition (RG-90), et partent avec elle.
+- `edition_sentence_sources` a deux autres clés, en cascade aussi : vers la phrase, et `(story_id, article)` vers `edition_articles`. La base refuse donc elle-même une source prise dans un autre événement (RG-119).
+- Rien ne marque l'événement à la une, c'est le premier de la Veille tech, ni une édition sans IA, qui n'a ni importance, ni sujet, ni phrase.
 - Le nombre de médias d'un groupe se compte sur ses lignes ; il n'est pas stocké.
+
+**edition_calls** — les **appels d'édition** (RG-121, [ADR-0044](adr/0044-edition-en-appels-directs.md)), créée par E8-02 (change `news-writing`, migration `00019_edition_calls.sql`). Une ligne par appel, écrite **avant** son départ, pour le plafond des éditions et la [dépense du mois](#tokens-et-coût). Non synchronisée.
+
+| Champ | Type | Rôle |
+| --- | --- | --- |
+| id, user_id | INTEGER, TEXT | Clé et propriétaire |
+| date | TEXT | Jour de Paris de l'édition, `AAAA-MM-JJ` |
+| step | TEXT | `sort_general`, `sort_tech`, `write_general`, `write_tech` : le tri ou la rédaction d'une section |
+| input_tokens, output_tokens | INTEGER, nullable | Tokens de la réponse, 0 pour un refus du service ; nuls tant que l'appel n'est pas réglé |
+| cost_usd | REAL | Le coût le plus élevé possible, puis le vrai |
+| created_at | TEXT | Départ de l'appel ; il compte dans le mois de Paris de son départ |
+
+- Table `STRICT`. Index `edition_calls_user_created` sur `(user_id, created_at)`.
+- Aucune clé vers `editions` : le coût d'un mois survit à ses éditions, supprimées après 30 jours. Les lignes sont gardées.
 
 **Autres tables**
 
@@ -688,7 +725,15 @@ Le bloc `<tags>` du référentiel (RG-52, format dans [`prompt/system-prompt.md`
 - **Prix** : `ANALYSIS_INPUT_PRICE_USD_PER_MTOK` et `ANALYSIS_OUTPUT_PRICE_USD_PER_MTOK`, prix standard de `ANALYSIS_MODEL` par million de tokens, 0,10 et 0,50 par défaut (Haiku 5.5) ; une valeur qui n'est pas un décimal fini et positif arrête le démarrage avec une erreur qui nomme la variable, comme un autre modèle que celui par défaut sans ses deux prix. Le démarrage logue le modèle et les deux prix (`analysis prices`). Les variables sont dans `infra/.env.example` ; on les change avec le modèle ou ses tarifs.
 - Un batch compte dans le mois de sa création, même s'il finit le mois suivant (RG-81).
 - **Coût d'un appel direct** (analyse immédiate, réponse redemandée, seconde passe, `CallCost`) : la même formule au plein tarif, sans la remise batch (rapport 1 au lieu de 0,5) ; les rapports du cache s'appliquent au prix d'entrée standard. Exemple : l'usage qui coûte 0,0143 $ en batch coûte 0,0286 $ en appel direct. Il est enregistré dans `analysis_calls`.
-- **Dépense du mois** (`store.MonthSpend`) : somme des `cost_usd` des batchs et des appels directs de l'utilisateur dont `created_at` tombe dans `[début, fin)` du mois de Paris, chaque table filtrée par `user_id`. C'est la seule fonction lue par les gardes du budget : la passe de nuit et chaque appel direct. Les bornes du mois viennent de `schedule.MonthBounds`. `GET /api/stats` montre la même somme, par la même requête lue dans son instantané (`store.Stats`), entre les mêmes bornes (E4-11) ; un batch dont le coût n'est pas encore enregistré n'y compte pas.
+- **Coût d'un appel d'édition** : le plein tarif, avec le modèle et les prix de l'édition, qui sont dans le code ([ADR-0044](adr/0044-edition-en-appels-directs.md)). `store.ReserveEditionCall` enregistre le coût le plus élevé possible avant le départ ; `store.SettleEditionCall` le remplace :
+
+  | Issue | Coût enregistré |
+  | --- | --- |
+  | Réponse lue, utilisable ou non | Le vrai coût, avec les tokens |
+  | Refus du service (4xx) | Zéro |
+  | Tout le reste (5xx, coupure, délai, arrêt, réponse illisible) | Le plus élevé possible reste : l'appel a pu être facturé |
+
+- **Dépense du mois** (`store.MonthSpend`) : somme des `cost_usd` des batchs, des appels directs des analyses et des appels d'édition de l'utilisateur dont `created_at` tombe dans `[début, fin)` du mois de Paris, chaque table filtrée par `user_id`. Toutes les gardes du budget lisent cette même somme : la passe de nuit, chaque appel direct d'une analyse et la réservation d'un appel d'édition. Les bornes du mois viennent de `schedule.MonthBounds`. `GET /api/stats` montre la même somme, par la même requête lue dans son instantané (`store.Stats`), entre les mêmes bornes (E4-11) ; un batch dont le coût n'est pas encore enregistré n'y compte pas.
 
 #### Logs
 
@@ -892,7 +937,7 @@ Un relevé lit les sources une par une. La boucle se réveille à chaque heure d
 
 ## Édition du matin
 
-Mise en œuvre de RG-114 à RG-116 par E8-02 (change `news-edition`), sans IA. Le package `internal/edition` décide quand faire l'édition, groupe les articles et les ordonne ; le store lit et écrit. Aucune route de l'API ne rend une édition : elle se voit dans la base et dans les logs. Pas d'interrupteur à part : `NEWS_ENABLED` met en marche le relevé et l'édition.
+Mise en œuvre de RG-114 à RG-121 par E8-02 (changes `news-edition`, puis `news-writing` pour l'IA). Le package `internal/edition` décide quand faire l'édition, ce qui y entre et dans quel ordre ; `internal/newswriting` interroge l'IA et contrôle ses réponses ; le store lit et écrit. Sans clé d'API, chaque édition est faite [sans l'IA](#sans-lia), et aucun site n'est interrogé. Aucune route de l'API ne rend une édition : elle se voit dans la base et dans les logs. Pas d'interrupteur à part : `NEWS_ENABLED` met en marche le relevé et l'édition.
 
 **Quand elle est faite** — la boucle du [relevé](#relevé-des-sources-de-veille) appelle l'édition à la fin de chacun de ses tours, 15 minutes d'écart au plus. Pour chaque utilisateur, à l'heure de Paris :
 
@@ -901,36 +946,105 @@ Mise en œuvre de RG-114 à RG-116 par E8-02 (change `news-edition`), sans IA. L
 3. Une source active a été demandée depuis 5 h : l'édition est faite. Une demande n'est notée que si un site au moins a répondu pendant le relevé.
 4. Sinon, aucun site n'a répondu : le réseau du NAS est en panne. L'édition est faite avec les articles déjà relevés, au premier tour qui vient une heure après le premier tour sans réponse : vers 6 h, ou 6 h 30 quand les requêtes vont au bout de leur délai. À partir de 11 h 30, elle est faite sans attendre : le tour suivant pourrait passer midi.
 
-Rien d'autre n'est planifié ni stocké : un redémarrage ne fait pas de seconde édition. Une édition est écrite en une seule transaction (`store.SaveEdition`). Après une écriture refusée ou un arrêt, rien n'en reste, et le tour suivant recommence.
+Rien d'autre n'est planifié ni stocké : un redémarrage ne fait pas de seconde édition. Une édition est écrite en une seule transaction (`store.SaveEdition`). Après une écriture refusée ou un arrêt, rien n'en reste, et le tour suivant recommence. Avec l'IA, un essai peut aussi être [reporté](#avec-lia) au tour suivant.
 
 **Les articles pris** — ceux relevés et publiés depuis 48 heures au plus, sauf les pages qu'une édition encore gardée a déjà données, comparées par lien normalisé. Un article relevé depuis l'édition précédente est **nouveau** ; un groupe n'entre que s'il en contient un. Un événement annoncé par un média avant l'édition et par un autre après entre donc le lendemain, avec les deux articles. Un événement écarté la veille ne revient pas sans rien de neuf. `unread` vaut 1 quand aucune source n'a été lue avec succès depuis l'édition précédente, 48 heures en arrière au plus. Une édition vide sans `unread` est un jour calme.
 
 **Les groupes** — une même page annoncée deux fois compte une fois pour toute l'édition ; puis, une section à la fois, sur les seuls titres :
 
-- Les articles au même lien normalisé n'en font qu'un, le premier publié. Une page annoncée dans les deux sections reste dans les Actualités.
+- Les articles au même lien normalisé n'en font qu'un, le premier publié. Une page annoncée dans les deux sections reste dans les Actualités. Elle est en lien seul dès qu'une source en lien seul l'a annoncée, même dans un article gardé de plus de 48 heures (RG-112).
 - Les mots d'un titre sont comparés sans casse ni accents, et coupés à 6 caractères. Ne comptent pas : les mots de moins de 4 lettres, les nombres de moins de 3 chiffres, les années, et une liste, dans le code, de mots courants du français, de l'anglais et de l'actualité, au singulier comme au pluriel. Un nombre écrit par tranches (« 10 000 ») est un seul mot.
 - Des mots communs qui se suivent dans les deux titres comptent pour un seul : un prénom et un nom, par exemple.
 - Deux titres annoncent le même événement quand ils ont ainsi **trois points communs**.
 - Un article rejoint un groupe quand son titre va avec la moitié au moins des titres du groupe.
 
-Réunir deux événements à tort coûte plus cher que d'en manquer un : la règle est stricte. Elle manque donc des événements racontés avec des mots trop différents, ou en deux langues. Elle peut aussi couper un événement en plusieurs groupes, qui descendent alors dans l'ordre.
+Réunir deux événements à tort coûte plus cher que d'en manquer un : la règle est stricte. Elle manque donc des événements racontés avec des mots trop différents, ou en deux langues. Elle peut aussi couper un événement en plusieurs groupes, qui descendent alors dans l'ordre. Avec l'IA, les groupes ne sont qu'un indice, que le tri corrige.
 
-**Ce qui entre, et dans quel ordre** — la taille d'un groupe est son nombre de médias distincts. L'ordre est le même dans les deux sections : le plus de médias, puis l'article le plus récent.
+### Sans l'IA
+
+La taille d'un groupe est son nombre de médias distincts. L'ordre est le même dans les deux sections : le plus de médias, puis l'article le plus récent.
 
 | Section | Entrent | Au plus |
 | --- | --- | --- |
 | Actualités | Les groupes d'au moins 2 médias, dont un article nouveau | 10 |
 | Veille tech | Tous les groupes, même d'un seul article, dont un article nouveau | 10 |
 
+### Avec l'IA
+
+**L'essai** — une fabrication de l'édition. Il part toujours de zéro : rien n'est gardé d'un essai à l'autre, pas même une réponse déjà payée.
+
+1. Lire les articles pris et les événements racontés par les éditions des deux jours précédents, puis faire les groupes.
+2. Lire le `robots.txt` du site de chaque page qui n'est pas en lien seul. Un refus met l'article en lien seul pour cet essai ([règles de lecture](dev/conventions-backend.md#http-sortant)).
+3. Trier les Actualités et choisir ce qui y entre. Trier ensuite la Veille tech : les événements choisis pour les Actualités lui sont donnés comme déjà racontés.
+4. Rédiger les Actualités. Elles passent avant la lecture des pages, qui peut prendre tout le temps restant.
+5. Lire une page pour chaque événement choisi pour la Veille tech, puis la rédiger.
+6. Couper à 6 minutes et enregistrer.
+
+Une section dont aucun article ne peut partir n'est pas demandée à l'IA.
+
+**Ce qui part** — la structure des quatre demandes est avec [les consignes](prompt/edition/README.md#structure-dune-requête). Ce qui part est choisi dans `feed_entries`, jamais dans la copie que garde une édition, qui ne dit pas qu'une source est en lien seul.
+
+- **Déjà racontés** : seulement les événements qui ont un texte. Un événement montré par ses titres peut venir d'une source en lien seul. La rédaction les reçoit aussi, pour dire ce qui est nouveau ; ils ne sont jamais une source.
+- **Tri trop long** : les groupes annoncés par le plus de médias passent d'abord, puis les plus récents. Les derniers sont laissés de côté, par groupes entiers.
+- **Sources d'un événement** : 6 articles au plus, les plus utiles d'abord. Ce sont les nouveaux, puis les anciens, puis ceux que l'IA a écartés ; dans chaque lot, un article par média pas encore pris, puis les autres. Les articles choisis partent dans l'ordre de leurs dates.
+- **Page d'un événement tech** : celle de l'article le plus utile, à défaut celle du suivant. Deux pages au plus sont demandées.
+- **Rédaction trop longue** : les textes de page les plus longs sont retirés d'abord, puis les résumés les plus longs. Si les titres seuls sont encore trop longs, la demande ne part pas, et la section reste sans texte.
+
+**Quand l'IA ne donne pas de réponse utilisable** — une réponse qui n'a pas la forme attendue est redemandée une fois, tout de suite. L'IA est **muette** quand aucune réponse ne vient : refus du service, erreur, coupure ou délai dépassé.
+
+| Cas | Avant 6 h | À partir de 6 h |
+| --- | --- | --- |
+| IA muette | Rien n'est enregistré ; nouvel essai au tour suivant, 15 minutes après. Si une demande du jour a déjà ses 3 envois, l'essai suivant ne pourrait plus tout redemander : comme la ligne suivante, tout de suite | Comme la ligne suivante |
+| Deux réponses inutilisables, plafond, budget ou 3 envois atteints | Tri : la section est faite sans l'IA. Rédaction : la section garde ses événements et leur ordre, sans texte | De même |
+| Aucun `robots.txt` n'a pu être lu : le réseau manque sans doute | Comme une IA muette | Les deux sections sont faites sans l'IA |
+
+L'heure est celle du début de l'essai. Une édition faite au réveil du NAS, à 8 h 20 par exemple, n'attend donc pas.
+
+**Durée** — 3 minutes par appel, 15 minutes pour toutes les étapes avec l'IA et les sites, et jamais après 11 h 55. Au-delà, l'IA est comptée comme muette. Un essai prend 3 à 5 minutes d'après le design ; le relevé attend sa fin. Une édition et une analyse immédiate peuvent appeler l'IA en même temps : elles ne partagent que la [dépense du mois](#tokens-et-coût).
+
+**Ce qui entre dans les Actualités** (RG-115, RG-117)
+
+- Les articles que l'IA réunit font un événement ; un article nommé deux fois reste dans le premier. Ceux qu'elle a reçus sans les nommer rejoignent l'événement nommé qui tient d'autres articles de leur groupe, s'il n'y en a qu'un. Sinon, ils restent ensemble par groupe, avec l'importance `info`.
+- Les articles que l'IA n'a pas reçus (lien seul, refus, manque de place) suivent leur groupe : ils rejoignent l'événement qui en tient le plus d'articles. Un groupe dont rien n'est parti est un événement sans importance.
+- Un événement entre s'il a du nouveau, et s'il compte 2 médias ou est jugé `important` ou `major`.
+- **Du nouveau** : un article nouveau que l'IA n'a pas écarté. Elle écarte un article qui répète un événement déjà raconté, ou qui ne contient qu'une prévision de cours (RG-120). Un titre nouveau que l'IA n'a pas reçu ne compte que si elle n'a reçu aucun article nouveau de l'événement.
+- Ordre : `major`, `important`, puis ensemble `notable` et les événements sans importance, puis `info`. À égalité, le plus de médias, puis l'article le plus récent. 10 au plus.
+
+**Ce qui entre dans la Veille tech** (RG-118) — les événements rattachés à un des [cinq sujets](prompt/edition/README.md#les-cinq-sujets) et qui ont du nouveau, dans l'ordre de l'IA, 2 au plus par sujet. Rien d'autre.
+
+**Les contrôles** (RG-119, RG-120) — le code relit chaque phrase et chaque titre, et retire ce qui ne passe pas ; il ne corrige rien. La liste est avec [les consignes](prompt/edition/README.md#ce-que-le-code-contrôle). Les chiffres se comparent à ce qui a été envoyé des articles nommés (titre, résumé, texte), avec leur échelle : « 2.5 billion » vaut « 2,5 milliards », pas « 2,5 millions ». Un conseil d'achat ou de vente est retiré même dans une prévision dont l'auteur est nommé. Un événement sans phrase valable garde sa place, ses titres et ses liens.
+
+**La longueur** (RG-114)
+
+- 3 phrases au plus par événement des Actualités, 5 en Veille tech : les suivantes sont retirées.
+- Titres affichés et phrases de toute l'édition : 1 380 mots au plus, soit 6 minutes à la vitesse de RG-25. Au-delà, la dernière phrase d'un événement est retirée, du dernier événement au premier, puis on recommence. Un événement garde toujours sa première phrase.
+
+### Suppression et logs
+
 **Suppression** — `store.PurgeEditions` supprime les éditions faites depuis plus de 30 jours, en même temps que les vieux articles de veille, que le relevé soit en marche ou non.
 
-**Logs** — des nombres seulement : ni titre, ni adresse, ni source, ni média.
+**Logs** — des nombres et des classes seulement : ni titre, ni phrase, ni adresse, ni site, ni source, ni média.
 
 | Ligne | Niveau | Champs |
 | --- | --- | --- |
-| `news edition made` | info ; warn si `unread` | `date`, `unread`, `considered` (articles pris), `general` et `tech` (groupes), `articles` (gardés), `duration` |
+| `news edition sites` | info | `hosts` (sites interrogés), `refused` (sites qui refusent une page au moins), `unreadable` (sites dont le fichier n'a pas pu être lu), `articles_refused`, `duration` ; une par essai |
+| `news edition call` | info ; warn sauf `ok` | `section`, `kind` (`sort`, `write`), `outcome`, `status`, `error_type`, `model`, `prompt_version`, `sent` (articles partis), `left_out` (laissés de côté faute de place : articles d'un tri, textes et résumés d'une rédaction), `input_tokens`, `output_tokens`, `cost_usd`, `duration` ; pour une rédaction, ce qui a été retiré : `removed_form`, `removed_source`, `removed_figure`, `removed_link`, `removed_forecast`, `removed_titles` (`removed_form` : vide, trop long ou sur plusieurs lignes ; une phrase compte une fois, pour la première raison trouvée) ; une par envoi ou par refus de partir |
+| `news edition call not settled` | error | `section`, `kind`, `error` ; le vrai coût n'a pas pu être enregistré, le plus élevé reste compté |
+| `news edition postponed` | warn | `date` ; l'essai est reporté |
+| `news edition made` | info ; warn si `unread` | `date`, `unread`, `considered` (articles pris), `general` et `tech` (événements), `articles` (gardés), `told` (événements qui ont un texte, 0 sans l'IA), `cut` (phrases retirées pour la longueur), `duration` |
 | `news edition failed` | error | `error` |
 | `purge news editions` | info, error en cas d'échec | `count` ; `error` |
+
+Valeurs d'`outcome` :
+
+| Valeur | Sens |
+| --- | --- |
+| `ok` | Réponse utilisable |
+| `invalid` | Réponse reçue, mais illisible ou pas sous la forme attendue |
+| `cut` | Réponse reçue, mais arrêtée par sa limite de longueur |
+| `silent` | Aucune réponse : erreur du service (5xx), coupure ou délai dépassé ; le coût le plus élevé reste compté |
+| `refused` | Le service a refusé la demande (4xx) ; elle ne coûte rien |
+| `cap`, `budget`, `sends` | La demande n'est pas partie : [plafond des éditions, budget du mois, ou 3 envois déjà faits](#coûts-et-garde-fous) |
 
 ## API REST
 
@@ -1595,6 +1709,14 @@ Tokens mesurés au même passage, réflexion comprise dans la sortie. Les coûts
 
 **Garde-fous** : crédits prépayés sans recharge automatique ; budget mensuel applicatif (`MONTHLY_BUDGET_USD`, 5 $) vérifié avant chaque envoi ; plafonds de 200 éléments et 200 Mio par batch, ~120 000 caractères en entrée, 12 000 tokens en sortie (18 000 pour une réponse coupée retentée ou une seconde passe). Clé d'API dédiée au projet. Pour le batch de la nuit, les gardes s'appliquent dans cet ordre : clé d'API, batch sans coût enregistré, budget du mois ([détail](#envoi-du-batch-de-la-nuit)). Pour l'analyse immédiate, une à la fois, budget vérifié sous le verrou ([ordre des refus](#analyse-immédiate)). Une réponse rejetée redemandée une fois et une seconde passe au plus par analyse, budget relu avant chaque appel ([gardes](#contrôle-de-la-fiche-et-seconde-passe)) . Aucune nouvelle tentative automatique d'un envoi : un envoi de batch à l'issue inconnue est réconcilié plutôt que renvoyé, un appel direct sans réponse n'est pas renvoyé.
 
+**Édition du matin** : 0,02 à 0,03 $ par jour, d'après un essai du 16 décembre 2026 sur de vrais articles ; environ 0,90 $ par mois si tous les matins sont chargés, 1 $ au plus, par le plafond. Ses garde-fous sont à part ([RG-121](metier.md#veille), [ADR-0044](adr/0044-edition-en-appels-directs.md)). Avant chaque appel, `store.ReserveEditionCall` les vérifie dans cet ordre, en une seule transaction ; au premier refus, rien n'est écrit et l'appel ne part pas.
+
+| Garde | Refus |
+| --- | --- |
+| Envois | La même demande est déjà partie 3 fois ce jour-là. Un appel au coût nul ne compte pas |
+| Plafond des éditions | Le coût des éditions du mois et le coût le plus élevé de cet appel dépassent ensemble 1 $ |
+| Budget mensuel | La dépense du mois et le coût le plus élevé de cet appel dépassent ensemble `MONTHLY_BUDGET_USD` |
+
 ## Risques et points à vérifier
 
 | Risque | Parade | Quand vérifier |
@@ -1628,11 +1750,11 @@ Le détail des étapes est dans la [backlog](backlog.md).
 
 - **Articles de veille** : à part des éléments ; seul un article gardé suit le pipeline des captures, avec la source `rss` ([ADR-0041](adr/0041-articles-de-veille-a-part.md)).
 - **Sources de départ** : toutes actives dès le départ ([relevé](#relevé-des-sources-de-veille)), sans les releases GitHub, que le `robots.txt` de github.com refuse ; ajout manuel possible.
-- **Sujets** déclarés en langage naturel : leurs textes de départ avec le change `news-writing`, leur choix dans l'appli avec `news-sources`.
-- **[Édition du matin](#édition-du-matin)** : l'actualité générale d'abord, la veille tech en dessous. Restent à faire : le seuil et l'ordre de pertinence, la nouvelle tech la plus pertinente à la une, les phrases rédigées (`news-writing`), le temps de lecture affiché, la notification locale. Les 30 minutes sont un repère, jamais un quota.
+- **Sujets** déclarés en langage naturel : [cinq au départ](prompt/edition/README.md#les-cinq-sujets), leur choix dans l'appli avec `news-sources`.
+- **[Édition du matin](#édition-du-matin)** : l'actualité générale d'abord, la veille tech en dessous. Longueur, pertinence, à la une et phrases rédigées : RG-114 et RG-117 à RG-121. Restent à faire : le temps de lecture affiché, la notification locale.
 - **Actualités** : sources de lignes éditoriales variées, chaque événement lié à ses sources.
-- **Importance** : Info, Notable, Important, Majeur, pour les actualités uniquement ; « Majeur » rare et sans dramatisation ; combinée à la pertinence. Pas d'alerte en temps réel.
-- **Regroupement** : dix articles sur la même annonce donnent un seul groupe avec toutes les sources. Un même sujet ne prend pas plus de deux places : limite à poser avec `news-writing`.
+- **Importance** : pour les actualités uniquement, sans alerte en temps réel (RG-117).
+- **Regroupement** : dix articles sur la même annonce donnent un seul groupe avec toutes les sources. Un sujet suivi ne prend pas plus de deux places (RG-118).
 - **Rétention** : articles non gardés supprimés après 30 jours (RG-113) ; trace légère conservée (lien, sujet, ouvert ou ignoré), à régler avec le change `news-today`.
 - **Plus tard** : suggestions de sujets une fois par semaine (3 au maximum, avec leur raison), rubrique « Ça monte », radar techno personnel.
 

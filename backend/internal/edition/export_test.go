@@ -1,10 +1,11 @@
 package edition
 
-// The grouping and its words, exposed to the tests of edition_test.
+// The grouping, its words and the followed topics, exposed to the tests of edition_test.
 var (
 	Compose    = compose
 	CommonList = commonList
 	Words      = words
+	Topics     = startingTopics
 )
 
 // Places is the number of separate places two titles share.

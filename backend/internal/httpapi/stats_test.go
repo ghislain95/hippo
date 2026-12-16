@@ -295,6 +295,16 @@ func TestStats(t *testing.T) {
 				t.Errorf("%d calls to the AI, want none", f.ai.Calls())
 			}
 		})
+
+		t.Run("The calls of the editions are added", func(t *testing.T) {
+			f := newFixture(t)
+			now := f.clock.Now() // 27 October 2026
+			f.batchSpent(t, f.userID, "01JB8Z6Q4M1X2Y3Z4A5B6C7G11", now.Add(-48*time.Hour), 0.40)
+			storetest.AddEditionCall(t, f.store, f.userID, now.Add(-2*time.Hour), 0.015)
+			storetest.AddEditionCall(t, f.store, f.userID, now.Add(-time.Hour), 0.005)
+			storetest.AddEditionCall(t, f.store, f.userID, now.AddDate(0, -1, 0), 0.50)
+			wantCost(t, f.statsOf(t, testToken), 0.42)
+		})
 	})
 
 	t.Run("Statistics belong to the user and send nothing", func(t *testing.T) {
@@ -306,6 +316,7 @@ func TestStats(t *testing.T) {
 			f.extractedItem(t, f.otherID, waiting)
 			f.batchSpent(t, f.otherID, "01JB8Z6Q4M1X2Y3Z4A5B6C7G08", f.clock.Now().Add(-time.Hour), 3)
 			f.callSpent(t, f.otherID, "01JB8Z6Q4M1X2Y3Z4A5B6C7G09", f.clock.Now().Add(-time.Hour), 0.5)
+			storetest.AddEditionCall(t, f.store, f.otherID, f.clock.Now().Add(-time.Hour), 0.25)
 			s := f.statsOf(t, testToken)
 			wantCounts(t, s, statusCounts{})
 			wantCost(t, s, 0)
@@ -315,7 +326,7 @@ func TestStats(t *testing.T) {
 			// The other user reads their own.
 			theirs := f.statsOf(t, otherToken)
 			wantCounts(t, theirs, statusCounts{queued: 1, extracted: 2, submitted: 1, analyzed: 2, failed: 1})
-			wantCost(t, theirs, 3.5)
+			wantCost(t, theirs, 3.75)
 			if theirs.QueueSize != 1 {
 				t.Errorf("queue_size of the other user = %d, want 1", theirs.QueueSize)
 			}

@@ -19,11 +19,9 @@ import (
 	"flag"
 	"fmt"
 	"io"
-	"io/fs"
 	"math"
 	"os"
 	"os/signal"
-	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -35,6 +33,7 @@ import (
 	"github.com/ghislain95/hippo/backend/internal/analysis/prompt"
 	"github.com/ghislain95/hippo/backend/internal/config"
 	"github.com/ghislain95/hippo/backend/internal/imagecopy"
+	"github.com/ghislain95/hippo/backend/internal/paidrun"
 	"github.com/ghislain95/hippo/backend/internal/promptev"
 )
 
@@ -60,7 +59,7 @@ func main() {
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	err := run(ctx, os.Args[1:], os.Getenv, os.Stdout, func(key string) (analysis.Analyzer, error) {
-		return anthropic.New(key, anthropic.WithHTTPClient(newHTTPClient(os.Stderr)))
+		return anthropic.New(key, anthropic.WithHTTPClient(paidrun.NewHTTPClient(os.Stderr)))
 	})
 	stop()
 	if err != nil && !errors.Is(err, flag.ErrHelp) {
@@ -98,7 +97,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdout 
 	}
 	folders := []string{*dir}
 	if *extraDir != "" {
-		extra, err := personalFolder(*extraDir)
+		extra, err := paidrun.OutsideRepository(*extraDir)
 		if err != nil {
 			return err
 		}
@@ -293,36 +292,4 @@ func parsePrices(word string) (promptev.Model, error) {
 // words splits a list separated by spaces or commas.
 func words(list string) []string {
 	return strings.FieldsFunc(list, func(r rune) bool { return r == ' ' || r == ',' })
-}
-
-// personalFolder returns the folder of personal cases, « ~/ » being the home of the user. A folder
-// inside a git repository is refused: the repository of Hippo is public, and neither these cases
-// nor their report may reach it (ADR-0027).
-func personalFolder(dir string) (string, error) {
-	if rest, ok := strings.CutPrefix(dir, "~/"); ok {
-		home, err := os.UserHomeDir()
-		if err != nil {
-			return "", fmt.Errorf("the second folder: %w", err)
-		}
-		dir = filepath.Join(home, rest)
-	}
-	abs, err := filepath.Abs(dir)
-	if err != nil {
-		return "", fmt.Errorf("the second folder: %w", err)
-	}
-	if abs, err = filepath.EvalSymlinks(abs); err != nil {
-		return "", fmt.Errorf("the second folder: %w", err)
-	}
-	for parent := abs; ; parent = filepath.Dir(parent) {
-		_, err := os.Lstat(filepath.Join(parent, ".git"))
-		if err == nil {
-			return "", fmt.Errorf("the second folder is inside the git repository %s: personal cases stay outside (ADR-0027)", parent)
-		}
-		if !errors.Is(err, fs.ErrNotExist) {
-			return "", fmt.Errorf("the second folder: %w", err)
-		}
-		if parent == filepath.Dir(parent) {
-			return abs, nil
-		}
-	}
 }

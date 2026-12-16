@@ -1,4 +1,4 @@
-package main
+package paidrun_test
 
 import (
 	"bytes"
@@ -7,6 +7,8 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"github.com/ghislain95/hippo/backend/internal/paidrun"
 )
 
 func TestRefusalPrinter(t *testing.T) {
@@ -36,7 +38,7 @@ func TestRefusalPrinter(t *testing.T) {
 				t.Fatal(err)
 			}
 			req.Header.Set("x-api-key", "sk-ant-KEY-MUST-NOT-LEAK")
-			res, err := newHTTPClient(&out).Do(req)
+			res, err := paidrun.NewHTTPClient(&out).Do(req)
 			if err != nil {
 				t.Fatal(err)
 			}

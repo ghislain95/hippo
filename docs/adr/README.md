@@ -10,7 +10,7 @@ Chaque décision structurante du projet, avec son contexte et les alternatives �
 | [0002](0002-monorepo.md) | Un seul dépôt (monorepo) | Accepté, visibilité amendée par 0027 | Projet |
 | [0003](0003-backend-go.md) | Backend en Go, sans framework web | Accepté | Backend |
 | [0004](0004-sqlite.md) | SQLite comme base de données | Accepté | Backend |
-| [0005](0005-haiku-batch.md) | Analyse par Claude Haiku, en batch de nuit | Accepté | IA |
+| [0005](0005-haiku-batch.md) | Analyse par Claude Haiku, en batch de nuit | Accepté, édition du matin amendée par 0044 | IA |
 | [0006](0006-sortie-structuree.md) | Sortie structurée forcée et validée | Accepté | IA |
 | [0007](0007-fiche-json-source-de-verite.md) | La fiche JSON est la source de vérité, le Markdown est généré | Accepté | Données |
 | [0008](0008-extraction-et-reanalyse.md) | Extraction locale et conservation du contenu original | Accepté, YouTube amendé par 0037 | Backend, IA |
@@ -26,7 +26,7 @@ Chaque décision structurante du projet, avec son contexte et les alternatives �
 | [0018](0018-lecture-hors-ligne.md) | Lecture hors ligne par cache local synchronisé | Accepté, synchronisation précisée par 0035 | Appli, backend |
 | [0019](0019-deploiement-docker-nas.md) | Déploiement Docker Compose sur le NAS | Accepté, visibilité de l'image amendée par 0027, limite mémoire amendée par 0038, mise à jour amendée par 0040 | Infra |
 | [0020](0020-sauvegardes.md) | Sauvegardes locale et externe chiffrée | Accepté, copie externe remplacée par 0039 | Infra |
-| [0021](0021-garde-fous-couts.md) | Garde-fous de coût de l'IA | Accepté | IA, backend |
+| [0021](0021-garde-fous-couts.md) | Garde-fous de coût de l'IA | Accepté, édition du matin amendée par 0044 | IA, backend |
 | [0022](0022-preparation-multi-utilisateur.md) | Préparer le multi-utilisateur dès le modèle de données | Accepté | Données |
 | [0023](0023-option-prive.md) | Option « Privé » : jamais envoyé à l'IA | Accepté | Métier, IA |
 | [0024](0024-recherche.md) | Recherche plein texte en V1, sémantique en V1.5 | Accepté | Backend |
@@ -49,3 +49,4 @@ Chaque décision structurante du projet, avec son contexte et les alternatives �
 | [0041](0041-articles-de-veille-a-part.md) | Les articles de veille sont à part des éléments | Accepté | Données, métier |
 | [0042](0042-categories-sans-profondeur-maximale.md) | Des catégories sans profondeur maximale | Accepté | Métier |
 | [0043](0043-haiku-5-5.md) | Analyse par Claude Haiku 5.5 | Accepté | IA |
+| [0044](0044-edition-en-appels-directs.md) | L'édition est rédigée par des appels directs le matin, sous son propre plafond | Accepté | IA, backend |

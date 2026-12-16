@@ -12,16 +12,20 @@ GENERATED := api/fiches.gen.json \
 	backend/internal/httpapi/api.gen.go \
 	backend/internal/analysis/schema/classify-item.bundled.json \
 	backend/internal/analysis/prompt/prompt.gen.json \
+	backend/internal/newswriting/prompt/prompt.gen.json \
 	app/src/api/schema.gen.ts
 
 # Fiche schemas → bundled classify_item schema and OpenAPI fiche components (ADR-0031, ADR-0035);
-# system prompt → embedded copy of its fixed part and version (submit-nightly-batch, design.md D4).
+# system prompt → embedded copy of its fixed part and version (submit-nightly-batch, design.md D4);
+# prompts and tool schemas of the editions → embedded copy (news-writing, design.md D12).
 SCHEMABUNDLE := cd backend && go run ./cmd/schemabundle -schemas ../docs/prompt/schemas \
 	-examples ../docs/prompt/schemas/examples \
 	-out internal/analysis/schema/classify-item.bundled.json \
 	-openapi-out ../api/fiches.gen.json \
 	-prompt ../docs/prompt/system-prompt.md \
-	-prompt-out internal/analysis/prompt/prompt.gen.json
+	-prompt-out internal/analysis/prompt/prompt.gen.json \
+	-edition ../docs/prompt/edition \
+	-edition-out internal/newswriting/prompt/prompt.gen.json
 
 # infra/.env is optional for the local targets: without it, variables come from the shell.
 LOCAL_ENV_FILE := infra/.env
@@ -138,6 +142,18 @@ eval-prompt: ## Play the prompt eval set, PAID; free estimate with DRY_RUN=1 (CA
 		$${RUNS:+-runs "$$RUNS"} $${MAX_USD:+-max-usd "$$MAX_USD"} $${PRICES:+-prices "$$PRICES"} \
 		$(if $(filter 0,$(THINKING)),-thinking=false) $(if $(filter-out 0,$(DRY_RUN)),-dry-run)); \
 	$(LOAD_LOCAL_ENV); backend/bin/evalprompt "$${args[@]}"
+
+# The trial of the morning editions calls the AI service too (news-writing, design D14): 0.50 $ at
+# most over all its runs, a constant of the command that no variable raises. ARTICLES is a database of
+# Hippo, only read, and OUT the folder of the report, both outside any repository; COMPARE="tool
+# low strict" also plays the first morning in those ways. Its variables are read as those of eval-prompt;
+# a dry run does not even load the local environment.
+.PHONY: try-edition
+try-edition: ## Play saved mornings through the edition, PAID (0.50 $ over all runs); free estimate with DRY_RUN=1 (ARTICLES, MORNINGS, OUT, COMPARE)
+	@cd backend && go build -o bin/tryedition ./cmd/tryedition
+	@args=(-articles "$$ARTICLES" -mornings "$$MORNINGS" -out "$$OUT" $${COMPARE:+-compare "$$COMPARE"} \
+		$(if $(filter-out 0,$(DRY_RUN)),-dry-run)); \
+	$(if $(filter-out 0,$(DRY_RUN)),,$(LOAD_LOCAL_ENV);) backend/bin/tryedition "$${args[@]}"
 
 .PHONY: image
 image: ## Build the backend Docker image (hippo:local)

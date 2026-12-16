@@ -156,6 +156,22 @@ func TestCopy(t *testing.T) {
 		}
 	})
 
+	t.Run("An edition made without the AI holds no written text", func(t *testing.T) {
+		e := newEnv(t, fiveAM, marais, dune, octet) // no Writer
+		for _, s := range e.sources {
+			e.announce(s, fiveAM, e.entry(eventTitle(1), four))
+		}
+		made := e.today()
+		if len(made.Stories) != 2 {
+			t.Fatalf("edition %+v, want an event in each section", made)
+		}
+		for _, s := range made.Stories {
+			if s.Title != "" || s.Importance != "" || s.Topic != "" || len(s.Sentences) != 0 {
+				t.Errorf("event %+v, want its articles alone", s)
+			}
+		}
+	})
+
 	t.Run("A day with nothing to tell gives an empty edition", func(t *testing.T) {
 		e := newEnv(t, fiveAM, marais, dune)
 		e.announce(marais, fiveAM, e.entry(eventTitle(1), four))
@@ -282,7 +298,7 @@ func TestLogs(t *testing.T) {
 		}
 		wantLine(t, lines[0], map[string]any{
 			"level": "INFO", "date": "2026-12-16", "unread": false,
-			"considered": 5.0, "general": 1.0, "tech": 3.0, "articles": 5.0, "duration": 0.0,
+			"considered": 5.0, "general": 1.0, "tech": 3.0, "articles": 5.0, "told": 0.0, "cut": 0.0, "duration": 0.0,
 		})
 		for _, leak := range []string{"brume", "example", "http", "Marais", "Dune", "Octet", "marais", "octet"} {
 			if strings.Contains(e.logs.String(), leak) {

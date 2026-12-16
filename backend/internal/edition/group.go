@@ -36,26 +36,27 @@ type group struct {
 	titles   []title // of articles
 }
 
-// compose groups the articles of an edition and keeps the groups that enter it, the general news
-// then the tech watch, each section in its order. A group without any new article stays out: it
-// was there for the previous edition, and did not enter. The order of candidates does not matter.
-// The error is the one of ctx when it is done.
+// compose makes the events of an edition without the AI, the general news then the tech watch, each
+// section in its order. The order of candidates does not matter. The error is the one of ctx when
+// it is done.
 func compose(ctx context.Context, candidates []store.EditionCandidate) ([]store.EditionStory, error) {
-	articles := distinctPages(candidates)
-	var stories []store.EditionStory
-	for _, section := range []string{store.SectionGeneral, store.SectionTech} {
-		groups, err := groupSection(ctx, articles, section)
-		if err != nil {
-			return nil, err
-		}
-		groups = slices.DeleteFunc(groups, func(g *group) bool {
-			return !g.hasNews() || section == store.SectionGeneral && g.media() < minMedia
-		})
-		for _, g := range groups[:min(len(groups), maxStories)] {
-			stories = append(stories, g.story(section))
-		}
+	general, tech, err := groupBoth(ctx, candidates)
+	if err != nil {
+		return nil, err
 	}
-	return stories, nil
+	return storiesOf(withoutAI(general, store.SectionGeneral), withoutAI(tech, store.SectionTech)), nil
+}
+
+// groupBoth groups the articles of each section, an article that two sources announce counting once.
+func groupBoth(ctx context.Context, candidates []store.EditionCandidate) (general, tech []*group, err error) {
+	articles := distinctPages(candidates)
+	if general, err = groupSection(ctx, articles, store.SectionGeneral); err != nil {
+		return nil, nil, err
+	}
+	if tech, err = groupSection(ctx, articles, store.SectionTech); err != nil {
+		return nil, nil, err
+	}
+	return general, tech, nil
 }
 
 // groupSection groups those of articles, sorted by byPage, that belong to section: a group never
@@ -75,15 +76,17 @@ func groupSection(ctx context.Context, articles []store.EditionCandidate, sectio
 }
 
 // distinctPages returns the articles sorted by byPage, the first one alone of those that announce
-// the same page: an aggregator and the site it points to are one article.
-func distinctPages(candidates []store.EditionCandidate) []store.EditionCandidate {
-	sorted := slices.SortedFunc(slices.Values(candidates), byPage)
-	seen := map[string]bool{}
-	return slices.DeleteFunc(sorted, func(a store.EditionCandidate) bool {
-		again := seen[a.NormalizedURL]
-		seen[a.NormalizedURL] = true
-		return again
-	})
+// the same page: an aggregator and the site it points to are one article. The store marks a page
+// as link-only whichever source gives it (RG-112).
+func distinctPages(candidates []store.EditionCandidate) (pages []store.EditionCandidate) {
+	given := map[string]bool{}
+	for _, a := range slices.SortedFunc(slices.Values(candidates), byPage) {
+		if !given[a.NormalizedURL] {
+			given[a.NormalizedURL] = true
+			pages = append(pages, a)
+		}
+	}
+	return pages
 }
 
 // byPage orders the articles by section, then by publication, always the same way. The general

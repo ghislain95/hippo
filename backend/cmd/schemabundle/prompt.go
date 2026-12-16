@@ -10,15 +10,15 @@ import (
 	"strings"
 )
 
-// fixedPartHeading is the heading of the section of docs/prompt/system-prompt.md whose single
-// ```text fence is the fixed part of the system prompt.
+// fixedPartHeading is the heading of the section of a prompt file whose single ```text fence is the
+// fixed part of the prompt.
 const fixedPartHeading = "## Partie fixe"
 
-// promptVersionPattern finds the prompt version in the header of system-prompt.md, written
+// promptVersionPattern finds the prompt version in the header of a prompt file, written
 // `prompt_version = N`.
 var promptVersionPattern = regexp.MustCompile("`prompt_version = ([0-9]+)`")
 
-// promptCopy is the generated copy of the fixed part of the prompt: go:embed cannot reach
+// promptCopy is the generated copy of the fixed part of a prompt: go:embed cannot reach
 // docs/, so the backend embeds this file (design.md D4). Its keys keep this order.
 type promptCopy struct {
 	PromptVersion int    `json:"prompt_version"`
@@ -26,31 +26,49 @@ type promptCopy struct {
 }
 
 // PromptCopy returns the generated copy of the system prompt source (the content of
-// system-prompt.md): its prompt version, read from the `prompt_version = N` of its header (the
-// text before the first section), and its fixed part, the text of the only fence of its
-// « Partie fixe » section, which must be a ```text fence, byte for byte without the fence lines.
+// system-prompt.md).
 func PromptCopy(source []byte) ([]byte, error) {
+	prompt, err := readPrompt(source)
+	if err != nil {
+		return nil, fmt.Errorf("system prompt: %w", err)
+	}
+	raw, err := encodeGenerated(prompt)
+	if err != nil {
+		return nil, fmt.Errorf("system prompt: encode the copy: %w", err)
+	}
+	return raw, nil
+}
+
+// readPrompt reads the content of a prompt file: its prompt version, the `prompt_version = N` of
+// its header (the text before the first section), and its fixed part, the text of the only fence
+// of its « Partie fixe » section, which must be a ```text fence, byte for byte without the fence
+// lines.
+func readPrompt(source []byte) (promptCopy, error) {
 	text := string(source)
 	header, _, _ := strings.Cut(text, "\n## ")
 	versions := promptVersionPattern.FindAllStringSubmatch(header, -1)
 	if len(versions) != 1 {
-		return nil, fmt.Errorf("system prompt: %d `prompt_version = N` in its header, want exactly one", len(versions))
+		return promptCopy{}, fmt.Errorf("%d `prompt_version = N` in its header, want exactly one", len(versions))
 	}
 	version, err := strconv.Atoi(versions[0][1])
 	if err != nil || version < 1 {
-		return nil, fmt.Errorf("system prompt: prompt_version %q is not a positive integer", versions[0][1])
+		return promptCopy{}, fmt.Errorf("prompt_version %q is not a positive integer", versions[0][1])
 	}
 	fixed, err := fixedPart(text)
 	if err != nil {
-		return nil, fmt.Errorf("system prompt: %w", err)
+		return promptCopy{}, err
 	}
+	return promptCopy{PromptVersion: version, Fixed: fixed}, nil
+}
 
+// encodeGenerated encodes a generated file: indented, the tags of a prompt (<element>) readable.
+func encodeGenerated(value any) ([]byte, error) {
 	var buf bytes.Buffer
 	enc := json.NewEncoder(&buf)
-	enc.SetEscapeHTML(false) // keeps <element> and <contenu> readable in the generated file
+	enc.SetEscapeHTML(false)
 	enc.SetIndent("", "  ")
-	if err := enc.Encode(promptCopy{PromptVersion: version, Fixed: fixed}); err != nil {
-		return nil, fmt.Errorf("system prompt: encode the copy: %w", err)
+	if err := enc.Encode(value); err != nil {
+		return nil, err
 	}
 	return buf.Bytes(), nil
 }

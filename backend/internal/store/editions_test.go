@@ -32,6 +32,22 @@ func editionOf(date string, at time.Time) store.Edition {
 	}}
 }
 
+// writtenOf is editionOf with what the AI wrote: the event of the general news and the first one of
+// the tech watch have a text, the second one its topic alone.
+func writtenOf(date string, at time.Time) store.Edition {
+	edition := editionOf(date, at)
+	general, tech := &edition.Stories[0], &edition.Stories[1]
+	general.Title, general.Importance = "Valdorme vide son barrage", store.ImportanceMajor
+	general.Sentences = []store.EditionSentence{
+		{Text: "Le barrage de Valdorme est vide.", Sources: []int{1, 2}},
+		{Text: "Les travaux durent 3 mois.", Sources: []int{2}},
+	}
+	tech.Topic = "java"
+	tech.Sentences = []store.EditionSentence{{Text: "Le compilateur ne s'arrête plus.", Sources: []int{1}}}
+	edition.Stories[2].Topic = "infra"
+	return edition
+}
+
 // wantEditions checks the editions of userID, whole.
 func wantEditions(t *testing.T, path, userID string, want ...store.Edition) {
 	t.Helper()
@@ -155,11 +171,11 @@ func TestEditionCandidates(t *testing.T) {
 			t.Fatalf("EditionCandidates = %+v, %v; want two articles in the order of their ids", got, err)
 		}
 		for i, want := range []store.EditionCandidate{
-			{Section: "tech", New: true, EditionArticle: store.EditionArticle{
+			{Section: "tech", New: true, Summary: "Un résumé.", EditionArticle: store.EditionArticle{
 				NormalizedURL: "https://example.com/a",
 				Source:        "Octet", Media: "Octet", Title: "Titre a", URL: "https://example.com/a", PublishedAt: at,
 			}},
-			{Section: "general", New: true, EditionArticle: store.EditionArticle{
+			{Section: "general", New: true, LinkOnly: true, EditionArticle: store.EditionArticle{
 				NormalizedURL: "https://example.com/c",
 				Source:        "Le Phare", Media: "Groupe des marais", Title: "Titre c", URL: "https://example.com/c", PublishedAt: at.Add(-time.Minute),
 			}},
@@ -205,6 +221,39 @@ func TestEditionCandidates(t *testing.T) {
 	})
 }
 
+// TestEditionCandidatesLinkOnly checks that a page a link-only source announced is kept from the AI
+// wherever it comes from, whenever that was (RG-112).
+func TestEditionCandidatesLinkOnly(t *testing.T) {
+	st, path, userID, otherID := newsStore(t)
+	for _, id := range []string{userID, otherID} {
+		syncFeeds(t, st, id, store.FeedSync{Added: 2}, octet, phare)
+	}
+	long := editionTime.Add(-20 * 24 * time.Hour) // far before the window
+	at := editionTime.Add(-time.Hour)
+	collect := func(id, key, name, summary string, when time.Time) {
+		t.Helper()
+		e := article(name, summary)
+		e.PublishedAt = when
+		save(t, st, path, id, key, store.FeedReading{At: when, Entries: []store.FeedEntry{e}}, store.SavedReading{Added: 1})
+	}
+	collect(userID, "le-phare", "gardee", "", long)
+	collect(otherID, "le-phare", "libre", "", long)
+	collect(userID, "octet", "gardee", "Un résumé.", at)
+	collect(userID, "octet", "libre", "Un autre.", at)
+	got, err := st.EditionCandidates(t.Context(), userID, store.EditionWindow{Oldest: editionTime.Add(-48 * time.Hour), Now: editionTime})
+	if err != nil || len(got) != 2 {
+		t.Fatalf("EditionCandidates = %+v, %v; want the two articles of Octet", got, err)
+	}
+	for i, want := range []struct {
+		title, summary string
+		linkOnly       bool
+	}{{"Titre gardee", "", true}, {"Titre libre", "Un autre.", false}} {
+		if c := got[i]; c.Title != want.title || c.Summary != want.summary || c.LinkOnly != want.linkOnly {
+			t.Errorf("article %+v, want %+v", c, want)
+		}
+	}
+}
+
 func TestEditionCandidatesGiven(t *testing.T) {
 	t.Run("a page an edition of the user gave is left out, whatever its source and the date of that edition", func(t *testing.T) {
 		st, path, userID, otherID := newsStore(t)
@@ -243,6 +292,26 @@ func TestSaveEdition(t *testing.T) {
 		wantEditions(t, path, otherID, others)
 	})
 
+	t.Run("keeps what the AI wrote, each sentence with its articles", func(t *testing.T) {
+		st, path, userID, otherID := newsStore(t)
+		written, plain := writtenOf("2026-12-16", editionTime), editionOf("2026-12-16", editionTime)
+		storetest.AddEdition(t, st, userID, written)
+		storetest.AddEdition(t, st, otherID, plain)
+		wantEditions(t, path, userID, written)
+		wantEditions(t, path, otherID, plain)
+	})
+
+	t.Run("a source of another event is refused, and nothing is saved", func(t *testing.T) {
+		st, path, userID, _ := newsStore(t)
+		edition := writtenOf("2026-12-16", editionTime)
+		edition.Stories[1].Sentences[0].Sources = []int{2} // the event has one article
+		err := st.SaveEdition(t.Context(), userID, edition)
+		if err == nil || !strings.Contains(err.Error(), "FOREIGN KEY") || strings.Contains(err.Error(), "compilateur") {
+			t.Errorf("SaveEdition = %v, want the refusal of the key, without any content", err)
+		}
+		wantEditions(t, path, userID)
+	})
+
 	t.Run("an edition is saved whole or not at all", func(t *testing.T) {
 		st, path, userID, _ := newsStore(t)
 		edition := editionOf("2026-12-16", editionTime)
@@ -267,9 +336,9 @@ func TestPurgeEditions(t *testing.T) {
 	t.Run("deletes the editions made before the cutoff, of every user, with all they hold", func(t *testing.T) {
 		st, path, userID, otherID := newsStore(t)
 		cutoff := editionTime
-		kept := editionOf("2026-12-16", cutoff)
+		kept := writtenOf("2026-12-16", cutoff)
 		for _, id := range []string{userID, otherID} {
-			storetest.AddEdition(t, st, id, editionOf("2026-12-15", cutoff.Add(-time.Millisecond)))
+			storetest.AddEdition(t, st, id, writtenOf("2026-12-15", cutoff.Add(-time.Millisecond)))
 			storetest.AddEdition(t, st, id, kept)
 		}
 		for _, want := range []int{2, 0} {
@@ -279,12 +348,59 @@ func TestPurgeEditions(t *testing.T) {
 		}
 		wantEditions(t, path, userID, kept)
 		wantEditions(t, path, otherID, kept)
-		// The cascade of the driver of go.mod (design D6): no group nor article is left behind.
+		// The cascade of the driver of go.mod (design D6, news-writing design D11): no group,
+		// article, sentence nor source is left behind.
 		db := rawDB(t, path)
-		for table, want := range map[string]int{"edition_stories": 6, "edition_articles": 8} {
+		for table, want := range map[string]int{
+			"edition_stories": 6, "edition_articles": 8, "edition_sentences": 6, "edition_sentence_sources": 8,
+		} {
 			if got := len(tableRows(t, db, table)); got != want {
 				t.Errorf("%d rows in %s, want the %d of the two editions kept", got, table, want)
 			}
+		}
+	})
+}
+
+func TestToldStories(t *testing.T) {
+	told := func(t *testing.T, st *store.Store, userID, from, to string) []store.ToldStory {
+		t.Helper()
+		got, err := st.ToldStories(t.Context(), userID, from, to)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return got
+	}
+
+	t.Run("gives the events with a text of the editions of these dates, in order, whenever they were made", func(t *testing.T) {
+		st, _, userID, _ := newsStore(t)
+		since := editionTime.Add(-48 * time.Hour)
+		older, today := writtenOf("2026-12-13", since), writtenOf("2026-12-16", since)
+		older.Stories[0].Title, today.Stories[0].Title = "Trop ancien", "Trop récent"
+		first, last := writtenOf("2026-12-14", since.Add(-time.Hour)), writtenOf("2026-12-15", since.Add(24*time.Hour))
+		first.Stories = first.Stories[:1]
+		first.Stories[0].Title = "Le barrage fuit"
+		for _, edition := range []store.Edition{today, last, older, first, editionOf("2026-12-12", since.Add(time.Hour))} {
+			storetest.AddEdition(t, st, userID, edition)
+		}
+		sentences := []string{"Le barrage de Valdorme est vide.", "Les travaux durent 3 mois."}
+		want := []store.ToldStory{
+			{Title: "Le barrage fuit", Sentences: sentences},
+			{Title: "Valdorme vide son barrage", Sentences: sentences},
+			{Sentences: []string{"Le compilateur ne s'arrête plus."}}, // its title was removed
+		}
+		if got := told(t, st, userID, "2026-12-14", "2026-12-16"); !reflect.DeepEqual(got, want) {
+			t.Errorf("told %+v, want %+v", got, want)
+		}
+	})
+
+	t.Run("gives nothing of another user", func(t *testing.T) {
+		st, _, userID, otherID := newsStore(t)
+		storetest.AddEdition(t, st, otherID, writtenOf("2026-12-16", editionTime))
+		if got := told(t, st, userID, "2026-12-16", "2026-12-17"); len(got) != 0 {
+			t.Errorf("told %+v, want nothing", got)
+		}
+		if got := told(t, st, otherID, "2026-12-16", "2026-12-17"); len(got) != 2 {
+			t.Errorf("told %+v, want the two events of the other user", got)
 		}
 	})
 }

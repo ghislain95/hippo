@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "sort_general",
+  "description": "Trie les articles des Actualités : réunit ceux du même événement, juge son importance, met de côté ce qui est déjà raconté. À appeler une seule fois.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["events", "set_aside"],
+  "properties": {
+    "events": {
+      "type": "array",
+      "description": "Les événements que plusieurs médias racontent, et ceux d'un seul média qui sont important ou major. Liste vide s'il n'y en a pas.",
+      "items": {
+        "type": "object",
+        "description": "Un fait précis et les articles qui le racontent.",
+        "additionalProperties": false,
+        "required": ["articles", "importance"],
+        "properties": {
+          "articles": {
+            "type": "array",
+            "minItems": 1,
+            "description": "Les articles qui racontent cet événement. Un article va dans un seul événement.",
+            "items": { "type": "integer", "minimum": 1, "description": "L'id d'un article reçu." }
+          },
+          "importance": {
+            "enum": ["info", "notable", "important", "major"],
+            "description": "Ce que l'événement change pour les gens, en France et dans le monde. Entre deux niveaux, le plus bas."
+          }
+        }
+      }
+    },
+    "set_aside": {
+      "type": "array",
+      "description": "Les articles déjà racontés et ceux qui ne donnent qu'une prévision de cours. Liste vide s'il n'y en a pas.",
+      "items": {
+        "type": "object",
+        "description": "Un article mis de côté et sa raison.",
+        "additionalProperties": false,
+        "required": ["article", "reason"],
+        "properties": {
+          "article": { "type": "integer", "minimum": 1, "description": "L'id d'un article reçu." },
+          "reason": {
+            "enum": ["already_told", "price_forecast"],
+            "description": "already_told : aucun fait nouveau par rapport à told. price_forecast : rien d'autre qu'une prévision de cours."
+          }
+        }
+      }
+    }
+  }
+}
