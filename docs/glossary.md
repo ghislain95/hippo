@@ -173,7 +173,7 @@ Les règles métier qui utilisent ces termes sont dans [`metier.md`](metier.md).
 | **NAS** | — | Le serveur domestique (Ugreen DXP4800 Plus) qui héberge le backend et les données. |
 | **Nom d'une sauvegarde** | format `YYYY-MM-DDTHHMMSS±hhmm` | L'heure de Paris à laquelle la sauvegarde a commencé, avec son décalage (`2026-11-13T030000+0100`). La conservation ne supprime jamais que des dossiers portant un tel nom. |
 | **Restauration** | — | La procédure manuelle de [`runbook-nas.md`](runbook-nas.md) qui remet une sauvegarde à la place du dossier de données. Hippo n'a pas de commande de restauration ([ADR-0039](adr/0039-sauvegardes-sur-le-nas.md)). |
-| **Sauvegarde** | `backup`, paquet `internal/backup` | Un dossier daté du dossier des sauvegardes : une copie de la base, des images et un manifeste, faite chaque nuit ou par `hippo backup` ([RG-98](metier.md#données-et-multi-utilisateur), [ADR-0039](adr/0039-sauvegardes-sur-le-nas.md)). À ne pas confondre avec « sauvegardé », employé par le digest *(V2)* pour un article que l'utilisateur garde (`digest_trace`) : une sauvegarde n'est jamais un geste de l'utilisateur. |
+| **Sauvegarde** | `backup`, paquet `internal/backup` | Un dossier daté du dossier des sauvegardes : une copie de la base, des images et un manifeste, faite chaque nuit ou par `hippo backup` ([RG-98](metier.md#données-et-multi-utilisateur), [ADR-0039](adr/0039-sauvegardes-sur-le-nas.md)). À ne pas confondre avec « sauvegardé », employé parfois pour un article de veille que l'utilisateur garde : une sauvegarde n'est jamais un geste de l'utilisateur. |
 | **Tailscale** | — | Réseau privé qui relie l'iPhone et le NAS sans ouvrir de port sur la box. |
 | **Token d'API** | `API_TOKEN` | Secret partagé entre l'appli et le backend, envoyé dans `Authorization: Bearer`. |
 | **Version de migration** | `migration_version` | La dernière migration goose appliquée à une base, notée dans le manifeste d'une sauvegarde. À ne pas confondre avec la *version de schéma* (`schema_version`), qui est celle du schéma JSON d'une fiche (RG-64). |
@@ -182,20 +182,20 @@ Les règles métier qui utilisent ces termes sont dans [`metier.md`](metier.md).
 
 | Terme | Code | Définition |
 | --- | --- | --- |
-| **Veille** | `news` (paquet `internal/news`, `NEWS_ENABLED`) | L'actualité générale et la veille tech ensemble : des sources lues dans la journée, leurs articles gardés 30 jours (RG-110 à RG-113). |
-| **Source de veille** | `feed`, table `feeds` | Un flux RSS ou Atom suivi automatiquement pour un utilisateur : un média, un blog officiel, Hacker News filtré (RG-110). À ne pas confondre avec la **source de capture**. |
+| **Veille** | `news` (paquet `internal/news`, `NEWS_ENABLED`) | L'actualité générale et la veille tech ensemble : des sources lues dans la journée, leurs articles gardés 30 jours, et une édition chaque matin (RG-110 à RG-116). |
+| **Source de veille** | `feed`, table `feeds` | Un flux RSS ou Atom suivi automatiquement pour un utilisateur : celui d'un journal, d'un blog officiel, de Hacker News filtré (RG-110). À ne pas confondre avec la **source de capture**. |
+| **Média** | `media` | L'éditeur d'une ou plusieurs sources de veille : BBC World et BBC Business sont deux sources d'un seul média. C'est ce que compte RG-115. |
 | **Liste de départ** | `news.StartingSources` | Les sources de veille données à chaque utilisateur, toutes actives. Elle est dans le code. |
 | **Section** | `section` : `general`, `tech` | La partie de la veille à laquelle une source appartient : Actualités (`general`) ou Veille tech (`tech`). |
 | **Source en lien seul** | `link_only` | Source de veille dont on ne garde que le titre, le lien et les dates des articles ; la veille n'en envoie rien à l'IA (RG-112). |
 | **Article de veille** | table `feed_entries`, `store.FeedEntry` | Ce qu'une source a annoncé : titre, lien, dates, et un résumé sauf en lien seul. Ce n'est pas un élément (RG-113, [ADR-0041](adr/0041-articles-de-veille-a-part.md)). |
 | **Relevé** | `Collector.Collect` | Un passage sur les sources de veille à lire, une par une, sans IA (RG-111, [spec](spec-v1.md#relevé-des-sources-de-veille)). Le code évite « reading » pour un passage : le mot y nomme déjà la lecture d'un élément (`read_progress`). |
+| **Édition** | `edition`, table `editions`, paquet `internal/edition` | La sélection du matin, une par jour : les Actualités, puis la Veille tech (RG-114 à RG-116, [spec](spec-v1.md#édition-du-matin)). À ne pas confondre avec `editing`, la modification d'un élément par l'utilisateur. |
+| **Groupe** | `story`, table `edition_stories` | Les articles d'une même section qui annoncent le même événement, un au moins. |
 | **Sujet suivi** *(V2)* | `topic` | Un centre d'intérêt déclaré en langage naturel (« Java et JVM », « DevOps, niveau débutant »), auquel sont rattachées des sources. |
-| **Digest** *(V2)* | `digest` | La sélection du matin : un article à la une puis les autres par pertinence. Aucun quota : un article n'y entre que s'il dépasse le seuil de pertinence. |
-| **L'essentiel du jour** *(V2)* | `daily_brief` | Le bloc d'actualité générale du digest : 5 à 10 points factuels, chacun lié à ses sources. |
 | **Pertinence** *(V2)* | `relevance` | À quel point un contenu compte pour l'utilisateur, d'après ses sujets et ses habitudes. |
 | **Importance** *(V2)* | `importance` : `info`, `notable`, `important`, `major` | À quel point une actualité compte pour tout le monde. « Majeur » reste rare. Ne s'applique qu'aux actualités. |
-| **Groupe** *(V2)* | `story` | Plusieurs articles qui parlent du même événement, réunis en une seule fiche qui cite toutes les sources. |
-| **Trace de lecture** *(V2)* | `digest_trace` | Ce qu'on garde d'un article du digest non sauvegardé, une fois son contenu supprimé (30 jours) : le lien, le sujet, ouvert ou ignoré. |
+| **Trace de lecture** *(V2)* | `edition_trace` | Ce qui reste d'un article montré dans une édition et non gardé, après sa suppression (30 jours) : le lien, le sujet, ouvert ou ignoré. À régler avec le change `news-today`. |
 
 ## Mots à éviter
 
@@ -206,4 +206,5 @@ Les règles métier qui utilisent ces termes sont dans [`metier.md`](metier.md).
 | favori | **épingle** | Une seule notion pour « à ne pas oublier ». |
 | dossier | **catégorie** | Évite de penser à un système de fichiers. |
 | catégorie (pour parler du format) | **type de contenu** | La catégorie dit *de quoi* ça parle, le type dit *quelle forme* ça a. |
+| digest, l'essentiel du jour | **édition** | Un seul mot pour la sélection du matin (depuis le 16 décembre 2026, change `news-edition`). |
 | traiter, process | **extraire** ou **analyser** | Les deux étapes sont distinctes : l'extraction est locale et gratuite, l'analyse passe par l'IA et coûte. |

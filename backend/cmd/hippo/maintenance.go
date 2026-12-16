@@ -10,9 +10,10 @@ import (
 )
 
 // The maintenance of the data at start-up and before the nightly backup (edit-and-delete
-// design D8, D9; news-collect design D10). All run across every user, as the migrations do: they
-// read no content and answer no client, the documented exception to RG-90. Their logs hold
-// counts only, never a file name nor the content of an item or of an article.
+// design D8, D9; news-collect design D10; news-edition design D8). All run across every user, as
+// the migrations do: they read no content and answer no client, the documented exception to
+// RG-90. Their logs hold counts only, never a file name nor the content of an item, of an article
+// or of an edition.
 
 // purgeTombstones removes the tombstones deleted more than 30 days before now (RG-79). A failure
 // is logged at error level and stops nothing: neither the start-up nor the backup that follows.
@@ -40,6 +41,19 @@ func purgeNewsArticles(ctx context.Context, st *store.Store, now time.Time, logg
 		return
 	}
 	logger.InfoContext(ctx, "purge news articles", slog.Int("count", count))
+}
+
+// purgeNewsEditions deletes the morning editions made more than 30 days before now (RG-114),
+// with all they hold, whether the reading of the sources is on or not. A failure is logged at
+// error level and stops nothing, as for the tombstones.
+func purgeNewsEditions(ctx context.Context, st *store.Store, now time.Time, logger *slog.Logger) {
+	count, err := st.PurgeEditions(ctx, now.Add(-store.EditionRetention))
+	if err != nil {
+		// The store's errors name tables and statements, never a value of a row.
+		logger.ErrorContext(ctx, "purge news editions", slog.String("error", err.Error()))
+		return
+	}
+	logger.InfoContext(ctx, "purge news editions", slog.Int("count", count))
 }
 
 // removeOrphanImages removes the image files no asset references: a crash between the rename of

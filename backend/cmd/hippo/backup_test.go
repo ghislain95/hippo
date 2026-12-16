@@ -460,10 +460,13 @@ func TestNightlyPurge(t *testing.T) {
 		}
 	})
 
-	t.Run("An old article is deleted before the nightly backup", func(t *testing.T) {
+	// nightOf runs the nightly backup of a database prepared by prepare, which returns its user,
+	// and returns the paths of that database and of its copy in the backup.
+	nightOf := func(t *testing.T, prepare func(t *testing.T, path string, now time.Time) string) (e *nightlyEnv, userID string, paths map[string]string) {
+		t.Helper()
 		now := time.Date(2026, 11, 13, 0, 0, 0, 0, time.UTC)
-		e := newNightlyEnv(t, now)
-		userID := articlesAgo(t, e.opts.Database, now)
+		e = newNightlyEnv(t, now)
+		userID = prepare(t, e.opts.Database, now)
 		st := storetest.OpenAt(t, e.opts.Database, time.Now)
 		cfg := config.Config{DataDir: filepath.Dir(e.opts.Database), BackupDir: e.backupDir, BackupSchedule: e.opts.Schedule}
 		e.opts = nightlyBackupOptions(cfg, st, e.opts.Location, e.clock, e.opts.Logger)
@@ -474,13 +477,29 @@ func TestNightlyPurge(t *testing.T) {
 		if len(names) != 1 || !complete(t, e.backupDir, names[0]) {
 			t.Fatalf("backups %v, want one complete", names)
 		}
-		for what, path := range map[string]string{"database": e.opts.Database, "backup": filepath.Join(e.backupDir, names[0], "hippo.db")} {
+		return e, userID, map[string]string{"database": e.opts.Database, "backup": filepath.Join(e.backupDir, names[0], "hippo.db")}
+	}
+
+	t.Run("An old article is deleted before the nightly backup", func(t *testing.T) {
+		e, userID, paths := nightOf(t, articlesAgo)
+		for what, path := range paths {
 			if articles := storetest.FeedEntries(t, path, userID); len(articles) != 1 || articles[0].Title != "29 jours" {
 				t.Errorf("articles of the %s: %+v, want the one collected 29 days ago", what, articles)
 			}
 		}
 		if entry := logEntry(t, e.logs.String(), "purge news articles"); entry["count"] != 1.0 || entry["level"] != "INFO" {
 			t.Errorf("purge log line %v, want one article counted at info", entry)
+		}
+	})
+
+	t.Run("An old edition is deleted before the nightly backup", func(t *testing.T) {
+		e, userID, paths := nightOf(t, editionsAgo)
+		for what, path := range paths {
+			t.Log(what)
+			wantYoungEdition(t, path, userID)
+		}
+		if entry := logEntry(t, e.logs.String(), "purge news editions"); entry["count"] != 1.0 || entry["level"] != "INFO" {
+			t.Errorf("purge log line %v, want one edition counted at info", entry)
 		}
 	})
 

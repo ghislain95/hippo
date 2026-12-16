@@ -18,6 +18,7 @@ import (
 	_ "time/tzdata" // the Paris zone without the machine's time zone database
 
 	"github.com/ghislain95/hippo/backend/internal/capture"
+	"github.com/ghislain95/hippo/backend/internal/edition"
 	"github.com/ghislain95/hippo/backend/internal/extraction"
 	"github.com/ghislain95/hippo/backend/internal/news"
 	"github.com/ghislain95/hippo/backend/internal/schedule/scheduletest"
@@ -49,9 +50,9 @@ func inParis(t *testing.T, value string) time.Time {
 
 // The sources of the tests, fictional.
 var (
-	marais = store.FeedSource{Key: "le-marais", Name: "Le Marais", Section: "general", URL: "http://le-marais.example.com/feed"}
-	octet  = store.FeedSource{Key: "octet", Name: "Octet", Section: "tech", URL: "http://octet.example.com/feed"}
-	phare  = store.FeedSource{Key: "le-phare", Name: "Le Phare", Section: "general", URL: "http://le-phare.example.com/feed", LinkOnly: true}
+	marais = store.FeedSource{Key: "le-marais", Name: "Le Marais", Media: "Le Marais", Section: "general", URL: "http://le-marais.example.com/feed"}
+	octet  = store.FeedSource{Key: "octet", Name: "Octet", Media: "Octet", Section: "tech", URL: "http://octet.example.com/feed"}
+	phare  = store.FeedSource{Key: "le-phare", Name: "Le Phare", Media: "Le Phare", Section: "general", URL: "http://le-phare.example.com/feed", LinkOnly: true}
 )
 
 // sites are the sites of the sources: every host of example.com resolves to one httptest
@@ -220,15 +221,17 @@ func (h *harness) user(name string) string {
 	return id
 }
 
-// collector is a collector of the service.
+// collector is a collector of the service, which makes the editions too.
 func (h *harness) collector() *news.Collector {
+	logger := slog.New(slog.NewJSONHandler(h.logs, nil))
+	maker := edition.NewMaker(edition.Options{Store: h.st, Location: paris(h.t), Clock: h.clock, Logger: logger})
 	return news.NewCollector(news.Options{
 		Store: h.st,
 		Reader: extraction.NewFeedReader(extraction.FeedReaderOptions{
 			Policy: h.sites.policy, Resolver: h.sites, Version: "test", Timeout: h.timeout,
 		}),
-		Sources: h.sources, Location: paris(h.t), Clock: h.clock,
-		Logger: slog.New(slog.NewJSONHandler(h.logs, nil)),
+		Sources: h.sources, Location: paris(h.t), Clock: h.clock, Logger: logger,
+		AfterRound: maker.Make,
 	})
 }
 

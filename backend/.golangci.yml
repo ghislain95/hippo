@@ -23,11 +23,13 @@ linters:
   settings:
     misspell:
       # French words of the domain (docs/metier.md section 6, the starting categories) and of
-      # the scenarios (read-api, « A private item is found »), not English misspellings.
+      # the scenarios (read-api, « A private item is found »), and the unaccented French words of
+      # internal/edition/words.go (decembre), not English misspellings.
       ignore-rules:
         - conteneurs
         - confidentiel
         - plantes
+        - decembre
     depguard:
       # Architecture rules (docs/dev/conventions-backend.md, "Dépendances entre couches").
       rules:
@@ -154,6 +156,25 @@ linters:
               desc: the watch has no path to the AI (RG-112), nor do the analysis subpackages
             - pkg: github.com/anthropics/anthropic-sdk-go
               desc: the watch has no path to the AI (RG-112, ADR-0005)
+        edition-knows-no-ai:
+          # The morning edition groups the titles the watch collected, without knowing the AI, the
+          # network, HTTP nor the image files: no path from an edition to the AI exists (RG-112,
+          # RG-116, news-edition design D1). It is fed by the store, never by a reading.
+          files:
+            - "**/internal/edition/**"
+          deny:
+            - pkg: github.com/ghislain95/hippo/backend/internal/analysis
+              desc: the edition has no path to the AI (RG-116), nor do the analysis subpackages
+            - pkg: github.com/anthropics/anthropic-sdk-go
+              desc: the edition has no path to the AI (RG-116, ADR-0005)
+            - pkg: net/http
+              desc: a domain knows nothing of HTTP, and the edition contacts no site
+            - pkg: github.com/ghislain95/hippo/backend/internal/extraction
+              desc: the edition reads the articles of the store, never a feed nor a page
+            - pkg: github.com/ghislain95/hippo/backend/internal/httpapi
+              desc: the edition sits below the transport and never sees the generated API code
+            - pkg: github.com/ghislain95/hippo/backend/internal/assetfs
+              desc: the edition keeps no image file
         promptev-knows-no-sdk:
           # The eval set is given its analysis.Analyzer: its tests play the fake one, and only
           # cmd/evalprompt can reach the paid service (prompt-eval design D2).

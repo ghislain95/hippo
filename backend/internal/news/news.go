@@ -31,6 +31,10 @@ type Options struct {
 	// Logger receives counts, the keys of the starting list and classes of failure only: never
 	// a title, a summary, an address, a host nor the text of a network error (design D12).
 	Logger *slog.Logger
+	// AfterRound is called at the end of every turn of the loop once the sources are
+	// synchronised, rounds without any source to read included: the morning edition
+	// (edition.Maker.Make, news-edition design D1). The next round waits for it.
+	AfterRound func(context.Context)
 }
 
 // Collector reads the sources of every user.
@@ -41,18 +45,21 @@ type Collector struct {
 	location *time.Location
 	clock    schedule.Clock
 	logger   *slog.Logger
+
+	afterRound func(context.Context)
 }
 
 // NewCollector returns a collector configured by opts.
 func NewCollector(opts Options) *Collector {
 	return &Collector{
 		store: opts.Store, reader: opts.Reader, sources: opts.Sources,
-		location: opts.Location, clock: opts.Clock, logger: opts.Logger,
+		location: opts.Location, clock: opts.Clock, logger: opts.Logger, afterRound: opts.AfterRound,
 	}
 }
 
 // Run gives each user the starting sources, then reads the sources at each reading time, until
-// ctx is done. A reading under way when ctx is done is abandoned and leaves no trace. Run
+// ctx is done. AfterRound is called in the same goroutine, never beside a reading. A reading
+// under way when ctx is done is abandoned and leaves no trace. Run
 // returns once nothing is being written any more, so that the store can be closed.
 func (c *Collector) Run(ctx context.Context) {
 	synced := false
@@ -72,6 +79,9 @@ func (c *Collector) Run(ctx context.Context) {
 		if err != nil {
 			// The store's errors name tables and statements, never a value of a row.
 			c.logger.ErrorContext(ctx, "news round failed", slog.String("error", err.Error()))
+		}
+		if synced {
+			c.afterRound(ctx)
 		}
 		// From the start of the round: a reading time reached while it ran is not skipped.
 		wait := min(nextReadingTime(start, c.location).Sub(c.clock.Now()), retryInterval)

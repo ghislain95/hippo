@@ -379,7 +379,7 @@ La coller dans `TS_AUTHKEY` du `.env`. Elle ne sert qu'au premier démarrage : l
 - **Santé** : la colonne d'état montre `healthy`. Limite connue : la sonde interroge Hippo de l'intérieur ; elle reste verte même si le nœud Tailscale est hors ligne. Le vrai test reste `/healthz` depuis l'iPhone.
 - **Redémarrer** : dans l'onglet Conteneurs, `hippo-hippo-1` seul. Les deux conteneurs ensemble : en SSH, `sudo docker compose -f "$HIPPO_DIR/docker-compose.yml" restart`. L'appli ne montre pas de projet `hippo` (constaté le 25 novembre 2026, après la première mise à jour automatique ; on ne sait pas si elle en montrait un avant) , sans doute parce que Hippo est lancé en ligne de commande et que ses conteneurs pointent vers des fichiers de `/var/lib/hippo-update` (section 11). **Jamais `hippo-tailscale-1` seul** : il porte le réseau de Hippo, qui perdrait sa connexion sans que sa sonde ne le voie.
 - **Sauvegardes** : dans le journal de `hippo-hippo-1`, la ligne `backup scheduled` au démarrage (prochaine sauvegarde de nuit), puis chaque nuit une ligne `backup` avec son `outcome` (section 9). La sortie d'une sauvegarde lancée à la main (section 7, point 5) ne va pas dans ce journal : elle s'affiche dans la session SSH.
-- **Veille** : toutes les 2 heures, une ligne `news round` (section 12).
+- **Veille** : toutes les 2 heures, une ligne `news round` ; chaque matin après 5 h, une ligne `news edition made` (section 12).
 - **Mise à jour automatique** : son journal n'est pas dans l'interface Docker ; il se lit en SSH (section 11).
 - **Gestionnaire de fichiers d'UGOS, SMB** : le dossier du projet `hippo` ne s'ouvre plus pour le compte administrateur (section 1, point 5) : c'est voulu.
 - **Ne pas modifier** le compose ni les variables depuis l'interface : la référence est le dossier `$HIPPO_DIR` et ce runbook.
@@ -631,7 +631,7 @@ Attendu : une ligne `backup` vers 3 h avec `"trigger":"nightly"` et `"outcome":"
 
 Une ligne `backup retention` (`error`) signale un effacement impossible : la sauvegarde existe quand même.
 
-Juste avant, une ligne `purge tombstones` : les suppressions de plus de 30 jours effacées pour de bon, pour que la sauvegarde ne les garde pas. Les articles de veille de plus de 30 jours sont effacés au même moment (section 12). En `"level":"ERROR"`, la purge a échoué ; la sauvegarde est faite quand même, et la purge est retentée au prochain démarrage ou la nuit suivante. `hippo backup` ne purge pas.
+Juste avant, une ligne `purge tombstones` : les suppressions de plus de 30 jours effacées pour de bon, pour que la sauvegarde ne les garde pas. Les articles de veille et les éditions de plus de 30 jours sont effacés au même moment (section 12). En `"level":"ERROR"`, la purge a échoué ; la sauvegarde est faite quand même, et la purge est retentée au prochain démarrage ou la nuit suivante. `hippo backup` ne purge pas.
 
 **Risques acceptés** par Ghislain le 12 novembre 2026 ([ADR-0039](adr/0039-sauvegardes-sur-le-nas.md)) : un vol, un incendie, une surtension ou un rançongiciel qui atteint le NAS emporte Hippo et ses sauvegardes ensemble ; une image abîmée sur le disque l'est dans toutes les sauvegardes qui la lient. Le RAID 1 couvre la panne d'un disque, pas ces risques.
 
@@ -666,6 +666,7 @@ Juste avant, une ligne `purge tombstones` : les suppressions de plus de 30 jours
 | Rien n'est analysé la nuit | `ANTHROPIC_API_KEY` vide ? budget du mois atteint (RG-81) ? NAS éteint à 2 h ? Lire la ligne `analysis pass` (son `outcome`) |
 | L'interface montre `healthy` mais rien ne répond par Tailscale | le conteneur Tailscale a été redémarré seul, ou a planté et été relancé par Docker : redémarrer les deux conteneurs en SSH (section 6) |
 | Aucune ligne `news round` depuis plus de 2 heures, ou une ligne `news source failing` | section 12 |
+| Pas de ligne `news edition made` le matin | section 12, « L'édition du matin » |
 | Pas de ligne de la nuit dans le journal de mise à jour | NAS éteint à 4 h (pas de rattrapage) ; ligne cron ou script effacés par une mise à jour d'UGOS, ou `cron` arrêté : section 11, « Après chaque mise à jour d'UGOS » ; sinon le script s'est arrêté avant d'écrire : le lancer à la main (section 11, « Mettre en marche », point 2) et lire ce qu'il affiche |
 | `failed` dans le journal de mise à jour | le tableau des `reason`, section 11 |
 | Hippo arrêté ou `unhealthy` un matin | lire le journal de mise à jour (section 11) ; après `up_failed` ou `unhealthy` : section 8, « Après une mise à jour automatique » |
@@ -912,7 +913,7 @@ sudo docker image prune
 
 Répondre `y`. Seules les images sans tag et sans conteneur s'effacent, jamais celle en marche. Un retour arrière retélécharge l'ancienne image par son tag `sha-…`.
 
-## 12. Relevé des sources de veille
+## 12. Veille : relevé des sources et édition du matin
 
 Toutes les 2 heures, aux heures impaires de Paris, Hippo lit les flux de ses sources de veille et garde leurs articles 30 jours, sans IA ([RG-110 à RG-113](metier.md#veille)). Rien à installer ni à régler : le compose de production le met en marche (`NEWS_ENABLED=true`), et le `.env` n'a pas de ligne pour lui. Rien n'est visible dans l'appli : tout se lit dans les logs. Une heure manquée est rattrapée au réveil du NAS.
 
@@ -934,6 +935,15 @@ Attendu : une ligne `news round` par heure impaire, avec `"outcome":"ok"`. Ses c
 
 La ligne `news source failing` n'est écrite qu'une fois, au début de la panne. Une source qui reste en échec plusieurs jours a sans doute changé d'adresse : la liste est dans le code, la corriger demande une PR. Une source retirée de la liste s'éteint et garde ses articles ; **remise dans la liste, elle reste éteinte** : pour la rallumer, la remettre sous une autre clé.
 
-**Couper le relevé** : mettre `NEWS_ENABLED=false` dans `infra/docker-compose.yml` par une PR ([`infra/CLAUDE.md`](../infra/CLAUDE.md#invariants-vérifiés-par-make-check-infra) dit quoi changer avec). La mise à jour de nuit l'installe. Ne pas modifier le compose sur le NAS : la mise à jour suivante le remplace. Les articles déjà gardés s'effacent quand même après 30 jours.
+**L'édition du matin** ([RG-114 à RG-116](metier.md#veille)) : la commande ci-dessus montre aussi une ligne `news edition made` par jour, d'ordinaire entre 5 h et 5 h 15. Ses champs : `date`, `unread`, `considered` (articles pris), `general` et `tech` (nombre d'événements de chaque section, 10 au plus), `articles` (articles gardés), `duration`. Si le NAS dormait à 5 h, la ligne vient à son réveil ; après midi, il n'y a pas d'édition ce jour-là.
+
+| Ligne | Sens | Que faire |
+| --- | --- | --- |
+| `news edition made` avec `"unread":false` | L'édition est faite. `general` et `tech` à 0 : un jour calme | Rien |
+| `news edition made` avec `"unread":true` (`"level":"WARN"`) | Aucune source n'a pu être lue depuis l'édition précédente (48 heures au plus) : l'édition est faite, et dit que ses sources n'ont pas pu être lues | Vérifier la connexion du NAS, et les lignes `news round` |
+| `news edition failed` | La base a refusé l'édition ; rien n'en est gardé | Rien si une ligne `news edition made` suit : Hippo réessaie dans les 15 minutes, jusqu'à midi. Sinon, lire `error` |
+| Aucune des deux à midi | NAS éteint ou en veille toute la matinée, Hippo arrêté, `LOG_LEVEL` au-dessus d'`info`, ou relevé coupé | Comme pour une ligne `news round` absente |
+
+**Couper le relevé**, et l'édition avec lui : mettre `NEWS_ENABLED=false` dans `infra/docker-compose.yml` par une PR ([`infra/CLAUDE.md`](../infra/CLAUDE.md#invariants-vérifiés-par-make-check-infra) dit quoi changer avec). La mise à jour de nuit l'installe. Ne pas modifier le compose sur le NAS : la mise à jour suivante le remplace. Les articles et les éditions déjà gardés s'effacent quand même après 30 jours.
 
 **Place occupée** : environ 32 Mo de plus dans la base, 68 Mo au pire (estimation du 15 décembre 2026), recopiés dans chaque sauvegarde (section 9).

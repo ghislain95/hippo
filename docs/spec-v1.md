@@ -42,7 +42,7 @@ Un seul utilisateur en V1 ; le modèle de données prévoit plusieurs utilisateu
 | Découpage des contenus très longs | V1.5 |
 | Mémo vocal transcrit | V1.5 ou plus tard |
 | Questions posées à la base | Plus tard |
-| Veille, digest du matin, actualité générale | V2 |
+| Veille, édition du matin, actualité générale | V2 |
 | Surlignage de passages | V2 |
 | Questions de révision, badge « peut-être obsolète » | V3 |
 | Avis de pertinence, serveur MCP | V3 |
@@ -78,7 +78,7 @@ iPhone ──HTTPS (Tailscale)──► service Go ──► SQLite (+ images su
 
 La fiche est stockée telle que l'IA l'a renvoyée, en JSON validé : c'est la source de vérité de l'affichage. Le Markdown n'est jamais stocké, il est produit à l'export ([ADR-0007](adr/0007-fiche-json-source-de-verite.md)). Chaque table métier porte un `user_id` ; toutes les tables synchronisées vers l'appli (éléments, catégories, types de contenu, tags) portent `updated_at` et une **séquence de modification** `change_seq`, entier croissant commun à toute la base (un seul écrivain), incrémenté à chaque écriture, qui ordonne la synchronisation ; les suppressions laissent une trace `deleted_at` pendant 30 jours, sans aucun contenu ([ADR-0018](adr/0018-lecture-hors-ligne.md), [ADR-0035](adr/0035-contrat-identifiants-et-synchronisation.md)).
 
-Identifiants ([ADR-0035](adr/0035-contrat-identifiants-et-synchronisation.md)) : ULID (`TEXT`) pour les éléments, les images et les batchs ; entiers pour les catégories, les tags, et les sources et articles de veille ; les types de contenu sont désignés par leur clé dans l'API. Les dates sont en ISO 8601 UTC.
+Identifiants ([ADR-0035](adr/0035-contrat-identifiants-et-synchronisation.md)) : ULID (`TEXT`) pour les éléments, les images et les batchs ; entiers pour les catégories, les tags et les tables de la veille ; les types de contenu sont désignés par leur clé dans l'API. Les dates sont en ISO 8601 UTC.
 
 **users** — `id`, `name`, `api_token_hash`, `created_at`, `categories_seeded_at`. Une ligne en V1, créée au premier démarrage. `categories_seeded_at` (E3-01, migration `00006_analysis.sql`) marque la création unique des catégories de départ : nul pour un utilisateur qui ne les a pas encore reçues.
 
@@ -304,6 +304,7 @@ Tous les champs sont `NOT NULL`. Index `analysis_calls_user_created` sur `(user_
 | id, user_id | INTEGER, TEXT | Clé et propriétaire |
 | key | TEXT | La source dans la liste de départ ; unique par utilisateur, jamais renommée ni réutilisée |
 | name | TEXT | Nom affiché |
+| media | TEXT | Le **média** de la source, compté par RG-115 ; ajouté par E8-02 (migration `00017_editions.sql`), égal au nom pour les sources existantes |
 | section | TEXT | `general` (Actualités) ou `tech` (Veille tech) |
 | url | TEXT | Adresse du flux |
 | link_only | INTEGER (0/1) | 1 = source en lien seul (RG-112) |
@@ -328,6 +329,40 @@ Tous les champs sont `NOT NULL`. Index `analysis_calls_user_created` sur `(user_
 
 - Clé étrangère `(feed_id, user_id, link_only)` vers `feeds (id, user_id, link_only)`, en `ON UPDATE CASCADE` : un article appartient à l'utilisateur de sa source (RG-90) et porte le même `link_only` qu'elle. Avec un `CHECK`, la base refuse elle-même le résumé d'une source en lien seul.
 - Tables `STRICT`. Pas d'index pour la suppression : un parcours par jour d'environ 30 000 lignes.
+
+**editions** — les **éditions** du matin d'un utilisateur (RG-114), créée par E8-02 (change `news-edition`, migration `00017_editions.sql`).
+
+| Champ | Type | Rôle |
+| --- | --- | --- |
+| id, user_id | INTEGER, TEXT | Clé et propriétaire |
+| date | TEXT | Jour de Paris, `AAAA-MM-JJ` ; unique par utilisateur |
+| made_at | TEXT | Fabrication de l'édition ; un article relevé après est nouveau pour la suivante |
+| unread | INTEGER (0/1) | 1 = les sources n'ont pas pu être lues |
+
+**edition_stories** — les **groupes** d'une édition, créée par la même migration.
+
+| Champ | Type | Rôle |
+| --- | --- | --- |
+| id, user_id | INTEGER, TEXT | Clé et propriétaire |
+| edition_id | INTEGER | Édition |
+| section | TEXT | `general` ou `tech` |
+| position | INTEGER | Place dans la section, à partir de 1 |
+
+**edition_articles** — les articles d'un groupe, créée par la même migration. Clé primaire `(story_id, position)`, sans `id`.
+
+| Champ | Type | Rôle |
+| --- | --- | --- |
+| user_id | TEXT | Propriétaire |
+| story_id | INTEGER | Groupe |
+| position | INTEGER | Place dans le groupe, à partir de 1 : le premier publié d'abord |
+| source, media | TEXT | Noms de la source et de son média, ce matin-là |
+| title, url, published_at | TEXT | Titre, lien et date de publication, ce matin-là |
+| normalized_url | TEXT | Lien normalisé (RG-05) : une page déjà donnée ne revient pas |
+
+- Les trois tables sont `STRICT` et non synchronisées. Une suppression ne laisse aucune marque.
+- `edition_articles` est une **copie**, sans clé vers `feed_entries` : un article qui change de titre ou qui est supprimé ne change pas l'édition.
+- Clés étrangères `(edition_id, user_id)` et `(story_id, user_id)`, en `ON DELETE CASCADE` : un groupe et un article sont à l'utilisateur de l'édition (RG-90), et partent avec elle.
+- Le nombre de médias d'un groupe se compte sur ses lignes ; il n'est pas stocké.
 
 **Autres tables**
 
@@ -730,12 +765,12 @@ Mise en œuvre de RG-110 à RG-113 par E8-01 (change `news-collect`). Le service
 
 **Interrupteur** — `NEWS_ENABLED`, `false` par défaut : sans lui, aucune source n'est créée et aucun site n'est demandé. Toute autre valeur que `true` ou `false` arrête le démarrage.
 
-**Liste de départ** — 37 sources vérifiées à la main le 15 décembre 2026 : 16 d'actualité générale, 21 de veille tech, dont 6 en lien seul. Elle est dans le code (`news.StartingSources`). À chaque démarrage, `store.SyncFeeds` l'applique à chaque utilisateur :
+**Liste de départ** — 44 sources vérifiées à la main, 37 le 15 décembre 2026 et 7 le 16 : 16 d'actualité générale, 28 de veille tech, dont 7 en lien seul. Chacune nomme son média ; seules BBC World et BBC Business en partagent un. Elle est dans le code (`news.StartingSources`). À chaque démarrage, `store.SyncFeeds` l'applique à chaque utilisateur :
 
 | Cas | Effet |
 | --- | --- |
 | Source inconnue | Ajoutée, active |
-| Source connue | Nom, section, adresse et lien seul prennent les valeurs de la liste ; `active` ne change pas |
+| Source connue | Nom, média, section, adresse et lien seul prennent les valeurs de la liste ; `active` ne change pas |
 | Adresse ou lien seul modifiés | Validateurs, dernière lecture et échec effacés : la source est relue tout de suite, en entier |
 | Source passée en lien seul | Ses résumés sont effacés |
 | Source retirée de la liste | Inactive ; ses articles restent. Remise dans la liste, elle reste inactive |
@@ -786,6 +821,48 @@ Un relevé lit les sources une par une. La boucle se réveille à chaque heure d
 | `purge news articles` | info, error en cas d'échec | `count` ; `error` |
 
 `ignored` compte les entrées sans titre, lien ou date, pas celles de plus de 7 jours. Un relevé sans aucune source à lire, ou interrompu par l'arrêt du service, n'écrit pas sa ligne.
+
+## Édition du matin
+
+Mise en œuvre de RG-114 à RG-116 par E8-02 (change `news-edition`), sans IA. Le package `internal/edition` décide quand faire l'édition, groupe les articles et les ordonne ; le store lit et écrit. Aucune route de l'API ne rend une édition : elle se voit dans la base et dans les logs. Pas d'interrupteur à part : `NEWS_ENABLED` met en marche le relevé et l'édition.
+
+**Quand elle est faite** — la boucle du [relevé](#relevé-des-sources-de-veille) appelle l'édition à la fin de chacun de ses tours, 15 minutes d'écart au plus. Pour chaque utilisateur, à l'heure de Paris :
+
+1. Avant 5 h, ou à partir de midi : rien.
+2. L'édition du jour existe déjà : rien.
+3. Une source active a été demandée depuis 5 h : l'édition est faite. Une demande n'est notée que si un site au moins a répondu pendant le relevé.
+4. Sinon, aucun site n'a répondu : le réseau du NAS est en panne. L'édition est faite avec les articles déjà relevés, au premier tour qui vient une heure après le premier tour sans réponse : vers 6 h, ou 6 h 30 quand les requêtes vont au bout de leur délai. À partir de 11 h 30, elle est faite sans attendre : le tour suivant pourrait passer midi.
+
+Rien d'autre n'est planifié ni stocké : un redémarrage ne fait pas de seconde édition. Une édition est écrite en une seule transaction (`store.SaveEdition`). Après une écriture refusée ou un arrêt, rien n'en reste, et le tour suivant recommence.
+
+**Les articles pris** — ceux relevés et publiés depuis 48 heures au plus, sauf les pages qu'une édition encore gardée a déjà données, comparées par lien normalisé. Un article relevé depuis l'édition précédente est **nouveau** ; un groupe n'entre que s'il en contient un. Un événement annoncé par un média avant l'édition et par un autre après entre donc le lendemain, avec les deux articles. Un événement écarté la veille ne revient pas sans rien de neuf. `unread` vaut 1 quand aucune source n'a été lue avec succès depuis l'édition précédente, 48 heures en arrière au plus. Une édition vide sans `unread` est un jour calme.
+
+**Les groupes** — une même page annoncée deux fois compte une fois pour toute l'édition ; puis, une section à la fois, sur les seuls titres :
+
+- Les articles au même lien normalisé n'en font qu'un, le premier publié. Une page annoncée dans les deux sections reste dans les Actualités.
+- Les mots d'un titre sont comparés sans casse ni accents, et coupés à 6 caractères. Ne comptent pas : les mots de moins de 4 lettres, les nombres de moins de 3 chiffres, les années, et une liste, dans le code, de mots courants du français, de l'anglais et de l'actualité, au singulier comme au pluriel. Un nombre écrit par tranches (« 10 000 ») est un seul mot.
+- Des mots communs qui se suivent dans les deux titres comptent pour un seul : un prénom et un nom, par exemple.
+- Deux titres annoncent le même événement quand ils ont ainsi **trois points communs**.
+- Un article rejoint un groupe quand son titre va avec la moitié au moins des titres du groupe.
+
+Réunir deux événements à tort coûte plus cher que d'en manquer un : la règle est stricte. Elle manque donc des événements racontés avec des mots trop différents, ou en deux langues. Elle peut aussi couper un événement en plusieurs groupes, qui descendent alors dans l'ordre.
+
+**Ce qui entre, et dans quel ordre** — la taille d'un groupe est son nombre de médias distincts. L'ordre est le même dans les deux sections : le plus de médias, puis l'article le plus récent.
+
+| Section | Entrent | Au plus |
+| --- | --- | --- |
+| Actualités | Les groupes d'au moins 2 médias, dont un article nouveau | 10 |
+| Veille tech | Tous les groupes, même d'un seul article, dont un article nouveau | 10 |
+
+**Suppression** — `store.PurgeEditions` supprime les éditions faites depuis plus de 30 jours, en même temps que les vieux articles de veille, que le relevé soit en marche ou non.
+
+**Logs** — des nombres seulement : ni titre, ni adresse, ni source, ni média.
+
+| Ligne | Niveau | Champs |
+| --- | --- | --- |
+| `news edition made` | info ; warn si `unread` | `date`, `unread`, `considered` (articles pris), `general` et `tech` (groupes), `articles` (gardés), `duration` |
+| `news edition failed` | error | `error` |
+| `purge news editions` | info, error en cas d'échec | `count` ; `error` |
 
 ## API REST
 
@@ -1444,11 +1521,11 @@ Le détail des étapes est dans la [backlog](backlog.md).
 
 - **Articles de veille** : à part des éléments ; seul un article gardé suit le pipeline des captures, avec la source `rss` ([ADR-0041](adr/0041-articles-de-veille-a-part.md)).
 - **Sources de départ** : toutes actives dès le départ ([relevé](#relevé-des-sources-de-veille)), sans les releases GitHub, que le `robots.txt` de github.com refuse ; ajout manuel possible.
-- **Sujets** déclarés en langage naturel.
-- **Digest du matin** : un article à la une puis les autres par pertinence, temps de lecture affiché, notification locale. Les 30 minutes sont un repère, jamais un quota : un article n'entre que s'il dépasse un seuil de pertinence.
-- **L'essentiel du jour** : 5 à 10 points factuels, sources de lignes éditoriales variées, chaque point lié à ses sources.
+- **Sujets** déclarés en langage naturel : leurs textes de départ avec le change `news-writing`, leur choix dans l'appli avec `news-sources`.
+- **[Édition du matin](#édition-du-matin)** : l'actualité générale d'abord, la veille tech en dessous. Restent à faire : le seuil et l'ordre de pertinence, la nouvelle tech la plus pertinente à la une, les phrases rédigées (`news-writing`), le temps de lecture affiché, la notification locale. Les 30 minutes sont un repère, jamais un quota.
+- **Actualités** : sources de lignes éditoriales variées, chaque événement lié à ses sources.
 - **Importance** : Info, Notable, Important, Majeur, pour les actualités uniquement ; « Majeur » rare et sans dramatisation ; combinée à la pertinence. Pas d'alerte en temps réel.
-- **Regroupement** : dix articles sur la même annonce donnent une seule fiche avec toutes les sources ; un même sujet ne prend pas plus de deux places.
+- **Regroupement** : dix articles sur la même annonce donnent un seul groupe avec toutes les sources. Un même sujet ne prend pas plus de deux places : limite à poser avec `news-writing`.
 - **Rétention** : articles non gardés supprimés après 30 jours (RG-113) ; trace légère conservée (lien, sujet, ouvert ou ignoré), à régler avec le change `news-today`.
 - **Plus tard** : suggestions de sujets une fois par semaine (3 au maximum, avec leur raison), rubrique « Ça monte », radar techno personnel.
 

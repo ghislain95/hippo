@@ -13,7 +13,7 @@
 1. **Capturer en un geste** : un lien, une capture d'écran ou une note, depuis la feuille de partage de l'iPhone ou l'appli, en moins de 5 secondes.
 2. **Ranger pendant la nuit** : une IA (Claude Haiku) choisit le type de contenu et la catégorie, ajoute des tags et rédige une **fiche** adaptée (article technique, tuto, astuce, recette, lieu, ressource, note), sans perdre d'information technique.
 3. **Retrouver et lire** : recherche plein texte, filtres, lecture confortable avec reprise de la position, même hors ligne.
-4. *(V2)* **Se tenir au courant** : un digest du matin construit à partir des sujets suivis.
+4. *(V2)* **Se tenir au courant** : une édition du matin, l'actualité générale puis les sujets suivis.
 
 Le tout tourne sur un NAS domestique, pour quelques dollars d'IA par mois.
 
@@ -84,7 +84,7 @@ hippo/
 | --- | --- |
 | **V1 — Capture** | Capture, analyse de nuit, fiches par type, revue, lecture, recherche, hors ligne, export |
 | V1.5 — Recherche | Recherche par le sens, éléments liés, reels Instagram, contenus très longs, mémo vocal |
-| V2 — Veille | Sujets suivis, digest du matin, actualité générale |
+| V2 — Veille | Édition du matin, actualité générale, sujets suivis |
 | V3 — Boucle | Avis de pertinence, questions de révision, serveur MCP |
 
 ## Démarrage
