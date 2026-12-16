@@ -11,7 +11,24 @@
     "when_to_use": "Pendant le développement, sur une copie de la base.",
     "url": "https://example.com/sqlite-inspect",
     "pricing": null,
-    "alternatives": [{ "name": "sqlite3", "note": "le shell officiel, moins lisible" }]
+    "alternatives": [{ "name": "sqlite3", "note": "le shell officiel, moins lisible" }],
+    "extra_sections": [
+      {
+        "heading": "Compatibilité",
+        "body": "Version 0.4.0, pour macOS et Linux. Lit les bases **SQLite 3.35** ou plus récentes, jamais une base chiffrée."
+      },
+      {
+        "heading": "Installation et options",
+        "body": "L'option `--format` accepte table (par défaut) ou json.",
+        "code": [
+          {
+            "language": "bash",
+            "code": "go install example.com/sqlite-inspect@v0.4.0\nsqlite-inspect --format json copie.db",
+            "caption": "Installer, puis inspecter une copie."
+          }
+        ]
+      }
+    ]
   },
   "language": "en",
   "freshness": "dated",

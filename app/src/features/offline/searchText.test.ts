@@ -33,6 +33,22 @@ describe('searchText mirrors the server', () => {
     expect(searchText(JSON.parse(fiche))).toBe(want);
   });
 
+  test("a free section gives its heading, its text and its code, not the code's language", () => {
+    const fiche = {
+      template: 'tip',
+      tip: 'Astuce A',
+      steps: [],
+      extra_sections: [
+        {
+          heading: 'Titre B',
+          body: 'Corps C',
+          code: [{ language: 'bash', code: 'ls -la', caption: 'Légende D' }],
+        },
+      ],
+    };
+    expect(searchText(fiche)).toBe('Astuce A\nTitre B\nCorps C\nls -la\nLégende D');
+  });
+
   test.each([
     ['generic', generic.fiche],
     ['note', note.fiche],

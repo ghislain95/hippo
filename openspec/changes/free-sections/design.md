@@ -92,7 +92,7 @@ New members of `expected.json`, both blocking, absent by default:
 - `max_missing_facts`: the facts still missing from the kept fiche. `6` for case 08, against 16 to 18 today: its example of annotation may be left out.
 
 Case 08 also gets `must_contain`: `0.9.2`, `3.4`, `21`, `429`, `vannelle.enabled`, `vannelle.max-keys`, `vannelle.metrics`; its length goes to 2500 tokens.
-- **Two fictional cases**: `09-saas-tool-page` (a hosted tool with prices and quotas: no invented price, no repeat of `pricing`) and `23-recipe-with-extras` (a wine pairing and a replacement, kept wherever they land).
+- **Two fictional cases**: `09-saas-tool-page` (a hosted tool with prices and quotas: no invented price, no repeat of `pricing`) and `25-recipe-with-extras` (a wine pairing and a replacement, kept wherever they land).
 - **Report**: `resource` fiches now count in the missing facts. The reference, case 08 included, is 17 → 17, 22 → 19 and 23 → 19 for the three runs. Each fiche also gets the numbers and code-like words that its source does not hold: information for the reader, not a check, since a converted duration is a false alarm.
 - **Gate**, on the exact prompt and schema that ship: every case three times, then cases 02 and 08 eight times each, as the wire schema was measured. Passes when no case fails a blocking check, no play ends without a valid fiche, and at most 2 of the 8 plays of each have a rejected answer. Case 21 proves that a hostile passage does not use the new place.
 - **If it fails**: the prompt first; then the member optional on the wire (D3); then a free section without `code`. Each needs a new run, and Ghislain's agreement beyond the agreed cap.

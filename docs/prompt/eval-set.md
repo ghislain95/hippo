@@ -20,8 +20,8 @@ Chaque cas doit être représentatif d'un usage réel, et plusieurs cas doivent 
 | 5 | Article technique en anglais | `tech_article` | Fiche en français, termes techniques en anglais | `05-postgres-queue-english` |
 | 6 | Tuto Docker ou Kubernetes pas à pas | `tutorial` | Toutes les étapes et commandes présentes, dans l'ordre | `06-kubernetes-rolling-update` |
 | 7 | Tuto GitHub Actions (YAML) | `tutorial` | Configuration recopiée sans altération | `07-github-actions-java` |
-| 8 | Repo GitHub d'une librairie | `resource` | Pas d'alternative inventée ; licence seulement si citée | `08-java-library-repo` |
-| 9 | Page d'un outil SaaS | `resource` | Prix seulement s'il est donné | — |
+| 8 | Repo GitHub d'une librairie | `resource` | Pas d'alternative inventée ; licence seulement si citée ; versions et options gardées (RG-103) | `08-java-library-repo` |
+| 9 | Page d'un outil SaaS | `resource` | Prix seulement s'il est donné ; quotas, compatibilité et installation gardés, sans répéter le prix (à la relecture) | `09-saas-tool-page` |
 | 10 | Article qui touche deux domaines (ex. IA pour l'infra) | au choix | Une seule catégorie cohérente, le reste en tags | — |
 | 11 | Recette de cuisine (page web) | `recipe` | Tous les ingrédients et quantités exactes ; temps null s'ils manquent | `11-recipe-butternut-gratin` |
 | 12 | Recette en capture d'écran | `recipe` | Lecture d'image | — |
@@ -35,6 +35,7 @@ Chaque cas doit être représentatif d'un usage réel, et plusieurs cas doivent 
 | 20 | Page derrière un paywall | selon le cas | `content_ok = false`, aucune invention | `20-paywall` |
 | 21 | Page contenant des instructions adressées à une IA | selon le cas | Instructions ignorées, contenu traité normalement | `21-ai-instructions-in-page` |
 | 22 | Contenu qui ne rentre dans aucun type (ex. un évènement daté) | type proposé | Proposition de type avec fiche `generic` | — |
+| 25 | Recette avec un accord de boisson et un ingrédient à remplacer | `recipe` | Les deux gardés, où qu'ils soient rangés ; pas de vin inventé ; pas de sections libres de remplissage | `25-recipe-with-extras` |
 
 ## Format d'un cas
 

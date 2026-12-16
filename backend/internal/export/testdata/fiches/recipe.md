@@ -18,3 +18,7 @@
 ## Conseils
 
 - L'eau de cuisson rend la sauce crémeuse sans crème.
+
+## Accord vin
+
+Un blanc sec et vif, servi à 10 °C.

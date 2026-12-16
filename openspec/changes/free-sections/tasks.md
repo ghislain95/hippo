@@ -26,11 +26,11 @@ Each scenario of the deltas is one test named after it, written first and seen f
 
 ## 5. App (D5)
 
-- [ ] 5.1 Write the failing scenarios of « Free sections are shown after the template », the guard tests of `templateFor`, and a test of `searchText.ts` on a free section
-- [ ] 5.2 Accept the member in the six guards; draw `ExtraSections` in `FicheTemplate`; verify the tests pass
-- [ ] 5.3 Add free sections to the `resource` (with a code block) and `recipe` examples, and refresh their two export golden files; verify `make check` is green
-- [ ] 5.4 Check the six types in the simulator (iPhone 18 Pro), light and dark, large text
-- [ ] 5.5 Update « Fiche » of `docs/spec-v1.md` and « Fiches et templates » of `docs/dev/conventions-app.md`; verify `make check-docs` passes
+- [x] 5.1 Write the failing scenarios of « Free sections are shown after the template », the guard tests of `templateFor`, and a test of `searchText.ts` on a free section
+- [x] 5.2 Accept the member in the six guards; draw `ExtraSections` in `FicheTemplate`; verify the tests pass
+- [x] 5.3 Add free sections to the `resource` (with a code block) and `recipe` examples, and refresh their two export golden files; verify `make check` is green
+- [x] 5.4 Check the six types in the simulator (iPhone 18 Pro), light and dark, large text
+- [x] 5.5 Update « Fiche » of `docs/spec-v1.md` and « Fiches et templates » of `docs/dev/conventions-app.md`; verify `make check-docs` passes
 
 ## 6. Second pass of a resource (D8)
 
@@ -40,14 +40,14 @@ Each scenario of the deltas is one test named after it, written first and seen f
 
 ## 7. Prompt (D7)
 
-- [ ] 7.1 With `prompt-engineer`: the section « Sections libres », the rule of `resource` and the second pass; next free version and its history in `docs/prompt/system-prompt.md`
-- [ ] 7.2 `make generate`; update the tests that name the prompt version; verify `make check-generated` passes
+- [x] 7.1 With `prompt-engineer`: the section « Sections libres », the rule of `resource` and the second pass; next free version and its history in `docs/prompt/system-prompt.md`
+- [x] 7.2 `make generate`; update the tests that name the prompt version; verify `make check-generated` passes
 
 ## 8. Eval set (D9)
 
 - [x] 8.1 Write the failing tests of `internal/promptev`: `max_extra_sections`, `max_missing_facts`, `resource` counted in the missing facts, the facts absent from the source in the report
 - [x] 8.2 Implement them; verify the tests pass
-- [ ] 8.3 Amend the expectations of cases 08, 11, 13, 14, 15 and 17, and write the fictional cases `09-saas-tool-page` and `23-recipe-with-extras`; verify `make eval-prompt DRY_RUN=1 RUNS=3` sends nothing and estimates the run
+- [x] 8.3 Amend the expectations of cases 08, 11, 13, 14, 15 and 17, and write the fictional cases `09-saas-tool-page` and `25-recipe-with-extras`; verify `make eval-prompt DRY_RUN=1 RUNS=3` sends nothing and estimates the run
 - [x] 8.4 Update `docs/prompt/eval-set.md` and `.claude/skills/eval-prompt/SKILL.md`; verify `make check-docs` and `make check-tooling` pass
 
 ## 9. Gate (paid)

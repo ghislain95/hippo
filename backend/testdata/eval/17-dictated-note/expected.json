@@ -25,5 +25,6 @@
     "pg_dump",
     "contenaires"
   ],
+  "max_extra_sections": 0,
   "max_output_tokens": 900
 }
