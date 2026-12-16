@@ -58,8 +58,8 @@ Pure functions, in `features/classification/arrange/`; nothing changes on screen
 
 ## 8. Integration checks
 
-- [ ] 8.1 `make check` is green.
+- [x] 8.1 `make check` is green.
 - [x] 8.2 On the simulator (iPhone 18 Pro), against a local backend with fictitious data, then a hundred categories: every way to drop, the auto-scroll to both ends, the pause; the shelves just after « Terminé » and after « Déplacer vers… »; the backend stopped, then back; a proposal created while the screen is open; a link opened over it; light, dark, the largest text size, reduced motion; what VoiceOver reads, its actions and its focus after « Monter », with the Accessibility Inspector.
-- [ ] 8.3 `code-reviewer`, `/web-design-guidelines` and `/review-animations` on the uncommitted diff, findings settled, then `/opsx:verify`.
-- [ ] 8.4 Just before merging: pull request #86 (`library-shelves`) is merged, `main` merged into the branch, the numbers of the migration and of the contract checked, the CI green again.
-- [ ] 8.5 `/dod-check` passes (make check green, definition of done in docs/dev/workflow.md)
+- [x] 8.3 `code-reviewer`, `/web-design-guidelines` and `/review-animations` on the uncommitted diff, findings settled, then `/opsx:verify`.
+- [x] 8.4 Just before merging: pull request #86 (`library-shelves`) is merged, `main` merged into the branch, the numbers of the migration and of the contract checked, the CI green again.
+- [x] 8.5 `/dod-check` passes (make check green, definition of done in docs/dev/workflow.md)

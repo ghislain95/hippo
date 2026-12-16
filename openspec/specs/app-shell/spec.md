@@ -226,7 +226,7 @@ In the light theme, a category colour SHALL be drawn as the server sends it. In 
 - **THEN** each light colour has a contrast of 4.5:1 at least on the light surface, and each dark colour one of 4.5:1 at least on the dark surface
 
 ### Requirement: The icon of a category is shown wherever the category is
-Wherever the app lists categories (the shelves of the library, the category step of « Corriger », the filter « Catégorie », the targets of a merge) and wherever it shows the category of an item (its row in a list of the library, its card, its fiche, the review, « Échecs » of Réglages), it SHALL draw the icon the category displays, in the colour the category displays, in place of a coloured dot (RG-59, RG-130).
+Wherever the app lists categories (the shelves of the library, the category step of « Corriger », the filter « Catégorie », the targets of a merge, the places of « Déplacer vers… », « Organiser ») and wherever it shows the category of an item (its row in a list of the library, its card, its fiche, the review, « Échecs » of Réglages), it SHALL draw the icon the category displays, in the colour the category displays, in place of a coloured dot (RG-59, RG-130).
 
 #### Scenario: The shelves show the icon of each category
 - **GIVEN** a copy holding Tech with the icon `computer`, Dev under it with `code`, Go under Dev without icon, and a root Photo without icon
@@ -235,7 +235,7 @@ Wherever the app lists categories (the shelves of the library, the category step
 
 #### Scenario: Every list of categories shows the same icons
 - **GIVEN** the same copy, with an item in Photo
-- **WHEN** the category step of « Corriger », the filter « Catégorie » and the targets of the merge of Photo are shown
+- **WHEN** the category step of « Corriger », the filter « Catégorie », the targets of the merge of Photo, the places where Photo can be moved, and « Organiser » with Tech unfolded, are shown
 - **THEN** Tech and Dev have in each the icon, the square or its absence, and the colour they have on the shelves
 
 #### Scenario: The category of an item is shown with its icon
