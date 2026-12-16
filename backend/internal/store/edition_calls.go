@@ -123,6 +123,20 @@ func isCost(usd float64) bool {
 	return usd >= 0 && !math.IsInf(usd, 1)
 }
 
+// EditionSends returns how many times the step of the edition of date that left the most has left for
+// userID, the calls that cost nothing aside, as ReserveEditionCall counts them: at the limit of a day,
+// another try of that edition could not ask for everything again.
+func (s *Store) EditionSends(ctx context.Context, userID, date string) (int, error) {
+	var most int
+	if err := s.db.QueryRowContext(ctx,
+		`SELECT COALESCE(MAX(sent), 0) FROM
+		   (SELECT COUNT(*) AS sent FROM edition_calls WHERE user_id = ? AND date = ? AND cost_usd > 0 GROUP BY step)`,
+		userID, date).Scan(&most); err != nil {
+		return 0, fmt.Errorf("count edition calls: %w", err)
+	}
+	return most, nil
+}
+
 // SettleEditionCall replaces the highest cost of the call id of userID by the real one, with its
 // tokens: those of the answer, usable or not, or zero for both when the service refused the
 // request. Nothing settles a call that may have been billed without an answer: its highest cost

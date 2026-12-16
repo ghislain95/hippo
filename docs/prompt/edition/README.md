@@ -46,7 +46,7 @@ messages:
 ```
 
 - `section` : `general` ou `tech`. `topics` : seulement pour `tech`.
-- `told` : les événements racontés par les éditions des 48 dernières heures. Pour `tech`, aussi les événements que les Actualités du jour viennent de choisir, par leur titre.
+- `told` : les événements racontés par les éditions des deux jours précédents. Pour `tech`, aussi les événements que les Actualités du jour viennent de choisir, par leur titre.
 - `group` : les articles que leurs titres ont réunis. Un indice, pas une vérité.
 - `summary` : 200 caractères au plus, et seulement pour un article arrivé depuis l'édition précédente.
 
@@ -55,6 +55,7 @@ messages:
 ```json
 {
   "section": "tech",
+  "told": [{"title": "…", "sentences": ["…"]}],
   "events": [
     {
       "event": 1,
@@ -67,7 +68,8 @@ messages:
 }
 ```
 
-- 6 articles au plus par événement. `topic` et `text` : seulement pour `tech`. `text` : le début de la page, 10 000 caractères au plus.
+- `told` : ce que les éditions des deux jours précédents ont raconté, pour qu'un événement qui revient le soit par son fait nouveau (RG-114). Jamais une source : les contrôles ne lisent que les articles.
+- 6 articles au plus par événement, les nouveaux d'abord. `topic` et `text` : seulement pour `tech`. `text` : le début de la page, 10 000 caractères au plus.
 - `published` n'est pas une source : une phrase qui en recopie la date peut être retirée.
 
 ### Les cinq sujets
@@ -128,8 +130,8 @@ Pour la Veille tech, `topic` remplace `importance`, et l'ordre de `events` est c
 | Sources (RG-119) | Une phrase sans article de son événement est retirée | Nommer les bons articles |
 | Chiffres (RG-119) | Un chiffre absent des articles nommés retire la phrase ; absent de l'événement, le titre | Un chiffre vrai attaché à la mauvaise chose |
 | Faits sans chiffre | Rien | Un nom, un mois, un jour, une négation, une cause ajoutée |
-| Liens | `://` ou `www.` retire la phrase ou le titre | Une adresse écrite sans l'un ni l'autre |
-| Cours (RG-120) | Une phrase avec `forecast_by` doit contenir « selon » et l'auteur, cité par 2 médias ; les formules usuelles de conseil ou d'objectif de cours sont retirées ailleurs | Remplir `forecast_by` ; un conseil dit autrement |
+| Liens | `//`, `www.` ou `mailto:` retire la phrase ou le titre | Une adresse écrite sans l'un ni l'autre |
+| Cours (RG-120) | Une phrase avec `forecast_by` doit contenir « selon » et un auteur nommé (« les analystes » ne suffit pas), cité par 2 médias ; une formule d'objectif de cours est retirée ailleurs ; une formule de conseil est retirée partout | Remplir `forecast_by` ; un conseil dit autrement |
 | Événements | Deux par sujet, 10 par section ; entrée et ordre (RG-115, RG-118) | Ne pas réunir à tort, juger l'importance et l'utilité |
 | Longueur (RG-114) | 3 phrases en Actualités, 5 en Veille tech, 1 380 mots en tout | Le plus important d'abord |
 | Style | Rien | Le français, l'absence d'avis |
@@ -141,7 +143,7 @@ Les titres d'articles, les liens, les médias et les dates affichés viennent to
 - Chaque prompt a sa propre `prompt_version`, en tête de son fichier, avec son historique.
 - Les schémas n'ont pas de version à eux : aucune réponse n'est gardée telle quelle. Modifier un schéma incrémente la version du prompt qui s'en sert, les deux pour une règle commune.
 - La version est dans la ligne de log de chaque appel, pas dans la base.
-- Le code embarque une copie générée : après une modification, `make generate`, puis `make check-generated` *(à venir avec la tâche 4.2 du change `news-writing`)*.
+- Le code embarque une copie générée : après une modification, `make generate`, puis `make check-generated`.
 
 ## Essai
 
@@ -155,4 +157,4 @@ Le [jeu de test](../eval-set.md) ne couvre que les captures. Ici, c'est un essai
 
 | Date | Versions (tri, rédaction) | Matins | Coût | Phrases retirées | Résultat |
 | --- | --- | --- | --- | --- | --- |
-| — | 1, 1 | — | — | — | Aucun essai encore |
+| — | 1, 2 | — | — | — | Aucun essai encore |

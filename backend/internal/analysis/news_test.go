@@ -39,7 +39,7 @@ func TestPassWatchArticles(t *testing.T) {
 	})
 }
 
-// TestPassEditions follows « An edition stays apart from the items and from the AI » of
+// TestPassEditions follows « An edition stays apart from the items » of
 // openspec/specs/news-edition/spec.md (RG-112, RG-116).
 func TestPassEditions(t *testing.T) {
 	t.Parallel()
@@ -54,6 +54,8 @@ func TestPassEditions(t *testing.T) {
 			Articles: []store.EditionArticle{
 				{Source: "Le Marais", Media: "Le Marais", Title: "La " + word + " du marais", URL: "https://example.com/veille/" + word, PublishedAt: now},
 			},
+			Title: "Une " + word + " au marais", Topic: "java",
+			Sentences: []store.EditionSentence{{Text: "La " + word + " est sortie du marais.", Sources: []int{1}}},
 		}}})
 
 		e.run(t, e.passConfig(t))

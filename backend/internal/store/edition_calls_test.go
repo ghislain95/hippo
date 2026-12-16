@@ -280,6 +280,34 @@ func TestReserveEditionCall(t *testing.T) {
 	})
 }
 
+func TestEditionSends(t *testing.T) {
+	st, path, userID, otherID := newsStore(t)
+	limits := limitsAt(t, editionTime)
+	date := editionTime.Format(time.DateOnly)
+	// sends checks how many times the step that left the most has left.
+	sends := func(id, date string, want int) {
+		t.Helper()
+		if got, err := st.EditionSends(t.Context(), id, date); err != nil || got != want {
+			t.Errorf("EditionSends(%s) = %d, %v; want %d", date, got, err, want)
+		}
+	}
+	sends(userID, date, 0)
+	call := func(step string) store.NewEditionCall {
+		c := sortAt(editionTime, 0.015625)
+		c.Step = step
+		return c
+	}
+	reserve(t, st, path, userID, call(store.EditionSortGeneral), limits, nil) // no answer
+	settle(t, st, userID, reserve(t, st, path, userID, call(store.EditionWriteTech), limits, nil), store.EditionTokens{Input: 10, Output: 1}, 0.001)
+	sends(userID, date, 1) // of each of two steps
+	reserve(t, st, path, userID, call(store.EditionWriteTech), limits, nil)
+	settle(t, st, userID, reserve(t, st, path, userID, call(store.EditionWriteTech), limits, nil), store.EditionTokens{}, 0) // refused
+	sends(userID, date, 2)
+	reserve(t, st, path, otherID, call(store.EditionSortTech), limits, nil)
+	sends(otherID, date, 1)
+	sends(userID, editionTime.AddDate(0, 0, 1).Format(time.DateOnly), 0)
+}
+
 func TestSettleEditionCall(t *testing.T) {
 	limits := limitsAt(t, editionTime)
 	tokens := store.EditionTokens{Input: 62000, Output: 2000}

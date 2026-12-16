@@ -5,12 +5,17 @@ Terms used below: a **source**, an **article** and a **reading** are those of `n
 ## ADDED Requirements
 
 ### Requirement: Only what its publisher lets an AI read is sent
-The requests SHALL hold nothing of an article of a link-only source. Before each try, the service SHALL read the `robots.txt` of the site of each page it could send, and apply to that page the rules given to `Claude-User`, or to every agent when none names it. A page refused SHALL be treated as link-only for that edition: its title and link stay, nothing of it is sent. A site that answers that it has no `robots.txt` (4xx) refuses nothing; one whose file cannot be read (another error, no answer, a page instead of the file) SHALL count as a refusal. A local or private address SHALL never be contacted (RG-27, RG-92, RG-112, RG-121).
+The requests SHALL hold nothing of an article of a link-only source, nor of a page that one announced, whenever that was and whichever source announces it now. Before each try, the service SHALL read the `robots.txt` of the site of each page it could send, and apply to that page the rules given to `Claude-User`, or to every agent when none names it. A page refused SHALL be treated as link-only for that edition: its title and link stay, nothing of it is sent. A site that answers that it has no `robots.txt` (404 or 410) refuses nothing; one whose file cannot be read (any other error, 401, 403 and 429 included, no answer, a page instead of the file) SHALL count as a refusal. A local or private address SHALL never be contacted (RG-27, RG-92, RG-112, RG-121).
 
 #### Scenario: Nothing of a link-only source is sent
 - **GIVEN** an event told by one source read in full and one link-only source, each title holding a word of its own
 - **WHEN** the edition is made
 - **THEN** no request holds the word of the link-only title, nor says that another media told the event, and the edition holds both articles
+
+#### Scenario: A page a link-only source announced is not sent from another one
+- **GIVEN** a page announced ten days ago by a link-only source, and this morning by a source read in full with a summary
+- **WHEN** the edition is made
+- **THEN** no request holds its title nor its summary
 
 #### Scenario: A site that refuses the AI this morning becomes link-only
 - **GIVEN** a source read in full, whose site now refuses `Claude-User` in its `robots.txt`
@@ -28,7 +33,7 @@ The requests SHALL hold nothing of an article of a link-only source. Before each
 - **THEN** its articles are sent
 
 #### Scenario: A robots.txt that cannot be read counts as a refusal
-- **GIVEN** three sites whose `robots.txt` answers `503`, does not answer in time, and answers a web page
+- **GIVEN** four sites whose `robots.txt` answers `403`, answers `503`, does not answer in time, and answers a web page
 - **WHEN** the edition is made
 - **THEN** no request holds anything of their articles
 
@@ -59,7 +64,7 @@ A request SHALL hold 180,000 bytes at most, which keeps it under 100,000 tokens.
 - **THEN** the sorting request is within the limit, holds that event and the latest articles, not the oldest lone ones, and the log gives how many were left out
 
 ### Requirement: The sorting joins the articles that tell one event
-The AI SHALL be given the articles of one section with their media, title and summary, and answer which ones tell the same event. Only the numbers given in the request SHALL be read in its answer; titles, links, media and dates SHALL always come from the database. An article named twice SHALL stay in the first event that names it. An article that was not sent SHALL follow the articles of the group it was gathered in by its title (RG-115, RG-119).
+The AI SHALL be given the articles of one section with their media, title and summary, and answer which ones tell the same event. Only the numbers given in the request SHALL be read in its answer; titles, links, media and dates SHALL always come from the database. An article named twice SHALL stay in the first event that names it. An article sent that no event names SHALL join the event that holds others of its group, when there is only one. An article that was not sent SHALL follow the articles of the group it was gathered in by its title (RG-115, RG-119).
 
 #### Scenario: Articles in two languages become one event
 - **GIVEN** one French and one English article of two media, which share no group, and an answer that puts them together
@@ -80,8 +85,13 @@ The AI SHALL be given the articles of one section with their media, title and su
 - **WHEN** the edition is made
 - **THEN** the event holds the three articles and counts three media
 
+#### Scenario: An article the answer forgets joins the only event of its group
+- **GIVEN** three articles of three media gathered by their titles, and an answer that names one of them
+- **WHEN** the edition is made
+- **THEN** the general news hold one event with the three articles, and the writing is asked for it once
+
 ### Requirement: An event already told does not come back without a new fact
-The sorting requests SHALL hold the title and the sentences of the events told by the editions of the last 48 hours. An event whose articles the AI all sets aside as already told SHALL stay out, whatever its number of media (RG-114).
+The requests SHALL hold the title and the sentences of the events told by the editions of the two previous days, in Paris dates. An event whose articles the AI all sets aside as already told SHALL stay out, whatever its number of media. The writing of an event SHALL be given its new articles first, then the older ones, and those set aside last (RG-114).
 
 #### Scenario: New pages that repeat an event do not bring it back
 - **GIVEN** an event told by the edition of the day before, and two media that publish new pages about it, which the answer sets aside as already told
@@ -92,6 +102,11 @@ The sorting requests SHALL hold the title and the sentences of the events told b
 - **GIVEN** an event told by the edition of the day before, and new pages of two media that the answer does not set aside
 - **WHEN** the edition is made
 - **THEN** the edition holds the event with the new pages
+
+#### Scenario: An event that comes back is told with its new fact
+- **GIVEN** an event told two days before, six media that repeated it the day before, set aside, and two other media that bring a new fact this morning
+- **WHEN** the edition is made
+- **THEN** the writing request holds the articles of these two media, and what was told of the event
 
 ### Requirement: The importance of an event brings it into the general news
 With the AI, the general news SHALL hold the events told by at least 2 media and those judged `important` or `major`, 10 at most, without any minimum. They SHALL be ordered by importance, then number of media, then latest article. An event that the answer does not name SHALL count as `info`. An event told only by articles that were not sent SHALL rank with the `notable` ones and have no text (RG-115, RG-117).
@@ -139,7 +154,7 @@ With the AI, the tech watch SHALL hold only the events that the answer ties to a
 - **THEN** its request held the title of the event, and only the general news hold it
 
 ### Requirement: The text of a chosen tech article is read on its own site
-For each event chosen for the tech watch, the service SHALL ask its site for the page of its first article, or of its second one when the first cannot be read, and send the beginning of its text to the writing. The site a page redirects to SHALL be checked as well. Without any readable page, the titles and summaries alone SHALL be sent (RG-92, RG-121).
+For each event chosen for the tech watch, the service SHALL ask its site for the page of its first article, new ones before the older ones, or of the next one when that page cannot be read, and send the beginning of its text to the writing. The site a page redirects to SHALL be checked as well. Without any readable page, the titles and summaries alone SHALL be sent (RG-92, RG-121).
 
 #### Scenario: The text of a chosen article is sent
 - **GIVEN** a chosen tech event whose page can be read, and a tech article that was not chosen
@@ -195,7 +210,7 @@ The writing SHALL give each event a title and sentences in French, each sentence
 - **THEN** it keeps its place with its articles, without title nor sentence
 
 ### Requirement: A price forecast is told with its author, or not at all
-A sentence that the AI marks as a price forecast SHALL stay only when it says « selon » its author and articles of at least 2 media that it names hold that author. A sentence not marked, or a title, that holds a usual wording of investment advice or of a price target SHALL be removed. An event whose articles the AI all sets aside as price forecasts SHALL stay out (RG-120).
+A sentence that the AI marks as a price forecast SHALL stay only when its author has a name (« les analystes », « le marché » have none), when it says « selon » that author, and when articles of at least 2 media that it names hold that author. A sentence, marked or not, or a title that holds a usual wording of investment advice SHALL be removed, as SHALL a title or a sentence not marked that holds one of a price target. An event whose articles the AI all sets aside as price forecasts SHALL stay out (RG-120).
 
 #### Scenario: A forecast quoted by two media is told with its author
 - **GIVEN** two media that quote the price target of a named bank, and a marked sentence « selon » that bank that names both
@@ -206,6 +221,11 @@ A sentence that the AI marks as a price forecast SHALL stay only when it says «
 - **GIVEN** a marked forecast that names two articles of one media, and one that names two media of which one does not hold the author
 - **WHEN** the edition is made
 - **THEN** neither sentence is in the edition
+
+#### Scenario: A forecast of nobody in particular is removed
+- **GIVEN** two media that quote « les analystes », and a marked sentence « selon les analystes » that names both
+- **WHEN** the edition is made
+- **THEN** the sentence is not in the edition
 
 #### Scenario: Advice and targets never reach a title nor a plain sentence
 - **GIVEN** a title with « objectif de cours » and a sentence not marked that says to buy a share
@@ -218,7 +238,7 @@ A sentence that the AI marks as a price forecast SHALL stay only when it says «
 - **THEN** the edition does not hold it
 
 ### Requirement: An edition reads in six minutes at most
-The titles and sentences of an edition SHALL hold 1,380 words at most, 6 minutes at the reading speed of RG-25. Beyond, the last sentences SHALL be removed, from the last event to the first, one at a time for each, never the only one of an event. An event of the general news SHALL hold 3 sentences at most, one of the tech watch 5 (RG-114).
+The titles shown and the sentences of an edition SHALL hold 1,380 words at most, an event without a title of its own being shown with the one of its first article: 6 minutes at the reading speed of RG-25. Beyond, the last sentences SHALL be removed, from the last event to the first, one at a time for each, never the only one of an event. An event of the general news SHALL hold 3 sentences at most, one of the tech watch 5 (RG-114).
 
 #### Scenario: An edition too long loses its last sentences
 - **GIVEN** valid answers of 20 events that hold 1,500 words, and one of them with a sentence more than its section allows
@@ -244,12 +264,17 @@ When an answer is not the expected call with its required fields, the same reque
 - **THEN** the general news hold the chosen events with their importance, titles and links, without text
 
 ### Requirement: A silent AI is waited for until 6:00
-When the AI is silent before 6:00, nothing SHALL be saved and the edition SHALL be tried again within about 15 minutes. From 6:00 on, or once that request may not leave again that day, the edition SHALL be made at once with what the AI gave, as for an unusable answer. An immediate analysis or the work of the night SHALL neither prevent an edition nor wait for it (RG-114, RG-116).
+When the AI is silent before 6:00, nothing SHALL be saved and the edition SHALL be tried again within about 15 minutes. From 6:00 on, or once any request of that edition may not leave again that day, the edition SHALL be made at once with what the AI gave, as for an unusable answer: another try could not ask for everything again, and would lose it. An immediate analysis or the work of the night SHALL neither prevent an edition nor wait for it (RG-114, RG-116).
 
 #### Scenario: An AI silent at 5:00 writes the edition later
 - **GIVEN** an AI service that answers `529` at 05:00 and answers from 05:10 on
 - **WHEN** the service tries again
 - **THEN** the day has one edition, told by the AI, made before 05:30
+
+#### Scenario: A silent request does not cost the others their text
+- **GIVEN** an AI service that answers every request but the writing of the tech watch, always answered `529`
+- **WHEN** the service has tried three times, from 05:00 on
+- **THEN** the third try makes the edition before 06:00, the general news told and the tech watch with its chosen events, without text
 
 #### Scenario: An AI silent until 6:00 gives an edition without it
 - **GIVEN** an AI service that refuses every request with `429`
@@ -291,6 +316,11 @@ Before each request leaves, its highest possible cost SHALL be added to what the
 - **GIVEN** an AI service that cuts the connection once it has received the request
 - **WHEN** the try ends
 - **THEN** the recorded cost of the call is its highest possible one, and the statistics of the month count it
+
+#### Scenario: An answer without its tokens keeps its highest cost
+- **GIVEN** an AI service that answers without saying how many tokens it read or wrote
+- **WHEN** the edition is made
+- **THEN** the answer is used, the recorded cost of the call is its highest possible one, and the call counts among the three of the day
 
 #### Scenario: A refused call costs nothing
 - **GIVEN** an AI service that answers `429`

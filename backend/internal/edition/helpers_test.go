@@ -50,6 +50,9 @@ type env struct {
 	logs    *bytes.Buffer
 	sources []store.FeedSource
 	links   int // given by entry
+	// writer and sites play the AI and the publishers; without a writer, the edition has none.
+	writer *fakeWriter
+	sites  *fakeSites
 }
 
 // newEnv is an env at now in Paris, whose users have sources.
@@ -70,9 +73,13 @@ func (e *env) restart() {
 	if err != nil {
 		e.t.Fatal(err)
 	}
-	e.maker = edition.NewMaker(edition.Options{
+	opts := edition.Options{
 		Store: e.st, Location: loc, Clock: e.clock, Logger: slog.New(slog.NewJSONHandler(e.logs, nil)),
-	})
+	}
+	if e.writer != nil {
+		opts.Writer, opts.NewSites = e.writer, e.sites.newTry
+	}
+	e.maker = edition.NewMaker(opts)
 }
 
 // paris reads a date and time of Paris.

@@ -44,6 +44,7 @@ import (
 	"github.com/ghislain95/hippo/backend/internal/httpapi"
 	"github.com/ghislain95/hippo/backend/internal/imagecopy"
 	"github.com/ghislain95/hippo/backend/internal/library"
+	"github.com/ghislain95/hippo/backend/internal/news"
 	"github.com/ghislain95/hippo/backend/internal/review"
 	"github.com/ghislain95/hippo/backend/internal/schedule"
 	"github.com/ghislain95/hippo/backend/internal/stats"
@@ -96,9 +97,9 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdout 
 	return runWith(ctx, args, getenv, stdout, startNews)
 }
 
-// runWith is run, the reading of the watch sources started by news: a test turns it on without
+// runWith is run, the reading of the watch sources started by starter: a test turns it on without
 // reaching their sites.
-func runWith(ctx context.Context, args []string, getenv func(string) string, stdout io.Writer, news newsStarter) error {
+func runWith(ctx context.Context, args []string, getenv func(string) string, stdout io.Writer, starter newsStarter) error {
 	if len(args) > 0 {
 		switch args[0] {
 		case "healthcheck":
@@ -249,16 +250,29 @@ func runWith(ctx context.Context, args []string, getenv func(string) string, std
 
 	// The reading of the watch sources, and the morning edition made from them in the same loop,
 	// off unless NEWS_ENABLED is true: no test nor `make dev` reaches their sites (news-collect
-	// design D11). Like the extraction, it never reaches a local or private address (RG-27), and
-	// it is stopped before the store is closed.
+	// design D11). The AI that tells the edition is the client of the analysis, under the same
+	// budget and without its lock (news-writing design D2). Like the extraction, it never reaches a
+	// local or private address (RG-27), and it is stopped before the store is closed.
 	if cfg.NewsEnabled {
-		stopNews := news(ctx, newsOptions{
-			Store:    st,
-			Feeds:    extraction.FeedReaderOptions{Policy: extraction.PublicAddress, Version: version},
-			Location: paris,
-			Clock:    schedule.SystemClock{},
-			Logger:   logger,
+		stopNews, err := starter(ctx, newsOptions{
+			Store:   st,
+			Sources: news.StartingSources(),
+			Feeds:   extraction.FeedReaderOptions{Policy: extraction.PublicAddress, Version: version},
+			Sites: extraction.SiteReaderOptions{
+				Policy: extraction.PublicAddress, Version: version, ReaderCommand: []string{executable, extraction.ChildCommand},
+			},
+			Analyzer: analyzer,
+			// factcheck.Invented, once it is on this branch (task 3.3 of news-writing): until then the
+			// editions are made without the AI.
+			Invented:  nil,
+			BudgetUSD: cfg.MonthlyBudgetUSD,
+			Location:  paris,
+			Clock:     schedule.SystemClock{},
+			Logger:    logger,
 		})
+		if err != nil {
+			return err
+		}
 		defer stopNews()
 	}
 
