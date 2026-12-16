@@ -156,7 +156,7 @@ Decided by Ghislain on 2026-12-16, after the paid run `-v7-9.md` missed the gate
 - **A second copy**: a member that the fiche holds, written again beside it or after its text, goes when its value is exactly the same JSON value, nothing folded. Nothing can be lost. With another value, it is a contradiction: rejected.
 - **Still rejected**: a name that no type knows, another shape, a filled member of the fiche's own type outside it that the fiche lacks, an unknown filled member inside a section, and everything in `tech_article` and `generic`, which have no free sections.
 - **Where**: `Repair`, for the root of the fiche, the members beside it and those after a fiche as text. A second `Repair` changes nothing. Then the validation, the links, the check and the second pass, as for any fiche. Counted in `moved_members`.
-- **What it costs**: a section may say again a part of the fiche, since one new sentence is enough to keep them all. It is more to read, against a fiche paid twice, or lost.
+- **What it costs**: a section may say again a part of the fiche, since one new sentence is enough to keep them all. It is more to read, against a fiche paid twice, or lost. A short text that says there is nothing to say (« Aucun piège signalé. ») becomes a section too: only a single word is stopped.
 - **Replay, without AI**, of the same 19 answers:
 
 | Case | Rejected before D15 | Rejected now | Sections created |

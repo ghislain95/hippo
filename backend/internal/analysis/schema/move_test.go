@@ -73,6 +73,11 @@ func TestRepairMoves(t *testing.T) {
 			"after a fiche as text", text(own+`}`, `, "best_time": "", "key_points": `+limits+`, "summary": "Une librairie.", "tldr": "Pour une seule instance."}`),
 			movedFiche + sectionsJSON(configuration, points, `{"heading":"En bref","body":"Pour une seule instance."}`), 2, 2,
 		},
+		{
+			"a second copy beside the fiche, with an empty text inside", strings.Replace(own, `"alternatives":[]`, `"alternatives":[{"name":"Guichet","note":""}]`, 1) +
+				`},"alternatives":[{"name":"Guichet","note":""}]`,
+			strings.Replace(movedFiche, `"alternatives":[]`, `"alternatives":[{"name":"Guichet","note":null}]`, 1) + sectionsJSON(configuration), 0, 1,
+		},
 
 		{"a name that no type knows", own + `,"remarks":["Une seule instance."]}`, "", 0, 0},
 		{"a name of another type left out of the table", own + `,"city":"Lille centre"}`, "", 0, 0},
@@ -92,6 +97,8 @@ func TestRepairMoves(t *testing.T) {
 		{"a heading that the fiche has", own + `,"details":[{"heading":" configuration ","body":"Une seule instance."}]}`, "", 0, 0},
 		{"two members under one heading", own + `,"summary":"Une seule instance.","tldr":"Pas de partage."}`, "", 0, 0},
 		{"a fifth section", own + `,"details":[{"heading":"a","body":"Un de plus."},{"heading":"b","body":"Deux de plus."},{"heading":"c","body":"Trois de plus."}],"tips":["Quatre de plus."]}`, "", 0, 0},
+		{"a fiche that has five of its own", movedFiche + `,"extra_sections":[` + configuration + strings.Repeat(`,{"heading":"Autre","body":"Deux mots."}`, 4) + `],"key_points":` + limits + `}`, "", 0, 0},
+		{"one section that is no list", own + `,"details":{"heading":"Un","body":"Faire ceci."}}`, "", 0, 0},
 		{"one that can move beside one that cannot", own + `,"key_points":` + limits + `,"remarks":["Une seule instance."]}`, "", 0, 0},
 		{"a member of its own type beside the fiche", own + `},"when_to_use":"Pour une seule instance."`, "", 0, 0},
 		{"a member of its own type after a fiche as text", text(own+`}`, `, "when_to_use": "Pour une seule instance."}`), "", 0, 0},

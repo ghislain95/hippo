@@ -15,7 +15,7 @@ import (
 const extraSections = "extra_sections"
 
 // Bounds of the free sections. The schema only says the number, so that a model that writes five is not
-// rejected for it; Repair never goes over it.
+// rejected for it; Repair adds none over it.
 const (
 	maxExtraSections = 4
 	maxHeading       = 120 // in characters
@@ -167,7 +167,7 @@ func (t *tree) withSections(nodes []*node, fiche, moved []member) ([]member, boo
 			return nil, false, err
 		}
 		for _, s := range sections {
-			if utf8.RuneCountInString(s.heading) > maxHeading || len(raws) == maxExtraSections ||
+			if utf8.RuneCountInString(s.heading) > maxHeading || len(raws) >= maxExtraSections ||
 				slices.ContainsFunc(headings, func(of string) bool { return strings.EqualFold(of, s.heading) }) {
 				return nil, false, nil
 			}

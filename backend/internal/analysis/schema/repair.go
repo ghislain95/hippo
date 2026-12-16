@@ -138,7 +138,15 @@ func (t *tree) settleUnknown(raw json.RawMessage, repeats Repeats) (out json.Raw
 		return inFiche(m) && repeated(m)
 	})
 	answer = slices.DeleteFunc(answer, func(m member) bool {
-		return beside(m) && (sameMember(written, m) || repeated(m)) // a second copy loses nothing
+		if !beside(m) {
+			return false
+		}
+		if own := property(nodes, m.key); len(own) > 0 { // a second copy loses nothing: repaired as the first was
+			value, _, err := t.repair(m.value, own, below)
+			failed = errors.Join(failed, err)
+			return err == nil && sameMember(written, member{key: m.key, value: value})
+		}
+		return sameMember(written, m) || repeated(m)
 	})
 	removed -= len(answer) + len(fiche)
 	if failed != nil {
