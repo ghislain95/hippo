@@ -368,26 +368,29 @@ func TestHostileSources(t *testing.T) {
 	}
 }
 
-// followsLength fails when the time of run grows faster than the length n of its text: 4 times the
-// length takes 4 times as long when each step is linear, 16 times when one is quadratic. No limit in
-// seconds holds: under -race, a loaded CI machine is 40 times slower than a quiet one. Its load may
-// also fall on one of the two measures, so one good pair out of 5 is enough; a quadratic step fails
-// them all. The last run is on the whole length.
+// followsLength fails when the time of run grows faster than the length n of its text. A quarter of
+// the length read 4 times takes as long as the whole when each step is linear, 4 times less when one
+// is quadratic. No limit in seconds holds: under -race, a loaded CI machine is 40 times slower than a
+// quiet one. Both sides last as long, so the load cuts into both alike, where a short run alone slips
+// between two interruptions. It may still fall on one side: one good pair out of 10 is enough, and a
+// quadratic step fails them all. The last run is on the whole length.
 func followsLength(t *testing.T, size int, run func(n int)) {
 	t.Helper()
 	const harmless = 50 * time.Millisecond // below it, the clock measures its own noise
-	var short, long time.Duration
-	for range 5 {
+	var quarters, whole time.Duration
+	for range 10 {
 		start := time.Now()
-		run(size / 4)
-		short = time.Since(start)
+		for range 4 {
+			run(size / 4)
+		}
+		quarters = time.Since(start)
 		start = time.Now()
 		run(size)
-		if long = time.Since(start); long < harmless || long < 8*short {
+		if whole = time.Since(start); whole < harmless || 2*whole < 5*quarters {
 			return
 		}
 	}
-	t.Errorf("%d bytes take %s, 4 times as many take %s", size/4, short, long)
+	t.Errorf("%d bytes take %s, the same in 4 parts %s", size, whole, quarters)
 }
 
 // evalCase is a case of the eval set with the fiche Haiku 5.5 wrote for it in the first run
