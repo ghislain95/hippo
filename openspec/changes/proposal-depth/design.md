@@ -1,0 +1,57 @@
+# Design
+
+## Context
+
+`correctedParent` (`internal/store/categories.go`) gives a proposal the root its parent is under. The tree it reads, `categoryTree`, already answers for any depth: `above(id)` returns the chain up to the root, the nearest first, and whether it ends on a live root.
+
+## Decisions
+
+### D1. The limit is on the proposal, counted from the root
+
+A proposed category has at most two categories above it. With `n` categories above the parent asked for:
+
+| `n` | Level of the parent | Parent given |
+| --- | --- | --- |
+| 0 or 1 | first or second | itself |
+| 2 or more | third or deeper | the one of the second level in its chain |
+
+The parent stays in the branch the AI chose, as deep as allowed: « the nearest valid parent » of RG-55. The limit is one constant of the store, `maxProposalParentLevel = 2`.
+
+Nothing else moves: merged parents are followed first (RG-74), a chain that ends on no live root, or loops, still makes a root, and the match by name (RG-54) is made under the corrected parent.
+
+`rootOf(id)` becomes `upToLevel(id, level)`: `id` itself when it is at that level or above, the category of that level in its chain otherwise. The root is its level 1, the parent of a proposal its level 2.
+
+### D2. The prompt speaks of the path
+
+The référentiel gives each category as `id | path | status | description`. The AI can count the names of a path, not a level it never sees: the rule is « one or two names in its path ». « Never its root » becomes « never a category above it », true at every level.
+
+### D3. The envelope keeps its version
+
+Only the description of `parent_id` changes. A new version would send the items of a batch in flight back to the queue (`envelope_version`), and pay their analysis twice, for answers that stay valid. The golden file of the wire schema is refreshed after the paid run, as its test asks.
+
+### D4. A case of the eval set names its tree
+
+`input.json` gets an optional `tree`: absent, the former starting tree; `deep`, a tree of four levels held by `internal/promptev`. An unknown name is refused, like an unknown member.
+
+The deep tree is not the current starting tree: that one may change, and the cost and the expected paths of the cases would change with it. It is written in `promptev`, invented, and a test keeps its `<categories>` block byte for byte, as for the former one.
+
+`expected.json` gets an optional `proposed_under`: the paths of the parents a proposal may have. Without it, a proposal allowed by `may_propose_category` is accepted anywhere, which would say nothing of the depth. A wrong parent is a « catégorie inattendue », not blocking, as for a category.
+
+Three cases:
+
+| Case | What it shows |
+| --- | --- |
+| `22-spring-boot-deep-tree` | Files in an existing category of the fourth level, not in one above |
+| `23-restaurant-bruges` | Proposes a city on the third level, beside « Lille » |
+| `24-go-generics` | Files in « Tech › Dev » or proposes directly under it, never under a deeper or a higher category |
+
+## Alternatives
+
+- **Moving the twelve cases to the new tree**: every past report would lose its meaning, just after the change of model.
+- **No limit for the AI**: Ghislain chose the third level. A limit also keeps a chain of nights from digging one level further each time.
+- **Rejecting a parent that is too deep**: an attempt lost, and a paid call, for what a correction settles.
+
+## Risks
+
+- The AI may propose a narrow category where « Dev » would do. The review stays the place where the user decides (RG-72), and case 24 accepts both.
+- The same name may exist at two places, « Kubernetes » under « Infra & DevOps » and under « Conteneurs & orchestration ». The AI receives the proposed categories and is asked to reuse them; a merge settles the rest.
