@@ -215,8 +215,8 @@ type NewCategory struct {
 
 // AddCategory inserts a category of userID by SQL, with its normalised name (name_key, RG-54),
 // and returns its id, until E4 writes a category created by the user. The parent must be a
-// category of the same user (composite foreign key); the depth is not checked (RG-51 is the
-// store's). A name whose key a non-deleted category already holds under the same parent fails
+// category of the same user (composite foreign key); the tree has no maximum depth
+// (RG-51). A name whose key a non-deleted category already holds under the same parent fails
 // the test (unique index categories_user_parent_name).
 func AddCategory(t testing.TB, path, userID string, c NewCategory) int64 {
 	t.Helper()
@@ -260,7 +260,7 @@ func buryCategory(t testing.TB, path, what, userID string, id int64, targetID *i
 		date := at.UTC().Format(store.TimeLayout)
 		return tx.ExecContext(context.Background(),
 			`UPDATE categories SET name = '', name_key = '', description = NULL, proposal_reason = NULL, color = NULL,
-			   merged_into_id = ?, deleted_at = ?, updated_at = ?, change_seq = ?
+			   icon = NULL, merged_into_id = ?, deleted_at = ?, updated_at = ?, change_seq = ?
 			 WHERE user_id = ? AND id = ? AND deleted_at IS NULL`,
 			targetID, date, date, seq, userID, id)
 	})
@@ -790,6 +790,18 @@ func SetCategoryColor(t testing.TB, path, userID string, id int64, color *string
 		return tx.ExecContext(context.Background(),
 			`UPDATE categories SET color = ?, updated_at = ?, change_seq = ? WHERE user_id = ? AND id = ?`,
 			color, date, seq, userID, id)
+	})
+}
+
+// SetCategoryParent writes the parent of the category id of userID, nil for a root, by SQL and
+// without any check: the tests of the tree write with it the loops the store refuses (RG-51). The
+// foreign key still wants a category of the same user.
+func SetCategoryParent(t testing.TB, path, userID string, id int64, parentID *int64) {
+	t.Helper()
+	writeSynced(t, path, "set category parent", func(tx *sql.Tx, seq int64, date string) (sql.Result, error) {
+		return tx.ExecContext(context.Background(),
+			`UPDATE categories SET parent_id = ?, updated_at = ?, change_seq = ? WHERE user_id = ? AND id = ?`,
+			parentID, date, seq, userID, id)
 	})
 }
 

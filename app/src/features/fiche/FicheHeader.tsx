@@ -3,7 +3,7 @@ import { StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import { categoryPath, metaParts, standingOf } from '@/features/library/itemText';
 import type { FicheEntry } from '@/features/offline/queries';
 import { Badge } from '@/ui/Badge';
-import { CategoryDot } from '@/ui/CategoryDot';
+import { CategoryIcon } from '@/ui/CategoryIcon';
 import { Icon } from '@/ui/Icon';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
@@ -32,7 +32,7 @@ export function FicheHeader({ entry, showPending, readLabel, onLayout }: Props) 
     <View style={{ gap: theme.spacing.sm }} onLayout={onLayout}>
       {category !== null ? (
         <View style={[styles.row, { gap: theme.spacing.sm }]}>
-          <CategoryDot colour={category.color} />
+          <CategoryIcon icon={category.icon} colour={category.color} />
           <ThemedText size="caption" weight="semibold" style={styles.shrink}>
             {path}
           </ThemedText>

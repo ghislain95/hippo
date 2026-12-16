@@ -166,6 +166,21 @@ func (f fixture) category(t *testing.T, userID, name string, parentID *int64) in
 	return storetest.AddCategory(t, f.dbPath, userID, storetest.NewCategory{Name: name + " fictive", ParentID: parentID, Status: "active"})
 }
 
+// branch adds categories of the owner, each under the one before, the first a root, and returns
+// their ids, root first.
+func (f fixture) branch(t *testing.T, names ...string) []int64 {
+	t.Helper()
+	var (
+		ids    []int64
+		parent *int64
+	)
+	for _, name := range names {
+		id := f.category(t, f.userID, name, parent)
+		ids, parent = append(ids, id), &id
+	}
+	return ids
+}
+
 // inCategory files the owner's items under the category id.
 func (f fixture) inCategory(t *testing.T, id int64, itemIDs ...string) {
 	t.Helper()
@@ -536,6 +551,20 @@ func TestListItems(t *testing.T) {
 			f.inCategory(t, cuisine, a)
 			f.inCategory(t, desserts, b)
 			wantIDs(t, "category Desserts", f.list(t, fmt.Sprintf("category=%d", desserts)).IDs, b)
+		})
+
+		t.Run("Filter by category includes every level below", func(t *testing.T) {
+			f := newFixture(t)
+			ids := f.branch(t, "Tech", "Dev", "Java & Spring")
+			tech, dev, java := f.titled(t, "Une tarte"), f.titled(t, "Une tarte"), f.titled(t, "Une tarte")
+			for i, item := range []string{tech, dev, java} {
+				f.inCategory(t, ids[i], item)
+			}
+			f.inCategory(t, f.categoryID(t, "Cuisine"), f.titled(t, "Une tarte"))
+			for _, search := range []string{"", "&q=tarte"} {
+				wantSameIDs(t, "category Tech"+search, f.list(t, fmt.Sprintf("category=%d%s", ids[0], search)).IDs, tech, dev, java)
+				wantSameIDs(t, "category Dev"+search, f.list(t, fmt.Sprintf("category=%d%s", ids[1], search)).IDs, dev, java)
+			}
 		})
 
 		t.Run("Filter by several tags requires every tag", func(t *testing.T) {

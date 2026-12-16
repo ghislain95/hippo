@@ -20,6 +20,7 @@ import {
   countItems,
   getEntry,
   itemToResume,
+  listDates,
   listItems,
   type ItemFilters,
 } from '@/features/offline/queries';
@@ -77,6 +78,40 @@ describe('Filters select items and combine', () => {
     });
 
     expect((await ids(h, { categoryId: 1 })).sort()).toEqual([inDev.id, inJava.id].sort());
+  });
+
+  test('A category filter includes every level below', async () => {
+    const tech = aCategory(9, 'Tech');
+    const dev = aCategory(1, 'Dev', { parent_id: 9 });
+    const inTech = anItem({ category_id: 9 });
+    const inDev = anItem({ category_id: 1 });
+    const inJava = anItem({ category_id: 2 });
+    const inCuisine = anItem({ category_id: 3 });
+    const h = await copyWith({
+      items: [inTech, inDev, inJava, inCuisine],
+      categories: [JAVA, dev, tech, CUISINE],
+    });
+
+    expect((await ids(h, { categoryId: 1 })).sort()).toEqual([inDev.id, inJava.id].sort());
+    expect((await ids(h, { categoryId: 9 })).sort()).toEqual(
+      [inTech.id, inDev.id, inJava.id].sort(),
+    );
+  });
+
+  test('a category filter ends on two categories under each other', async () => {
+    const inTech = anItem({ category_id: 9 });
+    const inDev = anItem({ category_id: 1 });
+    const h = await copyWith({
+      items: [inTech, inDev, anItem({ category_id: 3 })],
+      categories: [
+        aCategory(9, 'Tech', { parent_id: 1 }),
+        aCategory(1, 'Dev', { parent_id: 9 }),
+        CUISINE,
+      ],
+    });
+
+    expect((await ids(h, { categoryId: 9 })).sort()).toEqual([inTech.id, inDev.id].sort());
+    expect(await countItems(h.db, { categoryId: 1 })).toBe(2);
   });
 
   test('Every tag filtered is required', async () => {
@@ -274,14 +309,16 @@ describe('An item is read with the names the copy holds', () => {
     const recipe = anItem({ title: 'Tarte', content_type: 'recipe', category_id: 3, tag_ids: [1] });
     const h = await copyWith({
       items: [recipe],
-      categories: [{ ...CUISINE, display_color: '#C2571A' }],
+      categories: [
+        { ...CUISINE, display_color: '#C2571A', icon: 'cutlery', display_icon: 'cutlery' },
+      ],
       contentTypes: [aContentType('recipe', 'Recette')],
       tags: [aTag(1, 'dessert')],
     });
 
     expect(await getEntry(h.db, recipe.id)).toEqual({
       item: recipe,
-      category: { id: 3, name: 'Cuisine', color: '#C2571A', root: null },
+      category: { id: 3, name: 'Cuisine', color: '#C2571A', icon: 'cutlery', parents: [] },
       contentTypeName: 'Recette',
       tags: [{ id: 1, name: 'dessert' }],
     });
@@ -294,7 +331,7 @@ describe('An item is read with the names the copy holds', () => {
   });
 });
 
-describe('Pinned items come first within a category', () => {
+describe('Pinned items come first in the lists that ask for them', () => {
   test('Pinned items come first in a category', async () => {
     const olderPinned = anItem({
       category_id: 3,
@@ -304,15 +341,59 @@ describe('Pinned items come first within a category', () => {
     const newer = anItem({ category_id: 3, created_at: '2026-11-05T09:00:00Z' });
     const h = await copyWith({ items: [olderPinned, newer], categories: [CUISINE] });
 
-    expect(await ids(h, { categoryId: 3 })).toEqual([olderPinned.id, newer.id]);
+    expect(await ids(h, { categoryId: 3, pinnedFirst: true })).toEqual([olderPinned.id, newer.id]);
   });
 
-  test('Pinned items keep their place without a category', async () => {
-    const olderPinned = anItem({ is_pinned: true, created_at: '2026-11-01T09:00:00Z' });
-    const newer = anItem({ created_at: '2026-11-05T09:00:00Z' });
+  test('Pinned items come first without any filter and with any other', async () => {
+    const recipe = { content_type: 'recipe', read_status: 'to_read' } as const;
+    const olderPinned = anItem({
+      ...recipe,
+      is_pinned: true,
+      created_at: '2026-11-01T09:00:00Z',
+    });
+    const newer = anItem({ ...recipe, created_at: '2026-11-05T09:00:00Z' });
+    const h = await copyWith({
+      items: [newer, olderPinned],
+      contentTypes: [aContentType('recipe', 'Recette')],
+    });
+
+    for (const filters of [{}, { readStatus: 'to_read' }, { type: 'recipe' }] as const) {
+      expect([filters, await ids(h, { ...filters, pinnedFirst: true })]).toEqual([
+        filters,
+        [olderPinned.id, newer.id],
+      ]);
+    }
+  });
+
+  test('Pinned items keep their place in À trier and during a search', async () => {
+    const olderPinned = anItem({
+      title: 'Levain',
+      is_pinned: true,
+      created_at: '2026-11-01T09:00:00Z',
+    });
+    const newer = anItem({ title: 'Levain', created_at: '2026-11-05T09:00:00Z' });
     const h = await copyWith({ items: [olderPinned, newer] });
 
-    expect(await ids(h)).toEqual([newer.id, olderPinned.id]);
+    for (const filters of [{ unsorted: true }, { q: 'levain' }]) {
+      expect(await ids(h, { ...filters, pinnedFirst: true })).toEqual([newer.id, olderPinned.id]);
+    }
+  });
+
+  test('A list that does not ask for the pinned items first is newest first', async () => {
+    const olderPinned = anItem({
+      category_id: 3,
+      is_pinned: true,
+      created_at: '2026-11-01T09:00:00Z',
+    });
+    const newer = anItem({ category_id: 3, created_at: '2026-11-05T09:00:00Z' });
+    const h = await copyWith({ items: [olderPinned, newer], categories: [CUISINE] });
+
+    // As « À lire » of Aujourd'hui reads it (RG-100); a category alone does not ask for it either.
+    expect(await ids(h, { readStatus: 'to_read', hasFiche: true, limit: 5 })).toEqual([
+      newer.id,
+      olderPinned.id,
+    ]);
+    expect(await ids(h, { categoryId: 3 })).toEqual([newer.id, olderPinned.id]);
   });
 
   test('pinned items keep their place during a search in a category', async () => {
@@ -329,7 +410,43 @@ describe('Pinned items come first within a category', () => {
     });
     const h = await copyWith({ items: [olderPinned, newer], categories: [CUISINE] });
 
-    expect(await ids(h, { q: 'tarte', categoryId: 3 })).toEqual([newer.id, olderPinned.id]);
+    expect(await ids(h, { q: 'tarte', categoryId: 3, pinnedFirst: true })).toEqual([
+      newer.id,
+      olderPinned.id,
+    ]);
+  });
+});
+
+describe('The copy gives the dates of a whole list', () => {
+  test('The dates cover the items not read yet', async () => {
+    const cuisine = Array.from({ length: 120 }, (_, i) =>
+      anItem({
+        category_id: 3,
+        is_pinned: i % 50 === 0,
+        created_at: new Date(Date.parse('2026-11-01T09:00:00Z') + i * 60_000).toISOString(),
+      }),
+    );
+    const h = await copyWith({
+      items: [anItem({ category_id: 1, is_pinned: true }), ...cuisine],
+      categories: [DEV, CUISINE],
+    });
+    const filters = { categoryId: 3, pinnedFirst: true };
+
+    expect(await ids(h, { ...filters, limit: 50 })).toHaveLength(50);
+    const dates = await listDates(h.db, filters);
+
+    expect(dates).toHaveLength(120);
+    expect(dates.filter((date) => date.pinned)).toHaveLength(3);
+    expect(await countItems(h.db, filters)).toBe(120);
+    expect(dates.map((date) => date.createdMs).sort((a, b) => a - b)).toEqual(
+      cuisine.map((item) => Date.parse(item.created_at)),
+    );
+  });
+
+  test('filters that can match nothing give no date', async () => {
+    const h = await copyWith({ items: [anItem()], categories: [CUISINE] });
+
+    expect(await listDates(h.db, { unsorted: true, categoryId: 3 })).toEqual([]);
   });
 });
 
@@ -536,7 +653,7 @@ describe('A card carries the names the copy holds', () => {
     expect(entry?.tags.map((tag) => tag.name)).toEqual(['abricot', 'école', 'zèbre']);
   });
 
-  test('its category with its root and colour, its type name and its tags', async () => {
+  test('its category with those above it and its colour, its type name and its tags', async () => {
     const item: Item = anItem({ category_id: 2, content_type: 'recipe', tag_ids: [2, 1] });
     const h = await copyWith({
       items: [item],
@@ -549,7 +666,13 @@ describe('A card carries the names the copy holds', () => {
 
     expect(entry).toEqual({
       summary: expect.objectContaining({ id: item.id, title: item.title }),
-      category: { id: 2, name: 'Java & Spring', color: '#3A7D44', root: { id: 1, name: 'Dev' } },
+      category: {
+        id: 2,
+        name: 'Java & Spring',
+        color: '#3A7D44',
+        icon: 'folder',
+        parents: [{ id: 1, name: 'Dev' }],
+      },
       contentTypeName: 'Recette',
       tags: [
         { id: 2, name: 'pommes' },

@@ -11,7 +11,7 @@ import (
 	"github.com/ghislain95/hippo/backend/internal/store"
 )
 
-// pathSeparator joins the name of a sub-category to its root's in the référentiel.
+// pathSeparator joins the names of the path of a category, root first, in the référentiel.
 const pathSeparator = " › "
 
 // maxReferentielTags is the number of tags the référentiel lists at most (RG-52,
@@ -47,9 +47,10 @@ func LoadReferentiel(ctx context.Context, catalog Catalog, userID string) (strin
 //
 //   - <types>: one "key | name" line per type by id, " | proposed" added for a proposed type;
 //   - <categories>: one "id | path | status | description" line per category, the roots by id,
-//     each followed by its sub-categories by id, the path joining names with " › "; a line
-//     without description ends with "|". A sub-category whose root is not listed (deleted) is
-//     not listed either;
+//     each category followed by all those below it, by id within a parent, at any depth (RG-51);
+//     the path joins every name from the root down with " › "; a line without description ends
+//     with "|". A category no listed root reaches (its parent is deleted, or a loop) is not
+//     listed;
 //   - <tags>: one line of the tag names joined by ", ", in the order given (most carried first,
 //     then by name: store.ReferentielTags); an empty block when there is none.
 //
@@ -68,19 +69,7 @@ func Referentiel(types []store.ContentType, categories []store.Category, tags []
 		b.WriteByte('\n')
 	}
 	b.WriteString("</types>\n<categories>\n")
-	sorted := slices.SortedFunc(slices.Values(categories), func(x, y store.Category) int { return cmp.Compare(x.ID, y.ID) })
-	for _, root := range sorted {
-		if root.ParentID != nil {
-			continue
-		}
-		rootName := oneLine.Replace(root.Name)
-		writeCategory(&b, root, rootName)
-		for _, sub := range sorted {
-			if sub.ParentID != nil && *sub.ParentID == root.ID {
-				writeCategory(&b, sub, rootName+pathSeparator+oneLine.Replace(sub.Name))
-			}
-		}
-	}
+	writeCategories(&b, categories)
 	b.WriteString("</categories>\n<tags>\n")
 	if len(tags) > 0 {
 		for i, tag := range tags {
@@ -93,6 +82,30 @@ func Referentiel(types []store.ContentType, categories []store.Category, tags []
 	}
 	b.WriteString("</tags>\n</referentiel>")
 	return b.String()
+}
+
+// writeCategories writes the line of each category reached from a root, each parent before those
+// under it, by id within a parent. A category has one parent, so a walk from the roots writes it
+// once and ends.
+func writeCategories(b *strings.Builder, categories []store.Category) {
+	var roots []store.Category
+	under := map[int64][]store.Category{}
+	for _, c := range slices.SortedFunc(slices.Values(categories), func(x, y store.Category) int { return cmp.Compare(x.ID, y.ID) }) {
+		if c.ParentID == nil {
+			roots = append(roots, c)
+		} else {
+			under[*c.ParentID] = append(under[*c.ParentID], c)
+		}
+	}
+	var write func(siblings []store.Category, prefix string)
+	write = func(siblings []store.Category, prefix string) {
+		for _, c := range siblings {
+			path := prefix + oneLine.Replace(c.Name)
+			writeCategory(b, c, path)
+			write(under[c.ID], path+pathSeparator)
+		}
+	}
+	write(roots, "")
 }
 
 func writeCategory(b *strings.Builder, c store.Category, path string) {

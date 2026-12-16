@@ -1,36 +1,39 @@
+import { placeLabel } from '@/features/classification/names';
+import { flattenTree, type CategoryRowOfTree } from '@/features/offline/categoryTree';
 import { listCategories, listContentTypes, listTags } from '@/features/offline/queries';
 import { useCopyQuery, type CopyQuery } from '@/features/offline/useCopyQuery';
 
-import type { FilterKind } from './filterKind';
 import type { LibraryFilterState } from './filters';
-import { useLibraryFilters } from './LibraryFilters';
+
+/** The filters with choices of their own. */
+export type FilterKind = 'category' | 'type' | 'tags';
 
 /** One choice of a sheet. */
 export type FilterChoice = {
   key: string;
   name: string;
   count: number;
-  /** A category's colour. */
-  colour?: string;
-  /** A subcategory, under its root. */
-  nested?: boolean;
+  /** The icon of a category, with its colour. */
+  drawn?: { icon: string; colour: string };
+  /** How many categories are above a category. */
+  depth?: number;
+  /** Where a subcategory is. */
+  place?: string | null;
   selected: (filters: LibraryFilterState) => boolean;
   /** The filters once it is pressed: chosen, or no longer. */
   toggled: (filters: LibraryFilterState) => Partial<LibraryFilterState>;
 };
 
-function categoryChoice(
-  category: { id: number; name: string; item_count: number; display_color: string },
-  nested: boolean,
-): FilterChoice {
+function categoryChoice({ category, parents, depth }: CategoryRowOfTree): FilterChoice {
   const { id, name } = category;
   const selected = (filters: LibraryFilterState) => filters.category?.id === id;
   return {
     key: `category-${id}`,
     name,
     count: category.item_count,
-    colour: category.display_color,
-    nested,
+    drawn: { icon: category.display_icon, colour: category.display_color },
+    depth,
+    place: placeLabel(parents),
     selected,
     toggled: (filters) => ({ category: selected(filters) ? null : { id, name } }),
   };
@@ -38,16 +41,16 @@ function categoryChoice(
 
 /**
  * The choices of a sheet with their counts, the proposed ones included (RG-51, RG-57, RG-58,
- * RG-73): the categories as a tree, the types or the tags. Read again when the copy changes.
+ * RG-73): the categories as a tree, the types or the tags; none without a kind. Read again when the
+ * copy changes.
  */
-export function useFilterChoices(kind: FilterKind): CopyQuery<FilterChoice[]> {
+export function useFilterChoices(kind: FilterKind | null): CopyQuery<FilterChoice[]> {
   return useCopyQuery(['choices', kind], async (db): Promise<FilterChoice[]> => {
     switch (kind) {
+      case null:
+        return [];
       case 'category':
-        return (await listCategories(db)).flatMap((root) => [
-          categoryChoice(root, false),
-          ...root.subcategories.map((category) => categoryChoice(category, true)),
-        ]);
+        return flattenTree(await listCategories(db)).map(categoryChoice);
       case 'type':
         return (await listContentTypes(db)).map(({ key: id, name, item_count: count }) => {
           const selected = (filters: LibraryFilterState) => filters.type?.id === id;
@@ -77,19 +80,4 @@ export function useFilterChoices(kind: FilterKind): CopyQuery<FilterChoice[]> {
         });
     }
   });
-}
-
-/** Clears the filter of a sheet. */
-export function useClearFilter(kind: FilterKind): () => void {
-  const { change } = useLibraryFilters();
-  return () => {
-    switch (kind) {
-      case 'category':
-        return change({ category: null });
-      case 'type':
-        return change({ type: null });
-      case 'tags':
-        return change({ tags: [] });
-    }
-  };
 }

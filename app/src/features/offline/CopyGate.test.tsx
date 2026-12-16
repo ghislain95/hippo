@@ -4,11 +4,22 @@ import { aCategory, anItem, lastPage, middlePage } from '@/features/offline/__fi
 import { answers, type Answer } from '@/features/offline/__fixtures__/fakeServer';
 import { tearDown } from '@/features/offline/__fixtures__/harness';
 import type { CacheDb } from '@/features/offline/db/CacheDb';
-import { inTab, press, pressTab, renderApp, settle, type TabName } from '@/testing/renderApp';
+import {
+  inLibraryList,
+  inTab,
+  inTop,
+  listedTitles,
+  openList,
+  press,
+  pressTab,
+  renderApp,
+  settle,
+  type TabName,
+} from '@/testing/renderApp';
 
 afterEach(tearDown);
 
-const TABS: TabName[] = ['today', 'library', 'explore'];
+const TABS: TabName[] = ['today', 'library'];
 const title = (tab: TabName, name: string) => inTab(tab).queryByRole('header', { name });
 
 describe('Without any copy, a tab says why it is empty', () => {
@@ -22,7 +33,7 @@ describe('Without any copy, a tab says why it is empty', () => {
         inTab(tab).getByText("Hippo copie ta bibliothèque sur l'iPhone pour la lire hors ligne."),
       ).toBeVisible();
       expect(inTab(tab).queryByText('Réessayer')).toBeNull();
-      expect(screen.queryByText('Bibliothèque vide')).toBeNull();
+      expect(screen.queryByText('Encore rien à ranger')).toBeNull();
       expect(screen.queryByText('Rien à lire')).toBeNull();
     }
   });
@@ -43,7 +54,7 @@ describe('Without any copy, a tab says why it is empty', () => {
     await act(async () => held.release?.(answers.page(lastPage({ items: [anItem()] }, 'T1'))));
     for (let i = 0; i < 50; i++) {
       seen.push(
-        screen.queryByText('Bibliothèque vide') !== null ||
+        screen.queryByText('Encore rien à ranger') !== null ||
           screen.queryByText('Rien à lire') !== null,
       );
       await act(async () => {
@@ -52,7 +63,9 @@ describe('Without any copy, a tab says why it is empty', () => {
     }
 
     expect(seen).not.toContain(true);
-    expect(inTab('library').getAllByRole('button', { name: /^Élément de test/ })).toHaveLength(2);
+    expect(
+      inLibraryList().getByRole('button', { name: 'Tous les éléments, 2 éléments' }),
+    ).toBeVisible();
   });
 
   test('Nothing copied and no server', async () => {
@@ -129,9 +142,14 @@ describe('Without any copy, a tab says why it is empty', () => {
         server: (server) => server.answer(answer),
       });
       await pressTab('library');
+      const all = inLibraryList().getByRole('button', { name: 'Tous les éléments, 1 élément' });
+      expect(all).toBeVisible();
+      expect(inTop('library').queryByText('Réessayer')).toBeNull();
 
-      expect(inTab('library').getByRole('button', { name: /^Tarte tatin/ })).toBeVisible();
-      expect(inTab('library').queryByText('Réessayer')).toBeNull();
+      await press(all);
+
+      expect(listedTitles()).toEqual(['Tarte tatin']);
+      expect(inTop('library').queryByText('Réessayer')).toBeNull();
     }
   });
 });
@@ -149,15 +167,15 @@ describe('A full resync is explained', () => {
       'La copie locale ne correspond plus au serveur (sauvegarde restaurée ou plus de 30 jours sans synchro). Hippo la recopie en entier.';
 
     await pressTab('library');
-    expect(inTab('library').getByText(why)).toBeVisible();
-    expect(inTab('library').getByRole('button', { name: /^Tarte tatin/ })).toBeVisible();
-    await pressTab('today');
+    expect(inTop('library').getByText(why)).toBeVisible();
+    expect(inLibraryList().getByRole('button', { name: 'Cuisine, 1 élément' })).toBeVisible();
 
+    await openList({ kind: 'all' });
+    expect(inTop('library').getByText(why)).toBeVisible();
+    expect(listedTitles()).toEqual(['Tarte tatin']);
+
+    await pressTab('today');
     expect(inTab('today').getByText(why)).toBeVisible();
     expect(inTab('today').getByRole('button', { name: /^Tarte tatin/ })).toBeVisible();
-    await pressTab('explore');
-
-    expect(inTab('explore').getByText(why)).toBeVisible();
-    expect(inTab('explore').getByRole('button', { name: /^Cuisine, 1 élément/ })).toBeVisible();
   });
 });

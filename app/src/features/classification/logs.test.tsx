@@ -7,7 +7,7 @@ import { captureConsole } from '@/testing/captureConsole';
 import { writeAnswers } from '@/testing/fakeWrites';
 import { alertsShown, chooseAction, press, pressAlertButton, settle } from '@/testing/renderApp';
 
-import { row, showExplore, tagRow } from './__fixtures__/explore';
+import { row, showShelves, tagRow } from './__fixtures__/shelves';
 
 afterEach(async () => {
   jest.restoreAllMocks();
@@ -17,7 +17,7 @@ afterEach(async () => {
 describe('Managing logs nothing', () => {
   test('Managing logs no name', async () => {
     const printed = captureConsole();
-    const app = await showExplore({
+    const app = await showShelves({
       content: {
         categories: [aCategory(2, 'Tarte tatin')],
         tags: [aTag(6, 'vinaigre'), aTag(7, 'cuisson')],

@@ -41,16 +41,16 @@ type ItemSummary = components['schemas']['ItemSummary'];
 const NO_ITEM: ItemSummary[] = [];
 
 /** The proposals of a review, categories then types in the order answered (review design D6). */
-function proposalsOf(review: Review, names: Record<number, string>): ShownProposal[] {
+function proposalsOf(review: Review, paths: Record<number, string>): ShownProposal[] {
   const answered = new Map(review.proposed_categories.map((c) => [c.id, c.name]));
   return [
     ...review.proposed_categories.map((category) => {
       const parent = category.parent_id;
-      const root = parent === null ? null : (names[parent] ?? answered.get(parent) ?? null);
+      const above = parent === null ? null : (paths[parent] ?? answered.get(parent) ?? null);
       return {
         ref: { kind: 'category' as const, id: category.id, name: category.name },
         count: category.item_count,
-        line: categoryLine(category.item_count, root),
+        line: categoryLine(category.item_count, above),
         reason: category.proposal_reason,
       };
     }),
@@ -89,7 +89,7 @@ export function ReviewScreen() {
   const copy = useReviewEntries(items, readAt);
   const names = copy.answered ? copy.value : undefined;
   const proposals = useMemo(
-    () => (review === undefined ? [] : proposalsOf(review, names?.categoryNames ?? {})),
+    () => (review === undefined ? [] : proposalsOf(review, names?.categoryPaths ?? {})),
     [review, names],
   );
 

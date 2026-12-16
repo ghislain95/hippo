@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/ghislain95/hippo/backend/internal/promptev"
+	"github.com/ghislain95/hippo/backend/internal/store"
 	"github.com/ghislain95/hippo/backend/internal/store/storetest"
 )
 
@@ -20,7 +21,7 @@ func TestCommittedCases(t *testing.T) {
 
 	ctx := context.Background()
 	st := storetest.Open(t)
-	userID, err := st.CreateUser(ctx, "owner", "hash")
+	userID, err := st.CreateUserWithTree(ctx, "owner", "hash", store.FormerStartingTree)
 	if err != nil {
 		t.Fatal(err)
 	}

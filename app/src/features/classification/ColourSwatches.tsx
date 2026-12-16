@@ -8,11 +8,11 @@ import { useTheme } from '@/ui/theme/useTheme';
 import { OptionRow } from './OptionRow';
 
 type Props = {
-  /** The swatch chosen; null for the root's colour, or none. */
+  /** The swatch chosen; null for the colour of those above, or none. */
   value: string | null;
   onChange: (color: string | null) => void;
-  /** A subcategory may take its root's colour (RG-59). */
-  withRootColour: boolean;
+  /** A subcategory may take the colour of the nearest category above with one (RG-59). */
+  withParentColour: boolean;
 };
 
 /**
@@ -20,13 +20,13 @@ type Props = {
  * VoiceOver and drawn in the theme's shade, its light colour the only one sent; a check mark, not
  * the colour, tells the one chosen. A colour stored outside the palette selects none.
  */
-export function ColourSwatches({ value, onChange, withRootColour }: Props) {
+export function ColourSwatches({ value, onChange, withParentColour }: Props) {
   const theme = useTheme();
   return (
     <>
-      {withRootColour ? (
+      {withParentColour ? (
         <OptionRow
-          label="Couleur de la catégorie racine"
+          label="Couleur de la catégorie parente"
           selected={value === null}
           first
           onPress={() => onChange(null)}
@@ -38,7 +38,7 @@ export function ColourSwatches({ value, onChange, withRootColour }: Props) {
           {
             gap: theme.spacing.xs,
             padding: theme.spacing.sm,
-            borderTopWidth: withRootColour ? StyleSheet.hairlineWidth : 0,
+            borderTopWidth: withParentColour ? StyleSheet.hairlineWidth : 0,
             borderTopColor: theme.colors.border,
           },
         ]}

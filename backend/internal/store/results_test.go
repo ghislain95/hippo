@@ -512,6 +512,27 @@ func TestWriteAnalysis(t *testing.T) {
 			wantParent: func(*testing.T, *resultsEnv) *int64 { return nil },
 		},
 		{
+			name: "A parent of the third level is replaced by its root", category: "Quarkus",
+			parent: func(t *testing.T, e *resultsEnv) *int64 {
+				tech := storetest.AddCategory(t, e.path, e.users[0], storetest.NewCategory{Name: "Tech", Status: "active"})
+				if _, err := e.st.UpdateCategory(context.Background(), e.users[0], e.categoryID(t, e.users[0], "Dev"),
+					store.CategoryEdit{ParentID: set(tech)}); err != nil {
+					t.Fatalf("UpdateCategory: %v", err)
+				}
+				return ptr(e.categoryID(t, e.users[0], "Java & Spring"))
+			},
+			wantParent: func(t *testing.T, e *resultsEnv) *int64 { return ptr(e.categoryID(t, e.users[0], "Tech")) },
+		},
+		{
+			name: "a parent in a loop makes a root", category: "Quarkus",
+			parent: func(t *testing.T, e *resultsEnv) *int64 {
+				dev, java := e.categoryID(t, e.users[0], "Dev"), e.categoryID(t, e.users[0], "Java & Spring")
+				storetest.SetCategoryParent(t, e.path, e.users[0], dev, &java)
+				return &java
+			},
+			wantParent: func(*testing.T, *resultsEnv) *int64 { return nil },
+		},
+		{
 			name: "A parent moved under a root gives that root", category: "Desserts",
 			parent: func(t *testing.T, e *resultsEnv) *int64 {
 				cuisine, maison := e.categoryID(t, e.users[0], "Cuisine"), e.categoryID(t, e.users[0], "Maison & quotidien")

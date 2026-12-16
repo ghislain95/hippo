@@ -313,12 +313,65 @@ func TestMergeCategory(t *testing.T) {
 		}
 	})
 
+	t.Run("a merge on three levels is written in the order of the plan, then purged whole", func(t *testing.T) {
+		e := newEditEnv(t)
+		target := e.newCategories(t, "Cible fictive")[0]
+		tools := e.sub(t, target, "Outils", "proposed")
+		tests := e.sub(t, tools, "Tests", "proposed")
+		source := e.newCategories(t, "Source fictive")[0]
+		storetest.SetCategoryColor(t, e.path, e.owner, source, ptr("#AA0000"))
+		theirTools := e.sub(t, source, "outils", "active")
+		theirTests := e.sub(t, theirTools, "TESTS", "active")
+		moved := e.sub(t, theirTools, "Retouche", "active") // inherits the colour of the source
+		below := e.sub(t, moved, "Filtres", "active")
+		items := []string{e.filed(t, theirTests), e.filed(t, source), e.filed(t, below)}
+		sequence := store.SequenceForTest(t, e.st)
+
+		merged := e.mustMerge(t, source, target)
+		if merged.MovedItems != 2 || merged.MovedSubcategories != 1 || merged.MergedSubcategories != 2 {
+			t.Errorf("merged = %+v, want 2 items, 1 subcategory moved, 2 merged, at every level", merged)
+		}
+		// Each row has the next value of the sequence: nothing else advanced it, the released name
+		// included.
+		rows := []int64{tools, tests, moved, below}
+		for i, id := range rows {
+			if got := e.categoryRow(t, id).ChangeSeq; got != sequence+1+int64(i) {
+				t.Errorf("category %d has change_seq %d, want %d", id, got, sequence+1+int64(i))
+			}
+		}
+		for i, id := range items[:2] {
+			if got := e.item(t, e.owner, id).ChangeSeq; got != sequence+5+int64(i) {
+				t.Errorf("item %d has change_seq %d, want %d", i, got, sequence+5+int64(i))
+			}
+		}
+		for i, id := range []int64{theirTests, theirTools, source} {
+			if row := e.categoryRow(t, id); !row.Deleted || row.ChangeSeq != sequence+7+int64(i) {
+				t.Errorf("category = %+v, want a tombstone of change_seq %d", row, sequence+7+int64(i))
+			}
+		}
+		if got := store.SequenceForTest(t, e.st); got != sequence+9 {
+			t.Errorf("sequence = %d, want %d", got, sequence+9)
+		}
+		e.wantKeys(t)
+		want := map[int64]int64{source: target, theirTools: tools, theirTests: tests}
+		if got := e.redirections(t); !reflect.DeepEqual(got, want) {
+			t.Errorf("redirections = %v, want %v", got, want)
+		}
+
+		e.clock.Advance(31 * 24 * time.Hour)
+		counts, err := e.st.PurgeTombstones(ctx, e.clock.Now().Add(-store.TombstoneRetention))
+		if err != nil || counts.Categories != 3 {
+			t.Errorf("PurgeTombstones = %+v, %v; want the three tombstones of the merge", counts, err)
+		}
+	})
+
 	t.Run("a refusal writes nothing", func(t *testing.T) {
 		e := newEditEnv(t)
-		cuisine, dev, java, cloud := e.categoryID(t, "Cuisine"), e.categoryID(t, "Dev"), e.categoryID(t, "Java & Spring"), e.categoryID(t, "Cloud")
+		cuisine, dev, java := e.categoryID(t, "Cuisine"), e.categoryID(t, "Dev"), e.categoryID(t, "Java & Spring")
+		boot := e.sub(t, java, "Spring Boot", "active")
 		gone, withProposal := e.newCategories(t, "Supprimée")[0], e.newCategories(t, "Photo")[0]
 		e.mustDelete(t, gone)
-		e.sub(t, withProposal, "Argentique", "proposed")
+		film := e.sub(t, withProposal, "Argentique", "proposed")
 		others, err := e.st.Categories(ctx, e.other)
 		if err != nil {
 			t.Fatal(err)
@@ -334,8 +387,8 @@ func TestMergeCategory(t *testing.T) {
 			{"an unknown target", e.owner, cuisine, 999999, store.ErrUnknownCategory},
 			{"a deleted target", e.owner, cuisine, gone, store.ErrUnknownCategory},
 			{"another user's target", e.owner, cuisine, others[0].ID, store.ErrUnknownCategory},
-			{"a third level", e.owner, dev, cloud, store.ErrCategoryTooDeep},
-			{"a third level of a proposal", e.owner, withProposal, cloud, store.ErrCategoryTooDeep},
+			{"a category two levels below", e.owner, dev, boot, store.ErrInvalidMergeTarget},
+			{"a proposal below", e.owner, withProposal, film, store.ErrInvalidMergeTarget},
 			{"an unknown category", e.owner, 999999, cuisine, store.ErrNotFound},
 			{"an unknown category into itself", e.owner, 999999, 999999, store.ErrNotFound},
 			{"a deleted category", e.owner, gone, cuisine, store.ErrNotFound},

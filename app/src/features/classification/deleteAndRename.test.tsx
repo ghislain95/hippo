@@ -17,7 +17,7 @@ import {
   settle,
 } from '@/testing/renderApp';
 
-import { explore, row, sent, showExplore, tagRow } from './__fixtures__/explore';
+import { shelves, row, sent, showShelves, tagRow } from './__fixtures__/shelves';
 
 afterEach(tearDown);
 
@@ -26,7 +26,7 @@ const menage = { categories: [aCategory(9, 'Ménage')] };
 
 describe('An empty category is deleted after a confirmation', () => {
   test('A confirmed deletion is sent, then syncs', async () => {
-    const app = await showExplore({ content: menage });
+    const app = await showShelves({ content: menage });
     const held = app.writes.hold();
     app.writes.answer(held.answer);
     const syncsBefore = app.server.requests.length;
@@ -51,7 +51,7 @@ describe('An empty category is deleted after a confirmation', () => {
   });
 
   test('a cancelled deletion sends nothing', async () => {
-    const app = await showExplore({ content: menage });
+    const app = await showShelves({ content: menage });
 
     await chooseAction(row('Ménage'), 'Supprimer');
     await pressAlertButton('Annuler');
@@ -62,7 +62,7 @@ describe('An empty category is deleted after a confirmation', () => {
 
   test('A category the server finds not empty is not deleted', async () => {
     const detail = 'Seule une catégorie sans élément ni sous-catégorie peut être supprimée.';
-    const app = await showExplore({ content: menage });
+    const app = await showShelves({ content: menage });
     app.writes.answer(writeAnswers.problem(409, 'urn:hippo:problem:category-not-empty', detail));
 
     await chooseAction(row('Ménage'), 'Supprimer');
@@ -76,7 +76,7 @@ describe('An empty category is deleted after a confirmation', () => {
 
 describe('A gesture writes to the server, then asks for a sync', () => {
   test('A refused write also asks for a sync', async () => {
-    const app = await showExplore({ content: menage });
+    const app = await showShelves({ content: menage });
     const held = app.writes.hold();
     app.writes.answer(held.answer);
     const syncsBefore = app.server.requests.length;
@@ -94,7 +94,7 @@ describe('A gesture writes to the server, then asks for a sync', () => {
 describe('A type or a tag is renamed in a native prompt', () => {
   test('A tag is renamed and shown as the server kept it', async () => {
     const item = anItem({ tag_ids: [8] });
-    const app = await showExplore({ content: { tags: [aTag(8, 'helm')], items: [item] } });
+    const app = await showShelves({ content: { tags: [aTag(8, 'helm')], items: [item] } });
     app.writes.answer(writeAnswers.ok({ id: 8, name: 'kubernetes-helm', item_count: 1 }));
     app.server.answer(answers.page(lastPage({ tags: [aTag(8, 'kubernetes-helm')] }, 'T3')));
 
@@ -105,17 +105,17 @@ describe('A type or a tag is renamed in a native prompt', () => {
       defaultValue: 'helm',
     });
     await answerPrompt('Kubernetes Helm', 'Renommer');
-    expect(explore().queryByText('Kubernetes Helm')).toBeNull();
+    expect(shelves().queryByText('Kubernetes Helm')).toBeNull();
     await settle();
 
     expect(sent(app)).toEqual([['PATCH', '/api/tags/8', { name: 'Kubernetes Helm' }]]);
     expect(tagRow('kubernetes-helm')).toBeVisible();
-    expect(explore().queryByText('Kubernetes Helm')).toBeNull();
-    expect(explore().queryByText('helm')).toBeNull();
+    expect(shelves().queryByText('Kubernetes Helm')).toBeNull();
+    expect(shelves().queryByText('helm')).toBeNull();
   });
 
   test('A taken tag name points to merging', async () => {
-    const app = await showExplore({
+    const app = await showShelves({
       content: {
         tags: [aTag(5, 'k8s'), aTag(3, 'kubernetes')],
         items: [anItem({ tag_ids: [5, 3] })],
@@ -131,7 +131,7 @@ describe('A type or a tag is renamed in a native prompt', () => {
   });
 
   test('An unchanged or blank name sends nothing', async () => {
-    const app = await showExplore({
+    const app = await showShelves({
       content: {
         contentTypes: [aContentType('tutorial', 'Tuto')],
         tags: [aTag(8, 'helm')],
@@ -155,7 +155,7 @@ describe('A type or a tag is renamed in a native prompt', () => {
   });
 
   test('A type is renamed with the name typed', async () => {
-    const app = await showExplore({
+    const app = await showShelves({
       content: {
         contentTypes: [
           aContentType('video_guide', 'Guide vidéo', { status: 'proposed', has_template: false }),
@@ -175,7 +175,7 @@ describe('A type or a tag is renamed in a native prompt', () => {
   });
 
   test('A type name too long is refused before sending', async () => {
-    const app = await showExplore({
+    const app = await showShelves({
       content: { contentTypes: [aContentType('tutorial', 'Tuto')] },
     });
 

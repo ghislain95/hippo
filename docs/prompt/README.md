@@ -72,7 +72,7 @@ Dans la transaction d'écriture (`store.WriteAnalysis`), avant toute écriture :
 
 Puis, la réponse étant valide, une catégorie proposée est rangée en deux temps, qui ne rejettent jamais :
 
-10. **Correction du parent** (RG-55), d'abord. Parent fusionné : remplacé par sa cible finale, à laquelle s'applique la suite (RG-74). Parent absent, inconnu, supprimé à la main (lui ou sa dernière cible) ou d'un autre utilisateur : racine. Parent sous-catégorie : sa racine si elle n'est pas supprimée, sinon racine. La profondeur (RG-51) tient donc toujours.
+10. **Correction du parent** (RG-55), d'abord. Parent fusionné : remplacé par sa cible finale, à laquelle s'applique la suite (RG-74). Parent absent, inconnu, supprimé à la main (lui ou sa dernière cible) ou d'un autre utilisateur : racine. Parent sous-catégorie, à n'importe quel niveau : la catégorie racine tout en haut de sa branche, ou racine si une catégorie au-dessus de lui est supprimée. Une proposition est donc toujours une racine ou directement sous une racine, quelle que soit la profondeur de l'arbre (RG-51, change `category-levels`).
 11. **Rapprochement** (RG-54), ensuite. Une catégorie non supprimée de l'utilisateur, sous le parent corrigé, de même nom normalisé, est réutilisée telle quelle (RG-56). Nom normalisé : minuscules, accents retirés, espaces intérieurs réduits à un, bords rognés ; « Ménage » = « menage », « Java & Spring » ≠ « Java et Spring ». Sinon la catégorie est créée `proposed`, sans couleur propre (RG-59).
 
 Un champ corrigé à la main (`user_edited`) est validé comme les autres : une réponse invalide sur ce champ reste rejetée. Il ne crée simplement rien et garde sa valeur (RG-61).
@@ -84,7 +84,8 @@ Pour économiser des tokens et éviter des erreurs, l'IA ne fournit pas :
 - le **temps de lecture** de l'original (calculé à l'extraction, RG-25) ;
 - la **version de schéma** (lue dans `x-schema-version` du schéma de la fiche) ;
 - la **version du prompt** et le **modèle** (configuration du backend) ;
-- la **couleur** d'une catégorie proposée (héritée du parent, ou couleur par défaut).
+- la **couleur** d'une catégorie proposée (héritée du parent, ou couleur par défaut) ;
+- l'**icône** d'une catégorie, proposée ou non (RG-130) : l'IA n'en choisit jamais et n'en reçoit aucune, ni dans le référentiel ni ailleurs.
 
 ## Versionner
 

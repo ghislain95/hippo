@@ -19,6 +19,7 @@ Le travail de la V1, découpé en epics et en user stories, **dans l'ordre de r�
 | [E5](#e5--appli-mobile) | L'appli iPhone et son extension de partage | E1, E4 |
 | [E6](#e6--mise-en-production) | Faire tourner Hippo sur le NAS, sauvegardé | E2 |
 | [E8](#e8--veille-v2) | V2 : une édition du matin, actualité générale et veille tech | E5, E6 |
+| [E9](#e9--organiser-la-bibliothèque) | Organiser librement ses catégories, dans un seul onglet Bibliothèque | E4, E5 |
 
 E2 à E4 peuvent commencer en parallèle de E1 : ils n'en dépendent pas. Mais **si E1 échoue, on revoit les ADR 0012 à 0014 avant d'avancer sur E5**. E1 a réussi : ADR-0013 et ADR-0014 sont confirmés, et l'extension sera en Swift ([ADR-0036](adr/0036-extension-de-partage-swift.md)).
 
@@ -560,6 +561,20 @@ Cadré avec Ghislain les 15 et 16 décembre 2026 : sept changes, dans l'ordre. E
 | E8-04 | Garder un article de veille : il devient un élément ; régler le cas d'une source en lien seul | `news-keep` | À cadrer |
 | E8-05 | Choisir ses sujets et ses sources dans l'appli : activer un centre d'intérêt parmi ceux que l'appli propose, chacun avec ses sources (idée de Ghislain du 16 décembre 2026), modifier un sujet, ajouter ou couper une source ; voir celles qui sont en panne | `news-sources` | À cadrer |
 | E8-06 | Suivre une actualité dans le temps | `news-follow` | À cadrer |
+
+---
+
+## E9 — Organiser la bibliothèque
+
+Cadré avec Ghislain les 15 et 16 décembre 2026 : cinq changes (la Bibliothèque en deux fois ; E9-04, qui dépend du prompt, en dernier). Il déplace ses vraies catégories lui-même, dans l'appli : aucun change ne les réorganise à sa place.
+
+| ID | Story | Change | Statut |
+| --- | --- | --- | --- |
+| E9-01 | Ranger ses catégories sans limite de niveaux : créer, déplacer avec tout ce qu'elles contiennent, fusionner, compter et filtrer à toute profondeur (RG-51, RG-55, RG-59, RG-74, [ADR-0042](adr/0042-categories-sans-profondeur-maximale.md)) | `category-levels` | ✅ 16 décembre 2026 ([archive](../openspec/changes/archive/2026-12-16-category-levels/proposal.md)) |
+| E9-02 | Donner une icône à chaque catégorie : posée par Hippo, changée par l'utilisateur, jamais par l'IA. Revoir la liste de départ avec « Tech » (RG-130, [métier § 6](metier.md#6-catégories-de-départ)) | `category-icons` | ✅ 16 décembre 2026 ([archive](../openspec/changes/archive/2026-12-16-category-icons/proposal.md)) |
+| E9-03 | Réunir Bibliothèque et Explorer dans un seul onglet : accès par état de lecture, catégories repliables, une page par catégorie (RG-77, RG-131) | `library-shelves` | ✅ 16 décembre 2026 ([archive](../openspec/changes/archive/2026-12-16-library-shelves/proposal.md)) |
+| E9-05 | Ranger ses catégories dans l'ordre de son choix : « Organiser » en glissant, « Déplacer vers… » à l'appui long | `category-order` | À cadrer |
+| E9-04 | Laisser l'IA proposer des catégories jusqu'au troisième niveau : prompt, enveloppe et passage du jeu de test. D'ici là, une proposition va sous une catégorie racine (RG-55) : Dev rangée sous Tech, une catégorie proposée pour Dev naît sous Tech. Ajouter au jeu de test un référentiel à plus de deux niveaux | `proposal-depth` | À cadrer |
 
 ---
 

@@ -53,7 +53,13 @@ describe('The failed items are read from the copy', () => {
       id: older.id,
       title: 'Comprendre les generics en Go 1.24',
       isPrivate: false,
-      category: { id: 2, name: 'Go', color: expect.any(String), root: { id: 1, name: 'Dev' } },
+      category: {
+        id: 2,
+        name: 'Go',
+        color: expect.any(String),
+        icon: 'folder',
+        parents: [{ id: 1, name: 'Dev' }],
+      },
       lastError: 'too_long',
     });
     expect(failed[2]).toEqual(

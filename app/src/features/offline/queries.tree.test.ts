@@ -7,13 +7,24 @@ import {
   lastPage,
   middlePage,
   recipeFiche,
+  type Category,
 } from '@/features/offline/__fixtures__/builders';
-import { setUp, syncLast, syncPages, tearDown } from '@/features/offline/__fixtures__/harness';
+import { answers } from '@/features/offline/__fixtures__/fakeServer';
+import {
+  setUp,
+  storedToken,
+  syncLast,
+  syncPages,
+  tearDown,
+  type Harness,
+} from '@/features/offline/__fixtures__/harness';
+import { flattenTree } from '@/features/offline/categoryTree';
 import {
   countItems,
   getItem,
   listCategories,
   listContentTypes,
+  listDates,
   listItems,
   listTags,
 } from '@/features/offline/queries';
@@ -22,6 +33,14 @@ afterEach(tearDown);
 
 const ROOT = aCategory(1, 'Cuisine');
 const SUB = aCategory(2, 'Desserts', { parent_id: 1 });
+
+/** The rows of the tree in order: the names from the root down, then the count. */
+async function treeRows(h: Harness): Promise<[string[], number][]> {
+  return flattenTree(await listCategories(h.db)).map(({ category, parents }) => [
+    [...parents, category].map((c) => c.name),
+    category.item_count,
+  ]);
+}
 
 describe('Categories, types and tags carry counts computed from the copy', () => {
   test('A category counts the items of its subcategories', async () => {
@@ -85,6 +104,57 @@ describe('Categories, types and tags carry counts computed from the copy', () =>
     expect(tree).toEqual([expect.objectContaining({ id: 2, item_count: 1, subcategories: [] })]);
   });
 
+  test('A category counts the items of every level below', async () => {
+    const h = await setUp();
+    await syncLast(
+      h,
+      {
+        items: [9, 1, 2].map((id) => anItem({ category_id: id })),
+        categories: [
+          aCategory(2, 'Java & Spring', { parent_id: 1 }),
+          aCategory(1, 'Dev', { parent_id: 9 }),
+          aCategory(9, 'Tech'),
+        ],
+      },
+      'T1',
+    );
+
+    expect(await treeRows(h)).toEqual([
+      [['Tech'], 3],
+      [['Tech', 'Dev'], 2],
+      [['Tech', 'Dev', 'Java & Spring'], 1],
+    ]);
+  });
+
+  test('Categories left under each other halfway through a sync are still given', async () => {
+    const h = await setUp();
+    await syncLast(
+      h,
+      {
+        items: [1, 9, 9].map((id) => anItem({ category_id: id })),
+        categories: [aCategory(9, 'Tech'), aCategory(1, 'Dev', { parent_id: 9 })],
+      },
+      'T1',
+    );
+
+    // Dev, recoloured last, comes on the page the cut leaves out.
+    h.server.answer(
+      answers.page(middlePage({ categories: [aCategory(9, 'Tech', { parent_id: 1 })] }, 'C1')),
+      answers.noAnswer(),
+    );
+    await h.engine.sync();
+    const halfway = [
+      [['Dev'], 3],
+      [['Dev', 'Tech'], 2],
+    ];
+    expect(await treeRows(h)).toEqual(halfway);
+
+    await syncLast(h, { categories: [aCategory(1, 'Dev', { color: '#AA0000' })] }, 'T2');
+    expect(await treeRows(h)).toEqual(halfway);
+    const [dev] = await listCategories(h.db);
+    expect(dev).toMatchObject({ id: 1, parent_id: null, color: '#AA0000' });
+  });
+
   test('roots and subcategories come by name', async () => {
     const h = await setUp();
     await syncLast(
@@ -108,7 +178,7 @@ describe('Categories, types and tags carry counts computed from the copy', () =>
   });
 });
 
-describe("A category's colour is its own, else its root's", () => {
+describe("A category's colour is its own, else that of the nearest category above", () => {
   test('A subcategory takes the new colour of its root', async () => {
     const h = await setUp();
     await syncLast(
@@ -186,6 +256,132 @@ describe("A category's colour is its own, else its root's", () => {
     expect(root?.display_color).toBe('#3A5BC7');
     expect(root?.subcategories[0]?.display_color).toBe('#3A5BC7');
   });
+
+  test('A category takes the colour of the nearest category above that has one', async () => {
+    const h = await setUp();
+    const tech = aCategory(9, 'Tech', { color: '#3A7D44', display_color: '#3A7D44' });
+    await syncLast(
+      h,
+      {
+        categories: [
+          tech,
+          aCategory(1, 'Dev', { parent_id: 9, display_color: '#3A7D44' }),
+          aCategory(2, 'Java & Spring', { parent_id: 1, display_color: '#3A7D44' }),
+          aCategory(3, 'IA', { parent_id: 9, color: '#123456', display_color: '#123456' }),
+          aCategory(4, 'Modèles', { parent_id: 3, display_color: '#123456' }),
+        ],
+      },
+      'T1',
+    );
+
+    await syncLast(
+      h,
+      { categories: [{ ...tech, color: '#AA0000', display_color: '#AA0000' }] },
+      'T2',
+    );
+
+    const colours = flattenTree(await listCategories(h.db)).map(({ category }) => [
+      category.name,
+      category.display_color,
+    ]);
+    expect(Object.fromEntries(colours)).toEqual({
+      Tech: '#AA0000',
+      Dev: '#AA0000',
+      'Java & Spring': '#AA0000',
+      IA: '#123456',
+      Modèles: '#123456',
+    });
+  });
+});
+
+describe("A category's icon is its own, else that of the nearest category above", () => {
+  /** The icon shown for each category of the copy, by name. */
+  async function icons(h: Harness): Promise<Record<string, string>> {
+    return Object.fromEntries(
+      flattenTree(await listCategories(h.db)).map(({ category }) => [
+        category.name,
+        category.display_icon,
+      ]),
+    );
+  }
+
+  /** A category as a server older than the icons answers it. */
+  function withoutIcons(category: Category): Category {
+    const older: Partial<Category> = { ...category };
+    delete older.icon;
+    delete older.display_icon;
+    return older as Category;
+  }
+
+  const CHOUX = aCategory(3, 'Choux', { parent_id: 2 });
+
+  test('A subcategory takes the new icon of the category above', async () => {
+    const h = await setUp();
+    await syncLast(
+      h,
+      {
+        categories: [
+          { ...ROOT, icon: 'book', display_icon: 'book' },
+          { ...SUB, display_icon: 'book' },
+          { ...CHOUX, display_icon: 'book' },
+        ],
+      },
+      'T1',
+    );
+
+    await syncLast(h, { categories: [{ ...ROOT, icon: 'film', display_icon: 'film' }] }, 'T2');
+
+    expect(await icons(h)).toEqual({ Cuisine: 'film', Desserts: 'film', Choux: 'film' });
+  });
+
+  test('A subcategory keeps its own icon', async () => {
+    const h = await setUp();
+    await syncLast(
+      h,
+      {
+        categories: [
+          { ...ROOT, icon: 'book', display_icon: 'book' },
+          { ...SUB, icon: 'film', display_icon: 'film' },
+        ],
+      },
+      'T1',
+    );
+
+    expect(await icons(h)).toEqual({ Cuisine: 'book', Desserts: 'film' });
+  });
+
+  test('A category whose parent is not in the copy takes the icon the server sent', async () => {
+    const h = await setUp();
+    await syncLast(h, { categories: [{ ...SUB, display_icon: 'book' }, CHOUX] }, 'T1');
+
+    expect(await icons(h)).toEqual({ Desserts: 'book', Choux: 'book' });
+  });
+
+  test('A copy filled before the icons shows folders, then the icons', async () => {
+    const h = await setUp();
+    const item = anItem({ category_id: 2 });
+    await syncLast(
+      h,
+      {
+        items: [item],
+        categories: [ROOT, SUB, CHOUX, aCategory(4, 'Voyages')].map(withoutIcons),
+      },
+      'T1',
+    );
+    const folders = { Cuisine: 'folder', Desserts: 'folder', Choux: 'folder', Voyages: 'folder' };
+    expect(await icons(h)).toEqual(folders);
+    const sentBefore = h.server.requests.length;
+
+    await syncLast(h, { categories: [{ ...SUB, icon: 'book', display_icon: 'book' }] }, 'T2');
+
+    expect(await icons(h)).toEqual({ ...folders, Desserts: 'book', Choux: 'book' });
+    expect(await getItem(h.db, item.id)).toEqual(item);
+    // One incremental sync, from the token the copy had.
+    expect(h.server.requests.slice(sentBefore)).toEqual([
+      expect.objectContaining({ syncToken: 'T1', cursor: null }),
+    ]);
+    expect(await storedToken(h.db)).toBe('T2');
+  });
 });
 
 describe('An item is read complete from the copy', () => {
@@ -212,7 +408,8 @@ describe('An item is read complete from the copy', () => {
 });
 
 describe('The copy holds a year of captures', () => {
-  test('10 000 items are listed and searched quickly', async () => {
+  /** A copy of 10 000 items, one an hour. */
+  async function yearOfCaptures(): Promise<Harness> {
     const h = await setUp();
     const total = 10_000;
     const perPage = 100;
@@ -231,6 +428,11 @@ describe('The copy holds a year of captures', () => {
         : middlePage({ items }, `C${p + 1}`);
     });
     await syncPages(h, ...pages);
+    return h;
+  }
+
+  test('10 000 items are listed and searched quickly', async () => {
+    const h = await yearOfCaptures();
 
     let started = Date.now();
     const list = await listItems(h.db, { limit: 50 });
@@ -256,5 +458,30 @@ describe('The copy holds a year of captures', () => {
     expect(searchMs).toBeLessThan(1000);
     expect(readyMs).toBeLessThan(1000);
     expect(countMs).toBeLessThan(1000);
+  }, 60_000);
+
+  test('A year of captures is dated quickly', async () => {
+    const h = await yearOfCaptures();
+
+    let started = Date.now();
+    const dates = await listDates(h.db, { pinnedFirst: true });
+    const datesMs = Date.now() - started;
+    started = Date.now();
+    const counts = [];
+    for (const filters of [
+      { readStatus: 'to_read' },
+      { readStatus: 'in_progress' },
+      { pinned: true },
+      { unsorted: true },
+      {},
+    ] as const) {
+      counts.push(await countItems(h.db, filters));
+    }
+    const countsMs = Date.now() - started;
+
+    expect(dates).toHaveLength(10_000);
+    expect(counts).toEqual([10_000, 0, 0, 10_000, 10_000]);
+    expect(datesMs).toBeLessThan(1000);
+    expect(countsMs).toBeLessThan(1000);
   }, 60_000);
 });

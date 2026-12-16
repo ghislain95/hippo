@@ -25,7 +25,7 @@ import (
 
 const (
 	problemUnknownCategory  = "urn:hippo:problem:unknown-category"
-	problemCategoryTooDeep  = "urn:hippo:problem:category-too-deep"
+	problemCategoryLoop     = "urn:hippo:problem:category-loop"
 	problemNameTaken        = "urn:hippo:problem:name-taken"
 	problemCategoryNotEmpty = "urn:hippo:problem:category-not-empty"
 	// unknownCategoryID is an id no category has.
@@ -37,9 +37,9 @@ const (
 	devBlue = "#3F71D3"
 )
 
-// startingPalette is the colour of each starting root of the category palette chosen on
-// 7 December 2026 (openspec/changes/category-palette): the oracle of the tests, written apart
-// from the store's starting tree.
+// startingPalette is the colour of each root of the former starting tree, the one the users of the
+// fixtures have, in the category palette chosen on 7 December 2026 (openspec/changes/category-palette):
+// the oracle of the tests, written apart from the store's trees.
 var startingPalette = map[string]string{
 	"Dev": "#3F71D3", "IA": "#895FC9", "Infra & DevOps": "#088187", "Actu tech": "#667789",
 	"Maison & quotidien": "#946F04", "Cuisine": "#BC5805", "Plantes": "#32851B", "Jeux vidéo": "#AD52A7",
@@ -233,47 +233,9 @@ func (f fixture) unknownParents(t *testing.T) map[string]int64 {
 	}
 }
 
-// startingNames are the starting categories in creation order, a subcategory after its root and
-// indented (docs/metier.md section 6).
-var startingNames = []string{
-	"Dev", "  Java & Spring", "  Bases de données", "  Front & mobile", "  Architecture & pratiques",
-	"IA", "  Outils & agents", "  Modèles", "  Usages au quotidien",
-	"Infra & DevOps", "  Conteneurs & orchestration", "  CI/CD", "  Cloud", "  Auto-hébergement",
-	"Actu tech", "Maison & quotidien", "  Ménage", "  Bricolage", "  Astuces pratiques",
-	"Cuisine", "Plantes", "Jeux vidéo", "Voyages & sorties", "  Lille",
-}
-
 func TestListCategories(t *testing.T) {
 	t.Parallel()
 	// Requirement « The categories are listed flat ».
-	t.Run("The starting tree is listed", func(t *testing.T) {
-		f := newFixture(t)
-		rows := f.categories(t)
-		if len(rows) != 24 || len(startingNames) != 24 {
-			t.Fatalf("%d categories listed, want 24", len(rows))
-		}
-		var (
-			root      any
-			rootColor string
-			last      int64
-		)
-		for i, want := range startingNames {
-			name, sub := strings.CutPrefix(want, "  ")
-			assertMembers(t, rows[i], map[string]any{"name": name, "status": "active", "item_count": float64(0)})
-			if sub {
-				assertMembers(t, rows[i], map[string]any{"parent_id": root, "color": nil, "display_color": rootColor})
-			} else {
-				root, rootColor = rows[i]["id"], startingPalette[name]
-				assertMembers(t, rows[i], map[string]any{"parent_id": nil, "color": rootColor, "display_color": rootColor})
-			}
-			if id := idOf(t, rows[i]); id <= last {
-				t.Errorf("category %d is listed after %d, want in creation order", id, last)
-			} else {
-				last = id
-			}
-		}
-	})
-
 	t.Run("A proposed category is listed with its reason", func(t *testing.T) {
 		f := newFixture(t)
 		infra := f.categoryID(t, "Infra & DevOps")
@@ -317,6 +279,32 @@ func TestListCategories(t *testing.T) {
 		assertMembers(t, f.listed(t, plainSub), map[string]any{"color": nil, "display_color": devBlue})
 	})
 
+	t.Run("The list counts every level below", func(t *testing.T) {
+		f := newFixture(t)
+		ids := f.branch(t, "Un", "Deux", "Trois", "Quatre")
+		for i, id := range ids {
+			f.inCategory(t, id, f.syncLink(t, testToken, i == len(ids)-1)) // the deepest one is private
+		}
+		for i, count := range []float64{4, 3, 2, 1} {
+			assertMembers(t, f.listed(t, ids[i]), map[string]any{"item_count": count})
+		}
+	})
+
+	t.Run("The list gives the colour of the nearest category above that has one", func(t *testing.T) {
+		f := newFixture(t)
+		ids := f.branch(t, "Un", "Deux", "Trois", "Quatre")
+		storetest.SetCategoryColor(t, f.dbPath, f.userID, ids[0], ptrTo("#3A7D44"))
+		storetest.SetCategoryColor(t, f.dbPath, f.userID, ids[2], ptrTo("#AA0000"))
+		for i, want := range []map[string]any{
+			{"color": "#3A7D44", "display_color": "#3A7D44"},
+			{"color": nil, "display_color": "#3A7D44"},
+			{"color": "#AA0000", "display_color": "#AA0000"},
+			{"color": nil, "display_color": "#AA0000"},
+		} {
+			assertMembers(t, f.listed(t, ids[i]), want)
+		}
+	})
+
 	t.Run("Another user's categories are never listed", func(t *testing.T) {
 		f := newFixture(t)
 		const marker = "Jardin marker"
@@ -341,47 +329,9 @@ func TestListCategories(t *testing.T) {
 	})
 }
 
-// TestStartingPalette follows the requirement « The starting roots carry the colours of the
-// category palette » of openspec/changes/category-palette/specs/category-management/spec.md; its
-// scenarios on a migrated database are tests of the store (migrations_palette_test.go).
-func TestStartingPalette(t *testing.T) {
-	t.Parallel()
-	t.Run("A new user's starting roots carry their palette colour", func(t *testing.T) {
-		f := newFixture(t)
-		rows := f.categories(t)
-		if len(rows) != 24 {
-			t.Fatalf("%d categories listed, want 24", len(rows))
-		}
-		colorOf := map[any]string{}
-		roots, subs := 0, 0
-		for _, r := range rows {
-			if r["parent_id"] != nil {
-				continue
-			}
-			want, ok := startingPalette[r["name"].(string)]
-			if !ok {
-				t.Fatalf("root %v is no starting root", r["name"])
-			}
-			assertMembers(t, r, map[string]any{"color": want, "display_color": want})
-			colorOf[r["id"]] = want
-			roots++
-		}
-		for _, r := range rows {
-			if r["parent_id"] == nil {
-				continue
-			}
-			assertMembers(t, r, map[string]any{"color": nil, "display_color": colorOf[r["parent_id"]]})
-			subs++
-		}
-		if roots != 9 || subs != 15 {
-			t.Errorf("%d roots and %d subcategories, want 9 and 15", roots, subs)
-		}
-	})
-}
-
 func TestCreateCategory(t *testing.T) {
 	t.Parallel()
-	// Requirement « A category is created active ».
+	// Requirement « A category is created active, at any level ».
 	t.Run("A root category is created", func(t *testing.T) {
 		f := newFixture(t)
 		got := f.created(t, members{"name": "Photo"})
@@ -420,10 +370,16 @@ func TestCreateCategory(t *testing.T) {
 		}
 	})
 
-	t.Run("A third level is refused at creation", func(t *testing.T) {
+	t.Run("A category is created at any level", func(t *testing.T) {
 		f := newFixture(t)
-		f.refusedCreation(t, members{"name": "Spring Boot", "parent_id": f.categoryID(t, "Java & Spring")},
-			http.StatusBadRequest, problemCategoryTooDeep)
+		java := f.categoryID(t, "Java & Spring")
+		boot := f.created(t, members{"name": "Spring Boot", "parent_id": java})
+		assertMembers(t, boot, map[string]any{"name": "Spring Boot", "parent_id": float64(java), "status": "active"})
+		tests := f.created(t, members{"name": "Tests", "parent_id": idOf(t, boot)})
+		assertMembers(t, tests, map[string]any{"name": "Tests", "parent_id": boot["id"], "status": "active"})
+		for _, created := range []map[string]any{boot, tests} {
+			assertMembers(t, f.listed(t, idOf(t, created)), created)
+		}
 	})
 
 	t.Run("null members are absent ones", func(t *testing.T) {

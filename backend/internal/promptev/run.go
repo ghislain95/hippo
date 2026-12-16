@@ -278,7 +278,10 @@ func (e *environment) open(ctx context.Context) (err error) {
 	if e.temp, _, err = extraction.OpenTempDir(filepath.Join(e.dir, "tmp")); err != nil {
 		return err
 	}
-	e.userID, err = e.store.EnsureSingleUser(ctx, "evalprompt") // no API, so no token to hash
+	// The former starting tree, frozen: the requests keep their bytes, and the paths the cases
+	// expect stay true, whatever tree a new user gets (category-icons design D5). No API, so no
+	// token to hash.
+	e.userID, err = e.store.CreateUserWithTree(ctx, "owner", "evalprompt", store.FormerStartingTree)
 	return err
 }
 
@@ -385,19 +388,27 @@ func (e *environment) answer(ctx context.Context, item store.Item) (Answer, erro
 	return a, nil
 }
 
-// CategoryPaths returns the path of each category by its id, as the référentiel writes it: its
-// name, after its root's and « › » for a sub-category.
+// CategoryPaths returns the path of each category by its id, as the référentiel writes it: every
+// name from the root down, at any depth, joined by « › ». A category already in the path ends it,
+// so that a loop does too.
 func CategoryPaths(categories []store.Category) map[int64]string {
-	names := map[int64]string{}
+	byID := map[int64]store.Category{}
 	for _, c := range categories {
-		names[c.ID] = c.Name
+		byID[c.ID] = c
 	}
 	paths := map[int64]string{}
 	for _, c := range categories {
-		paths[c.ID] = c.Name
-		if c.ParentID != nil {
-			paths[c.ID] = names[*c.ParentID] + " › " + c.Name
+		path, seen := c.Name, map[int64]bool{c.ID: true}
+		for above := c.ParentID; above != nil && !seen[*above]; {
+			parent, ok := byID[*above]
+			if !ok {
+				break
+			}
+			seen[parent.ID] = true
+			path = parent.Name + " › " + path
+			above = parent.ParentID
 		}
+		paths[c.ID] = path
 	}
 	return paths
 }

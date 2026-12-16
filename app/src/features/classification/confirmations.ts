@@ -22,15 +22,18 @@ export function deleteConfirmation(stored: string): Confirmation {
   };
 }
 
-/** G2: a category merged; a root with subcategories says where they go. */
+/**
+ * G2: a category merged; one with subcategories says where they go. The target is named by its whole
+ * path (`pathOf`): two branches may hold the same name, and a merge is final.
+ */
 export function categoryMergeConfirmation(
   source: { name: string; item_count: number },
-  target: { name: string },
+  targetPath: string,
   withSubcategories: boolean,
 ): Confirmation {
   const name = oneLine(source.name);
   const count = source.item_count;
-  const into = oneLine(target.name);
+  const into = oneLine(targetPath);
   const items =
     count === 0
       ? `« ${name} » est vide et disparaît.`

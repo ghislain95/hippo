@@ -54,6 +54,22 @@ func indexOf(lines []string, want string) int {
 	return -1
 }
 
+// wantFollowing fails unless lines hold want, one right after the other.
+func wantFollowing(t *testing.T, lines []string, want ...string) {
+	t.Helper()
+	first := indexOf(lines, want[0])
+	if first < 0 || first+len(want) > len(lines) || !slices.Equal(lines[first:first+len(want)], want) {
+		t.Errorf("lines =\n%s\nwant, one right after the other,\n%s", strings.Join(lines, "\n"), strings.Join(want, "\n"))
+	}
+}
+
+// under adds the category c of userID under parent, at any level, and returns its id.
+func (e *env) under(t *testing.T, userID string, parent int64, c storetest.NewCategory) int64 {
+	t.Helper()
+	c.ParentID = &parent
+	return storetest.AddCategory(t, e.path, userID, c)
+}
+
 // categoryID returns the id of the category name of userID.
 func (e *env) categoryID(t *testing.T, userID, name string) int64 {
 	t.Helper()
@@ -69,6 +85,35 @@ func (e *env) categoryID(t *testing.T, userID, name string) int64 {
 	t.Fatalf("no category %q", name)
 	return 0
 }
+
+// twoLevelBlock is the <categories> block of the starting tree with a proposed « Kubernetes » under
+// « Infra & DevOps », recorded on 16 December 2026 from the code that knew two levels only, before
+// any change of the tree (category-levels, design D8): a tree of two levels keeps these bytes.
+const twoLevelBlock = `1 | Dev | active | Développement logiciel : langages, frameworks, bases de données, conception, tests.
+2 | Dev › Java & Spring | active |
+3 | Dev › Bases de données | active |
+4 | Dev › Front & mobile | active |
+5 | Dev › Architecture & pratiques | active |
+6 | IA | active | Intelligence artificielle, en particulier appliquée au développement.
+7 | IA › Outils & agents | active |
+8 | IA › Modèles | active |
+9 | IA › Usages au quotidien | active |
+10 | Infra & DevOps | active | Infrastructure, déploiement, exploitation, réseau, NAS.
+11 | Infra & DevOps › Conteneurs & orchestration | active |
+12 | Infra & DevOps › CI/CD | active |
+13 | Infra & DevOps › Cloud | active |
+14 | Infra & DevOps › Auto-hébergement | active |
+25 | Infra & DevOps › Kubernetes | proposed | Orchestration de conteneurs avec Kubernetes.
+15 | Actu tech | active | Actualités et annonces du monde de la tech qui ne relèvent pas d'un domaine précis.
+16 | Maison & quotidien | active | Entretien de la maison, astuces de la vie de tous les jours.
+17 | Maison & quotidien › Ménage | active |
+18 | Maison & quotidien › Bricolage | active |
+19 | Maison & quotidien › Astuces pratiques | active |
+20 | Cuisine | active | Recettes, techniques et astuces de cuisine.
+21 | Plantes | active | Entretien des plantes d'intérieur et d'extérieur.
+22 | Jeux vidéo | active | Jeux, matériel, émulation.
+23 | Voyages & sorties | active | Lieux à visiter, restaurants, sorties, voyages.
+24 | Voyages & sorties › Lille | active |`
 
 func TestReferentiel(t *testing.T) {
 	t.Parallel()
@@ -99,9 +144,13 @@ func TestReferentiel(t *testing.T) {
 
 	t.Run("A new user gets the starting tree", func(t *testing.T) {
 		e := newEnv(t)
-		userID := e.user(t, "owner")
+		userID := e.startingUser(t, "owner")
 		lines := refBlock(t, e.referentielOf(t, userID), "categories")
-		roots, subs := 0, 0
+		described := map[string]bool{
+			"Tech": true, "Tech › Dev": true, "Tech › IA": true, "Tech › Infra & DevOps": true, "Tech › Actus": true,
+			"Cuisine": true, "Jeux vidéo": true, "Maison & quotidien": true, "Plantes": true, "Voyages & sorties": true,
+		}
+		roots, without := 0, 0
 		for _, line := range lines {
 			m := categoryLine.FindStringSubmatch(line)
 			if m == nil {
@@ -110,20 +159,23 @@ func TestReferentiel(t *testing.T) {
 			if m[3] != "active" {
 				t.Errorf("line %q is not active", line)
 			}
-			if strings.Contains(m[2], " › ") {
-				subs++
-				if m[4] != "" {
-					t.Errorf("sub-category %q has a description", line)
-				}
-				continue
+			if !strings.Contains(m[2], " › ") {
+				roots++
 			}
-			roots++
+			if (m[4] != "") != described[m[2]] {
+				t.Errorf("line %q: description %t, want %t", line, m[4] != "", described[m[2]])
+			}
 			if m[4] == "" {
-				t.Errorf("root %q has no description", line)
+				without++
 			}
 		}
-		if len(lines) != 24 || roots != 9 || subs != 15 {
-			t.Errorf("%d lines, %d roots, %d sub-categories; want 24, 9, 15", len(lines), roots, subs)
+		if len(lines) != 25 || roots != 6 || without != 15 {
+			t.Errorf("%d lines, %d roots, %d without description; want 25, 6, 15", len(lines), roots, without)
+		}
+		// Word for word the one of docs/metier.md section 6, which Ghislain confirms.
+		want := fmt.Sprintf("%d | Tech | active | Informatique et numérique : ce qui ne relève d'aucune de ses sous-catégories.", e.categoryID(t, userID, "Tech"))
+		if lines[0] != want {
+			t.Errorf("first line %q, want %q", lines[0], want)
 		}
 	})
 
@@ -155,7 +207,7 @@ func TestReferentiel(t *testing.T) {
 
 	t.Run("A user never sees another user's categories", func(t *testing.T) {
 		e := newEnv(t)
-		first, second := e.user(t, "first"), e.user(t, "second")
+		first, second := e.startingUser(t, "first"), e.startingUser(t, "second")
 		storetest.AddCategory(t, e.path, second, storetest.NewCategory{
 			Name: "Jardin secret", Description: ptr("Ce que garde le second utilisateur."), Status: "active",
 		})
@@ -183,22 +235,24 @@ func TestReferentiel(t *testing.T) {
 
 	t.Run("A sub-category follows its root with its path", func(t *testing.T) {
 		e := newEnv(t)
-		userID := e.user(t, "owner")
+		userID := e.startingUser(t, "owner")
 		lines := refBlock(t, e.referentielOf(t, userID), "categories")
-		dev := indexOf(lines, fmt.Sprintf("%d | Dev | active | Développement logiciel : langages, frameworks, bases de données, conception, tests.",
-			e.categoryID(t, userID, "Dev")))
-		java := indexOf(lines, fmt.Sprintf("%d | Dev › Java & Spring | active |", e.categoryID(t, userID, "Java & Spring")))
-		ia := indexOf(lines, fmt.Sprintf("%d | IA | active | Intelligence artificielle, en particulier appliquée au développement.",
+		wantFollowing(t, lines,
+			fmt.Sprintf("%d | Tech | active | Informatique et numérique : ce qui ne relève d'aucune de ses sous-catégories.", e.categoryID(t, userID, "Tech")),
+			fmt.Sprintf("%d | Tech › Dev | active | Développement logiciel : langages, frameworks, bases de données, conception, tests.",
+				e.categoryID(t, userID, "Dev")),
+			fmt.Sprintf("%d | Tech › Dev › Java & Spring | active |", e.categoryID(t, userID, "Java & Spring")))
+		java := indexOf(lines, fmt.Sprintf("%d | Tech › Dev › Java & Spring | active |", e.categoryID(t, userID, "Java & Spring")))
+		ia := indexOf(lines, fmt.Sprintf("%d | Tech › IA | active | Intelligence artificielle, en particulier appliquée au développement.",
 			e.categoryID(t, userID, "IA")))
-		if dev < 0 || java < 0 || ia < 0 || dev >= java || java >= ia {
-			t.Errorf("lines of Dev, Java & Spring, IA at %d, %d, %d; want all present, in this order:\n%s",
-				dev, java, ia, strings.Join(lines, "\n"))
+		if java < 0 || ia < 0 || java >= ia {
+			t.Errorf("lines of Java & Spring and IA at %d and %d; want both, in this order:\n%s", java, ia, strings.Join(lines, "\n"))
 		}
 	})
 
 	t.Run("A root category carries its description", func(t *testing.T) {
 		e := newEnv(t)
-		userID := e.user(t, "owner")
+		userID := e.startingUser(t, "owner")
 		want := fmt.Sprintf("%d | Cuisine | active | Recettes, techniques et astuces de cuisine.", e.categoryID(t, userID, "Cuisine"))
 		if indexOf(refBlock(t, e.referentielOf(t, userID), "categories"), want) < 0 {
 			t.Errorf("no line %q", want)
@@ -222,12 +276,99 @@ func TestReferentiel(t *testing.T) {
 		}
 	})
 
+	t.Run("A tree of two levels gives the same block as before", func(t *testing.T) {
+		e := newEnv(t)
+		userID := e.user(t, "owner")
+		e.under(t, userID, e.categoryID(t, userID, "Infra & DevOps"), storetest.NewCategory{
+			Name: "Kubernetes", Description: ptr("Orchestration de conteneurs avec Kubernetes."),
+			Status: "proposed", ProposalReason: ptr("Plusieurs articles sur Kubernetes."),
+		})
+		if got := strings.Join(refBlock(t, e.referentielOf(t, userID), "categories"), "\n"); got != twoLevelBlock {
+			t.Errorf("<categories> =\n%s\nwant\n%s", got, twoLevelBlock)
+		}
+	})
+
+	t.Run("A category of the fourth level is listed with its whole path", func(t *testing.T) {
+		e := newEnv(t)
+		userID := e.user(t, "owner")
+		java := e.categoryID(t, userID, "Java & Spring")
+		boot := e.under(t, userID, java, storetest.NewCategory{Name: "Spring Boot", Status: "active"})
+		tests := e.under(t, userID, boot, storetest.NewCategory{Name: "Tests", Status: "active"})
+		wantFollowing(t, refBlock(t, e.referentielOf(t, userID), "categories"),
+			fmt.Sprintf("%d | Dev › Java & Spring | active |", java),
+			fmt.Sprintf("%d | Dev › Java & Spring › Spring Boot | active |", boot),
+			fmt.Sprintf("%d | Dev › Java & Spring › Spring Boot › Tests | active |", tests),
+			fmt.Sprintf("%d | Dev › Bases de données | active |", e.categoryID(t, userID, "Bases de données")))
+	})
+
+	t.Run("A moved category is listed at its new place", func(t *testing.T) {
+		e := newEnv(t)
+		userID := e.user(t, "owner")
+		dev := e.categoryID(t, userID, "Dev")
+		tech := storetest.AddCategory(t, e.path, userID, storetest.NewCategory{Name: "Tech", Status: "active"})
+		storetest.SetCategoryParent(t, e.path, userID, dev, &tech)
+		want := []string{
+			fmt.Sprintf("%d | Tech | active |", tech),
+			fmt.Sprintf("%d | Tech › Dev | active | Développement logiciel : langages, frameworks, bases de données, conception, tests.", dev),
+		}
+		for _, name := range []string{"Java & Spring", "Bases de données", "Front & mobile", "Architecture & pratiques"} {
+			want = append(want, fmt.Sprintf("%d | Tech › Dev › %s | active |", e.categoryID(t, userID, name), name))
+		}
+		lines := refBlock(t, e.referentielOf(t, userID), "categories")
+		wantFollowing(t, lines, want...)
+		if len(lines) != 25 {
+			t.Errorf("%d lines, want the 24 starting categories and Tech, once each", len(lines))
+		}
+	})
+
 	t.Run("A deleted category is not listed", func(t *testing.T) {
 		e := newEnv(t)
 		userID := e.user(t, "owner")
 		storetest.DeleteCategory(t, e.path, userID, e.categoryID(t, userID, "Plantes"))
 		if ref := e.referentielOf(t, userID); strings.Contains(ref, "Plantes") {
 			t.Errorf("the référentiel names a deleted category:\n%s", ref)
+		}
+	})
+}
+
+// TestReferentielIcons follows the requirement « The référentiel lists types and categories in a
+// stable order » of openspec/changes/category-icons/specs/classification/spec.md: no icon reaches
+// the AI (RG-130).
+func TestReferentielIcons(t *testing.T) {
+	t.Parallel()
+	t.Run("An icon changes nothing the AI receives", func(t *testing.T) {
+		e := newEnv(t)
+		userID := e.user(t, "owner")
+		id := e.note(t, userID, "Une idée")
+		read := func() string {
+			_, parsed := e.build(t, userID)
+			return parsed.of(t, id).referentiel(t)
+		}
+		before := read()
+		icon := "carrot"
+		updated, err := e.st.UpdateCategory(context.Background(), userID, e.categoryID(t, userID, "Cuisine"),
+			store.CategoryEdit{Icon: store.Change[string]{Set: true, Value: &icon}})
+		if err != nil || updated.DisplayIcon() != icon {
+			t.Fatalf("UpdateCategory = %+v, %v; want the icon", updated, err)
+		}
+		after := read()
+		if after != before {
+			t.Errorf("the référentiel changed:\n%s\nwas\n%s", after, before)
+		}
+		for _, key := range []string{"carrot", "folder", "icon"} {
+			if strings.Contains(after, key) {
+				t.Errorf("the référentiel holds %q", key)
+			}
+		}
+	})
+
+	t.Run("the icons of a new user are not in the référentiel", func(t *testing.T) {
+		e := newEnv(t)
+		ref := e.referentielOf(t, e.startingUser(t, "owner"))
+		for _, key := range []string{"computer", "smartphone", "magic_wand", "game_controller", "light_bulb", "map_pin", "icon"} {
+			if strings.Contains(ref, key) {
+				t.Errorf("the référentiel holds %q", key)
+			}
 		}
 	})
 }

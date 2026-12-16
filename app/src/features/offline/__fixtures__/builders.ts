@@ -87,6 +87,8 @@ export function aCategory(id: number, name: string, overrides: Partial<Category>
     proposal_reason: null,
     color: null,
     display_color: '#3A5BC7',
+    icon: null,
+    display_icon: 'folder',
     item_count: 0,
     created_at: '2026-10-01T08:00:00Z',
     updated_at: '2026-10-01T08:00:00Z',

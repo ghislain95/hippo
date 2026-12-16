@@ -1,5 +1,5 @@
 import { aCategory, aContentType, aTag } from '@/features/offline/__fixtures__/builders';
-import type { CategoryNode } from '@/features/offline/queries';
+import { pathOf, type CategoryNode, type CategoryRowOfTree } from '@/features/offline/categoryTree';
 
 import {
   categoryMergeTargets,
@@ -10,7 +10,7 @@ import {
 
 type Category = ReturnType<typeof aCategory>;
 
-const node = (category: Category, subcategories: Category[] = []): CategoryNode => ({
+const node = (category: Category, subcategories: CategoryNode[] = []): CategoryNode => ({
   ...category,
   subcategories,
 });
@@ -20,19 +20,17 @@ const java = aCategory(4, 'Java & Spring', { parent_id: 1 });
 const infra = aCategory(3, 'Infra & DevOps');
 const kubernetes = aCategory(7, 'Kubernetes', { parent_id: 3, status: 'proposed' });
 const spring = aCategory(8, 'Spring');
-const tree = [node(dev, [java]), node(infra, [kubernetes]), node(spring)];
+const tree = [node(dev, [node(java)]), node(infra, [node(kubernetes)]), node(spring)];
 
-const names = (targets: { category: Category; root: Category | null }[]) =>
-  targets.map(({ category, root }) =>
-    root === null ? category.name : `${root.name} › ${category.name}`,
-  );
+const names = (targets: CategoryRowOfTree[]) =>
+  targets.map(({ category, parents }) => pathOf(category, parents));
 
 describe('categoryMergeTargets', () => {
   test.each<[string, Category, string[]]>([
     [
-      'a root with subcategories: other roots only, never itself nor a subcategory',
+      'a root with subcategories: every other category, never itself nor those below it',
       infra,
-      ['Dev', 'Spring'],
+      ['Dev', 'Dev › Java & Spring', 'Spring'],
     ],
     [
       'a root without subcategory: every other category, subcategories included',
@@ -53,20 +51,28 @@ describe('categoryMergeTargets', () => {
     expect(names(categoryMergeTargets(source, tree))).toEqual(expected);
   });
 
+  test('a subcategory of the third level: those above it, not those below it', () => {
+    const boot = aCategory(5, 'Spring Boot', { parent_id: 4 });
+    const starters = aCategory(6, 'Starters', { parent_id: 5 });
+    const deep = [node(dev, [node(java, [node(boot, [node(starters)])])])];
+
+    expect(names(categoryMergeTargets(boot, deep))).toEqual(['Dev', 'Dev › Java & Spring']);
+  });
+
   test('a lone category has no target', () => {
     expect(categoryMergeTargets(spring, [node(spring)])).toEqual([]);
   });
 
-  test('a root with subcategories cannot go into a subcategory listed among the roots', () => {
+  test('a root with subcategories can go into a subcategory listed among the roots', () => {
     const lille = aCategory(5, 'Lille', { parent_id: 40 });
     expect(
-      names(categoryMergeTargets(dev, [node(dev, [java]), node(lille), node(spring)])),
-    ).toEqual(['Spring']);
+      names(categoryMergeTargets(dev, [node(dev, [node(java)]), node(lille), node(spring)])),
+    ).toEqual(['Lille', 'Spring']);
   });
 
   test('a subcategory listed among the roots can take any other category', () => {
     const lille = aCategory(5, 'Lille', { parent_id: 40 });
-    expect(names(categoryMergeTargets(lille, [node(dev, [java]), node(lille)]))).toEqual([
+    expect(names(categoryMergeTargets(lille, [node(dev, [node(java)]), node(lille)]))).toEqual([
       'Dev',
       'Dev › Java & Spring',
     ]);

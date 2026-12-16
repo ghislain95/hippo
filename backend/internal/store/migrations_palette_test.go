@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -16,9 +17,10 @@ import (
 	"github.com/ghislain95/hippo/backend/internal/store/storetest"
 )
 
-// The tests of this file follow openspec/changes/category-palette/specs: the scenarios of
-// category-management and offline-sync on a database migrated from version 13 to
-// 00014_category_palette.sql, one subtest per scenario, named after it.
+// The tests of this file follow openspec/changes/category-palette/specs, as category-icons changed
+// them: the scenarios of category-management and offline-sync on a database migrated from version 13
+// to 00014_category_palette.sql, one subtest per scenario, named after it. Those that say what 00014
+// alone writes stop at version 14: 00016_category_icons.sql advances some of the same rows again.
 
 const (
 	// paletteDefault is the default category colour of the deltas: the Dev blue of the palette.
@@ -305,32 +307,23 @@ func TestMigrationCategoryPalette(t *testing.T) {
 		if err != nil || len(listed) != 24+3 { // the starting tree, 901, 902 and 903
 			t.Fatalf("ListCategories = %d categories (%v), want 27", len(listed), err)
 		}
-		fresh, err := st.ListCategories(ctx, newUser(t, st, "fresh"))
-		if err != nil || len(fresh) != len(startingTree) {
-			t.Fatalf("a new user's categories = %d (%v), want %d", len(fresh), err, len(startingTree))
-		}
 		byID := map[int64]store.SyncCategory{}
 		for _, c := range listed {
 			byID[c.ID] = c
 		}
-		for i, want := range startingTree {
+		for _, want := range formerTree {
 			c := byID[seed.CategoryIDs[want.name]]
 			display := want.color
 			if want.parent != "" {
 				display = startingColor(t, want.parent)
 			}
-			if c.Name != want.name || !equalPtr(c.Color, colorOrNil(want.color)) || c.DisplayColor() != display {
+			if c.Name != want.name || !equalPtr(c.Color, textOrNil(want.color)) || c.DisplayColor() != display {
 				t.Errorf("%q: color %q, display_color %q; want %q, %q", want.name, colorText(c.Color), c.DisplayColor(), want.color, display)
-			}
-			// The same colours as a user just created: the SQL palette and the seeding agree.
-			if f := fresh[i]; f.Name != c.Name || !equalPtr(f.Color, c.Color) || f.DisplayColor() != c.DisplayColor() {
-				t.Errorf("%q: migrated color %q, display %q; a new user's %q, %q",
-					want.name, colorText(c.Color), c.DisplayColor(), colorText(f.Color), f.DisplayColor())
 			}
 		}
 	})
 
-	t.Run("the palette of the migration is the palette of the seeding, byte for byte", func(t *testing.T) {
+	t.Run("the palette of the migration is the one of the former starting tree, byte for byte", func(t *testing.T) {
 		source := store.MigrationSQLForTest(t, "00014_category_palette.sql")
 		_, values, found := strings.Cut(source, "INSERT INTO category_palette (name, color) VALUES")
 		values, _, ended := strings.Cut(values, ";")
@@ -338,7 +331,7 @@ func TestMigrationCategoryPalette(t *testing.T) {
 			t.Fatal("the migration holds no INSERT INTO category_palette (name, color) VALUES … ;")
 		}
 		pairs := regexp.MustCompile(`\('([^']*)', '([^']*)'\)`).FindAllStringSubmatch(values, -1)
-		seeding := store.StartingPaletteForTest()
+		seeding := store.FormerPaletteForTest()
 		if len(pairs) != len(seeding) || len(seeding) != 9 {
 			t.Fatalf("the migration holds %d pairs, the seeding %d roots; want 9 each", len(pairs), len(seeding))
 		}
@@ -452,44 +445,68 @@ func TestMigrationCategoryPalette(t *testing.T) {
 	// Requirement « A category whose displayed colour changes comes with it ».
 	t.Run("The palette comes with every category whose displayed colour changes", func(t *testing.T) {
 		seed, path := version13(t)
-		changed := ofUser(t, rawDB(t, path), seed.UserID, displayedDefault(paletteRows(t, rawDB(t, path))))
-		st := startService(t, path)
+		db := rawDB(t, path)
+		changed := ofUser(t, db, seed.UserID, displayedDefault(paletteRows(t, db)))
 
-		page, err := st.ReadSync(ctx, seed.UserID, store.SyncWindow{From: sequenceBefore, Limit: 500})
-		if err != nil {
-			t.Fatalf("ReadSync: %v", err)
-		}
+		storetest.CreateAtVersion(t, path, 14)
+
+		// The rows past the sequence, in its order, and the colour of each.
+		db = rawDB(t, path)
+		written := columnsByID(t, db)
 		var got []int64
-		for _, c := range page.Categories {
-			got = append(got, c.ID)
+		for id, row := range written {
+			if seq, err := strconv.ParseInt(row["change_seq"], 10, 64); err != nil {
+				t.Fatalf("change_seq of %d: %v", id, err)
+			} else if seq > sequenceBefore && row["user_id"] == seed.UserID {
+				got = append(got, id)
+			}
 		}
+		slices.Sort(got)
 		if !slices.Equal(got, changed) {
-			t.Errorf("the sync answers categories %v, want %v", got, changed)
-		}
-		if len(page.Items)+len(page.ContentTypes)+len(page.Tags)+len(page.Tombstones) != 0 || page.More {
-			t.Errorf("the sync answers %d items, %d types, %d tags, %d tombstones, more %t; want categories only",
-				len(page.Items), len(page.ContentTypes), len(page.Tags), len(page.Tombstones), page.More)
+			t.Errorf("the migration wrote the categories %v, want %v", got, changed)
 		}
 		ids := seed.CategoryIDs
 		for _, left := range []string{"Infra & DevOps", "Conteneurs & orchestration", "CI/CD", "Cloud", "Auto-hébergement", "Modèles", "Jeux vidéo"} {
 			if slices.Contains(got, ids[left]) {
-				t.Errorf("%q is answered, its displayed colour does not change", left)
+				t.Errorf("%q is written, its displayed colour does not change", left)
 			}
 		}
 		if slices.Contains(got, 904) {
-			t.Error("the tombstone 904 is answered")
+			t.Error("the tombstone 904 is written")
 		}
-		listed := listedByID(t, st, seed.UserID)
-		for _, c := range page.Categories {
-			if want := listed[c.ID].DisplayColor(); c.DisplayColor() != want {
-				t.Errorf("category %d answered with display_color %q, listed %q", c.ID, c.DisplayColor(), want)
+		palette := []string{"Dev", "IA", "Maison & quotidien", "Voyages & sorties"}
+		for _, root := range palette {
+			if color := written[ids[root]]["color"]; color != startingColor(t, root) {
+				t.Errorf("%q has the colour %s, want %s", root, color, startingColor(t, root))
 			}
 		}
-		for _, root := range []string{"Dev", "IA", "Maison & quotidien", "Voyages & sorties"} {
-			wantListed(t, listed, root, ids[root], startingColor(t, root), startingColor(t, root))
+		for _, table := range []string{"items", "content_types", "tags"} {
+			var past int
+			if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM `+table+` WHERE change_seq > ?`, sequenceBefore).Scan(&past); err != nil || past != 0 {
+				t.Errorf("%d rows of %s past the sequence (%v), want none", past, table, err)
+			}
+		}
+
+		// Once every migration is applied, a sync from that sequence answers them.
+		st := startService(t, path)
+		page, err := st.ReadSync(ctx, seed.UserID, store.SyncWindow{From: sequenceBefore, Limit: 500})
+		if err != nil {
+			t.Fatalf("ReadSync: %v", err)
+		}
+		answered := map[int64]store.SyncCategory{}
+		for _, c := range page.Categories {
+			answered[c.ID] = c
+		}
+		for _, id := range changed {
+			if _, ok := answered[id]; !ok {
+				t.Errorf("the sync does not answer category %d", id)
+			}
+		}
+		for _, root := range palette {
+			wantListed(t, answered, root, ids[root], startingColor(t, root), startingColor(t, root))
 		}
 		for _, other := range []int64{ids["Actu tech"], ids["Plantes"], 901, 902, 903, 906} {
-			wantListed(t, listed, fmt.Sprint(other), other, "", paletteDefault)
+			wantListed(t, answered, fmt.Sprint(other), other, "", paletteDefault)
 		}
 	})
 
@@ -501,7 +518,7 @@ func TestMigrationCategoryPalette(t *testing.T) {
 		epoch := storetest.DatabaseEpoch(t, path)
 		start := time.Now().UTC().Truncate(time.Millisecond)
 
-		startService(t, path)
+		storetest.CreateAtVersion(t, path, 14)
 
 		end := time.Now().UTC()
 		db = rawDB(t, path)
@@ -562,8 +579,8 @@ func TestMigrationCategoryPalette(t *testing.T) {
 		if !slices.ContainsFunc(before, func(line string) bool { return strings.Contains(line, seed.OtherUserID) }) {
 			t.Error("the dump holds no row of the second user")
 		}
-		if got := storetest.MigrationVersion(t, path); got != latestVersion {
-			t.Errorf("version = %d, want %d", got, latestVersion)
+		if got := storetest.MigrationVersion(t, path); got != 14 {
+			t.Errorf("version = %d, want 14", got)
 		}
 		if got := storetest.IntegrityCheck(t, path); got != "ok" {
 			t.Errorf("integrity_check = %q", got)
@@ -594,8 +611,17 @@ func TestMigrationCategoryPalette(t *testing.T) {
 				}
 				got = append(got, category.ID)
 			}
-			if !slices.Equal(got, c.want) {
-				t.Errorf("user %s is answered %v, want %v", c.userID, got, c.want)
+			// What 00014 changed, and what 00016 advances: the categories that show an icon.
+			want := slices.Clone(c.want)
+			for id, listed := range listedByID(t, st, c.userID) {
+				if listed.DisplayIcon() != store.DefaultCategoryIcon && !slices.Contains(want, id) {
+					want = append(want, id)
+				}
+			}
+			slices.Sort(got)
+			slices.Sort(want)
+			if !slices.Equal(got, want) {
+				t.Errorf("user %s is answered %v, want %v", c.userID, got, want)
 			}
 		}
 	})
@@ -652,10 +678,10 @@ func colorText(color *string) string {
 	return *color
 }
 
-// colorOrNil is nil for "", else a pointer to color.
-func colorOrNil(color string) *string {
-	if color == "" {
+// textOrNil is nil for "", else a pointer to text.
+func textOrNil(text string) *string {
+	if text == "" {
 		return nil
 	}
-	return &color
+	return &text
 }

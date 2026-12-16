@@ -150,6 +150,18 @@ describe('The proposals come first, each with its reason and three gestures', ()
     }
   });
 
+  test('A proposed category under a subcategory shows the path above it', async () => {
+    await showReview(aReview({ proposed_categories: [kubernetes()] }), {
+      content: copyWithBlock({
+        categories: [aCategory(9, 'Tech'), aCategory(3, 'Infra & DevOps', { parent_id: 9 })],
+      }),
+    });
+
+    expect(
+      proposal('category', 7).getByText('Sous Tech › Infra & DevOps · 3 éléments'),
+    ).toBeVisible();
+  });
+
   test('A proposed type is shown with its count and generic fiche', async () => {
     await showReview(aReview({ proposed_content_types: [videoGuide()] }));
 
@@ -450,7 +462,7 @@ describe('The review is drawn as its validated mockup', () => {
     expect(proposal('category', 7).getAllByRole('button')).toHaveLength(3);
   });
 
-  test('the badges of an item are in the warning colour, as in Explorer', async () => {
+  test('the badges of an item are in the warning colour, as on the shelves', async () => {
     const helm = anItem({
       title: 'Helm',
       category_id: 7,

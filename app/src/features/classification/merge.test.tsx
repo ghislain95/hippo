@@ -22,7 +22,7 @@ import {
   typeSearch,
 } from '@/testing/renderApp';
 
-import { items, row, sent, showExplore, tagRow } from './__fixtures__/explore';
+import { items, row, sent, showShelves, tagRow } from './__fixtures__/shelves';
 
 afterEach(tearDown);
 
@@ -31,14 +31,16 @@ const targets = () => within(screen.getByTestId('merge-targets'));
 const offered = () =>
   targets()
     .queryAllByRole('button')
-    .map((target) => String(target.props.accessibilityLabel).replace(/, \d+ éléments?$/, ''));
+    .map((target) =>
+      String(target.props.accessibilityLabel).replace(/(, dans .+)?, \d+ éléments?$/, ''),
+    );
 const target = (name: string) =>
-  targets().getByRole('button', { name: new RegExp(`^${name}, \\d+ éléments?$`) });
+  targets().getByRole('button', { name: new RegExp(`^${name}(, dans .+)?, \\d+ éléments?$`) });
 const lastAlert = () => alertsShown().at(-1);
 
 describe('A merge chooses a valid target, then asks for confirmation', () => {
   test('The category targets leave out what is impossible', async () => {
-    await showExplore({
+    await showShelves({
       content: {
         categories: [
           aCategory(1, 'Dev'),
@@ -51,11 +53,77 @@ describe('A merge chooses a valid target, then asks for confirmation', () => {
 
     await chooseAction(row('Infra & DevOps'), 'Fusionner dans…');
 
-    expect(offered()).toEqual(['Dev']);
+    expect(offered()).toEqual(['Dev', 'Java & Spring']);
+  });
+
+  test('The category targets leave out every level below', async () => {
+    await showShelves({
+      content: {
+        categories: [
+          aCategory(9, 'Tech'),
+          aCategory(1, 'Dev', { parent_id: 9 }),
+          aCategory(2, 'Java & Spring', { parent_id: 1 }),
+          aCategory(4, 'Spring Boot', { parent_id: 2 }),
+        ],
+      },
+    });
+
+    await chooseAction(row('Dev'), 'Fusionner dans…');
+
+    expect(offered()).toEqual(['Tech']);
+  });
+
+  test('The confirmation names a target subcategory by its whole path', async () => {
+    await showShelves({
+      content: {
+        categories: [
+          aCategory(5, 'Maison'),
+          aCategory(6, 'Outils', { parent_id: 5 }),
+          aCategory(1, 'Dev'),
+          aCategory(2, 'Outils', { parent_id: 1 }),
+          aCategory(7, 'Bricolage'),
+        ],
+      },
+    });
+
+    await chooseAction(row('Bricolage'), 'Fusionner dans…');
+    await press(targets().getByRole('button', { name: 'Outils, dans Maison, 0 élément' }));
+
+    expect(lastAlert()?.title).toBe('Fusionner « Bricolage » dans « Maison › Outils » ?');
+  });
+
+  test('The merge targets tell apart two categories of the same name', async () => {
+    await showShelves({
+      content: {
+        categories: [
+          aCategory(9, 'Tech'),
+          aCategory(1, 'Dev', { parent_id: 9 }),
+          aCategory(2, 'Outils', { parent_id: 1 }),
+          aCategory(5, 'Maison'),
+          aCategory(6, 'Outils', { parent_id: 5 }),
+          aCategory(7, 'Bricolage'),
+        ],
+      },
+    });
+
+    await chooseAction(row('Bricolage'), 'Fusionner dans…');
+
+    expect(
+      targets()
+        .getAllByRole('button')
+        .map((choice) => choice.props.accessibilityLabel),
+    ).toEqual([
+      'Maison, 0 élément',
+      'Outils, dans Maison, 0 élément',
+      'Tech, 0 élément',
+      'Dev, dans Tech, 0 élément',
+      'Outils, dans Tech › Dev, 0 élément',
+    ]);
+    expect(targets().getAllByText('Outils')).toHaveLength(2);
   });
 
   test("A category without subcategory can go into another's subcategory", async () => {
-    await showExplore({
+    await showShelves({
       content: {
         categories: [
           aCategory(1, 'Dev'),
@@ -71,7 +139,7 @@ describe('A merge chooses a valid target, then asks for confirmation', () => {
   });
 
   test('A cancelled merge sends nothing', async () => {
-    const app = await showExplore({
+    const app = await showShelves({
       content: {
         categories: [
           aCategory(3, 'Infra & DevOps'),
@@ -100,7 +168,7 @@ describe('A merge chooses a valid target, then asks for confirmation', () => {
   });
 
   test('A confirmed category merge sends its target, then syncs', async () => {
-    const app = await showExplore({
+    const app = await showShelves({
       content: { categories: [aCategory(7, 'Kubernetes'), aCategory(3, 'Infra & DevOps')] },
     });
     const held = app.writes.hold();
@@ -115,12 +183,12 @@ describe('A merge chooses a valid target, then asks for confirmation', () => {
     await settle();
 
     expect(sent(app)).toEqual([['POST', '/api/categories/7/merge', { target_id: 3 }]]);
-    expect(app.pathname()).toBe('/explore');
+    expect(app.pathname()).toBe('/library');
     expect(app.server.requests).toHaveLength(syncsBefore + 1);
   });
 
   test('The confirmation of a root with subcategories says where they go', async () => {
-    await showExplore({
+    await showShelves({
       content: {
         categories: [
           aCategory(10, 'Conteneurs'),
@@ -139,7 +207,7 @@ describe('A merge chooses a valid target, then asks for confirmation', () => {
   });
 
   test('A type merge says the fiches stay generic', async () => {
-    const app = await showExplore({
+    const app = await showShelves({
       content: {
         contentTypes: [
           aContentType('video_guide', 'Guide vidéo', { status: 'proposed', has_template: false }),
@@ -166,7 +234,7 @@ describe('A merge chooses a valid target, then asks for confirmation', () => {
   });
 
   test('A tag target is searched by name and confirmed', async () => {
-    const app = await showExplore({
+    const app = await showShelves({
       content: {
         tags: [aTag(5, 'k8s'), aTag(3, 'kubernetes'), aTag(2, 'nas')],
         items: [...items(5, { tag_ids: [5] }), anItem({ tag_ids: [5, 3, 2] })],
@@ -199,7 +267,7 @@ describe('A merge chooses a valid target, then asks for confirmation', () => {
 describe('A refusal of the server is said', () => {
   test('A type accepted meanwhile is not merged', async () => {
     const detail = 'Seul un type de contenu proposé peut être fusionné.';
-    const app = await showExplore({
+    const app = await showShelves({
       content: {
         contentTypes: [
           aContentType('video_guide', 'Guide vidéo', { status: 'proposed', has_template: false }),
@@ -220,7 +288,7 @@ describe('A refusal of the server is said', () => {
 
 describe('A merge whose answer is lost can be sent again as is', () => {
   test('A merge sent again after a lost answer succeeds', async () => {
-    const app = await showExplore({
+    const app = await showShelves({
       content: {
         tags: [aTag(5, 'k8s'), aTag(3, 'kubernetes')],
         items: [anItem({ tag_ids: [5, 3] })],
@@ -251,12 +319,12 @@ describe('A merge whose answer is lost can be sent again as is', () => {
       ['POST', '/api/tags/5/merge', { target_id: 3 }],
     ]);
     expect(app.server.requests).toHaveLength(syncsBefore + 2);
-    expect(app.pathname()).toBe('/explore');
+    expect(app.pathname()).toBe('/library');
   });
 });
 
 describe('An unknown merge or category link', () => {
-  test('opens Explorer', async () => {
+  test('opens the shelves', async () => {
     for (const url of [
       '/merge/folder/1',
       '/merge/category/abc',
@@ -265,7 +333,7 @@ describe('An unknown merge or category link', () => {
     ]) {
       const app = await renderApp({ content: {}, initialUrl: url });
       // As `/filter/unknown` (navigation.test.tsx): the path, not the native bar, is checked.
-      expect(app.pathname()).toBe('/explore');
+      expect(app.pathname()).toBe('/library');
     }
   });
 
@@ -296,8 +364,8 @@ describe('An unknown merge or category link', () => {
 });
 
 describe('A merge sheet closed while its write waits', () => {
-  test('Annuler while a merge waits stays on Explorer', async () => {
-    const app = await showExplore({
+  test('Annuler while a merge waits stays on the shelves', async () => {
+    const app = await showShelves({
       content: { categories: [aCategory(7, 'Kubernetes'), aCategory(3, 'Infra & DevOps')] },
     });
     const held = app.writes.hold();
@@ -307,12 +375,12 @@ describe('A merge sheet closed while its write waits', () => {
     await pressAlertButton('Fusionner');
 
     await press(screen.getByRole('button', { name: 'Annuler' }));
-    expect(app.pathname()).toBe('/explore');
+    expect(app.pathname()).toBe('/library');
     held.release(writeAnswers.ok(aCategory(3, 'Infra & DevOps')));
     await settle();
 
-    expect(app.pathname()).toBe('/explore');
-    expect(shownTab()).toBe('explore');
+    expect(app.pathname()).toBe('/library');
+    expect(shownTab()).toBe('library');
   });
 });
 
@@ -320,7 +388,7 @@ describe('A merge sheet left open', () => {
   test('a sync after a refusal keeps the targets drawn while the copy is read again', async () => {
     // Reads of the copy made slow, so that the sheet is seen while it reads again.
     const slow = { on: false };
-    const app = await showExplore({
+    const app = await showShelves({
       content: {
         tags: [aTag(5, 'k8s'), aTag(3, 'kubernetes')],
         items: [anItem({ tag_ids: [5, 3] })],

@@ -1,0 +1,110 @@
+import { useCallback, useRef, type ReactElement } from 'react';
+import {
+  FlatList,
+  StyleSheet,
+  View,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
+} from 'react-native';
+
+import { CopyGate } from '@/features/offline/CopyGate';
+import type { CopyGateState } from '@/features/offline/useCopyGate';
+import { useTheme } from '@/ui/theme/useTheme';
+
+import { BackToTop } from './BackToTop';
+import { BandTitle } from './BandTitle';
+import { ItemRow } from './ItemRow';
+import type { ListRow, ShownList } from './useList';
+import { usePullToSync } from './usePullToSync';
+
+type Props = {
+  list: ShownList;
+  gate: CopyGateState;
+  /** Above the rows, scrolling with them. */
+  header: ReactElement;
+  /** Why the list is empty, once it has been read; null when nothing is to be said. */
+  empty: ReactElement | null;
+  /** What is listed: the list goes back to its top when this changes. */
+  of: unknown;
+};
+
+/**
+ * The items of a list of the library under the titles of their bands, in one `FlatList`: the first
+ * subview of its screen, which the large title and the insets follow (library design D6). Titles
+ * scroll with the rows: a sticky one would stick behind the translucent bar (library-shelves
+ * design D6).
+ */
+export function ItemList({ list, gate, header, empty, of }: Props) {
+  const theme = useTheme();
+  const pull = usePullToSync();
+  const scroll = useRef<FlatList<ListRow>>(null);
+  const offset = useRef<number | null>(null);
+  const { q } = list;
+
+  const onScroll = useCallback((event: NativeSyntheticEvent<NativeScrollEvent>) => {
+    offset.current = event.nativeEvent.contentOffset.y;
+  }, []);
+  const renderItem = useCallback(
+    ({ item: row }: { item: ListRow }) => (
+      <View style={{ paddingHorizontal: theme.spacing.lg }}>
+        {row.band === null ? (
+          <ItemRow entry={row.entry} q={q} first={row.first} last={row.last} />
+        ) : (
+          <BandTitle band={row.band} />
+        )}
+      </View>
+    ),
+    [theme, q],
+  );
+
+  return (
+    <>
+      <FlatList
+        ref={scroll}
+        testID="library-list"
+        style={{ backgroundColor: theme.colors.background }}
+        contentContainerStyle={[styles.grow, { paddingBottom: theme.spacing.xl }]}
+        contentInsetAdjustmentBehavior="automatic"
+        scrollToOverflowEnabled
+        onScroll={onScroll}
+        scrollEventThrottle={16}
+        keyboardDismissMode="on-drag"
+        keyboardShouldPersistTaps="handled"
+        data={gate === 'content' ? list.rows : []}
+        keyExtractor={keyOf}
+        renderItem={renderItem}
+        onEndReached={list.more}
+        onEndReachedThreshold={1}
+        refreshing={pull.refreshing}
+        onRefresh={pull.onRefresh}
+        ListHeaderComponent={
+          // Without bands, nothing else keeps the first row away from what is above it.
+          <View
+            testID="list-header"
+            style={{ paddingBottom: q === '' || list.rows.length === 0 ? 0 : theme.spacing.lg }}
+          >
+            {header}
+          </View>
+        }
+        ListEmptyComponent={
+          gate !== 'content' ? (
+            <CopyGate gate={gate} />
+          ) : list.settled ? (
+            (empty ?? undefined)
+          ) : undefined
+        }
+      />
+      <BackToTop list={scroll} offset={offset} of={of} />
+    </>
+  );
+}
+
+function keyOf(row: ListRow): string {
+  return row.key;
+}
+
+const styles = StyleSheet.create({
+  grow: {
+    flexGrow: 1,
+  },
+});

@@ -1,4 +1,12 @@
 import type { components } from '@/api/schema.gen';
+import {
+  byName,
+  categoryTree,
+  flattenTree,
+  pathOf,
+  type CategoryNode,
+  type CategoryRow,
+} from '@/features/offline/categoryTree';
 import type { CacheExecutor, SqlValue } from '@/features/offline/db/CacheDb';
 import { overlayItem, tagIdsByName } from '@/features/offline/overlay';
 import type { QueuedWrite } from '@/features/offline/queue/WriteQueue';
@@ -6,7 +14,6 @@ import { isBlank, matchExpression, searchWords } from '@/features/offline/search
 
 type Item = components['schemas']['Item'];
 type ItemSummary = components['schemas']['ItemSummary'];
-type Category = components['schemas']['Category'];
 type ContentType = components['schemas']['ContentType'];
 type Tag = components['schemas']['Tag'];
 type ReadStatus = components['schemas']['ReadStatus'];
@@ -17,7 +24,7 @@ export type ItemFilters = {
   q?: string;
   /** A content type key. */
   type?: string;
-  /** A category, with its subcategories. */
+  /** A category, with every category below it. */
   categoryId?: number;
   /** Every tag is required. */
   tagIds?: number[];
@@ -27,18 +34,25 @@ export type ItemFilters = {
   unsorted?: boolean;
   /** The items that have a fiche, kept while a new analysis is queued. */
   hasFiche?: boolean;
+  /**
+   * The pinned items first, then the others, as the library lists them (RG-77, RG-131). Without
+   * effect on a search, which keeps its relevance, nor on À trier (`putsPinnedFirst`).
+   */
+  pinnedFirst?: boolean;
   limit?: number;
   offset?: number;
 };
 
 /** The names the copy holds for an item. */
 type Names = {
-  /** Its category with the colour to show, null when the copy holds none. */
+  /** Its category with the colour and icon to show, null when the copy holds none. */
   category: {
     id: number;
     name: string;
     color: string;
-    root: { id: number; name: string } | null;
+    icon: CategoryNode['display_icon'];
+    /** The categories above it in the copy, its root first. */
+    parents: { id: number; name: string }[];
   } | null;
   /** The name of its content type, null when the copy holds none. */
   contentTypeName: string | null;
@@ -63,23 +77,12 @@ export type FicheEntry = Omit<Names, 'tags'> & {
   pendingCount: number;
 };
 
-export type CategoryNode = Category & { subcategories: Category[] };
-
 export const DEFAULT_LIST_LIMIT = 50;
-
-type CategoryRow = {
-  id: number;
-  parent_id: number | null;
-  name: string;
-  color: string | null;
-  display_color: string;
-  row: string;
-};
 
 /** The rows a list holds; null when its filters and search can match none. */
 type Selection = { from: string; where: string; params: SqlValue[]; searching: boolean };
 
-/** Shared by the list and its count, so that they can never disagree (library design D3). */
+/** Shared by the list, its count and its dates, so that they can never disagree (library design D3). */
 function selectionOf(filters: ItemFilters): Selection | null {
   const where: string[] = [];
   const params: SqlValue[] = [];
@@ -100,9 +103,14 @@ function selectionOf(filters: ItemFilters): Selection | null {
     params.push(filters.type, filters.type);
   }
   if (filters.categoryId !== undefined) {
-    // The category and its subcategories, only while the category is in the copy.
-    where.push(`items.category_id IN (SELECT c.id FROM categories c JOIN categories r ON r.id = ?
-      WHERE c.id = r.id OR c.parent_id = r.id)`);
+    // The category and every one below it, only while the category is in the copy. UNION, never
+    // UNION ALL, and no other column: it ends on two categories under each other.
+    where.push(`items.category_id IN (
+      WITH RECURSIVE under(id) AS (
+        SELECT id FROM categories WHERE id = ?
+        UNION
+        SELECT c.id FROM under JOIN categories c ON c.parent_id = under.id)
+      SELECT id FROM under)`);
     params.push(filters.categoryId);
   }
   for (const tagId of new Set(filters.tagIds ?? [])) {
@@ -132,10 +140,17 @@ function selectionOf(filters: ItemFilters): Selection | null {
   };
 }
 
+/** Whether a list has its pinned items first: asked for, in neither a search nor À trier (RG-77). */
+export function putsPinnedFirst(filters: ItemFilters): boolean {
+  const searching = filters.q !== undefined && !isBlank(filters.q);
+  return filters.pinnedFirst === true && !searching && filters.unsorted !== true;
+}
+
 /**
- * The library list from the copy alone (offline-cache design D13): newest capture first; pinned
- * first within a category; by relevance with a search, the title weighing 10. A filter on a type,
- * category or tag absent from the copy answers an empty list, as the server does.
+ * The library list from the copy alone (offline-cache design D13): newest capture first; the pinned
+ * items first when the list asks for them (`putsPinnedFirst`); by relevance with a search, the title
+ * weighing 10. A filter on a type, category or tag absent from the copy answers an empty list, as
+ * the server does.
  */
 export async function listItems(
   db: CacheExecutor,
@@ -147,7 +162,7 @@ export async function listItems(
   }
   const order = selection.searching
     ? 'bm25(items_fts, 10.0, 1.0, 1.0, 1.0, 1.0), items.created_ms DESC, items.id DESC'
-    : filters.categoryId !== undefined
+    : putsPinnedFirst(filters)
       ? 'items.is_pinned DESC, items.created_ms DESC, items.id DESC'
       : 'items.created_ms DESC, items.id DESC';
 
@@ -171,6 +186,26 @@ export async function countItems(db: CacheExecutor, filters: ItemFilters = {}): 
     selection.params,
   );
   return row?.n ?? 0;
+}
+
+/** When an item was captured, and whether it is pinned: what its band is made of (RG-131). */
+export type ListDate = { pinned: boolean; createdMs: number };
+
+/**
+ * The date and the pin of every item the list holds, read or not yet, in no order: the numbers of
+ * its bands are true from its first page (library-shelves design D6).
+ */
+export async function listDates(db: CacheExecutor, filters: ItemFilters = {}): Promise<ListDate[]> {
+  const selection = selectionOf(filters);
+  if (selection === null) {
+    return [];
+  }
+  const rows = await db.all<{ pinned: number; ms: number }>(
+    `SELECT items.is_pinned AS pinned, items.created_ms AS ms
+     FROM ${selection.from} ${selection.where}`,
+    selection.params,
+  );
+  return rows.map((row) => ({ pinned: row.pinned === 1, createdMs: row.ms }));
 }
 
 /**
@@ -266,46 +301,26 @@ export async function getItem(db: CacheExecutor, id: string): Promise<Item | nul
   return row === null ? null : (JSON.parse(row.item) as Item);
 }
 
-/**
- * The categories as a tree (design D14): roots by name, each with its subcategories by name; a
- * subcategory whose root is absent comes among the roots. Each carries the colour to show and
- * the number of the copy's items in it and its subcategories.
- */
-export async function listCategories(db: CacheExecutor): Promise<CategoryNode[]> {
+/** The categories of the copy as a tree; without `own`, its counts are all 0. */
+async function readTree(
+  db: CacheExecutor,
+  own?: ReadonlyMap<number, number>,
+): Promise<CategoryNode[]> {
   const rows = await db.all<CategoryRow>(
     'SELECT id, parent_id, name, color, display_color, row FROM categories',
   );
+  return categoryTree(rows, own);
+}
+
+/**
+ * The categories as a tree of any depth, each with the colour to show and the number of the copy's
+ * items in it and in every category below it (category-levels design D7).
+ */
+export async function listCategories(db: CacheExecutor): Promise<CategoryNode[]> {
   const counts = await db.all<{ id: number; n: number }>(
     'SELECT category_id AS id, count(*) AS n FROM items WHERE category_id IS NOT NULL GROUP BY category_id',
   );
-  const own = new Map(counts.map((count) => [count.id, count.n]));
-  const byId = new Map(rows.map((row) => [row.id, row]));
-  const toCategory = (row: CategoryRow, itemCount: number): Category => ({
-    ...(JSON.parse(row.row) as Category),
-    parent_id: row.parent_id,
-    name: row.name,
-    color: row.color,
-    display_color: colourOf(row, byId),
-    item_count: itemCount,
-  });
-
-  const childrenOf = new Map<number, CategoryRow[]>();
-  const tops: CategoryRow[] = [];
-  for (const row of rows) {
-    if (row.parent_id !== null && byId.has(row.parent_id)) {
-      childrenOf.set(row.parent_id, [...(childrenOf.get(row.parent_id) ?? []), row]);
-    } else {
-      tops.push(row);
-    }
-  }
-  return tops.sort(byName).map((top) => {
-    const children = (childrenOf.get(top.id) ?? []).sort(byName);
-    const childCount = children.reduce((sum, child) => sum + (own.get(child.id) ?? 0), 0);
-    return {
-      ...toCategory(top, (own.get(top.id) ?? 0) + childCount),
-      subcategories: children.map((child) => toCategory(child, own.get(child.id) ?? 0)),
-    };
-  });
+  return readTree(db, new Map(counts.map((count) => [count.id, count.n])));
 }
 
 /** The content types by name, each with the number of the copy's items of that type. */
@@ -328,27 +343,12 @@ export async function listTags(db: CacheExecutor): Promise<Tag[]> {
   return rows.map((row) => ({ id: row.id, name: row.name, item_count: row.n })).sort(byName);
 }
 
-/**
- * Its own colour, else, when its root is in the copy, the colour the server sent for the root,
- * else the colour the server sent for it (RG-59, design D14): a root recoloured or uncoloured
- * recolours its subcategories without the server rewriting them.
- */
-function colourOf(row: CategoryRow, byId: Map<number, CategoryRow>): string {
-  const root = row.parent_id === null ? undefined : byId.get(row.parent_id);
-  return row.color ?? (root === undefined ? row.display_color : root.display_color);
-}
-
-/** The order of names shown to the user, the same for every list. */
-function byName(a: { name: string }, b: { name: string }): number {
-  return a.name.localeCompare(b.name, 'fr');
-}
-
 /** A failed item, as « Échecs » of Réglages lists it (settings design D5). */
 export type FailedEntry = {
   id: string;
   title: string;
   isPrivate: boolean;
-  /** Its category with the colour to show, null when the copy holds none (« À trier »). */
+  /** Its category with the colour and icon to show, null without one (« À trier »). */
   category: LibraryEntry['category'];
   /** The reason of its last error, as the server sent it; null without one. */
   lastError: string | null;
@@ -451,10 +451,14 @@ export async function reviewEntries(
   }));
 }
 
-/** The name of every category of the copy, by id. */
-export async function categoryNames(db: CacheExecutor): Promise<Record<number, string>> {
-  const rows = await db.all<{ id: number; name: string }>('SELECT id, name FROM categories');
-  return Object.fromEntries(rows.map((row) => [row.id, row.name]));
+/** The path of every category of the copy, by id (category-levels design D7). */
+export async function categoryPaths(db: CacheExecutor): Promise<Record<number, string>> {
+  return Object.fromEntries(
+    flattenTree(await readTree(db)).map(({ category, parents }) => [
+      category.id,
+      pathOf(category, parents),
+    ]),
+  );
 }
 
 const BULK = 500;
@@ -463,10 +467,9 @@ async function entriesOf(db: CacheExecutor, summaries: ItemSummary[]): Promise<L
   if (summaries.length === 0) {
     return [];
   }
-  const categories = await db.all<CategoryRow>(
-    'SELECT id, parent_id, name, color, display_color, row FROM categories',
+  const places = new Map(
+    flattenTree(await readTree(db)).map((place) => [place.category.id, place]),
   );
-  const byId = new Map(categories.map((row) => [row.id, row]));
   const types = await db.all<{ key: string; name: string }>('SELECT key, name FROM content_types');
   const typeNames = new Map(types.map((type) => [type.key, type.name]));
   const tagsOf = new Map<string, { id: number; name: string }[]>();
@@ -487,18 +490,18 @@ async function entriesOf(db: CacheExecutor, summaries: ItemSummary[]): Promise<L
   }
 
   return summaries.map((summary) => {
-    const row = summary.category_id === null ? undefined : byId.get(summary.category_id);
-    const root = row === undefined || row.parent_id === null ? undefined : byId.get(row.parent_id);
+    const place = summary.category_id === null ? undefined : places.get(summary.category_id);
     return {
       summary,
       category:
-        row === undefined
+        place === undefined
           ? null
           : {
-              id: row.id,
-              name: row.name,
-              color: colourOf(row, byId),
-              root: root === undefined ? null : { id: root.id, name: root.name },
+              id: place.category.id,
+              name: place.category.name,
+              color: place.category.display_color,
+              icon: place.category.display_icon,
+              parents: place.parents.map(({ id, name }) => ({ id, name })),
             },
       contentTypeName:
         summary.content_type === null ? null : (typeNames.get(summary.content_type) ?? null),

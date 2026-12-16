@@ -474,6 +474,26 @@ func TestSyncChanges(t *testing.T) {
 			assertMembers(t, row(t, p.Categories, idKey(sub)), map[string]any{"item_count": float64(2)})
 		})
 
+		t.Run("A category counts the items of every level below", func(t *testing.T) {
+			f := newFixture(t)
+			ids := f.branch(t, "Un", "Deux", "Trois")
+			for _, id := range ids {
+				f.inCategory(t, id, f.syncLink(t, testToken, false))
+			}
+			p := f.syncOK(t, testToken, "limit=100")
+			for i, count := range []float64{3, 2, 1} {
+				assertMembers(t, row(t, p.Categories, idKey(ids[i])), map[string]any{"item_count": count})
+			}
+		})
+
+		t.Run("A category inherits from the nearest category above that has a colour", func(t *testing.T) {
+			f := newFixture(t)
+			ids := f.branch(t, "Un", "Deux", "Trois")
+			storetest.SetCategoryColor(t, f.dbPath, f.userID, ids[0], ptrTo("#3A7D44"))
+			p := f.syncOK(t, testToken, "limit=100")
+			assertMembers(t, row(t, p.Categories, idKey(ids[2])), map[string]any{"color": nil, "display_color": "#3A7D44"})
+		})
+
 		t.Run("A tag counts the user's live items", func(t *testing.T) {
 			f := newFixture(t)
 			gone := f.syncLink(t, testToken, false)

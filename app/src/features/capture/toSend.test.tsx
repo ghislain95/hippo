@@ -114,8 +114,9 @@ describe('A capture leaves the block when its item arrives', () => {
     await pressTab('library');
     await settle();
 
-    expect(listedTitles()).toEqual(['Les tables de hachage']);
     expect(inTab('library').queryByTestId('to-send')).toBeNull();
+    await press(inTab('library').getByRole('button', { name: 'Tous les éléments, 1 élément' }));
+    expect(listedTitles()).toEqual(['Les tables de hachage']);
     expect(await app.captures.all()).toEqual([]);
   });
 

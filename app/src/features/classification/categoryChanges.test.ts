@@ -1,5 +1,5 @@
 import { aCategory } from '@/features/offline/__fixtures__/builders';
-import type { CategoryNode } from '@/features/offline/queries';
+import type { CategoryNode } from '@/features/offline/categoryTree';
 
 import {
   changedMembers,
@@ -19,6 +19,7 @@ const cuisine: CategoryFields = {
   description: 'Recettes',
   parentId: null,
   color: '#C2571A',
+  icon: 'cutlery',
 };
 
 describe('fieldsOf', () => {
@@ -27,16 +28,33 @@ describe('fieldsOf', () => {
     expect(fieldsOf(aCategory(2, 'Cuisine', { color: null })).color).toBeNull();
   });
 
+  test('its own icon, never the one it shows from above', () => {
+    expect(fieldsOf(aCategory(2, 'Cuisine', { icon: 'cup' })).icon).toBe('cup');
+    expect(fieldsOf(aCategory(2, 'Cuisine', { display_icon: 'cup' })).icon).toBeNull();
+  });
+
   test('the stored category, its name on one line and no description as blank', () => {
     expect(
       fieldsOf(aCategory(7, 'Infra\n\ncloud', { parent_id: 3, color: null, description: null })),
-    ).toEqual({ name: 'Infra cloud', description: '', parentId: 3, color: null });
+    ).toEqual({ name: 'Infra cloud', description: '', parentId: 3, color: null, icon: null });
     expect(fieldsOf(aCategory(7, `Infra${LS}cloud\r\nnative`)).name).toBe('Infra cloud native');
   });
 
   test('a new category starts blank, under its parent with its colour', () => {
-    expect(newFields(null)).toEqual({ name: '', description: '', parentId: null, color: null });
-    expect(newFields(4)).toEqual({ name: '', description: '', parentId: 4, color: null });
+    expect(newFields(null)).toEqual({
+      name: '',
+      description: '',
+      parentId: null,
+      color: null,
+      icon: null,
+    });
+    expect(newFields(4)).toEqual({
+      name: '',
+      description: '',
+      parentId: 4,
+      color: null,
+      icon: null,
+    });
   });
 });
 
@@ -54,11 +72,13 @@ describe('changedMembers', () => {
     ['a blank description is null', { description: '   ' }, { description: null }],
     ['the place alone', { parentId: 3 }, { parent_id: 3 }],
     ['the colour alone', { color: '#2F7D4A' }, { color: '#2F7D4A' }],
-    ['the root colour again', { color: null }, { color: null }],
+    ['the colour above again', { color: null }, { color: null }],
+    ['the icon alone', { icon: 'carrot' }, { icon: 'carrot' }],
+    ['the icon above again', { icon: null }, { icon: null }],
     [
       'every member',
-      { name: 'Plats', description: '', parentId: 3, color: null },
-      { name: 'Plats', description: null, parent_id: 3, color: null },
+      { name: 'Plats', description: '', parentId: 3, color: null, icon: 'cup' },
+      { name: 'Plats', description: null, parent_id: 3, color: null, icon: 'cup' },
     ],
   ])('%s', (_name, change, expected) => {
     expect(changedMembers(cuisine, { ...cuisine, ...change })).toEqual(expected);
@@ -94,8 +114,13 @@ describe('creationBody', () => {
       { name: 'Lille', parent_id: 4 },
     ],
     [
+      'a root with an icon',
+      { ...newFields(null), name: 'Jardin', icon: 'tree' },
+      { name: 'Jardin', icon: 'tree' },
+    ],
+    [
       'a subcategory described, with a swatch',
-      { name: 'Lille', description: ' Nord ', parentId: 4, color: '#B3366B' },
+      { ...newFields(4), name: 'Lille', description: ' Nord ', color: '#B3366B' },
       { name: 'Lille', parent_id: 4, description: 'Nord', color: '#B3366B' },
     ],
     [
@@ -134,24 +159,25 @@ describe('lengths, in code points', () => {
 describe('placeChoices', () => {
   const node = (
     category: ReturnType<typeof aCategory>,
-    subs: ReturnType<typeof aCategory>[] = [],
-  ) => ({ ...category, subcategories: subs }) as CategoryNode;
+    subcategories: CategoryNode[] = [],
+  ): CategoryNode => ({ ...category, subcategories });
   const tree = [
-    node(aCategory(1, 'Dev'), [aCategory(4, 'Java & Spring', { parent_id: 1 })]),
+    node(aCategory(1, 'Dev'), [node(aCategory(4, 'Java & Spring', { parent_id: 1 }))]),
     node(aCategory(3, 'Infra & DevOps', { status: 'proposed' })),
     node(aCategory(7, 'Kubernetes')),
     node(aCategory(5, 'Lille', { parent_id: 40 })),
   ];
 
-  test('the roots, proposals included, without the category itself nor an orphan subcategory', () => {
-    expect(placeChoices(7, tree).map((c) => c.name)).toEqual(['Dev', 'Infra & DevOps']);
+  const names = (selfId: number | null) =>
+    placeChoices(selfId, tree).map(({ category }) => category.name);
+
+  test('every category at any level, proposals included, without itself nor those below it', () => {
+    expect(names(7)).toEqual(['Dev', 'Java & Spring', 'Infra & DevOps', 'Lille']);
+    expect(names(1)).toEqual(['Infra & DevOps', 'Kubernetes', 'Lille']);
+    expect(names(4)).toEqual(['Dev', 'Infra & DevOps', 'Kubernetes', 'Lille']);
   });
 
-  test('every root for a new category', () => {
-    expect(placeChoices(null, tree).map((c) => c.name)).toEqual([
-      'Dev',
-      'Infra & DevOps',
-      'Kubernetes',
-    ]);
+  test('every category for a new one', () => {
+    expect(names(null)).toEqual(['Dev', 'Java & Spring', 'Infra & DevOps', 'Kubernetes', 'Lille']);
   });
 });

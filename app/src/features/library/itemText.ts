@@ -1,5 +1,8 @@
 import type { components } from '@/api/schema.gen';
+import { oneLine } from '@/features/classification/names';
+import { pathOf } from '@/features/offline/categoryTree';
 import type { LibraryEntry } from '@/features/offline/queries';
+import type { IconName } from '@/ui/Icon';
 
 type ItemSummary = components['schemas']['ItemSummary'];
 
@@ -7,6 +10,13 @@ const kindNames: Record<ItemSummary['kind'], string> = {
   link: 'Lien',
   image: 'Image',
   note: 'Note',
+};
+
+/** The symbol of a kind, on a card and at the left of a row without category. */
+export const kindIcons: Record<ItemSummary['kind'], IconName> = {
+  link: 'link',
+  image: 'photo',
+  note: 'note.text',
 };
 
 /** Between a number and its unit, never on two lines; a label, read and not drawn, has plain ones. */
@@ -27,12 +37,9 @@ export function standingOf(summary: ItemSummary): Standing {
   };
 }
 
-/** « Racine › Sous-catégorie », null when the copy holds no category for the item. */
+/** The whole path of an item's category, null when the copy holds no category for the item. */
 export function categoryPath(category: LibraryEntry['category']): string | null {
-  if (category === null) {
-    return null;
-  }
-  return category.root === null ? category.name : `${category.root.name} › ${category.name}`;
+  return category === null ? null : pathOf(category, category.parents);
 }
 
 /**
@@ -80,8 +87,26 @@ export function minutesLeft(
   return Math.max(1, Math.ceil(left));
 }
 
+/**
+ * The line under the title of a row: « catégorie · site · temps », the name of the category alone
+ * (its path is in the label) and the kind when there is no site.
+ */
+export function rowMeta({ summary, category }: LibraryEntry): string {
+  const name = category === null ? [] : [oneLine(category.name)];
+  return [...name, ...metaParts(summary, null)].join(' · ');
+}
+
 /** The label of a card, read as one button: everything it shows. */
 export function cardLabel(entry: LibraryEntry): string {
+  return labelOf(entry);
+}
+
+/** The label of a row: that of a card, and its mark of an item to read. */
+export function rowLabel(entry: LibraryEntry): string {
+  return labelOf(entry, entry.summary.read_status === 'to_read' ? 'à lire' : undefined);
+}
+
+function labelOf(entry: LibraryEntry, reading?: string): string {
   const { summary } = entry;
   const standing = standingOf(summary);
   const kind = kindNames[summary.kind];
@@ -93,6 +118,7 @@ export function cardLabel(entry: LibraryEntry): string {
     summary.is_private && 'privé',
     summary.read_status === 'read' && 'lu',
     summary.read_status === 'in_progress' && `en cours, ${percentRead(summary)} %`,
+    reading,
   ];
   return [
     summary.title,

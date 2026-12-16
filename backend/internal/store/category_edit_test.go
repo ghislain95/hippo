@@ -6,6 +6,7 @@ import (
 	"reflect"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -86,7 +87,7 @@ func TestListCategories(t *testing.T) {
 		ids := e.newCategories(t, "Une fictive", "Deux fictive")
 		e.mustMerge(t, ids[0], ids[1])
 		listed, err := e.st.ListCategories(ctx, e.owner)
-		if err != nil || len(listed) != len(startingTree)+1 {
+		if err != nil || len(listed) != len(formerTree)+1 {
 			t.Fatalf("ListCategories = %d, %v; want the starting tree and one more", len(listed), err)
 		}
 		if !slices.IsSortedFunc(listed, func(a, b store.SyncCategory) int { return int(a.ID - b.ID) }) {
@@ -137,6 +138,7 @@ func TestCreateCategory(t *testing.T) {
 	t.Run("a refusal writes nothing", func(t *testing.T) {
 		e := newEditEnv(t)
 		java, theirs := e.categoryID(t, "Java & Spring"), int64(0)
+		e.sub(t, java, "Spring Boot", "proposed")
 		categories, err := e.st.Categories(ctx, e.other)
 		if err != nil {
 			t.Fatal(err)
@@ -149,8 +151,8 @@ func TestCreateCategory(t *testing.T) {
 		}{
 			{"unknown parent", store.NewCategory{Name: "Photo", ParentID: ptr(int64(999999))}, store.ErrUnknownCategory},
 			{"another user's parent", store.NewCategory{Name: "Photo", ParentID: &theirs}, store.ErrUnknownCategory},
-			{"third level", store.NewCategory{Name: "Photo", ParentID: &java}, store.ErrCategoryTooDeep},
 			{"name taken", store.NewCategory{Name: "CUISINE"}, store.ErrNameTaken},
+			{"name taken on the third level", store.NewCategory{Name: "spring boot", ParentID: &java}, store.ErrNameTaken},
 		} {
 			t.Run(c.what, func(t *testing.T) {
 				e.wantUnwritten(t, c.want, func() error { _, err := e.st.CreateCategory(ctx, e.owner, c.in); return err })
@@ -177,13 +179,13 @@ func TestUpdateCategory(t *testing.T) {
 		cloud, dev := e.categoryID(t, "Cloud"), e.categoryID(t, "Dev")
 		before, sequence := e.categoryRow(t, cloud), store.SequenceForTest(t, e.st)
 		updated := e.mustUpdate(t, cloud, store.CategoryEdit{
-			Name: ptr("Nuagé"), ParentID: set(dev), Description: set("d"), Color: set("#AA0000"), Accept: true,
+			Name: ptr("Nuagé"), ParentID: set(dev), Description: set("d"), Color: set("#AA0000"), Icon: set("cloud"), Accept: true,
 		})
 		if updated.ChangeSeq != sequence+1 || store.SequenceForTest(t, e.st) != sequence+1 || !updated.UpdatedAt.Equal(e.clock.Now()) {
 			t.Errorf("updated %+v; want one change_seq after %d, dated now", updated, sequence)
 		}
 		want := before
-		want.Name, want.ParentID, want.Description, want.Color = "Nuagé", &dev, ptr("d"), ptr("#AA0000")
+		want.Name, want.ParentID, want.Description, want.Color, want.Icon = "Nuagé", &dev, ptr("d"), ptr("#AA0000"), ptr("cloud")
 		want.ChangeSeq, want.UpdatedAt = sequence+1, e.clock.Now().UTC().Format(store.TimeLayout)
 		if after := e.categoryRow(t, cloud); !reflect.DeepEqual(after, want) {
 			t.Errorf("row = %+v, want %+v", after, want)
@@ -256,6 +258,7 @@ func TestUpdateCategory(t *testing.T) {
 	t.Run("a refusal writes nothing", func(t *testing.T) {
 		e := newEditEnv(t)
 		cuisine, dev, java := e.categoryID(t, "Cuisine"), e.categoryID(t, "Dev"), e.categoryID(t, "Java & Spring")
+		boot := e.sub(t, java, "Spring Boot", "active")
 		gone := e.newCategories(t, "Supprimée fictive")[0]
 		e.mustDelete(t, gone)
 		for _, c := range []struct {
@@ -268,9 +271,10 @@ func TestUpdateCategory(t *testing.T) {
 			{"deleted", gone, store.CategoryEdit{Name: ptr("Photo")}, store.ErrNotFound},
 			{"unknown parent", cuisine, store.CategoryEdit{ParentID: set(int64(999999))}, store.ErrUnknownCategory},
 			{"deleted parent", cuisine, store.CategoryEdit{ParentID: set(gone)}, store.ErrUnknownCategory},
-			{"a subcategory as parent", cuisine, store.CategoryEdit{ParentID: set(java)}, store.ErrCategoryTooDeep},
-			{"itself as parent", cuisine, store.CategoryEdit{ParentID: set(cuisine)}, store.ErrCategoryTooDeep},
-			{"a root with subcategories", dev, store.CategoryEdit{ParentID: set(cuisine)}, store.ErrCategoryTooDeep},
+			{"itself as parent", cuisine, store.CategoryEdit{ParentID: set(cuisine)}, store.ErrCategoryLoop},
+			{"its own subcategory as parent", dev, store.CategoryEdit{ParentID: set(java)}, store.ErrCategoryLoop},
+			{"a category two levels below as parent", dev, store.CategoryEdit{ParentID: set(boot)}, store.ErrCategoryLoop},
+			{"a name taken in a loop", dev, store.CategoryEdit{ParentID: set(boot), Name: ptr("Cuisine")}, store.ErrCategoryLoop},
 			{"name taken", cuisine, store.CategoryEdit{Name: ptr("plantes")}, store.ErrNameTaken},
 			{"a taken name refuses every member", cuisine, store.CategoryEdit{Name: ptr("plantes"), Color: set("#AA0000")}, store.ErrNameTaken},
 		} {
@@ -282,6 +286,32 @@ func TestUpdateCategory(t *testing.T) {
 			_, err := e.st.UpdateCategory(context.Background(), e.other, cuisine, store.CategoryEdit{Name: ptr("Photo")})
 			return err
 		})
+	})
+
+	t.Run("two crossed moves at once: one is refused, no loop is made", func(t *testing.T) {
+		e := newEditEnv(t)
+		ids := e.newCategories(t, "Une fictive", "Deux fictive")
+		for range 10 { // from two roots each time, for more than one interleaving
+			errs := make([]error, 2)
+			var wg sync.WaitGroup
+			for i := range ids {
+				wg.Go(func() {
+					_, errs[i] = e.st.UpdateCategory(context.Background(), e.owner, ids[i], store.CategoryEdit{ParentID: set(ids[1-i])})
+				})
+			}
+			wg.Wait()
+			done := slices.Index(errs, nil)
+			if done < 0 || !errors.Is(errs[1-done], store.ErrCategoryLoop) {
+				t.Fatalf("errors = %v, want one move done and the other refused as a loop", errs)
+			}
+			tree := store.ReadCategoryTreeForTest(t, e.st, e.owner)
+			for _, id := range ids {
+				if root, found := tree.RootOf(id); !found || root != ids[1-done] {
+					t.Fatalf("root of %d = %d, %v; want %d", id, root, found, ids[1-done])
+				}
+			}
+			e.mustUpdate(t, ids[done], store.CategoryEdit{ParentID: cleared[int64]()})
+		}
 	})
 
 	t.Run("the unique index is a taken name, its message kept out of the error", func(t *testing.T) {
@@ -367,6 +397,28 @@ func TestDeleteCategory(t *testing.T) {
 		}
 		if got := store.SequenceForTest(t, e.st); got != sequence+1 {
 			t.Errorf("sequence = %d, want %d", got, sequence+1)
+		}
+	})
+
+	// Requirement « A category has an icon of its own or the nearest one above » of category-icons.
+	t.Run("A deleted or merged category keeps no icon", func(t *testing.T) {
+		e := newEditEnv(t)
+		ids := e.newCategories(t, "Une fictive", "Deux fictive", "Trois fictive")
+		for _, id := range ids {
+			e.mustUpdate(t, id, store.CategoryEdit{Icon: set("book")})
+			if icon := e.categoryRow(t, id).Icon; icon == nil || *icon != "book" {
+				t.Fatalf("icon of %d = %v, want book", id, icon)
+			}
+		}
+		e.mustDelete(t, ids[0])
+		e.mustMerge(t, ids[1], ids[2])
+		for _, id := range ids[:2] {
+			if row := e.categoryRow(t, id); !row.Deleted || row.Icon != nil {
+				t.Errorf("tombstone = %+v, want no icon", row)
+			}
+		}
+		if icon := e.categoryRow(t, ids[2]).Icon; icon == nil || *icon != "book" {
+			t.Errorf("icon of the target = %v, want book", icon)
 		}
 	})
 

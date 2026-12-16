@@ -79,15 +79,30 @@ func newEnvOn(t *testing.T, st *store.Store, path string) *env {
 		_ = assets.Close()
 		_ = temp.Close()
 	})
+	// More time than in production: no test here is about the time limit of a copy, which a loaded
+	// machine can reach (see patientLimits in internal/imagecopy).
+	limits := imagecopy.DefaultLimits()
+	limits.Timeout = 5 * time.Minute
 	return &env{
 		st: st, path: path, assetDir: assetDir, assets: assets, temp: temp,
-		limits: imagecopy.DefaultLimits(), logs: &bytes.Buffer{},
+		limits: limits, logs: &bytes.Buffer{},
 	}
 }
 
-func (e *env) user(t *testing.T, name string) string {
+// startingUser creates a user as production does, with the tree of a new user.
+func (e *env) startingUser(t *testing.T, name string) string {
 	t.Helper()
 	id, err := e.st.CreateUser(context.Background(), name, "hash-"+name)
+	if err != nil {
+		t.Fatalf("CreateUser: %v", err)
+	}
+	return id
+}
+
+// user creates a user with the former starting tree (docs/dev/testing.md).
+func (e *env) user(t *testing.T, name string) string {
+	t.Helper()
+	id, err := e.st.CreateUserWithTree(context.Background(), name, "hash-"+name, store.FormerStartingTree)
 	if err != nil {
 		t.Fatalf("CreateUser: %v", err)
 	}

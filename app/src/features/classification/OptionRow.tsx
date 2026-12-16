@@ -1,6 +1,7 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Icon } from '@/ui/Icon';
+import { useIndentation } from '@/ui/indentation';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
 
@@ -13,6 +14,10 @@ type Props = {
   opens?: boolean;
   /** The first row of its group, without a line above it. */
   first?: boolean;
+  /** How many categories are above it, for a row of their tree. */
+  depth?: number;
+  /** Where a subcategory is, read by VoiceOver after its name (`placeLabel`). */
+  place?: string | null;
 };
 
 /** A choice of a sheet's group: its check mark tells it is chosen. */
@@ -23,12 +28,15 @@ export function OptionRow({
   disabled = false,
   opens = false,
   first = false,
+  depth = 0,
+  place,
 }: Props) {
   const theme = useTheme();
+  const paddingLeft = useIndentation(depth);
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={label}
+      accessibilityLabel={[label, place].filter(Boolean).join(', ')}
       accessibilityState={{ selected, disabled }}
       disabled={disabled}
       onPress={onPress}
@@ -38,7 +46,8 @@ export function OptionRow({
           gap: theme.spacing.md,
           minHeight: theme.sizes.target,
           paddingVertical: theme.spacing.md,
-          paddingHorizontal: theme.spacing.lg,
+          paddingRight: theme.spacing.lg,
+          paddingLeft,
           borderTopWidth: first ? 0 : StyleSheet.hairlineWidth,
           borderTopColor: theme.colors.border,
           backgroundColor: pressed ? theme.colors.border : theme.colors.surface,

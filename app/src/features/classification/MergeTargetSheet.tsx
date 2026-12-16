@@ -3,10 +3,11 @@ import { useState } from 'react';
 import { ScrollView, View } from 'react-native';
 
 import { CopyGate } from '@/features/offline/CopyGate';
+import { pathOf } from '@/features/offline/categoryTree';
 import { listCategories, listContentTypes, listTags } from '@/features/offline/queries';
 import { useCopyQuery } from '@/features/offline/useCopyQuery';
 import { FormSection } from '@/ui/FormSection';
-import { CategoryDot } from '@/ui/CategoryDot';
+import { CategoryIcon } from '@/ui/CategoryIcon';
 import { ChoiceRow } from '@/ui/ChoiceRow';
 import { HeaderButton } from '@/ui/HeaderButton';
 import { ThemedText } from '@/ui/ThemedText';
@@ -29,7 +30,7 @@ import {
   tagMergeTargets,
   typeMergeTargets,
 } from './mergeTargets';
-import { oneLine } from './names';
+import { oneLine, placeLabel } from './names';
 import { alertOf, type Subject, type WriteOutcome } from './problems';
 import { reportOutcome } from './useClassificationActions';
 import { useClassificationWrites } from './useClassificationWrites';
@@ -49,8 +50,12 @@ type Target = {
   key: string;
   name: string;
   count: number;
-  nested?: boolean;
-  colour?: string;
+  /** How many categories are above a category. */
+  depth?: number;
+  /** Where a subcategory is. */
+  place?: string | null;
+  /** The icon of a category, with its colour. */
+  drawn?: { icon: string; colour: string };
   confirmation: Confirmation;
   /** The merge; a done one answers the final target. */
   send: () => Promise<WriteOutcome<{ name: string }>>;
@@ -97,18 +102,25 @@ export function MergeTargetSheet({ kind, id }: Props) {
       source = {
         name: category.name,
         line: categoryMergeLine(category.item_count),
-        targets: categoryMergeTargets(category, value.categories).map(({ category: t, root }) => {
-          const body = { target_id: t.id };
-          return {
-            key: String(t.id),
-            name: t.name,
-            count: t.item_count,
-            nested: root !== null,
-            colour: t.display_color,
-            confirmation: categoryMergeConfirmation(category, t, withSubcategories),
-            send: () => writes.mergeCategory({ id: category.id, body }),
-          };
-        }),
+        targets: categoryMergeTargets(category, value.categories).map(
+          ({ category: t, parents, depth }) => {
+            const body = { target_id: t.id };
+            return {
+              key: String(t.id),
+              name: t.name,
+              count: t.item_count,
+              depth,
+              place: placeLabel(parents),
+              drawn: { icon: t.display_icon, colour: t.display_color },
+              confirmation: categoryMergeConfirmation(
+                category,
+                pathOf(t, parents),
+                withSubcategories,
+              ),
+              send: () => writes.mergeCategory({ id: category.id, body }),
+            };
+          },
+        ),
       };
     }
   } else if (value !== undefined && kind === 'type') {
@@ -217,10 +229,11 @@ export function MergeTargetSheet({ kind, id }: Props) {
                       label={oneLine(target.name)}
                       count={target.count}
                       selected={false}
-                      nested={target.nested}
+                      depth={target.depth}
+                      place={target.place}
                       leading={
-                        target.colour === undefined ? undefined : (
-                          <CategoryDot colour={target.colour} />
+                        target.drawn === undefined ? undefined : (
+                          <CategoryIcon {...target.drawn} depth={target.depth} />
                         )
                       }
                       onPress={() => void choose(target)}

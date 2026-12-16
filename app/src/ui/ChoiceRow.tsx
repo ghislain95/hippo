@@ -3,18 +3,22 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Badge } from './Badge';
 import { Icon } from './Icon';
+import { useIndentation } from './indentation';
 import { itemCount } from './itemCount';
 import { ThemedText } from './ThemedText';
 import { useTheme } from './theme/useTheme';
 
 type Props = {
   label: string;
-  count: number;
+  /** Its number of items, for a choice that has one. */
+  count?: number;
   selected: boolean;
   onPress: () => void;
-  /** A subcategory, under its root. */
-  nested?: boolean;
-  /** Before the name: the dot of a category. */
+  /** How many categories are above it, for a row of their tree. */
+  depth?: number;
+  /** Where a subcategory is, read by VoiceOver after its name (`placeLabel`). */
+  place?: string | null;
+  /** Before the name: the icon of a category. */
   leading?: ReactNode;
   /** After the name: « Proposée », « Proposé ». */
   badge?: string;
@@ -22,22 +26,26 @@ type Props = {
   disabled?: boolean;
 };
 
-/** One choice of a filter sheet, with its number of items. */
+/** One choice of a sheet, with its number of items. */
 export function ChoiceRow({
   label,
   count,
   selected,
   onPress,
-  nested = false,
+  depth = 0,
+  place,
   leading,
   badge,
   disabled = false,
 }: Props) {
   const theme = useTheme();
+  const paddingLeft = useIndentation(depth);
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={[label, badge, itemCount(count)].filter(Boolean).join(', ')}
+      accessibilityLabel={[label, place, badge, count === undefined ? null : itemCount(count)]
+        .filter(Boolean)
+        .join(', ')}
       accessibilityState={{ selected, disabled }}
       disabled={disabled}
       onPress={onPress}
@@ -48,7 +56,7 @@ export function ChoiceRow({
           minHeight: theme.sizes.target,
           paddingVertical: theme.spacing.md,
           paddingRight: theme.spacing.lg,
-          paddingLeft: nested ? theme.spacing.lg + theme.spacing.xl : theme.spacing.lg,
+          paddingLeft,
           borderBottomColor: theme.colors.border,
           backgroundColor: pressed ? theme.colors.border : theme.colors.surface,
         },
@@ -63,9 +71,11 @@ export function ChoiceRow({
         {label}
       </ThemedText>
       {badge === undefined ? null : <Badge label={badge} color="warning" />}
-      <ThemedText size="callout" color="textMuted">
-        {String(count)}
-      </ThemedText>
+      {count === undefined ? null : (
+        <ThemedText size="callout" color="textMuted">
+          {String(count)}
+        </ThemedText>
+      )}
       <View style={{ minWidth: theme.spacing.xl }}>
         {selected ? <Icon name="checkmark" size="body" color="accent" /> : null}
       </View>

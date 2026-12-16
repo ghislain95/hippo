@@ -25,6 +25,8 @@ import { writeAnswers } from '@/testing/fakeWrites';
 import {
   goBack,
   inTab,
+  inTop,
+  openList,
   layOutFiche,
   listedTitles,
   press,
@@ -82,6 +84,21 @@ describe('The fiche shows what the item is', () => {
     expect(fiche().getByText('spring-boot')).toBeVisible();
     expect(fiche().getByText('Épinglé')).toBeVisible();
     expect(fiche().queryByText('Privé')).toBeNull();
+  });
+
+  test('The header shows the whole path of a category at any level', async () => {
+    await openFiche([anAnalysedItem(techArticleFiche(), { category_id: 3 })], {
+      content: {
+        categories: [
+          aCategory(9, 'Tech'),
+          aCategory(1, 'Dev', { parent_id: 9 }),
+          aCategory(2, 'Java & Spring', { parent_id: 1 }),
+          aCategory(3, 'Spring Boot', { parent_id: 2 }),
+        ],
+      },
+    });
+
+    expect(fiche().getByText('Tech › Dev › Java & Spring › Spring Boot')).toBeVisible();
   });
 
   test('A private item shows its lock', async () => {
@@ -378,10 +395,14 @@ describe("A card opens the item's fiche", () => {
       await settle(50);
     };
     for (const tab of ['library', 'today'] as const) {
-      const list = tab === 'library' ? '/library' : '/';
-      await pressTab(tab);
+      const list = tab === 'library' ? '/list' : '/';
+      if (tab === 'library') {
+        await openList({ kind: 'all' });
+      } else {
+        await pressTab(tab);
+      }
       for (const item of [first, second]) {
-        const card = inTab(tab).getByRole('button', { name: new RegExp(`^${item.title}`) });
+        const card = inTop(tab).getByRole('button', { name: new RegExp(`^${item.title}`) });
         await act(async () => {
           card.props.onClick(pressEvent);
           card.props.onClick(pressEvent);
@@ -392,22 +413,6 @@ describe("A card opens the item's fiche", () => {
         expect(app.pathname()).toBe(list);
       }
     }
-  });
-
-  test('a double press on a filter opens its sheet once', async () => {
-    const app = await renderApp({ content: {} });
-    await pressTab('library');
-    const chip = inTab('library').getByRole('button', { name: 'Tags' });
-
-    await act(async () => {
-      chip.props.onClick(pressEvent);
-      chip.props.onClick(pressEvent);
-    });
-    await settle(50);
-    expect(app.pathname()).toBe('/filter/tags');
-    await press(screen.getByRole('button', { name: 'OK' }));
-
-    expect(app.pathname()).toBe('/library');
   });
 });
 

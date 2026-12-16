@@ -4,39 +4,19 @@ import {
   anItem,
   aTag,
   lastPage,
-  type Item,
 } from '@/features/offline/__fixtures__/builders';
 import { answers, TEST_TOKEN } from '@/features/offline/__fixtures__/fakeServer';
 import { tearDown } from '@/features/offline/__fixtures__/harness';
 import { writeAnswers } from '@/testing/fakeWrites';
-import {
-  actionsOf,
-  chooseAction,
-  inTab,
-  pressTab,
-  renderApp,
-  settle,
-  within,
-  type AppOptions,
-} from '@/testing/renderApp';
+import { actionsOf, chooseAction, settle, within } from '@/testing/renderApp';
+
+import { items, row, shelves, showShelves } from './__fixtures__/shelves';
 
 afterEach(tearDown);
 
-const explore = () => inTab('explore');
-const row = (name: string) => explore().getByRole('button', { name: new RegExp(`^${name}, `) });
-
-async function showExplore(options: AppOptions) {
-  const app = await renderApp(options);
-  await pressTab('explore');
-  return app;
-}
-
-const items = (count: number, overrides: Partial<Item>) =>
-  Array.from({ length: count }, () => anItem(overrides));
-
 describe('A row offers the gestures its state allows', () => {
   test('A proposed subcategory with items offers accept, edit and merge', async () => {
-    await showExplore({
+    await showShelves({
       content: {
         categories: [
           aCategory(3, 'Infra & DevOps'),
@@ -46,11 +26,16 @@ describe('A row offers the gestures its state allows', () => {
       },
     });
 
-    expect(actionsOf(row('Kubernetes'))).toEqual(['Accepter', 'Modifier…', 'Fusionner dans…']);
+    expect(actionsOf(row('Kubernetes'))).toEqual([
+      'Accepter',
+      'Modifier…',
+      'Nouvelle sous-catégorie',
+      'Fusionner dans…',
+    ]);
   });
 
   test('An empty active root offers every category gesture', async () => {
-    await showExplore({
+    await showShelves({
       content: {
         categories: [aCategory(9, 'Ménage'), aCategory(2, 'Cuisine')],
         items: [anItem({ category_id: 2 })],
@@ -66,7 +51,7 @@ describe('A row offers the gestures its state allows', () => {
   });
 
   test('A root with an empty subcategory offers no deletion', async () => {
-    await showExplore({
+    await showShelves({
       content: {
         categories: [aCategory(1, 'Dev'), aCategory(4, 'Java & Spring', { parent_id: 1 })],
       },
@@ -76,15 +61,31 @@ describe('A row offers the gestures its state allows', () => {
     expect(actionsOf(row('Dev'))).not.toContain('Supprimer');
   });
 
+  test('A subcategory with an empty subcategory offers no deletion', async () => {
+    await showShelves({
+      content: {
+        categories: [
+          aCategory(9, 'Tech'),
+          aCategory(1, 'Dev', { parent_id: 9 }),
+          aCategory(2, 'Java & Spring', { parent_id: 1 }),
+        ],
+      },
+    });
+
+    expect(actionsOf(row('Dev'))).toContain('Modifier…');
+    expect(actionsOf(row('Dev'))).not.toContain('Supprimer');
+    expect(actionsOf(row('Java & Spring'))).toContain('Supprimer');
+  });
+
   test('A lone category offers no merge', async () => {
-    await showExplore({ content: { categories: [aCategory(2, 'Cuisine')] } });
+    await showShelves({ content: { categories: [aCategory(2, 'Cuisine')] } });
 
     expect(actionsOf(row('Cuisine'))).toContain('Modifier…');
     expect(actionsOf(row('Cuisine'))).not.toContain('Fusionner dans…');
   });
 
   test('An active type offers renaming only', async () => {
-    await showExplore({
+    await showShelves({
       content: {
         contentTypes: [aContentType('tutorial', 'Tuto'), aContentType('recipe', 'Recette')],
       },
@@ -94,7 +95,7 @@ describe('A row offers the gestures its state allows', () => {
   });
 
   test('A proposed type offers accept, rename and merge', async () => {
-    await showExplore({
+    await showShelves({
       content: {
         contentTypes: [
           aContentType('video_guide', 'Guide vidéo', { status: 'proposed', has_template: false }),
@@ -107,14 +108,14 @@ describe('A row offers the gestures its state allows', () => {
   });
 
   test('A tag offers rename and merge', async () => {
-    await showExplore({
+    await showShelves({
       content: {
         tags: [aTag(5, 'k8s'), aTag(3, 'kubernetes')],
         items: [anItem({ tag_ids: [5] }), anItem({ tag_ids: [3] })],
       },
     });
 
-    expect(actionsOf(explore().getByRole('button', { name: 'k8s, 1 élément' }))).toEqual([
+    expect(actionsOf(shelves().getByRole('button', { name: 'k8s, 1 élément' }))).toEqual([
       'Renommer…',
       'Fusionner dans…',
     ]);
@@ -131,7 +132,7 @@ describe('A gesture writes to the server, then asks for a sync', () => {
   const content = { categories: [aCategory(3, 'Infra & DevOps'), kubernetes('proposed')] };
 
   test('Accepting a proposed category writes its status, then syncs', async () => {
-    const app = await showExplore({ content });
+    const app = await showShelves({ content });
     const held = app.writes.hold();
     app.writes.answer(held.answer);
     app.server.answer(answers.page(lastPage({ categories: [kubernetes('active')] }, 'T3')));
@@ -154,7 +155,7 @@ describe('A gesture writes to the server, then asks for a sync', () => {
     await settle();
 
     expect(app.server.requests).toHaveLength(syncsBefore + 1);
-    expect(explore().queryByText('Proposée')).toBeNull();
+    expect(shelves().queryByText('Proposée')).toBeNull();
     expect(app.writes.requests).toHaveLength(1);
   });
 
@@ -163,7 +164,7 @@ describe('A gesture writes to the server, then asks for a sync', () => {
       status: 'proposed',
       has_template: false,
     });
-    const app = await showExplore({ content: { contentTypes: [guide] } });
+    const app = await showShelves({ content: { contentTypes: [guide] } });
     const held = app.writes.hold();
     app.writes.answer(held.answer);
     const syncsBefore = app.server.requests.length;
@@ -180,7 +181,7 @@ describe('A gesture writes to the server, then asks for a sync', () => {
   });
 
   test('The copy is unchanged until the sync applies the change', async () => {
-    const app = await showExplore({ content });
+    const app = await showShelves({ content });
     const sync = app.server.hold();
     app.server.answer(sync.answer);
     app.writes.answer(writeAnswers.ok(kubernetes('active')));
