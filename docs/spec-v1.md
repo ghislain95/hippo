@@ -340,6 +340,7 @@ Tous les champs sont `NOT NULL`. Index `analysis_calls_user_created` sur `(user_
 | date | TEXT | Jour de Paris, `AAAA-MM-JJ` ; unique par utilisateur |
 | made_at | TEXT | Fabrication de l'édition ; un article relevé après est nouveau pour la suivante |
 | unread | INTEGER (0/1) | 1 = les sources n'ont pas pu être lues |
+| read_at | TEXT, nullable | Première fois que l'utilisateur a marqué l'édition lue (RG-123), à l'heure du serveur ; nul : pas lue. Sans rapport avec `unread`. Ajouté par E8-03 (change `news-today`, migration `00021_edition_read.sql`) |
 
 **edition_stories** — les **groupes** d'une édition, ou ses **événements** quand l'IA les a triés, créée par la même migration. Les trois derniers champs viennent de la migration `00020_edition_text.sql` (change `news-writing`) ; ils sont nuls dans une édition sans IA (RG-116).
 
@@ -937,7 +938,7 @@ Un relevé lit les sources une par une. La boucle se réveille à chaque heure d
 
 ## Édition du matin
 
-Mise en œuvre de RG-114 à RG-121 par E8-02 (changes `news-edition`, puis `news-writing` pour l'IA). Le package `internal/edition` décide quand faire l'édition, ce qui y entre et dans quel ordre ; `internal/newswriting` interroge l'IA et contrôle ses réponses ; le store lit et écrit. Sans clé d'API, chaque édition est faite [sans l'IA](#sans-lia), et aucun site n'est interrogé. Aucune route de l'API ne rend une édition : elle se voit dans la base et dans les logs. Pas d'interrupteur à part : `NEWS_ENABLED` met en marche le relevé et l'édition.
+Mise en œuvre de RG-114 à RG-121 par E8-02 (changes `news-edition`, puis `news-writing` pour l'IA). Le package `internal/edition` décide quand faire l'édition, ce qui y entre et dans quel ordre ; `internal/newswriting` interroge l'IA et contrôle ses réponses ; le store lit et écrit. Sans clé d'API, chaque édition est faite [sans l'IA](#sans-lia), et aucun site n'est interrogé. Trois routes de l'API donnent les éditions et les marquent lues ([Lire une édition](#lire-une-édition), E8-03, change `news-today`) ; aucun écran de l'appli ne les montre encore. Pas d'interrupteur à part : `NEWS_ENABLED` met en marche le relevé et l'édition.
 
 **Quand elle est faite** — la boucle du [relevé](#relevé-des-sources-de-veille) appelle l'édition à la fin de chacun de ses tours, 15 minutes d'écart au plus. Pour chaque utilisateur, à l'heure de Paris :
 
@@ -1021,7 +1022,7 @@ L'heure est celle du début de l'essai. Une édition faite au réveil du NAS, à
 
 ### Suppression et logs
 
-**Suppression** — `store.PurgeEditions` supprime les éditions faites depuis plus de 30 jours, en même temps que les vieux articles de veille, que le relevé soit en marche ou non.
+**Suppression** — `store.PurgeEditions` supprime les éditions faites depuis plus de 30 jours, en même temps que les vieux articles de veille, que le relevé soit en marche ou non. La date de lecture est dans la ligne supprimée : elle part avec l'édition (RG-124).
 
 **Logs** — des nombres et des classes seulement : ni titre, ni phrase, ni adresse, ni site, ni source, ni média.
 
@@ -1048,7 +1049,7 @@ Valeurs d'`outcome` :
 
 ## API REST
 
-Le contrat fait foi : `api/openapi.yaml` ([ADR-0017](adr/0017-contrat-openapi.md), [ADR-0035](adr/0035-contrat-identifiants-et-synchronisation.md)) ; il porte aussi le catalogue des types d'erreur. Toutes les routes sont sous `/api` et exigent `Authorization: Bearer <token>`, sauf `/healthz`. JSON en `snake_case`, erreurs au format problem+json, pagination par curseur (sauf la [revue](#revue)). Une route déclarée mais pas encore implémentée répond `501`. Le corps JSON d'une opération implémentée est strict : un membre non déclaré (un nom dans une autre casse en est un), un membre répété ou des données après la valeur répondent `400` ; un corps JSON de plus de 1 Mio répond `413` ([conventions du backend](dev/conventions-backend.md#contrat-dapi)). Le tableau ci-dessous résume le contrat ; en cas d'écart, le contrat gagne.
+Le contrat fait foi : `api/openapi.yaml` ([ADR-0017](adr/0017-contrat-openapi.md), [ADR-0035](adr/0035-contrat-identifiants-et-synchronisation.md)) ; il porte aussi le catalogue des types d'erreur. Toutes les routes sont sous `/api` et exigent `Authorization: Bearer <token>`, sauf `/healthz`. JSON en `snake_case`, erreurs au format problem+json, pagination par curseur (sauf la [revue](#revue) et la liste des [éditions](#lire-une-édition)). Une route déclarée mais pas encore implémentée répond `501`. Le corps JSON d'une opération implémentée est strict : un membre non déclaré (un nom dans une autre casse en est un), un membre répété ou des données après la valeur répondent `400` ; un corps JSON de plus de 1 Mio répond `413` ([conventions du backend](dev/conventions-backend.md#contrat-dapi)). Le tableau ci-dessous résume le contrat ; en cas d'écart, le contrat gagne.
 
 | Méthode | Route | Rôle |
 | --- | --- | --- |
@@ -1063,6 +1064,9 @@ Le contrat fait foi : `api/openapi.yaml` ([ADR-0017](adr/0017-contrat-openapi.md
 | GET | /api/assets/{asset_id} | Récupérer une image, intacte, à son propriétaire seul (voir ci-dessous) |
 | GET | /api/review | Éléments analysés depuis la dernière revue, propositions, dates ; en une seule réponse ([détail](#revue)) |
 | POST | /api/review/done | Marquer la revue comme faite ; corps `{reviewed_until}`, réponse `200` avec la date enregistrée ; corps hors contrat : `400 about:blank` ([détail](#revue)) |
+| GET | /api/editions | Éditions des 7 derniers jours, sans leur contenu : jour, fabrication, date de lecture ([détail](#lire-une-édition)) |
+| GET | /api/editions/{date} | Une édition entière, tant qu'elle est gardée ; `404` pour un jour sans édition, `400` pour un jour qui n'est pas une date ([détail](#lire-une-édition)) |
+| PUT | /api/editions/{date}/read | Marquer une édition lue, sans corps : `200` avec la date de la première fois ; `404` et `400` comme ci-dessus ([détail](#lire-une-édition)) |
 | GET, POST | /api/categories | Catégories actives et proposées, à plat ; créer une catégorie active : `201` ; `400 unknown-category` ; `409 name-taken` ([détail](#catégories)) |
 | PATCH | /api/categories | Ranger les catégories : en déplacer et en ordonner plusieurs d'un coup, tout ou rien : `204`, aussi pour le même rangement renvoyé ; `400` `unknown-category`, `category-loop` ; `409 name-taken` ([détail](#catégories)) |
 | PATCH, DELETE | /api/categories/{category_id} | Renommer, déplacer, décrire, recolorer, accepter une proposition : `200` ; `400` `unknown-category`, `category-loop` ; `409 name-taken`. Supprimer une catégorie vide : `204`, aussi pour une catégorie déjà supprimée ou fusionnée et pas encore purgée ; `409 category-not-empty` ([détail](#catégories)) |
@@ -1154,6 +1158,29 @@ E4-06, change `morning-review` (3 décembre 2026) ; RG-70, RG-71, RG-73. Les rè
 - **Refus** (`400 about:blank`, rien n'est enregistré) : un corps hors contrat (absent, `{}`, `null`, membre non déclaré), la date zéro (`0001-01-01T00:00:00Z`, ce que donne aussi un membre absent) et une année hors de 1 à 9999 une fois en UTC, qu'une date au format de la base ne saurait pas relire. Une date postérieure à l'heure du serveur n'est pas refusée : une horloge remise en arrière entre la lecture et la fin refuserait une valeur légitime.
 - **Rien d'autre ne change** : ni élément, ni proposition, ni séquence de modification (RG-73). Rien n'est logué de la date ni du corps.
 - **Sans pagination** : 200 éléments au plus par nuit (RG-32), environ 0,5 Ko chacun dans la réponse (1 Mo pour 2 000), et la revue se termine d'un bloc (RG-71).
+
+### Lire une édition
+
+E8-03, change `news-today` (16 décembre 2026) ; RG-122 à RG-124. `edition.Reader` lit et marque, le store fait les requêtes ; les réponses exactes sont dans le contrat (`listEditions`, `getEdition`, `markEditionRead`). Ces routes répondent aussi quand la veille est coupée (`NEWS_ENABLED=false`) : ce qui est gardé reste lisible. Rien de ces routes n'atteint l'IA.
+
+- **Liste** (`GET /api/editions`) : les éditions d'aujourd'hui et des six jours précédents, à la date de Paris, la plus récente d'abord. Un jour sans édition n'est pas comblé. Sans pagination : 7 au plus.
+- **Une édition** (`GET /api/editions/{date}`) : toute édition encore gardée, même sortie de la liste, lue dans un seul instantané. Les Actualités et la Veille tech sont à part, chacune dans son ordre. Le serveur décide de ce qui s'affiche :
+  - le titre d'un événement, ou celui de son premier article quand il n'en a pas ;
+  - le nom du sujet suivi, nul quand le service ne le connaît plus ;
+  - le temps de lecture des titres et des phrases, à la vitesse de RG-25, arrondi à la minute supérieure, nul sans événement ;
+  - `sources_failed`, la valeur d'`unread`.
+- **Marquer lue** (`PUT /api/editions/{date}/read`) : à l'heure du serveur. Renvoyée, ou envoyée par un autre iPhone, la marque garde la première date. Toute édition encore gardée peut être marquée. Rien d'autre ne change, pas même la date de revue (RG-71). Aucune route n'enlève la marque.
+- **Refus** (`about:blank`) : `404` pour un jour sans édition, une édition supprimée ou celle d'un autre utilisateur (RG-90) ; `400` pour un jour qui n'est pas une date.
+- **Aucun cache** : les trois réponses `200` portent `Cache-Control: no-store`, pour qu'aucun cache ne garde une édition supprimée (RG-124).
+
+**Pourquoi à part de `/api/sync`** (design D1) :
+
+- Une fois faite, une édition ne change plus, sauf sa date de lecture. La liste, moins de 1 Ko, dit donc tout ce qui a changé : ce qui est nouveau, parti ou lu. Pour un même jour, un autre `made_at` est une autre édition, refaite après le retour d'une sauvegarde.
+- Une édition supprimée sort de la liste. La synchronisation garderait sa marque de suppression 30 jours de plus : une trace, que RG-124 exclut.
+- Une édition illisible ne fait pas échouer la synchronisation des éléments.
+- `GET /api/sync` ne répond toujours rien de la veille (RG-113).
+
+Le prix : une requête de plus après une synchronisation.
 
 ### Catégories
 
@@ -1751,11 +1778,11 @@ Le détail des étapes est dans la [backlog](backlog.md).
 - **Articles de veille** : à part des éléments ; seul un article gardé suit le pipeline des captures, avec la source `rss` ([ADR-0041](adr/0041-articles-de-veille-a-part.md)).
 - **Sources de départ** : toutes actives dès le départ ([relevé](#relevé-des-sources-de-veille)), sans les releases GitHub, que le `robots.txt` de github.com refuse ; ajout manuel possible.
 - **Sujets** déclarés en langage naturel : [cinq au départ](prompt/edition/README.md#les-cinq-sujets), leur choix dans l'appli avec `news-sources`.
-- **[Édition du matin](#édition-du-matin)** : l'actualité générale d'abord, la veille tech en dessous. Longueur, pertinence, à la une et phrases rédigées : RG-114 et RG-117 à RG-121. Restent à faire : le temps de lecture affiché, la notification locale.
+- **[Édition du matin](#édition-du-matin)** : l'actualité générale d'abord, la veille tech en dessous. Longueur, pertinence, à la une et phrases rédigées : RG-114 et RG-117 à RG-121. Reste à faire : la notification locale.
 - **Actualités** : sources de lignes éditoriales variées, chaque événement lié à ses sources.
 - **Importance** : pour les actualités uniquement, sans alerte en temps réel (RG-117).
 - **Regroupement** : dix articles sur la même annonce donnent un seul groupe avec toutes les sources. Un sujet suivi ne prend pas plus de deux places (RG-118).
-- **Rétention** : articles non gardés supprimés après 30 jours (RG-113) ; trace légère conservée (lien, sujet, ouvert ou ignoré), à régler avec le change `news-today`.
+- **Rétention** : articles non gardés supprimés après 30 jours (RG-113), sans trace (RG-124).
 - **Plus tard** : suggestions de sujets une fois par semaine (3 au maximum, avec leur raison), rubrique « Ça monte », radar techno personnel.
 
 ## Points ouverts

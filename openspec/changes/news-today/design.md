@@ -24,7 +24,7 @@ See `proposal.md` for the why and the decisions of Ghislain. What the code gives
 ## Packages, contract, migration, prompt
 
 - **Go**: `internal/store` (new `editions_read.go`, migration), `internal/edition` (new `reader.go`, `topics.go`), `internal/httpapi` (new `editions.go`, `server.go`), `cmd/hippo` (wiring).
-- **`api/openapi.yaml`**: operations `listEditions`, `getEdition`, `markEditionRead`; schemas `EditionList`, `EditionHead`, `Edition`, `EditionStory`, `EditionSentence`, `EditionArticle`; parameter `EditionDate`; tag `editions`. Next minor version.
+- **`api/openapi.yaml`**: operations `listEditions`, `getEdition`, `markEditionRead`; schemas `EditionList`, `EditionHead`, `Edition`, `EditionStory`, `EditionImportance`, `EditionSentence`, `EditionArticle`; parameter `EditionDate`; tag `editions`. Next minor version.
 - **App**: new `features/edition`; `features/offline` (`schema.ts`, `sync.ts`, `replay.ts`, new `editions.ts`, `queue/queueSchema.ts`, new `queue/EditionReads.ts`); `features/today` (`TodayScreen`, `ReviewBlock`); routes `(tabs)/(today)/editions/index.tsx` and `editions/[date].tsx`; `ui/links.ts`, `ui/dates.ts`, `ui/Screen.tsx`.
 - **Migration**: one new file, `00021_edition_read.sql`, the next free number after 00020 on 2026-12-16; checked again just before the merge (« Migration Plan »).
 - **Prompt, fiche schemas**: unchanged; no eval set run.
@@ -63,8 +63,9 @@ EditionHead:     {date, made_at, read_at: date-time|null}
 EditionList:     {editions: [EditionHead]}              # latest first, 7 at most, not paginated
 Edition:         {date, made_at, read_at, sources_failed: boolean, reading_minutes: integer|null,
                   general: [EditionStory], tech: [EditionStory]}
-EditionStory:    {title, importance: info|notable|important|major|null, topic: string|null,
+EditionStory:    {title, importance: EditionImportance|null, topic: string|null,
                   sentences: [EditionSentence], articles: [EditionArticle]}
+EditionImportance: info|notable|important|major          # a schema of its own: a nullable enum is a reference (conventions)
 EditionSentence: {text, sources: [integer ≥ 1]}         # positions in articles, from 1
 EditionArticle:  {media, title, url}
 ```
@@ -95,13 +96,13 @@ func (s *Store) KeptEdition(ctx context.Context, userID, date string) (KeptEditi
 func (s *Store) MarkEditionRead(ctx context.Context, userID, date string) (EditionHead, error)  // ErrNotFound
 
 // package edition
-type Reader struct{ … }                                   // NewReader(store, now)
+type Reader struct{ … }                                   // NewReader(store, now, location): the zone of the days, as edition.Options
 func (r *Reader) Recent(ctx context.Context, userID string) ([]store.EditionHead, error)        // today and 6 days before, in Paris
 func (r *Reader) Read(ctx context.Context, userID, date string) (Reading, error)                // titles, topic names, minutes
 func (r *Reader) MarkRead(ctx context.Context, userID, date string) (store.EditionHead, error)
 ```
 
-- `MarkEditionRead` writes only where `read_at IS NULL`, in one transaction with the read of the answer: sent twice, or by both iPhones, it keeps the first date. No body: nothing to validate, nothing that an old phone could send wrong.
+- `MarkEditionRead` takes its date from the clock of the store. It writes only where `read_at IS NULL`, in one transaction with the read of the answer: sent twice, or by both iPhones, it keeps the first date. No body: nothing to validate, nothing that an old phone could send wrong.
 - The date goes with its edition: no trace to purge apart.
 - `KeptEdition` reads its five tables in one read-only transaction: the purge cannot cut it in two.
 - `httpapi.Options.Editions` is always given, with the watch on or off: what is kept stays readable.
@@ -145,7 +146,7 @@ CREATE TABLE edition_reads (date TEXT PRIMARY KEY, written_ms INTEGER NOT NULL, 
 - `engine.finishEdition(date)`: the row in the queue, then `read = 1` in the copy, then the screens, then the replay. The same thing is done with or without network, as for the writes of RG-102. At the opening, the rows of the queue are applied again to the copy: it repairs an app killed between the two.
 - In step 2 of D4, an edition is read when the server says so **or** when the queue holds its day. A sync can start while a replay is sending: a list read just before the mark would unfold the edition again. The row therefore stays after the answer `2xx`, with its date of acceptance, and leaves once a refresh that started later has been applied: the rule of the item writes.
 - Replay: after the item writes, before the captures (an image of 20 MB must not hold it). `404` (purged, or never there) and any other refusal drop the row without a word: nothing is lost that the user could do again. `401`, `408`, `429`, `5xx` or silence keep it and stop the replay.
-- **Cases**: finished offline and sent two days later, the edition is out of the list but still marked; sent 31 days later, `404`, dropped; finished on both iPhones, the first date stays; a backup put back without the mark shows the edition to read again, as RG-98 says of everything else.
+- **Cases**: finished offline and sent two days later, the edition is out of the list but still marked; sent 31 days later, `404`, dropped; finished on both iPhones, the first date stays; a backup put back without the mark shows the edition to read again, as RG-98 says of everything else. A mark names a day only: finished offline, then made again by a backup put back the same morning, the new edition would be marked without having been read. Accepted: it takes both on one morning, and « Matins précédents » keeps it at a touch.
 
 *Alternative*: an online write as « Terminer » of the review. The review needs the network anyway; the edition is read in the metro.
 
@@ -250,12 +251,13 @@ What remains, accepted: « Risks ».
 
 ## Rules to write in `docs/metier.md` (French)
 
-- **RG-122 — Lire l'édition.** Aujourd'hui montre l'édition du jour sous la revue de la nuit, qui tient sur une ligne, et au-dessus des lectures : les Actualités, la Veille tech, puis une fin. Elle se parcourt en titres ; toucher un événement le déplie sur place. Chaque phrase est suivie des médias dont elle vient, et chacun ouvre son article ; les autres articles de l'événement sont donnés après. Un événement sans texte montre les titres de ses articles et leurs liens. Un événement sans titre à lui porte celui de son premier article. L'importance n'est écrite que pour Important et Majeur. Un événement de la Veille tech porte le nom de son sujet, et le premier est dit « à la une ». Au-delà de 6 événements en Actualités et de 4 en Veille tech, les autres se replient sous « Voir les autres », sauf s'il n'y en a qu'un. Une section ou une édition vide le dit, sans remplissage. De minuit à 5 h, Aujourd'hui garde l'édition de la veille ; ensuite, tant que celle du jour n'est pas sur l'iPhone, une ligne le dit. Seuls les liens `http` et `https` s'ouvrent.
+- **RG-122 — Lire l'édition.** Aujourd'hui montre l'édition du jour sous la revue de la nuit, qui tient sur une ligne, et au-dessus des lectures : les Actualités, la Veille tech, puis une fin. Elle se parcourt en titres : un événement replié montre son titre, sans phrase ; le toucher le déplie sur place. Chaque phrase est suivie des médias dont elle vient, et chacun ouvre son article ; les autres articles de l'événement sont donnés après. Un événement sans texte montre les titres de ses articles et leurs liens. Un événement sans titre à lui porte celui de son premier article. L'importance n'est écrite que pour Important et Majeur. Un événement de la Veille tech porte le nom de son sujet, et le premier est dit « à la une », sauf dans une Veille tech faite sans IA (RG-116). Au-delà de 6 événements en Actualités et de 4 en Veille tech, les autres se replient sous « Voir les autres », sauf s'il n'y en a qu'un. L'édition dit combien d'événements elle contient et en combien de minutes elle se lit. Une section ou une édition vide le dit, sans remplissage. De minuit à 5 h, Aujourd'hui garde l'édition de la veille ; ensuite, tant que celle du jour n'est pas sur l'iPhone, une ligne le dit, même s'il n'y a rien d'autre à montrer. Un iPhone qui n'a encore reçu aucune édition ne montre rien. Seuls les liens `http` et `https` s'ouvrent.
 - **RG-123 — Édition lue.** Une édition est lue quand l'utilisateur touche « J'ai terminé », à sa fin, jamais par le défilement. Elle se replie alors sur une ligne, qui la rouvre d'un toucher, et les lectures remontent. Cela vaut sur tous ses iPhone, dès leur synchronisation suivante, et se fait aussi sans réseau (RG-102). La première fois compte ; la marque d'une édition supprimée entre-temps est abandonnée sans rien dire. Une édition vide n'a rien à terminer.
-- **RG-124 — Matins précédents.** Les éditions des 7 derniers jours, celle du jour comprise, restent lisibles, hors ligne aussi, depuis une ligne discrète à la fin de l'édition. L'iPhone en garde une copie, hors de ses sauvegardes (RG-92), et efface les plus anciennes à l'ouverture de l'appli. Après sa suppression, il ne reste rien d'une édition ni d'un article de veille : ni lien, ni sujet, ni date de lecture. Seuls restent le jour et le coût des appels à l'IA (RG-121), et les sauvegardes jusqu'à leur effacement (RG-98).
+- **RG-124 — Matins précédents.** Les éditions des 7 derniers jours, celle du jour comprise, restent lisibles, hors ligne aussi, depuis une ligne discrète à la fin de l'édition. L'iPhone en garde une copie, hors de ses sauvegardes (RG-92), et efface les plus anciennes à l'ouverture de l'appli. Une fois une édition supprimée, il ne reste rien d'elle ni de ses articles : ni lien, ni sujet, ni date de lecture. Seuls restent le jour et le coût des appels à l'IA (RG-121), et les sauvegardes jusqu'à leur effacement (RG-98).
 - **RG-113, completed**, after « … de la synchronisation et de l'export » : « L'édition du matin, qui a sa propre copie des titres et des liens (RG-114), se lit dans l'appli à part des éléments (RG-124). »
 - **RG-114, completed**, at the end: « Rien n'en est gardé ensuite (RG-124). »
-- **RG-102, completed**: « « J'ai terminé » (RG-123) suit les mêmes règles ; refusé au retour, il est abandonné sans message. »
+- **RG-102, completed**: « « J'ai terminé » (RG-123) suit les mêmes règles, sauf que la première fois compte et qu'un refus au retour est abandonné sans message. »
+- **RG-100, completed**: « Un bloc d'Aujourd'hui sans contenu ne s'affiche pas ; l'édition du matin a sa propre règle (RG-122). »
 - **§ 8**: « Les articles non gardés sont supprimés après 30 jours (RG-113), sans aucune trace (RG-124). »
 
 Each is dated « 16 décembre 2026, avec Ghislain » once he has read it.

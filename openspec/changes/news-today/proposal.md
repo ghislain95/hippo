@@ -2,7 +2,7 @@
 
 Backlog story: **E8-03 — Lire l'édition du matin dans Aujourd'hui** (epic E8 — Veille, framed with Ghislain on 2026-12-15 and 2026-12-16). Fourth of seven changes, after `news-collect`, `news-edition` and `news-writing`. It is the first version of the watch that Ghislain can use.
 
-Rules: RG-02, RG-70, RG-73, RG-90, RG-92, RG-97, RG-98, RG-100, RG-101, RG-110 to RG-121, **RG-102, RG-113 and RG-114 (completed)**, **RG-122 to RG-124 (new)** · ADRs: ADR-0017, ADR-0018, ADR-0022, ADR-0027, ADR-0032, ADR-0033, ADR-0035, ADR-0041, ADR-0044. No new ADR (design, « No ADR »).
+Rules: RG-02, RG-70, RG-73, RG-90, RG-92, RG-97, RG-98, RG-100, RG-101, RG-110 to RG-121, **RG-100, RG-102, RG-113 and RG-114 (completed)**, **RG-122 to RG-124 (new)** · ADRs: ADR-0017, ADR-0018, ADR-0022, ADR-0027, ADR-0032, ADR-0033, ADR-0035, ADR-0041, ADR-0044. No new ADR (design, « No ADR »).
 
 ## Why
 
@@ -22,7 +22,7 @@ Every morning the NAS makes an edition, and nobody can read it: no route answers
   - **RG-122 — Lire l'édition** (new): what Aujourd'hui shows of it, how an event reads, what is folded, what an empty section says, what is shown between midnight and the new edition.
   - **RG-123 — Édition lue** (new): « J'ai terminé », both iPhones, offline, an edition deleted meanwhile.
   - **RG-124 — Matins précédents** (new): 7 days, the copy on the iPhone, nothing left after the deletion.
-  - **RG-102, RG-113, RG-114** completed; § 8 loses the sentence of the light trace.
+  - **RG-100, RG-102, RG-113, RG-114** completed; § 8 loses the sentence of the light trace.
 
 ## Non-goals
 
@@ -51,7 +51,7 @@ Every morning the NAS makes an edition, and nobody can read it: no route answers
 - **AI cost**: none. Nothing here reaches the AI.
 - **Private items**: none read, none sent (RG-12). An edition holds public articles only.
 - **Persisted data**: one migration, a nullable `read_at` on `editions`, deleted with its edition. On the iPhone, a third version of the copy and of the queue; both keep what they hold.
-- **API contract**: three operations and six schemas added in `api/openapi.yaml`; nothing existing changes.
+- **API contract**: three operations and seven schemas added in `api/openapi.yaml`; nothing existing changes.
 - **Prompt, fiche schemas**: none. **Dependencies, environment variables**: none.
 - **Data leaving the NAS**: the editions go to the user's own iPhone, outside its backups (RG-92). Opening an article is the user's gesture, in the browser.
 - **Network**: one small request after each sync, and about 30 KB for each new edition (measured on the shape of the contract; 90 KB for 20 events of 13 articles).
@@ -59,6 +59,6 @@ Every morning the NAS makes an edition, and nobody can read it: no route answers
 
 ## Questions for Ghislain
 
-None blocks the work. Four readings of his decisions, for him to correct if he sees them otherwise: the 7 mornings count the one of the day; the edition of the day before stays until 5:00; only Important and Majeur are written on an event; a folded event is its title alone, without the first sentence that the mockup shows under it.
+None left. On 2026-12-16 Ghislain chose that a folded event is its title alone, without the first sentence that the mockup shows under it: in real editions that sentence often repeats the title. He was told, without objecting so far, that the 7 mornings count the one of the day, that the edition of the day before stays until 5:00, and that only Important and Majeur are written on an event.
 
 User QA: no checklist. Ghislain judges by using the app each morning and sends what he notices; the merge needs a clean CI and a clean review.

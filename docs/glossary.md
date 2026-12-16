@@ -190,7 +190,7 @@ Les règles métier qui utilisent ces termes sont dans [`metier.md`](metier.md).
 
 | Terme | Code | Définition |
 | --- | --- | --- |
-| **Veille** | `news` (paquet `internal/news`, `NEWS_ENABLED`) | L'actualité générale et la veille tech ensemble : des sources lues dans la journée, leurs articles gardés 30 jours, et une édition chaque matin (RG-110 à RG-121). |
+| **Veille** | `news` (paquet `internal/news`, `NEWS_ENABLED`) | L'actualité générale et la veille tech ensemble : des sources lues dans la journée, leurs articles gardés 30 jours, et une édition chaque matin (RG-110 à RG-124). |
 | **Source de veille** | `feed`, table `feeds` | Un flux RSS ou Atom suivi automatiquement pour un utilisateur : celui d'un journal, d'un blog officiel, de Hacker News filtré (RG-110). À ne pas confondre avec la **source de capture**. |
 | **Média** | `media` | L'éditeur d'une ou plusieurs sources de veille : BBC World et BBC Business sont deux sources d'un seul média. C'est ce que compte RG-115. |
 | **Liste de départ** | `news.StartingSources` | Les sources de veille données à chaque utilisateur, toutes actives. Elle est dans le code. |
@@ -200,7 +200,7 @@ Les règles métier qui utilisent ces termes sont dans [`metier.md`](metier.md).
 | **Relevé** | `Collector.Collect` | Un passage sur les sources de veille à lire, une par une, sans IA (RG-111, [spec](spec-v1.md#relevé-des-sources-de-veille)). Le code évite « reading » pour un passage : le mot y nomme déjà la lecture d'un élément (`read_progress`). |
 | **Édition** | `edition`, table `editions`, paquet `internal/edition` | La sélection du matin, une par jour : les Actualités, puis la Veille tech (RG-114 à RG-121, [spec](spec-v1.md#édition-du-matin)). À ne pas confondre avec `editing`, la modification d'un élément par l'utilisateur. |
 | **Groupe** | `group` ; `story`, table `edition_stories`, dans une édition sans IA | Les articles d'une même section que leurs titres seuls réunissent, un au moins. Le **tri** le corrige : il en fait un **événement**. |
-| **Événement** | `event` dans les demandes à l'IA ; `story`, table `edition_stories`, une fois gardé | Les articles d'une même section qui racontent le même fait, une fois que l'IA les a triés. |
+| **Événement** | `event` dans les demandes à l'IA ; `story`, table `edition_stories`, une fois gardé ; `EditionStory` dans le contrat | Les articles d'une même section qui racontent le même fait, une fois que l'IA les a triés. |
 | **Tri** | `sort` | La première des deux passes de l'IA sur une section de l'édition : réunir les articles par événement, juger l'**importance** ou la **pertinence**, choisir ([consignes](prompt/edition/README.md)). À ne pas confondre avec **À trier**, qui concerne les éléments sans catégorie. |
 | **Rédaction** | `write` | La seconde passe : un titre et quelques phrases par événement choisi, chaque phrase avec ses sources (RG-119, [consignes](prompt/edition/README.md)). |
 | **Appel d'édition** | table `edition_calls`, `ReserveEditionCall`, `SettleEditionCall` | Une demande de tri ou de rédaction envoyée à l'IA, en **appel direct**. Son coût le plus élevé possible est enregistré avant son départ, puis remplacé par le vrai (RG-121, [ADR-0044](adr/0044-edition-en-appels-directs.md)). |
@@ -209,7 +209,9 @@ Les règles métier qui utilisent ces termes sont dans [`metier.md`](metier.md).
 | **Sujet suivi** | `topic` | Un centre d'intérêt décrit en langage naturel, qui décide de ce qui entre dans la Veille tech (RG-118). Les cinq sujets de départ sont dans le code ([leurs textes](prompt/edition/README.md#les-cinq-sujets)) ; les choisir dans l'appli vient avec le change `news-sources`. |
 | **Pertinence** | aucun | À quel point un événement de la Veille tech compte pour l'utilisateur, d'après ses sujets suivis. C'est un ordre donné par l'IA, pas une valeur (RG-118). |
 | **Importance** | `importance` : `info`, `notable`, `important`, `major` | À quel point une actualité compte pour tout le monde. « Majeur » reste rare. Ne s'applique qu'aux actualités (RG-117). |
-| **Trace de lecture** *(V2)* | `edition_trace` | Ce qui reste d'un article montré dans une édition et non gardé, après sa suppression (30 jours) : le lien, le sujet, ouvert ou ignoré. À régler avec le change `news-today`. |
+| **Jour d'édition** | `editionDay` | La date à Paris, ou celle de la veille jusqu'à 5 h. Il décide quelle édition Aujourd'hui montre (RG-122). |
+| **Édition lue** | `read_at` de `editions`, `markEditionRead`, `edition_reads` | Une édition que l'utilisateur a finie par « J'ai terminé » (RG-123). À ne pas confondre avec « Lu », le **statut de lecture** d'un élément, ni avec `editions.unread`, qui dit que les sources n'ont pas pu être lues. |
+| **Matins précédents** | `PastEditionsScreen` | Les éditions des 7 derniers jours, sauf celle qu'Aujourd'hui montre (RG-124). |
 
 ## Mots à éviter
 

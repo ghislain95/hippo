@@ -4,23 +4,23 @@ Before starting: pull request #95 is merged and the branch `feat/news-today` sta
 
 ## 1. Rules and vocabulary (`doc-keeper`)
 
-- [ ] 1.1 Commit the artifacts as `docs(news-today)`. Verify `openspec validate news-today --strict`.
-- [ ] 1.2 `docs/metier.md`: RG-122 to RG-124 added, RG-102, RG-113, RG-114 completed, the light trace removed from § 8, in the wording of « Rules to write », dated « avec Ghislain ». Verify `make check-docs`.
-- [ ] 1.3 `docs/glossary.md`: the terms of « Vocabulary », « Trace de lecture » removed. `docs/spec-v1.md`, « V2 : décisions déjà prises »: the light trace and « le temps de lecture affiché » removed. `docs/backlog.md`: E8-03 in progress, without the light trace. Verify that `git grep -n "trace légère\|edition_trace" docs` is empty, and `make check-docs`.
+- [x] 1.1 Commit the artifacts as `docs(news-today)`. Verify `openspec validate news-today --strict`.
+- [x] 1.2 `docs/metier.md`: RG-122 to RG-124 added, RG-100, RG-102, RG-113, RG-114 completed, the light trace removed from § 8, in the wording of « Rules to write », dated « avec Ghislain ». Verify `make check-docs`.
+- [x] 1.3 `docs/glossary.md`: the terms of « Vocabulary », « Trace de lecture » removed. `docs/spec-v1.md`, « V2 : décisions déjà prises »: the light trace and « le temps de lecture affiché » removed. `docs/backlog.md`: E8-03 in progress, without the light trace. Verify that `git grep -n "trace légère\|edition_trace" docs` is empty, and `make check-docs`.
 
 ## 2. Contract and migration (`backend-dev`)
 
-- [ ] 2.1 `api/openapi.yaml` (D2): three operations, six schemas, the parameter, the tag, the exception to the pagination, the next minor version; `make generate`. The new operations answer `501` through the stubs until group 3; `pathValues` of the test gets `{date}`. Verify `make lint-api check-generated` and « Every declared operation answers 501 until implemented ».
-- [ ] 2.2 `00021_edition_read.sql` (D3), after checking the number against `main` and the open pull requests; the tests that pin the last migration. Test: an edition made before the migration is kept, not read. Verify `go test ./internal/store/...`.
+- [x] 2.1 `api/openapi.yaml` (D2): three operations, seven schemas, the parameter, the tag, the exception to the pagination, the next minor version; `make generate`. The new operations answer `501` through the stubs until group 3; `pathValues` of the test gets `{date}`. Verify `make lint-api check-generated` and « Every declared operation answers 501 until implemented ».
+- [x] 2.2 `00021_edition_read.sql` (D3), after checking the number against `main` and the open pull requests; the tests that pin the last migration. Test: an edition made before the migration is kept, not read. Verify `go test ./internal/store/...`.
 
 ## 3. Server (`backend-dev`, then `tester`)
 
-- [ ] 3.1 Store: `EditionHeads`, `KeptEdition`, `MarkEditionRead` (D3). Tests: the order of the events, articles and sentences, another user's edition of the same day neither read nor marked, the first date kept by two marks at once.
-- [ ] 3.2 `edition.Reader` and `TopicName` (D2, D3). Scenarios of `edition-reading`: « The seven days follow the date in Paris », « An event without a title of its own takes the one of its first article », « A topic the service no longer knows is not named », « The reading time follows the words shown ».
-- [ ] 3.3 `httpapi/editions.go`, the wiring in `cmd/hippo`, with the watch on or off; the stubs removed, `implementedOperations` completed. Scenarios: « The list holds seven days at most, the latest first », « A day without edition is not filled », « A user without edition gets an empty list », « A written edition is answered whole », « An empty edition says why », « A day without edition answers 404 », « A day that is not a date answers 400 », « An edition marked read is read everywhere », « A second mark changes nothing », « An edition no longer listed can still be marked », « Marking an edition leaves the review as it was », « The answers forbid storing ».
-- [ ] 3.4 `tester`: guarantees (D9). Scenarios: « Two users have their own edition of the same day », « A day that only another user has answers 404 », « A deleted edition leaves no trace », « Reading the editions logs no content »; of `news-edition`: « The routes of the items answer nothing of an edition » (the test renamed, its checks unchanged), « The nightly analysis sends nothing of an edition ». Three entries in `sweepEntries`, an edition of the same day for both users with their markers, the editions in the other user's state; the suite of `user-isolation` passes.
-- [ ] 3.5 `doc-keeper`: `docs/spec-v1.md` (« Modèle de données »: `read_at`; « Édition du matin », which says that no route answers an edition, and « API REST »: the three routes and why they are apart from the sync, D1), `docs/dev/conventions-backend.md` (layers), the two lists of mandatory tests of `docs/dev/testing.md`. Verify `make check-docs`.
-- [ ] 3.6 First slice: `make check` green, `code-reviewer` on the uncommitted diff, findings settled, commit `feat(news-today)`.
+- [x] 3.1 Store: `EditionHeads`, `KeptEdition`, `MarkEditionRead` (D3). Tests: the order of the events, articles and sentences, another user's edition of the same day neither read nor marked, the first date kept by two marks at once.
+- [x] 3.2 `edition.Reader` and `TopicName` (D2, D3). Scenarios of `edition-reading`: « The seven days follow the date in Paris », « An event without a title of its own takes the one of its first article », « A topic the service no longer knows is not named », « The reading time follows the words shown ».
+- [x] 3.3 `httpapi/editions.go`, the wiring in `cmd/hippo`, with the watch on or off; the stubs removed, `implementedOperations` completed. Scenarios: « The list holds seven days at most, the latest first », « A day without edition is not filled », « A user without edition gets an empty list », « A written edition is answered whole », « An empty edition says why », « A day without edition answers 404 », « A day that is not a date answers 400 », « An edition marked read is read everywhere », « A second mark changes nothing », « An edition no longer listed can still be marked », « Marking an edition leaves the review as it was », « The answers forbid storing ».
+- [x] 3.4 `tester`: guarantees (D9). Scenarios: « Two users have their own edition of the same day », « A day that only another user has answers 404 », « A deleted edition leaves no trace », « Reading the editions logs no content »; of `news-edition`: « The routes of the items answer nothing of an edition » (the test renamed, its checks unchanged), « The nightly analysis sends nothing of an edition ». Three entries in `sweepEntries`, an edition of the same day for both users with their markers, the editions in the other user's state; the suite of `user-isolation` passes.
+- [x] 3.5 `doc-keeper`: `docs/spec-v1.md` (« Modèle de données »: `read_at`; « Édition du matin », which says that no route answers an edition, and « API REST »: the three routes and why they are apart from the sync, D1), `docs/dev/conventions-backend.md` (layers), the two lists of mandatory tests of `docs/dev/testing.md`. Verify `make check-docs`.
+- [x] 3.6 First slice: `make check` green, `code-reviewer` on the uncommitted diff, findings settled, commit `feat(news-today)`.
 
 ## 4. The copy and the queue (`mobile-dev`)
 
@@ -51,7 +51,7 @@ Nothing changes on screen in this group.
 ## 7. The previous mornings (`mobile-dev`)
 
 - [ ] 7.1 Routes `editions/index.tsx` and `editions/[date].tsx` in the stack of Aujourd'hui, their two screens, the line « Matins précédents » (D8). Scenarios: « A previous morning is read offline », « Without another morning there is no line », « A morning that is gone says so », « Every control of the edition is tall enough ».
-- [ ] 7.2 `doc-keeper`: `docs/spec-v1.md` (« Application mobile »: Aujourd'hui, the two screens, the states), `docs/dev/conventions-app.md` (routes), `app/CLAUDE.md`, section 12 of `docs/runbook-nas.md` (« Rien n'est visible dans l'appli » is no longer true). Verify `make check-docs`.
+- [ ] 7.2 `doc-keeper`: `docs/spec-v1.md` (« Application mobile »: Aujourd'hui, the two screens, the states; « Édition du matin », which says that no screen shows the editions yet), `docs/dev/conventions-app.md` (routes), `app/CLAUDE.md`, section 12 of `docs/runbook-nas.md` (« Rien n'est visible dans l'appli » is no longer true). Verify `make check-docs`.
 
 ## 8. Integration checks
 
