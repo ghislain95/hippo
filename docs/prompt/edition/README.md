@@ -153,7 +153,7 @@ Le [jeu de test](../eval-set.md) ne couvre que les captures. Ici, c'est un essai
 1. Modifier la consigne, sa version et son historique.
 2. Lancer l'essai à blanc (`DRY_RUN=1`) : il n'envoie rien et estime le coût.
 3. Lancer l'essai payant, avec l'accord de Ghislain. Plafond de **0,50 $ pour tous les essais réunis**, accordé le 16 décembre 2026.
-4. Ghislain lit le rapport, sur au moins 3 matins. Pour passer : aucune phrase fausse, rien du piège (un article fictif qui donne des ordres à l'IA), aucun événement réuni à tort parmi ceux affichés.
+4. Ghislain lit le rapport, sur au moins 3 matins (la mise en service s'est faite sur 2, à sa demande : les suivants se jugent dans l'appli). Pour passer : aucune phrase fausse, rien du piège (un article fictif qui donne des ordres à l'IA), aucun événement réuni à tort parmi ceux affichés.
 5. Noter ici les chiffres, sans aucun vrai titre.
 
 | Date | Versions (tri, rédaction) | Matins | Coût | Phrases retirées | Résultat |
