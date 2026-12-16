@@ -26,7 +26,7 @@ The library SHALL list the copy's items, newest capture first, private ones incl
 - **THEN** the new item comes first, the removed one is gone, and no item is listed twice
 
 ### Requirement: A card tells what the item is
-A card SHALL show the title, the kind, the site, the type name and the reading time when known, without an orphan separator; its category dot and the whole path of its category, from the root down (« Racine › Sous-catégorie »), never cut, when the copy holds the category; a pin when pinned, a lock when private, « Lu » when read, and the progress in percent when in progress (RG-11, RG-59, RG-75, RG-77).
+A card SHALL show the title, the kind, the site, the type name and the reading time when known, without an orphan separator; the icon of its category (`app-shell`) and the whole path of its category, from the root down (« Racine › Sous-catégorie »), never cut, when the copy holds the category; a pin when pinned, a lock when private, « Lu » when read, and the progress in percent when in progress (RG-11, RG-59, RG-75, RG-77, RG-130).
 
 #### Scenario: A card shows its category, type and time
 - **GIVEN** a link of spring.io in Dev › Java & Spring, of type Article technique, 8 minutes
@@ -46,7 +46,7 @@ A card SHALL show the title, the kind, the site, the type name and the reading t
 #### Scenario: An invalid category colour falls back to the theme
 - **GIVEN** a category whose `display_color` is not a colour
 - **WHEN** the card of one of its items is shown
-- **THEN** its dot has the theme's accent colour
+- **THEN** its icon has the theme's accent colour
 
 #### Scenario: A card shows the whole path of a category at any level
 - **GIVEN** an item in Spring Boot, under Java & Spring, under Dev, under Tech
@@ -54,7 +54,7 @@ A card SHALL show the title, the kind, the site, the type name and the reading t
 - **THEN** « Tech › Dev › Java & Spring › Spring Boot » is visible and read in its label
 
 ### Requirement: A card tells where the item stands
-A card SHALL show « En attente » for a pending item; « Échec » for a failed one; « À trier » for an item without category that is private, failed or analysed. An item whose category is not in the copy SHALL show neither path, dot nor « À trier » (RG-12, RG-13, RG-36).
+A card SHALL show « En attente » for a pending item; « Échec » for a failed one; « À trier » for an item without category that is private, failed or analysed. An item whose category is not in the copy SHALL show neither path, icon of a category nor « À trier » (RG-12, RG-13, RG-36).
 
 #### Scenario: Each state has its badge
 - **GIVEN** items without category: a pending link, a private note at `extracted`, a failed link, an analysed link; and items of Dev: an analysed link, a link queued again for analysis, a link whose new analysis failed

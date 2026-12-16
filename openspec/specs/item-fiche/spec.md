@@ -8,7 +8,7 @@ Terms used below: **the copy** is the app's local copy (`offline-cache`); **the 
 ## Requirements
 
 ### Requirement: The fiche shows what the item is
-The fiche SHALL show, above its content, the category dot and the whole path of the category, from the root down (« Racine › Sous-catégorie »), when the copy holds the category, the title, the line « site · type · N min » without orphan separator, the tags by name, a pin when pinned and a lock when private, all as they stand with the pending writes (RG-11, RG-59, RG-77, RG-102).
+The fiche SHALL show, above its content, the icon of the category (`app-shell`) and its whole path, from the root down (« Racine › Sous-catégorie »), when the copy holds the category, the title, the line « site · type · N min » without orphan separator, the tags by name, a pin when pinned and a lock when private, all as they stand with the pending writes (RG-11, RG-59, RG-77, RG-102, RG-130).
 
 #### Scenario: The header tells what the item is
 - **GIVEN** a pinned link of spring.io in Dev › Java & Spring, of type Article technique, 8 minutes, tagged `java` and `spring-boot`, with the `tech_article` example fiche

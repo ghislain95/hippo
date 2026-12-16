@@ -61,9 +61,9 @@ No behaviour changes in this group: `startingTree` still holds the former tree.
 
 ## 8. Integration checks
 
-- [ ] 8.1 `make check` is green.
+- [x] 8.1 `make check` is green.
 - [x] 8.2 On the simulator (iPhone 18 Pro), against a local backend migrated from version 15 with the former tree and fictitious data: the icons come at the first sync, « Dev » moved under a « Tech » made by hand keeps its icon, an icon is chosen then given back to the one above; Explorer, the four lists, a card, a fiche, the review and the picker seen in light and dark, and at the largest text size; the sheet opens without a visible delay.
-- [ ] 8.3 `code-reviewer` and `/web-design-guidelines` on the uncommitted diff, findings settled, then `/opsx:verify`.
-- [ ] 8.4 Just before merging: `main` merged into the branch, the number 00016 checked again against `main` and the open pull requests, the CI green again.
-- [ ] 8.5 At the archive, the sentence of D5 on the former starting tree joins the Purpose of `category-management`, `classification`, `offline-sync` and `review`.
-- [ ] 8.6 `/dod-check` passes (make check green, definition of done in docs/dev/workflow.md)
+- [x] 8.3 `code-reviewer` and `/web-design-guidelines` on the uncommitted diff, findings settled, then `/opsx:verify`.
+- [x] 8.4 Just before merging: `main` merged into the branch, the number 00016 checked again against `main` and the open pull requests, the CI green again.
+- [x] 8.5 At the archive, the sentence of D5 on the former starting tree joins the Purpose of `category-management`, `classification`, `offline-sync` and `review`.
+- [x] 8.6 `/dod-check` passes (make check green, definition of done in docs/dev/workflow.md)
