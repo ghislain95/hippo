@@ -557,7 +557,7 @@ Cadré avec Ghislain le 15 décembre 2026 : six changes, dans l'ordre. `news-tod
 | E8-02 | Composer l'édition du matin : tri par sujet suivi (quatre sujets de départ), regroupement et importance des articles par l'IA. Réunir d'abord « digest » et « édition » en un seul terme du glossaire. Décidé le 15 décembre 2026 : Haiku 5.5 en appel direct le matin, 1 $ par mois au plus, pris dans les 5 $ du budget mensuel (RG-81) | `news-edition` | À cadrer |
 | E8-03 | Lire l'édition du matin dans Aujourd'hui (première version utilisable). Idée de Ghislain du 3 décembre 2026 : l'actualité générale d'abord, l'actualité tech en dessous. Régler la trace légère des articles supprimés | `news-today` | À cadrer |
 | E8-04 | Garder un article de veille : il devient un élément ; régler le cas d'une source en lien seul | `news-keep` | À cadrer |
-| E8-05 | Choisir ses sujets et ses sources dans l'appli : modifier un sujet, ajouter ou couper une source ; voir celles qui sont en panne | `news-sources` | À cadrer |
+| E8-05 | Choisir ses sujets et ses sources dans l'appli : activer un centre d'intérêt parmi ceux que l'appli propose, chacun avec ses sources (idée de Ghislain du 16 décembre 2026), modifier un sujet, ajouter ou couper une source ; voir celles qui sont en panne | `news-sources` | À cadrer |
 | E8-06 | Suivre une actualité dans le temps | `news-follow` | À cadrer |
 
 ---

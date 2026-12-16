@@ -1,0 +1,223 @@
+# Spec Delta
+
+## Purpose
+
+Describes the morning edition made without AI (« édition ») from the articles of the watch: when it is made, from which articles, how the articles about one event are grouped, what enters and in which order, what is kept and for how long (RG-114 to RG-116). Nothing of it goes through the API yet: its observable behaviour is the state of the database and the log lines.
+
+Terms used below: a **source**, an **article** and a **reading** are those of the capability `news-collection`; a **media** is the publisher of one or more sources; a **group** is the articles of one section that tell the same event, one article at least; the **day** of an edition is its date in Paris. Every scenario runs on a real SQLite database with every migration applied; the sites are local test servers, the clock and the list of sources are set by the test, and every title is fictional.
+
+## ADDED Requirements
+
+### Requirement: One edition is made each morning after the 5:00 reading
+For each user, the service SHALL make the edition of the day once the 5:00 reading is done. When it was stopped or asleep at 5:00, it SHALL make it after its first reading, until noon. From noon on, it SHALL make none that day. A day SHALL have one edition at most, whatever restarts the service (RG-114).
+
+#### Scenario: The edition is made after the 5:00 reading
+- **GIVEN** two sources of general news of two media, which announce the same event for the first time just before 05:00
+- **WHEN** the clock reaches 05:00 in Paris
+- **THEN** the edition of that day exists and holds both articles, and none existed before 05:00
+
+#### Scenario: A restart the same morning makes no second edition
+- **GIVEN** an edition made at 05:00, and a new event announced since
+- **WHEN** the service restarts at 08:00 and reads its sources
+- **THEN** the day has one edition, unchanged
+
+#### Scenario: A service that wakes up in the morning makes the edition then
+- **GIVEN** a service stopped since the evening before
+- **WHEN** it starts at 08:20
+- **THEN** it reads its sources, then makes the edition of the day with what they announced
+
+#### Scenario: A service that wakes up after noon makes no edition that day
+- **GIVEN** a service stopped since the evening before, and two media that announce the same event at 10:00
+- **WHEN** it starts at 12:30 and runs until 05:00 the next day
+- **THEN** the day has no edition, and the edition of the next day holds that event
+
+#### Scenario: A change of clock gives one edition that day
+- **WHEN** the service runs through the mornings of 28 March 2027 and 31 October 2027
+- **THEN** each of the two days has one edition, made at 05:00 in Paris
+
+### Requirement: The edition waits for the network, not for ever
+When no site answered since 5:00, the service SHALL wait for a reading that gets an answer, for one hour at most and never past noon, then make the edition with the articles it has. When no source was read successfully since the start of the window, the edition SHALL say that its sources could not be read (RG-114).
+
+#### Scenario: The edition waits for a network that comes back
+- **GIVEN** a network down at 05:00 and back at 05:20
+- **WHEN** the sources are read at the next try
+- **THEN** the edition is made after that reading, and holds what it announced
+
+#### Scenario: Without network, the edition is made from the articles of the night
+- **GIVEN** an event of two media collected at 03:00, and a network down from 04:00 on
+- **WHEN** the clock reaches 06:00
+- **THEN** the edition is made, holds that event, and does not say that its sources could not be read
+
+#### Scenario: An edition whose sources could not be read says so
+- **GIVEN** a network down since the previous edition
+- **WHEN** the clock reaches 06:00
+- **THEN** the edition of the day exists, holds no group, and says that its sources could not be read
+
+#### Scenario: A service that wakes up late without network still makes the edition before noon
+- **GIVEN** a service stopped since the evening before, and no network
+- **WHEN** it starts at 11:30
+- **THEN** the edition of the day is made before 12:00
+
+### Requirement: An edition covers the articles since the previous one
+An edition SHALL be made from the articles collected since the previous edition, and during the last 48 hours at most. An article published more than 48 hours before the edition SHALL stay out, whenever it was collected (RG-114).
+
+#### Scenario: An article is in one edition only
+- **GIVEN** an event of two media collected before the edition of one day
+- **WHEN** the edition of the next day is made, the sources still announcing it
+- **THEN** the event is in the first edition and not in the second
+
+#### Scenario: Several days without edition give 48 hours
+- **GIVEN** a last edition four days old, an event of two media published and collected 3 days ago and another one 1 day ago
+- **WHEN** an edition is made
+- **THEN** it holds the second event only
+
+#### Scenario: An old article announced for the first time stays out
+- **GIVEN** a new source whose first reading brings an article of the day and one published 5 days before, and a second media for each of the two events
+- **WHEN** the edition is made
+- **THEN** it holds the event of the day only
+
+### Requirement: Articles about the same event are grouped by the words of their titles
+Two titles SHALL be about the same event when they share at least three significant words in three separate places, words that follow each other in both titles counting as one place. Case, accents and word endings SHALL not matter; short words, common words of French and English, years and the usual words of the news SHALL not count. An article SHALL join a group when its title matches at least half of the titles of the group. A group SHALL hold articles of one section (RG-115, RG-116).
+
+#### Scenario: Two titles about the same event form one group
+- **GIVEN** two media whose titles tell the same event in other words, with three names or words in common, one in capitals, one without its accents and one in the plural
+- **WHEN** the edition is made
+- **THEN** it holds one group with both articles
+
+#### Scenario: A name of several words counts once
+- **GIVEN** two media whose titles share the first and last names of one person and one other word, about two events
+- **WHEN** the edition is made
+- **THEN** the two articles are not in the same group
+
+#### Scenario: The usual words of the news do not make an event
+- **GIVEN** two media whose titles share only the name of a country, « accord », « milliards » and the year
+- **WHEN** the edition is made
+- **THEN** the two articles are not in the same group
+
+#### Scenario: A group does not grow from one neighbour to the next
+- **GIVEN** three titles in a group, and a fourth that matches one of them only
+- **WHEN** the edition is made
+- **THEN** the fourth article is not in that group
+
+#### Scenario: Two sections never share a group
+- **GIVEN** a source of general news and a source of tech watch that tell the same event in the same words
+- **WHEN** the edition is made
+- **THEN** no group holds both articles
+
+### Requirement: Media are counted, not sources nor pages
+The size of an event SHALL be the number of distinct media in its group. Sources of the same media SHALL count for one, link-only sources SHALL count like the others, and one page announced by several sources SHALL be one article, the first published (RG-115, RG-112).
+
+#### Scenario: Two sources of one media count for one
+- **GIVEN** two sources of general news with the same media, whose titles tell the same event
+- **WHEN** the edition is made
+- **THEN** the general news do not hold that event
+
+#### Scenario: A link-only source counts as a media
+- **GIVEN** an event told by one source read in full and one link-only source
+- **WHEN** the edition is made
+- **THEN** the general news hold that event with both articles
+
+#### Scenario: One page announced by two sources is one article
+- **GIVEN** two sources of tech watch of two media that announce the same page, and an event told by two media with two pages
+- **WHEN** the edition is made
+- **THEN** the page appears once, from the source that published it first, after the event of two media
+
+### Requirement: The general news hold the events told by several media
+The general news of an edition SHALL hold the groups of at least 2 media, 10 at most, without any minimum: those of the most media first, then those whose latest article is the most recent (RG-115).
+
+#### Scenario: An event told by one media is left out
+- **GIVEN** an event told by two media and one told by a single media
+- **WHEN** the edition is made
+- **THEN** the general news hold the first one only
+
+#### Scenario: The ten events told by the most media are kept in order
+- **GIVEN** twelve events, one of 4 media, one of 3 and ten of 2 published at different times
+- **WHEN** the edition is made
+- **THEN** the general news hold 10 events: the one of 4 media, the one of 3, then the 8 most recent of the others, the latest first
+
+### Requirement: The tech watch holds the latest announcements
+The tech watch of an edition SHALL hold 10 groups at most, in the same order as the general news; an article alone SHALL be a group (RG-116).
+
+#### Scenario: Announcements of one source fill the tech watch after the shared ones
+- **GIVEN** twelve tech articles of one media each, and an older event told by two media
+- **WHEN** the edition is made
+- **THEN** the tech watch holds 10 groups: the event of two media, then the 9 latest articles
+
+### Requirement: An edition keeps its own copy of titles and links
+Of each article, the edition SHALL keep the title, the link, the name of its source, its media and its publication date as they were when the edition was made. It SHALL hold no summary and no written text (RG-114, RG-116).
+
+#### Scenario: A group lists its articles
+- **GIVEN** an event told by two media, one of which gave a summary
+- **WHEN** the edition is made
+- **THEN** its group lists both articles, the first published first, with their titles, links, sources, media and publication dates, and nothing of the summary
+
+#### Scenario: An edition does not change with its articles
+- **GIVEN** an edition that holds two articles
+- **WHEN** a source changes the title of one, and the other is deleted from the watch
+- **THEN** the edition still holds both, with the titles and links of that morning
+
+### Requirement: A quiet day gives an empty edition
+When the sources were read and no group enters, the service SHALL make an edition without any group, which does not say that its sources could not be read. It SHALL not fill it with anything else (RG-114).
+
+#### Scenario: A day with nothing to tell gives an empty edition
+- **GIVEN** sources read successfully, whose only new article is told by one media of general news
+- **WHEN** the edition is made
+- **THEN** the edition of the day exists, holds no group, and does not say that its sources could not be read
+
+### Requirement: An edition is deleted after 30 days
+An edition made more than 30 days ago SHALL be deleted with all it holds, at the next start of the service or just before the next nightly backup, whether the reading is turned on or not. A backup made before SHALL keep it until that backup is erased (RG-114, RG-98).
+
+#### Scenario: An old edition is deleted before the nightly backup
+- **GIVEN** an edition made 31 days ago and one made 29 days ago
+- **WHEN** the nightly backup runs
+- **THEN** the first is gone, groups and articles included, from the database and from that backup, and the second is in both
+
+#### Scenario: Old editions are deleted while the reading is turned off
+- **GIVEN** an edition made 31 days ago and a service whose reading is turned off
+- **WHEN** the service starts
+- **THEN** that edition is gone
+
+### Requirement: An edition stays apart from the items and from the AI
+An edition SHALL be absent from the library, the search, the synchronisation and the export. Making it SHALL send nothing to the AI, and the nightly analysis SHALL send nothing of it (RG-113, RG-116).
+
+#### Scenario: The API answers nothing of an edition
+- **GIVEN** a user with one item and one edition whose titles hold a word found nowhere else
+- **WHEN** the user lists the items, searches that word, synchronises and exports
+- **THEN** only the item is answered, and the word is in no answer nor in the archive
+
+#### Scenario: The nightly analysis sends nothing of an edition
+- **GIVEN** a user with one item waiting for its analysis and one edition
+- **WHEN** the nightly analysis runs
+- **THEN** the batch holds the item alone, and nothing of the edition
+
+### Requirement: Each user has an edition of their own
+An edition SHALL be made from the articles of its user only, and belong to that user (RG-90).
+
+#### Scenario: Two users have their own editions
+- **GIVEN** two users, the first with an event told by two media, the second with one article of that event
+- **WHEN** the clock reaches 05:00
+- **THEN** each has the edition of the day, and only the first user's holds the event
+
+### Requirement: The edition is made only when the reading is turned on
+Without `NEWS_ENABLED` set to `true`, the service SHALL make no edition (RG-114).
+
+#### Scenario: Without the switch, no edition is made
+- **GIVEN** a configuration without `NEWS_ENABLED`, and articles of two media about one event already in the database
+- **WHEN** the service starts in the morning
+- **THEN** it answers as usual and the user has no edition
+
+### Requirement: An edition is saved whole or not at all
+When an edition cannot be saved, or the service stops while making it, nothing of it SHALL be kept, and it SHALL be made again within 15 minutes or at the next start, until noon (RG-114).
+
+#### Scenario: An edition that cannot be saved is made again
+- **GIVEN** a database that refuses to write the articles of an edition at 05:00, then accepts them
+- **WHEN** the service tries again
+- **THEN** nothing of the first try is in the database, and the edition of the day exists, whole, before 05:30
+
+### Requirement: The logs of the edition hold no content
+Each edition SHALL write one log line with its day, whether its sources could be read, the number of articles considered, of groups in each section and of articles kept, and its duration. No line SHALL hold a title, an address nor the name of a media (RG-114).
+
+#### Scenario: The log line counts and holds no content
+- **GIVEN** an event of two media in general news and three tech articles
+- **WHEN** the edition is made
+- **THEN** one line gives 5 articles considered, 1 and 3 groups and 5 articles kept, and no line of the logs holds a title, an address nor a host
