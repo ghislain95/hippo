@@ -1,4 +1,5 @@
 import { Stack, useRouter, type Href } from 'expo-router';
+import { useHeaderHeight } from 'expo-router/react-navigation';
 import { useMemo, useRef, useState } from 'react';
 import {
   ScrollView,
@@ -69,11 +70,12 @@ export function FicheScreen({ id }: Props) {
   const router = useRouter();
   const [titleBottom, setTitleBottom] = useState<number | null>(null);
   const [titleShown, setTitleShown] = useState(false);
+  const barHeight = useHeaderHeight();
 
   const onScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
     position.onScroll(event);
-    const { contentOffset, contentInset } = event.nativeEvent;
-    const shown = titleBottom !== null && contentOffset.y + (contentInset?.top ?? 0) > titleBottom;
+    const { contentOffset } = event.nativeEvent;
+    const shown = titleBottom !== null && contentOffset.y + barHeight > titleBottom;
     if (shown !== titleShown) {
       setTitleShown(shown);
     }
@@ -163,6 +165,7 @@ export function FicheScreen({ id }: Props) {
               percent={position.offer}
               onResume={position.acceptOffer}
               onDismiss={position.dismissOffer}
+              onLayout={position.onOfferLayout}
             />
           )}
         </View>

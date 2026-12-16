@@ -1017,6 +1017,10 @@ export type FicheLayout = {
   headerHeight?: number;
   /** What the native tab bar covers at its bottom. */
   tabBarHeight?: number;
+  /** The bottom of the fiche's own header (path, title, tags) in the content. */
+  titleBottom?: number;
+  /** The height of « Reprendre à N % », counted in the bottoms above while it is offered. */
+  offerHeight?: number;
 };
 
 const FICHE_WIDTH = 400;
@@ -1036,18 +1040,25 @@ async function setTabBarHeight(bottom: number, height: number): Promise<void> {
   });
 }
 
-/** Lays the fiche shown out, as iOS does: its bars, its scroll view, then its template. */
+/** Lays the fiche shown out, as iOS does: its bars, then its parts, the template last. */
 export async function layOutFiche({
   templateBottom,
   height = SCREEN_HEIGHT,
   headerHeight = 0,
   tabBarHeight = 0,
+  titleBottom = 0,
+  offerHeight = 0,
 }: FicheLayout) {
   await setTabBarHeight(tabBarHeight, height);
   await setHeaderHeight(headerHeight);
   const layout = (y: number, h: number) => ({
     nativeEvent: { layout: { x: 0, y, width: FICHE_WIDTH, height: h } },
   });
+  const offer = screen.queryByTestId('fiche-resume');
+  if (offer !== null) {
+    await fireEvent(offer, 'layout', layout(0, offerHeight));
+  }
+  await fireEvent(screen.getByTestId('fiche-header'), 'layout', layout(0, titleBottom));
   await fireEvent(screen.getByTestId('fiche-scroll'), 'layout', layout(0, height));
   await fireEvent(screen.getByTestId('fiche-template'), 'layout', layout(0, templateBottom));
   await settle(50);
