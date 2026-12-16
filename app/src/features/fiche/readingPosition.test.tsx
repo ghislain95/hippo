@@ -29,6 +29,10 @@ const TEMPLATE_BOTTOM = 3_000;
 const SPAN = TEMPLATE_BOTTOM - 800;
 const at = (position: number) => position * SPAN;
 
+/** The fiche screen of an iPhone 18 Pro, measured on the simulator: 675 points show. */
+const IPHONE = { height: 874, headerHeight: 116, tabBarHeight: 83 };
+const IPHONE_VISIBLE = 874 - 116 - 83;
+
 const progressBodies = (app: App) =>
   app.writes.requests
     .filter((request) => request.method === 'PUT' && request.path.endsWith('/progress'))
@@ -124,6 +128,72 @@ describe('The position is measured on the template only', () => {
     }
 
     expect(shown).toEqual([50, 100, 100]);
+  });
+});
+
+describe('What the native bars cover is not visible', () => {
+  const toRead = () => anAnalysedItem(genericExample(), { title: 'Conférence Go' });
+
+  test('a fiche whose end is under the tab bar is not read when left without scrolling', async () => {
+    const item = toRead();
+    const app = await openFiche([item], serverWith({ ...item, read_status: 'in_progress' }));
+    // The height of the recipe example, as laid out on the simulator.
+    await layOutFiche({ templateBottom: 753, ...IPHONE });
+    await scrollFiche(-116, { height: IPHONE.height, drag: false });
+
+    await goBack();
+    await settle();
+
+    expect(progressBodies(app)).toEqual([{ read_progress: 0 }]);
+    expect(row('Conférence Go').props.accessibilityLabel).toMatch(/en cours, 0 %/);
+  });
+
+  test.each([
+    ['just above the tab bar', IPHONE_VISIBLE, [{ read_progress: 0 }, { read_progress: 1 }]],
+    ['one point under it', IPHONE_VISIBLE + 1, [{ read_progress: 0 }]],
+  ])('a fiche left without scrolling, its end %s', async (_name, templateBottom, bodies) => {
+    const app = await openFiche([toRead()], serverWith(null));
+    await layOutFiche({ templateBottom, ...IPHONE });
+
+    await goBack();
+    await settle();
+
+    expect(progressBodies(app)).toEqual(bodies);
+  });
+
+  test('the position goes from the top under the header to the end above the tab bar', async () => {
+    await openFiche([inProgress(0.1)], serverWith(null));
+    await layOutFiche({ templateBottom: IPHONE_VISIBLE + 2_000, ...IPHONE });
+
+    const shown: unknown[] = [];
+    for (const y of [-116, 884, 1_884]) {
+      await scrollFiche(y, { height: IPHONE.height });
+      shown.push(ficheProgress());
+    }
+
+    expect(shown).toEqual([0, 50, 100]);
+  });
+
+  test('Reprendre may stop above the zero offset, under the header', async () => {
+    await openFiche([inProgress(0.5)], serverWith(null));
+    await layOutFiche({ templateBottom: IPHONE_VISIBLE + 100, ...IPHONE });
+    scrollCommands();
+
+    await press(screen.getByRole('button', { name: 'Reprendre à 50 %' }));
+
+    expect(scrollCommands()).toEqual([expect.objectContaining({ y: 50 - 116 })]);
+    // Without it, React Native stops the command at zero: past the end of this fiche.
+    expect(screen.getByTestId('fiche-scroll').props.scrollToOverflowEnabled).toBe(true);
+  });
+
+  test('Reprendre stays at the top of a fiche whose end now shows without scrolling', async () => {
+    await openFiche([inProgress(0.4)], serverWith(null));
+    await layOutFiche({ templateBottom: 500, ...IPHONE });
+    scrollCommands();
+
+    await press(screen.getByRole('button', { name: 'Reprendre à 40 %' }));
+
+    expect(scrollCommands()).toEqual([expect.objectContaining({ y: -116 })]);
   });
 });
 
