@@ -13,9 +13,9 @@ import (
 
 // The sources of the tests, fictional.
 var (
-	marais = store.FeedSource{Key: "le-marais", Name: "Le Marais", Section: "general", URL: "https://le-marais.example.com/feed"}
-	octet  = store.FeedSource{Key: "octet", Name: "Octet", Section: "tech", URL: "https://octet.example.com/feed"}
-	phare  = store.FeedSource{Key: "le-phare", Name: "Le Phare", Section: "general", URL: "https://le-phare.example.com/feed", LinkOnly: true}
+	marais = store.FeedSource{Key: "le-marais", Name: "Le Marais", Media: "Le Marais", Section: "general", URL: "https://le-marais.example.com/feed"}
+	octet  = store.FeedSource{Key: "octet", Name: "Octet", Media: "Octet", Section: "tech", URL: "https://octet.example.com/feed"}
+	phare  = store.FeedSource{Key: "le-phare", Name: "Le Phare", Media: "Le Phare", Section: "general", URL: "https://le-phare.example.com/feed", LinkOnly: true}
 )
 
 // feedTime is the time of the first reading of the tests.
@@ -88,7 +88,7 @@ func TestSyncFeeds(t *testing.T) {
 		}
 		for _, want := range []store.FeedSource{marais, octet, phare} {
 			f := feeds[want.Key]
-			got := store.FeedSource{Key: f.Key, Name: f.Name, Section: f.Section, URL: f.URL, LinkOnly: f.LinkOnly}
+			got := store.FeedSource{Key: f.Key, Name: f.Name, Media: f.Media, Section: f.Section, URL: f.URL, LinkOnly: f.LinkOnly}
 			if got != want || !f.Active || f.LastAttempt != nil {
 				t.Errorf("source %+v, want %+v active and never read", f, want)
 			}
@@ -109,6 +109,20 @@ func TestSyncFeeds(t *testing.T) {
 			!sameDate(after.FailingSince, *before.FailingSince) {
 			t.Errorf("source %+v, want the facts of %+v", after, before)
 		}
+	})
+
+	t.Run("a new media alone rewrites the source and keeps its validators", func(t *testing.T) {
+		st, path, userID := failingMarais(t)
+		before := storetest.Feeds(t, path, userID)["le-marais"]
+		bought := marais
+		bought.Media = "Groupe des marais"
+		syncFeeds(t, st, userID, store.FeedSync{Changed: 1}, bought, octet)
+		after := storetest.Feeds(t, path, userID)["le-marais"]
+		if after.Media != "Groupe des marais" || after.ETag != `"v1"` || after.LastModified != before.LastModified ||
+			!sameDate(after.LastAttempt, *before.LastAttempt) || !sameDate(after.FailingSince, *before.FailingSince) {
+			t.Errorf("source %+v, want its new media and the facts of %+v", after, before)
+		}
+		syncFeeds(t, st, userID, store.FeedSync{}, bought, octet)
 	})
 
 	t.Run("a new address has the source read at once and in full, its articles kept", func(t *testing.T) {

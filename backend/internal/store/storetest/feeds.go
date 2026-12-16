@@ -12,7 +12,8 @@ import (
 // FeedRow is a source of the watch as stored, every column but its user (news-collect design D2).
 type FeedRow struct {
 	ID                       int64
-	Key, Name, Section, URL  string
+	Key, Name, Media         string
+	Section, URL             string
 	LinkOnly, Active         bool
 	ETag, LastModified       string // "" for NULL
 	LastAttempt, LastSuccess *time.Time
@@ -38,7 +39,7 @@ func Feeds(t testing.TB, path, userID string) map[string]FeedRow {
 	db := openForRead(t, path)
 	defer func() { _ = db.Close() }() // read-only: nothing to flush
 	rows, err := db.QueryContext(context.Background(),
-		`SELECT id, key, name, section, url, link_only, active, coalesce(etag, ''), coalesce(last_modified, ''),
+		`SELECT id, key, name, media, section, url, link_only, active, coalesce(etag, ''), coalesce(last_modified, ''),
 		   last_attempt_at, last_success_at, failing_since, coalesce(failure_reason, '')
 		 FROM feeds WHERE user_id = ?`, userID)
 	if err != nil {
@@ -51,7 +52,7 @@ func Feeds(t testing.TB, path, userID string) map[string]FeedRow {
 			f                         FeedRow
 			attempt, success, failing sql.Null[string]
 		)
-		if err := rows.Scan(&f.ID, &f.Key, &f.Name, &f.Section, &f.URL, &f.LinkOnly, &f.Active, &f.ETag, &f.LastModified,
+		if err := rows.Scan(&f.ID, &f.Key, &f.Name, &f.Media, &f.Section, &f.URL, &f.LinkOnly, &f.Active, &f.ETag, &f.LastModified,
 			&attempt, &success, &failing, &f.FailureReason); err != nil {
 			t.Fatalf("read feeds: %v", err)
 		}
@@ -64,8 +65,8 @@ func Feeds(t testing.TB, path, userID string) map[string]FeedRow {
 	return feeds
 }
 
-// FeedEntries reads, read-only, the watch articles of userID in the order they were first kept:
-// nothing of the service reads them before the edition (news-edition).
+// FeedEntries reads, read-only, the watch articles of userID in the order they were first kept,
+// with the columns the edition does not read (store.EditionCandidates).
 func FeedEntries(t testing.TB, path, userID string) []FeedEntryRow {
 	t.Helper()
 	db := openForRead(t, path)
@@ -115,7 +116,7 @@ func AddFeedEntry(t testing.TB, st *store.Store, userID string, entry store.Feed
 	t.Helper()
 	ctx := context.Background()
 	if _, err := st.SyncFeeds(ctx, userID, []store.FeedSource{
-		{Key: "le-marais", Name: "Le Marais", Section: "general", URL: "https://le-marais.example.com/feed"},
+		{Key: "le-marais", Name: "Le Marais", Media: "Le Marais", Section: "general", URL: "https://le-marais.example.com/feed"},
 	}); err != nil {
 		t.Fatalf("SyncFeeds: %v", err)
 	}
