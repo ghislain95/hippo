@@ -36,7 +36,7 @@ For each user, the service SHALL make the edition of the day once the 5:00 readi
 - **THEN** each of the two days has one edition, made at 05:00 in Paris
 
 ### Requirement: The edition waits for the network, not for ever
-When no site answered since 5:00, the service SHALL wait for a reading that gets an answer, for one hour at most and never past noon, then make the edition with the articles it has. When no source was read successfully since the start of the window, the edition SHALL say that its sources could not be read (RG-114).
+When no site answered since 5:00, the service SHALL wait for a reading that gets an answer, until its first try one hour after the first one without answer and never past noon, then make the edition with the articles it has. When no source was read successfully since the previous edition, or for 48 hours, the edition SHALL say that its sources could not be read (RG-114).
 
 #### Scenario: The edition waits for a network that comes back
 - **GIVEN** a network down at 05:00 and back at 05:20
@@ -58,13 +58,28 @@ When no site answered since 5:00, the service SHALL wait for a reading that gets
 - **WHEN** it starts at 11:30
 - **THEN** the edition of the day is made before 12:00
 
-### Requirement: An edition covers the articles since the previous one
-An edition SHALL be made from the articles collected since the previous edition, and during the last 48 hours at most. An article published more than 48 hours before the edition SHALL stay out, whenever it was collected (RG-114).
+### Requirement: An edition covers the last 48 hours, without what was already given
+An edition SHALL be made from the articles collected during the last 48 hours whose page is in no edition still kept, whichever source announced it. An article published more than 48 hours before the edition SHALL stay out, whenever it was collected. A group SHALL enter only if it holds at least one article collected since the previous edition (RG-114).
 
 #### Scenario: An article is in one edition only
 - **GIVEN** an event of two media collected before the edition of one day
 - **WHEN** the edition of the next day is made, the sources still announcing it
 - **THEN** the event is in the first edition and not in the second
+
+#### Scenario: A page already given does not come back from another source
+- **GIVEN** an edition that holds a page of the tech watch
+- **WHEN** another source announces that page later, with another title, and the edition of the next day is made
+- **THEN** the second edition does not hold it
+
+#### Scenario: An event announced on both sides of an edition enters the next one
+- **GIVEN** an event one media announced before the edition of one day, which does not hold it, and a second media an hour after
+- **WHEN** the edition of the next day is made
+- **THEN** it holds the event with both articles
+
+#### Scenario: An event without anything new does not come back
+- **GIVEN** twelve tech announcements, two of which were left out of the edition of one day
+- **WHEN** the edition of the next day is made, with one new announcement
+- **THEN** it holds the new one only
 
 #### Scenario: Several days without edition give 48 hours
 - **GIVEN** a last edition four days old, an event of two media published and collected 3 days ago and another one 1 day ago
@@ -77,7 +92,7 @@ An edition SHALL be made from the articles collected since the previous edition,
 - **THEN** it holds the event of the day only
 
 ### Requirement: Articles about the same event are grouped by the words of their titles
-Two titles SHALL be about the same event when they share at least three significant words in three separate places, words that follow each other in both titles counting as one place. Case, accents and word endings SHALL not matter; short words, common words of French and English, years and the usual words of the news SHALL not count. An article SHALL join a group when its title matches at least half of the titles of the group. A group SHALL hold articles of one section (RG-115, RG-116).
+Two titles SHALL be about the same event when they share at least three significant words in three separate places, words that follow each other in both titles counting as one place. Case, accents and word endings SHALL not matter; short words, common words of French and English, years and the usual words of the news, in the singular or in the plural, SHALL not count. A number written in groups of digits SHALL be one word. An article SHALL join a group when its title matches at least half of the titles of the group. A group SHALL hold articles of one section (RG-115, RG-116).
 
 #### Scenario: Two titles about the same event form one group
 - **GIVEN** two media whose titles tell the same event in other words, with three names or words in common, one in capitals, one without its accents and one in the plural
@@ -90,7 +105,7 @@ Two titles SHALL be about the same event when they share at least three signific
 - **THEN** the two articles are not in the same group
 
 #### Scenario: The usual words of the news do not make an event
-- **GIVEN** two media whose titles share only the name of a country, « accord », « milliards » and the year
+- **GIVEN** two media whose titles share only the name of a country, « accord », « milliards » and the year, or only that name and « ministres », « accords » and « mondiaux »
 - **WHEN** the edition is made
 - **THEN** the two articles are not in the same group
 
@@ -105,7 +120,7 @@ Two titles SHALL be about the same event when they share at least three signific
 - **THEN** no group holds both articles
 
 ### Requirement: Media are counted, not sources nor pages
-The size of an event SHALL be the number of distinct media in its group. Sources of the same media SHALL count for one, link-only sources SHALL count like the others, and one page announced by several sources SHALL be one article, the first published (RG-115, RG-112).
+The size of an event SHALL be the number of distinct media in its group. Sources of the same media SHALL count for one, link-only sources SHALL count like the others, and one page announced by several sources SHALL be one article, the first published, or the one of the general news when both sections announce it (RG-115, RG-112).
 
 #### Scenario: Two sources of one media count for one
 - **GIVEN** two sources of general news with the same media, whose titles tell the same event
@@ -121,6 +136,11 @@ The size of an event SHALL be the number of distinct media in its group. Sources
 - **GIVEN** two sources of tech watch of two media that announce the same page, and an event told by two media with two pages
 - **WHEN** the edition is made
 - **THEN** the page appears once, from the source that published it first, after the event of two media
+
+#### Scenario: A page announced in both sections stays in the general news
+- **GIVEN** a page that a source of tech watch and one of general news announce, published first in either, and a second media of general news that tells the same event
+- **WHEN** the edition is made
+- **THEN** the general news hold the event with both media, and the tech watch does not hold the page
 
 ### Requirement: The general news hold the events told by several media
 The general news of an edition SHALL hold the groups of at least 2 media, 10 at most, without any minimum: those of the most media first, then those whose latest article is the most recent (RG-115).

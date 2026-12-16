@@ -10,15 +10,17 @@ import (
 	"time"
 
 	"github.com/ghislain95/hippo/backend/internal/auth"
+	"github.com/ghislain95/hippo/backend/internal/capture"
 	"github.com/ghislain95/hippo/backend/internal/schedule"
+	"github.com/ghislain95/hippo/backend/internal/schedule/scheduletest"
 	"github.com/ghislain95/hippo/backend/internal/store"
 	"github.com/ghislain95/hippo/backend/internal/store/storetest"
 )
 
-// The scenarios of openspec/specs/news-collection/spec.md that the service
-// answers: the switch, and the deletion at start-up (the one before the nightly backup is in
-// TestNightlyPurge). The test that turns the switch on starts the service without network: no test
-// reaches the real sites.
+// The scenarios of openspec/specs/news-collection/spec.md and
+// openspec/changes/news-edition/specs/news-edition/spec.md that the service answers: the switch,
+// and the deletion at start-up (the one before the nightly backup is in TestNightlyPurge). The
+// tests that turn the switch on start the service without network: no test reaches the real sites.
 
 // articlesAgo gives the owner of testToken, in the database at path, one watch article collected
 // 31 days before now and one collected 29 days before.
@@ -34,6 +36,37 @@ func articlesAgo(t *testing.T, path string, now time.Time) (userID string) {
 		storetest.AddFeedEntry(t, st, userID, store.FeedEntry{URL: url, NormalizedURL: url, Title: title, PublishedAt: now.Add(-age)}, now.Add(-age))
 	}
 	return userID
+}
+
+// editionsAgo gives the owner of testToken, in the database at path, one edition made 31 days
+// before now and one made 29 days before, each with one article titled after its age.
+func editionsAgo(t *testing.T, path string, now time.Time) (userID string) {
+	t.Helper()
+	st := storetest.OpenAt(t, path, time.Now)
+	userID, err := st.EnsureSingleUser(context.Background(), auth.HashToken(testToken))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for title, age := range map[string]time.Duration{"31 jours": 31 * day, "29 jours": 29 * day} {
+		at := now.Add(-age)
+		storetest.AddEdition(t, st, userID, store.Edition{Date: at.Format(time.DateOnly), MadeAt: at, Stories: []store.EditionStory{{
+			Section: store.SectionTech,
+			Articles: []store.EditionArticle{
+				{Source: "Octet", Media: "Octet", Title: title, URL: "https://example.com/a", PublishedAt: at},
+			},
+		}}})
+	}
+	return userID
+}
+
+// wantYoungEdition checks that the edition made 29 days ago is the only one left in the database
+// at path, whole. The cascade to the groups and articles of the other is pinned in store.
+func wantYoungEdition(t *testing.T, path, userID string) {
+	t.Helper()
+	editions := storetest.Editions(t, path, userID)
+	if len(editions) != 1 || len(editions[0].Stories) != 1 || editions[0].Stories[0].Articles[0].Title != "29 jours" {
+		t.Errorf("editions %+v, want the one made 29 days ago", editions)
+	}
 }
 
 func TestNewsSwitch(t *testing.T) {
@@ -60,6 +93,39 @@ func TestNewsSwitch(t *testing.T) {
 		}
 	})
 
+	t.Run("Without the switch, no edition is made", func(t *testing.T) {
+		env := serviceEnv(t)
+		path := filepath.Join(env["DATA_DIR"], "hippo.db")
+		paris, err := capture.LoadParis()
+		if err != nil {
+			t.Fatal(err)
+		}
+		// Today, since the start-up deletes the old articles by the real clock, at an hour when
+		// an edition without network is made at once.
+		year, month, date := time.Now().In(paris).Date()
+		morning := time.Date(year, month, date, 11, 45, 0, 0, paris)
+		userID := eventAt(t, path, morning.Add(-time.Hour))
+		inTheMorning := func(ctx context.Context, opts newsOptions) func() {
+			opts.Feeds.Resolver = noNetwork{}
+			opts.Clock = scheduletest.NewClock(morning)
+			return startNews(ctx, opts)
+		}
+		stop, logs := startServiceWith(t, env, inTheMorning) // it answers its healthcheck
+		stop()
+		if editions := storetest.Editions(t, path, userID); len(editions) != 0 || strings.Contains(logs.String(), "news edition made") {
+			t.Errorf("editions %+v, want none; logs:\n%s", editions, logs)
+		}
+
+		// The same morning with the switch: the edition was there to be made.
+		env["NEWS_ENABLED"] = "true"
+		stop, logs = startServiceWith(t, env, inTheMorning)
+		waitFor(t, func() bool { return strings.Contains(logs.String(), `"msg":"news edition made"`) }, "the edition")
+		stop()
+		if editions := storetest.Editions(t, path, userID); len(editions) != 1 || len(editions[0].Stories) != 1 || len(editions[0].Stories[0].Articles) != 2 {
+			t.Errorf("editions %+v, want one with the event of two media", editions)
+		}
+	})
+
 	t.Run("An invalid switch refuses the start-up", func(t *testing.T) {
 		env := serviceEnv(t)
 		env["NEWS_ENABLED"] = "maybe"
@@ -68,6 +134,39 @@ func TestNewsSwitch(t *testing.T) {
 			t.Errorf("run() error = %v, want a NEWS_ENABLED error", err)
 		}
 	})
+}
+
+// eventAt gives the owner of testToken, in the database at path, two sources of general news of
+// two media, which both announced the same event at at.
+func eventAt(t *testing.T, path string, at time.Time) (userID string) {
+	t.Helper()
+	ctx := context.Background()
+	st := storetest.OpenAt(t, path, time.Now)
+	userID, err := st.EnsureSingleUser(ctx, auth.HashToken(testToken))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var sources []store.FeedSource
+	for _, key := range []string{"le-marais", "la-dune"} {
+		sources = append(sources, store.FeedSource{Key: key, Name: key, Media: key, Section: store.SectionGeneral, URL: "https://" + key + ".example.com/feed"})
+	}
+	if _, err := st.SyncFeeds(ctx, userID, sources); err != nil {
+		t.Fatal(err)
+	}
+	feeds, err := st.ActiveFeeds(ctx, userID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range feeds {
+		url := "https://" + f.Key + ".example.com/barrage"
+		reading := store.FeedReading{At: at, Entries: []store.FeedEntry{
+			{URL: url, NormalizedURL: url, Title: "Le barrage de Valdorme inquiète un ingénieur", PublishedAt: at},
+		}}
+		if _, err := st.SaveReading(ctx, userID, f.ID, reading); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return userID
 }
 
 // noNetwork is a resolver without network.
@@ -111,8 +210,8 @@ func TestStartNews(t *testing.T) {
 		waitFor(t, func() bool { return strings.Contains(logs.String(), `"msg":"news round"`) }, "the first round")
 		stop()
 		path := filepath.Join(env["DATA_DIR"], "hippo.db")
-		if feeds := storetest.Feeds(t, path, onlyUser(t, path)); len(feeds) != 37 {
-			t.Errorf("%d sources, want the 37 of the starting list", len(feeds))
+		if feeds := storetest.Feeds(t, path, onlyUser(t, path)); len(feeds) != 44 {
+			t.Errorf("%d sources, want the 44 of the starting list", len(feeds))
 		}
 		if entry := logEntry(t, logs.String(), "news round"); entry["outcome"] != "network" {
 			t.Errorf("round line %v, want a round without network", entry)
@@ -141,6 +240,30 @@ func TestArticlePurge(t *testing.T) {
 		storetest.RefuseFeedEntryPurge(t, path)
 		_, logs := startServiceWithLogs(t, env)
 		if entry := logEntry(t, logs.String(), "purge news articles"); entry["level"] != "ERROR" || entry["error"] == nil {
+			t.Errorf("purge log line %v, want the failure at error level", entry)
+		}
+	})
+}
+
+func TestEditionPurge(t *testing.T) {
+	t.Run("Old editions are deleted while the reading is turned off", func(t *testing.T) {
+		env := serviceEnv(t)
+		path := filepath.Join(env["DATA_DIR"], "hippo.db")
+		userID := editionsAgo(t, path, time.Now())
+		_, logs := startServiceWithLogs(t, env)
+		wantYoungEdition(t, path, userID)
+		if entry := logEntry(t, logs.String(), "purge news editions"); entry["count"] != 1.0 || entry["level"] != "INFO" {
+			t.Errorf("purge log line %v, want one edition counted at info", entry)
+		}
+	})
+
+	t.Run("a failed deletion of the editions at start-up does not stop the service", func(t *testing.T) {
+		env := serviceEnv(t)
+		path := filepath.Join(env["DATA_DIR"], "hippo.db")
+		editionsAgo(t, path, time.Now())
+		storetest.RefuseEditionPurge(t, path)
+		_, logs := startServiceWithLogs(t, env)
+		if entry := logEntry(t, logs.String(), "purge news editions"); entry["level"] != "ERROR" || entry["error"] == nil {
 			t.Errorf("purge log line %v, want the failure at error level", entry)
 		}
 	})

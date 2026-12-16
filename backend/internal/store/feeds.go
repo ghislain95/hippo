@@ -11,12 +11,20 @@ import (
 // The sources of the watch and their articles (RG-110 to RG-113, news-collect design D2). They
 // are not items: neither table is synced, and no write here advances the modification sequence.
 
-// FeedSource is a source as the starting list gives it: the four facts the list owns at every
+// The sections of the watch (RG-110).
+const (
+	SectionGeneral = "general"
+	SectionTech    = "tech"
+)
+
+// FeedSource is a source as the starting list gives it: the five facts the list owns at every
 // start, by key (design D3).
 type FeedSource struct {
-	Key     string
-	Name    string
-	Section string // general or tech (RG-110)
+	Key  string
+	Name string
+	// Media is the publisher of the source: two sources of one media count for one (RG-115).
+	Media   string
+	Section string // SectionGeneral or SectionTech
 	URL     string
 	// LinkOnly: only the title, the link and the dates of its articles are kept (RG-112).
 	LinkOnly bool
@@ -28,8 +36,9 @@ type FeedSync struct {
 }
 
 // SyncFeeds writes the list sources over the sources of userID, in one transaction (design D3):
-// an unknown key is inserted, active; a known one takes the name, section, address and link-only
-// of the list, active left alone; a key gone from the list becomes inactive, its articles kept.
+// an unknown key is inserted, active; a known one takes the name, media, section, address and
+// link-only of the list, active left alone; a key gone from the list becomes inactive, its
+// articles kept.
 // A new address or link-only value also clears the validators, the last attempt and the failure,
 // so that the source is read at once and in full. A source that becomes link-only loses its
 // summaries first (RG-112): the database refuses the change while one remains.
@@ -52,8 +61,8 @@ func (s *Store) SyncFeeds(ctx context.Context, userID string, sources []FeedSour
 		switch {
 		case !known:
 			if _, err := tx.ExecContext(ctx,
-				`INSERT INTO feeds (user_id, key, name, section, url, link_only) VALUES (?, ?, ?, ?, ?, ?)`,
-				userID, source.Key, source.Name, source.Section, source.URL, source.LinkOnly); err != nil {
+				`INSERT INTO feeds (user_id, key, name, media, section, url, link_only) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+				userID, source.Key, source.Name, source.Media, source.Section, source.URL, source.LinkOnly); err != nil {
 				return FeedSync{}, fmt.Errorf("sync feeds: insert: %w", err)
 			}
 			counts.Added++
@@ -89,7 +98,7 @@ type storedFeed struct {
 // storedFeeds reads every source of userID by key, the inactive ones included.
 func storedFeeds(ctx context.Context, db querier, userID string) (map[string]storedFeed, error) {
 	rows, err := db.QueryContext(ctx,
-		`SELECT id, key, name, section, url, link_only, active FROM feeds WHERE user_id = ?`, userID)
+		`SELECT id, key, name, media, section, url, link_only, active FROM feeds WHERE user_id = ?`, userID)
 	if err != nil {
 		return nil, fmt.Errorf("sync feeds: read: %w", err)
 	}
@@ -97,7 +106,7 @@ func storedFeeds(ctx context.Context, db querier, userID string) (map[string]sto
 	stored := map[string]storedFeed{}
 	for rows.Next() {
 		var f storedFeed
-		if err := rows.Scan(&f.id, &f.Key, &f.Name, &f.Section, &f.URL, &f.LinkOnly, &f.active); err != nil {
+		if err := rows.Scan(&f.id, &f.Key, &f.Name, &f.Media, &f.Section, &f.URL, &f.LinkOnly, &f.active); err != nil {
 			return nil, fmt.Errorf("sync feeds: read: %w", err)
 		}
 		stored[f.Key] = f
@@ -118,8 +127,8 @@ func rewriteFeed(ctx context.Context, tx *sql.Tx, userID string, current storedF
 	}
 	// link_only reaches the articles by the cascade of their foreign key.
 	if _, err := tx.ExecContext(ctx,
-		`UPDATE feeds SET name = ?, section = ?, url = ?, link_only = ? WHERE user_id = ? AND id = ?`,
-		source.Name, source.Section, source.URL, source.LinkOnly, userID, current.id); err != nil {
+		`UPDATE feeds SET name = ?, media = ?, section = ?, url = ?, link_only = ? WHERE user_id = ? AND id = ?`,
+		source.Name, source.Media, source.Section, source.URL, source.LinkOnly, userID, current.id); err != nil {
 		return fmt.Errorf("sync feeds: update: %w", err)
 	}
 	if source.URL == current.URL && source.LinkOnly == current.LinkOnly {

@@ -19,7 +19,7 @@ Hippo est un **deuxième cerveau** personnel :
 1. **Capturer en un geste**, depuis n'importe quelle appli de l'iPhone.
 2. **Laisser l'IA ranger et résumer pendant la nuit**, dans une forme adaptée à chaque contenu.
 3. **Retrouver en quelques secondes**, et lire confortablement, même hors ligne.
-4. *(V2)* **Se tenir au courant** grâce à un digest du matin construit à partir des sujets suivis.
+4. *(V2)* **Se tenir au courant** grâce à une édition du matin : l'actualité générale, puis les sujets suivis.
 
 Le nom vient de l'hippocampe, la zone du cerveau qui enregistre les souvenirs de la journée et les consolide, en grande partie pendant le sommeil. C'est exactement le rythme de l'appli : on capture le jour, Hippo range la nuit.
 
@@ -32,8 +32,8 @@ Ces principes servent à trancher quand une règle ne couvre pas un cas.
 | **Ne rien perdre** | Sur le contenu technique, une information utile manquante est un bug. Le contenu original est conservé pour pouvoir réanalyser. |
 | **L'IA propose, l'utilisateur dispose** | L'IA range et peut proposer du nouveau, mais ne modifie ni ne supprime jamais ce que l'utilisateur a créé ou corrigé. |
 | **Zéro friction à la capture** | Capturer prend moins de 5 secondes et ne demande aucune décision. Tout le reste peut attendre. |
-| **Rien de bloquant** | Sauter la revue, ne pas lire le digest, être hors ligne : l'appli continue de fonctionner. |
-| **Pas de remplissage** | Aucun quota de contenu. Une fiche courte pour un contenu court, un digest vide un jour calme. |
+| **Rien de bloquant** | Sauter la revue, ne pas lire l'édition du matin, être hors ligne : l'appli continue de fonctionner. |
+| **Pas de remplissage** | Aucun quota de contenu. Une fiche courte pour un contenu court, une édition vide un jour calme. |
 | **Coût maîtrisé** | Chaque appel à l'IA a un coût prévisible, plafonné, et visible. |
 | **Données chez soi** | Les données vivent sur le NAS de l'utilisateur, sont exportables à tout moment dans un format ouvert. |
 
@@ -56,7 +56,7 @@ Ces principes servent à trancher quand une règle ne couvre pas un cas.
 | --- | --- |
 | **V1 — Capture** | Capture de liens, images et notes ; extraction ; analyse de nuit ; 7 types de contenu ; catégories et types proposés ; revue ; lecture avec position ; recherche plein texte ; hors ligne ; export Markdown. |
 | **V1.5 — Recherche** | Recherche sémantique, éléments liés, extraction des reels Instagram, transcription des vidéos YouTube, découpage des contenus très longs, mémo vocal transcrit. |
-| **V2 — Veille** | Sujets suivis, sources, digest du matin, actualité générale, importance, regroupement, surlignage. |
+| **V2 — Veille** | Sujets suivis, sources, édition du matin, actualité générale, importance, regroupement, surlignage. |
 | **V3 — Boucle** | Avis de pertinence, questions de révision, badge « peut-être obsolète », serveur MCP. |
 | **Plus tard** | Questions posées à la base, suggestions de sujets, radar techno, widget iOS. |
 
@@ -241,6 +241,9 @@ stateDiagram-v2
 - **RG-111** — **Relevé.** Les sources actives sont lues toutes les 2 heures, aux heures impaires de Paris, sans IA. Une source en échec depuis plus de 24 heures n'est plus demandée qu'une fois par jour, jusqu'à ce qu'elle réponde de nouveau. Une adresse locale ou privée n'est jamais lue (RG-27). *(Ajoutée le 15 décembre 2026 avec Ghislain.)*
 - **RG-112** — **Source en lien seul.** Un média qui refuse la lecture à la demande par l'IA est une source en lien seul : Hippo ne garde de ses articles que le titre, le lien et les dates, et la veille n'en envoie rien à l'IA. Ce qui se passe quand l'utilisateur garde un tel article n'est pas encore décidé (change `news-keep`). *(Ajoutée le 15 décembre 2026 avec Ghislain.)*
 - **RG-113** — **Article de veille.** Un article de veille n'est pas un élément : il est absent de la bibliothèque, de la recherche, de la synchronisation et de l'export. Il ne devient un élément que si l'utilisateur le garde (change `news-keep`). Un article publié plus de 7 jours avant le relevé n'est pas gardé. Un article de veille est supprimé 30 jours après son relevé ; il reste dans les sauvegardes jusqu'à leur effacement (RG-98). *(Ajoutée le 15 décembre 2026 avec Ghislain.)*
+- **RG-114** — **Édition du matin.** Hippo fait une édition par jour, après le relevé de 5 h, avec les articles des 48 dernières heures qu'aucune édition n'a encore donnés ; un événement n'y entre que s'il a du nouveau depuis l'édition précédente. Si le NAS dort à 5 h, elle est faite à son réveil, jusqu'à midi. Après midi, il n'y en a pas ce jour-là, et ses articles passent à la suivante. Un jour où rien ne mérite d'être raconté, l'édition le dit ; quand les sources n'ont pas pu être lues, elle dit cela à la place. Une édition garde sa propre copie des titres et des liens, et elle est supprimée après 30 jours. *(Ajoutée les 15 et 16 décembre 2026 avec Ghislain ; articles pris et nouveauté : précisés le 16 décembre 2026 à la relecture.)*
+- **RG-115** — **Actualités.** L'édition donne 10 événements au plus, sans minimum. Un événement y entre quand au moins 2 médias l'ont annoncé, sources en lien seul comprises. Deux sources d'un même média comptent pour un. L'entrée d'un événement par son importance vient avec le change `news-writing`. *(Ajoutée les 15 et 16 décembre 2026 avec Ghislain.)*
+- **RG-116** — **Édition sans IA.** L'édition donne les titres des articles groupés par événement, avec leurs médias et leurs liens, sans aucun texte rédigé. Les événements annoncés par le plus de médias viennent d'abord, puis les plus récents. La Veille tech donne 10 événements au plus, et un article seul peut y entrer. *(Ajoutée les 15 et 16 décembre 2026 avec Ghislain.)*
 
 ## 6. Catégories de départ
 
@@ -278,7 +281,7 @@ Le schéma exact de chaque fiche est dans [`prompt/schemas/`](prompt/schemas/).
 Rappel des règles fixées dès maintenant, pour que la V1 ne les contredise pas. Détail dans la [spec V1](spec-v1.md#v2--décisions-déjà-prises).
 
 - Un article de veille **gardé** passe par **le même pipeline** que les captures (source `rss`) ; les autres ne deviennent jamais des éléments (RG-113). *(Restreinte le 15 décembre 2026 avec Ghislain : auparavant, tous les articles de veille.)*
-- Le digest n'a **pas de quota** : seuil de pertinence, 30 minutes comme repère seulement.
-- Un même sujet occupe **2 places au maximum** dans un digest ; un groupe d'articles sur le même événement compte pour un.
+- L'édition n'a **pas de minimum** : 10 événements au plus dans chaque section (RG-115, RG-116), 30 minutes comme repère seulement. Le seuil de pertinence vient avec le change `news-writing`. *(Précisée les 15 et 16 décembre 2026 avec Ghislain : les 10 événements.)*
+- Un groupe d'articles sur le même événement compte pour un. Un même sujet occupe **2 places au maximum** dans une édition : cette limite vient avec le change `news-writing`.
 - Les articles non gardés sont **supprimés après 30 jours** (RG-113). Seule une trace légère reste ; elle se règle avec le change `news-today`.
 - L'importance (4 niveaux) ne s'applique qu'aux actualités ; aucune alerte en temps réel.

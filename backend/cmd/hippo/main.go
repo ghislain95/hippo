@@ -156,6 +156,7 @@ func runWith(ctx context.Context, args []string, getenv func(string) string, std
 	// After the migrations, before the server listens (edit-and-delete design D8).
 	purgeTombstones(ctx, st, time.Now(), logger)
 	purgeNewsArticles(ctx, st, time.Now(), logger)
+	purgeNewsEditions(ctx, st, time.Now(), logger)
 
 	assets, err := openAssets(filepath.Join(cfg.DataDir, assetsDirectory), logger)
 	if err != nil {
@@ -246,9 +247,10 @@ func runWith(ctx context.Context, args []string, getenv func(string) string, std
 	stopBackup := startBackup(ctx, nightlyBackupOptions(cfg, st, paris, schedule.SystemClock{}, logger))
 	defer stopBackup()
 
-	// The reading of the watch sources, off unless NEWS_ENABLED is true: no test nor `make dev`
-	// reaches their sites (news-collect design D11). Like the extraction, it never reaches a
-	// local or private address (RG-27), and it is stopped before the store is closed.
+	// The reading of the watch sources, and the morning edition made from them in the same loop,
+	// off unless NEWS_ENABLED is true: no test nor `make dev` reaches their sites (news-collect
+	// design D11). Like the extraction, it never reaches a local or private address (RG-27), and
+	// it is stopped before the store is closed.
 	if cfg.NewsEnabled {
 		stopNews := news(ctx, newsOptions{
 			Store:    st,

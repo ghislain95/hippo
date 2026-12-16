@@ -284,7 +284,7 @@ func wantListed(t *testing.T, listed map[int64]store.SyncCategory, what string, 
 }
 
 // latestVersion is the version of a database the service opened: its last migration.
-const latestVersion = 15
+const latestVersion = 16
 
 // startService starts the service on the database at path: store.Open applies 00014 and the
 // migrations after it.

@@ -47,44 +47,61 @@ At each call, for each user (`store.UserIDs`), with `now` in Paris:
 1. Before 5:00 or from noon on: nothing.
 2. An edition of that date exists: nothing.
 3. An active source was asked since 5:00 (`last_attempt_at`): make it. An attempt is recorded only when at least one site answered.
-4. Otherwise the network is down. `Maker` remembers when it first found it so that morning; it makes the edition one hour later, or when the next turn of the loop would pass noon (11:45).
+4. Otherwise the network is down. `Maker` remembers when it first found it so that morning; it makes the edition one hour later, or at once from 11:30 on: the next turn may come 26 minutes later, the wait of 15 minutes then a round whose 44 requests all time out, and would pass noon.
 
-5:00 is `schedule.Daily{Hour: 5}.RunAt`, clock changes included. The wait of step 4 is the only thing kept in memory: a restart starts the hour again, noon bounds it. A round of 44 sources that all time out takes 11 minutes: the edition is there before 5:15 on a normal day, and by 6:00 without network.
+5:00 is `schedule.Daily{Hour: 5}.RunAt`, clock changes included. The wait of step 4 is the only thing kept in memory: a restart starts the hour again, noon bounds it. A round of 44 sources that all time out takes 11 minutes: the edition is there before 5:15 on a normal day. Without network it is made at the first turn of the loop one hour after the first one that found no answer: 6:00 when the requests fail at once, about 6:30 when they all time out.
+
+A catch-up round begun just before 5:00 (a start at 4:55) may ask its last sources after 5:00: step 3 then holds at the end of that round, and the edition is made just before the reading of 5:00, which follows at once. Accepted: every source was read in the minutes before, and what the reading of 5:00 adds is new for the next edition.
 
 *Alternative*: a schedule of its own at 5:05. It would race with a long round, and `schedule.Run` skips a wake-up more than 10 minutes late.
 
 ### D3. The window
 
-The articles of the active and inactive sources of the user with `collected_at` after the previous edition was made and at most 48 hours ago, and `published_at` at most 48 hours ago. The second bound matters when a source is new: its first reading brings 7 days. A previous edition dated later than now (a clock that was wrong) is ignored here.
+The articles of the active and inactive sources of the user with `collected_at` and `published_at` at most 48 hours ago, and whose page is in no edition kept: `normalized_url` is compared with the one of `edition_articles`, so that a page another source announces later does not come back. The bound on the publication matters when a source is new: its first reading brings 7 days.
 
-`unread` is set when no source has a `last_success_at` after the start of the window. An answer that nothing changed counts as a success.
+An article is **new** when it was collected after the previous edition was made. A group enters only with one new article at least:
+
+- An event one media announced at 4:00 and another at 6:00 is in no edition the first morning; the second article is new the next morning, and brings the first one with it.
+- An event left out the day before (one media only, or beyond the 10) does not come back while nobody adds to it.
+
+The previous edition is the last one not dated later than now, and all the articles are new without any.
+
+`unread` is set when no source has a `last_success_at` after the previous edition, or in the last 48 hours. An answer that nothing changed counts as a success.
+
+*Alternative*: only the articles collected since the previous edition. Simpler, but an event announced on both sides of 5:00 was in no edition at all.
 
 ### D4. Two titles tell the same event when they share three separate places
 
-The words of a title: `naming.CategoryKey`, split on anything but letters and digits, cut to 6 characters. Left out: words under 4 letters, numbers under 3 digits, years, and a list in the code of about 270 words, the common words of French and English and the usual words of the news (countries in general terms, « guerre », « accord », « milliards », « open source »…).
+The words of a title: `naming.CategoryKey`, split on anything but letters and digits, cut to 6 characters. Left out: words under 4 letters, numbers under 3 digits, years, and a list in the code of 240 words, the common words of French and English, the days and months, and the usual words of the news (countries in general terms, « guerre », « accord », « milliards », « open source »…). A word is looked up in the list in the singular, the irregular « -aux » included, so that « accords mondiaux » counts no more than « accord mondial ». A number written in groups of digits (« 10 000 », « 10,000 ») is one word, and a number is never cut.
 
 Shared words that follow each other in both titles, as written, are one **place**: « Prénom Nom » is one, not two. **Three places** make a match. The rule reads two titles and nothing else: no statistic over the day, so it gives the same answer on a quiet day, and a test needs two titles.
 
-The articles are taken by publication date. Each joins the group with the highest share of matching titles, if that share is at least one half; otherwise it starts a group. One section at a time, after the articles with the same normalised link were reduced to the first published: an aggregator and the site it points to are one article (2 cases in the 904).
+The articles are taken by publication date. Each joins the group with the highest share of matching titles, if that share is at least one half; otherwise it starts a group. One section at a time, after the articles with the same normalised link were reduced to the first published: an aggregator and the site it points to are one article (2 cases in the 904). A page announced in both sections stays in the general news, whatever the dates: one publisher may announce it in both (the two BBC sources), and only the general news count the media.
 
 **Measured on 2026-12-16** on 904 real articles of 37 sources, one reading of the evening of 2026-12-15, kept outside the repository. General news, last 24 hours: 398 articles. I read every title and noted 48 events told by at least 2 sources; then I read every group formed.
 
 | Rule (general news, 24 h, groups of 2 media or more) | Groups | Wrong | Events found, of 48 |
 | --- | --- | --- | --- |
-| **Three places, the whole list of words** | **32** | **0** | **28** |
+| **Three places, the whole list of words: the code** | **31** | **0** | **27** |
+| Three places, the whole list, its plurals counted | 32 | 0 | 28 |
 | Three places, common words of the languages only | 35 | 2 | 30 |
-| Two places, the whole list | 52 | 12 | 39 |
-| Three places, words cut to 5 / 7 characters | 34 / 31 | 0 / 0 | 30 / 27 |
+| Two places, the whole list, its plurals counted | 52 | 12 | 39 |
+| Three places, words cut to 5 / 7 characters, plurals counted | 34 / 31 | 0 / 0 | 30 / 27 |
 
-- **Tech watch**: 162 articles in 24 hours, 3 groups, none wrong. Over the 7 days of the feeds, 377 articles, 10 groups, none wrong (11 and 1 wrong without the words of the news), counted before identical links are reduced.
-- **General news over 7 days**: 527 articles, 35 groups, none wrong.
-- **Doubtful**: 1 group of the 32 gathers three articles on one subject rather than one event.
-- **Missed**: 20 events of 48, whose titles share fewer than three places, or are in two languages. Wanted: the goal is no false « 2 media ».
+The last four rows come from a prototype in Python, made before the plurals and the grouped digits were handled. The group lost by the code was a right one: it held by the plural of a listed word and by the « 000 » of a number.
+
+- **Tech watch**: 162 articles in 24 hours, 3 groups, none wrong. Over the 7 days of the feeds, 377 articles, 10 groups, none wrong (11 and 1 wrong without the words of the news), counted before identical links are reduced (9 groups after: one of the 10 was the same page announced twice).
+- **General news over 7 days**: 527 articles, 34 groups, none wrong.
+- **Doubtful**: 2 groups of the 31, one that gathers three articles on one subject rather than one event, and one with two pieces of news about one film.
+- **Missed**: 21 events of 48, whose titles share fewer than three places, or are in two languages. Wanted: the goal is no false « 2 media ».
 - **Split**: 3 events are in several groups, two of them once in French and once in English. The third, the most covered of the day, is in three groups and therefore ranks too low.
-- **Link-only sources**: 20 of the 32 groups reach 2 media thanks to one; none of the 34 pairs of a link-only and a full article is wrong. The same rule serves both: no separate step attaches the link-only titles.
-- **Speed**: 0.2 s for the 398 articles in a Python prototype; the cost is quadratic, so under 2 s for a window of 1,000.
+- **Link-only sources**: 20 of the 31 groups reach 2 media thanks to one; none of the 34 pairs of a link-only and a full article is wrong. The same rule serves both: no separate step attaches the link-only titles.
+- **48 hours**, the window of an edition (D3): 454 and 279 articles, 32 and 7 groups, none wrong.
+- **Speed**: about 10 ms for the 560 articles of 24 hours on the Mac; the cost is quadratic.
 
-**What these figures are worth**: one evening, labels by one reader, and a list of words completed after seeing the errors of that same evening. The second row is the honest guess for another day: about 1 wrong group in 20.
+**Second measure, on another day**, with the Go code, on the articles collected at noon on 2026-12-16, which played no part in choosing the rule: 394 articles of general news and 139 of tech watch over 24 hours, 31 and 5 groups of 2 media or more, the same before and after the plurals and the grouped digits. I read the 36: 2 are wrong (one subject taken for one event, one company with two announcements), 3 are doubtful (a round-up of the night or of the week's films joined to one of its items, two pieces of news about one film). Over 48 hours, 438 and 244 articles, 32 and 9 groups, 1 wrong: the company's two announcements are parted by a closer title. The events missed were not counted that day.
+
+**What these figures are worth**: two days, labels by one reader, and a list of words completed after seeing the errors of the first evening. The second day, which played no part in it, is the honest guess: about 1 wrong group in 20.
 
 *Alternatives*: two places, or a score weighted by the rarity of the words in the day (more events, but wrong groups of up to 3 media, and a threshold that moves with the number of articles); joining any group with one matching title (with the shorter list, it chained 10 articles of three events); comparing the summaries (link-only sources have none).
 
@@ -92,7 +109,7 @@ The articles are taken by publication date. Each joins the group with the highes
 
 `feeds.media` names the publisher. `StartingSources` gives it for every source: the name of the source, but `BBC` for BBC World and BBC Business. It is the fifth fact the list owns (`SyncFeeds`). The size of a group is its number of distinct media. Radio France, France Télévisions and France Médias Monde keep one media per title: different newsrooms. Groups never cross the sections, so today no group could hold both BBC sources; the rule is written for the lists to come, and a test list proves it.
 
-Order in both sections: number of media, then the latest `published_at` of the group, then the lowest article identifier, so that the order is always the same. General news: groups of 2 media or more, 10 at most. Tech watch: any group, 10 at most. On the day measured: 10 of 32 groups kept, and 3 groups of 2 media then the 7 latest articles.
+Order in both sections: number of media, then the latest `published_at` of the group, then the lowest article identifier, so that the order is always the same. General news: groups of 2 media or more, 10 at most. Tech watch: any group, 10 at most. On the first day measured, over 24 hours: 10 of 31 groups kept, and 3 groups of 2 media then the 7 latest articles.
 
 ### D6. Three tables, and one column on the sources
 
@@ -103,7 +120,7 @@ CREATE TABLE editions (
     id      INTEGER PRIMARY KEY,
     user_id TEXT    NOT NULL REFERENCES users (id),
     date    TEXT    NOT NULL,                              -- Paris date, YYYY-MM-DD
-    made_at TEXT    NOT NULL,                              -- ISO 8601 UTC; start of the next window
+    made_at TEXT    NOT NULL,                              -- ISO 8601 UTC; what is collected later is new
     unread  INTEGER NOT NULL CHECK (unread IN (0, 1)),     -- the sources could not be read (RG-114)
     UNIQUE (user_id, date),
     UNIQUE (id, user_id)
@@ -121,20 +138,21 @@ CREATE TABLE edition_stories (
 ) STRICT;
 
 CREATE TABLE edition_articles (
-    user_id      TEXT    NOT NULL,
-    story_id     INTEGER NOT NULL,
-    position     INTEGER NOT NULL CHECK (position >= 1),   -- the first published first
-    source       TEXT    NOT NULL,                         -- name of the source that morning
-    media        TEXT    NOT NULL,
-    title        TEXT    NOT NULL,
-    url          TEXT    NOT NULL,
-    published_at TEXT    NOT NULL,
+    user_id        TEXT    NOT NULL,
+    story_id       INTEGER NOT NULL,
+    position       INTEGER NOT NULL CHECK (position >= 1), -- the first published first
+    source         TEXT    NOT NULL,                       -- name of the source that morning
+    media          TEXT    NOT NULL,
+    title          TEXT    NOT NULL,
+    url            TEXT    NOT NULL,
+    normalized_url TEXT    NOT NULL,                       -- RG-05; a page given is not given again (D3)
+    published_at   TEXT    NOT NULL,
     PRIMARY KEY (story_id, position),
     FOREIGN KEY (story_id, user_id) REFERENCES edition_stories (id, user_id) ON DELETE CASCADE
 ) STRICT, WITHOUT ROWID;
 ```
 
-- `edition_articles` is a **copy**, without any key to `feed_entries`: an article of the day before is deleted one day before the edition, its title may change, and neither may touch what was told.
+- `edition_articles` is a **copy**, without any key to `feed_entries`: an article of the day before is deleted one day before the edition, its title may change, and neither may touch what was told. `normalized_url` has no index: the pages given are read once for each edition, a few thousand rows at most.
 - The number of media and an empty edition are read from the rows, not stored. `unread` cannot be deduced: an empty edition looks the same.
 - Not synchronised: no `change_seq`, no tombstone. `news-today` settles how the app reads an edition.
 - `news-writing` adds its columns and tables to these (text, importance, topics, calls), by its own migration. Nothing is reserved for it here.
@@ -195,11 +213,14 @@ To write in `docs/glossary.md`, section Veille:
 ## Risks / Trade-offs
 
 - [Two events gathered by chance enter the general news as one] → three places; about 1 group in 20 expected on another day; each article keeps its own title and link, so the error is visible. `news-writing` checks the groups.
-- [The most covered event of the day is split and ranks low] → accepted until `news-writing`, which merges groups. Measured: 3 events of 28.
-- [A general event told only in titles too different, or in two languages, is missing] → accepted: 20 of 48 that day.
+- [The most covered event of the day is split and ranks low] → accepted until `news-writing`, which merges groups. Measured: 3 events of 27.
+- [A general event told only in titles too different, or in two languages, is missing] → accepted: 21 of 48 that day.
 - [The list of words ages] → it is code, with one test per rule and not per word; a wrong group seen in real use adds a word.
 - [In the tech watch, the latest articles fill the places left, whatever their interest] → relevance is `news-writing`.
-- [A clock far ahead makes the edition of a later day] → that day will have none. Accepted: one morning.
+- [A page announced in both sections, told by one general media only, is in neither section] → accepted: it would otherwise take its media away from an event of the general news.
+- [A page given in the tech watch is announced the same day as general news, and a second media tells the event] → the page is not given again, so the event has one media the next day and stays out. Accepted: the page was already read.
+- [An event already given comes back when several media publish new pages about it] → accepted: it has something new. Only the pages are compared, not the events.
+- [A clock that was ahead makes the edition of a later day] → once it is put right, that edition stays: its pages are not given again, its day gets no other one, and an event collected between the day before and that edition enters the one after only if a new article joins it. An article collected under the wrong clock is in no edition before the date it carries. Accepted: one edition and its articles; a test pins it.
 
 ## Migration Plan
 
