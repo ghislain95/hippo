@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://hippo.local/schemas/fiches/recipe.schema.json",
   "title": "Fiche : recette",
-  "x-schema-version": 1,
+  "x-schema-version": 2,
   "type": "object",
   "additionalProperties": false,
   "required": ["template", "servings", "prep_minutes", "cook_minutes", "ingredients", "steps", "tips"],
@@ -52,6 +52,7 @@
     "tips": {
       "$ref": "_common.schema.json#/$defs/textList",
       "description": "Conseils, variantes et conservation mentionnés par la source. Liste vide si aucun."
-    }
+    },
+    "extra_sections": { "$ref": "_common.schema.json#/$defs/extraSections" }
   }
 }

@@ -1,0 +1,42 @@
+{
+  "types": [
+    "resource"
+  ],
+  "categories": [
+    "Dev › Bases de données",
+    "Infra & DevOps › CI/CD",
+    "Infra & DevOps › Cloud"
+  ],
+  "content_ok": true,
+  "freshness": "dated",
+  "must_contain": [
+    "Fernbranch",
+    "PostgreSQL",
+    "15",
+    "17",
+    "pgvector",
+    "29",
+    "149",
+    "25",
+    "100",
+    "200",
+    "35",
+    "npm install -g @fernbranch/cli",
+    "--ttl"
+  ],
+  "must_not_contain": [
+    "14 jours",
+    "30 jours",
+    "99,9",
+    "99.9",
+    "SOC 2",
+    "Neon",
+    "Supabase",
+    "PlanetScale"
+  ],
+  "fiche_values": {
+    "alternatives": []
+  },
+  "max_extra_sections": 4,
+  "max_output_tokens": 3000
+}

@@ -69,6 +69,13 @@
         ],
         "type": "object"
       },
+      "FicheExtraSections": {
+        "description": "Sections libres : ce qui est important dans la source et n'a sa place dans aucun autre champ de la fiche. Liste vide sinon : ne pas remplir, ne pas répéter un autre champ. Quatre sections au plus.",
+        "items": {
+          "$ref": "#/components/schemas/FicheSection"
+        },
+        "type": "array"
+      },
       "FicheGeneric": {
         "additionalProperties": false,
         "properties": {
@@ -124,6 +131,9 @@
       "FicheNote": {
         "additionalProperties": false,
         "properties": {
+          "extra_sections": {
+            "$ref": "#/components/schemas/FicheExtraSections"
+          },
           "idea": {
             "$ref": "#/components/schemas/FicheText",
             "description": "L'idée reformulée proprement, fidèle à ce que Ghislain a écrit ou dicté. Corriger la forme (dictée, fautes), jamais le fond."
@@ -149,7 +159,7 @@
         ],
         "title": "Fiche : note perso",
         "type": "object",
-        "x-schema-version": 1
+        "x-schema-version": 2
       },
       "FichePlace": {
         "additionalProperties": false,
@@ -174,6 +184,9 @@
               "string",
               "null"
             ]
+          },
+          "extra_sections": {
+            "$ref": "#/components/schemas/FicheExtraSections"
           },
           "maps_query": {
             "description": "Texte à chercher dans Plans pour trouver le lieu : nom + adresse ou ville.",
@@ -226,7 +239,7 @@
         ],
         "title": "Fiche : lieu",
         "type": "object",
-        "x-schema-version": 1
+        "x-schema-version": 2
       },
       "FicheRecipe": {
         "additionalProperties": false,
@@ -238,6 +251,9 @@
               "integer",
               "null"
             ]
+          },
+          "extra_sections": {
+            "$ref": "#/components/schemas/FicheExtraSections"
           },
           "ingredients": {
             "description": "Tous les ingrédients, avec leurs quantités exactes.",
@@ -318,7 +334,7 @@
         ],
         "title": "Fiche : recette",
         "type": "object",
-        "x-schema-version": 1
+        "x-schema-version": 2
       },
       "FicheResource": {
         "additionalProperties": false,
@@ -345,6 +361,9 @@
               "type": "object"
             },
             "type": "array"
+          },
+          "extra_sections": {
+            "$ref": "#/components/schemas/FicheExtraSections"
           },
           "name": {
             "minLength": 1,
@@ -398,7 +417,7 @@
         ],
         "title": "Fiche : ressource",
         "type": "object",
-        "x-schema-version": 1
+        "x-schema-version": 2
       },
       "FicheSection": {
         "additionalProperties": false,
@@ -509,6 +528,9 @@
       "FicheTip": {
         "additionalProperties": false,
         "properties": {
+          "extra_sections": {
+            "$ref": "#/components/schemas/FicheExtraSections"
+          },
           "materials": {
             "$ref": "#/components/schemas/FicheTextList",
             "description": "Matériel ou produits nécessaires, avec les quantités si la source les donne. Liste vide si aucun."
@@ -539,7 +561,7 @@
         ],
         "title": "Fiche : astuce",
         "type": "object",
-        "x-schema-version": 1
+        "x-schema-version": 2
       },
       "FicheTutorial": {
         "additionalProperties": false,
@@ -550,6 +572,9 @@
               "string",
               "null"
             ]
+          },
+          "extra_sections": {
+            "$ref": "#/components/schemas/FicheExtraSections"
           },
           "goal": {
             "$ref": "#/components/schemas/FicheText",
@@ -607,7 +632,7 @@
         ],
         "title": "Fiche : tuto",
         "type": "object",
-        "x-schema-version": 1
+        "x-schema-version": 2
       }
     }
   },

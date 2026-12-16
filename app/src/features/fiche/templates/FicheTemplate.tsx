@@ -1,5 +1,9 @@
 import { useMemo } from 'react';
+import { View } from 'react-native';
 
+import { useTheme } from '@/ui/theme/useTheme';
+
+import { ExtraSections } from './ExtraSections';
 import { FallbackTemplate } from './FallbackTemplate';
 import { GenericTemplate } from './GenericTemplate';
 import { NoteTemplate } from './NoteTemplate';
@@ -7,16 +11,43 @@ import { PlaceTemplate } from './PlaceTemplate';
 import { RecipeTemplate } from './RecipeTemplate';
 import { ResourceTemplate } from './ResourceTemplate';
 import { TechArticleTemplate } from './TechArticleTemplate';
-import { templateFor } from './templateFor';
+import { templateFor, type TemplateChoice } from './templateFor';
 import { TipTemplate } from './TipTemplate';
 import { TutorialTemplate } from './TutorialTemplate';
 
 /**
- * The template of a fiche, or the fallback (item-fiche design D10, fiche-templates D1). It shows;
- * it never interprets.
+ * The template of a fiche, or the fallback (item-fiche design D10, fiche-templates D1), then its
+ * free sections, whatever the template (RG-103). It shows; it never interprets.
  */
 export function FicheTemplate({ fiche }: { fiche: unknown }) {
+  const theme = useTheme();
   const choice = useMemo(() => templateFor(fiche), [fiche]);
+  return (
+    <View style={{ gap: theme.spacing.xl }}>
+      <ChosenTemplate choice={choice} />
+      <ExtraSections sections={extraSectionsOf(choice)} />
+    </View>
+  );
+}
+
+/** The free sections of a fiche; the other templates have sections of their own. */
+function extraSectionsOf(choice: TemplateChoice) {
+  switch (choice.kind) {
+    case 'tutorial':
+    case 'tip':
+    case 'recipe':
+    case 'place':
+    case 'resource':
+    case 'note':
+      return choice.fiche.extra_sections;
+    case 'tech_article':
+    case 'generic':
+    case 'fallback':
+      return undefined;
+  }
+}
+
+function ChosenTemplate({ choice }: { choice: TemplateChoice }) {
   switch (choice.kind) {
     case 'tech_article':
       return <TechArticleTemplate fiche={choice.fiche} />;

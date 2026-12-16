@@ -8,8 +8,9 @@ import (
 	"strings"
 )
 
-// The structs below decode a stored fiche by its own template (design D5), at x-schema-version
-// 1 of docs/prompt/schemas/fiches/. A change of a fiche schema must change them, and the golden
+// The structs below decode a stored fiche by its own template (design D5), at any x-schema-version of
+// docs/prompt/schemas/fiches/ that the database may hold: version 2 only adds the free sections, which
+// a fiche of version 1 lacks. A change of a fiche schema must change them, and the golden
 // files of testdata/fiches/ (docs/prompt/README.md, « Modifier un schéma »).
 
 type ficheCode struct {
@@ -51,26 +52,29 @@ type tutorialFiche struct {
 		Body  string      `json:"body"`
 		Code  []ficheCode `json:"code"`
 	} `json:"steps"`
-	ExpectedResult  *string  `json:"expected_result"`
-	Troubleshooting []string `json:"troubleshooting"`
+	ExpectedResult  *string        `json:"expected_result"`
+	Troubleshooting []string       `json:"troubleshooting"`
+	ExtraSections   []ficheSection `json:"extra_sections"`
 }
 
 type tipFiche struct {
-	Template  string   `json:"template"`
-	Tip       string   `json:"tip"`
-	Steps     []string `json:"steps"`
-	Materials []string `json:"materials"`
-	Warnings  []string `json:"warnings"`
+	Template      string         `json:"template"`
+	Tip           string         `json:"tip"`
+	Steps         []string       `json:"steps"`
+	Materials     []string       `json:"materials"`
+	Warnings      []string       `json:"warnings"`
+	ExtraSections []ficheSection `json:"extra_sections"`
 }
 
 type recipeFiche struct {
-	Template    string             `json:"template"`
-	Servings    *string            `json:"servings"`
-	PrepMinutes *int64             `json:"prep_minutes"`
-	CookMinutes *int64             `json:"cook_minutes"`
-	Ingredients []recipeIngredient `json:"ingredients"`
-	Steps       []string           `json:"steps"`
-	Tips        []string           `json:"tips"`
+	Template      string             `json:"template"`
+	Servings      *string            `json:"servings"`
+	PrepMinutes   *int64             `json:"prep_minutes"`
+	CookMinutes   *int64             `json:"cook_minutes"`
+	Ingredients   []recipeIngredient `json:"ingredients"`
+	Steps         []string           `json:"steps"`
+	Tips          []string           `json:"tips"`
+	ExtraSections []ficheSection     `json:"extra_sections"`
 }
 
 type recipeIngredient struct {
@@ -92,16 +96,17 @@ func groupOf(ing recipeIngredient) (string, bool) {
 }
 
 type placeFiche struct {
-	Template      string     `json:"template"`
-	Name          string     `json:"name"`
-	PlaceKind     string     `json:"place_kind"`
-	City          *string    `json:"city"`
-	Address       *string    `json:"address"`
-	WhatToDo      string     `json:"what_to_do"`
-	PracticalInfo []string   `json:"practical_info"`
-	BestTime      *string    `json:"best_time"`
-	Website       *ficheLink `json:"website"`
-	MapsQuery     string     `json:"maps_query"`
+	Template      string         `json:"template"`
+	Name          string         `json:"name"`
+	PlaceKind     string         `json:"place_kind"`
+	City          *string        `json:"city"`
+	Address       *string        `json:"address"`
+	WhatToDo      string         `json:"what_to_do"`
+	PracticalInfo []string       `json:"practical_info"`
+	BestTime      *string        `json:"best_time"`
+	Website       *ficheLink     `json:"website"`
+	MapsQuery     string         `json:"maps_query"`
+	ExtraSections []ficheSection `json:"extra_sections"`
 }
 
 type resourceFiche struct {
@@ -116,13 +121,15 @@ type resourceFiche struct {
 		Name string  `json:"name"`
 		Note *string `json:"note"`
 	} `json:"alternatives"`
+	ExtraSections []ficheSection `json:"extra_sections"`
 }
 
 type noteFiche struct {
-	Template  string   `json:"template"`
-	Idea      string   `json:"idea"`
-	KeyPoints []string `json:"key_points"`
-	Leads     []string `json:"leads"`
+	Template      string         `json:"template"`
+	Idea          string         `json:"idea"`
+	KeyPoints     []string       `json:"key_points"`
+	Leads         []string       `json:"leads"`
+	ExtraSections []ficheSection `json:"extra_sections"`
 }
 
 type genericFiche struct {
@@ -247,12 +254,20 @@ func minutes(n *int64) *string {
 	return &s
 }
 
+// sectionsParts renders each section of a list under its own level-2 heading. The free sections of a
+// fiche (RG-103) close its template this way.
+func sectionsParts(sections []ficheSection) []string {
+	var parts []string
+	for _, s := range sections {
+		parts = append(parts, sectionParts("## "+aiHeading(s.Heading), s.Body, s.Code)...)
+	}
+	return parts
+}
+
 func techArticle(f techArticleFiche) []string {
 	parts := labelled("En bref", paragraph(f.TLDR))
 	parts = append(parts, labelled("Ce qui change", bulletList(f.KeyChanges))...)
-	for _, s := range f.Details {
-		parts = append(parts, sectionParts("## "+aiHeading(s.Heading), s.Body, s.Code)...)
-	}
+	parts = append(parts, sectionsParts(f.Details)...)
 	versions := make([]entry, 0, len(f.Versions))
 	for _, v := range f.Versions {
 		versions = append(versions, entry{aiLine(v.Name) + " " + aiInline(v.Version)})
@@ -276,14 +291,16 @@ func tutorial(f tutorialFiche) []string {
 		}
 	}
 	parts = append(parts, optionalParagraph("Résultat attendu", f.ExpectedResult)...)
-	return append(parts, labelled("Dépannage", bulletList(f.Troubleshooting))...)
+	parts = append(parts, labelled("Dépannage", bulletList(f.Troubleshooting))...)
+	return append(parts, sectionsParts(f.ExtraSections)...)
 }
 
 func tip(f tipFiche) []string {
 	parts := labelled("Astuce", paragraph(f.Tip))
 	parts = append(parts, labelled("Étapes", numberedList(f.Steps))...)
 	parts = append(parts, labelled("Matériel", bulletList(f.Materials))...)
-	return append(parts, labelled("Précautions", bulletList(f.Warnings))...)
+	parts = append(parts, labelled("Précautions", bulletList(f.Warnings))...)
+	return append(parts, sectionsParts(f.ExtraSections)...)
 }
 
 func recipe(f recipeFiche) []string {
@@ -334,7 +351,8 @@ func recipe(f recipeFiche) []string {
 		flush()
 	}
 	parts = append(parts, labelled("Étapes", numberedList(f.Steps))...)
-	return append(parts, labelled("Conseils", bulletList(f.Tips))...)
+	parts = append(parts, labelled("Conseils", bulletList(f.Tips))...)
+	return append(parts, sectionsParts(f.ExtraSections)...)
 }
 
 func place(f placeFiche) []string {
@@ -350,7 +368,7 @@ func place(f placeFiche) []string {
 	if f.Website != nil {
 		parts = append(parts, labelled("Site", link(f.Website.Label, f.Website.URL))...)
 	}
-	return parts
+	return append(parts, sectionsParts(f.ExtraSections)...)
 }
 
 func resource(f resourceFiche) []string {
@@ -373,19 +391,19 @@ func resource(f resourceFiche) []string {
 		}
 		alternatives = append(alternatives, e)
 	}
-	return append(parts, labelled("Alternatives", list(alternatives, bullet))...)
+	parts = append(parts, labelled("Alternatives", list(alternatives, bullet))...)
+	return append(parts, sectionsParts(f.ExtraSections)...)
 }
 
 func note(f noteFiche) []string {
 	parts := labelled("L'idée", paragraph(f.Idea))
 	parts = append(parts, labelled("Points clés", bulletList(f.KeyPoints))...)
-	return append(parts, labelled("Pistes", bulletList(f.Leads))...)
+	parts = append(parts, labelled("Pistes", bulletList(f.Leads))...)
+	return append(parts, sectionsParts(f.ExtraSections)...)
 }
 
 func generic(f genericFiche) []string {
 	parts := labelled("En bref", paragraph(f.Summary))
-	for _, s := range f.Sections {
-		parts = append(parts, sectionParts("## "+aiHeading(s.Heading), s.Body, s.Code)...)
-	}
+	parts = append(parts, sectionsParts(f.Sections)...)
 	return append(parts, labelled("Points clés", bulletList(f.KeyPoints))...)
 }

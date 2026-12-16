@@ -27,7 +27,9 @@ linters:
       # internal/edition/words.go (decembre), the text of a followed topic in
       # internal/edition/topics.go (industriels) and the wordings of an investment advice in
       # internal/newswriting/checks.go (recommande, recommandation), with the unaccented names of
-      # those who forecast a price (analystes…), not English misspellings.
+      # those who forecast a price (analystes…), and the French numbers of
+      # internal/analysis/factcheck/words.go, not English misspellings. « quarante » was once
+      # rewritten as an English word there, which lost every 40 written in letters.
       ignore-rules:
         - conteneurs
         - confidentiel
@@ -40,6 +42,8 @@ linters:
         - analystes
         - economistes
         - specialistes
+        - quarante
+        - quarantaine
     depguard:
       # Architecture rules (docs/dev/conventions-backend.md, "Dépendances entre couches").
       rules:

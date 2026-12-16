@@ -38,5 +38,6 @@
     "prep_minutes": 25,
     "cook_minutes": null
   },
+  "max_extra_sections": 0,
   "max_output_tokens": 1800
 }

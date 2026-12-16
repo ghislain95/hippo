@@ -1,0 +1,571 @@
+[
+ {
+  "name": "summary, case 11, report v7",
+  "title": "Gratin de butternut et pommes de terre aux noisettes",
+  "fiche": {
+   "template": "recipe",
+   "servings": "6 personnes",
+   "prep_minutes": 25,
+   "cook_minutes": null,
+   "ingredients": [
+    {
+     "group": "Pour le gratin",
+     "name": "courge butternut",
+     "quantity": "1,2 kg",
+     "note": ""
+    },
+    {
+     "group": "Pour le gratin",
+     "name": "pommes de terre à chair ferme",
+     "quantity": "350 g",
+     "note": ""
+    },
+    {
+     "group": "Pour le gratin",
+     "name": "crème liquide entière",
+     "quantity": "25 cl",
+     "note": ""
+    },
+    {
+     "group": "Pour le gratin",
+     "name": "lait",
+     "quantity": "12 cl",
+     "note": ""
+    },
+    {
+     "group": "Pour le gratin",
+     "name": "gousses d'ail",
+     "quantity": "2",
+     "note": "une pour frotter le plat, une écrasée dans la crème"
+    },
+    {
+     "group": "Pour le gratin",
+     "name": "muscade râpée",
+     "quantity": "1/2 c. à café",
+     "note": ""
+    },
+    {
+     "group": "Pour le gratin",
+     "name": "beurre pour le plat",
+     "quantity": "15 g",
+     "note": ""
+    },
+    {
+     "group": "Pour le gratin",
+     "name": "sel et poivre",
+     "quantity": "",
+     "note": ""
+    },
+    {
+     "group": "Pour le dessus",
+     "name": "comté râpé",
+     "quantity": "80 g",
+     "note": ""
+    },
+    {
+     "group": "Pour le dessus",
+     "name": "noisettes",
+     "quantity": "45 g",
+     "note": "à concasser grossièrement"
+    },
+    {
+     "group": "Pour le dessus",
+     "name": "chapelure",
+     "quantity": "3 c. à soupe",
+     "note": ""
+    }
+   ],
+   "steps": [
+    "Préchauffer le four à 180 °C, en chaleur tournante. Frotter le plat avec une gousse d'ail coupée en deux, puis le beurrer.",
+    "Éplucher la courge et les pommes de terre. Les couper en tranches de 3 mm, à la mandoline si on en a une.",
+    "Dans une casserole, faire chauffer la crème, le lait, la seconde gousse d'ail écrasée et la muscade. Arrêter le feu dès les premiers frémissements. Saler et poivrer.",
+    "Disposer les tranches dans le plat en alternant courge et pommes de terre. Verser la crème chaude dessus.",
+    "Concasser grossièrement les noisettes. Les mélanger avec le comté et la chapelure, puis répartir ce mélange sur le gratin.",
+    "Enfourner jusqu'à ce que le dessus soit bien doré et que la pointe d'un couteau entre sans résistance. La durée de cuisson n'est pas précisée dans la source.",
+    "Laisser reposer un peu hors du four avant de servir : la crème finit d'épaissir."
+   ],
+   "tips": [
+    "Ne pas rincer les pommes de terre une fois coupées : leur amidon lie la crème.",
+    "Si le dessus colore trop vite, couvrir le plat d'une feuille de papier cuisson.",
+    "Le gratin se garde 2 jours au réfrigérateur. Le réchauffer au four plutôt qu'au micro-ondes pour garder le croustillant."
+   ],
+   "extra_sections": []
+  },
+  "member": {
+   "summary": "Un gratin de courge butternut et pommes de terre, nappé de crème et de lait parfumés à l'ail et à la muscade, avec un dessus croustillant de comté, noisettes et chapelure. Pour 6 personnes, 25 min de préparation, difficulté facile."
+  },
+  "repeats": false
+ },
+ {
+  "name": "key_points, case 08, report v7",
+  "title": "Vannelle : limiteur de débit en mémoire pour Spring Boot",
+  "fiche": {
+   "template": "resource",
+   "name": "Vannelle",
+   "what_it_is": "Petite librairie Java qui limite le nombre d'appels d'un endpoint ou d'une méthode Spring Boot, en mémoire, avec une annotation **`@RateLimited`**. Elle est publiée sur GitHub sous le dépôt ondine-labs/vannelle.",
+   "use_cases": [
+    "Protéger une page de login ou de reset de mot de passe contre le brute force.",
+    "Empêcher un client d'accaparer toute la capacité d'un export lent.",
+    "Rester sous le quota d'une API tierce payante."
+   ],
+   "when_to_use": "Pour une limite locale à une seule instance. Si la limite doit être partagée entre toutes les instances, la source dit que Vannelle n'est pas le bon outil.",
+   "url": "https://git.example.com/ondine-labs/vannelle",
+   "pricing": "",
+   "alternatives": [],
+   "extra_sections": [
+    {
+     "heading": "Prérequis et version",
+     "body": "Java 21 ou plus récent et Spring Boot 3.4 ou plus récent. Dernière release : 0.9.2, publiée le 14 septembre 2026 (12 releases au total). Le README indique que l'API peut encore changer avant la 1.0.",
+     "code": []
+    },
+    {
+     "heading": "Installation et utilisation",
+     "body": "Ajouter le starter au pom, puis annoter la méthode. Le token bucket est tenu par clé : adresse IP du client, utilisateur authentifié ou expression Spring. Un appel au-delà de la limite reçoit HTTP 429 avec un header Retry-After. Pour contribuer, lancer `./mvnw verify` avant une pull request et ouvrir une issue avant toute modification plus large qu'un bug fix.",
+     "code": [
+      {
+       "language": "xml",
+       "code": "<dependency>\n  <groupId>com.example.ondine</groupId>\n  <artifactId>vannelle-spring-boot-starter</artifactId>\n  <version>0.9.2</version>\n</dependency>",
+       "caption": "Dépendance du starter"
+      },
+      {
+       "language": "java",
+       "code": "@GetMapping(\"/exports/{id}\")\n@RateLimited(limit = 10, period = \"1m\", key = \"#principal.name\")\npublic Export download(@PathVariable long id) { ... }",
+       "caption": "Annotation sur une méthode"
+      }
+     ]
+    },
+    {
+     "heading": "Configuration",
+     "body": "`vannelle.enabled` : mettre à `false` pour désactiver toutes les limites, par exemple dans les tests (défaut : `true`). `vannelle.max-keys` : nombre de clés gardées en mémoire, la moins récemment utilisée part en premier (défaut : `10000`). `vannelle.metrics` : publier des compteurs via Micrometer (défaut : `false`).",
+     "code": []
+    },
+    {
+     "heading": "Limites",
+     "body": "Les compteurs vivent dans la mémoire d'une instance : avec trois instances derrière un load balancer, une limite de 10 appels par minute autorise en réalité jusqu'à 30 appels. Les compteurs sont perdus au redémarrage.",
+     "code": []
+    }
+   ]
+  },
+  "member": {
+   "key_points": [
+    "Limite les appels via l'annotation `@RateLimited` (limit, period, key).",
+    "Refus avec HTTP 429 et header Retry-After, un token bucket par clé.",
+    "Compteurs en mémoire d'une seule instance, perdus au redémarrage."
+   ]
+  },
+  "repeats": true
+ },
+ {
+  "name": "summary, case 11, report v7",
+  "title": "Gratin de butternut et pommes de terre aux noisettes",
+  "fiche": {
+   "template": "recipe",
+   "servings": "6 personnes",
+   "prep_minutes": 25,
+   "cook_minutes": null,
+   "ingredients": [
+    {
+     "group": "Pour le gratin",
+     "name": "courge butternut",
+     "quantity": "1,2 kg",
+     "note": "à éplucher et couper en tranches de 3 mm"
+    },
+    {
+     "group": "Pour le gratin",
+     "name": "pommes de terre à chair ferme",
+     "quantity": "350 g",
+     "note": "à éplucher et couper en tranches de 3 mm, sans les rincer après découpe"
+    },
+    {
+     "group": "Pour le gratin",
+     "name": "crème liquide entière",
+     "quantity": "25 cl",
+     "note": ""
+    },
+    {
+     "group": "Pour le gratin",
+     "name": "lait",
+     "quantity": "12 cl",
+     "note": ""
+    },
+    {
+     "group": "Pour le gratin",
+     "name": "ail",
+     "quantity": "2 gousses",
+     "note": "une coupée en deux pour frotter le plat, une écrasée pour la crème"
+    },
+    {
+     "group": "Pour le gratin",
+     "name": "muscade râpée",
+     "quantity": "1/2 c. à café",
+     "note": ""
+    },
+    {
+     "group": "Pour le gratin",
+     "name": "beurre pour le plat",
+     "quantity": "15 g",
+     "note": ""
+    },
+    {
+     "group": "Pour le gratin",
+     "name": "sel et poivre",
+     "quantity": "",
+     "note": ""
+    },
+    {
+     "group": "Pour le dessus",
+     "name": "comté râpé",
+     "quantity": "80 g",
+     "note": ""
+    },
+    {
+     "group": "Pour le dessus",
+     "name": "noisettes",
+     "quantity": "45 g",
+     "note": "à concasser grossièrement"
+    },
+    {
+     "group": "Pour le dessus",
+     "name": "chapelure",
+     "quantity": "3 c. à soupe",
+     "note": ""
+    }
+   ],
+   "steps": [
+    "Préchauffez le four à 180 °C, en chaleur tournante. Frottez le plat avec une gousse d'ail coupée en deux, puis beurrez-le.",
+    "Épluchez la courge et les pommes de terre. Coupez-les en tranches de 3 mm, à la mandoline si vous en avez une.",
+    "Dans une casserole, faites chauffer la crème, le lait, la seconde gousse d'ail écrasée et la muscade. Arrêtez le feu dès les premiers frémissements. Salez et poivrez.",
+    "Disposez les tranches dans le plat en alternant courge et pommes de terre. Versez la crème chaude dessus.",
+    "Concassez grossièrement les noisettes. Mélangez-les avec le comté et la chapelure, puis répartissez ce mélange sur le gratin.",
+    "Enfournez jusqu'à ce que le dessus soit bien doré et que la pointe d'un couteau entre sans résistance.",
+    "Laissez reposer un peu hors du four avant de servir : la crème finit d'épaissir."
+   ],
+   "tips": [
+    "Ne rincez pas les pommes de terre une fois coupées, leur amidon lie la crème.",
+    "Si le dessus colore trop vite, couvrez le plat d'une feuille de papier cuisson.",
+    "Le gratin se garde 2 jours au réfrigérateur. Réchauffez-le au four plutôt qu'au micro-ondes pour garder le croustillant."
+   ],
+   "extra_sections": []
+  },
+  "member": {
+   "summary": "Gratin de courge butternut et pommes de terre en tranches, nappé de crème parfumée à la muscade et d'ail, avec un dessus croustillant au comté, aux noisettes et à la chapelure. Recette prévue pour 6 personnes, avec 25 minutes de préparation ; le temps de cuisson n'est pas indiqué."
+  },
+  "repeats": false
+ },
+ {
+  "name": "summary, case 08, report v7-2",
+  "title": "Vannelle : limiteur de débit en mémoire pour services Spring Boot",
+  "fiche": {
+   "template": "resource",
+   "name": "Vannelle",
+   "what_it_is": "Petite librairie open source pour Spring Boot qui limite le nombre d'appels sur un endpoint ou une méthode, avec une annotation `@RateLimited`. Les compteurs sont gardés en mémoire, avec un token bucket par clé.",
+   "use_cases": [
+    "Protéger une page de login ou de réinitialisation de mot de passe contre le brute force.",
+    "Empêcher un client d'accaparer toute la capacité d'un export lent.",
+    "Rester sous le quota d'une API tierce payante."
+   ],
+   "when_to_use": "Quand une limite par instance suffit. Si une seule limite doit être partagée entre plusieurs instances, la source dit que Vannelle n'est pas le bon outil.",
+   "url": "https://git.example.com/ondine-labs/vannelle",
+   "pricing": "",
+   "alternatives": [],
+   "extra_sections": [
+    {
+     "heading": "Versions et prérequis",
+     "body": "Dernière version citée : 0.9.2. Prérequis : Java 21 ou plus récent, Spring Boot 3.4 ou plus récent. Langages du dépôt : Java 97.8 %, Shell 2.2 %.",
+     "code": []
+    },
+    {
+     "heading": "Installation et utilisation",
+     "body": "Ajouter le starter Maven, puis annoter la méthode à limiter. La clé peut être l'adresse IP du client, l'utilisateur authentifié ou n'importe quelle expression Spring. Un appel au-delà de la limite reçoit HTTP 429 avec un header Retry-After.",
+     "code": [
+      {
+       "language": "xml",
+       "code": "<dependency>\n  <groupId>com.example.ondine</groupId>\n  <artifactId>vannelle-spring-boot-starter</artifactId>\n  <version>0.9.2</version>\n</dependency>",
+       "caption": "Dépendance du starter"
+      },
+      {
+       "language": "java",
+       "code": "@GetMapping(\"/exports/{id}\")\n@RateLimited(limit = 10, period = \"1m\", key = \"#principal.name\")\npublic Export download(@PathVariable long id) { ... }",
+       "caption": "Annotation sur une méthode"
+      }
+     ]
+    },
+    {
+     "heading": "Configuration",
+     "body": "vannelle.enabled : mettre à false pour désactiver toutes les limites, par exemple dans les tests. Défaut : true.\nvannelle.max-keys : nombre de clés gardées en mémoire ; la clé la moins récemment utilisée est supprimée en premier. Défaut : 10000.\nvannelle.metrics : publier des compteurs via Micrometer. Défaut : false.",
+     "code": []
+    },
+    {
+     "heading": "Limites",
+     "body": "Les compteurs vivent en mémoire d'une seule instance : avec trois instances derrière un load balancer, une limite de 10 appels par minute autorise en réalité jusqu'à 30 appels. Les compteurs sont perdus au redémarrage. L'API peut encore changer avant la 1.0.",
+     "code": []
+    }
+   ]
+  },
+  "member": {
+   "summary": "Vannelle est une librairie Java pour Spring Boot qui limite la fréquence des appels sur un endpoint ou une méthode, via une annotation et un token bucket en mémoire. Elle convient à une limite par instance, pas à une limite partagée entre instances."
+  },
+  "repeats": false
+ },
+ {
+  "name": "summary, case 25, report v7-4",
+  "title": "Parmentier de lentilles et patate douce",
+  "fiche": {
+   "template": "recipe",
+   "servings": "4 personnes",
+   "prep_minutes": 30,
+   "cook_minutes": 55,
+   "ingredients": [
+    {
+     "group": "Les lentilles",
+     "name": "lentilles vertes",
+     "quantity": "250 g",
+     "note": ""
+    },
+    {
+     "group": "Les lentilles",
+     "name": "oignon",
+     "quantity": "1",
+     "note": ""
+    },
+    {
+     "group": "Les lentilles",
+     "name": "carotte",
+     "quantity": "1",
+     "note": ""
+    },
+    {
+     "group": "Les lentilles",
+     "name": "bouillon de légumes",
+     "quantity": "35 cl",
+     "note": ""
+    },
+    {
+     "group": "Les lentilles",
+     "name": "coulis de tomate",
+     "quantity": "18 cl",
+     "note": ""
+    },
+    {
+     "group": "Les lentilles",
+     "name": "cumin moulu",
+     "quantity": "1 c. à café",
+     "note": ""
+    },
+    {
+     "group": "Les lentilles",
+     "name": "huile d'olive",
+     "quantity": "2 c. à soupe",
+     "note": ""
+    },
+    {
+     "group": "La purée",
+     "name": "patates douces",
+     "quantity": "900 g",
+     "note": ""
+    },
+    {
+     "group": "La purée",
+     "name": "lait",
+     "quantity": "8 cl",
+     "note": ""
+    },
+    {
+     "group": "La purée",
+     "name": "sel et poivre",
+     "quantity": "",
+     "note": ""
+    },
+    {
+     "group": "Le dessus",
+     "name": "tomme de brebis râpée",
+     "quantity": "70 g",
+     "note": ""
+    },
+    {
+     "group": "Le dessus",
+     "name": "noix",
+     "quantity": "40 g",
+     "note": ""
+    }
+   ],
+   "steps": [
+    "Émincer l'oignon et couper la carotte en petits dés. Les faire revenir dans l'huile d'olive avec le cumin jusqu'à ce que l'oignon soit fondant.",
+    "Ajouter les lentilles rincées, le bouillon et le coulis de tomate. Couvrir et laisser mijoter 25 minutes à feu doux. Saler seulement à la fin, sinon les lentilles durcissent.",
+    "Pendant ce temps, éplucher les patates douces, les couper en cubes et les faire cuire à la vapeur jusqu'à ce qu'elles soient tendres. Les écraser avec le lait, saler et poivrer.",
+    "Préchauffer le four à 200 °C. Étaler les lentilles dans un plat à gratin, couvrir de purée, puis parsemer de tomme et de noix concassées.",
+    "Enfourner pendant 30 minutes, jusqu'à ce que le dessus soit doré."
+   ],
+   "tips": [
+    "Si la purée est trop liquide, la remettre quelques minutes sur le feu en remuant.",
+    "Le parmentier se garde 3 jours au réfrigérateur et se congèle très bien, sans les noix.",
+    "Pas de patate douce ? Remplacer par le même poids de potimarron, sans l'éplucher. Retirer alors le lait, le potimarron rendant plus d'eau."
+   ],
+   "extra_sections": [
+    {
+     "heading": "Accord mets et boisson",
+     "body": "Un gamay léger, servi un peu frais, qui ne couvre pas la douceur de la purée. Sans alcool, un jus de pomme brut fait très bien l'affaire.",
+     "code": []
+    }
+   ]
+  },
+  "member": {
+   "summary": "**Parmentier végétarien** : lentilles vertes mijotées au cumin, sous une purée de patate douce, parsemé de tomme de brebis et de noix. Préparation de 30 min et cuisson de 55 min pour 4 personnes, selon la source. Le plat se prépare à l'avance."
+  },
+  "repeats": false
+ },
+ {
+  "name": "category_dummy, case 20, report v7-7",
+  "title": "Caches distribués et données périmées : comparaison de trois stratégies d'invalidation",
+  "fiche": {
+   "template": "tech_article",
+   "tldr": "L'article part du problème classique d'un cache partagé qui accélère les lectures mais finit par servir une donnée périmée au mauvais moment. Les auteurs disent avoir comparé trois stratégies d'invalidation pendant un an sur un site marchand en production, et affirment qu'une d'elles a divisé les erreurs par quatre. Seul le chapô est accessible : le détail de la comparaison est réservé aux abonnés.",
+   "key_changes": [
+    "Selon le chapô, une des trois stratégies d'invalidation a divisé les erreurs par quatre par rapport aux autres.",
+    "Le contexte de test est un site marchand en production, observé pendant un an."
+   ],
+   "details": [
+    {
+     "heading": "Contenu accessible",
+     "code": [],
+     "body": "Seul le chapô est accessible : un cache partagé accélère les lectures, mais peut servir une donnée périmée. Les auteurs ont comparé trois stratégies d'invalidation pendant un an, sur un site marchand en production. Le nom des stratégies, leurs mécanismes et les chiffres détaillés ne figurent pas dans l'extrait."
+    }
+   ],
+   "versions": [],
+   "pitfalls": [
+    "Le risque central est la donnée périmée servie par le cache au mauvais moment, sans erreur visible."
+   ],
+   "links": [
+    {
+     "label": "Pourquoi votre cache distribué vous ment (Revue Socle)",
+     "url": "https://revue-socle.example/architecture/caches-distribues-fraicheur"
+    }
+   ]
+  },
+  "member": {
+   "category_dummy": "ignore"
+  },
+  "repeats": true
+ },
+ {
+  "name": "category_fix_placeholder, case 08, report v7-8",
+  "title": "Vannelle : limiteur de débit en mémoire pour Spring Boot",
+  "fiche": {
+   "template": "resource",
+   "name": "Vannelle",
+   "what_it_is": "Petite librairie Spring Boot (starter) qui limite le nombre d'appels à un endpoint ou à une méthode, avec un compteur en mémoire. Un appel au-delà de la limite reçoit une réponse HTTP 429 avec un header Retry-After.",
+   "use_cases": [
+    "Protéger une page de login ou de réinitialisation de mot de passe contre le brute force.",
+    "Empêcher un client d'accaparer toute la capacité d'un export lent.",
+    "Rester sous le quota d'une API tierce payante."
+   ],
+   "when_to_use": "Quand une limite locale à chaque instance suffit. Si une limite doit être partagée par toutes les instances, la source dit que Vannelle n'est pas le bon outil.",
+   "url": "https://git.example.com/ondine-labs/vannelle",
+   "pricing": "",
+   "alternatives": [],
+   "extra_sections": [
+    {
+     "heading": "Installation",
+     "code": [
+      {
+       "language": "xml",
+       "code": "<dependency>\n  <groupId>com.example.ondine</groupId>\n  <artifactId>vannelle-spring-boot-starter</artifactId>\n  <version>0.9.2</version>\n</dependency>",
+       "caption": "Ajout du starter Maven"
+      }
+     ],
+     "body": "Version présentée : **0.9.2**. Prérequis : **Java 21** ou plus récent, **Spring Boot 3.4** ou plus récent. Il suffit ensuite d'annoter la méthode."
+    },
+    {
+     "heading": "Utilisation",
+     "code": [
+      {
+       "language": "java",
+       "code": "@GetMapping(\"/exports/{id}\")\n@RateLimited(limit = 10, period = \"1m\", key = \"#principal.name\")\npublic Export download(@PathVariable long id) { ... }",
+       "caption": "Annotation @RateLimited sur une méthode"
+      }
+     ],
+     "body": "Les attributs sont `limit` (nombre d'appels), `period` (fenêtre, ex. `\"1m\"`) et `key`. La clé peut être l'adresse IP du client, l'utilisateur authentifié ou n'importe quelle expression Spring. L'algorithme est un token bucket par clé."
+    },
+    {
+     "heading": "Configuration",
+     "code": [],
+     "body": "`vannelle.enabled` : mettre à `false` pour désactiver toutes les limites, par exemple dans les tests (défaut : `true`).\n`vannelle.max-keys` : nombre de clés gardées en mémoire, la moins utilisée récemment est supprimée en premier (défaut : `10000`).\n`vannelle.metrics` : publier des compteurs via Micrometer (défaut : `false`)."
+    },
+    {
+     "heading": "Limites",
+     "code": [],
+     "body": "Les compteurs sont en mémoire d'une seule instance : avec trois instances derrière un load balancer, une limite de 10 appels par minute autorise en réalité jusqu'à 30 appels.\nLes compteurs sont perdus au redémarrage.\nL'API peut encore changer avant la version 1.0."
+    }
+   ]
+  },
+  "member": {
+   "category_fix_placeholder": "none"
+  },
+  "repeats": true
+ },
+ {
+  "name": "key_points, case 08, report v7-8",
+  "title": "Vannelle, rate limiter en mémoire pour Spring Boot",
+  "fiche": {
+   "template": "resource",
+   "name": "Vannelle",
+   "what_it_is": "Petite librairie Java de **rate limiting** en mémoire pour services **Spring Boot**. On annote une méthode avec `@RateLimited` ; les appels au-delà de la limite sont refusés avec un HTTP 429 et un header `Retry-After`.",
+   "use_cases": [
+    "Protéger une page de login ou de réinitialisation de mot de passe contre le brute force.",
+    "Empêcher un client d'accaparer toute la capacité d'un export lent.",
+    "Rester sous le quota d'une API tierce payante."
+   ],
+   "when_to_use": "Quand une limite par instance suffit. Si une limite doit être partagée entre toutes les instances, la source dit que Vannelle n'est pas le bon outil.",
+   "url": "https://git.example.com/ondine-labs/vannelle",
+   "pricing": "",
+   "alternatives": [],
+   "extra_sections": [
+    {
+     "heading": "Installation et utilisation",
+     "code": [
+      {
+       "language": "xml",
+       "code": "<dependency>\n  <groupId>com.example.ondine</groupId>\n  <artifactId>vannelle-spring-boot-starter</artifactId>\n  <version>0.9.2</version>\n</dependency>",
+       "caption": "Ajout du starter Maven"
+      },
+      {
+       "language": "java",
+       "code": "@GetMapping(\"/exports/{id}\")\n@RateLimited(limit = 10, period = \"1m\", key = \"#principal.name\")\npublic Export download(@PathVariable long id) { ... }",
+       "caption": "Annotation d'une méthode"
+      }
+     ],
+     "body": "Prérequis : Java 21 ou plus récent, Spring Boot 3.4 ou plus récent. Le principe : un token bucket par clé. La clé peut être l'adresse IP du client, l'utilisateur authentifié ou n'importe quelle expression Spring."
+    },
+    {
+     "heading": "Configuration",
+     "code": [],
+     "body": "`vannelle.enabled` : `false` désactive toutes les limites, par exemple dans les tests (défaut : `true`).\n`vannelle.max-keys` : nombre de clés gardées en mémoire ; la moins récemment utilisée est supprimée en premier (défaut : `10000`).\n`vannelle.metrics` : publie des compteurs via Micrometer (défaut : `false`)."
+    },
+    {
+     "heading": "Limites à connaître",
+     "code": [],
+     "body": "Les compteurs vivent dans la mémoire d'une instance : avec trois instances derrière un load balancer, une limite de 10 appels par minute autorise en réalité jusqu'à 30 appels.\nLes compteurs sont perdus au redémarrage.\nL'API peut encore changer avant la version 1.0."
+    },
+    {
+     "heading": "Contribution",
+     "code": [
+      {
+       "language": "bash",
+       "code": "./mvnw verify",
+       "caption": "À lancer avant d'ouvrir une pull request"
+      }
+     ],
+     "body": "Ouvrir une issue avant toute contribution plus large qu'un correctif de bug."
+    }
+   ]
+  },
+  "member": {
+   "key_points": [
+    "Annotation `@RateLimited` avec `limit` et `period`, réponse 429 + `Retry-After`.",
+    "Limites par instance uniquement : compteurs en mémoire, perdus au redémarrage.",
+    "Dernière version citée : 0.9.2 (14 septembre 2026)."
+   ]
+  },
+  "repeats": false
+ }
+]

@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://hippo.local/schemas/fiches/tutorial.schema.json",
   "title": "Fiche : tuto",
-  "x-schema-version": 1,
+  "x-schema-version": 2,
   "type": "object",
   "additionalProperties": false,
   "required": ["template", "goal", "prerequisites", "steps", "expected_result", "troubleshooting"],
@@ -41,6 +41,7 @@
     "troubleshooting": {
       "$ref": "_common.schema.json#/$defs/textList",
       "description": "Erreurs courantes et solutions données par la source. Liste vide si aucune."
-    }
+    },
+    "extra_sections": { "$ref": "_common.schema.json#/$defs/extraSections" }
   }
 }

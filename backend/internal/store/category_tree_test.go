@@ -193,6 +193,29 @@ func TestCategoryTree(t *testing.T) {
 		}
 	})
 
+	t.Run("a category up to a level", func(t *testing.T) {
+		e := newEditEnv(t)
+		d := e.deepTree(t)
+		tree := read(t, e)
+		for _, tc := range []struct {
+			id    int64
+			level int
+			want  int64
+		}{
+			{d.un, 2, d.un},
+			{d.deuxA, 2, d.deuxA},
+			{d.trois, 2, d.deuxA},
+			{d.quatre, 2, d.deuxA},
+			{d.quatre, 3, d.trois},
+			{d.quatre, 4, d.quatre},
+			{d.quatre, 5, d.quatre},
+		} {
+			if got, found := tree.UpToLevel(tc.id, tc.level); !found || got != tc.want {
+				t.Errorf("%d up to level %d = %d, %v; want %d", tc.id, tc.level, got, found, tc.want)
+			}
+		}
+	})
+
 	t.Run("an unknown category", func(t *testing.T) {
 		tree := read(t, newEditEnv(t))
 		wantBelow(t, tree, 999999)

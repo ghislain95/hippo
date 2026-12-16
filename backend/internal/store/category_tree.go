@@ -9,9 +9,10 @@ import (
 )
 
 // categoryTree is the live categories of one user, at any depth (RG-51, category-levels design
-// D1). It answers every question about the shape of the tree: what is below a category, its root,
-// the colour and the icon it inherits. No write of the store makes a loop, but every walk keeps the ids it has
-// seen, so that it ends even on one written in the database by other means.
+// D1). It answers every question about the shape of the tree: what is below a category, the one it
+// is under at a level, the colour and the icon it inherits. No write of the store makes a loop, but
+// every walk keeps the ids it has seen, so that it ends even on one written in the database by
+// other means.
 type categoryTree struct {
 	rows map[int64]categoryRow
 	// childIDs are the ids directly under a category, by id; under 0, those of the roots.
@@ -112,17 +113,18 @@ func (t categoryTree) isBelow(id, ancestor int64) bool {
 	return false
 }
 
-// rootOf returns the root id is under, itself when it is one; false when the chain of its parents
-// ends on a category that is not live, or loops.
-func (t categoryTree) rootOf(id int64) (int64, bool) {
+// upToLevel returns id when it is at level or above, and otherwise the category of that level it is
+// under; a root is at level 1. False when the chain of its parents ends on a category that is not
+// live, or loops.
+func (t categoryTree) upToLevel(id int64, level int) (int64, bool) {
 	chain, rooted := t.above(id)
 	switch {
 	case !rooted:
 		return 0, false
-	case len(chain) == 0:
+	case len(chain) < level:
 		return id, true
 	}
-	return chain[len(chain)-1].id, true
+	return chain[len(chain)-level].id, true
 }
 
 // inherited returns what own gives for the nearest category above id that has one, nil when none

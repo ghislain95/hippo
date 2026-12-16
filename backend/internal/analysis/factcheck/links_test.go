@@ -123,3 +123,39 @@ func TestUnknownLinks(t *testing.T) {
 		t.Error("UnknownLinks read a fiche that is no object")
 	}
 }
+
+func TestUnknownFacts(t *testing.T) {
+	t.Parallel()
+	item := factcheck.Item{Source: "Lot de 20 : 7,900 jobs, avec max_wait=30 et Java 21.", Title: "Un titre avec 42", Note: "Vu le 3 mars", URL: "https://example.com/a"}
+	for _, tc := range []struct {
+		name, text string
+		want       []string
+	}{
+		{"nothing but the source", "Le lot de 20 donne 7 900 jobs, `max_wait` à 30.", nil},
+		{"a number and an option", "Le lot de 25 va jusqu'à 8 200 avec --fast.", []string{"25", "8 200", "--fast"}},
+		{"each once, in order", "De 25 à 12, puis 25.", []string{"25", "12"}},
+		{"the note of the item is known", "Vu un 3.", nil},
+		{"the title of the fiche proves nothing", "Il y en a 42.", []string{"42"}},
+		{"a value given to a known key, both known", "Mettre `max_wait=20`.", nil},
+		{"a value that is not known", "Mettre `max_wait=99`.", []string{"max_wait=99"}},
+		{"the digits of a link are no fact", "Voir https://example.net/2031.", nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			got, err := factcheck.UnknownFacts(item, note(t, tc.text))
+			if err != nil || !slices.Equal(got, tc.want) {
+				t.Errorf("UnknownFacts = %q, %v; want %q", got, err, tc.want)
+			}
+		})
+	}
+	t.Run("the key of the template is no fact", func(t *testing.T) {
+		t.Parallel()
+		got, err := factcheck.UnknownFacts(item, json.RawMessage(`{"template":"tech_article","tldr":"Java 21."}`))
+		if err != nil || len(got) != 0 {
+			t.Errorf("UnknownFacts = %q, %v; want none", got, err)
+		}
+	})
+	if _, err := factcheck.UnknownFacts(item, json.RawMessage(`[]`)); err == nil {
+		t.Error("a fiche that is not an object was read")
+	}
+}

@@ -1,0 +1,10 @@
+{
+  "kind": "link",
+  "tree": "deep",
+  "url": "https://atelier-backend.example/spring-boot-arret-propre",
+  "site_name": "Atelier Backend",
+  "title": "Spring Boot : arrêter une application sans couper les requêtes",
+  "extraction": "full",
+  "truncated": false,
+  "content": "Spring Boot : arrêter une application sans couper les requêtes\n\nPar défaut dans nos projets Spring Boot 3.1, un redéploiement coupait les requêtes en cours : le serveur web s'arrêtait dès le signal SIGTERM. Deux lignes de configuration suffisent.\n\nDans application.properties :\n\nserver.shutdown=graceful\nspring.lifecycle.timeout-per-shutdown-phase=25s\n\nAvec server.shutdown=graceful, Spring Boot refuse les nouvelles connexions et laisse finir celles en cours. Le second réglage borne l'attente : passé 25 secondes, l'application s'arrête quand même.\n\nAttention au délai de l'orchestrateur : s'il tue le conteneur avant la fin de cette attente, le réglage ne sert à rien. Gardez-lui au moins 5 secondes de plus que Spring Boot, soit 30 secondes ici.\n\nPour vérifier, nous avons lancé une requête de 10 secondes puis envoyé le signal : la réponse est bien arrivée, code 200, et l'application s'est arrêtée juste après.\n\nUn piège : les tâches planifiées avec @Scheduled ne sont pas attendues par ce réglage. Les nôtres vérifient un drapeau d'arrêt entre deux lots."
+}

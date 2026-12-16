@@ -7,7 +7,7 @@ import (
 )
 
 // numberWords are the numbers a text may write in letters, in French and in English.
-var numberWords = func() map[string]int { //nolint:misspell // French
+var numberWords = func() map[string]int {
 	words := map[string]int{}
 	for i, names := range strings.Split("zéro zero|un une one|deux two|trois three|quatre four|cinq five|six|sept seven|"+
 		"huit eight|neuf nine|dix ten dizaine|onze eleven|douze twelve douzaine dozen|treize thirteen|quatorze fourteen|"+
@@ -16,7 +16,7 @@ var numberWords = func() map[string]int { //nolint:misspell // French
 			words[name] = i
 		}
 	}
-	for i, names := range strings.Split("vingt vingts twenty vingtaine|trente thirty trentaine|quarantine forty quarantine|"+
+	for i, names := range strings.Split("vingt vingts twenty vingtaine|trente thirty trentaine|quarante forty quarantaine|"+
 		"cinquante fifty cinquantaine|soixante sixty soixantaine|seventy|eighty|ninety|cent cents hundred centaine", "|") {
 		for _, name := range strings.Fields(names) {
 			words[name] = 10 * (i + 2)

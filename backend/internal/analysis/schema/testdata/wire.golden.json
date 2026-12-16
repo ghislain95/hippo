@@ -5,6 +5,7 @@
   "properties": {
     "type": {
       "description": "Type de contenu : un type existant par sa clé, OU une proposition de nouveau type si aucun ne convient.",
+      "type": "object",
       "anyOf": [
         {
           "type": "object",
@@ -56,6 +57,7 @@
     },
     "category": {
       "description": "Catégorie du sujet principal : une catégorie existante (active ou proposée) par son id, OU une proposition si aucune ne convient.",
+      "type": "object",
       "anyOf": [
         {
           "type": "object",
@@ -81,7 +83,7 @@
                   "type": "string"
                 },
                 "parent_id": {
-                  "description": "Id d'une catégorie RACINE existante sous laquelle la placer, ou null pour une nouvelle catégorie racine. Deux niveaux maximum.",
+                  "description": "Id de la catégorie existante sous laquelle la placer, dont le chemin a un ou deux noms, ou null pour une nouvelle catégorie racine. La catégorie proposée est au plus au troisième niveau.",
                   "type": [
                     "integer",
                     "null"
@@ -128,6 +130,7 @@
     },
     "fiche": {
       "description": "Fiche au format du type choisi. Le champ « template » doit être égal à la clé du type ; pour un type proposé, utiliser « generic ».",
+      "type": "object",
       "anyOf": [
         {
           "$ref": "#/$defs/fiche_tech_article"
@@ -212,6 +215,13 @@
       ],
       "additionalProperties": false
     },
+    "common_extraSections": {
+      "description": "Sections libres : ce qui est important dans la source et n'a sa place dans aucun autre champ de la fiche. Liste vide sinon : ne pas remplir, ne pas répéter un autre champ. Quatre sections au plus.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/common_section"
+      }
+    },
     "common_link": {
       "type": "object",
       "properties": {
@@ -238,19 +248,20 @@
           "description": "Jamais vide. 120 caractères au plus.",
           "type": "string"
         },
-        "body": {
-          "$ref": "#/$defs/common_text"
-        },
         "code": {
           "description": "Extraits de code liés à cette section, recopiés à l'identique.",
           "type": "array",
           "items": {
             "$ref": "#/$defs/common_codeBlock"
           }
+        },
+        "body": {
+          "$ref": "#/$defs/common_text"
         }
       },
       "required": [
         "heading",
+        "code",
         "body"
       ],
       "additionalProperties": false
@@ -317,13 +328,17 @@
           "items": {
             "$ref": "#/$defs/common_text"
           }
+        },
+        "extra_sections": {
+          "$ref": "#/$defs/common_extraSections"
         }
       },
       "required": [
         "template",
         "idea",
         "key_points",
-        "leads"
+        "leads",
+        "extra_sections"
       ],
       "additionalProperties": false
     },
@@ -379,6 +394,9 @@
         "maps_query": {
           "description": "Texte à chercher dans Plans pour trouver le lieu : nom + adresse ou ville. Jamais vide.",
           "type": "string"
+        },
+        "extra_sections": {
+          "$ref": "#/$defs/common_extraSections"
         }
       },
       "required": [
@@ -391,7 +409,8 @@
         "practical_info",
         "best_time",
         "website",
-        "maps_query"
+        "maps_query",
+        "extra_sections"
       ],
       "additionalProperties": false
     },
@@ -465,6 +484,9 @@
           "items": {
             "$ref": "#/$defs/common_text"
           }
+        },
+        "extra_sections": {
+          "$ref": "#/$defs/common_extraSections"
         }
       },
       "required": [
@@ -474,7 +496,8 @@
         "cook_minutes",
         "ingredients",
         "steps",
-        "tips"
+        "tips",
+        "extra_sections"
       ],
       "additionalProperties": false
     },
@@ -533,6 +556,9 @@
             ],
             "additionalProperties": false
           }
+        },
+        "extra_sections": {
+          "$ref": "#/$defs/common_extraSections"
         }
       },
       "required": [
@@ -543,7 +569,8 @@
         "when_to_use",
         "url",
         "pricing",
-        "alternatives"
+        "alternatives",
+        "extra_sections"
       ],
       "additionalProperties": false
     },
@@ -652,6 +679,9 @@
           "items": {
             "$ref": "#/$defs/common_text"
           }
+        },
+        "extra_sections": {
+          "$ref": "#/$defs/common_extraSections"
         }
       },
       "required": [
@@ -659,7 +689,8 @@
         "tip",
         "steps",
         "materials",
-        "warnings"
+        "warnings",
+        "extra_sections"
       ],
       "additionalProperties": false
     },
@@ -691,18 +722,19 @@
                 "description": "Jamais vide. 120 caractères au plus.",
                 "type": "string"
               },
-              "body": {
-                "$ref": "#/$defs/common_text"
-              },
               "code": {
                 "type": "array",
                 "items": {
                   "$ref": "#/$defs/common_codeBlock"
                 }
+              },
+              "body": {
+                "$ref": "#/$defs/common_text"
               }
             },
             "required": [
               "title",
+              "code",
               "body"
             ],
             "additionalProperties": false
@@ -719,6 +751,9 @@
           "items": {
             "$ref": "#/$defs/common_text"
           }
+        },
+        "extra_sections": {
+          "$ref": "#/$defs/common_extraSections"
         }
       },
       "required": [
@@ -727,7 +762,8 @@
         "prerequisites",
         "steps",
         "expected_result",
-        "troubleshooting"
+        "troubleshooting",
+        "extra_sections"
       ],
       "additionalProperties": false
     }

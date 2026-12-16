@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://hippo.local/schemas/fiches/note.schema.json",
   "title": "Fiche : note perso",
-  "x-schema-version": 1,
+  "x-schema-version": 2,
   "type": "object",
   "additionalProperties": false,
   "required": ["template", "idea", "key_points", "leads"],
@@ -19,6 +19,7 @@
     "leads": {
       "$ref": "_common.schema.json#/$defs/textList",
       "description": "Pistes à creuser ou questions ouvertes que la note mentionne. Liste vide si aucune : ne pas en inventer."
-    }
+    },
+    "extra_sections": { "$ref": "_common.schema.json#/$defs/extraSections" }
   }
 }

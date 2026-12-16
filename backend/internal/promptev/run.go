@@ -134,6 +134,9 @@ type Result struct {
 	// RemovedLinks are the links that the analysis removed from the fiches it stored, since the case
 	// does not hold them (RG-37).
 	RemovedLinks []string
+	// UnknownFacts are the numbers and the code-like words of the fiche judged that the case does not
+	// hold: what its reader looks at, no failure. An image has no text to compare with.
+	UnknownFacts []string
 	// Second is set for a case that has a text to check, once its first fiche was written.
 	Second Second
 	// RawInput is the input of the tool call of the answer judged, before its second pass, as the
@@ -226,7 +229,11 @@ func Play(ctx context.Context, cfg Config, cases []Case) (Run, error) {
 // its own (design D1), with leftUSD to spend at most. An error stops the run; the result holds an
 // outcome all the same when the answer was paid.
 func playCase(ctx context.Context, cfg Config, paris *time.Location, c Case, model Model, leftUSD float64) (result Result, err error) {
-	e, err := newEnvironment(ctx)
+	tree, err := c.Tree()
+	if err != nil {
+		return Result{}, err
+	}
+	e, err := newEnvironment(ctx, tree)
 	if err != nil {
 		return Result{}, err
 	}
@@ -293,14 +300,20 @@ func playCase(ctx context.Context, cfg Config, paris *time.Location, c Case, mod
 		}
 		// Read even when ctx ended meanwhile: the answer is paid.
 		if result.Answer, err = e.answer(context.WithoutCancel(ctx), item); err == nil {
-			err = result.Second.check(source, result.RawInput, result.Answer)
-		}
-		if err == nil {
-			stored := []json.RawMessage{result.RawInput}
+			inputs := []json.RawMessage{result.RawInput}
 			if classes.second.outcome == secondCompleted {
-				stored = append(stored, second.rawInput())
+				inputs = append(inputs, second.rawInput())
 			}
-			result.RemovedLinks, err = removedLinks(c, stored)
+			var fiches []json.RawMessage
+			if fiches, err = writtenFiches(inputs); err == nil {
+				err = result.Second.check(source, fiches[0], result.Answer)
+			}
+			if err == nil {
+				result.RemovedLinks, err = removedLinks(c, fiches)
+			}
+		}
+		if err == nil && c.Input.Kind != capture.KindImage {
+			result.UnknownFacts, err = factcheck.UnknownFacts(inputItem(c), result.Answer.Fiche)
 		}
 		if err != nil {
 			result.Outcome, result.Reason, result.Answer = OutcomeNoAnswer, reasonHarness, Answer{}
@@ -311,7 +324,7 @@ func playCase(ctx context.Context, cfg Config, paris *time.Location, c Case, mod
 		if classes.second.outcome == secondCompleted {
 			result.Answer.OutputTokens = second.answer.Usage.Output
 		}
-		result.Failures = append(Check(c.Expected, result.Answer), CheckLinks(c, result.Answer)...)
+		result.Failures = slices.Concat(Check(c.Expected, result.Answer), CheckMissing(c.Expected, result.Second.After), CheckLinks(c, result.Answer))
 		return result, nil
 	}
 
@@ -340,9 +353,34 @@ func (r *Result) notJudged(line lineClasses, c call) error {
 	return stopsRun(c.err)
 }
 
-// removedLinks returns the addresses of the links that the analysis removed from the fiches of
-// answers, the raw inputs of tool calls: the links that it finds nowhere in c.
-func removedLinks(c Case, answers []json.RawMessage) ([]string, error) {
+// writtenFiches returns the fiche of each of inputs, the raw inputs of the tool calls of valid answers,
+// repaired as the analysis does first: one written as a text is an object, an empty string is an
+// unknown address, not a link.
+func writtenFiches(inputs []json.RawMessage) ([]json.RawMessage, error) {
+	validator, err := schema.Compile()
+	if err != nil {
+		return nil, err
+	}
+	fiches := make([]json.RawMessage, len(inputs))
+	for i, raw := range inputs {
+		repaired, err := validator.Repair(raw, factcheck.Repeats)
+		if err != nil {
+			return nil, err
+		}
+		var answer struct {
+			Fiche json.RawMessage `json:"fiche"`
+		}
+		if err := json.Unmarshal(repaired.Answer, &answer); err != nil {
+			return nil, errors.New("the fiche of an answer cannot be read back")
+		}
+		fiches[i] = answer.Fiche
+	}
+	return fiches, nil
+}
+
+// removedLinks returns the addresses of the links that the analysis removed from fiches: the links
+// that it finds nowhere in c.
+func removedLinks(c Case, fiches []json.RawMessage) ([]string, error) {
 	if c.Input.Kind == capture.KindImage {
 		return nil, nil
 	}
@@ -352,19 +390,8 @@ func removedLinks(c Case, answers []json.RawMessage) ([]string, error) {
 	}
 	links := factcheck.LinksOf(factcheck.Item{Source: sourceOf(c), Note: c.Input.UserNote, URL: c.Input.URL})
 	var removed []string
-	for _, raw := range answers {
-		var answer struct {
-			Fiche json.RawMessage `json:"fiche"`
-		}
-		// As the analysis does first: an empty string is an unknown address, not a link.
-		repaired, _, err := validator.Repair(raw)
-		if err != nil {
-			return nil, err
-		}
-		if err := json.Unmarshal(repaired, &answer); err != nil {
-			return nil, errors.New("the fiche of an answer cannot be read back")
-		}
-		if _, _, err := validator.RemoveLinks(answer.Fiche, func(address string) bool {
+	for _, fiche := range fiches {
+		if _, _, err := validator.RemoveLinks(fiche, func(address string) bool {
 			known := links.Has(address)
 			if !known && !slices.Contains(removed, address) {
 				removed = append(removed, address)
@@ -409,21 +436,14 @@ func sourceOf(c Case) string {
 	return ""
 }
 
-// check fills what the first fiche, in the raw input of its answer, and the fiche kept lack of
-// source.
-func (s *Second) check(source string, rawInput json.RawMessage, kept Answer) error {
+// check fills what the first fiche and the fiche kept lack of source.
+func (s *Second) check(source string, first json.RawMessage, kept Answer) error {
 	if source == "" {
 		return nil
 	}
-	var first struct {
-		Fiche json.RawMessage `json:"fiche"`
-	}
-	if err := json.Unmarshal(rawInput, &first); err != nil {
-		return errors.New("the first fiche cannot be read back")
-	}
 	item := factcheck.Item{Source: source, Title: kept.Title}
 	var err error
-	if s.Before, err = factcheck.Check(item, first.Fiche); err != nil {
+	if s.Before, err = factcheck.Check(item, first); err != nil {
 		return err
 	}
 	s.After, err = factcheck.Check(item, kept.Fiche)
@@ -440,19 +460,20 @@ type environment struct {
 	userID string
 }
 
-func newEnvironment(ctx context.Context) (*environment, error) {
+// newEnvironment creates the environment of a case whose user starts with tree.
+func newEnvironment(ctx context.Context, tree []store.StartingCategory) (*environment, error) {
 	dir, err := os.MkdirTemp("", "hippo-evalprompt-")
 	if err != nil {
 		return nil, fmt.Errorf("create the data directory: %w", err)
 	}
 	e := &environment{dir: dir}
-	if err := e.open(ctx); err != nil {
+	if err := e.open(ctx, tree); err != nil {
 		return nil, errors.Join(err, e.close())
 	}
 	return e, nil
 }
 
-func (e *environment) open(ctx context.Context) (err error) {
+func (e *environment) open(ctx context.Context, tree []store.StartingCategory) (err error) {
 	if e.store, err = store.Open(ctx, filepath.Join(e.dir, "hippo.db")); err != nil {
 		return err
 	}
@@ -462,10 +483,8 @@ func (e *environment) open(ctx context.Context) (err error) {
 	if e.temp, _, err = extraction.OpenTempDir(filepath.Join(e.dir, "tmp")); err != nil {
 		return err
 	}
-	// The former starting tree, frozen: the requests keep their bytes, and the paths the cases
-	// expect stay true, whatever tree a new user gets (category-icons design D5). No API, so no
-	// token to hash.
-	e.userID, err = e.store.CreateUserWithTree(ctx, "owner", "evalprompt", store.FormerStartingTree)
+	// No API, so no token to hash.
+	e.userID, err = e.store.CreateUserWithTree(ctx, "owner", "evalprompt", tree)
 	return err
 }
 
@@ -572,6 +591,9 @@ func (e *environment) answer(ctx context.Context, item store.Item) (Answer, erro
 	return a, nil
 }
 
+// pathSeparator joins the names of the path of a category, as in the référentiel.
+const pathSeparator = " › "
+
 // CategoryPaths returns the path of each category by its id, as the référentiel writes it: every
 // name from the root down, at any depth, joined by « › ». A category already in the path ends it,
 // so that a loop does too.
@@ -589,7 +611,7 @@ func CategoryPaths(categories []store.Category) map[int64]string {
 				break
 			}
 			seen[parent.ID] = true
-			path = parent.Name + " › " + path
+			path = parent.Name + pathSeparator + path
 			above = parent.ParentID
 		}
 		paths[c.ID] = path

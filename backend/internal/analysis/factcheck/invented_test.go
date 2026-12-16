@@ -8,9 +8,6 @@ import (
 	"github.com/ghislain95/hippo/backend/internal/analysis/factcheck"
 )
 
-// forty starts the French words for 40, which the linter of English spelling refuses in one piece.
-const forty = "quarant"
-
 // TestInvented checks sentences of an edition against their sources. Every name is fictional.
 func TestInvented(t *testing.T) {
 	t.Parallel()
@@ -106,10 +103,10 @@ func TestInvented(t *testing.T) {
 		{"a year in letters", "en 2026", "en deux mille vingt-six", 0},
 		{"letters with a scale", "trois cents millions d'euros", "€300m", 0},
 		{"an approximate number", "Une cinquantaine de manifestants", "About 50 protesters", 0},
-		{"another approximate number", "Une " + forty + "aine de manifestants", "About 50 protesters", 1},
-		{"forty or so", "Une " + forty + "aine de manifestants", "Some 40 protesters", 0},
-		{"forty-two", "Elle soigne " + forty + "e-deux blessés", "42 injured", 0},
-		{"another forty-two", "Elle soigne " + forty + "e-deux blessés", "43 injured", 1},
+		{"another approximate number", "Une quarantaine de manifestants", "About 50 protesters", 1},
+		{"forty or so", "Une quarantaine de manifestants", "Some 40 protesters", 0},
+		{"forty-two", "Elle soigne quarante-deux blessés", "42 injured", 0},
+		{"another forty-two", "Elle soigne quarante-deux blessés", "43 injured", 1},
 		{"an approximate number with a scale", "Une trentaine de millions d'euros", "About 30 million euros", 0},
 		{"hundreds of", "Des centaines de manifestants, des dizaines de milliers de foyers", "hundreds of protesters, tens of thousands of homes", 0},
 		{"a quarter of a million", "250 000 signatures", "a quarter of a million signatures", 0},
@@ -136,7 +133,7 @@ func TestInvented(t *testing.T) {
 		{"four, an oven", "Un four solaire", "A solar oven", 0},
 		{"sept., the month", "le 12 sept. 2026", "September 12, 2026", 0},
 		{"a name with a number in letters", "La ville de Trente rouvre sa gare.", "Trento reopens its station.", 0},
-		{"quarantine", "Le navire est en " + forty + "aine.", "The ship is in isolation.", 0},
+		{"quarantine", "Le navire est en quarantaine.", "The ship is in isolation.", 0},
 
 		// Percentages, currencies, separators: what scan knows, and the zeros of a rate.
 		{"a list without spaces", "20,50,75 %", "20, 50 and 75%", 0},
@@ -424,8 +421,8 @@ var news = []struct{ source, fair, wrong, unseen string }{
 	},
 	{
 		"Some 40 protesters were arrested, including three minors.",
-		"Une " + forty + "aine de manifestants ont été arrêtés, dont trois mineurs.",
-		"Une " + forty + "aine de manifestants ont été arrêtés, dont treize mineurs.", "",
+		"Une quarantaine de manifestants ont été arrêtés, dont trois mineurs.",
+		"Une quarantaine de manifestants ont été arrêtés, dont treize mineurs.", "",
 	},
 	{
 		"The mayor, in her fifties, has led the town since 2014.",
