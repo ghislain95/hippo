@@ -24,6 +24,7 @@ import {
   getItem,
   listCategories,
   listContentTypes,
+  listDates,
   listItems,
   listTags,
 } from '@/features/offline/queries';
@@ -407,7 +408,8 @@ describe('An item is read complete from the copy', () => {
 });
 
 describe('The copy holds a year of captures', () => {
-  test('10 000 items are listed and searched quickly', async () => {
+  /** A copy of 10 000 items, one an hour. */
+  async function yearOfCaptures(): Promise<Harness> {
     const h = await setUp();
     const total = 10_000;
     const perPage = 100;
@@ -426,6 +428,11 @@ describe('The copy holds a year of captures', () => {
         : middlePage({ items }, `C${p + 1}`);
     });
     await syncPages(h, ...pages);
+    return h;
+  }
+
+  test('10 000 items are listed and searched quickly', async () => {
+    const h = await yearOfCaptures();
 
     let started = Date.now();
     const list = await listItems(h.db, { limit: 50 });
@@ -451,5 +458,30 @@ describe('The copy holds a year of captures', () => {
     expect(searchMs).toBeLessThan(1000);
     expect(readyMs).toBeLessThan(1000);
     expect(countMs).toBeLessThan(1000);
+  }, 60_000);
+
+  test('A year of captures is dated quickly', async () => {
+    const h = await yearOfCaptures();
+
+    let started = Date.now();
+    const dates = await listDates(h.db, { pinnedFirst: true });
+    const datesMs = Date.now() - started;
+    started = Date.now();
+    const counts = [];
+    for (const filters of [
+      { readStatus: 'to_read' },
+      { readStatus: 'in_progress' },
+      { pinned: true },
+      { unsorted: true },
+      {},
+    ] as const) {
+      counts.push(await countItems(h.db, filters));
+    }
+    const countsMs = Date.now() - started;
+
+    expect(dates).toHaveLength(10_000);
+    expect(counts).toEqual([10_000, 0, 0, 10_000, 10_000]);
+    expect(datesMs).toBeLessThan(1000);
+    expect(countsMs).toBeLessThan(1000);
   }, 60_000);
 });

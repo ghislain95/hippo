@@ -22,10 +22,11 @@ type Props = {
 
 /**
  * An item filed since the last review (mockup R2, review design D6): its category, title, site
- * and type, tags as chips, a proposed category or type with its badge (warning, as Explorer). A
- * touch opens the item in the tab; a long press opens its native menu, « Ouvrir » and « Corriger… »,
- * offered to VoiceOver too (review-correct design D1, D2): « Corriger… » opens the Corriger sheet
- * above the review, never disabled (D3). Memoised: a first review may list the whole library.
+ * and type, tags as chips, a proposed category or type with its badge (warning, as on the shelves).
+ * A touch opens the item in the tab; a long press opens its native menu, « Ouvrir » and
+ * « Corriger… », offered to VoiceOver too (review-correct design D1, D2): « Corriger… » opens the
+ * Corriger sheet above the review, never disabled (D3). Memoised: a first review may list the whole
+ * library.
  */
 export const ReviewItemRow = memo(function ReviewItemRow({ entry }: Props) {
   const theme = useTheme();
@@ -100,7 +101,7 @@ export const ReviewItemRow = memo(function ReviewItemRow({ entry }: Props) {
             </View>
           ) : null}
         </View>
-        <HighlightedTitle title={summary.title} q="" />
+        <HighlightedTitle title={summary.title} q="" lines={3} />
         <View style={[styles.row, { columnGap: theme.spacing.sm, rowGap: theme.spacing.xs }]}>
           <ThemedText size="caption" color="textMuted" style={styles.shrink}>
             {meta.join(' · ')}

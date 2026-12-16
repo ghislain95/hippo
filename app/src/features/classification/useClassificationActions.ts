@@ -26,8 +26,9 @@ export function reportOutcome(outcome: WriteOutcome<unknown>, subject: Subject):
 }
 
 /**
- * The management gestures with their UI, for Explorer and the review (explore design D9): each
- * row's gestures in order, disabled while a write waits, and the creation of a category.
+ * The management gestures with their UI, for the shelves of the library and the review (explore
+ * design D9): each row's gestures in order, disabled while a write waits, and the creation of a
+ * category.
  */
 export function useClassificationActions() {
   const router = useRouter();

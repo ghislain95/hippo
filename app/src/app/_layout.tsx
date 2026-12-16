@@ -63,7 +63,7 @@ function RootStack() {
                 options={{ ...sheet, sheetAllowedDetents: [1], title: captureTexts.title }}
               />
               <Stack.Screen
-                name="filter/[kind]"
+                name="filter"
                 options={{ ...sheet, contentStyle: { backgroundColor: theme.colors.surface } }}
               />
               <Stack.Screen name="category/new" options={sheet} />

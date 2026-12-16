@@ -165,8 +165,8 @@ The screen SHALL list, in a section « Rangés cette nuit », every item of the 
 - **WHEN** it is renamed « Infra » and the server answers `409` `urn:hippo:problem:name-taken`
 - **THEN** « Ce nom est déjà pris. Pour réunir les deux, fusionne-les. » is said, one sync was requested, and Kubernetes still shows its three buttons
 
-### Requirement: Merging a proposal goes through Explorer's merge sheet and stays shown
-« Fusionner » SHALL open the merge sheet of the proposal, with the targets and the confirmation that Explorer offers; once the merge is answered `200`, the proposal SHALL stay in place, in green, with « ✓ Fusionnée » or « ✓ Fusionné », « {source} → {target} » and « {n} éléments passés dans {target} », n being the count the review answered (RG-72, RG-74, RG-98).
+### Requirement: Merging a proposal goes through the library's merge sheet and stays shown
+« Fusionner » SHALL open the merge sheet of the proposal, with the targets and the confirmation that the shelves of the library offer; once the merge is answered `200`, the proposal SHALL stay in place, in green, with « ✓ Fusionnée » or « ✓ Fusionné », « {source} → {target} » and « {n} éléments passés dans {target} », n being the count the review answered (RG-72, RG-74, RG-98).
 
 #### Scenario: Merging a proposed type shows where it went
 - **GIVEN** a copy holding the proposed type `video_guide` named Guide vidéo and the type `tutorial` named Tuto, and the review screen showing Guide vidéo with `item_count` 4

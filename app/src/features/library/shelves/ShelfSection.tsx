@@ -1,0 +1,34 @@
+import type { ReactNode } from 'react';
+import { StyleSheet, View } from 'react-native';
+
+import { useTheme } from '@/ui/theme/useTheme';
+
+type Props = {
+  /** Above the rows: a heading. */
+  heading?: ReactNode;
+  children: ReactNode;
+};
+
+/** A section of the shelves: its heading, if any, then its rows grouped on the surface. */
+export function ShelfSection({ heading, children }: Props) {
+  const theme = useTheme();
+  return (
+    <View style={{ gap: theme.spacing.xs }}>
+      {heading}
+      <View
+        style={[
+          styles.group,
+          { borderRadius: theme.radius.card, backgroundColor: theme.colors.surface },
+        ]}
+      >
+        {children}
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  group: {
+    overflow: 'hidden',
+  },
+});

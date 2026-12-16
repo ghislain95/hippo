@@ -9,12 +9,16 @@ import { tearDown } from '@/features/offline/__fixtures__/harness';
 import { writeAnswers } from '@/testing/fakeWrites';
 import {
   categoryIconIn,
+  inLibraryList,
   inTab,
+  inTop,
+  openList,
   press,
   pressTab,
   renderApp,
   settle,
   styleOf,
+  unfoldAll,
   within,
   type App,
   type AppOptions,
@@ -50,12 +54,14 @@ const GO = aCategory(2, 'Go', { parent_id: 1 });
 const PHOTO = aCategory(4, 'Photo', { color: ORANGE });
 const CATEGORIES = [GO, PHOTO, DEV, TECH];
 
-const explorerRow = (name: string) =>
-  inTab('explore').getByRole('button', { name: new RegExp(`^${name}, `) });
+const shelfRow = (name: string) =>
+  inLibraryList().getByRole('button', { name: new RegExp(`^${name}, `) });
 
-async function showExplore(options: AppOptions): Promise<App> {
+/** The shelves, everything unfolded. */
+async function showShelves(options: AppOptions): Promise<App> {
   const app = await renderApp(options);
-  await pressTab('explore');
+  await pressTab('library');
+  await unfoldAll();
   return app;
 }
 
@@ -63,11 +69,11 @@ async function showExplore(options: AppOptions): Promise<App> {
 const withIcon = (category: Category, icon: string): Category =>
   ({ ...category, icon, display_icon: icon }) as Category;
 
-describe('A category is shown with its icon', () => {
-  test('Explorer shows the icon of each category', async () => {
-    await showExplore({ content: { categories: CATEGORIES } });
+describe('The icon of a category is shown wherever the category is', () => {
+  test('The shelves show the icon of each category', async () => {
+    await showShelves({ content: { categories: CATEGORIES } });
 
-    const icons = ['Tech', 'Dev', 'Go', 'Photo'].map((name) => categoryIconIn(explorerRow(name)));
+    const icons = ['Tech', 'Dev', 'Go', 'Photo'].map((name) => categoryIconIn(shelfRow(name)));
     expect(icons).toEqual([
       { symbol: 'desktopcomputer', colour: BLUE, size: body, square: tint(BLUE, surface) },
       {
@@ -84,14 +90,14 @@ describe('A category is shown with its icon', () => {
       },
       { symbol: 'folder', colour: ORANGE, size: body, square: tint(ORANGE, surface) },
     ]);
-    const [square] = explorerRow('Tech').queryAll((node) => node.props.testID === 'category-icon');
+    const [square] = shelfRow('Tech').queryAll((node) => node.props.testID === 'category-icon');
     expect(styleOf(square!).borderRadius).toBe(tokens.radius.tile);
   });
 
   test('Every list of categories shows the same icons', async () => {
     const item = anItem({ title: 'Un cliché', category_id: 4 });
-    await showExplore({ content: { categories: CATEGORIES, items: [item] } });
-    const expected = ['Tech', 'Dev'].map((name) => categoryIconIn(explorerRow(name)));
+    await showShelves({ content: { categories: CATEGORIES, items: [item] } });
+    const expected = ['Tech', 'Dev'].map((name) => categoryIconIn(shelfRow(name)));
     expect(expected).not.toContain(null);
 
     const listed = () =>
@@ -104,8 +110,9 @@ describe('A category is shown with its icon', () => {
     expect(listed()).toEqual(expected);
     await act(async () => router.back());
 
-    await act(async () => router.push('/filter/category'));
+    await act(async () => router.push('/filter?of=search'));
     await settle();
+    await press(screen.getByRole('button', { name: 'Catégorie, Toutes' }));
     expect(listed()).toEqual(expected);
     await act(async () => router.back());
 
@@ -136,7 +143,7 @@ describe('A category is shown with its icon', () => {
     const iconOf = (shown: ReturnType<typeof inTab>, title: string) =>
       categoryIconIn(shown.getByRole('button', { name: new RegExp(`^${title}, `) }));
     const open = async (title: string) => {
-      await press(inTab('library').getByRole('button', { name: new RegExp(`^${title}, `) }));
+      await press(inLibraryList().getByRole('button', { name: new RegExp(`^${title}, `) }));
       await settle();
     };
     const back = async () => {
@@ -144,12 +151,21 @@ describe('A category is shown with its icon', () => {
       await settle();
     };
 
-    await pressTab('library');
-    expect(iconOf(inTab('library'), 'Rangé')).toEqual(inline);
-    expect(iconOf(inTab('library'), 'Sans catégorie')).toBeNull();
+    expect(iconOf(inTab('today'), 'Rangé')).toEqual(inline);
+    expect(iconOf(inTab('today'), 'Sans catégorie')).toBeNull();
+
+    // At the left of a row, in its square at any level; the path is in its label.
+    await openList({ kind: 'all' });
+    const row = inLibraryList().getByRole('button', { name: /^Rangé, Tech › Dev, / });
+    expect(categoryIconIn(row)).toEqual({
+      ...inline,
+      size: body,
+      square: tint(VIOLET, surface),
+    });
+    expect(iconOf(inLibraryList(), 'Sans catégorie')).toBeNull();
 
     await open('Rangé');
-    expect(inTab('library').getByText('Tech › Dev')).toBeVisible();
+    expect(inTop('library').getByText('Tech › Dev')).toBeVisible();
     expect(categoryIconIn(screen.getByTestId('fiche-scroll'))).toEqual(inline);
     await back();
     await open('Sans catégorie');
@@ -169,9 +185,11 @@ describe('A category is shown with its icon', () => {
     expect(iconOf(settings, 'En échec')).toEqual(inline);
     expect(iconOf(settings, 'Perdu')).toBeNull();
   });
+});
 
+describe('The icon of a category has one form by place', () => {
   test('An icon the app does not know is drawn as the folder', async () => {
-    await showExplore({
+    await showShelves({
       content: {
         categories: [
           withIcon(aCategory(1, 'Nouveau'), 'hologram'),
@@ -180,17 +198,17 @@ describe('A category is shown with its icon', () => {
       },
     });
 
-    expect(categoryIconIn(explorerRow('Nouveau'))?.symbol).toBe('folder');
-    expect(categoryIconIn(explorerRow('Piège'))?.symbol).toBe('folder');
+    expect(categoryIconIn(shelfRow('Nouveau'))?.symbol).toBe('folder');
+    expect(categoryIconIn(shelfRow('Piège'))?.symbol).toBe('folder');
   });
 
   test('The icon follows the text size', async () => {
-    await showExplore({ content: { categories: [TECH, DEV] } });
+    await showShelves({ content: { categories: [TECH, DEV] } });
 
     const drawn: (DrawnIcon | null)[][] = [];
     for (const scale of [1, 1.353, 3.571]) {
       await setFontScale(scale);
-      drawn.push(['Tech', 'Dev'].map((name) => categoryIconIn(explorerRow(name))));
+      drawn.push(['Tech', 'Dev'].map((name) => categoryIconIn(shelfRow(name))));
     }
 
     for (const row of [0, 1]) {
@@ -207,20 +225,27 @@ describe('A category is shown with its icon', () => {
   });
 
   test('VoiceOver reads no icon', async () => {
-    await showExplore({
+    await showShelves({
       content: { categories: [TECH], items: [anItem({ title: 'Go', category_id: 9 })] },
     });
-    const row = explorerRow('Tech');
+    const row = shelfRow('Tech');
     expect(row.props.accessibilityLabel).toBe('Tech, 1 élément');
     expect(categoryIconIn(row)).not.toBeNull();
     expect(row.queryAll((node) => node.props.accessible === true)).toEqual([]);
     expect(row.queryAll((node) => node.props.accessibilityRole === 'image')).toEqual([]);
 
-    await pressTab('library');
-    const card = inTab('library').getByRole('button', { name: /^Go, / });
-    expect(card.props.accessibilityLabel).toMatch(/^Go, Tech, /);
-    expect(categoryIconIn(card)).not.toBeNull();
-    expect(card.queryAll((node) => node.props.accessible === true)).toEqual([]);
+    await openList({ kind: 'all' });
+    const item = { name: /^Go, / };
+    const shown = [
+      inLibraryList().getByRole('button', item),
+      inTab('today').getByRole('button', item),
+    ];
+    for (const drawn of shown) {
+      expect(drawn.props.accessibilityLabel).toMatch(/^Go, Tech, /);
+      expect(categoryIconIn(drawn)).not.toBeNull();
+      const [icon] = drawn.queryAll((node) => node.props.testID === 'category-icon');
+      expect(icon?.queryAll((node) => node.props.accessible === true)).toEqual([]);
+    }
   });
 
   test('Every palette colour is readable in its tinted square', () => {

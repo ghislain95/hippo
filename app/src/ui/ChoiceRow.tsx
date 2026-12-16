@@ -10,7 +10,8 @@ import { useTheme } from './theme/useTheme';
 
 type Props = {
   label: string;
-  count: number;
+  /** Its number of items, for a choice that has one. */
+  count?: number;
   selected: boolean;
   onPress: () => void;
   /** How many categories are above it, for a row of their tree. */
@@ -25,7 +26,7 @@ type Props = {
   disabled?: boolean;
 };
 
-/** One choice of a filter sheet, with its number of items. */
+/** One choice of a sheet, with its number of items. */
 export function ChoiceRow({
   label,
   count,
@@ -42,7 +43,9 @@ export function ChoiceRow({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={[label, place, badge, itemCount(count)].filter(Boolean).join(', ')}
+      accessibilityLabel={[label, place, badge, count === undefined ? null : itemCount(count)]
+        .filter(Boolean)
+        .join(', ')}
       accessibilityState={{ selected, disabled }}
       disabled={disabled}
       onPress={onPress}
@@ -68,9 +71,11 @@ export function ChoiceRow({
         {label}
       </ThemedText>
       {badge === undefined ? null : <Badge label={badge} color="warning" />}
-      <ThemedText size="callout" color="textMuted">
-        {String(count)}
-      </ThemedText>
+      {count === undefined ? null : (
+        <ThemedText size="callout" color="textMuted">
+          {String(count)}
+        </ThemedText>
+      )}
       <View style={{ minWidth: theme.spacing.xl }}>
         {selected ? <Icon name="checkmark" size="body" color="accent" /> : null}
       </View>

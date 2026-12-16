@@ -2,7 +2,6 @@ import { useRouter } from 'expo-router';
 import { View } from 'react-native';
 
 import { ToSendBlock } from '@/features/capture/ToSendBlock';
-import { CAPTURE_EXPLANATION } from '@/features/library/captureExplanation';
 import { CopyGate } from '@/features/offline/CopyGate';
 import { ResyncNotice } from '@/features/offline/ResyncNotice';
 import { SyncLine } from '@/features/offline/SyncLine';
@@ -16,6 +15,7 @@ import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
 import { useNow } from '@/ui/useNow';
 
+import { CAPTURE_EXPLANATION } from './captureExplanation';
 import { ReadingBlock } from './ReadingBlock';
 import { ResumeCard } from './ResumeCard';
 import { ReviewBlock } from './ReviewBlock';

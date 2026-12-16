@@ -124,6 +124,15 @@ Depuis le change `review` (7 décembre 2026) :
 - **Thème d'un test** : `useColorScheme` est déjà un mock dans la configuration jest de React Native, et `jest.restoreAllMocks()` ne défait pas un thème sombre. Un fichier qui en pose un remet le thème clair dans un `beforeEach`.
 - `answerPrompt(valeur, texte)` presse le bouton dont le texte est donné : « Accepter » pour l'invite de la revue, « Renommer » ailleurs.
 
+Depuis le change `library-shelves` (16 décembre 2026), pour la Bibliothèque :
+
+- **Les rayons** : tout y est replié au lancement. Un test presse la ligne à déplier, ou `unfoldAll()`, qui déplie catégories, types et tags. Les scénarios des gestes partent de `showShelves` (`features/classification/__fixtures__/shelves.ts`), les rayons tout dépliés, avec `row(nom)` et `tagRow(nom)`.
+- **Mouvement réduit** : `AccessibilityInfo` est déjà un mock dans la configuration jest de React Native, et `jest.restoreAllMocks()` ne défait pas ce qu'un test y a posé : le remettre dans un `beforeEach`, sans quoi les tests suivants tournent en mouvement réduit.
+- **Ouvrir une liste** : `openList(portée)` appelle la vraie fonction de l'appli (`useOpenLibrary`, retenue au passage), sans passer par les rayons. `inTop(onglet)` cherche dans l'écran en haut de la pile d'un onglet, barre comprise : ceux d'en dessous restent montés, et `inTab` les voit tous. `topTitle(onglet)` rend le titre de sa barre.
+- **La liste montrée** : `inLibraryList()` (sans la barre), `listedTitles()`, `shownBands()` (chaque tranche, son nombre, les éléments listés dessous), `activeFilters()` ; `scrollDown`, `scrollTo`, `drawAll`, `pullLibrary` et `typeSearch` agissent sur elle.
+- **Une copie qui tarde** : `heldCopy()` (`features/library/__fixtures__/heldCopy.ts`) retient les lectures d'une vraie copie, pour voir ce que montre un écran en attendant, et garde leur SQL. `searchBarProps()` lit les propriétés de la barre de recherche native et de son en-tête.
+- **Une carte ou une ligne seule** : `features/library/__fixtures__/entries.tsx` (`showEntries`, `entryOf`, `setFontScale`) la dessine pour chaque élément lu dans une vraie copie, sans écran : « À lire » ne montre jamais un élément lu ou en cours.
+
 Depuis le change `item-fiche` (7 décembre 2026), pour la fiche :
 
 - **Menu de la fiche** : jest ne dessine aucun élément de barre native ; `renderApp` remplace `@/features/fiche/FicheMenu` par des boutons simples : le bouton d'épingle (`fiche-pin-button`), puis une action par bouton dans `fiche-menu`, avec son titre, son sous-titre et `disabled`. `ficheMenu()` les lit, `chooseFromMenu(titre)` en presse une.
@@ -156,9 +165,9 @@ Depuis le change `settings` (7 décembre 2026), pour Réglages :
 | La feuille de capture : clavier au-dessus de « Privé », champ touché remonté au-dessus du clavier aux grandes tailles de texte, glissement vers le bas sur une saisie, sélecteur de photos, question d'iOS au collage | simulateur iPhone 18 Pro, puis QA |
 | Marges, repli du grand titre, place de la recherche, crans des feuilles, effet verre, SF Symbols | simulateur iPhone 18 Pro, avant la PR du change qui y touche, puis QA sur l'iPhone |
 | VoiceOver, taille de texte maximale | simulateur ou QA sur l'iPhone |
-| Le menu contextuel natif (appui long, ligne soulevée, titre, icônes, rouge de « Supprimer », gestes désactivés pendant une écriture) et le toucher de la ligne : la Bibliothèque filtrée dans Explorer, l'élément dans la revue | simulateur iPhone 18 Pro, puis QA |
+| Le menu contextuel natif (appui long, ligne soulevée, titre, icônes, rouge de « Supprimer », gestes désactivés pendant une écriture) et le toucher de la ligne : une ligne des rayons se déplie ou ouvre sa liste, une carte de la revue ouvre l'élément | simulateur iPhone 18 Pro, puis QA |
 | `Alert.prompt` et `Alert.alert` dessinés | simulateur, QA |
-| Actions VoiceOver sur l'appareil, nuage de tags à la plus grande taille de texte | simulateur ou QA |
+| Actions VoiceOver sur l'appareil, tags et accès des rayons à la plus grande taille de texte, mots de VoiceOver pour une ligne dépliée | simulateur ou QA |
 
 ## Jeu de test du prompt
 

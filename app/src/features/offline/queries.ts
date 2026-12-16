@@ -34,6 +34,11 @@ export type ItemFilters = {
   unsorted?: boolean;
   /** The items that have a fiche, kept while a new analysis is queued. */
   hasFiche?: boolean;
+  /**
+   * The pinned items first, then the others, as the library lists them (RG-77, RG-131). Without
+   * effect on a search, which keeps its relevance, nor on À trier (`putsPinnedFirst`).
+   */
+  pinnedFirst?: boolean;
   limit?: number;
   offset?: number;
 };
@@ -77,7 +82,7 @@ export const DEFAULT_LIST_LIMIT = 50;
 /** The rows a list holds; null when its filters and search can match none. */
 type Selection = { from: string; where: string; params: SqlValue[]; searching: boolean };
 
-/** Shared by the list and its count, so that they can never disagree (library design D3). */
+/** Shared by the list, its count and its dates, so that they can never disagree (library design D3). */
 function selectionOf(filters: ItemFilters): Selection | null {
   const where: string[] = [];
   const params: SqlValue[] = [];
@@ -135,10 +140,17 @@ function selectionOf(filters: ItemFilters): Selection | null {
   };
 }
 
+/** Whether a list has its pinned items first: asked for, in neither a search nor À trier (RG-77). */
+export function putsPinnedFirst(filters: ItemFilters): boolean {
+  const searching = filters.q !== undefined && !isBlank(filters.q);
+  return filters.pinnedFirst === true && !searching && filters.unsorted !== true;
+}
+
 /**
- * The library list from the copy alone (offline-cache design D13): newest capture first; pinned
- * first within a category; by relevance with a search, the title weighing 10. A filter on a type,
- * category or tag absent from the copy answers an empty list, as the server does.
+ * The library list from the copy alone (offline-cache design D13): newest capture first; the pinned
+ * items first when the list asks for them (`putsPinnedFirst`); by relevance with a search, the title
+ * weighing 10. A filter on a type, category or tag absent from the copy answers an empty list, as
+ * the server does.
  */
 export async function listItems(
   db: CacheExecutor,
@@ -150,7 +162,7 @@ export async function listItems(
   }
   const order = selection.searching
     ? 'bm25(items_fts, 10.0, 1.0, 1.0, 1.0, 1.0), items.created_ms DESC, items.id DESC'
-    : filters.categoryId !== undefined
+    : putsPinnedFirst(filters)
       ? 'items.is_pinned DESC, items.created_ms DESC, items.id DESC'
       : 'items.created_ms DESC, items.id DESC';
 
@@ -174,6 +186,26 @@ export async function countItems(db: CacheExecutor, filters: ItemFilters = {}): 
     selection.params,
   );
   return row?.n ?? 0;
+}
+
+/** When an item was captured, and whether it is pinned: what its band is made of (RG-131). */
+export type ListDate = { pinned: boolean; createdMs: number };
+
+/**
+ * The date and the pin of every item the list holds, read or not yet, in no order: the numbers of
+ * its bands are true from its first page (library-shelves design D6).
+ */
+export async function listDates(db: CacheExecutor, filters: ItemFilters = {}): Promise<ListDate[]> {
+  const selection = selectionOf(filters);
+  if (selection === null) {
+    return [];
+  }
+  const rows = await db.all<{ pinned: number; ms: number }>(
+    `SELECT items.is_pinned AS pinned, items.created_ms AS ms
+     FROM ${selection.from} ${selection.where}`,
+    selection.params,
+  );
+  return rows.map((row) => ({ pinned: row.pinned === 1, createdMs: row.ms }));
 }
 
 /**

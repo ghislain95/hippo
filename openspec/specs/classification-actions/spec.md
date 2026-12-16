@@ -1,7 +1,7 @@
 # classification-actions Specification
 
 ## Purpose
-The app-side management gestures on categories, content types and tags: which gestures a row offers, the creation and edition sheets, confirmations, online-only writes to the server followed by a sync, a lost answer sent again, and the refusals told to the user. Reached from Explorer, and reused by the review (E5-06).
+The app-side management gestures on categories, content types and tags: which gestures a row offers, the creation and edition sheets, confirmations, online-only writes to the server followed by a sync, a lost answer sent again, and the refusals told to the user. Reached from the shelves of the library (`library-shelves`), and reused by the review (E5-06).
 
 ## Requirements
 
@@ -144,7 +144,7 @@ A gesture SHALL write to the server through the management routes, online only, 
 - **THEN** « 200 caractères au plus. » is shown under it, « Enregistrer » is disabled, and nothing was sent
 
 ### Requirement: A merge chooses a valid target, then asks for confirmation
-« Fusionner dans… » SHALL list the possible targets only: for a category, every category of the copy, at any level, but itself and those below it; for a type, every other type; for a tag, every other tag, by name, with a search. VoiceOver SHALL read where a subcategory is after its name, as Explorer does. Choosing a target SHALL ask for a confirmation that names a target category by its whole path and says the merge cannot be undone; cancelling sends nothing (RG-51, RG-72, RG-74, RG-98).
+« Fusionner dans… » SHALL list the possible targets only: for a category, every category of the copy, at any level, but itself and those below it; for a type, every other type; for a tag, every other tag, by name, with a search. VoiceOver SHALL read where a subcategory is after its name, as the shelves of the library do. Choosing a target SHALL ask for a confirmation that names a target category by its whole path and says the merge cannot be undone; cancelling sends nothing (RG-51, RG-72, RG-74, RG-98).
 
 #### Scenario: The category targets leave out what is impossible
 - **GIVEN** a copy holding the roots Dev, with its subcategory Java & Spring, and Infra & DevOps, with its subcategory Kubernetes
@@ -321,7 +321,7 @@ The colour SHALL be chosen among the nine swatches of the category palette, each
 - **THEN** the swatch « Orange » is selected
 
 ### Requirement: A category can be placed under any category that is not below it
-The emplacement SHALL offer « Catégorie racine » and every category of the copy at any level, proposals included, in the order and with the setting in of Explorer, the category itself and those below it excluded, VoiceOver reading where a subcategory is after its name, as Explorer does; a category that has subcategories in the copy SHALL say « Ses sous-catégories la suivent. » (RG-51).
+The emplacement SHALL offer « Catégorie racine » and every category of the copy at any level, proposals included, in the order and with the setting in of the unfolded shelves of the library, the category itself and those below it excluded, VoiceOver reading where a subcategory is after its name, as the shelves do; a category that has subcategories in the copy SHALL say « Ses sous-catégories la suivent. » (RG-51).
 
 #### Scenario: A move sends the new parent
 - **GIVEN** a copy holding the roots Kubernetes, id 7, and Infra & DevOps, id 3

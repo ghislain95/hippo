@@ -462,7 +462,7 @@ describe('The review is drawn as its validated mockup', () => {
     expect(proposal('category', 7).getAllByRole('button')).toHaveLength(3);
   });
 
-  test('the badges of an item are in the warning colour, as in Explorer', async () => {
+  test('the badges of an item are in the warning colour, as on the shelves', async () => {
     const helm = anItem({
       title: 'Helm',
       category_id: 7,

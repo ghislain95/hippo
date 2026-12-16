@@ -7,7 +7,7 @@ export default function Merge() {
   const params = useLocalSearchParams<{ kind: string; id: string }>();
   const route = mergeRouteOf(params.kind, params.id);
   return route === null ? (
-    <Redirect href="/explore" />
+    <Redirect href="/library" />
   ) : (
     <MergeTargetSheet kind={route.kind} id={route.id} />
   );

@@ -1,6 +1,6 @@
 import { Stack, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 
 import { ITEM_GONE } from '@/ui/itemGone';
 import { useFicheEntry } from '@/features/offline/useFicheEntry';
@@ -9,9 +9,9 @@ import { listCategories, listContentTypes, type FicheEntry } from '@/features/of
 import { useCopyQuery } from '@/features/offline/useCopyQuery';
 import { useItemWrites } from '@/features/offline/useItemWrites';
 import { HeaderButton } from '@/ui/HeaderButton';
-import { Icon } from '@/ui/Icon';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
+import { ValueRow } from '@/ui/ValueRow';
 
 import { findInTree } from './categoryChanges';
 import { CategorySheet } from './CategorySheet';
@@ -159,18 +159,18 @@ export function CorrectSheet({ itemId }: Props) {
           <TagsSheet selected={draft.tags} onChange={(tags) => change({ tags }, false)} />
         ) : (
           <View style={{ borderRadius: theme.radius.control, overflow: 'hidden' }}>
-            <CorrectRow
+            <ValueRow
               label={correctTexts.category}
               value={categoryName(draft.categoryId)}
               onPress={() => setStep('category')}
               first
             />
-            <CorrectRow
+            <ValueRow
               label={correctTexts.type}
               value={typeName(draft.contentType)}
               onPress={() => setStep('type')}
             />
-            <CorrectRow
+            <ValueRow
               label={correctTexts.tags}
               value={draft.tags.length === 0 ? correctTexts.none : draft.tags.join(', ')}
               onPress={() => setStep('tags')}
@@ -181,51 +181,3 @@ export function CorrectSheet({ itemId }: Props) {
     </>
   );
 }
-
-type RowProps = {
-  label: string;
-  value: string;
-  onPress: () => void;
-  first?: boolean;
-};
-
-/** A row of the sheet: what it corrects, its value, and a chevron to its choice. */
-function CorrectRow({ label, value, onPress, first = false }: RowProps) {
-  const theme = useTheme();
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={`${label}, ${value}`}
-      onPress={onPress}
-      style={({ pressed }) => [
-        styles.row,
-        {
-          gap: theme.spacing.md,
-          minHeight: theme.sizes.target,
-          paddingVertical: theme.spacing.md,
-          paddingHorizontal: theme.spacing.lg,
-          borderTopWidth: first ? 0 : StyleSheet.hairlineWidth,
-          borderTopColor: theme.colors.border,
-          backgroundColor: pressed ? theme.colors.border : theme.colors.surface,
-        },
-      ]}
-    >
-      <ThemedText>{label}</ThemedText>
-      <ThemedText color="textMuted" style={styles.value}>
-        {value}
-      </ThemedText>
-      <Icon name="chevron.right" size="body" />
-    </Pressable>
-  );
-}
-
-const styles = StyleSheet.create({
-  row: {
-    alignItems: 'center',
-    flexDirection: 'row',
-  },
-  value: {
-    flex: 1,
-    textAlign: 'right',
-  },
-});

@@ -100,14 +100,33 @@ export function nextMidnight(now: number): number {
   return new Date(day.getFullYear(), day.getMonth(), day.getDate() + 1).getTime();
 }
 
+/** When the local week of `now` started: Monday at 00:00 (library-shelves design D6). */
+export function startOfWeek(now: number): number {
+  const day = new Date(now);
+  const sinceMonday = (day.getDay() + 6) % 7;
+  return new Date(day.getFullYear(), day.getMonth(), day.getDate() - sinceMonday).getTime();
+}
+
+/** « novembre », with its year when it is not the one of `now`: « décembre 2025 ». */
+export function formatMonth(ms: number, now: number): string {
+  return format(ms, { month: 'long', year: sameYear(ms, now) ? undefined : 'numeric' });
+}
+
 /** « 09:38 ». */
 export function formatTime(ms: number): string {
   return format(ms, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 }
 
 function formatDay(ms: number, now: number): string {
-  const sameYear = new Date(ms).getFullYear() === new Date(now).getFullYear();
-  return format(ms, { day: 'numeric', month: 'long', year: sameYear ? undefined : 'numeric' });
+  return format(ms, {
+    day: 'numeric',
+    month: 'long',
+    year: sameYear(ms, now) ? undefined : 'numeric',
+  });
+}
+
+function sameYear(a: number, b: number): boolean {
+  return new Date(a).getFullYear() === new Date(b).getFullYear();
 }
 
 function calendarDay(ms: number, now: number): 'today' | 'yesterday' | 'other' {

@@ -3,9 +3,10 @@ import { flattenTree, type CategoryRowOfTree } from '@/features/offline/category
 import { listCategories, listContentTypes, listTags } from '@/features/offline/queries';
 import { useCopyQuery, type CopyQuery } from '@/features/offline/useCopyQuery';
 
-import type { FilterKind } from './filterKind';
 import type { LibraryFilterState } from './filters';
-import { useLibraryFilters } from './LibraryFilters';
+
+/** The filters with choices of their own. */
+export type FilterKind = 'category' | 'type' | 'tags';
 
 /** One choice of a sheet. */
 export type FilterChoice = {
@@ -40,11 +41,14 @@ function categoryChoice({ category, parents, depth }: CategoryRowOfTree): Filter
 
 /**
  * The choices of a sheet with their counts, the proposed ones included (RG-51, RG-57, RG-58,
- * RG-73): the categories as a tree, the types or the tags. Read again when the copy changes.
+ * RG-73): the categories as a tree, the types or the tags; none without a kind. Read again when the
+ * copy changes.
  */
-export function useFilterChoices(kind: FilterKind): CopyQuery<FilterChoice[]> {
+export function useFilterChoices(kind: FilterKind | null): CopyQuery<FilterChoice[]> {
   return useCopyQuery(['choices', kind], async (db): Promise<FilterChoice[]> => {
     switch (kind) {
+      case null:
+        return [];
       case 'category':
         return flattenTree(await listCategories(db)).map(categoryChoice);
       case 'type':
@@ -76,19 +80,4 @@ export function useFilterChoices(kind: FilterKind): CopyQuery<FilterChoice[]> {
         });
     }
   });
-}
-
-/** Clears the filter of a sheet. */
-export function useClearFilter(kind: FilterKind): () => void {
-  const { change } = useLibraryFilters();
-  return () => {
-    switch (kind) {
-      case 'category':
-        return change({ category: null });
-      case 'type':
-        return change({ type: null });
-      case 'tags':
-        return change({ tags: [] });
-    }
-  };
 }
