@@ -29,7 +29,7 @@ export function FicheHeader({ entry, showPending, readLabel, onLayout }: Props) 
   const path = categoryPath(category);
   const meta = metaParts(item, entry.contentTypeName).join(' · ');
   return (
-    <View style={{ gap: theme.spacing.sm }} onLayout={onLayout}>
+    <View testID="fiche-header" style={{ gap: theme.spacing.sm }} onLayout={onLayout}>
       {category !== null ? (
         <View style={[styles.row, { gap: theme.spacing.sm }]}>
           <CategoryIcon icon={category.icon} colour={category.color} />

@@ -2,9 +2,9 @@
 export type PositionInput = {
   /** The content's offset: `contentOffset.y`. */
   offsetY: number;
-  /** The adjusted top inset (under the navigation bar): the offset at rest is minus it. */
+  /** What the native header covers at the top: the offset at rest is minus it. */
   insetTop: number;
-  /** The visible height: the layout height without the top and bottom insets. */
+  /** The visible height: the layout height without what the header and the tab bar cover. */
   viewport: number;
   /** The bottom of the template's wrapper in the content. */
   templateBottom: number;

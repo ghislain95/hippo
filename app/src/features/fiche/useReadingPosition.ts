@@ -1,4 +1,5 @@
 import { useFocusEffect } from 'expo-router';
+import { useHeaderHeight } from 'expo-router/react-navigation';
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import {
   AppState,
@@ -7,6 +8,7 @@ import {
   type NativeSyntheticEvent,
   type ScrollViewInstance,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { components } from '@/api/schema.gen';
 import { READ_THRESHOLD } from '@/features/offline/reading';
@@ -26,15 +28,17 @@ const MIN_MOVE = 0.01;
 
 type Metrics = {
   offsetY: number;
+  /** What the native header covers, status bar included. */
   insetTop: number;
+  /** What the native tab bar covers. */
   insetBottom: number;
-  /** The scroll view's height; null until laid out. */
+  /** The scroll view's height, what the bars cover included; null until laid out. */
   height: number | null;
   /** The bottom of the template in the content; null until laid out. */
   templateBottom: number | null;
 };
 
-/** The visible height: the scroll view's, without its adjusted insets. */
+/** The visible height: the scroll view's, without what the native bars cover. */
 function viewport({ height, insetTop, insetBottom }: Metrics): number | null {
   return height === null ? null : height - insetTop - insetBottom;
 }
@@ -72,6 +76,7 @@ export type ReadingPosition = {
   onScrollBeginDrag: () => void;
   onLayout: (event: LayoutChangeEvent) => void;
   onTemplateLayout: (event: LayoutChangeEvent) => void;
+  onOfferLayout: (event: LayoutChangeEvent) => void;
 };
 
 /**
@@ -98,6 +103,14 @@ export function useReadingPosition(
     height: null,
     templateBottom: null,
   });
+  // The insets iOS adjusts are in no event: the `contentInset` of a scroll event is the scroll
+  // view's own, zero here (`_scrollViewMetrics` of RCTScrollViewComponentView.mm).
+  const insetTop = useHeaderHeight();
+  const { bottom: insetBottom } = useSafeAreaInsets();
+  useEffect(() => {
+    metrics.current.insetTop = insetTop;
+    metrics.current.insetBottom = insetBottom;
+  }, [insetTop, insetBottom]);
   /** The position the user scrolled to; null until a drag. */
   const current = useRef<number | null>(null);
   const dragged = useRef(false);
@@ -114,6 +127,7 @@ export function useReadingPosition(
     setOpenedWith({ reading });
   }
   const [offerClosed, setOfferClosed] = useState(false);
+  const offerHeight = useRef(0);
   const atOpening = openedWith?.reading ?? null;
   const offer =
     !offerClosed && atOpening?.status === 'in_progress' && Math.round(atOpening.progress * 100) >= 1
@@ -234,11 +248,9 @@ export function useReadingPosition(
   );
 
   const onScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
-    const { contentOffset, contentInset, layoutMeasurement } = event.nativeEvent;
+    const { contentOffset, layoutMeasurement } = event.nativeEvent;
     const m = metrics.current;
     m.offsetY = contentOffset.y;
-    m.insetTop = contentInset?.top ?? m.insetTop;
-    m.insetBottom = contentInset?.bottom ?? m.insetBottom;
     m.height = layoutMeasurement?.height ?? m.height;
     if (!dragged.current) {
       return;
@@ -257,20 +269,24 @@ export function useReadingPosition(
   };
 
   const acceptOffer = () => {
-    const percent = offer;
     setOfferClosed(true);
-    const { templateBottom, insetTop } = metrics.current;
+    const { templateBottom } = metrics.current;
     const visible = viewport(metrics.current);
-    if (percent === null || templateBottom === null || visible === null) {
+    if (offer === null || atOpening === null || templateBottom === null || visible === null) {
       return;
     }
+    // Not the percentage shown: 94.6 % is offered as « 95 % », where the fiche becomes read (RG-75).
+    const { progress } = atOpening;
     dragged.current = true;
-    current.current = percent / 100;
+    current.current = progress;
     if (latest.current !== null) {
-      setMeasured({ percent, on: latest.current.analyzedAt });
+      setMeasured({ percent: offer, on: latest.current.analyzedAt });
     }
+    // The offer is above the template and goes now: the template ends that much higher.
+    const span = templateBottom - offerHeight.current - visible;
     scrollRef.current?.scrollTo({
-      y: (percent / 100) * (templateBottom - visible) - insetTop,
+      // Never above the top: the end of the fiche may show without scrolling by now.
+      y: progress * Math.max(span, 0) - insetTop,
       animated: true,
     });
   };
@@ -302,6 +318,9 @@ export function useReadingPosition(
     onTemplateLayout: (event) => {
       const { y, height } = event.nativeEvent.layout;
       metrics.current.templateBottom = y + height;
+    },
+    onOfferLayout: (event) => {
+      offerHeight.current = event.nativeEvent.layout.height;
     },
   };
 }
