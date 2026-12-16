@@ -7,10 +7,12 @@ import {
   lastPage,
   middlePage,
   recipeFiche,
+  type Category,
 } from '@/features/offline/__fixtures__/builders';
 import { answers } from '@/features/offline/__fixtures__/fakeServer';
 import {
   setUp,
+  storedToken,
   syncLast,
   syncPages,
   tearDown,
@@ -288,6 +290,96 @@ describe("A category's colour is its own, else that of the nearest category abov
       IA: '#123456',
       Modèles: '#123456',
     });
+  });
+});
+
+describe("A category's icon is its own, else that of the nearest category above", () => {
+  /** The icon shown for each category of the copy, by name. */
+  async function icons(h: Harness): Promise<Record<string, string>> {
+    return Object.fromEntries(
+      flattenTree(await listCategories(h.db)).map(({ category }) => [
+        category.name,
+        category.display_icon,
+      ]),
+    );
+  }
+
+  /** A category as a server older than the icons answers it. */
+  function withoutIcons(category: Category): Category {
+    const older: Partial<Category> = { ...category };
+    delete older.icon;
+    delete older.display_icon;
+    return older as Category;
+  }
+
+  const CHOUX = aCategory(3, 'Choux', { parent_id: 2 });
+
+  test('A subcategory takes the new icon of the category above', async () => {
+    const h = await setUp();
+    await syncLast(
+      h,
+      {
+        categories: [
+          { ...ROOT, icon: 'book', display_icon: 'book' },
+          { ...SUB, display_icon: 'book' },
+          { ...CHOUX, display_icon: 'book' },
+        ],
+      },
+      'T1',
+    );
+
+    await syncLast(h, { categories: [{ ...ROOT, icon: 'film', display_icon: 'film' }] }, 'T2');
+
+    expect(await icons(h)).toEqual({ Cuisine: 'film', Desserts: 'film', Choux: 'film' });
+  });
+
+  test('A subcategory keeps its own icon', async () => {
+    const h = await setUp();
+    await syncLast(
+      h,
+      {
+        categories: [
+          { ...ROOT, icon: 'book', display_icon: 'book' },
+          { ...SUB, icon: 'film', display_icon: 'film' },
+        ],
+      },
+      'T1',
+    );
+
+    expect(await icons(h)).toEqual({ Cuisine: 'book', Desserts: 'film' });
+  });
+
+  test('A category whose parent is not in the copy takes the icon the server sent', async () => {
+    const h = await setUp();
+    await syncLast(h, { categories: [{ ...SUB, display_icon: 'book' }, CHOUX] }, 'T1');
+
+    expect(await icons(h)).toEqual({ Desserts: 'book', Choux: 'book' });
+  });
+
+  test('A copy filled before the icons shows folders, then the icons', async () => {
+    const h = await setUp();
+    const item = anItem({ category_id: 2 });
+    await syncLast(
+      h,
+      {
+        items: [item],
+        categories: [ROOT, SUB, CHOUX, aCategory(4, 'Voyages')].map(withoutIcons),
+      },
+      'T1',
+    );
+    const folders = { Cuisine: 'folder', Desserts: 'folder', Choux: 'folder', Voyages: 'folder' };
+    expect(await icons(h)).toEqual(folders);
+    const sentBefore = h.server.requests.length;
+
+    await syncLast(h, { categories: [{ ...SUB, icon: 'book', display_icon: 'book' }] }, 'T2');
+
+    expect(await icons(h)).toEqual({ ...folders, Desserts: 'book', Choux: 'book' });
+    expect(await getItem(h.db, item.id)).toEqual(item);
+    // One incremental sync, from the token the copy had.
+    expect(h.server.requests.slice(sentBefore)).toEqual([
+      expect.objectContaining({ syncToken: 'T1', cursor: null }),
+    ]);
+    expect(await storedToken(h.db)).toBe('T2');
   });
 });
 

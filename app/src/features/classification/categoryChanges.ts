@@ -5,6 +5,7 @@ import {
   type CategoryNode,
   type CategoryRowOfTree,
 } from '@/features/offline/categoryTree';
+import type { CategoryIconKey } from '@/ui/categoryIcons';
 
 import { lengthOf, oneLine } from './names';
 
@@ -22,6 +23,11 @@ export type CategoryFields = {
   parentId: number | null;
   /** A swatch; null for the colour of those above (a subcategory) or no choice (a new root). */
   color: string | null;
+  /**
+   * Its own icon, one a newer server added included; null for the icon of those above (a
+   * subcategory) or none.
+   */
+  icon: CategoryIconKey | null;
 };
 
 /** The fields of a stored category, as the sheet shows them when it opens. */
@@ -32,12 +38,13 @@ export function fieldsOf(category: Category): CategoryFields {
     parentId: category.parent_id,
     // In upper case, as the swatches send it: touching the selected swatch changes nothing.
     color: category.color?.toUpperCase() ?? null,
+    icon: category.icon,
   };
 }
 
-/** The fields of a new category, a root or under `parentId`, without a colour of its own. */
+/** The fields of a new category, a root or under `parentId`, without a colour nor an icon of its own. */
 export function newFields(parentId: number | null): CategoryFields {
-  return { name: '', description: '', parentId, color: null };
+  return { name: '', description: '', parentId, color: null, icon: null };
 }
 
 function descriptionOf(description: string): string | null {
@@ -66,6 +73,9 @@ export function changedMembers(
   if (fields.color !== initial.color) {
     patch.color = fields.color;
   }
+  if (fields.icon !== initial.icon) {
+    patch.icon = fields.icon;
+  }
   return patch;
 }
 
@@ -77,6 +87,7 @@ export function creationBody(fields: CategoryFields): components['schemas']['Cat
     ...(fields.parentId === null ? {} : { parent_id: fields.parentId }),
     ...(description === null ? {} : { description }),
     ...(fields.color === null ? {} : { color: fields.color }),
+    ...(fields.icon === null ? {} : { icon: fields.icon }),
   };
 }
 

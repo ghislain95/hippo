@@ -5,13 +5,13 @@ import { aCategory, aContentType, anItem, aTag } from '@/features/offline/__fixt
 import { tearDown } from '@/features/offline/__fixtures__/harness';
 import {
   allTexts,
+  categoryIconIn,
   inTab,
   press,
   pressTab,
   renderApp,
   styleOf,
   tabBarTint,
-  within,
 } from '@/testing/renderApp';
 import { contrast } from '@/ui/colour';
 
@@ -75,8 +75,8 @@ describe('The theme follows the iOS appearance', () => {
 });
 
 describe('A category colour is drawn in the shade of the theme', () => {
-  /** The colour of the dot on the library card of an item of a category coloured `colour`. */
-  async function dotOf(scheme: 'light' | 'dark', colour: string): Promise<unknown> {
+  /** The colour of the icon on the library card of an item of a category coloured `colour`. */
+  async function iconColourOf(scheme: 'light' | 'dark', colour: string): Promise<unknown> {
     mockColorScheme = scheme;
     await renderApp({
       content: {
@@ -86,24 +86,24 @@ describe('A category colour is drawn in the shade of the theme', () => {
     });
     await pressTab('library');
     const card = inTab('library').getByRole('button', { name: /^Spring Boot 4/ });
-    return styleOf(within(card).getByTestId('category-dot')).backgroundColor;
+    return categoryIconIn(card)?.colour;
   }
 
   test('A palette colour keeps its light shade in the light theme', async () => {
-    expect(await dotOf('light', '#3F71D3')).toBe('#3F71D3');
+    expect(await iconColourOf('light', '#3F71D3')).toBe('#3F71D3');
   });
 
   test('A palette colour takes its dark pair in the dark theme', async () => {
-    expect(await dotOf('dark', '#3F71D3')).toBe('#7BA7F8');
+    expect(await iconColourOf('dark', '#3F71D3')).toBe('#7BA7F8');
   });
 
   test('A colour outside the palette is lightened in the dark theme', async () => {
-    const dot = await dotOf('dark', '#3A5BC7');
+    const drawn = await iconColourOf('dark', '#3A5BC7');
 
-    expect(dot).toMatch(/^#[0-9A-F]{6}$/);
-    expect(dot).not.toBe('#3A5BC7');
-    expect(contrast(String(dot), tokens.colors.dark.surface)).toBeGreaterThanOrEqual(4.5);
-    expect(contrast(String(dot), tokens.colors.dark.surface)).toBeGreaterThan(
+    expect(drawn).toMatch(/^#[0-9A-F]{6}$/);
+    expect(drawn).not.toBe('#3A5BC7');
+    expect(contrast(String(drawn), tokens.colors.dark.surface)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(String(drawn), tokens.colors.dark.surface)).toBeGreaterThan(
       contrast('#3A5BC7', tokens.colors.dark.surface),
     );
   });

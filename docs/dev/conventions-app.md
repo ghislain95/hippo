@@ -49,7 +49,7 @@ Change `library` (3 décembre 2026), troisième onglet par le change `explore` (
 | `+not-found.tsx` | un lien inconnu : « Page introuvable. » (`features/navigation/NotFoundScreen`) |
 | `+native-intent.ts` | un lien d'élément ouvert à froid va dans Aujourd'hui (`features/navigation/initialPath`) |
 
-La pile commune aux onglets est `features/navigation/TabStack`. Les composants transverses des écrans (`Button`, `HeaderButton`, `Notice`, `StateMessage`, `Icon`, `Badge`, `CategoryDot`, `ChoiceRow`, `ChoiceSegment`, `FormSection`, `ContextMenu`, `ProgressBar`), l'annonce d'une erreur à VoiceOver (`useAnnounced`) et le texte d'un élément absent (`itemGone`) sont dans `src/ui/`. Pour ouvrir la feuille « Corriger », une autre fonctionnalité n'importe que l'`index.ts` de `features/classification` (`CorrectSheet`, `correctionHref`) ; la fiche réutilise aussi ses outils d'écriture en ligne (`dialogs`, `useClassificationWrites`, `useCloseSheet`, `problems`), comme la revue. `features/classification` n'importe rien de `features/fiche` : ce qu'elles partagent est dans `features/offline` (`useFicheEntry`) ou `ui` (`itemGone`).
+La pile commune aux onglets est `features/navigation/TabStack`. Les composants transverses des écrans (`Button`, `HeaderButton`, `Notice`, `StateMessage`, `Icon`, `Badge`, `CategoryIcon`, `ChoiceRow`, `ChoiceSegment`, `FormSection`, `ContextMenu`, `ProgressBar`), l'annonce d'une erreur à VoiceOver (`useAnnounced`) et le texte d'un élément absent (`itemGone`) sont dans `src/ui/`. Pour ouvrir la feuille « Corriger », une autre fonctionnalité n'importe que l'`index.ts` de `features/classification` (`CorrectSheet`, `correctionHref`) ; la fiche réutilise aussi ses outils d'écriture en ligne (`dialogs`, `useClassificationWrites`, `useCloseSheet`, `problems`), comme la revue. `features/classification` n'importe rien de `features/fiche` : ce qu'elles partagent est dans `features/offline` (`useFicheEntry`) ou `ui` (`itemGone`).
 
 - Les trois onglets se montent au lancement. `useSegments()` ne sert pas dans un écran : il est global.
 - **Filtres de la Bibliothèque** : ils vivent dans le contexte `LibraryFilters`, au-dessus des onglets, jamais dans les paramètres de route. Chaque choix garde son nom, pour que sa puce reste lisible et retirable quand sa cible disparaît.
@@ -172,7 +172,7 @@ Comportement : [spec, « Fiche »](../spec-v1.md#fiche).
 - Couleurs, tailles et espacements uniquement depuis le thème (`src/ui/theme`, `useTheme()`) ; deux exceptions : la [couleur d'une catégorie](#couleurs-de-catégorie), et la palette des catégories (`ui/categoryPalette.ts`, seul endroit où elle est écrite). `src/ui/theme/tokens.json` est la seule source des couleurs : l'appli le lit, et la configuration de la cible de l'extension en tire ses couleurs (un test jest vérifie qu'elles sont identiques).
 - La taille du texte suit le réglage iOS (Dynamic Type) : tout texte passe par `ThemedText` ; jamais `allowFontScaling={false}` ni `maxFontSizeMultiplier`. Un écran défile plutôt que de couper son texte (`Screen`). Exceptions (la première du 3 décembre 2026). Le titre d'une carte est coupé à trois lignes aux tailles standard, jamais aux tailles d'accessibilité ; son libellé d'accessibilité porte le titre entier. Le seuil des tailles d'accessibilité est dans `ui/textScale` (`useAccessibilityTextSize`) : une rangée de boutons de même largeur (`ui/Button`, `fill`) n'y passe à la ligne qu'au-delà (change `review`). Une ligne du bloc « À envoyer » est coupée à deux lignes de la même façon (change `app-capture`). Le choix segmenté de Réglages et de la feuille de capture (`ui/ChoiceSegment`) passe aussi en colonne dès qu'un libellé prendrait deux lignes (« Automatique » au-dessus de « Grand »), jusqu'au changement de taille suivant : un libellé n'est jamais coupé (change `settings`). Les textes des barres natives sont dessinés par iOS. Un bouton que l'appli dessine dans une barre native (`ui/HeaderButton`), qui ne grandit pas, garde une icône à taille fixe et réduit son texte pour y tenir (`adjustsFontSizeToFit`), sur 30 % de la largeur au plus (45 % pour un bouton de retour) : plus large, iOS replie le bouton de droite dans un « … » qui n'ouvre rien (change `app-capture`).
 - **Retrait d'une ligne de catégorie** : une seule fonction, le hook `useIndentation(depth)` (`ui/indentation`), pris par `ExploreRow`, `ChoiceRow` et `OptionRow` (propriété `depth`). Un pas par niveau, jusqu'au cinquième : `spacing.xl`, ou `spacing.sm` aux tailles d'accessibilité (`ui/textScale`), où un pas plus grand coupe les mots en deux (change `category-levels`). Ce que VoiceOver lit de sa place (« dans Tech › Dev ») vient aussi d'une seule fonction, `placeLabel` (`features/classification/names.ts`).
-- **Icônes** : `ui/Icon`, seul importateur d'`expo-symbols` (SF Symbols). `expo-symbols` exige `expo-font` comme dépendance déclarée (`expo-doctor`, contrôle des dépendances pairs) : elle est dans `package.json` sans être importée (4 décembre 2026).
+- **Icônes** : `ui/Icon`, seul importateur d'`expo-symbols` (SF Symbols). `expo-symbols` exige `expo-font` comme dépendance déclarée (`expo-doctor`, contrôle des dépendances pairs) : elle est dans `package.json` sans être importée (4 décembre 2026). `src/sf-symbols.d.ts` limite le type des noms de symboles à ceux d'iOS 16.4, le minimum de l'appli : un nom qu'iOS ne connaît pas ne dessine rien, et `tsc` le refuse (change `category-icons`, 16 décembre 2026). À monter avec ce minimum.
 - **Dates** : `ui/dates.ts`, pur, avec un « maintenant » injecté ; formes françaises par **jour calendaire local** (« hier » est le jour d'avant, pas 24 heures). `useNow` se relit à minuit et au retour au premier plan ; l'absence de minuterie (ADR-0018) ne vaut que pour la synchronisation.
 - Accessibilité : `accessibilityLabel` sur tout contrôle sans texte visible, `accessibilityRole`, cibles d'au moins 44 points, contraste suffisant dans les deux thèmes.
 - Les écrans sont maquettés et validés avant d'être codés ; finition avec les skills de design ([agent-toolbox.md](agent-toolbox.md)).
@@ -181,14 +181,14 @@ Comportement : [spec, « Fiche »](../spec-v1.md#fiche).
 
 La couleur d'une catégorie vient du serveur (RG-59) et peut être n'importe laquelle. Contrastes calculés le 3 décembre 2026 (change `library`) : elle n'est jamais sûre pour un texte.
 
-- **Palette** (choisie par Ghislain le 7 décembre 2026, change `app-category-palette`) : neuf paires clair → sombre, une par racine de départ, dans `ui/categoryPalette.ts` ; le serveur ne garde que la couleur claire, seule envoyée par les pastilles « Couleur ». Claire ≥ 4,6:1 sur `surface` clair, sombre ≈ 7:1 sur `surface` sombre.
+- **Palette** (choisie par Ghislain le 7 décembre 2026, change `app-category-palette`) : neuf paires clair → sombre, une pour chacune des neuf catégories de départ qui portent une couleur, dans `ui/categoryPalette.ts` ; le serveur ne garde que la couleur claire, seule envoyée par les pastilles « Couleur ». Claire ≥ 4,6:1 sur `surface` clair, sombre ≈ 7:1 sur `surface` sombre.
 
-  | Racine de départ | Pastille | Clair | Sombre |
+  | Catégorie de départ | Pastille | Clair | Sombre |
   | --- | --- | --- | --- |
-  | Dev | Bleu | `#3F71D3` | `#7BA7F8` |
+  | Tech (dont hérite Dev) | Bleu | `#3F71D3` | `#7BA7F8` |
   | IA | Violet | `#895FC9` | `#B797EF` |
   | Infra & DevOps | Bleu canard | `#088187` | `#0DB9C0` |
-  | Actu tech | Ardoise | `#667789` | `#9AA8B8` |
+  | Actus (avant le 16 décembre 2026 : Actu tech) | Ardoise | `#667789` | `#9AA8B8` |
   | Maison & quotidien | Ocre | `#946F04` | `#CCA13A` |
   | Cuisine | Orange | `#BC5805` | `#EA915D` |
   | Plantes | Vert | `#32851B` | `#76B668` |
@@ -196,11 +196,26 @@ La couleur d'une catégorie vient du serveur (RG-59) et peut être n'importe laq
   | Voyages & sorties | Corail | `#C64955` | `#F1888D` |
 
 - **Une seule fonction** dessine une couleur de catégorie, pastilles comprises : `categoryColour` (`ui/colour.ts`). Pas `#RRGGBB` : la couleur `accent` du thème. Thème clair : la couleur telle quelle. Thème sombre : la couleur sombre de sa paire (casse ignorée) ; hors palette, la couleur mêlée de blanc par pas de 5 %, au plus petit pas qui atteint 4,5:1 sur `surface` sombre (`#3A5BC7` devient `#6B84D5`).
-- **Décorative** : une pastille avec un liseré fin ; le chemin de la catégorie est toujours écrit.
+- **Décorative** : elle teinte l'[icône de la catégorie](#icône-dune-catégorie) ; le nom ou le chemin de la catégorie est toujours écrit.
 - **Fond teinté à 12 % au plus** sur `surface` : `textMuted` et `accent` y gardent au moins 4,54:1, quelle que soit la couleur.
 - **Badges** sur `surface` avec une bordure : sur leur propre teinte à 15 %, ils passent sous 4,5:1 en clair.
 - **Progression** écrite (« 45 % ») à côté d'une barre à rail visible.
 - **Élément lu** : `textMuted`, jamais `opacity`.
+
+### Icône d'une catégorie
+
+Change `category-icons` (RG-130, 16 décembre 2026). `ui/CategoryIcon` est le **seul** dessin d'une catégorie, dans la couleur de `categoryColour`. Purement décoratif : VoiceOver ne le lit pas.
+
+| Forme | Où | Dessin |
+| --- | --- | --- |
+| Carré | une racine, dans une liste (`depth` 0) : Explorer, « Corriger », filtre, « Fusionner dans… » | symbole `body`, dans un carré teinté à 12 % (`tint`), `radius.tile`, marge `spacing.xs` |
+| Nue | une sous-catégorie, dans ces listes (`depth` de 1 et plus) | symbole `callout` |
+| À côté d'un chemin | carte, fiche, revue, « Échecs » (sans `depth`) | symbole `caption` |
+
+- **Tailles d'accessibilité** : plus de carré, et `caption` partout, qui grandit encore avec le texte ; un carré de 60 points couperait les noms en deux.
+- **Contraste** sur sa propre teinte, pour les neuf paires de la palette : 3,95:1 au moins en clair, 5,70:1 en sombre (3:1 vérifié par un test).
+- **Clés** : `ui/categoryIcons.ts` associe chaque clé du contrat (`CategoryIcon`) à son nom français, lu dans le sélecteur, et à son symbole ; l'ordre est celui du contrat et du sélecteur. `symbolOf` rend le dossier pour une clé inconnue, envoyée par un serveur plus récent.
+- **Ajouter une icône** : la clé dans `api/openapi.yaml`, `make generate`, puis sa ligne dans `CATEGORY_ICONS`, sans quoi `tsc` échoue. Le symbole existe sur iOS 16.4. Une clé n'est jamais retirée ni renommée.
 
 ## TypeScript et style
 

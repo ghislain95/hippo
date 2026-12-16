@@ -2,7 +2,7 @@ import { Stack, useRouter } from 'expo-router';
 import { FlatList, View } from 'react-native';
 
 import { CopyGate } from '@/features/offline/CopyGate';
-import { CategoryDot } from '@/ui/CategoryDot';
+import { CategoryIcon } from '@/ui/CategoryIcon';
 import { ChoiceRow } from '@/ui/ChoiceRow';
 import { HeaderButton } from '@/ui/HeaderButton';
 import { ThemedText } from '@/ui/ThemedText';
@@ -59,7 +59,9 @@ export function FilterSheet({ kind }: Props) {
             depth={choice.depth}
             place={choice.place}
             leading={
-              choice.colour === undefined ? undefined : <CategoryDot colour={choice.colour} />
+              choice.drawn === undefined ? undefined : (
+                <CategoryIcon {...choice.drawn} depth={choice.depth} />
+              )
             }
             onPress={() => change(choice.toggled(filters))}
           />

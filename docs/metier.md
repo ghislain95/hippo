@@ -275,7 +275,7 @@ Proposition pour amorcer l'arborescence d'un nouvel utilisateur. Elle est modifi
 | Voyages & sorties | Avion (`airplane`) | Lieux à visiter, restaurants, sorties, voyages. |
 | Voyages & sorties › Lille | Repère de carte (`map_pin`) | — |
 
-*(Revue avec Ghislain, 16 décembre 2026 : « Tech » réunit Dev, IA, Infra & DevOps et Actus ; une icône par catégorie.)* Un utilisateur qui avait déjà ses catégories les garde telles quelles : avant cette date, Dev, IA, Infra & DevOps et « Actu tech », devenue « Actus », étaient des catégories racines. Son « Actu tech » reçoit l'icône du journal.
+*(Revue avec Ghislain, 16 décembre 2026 : « Tech » réunit Dev, IA, Infra & DevOps et Actus ; une icône par catégorie. La description de Tech est une proposition, à confirmer par Ghislain.)* Un utilisateur qui avait déjà ses catégories les garde telles quelles : avant cette date, Dev, IA, Infra & DevOps et « Actu tech », devenue « Actus », étaient des catégories racines. Son « Actu tech » reçoit l'icône du journal.
 
 ## 7. Types de contenu
 

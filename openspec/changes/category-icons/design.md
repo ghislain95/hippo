@@ -149,7 +149,7 @@ Moving the eval set to a three-level tree belongs to `proposal-depth` (E9-04), w
 
 **At the archive**, the Purpose of `category-management`, `classification`, `offline-sync` and `review` gains: « Unless a scenario says « a user just created » or « a new user », its users have the former starting tree: the 24 categories of two levels `metier.md` §6 held before 16 December 2026, which the only user in production has. »
 
-**Description of Tech for the AI**, the only new one: « Informatique et numérique : ce qui ne relève d'aucune de ses sous-catégories. » It steers the AI to the subcategories. Proposed here, for Ghislain to confirm; nobody receives it until a new user is created, and no eval run covers it.
+**Description of Tech for the AI**, the only new one: « Informatique et numérique : ce qui ne relève d'aucune de ses sous-catégories. » It steers the AI to the subcategories. The wording is ours: shown to Ghislain on 2026-12-16, not confirmed by him. It ships all the same: nobody receives it until a new user is created, there is none, and a constant changes it. No eval run covers it.
 
 *Rejected*: rewriting the eval cases for the new tree (a paid run, and every request changes, for a tree no user has); raw SQL in the tests (a second way to seed).
 
@@ -177,6 +177,8 @@ Nine categories carry the nine colours: Tech `#3F71D3`, then IA, Infra & DevOps,
 | `row` | a subcategory in these lists | bare, at `callout` |
 | `inline` | beside the path of an item: card, fiche, review, « Échecs » | bare, at `caption` |
 
+The component takes the `depth` of the row rather than the name of a form: 0 gives `tile`, more gives `row`, none gives `inline`. Its four lists thus cannot disagree.
+
 - **Only these places.** `OptionRow` (« Emplacement ») and the card of a proposal show no dot today and do not change.
 - **Colour**: `categoryColour()`, unchanged. Contrasts computed on the nine pairs: on its own 12 % tint, 3.95:1 at least in light and 5.70:1 in dark; on a pressed row in light, 3.02:1. All are above the 3:1 asked of a graphic, which this is not even held to: the name is always written.
 - **A pale colour outside the palette** (`#FFFF00`) loses the thin border the dot had, and would be faint on a light surface. The app offers the nine swatches only, so it takes a hand-made request; accepted, the name still says it.
@@ -191,7 +193,7 @@ Section « Icône », last of the sheet, after « Couleur »: `IconPicker`, buil
 - Each target: `accessibilityRole="button"`, the French name, `accessibilityState.selected`. The symbol has a fixed size, as the swatches do: the target does not grow, so the symbol must not overflow it.
 - Selected: a 2-point `accent` frame, and the symbol in `accent`. The frame, not the colour, tells it.
 - A root without an icon selects nothing, as with the colours; « Dossier » is in the grid for who wants to leave an inherited icon or a former choice.
-- `CategoryFields.icon: string | null` is the category's own key, unknown ones included, so that an untouched one is never sent. `creationBody` sends it only when chosen, `changedMembers` only when changed.
+- `CategoryFields.icon` is the category's own key (typed by the contract, null for none), unknown ones included, so that an untouched one is never sent. `creationBody` sends it only when chosen, `changedMembers` only when changed.
 - The banner of a proposal reads « …changer la description, l'emplacement, la couleur ou l'icône, non. »
 
 ## Risks / Trade-offs
@@ -204,4 +206,4 @@ Section « Icône », last of the sheet, after « Couleur »: `IconPicker`, buil
 
 ## Open Questions
 
-None that changes what is built. To confirm by Ghislain: the description of Tech (D5).
+None that changes what is built. The description of Tech (D5) still waits for Ghislain's word.

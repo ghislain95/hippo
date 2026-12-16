@@ -10,6 +10,9 @@ export type CategoryNode = Category & { subcategories: CategoryNode[] };
 /** A row of a list of categories: those above it, its root first, and how many they are. */
 export type CategoryRowOfTree = { category: CategoryNode; parents: Category[]; depth: number };
 
+/** What a category shows, and those below it without their own. */
+type CategoryDisplay = Pick<Category, 'display_color' | 'display_icon'>;
+
 /** A category as the copy stores it. */
 export type CategoryRow = {
   id: number;
@@ -19,6 +22,13 @@ export type CategoryRow = {
   display_color: string;
   row: string;
 };
+
+/** The answer a row keeps: a server older than the icons sent neither (category-icons design D7). */
+type StoredCategory = Omit<Category, 'icon' | 'display_icon'> &
+  Partial<Pick<Category, 'icon' | 'display_icon'>>;
+
+/** What is shown of a category without any icon, nor above it (RG-130). */
+const DEFAULT_ICON: Category['display_icon'] = 'folder';
 
 /** The order of names shown to the user, the same for every list. */
 export function byName(a: { name: string }, b: { name: string }): number {
@@ -30,9 +40,9 @@ export function byName(a: { name: string }, b: { name: string }): number {
  * name. A category whose parent is absent is among the roots. So is one category of a loop, the
  * smallest id, with the others under it: a sync cut between two pages leaves one until the next.
  *
- * Each category has the colour to show (its own, else that of the nearest category above with one,
- * else what the server sent for the highest, RG-59) and the number of items in it and below it,
- * from `own`, the number directly in each.
+ * Each category has the colour and the icon to show (its own, else that of the nearest category
+ * above with one, else what the server sent for the highest, RG-59, RG-130) and the number of items
+ * in it and below it, from `own`, the number directly in each.
  */
 export function categoryTree(
   rows: readonly CategoryRow[],
@@ -53,19 +63,24 @@ export function categoryTree(
   }
 
   const placed = new Set<number>();
-  const nodeOf = (row: CategoryRow, colourAbove: string | null): CategoryNode => {
+  const nodeOf = (row: CategoryRow, above: CategoryDisplay | null): CategoryNode => {
     placed.add(row.id);
-    const colour = row.color ?? colourAbove ?? row.display_color;
+    const stored = JSON.parse(row.row) as StoredCategory;
+    const display = {
+      display_color: row.color ?? above?.display_color ?? row.display_color,
+      display_icon: stored.icon ?? above?.display_icon ?? stored.display_icon ?? DEFAULT_ICON,
+    };
     const subcategories = (under.get(row.id) ?? [])
       .filter((child) => !placed.has(child.id))
       .sort(byName)
-      .map((child) => nodeOf(child, colour));
+      .map((child) => nodeOf(child, display));
     return {
-      ...(JSON.parse(row.row) as Category),
+      ...stored,
       parent_id: row.parent_id,
       name: row.name,
       color: row.color,
-      display_color: colour,
+      icon: stored.icon ?? null,
+      ...display,
       item_count: subcategories.reduce((sum, sub) => sum + sub.item_count, own.get(row.id) ?? 0),
       subcategories,
     };
