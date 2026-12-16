@@ -51,6 +51,7 @@ func TestLoad(t *testing.T) {
 			"MONTHLY_BUDGET_USD":                 "2.5",
 			"ANALYSIS_INPUT_PRICE_USD_PER_MTOK":  "0.8",
 			"ANALYSIS_OUTPUT_PRICE_USD_PER_MTOK": "4",
+			"NEWS_ENABLED":                       "true",
 		}))
 		if err != nil {
 			t.Fatalf("Load: %v", err)
@@ -58,7 +59,7 @@ func TestLoad(t *testing.T) {
 		if cfg.HTTPAddr != "127.0.0.1:9000" || cfg.DataDir != "/tmp/hippo" || cfg.LogLevel != slog.LevelDebug ||
 			cfg.AnthropicAPIKey != "sk-ant-test" || cfg.AnalysisModel != "claude-haiku-4-5-20251001" ||
 			cfg.BatchSchedule != (schedule.Daily{Hour: 1, Minute: 30}) || cfg.BackupSchedule != (schedule.Daily{Hour: 4, Minute: 30}) || cfg.BackupDir != "/tmp/hippo-backups" || cfg.MonthlyBudgetUSD != 2.5 ||
-			cfg.Prices != (Prices{InputPerMTok: 0.8, OutputPerMTok: 4}) {
+			cfg.Prices != (Prices{InputPerMTok: 0.8, OutputPerMTok: 4}) || !cfg.NewsEnabled {
 			t.Errorf("Load() = %+v", cfg)
 		}
 	})
@@ -76,6 +77,7 @@ func TestLoad(t *testing.T) {
 		{"rejects a budget that is not a number value", map[string]string{"API_TOKEN": validToken, "MONTHLY_BUDGET_USD": "NaN"}, "MONTHLY_BUDGET_USD"},
 		{"rejects an infinite budget", map[string]string{"API_TOKEN": validToken, "MONTHLY_BUDGET_USD": "Inf"}, "MONTHLY_BUDGET_USD"},
 		{"rejects a schedule that is not daily", map[string]string{"API_TOKEN": validToken, "BATCH_SCHEDULE": "0 2 1 * *"}, "BATCH_SCHEDULE"},
+		{"rejects a news switch other than true or false", map[string]string{"API_TOKEN": validToken, "NEWS_ENABLED": "1"}, "NEWS_ENABLED"},
 	}
 	for _, tc := range invalid {
 		t.Run(tc.name, func(t *testing.T) {
@@ -91,6 +93,17 @@ func TestLoad(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestNewsSwitch(t *testing.T) {
+	t.Run("the reading of the watch is on only when NEWS_ENABLED is true", func(t *testing.T) {
+		for value, want := range map[string]bool{"": false, "  ": false, "false": false, "true": true, " true ": true} {
+			cfg, err := Load(env(map[string]string{"API_TOKEN": validToken, "NEWS_ENABLED": value}))
+			if err != nil || cfg.NewsEnabled != want {
+				t.Errorf("NEWS_ENABLED=%q: %v, %v; want %v", value, cfg.NewsEnabled, err, want)
+			}
+		}
+	})
 }
 
 func TestBatchSchedule(t *testing.T) {

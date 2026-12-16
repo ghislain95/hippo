@@ -278,3 +278,6 @@ func MeasureVideoChild(argv []string, body []byte, id string) (ChildMeasure, err
 	}
 	return measure(argv, req, body, nil)
 }
+
+// ParseFeed exposes parseFeed to the tests of extraction_test.
+var ParseFeed = parseFeed

@@ -283,7 +283,11 @@ func wantListed(t *testing.T, listed map[int64]store.SyncCategory, what string, 
 	}
 }
 
-// startService starts the service on the database at path: store.Open applies 00014.
+// latestVersion is the version of a database the service opened: its last migration.
+const latestVersion = 15
+
+// startService starts the service on the database at path: store.Open applies 00014 and the
+// migrations after it.
 func startService(t *testing.T, path string) *store.Store {
 	t.Helper()
 	return storetest.OpenAt(t, path, time.Now)
@@ -440,8 +444,8 @@ func TestMigrationCategoryPalette(t *testing.T) {
 		wantListed(t, listed, "Cuisine", ids["Cuisine"], "", paletteDefault)
 		wantListed(t, listed, "Voyages & sorties", ids["Voyages & sorties"], "#AA0000", "#AA0000")
 		wantListed(t, listed, "Lille", ids["Lille"], "", "#AA0000")
-		if got := storetest.MigrationVersion(t, path); got != 14 {
-			t.Errorf("version = %d, want 14", got)
+		if got := storetest.MigrationVersion(t, path); got != latestVersion {
+			t.Errorf("version = %d, want %d", got, latestVersion)
 		}
 	})
 
@@ -558,8 +562,8 @@ func TestMigrationCategoryPalette(t *testing.T) {
 		if !slices.ContainsFunc(before, func(line string) bool { return strings.Contains(line, seed.OtherUserID) }) {
 			t.Error("the dump holds no row of the second user")
 		}
-		if got := storetest.MigrationVersion(t, path); got != 14 {
-			t.Errorf("version = %d, want 14", got)
+		if got := storetest.MigrationVersion(t, path); got != latestVersion {
+			t.Errorf("version = %d, want %d", got, latestVersion)
 		}
 		if got := storetest.IntegrityCheck(t, path); got != "ok" {
 			t.Errorf("integrity_check = %q", got)
@@ -615,8 +619,8 @@ func TestMigrationCategoryPalette(t *testing.T) {
 		if got := sequenceOf(t, db); got != sequence {
 			t.Errorf("sequence = %d, want %d unchanged", got, sequence)
 		}
-		if got := storetest.MigrationVersion(t, path); got != 14 {
-			t.Errorf("version = %d, want 14", got)
+		if got := storetest.MigrationVersion(t, path); got != latestVersion {
+			t.Errorf("version = %d, want %d", got, latestVersion)
 		}
 	})
 

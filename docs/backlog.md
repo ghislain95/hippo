@@ -1,6 +1,6 @@
 # Backlog
 
-Le travail de la V1, découpé en epics et en user stories, **dans l'ordre de réalisation**. Les versions suivantes sont listées à la fin, sans détail.
+Le travail de la V1, découpé en epics et en user stories, **dans l'ordre de réalisation**, puis l'epic de la veille (E8, V2). Le reste des versions suivantes est listé à la fin, sans détail.
 
 - Chaque story cite les règles métier (`RG-xx`, voir [`metier.md`](metier.md)) et les ADR qu'elle met en œuvre. En cas de doute, ce sont eux qui font foi.
 - Une story est **terminée** quand ses critères d'acceptation sont couverts par des tests automatisés (sauf mention contraire), que la CI passe et que la doc concernée est à jour.
@@ -18,6 +18,7 @@ Le travail de la V1, découpé en epics et en user stories, **dans l'ordre de r�
 | [E4](#e4--bibliothèque-revue-et-recherche-api) | Lire, chercher, corriger, réviser, exporter (API) | E3 |
 | [E5](#e5--appli-mobile) | L'appli iPhone et son extension de partage | E1, E4 |
 | [E6](#e6--mise-en-production) | Faire tourner Hippo sur le NAS, sauvegardé | E2 |
+| [E8](#e8--veille-v2) | V2 : une édition du matin, actualité générale et veille tech | E5, E6 |
 
 E2 à E4 peuvent commencer en parallèle de E1 : ils n'en dépendent pas. Mais **si E1 échoue, on revoit les ADR 0012 à 0014 avant d'avancer sur E5**. E1 a réussi : ADR-0013 et ADR-0014 sont confirmés, et l'extension sera en Swift ([ADR-0036](adr/0036-extension-de-partage-swift.md)).
 
@@ -546,9 +547,24 @@ RG-98 · RG-99 · ADR-0019 · ADR-0039 · ADR-0040
 
 ---
 
+## E8 — Veille (V2)
+
+Cadré avec Ghislain le 15 décembre 2026 : six changes, dans l'ordre. `news-today` donne la première version utilisable.
+
+| ID | Story | Change | Statut |
+| --- | --- | --- | --- |
+| E8-01 | Relever les sources de veille toutes les 2 heures, sans IA, et garder leurs articles 30 jours (RG-92, RG-110 à RG-113, [ADR-0041](adr/0041-articles-de-veille-a-part.md)) | `news-collect` | ✅ |
+| E8-02 | Composer l'édition du matin : tri par sujet suivi (quatre sujets de départ), regroupement et importance des articles par l'IA. Réunir d'abord « digest » et « édition » en un seul terme du glossaire. Décidé le 15 décembre 2026 : Haiku 5.5 en appel direct le matin, 1 $ par mois au plus, pris dans les 5 $ du budget mensuel (RG-81) | `news-edition` | À cadrer |
+| E8-03 | Lire l'édition du matin dans Aujourd'hui (première version utilisable). Idée de Ghislain du 3 décembre 2026 : l'actualité générale d'abord, l'actualité tech en dessous. Régler la trace légère des articles supprimés | `news-today` | À cadrer |
+| E8-04 | Garder un article de veille : il devient un élément ; régler le cas d'une source en lien seul | `news-keep` | À cadrer |
+| E8-05 | Choisir ses sujets et ses sources dans l'appli : modifier un sujet, ajouter ou couper une source ; voir celles qui sont en panne | `news-sources` | À cadrer |
+| E8-06 | Suivre une actualité dans le temps | `news-follow` | À cadrer |
+
+---
+
 ## Après la V1
 
-Sans détail pour l'instant ; chaque ligne deviendra un epic le moment venu.
+Sans détail pour l'instant ; chaque ligne deviendra un epic le moment venu. La veille (V2) a le sien : [E8](#e8--veille-v2).
 
 | Version | Epic |
 | --- | --- |
@@ -558,11 +574,7 @@ Sans détail pour l'instant ; chaque ligne deviendra un epic le moment venu.
 | V1.5 | Transcription des vidéos YouTube (ADR-0037), avec l'outil des reels |
 | V1.5 | Découpage des contenus très longs |
 | V1.5 ou plus tard | Mémo vocal transcrit |
-| V2 | Sujets suivis et sources de veille |
-| V2 | Digest du matin, notification locale |
-| V2 | L'essentiel du jour (actualité générale). Idée de Ghislain notée le 3 décembre 2026, à cadrer, aucune règle : dans Aujourd'hui, rassembler ce qu'il y a à lire chaque jour, l'actualité générale (hors tech) d'abord, l'actualité tech en dessous ; l'organisation reste à penser |
-| V2 | Regroupement des articles, importance, diversité |
-| V2 | Rétention des articles non gardés |
+| V2 | Notification locale du matin (l'édition du matin est dans E8) |
 | V2 | Surlignage |
 | V3 | Avis de pertinence |
 | V3 | Questions de révision |

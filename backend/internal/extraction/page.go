@@ -56,10 +56,12 @@ type response struct {
 	Status      int
 	ContentType string
 	Format      string // formatHTML, formatPDF or formatOther; "" before the headers
-	Body        []byte // nil when TooLarge or a PDF, the first bytes only of formatOther
+	Body        []byte // nil when TooLarge or a PDF, the first bytes only of formatOther or a long feed
 	PDF         *tempFile
 	TooLarge    bool
 	URL         *url.URL // the final URL, after redirects
+	// ETag and LastModified are the validators the site gave, "" when absent.
+	ETag, LastModified string
 }
 
 // Formats of an answer, as the fetcher recognises it before reading its body.

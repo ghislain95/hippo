@@ -6,7 +6,7 @@ Spécification technique de la V1. Elle décrit **comment** Hippo est construit 
 
 ## Contexte et objectifs
 
-Hippo (nom de code provisoire) est le deuxième cerveau de Ghislain : il y envoie tout ce qu'il veut retenir, une IA le range pendant la nuit, et il le retrouve en quelques secondes. La V1 couvre la capture et le classement ; la veille quotidienne (V2) réutilisera le même pipeline.
+Hippo (nom de code provisoire) est le deuxième cerveau de Ghislain : il y envoie tout ce qu'il veut retenir, une IA le range pendant la nuit, et il le retrouve en quelques secondes. La V1 couvre la capture et le classement ; la veille quotidienne (V2) relève ses articles à part ([ADR-0041](adr/0041-articles-de-veille-a-part.md)), et un article gardé suivra le même pipeline.
 
 Domaines de départ, sans liste figée : dev, IA appliquée au dev, infra et DevOps, actualité tech, astuces du quotidien et de la maison, cuisine, plantes, jeux vidéo, voyages et sorties. D'autres domaines apparaîtront au fil des captures. Le profil complet de Ghislain transmis à l'IA est dans le [prompt](prompt/system-prompt.md).
 
@@ -55,7 +55,7 @@ Un seul binaire Go sur le NAS porte l'API, le stockage SQLite, l'extraction et l
 ```
 iPhone ──HTTPS (Tailscale)──► service Go ──► SQLite (+ images sur disque)
  ├─ appli Expo                    │
- └─ extension de partage          ├──► sites web (extraction)
+ └─ extension de partage          ├──► sites web (extraction, relevé de la veille)
                                   └──► API Anthropic (Haiku 5.5, batch)
 ```
 
@@ -78,7 +78,7 @@ iPhone ──HTTPS (Tailscale)──► service Go ──► SQLite (+ images su
 
 La fiche est stockée telle que l'IA l'a renvoyée, en JSON validé : c'est la source de vérité de l'affichage. Le Markdown n'est jamais stocké, il est produit à l'export ([ADR-0007](adr/0007-fiche-json-source-de-verite.md)). Chaque table métier porte un `user_id` ; toutes les tables synchronisées vers l'appli (éléments, catégories, types de contenu, tags) portent `updated_at` et une **séquence de modification** `change_seq`, entier croissant commun à toute la base (un seul écrivain), incrémenté à chaque écriture, qui ordonne la synchronisation ; les suppressions laissent une trace `deleted_at` pendant 30 jours, sans aucun contenu ([ADR-0018](adr/0018-lecture-hors-ligne.md), [ADR-0035](adr/0035-contrat-identifiants-et-synchronisation.md)).
 
-Identifiants ([ADR-0035](adr/0035-contrat-identifiants-et-synchronisation.md)) : ULID (`TEXT`) pour les éléments, les images et les batchs ; entiers pour les catégories et les tags ; les types de contenu sont désignés par leur clé dans l'API. Les dates sont en ISO 8601 UTC.
+Identifiants ([ADR-0035](adr/0035-contrat-identifiants-et-synchronisation.md)) : ULID (`TEXT`) pour les éléments, les images et les batchs ; entiers pour les catégories, les tags, et les sources et articles de veille ; les types de contenu sont désignés par leur clé dans l'API. Les dates sont en ISO 8601 UTC.
 
 **users** — `id`, `name`, `api_token_hash`, `created_at`, `categories_seeded_at`. Une ligne en V1, créée au premier démarrage. `categories_seeded_at` (E3-01, migration `00006_analysis.sql`) marque la création unique des catégories de départ : nul pour un utilisateur qui ne les a pas encore reçues.
 
@@ -294,6 +294,38 @@ Index `batches_user_created` sur `(user_id, created_at)`, pour le coût du mois.
 | created_at | TEXT | Envoi de l'appel ; l'appel compte dans le mois de Paris de son envoi (RG-81) |
 
 Tous les champs sont `NOT NULL`. Index `analysis_calls_user_created` sur `(user_id, created_at)`, pour la dépense du mois. Table `STRICT`. Un appel sans réponse n'écrit aucune ligne ([coût de l'analyse immédiate](#analyse-immédiate)).
+
+**feeds** — les **sources de veille** d'un utilisateur (RG-110), créée par E8-01 (change `news-collect`, migration `00015_news.sql`). Non synchronisée : ni `change_seq`, ni marque de suppression.
+
+| Champ | Type | Rôle |
+| --- | --- | --- |
+| id, user_id | INTEGER, TEXT | Clé et propriétaire |
+| key | TEXT | La source dans la liste de départ ; unique par utilisateur, jamais renommée ni réutilisée |
+| name | TEXT | Nom affiché |
+| section | TEXT | `general` (Actualités) ou `tech` (Veille tech) |
+| url | TEXT | Adresse du flux |
+| link_only | INTEGER (0/1) | 1 = source en lien seul (RG-112) |
+| active | INTEGER (0/1) | 0 = jamais lue ; 1 par défaut |
+| etag, last_modified | TEXT, nullable | Validateurs donnés par le site, pour la requête suivante |
+| last_attempt_at | TEXT, nullable | Dernière lecture, réussie ou non ; nulle = à lire tout de suite |
+| last_success_at | TEXT, nullable | Dernière lecture réussie |
+| failing_since, failure_reason | TEXT, nullable | Début de l'échec en cours, et classe du dernier échec ; nuls ou renseignés ensemble (`CHECK`) |
+
+**feed_entries** — les **articles de veille** (RG-113, [ADR-0041](adr/0041-articles-de-veille-a-part.md)), créée par la même migration. Non synchronisée ; une suppression ne laisse aucune marque.
+
+| Champ | Type | Rôle |
+| --- | --- | --- |
+| id, user_id | INTEGER, TEXT | Clé et propriétaire |
+| feed_id | INTEGER | Source qui a annoncé l'article |
+| link_only | INTEGER (0/1) | Copie de celui de la source |
+| url, normalized_url | TEXT | Lien annoncé, et sa forme normalisée (RG-05), unique par source |
+| title | TEXT | Texte brut, 300 caractères au plus |
+| summary | TEXT, nullable | Texte brut, 1 000 caractères au plus ; toujours nul en lien seul |
+| published_at | TEXT | Date de publication annoncée, jamais après le relevé |
+| collected_at | TEXT | Premier relevé de l'article |
+
+- Clé étrangère `(feed_id, user_id, link_only)` vers `feeds (id, user_id, link_only)`, en `ON UPDATE CASCADE` : un article appartient à l'utilisateur de sa source (RG-90) et porte le même `link_only` qu'elle. Avec un `CHECK`, la base refuse elle-même le résumé d'une source en lien seul.
+- Tables `STRICT`. Pas d'index pour la suppression : un parcours par jour d'environ 30 000 lignes.
 
 **Autres tables**
 
@@ -689,6 +721,69 @@ Mise en œuvre de RG-14, RG-35, RG-36 et RG-90 par E3-07 (change `analyze-and-re
 - **Refus**, rien n'est écrit : inconnu, supprimé ou d'un autre utilisateur, `404` ; privé, `409 private-item` (RG-14) ; `queued`, `extracted` ou `submitted`, `409 not-retryable`.
 - Un élément relancé pendant la passe de nuit n'est pas dans sa sélection : il attend la nuit suivante. Relancé pendant son analyse immédiate, il reçoit le résultat de l'appel.
 - Une ligne de log par appel (`retry item`) : `user_id`, `item_id`, `outcome` (`queued`, `private_item`, `not_retryable`, `not_found`, `failed`), `duration_ms`.
+
+## Relevé des sources de veille
+
+Mise en œuvre de RG-110 à RG-113 par E8-01 (change `news-collect`). Le service lit les flux dans la journée, sans IA, et garde ce qu'ils annoncent. Le package `internal/news` décide quoi lire et enregistre ; `internal/extraction` télécharge et lit les flux ([conventions](dev/conventions-backend.md#http-sortant)). Aucune route de l'API ne rend les sources ni les articles : le résultat se voit dans les logs.
+
+**Interrupteur** — `NEWS_ENABLED`, `false` par défaut : sans lui, aucune source n'est créée et aucun site n'est demandé. Toute autre valeur que `true` ou `false` arrête le démarrage.
+
+**Liste de départ** — 37 sources vérifiées à la main le 15 décembre 2026 : 16 d'actualité générale, 21 de veille tech, dont 6 en lien seul. Elle est dans le code (`news.StartingSources`). À chaque démarrage, `store.SyncFeeds` l'applique à chaque utilisateur :
+
+| Cas | Effet |
+| --- | --- |
+| Source inconnue | Ajoutée, active |
+| Source connue | Nom, section, adresse et lien seul prennent les valeurs de la liste ; `active` ne change pas |
+| Adresse ou lien seul modifiés | Validateurs, dernière lecture et échec effacés : la source est relue tout de suite, en entier |
+| Source passée en lien seul | Ses résumés sont effacés |
+| Source retirée de la liste | Inactive ; ses articles restent. Remise dans la liste, elle reste inactive |
+
+**Quand une source est lue** — il y a 12 heures de relevé par jour, les heures impaires de Paris, changements d'heure compris. Une source active est à lire dans l'un de ces cas :
+
+- elle n'a jamais été lue, ou sa dernière lecture est dans le futur (horloge fausse) : elle est alors relue en entier, sans validateur ;
+- sa dernière lecture précède la dernière heure de relevé, et elle n'est pas en échec, ou l'était depuis 24 heures au plus à cette heure-là ;
+- elle est en échec depuis plus de 24 heures, et sa dernière lecture précède de plus de 22 h 30 la dernière heure de relevé. À 24 heures pile, la demande glisserait de 2 heures chaque jour.
+
+Un relevé lit les sources une par une. La boucle se réveille à chaque heure de relevé, et toutes les 15 minutes au plus : une heure manquée (service arrêté, NAS en veille) est rattrapée une fois, et un redémarrage ne relit rien.
+
+**Échecs**
+
+| Classe | Cause |
+| --- | --- |
+| `status` | Le site répond par un statut d'erreur |
+| `timeout` | Réponse incomplète après 15 s |
+| `not_feed` | La réponse n'est pas un flux, ou ses éléments sont imbriqués sur plus de 100 niveaux |
+| `blocked` | Adresse locale ou privée, redirections comprises (RG-27) |
+| `unreachable`, `network` | Aucune réponse du site, connexion coupée avant la fin de la réponse (aucun article gardé), ou panne du réseau |
+
+- Une lecture réussie efface l'échec.
+- **Panne du NAS** : si aucun site n'a répondu de tout le relevé, aucun échec n'est enregistré et les sources restent à lire, dans les 15 minutes. Si un seul a répondu, les silences des autres sont des échecs.
+- **Arrêt du service** pendant une lecture, ou écriture refusée par la base : rien n'est enregistré, la source reste à lire.
+
+**Ce qui est gardé**
+
+- Formats lus : RSS 2.0, RSS 1.0 et Atom, dans le jeu de caractères déclaré, 2 Mio décompressés au plus. Un flux cassé ou trop long (plus de 2 Mio, de 5 000 entrées, ou de 256 Kio pour une balise) garde les articles lus en entier avant la coupure : la lecture est réussie, mais **partielle**. Une entrée dont la balise fermante manque est écartée, les suivantes sont lues, et la lecture est partielle aussi.
+- D'un article : titre, lien, dates, et le résumé, à défaut le début du contenu. Le tout en texte brut, coupé entre deux mots.
+- Sont écartées les entrées sans titre, sans lien web ou sans date lisible, et celles publiées plus de 7 jours avant. Une date future devient l'heure du relevé.
+- Un même lien normalisé fait un seul article par source. Relu, l'article prend le nouveau titre et le nouveau résumé ; ses dates ne changent jamais. Deux sources qui annoncent la même page ont chacune leur article.
+- **Requêtes conditionnelles** : après une lecture complète, la requête suivante porte les validateurs du site ; une réponse `304` est une lecture réussie. Après une lecture partielle, elle n'en porte aucun ; ni après une horloge fausse, pour que les articles refusés ou supprimés à tort reviennent.
+
+**Suppression** — `store.PurgeFeedEntries` supprime les articles relevés depuis plus de 30 jours, au démarrage et avant la sauvegarde de nuit, que le relevé soit en marche ou non. Les 7 jours ci-dessus empêchent un article supprimé de revenir. La même transaction efface les validateurs des sources qui n'ont pas été demandées depuis plus de 7 jours : c'est le signe d'un long arrêt ou d'une horloge en avance, qui supprime des articles encore annoncés.
+
+**Logs** — une source y est nommée par sa clé, jamais par son adresse ; ni titre, ni résumé, ni hôte.
+
+| Ligne | Niveau | Champs |
+| --- | --- | --- |
+| `news sources synchronised` | info | `added`, `changed`, `deactivated` ; au démarrage |
+| `news round` | info ; warn pour `network` | `outcome` (`ok`, `network`), `read`, `unchanged`, `partial`, `failed`, `added`, `updated`, `ignored`, `duration` ; une par relevé et par utilisateur |
+| `news source failing` | warn | `feed`, `reason`, `status` ; au changement d'état seulement |
+| `news source recovered` | info | `feed`, `reason` (la classe quittée) ; au changement d'état seulement |
+| `news source read in part` | warn | `feed` |
+| `news reading not saved` | error | `feed`, `error` ; la source reste à lire |
+| `news round failed` | error | `error` ; nouvel essai au relevé suivant |
+| `purge news articles` | info, error en cas d'échec | `count` ; `error` |
+
+`ignored` compte les entrées sans titre, lien ou date, pas celles de plus de 7 jours. Un relevé sans aucune source à lire, ou interrompu par l'arrêt du service, n'écrit pas sa ligne.
 
 ## API REST
 
@@ -1264,6 +1359,7 @@ Deux conteneurs : le service Go et un sidecar Tailscale qui le publie en HTTPS s
 - Sauvegardes sur le NAS seulement, sans copie externe ([RG-98](metier.md#données-et-multi-utilisateur), [ADR-0039](adr/0039-sauvegardes-sur-le-nas.md), qui remplace la copie externe de l'[ADR-0020](adr/0020-sauvegardes.md)) : chaque nuit à `BACKUP_SCHEDULE` (3 h, heure de Paris) par le service, et à la demande, avant chaque mise à jour, par `docker compose exec hippo /hippo backup`. Copie de la base par `VACUUM INTO` sur une connexion en lecture seule, puis des images, liées en dur à la sauvegarde précédente quand elles n'ont pas changé ; dans le dossier partagé `Sauvegardes/hippo` (`BACKUP_HOST_DIR`, monté sur `/backups`, obligatoire). Conservation : 14 jours, les 3 sauvegardes les plus récentes toujours gardées. Restauration manuelle, par le [runbook NAS](runbook-nas.md#8-revenir-en-arrière). Change `nightly-backup` (E6-03).
 - Logs JSON sur la sortie standard, sans secret ni contenu d'élément ; rotation par Docker (`json-file`, taille bornée), pour que les logs ne remplissent pas le volume du NAS.
 - Limite mémoire à 384 Mo ([ADR-0038](adr/0038-limite-memoire-384-mo.md), qui amende ADR-0019) : le service, l'enfant d'extraction (48 Mio) et l'enfant de copie d'image (256 Mio) ; pendant `hippo backup`, la commande aussi (limite souple de 32 Mio sur son tas Go).
+- [Relevé des sources de veille](#relevé-des-sources-de-veille) : `NEWS_ENABLED` est écrite en dur dans chaque compose, `true` en production, `false` en local, et seulement en commentaire dans `.env.example`. Une variable exigée dans le `.env` du NAS arrêterait sa mise à jour de nuit (RG-99). En contrepartie, couper le relevé demande une PR.
 - `TZ` ne règle que l'horodatage des logs : les horaires du batch et de la sauvegarde, les noms des sauvegardes et toutes les dates du domaine sont à l'heure de Paris.
 
 ## Coûts et garde-fous
@@ -1313,12 +1409,14 @@ Le détail des étapes est dans la [backlog](backlog.md).
 
 ## V2 : décisions déjà prises
 
-- **Sujets** déclarés en langage naturel ; l'appli propose des sources de départ (RSS, blogs officiels, releases GitHub, Hacker News filtré) à valider ; ajout manuel possible.
-- **Digest du matin** : un élément à la une puis les autres par pertinence, temps de lecture affiché, notification locale. Les 30 minutes sont un repère, jamais un quota : un article n'entre que s'il dépasse un seuil de pertinence.
+- **Articles de veille** : à part des éléments ; seul un article gardé suit le pipeline des captures, avec la source `rss` ([ADR-0041](adr/0041-articles-de-veille-a-part.md)).
+- **Sources de départ** : toutes actives dès le départ ([relevé](#relevé-des-sources-de-veille)), sans les releases GitHub, que le `robots.txt` de github.com refuse ; ajout manuel possible.
+- **Sujets** déclarés en langage naturel.
+- **Digest du matin** : un article à la une puis les autres par pertinence, temps de lecture affiché, notification locale. Les 30 minutes sont un repère, jamais un quota : un article n'entre que s'il dépasse un seuil de pertinence.
 - **L'essentiel du jour** : 5 à 10 points factuels, sources de lignes éditoriales variées, chaque point lié à ses sources.
 - **Importance** : Info, Notable, Important, Majeur, pour les actualités uniquement ; « Majeur » rare et sans dramatisation ; combinée à la pertinence. Pas d'alerte en temps réel.
 - **Regroupement** : dix articles sur la même annonce donnent une seule fiche avec toutes les sources ; un même sujet ne prend pas plus de deux places.
-- **Rétention** : contenu des articles non gardés supprimé après 30 jours ; trace légère conservée (lien, sujet, ouvert ou ignoré).
+- **Rétention** : articles non gardés supprimés après 30 jours (RG-113) ; trace légère conservée (lien, sujet, ouvert ou ignoré), à régler avec le change `news-today`.
 - **Plus tard** : suggestions de sujets une fois par semaine (3 au maximum, avec leur raison), rubrique « Ça monte », radar techno personnel.
 
 ## Points ouverts
@@ -1326,6 +1424,5 @@ Le détail des étapes est dans la [backlog](backlog.md).
 - **Nom définitif** : Hippo est provisoire ; autres pistes Engram, Mnemo, Cortex, Synapse.
 - **Questions posées à la base** : en local sur le NAS si des modèles plus légers et performants sortent, sinon via Haiku.
 - **Profondeur des catégories** : 2 niveaux aujourd'hui, peut-être 3 ou 4 si le classement le demande ou devient plus cohérent ainsi.
-- **Médias pour l'actualité générale** : liste à définir, lignes éditoriales variées.
 - **Reels Instagram** : surveiller les outils qui simplifieraient l'extraction d'ici la V1.5.
 - **Compte Apple Developer payant** : seulement si d'autres projets iOS le justifient.

@@ -21,6 +21,8 @@ services:
         VERSION: ${VERSION:-dev}
     image: hippo:local
     environment:
+      # The watch sources are read by the NAS only (docker-compose.yml).
+      - NEWS_ENABLED=false
       - API_TOKEN=${API_TOKEN:?set API_TOKEN in infra/.env or in the shell}
       - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
       - ANALYSIS_MODEL=${ANALYSIS_MODEL:-claude-haiku-5-5}
