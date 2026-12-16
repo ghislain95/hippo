@@ -34,6 +34,7 @@ import {
   renderApp,
   scrollFiche,
   settle,
+  topTitle,
   typeSearch,
   within,
 } from '@/testing/renderApp';
@@ -308,6 +309,33 @@ describe('The fiche shows the capture note and the text of a note whole', () => 
     expect(fiche().getByText(note).props.selectable).toBe(true);
     expect(fiche().queryByText('Note de capture')).toBeNull();
     expect(original()).toBeNull();
+  });
+});
+
+describe('The title moves to the bar once the header is scrolled past', () => {
+  /** The bars of an iPhone 18 Pro, and a header ending 300 points down the content. */
+  const layout = { height: 874, headerHeight: 116, tabBarHeight: 83, titleBottom: 300 };
+  const openLongFiche = async () => {
+    await openFiche([anAnalysedItem(genericExample(), { title: 'Conférence Go' })]);
+    await layOutFiche({ templateBottom: 3_000, ...layout });
+  };
+
+  test('The title comes to the bar when the header goes under it', async () => {
+    await openLongFiche();
+
+    await scrollFiche(300 - 116, { height: layout.height });
+    expect(topTitle('library')).toBe('');
+    await scrollFiche(301 - 116, { height: layout.height });
+    expect(topTitle('library')).toBe('Conférence Go');
+  });
+
+  test('The title leaves the bar when the header comes back', async () => {
+    await openLongFiche();
+    await scrollFiche(1_000, { height: layout.height });
+    expect(topTitle('library')).toBe('Conférence Go');
+
+    await scrollFiche(-116, { height: layout.height });
+    expect(topTitle('library')).toBe('');
   });
 });
 
