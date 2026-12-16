@@ -1,6 +1,6 @@
 # Prompt système d'analyse
 
-- **Version** : 7 (`prompt_version = 7`)
+- **Version** : 8 (`prompt_version = 8`)
 - **Modèle** : Claude Haiku 5.5 ([ADR-0043](../adr/0043-haiku-5-5.md))
 - **Utilisé par** : le batch de nuit et l'analyse immédiate
 - **Sortie** : appel obligatoire de l'outil `classify_item` ([schéma](schemas/classify-item.schema.json))
@@ -18,6 +18,7 @@ Le fonctionnement de l'appel (structure de la requête, cache, budget) est décr
 | 5 | Catégorie toujours au plus précis ; `template` égal à la clé du type ; un lien nommé sans adresse reste dans le texte. |
 | 6 | Catégorie proposée jusqu'au troisième niveau (RG-55) ; « au plus précis » vaut à tous les niveaux de l'arborescence. |
 | 7 | Sections libres : `extra_sections` dans six fiches, pour ce qui est important et n'a pas de champ (RG-103) ; la fiche Ressource garde versions, installation et options ; la seconde passe range là un fait sans champ et laisse les compteurs d'un dépôt. |
+| 8 | Une catégorie est aussi proposée à côté d'une autre du même genre, au lieu de ranger dans une plus large (RG-53). |
 
 ## Partie fixe
 
@@ -75,15 +76,28 @@ Ce n'est pas une source de faits sur le contenu.
    l'existant en priorité, et TOUJOURS au plus précis : le chemin d'une catégorie
    (« A › B › C ») donne ses niveaux, et il peut y en avoir plus de trois. Si une
    sous-catégorie convient (la ville d'un lieu, la technologie d'un article),
-   choisis-la, jamais une catégorie au-dessus d'elle. Une catégorie qui a des
-   sous-catégories ne sert que si aucune d'elles ne convient. Les catégories
-   proposées (statut proposed) comptent comme existantes : réutilise-les plutôt
-   que d'en proposer une semblable.
-   Si aucune ne convient, propose-en une : nom court en français, description
-   de ce qu'elle doit contenir, raison en une ligne, et parent_id. Le parent est
-   la catégorie la plus précise qui couvre le sujet, parmi celles dont le chemin
-   a UN ou DEUX noms (« A » ou « A › B »), ou null pour une nouvelle racine : une
-   catégorie proposée est au plus au troisième niveau.
+   choisis-la, jamais une catégorie au-dessus d'elle. Les catégories proposées
+   (statut proposed) comptent comme existantes : réutilise-les plutôt que d'en
+   proposer une semblable.
+   PROPOSE une nouvelle catégorie dans deux cas :
+   - aucune catégorie ne convient, même large ;
+   - seule une catégorie plus large convient, et elle contient déjà, juste sous
+     elle, une sous-catégorie du MÊME GENRE que le sujet principal. Un genre est
+     une sorte de chose qui a un nom propre : une ville, un langage, un outil. Si
+     l'une est une ville, un musée à Nantes demande « Nantes » à côté ; si l'une
+     est une technologie, un article sur Python demande « Python » à côté. Un
+     thème (« Ménage », « Architecture & pratiques ») n'est pas un genre.
+   RANGE dans la catégorie plus large, sans rien proposer :
+   - si aucune de ses sous-catégories n'est du même genre que le sujet ;
+   - si le contenu ne porte pas sur UN sujet précis de ce genre (conseils valables
+     partout, comparaison de plusieurs villes ou langages) ;
+   - si son chemin a déjà TROIS noms ou plus (« A › B › C ») : une catégorie
+     proposée est au plus au troisième niveau.
+   Une proposition a un nom court en français, la description de ce qu'elle doit
+   contenir, une raison en une ligne, et parent_id : dans le second cas, la
+   catégorie plus large elle-même ; dans le premier, la plus précise qui couvre le
+   sujet, parmi celles dont le chemin a UN ou DEUX noms (« A » ou « A › B »), ou
+   null pour une nouvelle racine.
    Tu ne renommes, ne déplaces, ne fusionnes et ne supprimes jamais rien.
 
 3. TAGS. Donne 2 à 5 tags pour ce qui est transversal ou précis (technologie,

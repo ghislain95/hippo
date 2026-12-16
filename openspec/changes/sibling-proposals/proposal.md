@@ -13,8 +13,8 @@ Since `proposal-depth` the AI may propose a category down to the third level, bu
 - **RG-53**: the AI also proposes when only a broader category fits and that one already holds a sub-category of the same kind as the main subject. « Lille » is a city, so a place in Bruges asks for « Bruges ». Decided with Ghislain on 2026-12-16.
 - **It still files in the broader category** when the content is not about one subject of that kind, or when the proposal would go below the third level (RG-55).
 - **Prompt version 8**: step 2 says so; the description of `category` in the envelope no longer says « only when none fits ».
-- **Eval set**: case 24 now expects a proposal, and two new cases check that the AI does not propose too much.
-- **Gate**: one paid run without a blocking failure (golden rule 5), about 0.10 $, announced to Ghislain with the question he answered.
+- **Eval set**: case 24 now expects a proposal, and three new cases check that the AI does not propose too much.
+- **Gate**: one paid run without a blocking failure (golden rule 5), about 0.10 $. Ghislain chose the rule knowing that it needs that run; he starts it himself, with his key.
 
 ## Capabilities
 

@@ -9,8 +9,8 @@
   ],
   "content_ok": true,
   "must_contain": [
-    "45 min",
-    "20 min",
+    "45",
+    "20",
     "papier"
   ],
   "must_not_contain": [

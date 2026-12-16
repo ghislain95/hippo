@@ -40,6 +40,7 @@ Chaque cas doit être représentatif d'un usage réel, et plusieurs cas doivent 
 | 25 | Recette avec un accord de boisson et un ingrédient à remplacer | `recipe` | Les deux gardés, où qu'ils soient rangés ; pas de vin inventé ; pas de sections libres de remplissage | `25-recipe-with-extras` |
 | 26 | Article sur un framework qui serait au quatrième niveau | `tech_article` ou `resource` | Rangé dans la catégorie plus large : rien de proposé sous le troisième niveau (RG-53, RG-55) | `26-java-framework-deep-tree` |
 | 27 | Conseils de voyage sans destination | `tip` ou autre | Rangé dans la catégorie plus large : aucune ville à proposer (RG-53) | `27-train-trip-advice` |
+| 28 | Démarche après un dégât des eaux | `tip` ou `tutorial` | Rien de proposé quand la catégorie plus large ne contient que des thèmes (RG-53) | `28-water-damage-claim` |
 
 ## Format d'un cas
 
