@@ -2,7 +2,7 @@
 
 Backlog story: none of its own; decided with Ghislain on 2026-12-15 while framing the Instagram reels (V1.5). It uses E3-09 (`prompt-eval`).
 
-Rules: RG-12, RG-14, RG-30, RG-33, RG-35 (amended), RG-36, RG-37, **RG-39 (new)**, RG-61, RG-62, RG-64, RG-80, RG-81 · ADRs: ADR-0005, ADR-0006 and ADR-0021 (amended by a new **ADR-0042**), ADR-0040.
+Rules: RG-12, RG-14, RG-30, RG-33, RG-35 (amended), RG-36, RG-37, **RG-39 (new)**, RG-61, RG-62, RG-64, RG-80, RG-81 · ADRs: ADR-0005, ADR-0006 and ADR-0021 (amended by a new **ADR-0043**), ADR-0040.
 
 ## Why
 
@@ -15,7 +15,10 @@ The reels and the morning news do not fit the 5 $ budget with Claude Haiku 4.5: 
 - **The fiche is checked against its source, without AI (RG-39)**: after each analysis of a link or a note, Hippo looks for the figures, versions, options and commands of the source that are missing from the fiche. Tried on the 12 fiches of the first run, it finds the three lost figures of the PostgreSQL article; about half of the texts also get a false alarm (design D6).
 - **One second pass at most (RG-39)**: when something is missing, the AI gets the fiche and the missing passages once, by a direct call, and completes the fiche or leaves out what is of no interest. The second fiche replaces the first only when it is valid and loses nothing the first one had.
 - **An unknown empty member no longer rejects an answer (RG-35)**: it is removed before the validation. Any other mismatch still rejects the whole answer.
-- **Prompt version 4**: copy every measure, choose the tutorial type for a procedure, and how to answer a second pass.
+- **Prompt versions 4 and 5**: copy every measure, choose the tutorial type for a procedure, and how to answer a second pass.
+- **Second paid run (2026-12-16, 0.04 $, 36 plays)**: no useful figure lost any more, but two answers rejected for their form and one invented link. Ghislain agreed the same day to the two next points and to a last run.
+- **A rejected answer is asked again at once, once (RG-35)**, instead of waiting for the next night.
+- **A link that is nowhere in the source is removed, without AI (RG-37)**.
 - **The eval set plays each case several times** (`RUNS`), since one run hides the variance of a model.
 
 - **Decision taken with Ghislain (2026-12-15)**: Haiku 5.5 for every analysis, nightly and immediate.
@@ -46,5 +49,5 @@ The reels and the morning news do not fit the 5 $ budget with Claude Haiku 4.5: 
 
 - **AI cost**: expected 0.30 to 0.70 $ a month at 20 items a day, instead of 2 to 4 $; with a second pass on every item, at the standard price, at most about 1.50 $. The gate run: at most `MAX_USD`.
 - **Private items**: never sent (RG-12). The second pass is a new path to the AI: the privacy is checked again just before it, with its own test.
-- **Persisted data, fiche schemas**: none. **API contract**: the description of `analyzeItem` only. **Prompt**: version 4, gated by the eval set.
+- **Persisted data, fiche schemas**: none. **API contract**: the description of `analyzeItem` only. **Prompt**: version 5, gated by the eval set.
 - **User QA: no** for the merge; Ghislain follows a short procedure of the runbook afterwards to switch the NAS.

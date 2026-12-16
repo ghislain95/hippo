@@ -390,7 +390,7 @@ A valid response written to an item, by a batch or the first call of an immediat
 ## REMOVED Requirements
 
 ### Requirement: The token prices are configured
-**Reason**: replaced by « The analysis model and its prices are configured », with the prices of Claude Haiku 5.5 as defaults (ADR-0042).
+**Reason**: replaced by « The analysis model and its prices are configured », with the prices of Claude Haiku 5.5 as defaults (ADR-0043).
 **Migration**: an environment that sets the model sets both prices with it.
 
 ## ADDED Requirements
@@ -764,3 +764,103 @@ Each second pass SHALL write one log line with only the user id, item id, outcom
 - **GIVEN** a response valid but for a member `"DISTINCTIVE": null` in its fiche
 - **WHEN** the batch is applied
 - **THEN** a log line counts one removed member, and no log line contains `DISTINCTIVE`
+
+### Requirement: A rejected answer is asked again at once
+When the answer of an analysis is rejected (RG-35) and its item is not `failed` by it, the backend SHALL send the item's request once more by a direct call, and never a third time, after reading again that the item is public and waiting and that the month's spend is under the budget. Each rejected answer SHALL count its attempt. A cut answer, a request the service refuses and an answer with the stop reason `refusal` SHALL NOT be asked again at once (RG-12, RG-35, RG-36, RG-80, RG-81).
+
+#### Scenario: A rejected answer followed by a valid one
+- **GIVEN** an `extracted` public link, a first answer whose fiche does not match its schema and a second valid answer
+- **WHEN** the user analyses it now
+- **THEN** the answer is `200` with the item `analyzed`, `attempts` 0, the fiche of the second answer, and two immediate analyses are recorded with their costs
+
+#### Scenario: Two rejected answers count two attempts
+- **GIVEN** an `extracted` public link with `attempts` 0 and two answers that do not match the schema
+- **WHEN** the user analyses it now
+- **THEN** the AI service received exactly two calls, and the answer is `200` with the item `extracted`, `attempts` 2 and `last_error` `invalid_response`
+
+#### Scenario: An item failed by a rejected answer is not asked again
+- **GIVEN** an `extracted` public link with `attempts` 2 and an answer that does not match the schema
+- **WHEN** the user analyses it now
+- **THEN** the AI service received exactly one call, and the item is `failed`
+
+#### Scenario: An answer whose template is not its type is asked again
+- **GIVEN** a first answer choosing the type `tip` with a `tutorial` fiche, and a second valid answer
+- **WHEN** the user analyses the item now
+- **THEN** the item is `analyzed` with the fiche of the second answer
+
+#### Scenario: A refusal is not asked again
+- **GIVEN** an answer with the stop reason `refusal`
+- **WHEN** the user analyses the item now
+- **THEN** the AI service received exactly one call, and the item counts one attempt
+
+#### Scenario: A retried answer is checked against its source
+- **GIVEN** a first rejected answer, then a valid one that lacks a figure of the content, then a second fiche that adds it
+- **WHEN** the user analyses the item now
+- **THEN** the AI service received exactly three calls, and the item has the last fiche
+
+#### Scenario: An item made private is not asked again
+- **GIVEN** a rejected answer, and the item checked Privé before the next call
+- **WHEN** the user analyses it now
+- **THEN** the AI service received exactly one call
+
+#### Scenario: The budget reached stops the retry
+- **GIVEN** a rejected answer whose cost takes the month's spend to the budget
+- **WHEN** the user analyses the item now
+- **THEN** the AI service received exactly one call, and the item counts one attempt
+
+#### Scenario: A rejected answer of a batch is asked again the same night
+- **GIVEN** a batch that ended with one rejected answer and a direct call answering a valid one
+- **WHEN** the follow-up reads its results
+- **THEN** the item is `analyzed` with the fiche of the direct call, whose cost is recorded
+
+#### Scenario: A batch item made private is not asked again
+- **GIVEN** a batch that ended with one rejected answer, its item checked Privé meanwhile
+- **WHEN** the follow-up reads its results
+- **THEN** the AI service received no direct call
+
+#### Scenario: An item already sent again is left alone
+- **GIVEN** a batch applied by the nightly pass with one rejected answer, whose item leaves in the new batch of that night
+- **WHEN** the pass ends
+- **THEN** the AI service received no direct call for that item
+
+### Requirement: Links that are not in the source are removed
+Before a fiche is written for a link or a note, the backend SHALL remove each structured link whose address is neither in the source, nor in the capture note, nor the item's own address or the root of its site: the entry of a list of links, or the link member set to null. Two addresses that differ only by their scheme, `www.`, a trailing slash or trailing punctuation SHALL be the same. Addresses inside a text or a code block SHALL be kept (RG-37).
+
+#### Scenario: An invented link is removed
+- **GIVEN** a link whose content names a documentation without its address, and a valid answer whose fiche links it
+- **WHEN** the user analyses it now
+- **THEN** the stored fiche has no such link, and its other links are kept
+
+#### Scenario: A link written in the source is kept
+- **GIVEN** a link whose content holds `https://openjdk.org/jeps/491.` and an answer linking `https://openjdk.org/jeps/491`
+- **WHEN** the user analyses it now
+- **THEN** the stored fiche has the link
+
+#### Scenario: A bare address in the source is kept as a link
+- **GIVEN** a note whose text holds `github.com/exemple/outil` and a `resource` answer whose `url` is `https://github.com/exemple/outil`
+- **WHEN** the user analyses it now
+- **THEN** the stored fiche has this `url`
+
+#### Scenario: The item's own address is kept
+- **GIVEN** an answer linking the captured page, and another link to the root of its site
+- **WHEN** the user analyses it now
+- **THEN** both links are kept
+
+#### Scenario: An invented site is set to null
+- **GIVEN** a `place` answer whose `website` is nowhere in the source
+- **WHEN** the user analyses it now
+- **THEN** the stored fiche has `website` null
+
+#### Scenario: The links of an image are kept
+- **GIVEN** an image and an answer whose fiche holds a link
+- **WHEN** the user analyses it now
+- **THEN** the stored fiche has the link
+
+#### Scenario: An invented link of a second fiche is removed
+- **GIVEN** a second pass that adds a missing figure and, in the list of links, an address found nowhere
+- **WHEN** the second fiche is written
+- **THEN** it has the figure and not the link
+
+#### Scenario: Removed links are counted, not named
+- **WHEN** a fiche is written without one of its links
+- **THEN** the log line counts one removed link, and no log line holds its address

@@ -73,7 +73,7 @@ const (
 // DefaultAnalysisModel is the model of the analysis unless ANALYSIS_MODEL is set, and the one
 // the prompt eval set plays by default (cmd/evalprompt); its standard prices, in US dollars per
 // million tokens, were checked on 2026-12-15 at
-// https://platform.claude.com/docs/en/about-claude/pricing (ADR-0042). A prompt over 100,000
+// https://platform.claude.com/docs/en/about-claude/pricing (ADR-0043). A prompt over 100,000
 // tokens costs five times these prices, which is not counted (haiku-5-5 design D3).
 const (
 	DefaultAnalysisModel      = "claude-haiku-5-5"

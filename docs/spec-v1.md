@@ -64,7 +64,7 @@ iPhone ──HTTPS (Tailscale)──► service Go ──► SQLite (+ images su
 | Backend | Go, librairie standard `net/http`, `log/slog` | [0003](adr/0003-backend-go.md) |
 | Base de données | SQLite (WAL) + FTS5, driver `modernc.org/sqlite`, images sur disque | [0004](adr/0004-sqlite.md) |
 | Extraction | go-readability (fork Readeck, voir [Extraction d'un élément](#extraction-dun-élément)) et `golang.org/x/net/html` ; PDF par `github.com/ledongthuc/pdf` et une couche de mise en page maison ; métadonnées des vidéos YouTube lues dans leur page, sinon par oEmbed, sans transcription en V1 ([ADR-0037](adr/0037-youtube-sans-transcription.md)) | [0008](adr/0008-extraction-et-reanalyse.md) |
-| IA | Claude Haiku 5.5, API Message Batches, SDK `github.com/anthropics/anthropic-sdk-go/v2` (v2.15.0), derrière l'interface `analysis.Analyzer` | [0005](adr/0005-haiku-batch.md), [0042](adr/0042-haiku-5-5.md) |
+| IA | Claude Haiku 5.5, API Message Batches, SDK `github.com/anthropics/anthropic-sdk-go/v2` (v2.15.0), derrière l'interface `analysis.Analyzer` | [0005](adr/0005-haiku-batch.md), [0043](adr/0043-haiku-5-5.md) |
 | Copie des images pour l'IA | `golang.org/x/image` (WebP, mise à l'échelle) et `github.com/gen2brain/h265` (HEIC), dans un processus enfant (voir [Copie de l'image](#copie-de-limage)) | [0038](adr/0038-limite-memoire-384-mo.md) |
 | Sortie de l'IA | Outil `classify_item` forcé, validé par JSON Schema | [0006](adr/0006-sortie-structuree.md) |
 | Contrat d'API | OpenAPI 3.1, `oapi-codegen` côté Go, client TypeScript généré | [0017](adr/0017-contrat-openapi.md) |
@@ -361,7 +361,7 @@ Le format exact des requêtes, le prompt, les schémas des fiches et l'ordre de 
 
 **Budget de tokens**
 
-- Entrée : le contenu extrait seul, jamais le HTML, jusqu'à ~120 000 caractères ; pour une image, sa copie réduite à 1 568 px sur son grand côté (RG-38, [Copie de l'image](#copie-de-limage)). Haiku 5.5 la lit sans la réduire encore : elle compte au plus 3 136 tokens, un par carré de 28 px ([ADR-0042](adr/0042-haiku-5-5.md)).
+- Entrée : le contenu extrait seul, jamais le HTML, jusqu'à ~120 000 caractères ; pour une image, sa copie réduite à 1 568 px sur son grand côté (RG-38, [Copie de l'image](#copie-de-limage)). Haiku 5.5 la lit sans la réduire encore : elle compte au plus 3 136 tokens, un par carré de 28 px ([ADR-0043](adr/0043-haiku-5-5.md)).
 - Sortie : plafond de 6 000 tokens, 12 000 pour la seconde tentative d'une réponse coupée (RG-36) ; la longueur réelle suit la richesse du contenu.
 - Cache de prompt sur la partie fixe, le référentiel et l'outil.
 
@@ -1406,7 +1406,7 @@ Deux conteneurs : le service Go et un sidecar Tailscale qui le publie en HTTPS s
 
 ## Coûts et garde-fous
 
-À 20 éléments par jour, la V1 coûte environ 0,30 à 0,70 $ par mois selon la part de contenus techniques ([ADR-0042](adr/0042-haiku-5-5.md)). C'est un calcul ; avec Haiku 4.5, c'était 2 à 4 $.
+À 20 éléments par jour, la V1 coûte environ 0,30 à 0,70 $ par mois selon la part de contenus techniques ([ADR-0043](adr/0043-haiku-5-5.md)). C'est un calcul ; avec Haiku 4.5, c'était 2 à 4 $.
 
 Tarifs de Haiku 5.5 relevés le 15 décembre 2026 : 0,10 $ / 0,50 $ par million de tokens (entrée / sortie), moitié prix via l'API Batch. Ils sont en configuration, à vérifier sur la page de tarifs d'Anthropic quand le modèle change ([prix et formule du coût](#tokens-et-coût)).
 

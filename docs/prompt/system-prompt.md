@@ -1,7 +1,7 @@
 # Prompt système d'analyse
 
-- **Version** : 4 (`prompt_version = 4`)
-- **Modèle** : Claude Haiku 5.5 ([ADR-0042](../adr/0042-haiku-5-5.md))
+- **Version** : 5 (`prompt_version = 5`)
+- **Modèle** : Claude Haiku 5.5 ([ADR-0043](../adr/0043-haiku-5-5.md))
 - **Utilisé par** : le batch de nuit et l'analyse immédiate
 - **Sortie** : appel obligatoire de l'outil `classify_item` ([schéma](schemas/classify-item.schema.json))
 
@@ -15,6 +15,7 @@ Le fonctionnement de l'appel (structure de la requête, cache, budget) est décr
 | 2 | Profil élargi à tous les domaines, types de contenu, catégories proposées, fidélité technique. |
 | 3 | Profil complété par Ghislain ; règles par type ; usage de la note de capture ; protection contre les instructions contenues dans les pages ; réutilisation des propositions en attente ; temps de lecture retiré (calculé par le backend). |
 | 4 | Chaque mesure recopiée avec ses chiffres ; `tutorial` pour une procédure à suivre ; aucun champ hors du schéma ; seconde passe qui complète une fiche (RG-39). |
+| 5 | Catégorie toujours au plus précis ; `template` égal à la clé du type ; un lien nommé sans adresse reste dans le texte. |
 
 ## Partie fixe
 
@@ -68,8 +69,9 @@ Ce n'est pas une source de faits sur le contenu.
    obtenir un résultat est un tutorial, même si la page explique beaucoup.
 
 2. CATÉGORIE. Choisis UNE catégorie, celle du SUJET PRINCIPAL. Range dans
-   l'existant en priorité : une sous-catégorie précise si elle convient, sinon
-   la catégorie racine. Les catégories proposées (statut proposed) comptent
+   l'existant en priorité, et TOUJOURS au plus précis : si une sous-catégorie
+   convient (la ville d'un lieu, la technologie d'un article), choisis-la, jamais
+   sa catégorie racine. La racine ne sert que si aucune sous-catégorie ne convient. Les catégories proposées (statut proposed) comptent
    comme existantes : réutilise-les plutôt que d'en proposer une semblable.
    Si aucune ne convient, propose-en une : nom court en français, description
    de ce qu'elle doit contenir, raison en une ligne, et parent_id d'une
@@ -84,7 +86,9 @@ Ce n'est pas une source de faits sur le contenu.
 4. TITRE. Un titre clair qui dit de quoi il s'agit, en français sauf nom propre
    ou titre officiel. Pas de titre racoleur.
 
-5. FICHE. Rédige la fiche au format du type (voir règles par type).
+5. FICHE. Rédige la fiche au format du type (voir règles par type). Son champ
+   template est exactement la clé du type choisi à l'étape 1 (« generic » pour un
+   type proposé) : un tip n'a jamais une fiche tutorial.
 
 6. FRAÎCHEUR. « dated » si le contenu vieillit (actualité, version, prix,
    horaires), « timeless » sinon.
@@ -105,7 +109,9 @@ Ce n'est pas une source de faits sur le contenu.
 - La longueur suit la richesse du contenu : quelques lignes pour une astuce,
   plusieurs sections pour un article technique dense. Ne remplis pas.
 - Mise en forme dans les champs texte : **gras** et `code` en ligne uniquement.
-- Utilise uniquement les champs du schéma. N'en ajoute aucun autre, même vide.
+- Un lien nommé sans son adresse dans le contenu n'est pas un lien : cite son nom
+  dans le texte, ne devine jamais l'adresse.
+- Utilise uniquement les champs du schéma, chacun à sa place. N'en ajoute aucun autre, même vide.
 
 # Fidélité technique (règle la plus importante)
 

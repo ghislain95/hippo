@@ -451,7 +451,7 @@ La première mise à jour vers une version qui contient le change `nightly-backu
 
 ### Changer le modèle d'analyse
 
-Le `.env` fixe le modèle et ses deux prix : la mise à jour automatique ne les change jamais. Les trois valeurs changent **ensemble**, sinon le coût du mois est faux et le budget ne protège plus (RG-80, RG-81). À faire hors de 2 h à 4 h 30, sur une version de Hippo qui contient l'[ADR-0042](adr/0042-haiku-5-5.md).
+Le `.env` fixe le modèle et ses deux prix : la mise à jour automatique ne les change jamais. Les trois valeurs changent **ensemble**, sinon le coût du mois est faux et le budget ne protège plus (RG-80, RG-81). À faire hors de 2 h à 4 h 30, sur une version de Hippo qui contient l'[ADR-0043](adr/0043-haiku-5-5.md).
 
 1. **Serrer le frein à main** (section 11), avec le tag de la version en place.
 

@@ -2,7 +2,7 @@
 
 ## Context
 
-The model and its prices are configuration (ADR-0005). Facts on Haiku 5.5 were read on 2026-12-15 in the pricing page and the migration guide of Anthropic (links in ADR-0042).
+The model and its prices are configuration (ADR-0005). Facts on Haiku 5.5 were read on 2026-12-15 in the pricing page and the migration guide of Anthropic (links in ADR-0043).
 
 ## Decisions
 
@@ -70,11 +70,29 @@ Never two passes at once, so the lock of the pass is held; the news collection h
 - **Prompt version 4 alone**: free, and the runs will show what it brings, but nothing would catch the next lost figure.
 - **Adding the missing passages to the fiche without AI**: no race, no cost, but it would show raw English sentences and the noise of the check. It stays the fallback if the second pass disappoints.
 
+### D11 — A rejected answer is asked again at once, once
+Second paid run (2026-12-16, prompt version 4, 36 plays): no useful figure lost outside `resource`, two answers rejected for their form only (a filled member at a place the schema does not have, a template that is not the type), their content good, the other plays of the same cases valid. One rejection out of 18, seemingly at random.
+- **What**: when an answer is rejected (RG-35, steps of the validation that read the database included), the same request is sent once more by a direct call. Each rejected answer counts its attempt, as today: RG-35 does not change on this point, and an item `failed` by the first rejection is not asked again.
+- **Not for** a cut answer (RG-36 has its own retry), a request the service refuses, a `refusal` stop reason (it would be refused again), nor a second pass.
+- **Guards, just before the call**: those of a second pass (stop, item, private, budget: RG-12, RG-81), read again. The cost is recorded like any direct call.
+- **Immediate analysis**: within the same request, with the same 90-second reserve. The request is built again from the store, so nothing that became private leaves.
+- **Night**: with the second passes, after the send, under the same bounds and ends. An item already sent again by the batch of the night is `submitted`: it is left alone.
+- The accepted answer then gets its check and, at most, one second pass: three calls for one item at the very most.
+
+### D12 — Links that are not in the source are removed, without AI
+Second paid run: one fiche held the address of a documentation that the article names without its address. The address was plausible, and the eval set did not see it.
+- **What**: before a fiche is stored, first or second, each structured link whose address is neither in the source, nor in the capture note, nor the item's own address (or the root of its site) is removed: the entry of a `links` list, or the `url` or `website` member set to `null`, as the schema allows.
+- **Same address**: scheme, `www.`, a trailing slash and trailing punctuation aside. A bare `github.com/owner/repo` in the source holds `https://github.com/owner/repo`.
+- **Not touched**: an address inside a text or a code block. Cutting it would alter the text; the eval set reports it, and a second fiche that adds one is refused (D7).
+- **Images**: no source text to compare with: the links stay, as read by the AI on the image.
+- **Consequence**: the extracted content of a page does not keep the target of its links, so only addresses written in full, or the item's own, survive. A fiche without a link is better than a wrong one (RG-37).
+- The log line counts the removed links, never names them. The eval set blocks on an address found nowhere in the input, in a link or in a text, and shows the removed ones.
+
 ## user_id, private items, budget
 Every store call of the second pass carries the user, and a test proves that another user's item is never completed. RG-12: the item is read again just before the call, and a test proves that an item made private in between is not sent, immediate and nightly. RG-81: the month's spend is read again before each second pass. Logs hold counts and classes only, never a passage (ADR-0027).
 
 ## Prompt and schemas
-Prompt version 4; no schema changes. The eval set plays the 12 fictional cases three times on Haiku 5.5. The first report, of both models on prompt version 3, is committed as the reference.
+Prompt version 5: version 4 plus three short precisions from its run (the most precise category, the template equal to the type, a link named without its address). No schema changes. The eval set plays the 12 fictional cases three times on Haiku 5.5. The first report, of both models on prompt version 3, is committed as the reference.
 
 ## Migration, contract
 No migration. The contract keeps its routes and schemas; only the description of `analyzeItem` names the second call.

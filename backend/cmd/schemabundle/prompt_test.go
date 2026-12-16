@@ -58,7 +58,7 @@ func TestPromptCopy(t *testing.T) {
 			t.Errorf("fixed part does not span the whole fence: starts %.30q, ends %.30q",
 				copied.Fixed, copied.Fixed[max(0, len(copied.Fixed)-30):])
 		}
-		if copied.PromptVersion != 4 {
+		if copied.PromptVersion != 5 {
 			t.Errorf("prompt_version = %d, want 4", copied.PromptVersion)
 		}
 	})

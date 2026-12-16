@@ -6,14 +6,14 @@ Groups 2 to 8 add the check and the second pass (design D5 to D9) to the work of
 
 - [x] 1.1 Change the tests of the defaults, of the start-up line and of the caps; verify they fail
 - [x] 1.2 Change `internal/config`, `internal/analysis`, both compose files and the example environment file; verify the tests pass
-- [x] 1.3 Write ADR-0042, its index line and the status of ADR-0005 and ADR-0021; update `docs/spec-v1.md`, `docs/prompt/`, `docs/runbook-nas.md` and `README.md`; verify `make check-docs` passes
+- [x] 1.3 Write ADR-0043, its index line and the status of ADR-0005 and ADR-0021; update `docs/spec-v1.md`, `docs/prompt/`, `docs/runbook-nas.md` and `README.md`; verify `make check-docs` passes
 - [x] 1.4 `make check` green and `code-reviewer` pass on this group; findings fixed
 
 ## 2. Rules and words
 
 - [x] 2.1 Write in `docs/metier.md` the wording Ghislain agreed to: RG-39 (new) and the amendment of RG-35
 - [x] 2.2 Update `docs/glossary.md`: « contrôle de la fiche » (`factcheck`), « fait manquant », « passage manquant », « seconde passe » (`second pass`); amend « appel direct », no longer the only request of an immediate analysis, and « analyse occupée »
-- [x] 2.3 Complete ADR-0042, not merged yet: the second pass, its cost, the alternatives of design D10; verify `make check-docs` passes
+- [x] 2.3 Complete ADR-0043, not merged yet: the second pass, its cost, the alternatives of design D10; verify `make check-docs` passes
 
 ## 3. Format repair (D5)
 
@@ -55,11 +55,21 @@ Groups 2 to 8 add the check and the second pass (design D5 to D9) to the work of
 - [x] 8.2 Implement `RUNS` in `internal/promptev`, `cmd/evalprompt` and the `Makefile`; verify `make eval-prompt DRY_RUN=1 RUNS=3` estimates both calls and sends nothing
 - [x] 8.3 Update `docs/prompt/eval-set.md`, `docs/dev/testing.md` and `.claude/skills/eval-prompt/SKILL.md`; verify `make check-docs` passes
 
+## 8b. Retry and links (D11, D12)
+
+- [x] 8b.1 Write in `docs/metier.md` the amendments of RG-35 and RG-37 agreed on 2026-12-16, and complete the glossary and ADR-0043; verify `make check-docs` passes
+- [ ] 8b.2 Write the failing scenarios of « A rejected answer is asked again at once », immediate then nightly, with the RG-12 and RG-81 ones; implement; verify they pass with `-race`
+- [ ] 8b.3 Write the failing scenarios of « Links that are not in the source are removed »; implement; verify they pass
+- [ ] 8b.4 Eval set: the retry metered under the cap and shown in the report, the removed links shown, an address found nowhere in the input blocks; tests first; update `docs/prompt/eval-set.md`
+- [x] 8b.5 Prompt version 5 and `make generate`; verify `make check-schemas` passes
+- [ ] 8b.6 Update `docs/spec-v1.md` and `docs/prompt/README.md`; verify `make check-docs` passes
+
 ## 9. Gate
 
 - [x] 9.1 First paid run on both models, prompt version 3 (2026-12-15)
 - [x] 9.2 Commit its report as the reference
-- [ ] 9.3 Paid run with Ghislain's key, `RUNS=3`, on Haiku 5.5 with the whole mechanism: no blocking failure as `docs/prompt/eval-set.md` defines it; write in the design how many second passes ran, were kept and dropped, and the conclusion of D2 on durations; commit the report
+- [x] 9.3a Paid run of prompt version 4, `RUNS=3`, on Haiku 5.5 (2026-12-16): two rejected answers; report committed
+- [ ] 9.3 Paid run of prompt version 5 with Ghislain's key, `RUNS=3`, on Haiku 5.5 with the whole mechanism: no blocking failure as `docs/prompt/eval-set.md` defines it; write in the design how many second passes ran, were kept and dropped, and the conclusion of D2 on durations; commit the report
 
 ## 10. Integration checks
 

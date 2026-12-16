@@ -1,6 +1,6 @@
 # ADR-0005 — Analyse par Claude Haiku, en batch de nuit
 
-- **Statut** : Accepté — modèle et coût attendu amendés par [ADR-0042](0042-haiku-5-5.md)
+- **Statut** : Accepté — modèle et coût attendu amendés par [ADR-0043](0043-haiku-5-5.md)
 - **Date** : 2026-10-10
 
 ## Contexte

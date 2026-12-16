@@ -71,7 +71,7 @@ services:
       - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
       - ANALYSIS_MODEL=${ANALYSIS_MODEL:-claude-haiku-5-5}
       # No default here: the backend has those of its default model, and refuses another model
-      # without its prices (ADR-0042).
+      # without its prices (ADR-0043).
       - ANALYSIS_INPUT_PRICE_USD_PER_MTOK=${ANALYSIS_INPUT_PRICE_USD_PER_MTOK:-}
       - ANALYSIS_OUTPUT_PRICE_USD_PER_MTOK=${ANALYSIS_OUTPUT_PRICE_USD_PER_MTOK:-}
       - BATCH_SCHEDULE=${BATCH_SCHEDULE:-0 2 * * *}
