@@ -145,7 +145,8 @@ export const MIGRATIONS: readonly ((tx: CacheExecutor) => Promise<void>)[] = [
   },
   // Entry 3: the morning editions (news-today design D4), and when the last complete refresh of
   // them was listed. Not in `tablesOf`: a full sync replaces the library and leaves them. `body` is
-  // the Edition as answered, but for its `read_at`: `read` alone tells whether it is read.
+  // the Edition as answered, its `read_at` included, which is the one of the day it was received:
+  // `read` alone tells whether it is read.
   async (tx) => {
     await tx.exec(`
       CREATE TABLE editions (
@@ -197,7 +198,9 @@ export async function openCopy(db: CacheDb, fingerprint: string): Promise<void> 
     );
     if (state?.fingerprint != null && state.fingerprint !== fingerprint) {
       await dropNextCopy(tx);
+      // What another server or token brought is overwritten in the file, not only freed (RG-98).
       await tx.exec(`
+        PRAGMA secure_delete = ON;
         DELETE FROM items; DELETE FROM item_tags; DELETE FROM categories;
         DELETE FROM content_types; DELETE FROM tags; DELETE FROM items_fts;
         DELETE FROM editions;

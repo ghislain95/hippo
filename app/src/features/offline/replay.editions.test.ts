@@ -162,6 +162,22 @@ describe('A finished edition is queued and shown read at once', () => {
     expect(received(h)).toEqual([MARK]);
   });
 
+  test('several editions are sent in the order they were finished', async () => {
+    const h = await offline();
+    for (const day of ['2026-12-15', '2026-12-16', '2026-12-14']) {
+      h.clock.ms += 1000;
+      await h.engine.finishEdition(day);
+    }
+
+    await backOnline(h);
+
+    expect(h.writes.requests.map((r) => r.path)).toEqual([
+      '/api/editions/2026-12-15/read',
+      '/api/editions/2026-12-16/read',
+      '/api/editions/2026-12-14/read',
+    ]);
+  });
+
   test('A finish cut between the queue and the copy is shown at the next opening', async () => {
     const first = await offline();
     await first.editionReads.add(DAY, first.clock.ms);

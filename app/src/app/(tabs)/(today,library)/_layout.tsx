@@ -16,6 +16,12 @@ export default function TabLayout({ segment }: { segment: string }) {
           [
             <Stack.Screen key="index" name="index" options={{ title: "Aujourd'hui" }} />,
             <Stack.Screen key="review" name="review" options={{ title: 'Revue de la nuit' }} />,
+            <Stack.Screen
+              key="editions"
+              name="editions/index"
+              options={{ title: 'Matins précédents' }}
+            />,
+            <Stack.Screen key="edition" name="editions/[date]" options={{ title: '' }} />,
           ]
         : [
             <Stack.Screen key="library" name="library" options={{ title: 'Bibliothèque' }} />,

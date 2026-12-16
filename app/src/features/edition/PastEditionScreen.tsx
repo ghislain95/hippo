@@ -1,0 +1,47 @@
+import { Stack } from 'expo-router';
+
+import { CopyGate } from '@/features/offline/CopyGate';
+import { useCopyGate } from '@/features/offline/useCopyGate';
+import { useEdition } from '@/features/offline/useEditions';
+import { firstEditionDay, formatDateAlone } from '@/ui/dates';
+import { Notice } from '@/ui/Notice';
+import { Screen } from '@/ui/Screen';
+import { useNow } from '@/ui/useNow';
+
+import { EditionView } from './EditionView';
+import { eventsOf } from './stories';
+import { editionTexts, emptyText, morningTexts } from './texts';
+
+/**
+ * A previous morning (RG-124), shown as in Aujourd'hui but for « J'ai terminé »; `date` comes from
+ * the route and may be anything. One out of its seven days is gone, even before it leaves the copy.
+ */
+export function PastEditionScreen({ date }: { date: string }) {
+  const now = useNow();
+  const { value, unavailable, answered } = useEdition(date);
+  const gate = useCopyGate(unavailable);
+  const edition = date < firstEditionDay(now) ? null : value?.edition;
+
+  return (
+    <>
+      <Stack.Screen options={{ title: formatDateAlone(date) ?? 'Édition' }} />
+      <Screen testID="past-edition-screen">
+        {gate !== 'content' ? (
+          <CopyGate gate={gate} />
+        ) : !answered ? null : edition == null ? (
+          <Notice icon="newspaper" text={editionTexts.gone} />
+        ) : eventsOf(edition) === 0 ? (
+          <Notice icon="newspaper" text={emptyText(edition)} />
+        ) : (
+          <EditionView
+            key={edition.made_at}
+            edition={edition}
+            title={null}
+            end={morningTexts.yesterday.end}
+            next={null}
+          />
+        )}
+      </Screen>
+    </>
+  );
+}

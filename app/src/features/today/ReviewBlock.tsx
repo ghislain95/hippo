@@ -14,7 +14,8 @@ type Props = {
 
 /**
  * « Revue de la nuit » (RG-70, review design D5): what the AI filed since the last review, from the
- * copy only, as one button that opens the review.
+ * copy only, as one button that opens the review. Its counts go under its title when both do not
+ * fit on one line (news-today design D6).
  */
 export function ReviewBlock({ counts }: Props) {
   const theme = useTheme();
@@ -28,7 +29,8 @@ export function ReviewBlock({ counts }: Props) {
         styles.card,
         {
           gap: theme.spacing.md,
-          padding: theme.spacing.lg,
+          paddingHorizontal: theme.spacing.lg,
+          paddingVertical: theme.spacing.md,
           minHeight: theme.sizes.target,
           borderRadius: theme.radius.card,
           borderColor: theme.colors.border,
@@ -48,10 +50,11 @@ export function ReviewBlock({ counts }: Props) {
       >
         <Icon name="moon.stars" size="subheading" color="accent" />
       </View>
-      <View style={[styles.grow, { gap: theme.spacing.xxs }]}>
-        <ThemedText size="subheading" weight="semibold">
-          {REVIEW_TITLE}
-        </ThemedText>
+      <View
+        testID="review-texts"
+        style={[styles.texts, { columnGap: theme.spacing.sm, rowGap: theme.spacing.xxs }]}
+      >
+        <ThemedText weight="semibold">{REVIEW_TITLE}</ThemedText>
         <ThemedText size="caption" color="textMuted">
           {blockLine(counts)}
         </ThemedText>
@@ -71,7 +74,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  grow: {
+  texts: {
+    alignItems: 'center',
     flex: 1,
+    flexDirection: 'row',
+    flexWrap: 'wrap',
   },
 });

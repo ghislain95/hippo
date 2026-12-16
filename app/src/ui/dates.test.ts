@@ -3,11 +3,13 @@ import {
   firstEditionDay,
   formatAgo,
   formatCopyDate,
+  formatDateAlone,
   formatMonth,
   formatNextMonthStart,
   formatSyncedAt,
   formatToday,
   nextMidnight,
+  parisTime,
   startOfWeek,
 } from '@/ui/dates';
 import { phoneInTokyo, phoneInUtc } from '@/testing/phoneInUtc';
@@ -180,6 +182,38 @@ describe.each([
     ['after the clocks went back', '2026-10-28T23:30:00+01:00', '2026-10-22'],
   ])('the first of the seven days %s', (_case, now, expected) => {
     expect(firstEditionDay(at(now))).toBe(expected);
+  });
+});
+
+// A day as the server writes it, never through the zone of the phone (news-today design D8).
+describe.each([
+  ['in UTC', phoneInUtc],
+  ['in Tokyo', phoneInTokyo],
+])('On a phone %s', (_name, move) => {
+  let restore: () => void = () => undefined;
+
+  beforeAll(() => {
+    restore = move();
+  });
+
+  afterAll(() => restore());
+
+  test.each([
+    ['2026-12-15', 'Mardi 15 décembre'],
+    ['2027-01-01', 'Vendredi 1er janvier'],
+    ['hier', null],
+    ['2026-02-30', null],
+    ['', null],
+  ])('the date « %s » is written %s', (date, expected) => {
+    expect(formatDateAlone(date)).toBe(expected);
+  });
+
+  test.each([
+    ['2026-12-16T06:14:59+01:00', { date: '2026-12-16', minutes: 374 }],
+    ['2026-12-17T00:00:00+01:00', { date: '2026-12-17', minutes: 0 }],
+    ['2026-07-01T12:00:00+02:00', { date: '2026-07-01', minutes: 720 }],
+  ])('at %s, the date and the minutes are those of Paris', (now, expected) => {
+    expect(parisTime(at(now))).toEqual(expected);
   });
 });
 

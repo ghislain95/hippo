@@ -75,6 +75,15 @@ const titlesOf = async (db: CacheDb, date: string) =>
   (await editionOf(db, date))?.edition.general.map(({ title }) => title);
 const itemIds = async (db: CacheDb) => (await listItems(db)).map((entry) => entry.summary.id);
 
+/** Whether a text without accents can be read in a file of the copy. */
+function isInFiles(folder: string, text: string): boolean {
+  return readdirSync(folder)
+    .filter((name) => name.startsWith('hippo-cache.db'))
+    .some((name) =>
+      new TextDecoder('latin1').decode(readFileSync(join(folder, name))).includes(text),
+    );
+}
+
 /** Counts the changes of the copy told to the screens from now on. */
 function changesTold(h: Harness): () => number {
   let count = 0;
@@ -160,6 +169,20 @@ describe('The copy holds the editions of the last seven days', () => {
     expect(await heldEditions(h.db)).toMatchObject([{ date: '2026-12-16', read: true }]);
     expect(h.server.editions.daysAsked).toEqual([]);
     expect(told()).toBe(1);
+  });
+
+  test('the mark of an edition made again says nothing of the one still held', async () => {
+    const h = await morningWith(D16);
+    h.server.editions.kept = [
+      { ...D16, made_at: '2026-12-16T05:40:00Z', read_at: '2026-12-16T06:12:00Z' },
+    ];
+    h.server.editions.answer('2026-12-16', answers.status(500));
+
+    await syncAll(h);
+    expect(await heldEditions(h.db)).toMatchObject([{ madeAt: D16.made_at, read: false }]);
+    await syncAll(h);
+
+    expect(await heldEditions(h.db)).toMatchObject([{ read: true }]);
   });
 
   test('an edition already read when it arrives is read', async () => {
@@ -348,6 +371,22 @@ describe('The editions never prevent the library from syncing', () => {
     expect(await daysHeld(h.db)).toEqual(['2026-12-16', '2026-12-15']);
   });
 
+  test('going to the background during the library asks no edition', async () => {
+    const h = await morningWith(D15);
+    h.server.editions.kept = [D16, D15];
+    h.server.answer(answers.never());
+
+    const syncing = h.engine.sync();
+    await h.server.receivedRequests(1);
+    h.engine.cancel();
+    await syncing;
+    await h.engine.idle();
+
+    // Its state is « up to date » again: it is the run that was cancelled.
+    expect(h.engine.getState().kind).toBe('upToDate');
+    expect(h.server.editions.requests).toEqual([]);
+  });
+
   test('an edition without answer is left after 30 seconds', async () => {
     const h = await morning();
     h.server.editions.kept = [D16];
@@ -400,12 +439,8 @@ describe('An edition leaves the iPhone after its seven days', () => {
     Array.from({ length: to - from + 1 }, (_, i) => `2026-12-${from + i}`);
 
   /** The days whose title can be read in a file of the copy. */
-  function daysInFiles(folder: string): string[] {
-    const files = readdirSync(folder)
-      .filter((name) => name.startsWith('hippo-cache.db'))
-      .map((name) => new TextDecoder('latin1').decode(readFileSync(join(folder, name))));
-    return days(10, 16).filter((day) => files.some((text) => text.includes(titleOfDay(day))));
-  }
+  const daysInFiles = (folder: string) =>
+    days(10, 16).filter((day) => isInFiles(folder, titleOfDay(day)));
 
   test('An old copy loses its editions without network', async () => {
     const first = await morningWith(...days(10, 16).map((day) => anEdition(day)));
@@ -436,6 +471,48 @@ describe('An edition leaves the iPhone after its seven days', () => {
       inFiles: ['2026-12-14', '2026-12-15', '2026-12-16'],
     });
     expect(await openedOn('2026-12-24')).toEqual({ atOpening: [], inFiles: [] });
+  });
+
+  test('an edition replaced by the one made again leaves no text in the files', async () => {
+    const long = anEdition('2026-12-16', {
+      general: Array.from({ length: 40 }, (_, i) => anEditionStory({ title: `Ancien titre ${i}` })),
+    });
+    const first = await morningWith(long);
+    first.server.editions.kept = [anEdition('2026-12-16', { made_at: '2026-12-16T05:40:00Z' })];
+    await syncAll(first);
+    await closeApp(first);
+
+    const h = await morning(first.folder);
+    await h.engine.database();
+
+    expect(isInFiles(first.folder, titleOfDay('2026-12-16'))).toBe(true);
+    expect(isInFiles(first.folder, 'Ancien titre')).toBe(false);
+  });
+
+  test('marking an edition read overwrites what it replaces', async () => {
+    const h = await morningWith(D16);
+    const { db, faults } = faultyDb(h.db);
+    const engine = createSyncEngine({
+      openDb: async () => db,
+      openQueue: async () => h.queueDb,
+      client: h.server.client,
+      writeClient: h.writes.client,
+      ...imageOptions(),
+      now: () => h.clock.ms,
+    });
+    await engine.database();
+    h.writes.networkOff = true;
+    const run: string[] = [];
+    faults.failExec = (sql) => {
+      run.push(sql);
+      return false;
+    };
+
+    await engine.finishEdition('2026-12-16');
+    await engine.idle();
+
+    // SQLite often writes the row in place, so that its files alone do not always show the lack.
+    expect(run).toEqual(['PRAGMA secure_delete = ON']);
   });
 
   test('an app left open loses them at its next sync, before any answer', async () => {
@@ -519,11 +596,14 @@ describe('The editions follow the life of the copy', () => {
   test('Another token empties the editions', async () => {
     const first = await morningWith(D16);
     await closeApp(first);
+    expect(isInFiles(first.folder, titleOfDay('2026-12-16'))).toBe(true);
 
     const h = await morning(first.folder, 'token-b-0123456789abcdef0123456789');
+    await h.engine.database();
 
     expect(await daysHeld(h.db)).toEqual([]);
     expect(await editionsCheckedMs(h.db)).toBeNull();
+    expect(isInFiles(first.folder, titleOfDay('2026-12-16'))).toBe(false);
   });
 });
 

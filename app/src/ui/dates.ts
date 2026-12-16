@@ -13,9 +13,10 @@ const MINUTE_MS = 60_000;
 
 /** « Jeudi 3 décembre ». */
 export function formatToday(now: number): string {
-  const text = format(now, { weekday: 'long', day: 'numeric', month: 'long' });
-  return text.charAt(0).toUpperCase() + text.slice(1);
+  return capitalised(format(now, { weekday: 'long', day: 'numeric', month: 'long' }));
 }
+
+const capitalised = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 /** The date of the copy in the sync line: « de 00:10 », « d'hier, 23:50 », « du 28 novembre, 18:04 ». */
 export function formatCopyDate(ms: number, now: number): string {
@@ -78,20 +79,28 @@ export function formatAgo(ms: number, now: number): string {
 /** The server's time zone: the budget's month and the days of the editions are counted in it. */
 const SERVER_TIME_ZONE = 'Europe/Paris';
 
-/** The date and the hour in Paris, whatever the phone's time zone; `month` counts from 1. */
-function inParis(ms: number): { year: number; month: number; day: number; hour: number } {
+type ParisFields = Record<'year' | 'month' | 'day' | 'hour' | 'minute', number>;
+
+/** The date and the time in Paris, whatever the phone's time zone; `month` counts from 1. */
+function inParis(ms: number): ParisFields {
   const parts = new Intl.DateTimeFormat('en-US', {
     timeZone: SERVER_TIME_ZONE,
     year: 'numeric',
     month: 'numeric',
     day: 'numeric',
     hour: 'numeric',
+    minute: 'numeric',
     hourCycle: 'h23',
   }).formatToParts(ms);
-  const part = (type: 'year' | 'month' | 'day' | 'hour') =>
-    Number(parts.find((p) => p.type === type)?.value);
-  // Some versions of Intl write midnight « 24 ».
-  return { year: part('year'), month: part('month'), day: part('day'), hour: part('hour') % 24 };
+  const part = (type: keyof ParisFields) => Number(parts.find((p) => p.type === type)?.value);
+  return {
+    year: part('year'),
+    month: part('month'),
+    day: part('day'),
+    // Some versions of Intl write midnight « 24 ».
+    hour: part('hour') % 24,
+    minute: part('minute'),
+  };
 }
 
 /**
@@ -122,6 +131,27 @@ export function editionDay(now: number): string {
 /** The first of the seven days whose edition is kept at `now`, as `YYYY-MM-DD` (RG-124). */
 export function firstEditionDay(now: number): string {
   return parisDate(now, EDITION_DAYS - 1);
+}
+
+/** The date in Paris, as `YYYY-MM-DD`, and the minutes its clock shows since midnight. */
+export function parisTime(ms: number): { date: string; minutes: number } {
+  const { hour, minute } = inParis(ms);
+  return { date: parisDate(ms, 0), minutes: hour * 60 + minute };
+}
+
+/**
+ * « Mardi 15 décembre »: a day written `YYYY-MM-DD`, whatever the phone's time zone; null for
+ * anything else.
+ */
+export function formatDateAlone(date: string): string | null {
+  const noon = /^\d{4}-\d{2}-\d{2}$/.test(date) ? Date.parse(`${date}T12:00:00Z`) : NaN;
+  // Some engines take 30 February for 2 March.
+  if (Number.isNaN(noon) || new Date(noon).toISOString().slice(0, 10) !== date) {
+    return null;
+  }
+  return capitalised(
+    format(noon, { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }),
+  );
 }
 
 /** The date in Paris, `daysBefore` days before: by date, a day may last 23 or 25 hours. */

@@ -2,15 +2,13 @@ import { useState } from 'react';
 import { Linking, Pressable, View } from 'react-native';
 
 import type { components } from '@/api/schema.gen';
+import { isOpenable } from '@/ui/links';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
 
 import { templateTexts } from '../texts';
 
 type Link = components['schemas']['FicheLink'];
-
-/** The only schemes ever opened (RG-02). */
-const OPENABLE = /^https?:\/\//i;
 
 /**
  * A link of the fiche: its label and its URL, opened outside the app when http or https; a URL
@@ -19,7 +17,7 @@ const OPENABLE = /^https?:\/\//i;
 export function FicheLink({ link }: { link: Link }) {
   const theme = useTheme();
   const [failed, setFailed] = useState(false);
-  const openable = OPENABLE.test(link.url);
+  const openable = isOpenable(link.url);
   const text = (
     <>
       <ThemedText color={openable ? 'accent' : 'text'} selectable={link.label === link.url}>

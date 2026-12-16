@@ -14,6 +14,9 @@ type EditionHead = components['schemas']['EditionHead'];
 /** An edition the copy holds, without what it tells. */
 export type HeldEdition = { date: string; madeAt: string; read: boolean };
 
+/** An edition whole. */
+export type StoredEdition = { edition: Edition; read: boolean };
+
 /** The editions the copy holds, the latest first. */
 export async function heldEditions(db: CacheExecutor): Promise<HeldEdition[]> {
   const rows = await db.all<{ date: string; made_at: string; read: number }>(
@@ -26,15 +29,32 @@ export async function heldEditions(db: CacheExecutor): Promise<HeldEdition[]> {
  * The edition of `date`, as the server answered it; null when the copy does not hold it. `read`
  * tells whether it is read, never its `read_at`, which is the one of the day it was received.
  */
-export async function editionOf(
-  db: CacheExecutor,
-  date: string,
-): Promise<{ edition: Edition; read: boolean } | null> {
+export async function editionOf(db: CacheExecutor, date: string): Promise<StoredEdition | null> {
   const row = await db.first<{ read: number; body: string }>(
     'SELECT read, body FROM editions WHERE date = ?',
     [date],
   );
   return row === null ? null : { edition: JSON.parse(row.body) as Edition, read: row.read === 1 };
+}
+
+/** A morning of the copy, as the list of the previous ones shows it. */
+export type Morning = { date: string; events: number };
+
+/** What the copy holds of the mornings, for the edition day `day`. */
+export type HeldMornings = {
+  day: string;
+  /** The latest first, the one of `day` included. */
+  mornings: Morning[];
+  checkedMs: number | null;
+};
+
+/** The mornings the copy holds; their events are counted without reading what they tell. */
+export async function heldMornings(db: CacheExecutor, day: string): Promise<HeldMornings> {
+  const mornings = await db.all<Morning>(
+    `SELECT date, json_array_length(body, '$.general') + json_array_length(body, '$.tech') AS events
+     FROM editions ORDER BY date DESC`,
+  );
+  return { day, mornings, checkedMs: await editionsCheckedMs(db) };
 }
 
 /**

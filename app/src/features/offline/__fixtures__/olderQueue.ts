@@ -1,6 +1,7 @@
 // A queue of version 1, as the builds before app-capture created it (design D1), and one of version
 // 2, as those before news-today did: the SQL below is what they shipped, frozen here apart from the
-// app's migrations, so that editing a shipped entry fails a test. The state of a test is then written by the app's own methods (testing.md).
+// app's migrations, so that editing a shipped entry fails a test. The state of a test is then
+// written by the app's own methods (testing.md).
 import { join } from 'node:path';
 
 import type { CacheDb } from '@/features/offline/db/CacheDb';
