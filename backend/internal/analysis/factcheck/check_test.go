@@ -369,16 +369,18 @@ func TestHostileSources(t *testing.T) {
 }
 
 // followsLength fails when the time of run grows faster than the length n of its text. A quarter of
-// the length read 4 times takes as long as the whole when each step is linear, 4 times less when one
-// is quadratic. No limit in seconds holds: under -race, a loaded CI machine is 40 times slower than a
-// quiet one. Both sides last as long, so the load cuts into both alike, where a short run alone slips
-// between two interruptions. It may still fall on one side: one good pair out of 10 is enough, and a
-// quadratic step fails them all. The last run is on the whole length.
+// the length read 4 times takes as long as the whole when each step is linear. A quadratic step takes
+// 4 times less in quarters: one that costs twice the rest makes the whole twice as long, and fails.
+// No limit in seconds holds: under -race, a loaded CI machine is 40 times slower than a quiet one.
+// Both sides last as long, so the load cuts into both alike, where a short run alone slips between
+// two interruptions. It may still fall on one side: one good pair is enough, out of 10, or of those
+// of the first minute, 3 at least. The last run is on the whole length.
 func followsLength(t *testing.T, size int, run func(n int)) {
 	t.Helper()
 	const harmless = 50 * time.Millisecond // below it, the clock measures its own noise
 	var quarters, whole time.Duration
-	for range 10 {
+	first := time.Now()
+	for try := 0; try < 3 || try < 10 && time.Since(first) < time.Minute; try++ {
 		start := time.Now()
 		for range 4 {
 			run(size / 4)
@@ -386,7 +388,7 @@ func followsLength(t *testing.T, size int, run func(n int)) {
 		quarters = time.Since(start)
 		start = time.Now()
 		run(size)
-		if whole = time.Since(start); whole < harmless || 2*whole < 5*quarters {
+		if whole = time.Since(start); whole < harmless || whole < 2*quarters {
 			return
 		}
 	}
