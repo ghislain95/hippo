@@ -38,7 +38,7 @@ A proposed category whose parent was merged SHALL first be given the final targe
 #### Scenario: A sub-category reunited by a merge gives the target as parent
 - **GIVEN** « Photo » with « Outils » merged into « Dev » with « Outils », and a valid response proposing « Helm » under the « Outils » of « Photo »
 - **WHEN** the batch is applied
-- **THEN** « Helm » is created under « Dev »
+- **THEN** « Helm » is created under the « Outils » of « Dev »
 
 #### Scenario: A merged parent whose target was deleted makes a root
 - **GIVEN** « Cuisine » merged into « Plantes », then « Plantes » deleted by hand, and a valid response proposing « Potager » under « Cuisine »

@@ -41,9 +41,11 @@ Three cases:
 
 | Case | What it shows |
 | --- | --- |
-| `22-spring-boot-deep-tree` | Files in an existing category of the fourth level, not in one above |
-| `23-restaurant-bruges` | Proposes a city on the third level, beside « Lille » |
-| `24-go-generics` | Files in « Tech › Dev » or proposes directly under it, never under a deeper or a higher category |
+| `23-spring-boot-deep-tree` | Files in an existing category of the fourth level, not in one above |
+| `16-restaurant-bruges` | Proposes a city on the third level, beside « Lille » |
+| `24-go-slices` | Files in « Tech › Dev », or in the one of its sub-categories that fits, or proposes directly under « Dev », not higher |
+
+Case 16 expects a proposal and nothing else, as its line of `eval-set.md` always said; a filing in « Voyages & sorties » is reported, and does not block. The path judged is the one Hippo stored, its parent already corrected: the run does not show whether the AI asked for a parent too deep.
 
 ## Alternatives
 
@@ -53,5 +55,5 @@ Three cases:
 
 ## Risks
 
-- The AI may propose a narrow category where « Dev » would do. The review stays the place where the user decides (RG-72), and case 24 accepts both.
+- The AI may propose a narrow category where « Dev » would do. The review stays the place where the user decides (RG-72), and case 24 accepts both. The prompt does not say more than RG-53 about when a broader category « fits »: that wording is older than this change, which leaves it alone.
 - The same name may exist at two places, « Kubernetes » under « Infra & DevOps » and under « Conteneurs & orchestration ». The AI receives the proposed categories and is asked to reuse them; a merge settles the rest.

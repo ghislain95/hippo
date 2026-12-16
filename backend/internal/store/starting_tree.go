@@ -81,9 +81,9 @@ var startingTree = []StartingCategory{
 
 // FormerStartingTree is the starting tree of before 16 December 2026 (category-icons design D5):
 // 24 categories on two levels, the tree of every user created until then. It is frozen and never
-// given to a new user. The eval set is played on it (internal/promptev), so that its requests keep
-// their bytes, hence their cost and the paths its cases expect; the shared users of the tests have
-// it too.
+// given to a new user. The eval set is played on it (internal/promptev), but for the cases that name
+// another tree, so that its requests keep their bytes, hence their cost and the paths its cases
+// expect; the shared users of the tests have it too.
 //
 // Each root carries its colour of the category palette (change category-palette): the light colours
 // of app/src/ui/categoryPalette.ts, in the same order, the app holding their dark pairs. Migration

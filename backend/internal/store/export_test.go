@@ -818,6 +818,7 @@ type CategoryTreeForTest struct {
 	Below          func(id int64) []int64
 	IsBelow        func(id, ancestor int64) bool
 	RootOf         func(id int64) (int64, bool)
+	UpToLevel      func(id int64, level int) (int64, bool)
 	InheritedColor func(id int64) *string
 	InheritedIcon  func(id int64) *string
 }
@@ -827,7 +828,7 @@ func ReadCategoryTreeForTest(t testing.TB, s *Store, userID string) CategoryTree
 	t.Helper()
 	tree := categoryTreeForTest(t, s, userID)
 	return CategoryTreeForTest{
-		Below: tree.below, IsBelow: tree.isBelow, RootOf: tree.rootOf,
+		Below: tree.below, IsBelow: tree.isBelow, RootOf: func(id int64) (int64, bool) { return tree.upToLevel(id, 1) }, UpToLevel: tree.upToLevel,
 		InheritedColor: tree.inheritedColor, InheritedIcon: tree.inheritedIcon,
 	}
 }
