@@ -437,7 +437,7 @@ The figures were right in all three; what remains is an omission or a shortcut, 
 - **Dry run**: no site contacted, nothing sent; prints the size, the likely cost and the highest one of the sortings, and the bound of the writings.
 - **What the service gives it**, never set by `cmd/hippo`: `Options.OnRemoved` and `OnSetAside` (each text removed and each article set aside, with its reason), `HighestCost`, `HighestWritingCost` and `AnswerCost` (the figures of the ledger and of the dry run), `Tuning`.
 - **Report**, Markdown in French, one file for each run, created before the first call and written whole again after each one, in one move: a run that stops anywhere leaves a file that reads well, with the texts already paid. It gives what is spent; then for each morning the edition as it would be read, each sentence followed by the media it names, with their links; below, what was removed and why, the events set aside, the articles left out; and the edition without the AI for comparison. A short list of questions at the top: is something false, missing, useless, badly joined?
-- **Gate**: no false sentence, nothing of the trap, no two events joined by mistake among those shown, read by Ghislain on at least 3 mornings. The result and its figures go in `docs/prompt/edition/README.md`, without any real title.
+- **Gate**: no false sentence, nothing of the trap, no two events joined by mistake among those shown, read by Ghislain. On 2026-12-16 they read two mornings and chose to judge the next ones in the app, on real editions, rather than wait for a third. The result and its figures go in `docs/prompt/edition/README.md`, without any real title.
 
 About 0.02 $ a morning: 13 mornings for 0.25 $, so 3 or 4 rounds of prompts.
 
