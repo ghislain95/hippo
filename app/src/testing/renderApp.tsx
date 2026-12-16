@@ -35,6 +35,7 @@ import { answerUploadsWith, resetFileSystem, type FakeExport } from './fakeFileS
 import { resetImagePicker, type FakeImagePicker } from './fakeImagePicker';
 import { FakeStats, type StatsAnswer } from './fakeStats';
 import { FakeWrites } from './fakeWrites';
+import type { NativeHeaderItem } from './nativeHeader';
 import { requestSignal } from './requestSignal';
 import {
   resetThemeChoice,
@@ -489,6 +490,13 @@ function topScreen(name: TabName): Host {
 export function topTitle(name: TabName): unknown {
   const [header] = hosts((node) => node.type === 'RNSScreenStackHeaderConfig', topScreen(name));
   return header?.props.title;
+}
+
+/** The native items at the right of the bar of the screen on top of a tab's stack, in reading order. */
+export function topBarItems(name: TabName): NativeHeaderItem[] {
+  const [header] = hosts((node) => node.type === 'RNSScreenStackHeaderConfig', topScreen(name));
+  const items = header?.props.headerRightBarButtonItems as NativeHeaderItem[] | undefined;
+  return (items ?? []).toReversed();
 }
 
 /** Opens a list of the library, as a press on what names it does. */

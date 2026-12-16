@@ -104,7 +104,7 @@ Depuis le change `library` (3 décembre 2026) :
 
 - **Vraies routes** : `src/testing/renderApp.tsx`, sur `renderRouter` (`expo-router/testing-library`), monte les routes de `src/app/`, avec un moteur de synchronisation injecté (copie `node:sqlite`, faux serveur). Un scénario de navigation se prouve ainsi, pas en montant un écran seul.
 - **Minuteurs** : `renderRouter` active les minuteurs factices ; le délai de 30 s du moteur s'avance à la main.
-- **Barres natives** : onglets, titres et recherche se lisent par leurs propriétés natives. Un bouton d'en-tête passe par `headerRight` ; jest ne rend pas `unstable_headerRightItems`.
+- **Barres natives** : onglets, titres et recherche se lisent par leurs propriétés natives. Jest ne dessine pas les éléments natifs d'une barre (`unstable_headerRightItems`, `ui/headerIcon`) : `src/testing/nativeHeader.ts`, chargé par `jest.config.js`, ajoute à l'en-tête un bouton simple par élément, avec le libellé et l'état donnés à iOS, et sa pression envoie à l'en-tête l'évènement d'iOS. `topBarItems(onglet)` lit les éléments eux-mêmes (libellé, symbole, couleur). Que la liste garde sa place ne se voit que sur le simulateur.
 - **Fuseau** : la configuration jest fixe `TZ=Europe/Paris`. Les tests de dates injectent « maintenant » et couvrent minuit et les deux changements d'heure.
 - **`Intl.Segmenter`** : non vérifié dans Hermes ; le repli se teste aussi, avec et sans.
 

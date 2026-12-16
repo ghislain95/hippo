@@ -1,12 +1,12 @@
 import { Stack, useRouter } from 'expo-router';
 import { useLayoutEffect, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 
 import { oneLine } from '@/features/classification/names';
 import { ResyncNotice } from '@/features/offline/ResyncNotice';
 import { SyncLine } from '@/features/offline/SyncLine';
 import { useCopyGate } from '@/features/offline/useCopyGate';
-import { HeaderButton } from '@/ui/HeaderButton';
+import { headerIcon } from '@/ui/headerIcon';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
 
@@ -52,22 +52,22 @@ export function ListScreen() {
       <Stack.Screen
         options={{
           title,
-          headerRight: () => (
-            <View style={styles.buttons}>
-              <HeaderButton
-                label="Capturer"
-                icon="plus"
-                onPress={() => router.navigate('/capture')}
-              />
-              {content ? (
-                <HeaderButton
-                  label="Filtrer"
-                  icon="line.3.horizontal.decrease"
-                  onPress={() => router.navigate({ pathname: '/filter', params: { of: 'page' } })}
-                />
-              ) : null}
-            </View>
-          ),
+          unstable_headerRightItems: () => [
+            headerIcon(theme, {
+              label: 'Capturer',
+              icon: 'plus',
+              onPress: () => router.navigate('/capture'),
+            }),
+            ...(content
+              ? [
+                  headerIcon(theme, {
+                    label: 'Filtrer',
+                    icon: 'line.3.horizontal.decrease',
+                    onPress: () => router.navigate({ pathname: '/filter', params: { of: 'page' } }),
+                  }),
+                ]
+              : []),
+          ],
         }}
       />
       <Stack.SearchBar
@@ -117,9 +117,3 @@ export function ListScreen() {
     </>
   );
 }
-
-const styles = StyleSheet.create({
-  buttons: {
-    flexDirection: 'row',
-  },
-});
