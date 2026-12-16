@@ -148,15 +148,20 @@ Once a response with `content_ok` true is written for a link or a note, the back
 - **THEN** the second call carries the first 40 passages in the order of the content, each of at most 300 characters and holding its figure
 
 ### Requirement: An unknown member that repeats the fiche is removed
-An unknown member at the root of a fiche, or beside the fiche in the answer, SHALL be removed before the validation, whatever its value, when each number and each code-like word it holds is also in the rest of the fiche or in the title, and each address and each code block it holds also in the rest of the fiche; otherwise the answer SHALL be rejected. The rest of the fiche SHALL be the members that the schema of its type names. A filled member that this schema names, written beside the fiche, and an unknown filled member elsewhere SHALL reject the answer (RG-35, RG-41).
+An unknown member at the root of a fiche, or beside the fiche in the answer, SHALL be removed before the validation, whatever its value, when it repeats the fiche: each number, in figures or in letters, and each code-like word it holds is also in the rest of the fiche or in the title, each address, each e-mail address and each code block also in the rest of the fiche, and, in each of its sentences, at most one significant word in seven is found in neither, and no negation. A member whose whole value is a placeholder (`ignore`, `none`…) SHALL be removed too, and a member of the fiche that has the name and the value of a member of the envelope. A true or a false, and an answer with more than 20 unknown filled members, SHALL repeat nothing. Otherwise the answer SHALL be rejected. The rest of the fiche SHALL be the members that the schema of its type names. A filled member that this schema names, written beside the fiche, and an unknown filled member elsewhere SHALL reject the answer (RG-35, RG-41).
 
 #### Scenario: A summary borrowed by a recipe is removed
-- **GIVEN** a valid `recipe` answer whose fiche also holds `"summary"`, a text that names only figures of the fiche
+- **GIVEN** a valid `recipe` answer whose fiche also holds `"summary"`, a text whose figures and words are in the fiche
 - **WHEN** the user analyses the item now
 - **THEN** the item is `analyzed` with the fiche without `summary`, and the AI service received exactly one call
 
 #### Scenario: An unknown member that holds a new fact rejects the answer
 - **GIVEN** a valid `resource` answer whose fiche also holds `"key_points"` with a figure found nowhere else in it
+- **WHEN** the user analyses the item now
+- **THEN** the answer counts an attempt and is asked again
+
+#### Scenario: An unknown member that holds new words rejects the answer
+- **GIVEN** in turn a valid `tip` answer whose fiche also holds `"pitfalls": ["Ne jamais mélanger avec de la javel."]`, a misspelt `"extra_section"`, `"commands": ["git reset HEAD", "make deploy"]`, `"note": "Attendre quarante minutes."` and `"address": "place du Marché, Lille"`, none of it in the fiche
 - **WHEN** the user analyses the item now
 - **THEN** the answer counts an attempt and is asked again
 
@@ -176,7 +181,7 @@ An unknown member at the root of a fiche, or beside the fiche in the answer, SHA
 - **THEN** the answer counts an attempt and is asked again
 
 #### Scenario: An unknown member of the envelope that adds nothing is removed
-- **GIVEN** a valid answer with the member `"category_dummy"`, a word, beside `fiche`
+- **GIVEN** a valid answer with the member `"category_dummy": "ignore"` beside `fiche`
 - **WHEN** the user analyses the item now
 - **THEN** the item is `analyzed`, the AI service received exactly one call, and no log line holds the name nor the value of the member
 
@@ -221,7 +226,7 @@ A `fiche` written as a string that starts with one complete JSON object SHALL be
 ## MODIFIED Requirements
 
 ### Requirement: Each request follows the prompt contract
-Each request SHALL carry the item id as `custom_id`, the configured model, the `classify_item` tool with the wire schema as its input schema, offered and not forced, then a system made of the fixed part of the prompt and the référentiel, with a cache point after the référentiel, adaptive thinking whose text is not asked for, at the effort `medium`, then one user message for the item. The output cap SHALL be 12000 tokens, 6000 of them for the thinking, or 18000 for an item whose cut response was already retried once. A model that refuses adaptive thinking SHALL get the forced tool, no thinking, and the caps 6000 and 12000. The référentiel SHALL be identical in every request of a batch. The wire schema SHALL be derived from the bundled schema: the same members, required alike, written in the order of their `required` list, except that a member a fiche may lack, its free sections, is always written, last; a string or null as a string, empty when unknown; the lengths, counts and bounds said in the descriptions (RG-34, RG-36, RG-52, RG-103, ADR-0005, ADR-0006, ADR-0043).
+Each request SHALL carry the item id as `custom_id`, the configured model, the `classify_item` tool with the wire schema as its input schema, offered and not forced, then a system made of the fixed part of the prompt and the référentiel, with a cache point after the référentiel, adaptive thinking whose text is not asked for, at the effort `medium`, then one user message for the item. The output cap SHALL be 12000 tokens, 6000 of them for the thinking, or 18000 for an item whose cut response was already retried once. A model that refuses adaptive thinking SHALL get the forced tool, no thinking, and the caps 6000 and 12000. The référentiel SHALL be identical in every request of a batch. The wire schema SHALL be derived from the bundled schema: the same members, written in the order of their `required` list and required alike, with two exceptions: a member a fiche may lack, its free sections, is required, last; a list that another object may lack and would end on, the `code` of a section or of a step, is required, before its last member. The type of a choice between objects (`fiche`, `type`, `category`) SHALL be said beside its branches; a string or null SHALL be a string, empty when unknown; the lengths, counts and bounds SHALL be said in the descriptions (RG-34, RG-36, RG-52, RG-103, ADR-0005, ADR-0006, ADR-0043).
 
 #### Scenario: A request carries the tool, the system and the item
 - **GIVEN** one `extracted` public link item of the user

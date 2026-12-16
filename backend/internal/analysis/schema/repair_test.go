@@ -3,6 +3,7 @@ package schema_test
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"reflect"
 	"strings"
@@ -21,7 +22,9 @@ func tip(members string) string {
 const tipMembers = `"template":"tip","tip":"x","steps":[],"materials":[],"warnings":[]`
 
 // nothing finds no member that repeats its fiche: the repairs of TestRepair are the others.
-func nothing(string, json.RawMessage, json.RawMessage) bool { return false }
+func nothing(string, json.RawMessage) func(json.RawMessage) bool {
+	return func(json.RawMessage) bool { return false }
+}
 
 // repair is Repair for an answer whose fiche is no text, which it says otherwise.
 func repair(v *schema.Validator, raw json.RawMessage, repeats schema.Repeats) (json.RawMessage, int, error) {
@@ -219,20 +222,20 @@ func TestRepairRepeated(t *testing.T) {
 	}{
 		{
 			name: "summary in a recipe, its figures in other members", key: "recipe", title: "Gratin", removed: 1,
-			fiche: `{"template":"recipe","summary":"Un gratin pour 6 personnes, 25 minutes de préparation.",` + recipe,
+			fiche: `{"template":"recipe","summary":"Un gratin de courge pour 6 personnes : couper 1,2 kg de courge.",` + recipe,
 			want:  `{"template":"recipe",` + recipe,
 		},
 		{
 			name: "key_points in a resource, its facts in a free section", key: "resource", title: "Vannelle", removed: 1,
-			fiche: resource + `,"key_points":["Refus avec HTTP 429.","outil.max-keys borne la mémoire."]}`, want: resource + `}`,
+			fiche: resource + `,"key_points":["Refus avec HTTP 429.","Limiter outil.max-keys à 10000."]}`, want: resource + `}`,
 		},
 		{
-			name: "language in a technical article, without any fact", key: "tech_article", title: "Java", removed: 1,
+			name: "language in a technical article, the same as in the envelope", key: "tech_article", title: "Java", removed: 1,
 			fiche: article + `,"language":"fr"}`, want: article + `}`,
 		},
 		{
 			name: "a fact held by the title only", key: "tech_article", title: "Java 21 en production", removed: 1,
-			fiche: article + `,"summary":"Retour sur Java 21."}`, want: article + `}`,
+			fiche: article + `,"summary":"Java 21 en production : le blocage."}`, want: article + `}`,
 		},
 		{
 			name: "a number and a list of objects", key: "recipe", title: "Gratin", removed: 2,
@@ -243,6 +246,10 @@ func TestRepairRepeated(t *testing.T) {
 			fiche: `{"template":"recipe","summary":"Pour 6.","_":null,` + strings.TrimSuffix(recipe, "}") + `,"extra_sections":[]}`,
 			want:  `{"template":"recipe",` + recipe,
 		},
+		{name: "another language than that of the envelope", key: "tech_article", title: "Java", fiche: article + `,"language":"de"}`},
+		{name: "content_ok false, the envelope says true", key: "tech_article", title: "Java", fiche: article + `,"content_ok":false}`},
+		{name: "free sections without any figure in a technical article", key: "tech_article", title: "Java", fiche: article + `,"extra_sections":[{"heading":"Licence","body":"Libre."}]}`},
+		{name: "a misspelt member without any figure", key: "recipe", title: "Gratin", fiche: `{"template":"recipe","tip":["Servir aussitôt."],` + recipe},
 		{name: "a figure found nowhere else", key: "recipe", title: "Gratin", fiche: `{"template":"recipe","summary":"Cuire 40 minutes.",` + recipe},
 		{name: "a code-like word found nowhere else", key: "resource", title: "Vannelle", fiche: resource + `,"key_points":["Régler outil.metrics."]}`},
 		{
@@ -287,7 +294,7 @@ func TestRepairRepeated(t *testing.T) {
 	}{
 		{"a word", `"category_dummy":"ignore"`, "", 1},
 		{"a word, beside an empty member of the fiche", `"category_fix_placeholder":"none"`, `,"key_points":[]`, 2},
-		{"a summary whose figures the fiche and the title hold", `"summary":"La version 0.9.2 refuse avec HTTP 429."`, "", 1},
+		{"a summary whose figures the fiche and the title hold", `"summary":"Vannelle 0.9.2 : refus HTTP 429."`, "", 1},
 		{"one beside the fiche, one in it", `"summary":"HTTP 429."`, `,"key_points":["HTTP 429."]`, 2},
 		{"a new figure", `"summary":"HTTP 503."`, "", 0},
 		{"a new code-like word", `"note":"outil.metrics"`, "", 0},
@@ -307,6 +314,50 @@ func TestRepairRepeated(t *testing.T) {
 			}
 		})
 	}
+
+	// One more than the 20 that are judged: nobody writes as many by mistake, and each one costs.
+	t.Run("too many unknown members are not judged", func(t *testing.T) {
+		many := func(n int) string {
+			var b strings.Builder
+			for i := range n {
+				fmt.Fprintf(&b, `,"dummy_%c":"ignore"`, 'a'+i)
+			}
+			return b.String()
+		}
+		for _, tc := range []struct {
+			beside, in int
+			removed    int
+		}{{10, 10, 20}, {20, 0, 20}, {0, 20, 20}, {10, 11, 0}, {21, 0, 0}, {0, 21, 0}} {
+			raw := strings.Replace(strings.Replace(clean, `,"language":"fr"`, many(tc.beside)+`,"language":"fr"`, 1), resource, resource+many(tc.in), 1)
+			got, removed, err := repair(v, json.RawMessage(raw), factcheck.Repeats)
+			if err != nil || removed != tc.removed || (v.Validate(decode(t, got)) == nil) != (tc.removed > 0) {
+				t.Errorf("%d beside, %d in the fiche: %d removed, %v; want %d", tc.beside, tc.in, removed, err, tc.removed)
+			}
+		}
+		text, err := json.Marshal(resource + `}` + many(21) + `}`)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, err := v.Repair(json.RawMessage(answer("resource", "Vannelle", string(text))), factcheck.Repeats); err != nil || got.FicheAsText {
+			t.Errorf("after a fiche as text: read %t, %v; want it left", got.FicheAsText, err)
+		}
+	})
+
+	t.Run("the fiche is read once, whatever the number of unknown members", func(t *testing.T) {
+		reads := 0
+		counting := func(title string, rest json.RawMessage) func(json.RawMessage) bool {
+			reads++
+			return factcheck.Repeats(title, rest)
+		}
+		raw := strings.Replace(clean, resource, resource+`,"a":"ignore","b":"ignore","c":"ignore"`, 1)
+		if _, removed, err := repair(v, json.RawMessage(raw), counting); err != nil || removed != 3 || reads != 1 {
+			t.Errorf("%d removed, %v, read %d times; want 3, once", removed, err, reads)
+		}
+		reads = 0
+		if _, _, err := repair(v, json.RawMessage(clean), counting); err != nil || reads != 0 {
+			t.Errorf("a clean answer: %v, read %d times; want none", err, reads)
+		}
+	})
 
 	t.Run("beside a fiche without a known template, everything stays", func(t *testing.T) {
 		raw := answer("tip", "T", `{"template":"book"},"category_dummy":"ignore"`)
@@ -341,9 +392,12 @@ func TestRepairFicheText(t *testing.T) {
 		{"empty members of another type after it", fiche + `, "practical_info": [], "best_time": "", "maps_query": ""}`, 3},
 		{"the envelope again after it", fiche + `, "content_ok": true, "content_issue": "", "freshness": "dated", "language": "en", "tags_note": ""}`, 5},
 		{"a list of the envelope, its spaces aside", fiche + `, "tags": [ "a-b", "c-d" ]}`, 1},
-		{"a member that repeats the fiche", fiche + `, "key_points": ["HTTP 429 au-delà.", "Version 0.9.2."]}`, 1},
+		{"a member that repeats the fiche", fiche + `, "key_points": ["HTTP 429.", "Vannelle 0.9.2."]}`, 1},
+		{"the first member of the envelope again", fiche + `, "type": {"key": "resource"}}`, 1},
 
 		{"another value of the envelope", fiche + `, "content_ok": false}`, -1},
+		{"another first member of the envelope", fiche + `, "type": {"key": "tip"}}`, -1},
+		{"a sentence without any figure", fiche + `, "pitfalls": ["Ne jamais partager la limite."]}`, -1},
 		{"another language", fiche + `, "language": "fr"}`, -1},
 		{"a new figure", fiche + `, "key_points": ["HTTP 503."]}`, -1},
 		{"a new address", fiche + `, "links": [{"label": "a", "url": "https://example.net/b"}]}`, -1},
@@ -407,7 +461,7 @@ func TestRepairFicheText(t *testing.T) {
 			},
 			{
 				"the title among them holds the figure of another", ``,
-				`, "summary": "Version 0.9.2.", "title": "Vannelle 0.9.2", "language": "en", "freshness": "dated", "content_ok": true, "content_issue": null}`,
+				`, "summary": "Vannelle 0.9.2.", "title": "Vannelle 0.9.2", "language": "en", "freshness": "dated", "content_ok": true, "content_issue": null}`,
 				`,"fiche":` + fiche + `,"title":"Vannelle 0.9.2","language":"en","freshness":"dated","content_ok":true,"content_issue":null}`, 1,
 			},
 			{"one contradicts", `,"title":"V","language":"fr"`, `, "language": "en", "freshness": "dated", "content_ok": true, "content_issue": ""}`, "", 0},

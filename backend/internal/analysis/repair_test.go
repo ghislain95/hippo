@@ -148,7 +148,7 @@ func TestRepeatedUnknownMembers(t *testing.T) {
 			`"ingredients":[{"name":"courge","quantity":"1,2 kg"}],"steps":["Cuire."],"tips":[]}`
 		e, it, _ := analysed(t, func(in input) input {
 			return in.with("type", map[string]any{"key": "recipe"}).with("fiche", json.RawMessage(
-				strings.Replace(recipe, `"servings"`, `"summary":"DISTINCTIVE, pour 6 personnes en 25 minutes.","servings"`, 1)))
+				strings.Replace(recipe, `"servings"`, `"summary":"Cuire 1,2 kg de courge pour 6 personnes.","servings"`, 1)))
 		})
 		e.wantFiche(t, it, json.RawMessage(recipe), 1)
 		if it.Status != "analyzed" || it.Attempts != 0 {
@@ -158,7 +158,7 @@ func TestRepeatedUnknownMembers(t *testing.T) {
 		for _, line := range e.logLines(t) {
 			counted = counted || line["msg"] == "immediate analysis" && line["removed_members"] == float64(1)
 		}
-		if !counted || strings.Contains(e.logs.String(), "DISTINCTIVE") || strings.Contains(e.logs.String(), "summary") {
+		if !counted || strings.Contains(e.logs.String(), "courge") || strings.Contains(e.logs.String(), "summary") {
 			t.Errorf("want one removed member counted, neither named nor quoted:\n%s", e.logs)
 		}
 	})
@@ -175,19 +175,33 @@ func TestRepeatedUnknownMembers(t *testing.T) {
 	})
 
 	t.Run("An unknown member of the envelope that adds nothing is removed", func(t *testing.T) {
-		e, it, _ := analysed(t, func(in input) input { return in.with("category_dummy", "DISTINCTIVE") })
+		e, it, _ := analysed(t, func(in input) input { return in.with("category_dummy", "ignore") })
 		e.wantFiche(t, it, json.RawMessage(good), 1)
 		if it.Status != "analyzed" || it.Attempts != 0 {
 			t.Errorf("item %s, %d attempts; want analyzed, 0", it.Status, it.Attempts)
 		}
 		e.wantLog(t, map[string]string{"msg": "immediate analysis", "outcome": "analyzed"})
-		if strings.Contains(e.logs.String(), "DISTINCTIVE") || strings.Contains(e.logs.String(), "category_dummy") {
+		if strings.Contains(e.logs.String(), "ignore") || strings.Contains(e.logs.String(), "category_dummy") {
 			t.Errorf("the logs name or quote the removed member:\n%s", e.logs)
 		}
 	})
 
 	t.Run("An unknown member of the envelope that holds a new fact rejects the answer", func(t *testing.T) {
 		askedAgain(t, func(in input) input { return in.with("summary", "Refus avec HTTP 429.") })
+	})
+
+	t.Run("An unknown member that holds new words rejects the answer", func(t *testing.T) {
+		for _, member := range []string{
+			`"pitfalls":["Ne jamais mélanger avec de la javel."]`,
+			`"details":[{"heading":"Limites","body":"Ne marche jamais sur une plaque à induction."}]`,
+			`"extra_section":[{"heading":"Limites","body":"Une plaque seulement."}]`,
+			`"commands":["git reset HEAD","make deploy"]`, `"command":"npm install foo"`, `"note":"Attendre quarante minutes."`,
+			`"address":"place du Marché, Lille"`, `"contact":"aide@example.org"`,
+		} {
+			askedAgain(t, func(in input) input {
+				return in.with("type", map[string]any{"key": "tip"}).with("fiche", json.RawMessage(strings.TrimSuffix(string(tipFiche), "}")+`,`+member+`}`))
+			})
+		}
 	})
 
 	t.Run("An unknown member that holds a new address rejects the answer", func(t *testing.T) {

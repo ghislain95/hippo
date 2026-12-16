@@ -99,9 +99,8 @@ var update = flag.Bool("update", false, "rewrite testdata/wire.golden.json")
 //
 //	go test ./internal/analysis/schema -run TestWireGolden -update
 //
-// The last one measured gave 36 valid fiches of 36 on 2026-12-16
-// (testdata/eval/reports/2026-12-16-prompt-v5-2.md at the root of the backend). The one with the free
-// sections is not measured yet: the gate of the change free-sections (its design, D9) does it.
+// This one gave 67 valid fiches of 67 plays on 2026-12-16 (2026-12-16-prompt-v7-7.md and -v7-8.md in
+// testdata/eval/reports, at the root of the backend).
 func TestWireGolden(t *testing.T) {
 	const file = "testdata/wire.golden.json"
 	var got bytes.Buffer

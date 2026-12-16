@@ -59,6 +59,7 @@ Each scenario of the deltas is one test named after it, written first and seen f
 - [x] 8b.5 Update the same two documents and D11; verify `make check-docs` and `make check-openspec` pass
 - [x] 8b.6 `factcheck`: « quarante » and « quarantaine », once rewritten by the linter, hold 40 again; a test compares the whole table, and misspell leaves both words alone
 - [x] 8b.7 After the last gate run (D14): an unknown member beside the fiche, and the members of the envelope written after a fiche as text; tests first, replay of the rejected answers, the two documents
+- [x] 8b.8 After the end-to-end review: the words of an unknown member compared too, the fiche read once and 20 such members at most, three surviving mutants killed; D11, D14, the delta and the two documents follow, with the schema really sent and the figures of the final reports
 
 ## 9. Gate (paid)
 

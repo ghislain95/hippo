@@ -15,7 +15,6 @@ package factcheck
 
 import (
 	"encoding/json"
-	"slices"
 	"strings"
 )
 
@@ -83,27 +82,6 @@ func UnknownFacts(item Item, fiche json.RawMessage) ([]string, error) {
 		unknown = append(unknown, strings.ToValidUTF8(read.text[f.start:f.end], "�"))
 	}
 	return unknown, nil
-}
-
-// Repeats tells whether a fiche loses nothing without borrowed, the object of one member that stands
-// beside those of rest (RG-35, free-sections design D11): its facts are all in rest or in title, its
-// addresses and its code blocks all in rest. What cannot be read repeats nothing.
-func Repeats(title string, rest, borrowed json.RawMessage) bool {
-	fiche, err := readFiche(rest)
-	if err != nil {
-		return false
-	}
-	added, err := readFiche(borrowed)
-	if err != nil {
-		return false
-	}
-	facts, _ := scan(added.text)
-	_, held := scan(title + "\n" + fiche.text)
-	links := LinksOf(Item{Source: fiche.text})
-	return !slices.ContainsFunc(facts, func(f fact) bool { return !held.holds(f) }) &&
-		len(links.missingFrom(added.text)) == 0 &&
-		!slices.ContainsFunc(bareAddress.FindAllString(added.text, -1), func(address string) bool { return !links.Has(address) }) &&
-		fiche.hasCode(added.code)
 }
 
 // missing returns the facts of source that held does not have, the furniture of the page left out,

@@ -17,6 +17,7 @@ type ficheText struct {
 	members map[string]any // top-level members, numbers as json.Number
 	text    string         // every string and number, one per line; never a member name
 	code    []string       // the text of every code block
+	flags   bool           // it holds a true or a false, which text does not tell
 }
 
 func readFiche(raw json.RawMessage) (ficheText, error) {
@@ -33,6 +34,8 @@ func readFiche(raw json.RawMessage) (ficheText, error) {
 		case string:
 			text.WriteString(v)
 			text.WriteByte('\n')
+		case bool:
+			fiche.flags = true
 		case json.Number:
 			text.WriteString(v.String())
 			text.WriteByte('\n')

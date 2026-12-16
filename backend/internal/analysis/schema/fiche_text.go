@@ -48,18 +48,21 @@ func (t *tree) readFicheText(raw json.RawMessage, repeats Repeats) (json.RawMess
 	had := len(answer)
 	var others []member
 	for _, m := range extra {
-		has := slices.IndexFunc(answer, func(of member) bool { return of.key == m.key })
+		has := slices.ContainsFunc(answer, func(of member) bool { return of.key == m.key })
 		switch {
-		case has < 0 && t.inEnvelope(m):
+		case !has && t.inEnvelope(m):
 			answer = append(answer, m)
 		case isEmpty(m.value):
-		case has >= 0:
-			if !sameValue(answer[has].value, m.value) {
+		case has:
+			if !sameMember(answer, m) {
 				return raw, 0, false, nil // content_ok false after true is a contradiction, not a repeat
 			}
 		default:
 			others = append(others, m)
 		}
+	}
+	if len(others) > maxUnknown {
+		return raw, 0, false, nil
 	}
 	// The title may be one of the members that just took their place.
 	nodes, err := t.fiche(object)

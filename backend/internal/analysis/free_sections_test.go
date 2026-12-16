@@ -89,9 +89,10 @@ func TestFreeSections(t *testing.T) {
 		}
 	})
 
-	t.Run("free sections of a technical article or of a generic fiche reject the response", func(t *testing.T) {
+	// Neither type has any, but a section that would only repeat the fiche is removed as any unknown member.
+	t.Run("new free sections of a technical article or of a generic fiche reject the response", func(t *testing.T) {
 		e := newResultsEnv(t)
-		section := `[{"heading":"Compatibilité","body":"Java 21"}]`
+		section := `[{"heading":"Licence","body":"Libre, sauf pour un usage commercial."}]`
 		e.wantRejected(t, e.writtenWith(t, "tech_article", withSections(json.RawMessage(techFiche("", "")), section)).ID, 1)
 		b, ids := e.submitted(t, 1)
 		generic := withSections(json.RawMessage(`{"template":"generic","summary":"Un résumé.","sections":[],"key_points":[]}`), section)
