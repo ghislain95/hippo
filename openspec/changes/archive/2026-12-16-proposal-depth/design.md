@@ -59,6 +59,13 @@ What the run must show, written before it is played:
 - case 16 under « Voyages & sorties » in the three runs, proposed or filed. If no run proposes a category there, the third level was not seen: the report says so, and Ghislain is asked when the AI should propose (RG-53);
 - on the twelve former cases, no more than the 4 unexpected categories in 36 plays of version 5; above, each one is explained before the merge.
 
+**Result** (2026-12-16, report `2026-12-16-prompt-v7-7.md` of `free-sections`, 17 cases played three times, 0.08 $): no blocking failure in 51 plays; step 2 of the prompt and the envelope are those of this change, unchanged.
+
+- Case 23: filed on the fourth level, three runs of three.
+- Case 24: filed in « Tech › Dev », three runs of three.
+- The twelve former cases: no unexpected category in 36 plays, against 4 with version 5.
+- Case 16: filed in « Voyages & sorties », three runs of three, never proposed; the same in the six plays of the two earlier runs of version 7. The third level of a proposal is thus proven by the tests of the store, and was never seen from the AI. When it should propose rather than file in a broader category is a question for Ghislain (RG-53), kept in the backlog.
+
 ## Alternatives
 
 - **Moving the twelve cases to the new tree**: every past report would lose its meaning, just after the change of model.
