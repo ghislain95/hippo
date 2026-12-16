@@ -20,7 +20,7 @@ type Answer struct {
 	Title        string
 	TypeKey      string
 	TypeProposed bool
-	// CategoryPath is « root › sub-category », or the root alone.
+	// CategoryPath is every name from the root down to the category, joined by « › ».
 	CategoryPath     string
 	CategoryProposed bool
 	Tags             []string
@@ -57,8 +57,12 @@ func Check(e Expected, a Answer) []Failure {
 	if !slices.Contains(e.Types, a.TypeKey) && (!a.TypeProposed || !e.MayProposeType) {
 		fail(false, checkType, classified(a.TypeKey, a.TypeProposed, e.Types))
 	}
-	if !slices.Contains(e.Categories, a.CategoryPath) && (!a.CategoryProposed || !e.MayProposeCategory) {
-		fail(false, checkCategory, classified(a.CategoryPath, a.CategoryProposed, e.Categories))
+	if !slices.Contains(e.Categories, a.CategoryPath) && (!a.CategoryProposed || !e.mayPropose(a.CategoryPath)) {
+		expected := slices.Clone(e.Categories)
+		for _, parent := range e.ProposedUnder {
+			expected = append(expected, "une proposition sous "+parent)
+		}
+		fail(false, checkCategory, classified(a.CategoryPath, a.CategoryProposed, expected))
 	}
 	if e.ContentOK != nil && *e.ContentOK != a.ContentOK {
 		fail(false, "`content_ok` inattendu", fmt.Sprint(a.ContentOK))
@@ -120,6 +124,15 @@ func CheckMissing(e Expected, missing factcheck.Missing) []Failure {
 func inputItem(c Case) factcheck.Item {
 	in := c.Input
 	return factcheck.Item{Source: sourceOf(c), Note: strings.Join([]string{in.UserNote, in.Title, in.SiteName}, "\n"), URL: in.URL}
+}
+
+// mayPropose tells whether a category proposed at path is acceptable.
+func (e Expected) mayPropose(path string) bool {
+	if !e.MayProposeCategory || len(e.ProposedUnder) == 0 {
+		return e.MayProposeCategory
+	}
+	at := strings.LastIndex(path, pathSeparator)
+	return at >= 0 && slices.Contains(e.ProposedUnder, path[:at])
 }
 
 // CheckLinks looks in the fiche of a for the addresses that the input of c does not hold, in a link,

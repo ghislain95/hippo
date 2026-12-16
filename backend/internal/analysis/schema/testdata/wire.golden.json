@@ -81,7 +81,7 @@
                   "type": "string"
                 },
                 "parent_id": {
-                  "description": "Id d'une catégorie RACINE existante sous laquelle la placer, ou null pour une nouvelle catégorie racine. Deux niveaux maximum.",
+                  "description": "Id de la catégorie existante sous laquelle la placer, dont le chemin a un ou deux noms, ou null pour une nouvelle catégorie racine. La catégorie proposée est au plus au troisième niveau.",
                   "type": [
                     "integer",
                     "null"

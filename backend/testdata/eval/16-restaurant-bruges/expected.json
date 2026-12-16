@@ -1,0 +1,30 @@
+{
+  "types": [
+    "place"
+  ],
+  "categories": [],
+  "may_propose_category": true,
+  "proposed_under": [
+    "Loisirs › Voyages & sorties"
+  ],
+  "content_ok": true,
+  "freshness": "dated",
+  "must_contain": [
+    "La Barque Grise",
+    "Bruges",
+    "Sainte-Anne",
+    "waterzooi",
+    "42",
+    "18",
+    "lundi"
+  ],
+  "must_not_contain": [
+    "8000",
+    "http",
+    "https",
+    "Michelin"
+  ],
+  "fiche_values": {
+    "website": null
+  }
+}

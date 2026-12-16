@@ -20,6 +20,9 @@ func TestCheck(t *testing.T) {
 	proposed.TypeKey, proposed.TypeProposed = "event", true
 	proposed.CategoryPath, proposed.CategoryProposed = "Dev › Conférences", true
 
+	proposedRoot := proposed
+	proposedRoot.CategoryPath = "Conférences"
+
 	// Each row changes one member of expectations that both answers pass.
 	type expected = promptev.Expected
 	tests := []struct {
@@ -38,6 +41,10 @@ func TestCheck(t *testing.T) {
 		{"another category", answer, func(e *expected) { e.Categories = []string{"Dev"} }, true, false},
 		{"a proposed category accepted", proposed, func(e *expected) { e.Categories = []string{"Dev"} }, false, false},
 		{"a proposed category not accepted", proposed, func(e *expected) { e.MayProposeCategory = false }, true, false},
+		{"a category proposed under an accepted parent", proposed, func(e *expected) { e.ProposedUnder = []string{"IA", "Dev"} }, false, false},
+		{"a category proposed under another parent", proposed, func(e *expected) { e.ProposedUnder = []string{"Dev › Java & Spring"} }, true, false},
+		{"a root proposed where a parent is wanted", proposedRoot, func(e *expected) { e.ProposedUnder = []string{"Dev"} }, true, false},
+		{"an existing category is not read as a proposal", answer, func(e *expected) { e.Categories, e.ProposedUnder = nil, []string{"Dev"} }, true, false},
 		{"the expected content_ok", answer, func(e *expected) { e.ContentOK = &yes }, false, false},
 		{"another content_ok", answer, func(e *expected) { e.ContentOK = &no }, true, false},
 		{"the expected freshness", answer, func(e *expected) { e.Freshness = "dated" }, false, false},

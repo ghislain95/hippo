@@ -208,8 +208,8 @@ func categoriesWithoutKey(ctx context.Context, tx *sql.Tx, userID string) ([]cat
 // (design D6 step 3). Its parent is corrected first (RG-55, correctedParent). Then a non-deleted
 // category of the user under the same parent with the same normalised name is reused unchanged
 // (RG-54, RG-56); otherwise one is inserted proposed, without a colour nor an icon of its own (RG-59,
-// RG-130), with its own change_seq. A proposal is thus a root or directly under one, whatever the depth of the
-// tree (RG-55).
+// RG-130), with its own change_seq. A proposal is thus on the third level at most, whatever the depth
+// of the tree (RG-55).
 func resolveProposedCategory(ctx context.Context, tx *sql.Tx, userID string, p ProposedCategory, date string) (int64, error) {
 	parentID, err := correctedParent(ctx, tx, userID, p.ParentID)
 	if err != nil {
@@ -241,11 +241,16 @@ func resolveProposedCategory(ctx context.Context, tx *sql.Tx, userID string, p P
 	return id, nil
 }
 
+// maxProposalParentLevel is the deepest level of the parent of a proposed category, so that the AI
+// proposes down to the third one (RG-55). A root is at level 1.
+const maxProposalParentLevel = 2
+
 // correctedParent returns the parent a proposed category of userID goes under (RG-55): NULL
 // for a root. A merged parent is first replaced by the live category its merges end at (RG-74,
-// manage-categories design D8), then by the root this one is under, at any level (category-levels
-// design D6). Only a live category of the user counts: an unknown parent, one deleted by hand, one
-// whose chain of parents reaches no live root, or another user's gives a root.
+// manage-categories design D8), then, when this one is too deep, by the category of the
+// last level allowed that it is under (proposal-depth design D1). Only a live category of the user
+// counts: an unknown parent, one deleted by hand, one whose chain of parents reaches no live root,
+// or another user's gives a root.
 func correctedParent(ctx context.Context, tx *sql.Tx, userID string, proposed *int64) (sql.Null[int64], error) {
 	root := sql.Null[int64]{}
 	if proposed == nil {
@@ -262,7 +267,7 @@ func correctedParent(ctx context.Context, tx *sql.Tx, userID string, proposed *i
 	if err != nil {
 		return root, fmt.Errorf("read proposed parent: %w", err)
 	}
-	above, found := tree.rootOf(parentID)
+	above, found := tree.upToLevel(parentID, maxProposalParentLevel)
 	return sql.Null[int64]{V: above, Valid: found}, nil
 }
 
