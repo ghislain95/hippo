@@ -211,6 +211,13 @@ func TestNoise(t *testing.T) {
 		"A\u0300 lire aussi : 12 astuces pour Kafka", "« Lire aussi » Nos revues de code en 30 minutes", "**Lire aussi :** PostgreSQL 18.1 en détail",
 		"→ Voir aussi : 7 erreurs à éviter", "Voir aussi sur ce site : 7 erreurs à éviter", "Sur le même thème : Java 25 en production",
 		"Vous aimerez aussi 5 recettes de gratin", "Read also: 10 tips for Go 1.27", "Related: Kafka 4.1 in production",
+		// The counters of a code repository (free-sections design D8).
+		"42 contributeurs", //nolint:misspell // French
+		"3 branches. 12 tags.", "main. 214 commits. 3 branches. 12 tags.", "1 branch", "Releases 12.", "12 releases", "1 release",
+		"1.2k stars", "12,345 stars", "Stars 1 204", "340 forks", "Forks: 34", "Forks (34)", "18 watchers", "18 watching",
+		"42 contributors", "Contributors 42", "Branches 3 | Tags 12", "Brindille · 1.2k stars · 340 forks",
+		"Languages: Java 97.8 %, Shell 2.2 %.", "Languages Java 97.8% Shell 2.2%", "Langages : Java 97,8 %, Shell 2,2 %",
+		"Language: C++ 100 %", "Languages: Jupyter Notebook 88.1%, C# 9%, Visual Basic .NET 2.9%",
 		"Related articles: 10 tips", "You may also like 3 easy curries", "Un dernier mot. À lire aussi : Nos revues de code en 30 minutes",
 	} {
 		if got := check(t, source, "", note(t, "rien")); got.Facts != 0 {
@@ -222,6 +229,11 @@ func TestNoise(t *testing.T) {
 		"Le lot passe à 214 commits par jour", "Il lit 8 pages par minute", "La durée est de 30 minutes", "Durée : environ 30 minutes.",
 		"Publié le 3 novembre 2026 avec 12 corrections", "Le ratio est de 4/5 en charge", "38 connexions", "En 2026, 310 jobs par seconde",
 		"3 novembre 2026 · 310 jobs par seconde", "Débit | 4/5",
+		"Le plugin accepte 12 tags par image", "Le plugin accepte 12 tags", "12 tags par image", "Supprimer les 3 branches mortes",
+		"Le dépôt a 1.2k stars depuis mars", "12 forks en parallèle", "Les releases 12 et 13 sont supportées", "Max 12 tags",
+		"Release 12", "Tag 12", "Releases: 0.9.2", "Releases 3.5", "Latest: 0.9.2, 14 September 2026.", "3.5 stars",
+		"Languages: 30 % de plus en un an", "Languages: usage grew 30 %", "Java 97.8 %, Shell 2.2 %", "Languages: Java 21 at least",
+		"Languages: Java 97.8 %, Shell 2.2 %, soit 4200 lignes",
 		"Lire aussi la variable MAX_CONN=200 avant de démarrer", "Read also accepts --timeout=30", "Voir aussi : --max-wait=30 limite l'attente",
 		"À lire aussi : server.tomcat.threads.max passe à 200", "Related: max_connections is now 200", "Lire aussi : -Xmx512m suffit pour 200 clients",
 		"Voir aussi l'option --max-wait=30 du pool", "Voir aussi la limite : 200 connexions", "Sur le même thème, le lot de 20 donne 7900 jobs",
@@ -300,13 +312,18 @@ func TestPassages(t *testing.T) {
 	})
 }
 
-// The resource fiche has no place for versions nor commands: the reason why the second pass leaves
-// it out (design D7).
+// The fiche that the first run gave to a library, without free sections, lost most facts of its page:
+// what its second pass now puts there (free-sections design D8). The counters of the repository are not
+// among them.
 func TestResourceCase(t *testing.T) {
 	t.Parallel()
 	c := loadCase(t, "08-java-library-repo")
 	if got := check(t, c.source, c.title, c.fiche); got.Facts < 15 {
 		t.Errorf("missing %d %q, want most facts of the page", got.Facts, got.Passages)
+	} else if slices.ContainsFunc(got.Passages, func(passage string) bool {
+		return strings.Contains(passage, "tags") || strings.Contains(passage, "branches") || strings.HasPrefix(passage, "Languages")
+	}) {
+		t.Errorf("the counters of the repository are missing: %q", got.Passages)
 	}
 }
 
@@ -330,7 +347,7 @@ func TestHostileSources(t *testing.T) {
 		"letters": fill("a"), "digits and letters": fill("1h"), "hashes": fill("3f"), "spaces": fill(" "), "number words": fill("vingt-"),
 		"links": fill("http://"), "link and port": fill("x://1:1"), "list markers": fill("1. "), "lines": fill("1\n"),
 		"dates": fill("2026-12-15"), "slashes": fill("1/"), "separators": fill("1·"), "colons": fill("a: "),
-		"sentences": fill("A. "), "hours": fill("1 h "), "options": fill("--ab "), "accents": fill("é"), "short options": fill("-Xa1 "), "steps": fill("step 1"), "labels": fill("À lire aussi 1 "), "label lines": fill("Voir aussi sur a 1\n"),
+		"sentences": fill("A. "), "hours": fill("1 h "), "options": fill("--ab "), "accents": fill("é"), "short options": fill("-Xa1 "), "steps": fill("step 1"), "labels": fill("À lire aussi 1 "), "label lines": fill("Voir aussi sur a 1\n"), "shares": fill("Languages: Java 9 %, "), "counters": fill("Stars 1 "),
 	} {
 		t.Run(name, func(t *testing.T) {
 			start := time.Now()

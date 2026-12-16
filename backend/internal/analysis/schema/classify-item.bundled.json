@@ -26,6 +26,13 @@
       ],
       "type": "object"
     },
+    "common_extraSections": {
+      "description": "Sections libres : ce qui est important dans la source et n'a sa place dans aucun autre champ de la fiche. Liste vide sinon : ne pas remplir, ne pas répéter un autre champ. Quatre sections au plus.",
+      "items": {
+        "$ref": "#/$defs/common_section"
+      },
+      "type": "array"
+    },
     "common_link": {
       "additionalProperties": false,
       "properties": {
@@ -116,6 +123,9 @@
     "fiche_note": {
       "additionalProperties": false,
       "properties": {
+        "extra_sections": {
+          "$ref": "#/$defs/common_extraSections"
+        },
         "idea": {
           "$ref": "#/$defs/common_text",
           "description": "L'idée reformulée proprement, fidèle à ce que Ghislain a écrit ou dicté. Corriger la forme (dictée, fautes), jamais le fond."
@@ -140,7 +150,7 @@
       ],
       "title": "Fiche : note perso",
       "type": "object",
-      "x-schema-version": 1
+      "x-schema-version": 2
     },
     "fiche_place": {
       "additionalProperties": false,
@@ -165,6 +175,9 @@
             "string",
             "null"
           ]
+        },
+        "extra_sections": {
+          "$ref": "#/$defs/common_extraSections"
         },
         "maps_query": {
           "description": "Texte à chercher dans Plans pour trouver le lieu : nom + adresse ou ville.",
@@ -216,7 +229,7 @@
       ],
       "title": "Fiche : lieu",
       "type": "object",
-      "x-schema-version": 1
+      "x-schema-version": 2
     },
     "fiche_recipe": {
       "additionalProperties": false,
@@ -228,6 +241,9 @@
             "integer",
             "null"
           ]
+        },
+        "extra_sections": {
+          "$ref": "#/$defs/common_extraSections"
         },
         "ingredients": {
           "description": "Tous les ingrédients, avec leurs quantités exactes.",
@@ -307,7 +323,7 @@
       ],
       "title": "Fiche : recette",
       "type": "object",
-      "x-schema-version": 1
+      "x-schema-version": 2
     },
     "fiche_resource": {
       "additionalProperties": false,
@@ -334,6 +350,9 @@
             "type": "object"
           },
           "type": "array"
+        },
+        "extra_sections": {
+          "$ref": "#/$defs/common_extraSections"
         },
         "name": {
           "minLength": 1,
@@ -386,7 +405,7 @@
       ],
       "title": "Fiche : ressource",
       "type": "object",
-      "x-schema-version": 1
+      "x-schema-version": 2
     },
     "fiche_tech_article": {
       "additionalProperties": false,
@@ -460,6 +479,9 @@
     "fiche_tip": {
       "additionalProperties": false,
       "properties": {
+        "extra_sections": {
+          "$ref": "#/$defs/common_extraSections"
+        },
         "materials": {
           "$ref": "#/$defs/common_textList",
           "description": "Matériel ou produits nécessaires, avec les quantités si la source les donne. Liste vide si aucun."
@@ -489,7 +511,7 @@
       ],
       "title": "Fiche : astuce",
       "type": "object",
-      "x-schema-version": 1
+      "x-schema-version": 2
     },
     "fiche_tutorial": {
       "additionalProperties": false,
@@ -500,6 +522,9 @@
             "string",
             "null"
           ]
+        },
+        "extra_sections": {
+          "$ref": "#/$defs/common_extraSections"
         },
         "goal": {
           "$ref": "#/$defs/common_text",
@@ -556,7 +581,7 @@
       ],
       "title": "Fiche : tuto",
       "type": "object",
-      "x-schema-version": 1
+      "x-schema-version": 2
     }
   },
   "$schema": "https://json-schema.org/draft/2020-12/schema",

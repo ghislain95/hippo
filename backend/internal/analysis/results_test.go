@@ -542,7 +542,7 @@ func TestResultApplication(t *testing.T) {
 		if got := e.tagNames(t, it); !slices.Equal(got, []string{"go", "testing"}) {
 			t.Errorf("tags %v, want go and testing", got)
 		}
-		if it.SchemaVersion == nil || *it.SchemaVersion != 1 || it.AnalyzedAt == nil || !it.UpdatedAt.After(before.UpdatedAt) ||
+		if it.SchemaVersion == nil || *it.SchemaVersion != 2 || it.AnalyzedAt == nil || !it.UpdatedAt.After(before.UpdatedAt) ||
 			it.ChangeSeq <= before.ChangeSeq {
 			t.Errorf("schema %v, analyzed_at %v, updated_at %s after %s, change_seq %d after %d", it.SchemaVersion, it.AnalyzedAt,
 				it.UpdatedAt, before.UpdatedAt, it.ChangeSeq, before.ChangeSeq)

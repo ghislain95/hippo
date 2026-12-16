@@ -134,6 +134,9 @@ type Result struct {
 	// RemovedLinks are the links that the analysis removed from the fiches it stored, since the case
 	// does not hold them (RG-37).
 	RemovedLinks []string
+	// UnknownFacts are the numbers and the code-like words of the fiche judged that the case does not
+	// hold: what its reader looks at, no failure. An image has no text to compare with.
+	UnknownFacts []string
 	// Second is set for a case that has a text to check, once its first fiche was written.
 	Second Second
 	// RawInput is the input of the tool call of the answer judged, before its second pass, as the
@@ -302,6 +305,9 @@ func playCase(ctx context.Context, cfg Config, paris *time.Location, c Case, mod
 			}
 			result.RemovedLinks, err = removedLinks(c, stored)
 		}
+		if err == nil && c.Input.Kind != capture.KindImage {
+			result.UnknownFacts, err = factcheck.UnknownFacts(inputItem(c), result.Answer.Fiche)
+		}
 		if err != nil {
 			result.Outcome, result.Reason, result.Answer = OutcomeNoAnswer, reasonHarness, Answer{}
 			return result, err
@@ -311,7 +317,7 @@ func playCase(ctx context.Context, cfg Config, paris *time.Location, c Case, mod
 		if classes.second.outcome == secondCompleted {
 			result.Answer.OutputTokens = second.answer.Usage.Output
 		}
-		result.Failures = append(Check(c.Expected, result.Answer), CheckLinks(c, result.Answer)...)
+		result.Failures = slices.Concat(Check(c.Expected, result.Answer), CheckMissing(c.Expected, result.Second.After), CheckLinks(c, result.Answer))
 		return result, nil
 	}
 

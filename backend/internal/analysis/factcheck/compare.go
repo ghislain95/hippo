@@ -91,13 +91,16 @@ func addsOne(lacked, lacks keys) bool {
 }
 
 // invents tells whether one of written, the facts of a completed fiche, comes neither from the
-// source nor from the first fiche and its title. A value given to a key is no invention when both
-// are known: « set max_connections to 200 » may become max_connections=200.
+// source nor from the first fiche and its title.
 func invents(written []fact, source, first keys) bool {
 	known := maps.Clone(source)
 	maps.Copy(known, first)
-	return slices.ContainsFunc(written, func(f fact) bool { return !known.holds(f) && !known.hasAll(f.pieces) })
+	return slices.ContainsFunc(written, func(f fact) bool { return !isKnown(f, known) })
 }
+
+// isKnown tells whether a text whose keys are known may have given f. A value given to a key is no
+// invention when both are known: « set max_connections to 200 » may become max_connections=200.
+func isKnown(f fact, known keys) bool { return known.holds(f) || known.hasAll(f.pieces) }
 
 // inventsLink tells whether the text of a completed fiche has a link that neither item nor the
 // first fiche has.

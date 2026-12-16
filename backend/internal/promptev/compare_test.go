@@ -167,7 +167,7 @@ func TestComparison(t *testing.T) {
 	}}
 
 	want := promptev.Comparison{
-		Plays: 4, Valid: 3, RejectedAnswers: 3, MissingBefore: 6, MissingAfter: 3, UnexpectedTypes: 1, UnexpectedCategories: 1,
+		Plays: 4, Valid: 3, RejectedAnswers: 3, MissingBefore: 23, MissingAfter: 20, UnexpectedTypes: 1, UnexpectedCategories: 1,
 		SecondPasses: 1, Completed: 1, Calls: 5, Duration: 69200 * time.Millisecond, Longest: 20 * time.Second,
 	}
 	got := run.Comparison("model-a", 0, c.Folder)
@@ -184,11 +184,14 @@ func TestComparison(t *testing.T) {
 	text := report(t, run, c.Folder)
 	wantAll(
 		t, text, "## Comparaison",
-		"| model-a | 1 | 2 sur 2 | 1 | 4 → 1 | 1 | 1 | 1, dont 1 complétée | 44,6 s | 20,0 s | 0,0020 $ |",
+		"| model-a | 1 | 2 sur 2 | 1 | 21 → 18 | 1 | 1 | 1, dont 1 complétée | 44,6 s | 20,0 s | 0,0020 $ |",
 		"| model-a | 2 | 1 sur 2 | 2 | 2 → 2 | 0 | 0 | 0, dont 0 complétée | 24,6 s | 12,3 s | 0,0020 $ |",
-		"| model-a | tous | 3 sur 4 | 3 | 6 → 3 | 1 | 1 | 1, dont 1 complétée | 69,2 s | 20,0 s | 0,0040 $ |",
+		"| model-a | tous | 3 sur 4 | 3 | 23 → 20 | 1 | 1 | 1, dont 1 complétée | 69,2 s | 20,0 s | 0,0040 $ |",
 		"| 12,3 s + 20,0 s |", // each call of a case
 	)
+	if strings.Contains(text, "hors `resource`") {
+		t.Error("the report says that the facts of a resource are left out")
+	}
 	if strings.Index(text, "## Comparaison") > strings.Index(text, "## Cas") {
 		t.Error("the totals come after the cases")
 	}

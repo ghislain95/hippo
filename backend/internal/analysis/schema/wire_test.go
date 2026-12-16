@@ -92,13 +92,16 @@ func at(o map[string]any, keys ...string) any {
 
 var update = flag.Bool("update", false, "rewrite testdata/wire.golden.json")
 
-// TestWireGolden pins the wire schema that was measured: 36 valid fiches of 36 on 2026-12-16
-// (testdata/eval/reports/2026-12-16-prompt-v5-2.md at the root of the backend). The model reads every
-// byte of it, names, order and descriptions, as it reads the prompt: a change, be it from Wire or
-// from a schema of docs/prompt/schemas, needs a run of the eval set before it ships (/eval-prompt,
-// paid, agreed with Ghislain). Then refresh the file, and commit it with the report:
+// TestWireGolden pins the wire schema, so that no change of it goes unseen. The model reads every byte
+// of it, names, order and descriptions, as it reads the prompt: a change, be it from Wire or from a
+// schema of docs/prompt/schemas, needs a run of the eval set before it ships (/eval-prompt, paid,
+// agreed with Ghislain). Refresh the file with the change, and merge it only with the report of the run:
 //
 //	go test ./internal/analysis/schema -run TestWireGolden -update
+//
+// The last one measured gave 36 valid fiches of 36 on 2026-12-16
+// (testdata/eval/reports/2026-12-16-prompt-v5-2.md at the root of the backend). The one with the free
+// sections is not measured yet: the gate of the change free-sections (its design, D9) does it.
 func TestWireGolden(t *testing.T) {
 	const file = "testdata/wire.golden.json"
 	var got bytes.Buffer
@@ -116,7 +119,7 @@ func TestWireGolden(t *testing.T) {
 		t.Fatal(err)
 	}
 	if !bytes.Equal(got.Bytes(), want) {
-		t.Errorf("the wire schema is no longer the measured one, %s: run the eval set, then see the comment of this test", file)
+		t.Errorf("the wire schema is no longer that of %s: it needs a run of the eval set, see the comment of this test", file)
 	}
 }
 
@@ -142,7 +145,8 @@ func TestWireKeywords(t *testing.T) {
 }
 
 // TestWireLosesNothing compares the wire schema with its source, member by member, the definitions
-// in place: the same members, required alike, of the same types but for a string or null.
+// in place: the same members, of the same types but for a string or null, required alike but for the
+// members that a fiche may lack, required on the wire (TestWireExtraSections).
 func TestWireLosesNothing(t *testing.T) {
 	shapes := func(raw []byte) (map[string]string, map[string]string) {
 		root, found, descriptions := object(t, raw), map[string]string{}, map[string]string{}
@@ -162,6 +166,11 @@ func TestWireLosesNothing(t *testing.T) {
 		return found, descriptions
 	}
 	source, sourceDescriptions := shapes(schema.ClassifyItem)
+	for path, shape := range source {
+		if source[path+"/extra_sections"] != "" {
+			source[path] = strings.TrimSuffix(shape, "]") + ` "extra_sections"]`
+		}
+	}
 	got, descriptions := shapes(wire(t))
 	if len(source) < 100 {
 		t.Fatalf("%d schemas in the source: the walk is broken", len(source))
@@ -230,6 +239,13 @@ func TestWireOrder(t *testing.T) {
 		{"type", "category", "tags", "title", "fiche", "language", "freshness", "content_ok", "content_issue"},
 		{"template", "tldr", "key_changes", "details", "versions", "pitfalls", "links"},
 		{"heading", "body", "code"},
+		{"template", "goal", "prerequisites", "steps", "expected_result", "troubleshooting", "extra_sections"},
+		{"template", "tip", "steps", "materials", "warnings", "extra_sections"},
+		{"template", "servings", "prep_minutes", "cook_minutes", "ingredients", "steps", "tips", "extra_sections"},
+		{"template", "name", "place_kind", "city", "address", "what_to_do", "practical_info", "best_time", "website", "maps_query", "extra_sections"},
+		{"template", "name", "what_it_is", "use_cases", "when_to_use", "url", "pricing", "alternatives", "extra_sections"},
+		{"template", "idea", "key_points", "leads", "extra_sections"},
+		{"template", "summary", "sections", "key_points"},
 		{"language", "code", "caption"},
 	} {
 		// The members of one object follow each other: find the object that starts with the first.
@@ -255,6 +271,47 @@ func TestWireOrder(t *testing.T) {
 			t.Errorf("no object has its members in the order %q", members)
 		}
 	}
+}
+
+// TestWireExtraSections: the model always writes the free sections, last, where a fiche may lack them
+// (free-sections design D3).
+func TestWireExtraSections(t *testing.T) {
+	last := func(t *testing.T, raw []byte, def string) (required []any, named bool) {
+		t.Helper()
+		fiche, ok := at(object(t, raw), "$defs", def).(map[string]any)
+		if !ok {
+			t.Fatalf("no definition %s", def)
+		}
+		required, _ = fiche["required"].([]any)
+		return required, at(fiche, "properties", "extra_sections") != nil
+	}
+	for _, template := range []string{"tutorial", "tip", "recipe", "place", "resource", "note"} {
+		before, _ := last(t, schema.ClassifyItem, "fiche_"+template)
+		got, named := last(t, wire(t), "fiche_"+template)
+		if !named || slices.Contains(before, any("extra_sections")) || !slices.Equal(got, append(slices.Clone(before), "extra_sections")) {
+			t.Errorf("%s: required %v on the wire, %v in the source; want extra_sections required last on the wire only", template, got, before)
+		}
+	}
+	for _, template := range []string{"tech_article", "generic"} {
+		if _, named := last(t, wire(t), "fiche_"+template); named {
+			t.Errorf("%s has free sections", template)
+		}
+	}
+
+	t.Run("each member that a fiche may lack, and no other object's", func(t *testing.T) {
+		const object = `{"type":"object","additionalProperties":false,"required":["b"],"properties":{` +
+			`"a":{"type":"string"},"b":{"type":"string"},"c":{"type":"string"}}}`
+		got, err := schema.Wire([]byte(`{"anyOf":[{"$ref":"#/$defs/fiche_x"},{"$ref":"#/$defs/common_x"}],"$defs":{"fiche_x":` + object + `,"common_x":` + object + `}}`))
+		if err != nil {
+			t.Fatal(err)
+		}
+		wired := `{"type":"object","properties":{"b":{"type":"string"},"a":{"type":"string"},"c":{"type":"string"}},"required":[%s],"additionalProperties":false}`
+		want := `{"anyOf":[{"$ref":"#/$defs/fiche_x"},{"$ref":"#/$defs/common_x"}],"$defs":{"common_x":` + fmt.Sprintf(wired, `"b"`) +
+			`,"fiche_x":` + fmt.Sprintf(wired, `"b","a","c"`) + `}}`
+		if string(got) != want {
+			t.Errorf("Wire =\n%s\nwant\n%s", got, want)
+		}
+	})
 }
 
 // nullMember matches a member whose value is null.
@@ -283,7 +340,7 @@ func TestWireRoundTrip(t *testing.T) {
 	if err != nil || len(files) < 8 {
 		t.Fatalf("examples = %v, %v", files, err)
 	}
-	emptied := 0
+	emptied, sectioned := 0, 0
 	for _, file := range files {
 		raw, err := os.ReadFile(file)
 		if err != nil {
@@ -296,6 +353,16 @@ func TestWireRoundTrip(t *testing.T) {
 			emptied++
 			return bytes.Replace(member, []byte("null"), []byte(`""`), 1)
 		})
+		// Under the wire schema, the model writes the list of free sections even when it is empty.
+		template := strings.TrimSuffix(filepath.Base(file), ".json")
+		if !slices.Contains([]string{"tech_article", "generic"}, template) && !bytes.Contains(raw, []byte(`"extra_sections"`)) {
+			sectioned++
+			start := []byte(`"template": "` + template + `",`)
+			if !bytes.Contains(written, start) {
+				t.Fatalf("%s does not start its fiche with its template", filepath.Base(file))
+			}
+			written = bytes.Replace(written, start, append(slices.Clone(start), `"extra_sections": [],`...), 1)
+		}
 		if err := compiled.Validate(decode(t, written)); err != nil {
 			t.Errorf("%s does not fit the wire schema: %v", filepath.Base(file), err)
 		}
@@ -312,8 +379,8 @@ func TestWireRoundTrip(t *testing.T) {
 			}
 		}
 	}
-	if emptied == 0 {
-		t.Error("no example has an unknown string: the round trip proves nothing")
+	if emptied == 0 || sectioned == 0 {
+		t.Errorf("%d unknown strings, %d empty lists of free sections: the round trip proves nothing", emptied, sectioned)
 	}
 }
 

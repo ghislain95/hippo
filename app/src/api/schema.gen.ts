@@ -1457,8 +1457,11 @@ export interface components {
              */
             template: "generic";
         };
+        /** @description Sections libres : ce qui est important dans la source et n'a sa place dans aucun autre champ de la fiche. Liste vide sinon : ne pas remplir, ne pas répéter un autre champ. Quatre sections au plus. */
+        FicheExtraSections: components["schemas"]["FicheSection"][];
         /** Fiche : note perso */
         FicheNote: {
+            extra_sections?: components["schemas"]["FicheExtraSections"];
             /** @description L'idée reformulée proprement, fidèle à ce que Ghislain a écrit ou dicté. Corriger la forme (dictée, fautes), jamais le fond. */
             idea: components["schemas"]["FicheText"];
             /** @description Points clés de la note. Liste vide si la note tient en une idée. */
@@ -1484,6 +1487,7 @@ export interface components {
             best_time: string | null;
             /** @description Ville. null si inconnue. */
             city: string | null;
+            extra_sections?: components["schemas"]["FicheExtraSections"];
             /** @description Texte à chercher dans Plans pour trouver le lieu : nom + adresse ou ville. */
             maps_query: string;
             name: string;
@@ -1505,6 +1509,7 @@ export interface components {
         FicheRecipe: {
             /** @description Temps de cuisson en minutes. null si la source ne le donne pas : ne pas estimer. */
             cook_minutes: number | null;
+            extra_sections?: components["schemas"]["FicheExtraSections"];
             /** @description Tous les ingrédients, avec leurs quantités exactes. */
             ingredients: {
                 /** @description Sous-partie de la recette si la source en a (« Pâte », « Garniture »). */
@@ -1535,6 +1540,7 @@ export interface components {
                 name: string;
                 note?: string | null;
             }[];
+            extra_sections?: components["schemas"]["FicheExtraSections"];
             name: string;
             /** @description Licence ou prix si la source le précise (« open source, MIT », « gratuit jusqu'à 3 projets »). null sinon. */
             pricing: string | null;
@@ -1577,6 +1583,7 @@ export interface components {
         };
         /** Fiche : astuce */
         FicheTip: {
+            extra_sections?: components["schemas"]["FicheExtraSections"];
             /** @description Matériel ou produits nécessaires, avec les quantités si la source les donne. Liste vide si aucun. */
             materials: components["schemas"]["FicheTextList"];
             /** @description Les étapes courtes, dans l'ordre. Liste vide si l'astuce tient en une phrase. */
@@ -1595,6 +1602,7 @@ export interface components {
         FicheTutorial: {
             /** @description Comment vérifier que ça a marché. null si la source ne le dit pas. */
             expected_result: string | null;
+            extra_sections?: components["schemas"]["FicheExtraSections"];
             /** @description Ce qu'on obtient à la fin, en une ou deux phrases. */
             goal: components["schemas"]["FicheText"];
             /** @description Ce qu'il faut avoir ou savoir avant de commencer, avec les versions si la source les donne. Liste vide si aucun. */

@@ -15,6 +15,7 @@ type node struct {
 	Type       types            `json:"type"`
 	Pattern    string           `json:"pattern"`
 	Properties map[string]*node `json:"properties"`
+	Required   []string         `json:"required"`
 	Items      *node            `json:"items"`
 	AnyOf      []*node          `json:"anyOf"`
 }
@@ -38,6 +39,10 @@ func readTree(bundled []byte) (*tree, error) {
 //
 //   - each object member that its schema does not name and whose value is exactly null, "", [] or {}
 //     is removed, at any depth (haiku-5-5 design D5). An array entry is never removed;
+//   - a member of the fiche itself that its schema names but does not require, its free sections, is
+//     removed when its value is one of these (free-sections design D3): the wire schema requires it,
+//     and a stored fiche has none rather than an empty one. It is not counted: the model was asked for
+//     it. Below, an optional member stays, such as the empty code of a section;
 //   - an empty string becomes null where the schema allows a string or null: the wire schema has no
 //     null there (Wire, design D13).
 //
@@ -48,28 +53,39 @@ func readTree(bundled []byte) (*tree, error) {
 // raw is one valid JSON value without repeated member: the caller checks both first, so that a
 // removal never hides a repeated member. The members that stay keep their order and their bytes.
 func (v *Validator) Repair(raw json.RawMessage) (json.RawMessage, int, error) {
-	repaired, done, err := v.tree.repair(raw, []*node{&v.tree.node}, true)
+	repaired, done, err := v.tree.repair(raw, []*node{&v.tree.node}, inAnswer)
 	if err != nil {
 		return nil, 0, fmt.Errorf("repair the answer: %w", err)
 	}
 	return repaired, done.removed, nil
 }
 
-// repairs counts the members removed and the empty strings made null.
-type repairs struct{ removed, nulled int }
+// repairs counts the unknown members removed, the optional members of the fiche left out because they
+// were empty, and the empty strings made null.
+type repairs struct{ removed, omitted, nulled int }
 
 func (r *repairs) add(other repairs) {
 	r.removed += other.removed
+	r.omitted += other.omitted
 	r.nulled += other.nulled
 }
 
-// repair repairs raw, a value that one of nodes describes; root tells the answer itself. The
-// schema has no cycle, so the depth of the walk is the schema's, whatever raw holds.
-func (t *tree) repair(raw json.RawMessage, nodes []*node, root bool) (json.RawMessage, repairs, error) {
+// place is where a value stands in an answer.
+type place int
+
+const (
+	inAnswer place = iota // the answer itself
+	inFiche               // its fiche itself
+	below                 // anywhere else
+)
+
+// repair repairs raw, a value that one of nodes describes, at the place at. The schema has no
+// cycle, so the depth of the walk is the schema's, whatever raw holds.
+func (t *tree) repair(raw json.RawMessage, nodes []*node, at place) (json.RawMessage, repairs, error) {
 	nodes = t.expand(nodes)
 	switch raw = bytes.TrimSpace(raw); {
 	case bytes.HasPrefix(raw, []byte("{")):
-		return t.repairObject(raw, nodes, root)
+		return t.repairObject(raw, nodes, at)
 	case bytes.HasPrefix(raw, []byte("[")):
 		return t.repairArray(raw, nodes)
 	case string(raw) == `""` && slices.ContainsFunc(nodes, (*node).nullableString):
@@ -83,7 +99,7 @@ func (n *node) nullableString() bool {
 	return slices.Contains(n.Type, "string") && slices.Contains(n.Type, "null")
 }
 
-func (t *tree) repairObject(raw json.RawMessage, nodes []*node, root bool) (json.RawMessage, repairs, error) {
+func (t *tree) repairObject(raw json.RawMessage, nodes []*node, at place) (json.RawMessage, repairs, error) {
 	isObject := false
 	for _, n := range nodes {
 		isObject = isObject || n.Properties != nil
@@ -103,16 +119,22 @@ func (t *tree) repairObject(raw json.RawMessage, nodes []*node, root bool) (json
 			done.removed++
 			continue
 		}
-		if root && m.key == "fiche" {
+		if at == inFiche && isEmpty(m.value) && !slices.ContainsFunc(nodes, func(n *node) bool { return slices.Contains(n.Required, m.key) }) {
+			done.omitted++
+			continue
+		}
+		next := below
+		if at == inAnswer && m.key == "fiche" {
+			next = inFiche
 			if known, err = t.fiche(m.value); err != nil {
 				return nil, repairs{}, err
 			}
 		}
-		value, below, err := t.repair(m.value, known, false)
+		value, inside, err := t.repair(m.value, known, next)
 		if err != nil {
 			return nil, repairs{}, err
 		}
-		done.add(below)
+		done.add(inside)
 		kept = append(kept, member{key: m.key, value: value})
 	}
 	if done == (repairs{}) {
@@ -133,12 +155,12 @@ func (t *tree) repairArray(raw json.RawMessage, nodes []*node) (json.RawMessage,
 	}
 	var done repairs
 	for i, entry := range entries {
-		repaired, below, err := t.repair(entry, items, false)
+		repaired, inside, err := t.repair(entry, items, below)
 		if err != nil {
 			return nil, repairs{}, err
 		}
 		entries[i] = repaired
-		done.add(below)
+		done.add(inside)
 	}
 	if done == (repairs{}) {
 		return raw, done, nil

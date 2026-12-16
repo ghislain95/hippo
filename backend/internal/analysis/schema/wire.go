@@ -24,6 +24,9 @@ import (
 //   - a $ref with other keywords beside it is replaced by its target, with both descriptions;
 //   - the members of an object follow its required list, then the bundle, which has them sorted by
 //     name: the type comes before the fiche, and the template first in it;
+//   - a member that a fiche may lack, its free sections, is required, after the others: the model
+//     broke answers around an optional member, never around a list it always writes, often empty
+//     (free-sections design D3). Repair removes it when it is empty;
 //   - "$schema" and "x-schema-version" go.
 //
 // A keyword that Wire does not know is an error at the start-up and in the tests, so that no change
@@ -32,6 +35,11 @@ func Wire(bundled []byte) (json.RawMessage, error) {
 	var root keywords
 	if err := decodeKeywords(bundled, &root); err != nil {
 		return nil, fmt.Errorf("wire schema: %w", err)
+	}
+	for name, def := range root.Defs {
+		if strings.HasPrefix(name, ficheDefPrefix) {
+			def.requireAll()
+		}
 	}
 	w := wirer{source: root.Defs, defs: map[string]*keywords{}}
 	root.Defs = nil
@@ -73,6 +81,15 @@ type keywords struct {
 	UniqueItems bool         `json:"uniqueItems,omitempty"`
 	Minimum     *json.Number `json:"minimum,omitempty"`
 	Maximum     *json.Number `json:"maximum,omitempty"`
+}
+
+// requireAll makes each member of k required, those it leaves optional after the others.
+func (k *keywords) requireAll() {
+	for _, named := range k.Properties {
+		if !slices.Contains(k.Required, named.name) {
+			k.Required = append(k.Required, named.name)
+		}
+	}
 }
 
 // decodeKeywords reads the schema raw into k and refuses a keyword it has no field for.

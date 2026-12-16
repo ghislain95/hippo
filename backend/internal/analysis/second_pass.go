@@ -2,7 +2,6 @@ package analysis
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"io"
 	"log/slog"
@@ -19,10 +18,6 @@ import (
 // directCallsBound is the time the direct calls of a follow-up may take: none starts after it
 // (design D8, D11).
 const directCallsBound = 30 * time.Minute
-
-// resourceTemplate is the template without second pass: its fiche has no place for versions nor
-// commands (design D7).
-const resourceTemplate = "resource"
 
 // secondCompleted is the outcome of a second pass whose fiche replaced the first one, besides the
 // classes it shares with an immediate analysis (itemInvalid, itemCut, itemErrored, outcomeBudget,
@@ -51,8 +46,8 @@ type secondPass struct {
 }
 
 // complete runs the second pass of the item itemID of userID, whose first fiche was just written,
-// and returns nil when there is none to make: nothing missing, a poor content, an image, a
-// resource, an item gone. requests gives the writer of the request, whose référentiel goes to the
+// and returns nil when there is none to make: nothing missing, a poor content, an image, an
+// item gone. requests gives the writer of the request, whose référentiel goes to the
 // AI. hasTime tells whether a call may still start. ctx ends the work; its error is never the
 // caller's.
 func (p *Pass) complete(ctx context.Context, userID, itemID string, requests func() (*Requests, error), hasTime func() bool) *secondPass {
@@ -161,13 +156,9 @@ func (p *Pass) runSecondPass(ctx context.Context, s *secondPass, requests func()
 }
 
 // checkedItem returns what the check reads of item, and whether a second pass may complete its
-// fiche (RG-39): a link or a note, still analyzed, its content sufficient (RG-37), its template
-// another than resource.
+// fiche (RG-39): a link or a note, still analyzed, its content sufficient (RG-37).
 func checkedItem(item store.CompletionItem) (factcheck.Item, bool) {
-	var head struct {
-		Template string `json:"template"`
-	}
-	if item.Status != "analyzed" || !item.ContentOK || json.Unmarshal(item.FicheJSON, &head) != nil || head.Template == resourceTemplate {
+	if item.Status != "analyzed" || !item.ContentOK {
 		return factcheck.Item{}, false
 	}
 	checked, ok := sourceOf(item.AnalysisQueueItem, item.Content)

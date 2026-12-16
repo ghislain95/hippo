@@ -46,7 +46,7 @@ type Missing struct {
 }
 
 // Check returns the facts of the source that neither the title nor any string or number of the
-// fiche holds. Whether an item is to be checked (its kind, content_ok, its template) is the
+// fiche holds. Whether an item is to be checked (its kind, content_ok) is the
 // caller's decision.
 func Check(item Item, fiche json.RawMessage) (Missing, error) {
 	read, err := readFiche(fiche)
@@ -57,6 +57,31 @@ func Check(item Item, fiche json.RawMessage) (Missing, error) {
 	_, held := scan(item.Title + "\n" + read.text)
 	found, _ := missing(item.Source, facts, held)
 	return found, nil
+}
+
+// UnknownFacts returns the facts of the texts of fiche that item does not hold, its title aside, each
+// once, as written and in their order. It is for a reader, not a check: a duration converted or a sum
+// is none of the source, and may be right. The key of the template is no fact.
+func UnknownFacts(item Item, fiche json.RawMessage) ([]string, error) {
+	read, err := readFiche(fiche)
+	if err != nil {
+		return nil, err
+	}
+	written, _ := scan(read.text)
+	template, _ := read.members["template"].(string)
+	_, known := scan(strings.Join([]string{item.Source, item.Note, item.URL, template}, "\n"))
+	var unknown []string
+	seen := keys{}
+	covered := 0 // end of the last one: the 99 of max_wait=99 is no other fact
+	for _, f := range written {
+		if f.end <= covered || seen.has(f.any[0]) || isKnown(f, known) {
+			continue
+		}
+		seen.add(f.any[0])
+		covered = f.end
+		unknown = append(unknown, strings.ToValidUTF8(read.text[f.start:f.end], "�"))
+	}
+	return unknown, nil
 }
 
 // missing returns the facts of source that held does not have, the furniture of the page left out,

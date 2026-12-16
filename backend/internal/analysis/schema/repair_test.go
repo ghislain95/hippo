@@ -119,6 +119,44 @@ func TestRepair(t *testing.T) {
 			want: `{"title":"","category":{"proposed":{"parent_id":""}},"fiche":{"template":"recipe","prep_minutes":"","servings":" "}}`,
 		},
 		{
+			name: "an empty list of free sections goes, the empty lists of the template stay",
+			raw:  tip(tipMembers + `,"extra_sections":[ ]`), want: tip(tipMembers),
+		},
+		{
+			name: "free sections that are null, an empty string or an empty object go too, whatever their place",
+			raw:  `{"a":{"extra_sections":null},"fiche":{"extra_sections":null,"template":"note","idea":"x","key_points":[]}}`,
+			want: `{"a":{"extra_sections":null},"fiche":{"template":"note","idea":"x","key_points":[]}}`,
+		},
+		{name: "free sections that are an empty string", raw: tip(tipMembers + `,"extra_sections":""`), want: tip(tipMembers)},
+		{name: "free sections that are an empty object", raw: tip(tipMembers + `,"extra_sections":{}`), want: tip(tipMembers)},
+		{
+			name: "only an unknown empty member is counted beside the free sections",
+			raw:  tip(tipMembers + `,"_":null,"extra_sections":[]`), want: tip(tipMembers), removed: 1,
+		},
+		{
+			name: "free sections that hold something stay, an empty code in them too",
+			raw:  tip(tipMembers + `,"extra_sections":[{"heading":"h","body":"b","code":[]}]`),
+			want: tip(tipMembers + `,"extra_sections":[{"heading":"h","body":"b","code":[]}]`),
+		},
+		{
+			name: "an empty entry of the free sections is left to the validation",
+			raw:  tip(tipMembers + `,"extra_sections":[{}]`), want: tip(tipMembers + `,"extra_sections":[{}]`),
+		},
+		{
+			name: "an unknown empty member and an empty caption in a free section are repaired",
+			raw:  tip(tipMembers + `,"extra_sections":[{"heading":"h","body":"b","x":"","code":[{"language":"go","code":"c","caption":""}]}]`),
+			want: tip(tipMembers + `,"extra_sections":[{"heading":"h","body":"b","code":[{"language":"go","code":"c","caption":null}]}]`), removed: 1,
+		},
+		{
+			name: "the free sections of a fiche that has none are unknown",
+			raw:  `{"fiche":{"template":"generic","summary":"s","extra_sections":[]}}`, want: `{"fiche":{"template":"generic","summary":"s"}}`, removed: 1,
+		},
+		{
+			name: "an optional member stays below the root of the fiche",
+			raw:  `{"fiche":{"template":"tutorial","steps":[{"title":"t","body":"b","code":[]}]}}`,
+			want: `{"fiche":{"template":"tutorial","steps":[{"title":"t","body":"b","code":[]}]}}`,
+		},
+		{
 			name: "the template of the fiche tells which strings may be null",
 			raw:  `{"fiche":{"url":"","name":"","template":"resource","city":""}}`, removed: 1,
 			want: `{"fiche":{"url":null,"name":"","template":"resource"}}`,

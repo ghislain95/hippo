@@ -78,6 +78,17 @@ func TestLoad(t *testing.T) {
 		{name: "an unknown freshness", input: linkInput, expected: linkExpected.with("freshness", "fresh"), want: "freshness"},
 		// A member no fiche of the type has would count as null in every answer.
 		{name: "a fiche value of an unknown member", input: linkInput, expected: linkExpected.with("fiche_values", object{"cook_minutes": nil}), want: "cook_minutes"},
+		{name: "a negative number of free sections", input: linkInput, expected: linkExpected.with("max_extra_sections", -1), want: "max_extra_sections"},
+		// A technical article and a generic fiche have none: the check would always pass.
+		{
+			name: "a number of free sections no accepted fiche may have", input: linkInput,
+			expected: linkExpected.with("types", []string{"tech_article"}).with("may_propose_type", true).with("max_extra_sections", 0), want: "max_extra_sections",
+		},
+		{name: "a negative number of missing facts", input: linkInput, expected: linkExpected.with("max_missing_facts", -1), want: "max_missing_facts"},
+		{
+			name: "missing facts without a text to check", input: linkInput.without("content").with("extraction", "fallback"),
+			expected: linkExpected.with("max_missing_facts", 2), want: "max_missing_facts",
+		},
 		{name: "an empty text to look up", input: linkInput, expected: linkExpected.with("must_contain", []string{" "}), want: "must_contain"},
 	}
 	for _, tt := range refused {

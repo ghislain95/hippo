@@ -88,6 +88,7 @@ Le contenu extrait est **figé** dans `input.json` : le test ne dépend pas d'In
   "must_not_contain": ["fils virtuels"],
   "code_verbatim": ["spring.threads.virtual.enabled=true"],
   "fiche_values": {},
+  "max_missing_facts": 2,
   "max_output_tokens": 3000
 }
 ```
@@ -101,6 +102,8 @@ Le contenu extrait est **figé** dans `input.json` : le test ne dépend pas d'In
 | `must_not_contain` | Inventions typiques, qui ne doivent pas y apparaître, sans tenir compte de la casse. Mots entiers seulement : `Redis` ne trouve pas « redistribués ». Une variante s'écrit donc à part : `30 min` ne trouve pas « 30 minutes », ni `sachet` « sachets » |
 | `code_verbatim` | Extraits présents à l'identique dans un bloc de code, casse comprise |
 | `fiche_values` | Valeurs exactes de champs de la fiche, `null` compris, par exemple `{"cook_minutes": null}` : les nombres ne sont pas dans le texte aplati, un temps inventé passerait inaperçu (RG-37) |
+| `max_extra_sections` | Nombre de [sections libres](../glossary.md) que la fiche peut avoir (RG-103), `0` compris : c'est ce qui montre qu'elle est remplie pour rien. Absent : pas de contrôle. Refusé quand aucun type accepté n'a de sections libres (`tech_article`, proposition) |
+| `max_missing_facts` | Nombre de faits du contenu qui peuvent manquer à la fiche **gardée**, donc après la seconde passe (RG-39), `0` compris. Absent : pas de contrôle. Refusé pour un cas sans texte à contrôler (image, lien sans contenu) |
 | `max_output_tokens` | Plafond de tokens de sortie, réflexion comprise : l'API ne la compte pas à part. Les plafonds des cas datent d'avant elle, une fiche de longueur normale peut donc les dépasser. Le dépasser n'est pas bloquant |
 
 ### Écrire de bons attendus
@@ -111,6 +114,8 @@ Un contrôle qui échoue sur une bonne fiche est pire que pas de contrôle.
 - Choisir un texte court qui survit à une reformulation : un nombre, une version, une option, une commande, un début de mot (`anonymis`).
 - Ne pas coller un nom et sa version (« Java 21 ») : les badges de version les séparent.
 - Éviter les nombres de quatre chiffres et plus (« 2950 » peut devenir « 2 950 ») et les unités abrégées (« 20 min » ou « 20 minutes »).
+- `max_extra_sections` : `0` quand chaque fait du contenu a sa place dans un champ du type, `1` quand un seul n'en a pas. Ne pas le mettre quand deux bonnes fiches peuvent ranger un fait à deux endroits.
+- `max_missing_facts` : compter ce qu'une bonne fiche peut laisser de côté (un exemple, une consigne de contribution), pas ce que la dernière réponse a perdu.
 - Les temps d'une recette sont des nombres de la fiche, pas du texte : les vérifier par `fiche_values`. Y mettre `null` seulement quand la source ne permet aucune autre réponse.
 
 ## Notation
@@ -126,8 +131,9 @@ Pour chaque cas :
 5. Chaque extrait de `code_verbatim` est présent tel quel dans un bloc de code.
 6. `content_ok` et `freshness` correspondent.
 7. Toute adresse de la fiche, dans un lien, un texte ou un bloc de code, est dans `input.json` (RG-37). Une adresse écrite sans `https://` ni `www.` n'est pas vue, et une image n'est pas contrôlée : elle n'a pas de texte.
+8. La fiche n'a pas plus de sections libres que `max_extra_sections`, et il ne lui manque pas plus de faits que `max_missing_facts`.
 
-**Un échec sur les points 1, 4, 5 ou 7 est une régression bloquante** : le prompt ne part pas en production.
+**Un échec sur les points 1, 4, 5, 7 ou 8 est une régression bloquante** : le prompt ne part pas en production.
 
 ### Relecture humaine (non bloquante)
 
@@ -175,12 +181,14 @@ Le rapport est un fichier Markdown, `reports/<date>-prompt-v<n>.md` (`…-prompt
 
 - en tête, l'arrêt du passage et les cas non jugés, s'il y en a ;
 - résumé par modèle, tous essais confondus : cas jugés, échecs bloquants, autres échecs, cas non jugés, tokens, coût ;
-- **comparaison**, par essai et en tout, pour lire deux rapports côte à côte : fiches valides, réponses rejetées (seconde passe comprise), faits manquants avant et après la seconde passe hors fiches `resource`, types et catégories inattendus, secondes passes, durée totale des appels et appel le plus long, coût ;
+- **comparaison**, par essai et en tout, pour lire deux rapports côte à côte : fiches valides, réponses rejetées (seconde passe comprise), faits manquants avant et après la seconde passe, types et catégories inattendus, secondes passes, durée totale des appels et appel le plus long, coût ;
 - durée de chaque appel, par cas ;
 - résultat par cas et par essai (contrôles réussis ou échoués, avec le détail) ;
 - réponses rejetées puis redemandées : le motif et la réponse brute ;
 - liens retirés, par essai ;
 - contrôle des fiches, par essai : les passages manquants de la première fiche et de la fiche gardée, et la seconde passe (complétée, ou première fiche gardée et pourquoi) ;
-- les fiches, pour la relecture humaine.
+- les fiches, pour la relecture humaine, chacune avec ses **chiffres et mots de code absents de la source** (contenu, note de capture, titre, site et adresse du cas). C'est une information, pas un contrôle : une durée convertie ou une somme y figure à tort. Une image n'en a pas.
+
+**Comparer avec un rapport d'avant les sections libres** (change `free-sections`) : les faits manquants du tableau « Comparaison » laissaient alors de côté les fiches `resource`. Cas 08 compris, le passage du 16 décembre 2026 (`2026-12-16-prompt-v5-2.md`) donne 17 → 17, 22 → 19 et 23 → 19 pour ses trois essais. Les compteurs d'un dépôt de code (branches, tags, étoiles…) y comptent encore comme des faits, ils n'en sont plus.
 
 La comparaison avec le rapport précédent (régressions et améliorations) est faite par `/eval-prompt`.

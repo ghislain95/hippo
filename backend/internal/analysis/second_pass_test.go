@@ -140,13 +140,9 @@ func passages(t *testing.T, raw []byte) []string {
 	return strings.Split(strings.TrimSuffix(block, "\n</passages_manquants>"), "\n- ")
 }
 
-// « A fiche is checked against its source without AI ».
+// « A fiche is checked against its source ».
 func TestFicheCheck(t *testing.T) {
 	t.Parallel()
-	recipe := json.RawMessage(`{"template":"recipe","servings":null,"prep_minutes":null,"cook_minutes":45,` +
-		`"ingredients":[{"name":"courge","quantity":null}],"steps":["Cuire."],"tips":[]}`)
-	resource := json.RawMessage(`{"template":"resource","name":"Vannelle","what_it_is":"Une bibliothèque.","use_cases":["Limiter."],` +
-		`"when_to_use":null,"url":null,"pricing":null,"alternatives":[]}`)
 	for _, tc := range []struct {
 		name, content string
 		note          bool    // content is the text of a note
@@ -170,7 +166,7 @@ func TestFicheCheck(t *testing.T) {
 			missing: []string{"Spring Boot 3.5.7"},
 		},
 		{
-			name: "A fact held by the title or a number of the fiche is not missing", content: "45 minutes, pour 6 personnes", fiche: recipe,
+			name: "A fact held by the title or a number of the fiche is not missing", content: "45 minutes, pour 6 personnes", fiche: json.RawMessage(recipeFiche),
 			change: func(in input) input {
 				return in.with("type", map[string]any{"key": "recipe"}).with("title", "Gratin pour 6")
 			},
@@ -178,6 +174,14 @@ func TestFicheCheck(t *testing.T) {
 		{
 			name:    "Page furniture is not missing",
 			content: "Publié le 3 novembre 2026\n8 min read\n4,7/5 pour 38 avis\n214 commits", fiche: tipOf("Rien de chiffré."),
+		},
+		{
+			name:    "The counters of a code repository are not missing",
+			content: "3 branches. 12 tags.\nReleases 12.\nLanguages: Java 97.8 %, Shell 2.2 %.", fiche: tipOf("Rien de chiffré."),
+		},
+		{
+			name: "A count inside a real sentence is missing", content: "Le plugin accepte 12 tags par image", fiche: tipOf("Le plugin accepte des tags."),
+			missing: []string{"Le plugin accepte 12 tags par image"},
 		},
 		{
 			name:    "A link to other articles is not missing",
@@ -199,10 +203,6 @@ func TestFicheCheck(t *testing.T) {
 		{
 			name: "A poor content is not checked", content: missingPassage, fiche: tipOf("Un extrait."),
 			change: func(in input) input { return in.with("content_ok", false).with("content_issue", "Contenu coupé.") },
-		},
-		{
-			name: "A resource fiche gets no second pass", content: "Java 21", fiche: resource,
-			change: func(in input) input { return in.with("type", map[string]any{"key": "resource"}) },
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
