@@ -147,7 +147,7 @@ Les titres d'articles, les liens, les médias et les dates affichés viennent to
 
 ## Essai
 
-Le [jeu de test](../eval-set.md) ne couvre que les captures. Ici, c'est un essai sur de vrais articles gardés **hors du dépôt**, rejoués sur le Mac par `make try-edition` *(à venir, tâche 8.1)*.
+Le [jeu de test](../eval-set.md) ne couvre que les captures. Ici, c'est un essai sur de vrais articles gardés **hors du dépôt**, rejoués sur le Mac par `make try-edition` : `ARTICLES` est une base de Hippo ouverte en lecture seule, `MORNINGS` les matins, `OUT` le dossier du rapport.
 
 1. Modifier la consigne, sa version et son historique.
 2. Lancer l'essai à blanc (`DRY_RUN=1`) : il n'envoie rien et estime le coût.

@@ -54,9 +54,9 @@ Before starting: `graphify check-update .` (then `graphify update .` if stale); 
 
 ## 8. Trial
 
-- [ ] 8.1 `cmd/tryedition`: replay, dry run, report (D14), `make try-edition`, with a fake AI in its tests: two mornings where the second knows the first, only the tables of the watch read, a folder inside a repository refused.
-- [ ] 8.2 The ledger: a run cut between its two lines counts in full, two runs add up, the cap stops before the send, an unreadable ledger and a second run at once stop the command.
-- [ ] 8.3 The trap, and its place in the report.
+- [x] 8.1 `cmd/tryedition`: replay, dry run, report (D14), `make try-edition`, with a fake AI in its tests: two mornings where the second knows the first, only the tables of the watch read, a folder inside a repository refused.
+- [x] 8.2 The ledger: a run cut between its two lines counts in full, two runs add up, the cap stops before the send, an unreadable ledger and a second run at once stop the command.
+- [x] 8.3 The trap, and its place in the report.
 - [ ] 8.4 Dry run on the saved articles; compare with D13. Then the paid mornings, 0.50 $ at most in all, agreed on 2026-12-16; Ghislain reads the report. The figures without any title in `docs/prompt/edition/README.md`; D13 corrected. Each change of prompt increments its version.
 - [ ] 8.5 **Stop**: the gate of D14, with Ghislain.
 

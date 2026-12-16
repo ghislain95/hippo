@@ -281,12 +281,19 @@ func TestNewsWriting(t *testing.T) {
 		e.opts.Analyzer = p.client()
 		id := e.waiting(t)
 		pass, _ := e.startPass(t)
+		e.follow.Wait(t) // the start-up follow-up has run: it would answer « analysis busy »
 		ended := make(chan error, 1)
 		go func() {
 			_, err := pass.Analyze(context.Background(), e.userID, id)
 			ended <- err
 		}()
-		receive(t, p.analysed, "the immediate analysis")
+		select {
+		case <-p.analysed:
+		case err := <-ended:
+			t.Fatalf("the analysis ended before its request: %v", err)
+		case <-time.After(10 * time.Second):
+			t.Fatal("the immediate analysis never happened")
+		}
 
 		stop, err := startNews(context.Background(), p.wire(newsOptions{
 			Store: e.st, Analyzer: p.client(), BudgetUSD: 5, Location: p.day.Location(), Logger: slog.New(slog.NewJSONHandler(io.Discard, nil)),
