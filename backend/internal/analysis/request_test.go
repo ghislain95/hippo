@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -183,6 +184,36 @@ func TestRequest(t *testing.T) {
 				if !bytes.Equal(raw[key], first[key]) {
 					t.Errorf("%s of %s differs from the first request's", key, id)
 				}
+			}
+		}
+	})
+
+	t.Run("The tool asks for the free sections last", func(t *testing.T) {
+		e := newEnv(t)
+		userID := e.user(t, "owner")
+		id := e.link(t, userID, "https://example.com/article", nil, full)
+		_, parsed := e.build(t, userID)
+		var input struct {
+			Defs map[string]struct {
+				Properties json.RawMessage `json:"properties"`
+				Required   []string        `json:"required"`
+			} `json:"$defs"`
+		}
+		if err := json.Unmarshal(parsed.of(t, id).Params.parsed.Tools[0].InputSchema, &input); err != nil {
+			t.Fatal(err)
+		}
+		for _, template := range []string{"tutorial", "tip", "recipe", "place", "resource", "note"} {
+			fiche := input.Defs["fiche_"+template]
+			// The members as the model reads them: the last one of the object, then of its required list.
+			if n := len(fiche.Required); n == 0 || fiche.Required[n-1] != "extra_sections" ||
+				!strings.HasSuffix(string(fiche.Properties), `,"extra_sections":{"$ref":"#/$defs/common_extraSections"}}`) {
+				t.Errorf("%s: required %v, members %s; want extra_sections last in both", template, fiche.Required, fiche.Properties)
+			}
+		}
+		for _, template := range []string{"tech_article", "generic"} {
+			fiche, ok := input.Defs["fiche_"+template]
+			if !ok || strings.Contains(string(fiche.Properties), "extra_sections") || slices.Contains(fiche.Required, "extra_sections") {
+				t.Errorf("%s: members %s; want no extra_sections", template, fiche.Properties)
 			}
 		}
 	})

@@ -19,7 +19,13 @@
       "Mélanger le zeste, le jus et le parmesan avec deux louches d'eau de cuisson.",
       "Ajouter les pâtes égouttées et poivrer."
     ],
-    "tips": ["L'eau de cuisson rend la sauce crémeuse sans crème."]
+    "tips": ["L'eau de cuisson rend la sauce crémeuse sans crème."],
+    "extra_sections": [
+      {
+        "heading": "Accord vin",
+        "body": "Un blanc sec et vif, servi à 10 °C."
+      }
+    ]
   },
   "language": "fr",
   "freshness": "timeless",

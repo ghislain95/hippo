@@ -3,6 +3,7 @@
 import { fireEvent, getDefaultNormalizer, screen, within } from 'expo-router/testing-library';
 import { Dimensions, Linking } from 'react-native';
 
+import type { components } from '@/api/schema.gen';
 import {
   anAnalysedItem,
   ficheLines,
@@ -344,7 +345,7 @@ describe('The ingredients of a recipe are grouped as in its export', () => {
     await openFiche([anAnalysedItem(recipeExample(), { title: 'Pâtes au citron' })]);
 
     expect(within(template()).queryByText('Autres ingrédients')).toBeNull();
-    expect(headers()).toEqual(['Ingrédients', 'Étapes', 'Conseils']);
+    expect(headers()).toEqual(['Ingrédients', 'Étapes', 'Conseils', 'Accord vin']);
     expectInOrder(['Ingrédients', ...RECIPE_ROWS, 'Étapes']);
   });
 });
@@ -680,6 +681,129 @@ describe('The note template shows every part of its fiche', () => {
     expect(within(template()).getByRole('header', { name: "L'idée" })).toBeVisible();
     expect(within(template()).queryByText('Points clés')).toBeNull();
     expect(within(template()).queryByText('Pistes')).toBeNull();
+  });
+});
+
+describe('Free sections are shown after the template', () => {
+  type ExtraSections = components['schemas']['FicheExtraSections'];
+  const SECTIONS: ExtraSections = [
+    { heading: 'Compatibilité', body: 'Demande **Java 21** au moins.' },
+    {
+      heading: 'Configuration',
+      body: 'Deux options, dans `application.yml`.',
+      code: [{ language: 'yaml', code: 'cache: on\nsize: 20', caption: 'Les deux options.' }],
+    },
+  ];
+  type WithSections = { extra_sections?: ExtraSections };
+  /** An example as it is without free sections. */
+  const without = <T extends WithSections>(fiche: T): T => {
+    const { extra_sections: _, ...rest } = fiche;
+    return rest as T;
+  };
+
+  test.each([
+    ['tutorial', tutorialFiche()],
+    ['tip', tipExample()],
+    ['recipe', recipeExample()],
+    ['place', placeExample()],
+    ['resource', resourceExample()],
+    ['note', noteExample()],
+  ])('Free sections close each of the six templates (%s)', async (_template, example) => {
+    const fiche = without(example);
+    const item = anAnalysedItem(fiche, { title: 'Un élément' });
+    const app = await openFiche([item]);
+    const labels = headers();
+    const text = templateText();
+
+    await app.syncs({ items: [{ ...item, fiche: { ...fiche, extra_sections: SECTIONS } }] });
+
+    expect(headers()).toEqual([...labels, 'Compatibilité', 'Configuration']);
+    // The whole template first, unchanged, then each section with its text and its code.
+    expect(templateText().startsWith(text)).toBe(true);
+    expectInOrder([
+      text,
+      'Compatibilité',
+      'Demande Java 21 au moins.',
+      'Configuration',
+      'Deux options, dans application.yml.',
+      'cache: on\nsize: 20',
+      'Les deux options.',
+    ]);
+  });
+
+  test('The code of a free section is copied exactly', async () => {
+    const code = '  cache:\n\tsize: 20';
+    const fiche = {
+      ...resourceExample(),
+      extra_sections: [
+        { heading: 'Configuration', body: 'Le fichier.', code: [{ language: 'yaml', code }] },
+      ],
+    };
+    await openFiche([anAnalysedItem(fiche, { title: 'Un outil' })]);
+    const block = within(within(template()).getByTestId('code-block'));
+    expect(block.getByText(code, verbatim)).toBeVisible();
+
+    await press(block.getByRole('button', { name: 'Copier le code' }));
+
+    expect(clipboardTexts()).toEqual([code]);
+  });
+
+  test('A fiche without free sections shows nothing more', async () => {
+    await openFiche([anAnalysedItem(tipExample(), { title: 'Détartrer' })]);
+
+    expect(headers()).toEqual(['Astuce', 'Étapes', 'Matériel', 'Précautions']);
+  });
+
+  test('The free sections of a note come before its text', async () => {
+    const fiche = {
+      ...noteExample(),
+      extra_sections: [{ heading: 'Liste', body: 'Trois titres fictifs.' }],
+    };
+    await openFiche([
+      anAnalysedItem(fiche, {
+        title: 'Idée',
+        kind: 'note',
+        url: null,
+        site_name: null,
+        user_note: 'une note fictive',
+      }),
+    ]);
+
+    const shown = screenText(screen.getByTestId('fiche-scroll'));
+    const at = ['Pistes', 'Liste', 'Trois titres fictifs.', 'Texte de la note'].map((text) =>
+      shown.indexOf(text),
+    );
+    expect(at).not.toContain(-1);
+    expect(at).toEqual([...at].sort((a, b) => a - b));
+    // Inside the zone the reading position is measured on (RG-76).
+    expect(within(template()).getByRole('header', { name: 'Liste' })).toBeVisible();
+  });
+
+  test('Pas à pas shows no free section', async () => {
+    const fiche = {
+      ...recipeExample(),
+      extra_sections: [{ heading: 'Accord vin', body: 'Un blanc sec fictif.' }],
+    };
+    await openFiche([anAnalysedItem(fiche, { title: 'Pâtes au citron' })]);
+    expect(within(template()).getByRole('header', { name: 'Accord vin' })).toBeVisible();
+
+    await openCooking();
+    const pages = [textOf(cooking().getByRole('header'))];
+    while (cooking().queryByRole('button', { name: 'Suivante' }) !== null) {
+      await press(cooking().getByRole('button', { name: 'Suivante' }));
+      pages.push(textOf(cooking().getByRole('header')));
+    }
+
+    expect(pages).toEqual(['Ingrédients', 'Étape 1 sur 3', 'Étape 2 sur 3', 'Étape 3 sur 3']);
+    expect(screenText(screen.getByTestId('cooking-mode'))).not.toContain('Accord vin');
+  });
+
+  test('Free sections the app cannot read are shown by the fallback', async () => {
+    const broken = { ...resourceExample(), extra_sections: 'Un texte au lieu d’une liste.' };
+    await openFiche([anAnalysedItem(broken, { title: 'Un outil' })]);
+
+    expectInFicheOrder(broken);
+    expect(screen.queryByText(/erreur/i)).toBeNull();
   });
 });
 

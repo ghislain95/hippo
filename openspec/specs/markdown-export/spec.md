@@ -1,7 +1,7 @@
 # markdown-export Specification
 
 ## Purpose
-Describes the Markdown export of `GET /api/export`: a zip archive, built on demand and streamed, that gives the user every live item as one Markdown file in its category folder, with its front matter, capture note, fiche, annotations and images, readable in Obsidian, and never stored (RG-91, RG-92, ADR-0007).
+Describes the Markdown export of `GET /api/export`: a zip archive, built on demand and streamed, that gives the user every live item as one Markdown file in its category folder, with its front matter, capture note, fiche with its free sections, annotations and images, readable in Obsidian, and never stored (RG-91, RG-92, ADR-0007).
 
 Terms used below: **the user** is the authenticated user, **another user** a second user of the same database; **the archive** is the body of a `200` answer to `GET /api/export`; **the root folder** is the folder `hippo-export-<date>/` that holds every entry of the archive; **an item's file** is its Markdown file in the archive; **AI text** is any text of a fiche. Every scenario runs on a real SQLite database with every migration applied and real image files in the assets directory; dates come from a clock the test sets; states the API cannot produce (a category gone under an item, a missing image file) are written by test fixtures. The French labels and the Markdown of each fiche field are the table « Labels and rendering » of the design.
 
@@ -448,3 +448,21 @@ The export SHALL log one line when it ends, finished or aborted, with counts, du
 #### Scenario: An export with a wrong token is refused
 - **WHEN** a client sends `GET /api/export` with a wrong token
 - **THEN** the answer is `401` `application/problem+json`
+
+### Requirement: Free sections are exported after the template
+The free sections of a fiche SHALL be written after the last part of its template and before the annotations, in their order, each under a level-2 heading with its text then its code blocks, escaped as any AI text; a fiche without them SHALL be exported as before (RG-41, RG-42, RG-91, RG-103, ADR-0007).
+
+#### Scenario: Free sections close the fiche of each template
+- **GIVEN** in turn an analysed item whose `tutorial`, `tip`, `recipe`, `place`, `resource` and `note` fiche has a free section « Compatibilité » with a text and a code block, and annotations
+- **WHEN** the user exports
+- **THEN** its file holds the parts of the template, then `## Compatibilité` with the text and the fenced code, then « Annotations »
+
+#### Scenario: A fiche without free sections is exported as before
+- **GIVEN** an item analysed before the free sections existed, with a `tip` fiche
+- **WHEN** the user exports
+- **THEN** the fiche part of its file is exactly the expected Markdown of that fiche, without any other heading
+
+#### Scenario: A free section cannot break the Markdown
+- **GIVEN** a `resource` fiche with a free section whose heading is `[[Page]]` and whose text holds a line `# Titre`
+- **WHEN** the user exports
+- **THEN** they read `## \[\[Page\]\]` and `\# Titre`

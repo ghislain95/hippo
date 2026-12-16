@@ -58,6 +58,11 @@
           "description": "Extraits de code liés à cette section, recopiés à l'identique."
         }
       }
+    },
+    "extraSections": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/section" },
+      "description": "Sections libres : ce qui est important dans la source et n'a sa place dans aucun autre champ de la fiche. Liste vide sinon : ne pas remplir, ne pas répéter un autre champ. Quatre sections au plus."
     }
   }
 }

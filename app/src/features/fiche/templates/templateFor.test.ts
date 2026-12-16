@@ -162,6 +162,56 @@ describe('templateFor, the template a fiche is shown by (design D10)', () => {
     expect(templateFor(fiche)).toEqual({ kind: 'fallback', fiche });
   });
 
+  describe('free sections (RG-103)', () => {
+    const sections = [
+      { heading: 'Compatibilité', body: 'Java 21.' },
+      { heading: 'Options', body: 'Deux.', code: [{ language: 'yaml', code: 'a: 1' }] },
+    ];
+    const withSections = [
+      ['tutorial', tutorialExample.fiche],
+      ['tip', tipExample.fiche],
+      ['recipe', recipeExample.fiche],
+      ['place', placeExample.fiche],
+      ['resource', resourceExample.fiche],
+      ['note', noteExample.fiche],
+    ] as const;
+
+    test.each(withSections)(
+      'a %s accepts a list of sections, even empty, or none',
+      (kind, fiche) => {
+        const { extra_sections: _, ...none } = { extra_sections: [], ...fiche };
+        for (const value of [
+          none,
+          ...[sections, []].map((s) => ({ ...none, extra_sections: s })),
+        ]) {
+          expect(templateFor(value)).toEqual({ kind, fiche: value });
+        }
+      },
+    );
+
+    test.each(withSections)('a %s with anything else is shown by the fallback', (_kind, fiche) => {
+      for (const unreadable of [
+        'Un texte.',
+        null,
+        { heading: 'Seule', body: 'Sans liste.' },
+        ['Un texte.'],
+        [{ heading: 'Sans texte' }],
+        [{ heading: 'Titre', body: 'Texte.', image: 'a.png' }],
+      ]) {
+        const value = { ...fiche, extra_sections: unreadable };
+        expect(templateFor(value)).toEqual({ kind: 'fallback', fiche: value });
+      }
+    });
+
+    test.each([
+      ['tech_article', techArticleExample.fiche],
+      ['generic', genericExample.fiche],
+    ])('a %s has none: it is shown by the fallback', (_kind, fiche) => {
+      const value = { ...fiche, extra_sections: sections };
+      expect(templateFor(value)).toEqual({ kind: 'fallback', fiche: value });
+    });
+  });
+
   test('a tutorial without expected result is still a tutorial', () => {
     const fiche = { ...tutorialExample.fiche, expected_result: null };
     expect(templateFor(fiche).kind).toBe('tutorial');

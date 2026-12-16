@@ -97,6 +97,7 @@ func trimRange(text string, start, end int) (int, int) {
 
 // The furniture of a page (design D6, D15): the links to other pages, or a date, a reading time, a
 // rating, a count of comments, likes, commits or related articles, alone in its part of a sentence.
+// So are the counters of a code repository and the shares of its languages (free-sections design D8).
 // The list is short, since it errs in two ways: what it misses costs one useless second pass, but a
 // fact that it takes for furniture is lost without a word.
 const (
@@ -115,6 +116,15 @@ const (
 	related = `(?:articles?|posts?)\s+(?:similaires?|li[ée]s?|connexes?)|related\s+(?:articles?|posts?)`
 	counted = `(?:commentaires?|comments?|(?:mentions?\s+)?j['\x{2019}]aime|likes?|commits?|partages?|shares?|vues?|views?|avis|` +
 		`votes?|reviews?|` + related + `)`
+	// total is a whole number, or one of thousands: « 1 204 », 1.2k. A version, 0.9.2 or 3.5, is none:
+	// « Releases: 0.9.2 » is a fact.
+	total = `(?:\d{1,3}(?:[\s.,]\d{3})+|\d+(?:[.,]\d+)?\s?k|\d+)`
+	// The plural alone before its count: « Release 12 » may name a version.
+	counters   = `(?:branches|tags|releases|stars|forks|watchers|contribut(?:or|eur)s)`
+	countersOf = `(?:` + counters + `|branch|tag|release|star|fork|watcher|watching|contribut(?:or|eur))`
+	// language is the name of one, its words with a capital: C++, Jupyter Notebook, Visual Basic .NET.
+	language = `(?-i:[A-Z])[\w+#.-]*(?:\s(?-i:[A-Z.])[\w+#.-]*){0,2}`
+	share    = language + `\s\d{1,3}(?:[.,]\d+)?\s?%`
 )
 
 var (
@@ -128,6 +138,9 @@ var (
 		score + votes,
 		count + `\s*` + counted,
 		counted + `\s*:?\s*\(?` + count + `\)?`,
+		total + `\s*` + countersOf,
+		counters + `\s*:?\s*\(?` + total + `\)?`,
+		`(?:languages?|langages?)\s*:?\s*` + share + `(?:[\s,;]+` + share + `)*`,
 	}, "|") + `)$`)
 	// bare is a date or a rating without any word about it: furniture only when it is alone, or
 	// next to furniture. « Fin du support · 14 September 2026 » is a fact.

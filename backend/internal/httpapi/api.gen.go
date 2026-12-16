@@ -955,6 +955,9 @@ type FicheCodeBlock struct {
 	Language string `json:"language"`
 }
 
+// FicheExtraSections Sections libres : ce qui est important dans la source et n'a sa place dans aucun autre champ de la fiche. Liste vide sinon : ne pas remplir, ne pas répéter un autre champ. Quatre sections au plus.
+type FicheExtraSections = []FicheSection
+
 // FicheGeneric defines model for FicheGeneric.
 type FicheGeneric struct {
 	// KeyPoints Points clés à retenir.
@@ -981,6 +984,9 @@ type FicheLink struct {
 
 // FicheNote defines model for FicheNote.
 type FicheNote struct {
+	// ExtraSections Sections libres : ce qui est important dans la source et n'a sa place dans aucun autre champ de la fiche. Liste vide sinon : ne pas remplir, ne pas répéter un autre champ. Quatre sections au plus.
+	ExtraSections *FicheExtraSections `json:"extra_sections,omitempty"`
+
 	// Idea L'idée reformulée proprement, fidèle à ce que Ghislain a écrit ou dicté. Corriger la forme (dictée, fautes), jamais le fond.
 	Idea FicheText `json:"idea"`
 
@@ -1005,6 +1011,9 @@ type FichePlace struct {
 
 	// City Ville. null si inconnue.
 	City nullable.Nullable[string] `json:"city"`
+
+	// ExtraSections Sections libres : ce qui est important dans la source et n'a sa place dans aucun autre champ de la fiche. Liste vide sinon : ne pas remplir, ne pas répéter un autre champ. Quatre sections au plus.
+	ExtraSections *FicheExtraSections `json:"extra_sections,omitempty"`
 
 	// MapsQuery Texte à chercher dans Plans pour trouver le lieu : nom + adresse ou ville.
 	MapsQuery string `json:"maps_query"`
@@ -1031,6 +1040,9 @@ type FichePlaceTemplate string
 type FicheRecipe struct {
 	// CookMinutes Temps de cuisson en minutes. null si la source ne le donne pas : ne pas estimer.
 	CookMinutes nullable.Nullable[int] `json:"cook_minutes"`
+
+	// ExtraSections Sections libres : ce qui est important dans la source et n'a sa place dans aucun autre champ de la fiche. Liste vide sinon : ne pas remplir, ne pas répéter un autre champ. Quatre sections au plus.
+	ExtraSections *FicheExtraSections `json:"extra_sections,omitempty"`
 
 	// Ingredients Tous les ingrédients, avec leurs quantités exactes.
 	Ingredients []struct {
@@ -1067,7 +1079,10 @@ type FicheResource struct {
 		Name string                    `json:"name"`
 		Note nullable.Nullable[string] `json:"note,omitempty"`
 	} `json:"alternatives"`
-	Name string `json:"name"`
+
+	// ExtraSections Sections libres : ce qui est important dans la source et n'a sa place dans aucun autre champ de la fiche. Liste vide sinon : ne pas remplir, ne pas répéter un autre champ. Quatre sections au plus.
+	ExtraSections *FicheExtraSections `json:"extra_sections,omitempty"`
+	Name          string              `json:"name"`
 
 	// Pricing Licence ou prix si la source le précise (« open source, MIT », « gratuit jusqu'à 3 projets »). null sinon.
 	Pricing  nullable.Nullable[string] `json:"pricing"`
@@ -1135,6 +1150,9 @@ type FicheTextList = []FicheText
 
 // FicheTip defines model for FicheTip.
 type FicheTip struct {
+	// ExtraSections Sections libres : ce qui est important dans la source et n'a sa place dans aucun autre champ de la fiche. Liste vide sinon : ne pas remplir, ne pas répéter un autre champ. Quatre sections au plus.
+	ExtraSections *FicheExtraSections `json:"extra_sections,omitempty"`
+
 	// Materials Matériel ou produits nécessaires, avec les quantités si la source les donne. Liste vide si aucun.
 	Materials FicheTextList `json:"materials"`
 
@@ -1156,6 +1174,9 @@ type FicheTipTemplate string
 type FicheTutorial struct {
 	// ExpectedResult Comment vérifier que ça a marché. null si la source ne le dit pas.
 	ExpectedResult nullable.Nullable[string] `json:"expected_result"`
+
+	// ExtraSections Sections libres : ce qui est important dans la source et n'a sa place dans aucun autre champ de la fiche. Liste vide sinon : ne pas remplir, ne pas répéter un autre champ. Quatre sections au plus.
+	ExtraSections *FicheExtraSections `json:"extra_sections,omitempty"`
 
 	// Goal Ce qu'on obtient à la fin, en une ou deux phrases.
 	Goal FicheText `json:"goal"`

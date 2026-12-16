@@ -2,13 +2,13 @@ package promptev_test
 
 import (
 	"context"
+	"maps"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 
 	"github.com/ghislain95/hippo/backend/internal/promptev"
-	"github.com/ghislain95/hippo/backend/internal/store"
 	"github.com/ghislain95/hippo/backend/internal/store/storetest"
 )
 
@@ -21,10 +21,6 @@ func TestCommittedCases(t *testing.T) {
 
 	ctx := context.Background()
 	st := storetest.Open(t)
-	userID, err := st.CreateUserWithTree(ctx, "owner", "hash", store.FormerStartingTree)
-	if err != nil {
-		t.Fatal(err)
-	}
 	types, err := st.ContentTypes(ctx)
 	if err != nil {
 		t.Fatal(err)
@@ -33,11 +29,26 @@ func TestCommittedCases(t *testing.T) {
 	for _, ct := range types {
 		typeKeys = append(typeKeys, ct.Key)
 	}
-	categories, err := st.Categories(ctx, userID)
-	if err != nil {
-		t.Fatal(err)
+	// The paths of each tree the cases name.
+	paths := map[string][]string{}
+	for _, c := range cases {
+		if _, ok := paths[c.Input.Tree]; ok {
+			continue
+		}
+		tree, err := c.Tree()
+		if err != nil {
+			t.Fatal(err)
+		}
+		userID, err := st.CreateUserWithTree(ctx, "owner "+c.Input.Tree, "hash "+c.Input.Tree, tree)
+		if err != nil {
+			t.Fatal(err)
+		}
+		categories, err := st.Categories(ctx, userID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		paths[c.Input.Tree] = slices.Collect(maps.Values(promptev.CategoryPaths(categories)))
 	}
-	paths := promptev.CategoryPaths(categories)
 
 	for _, c := range cases {
 		t.Run(c.Name, func(t *testing.T) {
@@ -48,12 +59,13 @@ func TestCommittedCases(t *testing.T) {
 				}
 			}
 			for _, want := range c.Expected.Categories {
-				known := false
-				for _, path := range paths {
-					known = known || path == want
+				if !slices.Contains(paths[c.Input.Tree], want) && !c.Expected.MayProposeCategory {
+					t.Errorf("categories: %q is no category of its tree", want)
 				}
-				if !known && !c.Expected.MayProposeCategory {
-					t.Errorf("categories: %q is no starting category", want)
+			}
+			for _, parent := range c.Expected.ProposedUnder {
+				if !slices.Contains(paths[c.Input.Tree], parent) {
+					t.Errorf("proposed_under: %q is no category of its tree", parent)
 				}
 			}
 			if c.Input.Kind != "image" {

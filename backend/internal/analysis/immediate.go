@@ -92,8 +92,10 @@ type immediateLine struct {
 	errorType       string
 	usage           *Usage
 	costUSD         float64
-	removedMembers  int // unknown empty members removed from the answer (RG-35)
-	removedLinks    int // links that are not in the source removed from the fiche (RG-37)
+	removedMembers  int  // unknown members removed from the answer (RG-35)
+	movedMembers    int  // unknown members that became free sections (RG-103)
+	ficheAsText     bool // the fiche was written as a text (RG-35)
+	removedLinks    int  // links that are not in the source removed from the fiche (RG-37)
 	level           slog.Level
 	err             error
 	start           time.Time
@@ -410,7 +412,8 @@ func (p *Pass) applyCall(ctx context.Context, line *immediateLine, prov store.Pr
 		return store.Item{}, fmt.Errorf("analyze item: %w", err)
 	}
 	line.outcome, line.reason, line.rejected = applied.Outcome, applied.Reason, applied.Rejected
-	line.removedMembers, line.removedLinks = applied.RemovedMembers, applied.RemovedLinks
+	line.removedMembers, line.movedMembers, line.ficheAsText = applied.RemovedMembers, applied.MovedMembers, applied.FicheAsText
+	line.removedLinks = applied.RemovedLinks
 	if applied.ErrorType == errorTypeStore {
 		line.errorType, line.err, line.level = errorTypeStore, applied.Err, slog.LevelError
 	}
@@ -441,6 +444,12 @@ func (p *Pass) logImmediate(ctx context.Context, line *immediateLine) {
 	}
 	if line.removedMembers > 0 {
 		attrs = append(attrs, slog.Int("removed_members", line.removedMembers))
+	}
+	if line.movedMembers > 0 {
+		attrs = append(attrs, slog.Int("moved_members", line.movedMembers))
+	}
+	if line.ficheAsText {
+		attrs = append(attrs, slog.Int("fiche_as_text", 1))
 	}
 	if line.removedLinks > 0 {
 		attrs = append(attrs, slog.Int("removed_links", line.removedLinks))

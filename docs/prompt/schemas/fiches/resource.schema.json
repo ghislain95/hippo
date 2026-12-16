@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://hippo.local/schemas/fiches/resource.schema.json",
   "title": "Fiche : ressource",
-  "x-schema-version": 1,
+  "x-schema-version": 2,
   "type": "object",
   "additionalProperties": false,
   "required": ["template", "name", "what_it_is", "use_cases", "when_to_use", "url", "pricing", "alternatives"],
@@ -43,6 +43,7 @@
           "note": { "type": ["string", "null"] }
         }
       }
-    }
+    },
+    "extra_sections": { "$ref": "_common.schema.json#/$defs/extraSections" }
   }
 }

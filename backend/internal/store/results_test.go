@@ -89,6 +89,15 @@ func (e *resultsEnv) mergeIDs(t *testing.T, id, target int64) {
 	}
 }
 
+// moveUnderTech moves the owner's category named name under a new root « Tech », one level down.
+func (e *resultsEnv) moveUnderTech(t *testing.T, name string) {
+	t.Helper()
+	tech := storetest.AddCategory(t, e.path, e.users[0], storetest.NewCategory{Name: "Tech", Status: "active"})
+	if _, err := e.st.UpdateCategory(context.Background(), e.users[0], e.categoryID(t, e.users[0], name), store.CategoryEdit{ParentID: set(tech)}); err != nil {
+		t.Fatalf("UpdateCategory: %v", err)
+	}
+}
+
 func (e *resultsEnv) settle(t *testing.T, userID, batchID, itemID string, outcome store.Outcome) store.Settlement {
 	t.Helper()
 	settled, err := e.st.SettleItem(context.Background(), userID, batchID, itemID, outcome)
@@ -445,11 +454,13 @@ func TestWriteAnalysis(t *testing.T) {
 		wantParent     func(t *testing.T, e *resultsEnv) *int64
 	}{
 		{
-			name: "A sub-category as parent is replaced by its root", category: "Kubernetes",
+			name: "A sub-category directly under a root is kept as parent", category: "Kubernetes",
 			parent: func(t *testing.T, e *resultsEnv) *int64 {
 				return ptr(e.categoryID(t, e.users[0], "Conteneurs & orchestration"))
 			},
-			wantParent: func(t *testing.T, e *resultsEnv) *int64 { return ptr(e.categoryID(t, e.users[0], "Infra & DevOps")) },
+			wantParent: func(t *testing.T, e *resultsEnv) *int64 {
+				return ptr(e.categoryID(t, e.users[0], "Conteneurs & orchestration"))
+			},
 		},
 		{
 			name: "An unknown parent makes a root", category: "Photo",
@@ -481,10 +492,10 @@ func TestWriteAnalysis(t *testing.T) {
 			wantParent: func(t *testing.T, e *resultsEnv) *int64 { return ptr(e.categoryID(t, e.users[0], "Jeux vidéo")) },
 		},
 		{
-			name: "A parent merged into a sub-category gives its root", category: "Potager",
+			name: "A parent merged into a sub-category gives that sub-category", category: "Potager",
 			parent: func(t *testing.T, e *resultsEnv) *int64 { return ptr(e.merge(t, "Cuisine", "Astuces pratiques")) },
 			wantParent: func(t *testing.T, e *resultsEnv) *int64 {
-				return ptr(e.categoryID(t, e.users[0], "Maison & quotidien"))
+				return ptr(e.categoryID(t, e.users[0], "Astuces pratiques"))
 			},
 		},
 		{
@@ -497,7 +508,7 @@ func TestWriteAnalysis(t *testing.T) {
 				e.mergeIDs(t, photo, dev)
 				return &theirs
 			},
-			wantParent: func(t *testing.T, e *resultsEnv) *int64 { return ptr(e.categoryID(t, e.users[0], "Dev")) },
+			wantParent: func(t *testing.T, e *resultsEnv) *int64 { return ptr(e.categoryID(t, e.users[0], "Outils")) },
 		},
 		{
 			name: "A merged parent whose target was deleted makes a root", category: "Potager",
@@ -512,16 +523,21 @@ func TestWriteAnalysis(t *testing.T) {
 			wantParent: func(*testing.T, *resultsEnv) *int64 { return nil },
 		},
 		{
-			name: "A parent of the third level is replaced by its root", category: "Quarkus",
+			name: "A parent of the third level is replaced by the one above it", category: "Quarkus",
 			parent: func(t *testing.T, e *resultsEnv) *int64 {
-				tech := storetest.AddCategory(t, e.path, e.users[0], storetest.NewCategory{Name: "Tech", Status: "active"})
-				if _, err := e.st.UpdateCategory(context.Background(), e.users[0], e.categoryID(t, e.users[0], "Dev"),
-					store.CategoryEdit{ParentID: set(tech)}); err != nil {
-					t.Fatalf("UpdateCategory: %v", err)
-				}
+				e.moveUnderTech(t, "Dev")
 				return ptr(e.categoryID(t, e.users[0], "Java & Spring"))
 			},
-			wantParent: func(t *testing.T, e *resultsEnv) *int64 { return ptr(e.categoryID(t, e.users[0], "Tech")) },
+			wantParent: func(t *testing.T, e *resultsEnv) *int64 { return ptr(e.categoryID(t, e.users[0], "Dev")) },
+		},
+		{
+			name: "A parent of the fourth level is replaced by the one of the second level", category: "Actuator",
+			parent: func(t *testing.T, e *resultsEnv) *int64 {
+				e.moveUnderTech(t, "Dev")
+				java := e.categoryID(t, e.users[0], "Java & Spring")
+				return ptr(storetest.AddCategory(t, e.path, e.users[0], storetest.NewCategory{Name: "Spring Boot", ParentID: &java, Status: "active"}))
+			},
+			wantParent: func(t *testing.T, e *resultsEnv) *int64 { return ptr(e.categoryID(t, e.users[0], "Dev")) },
 		},
 		{
 			name: "a parent in a loop makes a root", category: "Quarkus",
@@ -533,7 +549,7 @@ func TestWriteAnalysis(t *testing.T) {
 			wantParent: func(*testing.T, *resultsEnv) *int64 { return nil },
 		},
 		{
-			name: "A parent moved under a root gives that root", category: "Desserts",
+			name: "A parent moved under a root stays the parent", category: "Desserts",
 			parent: func(t *testing.T, e *resultsEnv) *int64 {
 				cuisine, maison := e.categoryID(t, e.users[0], "Cuisine"), e.categoryID(t, e.users[0], "Maison & quotidien")
 				if _, err := e.st.UpdateCategory(context.Background(), e.users[0], cuisine, store.CategoryEdit{ParentID: set(maison)}); err != nil {
@@ -541,9 +557,7 @@ func TestWriteAnalysis(t *testing.T) {
 				}
 				return &cuisine
 			},
-			wantParent: func(t *testing.T, e *resultsEnv) *int64 {
-				return ptr(e.categoryID(t, e.users[0], "Maison & quotidien"))
-			},
+			wantParent: func(t *testing.T, e *resultsEnv) *int64 { return ptr(e.categoryID(t, e.users[0], "Cuisine")) },
 		},
 		{
 			name: "a parent merged into another user's category makes a root", category: "Potager",
@@ -626,6 +640,7 @@ func TestWriteAnalysis(t *testing.T) {
 			name: "The corrected parent is used for the match", proposed: "Kubernetes", parent: "Conteneurs & orchestration",
 			reuse: "Kubernetes",
 			setUp: func(t *testing.T, e *resultsEnv) {
+				e.moveUnderTech(t, "Infra & DevOps")
 				storetest.AddCategory(t, e.path, e.users[0], storetest.NewCategory{
 					Name: "Kubernetes", ParentID: ptr(e.categoryID(t, e.users[0], "Infra & DevOps")), Status: "proposed",
 				})

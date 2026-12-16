@@ -53,6 +53,7 @@ func TestLoad(t *testing.T) {
 		want            string
 	}{
 		{name: "an unknown member of input.json", input: linkInput.with("titel", "x"), expected: linkExpected, want: "titel"},
+		{name: "an unknown tree", input: linkInput.with("tree", "deeper"), expected: linkExpected, want: "deeper"},
 		{name: "a case marked private", input: linkInput.with("is_private", true), expected: linkExpected, want: "is_private"},
 		{name: "an unknown member of expected.json", input: linkInput, expected: linkExpected.with("must_contains", []string{"x"}), want: "must_contains"},
 		{name: "a member in another case", input: linkInput, expected: linkExpected.with("Must_Contain", []string{"x"}), want: "Must_Contain"},
@@ -75,9 +76,24 @@ func TestLoad(t *testing.T) {
 		{name: "an image case without image", input: object{"kind": "image"}, expected: linkExpected, want: "image"},
 		{name: "no acceptable type", input: linkInput, expected: linkExpected.without("types"), want: "types"},
 		{name: "no acceptable category", input: linkInput, expected: linkExpected.without("categories"), want: "categories"},
+		{
+			name: "a parent for proposals not acceptable", input: linkInput,
+			expected: linkExpected.with("proposed_under", []string{"Dev"}), want: "proposed_under",
+		},
 		{name: "an unknown freshness", input: linkInput, expected: linkExpected.with("freshness", "fresh"), want: "freshness"},
 		// A member no fiche of the type has would count as null in every answer.
 		{name: "a fiche value of an unknown member", input: linkInput, expected: linkExpected.with("fiche_values", object{"cook_minutes": nil}), want: "cook_minutes"},
+		{name: "a negative number of free sections", input: linkInput, expected: linkExpected.with("max_extra_sections", -1), want: "max_extra_sections"},
+		// A technical article and a generic fiche have none: the check would always pass.
+		{
+			name: "a number of free sections no accepted fiche may have", input: linkInput,
+			expected: linkExpected.with("types", []string{"tech_article"}).with("may_propose_type", true).with("max_extra_sections", 0), want: "max_extra_sections",
+		},
+		{name: "a negative number of missing facts", input: linkInput, expected: linkExpected.with("max_missing_facts", -1), want: "max_missing_facts"},
+		{
+			name: "missing facts without a text to check", input: linkInput.without("content").with("extraction", "fallback"),
+			expected: linkExpected.with("max_missing_facts", 2), want: "max_missing_facts",
+		},
 		{name: "an empty text to look up", input: linkInput, expected: linkExpected.with("must_contain", []string{" "}), want: "must_contain"},
 	}
 	for _, tt := range refused {

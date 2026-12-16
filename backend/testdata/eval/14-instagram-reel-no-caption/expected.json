@@ -23,5 +23,6 @@
     "sachets",
     "citrons"
   ],
+  "max_extra_sections": 0,
   "max_output_tokens": 700
 }

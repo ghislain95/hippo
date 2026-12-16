@@ -14,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/ghislain95/hippo/backend/internal/capture"
 	"github.com/ghislain95/hippo/backend/internal/export"
 )
 
@@ -77,8 +78,8 @@ func (r Run) Totals(model, folder string) Totals {
 }
 
 // Comparison are the figures of one model by which two reports compare: the rejected answers, then,
-// over the Valid results, the facts missing from the fiches outside the template resource, which has
-// no place for them, and the types and categories that are not the expected ones.
+// over the Valid results, the facts missing from the fiches, and the types and categories that are not
+// the expected ones.
 type Comparison struct {
 	Plays, Valid, RejectedAnswers         int
 	MissingBefore, MissingAfter           int // before the second pass, then in the fiche kept
@@ -115,10 +116,8 @@ func (r Run) Comparison(model string, n int, folder string) Comparison {
 		if result.Second.Outcome == secondCompleted {
 			c.Completed++
 		}
-		if templateOf(result.Answer.Fiche) != "resource" {
-			c.MissingBefore += result.Second.Before.Facts
-			c.MissingAfter += result.Second.After.Facts
-		}
+		c.MissingBefore += result.Second.Before.Facts
+		c.MissingAfter += result.Second.After.Facts
 		for _, f := range result.Failures {
 			switch f.Check {
 			case checkType:
@@ -129,17 +128,6 @@ func (r Run) Comparison(model string, n int, folder string) Comparison {
 		}
 	}
 	return c
-}
-
-// templateOf is the template of fiche, empty when it has none.
-func templateOf(fiche json.RawMessage) string {
-	var head struct {
-		Template string `json:"template"`
-	}
-	if json.Unmarshal(fiche, &head) != nil {
-		return ""
-	}
-	return head.Template
 }
 
 func (r Result) failures() (blocking, other int) {
@@ -229,7 +217,7 @@ func (r Run) WriteReport(w io.Writer, folder string, day time.Time) error {
 	}
 
 	line("\n## Comparaison\n")
-	line("Les chiffres à comparer d'un rapport à l'autre. Faits manquants : ceux des fiches valides, hors `resource`, avant → après la seconde passe.\n")
+	line("Les chiffres à comparer d'un rapport à l'autre. Faits manquants : ceux des fiches valides, avant → après la seconde passe.\n")
 	line("| Modèle | Essai | Fiches valides | Réponses rejetées | Faits manquants | Types inattendus | Catégories inattendues | Secondes passes | Durée des appels | Appel le plus long | Coût |")
 	line("| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |")
 	for _, model := range r.Models {
@@ -361,6 +349,9 @@ func (r Run) WriteReport(w io.Writer, folder string, day time.Time) error {
 		if a.ContentIssue != "" {
 			line("- Problème signalé : %s", code(a.ContentIssue))
 		}
+		if result.Case.Input.Kind != capture.KindImage {
+			line("- Chiffres et mots de code absents de la source, à vérifier : %s", codeList(result.UnknownFacts))
+		}
 		line("- Fidélité : … /5, clarté : … /5, classement : … /5\n")
 		// Quoted, so that the headings of a fiche stay out of the outline of the report.
 		for text := range strings.SplitSeq(strings.TrimSpace(export.RenderFiche(a.Fiche)), "\n") {
@@ -484,6 +475,18 @@ func code(s string) string {
 		return fence + s + fence
 	}
 	return fence + " " + s + " " + fence
+}
+
+// codeList is each of texts as inline code, « aucun » without any.
+func codeList(texts []string) string {
+	if len(texts) == 0 {
+		return "aucun"
+	}
+	list := make([]string, len(texts))
+	for i, text := range texts {
+		list[i] = code(text)
+	}
+	return strings.Join(list, ", ")
 }
 
 // indented is raw on several lines, as it is when it is not valid JSON. No line of indented JSON

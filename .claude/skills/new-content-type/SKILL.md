@@ -13,18 +13,19 @@ Ajouter un type est une opération transverse (ADR-0011) : schéma, prompt, temp
 - Clé en anglais `snake_case` (`$ARGUMENTS`), nom affiché en français.
 - Quand l'utiliser, et ce que la fiche contient (comme le tableau de `docs/metier.md` §7). Champs obligatoires, champs nullables (« inconnu = null, ne pas inventer »), listes.
 - Le type existe-t-il déjà en `proposed` ? Alors ses fiches actuelles sont au format `generic` : prévoir leur réanalyse.
+- **Sections libres** (RG-103) : la fiche finit par `extra_sections`, sauf si son format a déjà une liste de sections ouverte, comme `details` de `tech_article` ou `sections` de `generic`. Jamais les deux : l'IA hésiterait entre elles pour chaque fait.
 - Coût : un type de plus allonge l'outil `classify_item`, donc chaque requête (tokens en cache).
 
 ## 2. Liste des fichiers à toucher (dans cet ordre)
 
-1. `docs/prompt/schemas/fiches/<key>.schema.json` : `template` en `const`, `x-schema-version: 1`, `additionalProperties: false`, descriptions en français qui guident le modèle, définitions communes de `_common.schema.json`.
+1. `docs/prompt/schemas/fiches/<key>.schema.json` : `template` en `const`, `x-schema-version: 1`, `additionalProperties: false`, descriptions en français qui guident le modèle, définitions communes de `_common.schema.json`. Sections libres : `"extra_sections": { "$ref": "_common.schema.json#/$defs/extraSections" }` en dernier, **hors de `required`** (le schéma d'envoi le rend obligatoire tout seul).
 2. `docs/prompt/schemas/classify-item.schema.json` : ajout dans `fiche.anyOf`, `x-schema-version` de l'enveloppe incrémenté.
 3. `docs/prompt/schemas/examples/<key>.json` : un exemple complet, fictif.
-4. `docs/prompt/system-prompt.md` : ligne du référentiel `<key> | <nom>`, règles du type dans « Règles par type », version du prompt et historique.
+4. `docs/prompt/system-prompt.md` : ligne du référentiel `<key> | <nom>`, règles du type dans « Règles par type », nom du type dans la liste de « Sections libres » s'il en a, version du prompt et historique.
 5. `make generate && make check-schemas`.
 6. Migration : insertion du type dans `content_types` (`status = active`, `has_template = 1`), ou passage de `proposed` à `active` avec `has_template = 1`.
-7. Backend : `search_text` (texte aplati) et export Markdown du type, avec leurs tests sur l'exemple.
-8. Appli : template `app/src/templates/<Key>Template.tsx`, enregistrement dans la table des templates, test de rendu sur l'exemple.
+7. Backend : `search_text` (texte aplati) et export Markdown du type, sections libres comprises (`backend/internal/export/fiche.go`), avec leurs tests sur l'exemple.
+8. Appli : template `app/src/templates/<Key>Template.tsx`, enregistrement dans la table des templates, `extra_sections` accepté par la garde de `templateFor` s'il en a (leur affichage est commun à tous les templates), test de rendu sur l'exemple.
 9. Doc : `docs/metier.md` §7 (tableau), `docs/glossary.md` (clé ajoutée à la liste des types), `docs/spec-v1.md` si les templates y sont décrits, ADR-0011 n'est pas réécrit.
 10. Jeu de test : au moins un cas du type dans `docs/prompt/eval-set.md` et `backend/testdata/eval/`, puis `/eval-prompt` (avec l'accord de Ghislain).
 

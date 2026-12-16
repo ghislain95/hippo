@@ -50,13 +50,15 @@ Le rapport est `reports/<AAAA-MM-JJ>-prompt-v<n>.md` dans le dossier des cas : u
 
 ## 3. Lire le rapport
 
-- **Bloquant** : un échec sur les points 1 (schéma), 4 (`must_contain`, `must_not_contain`, `fiche_values`) ou 5 (`code_verbatim`) de la notation. Le changement ne part pas.
+- **Bloquant** : un échec sur les points 1 (schéma), 4 (`must_contain`, `must_not_contain`, `fiche_values`), 5 (`code_verbatim`), 7 (adresse inventée) ou 8 (`max_extra_sections`, `max_missing_facts`) de la notation. Le changement ne part pas.
 - Une réponse invalide garde sa classe d'erreur et sa réponse brute dans le rapport.
 - **Non jugé** (dit en tête du rapport) : pas de réponse exploitable, au premier appel, à la nouvelle demande ou à la seconde passe. Ce n'est ni un échec du prompt ni un succès : le changement ne part pas tant que ces cas n'ont pas été rejoués, avec un nouvel accord.
 - **Réponses rejetées puis redemandées, liens retirés** : pas des échecs, mais à signaler avec leur nombre : le prompt les a laissés passer, Hippo les a rattrapés.
 - **Contrôle des fiches** : les passages manquants avant et après la seconde passe, et pourquoi une seconde fiche a été refusée. Un vrai fait encore perdu se signale, même sans échec bloquant.
+- **Sections libres** (RG-103) : dans les fiches, chercher celles qui répètent un champ, qui remplissent pour remplir, ou qui ont vidé un champ du type. Aucun contrôle automatique ne le voit.
+- **Chiffres et mots de code absents de la source**, sous chaque fiche : à vérifier un par un, sans en faire un échec. Une durée convertie y figure à tort ; un vrai chiffre inventé se signale (RG-37).
 - Non bloquant : type, catégorie, `content_ok`, `freshness` ; à expliquer.
-- Comparer deux rapports par leur tableau « Comparaison » : réponses rejetées, faits manquants, types et catégories inattendus, durées.
+- Comparer deux rapports par leur tableau « Comparaison » : réponses rejetées, faits manquants, types et catégories inattendus, durées. Les faits manquants d'un rapport d'avant le change `free-sections` ne comptent pas les fiches `resource` (`docs/prompt/eval-set.md`, « Rapport »).
 - Comparer les modèles entre eux, et au rapport précédent : régressions et améliorations par cas, tokens et coût total.
 
 ## 4. Rendre compte
