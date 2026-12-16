@@ -548,6 +548,36 @@ RG-98 · RG-99 · ADR-0019 · ADR-0039 · ADR-0040
 
 ---
 
+## E7 — Des fiches plus riches et les reels (V1.5)
+
+Cadrée avec Ghislain les 15 et 16 décembre 2026. Les reels sont une de ses premières sources : outils de développement et d'IA, et recettes. Règles réservées : RG-103 à RG-109.
+
+### E7-01 — Analyse par Haiku 5.5, contrôlée · L
+
+RG-12, RG-33, RG-35 à RG-37, RG-39, RG-80, RG-81 · ADR-0043
+
+✅ Terminé le 16 décembre 2026 par le change `haiku-5-5` ([archive](../openspec/changes/archive/2026-12-16-haiku-5-5/proposal.md)). Haiku 5.5 avec réflexion, contrôle de la fiche et seconde passe, nouvelle demande immédiate d'une réponse rejetée, liens inventés retirés. Le modèle est fourni avec l'image : rien à faire sur le NAS. Jeu de test : 36 essais réussis sur 36.
+
+### E7-02 — Sections libres dans chaque fiche · M
+
+> En tant que Ghislain, je veux que l'IA suive le modèle de la fiche mais puisse y ajouter ce qui n'y a pas sa place, afin de ne perdre aucune information importante.
+
+- Constat : la fiche Ressource perd les versions, la compatibilité et les options d'une librairie, faute de champ.
+- La seconde passe (RG-39) vaut alors aussi pour la fiche Ressource.
+
+### E7-03 — Légende d'un reel et coût d'une analyse · M
+
+- La légende entière d'un reel public est lue sans compte Instagram, avec ses retours à la ligne, et compte comme un vrai contenu.
+- La fiche montre le coût de son analyse.
+
+### E7-04 — Images et voix d'un reel · L
+
+- Les images utiles de la vidéo vont à l'IA ; la voix est transcrite par Voxtral, jamais pour un élément privé (RG-12).
+
+### E7-05 — Portions et liste de courses · M
+
+- Changer le nombre de portions recalcule les quantités ; les ingrédients s'ajoutent à une liste de courses.
+
 ## E8 — Veille (V2)
 
 Cadré avec Ghislain les 15 et 16 décembre 2026 : sept changes, dans l'ordre. E8-02 en compte deux. `news-today` donne la première version utilisable.
@@ -586,7 +616,7 @@ Sans détail pour l'instant ; chaque ligne deviendra un epic le moment venu. La 
 | --- | --- |
 | V1.5 | Recherche sémantique (embeddings locaux) et recherche hybride |
 | V1.5 | Éléments liés |
-| V1.5 | Extraction des reels Instagram (ADR-0025) |
+| V1.5 | Extraction des reels Instagram (ADR-0025) : epic E7 |
 | V1.5 | Transcription des vidéos YouTube (ADR-0037), avec l'outil des reels |
 | V1.5 | Découpage des contenus très longs |
 | V1.5 ou plus tard | Mémo vocal transcrit |

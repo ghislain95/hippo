@@ -69,18 +69,18 @@ Groups 2 to 8 add the check and the second pass (design D5 to D9) to the work of
 - [x] 8c.1 Write the failing tests of the wire schema (every member of the source schema still there, order, descriptions, empty string to null, round trip of every committed example), then implement it
 - [x] 8c.2 Send the wire schema, the tool offered and the thinking on every path, batch included, caps 12000 and 18000, the forced tool for a model that cannot think; an answer of text only is rejected and asked again; update the delta, ADR-0043, ADR-0006, `docs/prompt/README.md` and `docs/spec-v1.md`
 - [x] 8c.3 Eval set: production by default, `THINKING=0` to compare, durations and facts missing before the second pass in the report; « À lire aussi » is noise (D15); tests first
-- [ ] 8c.4 Paid runs by the agent, 1 $ at most in all: strict mode accepted by the API, then both variants; write the choice in D14
+- [x] 8c.4 Paid runs by the agent, 1 $ at most in all: strict mode accepted by the API, then both variants; write the choice in D14
 
 ## 9. Gate
 
 - [x] 9.1 First paid run on both models, prompt version 3 (2026-12-15)
 - [x] 9.2 Commit its report as the reference
 - [x] 9.3a Paid run of prompt version 4, `RUNS=3`, on Haiku 5.5 (2026-12-16): two rejected answers; report committed
-- [ ] 9.3 Paid run of prompt version 5 with Ghislain's key, `RUNS=3`, on Haiku 5.5 with the whole mechanism: no blocking failure as `docs/prompt/eval-set.md` defines it; write in the design how many second passes ran, were kept and dropped, and the conclusion of D2 on durations; commit the report
+- [x] 9.3 Paid run of prompt version 5 with Ghislain's key, `RUNS=3`, on Haiku 5.5 with the whole mechanism: no blocking failure as `docs/prompt/eval-set.md` defines it; write in the design how many second passes ran, were kept and dropped, and the conclusion of D2 on durations; commit the report
 
 ## 10. Integration checks
 
-- [ ] 10.1 `make check` green
+- [x] 10.1 `make check` green
 - [x] 10.2 `code-reviewer` pass on the uncommitted diff; findings fixed
-- [ ] 10.3 `/opsx:verify` passes
-- [ ] 10.4 /dod-check passes (make check green, definition of done in docs/dev/workflow.md)
+- [x] 10.3 `/opsx:verify` passes
+- [x] 10.4 /dod-check passes (make check green, definition of done in docs/dev/workflow.md)

@@ -450,7 +450,7 @@ La première mise à jour vers une version qui contient le change `nightly-backu
 
 ### Changer le modèle d'analyse
 
-Rien à faire sur le NAS : le modèle et ses prix viennent avec l'image de Hippo ([ADR-0043](adr/0043-haiku-5-5.md)), et la mise à jour automatique les change ensemble. Les lignes `ANALYSIS_…` d'un ancien `.env` n'ont plus d'effet ; on peut les laisser ou les effacer.
+Rien à faire sur le NAS : le modèle et ses prix viennent avec l'image de Hippo ([ADR-0043](adr/0043-haiku-5-5.md)), et la mise à jour automatique les change ensemble. Une fois le nouveau `docker-compose.yml` en place (section 7, point 3), les lignes `ANALYSIS_…` d'un ancien `.env` n'ont plus d'effet ; on peut les laisser ou les effacer.
 
 Vérifier le modèle en place (NAS) :
 
