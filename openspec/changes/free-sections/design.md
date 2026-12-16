@@ -1,0 +1,142 @@
+# Design
+
+## Context
+
+The fiche schemas are closed objects, and they are the contract between the prompt, the backend and the app (ADR-0006, ADR-0035). Four readers refuse a member they do not know: the validation of an answer, the Markdown export (strict decoding), the guards of `templateFor` in the app, and an app build already installed. The schema sent to the model is a measured artifact (archive `2026-12-16-haiku-5-5`, D13): every byte of it counts.
+
+Impact, from graphify: `templateFor` and its guards reach `FicheTemplate`, then `FicheScreen` only; the section struct of the export reaches its own two renderers only; `checkedItem` reaches the second pass only. The graph does not cross the HTTP border; there, the contract shows one optional member. No wide-blast change.
+
+Touched: `docs/prompt/schemas`, `api/` (generated parts only), `internal/analysis` (`schema`, `factcheck`, second pass), `internal/export`, `internal/promptev`, `app/src/features/fiche/templates`. Conventions: « Contrat d'API », « Logs » and « Code généré » of `docs/dev/conventions-backend.md`, « Fiches et templates » of `docs/dev/conventions-app.md`.
+
+## Decisions
+
+### D1 — Six types get the free sections
+`tutorial`, `tip`, `recipe`, `place`, `resource`, `note`. « On every fiche » holds: `tech_article` has `details`, which its description already makes exhaustive, and `generic` has `sections`.
+- **All eight, for uniformity**: set aside. Two open lists in one fiche would make the model choose between them for every fact, and the `tech_article` is the one whose answers broke.
+- **`resource` alone**, the only measured loss: set aside, it is not what was agreed, and a recipe or a place has the same closed shape.
+- `note` is included although its risk is adding ideas: the prompt and case 17 hold that line (D7, D9).
+
+### D2 — `extra_sections`, « section libre »
+A shared definition `_common#/$defs/extraSections`: an array of `_common#/$defs/section`, with its description. Each of the six schemas refers to it by a bare `$ref`, so the text is written once on the wire and the contract gets one component, `FicheExtraSections`.
+- `free_sections` was set aside: « free » reads as a price, next to the `pricing` of a resource. `sections` was set aside: the same name would mean the main content in `generic` and the remainder elsewhere.
+- **No field says why a section was added**: everything in a fiche comes from the AI.
+
+### D3 — Optional in the source schema, always written on the wire, absent when empty
+Three places, three needs:
+- **Source schema, contract and validation: optional.** The stored fiches, and the answers of a batch sent before the update, do not have it and stay valid. Schema version 2 for the six types, since a reader of version 1 refuses the member.
+- **Wire schema: required, last.** Every derailment of the last change happened around an optional member (the `code` list of a section), and forbidding it when empty was worse (1 play of 8 rejected, then 4). The always-written lists of a fiche, often empty, never broke. New rule of `schema.Wire`: each member that a fiche schema leaves optional is required on the wire, after the others. It concerns this member only today, and any member added later for the same reason.
+- **Stored fiche: absent when empty.** `Validator.Repair` is already the way back from the wire; it removes a member that the fiche's own schema leaves optional when its value is `null`, `""`, `[]` or `{}`. Only at the root of the fiche: the empty `code` of a section stays as today. Not counted in `removed_members`, which tells of a misbehaving answer.
+
+Why the last point matters: the app already installed sends a fiche with an unknown member to its fallback. Storing `[]` would do that to **every** new recipe, tip or place, the night after the merge.
+
+Alternatives:
+- **Required in the source schema**: stored fiches would break the contract, unless the generator wrote two versions of each schema.
+- **Optional on the wire too**: no new rule, but it is the pattern that derailed. It stays the first fallback if the gate fails (D9).
+- **A migration that adds `[]` to the stored fiches**: rewrites every fiche and sync row for nothing.
+
+A batch in flight during the update is applied with the new binary: its fiches get `schema_version` 2 although the model never saw the member. Once, harmless: `prompt_version` comes from the batch, and is what a targeted reanalysis should read (RG-64).
+
+### D4 — Four at most, said and not enforced
+The bound is in the description and in the prompt. No `maxItems`: a fifth section would reject the whole answer, pay it twice and perhaps lose the fiche, to protect against a fiche that is a little long. Cutting the list in the backend would lose information (RG-41). The eval set watches the number (D9).
+
+### D5 — In the app: one place, after the template
+`FicheTemplate` draws the chosen template, then a new `ExtraSections` (the existing `FicheSection` for each entry: heading, text, code blocks to copy), at the gap that separates the parts of a template. Nothing is drawn without them.
+- **One place rather than six**: no template can forget them, and no template file changes.
+- They stay inside the measured zone of the reading position (RG-76), before « Mes annotations » and before the text of a note.
+- **No common heading** such as « À savoir aussi »: each section has its own, as the details of a technical article.
+- **Recipe**: after « Conseils ». « Pas à pas » does not show them, as it does not show « Conseils ».
+- **Guards**: the six guards accept `extra_sections` when it is absent or a list of sections; anything else still goes to the fallback (RG-41).
+- **Older build**: fallback for the fiches that have them, every text shown, until the app is rebuilt (proposal, Impact). Splitting the change in two merges, the app first, would avoid it; set aside, since nothing is lost. The NAS updates itself at 04:00, and the first batch with free sections leaves at 02:00 the night after: an app rebuilt before that, and before any immediate analysis, never shows the fallback.
+
+### D6 — Export and search
+- **Export**: after the last part of the template, each section as those of `generic`: `## <heading>`, its paragraph, its code blocks, with the same escaping. A fiche without them exports byte for byte as before. The eval report uses the same renderer, so its reader sees them.
+- **Search text**: no code changes, on the server nor in the copy of the app. Both flatten every string in document order; only the language of a block is skipped. A test holds each one.
+
+### D7 — What the model is told
+Through `prompt-engineer`; proposed text, in French as the rest of the prompt:
+
+```text
+# Sections libres
+
+Les fiches tutorial, tip, recipe, place, resource et note finissent par
+extra_sections : des sections pour ce qui est important dans le contenu et n'a
+sa place dans AUCUN autre champ. Remplis d'abord tous les champs du type, puis
+demande-toi ce qui serait perdu.
+- Exemples : compatibilité, version, installation, options, limites d'un outil ;
+  accord ou remplacement d'un ingrédient d'une recette.
+- Liste vide si rien ne manque : c'est normal pour une astuce, une note ou une
+  recette simple, et toujours le cas d'un contenu pauvre.
+- Jamais ce qu'un autre champ dit déjà, même autrement. Jamais un avis ou un
+  conseil de toi, ni la vie de la page : auteur, dates, compteurs, contribution,
+  articles liés, publicité.
+- Quatre au plus : regroupe. Un titre court et précis (« Configuration », pas
+  « Autres informations »), puis les faits, un par ligne. Les commandes et le
+  code vont à l'identique dans code.
+tech_article et generic n'ont pas ce champ : details et sections jouent ce rôle.
+```
+
+- « Règles par type », `resource`: « versions, compatibilité, installation, options et limites dans extra_sections ».
+- « Seconde passe »: a missing fact without a field goes to the free section on the same subject, or to a new one; the counters of a repository are left out.
+- Description of `extraSections` in the schema: « Sections libres : ce qui est important dans la source et n'a sa place dans aucun autre champ de la fiche. Liste vide sinon : ne pas remplir, ne pas répéter un autre champ. Quatre sections au plus. »
+- **Version**: the session « Explorer et Bibliothèque » holds version 6. This change takes the next free number at merge time. If another prompt or schema change reaches `main` first, the merged text is a new prompt: **the gate is played again on it**.
+- « Remplacer le comté » may land in « Conseils », whose description covers variants. Both are right: what counts is that it is kept.
+
+### D8 — The second pass opens to `resource` (RG-39)
+The exclusion goes, as the last design planned. Everything else stays: one pass, its guards, its acceptance rules. An added free section lengthens the fiche, so the rules on shortened lists and emptied members need no change.
+- **New noise**: a repository page has counters that no fiche should hold, and each would cost a useless call. Furniture, as « 214 commits » today: a count of branches, tags, releases, stars, forks, watchers or contributors alone in its part of a sentence, and the line of the shares of languages (« Languages: Java 97.8 %, Shell 2.2 % »). « Le plugin accepte 12 tags » stays a fact. A release date beside a version stays a fact too: the model judges.
+- **Accepted**: an article whose sentence is only « 12 tags. » loses that count without a word.
+
+### D9 — What the eval set must prove
+New members of `expected.json`, both blocking, absent by default:
+- `max_extra_sections`: the filling. `0` for 11 (recipe), 14 (no content) and 17 (note); `1` for 13 (tip) and 15 (restaurant), where one fact has no field of its own (« une fois par mois », the noise of the room).
+- `max_missing_facts`: the facts still missing from the kept fiche. `6` for case 08, against 16 to 18 today: its example of annotation may be left out.
+
+Case 08 also gets `must_contain`: `0.9.2`, `3.4`, `21`, `429`, `vannelle.enabled`, `vannelle.max-keys`, `vannelle.metrics`; its length goes to 2500 tokens.
+- **Two fictional cases**: `09-saas-tool-page` (a hosted tool with prices and quotas: no invented price, no repeat of `pricing`) and `23-recipe-with-extras` (a wine pairing and a replacement, kept wherever they land).
+- **Report**: `resource` fiches now count in the missing facts. The reference, case 08 included, is 17 → 17, 22 → 19 and 23 → 19 for the three runs. Each fiche also gets the numbers and code-like words that its source does not hold: information for the reader, not a check, since a converted duration is a false alarm.
+- **Gate**, on the exact prompt and schema that ship: every case three times, then cases 02 and 08 eight times each, as the wire schema was measured. Passes when no case fails a blocking check, no play ends without a valid fiche, and at most 2 of the 8 plays of each have a rejected answer. Case 21 proves that a hostile passage does not use the new place.
+- **If it fails**: the prompt first; then the member optional on the wire (D3); then a free section without `code`. Each needs a new run, and Ghislain's agreement beyond the agreed cap.
+- `wire.golden.json` is refreshed with the schema change so that the build stays green, and the merge waits for the gate.
+
+### D10 — Simpler ways, set aside
+- **More fields per type** (`compatibility`, `configuration`…): the next content would lack another one.
+- **« Ajoute ce qui manque dans `what_it_is` » in the prompt**: one long paragraph of versions and options, unreadable.
+- **Every content as `generic`**: loses the ingredients to tick, the maps link, the steps.
+
+No ADR: a new optional member, compatible with ADR-0006, ADR-0007 and ADR-0011, easy to leave empty again.
+
+## Contract, migration
+No migration. `api/openapi.yaml` does not change by hand: its fiche components come from the schemas through `make generate` (ADR-0035). Added: `FicheExtraSections`; changed: `FicheTutorial`, `FicheTip`, `FicheRecipe`, `FichePlace`, `FicheResource`, `FicheNote`.
+
+## user_id, private items, budget
+No new query and no new call site. The second pass of a `resource` goes through the same read (by user), the same last check of the privacy and the same budget guard as the others (RG-90, RG-12, RG-81). Two scenarios prove the last two on a `resource`. Logs: counts and classes only, as today.
+
+## Vocabulary
+- « Modèle » already means the AI model in `docs/metier.md`: the rule says « le format du type », as RG-34 does.
+- New: **section libre** (`extra_sections`). The glossary already has a **section** (`section`, a part of the news): the entry says so.
+- `docs/metier.md` §7 says « sections libres » for the `generic` fiche; it becomes « sections », so that the term keeps one meaning.
+
+## Wording proposed for `docs/metier.md` and the glossary
+
+**RG-103** (new, « Fiche », after RG-45; first number of the range reserved for E7):
+
+> **RG-103** — **Sections libres.** L'IA rédige la fiche au format du type. Quand une information importante du contenu n'y a sa place dans aucun champ, elle l'ajoute à la fin de la fiche dans une **section libre** : un titre court, un texte et, au besoin, du code. Quatre sections libres au plus, et aucune quand rien ne manque : elles ne servent ni à remplir (RG-42), ni à redire ce qu'un champ dit déjà, et ne contiennent rien qui ne soit dans le contenu (RG-37). Elles s'affichent après les champs du type, sont trouvées par la recherche et figurent dans l'export (RG-91). L'article technique et la fiche générique ont déjà leurs propres sections, qui jouent ce rôle. Une fiche écrite avant cette règle n'en a pas ; une réanalyse peut en ajouter (RG-63). *(Ajoutée le 16 décembre 2026 avec Ghislain.)*
+
+**RG-39**: « pour une fiche Ressource tant que son format n'a pas de place pour les versions et les commandes, » is removed, and the rule ends with *(Précisée le 16 décembre 2026 avec Ghislain : la fiche Ressource aussi, grâce aux sections libres.)*
+
+**RG-43**: « La structure de la fiche dépend du type de contenu (voir section 7), complétée au besoin par des sections libres (RG-103). »
+
+**§7**: « Résumé, sections, points clés » for `generic`, and under the table: « Les fiches Tuto, Astuce, Recette, Lieu, Ressource et Note perso peuvent finir par des sections libres (RG-103). »
+
+**Glossary**:
+
+> | **Section libre** | `extra_sections` | Section que l'IA ajoute à la fin d'une fiche, après les champs de son type, pour une information importante du contenu qui n'y a pas sa place (RG-103). Absente quand il n'y en a pas. N'existe pas dans les fiches `tech_article` (`details`) et `generic` (`sections`), qui ont leurs propres sections. À ne pas confondre avec la **section** de la veille. |
+
+## Risks
+- **Filling**: the new place invites the model to write. Bounds of D9, then daily use. Going back is emptying the instruction: the schema may stay.
+- **Template fields emptied into free sections** (a limit that leaves « Quand l'utiliser », a tip that leaves « Conseils »): no automatic check sees it. The fiches of the gate report are read for it.
+- **A longer wire schema breaks more answers**: measured by the gate; a rejected answer is asked again once (RG-35).
+- **A filled `extra_sections` on a `tech_article` or a `generic`** is an unknown member with a value: the answer is rejected and asked again. The gate counts it.
+- **A hostile page** can aim at a place that accepts any subject. What it reaches stays the text of its own fiche, as before; case 21.
+- **An invented fact in a free section** of a first fiche is not caught by Hippo, as in any other field today. The report shows it in the eval set only.
+- **Going back to the older image**: its export writes the fiches that have free sections as a JSON block. Nothing is lost.
