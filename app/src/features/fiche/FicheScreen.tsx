@@ -45,9 +45,9 @@ type Props = {
 };
 
 /**
- * The fiche of an item (E1 to G6, design D9): one scroll view, its first child the sticky strip
- * of the reading progress and the offer to resume; then the image, the header, the notices, the
- * template (or why there is none), « Lu ✓ », the notes and the original.
+ * The fiche of an item (E1 to G6, design D9): one scroll view, with the offer to resume, the image,
+ * the header, the notices, the template (or why there is none), « Lu ✓ », the notes and the
+ * original; the reading progress is laid over it, under the native bar.
  */
 export function FicheScreen({ id }: Props) {
   const theme = useTheme();
@@ -135,7 +135,6 @@ export function FicheScreen({ id }: Props) {
         // « Reprendre » may stop above the zero offset, under the header: React Native would stop it
         // at zero, further in the fiche.
         scrollToOverflowEnabled
-        stickyHeaderIndices={[0]}
         scrollEventThrottle={16}
         onScroll={onScroll}
         onScrollBeginDrag={position.onScrollBeginDrag}
@@ -149,17 +148,8 @@ export function FicheScreen({ id }: Props) {
           },
         ]}
       >
-        <View style={{ marginHorizontal: -theme.spacing.lg }}>
-          <View
-            testID="fiche-progress"
-            accessibilityElementsHidden
-            importantForAccessibility="no-hide-descendants"
-            accessibilityValue={{ min: 0, max: 100, now: position.percent }}
-          >
-            {reading === null ? null : (
-              <ProgressBar percent={position.percent} colour={colour} height="thinBar" />
-            )}
-          </View>
+        {/* The progress bar covers the top of the content at rest: its height is left free. */}
+        <View style={{ paddingTop: reading === null ? 0 : theme.sizes.thinBar }}>
           {position.offer === null ? null : (
             <ResumeOffer
               percent={position.offer}
@@ -185,6 +175,20 @@ export function FicheScreen({ id }: Props) {
           <ThemedText>{GONE}</ThemedText>
         ) : null}
       </ScrollView>
+      {/* Not a sticky child: React Native would stick it behind the native bar, whose height it
+          does not know. After the scroll view, which the native screen looks for first. */}
+      <View
+        testID="fiche-progress"
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+        accessibilityValue={{ min: 0, max: 100, now: position.percent }}
+        pointerEvents="none"
+        style={[styles.progress, { top: barHeight }]}
+      >
+        {reading === null ? null : (
+          <ProgressBar percent={position.percent} colour={colour} height="thinBar" />
+        )}
+      </View>
     </>
   );
 }
@@ -275,5 +279,10 @@ const styles = StyleSheet.create({
   },
   centred: {
     textAlign: 'center',
+  },
+  progress: {
+    left: 0,
+    position: 'absolute',
+    right: 0,
   },
 });

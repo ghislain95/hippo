@@ -129,8 +129,13 @@ export function useReadingPosition(
   const [offerClosed, setOfferClosed] = useState(false);
   const offerHeight = useRef(0);
   const atOpening = openedWith?.reading ?? null;
+  const analyzedAt = reading?.analyzedAt ?? null;
+  // Another analysis starts again from 0 (RG-62): the position of the opening is not one of its own.
   const offer =
-    !offerClosed && atOpening?.status === 'in_progress' && Math.round(atOpening.progress * 100) >= 1
+    !offerClosed &&
+    atOpening?.status === 'in_progress' &&
+    atOpening.analyzedAt === analyzedAt &&
+    Math.round(atOpening.progress * 100) >= 1
       ? Math.round(atOpening.progress * 100)
       : null;
 
@@ -167,7 +172,6 @@ export function useReadingPosition(
 
   // A sync that replaces the fiche shown (another analysis, RG-62): what was measured on the
   // fiche before means nothing on this one. Its reading starts again from what the copy says.
-  const analyzedAt = reading?.analyzedAt ?? null;
   const measuredOn = useRef(analyzedAt);
   useEffect(() => {
     if (analyzedAt === measuredOn.current) {
