@@ -1438,7 +1438,7 @@ type Stats struct {
 		Submitted int `json:"submitted"`
 	} `json:"items_by_status"`
 
-	// MonthCostUsd Recorded AI cost of the current calendar month in Paris time, from the tokens really used (RG-80, RG-82) - the user's batches, by the month they were sent, and immediate analyses. A batch still in progress counts once its cost is recorded. The very sum the budget guards compare; unrounded.
+	// MonthCostUsd Recorded AI cost of the current calendar month in Paris time, from the tokens really used (RG-80, RG-82) - the user's batches, by the month they were sent, immediate analyses and calls of the morning editions (RG-121). A batch still in progress counts once its cost is recorded; a call of an edition that got no answer counts its highest possible cost. The very sum the budget guards compare; unrounded.
 	MonthCostUsd float64 `json:"month_cost_usd"`
 
 	// MonthlyBudgetUsd The configured monthly budget (`MONTHLY_BUDGET_USD`).
