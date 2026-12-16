@@ -14,7 +14,7 @@ import (
 	"github.com/ghislain95/hippo/backend/internal/store"
 )
 
-// The scenarios of openspec/changes/news-writing/specs/news-writing/spec.md that the rules of the
+// The scenarios of openspec/specs/news-writing/spec.md that the rules of the
 // edition answer, with a fake AI (news-writing design D6, D7, D10).
 
 const (

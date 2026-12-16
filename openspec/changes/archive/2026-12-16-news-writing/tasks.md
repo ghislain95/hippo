@@ -63,7 +63,7 @@ Before starting: `graphify check-update .` (then `graphify update .` if stale); 
 ## 9. Wiring and integration checks
 
 - [x] 9.1 `cmd/hippo` gives the writer and the sites to the maker when a key is set. Scenarios: « Without an API key, the edition is made without the AI », « An analysis under way does not hold the edition back ». `docs/runbook-nas.md`, section 12: the new lines, what `cap` and `silent` mean, how to stop the texts. Verify `git diff infra/` is empty.
-- [ ] 9.2 `make check` is green.
-- [ ] 9.3 `code-reviewer` on the uncommitted diff, findings settled, then `/opsx:verify`.
-- [ ] 9.4 Just before merging: `main` merged, `00019` and `00020` renumbered if taken, CI green again, no deferred merge while another open pull request carries a migration.
-- [ ] 9.5 `/dod-check` passes (make check green, definition of done in docs/dev/workflow.md)
+- [x] 9.2 `make check` is green.
+- [x] 9.3 `code-reviewer` on the uncommitted diff, findings settled, then `/opsx:verify`.
+- [x] 9.4 Just before merging: `main` merged, `00019` and `00020` renumbered if taken, CI green again, no deferred merge while another open pull request carries a migration.
+- [x] 9.5 `/dod-check` passes (make check green, definition of done in docs/dev/workflow.md)

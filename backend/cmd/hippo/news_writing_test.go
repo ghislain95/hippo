@@ -25,7 +25,7 @@ import (
 	"github.com/ghislain95/hippo/backend/internal/store/storetest"
 )
 
-// The scenarios of openspec/changes/news-writing/specs/news-writing/spec.md that the wiring of the
+// The scenarios of openspec/specs/news-writing/spec.md that the wiring of the
 // service answers. Two sites announce one event, and the AI sorts it and tells it: all are local
 // servers.
 
