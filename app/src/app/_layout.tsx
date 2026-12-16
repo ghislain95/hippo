@@ -72,6 +72,11 @@ function RootStack() {
                 name="merge/[kind]/[id]"
                 options={{ ...sheet, contentStyle: { backgroundColor: theme.colors.surface } }}
               />
+              <Stack.Screen
+                name="arrange"
+                options={{ presentation: 'fullScreenModal', title: 'Organiser' }}
+              />
+              <Stack.Screen name="move/[id]" options={sheet} />
               <Stack.Screen name="annotations/[id]" options={sheet} />
               <Stack.Screen
                 name="correct/[id]"

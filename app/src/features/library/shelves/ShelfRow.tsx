@@ -3,13 +3,12 @@ import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { Badge } from '@/ui/Badge';
 import { ContextMenu, type MenuAction } from '@/ui/ContextMenu';
+import { FoldArrow } from '@/ui/FoldArrow';
 import { useIndentation } from '@/ui/indentation';
 import { menuAccessibility } from '@/ui/menuAccessibility';
 import { useAccessibilityTextSize } from '@/ui/textScale';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
-
-import { ShelfArrow } from './ShelfArrow';
 
 type Props = {
   testID?: string;
@@ -125,7 +124,7 @@ export function ShelfRow({
         ) : (
           texts
         )}
-        {unfolds ? <ShelfArrow expanded={expanded} reducedMotion={reducedMotion} /> : null}
+        {unfolds ? <FoldArrow expanded={expanded} reducedMotion={reducedMotion} /> : null}
         {unfolds || large ? null : (
           // The room of an arrow: the numbers stay under each other.
           <View testID="arrow-room" style={{ width: theme.textSizes.caption * fontScale }} />

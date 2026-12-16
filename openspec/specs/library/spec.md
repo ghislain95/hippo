@@ -152,7 +152,7 @@ The page of a category SHALL show its icon and its name as the copy holds them n
 - **THEN** the page is titled « Recettes », then still « Recettes » with « Rien ici »
 
 ### Requirement: The page of a category narrows to one of its subcategories
-The page of a category that has subcategories SHALL show a row with « Tout » and those directly under it, by name, each with its number; choosing one lists it alone with everything below it, « Tout » the whole category again. One that is no longer directly under the category SHALL give way to « Tout » (RG-51, RG-131).
+The page of a category that has subcategories SHALL show a row with « Tout » and those directly under it, in the order of the shelves, each with its number; choosing one lists it alone with everything below it, « Tout » the whole category again. One that is no longer directly under the category SHALL give way to « Tout » (RG-51, RG-131, RG-132).
 
 #### Scenario: A subcategory narrows the page
 - **GIVEN** Dev with one item, two in Java & Spring and one in Spring Boot, under Java & Spring

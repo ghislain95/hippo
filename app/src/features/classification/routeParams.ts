@@ -7,6 +7,11 @@ export function idOf(param: string | string[] | undefined): number | null {
   return Number.isSafeInteger(id) ? id : null;
 }
 
+/** The category ids of a route (`1,9`), those that are none left out. */
+export function idsOf(param: string | string[] | undefined): number[] {
+  return typeof param === 'string' ? param.split(',').flatMap((part) => idOf(part) ?? []) : [];
+}
+
 const TYPE_KEY = /^[a-z][a-z0-9_]{1,30}$/;
 
 /** The source of a merge sheet: a category or tag id, or a type key (contract's pattern). */
