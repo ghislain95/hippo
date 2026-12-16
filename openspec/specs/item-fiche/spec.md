@@ -8,7 +8,7 @@ Terms used below: **the copy** is the app's local copy (`offline-cache`); **the 
 ## Requirements
 
 ### Requirement: The fiche shows what the item is
-The fiche SHALL show, above its content, the category dot and path « Racine › Sous-catégorie » when the copy holds the category, the title, the line « site · type · N min » without orphan separator, the tags by name, a pin when pinned and a lock when private, all as they stand with the pending writes (RG-11, RG-59, RG-77, RG-102).
+The fiche SHALL show, above its content, the category dot and the whole path of the category, from the root down (« Racine › Sous-catégorie »), when the copy holds the category, the title, the line « site · type · N min » without orphan separator, the tags by name, a pin when pinned and a lock when private, all as they stand with the pending writes (RG-11, RG-59, RG-77, RG-102).
 
 #### Scenario: The header tells what the item is
 - **GIVEN** a pinned link of spring.io in Dev › Java & Spring, of type Article technique, 8 minutes, tagged `java` and `spring-boot`, with the `tech_article` example fiche
@@ -19,6 +19,11 @@ The fiche SHALL show, above its content, the category dot and path « Racine ›
 - **GIVEN** a private note with the `generic` example fiche
 - **WHEN** its fiche is opened
 - **THEN** « Privé » is visible next to its title
+
+#### Scenario: The header shows the whole path of a category at any level
+- **GIVEN** an item in Spring Boot, under Java & Spring, under Dev, under Tech
+- **WHEN** its fiche is opened
+- **THEN** « Tech › Dev › Java & Spring › Spring Boot » is visible
 
 ### Requirement: The tech_article template shows every part of its fiche
 A fiche of template `tech_article` SHALL show its TL;DR, « Ce qui change », its versions as badges, its detail sections with their code, « Pièges » and « Liens », each list in its order, an empty list without its heading, and every text as written (RG-40, RG-41, RG-43, ADR-0011).
@@ -251,7 +256,7 @@ The fiche SHALL show « Mes annotations » with their text and « Modifier », o
 - **THEN** no alert was shown and the sheet is closed
 
 ### Requirement: The Corriger sheet corrects the category, the type and the tags
-« Corriger… » SHALL open the sheet « Corriger » with the rows Catégorie, Type and Tags showing their current value; each opens its choice; « OK » writes each changed field alone, with or without network, and « Annuler » writes nothing. The sheet SHALL open for any item of the copy by its id (RG-58, RG-60, RG-73, RG-102).
+« Corriger… » SHALL open the sheet « Corriger » with the rows Catégorie, Type and Tags showing their current value; each opens its choice, where VoiceOver SHALL read where a subcategory is after its name, as Explorer does; « OK » writes each changed field alone, with or without network, and « Annuler » writes nothing. The sheet SHALL open for any item of the copy by its id (RG-58, RG-60, RG-73, RG-102).
 
 #### Scenario: Corriger shows the current values
 - **GIVEN** an item in Dev › Java & Spring, of type Article technique, tagged `java`
@@ -292,6 +297,11 @@ The fiche SHALL show « Mes annotations » with their text and « Modifier », o
 - **GIVEN** an item of the copy and an id the copy does not hold
 - **WHEN** the Corriger sheet is opened by the item's id, then by the unknown id
 - **THEN** the first shows the item's values, the second « Cet élément n'est plus dans ta bibliothèque. »
+
+#### Scenario: The category choice tells apart two categories of the same name
+- **GIVEN** a copy holding Tech, Dev under it and Outils under Dev, and Maison, with its own subcategory Outils, and an item
+- **WHEN** « Corriger… » is chosen on the item and the category choice opened
+- **THEN** one is read « Outils, dans Tech › Dev » and the other « Outils, dans Maison », both show « Outils » only, and Maison is read without a place
 
 ### Requirement: Tags are chosen normalised and five at most
 The tags choice SHALL show the item's tags with ✕, « Ajouter un tag », the help « 5 tags au plus. Écrits en minuscules, avec des tirets. », and « Tags existants » with their counts, filtered while typing; a typed tag SHALL be normalised as RG-58 says; a tag that stays invalid, a duplicate, or a sixth tag SHALL NOT be added (RG-58, RG-60).

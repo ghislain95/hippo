@@ -150,6 +150,18 @@ describe('The proposals come first, each with its reason and three gestures', ()
     }
   });
 
+  test('A proposed category under a subcategory shows the path above it', async () => {
+    await showReview(aReview({ proposed_categories: [kubernetes()] }), {
+      content: copyWithBlock({
+        categories: [aCategory(9, 'Tech'), aCategory(3, 'Infra & DevOps', { parent_id: 9 })],
+      }),
+    });
+
+    expect(
+      proposal('category', 7).getByText('Sous Tech › Infra & DevOps · 3 éléments'),
+    ).toBeVisible();
+  });
+
   test('A proposed type is shown with its count and generic fiche', async () => {
     await showReview(aReview({ proposed_content_types: [videoGuide()] }));
 

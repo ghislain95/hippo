@@ -15,7 +15,7 @@ Chaque décision structurante du projet, avec son contexte et les alternatives �
 | [0007](0007-fiche-json-source-de-verite.md) | La fiche JSON est la source de vérité, le Markdown est généré | Accepté | Données |
 | [0008](0008-extraction-et-reanalyse.md) | Extraction locale et conservation du contenu original | Accepté, YouTube amendé par 0037 | Backend, IA |
 | [0009](0009-ia-propose-utilisateur-dispose.md) | Classement : l'IA propose, l'utilisateur dispose | Accepté | Métier, IA |
-| [0010](0010-categorie-unique-et-tags.md) | Une seule catégorie par élément, deux niveaux, des tags | Accepté | Métier |
+| [0010](0010-categorie-unique-et-tags.md) | Une seule catégorie par élément, deux niveaux, des tags | Accepté, limite de deux niveaux remplacée par 0042 | Métier |
 | [0011](0011-types-de-contenu-et-templates.md) | Types de contenu avec une fiche et un template dédiés | Accepté | Métier, appli |
 | [0012](0012-appli-expo.md) | Appli mobile en Expo (React Native) | Accepté, précisé par 0036 | Appli |
 | [0013](0013-distribution-ios-gratuite.md) | Distribution iOS avec un compte Apple gratuit et SideStore | Accepté, confirmé par E1 | Appli |
@@ -47,4 +47,5 @@ Chaque décision structurante du projet, avec son contexte et les alternatives �
 | [0039](0039-sauvegardes-sur-le-nas.md) | Sauvegardes sur le NAS, sans copie externe | Accepté | Infra, backend |
 | [0040](0040-mise-a-jour-automatique-de-nuit.md) | Mise à jour automatique de nuit sur le NAS | Accepté | Infra |
 | [0041](0041-articles-de-veille-a-part.md) | Les articles de veille sont à part des éléments | Accepté | Données, métier |
+| [0042](0042-categories-sans-profondeur-maximale.md) | Des catégories sans profondeur maximale | Accepté | Métier |
 | [0043](0043-haiku-5-5.md) | Analyse par Claude Haiku 5.5 | Accepté | IA |

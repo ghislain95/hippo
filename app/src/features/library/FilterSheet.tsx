@@ -56,7 +56,8 @@ export function FilterSheet({ kind }: Props) {
             label={choice.name}
             count={choice.count}
             selected={choice.selected(filters)}
-            nested={choice.nested}
+            depth={choice.depth}
+            place={choice.place}
             leading={
               choice.colour === undefined ? undefined : <CategoryDot colour={choice.colour} />
             }

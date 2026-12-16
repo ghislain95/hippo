@@ -137,7 +137,7 @@ A cursor SHALL be opaque. A cursor that cannot be read, or that is sent with oth
 - **THEN** the answer is `200` with the item
 
 ### Requirement: Filters select the user's items and combine
-`type` (key), `category` (with its subcategories), `tag` (every one required), `status`, `read_status`, `pinned=true` and `unsorted=true` (no category, À trier) SHALL each restrict the page and SHALL combine with each other and with `q`. `pinned=false` and `unsorted=false` SHALL filter nothing (RG-13, RG-77, RG-96).
+`type` (key), `category` (with every category below it), `tag` (every one required), `status`, `read_status`, `pinned=true` and `unsorted=true` (no category, À trier) SHALL each restrict the page and SHALL combine with each other and with `q`. `pinned=false` and `unsorted=false` SHALL filter nothing (RG-13, RG-77, RG-96).
 
 #### Scenario: Filter by content type
 - **GIVEN** an item of type `recipe` and an item of type `tip` of the user
@@ -193,6 +193,11 @@ A cursor SHALL be opaque. A cursor that cannot be read, or that is sent with oth
 - **GIVEN** in the category `Cuisine`: a pinned `recipe` item about a tarte, a pinned `tip` item about a tarte, a `recipe` item about a tarte not pinned, and a pinned `recipe` item about a soupe
 - **WHEN** the user lists the items with `category` set to `Cuisine`, `type=recipe`, `pinned=true` and `q=tarte`
 - **THEN** only the pinned `recipe` item about a tarte is in the page
+
+#### Scenario: Filter by category includes every level below
+- **GIVEN** « Tech » holding « Dev », which holds « Java & Spring », an item in each, and an item in « Cuisine »
+- **WHEN** the user lists the items with `category` set to the id of « Tech », then of « Dev »
+- **THEN** the first page holds the three items of « Tech », the second those of « Dev » and « Java & Spring » only
 
 ### Requirement: A filter on what the user does not own answers an empty page
 A `type`, `category` or `tag` that is unknown, deleted, or another user's SHALL answer `200` with an empty page and `next_cursor` null, never the items of another user; the subcategories of a category SHALL be the user's only (RG-90, RG-96).

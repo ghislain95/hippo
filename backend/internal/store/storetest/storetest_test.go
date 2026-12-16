@@ -381,6 +381,24 @@ func TestReadingHelpers(t *testing.T) {
 		}
 	})
 
+	t.Run("SetCategoryParent moves the user's category, into a loop too", func(t *testing.T) {
+		_, path, userID, _ := ownerWithItem(t)
+		one := storetest.AddCategory(t, path, userID, storetest.NewCategory{Name: "Une", Status: "active"})
+		two := storetest.AddCategory(t, path, userID, storetest.NewCategory{Name: "Deux", ParentID: &one, Status: "active"})
+		for _, parent := range []*int64{&two, nil} {
+			storetest.SetCategoryParent(t, path, userID, one, parent)
+			want := int64(0)
+			if parent != nil {
+				want = *parent
+			}
+			var got int64
+			readOne(t, path, `SELECT COALESCE(parent_id, 0) FROM categories WHERE user_id = ? AND id = ?`, &got, userID, one)
+			if got != want {
+				t.Errorf("parent = %d, want %d", got, want)
+			}
+		}
+	})
+
 	t.Run("RenameTag and DetachTag write the tags of the user", func(t *testing.T) {
 		st, path, userID, itemID := ownerWithItem(t)
 		goID := storetest.AddTag(t, path, userID, "golang")

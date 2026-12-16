@@ -313,6 +313,9 @@ func TestRequestValid(t *testing.T) {
 }
 
 func TestNewCopier(t *testing.T) {
+	if got := DefaultLimits().Timeout; got != 30*time.Second {
+		t.Errorf("default timeout %v, want 30s", got)
+	}
 	for _, timeout := range []time.Duration{0, -time.Second} {
 		limits := DefaultLimits()
 		limits.Timeout = timeout

@@ -3,6 +3,8 @@
 // answer. Imported by tests only.
 import type { components } from '@/api/schema.gen';
 
+import { requestSignal } from './requestSignal';
+
 export type Stats = components['schemas']['Stats'];
 
 /** Budget not reached, empty queue, nothing spent of a 5 $ budget. */
@@ -61,11 +63,12 @@ export class FakeStats {
         error.name = 'AbortError';
         reject(error);
       };
-      if (request.signal.aborted) {
+      const signal = requestSignal(request);
+      if (signal.aborted) {
         abort();
         return;
       }
-      request.signal.addEventListener('abort', abort);
+      signal.addEventListener('abort', abort);
       switch (answer.kind) {
         case 'stats':
           resolve(

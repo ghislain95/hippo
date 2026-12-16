@@ -462,6 +462,7 @@ func TestExportArchive(t *testing.T) {
 // each found by its id.
 type exportLibrary struct {
 	java, spring, jardinage, ciSlash, ciDash, imagesCategory int64
+	fourthLevel                                              int64 // Tech › Dev › Java › Spring Boot
 
 	analysedLink, waitingNote, yamlTitle, orderedLink, analysedNote seeded
 	templates                                                       map[string]seeded
@@ -472,7 +473,7 @@ type exportLibrary struct {
 	inCIDash, inImages, longTitle, headingSummary, inertSyntax      seeded
 	boldAndCode, multiLineWarning, fencedCode, place, linkLabel     seeded
 	markdownAnnotations, openFence, imageInAnotherCategory          seeded
-	inJardinage, inGoneCategory                                     seeded
+	inJardinage, inGoneCategory, deepImage                          seeded
 	all                                                             []string // every item seeded
 }
 
@@ -503,6 +504,8 @@ func (f fixture) seedLibrary(t *testing.T) exportLibrary {
 	l.ciSlash = f.rootCategory(t, u, "CI/CD", "active")
 	l.ciDash = f.rootCategory(t, u, "CI-CD", "active")
 	l.imagesCategory = f.rootCategory(t, u, "Images", "active")
+	l.fourthLevel = f.subCategory(t, u, "Spring Boot",
+		f.subCategory(t, u, "Java", f.subCategory(t, u, "Dev", f.rootCategory(t, u, "Tech", "active"))))
 	gone := f.rootCategory(t, u, "Disparue", "active")
 	dotNet := f.rootCategory(t, u, ".NET", "active")
 	points := f.rootCategory(t, u, "Points", "active")
@@ -551,6 +554,7 @@ func (f fixture) seedLibrary(t *testing.T) exportLibrary {
 	})
 	l.extractedWaiting = add(seed{title: "Lien extrait en attente", extracted: extractedMarker})
 	l.springImage = add(seed{kind: "image", title: "Image Spring", image: jpegImage("jpeg bytes of spring"), category: &l.spring})
+	l.deepImage = add(seed{kind: "image", title: "Image profonde", image: jpegImage("jpeg bytes of the fourth level"), category: &l.fourthLevel})
 	l.heic = add(seed{kind: "image", title: "Image HEIC", image: heicImage("heic original bytes")})
 	l.sharpTitle = add(seed{title: "C# 12 : quoi de neuf ?", category: &l.ciSlash})
 	l.dotNet = add(seed{title: "Les nouveautés", category: &dotNet})
@@ -619,6 +623,14 @@ func TestExportContent(t *testing.T) {
 	t.Run("Each item is in the folder of its category", func(t *testing.T) {
 		t.Run("An item in a sub-category is in its nested folder", func(t *testing.T) {
 			wantIn(t, l.analysedLink, "Java/Spring/")
+		})
+		t.Run("An item at the fourth level is in its nested folder", func(t *testing.T) {
+			body := wantIn(t, l.deepImage, "Tech/Dev/Java/Spring Boot/")
+			_, values := frontMatterOf(t, body)
+			if want := []string{`"Tech"`, `"Dev"`, `"Java"`, `"Spring Boot"`}; !slices.Equal(values["category"], want) {
+				t.Errorf("category = %v, want %v", values["category"], want)
+			}
+			wantContains(t, body, "\n![Image](../../../../images/"+l.deepImage.assetID+".jpg)\n")
 		})
 		t.Run("An item in a proposed category is in its folder", func(t *testing.T) {
 			wantIn(t, l.inJardinage, "Jardinage/")

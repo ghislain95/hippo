@@ -57,7 +57,7 @@ Every live content type SHALL be answered to every user, a proposed type's `prop
 - **THEN** the type `recipe` is answered with `item_count` 2
 
 ### Requirement: Categories and tags carry their counts and colours
-A category's `item_count` SHALL count the user's live items in it and in its subcategories; a tag's `item_count` the user's live items carrying it. A category's `display_color` SHALL be its own colour, else its root's, else the default category colour `#3F71D3`, the Dev blue of the category palette (RG-51, RG-58, RG-59, ADR-0035).
+A category's `item_count` SHALL count the user's live items in it and in every category below it; a tag's `item_count` the user's live items carrying it. A category's `display_color` SHALL be its own colour, else that of the nearest category above it that has one, else the default category colour `#3F71D3`, the Dev blue of the category palette (RG-51, RG-58, RG-59, ADR-0035).
 
 #### Scenario: A category counts the items of its subcategories
 - **GIVEN** a root category with one live item, its subcategory with two live items and one deleted item
@@ -78,6 +78,16 @@ A category's `item_count` SHALL count the user's live items in it and in its sub
 - **GIVEN** a root category without colour and its subcategory without colour
 - **WHEN** the user sends a full sync
 - **THEN** both have `color` null and `display_color` `#3F71D3`
+
+#### Scenario: A category counts the items of every level below
+- **GIVEN** a root, a category under it and one under that one, with one live item in each
+- **WHEN** the user sends a full sync
+- **THEN** they are answered, from the root down, with `item_count` 3, 2 and 1
+
+#### Scenario: A category inherits from the nearest category above that has a colour
+- **GIVEN** a root coloured `#3A7D44`, a category without colour under it, and one without colour under that one
+- **WHEN** the user sends a full sync
+- **THEN** the last is answered with `color` null and `display_color` `#3A7D44`
 
 ### Requirement: An incremental sync returns what changed since its token
 With `sync_token`, a sync SHALL answer every row of the user, and every content type, written since the sync that returned the token: live rows complete, deleted rows as tombstones `{id, deleted_at}` without any other member (a content type by its key). Nothing changed SHALL answer one empty last page with a new token (RG-79, RG-97, ADR-0035).
@@ -307,15 +317,20 @@ An incremental sync SHALL answer every category created, edited, accepted or mov
 - **THEN** the answer holds the root, `active`
 
 ### Requirement: A merge is answered after what left the category
-The rows a merge moves or makes active SHALL come, in the order of a sync, before the tombstones it leaves, the tombstone of a subcategory before that of its root, so that a copy that applied some pages only does not lack the category of a row it holds, as long as nothing wrote these rows again since the merge (RG-97, ADR-0035).
+The rows a merge moves or makes active SHALL come, in the order of a sync, before the tombstones it leaves, the tombstone of a category before that of the one it was under, so that a copy that applied some pages only does not lack the category of a row it holds, as long as nothing wrote these rows again since the merge (RG-97, ADR-0035).
 
 #### Scenario: The tombstones of a merge come last
 - **GIVEN** a full sync done, then a root with two items, a subcategory moved and one reunited, with an item, merged into a proposed root
 - **WHEN** the user sends a sync with the token and `limit=1`, following `next_cursor` until it is null
 - **THEN** the pages hold the target, then the moved subcategory, then the items, then the tombstone of the reunited subcategory, then that of the root
 
+#### Scenario: The tombstones of a merge reunited on two levels come deepest first
+- **GIVEN** a full sync done, then « Photo » holding « Outils », which holds « Tests », merged into « Dev », which holds both names, with one item in each of the six
+- **WHEN** the user sends a sync with the token and `limit=1`, following `next_cursor` until it is null
+- **THEN** the last three pages hold the tombstones of the « Tests », the « Outils » and « Photo », in that order
+
 ### Requirement: A category whose displayed colour changes comes with it
-When the displayed colour of a category changes, the category SHALL be answered by the next incremental sync with the new `display_color` and a later `updated_at`: a root recoloured or uncoloured with its live subcategories without a colour of their own, a subcategory moved, and, when a database is migrated from version 13 to the category palette, every live category without colour whose root had none either, each user's, active or proposed. A category whose displayed colour does not change MUST NOT be answered for it: a subcategory with its own colour, one under a root coloured by the user, a tombstone. The migration advances the modification sequence by one value per category it changes, in the order of their ids, and writes nothing else. A copy does not need the subcategories: it derives the colour from the root it holds (RG-59, RG-90, ADR-0032, ADR-0035).
+When the displayed colour of a category changes, the category SHALL be answered by the next incremental sync with the new `display_color` and a later `updated_at`: a category recoloured, uncoloured, moved or given another parent by a merge, with every live category below it that inherits its colour, at any level, each after the one above it, and, when a database is migrated from version 13 to the category palette, every live category without colour whose root had none either, each user's, active or proposed. A category whose displayed colour does not change MUST NOT be answered for it: a category with its own colour and those that inherit from it, one under a root coloured by the user, a tombstone. The migration advances the modification sequence by one value per category it changes, in the order of their ids, and writes nothing else. A copy does not need them: it derives the colour from the categories it holds (RG-59, RG-90, ADR-0032, ADR-0035).
 
 #### Scenario: A recoloured root comes with the subcategories that inherit
 - **GIVEN** a root with a subcategory without colour, one coloured `#AA0000` and a deleted one, and a full sync done
@@ -356,6 +371,26 @@ When the displayed colour of a category changes, the category SHALL be answered 
 - **GIVEN** a database at version 13 without any category
 - **WHEN** the backend migrates it
 - **THEN** the sequence is unchanged and no row is written
+
+#### Scenario: A recoloured category comes with every level that inherits from it
+- **GIVEN** a root, a category without colour under it and one without colour under that one; another under the root coloured `#AA0000`, with one without colour under it; and a full sync done
+- **WHEN** the user recolours the root `#3A7D44`, then sends a sync with the token
+- **THEN** the answer holds the root, then the two that inherit from it, the upper one first, with `display_color` `#3A7D44`, and no other row
+
+#### Scenario: A moved category brings the levels below whose colour changes
+- **GIVEN** a category without colour holding one without colour and one coloured `#AA0000`, a root coloured `#3A7D44`, and a full sync done
+- **WHEN** the user moves the first under that root, then sends a sync with the token
+- **THEN** the answer holds the category, then the one without colour under it, both with `display_color` `#3A7D44`, and no other row, item included
+
+#### Scenario: A category moved with its own colour comes alone
+- **GIVEN** a coloured « Dev » with its subcategories and their items, a root « Tech », and a full sync done
+- **WHEN** the user moves « Dev » under « Tech », then sends a sync with the token
+- **THEN** the answer holds « Dev » only
+
+#### Scenario: A merge brings the levels below whose colour changes
+- **GIVEN** « Photo » coloured `#AA0000`, « Argentique » without colour under it and « Labo » without colour under « Argentique », and a full sync done
+- **WHEN** the user merges « Photo » into « Dev », then sends a sync with the token
+- **THEN** the answer holds « Argentique » and « Labo » with the `display_color` of « Dev », the tombstone of « Photo », and no other row
 
 ### Requirement: A change of the types and tags comes with the rows it changes
 An incremental sync SHALL answer every type accepted, renamed or merged, to every user, every tag of the user renamed or merged, every item of the user a merge moved, and the tombstone of every merged type or tag since its token. It MUST NOT answer an item for a tag rename, a row for a change of its `item_count` only, nor anything for an edit that changed nothing (RG-72, RG-74, RG-97, ADR-0018, ADR-0035).

@@ -1,4 +1,5 @@
 import type { components } from '@/api/schema.gen';
+import { pathOf } from '@/features/offline/categoryTree';
 import type { LibraryEntry } from '@/features/offline/queries';
 
 type ItemSummary = components['schemas']['ItemSummary'];
@@ -27,12 +28,9 @@ export function standingOf(summary: ItemSummary): Standing {
   };
 }
 
-/** « Racine › Sous-catégorie », null when the copy holds no category for the item. */
+/** The whole path of an item's category, null when the copy holds no category for the item. */
 export function categoryPath(category: LibraryEntry['category']): string | null {
-  if (category === null) {
-    return null;
-  }
-  return category.root === null ? category.name : `${category.root.name} › ${category.name}`;
+  return category === null ? null : pathOf(category, category.parents);
 }
 
 /**

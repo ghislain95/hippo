@@ -83,6 +83,21 @@ func TestMergedCategoryAnswers(t *testing.T) {
 		e.wantFiled(t, ids[0], twin)
 	})
 
+	t.Run("a category reunited on the third level is followed", func(t *testing.T) {
+		e := newResultsEnv(t)
+		dev := e.categoryID(t, e.userID, "Dev")
+		photo := storetest.AddCategory(t, e.path, e.userID, storetest.NewCategory{Name: "Photo", Status: "active"})
+		branch := func(root int64) int64 {
+			tools := e.under(t, e.userID, root, storetest.NewCategory{Name: "Outils", Status: "active"})
+			return e.under(t, e.userID, tools, storetest.NewCategory{Name: "Tests", Status: "active"})
+		}
+		theirs, twin := branch(photo), branch(dev)
+		b, ids := e.submitted(t, 1)
+		e.mergeIDs(t, e.userID, photo, dev)
+		e.apply(t, b, choosing(t, ids[0], theirs))
+		e.wantFiled(t, ids[0], twin)
+	})
+
 	t.Run("A subcategory moved by a merge is chosen as it is", func(t *testing.T) {
 		e := newResultsEnv(t)
 		b, ids := e.submitted(t, 1)

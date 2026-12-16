@@ -25,10 +25,12 @@ import {
   searchCommands,
   setHeaderHeight,
   settle,
+  styleOf,
   typeSearch,
   type App,
   type AppOptions,
 } from '@/testing/renderApp';
+import tokens from '@/ui/theme/tokens.json';
 
 afterEach(async () => {
   jest.restoreAllMocks();
@@ -390,6 +392,42 @@ describe('Filters are chips that combine and can be removed', () => {
     expect(isSelected('Dev')).toBe(true);
   });
 
+  test('the category filter lists every level, each set in further than its parent', async () => {
+    await showLibrary({
+      content: {
+        items: [
+          anItem({ title: 'Go', category_id: 1, created_at: '2026-11-03T09:00:00Z' }),
+          anItem({ title: 'Spring', category_id: 2, created_at: '2026-11-02T09:00:00Z' }),
+          anItem({ title: 'Tarte', category_id: 3, created_at: '2026-11-01T09:00:00Z' }),
+        ],
+        categories: [JAVA, aCategory(1, 'Dev', { parent_id: 9 }), aCategory(9, 'Tech'), CUISINE],
+      },
+    });
+    await press(chip('Catégorie'));
+
+    const choices = screen.getAllByRole('button', { name: /, \d+ éléments?$/ });
+    const listed = choices.filter((choice) =>
+      /^(Cuisine|Tech|Dev|Java & Spring), /.test(String(choice.props.accessibilityLabel)),
+    );
+    expect(listed.map((choice) => choice.props.accessibilityLabel)).toEqual([
+      'Cuisine, 1 élément',
+      'Tech, 2 éléments',
+      'Dev, dans Tech, 2 éléments',
+      'Java & Spring, dans Tech › Dev, 1 élément',
+    ]);
+    const { lg, sm } = tokens.spacing;
+    expect(listed.map((choice) => styleOf(choice).paddingLeft)).toEqual([
+      lg,
+      lg,
+      lg + sm,
+      lg + 2 * sm,
+    ]);
+
+    await press(screen.getByRole('button', { name: /^Java & Spring, / }));
+    await press(screen.getByRole('button', { name: 'OK' }));
+    expect(listedTitles()).toEqual(['Spring']);
+  });
+
   test('Several tags are all required', async () => {
     await showLibrary({
       content: {
@@ -485,6 +523,34 @@ describe('Filters are chips that combine and can be removed', () => {
 });
 
 describe('The sheets list the choices with their counts', () => {
+  test('The category sheet tells apart two categories of the same name', async () => {
+    await showLibrary({
+      content: {
+        categories: [
+          aCategory(9, 'Tech'),
+          aCategory(1, 'Dev', { parent_id: 9 }),
+          aCategory(2, 'Outils', { parent_id: 1 }),
+          aCategory(5, 'Maison'),
+          aCategory(6, 'Outils', { parent_id: 5 }),
+        ],
+      },
+    });
+
+    await press(chip('Catégorie'));
+
+    const labels = screen
+      .getAllByRole('button', { name: /, \d+ éléments?$/ })
+      .map((choice) => choice.props.accessibilityLabel);
+    expect(labels).toEqual([
+      'Maison, 0 élément',
+      'Outils, dans Maison, 0 élément',
+      'Tech, 0 élément',
+      'Dev, dans Tech, 0 élément',
+      'Outils, dans Tech › Dev, 0 élément',
+    ]);
+    expect(screen.getAllByText('Outils')).toHaveLength(2);
+  });
+
   test('The category sheet lists the tree with counts', async () => {
     const app = await showLibrary({
       content: {
@@ -499,7 +565,11 @@ describe('The sheets list the choices with their counts', () => {
       screen
         .getAllByRole('button', { name: /, \d+ éléments?$/ })
         .map((row) => row.props.accessibilityLabel);
-    expect(rows()).toEqual(['Cuisine, 0 élément', 'Dev, 3 éléments', 'Java & Spring, 2 éléments']);
+    expect(rows()).toEqual([
+      'Cuisine, 0 élément',
+      'Dev, 3 éléments',
+      'Java & Spring, dans Dev, 2 éléments',
+    ]);
     expect(screen.getByText('3')).toBeVisible();
     expect(screen.getByText('2')).toBeVisible();
 

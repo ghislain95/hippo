@@ -25,7 +25,7 @@ import (
 
 const (
 	problemUnknownCategory  = "urn:hippo:problem:unknown-category"
-	problemCategoryTooDeep  = "urn:hippo:problem:category-too-deep"
+	problemCategoryLoop     = "urn:hippo:problem:category-loop"
 	problemNameTaken        = "urn:hippo:problem:name-taken"
 	problemCategoryNotEmpty = "urn:hippo:problem:category-not-empty"
 	// unknownCategoryID is an id no category has.
@@ -317,6 +317,32 @@ func TestListCategories(t *testing.T) {
 		assertMembers(t, f.listed(t, plainSub), map[string]any{"color": nil, "display_color": devBlue})
 	})
 
+	t.Run("The list counts every level below", func(t *testing.T) {
+		f := newFixture(t)
+		ids := f.branch(t, "Un", "Deux", "Trois", "Quatre")
+		for i, id := range ids {
+			f.inCategory(t, id, f.syncLink(t, testToken, i == len(ids)-1)) // the deepest one is private
+		}
+		for i, count := range []float64{4, 3, 2, 1} {
+			assertMembers(t, f.listed(t, ids[i]), map[string]any{"item_count": count})
+		}
+	})
+
+	t.Run("The list gives the colour of the nearest category above that has one", func(t *testing.T) {
+		f := newFixture(t)
+		ids := f.branch(t, "Un", "Deux", "Trois", "Quatre")
+		storetest.SetCategoryColor(t, f.dbPath, f.userID, ids[0], ptrTo("#3A7D44"))
+		storetest.SetCategoryColor(t, f.dbPath, f.userID, ids[2], ptrTo("#AA0000"))
+		for i, want := range []map[string]any{
+			{"color": "#3A7D44", "display_color": "#3A7D44"},
+			{"color": nil, "display_color": "#3A7D44"},
+			{"color": "#AA0000", "display_color": "#AA0000"},
+			{"color": nil, "display_color": "#AA0000"},
+		} {
+			assertMembers(t, f.listed(t, ids[i]), want)
+		}
+	})
+
 	t.Run("Another user's categories are never listed", func(t *testing.T) {
 		f := newFixture(t)
 		const marker = "Jardin marker"
@@ -381,7 +407,7 @@ func TestStartingPalette(t *testing.T) {
 
 func TestCreateCategory(t *testing.T) {
 	t.Parallel()
-	// Requirement « A category is created active ».
+	// Requirement « A category is created active, at any level ».
 	t.Run("A root category is created", func(t *testing.T) {
 		f := newFixture(t)
 		got := f.created(t, members{"name": "Photo"})
@@ -420,10 +446,16 @@ func TestCreateCategory(t *testing.T) {
 		}
 	})
 
-	t.Run("A third level is refused at creation", func(t *testing.T) {
+	t.Run("A category is created at any level", func(t *testing.T) {
 		f := newFixture(t)
-		f.refusedCreation(t, members{"name": "Spring Boot", "parent_id": f.categoryID(t, "Java & Spring")},
-			http.StatusBadRequest, problemCategoryTooDeep)
+		java := f.categoryID(t, "Java & Spring")
+		boot := f.created(t, members{"name": "Spring Boot", "parent_id": java})
+		assertMembers(t, boot, map[string]any{"name": "Spring Boot", "parent_id": float64(java), "status": "active"})
+		tests := f.created(t, members{"name": "Tests", "parent_id": idOf(t, boot)})
+		assertMembers(t, tests, map[string]any{"name": "Tests", "parent_id": boot["id"], "status": "active"})
+		for _, created := range []map[string]any{boot, tests} {
+			assertMembers(t, f.listed(t, idOf(t, created)), created)
+		}
 	})
 
 	t.Run("null members are absent ones", func(t *testing.T) {

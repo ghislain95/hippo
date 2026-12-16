@@ -4,7 +4,8 @@ import { ActivityIndicator, ScrollView, StyleSheet, TextInput, View } from 'reac
 
 import type { components } from '@/api/schema.gen';
 import { CopyGate } from '@/features/offline/CopyGate';
-import { listCategories, type CategoryNode } from '@/features/offline/queries';
+import { pathOf, type CategoryNode } from '@/features/offline/categoryTree';
+import { listCategories } from '@/features/offline/queries';
 import { useCopyQuery } from '@/features/offline/useCopyQuery';
 import { FormSection } from '@/ui/FormSection';
 import { HeaderButton } from '@/ui/HeaderButton';
@@ -29,7 +30,7 @@ import { ColourSwatches } from './ColourSwatches';
 import { hasSubcategories } from './mergeTargets';
 import { oneLine } from './names';
 import { OptionRow } from './OptionRow';
-import { FIXED_ROOT, PlacePicker } from './PlacePicker';
+import { PlacePicker, SUBCATEGORIES_FOLLOW } from './PlacePicker';
 import { alertOf } from './problems';
 import { reportOutcome } from './useClassificationActions';
 import { useCloseSheet } from './useCloseSheet';
@@ -41,7 +42,7 @@ type Category = components['schemas']['Category'];
 type Props = {
   /** The category edited; null creates one. */
   categoryId: number | null;
-  /** Where a new category goes first: a root (null) or under this root. */
+  /** Where a new category goes first: a root (null) or under this category. */
   parentId?: number | null;
 };
 
@@ -130,11 +131,8 @@ function CategoryFormBody({ category, initial, tree }: BodyProps) {
     (!checksName || isNameValid(fields.name)) &&
     descriptionProblem === null &&
     (patch === null || Object.keys(patch).length > 0);
-  const fixedRoot = category !== null && hasSubcategories(category, tree);
-  const parentName =
-    fields.parentId === null
-      ? null
-      : oneLine(findInTree(tree, fields.parentId)?.category.name ?? '') || null;
+  const follows = category !== null && hasSubcategories(category, tree);
+  const parent = fields.parentId === null ? null : findInTree(tree, fields.parentId);
   const title = creating ? 'Nouvelle catégorie' : 'Modifier';
   const change = (next: Partial<CategoryFields>) => setFields((now) => ({ ...now, ...next }));
 
@@ -151,7 +149,12 @@ function CategoryFormBody({ category, initial, tree }: BodyProps) {
         close();
         break;
       case 'nameTaken':
-        setTaken(takenNameMessage(fields.name.trim(), parentName));
+        setTaken(
+          takenNameMessage(
+            fields.name.trim(),
+            parent === null ? null : oneLine(parent.category.name),
+          ),
+        );
         break;
       case 'gone':
         reportOutcome(outcome, 'category');
@@ -174,7 +177,8 @@ function CategoryFormBody({ category, initial, tree }: BodyProps) {
         />
         <PlacePicker
           name={fields.name}
-          roots={placeChoices(category?.id ?? null, tree)}
+          places={placeChoices(category?.id ?? null, tree)}
+          follows={follows}
           parentId={fields.parentId}
           onChoose={(chosen) => {
             change({ parentId: chosen });
@@ -267,34 +271,28 @@ function CategoryFormBody({ category, initial, tree }: BodyProps) {
             style={[input, { minHeight: theme.sizes.target * 2, textAlignVertical: 'top' }]}
           />
         </FormSection>
-        <FormSection title="Emplacement" footnote={fixedRoot ? FIXED_ROOT : undefined}>
-          {fixedRoot ? (
-            <OptionRow label="Catégorie racine" selected disabled first onPress={() => undefined} />
-          ) : (
-            <>
-              <OptionRow
-                label="Catégorie racine"
-                selected={fields.parentId === null}
-                first
-                onPress={() => change({ parentId: null })}
-              />
-              <OptionRow
-                label={
-                  fields.parentId === null || parentName === null
-                    ? 'Sous une autre catégorie…'
-                    : `Sous ${parentName}`
-                }
-                selected={fields.parentId !== null}
-                opens
-                onPress={() => setView('place')}
-              />
-            </>
-          )}
+        <FormSection title="Emplacement" footnote={follows ? SUBCATEGORIES_FOLLOW : undefined}>
+          <OptionRow
+            label="Catégorie racine"
+            selected={fields.parentId === null}
+            first
+            onPress={() => change({ parentId: null })}
+          />
+          <OptionRow
+            label={
+              parent === null
+                ? 'Sous une autre catégorie…'
+                : `Sous ${oneLine(pathOf(parent.category, parent.parents))}`
+            }
+            selected={fields.parentId !== null}
+            opens
+            onPress={() => setView('place')}
+          />
         </FormSection>
         <FormSection title="Couleur">
           <ColourSwatches
             value={fields.color}
-            withRootColour={fields.parentId !== null}
+            withParentColour={fields.parentId !== null}
             onChange={(color) => change({ color })}
           />
         </FormSection>

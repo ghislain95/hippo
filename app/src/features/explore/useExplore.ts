@@ -1,14 +1,10 @@
 import type { components } from '@/api/schema.gen';
-import {
-  listCategories,
-  listContentTypes,
-  listTags,
-  type CategoryNode,
-} from '@/features/offline/queries';
+import type { CategoryNode } from '@/features/offline/categoryTree';
+import { listCategories, listContentTypes, listTags } from '@/features/offline/queries';
 import { useCopyQuery, type CopyQuery } from '@/features/offline/useCopyQuery';
 
 export type Explore = {
-  /** Roots by name, each with its subcategories by name. */
+  /** The tree: roots by name, each with those under it by name, at every level. */
   categories: CategoryNode[];
   types: components['schemas']['ContentType'][];
   /** Every tag of the copy, those carried by no item included (merge targets). */

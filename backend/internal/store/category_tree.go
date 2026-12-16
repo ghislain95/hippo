@@ -1,0 +1,132 @@
+package store
+
+import (
+	"context"
+	"database/sql"
+	"fmt"
+)
+
+// categoryTree is the live categories of one user, at any depth (RG-51, category-levels design
+// D1). It answers every question about the shape of the tree: what is below a category, its root,
+// the colour it inherits. No write of the store makes a loop, but every walk keeps the ids it has
+// seen, so that it ends even on one written in the database by other means.
+type categoryTree struct {
+	rows map[int64]categoryRow
+	// childIDs are the ids directly under a category, by id; under 0, those of the roots.
+	childIDs map[int64][]int64
+}
+
+// readCategoryTree reads the live categories of userID, active and proposed, in tx. A category
+// whose parent is not live is in the tree, under no category of it.
+func readCategoryTree(ctx context.Context, tx *sql.Tx, userID string) (categoryTree, error) {
+	rows, err := tx.QueryContext(ctx,
+		`SELECT id, name, COALESCE(name_key, ''), parent_id, description, color, status FROM categories
+		 WHERE user_id = ? AND deleted_at IS NULL ORDER BY id`, userID)
+	if err != nil {
+		return categoryTree{}, fmt.Errorf("read category tree: %w", err)
+	}
+	defer func() { _ = rows.Close() }() // read only: rows.Err below reports what matters
+	tree := categoryTree{rows: map[int64]categoryRow{}, childIDs: map[int64][]int64{}}
+	for rows.Next() {
+		var c categoryRow
+		if err := rows.Scan(&c.id, &c.name, &c.nameKey, &c.parentID, &c.description, &c.color, &c.status); err != nil {
+			return categoryTree{}, fmt.Errorf("read category tree: %w", err)
+		}
+		tree.rows[c.id] = c
+		tree.childIDs[c.parentID.V] = append(tree.childIDs[c.parentID.V], c.id)
+	}
+	if err := rows.Err(); err != nil {
+		return categoryTree{}, fmt.Errorf("read category tree: %w", err)
+	}
+	return tree, nil
+}
+
+// children returns the categories directly under id, by id.
+func (t categoryTree) children(id int64) []categoryRow {
+	children := make([]categoryRow, 0, len(t.childIDs[id]))
+	for _, child := range t.childIDs[id] {
+		children = append(children, t.rows[child])
+	}
+	return children
+}
+
+// below returns the ids of every category below id, at every level: each parent before its
+// children, by id within a parent. id itself is never among them, not even on a loop.
+func (t categoryTree) below(id int64) []int64 {
+	var ids []int64
+	seen := map[int64]bool{id: true}
+	var walk func(parent int64)
+	walk = func(parent int64) {
+		for _, child := range t.children(parent) {
+			if seen[child.id] {
+				continue
+			}
+			seen[child.id] = true
+			ids = append(ids, child.id)
+			walk(child.id)
+		}
+	}
+	walk(id)
+	return ids
+}
+
+// above returns the live categories above id, the nearest first, and whether the last of them, or
+// id itself when there is none, is a root: false when the chain ends on a category that is not
+// live, or loops.
+func (t categoryTree) above(id int64) (chain []categoryRow, rooted bool) {
+	seen := map[int64]bool{}
+	for current, live := t.rows[id]; live; current, live = t.rows[current.parentID.V] {
+		if seen[current.id] {
+			return chain, false
+		}
+		seen[current.id] = true
+		if current.id != id {
+			chain = append(chain, current)
+		}
+		if !current.parentID.Valid {
+			return chain, true
+		}
+	}
+	return chain, false
+}
+
+// isBelow tells whether id is below ancestor, at any level.
+func (t categoryTree) isBelow(id, ancestor int64) bool {
+	chain, _ := t.above(id)
+	for _, c := range chain {
+		if c.id == ancestor {
+			return true
+		}
+	}
+	return false
+}
+
+// rootOf returns the root id is under, itself when it is one; false when the chain of its parents
+// ends on a category that is not live, or loops.
+func (t categoryTree) rootOf(id int64) (int64, bool) {
+	chain, rooted := t.above(id)
+	switch {
+	case !rooted:
+		return 0, false
+	case len(chain) == 0:
+		return id, true
+	}
+	return chain[len(chain)-1].id, true
+}
+
+// inheritedColor returns the colour of the nearest category above id that has one, nil when none
+// has (RG-59).
+func (t categoryTree) inheritedColor(id int64) *string {
+	chain, _ := t.above(id)
+	for _, c := range chain {
+		if c.color.Valid {
+			return ptr(c.color)
+		}
+	}
+	return nil
+}
+
+// displayColor is the colour the category id displays (RG-59).
+func (t categoryTree) displayColor(id int64) string {
+	return SyncCategory{Color: ptr(t.rows[id].color), InheritedColor: t.inheritedColor(id)}.DisplayColor()
+}

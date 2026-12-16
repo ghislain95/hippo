@@ -8,7 +8,15 @@ import {
   middlePage,
   recipeFiche,
 } from '@/features/offline/__fixtures__/builders';
-import { setUp, syncLast, syncPages, tearDown } from '@/features/offline/__fixtures__/harness';
+import { answers } from '@/features/offline/__fixtures__/fakeServer';
+import {
+  setUp,
+  syncLast,
+  syncPages,
+  tearDown,
+  type Harness,
+} from '@/features/offline/__fixtures__/harness';
+import { flattenTree } from '@/features/offline/categoryTree';
 import {
   countItems,
   getItem,
@@ -22,6 +30,14 @@ afterEach(tearDown);
 
 const ROOT = aCategory(1, 'Cuisine');
 const SUB = aCategory(2, 'Desserts', { parent_id: 1 });
+
+/** The rows of the tree in order: the names from the root down, then the count. */
+async function treeRows(h: Harness): Promise<[string[], number][]> {
+  return flattenTree(await listCategories(h.db)).map(({ category, parents }) => [
+    [...parents, category].map((c) => c.name),
+    category.item_count,
+  ]);
+}
 
 describe('Categories, types and tags carry counts computed from the copy', () => {
   test('A category counts the items of its subcategories', async () => {
@@ -85,6 +101,57 @@ describe('Categories, types and tags carry counts computed from the copy', () =>
     expect(tree).toEqual([expect.objectContaining({ id: 2, item_count: 1, subcategories: [] })]);
   });
 
+  test('A category counts the items of every level below', async () => {
+    const h = await setUp();
+    await syncLast(
+      h,
+      {
+        items: [9, 1, 2].map((id) => anItem({ category_id: id })),
+        categories: [
+          aCategory(2, 'Java & Spring', { parent_id: 1 }),
+          aCategory(1, 'Dev', { parent_id: 9 }),
+          aCategory(9, 'Tech'),
+        ],
+      },
+      'T1',
+    );
+
+    expect(await treeRows(h)).toEqual([
+      [['Tech'], 3],
+      [['Tech', 'Dev'], 2],
+      [['Tech', 'Dev', 'Java & Spring'], 1],
+    ]);
+  });
+
+  test('Categories left under each other halfway through a sync are still given', async () => {
+    const h = await setUp();
+    await syncLast(
+      h,
+      {
+        items: [1, 9, 9].map((id) => anItem({ category_id: id })),
+        categories: [aCategory(9, 'Tech'), aCategory(1, 'Dev', { parent_id: 9 })],
+      },
+      'T1',
+    );
+
+    // Dev, recoloured last, comes on the page the cut leaves out.
+    h.server.answer(
+      answers.page(middlePage({ categories: [aCategory(9, 'Tech', { parent_id: 1 })] }, 'C1')),
+      answers.noAnswer(),
+    );
+    await h.engine.sync();
+    const halfway = [
+      [['Dev'], 3],
+      [['Dev', 'Tech'], 2],
+    ];
+    expect(await treeRows(h)).toEqual(halfway);
+
+    await syncLast(h, { categories: [aCategory(1, 'Dev', { color: '#AA0000' })] }, 'T2');
+    expect(await treeRows(h)).toEqual(halfway);
+    const [dev] = await listCategories(h.db);
+    expect(dev).toMatchObject({ id: 1, parent_id: null, color: '#AA0000' });
+  });
+
   test('roots and subcategories come by name', async () => {
     const h = await setUp();
     await syncLast(
@@ -108,7 +175,7 @@ describe('Categories, types and tags carry counts computed from the copy', () =>
   });
 });
 
-describe("A category's colour is its own, else its root's", () => {
+describe("A category's colour is its own, else that of the nearest category above", () => {
   test('A subcategory takes the new colour of its root', async () => {
     const h = await setUp();
     await syncLast(
@@ -185,6 +252,42 @@ describe("A category's colour is its own, else its root's", () => {
     const [root] = await listCategories(h.db);
     expect(root?.display_color).toBe('#3A5BC7');
     expect(root?.subcategories[0]?.display_color).toBe('#3A5BC7');
+  });
+
+  test('A category takes the colour of the nearest category above that has one', async () => {
+    const h = await setUp();
+    const tech = aCategory(9, 'Tech', { color: '#3A7D44', display_color: '#3A7D44' });
+    await syncLast(
+      h,
+      {
+        categories: [
+          tech,
+          aCategory(1, 'Dev', { parent_id: 9, display_color: '#3A7D44' }),
+          aCategory(2, 'Java & Spring', { parent_id: 1, display_color: '#3A7D44' }),
+          aCategory(3, 'IA', { parent_id: 9, color: '#123456', display_color: '#123456' }),
+          aCategory(4, 'Modèles', { parent_id: 3, display_color: '#123456' }),
+        ],
+      },
+      'T1',
+    );
+
+    await syncLast(
+      h,
+      { categories: [{ ...tech, color: '#AA0000', display_color: '#AA0000' }] },
+      'T2',
+    );
+
+    const colours = flattenTree(await listCategories(h.db)).map(({ category }) => [
+      category.name,
+      category.display_color,
+    ]);
+    expect(Object.fromEntries(colours)).toEqual({
+      Tech: '#AA0000',
+      Dev: '#AA0000',
+      'Java & Spring': '#AA0000',
+      IA: '#123456',
+      Modèles: '#123456',
+    });
   });
 });
 

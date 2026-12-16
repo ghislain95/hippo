@@ -1,42 +1,18 @@
 import type { components } from '@/api/schema.gen';
-import type { CategoryNode } from '@/features/offline/queries';
+import type { CategoryNode, CategoryRowOfTree } from '@/features/offline/categoryTree';
+
+import { findInTree, placeChoices } from './categoryChanges';
 
 type Category = components['schemas']['Category'];
 type ContentType = components['schemas']['ContentType'];
 type Tag = components['schemas']['Tag'];
 
-export type CategoryTarget = {
-  category: Category;
-  /** Its root, for a subcategory listed under it. */
-  root: Category | null;
-};
-
-function subcategoriesOf(category: Category, tree: CategoryNode[]): Category[] {
-  return tree.find((node) => node.id === category.id)?.subcategories ?? [];
-}
-
 /**
- * Where a category can be merged (explore design D11, RG-51): the tree in its order, without the
- * source and its own subcategories, and without any subcategory when the source has some; proposals
- * included.
+ * Where a category can be merged (explore design D11, RG-51): the tree in its order, proposals
+ * included, without the source nor those below it, which are the places it can move to as well.
  */
-export function categoryMergeTargets(source: Category, tree: CategoryNode[]): CategoryTarget[] {
-  const sourceHasSubcategories = subcategoriesOf(source, tree).length > 0;
-  return (
-    tree
-      // A subcategory listed among the roots, its root being absent, is still a subcategory.
-      .filter(
-        (root) => root.id !== source.id && !(sourceHasSubcategories && root.parent_id !== null),
-      )
-      .flatMap((root) => [
-        { category: root, root: null },
-        ...(sourceHasSubcategories
-          ? []
-          : root.subcategories
-              .filter((sub) => sub.id !== source.id)
-              .map((sub) => ({ category: sub, root }))),
-      ])
-  );
+export function categoryMergeTargets(source: Category, tree: CategoryNode[]): CategoryRowOfTree[] {
+  return placeChoices(source.id, tree);
 }
 
 /** Where a content type can be merged: every other type, active or proposed (contract). */
@@ -51,7 +27,7 @@ export function tagMergeTargets(source: Tag, tags: Tag[]): Tag[] {
 
 /** Whether a category has subcategories in the copy. */
 export function hasSubcategories(category: Category, tree: CategoryNode[]): boolean {
-  return subcategoriesOf(category, tree).length > 0;
+  return (findInTree(tree, category.id)?.category.subcategories.length ?? 0) > 0;
 }
 
 const WORD = /[\p{L}\p{N}]+/gu;

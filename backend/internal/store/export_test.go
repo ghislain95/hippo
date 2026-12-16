@@ -808,3 +808,60 @@ func MigrationSQLForTest(t testing.TB, name string) string {
 	}
 	return string(data)
 }
+
+// CategoryTreeForTest gives the questions a categoryTree answers (category-levels design D1).
+type CategoryTreeForTest struct {
+	Below          func(id int64) []int64
+	IsBelow        func(id, ancestor int64) bool
+	RootOf         func(id int64) (int64, bool)
+	InheritedColor func(id int64) *string
+}
+
+// ReadCategoryTreeForTest reads the tree of a user in a read-only transaction.
+func ReadCategoryTreeForTest(t testing.TB, s *Store, userID string) CategoryTreeForTest {
+	t.Helper()
+	tree := categoryTreeForTest(t, s, userID)
+	return CategoryTreeForTest{Below: tree.below, IsBelow: tree.isBelow, RootOf: tree.rootOf, InheritedColor: tree.inheritedColor}
+}
+
+func categoryTreeForTest(t testing.TB, s *Store, userID string) categoryTree {
+	t.Helper()
+	tx, err := readOnlyTx(t.Context(), s.db)
+	if err != nil {
+		t.Fatalf("begin read: %v", err)
+	}
+	defer func() { _ = tx.Rollback() }() // read only: nothing to commit
+	tree, err := readCategoryTree(t.Context(), tx, userID)
+	if err != nil {
+		t.Fatalf("readCategoryTree: %v", err)
+	}
+	return tree
+}
+
+// MergePlanForTest is what a merge would write: the categories merged with the one each joins, and
+// those moved with their new parent, in the order of the plan.
+type MergePlanForTest struct{ Pairs, Moved [][2]int64 }
+
+// PlanMergeForTest plans the merge of a user's category in a read-only transaction: it writes
+// nothing.
+func PlanMergeForTest(t testing.TB, s *Store, userID string, id, targetID int64) (MergePlanForTest, error) {
+	t.Helper()
+	tree := categoryTreeForTest(t, s, userID)
+	tx, err := readOnlyTx(t.Context(), s.db)
+	if err != nil {
+		t.Fatalf("begin read: %v", err)
+	}
+	defer func() { _ = tx.Rollback() }() // read only: nothing to commit
+	plan, err := planMerge(t.Context(), tx, userID, tree, tree.rows[id], targetID)
+	if err != nil {
+		return MergePlanForTest{}, err
+	}
+	var got MergePlanForTest
+	for _, pair := range plan.pairs {
+		got.Pairs = append(got.Pairs, [2]int64{pair.from.id, pair.into.id})
+	}
+	for _, move := range plan.moved {
+		got.Moved = append(got.Moved, [2]int64{move.id, move.parentID})
+	}
+	return got, nil
+}

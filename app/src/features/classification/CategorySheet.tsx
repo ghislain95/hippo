@@ -1,5 +1,6 @@
 import { View } from 'react-native';
 
+import { flattenTree } from '@/features/offline/categoryTree';
 import { countItems, listCategories } from '@/features/offline/queries';
 import { useCopyQuery } from '@/features/offline/useCopyQuery';
 import { CategoryDot } from '@/ui/CategoryDot';
@@ -8,7 +9,7 @@ import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
 
 import { correctTexts } from './correctTexts';
-import { oneLine } from './names';
+import { oneLine, placeLabel } from './names';
 
 type Props = {
   /** The category chosen; null for À trier. */
@@ -42,29 +43,18 @@ export function CategorySheet({ selected, onChoose }: Props) {
           selected={selected === null}
           onPress={() => onChoose(null)}
         />
-        {tree.map((root) => (
-          <View key={root.id}>
-            <ChoiceRow
-              label={oneLine(root.name)}
-              count={root.item_count}
-              selected={selected === root.id}
-              leading={<CategoryDot colour={root.display_color} />}
-              badge={root.status === 'proposed' ? correctTexts.proposedCategory : undefined}
-              onPress={() => onChoose(root.id)}
-            />
-            {root.subcategories.map((sub) => (
-              <ChoiceRow
-                key={sub.id}
-                label={oneLine(sub.name)}
-                count={sub.item_count}
-                selected={selected === sub.id}
-                nested
-                leading={<CategoryDot colour={sub.display_color} />}
-                badge={sub.status === 'proposed' ? correctTexts.proposedCategory : undefined}
-                onPress={() => onChoose(sub.id)}
-              />
-            ))}
-          </View>
+        {flattenTree(tree).map(({ category, parents, depth }) => (
+          <ChoiceRow
+            key={category.id}
+            label={oneLine(category.name)}
+            count={category.item_count}
+            selected={selected === category.id}
+            depth={depth}
+            place={placeLabel(parents)}
+            leading={<CategoryDot colour={category.display_color} />}
+            badge={category.status === 'proposed' ? correctTexts.proposedCategory : undefined}
+            onPress={() => onChoose(category.id)}
+          />
         ))}
       </View>
       <ThemedText size="caption" color="textMuted">

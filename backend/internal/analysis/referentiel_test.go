@@ -54,6 +54,22 @@ func indexOf(lines []string, want string) int {
 	return -1
 }
 
+// wantFollowing fails unless lines hold want, one right after the other.
+func wantFollowing(t *testing.T, lines []string, want ...string) {
+	t.Helper()
+	first := indexOf(lines, want[0])
+	if first < 0 || first+len(want) > len(lines) || !slices.Equal(lines[first:first+len(want)], want) {
+		t.Errorf("lines =\n%s\nwant, one right after the other,\n%s", strings.Join(lines, "\n"), strings.Join(want, "\n"))
+	}
+}
+
+// under adds the category c of userID under parent, at any level, and returns its id.
+func (e *env) under(t *testing.T, userID string, parent int64, c storetest.NewCategory) int64 {
+	t.Helper()
+	c.ParentID = &parent
+	return storetest.AddCategory(t, e.path, userID, c)
+}
+
 // categoryID returns the id of the category name of userID.
 func (e *env) categoryID(t *testing.T, userID, name string) int64 {
 	t.Helper()
@@ -69,6 +85,35 @@ func (e *env) categoryID(t *testing.T, userID, name string) int64 {
 	t.Fatalf("no category %q", name)
 	return 0
 }
+
+// twoLevelBlock is the <categories> block of the starting tree with a proposed « Kubernetes » under
+// « Infra & DevOps », recorded on 16 December 2026 from the code that knew two levels only, before
+// any change of the tree (category-levels, design D8): a tree of two levels keeps these bytes.
+const twoLevelBlock = `1 | Dev | active | Développement logiciel : langages, frameworks, bases de données, conception, tests.
+2 | Dev › Java & Spring | active |
+3 | Dev › Bases de données | active |
+4 | Dev › Front & mobile | active |
+5 | Dev › Architecture & pratiques | active |
+6 | IA | active | Intelligence artificielle, en particulier appliquée au développement.
+7 | IA › Outils & agents | active |
+8 | IA › Modèles | active |
+9 | IA › Usages au quotidien | active |
+10 | Infra & DevOps | active | Infrastructure, déploiement, exploitation, réseau, NAS.
+11 | Infra & DevOps › Conteneurs & orchestration | active |
+12 | Infra & DevOps › CI/CD | active |
+13 | Infra & DevOps › Cloud | active |
+14 | Infra & DevOps › Auto-hébergement | active |
+25 | Infra & DevOps › Kubernetes | proposed | Orchestration de conteneurs avec Kubernetes.
+15 | Actu tech | active | Actualités et annonces du monde de la tech qui ne relèvent pas d'un domaine précis.
+16 | Maison & quotidien | active | Entretien de la maison, astuces de la vie de tous les jours.
+17 | Maison & quotidien › Ménage | active |
+18 | Maison & quotidien › Bricolage | active |
+19 | Maison & quotidien › Astuces pratiques | active |
+20 | Cuisine | active | Recettes, techniques et astuces de cuisine.
+21 | Plantes | active | Entretien des plantes d'intérieur et d'extérieur.
+22 | Jeux vidéo | active | Jeux, matériel, émulation.
+23 | Voyages & sorties | active | Lieux à visiter, restaurants, sorties, voyages.
+24 | Voyages & sorties › Lille | active |`
 
 func TestReferentiel(t *testing.T) {
 	t.Parallel()
@@ -219,6 +264,51 @@ func TestReferentiel(t *testing.T) {
 		if got < 0 || last < 0 || got != last+1 {
 			t.Errorf("Kubernetes at line %d, last starting sub-category of Infra & DevOps at %d; want right after:\n%s",
 				got, last, strings.Join(lines, "\n"))
+		}
+	})
+
+	t.Run("A tree of two levels gives the same block as before", func(t *testing.T) {
+		e := newEnv(t)
+		userID := e.user(t, "owner")
+		e.under(t, userID, e.categoryID(t, userID, "Infra & DevOps"), storetest.NewCategory{
+			Name: "Kubernetes", Description: ptr("Orchestration de conteneurs avec Kubernetes."),
+			Status: "proposed", ProposalReason: ptr("Plusieurs articles sur Kubernetes."),
+		})
+		if got := strings.Join(refBlock(t, e.referentielOf(t, userID), "categories"), "\n"); got != twoLevelBlock {
+			t.Errorf("<categories> =\n%s\nwant\n%s", got, twoLevelBlock)
+		}
+	})
+
+	t.Run("A category of the fourth level is listed with its whole path", func(t *testing.T) {
+		e := newEnv(t)
+		userID := e.user(t, "owner")
+		java := e.categoryID(t, userID, "Java & Spring")
+		boot := e.under(t, userID, java, storetest.NewCategory{Name: "Spring Boot", Status: "active"})
+		tests := e.under(t, userID, boot, storetest.NewCategory{Name: "Tests", Status: "active"})
+		wantFollowing(t, refBlock(t, e.referentielOf(t, userID), "categories"),
+			fmt.Sprintf("%d | Dev › Java & Spring | active |", java),
+			fmt.Sprintf("%d | Dev › Java & Spring › Spring Boot | active |", boot),
+			fmt.Sprintf("%d | Dev › Java & Spring › Spring Boot › Tests | active |", tests),
+			fmt.Sprintf("%d | Dev › Bases de données | active |", e.categoryID(t, userID, "Bases de données")))
+	})
+
+	t.Run("A moved category is listed at its new place", func(t *testing.T) {
+		e := newEnv(t)
+		userID := e.user(t, "owner")
+		dev := e.categoryID(t, userID, "Dev")
+		tech := storetest.AddCategory(t, e.path, userID, storetest.NewCategory{Name: "Tech", Status: "active"})
+		storetest.SetCategoryParent(t, e.path, userID, dev, &tech)
+		want := []string{
+			fmt.Sprintf("%d | Tech | active |", tech),
+			fmt.Sprintf("%d | Tech › Dev | active | Développement logiciel : langages, frameworks, bases de données, conception, tests.", dev),
+		}
+		for _, name := range []string{"Java & Spring", "Bases de données", "Front & mobile", "Architecture & pratiques"} {
+			want = append(want, fmt.Sprintf("%d | Tech › Dev › %s | active |", e.categoryID(t, userID, name), name))
+		}
+		lines := refBlock(t, e.referentielOf(t, userID), "categories")
+		wantFollowing(t, lines, want...)
+		if len(lines) != 25 {
+			t.Errorf("%d lines, want the 24 starting categories and Tech, once each", len(lines))
 		}
 	})
 
