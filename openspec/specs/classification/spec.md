@@ -47,7 +47,7 @@ A new user SHALL be created with the starting tree of `metier.md` §6: nine acti
 - **THEN** every sub-category's parent is a root category
 
 ### Requirement: The référentiel lists types and categories in a stable order
-The référentiel SHALL be a `<referentiel>` block holding, in this order: a `<types>` block with one `key | name` line per non-deleted type by creation order, a proposed type ending with `| proposed`; a `<categories>` block with one `id | path | status | description` line per non-deleted category of the user, each root followed by its sub-categories, both by creation order, the path joining names with ` › `; and the `<tags>` block of the user's tags (RG-52).
+The référentiel SHALL be a `<referentiel>` block holding, in this order: a `<types>` block with one `key | name` line per non-deleted type by creation order, a proposed type ending with `| proposed`; a `<categories>` block with one `id | path | status | description` line per non-deleted category of the user, each category followed by all those below it, the categories of one parent by creation order, the path joining every name from the root down with ` › `, whatever the depth; and the `<tags>` block of the user's tags (RG-52).
 
 #### Scenario: A sub-category follows its root with its path
 - **GIVEN** a user just created
@@ -73,6 +73,21 @@ The référentiel SHALL be a `<referentiel>` block holding, in this order: a `<t
 - **GIVEN** a user without any tag and with one `extracted` public item
 - **WHEN** the pass sends their batch
 - **THEN** the référentiel ends with an empty `<tags>` block followed by `</referentiel>`
+
+#### Scenario: A category of the fourth level is listed with its whole path
+- **GIVEN** « Spring Boot » created under « Java & Spring », and « Tests » under « Spring Boot »
+- **WHEN** the pass sends the batch
+- **THEN** the line of « Java & Spring » is followed by `<id> | Dev › Java & Spring › Spring Boot | active |`, then `<id> | Dev › Java & Spring › Spring Boot › Tests | active |`, then the next sub-category of « Dev »
+
+#### Scenario: A moved category is listed at its new place
+- **GIVEN** a root « Tech » created by the user, and « Dev » moved under it
+- **WHEN** the pass sends the batch
+- **THEN** the line of « Tech » is followed by `<id> | Tech › Dev | active | <its description>`, then by the sub-categories of « Dev », « Java & Spring » as `<id> | Tech › Dev › Java & Spring | active |`
+
+#### Scenario: A tree of two levels gives the same block as before
+- **GIVEN** the starting tree and a proposed category under « Infra & DevOps »
+- **WHEN** the pass sends the batch
+- **THEN** the `<categories>` block is, byte for byte, the one sent before the tree had more than two levels
 
 ### Requirement: The tags block lists the tags of the user's public items
 The `<tags>` block SHALL hold one line of the names of the user's non-deleted tags carried by at least one non-private, non-deleted item, separated by `, `, most carried first, then by name, 300 at most; nothing else (RG-12, RG-52, RG-90).
@@ -126,7 +141,7 @@ When a valid response proposes a category that no existing one matches, the back
 - **THEN** its line reads `<id> | Infra & DevOps › Kubernetes | proposed | <its description>`
 
 ### Requirement: The parent of a proposed category is corrected, never a reason to reject
-A proposed category whose parent was merged SHALL first be given the final target of its merges as parent, as long as the tombstone of the merged one lives. Then a parent that is a sub-category SHALL be replaced by its root; a parent that does not exist, is deleted by hand (it or that final target), or belongs to another user SHALL make the proposal a root. Such a proposal is never rejected for its parent (RG-51, RG-55, RG-74, RG-90).
+A proposed category whose parent was merged SHALL first be given the final target of its merges as parent, as long as the tombstone of the merged one lives. Then a parent that is a sub-category, at any level, SHALL be replaced by the root it is under; a parent that does not exist, is deleted by hand (it or that final target), or belongs to another user SHALL make the proposal a root. Such a proposal is never rejected for its parent (RG-51, RG-55, RG-74, RG-90).
 
 #### Scenario: A sub-category as parent is replaced by its root
 - **GIVEN** a valid response proposing « Kubernetes » under the id of « Conteneurs & orchestration »
@@ -182,6 +197,11 @@ A proposed category whose parent was merged SHALL first be given the final targe
 - **GIVEN** a valid response proposing « Photo » under the id of another user's root category
 - **WHEN** the batch is applied
 - **THEN** « Photo » is created as a root of the item's user, and the other user's categories are unchanged
+
+#### Scenario: A parent of the third level is replaced by its root
+- **GIVEN** « Dev » moved under « Tech », and a valid response proposing « Quarkus » under the id of « Java & Spring »
+- **WHEN** the batch is applied
+- **THEN** « Quarkus » is created under « Tech » and the item is `analyzed`
 
 ### Requirement: A proposed category reuses a category of the same normalised name
 After the parent is corrected, a proposed category SHALL be matched against the user's non-deleted categories, active or proposed, under the same parent: same name once lower-cased, accents removed, inner spaces collapsed and edges trimmed. A match SHALL be reused, the item filed in it unchanged; otherwise one is created (RG-54, RG-90).

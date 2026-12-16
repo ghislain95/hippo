@@ -569,10 +569,10 @@ Cadré avec Ghislain les 15 et 16 décembre 2026 : quatre changes, dans l'ordre.
 
 | ID | Story | Change | Statut |
 | --- | --- | --- | --- |
-| E9-01 | Ranger ses catégories sans limite de niveaux : créer, déplacer avec tout ce qu'elles contiennent, fusionner, compter et filtrer à toute profondeur (RG-51, RG-55, RG-59, RG-74, [ADR-0042](adr/0042-categories-sans-profondeur-maximale.md)) | `category-levels` | En cours |
+| E9-01 | Ranger ses catégories sans limite de niveaux : créer, déplacer avec tout ce qu'elles contiennent, fusionner, compter et filtrer à toute profondeur (RG-51, RG-55, RG-59, RG-74, [ADR-0042](adr/0042-categories-sans-profondeur-maximale.md)) | `category-levels` | ✅ 16 décembre 2026 ([archive](../openspec/changes/archive/2026-12-16-category-levels/proposal.md)) |
 | E9-02 | Donner une icône à chaque catégorie : posée par Hippo, changée par l'utilisateur, jamais par l'IA. Revoir la liste de départ avec « Tech » | `category-icons` | À cadrer |
 | E9-03 | Réunir Bibliothèque et Explorer dans un seul onglet : catégories repliables, ordre choisi par l'utilisateur, « Organiser » et « Déplacer vers… » | `library-shelves` | À cadrer |
-| E9-04 | Laisser l'IA proposer des catégories jusqu'au troisième niveau : prompt, enveloppe et passage du jeu de test. D'ici là, une proposition va sous une catégorie racine (RG-55) | `proposal-depth` | À cadrer |
+| E9-04 | Laisser l'IA proposer des catégories jusqu'au troisième niveau : prompt, enveloppe et passage du jeu de test. D'ici là, une proposition va sous une catégorie racine (RG-55) : Dev rangée sous Tech, une catégorie proposée pour Dev naît sous Tech. Ajouter au jeu de test un référentiel à plus de deux niveaux | `proposal-depth` | À cadrer |
 
 ---
 

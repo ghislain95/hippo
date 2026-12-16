@@ -49,7 +49,7 @@ The screen SHALL say under its title the number of items of the review and the r
 - **THEN** « Ta première revue : 3 éléments rangés » is visible
 
 ### Requirement: The proposals come first, each with its reason and three gestures
-The screen SHALL show, in a section « Propositions » before the items, every proposed category then every proposed content type the review answered, in its order: « Catégorie proposée » or « Type proposé », the name, a line with its place and count (« Sous Infra & DevOps · 3 éléments », « 4 éléments · fiche générique »), the AI's reason in quotes when it has one, and the buttons « Accepter », « Renommer », « Fusionner » (RG-70, RG-72, RG-73).
+The screen SHALL show, in a section « Propositions » before the items, every proposed category then every proposed content type the review answered, in its order: « Catégorie proposée » or « Type proposé », the name, a line with the path of the category it is under and its count (« Sous Infra & DevOps · 3 éléments », « 4 éléments · fiche générique »), the AI's reason in quotes when it has one, and the buttons « Accepter », « Renommer », « Fusionner » (RG-70, RG-72, RG-73).
 
 #### Scenario: A proposed subcategory is shown with its root, count and reason
 - **GIVEN** a copy holding the root Infra & DevOps, and a review answering the proposed subcategory Kubernetes under it, with `item_count` 3 and the reason « Plusieurs éléments portent sur l'orchestration de conteneurs. »
@@ -75,6 +75,11 @@ The screen SHALL show, in a section « Propositions » before the items, every p
 - **GIVEN** a review answering two items and no proposal
 - **WHEN** the review screen is shown
 - **THEN** « Propositions » is absent and the two items are shown
+
+#### Scenario: A proposed category under a subcategory shows the path above it
+- **GIVEN** a copy holding Tech and its subcategory Infra & DevOps, and a review answering the proposed category Kubernetes under Infra & DevOps, with `item_count` 3
+- **WHEN** the review screen is shown
+- **THEN** « Sous Tech › Infra & DevOps · 3 éléments » is visible
 
 ### Requirement: The items are listed latest analysis first, with their category, type and tags from the copy
 The screen SHALL list, in a section « Rangés cette nuit », every item of the review in the order answered, each with its category path, title, site and type name, and tags, and the badge « Proposée » on a proposed category or « Proposé » on a proposed type. The names and the classification SHALL be those the copy holds for the item, following each sync; an item the copy does not hold yet is shown as the review answered it, with the names the copy holds (RG-70, RG-73, ADR-0035).

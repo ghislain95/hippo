@@ -66,7 +66,7 @@ Order of the refusals, unchanged otherwise: form, `404`, `unknown-category`, `ca
 
 ### D3 — A move writes one row, and the loop check is now explicit
 
-Today « it has subcategories » is the only thing that prevents a loop. The new check is `isBelow(newParent, id)` or equality, on the tree read in the write transaction. `BEGIN IMMEDIATE` leaves no room between the check and the write ([conventions](../../../docs/dev/conventions-backend.md), « Stockage SQLite »).
+Today « it has subcategories » is the only thing that prevents a loop. The new check is `isBelow(newParent, id)` or equality, on the tree read in the write transaction. `BEGIN IMMEDIATE` leaves no room between the check and the write ([conventions](../../../../docs/dev/conventions-backend.md), « Stockage SQLite »).
 
 The categories below keep their `parent_id`, the items their `category_id`: neither is written, so pins, reading and corrections cannot change. An answer of the AI names a category by its id, so a move while a batch is out changes nothing for it; a scenario proves it.
 

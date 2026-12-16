@@ -31,7 +31,7 @@ Terms used below: **the user** is the authenticated user, **another user** a sec
 - **THEN** the answer is `200` and the archive opens and holds no Markdown file
 
 ### Requirement: Each item is in the folder of its category
-An item's file SHALL be in the folder of its category under the root folder, nested as the categories are (`<root category>/<sub-category>/`), for an active or a proposed category alike. An item without a category, or whose category no longer exists, SHALL be in the folder `À trier/` (RG-50, RG-51, RG-91).
+An item's file SHALL be in the folder of its category under the root folder, nested as the categories are, whatever the depth (`<root category>/<sub-category>/…/`), for an active or a proposed category alike. An item without a category, or whose category no longer exists, SHALL be in the folder `À trier/` (RG-50, RG-51, RG-91).
 
 #### Scenario: An item in a sub-category is in its nested folder
 - **GIVEN** an item in the sub-category « Spring » of the root category « Java »
@@ -52,6 +52,11 @@ An item's file SHALL be in the folder of its category under the root folder, nes
 - **GIVEN** an item whose category row has been deleted (test fixture)
 - **WHEN** the user exports
 - **THEN** its file is under `À trier/` and the archive is complete
+
+#### Scenario: An item at the fourth level is in its nested folder
+- **GIVEN** an image item in « Spring Boot », under « Java », under « Dev », under « Tech »
+- **WHEN** the user exports
+- **THEN** its file is under `Tech/Dev/Java/Spring Boot/`, its front matter gives the four names, root first, and its image is embedded from `../../../../images/`
 
 ### Requirement: The front matter holds the item's fields and nothing else
 An item's file SHALL start with a YAML front matter holding, in this order: `title`, `url` (when the item has one), `type` (content type name) and `type_key` (when it has one), `category` (the category names, root first, as written; empty in À trier), `tags` (the live tag names), `captured_at`, `analyzed_at` (when analysed), `id` and `private`. Dates SHALL be ISO 8601 UTC (RG-91).

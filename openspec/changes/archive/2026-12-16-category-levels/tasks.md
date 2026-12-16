@@ -56,8 +56,8 @@ Tests first: each scenario's test is written, seen failing, then made to pass. D
 
 ## 7. Integration checks
 
-- [ ] 7.1 `make check` is green.
+- [x] 7.1 `make check` is green.
 - [x] 7.2 On the simulator (iPhone 18 Pro) against a local backend with fictitious data: « Tech » created, « Dev » moved under it, a category created at the fifth level, one merged into its parent; Explorer, « Emplacement », the merge sheet and the filter seen in light and dark, and at the largest text size.
-- [ ] 7.3 `code-reviewer` and `/web-design-guidelines` on the uncommitted diff, findings settled, then `/opsx:verify`.
-- [ ] 7.4 Just before merging: `main` merged into the branch, the number of the ADR checked again, the CI green again.
-- [ ] 7.5 `/dod-check` passes (make check green, definition of done in docs/dev/workflow.md)
+- [x] 7.3 `code-reviewer` and `/web-design-guidelines` on the uncommitted diff, findings settled, then `/opsx:verify`.
+- [x] 7.4 Just before merging: `main` merged into the branch, the number of the ADR checked again, the CI green again.
+- [x] 7.5 `/dod-check` passes (make check green, definition of done in docs/dev/workflow.md)
