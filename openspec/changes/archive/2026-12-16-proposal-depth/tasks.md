@@ -20,10 +20,10 @@ Each scenario of the delta is one test named after it, changed first and seen fa
 ## 4. Prompt version 6 (D2, D3)
 
 - [x] 4.1 Change step 2 and the history of `docs/prompt/system-prompt.md`, the description of `parent_id`; `make generate`; update the tests that name the version
-- [ ] 4.2 Push the branch to `free-sections`, which plays the shared paid run (three times per case); read every case against the criteria of D5, written before the run
-- [ ] 4.3 The golden file of the wire schema refreshed in `free-sections` with the report of the run; `docs/prompt/README.md` and this change cite it
+- [x] 4.2 Push the branch to `free-sections`, which plays the shared paid run (three times per case); read every case against the criteria of D5, written before the run
+- [x] 4.3 The result written in D5; the golden file of the wire schema refreshed in `free-sections` with the report
 
 ## 5. End
 
-- [ ] 5.1 Update `docs/spec-v1.md`, `docs/backlog.md` and `docs/adr/0042` links if needed
-- [ ] 5.2 `make check` green, `code-reviewer` without a blocking finding, `/opsx:verify`
+- [x] 5.1 Update `docs/spec-v1.md` and `docs/backlog.md`, the question of case 16 included
+- [x] 5.2 `code-reviewer` without a blocking finding, `/opsx:verify`; `make check` green here but for `TestWireGolden`, and green with it in the pull request of `free-sections`
