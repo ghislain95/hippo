@@ -31,6 +31,7 @@ import (
 
 	"github.com/ghislain95/hippo/backend/internal/analysis"
 	"github.com/ghislain95/hippo/backend/internal/analysis/anthropic"
+	"github.com/ghislain95/hippo/backend/internal/analysis/factcheck"
 	"github.com/ghislain95/hippo/backend/internal/analysis/prompt"
 	"github.com/ghislain95/hippo/backend/internal/assetfs"
 	"github.com/ghislain95/hippo/backend/internal/auth"
@@ -261,10 +262,8 @@ func runWith(ctx context.Context, args []string, getenv func(string) string, std
 			Sites: extraction.SiteReaderOptions{
 				Policy: extraction.PublicAddress, Version: version, ReaderCommand: []string{executable, extraction.ChildCommand},
 			},
-			Analyzer: analyzer,
-			// factcheck.Invented, once it is on this branch (task 3.3 of news-writing): until then the
-			// editions are made without the AI.
-			Invented:  nil,
+			Analyzer:  analyzer,
+			Invented:  factcheck.Invented,
 			BudgetUSD: cfg.MonthlyBudgetUSD,
 			Location:  paris,
 			Clock:     schedule.SystemClock{},

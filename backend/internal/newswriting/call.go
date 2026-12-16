@@ -146,11 +146,10 @@ func (w *Writer) send(ctx context.Context, c call, read func(answer []byte) ([]R
 		}
 		return l, nil
 	}
-	l := line{outcome: outcomeInvalid, tokens: tokensOf(answer.Usage), costUSD: costOf(answer.Usage)}
-	if l.tokens.Input > 0 && l.tokens.Output > 0 {
+	l := line{outcome: outcomeInvalid, tokens: tokensOf(answer.Usage), costUSD: highest}
+	if cost, known := AnswerCost(answer.Usage); known {
+		l.costUSD = cost
 		w.settle(ctx, c, id, l)
-	} else {
-		l.costUSD = highest // an answer has both: without them, its cost is unknown, not zero
 	}
 	if answer.StopReason == "tool_use" && len(answer.ToolCalls) == 1 && answer.ToolCalls[0].Name == c.tool {
 		if l.removed, err = read(answer.ToolCalls[0].Input); err == nil {
@@ -195,6 +194,16 @@ func (w *Writer) settle(ctx context.Context, c call, id int64, l line) {
 func HighestCost(size int, maxTokens int64) float64 {
 	input := (int64(size) + boundBytesPerToken - 1) / boundBytesPerToken
 	return costOf(analysis.Usage{Input: input, Output: maxTokens})
+}
+
+// HighestWritingCost is HighestCost for the longest writing that may leave.
+func HighestWritingCost() float64 { return HighestCost(maxBody, maxWriteTokens) }
+
+// AnswerCost is the real cost of an answer that used u. It is known when the answer gives its tokens,
+// in and out: without them, it is not zero, and the highest one stays counted.
+func AnswerCost(u analysis.Usage) (usd float64, known bool) {
+	tokens := tokensOf(u)
+	return costOf(u), tokens.Input > 0 && tokens.Output > 0
 }
 
 // costOf is the cost of the tokens u of a direct call.

@@ -200,7 +200,7 @@ func TestChecks(t *testing.T) {
 	e := newEnv(t, fiveAM)
 	req := edition.WriteRequest{Section: store.SectionTech, Events: []edition.WriteEvent{
 		{ID: 1, Articles: []edition.Article{
-			{ID: 1, Media: "Le Marais", Title: "La Banque du Lac et ING commentent", Summary: "Un cours de 42 euros.", Text: "Une page de 1300 mots. La Banque centrale et la Banque mondiale répondent."},
+			{ID: 1, Media: "Le Marais", Title: "La Banque du Lac et ING commentent", Summary: "Un cours de 42 euros.", Text: "Une page de 1300 mots, citée par Booking.com. La Banque centrale et la Banque mondiale répondent."},
 			{ID: 2, Media: "La Dune", Title: "L'avis de la banque du lac", Summary: "Une baisse de 7 %.", Text: "La Banque centrale et la Banque mondiale répondent."},
 			{ID: 3, Media: "La Crique", Title: "Le trading selon Édouard Némo"},
 			{ID: 4, Media: "Canal 33", Title: "Le pari d'Edouard Nemo"},

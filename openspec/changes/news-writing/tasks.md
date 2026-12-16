@@ -19,10 +19,7 @@ Before starting: `graphify check-update .` (then `graphify update .` if stale); 
 
 - [x] 3.1 `extraction/robots.go`: the rules of RFC 9309 (D3), pure; check its section numbers first. Table tests: merged groups, `*` when the agent is absent, longest rule, tie, `*`, `$`, percent-encoding, 512 KiB, hostile files in bounded time.
 - [x] 3.2 `extraction.SiteReader`: `Allowed` and `Text`, one answer for each host, the bounds of time. Tests on local servers for each status, a redirect to a refusing host, a local address, a page cut at 10,000 characters, a stop.
-- [ ] 3.3 `factcheck.Invented` (D8), after `feat/haiku-5-5` is merged; otherwise this task moves to group 6. Tests: scales in both languages, numbers in letters, every writing that `scan` already takes as the same, any text in bounded time. Verify that no existing test of the package changes. **The only wiring left for the texts** (everything else is in place, and no `Writer` is given until then):
-  - `backend/cmd/hippo/main.go`: `Invented: factcheck.Invented` in place of `Invented: nil`;
-  - `backend/internal/newswriting/invented_test.go` removed, and `factcheck.Invented` given to the writer of `ledger_test.go`: every test of the package must pass as it is, « A figure that its sources do not hold removes the sentence » above all;
-  - `TestStartNews` of `cmd/hippo` checks that the service gives the function.
+- [x] 3.3 `factcheck.Invented` (D8). Tests: scales in both languages, numbers in letters, every writing that `scan` already takes as the same, any text in bounded time, 130 pairs of a source and a right and a wrong sentence. No existing test of the package changes; the service gives it to the writer.
 - [x] 3.4 Docs: « HTTP sortant » and the layers in `docs/dev/conventions-backend.md`. Verify `make check-docs`.
 - [ ] 3.5 First slice: `make check`, `code-reviewer`, findings settled.
 

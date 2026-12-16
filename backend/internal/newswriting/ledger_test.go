@@ -10,6 +10,7 @@ import (
 
 	"github.com/ghislain95/hippo/backend/internal/analysis"
 	"github.com/ghislain95/hippo/backend/internal/analysis/anthropic"
+	"github.com/ghislain95/hippo/backend/internal/analysis/factcheck"
 	"github.com/ghislain95/hippo/backend/internal/edition"
 	"github.com/ghislain95/hippo/backend/internal/newswriting"
 	"github.com/ghislain95/hippo/backend/internal/store"
@@ -75,7 +76,7 @@ func (e *env) writerWith(ledger newswriting.Ledger) *newswriting.Writer {
 func (e *env) writerOf(caller newswriting.Caller, ledger newswriting.Ledger) *newswriting.Writer {
 	e.t.Helper()
 	opts := newswriting.Options{
-		Caller: caller, Ledger: ledger, Invented: invented, BudgetUSD: e.budgetUSD, Location: e.zone(), Now: e.clock.Now,
+		Caller: caller, Ledger: ledger, Invented: factcheck.Invented, BudgetUSD: e.budgetUSD, Location: e.zone(), Now: e.clock.Now,
 		Logger: slog.New(slog.NewJSONHandler(e.logs, nil)), Tuning: e.tuning, CallTimeout: e.timeout,
 	}
 	if e.observe != nil {

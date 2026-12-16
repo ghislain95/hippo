@@ -214,6 +214,9 @@ func TestStartNews(t *testing.T) {
 		if len(opts.Sites.ReaderCommand) != 2 || opts.Sites.ReaderCommand[1] != extraction.ChildCommand || opts.Sites.Version != version {
 			t.Errorf("reader of the sites %+v, want the child of the service and its version", opts.Sites)
 		}
+		if opts.Invented == nil || opts.Invented("Le pont coûte 12 euros.", "The bridge costs 12 euros.") != 0 || opts.Invented("Le pont coûte 13 euros.", "The bridge costs 12 euros.") != 1 {
+			t.Error("the service does not check the figures of a text (RG-119)")
+		}
 		if _, real := opts.Clock.(schedule.SystemClock); !real {
 			t.Errorf("clock %T, want the real one", opts.Clock)
 		}
