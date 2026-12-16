@@ -78,9 +78,13 @@ type userLibrary struct {
 	// The image of the captured image item, and its bytes.
 	assetID    string
 	imageBytes []byte
-	// Categories: a root, its subcategory, an empty root and a proposed root; two tags.
-	root, sub, empty, proposed int64
-	tag, secondTag             int64
+	// Categories: a root, its subcategory, an empty root and a proposed root; the third and fourth
+	// levels under the subcategory; a second branch, whose two lower levels have the names of sub
+	// and third, to merge with the first (RG-51, RG-74). Two tags.
+	root, sub, empty, proposed     int64
+	third, fourth                  int64
+	branch, branchSub, branchThird int64
+	tag, secondTag                 int64
 	// syncToken is a sync token of the user taken once their library is written.
 	syncToken string
 }
@@ -158,6 +162,11 @@ func (f fixture) sweepLibrary(t *testing.T, lib *userLibrary, other bool) {
 	}
 	lib.root = category(members{"name": m + " racine", "description": "description " + m})
 	lib.sub = category(members{"name": m + " sous", "parent_id": lib.root})
+	lib.third = category(members{"name": m + " troisieme", "parent_id": lib.sub})
+	lib.fourth = category(members{"name": m + " quatrieme", "parent_id": lib.third})
+	lib.branch = category(members{"name": m + " branche", "color": "#AA0000"})
+	lib.branchSub = category(members{"name": m + " sous", "parent_id": lib.branch})
+	lib.branchThird = category(members{"name": m + " troisieme", "parent_id": lib.branchSub})
 	lib.empty = category(members{"name": m + " vide"})
 	lib.proposed = storetest.AddCategory(t, f.dbPath, lib.userID, storetest.NewCategory{
 		Name: m + " proposee", Status: "proposed", ProposalReason: text("raison " + m),
@@ -177,11 +186,11 @@ func (f fixture) sweepLibrary(t *testing.T, lib *userLibrary, other bool) {
 	lib.privateExtracted = seeded(seed{title: "commun " + m + " " + secret, extracted: "contenu " + m + " " + secret, private: true})
 	lib.failed = seeded(seed{title: "commun " + m + " en échec", extracted: "contenu " + m, failed: true, category: &lib.root})
 	storetest.SetLastError(t, f.dbPath, lib.userID, lib.failed, store.LastErrorInvalidResponse)
-	lib.privateFailed = seeded(seed{title: "commun " + m + " " + secret, extracted: "contenu " + secret, private: true, failed: true})
+	lib.privateFailed = seeded(seed{title: "commun " + m + " " + secret, extracted: "contenu " + secret, private: true, failed: true, category: &lib.branchThird})
 	lib.submitted = seeded(seed{title: "commun " + m + " soumis", extracted: "contenu " + m})
 	storetest.SetAnalysisState(t, f.dbPath, lib.userID, lib.submitted, "submitted", nil, 0)
 	lib.privateAnalysed = seeded(seed{
-		title: "commun " + m + " " + secret, extracted: "contenu " + secret, private: true, analysed: true,
+		title: "commun " + m + " " + secret, extracted: "contenu " + secret, private: true, analysed: true, category: &lib.fourth,
 		fiche: summaryFiche(t, "résumé "+m+" "+secret), annotations: text("annotation " + m + " " + secret),
 	})
 	// A review completed: what was analysed until now is reviewed, what follows is to review.
@@ -296,6 +305,7 @@ var sweepEntries = []sweepEntry{
 			list("a search of the other user's word", "q", "poire"),
 			list("the user's category", "category", idKey(u.root)),
 			list("the user's subcategory", "category", idKey(u.sub)),
+			list("the user's category of the fourth level", "category", idKey(u.fourth)),
 			list("the user's tag", "tag", idKey(u.tag)),
 			list("a shared type of the other user's items", "type", otherType),
 			list("the user's type", "type", userType),
@@ -305,6 +315,7 @@ var sweepEntries = []sweepEntry{
 			list("unsorted items", "unsorted", "true"),
 			list("the other user's category", "category", idKey(o.root)).asUnknown(unknown("category"), ""),
 			list("the other user's subcategory", "category", idKey(o.sub)).asUnknown(unknown("category"), ""),
+			list("the other user's category of the fourth level", "category", idKey(o.fourth)).asUnknown(unknown("category"), ""),
 			list("the other user's proposed category", "category", idKey(o.proposed)).asUnknown(unknown("category"), ""),
 			list("the other user's tag", "tag", idKey(o.tag)).asUnknown(unknown("tag"), ""),
 		}
@@ -442,6 +453,10 @@ var sweepEntries = []sweepEntry{
 			create("a subcategory of the other user's category", members{"name": m + " intruse", "parent_id": o.root}, http.StatusBadRequest).
 				refused(problemUnknownCategory).
 				asUnknown("/api/categories", members{"name": m + " intruse", "parent_id": unknownNumber}.json(t)),
+			create("a category of the fifth level", members{"name": m + " cinquieme", "parent_id": u.fourth}, http.StatusCreated),
+			create("a category under the other user's fourth level", members{"name": m + " intruse", "parent_id": o.fourth}, http.StatusBadRequest).
+				refused(problemUnknownCategory).
+				asUnknown("/api/categories", members{"name": m + " intruse", "parent_id": unknownNumber}.json(t)),
 		}
 	}},
 	{op: "updateCategory", write: true, calls: func(t *testing.T, s *sweep) []sweepCall {
@@ -459,6 +474,13 @@ var sweepEntries = []sweepEntry{
 			edit("the user's category under the other user's", u.empty, members{"parent_id": o.root}, http.StatusBadRequest).
 				refused(problemUnknownCategory).
 				asUnknown(categoryPath(u.empty), members{"parent_id": unknownNumber}.json(t)),
+			edit("the user's branch moved under their fourth level", u.branch, members{"parent_id": u.fourth}, http.StatusOK),
+			edit("the user's root moved below itself", u.root, members{"parent_id": u.branchThird}, http.StatusBadRequest).refused(problemCategoryLoop),
+			edit("the user's third level under the other user's fourth", u.third, members{"parent_id": o.fourth}, http.StatusBadRequest).
+				refused(problemUnknownCategory).
+				asUnknown(categoryPath(u.third), members{"parent_id": unknownNumber}.json(t)),
+			edit("the other user's fourth level under the user's root", o.fourth, members{"parent_id": u.root}, http.StatusNotFound).
+				asUnknown(categoryPath(unknownNumber), members{"parent_id": u.root}.json(t)),
 		}
 	}},
 	{op: "mergeCategory", write: true, calls: func(t *testing.T, s *sweep) []sweepCall {
@@ -472,6 +494,12 @@ var sweepEntries = []sweepEntry{
 				asUnknown(categoryPath(unknownNumber)+"/merge", members{"target_id": u.root}.json(t)),
 			merge("the user's category into the other user's", u.sub, o.root, http.StatusBadRequest).refused(problemUnknownCategory).
 				asUnknown(categoryPath(u.sub)+"/merge", members{"target_id": unknownNumber}.json(t)),
+			merge("the user's root into a category below it", u.root, u.branchThird, http.StatusBadRequest).refused(problemInvalidMergeTarget),
+			merge("the user's branch reunited with the one above it", u.branch, u.root, http.StatusOK),
+			merge("the user's third level into the other user's fourth", u.third, o.fourth, http.StatusBadRequest).refused(problemUnknownCategory).
+				asUnknown(categoryPath(u.third)+"/merge", members{"target_id": unknownNumber}.json(t)),
+			merge("the other user's third level into the user's", o.third, u.third, http.StatusNotFound).
+				asUnknown(categoryPath(unknownNumber)+"/merge", members{"target_id": u.third}.json(t)),
 		}
 	}},
 	{op: "deleteCategory", write: true, calls: func(_ *testing.T, s *sweep) []sweepCall {
@@ -1248,6 +1276,23 @@ func sweepScenarios(t *testing.T, operations map[string]contractRoute, reversed 
 			capturedItem(t, s.f.patchItem(t, s.other.token, s.other.link, `{"annotations": "changée"}`), http.StatusOK)
 			if len(s.before.diff(s.stateOf(t, s.other))) == 0 {
 				t.Error("the state reader misses a change of the other user's link: it would prove nothing")
+			}
+		})
+
+		t.Run("the sweep moved and merged on every level", func(t *testing.T) {
+			// Without it, the two checks above would prove nothing of a deep tree.
+			listed, _ := s.f.categoriesOf(t, s.user.token)
+			u := s.user
+			for id, parent := range map[int64]int64{u.sub: u.root, u.third: u.sub, u.fourth: u.third} {
+				assertMembers(t, row(t, listed, idKey(id)), map[string]any{"parent_id": float64(parent)})
+			}
+			for _, id := range []int64{u.branch, u.branchSub, u.branchThird} {
+				if slices.Contains(keys(listed), idKey(id)) {
+					t.Errorf("the category %d of the merged branch is still listed", id)
+				}
+			}
+			if item := s.f.storedItem(t, u.userID, u.privateFailed); item.CategoryID == nil || *item.CategoryID != u.third {
+				t.Errorf("the item of the branch is in %v, want in the third level (%d)", item.CategoryID, u.third)
 			}
 		})
 

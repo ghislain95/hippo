@@ -21,9 +21,10 @@ type startingRoot struct {
 }
 
 // startingTree mirrors the table of docs/metier.md section 6, in its order. Every user gets it
-// once (seedCategories). Two levels only (RG-51), as every writer of a category keeps them: this
-// static tree, the proposals (resolveProposedCategory), and the creations, edits and merges of
-// the user (CreateCategory, UpdateCategory, MergeCategory).
+// once (seedCategories). It has two levels; the user makes it as deep as they want (RG-51). No
+// writer of a category makes a loop: a new one (this tree, resolveProposedCategory,
+// CreateCategory) has nothing below it, UpdateCategory refuses a parent below the category, and
+// MergeCategory a target below it.
 //
 // Each root carries its colour of the category palette chosen by Ghislain on 7 December 2026
 // (change category-palette): the light colours of app/src/ui/categoryPalette.ts, in the same
@@ -138,12 +139,12 @@ type NewCategory struct {
 	Name        string
 	ParentID    *int64 // nil for a root
 	Description *string
-	Color       *string // nil inherits the root's (RG-59)
+	Color       *string // nil inherits the nearest one above (RG-59)
 }
 
 // ListCategories returns the live categories of userID, active and proposed, by id (creation
-// order), in one read-only transaction, each as a sync reads it: its root's colour, and the user's
-// live items in it and its subcategories (E4-07, RG-51, RG-59).
+// order), in one read-only transaction, each as a sync reads it: the colour it inherits, and the
+// user's live items in it and in every category below it (E4-07, RG-51, RG-59).
 func (s *Store) ListCategories(ctx context.Context, userID string) ([]SyncCategory, error) {
 	tx, err := readOnlyTx(ctx, s.db)
 	if err != nil {
@@ -160,8 +161,8 @@ func (s *Store) ListCategories(ctx context.Context, userID string) ([]SyncCatego
 // CreateCategory creates an active category of userID in one write transaction, with its own
 // change_seq, and returns it as a sync reads it (E4-07, RG-72, manage-categories design D5). It
 // writes nothing and returns ErrUnknownCategory for a parent that is no live category of the user,
-// ErrCategoryTooDeep for one that is a subcategory (RG-51), ErrNameTaken when the normalised name
-// is taken under it (RG-54, RG-74). The status of the parent does not change.
+// ErrNameTaken when the normalised name is taken under it (RG-54, RG-74). The parent may be at any
+// level (RG-51), and its status does not change.
 func (s *Store) CreateCategory(ctx context.Context, userID string, c NewCategory) (SyncCategory, error) {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -288,12 +289,11 @@ func categoriesWithoutKey(ctx context.Context, tx *sql.Tx, userID string) ([]cat
 }
 
 // resolveProposedCategory files a proposed category of userID inside tx and returns its id
-// (design D6 step 3). Its parent is corrected first (RG-55): a merged one is followed to its
-// target; none, unknown, deleted by hand or another user's → a root; a sub-category → its root
-// when that root is not deleted, else a root. Then
-// a non-deleted category of the user under the same parent with the same normalised name is
-// reused unchanged (RG-54, RG-56); otherwise one is inserted proposed, without a colour of its
-// own (RG-59), with its own change_seq. The depth (RG-51) holds: a parent is always a root.
+// (design D6 step 3). Its parent is corrected first (RG-55, correctedParent). Then a non-deleted
+// category of the user under the same parent with the same normalised name is reused unchanged
+// (RG-54, RG-56); otherwise one is inserted proposed, without a colour of its own (RG-59), with
+// its own change_seq. A proposal is thus a root or directly under one, whatever the depth of the
+// tree (RG-55).
 func resolveProposedCategory(ctx context.Context, tx *sql.Tx, userID string, p ProposedCategory, date string) (int64, error) {
 	parentID, err := correctedParent(ctx, tx, userID, p.ParentID)
 	if err != nil {
@@ -327,7 +327,9 @@ func resolveProposedCategory(ctx context.Context, tx *sql.Tx, userID string, p P
 
 // correctedParent returns the parent a proposed category of userID goes under (RG-55): NULL
 // for a root. A merged parent is first replaced by the live category its merges end at (RG-74,
-// manage-categories design D8); only a live category of the user counts.
+// manage-categories design D8), then by the root this one is under, at any level (category-levels
+// design D6). Only a live category of the user counts: an unknown parent, one deleted by hand, one
+// whose chain of parents reaches no live root, or another user's gives a root.
 func correctedParent(ctx context.Context, tx *sql.Tx, userID string, proposed *int64) (sql.Null[int64], error) {
 	root := sql.Null[int64]{}
 	if proposed == nil {
@@ -340,24 +342,12 @@ func correctedParent(ctx context.Context, tx *sql.Tx, userID string, proposed *i
 	if !found {
 		return root, nil
 	}
-	var grandParent sql.Null[int64]
-	if err := tx.QueryRowContext(ctx,
-		`SELECT parent_id FROM categories WHERE id = ? AND user_id = ? AND deleted_at IS NULL`, parentID, userID).Scan(&grandParent); err != nil {
+	tree, err := readCategoryTree(ctx, tx, userID)
+	if err != nil {
 		return root, fmt.Errorf("read proposed parent: %w", err)
 	}
-	if !grandParent.Valid {
-		return sql.Null[int64]{V: parentID, Valid: true}, nil
-	}
-	var alive bool
-	if err := tx.QueryRowContext(ctx,
-		`SELECT EXISTS (SELECT 1 FROM categories WHERE id = ? AND user_id = ? AND deleted_at IS NULL)`,
-		grandParent.V, userID).Scan(&alive); err != nil {
-		return root, fmt.Errorf("read proposed parent: %w", err)
-	}
-	if !alive {
-		return root, nil
-	}
-	return grandParent, nil
+	above, found := tree.rootOf(parentID)
+	return sql.Null[int64]{V: above, Valid: found}, nil
 }
 
 // finalTarget returns the live category of userID that id is, or ends at following

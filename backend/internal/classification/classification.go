@@ -131,8 +131,8 @@ func (s *Service) List(ctx context.Context, userID string) ([]store.SyncCategory
 }
 
 // Create creates an active category of userID and returns it as the sync answers it. A malformed
-// member is a *ValidationError; the store refuses the parent (store.ErrUnknownCategory,
-// store.ErrCategoryTooDeep) and the name (store.ErrNameTaken).
+// member is a *ValidationError; the store refuses the parent (store.ErrUnknownCategory) and the
+// name (store.ErrNameTaken).
 func (s *Service) Create(ctx context.Context, userID string, c Creation) (store.SyncCategory, error) {
 	name, err := checkName(c.Name, MaxNameLength)
 	if err != nil {
@@ -163,8 +163,8 @@ func changeOf(value *string) store.Change[string] {
 
 // Edit applies e to the category id of userID, all or nothing, and returns it as the sync answers
 // it. A malformed member, or none, is a *ValidationError; the store refuses the category
-// (store.ErrNotFound), the parent (store.ErrUnknownCategory, store.ErrCategoryTooDeep) and the
-// name (store.ErrNameTaken).
+// (store.ErrNotFound), the parent (store.ErrUnknownCategory, store.ErrCategoryLoop) and the name
+// (store.ErrNameTaken).
 func (s *Service) Edit(ctx context.Context, userID string, id int64, e Edit) (store.SyncCategory, error) {
 	edit, err := e.check()
 	if err != nil {
@@ -196,8 +196,8 @@ func (s *Service) Delete(ctx context.Context, userID string, id int64) error {
 
 // Merge merges the category id of userID into targetID, and returns the target as the sync answers
 // it (RG-72, RG-74). A malformed target is a *ValidationError; the store refuses the category
-// (store.ErrNotFound) and the target (store.ErrInvalidMergeTarget, store.ErrUnknownCategory,
-// store.ErrCategoryTooDeep). A merge already done is no error and writes nothing.
+// (store.ErrNotFound) and the target (store.ErrInvalidMergeTarget, store.ErrUnknownCategory). A
+// merge already done is no error and writes nothing.
 func (s *Service) Merge(ctx context.Context, userID string, id, targetID int64) (store.SyncCategory, error) {
 	if err := checkMergeTarget(targetID); err != nil {
 		return store.SyncCategory{}, err

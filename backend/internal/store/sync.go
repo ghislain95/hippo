@@ -65,34 +65,34 @@ type SyncPosition struct {
 	ID   string
 }
 
-// SyncCategory is a category as a sync answers it, with its colour, its root's colour and the
-// user's live items in it and its live subcategories.
+// SyncCategory is a category as a sync answers it, with its colour, the one it inherits and the
+// user's live items in it and in every live category below it.
 type SyncCategory struct {
 	Category
 	ProposalReason *string
 	Color          *string
-	RootColor      *string // the colour of its root, nil for a root or a root without colour
+	InheritedColor *string // the colour of the nearest category above that has one, nil when none has
 	CreatedAt      time.Time
 	UpdatedAt      time.Time
 	ItemCount      int
 }
 
-// DefaultCategoryColor is the display colour of a category when neither it nor its root has a
-// colour (RG-59 covers inheritance only): the Dev blue of the category palette chosen on
+// DefaultCategoryColor is the display colour of a category when neither it nor any category above
+// it has a colour (RG-59 covers inheritance only): the Dev blue of the category palette chosen on
 // 7 December 2026 (change category-palette), whose dark pair the app holds. Changing it changes
 // the displayed colour of every category that falls back to it, and the constant alone advances
 // no change_seq: such a change needs a migration that advances those categories, as
 // 00014_category_palette.sql does, or the app's copy keeps the old colour.
 const DefaultCategoryColor = "#3F71D3"
 
-// DisplayColor is the colour to display: the category's own, else its root's, else the default
-// (RG-59).
+// DisplayColor is the colour to display: the category's own, else the one it inherits, else the
+// default (RG-59).
 func (c SyncCategory) DisplayColor() string {
 	switch {
 	case c.Color != nil:
 		return *c.Color
-	case c.RootColor != nil:
-		return *c.RootColor
+	case c.InheritedColor != nil:
+		return *c.InheritedColor
 	default:
 		return DefaultCategoryColor
 	}
@@ -338,16 +338,25 @@ func (p *SyncPage) load(ctx context.Context, tx *sql.Tx, userID string, entries 
 
 // The reads of a page's content types, categories and tags, followed by the placeholders of
 // their ids: only placeholders are added to the text, the ids are bound.
+//
+// The count of a category starts from the ids of the live categories at or below it. UNION, never
+// UNION ALL, and no column for the depth: a row already seen is dropped, so a loop ends
+// (category-levels design D1).
 const (
 	syncContentTypesSelect = `SELECT ct.id, ct.key, ct.name, ct.status, ct.has_template, ct.change_seq, ct.proposal_reason,
 		   (SELECT COUNT(*) FROM items i WHERE i.user_id = ? AND i.type_id = ct.id AND i.deleted_at IS NULL)
 		 FROM content_types ct WHERE ct.deleted_at IS NULL AND ct.key IN `
-	syncCategoriesSelect = `SELECT c.id, c.name, c.description, c.parent_id, c.status, c.change_seq, c.proposal_reason, c.color, r.color,
+	syncCategoriesSelect = `SELECT c.id, c.name, c.description, c.parent_id, c.status, c.change_seq, c.proposal_reason, c.color,
 		   c.created_at, c.updated_at,
 		   (SELECT COUNT(*) FROM items i WHERE i.user_id = c.user_id AND i.deleted_at IS NULL
-		     AND i.category_id IN (SELECT s.id FROM categories s WHERE s.user_id = c.user_id
-		       AND (s.id = c.id OR (s.parent_id = c.id AND s.deleted_at IS NULL))))
-		 FROM categories c LEFT JOIN categories r ON r.id = c.parent_id AND r.user_id = c.user_id
+		     AND i.category_id IN (
+		       WITH RECURSIVE under(id) AS (
+		         SELECT c.id
+		         UNION
+		         SELECT s.id FROM under JOIN categories s ON s.parent_id = under.id
+		         WHERE s.user_id = c.user_id AND s.deleted_at IS NULL)
+		       SELECT id FROM under))
+		 FROM categories c
 		 WHERE c.user_id = ? AND c.deleted_at IS NULL AND c.id IN `
 	syncTagsSelect = `SELECT t.id, t.name,
 		   (SELECT COUNT(*) FROM item_tags it JOIN items i ON i.id = it.item_id AND i.user_id = it.user_id
@@ -420,13 +429,18 @@ func syncContentTypes(ctx context.Context, tx *sql.Tx, userID string, keys []any
 	return inOrder(keys, byKey)
 }
 
-// syncCategories reads the live categories of userID among ids, with their root's colour and
-// the number of userID's live items in each and in its live subcategories.
+// syncCategories reads the live categories of userID among ids, with the colour each inherits and
+// the number of userID's live items in each and in every live category below it.
 func syncCategories(ctx context.Context, tx *sql.Tx, userID string, ids []any) ([]SyncCategory, error) {
 	if len(ids) == 0 {
 		return []SyncCategory{}, nil
 	}
 	args, err := withIntIDs(userID, ids)
+	if err != nil {
+		return nil, fmt.Errorf("read synced categories: %w", err)
+	}
+	// The nearest colour needs an order by depth: read in Go, not in SQL.
+	tree, err := readCategoryTree(ctx, tx, userID)
 	if err != nil {
 		return nil, fmt.Errorf("read synced categories: %w", err)
 	}
@@ -439,16 +453,17 @@ func syncCategories(ctx context.Context, tx *sql.Tx, userID string, ids []any) (
 	byID := map[string]SyncCategory{}
 	for rows.Next() {
 		var (
-			c                                SyncCategory
-			description, reason, color, root sql.Null[string]
-			parentID                         sql.Null[int64]
-			createdAt, updatedAt             string
+			c                          SyncCategory
+			description, reason, color sql.Null[string]
+			parentID                   sql.Null[int64]
+			createdAt, updatedAt       string
 		)
-		if err := rows.Scan(&c.ID, &c.Name, &description, &parentID, &c.Status, &c.ChangeSeq, &reason, &color, &root,
+		if err := rows.Scan(&c.ID, &c.Name, &description, &parentID, &c.Status, &c.ChangeSeq, &reason, &color,
 			&createdAt, &updatedAt, &c.ItemCount); err != nil {
 			return nil, fmt.Errorf("read synced categories: %w", err)
 		}
-		c.Description, c.ParentID, c.ProposalReason, c.Color, c.RootColor = ptr(description), ptr(parentID), ptr(reason), ptr(color), ptr(root)
+		c.Description, c.ParentID, c.ProposalReason, c.Color = ptr(description), ptr(parentID), ptr(reason), ptr(color)
+		c.InheritedColor = tree.inheritedColor(c.ID)
 		if c.CreatedAt, err = parseTime(createdAt); err != nil {
 			return nil, fmt.Errorf("read category %d: created_at: %w", c.ID, err)
 		}

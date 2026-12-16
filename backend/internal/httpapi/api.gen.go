@@ -494,7 +494,7 @@ type CaptureSource string
 
 // Category defines model for Category.
 type Category struct {
-	// Color Accent colour set on this category; null inherits from the root (RG-59).
+	// Color Accent colour set on this category; null inherits from the nearest category above that has one (RG-59).
 	Color     nullable.Nullable[string] `json:"color"`
 	CreatedAt time.Time                 `json:"created_at"`
 
@@ -507,11 +507,11 @@ type Category struct {
 	DisplayColor string `json:"display_color"`
 	Id           int64  `json:"id"`
 
-	// ItemCount Items in the category and its subcategories.
+	// ItemCount Items in the category and in every category below it.
 	ItemCount int    `json:"item_count"`
 	Name      string `json:"name"`
 
-	// ParentId Root category when null (two levels at most, RG-51).
+	// ParentId The category directly above, at any depth (RG-51); root category when null.
 	ParentId nullable.Nullable[int64] `json:"parent_id"`
 
 	// ProposalReason Why the AI proposed it; kept once accepted.
@@ -524,7 +524,7 @@ type Category struct {
 
 // CategoryCreate defines model for CategoryCreate.
 type CategoryCreate struct {
-	// Color Stored in upper case; null inherits from the root (RG-59).
+	// Color Stored in upper case; null inherits from the nearest category above that has one (RG-59).
 	Color nullable.Nullable[string] `json:"color,omitempty"`
 
 	// Description 200 characters at most after trimming (RG-09); blank or null, none. Given to the AI (RG-52).
@@ -533,7 +533,7 @@ type CategoryCreate struct {
 	// Name 1 to 50 characters after trimming (RG-09), on one line, with at least one visible one (RG-74).
 	Name string `json:"name"`
 
-	// ParentId A live root category of the user, active or proposed; null or absent creates a root.
+	// ParentId Any live category of the user, at any level, active or proposed; null or absent creates a root.
 	ParentId nullable.Nullable[int64] `json:"parent_id,omitempty"`
 }
 
@@ -550,7 +550,7 @@ type CategoryMerge struct {
 
 // CategoryPatch defines model for CategoryPatch.
 type CategoryPatch struct {
-	// Color Stored in upper case; null inherits from the root (RG-59).
+	// Color Stored in upper case; null inherits from the nearest category above that has one (RG-59).
 	Color nullable.Nullable[string] `json:"color,omitempty"`
 
 	// Description 200 characters at most after trimming (RG-09); blank or null clears it. Given to the AI (RG-52).
@@ -559,7 +559,7 @@ type CategoryPatch struct {
 	// Name 1 to 50 characters after trimming (RG-09), on one line, with at least one visible one (RG-74).
 	Name *string `json:"name,omitempty"`
 
-	// ParentId New parent, a live root category of the user, active or proposed; null makes it a root category.
+	// ParentId New parent, any live category of the user but itself and those below it, active or proposed; null makes it a root category.
 	ParentId nullable.Nullable[int64] `json:"parent_id,omitempty"`
 
 	// Status `active` accepts a proposed category.
@@ -1267,7 +1267,7 @@ type ListItemsParams struct {
 	// Type Content type key; an unknown or deleted key answers an empty page.
 	Type *ContentTypeKey `form:"type,omitempty" json:"type,omitempty"`
 
-	// Category Category id; includes its subcategories. An unknown, deleted or another user's category answers an empty page.
+	// Category Category id; includes every category below it, at any level (RG-51). An unknown, deleted or another user's category answers an empty page.
 	Category *int64 `form:"category,omitempty" json:"category,omitempty"`
 
 	// Tag Tag id; repeat the parameter to require several tags (every one required). A repeated id counts once; at most 20 distinct ids. An unknown, deleted or another user's tag answers an empty page.

@@ -167,6 +167,33 @@ func TestMergeCategory(t *testing.T) {
 		f.refusedMerge(t, cuisine, plantes, http.StatusInternalServerError, blankType)
 		f.wantIn(t, cuisine, ids...)
 		f.listed(t, cuisine)
+		// The name the merge released first is taken again.
+		f.refusedCreation(t, members{"name": "cuisine"}, http.StatusConflict, problemNameTaken)
+	})
+
+	t.Run("A category with subcategories is merged into a subcategory", func(t *testing.T) {
+		f := newFixture(t)
+		cuisine, tips := f.categoryID(t, "Cuisine"), f.categoryID(t, "Astuces pratiques")
+		desserts := f.under(t, cuisine, "Desserts")
+		inCuisine, inDesserts := f.filedIn(t, cuisine, 1), f.filedIn(t, desserts, 1)
+		assertMembers(t, f.merged(t, cuisine, tips), map[string]any{"item_count": float64(2)})
+		f.wantIn(t, tips, inCuisine...)
+		f.wantIn(t, desserts, inDesserts...)
+		assertMembers(t, f.listed(t, desserts), map[string]any{"name": "Desserts", "parent_id": float64(tips)})
+		f.wantNotListed(t, cuisine)
+	})
+
+	t.Run("A subcategory moved by a merge keeps what is below it", func(t *testing.T) {
+		f := newFixture(t)
+		java, ia := f.categoryID(t, "Java & Spring"), f.categoryID(t, "IA")
+		boot := f.under(t, java, "Spring Boot")
+		id := f.filedIn(t, boot, 1)[0]
+		before := f.storedItem(t, f.userID, id)
+		f.clock.Advance(time.Hour)
+		f.merged(t, f.categoryID(t, "Dev"), ia)
+		assertMembers(t, f.listed(t, java), map[string]any{"parent_id": float64(ia), "item_count": float64(1)})
+		assertMembers(t, f.listed(t, boot), map[string]any{"parent_id": float64(java)})
+		f.wantStored(t, id, before)
 	})
 
 	// Requirement « A merge reunites the subcategories of the same name ».
@@ -195,6 +222,56 @@ func TestMergeCategory(t *testing.T) {
 		tools := f.under(t, photo, "Outils")
 		f.merged(t, photo, dev)
 		assertMembers(t, f.listed(t, tools), map[string]any{"name": "Outils", "parent_id": float64(dev)})
+	})
+
+	t.Run("Subcategories are reunited level after level", func(t *testing.T) {
+		f := newFixture(t)
+		dev := f.categoryID(t, "Dev")
+		tools := f.under(t, dev, "Outils")
+		tests := f.under(t, tools, "Tests")
+		photo := f.under(t, 0, "Photo")
+		theirTools := f.under(t, photo, "outils")
+		theirTests, retouch := f.under(t, theirTools, "TESTS"), f.under(t, theirTools, "Retouche")
+		items := map[int64]string{}
+		for _, id := range []int64{dev, tools, tests, photo, theirTools, theirTests, retouch} {
+			items[id] = f.filedIn(t, id, 1)[0]
+		}
+		f.merged(t, photo, dev)
+		f.wantIn(t, dev, items[dev], items[photo])
+		f.wantIn(t, tools, items[tools], items[theirTools])
+		f.wantIn(t, tests, items[tests], items[theirTests])
+		f.wantIn(t, retouch, items[retouch])
+		assertMembers(t, f.listed(t, tools), map[string]any{"name": "Outils", "parent_id": float64(dev), "item_count": float64(5)})
+		assertMembers(t, f.listed(t, tests), map[string]any{"name": "Tests", "parent_id": float64(tools), "item_count": float64(2)})
+		assertMembers(t, f.listed(t, retouch), map[string]any{"name": "Retouche", "parent_id": float64(tools), "item_count": float64(1)})
+		f.wantNotListed(t, photo, theirTools, theirTests)
+	})
+
+	t.Run("A category merged into its parent gives its place to the one of the same name it holds", func(t *testing.T) {
+		f := newFixture(t)
+		infra, cloud := f.categoryID(t, "Infra & DevOps"), f.categoryID(t, "Cloud")
+		lower := f.under(t, cloud, "cloud")
+		inCloud, inLower := f.filedIn(t, cloud, 1), f.filedIn(t, lower, 1)
+		f.merged(t, cloud, infra)
+		f.wantIn(t, infra, inCloud...)
+		f.wantIn(t, lower, inLower...)
+		assertMembers(t, f.listed(t, lower), map[string]any{"name": "cloud", "parent_id": float64(infra), "item_count": float64(1)})
+		f.wantNotListed(t, cloud)
+	})
+
+	t.Run("A category merged above its parent is reunited with the branch it leaves", func(t *testing.T) {
+		f := newFixture(t)
+		tech := f.under(t, 0, "Tech")
+		dev := f.under(t, tech, "Dev")
+		tools := f.under(t, dev, "Outils")
+		secondDev := f.under(t, tools, "Dev")
+		secondTools := f.under(t, secondDev, "Outils")
+		inDev, inTools := f.filedIn(t, secondDev, 1), f.filedIn(t, secondTools, 1)
+		f.merged(t, tools, tech)
+		f.wantIn(t, dev, inDev...)
+		f.wantIn(t, secondTools, inTools...)
+		assertMembers(t, f.listed(t, secondTools), map[string]any{"name": "Outils", "parent_id": float64(dev), "item_count": float64(1)})
+		f.wantNotListed(t, tools, secondDev)
 	})
 
 	// Requirement « An active category makes the proposal it is merged into active ».
@@ -229,6 +306,18 @@ func TestMergeCategory(t *testing.T) {
 		sub := f.proposedCategory(t, "Argentique", &root)
 		assertMembers(t, f.merged(t, f.categoryID(t, "Cuisine"), sub), map[string]any{"status": "active"})
 		assertMembers(t, f.listed(t, root), map[string]any{"status": "proposed"})
+	})
+
+	t.Run("A pair reunited two levels down is considered on its own", func(t *testing.T) {
+		f := newFixture(t)
+		source, target := f.proposedCategory(t, "Photo", nil), f.proposedCategory(t, "Image", nil)
+		theirTools, tools := f.proposedCategory(t, "Outils", &source), f.proposedCategory(t, "Outils", &target)
+		f.under(t, theirTools, "Tests")
+		tests := f.proposedCategory(t, "Tests", &tools)
+		f.merged(t, source, target)
+		for id, status := range map[int64]string{tests: "active", tools: "proposed", target: "proposed"} {
+			assertMembers(t, f.listed(t, id), map[string]any{"status": status})
+		}
 	})
 
 	// Requirement « A merge keeps pins, corrections and analyses ».
@@ -282,7 +371,7 @@ func TestMergeCategory(t *testing.T) {
 		}
 	})
 
-	// Requirement « A merge is refused when it makes no sense ».
+	// Requirement « A merge is refused when its target cannot be one ».
 	t.Run("A category is not merged into itself", func(t *testing.T) {
 		f := newFixture(t)
 		cuisine := f.categoryID(t, "Cuisine")
@@ -305,11 +394,11 @@ func TestMergeCategory(t *testing.T) {
 		}
 	})
 
-	t.Run("A merge that would make a third level is refused", func(t *testing.T) {
+	t.Run("A category is not merged into a category further below", func(t *testing.T) {
 		f := newFixture(t)
-		photo := f.under(t, 0, "Photo")
-		f.proposedCategory(t, "Argentique", &photo)
-		f.refusedMerge(t, photo, f.categoryID(t, "Cloud"), http.StatusBadRequest, problemCategoryTooDeep)
+		tech := f.under(t, 0, "Tech")
+		f.edited(t, f.categoryID(t, "Dev"), members{"parent_id": tech})
+		f.refusedMerge(t, tech, f.categoryID(t, "Java & Spring"), http.StatusBadRequest, problemInvalidMergeTarget)
 	})
 
 	// Requirement « A merge sent again answers its target ».
@@ -388,7 +477,6 @@ func TestMergeCategory(t *testing.T) {
 		f.refused(t, func() *http.Response { return f.postMerge(t, testToken, unknownCategoryID, `{"target_id": 0}`) }, http.StatusBadRequest, blankType)
 		f.refusedMerge(t, unknownCategoryID, unknownCategoryID, http.StatusNotFound, blankType)
 		f.refusedMerge(t, dev, dev, http.StatusBadRequest, problemInvalidMergeTarget)
-		// A subcategory of the category is a third level too: the first refusal wins.
 		f.refusedMerge(t, dev, f.categoryID(t, "Java & Spring"), http.StatusBadRequest, problemInvalidMergeTarget)
 		wantBadRequest(t, f.do(t, http.MethodPost, "/api/categories/abc/merge", testToken, "application/json", `{"target_id": 1}`))
 	})

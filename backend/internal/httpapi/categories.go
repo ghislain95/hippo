@@ -181,12 +181,12 @@ func categoryProblem(err error, instance string) (Problem, bool) {
 	case errors.Is(err, store.ErrUnknownCategory):
 		return newProblem(http.StatusBadRequest, problemTypeUnknownCategory, "Unknown category",
 			"La catégorie choisie n'existe pas.", instance), true
-	case errors.Is(err, store.ErrCategoryTooDeep):
-		return newProblem(http.StatusBadRequest, problemTypeCategoryTooDeep, "Category too deep",
-			"Les catégories ont deux niveaux au plus.", instance), true
+	case errors.Is(err, store.ErrCategoryLoop):
+		return newProblem(http.StatusBadRequest, problemTypeCategoryLoop, "Category loop",
+			"Une catégorie ne peut être placée ni sous elle-même ni sous une de ses sous-catégories.", instance), true
 	case errors.Is(err, store.ErrInvalidMergeTarget):
 		return newProblem(http.StatusBadRequest, problemTypeInvalidMergeTarget, "Invalid merge target",
-			"Une catégorie ne peut être fusionnée ni dans elle-même ni dans sa sous-catégorie.", instance), true
+			"Une catégorie ne peut être fusionnée ni dans elle-même ni dans une de ses sous-catégories.", instance), true
 	case errors.Is(err, store.ErrNameTaken):
 		return newProblem(http.StatusConflict, problemTypeNameTaken, "Name taken",
 			"Une autre catégorie porte déjà ce nom à cet endroit.", instance), true

@@ -8,7 +8,7 @@ import (
 )
 
 // TestSyncCategoryColors follows the requirement « A category whose displayed colour changes comes
-// with it » of openspec/changes/manage-categories/specs/offline-sync/spec.md.
+// with it » of openspec/changes/category-levels/specs/offline-sync/spec.md.
 func TestSyncCategoryColors(t *testing.T) {
 	t.Parallel()
 	// family is a root and its live subcategory without colour, the root coloured when color is
@@ -82,6 +82,74 @@ func TestSyncCategoryColors(t *testing.T) {
 		f.edited(t, sub, members{"parent_id": other})
 		p := next(t, f, token, sub)
 		assertMembers(t, row(t, p.Categories, idKey(sub)), map[string]any{"color": nil, "display_color": "#3A7D44"})
+	})
+
+	t.Run("A recoloured category comes with every level that inherits from it", func(t *testing.T) {
+		f := newFixture(t)
+		ids := f.branch(t, "Un", "Deux", "Trois")
+		red := f.category(t, f.userID, "Rouge", &ids[0])
+		storetest.SetCategoryColor(t, f.dbPath, f.userID, red, ptrTo("#AA0000"))
+		f.category(t, f.userID, "Sous rouge", &red)
+		_, token := f.fullSync(t)
+		f.edited(t, ids[0], members{"color": "#3A7D44"})
+		p := next(t, f, token, ids...)
+		for _, id := range ids {
+			assertMembers(t, row(t, p.Categories, idKey(id)), map[string]any{"display_color": "#3A7D44"})
+		}
+	})
+
+	t.Run("a recoloured subcategory comes with those below it, parent first whatever the ids", func(t *testing.T) {
+		f := newFixture(t)
+		ids := f.branch(t, "Un", "Deux", "Trois")
+		late := f.category(t, f.userID, "Entre", &ids[1])
+		storetest.SetCategoryParent(t, f.dbPath, f.userID, ids[2], &late) // the lower one has the lower id
+		_, token := f.fullSync(t)
+		f.edited(t, ids[1], members{"color": "#3A7D44"})
+		next(t, f, token, ids[1], late, ids[2])
+	})
+
+	t.Run("A moved category brings the levels below whose colour changes", func(t *testing.T) {
+		f := newFixture(t)
+		ids := f.branch(t, "Un", "Deux")
+		red := f.category(t, f.userID, "Rouge", &ids[0])
+		storetest.SetCategoryColor(t, f.dbPath, f.userID, red, ptrTo("#AA0000"))
+		target := f.category(t, f.userID, "Cible", nil)
+		storetest.SetCategoryColor(t, f.dbPath, f.userID, target, ptrTo("#3A7D44"))
+		for _, id := range []int64{ids[0], ids[1], red} {
+			f.inCategory(t, id, f.syncLink(t, testToken, false))
+		}
+		_, token := f.fullSync(t)
+		f.edited(t, ids[0], members{"parent_id": target})
+		p := next(t, f, token, ids...)
+		for _, id := range ids {
+			assertMembers(t, row(t, p.Categories, idKey(id)), map[string]any{"color": nil, "display_color": "#3A7D44"})
+		}
+	})
+
+	t.Run("A category moved with its own colour comes alone", func(t *testing.T) {
+		f := newFixture(t)
+		dev := f.categoryID(t, "Dev") // coloured by the palette
+		f.filedIn(t, dev, 1)
+		f.filedIn(t, f.categoryID(t, "Java & Spring"), 1)
+		tech := f.under(t, 0, "Tech")
+		f.edited(t, tech, members{"color": "#AA0000"})
+		_, token := f.fullSync(t)
+		f.edited(t, dev, members{"parent_id": tech})
+		p := next(t, f, token, dev)
+		assertMembers(t, row(t, p.Categories, idKey(dev)), map[string]any{"parent_id": float64(tech), "display_color": startingPalette["Dev"]})
+	})
+
+	t.Run("A merge brings the levels below whose colour changes", func(t *testing.T) {
+		f := newFixture(t)
+		ids := f.branch(t, "Photo", "Argentique", "Labo")
+		storetest.SetCategoryColor(t, f.dbPath, f.userID, ids[0], ptrTo("#AA0000"))
+		_, token := f.fullSync(t)
+		f.merged(t, ids[0], f.categoryID(t, "Dev"))
+		p := f.syncOK(t, testToken, params("sync_token", token))
+		wantIDs(t, "entries", p.entries(), "categories:"+idKey(ids[1]), "categories:"+idKey(ids[2]), "deleted.categories:"+idKey(ids[0]))
+		for _, id := range ids[1:] {
+			assertMembers(t, row(t, p.Categories, idKey(id)), map[string]any{"color": nil, "display_color": startingPalette["Dev"]})
+		}
 	})
 
 	t.Run("a recoloured root brings no subcategory of another user", func(t *testing.T) {
@@ -163,5 +231,28 @@ func TestSyncCategoryChanges(t *testing.T) {
 			want = append(want, "items:"+id)
 		}
 		wantIDs(t, "entries", got, append(want, "deleted.categories:"+idKey(joined), "deleted.categories:"+idKey(source))...)
+	})
+	t.Run("The tombstones of a merge reunited on two levels come deepest first", func(t *testing.T) {
+		f := newFixture(t)
+		photo := f.under(t, 0, "Photo")
+		tools := f.under(t, photo, "Outils")
+		tests := f.under(t, tools, "Tests")
+		dev := f.categoryID(t, "Dev")
+		devTools := f.under(t, dev, "Outils")
+		for _, id := range []int64{photo, tools, tests, dev, devTools, f.under(t, devTools, "Tests")} {
+			f.filedIn(t, id, 1)
+		}
+		_, token := f.fullSync(t)
+		f.merged(t, photo, dev)
+		pages := f.syncPages(t, testToken, params("sync_token", token, "limit", "1"))
+		if len(pages) != 6 {
+			t.Fatalf("%d pages, want the three items moved and the three tombstones", len(pages))
+		}
+		var last []string
+		for _, p := range pages[3:] {
+			last = append(last, p.entries()...)
+		}
+		wantIDs(t, "last three pages", last,
+			"deleted.categories:"+idKey(tests), "deleted.categories:"+idKey(tools), "deleted.categories:"+idKey(photo))
 	})
 }

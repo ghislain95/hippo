@@ -31,7 +31,7 @@ const (
 	problemTypeUnknownTag         = "urn:hippo:problem:unknown-tag"
 
 	problemTypeNameTaken          = "urn:hippo:problem:name-taken"
-	problemTypeCategoryTooDeep    = "urn:hippo:problem:category-too-deep"
+	problemTypeCategoryLoop       = "urn:hippo:problem:category-loop"
 	problemTypeCategoryNotEmpty   = "urn:hippo:problem:category-not-empty"
 	problemTypeInvalidMergeTarget = "urn:hippo:problem:invalid-merge-target"
 	problemTypeTypeNotProposed    = "urn:hippo:problem:type-not-proposed"
