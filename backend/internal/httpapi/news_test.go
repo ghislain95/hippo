@@ -32,7 +32,7 @@ func TestArticleIsNotAnItem(t *testing.T) {
 }
 
 // TestEditionIsNotAnItem follows « An edition stays apart from the items and from the AI » of
-// openspec/changes/news-edition/specs/news-edition/spec.md (RG-113, RG-116).
+// openspec/specs/news-edition/spec.md (RG-113, RG-116).
 func TestEditionIsNotAnItem(t *testing.T) {
 	t.Parallel()
 	t.Run("The API answers nothing of an edition", func(t *testing.T) {

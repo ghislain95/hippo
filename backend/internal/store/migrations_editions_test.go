@@ -10,12 +10,12 @@ import (
 	"github.com/ghislain95/hippo/backend/internal/store/storetest"
 )
 
-// version15 is the version-14 seed migrated to 00015, with the sources of newsRows and one
+// version16 is the version-14 seed migrated to 00016, with the sources of newsRows and one
 // article of the source 1.
-func version15(t *testing.T) (store.Version6ForTest, string) {
+func version16(t *testing.T) (store.Version6ForTest, string) {
 	t.Helper()
 	seed, path := version14(t)
-	storetest.CreateAtVersion(t, path, 15)
+	storetest.CreateAtVersion(t, path, 16)
 	db := rawDB(t, path)
 	newsRows(t, db, seed)
 	if err := insertArticle(t, db, seed.UserID, 1, 0, "https://example.com/a", "Un titre", "Un résumé."); err != nil {
@@ -24,12 +24,12 @@ func version15(t *testing.T) (store.Version6ForTest, string) {
 	return seed, path
 }
 
-// TestMigrationEditions checks 00016_editions.sql (news-edition design D6).
+// TestMigrationEditions checks 00017_editions.sql (news-edition design D6).
 func TestMigrationEditions(t *testing.T) {
 	const uniqueRefused, checkRefused, keyRefused = "UNIQUE constraint failed", "CHECK constraint failed", "FOREIGN KEY constraint failed"
 
 	t.Run("gives each source its name as media, creates three empty tables and changes no other row", func(t *testing.T) {
-		_, path := version15(t)
+		_, path := version16(t)
 		db := rawDB(t, path)
 		if _, err := db.ExecContext(t.Context(), `UPDATE feeds SET name = 'Autre source' WHERE id = 2`); err != nil {
 			t.Fatal(err)
@@ -54,7 +54,7 @@ func TestMigrationEditions(t *testing.T) {
 		const facts = `SELECT group_concat(id || user_id || key || name || section || url || link_only || active, '|') FROM (SELECT * FROM feeds ORDER BY id)`
 		before, sources, sequence := others(), read(facts), sequenceOf(t, db)
 
-		storetest.CreateAtVersion(t, path, 16)
+		storetest.CreateAtVersion(t, path, 17)
 
 		db = rawDB(t, path)
 		if after := others(); !slices.Equal(before, after) {
@@ -77,8 +77,8 @@ func TestMigrationEditions(t *testing.T) {
 		if got := sequenceOf(t, db); got != sequence {
 			t.Errorf("sequence = %d, want %d unchanged", got, sequence)
 		}
-		if got := storetest.MigrationVersion(t, path); got != 16 {
-			t.Errorf("version = %d, want 16", got)
+		if got := storetest.MigrationVersion(t, path); got != 17 {
+			t.Errorf("version = %d, want 17", got)
 		}
 		if got := storetest.IntegrityCheck(t, path); got != "ok" {
 			t.Errorf("integrity_check = %q", got)
@@ -86,7 +86,7 @@ func TestMigrationEditions(t *testing.T) {
 	})
 
 	t.Run("refuses a second edition of a day and what belongs to another user's edition", func(t *testing.T) {
-		seed, path := version15(t)
+		seed, path := version16(t)
 		db := store.MigrateOnlyForTest(t, path)
 		const (
 			edition = `INSERT INTO editions (id, user_id, date, made_at, unread) VALUES (?, ?, ?, '2026-12-16T04:00:00.000Z', ?)`
@@ -120,12 +120,12 @@ func TestMigrationEditions(t *testing.T) {
 		}
 	})
 
-	t.Run("an older binary opens a version 16 base without applying anything", func(t *testing.T) {
+	t.Run("an older binary opens a version 17 base without applying anything", func(t *testing.T) {
 		path := filepath.Join(t.TempDir(), "hippo.db")
-		storetest.CreateAtVersion(t, path, 16)
-		applied, err := store.MigrateFirstForTest(t, path, 15)
+		storetest.CreateAtVersion(t, path, 17)
+		applied, err := store.MigrateFirstForTest(t, path, 16)
 		if err != nil || len(applied) != 0 {
-			t.Errorf("Up with the first 15 migrations on a version-16 base = %v, %v; want nothing applied", applied, err)
+			t.Errorf("Up with the first 16 migrations on a version-17 base = %v, %v; want nothing applied", applied, err)
 		}
 	})
 }

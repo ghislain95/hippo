@@ -42,7 +42,7 @@ The articles of 37 sources are collected since `news-collect`, about 1,000 a day
 
 - **AI cost**: none.
 - **Private items**: none are read nor sent. No item is involved.
-- **Persisted data**: one migration (`00016`): a column on the sources, three new tables; no row of an item is touched. An edition is at most 20 events, a few kilobytes a day, in each nightly backup (RG-98).
+- **Persisted data**: one migration (`00017`): a column on the sources, three new tables; no row of an item is touched. An edition is at most 20 events, a few kilobytes a day, in each nightly backup (RG-98).
 - **Data leaving the NAS**: seven more public feeds (RG-92, third exception, unchanged).
 - **API contract, prompt, fiche schemas**: none.
 - **Dependencies**: none. **Configuration**: no new variable, so the nightly update of the NAS needs nothing in its `.env` (RG-99). `NEWS_ENABLED` turns the edition on with the reading.

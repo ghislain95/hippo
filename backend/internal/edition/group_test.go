@@ -15,7 +15,7 @@ import (
 	"github.com/ghislain95/hippo/backend/internal/store"
 )
 
-// The scenarios of openspec/changes/news-edition/specs/news-edition/spec.md on the groups, their
+// The scenarios of openspec/specs/news-edition/spec.md on the groups, their
 // order and their number. A title that must stay alone is told in the tech watch, where a group
 // of one article is seen.
 

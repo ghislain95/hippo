@@ -26,7 +26,7 @@ Adversarial pass done on 2026-12-16 on the whole morning edition; its objections
 
 - **Go**: new `internal/edition`; `internal/news` (media in the starting list, a hook after each round); `internal/store` (`feeds.go`, new `editions.go`, a migration); `cmd/hippo` (`news.go`, `maintenance.go`). No app folder.
 - **`api/openapi.yaml`**: nothing changes; nothing to generate.
-- **Migration**: yes, a new file, `00016_editions.sql` (next free number on 2026-12-16, see Migration Plan).
+- **Migration**: yes, a new file, `00017_editions.sql` (next free number on 2026-12-16, see Migration Plan).
 - **Prompt, fiche schemas**: unchanged; no eval run.
 - **Dependencies, configuration**: none.
 
@@ -224,7 +224,7 @@ To write in `docs/glossary.md`, section Veille:
 
 ## Migration Plan
 
-1. Merge `main` into the branch just before merging. If `00016` is taken, renumber `00016_editions.sql` (applied nowhere yet) and run the CI again. No `gh pr merge --auto` while another open pull request carries a migration: goose refuses a duplicate version and one that arrives late (`provider_collect.go:73`, `provider_options.go:177`, v3.29.0), and the service of the NAS would not start.
+1. Merge `main` into the branch just before merging. Done on 2026-12-16: `00016` was taken by `category-icons`, the migration became `00017`. If that number is taken too, renumber `00017_editions.sql` (applied nowhere yet) and run the CI again. No `gh pr merge --auto` while another open pull request carries a migration: goose refuses a duplicate version and one that arrives late (`provider_collect.go:73`, `provider_options.go:177`, v3.29.0), and the service of the NAS would not start.
 2. The nightly update installs the image around 4:00. The first start adds the seven sources and reads them at once; the first edition follows at 5:00, on 48 hours of articles.
 3. The next morning: one `news edition made` line. Read that edition in the database and count the wrong groups: the first check of D4 on another day.
 

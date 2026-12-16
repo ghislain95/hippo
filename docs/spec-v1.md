@@ -304,7 +304,7 @@ Tous les champs sont `NOT NULL`. Index `analysis_calls_user_created` sur `(user_
 | id, user_id | INTEGER, TEXT | Clé et propriétaire |
 | key | TEXT | La source dans la liste de départ ; unique par utilisateur, jamais renommée ni réutilisée |
 | name | TEXT | Nom affiché |
-| media | TEXT | Le **média** de la source, compté par RG-115 ; ajouté par E8-02 (migration `00016_editions.sql`), égal au nom pour les sources existantes |
+| media | TEXT | Le **média** de la source, compté par RG-115 ; ajouté par E8-02 (migration `00017_editions.sql`), égal au nom pour les sources existantes |
 | section | TEXT | `general` (Actualités) ou `tech` (Veille tech) |
 | url | TEXT | Adresse du flux |
 | link_only | INTEGER (0/1) | 1 = source en lien seul (RG-112) |
@@ -330,7 +330,7 @@ Tous les champs sont `NOT NULL`. Index `analysis_calls_user_created` sur `(user_
 - Clé étrangère `(feed_id, user_id, link_only)` vers `feeds (id, user_id, link_only)`, en `ON UPDATE CASCADE` : un article appartient à l'utilisateur de sa source (RG-90) et porte le même `link_only` qu'elle. Avec un `CHECK`, la base refuse elle-même le résumé d'une source en lien seul.
 - Tables `STRICT`. Pas d'index pour la suppression : un parcours par jour d'environ 30 000 lignes.
 
-**editions** — les **éditions** du matin d'un utilisateur (RG-114), créée par E8-02 (change `news-edition`, migration `00016_editions.sql`).
+**editions** — les **éditions** du matin d'un utilisateur (RG-114), créée par E8-02 (change `news-edition`, migration `00017_editions.sql`).
 
 | Champ | Type | Rôle |
 | --- | --- | --- |

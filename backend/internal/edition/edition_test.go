@@ -11,7 +11,7 @@ import (
 	"github.com/ghislain95/hippo/backend/internal/store/storetest"
 )
 
-// The scenarios of openspec/changes/news-edition/specs/news-edition/spec.md on what an edition is
+// The scenarios of openspec/specs/news-edition/spec.md on what an edition is
 // made from and what it keeps; those that the loop of the collector answers are in internal/news.
 
 // TestWindow follows « An edition covers the last 48 hours, without what was already given ».

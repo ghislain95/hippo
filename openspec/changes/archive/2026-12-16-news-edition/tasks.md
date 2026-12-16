@@ -11,7 +11,7 @@ Before starting: `graphify check-update .` (then `graphify update .` if stale); 
 
 ## 2. Migration and store
 
-- [x] 2.1 `00016_editions.sql` (D6), and the tests that pin the last migration. Tests: it applies to a database that holds sources and articles and changes no other row, each source takes its name as media; the database refuses a second edition of the same day, a story or an article of another user's edition; deleting an edition deletes all it holds. Verify `go test ./internal/store/...`.
+- [x] 2.1 `00017_editions.sql` (D6), and the tests that pin the last migration. Tests: it applies to a database that holds sources and articles and changes no other row, each source takes its name as media; the database refuses a second edition of the same day, a story or an article of another user's edition; deleting an edition deletes all it holds. Verify `go test ./internal/store/...`.
 - [x] 2.2 `store.FeedSource.Media` in `SyncFeeds`: a new media alone rewrites the source and keeps its validators. Test at the store.
 - [x] 2.3 `store/editions.go`: the facts of D2 (edition of a date, last edition, last attempt and last success of the sources), the articles of a window (D3), `SaveEdition` (D7), `PurgeEditions` (D8). Tests at the store, with a second user for each, and the `storetest` helpers the next groups need (read an edition, add one, refuse its writes).
 - [x] 2.4 Docs: « Modèle de données » of `docs/spec-v1.md`; « Stockage SQLite » of `docs/dev/conventions-backend.md`: the copy without key, the cascade, the purge across users. Verify `make check-docs`.
@@ -40,7 +40,7 @@ Before starting: `graphify check-update .` (then `graphify update .` if stale); 
 ## 6. Integration checks
 
 - [x] 6.1 One real edition on the Mac, on a temporary data folder outside the repository, with `NEWS_ENABLED=true`, started between 5:00 and noon: 44 sources read, one edition, a restart makes none. Read every group; note in the pull request the numbers of groups and of wrong ones, without any title.
-- [ ] 6.2 `make check` is green.
-- [ ] 6.3 `code-reviewer` on the uncommitted diff, findings settled, then `/opsx:verify`.
-- [ ] 6.4 Just before merging: `main` merged into the branch, the migration renumbered if its number is taken, the CI green again, no deferred merge while another open pull request carries a migration (Migration Plan).
-- [ ] 6.5 `/dod-check` passes (make check green, definition of done in docs/dev/workflow.md)
+- [x] 6.2 `make check` is green.
+- [x] 6.3 `code-reviewer` on the uncommitted diff, findings settled, then `/opsx:verify`.
+- [x] 6.4 Just before merging: `main` merged into the branch, the migration renumbered if its number is taken, the CI green again, no deferred merge while another open pull request carries a migration (Migration Plan).
+- [x] 6.5 `/dod-check` passes (make check green, definition of done in docs/dev/workflow.md)

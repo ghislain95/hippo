@@ -18,7 +18,7 @@ import (
 )
 
 // The scenarios of openspec/specs/news-collection/spec.md and
-// openspec/changes/news-edition/specs/news-edition/spec.md that the service answers: the switch,
+// openspec/specs/news-edition/spec.md that the service answers: the switch,
 // and the deletion at start-up (the one before the nightly backup is in TestNightlyPurge). The
 // tests that turn the switch on start the service without network: no test reaches the real sites.
 

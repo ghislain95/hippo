@@ -8,7 +8,7 @@ import (
 	"github.com/ghislain95/hippo/backend/internal/store/storetest"
 )
 
-// The scenarios of openspec/changes/news-edition/specs/news-edition/spec.md on when the edition is
+// The scenarios of openspec/specs/news-edition/spec.md on when the edition is
 // made, answered by the loop of the collector with the real maker. What an edition holds is in
 // internal/edition.
 

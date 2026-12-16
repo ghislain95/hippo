@@ -40,7 +40,7 @@ func TestPassWatchArticles(t *testing.T) {
 }
 
 // TestPassEditions follows « An edition stays apart from the items and from the AI » of
-// openspec/changes/news-edition/specs/news-edition/spec.md (RG-112, RG-116).
+// openspec/specs/news-edition/spec.md (RG-112, RG-116).
 func TestPassEditions(t *testing.T) {
 	t.Parallel()
 	t.Run("The nightly analysis sends nothing of an edition", func(t *testing.T) {
