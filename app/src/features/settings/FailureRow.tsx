@@ -7,7 +7,7 @@ import { failureReasonOf, headerTexts, menuTexts } from '@/features/fiche/texts'
 import { CLASSIFICATION_MUTATION_KEY } from '@/features/classification/useClassificationWrites';
 import { FICHE_MUTATION_KEY, useFicheActions } from '@/features/fiche/useFicheActions';
 import type { FailedEntry } from '@/features/offline/queries';
-import { CategoryDot } from '@/ui/CategoryDot';
+import { CategoryIcon } from '@/ui/CategoryIcon';
 import { useAccessibilityTextSize } from '@/ui/textScale';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
@@ -71,7 +71,9 @@ export function FailureRow({ entry, offline }: Props) {
         ]}
       >
         <View style={[styles.path, { gap: theme.spacing.xs }]}>
-          {entry.category === null ? null : <CategoryDot colour={entry.category.color} />}
+          {entry.category === null ? null : (
+            <CategoryIcon icon={entry.category.icon} colour={entry.category.color} />
+          )}
           <ThemedText size="caption" color="textMuted" style={styles.shrink}>
             {path}
           </ThemedText>

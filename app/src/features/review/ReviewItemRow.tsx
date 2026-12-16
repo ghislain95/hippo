@@ -7,7 +7,7 @@ import { HighlightedTitle } from '@/features/library/HighlightedTitle';
 import { categoryPath, metaParts, standingOf } from '@/features/library/itemText';
 import type { ReviewEntry } from '@/features/offline/queries';
 import { Badge } from '@/ui/Badge';
-import { CategoryDot } from '@/ui/CategoryDot';
+import { CategoryIcon } from '@/ui/CategoryIcon';
 import { ContextMenu, type MenuAction } from '@/ui/ContextMenu';
 import { Icon } from '@/ui/Icon';
 import { menuAccessibility } from '@/ui/menuAccessibility';
@@ -82,7 +82,7 @@ export const ReviewItemRow = memo(function ReviewItemRow({ entry }: Props) {
         ])}
       >
         <View style={[styles.row, { columnGap: theme.spacing.sm, rowGap: theme.spacing.xs }]}>
-          {category === null ? null : <CategoryDot colour={category.color} />}
+          {category === null ? null : <CategoryIcon icon={category.icon} colour={category.color} />}
           {path === null ? null : (
             <ThemedText size="caption" weight="semibold" style={styles.shrink}>
               {path}

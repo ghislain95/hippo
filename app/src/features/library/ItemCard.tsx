@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import type { LibraryEntry } from '@/features/offline/queries';
 import { Badge } from '@/ui/Badge';
-import { CategoryDot } from '@/ui/CategoryDot';
+import { CategoryIcon } from '@/ui/CategoryIcon';
 import { categoryColour } from '@/ui/colour';
 import { Icon, type IconName } from '@/ui/Icon';
 import { ThemedText } from '@/ui/ThemedText';
@@ -64,7 +64,7 @@ export const ItemCard = memo(function ItemCard({ entry, q = '' }: Props) {
     >
       <View style={{ gap: theme.spacing.xs, padding: theme.spacing.md }}>
         <View style={[styles.row, { columnGap: theme.spacing.sm, rowGap: theme.spacing.xs }]}>
-          {category === null ? null : <CategoryDot colour={category.color} />}
+          {category === null ? null : <CategoryIcon icon={category.icon} colour={category.color} />}
           {path === null ? null : (
             <ThemedText
               size="caption"

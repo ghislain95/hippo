@@ -40,11 +40,12 @@ export type ItemFilters = {
 
 /** The names the copy holds for an item. */
 type Names = {
-  /** Its category with the colour to show, null when the copy holds none. */
+  /** Its category with the colour and icon to show, null when the copy holds none. */
   category: {
     id: number;
     name: string;
     color: string;
+    icon: CategoryNode['display_icon'];
     /** The categories above it in the copy, its root first. */
     parents: { id: number; name: string }[];
   } | null;
@@ -315,7 +316,7 @@ export type FailedEntry = {
   id: string;
   title: string;
   isPrivate: boolean;
-  /** Its category with the colour to show, null when the copy holds none (« À trier »). */
+  /** Its category with the colour and icon to show, null without one (« À trier »). */
   category: LibraryEntry['category'];
   /** The reason of its last error, as the server sent it; null without one. */
   lastError: string | null;
@@ -467,6 +468,7 @@ async function entriesOf(db: CacheExecutor, summaries: ItemSummary[]): Promise<L
               id: place.category.id,
               name: place.category.name,
               color: place.category.display_color,
+              icon: place.category.display_icon,
               parents: place.parents.map(({ id, name }) => ({ id, name })),
             },
       contentTypeName:

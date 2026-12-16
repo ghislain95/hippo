@@ -87,6 +87,7 @@ describe('the label of an item of the review', () => {
       id: 7,
       name: 'Kubernetes',
       color: '#3A5BC7',
+      icon: 'folder',
       parents: [{ id: 3, name: 'Infra & DevOps' }],
     },
     contentTypeName: 'Tuto',

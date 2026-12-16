@@ -187,6 +187,7 @@ stateDiagram-v2
 - **RG-57** — Même logique pour les **types de contenu** : l'IA choisit parmi les types existants ou en propose un nouveau (`proposed`). Un type proposé s'affiche avec le template générique tant qu'il n'a pas de template dédié. Un type proposé dont la clé existe déjà est rangé sous ce type, avec sa fiche générique, comme après une fusion (RG-72). Une réponse de l'IA qui désigne la clé d'un type fusionné, qu'elle le choisisse ou le propose à nouveau, est rangée sous la cible finale de la fusion, avec sa fiche générique, sans compter de tentative ni remettre l'élément en file, tant que la marque de suppression du type fusionné existe (30 jours) ; ensuite, la clé redevient libre pour une nouvelle proposition. *(Précisée le 7 novembre 2026 avec Ghislain. Précisée le 4 décembre 2026 avec Ghislain : la clé d'un type fusionné.)*
 - **RG-58** — **Tags** : 2 à 5 par élément, réutilisés en priorité. Avant de vérifier la réponse, le backend normalise tout tag reçu (minuscules, sans accent, espaces et `_` remplacés par des tirets, 40 caractères maximum) et ignore les doublons. Une suite d'espaces, de `_` ou de tirets devient un seul tiret, et aucun tiret ne reste au début ni à la fin du tag. S'il reste moins de 2 tags distincts, la réponse est rejetée (RG-35). Un tag qui garde un autre caractère que des lettres minuscules sans accent, des chiffres et des tirets (`c++`, `cœur`) rend aussi la réponse invalide. La limite de 2 à 5 tags vaut pour la réponse de l'IA. À la main, un élément porte de 0 à 5 tags, normalisés comme ceux de l'IA, doublons fusionnés ; un tag qui reste invalide après normalisation est refusé, comme plus de 5 tags distincts. *(Précisée le 7 novembre 2026 avec Ghislain. Précisée le 2 décembre 2026 avec Ghislain : les tags donnés à la main.)*
 - **RG-59** — Une catégorie sans couleur à elle prend celle de la catégorie la plus proche au-dessus d'elle qui en a une. Une couleur s'écrit `#RRGGBB`. *(Précisée le 3 décembre 2026 avec Ghislain : la forme. Précisée avec Ghislain, 16 décembre 2026 : la catégorie la plus proche, et plus seulement la racine.)*
+- **RG-130** — **Icône d'une catégorie.** Toute catégorie s'affiche avec une icône, à côté de son nom. Hippo pose celles des [catégories de départ](#6-catégories-de-départ), à la création d'un utilisateur et, pour un utilisateur existant, à la mise à jour : une catégorie de départ qui porte encore son nom de départ reçoit la sienne où qu'elle soit rangée ; une catégorie créée ou renommée par l'utilisateur n'en reçoit pas. Rien n'est renommé ni déplacé. L'utilisateur change l'icône de n'importe quelle catégorie en la choisissant dans une liste. Une catégorie sans icône à elle prend celle de la catégorie la plus proche au-dessus d'elle qui en a une ; à défaut, un dossier. **L'IA ne choisit jamais d'icône** et n'en reçoit aucune : une catégorie qu'elle propose n'en a pas à elle. Choisir une icône n'accepte pas une proposition (RG-72) ; une fusion garde l'icône de la cible (RG-74). *(Ajoutée avec Ghislain, 16 décembre 2026.)*
 
 ### Corrections et réanalyse
 
@@ -244,19 +245,37 @@ stateDiagram-v2
 
 ## 6. Catégories de départ
 
-Proposition pour amorcer l'arborescence. Elle est modifiable à tout moment et l'IA la complétera par des propositions.
+Proposition pour amorcer l'arborescence d'un nouvel utilisateur. Elle est modifiable à tout moment et l'IA la complétera par des propositions. L'icône suit RG-130.
 
-| Catégorie | Sous-catégories de départ | Description donnée à l'IA |
+| Catégorie | Icône | Description donnée à l'IA |
 | --- | --- | --- |
-| Dev | Java & Spring, Bases de données, Front & mobile, Architecture & pratiques | Développement logiciel : langages, frameworks, bases de données, conception, tests. |
-| IA | Outils & agents, Modèles, Usages au quotidien | Intelligence artificielle, en particulier appliquée au développement. |
-| Infra & DevOps | Conteneurs & orchestration, CI/CD, Cloud, Auto-hébergement | Infrastructure, déploiement, exploitation, réseau, NAS. |
-| Actu tech | — | Actualités et annonces du monde de la tech qui ne relèvent pas d'un domaine précis. |
-| Maison & quotidien | Ménage, Bricolage, Astuces pratiques | Entretien de la maison, astuces de la vie de tous les jours. |
-| Cuisine | — | Recettes, techniques et astuces de cuisine. |
-| Plantes | — | Entretien des plantes d'intérieur et d'extérieur. |
-| Jeux vidéo | — | Jeux, matériel, émulation. |
-| Voyages & sorties | Lille | Lieux à visiter, restaurants, sorties, voyages. |
+| Tech | Ordinateur (`computer`) | Informatique et numérique : ce qui ne relève d'aucune de ses sous-catégories. |
+| Tech › Dev | Code (`code`) | Développement logiciel : langages, frameworks, bases de données, conception, tests. |
+| Tech › Dev › Java & Spring | Tasse (`cup`) | — |
+| Tech › Dev › Bases de données | Base de données (`database`) | — |
+| Tech › Dev › Front & mobile | Téléphone (`smartphone`) | — |
+| Tech › Dev › Architecture & pratiques | Couches (`layers`) | — |
+| Tech › IA | Étincelles (`sparkles`) | Intelligence artificielle, en particulier appliquée au développement. |
+| Tech › IA › Outils & agents | Baguette magique (`magic_wand`) | — |
+| Tech › IA › Modèles | Cerveau (`brain`) | — |
+| Tech › IA › Usages au quotidien | Personne (`person`) | — |
+| Tech › Infra & DevOps | Serveur (`server`) | Infrastructure, déploiement, exploitation, réseau, NAS. |
+| Tech › Infra & DevOps › Conteneurs & orchestration | Colis (`package`) | — |
+| Tech › Infra & DevOps › CI/CD | Flèches en boucle (`cycle`) | — |
+| Tech › Infra & DevOps › Cloud | Nuage (`cloud`) | — |
+| Tech › Infra & DevOps › Auto-hébergement | Disque dur (`hard_drive`) | — |
+| Tech › Actus | Journal (`newspaper`) | Actualités et annonces du monde de la tech qui ne relèvent pas d'un domaine précis. |
+| Cuisine | Couverts (`cutlery`) | Recettes, techniques et astuces de cuisine. |
+| Jeux vidéo | Manette de jeu (`game_controller`) | Jeux, matériel, émulation. |
+| Maison & quotidien | Maison (`house`) | Entretien de la maison, astuces de la vie de tous les jours. |
+| Maison & quotidien › Ménage | Bulles (`bubbles`) | — |
+| Maison & quotidien › Bricolage | Marteau (`hammer`) | — |
+| Maison & quotidien › Astuces pratiques | Ampoule (`light_bulb`) | — |
+| Plantes | Feuille (`leaf`) | Entretien des plantes d'intérieur et d'extérieur. |
+| Voyages & sorties | Avion (`airplane`) | Lieux à visiter, restaurants, sorties, voyages. |
+| Voyages & sorties › Lille | Repère de carte (`map_pin`) | — |
+
+*(Revue avec Ghislain, 16 décembre 2026 : « Tech » réunit Dev, IA, Infra & DevOps et Actus ; une icône par catégorie. La description de Tech est une proposition, à confirmer par Ghislain.)* Un utilisateur qui avait déjà ses catégories les garde telles quelles : avant cette date, Dev, IA, Infra & DevOps et « Actu tech », devenue « Actus », étaient des catégories racines. Son « Actu tech » reçoit l'icône du journal.
 
 ## 7. Types de contenu
 

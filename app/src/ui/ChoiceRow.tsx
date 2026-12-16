@@ -17,7 +17,7 @@ type Props = {
   depth?: number;
   /** Where a subcategory is, read by VoiceOver after its name (`placeLabel`). */
   place?: string | null;
-  /** Before the name: the dot of a category. */
+  /** Before the name: the icon of a category. */
   leading?: ReactNode;
   /** After the name: « Proposée », « Proposé ». */
   badge?: string;

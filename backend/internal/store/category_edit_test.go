@@ -87,7 +87,7 @@ func TestListCategories(t *testing.T) {
 		ids := e.newCategories(t, "Une fictive", "Deux fictive")
 		e.mustMerge(t, ids[0], ids[1])
 		listed, err := e.st.ListCategories(ctx, e.owner)
-		if err != nil || len(listed) != len(startingTree)+1 {
+		if err != nil || len(listed) != len(formerTree)+1 {
 			t.Fatalf("ListCategories = %d, %v; want the starting tree and one more", len(listed), err)
 		}
 		if !slices.IsSortedFunc(listed, func(a, b store.SyncCategory) int { return int(a.ID - b.ID) }) {
@@ -179,13 +179,13 @@ func TestUpdateCategory(t *testing.T) {
 		cloud, dev := e.categoryID(t, "Cloud"), e.categoryID(t, "Dev")
 		before, sequence := e.categoryRow(t, cloud), store.SequenceForTest(t, e.st)
 		updated := e.mustUpdate(t, cloud, store.CategoryEdit{
-			Name: ptr("Nuagé"), ParentID: set(dev), Description: set("d"), Color: set("#AA0000"), Accept: true,
+			Name: ptr("Nuagé"), ParentID: set(dev), Description: set("d"), Color: set("#AA0000"), Icon: set("cloud"), Accept: true,
 		})
 		if updated.ChangeSeq != sequence+1 || store.SequenceForTest(t, e.st) != sequence+1 || !updated.UpdatedAt.Equal(e.clock.Now()) {
 			t.Errorf("updated %+v; want one change_seq after %d, dated now", updated, sequence)
 		}
 		want := before
-		want.Name, want.ParentID, want.Description, want.Color = "Nuagé", &dev, ptr("d"), ptr("#AA0000")
+		want.Name, want.ParentID, want.Description, want.Color, want.Icon = "Nuagé", &dev, ptr("d"), ptr("#AA0000"), ptr("cloud")
 		want.ChangeSeq, want.UpdatedAt = sequence+1, e.clock.Now().UTC().Format(store.TimeLayout)
 		if after := e.categoryRow(t, cloud); !reflect.DeepEqual(after, want) {
 			t.Errorf("row = %+v, want %+v", after, want)
@@ -397,6 +397,28 @@ func TestDeleteCategory(t *testing.T) {
 		}
 		if got := store.SequenceForTest(t, e.st); got != sequence+1 {
 			t.Errorf("sequence = %d, want %d", got, sequence+1)
+		}
+	})
+
+	// Requirement « A category has an icon of its own or the nearest one above » of category-icons.
+	t.Run("A deleted or merged category keeps no icon", func(t *testing.T) {
+		e := newEditEnv(t)
+		ids := e.newCategories(t, "Une fictive", "Deux fictive", "Trois fictive")
+		for _, id := range ids {
+			e.mustUpdate(t, id, store.CategoryEdit{Icon: set("book")})
+			if icon := e.categoryRow(t, id).Icon; icon == nil || *icon != "book" {
+				t.Fatalf("icon of %d = %v, want book", id, icon)
+			}
+		}
+		e.mustDelete(t, ids[0])
+		e.mustMerge(t, ids[1], ids[2])
+		for _, id := range ids[:2] {
+			if row := e.categoryRow(t, id); !row.Deleted || row.Icon != nil {
+				t.Errorf("tombstone = %+v, want no icon", row)
+			}
+		}
+		if icon := e.categoryRow(t, ids[2]).Icon; icon == nil || *icon != "book" {
+			t.Errorf("icon of the target = %v, want book", icon)
 		}
 	})
 

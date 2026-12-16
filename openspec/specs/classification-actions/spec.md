@@ -72,7 +72,7 @@ A gesture SHALL write to the server through the management routes, online only, 
 - **THEN** one sync was requested after the answer
 
 ### Requirement: A category is created in a sheet that tells the AI reads it
-« Nouvelle catégorie » and « Nouvelle sous-catégorie » SHALL open a sheet with Nom, Description (facultative), Emplacement and Couleur, saying « Le nom et la description sont lus par l'IA pour ranger tes éléments. »; « Créer » SHALL stay disabled while the name is blank, and SHALL send only the members filled in (RG-51, RG-52, RG-59, RG-74).
+« Nouvelle catégorie » and « Nouvelle sous-catégorie » SHALL open a sheet with Nom, Description (facultative), Emplacement, Couleur and Icône, saying « Le nom et la description sont lus par l'IA pour ranger tes éléments. »; « Créer » SHALL stay disabled while the name is blank, and SHALL send only the members filled in (RG-51, RG-52, RG-59, RG-74, RG-130).
 
 #### Scenario: Créer is disabled while the name is blank
 - **WHEN** « Nouvelle catégorie » is opened and the name is left blank, then holds spaces only
@@ -101,7 +101,7 @@ A gesture SHALL write to the server through the management routes, online only, 
 - **THEN** the emplacement read « Sous Tech › Dev », and the server received `POST /api/categories` with the body `{"name":"Rust","parent_id":1}`
 
 ### Requirement: A category is edited in one sheet that sends only what changed
-« Modifier… » SHALL open one sheet to rename, describe, move and recolour a category, starting from the copy; « Enregistrer » SHALL stay disabled while nothing changed, and SHALL send only the members changed, so that a name or description the AI wrote and the user did not touch is never sent back (RG-52, RG-72, RG-74).
+« Modifier… » SHALL open one sheet to rename, describe, move and recolour a category and to change its icon, starting from the copy; « Enregistrer » SHALL stay disabled while nothing changed, and SHALL send only the members changed, so that a name or description the AI wrote and the user did not touch is never sent back (RG-52, RG-72, RG-74, RG-130).
 
 #### Scenario: Only the changed member is sent
 - **GIVEN** a copy holding the category Cuisine, id 2, described « Recettes »
@@ -126,7 +126,7 @@ A gesture SHALL write to the server through the management routes, online only, 
 #### Scenario: The sheet of a proposal says what accepts it
 - **GIVEN** a copy holding the proposed category Kubernetes
 - **WHEN** « Modifier… » is chosen on it
-- **THEN** « Proposée par l'IA. Renommer l'accepte ; changer la description, l'emplacement ou la couleur, non. » is visible
+- **THEN** « Proposée par l'IA. Renommer l'accepte ; changer la description, l'emplacement, la couleur ou l'icône, non. » is visible
 
 #### Scenario: A taken name under the parent is said under the field
 - **GIVEN** a copy holding the root Infra & DevOps and its subcategory Kubernetes
@@ -303,7 +303,7 @@ No log line SHALL hold a category, type or tag name or description, a request bo
 - **THEN** no console output holds « Tarte », « Pâtisserie », `vinaigre` nor the token
 
 ### Requirement: Colours are chosen among the swatches of the category palette
-The colour SHALL be chosen among the nine swatches of the category palette, one per starting root, each with a French name read by VoiceOver, drawn in the shade of the theme and always sent as its light colour; a subcategory SHALL also offer « Couleur de la catégorie parente », which sends no colour of its own; a root created without a swatch takes the server's default colour (RG-59).
+The colour SHALL be chosen among the nine swatches of the category palette, each with a French name read by VoiceOver, drawn in the shade of the theme and always sent as its light colour; a subcategory SHALL also offer « Couleur de la catégorie parente », which sends no colour of its own; a root created without a swatch takes the server's default colour (RG-59).
 
 #### Scenario: Nine swatches, and the root's colour for a subcategory
 - **GIVEN** a copy holding the root Voyages
@@ -347,3 +347,34 @@ The emplacement SHALL offer « Catégorie racine » and every category of the co
 - **GIVEN** a copy holding Tech, Dev under it and Outils under Dev, and Maison, with its own subcategory Outils, and the root Bricolage
 - **WHEN** « Modifier… » is chosen on Bricolage and its emplacement opened
 - **THEN** one is read « Outils, dans Tech › Dev » and the other « Outils, dans Maison », both show « Outils » only, and Maison is read without a place
+
+### Requirement: An icon is chosen in a grid
+The sheet SHALL offer, under « Icône », every icon of the app's list in one grid, in a fixed order, each a target of 44 points at least with a French name read by VoiceOver, the one chosen marked by a frame and read as selected; a subcategory SHALL also offer « Icône de la catégorie parente », which sends no icon of its own. A root created without a choice sends none (RG-130).
+
+#### Scenario: The grid offers every icon, and the parent's for a subcategory
+- **GIVEN** a copy holding the root Voyages
+- **WHEN** « Nouvelle catégorie » is opened, then « Nouvelle sous-catégorie » on Voyages
+- **THEN** the first offers every icon of the contract's list once, each with a different French name, none selected, and no « Icône de la catégorie parente »; the second the same icons and « Icône de la catégorie parente », selected
+
+#### Scenario: A category is created with its icon
+- **WHEN** « Nouvelle catégorie » is opened, « Jardin » typed, the icon « Arbre » chosen and « Créer » pressed, and the server answers `201`
+- **THEN** the server received `POST /api/categories` with the body `{"name":"Jardin","icon":"tree"}`
+
+#### Scenario: Only the icon is sent when it alone changes
+- **GIVEN** a copy holding the category Cuisine, id 2, with the icon `cutlery`
+- **WHEN** « Modifier… » is chosen, « Couverts » is selected, « Carotte » is chosen and « Enregistrer » pressed
+- **THEN** « Carotte » alone was selected, and the server received `PATCH /api/categories/2` with the body `{"icon":"carrot"}`
+
+#### Scenario: A subcategory takes the icon above it again
+- **GIVEN** a copy holding the subcategory Lille, id 5, with the icon `map_pin`
+- **WHEN** « Icône de la catégorie parente » is chosen and « Enregistrer » pressed
+- **THEN** the server received `PATCH /api/categories/5` with the body `{"icon":null}`
+
+#### Scenario: An icon the app does not know is kept
+- **GIVEN** a copy holding the category Cuisine, id 2, with an icon key the app does not know
+- **WHEN** « Modifier… » is chosen, the description changed and « Enregistrer » pressed
+- **THEN** no icon was selected, and the server received a body with `description` only
+
+#### Scenario: Every icon of the grid can be touched
+- **WHEN** « Nouvelle catégorie » is opened at a standard text size, then at the largest accessibility size
+- **THEN** each icon is a target of 44 by 44 points at least, and the symbol in it has the same size each time

@@ -287,6 +287,7 @@ type CategoryRowForTest struct {
 	Status         string
 	ProposalReason *string
 	Color          *string
+	Icon           *string
 	CreatedAt      string
 	UpdatedAt      string
 	Deleted        bool
@@ -298,7 +299,7 @@ type CategoryRowForTest struct {
 func CategoryRowsForTest(t testing.TB, s *Store, userID string) []CategoryRowForTest {
 	t.Helper()
 	rows, err := s.db.QueryContext(t.Context(),
-		`SELECT id, user_id, name, description, parent_id, status, proposal_reason, color, created_at, updated_at,
+		`SELECT id, user_id, name, description, parent_id, status, proposal_reason, color, icon, created_at, updated_at,
 		   deleted_at IS NOT NULL, change_seq
 		 FROM categories WHERE user_id = ? ORDER BY id`, userID)
 	if err != nil {
@@ -308,15 +309,15 @@ func CategoryRowsForTest(t testing.TB, s *Store, userID string) []CategoryRowFor
 	var categories []CategoryRowForTest
 	for rows.Next() {
 		var (
-			row                                CategoryRowForTest
-			description, proposalReason, color sql.Null[string]
-			parentID                           sql.Null[int64]
+			row                                      CategoryRowForTest
+			description, proposalReason, color, icon sql.Null[string]
+			parentID                                 sql.Null[int64]
 		)
 		if err := rows.Scan(&row.ID, &row.UserID, &row.Name, &description, &parentID, &row.Status, &proposalReason,
-			&color, &row.CreatedAt, &row.UpdatedAt, &row.Deleted, &row.ChangeSeq); err != nil {
+			&color, &icon, &row.CreatedAt, &row.UpdatedAt, &row.Deleted, &row.ChangeSeq); err != nil {
 			t.Fatalf("read categories: %v", err)
 		}
-		row.Description, row.ParentID, row.ProposalReason, row.Color = ptr(description), ptr(parentID), ptr(proposalReason), ptr(color)
+		row.Description, row.ParentID, row.ProposalReason, row.Color, row.Icon = ptr(description), ptr(parentID), ptr(proposalReason), ptr(color), ptr(icon)
 		categories = append(categories, row)
 	}
 	if err := rows.Err(); err != nil {
@@ -334,7 +335,7 @@ type Version6ForTest struct {
 }
 
 // SeedVersion6ForTest creates the database at path with the migrations up to 00006 only, and
-// stores by SQL, as E3-01 did, two users, the starting tree of the first (24 categories, no
+// stores by SQL, as E3-01 did, two users, the former starting tree of the first (24 categories, no
 // normalised name), an extracted link and a link submitted with a batch in progress (tests of
 // 00007 only). extra runs further SQL on the version-6 base before it is closed.
 func SeedVersion6ForTest(t testing.TB, path string, extra ...string) Version6ForTest {
@@ -382,11 +383,11 @@ func SeedVersion6ForTest(t testing.TB, path string, extra ...string) Version6For
 		}
 		return id
 	}
-	for _, root := range startingTree {
-		rootID := insertCategory(root.name, &root.description, nil)
-		seed.CategoryIDs[root.name] = rootID
-		for _, name := range root.subCategories {
-			seed.CategoryIDs[name] = insertCategory(name, nil, &rootID)
+	for _, root := range FormerStartingTree {
+		rootID := insertCategory(root.Name, &root.Description, nil)
+		seed.CategoryIDs[root.Name] = rootID
+		for _, sub := range root.Children {
+			seed.CategoryIDs[sub.Name] = insertCategory(sub.Name, nil, &rootID)
 		}
 	}
 	exec("batch", `INSERT INTO batches (id, user_id, anthropic_batch_id, status, model, prompt_version, envelope_version, item_count, created_at, sent_at)
@@ -789,12 +790,12 @@ type PaletteEntryForTest struct {
 	Name, Color string
 }
 
-// StartingPaletteForTest returns the name and the colour of each root of the starting tree, in
-// its order, as the seeding writes them (tests of 00014_category_palette.sql).
-func StartingPaletteForTest() []PaletteEntryForTest {
-	palette := make([]PaletteEntryForTest, 0, len(startingTree))
-	for _, root := range startingTree {
-		palette = append(palette, PaletteEntryForTest{Name: root.name, Color: root.color})
+// FormerPaletteForTest returns the name and the colour of each root of the former starting tree, in
+// its order, as the seeding wrote them (tests of 00014_category_palette.sql).
+func FormerPaletteForTest() []PaletteEntryForTest {
+	palette := make([]PaletteEntryForTest, 0, len(FormerStartingTree))
+	for _, root := range FormerStartingTree {
+		palette = append(palette, PaletteEntryForTest{Name: root.Name, Color: root.Color})
 	}
 	return palette
 }
@@ -815,13 +816,17 @@ type CategoryTreeForTest struct {
 	IsBelow        func(id, ancestor int64) bool
 	RootOf         func(id int64) (int64, bool)
 	InheritedColor func(id int64) *string
+	InheritedIcon  func(id int64) *string
 }
 
 // ReadCategoryTreeForTest reads the tree of a user in a read-only transaction.
 func ReadCategoryTreeForTest(t testing.TB, s *Store, userID string) CategoryTreeForTest {
 	t.Helper()
 	tree := categoryTreeForTest(t, s, userID)
-	return CategoryTreeForTest{Below: tree.below, IsBelow: tree.isBelow, RootOf: tree.rootOf, InheritedColor: tree.inheritedColor}
+	return CategoryTreeForTest{
+		Below: tree.below, IsBelow: tree.isBelow, RootOf: tree.rootOf,
+		InheritedColor: tree.inheritedColor, InheritedIcon: tree.inheritedIcon,
+	}
 }
 
 func categoryTreeForTest(t testing.TB, s *Store, userID string) categoryTree {

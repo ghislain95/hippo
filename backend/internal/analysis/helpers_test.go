@@ -89,9 +89,20 @@ func newEnvOn(t *testing.T, st *store.Store, path string) *env {
 	}
 }
 
-func (e *env) user(t *testing.T, name string) string {
+// startingUser creates a user as production does, with the tree of a new user.
+func (e *env) startingUser(t *testing.T, name string) string {
 	t.Helper()
 	id, err := e.st.CreateUser(context.Background(), name, "hash-"+name)
+	if err != nil {
+		t.Fatalf("CreateUser: %v", err)
+	}
+	return id
+}
+
+// user creates a user with the former starting tree (docs/dev/testing.md).
+func (e *env) user(t *testing.T, name string) string {
+	t.Helper()
+	id, err := e.st.CreateUserWithTree(context.Background(), name, "hash-"+name, store.FormerStartingTree)
 	if err != nil {
 		t.Fatalf("CreateUser: %v", err)
 	}

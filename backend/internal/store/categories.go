@@ -5,94 +5,9 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"time"
 
 	"github.com/ghislain95/hippo/backend/internal/naming"
 )
-
-// startingRoot is a root category of the starting tree, with the description given to the AI
-// (RG-52), its colour of the category palette (#RRGGBB in upper case, RG-59) and its
-// sub-categories, which have neither: they inherit the root's colour.
-type startingRoot struct {
-	name          string
-	description   string
-	color         string
-	subCategories []string
-}
-
-// startingTree mirrors the table of docs/metier.md section 6, in its order. Every user gets it
-// once (seedCategories). It has two levels; the user makes it as deep as they want (RG-51). No
-// writer of a category makes a loop: a new one (this tree, resolveProposedCategory,
-// CreateCategory) has nothing below it, UpdateCategory refuses a parent below the category, and
-// MergeCategory a target below it.
-//
-// Each root carries its colour of the category palette chosen by Ghislain on 7 December 2026
-// (change category-palette): the light colours of app/src/ui/categoryPalette.ts, in the same
-// order, the app holding their dark pairs. Migration 00014_category_palette.sql repeats the nine
-// name and colour pairs in SQL for the trees seeded before it; a test proves both agree.
-var startingTree = []startingRoot{
-	{
-		"Dev", "Développement logiciel : langages, frameworks, bases de données, conception, tests.", "#3F71D3",
-		[]string{"Java & Spring", "Bases de données", "Front & mobile", "Architecture & pratiques"},
-	},
-	{
-		"IA", "Intelligence artificielle, en particulier appliquée au développement.", "#895FC9",
-		[]string{"Outils & agents", "Modèles", "Usages au quotidien"},
-	},
-	{
-		"Infra & DevOps", "Infrastructure, déploiement, exploitation, réseau, NAS.", "#088187",
-		[]string{"Conteneurs & orchestration", "CI/CD", "Cloud", "Auto-hébergement"},
-	},
-	{"Actu tech", "Actualités et annonces du monde de la tech qui ne relèvent pas d'un domaine précis.", "#667789", nil},
-	{
-		"Maison & quotidien", "Entretien de la maison, astuces de la vie de tous les jours.", "#946F04",
-		[]string{"Ménage", "Bricolage", "Astuces pratiques"},
-	},
-	{"Cuisine", "Recettes, techniques et astuces de cuisine.", "#BC5805", nil},
-	{"Plantes", "Entretien des plantes d'intérieur et d'extérieur.", "#32851B", nil},
-	{"Jeux vidéo", "Jeux, matériel, émulation.", "#AD52A7", nil},
-	{"Voyages & sorties", "Lieux à visiter, restaurants, sorties, voyages.", "#C64955", []string{"Lille"}},
-}
-
-// seedCategories inserts the starting tree for userID inside tx, depth-first so that ids read
-// naturally (each root, then its sub-categories), each row with its own change_seq, and sets
-// the user's categories_seeded_at, so that the tree is seeded once: a user who later deletes
-// every category does not get it back.
-func seedCategories(ctx context.Context, tx *sql.Tx, userID string, now time.Time) error {
-	date := now.Format(TimeLayout)
-	for _, root := range startingTree {
-		rootID, err := insertStartingCategory(ctx, tx, userID, root.name, &root.description, &root.color, nil, date)
-		if err != nil {
-			return err
-		}
-		for _, name := range root.subCategories {
-			if _, err := insertStartingCategory(ctx, tx, userID, name, nil, nil, &rootID, date); err != nil {
-				return err
-			}
-		}
-	}
-	if _, err := tx.ExecContext(ctx, `UPDATE users SET categories_seeded_at = ? WHERE id = ?`, date, userID); err != nil {
-		return fmt.Errorf("seed categories: %w", err)
-	}
-	return nil
-}
-
-// insertStartingCategory inserts one category of the starting tree: a root with its description
-// and its palette colour, a sub-category with neither (nil), which inherits its root's (RG-59).
-func insertStartingCategory(ctx context.Context, tx *sql.Tx, userID, name string, description, color *string, parentID *int64, date string) (int64, error) {
-	seq, err := nextChangeSeq(ctx, tx)
-	if err != nil {
-		return 0, err
-	}
-	var id int64
-	if err := tx.QueryRowContext(ctx,
-		`INSERT INTO categories (user_id, name, name_key, description, color, parent_id, status, created_at, updated_at, change_seq)
-		 VALUES (?, ?, ?, ?, ?, ?, 'active', ?, ?, ?) RETURNING id`,
-		userID, name, naming.CategoryKey(name), description, color, parentID, date, date, seq).Scan(&id); err != nil {
-		return 0, fmt.Errorf("seed category: %w", err)
-	}
-	return id, nil
-}
 
 // Category is a category of a user (RG-50, RG-51): a root when ParentID is nil.
 type Category struct {
@@ -140,10 +55,11 @@ type NewCategory struct {
 	ParentID    *int64 // nil for a root
 	Description *string
 	Color       *string // nil inherits the nearest one above (RG-59)
+	Icon        *string // a key of the contract's list; nil inherits the nearest one above (RG-130)
 }
 
 // ListCategories returns the live categories of userID, active and proposed, by id (creation
-// order), in one read-only transaction, each as a sync reads it: the colour it inherits, and the
+// order), in one read-only transaction, each as a sync reads it: the colour and icon it inherits, and the
 // user's live items in it and in every category below it (E4-07, RG-51, RG-59).
 func (s *Store) ListCategories(ctx context.Context, userID string) ([]SyncCategory, error) {
 	tx, err := readOnlyTx(ctx, s.db)
@@ -186,9 +102,9 @@ func (s *Store) CreateCategory(ctx context.Context, userID string, c NewCategory
 	date := s.now().UTC().Format(TimeLayout)
 	var id int64
 	err = tx.QueryRowContext(ctx,
-		`INSERT INTO categories (user_id, name, name_key, description, parent_id, status, color, created_at, updated_at, change_seq)
-		 VALUES (?, ?, ?, ?, ?, 'active', ?, ?, ?, ?) RETURNING id`,
-		userID, c.Name, key, c.Description, c.ParentID, c.Color, date, date, seq).Scan(&id)
+		`INSERT INTO categories (user_id, name, name_key, description, parent_id, status, color, icon, created_at, updated_at, change_seq)
+		 VALUES (?, ?, ?, ?, ?, 'active', ?, ?, ?, ?, ?) RETURNING id`,
+		userID, c.Name, key, c.Description, c.ParentID, c.Color, c.Icon, date, date, seq).Scan(&id)
 	if err := asNameTaken(err); err != nil {
 		return SyncCategory{}, fmt.Errorf("create category: %w", err)
 	}
@@ -291,8 +207,8 @@ func categoriesWithoutKey(ctx context.Context, tx *sql.Tx, userID string) ([]cat
 // resolveProposedCategory files a proposed category of userID inside tx and returns its id
 // (design D6 step 3). Its parent is corrected first (RG-55, correctedParent). Then a non-deleted
 // category of the user under the same parent with the same normalised name is reused unchanged
-// (RG-54, RG-56); otherwise one is inserted proposed, without a colour of its own (RG-59), with
-// its own change_seq. A proposal is thus a root or directly under one, whatever the depth of the
+// (RG-54, RG-56); otherwise one is inserted proposed, without a colour nor an icon of its own (RG-59,
+// RG-130), with its own change_seq. A proposal is thus a root or directly under one, whatever the depth of the
 // tree (RG-55).
 func resolveProposedCategory(ctx context.Context, tx *sql.Tx, userID string, p ProposedCategory, date string) (int64, error) {
 	parentID, err := correctedParent(ctx, tx, userID, p.ParentID)

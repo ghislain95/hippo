@@ -33,12 +33,12 @@ type CategoryMerge struct {
 // way, level after level (planMerge). The category and those merged are then tombstones without
 // content, which keep where they went. A proposed target becomes active when the category is
 // active, and so does a subcategory merged into when the one that joins it is; nothing else of the
-// target or of an item changes: name, description, colour; status, pin, corrections, analysis date.
+// target or of an item changes: name, description, colour, icon; status, pin, corrections, analysis date.
 //
 // The rows are written, each with its own change_seq, in an order that leaves no partial copy
 // with a row whose category it lacks, as long as nothing writes these rows again before the sync:
-// the rows made active, the subcategories moved, those below whose displayed colour changed, the
-// items, then the tombstones, the deepest first, the category's own last.
+// the rows made active, the subcategories moved, those below whose displayed colour or icon
+// changed, the items, then the tombstones, the deepest first, the category's own last.
 //
 // It returns, in this order, ErrNotFound for an unknown, deleted or another user's category,
 // ErrInvalidMergeTarget for a merge into itself, ErrUnknownCategory for a target that is no live
@@ -190,7 +190,7 @@ func (m mergePlan) write(ctx context.Context, tx *sql.Tx, userID string, before 
 		}
 		movedIDs = append(movedIDs, move.id)
 	}
-	if err := writeChangedColors(ctx, tx, userID, before, movedIDs, date); err != nil {
+	if err := writeChangedDisplays(ctx, tx, userID, before, movedIDs, date); err != nil {
 		return 0, err
 	}
 	moved, err := m.moveItems(ctx, tx, userID, date)

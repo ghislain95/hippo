@@ -19,6 +19,7 @@ const cuisine: CategoryFields = {
   description: 'Recettes',
   parentId: null,
   color: '#C2571A',
+  icon: 'cutlery',
 };
 
 describe('fieldsOf', () => {
@@ -27,16 +28,33 @@ describe('fieldsOf', () => {
     expect(fieldsOf(aCategory(2, 'Cuisine', { color: null })).color).toBeNull();
   });
 
+  test('its own icon, never the one it shows from above', () => {
+    expect(fieldsOf(aCategory(2, 'Cuisine', { icon: 'cup' })).icon).toBe('cup');
+    expect(fieldsOf(aCategory(2, 'Cuisine', { display_icon: 'cup' })).icon).toBeNull();
+  });
+
   test('the stored category, its name on one line and no description as blank', () => {
     expect(
       fieldsOf(aCategory(7, 'Infra\n\ncloud', { parent_id: 3, color: null, description: null })),
-    ).toEqual({ name: 'Infra cloud', description: '', parentId: 3, color: null });
+    ).toEqual({ name: 'Infra cloud', description: '', parentId: 3, color: null, icon: null });
     expect(fieldsOf(aCategory(7, `Infra${LS}cloud\r\nnative`)).name).toBe('Infra cloud native');
   });
 
   test('a new category starts blank, under its parent with its colour', () => {
-    expect(newFields(null)).toEqual({ name: '', description: '', parentId: null, color: null });
-    expect(newFields(4)).toEqual({ name: '', description: '', parentId: 4, color: null });
+    expect(newFields(null)).toEqual({
+      name: '',
+      description: '',
+      parentId: null,
+      color: null,
+      icon: null,
+    });
+    expect(newFields(4)).toEqual({
+      name: '',
+      description: '',
+      parentId: 4,
+      color: null,
+      icon: null,
+    });
   });
 });
 
@@ -54,11 +72,13 @@ describe('changedMembers', () => {
     ['a blank description is null', { description: '   ' }, { description: null }],
     ['the place alone', { parentId: 3 }, { parent_id: 3 }],
     ['the colour alone', { color: '#2F7D4A' }, { color: '#2F7D4A' }],
-    ['the root colour again', { color: null }, { color: null }],
+    ['the colour above again', { color: null }, { color: null }],
+    ['the icon alone', { icon: 'carrot' }, { icon: 'carrot' }],
+    ['the icon above again', { icon: null }, { icon: null }],
     [
       'every member',
-      { name: 'Plats', description: '', parentId: 3, color: null },
-      { name: 'Plats', description: null, parent_id: 3, color: null },
+      { name: 'Plats', description: '', parentId: 3, color: null, icon: 'cup' },
+      { name: 'Plats', description: null, parent_id: 3, color: null, icon: 'cup' },
     ],
   ])('%s', (_name, change, expected) => {
     expect(changedMembers(cuisine, { ...cuisine, ...change })).toEqual(expected);
@@ -94,8 +114,13 @@ describe('creationBody', () => {
       { name: 'Lille', parent_id: 4 },
     ],
     [
+      'a root with an icon',
+      { ...newFields(null), name: 'Jardin', icon: 'tree' },
+      { name: 'Jardin', icon: 'tree' },
+    ],
+    [
       'a subcategory described, with a swatch',
-      { name: 'Lille', description: ' Nord ', parentId: 4, color: '#B3366B' },
+      { ...newFields(4), name: 'Lille', description: ' Nord ', color: '#B3366B' },
       { name: 'Lille', parent_id: 4, description: 'Nord', color: '#B3366B' },
     ],
     [

@@ -88,6 +88,267 @@ func (e CaptureSource) Valid() bool {
 	}
 }
 
+// Defines values for CategoryIcon.
+const (
+	Airplane       CategoryIcon = "airplane"
+	Atom           CategoryIcon = "atom"
+	Ball           CategoryIcon = "ball"
+	Banknote       CategoryIcon = "banknote"
+	Bicycle        CategoryIcon = "bicycle"
+	Bird           CategoryIcon = "bird"
+	Boat           CategoryIcon = "boat"
+	Book           CategoryIcon = "book"
+	Books          CategoryIcon = "books"
+	Brain          CategoryIcon = "brain"
+	Briefcase      CategoryIcon = "briefcase"
+	Bubbles        CategoryIcon = "bubbles"
+	Building       CategoryIcon = "building"
+	Camera         CategoryIcon = "camera"
+	Car            CategoryIcon = "car"
+	Carrot         CategoryIcon = "carrot"
+	Cart           CategoryIcon = "cart"
+	Chart          CategoryIcon = "chart"
+	Clothes        CategoryIcon = "clothes"
+	Cloud          CategoryIcon = "cloud"
+	Code           CategoryIcon = "code"
+	Computer       CategoryIcon = "computer"
+	CreditCard     CategoryIcon = "credit_card"
+	Cup            CategoryIcon = "cup"
+	Cutlery        CategoryIcon = "cutlery"
+	Cycle          CategoryIcon = "cycle"
+	Database       CategoryIcon = "database"
+	Dumbbell       CategoryIcon = "dumbbell"
+	Family         CategoryIcon = "family"
+	Film           CategoryIcon = "film"
+	Folder         CategoryIcon = "folder"
+	GameController CategoryIcon = "game_controller"
+	Gear           CategoryIcon = "gear"
+	Gift           CategoryIcon = "gift"
+	Globe          CategoryIcon = "globe"
+	GraduationCap  CategoryIcon = "graduation_cap"
+	Hammer         CategoryIcon = "hammer"
+	HardDrive      CategoryIcon = "hard_drive"
+	Headphones     CategoryIcon = "headphones"
+	Heart          CategoryIcon = "heart"
+	House          CategoryIcon = "house"
+	Key            CategoryIcon = "key"
+	Layers         CategoryIcon = "layers"
+	Leaf           CategoryIcon = "leaf"
+	LightBulb      CategoryIcon = "light_bulb"
+	Lock           CategoryIcon = "lock"
+	MagicWand      CategoryIcon = "magic_wand"
+	Map            CategoryIcon = "map"
+	MapPin         CategoryIcon = "map_pin"
+	MedicalKit     CategoryIcon = "medical_kit"
+	Mountain       CategoryIcon = "mountain"
+	MusicNote      CategoryIcon = "music_note"
+	Newspaper      CategoryIcon = "newspaper"
+	Package        CategoryIcon = "package"
+	PaintPalette   CategoryIcon = "paint_palette"
+	Paw            CategoryIcon = "paw"
+	Pencil         CategoryIcon = "pencil"
+	People         CategoryIcon = "people"
+	Person         CategoryIcon = "person"
+	Photo          CategoryIcon = "photo"
+	Pills          CategoryIcon = "pills"
+	Puzzle         CategoryIcon = "puzzle"
+	Running        CategoryIcon = "running"
+	Scissors       CategoryIcon = "scissors"
+	Server         CategoryIcon = "server"
+	Shield         CategoryIcon = "shield"
+	Smartphone     CategoryIcon = "smartphone"
+	Sofa           CategoryIcon = "sofa"
+	Sparkles       CategoryIcon = "sparkles"
+	Star           CategoryIcon = "star"
+	Suitcase       CategoryIcon = "suitcase"
+	Sun            CategoryIcon = "sun"
+	Television     CategoryIcon = "television"
+	Tent           CategoryIcon = "tent"
+	TestTube       CategoryIcon = "test_tube"
+	TheatreMasks   CategoryIcon = "theatre_masks"
+	Tools          CategoryIcon = "tools"
+	Train          CategoryIcon = "train"
+	Tree           CategoryIcon = "tree"
+	Trophy         CategoryIcon = "trophy"
+	WashingMachine CategoryIcon = "washing_machine"
+	WaterDrop      CategoryIcon = "water_drop"
+	WineGlass      CategoryIcon = "wine_glass"
+)
+
+// Valid indicates whether the value is a known member of the CategoryIcon enum.
+func (e CategoryIcon) Valid() bool {
+	switch e {
+	case Airplane:
+		return true
+	case Atom:
+		return true
+	case Ball:
+		return true
+	case Banknote:
+		return true
+	case Bicycle:
+		return true
+	case Bird:
+		return true
+	case Boat:
+		return true
+	case Book:
+		return true
+	case Books:
+		return true
+	case Brain:
+		return true
+	case Briefcase:
+		return true
+	case Bubbles:
+		return true
+	case Building:
+		return true
+	case Camera:
+		return true
+	case Car:
+		return true
+	case Carrot:
+		return true
+	case Cart:
+		return true
+	case Chart:
+		return true
+	case Clothes:
+		return true
+	case Cloud:
+		return true
+	case Code:
+		return true
+	case Computer:
+		return true
+	case CreditCard:
+		return true
+	case Cup:
+		return true
+	case Cutlery:
+		return true
+	case Cycle:
+		return true
+	case Database:
+		return true
+	case Dumbbell:
+		return true
+	case Family:
+		return true
+	case Film:
+		return true
+	case Folder:
+		return true
+	case GameController:
+		return true
+	case Gear:
+		return true
+	case Gift:
+		return true
+	case Globe:
+		return true
+	case GraduationCap:
+		return true
+	case Hammer:
+		return true
+	case HardDrive:
+		return true
+	case Headphones:
+		return true
+	case Heart:
+		return true
+	case House:
+		return true
+	case Key:
+		return true
+	case Layers:
+		return true
+	case Leaf:
+		return true
+	case LightBulb:
+		return true
+	case Lock:
+		return true
+	case MagicWand:
+		return true
+	case Map:
+		return true
+	case MapPin:
+		return true
+	case MedicalKit:
+		return true
+	case Mountain:
+		return true
+	case MusicNote:
+		return true
+	case Newspaper:
+		return true
+	case Package:
+		return true
+	case PaintPalette:
+		return true
+	case Paw:
+		return true
+	case Pencil:
+		return true
+	case People:
+		return true
+	case Person:
+		return true
+	case Photo:
+		return true
+	case Pills:
+		return true
+	case Puzzle:
+		return true
+	case Running:
+		return true
+	case Scissors:
+		return true
+	case Server:
+		return true
+	case Shield:
+		return true
+	case Smartphone:
+		return true
+	case Sofa:
+		return true
+	case Sparkles:
+		return true
+	case Star:
+		return true
+	case Suitcase:
+		return true
+	case Sun:
+		return true
+	case Television:
+		return true
+	case Tent:
+		return true
+	case TestTube:
+		return true
+	case TheatreMasks:
+		return true
+	case Tools:
+		return true
+	case Train:
+		return true
+	case Tree:
+		return true
+	case Trophy:
+		return true
+	case WashingMachine:
+		return true
+	case WaterDrop:
+		return true
+	case WineGlass:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CategoryPatchStatus.
 const (
 	CategoryPatchStatusActive CategoryPatchStatus = "active"
@@ -505,7 +766,13 @@ type Category struct {
 	//
 	// Examples: #3A7D44
 	DisplayColor string `json:"display_color"`
-	Id           int64  `json:"id"`
+
+	// DisplayIcon Icon to display, after inheritance; `folder` when neither the category nor any above has one (RG-130).
+	DisplayIcon CategoryIcon `json:"display_icon"`
+
+	// Icon Icon set on this category; null inherits from the nearest category above that has one (RG-130).
+	Icon nullable.Nullable[CategoryIcon] `json:"icon"`
+	Id   int64                           `json:"id"`
 
 	// ItemCount Items in the category and in every category below it.
 	ItemCount int    `json:"item_count"`
@@ -530,12 +797,23 @@ type CategoryCreate struct {
 	// Description 200 characters at most after trimming (RG-09); blank or null, none. Given to the AI (RG-52).
 	Description nullable.Nullable[string] `json:"description,omitempty"`
 
+	// Icon Null or absent inherits from the nearest category above that has one (RG-130).
+	Icon nullable.Nullable[CategoryIcon] `json:"icon,omitempty"`
+
 	// Name 1 to 50 characters after trimming (RG-09), on one line, with at least one visible one (RG-74).
 	Name string `json:"name"`
 
 	// ParentId Any live category of the user, at any level, active or proposed; null or absent creates a root.
 	ParentId nullable.Nullable[int64] `json:"parent_id,omitempty"`
 }
+
+// CategoryIcon Icon of a category (RG-130): the key of a drawing, neither the name of an SF Symbol nor a
+// category. Each client maps the keys to its own drawings, and offers them in this order.
+//
+// This list only grows: a key is never removed, renamed nor given another meaning. A client
+// that receives a key it does not know draws `folder` and keeps the key. The server refuses
+// a key it does not know with `400 about:blank`.
+type CategoryIcon string
 
 // CategoryList defines model for CategoryList.
 type CategoryList struct {
@@ -555,6 +833,9 @@ type CategoryPatch struct {
 
 	// Description 200 characters at most after trimming (RG-09); blank or null clears it. Given to the AI (RG-52).
 	Description nullable.Nullable[string] `json:"description,omitempty"`
+
+	// Icon Null inherits from the nearest category above that has one (RG-130).
+	Icon nullable.Nullable[CategoryIcon] `json:"icon,omitempty"`
 
 	// Name 1 to 50 characters after trimming (RG-09), on one line, with at least one visible one (RG-74).
 	Name *string `json:"name,omitempty"`

@@ -12,8 +12,8 @@ export type FilterChoice = {
   key: string;
   name: string;
   count: number;
-  /** A category's colour. */
-  colour?: string;
+  /** The icon of a category, with its colour. */
+  drawn?: { icon: string; colour: string };
   /** How many categories are above a category. */
   depth?: number;
   /** Where a subcategory is. */
@@ -30,7 +30,7 @@ function categoryChoice({ category, parents, depth }: CategoryRowOfTree): Filter
     key: `category-${id}`,
     name,
     count: category.item_count,
-    colour: category.display_color,
+    drawn: { icon: category.display_icon, colour: category.display_color },
     depth,
     place: placeLabel(parents),
     selected,

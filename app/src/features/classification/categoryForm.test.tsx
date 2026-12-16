@@ -1,17 +1,23 @@
-import { fireEvent, screen, within } from 'expo-router/testing-library';
+import { act, fireEvent, screen, within } from 'expo-router/testing-library';
 import * as ReactNative from 'react-native';
 
-import { aCategory, lastPage } from '@/features/offline/__fixtures__/builders';
+import { aCategory, lastPage, type Category } from '@/features/offline/__fixtures__/builders';
 import { answers } from '@/features/offline/__fixtures__/fakeServer';
 import { tearDown } from '@/features/offline/__fixtures__/harness';
 import { writeAnswers } from '@/testing/fakeWrites';
 import { alertsShown, chooseAction, press, settle, shownTab, styleOf } from '@/testing/renderApp';
 
+import { CATEGORY_ICONS } from '@/ui/categoryIcons';
 import tokens from '@/ui/theme/tokens.json';
 
 import { explore, row, sent, showExplore } from './__fixtures__/explore';
 
 const { AccessibilityInfo, StyleSheet } = ReactNative;
+
+beforeEach(() => {
+  // Already a mock in React Native's jest setup: restoring mocks does not undo a dark theme.
+  jest.spyOn(ReactNative, 'useColorScheme').mockReturnValue('light');
+});
 
 afterEach(async () => {
   jest.restoreAllMocks();
@@ -241,6 +247,127 @@ describe('Colours are chosen among the swatches of the category palette', () => 
   });
 });
 
+describe('An icon is chosen in a grid', () => {
+  const PARENT_ICON = 'Icône de la catégorie parente';
+  const ICONS = Object.values(CATEGORY_ICONS).map(({ name }) => name);
+
+  /** The icons offered, in order. */
+  const iconsShown = () =>
+    screen
+      .getAllByRole('button')
+      .map((choice) => choice.props.accessibilityLabel)
+      .filter((label) => ICONS.includes(label));
+  const selectedIcons = () =>
+    screen
+      .queryAllByRole('button', { selected: true })
+      .map((choice) => choice.props.accessibilityLabel)
+      .filter((label) => label === PARENT_ICON || ICONS.includes(label));
+  const symbolSize = (name: string) =>
+    button(name)
+      .queryAll((node) => /SymbolModule/.test(node.type))
+      .map((symbol) => symbol.props.size);
+
+  const window = ReactNative.Dimensions.get('window');
+  const setFontScale = (fontScale: number) =>
+    act(async () => ReactNative.Dimensions.set({ window: { ...window, fontScale } }));
+  afterEach(() => setFontScale(window.fontScale));
+
+  test("The grid offers every icon, and the parent's for a subcategory", async () => {
+    await showExplore({ content: { categories: [aCategory(4, 'Voyages')] } });
+
+    await openNew();
+    expect(iconsShown()).toEqual(ICONS);
+    expect(selectedIcons()).toEqual([]);
+    expect(screen.queryByRole('button', { name: PARENT_ICON })).toBeNull();
+    await press(button('Annuler'));
+
+    await chooseAction(row('Voyages'), 'Nouvelle sous-catégorie');
+    expect(iconsShown()).toEqual(ICONS);
+    expect(selectedIcons()).toEqual([PARENT_ICON]);
+  });
+
+  test('A category is created with its icon', async () => {
+    const app = await showExplore({ content: {} });
+    app.writes.answer(writeAnswers.created(aCategory(12, 'Jardin', { icon: 'tree' })));
+    await openNew();
+
+    await type('Nom', 'Jardin');
+    await press(button('Arbre'));
+    expect(selectedIcons()).toEqual(['Arbre']);
+    await press(button('Créer'));
+    await settle();
+
+    expect(sent(app)).toEqual([['POST', '/api/categories', { name: 'Jardin', icon: 'tree' }]]);
+  });
+
+  test('Only the icon is sent when it alone changes', async () => {
+    const cuisine = aCategory(2, 'Cuisine', { icon: 'cutlery', display_icon: 'cutlery' });
+    const app = await showExplore({ content: { categories: [cuisine] } });
+    app.writes.answer(writeAnswers.ok(cuisine));
+
+    await chooseAction(row('Cuisine'), 'Modifier…');
+    expect(selectedIcons()).toEqual(['Couverts']);
+    await press(button('Carotte'));
+    expect(selectedIcons()).toEqual(['Carotte']);
+    // The frame tells it, not the colour alone.
+    expect(styleOf(button('Carotte'))).toMatchObject({
+      borderWidth: tokens.spacing.xxs,
+      borderColor: tokens.colors.light.accent,
+    });
+    expect(styleOf(button('Couverts')).borderWidth).toBe(0);
+    await press(button('Enregistrer'));
+    await settle();
+
+    expect(sent(app)).toEqual([['PATCH', '/api/categories/2', { icon: 'carrot' }]]);
+  });
+
+  test('A subcategory takes the icon above it again', async () => {
+    const lille = aCategory(5, 'Lille', { parent_id: 4, icon: 'map_pin', display_icon: 'map_pin' });
+    const app = await showExplore({ content: { categories: [aCategory(4, 'Voyages'), lille] } });
+    app.writes.answer(writeAnswers.ok(lille));
+
+    await chooseAction(row('Lille'), 'Modifier…');
+    expect(selectedIcons()).toEqual(['Repère de carte']);
+    await press(button(PARENT_ICON));
+    await press(button('Enregistrer'));
+    await settle();
+
+    expect(sent(app)).toEqual([['PATCH', '/api/categories/5', { icon: null }]]);
+  });
+
+  test('An icon the app does not know is kept', async () => {
+    const newer = { ...aCategory(2, 'Cuisine'), icon: 'hologram', display_icon: 'hologram' };
+    const app = await showExplore({ content: { categories: [newer as Category] } });
+    app.writes.answer(writeAnswers.ok(newer));
+
+    await chooseAction(row('Cuisine'), 'Modifier…');
+    expect(selectedIcons()).toEqual([]);
+    await type('Description (facultative)', 'Recettes');
+    await press(button('Enregistrer'));
+    await settle();
+
+    expect(sent(app)).toEqual([['PATCH', '/api/categories/2', { description: 'Recettes' }]]);
+  });
+
+  test('Every icon of the grid can be touched', async () => {
+    await showExplore({ content: {} });
+    await openNew();
+
+    const sizes: unknown[] = [];
+    for (const scale of [1, 3.571]) {
+      await setFontScale(scale);
+      for (const name of ICONS) {
+        const { width, height } = styleOf(button(name));
+        expect(width).toBeGreaterThanOrEqual(44);
+        expect(height).toBeGreaterThanOrEqual(44);
+        sizes.push(...symbolSize(name));
+      }
+    }
+    expect(sizes).toHaveLength(2 * ICONS.length);
+    expect(new Set(sizes).size).toBe(1);
+  });
+});
+
 describe('A category is edited in one sheet that sends only what changed', () => {
   const cuisine = aCategory(2, 'Cuisine', { description: 'Recettes', color: '#BC5805' });
 
@@ -320,7 +447,7 @@ describe('A category is edited in one sheet that sends only what changed', () =>
 
     expect(
       screen.getByText(
-        "Proposée par l'IA. Renommer l'accepte ; changer la description, l'emplacement ou la couleur, non.",
+        "Proposée par l'IA. Renommer l'accepte ; changer la description, l'emplacement, la couleur ou l'icône, non.",
       ),
     ).toBeVisible();
   });

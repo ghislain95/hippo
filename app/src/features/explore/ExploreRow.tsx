@@ -23,7 +23,7 @@ type Props = {
   depth?: number;
   /** The first row of its group, without a line above it. */
   first?: boolean;
-  /** Before the name: the dot of a category. */
+  /** Before the name: the icon of a category. */
   leading?: ReactNode;
 };
 

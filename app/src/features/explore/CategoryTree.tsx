@@ -7,7 +7,7 @@ import {
   type CategoryNode,
   type CategoryRowOfTree,
 } from '@/features/offline/categoryTree';
-import { CategoryDot } from '@/ui/CategoryDot';
+import { CategoryIcon } from '@/ui/CategoryIcon';
 import type { MenuAction } from '@/ui/ContextMenu';
 import { itemCount } from '@/ui/itemCount';
 import { Icon } from '@/ui/Icon';
@@ -47,7 +47,9 @@ export function CategoryTree({ categories, actionsOf, onOpen, onNew }: Props) {
       menuTitle={menuTitle(category, 'Proposée')}
       depth={depth}
       first={index === 0}
-      leading={<CategoryDot colour={category.display_color} />}
+      leading={
+        <CategoryIcon icon={category.display_icon} colour={category.display_color} depth={depth} />
+      }
       actions={actionsOf(category)}
       onPress={() => onOpen(category)}
     />

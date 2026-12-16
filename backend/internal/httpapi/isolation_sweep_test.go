@@ -164,7 +164,7 @@ func (f fixture) sweepLibrary(t *testing.T, lib *userLibrary, other bool) {
 	lib.sub = category(members{"name": m + " sous", "parent_id": lib.root})
 	lib.third = category(members{"name": m + " troisieme", "parent_id": lib.sub})
 	lib.fourth = category(members{"name": m + " quatrieme", "parent_id": lib.third})
-	lib.branch = category(members{"name": m + " branche", "color": "#AA0000"})
+	lib.branch = category(members{"name": m + " branche", "color": "#AA0000", "icon": "hammer"})
 	lib.branchSub = category(members{"name": m + " sous", "parent_id": lib.branch})
 	lib.branchThird = category(members{"name": m + " troisieme", "parent_id": lib.branchSub})
 	lib.empty = category(members{"name": m + " vide"})
@@ -453,7 +453,7 @@ var sweepEntries = []sweepEntry{
 			create("a subcategory of the other user's category", members{"name": m + " intruse", "parent_id": o.root}, http.StatusBadRequest).
 				refused(problemUnknownCategory).
 				asUnknown("/api/categories", members{"name": m + " intruse", "parent_id": unknownNumber}.json(t)),
-			create("a category of the fifth level", members{"name": m + " cinquieme", "parent_id": u.fourth}, http.StatusCreated),
+			create("a category of the fifth level", members{"name": m + " cinquieme", "parent_id": u.fourth, "icon": "film"}, http.StatusCreated),
 			create("a category under the other user's fourth level", members{"name": m + " intruse", "parent_id": o.fourth}, http.StatusBadRequest).
 				refused(problemUnknownCategory).
 				asUnknown("/api/categories", members{"name": m + " intruse", "parent_id": unknownNumber}.json(t)),
@@ -465,10 +465,12 @@ var sweepEntries = []sweepEntry{
 			return sweepSend(what, http.MethodPatch, categoryPath(id), body.json(t), status)
 		}
 		return []sweepCall{
-			edit("the user's category", u.root, members{"description": "autre description " + u.marker, "color": "#AA0000"}, http.StatusOK),
+			edit("the user's category", u.root, members{"description": "autre description " + u.marker, "color": "#AA0000", "icon": "book"}, http.StatusOK),
 			edit("the user's proposed category accepted", u.proposed, members{"status": "active"}, http.StatusOK),
 			edit("the other user's category", o.root, members{"name": "intruse"}, http.StatusNotFound).
 				asUnknown(categoryPath(unknownNumber), members{"name": "intruse"}.json(t)),
+			edit("the icon of the other user's category", o.root, members{"icon": "film"}, http.StatusNotFound).
+				asUnknown(categoryPath(unknownNumber), members{"icon": "film"}.json(t)),
 			edit("the other user's proposed category", o.proposed, members{"status": "active"}, http.StatusNotFound).
 				asUnknown(categoryPath(unknownNumber), members{"status": "active"}.json(t)),
 			edit("the user's category under the other user's", u.empty, members{"parent_id": o.root}, http.StatusBadRequest).

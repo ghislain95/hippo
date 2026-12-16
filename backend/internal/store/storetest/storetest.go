@@ -260,7 +260,7 @@ func buryCategory(t testing.TB, path, what, userID string, id int64, targetID *i
 		date := at.UTC().Format(store.TimeLayout)
 		return tx.ExecContext(context.Background(),
 			`UPDATE categories SET name = '', name_key = '', description = NULL, proposal_reason = NULL, color = NULL,
-			   merged_into_id = ?, deleted_at = ?, updated_at = ?, change_seq = ?
+			   icon = NULL, merged_into_id = ?, deleted_at = ?, updated_at = ?, change_seq = ?
 			 WHERE user_id = ? AND id = ? AND deleted_at IS NULL`,
 			targetID, date, date, seq, userID, id)
 	})

@@ -7,6 +7,19 @@ import (
 	"github.com/ghislain95/hippo/backend/internal/store/storetest"
 )
 
+// nextCategories is the incremental sync with token, checked to hold exactly the categories ids, in
+// their order.
+func (f fixture) nextCategories(t *testing.T, token string, ids ...int64) syncPage {
+	t.Helper()
+	p := f.syncOK(t, testToken, params("sync_token", token))
+	want := make([]string, 0, len(ids))
+	for _, id := range ids {
+		want = append(want, "categories:"+idKey(id))
+	}
+	wantIDs(t, "entries", p.entries(), want...)
+	return p
+}
+
 // TestSyncCategoryColors follows the requirement « A category whose displayed colour changes comes
 // with it » of openspec/changes/category-levels/specs/offline-sync/spec.md.
 func TestSyncCategoryColors(t *testing.T) {
@@ -22,17 +35,9 @@ func TestSyncCategoryColors(t *testing.T) {
 		}
 		return root, sub
 	}
-	// next is the incremental sync with token, checked to hold exactly the categories ids, in
-	// their order.
 	next := func(t *testing.T, f fixture, token string, ids ...int64) syncPage {
 		t.Helper()
-		p := f.syncOK(t, testToken, params("sync_token", token))
-		want := make([]string, 0, len(ids))
-		for _, id := range ids {
-			want = append(want, "categories:"+idKey(id))
-		}
-		wantIDs(t, "entries", p.entries(), want...)
-		return p
+		return f.nextCategories(t, token, ids...)
 	}
 
 	t.Run("A recoloured root comes with the subcategories that inherit", func(t *testing.T) {

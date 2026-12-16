@@ -144,9 +144,13 @@ func TestReferentiel(t *testing.T) {
 
 	t.Run("A new user gets the starting tree", func(t *testing.T) {
 		e := newEnv(t)
-		userID := e.user(t, "owner")
+		userID := e.startingUser(t, "owner")
 		lines := refBlock(t, e.referentielOf(t, userID), "categories")
-		roots, subs := 0, 0
+		described := map[string]bool{
+			"Tech": true, "Tech › Dev": true, "Tech › IA": true, "Tech › Infra & DevOps": true, "Tech › Actus": true,
+			"Cuisine": true, "Jeux vidéo": true, "Maison & quotidien": true, "Plantes": true, "Voyages & sorties": true,
+		}
+		roots, without := 0, 0
 		for _, line := range lines {
 			m := categoryLine.FindStringSubmatch(line)
 			if m == nil {
@@ -155,20 +159,23 @@ func TestReferentiel(t *testing.T) {
 			if m[3] != "active" {
 				t.Errorf("line %q is not active", line)
 			}
-			if strings.Contains(m[2], " › ") {
-				subs++
-				if m[4] != "" {
-					t.Errorf("sub-category %q has a description", line)
-				}
-				continue
+			if !strings.Contains(m[2], " › ") {
+				roots++
 			}
-			roots++
+			if (m[4] != "") != described[m[2]] {
+				t.Errorf("line %q: description %t, want %t", line, m[4] != "", described[m[2]])
+			}
 			if m[4] == "" {
-				t.Errorf("root %q has no description", line)
+				without++
 			}
 		}
-		if len(lines) != 24 || roots != 9 || subs != 15 {
-			t.Errorf("%d lines, %d roots, %d sub-categories; want 24, 9, 15", len(lines), roots, subs)
+		if len(lines) != 25 || roots != 6 || without != 15 {
+			t.Errorf("%d lines, %d roots, %d without description; want 25, 6, 15", len(lines), roots, without)
+		}
+		// Word for word the one of docs/metier.md section 6, which Ghislain confirms.
+		want := fmt.Sprintf("%d | Tech | active | Informatique et numérique : ce qui ne relève d'aucune de ses sous-catégories.", e.categoryID(t, userID, "Tech"))
+		if lines[0] != want {
+			t.Errorf("first line %q, want %q", lines[0], want)
 		}
 	})
 
@@ -200,7 +207,7 @@ func TestReferentiel(t *testing.T) {
 
 	t.Run("A user never sees another user's categories", func(t *testing.T) {
 		e := newEnv(t)
-		first, second := e.user(t, "first"), e.user(t, "second")
+		first, second := e.startingUser(t, "first"), e.startingUser(t, "second")
 		storetest.AddCategory(t, e.path, second, storetest.NewCategory{
 			Name: "Jardin secret", Description: ptr("Ce que garde le second utilisateur."), Status: "active",
 		})
@@ -228,22 +235,24 @@ func TestReferentiel(t *testing.T) {
 
 	t.Run("A sub-category follows its root with its path", func(t *testing.T) {
 		e := newEnv(t)
-		userID := e.user(t, "owner")
+		userID := e.startingUser(t, "owner")
 		lines := refBlock(t, e.referentielOf(t, userID), "categories")
-		dev := indexOf(lines, fmt.Sprintf("%d | Dev | active | Développement logiciel : langages, frameworks, bases de données, conception, tests.",
-			e.categoryID(t, userID, "Dev")))
-		java := indexOf(lines, fmt.Sprintf("%d | Dev › Java & Spring | active |", e.categoryID(t, userID, "Java & Spring")))
-		ia := indexOf(lines, fmt.Sprintf("%d | IA | active | Intelligence artificielle, en particulier appliquée au développement.",
+		wantFollowing(t, lines,
+			fmt.Sprintf("%d | Tech | active | Informatique et numérique : ce qui ne relève d'aucune de ses sous-catégories.", e.categoryID(t, userID, "Tech")),
+			fmt.Sprintf("%d | Tech › Dev | active | Développement logiciel : langages, frameworks, bases de données, conception, tests.",
+				e.categoryID(t, userID, "Dev")),
+			fmt.Sprintf("%d | Tech › Dev › Java & Spring | active |", e.categoryID(t, userID, "Java & Spring")))
+		java := indexOf(lines, fmt.Sprintf("%d | Tech › Dev › Java & Spring | active |", e.categoryID(t, userID, "Java & Spring")))
+		ia := indexOf(lines, fmt.Sprintf("%d | Tech › IA | active | Intelligence artificielle, en particulier appliquée au développement.",
 			e.categoryID(t, userID, "IA")))
-		if dev < 0 || java < 0 || ia < 0 || dev >= java || java >= ia {
-			t.Errorf("lines of Dev, Java & Spring, IA at %d, %d, %d; want all present, in this order:\n%s",
-				dev, java, ia, strings.Join(lines, "\n"))
+		if java < 0 || ia < 0 || java >= ia {
+			t.Errorf("lines of Java & Spring and IA at %d and %d; want both, in this order:\n%s", java, ia, strings.Join(lines, "\n"))
 		}
 	})
 
 	t.Run("A root category carries its description", func(t *testing.T) {
 		e := newEnv(t)
-		userID := e.user(t, "owner")
+		userID := e.startingUser(t, "owner")
 		want := fmt.Sprintf("%d | Cuisine | active | Recettes, techniques et astuces de cuisine.", e.categoryID(t, userID, "Cuisine"))
 		if indexOf(refBlock(t, e.referentielOf(t, userID), "categories"), want) < 0 {
 			t.Errorf("no line %q", want)
@@ -318,6 +327,48 @@ func TestReferentiel(t *testing.T) {
 		storetest.DeleteCategory(t, e.path, userID, e.categoryID(t, userID, "Plantes"))
 		if ref := e.referentielOf(t, userID); strings.Contains(ref, "Plantes") {
 			t.Errorf("the référentiel names a deleted category:\n%s", ref)
+		}
+	})
+}
+
+// TestReferentielIcons follows the requirement « The référentiel lists types and categories in a
+// stable order » of openspec/changes/category-icons/specs/classification/spec.md: no icon reaches
+// the AI (RG-130).
+func TestReferentielIcons(t *testing.T) {
+	t.Parallel()
+	t.Run("An icon changes nothing the AI receives", func(t *testing.T) {
+		e := newEnv(t)
+		userID := e.user(t, "owner")
+		id := e.note(t, userID, "Une idée")
+		read := func() string {
+			_, parsed := e.build(t, userID)
+			return parsed.of(t, id).referentiel(t)
+		}
+		before := read()
+		icon := "carrot"
+		updated, err := e.st.UpdateCategory(context.Background(), userID, e.categoryID(t, userID, "Cuisine"),
+			store.CategoryEdit{Icon: store.Change[string]{Set: true, Value: &icon}})
+		if err != nil || updated.DisplayIcon() != icon {
+			t.Fatalf("UpdateCategory = %+v, %v; want the icon", updated, err)
+		}
+		after := read()
+		if after != before {
+			t.Errorf("the référentiel changed:\n%s\nwas\n%s", after, before)
+		}
+		for _, key := range []string{"carrot", "folder", "icon"} {
+			if strings.Contains(after, key) {
+				t.Errorf("the référentiel holds %q", key)
+			}
+		}
+	})
+
+	t.Run("the icons of a new user are not in the référentiel", func(t *testing.T) {
+		e := newEnv(t)
+		ref := e.referentielOf(t, e.startingUser(t, "owner"))
+		for _, key := range []string{"computer", "smartphone", "magic_wand", "game_controller", "light_bulb", "map_pin", "icon"} {
+			if strings.Contains(ref, key) {
+				t.Errorf("the référentiel holds %q", key)
+			}
 		}
 	})
 }

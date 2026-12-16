@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Hippo API",
-    "version": "0.9.0",
+    "version": "0.10.0",
     "summary": "Personal second brain — capture, nightly analysis, reading.",
     "description": "Contract between the Hippo backend (Go, on the home NAS) and the Expo app and its share\nextension. This file is the source of truth (ADR-0017): the Go server and the TypeScript\ntypes are generated from it (ADR-0031), through `api/openapi.bundled.gen.json`, which\n`make generate` assembles with the fiche components of `api/fiches.gen.json` (ADR-0035).\n\n## Conventions\n\n- Every route lives under `/api` and requires `Authorization: Bearer <token>`, except\n  `/healthz` (ADR-0016). A missing or wrong token answers `401` before any routing.\n- JSON in `snake_case`; dates in ISO 8601 UTC (`format: date-time`).\n- Identifiers (ADR-0035): ULIDs for items, assets and batches; integers for categories and\n  tags; content types are named by their `key`. An item references its category, content\n  type and tags by identifier, never by name.\n- Collections are paginated by cursor: query parameters `cursor` and `limit`; the response\n  carries `next_cursor`, `null` on the last page. One exception: the review (`getReview`)\n  answers everything to review in one response.\n- Nullability: a nullable value is declared on its property; in a `PATCH` body an absent\n  field changes nothing and an explicit `null` clears the value.\n- The fiche of an item is rendered by `fiche.template`, never by the item's content type:\n  the two differ after a type correction (RG-60), a type merge (RG-72) or for a proposed\n  type. `schema_version` tells which version of the fiche schema produced it (RG-64).\n- Operations and schemas are binding. The status codes and problem types listed for each\n  operation are provisional until the story that implements it, which amends them here\n  first.\n- An operation, request format or field declared here but not implemented yet answers\n  `501` with the problem type `urn:hippo:problem:not-implemented`.\n- The JSON body of an implemented operation is strict: a member this contract does not\n  declare, or data after the JSON value, answers `400` with `about:blank` before the\n  operation runs, so that a misspelt field is refused rather than silently ignored.\n- A JSON body is 1 MiB at most; a larger one answers `413` with `about:blank`. A\n  multipart body is 21 MiB at most, each of its text fields 1 MiB.\n- Every response carries `X-Content-Type-Options: nosniff`.\n\n## Problem types\n\nErrors use `application/problem+json` (RFC 9457, schema `Problem`); `detail` is in French\nand can be shown as is. Generic HTTP errors (`400` for a request that breaks this\ncontract, `401`, `404` for an unknown route or another user's resource, `415`) use\n`about:blank`. Business errors use one of these types:\n\n| Type (`urn:hippo:problem:…`) | Status | Meaning |\n| --- | --- | --- |\n| `invalid-url` | 400 | The URL of a capture is not a valid `http` or `https` URL (RG-02) |\n| `empty-note` | 400 | The text of a note is empty (RG-02), for a capture or an edit |\n| `empty-capture` | 400 | The capture holds neither a URL, a note nor an image (RG-02) |\n| `ambiguous-capture` | 400 | The capture holds a URL and a note, or a note and a capture note (RG-07) |\n| `unsupported-image` | 400 | The image is not JPEG, PNG, HEIC or WebP (RG-02) |\n| `invalid-tag` | 400 | A tag name holds another character than unaccented lower-case letters, digits and dashes once normalised, or is empty (RG-58) |\n| `too-many-tags` | 400 | More than 5 distinct tags once normalised (RG-58, RG-60) |\n| `unknown-category` | 400 | The category is unknown, deleted or another user's (RG-50, RG-90) |\n| `unknown-content-type` | 400 | The content type is unknown, deleted or merged (RG-57, RG-72) |\n| `unknown-tag` | 400 | The tag is unknown, merged or another user's (RG-74, RG-90) |\n| `image-too-large` | 413 | The image exceeds 20 MB (RG-02) |\n| `private-item` | 409 | A private item is never sent to the AI nor reanalysed (RG-12, RG-14, RG-33) |\n| `budget-exceeded` | 409 | The monthly AI budget is reached (RG-81) |\n| `not-ready` | 409 | The item is still being extracted (RG-33) |\n| `already-submitted` | 409 | The item is already in tonight's batch (RG-33) |\n| `analysis-busy` | 409 | Another analysis is running (RG-33) |\n| `analysis-unavailable` | 503 | No usable answer can come from the AI service (RG-33) |\n| `not-retryable` | 409 | Only a failed or analysed item can be queued again (RG-35) |\n| `name-taken` | 409 | Another category under the same parent, another content type, or another tag of the user has this normalised name: at a creation, a renaming or a move (RG-54, RG-72, RG-74) |\n| `category-loop` | 400 | A category can be placed neither under itself nor under a category below it (RG-51) |\n| `category-not-empty` | 409 | Only an empty category can be deleted: no live item, private ones included, and no live subcategory, proposed ones included (RG-74) |\n| `invalid-merge-target` | 400 | A category, type or tag cannot be merged into itself, nor a category into one below it, at any level (RG-74) |\n| `type-not-proposed` | 409 | Only a proposed content type can be merged into another one (RG-72) |\n| `sync-expired` | 410 | The sync token or cursor is no longer valid (older than 30 days, older than a purged tombstone, from another database or a restored backup): drop the cache and sync again without a token (ADR-0035) |\n| `not-implemented` | 501 | Declared in this contract, not implemented yet |\n"
   },
@@ -594,7 +594,7 @@
       "get": {
         "operationId": "listCategories",
         "summary": "Category tree",
-        "description": "Every live category of the user, active and proposed, flat with `parent_id`, at any depth\n(RG-51), in creation order (by id). Each is answered as the sync answers it: its own and\ndisplayed colours, and the count of the user's live items in it and in every category\nbelow it, private ones included (RG-59). Never a deleted or merged category.\n",
+        "description": "Every live category of the user, active and proposed, flat with `parent_id`, at any depth\n(RG-51), in creation order (by id). Each is answered as the sync answers it: its own and\ndisplayed colours and icons, and the count of the user's live items in it and in every\ncategory below it, private ones included (RG-59, RG-130). Never a deleted or merged category.\n",
         "tags": [
           "classification"
         ],
@@ -617,7 +617,7 @@
       "post": {
         "operationId": "createCategory",
         "summary": "Create a category",
-        "description": "Creates an `active` category: a root, or under any live category of the user, at any\nlevel, active or proposed, whose status does not change (RG-51, RG-72). Name and\ndescription are trimmed (RG-09); the colour is stored in upper case.\n\nRefusals, in this order: `400 about:blank` (a body that breaks this contract, forms\nincluded), `400 unknown-category` (the parent is unknown, deleted, merged or another\nuser's), `409 name-taken` (a live category, active or proposed, has the same normalised\nname under this parent, RG-54). Nothing is written then. A deleted category's name is free.\n",
+        "description": "Creates an `active` category: a root, or under any live category of the user, at any\nlevel, active or proposed, whose status does not change (RG-51, RG-72). Name and\ndescription are trimmed (RG-09); the colour is stored in upper case. Without an `icon`, or\nwith null, the category displays the one it inherits (RG-130).\n\nRefusals, in this order: `400 about:blank` (a body that breaks this contract, forms\nincluded), `400 unknown-category` (the parent is unknown, deleted, merged or another\nuser's), `409 name-taken` (a live category, active or proposed, has the same normalised\nname under this parent, RG-54). Nothing is written then. A deleted category's name is free.\n",
         "tags": [
           "classification"
         ],
@@ -643,7 +643,7 @@
             }
           },
           "400": {
-            "description": "`unknown-category`; `about:blank` for a body that breaks this contract (undeclared member, data after the value, wrong type, missing or null name, a name, description or colour outside its form).",
+            "description": "`unknown-category`; `about:blank` for a body that breaks this contract (undeclared member, data after the value, wrong type, missing or null name, a name, description or colour outside its form, an icon out of the list).",
             "$ref": "#/components/responses/Problem"
           },
           "401": {
@@ -665,7 +665,7 @@
       "patch": {
         "operationId": "updateCategory",
         "summary": "Rename, move, recolour a category, or accept a proposal",
-        "description": "Applies every member of the body in one write, all or nothing: when one member is\nrefused, nothing is applied. An absent member changes nothing; a body that changes\nnothing writes nothing, `updated_at` included. `null` makes the category a root\n(`parent_id`), clears `description`, makes the category inherit its colour (`color`).\n\n**Acceptance** (RG-72): `status` `active`, or a name that differs, once trimmed, from the\nstored name trimmed (« kubernetes » to « Kubernetes » does), makes a proposed category\n`active`. Moving, describing or recolouring it does not. Accepting a subcategory accepts\nno category above it. `proposal_reason` is kept. An active category never becomes\nproposed again.\n\n**Move**: under any live category of the user, at any level, active or proposed, or to\nthe root, except under itself or a category below it. Every category below it follows;\nnone of them is written unless its displayed colour changes, and no item is (RG-51).\n\n**Colour** (RG-59): when the displayed colour of a category changes, every live category\nbelow it that inherits it, at any level, is written too, each after the one above it, so\nthat the next sync answers them.\n\nRefusals, in this order: `400 about:blank` (malformed id, body, forms); `404` (the\ncategory is unknown, deleted, merged or another user's, RG-90); `400 unknown-category`\n(the new parent is unknown, deleted, merged or another user's); `400 category-loop` (the\nnew parent is the category itself or a category below it, at any level); `409 name-taken`\n(a live category has the same normalised name under the final parent, RG-54, RG-74). An\nunchanged parent is not checked.\n",
+        "description": "Applies every member of the body in one write, all or nothing: when one member is\nrefused, nothing is applied. An absent member changes nothing; a body that changes\nnothing writes nothing, `updated_at` included. `null` makes the category a root\n(`parent_id`), clears `description`, makes the category inherit its colour (`color`) or its\nicon (`icon`).\n\n**Acceptance** (RG-72): `status` `active`, or a name that differs, once trimmed, from the\nstored name trimmed (« kubernetes » to « Kubernetes » does), makes a proposed category\n`active`. Moving, describing or recolouring it, or choosing its icon, does not.\nAccepting a subcategory accepts no category above it. `proposal_reason` is kept. An active\ncategory never becomes proposed again.\n\n**Move**: under any live category of the user, at any level, active or proposed, or to\nthe root, except under itself or a category below it. Every category below it follows;\nnone of them is written unless its displayed colour or icon changes, and no item is\n(RG-51).\n\n**Colour and icon** (RG-59, RG-130): when the displayed colour or icon of a category\nchanges, every live category below it that inherits it, at any level, is written too,\nonce, each after the one above it, so that the next sync answers them.\n\nRefusals, in this order: `400 about:blank` (malformed id, body, forms); `404` (the\ncategory is unknown, deleted, merged or another user's, RG-90); `400 unknown-category`\n(the new parent is unknown, deleted, merged or another user's); `400 category-loop` (the\nnew parent is the category itself or a category below it, at any level); `409 name-taken`\n(a live category has the same normalised name under the final parent, RG-54, RG-74). An\nunchanged parent is not checked.\n",
         "tags": [
           "classification"
         ],
@@ -691,7 +691,7 @@
             }
           },
           "400": {
-            "description": "`unknown-category`, `category-loop`; `about:blank` for a malformed id or a body that breaks this contract (undeclared member, data after the value, wrong type, `{}`, null for `name` or `status`, another status than `active`, a name, description or colour outside its form).",
+            "description": "`unknown-category`, `category-loop`; `about:blank` for a malformed id or a body that breaks this contract (undeclared member, data after the value, wrong type, `{}`, null for `name` or `status`, another status than `active`, a name, description or colour outside its form, an icon out of the list).",
             "$ref": "#/components/responses/Problem"
           },
           "401": {
@@ -742,7 +742,7 @@
       "post": {
         "operationId": "mergeCategory",
         "summary": "Merge a category into another",
-        "description": "Moves every live item, private ones included, and every live category directly under the\ncategory, each with all that is below it, into the target, then deletes the category, in\none write, all or nothing (RG-72, RG-74). It cannot be undone.\n\n- A category directly under the merged one whose normalised name a live category directly\n  under the target has is merged into that one: its items move there, it is deleted, and\n  the categories under these two are reunited in the same way, level after level. The\n  others move under the target. The merged category itself never counts among those under\n  the target: merged into a category above it, it gives its place to the category of the\n  same name that it holds.\n- A `proposed` target becomes `active` when the category merged into it is `active`, and\n  so does a subcategory of the target, at any level, when the one reunited with it is. No\n  other status changes.\n- The target, and the subcategories merged into, keep their name, colour and description.\n  Pins, corrections by hand, analysis dates and fiches do not change; nothing is queued\n  for analysis and no item comes back to the review (RG-61, RG-70).\n- As long as the tombstone of the merged category lives (30 days), an answer of the AI\n  that names it by its id is filed in the live category its merges end at (RG-35).\n\nRefusals, in this order: `400 about:blank` (malformed id, body); `404` (the category is\nunknown, deleted, merged or another user's, RG-90); `400 invalid-merge-target` (into\nitself); `400 unknown-category` (the target is unknown, deleted, merged or another\nuser's); `400 invalid-merge-target` (into a category below it, at any level, RG-51).\nNothing is written then.\n\n**Sent again**: a category already merged, and not purged yet, merged into the live\ncategory its merges end at answers `200` with that category and writes nothing; into any\nother one, `404`.\n",
+        "description": "Moves every live item, private ones included, and every live category directly under the\ncategory, each with all that is below it, into the target, then deletes the category, in\none write, all or nothing (RG-72, RG-74). It cannot be undone.\n\n- A category directly under the merged one whose normalised name a live category directly\n  under the target has is merged into that one: its items move there, it is deleted, and\n  the categories under these two are reunited in the same way, level after level. The\n  others move under the target. The merged category itself never counts among those under\n  the target: merged into a category above it, it gives its place to the category of the\n  same name that it holds.\n- A `proposed` target becomes `active` when the category merged into it is `active`, and\n  so does a subcategory of the target, at any level, when the one reunited with it is. No\n  other status changes.\n- The target, and the subcategories merged into, keep their name, colour, icon and\n  description.\n  Pins, corrections by hand, analysis dates and fiches do not change; nothing is queued\n  for analysis and no item comes back to the review (RG-61, RG-70).\n- As long as the tombstone of the merged category lives (30 days), an answer of the AI\n  that names it by its id is filed in the live category its merges end at (RG-35).\n\nRefusals, in this order: `400 about:blank` (malformed id, body); `404` (the category is\nunknown, deleted, merged or another user's, RG-90); `400 invalid-merge-target` (into\nitself); `400 unknown-category` (the target is unknown, deleted, merged or another\nuser's); `400 invalid-merge-target` (into a category below it, at any level, RG-51).\nNothing is written then.\n\n**Sent again**: a category already merged, and not purged yet, merged into the live\ncategory its merges end at answers `200` with that category and writes nothing; into any\nother one, `404`.\n",
         "tags": [
           "classification"
         ],
@@ -2039,6 +2039,8 @@
           "proposal_reason",
           "color",
           "display_color",
+          "icon",
+          "display_icon",
           "item_count",
           "created_at",
           "updated_at"
@@ -2090,6 +2092,21 @@
               "#3A7D44"
             ]
           },
+          "icon": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CategoryIcon"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Icon set on this category; null inherits from the nearest category above that has one (RG-130)."
+          },
+          "display_icon": {
+            "$ref": "#/components/schemas/CategoryIcon",
+            "description": "Icon to display, after inheritance; `folder` when neither the category nor any above has one (RG-130)."
+          },
           "item_count": {
             "type": "integer",
             "description": "Items in the category and in every category below it."
@@ -2103,6 +2120,95 @@
             "format": "date-time"
           }
         }
+      },
+      "CategoryIcon": {
+        "type": "string",
+        "description": "Icon of a category (RG-130): the key of a drawing, neither the name of an SF Symbol nor a\ncategory. Each client maps the keys to its own drawings, and offers them in this order.\n\nThis list only grows: a key is never removed, renamed nor given another meaning. A client\nthat receives a key it does not know draws `folder` and keeps the key. The server refuses\na key it does not know with `400 about:blank`.\n",
+        "enum": [
+          "folder",
+          "house",
+          "sofa",
+          "washing_machine",
+          "key",
+          "bubbles",
+          "cutlery",
+          "cup",
+          "carrot",
+          "wine_glass",
+          "heart",
+          "medical_kit",
+          "pills",
+          "running",
+          "dumbbell",
+          "ball",
+          "bicycle",
+          "trophy",
+          "credit_card",
+          "banknote",
+          "chart",
+          "briefcase",
+          "building",
+          "newspaper",
+          "person",
+          "people",
+          "family",
+          "gift",
+          "theatre_masks",
+          "paint_palette",
+          "music_note",
+          "headphones",
+          "film",
+          "television",
+          "book",
+          "books",
+          "camera",
+          "photo",
+          "leaf",
+          "tree",
+          "mountain",
+          "sun",
+          "water_drop",
+          "paw",
+          "bird",
+          "airplane",
+          "map",
+          "map_pin",
+          "suitcase",
+          "tent",
+          "globe",
+          "car",
+          "train",
+          "boat",
+          "cart",
+          "clothes",
+          "graduation_cap",
+          "pencil",
+          "atom",
+          "test_tube",
+          "computer",
+          "code",
+          "smartphone",
+          "database",
+          "server",
+          "cloud",
+          "hard_drive",
+          "package",
+          "cycle",
+          "layers",
+          "sparkles",
+          "magic_wand",
+          "brain",
+          "game_controller",
+          "hammer",
+          "tools",
+          "gear",
+          "scissors",
+          "lock",
+          "shield",
+          "light_bulb",
+          "star",
+          "puzzle"
+        ]
       },
       "CategoryList": {
         "type": "object",
@@ -2154,6 +2260,17 @@
             ],
             "pattern": "^#[0-9A-Fa-f]{6}$",
             "description": "Stored in upper case; null inherits from the nearest category above that has one (RG-59)."
+          },
+          "icon": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CategoryIcon"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null or absent inherits from the nearest category above that has one (RG-130)."
           }
         }
       },
@@ -2191,6 +2308,17 @@
             ],
             "pattern": "^#[0-9A-Fa-f]{6}$",
             "description": "Stored in upper case; null inherits from the nearest category above that has one (RG-59)."
+          },
+          "icon": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CategoryIcon"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null inherits from the nearest category above that has one (RG-130)."
           },
           "status": {
             "type": "string",

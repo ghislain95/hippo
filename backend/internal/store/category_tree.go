@@ -8,7 +8,7 @@ import (
 
 // categoryTree is the live categories of one user, at any depth (RG-51, category-levels design
 // D1). It answers every question about the shape of the tree: what is below a category, its root,
-// the colour it inherits. No write of the store makes a loop, but every walk keeps the ids it has
+// the colour and the icon it inherits. No write of the store makes a loop, but every walk keeps the ids it has
 // seen, so that it ends even on one written in the database by other means.
 type categoryTree struct {
 	rows map[int64]categoryRow
@@ -20,7 +20,7 @@ type categoryTree struct {
 // whose parent is not live is in the tree, under no category of it.
 func readCategoryTree(ctx context.Context, tx *sql.Tx, userID string) (categoryTree, error) {
 	rows, err := tx.QueryContext(ctx,
-		`SELECT id, name, COALESCE(name_key, ''), parent_id, description, color, status FROM categories
+		`SELECT id, name, COALESCE(name_key, ''), parent_id, description, color, icon, status FROM categories
 		 WHERE user_id = ? AND deleted_at IS NULL ORDER BY id`, userID)
 	if err != nil {
 		return categoryTree{}, fmt.Errorf("read category tree: %w", err)
@@ -29,7 +29,7 @@ func readCategoryTree(ctx context.Context, tx *sql.Tx, userID string) (categoryT
 	tree := categoryTree{rows: map[int64]categoryRow{}, childIDs: map[int64][]int64{}}
 	for rows.Next() {
 		var c categoryRow
-		if err := rows.Scan(&c.id, &c.name, &c.nameKey, &c.parentID, &c.description, &c.color, &c.status); err != nil {
+		if err := rows.Scan(&c.id, &c.name, &c.nameKey, &c.parentID, &c.description, &c.color, &c.icon, &c.status); err != nil {
 			return categoryTree{}, fmt.Errorf("read category tree: %w", err)
 		}
 		tree.rows[c.id] = c
@@ -114,19 +114,38 @@ func (t categoryTree) rootOf(id int64) (int64, bool) {
 	return chain[len(chain)-1].id, true
 }
 
-// inheritedColor returns the colour of the nearest category above id that has one, nil when none
-// has (RG-59).
-func (t categoryTree) inheritedColor(id int64) *string {
+// inherited returns what own gives for the nearest category above id that has one, nil when none
+// has.
+func (t categoryTree) inherited(id int64, own func(categoryRow) sql.Null[string]) *string {
 	chain, _ := t.above(id)
 	for _, c := range chain {
-		if c.color.Valid {
-			return ptr(c.color)
+		if value := own(c); value.Valid {
+			return &value.V
 		}
 	}
 	return nil
 }
 
-// displayColor is the colour the category id displays (RG-59).
-func (t categoryTree) displayColor(id int64) string {
-	return SyncCategory{Color: ptr(t.rows[id].color), InheritedColor: t.inheritedColor(id)}.DisplayColor()
+// inheritedColor returns the colour of the nearest category above id that has one, nil when none
+// has (RG-59).
+func (t categoryTree) inheritedColor(id int64) *string {
+	return t.inherited(id, func(c categoryRow) sql.Null[string] { return c.color })
+}
+
+// inheritedIcon returns the icon of the nearest category above id that has one, nil when none has
+// (RG-130).
+func (t categoryTree) inheritedIcon(id int64) *string {
+	return t.inherited(id, func(c categoryRow) sql.Null[string] { return c.icon })
+}
+
+// categoryDisplay is what a category shows beside its name, comparable by ==.
+type categoryDisplay struct{ color, icon string }
+
+// display is what the category id shows, its own members or those it inherits (RG-59, RG-130).
+func (t categoryTree) display(id int64) categoryDisplay {
+	c := SyncCategory{
+		Color: ptr(t.rows[id].color), InheritedColor: t.inheritedColor(id),
+		Icon: ptr(t.rows[id].icon), InheritedIcon: t.inheritedIcon(id),
+	}
+	return categoryDisplay{color: c.DisplayColor(), icon: c.DisplayIcon()}
 }

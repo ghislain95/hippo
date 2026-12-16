@@ -10,7 +10,7 @@ import {
   type Item,
 } from '@/features/offline/__fixtures__/builders';
 import { tearDown } from '@/features/offline/__fixtures__/harness';
-import { inTab, pressTab, renderApp, styleOf, within } from '@/testing/renderApp';
+import { categoryIconIn, inTab, pressTab, renderApp, within } from '@/testing/renderApp';
 import tokens from '@/ui/theme/tokens.json';
 
 afterEach(async () => {
@@ -143,11 +143,9 @@ describe('A card tells what the item is', () => {
       [anItem({ title: 'Invalide', category_id: 1 }), anItem({ title: 'Valide', category_id: 3 })],
       [{ ...DEV, display_color: 'rouge' }, aCategory(3, 'Cuisine', { display_color: '#C2571A' })],
     );
-    const dot = (title: string) =>
-      styleOf(within(cardOf(title)).getByTestId('category-dot')).backgroundColor;
 
-    expect(dot('Invalide')).toBe(tokens.colors.light.accent);
-    expect(dot('Valide')).toBe('#C2571A');
+    expect(categoryIconIn(cardOf('Invalide'))?.colour).toBe(tokens.colors.light.accent);
+    expect(categoryIconIn(cardOf('Valide'))?.colour).toBe('#C2571A');
   });
 });
 
@@ -208,7 +206,7 @@ describe('A card tells where the item stands', () => {
     await app.syncs({ deletedCategories: [1] });
 
     expect(badgesOf('Orphelin')).toEqual([]);
-    expect(within(cardOf('Orphelin')).queryByTestId('category-dot')).toBeNull();
+    expect(categoryIconIn(cardOf('Orphelin'))).toBeNull();
   });
 });
 

@@ -64,6 +64,7 @@ type Creation struct {
 	ParentID    *int64
 	Description *string
 	Color       *string
+	Icon        *string // a key of the contract's list, checked by the caller (category-icons design D2)
 }
 
 // Edit is the edit of a category as the user sent it (CategoryPatch): a nil pointer, or a Change
@@ -73,6 +74,7 @@ type Edit struct {
 	ParentID    store.Change[int64]
 	Description store.Change[string]
 	Color       store.Change[string]
+	Icon        store.Change[string] // a key of the contract's list, checked by the caller
 	Status      *string
 }
 
@@ -87,6 +89,7 @@ func (e Edit) members() []string {
 		{"parent_id", e.ParentID.Set},
 		{"description", e.Description.Set},
 		{"color", e.Color.Set},
+		{"icon", e.Icon.Set},
 		{"status", e.Status != nil},
 	} {
 		if m.present {
@@ -101,7 +104,7 @@ func (e Edit) check() (store.CategoryEdit, error) {
 	if len(e.members()) == 0 {
 		return store.CategoryEdit{}, &ValidationError{Field: "body", Reason: "no member"}
 	}
-	edit := store.CategoryEdit{ParentID: e.ParentID}
+	edit := store.CategoryEdit{ParentID: e.ParentID, Icon: e.Icon}
 	if e.Name != nil {
 		name, err := checkName(*e.Name, MaxNameLength)
 		if err != nil {
@@ -147,7 +150,7 @@ func (s *Service) Create(ctx context.Context, userID string, c Creation) (store.
 		return store.SyncCategory{}, err
 	}
 	created, err := s.store.CreateCategory(ctx, userID, store.NewCategory{
-		Name: name, ParentID: c.ParentID, Description: description.Value, Color: color.Value,
+		Name: name, ParentID: c.ParentID, Description: description.Value, Color: color.Value, Icon: c.Icon,
 	})
 	if err != nil {
 		return store.SyncCategory{}, err

@@ -617,6 +617,29 @@ export function styleOf(element: Host): Record<string, unknown> {
   return { ...StyleSheet.flatten(element.props.style) };
 }
 
+export type DrawnIcon = {
+  symbol: unknown;
+  colour: unknown;
+  size: number;
+  /** The colour of the square behind it; null when it is bare. */
+  square: unknown;
+};
+
+/** The icon of a category drawn under `root` (a row, a card, a screen); null without one. */
+export function categoryIconIn(root: Host): DrawnIcon | null {
+  const [icon] = hosts((node) => node.props.testID === 'category-icon', root);
+  const [symbol] = icon === undefined ? [] : hosts((node) => /SymbolModule/.test(node.type), icon);
+  if (icon === undefined || symbol === undefined) {
+    return null;
+  }
+  return {
+    symbol: symbol.props.name,
+    colour: symbol.props.tintColor,
+    size: Number(symbol.props.size),
+    square: styleOf(icon).backgroundColor ?? null,
+  };
+}
+
 /** Every text drawn by the app, or under `root`. */
 export function allTexts(root: Host | null = screen.root): Host[] {
   return hosts((node) => node.type === 'Text', root);

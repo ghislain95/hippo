@@ -308,14 +308,16 @@ describe('An item is read with the names the copy holds', () => {
     const recipe = anItem({ title: 'Tarte', content_type: 'recipe', category_id: 3, tag_ids: [1] });
     const h = await copyWith({
       items: [recipe],
-      categories: [{ ...CUISINE, display_color: '#C2571A' }],
+      categories: [
+        { ...CUISINE, display_color: '#C2571A', icon: 'cutlery', display_icon: 'cutlery' },
+      ],
       contentTypes: [aContentType('recipe', 'Recette')],
       tags: [aTag(1, 'dessert')],
     });
 
     expect(await getEntry(h.db, recipe.id)).toEqual({
       item: recipe,
-      category: { id: 3, name: 'Cuisine', color: '#C2571A', parents: [] },
+      category: { id: 3, name: 'Cuisine', color: '#C2571A', icon: 'cutlery', parents: [] },
       contentTypeName: 'Recette',
       tags: [{ id: 1, name: 'dessert' }],
     });
@@ -587,6 +589,7 @@ describe('A card carries the names the copy holds', () => {
         id: 2,
         name: 'Java & Spring',
         color: '#3A7D44',
+        icon: 'folder',
         parents: [{ id: 1, name: 'Dev' }],
       },
       contentTypeName: 'Recette',
