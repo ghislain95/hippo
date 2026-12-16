@@ -400,6 +400,36 @@ func TestMonthSpend(t *testing.T) {
 			t.Errorf("MonthSpend of the other user = %v, %v; want 9 (calls only)", got, err)
 		}
 	})
+
+	t.Run("adds the calls of the editions of the user sent in the bounds", func(t *testing.T) {
+		st, path := storetest.OpenWithPath(t)
+		owner, other := newUser(t, st, "owner"), newUser(t, st, "other")
+		from := time.Date(2027, 1, 31, 23, 0, 0, 0, time.UTC) // 1 February 2027, 00:00 in Paris
+		to := time.Date(2027, 2, 28, 23, 0, 0, 0, time.UTC)
+		storetest.InsertBatch(t, path, owner, storetest.Batch{
+			ID: "01JB8Z6Q4M1X2Y3Z4A5B6C7DD1", Status: "ended", AnthropicBatchID: ptr("msgbatch_1"),
+			ItemCount: 1, CostUSD: ptr(1.5), CreatedAt: from.Add(time.Hour),
+		})
+		for _, c := range []struct {
+			user string
+			sent time.Time
+			cost float64
+		}{
+			{owner, from.Add(-time.Millisecond), 0.75}, // the month before
+			{owner, from, 0.25},
+			{owner, to.Add(-time.Millisecond), 0.125},
+			{owner, to, 0.5}, // the month after
+			{other, from.Add(time.Hour), 0.0625},
+		} {
+			storetest.AddEditionCall(t, st, c.user, c.sent, c.cost)
+		}
+		if got, err := st.MonthSpend(ctx, owner, from, to); err != nil || got != 1.875 {
+			t.Errorf("MonthSpend = %v, %v; want 1.875 (a batch of 1.50 and calls of 0.25 and 0.125)", got, err)
+		}
+		if got, err := st.MonthSpend(ctx, other, from, to); err != nil || got != 0.0625 {
+			t.Errorf("MonthSpend of the other user = %v, %v; want 0.0625", got, err)
+		}
+	})
 }
 
 func TestRecordAnalysisCall(t *testing.T) {

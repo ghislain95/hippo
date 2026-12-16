@@ -1,0 +1,96 @@
+package newswriting
+
+import (
+	"encoding/json/jsontext"
+	"encoding/json/v2"
+	"errors"
+
+	"github.com/ghislain95/hippo/backend/internal/edition"
+	"github.com/ghislain95/hippo/backend/internal/store"
+)
+
+// The reading of an answer (design D5): strict on its form, tolerant on its entries. encoding/json/v2
+// refuses what encoding/json lets pass: a member repeated, a name in another case, text after the
+// value. A member that the schema does not have is ignored.
+
+// errForm: the answer is not the expected call with its required members. It holds nothing of it.
+var errForm = errors.New("the answer has not the form of the tool")
+
+// reasons are those an article may be set aside for.
+var reasons = map[string]bool{"already_told": true, "price_forecast": true}
+
+// readSorting reads the input of sort_general or sort_tech, and returns the reasons of the articles
+// set aside beside it, in the same order. A pointer left nil, or a list, tells a
+// member that is missing or null.
+func readSorting(raw []byte, section string) (sorting edition.Sorting, why []string, err error) {
+	var answer struct {
+		Events []struct {
+			Articles   []int          `json:"articles"`
+			Importance jsontext.Value `json:"importance"`
+			Topic      jsontext.Value `json:"topic"`
+		} `json:"events"`
+		SetAside []struct {
+			Article *int    `json:"article"`
+			Reason  *string `json:"reason"`
+		} `json:"set_aside"`
+	}
+	if err := json.Unmarshal(raw, &answer); err != nil || answer.Events == nil || answer.SetAside == nil {
+		return edition.Sorting{}, nil, errForm
+	}
+	for _, e := range answer.Events {
+		sorted := edition.SortedEvent{Articles: e.Articles}
+		worth, dest := e.Importance, &sorted.Importance
+		if section == store.SectionTech {
+			worth, dest = e.Topic, &sorted.Topic
+		}
+		// The member of the other section is not in this schema: it is not even read.
+		if e.Articles == nil || worth.Kind() != '"' || json.Unmarshal(worth, dest) != nil {
+			return edition.Sorting{}, nil, errForm
+		}
+		sorting.Events = append(sorting.Events, sorted)
+	}
+	for _, a := range answer.SetAside {
+		if a.Article == nil || a.Reason == nil {
+			return edition.Sorting{}, nil, errForm
+		}
+		if reasons[*a.Reason] {
+			sorting.SetAside, why = append(sorting.SetAside, *a.Article), append(why, *a.Reason)
+		}
+	}
+	return sorting, why, nil
+}
+
+// writtenEvent is an event of the input of write_events.
+type writtenEvent struct {
+	Event     *int              `json:"event"`
+	Title     *string           `json:"title"`
+	Sentences []writtenSentence `json:"sentences"`
+}
+
+type writtenSentence struct {
+	Text    *string `json:"text"`
+	Sources []int   `json:"sources"`
+	// ForecastBy is the author of a price forecast; empty or null, it is no forecast.
+	ForecastBy string `json:"forecast_by"`
+}
+
+// readTexts reads the input of write_events. The pointers of what it returns are not nil.
+func readTexts(raw []byte) ([]writtenEvent, error) {
+	var answer struct {
+		Events []writtenEvent `json:"events"`
+	}
+	if err := json.Unmarshal(raw, &answer); err != nil || answer.Events == nil {
+		return nil, errForm
+	}
+	for _, e := range answer.Events {
+		if e.Event == nil || e.Title == nil || e.Sentences == nil {
+			return nil, errForm
+		}
+		for _, s := range e.Sentences {
+			if s.Text == nil || s.Sources == nil {
+				return nil, errForm
+			}
+		}
+	}
+	return answer.Events, nil
+}

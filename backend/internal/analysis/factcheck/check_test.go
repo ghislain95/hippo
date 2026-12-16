@@ -344,7 +344,7 @@ func TestHostileSources(t *testing.T) {
 			for i := 0; b.Len() < size; i++ {
 				fmt.Fprintf(&b, "%d;", i)
 			}
-			return b.String()
+			return b.String()[:size]
 		}(),
 		"digits": fill("9"), "grouped digits": fill("999 "), "dots": fill("1."), "commas": fill("1,"), "mixed": fill("1.1,"),
 		"dashes": fill("-"), "underscores": fill("_"), "snake": fill("a_"), "dotted": fill("ab."), "keys": fill("a="), "quotes": fill(`a="`),
@@ -354,11 +354,8 @@ func TestHostileSources(t *testing.T) {
 		"sentences": fill("A. "), "hours": fill("1 h "), "options": fill("--ab "), "accents": fill("é"), "short options": fill("-Xa1 "), "steps": fill("step 1"), "labels": fill("À lire aussi 1 "), "label lines": fill("Voir aussi sur a 1\n"), "shares": fill("Languages: Java 9 %, "), "counters": fill("Stars 1 "),
 	} {
 		t.Run(name, func(t *testing.T) {
-			start := time.Now()
-			got := check(t, source, "titre", note(t, "rien"))
-			if took := time.Since(start); took > 5*time.Second {
-				t.Errorf("checked in %s", took)
-			}
+			var got factcheck.Missing
+			followsLength(t, size, func(n int) { got = check(t, source[:n], "titre", note(t, "rien")) })
 			if len(got.Passages) > factcheck.MaxPassages {
 				t.Errorf("%d passages", len(got.Passages))
 			}
@@ -369,6 +366,33 @@ func TestHostileSources(t *testing.T) {
 			}
 		})
 	}
+}
+
+// followsLength fails when the time of run grows faster than the length n of its text. A quarter of
+// the length read 4 times takes as long as the whole when each step is linear. A quadratic step takes
+// 4 times less in quarters: one that costs twice the rest makes the whole twice as long, and fails.
+// No limit in seconds holds: under -race, a loaded CI machine is 40 times slower than a quiet one.
+// Both sides last as long, so the load cuts into both alike, where a short run alone slips between
+// two interruptions. It may still fall on one side: one good pair is enough, out of 10, or of those
+// of the first minute, 3 at least. The last run is on the whole length.
+func followsLength(t *testing.T, size int, run func(n int)) {
+	t.Helper()
+	const harmless = 50 * time.Millisecond // below it, the clock measures its own noise
+	var quarters, whole time.Duration
+	first := time.Now()
+	for try := 0; try < 3 || try < 10 && time.Since(first) < time.Minute; try++ {
+		start := time.Now()
+		for range 4 {
+			run(size / 4)
+		}
+		quarters = time.Since(start)
+		start = time.Now()
+		run(size)
+		if whole = time.Since(start); whole < harmless || whole < 2*quarters {
+			return
+		}
+	}
+	t.Errorf("%d bytes take %s, the same in 4 parts %s", size, whole, quarters)
 }
 
 // evalCase is a case of the eval set with the fiche Haiku 5.5 wrote for it in the first run

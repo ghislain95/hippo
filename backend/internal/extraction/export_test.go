@@ -281,3 +281,15 @@ func MeasureVideoChild(argv []string, body []byte, id string) (ChildMeasure, err
 
 // ParseFeed exposes parseFeed to the tests of extraction_test.
 var ParseFeed = parseFeed
+
+// RobotsAllow parses the robots.txt body for agent and tells whether it allows target, the path
+// and query of a page.
+func RobotsAllow(body []byte, agent, target string) bool {
+	return parseRobots(body, agent).allows(target)
+}
+
+// MaxRobotsSize exposes maxRobotsSize to the tests of extraction_test.
+const MaxRobotsSize = maxRobotsSize
+
+// MaxPageAddress exposes maxPageAddress to the tests of extraction_test.
+const MaxPageAddress = maxPageAddress

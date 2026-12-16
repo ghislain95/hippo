@@ -3,12 +3,13 @@
 // (docs/prompt/README.md, ADR-0006, ADR-0031), and emits the fiche schemas as OpenAPI
 // components for the API contract (ADR-0035). It also copies the fixed part and the version of
 // the system prompt (docs/prompt/system-prompt.md) into a JSON file the backend embeds, since an
-// embed directive cannot reach docs/ (design.md D4 of submit-nightly-batch).
+// embed directive cannot reach docs/ (design.md D4 of submit-nightly-batch), and, into another, the
+// prompts and tool schemas of the morning editions (docs/prompt/edition, news-writing design D12).
 //
 // Usage:
 //
-//	schemabundle -schemas <dir> -examples <dir> -out <file> -openapi-out <file> -prompt <file> -prompt-out <file>          write all three
-//	schemabundle -schemas <dir> -examples <dir> -out <file> -openapi-out <file> -prompt <file> -prompt-out <file> -check   fail if stale
+//	schemabundle -schemas <dir> -examples <dir> -out <file> -openapi-out <file> -prompt <file> -prompt-out <file> -edition <dir> -edition-out <file>          write them all
+//	schemabundle -schemas <dir> -examples <dir> -out <file> -openapi-out <file> -prompt <file> -prompt-out <file> -edition <dir> -edition-out <file> -check   fail if stale
 package main
 
 import (
@@ -18,6 +19,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"slices"
 )
 
 func main() {
@@ -35,12 +37,14 @@ func run(args []string, stdout io.Writer) error {
 	openAPIOut := flags.String("openapi-out", "", "OpenAPI components file of the fiches")
 	promptSource := flags.String("prompt", "", "system prompt (docs/prompt/system-prompt.md)")
 	promptOut := flags.String("prompt-out", "", "generated copy of the fixed part and version of the prompt")
+	editionSource := flags.String("edition", "", "directory of the prompts and schemas of the editions (docs/prompt/edition)")
+	editionOut := flags.String("edition-out", "", "generated copy of the prompts and schemas of the editions")
 	check := flags.Bool("check", false, "do not write: fail if the bundled file is not up to date")
 	if err := flags.Parse(args); err != nil {
 		return err
 	}
-	if *schemasDir == "" || *examplesDir == "" || *out == "" || *openAPIOut == "" || *promptSource == "" || *promptOut == "" {
-		return errors.New("-schemas, -examples, -out, -openapi-out, -prompt and -prompt-out are required")
+	if slices.Contains([]string{*schemasDir, *examplesDir, *out, *openAPIOut, *promptSource, *promptOut, *editionSource, *editionOut}, "") {
+		return errors.New("-schemas, -examples, -out, -openapi-out, -prompt, -prompt-out, -edition and -edition-out are required")
 	}
 
 	bundled, err := Bundle(*schemasDir, rootSchema)
@@ -64,11 +68,15 @@ func run(args []string, stdout io.Writer) error {
 	if err != nil {
 		return err
 	}
+	edition, err := EditionCopy(*editionSource)
+	if err != nil {
+		return err
+	}
 
 	outputs := []struct {
 		path    string
 		content []byte
-	}{{*out, bundled}, {*openAPIOut, components}, {*promptOut, prompt}}
+	}{{*out, bundled}, {*openAPIOut, components}, {*promptOut, prompt}, {*editionOut, edition}}
 	for _, output := range outputs {
 		if *check {
 			current, err := os.ReadFile(output.path)
@@ -88,6 +96,6 @@ func run(args []string, stdout io.Writer) error {
 	if *check {
 		verb = "checked, up to date:"
 	}
-	fmt.Fprintf(stdout, "schemabundle: %s %s, %s and %s, %d examples valid\n", verb, *out, *openAPIOut, *promptOut, count)
+	fmt.Fprintf(stdout, "schemabundle: %s %s, %s, %s and %s, %d examples valid\n", verb, *out, *openAPIOut, *promptOut, *editionOut, count)
 	return nil
 }

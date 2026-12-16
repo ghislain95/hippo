@@ -376,6 +376,17 @@ func TestImmediateBudget(t *testing.T) {
 		}
 	})
 
+	t.Run("The calls of the editions count for an immediate analysis", func(t *testing.T) {
+		e := newImmediateEnv(t)
+		endedBatch(t, e.passEnv, e.userID, 0, passStart.Add(-48*time.Hour), 4.5)
+		storetest.AddEditionCall(t, e.st, e.userID, passStart.Add(-time.Hour), 0.5)
+		id := e.items(t, e.userID, 1)[0]
+		e.answer(e.validTip(t, analysis.Usage{}))
+		if _, err := e.analyze(id); !errors.Is(err, analysis.ErrBudgetReached) || e.ai.Messages() != 0 {
+			t.Errorf("Analyze = %v, %d calls; want ErrBudgetReached and no call", err, e.ai.Messages())
+		}
+	})
+
 	t.Run("A batch in progress does not block an immediate analysis", func(t *testing.T) {
 		e := newImmediateEnv(t)
 		endedBatch(t, e.passEnv, e.userID, 0, passStart.Add(-48*time.Hour), 1)

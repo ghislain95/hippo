@@ -206,13 +206,14 @@ func (f fixture) sweepLibrary(t *testing.T, lib *userLibrary, other bool) {
 	})
 	lib.deleted = seeded(seed{title: "commun " + m + " supprimé"})
 	storetest.DeleteItem(t, f.dbPath, lib.userID, lib.deleted)
-	// A batch and an immediate analysis cost this Paris month.
+	// A batch, an immediate analysis and a call of an edition cost this Paris month.
 	suffix := map[bool]string{false: "1", true: "2"}[other]
 	f.batchSpent(t, lib.userID, "01JB8Z6Q4M1X2Y3Z4A5B6C7E0"+suffix, f.clock.Now().Add(-time.Hour), 0.25)
 	storetest.InsertAnalysisCall(t, f.dbPath, lib.userID, storetest.AnalysisCall{
 		ID: "01JB8Z6Q4M1X2Y3Z4A5B6C7E1" + suffix, ItemID: lib.analysed, Input: 1000, Output: 200, CostUSD: 0.125,
 		CreatedAt: f.clock.Now().Add(-time.Hour),
 	})
+	storetest.AddEditionCall(t, f.store, lib.userID, f.clock.Now().Add(-time.Hour), 0.0625)
 }
 
 // summaryFiche is a fiche of the generic template whose summary is summary.

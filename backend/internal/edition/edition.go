@@ -1,12 +1,15 @@
 // Package edition makes the morning edition of the watch (« édition »): the articles of the last
-// 48 hours that no edition gave yet, grouped by event from the words of their titles, without any AI call
-// (RG-114 to RG-116). It decides when an edition is due, groups and orders; the store reads and
-// writes. The loop that reads the sources calls it, through cmd/hippo: neither package knows the
-// other, and an edition is never made beside a reading.
+// 48 hours that no edition gave yet, gathered by the words of their titles, then sorted and told
+// by the AI when a Writer is given (RG-114 to RG-121). It decides when an edition is due, what
+// enters it and in which order; the store reads and writes, the Writer asks the AI, the Sites ask
+// the publishers. Without a Writer, or when the AI does not answer, the edition gives the titles
+// alone (RG-116). The loop that reads the sources calls it, through cmd/hippo: neither package
+// knows the other, and an edition is never made beside a reading.
 package edition
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"time"
 
@@ -17,11 +20,18 @@ import (
 const (
 	// window is the longest time an edition covers, and the age of its oldest article (RG-114).
 	window = 48 * time.Hour
+	// toldDays is the number of days before an edition whose events come back only with a new fact
+	// (RG-114).
+	toldDays = 2
 	// networkWait is how long an edition waits for a reading that gets an answer.
 	networkWait = time.Hour
 	// lastCall is the time before noon from which an edition waits no more: the next call may
 	// come 15 minutes later, plus a round of 11 minutes whose requests all time out.
 	lastCall = 30 * time.Minute
+	// aiTime is the longest time the steps with the AI and the sites take together, and aiMargin
+	// the time before noon they end at: what is not answered then is not waited for.
+	aiTime   = 15 * time.Minute
+	aiMargin = 5 * time.Minute
 )
 
 // The hours of Paris between which an edition is made (RG-114): from the reading of 5:00,
@@ -29,11 +39,19 @@ const (
 var (
 	opening = schedule.Daily{Hour: 5}
 	closing = schedule.Daily{Hour: 12}
+	// silenceEnds is the hour until which an edition waits for an AI that does not answer (RG-116).
+	silenceEnds = schedule.Daily{Hour: 6}
 )
 
-// Options configures a Maker. Every field is required.
+// Options configures a Maker. Every field is required but Writer and NewSites.
 type Options struct {
-	Store    *store.Store
+	Store Store
+	// Writer sorts and tells the articles; nil makes every edition without the AI, and no site is
+	// asked anything. A nil pointer in it is not nil: leave the field out.
+	Writer Writer
+	// NewSites gives the Sites of one try, at its start: what a site answered one morning says
+	// nothing of the next. Required with a Writer, never called without.
+	NewSites func() Sites
 	Location *time.Location // Europe/Paris
 	Clock    schedule.Clock
 	// Logger receives dates, counts and durations only: never a title, an address, nor the name
@@ -44,7 +62,9 @@ type Options struct {
 // Maker makes the editions of every user. It is not safe for concurrent use: the loop of the
 // collector is its only caller.
 type Maker struct {
-	store    *store.Store
+	store    Store
+	writer   Writer
+	newSites func() Sites
 	location *time.Location
 	clock    schedule.Clock
 	logger   *slog.Logger
@@ -56,7 +76,7 @@ type Maker struct {
 // NewMaker returns a maker configured by opts.
 func NewMaker(opts Options) *Maker {
 	return &Maker{
-		store: opts.Store, location: opts.Location, clock: opts.Clock, logger: opts.Logger,
+		store: opts.Store, writer: opts.Writer, newSites: opts.NewSites, location: opts.Location, clock: opts.Clock, logger: opts.Logger,
 		silentSince: map[string]time.Time{},
 	}
 }
@@ -116,7 +136,11 @@ func (m *Maker) makeFor(ctx context.Context, userID string) error {
 	if err != nil {
 		return err
 	}
-	stories, err := compose(ctx, candidates)
+	stories, cut, err := m.stories(ctx, userID, date, now, closes, candidates)
+	if errors.Is(err, errPostponed) {
+		m.logger.WarnContext(ctx, "news edition postponed", slog.String("date", date))
+		return nil
+	}
 	if err != nil {
 		return err
 	}
@@ -127,8 +151,42 @@ func (m *Maker) makeFor(ctx context.Context, userID string) error {
 	if err := m.store.SaveEdition(ctx, userID, made); err != nil {
 		return err
 	}
-	m.logMade(ctx, made, len(candidates))
+	m.logMade(ctx, made, len(candidates), cut)
 	return nil
+}
+
+// stories makes the events of the edition of date, with the AI when there is one and the time for
+// it, and returns the number of sentences removed for length.
+func (m *Maker) stories(ctx context.Context, userID, date string, now, closes time.Time, candidates []store.EditionCandidate) (stories []store.EditionStory, cut int, err error) {
+	left := min(aiTime, closes.Add(-aiMargin).Sub(now))
+	if m.writer == nil || left <= 0 {
+		stories, err = compose(ctx, candidates)
+		return stories, 0, err
+	}
+	// With ctx: the time of the AI starts after them.
+	general, tech, err := groupBoth(ctx, candidates)
+	if err != nil {
+		return nil, 0, err
+	}
+	year, month, day := now.In(m.location).Date()
+	// By days and not by hours: a try that starts a few seconds later than the one of two days ago
+	// would forget what that edition told.
+	twoDaysAgo := time.Date(year, month, day-toldDays, 0, 0, 0, 0, time.UTC).Format(time.DateOnly)
+	told, err := m.store.ToldStories(ctx, userID, twoDaysAgo, date)
+	if err != nil {
+		return nil, 0, err
+	}
+	t := &try{
+		writer: m.writer, sites: m.newSites(), clock: m.clock, logger: m.logger,
+		userID: userID, date: date, told: told, patient: now.Before(silenceEnds.RunAt(year, month, day, m.location)),
+	}
+	timed, cancel := context.WithTimeout(ctx, left)
+	defer cancel()
+	stories, cut, err = t.run(timed, general, tech)
+	if ctx.Err() != nil {
+		return nil, 0, ctx.Err() // a stop, not the end of the time
+	}
+	return stories, cut, err
 }
 
 // waitedEnough tells whether the edition of userID, whose sources were not asked since opens, is
@@ -143,11 +201,14 @@ func (m *Maker) waitedEnough(userID string, now, opens, closes time.Time) bool {
 	return now.Sub(since) >= networkWait || !now.Before(closes.Add(-lastCall))
 }
 
-func (m *Maker) logMade(ctx context.Context, made store.Edition, considered int) {
-	groups, articles := map[string]int{}, 0
+func (m *Maker) logMade(ctx context.Context, made store.Edition, considered, cut int) {
+	groups, articles, told := map[string]int{}, 0, 0
 	for _, s := range made.Stories {
 		groups[s.Section]++
 		articles += len(s.Articles)
+		if len(s.Sentences) > 0 {
+			told++
+		}
 	}
 	level := slog.LevelInfo
 	if made.Unread {
@@ -155,5 +216,5 @@ func (m *Maker) logMade(ctx context.Context, made store.Edition, considered int)
 	}
 	m.logger.Log(ctx, level, "news edition made", slog.String("date", made.Date), slog.Bool("unread", made.Unread),
 		slog.Int("considered", considered), slog.Int("general", groups[store.SectionGeneral]), slog.Int("tech", groups[store.SectionTech]),
-		slog.Int("articles", articles), slog.Duration("duration", m.clock.Now().Sub(made.MadeAt)))
+		slog.Int("articles", articles), slog.Int("told", told), slog.Int("cut", cut), slog.Duration("duration", m.clock.Now().Sub(made.MadeAt)))
 }

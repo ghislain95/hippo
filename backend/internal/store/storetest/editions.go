@@ -8,17 +8,17 @@ import (
 	"github.com/ghislain95/hippo/backend/internal/store"
 )
 
-// Editions reads, read-only, every morning edition of userID by date, with its groups in the
-// order of their section (general, then tech) and position, and their articles: no function of
-// the store reads an edition before the app shows it (news-today). It fails the test when the
-// positions of a section or of a group are not 1, 2, 3…
+// Editions reads, read-only, every morning edition of userID by date, with its events in the
+// order of their section (general, then tech) and position, their articles and their text: no
+// function of the store reads a whole edition before the app shows it (news-today). It fails the
+// test when the positions of a section, of an event or of its sentences are not 1, 2, 3…
 func Editions(t testing.TB, path, userID string) []store.Edition {
 	t.Helper()
 	db := openForRead(t, path)
 	defer func() { _ = db.Close() }() // read-only: nothing to flush
 	rows, err := db.QueryContext(context.Background(),
 		`SELECT e.id, e.date, e.made_at, e.unread, s.id, s.section, s.position,
-		   a.position, a.source, a.media, a.title, a.url, a.normalized_url, a.published_at
+		   s.title, s.importance, s.topic, a.position, a.source, a.media, a.title, a.url, a.normalized_url, a.published_at
 		 FROM editions e
 		 LEFT JOIN edition_stories s ON s.edition_id = e.id AND s.user_id = e.user_id
 		 LEFT JOIN edition_articles a ON a.story_id = s.id AND a.user_id = s.user_id
@@ -32,6 +32,7 @@ func Editions(t testing.TB, path, userID string) []store.Edition {
 		editionID, storyID   int64 // of the last row: the ids start at 1
 		section              string
 		storyCount, articles int64
+		texts                = storedSentences(t, db, userID)
 	)
 	for rows.Next() {
 		var (
@@ -42,9 +43,10 @@ func Editions(t testing.TB, path, userID string) []store.Edition {
 			inSection                              sql.Null[string]
 			source, media, title, address, publish sql.Null[string]
 			normalized                             sql.Null[string]
+			written, importance, topic             sql.Null[string]
 		)
 		if err := rows.Scan(&id, &edition.Date, &made, &edition.Unread, &story, &inSection, &storyPosition,
-			&position, &source, &media, &title, &address, &normalized, &publish); err != nil {
+			&written, &importance, &topic, &position, &source, &media, &title, &address, &normalized, &publish); err != nil {
 			t.Fatalf("read editions: %v", err)
 		}
 		if id != editionID {
@@ -60,7 +62,9 @@ func Editions(t testing.TB, path, userID string) []store.Edition {
 			if inSection.V != section {
 				section, storyCount = inSection.V, 0
 			}
-			current.Stories = append(current.Stories, store.EditionStory{Section: section})
+			current.Stories = append(current.Stories, store.EditionStory{
+				Section: section, Title: written.V, Importance: importance.V, Topic: topic.V, Sentences: texts[story.V],
+			})
 			storyID, articles = story.V, 0
 			storyCount++
 		}
@@ -78,6 +82,46 @@ func Editions(t testing.TB, path, userID string) []store.Edition {
 		t.Fatalf("read editions: %v", err)
 	}
 	return editions
+}
+
+// storedSentences reads the sentences of every event of userID, by the id of the event.
+func storedSentences(t testing.TB, db *sql.DB, userID string) map[int64][]store.EditionSentence {
+	t.Helper()
+	rows, err := db.QueryContext(context.Background(),
+		`SELECT s.story_id, s.position, s.text, a.article
+		 FROM edition_sentences s
+		 LEFT JOIN edition_sentence_sources a ON a.story_id = s.story_id AND a.sentence = s.position AND a.user_id = s.user_id
+		 WHERE s.user_id = ? ORDER BY s.story_id, s.position, a.article`, userID)
+	if err != nil {
+		t.Fatalf("read the sentences of the editions: %v", err)
+	}
+	defer func() { _ = rows.Close() }() // read only
+	texts := map[int64][]store.EditionSentence{}
+	for rows.Next() {
+		var (
+			story    int64
+			position int
+			text     string
+			article  sql.Null[int]
+		)
+		if err := rows.Scan(&story, &position, &text, &article); err != nil {
+			t.Fatalf("read the sentences of the editions: %v", err)
+		}
+		if position == len(texts[story])+1 {
+			texts[story] = append(texts[story], store.EditionSentence{Text: text})
+		}
+		if position != len(texts[story]) {
+			t.Fatalf("a sentence at position %d, want %d", position, len(texts[story])+1)
+		}
+		if article.Valid {
+			last := &texts[story][position-1]
+			last.Sources = append(last.Sources, article.V)
+		}
+	}
+	if err := rows.Err(); err != nil {
+		t.Fatalf("read the sentences of the editions: %v", err)
+	}
+	return texts
 }
 
 // AddEdition saves edition for userID, through the store.

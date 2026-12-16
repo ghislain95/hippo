@@ -27,14 +27,14 @@ NAS · Docker
   └── service Go ── SQLite (base + recherche FTS5, images sur disque)
         │
         ├── sites web        (extraction du contenu, sans IA)
-        └── API Anthropic    (Claude Haiku 5.5, en batch la nuit)
+        └── API Anthropic    (Claude Haiku 5.5 : captures la nuit, édition le matin)
 ```
 
 | Couche | Choix |
 | --- | --- |
 | Backend | Go, librairie standard, binaire unique |
 | Données | SQLite (WAL, FTS5), driver Go pur |
-| IA | Claude Haiku 5.5 via l'API Message Batches, sortie structurée |
+| IA | Claude Haiku 5.5, sortie structurée : API Message Batches pour les captures, appels directs pour l'édition du matin |
 | Mobile | Expo (React Native), extension de partage iOS |
 | Contrat d'API | OpenAPI 3.1, serveur et client générés |
 | Réseau | Tailscale, HTTPS via `tailscale serve`, aucun port ouvert |

@@ -23,8 +23,11 @@ linters:
   settings:
     misspell:
       # French words of the domain (docs/metier.md section 6, the starting categories) and of
-      # the scenarios (read-api, « A private item is found »), the unaccented French words of
-      # internal/edition/words.go (decembre), and the French numbers of
+      # the scenarios (read-api, « A private item is found »), and the unaccented French words of
+      # internal/edition/words.go (decembre), the text of a followed topic in
+      # internal/edition/topics.go (industriels) and the wordings of an investment advice in
+      # internal/newswriting/checks.go (recommande, recommandation), with the unaccented names of
+      # those who forecast a price (analystes…), and the French numbers of
       # internal/analysis/factcheck/words.go, not English misspellings. « quarante » was once
       # rewritten as an English word there, which lost every 40 written in letters.
       ignore-rules:
@@ -32,6 +35,13 @@ linters:
         - confidentiel
         - plantes
         - decembre
+        - industriels
+        - recommande
+        - recommandation
+        - analyste
+        - analystes
+        - economistes
+        - specialistes
         - quarante
         - quarantaine
     depguard:
@@ -161,24 +171,51 @@ linters:
             - pkg: github.com/anthropics/anthropic-sdk-go
               desc: the watch has no path to the AI (RG-112, ADR-0005)
         edition-knows-no-ai:
-          # The morning edition groups the titles the watch collected, without knowing the AI, the
-          # network, HTTP nor the image files: no path from an edition to the AI exists (RG-112,
-          # RG-116, news-edition design D1). It is fed by the store, never by a reading.
+          # The morning edition holds the rules of the watch, without knowing the AI, the network,
+          # HTTP nor the image files. Its only path to the AI is the Writer it is given, and to the
+          # publishers the Sites, two interfaces cmd/hippo fills: what leaves is chosen here, from
+          # the articles the store gives, and never holds an item (RG-12, RG-112, RG-121,
+          # news-writing design D1).
           files:
             - "**/internal/edition/**"
           deny:
             - pkg: github.com/ghislain95/hippo/backend/internal/analysis
-              desc: the edition has no path to the AI (RG-116), nor do the analysis subpackages
+              desc: the edition reaches the AI through its Writer interface only (RG-121), never the analysis nor its subpackages
             - pkg: github.com/anthropics/anthropic-sdk-go
-              desc: the edition has no path to the AI (RG-116, ADR-0005)
+              desc: the edition reaches the AI through its Writer interface only (RG-121, ADR-0005)
             - pkg: net/http
               desc: a domain knows nothing of HTTP, and the edition contacts no site
             - pkg: github.com/ghislain95/hippo/backend/internal/extraction
-              desc: the edition reads the articles of the store, never a feed nor a page
+              desc: the edition reads the articles of the store, and asks the sites through its Sites interface only
             - pkg: github.com/ghislain95/hippo/backend/internal/httpapi
               desc: the edition sits below the transport and never sees the generated API code
             - pkg: github.com/ghislain95/hippo/backend/internal/assetfs
               desc: the edition keeps no image file
+        newswriting-reads-no-item:
+          # What the AI is sent about the watch comes from the values internal/edition gives: the
+          # package builds requests and reads answers, without any way to an item, a site or the
+          # service itself, which it is given as a Caller (RG-12, RG-121, news-writing design D1). It
+          # may know internal/analysis for the answer, the tokens and the errors of a call.
+          files:
+            - "**/internal/newswriting/**"
+            - "!$test" # the tests play the service and the sites with httptest servers
+          deny:
+            - pkg: github.com/ghislain95/hippo/backend/internal/analysis/anthropic
+              desc: the writing is given its Caller; cmd/hippo wires the real one
+            - pkg: github.com/anthropics/anthropic-sdk-go
+              desc: the writing is given its Caller; only internal/analysis/anthropic knows the SDK (ADR-0005)
+            - pkg: net/http
+              desc: the writing contacts nothing by itself; it is given its Caller
+            - pkg: github.com/ghislain95/hippo/backend/internal/extraction
+              desc: the edition gives the text of a page, through its Sites interface
+            - pkg: github.com/ghislain95/hippo/backend/internal/httpapi
+              desc: the writing sits below the transport and never sees the generated API code
+            - pkg: github.com/ghislain95/hippo/backend/internal/assetfs
+              desc: the image of an item never reaches a request of an edition (RG-12)
+            - pkg: github.com/ghislain95/hippo/backend/internal/capture
+              desc: nothing of an item reaches a request of an edition (RG-12)
+            - pkg: github.com/ghislain95/hippo/backend/internal/library
+              desc: nothing of an item reaches a request of an edition (RG-12)
         promptev-knows-no-sdk:
           # The eval set is given its analysis.Analyzer: its tests play the fake one, and only
           # cmd/evalprompt can reach the paid service (prompt-eval design D2).

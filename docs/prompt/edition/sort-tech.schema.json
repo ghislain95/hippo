@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "sort_tech",
+  "description": "Trie les articles de la Veille tech : réunit ceux du même événement, choisit ce qui est utile aux sujets suivis, met de côté ce qui est déjà raconté. À appeler une seule fois.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["events", "set_aside"],
+  "properties": {
+    "events": {
+      "type": "array",
+      "description": "Les événements utiles à un sujet suivi, du plus utile au moins utile. Liste vide si rien n'est utile.",
+      "items": {
+        "type": "object",
+        "description": "Un fait précis et les articles qui le racontent.",
+        "additionalProperties": false,
+        "required": ["articles", "topic"],
+        "properties": {
+          "articles": {
+            "type": "array",
+            "minItems": 1,
+            "description": "Les articles qui racontent cet événement. Un article va dans un seul événement.",
+            "items": { "type": "integer", "minimum": 1, "description": "L'id d'un article reçu." }
+          },
+          "topic": {
+            "type": "string",
+            "minLength": 1,
+            "description": "La key du sujet suivi le plus proche, recopiée de topics."
+          }
+        }
+      }
+    },
+    "set_aside": {
+      "type": "array",
+      "description": "Les articles déjà racontés et ceux qui ne donnent qu'une prévision de cours. Liste vide s'il n'y en a pas.",
+      "items": {
+        "type": "object",
+        "description": "Un article mis de côté et sa raison.",
+        "additionalProperties": false,
+        "required": ["article", "reason"],
+        "properties": {
+          "article": { "type": "integer", "minimum": 1, "description": "L'id d'un article reçu." },
+          "reason": {
+            "enum": ["already_told", "price_forecast"],
+            "description": "already_told : aucun fait nouveau par rapport à told. price_forecast : rien d'autre qu'une prévision de cours."
+          }
+        }
+      }
+    }
+  }
+}

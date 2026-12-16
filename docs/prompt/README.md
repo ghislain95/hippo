@@ -9,6 +9,8 @@ Ce dossier contient tout ce qui définit l'analyse d'un élément par l'IA : le 
 | [`schemas/fiches/`](schemas/fiches/) | Un schéma de fiche par type, plus les définitions communes |
 | [`eval-set.md`](eval-set.md) | Jeu de test du prompt : contenus, attendus, notation |
 
+Les consignes de l'édition du matin sont un contrat à part : [`edition/`](edition/README.md).
+
 Règles métier associées : RG-30 à RG-64 dans [`metier.md`](../metier.md). Décisions : [ADR-0005](../adr/0005-haiku-batch.md), [ADR-0006](../adr/0006-sortie-structuree.md), [ADR-0008](../adr/0008-extraction-et-reanalyse.md), [ADR-0009](../adr/0009-ia-propose-utilisateur-dispose.md).
 
 ## Structure d'une requête

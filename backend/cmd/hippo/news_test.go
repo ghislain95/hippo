@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"log/slog"
 	"net"
 	"net/netip"
 	"path/filepath"
@@ -11,6 +12,7 @@ import (
 
 	"github.com/ghislain95/hippo/backend/internal/auth"
 	"github.com/ghislain95/hippo/backend/internal/capture"
+	"github.com/ghislain95/hippo/backend/internal/extraction"
 	"github.com/ghislain95/hippo/backend/internal/schedule"
 	"github.com/ghislain95/hippo/backend/internal/schedule/scheduletest"
 	"github.com/ghislain95/hippo/backend/internal/store"
@@ -39,7 +41,8 @@ func articlesAgo(t *testing.T, path string, now time.Time) (userID string) {
 }
 
 // editionsAgo gives the owner of testToken, in the database at path, one edition made 31 days
-// before now and one made 29 days before, each with one article titled after its age.
+// before now and one made 29 days before, each with one article and one sentence named after its
+// age.
 func editionsAgo(t *testing.T, path string, now time.Time) (userID string) {
 	t.Helper()
 	st := storetest.OpenAt(t, path, time.Now)
@@ -54,17 +57,19 @@ func editionsAgo(t *testing.T, path string, now time.Time) (userID string) {
 			Articles: []store.EditionArticle{
 				{Source: "Octet", Media: "Octet", Title: title, URL: "https://example.com/a", PublishedAt: at},
 			},
+			Sentences: []store.EditionSentence{{Text: title, Sources: []int{1}}},
 		}}})
 	}
 	return userID
 }
 
 // wantYoungEdition checks that the edition made 29 days ago is the only one left in the database
-// at path, whole. The cascade to the groups and articles of the other is pinned in store.
+// at path, whole. The cascade to all the other held is pinned in store.
 func wantYoungEdition(t *testing.T, path, userID string) {
 	t.Helper()
 	editions := storetest.Editions(t, path, userID)
-	if len(editions) != 1 || len(editions[0].Stories) != 1 || editions[0].Stories[0].Articles[0].Title != "29 jours" {
+	if len(editions) != 1 || len(editions[0].Stories) != 1 || editions[0].Stories[0].Articles[0].Title != "29 jours" ||
+		len(editions[0].Stories[0].Sentences) != 1 || editions[0].Stories[0].Sentences[0].Text != "29 jours" {
 		t.Errorf("editions %+v, want the one made 29 days ago", editions)
 	}
 }
@@ -76,9 +81,9 @@ func TestNewsSwitch(t *testing.T) {
 			if value != "" {
 				env["NEWS_ENABLED"] = value
 			}
-			stop, logs := startServiceWith(t, env, func(context.Context, newsOptions) func() { // it answers its healthcheck
+			stop, logs := startServiceWith(t, env, func(context.Context, newsOptions) (func(), error) { // it answers its healthcheck
 				t.Errorf("%s: the reading is started", name)
-				return func() {}
+				return func() {}, nil
 			})
 			stop()
 			path := filepath.Join(env["DATA_DIR"], "hippo.db")
@@ -105,7 +110,7 @@ func TestNewsSwitch(t *testing.T) {
 		year, month, date := time.Now().In(paris).Date()
 		morning := time.Date(year, month, date, 11, 45, 0, 0, paris)
 		userID := eventAt(t, path, morning.Add(-time.Hour))
-		inTheMorning := func(ctx context.Context, opts newsOptions) func() {
+		inTheMorning := func(ctx context.Context, opts newsOptions) (func(), error) {
 			opts.Feeds.Resolver = noNetwork{}
 			opts.Clock = scheduletest.NewClock(morning)
 			return startNews(ctx, opts)
@@ -181,7 +186,7 @@ func TestStartNews(t *testing.T) {
 		env := serviceEnv(t)
 		env["NEWS_ENABLED"] = "true"
 		started := make(chan newsOptions, 1)
-		stop, logs := startServiceWith(t, env, func(ctx context.Context, opts newsOptions) func() {
+		stop, logs := startServiceWith(t, env, func(ctx context.Context, opts newsOptions) (func(), error) {
 			started <- opts
 			// The options of production, without network.
 			opts.Feeds.Resolver = noNetwork{}
@@ -197,12 +202,20 @@ func TestStartNews(t *testing.T) {
 		for address, want := range map[string]bool{
 			"93.184.216.34:443": true, "127.0.0.1:443": false, "192.168.1.10:443": false, "100.100.1.1:443": false, "[fd00::1]:443": false,
 		} {
-			if got := opts.Feeds.Policy(netip.MustParseAddrPort(address)); got != want {
-				t.Errorf("the address %s is accepted: %v, want %v (RG-27)", address, got, want)
+			for what, policy := range map[string]func(netip.AddrPort) bool{"feeds": opts.Feeds.Policy, "pages": opts.Sites.Policy} {
+				if got := policy(netip.MustParseAddrPort(address)); got != want {
+					t.Errorf("the address %s is accepted for the %s: %v, want %v (RG-27)", address, what, got, want)
+				}
 			}
 		}
 		if opts.Feeds.Version != version || opts.Feeds.Timeout != 0 || opts.Feeds.RootCAs != nil || opts.Location.String() != "Europe/Paris" {
 			t.Errorf("options %+v, want the version, the real limits and the time of Paris", opts)
+		}
+		if len(opts.Sites.ReaderCommand) != 2 || opts.Sites.ReaderCommand[1] != extraction.ChildCommand || opts.Sites.Version != version {
+			t.Errorf("reader of the sites %+v, want the child of the service and its version", opts.Sites)
+		}
+		if opts.Invented == nil || opts.Invented("Le pont coûte 12 euros.", "The bridge costs 12 euros.") != 0 || opts.Invented("Le pont coûte 13 euros.", "The bridge costs 12 euros.") != 1 {
+			t.Error("the service does not check the figures of a text (RG-119)")
 		}
 		if _, real := opts.Clock.(schedule.SystemClock); !real {
 			t.Errorf("clock %T, want the real one", opts.Clock)
@@ -254,6 +267,38 @@ func TestEditionPurge(t *testing.T) {
 		wantYoungEdition(t, path, userID)
 		if entry := logEntry(t, logs.String(), "purge news editions"); entry["count"] != 1.0 || entry["level"] != "INFO" {
 			t.Errorf("purge log line %v, want one edition counted at info", entry)
+		}
+	})
+
+	t.Run("The cost of a deleted edition still counts", func(t *testing.T) {
+		paris, err := capture.LoadParis()
+		if err != nil {
+			t.Fatal(err)
+		}
+		st, path := storetest.OpenWithPath(t)
+		userID, err := st.CreateUser(t.Context(), "owner", "hash-owner")
+		if err != nil {
+			t.Fatal(err)
+		}
+		made := time.Date(2027, 1, 1, 5, 0, 0, 0, paris)
+		storetest.AddEdition(t, st, userID, store.Edition{Date: "2027-01-01", MadeAt: made})
+		storetest.AddEditionCall(t, st, userID, made, 0.0072)
+		january := func() float64 {
+			t.Helper()
+			from, to := schedule.MonthBounds(made, paris)
+			spent, err := st.MonthSpend(t.Context(), userID, from, to)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return spent
+		}
+		before := january()
+		purgeNewsEditions(t.Context(), st, time.Date(2027, 1, 31, 6, 0, 0, 0, paris), slog.New(slog.DiscardHandler))
+		if editions := storetest.Editions(t, path, userID); len(editions) != 0 {
+			t.Fatalf("editions %+v, want none", editions)
+		}
+		if after := january(); after != before || before != 0.0072 {
+			t.Errorf("the cost of January is %v, want %v as before the deletion", after, before)
 		}
 	})
 

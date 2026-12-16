@@ -161,7 +161,7 @@ func TestRunPromptCheck(t *testing.T) {
 	args := func(promptOut string) []string {
 		return []string{
 			"-schemas", schemasDir, "-examples", examplesDir, "-out", bundleFile, "-openapi-out", openAPIFile,
-			"-prompt", promptFile, "-prompt-out", promptOut, "-check",
+			"-prompt", promptFile, "-prompt-out", promptOut, "-edition", editionDir, "-edition-out", editionOutFile, "-check",
 		}
 	}
 
@@ -188,7 +188,7 @@ func TestRunPromptCheck(t *testing.T) {
 		bundle, components := filepath.Join(dir, "bundle.json"), filepath.Join(dir, "fiches.json")
 		err := run([]string{
 			"-schemas", schemasDir, "-examples", examplesDir, "-out", bundle, "-openapi-out", components,
-			"-prompt", promptFile, "-prompt-out", out,
+			"-prompt", promptFile, "-prompt-out", out, "-edition", editionDir, "-edition-out", filepath.Join(dir, "edition.json"),
 		}, &bytes.Buffer{})
 		if err != nil {
 			t.Fatalf("run: %v", err)
