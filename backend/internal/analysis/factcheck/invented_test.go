@@ -4,7 +4,6 @@ import (
 	"regexp"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/ghislain95/hippo/backend/internal/analysis/factcheck"
 )
@@ -949,12 +948,8 @@ func TestInventedHostile(t *testing.T) {
 	}
 	check := func(name, part string, size int) {
 		t.Run(name, func(t *testing.T) { // one at a time, for the clock
-			long := strings.Repeat(part, size/len(part))
-			start := time.Now()
-			factcheck.Invented(long, "rien", long)
-			if took := time.Since(start); took > 5*time.Second {
-				t.Errorf("checked in %s", took)
-			}
+			long := strings.Repeat(part, size/len(part)+1)[:size]
+			followsLength(t, size, func(n int) { factcheck.Invented(long[:n], "rien", long[:n]) })
 		})
 	}
 	for _, part := range parts {

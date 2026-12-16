@@ -323,7 +323,7 @@ func TestHostileSources(t *testing.T) {
 			for i := 0; b.Len() < size; i++ {
 				fmt.Fprintf(&b, "%d;", i)
 			}
-			return b.String()
+			return b.String()[:size]
 		}(),
 		"digits": fill("9"), "grouped digits": fill("999 "), "dots": fill("1."), "commas": fill("1,"), "mixed": fill("1.1,"),
 		"dashes": fill("-"), "underscores": fill("_"), "snake": fill("a_"), "dotted": fill("ab."), "keys": fill("a="), "quotes": fill(`a="`),
@@ -333,11 +333,8 @@ func TestHostileSources(t *testing.T) {
 		"sentences": fill("A. "), "hours": fill("1 h "), "options": fill("--ab "), "accents": fill("é"), "short options": fill("-Xa1 "), "steps": fill("step 1"), "labels": fill("À lire aussi 1 "), "label lines": fill("Voir aussi sur a 1\n"),
 	} {
 		t.Run(name, func(t *testing.T) {
-			start := time.Now()
-			got := check(t, source, "titre", note(t, "rien"))
-			if took := time.Since(start); took > 5*time.Second {
-				t.Errorf("checked in %s", took)
-			}
+			var got factcheck.Missing
+			followsLength(t, size, func(n int) { got = check(t, source[:n], "titre", note(t, "rien")) })
 			if len(got.Passages) > factcheck.MaxPassages {
 				t.Errorf("%d passages", len(got.Passages))
 			}
@@ -348,6 +345,28 @@ func TestHostileSources(t *testing.T) {
 			}
 		})
 	}
+}
+
+// followsLength fails when the time of run grows faster than the length n of its text: 4 times the
+// length takes 4 times as long when each step is linear, 16 times when one is quadratic. No limit in
+// seconds holds: under -race, a loaded CI machine is 40 times slower than a quiet one. Its load may
+// also fall on one of the two measures, so one good pair out of 5 is enough; a quadratic step fails
+// them all. The last run is on the whole length.
+func followsLength(t *testing.T, size int, run func(n int)) {
+	t.Helper()
+	const harmless = 50 * time.Millisecond // below it, the clock measures its own noise
+	var short, long time.Duration
+	for range 5 {
+		start := time.Now()
+		run(size / 4)
+		short = time.Since(start)
+		start = time.Now()
+		run(size)
+		if long = time.Since(start); long < harmless || long < 8*short {
+			return
+		}
+	}
+	t.Errorf("%d bytes take %s, 4 times as many take %s", size/4, short, long)
 }
 
 // evalCase is a case of the eval set with the fiche Haiku 5.5 wrote for it in the first run
