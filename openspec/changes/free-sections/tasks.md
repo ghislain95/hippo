@@ -66,14 +66,14 @@ Each scenario of the deltas is one test named after it, written first and seen f
 
 ## 9. Gate (paid)
 
-- [ ] 9.1 Merge `main` into the branch; when the prompt or a schema moved there, take the next free prompt version and generate again
-- [ ] 9.2 Ask Ghislain for his agreement with the estimate, 0.60 $ at most, then play every case three times, and cases 02 and 08 eight times each
-- [ ] 9.3 Compare with `2026-12-16-prompt-v5-2.md` against the conditions of D9; read the fiches for repeats and for fields emptied into free sections; commit the reports; write the result in D9, `docs/prompt/README.md` and the costs of `docs/spec-v1.md`
-- [ ] 9.4 Before the merge, verify that neither the prompt nor `wire.golden.json` changed since the gate; otherwise play it again
+- [x] 9.1 Merge `main` into the branch; when the prompt or a schema moved there, take the next free prompt version and generate again
+- [x] 9.2 Ask Ghislain for his agreement with the estimate, 0.60 $ at most, then play every case three times, and cases 02 and 08 eight times each
+- [x] 9.3 Compare with `2026-12-16-prompt-v5-2.md` against the conditions of D9; read the fiches for repeats and for fields emptied into free sections; commit the reports; write the result in D9, `docs/prompt/README.md` and the costs of `docs/spec-v1.md`
+- [x] 9.4 Before the merge, verify that neither the prompt nor `wire.golden.json` changed since the gate; otherwise play it again
 
 ## 10. Integration checks
 
-- [ ] 10.1 `make check` green
-- [ ] 10.2 `code-reviewer` pass on the uncommitted diff, with `/web-design-guidelines`; findings fixed
-- [ ] 10.3 `/opsx:verify` passes
-- [ ] 10.4 /dod-check passes (make check green, definition of done in docs/dev/workflow.md); the PR tells Ghislain to rebuild the app the same day
+- [x] 10.1 `make check` green
+- [x] 10.2 `code-reviewer` pass on the uncommitted diff, with `/web-design-guidelines`; findings fixed
+- [x] 10.3 `/opsx:verify` passes
+- [x] 10.4 /dod-check passes (make check green, definition of done in docs/dev/workflow.md); the PR tells Ghislain to rebuild the app the same day

@@ -145,7 +145,7 @@ Second gate run (2026-12-16, 67 plays, 0.1185 $): 3 blocking failures. One artic
 
 - **Case 08, the seven still refused**: one broken text; three `key_points` that hold something the fiche lacks (a dated release twice, what the limit becomes with three instances); `key_points` and a `summary` in other words after a fiche as text; an unknown `body_type` filled inside a section; `when_to_use` written a second time after a fiche as text, with the same value, which the check of the repeated members refuses. The last five are those of `-v7-9.md`: without D15, the code repairs none of them.
 - **What it gives for the condition**: of the 3 rejected plays of case 08 in `-v7-8.md`, 2 are now read at once and 1 is still asked again: 1 of 8. This is a replay of answers already seen, **not a measure**: the condition stays missed until a paid run meets it. The prompt and the wire schema are byte for byte those of that run.
-- **Paid run of cases 02 and 08, eight plays each, with this code**: to be played. Result: *to be written here (rejected plays of 02 and of 08, plays without a fiche, cost, report)*.
+- **Paid run of cases 02 and 08, eight plays each, before D15** (`-v7-9.md`, 0.0460 $): missed. Case 02 had no rejected play, case 08 had four, and one play of 08 ended without a fiche. D15 comes from it.
 
 ### D15 — A useful member in the wrong place becomes a free section
 Decided by Ghislain on 2026-12-16, after the paid run `-v7-9.md` missed the gate: case 08 had 4 rejected plays of 8, and one lost. Three of the four first answers were a complete `resource` fiche plus `key_points`.
@@ -171,7 +171,8 @@ Decided by Ghislain on 2026-12-16, after the paid run `-v7-9.md` missed the gate
 - **Read one by one**: two bring something (what the limit becomes with three instances; a date), and « En bref » of case 25 only « végétarien » and « à l'avance ». The two of one same answer of case 08, « Points clés » and « En bref », only say the fiche again, in other words.
 - **Case 08, the three still refused**: a broken text; `key_points` beside four free sections; and the second answer of the lost play of `-v7-9.md`, an unknown `body_type` filled inside a section. The first answer of that play, with `when_to_use` written twice alike, is now read: that second answer would not have been asked. So the four rejected plays of `-v7-9.md` would all have kept their first answer.
 - **`max_extra_sections`**: none is exceeded in these answers; case 25 reaches its 2. In the first run (`-v7.md`), both `summary` of case 11 would now make a section, where 0 is allowed: a blocking failure instead of a retry. So cases 11, 13, 14, 15 and 17 may now get a section where none, or only one, is expected. The expectations do not change.
-- **To be measured**: this decision came after `-v7-7.md`, the last run of every case. A replay only judges answers already seen, so the full set will be played again on the final code.
+- **Measured on the final code**, the gate of D9 passes. Every case three times (`-v7-10.md`): 51 valid fiches of 51, no blocking failure, one rejected answer, 0.0720 $. Cases 02 and 08 eight times each (`-v7-11.md`): 16 of 16, no rejected answer, 0.0347 $. The cases that expect no section got none from the move. The library got « Points clés » in two of its eleven plays.
+- **Cost of the gate**: 0.61 $ for all the runs of this change. Ghislain raised the cap from 0.60 to 0.65 $ on 2026-12-16, before the last run.
 
 ### D10 — Simpler ways, set aside
 - **More fields per type** (`compatibility`, `configuration`…): the next content would lack another one.
