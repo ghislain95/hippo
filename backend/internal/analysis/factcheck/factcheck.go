@@ -1,6 +1,6 @@
 // Package factcheck looks, without AI, for the facts of a source that a fiche lost (RG-39, RG-41;
 // haiku-5-5 design D6), and tells whether a completed fiche may replace the first one (design D7).
-// It is pure: no I/O, no log. Its results quote the source: the caller never logs a passage, only
+// It is pure: no I/O, no log; of internal/capture it only uses the normalisation of a URL (RG-05). Its results quote the source: the caller never logs a passage, only
 // the counts and the class of a refusal (ADR-0027).
 //
 // A fact is a number (a version included) or a code-like word: an option (--option, -Xmx512m), a
@@ -31,9 +31,9 @@ type Item struct {
 	Source string
 	// Title is the stored title: it holds facts as the fiche does.
 	Title string
-	// URL is the link of the item as the AI got it, empty for a note. It holds no fact: it only
-	// tells Compare that a fiche may cite it.
-	URL string
+	// URL is the link of the item as the AI got it, empty for a note, and Note the capture note of a
+	// link. They hold no fact: they only tell which links a fiche may cite (Links).
+	URL, Note string
 }
 
 // Missing is what a fiche lacks of its source.

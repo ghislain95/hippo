@@ -83,24 +83,25 @@ func TestPlay(t *testing.T) {
 		answer  func(t *testing.T) analysistest.Answer
 		outcome promptev.Outcome
 		reason  string
+		calls   int // a rejected answer is asked again
 	}{
 		{"an answer out of the schema", func(t *testing.T) analysistest.Answer {
 			return analysistest.Answered(answered(t, tipAnswer().without("title")))
-		}, promptev.OutcomeInvalid, "schema"},
+		}, promptev.OutcomeInvalid, "schema", 2},
 		{"a category the user does not have", func(t *testing.T) analysistest.Answer {
 			return analysistest.Answered(answered(t, tipAnswer().with("category", object{"id": 999})))
-		}, promptev.OutcomeInvalid, "unknown_category"},
+		}, promptev.OutcomeInvalid, "unknown_category", 2},
 		{"a cut answer", func(t *testing.T) analysistest.Answer {
 			cut := answered(t, tipAnswer())
 			cut.StopReason = "max_tokens"
 			return analysistest.Answered(cut)
-		}, promptev.OutcomeCut, ""},
+		}, promptev.OutcomeCut, "", 1},
 		{"a refusal of the model", func(*testing.T) analysistest.Answer {
 			return analysistest.Answered(analysis.Result{StopReason: "refusal", Usage: analysis.Usage{Input: 1000, Output: 100}})
-		}, promptev.OutcomeRefused, "stop_reason"},
+		}, promptev.OutcomeRefused, "stop_reason", 1},
 		{"a request the service refuses", func(*testing.T) analysistest.Answer {
 			return analysistest.Rejected(400, "invalid_request_error")
-		}, promptev.OutcomeInvalid, "invalid_request_error"},
+		}, promptev.OutcomeInvalid, "invalid_request_error", 1},
 	}
 	for _, tt := range rejected {
 		t.Run(tt.name+" is a blocking failure with its reason", func(t *testing.T) {
@@ -118,7 +119,10 @@ func TestPlay(t *testing.T) {
 			if calls := answer.Result.ToolCalls; len(calls) > 0 && !bytes.Equal(r.RawInput, calls[0].Input) {
 				t.Errorf("raw input = %s", r.RawInput)
 			}
-			if answer.Rejected == nil && !near(r.CostUSD, 0.0015) {
+			if got := service.Messages(); got != tt.calls {
+				t.Errorf("%d calls, want %d", got, tt.calls)
+			}
+			if answer.Rejected == nil && !near(r.CostUSD, 0.0015*float64(tt.calls)) {
 				t.Errorf("cost = %v: a rejected answer is paid all the same", r.CostUSD)
 			}
 		})

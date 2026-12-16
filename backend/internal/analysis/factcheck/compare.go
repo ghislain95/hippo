@@ -99,61 +99,12 @@ func invents(written []fact, source, first keys) bool {
 	return slices.ContainsFunc(written, func(f fact) bool { return !known.holds(f) && !known.hasAll(f.pieces) })
 }
 
-// inventsLink tells whether the text of a completed fiche has a link that is neither in the source,
-// with or without its scheme, nor in the first fiche, nor the link of the item.
+// inventsLink tells whether the text of a completed fiche has a link that neither item nor the
+// first fiche has.
 func inventsLink(item Item, first, completed string) bool {
-	known := keys{sameLink(item.URL): {}}
-	for _, text := range []string{item.Source, first} {
-		for _, at := range linkSpans(text) {
-			known.add(sameLink(text[at[0]:at[1]]))
-		}
-	}
-	for _, at := range linkSpans(completed) {
-		link := sameLink(completed[at[0]:at[1]])
-		if !known.has(link) && !holdsBareLink(item.Source, link) {
-			return true
-		}
-		known.add(link) // looked for in the source once
-	}
-	return false
-}
-
-// sameLink is link without what two writings of it may differ by: the punctuation after it, its
-// scheme, its final slash, the case of its host.
-func sameLink(link string) string {
-	link = strings.TrimRight(link, ".,;:!?*_\u2026")
-	if scheme, rest, ok := strings.Cut(link, "://"); ok && (strings.EqualFold(scheme, "http") || strings.EqualFold(scheme, "https")) {
-		link = rest
-	}
-	link = strings.TrimSuffix(link, "/")
-	host := len(link)
-	if i := strings.IndexByte(link, '/'); i >= 0 {
-		host = i
-	}
-	return strings.ToLower(link[:host]) + link[host:]
-}
-
-// holdsBareLink tells whether source has link, as sameLink gives it, written without its scheme:
-// « docs.example.org/a ». A part of a longer address is not the link.
-func holdsBareLink(source, link string) bool {
-	if link == "" {
-		return true // only a scheme: no address
-	}
-	inAddress := func(b byte) bool { return isAlnum(b) || strings.IndexByte("-_/%?#=&~@", b) >= 0 }
-	for from := 0; ; {
-		i := strings.Index(source[from:], link)
-		if i < 0 {
-			return false
-		}
-		start, end := from+i, from+i+len(link)
-		after := strings.TrimPrefix(source[end:min(len(source), end+3)], "/")
-		startsHere := start == 0 || !inAddress(source[start-1]) && source[start-1] != '.'
-		dotted := len(after) > 1 && after[0] == '.' && isAlnum(after[1])
-		if startsHere && !dotted && (after == "" || !inAddress(after[0])) {
-			return true
-		}
-		from = start + 1
-	}
+	links := LinksOf(item)
+	links.addAll(first)
+	return len(links.missingFrom(completed)) > 0
 }
 
 // shortened looks for what completed lacks of old besides its facts.

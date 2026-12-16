@@ -118,20 +118,20 @@ A response stopped by its output cap (`max_tokens`) SHALL write nothing and coun
 - **THEN** the call carries the stored extracted content, and the backend sends no request to the link's URL
 
 ### Requirement: The outcome of a direct call follows the batch outcomes
-The response to the first call of an immediate analysis SHALL be validated and applied as a result line of a batch, whatever the starting status, and the answer SHALL be `200` with the item: valid, `analyzed`; invalid, or refused by the service with `400` `invalid_request_error` not about billing, credit or a spend limit, one attempt, back to `extracted` with any fiche kept, `failed` at the third; cut, as RG-36. A `failed` item SHALL count its attempts from zero (RG-35, RG-36).
+The response to the first call of an immediate analysis SHALL be validated and applied as a result line of a batch, whatever the starting status, and the answer SHALL be `200` with the item: valid, `analyzed`; invalid (asked again at once, next requirements), or refused by the service with `400` `invalid_request_error` not about billing, credit or a spend limit, one attempt, back to `extracted` with any fiche kept, `failed` at the third; cut, as RG-36. A `failed` item SHALL count its attempts from zero (RG-35, RG-36).
 
 #### Scenario: An invalid response counts an attempt
-- **GIVEN** an `extracted` public item with `attempts` 0, and a response holding only text
+- **GIVEN** an `extracted` public item with `attempts` 0, a first response holding only text, and no usable answer to the retry
 - **WHEN** the user analyses it now
 - **THEN** the answer is `200` with the item `extracted`, `attempts` 1, `last_error` `invalid_response` and no fiche
 
 #### Scenario: A rejected response creates no proposal
-- **GIVEN** an `extracted` public item and a response proposing the category « Kubernetes » and the new tag `alpha`, whose fiche breaks the schema
+- **GIVEN** an `extracted` public item and a response proposing the category « Kubernetes » and the new tag `alpha`, whose fiche breaks the schema, and no usable answer to the retry
 - **WHEN** the user analyses it now
 - **THEN** the item counts one attempt, and no category « Kubernetes » nor tag `alpha` exists
 
 #### Scenario: An invalid reanalysis keeps the fiche and goes back to the queue
-- **GIVEN** an `analyzed` public item whose fiche summary is « Ancien résumé », and an invalid response
+- **GIVEN** an `analyzed` public item whose fiche summary is « Ancien résumé », an invalid response, and no usable answer to the retry
 - **WHEN** the user analyses it now
 - **THEN** the answer is `200` with the item `extracted`, `attempts` 1, `last_error` `invalid_response` and the fiche « Ancien résumé », and the next nightly batch carries it
 
@@ -141,7 +141,7 @@ The response to the first call of an immediate analysis SHALL be validated and a
 - **THEN** the answer is `200` with the item `failed`, `attempts` 3 and `last_error` `invalid_response`
 
 #### Scenario: A failed item counts its attempts from zero
-- **GIVEN** a public item `failed` with `attempts` 3, and an invalid response
+- **GIVEN** a public item `failed` with `attempts` 3, an invalid response, and no usable answer to the retry
 - **WHEN** the user analyses it now
 - **THEN** the answer is `200` with the item `extracted`, `attempts` 1 and `last_error` `invalid_response`
 
@@ -824,7 +824,7 @@ When the answer of an analysis is rejected (RG-35) and its item is not `failed` 
 - **THEN** the AI service received no direct call for that item
 
 ### Requirement: Links that are not in the source are removed
-Before a fiche is written for a link or a note, the backend SHALL remove each structured link whose address is neither in the source, nor in the capture note, nor the item's own address or the root of its site: the entry of a list of links, or the link member set to null. Two addresses that differ only by their scheme, `www.`, a trailing slash or trailing punctuation SHALL be the same. Addresses inside a text or a code block SHALL be kept (RG-37).
+Before a fiche is written for a link or a note, the backend SHALL remove each structured link whose address is neither in the source, nor in the capture note, nor the item's own address or the root of its site: the entry of a list of links, or the link member set to null. Two addresses that differ only by their scheme, `www.`, a trailing slash, trailing punctuation or percent-encoding SHALL be the same; for the item's own address, so SHALL two that have the same normalised URL (RG-05). An address without a host SHALL be removed. Addresses inside a text or a code block SHALL be kept (RG-05, RG-37).
 
 #### Scenario: An invented link is removed
 - **GIVEN** a link whose content names a documentation without its address, and a valid answer whose fiche links it
@@ -845,6 +845,11 @@ Before a fiche is written for a link or a note, the backend SHALL remove each st
 - **GIVEN** an answer linking the captured page, and another link to the root of its site
 - **WHEN** the user analyses it now
 - **THEN** both links are kept
+
+#### Scenario: The item's own address without its tracking parameters is kept
+- **GIVEN** a link captured as `https://example.com/reel/4?utm_source=ios&igsh=abc` and an answer linking `https://example.com/reel/4`
+- **WHEN** the user analyses it now
+- **THEN** the stored fiche has the link
 
 #### Scenario: An invented site is set to null
 - **GIVEN** a `place` answer whose `website` is nowhere in the source

@@ -125,8 +125,9 @@ Pour chaque cas :
 4. Chaque élément de `must_contain` est présent, chaque élément de `must_not_contain` absent ; chaque valeur de `fiche_values` exacte.
 5. Chaque extrait de `code_verbatim` est présent tel quel dans un bloc de code.
 6. `content_ok` et `freshness` correspondent.
+7. Toute adresse de la fiche, dans un lien, un texte ou un bloc de code, est dans `input.json` (RG-37). Une adresse écrite sans `https://` ni `www.` n'est pas vue, et une image n'est pas contrôlée : elle n'a pas de texte.
 
-**Un échec sur les points 1, 4 ou 5 est une régression bloquante** : le prompt ne part pas en production.
+**Un échec sur les points 1, 4, 5 ou 7 est une régression bloquante** : le prompt ne part pas en production.
 
 ### Relecture humaine (non bloquante)
 
@@ -140,7 +141,7 @@ Les notes sont conservées dans le rapport pour comparer les versions du prompt.
 
 ## Lancer
 
-`/eval-prompt` demande l'accord de Ghislain, puis lance `make eval-prompt`. Le harnais joue chaque cas en **appel direct** (pas en batch), par le même code que l'analyse immédiate, sur une base temporaire neuve. Le [contrôle de la fiche et la seconde passe](../spec-v1.md#contrôle-de-la-fiche-et-seconde-passe) (RG-39) en font partie : la fiche jugée est celle que Hippo garderait.
+`/eval-prompt` demande l'accord de Ghislain, puis lance `make eval-prompt`. Le harnais joue chaque cas en **appel direct** (pas en batch), par le même code que l'analyse immédiate, sur une base temporaire neuve. Le [contrôle de la fiche et la seconde passe](../spec-v1.md#contrôle-de-la-fiche-et-seconde-passe) (RG-39) en font partie : la fiche jugée est celle que Hippo garderait. De même, une réponse rejetée est [redemandée une fois](../spec-v1.md#réponse-rejetée-redemandée-tout-de-suite) (RG-35) et les [liens absents de la source](../spec-v1.md#liens-absents-de-la-source) sont retirés (RG-37) : un cas valide à la nouvelle demande est jugé sur sa fiche finale, et le rapport montre la réponse rejetée et les liens retirés.
 
 | Variable | Rôle | Par défaut |
 | --- | --- | --- |
@@ -159,9 +160,9 @@ make eval-prompt MODELS="claude-haiku-4-5 claude-haiku-5-5" MAX_USD=1
 ```
 
 - **Essais** : un modèle ne répond pas deux fois la même chose. Avant de livrer un nouveau modèle ou un changement de prompt, jouer les cas trois fois (`RUNS=3`). **Un échec bloquant dans un seul essai bloque.** Un essai complet suit l'autre : un passage arrêté laisse des essais entiers.
-- **Plafond** : avant chaque appel, seconde passe comprise, le harnais calcule son coût dans le pire des cas. Si l'appel peut faire dépasser `MAX_USD`, il n'est pas envoyé, le passage s'arrête et le rapport nomme les cas non joués. Si c'est une seconde passe, son cas n'est pas jugé : jamais sur sa première fiche.
-- **Estimation** : elle compte une seconde passe pour chaque cas qui a un texte, alors qu'environ la moitié en demandent une. Le pire des cas compte un token pour deux octets. Un texte très dense peut en contenir plus : le dernier appel d'un passage peut alors dépasser un peu le plafond.
-- **Sans réponse** : un appel sans réponse du service (surcharge, réseau coupé) n'est pas un échec du prompt, mais le cas n'est pas jugé, que ce soit au premier appel ou à la seconde passe. La commande échoue et le rapport le dit en tête : ces cas sont à rejouer. Un modèle inconnu ou une clé refusée arrête le passage.
+- **Plafond** : avant chaque appel, nouvelle demande et seconde passe comprises, le harnais calcule son coût dans le pire des cas. Si l'appel peut faire dépasser `MAX_USD`, il n'est pas envoyé, le passage s'arrête et le rapport nomme les cas non joués. Si c'est une nouvelle demande ou une seconde passe, son cas n'est pas jugé : jamais sur sa première réponse.
+- **Estimation** : elle compte une seconde passe pour chaque cas qui a un texte, alors qu'environ la moitié en demandent une. Le coût maximal compte aussi une réponse redemandée pour chaque cas ; le coût probable ne la compte pas (une réponse sur dix-huit au passage du 16 décembre 2026). Le pire des cas compte un token pour deux octets. Un texte très dense peut en contenir plus : le dernier appel d'un passage peut alors dépasser un peu le plafond.
+- **Sans réponse** : un appel sans réponse du service (surcharge, réseau coupé) n'est pas un échec du prompt, mais le cas n'est pas jugé, que ce soit au premier appel, à la nouvelle demande ou à la seconde passe. La commande échoue et le rapport le dit en tête : ces cas sont à rejouer. Un modèle inconnu ou une clé refusée arrête le passage.
 - **Coût** : la dépense est facturée sur la clé utilisée, mais n'apparaît pas dans le coût du mois de l'appli. Comparer deux modèles joue chaque cas deux fois, et `RUNS` multiplie le tout.
 
 ## Rapport
@@ -171,6 +172,8 @@ Le rapport est un fichier Markdown, `reports/<date>-prompt-v<n>.md`, **dans le d
 - en tête, l'arrêt du passage et les cas non jugés, s'il y en a ;
 - résumé par modèle, tous essais confondus : cas jugés, échecs bloquants, autres échecs, cas non jugés, tokens, coût ;
 - résultat par cas et par essai (contrôles réussis ou échoués, avec le détail) ;
+- réponses rejetées puis redemandées : le motif et la réponse brute ;
+- liens retirés, par essai ;
 - contrôle des fiches, par essai : les passages manquants de la première fiche et de la fiche gardée, et la seconde passe (complétée, ou première fiche gardée et pourquoi) ;
 - les fiches, pour la relecture humaine.
 

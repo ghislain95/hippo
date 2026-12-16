@@ -26,6 +26,7 @@ messages:
 
 - **Batch de nuit** : une requête par élément dans un seul appel à l'API Message Batches, avec `custom_id` = id de l'élément.
 - **Analyse immédiate** : la même requête, en appel direct.
+- **Réponse rejetée** (RG-35) : la même requête, renvoyée une seule fois et tout de suite en appel direct ([déroulé](../spec-v1.md#réponse-rejetée-redemandée-tout-de-suite)).
 - **Seconde passe** (RG-39) : le même système et le même outil, en appel direct, plafond de 12000, avec la fiche et les passages manquants dans le message ([format](system-prompt.md#message-utilisateur--la-seconde-passe), [déroulé](../spec-v1.md#contrôle-de-la-fiche-et-seconde-passe)).
 - **Cache de prompt** : la partie fixe, le référentiel et l'outil sont identiques d'une requête à l'autre dans un batch ; on pose un point de cache (`cache_control`) après le référentiel. Le gain dans un batch n'est pas garanti mais ne coûte rien.
 - **Fiche incomplète** : détectée par `stop_reason = "max_tokens"`. La réponse coupée n'est pas enregistrée ; l'élément est retenté une fois avec un plafond de 12 000, puis passe en échec « fiche trop longue » (RG-36).
@@ -49,7 +50,7 @@ Les fichiers de schéma utilisent des `$ref` entre fichiers pour rester lisibles
 
 ## Validation d'une réponse
 
-Chaque réponse `succeeded` d'un batch est validée dans l'ordre ci-dessous ([ADR-0006](../adr/0006-sortie-structuree.md)). Le premier échec rejette toute la réponse : rien n'est écrit, ni fiche, ni proposition, ni tag. L'élément compte une tentative (`last_error = invalid_response`) et passe en `failed` à la troisième (RG-35). Chaque étape a une classe de motif, entre parenthèses : c'est tout ce qui est journalisé. Ni la réponse ni le message du validateur ne sont journalisés ou stockés (change `apply-batch-results`, design D5).
+Chaque réponse `succeeded` d'un batch est validée dans l'ordre ci-dessous ([ADR-0006](../adr/0006-sortie-structuree.md)). Le premier échec rejette toute la réponse : rien n'est écrit, ni fiche, ni proposition, ni tag. L'élément compte une tentative (`last_error = invalid_response`) et passe en `failed` à la troisième ; sinon, la même requête repart une fois tout de suite, sauf après un `stop_reason` `refusal` (RG-35, [déroulé](../spec-v1.md#réponse-rejetée-redemandée-tout-de-suite)). Chaque étape a une classe de motif, entre parenthèses : c'est tout ce qui est journalisé. Ni la réponse ni le message du validateur ne sont journalisés ou stockés (change `apply-batch-results`, design D5).
 
 Deux cas précèdent la validation et ne sont pas des rejets :
 
@@ -64,6 +65,8 @@ Sans la base (`internal/analysis`) :
 4. Les tags sont normalisés **avant** le schéma (RG-58) : chacun par `naming.Tag`, les résultats vides retirés, les doublons retirés en gardant le premier. Moins de 2 tags distincts restants : rejet (`too_few_tags`). Le minimum se compte sur les noms, avant que l'écriture suive les anciens noms des tags (RG-74) : deux noms qui mènent au même tag (`go`, `golang` renommé `go`) restent valides, et l'élément reçoit ce tag une fois. Des `tags` qui ne sont pas un tableau de chaînes sont laissés au schéma.
 5. L'entrée, tags remplacés, est valide selon le schéma assemblé (`schema`). Un membre inconnu qui contient quelque chose la rend invalide. Un tag encore hors de la forme permise (`c++`) rend la réponse invalide.
 6. Les champs typés sont lus et la version du schéma de la fiche est prise dans `x-schema-version` de `fiche_<template>` (`schema`).
+
+La réponse est alors valide sans la base. Les **liens absents de la source** sont retirés de sa fiche avant l'écriture (RG-37, [détail](../spec-v1.md#liens-absents-de-la-source)) : ce n'est jamais un rejet. Un champ de fiche qui contient une adresse porte le motif `^https?://` dans son schéma, et peut être `null` ou être une entrée de liste : c'est à ce motif que Hippo le reconnaît.
 
 Dans la transaction d'écriture (`store.WriteAnalysis`), avant toute écriture :
 

@@ -9,8 +9,6 @@ import (
 	"time"
 
 	"github.com/ghislain95/hippo/backend/internal/analysis/factcheck"
-	"github.com/ghislain95/hippo/backend/internal/capture"
-	"github.com/ghislain95/hippo/backend/internal/schedule"
 	"github.com/ghislain95/hippo/backend/internal/store"
 )
 
@@ -18,26 +16,19 @@ import (
 // (RG-39, haiku-5-5 design D6 to D8). The first fiche is stored before: whatever fails here leaves
 // it, and counts no attempt. The caller holds the pass mutex and has an Analyzer.
 
-// secondPassReserve is the time an immediate analysis must have left to start a second pass
-// (design D8).
-const secondPassReserve = 90 * time.Second
-
-// secondPassesBound is the time the second passes of a follow-up may take: none starts after it
-// (design D8).
-const secondPassesBound = 30 * time.Minute
+// directCallsBound is the time the direct calls of a follow-up may take: none starts after it
+// (design D8, D11).
+const directCallsBound = 30 * time.Minute
 
 // resourceTemplate is the template without second pass: its fiche has no place for versions nor
 // commands (design D7).
 const resourceTemplate = "resource"
 
-// Outcomes of a second pass, besides the classes it shares with an immediate analysis
-// (itemInvalid, itemCut, itemErrored, outcomeBudget, outcomeStopped, outcomeFailed,
-// immediatePrivate, and those of noAnswerClass) and the refusals of factcheck.Compare.
-const (
-	secondCompleted = "completed"
-	secondChanged   = "changed" // deleted, queued again: no longer analyzed with the fiche checked
-	secondNoTime    = "no_time"
-)
+// secondCompleted is the outcome of a second pass whose fiche replaced the first one, besides the
+// classes it shares with an immediate analysis (itemInvalid, itemCut, itemErrored, outcomeBudget,
+// outcomeStopped, outcomeFailed, outcomeNoTime, outcomeChanged, immediatePrivate, and those of
+// noAnswerClass) and the refusals of factcheck.Compare.
+const secondCompleted = "completed"
 
 // secondPass is one second pass, and its log line: ids, classes, counts, tokens, cost and
 // duration only, never a passage, a fact, a fiche nor an error message (ADR-0027).
@@ -48,6 +39,7 @@ type secondPass struct {
 	// when the second fiche replaced the first one.
 	before, after  int
 	removedMembers int
+	removedLinks   int
 	errorType      string
 	usage          *Usage
 	costUSD        float64
@@ -61,11 +53,11 @@ type secondPass struct {
 // complete runs the second pass of the item itemID of userID, whose first fiche was just written,
 // and returns nil when there is none to make: nothing missing, a poor content, an image, a
 // resource, an item gone. requests gives the writer of the request, whose référentiel goes to the
-// AI. timeLeft, when not nil, is what is left of the time bound. ctx ends the work; its error is
-// never the caller's.
-func (p *Pass) complete(ctx context.Context, userID, itemID string, requests func() (*Requests, error), timeLeft func() time.Duration) *secondPass {
+// AI. hasTime tells whether a call may still start. ctx ends the work; its error is never the
+// caller's.
+func (p *Pass) complete(ctx context.Context, userID, itemID string, requests func() (*Requests, error), hasTime func() bool) *secondPass {
 	s := &secondPass{userID: userID, itemID: itemID, level: slog.LevelInfo, start: p.cfg.Now()}
-	if !p.runSecondPass(ctx, s, requests, timeLeft) {
+	if !p.runSecondPass(ctx, s, requests, hasTime) {
 		return nil
 	}
 	p.logSecondPass(ctx, s)
@@ -73,7 +65,7 @@ func (p *Pass) complete(ctx context.Context, userID, itemID string, requests fun
 }
 
 // runSecondPass fills s and tells whether the fiche needed a second pass.
-func (p *Pass) runSecondPass(ctx context.Context, s *secondPass, requests func() (*Requests, error), timeLeft func() time.Duration) bool {
+func (p *Pass) runSecondPass(ctx context.Context, s *secondPass, requests func() (*Requests, error), hasTime func() bool) bool {
 	end := func(outcome string, level slog.Level) bool {
 		s.outcome, s.level = outcome, level
 		return true
@@ -110,9 +102,9 @@ func (p *Pass) runSecondPass(ctx context.Context, s *secondPass, requests func()
 	s.before, s.after = missing.Facts, missing.Facts
 
 	// 2. The request.
-	if timeLeft != nil && timeLeft() < secondPassReserve {
+	if !hasTime() {
 		s.blocked = true
-		return end(secondNoTime, slog.LevelInfo)
+		return end(outcomeNoTime, slog.LevelInfo)
 	}
 	if item.IsPrivate {
 		return end(immediatePrivate, slog.LevelInfo) // its batch left before: nothing is even written
@@ -178,25 +170,8 @@ func checkedItem(item store.CompletionItem) (factcheck.Item, bool) {
 	if item.Status != "analyzed" || !item.ContentOK || json.Unmarshal(item.FicheJSON, &head) != nil || head.Template == resourceTemplate {
 		return factcheck.Item{}, false
 	}
-	checked := factcheck.Item{Title: item.Title}
-	source := item.Content
-	switch item.Kind {
-	case capture.KindLink:
-		if item.URL != nil {
-			if clean, ok := withoutUserInfo(*item.URL); ok {
-				checked.URL = clean
-			}
-		}
-	case capture.KindNote:
-		source = item.UserNote
-	default:
-		return factcheck.Item{}, false
-	}
-	if source == nil || *source == "" {
-		return factcheck.Item{}, false
-	}
-	checked.Source = *source
-	return checked, true
+	checked, ok := sourceOf(item.AnalysisQueueItem, item.Content)
+	return checked, ok && checked.Source != ""
 }
 
 // refuseSecond reads again, just before the second call, what may forbid it (design D7, in this
@@ -211,20 +186,19 @@ func (p *Pass) refuseSecond(ctx context.Context, s *secondPass, analyzedAt time.
 	item, err := p.cfg.Store.ItemForCompletion(ctx, s.userID, s.itemID)
 	switch {
 	case errors.Is(err, store.ErrNotFound):
-		return secondChanged, nil
+		return outcomeChanged, nil
 	case err != nil:
 		return "", err
 	case item.IsPrivate:
 		return immediatePrivate, nil
 	case item.Status != "analyzed" || !item.AnalyzedAt.Equal(analyzedAt):
-		return secondChanged, nil
+		return outcomeChanged, nil
 	}
-	from, to := schedule.MonthBounds(p.cfg.Now(), p.cfg.Location)
-	spent, err := p.cfg.Store.MonthSpend(ctx, s.userID, from, to)
+	reached, err := p.budgetReached(ctx, s.userID)
 	if err != nil {
 		return "", err
 	}
-	if spent >= p.cfg.BudgetUSD {
+	if reached {
 		s.blocked = true
 		return outcomeBudget, nil
 	}
@@ -250,6 +224,11 @@ func (p *Pass) applySecond(ctx context.Context, s *secondPass, item store.Comple
 		return
 	}
 	fail := func() { s.outcome, s.errorType, s.level = outcomeFailed, errorTypeStore, slog.LevelError }
+	second, links, err := p.removeUnknownLinks(second, checked)
+	if err != nil {
+		fail()
+		return
+	}
 	verdict, err := factcheck.Compare(checked, factcheck.Fiche{JSON: item.FicheJSON, SearchText: item.SearchText},
 		factcheck.Fiche{JSON: second.FicheJSON, SearchText: second.SearchText})
 	if err != nil {
@@ -269,9 +248,9 @@ func (p *Pass) applySecond(ctx context.Context, s *secondPass, item store.Comple
 	case err != nil:
 		fail()
 	case !written:
-		s.outcome = secondChanged
+		s.outcome = outcomeChanged
 	default:
-		s.outcome, s.after = secondCompleted, verdict.Missing
+		s.outcome, s.after, s.removedLinks = secondCompleted, verdict.Missing, links
 	}
 }
 
@@ -285,6 +264,9 @@ func (p *Pass) logSecondPass(ctx context.Context, s *secondPass) {
 	if s.removedMembers > 0 {
 		attrs = append(attrs, slog.Int("removed_members", s.removedMembers))
 	}
+	if s.removedLinks > 0 {
+		attrs = append(attrs, slog.Int("removed_links", s.removedLinks))
+	}
 	if s.errorType != "" {
 		attrs = append(attrs, slog.String("error_type", s.errorType))
 	}
@@ -294,65 +276,84 @@ func (p *Pass) logSecondPass(ctx context.Context, s *secondPass) {
 	p.cfg.Logger.LogAttrs(ctx, s.level, "second pass", attrs...)
 }
 
-// writtenItems are the items of a user whose fiche a follow-up just wrote.
-type writtenItems struct {
-	userID string
-	ids    []string
+// followedItem is an item a follow-up just settled that may need a direct call: its fiche was
+// written, or its answer rejected.
+type followedItem struct {
+	id       string
+	rejected bool
 }
 
-// secondPasses makes the second passes of the items a follow-up just wrote, one direct call after
-// the other (design D8). The référentiel is read again before each one, so that a tag or a category
-// that may no longer leave does not (RG-12). They end at the bound of time, at a stop, at the first
-// call without usable answer or whose cost cannot be recorded, and for a user at the budget. The
-// list lives in memory: the items left are not completed later, and one line per user counts them.
-// The caller holds the pass mutex and has an Analyzer.
-func (p *Pass) secondPasses(ctx context.Context, written []writtenItems) {
+// followedItems are those of a user.
+type followedItems struct {
+	userID string
+	items  []followedItem
+}
+
+// directCalls asks again the answers a follow-up just rejected (RG-35) and makes the second passes
+// of the items it wrote (RG-39), one direct call after the other (design D8, D11). The référentiel
+// is read again before each one, so that a tag or a category that may no longer leave does not
+// (RG-12). They end at the bound of time, at a stop, at the first call without usable answer or whose
+// cost cannot be recorded, and for a user at the budget. The list lives in memory: the items left are
+// not taken again later, and one line per user counts them. The caller holds the pass mutex and has
+// an Analyzer.
+func (p *Pass) directCalls(ctx context.Context, followed []followedItems) {
 	work, cancel := context.WithCancel(ctx)
 	defer cancel()
 	defer context.AfterFunc(p.life, cancel)()
 
 	started, ended := p.cfg.Now(), false
-	for _, w := range written {
-		var completed, kept, notReached int
+	hasTime := func() bool { return p.cfg.Now().Sub(started) < directCallsBound }
+	for _, f := range followed {
+		var retried, completed, kept, notReached int
 		start := p.cfg.Now()
-		for i, itemID := range w.ids {
-			if ended || p.stopping(work) || p.cfg.Now().Sub(started) >= secondPassesBound {
+		for i, item := range f.items {
+			if ended || p.stopping(work) || !hasTime() {
 				ended = true
-				notReached += len(w.ids) - i
+				notReached += len(f.items) - i
 				break
 			}
-			s := p.completeAlone(work, w.userID, itemID)
+			blocked := false
+			var s *secondPass
+			if item.rejected {
+				var retry *immediateLine
+				retry, s = p.askAgain(work, f.userID, item.id, hasTime)
+				if retry.sent {
+					retried++
+				}
+				blocked, ended = retry.blocked(), ended || retry.unavailable()
+			} else {
+				s = p.completeAlone(work, f.userID, item.id, hasTime)
+			}
 			switch {
 			case s == nil:
-				continue
 			case s.blocked:
-				notReached++
+				blocked = true
 			case s.outcome == secondCompleted:
 				completed++
 			default:
 				kept++
 			}
-			ended = ended || s.unavailable
-			if s.blocked { // the budget of this user, or a stop, seen again at the next one
-				notReached += len(w.ids) - i - 1
+			ended = ended || s != nil && s.unavailable
+			if blocked { // the budget of this user, the time, or a stop, seen again at the next one
+				notReached += len(f.items) - i
 				break
 			}
 		}
-		if completed+kept+notReached == 0 {
+		if retried+completed+kept+notReached == 0 {
 			continue
 		}
 		level := slog.LevelInfo
 		if notReached > 0 {
 			level = slog.LevelWarn
 		}
-		p.cfg.Logger.LogAttrs(ctx, level, "second passes", slog.String("user_id", w.userID),
-			slog.Int("completed", completed), slog.Int("kept", kept), slog.Int("not_reached", notReached),
-			slog.Int64("duration_ms", p.cfg.Now().Sub(start).Milliseconds()))
+		p.cfg.Logger.LogAttrs(ctx, level, "second passes", slog.String("user_id", f.userID),
+			slog.Int("retried", retried), slog.Int("completed", completed), slog.Int("kept", kept),
+			slog.Int("not_reached", notReached), slog.Int64("duration_ms", p.cfg.Now().Sub(start).Milliseconds()))
 	}
 }
 
 // completeAlone is complete with a request writer of its own, its référentiel read now.
-func (p *Pass) completeAlone(ctx context.Context, userID, itemID string) *secondPass {
+func (p *Pass) completeAlone(ctx context.Context, userID, itemID string, hasTime func() bool) *secondPass {
 	var reqs *Requests
 	defer func() {
 		if reqs != nil {
@@ -362,5 +363,5 @@ func (p *Pass) completeAlone(ctx context.Context, userID, itemID string) *second
 	return p.complete(ctx, userID, itemID, func() (_ *Requests, err error) {
 		reqs, _, err = p.newRequests(ctx, userID, MaxMessageBody)
 		return reqs, err
-	}, nil)
+	}, hasTime)
 }

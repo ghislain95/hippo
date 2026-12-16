@@ -94,16 +94,21 @@ type followCounts struct {
 	// RemovedMembers counts the unknown empty members removed from the responses (RG-35,
 	// haiku-5-5 design D5); their names are never logged.
 	RemovedMembers int
+	// RemovedLinks counts the links removed from the fiches (RG-37, haiku-5-5 design D12).
+	RemovedLinks int
 }
 
 // itemReport is the outcome of one line: the item id, the outcome class, and the reason class
 // of an invalid response or the API error type of an errored request. Err is the error of a
 // valid response the store could not write, settled with store.OutcomeStorageFailed instead
 // (logged as the invalid class with ErrorType store, design.md D8); it names ids and columns
-// at most. RemovedMembers is the number of unknown empty members removed from the response.
+// at most. RemovedMembers is the number of unknown empty members removed from the response,
+// RemovedLinks that of the links removed from its fiche. Rejected tells a response to ask again at
+// once (RG-35, haiku-5-5 design D11): rejected, not a refusal of the model, its item not failed.
 type itemReport struct {
 	ItemID, Outcome, Reason, ErrorType string
-	RemovedMembers                     int
+	RemovedMembers, RemovedLinks       int
+	Rejected                           bool
 	Err                                error
 }
 
@@ -308,6 +313,7 @@ func (r *followReport) count(item appliedItem) {
 		c.Failed++
 	}
 	c.RemovedMembers += item.RemovedMembers
+	c.RemovedLinks += item.RemovedLinks
 }
 
 // resultTarget is where a result comes from: a line of the batch batchID, or the answer of a
@@ -381,9 +387,15 @@ func (p *Pass) applyResult(ctx context.Context, userID string, target resultTarg
 	item.RemovedMembers = removed
 	if reason != "" {
 		item.Reason = reason
-		return settle(store.OutcomeInvalid, itemInvalid)
+		settled, err := settle(store.OutcomeInvalid, itemInvalid)
+		settled.Rejected = settled.Outcome == itemInvalid && !settled.failed && r.StopReason != "refusal"
+		return settled, err
 	}
-	written, err := p.write(ctx, userID, r.CustomID, target, a)
+	var written store.AnalysisWrite
+	a, links, err := p.withKnownLinks(ctx, userID, r.CustomID, a)
+	if err == nil {
+		written, err = p.write(ctx, userID, r.CustomID, target, a)
+	}
 	if err != nil {
 		if ctx.Err() != nil || errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
 			return appliedItem{}, err // a cut read: read again at the next occasion
@@ -404,6 +416,11 @@ func (p *Pass) applyResult(ctx context.Context, userID string, target resultTarg
 	item.Outcome = settledClass(written.Settlement, itemAnalyzed)
 	if written.Reason != "" {
 		item.Outcome = settledClass(written.Settlement, itemInvalid)
+		item.Rejected = item.Outcome == itemInvalid && !item.failed
+		return item, nil
+	}
+	if written.Settlement == store.SettledAnalyzed {
+		item.RemovedLinks = links
 	}
 	return item, nil
 }

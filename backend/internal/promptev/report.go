@@ -105,8 +105,8 @@ func (r Run) title(result Result) string {
 }
 
 // WriteReport writes the report, in French, of the cases of folder (design D6 of prompt-eval):
-// the summary per model, the table of the cases, the detail of the failures, the missing passages of
-// each fiche and its second pass, and the fiches for the human reading. Only the cases of folder are
+// the summary per model, the table of the cases, the detail of the failures, the rejected answers
+// asked again, the removed links, the missing passages of each fiche and its second pass, and the fiches for the human reading. Only the cases of folder are
 // named: the report of the public cases says nothing of the personal ones.
 func (r Run) WriteReport(w io.Writer, folder string, day time.Time) error {
 	var b strings.Builder
@@ -154,16 +154,16 @@ func (r Run) WriteReport(w io.Writer, folder string, day time.Time) error {
 	}
 
 	line("\n## Cas\n")
-	line("| Cas | Essai | Modèle | Résultat | Type | Catégorie | Tokens d'entrée | Tokens de sortie | Coût | Faits manquants | Seconde passe |")
-	line("| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |")
+	line("| Cas | Essai | Modèle | Résultat | Type | Catégorie | Tokens d'entrée | Tokens de sortie | Coût | Faits manquants | Seconde passe | Réponse redemandée | Liens retirés |")
+	line("| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |")
 	for _, result := range results {
 		cost := dollars(result.CostUSD)
 		if !result.CostKnown {
 			cost = "au plus " + cost
 		}
-		line("| %s | %d | %s | %s | %s | %s | %d | %d | %s | %s | %s |", result.Case.Name, result.Run, result.Model, verdict(result),
+		line("| %s | %d | %s | %s | %s | %s | %d | %d | %s | %s | %s | %s | %d |", result.Case.Name, result.Run, result.Model, verdict(result),
 			cell(result.Answer.TypeKey), cell(result.Answer.CategoryPath), result.inputTokens(), result.Usage.Output, cost,
-			missingFacts(result), secondVerdict(result))
+			missingFacts(result), secondVerdict(result), rejectedReason(result), len(result.RemovedLinks))
 	}
 
 	line("\n## Échecs")
@@ -178,7 +178,11 @@ func (r Run) WriteReport(w io.Writer, folder string, day time.Time) error {
 		case OutcomeNoAnswer:
 			line("- Pas de réponse exploitable : %s. À rejouer.", code(result.Reason))
 		case OutcomeNotJudged:
-			line("- La seconde passe n'a pas pu aller au bout : %s. Cas non jugé, à rejouer.", code(result.Reason))
+			what := "La seconde passe"
+			if result.Second.Outcome == "" {
+				what = "La nouvelle demande"
+			}
+			line("- %s n'a pas pu aller au bout : %s. Cas non jugé, à rejouer.", what, code(result.Reason))
 		}
 		for _, f := range result.Failures {
 			kind := "non bloquant"
@@ -197,6 +201,35 @@ func (r Run) WriteReport(w io.Writer, folder string, day time.Time) error {
 	}
 	if !failed {
 		line("\nAucun.")
+	}
+
+	line("\n## Réponses rejetées puis redemandées")
+	rejected := false
+	for _, result := range results {
+		if result.Rejected.Reason == "" {
+			continue
+		}
+		rejected = true
+		line("\n### %s\n", r.title(result))
+		line("Motif : %s.", code(result.Rejected.Reason))
+		if len(result.Rejected.RawInput) > 0 {
+			line("\nRéponse rejetée :\n\n```json\n%s\n```", indented(result.Rejected.RawInput))
+		}
+	}
+	if !rejected {
+		line("\nAucune.")
+	}
+
+	line("\n## Liens retirés\n")
+	removed := false
+	for _, result := range results {
+		for _, address := range result.RemovedLinks {
+			removed = true
+			line("- %s : %s", r.title(result), code(address))
+		}
+	}
+	if !removed {
+		line("Aucun.")
 	}
 
 	line("\n## Contrôle des fiches")
@@ -282,6 +315,14 @@ func missingFacts(r Result) string {
 		return "—"
 	}
 	return fmt.Sprintf("%d → %d", r.Second.Before.Facts, r.Second.After.Facts)
+}
+
+// rejectedReason is why the first answer was rejected and asked again.
+func rejectedReason(r Result) string {
+	if r.Rejected.Reason == "" {
+		return "non"
+	}
+	return code(r.Rejected.Reason)
 }
 
 // secondVerdict tells what became of the second pass.

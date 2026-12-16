@@ -227,13 +227,14 @@ export interface paths {
         /**
          * Analyse an item now
          * @description Analyses the item at once, out of the nightly batch, by one direct call to the AI
-         *     service at the standard price, built from the stored content (RG-33, RG-63). When facts
-         *     of the source are missing from the fiche, a second call may complete it (RG-39). The
-         *     request waits for both: up to a few minutes. Accepted for an `extracted`,
+         *     service at the standard price, built from the stored content (RG-33, RG-63). An invalid
+         *     response is asked again once, at once (RG-35). When facts of the source are missing from
+         *     the fiche, one more call may complete it (RG-39). The request waits for all of them: up to
+         *     a few minutes. Accepted for an `extracted`,
          *     `analyzed` (immediate reanalysis) or `failed` public item; a `failed` item counts its
          *     attempts from zero. Whatever the outcome of the response, the answer is `200` with the
-         *     item as the call left it: `analyzed` for a valid response; one attempt counted, back to
-         *     `extracted` with any fiche kept or `failed` at the third, for an invalid response or a
+         *     item as the calls left it: `analyzed` for a valid response; one attempt counted, back to
+         *     `extracted` with any fiche kept or `failed` at the third, for each invalid response or a
          *     request the service refuses as invalid; as RG-36 for a response cut by its output cap.
          *     A reanalysis keeps the fields corrected by hand, the annotations, the capture note,
          *     the pin and the read status, and sets the reading position to 0 (RG-61, RG-62). One

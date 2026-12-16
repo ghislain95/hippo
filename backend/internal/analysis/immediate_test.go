@@ -83,6 +83,12 @@ func (e *immediateEnv) answer(results ...analysis.Result) {
 	e.ai.ScriptMessages(answers...)
 }
 
+// answerOnce answers the next direct call with r, and no later one: a rejected answer is asked again
+// (retry_test.go).
+func (e *immediateEnv) answerOnce(r analysis.Result) {
+	e.ai.ScriptMessages(analysistest.Answered(r), analysistest.ServerFailure(529, "overloaded_error"))
+}
+
 // textOnly is an answer holding only text: rejected (no tool call).
 func textOnly(usage analysis.Usage) analysis.Result {
 	return analysis.Result{Kind: analysis.ResultSucceeded, StopReason: "end_turn", Usage: usage}
@@ -550,7 +556,7 @@ func TestImmediateOutcomes(t *testing.T) {
 	t.Run("An invalid response counts an attempt", func(t *testing.T) {
 		e := newImmediateEnv(t)
 		id := e.items(t, e.userID, 1)[0]
-		e.answer(textOnly(analysis.Usage{Input: 100}))
+		e.answerOnce(textOnly(analysis.Usage{Input: 100}))
 		it := e.mustAnalyze(t, id)
 		if it.Status != "extracted" || it.Attempts != 1 || it.LastError == nil || *it.LastError != store.LastErrorInvalidResponse ||
 			it.FicheJSON != nil {
@@ -563,8 +569,7 @@ func TestImmediateOutcomes(t *testing.T) {
 		id := e.items(t, e.userID, 1)[0]
 		broken := tipInput(0).with("category", kubernetes(e.categoryID(t, e.userID, "Infra & DevOps"))).
 			with("tags", []any{"alpha", "beta"}).with("fiche", json.RawMessage(`{"template":"tip"}`))
-		r := valid(t, "", broken)
-		e.answer(r)
+		e.answerOnce(valid(t, "", broken))
 		if it := e.mustAnalyze(t, id); it.Attempts != 1 || it.Status != "extracted" {
 			t.Errorf("item %s with %d attempts, want one attempt", it.Status, it.Attempts)
 		}
@@ -579,7 +584,7 @@ func TestImmediateOutcomes(t *testing.T) {
 	t.Run("An invalid reanalysis keeps the fiche and goes back to the queue", func(t *testing.T) {
 		e := newImmediateEnv(t)
 		id := e.analysed(t)
-		e.answer(textOnly(analysis.Usage{}))
+		e.answerOnce(textOnly(analysis.Usage{}))
 		it := e.mustAnalyze(t, id)
 		if it.Status != "extracted" || it.Attempts != 1 || *it.LastError != store.LastErrorInvalidResponse || string(it.FicheJSON) != string(tipFiche) {
 			t.Errorf("item %s, attempts %d, fiche %s; want extracted, 1, the old fiche", it.Status, it.Attempts, it.FicheJSON)
@@ -596,7 +601,7 @@ func TestImmediateOutcomes(t *testing.T) {
 		e := newImmediateEnv(t)
 		id := e.items(t, e.userID, 1)[0]
 		storetest.SetAnalysisState(t, e.path, e.userID, id, "extracted", nil, 2)
-		e.answer(textOnly(analysis.Usage{}))
+		e.answerOnce(textOnly(analysis.Usage{}))
 		if it := e.mustAnalyze(t, id); it.Status != "failed" || it.Attempts != 3 || *it.LastError != store.LastErrorInvalidResponse {
 			t.Errorf("item %s, attempts %d; want failed, 3", it.Status, it.Attempts)
 		}
@@ -605,7 +610,7 @@ func TestImmediateOutcomes(t *testing.T) {
 	t.Run("A failed item counts its attempts from zero", func(t *testing.T) {
 		e := newImmediateEnv(t)
 		id := e.failedLink(t, 3)
-		e.answer(textOnly(analysis.Usage{}))
+		e.answerOnce(textOnly(analysis.Usage{}))
 		if it := e.mustAnalyze(t, id); it.Status != "extracted" || it.Attempts != 1 || *it.LastError != store.LastErrorInvalidResponse {
 			t.Errorf("item %s, attempts %d; want extracted, 1", it.Status, it.Attempts)
 		}
@@ -834,7 +839,7 @@ func TestImmediateCost(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			e := newImmediateEnv(t)
 			id := e.items(t, e.userID, 1)[0]
-			e.answer(tc.answer(e, t, tc.usage))
+			e.answerOnce(tc.answer(e, t, tc.usage))
 			e.mustAnalyze(t, id)
 			want := analysis.CallCost(tc.usage, e.cfg.Prices)
 			calls := e.calls(t)

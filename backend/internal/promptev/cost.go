@@ -121,6 +121,14 @@ type call struct {
 	err      error // why nothing was sent, or the error of the service
 }
 
+// rawInput is the input of the tool call of the answer, nil when it has none.
+func (c call) rawInput() json.RawMessage {
+	if c.answer == nil || len(c.answer.ToolCalls) == 0 {
+		return nil
+	}
+	return c.answer.ToolCalls[0].Input
+}
+
 // costUSD is what the call counts for, and whether that is its real cost. A call the service
 // refused (4xx) costs nothing. Any other call without a readable answer may have been billed: it
 // counts as its bound, so that the cap holds.
@@ -136,7 +144,7 @@ func (c call) costUSD(m Model) (usd float64, known bool) {
 }
 
 // meter stands between the analysis of one case and the AI service. It prices each call, the
-// second pass included, from the very bytes to send, refuses it when its bound is over what is left
+// rejected answer asked again and the second pass included, from the very bytes to send, refuses it when its bound is over what is left
 // to spend, and keeps the answers, which the analysis does not return when it rejects them. The
 // batch calls of the embedded interface are never used: it is nil on a dry run.
 type meter struct {
@@ -193,6 +201,9 @@ func (m *meter) admit(body io.ReadSeeker) (boundUSD float64, err error) {
 	m.boundUSD += boundUSD
 	m.likelyUSD += r.likely(m.model)
 	if m.dryRun {
+		// A rejected answer asked again is the same call once more (RG-35). It is rare: the likely
+		// cost leaves it out.
+		m.boundUSD += boundUSD
 		if m.sourceBytes > 0 {
 			m.boundUSD += r.second(r.maxTokens, boundBytesPerToken, m.sourceBytes).bound(m.model)
 			m.likelyUSD += r.second(likelyOutputTokens, likelyBytesPerToken, m.sourceBytes).likely(m.model)

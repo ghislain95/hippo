@@ -434,7 +434,7 @@ func TestAnalyzeItem(t *testing.T) {
 		t.Run("An invalid response counts an attempt", func(t *testing.T) {
 			f := newAnalysisFixture(t)
 			id := f.extracted(t, "a")
-			f.ai.ScriptMessages(textAnswer)
+			f.ai.ScriptMessages(textAnswer, analysistest.ServerFailure(529, "overloaded_error")) // it is asked again
 			_, item := capturedItem(t, f.analyzeNow(t, testToken, id), http.StatusOK)
 			assertMembers(t, item, map[string]any{"status": "extracted", "attempts": float64(1), "last_error": "invalid_response"})
 			if _, ok := item["fiche"]; ok && item["fiche"] != nil {
@@ -599,7 +599,7 @@ func TestQueuedReanalysisPrivacy(t *testing.T) {
 		id := f.extracted(t, "a")
 		f.analyse(t, id, "tip", tipFiche, "go", "testing")
 		capturedItem(t, f.retry(t, testToken, id), http.StatusOK)
-		f.ai.ScriptMessages(textAnswer)
+		f.ai.ScriptMessages(textAnswer, analysistest.ServerFailure(529, "overloaded_error")) // it is asked again
 		_, item := capturedItem(t, f.analyzeNow(t, testToken, id), http.StatusOK)
 		assertMembers(t, item, map[string]any{"status": "extracted", "attempts": float64(1)})
 		before := f.storedItem(t, f.userID, id)
@@ -680,6 +680,7 @@ func TestImmediateAnalysisLogs(t *testing.T) {
 			ids = append(ids, f.extractedItem(t, f.userID, in))
 			values = append(values, marker)
 		}
+		answers = slices.Insert(answers, 2, answers[1]) // the rejected answer is asked again
 		for _, id := range ids {
 			capturedItem(t, f.analyzeNow(t, testToken, id), http.StatusOK)
 		}

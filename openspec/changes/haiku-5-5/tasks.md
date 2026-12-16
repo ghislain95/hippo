@@ -58,11 +58,11 @@ Groups 2 to 8 add the check and the second pass (design D5 to D9) to the work of
 ## 8b. Retry and links (D11, D12)
 
 - [x] 8b.1 Write in `docs/metier.md` the amendments of RG-35 and RG-37 agreed on 2026-12-16, and complete the glossary and ADR-0043; verify `make check-docs` passes
-- [ ] 8b.2 Write the failing scenarios of « A rejected answer is asked again at once », immediate then nightly, with the RG-12 and RG-81 ones; implement; verify they pass with `-race`
-- [ ] 8b.3 Write the failing scenarios of « Links that are not in the source are removed »; implement; verify they pass
-- [ ] 8b.4 Eval set: the retry metered under the cap and shown in the report, the removed links shown, an address found nowhere in the input blocks; tests first; update `docs/prompt/eval-set.md`
+- [x] 8b.2 Write the failing scenarios of « A rejected answer is asked again at once », immediate then nightly, with the RG-12 and RG-81 ones; implement; verify they pass with `-race`
+- [x] 8b.3 Write the failing scenarios of « Links that are not in the source are removed »; implement; verify they pass
+- [x] 8b.4 Eval set: the retry metered under the cap and shown in the report, the removed links shown, an address found nowhere in the input blocks; tests first; update `docs/prompt/eval-set.md`
 - [x] 8b.5 Prompt version 5 and `make generate`; verify `make check-schemas` passes
-- [ ] 8b.6 Update `docs/spec-v1.md` and `docs/prompt/README.md`; verify `make check-docs` passes
+- [x] 8b.6 Update `docs/spec-v1.md` and `docs/prompt/README.md`; verify `make check-docs` passes
 
 ## 9. Gate
 

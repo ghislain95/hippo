@@ -145,6 +145,7 @@ func TestCompare(t *testing.T) {
 
 	link := func(url string) string { return `[{"label":"Voir","url":"` + url + `"}]` }
 	linked := jobsItem
+	linked.Note = "voir notes.example.org/a"
 	linked.Source += "\nRead (https://docs.example.org/Locks/), or wiki.example.org/queue."
 	for _, tc := range []struct {
 		name, links string
@@ -154,7 +155,10 @@ func TestCompare(t *testing.T) {
 		{"a link of the source, with another scheme", link("http://DOCS.example.org/Locks/"), factcheck.Accepted},
 		{"a link the source writes without scheme", link("https://wiki.example.org/queue"), factcheck.Accepted},
 		{"the link of the item", link("https://example.com/jobs?id=4"), factcheck.Accepted},
+		{"the root of the site of the item", link("https://www.example.com/"), factcheck.Accepted},
+		{"a link of the capture note", link("https://notes.example.org/a"), factcheck.Accepted},
 		{"a link of the first fiche", link("https://first.example.org/a"), factcheck.Accepted},
+		{"the link of the item without its tracking", link("https://example.com/jobs"), factcheck.LinkInvented}, // id is no tracking
 		{"a link invented", link("https://docs.example.org/Locks/fast"), factcheck.LinkInvented},
 		{"a link cut", link("https://wiki.example.org"), factcheck.LinkInvented},
 		{"a link whose end only is known", link("https://evil-wiki.example.org/queue"), factcheck.LinkInvented},
@@ -169,6 +173,16 @@ func TestCompare(t *testing.T) {
 			}
 		})
 	}
+
+	t.Run("the link of the item without its tracking parameters is no invention", func(t *testing.T) {
+		shared := jobsItem
+		shared.URL = "https://example.com/jobs?utm_source=ios&igsh=abc"
+		got, err := factcheck.Compare(shared, withText(t, jobs(nil)),
+			withText(t, jobs(map[string]string{"key_changes": completed, "links": link("https://example.com/jobs")})))
+		if err != nil || got.Refusal != factcheck.Accepted {
+			t.Errorf("Compare = %+v, %v; want accepted", got, err)
+		}
+	})
 
 	t.Run("a number of the fiche set to null is emptied", func(t *testing.T) {
 		recipe := func(cook, tip string) factcheck.Fiche {

@@ -53,6 +53,7 @@ func TestShutdownDuringImmediateAnalysis(t *testing.T) {
 func (e *analysisEnv) shutDownDuring(t *testing.T, id string, started <-chan struct{}) (int, func()) {
 	t.Helper()
 	pass, stop := e.startPass(t)
+	e.follow.Wait(t) // the start-up follow-up has run: it would answer « analysis busy »
 	const token = "test-token-of-the-shutdown-test-0123"
 	server := newServer("127.0.0.1:0", httpapi.NewServer(httpapi.Options{
 		Store: e.st, Auth: auth.NewSingleUser(e.userID, auth.HashToken(token)), Analyses: pass,

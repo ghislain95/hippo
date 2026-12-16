@@ -139,7 +139,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdout 
 }
 
 // estimate prints what the run could cost, a second pass counted for every case with a text to
-// check, and sends nothing.
+// check, and in the worst case a rejected answer asked again for every case, and sends nothing.
 func estimate(ctx context.Context, cfg promptev.Config, cases []promptev.Case, stdout io.Writer) error {
 	var likely, bound float64
 	byModel := map[string][2]float64{}
@@ -200,8 +200,12 @@ func playAndReport(ctx context.Context, cfg promptev.Config, cases []promptev.Ca
 		if second == "" {
 			second = "none"
 		}
-		fmt.Fprintf(stdout, "run %d  %-36s %-20s %-10s %d failed checks, %d blocking, %d missing facts, second pass %s, $%.4f\n",
-			r.Run, r.Case.Name, r.Model, r.Outcome, len(r.Failures), blocking, r.Second.After.Facts, second, r.CostUSD)
+		rejected := r.Rejected.Reason
+		if rejected == "" {
+			rejected = "none"
+		}
+		fmt.Fprintf(stdout, "run %d  %-36s %-20s %-10s %d failed checks, %d blocking, rejected answer %s, %d removed links, %d missing facts, second pass %s, $%.4f\n",
+			r.Run, r.Case.Name, r.Model, r.Outcome, len(r.Failures), blocking, rejected, len(r.RemovedLinks), r.Second.After.Facts, second, r.CostUSD)
 	}
 	played, playErr := promptev.Play(ctx, cfg, cases)
 	var errs []error

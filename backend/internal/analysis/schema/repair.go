@@ -7,10 +7,12 @@ import (
 	"strings"
 )
 
-// node is what the removal of the unknown members needs of a JSON Schema of the bundle: the
-// members an object may have, the entries of an array, and where else to look.
+// node is what the removals of this package need of a JSON Schema of the bundle: the members an
+// object may have, the entries of an array, where else to look, and what tells a link (links.go).
 type node struct {
 	Ref        string           `json:"$ref"`
+	Type       types            `json:"type"`
+	Pattern    string           `json:"pattern"`
 	Properties map[string]*node `json:"properties"`
 	Items      *node            `json:"items"`
 	AnyOf      []*node          `json:"anyOf"`
@@ -72,15 +74,10 @@ func (t *tree) repairObject(raw json.RawMessage, nodes []*node, root bool) (json
 	if err != nil {
 		return nil, 0, err
 	}
-	var out bytes.Buffer
+	kept := members[:0]
 	removed := 0
 	for _, m := range members {
-		var known []*node
-		for _, n := range nodes {
-			if p := n.Properties[m.key]; p != nil {
-				known = append(known, p)
-			}
-		}
+		known := property(nodes, m.key)
 		if len(known) == 0 && isEmpty(m.value) {
 			removed++
 			continue
@@ -95,36 +92,17 @@ func (t *tree) repairObject(raw json.RawMessage, nodes []*node, root bool) (json
 			return nil, 0, err
 		}
 		removed += n
-		key, err := json.Marshal(m.key)
-		if err != nil {
-			return nil, 0, err
-		}
-		separator := byte(',')
-		if out.Len() == 0 {
-			separator = '{'
-		}
-		out.WriteByte(separator)
-		out.Write(key)
-		out.WriteByte(':')
-		out.Write(value)
+		kept = append(kept, member{key: m.key, value: value})
 	}
 	if removed == 0 {
 		return raw, 0, nil
 	}
-	if out.Len() == 0 {
-		out.WriteByte('{')
-	}
-	out.WriteByte('}')
-	return out.Bytes(), removed, nil
+	out, err := joinObject(kept)
+	return out, removed, err
 }
 
 func (t *tree) repairArray(raw json.RawMessage, nodes []*node) (json.RawMessage, int, error) {
-	var items []*node
-	for _, n := range nodes {
-		if n.Items != nil {
-			items = append(items, n.Items)
-		}
-	}
+	items := entriesOf(nodes)
 	if len(items) == 0 {
 		return raw, 0, nil
 	}
@@ -144,17 +122,29 @@ func (t *tree) repairArray(raw json.RawMessage, nodes []*node) (json.RawMessage,
 	if removed == 0 {
 		return raw, 0, nil
 	}
-	var out bytes.Buffer
-	for i, entry := range entries {
-		separator := byte(',')
-		if i == 0 {
-			separator = '['
+	return joinArray(entries), removed, nil
+}
+
+// property returns the schemas that nodes give to the member key.
+func property(nodes []*node, key string) []*node {
+	var found []*node
+	for _, n := range nodes {
+		if p := n.Properties[key]; p != nil {
+			found = append(found, p)
 		}
-		out.WriteByte(separator)
-		out.Write(entry)
 	}
-	out.WriteByte(']')
-	return out.Bytes(), removed, nil
+	return found
+}
+
+// entriesOf returns the schemas that nodes give to the entries of an array.
+func entriesOf(nodes []*node) []*node {
+	var found []*node
+	for _, n := range nodes {
+		if n.Items != nil {
+			found = append(found, n.Items)
+		}
+	}
+	return found
 }
 
 // expand returns nodes with the targets of their $ref and the branches of their anyOf.
@@ -233,4 +223,32 @@ func isEmpty(raw json.RawMessage) bool {
 		return len(bytes.TrimSpace(raw[1:len(raw)-1])) == 0
 	}
 	return false
+}
+
+// joinObject writes the object of members, in their order.
+func joinObject(members []member) (json.RawMessage, error) {
+	out := []byte{'{'}
+	for i, m := range members {
+		if i > 0 {
+			out = append(out, ',')
+		}
+		key, err := json.Marshal(m.key)
+		if err != nil {
+			return nil, err
+		}
+		out = append(append(append(out, key...), ':'), m.value...)
+	}
+	return append(out, '}'), nil
+}
+
+// joinArray writes the array of entries.
+func joinArray(entries []json.RawMessage) json.RawMessage {
+	out := []byte{'['}
+	for i, entry := range entries {
+		if i > 0 {
+			out = append(out, ',')
+		}
+		out = append(out, entry...)
+	}
+	return append(out, ']')
 }
