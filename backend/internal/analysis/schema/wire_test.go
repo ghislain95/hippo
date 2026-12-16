@@ -170,6 +170,9 @@ func TestWireLosesNothing(t *testing.T) {
 		if source[path+"/extra_sections"] != "" {
 			source[path] = strings.TrimSuffix(shape, "]") + ` "extra_sections"]`
 		}
+		if strings.HasSuffix(path, "common_section") || strings.HasSuffix(path, "fiche_tutorial/steps/items") || source[path+"/code"] != "" && strings.Contains(shape, `"body"]`) {
+			source[path] = strings.Replace(shape, `"body"]`, `"code" "body"]`, 1)
+		}
 		if path == "/category" || path == "/fiche" || path == "/type" { // an anyOf of objects, said on the wire
 			source[path] = strings.Replace(shape, "type <nil>", "type object", 1)
 		}
@@ -241,7 +244,7 @@ func TestWireOrder(t *testing.T) {
 	for _, members := range [][]string{
 		{"type", "category", "tags", "title", "fiche", "language", "freshness", "content_ok", "content_issue"},
 		{"template", "tldr", "key_changes", "details", "versions", "pitfalls", "links"},
-		{"heading", "body", "code"},
+		{"heading", "code", "body"},
 		{"template", "goal", "prerequisites", "steps", "expected_result", "troubleshooting", "extra_sections"},
 		{"template", "tip", "steps", "materials", "warnings", "extra_sections"},
 		{"template", "servings", "prep_minutes", "cook_minutes", "ingredients", "steps", "tips", "extra_sections"},
@@ -366,7 +369,8 @@ func TestWireRoundTrip(t *testing.T) {
 			}
 			written = bytes.Replace(written, start, append(slices.Clone(start), `"extra_sections": [],`...), 1)
 		}
-		if err := compiled.Validate(decode(t, written)); err != nil {
+		// And the code of a section or of a step, even when there is none. Repair leaves that list.
+		if err := compiled.Validate(withCode(decode(t, written))); err != nil {
 			t.Errorf("%s does not fit the wire schema: %v", filepath.Base(file), err)
 		}
 		for name, answer := range map[string][]byte{"as written": written, "as committed": raw} {
@@ -385,6 +389,26 @@ func TestWireRoundTrip(t *testing.T) {
 	if emptied == 0 || sectioned == 0 {
 		t.Errorf("%d unknown strings, %d empty lists of free sections: the round trip proves nothing", emptied, sectioned)
 	}
+}
+
+// withCode gives an empty list of code to each section and step of v that has none.
+func withCode(v any) any {
+	switch v := v.(type) {
+	case map[string]any:
+		for _, member := range v {
+			withCode(member)
+		}
+		_, titled := v["title"]
+		_, headed := v["heading"]
+		if _, has := v["code"]; !has && v["body"] != nil && (titled || headed) {
+			v["code"] = []any{}
+		}
+	case []any:
+		for _, member := range v {
+			withCode(member)
+		}
+	}
+	return v
 }
 
 func compact(t *testing.T, raw []byte) []byte {
@@ -437,6 +461,37 @@ func TestWireSaysObjects(t *testing.T) {
 			}
 			if err := json.Unmarshal(raw, &got); err != nil || got.Type != tt.want {
 				t.Errorf("type = %q (%v), want %q", got.Type, err, tt.want)
+			}
+		})
+	}
+}
+
+// An object does not end on a list it may leave empty (free-sections design D13).
+func TestWireEndsNoObjectOnAnOptionalList(t *testing.T) {
+	const list = `"z":{"type":"array","items":{"type":"string"}}`
+	for _, tt := range []struct{ name, source, want string }{
+		{
+			"an optional list is required, before the last member",
+			`"a":{"type":"string"},"b":{"type":"string"},` + list + `},"required":["a","b"]`, `["a","z","b"]`,
+		},
+		{"a required list stays last", `"a":{"type":"string"},` + list + `},"required":["a","z"]`, `["a","z"]`},
+		{"an optional text stays optional", `"a":{"type":"string"},"b":{"type":"string"}},"required":["a"]`, `["a"]`},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			raw, err := schema.Wire([]byte(`{"type":"object","properties":{` + tt.source + `,"additionalProperties":false}`))
+			if err != nil {
+				t.Fatal(err)
+			}
+			var got struct {
+				Required   json.RawMessage `json:"required"`
+				Properties json.RawMessage `json:"properties"`
+			}
+			if err := json.Unmarshal(raw, &got); err != nil || string(got.Required) != tt.want {
+				t.Errorf("required = %s (%v), want %s", got.Required, err, tt.want)
+			}
+			z, b := strings.Index(string(got.Properties), `"z"`), strings.Index(string(got.Properties), `"b"`)
+			if b >= 0 && z > b {
+				t.Errorf("the list is written last: %s", got.Properties)
 			}
 		})
 	}

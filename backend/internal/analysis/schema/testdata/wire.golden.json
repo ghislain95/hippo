@@ -248,19 +248,20 @@
           "description": "Jamais vide. 120 caractères au plus.",
           "type": "string"
         },
-        "body": {
-          "$ref": "#/$defs/common_text"
-        },
         "code": {
           "description": "Extraits de code liés à cette section, recopiés à l'identique.",
           "type": "array",
           "items": {
             "$ref": "#/$defs/common_codeBlock"
           }
+        },
+        "body": {
+          "$ref": "#/$defs/common_text"
         }
       },
       "required": [
         "heading",
+        "code",
         "body"
       ],
       "additionalProperties": false
@@ -721,18 +722,19 @@
                 "description": "Jamais vide. 120 caractères au plus.",
                 "type": "string"
               },
-              "body": {
-                "$ref": "#/$defs/common_text"
-              },
               "code": {
                 "type": "array",
                 "items": {
                   "$ref": "#/$defs/common_codeBlock"
                 }
+              },
+              "body": {
+                "$ref": "#/$defs/common_text"
               }
             },
             "required": [
               "title",
+              "code",
               "body"
             ],
             "additionalProperties": false

@@ -113,6 +113,13 @@ First run of the merged prompt (2026-12-16, 51 plays, 0.083 $): 3 blocking failu
 ### D12 — The wire schema says that a fiche is an object
 Plays of cases 02 and 08, eight each, the same prompt. Before: 5 rejected answers, 2 plays of case 08 lost; 4 of the 5 held the fiche as a string. On the wire, `fiche`, `type` and `category` were an `anyOf` without a `type`. With `"type": "object"` beside the branches: 3 rejected answers, no play lost, 0.0386 $. The shape is rarer, not gone: the repair of D11 reads it back when the text holds the whole fiche.
 
+### D13 — No object ends on a list it may leave empty
+Second gate run (2026-12-16, 67 plays, 0.1185 $): 3 blocking failures. One article rejected twice, a hosted tool given a type of its own, and a recipe with a section for its difficulty. Five of the nine rejected answers are the same article, and each one breaks right after an empty `code` list that closes a section: `"code": [], "}"`. It is the place already seen with Haiku 5.5 alone.
+- **On the wire**, a list that an object leaves optional and would write last is required, and written before the last required member: `heading`, `code`, `body` for a section, and the same for a step of a tutorial. The model then goes on with a text, which it must write.
+- **Measured**: cases 02 and 08, eight plays each, 0 rejected answer of 16 (5 of 16 just before), no play lost, 0.0405 $.
+- The source schema, the contract and the app do not change: the order of the members means nothing to them. A fiche may hold an empty `code`, as before.
+- **Prompt**: a tool, a library or a service is a `resource`, paid or not; no free section for a lone mention or to say that something is missing.
+
 ### D10 — Simpler ways, set aside
 - **More fields per type** (`compatibility`, `configuration`…): the next content would lack another one.
 - **« Ajoute ce qui manque dans `what_it_is` » in the prompt**: one long paragraph of versions and options, unreadable.

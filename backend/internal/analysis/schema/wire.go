@@ -27,6 +27,8 @@ import (
 //   - a member that a fiche may lack, its free sections, is required, after the others: the model
 //     broke answers around an optional member, never around a list it always writes, often empty
 //     (free-sections design D3). Repair removes it when it is empty;
+//   - a list that another object leaves optional and would write last, the code of a section or of a
+//     step, is required, before the last required member (lastOptionalList);
 //   - an anyOf whose every branch is an object says so beside them;
 //   - "$schema" and "x-schema-version" go.
 //
@@ -213,6 +215,13 @@ func (w *wirer) convert(k *keywords) (*keywords, error) {
 	if out.Properties, err = w.members(k); err != nil {
 		return nil, err
 	}
+	if i := lastOptionalList(k, out.Properties); i > 0 {
+		// Before the last required member, and required: see lastOptionalList.
+		list := out.Properties[i]
+		at := len(k.Required) - 1
+		out.Properties = slices.Insert(slices.Delete(out.Properties, i, i+1), at, list)
+		out.Required = slices.Insert(slices.Clone(k.Required), at, list.name)
+	}
 	if k.Items != nil {
 		if out.Items, err = w.convert(k.Items); err != nil {
 			return nil, fmt.Errorf("items: %w", err)
@@ -232,6 +241,22 @@ func (w *wirer) convert(k *keywords) (*keywords, error) {
 		out.Type = types{"object"}
 	}
 	return &out, nil
+}
+
+// lastOptionalList returns the index in members, the members of the object k as they are written, of
+// the list that k leaves optional and writes last, 0 when there is none. Closing an object on such a
+// list, when empty, is where the model derailed: `"code": []` was followed by a member that does not
+// exist, or by a broken end. Written always, and before a text, it no longer does (free-sections
+// design D13, measured). A fiche leaves nothing optional here: requireAll went first.
+func lastOptionalList(k *keywords, members properties) int {
+	last := len(members) - 1
+	if last < 1 || len(k.Required) != last || slices.Contains(k.Required, members[last].name) {
+		return 0
+	}
+	if list := members[last].schema; list.Items == nil {
+		return 0
+	}
+	return last
 }
 
 // mayBeOther tells whether the branch k of an anyOf may be something else than an object.

@@ -69,6 +69,7 @@ Ce n'est pas une source de faits sur le contenu.
    utilise la fiche « generic ».
    Entre tech_article et tutorial : une procédure à suivre étape par étape pour
    obtenir un résultat est un tutorial, même si la page explique beaucoup.
+   Un outil, une librairie ou un service, même payant, est une resource.
 
 2. CATÉGORIE. Choisis UNE catégorie, celle du SUJET PRINCIPAL. Range dans
    l'existant en priorité, et TOUJOURS au plus précis : le chemin d'une catégorie
@@ -185,7 +186,8 @@ choisir ou agir sans relire l'original.
   recette simple, et toujours le cas d'un contenu pauvre.
 - Jamais ce qu'un autre champ dit déjà, même autrement. Jamais un avis ou un
   conseil de toi, ni la vie de la page : auteur, date de publication, compteurs,
-  contribution, articles liés, publicité.
+  contribution, articles liés, publicité. Jamais pour dire qu'une information
+  manque, ni pour une simple mention (difficulté, note).
 - Quatre au plus : regroupe par sujet, sans perdre de détail. Un titre court et
   précis (« Configuration », pas « Autres informations »), puis les faits, une
   ligne de texte par fait. Les commandes et le code vont à l'identique dans code.
