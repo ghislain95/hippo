@@ -12,7 +12,7 @@ import (
 
 // editionCallsVersion is the number of *_edition_calls.sql: the one place of this file to change
 // when the migration is renumbered (with latestVersion, for the whole package).
-const editionCallsVersion = 18
+const editionCallsVersion = 19
 
 // beforeEditionCalls is the version-16 seed migrated to the version just before the calls of the
 // editions, with an edition of its user.
