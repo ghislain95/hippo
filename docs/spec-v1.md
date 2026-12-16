@@ -366,6 +366,20 @@ Tous les champs sont `NOT NULL`. Index `analysis_calls_user_created` sur `(user_
 - Clés étrangères `(edition_id, user_id)` et `(story_id, user_id)`, en `ON DELETE CASCADE` : un groupe et un article sont à l'utilisateur de l'édition (RG-90), et partent avec elle.
 - Le nombre de médias d'un groupe se compte sur ses lignes ; il n'est pas stocké.
 
+**edition_calls** — les **appels d'édition** (RG-121, [ADR-0044](adr/0044-edition-en-appels-directs.md)), créée par E8-02 (change `news-writing`, migration `00019_edition_calls.sql`). Une ligne par appel, écrite **avant** son départ, pour le plafond des éditions et la [dépense du mois](#tokens-et-coût). Non synchronisée.
+
+| Champ | Type | Rôle |
+| --- | --- | --- |
+| id, user_id | INTEGER, TEXT | Clé et propriétaire |
+| date | TEXT | Jour de Paris de l'édition, `AAAA-MM-JJ` |
+| step | TEXT | `sort_general`, `sort_tech`, `write_general`, `write_tech` : le tri ou la rédaction d'une section |
+| input_tokens, output_tokens | INTEGER, nullable | Tokens de la réponse, 0 pour un refus du service ; nuls tant que l'appel n'est pas réglé |
+| cost_usd | REAL | Le coût le plus élevé possible, puis le vrai |
+| created_at | TEXT | Départ de l'appel ; il compte dans le mois de Paris de son départ |
+
+- Table `STRICT`. Index `edition_calls_user_created` sur `(user_id, created_at)`.
+- Aucune clé vers `editions` : le coût d'un mois survit à ses éditions, supprimées après 30 jours. Les lignes sont gardées.
+
 **Autres tables**
 
 - **settings** : réglages par utilisateur, un texte par clé (`user_id`, `key`, `value`, tous `NOT NULL`, clé primaire `(user_id, key)`, table `STRICT`), créée par E4-06 (migration `00011_review.sql`). Seule clé à ce jour : `last_review_at`, la **date de revue** (RG-71), au format des autres dates ; pas de ligne avant la première revue. Pas synchronisée : ni `change_seq`, ni `updated_at`, et son écriture n'avance pas la séquence. `store.UpdateLastReview` en est le seul écrivain.
@@ -687,7 +701,15 @@ Le bloc `<tags>` du référentiel (RG-52, format dans [`prompt/system-prompt.md`
 - **Prix** : `ANALYSIS_INPUT_PRICE_USD_PER_MTOK` et `ANALYSIS_OUTPUT_PRICE_USD_PER_MTOK`, prix standard de `ANALYSIS_MODEL` par million de tokens, 1 et 5 par défaut (Haiku 4.5) ; une valeur qui n'est pas un décimal fini et positif arrête le démarrage avec une erreur qui nomme la variable. Le démarrage logue le modèle et les deux prix (`analysis prices`). Les variables sont dans `infra/.env.example` ; on les change avec le modèle ou ses tarifs.
 - Un batch compte dans le mois de sa création, même s'il finit le mois suivant (RG-81).
 - **Coût d'un appel direct** (analyse immédiate, `CallCost`) : la même formule au plein tarif, sans la remise batch (rapport 1 au lieu de 0,5) ; les rapports du cache s'appliquent au prix d'entrée standard. Exemple : l'usage qui coûte 0,0143 $ en batch coûte 0,0286 $ en appel direct. Il est enregistré dans `analysis_calls`.
-- **Dépense du mois** (`store.MonthSpend`) : somme des `cost_usd` des batchs et des appels directs de l'utilisateur dont `created_at` tombe dans `[début, fin)` du mois de Paris, chaque table filtrée par `user_id`. C'est la seule fonction lue par les deux gardes du budget : la passe de nuit et l'analyse immédiate. Les bornes du mois viennent de `schedule.MonthBounds`. `GET /api/stats` montre la même somme, par la même requête lue dans son instantané (`store.Stats`), entre les mêmes bornes (E4-11) ; un batch dont le coût n'est pas encore enregistré n'y compte pas.
+- **Coût d'un appel d'édition** : le plein tarif, avec le modèle et les prix de l'édition, qui sont dans le code ([ADR-0044](adr/0044-edition-en-appels-directs.md)). `store.ReserveEditionCall` enregistre le coût le plus élevé possible avant le départ ; `store.SettleEditionCall` le remplace :
+
+  | Issue | Coût enregistré |
+  | --- | --- |
+  | Réponse reçue, utilisable ou non | Le vrai coût, avec les tokens |
+  | Refus du service (4xx) | Zéro |
+  | Tout le reste (5xx, coupure, délai, arrêt) | Le plus élevé possible reste : l'appel a pu être facturé |
+
+- **Dépense du mois** (`store.MonthSpend`) : somme des `cost_usd` des batchs, des appels directs des analyses et des appels d'édition de l'utilisateur dont `created_at` tombe dans `[début, fin)` du mois de Paris, chaque table filtrée par `user_id`. Toutes les gardes du budget lisent cette même somme : la passe de nuit, l'analyse immédiate et la réservation d'un appel d'édition. Les bornes du mois viennent de `schedule.MonthBounds`. `GET /api/stats` montre la même somme, par la même requête lue dans son instantané (`store.Stats`), entre les mêmes bornes (E4-11) ; un batch dont le coût n'est pas encore enregistré n'y compte pas.
 
 #### Logs
 
@@ -1519,6 +1541,14 @@ Tarifs de Haiku 4.5 relevés le 7 novembre 2026 : 1 $ / 5 $ par million de token
 
 **Garde-fous** : crédits prépayés sans recharge automatique ; budget mensuel applicatif (`MONTHLY_BUDGET_USD`, 5 $) vérifié avant chaque envoi ; plafonds de 200 éléments et 200 Mio par batch, ~120 000 caractères en entrée, 4 000 tokens en sortie. Clé d'API dédiée au projet. Pour le batch de la nuit, les gardes s'appliquent dans cet ordre : clé d'API, batch sans coût enregistré, budget du mois ([détail](#envoi-du-batch-de-la-nuit)). Pour l'analyse immédiate, une à la fois, budget vérifié sous le verrou ([ordre des refus](#analyse-immédiate)). Aucune nouvelle tentative automatique d'un envoi : un envoi de batch à l'issue inconnue est réconcilié plutôt que renvoyé, un appel direct sans réponse n'est pas renvoyé.
 
+**Édition du matin** : environ 0,02 $ par jour, 0,60 $ par mois, d'après un calcul du 16 décembre 2026 sur les volumes de vrais relevés. Ses garde-fous sont à part ([RG-121](metier.md#veille), [ADR-0044](adr/0044-edition-en-appels-directs.md)). Avant chaque appel, `store.ReserveEditionCall` les vérifie dans cet ordre, en une seule transaction ; au premier refus, rien n'est écrit et l'appel ne part pas.
+
+| Garde | Refus |
+| --- | --- |
+| Envois | La même demande est déjà partie 3 fois ce jour-là. Un appel au coût nul ne compte pas |
+| Plafond des éditions | Le coût des éditions du mois et le coût le plus élevé de cet appel dépassent ensemble 1 $ |
+| Budget mensuel | La dépense du mois et le coût le plus élevé de cet appel dépassent ensemble `MONTHLY_BUDGET_USD` |
+
 ## Risques et points à vérifier
 
 | Risque | Parade | Quand vérifier |
@@ -1552,11 +1582,11 @@ Le détail des étapes est dans la [backlog](backlog.md).
 
 - **Articles de veille** : à part des éléments ; seul un article gardé suit le pipeline des captures, avec la source `rss` ([ADR-0041](adr/0041-articles-de-veille-a-part.md)).
 - **Sources de départ** : toutes actives dès le départ ([relevé](#relevé-des-sources-de-veille)), sans les releases GitHub, que le `robots.txt` de github.com refuse ; ajout manuel possible.
-- **Sujets** déclarés en langage naturel : leurs textes de départ avec le change `news-writing`, leur choix dans l'appli avec `news-sources`.
-- **[Édition du matin](#édition-du-matin)** : l'actualité générale d'abord, la veille tech en dessous. Restent à faire : le seuil et l'ordre de pertinence, la nouvelle tech la plus pertinente à la une, les phrases rédigées (`news-writing`), le temps de lecture affiché, la notification locale. Les 30 minutes sont un repère, jamais un quota.
+- **Sujets** déclarés en langage naturel : [cinq au départ](prompt/edition/README.md#les-cinq-sujets), leur choix dans l'appli avec `news-sources`.
+- **[Édition du matin](#édition-du-matin)** : l'actualité générale d'abord, la veille tech en dessous. Longueur, pertinence, à la une et phrases rédigées : RG-114 et RG-117 à RG-121. Restent à faire : le temps de lecture affiché, la notification locale.
 - **Actualités** : sources de lignes éditoriales variées, chaque événement lié à ses sources.
-- **Importance** : Info, Notable, Important, Majeur, pour les actualités uniquement ; « Majeur » rare et sans dramatisation ; combinée à la pertinence. Pas d'alerte en temps réel.
-- **Regroupement** : dix articles sur la même annonce donnent un seul groupe avec toutes les sources. Un même sujet ne prend pas plus de deux places : limite à poser avec `news-writing`.
+- **Importance** : pour les actualités uniquement, sans alerte en temps réel (RG-117).
+- **Regroupement** : dix articles sur la même annonce donnent un seul groupe avec toutes les sources. Un sujet suivi ne prend pas plus de deux places (RG-118).
 - **Rétention** : articles non gardés supprimés après 30 jours (RG-113) ; trace légère conservée (lien, sujet, ouvert ou ignoré), à régler avec le change `news-today`.
 - **Plus tard** : suggestions de sujets une fois par semaine (3 au maximum, avec leur raison), rubrique « Ça monte », radar techno personnel.
 

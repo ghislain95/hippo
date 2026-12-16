@@ -17,8 +17,8 @@ backend/
 │   ├── store/              SQLite : ouverture, migrations, requêtes ; un fichier par table métier
 │   │   └── migrations/     NNNNN_<nom>.sql (goose), embarquées dans le binaire
 │   ├── assetfs/            fichiers des images sous DATA_DIR/assets ; feuille, sans HTTP ni base
-│   ├── extraction/         téléchargement et lecture des liens (pages, PDF) et des flux de la veille,
-│   │                       dossier DATA_DIR/tmp
+│   ├── extraction/         téléchargement et lecture des liens (pages, PDF), des flux de la veille, du
+│   │                       robots.txt et des pages de leurs articles ; dossier DATA_DIR/tmp
 │   ├── news/               relevé des sources de veille : liste de départ, quoi lire et quand, articles
 │   ├── edition/            édition du matin : quand la faire, groupes, ordre ; ni HTTP ni IA
 │   ├── childproc/          lancement et bornes des processus enfants (seul à lancer un sous-processus)
@@ -144,6 +144,8 @@ cmd/hippo ──► httpapi ──► <domaine> ──► store
 - **Les dates d'un article de veille sont écrites une seule fois** (design D9) : `published_at` et `collected_at` ne changent plus après l'insertion ; une relecture ne met à jour que le titre et le résumé, et seulement s'ils diffèrent. `store.SaveReading` écrit les articles et les faits de leur source dans une seule transaction, ouverte après le téléchargement : des validateurs ne sont jamais gardés sans les articles qu'ils représentent.
 - **Une édition garde une copie de ses articles** (change `news-edition`, design D6) : `edition_articles` n'a aucune clé vers `feed_entries`. Elle n'a pas non plus de `link_only` : ce qui partira un jour à l'IA se choisit dans `feed_entries`, jamais dans `edition_articles` (RG-112).
 - **Seules les tables de l'édition ont un `ON DELETE CASCADE`** (même design) : une édition ne se supprime qu'entière. Il dépend de `foreign_keys`, activé sur chaque connexion ; un test du store le vérifie.
+- **Le coût d'un appel d'édition est réservé avant son départ** (change `news-writing`, design D4, [ADR-0044](../adr/0044-edition-en-appels-directs.md)) : `store.ReserveEditionCall` est la seule garde de ce que coûtent les éditions (envois du jour, plafond, budget). Il lit les sommes et insère la ligne dans une même transaction `BEGIN IMMEDIATE`, pour que deux réservations ne passent jamais une limite ensemble. Après une erreur, quelle qu'elle soit, l'appel ne part pas. `store.SettleEditionCall` règle un appel une seule fois ; un appel sans réponse, qui a pu être facturé, n'est jamais réglé et garde son coût le plus élevé ([spec](../spec-v1.md#tokens-et-coût)).
+- **La dépense du mois n'a qu'un texte SQL**, `monthSpend` (`batches.go`), lu par `MonthSpend`, `Stats` et `ReserveEditionCall` : une nouvelle table de coûts s'ajoute là, et toutes les gardes la comptent (RG-81).
 - `change_seq` est `NOT NULL` **sans défaut** : une insertion qui oublie la séquence échoue au lieu d'écrire une valeur fausse.
 - **Les triggers de l'index de recherche sont les seuls triggers du schéma** (`00008_reading.sql`, [modèle](../spec-v1.md#modèle-de-données)). Ils tiennent `items_fts` à jour dans la transaction de chaque écriture, ne lisent ni n'écrivent `sync_sequence` ni `change_seq` (l'index n'est pas synchronisé), et un test du store le prouve. Seuls des tests posent d'autres triggers, sur leur base temporaire (`storetest.RefuseItemWrites`, `RefuseBatchWrites`, `RefuseSettingWrites`, `RefuseItemPurge`).
 
@@ -188,6 +190,13 @@ Seul `internal/extraction` contacte des sites (E2-05). Le comportement est dans 
   - Le flux est lu dans le service, pas dans un processus enfant : aucun arbre n'est construit, et la mémoire est bornée par les 2 Mio, 100 éléments ouverts à la fois, 256 Kio par balise (`feedguard.go` arrête le décodeur avant qu'il ne construise ses attributs), une seule déclaration de jeu de caractères, 5 000 entrées et 128 Kio par champ. Un test mesure le pic du tas sur des flux hostiles : 60 Mio au plus (39 mesurés le 15 décembre 2026).
   - Les validateurs (`ETag`, `Last-Modified`) sont les seuls ajouts à la requête, et seulement vers le site qui les a donnés. Aucun cookie ne passe d'une lecture à l'autre.
   - Seules la classe de raison et le statut HTTP sortent du package (`FeedError`), jamais l'adresse, l'hôte ni le texte de l'erreur. Classes : [spec](../spec-v1.md#relevé-des-sources-de-veille).
+- **Sites des articles de veille** (`SiteReader`, change `news-writing`, design D3) : il dit quelles pages leur site laisse lire à l'IA, et lit le texte de quelques-unes (RG-92, RG-121). Même téléchargeur, même politique d'adresses et même User-Agent.
+  - **Un `SiteReader` par fabrication d'édition**, jamais gardé pour la suivante : il retient la réponse de chaque site et le temps déjà passé. Il ne sert qu'une goroutine.
+  - **`robots.txt`** (`robots.go`, pur) : celui du site de la page (schéma, hôte et port), pas celui du flux. Hippo se présente sous son nom, mais applique les règles données à `Claude-User`, à défaut celles de `*`, lues comme le dit la [RFC 9309](https://www.rfc-editor.org/rfc/rfc9309.html).
+  - **Dans le doute, refus.** Seuls 404 et 410 disent qu'il n'y a pas de fichier. Tout autre statut d'erreur, l'absence de réponse, une page HTML ou un octet nul à la place du fichier est un refus. C'est plus strict que la RFC (2.3.1.3), qui permet tout sur un 4xx.
+  - **Bornes** : 5 s par fichier, 2 minutes d'attente en tout, et un site non demandé à temps est refusé ; 512 Kio lus, sans la dernière ligne coupée, car « Allow: /a/b » coupé en « Allow: / » ouvrirait tout le site. Une adresse dont le chemin et la requête passent 8 Kio est refusée sans rien demander.
+  - **Texte d'une page** (`Text`) : le site est vérifié avant le téléchargement, puis celui de l'adresse finale après les redirections. Jamais un PDF ni un fichier temporaire. La page est lue par l'enfant `extract-page` ; seule une lecture `full` compte, coupée après un mot à 10 000 caractères au plus.
+  - Il ne logue rien. Seuls des nombres en sortent (`Counts`).
 - **Arrêt** : le worker a son propre contexte, annulé par `cmd/hippo`, qui attend sa fin avant de fermer la base. Les écritures après un téléchargement passent par `context.WithoutCancel`, bornées à 10 s.
 
 **Client Anthropic** (`internal/analysis/anthropic`, E3-01, étendu par E3-02 et E3-06) : seul autre client HTTP sortant. Transport propre (jamais `http.DefaultClient`), pas de proxy, aucune redirection suivie, `x-api-key` posé par le client, aucune variable d'environnement lue par le SDK (`option.WithoutEnvironmentDefaults`). Une création de batch et un appel direct ne sont jamais retentés ; l'état d'un batch et ses résultats, des lectures, gardent les nouvelles tentatives par défaut du SDK.

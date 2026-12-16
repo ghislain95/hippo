@@ -1,6 +1,6 @@
 # ADR-0021 — Garde-fous de coût de l'IA
 
-- **Statut** : Accepté
+- **Statut** : Accepté — édition du matin amendée par [ADR-0044](0044-edition-en-appels-directs.md) (plafond à part, coût réservé avant l'appel)
 - **Date** : 2026-10-10
 
 ## Contexte
