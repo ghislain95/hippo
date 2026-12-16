@@ -349,6 +349,10 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
+      # Nothing here needs a Docker Hub account, and on 2026-12-16 GitHub's runners refused every pull
+      # with « incorrect username or password », where the same pulls work without any.
+      - name: Pull from Docker Hub without an account
+        run: docker logout
       - uses: docker/setup-buildx-action@v4
       - name: Build the backend image (not pushed)
         uses: docker/build-push-action@v7
