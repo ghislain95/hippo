@@ -1,6 +1,6 @@
 # ADR-0006 — Sortie structurée forcée et validée
 
-- **Statut** : Accepté
+- **Statut** : Accepté — champs inconnus vides amendés par [ADR-0042](0042-haiku-5-5.md)
 - **Date** : 2026-10-10
 
 ## Contexte
