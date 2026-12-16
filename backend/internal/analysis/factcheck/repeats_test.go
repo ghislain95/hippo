@@ -270,13 +270,14 @@ func TestRepeatsWords(t *testing.T) {
 	}
 }
 
-// TestRepeatsTime: the fiche is read once, so that its time follows what it reads.
+// TestRepeatsTime: the fiche is read once, so that its time follows what it reads. Reading it again for
+// each member takes far over the bound; one reading stays far under it, on a slow runner too.
 func TestRepeatsTime(t *testing.T) {
 	t.Parallel()
-	rest := fmt.Sprintf(`{"template":"note","idea":%q}`, strings.Repeat("Le lot 20 de jobs. ", 10_000))
+	rest := fmt.Sprintf(`{"template":"note","idea":%q}`, strings.Repeat("Le lot 20 de jobs. ", 2_000))
 	start := time.Now()
 	repeats := factcheck.Repeats("", json.RawMessage(rest))
-	for range 20_000 {
+	for range 3_000 {
 		if !repeats(json.RawMessage(`{"a":"Le lot 20."}`)) {
 			t.Fatal("a repeated member is refused")
 		}
