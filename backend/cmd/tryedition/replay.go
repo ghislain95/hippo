@@ -32,11 +32,11 @@ type variant struct {
 }
 
 var (
-	asService = variant{label: "comme le service : outil proposé, réflexion courte"}
+	asService = variant{label: "comme le service : outil proposé, réflexion courte pour trier"}
 	// compared are the other ways -compare plays the first morning in (design D5).
 	compared = []variant{
 		{key: "tool", label: "outil forcé, sans réflexion", tuning: newswriting.Tuning{ForceTool: true}},
-		{key: "medium", label: "réflexion moyenne", tuning: newswriting.Tuning{Effort: "medium"}},
+		{key: "low", label: "réflexion courte pour tout", tuning: newswriting.Tuning{Effort: "low"}},
 		{key: "strict", label: "outil proposé, `strict`", tuning: newswriting.Tuning{Strict: true}},
 	}
 )

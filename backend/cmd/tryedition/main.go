@@ -5,7 +5,7 @@
 // Usage:
 //
 //	tryedition -articles hippo.db -mornings "2026-12-15 2026-12-16" -out folder
-//	           [-compare "tool medium strict"] [-dry-run]
+//	           [-compare "tool low strict"] [-dry-run]
 //	tryedition extract-page   read one page, as the child of the extraction (internal use)
 //
 // The articles and the report stay outside any repository. It reads ANTHROPIC_API_KEY from its
@@ -168,7 +168,7 @@ func parse(ctx context.Context, args []string, w world, paris *time.Location) (o
 	articles := flags.String("articles", "", "database of Hippo holding the articles, outside any repository; only read")
 	mornings := flags.String("mornings", "", "mornings to play, YYYY-MM-DD")
 	out := flags.String("out", "", "folder of the report, outside any repository")
-	compare := flags.String("compare", "", "other ways to play the first morning in too: tool (forced), medium (effort), strict")
+	compare := flags.String("compare", "", "other ways to play the first morning in too: tool (forced), low (effort), strict")
 	flags.BoolVar(&opts.dryRun, "dry-run", false, "contact no site, send nothing, print the estimate")
 	if err := flags.Parse(args); err != nil {
 		return options{}, err
@@ -179,7 +179,7 @@ func parse(ctx context.Context, args []string, w world, paris *time.Location) (o
 	for _, word := range words(*compare) {
 		i := slices.IndexFunc(compared, func(v variant) bool { return v.key == word })
 		if i < 0 {
-			return options{}, fmt.Errorf("compare %q: want tool, medium or strict", word)
+			return options{}, fmt.Errorf("compare %q: want tool, low or strict", word)
 		}
 		if !slices.ContainsFunc(opts.variants, func(v variant) bool { return v.key == word }) {
 			opts.variants = append(opts.variants, compared[i])

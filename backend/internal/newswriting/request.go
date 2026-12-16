@@ -23,7 +23,11 @@ const (
 	// maxSortTokens and maxWriteTokens are the output caps, the thinking included: on a full morning,
 	// 10,000 and 12,000 were spent before the answer (design D13).
 	maxSortTokens  = 16_000
-	maxWriteTokens = 16_000
+	maxWriteTokens = 24_000
+	// sortEffort and writeEffort are how long the model thinks: at a low effort, its titles said more
+	// than their sources (design D13).
+	sortEffort  = "low"
+	writeEffort = "medium"
 	// maxSortSummary is what the sorting is given of a summary, in Unicode code points.
 	maxSortSummary = 200
 )
@@ -244,7 +248,7 @@ func (w *Writer) body(c call, message any) ([]byte, error) {
 		}},
 		ToolChoice:   toolChoice{Type: "auto"},
 		Thinking:     &thinking{Type: "adaptive", Display: "omitted"},
-		OutputConfig: &outputConfig{Effort: cmp.Or(w.opts.Tuning.Effort, "low")},
+		OutputConfig: &outputConfig{Effort: cmp.Or(w.opts.Tuning.Effort, c.effort)},
 		System:       []textBlock{{Type: "text", Text: c.prompt.Fixed}},
 		Messages:     []userMessage{{Role: "user", Content: []textBlock{{Type: "text", Text: string(content)}}}},
 	}

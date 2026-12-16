@@ -40,7 +40,7 @@ type Tuning struct {
 	// ForceTool makes the model call the tool without any thinking: the API refuses a forced tool
 	// with it. By default the tool is offered, and the model thinks before it calls it.
 	ForceTool bool
-	// Effort of the thinking, "low" when empty; unused with ForceTool.
+	// Effort of the thinking of both steps, that of each when empty; unused with ForceTool.
 	Effort string
 	// Strict asks the API to hold the answer to the schema of the tool.
 	Strict bool
@@ -122,7 +122,7 @@ func New(opts Options) (*Writer, error) {
 func (w *Writer) Sort(ctx context.Context, userID string, req edition.SortRequest) (edition.Sorting, error) {
 	c := call{
 		userID: userID, date: req.Date, section: req.Section, kind: kindSort,
-		step: store.EditionSortGeneral, tool: prompt.SortGeneral, prompt: w.prompts.Sort, maxTokens: maxSortTokens,
+		step: store.EditionSortGeneral, tool: prompt.SortGeneral, prompt: w.prompts.Sort, maxTokens: maxSortTokens, effort: sortEffort,
 	}
 	if req.Section == store.SectionTech {
 		c.step, c.tool = store.EditionSortTech, prompt.SortTech
@@ -160,7 +160,7 @@ func (w *Writer) Sort(ctx context.Context, userID string, req edition.SortReques
 func (w *Writer) Write(ctx context.Context, userID string, req edition.WriteRequest) ([]edition.Text, error) {
 	c := call{
 		userID: userID, date: req.Date, section: req.Section, kind: kindWrite,
-		step: store.EditionWriteGeneral, tool: prompt.WriteEvents, prompt: w.prompts.Write, maxTokens: maxWriteTokens,
+		step: store.EditionWriteGeneral, tool: prompt.WriteEvents, prompt: w.prompts.Write, maxTokens: maxWriteTokens, effort: writeEffort,
 	}
 	if req.Section == store.SectionTech {
 		c.step = store.EditionWriteTech

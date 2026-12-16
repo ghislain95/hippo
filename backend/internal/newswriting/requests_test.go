@@ -22,7 +22,7 @@ func TestRequestShape(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	t.Run("the tool is offered, the thinking adaptive at a low effort", func(t *testing.T) {
+	t.Run("the tool is offered, the thinking adaptive, longer to write than to sort", func(t *testing.T) {
 		e := aDay(t, fiveAM)
 		e.today()
 		received := e.ai.requests("")
@@ -33,11 +33,12 @@ func TestRequestShape(t *testing.T) {
 			tool      string
 			prompt    prompt.Prompt
 			maxTokens int64
+			effort    string
 		}{
-			{prompt.SortGeneral, prompts.Sort, 16_000},
-			{prompt.SortTech, prompts.Sort, 16_000},
-			{prompt.WriteEvents, prompts.Write, 16_000},
-			{prompt.WriteEvents, prompts.Write, 16_000},
+			{prompt.SortGeneral, prompts.Sort, 16_000, "low"},
+			{prompt.SortTech, prompts.Sort, 16_000, "low"},
+			{prompt.WriteEvents, prompts.Write, 24_000, "medium"},
+			{prompt.WriteEvents, prompts.Write, 24_000, "medium"},
 		} {
 			r := received[i]
 			if r.Model != "claude-haiku-5-5" || r.MaxTokens != want.maxTokens || len(r.System) != 1 || r.System[0].Text != want.prompt.Fixed {
@@ -49,7 +50,7 @@ func TestRequestShape(t *testing.T) {
 				t.Errorf("request %d: tool %s, strict %v; want %s as documented", i, tool.Name, tool.Strict, want.tool)
 			}
 			if r.ToolChoice.Type != "auto" || r.ToolChoice.Name != "" || r.Thinking == nil || *r.Thinking != (struct{ Type, Display string }{"adaptive", "omitted"}) ||
-				r.OutputConfig == nil || r.OutputConfig.Effort != "low" {
+				r.OutputConfig == nil || r.OutputConfig.Effort != want.effort {
 				t.Errorf("request %d: choice %+v, thinking %+v, output %+v", i, r.ToolChoice, r.Thinking, r.OutputConfig)
 			}
 			if strings.Contains(string(r.raw), "cache_control") {
@@ -69,11 +70,11 @@ func TestRequestShape(t *testing.T) {
 		}
 
 		e = aDay(t, fiveAM)
-		e.tuning = newswriting.Tuning{Effort: "low"}
+		e.tuning = newswriting.Tuning{Effort: "high"}
 		e.restart()
 		e.today()
-		if r := e.ai.requests("")[0]; r.ToolChoice.Type != "auto" || r.Thinking == nil || r.OutputConfig.Effort != "low" {
-			t.Errorf("choice %+v, thinking %+v, output %+v; want a low effort", r.ToolChoice, r.Thinking, r.OutputConfig)
+		if r := e.ai.requests("")[0]; r.ToolChoice.Type != "auto" || r.Thinking == nil || r.OutputConfig.Effort != "high" {
+			t.Errorf("choice %+v, thinking %+v, output %+v; want a high effort", r.ToolChoice, r.Thinking, r.OutputConfig)
 		}
 	})
 

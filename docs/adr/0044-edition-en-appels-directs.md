@@ -22,7 +22,7 @@ Décidé avec Ghislain le 15 décembre 2026 : Claude Haiku 5.5 en appels directs
 
 ## Conséquences
 
-- L'édition paie le plein tarif : environ 0,60 $ par mois attendus, d'après un calcul du 16 décembre 2026, confirmé le même jour par un essai sur de vrais articles.
+- L'édition paie le plein tarif : 0,90 $ par mois au plus, d'après un essai du 16 décembre 2026 sur de vrais articles. Un premier calcul donnait 0,60 $ : il sous-estimait la réflexion de l'IA.
 - Changer le modèle de l'édition, ses prix ou son plafond demande une PR.
 - Un média qui refuse l'IA disparaît des textes le jour même ; ses titres et ses liens restent.
 - Un appel sans réponse garde son coût le plus élevé dans le compte du mois. Des matins de panne peuvent donc user le plafond sans rien donner.

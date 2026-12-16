@@ -958,7 +958,7 @@ La ligne `news source failing` n'est écrite qu'une fois, au début de la panne.
 | `news edition failed` | La base a refusé l'édition, ou l'enregistrement du coût d'un appel | Rien si une ligne `news edition made` suit : Hippo réessaie dans les 15 minutes, jusqu'à midi. Sinon, lire `error` |
 | Aucune des deux à midi | NAS éteint ou en veille toute la matinée, Hippo arrêté, `LOG_LEVEL` au-dessus d'`info`, ou relevé coupé | Comme pour une ligne `news round` absente |
 
-**L'IA de l'édition** — un matin normal donne une ligne `news edition sites` (les sites qui laissent lire leurs pages à l'IA), puis quatre lignes `news edition call` avec `"outcome":"ok"` : le tri (`"kind":"sort"`) et la rédaction (`"write"`) de chaque section. `cost_usd` est le coût de l'appel, environ 0,02 $ pour les quatre. Le modèle et le plafond sont dans le code : rien à régler dans le `.env`.
+**L'IA de l'édition** — un matin normal donne une ligne `news edition sites` (les sites qui laissent lire leurs pages à l'IA), puis quatre lignes `news edition call` avec `"outcome":"ok"` : le tri (`"kind":"sort"`) et la rédaction (`"write"`) de chaque section. `cost_usd` est le coût de l'appel, 0,02 à 0,03 $ pour les quatre. Le modèle et le plafond sont dans le code : rien à régler dans le `.env`.
 
 | `outcome` | Sens | Que faire |
 | --- | --- | --- |

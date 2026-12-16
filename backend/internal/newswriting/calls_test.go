@@ -247,7 +247,7 @@ func TestCosts(t *testing.T) {
 			size int
 			max  int64
 			want float64
-		}{{180_000, 16_000, 0.017}, {1, 0, 0.0000001}, {300_000, 1000, 0.0775}} {
+		}{{180_000, 16_000, 0.017}, {180_000, 24_000, 0.021}, {1, 0, 0.0000001}, {300_000, 1000, 0.0775}} {
 			if got := newswriting.HighestCost(c.size, c.max); !near(got, c.want) {
 				t.Errorf("HighestCost(%d, %d) = %v, want %v", c.size, c.max, got, c.want)
 			}

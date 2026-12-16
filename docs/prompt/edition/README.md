@@ -18,14 +18,14 @@ Règles métier : RG-92 et RG-114 à RG-121 de [`metier.md`](../../metier.md). E
 model: claude-haiku-5-5        (constante du code, pas ANALYSIS_MODEL)
 system: partie fixe du tri ou de la rédaction
 tools: [l'outil de l'étape]    tool_choice: auto (proposé, pas forcé)
-thinking: adaptive, effort low
-max_tokens: 16000, réflexion comprise
+thinking: adaptive, effort low pour trier, medium pour rédiger
+max_tokens: 16000 pour trier, 24000 pour rédiger, réflexion comprise
 messages:
   user: un seul objet JSON
 ```
 
 - **Outil proposé, pas forcé** : le modèle peut ainsi réfléchir avant de répondre, ce qu'un outil forcé empêche. Une réponse sans l'appel est inutilisable et redemandée une fois. À l'essai, l'outil forcé ne gardait que 3 événements de Veille tech sur 10.
-- **Réflexion courte** (`low`) : avec `medium`, un matin chargé, la réflexion remplissait toute la limite avant la réponse, et l'édition sortait sans texte.
+- **Réflexion courte pour trier, plus longue pour rédiger** : avec `medium` partout, un matin chargé, la réflexion du tri remplissait la limite avant la réponse. Avec `low` partout, un relecteur a compté 7 erreurs sur 124 titres et phrases, contre 2 sur 126 avec ce réglage.
 - Un **appel direct**, le matin, sans cache de prompt : chaque partie fixe ne part que deux fois par jour.
 - La partie fixe fait **moins de 8 000 octets**. Le corps de la requête fait 180 000 octets au plus, donc moins de 100 000 tokens : au-delà, le prix est multiplié par 5.
 - Les articles sont des valeurs de texte dans du JSON : ils ne peuvent pas fermer leur cadre ni imiter une consigne du système.
@@ -159,7 +159,9 @@ Le [jeu de test](../eval-set.md) ne couvre que les captures. Ici, c'est un essai
 | Date | Versions (tri, rédaction) | Matins | Coût | Phrases retirées | Résultat |
 | --- | --- | --- | --- | --- | --- |
 | 16 décembre 2026 | 1, 2 | 15 et 16 décembre, `medium` | 0,063 $ | 0 sur 55 | Bon le 15. Le 16, réponses coupées à la limite : aucun texte |
-| 16 décembre 2026 | 1, 2 | 16 décembre, `low` | 0,021 $ | 1 sur 66 | Quatre réponses bonnes sur quatre. Réglage retenu |
+| 16 décembre 2026 | 1, 2 | 16 décembre, `low` | 0,021 $ | 1 sur 66 | Quatre réponses bonnes sur quatre |
 | 16 décembre 2026 | 1, 2 | 15 et 16 décembre, `low` | 0,034 $ | 0 sur 102 | Huit réponses bonnes sur huit, rien du piège |
+| 16 décembre 2026 | 1, 3 | 15 et 16 décembre, `low`, deux fois | 0,075 $ | 0 sur 208 | Titres plus justes, 7 erreurs relevées dans le second |
+| 16 décembre 2026 | 1, 3 | 15 et 16 décembre, `medium` pour rédiger | 0,049 $ | 0 sur 119 | 2 erreurs relevées. Réglage retenu |
 
-Avec les comparaisons, ces essais ont coûté **0,17 $** sur les 0,50 $.
+Avec les comparaisons, ces essais ont coûté **0,30 $** sur les 0,50 $.

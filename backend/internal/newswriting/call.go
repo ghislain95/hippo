@@ -61,6 +61,7 @@ type call struct {
 	tool                        string
 	prompt                      prompt.Prompt
 	maxTokens                   int64
+	effort                      string // of the thinking
 	body                        []byte
 	sent, leftOut               int // articles sent; articles, or texts and summaries of a writing, left out
 }
