@@ -59,7 +59,7 @@ func TestPromptCopy(t *testing.T) {
 				copied.Fixed, copied.Fixed[max(0, len(copied.Fixed)-30):])
 		}
 		if copied.PromptVersion != 5 {
-			t.Errorf("prompt_version = %d, want 4", copied.PromptVersion)
+			t.Errorf("prompt_version = %d, want 5", copied.PromptVersion)
 		}
 	})
 
@@ -102,7 +102,7 @@ func TestPromptCopy(t *testing.T) {
 	}{
 		{
 			name:    "a missing version fails",
-			mutate:  func(s string) string { return strings.Replace(s, "`prompt_version = 4`", "`version 4`", 1) },
+			mutate:  func(s string) string { return strings.Replace(s, "`prompt_version = 5`", "`version 4`", 1) },
 			message: "prompt_version",
 		},
 		{
