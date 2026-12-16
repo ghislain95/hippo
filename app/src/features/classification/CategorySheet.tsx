@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import { flattenTree } from '@/features/offline/categoryTree';
 import { countItems, listCategories } from '@/features/offline/queries';
 import { useCopyQuery } from '@/features/offline/useCopyQuery';
-import { CategoryDot } from '@/ui/CategoryDot';
+import { CategoryIcon } from '@/ui/CategoryIcon';
 import { ChoiceRow } from '@/ui/ChoiceRow';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
@@ -19,7 +19,7 @@ type Props = {
 
 /**
  * The category choice of the Corriger sheet (F2, RG-13, RG-73): « À trier » first, then the tree
- * with its dots, counts and « Proposée ». A step of the sheet: it edits the draft, never writes.
+ * with its icons, counts and « Proposée ». A step of the sheet: it edits the draft, never writes.
  */
 export function CategorySheet({ selected, onChoose }: Props) {
   const theme = useTheme();
@@ -51,7 +51,13 @@ export function CategorySheet({ selected, onChoose }: Props) {
             selected={selected === category.id}
             depth={depth}
             place={placeLabel(parents)}
-            leading={<CategoryDot colour={category.display_color} />}
+            leading={
+              <CategoryIcon
+                icon={category.display_icon}
+                colour={category.display_color}
+                depth={depth}
+              />
+            }
             badge={category.status === 'proposed' ? correctTexts.proposedCategory : undefined}
             onPress={() => onChoose(category.id)}
           />

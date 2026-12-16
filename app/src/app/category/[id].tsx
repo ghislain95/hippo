@@ -5,5 +5,5 @@ import { idOf } from '@/features/classification/routeParams';
 
 export default function EditCategory() {
   const id = idOf(useLocalSearchParams<{ id: string }>().id);
-  return id === null ? <Redirect href="/explore" /> : <CategoryForm categoryId={id} />;
+  return id === null ? <Redirect href="/library" /> : <CategoryForm categoryId={id} />;
 }

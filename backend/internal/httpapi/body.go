@@ -34,6 +34,7 @@ var strictBodies = map[string]func() any{
 	updateReadingProgressPattern: func() any { return &ReadingProgress{} },
 	completeReviewPattern:        func() any { return &ReviewDoneRequest{} },
 	createCategoryPattern:        func() any { return &CategoryCreate{} },
+	arrangeCategoriesPattern:     func() any { return &CategoryArrangement{} },
 	updateCategoryPattern:        func() any { return &CategoryPatch{} },
 	mergeCategoryPattern:         func() any { return &CategoryMerge{} },
 	updateContentTypePattern:     func() any { return &ContentTypePatch{} },
@@ -53,7 +54,8 @@ func strictBody(pattern string) (any, bool) {
 }
 
 // nonNullMembers lists the members of the strict body of the operation pattern that the
-// contract does not declare nullable. encoding/json decodes null into a nil pointer, as if the
+// contract does not declare nullable; those of the objects nested in it are known by their type
+// (checkNested). encoding/json decodes null into a nil pointer, as if the
 // member were absent, so a null there is refused explicitly. The nullable members of a PATCH
 // (nullable.Nullable) tell null from absent themselves.
 func nonNullMembers(pattern string) []string {
@@ -67,6 +69,8 @@ func nonNullMembers(pattern string) []string {
 		return []string{"reviewed_until"}
 	case createCategoryPattern:
 		return []string{"name"}
+	case arrangeCategoriesPattern:
+		return []string{"moves", "orders"}
 	case updateCategoryPattern:
 		return []string{"name", "status"}
 	case mergeCategoryPattern, mergeTagPattern:
@@ -130,59 +134,112 @@ var (
 
 // checkMembers fails when raw, already decoded strictly into target (a pointer to a struct), is
 // neither a JSON object nor null, holds a member whose name is not exactly the name of a field
-// of target (case included), holds a member twice, or holds null for one of nonNull.
+// of target (case included), holds a member twice, or holds null for one of nonNull. The objects
+// of its lists are checked by checkNested.
 func checkMembers(raw []byte, target any, nonNull []string) error {
-	declared := declaredMembers(target)
+	if isNull(raw) {
+		return nil // a null body has no member; each operation answers it as the contract says
+	}
+	_, err := checkObject(raw, reflect.TypeOf(target).Elem(), func(name string, _ member) bool { return slices.Contains(nonNull, name) })
+	return err
+}
+
+// checkObject fails when raw is no JSON object, or holds a member whose name is not exactly the
+// name of a field of typ, a member twice, null for a member refuseNull tells, or a nested object
+// checkNested refuses. It returns the names it read.
+func checkObject(raw []byte, typ reflect.Type, refuseNull func(name string, m member) bool) (map[string]bool, error) {
+	declared := declaredMembers(typ)
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	token, err := decoder.Token()
 	switch {
 	case err != nil:
-		return err // defensive: the strict decoding already refused it
-	case token == nil:
-		return nil // a null body has no member; each operation answers it as the contract says
+		return nil, err // defensive: the strict decoding already refused it
 	case token != json.Delim('{'):
-		return errNotObject // defensive: the strict decoding already refused it
+		return nil, errNotObject
 	}
 	seen := make(map[string]bool, len(declared))
 	for decoder.More() {
 		token, err = decoder.Token()
 		if err != nil {
-			return err
+			return nil, err
 		}
 		name, _ := token.(string)
 		var value json.RawMessage
 		if err := decoder.Decode(&value); err != nil {
-			return err
+			return nil, err
 		}
+		m, ok := declared[name]
 		switch {
-		case !declared[name]:
-			return errUndeclaredMember
+		case !ok:
+			return nil, errUndeclaredMember
 		case seen[name]:
-			return errDuplicateMember
-		case slices.Contains(nonNull, name) && bytes.Equal(bytes.TrimSpace(value), []byte("null")):
-			return errNullMember
+			return nil, errDuplicateMember
+		case isNull(value) && refuseNull(name, m):
+			return nil, errNullMember
+		}
+		if err := checkNested(value, m.typ); err != nil {
+			return nil, err
 		}
 		seen[name] = true
+	}
+	return seen, nil
+}
+
+// checkNested checks value, a member of type typ, when it is a list of objects the contract
+// declares (the moves and the orders of a CategoryArrangement): each is an object held to the rules
+// of checkObject, with every member it requires, and null only for a nullable one. Their generated
+// type says both, unlike that of a body whose members are all optional: the tag of a required
+// member has no omitempty, and a nullable one is a nullable.Nullable, a map. Any other value is not
+// checked here.
+func checkNested(value []byte, typ reflect.Type) error {
+	if typ.Kind() == reflect.Pointer {
+		typ = typ.Elem()
+	}
+	if typ.Kind() != reflect.Slice || typ.Elem().Kind() != reflect.Struct || isNull(value) {
+		return nil
+	}
+	var objects []json.RawMessage
+	if err := json.Unmarshal(value, &objects); err != nil {
+		return err // defensive: the strict decoding already refused it
+	}
+	for _, object := range objects {
+		seen, err := checkObject(object, typ.Elem(), func(_ string, m member) bool { return m.typ.Kind() != reflect.Map })
+		if err != nil {
+			return err
+		}
+		for name, m := range declaredMembers(typ.Elem()) {
+			if m.required && !seen[name] {
+				return errMissingMember
+			}
+		}
 	}
 	return nil
 }
 
-// declaredMembers returns the JSON names of the fields of target, a pointer to a struct.
-func declaredMembers(target any) map[string]bool {
-	typ := reflect.TypeOf(target).Elem()
-	names := make(map[string]bool, typ.NumField())
+// isNull tells whether raw is the JSON null.
+func isNull(raw []byte) bool { return bytes.Equal(bytes.TrimSpace(raw), []byte("null")) }
+
+// member is a field of a generated body: its type, and whether the contract requires it.
+type member struct {
+	typ      reflect.Type
+	required bool
+}
+
+// declaredMembers returns the fields of typ, a struct, by their JSON name.
+func declaredMembers(typ reflect.Type) map[string]member {
+	members := make(map[string]member, typ.NumField())
 	for i := range typ.NumField() {
 		field := typ.Field(i)
-		name, _, _ := strings.Cut(field.Tag.Get("json"), ",")
+		name, options, _ := strings.Cut(field.Tag.Get("json"), ",")
 		if name == "-" || !field.IsExported() {
 			continue
 		}
 		if name == "" {
 			name = field.Name
 		}
-		names[name] = true
+		members[name] = member{typ: field.Type, required: !slices.Contains(strings.Split(options, ","), "omitempty")}
 	}
-	return names
+	return members
 }
 
 // isJSON tells whether the Content-Type of the request is JSON (same test as api.gen.go).
@@ -296,6 +353,8 @@ const (
 	createCategoryPattern = "POST /api/categories"
 	updateCategoryPattern = "PATCH /api/categories/{category_id}"
 	mergeCategoryPattern  = "POST /api/categories/{category_id}/merge"
+	// arrangeCategoriesPattern writes several categories at once (category-order).
+	arrangeCategoriesPattern = "PATCH /api/categories"
 	// The writes of the content types and the tags (manage-types-and-tags, E4-08).
 	updateContentTypePattern = "PATCH /api/content-types/{type_key}"
 	mergeContentTypePattern  = "POST /api/content-types/{type_key}/merge"

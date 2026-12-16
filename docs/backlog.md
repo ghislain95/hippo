@@ -550,28 +550,30 @@ RG-98 · RG-99 · ADR-0019 · ADR-0039 · ADR-0040
 
 ## E8 — Veille (V2)
 
-Cadré avec Ghislain le 15 décembre 2026 : six changes, dans l'ordre. `news-today` donne la première version utilisable.
+Cadré avec Ghislain les 15 et 16 décembre 2026 : sept changes, dans l'ordre. E8-02 en compte deux. `news-today` donne la première version utilisable.
 
 | ID | Story | Change | Statut |
 | --- | --- | --- | --- |
 | E8-01 | Relever les sources de veille toutes les 2 heures, sans IA, et garder leurs articles 30 jours (RG-92, RG-110 à RG-113, [ADR-0041](adr/0041-articles-de-veille-a-part.md)) | `news-collect` | ✅ |
-| E8-02 | Composer l'édition du matin : tri par sujet suivi (quatre sujets de départ), regroupement et importance des articles par l'IA. Réunir d'abord « digest » et « édition » en un seul terme du glossaire. Décidé le 15 décembre 2026 : Haiku 5.5 en appel direct le matin, 1 $ par mois au plus, pris dans les 5 $ du budget mensuel (RG-81) | `news-edition` | À cadrer |
+| E8-02 | Composer l'édition du matin, première moitié, sans IA : grouper les articles par événement, garder ceux que plusieurs médias annoncent, sept sources de plus (RG-114 à RG-116) | `news-edition` | ✅ |
+| E8-02 | Composer l'édition du matin, seconde moitié, avec l'IA : tri par sujet suivi (cinq sujets de départ et leurs textes), pertinence et importance, réunion des groupes d'un même événement, aussi entre deux langues, phrases rédigées et vérifiées. Relire le `robots.txt` des médias avant tout envoi. Décidé le 15 décembre 2026 : Haiku 5.5 en appel direct le matin, 1 $ par mois au plus, pris dans les 5 $ du budget mensuel (RG-81) | `news-writing` | À cadrer |
 | E8-03 | Lire l'édition du matin dans Aujourd'hui (première version utilisable). Idée de Ghislain du 3 décembre 2026 : l'actualité générale d'abord, l'actualité tech en dessous. Régler la trace légère des articles supprimés | `news-today` | À cadrer |
 | E8-04 | Garder un article de veille : il devient un élément ; régler le cas d'une source en lien seul | `news-keep` | À cadrer |
-| E8-05 | Choisir ses sujets et ses sources dans l'appli : modifier un sujet, ajouter ou couper une source ; voir celles qui sont en panne | `news-sources` | À cadrer |
+| E8-05 | Choisir ses sujets et ses sources dans l'appli : activer un centre d'intérêt parmi ceux que l'appli propose, chacun avec ses sources (idée de Ghislain du 16 décembre 2026), modifier un sujet, ajouter ou couper une source ; voir celles qui sont en panne | `news-sources` | À cadrer |
 | E8-06 | Suivre une actualité dans le temps | `news-follow` | À cadrer |
 
 ---
 
 ## E9 — Organiser la bibliothèque
 
-Cadré avec Ghislain les 15 et 16 décembre 2026 : quatre changes, dans l'ordre. Il déplace ses vraies catégories lui-même, dans l'appli : aucun change ne les réorganise à sa place.
+Cadré avec Ghislain les 15 et 16 décembre 2026 : cinq changes (la Bibliothèque en deux fois ; E9-04, qui dépend du prompt, en dernier). Il déplace ses vraies catégories lui-même, dans l'appli : aucun change ne les réorganise à sa place.
 
 | ID | Story | Change | Statut |
 | --- | --- | --- | --- |
 | E9-01 | Ranger ses catégories sans limite de niveaux : créer, déplacer avec tout ce qu'elles contiennent, fusionner, compter et filtrer à toute profondeur (RG-51, RG-55, RG-59, RG-74, [ADR-0042](adr/0042-categories-sans-profondeur-maximale.md)) | `category-levels` | ✅ 16 décembre 2026 ([archive](../openspec/changes/archive/2026-12-16-category-levels/proposal.md)) |
-| E9-02 | Donner une icône à chaque catégorie : posée par Hippo, changée par l'utilisateur, jamais par l'IA. Revoir la liste de départ avec « Tech » | `category-icons` | À cadrer |
-| E9-03 | Réunir Bibliothèque et Explorer dans un seul onglet : catégories repliables, ordre choisi par l'utilisateur, « Organiser » et « Déplacer vers… » | `library-shelves` | À cadrer |
+| E9-02 | Donner une icône à chaque catégorie : posée par Hippo, changée par l'utilisateur, jamais par l'IA. Revoir la liste de départ avec « Tech » (RG-130, [métier § 6](metier.md#6-catégories-de-départ)) | `category-icons` | ✅ 16 décembre 2026 ([archive](../openspec/changes/archive/2026-12-16-category-icons/proposal.md)) |
+| E9-03 | Réunir Bibliothèque et Explorer dans un seul onglet : accès par état de lecture, catégories repliables, une page par catégorie (RG-77, RG-131) | `library-shelves` | ✅ 16 décembre 2026 ([archive](../openspec/changes/archive/2026-12-16-library-shelves/proposal.md)) |
+| E9-05 | Ranger ses catégories dans l'ordre de son choix : « Organiser » en glissant, « Déplacer vers… » à l'appui long (RG-132) | `category-order` | ✅ 16 décembre 2026 ([archive](../openspec/changes/archive/2026-12-16-category-order/proposal.md)) |
 | E9-04 | Laisser l'IA proposer des catégories jusqu'au troisième niveau : prompt, enveloppe et passage du jeu de test. D'ici là, une proposition va sous une catégorie racine (RG-55) : Dev rangée sous Tech, une catégorie proposée pour Dev naît sous Tech. Ajouter au jeu de test un référentiel à plus de deux niveaux | `proposal-depth` | À cadrer |
 
 ---
@@ -595,5 +597,6 @@ Sans détail pour l'instant ; chaque ligne deviendra un epic le moment venu. La 
 | V3 | Badge « peut-être obsolète » |
 | V3 | Serveur MCP sur la base |
 | Plus tard | Questions posées à la base, suggestions de sujets, radar techno, widget iOS |
+| Plus tard | « Creuser » une nouvelle, à la demande : un dossier de faits publiés, ce qui va dans son sens, ce qui la contredit, les sources de chaque point, sans conclusion ni conseil. Idée du 16 décembre 2026 avec Ghislain, née des prévisions de cours ; coût à mesurer avant |
 | Plus tard | État de la mise à jour automatique du NAS visible dans l'appli (RG-99, ADR-0040) |
 | Plus tard | Sortir le dossier du projet du partage `docker` d'UGOS, pour fermer la course sur les montages de la mise à jour automatique (ADR-0040, risque accepté le 24 novembre 2026) ; à reconsidérer si ce partage est monté sur un autre appareil |

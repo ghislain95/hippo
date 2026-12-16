@@ -26,8 +26,9 @@ export function reportOutcome(outcome: WriteOutcome<unknown>, subject: Subject):
 }
 
 /**
- * The management gestures with their UI, for Explorer and the review (explore design D9): each
- * row's gestures in order, disabled while a write waits, and the creation of a category.
+ * The management gestures with their UI, for the shelves of the library and the review (explore
+ * design D9): each row's gestures in order, disabled while a write waits, and the creation of a
+ * category.
  */
 export function useClassificationActions() {
   const router = useRouter();
@@ -55,6 +56,10 @@ export function useClassificationActions() {
   const mergeSheet = (kind: 'category' | 'type' | 'tag', id: string) =>
     router.navigate({ pathname: '/merge/[kind]/[id]', params: { kind, id } });
 
+  /** « Organiser », opened with the same categories unfolded. */
+  const arrange = (unfolded: readonly number[]) =>
+    router.navigate({ pathname: '/arrange', params: { unfolded: unfolded.join(',') } });
+
   /** Prompts for a name, then sends it when it is one to send. */
   const rename = async (
     subject: RenameSubject,
@@ -75,6 +80,7 @@ export function useClassificationActions() {
   return {
     pending,
     newCategory,
+    arrange,
     categoryActions: (category: Category, tree: CategoryNode[]): RowAction[] =>
       bind(categoryActions(category, tree, pending), {
         // At once, without confirmation: accepting is reversible (E2).
@@ -85,6 +91,8 @@ export function useClassificationActions() {
           ),
         edit: () =>
           router.navigate({ pathname: '/category/[id]', params: { id: String(category.id) } }),
+        move: () =>
+          router.navigate({ pathname: '/move/[id]', params: { id: String(category.id) } }),
         newSubcategory: () => newCategory(category.id),
         merge: () => mergeSheet('category', String(category.id)),
         delete: async () => {

@@ -7,10 +7,12 @@ import {
   lastPage,
   middlePage,
   recipeFiche,
+  type Category,
 } from '@/features/offline/__fixtures__/builders';
 import { answers } from '@/features/offline/__fixtures__/fakeServer';
 import {
   setUp,
+  storedToken,
   syncLast,
   syncPages,
   tearDown,
@@ -22,6 +24,7 @@ import {
   getItem,
   listCategories,
   listContentTypes,
+  listDates,
   listItems,
   listTags,
 } from '@/features/offline/queries';
@@ -175,6 +178,102 @@ describe('Categories, types and tags carry counts computed from the copy', () =>
   });
 });
 
+describe('The copy gives the categories in the order of the user', () => {
+  /** The paths of the tree, in order. */
+  const order = async (h: Harness) => (await treeRows(h)).map(([names]) => names.join(' › '));
+
+  test('Arranged siblings come first, then the others by name', async () => {
+    const h = await setUp();
+    await syncLast(
+      h,
+      {
+        categories: [
+          aCategory(1, 'Zéro déchet', { parent_id: 9 }),
+          aCategory(2, 'Dev', { parent_id: 9, position: 2 }),
+          aCategory(3, 'Écologie', { parent_id: 9 }),
+          aCategory(4, 'IA', { parent_id: 9, position: 1 }),
+          aCategory(5, 'Cloud', { parent_id: 9 }),
+          aCategory(9, 'Tech'),
+        ],
+      },
+      'T1',
+    );
+
+    expect(await order(h)).toEqual([
+      'Tech',
+      'Tech › IA',
+      'Tech › Dev',
+      'Tech › Cloud',
+      'Tech › Écologie',
+      'Tech › Zéro déchet',
+    ]);
+  });
+
+  test('Siblings never arranged come by name whatever the others do', async () => {
+    const h = await setUp();
+    await syncLast(
+      h,
+      {
+        categories: [
+          aCategory(3, 'Cuisine', { position: 2 }),
+          aCategory(9, 'Tech', { position: 1 }),
+          aCategory(1, 'Java', { parent_id: 9 }),
+          aCategory(2, 'Go', { parent_id: 9 }),
+        ],
+      },
+      'T1',
+    );
+
+    expect(await order(h)).toEqual(['Tech', 'Tech › Go', 'Tech › Java', 'Cuisine']);
+  });
+
+  test('A copy filled before the positions keeps its order', async () => {
+    const h = await setUp();
+    /** A category as a server older than the positions answered it. */
+    const older = (category: Category): Category => {
+      const row: Partial<Category> = { ...category };
+      delete row.position;
+      return row as Category;
+    };
+    const tech = aCategory(9, 'Tech');
+    await syncLast(
+      h,
+      { categories: [tech, aCategory(3, 'Cuisine'), aCategory(4, 'Maison')].map(older) },
+      'T1',
+    );
+    expect(await order(h)).toEqual(['Cuisine', 'Maison', 'Tech']);
+    expect((await listCategories(h.db)).map((root) => root.position)).toEqual([null, null, null]);
+
+    await syncLast(h, { categories: [{ ...tech, position: 1 }] }, 'T2');
+
+    expect(await order(h)).toEqual(['Tech', 'Cuisine', 'Maison']);
+  });
+
+  test('Positions half received still give every category', async () => {
+    const h = await setUp();
+    const tech = aCategory(9, 'Tech', { position: 3 });
+    await syncLast(
+      h,
+      {
+        categories: [
+          tech,
+          aCategory(5, 'Voyages', { position: 1 }),
+          aCategory(3, 'Cuisine', { position: 2 }),
+        ],
+      },
+      'T1',
+    );
+
+    h.server.answer(
+      answers.page(middlePage({ categories: [{ ...tech, position: 1 }] }, 'C1')),
+      answers.noAnswer(),
+    );
+    await h.engine.sync();
+
+    expect(await order(h)).toEqual(['Tech', 'Voyages', 'Cuisine']);
+  });
+});
+
 describe("A category's colour is its own, else that of the nearest category above", () => {
   test('A subcategory takes the new colour of its root', async () => {
     const h = await setUp();
@@ -291,6 +390,96 @@ describe("A category's colour is its own, else that of the nearest category abov
   });
 });
 
+describe("A category's icon is its own, else that of the nearest category above", () => {
+  /** The icon shown for each category of the copy, by name. */
+  async function icons(h: Harness): Promise<Record<string, string>> {
+    return Object.fromEntries(
+      flattenTree(await listCategories(h.db)).map(({ category }) => [
+        category.name,
+        category.display_icon,
+      ]),
+    );
+  }
+
+  /** A category as a server older than the icons answers it. */
+  function withoutIcons(category: Category): Category {
+    const older: Partial<Category> = { ...category };
+    delete older.icon;
+    delete older.display_icon;
+    return older as Category;
+  }
+
+  const CHOUX = aCategory(3, 'Choux', { parent_id: 2 });
+
+  test('A subcategory takes the new icon of the category above', async () => {
+    const h = await setUp();
+    await syncLast(
+      h,
+      {
+        categories: [
+          { ...ROOT, icon: 'book', display_icon: 'book' },
+          { ...SUB, display_icon: 'book' },
+          { ...CHOUX, display_icon: 'book' },
+        ],
+      },
+      'T1',
+    );
+
+    await syncLast(h, { categories: [{ ...ROOT, icon: 'film', display_icon: 'film' }] }, 'T2');
+
+    expect(await icons(h)).toEqual({ Cuisine: 'film', Desserts: 'film', Choux: 'film' });
+  });
+
+  test('A subcategory keeps its own icon', async () => {
+    const h = await setUp();
+    await syncLast(
+      h,
+      {
+        categories: [
+          { ...ROOT, icon: 'book', display_icon: 'book' },
+          { ...SUB, icon: 'film', display_icon: 'film' },
+        ],
+      },
+      'T1',
+    );
+
+    expect(await icons(h)).toEqual({ Cuisine: 'book', Desserts: 'film' });
+  });
+
+  test('A category whose parent is not in the copy takes the icon the server sent', async () => {
+    const h = await setUp();
+    await syncLast(h, { categories: [{ ...SUB, display_icon: 'book' }, CHOUX] }, 'T1');
+
+    expect(await icons(h)).toEqual({ Desserts: 'book', Choux: 'book' });
+  });
+
+  test('A copy filled before the icons shows folders, then the icons', async () => {
+    const h = await setUp();
+    const item = anItem({ category_id: 2 });
+    await syncLast(
+      h,
+      {
+        items: [item],
+        categories: [ROOT, SUB, CHOUX, aCategory(4, 'Voyages')].map(withoutIcons),
+      },
+      'T1',
+    );
+    const folders = { Cuisine: 'folder', Desserts: 'folder', Choux: 'folder', Voyages: 'folder' };
+    expect(await icons(h)).toEqual(folders);
+    const sentBefore = h.server.requests.length;
+
+    await syncLast(h, { categories: [{ ...SUB, icon: 'book', display_icon: 'book' }] }, 'T2');
+
+    expect(await icons(h)).toEqual({ ...folders, Desserts: 'book', Choux: 'book' });
+    expect(await getItem(h.db, item.id)).toEqual(item);
+    // One incremental sync, from the token the copy had.
+    expect(h.server.requests.slice(sentBefore)).toEqual([
+      expect.objectContaining({ syncToken: 'T1', cursor: null }),
+    ]);
+    expect(await storedToken(h.db)).toBe('T2');
+  });
+});
+
 describe('An item is read complete from the copy', () => {
   test('An item is read with its fiche', async () => {
     const h = await setUp();
@@ -315,7 +504,8 @@ describe('An item is read complete from the copy', () => {
 });
 
 describe('The copy holds a year of captures', () => {
-  test('10 000 items are listed and searched quickly', async () => {
+  /** A copy of 10 000 items, one an hour. */
+  async function yearOfCaptures(): Promise<Harness> {
     const h = await setUp();
     const total = 10_000;
     const perPage = 100;
@@ -334,6 +524,11 @@ describe('The copy holds a year of captures', () => {
         : middlePage({ items }, `C${p + 1}`);
     });
     await syncPages(h, ...pages);
+    return h;
+  }
+
+  test('10 000 items are listed and searched quickly', async () => {
+    const h = await yearOfCaptures();
 
     let started = Date.now();
     const list = await listItems(h.db, { limit: 50 });
@@ -359,5 +554,30 @@ describe('The copy holds a year of captures', () => {
     expect(searchMs).toBeLessThan(1000);
     expect(readyMs).toBeLessThan(1000);
     expect(countMs).toBeLessThan(1000);
+  }, 60_000);
+
+  test('A year of captures is dated quickly', async () => {
+    const h = await yearOfCaptures();
+
+    let started = Date.now();
+    const dates = await listDates(h.db, { pinnedFirst: true });
+    const datesMs = Date.now() - started;
+    started = Date.now();
+    const counts = [];
+    for (const filters of [
+      { readStatus: 'to_read' },
+      { readStatus: 'in_progress' },
+      { pinned: true },
+      { unsorted: true },
+      {},
+    ] as const) {
+      counts.push(await countItems(h.db, filters));
+    }
+    const countsMs = Date.now() - started;
+
+    expect(dates).toHaveLength(10_000);
+    expect(counts).toEqual([10_000, 0, 0, 10_000, 10_000]);
+    expect(datesMs).toBeLessThan(1000);
+    expect(countsMs).toBeLessThan(1000);
   }, 60_000);
 });

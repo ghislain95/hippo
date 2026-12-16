@@ -29,7 +29,7 @@ func (e *editEnv) deepTree(t *testing.T) deepTree {
 }
 
 // TestCategoryTree follows design D1 of category-levels: the walks of the tree of a user, at any
-// depth, each ending on a loop (RG-51, RG-59, RG-90).
+// depth, each ending on a loop (RG-51, RG-59, RG-90, RG-130).
 func TestCategoryTree(t *testing.T) {
 	read := func(t *testing.T, e *editEnv) store.CategoryTreeForTest {
 		t.Helper()
@@ -58,11 +58,28 @@ func TestCategoryTree(t *testing.T) {
 		}
 	}
 
+	wantIcon := func(t *testing.T, tree store.CategoryTreeForTest, id int64, want string) {
+		t.Helper()
+		got := "none"
+		if icon := tree.InheritedIcon(id); icon != nil {
+			got = *icon
+		}
+		if got != want {
+			t.Errorf("inherited icon of %d = %s, want %s", id, got, want)
+		}
+	}
+	setIcon := func(t *testing.T, e *editEnv, id int64, icon string) {
+		t.Helper()
+		e.mustUpdate(t, id, store.CategoryEdit{Icon: set(icon)})
+	}
+
 	t.Run("four levels", func(t *testing.T) {
 		e := newEditEnv(t)
 		d := e.deepTree(t)
 		storetest.SetCategoryColor(t, e.path, e.owner, d.un, ptr("#3A7D44"))
 		storetest.SetCategoryColor(t, e.path, e.owner, d.trois, ptr("#AA0000"))
+		setIcon(t, e, d.un, "book") // the icon stops on another level than the colour
+		setIcon(t, e, d.deuxA, "film")
 		tree := read(t, e)
 
 		wantBelow(t, tree, d.un, d.deuxA, d.trois, d.quatre, d.deuxB)
@@ -93,6 +110,11 @@ func TestCategoryTree(t *testing.T) {
 		wantColor(t, tree, d.deuxB, "#3A7D44")
 		wantColor(t, tree, d.trois, "#3A7D44")
 		wantColor(t, tree, d.quatre, "#AA0000")
+		wantIcon(t, tree, d.un, "none")
+		wantIcon(t, tree, d.deuxA, "book")
+		wantIcon(t, tree, d.deuxB, "book")
+		wantIcon(t, tree, d.trois, "film")
+		wantIcon(t, tree, d.quatre, "film")
 	})
 
 	t.Run("a loop, with a category below it", func(t *testing.T) {
@@ -100,6 +122,7 @@ func TestCategoryTree(t *testing.T) {
 		d := e.deepTree(t)
 		storetest.SetCategoryColor(t, e.path, e.owner, d.deuxB, ptr("#AA0000")) // out of the loop's way up
 		storetest.SetCategoryColor(t, e.path, e.owner, d.trois, ptr("#3A7D44"))
+		setIcon(t, e, d.trois, "film")
 		storetest.SetCategoryParent(t, e.path, e.owner, d.un, &d.trois) // un → trois → deuxA → un
 		tree := read(t, e)
 
@@ -119,12 +142,16 @@ func TestCategoryTree(t *testing.T) {
 		wantColor(t, tree, d.un, "#3A7D44")
 		wantColor(t, tree, d.quatre, "#3A7D44")
 		wantColor(t, tree, d.trois, "none")
+		wantIcon(t, tree, d.un, "film")
+		wantIcon(t, tree, d.quatre, "film")
+		wantIcon(t, tree, d.trois, "none")
 	})
 
 	t.Run("a deleted parent", func(t *testing.T) {
 		e := newEditEnv(t)
 		d := e.deepTree(t)
 		storetest.SetCategoryColor(t, e.path, e.owner, d.un, ptr("#3A7D44"))
+		setIcon(t, e, d.un, "book")
 		storetest.DeleteCategory(t, e.path, e.owner, d.deuxA) // only a fixture deletes one that holds others
 		tree := read(t, e)
 
@@ -137,6 +164,8 @@ func TestCategoryTree(t *testing.T) {
 			t.Error("a deleted category still holds those it had")
 		}
 		wantColor(t, tree, d.quatre, "none")
+		wantIcon(t, tree, d.quatre, "none")
+		wantIcon(t, tree, d.deuxB, "book")
 	})
 
 	t.Run("another user's tree beside it", func(t *testing.T) {
@@ -145,6 +174,9 @@ func TestCategoryTree(t *testing.T) {
 		theirs := storetest.AddCategory(t, e.path, e.other, storetest.NewCategory{Name: "Autre fictive", Status: "active"})
 		storetest.SetCategoryColor(t, e.path, e.other, theirs, ptr("#AA0000"))
 		under := storetest.AddCategory(t, e.path, e.other, storetest.NewCategory{Name: "Autre dessous", ParentID: &theirs, Status: "active"})
+		if _, err := e.st.UpdateCategory(t.Context(), e.other, theirs, store.CategoryEdit{Icon: set("book")}); err != nil {
+			t.Fatalf("UpdateCategory: %v", err)
+		}
 		tree := read(t, e)
 
 		wantBelow(t, tree, d.un, d.deuxA, d.trois, d.quatre, d.deuxB)
@@ -152,6 +184,7 @@ func TestCategoryTree(t *testing.T) {
 		wantRoot(t, tree, theirs, 0)
 		wantRoot(t, tree, under, 0)
 		wantColor(t, tree, under, "none")
+		wantIcon(t, tree, under, "none")
 		if tree.IsBelow(under, theirs) {
 			t.Error("the owner's tree holds another user's categories")
 		}
@@ -165,6 +198,7 @@ func TestCategoryTree(t *testing.T) {
 		wantBelow(t, tree, 999999)
 		wantRoot(t, tree, 999999, 0)
 		wantColor(t, tree, 999999, "none")
+		wantIcon(t, tree, 999999, "none")
 		if tree.IsBelow(999999, 999999) {
 			t.Error("an unknown category is below itself")
 		}

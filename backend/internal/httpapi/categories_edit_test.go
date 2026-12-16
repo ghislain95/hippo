@@ -248,6 +248,7 @@ func TestCategoryBodies(t *testing.T) {
 		f := newFixture(t)
 		cuisine := f.categoryID(t, "Cuisine")
 		f.refusedEdit(t, unknownCategoryID, members{"color": "red"}, http.StatusBadRequest, blankType)
+		f.refusedEdit(t, unknownCategoryID, members{"icon": "fork.knife"}, http.StatusBadRequest, blankType)
 		f.refusedEdit(t, unknownCategoryID, members{"name": "Cuisine"}, http.StatusNotFound, blankType)
 		f.refusedEdit(t, f.categoryID(t, "Cloud"), members{"parent_id": unknownCategoryID, "name": "CI/CD"}, http.StatusBadRequest, problemUnknownCategory)
 		f.refusedEdit(t, cuisine, members{"parent_id": cuisine, "name": "Plantes"}, http.StatusBadRequest, problemCategoryLoop)

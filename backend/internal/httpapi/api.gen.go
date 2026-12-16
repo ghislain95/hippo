@@ -88,6 +88,267 @@ func (e CaptureSource) Valid() bool {
 	}
 }
 
+// Defines values for CategoryIcon.
+const (
+	Airplane       CategoryIcon = "airplane"
+	Atom           CategoryIcon = "atom"
+	Ball           CategoryIcon = "ball"
+	Banknote       CategoryIcon = "banknote"
+	Bicycle        CategoryIcon = "bicycle"
+	Bird           CategoryIcon = "bird"
+	Boat           CategoryIcon = "boat"
+	Book           CategoryIcon = "book"
+	Books          CategoryIcon = "books"
+	Brain          CategoryIcon = "brain"
+	Briefcase      CategoryIcon = "briefcase"
+	Bubbles        CategoryIcon = "bubbles"
+	Building       CategoryIcon = "building"
+	Camera         CategoryIcon = "camera"
+	Car            CategoryIcon = "car"
+	Carrot         CategoryIcon = "carrot"
+	Cart           CategoryIcon = "cart"
+	Chart          CategoryIcon = "chart"
+	Clothes        CategoryIcon = "clothes"
+	Cloud          CategoryIcon = "cloud"
+	Code           CategoryIcon = "code"
+	Computer       CategoryIcon = "computer"
+	CreditCard     CategoryIcon = "credit_card"
+	Cup            CategoryIcon = "cup"
+	Cutlery        CategoryIcon = "cutlery"
+	Cycle          CategoryIcon = "cycle"
+	Database       CategoryIcon = "database"
+	Dumbbell       CategoryIcon = "dumbbell"
+	Family         CategoryIcon = "family"
+	Film           CategoryIcon = "film"
+	Folder         CategoryIcon = "folder"
+	GameController CategoryIcon = "game_controller"
+	Gear           CategoryIcon = "gear"
+	Gift           CategoryIcon = "gift"
+	Globe          CategoryIcon = "globe"
+	GraduationCap  CategoryIcon = "graduation_cap"
+	Hammer         CategoryIcon = "hammer"
+	HardDrive      CategoryIcon = "hard_drive"
+	Headphones     CategoryIcon = "headphones"
+	Heart          CategoryIcon = "heart"
+	House          CategoryIcon = "house"
+	Key            CategoryIcon = "key"
+	Layers         CategoryIcon = "layers"
+	Leaf           CategoryIcon = "leaf"
+	LightBulb      CategoryIcon = "light_bulb"
+	Lock           CategoryIcon = "lock"
+	MagicWand      CategoryIcon = "magic_wand"
+	Map            CategoryIcon = "map"
+	MapPin         CategoryIcon = "map_pin"
+	MedicalKit     CategoryIcon = "medical_kit"
+	Mountain       CategoryIcon = "mountain"
+	MusicNote      CategoryIcon = "music_note"
+	Newspaper      CategoryIcon = "newspaper"
+	Package        CategoryIcon = "package"
+	PaintPalette   CategoryIcon = "paint_palette"
+	Paw            CategoryIcon = "paw"
+	Pencil         CategoryIcon = "pencil"
+	People         CategoryIcon = "people"
+	Person         CategoryIcon = "person"
+	Photo          CategoryIcon = "photo"
+	Pills          CategoryIcon = "pills"
+	Puzzle         CategoryIcon = "puzzle"
+	Running        CategoryIcon = "running"
+	Scissors       CategoryIcon = "scissors"
+	Server         CategoryIcon = "server"
+	Shield         CategoryIcon = "shield"
+	Smartphone     CategoryIcon = "smartphone"
+	Sofa           CategoryIcon = "sofa"
+	Sparkles       CategoryIcon = "sparkles"
+	Star           CategoryIcon = "star"
+	Suitcase       CategoryIcon = "suitcase"
+	Sun            CategoryIcon = "sun"
+	Television     CategoryIcon = "television"
+	Tent           CategoryIcon = "tent"
+	TestTube       CategoryIcon = "test_tube"
+	TheatreMasks   CategoryIcon = "theatre_masks"
+	Tools          CategoryIcon = "tools"
+	Train          CategoryIcon = "train"
+	Tree           CategoryIcon = "tree"
+	Trophy         CategoryIcon = "trophy"
+	WashingMachine CategoryIcon = "washing_machine"
+	WaterDrop      CategoryIcon = "water_drop"
+	WineGlass      CategoryIcon = "wine_glass"
+)
+
+// Valid indicates whether the value is a known member of the CategoryIcon enum.
+func (e CategoryIcon) Valid() bool {
+	switch e {
+	case Airplane:
+		return true
+	case Atom:
+		return true
+	case Ball:
+		return true
+	case Banknote:
+		return true
+	case Bicycle:
+		return true
+	case Bird:
+		return true
+	case Boat:
+		return true
+	case Book:
+		return true
+	case Books:
+		return true
+	case Brain:
+		return true
+	case Briefcase:
+		return true
+	case Bubbles:
+		return true
+	case Building:
+		return true
+	case Camera:
+		return true
+	case Car:
+		return true
+	case Carrot:
+		return true
+	case Cart:
+		return true
+	case Chart:
+		return true
+	case Clothes:
+		return true
+	case Cloud:
+		return true
+	case Code:
+		return true
+	case Computer:
+		return true
+	case CreditCard:
+		return true
+	case Cup:
+		return true
+	case Cutlery:
+		return true
+	case Cycle:
+		return true
+	case Database:
+		return true
+	case Dumbbell:
+		return true
+	case Family:
+		return true
+	case Film:
+		return true
+	case Folder:
+		return true
+	case GameController:
+		return true
+	case Gear:
+		return true
+	case Gift:
+		return true
+	case Globe:
+		return true
+	case GraduationCap:
+		return true
+	case Hammer:
+		return true
+	case HardDrive:
+		return true
+	case Headphones:
+		return true
+	case Heart:
+		return true
+	case House:
+		return true
+	case Key:
+		return true
+	case Layers:
+		return true
+	case Leaf:
+		return true
+	case LightBulb:
+		return true
+	case Lock:
+		return true
+	case MagicWand:
+		return true
+	case Map:
+		return true
+	case MapPin:
+		return true
+	case MedicalKit:
+		return true
+	case Mountain:
+		return true
+	case MusicNote:
+		return true
+	case Newspaper:
+		return true
+	case Package:
+		return true
+	case PaintPalette:
+		return true
+	case Paw:
+		return true
+	case Pencil:
+		return true
+	case People:
+		return true
+	case Person:
+		return true
+	case Photo:
+		return true
+	case Pills:
+		return true
+	case Puzzle:
+		return true
+	case Running:
+		return true
+	case Scissors:
+		return true
+	case Server:
+		return true
+	case Shield:
+		return true
+	case Smartphone:
+		return true
+	case Sofa:
+		return true
+	case Sparkles:
+		return true
+	case Star:
+		return true
+	case Suitcase:
+		return true
+	case Sun:
+		return true
+	case Television:
+		return true
+	case Tent:
+		return true
+	case TestTube:
+		return true
+	case TheatreMasks:
+		return true
+	case Tools:
+		return true
+	case Train:
+		return true
+	case Tree:
+		return true
+	case Trophy:
+		return true
+	case WashingMachine:
+		return true
+	case WaterDrop:
+		return true
+	case WineGlass:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CategoryPatchStatus.
 const (
 	CategoryPatchStatusActive CategoryPatchStatus = "active"
@@ -505,7 +766,13 @@ type Category struct {
 	//
 	// Examples: #3A7D44
 	DisplayColor string `json:"display_color"`
-	Id           int64  `json:"id"`
+
+	// DisplayIcon Icon to display, after inheritance; `folder` when neither the category nor any above has one (RG-130).
+	DisplayIcon CategoryIcon `json:"display_icon"`
+
+	// Icon Icon set on this category; null inherits from the nearest category above that has one (RG-130).
+	Icon nullable.Nullable[CategoryIcon] `json:"icon"`
+	Id   int64                           `json:"id"`
 
 	// ItemCount Items in the category and in every category below it.
 	ItemCount int    `json:"item_count"`
@@ -514,12 +781,27 @@ type Category struct {
 	// ParentId The category directly above, at any depth (RG-51); root category when null.
 	ParentId nullable.Nullable[int64] `json:"parent_id"`
 
+	// Position Place of the category among its siblings, the roots or the categories directly under
+	// one same category, as the user arranged them; null when it has none (RG-132). The
+	// siblings with a position come first, by position, then the others by name. Positions
+	// may have holes. Not the reading position of an item, `read_progress`.
+	Position nullable.Nullable[int] `json:"position"`
+
 	// ProposalReason Why the AI proposed it; kept once accepted.
 	ProposalReason nullable.Nullable[string] `json:"proposal_reason"`
 
 	// Status `proposed` by the AI and not yet accepted, or `active` (RG-53, RG-57).
 	Status    ProposalStatus `json:"status"`
 	UpdatedAt time.Time      `json:"updated_at"`
+}
+
+// CategoryArrangement defines model for CategoryArrangement.
+type CategoryArrangement struct {
+	// Moves The categories given another parent, each once.
+	Moves *[]CategoryMove `json:"moves,omitempty"`
+
+	// Orders The siblings put in order, once per parent, after the moves.
+	Orders *[]CategoryOrder `json:"orders,omitempty"`
 }
 
 // CategoryCreate defines model for CategoryCreate.
@@ -530,12 +812,23 @@ type CategoryCreate struct {
 	// Description 200 characters at most after trimming (RG-09); blank or null, none. Given to the AI (RG-52).
 	Description nullable.Nullable[string] `json:"description,omitempty"`
 
+	// Icon Null or absent inherits from the nearest category above that has one (RG-130).
+	Icon nullable.Nullable[CategoryIcon] `json:"icon,omitempty"`
+
 	// Name 1 to 50 characters after trimming (RG-09), on one line, with at least one visible one (RG-74).
 	Name string `json:"name"`
 
 	// ParentId Any live category of the user, at any level, active or proposed; null or absent creates a root.
 	ParentId nullable.Nullable[int64] `json:"parent_id,omitempty"`
 }
+
+// CategoryIcon Icon of a category (RG-130): the key of a drawing, neither the name of an SF Symbol nor a
+// category. Each client maps the keys to its own drawings, and offers them in this order.
+//
+// This list only grows: a key is never removed, renamed nor given another meaning. A client
+// that receives a key it does not know draws `folder` and keeps the key. The server refuses
+// a key it does not know with `400 about:blank`.
+type CategoryIcon string
 
 // CategoryList defines model for CategoryList.
 type CategoryList struct {
@@ -548,6 +841,24 @@ type CategoryMerge struct {
 	TargetId int64 `json:"target_id"`
 }
 
+// CategoryMove defines model for CategoryMove.
+type CategoryMove struct {
+	// CategoryId A live category of the user, active or proposed.
+	CategoryId int64 `json:"category_id"`
+
+	// ParentId Its new parent, a live category of the user at any level but itself and those below it once every move is applied; null makes it a root category.
+	ParentId nullable.Nullable[int64] `json:"parent_id"`
+}
+
+// CategoryOrder defines model for CategoryOrder.
+type CategoryOrder struct {
+	// CategoryIds Live categories of the user, in their new order.
+	CategoryIds []int64 `json:"category_ids"`
+
+	// ParentId The category directly above the siblings put in order; null for the root categories.
+	ParentId nullable.Nullable[int64] `json:"parent_id"`
+}
+
 // CategoryPatch defines model for CategoryPatch.
 type CategoryPatch struct {
 	// Color Stored in upper case; null inherits from the nearest category above that has one (RG-59).
@@ -555,6 +866,9 @@ type CategoryPatch struct {
 
 	// Description 200 characters at most after trimming (RG-09); blank or null clears it. Given to the AI (RG-52).
 	Description nullable.Nullable[string] `json:"description,omitempty"`
+
+	// Icon Null inherits from the nearest category above that has one (RG-130).
+	Icon nullable.Nullable[CategoryIcon] `json:"icon,omitempty"`
 
 	// Name 1 to 50 characters after trimming (RG-09), on one line, with at least one visible one (RG-74).
 	Name *string `json:"name,omitempty"`
@@ -1302,6 +1616,9 @@ type SyncChangesParams struct {
 	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
+// ArrangeCategoriesJSONRequestBody defines body for ArrangeCategories for application/json ContentType.
+type ArrangeCategoriesJSONRequestBody = CategoryArrangement
+
 // CreateCategoryJSONRequestBody defines body for CreateCategory for application/json ContentType.
 type CreateCategoryJSONRequestBody = CategoryCreate
 
@@ -1663,6 +1980,9 @@ type ServerInterface interface {
 	// ListCategories Category tree
 	// (GET /api/categories)
 	ListCategories(w http.ResponseWriter, r *http.Request)
+	// ArrangeCategories Move and order several categories at once
+	// (PATCH /api/categories)
+	ArrangeCategories(w http.ResponseWriter, r *http.Request)
 	// CreateCategory Create a category
 	// (POST /api/categories)
 	CreateCategory(w http.ResponseWriter, r *http.Request)
@@ -1777,6 +2097,20 @@ func (siw *ServerInterfaceWrapper) ListCategories(w http.ResponseWriter, r *http
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListCategories(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ArrangeCategories operation middleware
+func (siw *ServerInterfaceWrapper) ArrangeCategories(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ArrangeCategories(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -2581,6 +2915,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/assets/{asset_id}", wrapper.GetAsset)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/categories", wrapper.ListCategories)
+	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/api/categories", wrapper.ArrangeCategories)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/categories", wrapper.CreateCategory)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/categories/{category_id}", wrapper.DeleteCategory)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/api/categories/{category_id}", wrapper.UpdateCategory)
@@ -2723,6 +3058,68 @@ func (response ListCategories401ApplicationProblemPlusJSONResponse) VisitListCat
 	}
 	w.Header().Set("Content-Type", "application/problem+json")
 	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ArrangeCategoriesRequestObject struct {
+	Body *ArrangeCategoriesJSONRequestBody
+}
+
+type ArrangeCategoriesResponseObject interface {
+	VisitArrangeCategoriesResponse(w http.ResponseWriter) error
+}
+
+type ArrangeCategories204Response struct {
+}
+
+func (response ArrangeCategories204Response) VisitArrangeCategoriesResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type ArrangeCategories400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response ArrangeCategories400ApplicationProblemPlusJSONResponse) VisitArrangeCategoriesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ArrangeCategories401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ArrangeCategories401ApplicationProblemPlusJSONResponse) VisitArrangeCategoriesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ArrangeCategories409ApplicationProblemPlusJSONResponse Problem
+
+func (response ArrangeCategories409ApplicationProblemPlusJSONResponse) VisitArrangeCategoriesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -4292,6 +4689,9 @@ type StrictServerInterface interface {
 	// ListCategories Category tree
 	// (GET /api/categories)
 	ListCategories(ctx context.Context, request ListCategoriesRequestObject) (ListCategoriesResponseObject, error)
+	// ArrangeCategories Move and order several categories at once
+	// (PATCH /api/categories)
+	ArrangeCategories(ctx context.Context, request ArrangeCategoriesRequestObject) (ArrangeCategoriesResponseObject, error)
 	// CreateCategory Create a category
 	// (POST /api/categories)
 	CreateCategory(ctx context.Context, request CreateCategoryRequestObject) (CreateCategoryResponseObject, error)
@@ -4448,6 +4848,37 @@ func (sh *strictHandler) ListCategories(w http.ResponseWriter, r *http.Request) 
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ListCategoriesResponseObject); ok {
 		if err := validResponse.VisitListCategoriesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ArrangeCategories operation middleware
+func (sh *strictHandler) ArrangeCategories(w http.ResponseWriter, r *http.Request) {
+	var request ArrangeCategoriesRequestObject
+
+	var body ArrangeCategoriesJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ArrangeCategories(ctx, request.(ArrangeCategoriesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ArrangeCategories")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ArrangeCategoriesResponseObject); ok {
+		if err := validResponse.VisitArrangeCategoriesResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

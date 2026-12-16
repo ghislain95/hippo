@@ -29,7 +29,7 @@ func (s *Store) EnsureSingleUser(ctx context.Context, tokenHash string) (string,
 		`SELECT id, api_token_hash, categories_seeded_at FROM users ORDER BY created_at LIMIT 1`).Scan(&id, &storedHash, &seededAt)
 	switch {
 	case errors.Is(err, sql.ErrNoRows):
-		if id, err = s.createUser(ctx, tx, ownerName, tokenHash); err != nil {
+		if id, err = s.createUser(ctx, tx, ownerName, tokenHash, startingTree); err != nil {
 			return "", err
 		}
 	case err != nil:
@@ -41,7 +41,7 @@ func (s *Store) EnsureSingleUser(ctx context.Context, tokenHash string) (string,
 			}
 		}
 		if !seededAt.Valid {
-			if err := seedCategories(ctx, tx, id, s.now().UTC()); err != nil {
+			if err := seedCategories(ctx, tx, id, startingTree, s.now().UTC()); err != nil {
 				return "", err
 			}
 		}
@@ -57,13 +57,20 @@ func (s *Store) EnsureSingleUser(ctx context.Context, tokenHash string) (string,
 // id. Only EnsureSingleUser creates a user in production (one user in V1); tests use it for a
 // second user (RG-90).
 func (s *Store) CreateUser(ctx context.Context, name, tokenHash string) (string, error) {
+	return s.CreateUserWithTree(ctx, name, tokenHash, startingTree)
+}
+
+// CreateUserWithTree is CreateUser with another starting tree than the one of a new user. The eval
+// tool and the shared users of the tests give it FormerStartingTree (category-icons design D5);
+// production never calls it.
+func (s *Store) CreateUserWithTree(ctx context.Context, name, tokenHash string, tree []StartingCategory) (string, error) {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return "", fmt.Errorf("create user: %w", err)
 	}
 	defer func() { _ = tx.Rollback() }() // no-op after Commit
 
-	id, err := s.createUser(ctx, tx, name, tokenHash)
+	id, err := s.createUser(ctx, tx, name, tokenHash, tree)
 	if err != nil {
 		return "", err
 	}
@@ -73,8 +80,8 @@ func (s *Store) CreateUser(ctx context.Context, name, tokenHash string) (string,
 	return id, nil
 }
 
-// createUser inserts a user and seeds its starting categories inside tx.
-func (s *Store) createUser(ctx context.Context, tx *sql.Tx, name, tokenHash string) (string, error) {
+// createUser inserts a user and seeds tree as its categories inside tx.
+func (s *Store) createUser(ctx context.Context, tx *sql.Tx, name, tokenHash string, tree []StartingCategory) (string, error) {
 	now := s.now().UTC()
 	id, err := s.newID(now)
 	if err != nil {
@@ -85,7 +92,7 @@ func (s *Store) createUser(ctx context.Context, tx *sql.Tx, name, tokenHash stri
 		id, name, tokenHash, now.Format(TimeLayout)); err != nil {
 		return "", fmt.Errorf("create user: %w", err)
 	}
-	if err := seedCategories(ctx, tx, id, now); err != nil {
+	if err := seedCategories(ctx, tx, id, tree, now); err != nil {
 		return "", err
 	}
 	return id, nil

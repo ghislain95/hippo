@@ -5,13 +5,18 @@ import { aCategory, aContentType, anItem, aTag } from '@/features/offline/__fixt
 import { tearDown } from '@/features/offline/__fixtures__/harness';
 import {
   allTexts,
+  categoryIconIn,
+  goBack,
+  inLibraryList,
   inTab,
+  inTop,
+  openList,
   press,
   pressTab,
   renderApp,
   styleOf,
   tabBarTint,
-  within,
+  unfoldAll,
 } from '@/testing/renderApp';
 import { contrast } from '@/ui/colour';
 
@@ -75,8 +80,8 @@ describe('The theme follows the iOS appearance', () => {
 });
 
 describe('A category colour is drawn in the shade of the theme', () => {
-  /** The colour of the dot on the library card of an item of a category coloured `colour`. */
-  async function dotOf(scheme: 'light' | 'dark', colour: string): Promise<unknown> {
+  /** The colour of the icon on the row, in a list, of an item of a category coloured `colour`. */
+  async function iconColourOf(scheme: 'light' | 'dark', colour: string): Promise<unknown> {
     mockColorScheme = scheme;
     await renderApp({
       content: {
@@ -84,26 +89,26 @@ describe('A category colour is drawn in the shade of the theme', () => {
         items: [anItem({ title: 'Spring Boot 4', category_id: 1 })],
       },
     });
-    await pressTab('library');
-    const card = inTab('library').getByRole('button', { name: /^Spring Boot 4/ });
-    return styleOf(within(card).getByTestId('category-dot')).backgroundColor;
+    await openList({ kind: 'all' });
+    const row = inLibraryList().getByRole('button', { name: /^Spring Boot 4/ });
+    return categoryIconIn(row)?.colour;
   }
 
   test('A palette colour keeps its light shade in the light theme', async () => {
-    expect(await dotOf('light', '#3F71D3')).toBe('#3F71D3');
+    expect(await iconColourOf('light', '#3F71D3')).toBe('#3F71D3');
   });
 
   test('A palette colour takes its dark pair in the dark theme', async () => {
-    expect(await dotOf('dark', '#3F71D3')).toBe('#7BA7F8');
+    expect(await iconColourOf('dark', '#3F71D3')).toBe('#7BA7F8');
   });
 
   test('A colour outside the palette is lightened in the dark theme', async () => {
-    const dot = await dotOf('dark', '#3A5BC7');
+    const drawn = await iconColourOf('dark', '#3A5BC7');
 
-    expect(dot).toMatch(/^#[0-9A-F]{6}$/);
-    expect(dot).not.toBe('#3A5BC7');
-    expect(contrast(String(dot), tokens.colors.dark.surface)).toBeGreaterThanOrEqual(4.5);
-    expect(contrast(String(dot), tokens.colors.dark.surface)).toBeGreaterThan(
+    expect(drawn).toMatch(/^#[0-9A-F]{6}$/);
+    expect(drawn).not.toBe('#3A5BC7');
+    expect(contrast(String(drawn), tokens.colors.dark.surface)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(String(drawn), tokens.colors.dark.surface)).toBeGreaterThan(
       contrast('#3A5BC7', tokens.colors.dark.surface),
     );
   });
@@ -133,7 +138,6 @@ describe('Text sizes follow the iOS text size setting', () => {
           aCategory(3, 'Boulangerie', { parent_id: 2, status: 'proposed' }),
         ],
         contentTypes: [aContentType('recipe', 'Recette')],
-        // The cloud: « cuisson » large, the others medium.
         tags: [aTag(1, 'cuisson'), aTag(2, 'dimanche'), aTag(3, 'four')],
         items: [item, reading, anItem({ tag_ids: [1, 3] })],
       },
@@ -151,31 +155,46 @@ describe('Text sizes follow the iOS text size setting', () => {
     };
 
     expect(inTab('today').getByText('Reprendre la lecture')).toBeVisible();
-    expect(inTab('library').getByText('Épinglés')).toBeTruthy();
-    check(20);
+    check(15);
 
-    await pressTab('library');
-    await press(inTab('library').getByRole('button', { name: /^Tarte tatin/ }));
-    expect(inTab('library').getByText('Note de capture')).toBeVisible();
-    check(24);
+    await openList({ kind: 'category', id: 2, name: 'Cuisine' });
+    expect(inTop('library').getByText('Boulangerie 1')).toBeVisible();
+    expect(inTop('library').getByText('Novembre')).toBeVisible();
+    check(45);
 
-    await pressTab('explore');
-    expect(inTab('explore').getByText('Proposée')).toBeVisible();
-    expect(inTab('explore').getByRole('button', { name: 'cuisson, 3 éléments' })).toBeVisible();
-    expect(inTab('explore').getByRole('button', { name: 'four, 1 élément' })).toBeVisible();
-    check(40);
+    await press(inTop('library').getByRole('button', { name: 'Filtrer' }));
+    expect(screen.getByRole('button', { name: 'Type, Tous' })).toBeVisible();
+    await press(screen.getByRole('button', { name: 'Épinglés' }));
+    check(52);
+    await press(screen.getByRole('button', { name: 'Type, Tous' }));
+    expect(screen.getByRole('button', { name: 'Recette, 1 élément' })).toBeVisible();
+    check(46);
+    await press(screen.getByRole('button', { name: 'OK' }));
+    await press(inLibraryList().getByRole('button', { name: 'Épinglés' }));
 
-    await press(inTab('explore').getByRole('button', { name: 'Nouvelle catégorie' }));
+    await press(inLibraryList().getByRole('button', { name: /^Tarte tatin/ }));
+    expect(inTop('library').getByText('Note de capture')).toBeVisible();
+    check(62);
+
+    await goBack();
+    await goBack();
+    await unfoldAll();
+    expect(inLibraryList().getByText('Proposée')).toBeVisible();
+    expect(inLibraryList().getByRole('button', { name: 'Recette, 1 élément' })).toBeVisible();
+    expect(inLibraryList().getByRole('button', { name: 'cuisson, 3 éléments' })).toBeVisible();
+    check(46);
+
+    await press(inLibraryList().getByRole('button', { name: 'Nouvelle catégorie' }));
     expect(
       screen.getByText("Le nom et la description sont lus par l'IA pour ranger tes éléments."),
     ).toBeVisible();
-    check(48);
+    check(56);
     await press(screen.getByRole('button', { name: 'Annuler' }));
 
     await pressTab('today');
     await press(inTab('today').getByRole('button', { name: 'Réglages' }));
     expect(screen.getByText('Synchroniser maintenant')).toBeVisible();
-    check(46);
+    check(72);
     expect(screen.queryByText('Couleur')).toBeNull();
   });
 });

@@ -1,10 +1,12 @@
 import {
   formatAgo,
   formatCopyDate,
+  formatMonth,
   formatNextMonthStart,
   formatSyncedAt,
   formatToday,
   nextMidnight,
+  startOfWeek,
 } from '@/ui/dates';
 import { phoneInUtc } from '@/testing/phoneInUtc';
 
@@ -79,6 +81,34 @@ describe('Dates are French, by local calendar day', () => {
     ['2026-03-29T00:30:00+01:00', '2026-03-30T00:00:00+02:00'],
   ])('the midnight after %s', (now, expected) => {
     expect(nextMidnight(at(now))).toBe(at(expected));
+  });
+});
+
+describe('The week starts on Monday, by local calendar day', () => {
+  test.each([
+    ['in its middle', '2026-12-16T10:00:00+01:00', '2026-12-14T00:00:00+01:00'],
+    ['on Monday at 00:00', '2026-12-14T00:00:00+01:00', '2026-12-14T00:00:00+01:00'],
+    ['on Sunday at 23:59', '2026-12-20T23:59:59+01:00', '2026-12-14T00:00:00+01:00'],
+    ['over two months', '2026-12-03T10:00:00+01:00', '2026-11-30T00:00:00+01:00'],
+    ['over two years', '2027-01-01T10:00:00+01:00', '2026-12-28T00:00:00+01:00'],
+    // The clocks change on Sunday: that week lasts an hour more, or less.
+    ['after the clocks go back', '2026-10-25T23:30:00+01:00', '2026-10-19T00:00:00+02:00'],
+    ['after the clocks go forward', '2026-03-29T23:30:00+02:00', '2026-03-23T00:00:00+01:00'],
+  ])('%s', (_name, now, expected) => {
+    expect(startOfWeek(at(now))).toBe(at(expected));
+  });
+});
+
+describe('A month is named, with its year when it is another', () => {
+  const now = at('2027-01-01T10:00:00+01:00');
+
+  test.each([
+    ['2027-01-01T00:00:00+01:00', 'janvier'],
+    ['2027-08-31T23:59:00+02:00', 'août'],
+    ['2026-12-31T23:59:59+01:00', 'décembre 2026'],
+    ['2025-02-01T00:00:00+01:00', 'février 2025'],
+  ])('%s', (ms, expected) => {
+    expect(formatMonth(at(ms), now)).toBe(expected);
   });
 });
 

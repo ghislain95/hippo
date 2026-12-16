@@ -11,16 +11,13 @@ type Props = {
   title: string;
   /** The search whose words are marked. */
   q: string;
+  /** The most lines it takes at the standard text sizes: three on a card, two on a row. */
+  lines: number;
   muted?: boolean;
 };
 
-const MAX_LINES = 3;
-
-/**
- * The title of a card, the searched words marked: three lines at the standard text sizes, never
- * cut at the accessibility sizes.
- */
-export function HighlightedTitle({ title, q, muted = false }: Props) {
+/** The title of an item, the searched words marked: never cut at the accessibility sizes. */
+export function HighlightedTitle({ title, q, lines, muted = false }: Props) {
   const theme = useTheme();
   const accessibilitySize = useAccessibilityTextSize();
   const parts = useMemo(() => highlight(title, q), [title, q]);
@@ -29,7 +26,7 @@ export function HighlightedTitle({ title, q, muted = false }: Props) {
     <ThemedText
       weight="semibold"
       color={color}
-      numberOfLines={accessibilitySize ? undefined : MAX_LINES}
+      numberOfLines={accessibilitySize ? undefined : lines}
     >
       {parts.map((part, index) =>
         part.marked ? (

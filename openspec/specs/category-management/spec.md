@@ -5,15 +5,17 @@ Describes how the user keeps the tree of categories in order: listing it, creati
 
 Terms used below: **the user** is the authenticated user, **another user** a second user of the same database; a **live** row is not deleted; a **root** has no parent; a category **merged** was deleted by a merge, **deleted by hand** by `DELETE`; **creating**, **editing**, **deleting** and **merging** are `POST /api/categories`, `PATCH` and `DELETE /api/categories/{category_id}`, `POST /api/categories/{category_id}/merge`; **writes nothing** means that the next sync with the token of a sync done just before answers an empty page. Every scenario runs on a real SQLite database with every migration applied; proposed categories and the other user's data are written by test fixtures.
 
+Unless a scenario says « a user just created » or « a new user », its users have the former starting tree: the 24 categories of two levels `docs/metier.md` § 6 held before 16 December 2026, which the only user in production has.
+
 ## Requirements
 
 ### Requirement: The categories are listed flat
-`GET /api/categories` SHALL answer every live category of the user, active and proposed, in creation order, flat with `parent_id`, each as the sync answers it: its own and displayed colours, and the count of the user's live items in it and in every category below it, private ones included. A category without a colour of its own SHALL be displayed in the colour of the nearest category above it that has one and, when none has, in the default category colour `#3F71D3`, the Dev blue of the category palette. Another user's categories MUST NOT be answered (RG-51, RG-59, RG-90).
+`GET /api/categories` SHALL answer every live category of the user, active and proposed, in creation order, flat with `parent_id`, each as the sync answers it: its own and displayed colours, and the count of the user's live items in it and in every category below it, private ones included. A category without a colour of its own SHALL be displayed in the colour of the nearest category above it that has one and, when none has, in the default category colour `#3F71D3`, the blue of the category palette. Another user's categories MUST NOT be answered (RG-51, RG-59, RG-90).
 
 #### Scenario: The starting tree is listed
 - **GIVEN** a user just created
 - **WHEN** the user lists the categories
-- **THEN** the answer is `200` with the 24 starting categories in creation order, each subcategory with the `parent_id` of its root, `color` null and the `display_color` of its root
+- **THEN** the answer is `200` with the 25 starting categories in creation order, each under the parent `metier.md` §6 gives it, « Java & Spring » under « Dev », itself under « Tech », and each without a colour of its own with `color` null and the `display_color` of the nearest one above that has one
 
 #### Scenario: A proposed category is listed with its reason
 - **GIVEN** a proposed category « Kubernetes » under « Infra & DevOps », with a reason
@@ -434,16 +436,16 @@ A body with an undeclared member, data after the value, a wrong type, a missing 
 - **THEN** the answers are `400 about:blank`, `404`, `400 unknown-category`, `400 category-loop`
 
 ### Requirement: Only the owner manages a category
-Every category operation SHALL require the token, and answer `404` for a category that is unknown, deleted (`DELETE` and a merge sent again excepted) or another user's, writing nothing (RG-90).
+Every category operation SHALL require the token, and answer `404` for a category of its path that is unknown, deleted (`DELETE` and a merge sent again excepted) or another user's, writing nothing; an arrangement answers `400 unknown-category` for one in its body (RG-90).
 
 #### Scenario: The category operations need the token
-- **WHEN** a client sends each of the five operations without a token, then with a wrong one
+- **WHEN** a client sends each of the six operations without a token, then with a wrong one
 - **THEN** each answer is `401` and nothing is written
 
 #### Scenario: Another user's category is not found
 - **GIVEN** another user's empty category
-- **WHEN** the user edits, deletes and merges it
-- **THEN** each answer is `404` and the other user's categories and items are unchanged
+- **WHEN** the user edits, deletes and merges it, then names it in an arrangement as a category to move, as a parent and as a sibling
+- **THEN** the first three answers are `404`, the others `400 unknown-category`, and the other user's categories and items are unchanged
 
 #### Scenario: A deleted category is not edited
 - **GIVEN** a category deleted by hand and a merged one
@@ -460,26 +462,26 @@ No category operation SHALL call the AI service nor queue an item; their log lin
 
 #### Scenario: Managing categories sends nothing to the AI
 - **GIVEN** public and private items, analysed and waiting
-- **WHEN** the user creates, edits, merges, deletes and lists categories
+- **WHEN** the user creates, edits, arranges, merges, deletes and lists categories
 - **THEN** the AI service receives no call and no item changes its status
 
 #### Scenario: Managing categories logs no content
 - **GIVEN** a category named and described `zanzibar` with an item titled `zanzibar`, and the log level `debug`
-- **WHEN** the user creates, edits, merges and deletes it, with refused requests of each kind, and one that fails on a database error
+- **WHEN** the user creates, edits, arranges, merges and deletes it, with refused requests of each kind, and one that fails on a database error
 - **THEN** no log line nor problem body contains `zanzibar`
 
 ### Requirement: The starting roots carry the colours of the category palette
-Each of the nine starting roots of `metier.md` §6 SHALL carry its own colour of the category palette: Dev `#3F71D3`, IA `#895FC9`, Infra & DevOps `#088187`, Actu tech `#667789`, Maison & quotidien `#946F04`, Cuisine `#BC5805`, Plantes `#32851B`, Jeux vidéo `#AD52A7`, Voyages & sorties `#C64955`; the starting subcategories have no colour of their own and inherit their root's. A new user SHALL get them with the starting tree. A database migrated from version 13 SHALL give its palette colour to each live root of each user that was seeded with the starting tree, still has no colour of its own and still bears exactly the name of a starting root; a root the user or the AI created, a root renamed (case included), moved under another root, deleted, merged or already coloured MUST keep its colour, and the migration MUST NOT change any member of a category but its colour, its `updated_at` and its modification sequence. The migration runs once: a colour the user changes afterwards MUST NOT be given back (RG-59, RG-90, ADR-0032).
+Nine categories of the starting tree of `metier.md` §6 SHALL each carry their own colour of the category palette: Tech `#3F71D3`, IA `#895FC9`, Infra & DevOps `#088187`, Actus `#667789`, Maison & quotidien `#946F04`, Cuisine `#BC5805`, Plantes `#32851B`, Jeux vidéo `#AD52A7`, Voyages & sorties `#C64955`; the others, Dev included, have no colour of their own and inherit the nearest one above. A new user SHALL get them with the starting tree. A database migrated from version 13 SHALL give its palette colour to each live root of each user that was seeded with the starting tree of before (nine roots, Dev `#3F71D3` and Actu tech `#667789` in place of Tech and Actus), still has no colour of its own and still bears exactly the name of one of these roots; a root the user or the AI created, a root renamed (case included), moved under another root, deleted, merged or already coloured MUST keep its colour, and this migration MUST NOT change any member of a category but its colour, its `updated_at` and its modification sequence. The migration runs once: a colour the user changes afterwards MUST NOT be given back (RG-59, RG-90, ADR-0032).
 
 #### Scenario: A new user's starting roots carry their palette colour
 - **GIVEN** a user just created
 - **WHEN** the user lists the categories
-- **THEN** each of the nine roots has `color` and `display_color` its palette colour, and each of the 15 subcategories `color` null and the `display_color` of its root
+- **THEN** each of the nine categories of the palette has `color` and `display_color` its colour; « Dev » and its subcategories have `color` null and `display_color` `#3F71D3`, the colour of « Tech »; and each other category `color` null and the `display_color` of the one it is under
 
 #### Scenario: An existing starting tree gets the palette
-- **GIVEN** a database at version 13 whose user has the 24 starting categories, untouched, without colour
+- **GIVEN** a database at version 13 whose user has the 24 starting categories of before, untouched, without colour
 - **WHEN** the backend migrates it and the user lists the categories
-- **THEN** each root has its palette colour and each subcategory `color` null and the `display_color` of its root, the same colours as a user just created
+- **THEN** each root has its palette colour and each subcategory `color` null and the `display_color` of its root
 
 #### Scenario: A starting root renamed, moved or coloured by the user is left as it is
 - **GIVEN** a database at version 13 where the user renamed « Actu tech » to « actu tech » and « Plantes » to « Plantes vertes », moved « Cuisine » under « Maison & quotidien », coloured « Infra & DevOps » `#AA0000` and its subcategory « Modèles » of « IA » `#123456`
@@ -605,3 +607,214 @@ No operation of the API can write a loop of categories; one written in the datab
 - **GIVEN** the same two categories
 - **WHEN** the user edits one of them with the parent null
 - **THEN** the answer is `200`, it is a root, and the other is under it
+
+### Requirement: A category has an icon of its own or the nearest one above
+Every answer that holds a category SHALL give its `icon`, a key of the closed list of the contract or null, and its `display_icon`: its own icon, else that of the nearest category above it that has one, else `folder`. Creating and editing SHALL accept a key of the list; null, or no icon at a creation, takes the icon of those above again. Any other value MUST answer `400 about:blank` and write nothing. Choosing an icon MUST NOT accept a proposal, and a category the AI proposes SHALL be created without an icon of its own (RG-72, RG-90, RG-130).
+
+#### Scenario: An icon is chosen
+- **WHEN** the user edits « Cuisine » with the icon `carrot`
+- **THEN** the answer is `200` with `icon` and `display_icon` `carrot`, and its name, colour and description unchanged
+
+#### Scenario: A category is created with an icon
+- **WHEN** the user creates « Photo » with the icon `camera`, then « Argentique » under it without an icon
+- **THEN** the answers are `201`, the first with `icon` and `display_icon` `camera`, the second with `icon` null and `display_icon` `camera`
+
+#### Scenario: The list gives the icon of the nearest category above that has one
+- **GIVEN** a root with the icon `book`, a category without icon under it, one with the icon `film` under that one, and one without icon under the third
+- **WHEN** the user lists the categories
+- **THEN** their `display_icon` are, from the root down, `book`, `book`, `film` and `film`, and their `icon` `book`, null, `film` and null
+
+#### Scenario: A category without any icon shows the folder
+- **GIVEN** a root without icon and its subcategory without icon
+- **WHEN** the user lists the categories
+- **THEN** both have `icon` null and `display_icon` `folder`
+
+#### Scenario: A null icon inherits again
+- **GIVEN** a root with the icon `book` and its subcategory with the icon `film`
+- **WHEN** the user edits the subcategory with the icon null
+- **THEN** it is answered with `icon` null and `display_icon` `book`
+
+#### Scenario: The folder can be chosen against the icon above
+- **GIVEN** a root with the icon `book` and its subcategory without icon
+- **WHEN** the user edits the subcategory with the icon `folder`
+- **THEN** it is answered with `icon` and `display_icon` `folder`
+
+#### Scenario: An icon outside the list is refused
+- **WHEN** the user edits « Cuisine » with the icons `fork.knife`, `Carrot`, an empty text and a number, then creates a category with the icon `fork.knife`
+- **THEN** each answer is `400 about:blank`, the icon of « Cuisine » is unchanged and no category is created
+
+#### Scenario: Sending the current icon writes nothing
+- **GIVEN** « Cuisine » with the icon `carrot`
+- **WHEN** the user edits it with the icon `carrot`
+- **THEN** the answer is `200` with `updated_at` unchanged, and it writes nothing
+
+#### Scenario: Choosing an icon does not accept a proposal
+- **GIVEN** a proposed root « Photo »
+- **WHEN** the user edits it with the icon `camera`
+- **THEN** it has the icon and is still `proposed`
+
+#### Scenario: A proposed category takes the icon above it
+- **GIVEN** « Infra & DevOps » with the icon `server`, and a valid response proposing « Kubernetes » under it, applied
+- **WHEN** the user lists the categories and reads the review
+- **THEN** both answer « Kubernetes » with `icon` null and `display_icon` `server`
+
+#### Scenario: A merge keeps the icon of the target
+- **GIVEN** « Photo » with the icon `camera`, holding « Argentique » without icon, and « Cuisine » with the icon `cutlery`
+- **WHEN** the user merges « Photo » into « Cuisine »
+- **THEN** « Cuisine » has the icon `cutlery`, and « Argentique » is under it with `icon` null and `display_icon` `cutlery`
+
+#### Scenario: A deleted or merged category keeps no icon
+- **GIVEN** a category with an icon deleted by hand, and another one merged
+- **WHEN** their rows are read in the database
+- **THEN** neither has an icon
+
+#### Scenario: Another user's icons are never answered nor inherited
+- **GIVEN** another user's root with the icon `book`
+- **WHEN** the user edits it with the icon `film`, then lists their own categories
+- **THEN** the first answer is `404` and the root still has `book`, and no category of the list has the `display_icon` of the other user's root
+
+### Requirement: The starting categories carry their icon
+Each category of the starting tree of `metier.md` §6 SHALL carry the icon of that table, a key of the contract's list. A database migrated from version 15 SHALL give its icon to each live, active category of each user that was seeded with the starting tree and still bears exactly its starting name, « Actu tech » the icon `newspaper`, at whatever place the user moved it. A category the user or the AI created, even under a starting name, one renamed (case included), deleted or merged MUST get none; and the migration MUST NOT change any member of a category but its icon, its `updated_at` and its modification sequence: no name, parent, colour, description nor status. It runs once: an icon the user changes or clears afterwards MUST NOT be given back (RG-56, RG-90, RG-130, ADR-0032).
+
+#### Scenario: A new user's starting categories carry their icon
+- **GIVEN** a user just created
+- **WHEN** the user lists the categories
+- **THEN** each of the 25 has `icon` and `display_icon` the icon of the table of `metier.md` §6, each one in the contract's list
+
+#### Scenario: An existing starting tree gets its icons
+- **GIVEN** a database at version 15 whose user has the 24 starting categories of before, untouched
+- **WHEN** the backend migrates it and the user lists the categories
+- **THEN** each of the 24 has the icon a new user's category of the same name has, « Actu tech » `newspaper`, and the same name, parent, colour and description as before
+
+#### Scenario: A starting category keeps its icon where the user moved it
+- **GIVEN** a database at version 15 where the user created a root « Tech », moved « Dev », « IA », « Infra & DevOps » and « Actu tech » under it, and « Cloud » to the root
+- **WHEN** the backend migrates it and the user lists the categories
+- **THEN** the five moved categories have their icon and the parent the user chose, and « Tech » has `icon` null and `display_icon` `folder`
+
+#### Scenario: A category created, renamed or proposed gets no icon of its own
+- **GIVEN** a database at version 15 where the user renamed « Plantes » to « plantes » and created « Cloud » under « Dev » and « Desserts » under « Cuisine », and the AI proposed a root « Photo »
+- **WHEN** the backend migrates it and the user lists the categories
+- **THEN** the four have `icon` null, « plantes » and « Photo » with the `display_icon` `folder`, the new « Cloud » `code` and « Desserts » `cutlery`, while the starting « Cloud » has the icon `cloud`
+
+#### Scenario: A deleted or merged starting category gets no icon
+- **GIVEN** a database at version 15 where « Jeux vidéo » was merged into « IA » and « Lille » deleted by hand
+- **WHEN** the backend migrates it
+- **THEN** neither tombstone has an icon, and neither is listed
+
+#### Scenario: Every user's starting categories get their icon
+- **GIVEN** a database at version 15 with two users, the second with its starting « Cuisine » and a root « Dev » created on the date of the first user's seeding
+- **WHEN** the backend migrates it and each user lists the categories
+- **THEN** the second user's « Cuisine » has `cutlery` and its « Dev » `icon` null, and each list holds only its user's categories
+
+#### Scenario: The icons are given once
+- **GIVEN** a database migrated from version 15, where the user then edits « Cuisine » with the icon null and « Plantes » with `tree`
+- **WHEN** the backend starts again and the user lists the categories
+- **THEN** « Cuisine » has `icon` null and `display_icon` `folder`, and « Plantes » `tree`
+
+### Requirement: A category has a position among its siblings
+Every answer that holds a category SHALL give its `position` among its siblings, the roots or the categories directly under one same category: a number from 1, or null when it has none. The order of the siblings is: those with a position first, by position, then the others by name; the server gives the positions, the client sorts. A category created, proposed by the AI, moved under another parent by an edit or given another parent by a merge MUST have none, and no sibling is written for it; an edit that keeps the parent, and a merge for its target and for a category others are reunited with, MUST keep it. A database migrated from version 16 SHALL give a null position to every category, writing no row (RG-72, RG-74, RG-90, RG-132, ADR-0032).
+
+#### Scenario: A category that arrives has no position
+- **GIVEN** « Ménage » and « Bricolage » arranged in that order under « Maison & quotidien », and « Plantes », arranged among the roots
+- **WHEN** the user creates « Jardin » under « Maison & quotidien », then moves « Plantes » under it
+- **THEN** both are answered with `position` null, « Ménage » and « Bricolage » keep 1 and 2, and their `updated_at` is unchanged
+
+#### Scenario: An edit that keeps the parent keeps the position
+- **GIVEN** « Cuisine » at the position 2 among the roots
+- **WHEN** the user renames it, then edits it with the parent null, which it has
+- **THEN** both answers have `position` 2
+
+#### Scenario: A merge keeps the positions of the target only
+- **GIVEN** « Photo » holding « Outils », « Argentique » and « Retouche », arranged in that order, and « Dev » at the position 1 holding « Rust » and « Outils », arranged in that order
+- **WHEN** the user merges « Photo » into « Dev »
+- **THEN** « Dev » has the position 1, « Rust » 1, its « Outils » 2, and « Argentique » and « Retouche », now under it, none
+
+#### Scenario: A deleted category leaves the others as they are
+- **GIVEN** three roots arranged, the second one empty
+- **WHEN** the user deletes the second
+- **THEN** the others keep the positions 1 and 3, and their `updated_at` is unchanged
+
+#### Scenario: An existing database gives no position
+- **GIVEN** a database at version 16 with two users, their categories and a sync token of each
+- **WHEN** the backend migrates it
+- **THEN** every category of each user is listed with `position` null and is otherwise as before, the modification sequence is unchanged, and a sync with each token answers no row
+
+### Requirement: An arrangement moves and orders categories in one write
+`PATCH /api/categories` SHALL apply together `moves`, each giving a category its new parent or none, and `orders`, each listing siblings in their order, then answer `204`. Moves are applied first; a move to the current parent changes nothing. Under the parent of an order, the listed categories that are there SHALL take the positions 1, 2, 3 and so on, and every other sibling lose its own; a listed category that is elsewhere MUST stay there unchanged. What is below a moved category follows it. Items, names, colours, icons and statuses MUST NOT change; only a category whose parent, position or displayed colour or icon changes is written, once (RG-51, RG-59, RG-72, RG-130, RG-132).
+
+#### Scenario: Siblings take the order given
+- **GIVEN** the starting roots, never arranged
+- **WHEN** the user orders the roots « Cuisine », « Tech », « Plantes », « Maison & quotidien », « Voyages & sorties », « Jeux vidéo »
+- **THEN** the answer is `204`, they have the positions 1 to 6 in that order, and no other category has a position
+
+#### Scenario: A category is moved between two others
+- **GIVEN** the starting tree, where « Dev », « IA », « Infra & DevOps » and « Actus » are under « Tech », and an item in the root « Plantes »
+- **WHEN** the user moves « Plantes » under « Tech » and orders « Dev », « Plantes », « IA », « Infra & DevOps » and « Actus » there, in one arrangement
+- **THEN** « Plantes » is under « Tech » at the position 2, with its item, whose `updated_at` is unchanged
+
+#### Scenario: A category moved without an order has no position
+- **GIVEN** « Plantes » at the position 3 among the roots, and the categories under « Tech » never arranged
+- **WHEN** the user moves « Plantes » under « Tech », without an order
+- **THEN** it is there with `position` null, and no other category is written
+
+#### Scenario: Names swapped between two parents are accepted
+- **GIVEN** « Outils » under « Dev » and « outils » under « Maison & quotidien »
+- **WHEN** the user moves each under the parent of the other, in one arrangement
+- **THEN** the answer is `204`, each is under its new parent with its own name and items, and a restart of the service changes nothing
+
+#### Scenario: A category and its parent swap their places
+- **GIVEN** « Tech » holding « Dev », which holds « Java & Spring »
+- **WHEN** the user moves « Dev » to the root and « Tech » under « Dev », in one arrangement
+- **THEN** the answer is `204`, « Dev » is a root holding « Java & Spring » and « Tech »
+
+#### Scenario: A category the arrangement does not know comes last and stays where it is
+- **GIVEN** the categories under « Tech » listed by the user, then a proposal « Kubernetes » filed there
+- **WHEN** the user orders the ones listed
+- **THEN** « Kubernetes » is still under « Tech », with `position` null
+
+#### Scenario: A sibling moved elsewhere meanwhile stays there
+- **GIVEN** « Cloud » listed under « Infra & DevOps », then moved to the root
+- **WHEN** the user orders the categories of « Infra & DevOps » as listed
+- **THEN** the answer is `204`, « Cloud » is still a root with `position` null, and the others are in the order given
+
+#### Scenario: The last arrangement wins
+- **GIVEN** the roots arranged, « Plantes » at the position 1
+- **WHEN** the user orders the other roots without « Plantes »
+- **THEN** they have the positions from 1, and « Plantes » none
+
+#### Scenario: An arrangement does not accept a proposal
+- **GIVEN** a proposed « Kubernetes » under « Infra & DevOps »
+- **WHEN** the user moves it to the root and orders the roots with it
+- **THEN** it has its parent null, its position, its reason, and is still `proposed`
+
+#### Scenario: An arrangement sent again writes nothing
+- **GIVEN** an arrangement with a move and two orders, applied
+- **WHEN** the user sends it again
+- **THEN** the answer is `204`, and no category has a new `updated_at`
+
+### Requirement: An arrangement is refused as a whole
+An arrangement SHALL be checked on the tree it would give, and write nothing when refused, in this order: `400 about:blank` outside the contract; `400 unknown-category` for a category or a parent that is unknown, deleted, merged or another user's; `400 category-loop` when a moved category would be below itself; `409 name-taken` when a moved category joins a sibling of the same normalised name. A write that fails MUST leave every category as it was (RG-51, RG-54, RG-74, RG-90, RG-132, ADR-0017).
+
+#### Scenario: An arrangement outside the contract is refused
+- **WHEN** the user sends `{}`, an undeclared member, a move without `parent_id`, a null `category_id`, an id of 0, an order without any category, the same category moved twice, the same siblings ordered twice, and the same category twice in an order
+- **THEN** each answer is `400 about:blank` and the list is unchanged
+
+#### Scenario: A category gone meanwhile refuses the arrangement
+- **GIVEN** a category deleted by hand and a merged one
+- **WHEN** the user moves another category and names each of them in turn as the category to move, as the parent of a move or of an order, and as a sibling
+- **THEN** each answer is `400 unknown-category` and nothing moved
+
+#### Scenario: A loop made of several moves is refused
+- **GIVEN** the roots « Cuisine » and « Plantes »
+- **WHEN** the user moves each under the other, in one arrangement
+- **THEN** the answer is `400 category-loop` and both are still roots
+
+#### Scenario: A name taken at the end is refused
+- **GIVEN** « Outils » under « Dev » and « outils » under « Maison & quotidien »
+- **WHEN** the user moves the first under « Maison & quotidien » and orders the roots, in one arrangement
+- **THEN** the answer is `409 name-taken`, and neither the move nor the order is applied
+
+#### Scenario: An arrangement that fails writes nothing
+- **GIVEN** a database that refuses the write of the second category of an arrangement
+- **WHEN** the user sends the arrangement
+- **THEN** the answer is `500` and the list is unchanged

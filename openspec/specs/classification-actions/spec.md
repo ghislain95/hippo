@@ -1,22 +1,22 @@
 # classification-actions Specification
 
 ## Purpose
-The app-side management gestures on categories, content types and tags: which gestures a row offers, the creation and edition sheets, confirmations, online-only writes to the server followed by a sync, a lost answer sent again, and the refusals told to the user. Reached from Explorer, and reused by the review (E5-06).
+The app-side management gestures on categories, content types and tags: which gestures a row offers, the creation and edition sheets, confirmations, online-only writes to the server followed by a sync, a lost answer sent again, and the refusals told to the user. Reached from the shelves of the library (`library-shelves`), and reused by the review (E5-06).
 
 ## Requirements
 
 ### Requirement: A row offers the gestures its state allows
-A long press on a row SHALL open the native context menu of its gestures, and VoiceOver SHALL offer the same gestures as actions of the row: a proposal offers « Accepter »; a category, at any level, « Modifier… » and « Nouvelle sous-catégorie », « Supprimer » only when the copy sees it without item nor subcategory; a type « Renommer… », a proposed one « Fusionner dans… »; a tag « Renommer… » and « Fusionner dans… », the latter only when a valid target exists (RG-56, RG-72, RG-74).
+A long press on a row SHALL open the native context menu of its gestures, and VoiceOver SHALL offer the same gestures as actions of the row: a proposal offers « Accepter »; a category, at any level, « Modifier… » and « Nouvelle sous-catégorie », « Déplacer vers… » only when another place than its own exists, « Supprimer » only when the copy sees it without item nor subcategory; a type « Renommer… », a proposed one « Fusionner dans… »; a tag « Renommer… » and « Fusionner dans… », the latter only when a valid target exists (RG-56, RG-72, RG-74, RG-132).
 
 #### Scenario: A proposed subcategory with items offers accept, edit and merge
 - **GIVEN** a copy holding the root Infra & DevOps and its proposed subcategory Kubernetes with 3 items
 - **WHEN** the actions of Kubernetes are read
-- **THEN** they are « Accepter », « Modifier… », « Nouvelle sous-catégorie », « Fusionner dans… », in that order
+- **THEN** they are « Accepter », « Modifier… », « Déplacer vers… », « Nouvelle sous-catégorie », « Fusionner dans… », in that order
 
 #### Scenario: An empty active root offers every category gesture
 - **GIVEN** a copy holding the active roots Ménage, without item nor subcategory, and Cuisine
 - **WHEN** the actions of Ménage are read
-- **THEN** they are « Modifier… », « Nouvelle sous-catégorie », « Fusionner dans… », « Supprimer », in that order
+- **THEN** they are « Modifier… », « Déplacer vers… », « Nouvelle sous-catégorie », « Fusionner dans… », « Supprimer », in that order
 
 #### Scenario: A root with an empty subcategory offers no deletion
 - **GIVEN** a copy holding the root Dev without item, and its subcategory Java & Spring without item
@@ -48,6 +48,11 @@ A long press on a row SHALL open the native context menu of its gestures, and Vo
 - **WHEN** the actions of Dev are read
 - **THEN** « Supprimer » is not among them, while it is among those of Java & Spring
 
+#### Scenario: A lone root offers no move
+- **GIVEN** a copy holding the root Cuisine only, then Cuisine and Desserts under it
+- **WHEN** the actions of Cuisine, then those of Desserts are read
+- **THEN** « Déplacer vers… » is not among those of Cuisine either time, and is among those of Desserts
+
 ### Requirement: A gesture writes to the server, then asks for a sync
 A gesture SHALL write to the server through the management routes, online only, and once the server answered, or failed to, the app SHALL request one sync; the app MUST NOT change its local copy itself, which shows the change once the sync has applied it (RG-56, RG-97, ADR-0018, ADR-0035).
 
@@ -72,7 +77,7 @@ A gesture SHALL write to the server through the management routes, online only, 
 - **THEN** one sync was requested after the answer
 
 ### Requirement: A category is created in a sheet that tells the AI reads it
-« Nouvelle catégorie » and « Nouvelle sous-catégorie » SHALL open a sheet with Nom, Description (facultative), Emplacement and Couleur, saying « Le nom et la description sont lus par l'IA pour ranger tes éléments. »; « Créer » SHALL stay disabled while the name is blank, and SHALL send only the members filled in (RG-51, RG-52, RG-59, RG-74).
+« Nouvelle catégorie » and « Nouvelle sous-catégorie » SHALL open a sheet with Nom, Description (facultative), Emplacement, Couleur and Icône, saying « Le nom et la description sont lus par l'IA pour ranger tes éléments. »; « Créer » SHALL stay disabled while the name is blank, and SHALL send only the members filled in (RG-51, RG-52, RG-59, RG-74, RG-130).
 
 #### Scenario: Créer is disabled while the name is blank
 - **WHEN** « Nouvelle catégorie » is opened and the name is left blank, then holds spaces only
@@ -101,7 +106,7 @@ A gesture SHALL write to the server through the management routes, online only, 
 - **THEN** the emplacement read « Sous Tech › Dev », and the server received `POST /api/categories` with the body `{"name":"Rust","parent_id":1}`
 
 ### Requirement: A category is edited in one sheet that sends only what changed
-« Modifier… » SHALL open one sheet to rename, describe, move and recolour a category, starting from the copy; « Enregistrer » SHALL stay disabled while nothing changed, and SHALL send only the members changed, so that a name or description the AI wrote and the user did not touch is never sent back (RG-52, RG-72, RG-74).
+« Modifier… » SHALL open one sheet to rename, describe, move and recolour a category and to change its icon, starting from the copy; « Enregistrer » SHALL stay disabled while nothing changed, and SHALL send only the members changed, so that a name or description the AI wrote and the user did not touch is never sent back (RG-52, RG-72, RG-74, RG-130).
 
 #### Scenario: Only the changed member is sent
 - **GIVEN** a copy holding the category Cuisine, id 2, described « Recettes »
@@ -126,7 +131,7 @@ A gesture SHALL write to the server through the management routes, online only, 
 #### Scenario: The sheet of a proposal says what accepts it
 - **GIVEN** a copy holding the proposed category Kubernetes
 - **WHEN** « Modifier… » is chosen on it
-- **THEN** « Proposée par l'IA. Renommer l'accepte ; changer la description, l'emplacement ou la couleur, non. » is visible
+- **THEN** « Proposée par l'IA. Renommer l'accepte ; changer la description, l'emplacement, la couleur ou l'icône, non. » is visible
 
 #### Scenario: A taken name under the parent is said under the field
 - **GIVEN** a copy holding the root Infra & DevOps and its subcategory Kubernetes
@@ -144,7 +149,7 @@ A gesture SHALL write to the server through the management routes, online only, 
 - **THEN** « 200 caractères au plus. » is shown under it, « Enregistrer » is disabled, and nothing was sent
 
 ### Requirement: A merge chooses a valid target, then asks for confirmation
-« Fusionner dans… » SHALL list the possible targets only: for a category, every category of the copy, at any level, but itself and those below it; for a type, every other type; for a tag, every other tag, by name, with a search. VoiceOver SHALL read where a subcategory is after its name, as Explorer does. Choosing a target SHALL ask for a confirmation that names a target category by its whole path and says the merge cannot be undone; cancelling sends nothing (RG-51, RG-72, RG-74, RG-98).
+« Fusionner dans… » SHALL list the possible targets only: for a category, every category of the copy, at any level, but itself and those below it; for a type, every other type; for a tag, every other tag, by name, with a search. VoiceOver SHALL read where a subcategory is after its name, as the shelves of the library do. Choosing a target SHALL ask for a confirmation that names a target category by its whole path and says the merge cannot be undone; cancelling sends nothing (RG-51, RG-72, RG-74, RG-98).
 
 #### Scenario: The category targets leave out what is impossible
 - **GIVEN** a copy holding the roots Dev, with its subcategory Java & Spring, and Infra & DevOps, with its subcategory Kubernetes
@@ -303,7 +308,7 @@ No log line SHALL hold a category, type or tag name or description, a request bo
 - **THEN** no console output holds « Tarte », « Pâtisserie », `vinaigre` nor the token
 
 ### Requirement: Colours are chosen among the swatches of the category palette
-The colour SHALL be chosen among the nine swatches of the category palette, one per starting root, each with a French name read by VoiceOver, drawn in the shade of the theme and always sent as its light colour; a subcategory SHALL also offer « Couleur de la catégorie parente », which sends no colour of its own; a root created without a swatch takes the server's default colour (RG-59).
+The colour SHALL be chosen among the nine swatches of the category palette, each with a French name read by VoiceOver, drawn in the shade of the theme and always sent as its light colour; a subcategory SHALL also offer « Couleur de la catégorie parente », which sends no colour of its own; a root created without a swatch takes the server's default colour (RG-59).
 
 #### Scenario: Nine swatches, and the root's colour for a subcategory
 - **GIVEN** a copy holding the root Voyages
@@ -321,7 +326,7 @@ The colour SHALL be chosen among the nine swatches of the category palette, one 
 - **THEN** the swatch « Orange » is selected
 
 ### Requirement: A category can be placed under any category that is not below it
-The emplacement SHALL offer « Catégorie racine » and every category of the copy at any level, proposals included, in the order and with the setting in of Explorer, the category itself and those below it excluded, VoiceOver reading where a subcategory is after its name, as Explorer does; a category that has subcategories in the copy SHALL say « Ses sous-catégories la suivent. » (RG-51).
+The emplacement SHALL offer « Catégorie racine » and every category of the copy at any level, proposals included, in the order and with the setting in of the unfolded shelves of the library, the category itself and those below it excluded, VoiceOver reading where a subcategory is after its name, as the shelves do; a category that has subcategories in the copy SHALL say « Ses sous-catégories la suivent. » (RG-51).
 
 #### Scenario: A move sends the new parent
 - **GIVEN** a copy holding the roots Kubernetes, id 7, and Infra & DevOps, id 3
@@ -347,3 +352,62 @@ The emplacement SHALL offer « Catégorie racine » and every category of the co
 - **GIVEN** a copy holding Tech, Dev under it and Outils under Dev, and Maison, with its own subcategory Outils, and the root Bricolage
 - **WHEN** « Modifier… » is chosen on Bricolage and its emplacement opened
 - **THEN** one is read « Outils, dans Tech › Dev » and the other « Outils, dans Maison », both show « Outils » only, and Maison is read without a place
+
+### Requirement: An icon is chosen in a grid
+The sheet SHALL offer, under « Icône », every icon of the app's list in one grid, in a fixed order, each a target of 44 points at least with a French name read by VoiceOver, the one chosen marked by a frame and read as selected; a subcategory SHALL also offer « Icône de la catégorie parente », which sends no icon of its own. A root created without a choice sends none (RG-130).
+
+#### Scenario: The grid offers every icon, and the parent's for a subcategory
+- **GIVEN** a copy holding the root Voyages
+- **WHEN** « Nouvelle catégorie » is opened, then « Nouvelle sous-catégorie » on Voyages
+- **THEN** the first offers every icon of the contract's list once, each with a different French name, none selected, and no « Icône de la catégorie parente »; the second the same icons and « Icône de la catégorie parente », selected
+
+#### Scenario: A category is created with its icon
+- **WHEN** « Nouvelle catégorie » is opened, « Jardin » typed, the icon « Arbre » chosen and « Créer » pressed, and the server answers `201`
+- **THEN** the server received `POST /api/categories` with the body `{"name":"Jardin","icon":"tree"}`
+
+#### Scenario: Only the icon is sent when it alone changes
+- **GIVEN** a copy holding the category Cuisine, id 2, with the icon `cutlery`
+- **WHEN** « Modifier… » is chosen, « Couverts » is selected, « Carotte » is chosen and « Enregistrer » pressed
+- **THEN** « Carotte » alone was selected, and the server received `PATCH /api/categories/2` with the body `{"icon":"carrot"}`
+
+#### Scenario: A subcategory takes the icon above it again
+- **GIVEN** a copy holding the subcategory Lille, id 5, with the icon `map_pin`
+- **WHEN** « Icône de la catégorie parente » is chosen and « Enregistrer » pressed
+- **THEN** the server received `PATCH /api/categories/5` with the body `{"icon":null}`
+
+#### Scenario: An icon the app does not know is kept
+- **GIVEN** a copy holding the category Cuisine, id 2, with an icon key the app does not know
+- **WHEN** « Modifier… » is chosen, the description changed and « Enregistrer » pressed
+- **THEN** no icon was selected, and the server received a body with `description` only
+
+#### Scenario: Every icon of the grid can be touched
+- **WHEN** « Nouvelle catégorie » is opened at a standard text size, then at the largest accessibility size
+- **THEN** each icon is a target of 44 by 44 points at least, and the symbol in it has the same size each time
+
+### Requirement: A category is moved from a sheet of every place
+« Déplacer vers… » SHALL open a sheet titled with the category, offering « Tout en haut, sans parent », then every category but itself and those below it, in the order and with the setting in of the unfolded shelves, the current place checked, VoiceOver reading where a subcategory is after its name. Touching another place SHALL send the new parent at once, without confirmation; touching the current one closes the sheet and sends nothing. Once accepted, the sheet closes, VoiceOver says where the category is, and the category it went into is unfolded on the shelves with those above it. A refusal is said and leaves the sheet open, unless the category is gone (RG-51, RG-74, RG-102, RG-132).
+
+#### Scenario: A category is moved by one touch
+- **GIVEN** a copy holding the root Cuisine, id 2, with Desserts under it, and Maison, id 4, folded, with Ménage under it
+- **WHEN** « Déplacer vers… » is chosen on Cuisine, Maison touched, the server answers `200` and the next sync gives Cuisine under Maison
+- **THEN** « Tout en haut, sans parent », checked, Maison and Ménage were offered, and neither Cuisine nor Desserts; the server received `PATCH /api/categories/2` with the body `{"parent_id":4}`; « Cuisine est dans Maison » was announced; and on the shelves Maison is unfolded, with Cuisine then Ménage under it
+
+#### Scenario: A category is moved to the root
+- **GIVEN** a copy holding Maison and its subcategory Cuisine, id 2
+- **WHEN** « Déplacer vers… » is chosen on Cuisine, « Tout en haut, sans parent » touched, and the server answers `200`
+- **THEN** the server received the body `{"parent_id":null}`, and « Cuisine est tout en haut » was announced
+
+#### Scenario: The current place sends nothing
+- **GIVEN** a copy holding Maison and its subcategory Cuisine
+- **WHEN** « Déplacer vers… » is chosen on Cuisine and Maison, checked, is touched
+- **THEN** the sheet is closed and nothing was sent
+
+#### Scenario: A name taken at the new place is said
+- **GIVEN** a copy holding Dev with its subcategory Outils, and Maison
+- **WHEN** Outils is moved to Maison and the server answers `409` `urn:hippo:problem:name-taken`
+- **THEN** « « Outils » existe déjà sous Maison. Pour réunir les deux, fusionne-les. » is shown, and the sheet is still open
+
+#### Scenario: A category gone meanwhile closes the sheet
+- **GIVEN** a copy holding Cuisine, removed on the server meanwhile, and Maison
+- **WHEN** Cuisine is moved to Maison and the server answers `404`
+- **THEN** « Cette catégorie n'existe plus. » is shown and the sheet is closed

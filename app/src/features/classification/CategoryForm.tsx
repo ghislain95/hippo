@@ -1,5 +1,5 @@
 import { Stack, useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
 import type { components } from '@/api/schema.gen';
@@ -27,6 +27,7 @@ import {
   type CategoryFields,
 } from './categoryChanges';
 import { ColourSwatches } from './ColourSwatches';
+import { IconPicker } from './IconPicker';
 import { hasSubcategories } from './mergeTargets';
 import { oneLine } from './names';
 import { OptionRow } from './OptionRow';
@@ -48,7 +49,7 @@ type Props = {
 
 const AI_READS = "Le nom et la description sont lus par l'IA pour ranger tes éléments.";
 const PROPOSAL =
-  "Proposée par l'IA. Renommer l'accepte ; changer la description, l'emplacement ou la couleur, non.";
+  "Proposée par l'IA. Renommer l'accepte ; changer la description, l'emplacement, la couleur ou l'icône, non.";
 
 /**
  * The sheet that creates or edits a category (explore design D10). Edition starts from the copy as
@@ -135,6 +136,11 @@ function CategoryFormBody({ category, initial, tree }: BodyProps) {
   const parent = fields.parentId === null ? null : findInTree(tree, fields.parentId);
   const title = creating ? 'Nouvelle catégorie' : 'Modifier';
   const change = (next: Partial<CategoryFields>) => setFields((now) => ({ ...now, ...next }));
+  // The same function at each drawing: the picker is memoised.
+  const chooseIcon = useCallback(
+    (icon: CategoryFields['icon']) => setFields((now) => ({ ...now, icon })),
+    [],
+  );
 
   const submit = async () => {
     if (!canSend) {
@@ -294,6 +300,13 @@ function CategoryFormBody({ category, initial, tree }: BodyProps) {
             value={fields.color}
             withParentColour={fields.parentId !== null}
             onChange={(color) => change({ color })}
+          />
+        </FormSection>
+        <FormSection title="Icône">
+          <IconPicker
+            value={fields.icon}
+            withParentIcon={fields.parentId !== null}
+            onChange={chooseIcon}
           />
         </FormSection>
       </ScrollView>

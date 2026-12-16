@@ -34,17 +34,23 @@ export type ItemFilters = {
   unsorted?: boolean;
   /** The items that have a fiche, kept while a new analysis is queued. */
   hasFiche?: boolean;
+  /**
+   * The pinned items first, then the others, as the library lists them (RG-77, RG-131). Without
+   * effect on a search, which keeps its relevance, nor on À trier (`putsPinnedFirst`).
+   */
+  pinnedFirst?: boolean;
   limit?: number;
   offset?: number;
 };
 
 /** The names the copy holds for an item. */
 type Names = {
-  /** Its category with the colour to show, null when the copy holds none. */
+  /** Its category with the colour and icon to show, null when the copy holds none. */
   category: {
     id: number;
     name: string;
     color: string;
+    icon: CategoryNode['display_icon'];
     /** The categories above it in the copy, its root first. */
     parents: { id: number; name: string }[];
   } | null;
@@ -76,7 +82,7 @@ export const DEFAULT_LIST_LIMIT = 50;
 /** The rows a list holds; null when its filters and search can match none. */
 type Selection = { from: string; where: string; params: SqlValue[]; searching: boolean };
 
-/** Shared by the list and its count, so that they can never disagree (library design D3). */
+/** Shared by the list, its count and its dates, so that they can never disagree (library design D3). */
 function selectionOf(filters: ItemFilters): Selection | null {
   const where: string[] = [];
   const params: SqlValue[] = [];
@@ -134,10 +140,17 @@ function selectionOf(filters: ItemFilters): Selection | null {
   };
 }
 
+/** Whether a list has its pinned items first: asked for, in neither a search nor À trier (RG-77). */
+export function putsPinnedFirst(filters: ItemFilters): boolean {
+  const searching = filters.q !== undefined && !isBlank(filters.q);
+  return filters.pinnedFirst === true && !searching && filters.unsorted !== true;
+}
+
 /**
- * The library list from the copy alone (offline-cache design D13): newest capture first; pinned
- * first within a category; by relevance with a search, the title weighing 10. A filter on a type,
- * category or tag absent from the copy answers an empty list, as the server does.
+ * The library list from the copy alone (offline-cache design D13): newest capture first; the pinned
+ * items first when the list asks for them (`putsPinnedFirst`); by relevance with a search, the title
+ * weighing 10. A filter on a type, category or tag absent from the copy answers an empty list, as
+ * the server does.
  */
 export async function listItems(
   db: CacheExecutor,
@@ -149,7 +162,7 @@ export async function listItems(
   }
   const order = selection.searching
     ? 'bm25(items_fts, 10.0, 1.0, 1.0, 1.0, 1.0), items.created_ms DESC, items.id DESC'
-    : filters.categoryId !== undefined
+    : putsPinnedFirst(filters)
       ? 'items.is_pinned DESC, items.created_ms DESC, items.id DESC'
       : 'items.created_ms DESC, items.id DESC';
 
@@ -173,6 +186,26 @@ export async function countItems(db: CacheExecutor, filters: ItemFilters = {}): 
     selection.params,
   );
   return row?.n ?? 0;
+}
+
+/** When an item was captured, and whether it is pinned: what its band is made of (RG-131). */
+export type ListDate = { pinned: boolean; createdMs: number };
+
+/**
+ * The date and the pin of every item the list holds, read or not yet, in no order: the numbers of
+ * its bands are true from its first page (library-shelves design D6).
+ */
+export async function listDates(db: CacheExecutor, filters: ItemFilters = {}): Promise<ListDate[]> {
+  const selection = selectionOf(filters);
+  if (selection === null) {
+    return [];
+  }
+  const rows = await db.all<{ pinned: number; ms: number }>(
+    `SELECT items.is_pinned AS pinned, items.created_ms AS ms
+     FROM ${selection.from} ${selection.where}`,
+    selection.params,
+  );
+  return rows.map((row) => ({ pinned: row.pinned === 1, createdMs: row.ms }));
 }
 
 /**
@@ -268,15 +301,33 @@ export async function getItem(db: CacheExecutor, id: string): Promise<Item | nul
   return row === null ? null : (JSON.parse(row.item) as Item);
 }
 
-/** The categories of the copy as a tree; without `own`, its counts are all 0. */
-async function readTree(
-  db: CacheExecutor,
-  own?: ReadonlyMap<number, number>,
-): Promise<CategoryNode[]> {
-  const rows = await db.all<CategoryRow>(
+async function readCategoryRows(db: CacheExecutor): Promise<CategoryRow[]> {
+  return db.all<CategoryRow>(
     'SELECT id, parent_id, name, color, display_color, row FROM categories',
   );
-  return categoryTree(rows, own);
+}
+
+/** The categories of the copy as a tree; its counts are all 0. */
+async function readTree(db: CacheExecutor): Promise<CategoryNode[]> {
+  return categoryTree(await readCategoryRows(db));
+}
+
+/** What `categoryTree` builds the tree from. */
+export type CategoryRows = {
+  rows: CategoryRow[];
+  /** The number of the copy's items directly in each category that has some. */
+  own: ReadonlyMap<number, number>;
+};
+
+/** The categories as the copy stores them, for a screen that lays changes over them. */
+export async function listCategoryRows(db: CacheExecutor): Promise<CategoryRows> {
+  const counts = await db.all<{ id: number; n: number }>(
+    'SELECT category_id AS id, count(*) AS n FROM items WHERE category_id IS NOT NULL GROUP BY category_id',
+  );
+  return {
+    rows: await readCategoryRows(db),
+    own: new Map(counts.map((count) => [count.id, count.n])),
+  };
 }
 
 /**
@@ -284,10 +335,8 @@ async function readTree(
  * items in it and in every category below it (category-levels design D7).
  */
 export async function listCategories(db: CacheExecutor): Promise<CategoryNode[]> {
-  const counts = await db.all<{ id: number; n: number }>(
-    'SELECT category_id AS id, count(*) AS n FROM items WHERE category_id IS NOT NULL GROUP BY category_id',
-  );
-  return readTree(db, new Map(counts.map((count) => [count.id, count.n])));
+  const { rows, own } = await listCategoryRows(db);
+  return categoryTree(rows, own);
 }
 
 /** The content types by name, each with the number of the copy's items of that type. */
@@ -315,7 +364,7 @@ export type FailedEntry = {
   id: string;
   title: string;
   isPrivate: boolean;
-  /** Its category with the colour to show, null when the copy holds none (« À trier »). */
+  /** Its category with the colour and icon to show, null without one (« À trier »). */
   category: LibraryEntry['category'];
   /** The reason of its last error, as the server sent it; null without one. */
   lastError: string | null;
@@ -467,6 +516,7 @@ async function entriesOf(db: CacheExecutor, summaries: ItemSummary[]): Promise<L
               id: place.category.id,
               name: place.category.name,
               color: place.category.display_color,
+              icon: place.category.display_icon,
               parents: place.parents.map(({ id, name }) => ({ id, name })),
             },
       contentTypeName:

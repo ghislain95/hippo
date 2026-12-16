@@ -3,6 +3,8 @@
 ## Purpose
 Describes the content types, categories and tags an item is classified with: their starting set, who owns them, how they are listed for the AI in the référentiel, how the categories and types the AI proposes are created (parent corrected, normalised name matched) and how the tags it gives are normalised and reused, without the pipeline ever changing what exists. Managing the categories by hand is the category-management spec; managing the types and the tags by hand is the content-type-management and tag-management specs.
 
+Unless a scenario says « a user just created » or « a new user », its users have the former starting tree: the 24 categories of two levels `docs/metier.md` § 6 held before 16 December 2026, which the only user in production has.
+
 ## Requirements
 
 ### Requirement: The starting content types are shared by all users
@@ -18,41 +20,13 @@ The backend SHALL hold, for every user, the seven starting content types of `met
 - **WHEN** the pass sends their batches
 - **THEN** both référentiels have the same `<types>` block
 
-### Requirement: Every user starts with the categories of metier.md §6
-A new user SHALL be created with the starting tree of `metier.md` §6: nine active root categories with the description given to the AI, and their active sub-categories, without description. A user that existed before the categories SHALL get this tree once, at the next start-up; a user who later deletes every category SHALL NOT get it again (RG-50, RG-51, RG-90).
-
-#### Scenario: A new user gets the starting tree
-- **GIVEN** a user just created
-- **WHEN** the pass sends their batch
-- **THEN** the `<categories>` block lists 24 categories: the 9 roots of §6 with their descriptions and the 15 sub-categories, all `active`
-
-#### Scenario: A user created before the categories gets them once
-- **GIVEN** a database whose user was created before the categories existed
-- **WHEN** the backend starts twice
-- **THEN** the user has the 24 starting categories once, not twice
-
-#### Scenario: Deleting every category does not bring them back
-- **GIVEN** a user whose starting categories were all deleted
-- **WHEN** the backend starts again
-- **THEN** the user has no category, and the `<categories>` block of their next batch is empty
-
-#### Scenario: A user never sees another user's categories
-- **GIVEN** two users, the second of whom has an extra category « Jardin secret »
-- **WHEN** the pass sends both batches
-- **THEN** the first user's référentiel does not contain « Jardin secret », and every category id it lists belongs to the first user
-
-#### Scenario: The starting tree has two levels
-- **GIVEN** a user just created
-- **WHEN** their categories are listed
-- **THEN** every sub-category's parent is a root category
-
 ### Requirement: The référentiel lists types and categories in a stable order
-The référentiel SHALL be a `<referentiel>` block holding, in this order: a `<types>` block with one `key | name` line per non-deleted type by creation order, a proposed type ending with `| proposed`; a `<categories>` block with one `id | path | status | description` line per non-deleted category of the user, each category followed by all those below it, the categories of one parent by creation order, the path joining every name from the root down with ` › `, whatever the depth; and the `<tags>` block of the user's tags (RG-52).
+The référentiel SHALL be a `<referentiel>` block holding, in this order: a `<types>` block with one `key | name` line per non-deleted type by creation order, a proposed type ending with `| proposed`; a `<categories>` block with one `id | path | status | description` line per non-deleted category of the user, each category followed by all those below it, the categories of one parent by creation order, the path joining every name from the root down with ` › `, whatever the depth; and the `<tags>` block of the user's tags. It MUST NOT hold the icon nor the colour of a category (RG-52, RG-130).
 
 #### Scenario: A sub-category follows its root with its path
 - **GIVEN** a user just created
 - **WHEN** the pass sends their batch
-- **THEN** the line of « Java & Spring » reads `<id> | Dev › Java & Spring | active |` and comes after the line of « Dev » and before the next root
+- **THEN** the line of « Java & Spring » reads `<id> | Tech › Dev › Java & Spring | active |` and comes after the line of « Dev », itself after the line of « Tech », and before the line of « IA »
 
 #### Scenario: A root category carries its description
 - **GIVEN** a user just created
@@ -60,7 +34,7 @@ The référentiel SHALL be a `<referentiel>` block holding, in this order: a `<t
 - **THEN** the line of « Cuisine » reads `<id> | Cuisine | active | Recettes, techniques et astuces de cuisine.`
 
 #### Scenario: Proposed categories are listed with their status
-- **GIVEN** a user with a proposed category « Kubernetes » under « Infra & DevOps »
+- **GIVEN** a user with the former tree, where « Infra & DevOps » is a root, and a proposed category « Kubernetes » under it
 - **WHEN** the pass sends their batch
 - **THEN** its line reads `<id> | Infra & DevOps › Kubernetes | proposed | <its description>` and follows the starting sub-categories of « Infra & DevOps »
 
@@ -75,19 +49,24 @@ The référentiel SHALL be a `<referentiel>` block holding, in this order: a `<t
 - **THEN** the référentiel ends with an empty `<tags>` block followed by `</referentiel>`
 
 #### Scenario: A category of the fourth level is listed with its whole path
-- **GIVEN** « Spring Boot » created under « Java & Spring », and « Tests » under « Spring Boot »
+- **GIVEN** a user with the former tree, « Spring Boot » created under « Java & Spring », and « Tests » under « Spring Boot »
 - **WHEN** the pass sends the batch
 - **THEN** the line of « Java & Spring » is followed by `<id> | Dev › Java & Spring › Spring Boot | active |`, then `<id> | Dev › Java & Spring › Spring Boot › Tests | active |`, then the next sub-category of « Dev »
 
 #### Scenario: A moved category is listed at its new place
-- **GIVEN** a root « Tech » created by the user, and « Dev » moved under it
+- **GIVEN** a user with the former tree, a root « Tech » they created, and « Dev » moved under it
 - **WHEN** the pass sends the batch
 - **THEN** the line of « Tech » is followed by `<id> | Tech › Dev | active | <its description>`, then by the sub-categories of « Dev », « Java & Spring » as `<id> | Tech › Dev › Java & Spring | active |`
 
 #### Scenario: A tree of two levels gives the same block as before
-- **GIVEN** the starting tree and a proposed category under « Infra & DevOps »
+- **GIVEN** the former starting tree, of two levels, and a proposed category under « Infra & DevOps »
 - **WHEN** the pass sends the batch
 - **THEN** the `<categories>` block is, byte for byte, the one sent before the tree had more than two levels
+
+#### Scenario: An icon changes nothing the AI receives
+- **GIVEN** a user with one `extracted` public item, whose request was read
+- **WHEN** the user gives « Cuisine » the icon `carrot`, then the pass sends the batch
+- **THEN** the référentiel is, byte for byte, the one of before, and holds no key of an icon
 
 ### Requirement: The tags block lists the tags of the user's public items
 The `<tags>` block SHALL hold one line of the names of the user's non-deleted tags carried by at least one non-private, non-deleted item, separated by `, `, most carried first, then by name, 300 at most; nothing else (RG-12, RG-52, RG-90).
@@ -358,3 +337,54 @@ The next référentiel SHALL list a type under its current name and status, with
 - **GIVEN** public items carrying `golang`, renamed `go`, and `k8s`, merged into `kubernetes`
 - **WHEN** the pass sends the user's batch
 - **THEN** the `<tags>` block holds `go` and `kubernetes`, and neither `golang` nor `k8s`
+
+### Requirement: Every user starts with the tree of metier.md §6
+A new user SHALL be created with the starting tree of `metier.md` §6: six active root categories, « Tech » holding « Dev », « IA », « Infra & DevOps » and « Actus », and their active sub-categories on three levels at most, 25 categories in all, each with the description the table gives it for the AI, or none. A user that existed before the categories SHALL get this tree once, at the next start-up; a user who later deletes every category SHALL NOT get it again. The tree of a user who already has one MUST NOT change (RG-50, RG-51, RG-90).
+
+#### Scenario: A new user gets the starting tree
+- **GIVEN** a user just created
+- **WHEN** the pass sends their batch
+- **THEN** the `<categories>` block lists the 25 categories of §6, all `active`: the 6 roots, « Dev », « IA », « Infra & DevOps » and « Actus » with their descriptions, and the 15 others without
+
+#### Scenario: A user created before the categories gets them once
+- **GIVEN** a database whose user was created before the categories existed
+- **WHEN** the backend starts twice
+- **THEN** the user has the 25 starting categories once, not twice
+
+#### Scenario: Deleting every category does not bring them back
+- **GIVEN** a user whose starting categories were all deleted
+- **WHEN** the backend starts again
+- **THEN** the user has no category, and the `<categories>` block of their next batch is empty
+
+#### Scenario: A user never sees another user's categories
+- **GIVEN** two users, the second of whom has an extra category « Jardin secret »
+- **WHEN** the pass sends both batches
+- **THEN** the first user's référentiel does not contain « Jardin secret », and every category id it lists belongs to the first user
+
+#### Scenario: The starting tree has three levels
+- **GIVEN** a user just created
+- **WHEN** their categories are listed
+- **THEN** « Tech » is a root, « Dev », « IA », « Infra & DevOps » and « Actus » are directly under it, « Java & Spring » is under « Dev », and no category has more than two above it
+
+#### Scenario: A user who has the former tree keeps it
+- **GIVEN** a user seeded with the 24 starting categories of before, « Dev » and « Actu tech » among its roots
+- **WHEN** the backend starts with the new starting tree
+- **THEN** the user has the same 24 categories, with the same names, parents, colours and descriptions, and no « Tech » nor « Actus »
+
+#### Scenario: A category proposed for a sub-category of Tech goes under Tech
+- **GIVEN** a user just created, and a valid response proposing « Kubernetes » under « Infra & DevOps »
+- **WHEN** the batch is applied
+- **THEN** « Kubernetes » is created `proposed` directly under « Tech », and the item is filed in it
+
+### Requirement: The order of the user is not given to the AI
+The référentiel SHALL keep its own order, the creation order among the categories of one parent, whatever their positions, and MUST NOT hold a position. A category created from a proposal SHALL have no position, so that it comes last among siblings the user arranged (RG-52, RG-53, RG-56, RG-132).
+
+#### Scenario: An arrangement without a move changes nothing the AI receives
+- **GIVEN** a user with one `extracted` public item, whose request was read
+- **WHEN** the user orders the roots and the categories under « Dev » backwards, then the pass sends the batch
+- **THEN** the whole request is, byte for byte, the one of before
+
+#### Scenario: A proposal comes last among arranged siblings
+- **GIVEN** the categories under the root « Maison & quotidien » arranged, and a valid response proposing « Jardin » under it
+- **WHEN** the batch is applied
+- **THEN** « Jardin » is under « Maison & quotidien », `proposed`, with `position` null, and the others keep their positions and their `updated_at`

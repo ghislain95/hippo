@@ -1,0 +1,147 @@
+# Spec Delta
+
+## ADDED Requirements
+
+### Requirement: The icon of a category is shown wherever the category is
+Wherever the app lists categories (the shelves of the library, the category step of « Corriger », the filter « Catégorie », the targets of a merge) and wherever it shows the category of an item (its row in a list of the library, its card, its fiche, the review, « Échecs » of Réglages), it SHALL draw the icon the category displays, in the colour the category displays, in place of a coloured dot (RG-59, RG-130).
+
+#### Scenario: The shelves show the icon of each category
+- **GIVEN** a copy holding Tech with the icon `computer`, Dev under it with `code`, Go under Dev without icon, and a root Photo without icon
+- **WHEN** Tech and Dev are unfolded on the shelves
+- **THEN** Tech has the computer in a tinted square, Dev and Go the code icon, bare and smaller, and Photo the folder in a tinted square, each in the colour of its category
+
+#### Scenario: Every list of categories shows the same icons
+- **GIVEN** the same copy, with an item in Photo
+- **WHEN** the category step of « Corriger », the filter « Catégorie » and the targets of the merge of Photo are shown
+- **THEN** Tech and Dev have in each the icon, the square or its absence, and the colour they have on the shelves
+
+#### Scenario: The category of an item is shown with its icon
+- **GIVEN** an item in Dev, with the icon `code`, shown by Aujourd'hui, a list of the library and the review, and a failed item in Dev
+- **WHEN** its card, its row, its fiche, the review and Réglages are shown
+- **THEN** the code icon is beside « Tech › Dev » in each but the row, bare, it is in a tinted square at the left of the row, and an item without category has none
+
+### Requirement: The icon of a category has one form by place
+In a list of categories, a root's icon SHALL be in a rounded square tinted with that colour, and a subcategory's bare and smaller; beside the category of an item it SHALL be bare, at the size of the path, except at the left of a row of a list, where it is in the tinted square at any level. An icon the app does not know SHALL be drawn as the folder. The icon SHALL follow the text size, without the square at the accessibility text sizes, and MUST NOT be read by VoiceOver: the name of the category is always written beside it (RG-59, RG-130).
+
+#### Scenario: An icon the app does not know is drawn as the folder
+- **GIVEN** a copy holding a category whose icon is `hologram`, a key a newer server added, and one named after a member every object has, `constructor`
+- **WHEN** the shelves are shown
+- **THEN** both have the folder, and nothing fails
+
+#### Scenario: The icon follows the text size
+- **GIVEN** a copy holding Tech and Dev under it
+- **WHEN** Tech is unfolded on the shelves at a standard text size, at a larger standard one, then at the largest accessibility size
+- **THEN** both icons grow each time, and at the accessibility size no icon is in a square
+
+#### Scenario: VoiceOver reads no icon
+- **GIVEN** a copy holding Tech with the icon `computer`, and an item in it
+- **WHEN** the shelves, the card and the row of the item are shown
+- **THEN** each row is one button with the same label as without an icon, and no icon is an accessible element
+
+#### Scenario: Every palette colour is readable in its tinted square
+- **WHEN** the nine pairs of the category palette are checked on their own tint
+- **THEN** each colour has a contrast of 3:1 at least on it, in the light and the dark theme
+
+## MODIFIED Requirements
+
+### Requirement: Text sizes follow the iOS text size setting
+Every text the app draws SHALL take its size from the theme's text sizes and SHALL keep font scaling enabled, so that the iOS text size setting (Dynamic Type) enlarges or reduces it. The texts of the native bars (tabs, titles, search) are drawn by iOS; a button the app draws in a native bar may be reduced to fit it.
+
+#### Scenario: Texts of the home screen scale
+- **WHEN** Aujourd'hui (the screen the app opens on), the shelves of the library with their categories, types and tags unfolded, a list, the sheet « Filtrer », an item, the sheet « Nouvelle catégorie » and Réglages are shown
+- **THEN** every text has a font size from the theme's text sizes and none disables font scaling
+
+### Requirement: The app opens on Aujourd'hui, with its tabs at the bottom
+The app SHALL open on Aujourd'hui and show a native tab bar with the tabs Aujourd'hui and Bibliothèque, in that order; a tab or a button whose content does not exist yet MUST NOT be shown (decided on 2026-12-03; the library took Explorer in on 2026-12-16, RG-131).
+
+#### Scenario: The app opens on Aujourd'hui
+- **WHEN** the app starts
+- **THEN** Aujourd'hui is shown, and the tab bar holds Aujourd'hui and Bibliothèque, in that order
+
+#### Scenario: A tab keeps its place
+- **GIVEN** an item opened from the page of Cuisine in the library
+- **WHEN** the user goes to Aujourd'hui, then back to Bibliothèque by its tab
+- **THEN** the item is still shown, and going back shows the page of Cuisine, then the shelves
+
+#### Scenario: An item link opened from a cold start can go back
+- **WHEN** the app starts on the link of an item
+- **THEN** the item is shown, and going back shows Aujourd'hui
+
+### Requirement: Réglages opens from every tab
+The first screen of each tab SHALL show a button labelled « Réglages » that opens Réglages above the tabs, and, before it, a button labelled « Capturer » that opens the Capture sheet above the tabs (`capture-screen`, RG-01); a list of the library SHALL show « Capturer » too.
+
+#### Scenario: Réglages opens from a tab
+- **WHEN** the « Réglages » button of Aujourd'hui, then of Bibliothèque, is pressed
+- **THEN** Réglages is shown each time
+
+#### Scenario: The capture opens from a tab
+- **WHEN** the « Capturer » button of Aujourd'hui, then of Bibliothèque, then of the list « Tous les éléments », is pressed
+- **THEN** the Capture sheet is shown each time
+
+### Requirement: Without any copy, a tab says why it is empty
+While nothing was ever copied, each tab SHALL show, instead of its content, the first sync, the unreachable server, the refused access or the failed sync, with « Réessayer » except during the first sync; an unavailable copy or a copy that cannot be read SHALL be said without « Réessayer ». With a copy, errors MUST keep the content shown (RG-97).
+
+#### Scenario: The first sync is explained
+- **GIVEN** no copy, and a sync running
+- **WHEN** each tab is shown
+- **THEN** « Première synchronisation » and « Hippo copie ta bibliothèque sur l'iPhone pour la lire hors ligne. » are visible, and no empty library is announced
+
+#### Scenario: Nothing copied and no server
+- **GIVEN** no copy, and the state offline
+- **WHEN** each tab is shown and « Réessayer » is pressed
+- **THEN** « Serveur injoignable » and « Rien n'est encore copié sur l'iPhone. Vérifie que Tailscale est actif, puis réessaie. » were visible, and one sync is requested
+
+#### Scenario: Nothing copied and a refused token or a failed sync
+- **GIVEN** no copy
+- **WHEN** each tab is shown in the state token refused, then failed
+- **THEN** « Accès refusé » with « Le token de l'appli ne correspond plus au serveur. Reconstruis l'appli. », then « Synchronisation en échec » with « Hippo n'a pas pu copier ta bibliothèque. », are visible, each with « Réessayer »
+
+#### Scenario: An unavailable copy offers no retry
+- **WHEN** each tab is shown with the copy unavailable, then with a read of the copy that fails
+- **THEN** « Copie locale indisponible » and « Ferme puis rouvre l'appli. » are visible each time, without « Réessayer »
+
+#### Scenario: An error with a copy keeps the content
+- **GIVEN** a copy holding an item, then the states offline, token refused and failed
+- **WHEN** the shelves, then « Tous les éléments », are shown
+- **THEN** the shelves count the item and the list holds it, in the three states
+
+### Requirement: A full resync is explained
+While a full resync runs over a copy, each tab SHALL keep its content and show « La copie locale ne correspond plus au serveur (sauvegarde restaurée ou plus de 30 jours sans synchro). Hippo la recopie en entier. » (RG-98).
+
+#### Scenario: A full resync keeps the content and says why
+- **GIVEN** a copy holding an item in the category Cuisine, and the state full resync
+- **WHEN** the shelves, then « Tous les éléments », then Aujourd'hui, are shown
+- **THEN** the explanation is visible each time, the shelves still show Cuisine, and the list still holds the item
+
+### Requirement: A category colour is drawn in the shade of the theme
+In the light theme, a category colour SHALL be drawn as the server sends it. In the dark theme, a colour of the category palette SHALL be drawn as the dark colour of its pair, case ignored, and any other colour SHALL be lightened towards white until it reaches a contrast of 4.5:1 at least on the dark surface. A value that is not a colour SHALL be drawn as the theme's accent (RG-59).
+
+#### Scenario: A palette colour keeps its light shade in the light theme
+- **GIVEN** iOS in light appearance and an item of Dev coloured `#3F71D3`
+- **WHEN** its row is shown in a list of the library
+- **THEN** its icon is drawn `#3F71D3`
+
+#### Scenario: A palette colour takes its dark pair in the dark theme
+- **GIVEN** iOS in dark appearance and an item of Dev coloured `#3F71D3`
+- **WHEN** its row is shown in a list of the library
+- **THEN** its icon is drawn `#7BA7F8`
+
+#### Scenario: A colour outside the palette is lightened in the dark theme
+- **GIVEN** iOS in dark appearance and an item of a category coloured `#3A5BC7`, outside the palette
+- **WHEN** its row is shown in a list of the library
+- **THEN** its icon is drawn lighter than `#3A5BC7` and has a contrast of 4.5:1 at least on the dark surface
+
+#### Scenario: A colour already readable in the dark theme is kept
+- **GIVEN** iOS in dark appearance and a category coloured `#FFFF00`, outside the palette
+- **WHEN** its colour is drawn
+- **THEN** it is `#FFFF00`
+
+#### Scenario: Every pair is readable in its theme
+- **WHEN** the nine pairs of the category palette are checked
+- **THEN** each light colour has a contrast of 4.5:1 at least on the light surface, and each dark colour one of 4.5:1 at least on the dark surface
+
+## REMOVED Requirements
+
+### Requirement: A category is shown with its icon
+**Reason**: Explorer, which it names, is gone, and a row of the library draws the icon in another place than a card.
+**Migration**: Added again as « The icon of a category is shown wherever the category is » and « The icon of a category has one form by place », every scenario kept.

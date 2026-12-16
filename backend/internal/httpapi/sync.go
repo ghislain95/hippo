@@ -108,7 +108,9 @@ func categoryFromStore(c store.SyncCategory) Category {
 	return Category{
 		Id: c.ID, Name: c.Name, Description: nullableOf(c.Description), ParentId: nullableOf(c.ParentID),
 		Status: ProposalStatus(c.Status), ProposalReason: nullableOf(c.ProposalReason), Color: nullableOf(c.Color),
-		DisplayColor: c.DisplayColor(), ItemCount: c.ItemCount, CreatedAt: c.CreatedAt, UpdatedAt: c.UpdatedAt,
+		DisplayColor: c.DisplayColor(), Icon: nullableOf((*CategoryIcon)(c.Icon)), DisplayIcon: CategoryIcon(c.DisplayIcon()),
+		Position:  nullableOf(c.Position),
+		ItemCount: c.ItemCount, CreatedAt: c.CreatedAt, UpdatedAt: c.UpdatedAt,
 	}
 }
 

@@ -27,6 +27,7 @@ import {
   syncLast,
   type Harness,
 } from '@/features/offline/__fixtures__/harness';
+import type { ListScope } from '@/features/library/scope';
 import type { CacheDb } from '@/features/offline/db/CacheDb';
 import { createSyncEngine, type SyncEngine } from '@/features/offline/sync';
 
@@ -34,6 +35,7 @@ import { answerUploadsWith, resetFileSystem, type FakeExport } from './fakeFileS
 import { resetImagePicker, type FakeImagePicker } from './fakeImagePicker';
 import { FakeStats, type StatsAnswer } from './fakeStats';
 import { FakeWrites } from './fakeWrites';
+import type { NativeHeaderItem } from './nativeHeader';
 import { requestSignal } from './requestSignal';
 import {
   resetThemeChoice,
@@ -56,6 +58,8 @@ const mockApp: {
   clipboard: ClipboardContent;
   /** How many times its content was read: iOS may ask the user at each. */
   clipboardReads: number;
+  /** The app's own way to a list, as the screens drawn were given it. */
+  openLibrary: ((scope: ListScope) => void) | null;
 } = {
   engine: null,
   client: null,
@@ -63,6 +67,7 @@ const mockApp: {
   menuTitles: [],
   clipboard: '',
   clipboardReads: 0,
+  openLibrary: null,
 };
 
 jest.mock('@/features/offline/appEngine', () => ({ createAppEngine: () => mockApp.engine }));
@@ -77,6 +82,20 @@ jest.mock('@/api/client', () =>
     { get: () => mockApp.client },
   ),
 );
+// The real function, kept for `openList`: a test of a list does not go through the shelves.
+jest.mock('@/features/library/openLibrary', () => {
+  const actual = jest.requireActual<typeof import('@/features/library/openLibrary')>(
+    '@/features/library/openLibrary',
+  );
+  return {
+    ...actual,
+    useOpenLibrary: () => {
+      const openLibrary = actual.useOpenLibrary();
+      mockApp.openLibrary = openLibrary;
+      return openLibrary;
+    },
+  };
+});
 // The native context menu renders nothing in jest, its row included (explore design, Context): the
 // row alone is drawn, and its gestures are reached through its accessibility actions. The props of
 // the row are kept: the menu's link needs them in a given form (`menuChildStyles`).
@@ -360,6 +379,7 @@ export async function renderApp({
   mockApp.client = client;
   mockApp.clipboard = '';
   mockApp.clipboardReads = 0;
+  mockApp.openLibrary = null;
 
   const themeStore = keepThemeChoice
     ? themeChoiceMemory.store
@@ -412,7 +432,7 @@ export async function settle(ms = 400): Promise<void> {
 
 type Host = NonNullable<typeof screen.root>;
 type Queries = ReturnType<typeof within>;
-export type TabName = 'today' | 'library' | 'explore';
+export type TabName = 'today' | 'library';
 
 function hosts(match: (node: Host) => boolean, root: Host | null = screen.root): Host[] {
   return root?.queryAll(match) ?? [];
@@ -446,7 +466,7 @@ export function tabTitles(): unknown[] {
 /** The tab iOS is asked to show. */
 export function shownTab(): TabName {
   const key: unknown = tabsHost().props.navStateRequest.selectedScreenKey;
-  return key === '(library)' ? 'library' : key === '(explore)' ? 'explore' : 'today';
+  return key === '(library)' ? 'library' : 'today';
 }
 
 /** What a tab draws, its bars included: every tab is mounted at launch. */
@@ -455,21 +475,95 @@ export function inTab(name: TabName): Queries {
   return within(only(tab === undefined ? [] : [tab], `tab ${name}`));
 }
 
-/** The library's list itself. */
-export function inLibraryList(): Queries {
-  return within(inTab('library').getByTestId('library-list'));
+/** What the screen on top of a tab's stack draws, its bar included: those below it stay mounted. */
+export function inTop(name: TabName): Queries {
+  return within(topScreen(name));
 }
 
-/** The titles of the cards listed, in order; the captures to send above them are not cards. */
+function topScreen(name: TabName): Host {
+  const tab = tabHosts().find((node) => String(node.props.nativeID).includes(`(${name})`));
+  const screens = tab === undefined ? [] : hosts((node) => node.type === 'RNSScreen', tab);
+  return only(screens.slice(-1), `screen in the tab ${name}`);
+}
+
+/** The title of the native header of the screen on top of a tab's stack. */
+export function topTitle(name: TabName): unknown {
+  const [header] = hosts((node) => node.type === 'RNSScreenStackHeaderConfig', topScreen(name));
+  return header?.props.title;
+}
+
+/** The native items at the right of the bar of the screen on top of a tab's stack, in reading order. */
+export function topBarItems(name: TabName): NativeHeaderItem[] {
+  const [header] = hosts((node) => node.type === 'RNSScreenStackHeaderConfig', topScreen(name));
+  const items = header?.props.headerRightBarButtonItems as NativeHeaderItem[] | undefined;
+  return (items ?? []).toReversed();
+}
+
+/** Opens a list of the library, as a press on what names it does. */
+export async function openList(scope: ListScope): Promise<void> {
+  const { openLibrary } = mockApp;
+  if (openLibrary === null) {
+    throw new Error('No screen of the app opens a list yet');
+  }
+  await act(async () => openLibrary(scope));
+  await settle();
+}
+
+/** Unfolds every category, « Types » and « Tags » on the shelves, one press after the other. */
+export async function unfoldAll(): Promise<void> {
+  const folded = () =>
+    hosts(
+      (node) =>
+        node.props.accessibilityState?.expanded === false &&
+        typeof node.props.onClick === 'function',
+      topScreen('library'),
+    );
+  for (let [row] = folded(); row !== undefined; [row] = folded()) {
+    await press(row);
+  }
+}
+
+/** The list shown in the library: the one on top of its stack. */
+function shownList(): Host {
+  const tab = only(
+    tabHosts().filter((node) => String(node.props.nativeID).includes('(library)')),
+    'tab library',
+  );
+  return only(hosts((node) => node.props.testID === 'library-list', tab).slice(-1), 'list');
+}
+
+/** The list shown in the library, its header included, without the native bar. */
+export function inLibraryList(): Queries {
+  return within(shownList());
+}
+
+const titleOfRow = (row: Host) => labelOf(row).split(', ')[0] ?? '';
+
+/** The titles of the items listed, in order; the captures to send above them are none. */
 export function listedTitles(): string[] {
-  const list = inTab('library').getByTestId('library-list');
-  return hosts(
-    (node) =>
-      node.props.accessibilityRole === 'button' &&
-      node.props.testID !== 'to-send-line' &&
-      /, /.test(labelOf(node)),
-    list,
-  ).map((node) => labelOf(node).split(', ')[0] ?? '');
+  return hosts((node) => node.props.testID === 'item-row', shownList()).map(titleOfRow);
+}
+
+export type ShownBand = { title: string; count: number; items: string[] };
+
+/** The bands of the list shown, in order, each with its number and the items listed under it. */
+export function shownBands(): ShownBand[] {
+  const bands: ShownBand[] = [];
+  const isBand = (node: Host) => node.props.testID === 'band';
+  for (const node of hosts((n) => isBand(n) || n.props.testID === 'item-row', shownList())) {
+    if (isBand(node)) {
+      const [title = '', count] = allTexts(node).map(textOf);
+      bands.push({ title, count: Number(count), items: [] });
+    } else {
+      bands.at(-1)?.items.push(titleOfRow(node));
+    }
+  }
+  return bands;
+}
+
+/** The filters written above the list shown, in order. */
+export function activeFilters(): string[] {
+  return hosts((node) => node.props.testID === 'active-filter', shownList()).map(labelOf);
 }
 
 function labelOf(node: Host): string {
@@ -492,18 +586,27 @@ export async function pressTab(name: TabName): Promise<void> {
 }
 
 /**
- * Types a text in a native search bar, as iOS tells it: the library's, or the one of the sheet
- * shown above the tabs (the last drawn).
+ * Types a text in a native search bar, as iOS tells it: the one of the library's screen on top of
+ * its stack, or the one of the sheet shown above the tabs (the last drawn).
  */
 export async function typeSearch(
   text: string,
   bar: 'library' | 'sheet' = 'library',
 ): Promise<void> {
-  const bars = hosts((node) => node.type === 'RNSSearchBar');
-  const found = only(bar === 'library' ? bars : bars.slice(-1), 'search bar');
+  const isBar = (node: Host) => node.type === 'RNSSearchBar';
+  const tab = tabHosts().find((node) => String(node.props.nativeID).includes('(library)'));
+  const found = only(hosts(isBar, bar === 'library' ? tab : undefined).slice(-1), 'search bar');
   await act(async () => {
     found.props.onChangeText({ nativeEvent: { text } });
   });
+}
+
+/** The native search bar of the library's screen on top of its stack, and the header it is in. */
+export function searchBarProps(): Record<string, unknown> & { header: Record<string, unknown> } {
+  const top = topScreen('library');
+  const [bar] = hosts((node) => node.type === 'RNSSearchBar', top);
+  const [header] = hosts((node) => node.type === 'RNSScreenStackHeaderConfig', top);
+  return { ...bar?.props, header: { ...header?.props } };
 }
 
 const SCREEN_HEIGHT = 800;
@@ -530,12 +633,12 @@ async function layOut(list: Host, from: number): Promise<number> {
   return rows.length * ROW_HEIGHT;
 }
 
-/** Scrolls the library down until `rows` cards are drawn, or until no more comes. */
+/** Scrolls the list shown in the library down until `rows` items are drawn, or no more comes. */
 export async function scrollDown(rows: number = Infinity): Promise<void> {
   let height = 0;
   for (let drawn = -1; drawn !== listedTitles().length && drawn < rows;) {
     drawn = listedTitles().length;
-    const list = inTab('library').getByTestId('library-list');
+    const list = shownList();
     height = await layOut(list, height / ROW_HEIGHT);
     await fireEvent.scroll(list, {
       nativeEvent: {
@@ -553,13 +656,13 @@ export async function drawAll(): Promise<void> {
   let height = 0;
   for (let drawn = -1; drawn !== listedTitles().length;) {
     drawn = listedTitles().length;
-    height = await layOut(inTab('library').getByTestId('library-list'), height / ROW_HEIGHT);
+    height = await layOut(shownList(), height / ROW_HEIGHT);
   }
 }
 
-/** Scrolls the library to `y`, without drawing more rows. */
+/** Scrolls the list shown in the library to `y`, without drawing more rows. */
 export async function scrollTo(y: number): Promise<void> {
-  await fireEvent.scroll(inTab('library').getByTestId('library-list'), {
+  await fireEvent.scroll(shownList(), {
     nativeEvent: {
       contentOffset: { x: 0, y },
       contentSize: { width: 400, height: 100_000 },
@@ -579,7 +682,7 @@ export async function setHeaderHeight(headerHeight: number): Promise<void> {
   await settle(200);
 }
 
-/** The scroll commands sent since the last call: `y` by the library's list, `x` by its chips. */
+/** The scroll commands sent since the last call: `y` by a list, `x` by a row of chips. */
 export function scrollCommands(): unknown[] {
   // React Native's jest setup replaces ScrollView by a class whose scrollTo is one jest function.
   const { scrollTo: command } = (
@@ -590,9 +693,9 @@ export function scrollCommands(): unknown[] {
   return sent;
 }
 
-/** Pulls the library's list down, as iOS tells it. */
+/** Pulls the list shown in the library down, as iOS tells it. */
 export async function pullLibrary(): Promise<void> {
-  await fireEvent(inTab('library').getByTestId('library-list'), 'refresh');
+  await fireEvent(shownList(), 'refresh');
 }
 
 const searchBarCommands: string[] = [];
@@ -615,6 +718,29 @@ function recordSearchCommands(): void {
 /** The flat style of an element. */
 export function styleOf(element: Host): Record<string, unknown> {
   return { ...StyleSheet.flatten(element.props.style) };
+}
+
+export type DrawnIcon = {
+  symbol: unknown;
+  colour: unknown;
+  size: number;
+  /** The colour of the square behind it; null when it is bare. */
+  square: unknown;
+};
+
+/** The icon of a category drawn under `root` (a row, a card, a screen); null without one. */
+export function categoryIconIn(root: Host): DrawnIcon | null {
+  const [icon] = hosts((node) => node.props.testID === 'category-icon', root);
+  const [symbol] = icon === undefined ? [] : hosts((node) => /SymbolModule/.test(node.type), icon);
+  if (icon === undefined || symbol === undefined) {
+    return null;
+  }
+  return {
+    symbol: symbol.props.name,
+    colour: symbol.props.tintColor,
+    size: Number(symbol.props.size),
+    square: styleOf(icon).backgroundColor ?? null,
+  };
 }
 
 /** Every text drawn by the app, or under `root`. */

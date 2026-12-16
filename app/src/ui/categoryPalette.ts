@@ -1,8 +1,10 @@
 /**
- * The category palette chosen by Ghislain on 7 December 2026: one swatch per starting root, in
- * their order (métier §6). The server stores the light colour only; the app draws the dark one in
- * the dark theme (`categoryColour`). Light ≥ 4.6:1 on the light surface, dark ≈ 7:1 on the dark
- * surface. Decorative: a category's name is always written beside its colour.
+ * The category palette chosen by Ghislain on 7 December 2026: one swatch for each of the nine
+ * starting categories that carry a colour, Tech (the blue, which Dev inherits), IA, Infra & DevOps,
+ * Actus, Maison & quotidien, Cuisine, Plantes, Jeux vidéo, Voyages & sorties. The server stores the
+ * light colour only; the app draws the dark one in the dark theme (`categoryColour`). Light ≥ 4.6:1
+ * on the light surface, dark ≈ 7:1 on the dark surface. Decorative: a category's name is always
+ * written beside its colour.
  */
 export const CATEGORY_PALETTE = [
   { name: 'Bleu', light: '#3F71D3', dark: '#7BA7F8' },

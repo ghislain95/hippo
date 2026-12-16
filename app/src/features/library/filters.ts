@@ -1,16 +1,15 @@
 import type { components } from '@/api/schema.gen';
-import type { ItemFilters } from '@/features/offline/queries';
 import { isBlank } from '@/features/offline/searchQuery';
 
 type ReadStatus = components['schemas']['ReadStatus'];
 
 /**
- * A choice kept with its name, so that its chip stays readable and removable when what it names is
+ * A choice kept with its name, so that it stays readable and removable when what it names is
  * no longer in the copy (library design D2).
  */
 export type Choice<Id> = { id: Id; name: string };
 
-/** The search and the filters of the library (RG-96). */
+/** The search and the filters of a list of the library (RG-96). */
 export type LibraryFilterState = {
   q: string;
   pinned: boolean;
@@ -31,6 +30,13 @@ export const NO_FILTER: LibraryFilterState = {
   tags: [],
 };
 
+/** The reading statuses as a filter names them, in order. */
+export const READ_STATUSES: { status: ReadStatus; label: string }[] = [
+  { status: 'to_read', label: 'À lire' },
+  { status: 'in_progress', label: 'En cours' },
+  { status: 'read', label: 'Lu' },
+];
+
 export function hasSearch(filters: LibraryFilterState): boolean {
   return !isBlank(filters.q);
 }
@@ -44,17 +50,4 @@ export function hasFilter(filters: LibraryFilterState): boolean {
     filters.category !== null ||
     filters.tags.length > 0
   );
-}
-
-/** What the copy is asked for. */
-export function itemFiltersOf(filters: LibraryFilterState): ItemFilters {
-  return {
-    q: hasSearch(filters) ? filters.q : undefined,
-    pinned: filters.pinned,
-    unsorted: filters.unsorted,
-    readStatus: filters.readStatus ?? undefined,
-    type: filters.type?.id,
-    categoryId: filters.category?.id,
-    tagIds: filters.tags.map((tag) => tag.id),
-  };
 }

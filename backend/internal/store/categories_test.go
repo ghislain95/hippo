@@ -2,25 +2,58 @@ package store_test
 
 import (
 	"context"
+	"reflect"
+	"slices"
 	"testing"
 
 	"github.com/ghislain95/hippo/backend/internal/store"
 	"github.com/ghislain95/hippo/backend/internal/store/storetest"
 )
 
-// startingCategory is a category of the starting tree of docs/metier.md section 6: a root with
-// its description and its colour of the category palette, or a sub-category (parent set) without
-// either.
+// startingCategory is a category of a starting tree: its parent, "" for a root, the description
+// given to the AI, and the colour and the icon of its own, "" for none.
 type startingCategory struct {
-	name, parent, description, color string
+	name, parent, description, color, icon string
 }
 
-// startingTree is docs/metier.md section 6, depth-first: each root followed by its
-// sub-categories, in the order of the table, each root with its colour of the category palette
-// chosen on 7 December 2026 (category-palette proposal; the light colours of
-// app/src/ui/categoryPalette.ts, in the same order). It is the oracle of the seeding and of
-// migration 00014, written independently of the store's startingTree.
+// startingTree is the tree of a new user: docs/metier.md section 6, in the order of its table, with
+// the colours of design D6 of category-icons. It is the oracle of the seeding, written apart from
+// the store's startingTree.
 var startingTree = []startingCategory{
+	{name: "Tech", description: "Informatique et numérique : ce qui ne relève d'aucune de ses sous-catégories.", color: "#3F71D3", icon: "computer"},
+	{name: "Dev", parent: "Tech", description: "Développement logiciel : langages, frameworks, bases de données, conception, tests.", icon: "code"},
+	{name: "Java & Spring", parent: "Dev", icon: "cup"},
+	{name: "Bases de données", parent: "Dev", icon: "database"},
+	{name: "Front & mobile", parent: "Dev", icon: "smartphone"},
+	{name: "Architecture & pratiques", parent: "Dev", icon: "layers"},
+	{name: "IA", parent: "Tech", description: "Intelligence artificielle, en particulier appliquée au développement.", color: "#895FC9", icon: "sparkles"},
+	{name: "Outils & agents", parent: "IA", icon: "magic_wand"},
+	{name: "Modèles", parent: "IA", icon: "brain"},
+	{name: "Usages au quotidien", parent: "IA", icon: "person"},
+	{name: "Infra & DevOps", parent: "Tech", description: "Infrastructure, déploiement, exploitation, réseau, NAS.", color: "#088187", icon: "server"},
+	{name: "Conteneurs & orchestration", parent: "Infra & DevOps", icon: "package"},
+	{name: "CI/CD", parent: "Infra & DevOps", icon: "cycle"},
+	{name: "Cloud", parent: "Infra & DevOps", icon: "cloud"},
+	{name: "Auto-hébergement", parent: "Infra & DevOps", icon: "hard_drive"},
+	{name: "Actus", parent: "Tech", description: "Actualités et annonces du monde de la tech qui ne relèvent pas d'un domaine précis.", color: "#667789", icon: "newspaper"},
+	{name: "Cuisine", description: "Recettes, techniques et astuces de cuisine.", color: "#BC5805", icon: "cutlery"},
+	{name: "Jeux vidéo", description: "Jeux, matériel, émulation.", color: "#AD52A7", icon: "game_controller"},
+	{name: "Maison & quotidien", description: "Entretien de la maison, astuces de la vie de tous les jours.", color: "#946F04", icon: "house"},
+	{name: "Ménage", parent: "Maison & quotidien", icon: "bubbles"},
+	{name: "Bricolage", parent: "Maison & quotidien", icon: "hammer"},
+	{name: "Astuces pratiques", parent: "Maison & quotidien", icon: "light_bulb"},
+	{name: "Plantes", description: "Entretien des plantes d'intérieur et d'extérieur.", color: "#32851B", icon: "leaf"},
+	{name: "Voyages & sorties", description: "Lieux à visiter, restaurants, sorties, voyages.", color: "#C64955", icon: "airplane"},
+	{name: "Lille", parent: "Voyages & sorties", icon: "map_pin"},
+}
+
+// formerTree is the starting tree of before 16 December 2026 (docs/metier.md section 6 until
+// then), depth-first: each root followed by its sub-categories, each root with its colour of the
+// category palette chosen on 7 December 2026 (category-palette proposal; the light colours of
+// app/src/ui/categoryPalette.ts, in the same order). The shared users of the tests have it
+// (newUser). It is the oracle of migration 00014, written independently of the store's
+// FormerStartingTree.
+var formerTree = []startingCategory{
 	{name: "Dev", description: "Développement logiciel : langages, frameworks, bases de données, conception, tests.", color: "#3F71D3"},
 	{name: "Java & Spring", parent: "Dev"},
 	{name: "Bases de données", parent: "Dev"},
@@ -47,10 +80,10 @@ var startingTree = []startingCategory{
 	{name: "Lille", parent: "Voyages & sorties"},
 }
 
-// startingColor is the palette colour of the starting root name in the oracle.
+// startingColor is the palette colour of the root name of the former starting tree in the oracle.
 func startingColor(t *testing.T, name string) string {
 	t.Helper()
-	for _, c := range startingTree {
+	for _, c := range formerTree {
 		if c.name == name && c.parent == "" {
 			return c.color
 		}
@@ -59,37 +92,42 @@ func startingColor(t *testing.T, name string) string {
 	return ""
 }
 
-// assertStartingTree checks that the categories of userID are exactly the starting tree, once,
-// with ids in depth-first order, each root with its palette colour and each sub-category without
-// a colour of its own.
-func assertStartingTree(t *testing.T, st *store.Store, userID string) []store.CategoryRowForTest {
+// assertTree checks that the categories of userID are exactly tree, once, with ids in depth-first
+// order, each with the parent, the description and the colour of its own tree gives it.
+func assertTree(t *testing.T, st *store.Store, userID string, tree []startingCategory) []store.CategoryRowForTest {
 	t.Helper()
 	rows := store.CategoryRowsForTest(t, st, userID)
-	if len(rows) != len(startingTree) {
-		t.Fatalf("categories = %d, want %d", len(rows), len(startingTree))
+	if len(rows) != len(tree) {
+		t.Fatalf("categories = %d, want %d", len(rows), len(tree))
 	}
 	idByName := map[string]int64{}
 	for i, row := range rows {
-		want := startingTree[i]
+		want := tree[i]
 		idByName[row.Name] = row.ID
 		if row.Name != want.name || row.UserID != userID || row.Status != "active" || row.Deleted || row.ProposalReason != nil {
 			t.Errorf("category %d = %+v, want %q of the user, active, without reason", i, row, want.name)
 		}
-		switch want.parent {
-		case "":
-			if row.ParentID != nil || row.Description == nil || *row.Description != want.description ||
-				row.Color == nil || *row.Color != want.color {
-				t.Errorf("root %q: parent %v, description %v, colour %v; want no parent, %q and %s",
-					row.Name, row.ParentID, row.Description, row.Color, want.description, want.color)
-			}
-		default:
-			if row.ParentID == nil || *row.ParentID != idByName[want.parent] || row.Description != nil || row.Color != nil {
-				t.Errorf("sub-category %q: parent %v, description %v, colour %v; want parent %q (%d), no description nor colour",
-					row.Name, row.ParentID, row.Description, row.Color, want.parent, idByName[want.parent])
-			}
+		var parentID *int64
+		if want.parent != "" {
+			parentID = ptr(idByName[want.parent])
+		}
+		if !equalPtr(row.ParentID, parentID) || !equalPtr(row.Description, textOrNil(want.description)) ||
+			!equalPtr(row.Color, textOrNil(want.color)) || !equalPtr(row.Icon, textOrNil(want.icon)) {
+			t.Errorf("category %q: parent %v, description %v, colour %v, icon %v; want parent %q, %q, %q and %q",
+				row.Name, row.ParentID, row.Description, row.Color, row.Icon, want.parent, want.description, want.color, want.icon)
 		}
 	}
 	return rows
+}
+
+// newStartingUser creates a user as production does, with the tree of a new user.
+func newStartingUser(t *testing.T, st *store.Store, name string) string {
+	t.Helper()
+	id, err := st.CreateUser(context.Background(), name, "hash-"+name)
+	if err != nil {
+		t.Fatalf("CreateUser: %v", err)
+	}
+	return id
 }
 
 func TestCategorySeeding(t *testing.T) {
@@ -107,29 +145,83 @@ func TestCategorySeeding(t *testing.T) {
 				t.Fatalf("EnsureSingleUser = %q, want the existing user %q", id, userID)
 			}
 		}
-		assertStartingTree(t, st, userID)
+		assertTree(t, st, userID, startingTree)
 		if store.CategoriesSeededAtForTest(t, st, userID) == nil {
 			t.Error("categories_seeded_at is NULL after the catch-up")
 		}
 	})
 
-	t.Run("The starting tree has two levels", func(t *testing.T) {
+	// Requirement « Every user starts with the tree of metier.md §6 » of category-icons.
+	t.Run("The starting tree has three levels", func(t *testing.T) {
 		st := storetest.Open(t)
 		userID, err := st.EnsureSingleUser(ctx, "hash")
 		if err != nil {
 			t.Fatalf("EnsureSingleUser: %v", err)
 		}
-		rows := assertStartingTree(t, st, userID)
-		roots := map[int64]bool{}
+		rows := assertTree(t, st, userID, startingTree)
+		byID, byName := map[int64]store.CategoryRowForTest{}, map[string]store.CategoryRowForTest{}
 		for _, row := range rows {
-			if row.ParentID == nil {
-				roots[row.ID] = true
+			byID[row.ID], byName[row.Name] = row, row
+		}
+		above := func(row store.CategoryRowForTest) []string {
+			var names []string
+			for row.ParentID != nil {
+				row = byID[*row.ParentID]
+				names = append(names, row.Name)
+			}
+			return names
+		}
+		for name, want := range map[string][]string{
+			"Tech": nil, "Dev": {"Tech"}, "IA": {"Tech"}, "Infra & DevOps": {"Tech"}, "Actus": {"Tech"}, "Java & Spring": {"Dev", "Tech"},
+		} {
+			if got := above(byName[name]); !slices.Equal(got, want) {
+				t.Errorf("above %q: %q, want %q", name, got, want)
 			}
 		}
 		for _, row := range rows {
-			if row.ParentID != nil && !roots[*row.ParentID] {
-				t.Errorf("sub-category %q has parent %d, which is not a root", row.Name, *row.ParentID)
+			if names := above(row); len(names) > 2 {
+				t.Errorf("%q has %d categories above it: %q", row.Name, len(names), names)
 			}
+		}
+	})
+
+	t.Run("A user who has the former tree keeps it", func(t *testing.T) {
+		st := storetest.Open(t)
+		userID, err := st.CreateUserWithTree(ctx, "owner", "hash", store.FormerStartingTree)
+		if err != nil {
+			t.Fatalf("CreateUserWithTree: %v", err)
+		}
+		before, sequence := assertTree(t, st, userID, formerTree), store.SequenceForTest(t, st)
+		if id, err := st.EnsureSingleUser(ctx, "hash"); err != nil || id != userID { // the backend starts
+			t.Fatalf("EnsureSingleUser = %q, %v; want %q", id, err, userID)
+		}
+		if after := assertTree(t, st, userID, formerTree); !reflect.DeepEqual(after, before) || store.SequenceForTest(t, st) != sequence {
+			t.Errorf("the categories changed:\nbefore %+v\nafter  %+v", before, after)
+		}
+	})
+
+	t.Run("a new user's category of a former name has the icon the migration gives it", func(t *testing.T) {
+		st := storetest.Open(t)
+		found := map[string]bool{}
+		for _, row := range store.CategoryRowsForTest(t, st, newStartingUser(t, st, "first")) {
+			name := row.Name
+			if name == "Actus" {
+				name = "Actu tech"
+			}
+			want, former := formerIcons[name]
+			if !former {
+				if name != "Tech" {
+					t.Errorf("%q is neither a former name nor Tech", name)
+				}
+				continue
+			}
+			found[name] = true
+			if row.Icon == nil || *row.Icon != want {
+				t.Errorf("%q has the icon %v, the migration gives %s", row.Name, row.Icon, want)
+			}
+		}
+		if len(found) != len(formerIcons) {
+			t.Errorf("%d former names in the new tree, want %d", len(found), len(formerIcons))
 		}
 	})
 
@@ -137,9 +229,9 @@ func TestCategorySeeding(t *testing.T) {
 		st, clock := openWithClock(t)
 		before := store.SequenceForTest(t, st)
 
-		userID := newUser(t, st, "first")
+		userID := newStartingUser(t, st, "first")
 
-		rows := assertStartingTree(t, st, userID)
+		rows := assertTree(t, st, userID, startingTree)
 		if got := store.SequenceForTest(t, st); got != before+int64(len(startingTree)) {
 			t.Errorf("sequence = %d, want %d (one value per category)", got, before+int64(len(startingTree)))
 		}
@@ -161,11 +253,11 @@ func TestCategorySeeding(t *testing.T) {
 
 	t.Run("each user gets their own starting tree", func(t *testing.T) {
 		st := storetest.Open(t)
-		first := newUser(t, st, "first")
-		second := newUser(t, st, "second")
+		first := newStartingUser(t, st, "first")
+		second := newStartingUser(t, st, "second")
 
-		firstRows := assertStartingTree(t, st, first)
-		secondRows := assertStartingTree(t, st, second)
+		firstRows := assertTree(t, st, first, startingTree)
+		secondRows := assertTree(t, st, second, startingTree)
 		firstIDs := map[int64]bool{}
 		for _, row := range firstRows {
 			firstIDs[row.ID] = true
@@ -187,7 +279,7 @@ func TestCategorySeeding(t *testing.T) {
 		if got := store.TokenHashForTest(t, st, userID); got != "new-hash" {
 			t.Errorf("token hash = %q, want new-hash", got)
 		}
-		assertStartingTree(t, st, userID)
+		assertTree(t, st, userID, startingTree)
 	})
 
 	t.Run("a seeded user is not seeded again at the next start", func(t *testing.T) {
@@ -200,10 +292,45 @@ func TestCategorySeeding(t *testing.T) {
 		if _, err := st.EnsureSingleUser(ctx, "hash"); err != nil {
 			t.Fatalf("EnsureSingleUser again: %v", err)
 		}
-		assertStartingTree(t, st, userID)
+		assertTree(t, st, userID, startingTree)
 		if got := store.SequenceForTest(t, st); got != sequence {
 			t.Errorf("sequence = %d after a second start, want %d unchanged", got, sequence)
 		}
+	})
+	t.Run("a tree of any depth is seeded, each category before those under it, in their order", func(t *testing.T) {
+		st, clock := openWithClock(t)
+		before := store.SequenceForTest(t, st)
+		userID, err := st.CreateUserWithTree(ctx, "first", "hash", []store.StartingCategory{
+			{Name: "Une", Description: "La première.", Color: "#AA0000", Children: []store.StartingCategory{
+				{Name: "Deux", Description: "La deuxième.", Children: []store.StartingCategory{{Name: "Trois", Color: "#3A7D44"}, {Name: "Quatre"}}},
+				{Name: "Cinq"},
+			}},
+			{Name: "Six"},
+		})
+		if err != nil {
+			t.Fatalf("CreateUserWithTree: %v", err)
+		}
+		rows := assertTree(t, st, userID, []startingCategory{
+			{name: "Une", description: "La première.", color: "#AA0000"},
+			{name: "Deux", parent: "Une", description: "La deuxième."},
+			{name: "Trois", parent: "Deux", color: "#3A7D44"},
+			{name: "Quatre", parent: "Deux"},
+			{name: "Cinq", parent: "Une"},
+			{name: "Six"},
+		})
+		for i, row := range rows {
+			if row.ID != rows[0].ID+int64(i) || row.ChangeSeq != before+int64(i)+1 {
+				t.Errorf("category %q: id %d, change_seq %d; want the next ones", row.Name, row.ID, row.ChangeSeq)
+			}
+		}
+		if marker := store.CategoriesSeededAtForTest(t, st, userID); marker == nil || *marker != clock.Now().UTC().Format(store.TimeLayout) {
+			t.Errorf("categories_seeded_at = %v, want the date of the seeding", marker)
+		}
+	})
+
+	t.Run("the former starting tree is the one of before 16 December 2026", func(t *testing.T) {
+		st := storetest.Open(t)
+		assertTree(t, st, newUser(t, st, "first"), formerTree)
 	})
 }
 
@@ -239,7 +366,7 @@ func TestCategories(t *testing.T) {
 
 	t.Run("lists the starting tree of a new user by id", func(t *testing.T) {
 		st := storetest.Open(t)
-		userID := newUser(t, st, "first")
+		userID := newStartingUser(t, st, "first")
 
 		categories, err := st.Categories(ctx, userID)
 		if err != nil {
@@ -272,8 +399,8 @@ func TestCategories(t *testing.T) {
 		for _, row := range store.CategoryRowsForTest(t, st, first) {
 			own[row.ID] = true
 		}
-		if len(categories) != len(startingTree) {
-			t.Errorf("first user's categories = %d, want %d", len(categories), len(startingTree))
+		if len(categories) != len(formerTree) {
+			t.Errorf("first user's categories = %d, want %d", len(categories), len(formerTree))
 		}
 		for _, c := range categories {
 			if !own[c.ID] || c.ID == secret || c.Name == "Jardin secret" {
@@ -281,8 +408,8 @@ func TestCategories(t *testing.T) {
 			}
 		}
 		others, err := st.Categories(ctx, second)
-		if err != nil || len(others) != len(startingTree)+1 || others[len(others)-1].ID != secret {
-			t.Errorf("second user's categories = %d (%v), want %d ending with Jardin secret", len(others), err, len(startingTree)+1)
+		if err != nil || len(others) != len(formerTree)+1 || others[len(others)-1].ID != secret {
+			t.Errorf("second user's categories = %d (%v), want %d ending with Jardin secret", len(others), err, len(formerTree)+1)
 		}
 	})
 
@@ -303,8 +430,8 @@ func TestCategories(t *testing.T) {
 		if err != nil {
 			t.Fatalf("Categories: %v", err)
 		}
-		if len(categories) != len(startingTree) {
-			t.Fatalf("Categories = %d, want %d (one deleted, one proposed)", len(categories), len(startingTree))
+		if len(categories) != len(formerTree) {
+			t.Fatalf("Categories = %d, want %d (one deleted, one proposed)", len(categories), len(formerTree))
 		}
 		for _, c := range categories {
 			if c.Name == "Plantes" {

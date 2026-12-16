@@ -14,7 +14,7 @@ const NAME_TAKEN = 'Ce nom est déjà pris. Pour réunir les deux, fusionne-les.
 
 /**
  * The three gestures of a proposal (mockups R2, S1, review design D9), through the management
- * writes of Explorer: online only, one write at a time (the completion included), a sync after
+ * writes of the shelves: online only, one write at a time (the completion included), a sync after
  * each attempt. `onTreated` is told of an accept or a rename the server answered; a merge is told
  * by the merge sheet (`mergeEvents`).
  */

@@ -3,7 +3,14 @@
 import { inlineText } from '@/features/fiche/templates/inlineText';
 import { anItem, type Fiche, type Item } from '@/features/offline/__fixtures__/builders';
 import { searchText } from '@/features/offline/searchText';
-import { inTab, press, pressTab, renderApp, type App, type AppOptions } from '@/testing/renderApp';
+import {
+  inLibraryList,
+  openList,
+  press,
+  renderApp,
+  type App,
+  type AppOptions,
+} from '@/testing/renderApp';
 
 import generic from '../../../../../docs/prompt/schemas/examples/generic.json';
 import note from '../../../../../docs/prompt/schemas/examples/note.json';
@@ -81,7 +88,10 @@ export function ficheLines(fiche: unknown): string[] {
     .map(plain);
 }
 
-/** Starts the app on a copy holding `items`, then opens the first one from its library card. */
+/**
+ * Starts the app on a copy holding `items`, then opens the first one from its row in « Tous les
+ * éléments ».
+ */
 export async function openFiche(
   items: Item[],
   options: Omit<AppOptions, 'content'> & { content?: AppOptions['content'] } = {},
@@ -91,10 +101,8 @@ export async function openFiche(
     throw new Error('No item to open');
   }
   const app = await renderApp({ ...options, content: { ...options.content, items } });
-  await pressTab('library');
-  await press(
-    inTab('library').getByRole('button', { name: new RegExp(`^${escaped(item.title)}`) }),
-  );
+  await openList({ kind: 'all' });
+  await press(inLibraryList().getByRole('button', { name: new RegExp(`^${escaped(item.title)}`) }));
   return app;
 }
 

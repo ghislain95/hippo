@@ -7,7 +7,7 @@ import { pathOf } from '@/features/offline/categoryTree';
 import { listCategories, listContentTypes, listTags } from '@/features/offline/queries';
 import { useCopyQuery } from '@/features/offline/useCopyQuery';
 import { FormSection } from '@/ui/FormSection';
-import { CategoryDot } from '@/ui/CategoryDot';
+import { CategoryIcon } from '@/ui/CategoryIcon';
 import { ChoiceRow } from '@/ui/ChoiceRow';
 import { HeaderButton } from '@/ui/HeaderButton';
 import { ThemedText } from '@/ui/ThemedText';
@@ -54,7 +54,8 @@ type Target = {
   depth?: number;
   /** Where a subcategory is. */
   place?: string | null;
-  colour?: string;
+  /** The icon of a category, with its colour. */
+  drawn?: { icon: string; colour: string };
   confirmation: Confirmation;
   /** The merge; a done one answers the final target. */
   send: () => Promise<WriteOutcome<{ name: string }>>;
@@ -110,7 +111,7 @@ export function MergeTargetSheet({ kind, id }: Props) {
               count: t.item_count,
               depth,
               place: placeLabel(parents),
-              colour: t.display_color,
+              drawn: { icon: t.display_icon, colour: t.display_color },
               confirmation: categoryMergeConfirmation(
                 category,
                 pathOf(t, parents),
@@ -231,8 +232,8 @@ export function MergeTargetSheet({ kind, id }: Props) {
                       depth={target.depth}
                       place={target.place}
                       leading={
-                        target.colour === undefined ? undefined : (
-                          <CategoryDot colour={target.colour} />
+                        target.drawn === undefined ? undefined : (
+                          <CategoryIcon {...target.drawn} depth={target.depth} />
                         )
                       }
                       onPress={() => void choose(target)}

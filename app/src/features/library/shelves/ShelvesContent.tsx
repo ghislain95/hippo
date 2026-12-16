@@ -1,0 +1,155 @@
+import {
+  useClassificationActions,
+  type RowAction,
+} from '@/features/classification/useClassificationActions';
+import { WritePending } from '@/features/classification/WritePending';
+import { scopeTitle, type ListScope } from '@/features/library/scope';
+import { flattenTree } from '@/features/offline/categoryTree';
+import type { MenuAction } from '@/ui/ContextMenu';
+import { Icon } from '@/ui/Icon';
+import { itemCount } from '@/ui/itemCount';
+import { ThemedText } from '@/ui/ThemedText';
+import { useReducedMotion } from '@/ui/useReducedMotion';
+
+import { CategoriesHeading } from './CategoriesHeading';
+import { CategoryTree } from './CategoryTree';
+import { rowLabel } from './labels';
+import { typesProposal } from './proposals';
+import { ShelfRow } from './ShelfRow';
+import { ShelfSection } from './ShelfSection';
+import { Shortcuts } from './Shortcuts';
+import { TagList } from './TagList';
+import { TypeList } from './TypeList';
+import type { Shelves } from './useShelves';
+import { categoryKey, unfoldedCategories, type useUnfolded } from './useUnfolded';
+
+type Props = {
+  shelves: Shelves;
+  /** What is unfolded: held by the screen, so that a search leaves it as it is. */
+  folding: ReturnType<typeof useUnfolded>;
+  onOpen: (scope: ListScope) => void;
+};
+
+/** « 1 type », « 7 types »: read by VoiceOver, the number alone is drawn. */
+function countOf(count: number, what: 'type' | 'tag'): string {
+  return `${count} ${count < 2 ? what : `${what}s`}`;
+}
+
+/** A gesture as its row's context menu and accessibility actions take it. */
+function menuOf(actions: RowAction[]): MenuAction[] {
+  return actions.map(({ run, ...action }) => ({ ...action, onPress: run }));
+}
+
+/**
+ * The shelves themselves, from the copy only: the shortcuts, the categories, the types and the tags
+ * (RG-131). A touch unfolds a row or opens its list; a long press, its management gestures.
+ */
+export function ShelvesContent({ shelves, folding, onOpen }: Props) {
+  const actions = useClassificationActions();
+  const reducedMotion = useReducedMotion();
+  const { counts, categories, types, tags } = shelves;
+  const { unfolded, toggle, foldCategories } = folding;
+  const carried = tags.filter((tag) => tag.item_count > 0);
+
+  const rows = flattenTree(categories)
+    .filter(({ parents }) => parents.every((parent) => unfolded.has(categoryKey(parent.id))))
+    .map((row) => ({
+      ...row,
+      unfolded: row.category.subcategories.length > 0 && unfolded.has(categoryKey(row.category.id)),
+    }));
+  const typesUnfolded = unfolded.has('types');
+  const tagsUnfolded = unfolded.has('tags');
+  const typesBadge = typesProposal(types, typesUnfolded);
+  const all = scopeTitle({ kind: 'all' });
+
+  return (
+    <>
+      <WritePending pending={actions.pending} />
+      <Shortcuts counts={counts} onOpen={(kind) => onOpen({ kind })} />
+      <ShelfSection>
+        <ShelfRow
+          name={all}
+          count={counts.all}
+          label={rowLabel([all, itemCount(counts.all)])}
+          leading={<Icon name="books.vertical" size="body" color="accent" />}
+          first
+          onPress={() => onOpen({ kind: 'all' })}
+        />
+      </ShelfSection>
+      <ShelfSection
+        heading={
+          <CategoriesHeading
+            foldable={rows.some((row) => row.unfolded)}
+            onFold={foldCategories}
+            onArrange={
+              flattenTree(categories).length < 2
+                ? undefined
+                : () => actions.arrange(unfoldedCategories(unfolded))
+            }
+            arrangeDisabled={actions.pending}
+          />
+        }
+      >
+        <CategoryTree
+          rows={rows}
+          reducedMotion={reducedMotion}
+          actionsOf={(category) => menuOf(actions.categoryActions(category, categories))}
+          onToggle={(category) => toggle(categoryKey(category.id))}
+          onOpen={({ id, name }) => onOpen({ kind: 'category', id, name })}
+          onNew={() => actions.newCategory()}
+        />
+      </ShelfSection>
+      {types.length + carried.length === 0 ? null : (
+        <ShelfSection>
+          {types.length === 0 ? null : (
+            <>
+              <ShelfRow
+                name="Types"
+                count={types.length}
+                label={rowLabel(['Types', typesBadge, countOf(types.length, 'type')])}
+                badge={typesBadge}
+                first
+                expanded={typesUnfolded}
+                reducedMotion={reducedMotion}
+                onPress={() => toggle('types')}
+              />
+              {typesUnfolded ? (
+                <TypeList
+                  types={types}
+                  actionsOf={(type) => menuOf(actions.typeActions(type, types))}
+                  onOpen={({ key, name }) => onOpen({ kind: 'type', id: key, name })}
+                />
+              ) : null}
+            </>
+          )}
+          {carried.length === 0 ? null : (
+            <>
+              <ShelfRow
+                name="Tags"
+                count={carried.length}
+                label={rowLabel(['Tags', countOf(carried.length, 'tag')])}
+                first={types.length === 0}
+                expanded={tagsUnfolded}
+                reducedMotion={reducedMotion}
+                onPress={() => toggle('tags')}
+              />
+              {tagsUnfolded ? (
+                <TagList
+                  tags={carried}
+                  actionsOf={(tag) => menuOf(actions.tagActions(tag, tags))}
+                  onOpen={({ id, name }) => onOpen({ kind: 'tag', id, name })}
+                />
+              ) : null}
+            </>
+          )}
+        </ShelfSection>
+      )}
+      {/* Every row has gestures: the help line comes with the first one. */}
+      {categories.length + types.length + carried.length === 0 ? null : (
+        <ThemedText size="caption" color="textMuted" style={{ textAlign: 'center' }}>
+          Appui long sur une catégorie, un type ou un tag pour le gérer.
+        </ThemedText>
+      )}
+    </>
+  );
+}

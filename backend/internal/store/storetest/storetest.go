@@ -20,6 +20,7 @@ import (
 	"encoding/json"
 	"net/url"
 	"path/filepath"
+	"strconv"
 	"testing"
 	"time"
 
@@ -260,7 +261,7 @@ func buryCategory(t testing.TB, path, what, userID string, id int64, targetID *i
 		date := at.UTC().Format(store.TimeLayout)
 		return tx.ExecContext(context.Background(),
 			`UPDATE categories SET name = '', name_key = '', description = NULL, proposal_reason = NULL, color = NULL,
-			   merged_into_id = ?, deleted_at = ?, updated_at = ?, change_seq = ?
+			   icon = NULL, position = NULL, merged_into_id = ?, deleted_at = ?, updated_at = ?, change_seq = ?
 			 WHERE user_id = ? AND id = ? AND deleted_at IS NULL`,
 			targetID, date, date, seq, userID, id)
 	})
@@ -599,6 +600,15 @@ func RefuseItemWrites(t testing.TB, path, userID, itemID, toStatus string) {
 		when += " AND NEW.status = " + quoted(t, toStatus)
 	}
 	refuse(t, path, "items", "storetest_refuse_item_"+itemID+toStatus, when)
+}
+
+// RefuseCategoryWrites makes every later update of the category id of userID fail, by a trigger of
+// the database at path: an operation that writes several categories then fails in the middle
+// (category-order design D4).
+func RefuseCategoryWrites(t testing.TB, path, userID string, id int64) {
+	t.Helper()
+	text := strconv.FormatInt(id, 10)
+	refuse(t, path, "categories", "storetest_refuse_category_"+text, "OLD.user_id = "+quoted(t, userID)+" AND OLD.id = "+text)
 }
 
 // RefuseBatchWrites makes every later update of the batch batchID of userID fail, by a trigger

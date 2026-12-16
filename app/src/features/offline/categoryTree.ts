@@ -4,11 +4,14 @@ import type { components } from '@/api/schema.gen';
 
 type Category = components['schemas']['Category'];
 
-/** A category with those directly under it, by name, each with its own. */
+/** A category with those directly under it, in the order of the user, each with its own. */
 export type CategoryNode = Category & { subcategories: CategoryNode[] };
 
 /** A row of a list of categories: those above it, its root first, and how many they are. */
 export type CategoryRowOfTree = { category: CategoryNode; parents: Category[]; depth: number };
+
+/** What a category shows, and those below it without their own. */
+type CategoryDisplay = Pick<Category, 'display_color' | 'display_icon'>;
 
 /** A category as the copy stores it. */
 export type CategoryRow = {
@@ -20,19 +23,42 @@ export type CategoryRow = {
   row: string;
 };
 
-/** The order of names shown to the user, the same for every list. */
+/**
+ * The answer a row keeps: an older server sent no icon (category-icons design D7), nor any position
+ * (category-order design D1).
+ */
+export type StoredCategory = Omit<Category, 'icon' | 'display_icon' | 'position'> &
+  Partial<Pick<Category, 'icon' | 'display_icon' | 'position'>>;
+
+/** What is shown of a category without any icon, nor above it (RG-130). */
+const DEFAULT_ICON: Category['display_icon'] = 'folder';
+
+/** The order of names shown to the user, for the types and the tags. */
 export function byName(a: { name: string }, b: { name: string }): number {
   return a.name.localeCompare(b.name, 'fr');
 }
 
 /**
- * The tree of the rows, every one exactly once: the roots by name, each with those under it by
- * name. A category whose parent is absent is among the roots. So is one category of a loop, the
- * smallest id, with the others under it: a sync cut between two pages leaves one until the next.
+ * The order of siblings (RG-132): those with a position first, by position, then the others by
+ * name; the id settles what is left. The one order of every list of categories.
+ */
+export function bySiblingOrder(
+  a: Pick<Category, 'id' | 'name' | 'position'>,
+  b: Pick<Category, 'id' | 'name' | 'position'>,
+): number {
+  const [first, second] = [a.position ?? Infinity, b.position ?? Infinity];
+  return (first === second ? 0 : first - second) || byName(a, b) || a.id - b.id;
+}
+
+/**
+ * The tree of the rows, every one exactly once: the roots, each with those under it, siblings in
+ * the order of the user (`bySiblingOrder`). A category whose parent is absent is among the roots.
+ * So is one category of a loop, the smallest id, with the others under it: a sync cut between two
+ * pages leaves one until the next.
  *
- * Each category has the colour to show (its own, else that of the nearest category above with one,
- * else what the server sent for the highest, RG-59) and the number of items in it and below it,
- * from `own`, the number directly in each.
+ * Each category has the colour and the icon to show (its own, else that of the nearest category
+ * above with one, else what the server sent for the highest, RG-59, RG-130) and the number of items
+ * in it and below it, from `own`, the number directly in each.
  */
 export function categoryTree(
   rows: readonly CategoryRow[],
@@ -53,19 +79,25 @@ export function categoryTree(
   }
 
   const placed = new Set<number>();
-  const nodeOf = (row: CategoryRow, colourAbove: string | null): CategoryNode => {
+  const nodeOf = (row: CategoryRow, above: CategoryDisplay | null): CategoryNode => {
     placed.add(row.id);
-    const colour = row.color ?? colourAbove ?? row.display_color;
+    const stored = JSON.parse(row.row) as StoredCategory;
+    const display = {
+      display_color: row.color ?? above?.display_color ?? row.display_color,
+      display_icon: stored.icon ?? above?.display_icon ?? stored.display_icon ?? DEFAULT_ICON,
+    };
     const subcategories = (under.get(row.id) ?? [])
       .filter((child) => !placed.has(child.id))
-      .sort(byName)
-      .map((child) => nodeOf(child, colour));
+      .map((child) => nodeOf(child, display))
+      .sort(bySiblingOrder);
     return {
-      ...(JSON.parse(row.row) as Category),
+      ...stored,
       parent_id: row.parent_id,
       name: row.name,
       color: row.color,
-      display_color: colour,
+      icon: stored.icon ?? null,
+      position: stored.position ?? null,
+      ...display,
       item_count: subcategories.reduce((sum, sub) => sum + sub.item_count, own.get(row.id) ?? 0),
       subcategories,
     };
@@ -77,7 +109,7 @@ export function categoryTree(
       tree.push(nodeOf(firstOfLoop(row, parentOf), null));
     }
   }
-  return tree.sort(byName);
+  return tree.sort(bySiblingOrder);
 }
 
 /** The category of smallest id in the loop found going up from a row no root reaches. */

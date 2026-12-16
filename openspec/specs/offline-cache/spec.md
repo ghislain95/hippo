@@ -275,19 +275,6 @@ The list SHALL filter by content type key, by category with every category below
 - **WHEN** the list is filtered on Dev, then on Tech
 - **THEN** it holds the items of Dev and Java & Spring, then those of the three
 
-### Requirement: Pinned items come first within a category
-With a category filter and no search, pinned items SHALL come first, then the others, each group newest first. Without a category filter, with À trier or with a search, pinned items MUST NOT be put first (RG-77, RG-95).
-
-#### Scenario: Pinned items come first in a category
-- **GIVEN** in Cuisine an older pinned item and a newer item not pinned
-- **WHEN** the list is filtered on Cuisine
-- **THEN** the pinned item comes first
-
-#### Scenario: Pinned items keep their place without a category
-- **GIVEN** an older pinned item and a newer item not pinned
-- **WHEN** the list is read without filter
-- **THEN** the newer item comes first
-
 ### Requirement: The search matches every word from its start, ignoring case and accents
 A search SHALL find the items where each word of the query appears in the title, the fiche, the capture note, the annotations or the tag names, as a whole word or as the start of a word, ignoring case and accents; private items SHALL be found (RG-11, RG-78, RG-95, RG-97).
 
@@ -529,12 +516,12 @@ The copy SHALL give as the item to resume the item in progress whose `read_progr
 - **THEN** there is none
 
 ### Requirement: An item is read with the names the copy holds
-The copy SHALL give an item by its id with its category (name, root, colour), its content type name and its tags as the list gives them, and nothing for an id it does not hold (ADR-0035).
+The copy SHALL give an item by its id with its category (name, those above it, colour, icon), its content type name and its tags as the list gives them, and nothing for an id it does not hold (RG-130, ADR-0035).
 
 #### Scenario: An item is read with its category and type names
 - **GIVEN** a recipe in Cuisine
 - **WHEN** it is read with its names
-- **THEN** its category is Cuisine with its colour, and its type name is « Recette »
+- **THEN** its category is Cuisine with its colour and its icon, and its type name is « Recette »
 
 #### Scenario: An unknown id has no names
 - **WHEN** an id the copy does not hold is read with its names
@@ -660,3 +647,85 @@ The item to resume SHALL take into account the pending reading writes, dated whe
 - **GIVEN** a copy holding an item in progress read yesterday and an item to read with a fiche
 - **WHEN** the second is opened without network
 - **THEN** it is the item to resume
+
+### Requirement: A category's icon is its own, else that of the nearest category above
+The copy SHALL give each category the icon to show: its own icon; else that of the nearest category above it in the copy that has one; else the `display_icon` the server sent for the highest category above it in the copy, itself when there is none; else `folder`. A category stored before the server had icons SHALL be given by the same rule, without a new full sync and without dropping the copy (RG-97, RG-130).
+
+#### Scenario: A subcategory takes the new icon of the category above
+- **GIVEN** a root with the icon `book`, its subcategory without icon and one without icon under that one, synced
+- **WHEN** a sync answers the root with the icon `film` and nothing else
+- **THEN** the three have the icon `film`
+
+#### Scenario: A subcategory keeps its own icon
+- **GIVEN** a root with the icon `book` and its subcategory with the icon `film`
+- **WHEN** the categories are read
+- **THEN** the subcategory's icon is `film`
+
+#### Scenario: A category whose parent is not in the copy takes the icon the server sent
+- **GIVEN** a category without icon, sent with `display_icon` `book`, whose parent the copy does not hold, and one without icon under it
+- **WHEN** the categories are read
+- **THEN** both icons are `book`
+
+#### Scenario: A copy filled before the icons shows folders, then the icons
+- **GIVEN** a copy whose categories were stored by a server without icons
+- **WHEN** the categories are read, then an incremental sync answers one of them with the icon `book`, and they are read again
+- **THEN** every icon is `folder`, then that category and those below it without icon have `book`, the items and the sync token of the copy were kept, and no full sync was sent
+
+### Requirement: Pinned items come first in the lists that ask for them
+A list asked with the pinned items first SHALL give them first, then the others, each newest first, whatever its filters. With a search or with À trier, pinned items MUST NOT be put first. A list that does not ask for it SHALL be newest first (RG-77, RG-95, RG-100, RG-131).
+
+#### Scenario: Pinned items come first in a category
+- **GIVEN** in Cuisine an older pinned item and a newer item not pinned
+- **WHEN** the list of Cuisine is read with the pinned items first
+- **THEN** the pinned item comes first
+
+#### Scenario: Pinned items come first without any filter and with any other
+- **GIVEN** an older pinned item and a newer item not pinned, both to read and of the type Recette
+- **WHEN** the list is read with the pinned items first, without filter, then on « to read », then on Recette
+- **THEN** the pinned item comes first each time
+
+#### Scenario: Pinned items keep their place in À trier and during a search
+- **GIVEN** two items without category titled « Levain », an older pinned one and a newer one not pinned
+- **WHEN** the list is read with the pinned items first, on À trier, then searched for `levain`
+- **THEN** the newer item comes first both times
+
+#### Scenario: A list that does not ask for the pinned items first is newest first
+- **GIVEN** an older pinned item and a newer item not pinned
+- **WHEN** the list of Aujourd'hui is read
+- **THEN** the newer item comes first
+
+### Requirement: The copy gives the dates of a whole list
+For any filters, the copy SHALL give the capture date and the pin of every item the list holds, read or not yet, so that a list can be cut by date with true numbers from its first page (RG-131).
+
+#### Scenario: The dates cover the items not read yet
+- **GIVEN** 120 items in Cuisine, 3 of them pinned, and one item in Dev
+- **WHEN** the first 50 items of Cuisine and the dates of the list are read
+- **THEN** there are 120 dates, 3 of them pinned, as many as the count of the list
+
+#### Scenario: A year of captures is dated quickly
+- **GIVEN** a copy of 10 000 items
+- **WHEN** the dates of the whole library and the five counts of the shelves are read
+- **THEN** each is answered within a second
+
+### Requirement: The copy gives the categories in the order of the user
+The copy SHALL give the categories of one parent, and the roots, in this order: those with a position first, by position, then the others by name in French order, accents and case aside. A category stored without a position, by a server or an app older than the positions, has none (RG-97, RG-132).
+
+#### Scenario: Arranged siblings come first, then the others by name
+- **GIVEN** under Tech, IA at the position 1, Dev at the position 2, then Zéro déchet, Écologie and Cloud without any
+- **WHEN** the categories are read
+- **THEN** they are, under Tech, IA, Dev, Cloud, Écologie, Zéro déchet
+
+#### Scenario: Siblings never arranged come by name whatever the others do
+- **GIVEN** the roots Tech and Cuisine arranged in that order, and Java and Go under Tech without a position
+- **WHEN** the categories are read
+- **THEN** they are Tech, Go, Java, then Cuisine
+
+#### Scenario: A copy filled before the positions keeps its order
+- **GIVEN** a copy whose categories were stored without the member `position`
+- **WHEN** the categories are read, then a sync answers one of them with the position 1
+- **THEN** they come by name, then that one first
+
+#### Scenario: Positions half received still give every category
+- **GIVEN** three roots arranged, and a sync cut after the page that gives the last one the position of the first
+- **WHEN** the categories are read
+- **THEN** the three are given once each, the two of the same position by name

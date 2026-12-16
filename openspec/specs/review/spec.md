@@ -5,6 +5,8 @@ Describes the review: what `GET /api/review` shows of what the AI filed since th
 
 Terms used below: **the user** is the authenticated user, **another user** a second user of the same database; **completing the review** is `POST /api/review/done`; **the review date** is `last_review_at`; a **proposal** is a `proposed` category or content type. Every scenario runs on a real SQLite database with every migration applied; dates come from a clock the test sets; the other user's data and deleted proposals are written by test fixtures.
 
+Unless a scenario says « a user just created » or « a new user », its users have the former starting tree: the 24 categories of two levels `docs/metier.md` § 6 held before 16 December 2026, which the only user in production has.
+
 ## Requirements
 
 ### Requirement: The review lists the items analysed since the last review

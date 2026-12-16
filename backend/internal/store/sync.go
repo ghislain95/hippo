@@ -65,21 +65,25 @@ type SyncPosition struct {
 	ID   string
 }
 
-// SyncCategory is a category as a sync answers it, with its colour, the one it inherits and the
-// user's live items in it and in every live category below it.
+// SyncCategory is a category as a sync answers it, with its colour and its icon, those it inherits
+// and the user's live items in it and in every live category below it.
 type SyncCategory struct {
 	Category
 	ProposalReason *string
 	Color          *string
 	InheritedColor *string // the colour of the nearest category above that has one, nil when none has
+	Icon           *string // a key of the contract's list (RG-130)
+	InheritedIcon  *string // the icon of the nearest category above that has one, nil when none has
+	Position       *int    // among its siblings, nil when it has none (RG-132)
 	CreatedAt      time.Time
 	UpdatedAt      time.Time
 	ItemCount      int
 }
 
 // DefaultCategoryColor is the display colour of a category when neither it nor any category above
-// it has a colour (RG-59 covers inheritance only): the Dev blue of the category palette chosen on
-// 7 December 2026 (change category-palette), whose dark pair the app holds. Changing it changes
+// it has a colour (RG-59 covers inheritance only): the blue of the category palette chosen on 7
+// December 2026 (change category-palette), the one of « Tech » in the starting tree and of « Dev »
+// in the former one, whose dark pair the app holds. Changing it changes
 // the displayed colour of every category that falls back to it, and the constant alone advances
 // no change_seq: such a change needs a migration that advances those categories, as
 // 00014_category_palette.sql does, or the app's copy keeps the old colour.
@@ -95,6 +99,24 @@ func (c SyncCategory) DisplayColor() string {
 		return *c.InheritedColor
 	default:
 		return DefaultCategoryColor
+	}
+}
+
+// DefaultCategoryIcon is the icon of a category when neither it nor any category above it has one
+// (RG-130), a key of the contract's list. As for DefaultCategoryColor, changing it needs a migration
+// that advances the categories that fall back to it.
+const DefaultCategoryIcon = "folder"
+
+// DisplayIcon is the icon to display: the category's own, else the one it inherits, else the default
+// (RG-130).
+func (c SyncCategory) DisplayIcon() string {
+	switch {
+	case c.Icon != nil:
+		return *c.Icon
+	case c.InheritedIcon != nil:
+		return *c.InheritedIcon
+	default:
+		return DefaultCategoryIcon
 	}
 }
 
@@ -346,7 +368,7 @@ const (
 	syncContentTypesSelect = `SELECT ct.id, ct.key, ct.name, ct.status, ct.has_template, ct.change_seq, ct.proposal_reason,
 		   (SELECT COUNT(*) FROM items i WHERE i.user_id = ? AND i.type_id = ct.id AND i.deleted_at IS NULL)
 		 FROM content_types ct WHERE ct.deleted_at IS NULL AND ct.key IN `
-	syncCategoriesSelect = `SELECT c.id, c.name, c.description, c.parent_id, c.status, c.change_seq, c.proposal_reason, c.color,
+	syncCategoriesSelect = `SELECT c.id, c.name, c.description, c.parent_id, c.status, c.change_seq, c.proposal_reason, c.color, c.icon, c.position,
 		   c.created_at, c.updated_at,
 		   (SELECT COUNT(*) FROM items i WHERE i.user_id = c.user_id AND i.deleted_at IS NULL
 		     AND i.category_id IN (
@@ -429,7 +451,7 @@ func syncContentTypes(ctx context.Context, tx *sql.Tx, userID string, keys []any
 	return inOrder(keys, byKey)
 }
 
-// syncCategories reads the live categories of userID among ids, with the colour each inherits and
+// syncCategories reads the live categories of userID among ids, with the colour and icon each inherits and
 // the number of userID's live items in each and in every live category below it.
 func syncCategories(ctx context.Context, tx *sql.Tx, userID string, ids []any) ([]SyncCategory, error) {
 	if len(ids) == 0 {
@@ -439,7 +461,7 @@ func syncCategories(ctx context.Context, tx *sql.Tx, userID string, ids []any) (
 	if err != nil {
 		return nil, fmt.Errorf("read synced categories: %w", err)
 	}
-	// The nearest colour needs an order by depth: read in Go, not in SQL.
+	// The nearest colour and icon need an order by depth: read in Go, not in SQL.
 	tree, err := readCategoryTree(ctx, tx, userID)
 	if err != nil {
 		return nil, fmt.Errorf("read synced categories: %w", err)
@@ -453,17 +475,19 @@ func syncCategories(ctx context.Context, tx *sql.Tx, userID string, ids []any) (
 	byID := map[string]SyncCategory{}
 	for rows.Next() {
 		var (
-			c                          SyncCategory
-			description, reason, color sql.Null[string]
-			parentID                   sql.Null[int64]
-			createdAt, updatedAt       string
+			c                                SyncCategory
+			description, reason, color, icon sql.Null[string]
+			parentID                         sql.Null[int64]
+			position                         sql.Null[int]
+			createdAt, updatedAt             string
 		)
-		if err := rows.Scan(&c.ID, &c.Name, &description, &parentID, &c.Status, &c.ChangeSeq, &reason, &color,
+		if err := rows.Scan(&c.ID, &c.Name, &description, &parentID, &c.Status, &c.ChangeSeq, &reason, &color, &icon, &position,
 			&createdAt, &updatedAt, &c.ItemCount); err != nil {
 			return nil, fmt.Errorf("read synced categories: %w", err)
 		}
-		c.Description, c.ParentID, c.ProposalReason, c.Color = ptr(description), ptr(parentID), ptr(reason), ptr(color)
-		c.InheritedColor = tree.inheritedColor(c.ID)
+		c.Description, c.ParentID, c.ProposalReason, c.Color, c.Icon = ptr(description), ptr(parentID), ptr(reason), ptr(color), ptr(icon)
+		c.Position = ptr(position)
+		c.InheritedColor, c.InheritedIcon = tree.inheritedColor(c.ID), tree.inheritedIcon(c.ID)
 		if c.CreatedAt, err = parseTime(createdAt); err != nil {
 			return nil, fmt.Errorf("read category %d: created_at: %w", c.ID, err)
 		}

@@ -258,23 +258,26 @@ func TestStartingSources(t *testing.T) {
 				counts["link-only"]++
 			}
 		}
-		if len(feeds) != 37 || counts["active"] != 37 || counts["general"] != 16 || counts["tech"] != 21 || counts["link-only"] != 6 {
-			t.Errorf("%d sources %v, want 37 active, 16 general, 21 tech, 6 link-only", len(feeds), counts)
+		if len(feeds) != 44 || counts["active"] != 44 || counts["general"] != 16 || counts["tech"] != 28 || counts["link-only"] != 7 {
+			t.Errorf("%d sources %v, want 44 active, 16 general, 28 tech, 7 link-only", len(feeds), counts)
 		}
-		if lines := h.logLines("news sources synchronised"); len(lines) != 1 || lines[0]["added"] != 37.0 || lines[0]["changed"] != 0.0 || lines[0]["deactivated"] != 0.0 {
-			t.Errorf("log lines %v, want 37 sources added", lines)
+		if world, business := feeds["bbc-world"].Media, feeds["bbc-business"].Media; world != "BBC" || business != world {
+			t.Errorf("media of the BBC sources: %q and %q, want the same one", world, business)
+		}
+		if lines := h.logLines("news sources synchronised"); len(lines) != 1 || lines[0]["added"] != 44.0 || lines[0]["changed"] != 0.0 || lines[0]["deactivated"] != 0.0 {
+			t.Errorf("log lines %v, want 44 sources added", lines)
 		}
 	})
 
-	t.Run("every starting source has a key of its own, a name and an https address", func(t *testing.T) {
+	t.Run("every starting source has a key of its own, a name, a media and an https address", func(t *testing.T) {
 		keys, addresses := map[string]bool{}, map[string]bool{}
 		for _, s := range news.StartingSources() {
 			u, err := url.Parse(s.URL)
 			if err != nil || u.Scheme != "https" || u.Host == "" {
 				t.Errorf("%s: address %q, want an https one", s.Key, s.URL)
 			}
-			if s.Key == "" || s.Name == "" || keys[s.Key] || addresses[s.URL] {
-				t.Errorf("source %+v: its key, name or address is missing or taken", s)
+			if s.Key == "" || s.Name == "" || s.Media == "" || keys[s.Key] || addresses[s.URL] {
+				t.Errorf("source %+v: its key, name, media or address is missing or taken", s)
 			}
 			keys[s.Key], addresses[s.URL] = true, true
 		}

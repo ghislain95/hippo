@@ -188,3 +188,44 @@ func TestMergeTargetForm(t *testing.T) {
 		t.Errorf("checkMergeTarget(1) = %v, want nil", err)
 	}
 }
+
+// The refusals of an arrangement through the API are the scenario « An arrangement outside the
+// contract is refused » (internal/httpapi); these are the forms alone, and what they accept.
+func TestArrangementForm(t *testing.T) {
+	move := func(id int64, parent *int64) store.CategoryMove { return store.CategoryMove{ID: id, ParentID: parent} }
+	order := func(parent *int64, ids ...int64) store.CategoryOrder {
+		return store.CategoryOrder{ParentID: parent, IDs: ids}
+	}
+	one, two, zero := ptrTo(int64(1)), ptrTo(int64(2)), ptrTo(int64(0))
+	for _, c := range []struct {
+		name  string
+		a     store.CategoryArrangement
+		field string // "" for an arrangement in its form
+	}{
+		{"moves alone", store.CategoryArrangement{Moves: []store.CategoryMove{move(3, nil), move(4, one)}}, ""},
+		{"orders alone", store.CategoryArrangement{Orders: []store.CategoryOrder{order(nil, 3), order(one, 5, 4), order(two, 6)}}, ""},
+		{"an empty list", store.CategoryArrangement{Moves: []store.CategoryMove{}}, ""},
+		{"a category in two orders", store.CategoryArrangement{Orders: []store.CategoryOrder{order(nil, 3), order(one, 3)}}, ""},
+		{"no list", store.CategoryArrangement{}, "body"},
+		{"a move of 0", store.CategoryArrangement{Moves: []store.CategoryMove{move(0, nil)}}, "category_id"},
+		{"a move under 0", store.CategoryArrangement{Moves: []store.CategoryMove{move(3, zero)}}, "parent_id"},
+		{"a category moved twice", store.CategoryArrangement{Moves: []store.CategoryMove{move(3, one), move(4, one), move(3, nil)}}, "moves"},
+		{"an order under 0", store.CategoryArrangement{Orders: []store.CategoryOrder{order(zero, 3)}}, "parent_id"},
+		{"the roots ordered twice", store.CategoryArrangement{Orders: []store.CategoryOrder{order(nil, 3), order(nil, 4)}}, "orders"},
+		{"siblings ordered twice", store.CategoryArrangement{Orders: []store.CategoryOrder{order(one, 3), order(ptrTo(int64(1)), 4)}}, "orders"},
+		{"an order without category", store.CategoryArrangement{Orders: []store.CategoryOrder{order(nil)}}, "category_ids"},
+		{"an id below 1 in an order", store.CategoryArrangement{Orders: []store.CategoryOrder{order(nil, 3, -1)}}, "category_ids"},
+		{"a category twice in an order", store.CategoryArrangement{Orders: []store.CategoryOrder{order(nil, 3, 4, 3)}}, "category_ids"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			err := checkArrangement(c.a)
+			if c.field == "" {
+				if err != nil {
+					t.Errorf("refused: %v", err)
+				}
+				return
+			}
+			wantRefused(t, err, c.field)
+		})
+	}
+}

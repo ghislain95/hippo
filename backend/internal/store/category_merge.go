@@ -33,12 +33,13 @@ type CategoryMerge struct {
 // way, level after level (planMerge). The category and those merged are then tombstones without
 // content, which keep where they went. A proposed target becomes active when the category is
 // active, and so does a subcategory merged into when the one that joins it is; nothing else of the
-// target or of an item changes: name, description, colour; status, pin, corrections, analysis date.
+// target or of an item changes: name, description, colour, icon, position; status, pin, corrections, analysis
+// date. A category that moves loses its position (RG-132).
 //
 // The rows are written, each with its own change_seq, in an order that leaves no partial copy
 // with a row whose category it lacks, as long as nothing writes these rows again before the sync:
-// the rows made active, the subcategories moved, those below whose displayed colour changed, the
-// items, then the tombstones, the deepest first, the category's own last.
+// the rows made active, the subcategories moved, those below whose displayed colour or icon
+// changed, the items, then the tombstones, the deepest first, the category's own last.
 //
 // It returns, in this order, ErrNotFound for an unknown, deleted or another user's category,
 // ErrInvalidMergeTarget for a merge into itself, ErrUnknownCategory for a target that is no live
@@ -190,7 +191,7 @@ func (m mergePlan) write(ctx context.Context, tx *sql.Tx, userID string, before 
 		}
 		movedIDs = append(movedIDs, move.id)
 	}
-	if err := writeChangedColors(ctx, tx, userID, before, movedIDs, date); err != nil {
+	if err := writeChangedDisplays(ctx, tx, userID, before, movedIDs, date); err != nil {
 		return 0, err
 	}
 	moved, err := m.moveItems(ctx, tx, userID, date)
@@ -208,11 +209,13 @@ func (m mergePlan) write(ctx context.Context, tx *sql.Tx, userID string, before 
 	return moved, nil
 }
 
-// releaseName sets the normalised name of the live category id of userID, about to be merged, to
-// NULL, which the unique index ignores: the one of the same name it holds may have to take its
-// place under the same parent, while its tombstone must stay the last row written. name_key is not
-// synced, so no change_seq is taken. writeCategoryTombstone writes the empty key in the same
-// transaction: no reader and no start-up (fillCategoryKeys) sees the NULL.
+// releaseName sets the normalised name of the live category id of userID to NULL, which the unique
+// index ignores. One about to be merged: the one of the same name it holds may have to take its
+// place under the same parent, while its tombstone must stay the last row written. One an
+// arrangement gives another parent: its name may be swapped with that of another one moved.
+// name_key is not synced, so no change_seq is taken. writeCategoryTombstone writes the empty key, or
+// arrangementPlan.write the name back, in the same transaction: no reader and no start-up
+// (fillCategoryKeys) sees the NULL.
 func releaseName(ctx context.Context, tx *sql.Tx, userID string, id int64) error {
 	if _, err := tx.ExecContext(ctx,
 		`UPDATE categories SET name_key = NULL WHERE user_id = ? AND id = ? AND deleted_at IS NULL`, userID, id); err != nil {
@@ -221,11 +224,12 @@ func releaseName(ctx context.Context, tx *sql.Tx, userID string, id int64) error
 	return nil
 }
 
-// The writes of a merge on a category that stays, each of one column and the dates of the sync.
+// The writes of a merge on a category that stays, each of one value and the dates of the sync. A
+// category given another parent arrives among its new siblings without a position (RG-132).
 const (
 	activateCategory = `UPDATE categories SET status = ?, updated_at = ?, change_seq = ?
 		WHERE user_id = ? AND id = ? AND deleted_at IS NULL`
-	moveCategory = `UPDATE categories SET parent_id = ?, updated_at = ?, change_seq = ?
+	moveCategory = `UPDATE categories SET parent_id = ?, position = NULL, updated_at = ?, change_seq = ?
 		WHERE user_id = ? AND id = ? AND deleted_at IS NULL`
 )
 

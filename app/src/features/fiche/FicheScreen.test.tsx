@@ -25,6 +25,8 @@ import { writeAnswers } from '@/testing/fakeWrites';
 import {
   goBack,
   inTab,
+  inTop,
+  openList,
   layOutFiche,
   listedTitles,
   press,
@@ -393,10 +395,14 @@ describe("A card opens the item's fiche", () => {
       await settle(50);
     };
     for (const tab of ['library', 'today'] as const) {
-      const list = tab === 'library' ? '/library' : '/';
-      await pressTab(tab);
+      const list = tab === 'library' ? '/list' : '/';
+      if (tab === 'library') {
+        await openList({ kind: 'all' });
+      } else {
+        await pressTab(tab);
+      }
       for (const item of [first, second]) {
-        const card = inTab(tab).getByRole('button', { name: new RegExp(`^${item.title}`) });
+        const card = inTop(tab).getByRole('button', { name: new RegExp(`^${item.title}`) });
         await act(async () => {
           card.props.onClick(pressEvent);
           card.props.onClick(pressEvent);
@@ -407,22 +413,6 @@ describe("A card opens the item's fiche", () => {
         expect(app.pathname()).toBe(list);
       }
     }
-  });
-
-  test('a double press on a filter opens its sheet once', async () => {
-    const app = await renderApp({ content: {} });
-    await pressTab('library');
-    const chip = inTab('library').getByRole('button', { name: 'Tags' });
-
-    await act(async () => {
-      chip.props.onClick(pressEvent);
-      chip.props.onClick(pressEvent);
-    });
-    await settle(50);
-    expect(app.pathname()).toBe('/filter/tags');
-    await press(screen.getByRole('button', { name: 'OK' }));
-
-    expect(app.pathname()).toBe('/library');
   });
 });
 

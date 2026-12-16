@@ -462,7 +462,10 @@ func (e *environment) open(ctx context.Context) (err error) {
 	if e.temp, _, err = extraction.OpenTempDir(filepath.Join(e.dir, "tmp")); err != nil {
 		return err
 	}
-	e.userID, err = e.store.EnsureSingleUser(ctx, "evalprompt") // no API, so no token to hash
+	// The former starting tree, frozen: the requests keep their bytes, and the paths the cases
+	// expect stay true, whatever tree a new user gets (category-icons design D5). No API, so no
+	// token to hash.
+	e.userID, err = e.store.CreateUserWithTree(ctx, "owner", "evalprompt", store.FormerStartingTree)
 	return err
 }
 

@@ -1,0 +1,64 @@
+import { StyleSheet, View } from 'react-native';
+
+import { oneLine } from '@/features/classification/names';
+import { pathOf } from '@/features/offline/categoryTree';
+import { CategoryIcon } from '@/ui/CategoryIcon';
+import { itemCount } from '@/ui/itemCount';
+import { ThemedText } from '@/ui/ThemedText';
+import { useTheme } from '@/ui/theme/useTheme';
+
+import { resultCount } from './resultCount';
+import type { ShownList } from './useList';
+
+/**
+ * Under the title of a category's page, its icon, the path above it and the number of items listed:
+ * « Tech · 12 éléments ». iOS draws no icon in a title (library-shelves design D1).
+ */
+export function PageSummary({ list }: { list: ShownList }) {
+  const theme = useTheme();
+  const { category, count, narrowed, answered } = list;
+  if (!answered) {
+    // Nothing to say yet, and its room: what is below will not move.
+    return (
+      <View
+        testID="page-summary"
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+        style={[styles.line, styles.unseen]}
+      >
+        <CategoryIcon icon="folder" colour={theme.colors.accent} depth={0} />
+        <ThemedText size="callout"> </ThemedText>
+      </View>
+    );
+  }
+  const parents = category?.parents ?? [];
+  const above = parents.at(-1);
+  const path = above === undefined ? [] : [oneLine(pathOf(above, parents.slice(0, -1)))];
+  return (
+    <View testID="page-summary" style={[styles.line, { gap: theme.spacing.sm }]}>
+      {category === null ? null : (
+        <CategoryIcon
+          icon={category.category.display_icon}
+          colour={category.category.display_color}
+          depth={0}
+        />
+      )}
+      <ThemedText size="callout" color="textMuted" style={styles.text}>
+        {[...path, narrowed ? resultCount(count) : itemCount(count)].join(' · ')}
+      </ThemedText>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  line: {
+    alignItems: 'center',
+    flexDirection: 'row',
+  },
+  unseen: {
+    opacity: 0,
+  },
+  text: {
+    flexShrink: 1,
+  },
+});

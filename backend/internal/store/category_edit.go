@@ -31,12 +31,16 @@ type CategoryEdit struct {
 	// Name is the new name, trimmed.
 	Name *string
 	// ParentID is a live category of the user, active or proposed, at any level, neither the
-	// category itself nor one below it; cleared, the category is a root.
+	// category itself nor one below it; cleared, the category is a root. A parent that changes
+	// leaves the category without a position (RG-132).
 	ParentID Change[int64]
 	// Description is trimmed; cleared, none.
 	Description Change[string]
 	// Color is #RRGGBB in upper case; cleared, the category inherits the nearest one above (RG-59).
 	Color Change[string]
+	// Icon is a key of the contract's list; cleared, the category inherits the nearest one above
+	// (RG-130).
+	Icon Change[string]
 	// Accept makes a proposed category active (RG-72).
 	Accept bool
 }
@@ -50,8 +54,9 @@ type CategoryEdit struct {
 // the stored one trimmed, and edit.Accept, make a proposed category active, its reason kept;
 // nothing else does, and no status goes back (RG-72). An edit that changes nothing writes nothing;
 // otherwise the category gets one new change_seq and updated_at. The categories below it follow a
-// move without being written, nor any item; only those whose displayed colour changes are, after
-// it, with nothing but a change_seq and updated_at of their own (RG-59, writeChangedColors).
+// move without being written, nor any item; only those whose displayed colour or icon changes are,
+// after it, with nothing but a change_seq and updated_at of their own (RG-59, RG-130,
+// writeChangedDisplays).
 func (s *Store) UpdateCategory(ctx context.Context, userID string, id int64, edit CategoryEdit) (SyncCategory, error) {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -81,14 +86,14 @@ func (s *Store) UpdateCategory(ctx context.Context, userID string, id int64, edi
 		return SyncCategory{}, err
 	}
 	_, err = tx.ExecContext(ctx,
-		`UPDATE categories SET name = ?, name_key = ?, parent_id = ?, description = ?, color = ?, status = ?, updated_at = ?,
-		   change_seq = ?
+		`UPDATE categories SET name = ?, name_key = ?, parent_id = ?, description = ?, color = ?, icon = ?, position = ?, status = ?,
+		   updated_at = ?, change_seq = ?
 		 WHERE user_id = ? AND id = ? AND deleted_at IS NULL`,
-		next.name, next.nameKey, next.parentID, next.description, next.color, next.status, date, seq, userID, id)
+		next.name, next.nameKey, next.parentID, next.description, next.color, next.icon, next.position, next.status, date, seq, userID, id)
 	if err := asNameTaken(err); err != nil {
 		return SyncCategory{}, fmt.Errorf("update category %d: %w", id, err)
 	}
-	if err := writeChangedColors(ctx, tx, userID, tree, []int64{id}, date); err != nil {
+	if err := writeChangedDisplays(ctx, tx, userID, tree, []int64{id}, date); err != nil {
 		return SyncCategory{}, fmt.Errorf("update category %d: %w", id, err)
 	}
 	updated, err := syncCategory(ctx, tx, userID, id)
@@ -109,6 +114,8 @@ type categoryRow struct {
 	parentID    sql.Null[int64]
 	description sql.Null[string]
 	color       sql.Null[string]
+	icon        sql.Null[string]
+	position    sql.Null[int] // among its siblings (RG-132)
 	status      string
 }
 
@@ -125,9 +132,9 @@ func syncCategory(ctx context.Context, tx *sql.Tx, userID string, id int64) (Syn
 func categoryByID(ctx context.Context, tx *sql.Tx, userID string, id int64) (categoryRow, error) {
 	row := categoryRow{id: id}
 	err := tx.QueryRowContext(ctx,
-		`SELECT name, COALESCE(name_key, ''), parent_id, description, color, status FROM categories
+		`SELECT name, COALESCE(name_key, ''), parent_id, description, color, icon, position, status FROM categories
 		 WHERE user_id = ? AND id = ? AND deleted_at IS NULL`, userID, id).Scan(
-		&row.name, &row.nameKey, &row.parentID, &row.description, &row.color, &row.status)
+		&row.name, &row.nameKey, &row.parentID, &row.description, &row.color, &row.icon, &row.position, &row.status)
 	switch {
 	case errors.Is(err, sql.ErrNoRows):
 		return categoryRow{}, ErrNotFound
@@ -148,11 +155,17 @@ func planCategory(current categoryRow, edit CategoryEdit) categoryRow {
 	if edit.ParentID.Set {
 		next.parentID = nullOf(edit.ParentID.Value)
 	}
+	if next.parentID != current.parentID {
+		next.position = sql.Null[int]{} // it arrives: last where the user arranged, by name elsewhere (RG-132)
+	}
 	if edit.Description.Set && !equalPtr(edit.Description.Value, trimmedOrNil(current.description)) {
 		next.description = nullOf(edit.Description.Value)
 	}
 	if edit.Color.Set {
 		next.color = nullOf(edit.Color.Value)
+	}
+	if edit.Icon.Set {
+		next.icon = nullOf(edit.Icon.Value) // like the colour, accepts nothing (RG-72)
 	}
 	if edit.Accept {
 		next.status = "active"
@@ -227,19 +240,19 @@ func asNameTaken(err error) error {
 	return err
 }
 
-// writeChangedColors gives a new change_seq and updated_at, nothing else, to each live category
-// below one of written whose displayed colour is no longer the one it had in before, each parent
-// before its children: the next sync must answer it (RG-59, category-levels design D4). written are
-// the categories the operation wrote itself, with a colour or a parent that may have changed, none
-// below another.
-func writeChangedColors(ctx context.Context, tx *sql.Tx, userID string, before categoryTree, written []int64, date string) error {
+// writeChangedDisplays gives a new change_seq and updated_at, nothing else, to each live category
+// below one of written whose displayed colour or icon is no longer the one it had in before, each
+// parent before its children, once when both changed: the next sync must answer it (RG-59, RG-130,
+// category-levels design D4). written are the categories the operation wrote itself, with a colour,
+// an icon or a parent that may have changed, none below another.
+func writeChangedDisplays(ctx context.Context, tx *sql.Tx, userID string, before categoryTree, written []int64, date string) error {
 	after, err := readCategoryTree(ctx, tx, userID)
 	if err != nil {
 		return err
 	}
 	for _, top := range written {
 		for _, id := range after.below(top) {
-			if after.displayColor(id) == before.displayColor(id) {
+			if after.display(id) == before.display(id) {
 				continue
 			}
 			seq, err := nextChangeSeq(ctx, tx)
@@ -249,7 +262,7 @@ func writeChangedColors(ctx context.Context, tx *sql.Tx, userID string, before c
 			if _, err := tx.ExecContext(ctx,
 				`UPDATE categories SET updated_at = ?, change_seq = ? WHERE user_id = ? AND id = ? AND deleted_at IS NULL`,
 				date, seq, userID, id); err != nil {
-				return fmt.Errorf("write recoloured category %d: %w", id, err)
+				return fmt.Errorf("write category %d below a change: %w", id, err)
 			}
 		}
 	}
@@ -313,8 +326,8 @@ func writeCategoryTombstone(ctx context.Context, tx *sql.Tx, userID string, id i
 		return err
 	}
 	if _, err := tx.ExecContext(ctx,
-		`UPDATE categories SET name = '', name_key = '', description = NULL, proposal_reason = NULL, color = NULL,
-		   merged_into_id = ?, deleted_at = ?, updated_at = ?, change_seq = ?
+		`UPDATE categories SET name = '', name_key = '', description = NULL, proposal_reason = NULL, color = NULL, icon = NULL,
+		   position = NULL, merged_into_id = ?, deleted_at = ?, updated_at = ?, change_seq = ?
 		 WHERE user_id = ? AND id = ? AND deleted_at IS NULL`, mergedInto, date, date, seq, userID, id); err != nil {
 		return fmt.Errorf("delete category %d: %w", id, err)
 	}

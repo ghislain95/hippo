@@ -7,20 +7,22 @@ import (
 	"net/http"
 	"strconv"
 
+	"github.com/oapi-codegen/nullable"
+
 	"github.com/ghislain95/hippo/backend/internal/auth"
 	"github.com/ghislain95/hippo/backend/internal/classification"
 	"github.com/ghislain95/hippo/backend/internal/store"
 )
 
-// categoriesPath is the instance of the problems of POST /api/categories, and the start of those
-// of a category.
+// categoriesPath is the instance of the problems of POST and PATCH /api/categories, and the start
+// of those of a category.
 const categoriesPath = "/api/categories"
 
 // categoryPath is the instance of the problems of the category id.
 func categoryPath(id int64) string { return categoriesPath + "/" + strconv.FormatInt(id, 10) }
 
 // ListCategories answers the categories of the authenticated user, active and proposed, as the
-// sync answers them, GET /api/categories (E4-07). The rules of the five category operations live
+// sync answers them, GET /api/categories (E4-07). The rules of the six category operations live
 // in internal/classification and the store; the handlers decode, map the refusals and encode
 // (manage-categories design D3, D5).
 func (h *handlers) ListCategories(ctx context.Context, _ ListCategoriesRequestObject) (ListCategoriesResponseObject, error) {
@@ -49,9 +51,14 @@ func (h *handlers) CreateCategory(ctx context.Context, request CreateCategoryReq
 	if request.Body == nil {
 		return createCategoryProblem(invalidCategoryRequest(categoriesPath)), nil
 	}
+	icon, ok := iconChange(request.Body.Icon)
+	if !ok {
+		return createCategoryProblem(invalidCategoryRequest(categoriesPath)), nil
+	}
 	created, err := h.categories.Create(ctx, userID, classification.Creation{
 		Name: request.Body.Name, ParentID: changeOf(request.Body.ParentId).Value,
 		Description: changeOf(request.Body.Description).Value, Color: changeOf(request.Body.Color).Value,
+		Icon: icon.Value,
 	})
 	if err != nil {
 		if problem, ok := categoryProblem(err, categoriesPath); ok {
@@ -70,6 +77,53 @@ func createCategoryProblem(problem Problem) CreateCategoryResponseObject {
 	return CreateCategory400ApplicationProblemPlusJSONResponse{ProblemApplicationProblemPlusJSONResponse(problem)}
 }
 
+// ArrangeCategories moves and orders categories of the authenticated user at once, PATCH
+// /api/categories (RG-132). The nested members are checked before, by strictJSONBodies: a parent_id
+// here is an id or an explicit null.
+func (h *handlers) ArrangeCategories(ctx context.Context, request ArrangeCategoriesRequestObject) (ArrangeCategoriesResponseObject, error) {
+	userID, ok := auth.UserID(ctx)
+	if !ok {
+		return nil, errors.New("arrange categories: no authenticated user")
+	}
+	if request.Body == nil {
+		return arrangeCategoriesProblem(invalidCategoryRequest(categoriesPath)), nil
+	}
+	if err := h.categories.Arrange(ctx, userID, arrangementFromBody(*request.Body)); err != nil {
+		if problem, ok := categoryProblem(err, categoriesPath); ok {
+			return arrangeCategoriesProblem(problem), nil
+		}
+		return nil, fmt.Errorf("arrange categories: %w", err)
+	}
+	return ArrangeCategories204Response{}, nil
+}
+
+// arrangementFromBody maps the decoded CategoryArrangement to the one of the store: an absent list
+// stays nil, an empty one does not.
+func arrangementFromBody(body CategoryArrangement) store.CategoryArrangement {
+	var a store.CategoryArrangement
+	if body.Moves != nil {
+		a.Moves = make([]store.CategoryMove, 0, len(*body.Moves))
+		for _, move := range *body.Moves {
+			a.Moves = append(a.Moves, store.CategoryMove{ID: move.CategoryId, ParentID: changeOf(move.ParentId).Value})
+		}
+	}
+	if body.Orders != nil {
+		a.Orders = make([]store.CategoryOrder, 0, len(*body.Orders))
+		for _, order := range *body.Orders {
+			a.Orders = append(a.Orders, store.CategoryOrder{ParentID: changeOf(order.ParentId).Value, IDs: order.CategoryIds})
+		}
+	}
+	return a
+}
+
+// arrangeCategoriesProblem is problem as an answer of PATCH /api/categories.
+func arrangeCategoriesProblem(problem Problem) ArrangeCategoriesResponseObject {
+	if problem.Status == http.StatusConflict {
+		return ArrangeCategories409ApplicationProblemPlusJSONResponse(problem)
+	}
+	return ArrangeCategories400ApplicationProblemPlusJSONResponse{ProblemApplicationProblemPlusJSONResponse(problem)}
+}
+
 // UpdateCategory renames, moves, describes, recolours or accepts a category of the authenticated
 // user, PATCH /api/categories/{category_id} (E4-07, RG-72, RG-74). A null for a member the
 // contract does not declare nullable is refused before, by strictJSONBodies.
@@ -82,7 +136,11 @@ func (h *handlers) UpdateCategory(ctx context.Context, request UpdateCategoryReq
 	if request.Body == nil {
 		return updateCategoryProblem(invalidCategoryRequest(instance)), nil
 	}
-	updated, err := h.categories.Edit(ctx, userID, request.CategoryId, categoryEditFromBody(*request.Body))
+	edit, ok := categoryEditFromBody(*request.Body)
+	if !ok {
+		return updateCategoryProblem(invalidCategoryRequest(instance)), nil
+	}
+	updated, err := h.categories.Edit(ctx, userID, request.CategoryId, edit)
 	if err != nil {
 		if problem, ok := categoryProblem(err, instance); ok {
 			return updateCategoryProblem(problem), nil
@@ -93,16 +151,32 @@ func (h *handlers) UpdateCategory(ctx context.Context, request UpdateCategoryReq
 }
 
 // categoryEditFromBody maps the decoded CategoryPatch to the edit of classification: absent
-// members stay absent, an explicit null of a nullable member clears it.
-func categoryEditFromBody(body CategoryPatch) classification.Edit {
+// members stay absent, an explicit null of a nullable member clears it. It is false for an icon out
+// of the list.
+func categoryEditFromBody(body CategoryPatch) (classification.Edit, bool) {
+	icon, ok := iconChange(body.Icon)
+	if !ok {
+		return classification.Edit{}, false
+	}
 	edit := classification.Edit{
-		Name: body.Name, ParentID: changeOf(body.ParentId), Description: changeOf(body.Description), Color: changeOf(body.Color),
+		Name: body.Name, ParentID: changeOf(body.ParentId), Description: changeOf(body.Description), Color: changeOf(body.Color), Icon: icon,
 	}
 	if body.Status != nil {
 		status := string(*body.Status)
 		edit.Status = &status
 	}
-	return edit
+	return edit, true
+}
+
+// iconChange is the change of an icon sent by the user, false for a key out of the contract's list,
+// which the generated decoder does not check. It is the one form of a category checked here and not
+// in internal/classification: the list belongs to the contract (category-icons design D2).
+func iconChange(member nullable.Nullable[CategoryIcon]) (store.Change[string], bool) {
+	change := changeOf(member)
+	if change.Value != nil && !change.Value.Valid() {
+		return store.Change[string]{}, false
+	}
+	return store.Change[string]{Set: change.Set, Value: (*string)(change.Value)}, true
 }
 
 // updateCategoryProblem is problem as an answer of PATCH /api/categories/{category_id}.

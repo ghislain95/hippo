@@ -38,3 +38,34 @@ func TestPassWatchArticles(t *testing.T) {
 		}
 	})
 }
+
+// TestPassEditions follows « An edition stays apart from the items and from the AI » of
+// openspec/specs/news-edition/spec.md (RG-112, RG-116).
+func TestPassEditions(t *testing.T) {
+	t.Parallel()
+	t.Run("The nightly analysis sends nothing of an edition", func(t *testing.T) {
+		const word = "zibeline"
+		e := newPassEnv(t)
+		userID := e.user(t, "owner")
+		item := e.link(t, userID, "https://example.com/ordinaire", nil, full)
+		now := time.Now()
+		storetest.AddEdition(t, e.st, userID, store.Edition{Date: now.Format(time.DateOnly), MadeAt: now, Stories: []store.EditionStory{{
+			Section: store.SectionTech,
+			Articles: []store.EditionArticle{
+				{Source: "Le Marais", Media: "Le Marais", Title: "La " + word + " du marais", URL: "https://example.com/veille/" + word, PublishedAt: now},
+			},
+		}}})
+
+		e.run(t, e.passConfig(t))
+
+		bodies := e.ai.Bodies()
+		if len(bodies) != 1 || fmt.Sprint(bodies[0].IDs()) != fmt.Sprint([]string{item}) {
+			t.Fatalf("sent %v in %d bodies, want one batch with only %s", e.sentIDs(), len(bodies), item)
+		}
+		for _, marker := range []string{word, "marais", "Marais"} {
+			if bytes.Contains(bodies[0].Raw, []byte(marker)) {
+				t.Errorf("the body contains %q", marker)
+			}
+		}
+	})
+}

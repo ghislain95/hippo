@@ -19,7 +19,7 @@ Hippo est un **deuxième cerveau** personnel :
 1. **Capturer en un geste**, depuis n'importe quelle appli de l'iPhone.
 2. **Laisser l'IA ranger et résumer pendant la nuit**, dans une forme adaptée à chaque contenu.
 3. **Retrouver en quelques secondes**, et lire confortablement, même hors ligne.
-4. *(V2)* **Se tenir au courant** grâce à un digest du matin construit à partir des sujets suivis.
+4. *(V2)* **Se tenir au courant** grâce à une édition du matin : l'actualité générale, puis les sujets suivis.
 
 Le nom vient de l'hippocampe, la zone du cerveau qui enregistre les souvenirs de la journée et les consolide, en grande partie pendant le sommeil. C'est exactement le rythme de l'appli : on capture le jour, Hippo range la nuit.
 
@@ -32,8 +32,8 @@ Ces principes servent à trancher quand une règle ne couvre pas un cas.
 | **Ne rien perdre** | Sur le contenu technique, une information utile manquante est un bug. Le contenu original est conservé pour pouvoir réanalyser. |
 | **L'IA propose, l'utilisateur dispose** | L'IA range et peut proposer du nouveau, mais ne modifie ni ne supprime jamais ce que l'utilisateur a créé ou corrigé. |
 | **Zéro friction à la capture** | Capturer prend moins de 5 secondes et ne demande aucune décision. Tout le reste peut attendre. |
-| **Rien de bloquant** | Sauter la revue, ne pas lire le digest, être hors ligne : l'appli continue de fonctionner. |
-| **Pas de remplissage** | Aucun quota de contenu. Une fiche courte pour un contenu court, un digest vide un jour calme. |
+| **Rien de bloquant** | Sauter la revue, ne pas lire l'édition du matin, être hors ligne : l'appli continue de fonctionner. |
+| **Pas de remplissage** | Aucun quota de contenu. Une fiche courte pour un contenu court, une édition vide un jour calme. |
 | **Coût maîtrisé** | Chaque appel à l'IA a un coût prévisible, plafonné, et visible. |
 | **Données chez soi** | Les données vivent sur le NAS de l'utilisateur, sont exportables à tout moment dans un format ouvert. |
 
@@ -56,7 +56,7 @@ Ces principes servent à trancher quand une règle ne couvre pas un cas.
 | --- | --- |
 | **V1 — Capture** | Capture de liens, images et notes ; extraction ; analyse de nuit ; 7 types de contenu ; catégories et types proposés ; revue ; lecture avec position ; recherche plein texte ; hors ligne ; export Markdown. |
 | **V1.5 — Recherche** | Recherche sémantique, éléments liés, extraction des reels Instagram, transcription des vidéos YouTube, découpage des contenus très longs, mémo vocal transcrit. |
-| **V2 — Veille** | Sujets suivis, sources, digest du matin, actualité générale, importance, regroupement, surlignage. |
+| **V2 — Veille** | Sujets suivis, sources, édition du matin, actualité générale, importance, regroupement, surlignage. |
 | **V3 — Boucle** | Avis de pertinence, questions de révision, badge « peut-être obsolète », serveur MCP. |
 | **Plus tard** | Questions posées à la base, suggestions de sujets, radar techno, widget iOS. |
 
@@ -188,6 +188,8 @@ stateDiagram-v2
 - **RG-57** — Même logique pour les **types de contenu** : l'IA choisit parmi les types existants ou en propose un nouveau (`proposed`). Un type proposé s'affiche avec le template générique tant qu'il n'a pas de template dédié. Un type proposé dont la clé existe déjà est rangé sous ce type, avec sa fiche générique, comme après une fusion (RG-72). Une réponse de l'IA qui désigne la clé d'un type fusionné, qu'elle le choisisse ou le propose à nouveau, est rangée sous la cible finale de la fusion, avec sa fiche générique, sans compter de tentative ni remettre l'élément en file, tant que la marque de suppression du type fusionné existe (30 jours) ; ensuite, la clé redevient libre pour une nouvelle proposition. *(Précisée le 7 novembre 2026 avec Ghislain. Précisée le 4 décembre 2026 avec Ghislain : la clé d'un type fusionné.)*
 - **RG-58** — **Tags** : 2 à 5 par élément, réutilisés en priorité. Avant de vérifier la réponse, le backend normalise tout tag reçu (minuscules, sans accent, espaces et `_` remplacés par des tirets, 40 caractères maximum) et ignore les doublons. Une suite d'espaces, de `_` ou de tirets devient un seul tiret, et aucun tiret ne reste au début ni à la fin du tag. S'il reste moins de 2 tags distincts, la réponse est rejetée (RG-35). Un tag qui garde un autre caractère que des lettres minuscules sans accent, des chiffres et des tirets (`c++`, `cœur`) rend aussi la réponse invalide. La limite de 2 à 5 tags vaut pour la réponse de l'IA. À la main, un élément porte de 0 à 5 tags, normalisés comme ceux de l'IA, doublons fusionnés ; un tag qui reste invalide après normalisation est refusé, comme plus de 5 tags distincts. *(Précisée le 7 novembre 2026 avec Ghislain. Précisée le 2 décembre 2026 avec Ghislain : les tags donnés à la main.)*
 - **RG-59** — Une catégorie sans couleur à elle prend celle de la catégorie la plus proche au-dessus d'elle qui en a une. Une couleur s'écrit `#RRGGBB`. *(Précisée le 3 décembre 2026 avec Ghislain : la forme. Précisée avec Ghislain, 16 décembre 2026 : la catégorie la plus proche, et plus seulement la racine.)*
+- **RG-130** — **Icône d'une catégorie.** Toute catégorie s'affiche avec une icône, à côté de son nom. Hippo pose celles des [catégories de départ](#6-catégories-de-départ), à la création d'un utilisateur et, pour un utilisateur existant, à la mise à jour : une catégorie de départ qui porte encore son nom de départ reçoit la sienne où qu'elle soit rangée ; une catégorie créée ou renommée par l'utilisateur n'en reçoit pas. Rien n'est renommé ni déplacé. L'utilisateur change l'icône de n'importe quelle catégorie en la choisissant dans une liste. Une catégorie sans icône à elle prend celle de la catégorie la plus proche au-dessus d'elle qui en a une ; à défaut, un dossier. **L'IA ne choisit jamais d'icône** et n'en reçoit aucune : une catégorie qu'elle propose n'en a pas à elle. Choisir une icône n'accepte pas une proposition (RG-72) ; une fusion garde l'icône de la cible (RG-74). *(Ajoutée avec Ghislain, 16 décembre 2026.)*
+- **RG-132** — **Ordre des catégories.** L'ordre des catégories est celui de l'utilisateur. Il vaut entre **catégories sœurs** : les catégories racines, ou celles directement sous une même catégorie. Des catégories sœurs qu'il n'a jamais rangées suivent l'ordre alphabétique ; il les range en plaçant l'une d'elles entre deux autres. Une catégorie qui arrive parmi des catégories rangées vient à la fin : créée, proposée par l'IA, déplacée avec « Déplacer vers… », déposée sur sa nouvelle catégorie parente, ou passée sous la cible d'une fusion (RG-74) ; plusieurs arrivées se suivent par ordre alphabétique. Parmi des catégories jamais rangées, elle prend sa place alphabétique. L'appli montre le même ordre dans toutes ses listes de catégories. « Organiser » montre tout l'arbre pour le ranger : rien n'est enregistré avant « Terminé », qui enregistre tout d'un coup, ou rien ; « Annuler » laisse tout comme avant. Une catégorie apparue entre-temps n'est ni perdue ni déplacée par un rangement qui ne la connaissait pas : elle vient à la fin. Un rangement refusé ou sans réponse reste à l'écran, et l'appli le dit. Ranger ou déplacer une proposition ne l'accepte pas (RG-72). L'IA ne reçoit pas cet ordre et ne le change jamais (RG-52, RG-56). Ranger et déplacer une catégorie demandent le réseau : ce ne sont pas des écritures hors ligne (RG-102). *(Ajoutée avec Ghislain, 16 décembre 2026.)*
 
 ### Corrections et réanalyse
 
@@ -209,11 +211,12 @@ stateDiagram-v2
 
 - **RG-75** — Ouvrir une fiche « À lire » la passe « En cours ». Atteindre la fin de la fiche (95 % du défilement) la passe « Lu ». L'utilisateur peut forcer « Lu » ou « Non lu » d'un geste. Toute position enregistrée passe une fiche « À lire » en « En cours » ; une position de 95 % ou plus la passe « Lu ». Une fiche « Lu » le reste quand sa position redescend. Forcer « Lu » sur une fiche déjà lue garde la date de sa première lecture. Forcer « Non lu » remet la position à zéro et efface la date de lecture. Un statut forcé l'emporte sur la position envoyée avec lui. *(Précisée le 2 décembre 2026 avec Ghislain : seuils, statuts forcés, position.)*
 - **RG-76** — La position de lecture est enregistrée à la fermeture de la fiche et toutes les quelques secondes pendant la lecture. Rouvrir une fiche « En cours » propose de reprendre à cette position. Seule une fiche s'enregistre : un élément sans fiche ne change de statut de lecture que par le geste « marquer lu » ou « marquer non lu ». Forcer « Non lu » pendant la lecture arrête l'enregistrement de la position jusqu'à la prochaine ouverture de la fiche. Une fiche dont la fin est visible sans défiler passe « Lu » quand on la quitte. *(Précisée le 7 décembre 2026 avec Ghislain : élément sans fiche, « Non lu » pendant la lecture, fiche courte.)*
-- **RG-77** — L'**épingle** marque un élément « à ne pas oublier ». Un élément épinglé apparaît en tête de sa catégorie et dans le filtre « Épinglés ». Pendant une recherche, seule la pertinence ordonne les résultats, même dans une catégorie (RG-95) ; À trier n'est pas une catégorie : les épinglés n'y passent pas en tête. *(Précisée le 30 novembre 2026 avec Ghislain.)*
+- **RG-77** — L'**épingle** marque un élément « à ne pas oublier ». Un élément épinglé apparaît en tête de sa catégorie et dans le filtre « Épinglés ». Pendant une recherche, seule la pertinence ordonne les résultats, même dans une catégorie (RG-95) ; À trier n'est pas une catégorie : les épinglés n'y passent pas en tête. *(Précisée le 30 novembre 2026 avec Ghislain.)* Dans la Bibliothèque, les épinglés viennent en tête de toutes les listes, plus seulement de celle d'une catégorie, aux deux mêmes exceptions : une recherche et À trier (RG-131). Le bloc « À lire » d'Aujourd'hui garde son ordre (RG-100). *(Précisée avec Ghislain, 16 décembre 2026.)*
 - **RG-78** — Les **annotations** sont du texte libre, modifiable à tout moment, inclus dans la recherche et dans l'export. Elles sont nettoyées comme une capture (RG-09) : les espaces et retours à la ligne des bords sont retirés ; vides après ce nettoyage, elles sont effacées. *(Précisée le 2 décembre 2026 avec Ghislain.)*
 - **RG-79** — La suppression d'un élément est définitive (fiche, contenu extrait, images) après confirmation. Voir RG-98 pour les sauvegardes.
 - **RG-100** — **Bloc « À lire ».** Aujourd'hui montre les éléments « À lire » qui ont une fiche, du plus récemment capturé au plus ancien, cinq au plus. Un élément dont la réanalyse est en file y reste : il garde sa fiche (RG-36). « Tout voir » ouvre la Bibliothèque filtrée sur le seul statut « À lire », éléments en attente compris. Un bloc d'Aujourd'hui sans contenu ne s'affiche pas. *(Ajoutée le 3 décembre 2026 avec Ghislain.)*
 - **RG-101** — **Reprendre la lecture.** Aujourd'hui montre l'élément « En cours » dont la date de dernière lecture est la plus récente. Sans élément « En cours », le bloc ne s'affiche pas (RG-100). *(Ajoutée le 3 décembre 2026 avec Ghislain.)*
+- **RG-131** — **Les rayons de la Bibliothèque.** La Bibliothèque est le seul endroit où l'on retrouve ce qui est rangé. Elle s'ouvre sur ses rayons, dans cet ordre : les captures à envoyer quand il y en a (RG-06) ; quatre accès avec leur nombre, « À lire », « En cours », « Épinglés » et « À trier » ; « Tous les éléments » ; les catégories ; les types et les tags. Le nombre d'un accès est celui des éléments que sa liste montre, privés compris. Les catégories, les types et les tags sont repliés à chaque lancement de l'appli et gardent leur état tant qu'elle tourne. Toucher une catégorie qui a des sous-catégories la déplie sur place ; sa première ligne, « Tout Dev », l'ouvre en entier. Toucher une catégorie sans sous-catégorie l'ouvre. Une catégorie a sa page : son icône, son nom, le chemin au-dessus d'elle, son nombre d'éléments et ses sous-catégories directes, qui resserrent la liste sur l'une d'elles. Une liste est ordonnée : « Épinglés » d'abord (RG-77), puis « Cette semaine », « Plus tôt en décembre », puis mois par mois, selon la date de capture ; une recherche garde l'ordre de pertinence, sans ces tranches (RG-95). Les filtres de RG-96 restent disponibles depuis toute liste ; ceux qui sont actifs sont écrits au-dessus d'elle et se retirent de là. *(Ajoutée avec Ghislain, 16 décembre 2026.)*
 - **RG-102** — **Écritures hors ligne.** Dans l'appli, l'épingle, les annotations, la position et le statut de lecture forcé, le type, la catégorie et les tags d'un élément se modifient aussi sans réseau. La modification s'affiche tout de suite et part au serveur dès qu'il répond, dans l'ordre où elle a été faite ; pour un même champ, la dernière gagne. Une modification que le serveur refuse au retour (catégorie ou type fusionné ou supprimé entre-temps) est abandonnée, et l'appli le dit une fois. Une position mesurée sur une fiche remplacée entre-temps est abandonnée (RG-62). Supprimer, analyser maintenant et relancer demandent le réseau. Les modifications en attente restent sur l'iPhone, hors de ses sauvegardes (RG-92) : si iOS vide ce dossier faute de place, ou si l'appli est reconstruite avec un autre token ou un autre serveur, celles qui n'étaient pas parties sont perdues, sans que l'appli puisse le dire. *(Ajoutée le 7 décembre 2026 avec Ghislain. Précisée le 15 décembre 2026 avec Ghislain : le changement de serveur, la perte muette.)*
 
 ### Coûts
@@ -242,22 +245,43 @@ stateDiagram-v2
 - **RG-111** — **Relevé.** Les sources actives sont lues toutes les 2 heures, aux heures impaires de Paris, sans IA. Une source en échec depuis plus de 24 heures n'est plus demandée qu'une fois par jour, jusqu'à ce qu'elle réponde de nouveau. Une adresse locale ou privée n'est jamais lue (RG-27). *(Ajoutée le 15 décembre 2026 avec Ghislain.)*
 - **RG-112** — **Source en lien seul.** Un média qui refuse la lecture à la demande par l'IA est une source en lien seul : Hippo ne garde de ses articles que le titre, le lien et les dates, et la veille n'en envoie rien à l'IA. Ce qui se passe quand l'utilisateur garde un tel article n'est pas encore décidé (change `news-keep`). *(Ajoutée le 15 décembre 2026 avec Ghislain.)*
 - **RG-113** — **Article de veille.** Un article de veille n'est pas un élément : il est absent de la bibliothèque, de la recherche, de la synchronisation et de l'export. Il ne devient un élément que si l'utilisateur le garde (change `news-keep`). Un article publié plus de 7 jours avant le relevé n'est pas gardé. Un article de veille est supprimé 30 jours après son relevé ; il reste dans les sauvegardes jusqu'à leur effacement (RG-98). *(Ajoutée le 15 décembre 2026 avec Ghislain.)*
+- **RG-114** — **Édition du matin.** Hippo fait une édition par jour, après le relevé de 5 h, avec les articles des 48 dernières heures qu'aucune édition n'a encore donnés ; un événement n'y entre que s'il a du nouveau depuis l'édition précédente. Si le NAS dort à 5 h, elle est faite à son réveil, jusqu'à midi. Après midi, il n'y en a pas ce jour-là, et ses articles passent à la suivante. Un jour où rien ne mérite d'être raconté, l'édition le dit ; quand les sources n'ont pas pu être lues, elle dit cela à la place. Une édition garde sa propre copie des titres et des liens, et elle est supprimée après 30 jours. *(Ajoutée les 15 et 16 décembre 2026 avec Ghislain, articles pris et nouveauté compris.)*
+- **RG-115** — **Actualités.** L'édition donne 10 événements au plus, sans minimum. Un événement y entre quand au moins 2 médias l'ont annoncé, sources en lien seul comprises. Deux sources d'un même média comptent pour un. L'entrée d'un événement par son importance vient avec le change `news-writing`. *(Ajoutée les 15 et 16 décembre 2026 avec Ghislain.)*
+- **RG-116** — **Édition sans IA.** L'édition donne les titres des articles groupés par événement, avec leurs médias et leurs liens, sans aucun texte rédigé. Les événements annoncés par le plus de médias viennent d'abord, puis les plus récents. La Veille tech donne 10 événements au plus, et un article seul peut y entrer. *(Ajoutée les 15 et 16 décembre 2026 avec Ghislain.)*
 
 ## 6. Catégories de départ
 
-Proposition pour amorcer l'arborescence. Elle est modifiable à tout moment et l'IA la complétera par des propositions.
+Proposition pour amorcer l'arborescence d'un nouvel utilisateur. Elle est modifiable à tout moment et l'IA la complétera par des propositions. L'icône suit RG-130.
 
-| Catégorie | Sous-catégories de départ | Description donnée à l'IA |
+| Catégorie | Icône | Description donnée à l'IA |
 | --- | --- | --- |
-| Dev | Java & Spring, Bases de données, Front & mobile, Architecture & pratiques | Développement logiciel : langages, frameworks, bases de données, conception, tests. |
-| IA | Outils & agents, Modèles, Usages au quotidien | Intelligence artificielle, en particulier appliquée au développement. |
-| Infra & DevOps | Conteneurs & orchestration, CI/CD, Cloud, Auto-hébergement | Infrastructure, déploiement, exploitation, réseau, NAS. |
-| Actu tech | — | Actualités et annonces du monde de la tech qui ne relèvent pas d'un domaine précis. |
-| Maison & quotidien | Ménage, Bricolage, Astuces pratiques | Entretien de la maison, astuces de la vie de tous les jours. |
-| Cuisine | — | Recettes, techniques et astuces de cuisine. |
-| Plantes | — | Entretien des plantes d'intérieur et d'extérieur. |
-| Jeux vidéo | — | Jeux, matériel, émulation. |
-| Voyages & sorties | Lille | Lieux à visiter, restaurants, sorties, voyages. |
+| Tech | Ordinateur (`computer`) | Informatique et numérique : ce qui ne relève d'aucune de ses sous-catégories. |
+| Tech › Dev | Code (`code`) | Développement logiciel : langages, frameworks, bases de données, conception, tests. |
+| Tech › Dev › Java & Spring | Tasse (`cup`) | — |
+| Tech › Dev › Bases de données | Base de données (`database`) | — |
+| Tech › Dev › Front & mobile | Téléphone (`smartphone`) | — |
+| Tech › Dev › Architecture & pratiques | Couches (`layers`) | — |
+| Tech › IA | Étincelles (`sparkles`) | Intelligence artificielle, en particulier appliquée au développement. |
+| Tech › IA › Outils & agents | Baguette magique (`magic_wand`) | — |
+| Tech › IA › Modèles | Cerveau (`brain`) | — |
+| Tech › IA › Usages au quotidien | Personne (`person`) | — |
+| Tech › Infra & DevOps | Serveur (`server`) | Infrastructure, déploiement, exploitation, réseau, NAS. |
+| Tech › Infra & DevOps › Conteneurs & orchestration | Colis (`package`) | — |
+| Tech › Infra & DevOps › CI/CD | Flèches en boucle (`cycle`) | — |
+| Tech › Infra & DevOps › Cloud | Nuage (`cloud`) | — |
+| Tech › Infra & DevOps › Auto-hébergement | Disque dur (`hard_drive`) | — |
+| Tech › Actus | Journal (`newspaper`) | Actualités et annonces du monde de la tech qui ne relèvent pas d'un domaine précis. |
+| Cuisine | Couverts (`cutlery`) | Recettes, techniques et astuces de cuisine. |
+| Jeux vidéo | Manette de jeu (`game_controller`) | Jeux, matériel, émulation. |
+| Maison & quotidien | Maison (`house`) | Entretien de la maison, astuces de la vie de tous les jours. |
+| Maison & quotidien › Ménage | Bulles (`bubbles`) | — |
+| Maison & quotidien › Bricolage | Marteau (`hammer`) | — |
+| Maison & quotidien › Astuces pratiques | Ampoule (`light_bulb`) | — |
+| Plantes | Feuille (`leaf`) | Entretien des plantes d'intérieur et d'extérieur. |
+| Voyages & sorties | Avion (`airplane`) | Lieux à visiter, restaurants, sorties, voyages. |
+| Voyages & sorties › Lille | Repère de carte (`map_pin`) | — |
+
+*(Revue avec Ghislain, 16 décembre 2026 : « Tech » réunit Dev, IA, Infra & DevOps et Actus ; une icône par catégorie. La description de Tech est une proposition, à confirmer par Ghislain.)* Un utilisateur qui avait déjà ses catégories les garde telles quelles : avant cette date, Dev, IA, Infra & DevOps et « Actu tech », devenue « Actus », étaient des catégories racines. Son « Actu tech » reçoit l'icône du journal.
 
 ## 7. Types de contenu
 
@@ -279,7 +303,7 @@ Le schéma exact de chaque fiche est dans [`prompt/schemas/`](prompt/schemas/).
 Rappel des règles fixées dès maintenant, pour que la V1 ne les contredise pas. Détail dans la [spec V1](spec-v1.md#v2--décisions-déjà-prises).
 
 - Un article de veille **gardé** passe par **le même pipeline** que les captures (source `rss`) ; les autres ne deviennent jamais des éléments (RG-113). *(Restreinte le 15 décembre 2026 avec Ghislain : auparavant, tous les articles de veille.)*
-- Le digest n'a **pas de quota** : seuil de pertinence, 30 minutes comme repère seulement.
-- Un même sujet occupe **2 places au maximum** dans un digest ; un groupe d'articles sur le même événement compte pour un.
+- L'édition n'a **pas de minimum** : 10 événements au plus dans chaque section (RG-115, RG-116), 30 minutes comme repère seulement. Le seuil de pertinence vient avec le change `news-writing`. *(Précisée les 15 et 16 décembre 2026 avec Ghislain : les 10 événements.)*
+- Un groupe d'articles sur le même événement compte pour un. Un même sujet occupe **2 places au maximum** dans une édition : cette limite vient avec le change `news-writing`.
 - Les articles non gardés sont **supprimés après 30 jours** (RG-113). Seule une trace légère reste ; elle se règle avec le change `news-today`.
 - L'importance (4 niveaux) ne s'applique qu'aux actualités ; aucune alerte en temps réel.

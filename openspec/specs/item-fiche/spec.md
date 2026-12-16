@@ -8,7 +8,7 @@ Terms used below: **the copy** is the app's local copy (`offline-cache`); **the 
 ## Requirements
 
 ### Requirement: The fiche shows what the item is
-The fiche SHALL show, above its content, the category dot and the whole path of the category, from the root down (« Racine › Sous-catégorie »), when the copy holds the category, the title, the line « site · type · N min » without orphan separator, the tags by name, a pin when pinned and a lock when private, all as they stand with the pending writes (RG-11, RG-59, RG-77, RG-102).
+The fiche SHALL show, above its content, the icon of the category (`app-shell`) and its whole path, from the root down (« Racine › Sous-catégorie »), when the copy holds the category, the title, the line « site · type · N min » without orphan separator, the tags by name, a pin when pinned and a lock when private, all as they stand with the pending writes (RG-11, RG-59, RG-77, RG-102, RG-130).
 
 #### Scenario: The header tells what the item is
 - **GIVEN** a pinned link of spring.io in Dev › Java & Spring, of type Article technique, 8 minutes, tagged `java` and `spring-boot`, with the `tech_article` example fiche
@@ -145,7 +145,7 @@ Opening an item « À lire » that has a fiche SHALL record the position 0, so t
 #### Scenario: Opening a fiche to read puts it in progress
 - **GIVEN** an item to read with a fiche
 - **WHEN** its fiche is opened
-- **THEN** the server received `PUT /api/items/{id}/progress` with `{"read_progress":0}`, and its card in the library reads « En cours »
+- **THEN** the server received `PUT /api/items/{id}/progress` with `{"read_progress":0}`, and its row in the library is read « en cours »
 
 #### Scenario: Opening a fiche in progress or read records nothing
 - **GIVEN** an item in progress at 40 % and a read item, both with a fiche
@@ -176,7 +176,7 @@ While a fiche is shown, its position SHALL be recorded every 5 seconds when it c
 #### Scenario: Leaving the fiche records its position
 - **GIVEN** an item in progress with a fiche, opened and scrolled to 62 %
 - **WHEN** the back button is pressed before 5 seconds
-- **THEN** the server received `{"read_progress":0.62}`, and the library card reads « 62 % »
+- **THEN** the server received `{"read_progress":0.62}`, and its row in the library shows « 62 % »
 
 #### Scenario: Reaching 95 % reads the fiche at once
 - **GIVEN** an item in progress with a fiche, opened
@@ -256,7 +256,7 @@ The fiche SHALL show « Mes annotations » with their text and « Modifier », o
 - **THEN** no alert was shown and the sheet is closed
 
 ### Requirement: The Corriger sheet corrects the category, the type and the tags
-« Corriger… » SHALL open the sheet « Corriger » with the rows Catégorie, Type and Tags showing their current value; each opens its choice, where VoiceOver SHALL read where a subcategory is after its name, as Explorer does; « OK » writes each changed field alone, with or without network, and « Annuler » writes nothing. The sheet SHALL open for any item of the copy by its id (RG-58, RG-60, RG-73, RG-102).
+« Corriger… » SHALL open the sheet « Corriger » with the rows Catégorie, Type and Tags showing their current value; each opens its choice, where VoiceOver SHALL read where a subcategory is after its name, as the shelves of the library do; « OK » writes each changed field alone, with or without network, and « Annuler » writes nothing. The sheet SHALL open for any item of the copy by its id (RG-58, RG-60, RG-73, RG-102).
 
 #### Scenario: Corriger shows the current values
 - **GIVEN** an item in Dev › Java & Spring, of type Article technique, tagged `java`

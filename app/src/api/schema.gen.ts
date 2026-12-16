@@ -384,8 +384,12 @@ export interface paths {
          * Category tree
          * @description Every live category of the user, active and proposed, flat with `parent_id`, at any depth
          *     (RG-51), in creation order (by id). Each is answered as the sync answers it: its own and
-         *     displayed colours, and the count of the user's live items in it and in every category
-         *     below it, private ones included (RG-59). Never a deleted or merged category.
+         *     displayed colours and icons, and the count of the user's live items in it and in every
+         *     category below it, private ones included (RG-59, RG-130). Never a deleted or merged category.
+         *
+         *     The answer is not in the order of the user (RG-132): the client sorts the categories
+         *     directly under one same category, or the roots, by `position` first, then those without
+         *     one by name.
          */
         get: operations["listCategories"];
         put?: never;
@@ -393,7 +397,9 @@ export interface paths {
          * Create a category
          * @description Creates an `active` category: a root, or under any live category of the user, at any
          *     level, active or proposed, whose status does not change (RG-51, RG-72). Name and
-         *     description are trimmed (RG-09); the colour is stored in upper case.
+         *     description are trimmed (RG-09); the colour is stored in upper case. Without an `icon`, or
+         *     with null, the category displays the one it inherits (RG-130). It has no `position`: it
+         *     comes last where the user arranged the categories, by name elsewhere (RG-132).
          *
          *     Refusals, in this order: `400 about:blank` (a body that breaks this contract, forms
          *     included), `400 unknown-category` (the parent is unknown, deleted, merged or another
@@ -404,7 +410,33 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Move and order several categories at once
+         * @description Applies every move, then every order, in one write, all or nothing (RG-132).
+         *
+         *     **Moves** are the only thing that changes a parent, under the same rules as
+         *     `updateCategory`: every category below a moved one follows, and a moved category loses its
+         *     `position`. A move to the parent the category already has changes nothing.
+         *
+         *     **Orders** give the categories directly under one same category, or the roots, their order
+         *     once the moves are applied: those listed that are there take the positions 1, 2, 3 and so
+         *     on, and every other one there loses its own, so that it comes last. A listed category that
+         *     is elsewhere stays there, unchanged.
+         *
+         *     No item, name, colour, icon nor status changes: a proposed category stays proposed (RG-72).
+         *     Only a category whose parent, position, displayed colour or displayed icon changes is
+         *     written, once, after the one above it. The same arrangement sent again writes nothing and
+         *     answers `204` too.
+         *
+         *     Refusals, in this order, checked on the tree the arrangement would give: `400 about:blank`
+         *     (a body that breaks this contract, the same category moved twice, the same siblings ordered
+         *     twice, the same category twice in an order); `400 unknown-category` (a category or a parent
+         *     of the body is unknown, deleted, merged or another user's, RG-90); `400 category-loop` (a
+         *     moved category would be below itself, at any level, RG-51); `409 name-taken` (a moved
+         *     category would join a category of the same normalised name, RG-54, RG-74; two names swapped
+         *     between two parents are accepted). Nothing is written then.
+         */
+        patch: operations["arrangeCategories"];
         trace?: never;
     };
     "/api/categories/{category_id}": {
@@ -436,21 +468,24 @@ export interface paths {
          * @description Applies every member of the body in one write, all or nothing: when one member is
          *     refused, nothing is applied. An absent member changes nothing; a body that changes
          *     nothing writes nothing, `updated_at` included. `null` makes the category a root
-         *     (`parent_id`), clears `description`, makes the category inherit its colour (`color`).
+         *     (`parent_id`), clears `description`, makes the category inherit its colour (`color`) or its
+         *     icon (`icon`).
          *
          *     **Acceptance** (RG-72): `status` `active`, or a name that differs, once trimmed, from the
          *     stored name trimmed (« kubernetes » to « Kubernetes » does), makes a proposed category
-         *     `active`. Moving, describing or recolouring it does not. Accepting a subcategory accepts
-         *     no category above it. `proposal_reason` is kept. An active category never becomes
-         *     proposed again.
+         *     `active`. Moving, describing or recolouring it, or choosing its icon, does not.
+         *     Accepting a subcategory accepts no category above it. `proposal_reason` is kept. An active
+         *     category never becomes proposed again.
          *
          *     **Move**: under any live category of the user, at any level, active or proposed, or to
          *     the root, except under itself or a category below it. Every category below it follows;
-         *     none of them is written unless its displayed colour changes, and no item is (RG-51).
+         *     none of them is written unless its displayed colour or icon changes, and no item is
+         *     (RG-51). A category given another parent loses its `position`; with the parent it already
+         *     has, or without `parent_id`, it keeps it (RG-132).
          *
-         *     **Colour** (RG-59): when the displayed colour of a category changes, every live category
-         *     below it that inherits it, at any level, is written too, each after the one above it, so
-         *     that the next sync answers them.
+         *     **Colour and icon** (RG-59, RG-130): when the displayed colour or icon of a category
+         *     changes, every live category below it that inherits it, at any level, is written too,
+         *     once, each after the one above it, so that the next sync answers them.
          *
          *     Refusals, in this order: `400 about:blank` (malformed id, body, forms); `404` (the
          *     category is unknown, deleted, merged or another user's, RG-90); `400 unknown-category`
@@ -488,7 +523,8 @@ export interface paths {
          *     - A `proposed` target becomes `active` when the category merged into it is `active`, and
          *       so does a subcategory of the target, at any level, when the one reunited with it is. No
          *       other status changes.
-         *     - The target, and the subcategories merged into, keep their name, colour and description.
+         *     - The target, and the subcategories merged into, keep their name, colour, icon,
+         *       description and `position`; a category that moves under the target loses its own (RG-132).
          *       Pins, corrections by hand, analysis dates and fiches do not change; nothing is queued
          *       for analysis and no item comes back to the review (RG-61, RG-70).
          *     - As long as the tombstone of the merged category lives (30 days), an answer of the AI
@@ -743,7 +779,9 @@ export interface paths {
          *     until the next sync. The rows a merge of categories moves or makes active come before the
          *     tombstones it leaves, the tombstone of a category before that of the one it was under, so
          *     that a copy that applied some pages only does not lack the category of a row it holds
-         *     (RG-74), as long as nothing wrote these rows again since the merge. Likewise, the items a merge of
+         *     (RG-74), as long as nothing wrote these rows again since the merge. The categories an
+         *     arrangement changes come each after the one above it, so that such a copy holds no loop
+         *     the arrangement did not find there (RG-132), under the same condition. Likewise, the items a merge of
          *     content types or tags moves come before the tombstone of the merged type or tag (RG-72,
          *     RG-74). Only the last page (`next_cursor` null) carries the new
          *     `sync_token`, to send next time. A `cursor` is sent with the same `sync_token` as the
@@ -1137,6 +1175,17 @@ export interface components {
              * @example #3A7D44
              */
             display_color: string;
+            /** @description Icon set on this category; null inherits from the nearest category above that has one (RG-130). */
+            icon: components["schemas"]["CategoryIcon"] | null;
+            /** @description Icon to display, after inheritance; `folder` when neither the category nor any above has one (RG-130). */
+            display_icon: components["schemas"]["CategoryIcon"];
+            /**
+             * @description Place of the category among its siblings, the roots or the categories directly under
+             *     one same category, as the user arranged them; null when it has none (RG-132). The
+             *     siblings with a position come first, by position, then the others by name. Positions
+             *     may have holes. Not the reading position of an item, `read_progress`.
+             */
+            position: number | null;
             /** @description Items in the category and in every category below it. */
             item_count: number;
             /** Format: date-time */
@@ -1144,6 +1193,16 @@ export interface components {
             /** Format: date-time */
             updated_at: string;
         };
+        /**
+         * @description Icon of a category (RG-130): the key of a drawing, neither the name of an SF Symbol nor a
+         *     category. Each client maps the keys to its own drawings, and offers them in this order.
+         *
+         *     This list only grows: a key is never removed, renamed nor given another meaning. A client
+         *     that receives a key it does not know draws `folder` and keeps the key. The server refuses
+         *     a key it does not know with `400 about:blank`.
+         * @enum {string}
+         */
+        CategoryIcon: "folder" | "house" | "sofa" | "washing_machine" | "key" | "bubbles" | "cutlery" | "cup" | "carrot" | "wine_glass" | "heart" | "medical_kit" | "pills" | "running" | "dumbbell" | "ball" | "bicycle" | "trophy" | "credit_card" | "banknote" | "chart" | "briefcase" | "building" | "newspaper" | "person" | "people" | "family" | "gift" | "theatre_masks" | "paint_palette" | "music_note" | "headphones" | "film" | "television" | "book" | "books" | "camera" | "photo" | "leaf" | "tree" | "mountain" | "sun" | "water_drop" | "paw" | "bird" | "airplane" | "map" | "map_pin" | "suitcase" | "tent" | "globe" | "car" | "train" | "boat" | "cart" | "clothes" | "graduation_cap" | "pencil" | "atom" | "test_tube" | "computer" | "code" | "smartphone" | "database" | "server" | "cloud" | "hard_drive" | "package" | "cycle" | "layers" | "sparkles" | "magic_wand" | "brain" | "game_controller" | "hammer" | "tools" | "gear" | "scissors" | "lock" | "shield" | "light_bulb" | "star" | "puzzle";
         CategoryList: {
             categories: components["schemas"]["Category"][];
         };
@@ -1159,6 +1218,8 @@ export interface components {
             description?: string | null;
             /** @description Stored in upper case; null inherits from the nearest category above that has one (RG-59). */
             color?: string | null;
+            /** @description Null or absent inherits from the nearest category above that has one (RG-130). */
+            icon?: components["schemas"]["CategoryIcon"] | null;
         };
         CategoryPatch: {
             /** @description 1 to 50 characters after trimming (RG-09), on one line, with at least one visible one (RG-74). */
@@ -1172,6 +1233,8 @@ export interface components {
             description?: string | null;
             /** @description Stored in upper case; null inherits from the nearest category above that has one (RG-59). */
             color?: string | null;
+            /** @description Null inherits from the nearest category above that has one (RG-130). */
+            icon?: components["schemas"]["CategoryIcon"] | null;
             /**
              * @description `active` accepts a proposed category.
              * @enum {string}
@@ -1184,6 +1247,33 @@ export interface components {
              * @description The live category of the user, active or proposed, to merge into.
              */
             target_id: number;
+        };
+        CategoryArrangement: {
+            /** @description The categories given another parent, each once. */
+            moves?: components["schemas"]["CategoryMove"][];
+            /** @description The siblings put in order, once per parent, after the moves. */
+            orders?: components["schemas"]["CategoryOrder"][];
+        };
+        CategoryMove: {
+            /**
+             * Format: int64
+             * @description A live category of the user, active or proposed.
+             */
+            category_id: number;
+            /**
+             * Format: int64
+             * @description Its new parent, a live category of the user at any level but itself and those below it once every move is applied; null makes it a root category.
+             */
+            parent_id: number | null;
+        };
+        CategoryOrder: {
+            /**
+             * Format: int64
+             * @description The category directly above the siblings put in order; null for the root categories.
+             */
+            parent_id: number | null;
+            /** @description Live categories of the user, in their new order. */
+            category_ids: number[];
         };
         ContentType: {
             key: components["schemas"]["ContentTypeKey"];
@@ -1972,7 +2062,34 @@ export interface operations {
                     "application/json": components["schemas"]["Category"];
                 };
             };
-            /** @description `unknown-category`; `about:blank` for a body that breaks this contract (undeclared member, data after the value, wrong type, missing or null name, a name, description or colour outside its form). */
+            /** @description `unknown-category`; `about:blank` for a body that breaks this contract (undeclared member, data after the value, wrong type, missing or null name, a name, description or colour outside its form, an icon out of the list). */
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Unauthorized"];
+            /** @description `name-taken`. */
+            409: components["responses"]["Problem"];
+        };
+    };
+    arrangeCategories: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CategoryArrangement"];
+            };
+        };
+        responses: {
+            /** @description Arranged, now or before. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `unknown-category`, `category-loop`; `about:blank` for a body that breaks this contract (undeclared member, data after the value, wrong type, `{}`, a missing `parent_id`, a missing or null id, an id below 1, an order without any category, a category moved twice, siblings ordered twice, a category twice in an order). */
             400: components["responses"]["Problem"];
             401: components["responses"]["Unauthorized"];
             /** @description `name-taken`. */
@@ -2028,7 +2145,7 @@ export interface operations {
                     "application/json": components["schemas"]["Category"];
                 };
             };
-            /** @description `unknown-category`, `category-loop`; `about:blank` for a malformed id or a body that breaks this contract (undeclared member, data after the value, wrong type, `{}`, null for `name` or `status`, another status than `active`, a name, description or colour outside its form). */
+            /** @description `unknown-category`, `category-loop`; `about:blank` for a malformed id or a body that breaks this contract (undeclared member, data after the value, wrong type, `{}`, null for `name` or `status`, another status than `active`, a name, description or colour outside its form, an icon out of the list). */
             400: components["responses"]["Problem"];
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];

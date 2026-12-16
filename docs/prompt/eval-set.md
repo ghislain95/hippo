@@ -94,7 +94,7 @@ Le contenu extrait est **figé** dans `input.json` : le test ne dépend pas d'In
 
 | Membre | Sens |
 | --- | --- |
-| `types`, `categories` | Types et catégories acceptables ; une catégorie est un chemin de l'[arborescence de départ](../metier.md#6-catégories-de-départ) |
+| `types`, `categories` | Types et catégories acceptables ; une catégorie est un chemin de l'**ancienne arborescence de départ**, sur deux niveaux (« Infra & DevOps › Cloud »), celle d'avant le 16 décembre 2026, figée dans [`FormerStartingTree`](../../backend/internal/store/starting_tree.go) : `evalprompt` joue toujours dessus, pour que les requêtes, leur coût et les rapports passés restent comparables (change `category-icons`). Le passage à l'[arborescence actuelle](../metier.md#6-catégories-de-départ) viendra avec `proposal-depth` (E9-04) |
 | `may_propose_type`, `may_propose_category` | Une proposition est-elle acceptable ? Non par défaut |
 | `content_ok`, `freshness` | Valeurs attendues. Absentes : pas de contrôle |
 | `must_contain` | Faits qui doivent apparaître dans le titre ou le texte aplati de la fiche, code compris, sans tenir compte de la casse. Un morceau de mot suffit : `anonymis` trouve « anonymisée » |

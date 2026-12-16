@@ -1,8 +1,8 @@
 import { useNavigationContainerRef, useRouter } from 'expo-router';
 import { useCallback } from 'react';
 
-import type { LibraryFilterState } from './filters';
-import { useLibraryFilters } from './LibraryFilters';
+import { useListPage } from './LibraryFilters';
+import type { ListScope } from './scope';
 
 type NavigationTree = {
   routes: { name: string; state?: NavigationTree & { key?: string } }[];
@@ -20,24 +20,25 @@ function libraryStackKey(state: NavigationTree | undefined): string | undefined 
 }
 
 /**
- * The only way to the library with filters (library design D2): they replace the whole state, the
- * search included, and the library's list itself is shown, whatever its tab was showing.
+ * The only way to a list of the library (library-shelves design D1): it starts without any filter
+ * nor search, over the first screen, whatever the tab was showing.
  */
-export function useOpenLibrary(): (filters: Partial<Omit<LibraryFilterState, 'q'>>) => void {
-  const { replace } = useLibraryFilters();
+export function useOpenLibrary(): (scope: ListScope) => void {
+  const { open } = useListPage();
   const navigation = useNavigationContainerRef();
   const router = useRouter();
 
   return useCallback(
-    (filters) => {
-      replace(filters);
+    (scope) => {
+      open(scope);
       const target = libraryStackKey(navigation.getRootState());
       if (target !== undefined) {
-        // `navigate` alone would stack a second list over an opened item.
+        // `navigate` alone would stack the list over an opened item, and keep a list already
+        // shown as it was left.
         navigation.dispatch({ type: 'POP_TO_TOP', target });
       }
-      router.navigate('/library');
+      router.navigate('/list');
     },
-    [navigation, replace, router],
+    [navigation, open, router],
   );
 }

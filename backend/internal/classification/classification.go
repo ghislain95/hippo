@@ -1,11 +1,11 @@
 // Package classification holds the rules of the tree of categories a user keeps in order:
 // listing, creating, editing, deleting and merging a category (E4-07, RG-51, RG-59, RG-72, RG-74;
-// manage-categories design D3); and of the content types and the tags: listing, accepting,
-// renaming and merging them (E4-08, RG-57, RG-58, RG-72, RG-74; manage-types-and-tags design
-// D3). The forms that need no database are here; the store checks the rest inside the
-// transaction that writes. It knows neither HTTP nor the AI (depguard rule
-// classification-knows-no-http), and the analysis may not import it: the AI never renames, moves,
-// merges nor deletes a category (RG-56, ADR-0009).
+// manage-categories design D3), arranging several at once (RG-132, category-order design D3); and
+// of the content types and the tags: listing, accepting, renaming and merging them (E4-08, RG-57,
+// RG-58, RG-72, RG-74; manage-types-and-tags design D3). The forms that
+// need no database are here; the store checks the rest inside the transaction that writes. It knows
+// neither HTTP nor the AI (depguard rule classification-knows-no-http), and the analysis may
+// not import it: the AI never renames, moves, merges nor deletes a category (RG-56, ADR-0009).
 //
 // No error and no log line of this package holds a name, a description, a colour, a reason or a
 // content type key.
@@ -26,6 +26,7 @@ type Store interface {
 	UpdateCategory(ctx context.Context, userID string, id int64, edit store.CategoryEdit) (store.SyncCategory, error)
 	DeleteCategory(ctx context.Context, userID string, id int64) (deleted bool, err error)
 	MergeCategory(ctx context.Context, userID string, id, targetID int64) (store.CategoryMerge, error)
+	ArrangeCategories(ctx context.Context, userID string, a store.CategoryArrangement) (store.CategoryArranged, error)
 	ListContentTypes(ctx context.Context, userID string) ([]store.SyncContentType, error)
 	UpdateContentType(ctx context.Context, userID, key string, edit store.ContentTypeEdit) (store.SyncContentType, error)
 	MergeContentType(ctx context.Context, userID, key, targetKey string) (store.ContentTypeMerge, error)
@@ -64,6 +65,7 @@ type Creation struct {
 	ParentID    *int64
 	Description *string
 	Color       *string
+	Icon        *string // a key of the contract's list, checked by the caller (category-icons design D2)
 }
 
 // Edit is the edit of a category as the user sent it (CategoryPatch): a nil pointer, or a Change
@@ -73,6 +75,7 @@ type Edit struct {
 	ParentID    store.Change[int64]
 	Description store.Change[string]
 	Color       store.Change[string]
+	Icon        store.Change[string] // a key of the contract's list, checked by the caller
 	Status      *string
 }
 
@@ -87,6 +90,7 @@ func (e Edit) members() []string {
 		{"parent_id", e.ParentID.Set},
 		{"description", e.Description.Set},
 		{"color", e.Color.Set},
+		{"icon", e.Icon.Set},
 		{"status", e.Status != nil},
 	} {
 		if m.present {
@@ -101,7 +105,7 @@ func (e Edit) check() (store.CategoryEdit, error) {
 	if len(e.members()) == 0 {
 		return store.CategoryEdit{}, &ValidationError{Field: "body", Reason: "no member"}
 	}
-	edit := store.CategoryEdit{ParentID: e.ParentID}
+	edit := store.CategoryEdit{ParentID: e.ParentID, Icon: e.Icon}
 	if e.Name != nil {
 		name, err := checkName(*e.Name, MaxNameLength)
 		if err != nil {
@@ -147,7 +151,7 @@ func (s *Service) Create(ctx context.Context, userID string, c Creation) (store.
 		return store.SyncCategory{}, err
 	}
 	created, err := s.store.CreateCategory(ctx, userID, store.NewCategory{
-		Name: name, ParentID: c.ParentID, Description: description.Value, Color: color.Value,
+		Name: name, ParentID: c.ParentID, Description: description.Value, Color: color.Value, Icon: c.Icon,
 	})
 	if err != nil {
 		return store.SyncCategory{}, err
@@ -214,4 +218,25 @@ func (s *Service) Merge(ctx context.Context, userID string, id, targetID int64) 
 		slog.Int("moved_items", merged.MovedItems), slog.Int("moved_subcategories", merged.MovedSubcategories),
 		slog.Int("merged_subcategories", merged.MergedSubcategories))
 	return merged.Target, nil
+}
+
+// Arrange moves and orders categories of userID at once, all or nothing (RG-132). An arrangement out
+// of its form is a *ValidationError; the store refuses a category or a parent
+// (store.ErrUnknownCategory), a loop (store.ErrCategoryLoop) and a name (store.ErrNameTaken). An
+// arrangement already made is no error and writes nothing.
+func (s *Service) Arrange(ctx context.Context, userID string, a store.CategoryArrangement) error {
+	if err := checkArrangement(a); err != nil {
+		return err
+	}
+	arranged, err := s.store.ArrangeCategories(ctx, userID, a)
+	if err != nil {
+		return err
+	}
+	if arranged.Written == 0 {
+		s.logger.DebugContext(ctx, "arrange categories: nothing written", slog.Int("moved", arranged.Moved), slog.Int("ordered", arranged.Ordered))
+		return nil
+	}
+	s.logger.InfoContext(ctx, "arrange categories", slog.Int("moved", arranged.Moved), slog.Int("ordered", arranged.Ordered),
+		slog.Int("written", arranged.Written))
+	return nil
 }

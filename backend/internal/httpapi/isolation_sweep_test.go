@@ -164,7 +164,7 @@ func (f fixture) sweepLibrary(t *testing.T, lib *userLibrary, other bool) {
 	lib.sub = category(members{"name": m + " sous", "parent_id": lib.root})
 	lib.third = category(members{"name": m + " troisieme", "parent_id": lib.sub})
 	lib.fourth = category(members{"name": m + " quatrieme", "parent_id": lib.third})
-	lib.branch = category(members{"name": m + " branche", "color": "#AA0000"})
+	lib.branch = category(members{"name": m + " branche", "color": "#AA0000", "icon": "hammer"})
 	lib.branchSub = category(members{"name": m + " sous", "parent_id": lib.branch})
 	lib.branchThird = category(members{"name": m + " troisieme", "parent_id": lib.branchSub})
 	lib.empty = category(members{"name": m + " vide"})
@@ -453,7 +453,7 @@ var sweepEntries = []sweepEntry{
 			create("a subcategory of the other user's category", members{"name": m + " intruse", "parent_id": o.root}, http.StatusBadRequest).
 				refused(problemUnknownCategory).
 				asUnknown("/api/categories", members{"name": m + " intruse", "parent_id": unknownNumber}.json(t)),
-			create("a category of the fifth level", members{"name": m + " cinquieme", "parent_id": u.fourth}, http.StatusCreated),
+			create("a category of the fifth level", members{"name": m + " cinquieme", "parent_id": u.fourth, "icon": "film"}, http.StatusCreated),
 			create("a category under the other user's fourth level", members{"name": m + " intruse", "parent_id": o.fourth}, http.StatusBadRequest).
 				refused(problemUnknownCategory).
 				asUnknown("/api/categories", members{"name": m + " intruse", "parent_id": unknownNumber}.json(t)),
@@ -465,10 +465,12 @@ var sweepEntries = []sweepEntry{
 			return sweepSend(what, http.MethodPatch, categoryPath(id), body.json(t), status)
 		}
 		return []sweepCall{
-			edit("the user's category", u.root, members{"description": "autre description " + u.marker, "color": "#AA0000"}, http.StatusOK),
+			edit("the user's category", u.root, members{"description": "autre description " + u.marker, "color": "#AA0000", "icon": "book"}, http.StatusOK),
 			edit("the user's proposed category accepted", u.proposed, members{"status": "active"}, http.StatusOK),
 			edit("the other user's category", o.root, members{"name": "intruse"}, http.StatusNotFound).
 				asUnknown(categoryPath(unknownNumber), members{"name": "intruse"}.json(t)),
+			edit("the icon of the other user's category", o.root, members{"icon": "film"}, http.StatusNotFound).
+				asUnknown(categoryPath(unknownNumber), members{"icon": "film"}.json(t)),
 			edit("the other user's proposed category", o.proposed, members{"status": "active"}, http.StatusNotFound).
 				asUnknown(categoryPath(unknownNumber), members{"status": "active"}.json(t)),
 			edit("the user's category under the other user's", u.empty, members{"parent_id": o.root}, http.StatusBadRequest).
@@ -481,6 +483,37 @@ var sweepEntries = []sweepEntry{
 				asUnknown(categoryPath(u.third), members{"parent_id": unknownNumber}.json(t)),
 			edit("the other user's fourth level under the user's root", o.fourth, members{"parent_id": u.root}, http.StatusNotFound).
 				asUnknown(categoryPath(unknownNumber), members{"parent_id": u.root}.json(t)),
+		}
+	}},
+	{op: "arrangeCategories", write: true, calls: func(t *testing.T, s *sweep) []sweepCall {
+		u, o := s.user, s.other
+		arrange := func(what string, moves, orders []members, status int) sweepCall {
+			return sweepSend(what, http.MethodPatch, "/api/categories", arrangement(moves, orders).json(t), status)
+		}
+		foreign := func(what string, body func(id int64) (moves, orders []members), id int64) sweepCall {
+			moves, orders := body(id)
+			unknownMoves, unknownOrders := body(unknownNumber)
+			return arrange(what, moves, orders, http.StatusBadRequest).refused(problemUnknownCategory).
+				asUnknown("/api/categories", arrangement(unknownMoves, unknownOrders).json(t))
+		}
+		return []sweepCall{
+			arrange("the user's categories moved and in order", []members{move(u.empty, u.third)},
+				[]members{order(0, u.proposed, u.root), order(u.third, u.empty, u.fourth)}, http.StatusNoContent),
+			foreign("the other user's category moved to the root", func(id int64) (moves, orders []members) {
+				return []members{move(id, 0)}, nil
+			}, o.sub),
+			foreign("the user's category moved under the other user's", func(id int64) (moves, orders []members) {
+				return []members{move(u.empty, id)}, nil
+			}, o.root),
+			foreign("the other user's category among the user's roots", func(id int64) (moves, orders []members) {
+				return nil, []members{order(0, u.root, id)}
+			}, o.root),
+			foreign("the categories under the other user's fourth level", func(id int64) (moves, orders []members) {
+				return nil, []members{order(id, u.root)}
+			}, o.fourth),
+			foreign("the categories of the other user in order", func(id int64) (moves, orders []members) {
+				return nil, []members{order(u.root, id)}
+			}, o.sub),
 		}
 	}},
 	{op: "mergeCategory", write: true, calls: func(t *testing.T, s *sweep) []sweepCall {
@@ -1221,7 +1254,7 @@ func sweepScenarios(t *testing.T, operations map[string]contractRoute, reversed 
 			}
 			// Every operation whose path takes an identifier of a user's data, and every one whose
 			// body or query refers to a category or a tag, is called with the other user's.
-			want := map[string]bool{"listItems": true, "updateItem": true, "createCategory": true}
+			want := map[string]bool{"listItems": true, "updateItem": true, "createCategory": true, "arrangeCategories": true}
 			for op, route := range operations {
 				for _, param := range []string{"{item_id}", "{asset_id}", "{category_id}", "{tag_id}"} {
 					if strings.Contains(route.path, param) {

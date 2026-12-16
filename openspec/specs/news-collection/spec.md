@@ -8,12 +8,12 @@ Terms used below: a **source** is a feed followed for a user; an **article** is 
 ## Requirements
 
 ### Requirement: Each user has the starting sources
-When the reading is turned on, the service SHALL give each user the sources of the starting list, all active, each with its name, its section (general news or tech watch), its address and whether it is link-only. The list SHALL own those four facts at every start; whether a source is active SHALL stay as the user's data holds it. A source gone from the list SHALL become inactive, its articles kept (RG-110, RG-90).
+When the reading is turned on, the service SHALL give each user the sources of the starting list, all active, each with its name, its media, its section (general news or tech watch), its address and whether it is link-only. The list SHALL own those five facts at every start; whether a source is active SHALL stay as the user's data holds it. A source gone from the list SHALL become inactive, its articles kept (RG-110, RG-90).
 
 #### Scenario: The first start gives the starting sources
 - **GIVEN** a user without any source
 - **WHEN** the service starts with its real starting list
-- **THEN** the user has 37 active sources, 16 of general news and 21 of tech watch, 6 of them link-only
+- **THEN** the user has 44 active sources, 16 of general news and 28 of tech watch, 7 of them link-only, and the two sources of the BBC have the same media
 
 #### Scenario: A restart neither duplicates nor reactivates a source
 - **GIVEN** a user who has the starting sources, one of them made inactive
