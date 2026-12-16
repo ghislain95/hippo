@@ -1,10 +1,9 @@
 import { Stack, useRouter } from 'expo-router';
 import { useNavigationState, useRoute } from 'expo-router/react-navigation';
 import type { ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
 
 import { TabFocusContext } from '@/features/offline/tabFocus';
-import { HeaderButton } from '@/ui/HeaderButton';
+import { headerIcon } from '@/ui/headerIcon';
 import { useTheme } from '@/ui/theme/useTheme';
 
 /**
@@ -23,20 +22,18 @@ export function TabStack({ children }: { children: ReactNode }) {
         screenOptions={{
           headerLargeTitleEnabled: true,
           contentStyle: { backgroundColor: theme.colors.background },
-          headerRight: () => (
-            <View style={styles.buttons}>
-              <HeaderButton
-                label="Capturer"
-                icon="plus"
-                onPress={() => router.navigate('/capture')}
-              />
-              <HeaderButton
-                label="Réglages"
-                icon="gearshape"
-                onPress={() => router.navigate('/settings')}
-              />
-            </View>
-          ),
+          unstable_headerRightItems: () => [
+            headerIcon(theme, {
+              label: 'Capturer',
+              icon: 'plus',
+              onPress: () => router.navigate('/capture'),
+            }),
+            headerIcon(theme, {
+              label: 'Réglages',
+              icon: 'gearshape',
+              onPress: () => router.navigate('/settings'),
+            }),
+          ],
         }}
       >
         {children}
@@ -44,9 +41,3 @@ export function TabStack({ children }: { children: ReactNode }) {
     </TabFocusContext.Provider>
   );
 }
-
-const styles = StyleSheet.create({
-  buttons: {
-    flexDirection: 'row',
-  },
-});

@@ -212,6 +212,8 @@ export function ReviewScreen() {
     <>
       <Stack.Screen
         options={{
+          // Instead of the stack's native items, which a `headerRight` does not replace.
+          unstable_headerRightItems: undefined,
           headerRight: offered
             ? () => <HeaderButton label="Terminer" bold disabled={pending} onPress={finish} />
             : () => null,

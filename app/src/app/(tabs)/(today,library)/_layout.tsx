@@ -23,7 +23,11 @@ export default function TabLayout({ segment }: { segment: string }) {
           ]}
       <Stack.Screen
         name="item/[id]"
-        options={{ title: '', headerLargeTitleEnabled: false, headerRight: undefined }}
+        options={{
+          title: '',
+          headerLargeTitleEnabled: false,
+          unstable_headerRightItems: undefined,
+        }}
       />
     </TabStack>
   );
