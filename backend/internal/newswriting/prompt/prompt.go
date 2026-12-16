@@ -12,7 +12,7 @@ import (
 	"errors"
 	"fmt"
 
-	captures "github.com/ghislain95/hippo/backend/internal/analysis/prompt"
+	wire "github.com/ghislain95/hippo/backend/internal/analysis/schema"
 )
 
 //go:embed prompt.gen.json
@@ -41,7 +41,10 @@ type Prompt struct {
 // Tool is a tool offered to the AI.
 type Tool struct {
 	Description string
-	// InputSchema is its JSON Schema, without the keywords the API does not expect.
+	// Contract is its JSON Schema as written in docs/prompt/edition/, bounds included.
+	Contract json.RawMessage
+	// InputSchema is the same as the model reads it (schema.Wire): its bounds are said in
+	// the descriptions, and the code checks every answer either way.
 	InputSchema json.RawMessage
 }
 
@@ -71,11 +74,11 @@ func load(raw []byte) (Prompts, error) {
 		if err := json.Unmarshal(copied.Tools[name], &root); err != nil || root.Description == "" {
 			return Prompts{}, fmt.Errorf("read the embedded tool %s: no schema with a description", name)
 		}
-		schema, err := captures.ToolSchema(copied.Tools[name])
+		schema, err := wire.Wire(copied.Tools[name])
 		if err != nil {
 			return Prompts{}, fmt.Errorf("read the embedded tool %s: %w", name, err)
 		}
-		prompts.Tools[name] = Tool{Description: root.Description, InputSchema: schema}
+		prompts.Tools[name] = Tool{Description: root.Description, Contract: copied.Tools[name], InputSchema: schema}
 	}
 	return prompts, nil
 }

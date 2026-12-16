@@ -91,15 +91,24 @@ type followReport struct {
 type followCounts struct {
 	Analyzed, Invalid, Cut, TooLong, Errored, Requeued, Failed, Deleted, Unknown int
 	UnreadableLines, WithoutResult                                               int
+	// RemovedMembers counts the unknown empty members removed from the responses (RG-35,
+	// haiku-5-5 design D5); their names are never logged.
+	RemovedMembers int
+	// RemovedLinks counts the links removed from the fiches (RG-37, haiku-5-5 design D12).
+	RemovedLinks int
 }
 
 // itemReport is the outcome of one line: the item id, the outcome class, and the reason class
 // of an invalid response or the API error type of an errored request. Err is the error of a
 // valid response the store could not write, settled with store.OutcomeStorageFailed instead
 // (logged as the invalid class with ErrorType store, design.md D8); it names ids and columns
-// at most.
+// at most. RemovedMembers is the number of unknown empty members removed from the response,
+// RemovedLinks that of the links removed from its fiche. Rejected tells a response to ask again at
+// once (RG-35, haiku-5-5 design D11): rejected, not a refusal of the model, its item not failed.
 type itemReport struct {
 	ItemID, Outcome, Reason, ErrorType string
+	RemovedMembers, RemovedLinks       int
+	Rejected                           bool
 	Err                                error
 }
 
@@ -303,6 +312,8 @@ func (r *followReport) count(item appliedItem) {
 	if item.failed {
 		c.Failed++
 	}
+	c.RemovedMembers += item.RemovedMembers
+	c.RemovedLinks += item.RemovedLinks
 }
 
 // resultTarget is where a result comes from: a line of the batch batchID, or the answer of a
@@ -372,12 +383,19 @@ func (p *Pass) applyResult(ctx context.Context, userID string, target resultTarg
 	if r.StopReason == "max_tokens" {
 		return settle(store.OutcomeCut, itemCut)
 	}
-	a, reason := p.validate(r)
+	a, removed, reason := p.validate(r)
+	item.RemovedMembers = removed
 	if reason != "" {
 		item.Reason = reason
-		return settle(store.OutcomeInvalid, itemInvalid)
+		settled, err := settle(store.OutcomeInvalid, itemInvalid)
+		settled.Rejected = settled.Outcome == itemInvalid && !settled.failed && r.StopReason != "refusal"
+		return settled, err
 	}
-	written, err := p.write(ctx, userID, r.CustomID, target, a)
+	var written store.AnalysisWrite
+	a, links, err := p.withKnownLinks(ctx, userID, r.CustomID, a)
+	if err == nil {
+		written, err = p.write(ctx, userID, r.CustomID, target, a)
+	}
 	if err != nil {
 		if ctx.Err() != nil || errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
 			return appliedItem{}, err // a cut read: read again at the next occasion
@@ -398,6 +416,11 @@ func (p *Pass) applyResult(ctx context.Context, userID string, target resultTarg
 	item.Outcome = settledClass(written.Settlement, itemAnalyzed)
 	if written.Reason != "" {
 		item.Outcome = settledClass(written.Settlement, itemInvalid)
+		item.Rejected = item.Outcome == itemInvalid && !item.failed
+		return item, nil
+	}
+	if written.Settlement == store.SettledAnalyzed {
+		item.RemovedLinks = links
 	}
 	return item, nil
 }
@@ -415,29 +438,40 @@ func settledClass(settled store.Settlement, class string) string {
 }
 
 // validate runs the steps of the validation that need no database (design D5), in order, and
-// returns the analysis to write or the reason class of the first failure. The input of the
-// tool call is never logged nor stored when it fails, nor is the validator's message.
-func (p *Pass) validate(r Result) (store.Analysis, string) {
-	// 1. The stop reason of a forced tool call.
+// returns the analysis to write or the reason class of the first failure, with the number of
+// unknown empty members removed from the response. The input of the tool call is never logged nor
+// stored when it fails, nor is the validator's message.
+func (p *Pass) validate(r Result) (a store.Analysis, removed int, reason string) {
+	// 1. The stop reason of a tool call: the model may answer with text only.
 	if r.StopReason != "tool_use" {
-		return store.Analysis{}, reasonStopReason
+		return store.Analysis{}, 0, reasonStopReason
 	}
 	// 2. Exactly one call, to classify_item, whatever the text blocks.
 	if len(r.ToolCalls) != 1 || r.ToolCalls[0].Name != toolName {
-		return store.Analysis{}, reasonToolCalls
+		return store.Analysis{}, 0, reasonToolCalls
 	}
 	input := r.ToolCalls[0].Input
-	// 3. A JSON object without a repeated member, its tags normalised before the schema (RG-58,
-	// decision 2). A repeated member would be validated once, by its last value, while the
-	// stored fiche keeps both.
-	answer, ok := decodeObject(input)
-	if !ok || hasDuplicateKeys(input) {
-		return store.Analysis{}, reasonSchema
+	// 3. A JSON object without a repeated member: it would be validated once, by its last value,
+	// while the stored fiche keeps both.
+	if _, ok := decodeObject(input); !ok || hasDuplicateKeys(input) {
+		return store.Analysis{}, 0, reasonSchema
 	}
+	// Then its unknown empty members removed and the empty strings that stand for null replaced
+	// (RG-35, haiku-5-5 design D5, D13), after the check above so that a removal never hides a
+	// repeated member.
+	input, removed, err := p.validator.Repair(input)
+	if err != nil {
+		return store.Analysis{}, 0, reasonSchema
+	}
+	answer, ok := decodeObject(input)
+	if !ok {
+		return store.Analysis{}, removed, reasonSchema
+	}
+	// 4. Its tags normalised before the schema (RG-58, decision 2).
 	tags, isStrings := normaliseTags(answer["tags"])
 	if isStrings {
 		if len(tags) < minTags {
-			return store.Analysis{}, reasonTooFewTags
+			return store.Analysis{}, removed, reasonTooFewTags
 		}
 		list := make([]any, len(tags))
 		for i, tag := range tags {
@@ -445,16 +479,16 @@ func (p *Pass) validate(r Result) (store.Analysis, string) {
 		}
 		answer["tags"] = list
 	}
-	// 4. The bundled schema, compiled once.
+	// 5. The bundled schema, compiled once.
 	if err := p.validator.Validate(answer); err != nil {
-		return store.Analysis{}, reasonSchema
+		return store.Analysis{}, removed, reasonSchema
 	}
-	// 5. The typed fields, the fiche version and the search text.
-	a, ok := p.typed(input, tags)
+	// 6. The typed fields, the fiche version and the search text.
+	a, ok = p.typed(input, tags)
 	if !ok {
-		return store.Analysis{}, reasonSchema
+		return store.Analysis{}, removed, reasonSchema
 	}
-	return a, ""
+	return a, removed, ""
 }
 
 // decodeObject decodes raw as one JSON object, numbers kept as json.Number for the schema.

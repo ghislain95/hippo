@@ -1,0 +1,735 @@
+{
+  "title": "classify_item",
+  "description": "Range un élément du deuxième cerveau de Ghislain et rédige sa fiche. À appeler une seule fois par élément.",
+  "type": "object",
+  "properties": {
+    "type": {
+      "description": "Type de contenu : un type existant par sa clé, OU une proposition de nouveau type si aucun ne convient.",
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "key": {
+              "description": "Clé d'un type existant de la liste fournie.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "key"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "proposed": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "description": "Clé en anglais, snake_case (ex. « event », « book »). Forme : ^[a-z][a-z0-9_]{1,30}$.",
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9_]+$"
+                },
+                "name": {
+                  "description": "Nom affiché, en français. Jamais vide. 40 caractères au plus.",
+                  "type": "string"
+                },
+                "reason": {
+                  "description": "Pourquoi aucun type existant ne convient, en une ligne. Jamais vide. 200 caractères au plus.",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "key",
+                "name",
+                "reason"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "proposed"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "category": {
+      "description": "Catégorie du sujet principal : une catégorie existante (active ou proposée) par son id, OU une proposition si aucune ne convient.",
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "description": "Id d'une catégorie de la liste fournie.",
+              "type": "integer"
+            }
+          },
+          "required": [
+            "id"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "proposed": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "description": "Nom court, en français. Jamais vide. 50 caractères au plus.",
+                  "type": "string"
+                },
+                "parent_id": {
+                  "description": "Id d'une catégorie RACINE existante sous laquelle la placer, ou null pour une nouvelle catégorie racine. Deux niveaux maximum.",
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "description": {
+                  "description": "Ce que la catégorie doit contenir, pour bien ranger les prochains éléments. Jamais vide. 200 caractères au plus.",
+                  "type": "string"
+                },
+                "reason": {
+                  "description": "Pourquoi aucune catégorie existante ne convient, en une ligne. Jamais vide. 200 caractères au plus.",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "name",
+                "parent_id",
+                "description",
+                "reason"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "proposed"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "tags": {
+      "description": "2 à 5 tags. Réutiliser en priorité les tags existants. Nouveau tag : minuscules, mots séparés par des tirets, sans accent. Au moins 2 entrées. 5 entrées au plus. Sans doublon.",
+      "type": "array",
+      "items": {
+        "description": "40 caractères au plus.",
+        "type": "string",
+        "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+      },
+      "minItems": 1
+    },
+    "title": {
+      "description": "Titre clair et informatif, en français sauf nom propre ou titre officiel. Pas de titre racoleur. Jamais vide. 160 caractères au plus.",
+      "type": "string"
+    },
+    "fiche": {
+      "description": "Fiche au format du type choisi. Le champ « template » doit être égal à la clé du type ; pour un type proposé, utiliser « generic ».",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/fiche_tech_article"
+        },
+        {
+          "$ref": "#/$defs/fiche_tutorial"
+        },
+        {
+          "$ref": "#/$defs/fiche_tip"
+        },
+        {
+          "$ref": "#/$defs/fiche_recipe"
+        },
+        {
+          "$ref": "#/$defs/fiche_place"
+        },
+        {
+          "$ref": "#/$defs/fiche_resource"
+        },
+        {
+          "$ref": "#/$defs/fiche_note"
+        },
+        {
+          "$ref": "#/$defs/fiche_generic"
+        }
+      ]
+    },
+    "language": {
+      "description": "Langue principale du contenu ORIGINAL, code ISO 639-1 (fr, en…).",
+      "type": "string",
+      "pattern": "^[a-z]{2}$"
+    },
+    "freshness": {
+      "description": "« dated » si le contenu vieillit (actualité, version d'un outil, prix, horaires) ; « timeless » sinon (concept, recette, astuce).",
+      "type": "string",
+      "enum": [
+        "dated",
+        "timeless"
+      ]
+    },
+    "content_ok": {
+      "description": "false si le contenu fourni est trop pauvre pour une vraie fiche (paywall, page vide, simple légende).",
+      "type": "boolean"
+    },
+    "content_issue": {
+      "description": "Si content_ok est false : ce qui manque, en une phrase. Sinon chaîne vide. 200 caractères au plus.",
+      "type": "string"
+    }
+  },
+  "required": [
+    "type",
+    "category",
+    "tags",
+    "title",
+    "fiche",
+    "language",
+    "freshness",
+    "content_ok",
+    "content_issue"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "common_codeBlock": {
+      "type": "object",
+      "properties": {
+        "language": {
+          "description": "Langage pour la coloration : java, go, sql, bash, yaml, json, typescript, etc. « text » si inconnu.",
+          "type": "string"
+        },
+        "code": {
+          "description": "Code, commande ou configuration recopié À L'IDENTIQUE depuis la source. Ne jamais reformuler, tronquer ni traduire. Jamais vide.",
+          "type": "string"
+        },
+        "caption": {
+          "description": "Courte légende facultative expliquant ce que fait ce code. Chaîne vide si l'information manque.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "language",
+        "code"
+      ],
+      "additionalProperties": false
+    },
+    "common_link": {
+      "type": "object",
+      "properties": {
+        "label": {
+          "description": "Jamais vide.",
+          "type": "string"
+        },
+        "url": {
+          "description": "Uniquement une URL présente dans la source. Ne jamais en inventer.",
+          "type": "string",
+          "pattern": "^https?://"
+        }
+      },
+      "required": [
+        "label",
+        "url"
+      ],
+      "additionalProperties": false
+    },
+    "common_section": {
+      "type": "object",
+      "properties": {
+        "heading": {
+          "description": "Jamais vide. 120 caractères au plus.",
+          "type": "string"
+        },
+        "body": {
+          "$ref": "#/$defs/common_text"
+        },
+        "code": {
+          "description": "Extraits de code liés à cette section, recopiés à l'identique.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/common_codeBlock"
+          }
+        }
+      },
+      "required": [
+        "heading",
+        "body"
+      ],
+      "additionalProperties": false
+    },
+    "common_text": {
+      "description": "Texte en français. Mise en forme autorisée : **gras** et `code` en ligne uniquement. Pas de titres, pas de listes, pas de liens Markdown. Jamais vide.",
+      "type": "string"
+    },
+    "fiche_generic": {
+      "title": "Fiche : générique (type proposé)",
+      "type": "object",
+      "properties": {
+        "template": {
+          "const": "generic"
+        },
+        "summary": {
+          "description": "L'essentiel en quelques phrases. Texte en français. Mise en forme autorisée : **gras** et `code` en ligne uniquement. Pas de titres, pas de listes, pas de liens Markdown. Jamais vide.",
+          "type": "string"
+        },
+        "sections": {
+          "description": "Le contenu détaillé, organisé en sections. Liste vide si le résumé suffit.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/common_section"
+          }
+        },
+        "key_points": {
+          "description": "Points clés à retenir.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/common_text"
+          }
+        }
+      },
+      "required": [
+        "template",
+        "summary",
+        "sections",
+        "key_points"
+      ],
+      "additionalProperties": false
+    },
+    "fiche_note": {
+      "title": "Fiche : note perso",
+      "type": "object",
+      "properties": {
+        "template": {
+          "const": "note"
+        },
+        "idea": {
+          "description": "L'idée reformulée proprement, fidèle à ce que Ghislain a écrit ou dicté. Corriger la forme (dictée, fautes), jamais le fond. Texte en français. Mise en forme autorisée : **gras** et `code` en ligne uniquement. Pas de titres, pas de listes, pas de liens Markdown. Jamais vide.",
+          "type": "string"
+        },
+        "key_points": {
+          "description": "Points clés de la note. Liste vide si la note tient en une idée.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/common_text"
+          }
+        },
+        "leads": {
+          "description": "Pistes à creuser ou questions ouvertes que la note mentionne. Liste vide si aucune : ne pas en inventer.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/common_text"
+          }
+        }
+      },
+      "required": [
+        "template",
+        "idea",
+        "key_points",
+        "leads"
+      ],
+      "additionalProperties": false
+    },
+    "fiche_place": {
+      "title": "Fiche : lieu",
+      "type": "object",
+      "properties": {
+        "template": {
+          "const": "place"
+        },
+        "name": {
+          "description": "Jamais vide.",
+          "type": "string"
+        },
+        "place_kind": {
+          "description": "Nature du lieu en un ou deux mots : restaurant, bar, café, musée, parc, balade, boutique, ville, hébergement…",
+          "type": "string"
+        },
+        "city": {
+          "description": "Ville. Chaîne vide si inconnue.",
+          "type": "string"
+        },
+        "address": {
+          "description": "Adresse complète si la source la donne. Chaîne vide sinon : ne jamais deviner une adresse.",
+          "type": "string"
+        },
+        "what_to_do": {
+          "description": "Ce qu'on y fait, ce qui le rend intéressant, ce qu'il faut commander ou voir. Texte en français. Mise en forme autorisée : **gras** et `code` en ligne uniquement. Pas de titres, pas de listes, pas de liens Markdown. Jamais vide.",
+          "type": "string"
+        },
+        "practical_info": {
+          "description": "Infos pratiques données par la source : horaires, prix, réservation, accès. Liste vide si aucune.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/common_text"
+          }
+        },
+        "best_time": {
+          "description": "Meilleur moment pour y aller, si la source le dit. Chaîne vide sinon.",
+          "type": "string"
+        },
+        "website": {
+          "description": "Site officiel s'il figure dans la source.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/common_link"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "maps_query": {
+          "description": "Texte à chercher dans Plans pour trouver le lieu : nom + adresse ou ville. Jamais vide.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "template",
+        "name",
+        "place_kind",
+        "city",
+        "address",
+        "what_to_do",
+        "practical_info",
+        "best_time",
+        "website",
+        "maps_query"
+      ],
+      "additionalProperties": false
+    },
+    "fiche_recipe": {
+      "title": "Fiche : recette",
+      "type": "object",
+      "properties": {
+        "template": {
+          "const": "recipe"
+        },
+        "servings": {
+          "description": "Nombre de portions tel que donné (« 4 personnes », « 12 cookies »). Chaîne vide si inconnu.",
+          "type": "string"
+        },
+        "prep_minutes": {
+          "description": "Temps de préparation en minutes. null si la source ne le donne pas : ne pas estimer. Minimum : 0.",
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "cook_minutes": {
+          "description": "Temps de cuisson en minutes. null si la source ne le donne pas : ne pas estimer. Minimum : 0.",
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "ingredients": {
+          "description": "Tous les ingrédients, avec leurs quantités exactes.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "description": "Jamais vide.",
+                "type": "string"
+              },
+              "quantity": {
+                "description": "Quantité et unité telles que données (« 200 g », « 1/2 c. à café », « une pincée »). Chaîne vide si non précisée.",
+                "type": "string"
+              },
+              "group": {
+                "description": "Sous-partie de la recette si la source en a (« Pâte », « Garniture »). Chaîne vide si l'information manque.",
+                "type": "string"
+              },
+              "note": {
+                "description": "Chaîne vide si l'information manque.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "name",
+              "quantity"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 1
+        },
+        "steps": {
+          "description": "Toutes les étapes, dans l'ordre, avec températures et durées.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/common_text"
+          },
+          "minItems": 1
+        },
+        "tips": {
+          "description": "Conseils, variantes et conservation mentionnés par la source. Liste vide si aucun.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/common_text"
+          }
+        }
+      },
+      "required": [
+        "template",
+        "servings",
+        "prep_minutes",
+        "cook_minutes",
+        "ingredients",
+        "steps",
+        "tips"
+      ],
+      "additionalProperties": false
+    },
+    "fiche_resource": {
+      "title": "Fiche : ressource",
+      "type": "object",
+      "properties": {
+        "template": {
+          "const": "resource"
+        },
+        "name": {
+          "description": "Jamais vide.",
+          "type": "string"
+        },
+        "what_it_is": {
+          "description": "Ce que c'est, en une ou deux phrases (outil en ligne de commande, librairie Java, service SaaS, repo…). Texte en français. Mise en forme autorisée : **gras** et `code` en ligne uniquement. Pas de titres, pas de listes, pas de liens Markdown. Jamais vide.",
+          "type": "string"
+        },
+        "use_cases": {
+          "description": "À quoi ça sert concrètement.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/common_text"
+          },
+          "minItems": 1
+        },
+        "when_to_use": {
+          "description": "Dans quel cas le choisir plutôt qu'autre chose, si la source permet de le dire. Chaîne vide sinon.",
+          "type": "string"
+        },
+        "url": {
+          "description": "Lien principal de la ressource s'il figure dans la source. Chaîne vide si l'information manque. Forme : ^https?://.",
+          "type": "string"
+        },
+        "pricing": {
+          "description": "Licence ou prix si la source le précise (« open source, MIT », « gratuit jusqu'à 3 projets »). Chaîne vide sinon.",
+          "type": "string"
+        },
+        "alternatives": {
+          "description": "Alternatives citées par la source. Liste vide si aucune : ne pas en ajouter de sa propre initiative.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "description": "Jamais vide.",
+                "type": "string"
+              },
+              "note": {
+                "description": "Chaîne vide si l'information manque.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "name"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "template",
+        "name",
+        "what_it_is",
+        "use_cases",
+        "when_to_use",
+        "url",
+        "pricing",
+        "alternatives"
+      ],
+      "additionalProperties": false
+    },
+    "fiche_tech_article": {
+      "title": "Fiche : article technique",
+      "type": "object",
+      "properties": {
+        "template": {
+          "const": "tech_article"
+        },
+        "tldr": {
+          "description": "L'essentiel en quelques lignes (2 à 5 phrases) : de quoi il s'agit et pourquoi ça compte. Texte en français. Mise en forme autorisée : **gras** et `code` en ligne uniquement. Pas de titres, pas de listes, pas de liens Markdown. Jamais vide.",
+          "type": "string"
+        },
+        "key_changes": {
+          "description": "Ce qui change ou ce qu'il faut retenir, une idée par entrée. Liste vide si l'article ne décrit pas de changement.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/common_text"
+          }
+        },
+        "details": {
+          "description": "Les détails techniques, organisés en sections. AUCUNE information utile ne doit manquer : versions, chiffres, options, commandes, code, comparaisons, benchmarks.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/common_section"
+          },
+          "minItems": 1
+        },
+        "versions": {
+          "description": "Produits et versions cités comme sujet de l'article (affichés en badges). Liste vide si aucun.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "description": "Jamais vide.",
+                "type": "string"
+              },
+              "version": {
+                "description": "Jamais vide.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "name",
+              "version"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "pitfalls": {
+          "description": "Limites, pièges, incompatibilités, avertissements mentionnés par la source. Liste vide si aucun.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/common_text"
+          }
+        },
+        "links": {
+          "description": "Liens utiles présents dans la source (documentation, JEP, repo). Liste vide si aucun.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/common_link"
+          }
+        }
+      },
+      "required": [
+        "template",
+        "tldr",
+        "key_changes",
+        "details",
+        "versions",
+        "pitfalls",
+        "links"
+      ],
+      "additionalProperties": false
+    },
+    "fiche_tip": {
+      "title": "Fiche : astuce",
+      "type": "object",
+      "properties": {
+        "template": {
+          "const": "tip"
+        },
+        "tip": {
+          "description": "L'astuce en une phrase claire. Texte en français. Mise en forme autorisée : **gras** et `code` en ligne uniquement. Pas de titres, pas de listes, pas de liens Markdown. Jamais vide.",
+          "type": "string"
+        },
+        "steps": {
+          "description": "Les étapes courtes, dans l'ordre. Liste vide si l'astuce tient en une phrase.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/common_text"
+          }
+        },
+        "materials": {
+          "description": "Matériel ou produits nécessaires, avec les quantités si la source les donne. Liste vide si aucun.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/common_text"
+          }
+        },
+        "warnings": {
+          "description": "Précautions mentionnées par la source (surfaces à éviter, mélanges dangereux…). Liste vide si aucune.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/common_text"
+          }
+        }
+      },
+      "required": [
+        "template",
+        "tip",
+        "steps",
+        "materials",
+        "warnings"
+      ],
+      "additionalProperties": false
+    },
+    "fiche_tutorial": {
+      "title": "Fiche : tuto",
+      "type": "object",
+      "properties": {
+        "template": {
+          "const": "tutorial"
+        },
+        "goal": {
+          "description": "Ce qu'on obtient à la fin, en une ou deux phrases. Texte en français. Mise en forme autorisée : **gras** et `code` en ligne uniquement. Pas de titres, pas de listes, pas de liens Markdown. Jamais vide.",
+          "type": "string"
+        },
+        "prerequisites": {
+          "description": "Ce qu'il faut avoir ou savoir avant de commencer, avec les versions si la source les donne. Liste vide si aucun.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/common_text"
+          }
+        },
+        "steps": {
+          "description": "Toutes les étapes, dans l'ordre. Ne jamais en fusionner au point de perdre une action.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "title": {
+                "description": "Jamais vide. 120 caractères au plus.",
+                "type": "string"
+              },
+              "body": {
+                "$ref": "#/$defs/common_text"
+              },
+              "code": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/common_codeBlock"
+                }
+              }
+            },
+            "required": [
+              "title",
+              "body"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 1
+        },
+        "expected_result": {
+          "description": "Comment vérifier que ça a marché. Chaîne vide si la source ne le dit pas.",
+          "type": "string"
+        },
+        "troubleshooting": {
+          "description": "Erreurs courantes et solutions données par la source. Liste vide si aucune.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/common_text"
+          }
+        }
+      },
+      "required": [
+        "template",
+        "goal",
+        "prerequisites",
+        "steps",
+        "expected_result",
+        "troubleshooting"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "title": "Entretien et bouturage du pothos",
+  "fiche": {
+    "template": "tip",
+    "tip": "Le pothos se garde en forme en évitant le soleil direct et l'excès d'eau, et se multiplie facilement par bouture dans l'eau.",
+    "steps": [
+      "Lumière : placer dans une pièce claire, sans soleil direct ; il supporte un coin sombre, mais les variétés panachées perdent leurs taches blanches.",
+      "Arrosage : arroser quand les 3 premiers centimètres de terreau sont secs, soit environ une fois par semaine en été et toutes les deux à trois semaines en hiver. Vider la soucoupe après 15 minutes.",
+      "Bouturage : couper une tige juste sous un nœud (le petit renflement brun d'où partent les racines), retirer la feuille du bas, plonger le nœud dans un verre d'eau et changer l'eau chaque semaine. Les racines apparaissent en 2 à 4 semaines ; rempoter quand elles mesurent environ 5 cm.",
+      "Engrais et rempotage : un engrais liquide pour plantes vertes une fois par mois, d'avril à septembre, suffit. Rempoter tous les deux ans, au printemps, dans un pot à peine plus grand et toujours percé."
+    ],
+    "materials": [
+      "Engrais liquide pour plantes vertes",
+      "Un verre d'eau pour le bouturage",
+      "Pot percé, à peine plus grand pour le rempotage"
+    ],
+    "warnings": [
+      "Le pothos est toxique pour les chats et les chiens : ses feuilles contiennent des cristaux d'oxalate de calcium, qui irritent la bouche et provoquent des vomissements. Le garder en hauteur.",
+      "La sève peut irriter la peau : se laver les mains après la taille.",
+      "Des feuilles jaunes signalent presque toujours un excès d'eau ; des feuilles molles et un pot très léger signalent un manque d'eau."
+    ]
+  }
+}

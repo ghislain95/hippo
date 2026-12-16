@@ -591,7 +591,7 @@ func TestResultApplication(t *testing.T) {
 			t.Errorf("item %s with %d attempts, last_error %v", it.Status, it.Attempts, it.LastError)
 		}
 		if storetest.ItemAnalysisColumns(t, e.path, e.userID, ids[0]).IncompleteRetried {
-			t.Error("the cut-retry mark is kept: the next request would carry the 8000 cap")
+			t.Error("the cut-retry mark is kept: the next request would carry the 18000 cap")
 		}
 	})
 
@@ -664,8 +664,8 @@ func TestResultApplication(t *testing.T) {
 		var params struct {
 			MaxTokens int `json:"max_tokens"`
 		}
-		if err := json.Unmarshal(bodies[0].Requests[0].Params, &params); err != nil || params.MaxTokens != 8000 {
-			t.Errorf("max_tokens = %d (%v), want 8000", params.MaxTokens, err)
+		if err := json.Unmarshal(bodies[0].Requests[0].Params, &params); err != nil || params.MaxTokens != 18000 {
+			t.Errorf("max_tokens = %d (%v), want 18000", params.MaxTokens, err)
 		}
 	})
 

@@ -68,6 +68,9 @@ type PassConfig struct {
 	Model string
 	// Prompt is the fixed part of the prompt and the classify_item tool (prompt.Load).
 	Prompt prompt.Prompt
+	// WithoutThinking makes the model answer at once (RequestsConfig.WithoutThinking). Only the eval
+	// set sets it, to compare (haiku-5-5 design D14).
+	WithoutThinking bool
 	// BudgetUSD is MONTHLY_BUDGET_USD: no batch is sent once the month's recorded spend reaches
 	// it (RG-81).
 	BudgetUSD float64
@@ -106,15 +109,19 @@ type PassConfig struct {
 	// beforeRewrite runs before each rewrite of the body after items were left out; its error
 	// fails the rewrite (test hook).
 	beforeRewrite func(ctx context.Context, userID, batchID string) error
-	// beforeSend runs between the request building of an immediate analysis and its last
-	// privacy check (test hook, analyze-and-retry design D12).
+	// beforeSend runs between the request building of an immediate analysis, or of a rejected answer
+	// asked again, and its last checks (test hook, analyze-and-retry design D12).
 	beforeSend func(ctx context.Context, userID, itemID string)
+	// beforeSecond runs between the request building of a second pass and its last checks (test
+	// hook, haiku-5-5 design D7).
+	beforeSecond func(ctx context.Context, userID, itemID string)
 }
 
 // Pass is the nightly analysis pass (RG-30 to RG-32, RG-81, design.md D2, D3, D7, D8): for
 // each user, it reconciles the batches whose send has an unknown outcome, follows the batches
 // in progress (follow.go), checks the guards, selects the waiting items, writes their requests,
-// submits them and sends one batch, once. Run, Reconcile, Follow and Analyze (immediate.go)
+// submits them and sends one batch, once; the answers the follow-up rejected are then asked again
+// (retry.go) and the items it wrote get their second pass (second_pass.go). Run, Reconcile, Follow and Analyze (immediate.go)
 // exclude each other: a reconciliation or a follow-up never settles a batch whose send is in
 // flight, and one analysis runs at a time (analyze-and-retry design D2).
 type Pass struct {
@@ -205,11 +212,17 @@ func (p *Pass) Run(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("analysis pass: %w", err)
 	}
+	var followed []followedItems
 	for _, userID := range users {
-		if err := ctx.Err(); err != nil {
-			return fmt.Errorf("analysis pass: %w", err)
+		if ctx.Err() != nil {
+			break
 		}
-		p.runUser(ctx, userID)
+		followed = append(followed, followedItems{userID: userID, items: p.runUser(ctx, userID)})
+	}
+	// After every send, so that they never delay a batch (RG-35, RG-39, haiku-5-5 design D8, D11).
+	p.directCalls(ctx, followed)
+	if err := ctx.Err(); err != nil {
+		return fmt.Errorf("analysis pass: %w", err)
 	}
 	return nil
 }
@@ -248,11 +261,15 @@ type userPass struct {
 	status                    int    // HTTP status of a refused send or of a server error
 	errorType                 string // API error type of that answer
 	err                       error  // logged by its class only, see log
-	level                     slog.Level
+	// followed are the items whose fiche the follow-up of the pass wrote, or whose answer it
+	// rejected.
+	followed []followedItem
+	level    slog.Level
 }
 
-// runUser runs the pass of userID and writes its log line.
-func (p *Pass) runUser(ctx context.Context, userID string) {
+// runUser runs the pass of userID, writes its log line and returns the items its follow-up wrote or
+// rejected.
+func (p *Pass) runUser(ctx context.Context, userID string) []followedItem {
 	start := p.cfg.Now()
 	line := &userPass{userID: userID, level: slog.LevelInfo}
 	p.sendUser(ctx, line)
@@ -282,6 +299,7 @@ func (p *Pass) runUser(ctx context.Context, userID string) {
 		attrs = append(attrs, slog.String("error", line.err.Error()))
 	}
 	p.cfg.Logger.LogAttrs(ctx, line.level, "analysis pass", attrs...)
+	return line.followed
 }
 
 // sendUser runs the guards, the selection, the request building, the submission and the send
@@ -298,7 +316,9 @@ func (p *Pass) sendUser(ctx context.Context, line *userPass) {
 	if err := p.reconcile(ctx, userID); err != nil {
 		p.cfg.Logger.Error("reconcile batches", slog.String("user_id", userID), slog.String("error", err.Error()))
 	}
-	if err := p.followUser(ctx, userID); err != nil && ctx.Err() == nil {
+	followed, err := p.followUser(ctx, userID)
+	line.followed = followed
+	if err != nil && ctx.Err() == nil {
 		p.cfg.Logger.Error("follow batches", slog.String("user_id", userID), slog.String("error", err.Error()))
 	}
 	blocked, err := p.cfg.Store.HasBatchWithoutCost(ctx, userID)
@@ -311,13 +331,12 @@ func (p *Pass) sendUser(ctx context.Context, line *userPass) {
 		return
 	}
 	// Guard 3: the spend of the Paris calendar month stays below the budget (RG-81).
-	from, to := schedule.MonthBounds(p.cfg.Now(), p.cfg.Location)
-	spent, err := p.cfg.Store.MonthSpend(ctx, userID, from, to)
+	reached, err := p.budgetReached(ctx, userID)
 	if err != nil {
 		fail(outcomeFailed, slog.LevelError, err)
 		return
 	}
-	if spent >= p.cfg.BudgetUSD {
+	if reached {
 		fail(outcomeBudget, slog.LevelWarn, nil)
 		return
 	}
@@ -378,6 +397,14 @@ func (p *Pass) sendUser(ctx context.Context, line *userPass) {
 	p.send(ctx, line, reqs, moved)
 }
 
+// budgetReached tells whether the recorded spend of userID in the current Paris month reached the
+// budget: the guard of every send (RG-81).
+func (p *Pass) budgetReached(ctx context.Context, userID string) (bool, error) {
+	from, to := schedule.MonthBounds(p.cfg.Now(), p.cfg.Location)
+	spent, err := p.cfg.Store.MonthSpend(ctx, userID, from, to)
+	return spent >= p.cfg.BudgetUSD, err
+}
+
 // build writes the requests of queue, in order, until one does not fit. It returns the
 // outcome class of an error.
 func (p *Pass) build(ctx context.Context, userID string, queue []store.AnalysisQueueItem) (*Requests, string, error) {
@@ -409,7 +436,8 @@ func (p *Pass) newRequests(ctx context.Context, userID string, limit int64) (*Re
 	}
 	reqs, err := NewRequests(RequestsConfig{
 		UserID: userID, Model: p.cfg.Model, Prompt: p.cfg.Prompt, Referentiel: referentiel, BodyLimit: limit,
-		Contents: p.cfg.Store, Assets: p.cfg.Assets, Copier: p.cfg.Copier, Temp: p.cfg.Temp, Logger: p.cfg.Logger,
+		WithoutThinking: p.cfg.WithoutThinking,
+		Contents:        p.cfg.Store, Assets: p.cfg.Assets, Copier: p.cfg.Copier, Temp: p.cfg.Temp, Logger: p.cfg.Logger,
 	})
 	if err != nil {
 		return nil, buildOutcome(err), err

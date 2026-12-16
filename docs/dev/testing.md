@@ -179,7 +179,7 @@ Depuis le change `settings` (7 décembre 2026), pour Réglages :
 
 Décrit dans [eval-set.md](../prompt/eval-set.md) : format des cas, contrôles, variables, rapport. Lancé par `/eval-prompt`, jamais en CI ni par `make check`.
 
-- **Estimer d'abord** : `make eval-prompt DRY_RUN=1` construit chaque requête et affiche son coût probable et son coût maximal. Il n'envoie rien et marche sans clé.
+- **Estimer d'abord** : `make eval-prompt DRY_RUN=1` construit chaque requête et affiche son coût probable et son coût maximal, une seconde passe (RG-39) comptée pour chaque cas qui a un texte, et dans le coût maximal une réponse redemandée (RG-35) pour chaque cas ; `RUNS=3` joue, ou estime, chaque cas trois fois. Il n'envoie rien et marche sans clé.
 - **Payer ensuite**, avec l'**accord de Ghislain avant chaque passage**. `MAX_USD` (0,50 $ par défaut) plafonne la dépense : un appel qui pourrait le dépasser n'est pas envoyé.
 - **Ce qui bloque** : réponse invalide, refusée ou coupée, `must_contain`, `must_not_contain`, `fiche_values`, `code_verbatim`. La commande échoue alors, et le rapport garde la classe de l'erreur et la réponse brute.
 - **Même code que la production** : chaque cas passe par `analysis.Pass.Analyze`, sur une base SQLite neuve. Le harnais est `internal/promptev`, la commande `cmd/evalprompt`.

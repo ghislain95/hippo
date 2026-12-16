@@ -112,6 +112,31 @@ func TestRun(t *testing.T) {
 		}
 	})
 
+	t.Run("thinking is on unless refused, and both the output and the report say it", func(t *testing.T) {
+		t.Parallel()
+		for _, args := range [][]string{nil, {"-thinking=false"}} {
+			folder := folderWith(t, "01-note")
+			mode, suffix := "thinking: on", ".md"
+			if args != nil {
+				mode, suffix = "thinking: off", "-no-thinking.md"
+			}
+			out, err := command(t, nil, append(args, "-dir", folder, "-dry-run")...)
+			if err != nil || !strings.Contains(out, mode) {
+				t.Errorf("dry run %v = %v, want %q in\n%s", args, err, mode, out)
+			}
+			service := analysistest.New(nil)
+			service.ScriptMessages(noteAnswer("secret-text"))
+			out, err = command(t, service, append(args, "-dir", folder)...)
+			files := reports(t, folder)
+			if err != nil || !strings.Contains(out, mode) || len(files) != 1 || strings.HasSuffix(files[0], "-no-thinking.md") != (args != nil) || !strings.HasSuffix(files[0], suffix) {
+				t.Errorf("run %v = %v, reports %v\n%s", args, err, files, out)
+			}
+			if got := strings.Contains(string(service.MessageBodies()[0]), `"thinking":{`); got != (args == nil) {
+				t.Errorf("run %v: thinking in the request: %t", args, got)
+			}
+		}
+	})
+
 	t.Run("a real run without a key is refused", func(t *testing.T) {
 		t.Parallel()
 		folder := folderWith(t, "01-note")
@@ -189,6 +214,29 @@ func TestRun(t *testing.T) {
 			InputPerMTok: config.DefaultInputPricePerMTok, OutputPerMTok: config.DefaultOutputPricePerMTok,
 		}) {
 			t.Errorf("models = %+v, %v; want the default prices of the service", models, err)
+		}
+	})
+
+	t.Run("the cases are played as many times as asked", func(t *testing.T) {
+		t.Parallel()
+		folder := folderWith(t, "01-note")
+		out, err := command(t, nil, "-dir", folder, "-dry-run", "-runs", "3")
+		if err != nil || strings.Count(out, "01-note") != 3 || !strings.Contains(out, "run 3") {
+			t.Errorf("dry run = %v\n%s\nwant three estimates", err, out)
+		}
+		one, err := command(t, nil, "-dir", folder, "-dry-run")
+		if err != nil || strings.Count(one, "01-note") != 1 {
+			t.Errorf("dry run = %v\n%s\nwant one estimate", err, one)
+		}
+		service := analysistest.New(nil)
+		out, err = command(t, service, "-dir", folder, "-runs", "2")
+		if err == nil || !strings.Contains(err.Error(), "2 cases") || service.Messages() != 2 {
+			t.Errorf("run = %v after %d calls\n%s\nwant two cases not judged", err, service.Messages(), out)
+		}
+		for _, runs := range []string{"0", "-1"} {
+			if _, err := command(t, nil, "-dir", folder, "-dry-run", "-runs", runs); err == nil {
+				t.Errorf("%s runs accepted", runs)
+			}
 		}
 	})
 

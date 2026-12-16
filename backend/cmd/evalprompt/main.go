@@ -5,7 +5,8 @@
 // Usage, from the root of the repository:
 //
 //	evalprompt [-cases "02 11-recipe"] [-models "claude-haiku-4-5 claude-haiku-5-5"]
-//	           [-extra-dir folder] [-max-usd 0.50] [-prices "model=input/output"] [-dry-run]
+//	           [-extra-dir folder] [-max-usd 0.50] [-runs 3] [-prices "model=input/output"]
+//	           [-thinking=false] [-dry-run]
 //	evalprompt copy-image   copy one image, as the child of the analysis (internal use)
 //
 // It reads ANTHROPIC_API_KEY from its environment, for a real run only, and never prints it. It
@@ -58,7 +59,9 @@ func main() {
 		os.Exit(imagecopy.RunChild(os.Stdin, os.Stdout))
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	err := run(ctx, os.Args[1:], os.Getenv, os.Stdout, func(key string) (analysis.Analyzer, error) { return anthropic.New(key) })
+	err := run(ctx, os.Args[1:], os.Getenv, os.Stdout, func(key string) (analysis.Analyzer, error) {
+		return anthropic.New(key, anthropic.WithHTTPClient(newHTTPClient(os.Stderr)))
+	})
 	stop()
 	if err != nil && !errors.Is(err, flag.ErrHelp) {
 		fmt.Fprintln(os.Stderr, "evalprompt:", err)
@@ -76,12 +79,17 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdout 
 	modelNames := flags.String("models", config.DefaultAnalysisModel, "models to play every case on")
 	prices := flags.String("prices", "", "standard prices of other models, in dollars per million tokens: model=input/output")
 	maxUSD := flags.Float64("max-usd", defaultMaxUSD, "the most the run may spend, in dollars")
+	runs := flags.Int("runs", 1, "how many times every case is played, each time on a new database")
+	thinking := flags.Bool("thinking", true, "let the models think before they answer, as the service does")
 	dryRun := flags.Bool("dry-run", false, "send nothing, print the estimate")
 	if err := flags.Parse(args); err != nil {
 		return err
 	}
 	if flags.NArg() > 0 {
 		return fmt.Errorf("unexpected argument %q", flags.Arg(0))
+	}
+	if *runs < 1 {
+		return fmt.Errorf("%d runs: want at least one", *runs)
 	}
 
 	models, err := selectModels(*modelNames, *prices)
@@ -116,9 +124,14 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdout 
 		return fmt.Errorf("locate the binary for the image copy: %w", err)
 	}
 	cfg := promptev.Config{
-		Models: models, Prompt: analysisPrompt, MaxUSD: *maxUSD, DryRun: *dryRun,
+		Models: models, Prompt: analysisPrompt, MaxUSD: *maxUSD, DryRun: *dryRun, Runs: *runs, WithoutThinking: !*thinking,
 		CopierCommand: []string{executable, imagecopy.ChildCommand},
 	}
+	mode := "on, as in production"
+	if !*thinking {
+		mode = "off, the tool is forced"
+	}
+	fmt.Fprintln(stdout, "thinking:", mode)
 	if *dryRun {
 		return estimate(ctx, cfg, cases, stdout)
 	}
@@ -133,12 +146,13 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdout 
 	return playAndReport(ctx, cfg, cases, stdout)
 }
 
-// estimate prints what the run could cost, and sends nothing.
+// estimate prints what the run could cost, a second pass counted for every case with a text to
+// check, and in the worst case a rejected answer asked again for every case, and sends nothing.
 func estimate(ctx context.Context, cfg promptev.Config, cases []promptev.Case, stdout io.Writer) error {
 	var likely, bound float64
 	byModel := map[string][2]float64{}
 	cfg.Progress = func(r promptev.Result) {
-		fmt.Fprintf(stdout, "%-36s %-20s likely $%.4f, at most $%.4f\n", r.Case.Name, r.Model, r.LikelyUSD, r.BoundUSD)
+		fmt.Fprintf(stdout, "run %d  %-36s %-20s likely $%.4f, at most $%.4f\n", r.Run, r.Case.Name, r.Model, r.LikelyUSD, r.BoundUSD)
 		sums := byModel[r.Model]
 		byModel[r.Model] = [2]float64{sums[0] + r.LikelyUSD, sums[1] + r.BoundUSD}
 		likely, bound = likely+r.LikelyUSD, bound+r.BoundUSD
@@ -156,8 +170,8 @@ func estimate(ctx context.Context, cfg promptev.Config, cases []promptev.Case, s
 }
 
 // playAndReport plays the cases and writes one report per folder of cases, also when the run
-// stops before its end. It fails on a run that stopped, on a blocking failure and on a case without
-// an answer: only a run that judged every case is a green light.
+// stops before its end. It fails on a run that stopped, on a blocking failure in any run and on a
+// case not judged: only a run that judged every case is a green light.
 func playAndReport(ctx context.Context, cfg promptev.Config, cases []promptev.Case, stdout io.Writer) (err error) {
 	if err := cfg.Validate(); err != nil {
 		return err
@@ -175,7 +189,7 @@ func playAndReport(ctx context.Context, cfg promptev.Config, cases []promptev.Ca
 		if files[c.Folder] != nil {
 			continue
 		}
-		file, err := promptev.CreateReport(c.Folder, day, cfg.Prompt.Version)
+		file, err := promptev.CreateReport(c.Folder, day, cfg.Prompt.Version, cfg.WithoutThinking)
 		if err != nil {
 			return err
 		}
@@ -190,8 +204,20 @@ func playAndReport(ctx context.Context, cfg promptev.Config, cases []promptev.Ca
 				blocking++
 			}
 		}
-		fmt.Fprintf(stdout, "%-36s %-20s %-10s %d failed checks, %d blocking, $%.4f\n",
-			r.Case.Name, r.Model, r.Outcome, len(r.Failures), blocking, r.CostUSD)
+		second := r.Second.Outcome
+		if second == "" {
+			second = "none"
+		}
+		var total time.Duration
+		for _, d := range r.Durations {
+			total += d
+		}
+		rejected := r.Rejected.Reason
+		if rejected == "" {
+			rejected = "none"
+		}
+		fmt.Fprintf(stdout, "run %d  %-36s %-20s %-10s %d failed checks, %d blocking, rejected answer %s, %d removed links, %d missing facts, second pass %s, %.1f s, $%.4f\n",
+			r.Run, r.Case.Name, r.Model, r.Outcome, len(r.Failures), blocking, rejected, len(r.RemovedLinks), r.Second.After.Facts, second, total.Seconds(), r.CostUSD)
 	}
 	played, playErr := promptev.Play(ctx, cfg, cases)
 	var errs []error
@@ -205,20 +231,20 @@ func playAndReport(ctx context.Context, cfg promptev.Config, cases []promptev.Ca
 		}
 		fmt.Fprintln(stdout, "report:", files[folder].Name())
 	}
-	blocking, noAnswer := 0, 0
+	blocking, notJudged := 0, 0
 	for _, model := range cfg.Models {
 		totals := played.Totals(model.Name, "")
-		blocking, noAnswer = blocking+totals.Blocking, noAnswer+totals.NoAnswer
+		blocking, notJudged = blocking+totals.Blocking, notJudged+totals.NotJudged
 	}
 	fmt.Fprintf(stdout, "spent: $%.4f of $%.2f\n", played.SpentUSD, cfg.MaxUSD)
 	if blocking > 0 {
 		errs = append(errs, fmt.Errorf("%d blocking failures: see the report", blocking))
 	}
 	switch {
-	case noAnswer == 1:
+	case notJudged == 1:
 		errs = append(errs, errors.New("1 case without an answer: play it again"))
-	case noAnswer > 1:
-		errs = append(errs, fmt.Errorf("%d cases without an answer: play them again", noAnswer))
+	case notJudged > 1:
+		errs = append(errs, fmt.Errorf("%d cases without an answer: play them again", notJudged))
 	}
 	return errors.Join(errs...)
 }

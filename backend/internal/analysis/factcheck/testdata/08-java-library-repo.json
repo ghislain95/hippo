@@ -1,0 +1,17 @@
+{
+  "title": "Vannelle : limiteur de débit en mémoire pour Spring Boot",
+  "fiche": {
+    "template": "resource",
+    "name": "Vannelle",
+    "what_it_is": "Petite bibliothèque Java (starter Spring Boot) qui limite le nombre d'appels d'un endpoint ou d'une méthode, avec des compteurs gardés en mémoire.",
+    "use_cases": [
+      "Protéger une page de login ou de réinitialisation de mot de passe contre le brute force",
+      "Empêcher un client d'accaparer toute la capacité d'un export lent",
+      "Rester sous le quota d'une API tierce payante"
+    ],
+    "when_to_use": "Quand une limite par instance suffit. Si une limite doit être partagée entre plusieurs instances, la source dit que Vannelle n'est pas le bon outil.",
+    "url": "https://git.example.com/ondine-labs/vannelle",
+    "pricing": null,
+    "alternatives": []
+  }
+}

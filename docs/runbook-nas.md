@@ -23,7 +23,7 @@ Conventions de ce document :
 | Accès SSH d'un compte administrateur (avec `sudo`) | NAS | gratuit |
 | Compte Tailscale existant (le NAS et les iPhones y sont déjà), HTTPS activé | console Tailscale | gratuit |
 | Tailscale sur l'iPhone et sur le Mac | iPhone, Mac | gratuit |
-| Clé d'API Anthropic dédiée au NAS, crédits prépayés **sans recharge automatique** ([ADR-0021](adr/0021-garde-fous-couts.md)) | console Anthropic | la consommation (2 à 4 $ par mois attendus) |
+| Clé d'API Anthropic dédiée au NAS, crédits prépayés **sans recharge automatique** ([ADR-0021](adr/0021-garde-fous-couts.md)) | console Anthropic | la consommation (0,85 à 1,25 $ par mois attendus) |
 | Gestionnaire de mots de passe | Mac, iPhone | — |
 
 ## 0. Prérequis et vérifications (une fois)
@@ -205,7 +205,6 @@ Conventions de ce document :
    | --- | --- |
    | `API_TOKEN` | le token du point 2 |
    | `ANTHROPIC_API_KEY` | **vide** en phase 1 (section 4) : rien ne peut partir vers l'IA |
-   | `ANALYSIS_MODEL`, `ANALYSIS_INPUT_PRICE_USD_PER_MTOK`, `ANALYSIS_OUTPUT_PRICE_USD_PER_MTOK` | défauts (Claude Haiku 4.5, 1 $ et 5 $ par million de jetons, vérifiés le 2026-11-07) ; à changer ensemble si le modèle change (RG-80) |
    | `BATCH_SCHEDULE` | `"0 2 * * *"` (heure de Paris) |
    | `BACKUP_SCHEDULE` | `"0 3 * * *"` (heure de Paris) ; seule la forme quotidienne `M H * * *` est acceptée, toute autre empêche Hippo de démarrer |
    | `BACKUP_HOST_DIR` | `/<volume>/Sauvegardes/hippo`, le dossier de la section 1, point 4 ; obligatoire, le compose refuse de démarrer sans. Jamais `BACKUP_DIR` ni `DATA_DIR` dans ce fichier : l'image les fixe |
@@ -448,6 +447,18 @@ La première mise à jour vers une version qui contient le change `nightly-backu
 6. Point 7 ci-dessus, et dans les logs la ligne `backup scheduled` (section 4, point 3).
 7. Une première sauvegarde, avec la commande du point 5 ci-dessus : elle copie toutes les images, c'est la plus longue. Pendant la QA du change `nightly-backup`, garder `sudo docker stats` ouvert dans une autre session SSH et noter le pic de mémoire de `hippo-hippo-1` et la durée (`duration_ms`).
 8. Le lendemain matin, la sauvegarde de la nuit (section 9). Supprimer la copie manuelle quand tout va bien.
+
+### Changer le modèle d'analyse
+
+Rien à faire sur le NAS : le modèle et ses prix viennent avec l'image de Hippo ([ADR-0043](adr/0043-haiku-5-5.md)), et la mise à jour automatique les change ensemble. Une fois le nouveau `docker-compose.yml` en place (section 7, point 3), les lignes `ANALYSIS_…` d'un ancien `.env` n'ont plus d'effet ; on peut les laisser ou les effacer.
+
+Vérifier le modèle en place (NAS) :
+
+```bash
+sudo docker compose -f "$HIPPO_DIR/docker-compose.yml" logs hippo | grep 'analysis prices' | tail -1
+```
+
+Attendu depuis l'ADR-0043 : `"model":"claude-haiku-5-5"`, `0.1` et `0.5`. Revenir à l'ancien modèle : revenir à une version plus ancienne (section 8).
 
 ## 8. Revenir en arrière
 

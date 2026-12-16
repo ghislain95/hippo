@@ -19,14 +19,15 @@ import (
 // D5): what a schema accepts is read whole; what Go refuses, the schema refuses too. In between, Go
 // is the more tolerant of the two, and keeps what can be used.
 
-// compiled is the schema of the tool name, as it is sent.
+// compiled is the schema of the tool name, as the contract writes it: the one sent says its bounds in
+// words (schema.Wire).
 func compiled(t *testing.T, name string) *jsonschema.Schema {
 	t.Helper()
 	prompts, err := prompt.Load()
 	if err != nil {
 		t.Fatal(err)
 	}
-	doc, err := jsonschema.UnmarshalJSON(strings.NewReader(string(prompts.Tools[name].InputSchema)))
+	doc, err := jsonschema.UnmarshalJSON(strings.NewReader(string(prompts.Tools[name].Contract)))
 	if err != nil {
 		t.Fatal(err)
 	}

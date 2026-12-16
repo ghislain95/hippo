@@ -7,7 +7,7 @@ import (
 	"github.com/ghislain95/hippo/backend/internal/analysis"
 )
 
-// haiku are the default prices, Claude Haiku 4.5's.
+// haiku are round prices, those of Claude Haiku 4.5: easy to check by hand.
 var haiku = analysis.Prices{InputPerMTok: 1, OutputPerMTok: 5}
 
 // sameCost tells whether two costs are equal to a millionth of a cent.

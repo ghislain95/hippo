@@ -218,7 +218,7 @@ func TestAnalyzeItem(t *testing.T) {
 			id := f.extracted(t, "a")
 			f.ai.ScriptMessages(f.validAnswer(t, newTipFiche))
 			raw, item := capturedItem(t, f.analyzeNow(t, testToken, id), http.StatusOK)
-			assertMembers(t, item, map[string]any{"id": id, "status": "analyzed", "model": "claude-haiku-4-5", "attempts": float64(0)})
+			assertMembers(t, item, map[string]any{"id": id, "status": "analyzed", "model": "claude-haiku-5-5", "attempts": float64(0)})
 			wantFiche(t, item, newTipFiche)
 			wantItemSchema(t, raw)
 			if item["analyzed_at"] == nil || item["prompt_version"] == nil {
@@ -447,7 +447,7 @@ func TestAnalyzeItem(t *testing.T) {
 		t.Run("An invalid response counts an attempt", func(t *testing.T) {
 			f := newAnalysisFixture(t)
 			id := f.extracted(t, "a")
-			f.ai.ScriptMessages(textAnswer)
+			f.ai.ScriptMessages(textAnswer, analysistest.ServerFailure(529, "overloaded_error")) // it is asked again
 			_, item := capturedItem(t, f.analyzeNow(t, testToken, id), http.StatusOK)
 			assertMembers(t, item, map[string]any{"status": "extracted", "attempts": float64(1), "last_error": "invalid_response"})
 			if _, ok := item["fiche"]; ok && item["fiche"] != nil {
@@ -523,8 +523,8 @@ func TestRetryItem(t *testing.T) {
 		storetest.SetIncompleteRetried(t, f.dbPath, f.userID, id)
 		_, item := capturedItem(t, f.retry(t, testToken, id), http.StatusOK)
 		assertMembers(t, item, map[string]any{"status": "extracted", "last_error": nil})
-		if got := string(f.nightRequest(t, id)["max_tokens"]); got != "8000" {
-			t.Errorf("nightly cap %s, want 8000", got)
+		if got := string(f.nightRequest(t, id)["max_tokens"]); got != "18000" {
+			t.Errorf("nightly cap %s, want 18000", got)
 		}
 	})
 
@@ -612,7 +612,7 @@ func TestQueuedReanalysisPrivacy(t *testing.T) {
 		id := f.extracted(t, "a")
 		f.analyse(t, id, "tip", tipFiche, "go", "testing")
 		capturedItem(t, f.retry(t, testToken, id), http.StatusOK)
-		f.ai.ScriptMessages(textAnswer)
+		f.ai.ScriptMessages(textAnswer, analysistest.ServerFailure(529, "overloaded_error")) // it is asked again
 		_, item := capturedItem(t, f.analyzeNow(t, testToken, id), http.StatusOK)
 		assertMembers(t, item, map[string]any{"status": "extracted", "attempts": float64(1)})
 		before := f.storedItem(t, f.userID, id)
@@ -693,6 +693,7 @@ func TestImmediateAnalysisLogs(t *testing.T) {
 			ids = append(ids, f.extractedItem(t, f.userID, in))
 			values = append(values, marker)
 		}
+		answers = slices.Insert(answers, 2, answers[1]) // the rejected answer is asked again
 		for _, id := range ids {
 			capturedItem(t, f.analyzeNow(t, testToken, id), http.StatusOK)
 		}

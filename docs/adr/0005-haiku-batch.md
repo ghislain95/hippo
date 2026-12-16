@@ -1,6 +1,6 @@
 # ADR-0005 — Analyse par Claude Haiku, en batch de nuit
 
-- **Statut** : Accepté — édition du matin amendée par [ADR-0044](0044-edition-en-appels-directs.md) (appels directs, modèle dans le code)
+- **Statut** : Accepté — modèle et coût attendu amendés par [ADR-0043](0043-haiku-5-5.md) ; édition du matin amendée par [ADR-0044](0044-edition-en-appels-directs.md) (appels directs, modèle dans le code)
 - **Date** : 2026-10-10
 
 ## Contexte

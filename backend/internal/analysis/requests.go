@@ -13,6 +13,7 @@ import (
 	"log/slog"
 	"os"
 	"strconv"
+	"strings"
 
 	"github.com/ghislain95/hippo/backend/internal/analysis/prompt"
 	"github.com/ghislain95/hippo/backend/internal/capture"
@@ -27,8 +28,10 @@ const (
 	// imageOpen and imageClose surround the base64 data of an image block.
 	imageOpen  = `,{"type":"image","source":{"type":"base64","media_type":"image/jpeg","data":"`
 	imageClose = `"}}`
-	// requestClose closes the content, the message, the messages, the params and the request.
-	requestClose = `]}]}}`
+	// paramsClose closes the content, the message, the messages and the params; requestClose
+	// closes the request too.
+	paramsClose  = `]}]}`
+	requestClose = paramsClose + `}`
 	// segmentBuffer is the write buffer of a request.
 	segmentBuffer = 64 << 10
 )
@@ -45,6 +48,9 @@ type RequestsConfig struct {
 	Prompt prompt.Prompt
 	// Referentiel is the référentiel of the user (LoadReferentiel), the same in every request.
 	Referentiel string
+	// WithoutThinking forces the tool, which makes the model answer without thinking. By default the
+	// tool is offered and the model thinks first, when it can (haiku-5-5 design D14).
+	WithoutThinking bool
 	// BodyLimit bounds the body, in bytes; zero or less means MaxBodySize. Tests lower it.
 	BodyLimit int64
 	Contents  ContentReader
@@ -80,7 +86,7 @@ const (
 type Requests struct {
 	cfg    RequestsConfig
 	limit  int64
-	shared []byte // "tools", "tool_choice" and "system": the same bytes in every request
+	shared []byte // the members of sharedParams: the same bytes in every request
 
 	segW, segR   *os.File
 	copyW, copyR *os.File // the image copy, created at the first image
@@ -125,9 +131,10 @@ func NewRequests(cfg RequestsConfig) (*Requests, error) {
 	}, nil
 }
 
-// sharedParams returns `"tools":…,"tool_choice":…,"system":[…]`: the forced classify_item
-// tool with the bundled schema, then the fixed part and the référentiel, a cache point after the
-// référentiel (docs/prompt/README.md « Structure d'une requête »).
+// sharedParams returns `"tools":…,"tool_choice":…,"system":[…],"thinking":…,"output_config":…`:
+// the classify_item tool with the wire schema, offered, the fixed part and the référentiel, a cache
+// point after the référentiel, then the thinking and its effort (docs/prompt/README.md « Structure
+// d'une requête »). Without thinking, the tool is forced and the last two are absent.
 func sharedParams(cfg RequestsConfig) ([]byte, error) {
 	type cacheControl struct {
 		Type string `json:"type"`
@@ -142,28 +149,51 @@ func sharedParams(cfg RequestsConfig) ([]byte, error) {
 		Description string          `json:"description"`
 		InputSchema json.RawMessage `json:"input_schema"`
 	}
-	raw, err := marshal(struct {
-		Tools      []tool `json:"tools"`
-		ToolChoice struct {
-			Type string `json:"type"`
-			Name string `json:"name"`
-		} `json:"tool_choice"`
-		System []textBlock `json:"system"`
+	type toolChoice struct {
+		Type string `json:"type"`
+		Name string `json:"name,omitempty"`
+	}
+	// The text of the thinking is not asked for: Hippo neither keeps it nor logs it.
+	type thinking struct {
+		Type    string `json:"type"`
+		Display string `json:"display"`
+	}
+	type outputConfig struct {
+		Effort string `json:"effort"`
+	}
+	params := struct {
+		Tools        []tool        `json:"tools"`
+		ToolChoice   toolChoice    `json:"tool_choice"`
+		System       []textBlock   `json:"system"`
+		Thinking     *thinking     `json:"thinking,omitempty"`
+		OutputConfig *outputConfig `json:"output_config,omitempty"`
 	}{
-		Tools: []tool{{Name: toolName, Description: cfg.Prompt.ToolDescription, InputSchema: cfg.Prompt.InputSchema}},
-		ToolChoice: struct {
-			Type string `json:"type"`
-			Name string `json:"name"`
-		}{Type: "tool", Name: toolName},
+		Tools:      []tool{{Name: toolName, Description: cfg.Prompt.ToolDescription, InputSchema: cfg.Prompt.InputSchema}},
+		ToolChoice: toolChoice{Type: "auto"},
 		System: []textBlock{
 			{Type: "text", Text: cfg.Prompt.Fixed},
 			{Type: "text", Text: cfg.Referentiel, CacheControl: &cacheControl{Type: "ephemeral"}},
 		},
-	})
+	}
+	if !cfg.thinks() {
+		params.ToolChoice = toolChoice{Type: "tool", Name: toolName}
+	} else {
+		params.Thinking = &thinking{Type: "adaptive", Display: "omitted"}
+		params.OutputConfig = &outputConfig{Effort: "medium"}
+	}
+	raw, err := marshal(params)
 	if err != nil {
 		return nil, fmt.Errorf("request writer: %w", err)
 	}
 	return raw[1 : len(raw)-1], nil // without the braces of the object
+}
+
+// thinks tells whether the requests let the model think. The models of the generation 4.5 refuse
+// adaptive thinking with a 400, by the documentation
+// (https://platform.claude.com/docs/en/build-with-claude/thinking, read on 2026-12-16): they get the
+// forced tool, so that the eval set and `make dev` can still play them.
+func (c RequestsConfig) thinks() bool {
+	return !c.WithoutThinking && !strings.Contains(c.Model, "-4-5")
 }
 
 // marshal encodes v without escaping <, > and &: <element> stays readable, and shorter.
@@ -258,17 +288,6 @@ func (r *Requests) write(ctx context.Context, w *bufio.Writer, item store.Analys
 	if err != nil {
 		return 0, 0, err
 	}
-	model, err := marshal(r.cfg.Model)
-	if err != nil {
-		return 0, 0, err
-	}
-	textBlock, err := marshal(struct {
-		Type string `json:"type"`
-		Text string `json:"text"`
-	}{Type: "text", Text: text})
-	if err != nil {
-		return 0, 0, err
-	}
 	capTokens := maxTokens
 	if item.IncompleteRetried {
 		capTokens = maxTokensRetried
@@ -276,14 +295,13 @@ func (r *Requests) write(ctx context.Context, w *bufio.Writer, item store.Analys
 
 	counter := &countingWriter{w: w}
 	prefix = int64(len(segmentOpen) + len(id) + len(segmentParams))
-	for _, part := range [][]byte{
-		[]byte(segmentOpen), id, []byte(segmentParams + `{"model":`), model,
-		[]byte(`,"max_tokens":` + strconv.Itoa(capTokens) + `,`), r.shared,
-		[]byte(`,"messages":[{"role":"user","content":[`), textBlock,
-	} {
-		if _, err := counter.Write(part); err != nil {
+	for _, part := range []string{segmentOpen, string(id), segmentParams} {
+		if _, err := io.WriteString(counter, part); err != nil {
 			return 0, 0, err
 		}
+	}
+	if err := r.writeHead(counter, capTokens, text); err != nil {
+		return 0, 0, err
 	}
 	if item.Kind == capture.KindImage {
 		for _, asset := range item.Assets {
@@ -296,6 +314,59 @@ func (r *Requests) write(ctx context.Context, w *bufio.Writer, item store.Analys
 		return 0, 0, err
 	}
 	return counter.n, prefix, nil
+}
+
+// writeHead writes the params of a request up to its text block: the model, the output cap (that of
+// the answer, with the room to think when the model may), the part every request shares, then the user message and text, its content left open.
+func (r *Requests) writeHead(w io.Writer, capTokens int, text string) error {
+	if r.cfg.thinks() {
+		capTokens += ThinkingTokens
+	}
+	model, err := marshal(r.cfg.Model)
+	if err != nil {
+		return err
+	}
+	textBlock, err := marshal(struct {
+		Type string `json:"type"`
+		Text string `json:"text"`
+	}{Type: "text", Text: text})
+	if err != nil {
+		return err
+	}
+	for _, part := range [][]byte{
+		[]byte(`{"model":`), model, []byte(`,"max_tokens":` + strconv.Itoa(capTokens) + `,`), r.shared,
+		[]byte(`,"messages":[{"role":"user","content":[`), textBlock,
+	} {
+		if _, err := w.Write(part); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// WriteCompletion writes to dst the body of the direct call of the second pass on item (RG-39,
+// haiku-5-5 design D7): the model, the tool and the system of every request of r, the output cap
+// of a retried item, and one message with the item, its content, its fiche and the missing
+// passages. It returns the size written, and refuses a private item (RG-12).
+func (r *Requests) WriteCompletion(dst io.Writer, item store.CompletionItem, passages []string) (int64, error) {
+	if r.closed {
+		return 0, errors.New("request writer: closed")
+	}
+	if item.IsPrivate {
+		return 0, fmt.Errorf("second request of item %s: %w", item.ID, ErrPrivateItem)
+	}
+	text, err := completionText(item, passages)
+	if err != nil {
+		return 0, fmt.Errorf("second request of item %s: %w", item.ID, err)
+	}
+	counter := &countingWriter{w: dst}
+	if err := r.writeHead(counter, maxTokensRetried, text); err != nil {
+		return counter.n, fmt.Errorf("second request of item %s: %w", item.ID, wrapRead(err))
+	}
+	if _, err := io.WriteString(counter, paramsClose); err != nil {
+		return counter.n, fmt.Errorf("second request of item %s: %w", item.ID, wrapRead(err))
+	}
+	return counter.n, nil
 }
 
 // writeImage copies the stored image of asset and writes its image block to w, the base64 data

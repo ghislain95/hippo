@@ -48,7 +48,7 @@ func TestReport(t *testing.T) {
 			t, text,
 			"2026-12-15",
 			"| model-a | 1 | 0 | 0 | 0 | 1000 | 100 | 0,0015 $ |",
-			"| model-b | 1 | 1 | 0 | 0 | 1000 | 100 | 0,0030 $ |",
+			"| model-b | 1 | 1 | 0 | 0 | 2000 | 200 | 0,0060 $ |",           // a rejected answer is asked again
 			"### 01-link — model-b", "`schema`", `"freshness": "sometimes"`, // the reason and the raw answer
 			"Laisser agir **15 minutes**.", // the fiche, for the human reading
 		)
@@ -94,7 +94,7 @@ func TestCreateReport(t *testing.T) {
 	folder := t.TempDir()
 	var names []string
 	for range 3 {
-		file, err := promptev.CreateReport(folder, reportDay, 4)
+		file, err := promptev.CreateReport(folder, reportDay, 4, false)
 		if err != nil {
 			t.Fatalf("CreateReport: %v", err)
 		}

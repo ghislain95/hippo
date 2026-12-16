@@ -10,8 +10,11 @@ import (
 )
 
 // waitTimeout bounds the wait of a test for the scheduler: a scheduler that never waits again
-// fails the test instead of hanging it.
-const waitTimeout = 10 * time.Second
+// fails the test instead of hanging it. It measures nothing, so it is long: the task of a round
+// may group 5,000 titles, each compared with every group, before its next wait. With the race
+// detector that round took 3.5 s on a Mac, 1.9 s of it in the grouping, and over 10 s on a CI
+// runner.
+const waitTimeout = time.Minute
 
 // Clock is a fake schedule.Clock. Its zero value is not usable: call NewClock. It is safe for
 // concurrent use.

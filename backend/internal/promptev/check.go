@@ -11,6 +11,8 @@ import (
 	"unicode/utf8"
 
 	"github.com/ghislain95/hippo/backend/internal/analysis"
+	"github.com/ghislain95/hippo/backend/internal/analysis/factcheck"
+	"github.com/ghislain95/hippo/backend/internal/capture"
 )
 
 // Answer is a valid answer, as the analysis wrote it on the item of a case.
@@ -39,6 +41,12 @@ type Failure struct {
 	Text string
 }
 
+// Checks that a report counts apart.
+const (
+	checkType     = "type inattendu"
+	checkCategory = "catégorie inattendue"
+)
+
 // Check applies the automatic checks of e to a valid answer.
 func Check(e Expected, a Answer) []Failure {
 	var failures []Failure
@@ -47,10 +55,10 @@ func Check(e Expected, a Answer) []Failure {
 	}
 
 	if !slices.Contains(e.Types, a.TypeKey) && (!a.TypeProposed || !e.MayProposeType) {
-		fail(false, "type inattendu", classified(a.TypeKey, a.TypeProposed, e.Types))
+		fail(false, checkType, classified(a.TypeKey, a.TypeProposed, e.Types))
 	}
 	if !slices.Contains(e.Categories, a.CategoryPath) && (!a.CategoryProposed || !e.MayProposeCategory) {
-		fail(false, "catégorie inattendue", classified(a.CategoryPath, a.CategoryProposed, e.Categories))
+		fail(false, checkCategory, classified(a.CategoryPath, a.CategoryProposed, e.Categories))
 	}
 	if e.ContentOK != nil && *e.ContentOK != a.ContentOK {
 		fail(false, "`content_ok` inattendu", fmt.Sprint(a.ContentOK))
@@ -90,6 +98,27 @@ func Check(e Expected, a Answer) []Failure {
 	}
 	if e.MaxOutputTokens > 0 && a.OutputTokens > e.MaxOutputTokens {
 		fail(false, "réponse trop longue", fmt.Sprintf("%d tokens, attendu au plus %d", a.OutputTokens, e.MaxOutputTokens))
+	}
+	return failures
+}
+
+// CheckLinks looks in the fiche of a for the addresses that the input of c does not hold, in a link,
+// a text or a code block: each one is invented (RG-37). The analysis removes the links only. An image
+// has no text to compare with.
+func CheckLinks(c Case, a Answer) []Failure {
+	if c.Input.Kind == capture.KindImage {
+		return nil
+	}
+	in := c.Input
+	unknown, err := factcheck.UnknownLinks(factcheck.Item{
+		Source: sourceOf(c), Note: strings.Join([]string{in.UserNote, in.Title, in.SiteName}, "\n"), URL: in.URL,
+	}, a.Fiche)
+	if err != nil {
+		return nil // Check says so
+	}
+	var failures []Failure
+	for _, address := range unknown {
+		failures = append(failures, Failure{Blocking: true, Check: "adresse absente de la source", Text: address})
 	}
 	return failures
 }
