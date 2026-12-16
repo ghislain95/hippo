@@ -143,6 +143,31 @@ describe('The position is measured on the template only', () => {
 
     expect(shown).toEqual([50, 100, 100]);
   });
+
+  test('The progress bar stays under the native bar', async () => {
+    await openFiche([inProgress(0.1)], serverWith(null));
+    await layOutFiche({ templateBottom: TEMPLATE_BOTTOM, ...IPHONE });
+    // A bar drawn in the content leaves with it: jest moves nothing, so where it is drawn counts.
+    const expectUnderTheBar = () => {
+      const hidden = { includeHiddenElements: true };
+      const content = within(screen.getByTestId('fiche-scroll'));
+      expect(content.queryByTestId('fiche-progress', hidden)).toBeNull();
+      // After the scroll view: the native screen finds it by its first child only.
+      const order = screen.getAllByTestId(/^fiche-(scroll|progress)$/, hidden);
+      expect(order.map((view) => view.props.testID)).toEqual(['fiche-scroll', 'fiche-progress']);
+      expect(screen.getByTestId('fiche-progress', hidden)).toHaveStyle({
+        position: 'absolute',
+        top: IPHONE.headerHeight,
+        left: 0,
+        right: 0,
+      });
+    };
+    expectUnderTheBar();
+
+    await scrollFiche(1_000, { height: IPHONE.height });
+
+    expectUnderTheBar();
+  });
 });
 
 describe('What the native bars cover is not visible', () => {
@@ -410,6 +435,24 @@ describe('Reopening a fiche in progress offers to resume', () => {
     expect(screen.queryByRole('button', { name: 'Reprendre à 40 %' })).toBeNull();
 
     expect(scrollCommands()).not.toContainEqual(expect.objectContaining({ y: at(0.4) }));
+  });
+
+  test('The offer goes when the fiche is analysed again', async () => {
+    const item = inProgress(0.4);
+    const app = await openFiche([item], serverWith(null));
+    await layOutFiche({ templateBottom: TEMPLATE_BOTTOM });
+    expect(screen.getByRole('button', { name: 'Reprendre à 40 %' })).toBeVisible();
+
+    // Another analysis, its position back to the start (RG-62).
+    await app.syncs({
+      items: [{ ...item, analyzed_at: '2026-12-03T03:00:00Z', read_progress: 0 }],
+    });
+
+    expect(screen.queryByRole('button', { name: /^Reprendre à/ })).toBeNull();
+    expect(ficheProgress()).toBe(0);
+    await goBack();
+    await settle();
+    expect(progressBodies(app)).toEqual([]);
   });
 
   test('a position of the timer tells the screens around only when the status changes', async () => {
