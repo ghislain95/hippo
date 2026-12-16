@@ -20,8 +20,8 @@ Each scenario of the delta is one test named after it, changed first and seen fa
 ## 4. Prompt version 6 (D2, D3)
 
 - [x] 4.1 Change step 2 and the history of `docs/prompt/system-prompt.md`, the description of `parent_id`; `make generate`; update the tests that name the version
-- [ ] 4.2 Estimate, then play the paid run once (three times per case); no blocking failure, the report committed
-- [ ] 4.3 Refresh the golden file of the wire schema; update `docs/prompt/README.md`
+- [ ] 4.2 Push the branch to `free-sections`, which plays the shared paid run (three times per case); read every case against the criteria of D5, written before the run
+- [ ] 4.3 The golden file of the wire schema refreshed in `free-sections` with the report of the run; `docs/prompt/README.md` and this change cite it
 
 ## 5. End
 

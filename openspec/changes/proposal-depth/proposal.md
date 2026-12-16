@@ -14,7 +14,7 @@ Since `category-levels` the tree has no maximum depth, and the starting tree hol
 - **A parent that is too deep is corrected to the nearest one allowed**: the category of the second level above it, no longer its root. A proposal is still never rejected for its parent.
 - **Prompt version 6**: step 2 names the three levels and asks for the most precise category at any level. The description of `parent_id` in the `classify_item` envelope says the same.
 - **The eval set gets a tree of more than two levels**: a case may name the tree it is played on. The twelve existing cases keep the former tree, so that their reports stay comparable; three new cases are played on a deeper one, frozen too.
-- **Gate**: one paid run of the eval set without a blocking failure (golden rule 5). Ghislain agreed to that run on 2026-12-16, for a few tens of cents.
+- **Gate**: one paid run of the eval set without a blocking failure (golden rule 5). Ghislain agreed to a run on 2026-12-16, then chose the same day to play it once for this change and `free-sections` (prompt version 7), on the text of both. Both changes reach `main` in one pull request (design D5).
 
 ## Capabilities
 
@@ -33,7 +33,7 @@ Since `category-levels` the tree has no maximum depth, and the starting tree hol
 
 ## Impact
 
-- **AI cost**: the fixed part of the prompt grows by a few dozen tokens; nothing measurable on the month. The gate run: under 0.50 $.
+- **AI cost**: the fixed part of the prompt grows by a few dozen tokens; nothing measurable on the month. The gate run is shared with `free-sections`.
 - **Private items**: no new path to the AI (RG-12).
 - **Persisted data, API contract, app**: unchanged. The version of the envelope stays the same: only a description changes, so a batch in flight is still read.
 - **User QA: no**. Nothing to do on the NAS.

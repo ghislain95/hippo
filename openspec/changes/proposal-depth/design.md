@@ -47,6 +47,18 @@ Three cases:
 
 Case 16 expects a proposal and nothing else, as its line of `eval-set.md` always said; a filing in « Voyages & sorties » is reported, and does not block. The path judged is the one Hippo stored, its parent already corrected: the run does not show whether the AI asked for a parent too deep.
 
+### D5. One paid run and one merge for two changes
+
+The run is played from the branch of `free-sections`, which holds this one: the prompt and the wire schema measured are those of both changes, never those of this branch alone. The golden file of the wire schema keeps what was measured, so it is refreshed there, with the report. Both changes therefore reach `main` in one pull request, the one of `free-sections`: production never runs version 6 alone, and no golden file claims a measure that was not made.
+
+What the run must show, written before it is played:
+
+- no blocking failure on any case: one stops both changes;
+- case 23 filed in the category of the fourth level in two runs of three at least;
+- case 24 never filed nor proposed above « Dev »;
+- case 16 under « Voyages & sorties » in the three runs, proposed or filed. If no run proposes a category there, the third level was not seen: the report says so, and Ghislain is asked when the AI should propose (RG-53);
+- on the twelve former cases, no more than the 4 unexpected categories in 36 plays of version 5; above, each one is explained before the merge.
+
 ## Alternatives
 
 - **Moving the twelve cases to the new tree**: every past report would lose its meaning, just after the change of model.
