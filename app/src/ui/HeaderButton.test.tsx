@@ -21,11 +21,11 @@ function symbolSizes(): unknown[] {
 }
 
 describe('A button of a native header, which does not grow with the text size', () => {
-  test('its icon keeps its size, unlike an icon beside a text', async () => {
+  test('its chevron keeps its size, unlike an icon beside a text', async () => {
     await setFontScale(3.571);
     await render(
       <View>
-        <HeaderButton label="Réglages" icon="gearshape" onPress={() => undefined} />
+        <HeaderButton label="Modifier" back onPress={() => undefined} />
         <Icon name="clock" />
       </View>,
     );

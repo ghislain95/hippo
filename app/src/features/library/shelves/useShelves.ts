@@ -11,7 +11,7 @@ export type ShortcutKind = Exclude<ListScope['kind'], 'category' | 'type' | 'tag
 export type Shelves = {
   /** The number of items of each shortcut. */
   counts: Record<ShortcutKind, number>;
-  /** The tree: roots by name, each with those under it by name, at every level. */
+  /** The tree: the roots, each with those under it, siblings in the order of the user (RG-132). */
   categories: CategoryNode[];
   types: components['schemas']['ContentType'][];
   /** Every tag of the copy, those carried by no item included (merge targets). */

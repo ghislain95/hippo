@@ -301,15 +301,33 @@ export async function getItem(db: CacheExecutor, id: string): Promise<Item | nul
   return row === null ? null : (JSON.parse(row.item) as Item);
 }
 
-/** The categories of the copy as a tree; without `own`, its counts are all 0. */
-async function readTree(
-  db: CacheExecutor,
-  own?: ReadonlyMap<number, number>,
-): Promise<CategoryNode[]> {
-  const rows = await db.all<CategoryRow>(
+async function readCategoryRows(db: CacheExecutor): Promise<CategoryRow[]> {
+  return db.all<CategoryRow>(
     'SELECT id, parent_id, name, color, display_color, row FROM categories',
   );
-  return categoryTree(rows, own);
+}
+
+/** The categories of the copy as a tree; its counts are all 0. */
+async function readTree(db: CacheExecutor): Promise<CategoryNode[]> {
+  return categoryTree(await readCategoryRows(db));
+}
+
+/** What `categoryTree` builds the tree from. */
+export type CategoryRows = {
+  rows: CategoryRow[];
+  /** The number of the copy's items directly in each category that has some. */
+  own: ReadonlyMap<number, number>;
+};
+
+/** The categories as the copy stores them, for a screen that lays changes over them. */
+export async function listCategoryRows(db: CacheExecutor): Promise<CategoryRows> {
+  const counts = await db.all<{ id: number; n: number }>(
+    'SELECT category_id AS id, count(*) AS n FROM items WHERE category_id IS NOT NULL GROUP BY category_id',
+  );
+  return {
+    rows: await readCategoryRows(db),
+    own: new Map(counts.map((count) => [count.id, count.n])),
+  };
 }
 
 /**
@@ -317,10 +335,8 @@ async function readTree(
  * items in it and in every category below it (category-levels design D7).
  */
 export async function listCategories(db: CacheExecutor): Promise<CategoryNode[]> {
-  const counts = await db.all<{ id: number; n: number }>(
-    'SELECT category_id AS id, count(*) AS n FROM items WHERE category_id IS NOT NULL GROUP BY category_id',
-  );
-  return readTree(db, new Map(counts.map((count) => [count.id, count.n])));
+  const { rows, own } = await listCategoryRows(db);
+  return categoryTree(rows, own);
 }
 
 /** The content types by name, each with the number of the copy's items of that type. */

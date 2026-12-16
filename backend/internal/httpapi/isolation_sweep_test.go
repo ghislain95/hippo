@@ -486,6 +486,37 @@ var sweepEntries = []sweepEntry{
 				asUnknown(categoryPath(unknownNumber), members{"parent_id": u.root}.json(t)),
 		}
 	}},
+	{op: "arrangeCategories", write: true, calls: func(t *testing.T, s *sweep) []sweepCall {
+		u, o := s.user, s.other
+		arrange := func(what string, moves, orders []members, status int) sweepCall {
+			return sweepSend(what, http.MethodPatch, "/api/categories", arrangement(moves, orders).json(t), status)
+		}
+		foreign := func(what string, body func(id int64) (moves, orders []members), id int64) sweepCall {
+			moves, orders := body(id)
+			unknownMoves, unknownOrders := body(unknownNumber)
+			return arrange(what, moves, orders, http.StatusBadRequest).refused(problemUnknownCategory).
+				asUnknown("/api/categories", arrangement(unknownMoves, unknownOrders).json(t))
+		}
+		return []sweepCall{
+			arrange("the user's categories moved and in order", []members{move(u.empty, u.third)},
+				[]members{order(0, u.proposed, u.root), order(u.third, u.empty, u.fourth)}, http.StatusNoContent),
+			foreign("the other user's category moved to the root", func(id int64) (moves, orders []members) {
+				return []members{move(id, 0)}, nil
+			}, o.sub),
+			foreign("the user's category moved under the other user's", func(id int64) (moves, orders []members) {
+				return []members{move(u.empty, id)}, nil
+			}, o.root),
+			foreign("the other user's category among the user's roots", func(id int64) (moves, orders []members) {
+				return nil, []members{order(0, u.root, id)}
+			}, o.root),
+			foreign("the categories under the other user's fourth level", func(id int64) (moves, orders []members) {
+				return nil, []members{order(id, u.root)}
+			}, o.fourth),
+			foreign("the categories of the other user in order", func(id int64) (moves, orders []members) {
+				return nil, []members{order(u.root, id)}
+			}, o.sub),
+		}
+	}},
 	{op: "mergeCategory", write: true, calls: func(t *testing.T, s *sweep) []sweepCall {
 		u, o := s.user, s.other
 		merge := func(what string, id, target int64, status int) sweepCall {
@@ -1224,7 +1255,7 @@ func sweepScenarios(t *testing.T, operations map[string]contractRoute, reversed 
 			}
 			// Every operation whose path takes an identifier of a user's data, and every one whose
 			// body or query refers to a category or a tag, is called with the other user's.
-			want := map[string]bool{"listItems": true, "updateItem": true, "createCategory": true}
+			want := map[string]bool{"listItems": true, "updateItem": true, "createCategory": true, "arrangeCategories": true}
 			for op, route := range operations {
 				for _, param := range []string{"{item_id}", "{asset_id}", "{category_id}", "{tag_id}"} {
 					if strings.Contains(route.path, param) {

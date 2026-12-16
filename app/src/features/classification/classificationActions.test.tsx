@@ -8,7 +8,7 @@ import {
 import { answers, TEST_TOKEN } from '@/features/offline/__fixtures__/fakeServer';
 import { tearDown } from '@/features/offline/__fixtures__/harness';
 import { writeAnswers } from '@/testing/fakeWrites';
-import { actionsOf, chooseAction, settle, within } from '@/testing/renderApp';
+import { actionsOf, chooseAction, settle, unfoldAll, within } from '@/testing/renderApp';
 
 import { items, row, shelves, showShelves } from './__fixtures__/shelves';
 
@@ -29,6 +29,7 @@ describe('A row offers the gestures its state allows', () => {
     expect(actionsOf(row('Kubernetes'))).toEqual([
       'Accepter',
       'Modifier…',
+      'Déplacer vers…',
       'Nouvelle sous-catégorie',
       'Fusionner dans…',
     ]);
@@ -44,6 +45,7 @@ describe('A row offers the gestures its state allows', () => {
 
     expect(actionsOf(row('Ménage'))).toEqual([
       'Modifier…',
+      'Déplacer vers…',
       'Nouvelle sous-catégorie',
       'Fusionner dans…',
       'Supprimer',
@@ -82,6 +84,19 @@ describe('A row offers the gestures its state allows', () => {
 
     expect(actionsOf(row('Cuisine'))).toContain('Modifier…');
     expect(actionsOf(row('Cuisine'))).not.toContain('Fusionner dans…');
+  });
+
+  test('A lone root offers no move', async () => {
+    const cuisine = aCategory(2, 'Cuisine');
+    const app = await showShelves({ content: { categories: [cuisine] } });
+    expect(actionsOf(row('Cuisine'))).toContain('Modifier…');
+    expect(actionsOf(row('Cuisine'))).not.toContain('Déplacer vers…');
+
+    await app.syncs({ categories: [aCategory(3, 'Desserts', { parent_id: 2 })] });
+    await unfoldAll();
+
+    expect(actionsOf(row('Cuisine'))).not.toContain('Déplacer vers…');
+    expect(actionsOf(row('Desserts'))).toContain('Déplacer vers…');
   });
 
   test('An active type offers renaming only', async () => {

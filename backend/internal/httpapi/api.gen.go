@@ -781,12 +781,27 @@ type Category struct {
 	// ParentId The category directly above, at any depth (RG-51); root category when null.
 	ParentId nullable.Nullable[int64] `json:"parent_id"`
 
+	// Position Place of the category among its siblings, the roots or the categories directly under
+	// one same category, as the user arranged them; null when it has none (RG-132). The
+	// siblings with a position come first, by position, then the others by name. Positions
+	// may have holes. Not the reading position of an item, `read_progress`.
+	Position nullable.Nullable[int] `json:"position"`
+
 	// ProposalReason Why the AI proposed it; kept once accepted.
 	ProposalReason nullable.Nullable[string] `json:"proposal_reason"`
 
 	// Status `proposed` by the AI and not yet accepted, or `active` (RG-53, RG-57).
 	Status    ProposalStatus `json:"status"`
 	UpdatedAt time.Time      `json:"updated_at"`
+}
+
+// CategoryArrangement defines model for CategoryArrangement.
+type CategoryArrangement struct {
+	// Moves The categories given another parent, each once.
+	Moves *[]CategoryMove `json:"moves,omitempty"`
+
+	// Orders The siblings put in order, once per parent, after the moves.
+	Orders *[]CategoryOrder `json:"orders,omitempty"`
 }
 
 // CategoryCreate defines model for CategoryCreate.
@@ -824,6 +839,24 @@ type CategoryList struct {
 type CategoryMerge struct {
 	// TargetId The live category of the user, active or proposed, to merge into.
 	TargetId int64 `json:"target_id"`
+}
+
+// CategoryMove defines model for CategoryMove.
+type CategoryMove struct {
+	// CategoryId A live category of the user, active or proposed.
+	CategoryId int64 `json:"category_id"`
+
+	// ParentId Its new parent, a live category of the user at any level but itself and those below it once every move is applied; null makes it a root category.
+	ParentId nullable.Nullable[int64] `json:"parent_id"`
+}
+
+// CategoryOrder defines model for CategoryOrder.
+type CategoryOrder struct {
+	// CategoryIds Live categories of the user, in their new order.
+	CategoryIds []int64 `json:"category_ids"`
+
+	// ParentId The category directly above the siblings put in order; null for the root categories.
+	ParentId nullable.Nullable[int64] `json:"parent_id"`
 }
 
 // CategoryPatch defines model for CategoryPatch.
@@ -1583,6 +1616,9 @@ type SyncChangesParams struct {
 	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
+// ArrangeCategoriesJSONRequestBody defines body for ArrangeCategories for application/json ContentType.
+type ArrangeCategoriesJSONRequestBody = CategoryArrangement
+
 // CreateCategoryJSONRequestBody defines body for CreateCategory for application/json ContentType.
 type CreateCategoryJSONRequestBody = CategoryCreate
 
@@ -1944,6 +1980,9 @@ type ServerInterface interface {
 	// ListCategories Category tree
 	// (GET /api/categories)
 	ListCategories(w http.ResponseWriter, r *http.Request)
+	// ArrangeCategories Move and order several categories at once
+	// (PATCH /api/categories)
+	ArrangeCategories(w http.ResponseWriter, r *http.Request)
 	// CreateCategory Create a category
 	// (POST /api/categories)
 	CreateCategory(w http.ResponseWriter, r *http.Request)
@@ -2058,6 +2097,20 @@ func (siw *ServerInterfaceWrapper) ListCategories(w http.ResponseWriter, r *http
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListCategories(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ArrangeCategories operation middleware
+func (siw *ServerInterfaceWrapper) ArrangeCategories(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ArrangeCategories(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -2862,6 +2915,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/assets/{asset_id}", wrapper.GetAsset)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/categories", wrapper.ListCategories)
+	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/api/categories", wrapper.ArrangeCategories)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/categories", wrapper.CreateCategory)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/categories/{category_id}", wrapper.DeleteCategory)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/api/categories/{category_id}", wrapper.UpdateCategory)
@@ -3004,6 +3058,68 @@ func (response ListCategories401ApplicationProblemPlusJSONResponse) VisitListCat
 	}
 	w.Header().Set("Content-Type", "application/problem+json")
 	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ArrangeCategoriesRequestObject struct {
+	Body *ArrangeCategoriesJSONRequestBody
+}
+
+type ArrangeCategoriesResponseObject interface {
+	VisitArrangeCategoriesResponse(w http.ResponseWriter) error
+}
+
+type ArrangeCategories204Response struct {
+}
+
+func (response ArrangeCategories204Response) VisitArrangeCategoriesResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type ArrangeCategories400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response ArrangeCategories400ApplicationProblemPlusJSONResponse) VisitArrangeCategoriesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ArrangeCategories401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ArrangeCategories401ApplicationProblemPlusJSONResponse) VisitArrangeCategoriesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ArrangeCategories409ApplicationProblemPlusJSONResponse Problem
+
+func (response ArrangeCategories409ApplicationProblemPlusJSONResponse) VisitArrangeCategoriesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -4573,6 +4689,9 @@ type StrictServerInterface interface {
 	// ListCategories Category tree
 	// (GET /api/categories)
 	ListCategories(ctx context.Context, request ListCategoriesRequestObject) (ListCategoriesResponseObject, error)
+	// ArrangeCategories Move and order several categories at once
+	// (PATCH /api/categories)
+	ArrangeCategories(ctx context.Context, request ArrangeCategoriesRequestObject) (ArrangeCategoriesResponseObject, error)
 	// CreateCategory Create a category
 	// (POST /api/categories)
 	CreateCategory(ctx context.Context, request CreateCategoryRequestObject) (CreateCategoryResponseObject, error)
@@ -4729,6 +4848,37 @@ func (sh *strictHandler) ListCategories(w http.ResponseWriter, r *http.Request) 
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ListCategoriesResponseObject); ok {
 		if err := validResponse.VisitListCategoriesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ArrangeCategories operation middleware
+func (sh *strictHandler) ArrangeCategories(w http.ResponseWriter, r *http.Request) {
+	var request ArrangeCategoriesRequestObject
+
+	var body ArrangeCategoriesJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ArrangeCategories(ctx, request.(ArrangeCategoriesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ArrangeCategories")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ArrangeCategoriesResponseObject); ok {
+		if err := validResponse.VisitArrangeCategoriesResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

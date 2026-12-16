@@ -1,14 +1,12 @@
 import { Pressable, StyleSheet, useWindowDimensions } from 'react-native';
 
-import { Icon, type IconName } from './Icon';
+import { Icon } from './Icon';
 import { ThemedText } from './ThemedText';
 import { useTheme } from './theme/useTheme';
 
 type Props = {
   label: string;
   onPress: () => void;
-  /** Drawn instead of the label, which then only names the button. */
-  icon?: IconName;
   bold?: boolean;
   /** Muted, and does nothing (« Créer » while the name is blank). */
   disabled?: boolean;
@@ -25,13 +23,13 @@ const WIDEST_TEXT = 0.3;
 const WIDEST_BACK = 0.45;
 
 /**
- * A button of a native header, 44 points: the bar does not grow with the text size. Its icon keeps
- * its size; its text follows the text size (specs/app-shell) up to what the bar holds.
+ * A text button of a sheet's native header, 44 points: the bar does not grow with the text size. Its
+ * text follows it (specs/app-shell) up to what the bar holds, its chevron keeps its size. An icon of a
+ * bar over a list is a `headerIcon`.
  */
 export function HeaderButton({
   label,
   onPress,
-  icon,
   bold = false,
   disabled = false,
   back = false,
@@ -52,27 +50,21 @@ export function HeaderButton({
           minWidth: theme.sizes.target,
           minHeight: theme.sizes.target,
           maxHeight: theme.sizes.target,
-          maxWidth: icon === undefined ? width * (back ? WIDEST_BACK : WIDEST_TEXT) : undefined,
+          maxWidth: width * (back ? WIDEST_BACK : WIDEST_TEXT),
           paddingHorizontal: theme.spacing.xs,
         },
       ]}
     >
-      {icon === undefined ? (
-        <>
-          {back ? <Icon name="chevron.left" size="body" color="accent" fixed /> : null}
-          <ThemedText
-            color={disabled ? 'textMuted' : 'accent'}
-            weight={bold ? 'semibold' : 'regular'}
-            numberOfLines={1}
-            adjustsFontSizeToFit
-            style={styles.label}
-          >
-            {label}
-          </ThemedText>
-        </>
-      ) : (
-        <Icon name={icon} size="body" color="text" fixed />
-      )}
+      {back ? <Icon name="chevron.left" size="body" color="accent" fixed /> : null}
+      <ThemedText
+        color={disabled ? 'textMuted' : 'accent'}
+        weight={bold ? 'semibold' : 'regular'}
+        numberOfLines={1}
+        adjustsFontSizeToFit
+        style={styles.label}
+      >
+        {label}
+      </ThemedText>
     </Pressable>
   );
 }

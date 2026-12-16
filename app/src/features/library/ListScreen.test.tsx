@@ -333,7 +333,7 @@ describe('The page of a category narrows to one of its subcategories', () => {
       .map(inText);
 
   test('A subcategory narrows the page', async () => {
-    await showList({ content }, DEV_PAGE);
+    const app = await showList({ content }, DEV_PAGE);
     expect(texts()).toEqual(['Tout', 'Java & Spring 3']);
     expect(selected()).toEqual(['Tout']);
 
@@ -348,6 +348,16 @@ describe('The page of a category narrows to one of its subcategories', () => {
     expect(list().getByText('4 éléments')).toBeVisible();
     expect(texts()).toEqual(['Tout', 'Java & Spring 3']);
     expect(title()).toBe('Dev');
+
+    // In the order of the shelves: two arranged, then one that arrived since.
+    await app.syncs({
+      categories: [
+        aCategory(6, 'Bases de données', { parent_id: 1 }),
+        aCategory(5, 'Go', { parent_id: 1, position: 2 }),
+        { ...JAVA, position: 1 },
+      ],
+    });
+    expect(texts()).toEqual(['Tout', 'Java & Spring 3', 'Go 0', 'Bases de données 0']);
   });
 
   test('the row scrolls sideways, and wraps at the accessibility sizes', async () => {

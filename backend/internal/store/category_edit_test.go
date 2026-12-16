@@ -422,6 +422,22 @@ func TestDeleteCategory(t *testing.T) {
 		}
 	})
 
+	t.Run("a deleted or merged category keeps no position", func(t *testing.T) {
+		e := newEditEnv(t)
+		ids := e.newCategories(t, "Une fictive", "Deux fictive", "Trois fictive")
+		e.mustArrange(t, store.CategoryArrangement{Orders: []store.CategoryOrder{{IDs: ids}}})
+		e.mustDelete(t, ids[0])
+		e.mustMerge(t, ids[1], ids[2])
+		for _, id := range ids[:2] {
+			if row := e.categoryRow(t, id); !row.Deleted || row.Position != nil {
+				t.Errorf("tombstone = %+v, want no position", row)
+			}
+		}
+		if position := e.categoryRow(t, ids[2]).Position; position == nil || *position != 3 {
+			t.Errorf("position of the target = %v, want 3", position)
+		}
+	})
+
 	t.Run("a category already deleted or merged writes nothing", func(t *testing.T) {
 		e := newEditEnv(t)
 		ids := e.newCategories(t, "Une fictive", "Deux fictive", "Trois fictive")
