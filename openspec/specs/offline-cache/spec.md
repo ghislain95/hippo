@@ -229,7 +229,7 @@ The copy SHALL list its items newest capture first (`created_at`, then `id`, bot
 - **THEN** it holds the items of 2026-11-03, 2026-11-02 and 2026-11-01, in that order, and no request was sent
 
 ### Requirement: Filters select items and combine
-The list SHALL filter by content type key, by category with its subcategories, by tags (every one required), by read status, by pinned, by « has a fiche » and by À trier (no category); filters SHALL combine with each other and with the search. A filter on a type, category or tag absent from the copy SHALL answer an empty list (RG-13, RG-51, RG-96).
+The list SHALL filter by content type key, by category with every category below it, by tags (every one required), by read status, by pinned, by « has a fiche » and by À trier (no category); filters SHALL combine with each other and with the search. A filter on a type, category or tag absent from the copy SHALL answer an empty list (RG-13, RG-51, RG-96).
 
 #### Scenario: A category filter includes its subcategories
 - **GIVEN** an item in root category Dev, one in its subcategory Java & Spring and one in Cuisine
@@ -269,6 +269,11 @@ The list SHALL filter by content type key, by category with its subcategories, b
 - **GIVEN** an item without category and an item in Cuisine
 - **WHEN** the list is filtered on À trier and on Cuisine
 - **THEN** it is empty
+
+#### Scenario: A category filter includes every level below
+- **GIVEN** Tech, Dev under it and Java & Spring under Dev, with one item in each, and one item in Cuisine
+- **WHEN** the list is filtered on Dev, then on Tech
+- **THEN** it holds the items of Dev and Java & Spring, then those of the three
 
 ### Requirement: Pinned items come first within a category
 With a category filter and no search, pinned items SHALL come first, then the others, each group newest first. Without a category filter, with À trier or with a search, pinned items MUST NOT be put first (RG-77, RG-95).
@@ -359,7 +364,7 @@ A change of an item's title, fiche, capture note, annotations or tags, a tag ren
 - **THEN** no item is found
 
 ### Requirement: Categories, types and tags carry counts computed from the copy
-The copy SHALL give the categories as a tree (roots, then their subcategories), the content types and the tags, each with the number of live items of the copy: a category counts its own items and those of its subcategories; the counts sent by the server are not used (RG-51, RG-57, RG-58, ADR-0035).
+The copy SHALL give the categories as a tree of any depth, every category of the copy exactly once, the content types and the tags, each with the number of live items of the copy: a category counts its own items and those of every category below it; the counts sent by the server are not used. Categories that the pages applied so far leave under each other SHALL be given too (RG-51, RG-57, RG-58, ADR-0035).
 
 #### Scenario: A category counts the items of its subcategories
 - **GIVEN** a root category with one item, and its subcategory with two items
@@ -381,8 +386,18 @@ The copy SHALL give the categories as a tree (roots, then their subcategories), 
 - **WHEN** the categories are read
 - **THEN** the subcategory is given without a root, with its count
 
-### Requirement: A category's colour is its own, else its root's
-The copy SHALL give each category the colour to show: its own colour; else, when its root is in the copy, the colour shown for its root (the root's `display_color`); else the `display_color` the server sent for it. A root recoloured or uncoloured thus changes its subcategories without the server rewriting them (RG-59).
+#### Scenario: A category counts the items of every level below
+- **GIVEN** Tech, Dev under it and Java & Spring under Dev, with one item in each
+- **WHEN** the categories are read
+- **THEN** Tech counts 3, Dev 2 under it and Java & Spring 1 under Dev
+
+#### Scenario: Categories left under each other halfway through a sync are still given
+- **GIVEN** a copy where Dev is under Tech; on the server, Dev made a root, Tech moved under Dev, then Dev recoloured; and a sync cut after the page that holds Tech alone
+- **WHEN** the categories are read, then the sync ends and they are read again
+- **THEN** Dev and Tech are both given, once each, with their counts, then Tech is under Dev, a root
+
+### Requirement: A category's colour is its own, else that of the nearest category above
+The copy SHALL give each category the colour to show: its own colour; else that of the nearest category above it in the copy that has one; else the `display_color` the server sent for the highest category above it in the copy, itself when there is none. A category recoloured or uncoloured thus changes those below it without the server rewriting them (RG-59).
 
 #### Scenario: A subcategory takes the new colour of its root
 - **GIVEN** a root `#3A7D44` and its subcategory without colour, synced
@@ -403,6 +418,11 @@ The copy SHALL give each category the colour to show: its own colour; else, when
 - **GIVEN** a root without colour, sent with `display_color` `#3A5BC7`, and its subcategory without colour
 - **WHEN** the categories are read
 - **THEN** both colours are `#3A5BC7`
+
+#### Scenario: A category takes the colour of the nearest category above that has one
+- **GIVEN** Tech `#3A7D44`, Dev under it without colour, Java & Spring under Dev without colour, IA under Tech `#123456` and Modèles under IA without colour
+- **WHEN** a sync answers Tech recoloured `#AA0000` and nothing else
+- **THEN** Dev and Java & Spring are `#AA0000`, IA and Modèles `#123456`
 
 ### Requirement: Only rows still in the copy name, filter and index an item
 An item's category, content type and tags SHALL count, for the filters, the names given and the search, only while that category, type or tag is in the copy; a tag received or removed SHALL be reflected by the next search on every item carrying it. An item whose category was removed SHALL be neither in À trier nor under any category filter. Only the name of a new tag of a pending write is searched and named before the copy holds it (RG-58, RG-95, RG-96, RG-102, ADR-0035).

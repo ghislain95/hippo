@@ -63,6 +63,25 @@ describe('A card tells what the item is', () => {
     expect(card.getByText('spring.io · Article technique · 8 min')).toBeVisible();
   });
 
+  test('A card shows the whole path of a category at any level', async () => {
+    await showCards(
+      [anItem({ title: 'Spring Boot 4', category_id: 3 })],
+      [
+        aCategory(9, 'Tech'),
+        aCategory(1, 'Dev', { parent_id: 9 }),
+        JAVA,
+        aCategory(3, 'Spring Boot', { parent_id: 2 }),
+      ],
+    );
+
+    const path = 'Tech › Dev › Java & Spring › Spring Boot';
+    const text = within(cardOf('Spring Boot 4')).getByText(path);
+    expect(text).toBeVisible();
+    // Never cut: it wraps.
+    expect(text.props.numberOfLines).toBeUndefined();
+    expect(cardOf('Spring Boot 4').props.accessibilityLabel).toContain(path);
+  });
+
   test('A card without site, type nor time has no orphan separator', async () => {
     await showCards([
       anItem({

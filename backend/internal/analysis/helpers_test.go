@@ -79,9 +79,13 @@ func newEnvOn(t *testing.T, st *store.Store, path string) *env {
 		_ = assets.Close()
 		_ = temp.Close()
 	})
+	// More time than in production: no test here is about the time limit of a copy, which a loaded
+	// machine can reach (see patientLimits in internal/imagecopy).
+	limits := imagecopy.DefaultLimits()
+	limits.Timeout = 5 * time.Minute
 	return &env{
 		st: st, path: path, assetDir: assetDir, assets: assets, temp: temp,
-		limits: imagecopy.DefaultLimits(), logs: &bytes.Buffer{},
+		limits: limits, logs: &bytes.Buffer{},
 	}
 }
 

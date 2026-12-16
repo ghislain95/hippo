@@ -385,19 +385,27 @@ func (e *environment) answer(ctx context.Context, item store.Item) (Answer, erro
 	return a, nil
 }
 
-// CategoryPaths returns the path of each category by its id, as the référentiel writes it: its
-// name, after its root's and « › » for a sub-category.
+// CategoryPaths returns the path of each category by its id, as the référentiel writes it: every
+// name from the root down, at any depth, joined by « › ». A category already in the path ends it,
+// so that a loop does too.
 func CategoryPaths(categories []store.Category) map[int64]string {
-	names := map[int64]string{}
+	byID := map[int64]store.Category{}
 	for _, c := range categories {
-		names[c.ID] = c.Name
+		byID[c.ID] = c
 	}
 	paths := map[int64]string{}
 	for _, c := range categories {
-		paths[c.ID] = c.Name
-		if c.ParentID != nil {
-			paths[c.ID] = names[*c.ParentID] + " › " + c.Name
+		path, seen := c.Name, map[int64]bool{c.ID: true}
+		for above := c.ParentID; above != nil && !seen[*above]; {
+			parent, ok := byID[*above]
+			if !ok {
+				break
+			}
+			seen[parent.ID] = true
+			path = parent.Name + " › " + path
+			above = parent.ParentID
 		}
+		paths[c.ID] = path
 	}
 	return paths
 }

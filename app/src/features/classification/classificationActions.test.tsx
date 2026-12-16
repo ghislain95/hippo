@@ -46,7 +46,12 @@ describe('A row offers the gestures its state allows', () => {
       },
     });
 
-    expect(actionsOf(row('Kubernetes'))).toEqual(['Accepter', 'Modifier…', 'Fusionner dans…']);
+    expect(actionsOf(row('Kubernetes'))).toEqual([
+      'Accepter',
+      'Modifier…',
+      'Nouvelle sous-catégorie',
+      'Fusionner dans…',
+    ]);
   });
 
   test('An empty active root offers every category gesture', async () => {
@@ -74,6 +79,22 @@ describe('A row offers the gestures its state allows', () => {
 
     expect(actionsOf(row('Dev'))).toContain('Modifier…');
     expect(actionsOf(row('Dev'))).not.toContain('Supprimer');
+  });
+
+  test('A subcategory with an empty subcategory offers no deletion', async () => {
+    await showExplore({
+      content: {
+        categories: [
+          aCategory(9, 'Tech'),
+          aCategory(1, 'Dev', { parent_id: 9 }),
+          aCategory(2, 'Java & Spring', { parent_id: 1 }),
+        ],
+      },
+    });
+
+    expect(actionsOf(row('Dev'))).toContain('Modifier…');
+    expect(actionsOf(row('Dev'))).not.toContain('Supprimer');
+    expect(actionsOf(row('Java & Spring'))).toContain('Supprimer');
   });
 
   test('A lone category offers no merge', async () => {

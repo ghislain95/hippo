@@ -1,3 +1,5 @@
+import { placeLabel } from '@/features/classification/names';
+import { flattenTree, type CategoryRowOfTree } from '@/features/offline/categoryTree';
 import { listCategories, listContentTypes, listTags } from '@/features/offline/queries';
 import { useCopyQuery, type CopyQuery } from '@/features/offline/useCopyQuery';
 
@@ -12,17 +14,16 @@ export type FilterChoice = {
   count: number;
   /** A category's colour. */
   colour?: string;
-  /** A subcategory, under its root. */
-  nested?: boolean;
+  /** How many categories are above a category. */
+  depth?: number;
+  /** Where a subcategory is. */
+  place?: string | null;
   selected: (filters: LibraryFilterState) => boolean;
   /** The filters once it is pressed: chosen, or no longer. */
   toggled: (filters: LibraryFilterState) => Partial<LibraryFilterState>;
 };
 
-function categoryChoice(
-  category: { id: number; name: string; item_count: number; display_color: string },
-  nested: boolean,
-): FilterChoice {
+function categoryChoice({ category, parents, depth }: CategoryRowOfTree): FilterChoice {
   const { id, name } = category;
   const selected = (filters: LibraryFilterState) => filters.category?.id === id;
   return {
@@ -30,7 +31,8 @@ function categoryChoice(
     name,
     count: category.item_count,
     colour: category.display_color,
-    nested,
+    depth,
+    place: placeLabel(parents),
     selected,
     toggled: (filters) => ({ category: selected(filters) ? null : { id, name } }),
   };
@@ -44,10 +46,7 @@ export function useFilterChoices(kind: FilterKind): CopyQuery<FilterChoice[]> {
   return useCopyQuery(['choices', kind], async (db): Promise<FilterChoice[]> => {
     switch (kind) {
       case 'category':
-        return (await listCategories(db)).flatMap((root) => [
-          categoryChoice(root, false),
-          ...root.subcategories.map((category) => categoryChoice(category, true)),
-        ]);
+        return flattenTree(await listCategories(db)).map(categoryChoice);
       case 'type':
         return (await listContentTypes(db)).map(({ key: id, name, item_count: count }) => {
           const selected = (filters: LibraryFilterState) => filters.type?.id === id;

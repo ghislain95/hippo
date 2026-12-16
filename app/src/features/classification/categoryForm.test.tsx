@@ -5,11 +5,11 @@ import { aCategory, lastPage } from '@/features/offline/__fixtures__/builders';
 import { answers } from '@/features/offline/__fixtures__/fakeServer';
 import { tearDown } from '@/features/offline/__fixtures__/harness';
 import { writeAnswers } from '@/testing/fakeWrites';
-import { alertsShown, chooseAction, press, settle, shownTab } from '@/testing/renderApp';
+import { alertsShown, chooseAction, press, settle, shownTab, styleOf } from '@/testing/renderApp';
 
 import tokens from '@/ui/theme/tokens.json';
 
-import { explore, items, row, sent, showExplore } from './__fixtures__/explore';
+import { explore, row, sent, showExplore } from './__fixtures__/explore';
 
 const { AccessibilityInfo, StyleSheet } = ReactNative;
 
@@ -30,7 +30,7 @@ const SWATCHES = [
   'Orchidée',
   'Corail',
 ];
-const ROOT_COLOUR = 'Couleur de la catégorie racine';
+const PARENT_COLOUR = 'Couleur de la catégorie parente';
 
 const button = (name: string) => screen.getByRole('button', { name });
 const field = (label: 'Nom' | 'Description (facultative)') => screen.getByLabelText(label);
@@ -102,12 +102,43 @@ describe('A category is created in a sheet that tells the AI reads it', () => {
 
     await chooseAction(row('Voyages'), 'Nouvelle sous-catégorie');
     expect(selected('Sous Voyages')).toBeVisible();
-    expect(selected(ROOT_COLOUR)).toBeVisible();
+    expect(selected(PARENT_COLOUR)).toBeVisible();
     await type('Nom', 'Lille');
     await press(button('Créer'));
     await settle();
 
     expect(sent(app)).toEqual([['POST', '/api/categories', { name: 'Lille', parent_id: 4 }]]);
+  });
+
+  test('A subcategory is created under a subcategory', async () => {
+    const app = await showExplore({
+      content: { categories: [aCategory(9, 'Tech'), aCategory(1, 'Dev', { parent_id: 9 })] },
+    });
+    app.writes.answer(writeAnswers.created(aCategory(13, 'Rust', { parent_id: 1 })));
+
+    await chooseAction(row('Dev'), 'Nouvelle sous-catégorie');
+    expect(selected('Sous Tech › Dev')).toBeVisible();
+    await type('Nom', 'Rust');
+    await press(button('Créer'));
+    await settle();
+
+    expect(sent(app)).toEqual([['POST', '/api/categories', { name: 'Rust', parent_id: 1 }]]);
+  });
+
+  test('a name taken under a subcategory is said with the name of that one alone', async () => {
+    const app = await showExplore({
+      content: { categories: [aCategory(9, 'Tech'), aCategory(1, 'Dev', { parent_id: 9 })] },
+    });
+    app.writes.answer(writeAnswers.problem(409, 'urn:hippo:problem:name-taken'));
+
+    await chooseAction(row('Dev'), 'Nouvelle sous-catégorie');
+    await type('Nom', 'Rust');
+    await press(button('Créer'));
+    await settle();
+
+    expect(
+      screen.getByText('« Rust » existe déjà sous Dev. Pour réunir les deux, fusionne-les.'),
+    ).toBeVisible();
   });
 
   test('A taken name is said under the field with the way to merge', async () => {
@@ -169,7 +200,7 @@ describe('Colours are chosen among the swatches of the category palette', () => 
       expect(button(name)).toBeVisible();
       expect(selected(name)).toBeNull();
     }
-    expect(screen.queryByRole('button', { name: ROOT_COLOUR })).toBeNull();
+    expect(screen.queryByRole('button', { name: PARENT_COLOUR })).toBeNull();
     await press(button('Annuler'));
 
     await chooseAction(row('Voyages'), 'Nouvelle sous-catégorie');
@@ -177,7 +208,7 @@ describe('Colours are chosen among the swatches of the category palette', () => 
     for (const name of SWATCHES) {
       expect(button(name)).toBeVisible();
     }
-    expect(selected(ROOT_COLOUR)).toBeVisible();
+    expect(selected(PARENT_COLOUR)).toBeVisible();
   });
 
   test('A swatch is sent as its light colour in the dark theme', async () => {
@@ -331,7 +362,7 @@ describe('A category is edited in one sheet that sends only what changed', () =>
     for (const name of SWATCHES) {
       expect(selected(name)).toBeNull();
     }
-    await press(button(ROOT_COLOUR));
+    await press(button(PARENT_COLOUR));
     await press(button('Enregistrer'));
     await settle();
 
@@ -380,33 +411,9 @@ describe('A category is edited in one sheet that sends only what changed', () =>
   });
 });
 
-describe('A category moves under a root only, and one with subcategories stays a root', () => {
+describe('A category can be placed under any category that is not below it', () => {
   const picker = () => within(screen.getByTestId('place-picker'));
-
-  test('The emplacement offers the roots only', async () => {
-    await showExplore({
-      content: {
-        categories: [
-          aCategory(1, 'Dev'),
-          aCategory(4, 'Java & Spring', { parent_id: 1 }),
-          aCategory(3, 'Infra & DevOps'),
-          aCategory(9, 'Ménage'),
-          aCategory(7, 'Kubernetes'),
-        ],
-      },
-    });
-
-    await chooseAction(row('Kubernetes'), 'Modifier…');
-    await press(button('Sous une autre catégorie…'));
-
-    expect(
-      picker()
-        .getAllByRole('button')
-        .map((choice) => choice.props.accessibilityLabel),
-    ).toEqual(['Catégorie racine', 'Dev', 'Infra & DevOps', 'Ménage']);
-    expect(picker().getByText('Placer « Kubernetes »')).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Modifier' })).toBeVisible();
-  });
+  const FOLLOWS = 'Ses sous-catégories la suivent.';
 
   test('A move sends the new parent', async () => {
     const app = await showExplore({
@@ -415,7 +422,9 @@ describe('A category moves under a root only, and one with subcategories stays a
     app.writes.answer(writeAnswers.ok(aCategory(7, 'Kubernetes', { parent_id: 3 })));
 
     await chooseAction(row('Kubernetes'), 'Modifier…');
+    expect(screen.queryByText(FOLLOWS)).toBeNull();
     await press(button('Sous une autre catégorie…'));
+    expect(screen.queryByText(FOLLOWS)).toBeNull();
     await press(picker().getByRole('button', { name: 'Infra & DevOps' }));
     expect(selected('Sous Infra & DevOps')).toBeVisible();
     await press(button('Enregistrer'));
@@ -424,24 +433,110 @@ describe('A category moves under a root only, and one with subcategories stays a
     expect(sent(app)).toEqual([['PATCH', '/api/categories/7', { parent_id: 3 }]]);
   });
 
-  test('A category with subcategories cannot be moved', async () => {
+  test('The emplacement leaves out the category and what is below it', async () => {
     await showExplore({
       content: {
-        categories: [aCategory(1, 'Dev'), aCategory(4, 'Java & Spring', { parent_id: 1 })],
-        items: items(1, { category_id: 4 }),
+        categories: [
+          aCategory(9, 'Tech'),
+          aCategory(1, 'Dev', { parent_id: 9 }),
+          aCategory(4, 'Java & Spring', { parent_id: 1 }),
+          aCategory(5, 'Maison'),
+          aCategory(6, 'Ménage', { parent_id: 5, status: 'proposed' }),
+        ],
       },
     });
 
     await chooseAction(row('Dev'), 'Modifier…');
+    await press(button('Sous Tech'));
 
-    expect(button('Catégorie racine')).toBeDisabled();
-    expect(selected('Catégorie racine')).toBeVisible();
-    expect(screen.queryByRole('button', { name: /^Sous / })).toBeNull();
+    const choices = picker().getAllByRole('button');
+    expect(choices.map((choice) => choice.props.accessibilityLabel)).toEqual([
+      'Catégorie racine',
+      'Maison',
+      'Ménage, dans Maison',
+      'Tech',
+    ]);
+    // Set in as in Explorer.
+    const { lg, sm } = tokens.spacing;
+    expect(choices.map((choice) => styleOf(choice).paddingLeft)).toEqual([lg, lg, lg + sm, lg]);
+    expect(picker().getByText('Placer « Dev »')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Modifier' })).toBeVisible();
+  });
+
+  test('A category with subcategories is moved', async () => {
+    const app = await showExplore({
+      content: {
+        categories: [
+          aCategory(1, 'Dev'),
+          aCategory(4, 'Java & Spring', { parent_id: 1 }),
+          aCategory(9, 'Tech'),
+        ],
+      },
+    });
+    app.writes.answer(writeAnswers.ok(aCategory(1, 'Dev', { parent_id: 9 })));
+
+    await chooseAction(row('Dev'), 'Modifier…');
+    expect(screen.getByText(FOLLOWS)).toBeVisible();
+    await press(button('Sous une autre catégorie…'));
+    expect(picker().getByText(FOLLOWS)).toBeVisible();
+    await press(picker().getByRole('button', { name: 'Tech' }));
+    expect(selected('Sous Tech')).toBeVisible();
+    await press(button('Enregistrer'));
+    await settle();
+
+    expect(sent(app)).toEqual([['PATCH', '/api/categories/1', { parent_id: 9 }]]);
+  });
+
+  test('A loop the copy did not see is refused by the server', async () => {
+    const detail =
+      'Une catégorie ne peut être placée ni sous elle-même ni sous une de ses sous-catégories.';
+    const app = await showExplore({
+      content: { categories: [aCategory(1, 'Dev'), aCategory(4, 'Java')] },
+    });
+    app.writes.answer(writeAnswers.problem(400, 'urn:hippo:problem:category-loop', detail));
+
+    await chooseAction(row('Java'), 'Modifier…');
+    await press(button('Sous une autre catégorie…'));
+    await press(picker().getByRole('button', { name: 'Dev' }));
+    await press(button('Enregistrer'));
+    await settle();
+
+    expect(sent(app)).toEqual([['PATCH', '/api/categories/4', { parent_id: 1 }]]);
+    expect(alertsShown().at(-1)).toMatchObject({ title: 'Hippo a refusé', message: detail });
+    expect(app.pathname()).toBe('/category/4');
+    expect(selected('Sous Dev')).toBeVisible();
+  });
+
+  test('The emplacement tells apart two categories of the same name', async () => {
+    await showExplore({
+      content: {
+        categories: [
+          aCategory(9, 'Tech'),
+          aCategory(1, 'Dev', { parent_id: 9 }),
+          aCategory(2, 'Outils', { parent_id: 1 }),
+          aCategory(5, 'Maison'),
+          aCategory(6, 'Outils', { parent_id: 5 }),
+          aCategory(7, 'Bricolage'),
+        ],
+      },
+    });
+
+    await chooseAction(row('Bricolage'), 'Modifier…');
+    await press(button('Sous une autre catégorie…'));
+
     expect(
-      screen.getByText(
-        'Une catégorie qui a des sous-catégories reste une racine (deux niveaux au plus).',
-      ),
-    ).toBeVisible();
+      picker()
+        .getAllByRole('button')
+        .map((choice) => choice.props.accessibilityLabel),
+    ).toEqual([
+      'Catégorie racine',
+      'Maison',
+      'Outils, dans Maison',
+      'Tech',
+      'Dev, dans Tech',
+      'Outils, dans Tech › Dev',
+    ]);
+    expect(picker().getAllByText('Outils')).toHaveLength(2);
   });
 });
 

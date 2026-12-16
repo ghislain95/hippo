@@ -1,8 +1,12 @@
 import { Pressable, StyleSheet } from 'react-native';
 
 import type { components } from '@/api/schema.gen';
-import { oneLine } from '@/features/classification/names';
-import type { CategoryNode } from '@/features/offline/queries';
+import { oneLine, placeLabel } from '@/features/classification/names';
+import {
+  flattenTree,
+  type CategoryNode,
+  type CategoryRowOfTree,
+} from '@/features/offline/categoryTree';
 import { CategoryDot } from '@/ui/CategoryDot';
 import type { MenuAction } from '@/ui/ContextMenu';
 import { itemCount } from '@/ui/itemCount';
@@ -23,26 +27,26 @@ type Props = {
 };
 
 /**
- * The category tree of the copy: roots by name, each followed by its subcategories by name, then
- * « Nouvelle catégorie » (explore design D2).
+ * The category tree of the copy: roots by name, each followed by those under it by name, at every
+ * level, then « Nouvelle catégorie » (explore design D2, category-levels design D7).
  */
 export function CategoryTree({ categories, actionsOf, onOpen, onNew }: Props) {
   const theme = useTheme();
-  const row = (category: Category, root: Category | null, first: boolean) => (
+  const row = ({ category, parents, depth }: CategoryRowOfTree, index: number) => (
     <ExploreRow
       key={category.id}
       name={oneLine(category.name)}
       count={category.item_count}
       label={rowLabel([
         oneLine(category.name),
-        root === null ? null : `dans ${oneLine(root.name)}`,
+        placeLabel(parents),
         category.status === 'proposed' ? 'proposée' : null,
         itemCount(category.item_count),
       ])}
       badge={category.status === 'proposed' ? 'Proposée' : undefined}
       menuTitle={menuTitle(category, 'Proposée')}
-      nested={root !== null}
-      first={first}
+      depth={depth}
+      first={index === 0}
       leading={<CategoryDot colour={category.display_color} />}
       actions={actionsOf(category)}
       onPress={() => onOpen(category)}
@@ -51,10 +55,7 @@ export function CategoryTree({ categories, actionsOf, onOpen, onNew }: Props) {
 
   return (
     <>
-      {categories.flatMap((root, index) => [
-        row(root, null, index === 0),
-        ...root.subcategories.map((sub) => row(sub, root, false)),
-      ])}
+      {flattenTree(categories).map(row)}
       <Pressable
         accessibilityRole="button"
         onPress={onNew}

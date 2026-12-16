@@ -2,6 +2,7 @@ package httpapi_test
 
 import (
 	"net/http"
+	"slices"
 	"strconv"
 	"testing"
 	"time"
@@ -98,6 +99,17 @@ func TestEditCategory(t *testing.T) {
 		assertMembers(t, f.listed(t, photo), map[string]any{"status": "proposed"})
 	})
 
+	t.Run("Accepting a category leaves every category above it proposed", func(t *testing.T) {
+		f := newFixture(t)
+		photo := f.proposedCategory(t, "Photo", nil)
+		film := f.proposedCategory(t, "Argentique", &photo)
+		lab := f.proposedCategory(t, "Labo", &film)
+		assertMembers(t, f.edited(t, lab, members{"status": "active"}), map[string]any{"status": "active"})
+		for _, id := range []int64{film, photo} {
+			assertMembers(t, f.listed(t, id), map[string]any{"status": "proposed"})
+		}
+	})
+
 	t.Run("Another status is refused", func(t *testing.T) {
 		f := newFixture(t)
 		cuisine := f.categoryID(t, "Cuisine")
@@ -108,7 +120,7 @@ func TestEditCategory(t *testing.T) {
 
 func TestMoveCategory(t *testing.T) {
 	t.Parallel()
-	// Requirement « A category moves within two levels ».
+	// Requirement « A category moves under any other, with all it holds ».
 	t.Run("A subcategory moves under another root", func(t *testing.T) {
 		f := newFixture(t)
 		cloud, dev := f.categoryID(t, "Cloud"), f.categoryID(t, "Dev")
@@ -140,29 +152,44 @@ func TestMoveCategory(t *testing.T) {
 		assertMembers(t, f.listed(t, photo), map[string]any{"status": "proposed"})
 	})
 
-	t.Run("Two levels are kept by a move", func(t *testing.T) {
+	t.Run("A category moves with everything below it", func(t *testing.T) {
 		f := newFixture(t)
-		for _, c := range []struct{ what, category, parent string }{
-			{"under a subcategory", "Cuisine", "Cloud"},
-			{"under itself", "Cuisine", "Cuisine"},
-			{"a root with subcategories", "Dev", "IA"},
-			{"under its own subcategory", "Dev", "Java & Spring"},
-		} {
-			t.Run(c.what, func(t *testing.T) {
-				f.refusedEdit(t, f.categoryID(t, c.category), members{"parent_id": f.categoryID(t, c.parent)},
-					http.StatusBadRequest, problemCategoryTooDeep)
+		dev, java := f.categoryID(t, "Dev"), f.categoryID(t, "Java & Spring")
+		id := f.syncLink(t, testToken, false)
+		capturedItem(t, f.patchItem(t, testToken, id, members{"is_pinned": true, "category_id": java}.json(t)), http.StatusOK)
+		capturedItem(t, f.putProgress(t, testToken, id, `{"read_progress": 0.5}`), http.StatusOK)
+		tech := f.under(t, 0, "Tech")
+		before := f.storedItem(t, f.userID, id)
+		if !before.IsPinned || before.ReadProgress != 0.5 || !slices.Equal(before.UserEdited, []string{"category"}) {
+			t.Fatalf("item pinned %v, progress %v, user_edited %v; want pinned, read halfway, its category corrected",
+				before.IsPinned, before.ReadProgress, before.UserEdited)
+		}
+		f.clock.Advance(time.Hour)
+		assertMembers(t, f.edited(t, dev, members{"parent_id": tech}), map[string]any{"parent_id": float64(tech), "item_count": float64(1)})
+		assertMembers(t, f.listed(t, java), map[string]any{"parent_id": float64(dev)})
+		f.wantStored(t, id, before)
+	})
+
+	t.Run("A category moves under a subcategory", func(t *testing.T) {
+		f := newFixture(t)
+		cloud := f.categoryID(t, "Cloud")
+		assertMembers(t, f.edited(t, f.categoryID(t, "Cuisine"), members{"parent_id": cloud}), map[string]any{"parent_id": float64(cloud)})
+		assertMembers(t, f.listed(t, cloud), map[string]any{"parent_id": float64(f.categoryID(t, "Infra & DevOps"))})
+	})
+
+	t.Run("A move that would close a loop is refused", func(t *testing.T) {
+		f := newFixture(t)
+		dev, tech := f.categoryID(t, "Dev"), f.under(t, 0, "Tech")
+		f.edited(t, dev, members{"parent_id": tech})
+		rust := f.proposedCategory(t, "Rust", &dev)
+		for what, parent := range map[string]int64{"under itself": tech, "under Dev": dev, "under Rust": rust} {
+			t.Run(what, func(t *testing.T) {
+				f.refusedEdit(t, tech, members{"parent_id": parent}, http.StatusBadRequest, problemCategoryLoop)
 			})
 		}
 	})
 
-	t.Run("A proposed subcategory keeps its root from moving", func(t *testing.T) {
-		f := newFixture(t)
-		photo := idOf(t, f.created(t, members{"name": "Photo"}))
-		f.proposedCategory(t, "Argentique", &photo)
-		f.refusedEdit(t, photo, members{"parent_id": f.categoryID(t, "Dev")}, http.StatusBadRequest, problemCategoryTooDeep)
-	})
-
-	t.Run("A proposal created meanwhile refuses the move", func(t *testing.T) {
+	t.Run("A proposal created meanwhile follows the move", func(t *testing.T) {
 		f := newFixture(t)
 		cuisine, maison := f.categoryID(t, "Cuisine"), f.categoryID(t, "Maison & quotidien")
 		for _, listed := range f.categories(t) {
@@ -171,7 +198,8 @@ func TestMoveCategory(t *testing.T) {
 			}
 		}
 		f.propose(t, "Desserts", &cuisine)
-		f.refusedEdit(t, cuisine, members{"parent_id": maison}, http.StatusBadRequest, problemCategoryTooDeep)
+		assertMembers(t, f.edited(t, cuisine, members{"parent_id": maison}), map[string]any{"parent_id": float64(maison)})
+		assertMembers(t, f.listed(t, f.categoryID(t, "Desserts")), map[string]any{"parent_id": float64(cuisine), "status": "proposed"})
 	})
 
 	t.Run("An unknown parent is refused at a move", func(t *testing.T) {
@@ -222,7 +250,7 @@ func TestCategoryBodies(t *testing.T) {
 		f.refusedEdit(t, unknownCategoryID, members{"color": "red"}, http.StatusBadRequest, blankType)
 		f.refusedEdit(t, unknownCategoryID, members{"name": "Cuisine"}, http.StatusNotFound, blankType)
 		f.refusedEdit(t, f.categoryID(t, "Cloud"), members{"parent_id": unknownCategoryID, "name": "CI/CD"}, http.StatusBadRequest, problemUnknownCategory)
-		f.refusedEdit(t, cuisine, members{"parent_id": cuisine, "name": "Plantes"}, http.StatusBadRequest, problemCategoryTooDeep)
+		f.refusedEdit(t, cuisine, members{"parent_id": cuisine, "name": "Plantes"}, http.StatusBadRequest, problemCategoryLoop)
 	})
 
 	t.Run("a malformed id is refused", func(t *testing.T) {

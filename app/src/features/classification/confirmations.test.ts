@@ -9,6 +9,15 @@ import {
 const FINAL = "Une fusion ne s'annule pas.";
 
 describe('confirmations', () => {
+  test('a category merged into a subcategory, its whole path on one line', () => {
+    expect(
+      categoryMergeConfirmation({ name: 'Bricolage', item_count: 0 }, 'Mai\nson › Outils', true),
+    ).toMatchObject({
+      title: 'Fusionner « Bricolage » dans « Mai son › Outils » ?',
+      message: `« Bricolage » est vide et disparaît. Ses sous-catégories passent sous Mai son › Outils ; celles de même nom y sont réunies. ${FINAL}`,
+    });
+  });
+
   test('a deletion, its name on one line', () => {
     expect(deleteConfirmation('Mé\nnage')).toEqual({
       title: 'Supprimer « Mé nage » ?',
@@ -28,11 +37,7 @@ describe('confirmations', () => {
     ],
   ])('a category of %i items, with subcategories: %s', (count, subs, message) => {
     expect(
-      categoryMergeConfirmation(
-        { name: 'Kubernetes', item_count: count },
-        { name: 'Infra & DevOps' },
-        subs,
-      ),
+      categoryMergeConfirmation({ name: 'Kubernetes', item_count: count }, 'Infra & DevOps', subs),
     ).toEqual({
       title: 'Fusionner « Kubernetes » dans « Infra & DevOps » ?',
       message,
@@ -83,7 +88,7 @@ describe('confirmations', () => {
 test('French quotes hold non-breaking spaces, never plain ones', () => {
   const texts = [
     deleteConfirmation('Ménage'),
-    categoryMergeConfirmation({ name: 'A', item_count: 2 }, { name: 'B' }, true),
+    categoryMergeConfirmation({ name: 'A', item_count: 2 }, 'B', true),
     typeMergeConfirmation({ name: 'A', item_count: 2 }, { name: 'B' }),
     tagMergeConfirmation({ name: 'a', item_count: 2 }, { name: 'b' }),
   ].flatMap(({ title, message }) => [title, message]);

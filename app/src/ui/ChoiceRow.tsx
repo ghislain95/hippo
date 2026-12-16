@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Badge } from './Badge';
 import { Icon } from './Icon';
+import { useIndentation } from './indentation';
 import { itemCount } from './itemCount';
 import { ThemedText } from './ThemedText';
 import { useTheme } from './theme/useTheme';
@@ -12,8 +13,10 @@ type Props = {
   count: number;
   selected: boolean;
   onPress: () => void;
-  /** A subcategory, under its root. */
-  nested?: boolean;
+  /** How many categories are above it, for a row of their tree. */
+  depth?: number;
+  /** Where a subcategory is, read by VoiceOver after its name (`placeLabel`). */
+  place?: string | null;
   /** Before the name: the dot of a category. */
   leading?: ReactNode;
   /** After the name: « Proposée », « Proposé ». */
@@ -28,16 +31,18 @@ export function ChoiceRow({
   count,
   selected,
   onPress,
-  nested = false,
+  depth = 0,
+  place,
   leading,
   badge,
   disabled = false,
 }: Props) {
   const theme = useTheme();
+  const paddingLeft = useIndentation(depth);
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={[label, badge, itemCount(count)].filter(Boolean).join(', ')}
+      accessibilityLabel={[label, place, badge, itemCount(count)].filter(Boolean).join(', ')}
       accessibilityState={{ selected, disabled }}
       disabled={disabled}
       onPress={onPress}
@@ -48,7 +53,7 @@ export function ChoiceRow({
           minHeight: theme.sizes.target,
           paddingVertical: theme.spacing.md,
           paddingRight: theme.spacing.lg,
-          paddingLeft: nested ? theme.spacing.lg + theme.spacing.xl : theme.spacing.lg,
+          paddingLeft,
           borderBottomColor: theme.colors.border,
           backgroundColor: pressed ? theme.colors.border : theme.colors.surface,
         },

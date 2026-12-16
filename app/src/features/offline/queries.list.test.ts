@@ -79,6 +79,40 @@ describe('Filters select items and combine', () => {
     expect((await ids(h, { categoryId: 1 })).sort()).toEqual([inDev.id, inJava.id].sort());
   });
 
+  test('A category filter includes every level below', async () => {
+    const tech = aCategory(9, 'Tech');
+    const dev = aCategory(1, 'Dev', { parent_id: 9 });
+    const inTech = anItem({ category_id: 9 });
+    const inDev = anItem({ category_id: 1 });
+    const inJava = anItem({ category_id: 2 });
+    const inCuisine = anItem({ category_id: 3 });
+    const h = await copyWith({
+      items: [inTech, inDev, inJava, inCuisine],
+      categories: [JAVA, dev, tech, CUISINE],
+    });
+
+    expect((await ids(h, { categoryId: 1 })).sort()).toEqual([inDev.id, inJava.id].sort());
+    expect((await ids(h, { categoryId: 9 })).sort()).toEqual(
+      [inTech.id, inDev.id, inJava.id].sort(),
+    );
+  });
+
+  test('a category filter ends on two categories under each other', async () => {
+    const inTech = anItem({ category_id: 9 });
+    const inDev = anItem({ category_id: 1 });
+    const h = await copyWith({
+      items: [inTech, inDev, anItem({ category_id: 3 })],
+      categories: [
+        aCategory(9, 'Tech', { parent_id: 1 }),
+        aCategory(1, 'Dev', { parent_id: 9 }),
+        CUISINE,
+      ],
+    });
+
+    expect((await ids(h, { categoryId: 9 })).sort()).toEqual([inTech.id, inDev.id].sort());
+    expect(await countItems(h.db, { categoryId: 1 })).toBe(2);
+  });
+
   test('Every tag filtered is required', async () => {
     const both = anItem({ tag_ids: [1, 2] });
     const one = anItem({ tag_ids: [1] });
@@ -281,7 +315,7 @@ describe('An item is read with the names the copy holds', () => {
 
     expect(await getEntry(h.db, recipe.id)).toEqual({
       item: recipe,
-      category: { id: 3, name: 'Cuisine', color: '#C2571A', root: null },
+      category: { id: 3, name: 'Cuisine', color: '#C2571A', parents: [] },
       contentTypeName: 'Recette',
       tags: [{ id: 1, name: 'dessert' }],
     });
@@ -536,7 +570,7 @@ describe('A card carries the names the copy holds', () => {
     expect(entry?.tags.map((tag) => tag.name)).toEqual(['abricot', 'école', 'zèbre']);
   });
 
-  test('its category with its root and colour, its type name and its tags', async () => {
+  test('its category with those above it and its colour, its type name and its tags', async () => {
     const item: Item = anItem({ category_id: 2, content_type: 'recipe', tag_ids: [2, 1] });
     const h = await copyWith({
       items: [item],
@@ -549,7 +583,12 @@ describe('A card carries the names the copy holds', () => {
 
     expect(entry).toEqual({
       summary: expect.objectContaining({ id: item.id, title: item.title }),
-      category: { id: 2, name: 'Java & Spring', color: '#3A7D44', root: { id: 1, name: 'Dev' } },
+      category: {
+        id: 2,
+        name: 'Java & Spring',
+        color: '#3A7D44',
+        parents: [{ id: 1, name: 'Dev' }],
+      },
       contentTypeName: 'Recette',
       tags: [
         { id: 2, name: 'pommes' },

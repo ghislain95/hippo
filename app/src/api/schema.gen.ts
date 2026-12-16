@@ -380,24 +380,23 @@ export interface paths {
         };
         /**
          * Category tree
-         * @description Every live category of the user, active and proposed, flat with `parent_id` (two levels,
-         *     RG-51), in creation order (by id). Each is answered as the sync answers it: its own and
-         *     displayed colours, and the count of the user's live items in it and its subcategories,
-         *     private ones included (RG-59). Never a deleted or merged category.
+         * @description Every live category of the user, active and proposed, flat with `parent_id`, at any depth
+         *     (RG-51), in creation order (by id). Each is answered as the sync answers it: its own and
+         *     displayed colours, and the count of the user's live items in it and in every category
+         *     below it, private ones included (RG-59). Never a deleted or merged category.
          */
         get: operations["listCategories"];
         put?: never;
         /**
          * Create a category
-         * @description Creates an `active` category: a root, or under a live root of the user, active or
-         *     proposed, whose status does not change (RG-51, RG-72). Name and description are trimmed
-         *     (RG-09); the colour is stored in upper case.
+         * @description Creates an `active` category: a root, or under any live category of the user, at any
+         *     level, active or proposed, whose status does not change (RG-51, RG-72). Name and
+         *     description are trimmed (RG-09); the colour is stored in upper case.
          *
          *     Refusals, in this order: `400 about:blank` (a body that breaks this contract, forms
          *     included), `400 unknown-category` (the parent is unknown, deleted, merged or another
-         *     user's), `400 category-too-deep` (the parent is a subcategory), `409 name-taken` (a live
-         *     category, active or proposed, has the same normalised name under this parent, RG-54).
-         *     Nothing is written then. A deleted category's name is free.
+         *     user's), `409 name-taken` (a live category, active or proposed, has the same normalised
+         *     name under this parent, RG-54). Nothing is written then. A deleted category's name is free.
          */
         post: operations["createCategory"];
         delete?: never;
@@ -439,22 +438,24 @@ export interface paths {
          *
          *     **Acceptance** (RG-72): `status` `active`, or a name that differs, once trimmed, from the
          *     stored name trimmed (« kubernetes » to « Kubernetes » does), makes a proposed category
-         *     `active`. Moving, describing or recolouring it does not. Accepting a subcategory does
-         *     not accept its root. `proposal_reason` is kept. An active category never becomes
+         *     `active`. Moving, describing or recolouring it does not. Accepting a subcategory accepts
+         *     no category above it. `proposal_reason` is kept. An active category never becomes
          *     proposed again.
          *
-         *     **Move**: under any live root of the user, active or proposed, or to the root. A category
-         *     with live subcategories, proposed ones included, stays a root (RG-51).
+         *     **Move**: under any live category of the user, at any level, active or proposed, or to
+         *     the root, except under itself or a category below it. Every category below it follows;
+         *     none of them is written unless its displayed colour changes, and no item is (RG-51).
          *
-         *     **Colour** (RG-59): when the displayed colour of a root changes, its live subcategories
-         *     without a colour of their own are written too, so that the next sync answers them.
+         *     **Colour** (RG-59): when the displayed colour of a category changes, every live category
+         *     below it that inherits it, at any level, is written too, each after the one above it, so
+         *     that the next sync answers them.
          *
          *     Refusals, in this order: `400 about:blank` (malformed id, body, forms); `404` (the
          *     category is unknown, deleted, merged or another user's, RG-90); `400 unknown-category`
-         *     (the new parent is unknown, deleted, merged or another user's); `400 category-too-deep`
-         *     (the new parent is the category itself or a subcategory, or the category has live
-         *     subcategories); `409 name-taken` (a live category has the same normalised name under the
-         *     final parent, RG-54, RG-74). An unchanged parent is not checked.
+         *     (the new parent is unknown, deleted, merged or another user's); `400 category-loop` (the
+         *     new parent is the category itself or a category below it, at any level); `409 name-taken`
+         *     (a live category has the same normalised name under the final parent, RG-54, RG-74). An
+         *     unchanged parent is not checked.
          */
         patch: operations["updateCategory"];
         trace?: never;
@@ -472,15 +473,19 @@ export interface paths {
         put?: never;
         /**
          * Merge a category into another
-         * @description Moves every live item, private ones included, and every live subcategory of the category
-         *     into the target, then deletes the category, in one write, all or nothing (RG-72, RG-74).
-         *     It cannot be undone.
+         * @description Moves every live item, private ones included, and every live category directly under the
+         *     category, each with all that is below it, into the target, then deletes the category, in
+         *     one write, all or nothing (RG-72, RG-74). It cannot be undone.
          *
-         *     - A subcategory whose normalised name a live subcategory of the target has is merged into
-         *       that one: its items move there, it is deleted. The others move under the target.
+         *     - A category directly under the merged one whose normalised name a live category directly
+         *       under the target has is merged into that one: its items move there, it is deleted, and
+         *       the categories under these two are reunited in the same way, level after level. The
+         *       others move under the target. The merged category itself never counts among those under
+         *       the target: merged into a category above it, it gives its place to the category of the
+         *       same name that it holds.
          *     - A `proposed` target becomes `active` when the category merged into it is `active`, and
-         *       so does a subcategory of the target when the one reunited with it is. No other status
-         *       changes.
+         *       so does a subcategory of the target, at any level, when the one reunited with it is. No
+         *       other status changes.
          *     - The target, and the subcategories merged into, keep their name, colour and description.
          *       Pins, corrections by hand, analysis dates and fiches do not change; nothing is queued
          *       for analysis and no item comes back to the review (RG-61, RG-70).
@@ -490,9 +495,8 @@ export interface paths {
          *     Refusals, in this order: `400 about:blank` (malformed id, body); `404` (the category is
          *     unknown, deleted, merged or another user's, RG-90); `400 invalid-merge-target` (into
          *     itself); `400 unknown-category` (the target is unknown, deleted, merged or another
-         *     user's); `400 invalid-merge-target` (into its own subcategory); `400 category-too-deep`
-         *     (into a subcategory while the category has live subcategories, proposed ones included,
-         *     RG-51). Nothing is written then.
+         *     user's); `400 invalid-merge-target` (into a category below it, at any level, RG-51).
+         *     Nothing is written then.
          *
          *     **Sent again**: a category already merged, and not purged yet, merged into the live
          *     category its merges end at answers `200` with that category and writes nothing; into any
@@ -735,9 +739,9 @@ export interface paths {
          *     pages and comes in the next sync. During the pages, a row may reference a row the app
          *     has not received yet (an item in a category changed meanwhile): the app tolerates it
          *     until the next sync. The rows a merge of categories moves or makes active come before the
-         *     tombstones it leaves, the tombstone of a subcategory before that of its root, so that a
-         *     copy that applied some pages only does not lack the category of a row it holds (RG-74),
-         *     as long as nothing wrote these rows again since the merge. Likewise, the items a merge of
+         *     tombstones it leaves, the tombstone of a category before that of the one it was under, so
+         *     that a copy that applied some pages only does not lack the category of a row it holds
+         *     (RG-74), as long as nothing wrote these rows again since the merge. Likewise, the items a merge of
          *     content types or tags moves come before the tombstone of the merged type or tag (RG-72,
          *     RG-74). Only the last page (`next_cursor` null) carries the new
          *     `sync_token`, to send next time. A `cursor` is sent with the same `sync_token` as the
@@ -1118,20 +1122,20 @@ export interface components {
             description: string | null;
             /**
              * Format: int64
-             * @description Root category when null (two levels at most, RG-51).
+             * @description The category directly above, at any depth (RG-51); root category when null.
              */
             parent_id: number | null;
             status: components["schemas"]["ProposalStatus"];
             /** @description Why the AI proposed it; kept once accepted. */
             proposal_reason: string | null;
-            /** @description Accent colour set on this category; null inherits from the root (RG-59). */
+            /** @description Accent colour set on this category; null inherits from the nearest category above that has one (RG-59). */
             color: string | null;
             /**
              * @description Colour to display, after inheritance (RG-59).
              * @example #3A7D44
              */
             display_color: string;
-            /** @description Items in the category and its subcategories. */
+            /** @description Items in the category and in every category below it. */
             item_count: number;
             /** Format: date-time */
             created_at: string;
@@ -1146,12 +1150,12 @@ export interface components {
             name: string;
             /**
              * Format: int64
-             * @description A live root category of the user, active or proposed; null or absent creates a root.
+             * @description Any live category of the user, at any level, active or proposed; null or absent creates a root.
              */
             parent_id?: number | null;
             /** @description 200 characters at most after trimming (RG-09); blank or null, none. Given to the AI (RG-52). */
             description?: string | null;
-            /** @description Stored in upper case; null inherits from the root (RG-59). */
+            /** @description Stored in upper case; null inherits from the nearest category above that has one (RG-59). */
             color?: string | null;
         };
         CategoryPatch: {
@@ -1159,12 +1163,12 @@ export interface components {
             name?: string;
             /**
              * Format: int64
-             * @description New parent, a live root category of the user, active or proposed; null makes it a root category.
+             * @description New parent, any live category of the user but itself and those below it, active or proposed; null makes it a root category.
              */
             parent_id?: number | null;
             /** @description 200 characters at most after trimming (RG-09); blank or null clears it. Given to the AI (RG-52). */
             description?: string | null;
-            /** @description Stored in upper case; null inherits from the root (RG-59). */
+            /** @description Stored in upper case; null inherits from the nearest category above that has one (RG-59). */
             color?: string | null;
             /**
              * @description `active` accepts a proposed category.
@@ -1611,7 +1615,7 @@ export interface operations {
                 q?: string;
                 /** @description Content type key; an unknown or deleted key answers an empty page. */
                 type?: components["schemas"]["ContentTypeKey"];
-                /** @description Category id; includes its subcategories. An unknown, deleted or another user's category answers an empty page. */
+                /** @description Category id; includes every category below it, at any level (RG-51). An unknown, deleted or another user's category answers an empty page. */
                 category?: number;
                 /** @description Tag id; repeat the parameter to require several tags (every one required). A repeated id counts once; at most 20 distinct ids. An unknown, deleted or another user's tag answers an empty page. */
                 tag?: number[];
@@ -1966,7 +1970,7 @@ export interface operations {
                     "application/json": components["schemas"]["Category"];
                 };
             };
-            /** @description `unknown-category`, `category-too-deep`; `about:blank` for a body that breaks this contract (undeclared member, data after the value, wrong type, missing or null name, a name, description or colour outside its form). */
+            /** @description `unknown-category`; `about:blank` for a body that breaks this contract (undeclared member, data after the value, wrong type, missing or null name, a name, description or colour outside its form). */
             400: components["responses"]["Problem"];
             401: components["responses"]["Unauthorized"];
             /** @description `name-taken`. */
@@ -2022,7 +2026,7 @@ export interface operations {
                     "application/json": components["schemas"]["Category"];
                 };
             };
-            /** @description `unknown-category`, `category-too-deep`; `about:blank` for a malformed id or a body that breaks this contract (undeclared member, data after the value, wrong type, `{}`, null for `name` or `status`, another status than `active`, a name, description or colour outside its form). */
+            /** @description `unknown-category`, `category-loop`; `about:blank` for a malformed id or a body that breaks this contract (undeclared member, data after the value, wrong type, `{}`, null for `name` or `status`, another status than `active`, a name, description or colour outside its form). */
             400: components["responses"]["Problem"];
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
@@ -2054,7 +2058,7 @@ export interface operations {
                     "application/json": components["schemas"]["Category"];
                 };
             };
-            /** @description `invalid-merge-target`, `unknown-category`, `category-too-deep`; `about:blank` for a malformed id or a body that breaks this contract (undeclared member, data after the value, wrong type, missing or null target, target below 1). */
+            /** @description `invalid-merge-target`, `unknown-category`; `about:blank` for a malformed id or a body that breaks this contract (undeclared member, data after the value, wrong type, missing or null target, target below 1). */
             400: components["responses"]["Problem"];
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];

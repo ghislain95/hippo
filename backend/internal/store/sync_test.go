@@ -87,17 +87,17 @@ func idOf(id int64) string { return strconv.FormatInt(id, 10) }
 
 func TestDisplayColor(t *testing.T) {
 	for _, c := range []struct {
-		name        string
-		color, root *string
-		want        string
+		name             string
+		color, inherited *string
+		want             string
 	}{
 		{"its own colour", ptr("#3A7D44"), nil, "#3A7D44"},
-		{"its own colour before its root's", ptr("#3A7D44"), ptr("#B5485D"), "#3A7D44"},
-		{"its root's colour without its own", nil, ptr("#B5485D"), "#B5485D"},
+		{"its own colour before the one it inherits", ptr("#3A7D44"), ptr("#B5485D"), "#3A7D44"},
+		{"the colour it inherits without its own", nil, ptr("#B5485D"), "#B5485D"},
 		{"the default without either", nil, nil, "#3F71D3"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			if got := (store.SyncCategory{Color: c.color, RootColor: c.root}).DisplayColor(); got != c.want {
+			if got := (store.SyncCategory{Color: c.color, InheritedColor: c.inherited}).DisplayColor(); got != c.want {
 				t.Errorf("DisplayColor = %q, want %q", got, c.want)
 			}
 		})
@@ -342,8 +342,8 @@ func TestReadSync(t *testing.T) {
 			color, root *string
 		}{{root, ptr("#3A7D44"), nil}, {plain, nil, ptr("#3A7D44")}, {own, ptr("#AA0000"), ptr("#3A7D44")}} {
 			got := byID[c.id]
-			if !equalPtr(got.Color, c.color) || !equalPtr(got.RootColor, c.root) {
-				t.Errorf("category %d: Color %v, RootColor %v; want %v, %v", c.id, deref(got.Color), deref(got.RootColor), deref(c.color), deref(c.root))
+			if !equalPtr(got.Color, c.color) || !equalPtr(got.InheritedColor, c.root) {
+				t.Errorf("category %d: Color %v, InheritedColor %v; want %v, %v", c.id, deref(got.Color), deref(got.InheritedColor), deref(c.color), deref(c.root))
 			}
 		}
 	})

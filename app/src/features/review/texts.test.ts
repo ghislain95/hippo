@@ -60,6 +60,11 @@ describe('the line of a proposal', () => {
       categoryLine(3, 'Infra & DevOps'),
       'Sous Infra & DevOps · 3 éléments',
     ],
+    [
+      'a category under a subcategory',
+      categoryLine(3, 'Tech › Infra\n& DevOps'),
+      'Sous Tech › Infra & DevOps · 3 éléments',
+    ],
     ['a root', categoryLine(1, null), '1 élément'],
     ['a subcategory whose root the copy lacks', categoryLine(0, null), '0 élément'],
     ['a type', typeLine(4), '4 éléments · fiche générique'],
@@ -82,7 +87,7 @@ describe('the label of an item of the review', () => {
       id: 7,
       name: 'Kubernetes',
       color: '#3A5BC7',
-      root: { id: 3, name: 'Infra & DevOps' },
+      parents: [{ id: 3, name: 'Infra & DevOps' }],
     },
     contentTypeName: 'Tuto',
     tags: [

@@ -1,5 +1,6 @@
 import { router } from 'expo-router';
 import { act, screen } from 'expo-router/testing-library';
+import { Dimensions } from 'react-native';
 
 import {
   aCategory,
@@ -117,6 +118,89 @@ describe('Explorer shows the category tree with its counts', () => {
     });
 
     expect(rows('categories')).toEqual(['Cuisine, 0 élément', 'Lille, 1 élément']);
+  });
+
+  /** Where the content of a row starts. */
+  const startOf = (name: string) => Number(styleOf(row(name)).paddingLeft);
+
+  test('A tree of four levels is listed in order with its counts', async () => {
+    await showExplore({
+      content: {
+        categories: [
+          aCategory(4, 'Spring Boot', { parent_id: 2 }),
+          aCategory(3, 'IA', { parent_id: 9 }),
+          aCategory(2, 'Java & Spring', { parent_id: 1 }),
+          aCategory(1, 'Dev', { parent_id: 9 }),
+          aCategory(9, 'Tech'),
+        ],
+        items: [9, 1, 3, 2, 4].map((id) => anItem({ category_id: id })),
+      },
+    });
+
+    expect(rows('categories')).toEqual([
+      'Tech, 5 éléments',
+      'Dev, dans Tech, 3 éléments',
+      'Java & Spring, dans Tech › Dev, 2 éléments',
+      'Spring Boot, dans Tech › Dev › Java & Spring, 1 élément',
+      'IA, dans Tech, 1 élément',
+    ]);
+    expect(startOf('Dev')).toBeGreaterThan(startOf('Tech'));
+    expect(startOf('Java & Spring')).toBeGreaterThan(startOf('Dev'));
+    expect(startOf('Spring Boot')).toBeGreaterThan(startOf('Java & Spring'));
+    expect(startOf('IA')).toBe(startOf('Dev'));
+  });
+
+  test('Beyond the fifth level the rows are set in no further', async () => {
+    const levels = ['Un', 'Deux', 'Trois', 'Quatre', 'Cinq', 'Six', 'Sept'];
+    await showExplore({
+      content: {
+        categories: levels.map((name, i) =>
+          aCategory(i + 1, name, { parent_id: i === 0 ? null : i }),
+        ),
+      },
+    });
+
+    expect(startOf('Cinq')).toBeGreaterThan(startOf('Quatre'));
+    expect(startOf('Six')).toBe(startOf('Cinq'));
+    expect(startOf('Sept')).toBe(startOf('Cinq'));
+    expect(row('Sept').props.accessibilityLabel).toBe(
+      'Sept, dans Un › Deux › Trois › Quatre › Cinq › Six, 0 élément',
+    );
+  });
+
+  test('At an accessibility text size the rows are set in by a smaller step', async () => {
+    const window = Dimensions.get('window');
+    const setFontScale = (fontScale: number) =>
+      act(async () => Dimensions.set({ window: { ...window, fontScale } }));
+    await showExplore({
+      content: { categories: [aCategory(9, 'Tech'), aCategory(1, 'Dev', { parent_id: 9 })] },
+    });
+    const { sm, xl } = tokens.spacing;
+
+    // A row drawn follows the setting of iOS.
+    await setFontScale(1);
+    expect(startOf('Dev') - startOf('Tech')).toBe(xl);
+    await setFontScale(3.571);
+    expect(startOf('Dev') - startOf('Tech')).toBe(sm);
+
+    await setFontScale(window.fontScale);
+  });
+
+  test('A category whose parent is not in the copy keeps those below it', async () => {
+    const app = await showExplore({
+      content: {
+        categories: [
+          aCategory(4, 'Voyages'),
+          aCategory(5, 'Lille', { parent_id: 4 }),
+          aCategory(6, 'Vieux-Lille', { parent_id: 5 }),
+        ],
+      },
+    });
+
+    await app.syncs({ deletedCategories: [4] });
+
+    expect(rows('categories')).toEqual(['Lille, 0 élément', 'Vieux-Lille, dans Lille, 0 élément']);
+    expect(startOf('Vieux-Lille')).toBeGreaterThan(startOf('Lille'));
   });
 });
 

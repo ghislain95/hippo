@@ -168,13 +168,18 @@ func listQuery(userID string, q ListQuery) (string, []any) {
 		args = append(args, *q.TypeKey)
 	}
 	if q.CategoryID != nil {
-		// The user's live category and its live subcategories; nothing when the category is
+		// The user's live category and every live category below it; nothing when the category is
 		// deleted, unknown or another user's, even for an item pointing at it (items.category_id
-		// has no composite foreign key).
-		b.WriteString(` AND i.category_id IN (SELECT c.id FROM categories c
-			JOIN categories r ON r.id = ? AND r.user_id = c.user_id AND r.deleted_at IS NULL
-			WHERE c.user_id = ? AND c.deleted_at IS NULL AND (c.id = r.id OR c.parent_id = r.id))`)
-		args = append(args, *q.CategoryID, userID)
+		// has no composite foreign key). UNION without a column for the depth: a loop ends
+		// (category-levels design D1).
+		b.WriteString(` AND i.category_id IN (
+			WITH RECURSIVE under(id) AS (
+			  SELECT c.id FROM categories c WHERE c.id = ? AND c.user_id = ? AND c.deleted_at IS NULL
+			  UNION
+			  SELECT s.id FROM under JOIN categories s ON s.parent_id = under.id
+			  WHERE s.user_id = ? AND s.deleted_at IS NULL)
+			SELECT id FROM under)`)
+		args = append(args, *q.CategoryID, userID, userID)
 	}
 	for _, tagID := range q.TagIDs {
 		b.WriteString(` AND EXISTS (SELECT 1 FROM item_tags it JOIN tags t ON t.id = it.tag_id AND t.user_id = it.user_id

@@ -71,9 +71,14 @@ export function reviewSubtitle(
     : `${filedCount(count)} depuis ta revue ${formatReviewDate(ms, now)}`;
 }
 
-/** The line of a proposed category: « Sous Infra & DevOps · 3 éléments », or its count alone. */
-export function categoryLine(count: number, rootName: string | null): string {
-  return rootName === null ? itemCount(count) : `Sous ${oneLine(rootName)} · ${itemCount(count)}`;
+/**
+ * The line of a proposed category: the path of the one it is under and its count, « Sous Tech ›
+ * Infra & DevOps · 3 éléments », or its count alone.
+ */
+export function categoryLine(count: number, parentPath: string | null): string {
+  return parentPath === null
+    ? itemCount(count)
+    : `Sous ${oneLine(parentPath)} · ${itemCount(count)}`;
 }
 
 /** The line of a proposed type: its items get the generic fiche until it is accepted (RG-63). */

@@ -6,6 +6,7 @@ import (
 	"reflect"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -137,6 +138,7 @@ func TestCreateCategory(t *testing.T) {
 	t.Run("a refusal writes nothing", func(t *testing.T) {
 		e := newEditEnv(t)
 		java, theirs := e.categoryID(t, "Java & Spring"), int64(0)
+		e.sub(t, java, "Spring Boot", "proposed")
 		categories, err := e.st.Categories(ctx, e.other)
 		if err != nil {
 			t.Fatal(err)
@@ -149,8 +151,8 @@ func TestCreateCategory(t *testing.T) {
 		}{
 			{"unknown parent", store.NewCategory{Name: "Photo", ParentID: ptr(int64(999999))}, store.ErrUnknownCategory},
 			{"another user's parent", store.NewCategory{Name: "Photo", ParentID: &theirs}, store.ErrUnknownCategory},
-			{"third level", store.NewCategory{Name: "Photo", ParentID: &java}, store.ErrCategoryTooDeep},
 			{"name taken", store.NewCategory{Name: "CUISINE"}, store.ErrNameTaken},
+			{"name taken on the third level", store.NewCategory{Name: "spring boot", ParentID: &java}, store.ErrNameTaken},
 		} {
 			t.Run(c.what, func(t *testing.T) {
 				e.wantUnwritten(t, c.want, func() error { _, err := e.st.CreateCategory(ctx, e.owner, c.in); return err })
@@ -256,6 +258,7 @@ func TestUpdateCategory(t *testing.T) {
 	t.Run("a refusal writes nothing", func(t *testing.T) {
 		e := newEditEnv(t)
 		cuisine, dev, java := e.categoryID(t, "Cuisine"), e.categoryID(t, "Dev"), e.categoryID(t, "Java & Spring")
+		boot := e.sub(t, java, "Spring Boot", "active")
 		gone := e.newCategories(t, "Supprimée fictive")[0]
 		e.mustDelete(t, gone)
 		for _, c := range []struct {
@@ -268,9 +271,10 @@ func TestUpdateCategory(t *testing.T) {
 			{"deleted", gone, store.CategoryEdit{Name: ptr("Photo")}, store.ErrNotFound},
 			{"unknown parent", cuisine, store.CategoryEdit{ParentID: set(int64(999999))}, store.ErrUnknownCategory},
 			{"deleted parent", cuisine, store.CategoryEdit{ParentID: set(gone)}, store.ErrUnknownCategory},
-			{"a subcategory as parent", cuisine, store.CategoryEdit{ParentID: set(java)}, store.ErrCategoryTooDeep},
-			{"itself as parent", cuisine, store.CategoryEdit{ParentID: set(cuisine)}, store.ErrCategoryTooDeep},
-			{"a root with subcategories", dev, store.CategoryEdit{ParentID: set(cuisine)}, store.ErrCategoryTooDeep},
+			{"itself as parent", cuisine, store.CategoryEdit{ParentID: set(cuisine)}, store.ErrCategoryLoop},
+			{"its own subcategory as parent", dev, store.CategoryEdit{ParentID: set(java)}, store.ErrCategoryLoop},
+			{"a category two levels below as parent", dev, store.CategoryEdit{ParentID: set(boot)}, store.ErrCategoryLoop},
+			{"a name taken in a loop", dev, store.CategoryEdit{ParentID: set(boot), Name: ptr("Cuisine")}, store.ErrCategoryLoop},
 			{"name taken", cuisine, store.CategoryEdit{Name: ptr("plantes")}, store.ErrNameTaken},
 			{"a taken name refuses every member", cuisine, store.CategoryEdit{Name: ptr("plantes"), Color: set("#AA0000")}, store.ErrNameTaken},
 		} {
@@ -282,6 +286,32 @@ func TestUpdateCategory(t *testing.T) {
 			_, err := e.st.UpdateCategory(context.Background(), e.other, cuisine, store.CategoryEdit{Name: ptr("Photo")})
 			return err
 		})
+	})
+
+	t.Run("two crossed moves at once: one is refused, no loop is made", func(t *testing.T) {
+		e := newEditEnv(t)
+		ids := e.newCategories(t, "Une fictive", "Deux fictive")
+		for range 10 { // from two roots each time, for more than one interleaving
+			errs := make([]error, 2)
+			var wg sync.WaitGroup
+			for i := range ids {
+				wg.Go(func() {
+					_, errs[i] = e.st.UpdateCategory(context.Background(), e.owner, ids[i], store.CategoryEdit{ParentID: set(ids[1-i])})
+				})
+			}
+			wg.Wait()
+			done := slices.Index(errs, nil)
+			if done < 0 || !errors.Is(errs[1-done], store.ErrCategoryLoop) {
+				t.Fatalf("errors = %v, want one move done and the other refused as a loop", errs)
+			}
+			tree := store.ReadCategoryTreeForTest(t, e.st, e.owner)
+			for _, id := range ids {
+				if root, found := tree.RootOf(id); !found || root != ids[1-done] {
+					t.Fatalf("root of %d = %d, %v; want %d", id, root, found, ids[1-done])
+				}
+			}
+			e.mustUpdate(t, ids[done], store.CategoryEdit{ParentID: cleared[int64]()})
+		}
 	})
 
 	t.Run("the unique index is a taken name, its message kept out of the error", func(t *testing.T) {

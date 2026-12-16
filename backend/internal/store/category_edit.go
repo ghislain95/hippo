@@ -16,8 +16,9 @@ import (
 // of the user (RG-74).
 var ErrNameTaken = errors.New("name taken")
 
-// ErrCategoryTooDeep is returned for a write that would make a third level of categories (RG-51).
-var ErrCategoryTooDeep = errors.New("category too deep")
+// ErrCategoryLoop is returned for a move that would place a category under itself or under a
+// category below it, at any level (RG-51).
+var ErrCategoryLoop = errors.New("category loop")
 
 // ErrCategoryNotEmpty is returned for the deletion of a category that holds a live item or a live
 // subcategory (RG-74).
@@ -29,11 +30,12 @@ var ErrCategoryNotEmpty = errors.New("category not empty")
 type CategoryEdit struct {
 	// Name is the new name, trimmed.
 	Name *string
-	// ParentID is a live root of the user, active or proposed; cleared, the category is a root.
+	// ParentID is a live category of the user, active or proposed, at any level, neither the
+	// category itself nor one below it; cleared, the category is a root.
 	ParentID Change[int64]
 	// Description is trimmed; cleared, none.
 	Description Change[string]
-	// Color is #RRGGBB in upper case; cleared, the category inherits its root's (RG-59).
+	// Color is #RRGGBB in upper case; cleared, the category inherits the nearest one above (RG-59).
 	Color Change[string]
 	// Accept makes a proposed category active (RG-72).
 	Accept bool
@@ -42,14 +44,14 @@ type CategoryEdit struct {
 // UpdateCategory applies edit to the live category id of userID in one write transaction, all or
 // nothing (E4-07, manage-categories design D4, D5), and returns it as a sync reads it. It returns
 // ErrNotFound for an unknown, deleted, merged or another user's category; then, for a parent that
-// changes, ErrUnknownCategory when it is no live category of the user and ErrCategoryTooDeep when
-// it would make a third level (RG-51); then ErrNameTaken when the normalised name is taken under
+// changes, ErrUnknownCategory when it is no live category of the user and ErrCategoryLoop when it
+// is the category itself or one below it, at any level (RG-51); then ErrNameTaken when the normalised name is taken under
 // the final parent (RG-54, RG-74), whatever is taken under the old one. A name that differs from
 // the stored one trimmed, and edit.Accept, make a proposed category active, its reason kept;
 // nothing else does, and no status goes back (RG-72). An edit that changes nothing writes nothing;
-// otherwise the category gets one new change_seq and updated_at. When the displayed colour of a
-// root changes, its live subcategories without a colour of their own are written after it, with
-// nothing but a change_seq and updated_at of their own (RG-59).
+// otherwise the category gets one new change_seq and updated_at. The categories below it follow a
+// move without being written, nor any item; only those whose displayed colour changes are, after
+// it, with nothing but a change_seq and updated_at of their own (RG-59, writeChangedColors).
 func (s *Store) UpdateCategory(ctx context.Context, userID string, id int64, edit CategoryEdit) (SyncCategory, error) {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -62,7 +64,11 @@ func (s *Store) UpdateCategory(ctx context.Context, userID string, id int64, edi
 		return SyncCategory{}, err
 	}
 	next := planCategory(current, edit)
-	if err := checkCategoryPlan(ctx, tx, userID, current, next); err != nil {
+	tree, err := readCategoryTree(ctx, tx, userID)
+	if err != nil {
+		return SyncCategory{}, fmt.Errorf("update category %d: %w", id, err)
+	}
+	if err := checkCategoryPlan(ctx, tx, userID, tree, current, next); err != nil {
 		return SyncCategory{}, err
 	}
 	if next == current {
@@ -82,10 +88,8 @@ func (s *Store) UpdateCategory(ctx context.Context, userID string, id int64, edi
 	if err := asNameTaken(err); err != nil {
 		return SyncCategory{}, fmt.Errorf("update category %d: %w", id, err)
 	}
-	if !current.parentID.Valid && !next.parentID.Valid && current.displayColor() != next.displayColor() {
-		if err := touchInheriting(ctx, tx, userID, id, date); err != nil {
-			return SyncCategory{}, fmt.Errorf("update category %d: %w", id, err)
-		}
+	if err := writeChangedColors(ctx, tx, userID, tree, []int64{id}, date); err != nil {
+		return SyncCategory{}, fmt.Errorf("update category %d: %w", id, err)
 	}
 	updated, err := syncCategory(ctx, tx, userID, id)
 	if err != nil {
@@ -97,7 +101,7 @@ func (s *Store) UpdateCategory(ctx context.Context, userID string, id int64, edi
 	return updated, nil
 }
 
-// categoryRow holds the columns of a live category an edit may write, comparable by ==.
+// categoryRow holds the columns of a live category an edit or a merge may write, comparable by ==.
 type categoryRow struct {
 	id          int64
 	name        string
@@ -106,11 +110,6 @@ type categoryRow struct {
 	description sql.Null[string]
 	color       sql.Null[string]
 	status      string
-}
-
-// displayColor is the colour a root displays (RG-59).
-func (c categoryRow) displayColor() string {
-	return SyncCategory{Color: ptr(c.color)}.DisplayColor()
 }
 
 // syncCategory reads the live category id of userID as a sync reads it, in tx.
@@ -162,21 +161,16 @@ func planCategory(current categoryRow, edit CategoryEdit) categoryRow {
 }
 
 // checkCategoryPlan refuses, in the order of design D5, a parent and a name that change: an
-// unchanged one is not checked.
-func checkCategoryPlan(ctx context.Context, tx *sql.Tx, userID string, current, next categoryRow) error {
+// unchanged one is not checked. tree is read in tx, a BEGIN IMMEDIATE transaction: no other write
+// can close a loop between this check and the write (category-levels design D3).
+func checkCategoryPlan(ctx context.Context, tx *sql.Tx, userID string, tree categoryTree, current, next categoryRow) error {
 	if next.parentID != current.parentID && next.parentID.Valid {
-		if err := checkParent(ctx, tx, userID, next.parentID.V); err != nil {
+		parent := next.parentID.V
+		if err := checkParent(ctx, tx, userID, parent); err != nil {
 			return err
 		}
-		if next.parentID.V == next.id {
-			return ErrCategoryTooDeep
-		}
-		hasChildren, err := hasSubcategories(ctx, tx, userID, next.id)
-		if err != nil {
-			return err
-		}
-		if hasChildren {
-			return ErrCategoryTooDeep
+		if parent == next.id || tree.isBelow(parent, next.id) {
+			return ErrCategoryLoop
 		}
 	}
 	if next.parentID != current.parentID || next.nameKey != current.nameKey {
@@ -186,18 +180,13 @@ func checkCategoryPlan(ctx context.Context, tx *sql.Tx, userID string, current, 
 }
 
 // checkParent fails with ErrUnknownCategory unless parentID is a live category of userID, active
-// or proposed (RG-90), and with ErrCategoryTooDeep when it is a subcategory (RG-51).
+// or proposed, at any level (RG-51, RG-90).
 func checkParent(ctx context.Context, tx *sql.Tx, userID string, parentID int64) error {
-	parent, err := categoryByID(ctx, tx, userID, parentID)
-	switch {
-	case errors.Is(err, ErrNotFound):
+	_, err := categoryByID(ctx, tx, userID, parentID)
+	if errors.Is(err, ErrNotFound) {
 		return ErrUnknownCategory
-	case err != nil:
-		return err
-	case parent.parentID.Valid:
-		return ErrCategoryTooDeep
 	}
-	return nil
+	return err
 }
 
 // hasSubcategories tells whether the category id of userID has a live subcategory, active or
@@ -238,46 +227,33 @@ func asNameTaken(err error) error {
 	return err
 }
 
-// touchInheriting gives a new change_seq and updated_at, nothing else, to each live subcategory
-// of the root rootID of userID without a colour of its own, by id: its displayed colour changed
-// with its root's (RG-59), so the next sync must answer it.
-func touchInheriting(ctx context.Context, tx *sql.Tx, userID string, rootID int64, date string) error {
-	ids, err := categoryIDs(ctx, tx,
-		`SELECT id FROM categories
-		 WHERE user_id = ? AND parent_id = ? AND color IS NULL AND deleted_at IS NULL ORDER BY id`, userID, rootID)
+// writeChangedColors gives a new change_seq and updated_at, nothing else, to each live category
+// below one of written whose displayed colour is no longer the one it had in before, each parent
+// before its children: the next sync must answer it (RG-59, category-levels design D4). written are
+// the categories the operation wrote itself, with a colour or a parent that may have changed, none
+// below another.
+func writeChangedColors(ctx context.Context, tx *sql.Tx, userID string, before categoryTree, written []int64, date string) error {
+	after, err := readCategoryTree(ctx, tx, userID)
 	if err != nil {
-		return fmt.Errorf("read inheriting subcategories: %w", err)
+		return err
 	}
-	for _, id := range ids {
-		seq, err := nextChangeSeq(ctx, tx)
-		if err != nil {
-			return err
-		}
-		if _, err := tx.ExecContext(ctx,
-			`UPDATE categories SET updated_at = ?, change_seq = ? WHERE user_id = ? AND id = ? AND deleted_at IS NULL`,
-			date, seq, userID, id); err != nil {
-			return fmt.Errorf("write inheriting subcategory %d: %w", id, err)
+	for _, top := range written {
+		for _, id := range after.below(top) {
+			if after.displayColor(id) == before.displayColor(id) {
+				continue
+			}
+			seq, err := nextChangeSeq(ctx, tx)
+			if err != nil {
+				return err
+			}
+			if _, err := tx.ExecContext(ctx,
+				`UPDATE categories SET updated_at = ?, change_seq = ? WHERE user_id = ? AND id = ? AND deleted_at IS NULL`,
+				date, seq, userID, id); err != nil {
+				return fmt.Errorf("write recoloured category %d: %w", id, err)
+			}
 		}
 	}
 	return nil
-}
-
-// categoryIDs reads the category ids of query, in its order.
-func categoryIDs(ctx context.Context, tx *sql.Tx, query string, args ...any) ([]int64, error) {
-	rows, err := tx.QueryContext(ctx, query, args...)
-	if err != nil {
-		return nil, err
-	}
-	defer func() { _ = rows.Close() }() // read only: rows.Err below reports what matters
-	var ids []int64
-	for rows.Next() {
-		var id int64
-		if err := rows.Scan(&id); err != nil {
-			return nil, err
-		}
-		ids = append(ids, id)
-	}
-	return ids, rows.Err()
 }
 
 // DeleteCategory deletes the category id of userID for good, in one write transaction (E4-07,
