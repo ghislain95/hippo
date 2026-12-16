@@ -41,6 +41,12 @@ type Failure struct {
 	Text string
 }
 
+// Checks that a report counts apart.
+const (
+	checkType     = "type inattendu"
+	checkCategory = "catégorie inattendue"
+)
+
 // Check applies the automatic checks of e to a valid answer.
 func Check(e Expected, a Answer) []Failure {
 	var failures []Failure
@@ -49,10 +55,10 @@ func Check(e Expected, a Answer) []Failure {
 	}
 
 	if !slices.Contains(e.Types, a.TypeKey) && (!a.TypeProposed || !e.MayProposeType) {
-		fail(false, "type inattendu", classified(a.TypeKey, a.TypeProposed, e.Types))
+		fail(false, checkType, classified(a.TypeKey, a.TypeProposed, e.Types))
 	}
 	if !slices.Contains(e.Categories, a.CategoryPath) && (!a.CategoryProposed || !e.MayProposeCategory) {
-		fail(false, "catégorie inattendue", classified(a.CategoryPath, a.CategoryProposed, e.Categories))
+		fail(false, checkCategory, classified(a.CategoryPath, a.CategoryProposed, e.Categories))
 	}
 	if e.ContentOK != nil && *e.ContentOK != a.ContentOK {
 		fail(false, "`content_ok` inattendu", fmt.Sprint(a.ContentOK))

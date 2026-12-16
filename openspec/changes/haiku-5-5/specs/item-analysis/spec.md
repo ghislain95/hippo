@@ -1,17 +1,22 @@
 ## MODIFIED Requirements
 
 ### Requirement: Each request follows the prompt contract
-Each request SHALL carry the item id as `custom_id`, the configured model, the forced `classify_item` tool with the bundled schema as its input schema (without its `$schema` keyword nor its `x-*` extension keywords), then a system made of the fixed part of the prompt and the référentiel, with a cache point after the référentiel, then one user message for the item. The output cap SHALL be 6000 tokens, or 12000 for an item whose cut response was already retried once. The référentiel SHALL be identical in every request of a batch (RG-34, RG-36, RG-52, ADR-0005, ADR-0006).
+Each request SHALL carry the item id as `custom_id`, the configured model, the `classify_item` tool with the wire schema as its input schema, offered and not forced, then a system made of the fixed part of the prompt and the référentiel, with a cache point after the référentiel, adaptive thinking whose text is not asked for, at the effort `medium`, then one user message for the item. The output cap SHALL be 12000 tokens, 6000 of them for the thinking, or 18000 for an item whose cut response was already retried once. A model that refuses adaptive thinking SHALL get the forced tool, no thinking, and the caps 6000 and 12000. The référentiel SHALL be identical in every request of a batch. The wire schema SHALL be derived from the bundled schema: the same members, required alike, written in the order of their `required` list; a string or null as a string, empty when unknown; the lengths, counts and bounds said in the descriptions (RG-34, RG-36, RG-52, ADR-0005, ADR-0006, ADR-0043).
 
 #### Scenario: A request carries the tool, the system and the item
 - **GIVEN** one `extracted` public link item of the user
 - **WHEN** the pass runs
-- **THEN** its request has `custom_id` equal to the item id, the model `claude-haiku-5-5`, the single tool `classify_item` with the bundled schema, without its `$schema` and `x-*` keywords, as input schema and forced by `tool_choice`, a system of two text blocks (the fixed part of the prompt, then the référentiel with a cache point), one user message, and an output cap of 6000
+- **THEN** its request has `custom_id` equal to the item id, the model `claude-haiku-5-5`, the single tool `classify_item` with the wire schema as input schema, `tool_choice` `auto`, adaptive thinking with its text omitted, the effort `medium`, a system of two text blocks (the fixed part of the prompt, then the référentiel with a cache point), one user message, and an output cap of 12000
+
+#### Scenario: A model that cannot think gets the forced tool
+- **GIVEN** `ANALYSIS_MODEL` set to `claude-haiku-4-5`, and one `extracted` public link item
+- **WHEN** the pass runs
+- **THEN** its request has the same tool and system, forced by `tool_choice`, no thinking nor effort, and an output cap of 6000
 
 #### Scenario: A retried cut response gets the doubled cap
 - **GIVEN** an `extracted` public item marked as already retried after a cut response
 - **WHEN** the pass runs
-- **THEN** its request has an output cap of 12000
+- **THEN** its request has an output cap of 18000
 
 #### Scenario: The référentiel is the same in every request
 - **GIVEN** three `extracted` public items of the user of different forms
@@ -39,7 +44,7 @@ A response that passes the validation SHALL set the item `analyzed` with its typ
 #### Scenario: Failure counters are reset by a success
 - **GIVEN** a `submitted` item with `attempts` 2, `last_error` `invalid_response` and its cut response already retried once
 - **WHEN** a valid response of its batch is applied
-- **THEN** the item is `analyzed` with `attempts` 0, `last_error` null, and its next request would carry the 6000 output cap
+- **THEN** the item is `analyzed` with `attempts` 0, `last_error` null, and its next request would carry the 12000 output cap
 
 #### Scenario: The search text is the flattened fiche
 - **GIVEN** a valid response whose `generic` fiche has the summary « Résumé A », a section « Titre B » with body « Corps C » and a code block `ls -la` in language `bash`, and the key point « Point D »
@@ -67,12 +72,12 @@ A response that passes the validation SHALL set the item `analyzed` with its typ
 - **THEN** the item is `analyzed` with reading position 0.3
 
 ### Requirement: A cut response is retried once with a doubled cap
-A response stopped by its output cap (`max_tokens`) SHALL write nothing and count no attempt: the first time, the item SHALL go back to `extracted` marked as retried, so that its next request carries the 12000 cap; when it was already retried, the item SHALL be `failed` with `last_error` `too_long`, its extracted content kept (RG-36).
+A response stopped by its output cap (`max_tokens`) SHALL write nothing and count no attempt: the first time, the item SHALL go back to `extracted` marked as retried, so that its next request carries the 18000 cap; when it was already retried, the item SHALL be `failed` with `last_error` `too_long`, its extracted content kept (RG-36).
 
 #### Scenario: A first cut response is retried with a doubled cap
 - **GIVEN** a `submitted` item with `attempts` 1 whose response stopped at `max_tokens`
 - **WHEN** the batch is applied and the next nightly pass sends it
-- **THEN** the item was back to `extracted` with `attempts` 1 and no fiche, and its next request carries an output cap of 12000
+- **THEN** the item was back to `extracted` with `attempts` 1 and no fiche, and its next request carries an output cap of 18000
 
 #### Scenario: A second cut response fails the item
 - **GIVEN** a `submitted` item already retried once after a cut response, whose response stopped at `max_tokens` again
@@ -90,12 +95,12 @@ A response stopped by its output cap (`max_tokens`) SHALL write nothing and coun
 #### Scenario: The call carries the request of the nightly batch
 - **GIVEN** an `extracted` public link of the user with extracted content and a capture note
 - **WHEN** the user analyses it now
-- **THEN** the call carries no `custom_id`, and its body is byte-identical to the `params` of the request the nightly pass builds for this item: model, output cap 6000, forced `classify_item` tool, system blocks with a cache point after the référentiel, one user message
+- **THEN** the call carries no `custom_id`, and its body is byte-identical to the `params` of the request the nightly pass builds for this item: model, output cap 12000, `classify_item` tool offered, thinking, system blocks with a cache point after the référentiel, one user message
 
 #### Scenario: A retried cut item is called with the doubled cap
 - **GIVEN** an `extracted` public item marked as already retried after a cut response
 - **WHEN** the user analyses it now
-- **THEN** the call carries an output cap of 12000
+- **THEN** the call carries an output cap of 18000
 
 #### Scenario: An image is sent as its reduced copy
 - **GIVEN** an `extracted` public image stored as a 4000 × 3000 JPEG
@@ -153,12 +158,12 @@ The response to the first call of an immediate analysis SHALL be validated and a
 #### Scenario: A first cut response is retried with a doubled cap
 - **GIVEN** an `extracted` public item with `attempts` 1, and a response stopped at `max_tokens`
 - **WHEN** the user analyses it now, then the nightly pass runs
-- **THEN** the answer is `200` with the item `extracted`, `attempts` 1 and no fiche, and the nightly request carries an output cap of 12000
+- **THEN** the answer is `200` with the item `extracted`, `attempts` 1 and no fiche, and the nightly request carries an output cap of 18000
 
 #### Scenario: A cut reanalysis keeps the fiche
 - **GIVEN** an `analyzed` public item whose fiche summary is « Ancien résumé », and a response stopped at `max_tokens`
 - **WHEN** the user analyses it now
-- **THEN** the answer is `200` with the item `extracted` and the fiche « Ancien résumé », and its next request carries an output cap of 12000
+- **THEN** the answer is `200` with the item `extracted` and the fiche « Ancien résumé », and its next request carries an output cap of 18000
 
 #### Scenario: A second cut response fails the item
 - **GIVEN** an `extracted` public item already retried once after a cut response, and a response stopped at `max_tokens` again
@@ -176,7 +181,7 @@ The response to the first call of an immediate analysis SHALL be validated and a
 #### Scenario: A too long item gets one more try at the doubled cap
 - **GIVEN** a public item of the user `failed` with `last_error` `too_long` after a second cut response
 - **WHEN** the user queues it again, then the nightly pass runs
-- **THEN** the item is `extracted` with `last_error` null, and its nightly request carries an output cap of 12000
+- **THEN** the item is `extracted` with `last_error` null, and its nightly request carries an output cap of 18000
 
 #### Scenario: An analysed item is queued for a reanalysis
 - **GIVEN** an `analyzed` public item of the user whose fiche summary is « Ancien résumé »
@@ -208,7 +213,7 @@ The response to the first call of an immediate analysis SHALL be validated and a
 - **THEN** the answer is `404`
 
 ### Requirement: A response is validated in a fixed order and rejected whole
-A `succeeded` request SHALL be validated in this order, the first failure rejecting the whole response: stop reason `tool_use`; exactly one call to `classify_item`; no repeated member; tags normalised, at least 2 distinct; the envelope schema, once the unknown empty members are removed; the fiche template consistent with the type, `generic` for a proposed or merged one; the type exists, or was merged into a live one (RG-57, RG-72), and the category is a live one of the user or was merged into one (RG-74). A rejected response SHALL write nothing and count one attempt (RG-35, RG-58, ADR-0006).
+A `succeeded` request SHALL be validated in this order, the first failure rejecting the whole response: stop reason `tool_use`; exactly one call to `classify_item`; no repeated member; tags normalised, at least 2 distinct; the envelope schema, once the unknown empty members are removed and the empty strings that stand for an unknown value are null; the fiche template consistent with the type, `generic` for a proposed or merged one; the type exists, or was merged into a live one (RG-57, RG-72), and the category is a live one of the user or was merged into one (RG-74). A rejected response SHALL write nothing and count one attempt (RG-35, RG-58, ADR-0006).
 
 #### Scenario: A response without tool call is rejected
 - **GIVEN** a `submitted` item with `attempts` 0 whose response holds only text
@@ -456,8 +461,26 @@ A member of a response that its schema does not name and whose value is `null`, 
 - **WHEN** the batch is applied
 - **THEN** the item's search text holds the key points before the summary
 
+### Requirement: An empty string stands for an unknown value
+An empty string in a member of a response whose bundled schema allows a string or null SHALL become null before the schema validation and in the stored values, the members keeping their order. The fiche SHALL be judged by the schema of its own template. An empty string in any other known member SHALL be left to the validation (RG-35, RG-37, ADR-0043).
+
+#### Scenario: An empty string is stored as null
+- **GIVEN** a `submitted` item and a valid response with an empty `content_issue` and a code block with an empty `caption`
+- **WHEN** the batch is applied
+- **THEN** the item is `analyzed`, its content issue is null, the caption of the stored fiche is null at the same place, and no removed member is counted
+
+#### Scenario: An empty string is not an address
+- **GIVEN** an `extracted` link item and a valid `resource` response whose `url`, `pricing` and `when_to_use` are empty
+- **WHEN** the user asks for its immediate analysis
+- **THEN** the item is `analyzed`, the three members are null, and no removed link is counted
+
+#### Scenario: An empty string where the schema wants a text rejects the response
+- **GIVEN** a response valid but for an empty `title`
+- **WHEN** the batch is applied
+- **THEN** the item is `extracted` with one more attempt and nothing written
+
 ### Requirement: A fiche is checked against its source without AI
-Once a response with `content_ok` true is written for a link or a note, the backend SHALL look in the stored title and fiche for each number and each code-like word (option of one or two dashes, dotted name, snake_case name, `KEY=value`) of the source: the extracted content of a link, the text of a note. A fact found in none of them is missing, except in a passage that is only a date, a reading time, a rating or a count (RG-39, RG-41).
+Once a response with `content_ok` true is written for a link or a note, the backend SHALL look in the stored title and fiche for each number and each code-like word (option of one or two dashes, dotted name, snake_case name, `KEY=value`) of the source: the extracted content of a link, the text of a note. A fact found in none of them is missing, except in a passage that is only a date, a reading time, a rating or a count, or in a sentence that starts with a label of other pages (« À lire aussi », « Voir aussi : », “Related:”) and holds no code-like word (RG-39, RG-41).
 
 #### Scenario: A lost figure is missing
 - **GIVEN** a link whose content says « Batch size 20: 7900 jobs per second », and a valid response whose fiche does not hold 7900
@@ -494,6 +517,21 @@ Once a response with `content_ok` true is written for a link or a note, the back
 - **WHEN** the user analyses it now
 - **THEN** the AI service received exactly one call
 
+#### Scenario: A link to other articles is not missing
+- **GIVEN** a link whose only number absent from the fiche is in « À lire aussi sur ce blog : Nos revues de code en 30 minutes »
+- **WHEN** the user analyses it now
+- **THEN** the AI service received exactly one call
+
+#### Scenario: A fact beside a link to other articles is missing
+- **GIVEN** a link whose content says « À lire aussi : Nos revues de code en 30 minutes », and in another sentence « Le délai passe à 30 secondes », absent from the fiche
+- **WHEN** the user analyses it now
+- **THEN** a second call is made with the passage « Le délai passe à 30 secondes » only
+
+#### Scenario: A label of other pages before an option hides nothing
+- **GIVEN** a link whose content says « Voir aussi : --max-wait=30 limite l'attente », the option absent from the fiche
+- **WHEN** the user analyses it now
+- **THEN** a second call is made with this passage
+
 #### Scenario: The capture note is not a source
 - **GIVEN** a link captured with the note « pour le projet 42 », and a valid response whose fiche holds every fact of the content but not 42
 - **WHEN** the user analyses it now
@@ -520,7 +558,7 @@ Once a response with `content_ok` true is written for a link or a note, the back
 - **THEN** the second call carries the first 40 passages in the order of the content, each of at most 300 characters and holding its figure
 
 ### Requirement: An incomplete fiche gets one second pass
-When the check finds a missing fact, the backend SHALL make one direct call, and never a third, carrying the tool and system of an analysis, an output cap of 12000, and one user message with the item, its content, its current fiche and the missing passages. An accepted answer SHALL replace only the fiche, its search text and the versions it was made with, with a later `updated_at` and a greater `change_seq` (RG-39, RG-61, RG-64, RG-70).
+When the check finds a missing fact, the backend SHALL make one direct call, and never a third, carrying the tool, thinking and system of an analysis, an output cap of 18000, and one user message with the item, its content, its current fiche and the missing passages. An accepted answer SHALL replace only the fiche, its search text and the versions it was made with, with a later `updated_at` and a greater `change_seq` (RG-39, RG-61, RG-64, RG-70).
 
 #### Scenario: A second pass completes the fiche
 - **GIVEN** an `extracted` public link whose first response lacks the figure 7900 of its content, and a second response with the same fiche plus 7900
@@ -530,7 +568,7 @@ When the check finds a missing fact, the backend SHALL make one direct call, and
 #### Scenario: The second call carries the fiche and the missing passages
 - **GIVEN** an `extracted` public link whose first response lacks a figure of its content
 - **WHEN** the user analyses it now
-- **THEN** the second call has the same model, tool, `tool_choice` and system bytes as the first one, an output cap of 12000, and one user message holding the item, its content, the first fiche and the missing passage
+- **THEN** the second call has the same model, tool, `tool_choice`, thinking, effort and system bytes as the first one, an output cap of 18000, and one user message holding the item, its content, the first fiche and the missing passage
 
 #### Scenario: A second pass is never followed by a third
 - **GIVEN** a first response that lacks two figures of the content, and a second response that adds only one of them
@@ -773,6 +811,11 @@ When the answer of an analysis is rejected (RG-35) and its item is not `failed` 
 - **WHEN** the user analyses it now
 - **THEN** the answer is `200` with the item `analyzed`, `attempts` 0, the fiche of the second answer, and two immediate analyses are recorded with their costs
 
+#### Scenario: An answer of text only is asked again
+- **GIVEN** an `extracted` public link, a first answer that holds only text, with the stop reason `end_turn`, and a second valid answer
+- **WHEN** the user analyses it now
+- **THEN** the answer is `200` with the item `analyzed` and `attempts` 0, and two immediate analyses are recorded with their costs
+
 #### Scenario: Two rejected answers count two attempts
 - **GIVEN** an `extracted` public link with `attempts` 0 and two answers that do not match the schema
 - **WHEN** the user analyses it now
@@ -812,6 +855,11 @@ When the answer of an analysis is rejected (RG-35) and its item is not `failed` 
 - **GIVEN** a batch that ended with one rejected answer and a direct call answering a valid one
 - **WHEN** the follow-up reads its results
 - **THEN** the item is `analyzed` with the fiche of the direct call, whose cost is recorded
+
+#### Scenario: An answer of text only in a batch is asked again the same night
+- **GIVEN** a batch that ended with an answer that holds only text, and a direct call answering a valid one
+- **WHEN** the follow-up reads its results
+- **THEN** the item is `analyzed` with the fiche of the direct call
 
 #### Scenario: A batch item made private is not asked again
 - **GIVEN** a batch that ended with one rejected answer, its item checked Privé meanwhile

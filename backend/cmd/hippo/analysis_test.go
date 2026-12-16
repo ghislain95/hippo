@@ -81,7 +81,7 @@ func newAnalysisEnv(t *testing.T) *analysisEnv {
 	return &analysisEnv{
 		st: st, path: path, clock: clock, follow: follow, ai: ai, userID: userID, logs: logs,
 		opts: analysisOptions{
-			Store: st, Analyzer: ai, Model: "claude-haiku-4-5", Prompt: p, BudgetUSD: 5,
+			Store: st, Analyzer: ai, Model: "claude-haiku-5-5", Prompt: p, BudgetUSD: 5,
 			Prices:   analysis.Prices{InputPerMTok: 1, OutputPerMTok: 5},
 			Schedule: daily, Location: paris, Assets: assets, Temp: tmp,
 			CopierCommand: []string{os.Args[0], imagecopy.ChildCommand},

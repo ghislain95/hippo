@@ -36,6 +36,7 @@ make eval-prompt CASES="<ids ou vide>" MODELS="<modèles ou vide>" RUNS=<essais>
 | `CASES` | Cas à jouer, par numéro ou par nom, séparés par des espaces | Tous |
 | `MODELS` | Modèles à comparer ; chaque cas est joué sur chacun | Le modèle de production |
 | `RUNS` | Nombre d'essais par cas, chacun sur une base neuve | 1 |
+| `THINKING` | `0` : l'IA répond sans réfléchir, pour comparer à la production ; le rapport s'appelle alors `…-no-thinking.md` | — |
 | `EVAL_DIR` | Second dossier de cas, hors de tout dépôt git : les vrais contenus | Aucun |
 | `MAX_USD` | Plafond de dépense du passage, en dollars | 0.50 |
 | `PRICES` | Prix d'un modèle que la commande ne connaît pas : `modèle=entrée/sortie`, en dollars par million de tokens | — |
@@ -55,6 +56,7 @@ Le rapport est `reports/<AAAA-MM-JJ>-prompt-v<n>.md` dans le dossier des cas : u
 - **Réponses rejetées puis redemandées, liens retirés** : pas des échecs, mais à signaler avec leur nombre : le prompt les a laissés passer, Hippo les a rattrapés.
 - **Contrôle des fiches** : les passages manquants avant et après la seconde passe, et pourquoi une seconde fiche a été refusée. Un vrai fait encore perdu se signale, même sans échec bloquant.
 - Non bloquant : type, catégorie, `content_ok`, `freshness` ; à expliquer.
+- Comparer deux rapports par leur tableau « Comparaison » : réponses rejetées, faits manquants, types et catégories inattendus, durées.
 - Comparer les modèles entre eux, et au rapport précédent : régressions et améliorations par cas, tokens et coût total.
 
 ## 4. Rendre compte

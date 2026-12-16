@@ -1,6 +1,6 @@
-// Package schema embeds the bundled classify_item tool schema: the input_schema of the
-// analysis tool and the schema every AI answer is validated against (ADR-0006). Compile builds
-// the validator once, at start-up, with the version of each fiche schema (RG-64).
+// Package schema embeds the bundled classify_item tool schema: the schema every AI answer is
+// validated against (ADR-0006), from which Wire derives the input_schema of the analysis tool.
+// Compile builds the validator once, at start-up, with the version of each fiche schema (RG-64).
 package schema
 
 import (
@@ -17,7 +17,7 @@ import (
 // classify-item.bundled.json is generated from docs/prompt/schemas/ by cmd/schemabundle
 // (ADR-0031). Never edit it: change the source schemas and run `make generate`.
 
-// ClassifyItem is the self-contained JSON Schema of the classify_item tool input.
+// ClassifyItem is the self-contained JSON Schema of an answer, the source of the tool input schema.
 //
 //go:embed classify-item.bundled.json
 var ClassifyItem []byte
@@ -33,7 +33,7 @@ const ficheDefPrefix = "fiche_"
 type Validator struct {
 	schema   *jsonschema.Schema
 	versions map[string]int
-	tree     *tree // of RemoveUnknownEmpty
+	tree     *tree // of Repair and RemoveLinks
 }
 
 // Compile compiles the embedded bundle and reads the x-schema-version of each fiche schema.

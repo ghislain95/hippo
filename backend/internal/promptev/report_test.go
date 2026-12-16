@@ -94,7 +94,7 @@ func TestCreateReport(t *testing.T) {
 	folder := t.TempDir()
 	var names []string
 	for range 3 {
-		file, err := promptev.CreateReport(folder, reportDay, 4)
+		file, err := promptev.CreateReport(folder, reportDay, 4, false)
 		if err != nil {
 			t.Fatalf("CreateReport: %v", err)
 		}

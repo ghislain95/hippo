@@ -72,6 +72,20 @@ func TestMessage(t *testing.T) {
 		}
 	})
 
+	t.Run("ignores the thinking blocks and keeps nothing of them", func(t *testing.T) {
+		thinking := `"content":[{"type":"thinking","thinking":"` + leak + `","signature":"` + leak + `"},{"type":"redacted_thinking","data":"` + leak + `"},`
+		s := newServer(t, func(w http.ResponseWriter, _ *http.Request) {
+			_, _ = io.WriteString(w, strings.Replace(messageAnswer(true), `"content":[`, thinking, 1))
+		})
+		got, err := send(ctx, t, newClient(t, s))
+		if err != nil || len(got.ToolCalls) != 1 || string(got.ToolCalls[0].Input) != `{"title":"T"}` {
+			t.Errorf("Message = %+v, %v; want the tool call alone", got, err)
+		}
+		if strings.Contains(fmt.Sprintf("%+v", got), leak) {
+			t.Errorf("the result holds the thinking: %+v", got)
+		}
+	})
+
 	t.Run("counts every cache write as a 5-minute one without breakdown", func(t *testing.T) {
 		s := newServer(t, func(w http.ResponseWriter, _ *http.Request) { _, _ = io.WriteString(w, messageAnswer(false)) })
 		got, err := send(ctx, t, newClient(t, s))

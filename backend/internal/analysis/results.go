@@ -442,7 +442,7 @@ func settledClass(settled store.Settlement, class string) string {
 // unknown empty members removed from the response. The input of the tool call is never logged nor
 // stored when it fails, nor is the validator's message.
 func (p *Pass) validate(r Result) (a store.Analysis, removed int, reason string) {
-	// 1. The stop reason of a forced tool call.
+	// 1. The stop reason of a tool call: the model may answer with text only.
 	if r.StopReason != "tool_use" {
 		return store.Analysis{}, 0, reasonStopReason
 	}
@@ -453,20 +453,19 @@ func (p *Pass) validate(r Result) (a store.Analysis, removed int, reason string)
 	input := r.ToolCalls[0].Input
 	// 3. A JSON object without a repeated member: it would be validated once, by its last value,
 	// while the stored fiche keeps both.
-	answer, ok := decodeObject(input)
-	if !ok || hasDuplicateKeys(input) {
+	if _, ok := decodeObject(input); !ok || hasDuplicateKeys(input) {
 		return store.Analysis{}, 0, reasonSchema
 	}
-	// Then its unknown empty members removed (RG-35, haiku-5-5 design D5), after the check above
-	// so that a removal never hides a repeated member.
-	input, removed, err := p.validator.RemoveUnknownEmpty(input)
+	// Then its unknown empty members removed and the empty strings that stand for null replaced
+	// (RG-35, haiku-5-5 design D5, D13), after the check above so that a removal never hides a
+	// repeated member.
+	input, removed, err := p.validator.Repair(input)
 	if err != nil {
 		return store.Analysis{}, 0, reasonSchema
 	}
-	if removed > 0 {
-		if answer, ok = decodeObject(input); !ok {
-			return store.Analysis{}, removed, reasonSchema
-		}
+	answer, ok := decodeObject(input)
+	if !ok {
+		return store.Analysis{}, removed, reasonSchema
 	}
 	// 4. Its tags normalised before the schema (RG-58, decision 2).
 	tags, isStrings := normaliseTags(answer["tags"])

@@ -60,6 +60,9 @@ type Config struct {
 	Analyzer analysis.Analyzer
 	Models   []Model
 	Prompt   prompt.Prompt
+	// WithoutThinking makes the models answer at once, to compare with the service, which lets them
+	// think first (haiku-5-5 design D14).
+	WithoutThinking bool
 	// MaxUSD is the most the run may spend, above zero.
 	MaxUSD float64
 	// DryRun builds and prices every request, whatever the cap, and sends nothing.
@@ -123,6 +126,9 @@ type Result struct {
 	Reason string
 	// Answer is set for a valid answer.
 	Answer Answer
+	// RejectedAnswers counts the answers that the analysis rejected, a refusal of the model and the
+	// answer of a second pass included, a cut one left out.
+	RejectedAnswers int
 	// Rejected is set when the first answer was rejected and asked again, whatever the next one gave.
 	Rejected Rejected
 	// RemovedLinks are the links that the analysis removed from the fiches it stored, since the case
@@ -136,6 +142,8 @@ type Result struct {
 	Failures []Failure
 	// Usage are the tokens of every call of the case.
 	Usage analysis.Usage
+	// Durations are those of the calls, in their order.
+	Durations []time.Duration
 	// CostUSD is what the calls count for; CostKnown is false when it holds the bound of a call
 	// without answer that may have been billed.
 	CostUSD   float64
@@ -150,8 +158,10 @@ type Run struct {
 	Models        []Model
 	Runs          int
 	PromptVersion int
-	MaxUSD        float64
-	Results       []Result
+	// WithoutThinking is that of the Config.
+	WithoutThinking bool
+	MaxUSD          float64
+	Results         []Result
 	// NotPlayed are the cases left when the run stopped, for the reason Stopped.
 	NotPlayed []play
 	Stopped   error
@@ -165,7 +175,7 @@ type Run struct {
 // not know the model, or when a case fails on this machine; the Run then holds what was played,
 // every paid answer included, and what was not.
 func Play(ctx context.Context, cfg Config, cases []Case) (Run, error) {
-	run := Run{Models: cfg.Models, Runs: max(cfg.Runs, 1), PromptVersion: cfg.Prompt.Version, MaxUSD: cfg.MaxUSD}
+	run := Run{Models: cfg.Models, Runs: max(cfg.Runs, 1), PromptVersion: cfg.Prompt.Version, WithoutThinking: cfg.WithoutThinking, MaxUSD: cfg.MaxUSD}
 	if err := cfg.Validate(); err != nil {
 		return run, err
 	}
@@ -233,7 +243,7 @@ func playCase(ctx context.Context, cfg Config, paris *time.Location, c Case, mod
 	}
 	classes := &logClasses{}
 	pass, err := analysis.NewPass(analysis.PassConfig{
-		Store: e.store, Analyzer: m, Model: model.Name, Prompt: cfg.Prompt, BudgetUSD: cfg.MaxUSD, Prices: model.Prices,
+		Store: e.store, Analyzer: m, Model: model.Name, Prompt: cfg.Prompt, WithoutThinking: cfg.WithoutThinking, BudgetUSD: cfg.MaxUSD, Prices: model.Prices,
 		Location: paris, Assets: e.assets, Temp: e.temp, Logger: slog.New(classes),
 		Copier: imagecopy.NewCopier(cfg.CopierCommand, imagecopy.DefaultLimits()),
 	})
@@ -249,13 +259,14 @@ func playCase(ctx context.Context, cfg Config, paris *time.Location, c Case, mod
 	// second pass.
 	first, answered, second := m.callAt(0), m.callAt(0), m.callAt(1)
 	line := classes.first
-	result = Result{Case: c, Model: model.Name, BoundUSD: m.boundUSD, LikelyUSD: m.likelyUSD, Usage: m.usage()}
+	result = Result{Case: c, Model: model.Name, BoundUSD: m.boundUSD, LikelyUSD: m.likelyUSD, Usage: m.usage(), Durations: m.durations()}
 	result.CostUSD, result.CostKnown = m.costUSD()
 	if retried := classes.retry.outcome != ""; retried && first.answer != nil {
 		result.Rejected = Rejected{Reason: classes.first.reason, RawInput: first.rawInput()}
 		answered, second, line = m.callAt(1), m.callAt(2), classes.retry
 	}
 	result.RawInput = answered.rawInput()
+	result.RejectedAnswers = classes.rejected()
 	switch {
 	case errors.Is(first.err, errDryRun):
 		result.Outcome = OutcomeEstimated
@@ -345,7 +356,12 @@ func removedLinks(c Case, answers []json.RawMessage) ([]string, error) {
 		var answer struct {
 			Fiche json.RawMessage `json:"fiche"`
 		}
-		if err := json.Unmarshal(raw, &answer); err != nil {
+		// As the analysis does first: an empty string is an unknown address, not a link.
+		repaired, _, err := validator.Repair(raw)
+		if err != nil {
+			return nil, err
+		}
+		if err := json.Unmarshal(repaired, &answer); err != nil {
 			return nil, errors.New("the fiche of an answer cannot be read back")
 		}
 		if _, _, err := validator.RemoveLinks(answer.Fiche, func(address string) bool {
@@ -376,8 +392,11 @@ func stopsRun(err error) error {
 	return nil
 }
 
-// secondCompleted is the outcome the analysis logs for a second fiche that replaced the first.
-const secondCompleted = "completed"
+// Outcomes that the analysis logs: a second fiche that replaced the first, and a rejected answer.
+const (
+	secondCompleted = "completed"
+	outcomeRejected = "invalid"
+)
 
 // sourceOf returns the text the fiche of c is checked against, empty when it has none.
 func sourceOf(c Case) string {
@@ -612,6 +631,18 @@ func (l lineClasses) lacksAnswer(c call) bool { return c.answer == nil || l.outc
 // not needed is empty.
 type logClasses struct {
 	first, retry, second lineClasses
+}
+
+// rejected counts the lines of a rejected answer. One whose write failed is logged alike, with the
+// error type of the store: the answer was good.
+func (l *logClasses) rejected() int {
+	n := 0
+	for _, line := range []lineClasses{l.first, l.retry, l.second} {
+		if line.outcome == outcomeRejected && line.errorType == "" {
+			n++
+		}
+	}
+	return n
 }
 
 // Enabled implements slog.Handler.

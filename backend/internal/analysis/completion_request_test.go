@@ -56,8 +56,8 @@ func TestCompletionRequest(t *testing.T) {
 		if len(content) != 1 || content[0].Type != "text" || content[0].Text != want {
 			t.Errorf("message:\n%+v\nwant:\n%s", content, want)
 		}
-		if got := r.Params.parsed.MaxTokens; got != 12000 {
-			t.Errorf("output cap %d, want 12000", got)
+		if got := r.Params.parsed.MaxTokens; got != 18000 {
+			t.Errorf("output cap %d, want 18000", got)
 		}
 	})
 
@@ -98,7 +98,7 @@ func TestCompletionRequest(t *testing.T) {
 			if !ok {
 				t.Fatalf("no messages in %s", raw)
 			}
-			return strings.Replace(s, `"max_tokens":6000`, `"max_tokens":12000`, 1)
+			return strings.Replace(s, `"max_tokens":12000`, `"max_tokens":18000`, 1)
 		}
 		if head(first.Bytes()) != head(second.Bytes()) {
 			t.Error("the model, the tool or the system differ between the two requests")

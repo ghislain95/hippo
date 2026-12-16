@@ -23,7 +23,7 @@ Conventions de ce document :
 | Accès SSH d'un compte administrateur (avec `sudo`) | NAS | gratuit |
 | Compte Tailscale existant (le NAS et les iPhones y sont déjà), HTTPS activé | console Tailscale | gratuit |
 | Tailscale sur l'iPhone et sur le Mac | iPhone, Mac | gratuit |
-| Clé d'API Anthropic dédiée au NAS, crédits prépayés **sans recharge automatique** ([ADR-0021](adr/0021-garde-fous-couts.md)) | console Anthropic | la consommation (0,30 à 0,70 $ par mois attendus) |
+| Clé d'API Anthropic dédiée au NAS, crédits prépayés **sans recharge automatique** ([ADR-0021](adr/0021-garde-fous-couts.md)) | console Anthropic | la consommation (0,85 à 1,25 $ par mois attendus) |
 | Gestionnaire de mots de passe | Mac, iPhone | — |
 
 ## 0. Prérequis et vérifications (une fois)
@@ -205,7 +205,6 @@ Conventions de ce document :
    | --- | --- |
    | `API_TOKEN` | le token du point 2 |
    | `ANTHROPIC_API_KEY` | **vide** en phase 1 (section 4) : rien ne peut partir vers l'IA |
-   | `ANALYSIS_MODEL`, `ANALYSIS_INPUT_PRICE_USD_PER_MTOK`, `ANALYSIS_OUTPUT_PRICE_USD_PER_MTOK` | défauts (Claude Haiku 5.5, 0,10 $ et 0,50 $ par million de jetons, vérifiés le 2026-12-15) ; à changer ensemble si le modèle change (RG-80, [procédure](#changer-le-modèle-danalyse)) |
    | `BATCH_SCHEDULE` | `"0 2 * * *"` (heure de Paris) |
    | `BACKUP_SCHEDULE` | `"0 3 * * *"` (heure de Paris) ; seule la forme quotidienne `M H * * *` est acceptée, toute autre empêche Hippo de démarrer |
    | `BACKUP_HOST_DIR` | `/<volume>/Sauvegardes/hippo`, le dossier de la section 1, point 4 ; obligatoire, le compose refuse de démarrer sans. Jamais `BACKUP_DIR` ni `DATA_DIR` dans ce fichier : l'image les fixe |
@@ -451,35 +450,15 @@ La première mise à jour vers une version qui contient le change `nightly-backu
 
 ### Changer le modèle d'analyse
 
-Le `.env` fixe le modèle et ses deux prix : la mise à jour automatique ne les change jamais. Les trois valeurs changent **ensemble**, sinon le coût du mois est faux et le budget ne protège plus (RG-80, RG-81). À faire hors de 2 h à 4 h 30, sur une version de Hippo qui contient l'[ADR-0043](adr/0043-haiku-5-5.md).
+Rien à faire sur le NAS : le modèle et ses prix viennent avec l'image de Hippo ([ADR-0043](adr/0043-haiku-5-5.md)), et la mise à jour automatique les change ensemble. Les lignes `ANALYSIS_…` d'un ancien `.env` n'ont plus d'effet ; on peut les laisser ou les effacer.
 
-1. **Serrer le frein à main** (section 11), avec le tag de la version en place.
+Vérifier le modèle en place (NAS) :
 
-2. Passer à Claude Haiku 5.5 (NAS) :
+```bash
+sudo docker compose -f "$HIPPO_DIR/docker-compose.yml" logs hippo | grep 'analysis prices' | tail -1
+```
 
-   ```bash
-   sudo sed -i -e 's/^ANALYSIS_MODEL=.*/ANALYSIS_MODEL=claude-haiku-5-5/' -e 's/^ANALYSIS_INPUT_PRICE_USD_PER_MTOK=.*/ANALYSIS_INPUT_PRICE_USD_PER_MTOK=0.10/' -e 's/^ANALYSIS_OUTPUT_PRICE_USD_PER_MTOK=.*/ANALYSIS_OUTPUT_PRICE_USD_PER_MTOK=0.50/' "$HIPPO_DIR/.env" && sudo grep -n '^ANALYSIS_' "$HIPPO_DIR/.env" && sudo ls -ln "$HIPPO_DIR/.env"
-   ```
-
-   Attendu : **trois lignes**, avec ces valeurs, et `.env` toujours en `-rw-------`, propriétaire `0 0`, sans `+`. S'il manque une ligne, l'ajouter à la main avant de continuer.
-
-3. Appliquer (NAS) :
-
-   ```bash
-   sudo docker compose -f "$HIPPO_DIR/docker-compose.yml" up -d
-   ```
-
-4. Vérifier (NAS) :
-
-   ```bash
-   sudo docker compose -f "$HIPPO_DIR/docker-compose.yml" logs hippo | grep 'analysis prices' | tail -1
-   ```
-
-   Attendu : `"model":"claude-haiku-5-5"`, `0.1` et `0.5`. Aucune ligne : attendre quelques secondes et recommencer. Toujours rien, ou Hippo qui redémarre sans cesse : une des trois valeurs manque ; les logs la nomment.
-
-5. **Desserrer le frein à main** : section 11, « Mettre en marche », point 1.
-
-Revenir à Haiku 4.5 : les mêmes étapes, avec `claude-haiku-4-5`, `1` et `5` ; la vérification montre alors ces valeurs.
+Attendu depuis l'ADR-0043 : `"model":"claude-haiku-5-5"`, `0.1` et `0.5`. Revenir à l'ancien modèle : revenir à une version plus ancienne (section 8).
 
 ## 8. Revenir en arrière
 

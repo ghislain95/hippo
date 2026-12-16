@@ -4,10 +4,11 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 )
 
-// node is what the removals of this package need of a JSON Schema of the bundle: the members an
+// node is what the repairs of this package need of a JSON Schema of the bundle: the members an
 // object may have, the entries of an array, where else to look, and what tells a link (links.go).
 type node struct {
 	Ref        string           `json:"$ref"`
@@ -32,97 +33,117 @@ func readTree(bundled []byte) (*tree, error) {
 	return &t, nil
 }
 
-// RemoveUnknownEmpty removes from raw, a classify_item answer, each object member that its
-// schema does not name and whose value is exactly null, "", [] or {}, at any depth (RG-35,
-// haiku-5-5 design D5), and returns the number of removed members. An array entry is never
-// removed. The fiche is judged by the schema of its own template; elsewhere, a member named by
-// any branch of an anyOf is known. Everything else is left to Validate, a value under an unknown
-// member or a fiche without a known template included.
+// Repair returns raw, a classify_item answer, as Validate and the store want it, and the number of
+// members it removed (RG-35):
+//
+//   - each object member that its schema does not name and whose value is exactly null, "", [] or {}
+//     is removed, at any depth (haiku-5-5 design D5). An array entry is never removed;
+//   - an empty string becomes null where the schema allows a string or null: the wire schema has no
+//     null there (Wire, design D13).
+//
+// The fiche is judged by the schema of its own template; elsewhere, a member named by any branch of
+// an anyOf is known. Everything else is left to Validate, a value under an unknown member or a fiche
+// without a known template included.
 //
 // raw is one valid JSON value without repeated member: the caller checks both first, so that a
 // removal never hides a repeated member. The members that stay keep their order and their bytes.
-func (v *Validator) RemoveUnknownEmpty(raw json.RawMessage) (json.RawMessage, int, error) {
-	repaired, removed, err := v.tree.repair(raw, []*node{&v.tree.node}, true)
+func (v *Validator) Repair(raw json.RawMessage) (json.RawMessage, int, error) {
+	repaired, done, err := v.tree.repair(raw, []*node{&v.tree.node}, true)
 	if err != nil {
-		return nil, 0, fmt.Errorf("remove the unknown empty members: %w", err)
+		return nil, 0, fmt.Errorf("repair the answer: %w", err)
 	}
-	return repaired, removed, nil
+	return repaired, done.removed, nil
+}
+
+// repairs counts the members removed and the empty strings made null.
+type repairs struct{ removed, nulled int }
+
+func (r *repairs) add(other repairs) {
+	r.removed += other.removed
+	r.nulled += other.nulled
 }
 
 // repair repairs raw, a value that one of nodes describes; root tells the answer itself. The
 // schema has no cycle, so the depth of the walk is the schema's, whatever raw holds.
-func (t *tree) repair(raw json.RawMessage, nodes []*node, root bool) (json.RawMessage, int, error) {
+func (t *tree) repair(raw json.RawMessage, nodes []*node, root bool) (json.RawMessage, repairs, error) {
 	nodes = t.expand(nodes)
 	switch raw = bytes.TrimSpace(raw); {
 	case bytes.HasPrefix(raw, []byte("{")):
 		return t.repairObject(raw, nodes, root)
 	case bytes.HasPrefix(raw, []byte("[")):
 		return t.repairArray(raw, nodes)
+	case string(raw) == `""` && slices.ContainsFunc(nodes, (*node).nullableString):
+		return json.RawMessage("null"), repairs{nulled: 1}, nil
 	}
-	return raw, 0, nil
+	return raw, repairs{}, nil
 }
 
-func (t *tree) repairObject(raw json.RawMessage, nodes []*node, root bool) (json.RawMessage, int, error) {
+// nullableString tells whether n describes a string or null.
+func (n *node) nullableString() bool {
+	return slices.Contains(n.Type, "string") && slices.Contains(n.Type, "null")
+}
+
+func (t *tree) repairObject(raw json.RawMessage, nodes []*node, root bool) (json.RawMessage, repairs, error) {
 	isObject := false
 	for _, n := range nodes {
 		isObject = isObject || n.Properties != nil
 	}
 	if !isObject {
-		return raw, 0, nil // not the form the schema wants: for Validate
+		return raw, repairs{}, nil // not the form the schema wants: for Validate
 	}
 	members, err := readMembers(raw)
 	if err != nil {
-		return nil, 0, err
+		return nil, repairs{}, err
 	}
 	kept := members[:0]
-	removed := 0
+	var done repairs
 	for _, m := range members {
 		known := property(nodes, m.key)
 		if len(known) == 0 && isEmpty(m.value) {
-			removed++
+			done.removed++
 			continue
 		}
 		if root && m.key == "fiche" {
 			if known, err = t.fiche(m.value); err != nil {
-				return nil, 0, err
+				return nil, repairs{}, err
 			}
 		}
-		value, n, err := t.repair(m.value, known, false)
+		value, below, err := t.repair(m.value, known, false)
 		if err != nil {
-			return nil, 0, err
+			return nil, repairs{}, err
 		}
-		removed += n
+		done.add(below)
 		kept = append(kept, member{key: m.key, value: value})
 	}
-	if removed == 0 {
-		return raw, 0, nil
+	if done == (repairs{}) {
+		return raw, done, nil
 	}
 	out, err := joinObject(kept)
-	return out, removed, err
+	return out, done, err
 }
 
-func (t *tree) repairArray(raw json.RawMessage, nodes []*node) (json.RawMessage, int, error) {
+func (t *tree) repairArray(raw json.RawMessage, nodes []*node) (json.RawMessage, repairs, error) {
 	items := entriesOf(nodes)
 	if len(items) == 0 {
-		return raw, 0, nil
+		return raw, repairs{}, nil
 	}
 	var entries []json.RawMessage
 	if err := json.Unmarshal(raw, &entries); err != nil {
-		return nil, 0, err
+		return nil, repairs{}, err
 	}
-	removed := 0
+	var done repairs
 	for i, entry := range entries {
-		repaired, n, err := t.repair(entry, items, false)
+		repaired, below, err := t.repair(entry, items, false)
 		if err != nil {
-			return nil, 0, err
+			return nil, repairs{}, err
 		}
 		entries[i] = repaired
-		removed += n
+		done.add(below)
 	}
-	if removed == 0 {
-		return raw, 0, nil
+	if done == (repairs{}) {
+		return raw, done, nil
 	}
-	return joinArray(entries), removed, nil
+	return joinArray(entries), done, nil
 }
 
 // property returns the schemas that nodes give to the member key.

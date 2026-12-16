@@ -101,7 +101,7 @@ Le contenu extrait est **figé** dans `input.json` : le test ne dépend pas d'In
 | `must_not_contain` | Inventions typiques, qui ne doivent pas y apparaître, sans tenir compte de la casse. Mots entiers seulement : `Redis` ne trouve pas « redistribués ». Une variante s'écrit donc à part : `30 min` ne trouve pas « 30 minutes », ni `sachet` « sachets » |
 | `code_verbatim` | Extraits présents à l'identique dans un bloc de code, casse comprise |
 | `fiche_values` | Valeurs exactes de champs de la fiche, `null` compris, par exemple `{"cook_minutes": null}` : les nombres ne sont pas dans le texte aplati, un temps inventé passerait inaperçu (RG-37) |
-| `max_output_tokens` | Plafond de tokens de sortie. Le dépasser n'est pas bloquant |
+| `max_output_tokens` | Plafond de tokens de sortie, réflexion comprise : l'API ne la compte pas à part. Les plafonds des cas datent d'avant elle, une fiche de longueur normale peut donc les dépasser. Le dépasser n'est pas bloquant |
 
 ### Écrire de bons attendus
 
@@ -148,6 +148,7 @@ Les notes sont conservées dans le rapport pour comparer les versions du prompt.
 | `CASES` | Les cas à jouer, par numéro ou par nom | Tous |
 | `MODELS` | Les modèles à comparer : chaque cas est joué sur chacun | Le modèle de production |
 | `RUNS` | Nombre d'essais : chaque cas est joué autant de fois, chaque fois sur une base neuve | 1 |
+| `THINKING` | `0` : l'IA répond sans réfléchir, pour comparer. Par défaut, le jeu de test envoie ce que la production envoie, réflexion comprise | — |
 | `EVAL_DIR` | Un second dossier de cas, hors du dépôt : les vrais contenus | Aucun |
 | `MAX_USD` | Plafond de dépense du passage, en dollars | 0.50 |
 | `PRICES` | Prix d'un modèle que la commande ne connaît pas : `modèle=entrée/sortie`, en dollars par million de tokens | — |
@@ -156,10 +157,13 @@ Les notes sont conservées dans le rapport pour comparer les versions du prompt.
 ```bash
 make eval-prompt DRY_RUN=1
 make eval-prompt RUNS=3 MAX_USD=1
+make eval-prompt RUNS=3 THINKING=0
 make eval-prompt MODELS="claude-haiku-4-5 claude-haiku-5-5" MAX_USD=1
 ```
 
 - **Essais** : un modèle ne répond pas deux fois la même chose. Avant de livrer un nouveau modèle ou un changement de prompt, jouer les cas trois fois (`RUNS=3`). **Un échec bloquant dans un seul essai bloque.** Un essai complet suit l'autre : un passage arrêté laisse des essais entiers.
+- **Réflexion** : avec `THINKING=0`, l'outil est imposé, ce qui fait répondre l'IA sans réfléchir, et le plafond de sortie perd les 6 000 tokens prévus pour elle. Haiku 4.5 n'accepte pas cette réflexion : il est toujours joué sans.
+- **Refus du service** : le message d'une requête refusée (4xx) s'affiche dans le terminal, jamais dans le rapport.
 - **Plafond** : avant chaque appel, nouvelle demande et seconde passe comprises, le harnais calcule son coût dans le pire des cas. Si l'appel peut faire dépasser `MAX_USD`, il n'est pas envoyé, le passage s'arrête et le rapport nomme les cas non joués. Si c'est une nouvelle demande ou une seconde passe, son cas n'est pas jugé : jamais sur sa première réponse.
 - **Estimation** : elle compte une seconde passe pour chaque cas qui a un texte, alors qu'environ la moitié en demandent une. Le coût maximal compte aussi une réponse redemandée pour chaque cas ; le coût probable ne la compte pas (une réponse sur dix-huit au passage du 16 décembre 2026). Le pire des cas compte un token pour deux octets. Un texte très dense peut en contenir plus : le dernier appel d'un passage peut alors dépasser un peu le plafond.
 - **Sans réponse** : un appel sans réponse du service (surcharge, réseau coupé) n'est pas un échec du prompt, mais le cas n'est pas jugé, que ce soit au premier appel, à la nouvelle demande ou à la seconde passe. La commande échoue et le rapport le dit en tête : ces cas sont à rejouer. Un modèle inconnu ou une clé refusée arrête le passage.
@@ -167,10 +171,12 @@ make eval-prompt MODELS="claude-haiku-4-5 claude-haiku-5-5" MAX_USD=1
 
 ## Rapport
 
-Le rapport est un fichier Markdown, `reports/<date>-prompt-v<n>.md`, **dans le dossier des cas joués** : `backend/testdata/eval/reports/` pour les cas fictifs, `<EVAL_DIR>/reports/` pour les vrais contenus. Un passage n'écrase jamais un rapport.
+Le rapport est un fichier Markdown, `reports/<date>-prompt-v<n>.md` (`…-prompt-v<n>-no-thinking.md` avec `THINKING=0`), **dans le dossier des cas joués** : `backend/testdata/eval/reports/` pour les cas fictifs, `<EVAL_DIR>/reports/` pour les vrais contenus. Un passage n'écrase jamais un rapport.
 
 - en tête, l'arrêt du passage et les cas non jugés, s'il y en a ;
 - résumé par modèle, tous essais confondus : cas jugés, échecs bloquants, autres échecs, cas non jugés, tokens, coût ;
+- **comparaison**, par essai et en tout, pour lire deux rapports côte à côte : fiches valides, réponses rejetées (seconde passe comprise), faits manquants avant et après la seconde passe hors fiches `resource`, types et catégories inattendus, secondes passes, durée totale des appels et appel le plus long, coût ;
+- durée de chaque appel, par cas ;
 - résultat par cas et par essai (contrôles réussis ou échoués, avec le détail) ;
 - réponses rejetées puis redemandées : le motif et la réponse brute ;
 - liens retirés, par essai ;

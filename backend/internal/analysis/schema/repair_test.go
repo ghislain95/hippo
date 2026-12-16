@@ -19,7 +19,7 @@ func tip(members string) string {
 
 const tipMembers = `"template":"tip","tip":"x","steps":[],"materials":[],"warnings":[]`
 
-func TestRemoveUnknownEmpty(t *testing.T) {
+func TestRepair(t *testing.T) {
 	v, err := schema.Compile()
 	if err != nil {
 		t.Fatalf("Compile: %v", err)
@@ -33,9 +33,9 @@ func TestRemoveUnknownEmpty(t *testing.T) {
 		if err := v.Validate(decode(t, raw)); !errors.Is(err, schema.ErrInvalid) {
 			t.Fatalf("Validate of the raw answer = %v, want ErrInvalid", err)
 		}
-		got, removed, err := v.RemoveUnknownEmpty(raw)
+		got, removed, err := v.Repair(raw)
 		if err != nil || removed != 1 {
-			t.Fatalf("RemoveUnknownEmpty = %d removed, %v; want 1", removed, err)
+			t.Fatalf("Repair = %d removed, %v; want 1", removed, err)
 		}
 		if err := v.Validate(decode(t, got)); err != nil {
 			t.Errorf("Validate of the repaired answer = %v", err)
@@ -106,22 +106,39 @@ func TestRemoveUnknownEmpty(t *testing.T) {
 			name: "an object that only holds unknown empty members becomes empty",
 			raw:  `{"category":{"_":null}}`, want: `{"category":{}}`, removed: 1,
 		},
+		{
+			name: "an empty string becomes null where the schema allows null, whatever its depth",
+			raw: `{"content_issue": "","fiche":{"template":"tech_article","details":[{"heading":"h","body":"b",` +
+				`"code":[{"caption":"","language":"","code":""}]}]}}`,
+			want: `{"content_issue":null,"fiche":{"template":"tech_article","details":[{"heading":"h","body":"b",` +
+				`"code":[{"caption":null,"language":"","code":""}]}]}}`,
+		},
+		{
+			name: "an empty string stays where the schema allows none, or a number or an object",
+			raw:  `{"title":"","category":{"proposed":{"parent_id":""}},"fiche":{"template":"recipe","prep_minutes":"","servings":" "}}`,
+			want: `{"title":"","category":{"proposed":{"parent_id":""}},"fiche":{"template":"recipe","prep_minutes":"","servings":" "}}`,
+		},
+		{
+			name: "the template of the fiche tells which strings may be null",
+			raw:  `{"fiche":{"url":"","name":"","template":"resource","city":""}}`, removed: 1,
+			want: `{"fiche":{"url":null,"name":"","template":"resource"}}`,
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			got, removed, err := v.RemoveUnknownEmpty(json.RawMessage(tc.raw))
+			got, removed, err := v.Repair(json.RawMessage(tc.raw))
 			if err != nil {
-				t.Fatalf("RemoveUnknownEmpty: %v", err)
+				t.Fatalf("Repair: %v", err)
 			}
 			if string(got) != tc.want || removed != tc.removed {
-				t.Errorf("RemoveUnknownEmpty = %d removed\n%s\nwant %d\n%s", removed, got, tc.removed, tc.want)
+				t.Errorf("Repair = %d removed\n%s\nwant %d\n%s", removed, got, tc.removed, tc.want)
 			}
 		})
 	}
 
 	t.Run("a deep unknown value is not walked", func(t *testing.T) {
 		raw := tip(tipMembers + `,"_":` + strings.Repeat("[", 5000) + strings.Repeat("]", 5000))
-		if _, removed, err := v.RemoveUnknownEmpty(json.RawMessage(raw)); err != nil || removed != 0 {
-			t.Errorf("RemoveUnknownEmpty = %d removed, %v", removed, err)
+		if _, removed, err := v.Repair(json.RawMessage(raw)); err != nil || removed != 0 {
+			t.Errorf("Repair = %d removed, %v", removed, err)
 		}
 	})
 }

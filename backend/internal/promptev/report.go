@@ -10,6 +10,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
@@ -17,15 +18,18 @@ import (
 )
 
 // CreateReport creates the file of a report, beside the cases of folder:
-// reports/<date>-prompt-v<n>.md, with a counter when the name is taken, since a report is never
-// overwritten. It is created before the first call, so that a folder that cannot be written
+// reports/<date>-prompt-v<n>.md, « -no-thinking » after the version when the models do not think
+// before they answer, as the service lets them, with a counter when the name is taken, since a report is never overwritten. It is created before the first call, so that a folder that cannot be written
 // stops a run before anything is paid.
-func CreateReport(folder string, day time.Time, promptVersion int) (*os.File, error) {
+func CreateReport(folder string, day time.Time, promptVersion int, withoutThinking bool) (*os.File, error) {
 	dir := filepath.Join(folder, reportsFolder)
 	if err := os.MkdirAll(dir, 0o750); err != nil {
 		return nil, fmt.Errorf("create the reports folder: %w", err)
 	}
 	base := fmt.Sprintf("%s-prompt-v%d", day.Format(time.DateOnly), promptVersion)
+	if withoutThinking {
+		base += "-no-thinking"
+	}
 	for n := 1; ; n++ {
 		name := base + ".md"
 		if n > 1 {
@@ -72,6 +76,72 @@ func (r Run) Totals(model, folder string) Totals {
 	return t
 }
 
+// Comparison are the figures of one model by which two reports compare: the rejected answers, then,
+// over the Valid results, the facts missing from the fiches outside the template resource, which has
+// no place for them, and the types and categories that are not the expected ones.
+type Comparison struct {
+	Plays, Valid, RejectedAnswers         int
+	MissingBefore, MissingAfter           int // before the second pass, then in the fiche kept
+	UnexpectedTypes, UnexpectedCategories int
+	SecondPasses, Completed               int
+	Calls                                 int
+	Duration, Longest                     time.Duration // of every call, and of the longest one
+	CostUSD                               float64
+}
+
+// Comparison sums the results of model on the cases of folder in the run of rank n, every run when n
+// is zero.
+func (r Run) Comparison(model string, n int, folder string) Comparison {
+	var c Comparison
+	for _, result := range r.Results {
+		if result.Model != model || result.Case.Folder != folder || (n != 0 && result.Run != n) {
+			continue
+		}
+		c.Plays++
+		c.RejectedAnswers += result.RejectedAnswers
+		c.CostUSD += result.CostUSD
+		for _, d := range result.Durations {
+			c.Calls++
+			c.Duration += d
+			c.Longest = max(c.Longest, d)
+		}
+		if result.Second.Outcome != "" {
+			c.SecondPasses++
+		}
+		if result.Outcome != OutcomeValid {
+			continue
+		}
+		c.Valid++
+		if result.Second.Outcome == secondCompleted {
+			c.Completed++
+		}
+		if templateOf(result.Answer.Fiche) != "resource" {
+			c.MissingBefore += result.Second.Before.Facts
+			c.MissingAfter += result.Second.After.Facts
+		}
+		for _, f := range result.Failures {
+			switch f.Check {
+			case checkType:
+				c.UnexpectedTypes++
+			case checkCategory:
+				c.UnexpectedCategories++
+			}
+		}
+	}
+	return c
+}
+
+// templateOf is the template of fiche, empty when it has none.
+func templateOf(fiche json.RawMessage) string {
+	var head struct {
+		Template string `json:"template"`
+	}
+	if json.Unmarshal(fiche, &head) != nil {
+		return ""
+	}
+	return head.Template
+}
+
 func (r Result) failures() (blocking, other int) {
 	for _, f := range r.Failures {
 		if f.Blocking {
@@ -105,7 +175,7 @@ func (r Run) title(result Result) string {
 }
 
 // WriteReport writes the report, in French, of the cases of folder (design D6 of prompt-eval):
-// the summary per model, the table of the cases, the detail of the failures, the rejected answers
+// the summary per model, the figures to compare with another report, the table of the cases, the detail of the failures, the rejected answers
 // asked again, the removed links, the missing passages of each fiche and its second pass, and the fiches for the human reading. Only the cases of folder are
 // named: the report of the public cases says nothing of the personal ones.
 func (r Run) WriteReport(w io.Writer, folder string, day time.Time) error {
@@ -114,6 +184,11 @@ func (r Run) WriteReport(w io.Writer, folder string, day time.Time) error {
 
 	line("# Jeu de test du prompt — %s, prompt v%d\n", day.Format(time.DateOnly), r.PromptVersion)
 	line("Plafond de dépense du passage : %s. Essais par cas : %d.", dollars(r.MaxUSD), r.Runs)
+	thinking := "oui, comme en production (sauf un modèle qui ne l'accepte pas, comme Haiku 4.5)"
+	if r.WithoutThinking {
+		thinking = "non, l'appel de l'outil est forcé"
+	}
+	line("\nRéflexion avant la réponse : %s.", thinking)
 	if r.Stopped != nil {
 		line("\n**Passage arrêté avant la fin** : %s.", stopReason(r.Stopped))
 		var left []string
@@ -153,17 +228,36 @@ func (r Run) WriteReport(w io.Writer, folder string, day time.Time) error {
 			t.InputTokens, t.OutputTokens, dollars(t.CostUSD))
 	}
 
+	line("\n## Comparaison\n")
+	line("Les chiffres à comparer d'un rapport à l'autre. Faits manquants : ceux des fiches valides, hors `resource`, avant → après la seconde passe.\n")
+	line("| Modèle | Essai | Fiches valides | Réponses rejetées | Faits manquants | Types inattendus | Catégories inattendues | Secondes passes | Durée des appels | Appel le plus long | Coût |")
+	line("| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |")
+	for _, model := range r.Models {
+		compared := func(name string, n int) {
+			c := r.Comparison(model.Name, n, folder)
+			line("| %s | %s | %d sur %d | %d | %d → %d | %d | %d | %d, dont %d complétée%s | %s | %s | %s |", model.Name, name, c.Valid, c.Plays,
+				c.RejectedAnswers, c.MissingBefore, c.MissingAfter, c.UnexpectedTypes, c.UnexpectedCategories,
+				c.SecondPasses, c.Completed, plural(c.Completed), seconds(c.Duration), seconds(c.Longest), dollars(c.CostUSD))
+		}
+		if r.Runs > 1 {
+			for n := range r.Runs {
+				compared(strconv.Itoa(n+1), n+1)
+			}
+		}
+		compared("tous", 0)
+	}
+
 	line("\n## Cas\n")
-	line("| Cas | Essai | Modèle | Résultat | Type | Catégorie | Tokens d'entrée | Tokens de sortie | Coût | Faits manquants | Seconde passe | Réponse redemandée | Liens retirés |")
-	line("| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |")
+	line("| Cas | Essai | Modèle | Résultat | Type | Catégorie | Tokens d'entrée | Tokens de sortie | Coût | Durée des appels | Faits manquants | Seconde passe | Réponse redemandée | Liens retirés |")
+	line("| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |")
 	for _, result := range results {
 		cost := dollars(result.CostUSD)
 		if !result.CostKnown {
 			cost = "au plus " + cost
 		}
-		line("| %s | %d | %s | %s | %s | %s | %d | %d | %s | %s | %s | %s | %d |", result.Case.Name, result.Run, result.Model, verdict(result),
+		line("| %s | %d | %s | %s | %s | %s | %d | %d | %s | %s | %s | %s | %s | %d |", result.Case.Name, result.Run, result.Model, verdict(result),
 			cell(result.Answer.TypeKey), cell(result.Answer.CategoryPath), result.inputTokens(), result.Usage.Output, cost,
-			missingFacts(result), secondVerdict(result), rejectedReason(result), len(result.RemovedLinks))
+			callDurations(result), missingFacts(result), secondVerdict(result), rejectedReason(result), len(result.RemovedLinks))
 	}
 
 	line("\n## Échecs")
@@ -347,6 +441,27 @@ func proposal(name string, proposed bool) string {
 
 func dollars(usd float64) string {
 	return strings.Replace(fmt.Sprintf("%.4f $", usd), ".", ",", 1)
+}
+
+// seconds is d in seconds, in French.
+func seconds(d time.Duration) string {
+	return strings.Replace(fmt.Sprintf("%.1f s", d.Seconds()), ".", ",", 1)
+}
+
+// callDurations are the durations of the calls of r, in their order.
+func callDurations(r Result) string {
+	var each []string
+	for _, d := range r.Durations {
+		each = append(each, seconds(d))
+	}
+	return cell(strings.Join(each, " + "))
+}
+
+func plural(n int) string {
+	if n > 1 {
+		return "s"
+	}
+	return ""
 }
 
 // cell is a text in a cell of a table; the texts of an answer are on one line there.

@@ -95,9 +95,10 @@ func trimRange(text string, start, end int) (int, int) {
 	return start, start + len(strings.TrimRightFunc(trimmed, unicode.IsSpace))
 }
 
-// The furniture of a page (design D6): a date, a reading time, a rating, a count of comments,
-// likes, commits or related articles, alone in its part of a sentence. The list is short: what it
-// misses costs one useless second pass, never a lost fact.
+// The furniture of a page (design D6, D15): the links to other pages, or a date, a reading time, a
+// rating, a count of comments, likes, commits or related articles, alone in its part of a sentence.
+// The list is short, since it errs in two ways: what it misses costs one useless second pass, but a
+// fact that it takes for furniture is lost without a word.
 const (
 	count   = `\d[\d\s.,]*[km]?`
 	minutes = `(?:(?:environ|about|~)\s*)?\d+[\s-]*(?:minutes?|mins?|mn)\.?`
@@ -133,6 +134,20 @@ var (
 	bare = regexp.MustCompile(`(?i)^(?:` + date + `|` + score + `)$`)
 )
 
+// readAlso is the label that starts a sentence about other pages (design D15). « Voir aussi », « Sur
+// le même thème » and “Related” also start real sentences, so they need a colon. The whole sentence is
+// furniture, unless it holds a code-like word: « Lire aussi la variable MAX_CONN=200 ». A bare figure
+// of such a sentence is lost, whatever it says: the titles it lists hold too many of them.
+var readAlso = regexp.MustCompile(`(?i)^\PL*(?:` +
+	`(?:(?:à|a\x{0300}?)\s+)?lire\s+aussi(?:\PL|$)|vous\s+aimerez\s+aussi(?:\PL|$)|read\s+also(?:\PL|$)|you\s+may\s+also\s+like(?:\PL|$)|` +
+	`(?:voir\s+aussi|sur\s+le\s+m[êe]me\s+th[èe]me|related(?:\s+(?:articles?|posts?))?)(?:\s+(?:sur|dans|on|in)\s+[^:\d]{1,40})?[\s*_»”"]*:)`)
+
+// hasCode tells whether sentence holds a code-like word, its links aside.
+func hasCode(sentence string) bool {
+	links := linkSpans(sentence)
+	return len(codeWords(sentence, links, keys{})) > 0 || len(shortOptions(sentence, links, keys{})) > 0
+}
+
 // maxNoise is the length in bytes over which a sentence is no furniture.
 const maxNoise = 300
 
@@ -155,6 +170,9 @@ func (s *sentences) noisy(i int) bool {
 func noiseOf(text string, start, end int) [][2]int {
 	if end-start > maxNoise {
 		return nil
+	}
+	if s := text[start:end]; readAlso.MatchString(s) && !hasCode(s) {
+		return [][2]int{{start, end}}
 	}
 	var noise, dates [][2]int
 	parts := 0

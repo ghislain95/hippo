@@ -218,7 +218,7 @@ func TestAnalyzeItem(t *testing.T) {
 			id := f.extracted(t, "a")
 			f.ai.ScriptMessages(f.validAnswer(t, newTipFiche))
 			raw, item := capturedItem(t, f.analyzeNow(t, testToken, id), http.StatusOK)
-			assertMembers(t, item, map[string]any{"id": id, "status": "analyzed", "model": "claude-haiku-4-5", "attempts": float64(0)})
+			assertMembers(t, item, map[string]any{"id": id, "status": "analyzed", "model": "claude-haiku-5-5", "attempts": float64(0)})
 			wantFiche(t, item, newTipFiche)
 			wantItemSchema(t, raw)
 			if item["analyzed_at"] == nil || item["prompt_version"] == nil {
@@ -510,8 +510,8 @@ func TestRetryItem(t *testing.T) {
 		storetest.SetIncompleteRetried(t, f.dbPath, f.userID, id)
 		_, item := capturedItem(t, f.retry(t, testToken, id), http.StatusOK)
 		assertMembers(t, item, map[string]any{"status": "extracted", "last_error": nil})
-		if got := string(f.nightRequest(t, id)["max_tokens"]); got != "12000" {
-			t.Errorf("nightly cap %s, want 12000", got)
+		if got := string(f.nightRequest(t, id)["max_tokens"]); got != "18000" {
+			t.Errorf("nightly cap %s, want 18000", got)
 		}
 	})
 

@@ -18,8 +18,8 @@ import (
 )
 
 // MaxResultLine bounds a line of a results file, in bytes (4 MiB, design D3 of
-// apply-batch-results): a response of 12 000 output tokens is about 48 KB, a few hundred KB with
-// its JSON escapes. A longer line is skipped as unreadable, so that memory stays bounded.
+// apply-batch-results): a response of 18 000 output tokens, its thinking block included, is
+// about 100 KB, a few hundred KB with its JSON escapes. A longer line is skipped as unreadable, so that memory stays bounded.
 const MaxResultLine = 4 << 20
 
 // readerSize is the size of the buffer the results file is read through.

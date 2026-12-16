@@ -207,6 +207,11 @@ func TestNoise(t *testing.T) {
 		"3 novembre 2026 · 8 min read · 214 likes", "Jeanne Dupont · 3 nov. 2026 · 8 min de lecture",
 		"Publié le 3 novembre 2026. Temps de lecture : 8 minutes. Catégorie : plateforme.",
 		"Imprimer la recette. Enregistrer dans mes favoris. 4,7/5 pour 38 avis.", "main. 214 commits.",
+		"À lire aussi sur ce blog : Nos revues de code en 30 minutes, Pourquoi nous avons gardé notre monolithe.",
+		"A\u0300 lire aussi : 12 astuces pour Kafka", "« Lire aussi » Nos revues de code en 30 minutes", "**Lire aussi :** PostgreSQL 18.1 en détail",
+		"→ Voir aussi : 7 erreurs à éviter", "Voir aussi sur ce site : 7 erreurs à éviter", "Sur le même thème : Java 25 en production",
+		"Vous aimerez aussi 5 recettes de gratin", "Read also: 10 tips for Go 1.27", "Related: Kafka 4.1 in production",
+		"Related articles: 10 tips", "You may also like 3 easy curries", "Un dernier mot. À lire aussi : Nos revues de code en 30 minutes",
 	} {
 		if got := check(t, source, "", note(t, "rien")); got.Facts != 0 {
 			t.Errorf("%q gives the missing passages %q, want none", source, got.Passages)
@@ -217,15 +222,27 @@ func TestNoise(t *testing.T) {
 		"Le lot passe à 214 commits par jour", "Il lit 8 pages par minute", "La durée est de 30 minutes", "Durée : environ 30 minutes.",
 		"Publié le 3 novembre 2026 avec 12 corrections", "Le ratio est de 4/5 en charge", "38 connexions", "En 2026, 310 jobs par seconde",
 		"3 novembre 2026 · 310 jobs par seconde", "Débit | 4/5",
+		"Lire aussi la variable MAX_CONN=200 avant de démarrer", "Read also accepts --timeout=30", "Voir aussi : --max-wait=30 limite l'attente",
+		"À lire aussi : server.tomcat.threads.max passe à 200", "Related: max_connections is now 200", "Lire aussi : -Xmx512m suffit pour 200 clients",
+		"Voir aussi l'option --max-wait=30 du pool", "Voir aussi la limite : 200 connexions", "Sur le même thème, le lot de 20 donne 7900 jobs",
+		"Related changes raise max_connections to 200", "Le guide à lire aussi : 7900 jobs par seconde", "Lire aussitôt 7900 lignes",
+		"À lire aussi : notre guide. Le lot de 20 donne 7900 jobs.", "À lire aussi : notre guide\nLe lot de 20 donne 7900 jobs.",
 	} {
 		if got := check(t, source, "", note(t, "rien")); got.Facts == 0 {
 			t.Errorf("%q gives no missing passage, want one", source)
 		}
 	}
 	// A fact that also stands outside the furniture is missing there.
-	got := check(t, "214 commits. Le dépôt garde 214 clés.", "", note(t, "rien"))
-	if want := []string{"Le dépôt garde 214 clés."}; got.Facts != 1 || !slices.Equal(got.Passages, want) {
-		t.Errorf("missing %d %q, want %q", got.Facts, got.Passages, want)
+	for source, want := range map[string]string{
+		"214 commits. Le dépôt garde 214 clés.":                                                "Le dépôt garde 214 clés.",
+		"À lire aussi : Nos revues en 30 minutes\nLe délai passe à 30 secondes.":               "Le délai passe à 30 secondes.",
+		"Le délai passe à 30 secondes.\nÀ lire aussi : Nos revues en 30 minutes":               "Le délai passe à 30 secondes.",
+		"Voir aussi : Régler le pool en 5 étapes\nVoir aussi la limite de 5 connexions.":       "Voir aussi la limite de 5 connexions.",
+		"À lire aussi : https://blog.example.org/a.b/max_wait en 30 minutes\nLe délai : 30 s.": "Le délai : 30 s.",
+	} {
+		if got := check(t, source, "", note(t, "rien")); got.Facts != 1 || !slices.Equal(got.Passages, []string{want}) {
+			t.Errorf("%q: missing %d %q, want %q", source, got.Facts, got.Passages, want)
+		}
 	}
 }
 
@@ -313,7 +330,7 @@ func TestHostileSources(t *testing.T) {
 		"letters": fill("a"), "digits and letters": fill("1h"), "hashes": fill("3f"), "spaces": fill(" "), "number words": fill("vingt-"),
 		"links": fill("http://"), "link and port": fill("x://1:1"), "list markers": fill("1. "), "lines": fill("1\n"),
 		"dates": fill("2026-12-15"), "slashes": fill("1/"), "separators": fill("1·"), "colons": fill("a: "),
-		"sentences": fill("A. "), "hours": fill("1 h "), "options": fill("--ab "), "accents": fill("é"), "short options": fill("-Xa1 "), "steps": fill("step 1"),
+		"sentences": fill("A. "), "hours": fill("1 h "), "options": fill("--ab "), "accents": fill("é"), "short options": fill("-Xa1 "), "steps": fill("step 1"), "labels": fill("À lire aussi 1 "), "label lines": fill("Voir aussi sur a 1\n"),
 	} {
 		t.Run(name, func(t *testing.T) {
 			start := time.Now()
@@ -379,9 +396,8 @@ func TestEvalCases(t *testing.T) {
 		facts    int
 		passages []string
 	}{
-		{name: "02-spring-virtual-threads", facts: 2, passages: []string{
+		{name: "02-spring-virtual-threads", facts: 1, passages: []string{
 			"Notre server.tomcat.threads.max=200 est devenu une ligne morte, et avec elle la limite implicite de 200 requêtes traitées en même temps.",
-			"À lire aussi sur ce blog : Nos revues de code en 30 minutes, Pourquoi nous avons gardé notre monolithe.",
 		}},
 		{name: "05-postgres-queue-english", facts: 3, passages: []string{
 			"Batch size 1: 640 jobs per second", "Batch size 20: 7900 jobs per second", "Batch size 100: 9100 jobs per second",

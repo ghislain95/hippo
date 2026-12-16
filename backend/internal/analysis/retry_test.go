@@ -88,6 +88,20 @@ func TestRejectedAnswerAskedAgain(t *testing.T) {
 		e.wantWaiting(t, e.mustAnalyze(t, e.id), 2, 2)
 	})
 
+	t.Run("An answer of text only is asked again", func(t *testing.T) {
+		e := newSecondPassEnv(t)
+		e.answer(textOnly(analysis.Usage{Input: 1000, Output: 200}), e.good(t))
+		it := e.mustAnalyze(t, e.id)
+		e.wantFiche(t, it, tipOf(throughputsSecond), 2)
+		if it.Status != "analyzed" || it.Attempts != 0 {
+			t.Errorf("item %s, %d attempts; want analyzed, 0", it.Status, it.Attempts)
+		}
+		if calls := e.calls(t); len(calls) != 2 {
+			t.Errorf("%d costs recorded, want both calls", len(calls))
+		}
+		e.wantLog(t, map[string]string{"msg": "immediate analysis", "outcome": "invalid", "reason": "stop_reason"})
+	})
+
 	t.Run("An item failed by a rejected answer is not asked again", func(t *testing.T) {
 		e := newSecondPassEnv(t)
 		storetest.SetAnalysisState(t, e.path, e.userID, e.id, "extracted", nil, 2)
@@ -303,6 +317,17 @@ func TestNightRejectedAnswers(t *testing.T) {
 			t.Errorf("item %s with %d attempts, want extracted with %d", it.Status, it.Attempts, attempts)
 		}
 	}
+
+	t.Run("An answer of text only in a batch is asked again the same night", func(t *testing.T) {
+		e := newNightEnv(t, 1)
+		line := textOnly(analysis.Usage{Input: 1000, Output: 200})
+		line.CustomID = e.ids[0]
+		e.ended(e.batch, line)
+		e.ai.ScriptMessages(analysistest.Answered(e.good(t)))
+		e.follow(t)
+		e.wantFiches(t, 1, true)
+		wantCounts(t, e, 1, 0)
+	})
 
 	t.Run("A rejected answer of a batch is asked again the same night", func(t *testing.T) {
 		e := rejecting(t, 1, good(t))

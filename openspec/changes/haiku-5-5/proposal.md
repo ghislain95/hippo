@@ -22,10 +22,10 @@ The reels and the morning news do not fit the 5 $ budget with Claude Haiku 4.5: 
 - **The eval set plays each case several times** (`RUNS`), since one run hides the variance of a model.
 
 - **Decision taken with Ghislain (2026-12-15)**: Haiku 5.5 for every analysis, nightly and immediate.
-- The default model becomes `claude-haiku-5-5`, its default prices 0.10 and 0.50 $ per million input and output tokens, in the backend and the example environment file; both compose files default the model only.
+- The default model becomes `claude-haiku-5-5`, its default prices 0.10 and 0.50 $ per million input and output tokens.
 - Another model without its two prices stops the start-up, so that the budget never counts with the prices of another model (RG-81).
-- The output caps go from 4000 and 8000 to 6000 and 12000 tokens: Haiku 5.5 counts about 30% more tokens for the same text, so the same fiche would otherwise be cut sooner (RG-36).
-- The NAS runbook gets the procedure to change the model: the NAS environment file holds the old model and prices, which the automatic update never touches.
+- The output caps of an answer go from 4000 and 8000 to 6000 and 12000 tokens, plus 6000 for the thinking: Haiku 5.5 counts about 30% more tokens for the same text, so the same fiche would otherwise be cut sooner (RG-36).
+- **The model ships with the image**: the compose files no longer pass the model nor its prices, so the NAS switches by itself with the nightly update, and never runs a model the eval set was not played on.
 - **Gate**: the change merges only after a paid run of the eval set on both models without a blocking failure on Haiku 5.5 (golden rule 5). Ghislain agreed to that run when choosing this option, for less than 1 $. After the first run it is played again, three times per case, on Haiku 5.5 with the whole mechanism.
 
 ## Capabilities
@@ -34,20 +34,20 @@ The reels and the morning news do not fit the 5 $ budget with Claude Haiku 4.5: 
 - none
 
 ### Modified Capabilities
-- `item-analysis`: default model and prices, refusal of another model without prices, output caps, removal of unknown empty members, check of the fiche and second pass.
+- `item-analysis`: default model and prices, refusal of another model without prices, output caps, wire schema of the tool, offered, thinking before each answer, removal of unknown empty members, check of the fiche and second pass.
 
 ## Non-goals
 
 - Changing a fiche schema. The check shows that the `resource` fiche has no place for versions and commands: the reels changes add it.
 - Finding a lost idea that holds no figure, option nor command: no local check can.
 - A second pass on an image: there is no source text to compare with.
-- A thinking budget: a forced tool call answers without thinking.
+- The strict mode of the API: it refuses our schema, even reduced (design D13).
 - Counting the higher price of prompts over 100,000 tokens (design D3).
 - Reanalysing existing items.
 
 ## Impact
 
-- **AI cost**: expected 0.30 to 0.70 $ a month at 20 items a day, instead of 2 to 4 $; with a second pass on every item, at the standard price, at most about 1.50 $. The gate run: at most `MAX_USD`.
+- **AI cost** at 20 items a day, from the tokens of the gate run: 0.50 to 0.90 $ a month in batch, plus about 0.35 $ of direct calls (answers asked again, second passes), so 0.85 to 1.25 $ instead of 2 to 4 $. Worst case, technical articles only, each asked again and completed: about 4.70 $, close to the budget of 5 $, which stops the rest. The gate run: at most `MAX_USD`.
 - **Private items**: never sent (RG-12). The second pass is a new path to the AI: the privacy is checked again just before it, with its own test.
 - **Persisted data, fiche schemas**: none. **API contract**: the description of `analyzeItem` only. **Prompt**: version 5, gated by the eval set.
-- **User QA: no** for the merge; Ghislain follows a short procedure of the runbook afterwards to switch the NAS.
+- **User QA: no**. Nothing to do on the NAS.

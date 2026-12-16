@@ -180,6 +180,20 @@ func TestFicheCheck(t *testing.T) {
 			content: "Publié le 3 novembre 2026\n8 min read\n4,7/5 pour 38 avis\n214 commits", fiche: tipOf("Rien de chiffré."),
 		},
 		{
+			name:    "A link to other articles is not missing",
+			content: "À lire aussi sur ce blog : Nos revues de code en 30 minutes", fiche: tipOf("Rien de chiffré."),
+		},
+		{
+			name:    "A fact beside a link to other articles is missing",
+			content: "À lire aussi : Nos revues de code en 30 minutes\nLe délai passe à 30 secondes", fiche: tipOf("Le délai change."),
+			missing: []string{"Le délai passe à 30 secondes"},
+		},
+		{
+			name:    "A label of other pages before an option hides nothing",
+			content: "Voir aussi : --max-wait=30 limite l'attente", fiche: tipOf("L'attente est limitée."),
+			missing: []string{"Voir aussi : --max-wait=30 limite l'attente"},
+		},
+		{
 			name: "The capture note is not a source", content: "Le lot de 20.", captureNote: ptr("pour le projet 42"), fiche: tipOf("Le lot de 20."),
 		},
 		{
@@ -295,13 +309,13 @@ func TestSecondPass(t *testing.T) {
 			t.Fatalf("%d calls, want 2", len(bodies))
 		}
 		first, second := directRequest(t, bodies[0]), directRequest(t, bodies[1])
-		for _, member := range []string{"model", "tools", "tool_choice", "system"} {
+		for _, member := range []string{"model", "tools", "tool_choice", "system", "thinking", "output_config"} {
 			if !bytes.Equal(first.Params.raw[member], second.Params.raw[member]) {
 				t.Errorf("%s differs between the two calls", member)
 			}
 		}
-		if second.Params.parsed.MaxTokens != 12000 {
-			t.Errorf("output cap %d, want 12000", second.Params.parsed.MaxTokens)
+		if second.Params.parsed.MaxTokens != 18000 {
+			t.Errorf("output cap %d, want 18000", second.Params.parsed.MaxTokens)
 		}
 		content := second.content(t)
 		want := "\n<contenu>\n" + throughputs + "\n</contenu>\n<fiche_actuelle>\ntype: tip\ncatégorie: " +

@@ -64,6 +64,13 @@ Groups 2 to 8 add the check and the second pass (design D5 to D9) to the work of
 - [x] 8b.5 Prompt version 5 and `make generate`; verify `make check-schemas` passes
 - [x] 8b.6 Update `docs/spec-v1.md` and `docs/prompt/README.md`; verify `make check-docs` passes
 
+## 8c. Schema for the model, thinking and noise (D13 to D15)
+
+- [x] 8c.1 Write the failing tests of the wire schema (every member of the source schema still there, order, descriptions, empty string to null, round trip of every committed example), then implement it
+- [x] 8c.2 Send the wire schema, the tool offered and the thinking on every path, batch included, caps 12000 and 18000, the forced tool for a model that cannot think; an answer of text only is rejected and asked again; update the delta, ADR-0043, ADR-0006, `docs/prompt/README.md` and `docs/spec-v1.md`
+- [x] 8c.3 Eval set: production by default, `THINKING=0` to compare, durations and facts missing before the second pass in the report; « À lire aussi » is noise (D15); tests first
+- [ ] 8c.4 Paid runs by the agent, 1 $ at most in all: strict mode accepted by the API, then both variants; write the choice in D14
+
 ## 9. Gate
 
 - [x] 9.1 First paid run on both models, prompt version 3 (2026-12-15)

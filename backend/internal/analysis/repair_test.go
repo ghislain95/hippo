@@ -110,6 +110,45 @@ func TestUnknownEmptyMembers(t *testing.T) {
 	})
 }
 
+// The scenarios of « An empty string stands for an unknown value » (haiku-5-5, design D13).
+func TestEmptyStringsOfAResponse(t *testing.T) {
+	t.Parallel()
+
+	t.Run("An empty string is stored as null", func(t *testing.T) {
+		e := newResultsEnv(t)
+		b, ids := e.submitted(t, 1)
+		e.apply(t, b, valid(t, ids[0], techInput(e.categoryID(t, e.userID, "Dev"), techFiche("", `,"caption":""`)).with("content_issue", "")))
+		it := e.item(t, e.userID, ids[0])
+		if it.Status != "analyzed" || it.ContentIssue != nil || string(it.FicheJSON) != techFiche("", `,"caption":null`) {
+			t.Errorf("item %s, content issue %v, fiche %s; want analyzed, null, a null caption in its place", it.Status, it.ContentIssue, it.FicheJSON)
+		}
+		if strings.Contains(e.logs.String(), "removed_members") {
+			t.Errorf("an empty string is counted as a removed member:\n%s", e.logs)
+		}
+	})
+
+	t.Run("An empty string is not an address", func(t *testing.T) {
+		e := newImmediateEnv(t)
+		id := e.link(t, e.userID, "https://example.com/a", nil, full)
+		fiche := `{"template":"resource","name":"Outil","what_it_is":"Un outil.","use_cases":["Tester."],"when_to_use":"","url":"","pricing":"","alternatives":[]}`
+		e.answer(valid(t, "", tipInput(e.categoryID(t, e.userID, "Dev")).with("type", map[string]any{"key": "resource"}).with("fiche", json.RawMessage(fiche))))
+		it := e.mustAnalyze(t, id)
+		if want := strings.ReplaceAll(fiche, `""`, "null"); it.Status != "analyzed" || string(it.FicheJSON) != want {
+			t.Errorf("item %s, fiche %s\nwant analyzed, %s", it.Status, it.FicheJSON, want)
+		}
+		if strings.Contains(e.logs.String(), "removed_links") {
+			t.Errorf("an empty string is counted as a removed link:\n%s", e.logs)
+		}
+	})
+
+	t.Run("An empty string where the schema wants a text rejects the response", func(t *testing.T) {
+		e := newResultsEnv(t)
+		b, ids := e.submitted(t, 1)
+		e.apply(t, b, valid(t, ids[0], tipInput(e.categoryID(t, e.userID, "Dev")).with("title", "")))
+		e.wantRejected(t, ids[0], 1)
+	})
+}
+
 // « Removed members are counted, not named » (haiku-5-5, design D5), in a batch and in an
 // immediate analysis.
 func TestRemovedMembersLogs(t *testing.T) {

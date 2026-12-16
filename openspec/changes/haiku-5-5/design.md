@@ -6,17 +6,21 @@ The model and its prices are configuration (ADR-0005). Facts on Haiku 5.5 were r
 
 ## Decisions
 
-### D1 — Defaults in one place, the compose files alongside
-`config.DefaultAnalysisModel` and its prices change; `cmd/evalprompt` follows them, and a test ties its price table to them. The example environment file repeats the three values; the compose files repeat the model only.
-The NAS environment file was copied from the example, so it sets the three old values: model and prices stay consistent there until Ghislain changes them together. No code guesses a price from a model name. The default prices are those of the default model only: with another model, a missing price stops the start-up. Otherwise an environment that names Haiku 4.5 and no price would be counted ten times too low, and the budget would let 50 $ through (RG-81). The compose files therefore pass an absent price as empty instead of hiding it behind a default.
+### D1 — The model ships with the image
+`config.DefaultAnalysisModel` and its prices change; `cmd/evalprompt` follows them, and a test ties its price table to them.
+The NAS environment file was copied from the example, so it names the old model and its prices. Left alone, the nightly update would have run the new prompt, schema and caps on Haiku 4.5, a combination no eval run has seen, until someone edited that file. Both compose files therefore stop passing the three `ANALYSIS_*` variables: what runs is what the image was measured with, and the switch needs no hand on the NAS. Values left in an old file have no effect. Going back is going back to an older image.
+The variables stay for `make dev`. The default prices are those of the default model only: with another model, a missing price stops the start-up, as a wrong price would silently break the budget guard (RG-81).
 
 ### D2 — Output caps 6000 and 12000
-4000 × 1.3 = 5200, rounded up. Only the tokens written are billed, so the cap itself costs nothing. The retried cap stays the double of the first one (RG-36). An immediate analysis waits 3 minutes at most: a full answer at 12000 tokens needs about 67 tokens a second. The gate run gives the real durations; the conclusion is written here before the merge.
+These are the caps of the answer; D14 adds 6000 tokens of thinking to both.
+4000 × 1.3 = 5200, rounded up. Only the tokens written are billed, so the cap itself costs nothing. The retried cap stays the double of the first one (RG-36). An immediate analysis waits 3 minutes at most: a full answer at 12000 tokens needs about 67 tokens a second. 
+**Conclusion** (gate run of 2026-12-16, 43 calls): the longest call took 15.8 s, for 4369 output tokens, thinking included: about 270 tokens a second. At that speed the caps of 12000 and 18000 (D14) take about 45 and 70 seconds, well under the 3 minutes of a call. The 90 seconds kept for a retry or a second pass cover a full answer, and the longest chain, two calls at 12000 and one at 18000, fits in the 4 minutes of an immediate analysis. The bounds stay as they are.
 
 ### D3 — Long prompts stay under-counted, and it is written down
 Over 100,000 input tokens the price is five times higher. The content is cut at 120,000 characters (RG-24), about 45,000 tokens of French. Only very dense text can pass the threshold, for an error under 0.10 $ per item. Counting it would need the price per request in the batch sums; the prepaid credit stays the hard limit (ADR-0021).
 
 ### D4 — The request does not change
+True of the first two runs; D13 and D14 then changed the schema of the tool, its choice and the thinking.
 Haiku 5.5 accepts a forced `tool_choice` and then answers without a thinking block; the request sends no sampling parameter, no prefill and no thinking budget, which it refuses. A `refusal` stop reason is already an invalid answer that counts one attempt (RG-35).
 
 ### D5 — Unknown empty members are removed before the validation
@@ -96,6 +100,39 @@ Second paid run: one fiche held the address of a documentation that the article 
 - **Same rule for the second fiche**: the comparison of D7 now accepts the links of the capture note and the root of the site too. Otherwise a link this decision keeps would have had the second fiche refused.
 - The log line counts the removed links, never names them. The eval set blocks on an address found nowhere in the input, in a link or in a text, and shows the removed ones.
 
+### D13 — A schema made for the model, without strict mode
+Third paid run (2026-12-16, prompt version 5, 36 plays): 35 pass. The last failure, like the two before it on the same article, breaks at one place: after a section's empty `code` list the model starts a member that does not exist, then derails. Asked again at once, it broke at the same place, so two tries are not independent and D11 alone is not enough. Agreed with Ghislain on 2026-12-16, with paid runs made by the agent, 1 $ at most in all.
+- **Strict mode was tried first, and the API refuses it**: « The compiled grammar is too large », also with every member required, without patterns nor bounds, and with three or four fiche types. One type alone passes. One call per type would need the type first, so two calls for every item and two batches a night: set aside.
+- **What is kept from it is the schema written for it** (`schema.Wire`), derived by code from the bundled one, which stays the source of truth and still validates every answer: members in the order of the `required` lists (type and template first, instead of sorted by name), a string that may be null sent as a string, empty when unknown, and the limits said in words.
+- **Measured** on the failing article, 8 plays each:
+
+| Schema | Thinking | Plays with a rejected answer | Plays lost | Expected category | Mean cost |
+| --- | --- | --- | --- | --- | --- |
+| the wire schema | no | 1 | 0 | 0 of 8 | 0.0047 $ |
+| the wire schema, an empty `code` forbidden | no | 4 | 3 | not counted | 0.0046 $ |
+| **the wire schema** | **yes** | **0** | **0** | **8 of 8** | **0.0052 $** |
+| the bundled schema, members ordered | yes | 5 | 1 | 8 of 8 | 0.0068 $ |
+
+- **Gate run** of the retained variant (2026-12-16, 12 cases three times, `2026-12-16-prompt-v5-2.md`): 36 valid fiches of 36, 0.054 $, 0.0015 $ per fiche on average, longest call 15.8 s. Two answers were rejected, then rescued by the retry (D11): a `fiche` written as a JSON string, on the same article as before, and a `content_issue` of 210 characters. Five second passes, two kept, three dropped (`nothing_added`, all on the sentence injected in case 21). So the schema and the thinking make a rejection rarer, they do not exclude it.
+
+- **Back**: an empty string in a member that may be null becomes null, before the validation. Nothing else changes in the stored fiche.
+- **As built**: `schema.Wire` and, for the way back, `Validator.Repair`, in the walk of D5. The word `null` in the descriptions of the 14 strings reads « chaîne vide », so that the model does not write it; the prompt, unchanged, and the fiche shown to a second pass still say `null`, so a report is to be read for a fiche that holds the text « null ». A keyword that `Wire` does not know is an error at the start-up and in the tests. A golden file pins the measured schema, byte for byte: any change, a description included, asks for a run of the eval set first.
+- D5, D11 and D12 stay, as nothing guarantees the form.
+
+### D14 — The model thinks before it writes
+A forced tool call answers without thinking. The tool is now offered (`tool_choice` auto) and the model thinks first, adaptive, effort medium, on every path, batch included: the table above shows no rejected answer and the right category every time in 8 plays, for a tenth more on this article; the gate run above, on every case, shows that a rejection stays possible.
+- **Cap**: 6000 tokens are added to both output caps for the thinking: 12000, and 18000 for a cut answer retried or a second pass. The room of the answer itself stays 6000, then the double (RG-36).
+- **Thinking blocks** are neither asked for, kept, stored nor logged.
+- **An answer without exactly one call** of the tool is rejected, as before, and asked again at once (D11): text only is now possible.
+- **A model that refuses adaptive thinking** (generation 4.5, a 400 by the documentation) gets the forced tool and the caps of the answer alone: its name holds `-4-5`. Only the eval set and `make dev` can play one, since the model ships with the image (D1).
+- **Limits checked**: the cost counts the thinking, part of the output tokens of the usage. A line of results may reach 4 MiB; 18000 tokens with their thinking block are about 100 KB. The body limits are measured on the bytes written.
+- The longest call measured took 19 seconds, far under the 3 minutes of a direct call (D2).
+- The eval set plays what production sends; the switch stays to compare.
+
+### D15 — « À lire aussi » is noise
+The only passage still missing after the second passes of these plays was the line of related articles (« À lire aussi sur ce blog : … en 30 minutes »), which cost a useless second pass 13 times out of 16. A line or a sentence that starts with such a label (« À lire aussi », « Lire aussi », « Voir aussi », « Sur le même thème », « Vous aimerez aussi », “Read also”, “Related”, “You may also like”) is noise to its end (D6).
+- **As built**: to the end of the sentence, not of the line, so that « À lire aussi : notre guide. Le lot de 20 donne 7900 jobs. » still gives its figure. « Voir aussi », « Sur le même thème » and “Related” also start real sentences (« Voir aussi l'option --max-wait=30 »): they need a colon. A sentence that holds a code-like word (option, `KEY=value`, dotted or snake_case name), its links aside, is never noise: « Lire aussi la variable MAX_CONN=200 ». A bare figure in such a sentence is still lost, the accepted price. A fact that stands elsewhere too is still missing there. Over 300 bytes a sentence is never noise, as before.
+
 ## user_id, private items, budget
 Every store call of the second pass carries the user, and a test proves that another user's item is never completed. RG-12: the item is read again just before the call, and a test proves that an item made private in between is not sent, immediate and nightly. RG-81: the month's spend is read again before each second pass. Logs hold counts and classes only, never a passage (ADR-0027).
 
@@ -106,5 +143,5 @@ Prompt version 5: version 4 plus three short precisions from its run (the most p
 No migration. The contract keeps its routes and schemas; only the description of `analyzeItem` names the second call.
 
 ## Risks
-- A fiche of lower quality than before: the check and the second pass, the gate run, then daily use; going back is the same runbook procedure with the old values.
+- A fiche of lower quality than before: the check and the second pass, the gate run, then daily use; going back is going back to the previous image.
 - A batch in flight during the switch is priced with the new prices: once, a few cents.

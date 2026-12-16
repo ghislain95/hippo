@@ -68,6 +68,9 @@ type PassConfig struct {
 	Model string
 	// Prompt is the fixed part of the prompt and the classify_item tool (prompt.Load).
 	Prompt prompt.Prompt
+	// WithoutThinking makes the model answer at once (RequestsConfig.WithoutThinking). Only the eval
+	// set sets it, to compare (haiku-5-5 design D14).
+	WithoutThinking bool
 	// BudgetUSD is MONTHLY_BUDGET_USD: no batch is sent once the month's recorded spend reaches
 	// it (RG-81).
 	BudgetUSD float64
@@ -433,7 +436,8 @@ func (p *Pass) newRequests(ctx context.Context, userID string, limit int64) (*Re
 	}
 	reqs, err := NewRequests(RequestsConfig{
 		UserID: userID, Model: p.cfg.Model, Prompt: p.cfg.Prompt, Referentiel: referentiel, BodyLimit: limit,
-		Contents: p.cfg.Store, Assets: p.cfg.Assets, Copier: p.cfg.Copier, Temp: p.cfg.Temp, Logger: p.cfg.Logger,
+		WithoutThinking: p.cfg.WithoutThinking,
+		Contents:        p.cfg.Store, Assets: p.cfg.Assets, Copier: p.cfg.Copier, Temp: p.cfg.Temp, Logger: p.cfg.Logger,
 	})
 	if err != nil {
 		return nil, buildOutcome(err), err

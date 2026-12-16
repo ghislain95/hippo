@@ -174,7 +174,7 @@ RG-12, RG-14, RG-30, RG-31, RG-32, RG-38, RG-81 · ADR-0005, ADR-0006, ADR-0038
 - À l'heure configurée (`BATCH_SCHEDULE`), les éléments `extracted`, non privés, sont envoyés en un batch Message Batches (une requête par élément, `custom_id` = id).
 - Aucun élément : aucun appel.
 - Au-delà de 200 éléments, les plus anciens partent, les autres attendent.
-- Chaque requête suit [`prompt/README.md`](prompt/README.md) : partie fixe, référentiel, outil forcé, plafond de sortie, cache.
+- Chaque requête suit [`prompt/README.md`](prompt/README.md) : partie fixe, référentiel, outil (imposé jusqu'à l'[ADR-0043](adr/0043-haiku-5-5.md)), plafond de sortie, cache.
 - **Test obligatoire** : un élément privé n'apparaît dans aucune requête, quel que soit son statut.
 - Les éléments envoyés passent à `submitted` ; le batch est enregistré dans `batches`.
 - Tranché au cadrage avec Ghislain le 6 novembre 2026 (points hérités d'E2-02 et d'E2-04) :
@@ -219,7 +219,7 @@ RG-58
 ✅ Terminé le 7 novembre 2026 par le change `apply-batch-results` ([archive](../openspec/changes/archive/2026-11-07-apply-batch-results/proposal.md)).
 
 RG-36 (modifiée le 25 octobre 2026)
-- `stop_reason = max_tokens` : rien n'est enregistré, l'élément revient à `extracted` pour une seule nouvelle tentative la nuit suivante avec un plafond de 8 000 tokens (12 000 depuis l'[ADR-0043](adr/0043-haiku-5-5.md)) ; s'il s'agit d'une réanalyse, la fiche précédente reste en place.
+- `stop_reason = max_tokens` : rien n'est enregistré, l'élément revient à `extracted` pour une seule nouvelle tentative la nuit suivante avec un plafond de 8 000 tokens (18 000, réflexion comprise, depuis l'[ADR-0043](adr/0043-haiku-5-5.md)) ; s'il s'agit d'une réanalyse, la fiche précédente reste en place.
 - Encore coupée : l'élément passe en `failed` avec la raison « fiche trop longue », le contenu extrait est conservé.
 
 ### E3-06 — Analyser un élément immédiatement · M

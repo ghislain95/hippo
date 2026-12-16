@@ -17,25 +17,10 @@ import (
 	"github.com/ghislain95/hippo/backend/internal/store/storetest"
 )
 
-// sameJSON tells whether a and b hold the same JSON value.
-func sameJSON(t *testing.T, a, b []byte) bool {
-	t.Helper()
-	var x, y any
-	if err := json.Unmarshal(a, &x); err != nil {
-		t.Fatalf("not JSON: %v", err)
-	}
-	if err := json.Unmarshal(b, &y); err != nil {
-		t.Fatalf("not JSON: %v", err)
-	}
-	ja, _ := json.Marshal(x)
-	jb, _ := json.Marshal(y)
-	return bytes.Equal(ja, jb)
-}
-
-// toolSchema is the bundled schema as the tool's input schema, without $schema nor x- keywords.
+// toolSchema is the input schema of the tool: the wire schema of the bundle.
 func toolSchema(t *testing.T) []byte {
 	t.Helper()
-	s, err := prompt.ToolSchema(schema.ClassifyItem)
+	s, err := schema.Wire(schema.ClassifyItem)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -71,19 +56,23 @@ func TestRequest(t *testing.T) {
 		}
 		r := parsed.of(t, id)
 		p := r.Params.parsed
-		if r.CustomID != id || p.Model != testModel || p.MaxTokens != 6000 {
-			t.Errorf("custom_id %s, model %s, max_tokens %d; want %s, %s, 6000", r.CustomID, p.Model, p.MaxTokens, id, testModel)
+		if r.CustomID != id || p.Model != testModel || p.MaxTokens != 12000 {
+			t.Errorf("custom_id %s, model %s, max_tokens %d; want %s, %s, 12000", r.CustomID, p.Model, p.MaxTokens, id, testModel)
 		}
 		want, err := prompt.Load()
 		if err != nil {
 			t.Fatal(err)
 		}
 		if len(p.Tools) != 1 || p.Tools[0].Name != "classify_item" || p.Tools[0].Description != want.ToolDescription ||
-			!sameJSON(t, p.Tools[0].InputSchema, toolSchema(t)) {
-			t.Errorf("tools are not the single classify_item tool with the bundled schema: %d tools", len(p.Tools))
+			p.Tools[0].Strict || string(p.Tools[0].InputSchema) != string(toolSchema(t)) {
+			t.Errorf("tools are not the single classify_item tool with the wire schema, byte for byte: %d tools", len(p.Tools))
 		}
-		if len(p.ToolChoice) != 2 || p.ToolChoice["type"] != "tool" || p.ToolChoice["name"] != "classify_item" {
-			t.Errorf("tool_choice = %v, want the forced classify_item tool", p.ToolChoice)
+		for member, want := range map[string]string{
+			"tool_choice": `{"type":"auto"}`, "thinking": `{"type":"adaptive","display":"omitted"}`, "output_config": `{"effort":"medium"}`,
+		} {
+			if got := string(r.Params.raw[member]); got != want {
+				t.Errorf("%s = %s, want %s", member, got, want)
+			}
 		}
 		// The cache point has the default 5-minute lifetime: the cost of a batch closed as
 		// unavailable prices the recorded cache writes as 5-minute ones (apply-batch-results
@@ -100,8 +89,60 @@ func TestRequest(t *testing.T) {
 		for key := range r.Params.raw {
 			keys = append(keys, key)
 		}
-		if len(keys) != 6 {
-			t.Errorf("params keys = %v, want model, max_tokens, tools, tool_choice, system, messages", keys)
+		if len(keys) != 8 {
+			t.Errorf("params keys = %v, want model, max_tokens, tools, tool_choice, system, thinking, output_config, messages", keys)
+		}
+	})
+
+	// without checks the requests of cfg: the tool forced, no thinking, the caps of the answer alone.
+	without := func(t *testing.T, change func(*analysis.RequestsConfig)) {
+		t.Helper()
+		e := newEnv(t)
+		userID := e.user(t, "owner")
+		id := e.link(t, userID, "https://example.com/article", nil, full)
+		retried := e.link(t, userID, "https://example.com/long", nil, full)
+		storetest.SetIncompleteRetried(t, e.path, userID, retried)
+		_, production := e.build(t, userID)
+		cfg := e.config(t, userID)
+		change(&cfg)
+		_, parsed := e.buildWith(t, userID, cfg)
+		for item, wantCap := range map[string]int{id: 6000, retried: 12000} {
+			r := parsed.of(t, item)
+			if got := string(r.Params.raw["tool_choice"]); got != `{"type":"tool","name":"classify_item"}` || r.Params.parsed.MaxTokens != wantCap {
+				t.Errorf("tool_choice %s, cap %d; want the forced tool, %d", got, r.Params.parsed.MaxTokens, wantCap)
+			}
+			if len(r.Params.raw) != 6 || r.Params.raw["thinking"] != nil || r.Params.raw["output_config"] != nil {
+				t.Errorf("%d params, thinking %s; want 6, none", len(r.Params.raw), r.Params.raw["thinking"])
+			}
+			for _, member := range []string{"tools", "system", "messages"} {
+				if !bytes.Equal(r.Params.raw[member], production.of(t, item).Params.raw[member]) {
+					t.Errorf("%s changes without thinking", member)
+				}
+			}
+		}
+	}
+
+	t.Run("without thinking, the tool is forced and the cap is that of the answer", func(t *testing.T) {
+		without(t, func(c *analysis.RequestsConfig) { c.WithoutThinking = true })
+	})
+
+	t.Run("A model that cannot think gets the forced tool", func(t *testing.T) {
+		for _, model := range []string{"claude-haiku-4-5", "claude-haiku-4-5-20251001", "claude-sonnet-4-5", "claude-opus-4-5-20251101"} {
+			without(t, func(c *analysis.RequestsConfig) { c.Model = model })
+		}
+	})
+
+	t.Run("a model of another generation thinks", func(t *testing.T) {
+		for _, model := range []string{"claude-haiku-5-5", "claude-haiku-5-5-20261007", "claude-opus-4-8", "claude-sonnet-5"} {
+			e := newEnv(t)
+			userID := e.user(t, "owner")
+			id := e.link(t, userID, "https://example.com/article", nil, full)
+			cfg := e.config(t, userID)
+			cfg.Model = model
+			_, parsed := e.buildWith(t, userID, cfg)
+			if p := parsed.of(t, id).Params; p.raw["thinking"] == nil || p.parsed.ToolChoice["type"] != "auto" || p.parsed.MaxTokens != 12000 {
+				t.Errorf("%s: thinking %s, tool_choice %v, cap %d; want it to think", model, p.raw["thinking"], p.parsed.ToolChoice, p.parsed.MaxTokens)
+			}
 		}
 	})
 
@@ -112,11 +153,11 @@ func TestRequest(t *testing.T) {
 		other := e.note(t, userID, "Une idée")
 		storetest.SetIncompleteRetried(t, e.path, userID, id)
 		_, parsed := e.build(t, userID)
-		if got := parsed.of(t, id).Params.parsed.MaxTokens; got != 12000 {
-			t.Errorf("max_tokens = %d, want 12000", got)
+		if got := parsed.of(t, id).Params.parsed.MaxTokens; got != 18000 {
+			t.Errorf("max_tokens = %d, want 18000", got)
 		}
-		if got := parsed.of(t, other).Params.parsed.MaxTokens; got != 6000 {
-			t.Errorf("max_tokens of another item = %d, want 6000", got)
+		if got := parsed.of(t, other).Params.parsed.MaxTokens; got != 12000 {
+			t.Errorf("max_tokens of another item = %d, want 12000", got)
 		}
 	})
 
@@ -138,7 +179,7 @@ func TestRequest(t *testing.T) {
 		first := parsed.of(t, ids[0]).Params.raw
 		for _, id := range ids[1:] {
 			raw := parsed.of(t, id).Params.raw
-			for _, key := range []string{"tools", "tool_choice", "system"} {
+			for _, key := range []string{"tools", "tool_choice", "system", "thinking", "output_config"} {
 				if !bytes.Equal(raw[key], first[key]) {
 					t.Errorf("%s of %s differs from the first request's", key, id)
 				}

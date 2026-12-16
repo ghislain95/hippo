@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"time"
 	"unicode/utf8"
 
 	"github.com/ghislain95/hippo/backend/internal/analysis"
@@ -23,7 +24,10 @@ const (
 	likelyBytesPerToken = 3
 	tokensPerImage      = 4784
 	likelyOutputTokens  = 2000
-	// secondMaxTokens is the output cap of a second pass (haiku-5-5 design D7).
+	// likelyThinkingTokens are the output tokens of the thinking of a call: the 0.0005 $ it added to
+	// the plays of a technical article, of one to three calls each (haiku-5-5 design D13).
+	likelyThinkingTokens = 500
+	// secondMaxTokens is the output cap of a second pass, the thinking aside (haiku-5-5 design D7).
 	secondMaxTokens = 12000
 )
 
@@ -54,12 +58,14 @@ func (m Model) Cost(u analysis.Usage) float64 {
 // request is what the cost of a call depends on.
 type request struct {
 	textBytes, images, maxTokens int64
+	thinking                     bool
 }
 
 // readRequest measures the body of a direct call: the data of its images apart.
 func readRequest(raw []byte) (request, error) {
 	var body struct {
-		MaxTokens int64 `json:"max_tokens"`
+		MaxTokens int64           `json:"max_tokens"`
+		Thinking  json.RawMessage `json:"thinking"`
 		Messages  []struct {
 			Content []struct {
 				Type   string `json:"type"`
@@ -72,7 +78,7 @@ func readRequest(raw []byte) (request, error) {
 	if err := json.Unmarshal(raw, &body); err != nil || body.MaxTokens <= 0 {
 		return request{}, errors.New("the request of the analysis has no readable output cap")
 	}
-	r := request{textBytes: int64(len(raw)), maxTokens: body.MaxTokens}
+	r := request{textBytes: int64(len(raw)), maxTokens: body.MaxTokens, thinking: len(body.Thinking) > 0}
 	for _, message := range body.Messages {
 		for _, block := range message.Content {
 			if block.Type == "image" {
@@ -92,7 +98,11 @@ func (r request) bound(m Model) float64 {
 
 // likely is about what the call r costs on m.
 func (r request) likely(m Model) float64 {
-	return m.Cost(analysis.Usage{Input: r.input(likelyBytesPerToken), Output: min(likelyOutputTokens, r.maxTokens)})
+	output := int64(likelyOutputTokens)
+	if r.thinking {
+		output += likelyThinkingTokens
+	}
+	return m.Cost(analysis.Usage{Input: r.input(likelyBytesPerToken), Output: min(output, r.maxTokens)})
 }
 
 func (r request) input(bytesPerToken int64) int64 {
@@ -110,6 +120,9 @@ var errDryRun = errors.New("dry run: nothing sent")
 func (r request) second(ficheTokens, bytesPerToken, sourceBytes int64) request {
 	r.textBytes += ficheTokens*bytesPerToken + min(sourceBytes, factcheck.MaxPassages*factcheck.MaxPassageLength*utf8.UTFMax)
 	r.maxTokens = secondMaxTokens
+	if r.thinking {
+		r.maxTokens += analysis.ThinkingTokens
+	}
 	return r
 }
 
@@ -119,6 +132,7 @@ type call struct {
 	sent     bool
 	answer   *analysis.Result
 	err      error // why nothing was sent, or the error of the service
+	duration time.Duration
 }
 
 // rawInput is the input of the tool call of the answer, nil when it has none.
@@ -168,9 +182,11 @@ func (m *meter) Message(ctx context.Context, body io.ReadSeeker, size int64) (an
 	if c.err == nil {
 		c.sent = true
 		var answer analysis.Result
+		start := time.Now()
 		if answer, c.err = m.Analyzer.Message(ctx, body, size); c.err == nil {
 			c.answer = &answer
 		}
+		c.duration = time.Since(start)
 	}
 	m.calls = append(m.calls, c)
 	if c.err != nil {
@@ -235,6 +251,17 @@ func (m *meter) usage() analysis.Usage {
 		}
 	}
 	return sum
+}
+
+// durations are those of the calls sent, in their order.
+func (m *meter) durations() []time.Duration {
+	var all []time.Duration
+	for _, c := range m.calls {
+		if c.sent {
+			all = append(all, c.duration)
+		}
+	}
+	return all
 }
 
 // callAt returns the call of rank i, a zero one when it was not made.

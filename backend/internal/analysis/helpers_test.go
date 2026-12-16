@@ -219,12 +219,18 @@ func (e *env) open(t *testing.T, cfg analysis.RequestsConfig) *analysis.Requests
 // them: the bytes and their parsed form.
 func (e *env) build(t *testing.T, userID string) ([]byte, body) {
 	t.Helper()
+	return e.buildWith(t, userID, e.config(t, userID))
+}
+
+// buildWith is build with the request writer of cfg.
+func (e *env) buildWith(t *testing.T, userID string, cfg analysis.RequestsConfig) ([]byte, body) {
+	t.Helper()
 	ctx := context.Background()
 	queue, err := e.st.AnalysisQueue(ctx, userID, analysis.MaxBatchItems)
 	if err != nil {
 		t.Fatalf("AnalysisQueue: %v", err)
 	}
-	reqs := e.requests(t, userID, 0)
+	reqs := e.open(t, cfg)
 	for _, item := range queue {
 		added, err := reqs.Add(ctx, item)
 		if err != nil || !added {
@@ -297,6 +303,7 @@ type params struct {
 type tool struct {
 	Name        string          `json:"name"`
 	Description string          `json:"description"`
+	Strict      bool            `json:"strict"`
 	InputSchema json.RawMessage `json:"input_schema"`
 }
 

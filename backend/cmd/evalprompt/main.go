@@ -6,7 +6,7 @@
 //
 //	evalprompt [-cases "02 11-recipe"] [-models "claude-haiku-4-5 claude-haiku-5-5"]
 //	           [-extra-dir folder] [-max-usd 0.50] [-runs 3] [-prices "model=input/output"]
-//	           [-dry-run]
+//	           [-thinking=false] [-dry-run]
 //	evalprompt copy-image   copy one image, as the child of the analysis (internal use)
 //
 // It reads ANTHROPIC_API_KEY from its environment, for a real run only, and never prints it. It
@@ -59,7 +59,9 @@ func main() {
 		os.Exit(imagecopy.RunChild(os.Stdin, os.Stdout))
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	err := run(ctx, os.Args[1:], os.Getenv, os.Stdout, func(key string) (analysis.Analyzer, error) { return anthropic.New(key) })
+	err := run(ctx, os.Args[1:], os.Getenv, os.Stdout, func(key string) (analysis.Analyzer, error) {
+		return anthropic.New(key, anthropic.WithHTTPClient(newHTTPClient(os.Stderr)))
+	})
 	stop()
 	if err != nil && !errors.Is(err, flag.ErrHelp) {
 		fmt.Fprintln(os.Stderr, "evalprompt:", err)
@@ -78,6 +80,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdout 
 	prices := flags.String("prices", "", "standard prices of other models, in dollars per million tokens: model=input/output")
 	maxUSD := flags.Float64("max-usd", defaultMaxUSD, "the most the run may spend, in dollars")
 	runs := flags.Int("runs", 1, "how many times every case is played, each time on a new database")
+	thinking := flags.Bool("thinking", true, "let the models think before they answer, as the service does")
 	dryRun := flags.Bool("dry-run", false, "send nothing, print the estimate")
 	if err := flags.Parse(args); err != nil {
 		return err
@@ -121,9 +124,14 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdout 
 		return fmt.Errorf("locate the binary for the image copy: %w", err)
 	}
 	cfg := promptev.Config{
-		Models: models, Prompt: analysisPrompt, MaxUSD: *maxUSD, DryRun: *dryRun, Runs: *runs,
+		Models: models, Prompt: analysisPrompt, MaxUSD: *maxUSD, DryRun: *dryRun, Runs: *runs, WithoutThinking: !*thinking,
 		CopierCommand: []string{executable, imagecopy.ChildCommand},
 	}
+	mode := "on, as in production"
+	if !*thinking {
+		mode = "off, the tool is forced"
+	}
+	fmt.Fprintln(stdout, "thinking:", mode)
 	if *dryRun {
 		return estimate(ctx, cfg, cases, stdout)
 	}
@@ -181,7 +189,7 @@ func playAndReport(ctx context.Context, cfg promptev.Config, cases []promptev.Ca
 		if files[c.Folder] != nil {
 			continue
 		}
-		file, err := promptev.CreateReport(c.Folder, day, cfg.Prompt.Version)
+		file, err := promptev.CreateReport(c.Folder, day, cfg.Prompt.Version, cfg.WithoutThinking)
 		if err != nil {
 			return err
 		}
@@ -200,12 +208,16 @@ func playAndReport(ctx context.Context, cfg promptev.Config, cases []promptev.Ca
 		if second == "" {
 			second = "none"
 		}
+		var total time.Duration
+		for _, d := range r.Durations {
+			total += d
+		}
 		rejected := r.Rejected.Reason
 		if rejected == "" {
 			rejected = "none"
 		}
-		fmt.Fprintf(stdout, "run %d  %-36s %-20s %-10s %d failed checks, %d blocking, rejected answer %s, %d removed links, %d missing facts, second pass %s, $%.4f\n",
-			r.Run, r.Case.Name, r.Model, r.Outcome, len(r.Failures), blocking, rejected, len(r.RemovedLinks), r.Second.After.Facts, second, r.CostUSD)
+		fmt.Fprintf(stdout, "run %d  %-36s %-20s %-10s %d failed checks, %d blocking, rejected answer %s, %d removed links, %d missing facts, second pass %s, %.1f s, $%.4f\n",
+			r.Run, r.Case.Name, r.Model, r.Outcome, len(r.Failures), blocking, rejected, len(r.RemovedLinks), r.Second.After.Facts, second, total.Seconds(), r.CostUSD)
 	}
 	played, playErr := promptev.Play(ctx, cfg, cases)
 	var errs []error

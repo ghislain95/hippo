@@ -47,12 +47,15 @@ const (
 	// MaxBodySize bounds the body of a batch, in bytes: 200 MiB, under the API's limit (RG-32,
 	// design.md D2).
 	MaxBodySize int64 = 200 << 20
-	// maxTokens is the output cap of a request; maxTokensRetried that of an item whose response
-	// was already cut once (RG-36). Sized for the tokenizer of Claude Haiku 5.5, which counts about
+	// maxTokens is the output cap of an answer; maxTokensRetried that of an item whose response
+	// was already cut once (RG-36), and of a second pass. The room to think comes on top. Sized for the tokenizer of Claude Haiku 5.5, which counts about
 	// 30% more tokens for the same text than that of Haiku 4.5 (haiku-5-5 design D2).
 	maxTokens        = 6000
 	maxTokensRetried = 12000
-	// toolName is the name of the only tool of a request, forced by tool_choice (ADR-0006).
+	// ThinkingTokens is what a request adds to the cap of its answer for the thinking, which counts in
+	// it (haiku-5-5 design D14): 12000 in all, 18000 for a retried item or a second pass.
+	ThinkingTokens = 6000
+	// toolName is the name of the only tool of a request (ADR-0006, ADR-0043).
 	toolName = "classify_item"
 )
 

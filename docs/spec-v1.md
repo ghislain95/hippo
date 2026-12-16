@@ -66,7 +66,7 @@ iPhone ──HTTPS (Tailscale)──► service Go ──► SQLite (+ images su
 | Extraction | go-readability (fork Readeck, voir [Extraction d'un élément](#extraction-dun-élément)) et `golang.org/x/net/html` ; PDF par `github.com/ledongthuc/pdf` et une couche de mise en page maison ; métadonnées des vidéos YouTube lues dans leur page, sinon par oEmbed, sans transcription en V1 ([ADR-0037](adr/0037-youtube-sans-transcription.md)) | [0008](adr/0008-extraction-et-reanalyse.md) |
 | IA | Claude Haiku 5.5, API Message Batches, SDK `github.com/anthropics/anthropic-sdk-go/v2` (v2.15.0), derrière l'interface `analysis.Analyzer` | [0005](adr/0005-haiku-batch.md), [0043](adr/0043-haiku-5-5.md) |
 | Copie des images pour l'IA | `golang.org/x/image` (WebP, mise à l'échelle) et `github.com/gen2brain/h265` (HEIC), dans un processus enfant (voir [Copie de l'image](#copie-de-limage)) | [0038](adr/0038-limite-memoire-384-mo.md) |
-| Sortie de l'IA | Outil `classify_item` forcé, validé par JSON Schema | [0006](adr/0006-sortie-structuree.md) |
+| Sortie de l'IA | Outil `classify_item`, proposé après une réflexion, validé par JSON Schema | [0006](adr/0006-sortie-structuree.md), [0043](adr/0043-haiku-5-5.md) |
 | Contrat d'API | OpenAPI 3.1, `oapi-codegen` côté Go, client TypeScript généré | [0017](adr/0017-contrat-openapi.md) |
 | Mobile | Expo (React Native), development build, extension de partage en Swift | [0012](adr/0012-appli-expo.md), [0014](adr/0014-extension-de-partage-autonome.md), [0036](adr/0036-extension-de-partage-swift.md) |
 | Installation iOS | Compte Apple gratuit + SideStore | [0013](adr/0013-distribution-ios-gratuite.md) |
@@ -362,7 +362,7 @@ Le format exact des requêtes, le prompt, les schémas des fiches et l'ordre de 
 **Budget de tokens**
 
 - Entrée : le contenu extrait seul, jamais le HTML, jusqu'à ~120 000 caractères ; pour une image, sa copie réduite à 1 568 px sur son grand côté (RG-38, [Copie de l'image](#copie-de-limage)). Haiku 5.5 la lit sans la réduire encore : elle compte au plus 3 136 tokens, un par carré de 28 px ([ADR-0043](adr/0043-haiku-5-5.md)).
-- Sortie : plafond de 6 000 tokens, 12 000 pour la seconde tentative d'une réponse coupée (RG-36) ; la longueur réelle suit la richesse du contenu.
+- Sortie : plafond de 12 000 tokens, dont 6 000 pour la réflexion, et 18 000 pour la seconde tentative d'une réponse coupée (RG-36) ; la longueur réelle suit la richesse du contenu.
 - Cache de prompt sur la partie fixe, le référentiel et l'outil.
 
 ### Extraction d'un élément
@@ -583,7 +583,7 @@ Mise en œuvre de RG-12 à RG-14, RG-30, RG-35 à RG-37, RG-50 à RG-59, RG-61, 
 
 #### Lecture des résultats
 
-- Le fichier des résultats est lu **une ligne à la fois**, par le lecteur de Hippo et non par le flux du SDK, qui s'arrête à la première ligne illisible. Une ligne fait **4 Mio au plus** (4 194 304 octets) : une sortie de 12 000 tokens fait environ 48 Ko. La mémoire est bornée à une ligne et sa forme décodée.
+- Le fichier des résultats est lu **une ligne à la fois**, par le lecteur de Hippo et non par le flux du SDK, qui s'arrête à la première ligne illisible. Une ligne fait **4 Mio au plus** (4 194 304 octets) : une sortie de 18 000 tokens, bloc de réflexion compris, fait environ 100 Ko. La mémoire est bornée à une ligne et sa forme décodée.
 - **Ligne illisible** : pas du JSON, sans `custom_id`, d'un type de résultat inconnu, `succeeded` sans message, ou plus de 4 Mio. Elle est sautée et comptée, la lecture continue ; son élément reste sans résultat. Une ligne vide n'est pas une ligne.
 - Un résultat dont le `custom_id` n'est pas un élément `submitted` de ce batch et de cet utilisateur est ignoré et compté (`unknown`). Une ligne répétée n'est appliquée qu'une fois.
 - **Contrôle de l'enveloppe**, une fois par batch, avant la première ligne : la version de l'enveloppe enregistrée dans le batch est comparée à celle du binaire. Différente (un redéploiement entre l'envoi et les résultats), chaque réponse `succeeded` remet son élément dans la file sans tentative comptée.
@@ -595,7 +595,7 @@ Mise en œuvre de RG-12 à RG-14, RG-30, RG-35 à RG-37, RG-50 à RG-59, RG-61, 
 | Ligne | Élément ensuite |
 | --- | --- |
 | `succeeded`, enveloppe du batch différente de celle du binaire | `extracted`, `batch_id` nul, tentatives et `last_error` inchangés |
-| `succeeded`, `stop_reason = max_tokens`, première fois | `extracted`, `batch_id` nul, `incomplete_retried` à 1, sans tentative ; plafond de 12 000 la nuit suivante (RG-36) |
+| `succeeded`, `stop_reason = max_tokens`, première fois | `extracted`, `batch_id` nul, `incomplete_retried` à 1, sans tentative ; plafond de 18 000 la nuit suivante (RG-36) |
 | `succeeded`, `stop_reason = max_tokens`, déjà retentée | `failed`, `last_error = too_long` (« fiche trop longue »), sans tentative ; contenu extrait gardé (RG-36) |
 | `succeeded`, autre `stop_reason`, ou validation en échec | Une tentative, `last_error = invalid_response` ; `extracted` avec `batch_id` nul, puis [redemandée tout de suite](#réponse-rejetée-redemandée-tout-de-suite), ou `failed` à la 3e tentative (RG-35) |
 | `succeeded`, réponse valide | `analyzed` ([écriture](#écriture-dune-réponse-valide)) |
@@ -612,7 +612,7 @@ Mise en œuvre de RG-12 à RG-14, RG-30, RG-35 à RG-37, RG-50 à RG-59, RG-61, 
 
 #### Validation
 
-L'ordre de validation d'une réponse, ses classes de motif et ce qui est rejeté sont dans [`prompt/README.md`](prompt/README.md#validation-dune-réponse). Les étapes qui ne lisent pas la base tournent dans `internal/analysis`, avant la transaction ; celles qui la lisent (type, template, catégorie) dans la transaction d'écriture. La première étape en échec rejette la réponse entière : rien n'est écrit, ni fiche, ni proposition, ni tag (RG-35). Seul écart toléré : un membre que le schéma ne connaît pas et qui est vide (`null`, `""`, `[]`, `{}`) est retiré avant la validation, et absent de la fiche enregistrée (RG-35, change `haiku-5-5`). Une réponse valide perd, avant son écriture, les [liens absents de la source](#liens-absents-de-la-source) (RG-37). Une réponse qui désigne un type ou une catégorie fusionnés entre-temps n'est pas un rejet : elle est rangée sous la cible finale, tant que la marque de suppression existe (RG-57, RG-74). Le schéma assemblé est compilé une fois au démarrage ; un schéma de fiche sans `x-schema-version` arrête le démarrage.
+L'ordre de validation d'une réponse, ses classes de motif et ce qui est rejeté sont dans [`prompt/README.md`](prompt/README.md#validation-dune-réponse). Les étapes qui ne lisent pas la base tournent dans `internal/analysis`, avant la transaction ; celles qui la lisent (type, template, catégorie) dans la transaction d'écriture. La première étape en échec rejette la réponse entière : rien n'est écrit, ni fiche, ni proposition, ni tag (RG-35). Seul écart toléré : un membre que le schéma ne connaît pas et qui est vide (`null`, `""`, `[]`, `{}`) est retiré avant la validation, et absent de la fiche enregistrée (RG-35, change `haiku-5-5`). Une chaîne vide dans un champ qui peut être `null` devient `null` : c'est ainsi que l'IA écrit une information inconnue dans le [schéma d'envoi](prompt/README.md#schéma-denvoi). Une réponse valide perd, avant son écriture, les [liens absents de la source](#liens-absents-de-la-source) (RG-37). Une réponse qui désigne un type ou une catégorie fusionnés entre-temps n'est pas un rejet : elle est rangée sous la cible finale, tant que la marque de suppression existe (RG-57, RG-74). Le schéma assemblé est compilé une fois au démarrage ; un schéma de fiche sans `x-schema-version` arrête le démarrage.
 
 **Déploiement d'un changement de schéma** : un schéma de fiche modifié sans changement de la version de l'enveloppe, déployé pendant qu'un batch est en cours, valide ses réponses contre le nouveau schéma, qui peut les rejeter avec une tentative. On déploie donc un tel changement quand aucun batch n'est en cours : la dernière ligne `analysis follow-up` du batch de la nuit donne `outcome=ended` ou `results_unavailable`.
 
@@ -663,7 +663,7 @@ Mise en œuvre de RG-12 à RG-14, RG-33, RG-35, RG-36, RG-61 à RG-64, RG-79 à 
 
 **Requête**
 
-- Celle que porterait le batch de la nuit pour cet élément, octet pour octet : le membre `params` de son segment (`Requests.WriteParams`), avec la partie fixe du prompt, le référentiel, l'outil forcé, le plafond de sortie (12 000 après une réponse coupée, RG-36), la copie de l'image (RG-38), à partir du contenu conservé (RG-63). Format : [`prompt/`](prompt/README.md).
+- Celle que porterait le batch de la nuit pour cet élément, octet pour octet : le membre `params` de son segment (`Requests.WriteParams`), avec la partie fixe du prompt, le référentiel, l'outil, la réflexion, le plafond de sortie (18 000 après une réponse coupée, RG-36), la copie de l'image (RG-38), à partir du contenu conservé (RG-63). Format : [`prompt/`](prompt/README.md).
 - Envoyée **une seule fois** à l'API Messages, au plein tarif, sans aucune nouvelle tentative d'un appel resté sans réponse, ni de Hippo ni du SDK : un second envoi serait une seconde facture. Deux autres appels peuvent suivre une réponse reçue : la [même requête après un rejet](#réponse-rejetée-redemandée-tout-de-suite), puis une [seconde passe](#contrôle-de-la-fiche-et-seconde-passe). Trois appels au plus pour une analyse ([client Anthropic](dev/conventions-backend.md#http-sortant)).
 - Corps écrit dans un fichier temporaire sans nom, 128 Mo au plus (`MaxMessageBody`, limite des requêtes de l'API, `413 request_too_large` au-delà, lue le 30 novembre 2026 sur https://platform.claude.com/docs/en/api/errors ; une requête de 120 000 caractères et d'une image réduite fait moins de 2 Mo).
 - Statuts acceptés : `extracted`, `analyzed` (réanalyse immédiate), `failed`.
@@ -685,7 +685,7 @@ Mise en œuvre de RG-12 à RG-14, RG-33, RG-35, RG-36, RG-61 à RG-64, RG-79 à 
 | Valide | `analyzed` ([écriture](#écriture-dune-réponse-valide)), puis [contrôle et seconde passe](#contrôle-de-la-fiche-et-seconde-passe) | `200` avec l'élément tel qu'il est à la fin ; `404` s'il a été supprimé entre-temps |
 | Invalide (validation en échec, autre `stop_reason`) | Une tentative, `last_error = invalid_response` ; `extracted`, fiche gardée s'il en avait une, puis [redemandée tout de suite](#réponse-rejetée-redemandée-tout-de-suite), ou `failed` à la 3e tentative (RG-35) | `200` avec l'élément tel qu'il est à la fin |
 | Refusée par le service comme invalide (`400 invalid_request_error`), hors facturation | Une tentative, `last_error = request_errored` ; même suite | `200` avec l'élément |
-| Coupée (`max_tokens`), première fois | `extracted`, `incomplete_retried` à 1, sans tentative ; prochaine analyse, de nuit ou immédiate, à 12 000 tokens ; la fiche d'une réanalyse reste (RG-36) | `200` avec l'élément |
+| Coupée (`max_tokens`), première fois | `extracted`, `incomplete_retried` à 1, sans tentative ; prochaine analyse, de nuit ou immédiate, à 18 000 tokens ; la fiche d'une réanalyse reste (RG-36) | `200` avec l'élément |
 | Coupée, déjà retentée | `failed`, `last_error = too_long`, sans tentative (RG-36) | `200` avec l'élément |
 | Valide, que la base refuse d'écrire | Une tentative, `last_error = storage_failed` ; même suite que l'invalide | `200` avec l'élément |
 | Aucune réponse utilisable : `400 invalid_request_error` de facturation (crédit épuisé, limite de dépense atteinte, reconnu à son message, logué `billing`), autre refus du service (401, 402, 403, 404, 409, 413, 429), erreur du service (500, 504, 529), délai, connexion perdue, réponse illisible ou de plus de 4 Mio, arrêt du service | Rien n'est écrit, aucune tentative | `503 analysis-unavailable` |
@@ -750,10 +750,10 @@ Mise en œuvre de RG-39, avec RG-12, RG-14, RG-37, RG-41, RG-61, RG-62, RG-64, R
 **Faits et passages manquants**
 
 - Faits : les nombres et versions, les options (`--option`, `-Xmx512m`), les noms à points, les noms `snake_case` et `CLÉ=valeur` du contenu. Présents s'ils sont dans un texte ou un nombre de la fiche, ou dans le titre, quelle que soit l'écriture : séparateurs français ou anglais, nombre en lettres, heures en minutes.
-- Écartés : les passages qui ne sont qu'une date, un temps de lecture, une note ou un compte (avis, commentaires, commits), les numéros d'une liste ou d'une étape.
+- Écartés : les passages qui ne sont qu'une date, un temps de lecture, une note ou un compte (avis, commentaires, commits), les phrases qui renvoient à d'autres pages (« À lire aussi… », « Vous aimerez aussi… », « Voir aussi : … »), sauf si elles contiennent une option, un nom de code ou `CLÉ=valeur`, les numéros d'une liste ou d'une étape.
 - 40 passages de 300 caractères au plus partent à l'IA, dans l'ordre du contenu.
 
-**Requête** : même modèle, même outil, même système que la première ; plafond de 12 000 tokens ; un message de quatre blocs ([format](prompt/system-prompt.md#message-utilisateur--la-seconde-passe)).
+**Requête** : même modèle, même outil, même réflexion, même système que la première ; plafond de 18 000 tokens ; un message de quatre blocs ([format](prompt/system-prompt.md#message-utilisateur--la-seconde-passe)).
 
 **Gardes, juste avant l'appel, dans cet ordre** : aucun arrêt demandé ; élément relu, qui existe, n'est pas privé et est encore `analyzed` avec la fiche contrôlée (même `analyzed_at`) ; dépense du mois sous `MONTHLY_BUDGET_USD`. L'appel part une fois, sans nouvelle tentative. Une réponse reçue est enregistrée dans `analysis_calls`, quel que soit son sort.
 
@@ -782,7 +782,7 @@ Sinon la première fiche reste. Il n'y a jamais de troisième passe.
 Mise en œuvre de RG-14, RG-35, RG-36 et RG-90 par E3-07 (change `analyze-and-retry`, novembre 2026). `Pass.Retry` et `store.RetryItem`.
 
 - Une transaction `BEGIN IMMEDIATE`, sans le verrou de la passe ni le budget : rien n'est envoyé. La réanalyse se fait la nuit suivante, au tarif du batch.
-- **Élément `failed`** : `extracted`, `batch_id` nul, `attempts` à 0, `last_error` nul. `incomplete_retried` est gardé : un élément en échec « fiche trop longue » a encore une tentative à 12 000 tokens.
+- **Élément `failed`** : `extracted`, `batch_id` nul, `attempts` à 0, `last_error` nul. `incomplete_retried` est gardé : un élément en échec « fiche trop longue » a encore une tentative à 18 000 tokens.
 - **Élément `analyzed`** : `extracted` pour une réanalyse la nuit suivante (**réanalyse en file**) ; sa fiche, son classement et `analyzed_at` restent jusqu'à la nouvelle fiche (RG-36), écrite selon les mêmes règles (RG-61, RG-62).
 - **Refus**, rien n'est écrit : inconnu, supprimé ou d'un autre utilisateur, `404` ; privé, `409 private-item` (RG-14) ; `queued`, `extracted` ou `submitted`, `409 not-retryable`.
 - Un élément relancé pendant la passe de nuit n'est pas dans sa sélection : il attend la nuit suivante. Relancé pendant son analyse immédiate, il reçoit le résultat de l'appel.
@@ -1440,21 +1440,26 @@ Deux conteneurs : le service Go et un sidecar Tailscale qui le publie en HTTPS s
 
 ## Coûts et garde-fous
 
-À 20 éléments par jour, la V1 coûte environ 0,30 à 0,70 $ par mois selon la part de contenus techniques ([ADR-0043](adr/0043-haiku-5-5.md)). C'est un calcul ; avec Haiku 4.5, c'était 2 à 4 $.
+À 20 éléments par jour, la V1 coûte environ **0,85 à 1,25 $ par mois** ([ADR-0043](adr/0043-haiku-5-5.md)) ; avec Haiku 4.5, c'était 2 à 4 $.
+
+- **Batch** : 0,50 à 0,90 $, selon la part d'articles techniques.
+- **Appels directs** : environ 0,35 $, avec les fréquences du [passage de validation](../backend/testdata/eval/reports/2026-12-16-prompt-v5-2.md) du jeu de test (16 décembre 2026, 36 fiches) : 2 réponses redemandées et 5 secondes passes. Les analyses immédiates demandées à la main viennent en plus.
+- **Au pire** : rien que des articles techniques, chacun redemandé puis complété, environ 4,70 $ par mois, tout près du budget de 5 $, qui arrête alors le reste (RG-81).
 
 Tarifs de Haiku 5.5 relevés le 15 décembre 2026 : 0,10 $ / 0,50 $ par million de tokens (entrée / sortie), moitié prix via l'API Batch. Ils sont en configuration, à vérifier sur la page de tarifs d'Anthropic quand le modèle change ([prix et formule du coût](#tokens-et-coût)).
 
-| Cas | Hypothèse | Coût par élément (batch) |
-| --- | --- | --- |
-| Astuce, recette, lieu, note | 5 900 tokens entrée, 650 sortie | ~0,0005 $ |
-| Article technique | 7 800 tokens entrée, 2 600 sortie | ~0,001 $ |
-| Très long contenu | 39 000 tokens entrée, 5 200 sortie | ~0,003 $ |
-| Capture d'écran | image + prompt, 1 000 sortie | ~0,0007 $ |
-| Analyse immédiate (hors batch, plein tarif) | contenu habituel ; article long | ~0,0025 $ ; ~0,007 $ |
-| Seconde passe (hors batch, plein tarif) | article technique : 11 000 tokens entrée, 3 000 sortie | ~0,0026 $ |
-| Réponse rejetée redemandée (hors batch, plein tarif) | comme une analyse immédiate ; 2 réponses sur 36 au passage du 16 décembre 2026 | ~0,0025 $ ; ~0,007 $ |
+Tokens mesurés au même passage, réflexion comprise dans la sortie. Les coûts sont calculés sans le gain du cache, qui n'est pas garanti.
 
-**Garde-fous** : crédits prépayés sans recharge automatique ; budget mensuel applicatif (`MONTHLY_BUDGET_USD`, 5 $) vérifié avant chaque envoi ; plafonds de 200 éléments et 200 Mio par batch, ~120 000 caractères en entrée, 6 000 tokens en sortie. Clé d'API dédiée au projet. Pour le batch de la nuit, les gardes s'appliquent dans cet ordre : clé d'API, batch sans coût enregistré, budget du mois ([détail](#envoi-du-batch-de-la-nuit)). Pour l'analyse immédiate, une à la fois, budget vérifié sous le verrou ([ordre des refus](#analyse-immédiate)). Une réponse rejetée redemandée une fois et une seconde passe au plus par analyse, budget relu avant chaque appel ([gardes](#contrôle-de-la-fiche-et-seconde-passe)) ; au pire, une sur chaque élément, la V1 coûte environ 1,50 $ par mois. Aucune nouvelle tentative automatique d'un envoi : un envoi de batch à l'issue inconnue est réconcilié plutôt que renvoyé, un appel direct sans réponse n'est pas renvoyé.
+| Cas | Hypothèse | Coût par élément |
+| --- | --- | --- |
+| Astuce, recette, lieu, note (batch) | 12 000 tokens entrée, 1 000 sortie | ~0,0009 $ |
+| Article technique (batch) | 13 500 tokens entrée, 3 300 sortie | ~0,0015 $ |
+| Très long contenu (batch) | calcul, pas une mesure : 56 000 tokens entrée, 6 000 sortie | ~0,0043 $ |
+| Capture d'écran (batch) | calcul, pas une mesure : 14 600 tokens entrée, image comprise, 1 300 sortie | ~0,0011 $ |
+| Analyse immédiate ou réponse redemandée (plein tarif) | élément court ; article technique | ~0,0017 $ ; ~0,0030 $ |
+| Seconde passe (plein tarif) | article technique : 15 700 tokens entrée, 3 500 sortie | ~0,0033 $ |
+
+**Garde-fous** : crédits prépayés sans recharge automatique ; budget mensuel applicatif (`MONTHLY_BUDGET_USD`, 5 $) vérifié avant chaque envoi ; plafonds de 200 éléments et 200 Mio par batch, ~120 000 caractères en entrée, 12 000 tokens en sortie (18 000 pour une réponse coupée retentée ou une seconde passe). Clé d'API dédiée au projet. Pour le batch de la nuit, les gardes s'appliquent dans cet ordre : clé d'API, batch sans coût enregistré, budget du mois ([détail](#envoi-du-batch-de-la-nuit)). Pour l'analyse immédiate, une à la fois, budget vérifié sous le verrou ([ordre des refus](#analyse-immédiate)). Une réponse rejetée redemandée une fois et une seconde passe au plus par analyse, budget relu avant chaque appel ([gardes](#contrôle-de-la-fiche-et-seconde-passe)) . Aucune nouvelle tentative automatique d'un envoi : un envoi de batch à l'issue inconnue est réconcilié plutôt que renvoyé, un appel direct sans réponse n'est pas renvoyé.
 
 ## Risques et points à vérifier
 

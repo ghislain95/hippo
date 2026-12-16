@@ -347,6 +347,22 @@ func TestResults(t *testing.T) {
 		}
 	})
 
+	t.Run("a line with a long thinking block is read, the block left out", func(t *testing.T) {
+		// 18 000 tokens of thinking, the whole cap, at 4 bytes a token: its signature holds them
+		// encrypted, in base64. Ten times that still fits.
+		thinking := `{"type":"thinking","thinking":"","signature":"` + strings.Repeat("A", 10*18_000*4*4/3) + `"},`
+		s, _ := resultsServer(t, func(w http.ResponseWriter) {
+			_, _ = io.WriteString(w, succeededLine("a", "tool_use", thinking+toolUse, fullUsage)+"\n")
+		})
+		results, errs := readAll(t, s)
+		if len(errs) != 0 || len(results) != 1 || len(results[0].ToolCalls) != 1 || results[0].Usage.Output != 340 {
+			t.Fatalf("read %d results, %v; want the line and its tool call", len(results), errs)
+		}
+		if strings.Contains(fmt.Sprintf("%+v", results[0]), "AAAA") {
+			t.Error("the result holds the thinking block")
+		}
+	})
+
 	t.Run("a line of 4 MiB and one byte is unreadable, the next line is read", func(t *testing.T) {
 		long := `{"custom_id":"long","result":{"type":"expired"},"pad":"` // a valid line once padded
 		pad := anthropic.MaxResultLine + 1 - len(long) - len(`"}`)
