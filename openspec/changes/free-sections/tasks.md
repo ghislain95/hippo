@@ -60,6 +60,9 @@ Each scenario of the deltas is one test named after it, written first and seen f
 - [x] 8b.6 `factcheck`: « quarante » and « quarantaine », once rewritten by the linter, hold 40 again; a test compares the whole table, and misspell leaves both words alone
 - [x] 8b.7 After the last gate run (D14): an unknown member beside the fiche, and the members of the envelope written after a fiche as text; tests first, replay of the rejected answers, the two documents
 - [x] 8b.8 After the end-to-end review: the words of an unknown member compared too, the fiche read once and 20 such members at most, three surviving mutants killed; D11, D14, the delta and the two documents follow, with the schema really sent and the figures of the final reports
+- [x] 8b.9 After the second review: a negative sentence repeats only whole, a value without word only as written, a placeholder only under its name; tests of each negation and bound, replay with `-v7-9.md`
+- [x] 8b.10 A useful member in the wrong place becomes a free section (D15): tests first, the table of the headings checked against the schemas, the count `moved_members`, replay; D11, the delta and the two documents follow
+- [x] 8b.11 A second copy of a member of the fiche, with the same value, is left out (D15): tests first, replay, the delta and the document follow
 
 ## 9. Gate (paid)
 

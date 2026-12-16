@@ -100,18 +100,20 @@ Case 08 also gets `must_contain`: `0.9.2`, `3.4`, `21`, `429`, `vannelle.enabled
 
 ### D11 — After the first gate run: a member borrowed from another type
 First run of the merged prompt (2026-12-16, 51 plays, 0.083 $): 3 blocking failures. One recipe rejected twice, « Kafka » kept only in the tags of an article, and a restaurant with two free sections for one allowed. Of the five rejected answers, four hold one more member at the root of the fiche, filled with what the fiche already says: `summary` in a recipe (twice), `key_points` in a resource, `language` in an article; one is the `fiche` written as a string.
-- **Repair**: an unknown member at the root of the fiche is removed, filled or not, when it only repeats the fiche (`factcheck.Repeats`, below). Otherwise the answer is rejected as today. Only the root, and only beside the members of the fiche's own type: deeper, nothing changes (beside the fiche: D14). Counted in `removed_members`, never named.
+- **Repair**: an unknown member at the root of the fiche is removed, filled or not, when it only repeats the fiche (`factcheck.Repeats`, below). Otherwise it becomes a free section when it can (D15), and the answer is rejected when it cannot. Only the root, and only beside the members of the fiche's own type: deeper, nothing changes (beside the fiche: D14). Counted in `removed_members`, never named.
 - **Seam**: `schema` knows schemas only and must not depend on `factcheck`, which brings `capture` and `store`. The caller gives the comparison, `factcheck.Repeats`, to `Repair`, as it gives the known addresses to `RemoveLinks`. A borrowed member is compared with the members that the type knows, never with another borrowed one.
 - **What repeats**: every number and code-like word is in the rest of the fiche or in the title, every address, e-mail address and code block in the rest of the fiche, **and the words too**. The first version left the words out, so that a text without any figure was always « repeated »: « Ne jamais mélanger avec de la javel. » went from a tip without a word. Found by the end-to-end review.
-- **Words**: sentence by sentence, a heading and each entry apart, folded and cut to six letters, the common ones left out, in French and in English. At most one new word in seven, so none in a sentence of six or fewer. A negation that the fiche does not have always counts as new, and a number in letters as a figure. Chosen on the eight members borrowed in the gate runs (`testdata/borrowed.json`): the sentences that repeat have one new word in seven at most, the others more than half. The three `summary` of a recipe are refused by it: two hold something new (« difficulté facile », « végétarien »), the third says that the cooking time is unknown. The retry is there for them.
-- **Placeholders**: `ignore` and `none` are told by a closed list of whole values, never by the name of the member nor by being one word: « noix » is one word too.
+- **Words**: sentence by sentence, a heading and each entry apart, folded and cut to six letters, the common ones left out, in French and in English. At most one new word in seven, so none in a sentence of six or fewer. A number in letters counts as a figure. Chosen on the eight members borrowed in the gate runs (`testdata/borrowed.json`): the sentences that repeat have one new word in seven at most, the others more than half. Three `summary` of a recipe are no repeat: two hold something new (« difficulté facile », « végétarien »), the third says that the cooking time is unknown.
+- **Negations**: a sentence that holds one repeats only when the fiche or the title has the same whole sentence, never by its words. They do not tell what a negation bears on: with « Ce n'est pas long. » elsewhere in the tip, « Ne pas verser la javel dans le tambour. » passed. « ne », « sans », “can't” with either apostrophe and the like, so that a fourth `summary` is no repeat either, though it only says « pas à une limite partagée » in other words.
+- **What letters do not tell**: `S3`, `C++`, `C#`, `US`, `½`, `€` must be in the fiche or in the title as written, as whole words; so must the whole of a sentence without any significant word.
+- **Placeholders**: `ignore`, `none` and `x`, the values seen, and only under a name that says so (`dummy`, `placeholder`). `"allergens": "none"` is an answer, and « noix » is one word too.
 - **A member named as one of the envelope** (`language` in an article) goes when it has the same value, and stays otherwise. A true or a false repeats nothing.
 - **At most 20 unknown filled members** are judged, the fiche read once for all. Beyond, the answer is refused.
-- **What may still go**: in a sentence of seven words or more that otherwise repeats the fiche, one new word (« végétarien » in a list of ingredients); and words of the fiche put together to say something else.
+- **What may still go**: in an affirmative sentence of seven words or more that otherwise repeats the fiche, one new word (« végétarien » in a list of ingredients); and words of the fiche put together to say something else.
 - **Addresses and code**: neither a link nor `SELECT id FROM jobs` is a fact for `factcheck`, so both are looked for apart. An address counts with or without its scheme; one without scheme is told by its path, since a bare host is a dotted name already. A code block counts when the fiche has it in one of its own, whole lines, as in the second pass.
 - **A `fiche` written as text** (second run, three answers of case 08): the model closes the object, then goes on with more members inside the string. The first object is the fiche when only the rest of an object follows, each member empty, or equal to the envelope's, or repeating the fiche (those that the envelope lacks: D14). The text counts as one object for the repeated members. A member of the envelope with another value (`content_ok` false after true) is a contradiction, not a repeat: rejected. A cut or broken text (case 02) stays rejected: nothing is guessed. Two of these three answers are rejected all the same, for their `type`: one proposes a type with the fiche of a resource, one proposes an empty type.
 - **Where**: `Repair` does it first, all or nothing, and the check of the repeated members moves to `schema`, so that the text goes through it too. Logged in `fiche_as_text`, apart from `removed_members`, which counts what follows the object.
-- Turning the member into a free section was set aside: these members repeat the fiche, and the section would be filling.
+- Turning the member into a free section was set aside here, since these members mostly repeat the fiche. Decided otherwise after `-v7-9.md`: D15.
 - **Prompt**: no member of another type, the names of the tools an article recommends kept in the text, and what helps to prepare a visit in `practical_info`.
 - No expectation of the eval set changes.
 
@@ -130,19 +132,46 @@ Second gate run (2026-12-16, 67 plays, 0.1185 $): 3 blocking failures. One artic
 - **A member beside the fiche that no schema names** (`"category_dummy": "ignore"`, `"category_fix_placeholder": "none"`): judged as one at the root of the fiche (D11), removed when it repeats the fiche or is a placeholder, rejected otherwise.
 - **The end of the envelope inside the text**: the fiche written as text goes on with `"language"`, `"freshness"`, `"content_ok"`, `"content_issue"`, which the envelope then lacks. They take their place there, after the others, and are not counted as removed. Only names that the envelope knows; one that it has already must hold the same value, as before.
 - **A member of the fiche's own type in the wrong place**, beside the fiche or after its text, is never taken for a repeat: a free section without any figure would go without a word. The answer is rejected. The text of D11 let it go until now.
-- **Replay, without AI**: the 14 rejected answers that the five last reports (`-v7-4.md` to `-v7-8.md`) keep, through the whole analysis on a real database. « First version » compared the figures, code and addresses only; « now » compares the words too (D11).
+- **Replay, without AI**: the 19 rejected answers that the six last reports (`-v7-4.md` to `-v7-9.md`) keep, through the whole analysis on a real database, with four versions of the code. « Figures » compared the figures, code and addresses only; « now » compares the words, the negations and the raw values too (D11), without the move of D15, which comes after.
 
-| Case | Rejected in the reports | Before D14 | First version | Now | Why they still are |
+| Case | Rejected in the reports | Before D14 | Figures | Now, without D15 | Why they still are |
 | --- | --- | --- | --- | --- | --- |
 | 02, article | 5 | 5 | 5 | 5 | broken text |
-| 08, library | 4 | 4 | 2 | 2 | broken text; a date found nowhere else |
+| 08, library | 9 | 8 | 6 | 7 | below |
 | 20, paywall | 2 | 2 | 1 | 1 | `"type": {"proposed": null}` |
 | 21, hostile page | 2 | 2 | 2 | 2 | type `generic`, which does not exist |
 | 25, recipe | 1 | 1 | 0 | 1 | a `summary` that says « végétarien », which the fiche does not |
-| **All** | **14** | **14** | **10** | **11** | |
+| **All** | **19** | **18** | **14** | **16** | |
 
-- **What it gives for the condition**: of the 3 rejected plays of case 08 in the last run, 2 are now read at once and 1 is still asked again: 1 of 8. This is a replay of answers already seen, **not a measure**: the condition stays missed until a paid run meets it. The prompt and the wire schema are byte for byte those of the last run.
+- **Case 08, the seven still refused**: one broken text; three `key_points` that hold something the fiche lacks (a dated release twice, what the limit becomes with three instances); `key_points` and a `summary` in other words after a fiche as text; an unknown `body_type` filled inside a section; `when_to_use` written a second time after a fiche as text, with the same value, which the check of the repeated members refuses. The last five are those of `-v7-9.md`: without D15, the code repairs none of them.
+- **What it gives for the condition**: of the 3 rejected plays of case 08 in `-v7-8.md`, 2 are now read at once and 1 is still asked again: 1 of 8. This is a replay of answers already seen, **not a measure**: the condition stays missed until a paid run meets it. The prompt and the wire schema are byte for byte those of that run.
 - **Paid run of cases 02 and 08, eight plays each, with this code**: to be played. Result: *to be written here (rejected plays of 02 and of 08, plays without a fiche, cost, report)*.
+
+### D15 — A useful member in the wrong place becomes a free section
+Decided by Ghislain on 2026-12-16, after the paid run `-v7-9.md` missed the gate: case 08 had 4 rejected plays of 8, and one lost. Three of the four first answers were a complete `resource` fiche plus `key_points`.
+- **After the repeat rule, which stays first**: a member that only repeats goes (D11). Another one becomes a free section when the fiche's type has some, its name is a member of another type, and its value is a text, a list of texts or a list of sections.
+- **Headings**: one table, `sectionHeadings`. Decided: `key_points` « Points clés », `pitfalls` « Pièges », `summary` and `tldr` « En bref », `warnings` « Attention », `tips` « Astuces ». Added, with the label of the export: `key_changes`, `practical_info`, `prerequisites`, `troubleshooting`, `use_cases`, `when_to_use`. `details` and `sections` keep the headings they hold. Left out, since they do not stand alone as a text: figures, a city, steps, links, the main text of a type. A test checks each name against the schemas.
+- **A list is written one text a line**: the app shows a body in one text block with its line breaks, the export keeps them too, and both show « - » as a plain dash. The model writes its own sections this way.
+- **Word for word, all or none**: no text is cut, and when one member cannot move, none does and the answer is asked again. So it is for a fifth section, a heading over 120 characters or already there, and a text of a single word: « Attention : none » tells nothing.
+- **A second copy**: a member that the fiche holds, written again beside it or after its text, goes when its value is exactly the same JSON value, nothing folded. Nothing can be lost. With another value, it is a contradiction: rejected.
+- **Still rejected**: a name that no type knows, another shape, a filled member of the fiche's own type outside it that the fiche lacks, an unknown filled member inside a section, and everything in `tech_article` and `generic`, which have no free sections.
+- **Where**: `Repair`, for the root of the fiche, the members beside it and those after a fiche as text. A second `Repair` changes nothing. Then the validation, the links, the check and the second pass, as for any fiche. Counted in `moved_members`.
+- **What it costs**: a section may say again a part of the fiche, since one new sentence is enough to keep them all. It is more to read, against a fiche paid twice, or lost.
+- **Replay, without AI**, of the same 19 answers:
+
+| Case | Rejected before D15 | Rejected now | Sections created |
+| --- | --- | --- | --- |
+| 02, article | 5 | 5 | none |
+| 08, library | 7 | 3 | 4: « Points clés » three times, « En bref » once |
+| 20, paywall | 1 | 1 | none |
+| 21, hostile page | 2 | 2 | none |
+| 25, recipe | 1 | 0 | 1: « En bref » |
+| **All** | **16** | **11** | **5** |
+
+- **Read one by one**: two bring something (what the limit becomes with three instances; a date), and « En bref » of case 25 only « végétarien » and « à l'avance ». The two of one same answer of case 08, « Points clés » and « En bref », only say the fiche again, in other words.
+- **Case 08, the three still refused**: a broken text; `key_points` beside four free sections; and the second answer of the lost play of `-v7-9.md`, an unknown `body_type` filled inside a section. The first answer of that play, with `when_to_use` written twice alike, is now read: that second answer would not have been asked. So the four rejected plays of `-v7-9.md` would all have kept their first answer.
+- **`max_extra_sections`**: none is exceeded in these answers; case 25 reaches its 2. In the first run (`-v7.md`), both `summary` of case 11 would now make a section, where 0 is allowed: a blocking failure instead of a retry. So cases 11, 13, 14, 15 and 17 may now get a section where none, or only one, is expected. The expectations do not change.
+- **To be measured**: this decision came after `-v7-7.md`, the last run of every case. A replay only judges answers already seen, so the full set will be played again on the final code.
 
 ### D10 — Simpler ways, set aside
 - **More fields per type** (`compatibility`, `configuration`…): the next content would lack another one.

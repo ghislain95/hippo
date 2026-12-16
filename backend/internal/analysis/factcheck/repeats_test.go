@@ -42,8 +42,7 @@ func TestRepeats(t *testing.T) {
 		{`{"summary":["Rincer la limite.","Ranger."]}`, false},
 		{`{"summary":{"heading":"Prudence","body":"Rincer la limite."}}`, false}, // a heading of its own
 		{`{"summary":"Ne pas rincer la limite de l'instance, le lot de jobs à l'eau froide, hors du port."}`, false},
-		{`{"summary":"Rincer sans pause."}`, true}, // a negation that the fiche has
-		{`{"summary":"Puis c'est tout."}`, true},   // nothing but common words
+		{`{"summary":"Puis c'est tout."}`, false}, // nothing but common words: judged as a whole
 		{`{"summary":["",null]}`, true},
 		{`{"size":"XL"}`, false},
 		{`{"language":"fr"}`, false}, // the envelope tells: schema.Repair
@@ -67,13 +66,20 @@ func TestRepeats(t *testing.T) {
 		{`{"address":"place du Marché, Lille"}`, false},
 		{`{"allergens":"Noix"}`, false},
 
-		// Placeholders: the whole value, from a closed list.
+		// Placeholders: the whole value, and a name that says so.
 		{`{"category_dummy":"ignore"}`, true},
-		{`{"category_fix_placeholder":"None"}`, true},
-		{`{"a":" N/A "}`, true},
-		{`{"a":["ignore"]}`, false},
-		{`{"a":"ignore les limites"}`, false},
-		{`{"dummy":"Vinaigre"}`, false}, // a name proves nothing
+		{`{"category_dummy":"none"}`, true},
+		{`{"category_dummy":"x"}`, true},
+		{`{"size":"x"}`, false},
+		{`{"category_fix_placeholder":" None "}`, true},
+		{`{"placeholder":"ignore"}`, true},
+		{`{"category_dummy":["ignore"]}`, false},
+		{`{"category_dummy":"ignore les limites"}`, false},
+		{`{"category_dummy":"Vinaigre"}`, false},
+		{`{"allergens":"none"}`, false},
+		{`{"warnings":"None"}`, false},
+		{`{"note":"ignore"}`, false},
+		{`{"dummyload":"none"}`, false},
 
 		// Addresses, with or without their scheme.
 		{`{"summary":"Lire https://docs.example.org/outil/guide."}`, true},
@@ -87,6 +93,7 @@ func TestRepeats(t *testing.T) {
 		{`{"links":[{"label":"Guide","url":"https://example.net/guide"}]}`, false},
 		{`{"summary":"www.docs.example.net"}`, false},
 		{`{"contact":"aide@example.org"}`, true},
+		{`{"contact":"Aide@Example.ORG"}`, true},
 		{`{"contact":"guide@example.org"}`, false},
 
 		// Code blocks: the same whole lines in one of the fiche.
@@ -106,6 +113,9 @@ func TestRepeats(t *testing.T) {
 	if factcheck.Repeats("https://example.net/a", json.RawMessage(rest))(json.RawMessage(`{"url":"https://example.net/a"}`)) {
 		t.Error("an address that only the title holds counts as one of the fiche")
 	}
+	if !factcheck.Repeats("", json.RawMessage(`{"template":"tip","tip":"Contact : Aide@Example.ORG"}`))(json.RawMessage(`{"contact":"aide@example.org"}`)) {
+		t.Error("the capitals of an address count")
+	}
 	if factcheck.Repeats("", json.RawMessage(`[]`))(json.RawMessage(`{"a":"ignore"}`)) {
 		t.Error("a fiche that is not an object was read")
 	}
@@ -114,7 +124,7 @@ func TestRepeats(t *testing.T) {
 // TestRepeatsOfTheGateRuns judges the members that the model borrowed in the gate runs of prompt v7, on
 // the fictional cases of the eval set, each with the fiche it stood in. The share of new words that
 // a sentence may have was chosen on them. Refused: « facile », « végétarien », « à l'avance », a date,
-// and one that only says that the cooking time is unknown.
+// and two for a negation that the fiche does not write alike, though they add nothing.
 func TestRepeatsOfTheGateRuns(t *testing.T) {
 	t.Parallel()
 	raw, err := os.ReadFile("testdata/borrowed.json")
@@ -132,6 +142,130 @@ func TestRepeatsOfTheGateRuns(t *testing.T) {
 	for _, b := range borrowed {
 		if got := factcheck.Repeats(b.Title, b.Fiche)(b.Member); got != b.Repeats {
 			t.Errorf("%s: %t, want %t: %s", b.Name, got, b.Repeats, b.Member)
+		}
+	}
+}
+
+// TestRepeatsNegation: a negation turns a sentence over, whatever its other words.
+func TestRepeatsNegation(t *testing.T) {
+	t.Parallel()
+	judge := func(tip, sentence string) bool {
+		t.Helper()
+		rest, err := json.Marshal(map[string]any{"template": "tip", "tip": tip, "warnings": []string{"Ce n'est pas long, jamais."}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		borrowed, err := json.Marshal(map[string]any{"pitfalls": []string{sentence}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return factcheck.Repeats("Laver **sans** javel", rest)(borrowed)
+	}
+	const tip = "Verser la javel dans le tambour, use the filter, can do it, will have it and is not long."
+	for _, sentence := range []string{
+		"Ne pas verser la javel dans le tambour.", "Ne jamais verser la javel.", "Verser jamais la javel.", "Verser sans javel.",
+		"Verser aucun javel.", "Verser aucune javel.", "Rien dans le tambour.", "Ni javel ni tambour.", "Javel : non.", "Verser guère la javel.",
+		"Nul filter dans le tambour.", "Nulle javel dans le tambour.", "Ne verser la javel que dans le tambour.", "N'use the filter.",
+		"No filter.", "Not the filter.", "Never use the filter.", "Nor the filter.", "None use the filter.", "Nothing in the filter.",
+		"Nobody use the filter.", "Neither javel, filter.", "Use it without the filter.", "Cannot use the filter.",
+		"Can't use the filter.", "Can’t use the filter.", "Can‘t use the filter.", "Canʼt use the filter.", "CAN'T USE THE FILTER.",
+		"Won't use the filter.", "Don't use the filter.", "Don’t use the filter.", "Doesn't use the filter.", "Didn't use the filter.",
+		"Isn't long.", "Aren't long.", "Wasn't long.", "Weren't long.", "Hasn't the filter.", "Haven't the filter.", "Hadn't the filter.",
+		"Shouldn't use the filter.", "Wouldn't use the filter.", "Couldn't use the filter.", "Mustn't use the filter.", "Needn't use the filter.",
+		"Cant use the filter.", "Wont use the filter.", "Doesnt use the filter.", "Isnt long.",
+	} {
+		if judge(tip, sentence) {
+			t.Errorf("%q repeats a fiche that says the contrary", sentence)
+		}
+		for _, same := range []string{sentence, strings.ToUpper(sentence), "**" + strings.TrimSuffix(sentence, ".") + "**"} {
+			if !judge(tip+" "+sentence, same) {
+				t.Errorf("%q does not repeat the same sentence", same)
+			}
+		}
+	}
+	for _, sentence := range []string{"Laver sans javel.", "Ce n’est pas long, jamais !"} { // the title, another entry
+		if !judge(tip, sentence) {
+			t.Errorf("%q does not repeat the same sentence", sentence)
+		}
+	}
+	for _, sentence := range []string{"Ce n'est pas long.", "Ce n'est pas long, jamais, dans le tambour."} { // a part, and more
+		if judge(tip, sentence) {
+			t.Errorf("%q passes for another sentence", sentence)
+		}
+	}
+	// Each negation alone, among enough repeated words for a new one to pass.
+	for _, word := range strings.Fields("ne n' pas jamais sans aucun aucune rien ni non guère nul nulle no not never nor none nothing nobody " +
+		"neither without cannot can't won't don't doesn't didn't isn't aren't wasn't weren't hasn't haven't hadn't shouldn't wouldn't couldn't " +
+		"mustn't needn't ain't cant wont doesnt didnt isnt arent wasnt werent hasnt havent hadnt shouldnt wouldnt couldnt mustnt neednt") {
+		const words = "laver peler couper saler poivrer cuire mixer verser servir"
+		if !judge(words, words+" congeler") {
+			t.Fatal("a new word among nine is refused: the test proves nothing")
+		}
+		for _, written := range []string{word, strings.ToUpper(word), strings.ReplaceAll(word, "'", "\u2019")} {
+			if judge(words+" can won don doesn didn isn aren wasn weren hasn haven hadn shouldn wouldn couldn mustn needn ain", words+" "+written+" saler") {
+				t.Errorf("%q among repeated words repeats", written)
+			}
+		}
+	}
+	if judge("Ne pas dépasser 5 bars, puis 50 bars.", "Ne pas dépasser 50 bars.") {
+		t.Error("the figure of a negative sentence does not count")
+	}
+}
+
+// TestRepeatsRaw: what the words do not tell is looked for as it is written, as a whole word.
+func TestRepeatsRaw(t *testing.T) {
+	t.Parallel()
+	const tip = "Choisir le format A4, ou HTTP2 et C++, aux US (USA) : ½ tasse, 1½ litre, 12 €, S30 et « B2 ». Puis `F#`."
+	for value, want := range map[string]bool{
+		"A4": true, "HTTP2": true, "C++": true, "US": true, "½": true, "€": true, "B2": true, "F#": true, "12": true, "A4.": true, " A4 ": true,
+		"12 €": true, "S30 et B2": true,
+		"S3": false, "HTTP": false, "HTTP3": false, "C#": false, "C": false, "C+": false, "F": false, "A": false, "a4": false, "us": false,
+		"€€": false, "¾": false, "1/2": false, "-": false, "A4 B2": false, "fr": false,
+		// The same, among words that the fiche has.
+		"Choisir le format A4": true, "Choisir C++": true, "Choisir ½ tasse": true, "Choisir le format A5": false, "Choisir C#": false,
+		"Choisir ¾ tasse": false, "Choisir le format US": true, "Choisir le format IT": false, "12 $ le litre": false,
+	} {
+		rest, err := json.Marshal(map[string]string{"template": "tip", "tip": tip})
+		if err != nil {
+			t.Fatal(err)
+		}
+		borrowed, err := json.Marshal(map[string]string{"size": value})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := factcheck.Repeats("Un titre", rest)(borrowed); got != want {
+			t.Errorf("Repeats(%q) = %t, want %t", value, got, want)
+		}
+	}
+	if !factcheck.Repeats("Format A3", json.RawMessage(`{"template":"tip"}`))(json.RawMessage(`{"size":"A3"}`)) {
+		t.Error("the title does not count")
+	}
+}
+
+// TestRepeatsWords: the share of new words, sentence by sentence, and what makes two words one.
+func TestRepeatsWords(t *testing.T) {
+	t.Parallel()
+	const tip = "Laver, peler, couper, saler, poivrer, cuire et servir la courge après la préparation des carottes."
+	for sentence, want := range map[string]bool{
+		"Laver, peler, couper, saler, poivrer, cuire, congeler.":            true,  // one new word in seven
+		"Laver, peler, couper, saler, poivrer, congeler.":                   false, // one in six
+		"Laver, peler, couper, saler, poivrer, congeler, mixer, cuire.":     false, // two in eight
+		"Laver, peler, couper, saler, poivrer, cuire, servir. Congeler.":    false, // a sentence of its own
+		"Laver, peler, couper, saler, poivrer, cuire, servir.\nCongeler":    false,
+		"Laver, peler, couper, saler, poivrer, cuire, servir ! Congeler !":  false,
+		"Laver, peler, couper, saler, poivrer, cuire, servir. Laver, peler": true,
+		"Préparer": true,  // prepar: the first six letters, as préparation
+		"Prépayer": false, // five
+		"Courges":  true,
+		"CAROTTES": true,
+	} {
+		rest, err := json.Marshal(map[string]string{"template": "tip", "tip": tip})
+		if err != nil {
+			t.Fatal(err)
+		}
+		borrowed := json.RawMessage(`{"summary":"` + sentence + `"}`)
+		if got := factcheck.Repeats("Un titre", rest)(borrowed); got != want {
+			t.Errorf("Repeats(%q) = %t, want %t", sentence, got, want)
 		}
 	}
 }

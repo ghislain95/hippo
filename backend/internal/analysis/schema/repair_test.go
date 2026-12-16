@@ -243,18 +243,18 @@ func TestRepairRepeated(t *testing.T) {
 		},
 		{
 			name: "beside an empty one and empty free sections", key: "recipe", title: "Gratin", removed: 2,
-			fiche: `{"template":"recipe","summary":"Pour 6.","_":null,` + strings.TrimSuffix(recipe, "}") + `,"extra_sections":[]}`,
+			fiche: `{"template":"recipe","summary":"Pour 6 personnes.","_":null,` + strings.TrimSuffix(recipe, "}") + `,"extra_sections":[]}`,
 			want:  `{"template":"recipe",` + recipe,
 		},
 		{name: "another language than that of the envelope", key: "tech_article", title: "Java", fiche: article + `,"language":"de"}`},
 		{name: "content_ok false, the envelope says true", key: "tech_article", title: "Java", fiche: article + `,"content_ok":false}`},
 		{name: "free sections without any figure in a technical article", key: "tech_article", title: "Java", fiche: article + `,"extra_sections":[{"heading":"Licence","body":"Libre."}]}`},
 		{name: "a misspelt member without any figure", key: "recipe", title: "Gratin", fiche: `{"template":"recipe","tip":["Servir aussitôt."],` + recipe},
-		{name: "a figure found nowhere else", key: "recipe", title: "Gratin", fiche: `{"template":"recipe","summary":"Cuire 40 minutes.",` + recipe},
-		{name: "a code-like word found nowhere else", key: "resource", title: "Vannelle", fiche: resource + `,"key_points":["Régler outil.metrics."]}`},
+		{name: "a figure found nowhere else", key: "recipe", title: "Gratin", fiche: `{"template":"recipe","remark":"Cuire 40 minutes.",` + recipe},
+		{name: "a code-like word found nowhere else", key: "resource", title: "Vannelle", fiche: resource + `,"remarks":["Régler outil.metrics."]}`},
 		{
 			name: "a figure that only another borrowed member holds", key: "recipe", title: "Gratin",
-			fiche: `{"template":"recipe","summary":"Cuire 40 minutes.","key_points":["40 minutes au four."],` + recipe,
+			fiche: `{"template":"recipe","remark":"Cuire 40 minutes.","remarks":["40 minutes au four."],` + recipe,
 		},
 		{
 			name: "a member inside a section", key: "resource", title: "Vannelle",
@@ -296,11 +296,11 @@ func TestRepairRepeated(t *testing.T) {
 		{"a word, beside an empty member of the fiche", `"category_fix_placeholder":"none"`, `,"key_points":[]`, 2},
 		{"a summary whose figures the fiche and the title hold", `"summary":"Vannelle 0.9.2 : refus HTTP 429."`, "", 1},
 		{"one beside the fiche, one in it", `"summary":"HTTP 429."`, `,"key_points":["HTTP 429."]`, 2},
-		{"a new figure", `"summary":"HTTP 503."`, "", 0},
+		{"a new figure", `"remark":"HTTP 503."`, "", 0},
 		{"a new code-like word", `"note":"outil.metrics"`, "", 0},
 		{"a new address", `"source":"https://example.net/a"`, "", 0},
 		{"new code", `"code":"ls -la"`, "", 0},
-		{"a figure that only another unknown member holds", `"summary":"HTTP 503."`, `,"key_points":["HTTP 503."]`, 0},
+		{"a figure that only another unknown member holds", `"remark":"HTTP 503."`, `,"remarks":["HTTP 503."]`, 0},
 		{"a member of the fiche in the wrong place, without any figure", `"when_to_use":"Pour une seule instance."`, "", 0},
 	} {
 		t.Run("beside the fiche: "+tc.name, func(t *testing.T) {
@@ -349,7 +349,7 @@ func TestRepairRepeated(t *testing.T) {
 			reads++
 			return factcheck.Repeats(title, rest)
 		}
-		raw := strings.Replace(clean, resource, resource+`,"a":"ignore","b":"ignore","c":"ignore"`, 1)
+		raw := strings.Replace(clean, resource, resource+`,"dummy_a":"ignore","dummy_b":"ignore","dummy_c":"none"`, 1)
 		if _, removed, err := repair(v, json.RawMessage(raw), counting); err != nil || removed != 3 || reads != 1 {
 			t.Errorf("%d removed, %v, read %d times; want 3, once", removed, err, reads)
 		}
@@ -397,9 +397,9 @@ func TestRepairFicheText(t *testing.T) {
 
 		{"another value of the envelope", fiche + `, "content_ok": false}`, -1},
 		{"another first member of the envelope", fiche + `, "type": {"key": "tip"}}`, -1},
-		{"a sentence without any figure", fiche + `, "pitfalls": ["Ne jamais partager la limite."]}`, -1},
+		{"a sentence without any figure", fiche + `, "remarks": ["Ne jamais partager la limite."]}`, -1},
 		{"another language", fiche + `, "language": "fr"}`, -1},
-		{"a new figure", fiche + `, "key_points": ["HTTP 503."]}`, -1},
+		{"a new figure", fiche + `, "remarks": ["HTTP 503."]}`, -1},
 		{"a new address", fiche + `, "links": [{"label": "a", "url": "https://example.net/b"}]}`, -1},
 		{"one good member, one bad", fiche + `, "best_time": "", "cook_minutes": 45}`, -1},
 		{"the whole answer again", fiche + `, "fiche": {"template": "tip"}}`, -1},
@@ -497,6 +497,61 @@ func TestRepairFicheText(t *testing.T) {
 		}
 		if got, err := v.Repair(json.RawMessage(answer(string(text))), factcheck.Repeats); err != nil || got.FicheAsText {
 			t.Errorf("Repair = as text %t, %v; want the text left\n%s", got.FicheAsText, err, got.Answer)
+		}
+	})
+
+	// A member of the fiche written a second time outside it goes when it has the same value (design D15).
+	t.Run("a second copy of a member of the fiche", func(t *testing.T) {
+		const sections = `"extra_sections":[{"heading":"Configuration","body":"HTTP 429.","code":[{"language":"text","code":"a.b=\"1\"\nc.d=2"}]}]`
+		if !strings.HasSuffix(fiche, sections+`}`) {
+			t.Fatal("the fixture changed")
+		}
+		borrowing := strings.TrimSuffix(fiche, "}") + `,"key_changes":["Deux mots."]}`
+		moved := strings.TrimSuffix(fiche, "]}") + `,{"heading":"Ce qui change","body":"Deux mots."}]}`
+		for _, tc := range []struct {
+			name, fiche, copied string
+			want                string // the fiche kept; empty: refused
+			removed             int
+		}{
+			{"the same text", fiche, `"name":"Vannelle"`, fiche, 1},
+			{"the same text, written with an escape", fiche, `"name":"Vann\u0065lle"`, fiche, 1},
+			{"the same list, spaced", fiche, `"use_cases" : [ "Limiter." ]`, fiche, 1},
+			{"the same sections, their members in another order", fiche, strings.Replace(sections, `"heading":"Configuration","body":"HTTP 429."`, `"body":"HTTP 429.","heading":"Configuration"`, 1), fiche, 1},
+			{"two copies of two members", fiche, `"name":"Vannelle","use_cases":["Limiter."]`, fiche, 2},
+			{"the same member borrowed from another type", borrowing, `"key_changes":["Deux mots."]`, moved, 1},
+
+			{"another text", fiche, `"name":"Vannelle 2"`, "", 0},
+			{"another case", fiche, `"name":"vannelle"`, "", 0},
+			{"a space more", fiche, `"name":"Vannelle "`, "", 0},
+			{"a part of the list", fiche, `"use_cases":["Limiter.","Compter."]`, "", 0},
+			{"a value where the fiche has none", fiche, `"pricing":"Gratuit pour tous."`, "", 0},
+			{"a member that the fiche lacks", strings.Replace(fiche, `,`+sections, ``, 1), sections, "", 0},
+			{"one copy, one other value", fiche, `"name":"Vannelle","use_cases":["Compter."]`, "", 0},
+		} {
+			text, err := json.Marshal(tc.fiche + `, "best_time": "", ` + tc.copied + `}`)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for place, raw := range map[string]string{
+				"after it as a text": answer(string(text)),
+				"beside it":          strings.Replace(answer(tc.fiche), `,"content_issue":""`, `,"best_time":"",`+tc.copied+`,"content_issue":""`, 1),
+			} {
+				got, err := v.Repair(json.RawMessage(raw), factcheck.Repeats)
+				if err != nil {
+					t.Fatalf("%s, %s: %v", tc.name, place, err)
+				}
+				valid := v.Validate(decode(t, got.Answer)) == nil
+				if tc.want == "" {
+					if valid {
+						t.Errorf("%s, %s: accepted as\n%s", tc.name, place, got.Answer)
+					}
+					continue
+				}
+				want := strings.Replace(answer(tc.want), `"content_issue":""`, `"content_issue":null`, 1)
+				if !valid || string(got.Answer) != want || got.Removed != tc.removed+1 {
+					t.Errorf("%s, %s: valid %t, %d removed\n%s\nwant %d\n%s", tc.name, place, valid, got.Removed, got.Answer, tc.removed+1, want)
+				}
+			}
 		}
 	})
 

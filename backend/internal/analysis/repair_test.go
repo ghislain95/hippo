@@ -166,7 +166,7 @@ func TestRepeatedUnknownMembers(t *testing.T) {
 	t.Run("An unknown member that holds a new fact rejects the answer", func(t *testing.T) {
 		askedAgain(t, func(in input) input {
 			return in.with("type", map[string]any{"key": "resource"}).with("fiche",
-				json.RawMessage(strings.TrimSuffix(resourceFiche, "}")+`,"key_points":["Refus avec HTTP 429."]}`))
+				json.RawMessage(strings.TrimSuffix(resourceFiche, "}")+`,"remarks":["Refus avec HTTP 429."]}`))
 		})
 	})
 
@@ -192,12 +192,27 @@ func TestRepeatedUnknownMembers(t *testing.T) {
 
 	t.Run("An unknown member that holds new words rejects the answer", func(t *testing.T) {
 		for _, member := range []string{
-			`"pitfalls":["Ne jamais mélanger avec de la javel."]`,
-			`"details":[{"heading":"Limites","body":"Ne marche jamais sur une plaque à induction."}]`,
+			`"remarks":["Ne jamais mélanger avec de la javel."]`,
 			`"extra_section":[{"heading":"Limites","body":"Une plaque seulement."}]`,
 			`"commands":["git reset HEAD","make deploy"]`, `"command":"npm install foo"`, `"note":"Attendre quarante minutes."`,
 			`"address":"place du Marché, Lille"`, `"contact":"aide@example.org"`,
 		} {
+			askedAgain(t, func(in input) input {
+				return in.with("type", map[string]any{"key": "tip"}).with("fiche", json.RawMessage(strings.TrimSuffix(string(tipFiche), "}")+`,`+member+`}`))
+			})
+		}
+	})
+
+	t.Run("A new negation is no repeat", func(t *testing.T) {
+		const tip = `{"template":"tip","tip":"Verser la javel dans le bac.","steps":["Fermer le tambour.","Ce n'est pas long."],"materials":[],"warnings":[]`
+		askedAgain(t, func(in input) input {
+			return in.with("type", map[string]any{"key": "tip"}).with("fiche",
+				json.RawMessage(tip+`,"remarks":["Ne pas verser la javel dans le tambour."]}`))
+		})
+	})
+
+	t.Run("A value that its letters do not tell rejects the answer", func(t *testing.T) {
+		for _, member := range []string{`"size":"A4"`, `"tool":"C++"`, `"allergens":"none"`} {
 			askedAgain(t, func(in input) input {
 				return in.with("type", map[string]any{"key": "tip"}).with("fiche", json.RawMessage(strings.TrimSuffix(string(tipFiche), "}")+`,`+member+`}`))
 			})
@@ -213,7 +228,7 @@ func TestRepeatedUnknownMembers(t *testing.T) {
 	t.Run("An unknown member that holds new code rejects the answer", func(t *testing.T) {
 		askedAgain(t, func(in input) input {
 			return in.with("type", map[string]any{"key": "tip"}).with("fiche", json.RawMessage(strings.TrimSuffix(string(tipFiche), "}")+
-				`,"details":[{"heading":"Requête","body":"La voici.","code":[{"language":"sql","code":"SELECT id FROM jobs"}]}]}`))
+				`,"queries":[{"heading":"Requête","body":"La voici.","code":[{"language":"sql","code":"SELECT id FROM jobs"}]}]}`))
 		})
 	})
 
@@ -297,10 +312,29 @@ func TestFicheWrittenAsText(t *testing.T) {
 		}
 	})
 
+	// The member that the model wrote twice in the gate runs (design D15).
+	const when = `"when_to_use":"Pour une seule instance."`
+	twice := strings.Replace(written, `"when_to_use":null`, when, 1)
+	t.Run("A second copy of a member of the fiche is left out", func(t *testing.T) {
+		for _, change := range []func(in input) input{
+			func(in input) input { return in.with("fiche", twice+`, "best_time": "", `+when+`}`) },
+			func(in input) input {
+				return in.with("fiche", json.RawMessage(twice)).with("when_to_use", "Pour une seule instance.")
+			},
+		} {
+			e := &secondPassEnv{immediateEnv: newImmediateEnv(t)}
+			e.id = e.link(t, e.userID, "https://example.com/a", nil, source("Un contenu sans chiffre."))
+			e.answer(valid(t, "", change(tipInput(e.categoryID(t, e.userID, "Dev")).with("type", map[string]any{"key": "resource"}))))
+			e.wantFiche(t, e.mustAnalyze(t, e.id), json.RawMessage(twice), 1)
+		}
+	})
+
 	// Each first answer is rejected with an attempt counted, then the second one is written.
 	for name, fiches := range map[string][]string{
-		"A member of the envelope with another value rejects the answer": {written + `, "content_ok": false}`},
-		"A new fact after a fiche written as text rejects the answer":    {written + `, "key_points": ["Refus avec HTTP 429."]}`},
+		"A second copy with another value rejects the answer":              {twice + `, "when_to_use": "Pour deux instances."}`},
+		"A member of the fiche written only outside it rejects the answer": {written + `, ` + when + `}`},
+		"A member of the envelope with another value rejects the answer":   {written + `, "content_ok": false}`},
+		"A new fact after a fiche written as text rejects the answer":      {written + `, "remarks": ["Refus avec HTTP 429."]}`},
 		"A broken fiche text rejects the answer": {
 			written[:len(written)-20], strings.Replace(written, `"alternatives":[]`, `"alternatives":[{"name":"a","}"]`, 1),
 			written + " Voilà la fiche.", strings.Replace(written, `"url":null`, `"url":null,"url":null`, 1),
@@ -325,6 +359,99 @@ func TestFicheWrittenAsText(t *testing.T) {
 			}
 		})
 	}
+}
+
+// « A useful member in the wrong place becomes a free section » (RG-35, RG-103, free-sections design D15).
+func TestMisplacedMembers(t *testing.T) {
+	t.Parallel()
+	const (
+		points  = `["Avec trois instances, 30 appels DISTINCTIVE.","Ne pas partager la limite."]`
+		section = `{"heading":"Points clés","body":"Avec trois instances, 30 appels DISTINCTIVE.\nNe pas partager la limite."}`
+	)
+	resource := json.RawMessage(resourceFiche)
+	want := withSections(resource, "["+section+"]")
+	fiche := func(raw string) func(input) input {
+		return func(in input) input {
+			return in.with("fiche", json.RawMessage(strings.TrimSuffix(resourceFiche, "}")+raw+`}`))
+		}
+	}
+	// moves analyses now a link of content, answered once by change of a resource, and checks that one
+	// member moved, counted without a word of it.
+	moves := func(t *testing.T, content string, change func(in input) input) *secondPassEnv {
+		t.Helper()
+		e := &secondPassEnv{immediateEnv: newImmediateEnv(t)}
+		e.id = e.link(t, e.userID, "https://example.com/a", nil, source(content))
+		in := tipInput(e.categoryID(t, e.userID, "Dev")).with("type", map[string]any{"key": "resource"}).with("fiche", resource)
+		e.answer(valid(t, "", change(in)))
+		it := e.mustAnalyze(t, e.id)
+		e.wantFiche(t, it, want, 1)
+		if it.Status != "analyzed" || it.Attempts != 0 {
+			t.Errorf("item %s, %d attempts; want analyzed, 0", it.Status, it.Attempts)
+		}
+		counted := false
+		for _, line := range e.logLines(t) {
+			counted = counted || line["msg"] == "immediate analysis" && line["moved_members"] == float64(1)
+		}
+		if !counted || strings.Contains(e.logs.String(), "DISTINCTIVE") || strings.Contains(e.logs.String(), "key_points") {
+			t.Errorf("want one moved member counted, neither named nor quoted:\n%s", e.logs)
+		}
+		return e
+	}
+
+	t.Run("Key points borrowed by a resource become a free section", func(t *testing.T) {
+		e := moves(t, "Un contenu sans chiffre.", fiche(`,"key_points":`+points))
+		found, err := e.st.ListItems(context.Background(), e.userID, store.ListQuery{Words: []string{"instances"}, Limit: 10})
+		if err != nil || len(found) != 1 {
+			t.Errorf("search for the moved text = %v, %v; want the item", found, err)
+		}
+	})
+
+	t.Run("A member written beside the fiche or after its text moves too", func(t *testing.T) {
+		moves(t, "Un contenu sans chiffre.", func(in input) input { return in.with("key_points", json.RawMessage(points)) })
+		moves(t, "Un contenu sans chiffre.", func(in input) input {
+			return in.with("fiche", resourceFiche+`, "best_time": "", "key_points": `+points+`}`)
+		})
+	})
+
+	t.Run("A moved fact is held by the fiche", func(t *testing.T) {
+		moves(t, "La limite permet 30 appels.", fiche(`,"key_points":`+points)) // one call: no second pass
+	})
+
+	t.Run("a moved member is counted on the line of the batch", func(t *testing.T) {
+		e := newResultsEnv(t)
+		b, ids := e.submitted(t, 1)
+		in := tipInput(e.categoryID(t, e.userID, "Dev")).with("type", map[string]any{"key": "resource"})
+		e.ended(b, valid(t, ids[0], fiche(`,"key_points":`+points)(in)))
+		e.followAll(t, e.cfg)
+		wantAnalysed(t, e.item(t, e.userID, ids[0]), want)
+		counted := false
+		for _, line := range e.logLines(t) {
+			counted = counted || line["msg"] == "analysis follow-up" && line["moved_members"] == float64(1)
+		}
+		if !counted {
+			t.Errorf("no line counts one moved member:\n%s", e.logs)
+		}
+	})
+
+	t.Run("A member that cannot be a free section rejects the answer", func(t *testing.T) {
+		full := `,"extra_sections":[{"heading":"a","body":"a"},{"heading":"b","body":"b"},{"heading":"c","body":"c"},{"heading":"d","body":"d"}]`
+		for name, raw := range map[string]string{
+			"an unknown name": `,"remarks":` + points, "another shape": `,"key_points":{"a":"Deux mots."}`,
+			"a fifth section": full + `,"key_points":` + points, "the same heading": `,"extra_sections":[` + section + `],"key_points":["Encore un point."]`,
+		} {
+			e := &secondPassEnv{immediateEnv: newImmediateEnv(t)}
+			e.id = e.link(t, e.userID, "https://example.com/a", nil, source("Un contenu sans chiffre."))
+			in := tipInput(e.categoryID(t, e.userID, "Dev")).with("type", map[string]any{"key": "resource"})
+			e.answer(valid(t, "", fiche(raw)(in)), valid(t, "", in.with("fiche", resource)))
+			var attempts int64
+			e.duringSecond(func(context.Context) { attempts = e.item(t, e.userID, e.id).Attempts })
+			it := e.mustAnalyze(t, e.id)
+			if attempts != 1 {
+				t.Errorf("%s: %d attempts after the first answer, want 1", name, attempts)
+			}
+			e.wantFiche(t, it, resource, 2)
+		}
+	})
 }
 
 // The scenarios of « An empty string stands for an unknown value » (haiku-5-5, design D13).

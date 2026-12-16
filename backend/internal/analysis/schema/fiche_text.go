@@ -17,9 +17,10 @@ import (
 //
 // The text starts with one complete object. Only the rest of an object may follow, as when the model
 // closed the fiche and went on: `, "best_time": "", "content_ok": true}`. Each of its members is empty,
-// or has the name of a member of the envelope, or has another name and repeats the fiche. One that the
-// envelope lacks takes its place there, last; one that it has must hold the same value. A member that the
-// text holds twice, in the object or after it, refuses the text.
+// or has the name of a member of the envelope, or has another name and repeats the fiche or may become
+// a free section (sectionsOf): it is then put in the fiche. One that the object has already must hold the
+// same value, and goes. One that the envelope lacks takes its place there, last; one that it has must hold
+// the same value. A member written twice in the object, or twice after it, refuses the text.
 func (t *tree) readFicheText(raw json.RawMessage, repeats Repeats) (json.RawMessage, int, bool, error) {
 	answer, at, err := ficheOf(raw)
 	if err != nil || at < 0 || !bytes.HasPrefix(answer[at].value, []byte(`"`)) {
@@ -37,22 +38,26 @@ func (t *tree) readFicheText(raw json.RawMessage, repeats Repeats) (json.RawMess
 	if err != nil {
 		return nil, 0, false, err
 	}
-	whole, err := joinObject(slices.Concat(fiche, extra))
+	after, err := joinObject(extra)
 	if err != nil {
 		return nil, 0, false, err
 	}
-	if HasRepeatedMember(whole) {
+	if HasRepeatedMember(object) || HasRepeatedMember(after) {
 		return raw, 0, false, nil
 	}
 	answer[at].value = object
 	had := len(answer)
 	var others []member
 	for _, m := range extra {
-		has := slices.ContainsFunc(answer, func(of member) bool { return of.key == m.key })
+		copied := hasMember(fiche, m)
+		if copied && !sameMember(fiche, m) {
+			return raw, 0, false, nil // a member written twice, with two values
+		}
+		has := hasMember(answer, m)
 		switch {
 		case !has && t.inEnvelope(m):
 			answer = append(answer, m)
-		case isEmpty(m.value):
+		case copied, isEmpty(m.value):
 		case has:
 			if !sameMember(answer, m) {
 				return raw, 0, false, nil // content_ok false after true is a contradiction, not a repeat
@@ -73,13 +78,26 @@ func (t *tree) readFicheText(raw json.RawMessage, repeats Repeats) (json.RawMess
 	if err != nil {
 		return nil, 0, false, err
 	}
+	var useful []member
 	for _, m := range others {
-		if repeated, err := own.repeatedBy(m); err != nil || !repeated {
+		repeated, err := own.repeatedBy(m)
+		if err != nil {
+			return nil, 0, false, err
+		}
+		if repeated {
+			continue
+		}
+		// What may be a free section goes in the fiche, where settleUnknown moves it.
+		if sections, err := sectionsOf(m); err != nil || len(sections) == 0 || len(property(nodes, m.key)) > 0 || len(property(nodes, extraSections)) == 0 {
 			return raw, 0, false, err
 		}
+		useful = append(useful, m)
+	}
+	if answer[at].value, err = joinObject(slices.Concat(fiche, useful)); err != nil {
+		return nil, 0, false, err
 	}
 	out, err := joinObject(answer)
-	return out, len(extra) - (len(answer) - had), err == nil, err
+	return out, len(extra) - len(useful) - (len(answer) - had), err == nil, err
 }
 
 // splitText returns the object that text starts with and the members of the rest of an object that

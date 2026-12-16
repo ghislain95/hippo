@@ -95,6 +95,9 @@ type followCounts struct {
 	// RemovedMembers counts the unknown members removed from the responses, empty or repeating their
 	// fiche (RG-35, haiku-5-5 design D5, free-sections design D11); their names are never logged.
 	RemovedMembers int
+	// MovedMembers counts the unknown members that became free sections of their fiche (RG-103,
+	// free-sections design D15); their names are never logged.
+	MovedMembers int
 	// FichesAsText counts the fiches written as a text and read all the same (RG-35, free-sections
 	// design D11).
 	FichesAsText int
@@ -106,13 +109,14 @@ type followCounts struct {
 // of an invalid response or the API error type of an errored request. Err is the error of a
 // valid response the store could not write, settled with store.OutcomeStorageFailed instead
 // (logged as the invalid class with ErrorType store, design.md D8); it names ids and columns
-// at most. RemovedMembers is the number of unknown members removed from the response, FicheAsText tells that its
-// fiche was written as a text,
+// at most. RemovedMembers is the number of unknown members removed from the response, MovedMembers that of
+// those that became free sections, FicheAsText tells that its fiche was written as a text,
 // RemovedLinks that of the links removed from its fiche. Rejected tells a response to ask again at
 // once (RG-35, haiku-5-5 design D11): rejected, not a refusal of the model, its item not failed.
 type itemReport struct {
 	ItemID, Outcome, Reason, ErrorType string
 	RemovedMembers, RemovedLinks       int
+	MovedMembers                       int
 	FicheAsText                        bool
 	Rejected                           bool
 	Err                                error
@@ -319,6 +323,7 @@ func (r *followReport) count(item appliedItem) {
 		c.Failed++
 	}
 	c.RemovedMembers += item.RemovedMembers
+	c.MovedMembers += item.MovedMembers
 	if item.FicheAsText {
 		c.FichesAsText++
 	}
@@ -393,7 +398,7 @@ func (p *Pass) applyResult(ctx context.Context, userID string, target resultTarg
 		return settle(store.OutcomeCut, itemCut)
 	}
 	a, repaired, reason := p.validate(r)
-	item.RemovedMembers, item.FicheAsText = repaired.Removed, repaired.FicheAsText
+	item.RemovedMembers, item.MovedMembers, item.FicheAsText = repaired.Removed, repaired.Moved, repaired.FicheAsText
 	if reason != "" {
 		item.Reason = reason
 		settled, err := settle(store.OutcomeInvalid, itemInvalid)

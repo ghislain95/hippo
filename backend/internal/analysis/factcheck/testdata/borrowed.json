@@ -305,7 +305,7 @@
   "member": {
    "summary": "Vannelle est une librairie Java pour Spring Boot qui limite la fréquence des appels sur un endpoint ou une méthode, via une annotation et un token bucket en mémoire. Elle convient à une limite par instance, pas à une limite partagée entre instances."
   },
-  "repeats": true
+  "repeats": false
  },
  {
   "name": "summary, case 25, report v7-4",
