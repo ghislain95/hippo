@@ -1,0 +1,9 @@
+{
+  "kind": "link",
+  "url": "https://carnet-dev.example/relire-du-code",
+  "site_name": "Carnet dev",
+  "title": "Relire du code sans froisser personne",
+  "extraction": "full",
+  "truncated": false,
+  "content": "Relire du code sans froisser personne\n\nUne relecture utile tient en moins de 400 lignes : au-delà, nous avons mesuré que les remarques portent surtout sur le style.\n\nDistinguez ce qui bloque de ce qui est une préférence : préfixez la seconde par « détail : ». Posez une question quand vous n'êtes pas sûr. Répondez dans la journée, même pour dire que vous relirez demain.\n\nLe formatage ne se discute pas en relecture : laissez un outil s'en charger. Et dites aussi ce qui est bien fait."
+}

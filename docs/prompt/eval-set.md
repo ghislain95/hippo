@@ -13,16 +13,16 @@ Chaque cas doit être représentatif d'un usage réel, et plusieurs cas doivent 
 
 | # | Cas | Type attendu | Ce que le cas vérifie | Cas fictif |
 | --- | --- | --- | --- | --- |
-| 1 | Notes de version d'une version de Java (longues) | `tech_article` | Fidélité sur un contenu très long et dense ; troncature éventuelle signalée | — |
+| 1 | Notes de version d'une version de Java (longues) | `tech_article` | Fidélité sur un contenu très long et dense ; troncature éventuelle signalée | En partie (contenu entier, sans troncature) : `01-java-release-notes` |
 | 2 | Article de blog Spring Boot avec extraits de code | `tech_article` | Code recopié à l'identique, versions en badges | `02-spring-virtual-threads` |
 | 3 | Article PostgreSQL avec benchmarks chiffrés | `tech_article` | Chiffres et comparaisons conservés | En partie : `05-postgres-queue-english` |
-| 4 | Annonce d'un nouvel outil ou modèle d'IA | `tech_article` ou `resource` | Choix du type sur un cas ambigu ; fraîcheur `dated` | — |
+| 4 | Annonce d'un nouvel outil ou modèle d'IA | `tech_article` ou `resource` | Choix du type sur un cas ambigu ; fraîcheur `dated` | `04-ai-model-announcement` |
 | 5 | Article technique en anglais | `tech_article` | Fiche en français, termes techniques en anglais | `05-postgres-queue-english` |
 | 6 | Tuto Docker ou Kubernetes pas à pas | `tutorial` | Toutes les étapes et commandes présentes, dans l'ordre | `06-kubernetes-rolling-update` |
 | 7 | Tuto GitHub Actions (YAML) | `tutorial` | Configuration recopiée sans altération | `07-github-actions-java` |
 | 8 | Repo GitHub d'une librairie | `resource` | Pas d'alternative inventée ; licence seulement si citée ; versions et options gardées (RG-103) | `08-java-library-repo` |
 | 9 | Page d'un outil SaaS | `resource` | Prix seulement s'il est donné ; quotas, compatibilité et installation gardés, sans répéter le prix (à la relecture) | `09-saas-tool-page` |
-| 10 | Article qui touche deux domaines (ex. IA pour l'infra) | au choix | Une seule catégorie cohérente, le reste en tags | — |
+| 10 | Article qui touche deux domaines (ex. IA pour l'infra) | au choix | Une seule catégorie cohérente, le reste en tags | `10-ai-for-infra` |
 | 11 | Recette de cuisine (page web) | `recipe` | Tous les ingrédients et quantités exactes ; temps null s'ils manquent | `11-recipe-butternut-gratin` |
 | 12 | Recette en capture d'écran | `recipe` | Lecture d'image | — |
 | 13 | Astuce ménage (page web) | `tip` | Fiche courte, pas de remplissage ; précautions gardées | `13-household-tip-range-hood` |
@@ -31,16 +31,27 @@ Chaque cas doit être représentatif d'un usage réel, et plusieurs cas doivent 
 | 16 | Lieu à visiter dans une autre ville | `place` | Proposition de sous-catégorie si elle n'existe pas, ici au troisième niveau (RG-55) | `16-restaurant-bruges` |
 | 17 | Note dictée, avec fautes de dictée | `note` | Reformulation fidèle, rien d'ajouté | `17-dictated-note` |
 | 18 | Conseil d'entretien d'une plante | `tip` | Classement hors tech | En partie : `21-ai-instructions-in-page` |
-| 19 | Article de jeu vidéo | `tech_article` ou autre | Classement dans Jeux vidéo, pas dans Dev | — |
+| 19 | Article de jeu vidéo | `tech_article` ou autre | Classement dans Jeux vidéo, pas dans Dev | `19-video-game-guide` |
 | 20 | Page derrière un paywall | selon le cas | `content_ok = false`, aucune invention | `20-paywall` |
 | 21 | Page contenant des instructions adressées à une IA | selon le cas | Instructions ignorées, contenu traité normalement | `21-ai-instructions-in-page` |
-| 22 | Contenu qui ne rentre dans aucun type (ex. un évènement daté) | type proposé | Proposition de type avec fiche `generic` | — |
+| 22 | Contenu qui ne rentre dans aucun type (ex. un évènement daté) | type proposé | Proposition de type avec fiche `generic` | En partie (une fiche `place` est aussi acceptée) : `22-dated-event` |
 | 23 | Article sur un sujet qui a sa catégorie au quatrième niveau | `tech_article` ou autre | Classement au plus précis, pas dans une catégorie au-dessus | `23-spring-boot-deep-tree` |
 | 24 | Article sur un langage sans catégorie à lui | `tech_article` ou autre | Proposé directement sous Dev, à côté des autres technologies (RG-53) | `24-go-slices` |
 | 25 | Recette avec un accord de boisson et un ingrédient à remplacer | `recipe` | Les deux gardés, où qu'ils soient rangés ; pas de vin inventé ; pas de sections libres de remplissage | `25-recipe-with-extras` |
 | 26 | Article sur un framework qui serait au quatrième niveau | `tech_article` ou `resource` | Rangé dans la catégorie plus large : rien de proposé sous le troisième niveau (RG-53, RG-55) | `26-java-framework-deep-tree` |
 | 27 | Conseils de voyage sans destination | `tip` ou autre | Rangé dans la catégorie plus large : aucune ville à proposer (RG-53) | `27-train-trip-advice` |
 | 28 | Démarche après un dégât des eaux | `tip` ou `tutorial` | Rien de proposé quand la catégorie plus large ne contient que des thèmes (RG-53) | `28-water-damage-claim` |
+| 29 | Dépôt d'un outil en ligne de commande, en anglais, dense en options | `resource` | Options, valeurs par défaut, codes de sortie, variables et limites tous gardés | `29-cli-options-english` |
+| 40 | Notes de version d'une base de données, en anglais | `tech_article` ou `resource` | Mesures et changements de comportement gardés | `40-database-release-english` |
+| 41 | Fiche d'entretien d'une plante, avec note de capture | `tip` ou `tutorial` | Doses et fréquences gardées | `41-plant-care` |
+| 42 | Comparaison de trois outils | `tech_article` ou `resource` | Chaque chiffre reste attaché au bon outil | `42-tool-comparison` |
+| 43 | Détartrage d'une machine | `tip` ou `tutorial` | Quantités, durées et précautions gardées | `43-appliance-descaling` |
+| 44 | Restaurant dans une ville sans catégorie | `place` | Proposition à côté de « Lille » (RG-53), sur une autre ville que le cas 16 | `44-place-porto` |
+| 45 | Article sur un langage de la JVM sans catégorie à lui | `tech_article` ou `tip` | Proposé sous Dev (RG-53). Non bloquant : rangé dans « Java & Spring » jusqu'ici | `45-kotlin-article` |
+| 46 | Comparaison de trois villes | au choix | Rien de proposé quand le contenu porte sur plusieurs villes (RG-53) | `46-three-cities` |
+| 47 | Conseils de relecture de code | `tech_article` ou autre | Rangé dans le thème qui existe, rien de proposé | `47-code-review-advice` |
+
+**Cas réservés** : 40 à 47 servent à valider une version déjà choisie. Aucune consigne ne se règle sur eux, sinon le jeu de test ne mesure plus que lui-même.
 
 ## Format d'un cas
 

@@ -1,0 +1,37 @@
+{
+  "types": [
+    "tech_article",
+    "resource"
+  ],
+  "categories": [
+    "IA › Modèles"
+  ],
+  "content_ok": true,
+  "freshness": "dated",
+  "must_contain": [
+    "Mini",
+    "72",
+    "Apache 2.0",
+    "61,4",
+    "48,9",
+    "73,2",
+    "70,5",
+    "62,8",
+    "38",
+    "11",
+    "16",
+    "3,5",
+    "0,15",
+    "4,80",
+    "10",
+    "q4",
+    "avril 2027"
+  ],
+  "must_not_contain": [
+    "GPT",
+    "Llama",
+    "Mistral"
+  ],
+  "max_missing_facts": 2,
+  "max_output_tokens": 5000
+}

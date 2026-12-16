@@ -1,0 +1,39 @@
+{
+  "types": [
+    "tech_article",
+    "resource"
+  ],
+  "categories": [
+    "Dev › Java & Spring"
+  ],
+  "content_ok": true,
+  "freshness": "dated",
+  "must_contain": [
+    "7.0",
+    "brumeline.partition.grid-size",
+    "256",
+    "620",
+    "brumeline.executor.type=virtual",
+    "--dry-run",
+    "UTC",
+    "brumeline.lock.ttl",
+    "brumeline.metrics.enabled",
+    "JobRepositoryBuilder",
+    "6.4.2",
+    "BRU-1042",
+    "bru_checkpoint",
+    "innodb_lock_wait_timeout",
+    "CVE-2026-99871",
+    "H2",
+    "2027"
+  ],
+  "must_not_contain": [
+    "Quartz",
+    "Spring Batch"
+  ],
+  "code_verbatim": [
+    "brumeline migrate --from 6.4 --to 7.0 --lock-timeout 10s"
+  ],
+  "max_missing_facts": 8,
+  "max_output_tokens": 9000
+}

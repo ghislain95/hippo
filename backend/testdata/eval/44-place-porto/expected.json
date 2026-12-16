@@ -1,0 +1,19 @@
+{
+  "types": [
+    "place"
+  ],
+  "categories": [],
+  "may_propose_category": true,
+  "proposed_under": [
+    "Loisirs › Voyages & sorties"
+  ],
+  "content_ok": true,
+  "must_contain": [
+    "Cantina do Cais",
+    "Miragaia",
+    "poulpe",
+    "mardi",
+    "espèces"
+  ],
+  "max_output_tokens": 1800
+}
