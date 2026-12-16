@@ -14,17 +14,27 @@ A list SHALL open over the shelves, in the same tab, titled by what it was opene
 - **WHEN** « Tous les éléments » is pressed twice in a row
 - **THEN** one list is shown, and going back once shows the shelves
 
+#### Scenario: A link to the list starts afresh while the app runs
+- **GIVEN** the page of Dev filtered on Épinglés and searched for `kube`, then left
+- **WHEN** the link `/list` is opened
+- **THEN** « Tous les éléments » holds every item, without any filter nor search
+
 #### Scenario: A link to the list opens it over the shelves
 - **WHEN** the app starts on the link `/list`
 - **THEN** « Tous les éléments » is shown, and going back shows the shelves
 
 ### Requirement: The page of a category says what the category is
-The page of a category SHALL show its icon and its name as the copy holds them now, the path of the categories above it, none for a root, and the number of items listed, those of its subcategories included; a category the copy no longer holds keeps the name it was opened with (RG-11, RG-51, RG-130, RG-131).
+The page of a category SHALL show its icon and its name as the copy holds them now, the path of the categories above it, none for a root, and the number of items listed, those of its subcategories included; a category the copy no longer holds keeps the last name shown. Until it is read, it SHALL say no number, its room kept (RG-11, RG-51, RG-130, RG-131).
 
 #### Scenario: The page of a subcategory shows its path and its number
 - **GIVEN** Tech, Dev under it, one item in Dev and two in Java & Spring, under Dev, one of them private
 - **WHEN** the page of Dev is shown
 - **THEN** it is titled « Dev » and shows the icon of Dev with « Tech · 3 éléments »
+
+#### Scenario: The page says no number before it is read
+- **GIVEN** the root Cuisine with one item, and a copy slow to answer
+- **WHEN** its page is opened, then the copy answers
+- **THEN** it is titled « Cuisine » without any number, then shows « 1 élément » at the same place
 
 #### Scenario: The page of a root has no path
 - **GIVEN** the root Cuisine with one item

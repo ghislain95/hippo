@@ -428,7 +428,7 @@ describe('An item is deleted after a confirmation, with the network', () => {
     await settle();
 
     expect(requestsTo(app, 'DELETE', `/api/items/${item.id}`)).toHaveLength(1);
-    expect(app.pathname()).toBe('/library');
+    expect(app.pathname()).toBe('/list');
     expect(listedTitles()).toEqual(['Une autre']);
     held.release(answers.page(lastPage({}, 'T4')));
     await settle();

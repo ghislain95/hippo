@@ -1,5 +1,5 @@
-import { LibraryScreen } from '@/features/library/LibraryScreen';
+import { ShelvesScreen } from '@/features/library/shelves/ShelvesScreen';
 
 export default function Library() {
-  return <LibraryScreen />;
+  return <ShelvesScreen />;
 }

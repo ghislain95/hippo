@@ -1,7 +1,7 @@
 import { act, screen } from 'expo-router/testing-library';
-import { router } from 'expo-router';
 import { AppState, type AppStateStatus } from 'react-native';
 
+import { anAnalysedItem, plain, techArticleFiche } from '@/features/fiche/__fixtures__/fiche';
 import {
   aCategory,
   aContentType,
@@ -12,14 +12,21 @@ import { answers } from '@/features/offline/__fixtures__/fakeServer';
 import { tearDown } from '@/features/offline/__fixtures__/harness';
 import { statsAnswers } from '@/testing/fakeStats';
 import {
+  activeFilters,
+  goBack,
+  inLibraryList,
   inTab,
+  inTop,
   listedTitles,
+  openList,
   press,
   pressTab,
   renderApp,
   searchCommands,
   settle,
+  shownBands,
   shownTab,
+  topTitle,
   typeSearch,
   within,
 } from '@/testing/renderApp';
@@ -173,6 +180,25 @@ describe('« À lire » shows the newest items ready to read', () => {
   });
 });
 
+describe("A card opens the item's fiche", () => {
+  test("A card opens the fiche of its item in Aujourd'hui", async () => {
+    const fiche = techArticleFiche();
+    const item = anAnalysedItem(fiche, { title: 'Élément 1' });
+    const app = await renderApp({ content: { items: [item] } });
+
+    await press(today().getByRole('button', { name: /^Élément 1, / }));
+    expect(app.pathname()).toBe(`/item/${item.id}`);
+    expect(shownTab()).toBe('today');
+    expect(today().getByText(plain(fiche.tldr))).toBeVisible();
+
+    await goBack();
+    expect(app.pathname()).toBe('/');
+    expect(shownTab()).toBe('today');
+    expect(today().getByText('Jeudi 3 décembre')).toBeVisible();
+    expect(screen.queryByText(plain(fiche.tldr))).toBeNull();
+  });
+});
+
 describe('« Tout voir » opens the library on what is to read', () => {
   const items = () => [
     anItem({ title: 'Élément 1', created_at: '2026-11-03T09:00:00Z' }),
@@ -189,29 +215,61 @@ describe('« Tout voir » opens the library on what is to read', () => {
       created_at: '2026-11-01T09:00:00Z',
     }),
   ];
-  const library = () => inTab('library');
-  const selected = () =>
-    library()
-      .queryAllByRole('button', { selected: true })
-      .map((chip) => chip.props.accessibilityLabel);
+  const seeAll = async () => {
+    await pressTab('today');
+    await press(today().getByRole('button', { name: 'Tout voir (2)' }));
+    await settle();
+  };
+  const filterOnPinned = async () => {
+    await press(inTop('library').getByRole('button', { name: 'Filtrer' }));
+    await press(screen.getByRole('button', { name: 'Épinglés' }));
+    await press(screen.getByRole('button', { name: 'OK' }));
+  };
+  const searchKube = async () => {
+    await typeSearch('kube');
+    await settle();
+  };
 
   test('Tout voir replaces the filters and the search', async () => {
-    const app = await renderApp({ content: { items: items() } });
-    await pressTab('library');
-    await press(library().getByRole('button', { name: 'Épinglés' }));
-    await typeSearch('kube');
-    await settle(50);
-    expect(listedTitles()).toEqual(['Kubernetes']);
-    await pressTab('today');
+    const dev = items().map((item) => ({ ...item, category_id: 1 }));
+    const app = await renderApp({
+      content: { categories: [aCategory(1, 'Dev')], items: dev },
+    });
+    const fromResults = async () => {
+      await pressTab('library');
+      await searchKube();
+      await filterOnPinned();
+    };
+    const fromPage = async () => {
+      await openList({ kind: 'category', id: 1, name: 'Dev' });
+      await filterOnPinned();
+      await searchKube();
+    };
 
-    await press(today().getByRole('button', { name: 'Tout voir (2)' }));
+    for (const narrowed of [fromResults, fromPage]) {
+      await narrowed();
+      expect(activeFilters()).toEqual(['Épinglés']);
+      expect(listedTitles()).toEqual(['Kubernetes']);
 
-    expect(shownTab()).toBe('library');
-    expect(app.pathname()).toBe('/library');
-    expect(listedTitles()).toEqual(['Élément 1', 'Élément 2']);
-    expect(selected()).toEqual(['À lire']);
-    expect(library().getByText('2 résultats')).toBeVisible();
-    expect(searchCommands()).toEqual(['cancelSearch']);
+      await seeAll();
+
+      expect(shownTab()).toBe('library');
+      expect(app.pathname()).toBe('/list');
+      expect(topTitle('library')).toBe('À lire');
+      expect(listedTitles()).toEqual(['Élément 1', 'Élément 2']);
+      expect(activeFilters()).toEqual([]);
+      // Neither searched nor filtered: its bands are there, and no number of results.
+      expect(shownBands()).toEqual([
+        { title: 'Novembre', count: 2, items: ['Élément 1', 'Élément 2'] },
+      ]);
+      expect(inTop('library').queryByText(/résultat/)).toBeNull();
+      expect(searchCommands().at(-1)).toBe('cancelSearch');
+
+      await goBack();
+      expect(app.pathname()).toBe('/library');
+      expect(inTop('library').getByText('Catégories')).toBeVisible();
+      expect(listedTitles()).toEqual([]);
+    }
   });
 
   test('Tout voir leaves an opened item', async () => {
@@ -219,37 +277,36 @@ describe('« Tout voir » opens the library on what is to read', () => {
     const app = await renderApp({
       content: { items: [{ ...first, user_note: 'Ouvert' } as Item, ...others] },
     });
-    await pressTab('library');
-    await press(library().getByRole('button', { name: /^Élément 1/ }));
+    await openList({ kind: 'all' });
+    await press(inLibraryList().getByRole('button', { name: /^Élément 1/ }));
     expect(app.pathname()).toBe(`/item/${first?.id}`);
-    expect(library().getByText('Ouvert')).toBeVisible();
-    await pressTab('today');
+    expect(inTop('library').getByText('Ouvert')).toBeVisible();
 
-    await press(today().getByRole('button', { name: 'Tout voir (2)' }));
+    await seeAll();
 
     expect(shownTab()).toBe('library');
-    expect(app.pathname()).toBe('/library');
-    expect(library().queryByText('Ouvert')).toBeNull();
+    expect(app.pathname()).toBe('/list');
+    expect(screen.queryByText('Ouvert')).toBeNull();
     expect(listedTitles()).toEqual(['Élément 1', 'Élément 2']);
-    // The way back from a tab is Aujourd'hui.
-    expect(router.canGoBack()).toBe(true);
-    await act(async () => router.back());
-    await settle(50);
-    expect(app.pathname()).toBe('/');
-    expect(shownTab()).toBe('today');
+
+    await goBack();
+    expect(app.pathname()).toBe('/library');
+    expect(shownTab()).toBe('library');
+    expect(inTop('library').getByText('Catégories')).toBeVisible();
     expect(screen.queryByText('Ouvert')).toBeNull();
   });
 
-  test('a second « Tout voir » on the same filter shows the list again', async () => {
+  test('a second « Tout voir » shows the list again', async () => {
     const app = await renderApp({ content: { items: items() } });
-    await press(today().getByRole('button', { name: 'Tout voir (2)' }));
-    await press(library().getByRole('button', { name: /^Élément 1/ }));
-    await pressTab('today');
+    await seeAll();
+    await press(inLibraryList().getByRole('button', { name: /^Élément 1/ }));
 
-    await press(today().getByRole('button', { name: 'Tout voir (2)' }));
+    await seeAll();
 
+    expect(app.pathname()).toBe('/list');
+    expect(topTitle('library')).toBe('À lire');
+    await goBack();
     expect(app.pathname()).toBe('/library');
-    expect(selected()).toEqual(['À lire']);
   });
 });
 

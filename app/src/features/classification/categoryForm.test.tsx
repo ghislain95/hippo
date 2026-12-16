@@ -10,7 +10,7 @@ import { alertsShown, chooseAction, press, settle, shownTab, styleOf } from '@/t
 import { CATEGORY_ICONS } from '@/ui/categoryIcons';
 import tokens from '@/ui/theme/tokens.json';
 
-import { explore, row, sent, showExplore } from './__fixtures__/explore';
+import { shelves, row, sent, showShelves } from './__fixtures__/shelves';
 
 const { AccessibilityInfo, StyleSheet } = ReactNative;
 
@@ -54,12 +54,12 @@ function headerTitles(): unknown[] {
 }
 
 async function openNew() {
-  await press(explore().getByRole('button', { name: 'Nouvelle catégorie' }));
+  await press(shelves().getByRole('button', { name: 'Nouvelle catégorie' }));
 }
 
 describe('A category is created in a sheet that tells the AI reads it', () => {
   test('Nouvelle catégorie opens the creation sheet', async () => {
-    const app = await showExplore({ content: {} });
+    const app = await showShelves({ content: {} });
 
     await openNew();
 
@@ -71,7 +71,7 @@ describe('A category is created in a sheet that tells the AI reads it', () => {
   });
 
   test('Créer is disabled while the name is blank', async () => {
-    await showExplore({ content: {} });
+    await showShelves({ content: {} });
     await openNew();
 
     expect(button('Créer')).toBeDisabled();
@@ -82,7 +82,7 @@ describe('A category is created in a sheet that tells the AI reads it', () => {
   });
 
   test('A root is created with its swatch', async () => {
-    const app = await showExplore({ content: {} });
+    const app = await showShelves({ content: {} });
     const held = app.writes.hold();
     app.writes.answer(held.answer);
     const syncsBefore = app.server.requests.length;
@@ -97,13 +97,13 @@ describe('A category is created in a sheet that tells the AI reads it', () => {
     await settle();
 
     expect(sent(app)).toEqual([['POST', '/api/categories', { name: 'Jardin', color: '#32851B' }]]);
-    expect(app.pathname()).toBe('/explore');
+    expect(app.pathname()).toBe('/library');
     expect(screen.queryByText(AI_READS)).toBeNull();
     expect(app.server.requests).toHaveLength(syncsBefore + 1);
   });
 
   test("A subcategory is created under its root with the root's colour", async () => {
-    const app = await showExplore({ content: { categories: [aCategory(4, 'Voyages')] } });
+    const app = await showShelves({ content: { categories: [aCategory(4, 'Voyages')] } });
     app.writes.answer(writeAnswers.created(aCategory(13, 'Lille', { parent_id: 4 })));
 
     await chooseAction(row('Voyages'), 'Nouvelle sous-catégorie');
@@ -117,7 +117,7 @@ describe('A category is created in a sheet that tells the AI reads it', () => {
   });
 
   test('A subcategory is created under a subcategory', async () => {
-    const app = await showExplore({
+    const app = await showShelves({
       content: { categories: [aCategory(9, 'Tech'), aCategory(1, 'Dev', { parent_id: 9 })] },
     });
     app.writes.answer(writeAnswers.created(aCategory(13, 'Rust', { parent_id: 1 })));
@@ -132,7 +132,7 @@ describe('A category is created in a sheet that tells the AI reads it', () => {
   });
 
   test('a name taken under a subcategory is said with the name of that one alone', async () => {
-    const app = await showExplore({
+    const app = await showShelves({
       content: { categories: [aCategory(9, 'Tech'), aCategory(1, 'Dev', { parent_id: 9 })] },
     });
     app.writes.answer(writeAnswers.problem(409, 'urn:hippo:problem:name-taken'));
@@ -148,7 +148,7 @@ describe('A category is created in a sheet that tells the AI reads it', () => {
   });
 
   test('A taken name is said under the field with the way to merge', async () => {
-    const app = await showExplore({ content: {} });
+    const app = await showShelves({ content: {} });
     app.writes.answer(writeAnswers.problem(409, 'urn:hippo:problem:name-taken', 'Pris.'));
     const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
     await openNew();
@@ -172,7 +172,7 @@ describe('A category is created in a sheet that tells the AI reads it', () => {
   });
 
   test('A name too long is refused before sending', async () => {
-    const app = await showExplore({ content: {} });
+    const app = await showShelves({ content: {} });
     const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
     await openNew();
 
@@ -198,7 +198,7 @@ const swatchesShown = () =>
 
 describe('Colours are chosen among the swatches of the category palette', () => {
   test("Nine swatches, and the root's colour for a subcategory", async () => {
-    await showExplore({ content: { categories: [aCategory(4, 'Voyages')] } });
+    await showShelves({ content: { categories: [aCategory(4, 'Voyages')] } });
 
     await openNew();
     expect(swatchesShown()).toEqual(SWATCHES);
@@ -219,7 +219,7 @@ describe('Colours are chosen among the swatches of the category palette', () => 
 
   test('A swatch is sent as its light colour in the dark theme', async () => {
     jest.spyOn(ReactNative, 'useColorScheme').mockReturnValue('dark');
-    const app = await showExplore({ content: {} });
+    const app = await showShelves({ content: {} });
     app.writes.answer(writeAnswers.created(aCategory(12, 'Jardin', { color: '#32851B' })));
     await openNew();
 
@@ -235,7 +235,7 @@ describe('Colours are chosen among the swatches of the category palette', () => 
   });
 
   test('A colour stored in lower case selects its swatch', async () => {
-    await showExplore({
+    await showShelves({
       content: { categories: [aCategory(2, 'Cuisine', { color: '#bc5805' })] },
     });
 
@@ -273,7 +273,7 @@ describe('An icon is chosen in a grid', () => {
   afterEach(() => setFontScale(window.fontScale));
 
   test("The grid offers every icon, and the parent's for a subcategory", async () => {
-    await showExplore({ content: { categories: [aCategory(4, 'Voyages')] } });
+    await showShelves({ content: { categories: [aCategory(4, 'Voyages')] } });
 
     await openNew();
     expect(iconsShown()).toEqual(ICONS);
@@ -287,7 +287,7 @@ describe('An icon is chosen in a grid', () => {
   });
 
   test('A category is created with its icon', async () => {
-    const app = await showExplore({ content: {} });
+    const app = await showShelves({ content: {} });
     app.writes.answer(writeAnswers.created(aCategory(12, 'Jardin', { icon: 'tree' })));
     await openNew();
 
@@ -302,7 +302,7 @@ describe('An icon is chosen in a grid', () => {
 
   test('Only the icon is sent when it alone changes', async () => {
     const cuisine = aCategory(2, 'Cuisine', { icon: 'cutlery', display_icon: 'cutlery' });
-    const app = await showExplore({ content: { categories: [cuisine] } });
+    const app = await showShelves({ content: { categories: [cuisine] } });
     app.writes.answer(writeAnswers.ok(cuisine));
 
     await chooseAction(row('Cuisine'), 'Modifier…');
@@ -323,7 +323,7 @@ describe('An icon is chosen in a grid', () => {
 
   test('A subcategory takes the icon above it again', async () => {
     const lille = aCategory(5, 'Lille', { parent_id: 4, icon: 'map_pin', display_icon: 'map_pin' });
-    const app = await showExplore({ content: { categories: [aCategory(4, 'Voyages'), lille] } });
+    const app = await showShelves({ content: { categories: [aCategory(4, 'Voyages'), lille] } });
     app.writes.answer(writeAnswers.ok(lille));
 
     await chooseAction(row('Lille'), 'Modifier…');
@@ -337,7 +337,7 @@ describe('An icon is chosen in a grid', () => {
 
   test('An icon the app does not know is kept', async () => {
     const newer = { ...aCategory(2, 'Cuisine'), icon: 'hologram', display_icon: 'hologram' };
-    const app = await showExplore({ content: { categories: [newer as Category] } });
+    const app = await showShelves({ content: { categories: [newer as Category] } });
     app.writes.answer(writeAnswers.ok(newer));
 
     await chooseAction(row('Cuisine'), 'Modifier…');
@@ -350,7 +350,7 @@ describe('An icon is chosen in a grid', () => {
   });
 
   test('Every icon of the grid can be touched', async () => {
-    await showExplore({ content: {} });
+    await showShelves({ content: {} });
     await openNew();
 
     const sizes: unknown[] = [];
@@ -376,7 +376,7 @@ describe('A category is edited in one sheet that sends only what changed', () =>
   }
 
   test('Only the changed member is sent', async () => {
-    const app = await showExplore({ content: { categories: [cuisine] } });
+    const app = await showShelves({ content: { categories: [cuisine] } });
     app.writes.answer(writeAnswers.ok(cuisine));
 
     await edit('Cuisine');
@@ -389,11 +389,11 @@ describe('A category is edited in one sheet that sends only what changed', () =>
     expect(sent(app)).toEqual([
       ['PATCH', '/api/categories/2', { description: 'Recettes et astuces' }],
     ]);
-    expect(app.pathname()).toBe('/explore');
+    expect(app.pathname()).toBe('/library');
   });
 
   test('Nothing changed keeps Enregistrer disabled', async () => {
-    const app = await showExplore({ content: { categories: [cuisine] } });
+    const app = await showShelves({ content: { categories: [cuisine] } });
 
     await edit('Cuisine');
     expect(button('Enregistrer')).toBeDisabled();
@@ -407,7 +407,7 @@ describe('A category is edited in one sheet that sends only what changed', () =>
   });
 
   test('A name with a line break is shown on one line and not sent untouched', async () => {
-    const app = await showExplore({
+    const app = await showShelves({
       content: {
         categories: [
           aCategory(7, 'Infra\ncloud', { status: 'proposed', description: 'd'.repeat(250) }),
@@ -416,7 +416,7 @@ describe('A category is edited in one sheet that sends only what changed', () =>
     });
     app.writes.answer(writeAnswers.ok(aCategory(7, 'Infra\ncloud')));
 
-    // Explorer shows it on one line too.
+    // The shelves show it on one line too.
     await edit('Infra cloud');
     expect(field('Nom').props.value).toBe('Infra cloud');
     await press(button('Vert'));
@@ -427,7 +427,7 @@ describe('A category is edited in one sheet that sends only what changed', () =>
   });
 
   test('A cleared description is sent as null', async () => {
-    const app = await showExplore({ content: { categories: [cuisine] } });
+    const app = await showShelves({ content: { categories: [cuisine] } });
     app.writes.answer(writeAnswers.ok(cuisine));
 
     await edit('Cuisine');
@@ -439,7 +439,7 @@ describe('A category is edited in one sheet that sends only what changed', () =>
   });
 
   test('The sheet of a proposal says what accepts it', async () => {
-    await showExplore({
+    await showShelves({
       content: { categories: [aCategory(7, 'Kubernetes', { status: 'proposed' })] },
     });
 
@@ -453,7 +453,7 @@ describe('A category is edited in one sheet that sends only what changed', () =>
   });
 
   test('A taken name under the parent is said under the field', async () => {
-    const app = await showExplore({
+    const app = await showShelves({
       content: {
         categories: [aCategory(3, 'Infra & DevOps'), aCategory(7, 'Kubernetes', { parent_id: 3 })],
       },
@@ -474,7 +474,7 @@ describe('A category is edited in one sheet that sends only what changed', () =>
   });
 
   test("A subcategory takes its root's colour again", async () => {
-    const app = await showExplore({
+    const app = await showShelves({
       content: {
         categories: [
           aCategory(4, 'Voyages'),
@@ -497,7 +497,7 @@ describe('A category is edited in one sheet that sends only what changed', () =>
   });
 
   test('A description too long is refused before sending', async () => {
-    const app = await showExplore({ content: { categories: [cuisine] } });
+    const app = await showShelves({ content: { categories: [cuisine] } });
 
     const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
     await edit('Cuisine');
@@ -514,7 +514,7 @@ describe('A category is edited in one sheet that sends only what changed', () =>
   });
 
   test('A category removed meanwhile is said gone', async () => {
-    const app = await showExplore({ content: { categories: [aCategory(7, 'Kubernetes')] } });
+    const app = await showShelves({ content: { categories: [aCategory(7, 'Kubernetes')] } });
     app.writes.answer(writeAnswers.problem(404));
 
     await edit('Kubernetes');
@@ -523,11 +523,11 @@ describe('A category is edited in one sheet that sends only what changed', () =>
     await settle();
 
     expect(alertsShown().at(-1)?.title).toBe("Cette catégorie n'existe plus.");
-    expect(app.pathname()).toBe('/explore');
+    expect(app.pathname()).toBe('/library');
   });
 
   test('a sync during the edit keeps what was typed', async () => {
-    const app = await showExplore({ content: { categories: [cuisine] } });
+    const app = await showShelves({ content: { categories: [cuisine] } });
     await edit('Cuisine');
     await type('Nom', 'Plats');
 
@@ -543,7 +543,7 @@ describe('A category can be placed under any category that is not below it', () 
   const FOLLOWS = 'Ses sous-catégories la suivent.';
 
   test('A move sends the new parent', async () => {
-    const app = await showExplore({
+    const app = await showShelves({
       content: { categories: [aCategory(7, 'Kubernetes'), aCategory(3, 'Infra & DevOps')] },
     });
     app.writes.answer(writeAnswers.ok(aCategory(7, 'Kubernetes', { parent_id: 3 })));
@@ -561,7 +561,7 @@ describe('A category can be placed under any category that is not below it', () 
   });
 
   test('The emplacement leaves out the category and what is below it', async () => {
-    await showExplore({
+    await showShelves({
       content: {
         categories: [
           aCategory(9, 'Tech'),
@@ -583,7 +583,7 @@ describe('A category can be placed under any category that is not below it', () 
       'Ménage, dans Maison',
       'Tech',
     ]);
-    // Set in as in Explorer.
+    // Set in as on the shelves.
     const { lg, sm } = tokens.spacing;
     expect(choices.map((choice) => styleOf(choice).paddingLeft)).toEqual([lg, lg, lg + sm, lg]);
     expect(picker().getByText('Placer « Dev »')).toBeVisible();
@@ -591,7 +591,7 @@ describe('A category can be placed under any category that is not below it', () 
   });
 
   test('A category with subcategories is moved', async () => {
-    const app = await showExplore({
+    const app = await showShelves({
       content: {
         categories: [
           aCategory(1, 'Dev'),
@@ -617,7 +617,7 @@ describe('A category can be placed under any category that is not below it', () 
   test('A loop the copy did not see is refused by the server', async () => {
     const detail =
       'Une catégorie ne peut être placée ni sous elle-même ni sous une de ses sous-catégories.';
-    const app = await showExplore({
+    const app = await showShelves({
       content: { categories: [aCategory(1, 'Dev'), aCategory(4, 'Java')] },
     });
     app.writes.answer(writeAnswers.problem(400, 'urn:hippo:problem:category-loop', detail));
@@ -635,7 +635,7 @@ describe('A category can be placed under any category that is not below it', () 
   });
 
   test('The emplacement tells apart two categories of the same name', async () => {
-    await showExplore({
+    await showShelves({
       content: {
         categories: [
           aCategory(9, 'Tech'),
@@ -667,8 +667,8 @@ describe('A category can be placed under any category that is not below it', () 
   });
 });
 
-test('a sync after a creation shows the new category in Explorer', async () => {
-  const app = await showExplore({ content: {} });
+test('a sync after a creation shows the new category on the shelves', async () => {
+  const app = await showShelves({ content: {} });
   app.writes.answer(writeAnswers.created(aCategory(12, 'Jardin')));
   app.server.answer(answers.page(lastPage({ categories: [aCategory(12, 'Jardin')] }, 'T3')));
   await openNew();
@@ -682,7 +682,7 @@ test('a sync after a creation shows the new category in Explorer', async () => {
 
 describe('The sheet of a category, opened and closed', () => {
   test('a category synced after the sheet was closed opens in it', async () => {
-    const app = await showExplore({ content: { categories: [aCategory(2, 'Cuisine')] } });
+    const app = await showShelves({ content: { categories: [aCategory(2, 'Cuisine')] } });
     await chooseAction(row('Cuisine'), 'Modifier…');
     await press(button('Annuler'));
 
@@ -694,8 +694,8 @@ describe('The sheet of a category, opened and closed', () => {
     expect(screen.queryByText("Cette catégorie n'existe plus.")).toBeNull();
   });
 
-  test('Annuler while the creation waits stays on Explorer', async () => {
-    const app = await showExplore({ content: {} });
+  test('Annuler while the creation waits stays on the shelves', async () => {
+    const app = await showShelves({ content: {} });
     const held = app.writes.hold();
     app.writes.answer(held.answer);
     await openNew();
@@ -705,16 +705,16 @@ describe('The sheet of a category, opened and closed', () => {
     expect(screen.getByText('Envoi au serveur…')).toBeVisible();
     expect(screen.getAllByLabelText('Envoi au serveur…').length).toBeGreaterThanOrEqual(2);
     await press(button('Annuler'));
-    expect(app.pathname()).toBe('/explore');
+    expect(app.pathname()).toBe('/library');
     held.release(writeAnswers.created(aCategory(12, 'Jardin')));
     await settle();
 
-    expect(app.pathname()).toBe('/explore');
-    expect(shownTab()).toBe('explore');
+    expect(app.pathname()).toBe('/library');
+    expect(shownTab()).toBe('library');
   });
 
-  test('Annuler while an edition waits stays on Explorer, even when the category is gone', async () => {
-    const app = await showExplore({ content: { categories: [aCategory(7, 'Kubernetes')] } });
+  test('Annuler while an edition waits stays on the shelves, even when the category is gone', async () => {
+    const app = await showShelves({ content: { categories: [aCategory(7, 'Kubernetes')] } });
     const held = app.writes.hold();
     app.writes.answer(held.answer);
     await chooseAction(row('Kubernetes'), 'Modifier…');
@@ -726,12 +726,12 @@ describe('The sheet of a category, opened and closed', () => {
     await settle();
 
     expect(alertsShown().at(-1)?.title).toBe("Cette catégorie n'existe plus.");
-    expect(app.pathname()).toBe('/explore');
-    expect(shownTab()).toBe('explore');
+    expect(app.pathname()).toBe('/library');
+    expect(shownTab()).toBe('library');
   });
 
   test('names are shown on one line in the emplacement', async () => {
-    await showExplore({
+    await showShelves({
       content: {
         categories: [
           aCategory(3, 'Infra\ncloud'),
@@ -754,7 +754,7 @@ describe('The sheet of a category, opened and closed', () => {
 });
 
 test('a swatch takes its sizes from the theme', async () => {
-  await showExplore({ content: {} });
+  await showShelves({ content: {} });
   await openNew();
   await press(button('Vert'));
 

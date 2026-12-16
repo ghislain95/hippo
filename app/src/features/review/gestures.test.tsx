@@ -287,7 +287,7 @@ describe('Renaming a proposal accepts it in one native prompt', () => {
   });
 });
 
-describe("Merging a proposal goes through Explorer's merge sheet and stays shown", () => {
+describe("Merging a proposal goes through the library's merge sheet and stays shown", () => {
   const targets = () => within(screen.getByTestId('merge-targets'));
   const target = (name: string) =>
     targets().getByRole('button', { name: new RegExp(`^${name}, \\d+ éléments?$`) });

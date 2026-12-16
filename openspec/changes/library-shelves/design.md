@@ -77,17 +77,21 @@ type LibraryLists = {
 - **Why two.** With one slot, sliding back from a searched page would show the shelves as results, under it, during the gesture. One per list would be a map for a stack that never holds two.
 - **Scope and filters are apart.** `itemFiltersOf(scope, narrowedTo, filters)` gives what the copy is asked for. The scope is never written as an active filter nor removed; « Retirer les filtres » and « Effacer » return to the page, never to the whole library.
 - **The sheet leaves out what the scope names** (`offeredBy(scope)`, pure). Otherwise « En cours » chosen on « À lire » would contradict the title, and a second category would have to be intersected. Every combination of RG-96 remains: « Tous les éléments » and the results offer everything. « Lu » has no shortcut: it is a filter of any list but two.
+- A list opened by `openLibrary` is « taken » by the first screen that shows it. A screen that starts on a page already taken was opened by a link while the app runs: its native bar is empty, so it starts on « Tous les éléments », as from a cold start. `take` supposes that the layout effect of a screen runs once: under StrictMode or the router's `activityEnabled`, both off, the page would start again on « Tous les éléments ». Turning either on means tying it to the key of the route.
+- Opening a list keeps the slot `search` as it is when nothing is searched: a new object would send the shelves to their top, and going back would lose the place.
 - The slot `search` goes back to no filter as soon as its text is blank: no filter is ever active without being seen.
 
 ### D3 — The page of a category
 
-The read of the list also reads the tree: name, icon, parents and direct subcategories come from the copy, so the page follows a renaming. `narrowedTo` is used only while it is directly under the category; otherwise the whole category is listed and « Tout » selected, without rewriting the state. The row scrolls sideways, as in the mock-ups; at the accessibility sizes it wraps. A level further down is opened from the shelves.
+The read of the list also reads the tree: name, icon, parents and direct subcategories come from the copy, so the page follows a renaming. `narrowedTo` is used only while it is directly under the category; otherwise the whole category is listed and « Tout » selected, without rewriting the state. Before its first answer the page draws its line unseen and unread: no « 0 élément », and nothing moves after. A category the copy no longer holds keeps the last name the page showed, so a renaming is not undone by a removal. The row scrolls sideways, as in the mock-ups; at the accessibility sizes it wraps. A level further down is opened from the shelves.
 
 ### D4 — Search
 
-- **Shelves**: the native bar as today (`stacked`, always visible). While the text is not blank, the results take the place of the shelves **in the same `FlatList`**: the shelves are its `ListHeaderComponent`, with no row. Swapping a `ScrollView` for a list would lose the large title. iOS hides the header buttons during a search, so « Filtrer » is a chip above the results.
+- **Shelves**: the native bar as today (`stacked`), there when they open, gone while they scroll (below). While the text is not blank, the results take the place of the shelves **in the same `FlatList`**: the shelves are its `ListHeaderComponent`, with no row. Swapping a `ScrollView` for a list would lose the large title. iOS hides the header buttons during a search, so « Filtrer » is a chip above the results.
 - **Lists**: the same bar, hidden until the list is pulled (`hideWhenScrolling`), since the mock-ups show none on a page. If the simulator shows it taking the pull to sync or the title away, it stays visible: a visual choice, no scenario depends on it.
-- RG-96 is whole on both; RG-95 gives the order, without bands.
+- RG-96 is whole on both; RG-95 gives the order, without bands. iOS hides the buttons of a list's bar during a search too: the chip « Filtrer » is then above its rows, as on the shelves.
+- Nothing is read for the results until the list itself has a text (`useList`, `results`): it is a moment behind the typing, and the first letter would read the whole library. What another search found is drawn while a search goes on (`ku`, `kube`), never once it was left.
+- **The bar of the shelves leaves as they scroll.** Kept, it is translucent over the rows, and both texts mix (seen on the simulator). UIKit's way is `hidesSearchBarWhenScrolling`, false at first, true once the screen has appeared. In `react-native-screens` 4.31.0, a change of `hideWhenScrolling` only stores it (`RNSSearchBar.mm:142`, `:336`); UIKit gets it when the header is applied (`RNSScreenStackHeaderConfig.mm:785`), which that change does not cause: the header's own `updateProps` does (`:1344`), and React Native updates a parent before its children (`Differentiator.cpp:1334`, `:1350`). So `useLeavingSearchBar` changes the bar, then, 100 ms later, an option of the header without effect on the first screen of a stack, `headerBackButtonMenuEnabled`. Public options only. If the second step stops working, the bar stays until the shelves are shown again: no worse than before. To be seen on the simulator, and again at each update of `react-native-screens`.
 
 ### D5 — Filter sheet and what is active
 
@@ -124,12 +128,15 @@ Active filters are chips with ✕ that **wrap** above the list: all visible, so 
 
 A read row uses `textMuted`, never opacity (conventions-app), against the mock-up. `CategoryIcon` with `depth={0}` draws the square.
 
+- At the accessibility sizes the marks of the right go under the text: beside it, they would leave the title less than half of the width.
+- The tests of the card and of the row draw each from an entry read in a real copy, without a screen: « À lire » never holds a read item, nor one in progress.
+
 ### D8 — Unfolding
 
 - **State**: a set of keys in `ShelvesScreen`. The root of a tab's stack is mounted at launch and never unmounted, so the state lives as long as the app and nothing is stored.
-- **The touched row does not move**: rows are added below it, and the only thing that appears above, « Tout replier », is in a heading of constant height (44 points). Folding near the end of the screen can shorten it under the finger: iOS then scrolls by itself. Accepted.
+- **The touched row does not move**: rows are added below it, and the only thing that appears above, « Tout replier », is in a heading of constant height: 44 points at least and, since it wraps at the accessibility sizes, the button keeps its room while it is not offered, transparent and hidden from VoiceOver. It is offered while a category is seen unfolded: one left unfolded inside a folded one leaves nothing to fold, and « Tout replier » forgets it too. Folding near the end of the screen can shorten it under the finger: iOS then scrolls by itself. Accepted.
 - **Motion**: the arrow turns in 180 ms by React Native's `Animated`; with reduced motion (`AccessibilityInfo.isReduceMotionEnabled` and its event `reduceMotionChanged`), at once. Rows appear without animation. No Reanimated: it is not a declared dependency.
-- **Row**: `ExploreRow` becomes `ShelfRow`, with `expanded` (undefined for a leaf) given to `accessibilityState`; its child keeps a flat style for the context menu. The long press, the menu and the VoiceOver actions are those of today, on the same row. React Native says the state in its own words (`RCTViewComponentView.mm:1620`); whether in French is unverified, to be heard on the simulator.
+- **Row**: `ExploreRow` becomes `ShelfRow`, with `expanded` (undefined for a leaf) given to `accessibilityState`; its child keeps a flat style for the context menu. The long press, the menu and the VoiceOver actions are those of today, on the same row. React Native says the state in its own words (`RCTViewComponentView.mm:1620`); whether in French is unverified, to be heard on the simulator. At the accessibility sizes the name, the number and the badge wrap in one block, without the room of an arrow the row has not: 284 of the 402 points of an iPhone 18 Pro, where « éléments » takes 235 and « Cuisine » with « 12 » 255 (system font, 60.7 points). A row with an arrow, or a deeper one, has less: a long word such as « Kubernetes » can still break there.
 - **« Tout replier »** concerns the categories, as the proposal says; the mock-up also folded Types and Tags.
 
 ### D9 — Proposals are told on a folded row
@@ -144,7 +151,7 @@ Each shortcut uses `countItems` with the filters its list uses, built by the sam
 
 ### D11 — Tags with their number, types with a symbol
 
-The mock-ups write each number on an even chip: the three sizes of the cloud said the same less exactly. `cloudSize` goes, with the glossary's « Nuage de tags ». A starting type has the symbol of the mock-ups, by key, decorative; any other `square.text.square`.
+The mock-ups write each number on an even chip: the three sizes of the cloud said the same less exactly. `cloudSize` goes, with the glossary's « Nuage de tags ». A starting type has the symbol of the mock-ups, by key, decorative; any other `square.text.square`. `mockups.md` does not name them: document, numbered list, bulb, cutlery, pin, tools, note, to be seen by Ghislain.
 
 ### D12 — What stays on a list though the mock-ups do not show it
 
@@ -155,13 +162,15 @@ The sync line and the resync notice: pulling a list asks for a sync, and only th
 | Today | Then |
 | --- | --- |
 | `features/explore/ExploreScreen.tsx`, `useExplore.ts` | `features/library/shelves/ShelvesScreen.tsx`, `useShelves.ts` |
-| `ExploreRow`, `ExploreSection`, `CategoryTree`, `TypeList`, `TagCloud`, `labels` | `features/library/shelves/`: `ShelfRow`, `ShelfSection`, `CategoryTree`, `TypeList`, `TagList`, `labels` |
+| `ExploreRow`, `ExploreSection`, `CategoryTree`, `TypeList`, `TagCloud`, `labels` | `features/library/shelves/`: `ShelfRow`, `ShelfSection`, `CategoryTree`, `TypeList`, `TagList`, `labels`; new beside them: `ShelvesContent`, `CategoriesHeading`, `ShelfArrow`, `useUnfolded`, `useLeavingSearchBar`, `proposals` |
 | `cloudSize.ts` and its test | removed |
 | `ExploreScreen.test.tsx` | `features/library/shelves/ShelvesScreen.test.tsx` |
 | `features/library/LibraryScreen.tsx` and its test | `ListScreen.tsx`, `ListScreen.test.tsx` |
 | `FilterChips.tsx`, `filterKind.ts` | `ActiveFilters.tsx`; removed |
 | `ItemCard.tsx` and its test | `features/today/` |
-| new | `scope.ts`, `bands.ts`, `ItemRow.tsx`, `shelves/Shortcuts.tsx`, `ui/useReducedMotion.ts` |
+| `useLibrary.ts`; the row of `CorrectSheet` | `useList.ts`; `ui/ValueRow.tsx`, shared with « Filtrer » |
+| `features/library/captureExplanation.ts` | `features/today/`: only « Rien à lire » still says it |
+| new | `scope.ts`, `bands.ts`, `ItemRow.tsx`, `StandingBadges.tsx`, `ItemList.tsx` (the list of both screens), `BandTitle.tsx`, `PageSummary.tsx`, `SubcategoryRow.tsx`, `shelves/Shortcuts.tsx`, `ui/useReducedMotion.ts` |
 | `features/classification/__fixtures__/explore.ts` | `shelves.ts`: shows the shelves with everything unfolded, so the gesture tests keep their text |
 
 Moves by `git mv`.

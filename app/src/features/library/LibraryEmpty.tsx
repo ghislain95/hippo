@@ -1,12 +1,15 @@
+import { useRouter } from 'expo-router';
+
 import { Button } from '@/ui/Button';
 import { StateMessage } from '@/ui/StateMessage';
-
-import { CAPTURE_EXPLANATION } from './captureExplanation';
-import { useLibraryFilters } from './LibraryFilters';
 
 type Props = {
   searching: boolean;
   filtering: boolean;
+  /** The copy holds no item at all. */
+  emptyCopy: boolean;
+  /** Removes the filters and the search. */
+  onClear: () => void;
 };
 
 function reasonOf(searching: boolean, filtering: boolean): string {
@@ -18,20 +21,30 @@ function reasonOf(searching: boolean, filtering: boolean): string {
     : 'Aucun élément ne correspond à ces filtres.';
 }
 
-/** Why the list is empty, when the copy has been read (RG-96). */
-export function LibraryEmpty({ searching, filtering }: Props) {
-  const { replace } = useLibraryFilters();
+/** Why a list is empty, when the copy has been read (RG-01, RG-96). */
+export function LibraryEmpty({ searching, filtering, emptyCopy, onClear }: Props) {
+  const router = useRouter();
 
-  if (!searching && !filtering) {
-    return <StateMessage icon="tray" title="Bibliothèque vide" text={CAPTURE_EXPLANATION} />;
+  if (searching || filtering) {
+    return (
+      <StateMessage
+        icon="magnifyingglass"
+        title="Aucun résultat"
+        text={reasonOf(searching, filtering)}
+      >
+        <Button label="Retirer les filtres" kind="secondary" onPress={onClear} />
+      </StateMessage>
+    );
   }
-  return (
+  return emptyCopy ? (
     <StateMessage
-      icon="magnifyingglass"
-      title="Aucun résultat"
-      text={reasonOf(searching, filtering)}
+      icon="tray"
+      title="Encore rien à ranger"
+      text="Partage un lien depuis Safari ou Instagram. Hippo le rangera cette nuit."
     >
-      <Button label="Retirer les filtres" kind="secondary" onPress={() => replace({})} />
+      <Button label="Capturer" onPress={() => router.navigate('/capture')} />
     </StateMessage>
+  ) : (
+    <StateMessage icon="tray" title="Rien ici" text="Aucun élément ne correspond." />
   );
 }

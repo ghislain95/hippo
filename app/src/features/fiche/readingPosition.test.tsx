@@ -13,12 +13,13 @@ import {
   chooseFromMenu,
   ficheProgress,
   goBack,
-  inTab,
+  inLibraryList,
   layOutFiche,
   press,
   scrollCommands,
   scrollFiche,
   settle,
+  within,
   type App,
   type AppOptions,
 } from '@/testing/renderApp';
@@ -33,8 +34,9 @@ const progressBodies = (app: App) =>
     .filter((request) => request.method === 'PUT' && request.path.endsWith('/progress'))
     .map((request) => request.body);
 
-const card = (title: string) =>
-  inTab('library').getByRole('button', { name: new RegExp(`^${title}, `) });
+/** The row of an item in the library. */
+const row = (title: string) =>
+  inLibraryList().getByRole('button', { name: new RegExp(`^${title}, `) });
 
 /**
  * The server accepts every write and, from the first sync after the launch on, answers `item`
@@ -79,7 +81,7 @@ describe('Opening a fiche to read starts its reading', () => {
 
     expect(progressBodies(app)).toEqual([{ read_progress: 0 }]);
     await goBack();
-    expect(card('Conférence Go').props.accessibilityLabel).toMatch(/en cours, 0 %/);
+    expect(row('Conférence Go').props.accessibilityLabel).toMatch(/en cours, 0 %/);
   });
 
   test('Opening a fiche in progress or read records nothing', async () => {
@@ -92,7 +94,7 @@ describe('Opening a fiche to read starts its reading', () => {
     });
     const app = await openFiche([reading, read], serverWith(null));
     await goBack();
-    await press(card('Déjà lu'));
+    await press(row('Déjà lu'));
     await goBack();
     await settle();
 
@@ -106,7 +108,7 @@ describe('Opening a fiche to read starts its reading', () => {
     await settle();
 
     expect(progressBodies(app)).toEqual([]);
-    expect(card('Sans fiche').props.accessibilityLabel).not.toMatch(/en cours|, lu/);
+    expect(row('Sans fiche').props.accessibilityLabel).not.toMatch(/en cours|, lu/);
   });
 });
 
@@ -150,7 +152,8 @@ describe('The position is recorded while reading and when leaving', () => {
     await settle();
 
     expect(progressBodies(app)).toEqual([{ read_progress: 0.62 }]);
-    expect(card('Conférence Go').props.accessibilityLabel).toMatch(/en cours, 62 %/);
+    expect(row('Conférence Go').props.accessibilityLabel).toMatch(/en cours, 62 %/);
+    expect(within(row('Conférence Go')).getByText('62 %')).toBeVisible();
   });
 
   test('Reaching 95 % reads the fiche at once', async () => {
@@ -181,7 +184,7 @@ describe('The position is recorded while reading and when leaving', () => {
     await settle();
 
     expect(progressBodies(app)).toEqual([{ read_progress: 0 }, { read_progress: 1 }]);
-    expect(card('Conférence Go').props.accessibilityLabel).toMatch(/, lu$/);
+    expect(row('Conférence Go').props.accessibilityLabel).toMatch(/, lu$/);
   });
 
   test('a position measured on a fiche replaced by a sync is never sent with the new one', async () => {
@@ -257,7 +260,7 @@ describe('The position is recorded while reading and when leaving', () => {
     await settle();
 
     expect(progressBodies(app)).toEqual([{ read_progress: 0.3 }]);
-    expect(card('Conférence Go').props.accessibilityLabel).toMatch(/, lu$/);
+    expect(row('Conférence Go').props.accessibilityLabel).toMatch(/, lu$/);
   });
 });
 
@@ -282,7 +285,7 @@ describe('Reopening a fiche in progress offers to resume', () => {
     expect(screen.queryByRole('button', { name: 'Reprendre à 40 %' })).toBeNull();
     await goBack();
 
-    await press(card('Conférence Go'));
+    await press(row('Conférence Go'));
     await layOutFiche({ templateBottom: TEMPLATE_BOTTOM });
     expect(screen.getByRole('button', { name: 'Reprendre à 40 %' })).toBeVisible();
     await scrollFiche(100);

@@ -1,0 +1,69 @@
+import { ScrollView, StyleSheet, View } from 'react-native';
+
+import { oneLine } from '@/features/classification/names';
+import type { CategoryNode } from '@/features/offline/categoryTree';
+import { itemCount } from '@/ui/itemCount';
+import { useAccessibilityTextSize } from '@/ui/textScale';
+import { useTheme } from '@/ui/theme/useTheme';
+
+import { Chip } from './Chip';
+
+type Props = {
+  category: CategoryNode;
+  /** The subcategory listed; null: the whole category. */
+  selected: number | null;
+  onSelect: (categoryId: number | null) => void;
+};
+
+/**
+ * « Tout », then the categories directly under the one of the page: one narrows the list to it
+ * (library-shelves design D3). It scrolls sideways; at the accessibility sizes it wraps.
+ */
+export function SubcategoryRow({ category, selected, onSelect }: Props) {
+  const theme = useTheme();
+  const large = useAccessibilityTextSize();
+  const chips = [
+    <Chip
+      key="all"
+      testID="subcategory"
+      label="Tout"
+      accessibilityLabel={`Tout, ${itemCount(category.item_count)}`}
+      selected={selected === null}
+      onPress={() => onSelect(null)}
+    />,
+    ...category.subcategories.map((sub) => (
+      <Chip
+        key={sub.id}
+        testID="subcategory"
+        label={`${oneLine(sub.name)} ${sub.item_count}`}
+        accessibilityLabel={`${oneLine(sub.name)}, ${itemCount(sub.item_count)}`}
+        selected={selected === sub.id}
+        onPress={() => onSelect(sub.id)}
+      />
+    )),
+  ];
+  const space = { columnGap: theme.spacing.sm, paddingHorizontal: theme.spacing.lg };
+
+  return large ? (
+    <View testID="subcategories" style={[styles.wrapped, space]}>
+      {chips}
+    </View>
+  ) : (
+    <ScrollView
+      testID="subcategories"
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      keyboardShouldPersistTaps="handled"
+      contentContainerStyle={space}
+    >
+      {chips}
+    </ScrollView>
+  );
+}
+
+const styles = StyleSheet.create({
+  wrapped: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+  },
+});

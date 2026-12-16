@@ -1,10 +1,11 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { ItemCard } from '@/features/library/ItemCard';
 import { useOpenLibrary } from '@/features/library/openLibrary';
 import type { LibraryEntry } from '@/features/offline/queries';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
+
+import { ItemCard } from './ItemCard';
 
 type Props = {
   entries: LibraryEntry[];
@@ -12,7 +13,7 @@ type Props = {
   total: number;
 };
 
-/** « À lire » (RG-100): the newest items ready to read, and the library on all of them. */
+/** « À lire » (RG-100): the newest items ready to read, and the list of all of them. */
 export function ReadingBlock({ entries, total }: Props) {
   const theme = useTheme();
   const openLibrary = useOpenLibrary();
@@ -24,7 +25,7 @@ export function ReadingBlock({ entries, total }: Props) {
         </ThemedText>
         <Pressable
           accessibilityRole="button"
-          onPress={() => openLibrary({ readStatus: 'to_read' })}
+          onPress={() => openLibrary({ kind: 'toRead' })}
           style={({ pressed }) => [
             styles.all,
             { minHeight: theme.sizes.target, opacity: pressed ? 0.6 : 1 },

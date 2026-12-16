@@ -21,11 +21,12 @@ export type CopyQuery<T> = {
 /**
  * Reads the copy for a screen (library design D4): never the network, no retry, the previous
  * answer kept while another is read, read again when the visible copy changed (the provider
- * invalidates the keys) and only while the screen's tab is shown.
+ * invalidates the keys) and only while the screen's tab is shown; not at all with `enabled` false.
  */
 export function useCopyQuery<T>(
   key: readonly unknown[],
   read: (db: CacheDb) => Promise<T>,
+  { enabled = true }: { enabled?: boolean } = {},
 ): CopyQuery<T> {
   const database = useOfflineDatabase();
   const query = useQuery({
@@ -34,6 +35,7 @@ export function useCopyQuery<T>(
       const db = await database();
       return db === null ? { available: false } : { available: true, value: await read(db) };
     },
+    enabled,
     retry: false,
     networkMode: 'always',
     // The copy only changes with a notification of the engine.

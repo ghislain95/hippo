@@ -9,7 +9,7 @@ Terms used below: **the copy** is the app's local copy (`offline-cache`); a **sh
 ## ADDED Requirements
 
 ### Requirement: The library opens on its shelves
-The library SHALL open on its shelves, in this order: the sync line, the captures to send, the shortcuts, « Catégories » with the roots and « Nouvelle catégorie », then « Types » and « Tags », folded; without any item the shortcuts read 0, and without any type or carried tag its row is absent (RG-06, RG-131).
+The library SHALL open on its shelves, its search in sight until they scroll, in this order: the sync line, the captures to send, the shortcuts, « Catégories » with the roots and « Nouvelle catégorie », then « Types » and « Tags », folded; without any item the shortcuts read 0, and without any type or carried tag its row is absent (RG-06, RG-131).
 
 #### Scenario: The shelves are in order and folded
 - **GIVEN** a copy with Tech, Dev under it and Cuisine, the type Recette and the tag `helm`, carried by an item
@@ -64,6 +64,11 @@ Every category, « Types » and « Tags » SHALL be folded when the app starts a
 - **GIVEN** Tech and « Tags » unfolded
 - **WHEN** a list is opened and left, the user goes to Aujourd'hui and back, a sync is applied, then the app starts again
 - **THEN** both were still unfolded until then, and are folded after it
+
+#### Scenario: Going back finds the shelves where they were
+- **GIVEN** Tech unfolded on Dev, and the shelves scrolled down
+- **WHEN** Dev is touched, then the user goes back
+- **THEN** the shelves are sent no scroll command
 
 #### Scenario: Tout replier folds every category
 - **GIVEN** Tech, Dev under it and Maison unfolded, and « Types » unfolded
@@ -131,6 +136,14 @@ The shelves SHALL list the roots by name and, once unfolded, those under a categ
 - **WHEN** it is shown at a standard text size, then iOS is set to its largest accessibility size
 - **THEN** Dev is set in further than Tech each time, by less at the accessibility size
 
+### Requirement: A row of the shelves leaves its name its room
+At the accessibility text sizes a row SHALL give its name the whole line: no empty room for an arrow it has not, its number under the name when both do not fit on a line, and its badge on a line of its own. At the standard sizes the numbers SHALL stay under each other (RG-131).
+
+#### Scenario: At the accessibility sizes a name has the whole line
+- **GIVEN** Cuisine, without subcategory, and the proposed Tech with Dev under it
+- **WHEN** the shelves are shown at a standard text size, then at an accessibility size
+- **THEN** Cuisine keeps the room of an arrow only at the first, and at the second the number can go under each name and « Proposée » has its own line under Tech
+
 ### Requirement: A proposal is told, folded or not
 A proposed category or type SHALL carry « Proposée » or « Proposé »; a folded category that is not itself a proposal and holds some below it SHALL carry their number, « 1 proposée », « 2 proposées », and « Types », folded, « 1 proposé », « 2 proposés » (RG-53, RG-57, RG-73).
 
@@ -150,7 +163,7 @@ A proposed category or type SHALL carry « Proposée » or « Proposé »; a fol
 - **THEN** « 1 proposé » is on « Types », then « Proposé » on Guide vidéo only
 
 ### Requirement: Types are listed under their row
-« Types » SHALL show the number of content types of the copy and, unfolded, list each by name with its number of items, zero included (RG-57, RG-72, ADR-0022).
+« Types » SHALL show the number of content types of the copy, read « 7 types », and, unfolded, list each by name with its number of items, zero included (RG-57, RG-72, ADR-0022).
 
 #### Scenario: Types are listed by name with their counts and badge
 - **GIVEN** the active type Tuto with two items and the proposed type Guide vidéo with one item
@@ -158,7 +171,7 @@ A proposed category or type SHALL carry « Proposée » or « Proposé »; a fol
 - **THEN** it reads « Types » 2, then Guide vidéo 1 with « Proposé », then Tuto 2 without it
 
 ### Requirement: Tags are listed under their row with their numbers
-« Tags » SHALL show the number of tags carried by at least one item and, unfolded, show each of them by name with its number written; a tag carried by no item MUST NOT be shown nor counted (RG-58, RG-74).
+« Tags » SHALL show the number of tags carried by at least one item, read « 5 tags », and, unfolded, show each of them by name with its number written; a tag carried by no item MUST NOT be shown nor counted (RG-58, RG-74).
 
 #### Scenario: A tag carried by no item is not shown
 - **GIVEN** the tag `kubernetes` carried by one item and the tag `vinaigre` carried by none
@@ -176,7 +189,7 @@ A proposed category or type SHALL carry « Proposée » or « Proposé »; a fol
 - **THEN** no « Tags » is shown
 
 ### Requirement: The search of the shelves covers the whole library
-While a search is typed on the shelves, its results in the whole copy SHALL take their place, as the rows of a list without bands, with « Filtrer », the active filters and the number found; emptied, blank or cancelled, it SHALL give way to the shelves as they were, and its filters with it (RG-95, RG-96, RG-97).
+While a search is typed on the shelves, its results in the whole copy SHALL take their place, as the rows of a list without bands, with « Filtrer », the active filters and the number found; emptied, blank or cancelled, it SHALL give way to the shelves as they were, and its filters with it. What it did not find, the whole library or the results of a search left, MUST NOT be shown meanwhile (RG-95, RG-96, RG-97).
 
 #### Scenario: Typing on the shelves shows results in their place
 - **GIVEN** items titled « Kubernetes en production », in Dev, and « Tarte tatin », in Cuisine
@@ -187,6 +200,11 @@ While a search is typed on the shelves, its results in the whole copy SHALL take
 - **GIVEN** Tech unfolded, then `kube` searched and filtered on Épinglés
 - **WHEN** the search is emptied, then `kube` typed again
 - **THEN** the shelves were shown with Tech unfolded, and the results come without any filter
+
+#### Scenario: A search shows nothing it did not find
+- **GIVEN** « Tous les éléments » opened before, then `tarte` searched and left, and a copy slow to answer
+- **WHEN** `tarte`, then `kube`, are typed
+- **THEN** no item is listed until the copy answers, then only those found
 
 #### Scenario: The results of the shelves are filtered
 - **GIVEN** a recipe and a tutorial holding `levain`, both pinned, and a recipe holding it that is not
