@@ -300,14 +300,17 @@ func playCase(ctx context.Context, cfg Config, paris *time.Location, c Case, mod
 		}
 		// Read even when ctx ended meanwhile: the answer is paid.
 		if result.Answer, err = e.answer(context.WithoutCancel(ctx), item); err == nil {
-			err = result.Second.check(source, result.RawInput, result.Answer)
-		}
-		if err == nil {
-			stored := []json.RawMessage{result.RawInput}
+			inputs := []json.RawMessage{result.RawInput}
 			if classes.second.outcome == secondCompleted {
-				stored = append(stored, second.rawInput())
+				inputs = append(inputs, second.rawInput())
 			}
-			result.RemovedLinks, err = removedLinks(c, stored)
+			var fiches []json.RawMessage
+			if fiches, err = writtenFiches(inputs); err == nil {
+				err = result.Second.check(source, fiches[0], result.Answer)
+			}
+			if err == nil {
+				result.RemovedLinks, err = removedLinks(c, fiches)
+			}
 		}
 		if err == nil && c.Input.Kind != capture.KindImage {
 			result.UnknownFacts, err = factcheck.UnknownFacts(inputItem(c), result.Answer.Fiche)
@@ -350,9 +353,34 @@ func (r *Result) notJudged(line lineClasses, c call) error {
 	return stopsRun(c.err)
 }
 
-// removedLinks returns the addresses of the links that the analysis removed from the fiches of
-// answers, the raw inputs of tool calls: the links that it finds nowhere in c.
-func removedLinks(c Case, answers []json.RawMessage) ([]string, error) {
+// writtenFiches returns the fiche of each of inputs, the raw inputs of the tool calls of valid answers,
+// repaired as the analysis does first: one written as a text is an object, an empty string is an
+// unknown address, not a link.
+func writtenFiches(inputs []json.RawMessage) ([]json.RawMessage, error) {
+	validator, err := schema.Compile()
+	if err != nil {
+		return nil, err
+	}
+	fiches := make([]json.RawMessage, len(inputs))
+	for i, raw := range inputs {
+		repaired, err := validator.Repair(raw, factcheck.Repeats)
+		if err != nil {
+			return nil, err
+		}
+		var answer struct {
+			Fiche json.RawMessage `json:"fiche"`
+		}
+		if err := json.Unmarshal(repaired.Answer, &answer); err != nil {
+			return nil, errors.New("the fiche of an answer cannot be read back")
+		}
+		fiches[i] = answer.Fiche
+	}
+	return fiches, nil
+}
+
+// removedLinks returns the addresses of the links that the analysis removed from fiches: the links
+// that it finds nowhere in c.
+func removedLinks(c Case, fiches []json.RawMessage) ([]string, error) {
 	if c.Input.Kind == capture.KindImage {
 		return nil, nil
 	}
@@ -362,19 +390,8 @@ func removedLinks(c Case, answers []json.RawMessage) ([]string, error) {
 	}
 	links := factcheck.LinksOf(factcheck.Item{Source: sourceOf(c), Note: c.Input.UserNote, URL: c.Input.URL})
 	var removed []string
-	for _, raw := range answers {
-		var answer struct {
-			Fiche json.RawMessage `json:"fiche"`
-		}
-		// As the analysis does first: an empty string is an unknown address, not a link.
-		repaired, _, err := validator.Repair(raw)
-		if err != nil {
-			return nil, err
-		}
-		if err := json.Unmarshal(repaired, &answer); err != nil {
-			return nil, errors.New("the fiche of an answer cannot be read back")
-		}
-		if _, _, err := validator.RemoveLinks(answer.Fiche, func(address string) bool {
+	for _, fiche := range fiches {
+		if _, _, err := validator.RemoveLinks(fiche, func(address string) bool {
 			known := links.Has(address)
 			if !known && !slices.Contains(removed, address) {
 				removed = append(removed, address)
@@ -419,21 +436,14 @@ func sourceOf(c Case) string {
 	return ""
 }
 
-// check fills what the first fiche, in the raw input of its answer, and the fiche kept lack of
-// source.
-func (s *Second) check(source string, rawInput json.RawMessage, kept Answer) error {
+// check fills what the first fiche and the fiche kept lack of source.
+func (s *Second) check(source string, first json.RawMessage, kept Answer) error {
 	if source == "" {
 		return nil
 	}
-	var first struct {
-		Fiche json.RawMessage `json:"fiche"`
-	}
-	if err := json.Unmarshal(rawInput, &first); err != nil {
-		return errors.New("the first fiche cannot be read back")
-	}
 	item := factcheck.Item{Source: source, Title: kept.Title}
 	var err error
-	if s.Before, err = factcheck.Check(item, first.Fiche); err != nil {
+	if s.Before, err = factcheck.Check(item, first); err != nil {
 		return err
 	}
 	s.After, err = factcheck.Check(item, kept.Fiche)

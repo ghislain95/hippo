@@ -147,6 +147,67 @@ Once a response with `content_ok` true is written for a link or a note, the back
 - **WHEN** the user analyses it now
 - **THEN** the second call carries the first 40 passages in the order of the content, each of at most 300 characters and holding its figure
 
+### Requirement: An unknown member that repeats the fiche is removed
+An unknown member at the root of a fiche SHALL be removed before the validation, whatever its value, when each number and each code-like word it holds is also in the rest of the fiche or in the title, and each address and each code block it holds also in the rest of the fiche; otherwise the answer SHALL be rejected. An unknown filled member elsewhere SHALL reject the answer (RG-35).
+
+#### Scenario: A summary borrowed by a recipe is removed
+- **GIVEN** a valid `recipe` answer whose fiche also holds `"summary"`, a text that names only figures of the fiche
+- **WHEN** the user analyses the item now
+- **THEN** the item is `analyzed` with the fiche without `summary`, and the AI service received exactly one call
+
+#### Scenario: An unknown member that holds a new fact rejects the answer
+- **GIVEN** a valid `resource` answer whose fiche also holds `"key_points"` with a figure found nowhere else in it
+- **WHEN** the user analyses the item now
+- **THEN** the answer counts an attempt and is asked again
+
+#### Scenario: An unknown member that holds a new address rejects the answer
+- **GIVEN** a valid `recipe` answer whose fiche also holds `"links"` with an address, or `"summary"` with one written without `https://`, found nowhere else in the fiche
+- **WHEN** the user analyses the item now
+- **THEN** the answer counts an attempt and is asked again
+
+#### Scenario: An unknown member that holds new code rejects the answer
+- **GIVEN** a valid `tip` answer whose fiche also holds `"details"` with the code block `SELECT id FROM jobs`, found in no code block of the fiche
+- **WHEN** the user analyses the item now
+- **THEN** the answer counts an attempt and is asked again
+
+#### Scenario: A filled unknown member inside a section rejects the answer
+- **GIVEN** a valid `tech_article` answer, one section of which holds `"versions"` with a value found elsewhere in the fiche
+- **WHEN** the user analyses the item now
+- **THEN** the answer counts an attempt and is asked again
+
+#### Scenario: An unknown member of the envelope rejects the answer
+- **GIVEN** a valid answer with one more filled member beside `fiche`
+- **WHEN** the user analyses the item now
+- **THEN** the answer counts an attempt and is asked again
+
+### Requirement: A fiche written as text is read
+A `fiche` written as a string that starts with one complete JSON object SHALL be read as that object, before the validation, when nothing follows it but the rest of an object, each member of which is empty, or has the name and the value of a member of the envelope, or has another name and repeats the fiche as an unknown member does. A member that the text holds twice, a member of the envelope with another value, and any other text SHALL leave the string, which rejects the answer. The stored fiche SHALL be the object, the members after it counted among the removed ones, and the log line of the answer SHALL count the fiche read as text in `fiche_as_text`, never its content (RG-35, RG-92, ADR-0006, ADR-0027).
+
+#### Scenario: A fiche written as text is stored as an object
+- **GIVEN** a valid `resource` answer whose `fiche` is a string: the fiche object, then `, "practical_info": [], "best_time": "", "maps_query": ""}`
+- **WHEN** the user analyses the item now
+- **THEN** the item is `analyzed` with the fiche object alone, the AI service received exactly one call, and its log line gives `fiche_as_text` 1 and `removed_members` 3, and holds nothing of the text
+
+#### Scenario: The members of the envelope repeated after the fiche are left out
+- **GIVEN** a valid `resource` answer whose `fiche` is a string: the fiche object, then `"content_ok"`, `"freshness"` and `"language"` with the values of the envelope, and an empty member
+- **WHEN** the batch is applied
+- **THEN** the item is `analyzed` with the fiche object alone, and the line of the batch counts one fiche read as text
+
+#### Scenario: A member of the envelope with another value rejects the answer
+- **GIVEN** an answer with `content_ok` true whose `fiche` is a string: a valid fiche object, then `, "content_ok": false}`
+- **WHEN** the user analyses the item now
+- **THEN** the answer counts an attempt and is asked again
+
+#### Scenario: A new fact after a fiche written as text rejects the answer
+- **GIVEN** an answer whose `fiche` is a string: a valid fiche object, then a member with a figure found nowhere in it
+- **WHEN** the user analyses the item now
+- **THEN** the answer counts an attempt and is asked again
+
+#### Scenario: A broken fiche text rejects the answer
+- **GIVEN** in turn an answer whose `fiche` is a string that is a cut object, an object broken inside one of its sections, an object followed by a sentence, and an object that holds a member twice
+- **WHEN** the user analyses the item now
+- **THEN** the answer counts an attempt and is asked again
+
 ## MODIFIED Requirements
 
 ### Requirement: Each request follows the prompt contract
@@ -224,6 +285,49 @@ A response that passes the validation SHALL set the item `analyzed` with its typ
 - **GIVEN** a `submitted` item without a fiche, with reading position 0.3, and a valid response of its batch
 - **WHEN** the batch is applied
 - **THEN** the item is `analyzed` with reading position 0.3
+
+### Requirement: An unknown empty member is removed from a response
+A member of a response that its schema does not name and whose value is `null`, `""`, `[]` or `{}` SHALL be removed, at any depth, before the schema validation and from the stored fiche. The fiche SHALL be judged by the schema of its own template. An unknown member with any other value SHALL still reject the whole response, unless it stands at the root of the fiche and repeats it (« An unknown member that repeats the fiche is removed »). A repeated member SHALL always reject the whole response (RG-35, ADR-0006).
+
+#### Scenario: A null unknown member does not reject the response
+- **GIVEN** a `submitted` item and a response valid but for a member `"_": null` in a section of its fiche
+- **WHEN** the batch is applied
+- **THEN** the item is `analyzed` with `attempts` 0, and its fiche has no member `_`
+
+#### Scenario: Each empty value is removed at any depth
+- **GIVEN** a response valid but for an unknown member `""` at its root, `[]` in its fiche, `{}` in a section and `null` in a code block
+- **WHEN** the batch is applied
+- **THEN** the item is `analyzed`, and its fiche holds none of these members
+
+#### Scenario: An unknown member with a value rejects the response
+- **GIVEN** a response valid but for a member `"remarque": "à vérifier"` in a section of its fiche
+- **WHEN** the batch is applied
+- **THEN** the item is `extracted` with one more attempt and nothing written
+
+#### Scenario: An empty member of another type's fiche is removed
+- **GIVEN** a response choosing the type `tip` with a `tip` fiche that also holds `"versions": []`, a member of the `tech_article` fiche only
+- **WHEN** the batch is applied
+- **THEN** the item is `analyzed`, and its fiche has no member `versions`
+
+#### Scenario: A known empty member is kept
+- **GIVEN** a valid response whose `tech_article` fiche has `"pitfalls": []`
+- **WHEN** the batch is applied
+- **THEN** the stored fiche has `"pitfalls": []`
+
+#### Scenario: A repeated empty member rejects the response
+- **GIVEN** a response valid but for a section of its fiche that holds `"_": null` twice
+- **WHEN** the batch is applied
+- **THEN** the item is `extracted` with one more attempt and nothing written
+
+#### Scenario: An empty alternative of the category rejects the response
+- **GIVEN** a response whose category is `{"id": 5, "proposed": null}`
+- **WHEN** the batch is applied
+- **THEN** the item is `extracted` with one more attempt and nothing written
+
+#### Scenario: The search text keeps the order of the response
+- **GIVEN** a response whose `generic` fiche holds its key points before its summary, and a member `"_": null`
+- **WHEN** the batch is applied
+- **THEN** the item's search text holds the key points before the summary
 
 ## REMOVED Requirements
 

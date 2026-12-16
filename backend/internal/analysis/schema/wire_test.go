@@ -170,6 +170,9 @@ func TestWireLosesNothing(t *testing.T) {
 		if source[path+"/extra_sections"] != "" {
 			source[path] = strings.TrimSuffix(shape, "]") + ` "extra_sections"]`
 		}
+		if path == "/category" || path == "/fiche" || path == "/type" { // an anyOf of objects, said on the wire
+			source[path] = strings.Replace(shape, "type <nil>", "type object", 1)
+		}
 	}
 	got, descriptions := shapes(wire(t))
 	if len(source) < 100 {
@@ -306,7 +309,7 @@ func TestWireExtraSections(t *testing.T) {
 			t.Fatal(err)
 		}
 		wired := `{"type":"object","properties":{"b":{"type":"string"},"a":{"type":"string"},"c":{"type":"string"}},"required":[%s],"additionalProperties":false}`
-		want := `{"anyOf":[{"$ref":"#/$defs/fiche_x"},{"$ref":"#/$defs/common_x"}],"$defs":{"common_x":` + fmt.Sprintf(wired, `"b"`) +
+		want := `{"type":"object","anyOf":[{"$ref":"#/$defs/fiche_x"},{"$ref":"#/$defs/common_x"}],"$defs":{"common_x":` + fmt.Sprintf(wired, `"b"`) +
 			`,"fiche_x":` + fmt.Sprintf(wired, `"b","a","c"`) + `}}`
 		if string(got) != want {
 			t.Errorf("Wire =\n%s\nwant\n%s", got, want)
@@ -367,7 +370,7 @@ func TestWireRoundTrip(t *testing.T) {
 			t.Errorf("%s does not fit the wire schema: %v", filepath.Base(file), err)
 		}
 		for name, answer := range map[string][]byte{"as written": written, "as committed": raw} {
-			got, removed, err := v.Repair(answer)
+			got, removed, err := repair(v, answer, nothing)
 			if err != nil || removed != 0 {
 				t.Fatalf("%s %s: %d removed, %v", filepath.Base(file), name, removed, err)
 			}
@@ -413,5 +416,28 @@ func TestWireRefuses(t *testing.T) {
 		if got, err := schema.Wire([]byte(in)); err == nil {
 			t.Errorf("%s: accepted as %s", name, got)
 		}
+	}
+}
+
+// An anyOf whose every branch is an object says so; a link or null does not (free-sections design D12).
+func TestWireSaysObjects(t *testing.T) {
+	const object = `{"type":"object","properties":{"a":{"type":"string"}},"required":["a"],"additionalProperties":false}`
+	for _, tt := range []struct{ name, branches, want string }{
+		{"objects", object + `,{"$ref":"#/$defs/x"}`, "object"},
+		{"an object or null", object + `,{"type":"null"}`, ""},
+		{"an object or a string", `{"$ref":"#/$defs/x"},{"type":"string"}`, ""},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			raw, err := schema.Wire([]byte(`{"anyOf":[` + tt.branches + `],"$defs":{"x":` + object + `}}`))
+			if err != nil {
+				t.Fatal(err)
+			}
+			var got struct {
+				Type string `json:"type"`
+			}
+			if err := json.Unmarshal(raw, &got); err != nil || got.Type != tt.want {
+				t.Errorf("type = %q (%v), want %q", got.Type, err, tt.want)
+			}
+		})
 	}
 }

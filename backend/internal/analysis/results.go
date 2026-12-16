@@ -9,6 +9,7 @@ import (
 	"io"
 	"time"
 
+	"github.com/ghislain95/hippo/backend/internal/analysis/factcheck"
 	"github.com/ghislain95/hippo/backend/internal/analysis/schema"
 	"github.com/ghislain95/hippo/backend/internal/naming"
 	"github.com/ghislain95/hippo/backend/internal/store"
@@ -91,9 +92,12 @@ type followReport struct {
 type followCounts struct {
 	Analyzed, Invalid, Cut, TooLong, Errored, Requeued, Failed, Deleted, Unknown int
 	UnreadableLines, WithoutResult                                               int
-	// RemovedMembers counts the unknown empty members removed from the responses (RG-35,
-	// haiku-5-5 design D5); their names are never logged.
+	// RemovedMembers counts the unknown members removed from the responses, empty or repeating their
+	// fiche (RG-35, haiku-5-5 design D5, free-sections design D11); their names are never logged.
 	RemovedMembers int
+	// FichesAsText counts the fiches written as a text and read all the same (RG-35, free-sections
+	// design D11).
+	FichesAsText int
 	// RemovedLinks counts the links removed from the fiches (RG-37, haiku-5-5 design D12).
 	RemovedLinks int
 }
@@ -102,12 +106,14 @@ type followCounts struct {
 // of an invalid response or the API error type of an errored request. Err is the error of a
 // valid response the store could not write, settled with store.OutcomeStorageFailed instead
 // (logged as the invalid class with ErrorType store, design.md D8); it names ids and columns
-// at most. RemovedMembers is the number of unknown empty members removed from the response,
+// at most. RemovedMembers is the number of unknown members removed from the response, FicheAsText tells that its
+// fiche was written as a text,
 // RemovedLinks that of the links removed from its fiche. Rejected tells a response to ask again at
 // once (RG-35, haiku-5-5 design D11): rejected, not a refusal of the model, its item not failed.
 type itemReport struct {
 	ItemID, Outcome, Reason, ErrorType string
 	RemovedMembers, RemovedLinks       int
+	FicheAsText                        bool
 	Rejected                           bool
 	Err                                error
 }
@@ -313,6 +319,9 @@ func (r *followReport) count(item appliedItem) {
 		c.Failed++
 	}
 	c.RemovedMembers += item.RemovedMembers
+	if item.FicheAsText {
+		c.FichesAsText++
+	}
 	c.RemovedLinks += item.RemovedLinks
 }
 
@@ -383,8 +392,8 @@ func (p *Pass) applyResult(ctx context.Context, userID string, target resultTarg
 	if r.StopReason == "max_tokens" {
 		return settle(store.OutcomeCut, itemCut)
 	}
-	a, removed, reason := p.validate(r)
-	item.RemovedMembers = removed
+	a, repaired, reason := p.validate(r)
+	item.RemovedMembers, item.FicheAsText = repaired.Removed, repaired.FicheAsText
 	if reason != "" {
 		item.Reason = reason
 		settled, err := settle(store.OutcomeInvalid, itemInvalid)
@@ -438,40 +447,41 @@ func settledClass(settled store.Settlement, class string) string {
 }
 
 // validate runs the steps of the validation that need no database (design D5), in order, and
-// returns the analysis to write or the reason class of the first failure, with the number of
-// unknown empty members removed from the response. The input of the tool call is never logged nor
+// returns the analysis to write or the reason class of the first failure, with what was repaired in
+// the response. The input of the tool call is never logged nor
 // stored when it fails, nor is the validator's message.
-func (p *Pass) validate(r Result) (a store.Analysis, removed int, reason string) {
+func (p *Pass) validate(r Result) (a store.Analysis, repaired schema.Repaired, reason string) {
 	// 1. The stop reason of a tool call: the model may answer with text only.
 	if r.StopReason != "tool_use" {
-		return store.Analysis{}, 0, reasonStopReason
+		return store.Analysis{}, repaired, reasonStopReason
 	}
 	// 2. Exactly one call, to classify_item, whatever the text blocks.
 	if len(r.ToolCalls) != 1 || r.ToolCalls[0].Name != toolName {
-		return store.Analysis{}, 0, reasonToolCalls
+		return store.Analysis{}, repaired, reasonToolCalls
 	}
 	input := r.ToolCalls[0].Input
 	// 3. A JSON object without a repeated member: it would be validated once, by its last value,
 	// while the stored fiche keeps both.
-	if _, ok := decodeObject(input); !ok || hasDuplicateKeys(input) {
-		return store.Analysis{}, 0, reasonSchema
+	if _, ok := decodeObject(input); !ok || schema.HasRepeatedMember(input) {
+		return store.Analysis{}, repaired, reasonSchema
 	}
-	// Then its unknown empty members removed and the empty strings that stand for null replaced
-	// (RG-35, haiku-5-5 design D5, D13), after the check above so that a removal never hides a
+	// Then a fiche written as a text read, its unknown members that are empty, or that repeat its fiche, removed and the empty strings that stand for null replaced
+	// (RG-35, haiku-5-5 design D5, D13, free-sections design D11), after the check above so that a removal never hides a
 	// repeated member.
-	input, removed, err := p.validator.Repair(input)
+	repaired, err := p.validator.Repair(input, factcheck.Repeats)
 	if err != nil {
-		return store.Analysis{}, 0, reasonSchema
+		return store.Analysis{}, schema.Repaired{}, reasonSchema
 	}
+	input = repaired.Answer
 	answer, ok := decodeObject(input)
 	if !ok {
-		return store.Analysis{}, removed, reasonSchema
+		return store.Analysis{}, repaired, reasonSchema
 	}
 	// 4. Its tags normalised before the schema (RG-58, decision 2).
 	tags, isStrings := normaliseTags(answer["tags"])
 	if isStrings {
 		if len(tags) < minTags {
-			return store.Analysis{}, removed, reasonTooFewTags
+			return store.Analysis{}, repaired, reasonTooFewTags
 		}
 		list := make([]any, len(tags))
 		for i, tag := range tags {
@@ -481,14 +491,14 @@ func (p *Pass) validate(r Result) (a store.Analysis, removed int, reason string)
 	}
 	// 5. The bundled schema, compiled once.
 	if err := p.validator.Validate(answer); err != nil {
-		return store.Analysis{}, removed, reasonSchema
+		return store.Analysis{}, repaired, reasonSchema
 	}
 	// 6. The typed fields, the fiche version and the search text.
 	a, ok = p.typed(input, tags)
 	if !ok {
-		return store.Analysis{}, removed, reasonSchema
+		return store.Analysis{}, repaired, reasonSchema
 	}
-	return a, removed, ""
+	return a, repaired, ""
 }
 
 // decodeObject decodes raw as one JSON object, numbers kept as json.Number for the schema.
@@ -504,54 +514,6 @@ func decodeObject(raw json.RawMessage) (map[string]any, bool) {
 	}
 	object, ok := v.(map[string]any)
 	return object, ok
-}
-
-// hasDuplicateKeys tells whether an object of raw, at any depth, holds the same member twice.
-// raw is one valid JSON value (decodeObject read it).
-func hasDuplicateKeys(raw json.RawMessage) bool {
-	dec := json.NewDecoder(bytes.NewReader(raw))
-	dec.UseNumber()
-	// One frame per open object or array: the keys seen, nil for an array; expectKey tells
-	// whether the next token of an object is a key.
-	type frame struct {
-		keys      map[string]bool
-		expectKey bool
-	}
-	var stack []*frame
-	for {
-		tok, err := dec.Token()
-		if err != nil {
-			return false // io.EOF: the value ended; any other error was refused by decodeObject
-		}
-		var top *frame
-		if len(stack) > 0 {
-			top = stack[len(stack)-1]
-		}
-		if top != nil && top.keys != nil && top.expectKey {
-			if key, ok := tok.(string); ok {
-				if top.keys[key] {
-					return true
-				}
-				top.keys[key] = true
-				top.expectKey = false
-				continue
-			}
-		}
-		switch tok {
-		case json.Delim('{'):
-			stack = append(stack, &frame{keys: map[string]bool{}, expectKey: true})
-			continue
-		case json.Delim('['):
-			stack = append(stack, &frame{})
-			continue
-		case json.Delim('}'), json.Delim(']'):
-			stack = stack[:len(stack)-1]
-		}
-		// A value ended: in an object, a key comes next.
-		if len(stack) > 0 && stack[len(stack)-1].keys != nil {
-			stack[len(stack)-1].expectKey = true
-		}
-	}
 }
 
 // normaliseTags normalises the tags of an answer when they are an array of strings: each by

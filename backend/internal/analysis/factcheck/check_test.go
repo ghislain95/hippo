@@ -123,6 +123,10 @@ func TestFacts(t *testing.T) {
 		{"a figure written in English words", "Après 18 mois", "eighteen months", 0},
 		{"tens and hundreds in words", "80, 97 et 300", "quatre-vingts, quatre-vingt-dix-sept, trois cents", 0},
 
+		{"forty in French", "Il reste 40 places", "quarante places", 0},
+		{"forty or so in French", "Environ 40 places", "une quarantaine de places", 0},
+		{"forty-five in French", "Après 45 minutes", "quarante-cinq minutes", 0},
+
 		// Labels and links.
 		{"the numbers of a list", "1. Préchauffer\n2. Verser\n3. Servir", "Préchauffer, verser, servir", 0},
 		{"a line that starts with a figure is no list", "Le pool monte à\n40. Pas plus", "Le pool monte", 1},

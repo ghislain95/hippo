@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/ghislain95/hippo/backend/internal/analysis/factcheck"
 	"github.com/ghislain95/hippo/backend/internal/analysis/schema"
 )
 
@@ -18,6 +19,18 @@ func tip(members string) string {
 }
 
 const tipMembers = `"template":"tip","tip":"x","steps":[],"materials":[],"warnings":[]`
+
+// nothing finds no member that repeats its fiche: the repairs of TestRepair are the others.
+func nothing(string, json.RawMessage, json.RawMessage) bool { return false }
+
+// repair is Repair for an answer whose fiche is no text, which it says otherwise.
+func repair(v *schema.Validator, raw json.RawMessage, repeats schema.Repeats) (json.RawMessage, int, error) {
+	got, err := v.Repair(raw, repeats)
+	if err == nil && got.FicheAsText {
+		err = errors.New("the fiche was read as a text")
+	}
+	return got.Answer, got.Removed, err
+}
 
 func TestRepair(t *testing.T) {
 	v, err := schema.Compile()
@@ -33,7 +46,7 @@ func TestRepair(t *testing.T) {
 		if err := v.Validate(decode(t, raw)); !errors.Is(err, schema.ErrInvalid) {
 			t.Fatalf("Validate of the raw answer = %v, want ErrInvalid", err)
 		}
-		got, removed, err := v.Repair(raw)
+		got, removed, err := repair(v, raw, nothing)
 		if err != nil || removed != 1 {
 			t.Fatalf("Repair = %d removed, %v; want 1", removed, err)
 		}
@@ -163,7 +176,7 @@ func TestRepair(t *testing.T) {
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			got, removed, err := v.Repair(json.RawMessage(tc.raw))
+			got, removed, err := repair(v, json.RawMessage(tc.raw), nothing)
 			if err != nil {
 				t.Fatalf("Repair: %v", err)
 			}
@@ -175,8 +188,181 @@ func TestRepair(t *testing.T) {
 
 	t.Run("a deep unknown value is not walked", func(t *testing.T) {
 		raw := tip(tipMembers + `,"_":` + strings.Repeat("[", 5000) + strings.Repeat("]", 5000))
-		if _, removed, err := v.Repair(json.RawMessage(raw)); err != nil || removed != 0 {
+		if _, removed, err := repair(v, json.RawMessage(raw), nothing); err != nil || removed != 0 {
 			t.Errorf("Repair = %d removed, %v", removed, err)
+		}
+	})
+}
+
+// TestRepairRepeated replays, on fictional fiches, the members that the model borrowed from another type
+// in the gate run of prompt v7 (free-sections design D11), with the comparison of production.
+func TestRepairRepeated(t *testing.T) {
+	v, err := schema.Compile()
+	if err != nil {
+		t.Fatalf("Compile: %v", err)
+	}
+	answer := func(key, title, fiche string) string {
+		return `{"type":{"key":"` + key + `"},"category":{"id":5},"tags":["a-b","c-d"],"title":"` + title + `","fiche":` + fiche +
+			`,"language":"fr","freshness":"timeless","content_ok":true,"content_issue":null}`
+	}
+	const (
+		recipe = `"servings":"6 personnes","prep_minutes":25,"cook_minutes":null,"ingredients":[{"name":"courge","quantity":"1,2 kg"}],` +
+			`"steps":["Couper."],"tips":[]}`
+		resource = `{"template":"resource","name":"Vannelle","what_it_is":"Une librairie.","use_cases":["Limiter."],"when_to_use":null,` +
+			`"url":null,"pricing":null,"alternatives":[],"extra_sections":[{"heading":"Refus","body":"HTTP 429, ` + "`outil.max-keys`" + ` à 10000."}]`
+		article = `{"template":"tech_article","tldr":"Java 25 règle le blocage.","key_changes":[],"details":[{"heading":"h","body":"b"}],"versions":[],"pitfalls":[],"links":[]`
+	)
+	for _, tc := range []struct {
+		name, key, title string
+		fiche, want      string // want is the fiche as written but for the member; empty: left, and not valid
+		removed          int
+	}{
+		{
+			name: "summary in a recipe, its figures in other members", key: "recipe", title: "Gratin", removed: 1,
+			fiche: `{"template":"recipe","summary":"Un gratin pour 6 personnes, 25 minutes de préparation.",` + recipe,
+			want:  `{"template":"recipe",` + recipe,
+		},
+		{
+			name: "key_points in a resource, its facts in a free section", key: "resource", title: "Vannelle", removed: 1,
+			fiche: resource + `,"key_points":["Refus avec HTTP 429.","outil.max-keys borne la mémoire."]}`, want: resource + `}`,
+		},
+		{
+			name: "language in a technical article, without any fact", key: "tech_article", title: "Java", removed: 1,
+			fiche: article + `,"language":"fr"}`, want: article + `}`,
+		},
+		{
+			name: "a fact held by the title only", key: "tech_article", title: "Java 21 en production", removed: 1,
+			fiche: article + `,"summary":"Retour sur Java 21."}`, want: article + `}`,
+		},
+		{
+			name: "a number and a list of objects", key: "recipe", title: "Gratin", removed: 2,
+			fiche: `{"template":"recipe","minutes":25,"versions":[{"name":"Gratin","version":"6"}],` + recipe, want: `{"template":"recipe",` + recipe,
+		},
+		{
+			name: "beside an empty one and empty free sections", key: "recipe", title: "Gratin", removed: 2,
+			fiche: `{"template":"recipe","summary":"Pour 6.","_":null,` + strings.TrimSuffix(recipe, "}") + `,"extra_sections":[]}`,
+			want:  `{"template":"recipe",` + recipe,
+		},
+		{name: "a figure found nowhere else", key: "recipe", title: "Gratin", fiche: `{"template":"recipe","summary":"Cuire 40 minutes.",` + recipe},
+		{name: "a code-like word found nowhere else", key: "resource", title: "Vannelle", fiche: resource + `,"key_points":["Régler outil.metrics."]}`},
+		{
+			name: "a figure that only another borrowed member holds", key: "recipe", title: "Gratin",
+			fiche: `{"template":"recipe","summary":"Cuire 40 minutes.","key_points":["40 minutes au four."],` + recipe,
+		},
+		{
+			name: "a member inside a section", key: "resource", title: "Vannelle",
+			fiche: strings.Replace(resource, `"heading":"Refus"`, `"heading":"Refus","summary":"HTTP 429."`, 1) + `}`,
+		},
+		{
+			name: "an address found nowhere else", key: "recipe", title: "Gratin",
+			fiche: `{"template":"recipe","links":[{"label":"Source","url":"https://example.com/gratin"}],` + recipe,
+		},
+		{
+			name: "a code block found nowhere else", key: "recipe", title: "Gratin",
+			fiche: `{"template":"recipe","code":[{"language":"sql","code":"SELECT id FROM jobs"}],` + recipe,
+		},
+		{name: "a fiche without a known template", key: "tip", title: "Java", fiche: `{"template":"book","summary":"Un livre."}`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			want, valid := tc.want, tc.want != ""
+			if !valid {
+				want = tc.fiche
+			}
+			got, removed, err := repair(v, json.RawMessage(answer(tc.key, tc.title, tc.fiche)), factcheck.Repeats)
+			if err != nil || string(got) != answer(tc.key, tc.title, want) || removed != tc.removed {
+				t.Fatalf("Repair = %d removed, %v\n%s\nwant %d\n%s", removed, err, got, tc.removed, answer(tc.key, tc.title, want))
+			}
+			if err := v.Validate(decode(t, got)); (err == nil) != valid {
+				t.Errorf("Validate = %v, want valid: %t", err, valid)
+			}
+		})
+	}
+
+	t.Run("a filled unknown member of the answer itself stays", func(t *testing.T) {
+		raw := strings.Replace(tip(tipMembers), `"title":"T"`, `"title":"T","summary":"x"`, 1)
+		if got, removed, err := repair(v, json.RawMessage(raw), factcheck.Repeats); err != nil || removed != 0 || string(got) != raw {
+			t.Errorf("Repair = %d removed, %v\n%s", removed, err, got)
+		}
+	})
+}
+
+// TestRepairFicheText replays, on a fictional fiche, the fiches that the model wrote as a text in the gate
+// runs of prompt v7 (free-sections design D11).
+func TestRepairFicheText(t *testing.T) {
+	v, err := schema.Compile()
+	if err != nil {
+		t.Fatalf("Compile: %v", err)
+	}
+	const fiche = `{"template":"resource","name":"Vannelle","what_it_is":"Une « librairie » \\ Java.","use_cases":["Limiter."],` +
+		`"when_to_use":null,"url":"https://git.example.com/vannelle","pricing":null,"alternatives":[],` +
+		`"extra_sections":[{"heading":"Configuration","body":"HTTP 429.","code":[{"language":"text","code":"a.b=\"1\"\nc.d=2"}]}]}`
+	answer := func(fiche string) string {
+		return `{"type":{"key":"resource"},"category":{"id":5},"tags":["a-b","c-d"],"title":"Vannelle 0.9.2","language":"en",` +
+			`"freshness":"dated","content_ok":true,"fiche":` + fiche + `,"content_issue":""}`
+	}
+	want := strings.Replace(answer(fiche), `"content_issue":""`, `"content_issue":null`, 1)
+	for _, tc := range []struct {
+		name, text string
+		removed    int // -1: left as a text
+	}{
+		{"the object alone", fiche, 0},
+		{"the object between spaces", " \n" + fiche + " \n", 0},
+		{"one more brace", fiche + `}`, 0},
+		{"empty members of another type after it", fiche + `, "practical_info": [], "best_time": "", "maps_query": ""}`, 3},
+		{"the envelope again after it", fiche + `, "content_ok": true, "content_issue": "", "freshness": "dated", "language": "en", "tags_note": ""}`, 5},
+		{"a list of the envelope, its spaces aside", fiche + `, "tags": [ "a-b", "c-d" ]}`, 1},
+		{"a member that repeats the fiche", fiche + `, "key_points": ["HTTP 429 au-delà.", "Version 0.9.2."]}`, 1},
+
+		{"another value of the envelope", fiche + `, "content_ok": false}`, -1},
+		{"another language", fiche + `, "language": "fr"}`, -1},
+		{"a new figure", fiche + `, "key_points": ["HTTP 503."]}`, -1},
+		{"a new address", fiche + `, "links": [{"label": "a", "url": "https://example.net/b"}]}`, -1},
+		{"one good member, one bad", fiche + `, "best_time": "", "cook_minutes": 45}`, -1},
+		{"the whole answer again", fiche + `, "fiche": {"template": "tip"}}`, -1},
+		{"a member twice after it", fiche + `, "best_time": "", "best_time": ""}`, -1},
+		{"a member of the fiche again after it", fiche + `, "pricing": ""}`, -1},
+		{"a member twice in it", strings.Replace(fiche, `"pricing":null`, `"pricing":null,"pricing":null`, 1), -1},
+		{"a member twice deep in it", strings.Replace(fiche, `"body":"HTTP 429."`, `"body":"a","body":"HTTP 429."`, 1), -1},
+		{"a cut object", fiche[:len(fiche)-40], -1},
+		{"an object broken inside a section", `{"template":"resource","extra_sections":[{"heading":"a","body":"b","code":[],"}"]}]}`, -1},
+		{"a rest without its end", fiche + `, "best_time": ""`, -1},
+		{"a rest with something after it", fiche + `, "best_time": ""} Voilà.`, -1},
+		{"a comma alone", fiche + `,}`, -1},
+		{"a sentence after it", fiche + ` Voilà la fiche.`, -1},
+		{"two objects", fiche + fiche, -1},
+		{"a sentence", "Voilà la fiche : " + fiche, -1},
+		{"a list", "[" + fiche + "]", -1},
+		{"a text in a text", func() string { raw, _ := json.Marshal(fiche); return string(raw) }(), -1},
+		{"nothing", "", -1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			text, err := json.Marshal(tc.text)
+			if err != nil {
+				t.Fatal(err)
+			}
+			raw := answer(string(text))
+			got, err := v.Repair(json.RawMessage(raw), factcheck.Repeats)
+			if err != nil {
+				t.Fatalf("Repair: %v", err)
+			}
+			valid := v.Validate(decode(t, got.Answer)) == nil
+			if tc.removed < 0 {
+				if got.FicheAsText || valid || got.Removed != 0 {
+					t.Errorf("read as a text: %t, %d removed, valid: %t; want it left and refused\n%s", got.FicheAsText, got.Removed, valid, got.Answer)
+				}
+				return
+			}
+			if !got.FicheAsText || got.Removed != tc.removed || !valid || string(got.Answer) != want {
+				t.Errorf("read as a text: %t, %d removed, valid: %t\n%s\nwant %d removed\n%s", got.FicheAsText, got.Removed, valid, got.Answer, tc.removed, want)
+			}
+		})
+	}
+
+	t.Run("a fiche read as a text is repaired as another", func(t *testing.T) {
+		text, _ := json.Marshal(strings.Replace(fiche, `"pricing":null`, `"pricing":"","_":null,"summary":"HTTP 429."`, 1))
+		got, err := v.Repair(json.RawMessage(answer(string(text))), factcheck.Repeats)
+		if err != nil || !got.FicheAsText || got.Removed != 2 || string(got.Answer) != want {
+			t.Errorf("Repair = %t, %d removed, %v\n%s\nwant\n%s", got.FicheAsText, got.Removed, err, got.Answer, want)
 		}
 	})
 }

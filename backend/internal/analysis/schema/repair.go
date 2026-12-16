@@ -34,9 +34,24 @@ func readTree(bundled []byte) (*tree, error) {
 	return &t, nil
 }
 
-// Repair returns raw, a classify_item answer, as Validate and the store want it, and the number of
-// members it removed (RG-35):
+// Repeats tells whether the fiche rest loses nothing without borrowed, the object of one member that
+// stands beside its own, title being that of the answer. The caller gives factcheck.Repeats, so that
+// this package knows schemas only.
+type Repeats func(title string, rest, borrowed json.RawMessage) bool
+
+// Repaired is an answer after Repair.
+type Repaired struct {
+	Answer json.RawMessage
+	// Removed is the number of members removed, the empty optional ones of the fiche left out.
+	Removed int
+	// FicheAsText tells that the fiche was written as a text.
+	FicheAsText bool
+}
+
+// Repair returns raw, a classify_item answer, as Validate and the store want it (RG-35):
 //
+//   - a fiche written as a text becomes the object that this text starts with (readFicheText), all or
+//     nothing; what follows the object counts as removed;
 //   - each object member that its schema does not name and whose value is exactly null, "", [] or {}
 //     is removed, at any depth (haiku-5-5 design D5). An array entry is never removed;
 //   - a member of the fiche itself that its schema names but does not require, its free sections, is
@@ -44,20 +59,79 @@ func readTree(bundled []byte) (*tree, error) {
 //     and a stored fiche has none rather than an empty one. It is not counted: the model was asked for
 //     it. Below, an optional member stays, such as the empty code of a section;
 //   - an empty string becomes null where the schema allows a string or null: the wire schema has no
-//     null there (Wire, design D13).
+//     null there (Wire, design D13);
+//   - a member of the fiche itself that its schema does not name is removed whatever its value when
+//     it repeats the members that the schema names: the model borrows a summary or key points from
+//     another type (free-sections design D11). Two such members never vouch for each other.
 //
 // The fiche is judged by the schema of its own template; elsewhere, a member named by any branch of
-// an anyOf is known. Everything else is left to Validate, a value under an unknown member or a fiche
-// without a known template included.
+// an anyOf is known. Everything else is left to Validate, any other unknown member with a value, or a
+// fiche without a known template, included.
 //
 // raw is one valid JSON value without repeated member: the caller checks both first, so that a
 // removal never hides a repeated member. The members that stay keep their order and their bytes.
-func (v *Validator) Repair(raw json.RawMessage) (json.RawMessage, int, error) {
-	repaired, done, err := v.tree.repair(raw, []*node{&v.tree.node}, inAnswer)
+func (v *Validator) Repair(raw json.RawMessage, repeats Repeats) (Repaired, error) {
+	answer, extra, asText, err := v.tree.readFicheText(raw, repeats)
 	if err != nil {
-		return nil, 0, fmt.Errorf("repair the answer: %w", err)
+		return Repaired{}, fmt.Errorf("repair the answer: %w", err)
 	}
-	return repaired, done.removed, nil
+	answer, done, err := v.tree.repair(answer, []*node{&v.tree.node}, inAnswer)
+	if err != nil {
+		return Repaired{}, fmt.Errorf("repair the answer: %w", err)
+	}
+	answer, borrowed, err := v.tree.removeRepeated(answer, repeats)
+	if err != nil {
+		return Repaired{}, fmt.Errorf("repair the answer: %w", err)
+	}
+	return Repaired{Answer: answer, Removed: extra + done.removed + borrowed, FicheAsText: asText}, nil
+}
+
+// removeRepeated removes from the fiche of the answer raw the members that its schema does not name
+// and that repeats finds in the others, and returns their number.
+func (t *tree) removeRepeated(raw json.RawMessage, repeats Repeats) (json.RawMessage, int, error) {
+	answer, at, err := ficheOf(raw)
+	if err != nil || at < 0 {
+		return raw, 0, err
+	}
+	nodes, err := t.fiche(answer[at].value)
+	if err != nil || len(nodes) == 0 {
+		return raw, 0, err // without a known template, nothing tells an unknown member
+	}
+	fiche, err := readMembers(answer[at].value)
+	if err != nil {
+		return nil, 0, err
+	}
+	unknown := func(m member) bool { return len(property(nodes, m.key)) == 0 }
+	if !slices.ContainsFunc(fiche, unknown) {
+		return raw, 0, nil
+	}
+	rest, err := joinObject(slices.DeleteFunc(slices.Clone(fiche), unknown))
+	if err != nil {
+		return nil, 0, err
+	}
+	var kept []member
+	removed := 0
+	for _, m := range fiche {
+		if unknown(m) {
+			alone, err := joinObject([]member{m})
+			if err != nil {
+				return nil, 0, err
+			}
+			if repeats(titleOf(answer), rest, alone) {
+				removed++
+				continue
+			}
+		}
+		kept = append(kept, m)
+	}
+	if removed == 0 {
+		return raw, 0, nil
+	}
+	if answer[at].value, err = joinObject(kept); err != nil {
+		return nil, 0, err
+	}
+	out, err := joinObject(answer)
+	return out, removed, err
 }
 
 // repairs counts the unknown members removed, the optional members of the fiche left out because they

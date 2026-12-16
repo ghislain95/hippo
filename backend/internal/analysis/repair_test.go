@@ -1,11 +1,14 @@
 package analysis_test
 
 import (
+	"context"
 	"encoding/json"
 	"strings"
 	"testing"
 
 	"github.com/ghislain95/hippo/backend/internal/analysis"
+	"github.com/ghislain95/hippo/backend/internal/analysis/analysistest"
+	"github.com/ghislain95/hippo/backend/internal/store"
 )
 
 // techInput is a valid input of a tech_article with fiche.
@@ -108,6 +111,176 @@ func TestUnknownEmptyMembers(t *testing.T) {
 			t.Errorf("search text %q, %v; want the key points before the summary", text, err)
 		}
 	})
+}
+
+// « An unknown member that repeats the fiche is removed » (RG-35, free-sections design D11).
+func TestRepeatedUnknownMembers(t *testing.T) {
+	t.Parallel()
+
+	// analysed analyses now a link, answered by first then by good, a valid technical article.
+	good := techFiche("", "")
+	analysed := func(t *testing.T, first func(in input) input) (*secondPassEnv, store.Item, int64) {
+		t.Helper()
+		e := &secondPassEnv{immediateEnv: newImmediateEnv(t)}
+		e.id = e.link(t, e.userID, "https://example.com/a", nil, source("Un contenu sans chiffre."))
+		in := techInput(e.categoryID(t, e.userID, "Dev"), good)
+		e.answer(valid(t, "", first(in)), valid(t, "", in))
+		var attempts int64
+		e.duringSecond(func(context.Context) { attempts = e.item(t, e.userID, e.id).Attempts })
+		return e, e.mustAnalyze(t, e.id), attempts
+	}
+	// askedAgain checks that the first answer counted an attempt and that the second one was written.
+	askedAgain := func(t *testing.T, first func(in input) input) {
+		t.Helper()
+		e, it, attempts := analysed(t, first)
+		if attempts != 1 {
+			t.Errorf("%d attempts after the first answer, want 1", attempts)
+		}
+		e.wantFiche(t, it, json.RawMessage(good), 2)
+		e.wantLog(t, map[string]string{"msg": "immediate analysis", "outcome": "invalid", "reason": "schema"})
+	}
+	fiche := func(raw string) func(input) input {
+		return func(in input) input { return in.with("fiche", json.RawMessage(raw)) }
+	}
+
+	t.Run("A summary borrowed by a recipe is removed", func(t *testing.T) {
+		recipe := `{"template":"recipe","servings":"6 personnes","prep_minutes":25,"cook_minutes":null,` +
+			`"ingredients":[{"name":"courge","quantity":"1,2 kg"}],"steps":["Cuire."],"tips":[]}`
+		e, it, _ := analysed(t, func(in input) input {
+			return in.with("type", map[string]any{"key": "recipe"}).with("fiche", json.RawMessage(
+				strings.Replace(recipe, `"servings"`, `"summary":"DISTINCTIVE, pour 6 personnes en 25 minutes.","servings"`, 1)))
+		})
+		e.wantFiche(t, it, json.RawMessage(recipe), 1)
+		if it.Status != "analyzed" || it.Attempts != 0 {
+			t.Errorf("item %s, %d attempts; want analyzed, 0", it.Status, it.Attempts)
+		}
+		counted := false
+		for _, line := range e.logLines(t) {
+			counted = counted || line["msg"] == "immediate analysis" && line["removed_members"] == float64(1)
+		}
+		if !counted || strings.Contains(e.logs.String(), "DISTINCTIVE") || strings.Contains(e.logs.String(), "summary") {
+			t.Errorf("want one removed member counted, neither named nor quoted:\n%s", e.logs)
+		}
+	})
+
+	t.Run("An unknown member that holds a new fact rejects the answer", func(t *testing.T) {
+		askedAgain(t, func(in input) input {
+			return in.with("type", map[string]any{"key": "resource"}).with("fiche",
+				json.RawMessage(strings.TrimSuffix(resourceFiche, "}")+`,"key_points":["Refus avec HTTP 429."]}`))
+		})
+	})
+
+	t.Run("A filled unknown member inside a section rejects the answer", func(t *testing.T) {
+		askedAgain(t, fiche(techFiche(`,"versions":["Texte."]`, "")))
+	})
+
+	t.Run("An unknown member of the envelope rejects the answer", func(t *testing.T) {
+		askedAgain(t, func(in input) input { return in.with("summary", "Résumé.") })
+	})
+
+	t.Run("An unknown member that holds a new address rejects the answer", func(t *testing.T) {
+		for _, member := range []string{`"url":"https://example.net/guide"`, `"summary":"Voir example.net/guide."`} {
+			askedAgain(t, fiche(strings.TrimSuffix(good, "}")+`,`+member+`}`))
+		}
+	})
+
+	t.Run("An unknown member that holds new code rejects the answer", func(t *testing.T) {
+		askedAgain(t, func(in input) input {
+			return in.with("type", map[string]any{"key": "tip"}).with("fiche", json.RawMessage(strings.TrimSuffix(string(tipFiche), "}")+
+				`,"details":[{"heading":"Requête","body":"La voici.","code":[{"language":"sql","code":"SELECT id FROM jobs"}]}]}`))
+		})
+	})
+
+	t.Run("a repeated unknown member rejects the answer, even when it repeats the fiche", func(t *testing.T) {
+		askedAgain(t, fiche(strings.TrimSuffix(good, "}")+`,"summary":"Résumé.","summary":"Résumé."}`))
+	})
+}
+
+// « A fiche written as text is read » (RG-35, free-sections design D11).
+func TestFicheWrittenAsText(t *testing.T) {
+	t.Parallel()
+	const text = "Une librairie DISTINCTIVE."
+	written := strings.Replace(resourceFiche, "Un outil fictif.", text, 1)
+	as := func(in input, after string) input {
+		return in.with("type", map[string]any{"key": "resource"}).with("fiche", written+after)
+	}
+
+	t.Run("A fiche written as text is stored as an object", func(t *testing.T) {
+		e := &secondPassEnv{immediateEnv: newImmediateEnv(t)}
+		e.id = e.link(t, e.userID, "https://example.com/a", nil, source("Un contenu sans chiffre."))
+		e.answer(valid(t, "", as(tipInput(e.categoryID(t, e.userID, "Dev")), `, "practical_info": [], "best_time": "", "maps_query": ""}`)))
+		it := e.mustAnalyze(t, e.id)
+		e.wantFiche(t, it, json.RawMessage(written), 1)
+		if it.Status != "analyzed" || it.Attempts != 0 {
+			t.Errorf("item %s, %d attempts; want analyzed, 0", it.Status, it.Attempts)
+		}
+		counted := false
+		for _, line := range e.logLines(t) {
+			counted = counted || line["msg"] == "immediate analysis" && line["fiche_as_text"] == float64(1) && line["removed_members"] == float64(3)
+		}
+		if !counted || strings.Contains(e.logs.String(), "DISTINCTIVE") || strings.Contains(e.logs.String(), "best_time") {
+			t.Errorf("want one fiche as text and three removed members counted, nothing of them quoted:\n%s", e.logs)
+		}
+	})
+
+	t.Run("The members of the envelope repeated after the fiche are left out", func(t *testing.T) {
+		e := newResultsEnv(t)
+		b, ids := e.submitted(t, 2)
+		in := tipInput(e.categoryID(t, e.userID, "Dev")) // timeless, en, content_ok true
+		e.ended(b, valid(t, ids[0], as(in, `, "content_ok": true, "freshness": "timeless", "language": "en", "tags_note": ""}`)), valid(t, ids[1], in))
+		e.followAll(t, e.cfg)
+		wantAnalysed(t, e.item(t, e.userID, ids[0]), json.RawMessage(written))
+		wantAnalysed(t, e.item(t, e.userID, ids[1]), tipFiche)
+		counted := 0
+		for _, line := range e.logLines(t) {
+			if n, ok := line["fiche_as_text"].(float64); ok && line["msg"] == "analysis follow-up" {
+				counted += int(n)
+			}
+		}
+		if counted != 1 || strings.Contains(e.logs.String(), "DISTINCTIVE") {
+			t.Errorf("%d fiches as text on the line of the batch, want 1 and nothing quoted:\n%s", counted, e.logs)
+		}
+	})
+
+	t.Run("a second pass reads it too", func(t *testing.T) {
+		e := newSecondPassEnv(t)
+		e.lacking(t, analysistest.Answered(valid(t, "", tipInput(e.categoryID(t, e.userID, "Dev")).with("fiche", string(tipOf(throughputsSecond))))))
+		e.wantFiche(t, e.mustAnalyze(t, e.id), tipOf(throughputsSecond), 2)
+		for _, line := range e.logLines(t) {
+			if line["msg"] == "second pass" && line["fiche_as_text"] != float64(1) {
+				t.Errorf("line %v, want its fiche as text counted", line)
+			}
+		}
+	})
+
+	// Each first answer is rejected with an attempt counted, then the second one is written.
+	for name, fiches := range map[string][]string{
+		"A member of the envelope with another value rejects the answer": {written + `, "content_ok": false}`},
+		"A new fact after a fiche written as text rejects the answer":    {written + `, "key_points": ["Refus avec HTTP 429."]}`},
+		"A broken fiche text rejects the answer": {
+			written[:len(written)-20], strings.Replace(written, `"alternatives":[]`, `"alternatives":[{"name":"a","}"]`, 1),
+			written + " Voilà la fiche.", strings.Replace(written, `"url":null`, `"url":null,"url":null`, 1),
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			for _, fiche := range fiches {
+				e := &secondPassEnv{immediateEnv: newImmediateEnv(t)}
+				e.id = e.link(t, e.userID, "https://example.com/a", nil, source("Un contenu sans chiffre."))
+				in := tipInput(e.categoryID(t, e.userID, "Dev"))
+				e.answer(valid(t, "", in.with("type", map[string]any{"key": "resource"}).with("fiche", fiche)), valid(t, "", in))
+				var attempts int64
+				e.duringSecond(func(context.Context) { attempts = e.item(t, e.userID, e.id).Attempts })
+				it := e.mustAnalyze(t, e.id)
+				if attempts != 1 {
+					t.Errorf("%d attempts after %q, want 1", attempts, fiche)
+				}
+				e.wantFiche(t, it, tipFiche, 2)
+				if strings.Contains(e.logs.String(), "fiche_as_text") || strings.Contains(e.logs.String(), "DISTINCTIVE") {
+					t.Errorf("a text that was not read is counted or quoted:\n%s", e.logs)
+				}
+			}
+		})
+	}
 }
 
 // The scenarios of « An empty string stands for an unknown value » (haiku-5-5, design D13).

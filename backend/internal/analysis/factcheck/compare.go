@@ -124,18 +124,21 @@ func shortened(old, completed ficheText) Refusal {
 			return MemberEmptied
 		}
 	}
-	var blocks strings.Builder
-	for _, code := range completed.code {
-		blocks.WriteString(codeLines(code))
-		blocks.WriteByte(0) // no block spans two
-	}
-	all := blocks.String()
-	for _, code := range old.code {
-		if !strings.Contains(all, codeLines(code)) {
-			return CodeAltered
-		}
+	if !completed.hasCode(old.code) {
+		return CodeAltered
 	}
 	return Accepted
+}
+
+// hasCode tells whether each of blocks is in a code block of f, by whole lines.
+func (f ficheText) hasCode(blocks []string) bool {
+	var own strings.Builder
+	for _, code := range f.code {
+		own.WriteString(codeLines(code))
+		own.WriteByte(0) // no block spans two
+	}
+	all := own.String()
+	return !slices.ContainsFunc(blocks, func(code string) bool { return !strings.Contains(all, codeLines(code)) })
 }
 
 // isFilled tells whether a top-level member holds something.

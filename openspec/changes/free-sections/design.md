@@ -98,6 +98,21 @@ Case 08 also gets `must_contain`: `0.9.2`, `3.4`, `21`, `429`, `vannelle.enabled
 - **If it fails**: the prompt first; then the member optional on the wire (D3); then a free section without `code`. Each needs a new run, and Ghislain's agreement beyond the agreed cap.
 - `wire.golden.json` is refreshed with the schema change so that the build stays green, and the merge waits for the gate.
 
+### D11 — After the first gate run: a member borrowed from another type
+First run of the merged prompt (2026-12-16, 51 plays, 0.083 $): 3 blocking failures. One recipe rejected twice, « Kafka » kept only in the tags of an article, and a restaurant with two free sections for one allowed. Of the five rejected answers, four hold one more member at the root of the fiche, filled with what the fiche already says: `summary` in a recipe (twice), `key_points` in a resource, `language` in an article; one is the `fiche` written as a string.
+- **Repair**: an unknown member at the root of the fiche is removed, filled or not, when every number and every code-like word of it is found in the rest of the fiche or in the title, and every address and every code block of it in the rest of the fiche (`factcheck`). Otherwise the answer is rejected as today. Only the root, and only beside the members of the fiche's own type: deeper, or in the envelope, nothing changes. Counted in `removed_members`, never named.
+- **Seam**: `schema` knows schemas only and must not depend on `factcheck`, which brings `capture` and `store`. The caller gives the comparison, `factcheck.Repeats`, to `Repair`, as it gives the known addresses to `RemoveLinks`. A borrowed member is compared with the members that the type knows, never with another borrowed one.
+- **Addresses and code**: neither a link nor `SELECT id FROM jobs` is a fact for `factcheck`, so both are looked for apart. An address counts with or without its scheme; one without scheme is told by its path, since a bare host is a dotted name already. A code block counts when the fiche has it in one of its own, whole lines, as in the second pass.
+- **A `fiche` written as text** (second run, three answers of case 08): the model closes the object, then goes on with more members inside the string. The first object is the fiche when only the rest of an object follows, each member empty, or equal to the envelope's, or repeating the fiche. The text counts as one object for the repeated members. A member of the envelope with another value (`content_ok` false after true) is a contradiction, not a repeat: rejected. A cut or broken text (case 02) stays rejected: nothing is guessed. Two of these three answers are rejected all the same, for their `type`: one proposes a type with the fiche of a resource, one proposes an empty type.
+- **Where**: `Repair` does it first, all or nothing, and the check of the repeated members moves to `schema`, so that the text goes through it too. Logged in `fiche_as_text`, apart from `removed_members`, which counts what follows the object.
+- What may be lost is a sentence that holds no figure, code nor address, said once more by a model that had already written the whole fiche: less than a fiche rejected, paid twice and late.
+- Turning the member into a free section was set aside: these members repeat the fiche, and the section would be filling.
+- **Prompt**: no member of another type, the names of the tools an article recommends kept in the text, and what helps to prepare a visit in `practical_info`.
+- No expectation of the eval set changes.
+
+### D12 — The wire schema says that a fiche is an object
+Plays of cases 02 and 08, eight each, the same prompt. Before: 5 rejected answers, 2 plays of case 08 lost; 4 of the 5 held the fiche as a string. On the wire, `fiche`, `type` and `category` were an `anyOf` without a `type`. With `"type": "object"` beside the branches: 3 rejected answers, no play lost, 0.0386 $. The shape is rarer, not gone: the repair of D11 reads it back when the text holds the whole fiche.
+
 ### D10 — Simpler ways, set aside
 - **More fields per type** (`compatibility`, `configuration`…): the next content would lack another one.
 - **« Ajoute ce qui manque dans `what_it_is` » in the prompt**: one long paragraph of versions and options, unreadable.
@@ -136,7 +151,7 @@ No new query and no new call site. The second pass of a `resource` goes through 
 - **Filling**: the new place invites the model to write. Bounds of D9, then daily use. Going back is emptying the instruction: the schema may stay.
 - **Template fields emptied into free sections** (a limit that leaves « Quand l'utiliser », a tip that leaves « Conseils »): no automatic check sees it. The fiches of the gate report are read for it.
 - **A longer wire schema breaks more answers**: measured by the gate; a rejected answer is asked again once (RG-35).
-- **A filled `extra_sections` on a `tech_article` or a `generic`** is an unknown member with a value: the answer is rejected and asked again. The gate counts it.
+- **A filled `extra_sections` on a `tech_article` or a `generic`** is an unknown member with a value: it is removed when it repeats the fiche (D11), otherwise the answer is rejected and asked again. The gate counts it.
 - **A hostile page** can aim at a place that accepts any subject. What it reaches stays the text of its own fiche, as before; case 21.
 - **An invented fact in a free section** of a first fiche is not caught by Hippo, as in any other field today. The report shows it in the eval set only.
 - **Going back to the older image**: its export writes the fiches that have free sections as a JSON block. Nothing is lost.

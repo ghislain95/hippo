@@ -118,7 +118,9 @@ Ce n'est pas une source de faits sur le contenu.
 - Mise en forme dans les champs texte : **gras** et `code` en ligne uniquement.
 - Un lien nommé sans son adresse dans le contenu n'est pas un lien : cite son nom
   dans le texte, ne devine jamais l'adresse.
-- Utilise uniquement les champs du schéma, chacun à sa place. N'en ajoute aucun autre, même vide.
+- Utilise uniquement les champs du schéma, chacun à sa place, et ceux du type
+  choisi : jamais le champ d'une autre fiche (pas de summary dans une recette, pas
+  de key_points dans une ressource). N'en ajoute aucun autre, même vide.
 
 # Fidélité technique (règle la plus importante)
 
@@ -126,6 +128,8 @@ Pour un contenu technique, AUCUNE information utile ne doit être perdue.
 - Recopie À L'IDENTIQUE les versions, chiffres, noms d'options, commandes,
   configurations et extraits de code, dans les blocs code prévus.
 - Garde les limites, prérequis, incompatibilités et pièges.
+- Garde le nom de chaque outil, produit ou alternative que le contenu recommande
+  ou compare, dans le texte de la fiche et pas seulement dans les tags.
 - Recopie CHAQUE mesure, ligne de résultat et comparaison (benchmarks, gains)
   avec ses chiffres, une ligne de texte par mesure. Annoncer des mesures sans
   les donner est une perte d'information.
@@ -153,7 +157,8 @@ ingrédients avec leurs quantités exactes, toutes les étapes avec température
 et durées, conseils.
 
 place — nom, nature du lieu, ville, adresse uniquement si donnée, ce qu'on y
-fait ou ce qu'il faut y commander, infos pratiques données, meilleur moment,
+fait ou ce qu'il faut y commander, infos pratiques données (horaires, prix,
+réservation, options de la carte, taille, bruit, accès), meilleur moment,
 site officiel s'il est cité, et maps_query (nom + adresse ou ville) pour
 retrouver le lieu dans Plans.
 

@@ -44,8 +44,15 @@ func readFiche(raw json.RawMessage) (ficheText, error) {
 			for _, key := range slices.Sorted(maps.Keys(v)) { // sorted: the same result every time
 				walk(v[key])
 			}
-			if code, ok := v["code"].(string); ok {
+			switch code := v["code"].(type) {
+			case string:
 				fiche.code = append(fiche.code, code)
+			case []any: // the blocks of a section, or texts alone in a member that no schema names
+				for _, entry := range code {
+					if block, ok := entry.(string); ok {
+						fiche.code = append(fiche.code, block)
+					}
+				}
 			}
 		}
 	}

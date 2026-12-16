@@ -5,6 +5,7 @@
   "properties": {
     "type": {
       "description": "Type de contenu : un type existant par sa clé, OU une proposition de nouveau type si aucun ne convient.",
+      "type": "object",
       "anyOf": [
         {
           "type": "object",
@@ -56,6 +57,7 @@
     },
     "category": {
       "description": "Catégorie du sujet principal : une catégorie existante (active ou proposée) par son id, OU une proposition si aucune ne convient.",
+      "type": "object",
       "anyOf": [
         {
           "type": "object",
@@ -128,6 +130,7 @@
     },
     "fiche": {
       "description": "Fiche au format du type choisi. Le champ « template » doit être égal à la clé du type ; pour un type proposé, utiliser « generic ».",
+      "type": "object",
       "anyOf": [
         {
           "$ref": "#/$defs/fiche_tech_article"

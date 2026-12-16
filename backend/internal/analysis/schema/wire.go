@@ -27,6 +27,7 @@ import (
 //   - a member that a fiche may lack, its free sections, is required, after the others: the model
 //     broke answers around an optional member, never around a list it always writes, often empty
 //     (free-sections design D3). Repair removes it when it is empty;
+//   - an anyOf whose every branch is an object says so beside them;
 //   - "$schema" and "x-schema-version" go.
 //
 // A keyword that Wire does not know is an error at the start-up and in the tests, so that no change
@@ -225,7 +226,20 @@ func (w *wirer) convert(k *keywords) (*keywords, error) {
 		}
 		out.AnyOf = append(out.AnyOf, converted)
 	}
+	if len(k.AnyOf) > 0 && !slices.ContainsFunc(k.AnyOf, w.mayBeOther) {
+		// Said beside the branches: without it, the model wrote the whole fiche as a string more often
+		// (free-sections design D11).
+		out.Type = types{"object"}
+	}
 	return &out, nil
+}
+
+// mayBeOther tells whether the branch k of an anyOf may be something else than an object.
+func (w *wirer) mayBeOther(k *keywords) bool {
+	if name, ok := strings.CutPrefix(k.Ref, "#/$defs/"); ok && w.source[name] != nil {
+		k = w.source[name]
+	}
+	return !slices.Equal(k.Type, types{"object"})
 }
 
 // limits removes from out the limits of k that the wire schema has no keyword for, and returns them in words.

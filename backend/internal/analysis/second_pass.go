@@ -34,6 +34,7 @@ type secondPass struct {
 	// when the second fiche replaced the first one.
 	before, after  int
 	removedMembers int
+	ficheAsText    bool
 	removedLinks   int
 	errorType      string
 	usage          *Usage
@@ -208,8 +209,8 @@ func (p *Pass) applySecond(ctx context.Context, s *secondPass, item store.Comple
 		s.outcome = itemCut
 		return
 	}
-	second, removed, reason := p.validate(answer)
-	s.removedMembers = removed
+	second, repaired, reason := p.validate(answer)
+	s.removedMembers, s.ficheAsText = repaired.Removed, repaired.FicheAsText
 	if reason != "" {
 		s.outcome = itemInvalid
 		return
@@ -254,6 +255,9 @@ func (p *Pass) logSecondPass(ctx context.Context, s *secondPass) {
 	}
 	if s.removedMembers > 0 {
 		attrs = append(attrs, slog.Int("removed_members", s.removedMembers))
+	}
+	if s.ficheAsText {
+		attrs = append(attrs, slog.Int("fiche_as_text", 1))
 	}
 	if s.removedLinks > 0 {
 		attrs = append(attrs, slog.Int("removed_links", s.removedLinks))

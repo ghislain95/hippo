@@ -50,6 +50,15 @@ Each scenario of the deltas is one test named after it, written first and seen f
 - [x] 8.3 Amend the expectations of cases 08, 11, 13, 14, 15 and 17, and write the fictional cases `09-saas-tool-page` and `25-recipe-with-extras`; verify `make eval-prompt DRY_RUN=1 RUNS=3` sends nothing and estimates the run
 - [x] 8.4 Update `docs/prompt/eval-set.md` and `.claude/skills/eval-prompt/SKILL.md`; verify `make check-docs` and `make check-tooling` pass
 
+## 8b. After the first gate run (D11)
+
+- [x] 8b.1 Write the failing scenarios of « An unknown member that repeats the fiche is removed », then implement it in `Repair`; verify the tests pass
+- [x] 8b.2 Prompt: borrowed members, names of recommended tools, `practical_info` of a place; RG-35 in `docs/metier.md`
+- [x] 8b.3 Update « Validation d'une réponse » of `docs/prompt/README.md` and `docs/spec-v1.md`; verify `make check-docs` passes
+- [x] 8b.4 Write the failing scenarios on the addresses and the code of a borrowed member, then those of « A fiche written as text is read »; implement them in `Repeats` and `Repair`, with the count `fiche_as_text`; verify the tests pass with `-race`
+- [x] 8b.5 Update the same two documents and D11; verify `make check-docs` and `make check-openspec` pass
+- [x] 8b.6 `factcheck`: « quarante » and « quarantaine », once rewritten by the linter, hold 40 again; a test compares the whole table, and misspell leaves both words alone
+
 ## 9. Gate (paid)
 
 - [ ] 9.1 Merge `main` into the branch; when the prompt or a schema moved there, take the next free prompt version and generate again
