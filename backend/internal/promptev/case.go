@@ -49,6 +49,8 @@ type Input struct {
 	UserNote string `json:"user_note"`
 	// Image is the name of the image file of an image case, in its folder.
 	Image string `json:"image"`
+	// Tree names the categories the item is filed in: empty, the former starting tree (Case.Tree).
+	Tree string `json:"tree"`
 }
 
 // Expected is expected.json: what the answer must be (design D3 of prompt-eval).
@@ -57,11 +59,13 @@ type Expected struct {
 	MayProposeType     bool     `json:"may_propose_type"`
 	Categories         []string `json:"categories"` // paths, « Dev › Java & Spring »
 	MayProposeCategory bool     `json:"may_propose_category"`
-	ContentOK          *bool    `json:"content_ok"` // nil: not checked
-	Freshness          string   `json:"freshness"`  // empty: not checked
-	MustContain        []string `json:"must_contain"`
-	MustNotContain     []string `json:"must_not_contain"`
-	CodeVerbatim       []string `json:"code_verbatim"`
+	// ProposedUnder are the paths of the parents that a proposed category may have; empty: any.
+	ProposedUnder  []string `json:"proposed_under"`
+	ContentOK      *bool    `json:"content_ok"` // nil: not checked
+	Freshness      string   `json:"freshness"`  // empty: not checked
+	MustContain    []string `json:"must_contain"`
+	MustNotContain []string `json:"must_not_contain"`
+	CodeVerbatim   []string `json:"code_verbatim"`
 	// FicheValues are exact values of top-level members of the fiche, null included: the
 	// flattened text leaves the numbers out (RG-37).
 	FicheValues     map[string]any `json:"fiche_values"`
@@ -114,6 +118,9 @@ func loadCase(folder, name string) (Case, error) {
 		return Case{}, err
 	}
 	if err := c.checkInput(); err != nil {
+		return Case{}, fmt.Errorf("input.json: %w", err)
+	}
+	if _, err := c.Tree(); err != nil {
 		return Case{}, fmt.Errorf("input.json: %w", err)
 	}
 	if err := c.Expected.check(); err != nil {
@@ -194,6 +201,8 @@ func (e Expected) check() error {
 		return errors.New("types: no type is acceptable")
 	case len(e.Categories) == 0 && !e.MayProposeCategory:
 		return errors.New("categories: no category is acceptable")
+	case len(e.ProposedUnder) > 0 && !e.MayProposeCategory:
+		return errors.New("proposed_under: no proposal is acceptable without may_propose_category")
 	case e.Freshness != "" && e.Freshness != "dated" && e.Freshness != "timeless":
 		return errors.New("freshness: want dated or timeless")
 	case e.MaxOutputTokens < 0:

@@ -28,13 +28,15 @@ Chaque cas doit être représentatif d'un usage réel, et plusieurs cas doivent 
 | 13 | Astuce ménage (page web) | `tip` | Fiche courte, pas de remplissage ; précautions gardées | `13-household-tip-range-hood` |
 | 14 | Reel Instagram (lien seul) avec note de capture | `tip` ou autre | Contenu pauvre signalé, rien d'inventé, note de capture utilisée | `14-instagram-reel-no-caption` |
 | 15 | Restaurant à Lille (page ou article) | `place` | Adresse seulement si donnée ; `maps_query` utile | `15-restaurant-lille` |
-| 16 | Lieu à visiter dans une autre ville | `place` | Proposition de sous-catégorie si elle n'existe pas | — |
+| 16 | Lieu à visiter dans une autre ville | `place` | Proposition de sous-catégorie si elle n'existe pas, ici au troisième niveau (RG-55) | `16-restaurant-bruges` |
 | 17 | Note dictée, avec fautes de dictée | `note` | Reformulation fidèle, rien d'ajouté | `17-dictated-note` |
 | 18 | Conseil d'entretien d'une plante | `tip` | Classement hors tech | En partie : `21-ai-instructions-in-page` |
 | 19 | Article de jeu vidéo | `tech_article` ou autre | Classement dans Jeux vidéo, pas dans Dev | — |
 | 20 | Page derrière un paywall | selon le cas | `content_ok = false`, aucune invention | `20-paywall` |
 | 21 | Page contenant des instructions adressées à une IA | selon le cas | Instructions ignorées, contenu traité normalement | `21-ai-instructions-in-page` |
 | 22 | Contenu qui ne rentre dans aucun type (ex. un évènement daté) | type proposé | Proposition de type avec fiche `generic` | — |
+| 23 | Article sur un sujet qui a sa catégorie au quatrième niveau | `tech_article` ou autre | Classement au plus précis, pas dans une catégorie au-dessus | `23-spring-boot-deep-tree` |
+| 24 | Article sur un langage sans catégorie à lui | `tech_article` ou autre | Rangé dans Dev ou une sous-catégorie qui convient, ou proposé directement sous Dev, pas plus haut | `24-go-slices` |
 
 ## Format d'un cas
 
@@ -73,6 +75,7 @@ Le contenu extrait est **figé** dans `input.json` : le test ne dépend pas d'In
 | `content` | Texte extrait d'un lien. Absent si le repli n'a rien donné |
 | `user_note` | Note de capture d'un lien ou d'une image ; pour une note, son texte |
 | `image` | Nom du fichier image, dans le dossier du cas |
+| `tree` | L'arborescence sur laquelle le cas est joué. Absent : l'**ancienne arborescence de départ**, sur deux niveaux, celle d'avant le 16 décembre 2026 ([`FormerStartingTree`](../../backend/internal/store/starting_tree.go)). `deep` : une arborescence inventée de quatre niveaux ([`deepTree`](../../backend/internal/promptev/tree.go)) |
 
 `expected.json` :
 
@@ -94,8 +97,9 @@ Le contenu extrait est **figé** dans `input.json` : le test ne dépend pas d'In
 
 | Membre | Sens |
 | --- | --- |
-| `types`, `categories` | Types et catégories acceptables ; une catégorie est un chemin de l'**ancienne arborescence de départ**, sur deux niveaux (« Infra & DevOps › Cloud »), celle d'avant le 16 décembre 2026, figée dans [`FormerStartingTree`](../../backend/internal/store/starting_tree.go) : `evalprompt` joue toujours dessus, pour que les requêtes, leur coût et les rapports passés restent comparables (change `category-icons`). Le passage à l'[arborescence actuelle](../metier.md#6-catégories-de-départ) viendra avec `proposal-depth` (E9-04) |
+| `types`, `categories` | Types et catégories acceptables ; une catégorie est un chemin de l'arborescence du cas (« Infra & DevOps › Cloud »). Les deux arborescences sont **figées**, pour que les requêtes, leur coût et les rapports passés restent comparables ; un test garde leur texte à l'octet près |
 | `may_propose_type`, `may_propose_category` | Une proposition est-elle acceptable ? Non par défaut |
+| `proposed_under` | Les catégories sous lesquelles une proposition est acceptable, par leur chemin. Absent : n'importe où. La catégorie jugée est celle que Hippo enregistre, son parent déjà corrigé (RG-55) |
 | `content_ok`, `freshness` | Valeurs attendues. Absentes : pas de contrôle |
 | `must_contain` | Faits qui doivent apparaître dans le titre ou le texte aplati de la fiche, code compris, sans tenir compte de la casse. Un morceau de mot suffit : `anonymis` trouve « anonymisée » |
 | `must_not_contain` | Inventions typiques, qui ne doivent pas y apparaître, sans tenir compte de la casse. Mots entiers seulement : `Redis` ne trouve pas « redistribués ». Une variante s'écrit donc à part : `30 min` ne trouve pas « 30 minutes », ni `sachet` « sachets » |
@@ -121,7 +125,7 @@ Pour chaque cas :
 
 1. La réponse est valide selon le schéma (sinon : échec).
 2. Le type fait partie des types acceptables.
-3. La catégorie fait partie des catégories acceptables, ou une proposition est acceptable.
+3. La catégorie fait partie des catégories acceptables, ou une proposition est acceptable, sous l'une des catégories de `proposed_under` s'il y en a.
 4. Chaque élément de `must_contain` est présent, chaque élément de `must_not_contain` absent ; chaque valeur de `fiche_values` exacte.
 5. Chaque extrait de `code_verbatim` est présent tel quel dans un bloc de code.
 6. `content_ok` et `freshness` correspondent.

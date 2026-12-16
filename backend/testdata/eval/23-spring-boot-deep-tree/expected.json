@@ -1,0 +1,22 @@
+{
+  "types": [
+    "tech_article",
+    "tutorial",
+    "tip"
+  ],
+  "categories": [
+    "Tech › Dev › Java & Spring › Spring Boot"
+  ],
+  "content_ok": true,
+  "must_contain": [
+    "server.shutdown=graceful",
+    "spring.lifecycle.timeout-per-shutdown-phase=25s",
+    "@Scheduled",
+    "30"
+  ],
+  "must_not_contain": [
+    "preStop",
+    "Tomcat",
+    "Actuator"
+  ]
+}

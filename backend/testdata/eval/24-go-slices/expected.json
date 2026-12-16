@@ -1,0 +1,27 @@
+{
+  "types": [
+    "tech_article",
+    "tip",
+    "tutorial"
+  ],
+  "categories": [
+    "Tech › Dev",
+    "Tech › Dev › Architecture & pratiques"
+  ],
+  "may_propose_category": true,
+  "proposed_under": [
+    "Tech › Dev"
+  ],
+  "content_ok": true,
+  "must_contain": [
+    "all[:2:2]",
+    "slices.Clone",
+    "1.21",
+    "-race"
+  ],
+  "must_not_contain": [
+    "Rust",
+    "Java",
+    "1.22"
+  ]
+}

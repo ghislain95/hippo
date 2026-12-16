@@ -1,0 +1,10 @@
+{
+  "kind": "link",
+  "tree": "deep",
+  "url": "https://gopher-tranquille.example/slices-partagees",
+  "site_name": "Le Gopher tranquille",
+  "title": "Go : la slice que vous croyez avoir copiée",
+  "extraction": "full",
+  "truncated": false,
+  "content": "Go : la slice que vous croyez avoir copiée\n\nEn Go, découper une slice ne copie rien : les deux partagent le même tableau. Un append sur la première peut donc écrire dans la seconde.\n\nL'exemple qui nous a coûté une demi-journée :\n\nhead := all[:2]\nhead = append(head, \"x\")\n\nIci, \"x\" remplace le troisième élément de all, parce que head a encore de la capacité.\n\nDeux façons de s'en protéger. La première borne la capacité avec une expression complète :\n\nhead := all[:2:2]\n\nL'append suivant alloue alors un nouveau tableau. La seconde, depuis Go 1.21, copie franchement avec la bibliothèque standard :\n\nhead := slices.Clone(all[:2])\n\nNous préférons slices.Clone : l'intention se lit. L'expression complète reste utile dans une boucle serrée, car elle n'alloue que si l'on ajoute.\n\nLe détecteur de courses (go test -race) ne voit pas ce bug quand une seule goroutine est en jeu : c'est un partage, pas une course. Un test qui relit all après l'append suffit à l'attraper."
+}
