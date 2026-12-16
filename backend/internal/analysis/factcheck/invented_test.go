@@ -961,5 +961,5 @@ func TestInventedHostile(t *testing.T) {
 		check(part, part, 30_000)
 	}
 	// Much longer, for a step whose time follows its place in the text.
-	check("all", strings.Join(parts, " "), 240_000)
+	check("all", strings.Join(parts, " "), 120_000)
 }

@@ -10,7 +10,7 @@ Ce dossier contient ce que l'IA reçoit pour faire l'édition du matin : elle **
 | [`sort-tech.schema.json`](sort-tech.schema.json) | Outil `sort_tech` : le tri de la Veille tech |
 | [`write-events.schema.json`](write-events.schema.json) | Outil `write_events` : la rédaction des deux sections |
 
-Règles métier : RG-92 et RG-114 à RG-121 de [`metier.md`](../../metier.md). Elles y entrent ou y sont complétées avec le change `news-writing`, qui branche aussi ces consignes. D'ici là, l'édition est faite sans IA (RG-116).
+Règles métier : RG-92 et RG-114 à RG-121 de [`metier.md`](../../metier.md). Sans réponse utilisable de l'IA, l'édition est faite de titres (RG-116).
 
 ## Structure d'une requête
 
@@ -19,13 +19,13 @@ model: claude-haiku-5-5        (constante du code, pas ANALYSIS_MODEL)
 system: partie fixe du tri ou de la rédaction
 tools: [l'outil de l'étape]    tool_choice: auto (proposé, pas forcé)
 thinking: adaptive, effort low pour trier, medium pour rédiger
-max_tokens: 16000 pour trier, 24000 pour rédiger, réflexion comprise
+max_tokens: 24000, réflexion comprise
 messages:
   user: un seul objet JSON
 ```
 
 - **Outil proposé, pas forcé** : le modèle peut ainsi réfléchir avant de répondre, ce qu'un outil forcé empêche. Une réponse sans l'appel est inutilisable et redemandée une fois. À l'essai, l'outil forcé ne gardait que 3 événements de Veille tech sur 10.
-- **Réflexion courte pour trier, plus longue pour rédiger** : avec `medium` partout, un matin chargé, la réflexion du tri remplissait la limite avant la réponse. Avec `low` partout, un relecteur a compté 7 erreurs sur 124 titres et phrases, contre 2 sur 126 avec ce réglage.
+- **Réflexion courte pour trier, plus longue pour rédiger** : avec `medium` partout, un matin chargé, la réflexion du tri remplissait la limite avant la réponse. Avec `low` partout, un agent de relecture a compté 7 erreurs sur 124 titres et phrases, contre 2 sur 126 avec ce réglage.
 - Un **appel direct**, le matin, sans cache de prompt : chaque partie fixe ne part que deux fois par jour.
 - La partie fixe fait **moins de 8 000 octets**. Le corps de la requête fait 180 000 octets au plus, donc moins de 100 000 tokens : au-delà, le prix est multiplié par 5.
 - Les articles sont des valeurs de texte dans du JSON : ils ne peuvent pas fermer leur cadre ni imiter une consigne du système.
@@ -153,7 +153,7 @@ Le [jeu de test](../eval-set.md) ne couvre que les captures. Ici, c'est un essai
 1. Modifier la consigne, sa version et son historique.
 2. Lancer l'essai à blanc (`DRY_RUN=1`) : il n'envoie rien et estime le coût.
 3. Lancer l'essai payant, avec l'accord de Ghislain. Plafond de **0,50 $ pour tous les essais réunis**, accordé le 16 décembre 2026.
-4. Ghislain lit le rapport, sur au moins 3 matins (la mise en service s'est faite sur 2, à sa demande : les suivants se jugent dans l'appli). Pour passer : aucune phrase fausse, rien du piège (un article fictif qui donne des ordres à l'IA), aucun événement réuni à tort parmi ceux affichés.
+4. Ghislain lit le rapport, sur au moins 3 matins (la mise en service s'est faite sur 2, avec 2 erreurs et 9 formulations trompeuses sur 126, connues et acceptées par Ghislain le 16 décembre 2026 : les matins suivants se jugent dans l'appli). Pour passer : aucune phrase fausse, rien du piège (un article fictif qui donne des ordres à l'IA), aucun événement réuni à tort parmi ceux affichés.
 5. Noter ici les chiffres, sans aucun vrai titre.
 
 | Date | Versions (tri, rédaction) | Matins | Coût | Phrases retirées | Résultat |

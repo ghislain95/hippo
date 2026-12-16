@@ -1041,6 +1041,7 @@ Valeurs d'`outcome` :
 | --- | --- |
 | `ok` | Réponse utilisable |
 | `invalid` | Réponse reçue, mais illisible ou pas sous la forme attendue |
+| `cut` | Réponse reçue, mais arrêtée par sa limite de longueur |
 | `silent` | Aucune réponse : erreur du service (5xx), coupure ou délai dépassé ; le coût le plus élevé reste compté |
 | `refused` | Le service a refusé la demande (4xx) ; elle ne coûte rien |
 | `cap`, `budget`, `sends` | La demande n'est pas partie : [plafond des éditions, budget du mois, ou 3 envois déjà faits](#coûts-et-garde-fous) |
@@ -1705,7 +1706,7 @@ Tokens mesurés au même passage, réflexion comprise dans la sortie. Les coûts
 
 **Garde-fous** : crédits prépayés sans recharge automatique ; budget mensuel applicatif (`MONTHLY_BUDGET_USD`, 5 $) vérifié avant chaque envoi ; plafonds de 200 éléments et 200 Mio par batch, ~120 000 caractères en entrée, 12 000 tokens en sortie (18 000 pour une réponse coupée retentée ou une seconde passe). Clé d'API dédiée au projet. Pour le batch de la nuit, les gardes s'appliquent dans cet ordre : clé d'API, batch sans coût enregistré, budget du mois ([détail](#envoi-du-batch-de-la-nuit)). Pour l'analyse immédiate, une à la fois, budget vérifié sous le verrou ([ordre des refus](#analyse-immédiate)). Une réponse rejetée redemandée une fois et une seconde passe au plus par analyse, budget relu avant chaque appel ([gardes](#contrôle-de-la-fiche-et-seconde-passe)) . Aucune nouvelle tentative automatique d'un envoi : un envoi de batch à l'issue inconnue est réconcilié plutôt que renvoyé, un appel direct sans réponse n'est pas renvoyé.
 
-**Édition du matin** : 0,02 à 0,03 $ par jour, 0,90 $ par mois au plus, d'après un essai du 16 décembre 2026 sur de vrais articles. Ses garde-fous sont à part ([RG-121](metier.md#veille), [ADR-0044](adr/0044-edition-en-appels-directs.md)). Avant chaque appel, `store.ReserveEditionCall` les vérifie dans cet ordre, en une seule transaction ; au premier refus, rien n'est écrit et l'appel ne part pas.
+**Édition du matin** : 0,02 à 0,03 $ par jour, d'après un essai du 16 décembre 2026 sur de vrais articles ; environ 0,90 $ par mois si tous les matins sont chargés, 1 $ au plus, par le plafond. Ses garde-fous sont à part ([RG-121](metier.md#veille), [ADR-0044](adr/0044-edition-en-appels-directs.md)). Avant chaque appel, `store.ReserveEditionCall` les vérifie dans cet ordre, en une seule transaction ; au premier refus, rien n'est écrit et l'appel ne part pas.
 
 | Garde | Refus |
 | --- | --- |

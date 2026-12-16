@@ -58,7 +58,7 @@ Before starting: `graphify check-update .` (then `graphify update .` if stale); 
 - [x] 8.2 The ledger: a run cut between its two lines counts in full, two runs add up, the cap stops before the send, an unreadable ledger and a second run at once stop the command.
 - [x] 8.3 The trap, and its place in the report.
 - [x] 8.4 Dry run on the saved articles; compare with D13. Then the paid mornings, 0.50 $ at most in all, agreed on 2026-12-16; Ghislain reads the report. The figures without any title in `docs/prompt/edition/README.md`; D13 corrected. Each change of prompt increments its version.
-- [x] 8.5 **Stop**: the gate of D14, with Ghislain: passed on 2026-12-16, on two mornings.
+- [x] 8.5 **Stop**: the gate of D14, with Ghislain: accepted on 2026-12-16 on two mornings, with 2 wrong texts and 9 misleading ones of 126 told to Ghislain (D14).
 
 ## 9. Wiring and integration checks
 

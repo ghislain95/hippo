@@ -35,8 +35,8 @@ func TestRequestShape(t *testing.T) {
 			maxTokens int64
 			effort    string
 		}{
-			{prompt.SortGeneral, prompts.Sort, 16_000, "low"},
-			{prompt.SortTech, prompts.Sort, 16_000, "low"},
+			{prompt.SortGeneral, prompts.Sort, 24_000, "low"},
+			{prompt.SortTech, prompts.Sort, 24_000, "low"},
 			{prompt.WriteEvents, prompts.Write, 24_000, "medium"},
 			{prompt.WriteEvents, prompts.Write, 24_000, "medium"},
 		} {

@@ -97,7 +97,7 @@ func TestCosts(t *testing.T) {
 		if len(calls) != 1 || len(received) != 1 {
 			t.Fatalf("%d calls recorded for %d requests, want one each: a request is never sent again by the client", len(calls), len(received))
 		}
-		if want := highest(len(received[0].raw), 16_000); calls[0].Tokens != nil || !near(calls[0].CostUSD, want) || !near(e.monthCost(), want) {
+		if want := highest(len(received[0].raw), 24_000); calls[0].Tokens != nil || !near(calls[0].CostUSD, want) || !near(e.monthCost(), want) {
 			t.Errorf("call %+v, month %v; want the highest cost %v", calls[0], e.monthCost(), want)
 		}
 	})
@@ -162,7 +162,7 @@ func TestCosts(t *testing.T) {
 					t.Errorf("%s: sorting %d: %v, want the answer used 3 times, then no send left", what, i+1, err)
 				}
 			}
-			want := highest(len(e.ai.requests("")[0].raw), 16_000)
+			want := highest(len(e.ai.requests("")[0].raw), 24_000)
 			for _, c := range e.calls() {
 				if c.Tokens != nil || !near(c.CostUSD, want) {
 					t.Errorf("%s: call %+v (%+v), want the highest cost %v kept", what, c, c.Tokens, want)

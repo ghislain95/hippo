@@ -56,7 +56,7 @@ Since `news-edition`, the NAS makes an edition of titles each morning. Read on r
 
 ## Impact
 
-- **AI cost**: 0.02 to 0.03 $ a day, 0.90 $ a month at most, measured by the trial (design D13); 1 $ a month at most (RG-121). Trial: 0.25 $ expected, 0.50 $ at most, agreed on 2026-12-16. Every prompt stays under 100,000 tokens, where the price is multiplied by 5.
+- **AI cost**: 0.02 to 0.03 $ a day, about 0.90 $ a month if every morning is full, measured by the trial (design D13); 1 $ a month at most, by the cap (RG-121). Trial: 0.25 $ expected, 0.50 $ at most, agreed on 2026-12-16. Every prompt stays under 100,000 tokens, where the price is multiplied by 5.
 - **Private items**: none are read (RG-12); a test proves that no item reaches these requests.
 - **Persisted data**: two migrations: the calls of the editions and their cost; what the edition tells and its sources.
 - **Data leaving the NAS**: public articles and the topics, to Anthropic; `robots.txt` and the page of a chosen article, asked of their own site (RG-92).

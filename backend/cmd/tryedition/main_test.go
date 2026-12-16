@@ -723,7 +723,7 @@ func TestMoney(t *testing.T) {
 	t.Run("the cap stops before the send, and keeps what is paid", func(t *testing.T) {
 		t.Parallel()
 		s := newScene(t, twoMornings...)
-		spend(t, s, capUSD-0.009) // the two sortings pass, then a writing may cost too much
+		spend(t, s, capUSD-0.0143) // the two sortings pass, then a writing may cost too much
 		out, err := s.try()
 		if !errors.Is(err, errCap) {
 			t.Fatalf("run = %v\n%s", err, out)
@@ -838,6 +838,30 @@ func TestCompare(t *testing.T) {
 		wantSpent(t, s.spent(), float64(len(s.ai.received))*answerCost)
 		wantHolds(t, "report", s.report(), "## Mardi 15 décembre 2026", "## Mercredi 16 décembre 2026", "## Comparaison sur le premier matin",
 			"| Comme le service : outil proposé, réflexion courte pour trier | 0 sur 4 | 3 | 3 | 0 | 0,0060 $ |", "| Outil proposé, `strict` |", "| Outil forcé", "### Outil proposé, `strict`", "### Outil forcé")
+	})
+
+	t.Run("a short thinking for both steps is compared, and its answers cut by their length are told", func(t *testing.T) {
+		t.Parallel()
+		s := newScene(t, twoMornings...)
+		var writings []string
+		s.ai.replies["write_events"] = func(w http.ResponseWriter, r request, _ int) {
+			short := strings.Contains(r.raw, `"effort":"low"`)
+			writings = append(writings, fmt.Sprintf("short %t", short))
+			if short {
+				_, _ = fmt.Fprint(w, `{"type":"message","stop_reason":"max_tokens","content":[],"usage":{"input_tokens":10000,"output_tokens":1000}}`)
+				return
+			}
+			answer(w, r, usual(r))
+		}
+		if out, err := s.try("-compare", "low"); err != nil {
+			t.Fatalf("run = %v\n%s", err, out)
+		}
+		// Each cut writing of the two sections is asked again; the service asks with a longer thinking.
+		if want := []string{"short true", "short true", "short true", "short true"}; len(writings) <= 4 || !slices.Equal(writings[:4], want) ||
+			slices.Contains(writings[4:], "short true") {
+			t.Errorf("writings %q, want the first 4 alone with a short thinking", writings)
+		}
+		wantHolds(t, "report", s.report(), "| Réflexion courte pour tout | 4 sur 6 |", "réponse coupée à la limite")
 	})
 
 	t.Run("a way the service refuses is told, and the others are played", func(t *testing.T) {

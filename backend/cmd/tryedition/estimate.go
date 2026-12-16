@@ -12,8 +12,8 @@ import (
 	"github.com/ghislain95/hippo/backend/internal/store"
 )
 
-// What a request is likely to be, measured on three real readings and raised by the tenth that the
-// thinking adds (design D13).
+// What a request is likely to be, measured on three real readings; its output, the thinking included,
+// is the mean of the two mornings of the trial (design D13).
 const (
 	likelyBytesPerToken = 2.9
 	// The writing of the tech watch holds pages that a dry run does not read, and the one of the
@@ -23,7 +23,7 @@ const (
 )
 
 var likelyOutput = map[string]int64{
-	"sort general": 2_200, "sort tech": 1_100, "write general": 2_750, "write tech": 3_300,
+	"sort general": 6_100, "sort tech": 5_900, "write general": 8_400, "write tech": 10_100,
 }
 
 // likelyCost is what a request of step is likely to cost, with input tokens.
