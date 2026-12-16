@@ -40,7 +40,7 @@ type Tuning struct {
 	// ForceTool makes the model call the tool without any thinking: the API refuses a forced tool
 	// with it. By default the tool is offered, and the model thinks before it calls it.
 	ForceTool bool
-	// Effort of the thinking, "medium" when empty; unused with ForceTool.
+	// Effort of the thinking, "low" when empty; unused with ForceTool.
 	Effort string
 	// Strict asks the API to hold the answer to the schema of the tool.
 	Strict bool

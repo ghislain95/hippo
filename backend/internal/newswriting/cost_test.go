@@ -12,8 +12,8 @@ import (
 func TestTrialCosts(t *testing.T) {
 	t.Parallel()
 	near := func(a, b float64) bool { return math.Abs(a-b) < 1e-12 }
-	if got := newswriting.HighestWritingCost(); !near(got, 0.015) {
-		t.Errorf("the dearest writing costs %v, want 0.015", got)
+	if got := newswriting.HighestWritingCost(); !near(got, 0.017) {
+		t.Errorf("the dearest writing costs %v, want 0.017", got)
 	}
 	for _, tt := range []struct {
 		usage analysis.Usage

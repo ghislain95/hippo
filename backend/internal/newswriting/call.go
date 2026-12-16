@@ -46,6 +46,7 @@ const (
 
 	outcomeOK      = "ok"
 	outcomeInvalid = "invalid" // an answer came, not the expected call
+	outcomeCut     = "cut"     // an answer came, stopped by its output cap
 	outcomeSilent  = "silent"  // no answer: it may have been billed
 	outcomeRefused = "refused" // by the service (4xx): it costs nothing
 	outcomeCap     = "cap"
@@ -93,7 +94,7 @@ func (w *Writer) ask(ctx context.Context, c call, read func(answer []byte) ([]Re
 			return nil
 		case outcomeSilent, outcomeRefused:
 			return w.silence(ctx, c)
-		case outcomeInvalid:
+		case outcomeInvalid, outcomeCut:
 			continue
 		}
 		return fmt.Errorf("%s: %w", c.step, edition.ErrNoText)
@@ -150,6 +151,9 @@ func (w *Writer) send(ctx context.Context, c call, read func(answer []byte) ([]R
 	if cost, known := AnswerCost(answer.Usage); known {
 		l.costUSD = cost
 		w.settle(ctx, c, id, l)
+	}
+	if answer.StopReason == "max_tokens" {
+		l.outcome = outcomeCut
 	}
 	if answer.StopReason == "tool_use" && len(answer.ToolCalls) == 1 && answer.ToolCalls[0].Name == c.tool {
 		if l.removed, err = read(answer.ToolCalls[0].Input); err == nil {

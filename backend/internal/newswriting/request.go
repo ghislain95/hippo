@@ -20,9 +20,10 @@ const (
 	// maxBody is the longest body of a request, in bytes: under 100,000 tokens, where the price is
 	// multiplied (ADR-0043).
 	maxBody = 180_000
-	// maxSortTokens and maxWriteTokens are the output caps, the thinking included.
-	maxSortTokens  = 10_000
-	maxWriteTokens = 12_000
+	// maxSortTokens and maxWriteTokens are the output caps, the thinking included: on a full morning,
+	// 10,000 and 12,000 were spent before the answer (design D13).
+	maxSortTokens  = 16_000
+	maxWriteTokens = 16_000
 	// maxSortSummary is what the sorting is given of a summary, in Unicode code points.
 	maxSortSummary = 200
 )
@@ -243,7 +244,7 @@ func (w *Writer) body(c call, message any) ([]byte, error) {
 		}},
 		ToolChoice:   toolChoice{Type: "auto"},
 		Thinking:     &thinking{Type: "adaptive", Display: "omitted"},
-		OutputConfig: &outputConfig{Effort: cmp.Or(w.opts.Tuning.Effort, "medium")},
+		OutputConfig: &outputConfig{Effort: cmp.Or(w.opts.Tuning.Effort, "low")},
 		System:       []textBlock{{Type: "text", Text: c.prompt.Fixed}},
 		Messages:     []userMessage{{Role: "user", Content: []textBlock{{Type: "text", Text: string(content)}}}},
 	}

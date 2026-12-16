@@ -97,7 +97,7 @@ func TestCosts(t *testing.T) {
 		if len(calls) != 1 || len(received) != 1 {
 			t.Fatalf("%d calls recorded for %d requests, want one each: a request is never sent again by the client", len(calls), len(received))
 		}
-		if want := highest(len(received[0].raw), 10_000); calls[0].Tokens != nil || !near(calls[0].CostUSD, want) || !near(e.monthCost(), want) {
+		if want := highest(len(received[0].raw), 16_000); calls[0].Tokens != nil || !near(calls[0].CostUSD, want) || !near(e.monthCost(), want) {
 			t.Errorf("call %+v, month %v; want the highest cost %v", calls[0], e.monthCost(), want)
 		}
 	})
@@ -162,7 +162,7 @@ func TestCosts(t *testing.T) {
 					t.Errorf("%s: sorting %d: %v, want the answer used 3 times, then no send left", what, i+1, err)
 				}
 			}
-			want := highest(len(e.ai.requests("")[0].raw), 10_000)
+			want := highest(len(e.ai.requests("")[0].raw), 16_000)
 			for _, c := range e.calls() {
 				if c.Tokens != nil || !near(c.CostUSD, want) {
 					t.Errorf("%s: call %+v (%+v), want the highest cost %v kept", what, c, c.Tokens, want)
@@ -247,7 +247,7 @@ func TestCosts(t *testing.T) {
 			size int
 			max  int64
 			want float64
-		}{{180_000, 10_000, 0.014}, {180_000, 12_000, 0.015}, {1, 0, 0.0000001}, {300_000, 1000, 0.0775}} {
+		}{{180_000, 16_000, 0.017}, {1, 0, 0.0000001}, {300_000, 1000, 0.0775}} {
 			if got := newswriting.HighestCost(c.size, c.max); !near(got, c.want) {
 				t.Errorf("HighestCost(%d, %d) = %v, want %v", c.size, c.max, got, c.want)
 			}
@@ -373,7 +373,11 @@ func TestUnusableAnswers(t *testing.T) {
 			if n := len(e.ai.requests("sort general")); n != 2 {
 				t.Errorf("%s: %d requests, want 2", what, n)
 			}
-			if got := e.outcomes()[:2]; got[0] != "sort general invalid" || got[1] != got[0] || made.Stories[0].Importance != "" {
+			outcome := "sort general invalid"
+			if what == "cut by its length" {
+				outcome = "sort general cut" // its remedy is another: a higher cap, or less thinking
+			}
+			if got := e.outcomes()[:2]; got[0] != outcome || got[1] != got[0] || made.Stories[0].Importance != "" {
 				t.Errorf("%s: outcomes %v, importance %q", what, got, made.Stories[0].Importance)
 			}
 		}

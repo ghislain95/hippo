@@ -837,7 +837,7 @@ func TestCompare(t *testing.T) {
 		}
 		wantSpent(t, s.spent(), float64(len(s.ai.received))*answerCost)
 		wantHolds(t, "report", s.report(), "## Mardi 15 décembre 2026", "## Mercredi 16 décembre 2026", "## Comparaison sur le premier matin",
-			"| Comme le service : outil proposé | 0 sur 4 | 3 | 3 | 0 | 0,0060 $ |", "| Outil proposé, `strict` |", "| Outil forcé", "### Outil proposé, `strict`", "### Outil forcé")
+			"| Comme le service : outil proposé, réflexion courte | 0 sur 4 | 3 | 3 | 0 | 0,0060 $ |", "| Outil proposé, `strict` |", "| Outil forcé", "### Outil proposé, `strict`", "### Outil forcé")
 	})
 
 	t.Run("a way the service refuses is told, and the others are played", func(t *testing.T) {

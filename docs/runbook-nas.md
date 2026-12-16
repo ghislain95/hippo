@@ -967,6 +967,7 @@ La ligne `news source failing` n'est écrite qu'une fois, au début de la panne.
 | `silent` | Aucune réponse de l'IA : service en panne, réseau coupé, ou plus de 3 minutes d'attente. L'appel a pu être facturé | Rien si elle est isolée : Hippo réessaie jusqu'à 6 h, 3 fois par demande au plus. Ensuite, il fait l'édition avec ce que l'IA a donné. Plusieurs matins de suite : vérifier la connexion du NAS et l'état du service d'Anthropic |
 | `refused` | Le service a refusé l'appel, qui ne coûte rien ; `status` et `error_type` disent pourquoi | `429` : rien, trop de demandes. `401` ou `403` : la clé (section 5). `400` : le crédit prépayé, sur la console Anthropic ; s'il en reste, c'est un défaut de Hippo |
 | `invalid` | La réponse n'a pas la forme attendue ; la demande est refaite une fois | Rien si un `ok` suit |
+| `cut` | La réponse a atteint sa limite de longueur ; la demande est refaite une fois | Rien si un `ok` suit. Plusieurs matins de suite : c'est un réglage de Hippo à revoir (`maxSortTokens`, `maxWriteTokens` ou l'effort, dans `backend/internal/newswriting`) |
 | `sends` | La demande est déjà partie 3 fois ce jour-là | Rien : elle repart le lendemain |
 
 **Arrêter les textes**, et garder l'édition de titres : par une PR qui ne donne plus de `Writer` à l'édition, dans `backend/cmd/hippo/news.go`. La mise à jour de nuit l'installe. Il n'y a pas de réglage pour cela sur le NAS : retirer la clé Anthropic arrêterait aussi l'analyse des captures.

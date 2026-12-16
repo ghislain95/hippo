@@ -397,7 +397,7 @@ func (r *report) writeNotSent(b *strings.Builder, m *morning) {
 }
 
 var outcomeNames = map[string]string{
-	"ok": "bonne", "invalid": "réponse inutilisable", "silent": "pas de réponse", "refused": "refusée",
+	"ok": "bonne", "invalid": "réponse inutilisable", "cut": "réponse coupée à la limite", "silent": "pas de réponse", "refused": "refusée",
 	"cap": "plafond atteint, non envoyée", "budget": "budget atteint, non envoyée", "sends": "trop d'envois, non envoyée",
 }
 
@@ -439,7 +439,7 @@ func (r *report) writeComparison(b *strings.Builder, others []*morning) {
 	for _, m := range rows {
 		invalid, removed, told, cost, duration := 0, 0, 0, 0.0, time.Duration(0)
 		for _, c := range m.calls {
-			if c.Outcome == "invalid" {
+			if c.Outcome == "invalid" || c.Outcome == "cut" {
 				invalid++
 			}
 			cost, duration = cost+c.CostUSD, duration+c.Duration

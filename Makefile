@@ -146,7 +146,7 @@ eval-prompt: ## Play the prompt eval set, PAID; free estimate with DRY_RUN=1 (CA
 # The trial of the morning editions calls the AI service too (news-writing, design D14): 0.50 $ at
 # most over all its runs, a constant of the command that no variable raises. ARTICLES is a database of
 # Hippo, only read, and OUT the folder of the report, both outside any repository; COMPARE="tool
-# strict" also plays the first morning in those ways. Its variables are read as those of eval-prompt;
+# medium strict" also plays the first morning in those ways. Its variables are read as those of eval-prompt;
 # a dry run does not even load the local environment.
 .PHONY: try-edition
 try-edition: ## Play saved mornings through the edition, PAID (0.50 $ over all runs); free estimate with DRY_RUN=1 (ARTICLES, MORNINGS, OUT, COMPARE)

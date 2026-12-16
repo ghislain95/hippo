@@ -22,7 +22,7 @@ func TestRequestShape(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	t.Run("the tool is offered, the thinking adaptive at a medium effort", func(t *testing.T) {
+	t.Run("the tool is offered, the thinking adaptive at a low effort", func(t *testing.T) {
 		e := aDay(t, fiveAM)
 		e.today()
 		received := e.ai.requests("")
@@ -34,10 +34,10 @@ func TestRequestShape(t *testing.T) {
 			prompt    prompt.Prompt
 			maxTokens int64
 		}{
-			{prompt.SortGeneral, prompts.Sort, 10_000},
-			{prompt.SortTech, prompts.Sort, 10_000},
-			{prompt.WriteEvents, prompts.Write, 12_000},
-			{prompt.WriteEvents, prompts.Write, 12_000},
+			{prompt.SortGeneral, prompts.Sort, 16_000},
+			{prompt.SortTech, prompts.Sort, 16_000},
+			{prompt.WriteEvents, prompts.Write, 16_000},
+			{prompt.WriteEvents, prompts.Write, 16_000},
 		} {
 			r := received[i]
 			if r.Model != "claude-haiku-5-5" || r.MaxTokens != want.maxTokens || len(r.System) != 1 || r.System[0].Text != want.prompt.Fixed {
@@ -49,7 +49,7 @@ func TestRequestShape(t *testing.T) {
 				t.Errorf("request %d: tool %s, strict %v; want %s as documented", i, tool.Name, tool.Strict, want.tool)
 			}
 			if r.ToolChoice.Type != "auto" || r.ToolChoice.Name != "" || r.Thinking == nil || *r.Thinking != (struct{ Type, Display string }{"adaptive", "omitted"}) ||
-				r.OutputConfig == nil || r.OutputConfig.Effort != "medium" {
+				r.OutputConfig == nil || r.OutputConfig.Effort != "low" {
 				t.Errorf("request %d: choice %+v, thinking %+v, output %+v", i, r.ToolChoice, r.Thinking, r.OutputConfig)
 			}
 			if strings.Contains(string(r.raw), "cache_control") {
