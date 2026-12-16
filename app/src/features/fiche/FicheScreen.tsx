@@ -130,6 +130,9 @@ export function FicheScreen({ id }: Props) {
         testID="fiche-scroll"
         style={{ backgroundColor: theme.colors.background }}
         contentInsetAdjustmentBehavior="automatic"
+        // « Reprendre » may stop above the zero offset, under the header: React Native would stop it
+        // at zero, further in the fiche.
+        scrollToOverflowEnabled
         stickyHeaderIndices={[0]}
         scrollEventThrottle={16}
         onScroll={onScroll}

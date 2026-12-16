@@ -671,7 +671,7 @@ export async function scrollTo(y: number): Promise<void> {
   });
 }
 
-/** The height of the library's native header, its large title and search included, as iOS tells it. */
+/** The height of every native header drawn, its large title and search included, as iOS tells it. */
 export async function setHeaderHeight(headerHeight: number): Promise<void> {
   const screenHosts = hosts((node) => node.type === 'RNSScreen');
   await act(async () => {
@@ -1011,14 +1011,40 @@ export function screenText(root: Host | null = screen.root): string {
 export type FicheLayout = {
   /** The bottom of the template in the content. */
   templateBottom: number;
-  /** The height of the scroll view. */
+  /** The height of the scroll view, what the bars cover included. */
   height?: number;
+  /** What the status bar and the native header cover at its top. */
+  headerHeight?: number;
+  /** What the native tab bar covers at its bottom. */
+  tabBarHeight?: number;
 };
 
 const FICHE_WIDTH = 400;
 
-/** Lays the fiche shown out, as iOS does: its scroll view, then its template. */
-export async function layOutFiche({ templateBottom, height = SCREEN_HEIGHT }: FicheLayout) {
+/** What the native tab bar covers at the bottom of the screens of a tab, as iOS tells it. */
+async function setTabBarHeight(bottom: number, height: number): Promise<void> {
+  const providers = hosts((node) => node.type === 'RNCSafeAreaProvider');
+  await act(async () => {
+    for (const host of providers) {
+      host.props.onInsetsChange?.({
+        nativeEvent: {
+          insets: { top: 0, right: 0, bottom, left: 0 },
+          frame: { x: 0, y: 0, width: FICHE_WIDTH, height },
+        },
+      });
+    }
+  });
+}
+
+/** Lays the fiche shown out, as iOS does: its bars, its scroll view, then its template. */
+export async function layOutFiche({
+  templateBottom,
+  height = SCREEN_HEIGHT,
+  headerHeight = 0,
+  tabBarHeight = 0,
+}: FicheLayout) {
+  await setTabBarHeight(tabBarHeight, height);
+  await setHeaderHeight(headerHeight);
   const layout = (y: number, h: number) => ({
     nativeEvent: { layout: { x: 0, y, width: FICHE_WIDTH, height: h } },
   });
@@ -1028,12 +1054,13 @@ export async function layOutFiche({ templateBottom, height = SCREEN_HEIGHT }: Fi
 }
 
 /**
- * Scrolls the fiche shown to `y` as a finger does: a drag, then the scroll event with the
- * adjusted insets and the visible height.
+ * Scrolls the fiche shown to `y` as a finger does: a drag, then the scroll event. Its
+ * `contentInset` is zero whatever the bars cover: React Native sends the scroll view's own inset,
+ * never the one iOS adjusts (`_scrollViewMetrics` of RCTScrollViewComponentView.mm).
  */
 export async function scrollFiche(
   y: number,
-  { height = SCREEN_HEIGHT, insetTop = 0, insetBottom = 0, drag = true } = {},
+  { height = SCREEN_HEIGHT, drag = true } = {},
 ): Promise<void> {
   const scroll = screen.getByTestId('fiche-scroll');
   if (drag) {
@@ -1042,7 +1069,7 @@ export async function scrollFiche(
   await fireEvent.scroll(scroll, {
     nativeEvent: {
       contentOffset: { x: 0, y },
-      contentInset: { top: insetTop, bottom: insetBottom, left: 0, right: 0 },
+      contentInset: { top: 0, bottom: 0, left: 0, right: 0 },
       layoutMeasurement: { width: FICHE_WIDTH, height },
       contentSize: { width: FICHE_WIDTH, height: 100_000 },
     },
