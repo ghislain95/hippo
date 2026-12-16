@@ -109,12 +109,16 @@ type PassConfig struct {
 	// beforeSend runs between the request building of an immediate analysis and its last
 	// privacy check (test hook, analyze-and-retry design D12).
 	beforeSend func(ctx context.Context, userID, itemID string)
+	// beforeSecond runs between the request building of a second pass and its last checks (test
+	// hook, haiku-5-5 design D7).
+	beforeSecond func(ctx context.Context, userID, itemID string)
 }
 
 // Pass is the nightly analysis pass (RG-30 to RG-32, RG-81, design.md D2, D3, D7, D8): for
 // each user, it reconciles the batches whose send has an unknown outcome, follows the batches
 // in progress (follow.go), checks the guards, selects the waiting items, writes their requests,
-// submits them and sends one batch, once. Run, Reconcile, Follow and Analyze (immediate.go)
+// submits them and sends one batch, once; the items the follow-up wrote then get their second pass
+// (second_pass.go). Run, Reconcile, Follow and Analyze (immediate.go)
 // exclude each other: a reconciliation or a follow-up never settles a batch whose send is in
 // flight, and one analysis runs at a time (analyze-and-retry design D2).
 type Pass struct {
@@ -205,11 +209,17 @@ func (p *Pass) Run(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("analysis pass: %w", err)
 	}
+	var written []writtenItems
 	for _, userID := range users {
-		if err := ctx.Err(); err != nil {
-			return fmt.Errorf("analysis pass: %w", err)
+		if ctx.Err() != nil {
+			break
 		}
-		p.runUser(ctx, userID)
+		written = append(written, writtenItems{userID: userID, ids: p.runUser(ctx, userID)})
+	}
+	// After every send, so that they never delay a batch (RG-39, haiku-5-5 design D8).
+	p.secondPasses(ctx, written)
+	if err := ctx.Err(); err != nil {
+		return fmt.Errorf("analysis pass: %w", err)
 	}
 	return nil
 }
@@ -248,11 +258,14 @@ type userPass struct {
 	status                    int    // HTTP status of a refused send or of a server error
 	errorType                 string // API error type of that answer
 	err                       error  // logged by its class only, see log
-	level                     slog.Level
+	// written are the items whose fiche the follow-up of the pass wrote.
+	written []string
+	level   slog.Level
 }
 
-// runUser runs the pass of userID and writes its log line.
-func (p *Pass) runUser(ctx context.Context, userID string) {
+// runUser runs the pass of userID, writes its log line and returns the items whose fiche its
+// follow-up wrote.
+func (p *Pass) runUser(ctx context.Context, userID string) []string {
 	start := p.cfg.Now()
 	line := &userPass{userID: userID, level: slog.LevelInfo}
 	p.sendUser(ctx, line)
@@ -282,6 +295,7 @@ func (p *Pass) runUser(ctx context.Context, userID string) {
 		attrs = append(attrs, slog.String("error", line.err.Error()))
 	}
 	p.cfg.Logger.LogAttrs(ctx, line.level, "analysis pass", attrs...)
+	return line.written
 }
 
 // sendUser runs the guards, the selection, the request building, the submission and the send
@@ -298,7 +312,9 @@ func (p *Pass) sendUser(ctx context.Context, line *userPass) {
 	if err := p.reconcile(ctx, userID); err != nil {
 		p.cfg.Logger.Error("reconcile batches", slog.String("user_id", userID), slog.String("error", err.Error()))
 	}
-	if err := p.followUser(ctx, userID); err != nil && ctx.Err() == nil {
+	written, err := p.followUser(ctx, userID)
+	line.written = written
+	if err != nil && ctx.Err() == nil {
 		p.cfg.Logger.Error("follow batches", slog.String("user_id", userID), slog.String("error", err.Error()))
 	}
 	blocked, err := p.cfg.Store.HasBatchWithoutCost(ctx, userID)

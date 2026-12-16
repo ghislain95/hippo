@@ -334,7 +334,8 @@ func TestSpendingCap(t *testing.T) {
 	t.Run("a call whose worst case passes the cap is not sent", func(t *testing.T) {
 		t.Parallel()
 		cases := linkCases(t, "01-link", "02-link", "03-link")
-		bound := play(t, analysistest.New(nil), cases[:1], func(c *promptev.Config) { c.DryRun = true }).Results[0].BoundUSD
+		// Without an answer, a case makes one call only: its bound is the one of that call.
+		bound := play(t, analysistest.New(nil), cases[:1], nil).Results[0].BoundUSD
 
 		service := analysistest.New(nil)
 		service.ScriptMessages(analysistest.Answered(answered(t, tipAnswer())))
@@ -395,7 +396,7 @@ func TestSpendingCap(t *testing.T) {
 		writeCase(t, folder, "01-image", object{"kind": "image", "image": "photo.jpg"}, linkExpected,
 			map[string][]byte{"photo.jpg": imagetest.QuadrantJPEG(1200, 1200)})
 		writeCase(t, folder, "02-note", object{"kind": "note", "user_note": "x"}, linkExpected, nil)
-		run := play(t, analysistest.New(nil), load(t, folder), func(c *promptev.Config) { c.DryRun = true })
+		run := play(t, analysistest.New(nil), load(t, folder), nil) // no answer: one call per case
 		diff := run.Results[0].BoundUSD - run.Results[1].BoundUSD
 		// 4 784 tokens at 1.25 $ per million, and the few dozen bytes the two requests differ by.
 		if want := 4784 * 1.25 / 1e6; math.Abs(diff-want) > 0.0001 {

@@ -1,0 +1,27 @@
+{
+  "title": "Nettoyer un filtre de hotte graisseux aux cristaux de soude",
+  "fiche": {
+    "template": "tip",
+    "tip": "Faites tremper le filtre métallique de hotte dans de l'eau très chaude additionnée de cristaux de soude pendant 20 minutes, puis brossez et rincez, sans frotter longuement.",
+    "steps": [
+      "Posez le filtre métallique à plat dans l'évier ou dans une grande bassine.",
+      "Versez dessus 3 cuillères à soupe de cristaux de soude, puis 4 litres d'eau très chaude.",
+      "Vérifiez que le filtre est entièrement recouvert.",
+      "Laissez tremper 20 minutes : l'eau devient jaune, c'est normal.",
+      "Passez une brosse souple dans les coins.",
+      "Rincez à l'eau claire et laissez sécher complètement avant de remettre le filtre en place."
+    ],
+    "materials": [
+      "3 cuillères à soupe de cristaux de soude",
+      "4 litres d'eau très chaude",
+      "Une grande bassine ou l'évier",
+      "Une brosse souple",
+      "Des gants"
+    ],
+    "warnings": [
+      "Ne pas utiliser de cristaux de soude sur un filtre en aluminium : ils l'attaquent et le noircissent. Utiliser alors de l'eau chaude et du liquide vaisselle.",
+      "Porter des gants : le produit irrite la peau.",
+      "Cette méthode ne convient pas aux filtres à charbon, qui ne se lavent pas et se remplacent."
+    ]
+  }
+}

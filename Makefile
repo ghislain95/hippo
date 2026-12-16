@@ -132,10 +132,10 @@ dev: ## Run the backend locally on 127.0.0.1:8080 (variables from infra/.env if 
 # exports the variables of its command line: the shell reads them there, whatever quotes they hold,
 # and before it loads the local environment, which can so never change the spending cap.
 .PHONY: eval-prompt
-eval-prompt: ## Play the prompt eval set, PAID; free estimate with DRY_RUN=1 (CASES, MODELS, EVAL_DIR, MAX_USD, PRICES)
+eval-prompt: ## Play the prompt eval set, PAID; free estimate with DRY_RUN=1 (CASES, MODELS, RUNS, EVAL_DIR, MAX_USD, PRICES)
 	@cd backend && go build -o bin/evalprompt ./cmd/evalprompt
 	@args=($${CASES:+-cases "$$CASES"} $${MODELS:+-models "$$MODELS"} $${EVAL_DIR:+-extra-dir "$$EVAL_DIR"} \
-		$${MAX_USD:+-max-usd "$$MAX_USD"} $${PRICES:+-prices "$$PRICES"} $(if $(filter-out 0,$(DRY_RUN)),-dry-run)); \
+		$${RUNS:+-runs "$$RUNS"} $${MAX_USD:+-max-usd "$$MAX_USD"} $${PRICES:+-prices "$$PRICES"} $(if $(filter-out 0,$(DRY_RUN)),-dry-run)); \
 	$(LOAD_LOCAL_ENV); backend/bin/evalprompt "$${args[@]}"
 
 .PHONY: image

@@ -46,6 +46,8 @@ backend/
 │   │                       suivi des batchs, validation et application des résultats, coût
 │   │   ├── anthropic/      client de l'API Anthropic derrière analysis.Analyzer (seul importeur du SDK)
 │   │   ├── analysistest/   fausse Analyzer des tests (envois, états de batch, fichiers de résultats)
+│   │   ├── factcheck/      contrôle de la fiche sans IA (RG-39) : faits et passages manquants, comparaison
+│   │   │                   de deux fiches ; pur, sans E/S ni log
 │   │   ├── prompt/         partie fixe du prompt (prompt.gen.json, généré), embarquée
 │   │   └── schema/         schéma classify_item assemblé (généré), embarqué ; validateur compilé au démarrage
 │   └── <domaine>/          un package par domaine métier, créé par le change qui l'introduit

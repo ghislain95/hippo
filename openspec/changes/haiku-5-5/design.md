@@ -28,8 +28,10 @@ Seen on the first run: a section with an extra member `"_": null`. Strict tool u
 
 ### D6 — The check (`internal/analysis/factcheck`, pure, no I/O)
 Input: the source, which is the `<contenu>` text only (the content of a link, the text of a note; never the capture note, the URL nor the site), and the title and fiche to store. Output: the missing facts, and the passages of the source that hold them, in order.
-- **Facts**: numbers (French and English separators normalised, versions such as `17.2` or `3.5.7` kept whole) and code-like words (`--option`, `a.b.c`, `snake_case`, `KEY=value`).
+- **Facts**: numbers (French and English separators normalised, versions such as `17.2` or `3.5.7` kept whole) and code-like words (`--option`, `-Xmx512m`, `a.b.c`, `snake_case`, `KEY=value`). A word after one dash, at the start of a line or after a space, a quote or a bracket, is an option when it holds a digit, `:` or `=`, or a capital inside the word, or starts with `X`: not a list dash (`-il`, `-Rendez-vous`, `-API`).
 - **Present** means found in any string or number of the fiche or in the title, under the same normalisation. When a separator can be read two ways (`2,950`), either reading is enough.
+- **Same fact, other writing** (as built): a number in words (« five minutes », `5 minutes`), an hour in minutes (« 1 h 30 », the 90 of a recipe), an afternoon hour (« 3 pm », 15 h), thousands written `k` (`10k`, « 1,5 k »; not `10 ko`, `10 km` nor `10 kW`), a price with or without its zero cents (`$1,299.00`, 1 299 $), `KEY = value` and `KEY: value` for `KEY=value`. Without the first one, rule 3 of D7 would drop most second fiches of an English source.
+- **Not facts** (as built): the rank of a list item or of a step, the month of a date in digits, the digits inside a name (`S3`, `sha256`) or a link (its port is one), a word over 80 bytes.
 - **Noise left out**: passages that are only a date, a reading time, a rating or a count of comments, likes, commits or related articles. The list is short and tested; what it misses costs one useless second pass, never a lost fact.
 - **Bounds**: 40 passages of 300 characters at most; the log line gives the full count.
 - **Measured** on the 12 fiches of Haiku 5.5 of the first run, with a throwaway script and no noise filter: 6 cases with nothing missing, 5 with 1 to 4 facts, of which only the PostgreSQL one had lost real ones (its three throughputs), and the `resource` case with 20, for lack of a place in its schema. Expect a second pass on up to half of the texts.
@@ -39,14 +41,14 @@ Input: the source, which is the `<contenu>` text only (the content of a link, th
 - **When**: the answer was written with `content_ok` true, the item is a link or a note, the template is not `resource`, and the check found at least one fact missing. The `resource` schema has no place for versions nor commands: a second pass would stuff its texts. The exclusion goes with the schema change of the reels.
 - **Order**: the first fiche is written as today, then checked. A stop, a refusal or a failure of the second pass leaves a complete, stored first fiche, and counts no attempt. Holding the first fiche in memory and writing once was considered: it removes the second write from the immediate analysis only, the batch needs it anyway, and a stop would lose a paid answer.
 - **One read**: the item, its content and its fiche are read together after the first write; the check and the request use that read. A note edited while its batch was in progress is thus checked with its current text.
-- **Request**: the same system, tool and cache point as the first one, and one user message: the element, its content, the current fiche and the missing passages, each in its own tag. Output cap: 12000.
+- **Request**: the same system, tool and cache point as the first one, and one user message: the element, its content, the current fiche and the missing passages, each in its own tag. Output cap: 12000. As built, `<element>` is written from the read above, so its `titre_original` is the title the first answer stored, as in any reanalysis: the title of the page is not kept.
 - **Injection**: a passage is page text that the request now points at, so a page could use it to push a sentence into the fiche. The prompt says that the four blocks are data, and that an advertisement or an instruction to an AI is never added. The tags are not escaped, as for the content today: escaping would alter code. What a page can reach stays the text of its own fiche. Case 21 of the eval set holds such a passage (`-40 %`).
 - **Guards, in order, just before the call**: no stop asked, the item still exists, is not private, is still `analyzed` with the fiche that was checked (same `analyzed_at`), the month's spend is under the budget. The call is recorded in `analysis_calls` like any direct call (RG-80).
 - **What it may change**: the fiche, its search text, and the versions that go with them (model, prompt, envelope, fiche schema: RG-64), since the batch may have left before an update. Type, category, tags, title, language, freshness and content flag stay. The second answer creates no category, type nor tag, even when it proposes one.
 - **Acceptance**, against the first fiche and its stored title:
   1. the answer is valid (D5 included) and has the same template;
   2. at least one missing fact less, and every fact of the source that the first fiche had is still there;
-  3. no number nor code-like word that neither the source nor the first fiche has (RG-37);
+  3. no number nor code-like word that neither the source nor the first fiche has, and no link that is neither in them nor the item's own (RG-37). A link is compared whole: the punctuation after it, `http` or `https`, the final slash and the case of the host make no difference, and the source may write it without scheme;
   4. no top-level list of the fiche is shorter, no filled top-level member is emptied, each code block of the first fiche is still whole in one of the second, and the search text is not shorter.
   Otherwise the first fiche stays. Never a third pass. Rule 4 is the only guard on prose: an idea reworded away inside an entry of the same length stays unseen.
 - **Write**: one transaction, only on the item of the user not deleted, still `analyzed` with that `analyzed_at`. An item checked Privé during the call keeps the result (RG-14); one queued again by « Relancer » does not, the night redoes it. `change_seq` and `updated_at` move so that the app gets it.
@@ -54,7 +56,7 @@ Input: the source, which is the `<contenu>` text only (the content of a link, th
 
 ### D8 — Where it runs
 Never two passes at once, so the lock of the pass is held; the news collection has its own tables, no lock and no AI call, and shares nothing here but the database. The 03:00 backup reads through its own connection and does not wait.
-- **Immediate analysis**: within the same request, under the same lock and the same 4-minute bound, with the system bytes of the first call. It starts only when 90 seconds remain, and the call gets what remains. The answer is the item as left at the end, always `200` once the first fiche is written (`404` when it was deleted meanwhile). The app waits 330 s, the route 5 minutes: unchanged.
+- **Immediate analysis**: within the same request, under the same lock and the same 4-minute bound, with the system bytes of the first call. It starts only when 90 seconds remain, and the call gets what remains. The answer is the item as left at the end, always `200` once the first fiche is written (`404` when it was deleted meanwhile). The app waits 330 s, the route 5 minutes: unchanged. As built, no second pass follows a first call whose cost could not be recorded (RG-81).
 - **Nightly batch**: the follow-up keeps the ids of the items it has just written, **also when the read of the results was cut**, since the next read skips them. Once every batch of the follow-up is read, it makes one direct call after the other. Inside the nightly pass this comes after the send, so that it never delays the batch.
   - The référentiel is read again before each call (RG-12, RG-52): a tag or a category that should no longer leave does not, and unchanged bytes still hit the cache.
   - The loop ends after 30 minutes, at the budget, at the first call without usable answer (a `400` about one item only skips that item), or when a cost cannot be recorded: an unrecorded spend must not repeat (RG-81). One log line gives the items completed, kept and not reached.
@@ -62,7 +64,7 @@ Never two passes at once, so the lock of the pass is held; the news collection h
 - **Stop** (04:00 update, shutdown): the call in flight is cut by the context of the follow-up or by `Abort`, nothing is written nor recorded, the first fiches stay. The list lives in memory, so these items are not completed later; the log says how many. A persisted state, or a second batch at half price, is not worth a migration.
 
 ### D9 — The eval set
-`RUNS` plays each case several times, each on a new database. The spending cap is checked before every call, the second pass included: when the second pass does not fit, the run stops and the case is reported as not judged, never judged on its first fiche. The report gives, per run, the missing passages before and after, whether the second pass was used, and why it was refused. A blocking failure in any run blocks.
+`RUNS` plays each case several times, each on a new database. The spending cap is checked before every call, the second pass included: when the second pass does not fit, the run stops and the case is reported as not judged, never judged on its first fiche. As built, the same holds for a second pass that got no answer (an error of the service, no time left), and the run goes on. The estimate counts a second pass for every case with a text. The report gives, per run, the missing passages before and after, whether the second pass was used, and why it was refused. A blocking failure in any run blocks.
 
 ### D10 — Simpler ways, set aside
 - **Prompt version 4 alone**: free, and the runs will show what it brings, but nothing would catch the next lost figure.
@@ -75,7 +77,7 @@ Every store call of the second pass carries the user, and a test proves that ano
 Prompt version 4; no schema changes. The eval set plays the 12 fictional cases three times on Haiku 5.5. The first report, of both models on prompt version 3, is committed as the reference.
 
 ## Migration, contract
-None.
+No migration. The contract keeps its routes and schemas; only the description of `analyzeItem` names the second call.
 
 ## Risks
 - A fiche of lower quality than before: the check and the second pass, the gate run, then daily use; going back is the same runbook procedure with the old values.

@@ -1,0 +1,91 @@
+{
+  "title": "Gratin de butternut et pommes de terre aux noisettes",
+  "fiche": {
+    "template": "recipe",
+    "servings": "6 personnes",
+    "prep_minutes": 25,
+    "cook_minutes": null,
+    "ingredients": [
+      {
+        "name": "courge butternut",
+        "quantity": "1,2 kg",
+        "group": "Pour le gratin",
+        "note": null
+      },
+      {
+        "name": "pommes de terre à chair ferme",
+        "quantity": "350 g",
+        "group": "Pour le gratin",
+        "note": null
+      },
+      {
+        "name": "crème liquide entière",
+        "quantity": "25 cl",
+        "group": "Pour le gratin",
+        "note": null
+      },
+      {
+        "name": "lait",
+        "quantity": "12 cl",
+        "group": "Pour le gratin",
+        "note": null
+      },
+      {
+        "name": "ail",
+        "quantity": "2 gousses",
+        "group": "Pour le gratin",
+        "note": "une pour frotter le plat, une pour la crème"
+      },
+      {
+        "name": "muscade râpée",
+        "quantity": "1/2 c. à café",
+        "group": "Pour le gratin",
+        "note": null
+      },
+      {
+        "name": "beurre pour le plat",
+        "quantity": "15 g",
+        "group": "Pour le gratin",
+        "note": null
+      },
+      {
+        "name": "sel et poivre",
+        "quantity": null,
+        "group": "Pour le gratin",
+        "note": null
+      },
+      {
+        "name": "comté râpé",
+        "quantity": "80 g",
+        "group": "Pour le dessus",
+        "note": null
+      },
+      {
+        "name": "noisettes",
+        "quantity": "45 g",
+        "group": "Pour le dessus",
+        "note": null
+      },
+      {
+        "name": "chapelure",
+        "quantity": "3 c. à soupe",
+        "group": "Pour le dessus",
+        "note": null
+      }
+    ],
+    "steps": [
+      "Préchauffez le four à 180 °C, en chaleur tournante. Frottez le plat avec une gousse d'ail coupée en deux, puis beurrez-le.",
+      "Épluchez la courge et les pommes de terre. Coupez-les en tranches de 3 mm, à la mandoline si vous en avez une.",
+      "Dans une casserole, faites chauffer la crème, le lait, la seconde gousse d'ail écrasée et la muscade. Arrêtez le feu dès les premiers frémissements. Salez et poivrez.",
+      "Disposez les tranches dans le plat en alternant courge et pommes de terre. Versez la crème chaude dessus.",
+      "Concassez grossièrement les noisettes. Mélangez-les avec le comté et la chapelure, puis répartissez ce mélange sur le gratin.",
+      "Enfournez jusqu'à ce que le dessus soit bien doré et que la pointe d'un couteau entre sans résistance.",
+      "Laissez reposer un peu hors du four avant de servir : la crème finit d'épaissir."
+    ],
+    "tips": [
+      "Ne rincez pas les pommes de terre une fois coupées, leur amidon lie la crème.",
+      "Si le dessus colore trop vite, couvrez le plat d'une feuille de papier cuisson.",
+      "Le gratin se garde 2 jours au réfrigérateur. Réchauffez-le au four plutôt qu'au micro-ondes pour garder le croustillant."
+    ]
+  }
+}

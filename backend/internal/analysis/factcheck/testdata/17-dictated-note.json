@@ -1,0 +1,16 @@
+{
+  "title": "Tester les migrations de base de données avant déploiement",
+  "fiche": {
+    "template": "note",
+    "idea": "Tester chaque migration de base de données avant déploiement : démarrer un conteneur Docker PostgreSQL, y charger une copie anonymisée contenant 30 % des données, jouer les migrations et mesurer leur durée. Si elle dépasse 2 minutes, bloquer le déploiement et prévenir l'équipe. Le but est d'éviter les tables verrouillées en pleine journée.",
+    "key_points": [
+      "Tester les migrations sur un PostgreSQL en conteneur Docker avec une copie anonymisée à 30 % des données",
+      "Seuil : si la migration dépasse 2 minutes, on bloque le déploiement et on prévient l'équipe",
+      "Objectif : ne plus avoir de tables verrouillées en pleine journée"
+    ],
+    "leads": [
+      "Comment anonymiser les données sans que ça prenne des heures",
+      "Regarder la méthode expand and contract pour les grosses tables : Ghislain pense que tout peut se faire en deux déploiements, mais il n'en est pas sûr"
+    ]
+  }
+}

@@ -227,8 +227,9 @@ export interface paths {
         /**
          * Analyse an item now
          * @description Analyses the item at once, out of the nightly batch, by one direct call to the AI
-         *     service at the standard price, built from the stored content (RG-33, RG-63). The
-         *     request waits for the call: up to a few minutes. Accepted for an `extracted`,
+         *     service at the standard price, built from the stored content (RG-33, RG-63). When facts
+         *     of the source are missing from the fiche, a second call may complete it (RG-39). The
+         *     request waits for both: up to a few minutes. Accepted for an `extracted`,
          *     `analyzed` (immediate reanalysis) or `failed` public item; a `failed` item counts its
          *     attempts from zero. Whatever the outcome of the response, the answer is `200` with the
          *     item as the call left it: `analyzed` for a valid response; one attempt counted, back to

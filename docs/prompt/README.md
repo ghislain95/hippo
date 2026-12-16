@@ -26,6 +26,7 @@ messages:
 
 - **Batch de nuit** : une requête par élément dans un seul appel à l'API Message Batches, avec `custom_id` = id de l'élément.
 - **Analyse immédiate** : la même requête, en appel direct.
+- **Seconde passe** (RG-39) : le même système et le même outil, en appel direct, plafond de 12000, avec la fiche et les passages manquants dans le message ([format](system-prompt.md#message-utilisateur--la-seconde-passe), [déroulé](../spec-v1.md#contrôle-de-la-fiche-et-seconde-passe)).
 - **Cache de prompt** : la partie fixe, le référentiel et l'outil sont identiques d'une requête à l'autre dans un batch ; on pose un point de cache (`cache_control`) après le référentiel. Le gain dans un batch n'est pas garanti mais ne coûte rien.
 - **Fiche incomplète** : détectée par `stop_reason = "max_tokens"`. La réponse coupée n'est pas enregistrée ; l'élément est retenté une fois avec un plafond de 12 000, puis passe en échec « fiche trop longue » (RG-36).
 
@@ -59,9 +60,9 @@ Sans la base (`internal/analysis`) :
 
 1. `stop_reason` vaut `tool_use` ; toute autre valeur est un rejet (`stop_reason`).
 2. La réponse contient exactement un appel d'outil, nommé `classify_item`, quels que soient les blocs de texte (`tool_calls`).
-3. L'entrée de l'outil est un seul objet JSON, sans membre en double dans un objet, à aucune profondeur (`schema`). Le schéma ne verrait que la dernière valeur d'un membre répété, alors que la fiche est enregistrée telle que reçue. Les objets d'un tableau peuvent partager leurs membres (les ingrédients d'une recette).
+3. L'entrée de l'outil est un seul objet JSON, sans membre en double dans un objet, à aucune profondeur (`schema`). Le schéma ne verrait que la dernière valeur d'un membre répété, alors que la fiche est enregistrée telle que reçue. Les objets d'un tableau peuvent partager leurs membres (les ingrédients d'une recette). Ensuite seulement, les **membres inconnus vides** sont retirés (RG-35, change `haiku-5-5`) : un membre que son schéma ne nomme pas et dont la valeur est exactement `null`, `""`, `[]` ou `{}`, à toute profondeur. Une entrée de tableau n'est jamais retirée. La fiche est jugée selon le schéma de son propre `template` : un membre vide propre à un autre type est donc inconnu. Pour le type et la catégorie, un membre nommé par l'une des formes possibles est connu : `{"id": 5, "proposed": null}` reste un rejet à l'étape 5. Les membres restants gardent leur ordre. Seul le nombre de membres retirés est journalisé (`removed_members`), jamais leurs noms.
 4. Les tags sont normalisés **avant** le schéma (RG-58) : chacun par `naming.Tag`, les résultats vides retirés, les doublons retirés en gardant le premier. Moins de 2 tags distincts restants : rejet (`too_few_tags`). Le minimum se compte sur les noms, avant que l'écriture suive les anciens noms des tags (RG-74) : deux noms qui mènent au même tag (`go`, `golang` renommé `go`) restent valides, et l'élément reçoit ce tag une fois. Des `tags` qui ne sont pas un tableau de chaînes sont laissés au schéma.
-5. L'entrée, tags remplacés, est valide selon le schéma assemblé (`schema`). Un tag encore hors de la forme permise (`c++`) rend la réponse invalide.
+5. L'entrée, tags remplacés, est valide selon le schéma assemblé (`schema`). Un membre inconnu qui contient quelque chose la rend invalide. Un tag encore hors de la forme permise (`c++`) rend la réponse invalide.
 6. Les champs typés sont lus et la version du schéma de la fiche est prise dans `x-schema-version` de `fiche_<template>` (`schema`).
 
 Dans la transaction d'écriture (`store.WriteAnalysis`), avant toute écriture :

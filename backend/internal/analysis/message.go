@@ -1,8 +1,10 @@
 package analysis
 
 import (
+	"errors"
 	"fmt"
 	"net/url"
+	"strconv"
 	"strings"
 
 	"github.com/ghislain95/hippo/backend/internal/capture"
@@ -86,6 +88,41 @@ func elementText(item store.AnalysisQueueItem, content *string) (string, error) 
 		b.WriteString(*body)
 		b.WriteString("\n</contenu>")
 	}
+	return b.String(), nil
+}
+
+// completionText returns the text of the message of a second pass on item (docs/prompt/
+// system-prompt.md, « Message utilisateur : la seconde passe »): the two blocks of elementText,
+// then <fiche_actuelle>, the stored values of the item, and <passages_manquants>, one line per
+// passage. Like the content, the fiche and the passages are data: nothing is escaped.
+func completionText(item store.CompletionItem, passages []string) (string, error) {
+	source := item.Content
+	if item.Kind == capture.KindNote {
+		source = item.UserNote
+	}
+	if item.Kind != capture.KindLink && item.Kind != capture.KindNote || source == nil || *source == "" || len(passages) == 0 {
+		return "", errors.New("item message: a second pass needs a link or a note, its text and a missing passage")
+	}
+	text, err := elementText(item.AnalysisQueueItem, item.Content)
+	if err != nil {
+		return "", err
+	}
+	var b strings.Builder
+	b.WriteString(text)
+	b.WriteString("\n<fiche_actuelle>\ntype: " + item.TypeKey + "\n")
+	if item.CategoryID != nil {
+		b.WriteString("catégorie: " + strconv.FormatInt(*item.CategoryID, 10) + "\n")
+	}
+	if len(item.Tags) >= minTags { // the schema asks for as many
+		b.WriteString("tags: " + strings.Join(item.Tags, ", ") + "\n")
+	}
+	b.WriteString("titre: " + oneLine.Replace(item.Title) + "\nfiche: ")
+	b.Write(item.FicheJSON)
+	b.WriteString("\n</fiche_actuelle>\n<passages_manquants>\n")
+	for _, passage := range passages {
+		b.WriteString("- " + strings.TrimSpace(oneLine.Replace(passage)) + "\n")
+	}
+	b.WriteString("</passages_manquants>")
 	return b.String(), nil
 }
 

@@ -46,5 +46,5 @@ The reels and the morning news do not fit the 5 $ budget with Claude Haiku 4.5: 
 
 - **AI cost**: expected 0.30 to 0.70 $ a month at 20 items a day, instead of 2 to 4 $; with a second pass on every item, at the standard price, at most about 1.50 $. The gate run: at most `MAX_USD`.
 - **Private items**: never sent (RG-12). The second pass is a new path to the AI: the privacy is checked again just before it, with its own test.
-- **Persisted data, API contract, fiche schemas**: none. **Prompt**: version 4, gated by the eval set.
+- **Persisted data, fiche schemas**: none. **API contract**: the description of `analyzeItem` only. **Prompt**: version 4, gated by the eval set.
 - **User QA: no** for the merge; Ghislain follows a short procedure of the runbook afterwards to switch the NAS.

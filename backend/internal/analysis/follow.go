@@ -15,11 +15,13 @@ import (
 const FollowInterval = 15 * time.Minute
 
 // Follow follows the batches of every user (design D1): each batch in progress, or ended
-// without a recorded cost, is asked for and, once ended, read and applied (results.go). It
-// holds the pass mutex, like Run and Reconcile: a follow-up never runs while a nightly send or
+// without a recorded cost, is asked for and, once ended, read and applied (results.go). Once
+// every batch is read, the items just written get their second pass (RG-39, haiku-5-5 design D8).
+// It holds the pass mutex, like Run and Reconcile: a follow-up never runs while a nightly send or
 // a reconciliation is in flight. Without an Analyzer it returns at once and logs nothing. A
 // user's failure is logged and does not stop the others; Follow returns an error only when the
-// users cannot be listed or ctx is done. It never builds nor sends a request (RG-12).
+// users cannot be listed or ctx is done. Reading a batch never builds nor sends a request
+// (RG-12); a second pass checks the privacy of its item just before its own.
 func (p *Pass) Follow(ctx context.Context) error {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -30,34 +32,48 @@ func (p *Pass) Follow(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("follow batches: %w", err)
 	}
+	var written []writtenItems
 	for _, userID := range users {
-		if err := ctx.Err(); err != nil {
-			return fmt.Errorf("follow batches: %w", err)
+		if ctx.Err() != nil {
+			break
 		}
-		if err := p.followUser(ctx, userID); err != nil && ctx.Err() == nil {
+		ids, err := p.followUser(ctx, userID)
+		if err != nil && ctx.Err() == nil {
 			p.cfg.Logger.Error("follow batches", slog.String("user_id", userID), slog.String("error", err.Error()))
 		}
+		written = append(written, writtenItems{userID: userID, ids: ids})
+	}
+	p.secondPasses(ctx, written)
+	if err := ctx.Err(); err != nil {
+		return fmt.Errorf("follow batches: %w", err)
 	}
 	return nil
 }
 
 // followUser follows the batches of userID, oldest first, and writes one line per batch
-// (design D14). Nothing to follow makes no call. The caller holds the pass mutex and has an
+// (design D14). It returns the items it wrote a fiche on, also when a read was cut: the next read
+// skips them. Nothing to follow makes no call. The caller holds the pass mutex and has an
 // Analyzer.
-func (p *Pass) followUser(ctx context.Context, userID string) error {
+func (p *Pass) followUser(ctx context.Context, userID string) ([]string, error) {
 	batches, err := p.cfg.Store.BatchesToFollow(ctx, userID)
 	if err != nil {
-		return err
+		return nil, err
 	}
+	var written []string
 	for _, b := range batches {
 		if err := ctx.Err(); err != nil {
-			return err
+			return written, err
 		}
 		start := p.cfg.Now()
 		report := p.followBatch(ctx, userID, b)
 		p.logFollow(ctx, userID, report, p.cfg.Now().Sub(start))
+		for _, item := range report.Items {
+			if item.Outcome == itemAnalyzed {
+				written = append(written, item.ItemID)
+			}
+		}
 	}
-	return nil
+	return written, nil
 }
 
 // logFollow writes the line of a followed batch and, at debug level, one line per item (design
@@ -77,7 +93,7 @@ func (p *Pass) logFollow(ctx context.Context, userID string, r followReport, too
 		slog.Int("analyzed", c.Analyzed), slog.Int("invalid", c.Invalid), slog.Int("cut", c.Cut), slog.Int("too_long", c.TooLong),
 		slog.Int("errored", c.Errored), slog.Int("requeued", c.Requeued), slog.Int("failed", c.Failed),
 		slog.Int("deleted", c.Deleted), slog.Int("unknown", c.Unknown), slog.Int("unreadable_lines", c.UnreadableLines),
-		slog.Int("without_result", c.WithoutResult),
+		slog.Int("without_result", c.WithoutResult), slog.Int("removed_members", c.RemovedMembers),
 		slog.Int64("input_tokens", r.Tokens.Input), slog.Int64("output_tokens", r.Tokens.Output),
 		slog.Int64("cache_creation_input_tokens", r.Tokens.CacheWrite5m+r.Tokens.CacheWrite1h),
 		slog.Int64("cache_read_input_tokens", r.Tokens.CacheRead),
@@ -119,6 +135,9 @@ func (p *Pass) logFollow(ctx context.Context, userID string, r followReport, too
 		}
 		if item.ErrorType != "" {
 			attrs = append(attrs, slog.String("error_type", item.ErrorType))
+		}
+		if item.RemovedMembers > 0 {
+			attrs = append(attrs, slog.Int("removed_members", item.RemovedMembers))
 		}
 		if item.Err != nil {
 			itemLevel = slog.LevelError

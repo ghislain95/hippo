@@ -140,12 +140,13 @@ Les notes sont conservées dans le rapport pour comparer les versions du prompt.
 
 ## Lancer
 
-`/eval-prompt` demande l'accord de Ghislain, puis lance `make eval-prompt`. Le harnais joue chaque cas en **appel direct** (pas en batch), par le même code que l'analyse immédiate, sur une base temporaire neuve.
+`/eval-prompt` demande l'accord de Ghislain, puis lance `make eval-prompt`. Le harnais joue chaque cas en **appel direct** (pas en batch), par le même code que l'analyse immédiate, sur une base temporaire neuve. Le [contrôle de la fiche et la seconde passe](../spec-v1.md#contrôle-de-la-fiche-et-seconde-passe) (RG-39) en font partie : la fiche jugée est celle que Hippo garderait.
 
 | Variable | Rôle | Par défaut |
 | --- | --- | --- |
 | `CASES` | Les cas à jouer, par numéro ou par nom | Tous |
 | `MODELS` | Les modèles à comparer : chaque cas est joué sur chacun | Le modèle de production |
+| `RUNS` | Nombre d'essais : chaque cas est joué autant de fois, chaque fois sur une base neuve | 1 |
 | `EVAL_DIR` | Un second dossier de cas, hors du dépôt : les vrais contenus | Aucun |
 | `MAX_USD` | Plafond de dépense du passage, en dollars | 0.50 |
 | `PRICES` | Prix d'un modèle que la commande ne connaît pas : `modèle=entrée/sortie`, en dollars par million de tokens | — |
@@ -153,21 +154,24 @@ Les notes sont conservées dans le rapport pour comparer les versions du prompt.
 
 ```bash
 make eval-prompt DRY_RUN=1
+make eval-prompt RUNS=3 MAX_USD=1
 make eval-prompt MODELS="claude-haiku-4-5 claude-haiku-5-5" MAX_USD=1
 ```
 
-- **Plafond** : avant chaque appel, le harnais calcule son coût dans le pire des cas. Si l'appel peut faire dépasser `MAX_USD`, il n'est pas envoyé, le passage s'arrête et le rapport nomme les cas non joués.
-- **Estimation** : le pire des cas compte un token pour deux octets. Un texte très dense peut en contenir plus : le dernier appel d'un passage peut alors dépasser un peu le plafond.
-- **Sans réponse** : un appel sans réponse du service (surcharge, réseau coupé) n'est pas un échec du prompt, mais le cas n'est pas jugé. La commande échoue et le rapport le dit en tête : ces cas sont à rejouer. Un modèle inconnu ou une clé refusée arrête le passage.
-- **Coût** : la dépense est facturée sur la clé utilisée, mais n'apparaît pas dans le coût du mois de l'appli. Comparer deux modèles joue chaque cas deux fois.
+- **Essais** : un modèle ne répond pas deux fois la même chose. Avant de livrer un nouveau modèle ou un changement de prompt, jouer les cas trois fois (`RUNS=3`). **Un échec bloquant dans un seul essai bloque.** Un essai complet suit l'autre : un passage arrêté laisse des essais entiers.
+- **Plafond** : avant chaque appel, seconde passe comprise, le harnais calcule son coût dans le pire des cas. Si l'appel peut faire dépasser `MAX_USD`, il n'est pas envoyé, le passage s'arrête et le rapport nomme les cas non joués. Si c'est une seconde passe, son cas n'est pas jugé : jamais sur sa première fiche.
+- **Estimation** : elle compte une seconde passe pour chaque cas qui a un texte, alors qu'environ la moitié en demandent une. Le pire des cas compte un token pour deux octets. Un texte très dense peut en contenir plus : le dernier appel d'un passage peut alors dépasser un peu le plafond.
+- **Sans réponse** : un appel sans réponse du service (surcharge, réseau coupé) n'est pas un échec du prompt, mais le cas n'est pas jugé, que ce soit au premier appel ou à la seconde passe. La commande échoue et le rapport le dit en tête : ces cas sont à rejouer. Un modèle inconnu ou une clé refusée arrête le passage.
+- **Coût** : la dépense est facturée sur la clé utilisée, mais n'apparaît pas dans le coût du mois de l'appli. Comparer deux modèles joue chaque cas deux fois, et `RUNS` multiplie le tout.
 
 ## Rapport
 
 Le rapport est un fichier Markdown, `reports/<date>-prompt-v<n>.md`, **dans le dossier des cas joués** : `backend/testdata/eval/reports/` pour les cas fictifs, `<EVAL_DIR>/reports/` pour les vrais contenus. Un passage n'écrase jamais un rapport.
 
-- en tête, l'arrêt du passage et les cas sans réponse, s'il y en a ;
-- résumé par modèle : cas jugés, échecs bloquants, autres échecs, tokens, coût ;
-- résultat par cas (contrôles réussis ou échoués, avec le détail) ;
+- en tête, l'arrêt du passage et les cas non jugés, s'il y en a ;
+- résumé par modèle, tous essais confondus : cas jugés, échecs bloquants, autres échecs, cas non jugés, tokens, coût ;
+- résultat par cas et par essai (contrôles réussis ou échoués, avec le détail) ;
+- contrôle des fiches, par essai : les passages manquants de la première fiche et de la fiche gardée, et la seconde passe (complétée, ou première fiche gardée et pourquoi) ;
 - les fiches, pour la relecture humaine.
 
 La comparaison avec le rapport précédent (régressions et améliorations) est faite par `/eval-prompt`.

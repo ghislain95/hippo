@@ -86,6 +86,7 @@ type immediateLine struct {
 	errorType       string
 	usage           *Usage
 	costUSD         float64
+	removedMembers  int // unknown empty members removed from the answer (RG-35)
 	level           slog.Level
 	err             error
 	start           time.Time
@@ -97,7 +98,9 @@ type immediateLine struct {
 // request is the nightly batch's, from the stored content; its privacy is checked again just
 // before the call. The call is sent once, under a context detached from ctx: a client that
 // leaves does not abort a call that may be billed; Abort does. An answered call records its
-// cost before its outcome is written, as a result line's. One log line per call.
+// cost before its outcome is written, as a result line's. The fiche it wrote is then checked
+// against its source and completed by one second call at most (RG-39, second_pass.go), which
+// never takes it back. One log line per call.
 func (p *Pass) Analyze(ctx context.Context, userID, itemID string) (store.Item, error) {
 	line := &immediateLine{userID: userID, itemID: itemID, start: p.cfg.Now(), level: slog.LevelInfo}
 	item, err := p.analyze(ctx, line)
@@ -152,6 +155,7 @@ func (p *Pass) analyze(ctx context.Context, line *immediateLine) (store.Item, er
 	}
 
 	// From here the work no longer depends on the client: bounded, ended by Abort.
+	lockedAt := p.cfg.Now()
 	work, cancel := context.WithTimeout(context.WithoutCancel(ctx), DirectAnalysisTimeout)
 	defer cancel()
 	stop := context.AfterFunc(p.life, cancel)
@@ -208,14 +212,12 @@ func (p *Pass) analyze(ctx context.Context, line *immediateLine) (store.Item, er
 	callCtx, cancelCall := context.WithTimeout(work, p.cfg.CallTimeout)
 	answer, err := p.cfg.Analyzer.Message(callCtx, io.NewSectionReader(bodyR, 0, size), size)
 	cancelCall()
-	prov := store.Provenance{Model: p.cfg.Model, PromptVersion: p.cfg.Prompt.Version, EnvelopeVersion: p.cfg.Prompt.EnvelopeVersion}
+	prov := p.provenance()
 	if err != nil {
-		var rejected *RejectedError
-		if errors.As(err, &rejected) && rejected.Status == 400 && rejected.Type == invalidRequestType && !rejected.Billing {
-			// The request is the item's fault: one attempt, as an errored line (design D10). A
-			// 400 about billing, credit or a spend limit is not: no usable answer, below.
-			line.status, line.errorType = rejected.Status, rejected.Type
-			return p.applyCall(ctx, line, prov, Result{CustomID: itemID, Kind: ResultErrored, ErrorType: rejected.Type})
+		if isRequestFault(err) {
+			// One attempt, as an errored line (design D10).
+			line.status, line.errorType = 400, invalidRequestType
+			return p.applyCall(ctx, line, prov, Result{CustomID: itemID, Kind: ResultErrored, ErrorType: invalidRequestType})
 		}
 		// 9. No usable answer: nothing written, no attempt, no cost (decision Q7).
 		return p.unavailable(line, p.noAnswerClass(err, line), nil)
@@ -225,18 +227,65 @@ func (p *Pass) analyze(ctx context.Context, line *immediateLine) (store.Item, er
 	answer.CustomID = itemID
 	usage := answer.Usage
 	line.usage, line.costUSD = &usage, CallCost(usage, p.cfg.Prices)
-	wctx, cancelWrite := context.WithTimeout(context.WithoutCancel(ctx), writeTimeout)
-	_, err = p.cfg.Store.RecordAnalysisCall(wctx, userID, store.NewAnalysisCall{
-		ItemID: itemID, Model: prov.Model, PromptVersion: prov.PromptVersion, EnvelopeVersion: prov.EnvelopeVersion,
-		Tokens: batchTokens(usage), CostUSD: line.costUSD, SentAt: sentAt,
-	})
-	cancelWrite()
-	if err != nil {
+	recordErr := p.recordCall(ctx, userID, itemID, usage, line.costUSD, sentAt)
+	if recordErr != nil {
 		// The database is failing: a few cents lost is the accepted bound (decision Q7).
 		p.cfg.Logger.Error("immediate analysis: cost not recorded", slog.String("user_id", userID),
-			slog.String("item_id", itemID), slog.String("outcome", costNotRecorded), slog.String("error", err.Error()))
+			slog.String("item_id", itemID), slog.String("outcome", costNotRecorded), slog.String("error", recordErr.Error()))
 	}
-	return p.applyCall(ctx, line, prov, answer)
+	analysed, err := p.applyCall(ctx, line, prov, answer)
+	if err != nil || line.outcome != itemAnalyzed || recordErr != nil { // an unrecorded spend must not repeat (RG-81)
+		return analysed, err
+	}
+
+	// 11. The check of the fiche and its second pass, within the same bound and with the same
+	// system bytes (RG-39, haiku-5-5 design D8). Whatever it gives, the first fiche is written.
+	second := p.complete(work, userID, itemID, func() (*Requests, error) { return reqs, nil },
+		func() time.Duration { return DirectAnalysisTimeout - p.cfg.Now().Sub(lockedAt) })
+	if second == nil {
+		return analysed, nil
+	}
+	return p.afterSecond(ctx, analysed)
+}
+
+// afterSecond returns the item analysed as it is once its second pass ended: ErrNotFound when it
+// was deleted meanwhile, as it was left by the first fiche when it cannot be read.
+func (p *Pass) afterSecond(ctx context.Context, analysed store.Item) (store.Item, error) {
+	rctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), writeTimeout)
+	defer cancel()
+	item, err := p.cfg.Store.Item(rctx, analysed.UserID, analysed.ID)
+	switch {
+	case errors.Is(err, store.ErrNotFound):
+		return store.Item{}, fmt.Errorf("analyze item: deleted during its second pass: %w", store.ErrNotFound)
+	case err != nil:
+		return analysed, nil //nolint:nilerr // the analysis is written: the answer is the item it left
+	}
+	return item, nil
+}
+
+// provenance is what the requests of the pass are built with (RG-64).
+func (p *Pass) provenance() store.Provenance {
+	return store.Provenance{Model: p.cfg.Model, PromptVersion: p.cfg.Prompt.Version, EnvelopeVersion: p.cfg.Prompt.EnvelopeVersion}
+}
+
+// recordCall records the tokens and the cost of an answered direct call (RG-80), even when ctx is
+// done.
+func (p *Pass) recordCall(ctx context.Context, userID, itemID string, usage Usage, costUSD float64, sentAt time.Time) error {
+	wctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), writeTimeout)
+	defer cancel()
+	prov := p.provenance()
+	_, err := p.cfg.Store.RecordAnalysisCall(wctx, userID, store.NewAnalysisCall{
+		ItemID: itemID, Model: prov.Model, PromptVersion: prov.PromptVersion, EnvelopeVersion: prov.EnvelopeVersion,
+		Tokens: batchTokens(usage), CostUSD: costUSD, SentAt: sentAt,
+	})
+	return err
+}
+
+// isRequestFault tells whether err, of a direct call, is a refusal of that very request: a 400
+// about billing, credit or a spend limit is not, and is no usable answer (design D10).
+func isRequestFault(err error) bool {
+	var rejected *RejectedError
+	return errors.As(err, &rejected) && rejected.Status == 400 && rejected.Type == invalidRequestType && !rejected.Billing
 }
 
 // stopping tells whether the work of an immediate analysis must end: its bound passed, or Abort
@@ -322,7 +371,7 @@ func (p *Pass) applyCall(ctx context.Context, line *immediateLine, prov store.Pr
 		line.outcome, line.level, line.err = outcomeFailed, slog.LevelError, err
 		return store.Item{}, fmt.Errorf("analyze item: %w", err)
 	}
-	line.outcome, line.reason = applied.Outcome, applied.Reason
+	line.outcome, line.reason, line.removedMembers = applied.Outcome, applied.Reason, applied.RemovedMembers
 	if applied.ErrorType == errorTypeStore {
 		line.errorType, line.err, line.level = errorTypeStore, applied.Err, slog.LevelError
 	}
@@ -351,10 +400,11 @@ func (p *Pass) logImmediate(ctx context.Context, line *immediateLine) {
 	if line.errorType != "" {
 		attrs = append(attrs, slog.String("error_type", line.errorType))
 	}
-	if u := line.usage; u != nil {
-		attrs = append(attrs, slog.Int64("input_tokens", u.Input), slog.Int64("output_tokens", u.Output),
-			slog.Int64("cache_write_tokens", u.CacheWrite5m+u.CacheWrite1h), slog.Int64("cache_read_tokens", u.CacheRead),
-			slog.Float64("cost_usd", line.costUSD))
+	if line.removedMembers > 0 {
+		attrs = append(attrs, slog.Int("removed_members", line.removedMembers))
+	}
+	if line.usage != nil {
+		attrs = append(attrs, usageAttrs(*line.usage, line.costUSD)...)
 	}
 	if line.err != nil {
 		// The errors here name ids and columns at most (store, requests.go); the AI service's
@@ -362,6 +412,15 @@ func (p *Pass) logImmediate(ctx context.Context, line *immediateLine) {
 		attrs = append(attrs, slog.String("error", line.err.Error()))
 	}
 	p.cfg.Logger.LogAttrs(ctx, line.level, "immediate analysis", attrs...)
+}
+
+// usageAttrs are the tokens and the cost of a direct call, for its log line.
+func usageAttrs(u Usage, costUSD float64) []slog.Attr {
+	return []slog.Attr{
+		slog.Int64("input_tokens", u.Input), slog.Int64("output_tokens", u.Output),
+		slog.Int64("cache_write_tokens", u.CacheWrite5m+u.CacheWrite1h), slog.Int64("cache_read_tokens", u.CacheRead),
+		slog.Float64("cost_usd", costUSD),
+	}
 }
 
 // Retry puts the item itemID of userID back in the nightly queue (« Relancer », RG-35, design

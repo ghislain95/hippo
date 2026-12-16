@@ -33,6 +33,7 @@ const ficheDefPrefix = "fiche_"
 type Validator struct {
 	schema   *jsonschema.Schema
 	versions map[string]int
+	tree     *tree // of RemoveUnknownEmpty
 }
 
 // Compile compiles the embedded bundle and reads the x-schema-version of each fiche schema.
@@ -59,7 +60,11 @@ func compile(bundled []byte) (*Validator, error) {
 	if err != nil {
 		return nil, fmt.Errorf("compile the classify_item schema: %w", err)
 	}
-	return &Validator{schema: compiled, versions: versions}, nil
+	members, err := readTree(bundled)
+	if err != nil {
+		return nil, fmt.Errorf("compile the classify_item schema: %w", err)
+	}
+	return &Validator{schema: compiled, versions: versions, tree: members}, nil
 }
 
 // ficheVersions maps the template of each fiche schema of the bundle ($defs.fiche_<template>,

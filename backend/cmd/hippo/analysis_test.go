@@ -94,6 +94,12 @@ func newAnalysisEnv(t *testing.T) *analysisEnv {
 // batch. It returns the id of the item.
 func (e *analysisEnv) waiting(t *testing.T) string {
 	t.Helper()
+	return e.waitingWith(t, "Le contenu")
+}
+
+// waitingWith is waiting with the content text.
+func (e *analysisEnv) waitingWith(t *testing.T, text string) string {
+	t.Helper()
 	ctx := context.Background()
 	u := "https://example.com/a"
 	item, _, err := e.st.CaptureItem(ctx, e.userID, store.NewItem{
@@ -102,7 +108,6 @@ func (e *analysisEnv) waiting(t *testing.T) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	text := "Le contenu"
 	if ok, err := e.st.WriteExtraction(ctx, e.userID, item.ID, store.Extraction{Mode: "full", ContentText: &text}); err != nil || !ok {
 		t.Fatalf("WriteExtraction = %v, %v", ok, err)
 	}

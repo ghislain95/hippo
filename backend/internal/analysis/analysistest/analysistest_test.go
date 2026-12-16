@@ -327,4 +327,24 @@ func TestAnalyzerMessages(t *testing.T) {
 			t.Errorf("cancelled call = %v, want context.Canceled", err)
 		}
 	})
+
+	t.Run("runs the hook of a call once its body is recorded, with the rank of the call", func(t *testing.T) {
+		a := analysistest.New(nil)
+		a.ScriptMessages(analysistest.Answered(analysis.Result{StopReason: "tool_use"}))
+		var ranks []int
+		a.OnMessage(func(_ context.Context, n int) {
+			if a.Messages() != n+1 {
+				t.Errorf("%d bodies at call %d", a.Messages(), n)
+			}
+			ranks = append(ranks, n)
+		})
+		for range 2 {
+			if _, err := message(ctx, a, oneMessage); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if len(ranks) != 2 || ranks[0] != 0 || ranks[1] != 1 {
+			t.Errorf("ranks %v, want 0 and 1", ranks)
+		}
+	})
 }

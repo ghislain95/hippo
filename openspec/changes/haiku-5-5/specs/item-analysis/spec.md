@@ -457,7 +457,7 @@ A member of a response that its schema does not name and whose value is `null`, 
 - **THEN** the item's search text holds the key points before the summary
 
 ### Requirement: A fiche is checked against its source without AI
-Once a response with `content_ok` true is written for a link or a note, the backend SHALL look in the stored title and fiche for each number and each code-like word (option, dotted name, snake_case name, `KEY=value`) of the source: the extracted content of a link, the text of a note. A fact found in none of them is missing, except in a passage that is only a date, a reading time, a rating or a count (RG-39, RG-41).
+Once a response with `content_ok` true is written for a link or a note, the backend SHALL look in the stored title and fiche for each number and each code-like word (option of one or two dashes, dotted name, snake_case name, `KEY=value`) of the source: the extracted content of a link, the text of a note. A fact found in none of them is missing, except in a passage that is only a date, a reading time, a rating or a count (RG-39, RG-41).
 
 #### Scenario: A lost figure is missing
 - **GIVEN** a link whose content says « Batch size 20: 7900 jobs per second », and a valid response whose fiche does not hold 7900
@@ -568,7 +568,7 @@ When the check finds a missing fact, the backend SHALL make one direct call, and
 - **THEN** the item records model `claude-haiku-5-5` and prompt version 4
 
 ### Requirement: A second fiche replaces the first only when it loses nothing
-A second answer SHALL be dropped, the first fiche kept, unless it is valid, keeps the template, holds at least one missing fact, keeps every fact of the source the first fiche held, holds no number nor code-like word absent from both the source and the first fiche, shortens no top-level list, empties no filled top-level member, keeps each code block whole, and has a search text at least as long. A dropped answer SHALL count no attempt and leave `last_error` empty (RG-35, RG-37, RG-39, RG-41).
+A second answer SHALL be dropped, the first fiche kept, unless it is valid, keeps the template, holds at least one missing fact, keeps every fact of the source the first fiche held, holds no number, code-like word nor link absent from both the source and the first fiche (the URL of the item excepted), shortens no top-level list, empties no filled top-level member, keeps each code block whole, and has a search text at least as long. A dropped answer SHALL count no attempt and leave `last_error` empty (RG-35, RG-37, RG-39, RG-41).
 
 #### Scenario: An invalid second answer keeps the first fiche
 - **GIVEN** a first response that lacks a figure, and a second response that breaks the schema
@@ -597,6 +597,11 @@ A second answer SHALL be dropped, the first fiche kept, unless it is valid, keep
 
 #### Scenario: A second answer that invents a figure is dropped
 - **GIVEN** a first fiche that lacks 7900, and a valid second response that holds 7900 and also 8200, which is neither in the content nor in the first fiche
+- **WHEN** the user analyses the item now
+- **THEN** the item keeps the first fiche
+
+#### Scenario: A second answer that invents a link is dropped
+- **GIVEN** a link item whose first fiche lacks 7900, and a valid second response that holds 7900 and a link that is neither in the content, nor in the first fiche, nor the URL of the item
 - **WHEN** the user analyses the item now
 - **THEN** the item keeps the first fiche
 

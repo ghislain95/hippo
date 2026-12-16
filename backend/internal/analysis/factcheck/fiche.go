@@ -1,0 +1,55 @@
+package factcheck
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"maps"
+	"slices"
+	"strings"
+)
+
+// errFiche never quotes the fiche, unlike the errors of encoding/json.
+var errFiche = errors.New("factcheck: the fiche is not a JSON object")
+
+// ficheText is a fiche as the check reads it.
+type ficheText struct {
+	members map[string]any // top-level members, numbers as json.Number
+	text    string         // every string and number, one per line; never a member name
+	code    []string       // the text of every code block
+}
+
+func readFiche(raw json.RawMessage) (ficheText, error) {
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	dec.UseNumber()
+	var fiche ficheText
+	if err := dec.Decode(&fiche.members); err != nil || fiche.members == nil {
+		return ficheText{}, errFiche
+	}
+	var text strings.Builder
+	var walk func(v any)
+	walk = func(v any) {
+		switch v := v.(type) {
+		case string:
+			text.WriteString(v)
+			text.WriteByte('\n')
+		case json.Number:
+			text.WriteString(v.String())
+			text.WriteByte('\n')
+		case []any:
+			for _, entry := range v {
+				walk(entry)
+			}
+		case map[string]any:
+			for _, key := range slices.Sorted(maps.Keys(v)) { // sorted: the same result every time
+				walk(v[key])
+			}
+			if code, ok := v["code"].(string); ok {
+				fiche.code = append(fiche.code, code)
+			}
+		}
+	}
+	walk(fiche.members)
+	fiche.text = text.String()
+	return fiche, nil
+}

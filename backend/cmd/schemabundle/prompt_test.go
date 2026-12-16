@@ -54,12 +54,12 @@ func TestPromptCopy(t *testing.T) {
 		if want := fenceOfFixedPart(t, string(source)); copied.Fixed != want {
 			t.Errorf("fixed part of %d bytes differs from the fence of %d bytes", len(copied.Fixed), len(want))
 		}
-		if !strings.HasPrefix(copied.Fixed, "Tu ranges les contenus") || !strings.HasSuffix(copied.Fixed, "content_ok vaut\nfalse.") {
+		if !strings.HasPrefix(copied.Fixed, "Tu ranges les contenus") || !strings.HasSuffix(copied.Fixed, "choisis-le selon les étapes.") {
 			t.Errorf("fixed part does not span the whole fence: starts %.30q, ends %.30q",
 				copied.Fixed, copied.Fixed[max(0, len(copied.Fixed)-30):])
 		}
-		if copied.PromptVersion != 3 {
-			t.Errorf("prompt_version = %d, want 3", copied.PromptVersion)
+		if copied.PromptVersion != 4 {
+			t.Errorf("prompt_version = %d, want 4", copied.PromptVersion)
 		}
 	})
 
@@ -102,13 +102,13 @@ func TestPromptCopy(t *testing.T) {
 	}{
 		{
 			name:    "a missing version fails",
-			mutate:  func(s string) string { return strings.Replace(s, "`prompt_version = 3`", "`version 3`", 1) },
+			mutate:  func(s string) string { return strings.Replace(s, "`prompt_version = 4`", "`version 4`", 1) },
 			message: "prompt_version",
 		},
 		{
 			name: "two versions fail",
 			mutate: func(s string) string {
-				return strings.Replace(s, "- **Modèle**", "- `prompt_version = 4`\n- **Modèle**", 1)
+				return strings.Replace(s, "- **Modèle**", "- `prompt_version = 5`\n- **Modèle**", 1)
 			},
 			message: "prompt_version",
 		},
@@ -132,8 +132,10 @@ func TestPromptCopy(t *testing.T) {
 			message: "fence",
 		},
 		{
-			name:    "an unclosed fence fails",
-			mutate:  func(s string) string { return strings.Replace(s, "false.\n```\n", "false.\n", 1) },
+			name: "an unclosed fence fails",
+			mutate: func(s string) string {
+				return strings.Replace(s, "selon les étapes.\n```\n", "selon les étapes.\n", 1)
+			},
 			message: "fence",
 		},
 		{

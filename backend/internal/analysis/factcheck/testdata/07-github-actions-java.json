@@ -1,0 +1,101 @@
+{
+  "title": "GitHub Actions : tester un projet Maven sur Java 21 et 25 et publier l'image sur GHCR",
+  "fiche": {
+    "template": "tech_article",
+    "tldr": "Tutoriel GitHub Actions pour un projet Maven avec Dockerfile : un job de test exécuté sur Java 21 et Java 25 à chaque pull request, et un job qui publie l'image Docker sur GHCR à chaque commit sur main. Tout tient dans un seul fichier de workflow, sans secret à créer (le GITHUB_TOKEN suffit).",
+    "key_changes": [],
+    "details": [
+      {
+        "heading": "Prérequis",
+        "body": "Le dépôt doit contenir le wrapper Maven (`mvnw` et le dossier `.mvn`) et un Dockerfile qui construit l'application. Il faut aussi avoir le droit de publier des packages dans l'organisation.",
+        "code": []
+      },
+      {
+        "heading": "Étape 1 : le job de test",
+        "body": "Créer le fichier `.github/workflows/ci.yml`. Le bloc `concurrency` annule l'exécution précédente lors d'un nouveau commit sur une pull request, mais jamais sur `main`. `fail-fast: false` laisse les deux versions de Java aller au bout. Garder les guillemets autour des versions : sans eux, YAML lit `1.10` comme le nombre `1.1`. L'option `cache: maven` garde `~/.m2/repository` d'une exécution à l'autre ; la clé du cache dépend du contenu des `pom.xml`.",
+        "code": [
+          {
+            "language": "yaml",
+            "code": "name: ci\n\non:\n  push:\n    branches: [main]\n  pull_request:\n\npermissions:\n  contents: read\n\nconcurrency:\n  group: ci-${{ github.ref }}\n  cancel-in-progress: ${{ github.event_name == 'pull_request' }}\n\njobs:\n  test:\n    runs-on: ubuntu-24.04\n    timeout-minutes: 15\n    strategy:\n      fail-fast: false\n      matrix:\n        java: [\"21\", \"25\"]\n    steps:\n      - uses: actions/checkout@v5\n      - uses: actions/setup-java@v5\n        with:\n          distribution: temurin\n          java-version: ${{ matrix.java }}\n          cache: maven\n      - run: ./mvnw --batch-mode verify",
+            "caption": "Fichier .github/workflows/ci.yml, job de test"
+          }
+        ]
+      },
+      {
+        "heading": "Étape 2 : le job de publication",
+        "body": "Ajouter ce second job à la suite, au même niveau que `test`. Le droit `packages: write` est donné à ce job seulement ; le job de test, qui exécute du code venu des pull requests, reste en lecture seule. Remplacer `exemple-org` par son organisation, en minuscules : GHCR refuse les majuscules dans un nom d'image. `mode=max` garde aussi les couches intermédiaires de l'image ; le cache est plus gros, et GitHub supprime les caches les plus anciens quand le dépôt dépasse 10 Go.",
+        "code": [
+          {
+            "language": "yaml",
+            "code": "  image:\n    needs: test\n    if: github.ref == 'refs/heads/main'\n    runs-on: ubuntu-24.04\n    permissions:\n      contents: read\n      packages: write\n    steps:\n      - uses: actions/checkout@v5\n      - uses: docker/setup-buildx-action@v3\n      - uses: docker/login-action@v3\n        with:\n          registry: ghcr.io\n          username: ${{ github.actor }}\n          password: ${{ secrets.GITHUB_TOKEN }}\n      - uses: docker/build-push-action@v6\n        with:\n          push: true\n          tags: ghcr.io/exemple-org/colibri-api:${{ github.sha }}\n          cache-from: type=gha\n          cache-to: type=gha,mode=max",
+            "caption": "Job de publication de l'image sur GHCR"
+          }
+        ]
+      },
+      {
+        "heading": "Étape 3 : protéger la branche",
+        "body": "Dans Settings, puis Branches, ajouter une règle sur `main` et rendre obligatoires les deux checks `test (21)` et `test (25)`. Sans cette règle, une pull request en échec peut toujours être fusionnée.",
+        "code": []
+      },
+      {
+        "heading": "Étape 4 : vérifier",
+        "body": "Ouvrir une pull request : l'onglet Actions doit montrer deux jobs `test`, et le job `image` doit être marqué comme ignoré. Après fusion, le job `image` démarre et l'image apparaît dans l'onglet Packages de l'organisation.",
+        "code": []
+      },
+      {
+        "heading": "Performance mesurée",
+        "body": "Sur le projet d'exemple de l'auteur, la durée totale passe de 6 min 40 sans cache à 2 min 50 avec les deux caches.",
+        "code": []
+      },
+      {
+        "heading": "Erreurs rencontrées",
+        "body": "**`./mvnw: Permission denied`** : le fichier a été ajouté depuis Windows sans le droit d'exécution. Corriger une fois pour toutes, puis faire un commit : `git update-index --chmod=+x mvnw`.\n\n**`denied: permission_denied: write_package`** : le package existe déjà et n'est pas lié à ce dépôt. Dans les réglages du package, section `Manage Actions access`, ajouter le dépôt avec le rôle Write.",
+        "code": []
+      }
+    ],
+    "versions": [
+      {
+        "name": "Java 21 et",
+        "version": "25"
+      },
+      {
+        "name": "GitHub Actions setup-java",
+        "version": "v5"
+      },
+      {
+        "name": "actions/checkout",
+        "version": "v5"
+      },
+      {
+        "name": "docker/setup-buildx-action",
+        "version": "v3"
+      },
+      {
+        "name": "docker/login-action",
+        "version": "v3"
+      },
+      {
+        "name": "docker/build-push-action",
+        "version": "v6"
+      },
+      {
+        "name": "Ubuntu",
+        "version": "24.04"
+      }
+    ],
+    "pitfalls": [
+      "Le fichier mvnw ajouté depuis Windows peut perdre le droit d'exécution (Permission denied).",
+      "Les noms d'image GHCR doivent être en minuscules.",
+      "Un package existant non lié au dépôt renvoie permission_denied: write_package.",
+      "Sans règle de branche, une pull request en échec peut être fusionnée.",
+      "GitHub supprime les caches les plus anciens au-delà de 10 Go ; mode=max rend le cache plus gros.",
+      "Les guillemets autour des versions Java sont obligatoires en YAML."
+    ],
+    "links": [
+      {
+        "label": "Article source : Carnet CI",
+        "url": "https://carnet-ci.example/github-actions-maven-image"
+      }
+    ]
+  }
+}

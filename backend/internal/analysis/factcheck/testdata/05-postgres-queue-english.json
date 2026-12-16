@@ -1,0 +1,90 @@
+{
+  "title": "Une job queue dans PostgreSQL pur, dix-huit mois après (retour d'expérience Quillmere)",
+  "fiche": {
+    "template": "tech_article",
+    "tldr": "L'équipe plateforme de Quillmere a remplacé son message broker par une table PostgreSQL unique pour ses environ deux millions de jobs par jour. Le job et la donnée métier sont écrits dans la même transaction, ce qui supprime l'écart entre base et broker. Le post détaille le schéma, la requête de claim avec SKIP LOCKED, des mesures de débit et deux incidents (bloat, LISTEN/NOTIFY) avec leurs correctifs.",
+    "key_changes": [
+      "Tous les jobs vivent dans une table PostgreSQL `jobs` au lieu d'un message broker dédié.",
+      "Le job est écrit dans la même transaction que la donnée métier : plus de commande committée sans message, ni message envoyé pour une transaction annulée.",
+      "Les workers prennent des lots avec `UPDATE ... FOR UPDATE SKIP LOCKED` et un bail `locked_until` de 5 minutes pour gérer les crashs.",
+      "Les workers sont sondés toutes les 500 ms quand la file est vide, et immédiatement quand le dernier lot était plein. LISTEN/NOTIFY a été abandonné.",
+      "Les handlers doivent être idempotents, car un job peut s'exécuter deux fois.",
+      "Pic de production d'environ 310 jobs par seconde ; les alertes on-call liées aux jobs sont passées de 9 à 2 par mois."
+    ],
+    "details": [
+      {
+        "heading": "Pourquoi quitter le broker",
+        "body": "Le broker était fiable en lui-même. Le problème était l'écart entre le broker et la base : une commande pouvait être committée alors que son message était perdu, ou le message envoyé alors que la transaction était annulée. Avec le job dans la même base, les deux écritures se font dans une seule transaction.",
+        "code": []
+      },
+      {
+        "heading": "Schéma de la table",
+        "body": "Table `jobs` avec un index sur `(queue, run_at)`.",
+        "code": [
+          {
+            "language": "sql",
+            "code": "CREATE TABLE jobs (\n    id           bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n    queue        text        NOT NULL,\n    payload      jsonb       NOT NULL,\n    run_at       timestamptz NOT NULL DEFAULT now(),\n    attempts     int         NOT NULL DEFAULT 0,\n    locked_until timestamptz\n);\n\nCREATE INDEX jobs_ready_idx ON jobs (queue, run_at);",
+            "caption": "Table et index"
+          }
+        ]
+      },
+      {
+        "heading": "Réclamation d'un lot",
+        "body": "Chaque worker réclame un lot de 20 jobs avec une seule requête. `SKIP LOCKED` évite que deux workers attendent la même ligne : chacun prend simplement les lignes libres suivantes. Si un worker meurt, ses jobs redeviennent visibles après 5 minutes (`locked_until`). Un job peut donc tourner deux fois. Un job terminé est supprimé ; un job ayant échoué 8 fois passe dans la table `jobs_dead`, consultée par un humain.",
+        "code": [
+          {
+            "language": "sql",
+            "code": "UPDATE jobs\nSET locked_until = now() + interval '5 minutes',\n    attempts = attempts + 1\nWHERE id IN (\n    SELECT id\n    FROM jobs\n    WHERE queue = $1\n      AND run_at <= now()\n      AND (locked_until IS NULL OR locked_until < now())\n    ORDER BY run_at\n    LIMIT 20\n    FOR UPDATE SKIP LOCKED\n)\nRETURNING id, payload, attempts;",
+            "caption": "Claim d'un lot"
+          }
+        ]
+      },
+      {
+        "heading": "Mesures",
+        "body": "Mesures sur PostgreSQL 17.2, 4 vCPU, 16 Go de mémoire, 16 workers, handlers vides. Batch de 100 : seulement 15 % de plus que batch de 20, et un worker crashé retiendrait 100 jobs pendant 5 minutes ; l'équipe est restée à 20.",
+        "code": []
+      },
+      {
+        "heading": "Premier incident : bloat",
+        "body": "Chaque claim est un UPDATE et chaque fin de job un DELETE, donc la table produit des dead rows toute la journée. Un rapport a gardé une transaction ouverte pendant 47 minutes sur le primary, empêchant vacuum de supprimer les lignes mortes créées depuis. Le temps de claim d'un lot est passé de 3 ms à 860 ms. Correctifs : rapports sur un replica avec `hot_standby_feedback` désactivé, `idle_in_transaction_session_timeout` à 60 secondes sur le primary, et paramètres de stockage dédiés à la table.",
+        "code": [
+          {
+            "language": "sql",
+            "code": "ALTER TABLE jobs SET (\n    fillfactor = 70,\n    autovacuum_vacuum_scale_factor = 0.01\n);",
+            "caption": "Paramètres de stockage de la table"
+          }
+        ]
+      },
+      {
+        "heading": "Second incident : notifications jamais reçues",
+        "body": "LISTEN/NOTIFY a d'abord servi à réveiller les workers. Ça marchait sur les laptops mais échouait en staging : PgBouncer tourne en mode transaction pooling, et LISTEN nécessite une connexion qui reste attachée à la même session. Abandonné au profit d'un polling.",
+        "code": []
+      },
+      {
+        "heading": "Quand ne pas faire ça",
+        "body": "Déconseillé si plusieurs consommateurs indépendants doivent lire le même événement, si on doit rejouer les événements de la semaine passée, ou si on dépasse durablement quelques milliers de jobs par seconde (un log comme Kafka est alors plus adapté). Déconseillé aussi si la base est déjà le goulot d'étranglement, car la file ajoute des écritures.",
+        "code": []
+      }
+    ],
+    "versions": [
+      {
+        "name": "PostgreSQL",
+        "version": "17.2"
+      }
+    ],
+    "pitfalls": [
+      "Un job peut être exécuté deux fois : chaque handler doit être idempotent.",
+      "Ne pas ajouter d'index sur `locked_until` : cela annule le bénéfice des HOT updates (fillfactor 70, colonnes non indexées).",
+      "Un batch trop grand fait retenir des jobs longtemps en cas de crash d'un worker.",
+      "Une transaction longue sur le primary empêche vacuum de nettoyer les lignes mortes et peut faire chuter les performances de la file.",
+      "LISTEN/NOTIFY ne fonctionne pas avec PgBouncer en mode transaction pooling.",
+      "Le design ne convient pas à la diffusion d'un même événement à plusieurs consommateurs, au rejeu d'événements, ni à un débit soutenu de plusieurs milliers de jobs par seconde."
+    ],
+    "links": [
+      {
+        "label": "Article original : A job queue in plain PostgreSQL, eighteen months later",
+        "url": "https://engineering.quillmere.example/posts/postgres-job-queue"
+      }
+    ]
+  }
+}

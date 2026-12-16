@@ -192,6 +192,29 @@ func TestRun(t *testing.T) {
 		}
 	})
 
+	t.Run("the cases are played as many times as asked", func(t *testing.T) {
+		t.Parallel()
+		folder := folderWith(t, "01-note")
+		out, err := command(t, nil, "-dir", folder, "-dry-run", "-runs", "3")
+		if err != nil || strings.Count(out, "01-note") != 3 || !strings.Contains(out, "run 3") {
+			t.Errorf("dry run = %v\n%s\nwant three estimates", err, out)
+		}
+		one, err := command(t, nil, "-dir", folder, "-dry-run")
+		if err != nil || strings.Count(one, "01-note") != 1 {
+			t.Errorf("dry run = %v\n%s\nwant one estimate", err, one)
+		}
+		service := analysistest.New(nil)
+		out, err = command(t, service, "-dir", folder, "-runs", "2")
+		if err == nil || !strings.Contains(err.Error(), "2 cases") || service.Messages() != 2 {
+			t.Errorf("run = %v after %d calls\n%s\nwant two cases not judged", err, service.Messages(), out)
+		}
+		for _, runs := range []string{"0", "-1"} {
+			if _, err := command(t, nil, "-dir", folder, "-dry-run", "-runs", runs); err == nil {
+				t.Errorf("%s runs accepted", runs)
+			}
+		}
+	})
+
 	t.Run("the cap stops the run and keeps the report", func(t *testing.T) {
 		t.Parallel()
 		folder := folderWith(t, "01-note")

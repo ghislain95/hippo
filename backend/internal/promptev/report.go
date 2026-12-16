@@ -42,12 +42,12 @@ func CreateReport(folder string, day time.Time, promptVersion int) (*os.File, er
 	}
 }
 
-// Totals are the figures of one model over the results of a run. Cases are the ones judged: a case
-// without an answer is in NoAnswer only.
+// Totals are the figures of one model over the results of every run. Cases are the ones judged: a
+// case without an answer, to one call or the other, is in NotJudged only.
 type Totals struct {
-	Cases, Blocking, Other, NoAnswer int
-	InputTokens, OutputTokens        int64
-	CostUSD                          float64
+	Cases, Blocking, Other, NotJudged int
+	InputTokens, OutputTokens         int64
+	CostUSD                           float64
 }
 
 // Totals sums the results of model on the cases of folder; an empty folder is all of them.
@@ -57,8 +57,8 @@ func (r Run) Totals(model, folder string) Totals {
 		if result.Model != model || (folder != "" && result.Case.Folder != folder) {
 			continue
 		}
-		if result.Outcome == OutcomeNoAnswer {
-			t.NoAnswer++
+		if !result.judged() {
+			t.NotJudged++
 		} else {
 			t.Cases++
 		}
@@ -89,24 +89,37 @@ func (r Result) inputTokens() int64 {
 	return u.Input + u.CacheWrite5m + u.CacheWrite1h + u.CacheRead
 }
 
-func (r Result) title() string { return r.Case.Name + " — " + r.Model }
+// judged tells whether the checks say something of the prompt.
+func (r Result) judged() bool { return r.Outcome != OutcomeNoAnswer && r.Outcome != OutcomeNotJudged }
+
+// playedOn names the model of a play and, when the cases are played several times, its run.
+func (r Run) playedOn(model string, n int) string {
+	if r.Runs > 1 {
+		return fmt.Sprintf("%s, essai %d", model, n)
+	}
+	return model
+}
+
+func (r Run) title(result Result) string {
+	return result.Case.Name + " — " + r.playedOn(result.Model, result.Run)
+}
 
 // WriteReport writes the report, in French, of the cases of folder (design D6 of prompt-eval):
-// the summary per model, the table of the cases, the detail of the failures, and the fiches for
-// the human reading. Only the cases of folder are named: the report of the public cases says
-// nothing of the personal ones.
+// the summary per model, the table of the cases, the detail of the failures, the missing passages of
+// each fiche and its second pass, and the fiches for the human reading. Only the cases of folder are
+// named: the report of the public cases says nothing of the personal ones.
 func (r Run) WriteReport(w io.Writer, folder string, day time.Time) error {
 	var b strings.Builder
 	line := func(format string, args ...any) { fmt.Fprintf(&b, format+"\n", args...) }
 
 	line("# Jeu de test du prompt — %s, prompt v%d\n", day.Format(time.DateOnly), r.PromptVersion)
-	line("Plafond de dépense du passage : %s.", dollars(r.MaxUSD))
+	line("Plafond de dépense du passage : %s. Essais par cas : %d.", dollars(r.MaxUSD), r.Runs)
 	if r.Stopped != nil {
 		line("\n**Passage arrêté avant la fin** : %s.", stopReason(r.Stopped))
 		var left []string
 		for _, p := range r.NotPlayed {
 			if p.Case.Folder == folder {
-				left = append(left, p.Case.Name+" ("+p.Model+")")
+				left = append(left, p.Case.Name+" ("+r.playedOn(p.Model, p.Run)+")")
 			}
 		}
 		if len(left) > 0 {
@@ -122,8 +135,8 @@ func (r Run) WriteReport(w io.Writer, folder string, day time.Time) error {
 	}
 	var unanswered []string
 	for _, result := range results {
-		if result.Outcome == OutcomeNoAnswer {
-			unanswered = append(unanswered, result.Case.Name+" ("+result.Model+")")
+		if !result.judged() {
+			unanswered = append(unanswered, result.Case.Name+" ("+r.playedOn(result.Model, result.Run)+")")
 		}
 	}
 	if len(unanswered) > 0 {
@@ -132,36 +145,40 @@ func (r Run) WriteReport(w io.Writer, folder string, day time.Time) error {
 	}
 
 	line("\n## Résumé\n")
-	line("| Modèle | Cas jugés | Échecs bloquants | Autres échecs | Sans réponse | Tokens d'entrée | Tokens de sortie | Coût |")
+	line("| Modèle | Cas jugés | Échecs bloquants | Autres échecs | Non jugés | Tokens d'entrée | Tokens de sortie | Coût |")
 	line("| --- | --- | --- | --- | --- | --- | --- | --- |")
 	for _, model := range r.Models {
 		t := r.Totals(model.Name, folder)
-		line("| %s | %d | %d | %d | %d | %d | %d | %s |", model.Name, t.Cases, t.Blocking, t.Other, t.NoAnswer,
+		line("| %s | %d | %d | %d | %d | %d | %d | %s |", model.Name, t.Cases, t.Blocking, t.Other, t.NotJudged,
 			t.InputTokens, t.OutputTokens, dollars(t.CostUSD))
 	}
 
 	line("\n## Cas\n")
-	line("| Cas | Modèle | Résultat | Type | Catégorie | Tokens d'entrée | Tokens de sortie | Coût |")
-	line("| --- | --- | --- | --- | --- | --- | --- | --- |")
+	line("| Cas | Essai | Modèle | Résultat | Type | Catégorie | Tokens d'entrée | Tokens de sortie | Coût | Faits manquants | Seconde passe |")
+	line("| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |")
 	for _, result := range results {
 		cost := dollars(result.CostUSD)
 		if !result.CostKnown {
 			cost = "au plus " + cost
 		}
-		line("| %s | %s | %s | %s | %s | %d | %d | %s |", result.Case.Name, result.Model, verdict(result),
-			cell(result.Answer.TypeKey), cell(result.Answer.CategoryPath), result.inputTokens(), result.Usage.Output, cost)
+		line("| %s | %d | %s | %s | %s | %s | %d | %d | %s | %s | %s |", result.Case.Name, result.Run, result.Model, verdict(result),
+			cell(result.Answer.TypeKey), cell(result.Answer.CategoryPath), result.inputTokens(), result.Usage.Output, cost,
+			missingFacts(result), secondVerdict(result))
 	}
 
 	line("\n## Échecs")
 	failed := false
 	for _, result := range results {
-		if len(result.Failures) == 0 && result.Outcome != OutcomeNoAnswer {
+		if len(result.Failures) == 0 && result.judged() {
 			continue
 		}
 		failed = true
-		line("\n### %s\n", result.title())
-		if result.Outcome == OutcomeNoAnswer {
+		line("\n### %s\n", r.title(result))
+		switch result.Outcome {
+		case OutcomeNoAnswer:
 			line("- Pas de réponse exploitable : %s. À rejouer.", code(result.Reason))
+		case OutcomeNotJudged:
+			line("- La seconde passe n'a pas pu aller au bout : %s. Cas non jugé, à rejouer.", code(result.Reason))
 		}
 		for _, f := range result.Failures {
 			kind := "non bloquant"
@@ -174,12 +191,32 @@ func (r Run) WriteReport(w io.Writer, folder string, day time.Time) error {
 			}
 			line("- %s, %s%s", kind, f.Check, detail)
 		}
-		if result.Outcome != OutcomeValid && len(result.RawInput) > 0 {
+		if result.Outcome != OutcomeValid && result.Outcome != OutcomeNotJudged && len(result.RawInput) > 0 {
 			line("\nRéponse brute du modèle :\n\n```json\n%s\n```", indented(result.RawInput))
 		}
 	}
 	if !failed {
 		line("\nAucun.")
+	}
+
+	line("\n## Contrôle des fiches")
+	lacking := false
+	for _, result := range results {
+		if result.Second.Before.Facts == 0 && result.Second.After.Facts == 0 {
+			continue
+		}
+		lacking = true
+		line("\n### %s\n", r.title(result))
+		line("Seconde passe : %s.\n", secondVerdict(result))
+		for _, passage := range result.Second.Before.Passages {
+			line("- manquait : %s", code(passage))
+		}
+		for _, passage := range result.Second.After.Passages {
+			line("- manque encore : %s", code(passage))
+		}
+	}
+	if !lacking {
+		line("\nAucun fait manquant.")
 	}
 
 	line("\n## Fiches\n")
@@ -189,7 +226,7 @@ func (r Run) WriteReport(w io.Writer, folder string, day time.Time) error {
 			continue
 		}
 		a := result.Answer
-		line("\n### Fiche %s\n", result.title())
+		line("\n### Fiche %s\n", r.title(result))
 		line("- Titre : %s", code(a.Title))
 		line("- Type : %s, catégorie : %s", code(proposal(a.TypeKey, a.TypeProposed)), code(proposal(a.CategoryPath, a.CategoryProposed)))
 		line("- Tags : %s", code(strings.Join(a.Tags, ", ")))
@@ -229,12 +266,35 @@ func verdict(r Result) string {
 	switch {
 	case r.Outcome == OutcomeNoAnswer:
 		return "**sans réponse**"
+	case r.Outcome == OutcomeNotJudged:
+		return "**non jugé**"
 	case blocking > 0:
 		return fmt.Sprintf("**bloquant** (%d)", len(r.Failures))
 	case other > 0:
 		return fmt.Sprintf("à revoir (%d)", other)
 	}
 	return "réussi"
+}
+
+// missingFacts are the numbers of facts the first fiche and the fiche judged lack.
+func missingFacts(r Result) string {
+	if r.Outcome != OutcomeValid {
+		return "—"
+	}
+	return fmt.Sprintf("%d → %d", r.Second.Before.Facts, r.Second.After.Facts)
+}
+
+// secondVerdict tells what became of the second pass.
+func secondVerdict(r Result) string {
+	switch {
+	case r.Second.Outcome == "":
+		return "non"
+	case r.Second.Outcome == secondCompleted:
+		return "complétée"
+	case r.Outcome == OutcomeNotJudged:
+		return "sans suite : " + code(r.Second.Outcome)
+	}
+	return "gardée la première : " + code(r.Second.Outcome)
 }
 
 func proposal(name string, proposed bool) string {

@@ -157,9 +157,10 @@ type Analyzer struct {
 	gets     int
 	reads    int
 	// Direct calls (Message).
-	answers  []Answer
-	messages [][]byte
-	hold     *hold
+	answers   []Answer
+	messages  [][]byte
+	hold      *hold
+	onMessage func(ctx context.Context, n int)
 }
 
 // hold is the gate of the direct calls held by HoldMessages.
@@ -518,6 +519,15 @@ func (a *Analyzer) HoldMessages() (started <-chan struct{}, release func()) {
 	return h.started, func() { h.once.Do(func() { close(h.release) }) }
 }
 
+// OnMessage runs hook in each later direct call, once its body is recorded and before it is held or
+// answered, n counting every direct call received from 0: a test acts there « during the call »,
+// or makes it last on its clock.
+func (a *Analyzer) OnMessage(hook func(ctx context.Context, n int)) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.onMessage = hook
+}
+
 // Message records the body and plays the next scripted answer. The body must be valid JSON of
 // a Messages API call, exactly size bytes long: anything else answers a 400, so that a test
 // sees it.
@@ -531,7 +541,7 @@ func (a *Analyzer) Message(ctx context.Context, body io.ReadSeeker, size int64) 
 	}
 	a.mu.Lock()
 	a.messages = append(a.messages, raw)
-	h := a.hold
+	h, hook, n := a.hold, a.onMessage, len(a.messages)-1
 	answer := Answer{NoAnswer: true}
 	if len(a.answers) > 0 {
 		answer = a.answers[0]
@@ -545,6 +555,9 @@ func (a *Analyzer) Message(ctx context.Context, body io.ReadSeeker, size int64) 
 	}
 	if int64(len(raw)) != size {
 		return analysis.Result{}, &analysis.RejectedError{Status: 400, Type: "analysistest_wrong_size"}
+	}
+	if hook != nil {
+		hook(ctx, n)
 	}
 	if h != nil {
 		h.started <- struct{}{}

@@ -27,8 +27,10 @@ const (
 	// imageOpen and imageClose surround the base64 data of an image block.
 	imageOpen  = `,{"type":"image","source":{"type":"base64","media_type":"image/jpeg","data":"`
 	imageClose = `"}}`
-	// requestClose closes the content, the message, the messages, the params and the request.
-	requestClose = `]}]}}`
+	// paramsClose closes the content, the message, the messages and the params; requestClose
+	// closes the request too.
+	paramsClose  = `]}]}`
+	requestClose = paramsClose + `}`
 	// segmentBuffer is the write buffer of a request.
 	segmentBuffer = 64 << 10
 )
@@ -258,17 +260,6 @@ func (r *Requests) write(ctx context.Context, w *bufio.Writer, item store.Analys
 	if err != nil {
 		return 0, 0, err
 	}
-	model, err := marshal(r.cfg.Model)
-	if err != nil {
-		return 0, 0, err
-	}
-	textBlock, err := marshal(struct {
-		Type string `json:"type"`
-		Text string `json:"text"`
-	}{Type: "text", Text: text})
-	if err != nil {
-		return 0, 0, err
-	}
 	capTokens := maxTokens
 	if item.IncompleteRetried {
 		capTokens = maxTokensRetried
@@ -276,14 +267,13 @@ func (r *Requests) write(ctx context.Context, w *bufio.Writer, item store.Analys
 
 	counter := &countingWriter{w: w}
 	prefix = int64(len(segmentOpen) + len(id) + len(segmentParams))
-	for _, part := range [][]byte{
-		[]byte(segmentOpen), id, []byte(segmentParams + `{"model":`), model,
-		[]byte(`,"max_tokens":` + strconv.Itoa(capTokens) + `,`), r.shared,
-		[]byte(`,"messages":[{"role":"user","content":[`), textBlock,
-	} {
-		if _, err := counter.Write(part); err != nil {
+	for _, part := range []string{segmentOpen, string(id), segmentParams} {
+		if _, err := io.WriteString(counter, part); err != nil {
 			return 0, 0, err
 		}
+	}
+	if err := r.writeHead(counter, capTokens, text); err != nil {
+		return 0, 0, err
 	}
 	if item.Kind == capture.KindImage {
 		for _, asset := range item.Assets {
@@ -296,6 +286,56 @@ func (r *Requests) write(ctx context.Context, w *bufio.Writer, item store.Analys
 		return 0, 0, err
 	}
 	return counter.n, prefix, nil
+}
+
+// writeHead writes the params of a request up to its text block: the model, the output cap, the
+// part every request shares, then the user message and text, its content left open.
+func (r *Requests) writeHead(w io.Writer, capTokens int, text string) error {
+	model, err := marshal(r.cfg.Model)
+	if err != nil {
+		return err
+	}
+	textBlock, err := marshal(struct {
+		Type string `json:"type"`
+		Text string `json:"text"`
+	}{Type: "text", Text: text})
+	if err != nil {
+		return err
+	}
+	for _, part := range [][]byte{
+		[]byte(`{"model":`), model, []byte(`,"max_tokens":` + strconv.Itoa(capTokens) + `,`), r.shared,
+		[]byte(`,"messages":[{"role":"user","content":[`), textBlock,
+	} {
+		if _, err := w.Write(part); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// WriteCompletion writes to dst the body of the direct call of the second pass on item (RG-39,
+// haiku-5-5 design D7): the model, the tool and the system of every request of r, the output cap
+// of a retried item, and one message with the item, its content, its fiche and the missing
+// passages. It returns the size written, and refuses a private item (RG-12).
+func (r *Requests) WriteCompletion(dst io.Writer, item store.CompletionItem, passages []string) (int64, error) {
+	if r.closed {
+		return 0, errors.New("request writer: closed")
+	}
+	if item.IsPrivate {
+		return 0, fmt.Errorf("second request of item %s: %w", item.ID, ErrPrivateItem)
+	}
+	text, err := completionText(item, passages)
+	if err != nil {
+		return 0, fmt.Errorf("second request of item %s: %w", item.ID, err)
+	}
+	counter := &countingWriter{w: dst}
+	if err := r.writeHead(counter, maxTokensRetried, text); err != nil {
+		return counter.n, fmt.Errorf("second request of item %s: %w", item.ID, wrapRead(err))
+	}
+	if _, err := io.WriteString(counter, paramsClose); err != nil {
+		return counter.n, fmt.Errorf("second request of item %s: %w", item.ID, wrapRead(err))
+	}
+	return counter.n, nil
 }
 
 // writeImage copies the stored image of asset and writes its image block to w, the base64 data
