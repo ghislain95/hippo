@@ -19,7 +19,7 @@ context: |
   Stack: Go backend (standard library net/http, log/slog, single binary, ADR-0003), SQLite
   WAL + FTS5 with modernc.org/sqlite (ADR-0004), goose migrations (ADR-0032), OpenAPI 3.1
   contract in api/openapi.yaml with oapi-codegen server and openapi-typescript client
-  (ADR-0017, ADR-0031), Claude Haiku 4.5 through the Message Batches API behind an Analyzer
+  (ADR-0017, ADR-0031), Claude Haiku 5.5 through the Message Batches API behind an Analyzer
   interface (ADR-0005, ADR-0006), Expo app with a development build and a share extension
   (ADR-0012, ADR-0014), Docker distroless image on GHCR, Tailscale (ADR-0015, ADR-0019).
 

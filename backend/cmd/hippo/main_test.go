@@ -66,8 +66,8 @@ func TestRun(t *testing.T) {
 		}
 	})
 
-	// apply-batch-results, item-analysis « The token prices are configured », log side.
-	t.Run("The prices default to the Haiku 4.5 prices", func(t *testing.T) {
+	// apply-batch-results, item-analysis « The analysis model and its prices are configured », log side.
+	t.Run("The prices default to the Haiku 5.5 prices", func(t *testing.T) {
 		env := map[string]string{
 			"API_TOKEN":  "test-token-0123456789abcdef012345",
 			"HTTP_ADDR":  "127.0.0.1:" + freePort(t),
@@ -75,7 +75,7 @@ func TestRun(t *testing.T) {
 			"BACKUP_DIR": t.TempDir(),
 		}
 		logs := runUntilHealthy(t, env)
-		want := `"msg":"analysis prices","model":"claude-haiku-4-5","input_usd_per_mtok":1,"output_usd_per_mtok":5`
+		want := `"msg":"analysis prices","model":"claude-haiku-5-5","input_usd_per_mtok":0.1,"output_usd_per_mtok":0.5`
 		if !strings.Contains(logs, want) {
 			t.Errorf("logs lack %s:\n%s", want, logs)
 		}

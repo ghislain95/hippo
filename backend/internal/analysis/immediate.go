@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"github.com/ghislain95/hippo/backend/internal/capture"
-	"github.com/ghislain95/hippo/backend/internal/schedule"
 	"github.com/ghislain95/hippo/backend/internal/store"
 )
 
@@ -28,6 +27,9 @@ const (
 	// MaxMessageBody bounds the body of a direct call: the Messages API's request size limit,
 	// 128 MB (https://platform.claude.com/docs/en/api/errors, read on 2026-11-30; design D4).
 	MaxMessageBody int64 = 128_000_000
+	// directCallReserve is the time an immediate analysis must have left to make another call, the
+	// one that asks a rejected answer again or the second pass (haiku-5-5 design D8, D11).
+	directCallReserve = 90 * time.Second
 	// invalidRequestType is the only error type of a refused call that counts an attempt: the
 	// request is the item's fault (design D10).
 	invalidRequestType = "invalid_request_error"
@@ -56,7 +58,7 @@ var (
 	ErrNotRetryable = errors.New("the item is neither failed nor analysed")
 )
 
-// Outcome classes of the log line of an immediate analysis and of « Relancer », besides the
+// Outcome classes of the log line of an immediate analysis, of a retry and of « Relancer », besides the
 // outcomes of a result line (itemAnalyzed, itemInvalid…) and the classes shared with the pass
 // (outcomeNoAPIKey, outcomeBudget, outcomeCopier, outcomeStorage, outcomeStopped,
 // outcomeFailed). Classes only: never an item content, an answer nor a message.
@@ -75,20 +77,30 @@ const (
 	immediateQueued      = "queued"
 	immediateNotRetry    = "not_retryable"
 	costNotRecorded      = "cost_not_recorded"
+	outcomeNoTime        = "no_time"
+	outcomeChanged       = "changed" // deleted, queued again, analysed: no longer what the call is for
 )
 
-// immediateLine is the log line of one immediate analysis: ids, classes, tokens, cost and
-// duration (RG-92).
+// immediateLine is the log line of one immediate analysis, or of the call that asks a rejected
+// answer again: ids, classes, tokens, cost and duration (RG-92).
 type immediateLine struct {
-	userID, itemID  string
+	userID, itemID string
+	// again tells the call that follows a rejected answer, for an item that waits only.
+	again           bool
 	outcome, reason string
 	status          int
 	errorType       string
 	usage           *Usage
 	costUSD         float64
+	removedMembers  int // unknown empty members removed from the answer (RG-35)
+	removedLinks    int // links that are not in the source removed from the fiche (RG-37)
 	level           slog.Level
 	err             error
 	start           time.Time
+
+	// What follows the call, not logged: whether it was sent, got no usable answer, has a cost that
+	// could not be recorded, or an answer to ask again (RG-35).
+	sent, noAnswer, unrecorded, rejected bool
 }
 
 // Analyze analyses the item itemID of userID now (design D1, D12) and returns it as the call
@@ -97,7 +109,9 @@ type immediateLine struct {
 // request is the nightly batch's, from the stored content; its privacy is checked again just
 // before the call. The call is sent once, under a context detached from ctx: a client that
 // leaves does not abort a call that may be billed; Abort does. An answered call records its
-// cost before its outcome is written, as a result line's. One log line per call.
+// cost before its outcome is written, as a result line's. A rejected answer is asked again once
+// (RG-35, retry.go). The fiche written is then checked against its source and completed by one
+// second pass at most (RG-39, second_pass.go), which never takes it back. One log line per call.
 func (p *Pass) Analyze(ctx context.Context, userID, itemID string) (store.Item, error) {
 	line := &immediateLine{userID: userID, itemID: itemID, start: p.cfg.Now(), level: slog.LevelInfo}
 	item, err := p.analyze(ctx, line)
@@ -141,35 +155,82 @@ func (p *Pass) analyze(ctx context.Context, line *immediateLine) (store.Item, er
 	}
 	// 5. The month's spend, under the lock: no other call nor batch passes it meanwhile. A batch
 	// without a recorded cost does not block (design D12).
-	from, to := schedule.MonthBounds(p.cfg.Now(), p.cfg.Location)
-	spent, err := p.cfg.Store.MonthSpend(ctx, userID, from, to)
-	if err != nil {
-		line.outcome, line.level, line.err = outcomeFailed, slog.LevelError, err
-		return store.Item{}, fmt.Errorf("analyze item: %w", err)
-	}
-	if spent >= p.cfg.BudgetUSD {
-		return refuse(outcomeBudget, ErrBudgetReached)
+	if err := p.underBudget(ctx, line); err != nil {
+		return store.Item{}, err
 	}
 
 	// From here the work no longer depends on the client: bounded, ended by Abort.
+	hasTime := p.timeLeft(p.cfg.Now().Add(DirectAnalysisTimeout))
 	work, cancel := context.WithTimeout(context.WithoutCancel(ctx), DirectAnalysisTimeout)
 	defer cancel()
 	stop := context.AfterFunc(p.life, cancel)
 	defer stop()
 
-	// 6. The request of the nightly batch, as one call's params (design D4).
-	reqs, outcome, err := p.newRequests(work, userID, MaxMessageBody)
+	// 6. The call and its outcome.
+	reqs, err := p.requestsOf(work, line)
+	if err != nil {
+		return store.Item{}, err
+	}
+	defer func() { _ = reqs.Close() }() // the data of its unnamed files goes with them
+	analysed, err := p.ask(work, line, reqs, item)
+	if err != nil || line.unrecorded { // an unrecorded spend must not repeat (RG-81)
+		return analysed, err
+	}
+
+	// 7. Within the same bound, the rejected answer asked again (RG-35), or the check of the fiche
+	// and its second pass, with the same system bytes (RG-39, haiku-5-5 design D8). Whatever they
+	// give, the first answer is applied.
+	switch {
+	case line.rejected:
+		p.askAgain(work, userID, itemID, hasTime)
+	case line.outcome == itemAnalyzed:
+		p.complete(work, userID, itemID, func() (*Requests, error) { return reqs, nil }, hasTime)
+	default:
+		return analysed, nil
+	}
+	return p.asLeft(ctx, analysed)
+}
+
+// underBudget refuses the call of line when the month's spend reached the budget (RG-81).
+func (p *Pass) underBudget(ctx context.Context, line *immediateLine) error {
+	reached, err := p.budgetReached(ctx, line.userID)
+	switch {
+	case err != nil && p.stopping(ctx):
+		_, err := p.unavailable(line, outcomeStopped, nil)
+		return err
+	case err != nil:
+		line.outcome, line.level, line.err = outcomeFailed, slog.LevelError, err
+		return fmt.Errorf("analyze item: %w", err)
+	case reached:
+		line.outcome, line.level = outcomeBudget, slog.LevelWarn
+		return ErrBudgetReached
+	}
+	return nil
+}
+
+// requestsOf returns a request writer for the call of line, with the référentiel read now.
+func (p *Pass) requestsOf(work context.Context, line *immediateLine) (*Requests, error) {
+	reqs, outcome, err := p.newRequests(work, line.userID, MaxMessageBody)
 	if err != nil {
 		if p.stopping(work) {
 			outcome = outcomeStopped
 		}
-		return p.unavailable(line, outcome, err)
+		_, err := p.unavailable(line, outcome, err)
+		return nil, err
 	}
-	defer func() { _ = reqs.Close() }() // the data of its unnamed files goes with them
+	return reqs, nil
+}
+
+// ask sends the request of item, which reqs writes, once by a direct call, and applies its answer
+// as a result line of a batch: the one path of an immediate analysis and of a rejected answer asked
+// again. It returns the item as written; line has the rest.
+func (p *Pass) ask(work context.Context, line *immediateLine, reqs *Requests, item store.AnalysisQueueItem) (store.Item, error) {
+	// 1. The request of the nightly batch, as one call's params (design D4).
 	added, err := reqs.Add(work, item)
 	switch {
 	case errors.Is(err, ErrItemGone):
-		return refuse(immediateNotFound, fmt.Errorf("analyze item: %w", store.ErrNotFound))
+		line.outcome, line.level = immediateNotFound, slog.LevelWarn
+		return store.Item{}, fmt.Errorf("analyze item: %w", store.ErrNotFound)
 	case err != nil && p.stopping(work):
 		return p.unavailable(line, outcomeStopped, err)
 	case err != nil:
@@ -182,15 +243,15 @@ func (p *Pass) analyze(ctx context.Context, line *immediateLine) (store.Item, er
 		return p.unavailable(line, outcomeStorage, fmt.Errorf("%w: body file: %w", errStorage, err))
 	}
 	defer closeFiles(bodyW, bodyR)
-	size, err := reqs.WriteParams(bodyW, itemID)
+	size, err := reqs.WriteParams(bodyW, item.ID)
 	if err != nil {
 		return p.unavailable(line, outcomeStorage, err)
 	}
 
-	// 7. The last check before the send: the item may have been made private or deleted while
-	// its request was built (RG-12).
+	// 2. The last checks before the send: the item may have been made private or deleted while its
+	// request was built (RG-12), and the call before this one may have reached the budget (RG-81).
 	if p.cfg.beforeSend != nil {
-		p.cfg.beforeSend(work, userID, itemID)
+		p.cfg.beforeSend(work, line.userID, line.itemID)
 	}
 	if p.stopping(work) {
 		return p.unavailable(line, outcomeStopped, nil)
@@ -198,45 +259,68 @@ func (p *Pass) analyze(ctx context.Context, line *immediateLine) (store.Item, er
 	if _, err := p.refusal(work, line); err != nil {
 		return store.Item{}, err
 	}
+	if err := p.underBudget(work, line); err != nil {
+		return store.Item{}, err
+	}
 	// Abort may have come while the item was read.
 	if p.stopping(work) {
 		return p.unavailable(line, outcomeStopped, nil)
 	}
 
-	// 8. The call, once.
+	// 3. The call, once.
 	sentAt := p.cfg.Now()
+	line.sent = true
 	callCtx, cancelCall := context.WithTimeout(work, p.cfg.CallTimeout)
 	answer, err := p.cfg.Analyzer.Message(callCtx, io.NewSectionReader(bodyR, 0, size), size)
 	cancelCall()
-	prov := store.Provenance{Model: p.cfg.Model, PromptVersion: p.cfg.Prompt.Version, EnvelopeVersion: p.cfg.Prompt.EnvelopeVersion}
+	prov := p.provenance()
 	if err != nil {
-		var rejected *RejectedError
-		if errors.As(err, &rejected) && rejected.Status == 400 && rejected.Type == invalidRequestType && !rejected.Billing {
-			// The request is the item's fault: one attempt, as an errored line (design D10). A
-			// 400 about billing, credit or a spend limit is not: no usable answer, below.
-			line.status, line.errorType = rejected.Status, rejected.Type
-			return p.applyCall(ctx, line, prov, Result{CustomID: itemID, Kind: ResultErrored, ErrorType: rejected.Type})
+		if isRequestFault(err) {
+			// One attempt, as an errored line (design D10).
+			line.status, line.errorType = 400, invalidRequestType
+			return p.applyCall(work, line, prov, Result{CustomID: item.ID, Kind: ResultErrored, ErrorType: invalidRequestType})
 		}
-		// 9. No usable answer: nothing written, no attempt, no cost (decision Q7).
+		// No usable answer: nothing written, no attempt, no cost (decision Q7).
+		line.noAnswer = true
 		return p.unavailable(line, p.noAnswerClass(err, line), nil)
 	}
 
-	// 10. The cost first, then the outcome: an item deleted or a write that fails keeps its cost.
-	answer.CustomID = itemID
+	// 4. The cost first, then the outcome: an item deleted or a write that fails keeps its cost.
+	answer.CustomID = item.ID
 	usage := answer.Usage
 	line.usage, line.costUSD = &usage, CallCost(usage, p.cfg.Prices)
-	wctx, cancelWrite := context.WithTimeout(context.WithoutCancel(ctx), writeTimeout)
-	_, err = p.cfg.Store.RecordAnalysisCall(wctx, userID, store.NewAnalysisCall{
-		ItemID: itemID, Model: prov.Model, PromptVersion: prov.PromptVersion, EnvelopeVersion: prov.EnvelopeVersion,
-		Tokens: batchTokens(usage), CostUSD: line.costUSD, SentAt: sentAt,
-	})
-	cancelWrite()
-	if err != nil {
+	if err := p.recordCall(work, line.userID, item.ID, usage, line.costUSD, sentAt); err != nil {
 		// The database is failing: a few cents lost is the accepted bound (decision Q7).
-		p.cfg.Logger.Error("immediate analysis: cost not recorded", slog.String("user_id", userID),
-			slog.String("item_id", itemID), slog.String("outcome", costNotRecorded), slog.String("error", err.Error()))
+		line.unrecorded = true
+		p.cfg.Logger.Error("immediate analysis: cost not recorded", slog.String("user_id", line.userID),
+			slog.String("item_id", item.ID), slog.String("outcome", costNotRecorded), slog.String("error", err.Error()))
 	}
-	return p.applyCall(ctx, line, prov, answer)
+	return p.applyCall(work, line, prov, answer)
+}
+
+// provenance is what the requests of the pass are built with (RG-64).
+func (p *Pass) provenance() store.Provenance {
+	return store.Provenance{Model: p.cfg.Model, PromptVersion: p.cfg.Prompt.Version, EnvelopeVersion: p.cfg.Prompt.EnvelopeVersion}
+}
+
+// recordCall records the tokens and the cost of an answered direct call (RG-80), even when ctx is
+// done.
+func (p *Pass) recordCall(ctx context.Context, userID, itemID string, usage Usage, costUSD float64, sentAt time.Time) error {
+	wctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), writeTimeout)
+	defer cancel()
+	prov := p.provenance()
+	_, err := p.cfg.Store.RecordAnalysisCall(wctx, userID, store.NewAnalysisCall{
+		ItemID: itemID, Model: prov.Model, PromptVersion: prov.PromptVersion, EnvelopeVersion: prov.EnvelopeVersion,
+		Tokens: batchTokens(usage), CostUSD: costUSD, SentAt: sentAt,
+	})
+	return err
+}
+
+// isRequestFault tells whether err, of a direct call, is a refusal of that very request: a 400
+// about billing, credit or a spend limit is not, and is no usable answer (design D10).
+func isRequestFault(err error) bool {
+	var rejected *RejectedError
+	return errors.As(err, &rejected) && rejected.Status == 400 && rejected.Type == invalidRequestType && !rejected.Billing
 }
 
 // stopping tells whether the work of an immediate analysis must end: its bound passed, or Abort
@@ -249,7 +333,8 @@ func (p *Pass) stopping(work context.Context) bool {
 }
 
 // refusal reads the item of line and refuses it when it may not be sent now: unknown, deleted
-// or another user's, private, queued or submitted (design D12 step 1).
+// or another user's, private, queued or submitted (design D12 step 1); for a rejected answer asked
+// again, anything but waiting.
 func (p *Pass) refusal(ctx context.Context, line *immediateLine) (store.AnalysisQueueItem, error) {
 	item, err := p.cfg.Store.ItemForAnalysis(ctx, line.userID, line.itemID)
 	refuse := func(outcome string, err error) (store.AnalysisQueueItem, error) {
@@ -274,6 +359,8 @@ func (p *Pass) refusal(ctx context.Context, line *immediateLine) (store.Analysis
 		return refuse(immediateSubmitted, ErrSubmitted)
 	case item.Status != "extracted" && item.Status != "analyzed" && item.Status != "failed":
 		return refuse(immediateNotReady, ErrNotReady)
+	case line.again && item.Status != "extracted":
+		return refuse(outcomeChanged, errNotWaiting)
 	}
 	return item, nil
 }
@@ -322,7 +409,8 @@ func (p *Pass) applyCall(ctx context.Context, line *immediateLine, prov store.Pr
 		line.outcome, line.level, line.err = outcomeFailed, slog.LevelError, err
 		return store.Item{}, fmt.Errorf("analyze item: %w", err)
 	}
-	line.outcome, line.reason = applied.Outcome, applied.Reason
+	line.outcome, line.reason, line.rejected = applied.Outcome, applied.Reason, applied.Rejected
+	line.removedMembers, line.removedLinks = applied.RemovedMembers, applied.RemovedLinks
 	if applied.ErrorType == errorTypeStore {
 		line.errorType, line.err, line.level = errorTypeStore, applied.Err, slog.LevelError
 	}
@@ -336,7 +424,7 @@ func (p *Pass) applyCall(ctx context.Context, line *immediateLine, prov store.Pr
 	return item, nil
 }
 
-// logImmediate writes the line of an immediate analysis.
+// logImmediate writes the line of an immediate analysis or of a rejected answer asked again.
 func (p *Pass) logImmediate(ctx context.Context, line *immediateLine) {
 	attrs := []slog.Attr{
 		slog.String("user_id", line.userID), slog.String("item_id", line.itemID), slog.String("outcome", line.outcome),
@@ -351,17 +439,34 @@ func (p *Pass) logImmediate(ctx context.Context, line *immediateLine) {
 	if line.errorType != "" {
 		attrs = append(attrs, slog.String("error_type", line.errorType))
 	}
-	if u := line.usage; u != nil {
-		attrs = append(attrs, slog.Int64("input_tokens", u.Input), slog.Int64("output_tokens", u.Output),
-			slog.Int64("cache_write_tokens", u.CacheWrite5m+u.CacheWrite1h), slog.Int64("cache_read_tokens", u.CacheRead),
-			slog.Float64("cost_usd", line.costUSD))
+	if line.removedMembers > 0 {
+		attrs = append(attrs, slog.Int("removed_members", line.removedMembers))
+	}
+	if line.removedLinks > 0 {
+		attrs = append(attrs, slog.Int("removed_links", line.removedLinks))
+	}
+	if line.usage != nil {
+		attrs = append(attrs, usageAttrs(*line.usage, line.costUSD)...)
 	}
 	if line.err != nil {
 		// The errors here name ids and columns at most (store, requests.go); the AI service's
 		// are never logged, only their class.
 		attrs = append(attrs, slog.String("error", line.err.Error()))
 	}
-	p.cfg.Logger.LogAttrs(ctx, line.level, "immediate analysis", attrs...)
+	msg := "immediate analysis"
+	if line.again {
+		msg = "analysis retry"
+	}
+	p.cfg.Logger.LogAttrs(ctx, line.level, msg, attrs...)
+}
+
+// usageAttrs are the tokens and the cost of a direct call, for its log line.
+func usageAttrs(u Usage, costUSD float64) []slog.Attr {
+	return []slog.Attr{
+		slog.Int64("input_tokens", u.Input), slog.Int64("output_tokens", u.Output),
+		slog.Int64("cache_write_tokens", u.CacheWrite5m+u.CacheWrite1h), slog.Int64("cache_read_tokens", u.CacheRead),
+		slog.Float64("cost_usd", costUSD),
+	}
 }
 
 // Retry puts the item itemID of userID back in the nightly queue (« Relancer », RG-35, design

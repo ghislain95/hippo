@@ -1,0 +1,120 @@
+{
+  "title": "Mettre à jour une application Kubernetes sans coupure (rolling update avec kind)",
+  "fiche": {
+    "template": "tutorial",
+    "goal": "Déployer une API dans un cluster kind local, puis la passer de la version 1.0.0 à 1.1.0 sous charge sans perdre une seule requête, grâce à un rolling update bien réglé.",
+    "prerequisites": [
+      "Docker 27 ou plus récent",
+      "kind 0.26",
+      "kubectl 1.32",
+      "Environ 4 Go de mémoire libre",
+      "Une application avec un Dockerfile, qui écoute sur le port 8080 et expose /version et /health/ready (cette dernière répond 200 seulement quand l'application est prête à recevoir du trafic)"
+    ],
+    "steps": [
+      {
+        "title": "Créer le cluster",
+        "body": "Créer un cluster kind nommé demo avec l'image Kubernetes v1.32.0. La création prend une à deux minutes. Vérifier que le nœud est prêt.",
+        "code": [
+          {
+            "language": "bash",
+            "code": "kind create cluster --name demo --image kindest/node:v1.32.0",
+            "caption": "Création du cluster"
+          },
+          {
+            "language": "bash",
+            "code": "kubectl get nodes",
+            "caption": "Vérifier que le nœud est prêt"
+          }
+        ]
+      },
+      {
+        "title": "Construire l'image et la charger dans le cluster",
+        "body": "Le cluster kind ne voit pas les images de votre Docker local : il faut les charger explicitement avec kind load.",
+        "code": [
+          {
+            "language": "bash",
+            "code": "docker build -t colibri-api:1.0.0 .\nkind load docker-image colibri-api:1.0.0 --name demo",
+            "caption": "Build et chargement de l'image 1.0.0"
+          }
+        ]
+      },
+      {
+        "title": "Écrire le déploiement",
+        "body": "Créer un fichier deployment.yaml avec 3 replicas, une stratégie RollingUpdate (maxSurge: 1, maxUnavailable: 0), terminationGracePeriodSeconds à 45, une readinessProbe sur /health/ready (periodSeconds 5, failureThreshold 2) et un preStop sleep de 10 secondes. Trois réglages font le travail : maxUnavailable: 0 interdit de retirer un ancien pod avant qu'un nouveau soit prêt ; la readinessProbe indique quand un pod peut recevoir du trafic ; le preStop attend 10 secondes avant l'arrêt, le temps que le pod sorte de la liste des destinations du Service. L'action sleep est active par défaut depuis Kubernetes 1.30 ; sur une version plus ancienne, il faut lancer sleep avec exec, donc avoir un shell dans l'image. Le terminationGracePeriodSeconds doit couvrir le preStop et la fin des requêtes en cours : ici 45 secondes laissent 35 secondes à l'application pour terminer proprement.",
+        "code": [
+          {
+            "language": "yaml",
+            "code": "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: colibri-api\nspec:\n  replicas: 3\n  selector:\n    matchLabels:\n      app: colibri-api\n  strategy:\n    type: RollingUpdate\n    rollingUpdate:\n      maxSurge: 1\n      maxUnavailable: 0\n  template:\n    metadata:\n      labels:\n        app: colibri-api\n    spec:\n      terminationGracePeriodSeconds: 45\n      containers:\n        - name: api\n          image: colibri-api:1.0.0\n          imagePullPolicy: IfNotPresent\n          ports:\n            - containerPort: 8080\n          readinessProbe:\n            httpGet:\n              path: /health/ready\n              port: 8080\n            periodSeconds: 5\n            failureThreshold: 2\n          lifecycle:\n            preStop:\n              sleep:\n                seconds: 10",
+            "caption": "deployment.yaml"
+          }
+        ]
+      },
+      {
+        "title": "Déployer et exposer l'application",
+        "body": "Appliquer le déploiement, attendre la fin du rollout, puis exposer le déploiement via un Service sur le port 80 vers le port 8080 du conteneur.",
+        "code": [
+          {
+            "language": "bash",
+            "code": "kubectl apply -f deployment.yaml\nkubectl rollout status deployment/colibri-api\nkubectl expose deployment colibri-api --port 80 --target-port 8080",
+            "caption": "Déploiement et exposition"
+          }
+        ]
+      },
+      {
+        "title": "Envoyer une charge continue",
+        "body": "Lancer un pod qui appelle l'API cinq fois par seconde et affiche KO à chaque échec. Dans un second terminal, suivre sa sortie.",
+        "code": [
+          {
+            "language": "bash",
+            "code": "kubectl run charge --image=busybox:1.37 --restart=Never -- /bin/sh -c \"while true; do wget -q -T 2 -O- http://colibri-api/version || echo KO; sleep 0.2; done\"",
+            "caption": "Pod de charge"
+          },
+          {
+            "language": "bash",
+            "code": "kubectl logs -f charge",
+            "caption": "Suivre la sortie"
+          }
+        ]
+      },
+      {
+        "title": "Passer à la version 1.1.0",
+        "body": "Modifier le numéro renvoyé par /version, puis construire, charger et déployer la nouvelle image.",
+        "code": [
+          {
+            "language": "bash",
+            "code": "docker build -t colibri-api:1.1.0 .\nkind load docker-image colibri-api:1.1.0 --name demo\nkubectl set image deployment/colibri-api api=colibri-api:1.1.0",
+            "caption": "Mise à jour vers 1.1.0"
+          }
+        ]
+      },
+      {
+        "title": "Revenir en arrière",
+        "body": "Si la nouvelle version pose problème, une seule commande suffit.",
+        "code": [
+          {
+            "language": "bash",
+            "code": "kubectl rollout undo deployment/colibri-api",
+            "caption": "Rollback"
+          }
+        ]
+      },
+      {
+        "title": "Faire le ménage",
+        "body": "Supprimer le cluster de démonstration.",
+        "code": [
+          {
+            "language": "bash",
+            "code": "kind delete cluster --name demo",
+            "caption": "Suppression du cluster"
+          }
+        ]
+      }
+    ],
+    "expected_result": "Dans les journaux du pod charge, les réponses 1.0.0 et 1.1.0 se mélangent pendant une trentaine de secondes, puis seule 1.1.0 reste. Aucune ligne KO ne doit apparaître.",
+    "troubleshooting": [
+      "Pod en ImagePullBackOff : l'image n'a pas été chargée avec kind load, ou elle porte le tag latest. Avec ce tag, Kubernetes cherche toujours l'image dans un registre, sauf si imagePullPolicy dit le contraire.",
+      "Déploiement qui ne se termine jamais : la readinessProbe échoue. Regarder la section Events de kubectl describe pod. Avec maxUnavailable: 0, les anciens pods continuent de servir le trafic. Kubernetes déclare le déploiement en échec après 600 secondes (valeur par défaut de progressDeadlineSeconds).",
+      "Quelques lignes KO apparaissent quand même : augmenter la durée du preStop à 15 secondes, et vérifier que l'application termine ses requêtes en cours quand elle reçoit SIGTERM."
+    ]
+  }
+}

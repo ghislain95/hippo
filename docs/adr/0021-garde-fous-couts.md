@@ -1,6 +1,6 @@
 # ADR-0021 — Garde-fous de coût de l'IA
 
-- **Statut** : Accepté
+- **Statut** : Accepté — plafonds de sortie et coût attendu amendés par [ADR-0043](0043-haiku-5-5.md)
 - **Date** : 2026-10-10
 
 ## Contexte

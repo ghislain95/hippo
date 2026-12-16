@@ -81,7 +81,7 @@ func newAnalysisEnv(t *testing.T) *analysisEnv {
 	return &analysisEnv{
 		st: st, path: path, clock: clock, follow: follow, ai: ai, userID: userID, logs: logs,
 		opts: analysisOptions{
-			Store: st, Analyzer: ai, Model: "claude-haiku-4-5", Prompt: p, BudgetUSD: 5,
+			Store: st, Analyzer: ai, Model: "claude-haiku-5-5", Prompt: p, BudgetUSD: 5,
 			Prices:   analysis.Prices{InputPerMTok: 1, OutputPerMTok: 5},
 			Schedule: daily, Location: paris, Assets: assets, Temp: tmp,
 			CopierCommand: []string{os.Args[0], imagecopy.ChildCommand},
@@ -94,6 +94,12 @@ func newAnalysisEnv(t *testing.T) *analysisEnv {
 // batch. It returns the id of the item.
 func (e *analysisEnv) waiting(t *testing.T) string {
 	t.Helper()
+	return e.waitingWith(t, "Le contenu")
+}
+
+// waitingWith is waiting with the content text.
+func (e *analysisEnv) waitingWith(t *testing.T, text string) string {
+	t.Helper()
 	ctx := context.Background()
 	u := "https://example.com/a"
 	item, _, err := e.st.CaptureItem(ctx, e.userID, store.NewItem{
@@ -102,7 +108,6 @@ func (e *analysisEnv) waiting(t *testing.T) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	text := "Le contenu"
 	if ok, err := e.st.WriteExtraction(ctx, e.userID, item.ID, store.Extraction{Mode: "full", ContentText: &text}); err != nil || !ok {
 		t.Fatalf("WriteExtraction = %v, %v", ok, err)
 	}

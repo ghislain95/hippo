@@ -18,26 +18,49 @@ system:
   [1] partie fixe du prompt                        ← cache
   [2] <referentiel> (types, catégories, tags)      ← cache (identique dans un batch)
 tools: [classify_item]                             ← cache
-tool_choice: { type: "tool", name: "classify_item" }
-max_tokens: 4000   (8000 pour la seconde tentative d'une réponse coupée)
+tool_choice: { type: "auto" }
+thinking: { type: "adaptive", display: "omitted" }
+output_config: { effort: "medium" }
+max_tokens: 12000   (18000 pour la seconde tentative d'une réponse coupée)
 messages:
   user: <element>…</element> + <contenu>…</contenu> ou image(s)
 ```
 
+- **Réflexion** : l'IA réfléchit avant d'écrire, sur tous les chemins. L'outil est donc proposé, pas imposé : un appel imposé répond sans réfléchir ([ADR-0043](../adr/0043-haiku-5-5.md), avec les mesures). Le plafond compte 6 000 tokens pour elle ; il en reste 6 000 pour la réponse, puis 12 000. Son texte n'est ni demandé, ni gardé, ni journalisé ; elle est facturée comme la sortie.
+- **Modèle sans cette réflexion** (Haiku 4.5) : l'outil est imposé (`tool_choice: { type: "tool" }`), sans `thinking` ni `output_config`, avec des plafonds de 6 000 et 12 000.
 - **Batch de nuit** : une requête par élément dans un seul appel à l'API Message Batches, avec `custom_id` = id de l'élément.
 - **Analyse immédiate** : la même requête, en appel direct.
+- **Réponse rejetée** (RG-35) : la même requête, renvoyée une seule fois et tout de suite en appel direct ([déroulé](../spec-v1.md#réponse-rejetée-redemandée-tout-de-suite)).
+- **Seconde passe** (RG-39) : le même système et le même outil, en appel direct, plafond de 18000, avec la fiche et les passages manquants dans le message ([format](system-prompt.md#message-utilisateur--la-seconde-passe), [déroulé](../spec-v1.md#contrôle-de-la-fiche-et-seconde-passe)).
 - **Cache de prompt** : la partie fixe, le référentiel et l'outil sont identiques d'une requête à l'autre dans un batch ; on pose un point de cache (`cache_control`) après le référentiel. Le gain dans un batch n'est pas garanti mais ne coûte rien.
-- **Fiche incomplète** : détectée par `stop_reason = "max_tokens"`. La réponse coupée n'est pas enregistrée ; l'élément est retenté une fois avec un plafond de 8 000, puis passe en échec « fiche trop longue » (RG-36).
+- **Fiche incomplète** : détectée par `stop_reason = "max_tokens"`. La réponse coupée n'est pas enregistrée ; l'élément est retenté une fois avec un plafond de 18 000, puis passe en échec « fiche trop longue » (RG-36).
 
 ## Assemblage du schéma de l'outil
 
-Les fichiers de schéma utilisent des `$ref` entre fichiers pour rester lisibles. Le backend les **assemble au build** en un seul schéma autonome (sans `$ref` externe), qui sert à la validation des réponses et, allégé, d'`input_schema` à l'outil. La CI vérifie que l'assemblage est à jour.
+Les fichiers de schéma utilisent des `$ref` entre fichiers pour rester lisibles. Le backend les **assemble au build** en un seul schéma autonome (sans `$ref` externe), qui sert à la validation des réponses et dont Hippo dérive l'`input_schema` de l'outil ([schéma d'envoi](#schéma-denvoi)). La CI vérifie que l'assemblage est à jour.
 
 - Outil : `backend/cmd/schemabundle` ([ADR-0031](../adr/0031-generation-depuis-les-contrats.md)). Chaque fichier référencé devient une définition de `$defs` au nom stable : `fiche_<type>` pour une fiche, `common_<nom>` pour une définition de `_common.schema.json`.
 - Sortie : `backend/internal/analysis/schema/classify-item.bundled.json`, embarqué dans le binaire. Fichier généré : on ne l'édite jamais, on lance `make generate`.
 - **Exemples** : [`schemas/examples/`](schemas/examples/) contient une réponse `classify_item` complète et fictive par type de fiche. L'outil les valide contre le schéma assemblé et échoue s'il manque l'exemple d'un type. Ils servent aussi de fixtures aux tests de rendu des templates et de l'export Markdown.
-- **`input_schema` de l'outil** : le schéma assemblé sans son mot-clé `$schema` ni aucun mot-clé `x-*` (`x-schema-version` à la racine et dans chaque fiche de `$defs`), retirés à tous les niveaux par `prompt.ToolSchema` : l'API ne promet qu'« un objet JSON Schema ». Seuls des mots-clés sont retirés : une propriété ou une définition nommée `x-…` et les données de `enum`, `const`, `default`, `examples` restent. Le reste (`$defs`, `$ref`, `title`, `description`, contraintes) garde son sens. La `description` de l'outil est celle de la racine du schéma ; la version de l'enveloppe est lue dans le schéma assemblé embarqué, au démarrage (décidé le 6 novembre 2026, change `submit-nightly-batch`).
 - Vérifier : `make check-schemas` (exemples valides, assemblage à jour).
+
+## Schéma d'envoi
+
+L'IA ne reçoit pas le schéma assemblé tel quel, mais un schéma écrit pour elle, que `schema.Wire` en dérive au démarrage. Rien dans l'API ne l'exige : il est là parce qu'il est **mesuré**. Avec la réflexion, aucune réponse rejetée en 8 essais d'un article difficile, contre 5 avec le schéma assemblé ([ADR-0043](../adr/0043-haiku-5-5.md)). Le [passage de validation](../../backend/testdata/eval/reports/2026-12-16-prompt-v5-2.md), le même jour, joue les douze cas trois fois : **36 fiches valides sur 36**, pour 0,054 $, soit 0,0015 $ en moyenne par fiche. Deux réponses ont été rejetées, puis rattrapées par la nouvelle demande : une fiche écrite comme un texte JSON, sur ce même article, et un `content_issue` de 210 caractères. Cinq secondes passes, dont deux gardées. L'appel le plus long a duré 15,8 s. Le schéma assemblé reste la source et valide chaque réponse. Changer un choix de ce tableau demande une nouvelle mesure, comme un changement de prompt.
+
+| Schéma assemblé | Schéma d'envoi |
+| --- | --- |
+| Texte ou `null` (14 champs) | Texte. La description dit qu'une **chaîne vide** veut dire « inconnu », et son mot `null` devient « chaîne vide » |
+| Longueurs, `minItems` au-dessus de 1, `maxItems`, `uniqueItems`, `minimum` | Retirés, et dits en français dans la description |
+| Motif avec une répétition `{n,m}`, ou d'un texte qui peut être vide | Assoupli ou retiré, et dit dans la description |
+| `$ref` accompagné d'une description ou de `minItems` | Remplacé par sa définition, les deux descriptions gardées |
+| Champs triés par nom | Dans l'ordre de `required`, puis les facultatifs : l'IA écrit dans cet ordre |
+| `$schema`, `x-schema-version` | Retirés |
+
+- **Figé** : `testdata/wire.golden.json` garde le schéma mesuré, et `TestWireGolden` échoue au moindre changement, même d'une description. Passer d'abord le jeu de test, puis rafraîchir le fichier : la commande est dans le test.
+- **Aucun champ ne se perd** : un test compare les deux schémas, champ par champ. Un mot-clé inconnu de `schema.Wire` (`oneOf`, `format`…) est une erreur au démarrage et dans les tests.
+- **Rien n'est garanti** : l'API n'impose pas ce schéma. Son mode strict le ferait, mais elle le refuse, même réduit (« The compiled grammar is too large »). La validation ci-dessous reste donc entière.
+- La `description` de l'outil est celle de la racine du schéma ; la version de l'enveloppe est lue dans le schéma assemblé embarqué, au démarrage.
 
 ## Copie générée de la partie fixe
 
@@ -48,21 +71,23 @@ Les fichiers de schéma utilisent des `$ref` entre fichiers pour rester lisibles
 
 ## Validation d'une réponse
 
-Chaque réponse `succeeded` d'un batch est validée dans l'ordre ci-dessous ([ADR-0006](../adr/0006-sortie-structuree.md)). Le premier échec rejette toute la réponse : rien n'est écrit, ni fiche, ni proposition, ni tag. L'élément compte une tentative (`last_error = invalid_response`) et passe en `failed` à la troisième (RG-35). Chaque étape a une classe de motif, entre parenthèses : c'est tout ce qui est journalisé. Ni la réponse ni le message du validateur ne sont journalisés ou stockés (change `apply-batch-results`, design D5).
+Chaque réponse `succeeded` d'un batch est validée dans l'ordre ci-dessous ([ADR-0006](../adr/0006-sortie-structuree.md)). Le premier échec rejette toute la réponse : rien n'est écrit, ni fiche, ni proposition, ni tag. L'élément compte une tentative (`last_error = invalid_response`) et passe en `failed` à la troisième ; sinon, la même requête repart une fois tout de suite, sauf après un `stop_reason` `refusal` (RG-35, [déroulé](../spec-v1.md#réponse-rejetée-redemandée-tout-de-suite)). Chaque étape a une classe de motif, entre parenthèses : c'est tout ce qui est journalisé. Ni la réponse ni le message du validateur ne sont journalisés ou stockés (change `apply-batch-results`, design D5).
 
 Deux cas précèdent la validation et ne sont pas des rejets :
 
 - **Version d'enveloppe** : un batch envoyé avec une autre version de l'enveloppe que celle du binaire remet ses éléments dans la file, sans tentative comptée (`envelope_version`).
-- **Réponse coupée** : `stop_reason = "max_tokens"`. Elle n'est ni validée ni enregistrée ; l'élément est retenté une fois avec un plafond de 8 000, puis passe en échec « fiche trop longue » (RG-36, voir « Structure d'une requête »).
+- **Réponse coupée** : `stop_reason = "max_tokens"`. Elle n'est ni validée ni enregistrée ; l'élément est retenté une fois avec un plafond de 18 000, puis passe en échec « fiche trop longue » (RG-36, voir « Structure d'une requête »).
 
 Sans la base (`internal/analysis`) :
 
-1. `stop_reason` vaut `tool_use` ; toute autre valeur est un rejet (`stop_reason`).
+1. `stop_reason` vaut `tool_use` ; toute autre valeur est un rejet (`stop_reason`), dont `end_turn` : l'IA a répondu par du texte, sans l'outil.
 2. La réponse contient exactement un appel d'outil, nommé `classify_item`, quels que soient les blocs de texte (`tool_calls`).
-3. L'entrée de l'outil est un seul objet JSON, sans membre en double dans un objet, à aucune profondeur (`schema`). Le schéma ne verrait que la dernière valeur d'un membre répété, alors que la fiche est enregistrée telle que reçue. Les objets d'un tableau peuvent partager leurs membres (les ingrédients d'une recette).
+3. L'entrée de l'outil est un seul objet JSON, sans membre en double dans un objet, à aucune profondeur (`schema`). Le schéma ne verrait que la dernière valeur d'un membre répété, alors que la fiche est enregistrée telle que reçue. Les objets d'un tableau peuvent partager leurs membres (les ingrédients d'une recette). Ensuite seulement, les **membres inconnus vides** sont retirés (RG-35, change `haiku-5-5`) : un membre que son schéma ne nomme pas et dont la valeur est exactement `null`, `""`, `[]` ou `{}`, à toute profondeur. Une entrée de tableau n'est jamais retirée. La fiche est jugée selon le schéma de son propre `template` : un membre vide propre à un autre type est donc inconnu. Pour le type et la catégorie, un membre nommé par l'une des formes possibles est connu : `{"id": 5, "proposed": null}` reste un rejet à l'étape 5. Les membres restants gardent leur ordre. Seul le nombre de membres retirés est journalisé (`removed_members`), jamais leurs noms. Dans le même passage, une **chaîne vide** devient `null` dans un champ qui accepte un texte ou `null` ([schéma d'envoi](#schéma-denvoi)) ; ailleurs, elle est laissée au schéma.
 4. Les tags sont normalisés **avant** le schéma (RG-58) : chacun par `naming.Tag`, les résultats vides retirés, les doublons retirés en gardant le premier. Moins de 2 tags distincts restants : rejet (`too_few_tags`). Le minimum se compte sur les noms, avant que l'écriture suive les anciens noms des tags (RG-74) : deux noms qui mènent au même tag (`go`, `golang` renommé `go`) restent valides, et l'élément reçoit ce tag une fois. Des `tags` qui ne sont pas un tableau de chaînes sont laissés au schéma.
-5. L'entrée, tags remplacés, est valide selon le schéma assemblé (`schema`). Un tag encore hors de la forme permise (`c++`) rend la réponse invalide.
+5. L'entrée, tags remplacés, est valide selon le schéma assemblé (`schema`). Un membre inconnu qui contient quelque chose la rend invalide. Un tag encore hors de la forme permise (`c++`) rend la réponse invalide.
 6. Les champs typés sont lus et la version du schéma de la fiche est prise dans `x-schema-version` de `fiche_<template>` (`schema`).
+
+La réponse est alors valide sans la base. Les **liens absents de la source** sont retirés de sa fiche avant l'écriture (RG-37, [détail](../spec-v1.md#liens-absents-de-la-source)) : ce n'est jamais un rejet. Un champ de fiche qui contient une adresse porte le motif `^https?://` dans son schéma, et peut être `null` ou être une entrée de liste : c'est à ce motif que Hippo le reconnaît.
 
 Dans la transaction d'écriture (`store.WriteAnalysis`), avant toute écriture :
 

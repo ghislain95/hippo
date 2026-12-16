@@ -1,0 +1,350 @@
+package schema_test
+
+import (
+	"bytes"
+	"encoding/json"
+	"flag"
+	"fmt"
+	"os"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/santhosh-tekuri/jsonschema/v6"
+
+	"github.com/ghislain95/hippo/backend/internal/analysis/schema"
+)
+
+// wire is the wire schema of the embedded bundle.
+func wire(t *testing.T) []byte {
+	t.Helper()
+	raw, err := schema.Wire(schema.ClassifyItem)
+	if err != nil {
+		t.Fatalf("Wire: %v", err)
+	}
+	return raw
+}
+
+// object is decode for a JSON object.
+func object(t *testing.T, raw []byte) map[string]any {
+	t.Helper()
+	o, ok := decode(t, raw).(map[string]any)
+	if !ok {
+		t.Fatal("not an object")
+	}
+	return o
+}
+
+// subschemas calls visit with the schema s of root and every schema below it, with the path of
+// members that leads there. With follow, a $ref is replaced by its target each time it is used;
+// otherwise each definition is visited once, where it is written.
+func subschemas(t *testing.T, root, s map[string]any, path string, follow bool, visit func(path string, s map[string]any)) {
+	t.Helper()
+	if ref, ok := s["$ref"].(string); ok && follow {
+		target, ok := at(root, "$defs", strings.TrimPrefix(ref, "#/$defs/")).(map[string]any)
+		if !ok {
+			t.Fatalf("%s: no definition %s", path, ref)
+		}
+		merged := map[string]any{}
+		for _, from := range []map[string]any{target, s} {
+			for key, value := range from {
+				if key != "$ref" {
+					merged[key] = value
+				}
+			}
+		}
+		s = merged
+	}
+	visit(path, s)
+	below := func(node any, path string) {
+		if sub, ok := node.(map[string]any); ok {
+			subschemas(t, root, sub, path, follow, visit)
+		}
+	}
+	for _, key := range []string{"properties", "$defs"} {
+		if key == "$defs" && follow {
+			continue
+		}
+		named, _ := s[key].(map[string]any)
+		for name, sub := range named {
+			below(sub, path+"/"+name)
+		}
+	}
+	below(s["items"], path+"[]")
+	branches, _ := s["anyOf"].([]any)
+	for i, sub := range branches {
+		// The rank tells the branches apart: both schemas have them in the same order.
+		below(sub, fmt.Sprintf("%s|%d", path, i))
+	}
+}
+
+// at returns the value under keys in o.
+func at(o map[string]any, keys ...string) any {
+	var v any = o
+	for _, key := range keys {
+		m, _ := v.(map[string]any)
+		v = m[key]
+	}
+	return v
+}
+
+var update = flag.Bool("update", false, "rewrite testdata/wire.golden.json")
+
+// TestWireGolden pins the wire schema that was measured: 36 valid fiches of 36 on 2026-12-16
+// (testdata/eval/reports/2026-12-16-prompt-v5-2.md at the root of the backend). The model reads every
+// byte of it, names, order and descriptions, as it reads the prompt: a change, be it from Wire or
+// from a schema of docs/prompt/schemas, needs a run of the eval set before it ships (/eval-prompt,
+// paid, agreed with Ghislain). Then refresh the file, and commit it with the report:
+//
+//	go test ./internal/analysis/schema -run TestWireGolden -update
+func TestWireGolden(t *testing.T) {
+	const file = "testdata/wire.golden.json"
+	var got bytes.Buffer
+	if err := json.Indent(&got, wire(t), "", "  "); err != nil {
+		t.Fatal(err)
+	}
+	got.WriteByte('\n')
+	if *update {
+		if err := os.WriteFile(file, got.Bytes(), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	want, err := os.ReadFile(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(got.Bytes(), want) {
+		t.Errorf("the wire schema is no longer the measured one, %s: run the eval set, then see the comment of this test", file)
+	}
+}
+
+// TestWireKeywords checks that what leaves the schema for the descriptions has left it, and that
+// every definition is of use.
+func TestWireKeywords(t *testing.T) {
+	root := object(t, wire(t))
+	subschemas(t, root, root, "", false, func(path string, s map[string]any) {
+		for _, gone := range []string{"$schema", "x-schema-version", "minLength", "maxLength", "maxItems", "uniqueItems", "minimum", "maximum"} {
+			if s[gone] != nil {
+				t.Errorf("%s: keyword %s", path, gone)
+			}
+		}
+		if s["$ref"] != nil && len(s) != 1 {
+			t.Errorf("%s: a $ref beside other keywords", path)
+		}
+	})
+	for name := range root["$defs"].(map[string]any) {
+		if !bytes.Contains(wire(t), []byte(`"#/$defs/`+name+`"`)) {
+			t.Errorf("$defs.%s is never used", name)
+		}
+	}
+}
+
+// TestWireLosesNothing compares the wire schema with its source, member by member, the definitions
+// in place: the same members, required alike, of the same types but for a string or null.
+func TestWireLosesNothing(t *testing.T) {
+	shapes := func(raw []byte) (map[string]string, map[string]string) {
+		root, found, descriptions := object(t, raw), map[string]string{}, map[string]string{}
+		subschemas(t, root, root, "", true, func(path string, s map[string]any) {
+			required, _ := s["required"].([]any)
+			names := []string{}
+			for _, name := range required {
+				names = append(names, name.(string))
+			}
+			typ := s["type"]
+			if fmt.Sprint(typ) == "[string null]" {
+				typ = "string"
+			}
+			found[path] = fmt.Sprintf("type %v, const %v, enum %v, required %q", typ, s["const"], s["enum"], names)
+			descriptions[path], _ = s["description"].(string)
+		})
+		return found, descriptions
+	}
+	source, sourceDescriptions := shapes(schema.ClassifyItem)
+	got, descriptions := shapes(wire(t))
+	if len(source) < 100 {
+		t.Fatalf("%d schemas in the source: the walk is broken", len(source))
+	}
+	for path, want := range source {
+		if got[path] != want {
+			t.Errorf("%s: %s\nwant %s", path, got[path], want)
+		}
+		if sourceDescriptions[path] != "" && descriptions[path] == "" {
+			t.Errorf("%s lost its description", path)
+		}
+	}
+	for path := range got {
+		if _, ok := source[path]; !ok {
+			t.Errorf("%s is not in the source", path)
+		}
+	}
+}
+
+func TestWireDescriptions(t *testing.T) {
+	root := object(t, wire(t))
+	described := map[string]map[string]any{}
+	nullable := 0
+	subschemas(t, root, root, "", true, func(path string, s map[string]any) { described[path] = s })
+	source := object(t, schema.ClassifyItem)
+	subschemas(t, source, source, "", true, func(path string, s map[string]any) {
+		if fmt.Sprint(s["type"]) != "[string null]" {
+			return
+		}
+		nullable++
+		description, _ := described[path]["description"].(string)
+		if described[path]["type"] != "string" || !strings.Contains(strings.ToLower(description), "chaîne vide") || strings.Contains(description, "null") {
+			t.Errorf("%s: type %v, description %q; want a string that may be empty", path, described[path]["type"], description)
+		}
+	})
+	if nullable < 14 {
+		t.Errorf("%d strings or null, want 14 at least", nullable)
+	}
+	for path, want := range map[string]string{
+		"/title":         "Titre clair et informatif, en français sauf nom propre ou titre officiel. Pas de titre racoleur. Jamais vide. 160 caractères au plus.",
+		"/content_issue": "Si content_ok est false : ce qui manque, en une phrase. Sinon chaîne vide. 200 caractères au plus.",
+		"/tags[]":        "40 caractères au plus.",
+		"/tags": "2 à 5 tags. Réutiliser en priorité les tags existants. Nouveau tag : minuscules, mots séparés par des tirets, sans accent. " +
+			"Au moins 2 entrées. 5 entrées au plus. Sans doublon.",
+		"/fiche|4/city":         "Ville. Chaîne vide si inconnue.",
+		"/fiche|3/cook_minutes": "Temps de cuisson en minutes. null si la source ne le donne pas : ne pas estimer. Minimum : 0.",
+		"/fiche|5/url":          "Lien principal de la ressource s'il figure dans la source. Chaîne vide si l'information manque. Forme : ^https?://.",
+		"/fiche|2/tip": "L'astuce en une phrase claire. Texte en français. Mise en forme autorisée : **gras** et `code` en ligne uniquement. " +
+			"Pas de titres, pas de listes, pas de liens Markdown. Jamais vide.",
+		"/type|1/proposed/key": "Clé en anglais, snake_case (ex. « event », « book »). Forme : ^[a-z][a-z0-9_]{1,30}$.",
+	} {
+		if got := described[path]["description"]; got != want {
+			t.Errorf("%s: description\n%v\nwant\n%s", path, got, want)
+		}
+	}
+	if got := described["/type|1/proposed/key"]["pattern"]; got != "^[a-z][a-z0-9_]+$" {
+		t.Errorf("pattern of a proposed key = %v, want its counted repetition loosened", got)
+	}
+}
+
+// TestWireOrder: the model follows the order of the schema, and the search text that of the answer
+// (ADR-0007).
+func TestWireOrder(t *testing.T) {
+	raw := string(wire(t))
+	for _, members := range [][]string{
+		{"type", "category", "tags", "title", "fiche", "language", "freshness", "content_ok", "content_issue"},
+		{"template", "tldr", "key_changes", "details", "versions", "pitfalls", "links"},
+		{"heading", "body", "code"},
+		{"language", "code", "caption"},
+	} {
+		// The members of one object follow each other: find the object that starts with the first.
+		found := false
+		for _, at := range regexp.MustCompile(`"properties":\{"`+members[0]+`":`).FindAllStringIndex(raw, -1) {
+			var properties json.RawMessage
+			if err := json.NewDecoder(strings.NewReader(raw[at[0]+len(`"properties":`):])).Decode(&properties); err != nil {
+				t.Fatal(err)
+			}
+			dec, names := json.NewDecoder(bytes.NewReader(properties)), []string{}
+			_, _ = dec.Token()
+			for dec.More() {
+				name, _ := dec.Token()
+				names = append(names, name.(string))
+				var skipped json.RawMessage
+				if err := dec.Decode(&skipped); err != nil {
+					t.Fatal(err)
+				}
+			}
+			found = found || slices.Equal(names, members)
+		}
+		if !found {
+			t.Errorf("no object has its members in the order %q", members)
+		}
+	}
+}
+
+// nullMember matches a member whose value is null.
+var nullMember = regexp.MustCompile(`"(\w+)":\s*null`)
+
+// TestWireRoundTrip writes every committed example as the model would under the wire schema, then
+// reads it back.
+func TestWireRoundTrip(t *testing.T) {
+	doc, err := jsonschema.UnmarshalJSON(bytes.NewReader(wire(t)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	compiler := jsonschema.NewCompiler()
+	if err := compiler.AddResource("wire.json", doc); err != nil {
+		t.Fatal(err)
+	}
+	compiled, err := compiler.Compile("wire.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	v, err := schema.Compile()
+	if err != nil {
+		t.Fatal(err)
+	}
+	files, err := filepath.Glob(filepath.Join(examples, "*.json"))
+	if err != nil || len(files) < 8 {
+		t.Fatalf("examples = %v, %v", files, err)
+	}
+	emptied := 0
+	for _, file := range files {
+		raw, err := os.ReadFile(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		written := nullMember.ReplaceAllFunc(raw, func(member []byte) []byte {
+			if name := string(nullMember.FindSubmatch(member)[1]); slices.Contains([]string{"prep_minutes", "cook_minutes", "parent_id", "website"}, name) {
+				return member
+			}
+			emptied++
+			return bytes.Replace(member, []byte("null"), []byte(`""`), 1)
+		})
+		if err := compiled.Validate(decode(t, written)); err != nil {
+			t.Errorf("%s does not fit the wire schema: %v", filepath.Base(file), err)
+		}
+		for name, answer := range map[string][]byte{"as written": written, "as committed": raw} {
+			got, removed, err := v.Repair(answer)
+			if err != nil || removed != 0 {
+				t.Fatalf("%s %s: %d removed, %v", filepath.Base(file), name, removed, err)
+			}
+			if !bytes.Equal(compact(t, got), compact(t, raw)) {
+				t.Errorf("%s %s came back as\n%s", filepath.Base(file), name, got)
+			}
+			if err := v.Validate(decode(t, got)); err != nil {
+				t.Errorf("%s %s: %v", filepath.Base(file), name, err)
+			}
+		}
+	}
+	if emptied == 0 {
+		t.Error("no example has an unknown string: the round trip proves nothing")
+	}
+}
+
+func compact(t *testing.T, raw []byte) []byte {
+	t.Helper()
+	var buf bytes.Buffer
+	if err := json.Compact(&buf, raw); err != nil {
+		t.Fatal(err)
+	}
+	return buf.Bytes()
+}
+
+// TestWireRefuses: what the wire schema cannot say stops the start-up and this test, rather than be
+// lost without a word.
+func TestWireRefuses(t *testing.T) {
+	for name, in := range map[string]string{
+		"not JSON":                         `{`,
+		"not an object":                    `[]`,
+		"an unknown keyword":               `{"type":"string","format":"uri"}`,
+		"an unknown keyword of a member":   `{"type":"object","additionalProperties":false,"properties":{"a":{"oneOf":[]}}}`,
+		"an object open to other members":  `{"type":"object","properties":{"a":{"type":"string"}}}`,
+		"a definition that does not exist": `{"$ref":"#/$defs/a"}`,
+		"another file":                     `{"$ref":"other.json"}`,
+		"a recursive definition":           `{"$ref":"#/$defs/a","$defs":{"a":{"type":"array","items":{"$ref":"#/$defs/a"}}}}`,
+		"a lookahead":                      `{"type":"string","pattern":"^(?=a)"}`,
+		"a word boundary":                  `{"type":"string","pattern":"\\bword"}`,
+		"a nullable string with an enum":   `{"type":["string","null"],"enum":["a",null]}`,
+		"an anyOf beside a type":           `{"type":"string","anyOf":[{"type":"string"}]}`,
+	} {
+		if got, err := schema.Wire([]byte(in)); err == nil {
+			t.Errorf("%s: accepted as %s", name, got)
+		}
+	}
+}

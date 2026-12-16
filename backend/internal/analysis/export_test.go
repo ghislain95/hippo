@@ -70,3 +70,9 @@ func WithBeforeSend(cfg *PassConfig, hook func(ctx context.Context, userID, item
 // SetAfterLock runs hook in Analyze right after the pass lock is taken, before the checks
 // under it (tests of a shutdown starting in that window).
 func SetAfterLock(p *Pass, hook func()) { p.afterLock = hook }
+
+// WithBeforeSecond runs hook between the first fiche of an item, written and checked, and the
+// last checks before its second call (RG-12 and RG-39 tests, haiku-5-5 design D7).
+func WithBeforeSecond(cfg *PassConfig, hook func(ctx context.Context, userID, itemID string)) {
+	cfg.beforeSecond = hook
+}

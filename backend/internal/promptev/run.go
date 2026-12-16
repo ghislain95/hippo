@@ -13,7 +13,9 @@ import (
 	"time"
 
 	"github.com/ghislain95/hippo/backend/internal/analysis"
+	"github.com/ghislain95/hippo/backend/internal/analysis/factcheck"
 	"github.com/ghislain95/hippo/backend/internal/analysis/prompt"
+	"github.com/ghislain95/hippo/backend/internal/analysis/schema"
 	"github.com/ghislain95/hippo/backend/internal/assetfs"
 	"github.com/ghislain95/hippo/backend/internal/capture"
 	"github.com/ghislain95/hippo/backend/internal/extraction"
@@ -37,11 +39,15 @@ type Outcome string
 // Outcomes. Invalid, cut and refused answers fail the first check of the eval set. A call without
 // answer says nothing of the prompt: it fails no check, and is to be played again.
 const (
-	OutcomeValid     Outcome = "valid"
-	OutcomeInvalid   Outcome = "invalid"
-	OutcomeCut       Outcome = "cut"
-	OutcomeRefused   Outcome = "refused"
-	OutcomeNoAnswer  Outcome = "no_answer"
+	OutcomeValid    Outcome = "valid"
+	OutcomeInvalid  Outcome = "invalid"
+	OutcomeCut      Outcome = "cut"
+	OutcomeRefused  Outcome = "refused"
+	OutcomeNoAnswer Outcome = "no_answer"
+	// OutcomeNotJudged is a case whose rejected answer was to be asked again, or whose second pass was
+	// needed, and that got no answer, or did not fit under the cap: what it has is not what the
+	// analysis would have kept, so no check is made on it (haiku-5-5 design D9, D11).
+	OutcomeNotJudged Outcome = "not_judged"
 	OutcomeEstimated Outcome = "estimated" // a dry run: nothing sent
 )
 
@@ -54,10 +60,16 @@ type Config struct {
 	Analyzer analysis.Analyzer
 	Models   []Model
 	Prompt   prompt.Prompt
+	// WithoutThinking makes the models answer at once, to compare with the service, which lets them
+	// think first (haiku-5-5 design D14).
+	WithoutThinking bool
 	// MaxUSD is the most the run may spend, above zero.
 	MaxUSD float64
 	// DryRun builds and prices every request, whatever the cap, and sends nothing.
 	DryRun bool
+	// Runs is how many times each case is played on each model, each time on a new database; zero
+	// means once.
+	Runs int
 	// CopierCommand runs the child that copies an image: [executable, "copy-image"].
 	CopierCommand []string
 	// Progress, when set, receives each result as soon as it is known.
@@ -73,56 +85,97 @@ func (c Config) Validate() error {
 		return errors.New("a real run needs the AI service")
 	case len(c.Models) == 0:
 		return errors.New("no model to play")
+	case c.Runs < 0:
+		return errors.New("the number of runs must be at least one")
 	}
 	return nil
 }
 
-// play is one case to play on one model.
+// play is one case to play on one model, in the run of rank Run, from 1.
 type play struct {
 	Case  Case
 	Model string
+	Run   int
+}
+
+// Second is the check of the first fiche of a case against its source, and its second pass (RG-39).
+type Second struct {
+	// Outcome is the class the analysis logs, « completed » when the second fiche was kept, empty
+	// when no second pass was needed.
+	Outcome string
+	// Before and After are what the first fiche and the fiche judged lack of the source.
+	Before, After factcheck.Missing
+}
+
+// Rejected is an answer that the analysis rejected and asked again at once (RG-35).
+type Rejected struct {
+	// Reason is the class of the rejection, as the analysis logs it, empty when no answer was asked
+	// again.
+	Reason string
+	// RawInput is the input of its tool call, as the model wrote it.
+	RawInput json.RawMessage
 }
 
 // Result is what a case gave on a model.
 type Result struct {
 	Case    Case
 	Model   string
+	Run     int // from 1
 	Outcome Outcome
 	// Reason is the class of an invalid answer or of a missing one, as the analysis logs it.
 	Reason string
 	// Answer is set for a valid answer.
 	Answer Answer
-	// RawInput is the input of the tool call of an answer, as the model wrote it.
+	// RejectedAnswers counts the answers that the analysis rejected, a refusal of the model and the
+	// answer of a second pass included, a cut one left out.
+	RejectedAnswers int
+	// Rejected is set when the first answer was rejected and asked again, whatever the next one gave.
+	Rejected Rejected
+	// RemovedLinks are the links that the analysis removed from the fiches it stored, since the case
+	// does not hold them (RG-37).
+	RemovedLinks []string
+	// Second is set for a case that has a text to check, once its first fiche was written.
+	Second Second
+	// RawInput is the input of the tool call of the answer judged, before its second pass, as the
+	// model wrote it: the first one, or the one that followed a rejected answer.
 	RawInput json.RawMessage
 	Failures []Failure
-	Usage    analysis.Usage
-	// CostUSD is what the call counts for; CostKnown is false when it is its bound, for a call
+	// Usage are the tokens of every call of the case.
+	Usage analysis.Usage
+	// Durations are those of the calls, in their order.
+	Durations []time.Duration
+	// CostUSD is what the calls count for; CostKnown is false when it holds the bound of a call
 	// without answer that may have been billed.
 	CostUSD   float64
 	CostKnown bool
-	// BoundUSD and LikelyUSD are the estimates made before the call.
+	// BoundUSD and LikelyUSD are the estimates made before each call; on a dry run, they count a
+	// second pass for every case with a text to check, and BoundUSD a rejected answer for each case.
 	BoundUSD, LikelyUSD float64
 }
 
 // Run is what a run played.
 type Run struct {
 	Models        []Model
+	Runs          int
 	PromptVersion int
-	MaxUSD        float64
-	Results       []Result
+	// WithoutThinking is that of the Config.
+	WithoutThinking bool
+	MaxUSD          float64
+	Results         []Result
 	// NotPlayed are the cases left when the run stopped, for the reason Stopped.
 	NotPlayed []play
 	Stopped   error
 	SpentUSD  float64
 }
 
-// Play plays every case on every model, one call at a time, all the models of a case in a row so
-// that a run cut short still compares them. It stops, with an error, before a call that could
+// Play plays every case on every model, Runs times, one call at a time: a run of every case after
+// the other, all the models of a case in a row, so that a stop leaves whole runs and compared
+// models. It stops, with an error, before a call that could
 // pass the cap, when ctx ends (the call in flight is cut), when the service refuses the key or does
 // not know the model, or when a case fails on this machine; the Run then holds what was played,
 // every paid answer included, and what was not.
 func Play(ctx context.Context, cfg Config, cases []Case) (Run, error) {
-	run := Run{Models: cfg.Models, PromptVersion: cfg.Prompt.Version, MaxUSD: cfg.MaxUSD}
+	run := Run{Models: cfg.Models, Runs: max(cfg.Runs, 1), PromptVersion: cfg.Prompt.Version, WithoutThinking: cfg.WithoutThinking, MaxUSD: cfg.MaxUSD}
 	if err := cfg.Validate(); err != nil {
 		return run, err
 	}
@@ -130,28 +183,37 @@ func Play(ctx context.Context, cfg Config, cases []Case) (Run, error) {
 	if err != nil {
 		return run, err
 	}
-	for _, c := range cases {
-		for _, model := range cfg.Models {
-			if run.Stopped == nil {
-				run.Stopped = ctx.Err()
+	var plays []play
+	models := map[string]Model{}
+	for n := range run.Runs {
+		for _, c := range cases {
+			for _, model := range cfg.Models {
+				models[model.Name] = model
+				plays = append(plays, play{Case: c, Model: model.Name, Run: n + 1})
 			}
-			if run.Stopped != nil {
-				run.NotPlayed = append(run.NotPlayed, play{Case: c, Model: model.Name})
-				continue
-			}
-			result, err := playCase(ctx, cfg, paris, c, model, cfg.MaxUSD-run.SpentUSD)
-			run.SpentUSD += result.CostUSD
-			if err != nil {
-				run.Stopped = fmt.Errorf("case %s on %s: %w", c.Name, model.Name, err)
-			}
-			if result.Outcome == "" {
-				run.NotPlayed = append(run.NotPlayed, play{Case: c, Model: model.Name})
-				continue
-			}
-			run.Results = append(run.Results, result)
-			if cfg.Progress != nil {
-				cfg.Progress(result)
-			}
+		}
+	}
+	for _, next := range plays {
+		if run.Stopped == nil {
+			run.Stopped = ctx.Err()
+		}
+		if run.Stopped != nil {
+			run.NotPlayed = append(run.NotPlayed, next)
+			continue
+		}
+		result, err := playCase(ctx, cfg, paris, next.Case, models[next.Model], cfg.MaxUSD-run.SpentUSD)
+		result.Run = next.Run
+		run.SpentUSD += result.CostUSD
+		if err != nil {
+			run.Stopped = fmt.Errorf("case %s on %s: %w", next.Case.Name, next.Model, err)
+		}
+		if result.Outcome == "" {
+			run.NotPlayed = append(run.NotPlayed, next)
+			continue
+		}
+		run.Results = append(run.Results, result)
+		if cfg.Progress != nil {
+			cfg.Progress(result)
 		}
 	}
 	if run.Stopped == nil {
@@ -174,13 +236,14 @@ func playCase(ctx context.Context, cfg Config, paris *time.Location, c Case, mod
 		return Result{}, err
 	}
 
-	m := &meter{Analyzer: cfg.Analyzer, model: model, leftUSD: leftUSD, dryRun: cfg.DryRun}
+	source := sourceOf(c)
+	m := &meter{Analyzer: cfg.Analyzer, model: model, leftUSD: leftUSD, dryRun: cfg.DryRun, sourceBytes: int64(len(source))}
 	if c.Input.Kind == capture.KindImage {
 		m.images = 1
 	}
 	classes := &logClasses{}
 	pass, err := analysis.NewPass(analysis.PassConfig{
-		Store: e.store, Analyzer: m, Model: model.Name, Prompt: cfg.Prompt, BudgetUSD: cfg.MaxUSD, Prices: model.Prices,
+		Store: e.store, Analyzer: m, Model: model.Name, Prompt: cfg.Prompt, WithoutThinking: cfg.WithoutThinking, BudgetUSD: cfg.MaxUSD, Prices: model.Prices,
 		Location: paris, Assets: e.assets, Temp: e.temp, Logger: slog.New(classes),
 		Copier: imagecopy.NewCopier(cfg.CopierCommand, imagecopy.DefaultLimits()),
 	})
@@ -192,58 +255,179 @@ func playCase(ctx context.Context, cfg Config, paris *time.Location, c Case, mod
 	defer context.AfterFunc(ctx, pass.Abort)()
 	item, err := pass.Analyze(ctx, e.userID, itemID)
 
-	result = Result{Case: c, Model: model.Name, BoundUSD: m.boundUSD, LikelyUSD: m.likelyUSD}
+	// The calls in their order: the first one, the one that asked its rejected answer again, then the
+	// second pass.
+	first, answered, second := m.callAt(0), m.callAt(0), m.callAt(1)
+	line := classes.first
+	result = Result{Case: c, Model: model.Name, BoundUSD: m.boundUSD, LikelyUSD: m.likelyUSD, Usage: m.usage(), Durations: m.durations()}
 	result.CostUSD, result.CostKnown = m.costUSD()
-	if m.answer != nil {
-		result.Usage = m.answer.Usage
-		if len(m.answer.ToolCalls) > 0 {
-			result.RawInput = m.answer.ToolCalls[0].Input
-		}
+	if retried := classes.retry.outcome != ""; retried && first.answer != nil {
+		result.Rejected = Rejected{Reason: classes.first.reason, RawInput: first.rawInput()}
+		answered, second, line = m.callAt(1), m.callAt(2), classes.retry
 	}
-	var rejected *analysis.RejectedError
+	result.RawInput = answered.rawInput()
+	result.RejectedAnswers = classes.rejected()
 	switch {
-	case errors.Is(m.err, errDryRun):
+	case errors.Is(first.err, errDryRun):
 		result.Outcome = OutcomeEstimated
 		return result, nil
-	case m.err != nil && !m.sent:
-		return result, m.err
-	case errors.As(m.err, &rejected) && (rejected.Billing || rejected.Status == 401 || rejected.Status == 403):
-		return result, fmt.Errorf("%w: status %d", ErrAccess, rejected.Status)
-	case errors.As(m.err, &rejected) && rejected.Status == 404:
-		return result, ErrUnknownModel
-	case err != nil && m.sent && m.answer == nil:
-		result.Outcome, result.Reason = OutcomeNoAnswer, classes.String()
+	case first.err != nil && !first.sent:
+		return result, first.err
+	case stopsRun(first.err) != nil:
+		return result, stopsRun(first.err)
+	case err != nil && first.sent && first.answer == nil:
+		result.Outcome, result.Reason = OutcomeNoAnswer, classes.first.String()
 		return result, nil
 	case err != nil:
-		if m.answer != nil {
+		if first.answer != nil {
 			result.Outcome, result.Reason = OutcomeNoAnswer, reasonHarness
 		}
 		return result, err
+	case result.Rejected.Reason != "" && line.outcome != "errored" && line.lacksAnswer(answered):
+		// A request refused as invalid is judged below, as a first one is.
+		return result, result.notJudged(line, answered)
 	case item.Status == "analyzed":
+		result.Second.Outcome = classes.second.outcome
+		if classes.second.outcome != "" && classes.second.lacksAnswer(second) {
+			return result, result.notJudged(classes.second, second)
+		}
 		// Read even when ctx ended meanwhile: the answer is paid.
-		if result.Answer, err = e.answer(context.WithoutCancel(ctx), item); err != nil {
-			result.Outcome, result.Reason = OutcomeNoAnswer, reasonHarness
+		if result.Answer, err = e.answer(context.WithoutCancel(ctx), item); err == nil {
+			err = result.Second.check(source, result.RawInput, result.Answer)
+		}
+		if err == nil {
+			stored := []json.RawMessage{result.RawInput}
+			if classes.second.outcome == secondCompleted {
+				stored = append(stored, second.rawInput())
+			}
+			result.RemovedLinks, err = removedLinks(c, stored)
+		}
+		if err != nil {
+			result.Outcome, result.Reason, result.Answer = OutcomeNoAnswer, reasonHarness, Answer{}
 			return result, err
 		}
 		result.Outcome = OutcomeValid
-		result.Answer.OutputTokens = result.Usage.Output
-		result.Failures = Check(c.Expected, result.Answer)
+		result.Answer.OutputTokens = answered.answer.Usage.Output
+		if classes.second.outcome == secondCompleted {
+			result.Answer.OutputTokens = second.answer.Usage.Output
+		}
+		result.Failures = append(Check(c.Expected, result.Answer), CheckLinks(c, result.Answer)...)
 		return result, nil
 	}
 
 	// The analysis rejected the answer, or the service the request.
-	result.Outcome, result.Reason = OutcomeInvalid, classes.reason
+	result.Outcome, result.Reason = OutcomeInvalid, line.reason
 	check := "réponse invalide"
 	switch {
-	case m.answer == nil || result.Reason == "" && m.answer.StopReason != "max_tokens":
-		result.Reason = classes.errorType
-	case m.answer.StopReason == "max_tokens":
+	case answered.answer == nil || result.Reason == "" && answered.answer.StopReason != "max_tokens":
+		result.Reason = line.errorType
+	case answered.answer.StopReason == "max_tokens":
 		result.Outcome, check = OutcomeCut, "réponse coupée au plafond de sortie"
-	case m.answer.StopReason == "refusal":
+	case answered.answer.StopReason == "refusal":
 		result.Outcome, check = OutcomeRefused, "réponse refusée par le modèle"
 	}
 	result.Failures = []Failure{{Blocking: true, Check: check, Text: result.Reason}}
 	return result, nil
+}
+
+// notJudged sets the outcome of a case whose call c, of the log line line, gave nothing to judge,
+// and returns why the run stops, nil when it goes on.
+func (r *Result) notJudged(line lineClasses, c call) error {
+	r.Outcome, r.Reason = OutcomeNotJudged, line.outcome
+	if c.err != nil && !c.sent {
+		return c.err // the cap
+	}
+	return stopsRun(c.err)
+}
+
+// removedLinks returns the addresses of the links that the analysis removed from the fiches of
+// answers, the raw inputs of tool calls: the links that it finds nowhere in c.
+func removedLinks(c Case, answers []json.RawMessage) ([]string, error) {
+	if c.Input.Kind == capture.KindImage {
+		return nil, nil
+	}
+	validator, err := schema.Compile()
+	if err != nil {
+		return nil, err
+	}
+	links := factcheck.LinksOf(factcheck.Item{Source: sourceOf(c), Note: c.Input.UserNote, URL: c.Input.URL})
+	var removed []string
+	for _, raw := range answers {
+		var answer struct {
+			Fiche json.RawMessage `json:"fiche"`
+		}
+		// As the analysis does first: an empty string is an unknown address, not a link.
+		repaired, _, err := validator.Repair(raw)
+		if err != nil {
+			return nil, err
+		}
+		if err := json.Unmarshal(repaired, &answer); err != nil {
+			return nil, errors.New("the fiche of an answer cannot be read back")
+		}
+		if _, _, err := validator.RemoveLinks(answer.Fiche, func(address string) bool {
+			known := links.Has(address)
+			if !known && !slices.Contains(removed, address) {
+				removed = append(removed, address)
+			}
+			return known
+		}); err != nil {
+			return nil, err
+		}
+	}
+	return removed, nil
+}
+
+// stopsRun returns why a call the service refused would be refused for every next one too, nil when
+// it would not.
+func stopsRun(err error) error {
+	var rejected *analysis.RejectedError
+	switch {
+	case !errors.As(err, &rejected):
+		return nil
+	case rejected.Billing || rejected.Status == 401 || rejected.Status == 403:
+		return fmt.Errorf("%w: status %d", ErrAccess, rejected.Status)
+	case rejected.Status == 404:
+		return ErrUnknownModel
+	}
+	return nil
+}
+
+// Outcomes that the analysis logs: a second fiche that replaced the first, and a rejected answer.
+const (
+	secondCompleted = "completed"
+	outcomeRejected = "invalid"
+)
+
+// sourceOf returns the text the fiche of c is checked against, empty when it has none.
+func sourceOf(c Case) string {
+	switch c.Input.Kind {
+	case capture.KindLink:
+		return c.Input.Content
+	case capture.KindNote:
+		return c.Input.UserNote
+	}
+	return ""
+}
+
+// check fills what the first fiche, in the raw input of its answer, and the fiche kept lack of
+// source.
+func (s *Second) check(source string, rawInput json.RawMessage, kept Answer) error {
+	if source == "" {
+		return nil
+	}
+	var first struct {
+		Fiche json.RawMessage `json:"fiche"`
+	}
+	if err := json.Unmarshal(rawInput, &first); err != nil {
+		return errors.New("the first fiche cannot be read back")
+	}
+	item := factcheck.Item{Source: source, Title: kept.Title}
+	var err error
+	if s.Before, err = factcheck.Check(item, first.Fiche); err != nil {
+		return err
+	}
+	s.After, err = factcheck.Check(item, kept.Fiche)
+	return err
 }
 
 // environment is the temporary data directory of one case: a real database with its migrations,
@@ -427,18 +611,41 @@ type noExtraction struct{}
 // Wake implements capture.Waker.
 func (noExtraction) Wake() {}
 
-// logClasses is the log handler of a pass: it keeps the classes of the line of the immediate
-// analysis, the only place where the reason of a rejected answer is given, and writes nothing.
-type logClasses struct {
+// lineClasses are the classes of one log line of the analysis.
+type lineClasses struct {
 	outcome, reason, errorType string
 }
 
 // String is the outcome class, with the error type of the service when it gave one.
-func (l *logClasses) String() string {
+func (l lineClasses) String() string {
 	if l.errorType == "" {
 		return l.outcome
 	}
 	return l.outcome + " (" + l.errorType + ")"
+}
+
+// lacksAnswer tells whether the call c, which follows a first one and is logged by l, gave nothing to
+// judge: no answer, or one that could not be written.
+func (l lineClasses) lacksAnswer(c call) bool { return c.answer == nil || l.outcome == "failed" }
+
+// logClasses is the log handler of a pass: it keeps the classes of the lines of the immediate
+// analysis, of the call that asks a rejected answer again and of the second pass, the only place
+// where the reason of a rejected answer is given, and writes nothing. The outcome of a call that was
+// not needed is empty.
+type logClasses struct {
+	first, retry, second lineClasses
+}
+
+// rejected counts the lines of a rejected answer. One whose write failed is logged alike, with the
+// error type of the store: the answer was good.
+func (l *logClasses) rejected() int {
+	n := 0
+	for _, line := range []lineClasses{l.first, l.retry, l.second} {
+		if line.outcome == outcomeRejected && line.errorType == "" {
+			n++
+		}
+	}
+	return n
 }
 
 // Enabled implements slog.Handler.
@@ -446,17 +653,18 @@ func (l *logClasses) Enabled(context.Context, slog.Level) bool { return true }
 
 // Handle implements slog.Handler. The pass of one case logs from one goroutine.
 func (l *logClasses) Handle(_ context.Context, r slog.Record) error {
-	if r.Message != "immediate analysis" {
+	line := map[string]*lineClasses{"immediate analysis": &l.first, "analysis retry": &l.retry, "second pass": &l.second}[r.Message]
+	if line == nil {
 		return nil
 	}
 	r.Attrs(func(a slog.Attr) bool {
 		switch a.Key {
 		case "outcome":
-			l.outcome = a.Value.String()
+			line.outcome = a.Value.String()
 		case "reason":
-			l.reason = a.Value.String()
+			line.reason = a.Value.String()
 		case "error_type":
-			l.errorType = a.Value.String()
+			line.errorType = a.Value.String()
 		}
 		return true
 	})

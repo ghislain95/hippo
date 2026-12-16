@@ -1,0 +1,127 @@
+{
+  "type": {
+    "key": "tech_article"
+  },
+  "category": {
+    "id": 5
+  },
+  "tags": [
+    "java",
+    "virtual-threads",
+    "spring-boot",
+    "retour-d-experience"
+  ],
+  "title": "Virtual threads en production : six mois de mesures sur une API Spring Boot",
+  "fiche": {
+    "template": "tech_article",
+    "tldr": "L'équipe Brindille a activé les virtual threads sur une API de tarification Spring Boot, puis sur quatre autres services. Sur une route qui attend surtout des appels externes, le débit passe de 780 à 2950 req/s et le p99 de 1240 à 318 ms. Sur une route limitée par le processeur, le gain est nul. Le passage aux virtual threads a fait apparaître des limites jusque-là cachées : pool de connexions, quotas aval, pinning et ThreadLocal.",
+    "key_changes": [
+      "Activer les virtual threads avec `spring.threads.virtual.enabled=true`, et ajouter `spring.main.keep-alive=true` pour les applications sans serveur web.",
+      "Une fois l'option active, `server.tomcat.threads.max` n'a plus d'effet : la limite implicite de 200 requêtes simultanées disparaît.",
+      "Les virtual threads suppriment le plafond lié au nombre de threads, ils ne rendent pas le code plus rapide : sur un traitement de calcul, le gain est nul.",
+      "Les limites cachées par l'ancien pool doivent être rendues explicites : pool HikariCP, services en aval, quotas.",
+      "Avec Java 21, le pinning (bloc `synchronized` pendant un appel réseau) peut faire chuter le débit ; la JEP 491 (Java 24) le supprime pour `synchronized`."
+    ],
+    "details": [
+      {
+        "heading": "Contexte de l'essai",
+        "body": "Service Spring Boot 3.5.7 avec Tomcat embarqué. Essai d'abord sous Java 21, puis passage à Java 25 en cours de route. Chaque instance : 2 vCPU et 2 Go de mémoire. Avant la bascule, Tomcat utilisait ses 200 threads par défaut. Activation en avril sur le service de tarification, puis sur quatre autres services.",
+        "code": [],
+        "_": null
+      },
+      {
+        "heading": "Activer les virtual threads",
+        "body": "Deux lignes suffisent. La première active les virtual threads pour Tomcat, `@Async` et `@Scheduled`. La seconde est facile à oublier : les virtual threads sont des threads daemon, donc une application sans serveur web (par exemple un consommateur avec des tâches planifiées) peut s'arrêter juste après son démarrage. `spring.main.keep-alive=true` garde la JVM en vie.",
+        "code": [
+          {
+            "language": "properties",
+            "code": "spring.threads.virtual.enabled=true\nspring.main.keep-alive=true",
+            "caption": "Configuration dans application.properties"
+          }
+        ]
+      },
+      {
+        "heading": "Mesures",
+        "body": "Banc d'essai : 800 connexions simultanées sur une route qui appelle un service distant dont la latence est fixée à 250 ms. Une instance, dix minutes de charge, médiane de cinq passages.\n\n| Configuration | Débit | p99 | Mémoire résidente |\n|---|---|---|---|\n| Pool Tomcat de 200 threads | 780 req/s | 1240 ms | 640 Mo |\n| Virtual threads | 2950 req/s | 318 ms | 415 Mo |\n\nAvec 200 threads bloqués 250 ms chacun, le plafond théorique est de 800 req/s. Sur la route qui génère les devis en PDF (limitée par le processeur) : 12 req/s avant et 12 req/s après.",
+        "code": []
+      },
+      {
+        "heading": "Premier incident : pool de connexions",
+        "body": "Vingt minutes après la mise en production, erreur HikariCP. Le pool contient 10 connexions par défaut ; sans la limite de 200 threads, plus de 1500 requêtes se disputaient ces 10 connexions. Pool monté à 40, pas davantage, car PostgreSQL est configuré avec `max_connections = 200` et il y a quatre instances. L'appel au service de remises a été sorti de la transaction : garder une connexion ouverte pendant un appel HTTP était déjà une mauvaise idée.",
+        "code": [
+          {
+            "language": "text",
+            "code": "HikariPool-1 - Connection is not available, request timed out after 30000ms.",
+            "caption": "Erreur observée"
+          },
+          {
+            "language": "properties",
+            "code": "spring.datasource.hikari.maximum-pool-size=40",
+            "caption": "Taille du pool Hikari retenue"
+          }
+        ]
+      },
+      {
+        "heading": "Deuxième incident : protéger les services en aval",
+        "body": "Le service de stock n'acceptait que 50 appels simultanés, protégés jusque-là par l'ancien pool sans que ce soit décidé. Il faut désormais le coder explicitement avec un sémaphore, et ne surtout pas créer un pool de virtual threads pour cela.",
+        "code": [
+          {
+            "language": "java",
+            "code": "@Component\npublic class StockClient {\n\n    private final Semaphore permits = new Semaphore(50);\n    private final RestClient restClient;\n\n    public StockClient(RestClient.Builder builder) {\n        this.restClient = builder.baseUrl(\"https://stock.brindille.example\").build();\n    }\n\n    public Stock find(String sku) throws InterruptedException {\n        permits.acquire();\n        try {\n            return restClient.get()\n                    .uri(\"/v1/stocks/{sku}\", sku)\n                    .retrieve()\n                    .body(Stock.class);\n        } finally {\n            permits.release();\n        }\n    }\n}",
+            "caption": "Client de stock limité à 50 appels simultanés"
+          }
+        ]
+      },
+      {
+        "heading": "Troisième incident : pinning",
+        "body": "Avec Java 21, un virtual thread qui se bloque dans un bloc `synchronized` reste attaché à son thread porteur (pinning). Une vieille librairie de signature de documents le faisait pendant un appel réseau, et le débit tombait par moments à 90 req/s. Pour trouver le coupable sous Java 21, lancer la JVM avec l'option ci-dessous, qui affiche la pile d'appels à chaque blocage. La vraie solution a été de passer à Java 25 (LTS) : la JEP 491, livrée dans Java 24, supprime ce problème pour `synchronized`.",
+        "code": [
+          {
+            "language": "bash",
+            "code": "-Djdk.tracePinnedThreads=full",
+            "caption": "Option de diagnostic sous Java 21"
+          }
+        ]
+      },
+      {
+        "heading": "Quatrième piège : ThreadLocal",
+        "body": "Certaines librairies gardent un objet coûteux par thread dans un `ThreadLocal`. Avec 200 threads réutilisés, c'est un cache ; avec un thread neuf par requête, c'est une allocation à chaque fois. Un tampon de 64 Ko par requête a fait augmenter l'activité du ramasse-miettes de 18 %. Remplacé par un objet créé une seule fois et partagé.",
+        "code": []
+      }
+    ],
+    "versions": [
+      {
+        "name": "Spring Boot",
+        "version": "3.5.7"
+      },
+      {
+        "name": "Java",
+        "version": "21 puis 25"
+      }
+    ],
+    "pitfalls": [
+      "Une fois `spring.threads.virtual.enabled` actif, `server.tomcat.threads.max` n'a plus d'effet, ce qui supprime la limite implicite de 200 requêtes simultanées.",
+      "Les virtual threads sont des threads daemon : sans serveur web, la JVM peut s'arrêter seule sans `spring.main.keep-alive=true`.",
+      "Pas de gain sur les traitements limités par le processeur (ex. génération de PDF : 12 req/s avant et après).",
+      "Pool HikariCP de 10 connexions par défaut insuffisant : il faut le dimensionner selon les limites de PostgreSQL (`max_connections = 200`, quatre instances).",
+      "Services aval sans limite de concurrence : prévoir un sémaphore, un pool de virtual threads ne suffit pas.",
+      "Sous Java 21, le pinning dans un bloc `synchronized` peut faire chuter le débit (jusqu'à 90 req/s observés). Sous Java 24+, la JEP 491 le supprime pour `synchronized`.",
+      "`-Djdk.tracePinnedThreads=full` n'existe plus depuis Java 24 : utiliser l'évènement JFR `jdk.VirtualThreadPinned`, qui signale encore les blocages dans du code natif.",
+      "Un `ThreadLocal` coûteux par thread devient une allocation par requête : +18 % d'activité du ramasse-miettes avec un tampon de 64 Ko."
+    ],
+    "links": [
+      {
+        "label": "Article original : Virtual threads en production (Brindille Tech)",
+        "url": "https://tech.brindille.example/blog/virtual-threads-spring-boot-production"
+      },
+      {
+        "label": "JEP 491 (OpenJDK)",
+        "url": "https://openjdk.org/jeps/491"
+      }
+    ]
+  },
+  "language": "fr",
+  "freshness": "dated",
+  "content_ok": true,
+  "content_issue": null
+}

@@ -1,0 +1,21 @@
+{
+  "title": "Le Tilleul Penché, restaurant flamand à Wazemmes (Lille)",
+  "fiche": {
+    "template": "place",
+    "name": "Le Tilleul Penché",
+    "place_kind": "restaurant",
+    "city": "Lille",
+    "address": null,
+    "what_to_do": "Restaurant de cuisine flamande généreuse et plus légère qu'attendu, à deux pas du marché de Wazemmes. Petite salle (douze tables), ardoise et vieux comptoir en zinc. À commander : la carbonade, cuite longuement à la bière brune et servie avec des frites maison ; le potjevleesch, plus rare en ville ; en dessert, la tarte au sucre, faite le matin et qui part vite. Les végétariens ont un plat au choix chaque jour. Note de l'auteur : 4/5. Bémol : l'acoustique, la salle devient bruyante quand elle est pleine.",
+    "practical_info": [
+      "Midi en semaine : formule plat et dessert à 19 €",
+      "Le soir : environ 35 € par personne sans les boissons",
+      "Fermé le dimanche et le lundi",
+      "Salle petite : réserver le vendredi et le samedi soir",
+      "Jeudi midi : place trouvée sans réservation, service rapide"
+    ],
+    "best_time": "Le jeudi midi, au calme (selon l'auteur) ; le midi en semaine pour la formule.",
+    "website": null,
+    "maps_query": "Le Tilleul Penché, Wazemmes, Lille"
+  }
+}

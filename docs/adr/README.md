@@ -48,3 +48,4 @@ Chaque décision structurante du projet, avec son contexte et les alternatives �
 | [0040](0040-mise-a-jour-automatique-de-nuit.md) | Mise à jour automatique de nuit sur le NAS | Accepté | Infra |
 | [0041](0041-articles-de-veille-a-part.md) | Les articles de veille sont à part des éléments | Accepté | Données, métier |
 | [0042](0042-categories-sans-profondeur-maximale.md) | Des catégories sans profondeur maximale | Accepté | Métier |
+| [0043](0043-haiku-5-5.md) | Analyse par Claude Haiku 5.5 | Accepté | IA |

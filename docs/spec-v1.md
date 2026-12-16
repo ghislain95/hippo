@@ -56,7 +56,7 @@ Un seul binaire Go sur le NAS porte l'API, le stockage SQLite, l'extraction et l
 iPhone ──HTTPS (Tailscale)──► service Go ──► SQLite (+ images sur disque)
  ├─ appli Expo                    │
  └─ extension de partage          ├──► sites web (extraction, relevé de la veille)
-                                  └──► API Anthropic (Haiku 4.5, batch)
+                                  └──► API Anthropic (Haiku 5.5, batch)
 ```
 
 | Couche | Choix | ADR |
@@ -64,9 +64,9 @@ iPhone ──HTTPS (Tailscale)──► service Go ──► SQLite (+ images su
 | Backend | Go, librairie standard `net/http`, `log/slog` | [0003](adr/0003-backend-go.md) |
 | Base de données | SQLite (WAL) + FTS5, driver `modernc.org/sqlite`, images sur disque | [0004](adr/0004-sqlite.md) |
 | Extraction | go-readability (fork Readeck, voir [Extraction d'un élément](#extraction-dun-élément)) et `golang.org/x/net/html` ; PDF par `github.com/ledongthuc/pdf` et une couche de mise en page maison ; métadonnées des vidéos YouTube lues dans leur page, sinon par oEmbed, sans transcription en V1 ([ADR-0037](adr/0037-youtube-sans-transcription.md)) | [0008](adr/0008-extraction-et-reanalyse.md) |
-| IA | Claude Haiku 4.5, API Message Batches, SDK `github.com/anthropics/anthropic-sdk-go/v2` (v2.15.0), derrière l'interface `analysis.Analyzer` | [0005](adr/0005-haiku-batch.md) |
+| IA | Claude Haiku 5.5, API Message Batches, SDK `github.com/anthropics/anthropic-sdk-go/v2` (v2.15.0), derrière l'interface `analysis.Analyzer` | [0005](adr/0005-haiku-batch.md), [0043](adr/0043-haiku-5-5.md) |
 | Copie des images pour l'IA | `golang.org/x/image` (WebP, mise à l'échelle) et `github.com/gen2brain/h265` (HEIC), dans un processus enfant (voir [Copie de l'image](#copie-de-limage)) | [0038](adr/0038-limite-memoire-384-mo.md) |
-| Sortie de l'IA | Outil `classify_item` forcé, validé par JSON Schema | [0006](adr/0006-sortie-structuree.md) |
+| Sortie de l'IA | Outil `classify_item`, proposé après une réflexion, validé par JSON Schema | [0006](adr/0006-sortie-structuree.md), [0043](adr/0043-haiku-5-5.md) |
 | Contrat d'API | OpenAPI 3.1, `oapi-codegen` côté Go, client TypeScript généré | [0017](adr/0017-contrat-openapi.md) |
 | Mobile | Expo (React Native), development build, extension de partage en Swift | [0012](adr/0012-appli-expo.md), [0014](adr/0014-extension-de-partage-autonome.md), [0036](adr/0036-extension-de-partage-swift.md) |
 | Installation iOS | Compte Apple gratuit + SideStore | [0013](adr/0013-distribution-ios-gratuite.md) |
@@ -386,7 +386,7 @@ Les migrations sont versionnées et appliquées au démarrage.
 
 ## Pipeline d'analyse
 
-Un élément passe par cinq étapes ; seule l'étape 3 appelle l'IA, une fois par nuit, en un seul batch, hors analyse immédiate. Le cycle de vie complet est dans le [document métier](metier.md#4-cycle-de-vie-dun-élément).
+Un élément passe par cinq étapes ; l'étape 3 appelle l'IA une fois par nuit, en un seul batch, hors analyse immédiate. Après l'étape 5, en appel direct, une réponse rejetée est [redemandée une fois](#réponse-rejetée-redemandée-tout-de-suite) et une fiche incomplète a droit à une [seconde passe](#contrôle-de-la-fiche-et-seconde-passe). Le cycle de vie complet est dans le [document métier](metier.md#4-cycle-de-vie-dun-élément).
 
 1. **Capture** — `POST /api/items` crée l'élément en `queued` et répond tout de suite (RG-01 à RG-06).
 2. **Extraction** — en arrière-plan, juste après : page web via go-readability, texte d'un PDF, titre, chaîne, durée et description d'une vidéo YouTube (sans transcription en V1), rien pour une image ou une note. Repli sur les métadonnées `og:*` (ou le titre du PDF) en cas d'échec ; l'élément passe toujours à `extracted` (RG-20 à RG-28). Détail ci-dessous, [Extraction d'un élément](#extraction-dun-élément).
@@ -400,8 +400,8 @@ Le format exact des requêtes, le prompt, les schémas des fiches et l'ordre de 
 
 **Budget de tokens**
 
-- Entrée : le contenu extrait seul, jamais le HTML, jusqu'à ~120 000 caractères ; pour une image, sa copie réduite à 1 568 px sur son grand côté (RG-38, [Copie de l'image](#copie-de-limage)). L'API peut la réduire encore (budget d'environ 1,15 Mpx par image, non vérifié) : sans effet sur le résultat attendu.
-- Sortie : plafond de 4 000 tokens, 8 000 pour la seconde tentative d'une réponse coupée (RG-36) ; la longueur réelle suit la richesse du contenu.
+- Entrée : le contenu extrait seul, jamais le HTML, jusqu'à ~120 000 caractères ; pour une image, sa copie réduite à 1 568 px sur son grand côté (RG-38, [Copie de l'image](#copie-de-limage)). Haiku 5.5 la lit sans la réduire encore : elle compte au plus 3 136 tokens, un par carré de 28 px ([ADR-0043](adr/0043-haiku-5-5.md)).
+- Sortie : plafond de 12 000 tokens, dont 6 000 pour la réflexion, et 18 000 pour la seconde tentative d'une réponse coupée (RG-36) ; la longueur réelle suit la richesse du contenu.
 - Cache de prompt sur la partie fixe, le référentiel et l'outil.
 
 ### Extraction d'un élément
@@ -617,11 +617,12 @@ Mise en œuvre de RG-12 à RG-14, RG-30, RG-35 à RG-37, RG-50 à RG-59, RG-61, 
 
 - Une clé révoquée ou fausse donne `poll_failed` toutes les 15 minutes, et le batch bloque l'utilisateur jusqu'à ce que la clé soit corrigée ; visible dans les logs seulement : l'API ne l'expose pas, et Réglages n'en montre aucune alerte (hors du change `settings`, 7 décembre 2026 ; point ouvert dans le [backlog, E3-08](backlog.md#e3-08--respecter-le-budget-mensuel--m)).
 - Un batch à suivre sans `anthropic_batch_id` (aucun écrivain n'en laisse) ne peut pas être demandé : il est fermé comme aux résultats indisponibles.
-- Le suivi n'envoie rien et ne construit aucune requête (RG-12) : il ne lit que l'état et les résultats.
+- Lire un batch n'envoie rien et ne construit aucune requête (RG-12) : seuls l'état et les résultats sont lus.
+- **Secondes passes** (RG-39, change `haiku-5-5`) : une fois tous les batchs du suivi lus, en entier ou non, les éléments dont la fiche vient d'être écrite sont [contrôlés](#contrôle-de-la-fiche-et-seconde-passe), et les fiches incomplètes complétées, un appel direct après l'autre, sous le même verrou. Dans la passe de nuit, elles viennent après l'envoi : elles ne retardent jamais le batch.
 
 #### Lecture des résultats
 
-- Le fichier des résultats est lu **une ligne à la fois**, par le lecteur de Hippo et non par le flux du SDK, qui s'arrête à la première ligne illisible. Une ligne fait **4 Mio au plus** (4 194 304 octets) : une sortie de 8 000 tokens fait environ 32 Ko. La mémoire est bornée à une ligne et sa forme décodée.
+- Le fichier des résultats est lu **une ligne à la fois**, par le lecteur de Hippo et non par le flux du SDK, qui s'arrête à la première ligne illisible. Une ligne fait **4 Mio au plus** (4 194 304 octets) : une sortie de 18 000 tokens, bloc de réflexion compris, fait environ 100 Ko. La mémoire est bornée à une ligne et sa forme décodée.
 - **Ligne illisible** : pas du JSON, sans `custom_id`, d'un type de résultat inconnu, `succeeded` sans message, ou plus de 4 Mio. Elle est sautée et comptée, la lecture continue ; son élément reste sans résultat. Une ligne vide n'est pas une ligne.
 - Un résultat dont le `custom_id` n'est pas un élément `submitted` de ce batch et de cet utilisateur est ignoré et compté (`unknown`). Une ligne répétée n'est appliquée qu'une fois.
 - **Contrôle de l'enveloppe**, une fois par batch, avant la première ligne : la version de l'enveloppe enregistrée dans le batch est comparée à celle du binaire. Différente (un redéploiement entre l'envoi et les résultats), chaque réponse `succeeded` remet son élément dans la file sans tentative comptée.
@@ -633,9 +634,9 @@ Mise en œuvre de RG-12 à RG-14, RG-30, RG-35 à RG-37, RG-50 à RG-59, RG-61, 
 | Ligne | Élément ensuite |
 | --- | --- |
 | `succeeded`, enveloppe du batch différente de celle du binaire | `extracted`, `batch_id` nul, tentatives et `last_error` inchangés |
-| `succeeded`, `stop_reason = max_tokens`, première fois | `extracted`, `batch_id` nul, `incomplete_retried` à 1, sans tentative ; plafond de 8 000 la nuit suivante (RG-36) |
+| `succeeded`, `stop_reason = max_tokens`, première fois | `extracted`, `batch_id` nul, `incomplete_retried` à 1, sans tentative ; plafond de 18 000 la nuit suivante (RG-36) |
 | `succeeded`, `stop_reason = max_tokens`, déjà retentée | `failed`, `last_error = too_long` (« fiche trop longue »), sans tentative ; contenu extrait gardé (RG-36) |
-| `succeeded`, autre `stop_reason`, ou validation en échec | Une tentative, `last_error = invalid_response` ; `extracted` avec `batch_id` nul, ou `failed` à la 3e tentative (RG-35) |
+| `succeeded`, autre `stop_reason`, ou validation en échec | Une tentative, `last_error = invalid_response` ; `extracted` avec `batch_id` nul, puis [redemandée tout de suite](#réponse-rejetée-redemandée-tout-de-suite), ou `failed` à la 3e tentative (RG-35) |
 | `succeeded`, réponse valide | `analyzed` ([écriture](#écriture-dune-réponse-valide)) |
 | `succeeded`, réponse valide que la base refuse d'écrire | Une tentative, `last_error = storage_failed` ; `extracted` avec `batch_id` nul, ou `failed` à la 3e tentative (RG-35) |
 | `errored` | Une tentative, `last_error = request_errored` ; `extracted`, ou `failed` à la 3e tentative (RG-35) |
@@ -650,7 +651,7 @@ Mise en œuvre de RG-12 à RG-14, RG-30, RG-35 à RG-37, RG-50 à RG-59, RG-61, 
 
 #### Validation
 
-L'ordre de validation d'une réponse, ses classes de motif et ce qui est rejeté sont dans [`prompt/README.md`](prompt/README.md#validation-dune-réponse). Les étapes qui ne lisent pas la base tournent dans `internal/analysis`, avant la transaction ; celles qui la lisent (type, template, catégorie) dans la transaction d'écriture. La première étape en échec rejette la réponse entière : rien n'est écrit, ni fiche, ni proposition, ni tag (RG-35). Une réponse qui désigne un type ou une catégorie fusionnés entre-temps n'est pas un rejet : elle est rangée sous la cible finale, tant que la marque de suppression existe (RG-57, RG-74). Le schéma assemblé est compilé une fois au démarrage ; un schéma de fiche sans `x-schema-version` arrête le démarrage.
+L'ordre de validation d'une réponse, ses classes de motif et ce qui est rejeté sont dans [`prompt/README.md`](prompt/README.md#validation-dune-réponse). Les étapes qui ne lisent pas la base tournent dans `internal/analysis`, avant la transaction ; celles qui la lisent (type, template, catégorie) dans la transaction d'écriture. La première étape en échec rejette la réponse entière : rien n'est écrit, ni fiche, ni proposition, ni tag (RG-35). Seul écart toléré : un membre que le schéma ne connaît pas et qui est vide (`null`, `""`, `[]`, `{}`) est retiré avant la validation, et absent de la fiche enregistrée (RG-35, change `haiku-5-5`). Une chaîne vide dans un champ qui peut être `null` devient `null` : c'est ainsi que l'IA écrit une information inconnue dans le [schéma d'envoi](prompt/README.md#schéma-denvoi). Une réponse valide perd, avant son écriture, les [liens absents de la source](#liens-absents-de-la-source) (RG-37). Une réponse qui désigne un type ou une catégorie fusionnés entre-temps n'est pas un rejet : elle est rangée sous la cible finale, tant que la marque de suppression existe (RG-57, RG-74). Le schéma assemblé est compilé une fois au démarrage ; un schéma de fiche sans `x-schema-version` arrête le démarrage.
 
 **Déploiement d'un changement de schéma** : un schéma de fiche modifié sans changement de la version de l'enveloppe, déployé pendant qu'un batch est en cours, valide ses réponses contre le nouveau schéma, qui peut les rejeter avec une tentative. On déploie donc un tel changement quand aucun batch n'est en cours : la dernière ligne `analysis follow-up` du batch de la nuit donne `outcome=ended` ou `results_unavailable`.
 
@@ -684,15 +685,15 @@ Le bloc `<tags>` du référentiel (RG-52, format dans [`prompt/system-prompt.md`
 - Les tokens de **chaque** ligne `succeeded` comptent, quelle que soit son issue (appliquée, rejetée, coupée, élément supprimé, `custom_id` inconnu). Les requêtes `errored`, `expired` et `canceled` ne sont pas facturées et n'ajoutent rien.
 - Coût d'un batch, en dollars : `0,5 × ((entrée + 1,25 × écriture en cache 5 min + 2 × écriture en cache 1 h + 0,1 × lecture en cache) × prix d'entrée + sortie × prix de sortie) / 1 000 000`. La remise batch (moitié prix) et les rapports du cache sont des constantes du code ; ils se cumulent (page de tarifs d'Anthropic, relue le 7 novembre 2026). Le coût se calcule sur la répartition des deux durées d'écriture, avant leur somme dans `cache_creation_input_tokens`.
 - Une lecture coupée n'enregistre que la somme des deux durées : le coût d'un batch aux résultats indisponibles compte ses écritures en cache comme des écritures de 5 minutes, la seule durée que posent les requêtes.
-- **Prix** : `ANALYSIS_INPUT_PRICE_USD_PER_MTOK` et `ANALYSIS_OUTPUT_PRICE_USD_PER_MTOK`, prix standard de `ANALYSIS_MODEL` par million de tokens, 1 et 5 par défaut (Haiku 4.5) ; une valeur qui n'est pas un décimal fini et positif arrête le démarrage avec une erreur qui nomme la variable. Le démarrage logue le modèle et les deux prix (`analysis prices`). Les variables sont dans `infra/.env.example` ; on les change avec le modèle ou ses tarifs.
+- **Prix** : `ANALYSIS_INPUT_PRICE_USD_PER_MTOK` et `ANALYSIS_OUTPUT_PRICE_USD_PER_MTOK`, prix standard de `ANALYSIS_MODEL` par million de tokens, 0,10 et 0,50 par défaut (Haiku 5.5) ; une valeur qui n'est pas un décimal fini et positif arrête le démarrage avec une erreur qui nomme la variable, comme un autre modèle que celui par défaut sans ses deux prix. Le démarrage logue le modèle et les deux prix (`analysis prices`). Les variables sont dans `infra/.env.example` ; on les change avec le modèle ou ses tarifs.
 - Un batch compte dans le mois de sa création, même s'il finit le mois suivant (RG-81).
-- **Coût d'un appel direct** (analyse immédiate, `CallCost`) : la même formule au plein tarif, sans la remise batch (rapport 1 au lieu de 0,5) ; les rapports du cache s'appliquent au prix d'entrée standard. Exemple : l'usage qui coûte 0,0143 $ en batch coûte 0,0286 $ en appel direct. Il est enregistré dans `analysis_calls`.
-- **Dépense du mois** (`store.MonthSpend`) : somme des `cost_usd` des batchs et des appels directs de l'utilisateur dont `created_at` tombe dans `[début, fin)` du mois de Paris, chaque table filtrée par `user_id`. C'est la seule fonction lue par les deux gardes du budget : la passe de nuit et l'analyse immédiate. Les bornes du mois viennent de `schedule.MonthBounds`. `GET /api/stats` montre la même somme, par la même requête lue dans son instantané (`store.Stats`), entre les mêmes bornes (E4-11) ; un batch dont le coût n'est pas encore enregistré n'y compte pas.
+- **Coût d'un appel direct** (analyse immédiate, réponse redemandée, seconde passe, `CallCost`) : la même formule au plein tarif, sans la remise batch (rapport 1 au lieu de 0,5) ; les rapports du cache s'appliquent au prix d'entrée standard. Exemple : l'usage qui coûte 0,0143 $ en batch coûte 0,0286 $ en appel direct. Il est enregistré dans `analysis_calls`.
+- **Dépense du mois** (`store.MonthSpend`) : somme des `cost_usd` des batchs et des appels directs de l'utilisateur dont `created_at` tombe dans `[début, fin)` du mois de Paris, chaque table filtrée par `user_id`. C'est la seule fonction lue par les gardes du budget : la passe de nuit et chaque appel direct. Les bornes du mois viennent de `schedule.MonthBounds`. `GET /api/stats` montre la même somme, par la même requête lue dans son instantané (`store.Stats`), entre les mêmes bornes (E4-11) ; un batch dont le coût n'est pas encore enregistré n'y compte pas.
 
 #### Logs
 
-- Une ligne par batch suivi (`analysis follow-up`) : `user_id`, `batch_id`, `anthropic_batch_id`, `outcome` (`in_progress`, `ended`, `results_unavailable`, `poll_failed`, `read_failed`, `not_in_progress`), compteurs (`analyzed`, `invalid`, `cut`, `too_long`, `errored`, `requeued`, `failed`, `deleted`, `unknown`, `unreadable_lines`, `without_result`), sommes de tokens, `cost_usd`, `duration_ms`. Pour `poll_failed` et `read_failed`, seulement le statut HTTP et la classe d'erreur ; quand la classe est `store`, la ligne porte aussi `error`, le texte de l'erreur de la base, qui ne cite que des identifiants et des colonnes. Un réglage de la lecture coupée qui échoue donne une ligne à part, `analysis follow-up: record the cut read`, au niveau erreur avec `error_type=store` et ce seul texte. Une réponse réglée en `storage_failed` est comptée dans `invalid`. Niveau : info pour `ended` et `in_progress`, avertissement pour les autres, erreur quand une écriture de la base a échoué.
-- Une ligne par élément, au niveau debug (`analysis follow-up item`) : `item_id`, `outcome`, `reason` (classe de motif de la validation) ou `error_type` (type d'erreur de l'API, borné à `[a-z_]`, 64 caractères au plus, `other` sinon). Pour le repli `storage_failed`, la ligne sort au niveau erreur, avec `error_type=store` et `error`.
+- Une ligne par batch suivi (`analysis follow-up`) : `user_id`, `batch_id`, `anthropic_batch_id`, `outcome` (`in_progress`, `ended`, `results_unavailable`, `poll_failed`, `read_failed`, `not_in_progress`), compteurs (`analyzed`, `invalid`, `cut`, `too_long`, `errored`, `requeued`, `failed`, `deleted`, `unknown`, `unreadable_lines`, `without_result`), nombre de membres inconnus vides retirés des réponses (`removed_members`, jamais leurs noms), nombre de liens retirés des fiches (`removed_links`, jamais leurs adresses), sommes de tokens, `cost_usd`, `duration_ms`. Pour `poll_failed` et `read_failed`, seulement le statut HTTP et la classe d'erreur ; quand la classe est `store`, la ligne porte aussi `error`, le texte de l'erreur de la base, qui ne cite que des identifiants et des colonnes. Un réglage de la lecture coupée qui échoue donne une ligne à part, `analysis follow-up: record the cut read`, au niveau erreur avec `error_type=store` et ce seul texte. Une réponse réglée en `storage_failed` est comptée dans `invalid`. Niveau : info pour `ended` et `in_progress`, avertissement pour les autres, erreur quand une écriture de la base a échoué.
+- Une ligne par élément, au niveau debug (`analysis follow-up item`) : `item_id`, `outcome`, `reason` (classe de motif de la validation), `removed_members` et `removed_links` s'il y en a, ou `error_type` (type d'erreur de l'API, borné à `[a-z_]`, 64 caractères au plus, `other` sinon). Pour le repli `storage_failed`, la ligne sort au niveau erreur, avec `error_type=store` et `error`.
 - Jamais une réponse, une fiche, un titre, un nom de tag ou de catégorie, un message du validateur ni le message d'erreur de l'API ; un test le vérifie.
 
 ### Analyse immédiate
@@ -701,8 +702,8 @@ Mise en œuvre de RG-12 à RG-14, RG-33, RG-35, RG-36, RG-61 à RG-64, RG-79 à 
 
 **Requête**
 
-- Celle que porterait le batch de la nuit pour cet élément, octet pour octet : le membre `params` de son segment (`Requests.WriteParams`), avec la partie fixe du prompt, le référentiel, l'outil forcé, le plafond de sortie (8 000 après une réponse coupée, RG-36), la copie de l'image (RG-38), à partir du contenu conservé (RG-63). Format : [`prompt/`](prompt/README.md).
-- Envoyée **une seule fois** à l'API Messages, au plein tarif, sans aucune nouvelle tentative, ni de Hippo ni du SDK : un second envoi serait une seconde facture ([client Anthropic](dev/conventions-backend.md#http-sortant)).
+- Celle que porterait le batch de la nuit pour cet élément, octet pour octet : le membre `params` de son segment (`Requests.WriteParams`), avec la partie fixe du prompt, le référentiel, l'outil, la réflexion, le plafond de sortie (18 000 après une réponse coupée, RG-36), la copie de l'image (RG-38), à partir du contenu conservé (RG-63). Format : [`prompt/`](prompt/README.md).
+- Envoyée **une seule fois** à l'API Messages, au plein tarif, sans aucune nouvelle tentative d'un appel resté sans réponse, ni de Hippo ni du SDK : un second envoi serait une seconde facture. Deux autres appels peuvent suivre une réponse reçue : la [même requête après un rejet](#réponse-rejetée-redemandée-tout-de-suite), puis une [seconde passe](#contrôle-de-la-fiche-et-seconde-passe). Trois appels au plus pour une analyse ([client Anthropic](dev/conventions-backend.md#http-sortant)).
 - Corps écrit dans un fichier temporaire sans nom, 128 Mo au plus (`MaxMessageBody`, limite des requêtes de l'API, `413 request_too_large` au-delà, lue le 30 novembre 2026 sur https://platform.claude.com/docs/en/api/errors ; une requête de 120 000 caractères et d'une image réduite fait moins de 2 Mo).
 - Statuts acceptés : `extracted`, `analyzed` (réanalyse immédiate), `failed`.
 
@@ -710,52 +711,117 @@ Mise en œuvre de RG-12 à RG-14, RG-33, RG-35, RG-36, RG-61 à RG-64, RG-79 à 
 
 1. **Élément** : inconnu, supprimé ou d'un autre utilisateur, `404` ; privé, `409 private-item` ; `queued`, `409 not-ready` ; `submitted`, `409 already-submitted`. Rien n'est encore verrouillé : un élément privé n'attend ni ne prend jamais le verrou.
 2. **Clé d'API** absente, ou service en cours d'arrêt : `503 analysis-unavailable`.
-3. **Une analyse à la fois** : le verrou de la passe de nuit, pris sans attendre ; déjà tenu (autre analyse immédiate, passe de nuit, suivi, réconciliation), `409 analysis-busy`. Il est gardé jusqu'à l'écriture du coût et de l'élément. L'attente peut durer : jusqu'à 10 minutes pendant l'envoi d'un batch ou la lecture de ses résultats, 3 minutes pendant un autre appel direct. Une passe de nuit, un suivi ou une réconciliation qui commencent pendant un appel attendent sa fin.
+3. **Une analyse à la fois** : le verrou de la passe de nuit, pris sans attendre ; déjà tenu (autre analyse immédiate, passe de nuit, suivi, réconciliation), `409 analysis-busy`. Il est gardé jusqu'à l'écriture du coût et de l'élément. L'attente peut durer : jusqu'à 10 minutes pendant l'envoi d'un batch ou la lecture de ses résultats, 4 minutes pendant une autre analyse immédiate, une trentaine de minutes pendant les secondes passes d'une nuit (quelques minutes en pratique). Une passe de nuit, un suivi ou une réconciliation qui commencent pendant un appel attendent sa fin.
 4. **Élément relu** sous le verrou : mêmes refus qu'à l'étape 1.
 5. **Budget (RG-81)** : [dépense du mois](#tokens-et-coût) de Paris `>=` `MONTHLY_BUDGET_USD`, `409 budget-exceeded`, logué `budget_reached`. Lue sous le verrou : aucun autre appel ni batch ne passe la garde en même temps. **Un batch en cours sans coût enregistré ne bloque pas**, à la différence de la passe de nuit : il n'a pas de coût connu pendant des minutes ou des heures après 2 h, et le bloquer rendrait l'analyse immédiate inutilisable la plupart des matins. Le dépassement est borné au coût d'un batch et d'un appel.
 6. **Construction** de la requête, copie de l'image comprise. Élément supprimé entre-temps, `404` ; enfant de copie qui ne démarre pas (`copier_unavailable`), disque plein (`storage_unavailable`) ou requête trop grande (`too_large`), `503`.
-7. **Dernière relecture**, juste avant l'envoi : supprimé, `404` ; privé, `409 private-item` ; autre statut, son refus. Rien n'est envoyé. Pour un élément coché Privé, il ne reste comme fenêtre que l'envoi lui-même, comme pour un batch.
+7. **Dernière relecture**, juste avant l'envoi : supprimé, `404` ; privé, `409 private-item` ; autre statut, son refus ; budget relu. Rien n'est envoyé. Pour un élément coché Privé, il ne reste comme fenêtre que l'envoi lui-même, comme pour un batch.
 
 **Issue**
 
 | Réponse | Élément ensuite | Réponse HTTP |
 | --- | --- | --- |
-| Valide | `analyzed` ([écriture](#écriture-dune-réponse-valide)) | `200` avec l'élément |
-| Invalide (validation en échec, autre `stop_reason`) | Une tentative, `last_error = invalid_response` ; `extracted`, fiche gardée s'il en avait une, ou `failed` à la 3e tentative (RG-35) | `200` avec l'élément |
+| Valide | `analyzed` ([écriture](#écriture-dune-réponse-valide)), puis [contrôle et seconde passe](#contrôle-de-la-fiche-et-seconde-passe) | `200` avec l'élément tel qu'il est à la fin ; `404` s'il a été supprimé entre-temps |
+| Invalide (validation en échec, autre `stop_reason`) | Une tentative, `last_error = invalid_response` ; `extracted`, fiche gardée s'il en avait une, puis [redemandée tout de suite](#réponse-rejetée-redemandée-tout-de-suite), ou `failed` à la 3e tentative (RG-35) | `200` avec l'élément tel qu'il est à la fin |
 | Refusée par le service comme invalide (`400 invalid_request_error`), hors facturation | Une tentative, `last_error = request_errored` ; même suite | `200` avec l'élément |
-| Coupée (`max_tokens`), première fois | `extracted`, `incomplete_retried` à 1, sans tentative ; prochaine analyse, de nuit ou immédiate, à 8 000 tokens ; la fiche d'une réanalyse reste (RG-36) | `200` avec l'élément |
+| Coupée (`max_tokens`), première fois | `extracted`, `incomplete_retried` à 1, sans tentative ; prochaine analyse, de nuit ou immédiate, à 18 000 tokens ; la fiche d'une réanalyse reste (RG-36) | `200` avec l'élément |
 | Coupée, déjà retentée | `failed`, `last_error = too_long`, sans tentative (RG-36) | `200` avec l'élément |
 | Valide, que la base refuse d'écrire | Une tentative, `last_error = storage_failed` ; même suite que l'invalide | `200` avec l'élément |
 | Aucune réponse utilisable : `400 invalid_request_error` de facturation (crédit épuisé, limite de dépense atteinte, reconnu à son message, logué `billing`), autre refus du service (401, 402, 403, 404, 409, 413, 429), erreur du service (500, 504, 529), délai, connexion perdue, réponse illisible ou de plus de 4 Mio, arrêt du service | Rien n'est écrit, aucune tentative | `503 analysis-unavailable` |
 | Élément supprimé pendant l'appel | Rien n'est écrit (RG-79), ni proposition ni tag | `404` |
 
 - La réponse est appliquée par le code d'une ligne de batch ([issue de chaque ligne](#issue-de-chaque-ligne)), sans copie : seule la condition d'écriture change. Au lieu de « encore `submitted` dans ce batch », l'élément doit être `extracted`, `analyzed` ou `failed` et non supprimé. Toute écriture d'un appel direct remet `batch_id` à nul.
-- **Élément en échec** : il part de zéro tentative et sans `last_error`, comme après « Relancer ». Une réponse invalide le met en `extracted` avec une tentative. Sans réponse utilisable, il reste `failed` avec ses compteurs.
+- **Élément en échec** : il part de zéro tentative et sans `last_error`, comme après « Relancer ». Une réponse invalide le met en `extracted` avec une tentative (deux si la réponse redemandée l'est aussi). Sans réponse utilisable, il reste `failed` avec ses compteurs.
 - **Élément modifié pendant l'appel** : le résultat est écrit quoi qu'il ait subi, sauf sa suppression. Coché Privé, il le garde (RG-13, RG-14) ; une correction à la main reste (RG-61) ; une épingle ou une annotation ne fait pas perdre un résultat payé ; remis en file par « Relancer », il est analysé par l'appel et la nuit ne le reprend pas.
 - Une réanalyse immédiate invalide ou coupée d'un élément devenu privé revient à `analyzed` avec sa fiche ([réanalyse en file annulée](#issue-de-chaque-ligne)).
 
 **Coût**
 
-- Chaque appel qui a reçu une réponse (valide, invalide, coupée, élément supprimé) enregistre une ligne [`analysis_calls`](#modèle-de-données) au [plein tarif](#tokens-et-coût), dans sa propre transaction, **avant** l'élément : un élément supprimé, ou dont l'écriture échoue, garde son coût. Si cette ligne ne s'écrit pas, l'erreur est loguée (`cost_not_recorded`) et l'issue est appliquée quand même.
+- Chaque appel qui a reçu une réponse (valide, invalide, coupée, élément supprimé) enregistre une ligne [`analysis_calls`](#modèle-de-données) au [plein tarif](#tokens-et-coût), dans sa propre transaction, **avant** l'élément : un élément supprimé, ou dont l'écriture échoue, garde son coût. Si cette ligne ne s'écrit pas, l'erreur est loguée (`cost_not_recorded`) et l'issue est appliquée quand même, sans autre appel : une dépense non enregistrée ne se répète pas (RG-81).
 - **Appel sans réponse** (délai, connexion perdue, arrêt, crash) : facturé peut-être, il n'est pas enregistré, faute de tokens connus. Perte acceptée le 30 novembre 2026 avec Ghislain : quelques centimes au plus par cas, bornée par les crédits prépayés ([ADR-0021](adr/0021-garde-fous-couts.md), inchangé), un appel à la fois et l'absence de nouvelle tentative. Chaque cas est logué (`no_answer`, avec l'id de l'élément), ce qui permet de le compter.
 
 **Délais et arrêt**
 
 - Une fois le verrou pris, le travail ne dépend plus du client : un client qui se déconnecte (appli mise en arrière-plan, changement de réseau) n'annule pas un appel peut-être déjà facturé. Le résultat est écrit ; l'appli le reçoit à sa synchronisation suivante.
-- Bornes : 4 minutes pour tout le travail sous le verrou (`DirectAnalysisTimeout` : construction, copie de l'image, appel, écritures), dont 3 minutes pour l'appel (`DirectCallTimeout`) et 30 s pour la copie de l'image ; 10 s pour chaque écriture après la réponse. Le serveur HTTP accorde 5 minutes à la réponse de la route ([API REST](#api-rest)).
+- Bornes : 4 minutes pour tout le travail sous le verrou (`DirectAnalysisTimeout` : construction, copie de l'image, appels, écritures), dont 3 minutes au plus par appel (`DirectCallTimeout`) et 30 s pour la copie de l'image ; 10 s pour chaque écriture après la réponse. Le serveur HTTP accorde 5 minutes à la réponse de la route ([API REST](#api-rest)).
 - **Arrêt du service** : dès le début de l'arrêt du serveur HTTP, l'appel en cours est abandonné (`Pass.Abort`) : rien n'est écrit, aucun coût, la route répond `503`, et l'arrêt n'attend pas son délai de grâce de 10 s. La passe est fermée (`Pass.Close`) après ses goroutines et avant la base : aucune écriture dans une base fermée. Une passe fermée répond `503`.
 
 **Logs**
 
-- Une ligne par analyse immédiate (`immediate analysis`) : `user_id`, `item_id`, `outcome`, `reason` (classe de motif de la validation), `status` et `error_type` d'un refus du service, tokens, `cost_usd`, `duration_ms`. `outcome` est une issue (`analyzed`, `invalid`, `cut`, `too_long`, `errored`, `deleted`) ou un refus (`not_found`, `private_item`, `not_ready`, `already_submitted`, `no_api_key`, `analysis_busy`, `budget_reached`, `no_answer`, `server_error`, `rejected`, `billing`, `unreadable`, `stopped`, `copier_unavailable`, `storage_unavailable`, `too_large`, `failed`).
+- Une ligne par analyse immédiate (`immediate analysis`) : `user_id`, `item_id`, `outcome`, `reason` (classe de motif de la validation), `removed_members` et `removed_links` s'il y en a, `status` et `error_type` d'un refus du service, tokens, `cost_usd`, `duration_ms`. `outcome` est une issue (`analyzed`, `invalid`, `cut`, `too_long`, `errored`, `deleted`) ou un refus (`not_found`, `private_item`, `not_ready`, `already_submitted`, `no_api_key`, `analysis_busy`, `budget_reached`, `no_answer`, `server_error`, `rejected`, `billing`, `unreadable`, `stopped`, `copier_unavailable`, `storage_unavailable`, `too_large`, `failed`).
 - Jamais un titre, un contenu, une réponse, une fiche, le message de l'API ni celui du validateur ; un test le vérifie.
+
+### Réponse rejetée redemandée tout de suite
+
+Mise en œuvre de RG-35, avec RG-12, RG-80, RG-81 et RG-90 (change `haiku-5-5`, décembre 2026), dans `internal/analysis/retry.go`. L'envoi et l'application de la réponse sont ceux de l'analyse immédiate (`Pass.ask`), sans copie.
+
+- **Quand** : une réponse vient d'être rejetée, par la validation ou dans la transaction d'écriture (type, template, catégorie), et son élément n'est pas passé en `failed`. La tentative est déjà comptée. La même requête repart **une seule fois**, par un appel direct.
+- **Jamais** après une réponse coupée (RG-36), un `stop_reason` `refusal`, une requête que le service refuse, une réponse valide que la base n'a pas pu écrire, ni pour une seconde passe.
+- **Requête** : reconstruite depuis la base, référentiel compris : rien de ce qui est devenu privé ne part (RG-12).
+- **Gardes, juste avant l'appel** : aucun arrêt demandé ; élément relu, qui existe, n'est pas privé et est encore `extracted` ; dépense du mois sous `MONTHLY_BUDGET_USD`. Le coût est enregistré comme celui de tout appel direct.
+- **Issue** : celle d'une analyse immédiate. Une seconde réponse rejetée, ou une requête refusée comme invalide, compte sa tentative. Sans réponse utilisable, l'élément reste comme le premier rejet l'a laissé. Une réponse valide passe ensuite au contrôle et, s'il le faut, à la seconde passe, avec un référentiel relu.
+- **Analyse immédiate** : dans la même requête HTTP, sous le même verrou et la même borne de 4 minutes, s'il reste 90 secondes.
+- **Batch** : avec les secondes passes, après l'envoi de la nuit, dans leurs bornes ([ci-dessous](#contrôle-de-la-fiche-et-seconde-passe)), aussi quand la lecture des résultats a été coupée. Un élément déjà reparti dans le batch de la nuit est `submitted` : il est laissé.
+- **Logs** : une ligne par nouvelle demande (`analysis retry`), avec les champs et les issues de `immediate analysis`, plus `changed` (l'élément n'attend plus) et `no_time`. La ligne `immediate analysis` garde l'issue de la première réponse.
+
+### Liens absents de la source
+
+Mise en œuvre de RG-37 (change `haiku-5-5`, décembre 2026), sans IA ni E/S : `schema.RemoveLinks` et `factcheck.Links`.
+
+- **Quand** : avant l'écriture de toute fiche d'un lien ou d'une note, première ou seconde, et avant la comparaison des deux. Le texte de recherche suit la fiche enregistrée. Les liens d'une image restent : il n'y a pas de texte à comparer.
+- **Adresses gardées** : celles du contenu et de la note de capture, avec ou sans `https://`, celle de l'élément, et la racine de son site. `http` ou `https`, `www.`, la barre finale, la ponctuation qui suit, la casse de l'hôte et l'encodage (`/Café`, `/Caf%C3%A9`) ne comptent pas. Pour l'adresse de l'élément seulement, les paramètres de tracking et le fragment non plus (RG-05). Une partie d'une adresse plus longue n'est pas la même adresse, et une adresse sans hôte (`https:///docs`) n'en est pas une.
+- **Retrait** : l'entrée de `links` disparaît ; `resource.url` et `place.website` passent à `null`. Les champs qui sont des liens sont lus dans le schéma de la fiche (motif `^https?://`) ; un test échoue si un schéma ajoute un lien sans ce motif.
+- **Pas touchée** : une adresse dans un texte ou un bloc de code. Le [jeu de test](prompt/eval-set.md#contrôles-automatiques-bloquants) la signale, et une seconde fiche qui en ajoute une est refusée.
+- L'extraction ne garde pas la cible des liens d'une page : seules survivent les adresses écrites en toutes lettres et celle de l'élément.
+- **Logs** : le nombre de liens retirés (`removed_links`), jamais leurs adresses.
+
+### Contrôle de la fiche et seconde passe
+
+Mise en œuvre de RG-39, avec RG-12, RG-14, RG-37, RG-41, RG-61, RG-62, RG-64, RG-70 et RG-79 à RG-81 (change `haiku-5-5`, décembre 2026). Contrôle et comparaison dans `internal/analysis/factcheck`, sans IA ni E/S ; appel et gardes dans `internal/analysis/second_pass.go` ; lecture et écriture dans `internal/store/completion.go`.
+
+**Quand**
+
+- La première fiche est écrite comme toujours. Elle est ensuite relue avec l'élément et son contenu, en une lecture, et contrôlée.
+- Aucune seconde passe : image, `content_ok` faux (RG-37), fiche `resource`, contenu vide, élément qui n'est plus `analyzed`, ou aucun fait manquant.
+- **Analyse immédiate** : dans la même requête HTTP, sous le même verrou et la même borne de 4 minutes, avec les octets du système du premier appel. Elle ne commence que s'il reste 90 secondes.
+- **Batch** : après la lecture de tous les batchs du suivi, une à la fois, avec les [réponses redemandées](#réponse-rejetée-redemandée-tout-de-suite), le référentiel relu avant chaque appel (un tag ou une catégorie qui ne doit plus partir ne part pas, RG-12). Aucune ne commence après 30 minutes. La première sans réponse utilisable arrête la série, sauf un `400 invalid_request_error` hors facturation, qui ne concerne que son élément ; le budget atteint et un coût qui ne s'enregistre pas l'arrêtent aussi. La liste est en mémoire : les éléments non atteints ne sont pas complétés plus tard.
+
+**Faits et passages manquants**
+
+- Faits : les nombres et versions, les options (`--option`, `-Xmx512m`), les noms à points, les noms `snake_case` et `CLÉ=valeur` du contenu. Présents s'ils sont dans un texte ou un nombre de la fiche, ou dans le titre, quelle que soit l'écriture : séparateurs français ou anglais, nombre en lettres, heures en minutes.
+- Écartés : les passages qui ne sont qu'une date, un temps de lecture, une note ou un compte (avis, commentaires, commits), les phrases qui renvoient à d'autres pages (« À lire aussi… », « Vous aimerez aussi… », « Voir aussi : … »), sauf si elles contiennent une option, un nom de code ou `CLÉ=valeur`, les numéros d'une liste ou d'une étape.
+- 40 passages de 300 caractères au plus partent à l'IA, dans l'ordre du contenu.
+
+**Requête** : même modèle, même outil, même réflexion, même système que la première ; plafond de 18 000 tokens ; un message de quatre blocs ([format](prompt/system-prompt.md#message-utilisateur--la-seconde-passe)).
+
+**Gardes, juste avant l'appel, dans cet ordre** : aucun arrêt demandé ; élément relu, qui existe, n'est pas privé et est encore `analyzed` avec la fiche contrôlée (même `analyzed_at`) ; dépense du mois sous `MONTHLY_BUDGET_USD`. L'appel part une fois, sans nouvelle tentative. Une réponse reçue est enregistrée dans `analysis_calls`, quel que soit son sort.
+
+**La seconde fiche remplace la première** si sa réponse est valide ([validation sans la base](prompt/README.md#validation-dune-réponse)) et si, comparée à la première fiche et au titre enregistré :
+
+1. elle a le même template que la première fiche (le type a pu être corrigé à la main) ;
+2. elle apporte au moins un fait manquant et garde tous les faits du contenu que la première avait ;
+3. elle n'a aucun nombre ni mot de code absent du contenu et de la première fiche, et, dans un texte ou un bloc de code, aucune adresse absente de la première fiche et des [adresses gardées](#liens-absents-de-la-source) (RG-37) ;
+4. aucune liste de premier niveau n'est plus courte, aucun champ rempli n'est vidé, chaque bloc de code est encore entier, et le texte de recherche n'est pas plus court.
+
+Sinon la première fiche reste. Il n'y a jamais de troisième passe.
+
+**Écriture** (`store.CompleteFiche`) : une transaction, seulement si l'élément n'est pas supprimé et est encore `analyzed` avec le même `analyzed_at`. Coché Privé pendant l'appel, il garde le résultat (RG-14) ; remis en file par « Relancer », il garde sa première fiche et la nuit le refait. Changent : la fiche, le texte de recherche, les versions (modèle, prompt, enveloppe, schéma), `updated_at` et `change_seq`. Type, catégorie, tags, titre, langue, fraîcheur, `analyzed_at`, position et statut de lecture ne bougent pas : l'élément ne revient pas à la revue. La réponse ne crée ni catégorie, ni type, ni tag.
+
+**Échec** : la première fiche reste, sans tentative comptée ni `last_error`. Un arrêt coupe l'appel en cours ; rien n'est écrit ni enregistré.
+
+**Logs**
+
+- Une ligne par seconde passe (`second pass`) : `user_id`, `item_id`, `outcome`, `missing_before` et `missing_after` (faits manquants de la fiche enregistrée, avant et après), `removed_members` et `removed_links` s'il y en a, `error_type` (`store` ou `cost_not_recorded`) d'un échec de la base, tokens et `cost_usd` d'une réponse reçue, `duration_ms`.
+- `outcome` : `completed` ; première fiche gardée après une réponse, `invalid`, `cut`, `other_template`, `nothing_added`, `fact_lost`, `fact_invented`, `link_invented`, `list_shortened`, `member_emptied`, `code_altered`, `text_shortened`, `changed` (élément supprimé ou remis en file) ; sans réponse utilisable, `errored`, `server_error`, `rejected`, `billing`, `no_answer`, `unreadable`, `stopped` ; non envoyée, `no_time`, `private_item`, `changed`, `budget_reached`, `stopped` ; `failed`.
+- Une ligne par utilisateur pour les appels directs d'un suivi (`second passes`) : `retried` (réponses redemandées), `completed` et `kept` (secondes passes), `not_reached`, `duration_ms`. `not_reached` compte les éléments restants quand la série s'arrête, contrôlés ou non.
+- Jamais un passage, un fait, une fiche ni un message d'erreur ; un test le vérifie.
 
 ### Relancer
 
 Mise en œuvre de RG-14, RG-35, RG-36 et RG-90 par E3-07 (change `analyze-and-retry`, novembre 2026). `Pass.Retry` et `store.RetryItem`.
 
 - Une transaction `BEGIN IMMEDIATE`, sans le verrou de la passe ni le budget : rien n'est envoyé. La réanalyse se fait la nuit suivante, au tarif du batch.
-- **Élément `failed`** : `extracted`, `batch_id` nul, `attempts` à 0, `last_error` nul. `incomplete_retried` est gardé : un élément en échec « fiche trop longue » a encore une tentative à 8 000 tokens.
+- **Élément `failed`** : `extracted`, `batch_id` nul, `attempts` à 0, `last_error` nul. `incomplete_retried` est gardé : un élément en échec « fiche trop longue » a encore une tentative à 18 000 tokens.
 - **Élément `analyzed`** : `extracted` pour une réanalyse la nuit suivante (**réanalyse en file**) ; sa fiche, son classement et `analyzed_at` restent jusqu'à la nouvelle fiche (RG-36), écrite selon les mêmes règles (RG-61, RG-62).
 - **Refus**, rien n'est écrit : inconnu, supprimé ou d'un autre utilisateur, `404` ; privé, `409 private-item` (RG-14) ; `queued`, `extracted` ou `submitted`, `409 not-retryable`.
 - Un élément relancé pendant la passe de nuit n'est pas dans sa sélection : il attend la nuit suivante. Relancé pendant son analyse immédiate, il reçoit le résultat de l'appel.
@@ -1505,19 +1571,26 @@ Deux conteneurs : le service Go et un sidecar Tailscale qui le publie en HTTPS s
 
 ## Coûts et garde-fous
 
-À 20 éléments par jour, la V1 coûte environ 2 à 4 $ par mois selon la part de contenus techniques ([ADR-0021](adr/0021-garde-fous-couts.md)).
+À 20 éléments par jour, la V1 coûte environ **0,85 à 1,25 $ par mois** ([ADR-0043](adr/0043-haiku-5-5.md)) ; avec Haiku 4.5, c'était 2 à 4 $.
 
-Tarifs de Haiku 4.5 relevés le 7 novembre 2026 : 1 $ / 5 $ par million de tokens (entrée / sortie), moitié prix via l'API Batch. Ils sont en configuration, à vérifier sur la page de tarifs d'Anthropic quand le modèle change ([prix et formule du coût](#tokens-et-coût)).
+- **Batch** : 0,50 à 0,90 $, selon la part d'articles techniques.
+- **Appels directs** : environ 0,35 $, avec les fréquences du [passage de validation](../backend/testdata/eval/reports/2026-12-16-prompt-v5-2.md) du jeu de test (16 décembre 2026, 36 fiches) : 2 réponses redemandées et 5 secondes passes. Les analyses immédiates demandées à la main viennent en plus.
+- **Au pire** : rien que des articles techniques, chacun redemandé puis complété, environ 4,70 $ par mois, tout près du budget de 5 $, qui arrête alors le reste (RG-81).
 
-| Cas | Hypothèse | Coût par élément (batch) |
+Tarifs de Haiku 5.5 relevés le 15 décembre 2026 : 0,10 $ / 0,50 $ par million de tokens (entrée / sortie), moitié prix via l'API Batch. Ils sont en configuration, à vérifier sur la page de tarifs d'Anthropic quand le modèle change ([prix et formule du coût](#tokens-et-coût)).
+
+Tokens mesurés au même passage, réflexion comprise dans la sortie. Les coûts sont calculés sans le gain du cache, qui n'est pas garanti.
+
+| Cas | Hypothèse | Coût par élément |
 | --- | --- | --- |
-| Astuce, recette, lieu, note | 4 500 tokens entrée, 500 sortie | ~0,0035 $ |
-| Article technique | 6 000 tokens entrée, 2 000 sortie | ~0,008 $ |
-| Très long contenu | 30 000 tokens entrée, 4 000 sortie | ~0,025 $ |
-| Capture d'écran | image + prompt, 800 sortie | ~0,004 $ |
-| Analyse immédiate (hors batch, plein tarif) | contenu habituel ; article long | ~0,02 $ ; ~0,05 $ |
+| Astuce, recette, lieu, note (batch) | 12 000 tokens entrée, 1 000 sortie | ~0,0009 $ |
+| Article technique (batch) | 13 500 tokens entrée, 3 300 sortie | ~0,0015 $ |
+| Très long contenu (batch) | calcul, pas une mesure : 56 000 tokens entrée, 6 000 sortie | ~0,0043 $ |
+| Capture d'écran (batch) | calcul, pas une mesure : 14 600 tokens entrée, image comprise, 1 300 sortie | ~0,0011 $ |
+| Analyse immédiate ou réponse redemandée (plein tarif) | élément court ; article technique | ~0,0017 $ ; ~0,0030 $ |
+| Seconde passe (plein tarif) | article technique : 15 700 tokens entrée, 3 500 sortie | ~0,0033 $ |
 
-**Garde-fous** : crédits prépayés sans recharge automatique ; budget mensuel applicatif (`MONTHLY_BUDGET_USD`, 5 $) vérifié avant chaque envoi ; plafonds de 200 éléments et 200 Mio par batch, ~120 000 caractères en entrée, 4 000 tokens en sortie. Clé d'API dédiée au projet. Pour le batch de la nuit, les gardes s'appliquent dans cet ordre : clé d'API, batch sans coût enregistré, budget du mois ([détail](#envoi-du-batch-de-la-nuit)). Pour l'analyse immédiate, une à la fois, budget vérifié sous le verrou ([ordre des refus](#analyse-immédiate)). Aucune nouvelle tentative automatique d'un envoi : un envoi de batch à l'issue inconnue est réconcilié plutôt que renvoyé, un appel direct sans réponse n'est pas renvoyé.
+**Garde-fous** : crédits prépayés sans recharge automatique ; budget mensuel applicatif (`MONTHLY_BUDGET_USD`, 5 $) vérifié avant chaque envoi ; plafonds de 200 éléments et 200 Mio par batch, ~120 000 caractères en entrée, 12 000 tokens en sortie (18 000 pour une réponse coupée retentée ou une seconde passe). Clé d'API dédiée au projet. Pour le batch de la nuit, les gardes s'appliquent dans cet ordre : clé d'API, batch sans coût enregistré, budget du mois ([détail](#envoi-du-batch-de-la-nuit)). Pour l'analyse immédiate, une à la fois, budget vérifié sous le verrou ([ordre des refus](#analyse-immédiate)). Une réponse rejetée redemandée une fois et une seconde passe au plus par analyse, budget relu avant chaque appel ([gardes](#contrôle-de-la-fiche-et-seconde-passe)) . Aucune nouvelle tentative automatique d'un envoi : un envoi de batch à l'issue inconnue est réconcilié plutôt que renvoyé, un appel direct sans réponse n'est pas renvoyé.
 
 ## Risques et points à vérifier
 

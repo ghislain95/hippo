@@ -338,7 +338,7 @@ func newPass(t *testing.T, st *store.Store, assets *assetfs.Dir, clock *testCloc
 	}
 	ai := analysistest.New(clock.Now)
 	cfg := analysis.PassConfig{
-		Store: st, Analyzer: ai, Model: "claude-haiku-4-5", Prompt: p, BudgetUSD: testBudgetUSD, Location: paris, Now: clock.Now,
+		Store: st, Analyzer: ai, Model: "claude-haiku-5-5", Prompt: p, BudgetUSD: testBudgetUSD, Location: paris, Now: clock.Now,
 		Prices: analysis.Prices{InputPerMTok: 1, OutputPerMTok: 5}, Assets: assets, Temp: tmp, Logger: logger,
 		// Links and notes only: no image is copied in these tests.
 		Copier: imagecopy.NewCopier([]string{"/nonexistent/hippo", imagecopy.ChildCommand}, imagecopy.DefaultLimits()),
