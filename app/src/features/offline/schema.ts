@@ -2,7 +2,7 @@ import type { CacheDb, CacheExecutor } from '@/features/offline/db/CacheDb';
 import { sha256Hex } from '@/features/offline/sha256';
 
 /** The schema version of the copy this build creates (`PRAGMA user_version`, design D3). */
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
 
 /** The live copy's tables, or the next copy's a full sync fills (design D8). */
 export type CopyTarget = 'live' | 'next';
@@ -143,6 +143,19 @@ export const MIGRATIONS: readonly ((tx: CacheExecutor) => Promise<void>)[] = [
       ALTER TABLE sync_state ADD COLUMN review_known INTEGER NOT NULL DEFAULT 0;
       ALTER TABLE sync_state ADD COLUMN last_review_ms INTEGER;`);
   },
+  // Entry 3: the morning editions (news-today design D4), and when the last complete refresh of
+  // them was listed. Not in `tablesOf`: a full sync replaces the library and leaves them. `body` is
+  // the Edition as answered, but for its `read_at`: `read` alone tells whether it is read.
+  async (tx) => {
+    await tx.exec(`
+      CREATE TABLE editions (
+        date TEXT PRIMARY KEY,
+        made_at TEXT NOT NULL,
+        read INTEGER NOT NULL CHECK (read IN (0, 1)),
+        body TEXT NOT NULL
+      ) STRICT;
+      ALTER TABLE sync_state ADD COLUMN editions_checked_ms INTEGER;`);
+  },
 ];
 
 /**
@@ -187,8 +200,9 @@ export async function openCopy(db: CacheDb, fingerprint: string): Promise<void> 
       await tx.exec(`
         DELETE FROM items; DELETE FROM item_tags; DELETE FROM categories;
         DELETE FROM content_types; DELETE FROM tags; DELETE FROM items_fts;
+        DELETE FROM editions;
         UPDATE sync_state SET sync_token = NULL, next_cursor = NULL, last_success_ms = NULL,
-          review_known = 0, last_review_ms = NULL;`);
+          review_known = 0, last_review_ms = NULL, editions_checked_ms = NULL;`);
     } else if (state?.next_cursor == null) {
       // Leftovers of a killed app with no cursor to resume them; with a cursor, the next sync
       // continues the interrupted full sync into them (D8).

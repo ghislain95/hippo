@@ -19,7 +19,7 @@ import {
 } from 'react-native';
 
 import { createApiClient, type ApiClient } from '@/api/client';
-import { lastPage } from '@/features/offline/__fixtures__/builders';
+import { lastPage, type Edition } from '@/features/offline/__fixtures__/builders';
 import { answers, TEST_SERVER_URL, TEST_TOKEN } from '@/features/offline/__fixtures__/fakeServer';
 import {
   imageOptions,
@@ -274,6 +274,11 @@ export type App = Harness & {
 export type AppOptions = {
   /** What the copy holds, synced before the app starts; no copy without it. */
   content?: Content;
+  /**
+   * The server's morning editions: the copy holds them with `content`, else the sync at launch
+   * brings them. The test changes them later by `app.server.editions.kept`.
+   */
+  editions?: Edition[];
   /** When that sync succeeded. */
   syncedAt?: string;
   /** The time the app starts at. */
@@ -312,6 +317,7 @@ export const NOW = '2026-12-03T10:00:00+01:00';
  */
 export async function renderApp({
   content,
+  editions = [],
   syncedAt,
   now = NOW,
   initialUrl = '/',
@@ -332,9 +338,12 @@ export async function renderApp({
   await relaunch?.db.close();
   await relaunch?.queueDb.close();
   const h = await setUp(relaunch?.folder);
+  h.server.editions.kept = editions;
   if (content !== undefined) {
     h.clock.ms = Date.parse(syncedAt ?? now);
     await syncLast(h, content, 'T1');
+    // The editions come after the library.
+    await h.engine.idle();
   }
   h.clock.ms = Date.parse(now);
   // The server's review date: every page answers it, until a test changes it.

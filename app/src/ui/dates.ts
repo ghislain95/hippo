@@ -75,23 +75,59 @@ export function formatAgo(ms: number, now: number): string {
   return formatSyncedAt(ms, now);
 }
 
-/** The time zone of the server's month (statistics spec): the budget restarts there. */
+/** The server's time zone: the budget's month and the days of the editions are counted in it. */
 const SERVER_TIME_ZONE = 'Europe/Paris';
+
+/** The date and the hour in Paris, whatever the phone's time zone; `month` counts from 1. */
+function inParis(ms: number): { year: number; month: number; day: number; hour: number } {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: SERVER_TIME_ZONE,
+    year: 'numeric',
+    month: 'numeric',
+    day: 'numeric',
+    hour: 'numeric',
+    hourCycle: 'h23',
+  }).formatToParts(ms);
+  const part = (type: 'year' | 'month' | 'day' | 'hour') =>
+    Number(parts.find((p) => p.type === type)?.value);
+  // Some versions of Intl write midnight « 24 ».
+  return { year: part('year'), month: part('month'), day: part('day'), hour: part('hour') % 24 };
+}
 
 /**
  * The first day of the month after `now` in Paris time, whatever the phone's time zone
  * (settings design D4): « 1er janvier ».
  */
 export function formatNextMonthStart(now: number): string {
-  const parts = new Intl.DateTimeFormat('en-US', {
-    timeZone: SERVER_TIME_ZONE,
-    year: 'numeric',
-    month: 'numeric',
-  }).formatToParts(now);
-  const part = (type: 'year' | 'month') => Number(parts.find((p) => p.type === type)?.value);
+  const { year, month } = inParis(now);
   // `month` counts from 1: as a month index, it is the next month; December rolls over.
-  const next = Date.UTC(part('year'), part('month'), 1, 12);
+  const next = Date.UTC(year, month, 1, 12);
   return format(next, { day: 'numeric', month: 'long', timeZone: 'UTC' });
+}
+
+/** The hour in Paris from which the edition of the day is awaited (news-today design D7). */
+const EDITION_HOUR = 5;
+
+/** How many days keep their edition at hand, the one of today included (RG-124). */
+const EDITION_DAYS = 7;
+
+/**
+ * The day whose edition is read at `now`, as `YYYY-MM-DD` (news-today design D7): the date in
+ * Paris, the day before until 05:00.
+ */
+export function editionDay(now: number): string {
+  return parisDate(now, inParis(now).hour < EDITION_HOUR ? 1 : 0);
+}
+
+/** The first of the seven days whose edition is kept at `now`, as `YYYY-MM-DD` (RG-124). */
+export function firstEditionDay(now: number): string {
+  return parisDate(now, EDITION_DAYS - 1);
+}
+
+/** The date in Paris, `daysBefore` days before: by date, a day may last 23 or 25 hours. */
+function parisDate(now: number, daysBefore: number): string {
+  const { year, month, day } = inParis(now);
+  return new Date(Date.UTC(year, month - 1, day - daysBefore)).toISOString().slice(0, 10);
 }
 
 /** When the next local day starts, whatever the length of this one. */

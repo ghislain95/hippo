@@ -111,14 +111,16 @@ func (r *Reader) MarkRead(ctx context.Context, userID, date string) (store.Editi
 
 ### D4. The app refreshes the editions at the end of a sync, apart from its result
 
-In `SyncEngine.runOnce`, once the library is settled and when the server answered (up to date, or failed otherwise than by the network or the token), in the same run:
+After a run of `SyncEngine`, once the library is settled and when the server answered (up to date, or failed otherwise than by the network or the token), unless another sync follows at once, whose own end does it:
 
 1. `GET /api/editions`. `404` (a server older than the app): stop, nothing changes.
-2. One transaction: drop the editions not listed, update the read ones (D5).
+2. The heads out of the seven days of the iPhone are ignored. The finishes accepted before step 1 leave the queue (D5), then one transaction drops the editions not listed and updates the read ones. An edition listed with another `made_at` stays as it is until step 3 replaces it.
 3. Each head that the copy does not hold with the same `made_at`, the latest first: `GET /api/editions/{date}`, checked by a small guard as `isSyncPage` does, stored in its own transaction, the screens told at once.
-4. When nothing is missing any more: `sync_state.editions_checked_ms`, the time when the list was answered, which D7 needs.
+4. When nothing is missing any more: `sync_state.editions_checked_ms`, the time when the list was answered, which D7 needs. The screens are told of it only when editions are listed without the one of the edition day: nothing else they show depends on it, and telling them at each sync would read the whole copy again.
 
-Any failure ends the refresh in silence; the next sync goes on from there. The state was published before step 1: « À jour » speaks of the library, and D7 says what is true of the edition. The run stays « running » meanwhile, so the background cancels it and the replay waits. Each request has the 30 seconds of a page.
+An edition that the server cannot give (an error, not an edition, not JSON) is skipped: the next ones are asked, step 4 is not reached, and the next sync asks it again. An unusable list, no answer or a failed write ends the refresh in silence; the next sync goes on from there. Each request has the 30 seconds of a page.
+
+**The library never waits for the watch.** The refresh is not part of the run: the promise of `sync()`, which « tirer pour rafraîchir » and Réglages wait for, ends with the library, and the replay starts at once beside the refresh. « À jour », published before step 1, speaks of the library, and D7 says what is true of the edition. One refresh at a time: a sync that starts cancels the one under way, and the refresh after it takes only what is missing. The background cancels both. The price: each write accepted during a refresh asks a sync, which makes the edition being received be asked again.
 
 `made_at` is the version: a database put back from a backup may make the edition of the same day again.
 
@@ -131,6 +133,7 @@ ALTER TABLE sync_state ADD COLUMN editions_checked_ms INTEGER;
 ```
 
 - `body` is the `Edition` as answered; only `read` tells whether it is read. The editions are not in `tablesOf`: a full resync leaves them. `openCopy` empties them for another fingerprint. The engine, which has the clock, drops those out of their 7 days when it opens the copy and at the start of each sync, before any request.
+- **Nothing readable in the file either**: SQLite leaves deleted text in its free pages and in its write-ahead log. Every write of the editions sets `PRAGMA secure_delete = ON` (the setting is the connection's, and each write of `expo-sqlite` opens its own), marking one read included, since it writes the row again. The engine empties the log (`PRAGMA wal_checkpoint(TRUNCATE)`) once, at the opening, before it gives the copy to anyone: outside the write chain, as the `VACUUM` of a new copy, because no other writer exists yet. An edition deleted by a sync may thus stay in the log until the next opening.
 - **The fake server of the tests** answers `/api/editions…` by path, an empty list by default, and does not count these requests among those of the sync: 48 test files of the app script the answers in order, and several count them.
 
 *Alternatives*: a refresh by `useQuery` from Aujourd'hui (the 7 mornings would depend on the screen shown, and it would race with the sync for the copy); before the pages of the library (an error of the watch would delay what Ghislain captured).
@@ -144,8 +147,8 @@ CREATE TABLE edition_reads (date TEXT PRIMARY KEY, written_ms INTEGER NOT NULL, 
 
 - A table of its own beside `writes` and `captures`: a row of `writes` belongs to an item, and its list of kinds is closed by a `CHECK`.
 - `engine.finishEdition(date)`: the row in the queue, then `read = 1` in the copy, then the screens, then the replay. The same thing is done with or without network, as for the writes of RG-102. At the opening, the rows of the queue are applied again to the copy: it repairs an app killed between the two.
-- In step 2 of D4, an edition is read when the server says so **or** when the queue holds its day. A sync can start while a replay is sending: a list read just before the mark would unfold the edition again. The row therefore stays after the answer `2xx`, with its date of acceptance, and leaves once a refresh that started later has been applied: the rule of the item writes.
-- Replay: after the item writes, before the captures (an image of 20 MB must not hold it). `404` (purged, or never there) and any other refusal drop the row without a word: nothing is lost that the user could do again. `401`, `408`, `429`, `5xx` or silence keep it and stop the replay.
+- In step 2 of D4, an edition is read when the server says so **or** when the queue holds its day. A sync can start while a replay is sending: a list read just before the mark would unfold the edition again. The row therefore stays after the answer `2xx`, with its date of acceptance, and leaves at the first list asked later, just before that list is applied: a list that holds the mark already says it. An app killed between the two loses nothing, the copy still shows the edition read.
+- Replay: after the item writes, before the captures (an image of 20 MB must not hold it). `404` (purged, or never there) and any other refusal drop the row without a word: nothing is lost that the user could do again. `408`, `429`, `5xx` or a body that is not JSON keep it, and the replay goes on with the captures: a mark that the server fails on for days must not hold back what Ghislain captures. `401` or silence keep it and stop the replay, as for everything else it sends. The item writes keep their own rule, where a `5xx` stops the replay.
 - **Cases**: finished offline and sent two days later, the edition is out of the list but still marked; sent 31 days later, `404`, dropped; finished on both iPhones, the first date stays; a backup put back without the mark shows the edition to read again, as RG-98 says of everything else. A mark names a day only: finished offline, then made again by a backup put back the same morning, the new edition would be marked without having been read. Accepted: it takes both on one morning, and « Matins précédents » keeps it at a touch.
 
 *Alternative*: an online write as « Terminer » of the review. The review needs the network anyway; the edition is read in the metro.
@@ -280,7 +283,7 @@ About 900 added lines of Go with their tests, 2,200 of TypeScript. Two slices re
 
 - [The readings move down when the edition arrives a second after the opening] → as the review block today; a finger could press the wrong card, which opens a fiche. Watched in daily use.
 - [iOS loads nothing in the background] → the app must be opened once with the network in the morning; the line of D7 says so when it was not.
-- [A phone with a wrong clock] → ahead, it drops and loads again up to 7 editions at each sync; behind, it shows a line instead of the edition. No data is lost.
+- [A phone with a wrong clock] → ahead, it neither asks nor keeps the editions out of its own seven days; behind, it shows a line instead of the edition. No data is lost.
 - [An app never opened again keeps its copy] → out of reach; the folder is outside the backups, and iOS may empty it.
 - [A link of a feed may lead anywhere on the web] → opened in the browser, only on a press; the name shown is the one of the media, not of the site (Hacker News leads to others).
 - [Height, wrapping and the return to the top are not seen by jest] → tried on the simulator (iPhone 18 Pro), task 8.2.

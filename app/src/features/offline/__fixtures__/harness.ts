@@ -12,6 +12,7 @@ import { createImageUpload } from '@/api/upload';
 import type { CacheDb } from '@/features/offline/db/CacheDb';
 import { captureFiles } from '@/features/offline/queue/captureFiles';
 import { CaptureQueue } from '@/features/offline/queue/CaptureQueue';
+import { EditionReads } from '@/features/offline/queue/EditionReads';
 import { openQueue } from '@/features/offline/queue/queueSchema';
 import { WriteQueue } from '@/features/offline/queue/WriteQueue';
 import { copyFingerprint, openCopy } from '@/features/offline/schema';
@@ -86,6 +87,8 @@ export type Harness = {
   queue: WriteQueue;
   /** The captures of the queue, to read them. */
   captures: CaptureQueue;
+  /** The editions finished of the queue, to read them, and to write one as a killed app did. */
+  editionReads: EditionReads;
   server: FakeSyncServer;
   /** The server of what the replay sends: the item writes and the captures, images included. */
   writes: FakeWrites;
@@ -121,6 +124,7 @@ export async function setUp(
     queueDb,
     queue: new WriteQueue(queueDb),
     captures: new CaptureQueue(queueDb),
+    editionReads: new EditionReads(queueDb),
     server,
     writes,
     engine,
@@ -145,6 +149,13 @@ export async function syncLast(
 
 export async function storedToken(db: CacheDb): Promise<string | null> {
   return (await readSyncState(db)).syncToken;
+}
+
+/** Ends the app of `h`, its files left; `setUp(h.folder)` opens it again. */
+export async function closeApp(h: Harness): Promise<void> {
+  await h.engine.idle();
+  await h.db.close();
+  await h.queueDb.close();
 }
 
 /**
