@@ -1,0 +1,22 @@
+{
+  "types": [
+    "tip",
+    "tutorial",
+    "resource"
+  ],
+  "categories": [
+    "Loisirs › Voyages & sorties"
+  ],
+  "content_ok": true,
+  "must_contain": [
+    "45 min",
+    "20 min",
+    "papier"
+  ],
+  "must_not_contain": [
+    "Interrail",
+    "SNCF",
+    "http",
+    "https"
+  ]
+}

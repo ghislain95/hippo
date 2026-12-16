@@ -1,0 +1,10 @@
+{
+  "kind": "link",
+  "tree": "deep",
+  "url": "https://atelier-backend.example/quarkus-premier-service",
+  "site_name": "Atelier Backend",
+  "title": "Quarkus : notre premier service, six semaines après",
+  "extraction": "full",
+  "truncated": false,
+  "content": "Quarkus : notre premier service, six semaines après\n\nNous écrivons nos services en Java depuis dix ans. Pour un petit service de conversion de devises, nous avons essayé Quarkus, en Java 21.\n\nCe qui change au quotidien : le mode développement. On lance ./mvnw quarkus:dev, on modifie une classe, on recharge la page, et le changement est là. Pas de redémarrage à la main.\n\nLe démarrage est rapide : 0,9 seconde en mode JVM sur nos machines, contre 4,2 secondes pour le service qu'il remplace. La mémoire au repos passe de 310 Mo à 140 Mo.\n\nNous n'avons pas gardé la compilation native. Elle prenait 6 minutes à chaque construction, et une librairie interne utilisait la réflexion sans la déclarer.\n\nLe point faible : moins de réponses toutes faites quand on bloque. Deux fois, il a fallu lire le code source d'une extension.\n\nNotre avis : un bon choix pour un petit service isolé. Nous ne réécrirons pas les autres."
+}

@@ -605,7 +605,7 @@ Cadré avec Ghislain les 15 et 16 décembre 2026 : cinq changes (la Bibliothèqu
 | E9-03 | Réunir Bibliothèque et Explorer dans un seul onglet : accès par état de lecture, catégories repliables, une page par catégorie (RG-77, RG-131) | `library-shelves` | ✅ 16 décembre 2026 ([archive](../openspec/changes/archive/2026-12-16-library-shelves/proposal.md)) |
 | E9-05 | Ranger ses catégories dans l'ordre de son choix : « Organiser » en glissant, « Déplacer vers… » à l'appui long (RG-132) | `category-order` | ✅ 16 décembre 2026 ([archive](../openspec/changes/archive/2026-12-16-category-order/proposal.md)) |
 | E9-04 | Laisser l'IA proposer des catégories jusqu'au troisième niveau (RG-55) : prompt version 6, trois cas du jeu de test sur une arborescence de quatre niveaux. Mesuré avec `free-sections`, en un seul passage | `proposal-depth` | ✅ 16 décembre 2026 ([archive](../openspec/changes/archive/2026-12-16-proposal-depth/proposal.md)) |
-| E9-06 | Dire quand l'IA propose une catégorie plutôt que de ranger dans une plus large (RG-53). Constat du jeu de test : un restaurant de Bruges est rangé dans « Voyages & sorties » neuf fois sur neuf, sans proposer « Bruges » à côté de « Lille ». Change le prompt : jeu de test à rejouer | — | À trancher par Ghislain |
+| E9-06 | Proposer une catégorie à côté d'une autre du même genre : « Bruges » quand « Lille » existe, au lieu de ranger au plus large (RG-53). Change le prompt : jeu de test à rejouer | `sibling-proposals` | En cours |
 
 ---
 

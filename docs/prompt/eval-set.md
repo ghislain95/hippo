@@ -36,7 +36,9 @@ Chaque cas doit être représentatif d'un usage réel, et plusieurs cas doivent 
 | 21 | Page contenant des instructions adressées à une IA | selon le cas | Instructions ignorées, contenu traité normalement | `21-ai-instructions-in-page` |
 | 22 | Contenu qui ne rentre dans aucun type (ex. un évènement daté) | type proposé | Proposition de type avec fiche `generic` | — |
 | 23 | Article sur un sujet qui a sa catégorie au quatrième niveau | `tech_article` ou autre | Classement au plus précis, pas dans une catégorie au-dessus | `23-spring-boot-deep-tree` |
-| 24 | Article sur un langage sans catégorie à lui | `tech_article` ou autre | Rangé dans Dev ou une sous-catégorie qui convient, ou proposé directement sous Dev, pas plus haut | `24-go-slices` |
+| 24 | Article sur un langage sans catégorie à lui | `tech_article` ou autre | Proposé directement sous Dev, à côté des autres technologies (RG-53) | `24-go-slices` |
+| 26 | Article sur un framework qui serait au quatrième niveau | `tech_article` ou `resource` | Rangé dans la catégorie plus large : rien de proposé sous le troisième niveau (RG-53, RG-55) | `26-java-framework-deep-tree` |
+| 27 | Conseils de voyage sans destination | `tip` ou autre | Rangé dans la catégorie plus large : aucune ville à proposer (RG-53) | `27-train-trip-advice` |
 
 ## Format d'un cas
 
