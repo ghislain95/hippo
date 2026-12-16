@@ -9,7 +9,7 @@ import (
 )
 
 // This file reads a fiche that the model wrote as a text instead of an object, and what it wrote after
-// the object in that text (RG-35, free-sections design D11).
+// the object in that text (RG-35, free-sections design D11, D14).
 
 // readFicheText returns the answer raw with the object that its fiche holds as a text in its place,
 // the number of members left out after that object, and true; raw as it is and false when its fiche is
@@ -17,8 +17,9 @@ import (
 //
 // The text starts with one complete object. Only the rest of an object may follow, as when the model
 // closed the fiche and went on: `, "best_time": "", "content_ok": true}`. Each of its members is empty,
-// or has the name and the value of a member of the answer, or has another name and repeats the fiche.
-// A member that the text holds twice, in the object or after it, refuses the text.
+// or has the name of a member of the envelope, or has another name and repeats the fiche. One that the
+// envelope lacks takes its place there, last; one that it has must hold the same value. A member that the
+// text holds twice, in the object or after it, refuses the text.
 func (t *tree) readFicheText(raw json.RawMessage, repeats Repeats) (json.RawMessage, int, bool, error) {
 	answer, at, err := ficheOf(raw)
 	if err != nil || at < 0 || !bytes.HasPrefix(answer[at].value, []byte(`"`)) {
@@ -28,51 +29,54 @@ func (t *tree) readFicheText(raw json.RawMessage, repeats Repeats) (json.RawMess
 	if err := json.Unmarshal(answer[at].value, &text); err != nil {
 		return nil, 0, false, err
 	}
-	fiche, extra, ok := splitText(text)
+	object, extra, ok := splitText(text)
 	if !ok {
 		return raw, 0, false, nil
 	}
-	members, err := readMembers(fiche)
+	fiche, err := readMembers(object)
 	if err != nil {
 		return nil, 0, false, err
 	}
-	whole, err := joinObject(slices.Concat(members, extra))
+	whole, err := joinObject(slices.Concat(fiche, extra))
 	if err != nil {
 		return nil, 0, false, err
 	}
 	if HasRepeatedMember(whole) {
 		return raw, 0, false, nil
 	}
-	nodes, err := t.fiche(fiche)
-	if err != nil {
-		return nil, 0, false, err
-	}
-	rest, err := joinObject(slices.DeleteFunc(members, func(m member) bool { return len(property(nodes, m.key)) == 0 }))
-	if err != nil {
-		return nil, 0, false, err
-	}
+	answer[at].value = object
+	had := len(answer)
+	var others []member
 	for _, m := range extra {
-		if isEmpty(m.value) {
-			continue
-		}
-		if len(property([]*node{&t.node}, m.key)) > 0 {
-			same := slices.ContainsFunc(answer, func(of member) bool { return of.key == m.key && sameValue(of.value, m.value) })
-			if !same {
+		has := slices.IndexFunc(answer, func(of member) bool { return of.key == m.key })
+		switch {
+		case has < 0 && t.inEnvelope(m):
+			answer = append(answer, m)
+		case isEmpty(m.value):
+		case has >= 0:
+			if !sameValue(answer[has].value, m.value) {
 				return raw, 0, false, nil // content_ok false after true is a contradiction, not a repeat
 			}
-			continue
-		}
-		alone, err := joinObject([]member{m})
-		if err != nil {
-			return nil, 0, false, err
-		}
-		if !repeats(titleOf(answer), rest, alone) {
-			return raw, 0, false, nil
+		default:
+			others = append(others, m)
 		}
 	}
-	answer[at].value = fiche
+	// The title may be one of the members that just took their place.
+	nodes, err := t.fiche(object)
+	if err != nil {
+		return nil, 0, false, err
+	}
+	own, err := t.ownOf(nodes, fiche, titleOf(answer), repeats)
+	if err != nil {
+		return nil, 0, false, err
+	}
+	for _, m := range others {
+		if repeated, err := own.repeatedBy(m); err != nil || !repeated {
+			return raw, 0, false, err
+		}
+	}
 	out, err := joinObject(answer)
-	return out, len(extra), err == nil, err
+	return out, len(extra) - (len(answer) - had), err == nil, err
 }
 
 // splitText returns the object that text starts with and the members of the rest of an object that

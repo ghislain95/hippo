@@ -58,6 +58,7 @@ Each scenario of the deltas is one test named after it, written first and seen f
 - [x] 8b.4 Write the failing scenarios on the addresses and the code of a borrowed member, then those of « A fiche written as text is read »; implement them in `Repeats` and `Repair`, with the count `fiche_as_text`; verify the tests pass with `-race`
 - [x] 8b.5 Update the same two documents and D11; verify `make check-docs` and `make check-openspec` pass
 - [x] 8b.6 `factcheck`: « quarante » and « quarantaine », once rewritten by the linter, hold 40 again; a test compares the whole table, and misspell leaves both words alone
+- [x] 8b.7 After the last gate run (D14): an unknown member beside the fiche, and the members of the envelope written after a fiche as text; tests first, replay of the rejected answers, the two documents
 
 ## 9. Gate (paid)
 

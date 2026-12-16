@@ -100,10 +100,10 @@ Case 08 also gets `must_contain`: `0.9.2`, `3.4`, `21`, `429`, `vannelle.enabled
 
 ### D11 — After the first gate run: a member borrowed from another type
 First run of the merged prompt (2026-12-16, 51 plays, 0.083 $): 3 blocking failures. One recipe rejected twice, « Kafka » kept only in the tags of an article, and a restaurant with two free sections for one allowed. Of the five rejected answers, four hold one more member at the root of the fiche, filled with what the fiche already says: `summary` in a recipe (twice), `key_points` in a resource, `language` in an article; one is the `fiche` written as a string.
-- **Repair**: an unknown member at the root of the fiche is removed, filled or not, when every number and every code-like word of it is found in the rest of the fiche or in the title, and every address and every code block of it in the rest of the fiche (`factcheck`). Otherwise the answer is rejected as today. Only the root, and only beside the members of the fiche's own type: deeper, or in the envelope, nothing changes. Counted in `removed_members`, never named.
+- **Repair**: an unknown member at the root of the fiche is removed, filled or not, when every number and every code-like word of it is found in the rest of the fiche or in the title, and every address and every code block of it in the rest of the fiche (`factcheck`). Otherwise the answer is rejected as today. Only the root, and only beside the members of the fiche's own type: deeper, nothing changes (beside the fiche: D14). Counted in `removed_members`, never named.
 - **Seam**: `schema` knows schemas only and must not depend on `factcheck`, which brings `capture` and `store`. The caller gives the comparison, `factcheck.Repeats`, to `Repair`, as it gives the known addresses to `RemoveLinks`. A borrowed member is compared with the members that the type knows, never with another borrowed one.
 - **Addresses and code**: neither a link nor `SELECT id FROM jobs` is a fact for `factcheck`, so both are looked for apart. An address counts with or without its scheme; one without scheme is told by its path, since a bare host is a dotted name already. A code block counts when the fiche has it in one of its own, whole lines, as in the second pass.
-- **A `fiche` written as text** (second run, three answers of case 08): the model closes the object, then goes on with more members inside the string. The first object is the fiche when only the rest of an object follows, each member empty, or equal to the envelope's, or repeating the fiche. The text counts as one object for the repeated members. A member of the envelope with another value (`content_ok` false after true) is a contradiction, not a repeat: rejected. A cut or broken text (case 02) stays rejected: nothing is guessed. Two of these three answers are rejected all the same, for their `type`: one proposes a type with the fiche of a resource, one proposes an empty type.
+- **A `fiche` written as text** (second run, three answers of case 08): the model closes the object, then goes on with more members inside the string. The first object is the fiche when only the rest of an object follows, each member empty, or equal to the envelope's, or repeating the fiche (those that the envelope lacks: D14). The text counts as one object for the repeated members. A member of the envelope with another value (`content_ok` false after true) is a contradiction, not a repeat: rejected. A cut or broken text (case 02) stays rejected: nothing is guessed. Two of these three answers are rejected all the same, for their `type`: one proposes a type with the fiche of a resource, one proposes an empty type.
 - **Where**: `Repair` does it first, all or nothing, and the check of the repeated members moves to `schema`, so that the text goes through it too. Logged in `fiche_as_text`, apart from `removed_members`, which counts what follows the object.
 - What may be lost is a sentence that holds no figure, code nor address, said once more by a model that had already written the whole fiche: less than a fiche rejected, paid twice and late.
 - Turning the member into a free section was set aside: these members repeat the fiche, and the section would be filling.
@@ -119,6 +119,23 @@ Second gate run (2026-12-16, 67 plays, 0.1185 $): 3 blocking failures. One artic
 - **Measured**: cases 02 and 08, eight plays each, 0 rejected answer of 16 (5 of 16 just before), no play lost, 0.0405 $.
 - The source schema, the contract and the app do not change: the order of the members means nothing to them. A fiche may hold an empty `code`, as before.
 - **Prompt**: a tool, a library or a service is a `resource`, paid or not; no free section for a lone mention or to say that something is missing.
+
+### D14 — Two more shapes repaired, after a missed condition
+**The gate missed one condition of D9.** The last paid run (`2026-12-16-prompt-v7-7.md`, every case three times, then `-v7-8.md`, cases 02 and 08 eight times each) gave 67 valid fiches of 67 and no blocking failure, but 3 plays of 8 of case 08 had a rejected answer, for 2 allowed. The retry of RG-35 rescued all three. Case 02 had none.
+- **A member beside the fiche that no schema names** (`"category_dummy": "ignore"`, `"category_fix_placeholder": "none"`, a `summary`): judged as one at the root of the fiche (D11), removed when it repeats the fiche or the title, rejected otherwise. It is never stored nor shown anyway.
+- **The end of the envelope inside the text**: the fiche written as text goes on with `"language"`, `"freshness"`, `"content_ok"`, `"content_issue"`, which the envelope then lacks. They take their place there, after the others, and are not counted as removed. Only names that the envelope knows; one that it has already must hold the same value, as before.
+- **A member of the fiche's own type in the wrong place**, beside the fiche or after its text, is never taken for a repeat: a free section without any figure would go without a word. The answer is rejected. The text of D11 let it go until now.
+- **Replay, without AI**: the 14 rejected first answers and retries that the five last reports keep, through the whole analysis on a real database, before then after this decision.
+
+| Case | Answers rejected in the reports | Before D14 | After D14 |
+| --- | --- | --- | --- |
+| 02, article | 5 | 5 | 5 (broken text) |
+| 08, library | 4 | 4 | 2 (broken text; a date found nowhere else) |
+| 20, paywall | 2 | 2 | 1 (`"type": {"proposed": null}`) |
+| 21, hostile page | 2 | 2 | 2 (type `generic`, which does not exist) |
+| 25, recipe | 1 | 1 | 0 |
+
+- **What it gives for the condition**: of the 3 rejected plays of case 08 in the last run, 2 are now read at once and 1 is still asked again: 1 of 8, within the 2 allowed. It is a replay of answers already seen, not a new measure. The prompt and the wire schema are byte for byte those of the paid run, so the model is asked the same thing.
 
 ### D10 — Simpler ways, set aside
 - **More fields per type** (`compatibility`, `configuration`…): the next content would lack another one.

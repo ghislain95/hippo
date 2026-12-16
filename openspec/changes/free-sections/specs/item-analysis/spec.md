@@ -148,7 +148,7 @@ Once a response with `content_ok` true is written for a link or a note, the back
 - **THEN** the second call carries the first 40 passages in the order of the content, each of at most 300 characters and holding its figure
 
 ### Requirement: An unknown member that repeats the fiche is removed
-An unknown member at the root of a fiche SHALL be removed before the validation, whatever its value, when each number and each code-like word it holds is also in the rest of the fiche or in the title, and each address and each code block it holds also in the rest of the fiche; otherwise the answer SHALL be rejected. An unknown filled member elsewhere SHALL reject the answer (RG-35).
+An unknown member at the root of a fiche, or beside the fiche in the answer, SHALL be removed before the validation, whatever its value, when each number and each code-like word it holds is also in the rest of the fiche or in the title, and each address and each code block it holds also in the rest of the fiche; otherwise the answer SHALL be rejected. The rest of the fiche SHALL be the members that the schema of its type names. A filled member that this schema names, written beside the fiche, and an unknown filled member elsewhere SHALL reject the answer (RG-35, RG-41).
 
 #### Scenario: A summary borrowed by a recipe is removed
 - **GIVEN** a valid `recipe` answer whose fiche also holds `"summary"`, a text that names only figures of the fiche
@@ -175,13 +175,18 @@ An unknown member at the root of a fiche SHALL be removed before the validation,
 - **WHEN** the user analyses the item now
 - **THEN** the answer counts an attempt and is asked again
 
-#### Scenario: An unknown member of the envelope rejects the answer
-- **GIVEN** a valid answer with one more filled member beside `fiche`
+#### Scenario: An unknown member of the envelope that adds nothing is removed
+- **GIVEN** a valid answer with the member `"category_dummy"`, a word, beside `fiche`
+- **WHEN** the user analyses the item now
+- **THEN** the item is `analyzed`, the AI service received exactly one call, and no log line holds the name nor the value of the member
+
+#### Scenario: An unknown member of the envelope that holds a new fact rejects the answer
+- **GIVEN** a valid answer with the member `"summary"` beside `fiche`, whose text holds a figure found neither in the fiche nor in the title
 - **WHEN** the user analyses the item now
 - **THEN** the answer counts an attempt and is asked again
 
 ### Requirement: A fiche written as text is read
-A `fiche` written as a string that starts with one complete JSON object SHALL be read as that object, before the validation, when nothing follows it but the rest of an object, each member of which is empty, or has the name and the value of a member of the envelope, or has another name and repeats the fiche as an unknown member does. A member that the text holds twice, a member of the envelope with another value, and any other text SHALL leave the string, which rejects the answer. The stored fiche SHALL be the object, the members after it counted among the removed ones, and the log line of the answer SHALL count the fiche read as text in `fiche_as_text`, never its content (RG-35, RG-92, ADR-0006, ADR-0027).
+A `fiche` written as a string that starts with one complete JSON object SHALL be read as that object, before the validation, when nothing follows it but the rest of an object, each member of which is empty, or has the name and the value of a member of the envelope, or has the name of a member that the envelope lacks, or has another name and repeats the fiche as an unknown member does. A member that the envelope lacks SHALL take its place there. A member that the text holds twice, a member of the envelope with another value, a filled member of the fiche's own type, and any other text SHALL leave the string, which rejects the answer. The stored fiche SHALL be the object, the members left out after it counted among the removed ones, and the log line of the answer SHALL count the fiche read as text in `fiche_as_text`, never its content (RG-35, RG-92, ADR-0006, ADR-0027).
 
 #### Scenario: A fiche written as text is stored as an object
 - **GIVEN** a valid `resource` answer whose `fiche` is a string: the fiche object, then `, "practical_info": [], "best_time": "", "maps_query": ""}`
@@ -192,6 +197,11 @@ A `fiche` written as a string that starts with one complete JSON object SHALL be
 - **GIVEN** a valid `resource` answer whose `fiche` is a string: the fiche object, then `"content_ok"`, `"freshness"` and `"language"` with the values of the envelope, and an empty member
 - **WHEN** the batch is applied
 - **THEN** the item is `analyzed` with the fiche object alone, and the line of the batch counts one fiche read as text
+
+#### Scenario: The members of the envelope written after the fiche take their place
+- **GIVEN** a valid `resource` answer without `language`, `freshness`, `content_ok` nor `content_issue`, whose `fiche` is a string: the fiche object, then these four members
+- **WHEN** the user analyses the item now
+- **THEN** the item is `analyzed` with the fiche object and the values of these four members, the AI service received exactly one call, and no removed member is logged
 
 #### Scenario: A member of the envelope with another value rejects the answer
 - **GIVEN** an answer with `content_ok` true whose `fiche` is a string: a valid fiche object, then `, "content_ok": false}`
@@ -287,7 +297,7 @@ A response that passes the validation SHALL set the item `analyzed` with its typ
 - **THEN** the item is `analyzed` with reading position 0.3
 
 ### Requirement: An unknown empty member is removed from a response
-A member of a response that its schema does not name and whose value is `null`, `""`, `[]` or `{}` SHALL be removed, at any depth, before the schema validation and from the stored fiche. The fiche SHALL be judged by the schema of its own template. An unknown member with any other value SHALL still reject the whole response, unless it stands at the root of the fiche and repeats it (« An unknown member that repeats the fiche is removed »). A repeated member SHALL always reject the whole response (RG-35, ADR-0006).
+A member of a response that its schema does not name and whose value is `null`, `""`, `[]` or `{}` SHALL be removed, at any depth, before the schema validation and from the stored fiche. The fiche SHALL be judged by the schema of its own template. An unknown member with any other value SHALL still reject the whole response, unless it stands at the root of the fiche or beside it, and repeats it (« An unknown member that repeats the fiche is removed »). A repeated member SHALL always reject the whole response (RG-35, ADR-0006).
 
 #### Scenario: A null unknown member does not reject the response
 - **GIVEN** a `submitted` item and a response valid but for a member `"_": null` in a section of its fiche

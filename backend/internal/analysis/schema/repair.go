@@ -3,6 +3,7 @@ package schema
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -51,7 +52,7 @@ type Repaired struct {
 // Repair returns raw, a classify_item answer, as Validate and the store want it (RG-35):
 //
 //   - a fiche written as a text becomes the object that this text starts with (readFicheText), all or
-//     nothing; what follows the object counts as removed;
+//     nothing; what follows the object and is left out counts as removed;
 //   - each object member that its schema does not name and whose value is exactly null, "", [] or {}
 //     is removed, at any depth (haiku-5-5 design D5). An array entry is never removed;
 //   - a member of the fiche itself that its schema names but does not require, its free sections, is
@@ -60,9 +61,10 @@ type Repaired struct {
 //     it. Below, an optional member stays, such as the empty code of a section;
 //   - an empty string becomes null where the schema allows a string or null: the wire schema has no
 //     null there (Wire, design D13);
-//   - a member of the fiche itself that its schema does not name is removed whatever its value when
-//     it repeats the members that the schema names: the model borrows a summary or key points from
-//     another type (free-sections design D11). Two such members never vouch for each other.
+//   - a member of the fiche itself, or beside it, that no schema names there is removed whatever its
+//     value when it repeats the members that the schema of the fiche names: the model borrows a summary
+//     or key points from another type, or adds a category_dummy (free-sections design D11, D14). Two such
+//     members never vouch for each other.
 //
 // The fiche is judged by the schema of its own template; elsewhere, a member named by any branch of
 // an anyOf is known. Everything else is left to Validate, any other unknown member with a value, or a
@@ -86,8 +88,8 @@ func (v *Validator) Repair(raw json.RawMessage, repeats Repeats) (Repaired, erro
 	return Repaired{Answer: answer, Removed: extra + done.removed + borrowed, FicheAsText: asText}, nil
 }
 
-// removeRepeated removes from the fiche of the answer raw the members that its schema does not name
-// and that repeats finds in the others, and returns their number.
+// removeRepeated removes from the answer raw the members of its fiche, and those beside its fiche, that
+// no schema names there and that repeat the fiche, and returns their number.
 func (t *tree) removeRepeated(raw json.RawMessage, repeats Repeats) (json.RawMessage, int, error) {
 	answer, at, err := ficheOf(raw)
 	if err != nil || at < 0 {
@@ -101,37 +103,53 @@ func (t *tree) removeRepeated(raw json.RawMessage, repeats Repeats) (json.RawMes
 	if err != nil {
 		return nil, 0, err
 	}
-	unknown := func(m member) bool { return len(property(nodes, m.key)) == 0 }
-	if !slices.ContainsFunc(fiche, unknown) {
-		return raw, 0, nil
-	}
-	rest, err := joinObject(slices.DeleteFunc(slices.Clone(fiche), unknown))
+	own, err := t.ownOf(nodes, fiche, titleOf(answer), repeats)
 	if err != nil {
 		return nil, 0, err
 	}
-	var kept []member
-	removed := 0
-	for _, m := range fiche {
-		if unknown(m) {
-			alone, err := joinObject([]member{m})
-			if err != nil {
-				return nil, 0, err
-			}
-			if repeats(titleOf(answer), rest, alone) {
-				removed++
-				continue
-			}
-		}
-		kept = append(kept, m)
+	var failed error
+	repeated := func(m member) bool {
+		done, err := own.repeatedBy(m)
+		failed = errors.Join(failed, err)
+		return done
 	}
-	if removed == 0 {
-		return raw, 0, nil
-	}
-	if answer[at].value, err = joinObject(kept); err != nil {
+	removed := len(answer) + len(fiche)
+	fiche = slices.DeleteFunc(fiche, repeated)
+	if answer[at].value, err = joinObject(fiche); err != nil {
 		return nil, 0, err
+	}
+	answer = slices.DeleteFunc(answer, func(m member) bool { return !t.inEnvelope(m) && repeated(m) })
+	if removed -= len(answer) + len(fiche); removed == 0 || failed != nil {
+		return raw, 0, failed
 	}
 	out, err := joinObject(answer)
 	return out, removed, err
+}
+
+// inEnvelope tells whether the schema of an answer names m beside the fiche.
+func (t *tree) inEnvelope(m member) bool { return len(property([]*node{&t.node}, m.key)) > 0 }
+
+// ownMembers are the members of a fiche that its schema names, against which the others are judged.
+type ownMembers struct {
+	nodes   []*node
+	title   string
+	rest    json.RawMessage
+	repeats Repeats
+}
+
+func (t *tree) ownOf(nodes []*node, fiche []member, title string, repeats Repeats) (ownMembers, error) {
+	rest, err := joinObject(slices.DeleteFunc(slices.Clone(fiche), func(m member) bool { return len(property(nodes, m.key)) == 0 }))
+	return ownMembers{nodes: nodes, title: title, rest: rest, repeats: repeats}, err
+}
+
+// repeatedBy tells whether m, a member that its place does not know, only repeats the fiche. One that
+// the fiche knows is not: in the wrong place, it may hold what the fiche lacks, such as a free section.
+func (o ownMembers) repeatedBy(m member) (bool, error) {
+	if len(property(o.nodes, m.key)) > 0 {
+		return false, nil
+	}
+	alone, err := joinObject([]member{m})
+	return err == nil && o.repeats(o.title, o.rest, alone), err
 }
 
 // repairs counts the unknown members removed, the optional members of the fiche left out because they

@@ -174,8 +174,20 @@ func TestRepeatedUnknownMembers(t *testing.T) {
 		askedAgain(t, fiche(techFiche(`,"versions":["Texte."]`, "")))
 	})
 
-	t.Run("An unknown member of the envelope rejects the answer", func(t *testing.T) {
-		askedAgain(t, func(in input) input { return in.with("summary", "Résumé.") })
+	t.Run("An unknown member of the envelope that adds nothing is removed", func(t *testing.T) {
+		e, it, _ := analysed(t, func(in input) input { return in.with("category_dummy", "DISTINCTIVE") })
+		e.wantFiche(t, it, json.RawMessage(good), 1)
+		if it.Status != "analyzed" || it.Attempts != 0 {
+			t.Errorf("item %s, %d attempts; want analyzed, 0", it.Status, it.Attempts)
+		}
+		e.wantLog(t, map[string]string{"msg": "immediate analysis", "outcome": "analyzed"})
+		if strings.Contains(e.logs.String(), "DISTINCTIVE") || strings.Contains(e.logs.String(), "category_dummy") {
+			t.Errorf("the logs name or quote the removed member:\n%s", e.logs)
+		}
+	})
+
+	t.Run("An unknown member of the envelope that holds a new fact rejects the answer", func(t *testing.T) {
+		askedAgain(t, func(in input) input { return in.with("summary", "Refus avec HTTP 429.") })
 	})
 
 	t.Run("An unknown member that holds a new address rejects the answer", func(t *testing.T) {
@@ -239,6 +251,24 @@ func TestFicheWrittenAsText(t *testing.T) {
 		}
 		if counted != 1 || strings.Contains(e.logs.String(), "DISTINCTIVE") {
 			t.Errorf("%d fiches as text on the line of the batch, want 1 and nothing quoted:\n%s", counted, e.logs)
+		}
+	})
+
+	t.Run("The members of the envelope written after the fiche take their place", func(t *testing.T) {
+		e := &secondPassEnv{immediateEnv: newImmediateEnv(t)}
+		e.id = e.link(t, e.userID, "https://example.com/a", nil, source("Un contenu sans chiffre."))
+		in := as(tipInput(e.categoryID(t, e.userID, "Dev")), `, "language": "de", "freshness": "dated", "content_ok": false, "content_issue": "Page coupée."}`)
+		e.answer(valid(t, "", in.without("language").without("freshness").without("content_ok").without("content_issue")))
+		it := e.mustAnalyze(t, e.id)
+		e.wantFiche(t, it, json.RawMessage(written), 1)
+		if it.Status != "analyzed" || ptrString(it.Language) != "de" || ptrString(it.Freshness) != "dated" || it.ContentOK == nil || *it.ContentOK ||
+			ptrString(it.ContentIssue) != "Page coupée." {
+			t.Errorf("item %+v, want the members that the text holds", it)
+		}
+		for _, line := range e.logLines(t) {
+			if line["msg"] == "immediate analysis" && (line["fiche_as_text"] != float64(1) || line["removed_members"] != nil) {
+				t.Errorf("line %v, want one fiche as text and no removed member", line)
+			}
 		}
 	})
 

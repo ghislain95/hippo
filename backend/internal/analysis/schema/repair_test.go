@@ -278,8 +278,38 @@ func TestRepairRepeated(t *testing.T) {
 		})
 	}
 
-	t.Run("a filled unknown member of the answer itself stays", func(t *testing.T) {
-		raw := strings.Replace(tip(tipMembers), `"title":"T"`, `"title":"T","summary":"x"`, 1)
+	// A member beside the fiche, as category_dummy in the gate runs (free-sections design D14).
+	clean := answer("resource", "Vannelle 0.9.2", resource+`}`)
+	for _, tc := range []struct {
+		name, member string // beside the fiche
+		inFiche      string // beside the members of the fiche
+		removed      int    // 0: left, and not valid
+	}{
+		{"a word", `"category_dummy":"ignore"`, "", 1},
+		{"a word, beside an empty member of the fiche", `"category_fix_placeholder":"none"`, `,"key_points":[]`, 2},
+		{"a summary whose figures the fiche and the title hold", `"summary":"La version 0.9.2 refuse avec HTTP 429."`, "", 1},
+		{"one beside the fiche, one in it", `"summary":"HTTP 429."`, `,"key_points":["HTTP 429."]`, 2},
+		{"a new figure", `"summary":"HTTP 503."`, "", 0},
+		{"a new code-like word", `"note":"outil.metrics"`, "", 0},
+		{"a new address", `"source":"https://example.net/a"`, "", 0},
+		{"new code", `"code":"ls -la"`, "", 0},
+		{"a figure that only another unknown member holds", `"summary":"HTTP 503."`, `,"key_points":["HTTP 503."]`, 0},
+		{"a member of the fiche in the wrong place, without any figure", `"when_to_use":"Pour une seule instance."`, "", 0},
+	} {
+		t.Run("beside the fiche: "+tc.name, func(t *testing.T) {
+			raw := strings.Replace(strings.Replace(clean, `,"language":"fr"`, `,`+tc.member+`,"language":"fr"`, 1), resource, resource+tc.inFiche, 1)
+			got, removed, err := repair(v, json.RawMessage(raw), factcheck.Repeats)
+			if err != nil || removed != tc.removed {
+				t.Fatalf("Repair = %d removed, %v; want %d\n%s", removed, err, tc.removed, got)
+			}
+			if valid := v.Validate(decode(t, got)) == nil; valid != (tc.removed > 0) || valid && string(got) != clean {
+				t.Errorf("valid: %t\n%s\nwant\n%s", valid, got, clean)
+			}
+		})
+	}
+
+	t.Run("beside a fiche without a known template, everything stays", func(t *testing.T) {
+		raw := answer("tip", "T", `{"template":"book"},"category_dummy":"ignore"`)
 		if got, removed, err := repair(v, json.RawMessage(raw), factcheck.Repeats); err != nil || removed != 0 || string(got) != raw {
 			t.Errorf("Repair = %d removed, %v\n%s", removed, err, got)
 		}
@@ -357,6 +387,64 @@ func TestRepairFicheText(t *testing.T) {
 			}
 		})
 	}
+
+	// The text holds the end of the envelope, which the answer lacks (free-sections design D14).
+	t.Run("members of the envelope after the fiche", func(t *testing.T) {
+		const head = `{"type":{"key":"resource"},"category":{"id":5},"tags":["a-b","c-d"]`
+		for _, tc := range []struct {
+			name, before, rest string
+			want               string // empty: left as a text
+			removed            int
+		}{
+			{
+				"take their place", `,"title":"V"`, `, "language": "en", "freshness": "dated", "content_ok": true, "content_issue": ""}`,
+				`,"title":"V","fiche":` + fiche + `,"language":"en","freshness":"dated","content_ok":true,"content_issue":null}`, 0,
+			},
+			{
+				"some take their place, some are there already", `,"title":"V","language":"en"`,
+				`, "language": "en", "best_time": "", "freshness": "dated", "content_ok": false, "content_issue": "Page coupée."}`,
+				`,"title":"V","language":"en","fiche":` + fiche + `,"freshness":"dated","content_ok":false,"content_issue":"Page coupée."}`, 2,
+			},
+			{
+				"the title among them holds the figure of another", ``,
+				`, "summary": "Version 0.9.2.", "title": "Vannelle 0.9.2", "language": "en", "freshness": "dated", "content_ok": true, "content_issue": null}`,
+				`,"fiche":` + fiche + `,"title":"Vannelle 0.9.2","language":"en","freshness":"dated","content_ok":true,"content_issue":null}`, 1,
+			},
+			{"one contradicts", `,"title":"V","language":"fr"`, `, "language": "en", "freshness": "dated", "content_ok": true, "content_issue": ""}`, "", 0},
+			{
+				"a member of the fiche in the wrong place", `,"title":"V"`,
+				`, "tips": ["Une idée."], "extra_sections_": [], "pricing_note": "", "language": "en", "freshness": "dated", "content_ok": true, "fiche": "x"}`, "", 0,
+			},
+		} {
+			text, err := json.Marshal(fiche + tc.rest)
+			if err != nil {
+				t.Fatal(err)
+			}
+			raw := head + tc.before + `,"fiche":` + string(text) + `}`
+			got, err := v.Repair(json.RawMessage(raw), factcheck.Repeats)
+			if err != nil {
+				t.Fatalf("%s: %v", tc.name, err)
+			}
+			valid := v.Validate(decode(t, got.Answer)) == nil
+			switch {
+			case tc.want == "" && (got.FicheAsText || valid):
+				t.Errorf("%s: read as a text\n%s", tc.name, got.Answer)
+			case tc.want != "" && (!got.FicheAsText || !valid || got.Removed != tc.removed || string(got.Answer) != head+tc.want):
+				t.Errorf("%s: as text %t, valid %t, %d removed\n%s\nwant %d\n%s", tc.name, got.FicheAsText, valid, got.Removed, got.Answer, tc.removed, head+tc.want)
+			}
+		}
+	})
+
+	t.Run("a member of the fiche that its object lacks, after it, is not lost", func(t *testing.T) {
+		short := strings.Replace(fiche, fiche[strings.Index(fiche, `,"extra_sections"`):], `}`, 1)
+		text, err := json.Marshal(short + `, "extra_sections": [{"heading": "Limites", "body": "Une seule instance."}]}`)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, err := v.Repair(json.RawMessage(answer(string(text))), factcheck.Repeats); err != nil || got.FicheAsText {
+			t.Errorf("Repair = as text %t, %v; want the text left\n%s", got.FicheAsText, err, got.Answer)
+		}
+	})
 
 	t.Run("a fiche read as a text is repaired as another", func(t *testing.T) {
 		text, _ := json.Marshal(strings.Replace(fiche, `"pricing":null`, `"pricing":"","_":null,"summary":"HTTP 429."`, 1))
