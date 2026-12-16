@@ -33,6 +33,20 @@ const at = (position: number) => position * SPAN;
 const IPHONE = { height: 874, headerHeight: 116, tabBarHeight: 83 };
 const IPHONE_VISIBLE = 874 - 116 - 83;
 
+/** The strip of « Reprendre à N % » at the standard text size, measured on the simulator. */
+const OFFER = 60;
+
+/** Presses the offer and gives the offset it sends the fiche to. */
+async function resume(label: string): Promise<number> {
+  scrollCommands();
+  await press(screen.getByRole('button', { name: label }));
+  const [command] = scrollCommands() as { y: number }[];
+  if (command === undefined) {
+    throw new Error(`« ${label} » scrolled nothing`);
+  }
+  return command.y;
+}
+
 const progressBodies = (app: App) =>
   app.writes.requests
     .filter((request) => request.method === 'PUT' && request.path.endsWith('/progress'))
@@ -344,6 +358,40 @@ describe('Reopening a fiche in progress offers to resume', () => {
 
     expect(scrollCommands()).toEqual([expect.objectContaining({ y: at(0.4) })]);
     expect(screen.queryByRole('button', { name: 'Reprendre à 40 %' })).toBeNull();
+  });
+
+  test.each([
+    ['at the standard text size', OFFER],
+    ['at a larger text size', 110],
+  ])(
+    'The height of the offer does not move the position resumed, %s',
+    async (_name, offerHeight) => {
+      await openFiche([inProgress(0.5)], serverWith(null));
+      const templateBottom = IPHONE_VISIBLE + 100;
+      await layOutFiche({ templateBottom: templateBottom + offerHeight, offerHeight, ...IPHONE });
+
+      const y = await resume('Reprendre à 50 %');
+      await layOutFiche({ templateBottom, ...IPHONE });
+      await scrollFiche(y, { height: IPHONE.height, drag: false });
+
+      expect(y).toBe(50 - IPHONE.headerHeight);
+      expect(ficheProgress()).toBe(50);
+    },
+  );
+
+  test('Resuming near the end does not read the fiche', async () => {
+    const app = await openFiche([inProgress(0.946)], serverWith(null));
+    const templateBottom = IPHONE_VISIBLE + 100;
+    await layOutFiche({ templateBottom: templateBottom + OFFER, offerHeight: OFFER, ...IPHONE });
+
+    const y = await resume('Reprendre à 95 %');
+    await layOutFiche({ templateBottom, ...IPHONE });
+    await scrollFiche(y, { height: IPHONE.height, drag: false });
+    await goBack();
+    await settle();
+
+    expect(progressBodies(app)).toEqual([]);
+    expect(row('Conférence Go').props.accessibilityLabel).toMatch(/en cours, 95 %/);
   });
 
   test('The offer goes with its ✕ or a scroll', async () => {

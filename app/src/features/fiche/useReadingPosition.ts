@@ -76,6 +76,7 @@ export type ReadingPosition = {
   onScrollBeginDrag: () => void;
   onLayout: (event: LayoutChangeEvent) => void;
   onTemplateLayout: (event: LayoutChangeEvent) => void;
+  onOfferLayout: (event: LayoutChangeEvent) => void;
 };
 
 /**
@@ -126,6 +127,7 @@ export function useReadingPosition(
     setOpenedWith({ reading });
   }
   const [offerClosed, setOfferClosed] = useState(false);
+  const offerHeight = useRef(0);
   const atOpening = openedWith?.reading ?? null;
   const offer =
     !offerClosed && atOpening?.status === 'in_progress' && Math.round(atOpening.progress * 100) >= 1
@@ -267,21 +269,24 @@ export function useReadingPosition(
   };
 
   const acceptOffer = () => {
-    const percent = offer;
     setOfferClosed(true);
     const { templateBottom } = metrics.current;
     const visible = viewport(metrics.current);
-    if (percent === null || templateBottom === null || visible === null) {
+    if (offer === null || atOpening === null || templateBottom === null || visible === null) {
       return;
     }
+    // Not the percentage shown: 94.6 % is offered as « 95 % », where the fiche becomes read (RG-75).
+    const { progress } = atOpening;
     dragged.current = true;
-    current.current = percent / 100;
+    current.current = progress;
     if (latest.current !== null) {
-      setMeasured({ percent, on: latest.current.analyzedAt });
+      setMeasured({ percent: offer, on: latest.current.analyzedAt });
     }
+    // The offer is above the template and goes now: the template ends that much higher.
+    const span = templateBottom - offerHeight.current - visible;
     scrollRef.current?.scrollTo({
       // Never above the top: the end of the fiche may show without scrolling by now.
-      y: (percent / 100) * Math.max(templateBottom - visible, 0) - insetTop,
+      y: progress * Math.max(span, 0) - insetTop,
       animated: true,
     });
   };
@@ -313,6 +318,9 @@ export function useReadingPosition(
     onTemplateLayout: (event) => {
       const { y, height } = event.nativeEvent.layout;
       metrics.current.templateBottom = y + height;
+    },
+    onOfferLayout: (event) => {
+      offerHeight.current = event.nativeEvent.layout.height;
     },
   };
 }
