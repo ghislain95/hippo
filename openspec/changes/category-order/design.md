@@ -24,7 +24,7 @@ Those of the proposal.
 ## What is touched
 
 - **Contract** `api/openapi.yaml` (0.11.0): `Category.position` (D1); operation `arrangeCategories`, `PATCH /api/categories`, with `CategoryArrangement`, `CategoryMove`, `CategoryOrder` (D3); descriptions of `updateCategory` and `mergeCategory`. No problem type is added.
-- **Migration**: one new file, `00017_category_position.sql` (the number is checked just before merging).
+- **Migration**: one new file, `00018_category_position.sql` (the number is checked just before merging).
 - **Backend**: `internal/store` (`category_arrange.go` new; `category_edit.go`, `category_merge.go`, `category_tree.go`, `sync.go`), `internal/classification`, `internal/httpapi` (`categories.go`, `body.go`, `sync.go`).
 - **App**: `features/offline` (`categoryTree.ts`, `queries.ts`), `features/classification` (`MoveSheet`, `arrange/`), `features/library/shelves` (the heading, what is unfolded), routes `arrange` and `move/[id]`.
 - **Schema of the copy, prompt, envelope, fiche schemas, dependencies: none.** The eval set is not played: no byte sent to the AI depends on a position (D6).

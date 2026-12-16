@@ -10,7 +10,7 @@ Tests first: each scenario's test is written, seen failing, then made to pass, a
 ## 2. Contract and position
 
 - [x] 2.1 `api/openapi.yaml` 0.11.0: `Category.position`, required and nullable (D1); `arrangeCategories` with `CategoryArrangement`, `CategoryMove`, `CategoryOrder`, its refusals and their order (D3); `updateCategory` and `mergeCategory` say what becomes of a position; the rows of `name-taken` and `category-loop` in the table of problems. `make lint-api generate`. The operation answers `501` until 3.3; the fixtures of the app that build a `Category` get the member.
-- [x] 2.2 Migration `00017_category_position.sql` (D1), `latestVersion`. Scenario « An existing database gives no position »; an older binary opens a version 17 base.
+- [x] 2.2 Migration `00018_category_position.sql` (D1), `latestVersion`. Scenario « An existing database gives no position »; an older binary opens a version 17 base.
 - [x] 2.3 `position` read with the tree and the sync, answered by the list, the sync, the review and the edits; emptied by a `PATCH` with another parent, a merge and a tombstone (D1, D4). Scenarios: « A category that arrives has no position », « An edit that keeps the parent keeps the position », « A merge keeps the positions of the target only », « A deleted category leaves the others as they are ». Positions are set by the store's own write until 3.2, through a test helper of `storetest`, then by the API.
 - [x] 2.4 Docs: `docs/spec-v1.md` (table `categories`, « Catégories », sync). `make check`.
 

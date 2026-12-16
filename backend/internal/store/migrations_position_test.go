@@ -13,7 +13,7 @@ import (
 
 // TestMigrationCategoryPosition follows the requirement « A category has a position among its
 // siblings » of openspec/changes/category-order/specs/category-management/spec.md on a database
-// migrated from version 16 to 00017_category_position.sql.
+// migrated from version 17 to 00018_category_position.sql.
 func TestMigrationCategoryPosition(t *testing.T) {
 	ctx := t.Context()
 
@@ -21,7 +21,7 @@ func TestMigrationCategoryPosition(t *testing.T) {
 		v := newVersion15(t)
 		v.add(t, 910, v.next, "Cuisine", 0, "active", otherSeededAt)
 		v.bury(t, v.ids["Lille"], 0)
-		storetest.CreateAtVersion(t, v.path, 16)
+		storetest.CreateAtVersion(t, v.path, 17)
 		before, rows := columnsByID(t, v.db), dumpRows(t, v.db)
 		sequence, purged := sequenceRow(t, v.db)
 		epoch := storetest.DatabaseEpoch(t, v.path)
@@ -85,12 +85,12 @@ func TestMigrationCategoryPosition(t *testing.T) {
 		}
 	})
 
-	t.Run("an older binary opens a version 17 base without applying anything", func(t *testing.T) {
+	t.Run("an older binary opens a version 18 base without applying anything", func(t *testing.T) {
 		path := filepath.Join(t.TempDir(), "hippo.db")
-		storetest.CreateAtVersion(t, path, 17)
-		applied, err := store.MigrateFirstForTest(t, path, 16)
+		storetest.CreateAtVersion(t, path, 18)
+		applied, err := store.MigrateFirstForTest(t, path, 17)
 		if err != nil || len(applied) != 0 {
-			t.Errorf("Up with the first 16 migrations on a version-17 base = %v, %v; want nothing applied", applied, err)
+			t.Errorf("Up with the first 17 migrations on a version-18 base = %v, %v; want nothing applied", applied, err)
 		}
 	})
 }
