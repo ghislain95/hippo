@@ -37,9 +37,9 @@ const (
 	devBlue = "#3F71D3"
 )
 
-// startingPalette is the colour of each starting root of the category palette chosen on
-// 7 December 2026 (openspec/changes/category-palette): the oracle of the tests, written apart
-// from the store's starting tree.
+// startingPalette is the colour of each root of the former starting tree, the one the users of the
+// fixtures have, in the category palette chosen on 7 December 2026 (openspec/changes/category-palette):
+// the oracle of the tests, written apart from the store's trees.
 var startingPalette = map[string]string{
 	"Dev": "#3F71D3", "IA": "#895FC9", "Infra & DevOps": "#088187", "Actu tech": "#667789",
 	"Maison & quotidien": "#946F04", "Cuisine": "#BC5805", "Plantes": "#32851B", "Jeux vidéo": "#AD52A7",
@@ -233,47 +233,9 @@ func (f fixture) unknownParents(t *testing.T) map[string]int64 {
 	}
 }
 
-// startingNames are the starting categories in creation order, a subcategory after its root and
-// indented (docs/metier.md section 6).
-var startingNames = []string{
-	"Dev", "  Java & Spring", "  Bases de données", "  Front & mobile", "  Architecture & pratiques",
-	"IA", "  Outils & agents", "  Modèles", "  Usages au quotidien",
-	"Infra & DevOps", "  Conteneurs & orchestration", "  CI/CD", "  Cloud", "  Auto-hébergement",
-	"Actu tech", "Maison & quotidien", "  Ménage", "  Bricolage", "  Astuces pratiques",
-	"Cuisine", "Plantes", "Jeux vidéo", "Voyages & sorties", "  Lille",
-}
-
 func TestListCategories(t *testing.T) {
 	t.Parallel()
 	// Requirement « The categories are listed flat ».
-	t.Run("The starting tree is listed", func(t *testing.T) {
-		f := newFixture(t)
-		rows := f.categories(t)
-		if len(rows) != 24 || len(startingNames) != 24 {
-			t.Fatalf("%d categories listed, want 24", len(rows))
-		}
-		var (
-			root      any
-			rootColor string
-			last      int64
-		)
-		for i, want := range startingNames {
-			name, sub := strings.CutPrefix(want, "  ")
-			assertMembers(t, rows[i], map[string]any{"name": name, "status": "active", "item_count": float64(0)})
-			if sub {
-				assertMembers(t, rows[i], map[string]any{"parent_id": root, "color": nil, "display_color": rootColor})
-			} else {
-				root, rootColor = rows[i]["id"], startingPalette[name]
-				assertMembers(t, rows[i], map[string]any{"parent_id": nil, "color": rootColor, "display_color": rootColor})
-			}
-			if id := idOf(t, rows[i]); id <= last {
-				t.Errorf("category %d is listed after %d, want in creation order", id, last)
-			} else {
-				last = id
-			}
-		}
-	})
-
 	t.Run("A proposed category is listed with its reason", func(t *testing.T) {
 		f := newFixture(t)
 		infra := f.categoryID(t, "Infra & DevOps")
@@ -363,44 +325,6 @@ func TestListCategories(t *testing.T) {
 		synced := all(pages).Categories
 		for _, listed := range f.categories(t) {
 			assertMembers(t, listed, row(t, synced, key(listed)))
-		}
-	})
-}
-
-// TestStartingPalette follows the requirement « The starting roots carry the colours of the
-// category palette » of openspec/changes/category-palette/specs/category-management/spec.md; its
-// scenarios on a migrated database are tests of the store (migrations_palette_test.go).
-func TestStartingPalette(t *testing.T) {
-	t.Parallel()
-	t.Run("A new user's starting roots carry their palette colour", func(t *testing.T) {
-		f := newFixture(t)
-		rows := f.categories(t)
-		if len(rows) != 24 {
-			t.Fatalf("%d categories listed, want 24", len(rows))
-		}
-		colorOf := map[any]string{}
-		roots, subs := 0, 0
-		for _, r := range rows {
-			if r["parent_id"] != nil {
-				continue
-			}
-			want, ok := startingPalette[r["name"].(string)]
-			if !ok {
-				t.Fatalf("root %v is no starting root", r["name"])
-			}
-			assertMembers(t, r, map[string]any{"color": want, "display_color": want})
-			colorOf[r["id"]] = want
-			roots++
-		}
-		for _, r := range rows {
-			if r["parent_id"] == nil {
-				continue
-			}
-			assertMembers(t, r, map[string]any{"color": nil, "display_color": colorOf[r["parent_id"]]})
-			subs++
-		}
-		if roots != 9 || subs != 15 {
-			t.Errorf("%d roots and %d subcategories, want 9 and 15", roots, subs)
 		}
 	})
 }

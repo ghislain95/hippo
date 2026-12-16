@@ -84,7 +84,8 @@ Pour économiser des tokens et éviter des erreurs, l'IA ne fournit pas :
 - le **temps de lecture** de l'original (calculé à l'extraction, RG-25) ;
 - la **version de schéma** (lue dans `x-schema-version` du schéma de la fiche) ;
 - la **version du prompt** et le **modèle** (configuration du backend) ;
-- la **couleur** d'une catégorie proposée (héritée du parent, ou couleur par défaut).
+- la **couleur** d'une catégorie proposée (héritée du parent, ou couleur par défaut) ;
+- l'**icône** d'une catégorie, proposée ou non (RG-130) : l'IA n'en choisit jamais et n'en reçoit aucune, ni dans le référentiel ni ailleurs.
 
 ## Versionner
 

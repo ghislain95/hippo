@@ -107,6 +107,25 @@ func TestDisplayColor(t *testing.T) {
 	}
 }
 
+func TestDisplayIcon(t *testing.T) {
+	for _, c := range []struct {
+		name            string
+		icon, inherited *string
+		want            string
+	}{
+		{"its own icon", ptr("book"), nil, "book"},
+		{"its own icon before the one it inherits", ptr("book"), ptr("film"), "book"},
+		{"the icon it inherits without its own", nil, ptr("film"), "film"},
+		{"the folder without either", nil, nil, "folder"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			if got := (store.SyncCategory{Icon: c.icon, InheritedIcon: c.inherited}).DisplayIcon(); got != c.want {
+				t.Errorf("DisplayIcon = %q, want %q", got, c.want)
+			}
+		})
+	}
+}
+
 func TestSyncState(t *testing.T) {
 	t.Run("answers the epoch and the current value of the sequence", func(t *testing.T) {
 		e := newListEnv(t)

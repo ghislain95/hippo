@@ -102,7 +102,8 @@ func TestCategoryGuards(t *testing.T) {
 		photo := f.under(t, 0, "Photo")
 		f.edited(t, cuisine, members{"name": "Recettes", "description": "Des recettes.", "color": "#AA0000"})
 		f.merged(t, cuisine, plantes)
-		f.edited(t, source[0], members{"parent_id": f.categoryID(t, "Java & Spring"), "color": "#3A7D44"})
+		f.edited(t, source[0], members{"parent_id": f.categoryID(t, "Java & Spring"), "color": "#3A7D44", "icon": "hammer"})
+		f.created(t, members{"name": "Voiture", "icon": "car"})
 		f.merged(t, source[0], target[0])
 		f.deletedCategory(t, photo)
 		f.categories(t)
@@ -141,16 +142,18 @@ func TestCategoryGuards(t *testing.T) {
 		id := idOf(t, f.created(t, members{"name": marker, "description": marker}))
 		empty := idOf(t, f.created(t, members{"name": marked("vide"), "color": "#ABCDEF"}))
 		target := idOf(t, f.created(t, members{"name": marked("cible")}))
-		sub := idOf(t, f.created(t, members{"name": marked("sous"), "parent_id": target}))
+		sub := idOf(t, f.created(t, members{"name": marked("sous"), "parent_id": target, "icon": "theatre_masks"}))
 		item := f.syncLink(t, testToken, false)
 		storetest.SetTitle(t, f.dbPath, f.userID, item, marked("titre"))
 		f.file(t, id, item)
-		f.edited(t, id, members{"name": marked("renommée"), "description": marked("décrite"), "color": "#ABCDEF"})
+		f.edited(t, id, members{"name": marked("renommée"), "description": marked("décrite"), "color": "#ABCDEF", "icon": "washing_machine"})
 
 		// Refused requests of each kind.
 		refused(f.postCategory(t, testToken, members{"name": marker, "autre": 1}.json(t)), http.StatusBadRequest)
 		refused(f.postCategory(t, testToken, members{"name": marker + "\n" + marker}.json(t)), http.StatusBadRequest)
 		refused(f.postCategory(t, testToken, members{"name": marked("x"), "color": marker}.json(t)), http.StatusBadRequest)
+		refused(f.postCategory(t, testToken, members{"name": marked("x"), "icon": marker}.json(t)), http.StatusBadRequest)
+		refused(f.patchCategory(t, testToken, id, members{"icon": marker}.json(t)), http.StatusBadRequest)
 		refused(f.postCategory(t, testToken, members{"name": marked("x"), "parent_id": unknownCategoryID}.json(t)), http.StatusBadRequest)
 		refused(f.patchCategory(t, testToken, target, members{"name": marked("x"), "parent_id": sub}.json(t)), http.StatusBadRequest)
 		refused(f.postCategory(t, testToken, members{"name": marked("cible")}.json(t)), http.StatusConflict)
@@ -179,7 +182,7 @@ func TestCategoryGuards(t *testing.T) {
 		logs := f.logs.String()
 		// The answers that succeed carry the category by contract; only problems are checked.
 		for what, text := range map[string]string{"log": logs, "problem body": problemsOf(t, bodies.String())} {
-			for _, value := range []string{marker, "ABCDEF", "titre"} {
+			for _, value := range []string{marker, "ABCDEF", "titre", "theatre_masks", "washing_machine"} {
 				if strings.Contains(text, value) {
 					t.Errorf("a %s holds %q:\n%s", what, value, text)
 				}

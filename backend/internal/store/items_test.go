@@ -51,9 +51,11 @@ func openWithClock(t *testing.T) (*store.Store, *testClock) {
 	return st, clock
 }
 
+// newUser creates a user with the former starting tree, as the shared users have it
+// (docs/dev/testing.md); newStartingUser creates one as production does.
 func newUser(t *testing.T, st *store.Store, name string) string {
 	t.Helper()
-	id, err := st.CreateUser(context.Background(), name, "hash-"+name)
+	id, err := st.CreateUserWithTree(context.Background(), name, "hash-"+name, store.FormerStartingTree)
 	if err != nil {
 		t.Fatalf("CreateUser: %v", err)
 	}
@@ -74,10 +76,10 @@ var ownerAndOtherDatabase = sync.OnceValues(func() (ownerAndOther, error) {
 	var users ownerAndOther
 	image, err := storetest.NewImage(func() time.Time { return clockStart }, func(ctx context.Context, st *store.Store) error {
 		var err error
-		if users.owner, err = st.CreateUser(ctx, "owner", "hash-owner"); err != nil {
+		if users.owner, err = st.CreateUserWithTree(ctx, "owner", "hash-owner", store.FormerStartingTree); err != nil {
 			return err
 		}
-		users.other, err = st.CreateUser(ctx, "other", "hash-other")
+		users.other, err = st.CreateUserWithTree(ctx, "other", "hash-other", store.FormerStartingTree)
 		return err
 	})
 	users.image = image

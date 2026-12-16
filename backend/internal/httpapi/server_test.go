@@ -176,7 +176,12 @@ func newFixtureSetup(t *testing.T, dbPath string, configure func(*analysis.PassC
 		return serveSetup(t, st, path, clock, users.userID, users.otherID, configure, setup)
 	}
 	st := storetest.OpenAt(t, dbPath, clock.Now)
-	userID, otherID, err := createTwoUsers(context.Background(), st)
+	// The database may hold its owner already: EnsureSingleUser finds them, as the service does.
+	userID, err := st.EnsureSingleUser(context.Background(), auth.HashToken(testToken))
+	if err != nil {
+		t.Fatalf("EnsureSingleUser: %v", err)
+	}
+	otherID, err := createOtherUser(context.Background(), st)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -187,16 +192,25 @@ func newFixtureSetup(t *testing.T, dbPath string, configure func(*analysis.PassC
 // their starting categories were created.
 var fixtureStart = time.Date(2026, 10, 27, 10, 0, 0, 0, time.UTC)
 
-// createTwoUsers creates on st the owner of testToken (EnsureSingleUser, as the service does at
-// start-up) and the second user, of otherToken.
+// createTwoUsers creates on st the owner of testToken and the second user, of otherToken, both with
+// the former starting tree, the one of the only user in production (docs/dev/testing.md).
 func createTwoUsers(ctx context.Context, st *store.Store) (userID, otherID string, err error) {
-	if userID, err = st.EnsureSingleUser(ctx, auth.HashToken(testToken)); err != nil {
-		return "", "", fmt.Errorf("EnsureSingleUser: %w", err)
+	if userID, err = st.CreateUserWithTree(ctx, "owner", auth.HashToken(testToken), store.FormerStartingTree); err != nil {
+		return "", "", fmt.Errorf("CreateUserWithTree: %w", err)
 	}
-	if otherID, err = st.CreateUser(ctx, "other", auth.HashToken(otherToken)); err != nil {
-		return "", "", fmt.Errorf("CreateUser: %w", err)
+	if otherID, err = createOtherUser(ctx, st); err != nil {
+		return "", "", err
 	}
 	return userID, otherID, nil
+}
+
+// createOtherUser creates on st the second user, of otherToken, with the former starting tree.
+func createOtherUser(ctx context.Context, st *store.Store) (string, error) {
+	otherID, err := st.CreateUserWithTree(ctx, "other", auth.HashToken(otherToken), store.FormerStartingTree)
+	if err != nil {
+		return "", fmt.Errorf("CreateUserWithTree: %w", err)
+	}
+	return otherID, nil
 }
 
 // twoUsersImage is a new database once createTwoUsers ran on it at fixtureStart, and the ids of

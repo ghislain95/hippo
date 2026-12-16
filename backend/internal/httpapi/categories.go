@@ -7,6 +7,8 @@ import (
 	"net/http"
 	"strconv"
 
+	"github.com/oapi-codegen/nullable"
+
 	"github.com/ghislain95/hippo/backend/internal/auth"
 	"github.com/ghislain95/hippo/backend/internal/classification"
 	"github.com/ghislain95/hippo/backend/internal/store"
@@ -49,9 +51,14 @@ func (h *handlers) CreateCategory(ctx context.Context, request CreateCategoryReq
 	if request.Body == nil {
 		return createCategoryProblem(invalidCategoryRequest(categoriesPath)), nil
 	}
+	icon, ok := iconChange(request.Body.Icon)
+	if !ok {
+		return createCategoryProblem(invalidCategoryRequest(categoriesPath)), nil
+	}
 	created, err := h.categories.Create(ctx, userID, classification.Creation{
 		Name: request.Body.Name, ParentID: changeOf(request.Body.ParentId).Value,
 		Description: changeOf(request.Body.Description).Value, Color: changeOf(request.Body.Color).Value,
+		Icon: icon.Value,
 	})
 	if err != nil {
 		if problem, ok := categoryProblem(err, categoriesPath); ok {
@@ -82,7 +89,11 @@ func (h *handlers) UpdateCategory(ctx context.Context, request UpdateCategoryReq
 	if request.Body == nil {
 		return updateCategoryProblem(invalidCategoryRequest(instance)), nil
 	}
-	updated, err := h.categories.Edit(ctx, userID, request.CategoryId, categoryEditFromBody(*request.Body))
+	edit, ok := categoryEditFromBody(*request.Body)
+	if !ok {
+		return updateCategoryProblem(invalidCategoryRequest(instance)), nil
+	}
+	updated, err := h.categories.Edit(ctx, userID, request.CategoryId, edit)
 	if err != nil {
 		if problem, ok := categoryProblem(err, instance); ok {
 			return updateCategoryProblem(problem), nil
@@ -93,16 +104,32 @@ func (h *handlers) UpdateCategory(ctx context.Context, request UpdateCategoryReq
 }
 
 // categoryEditFromBody maps the decoded CategoryPatch to the edit of classification: absent
-// members stay absent, an explicit null of a nullable member clears it.
-func categoryEditFromBody(body CategoryPatch) classification.Edit {
+// members stay absent, an explicit null of a nullable member clears it. It is false for an icon out
+// of the list.
+func categoryEditFromBody(body CategoryPatch) (classification.Edit, bool) {
+	icon, ok := iconChange(body.Icon)
+	if !ok {
+		return classification.Edit{}, false
+	}
 	edit := classification.Edit{
-		Name: body.Name, ParentID: changeOf(body.ParentId), Description: changeOf(body.Description), Color: changeOf(body.Color),
+		Name: body.Name, ParentID: changeOf(body.ParentId), Description: changeOf(body.Description), Color: changeOf(body.Color), Icon: icon,
 	}
 	if body.Status != nil {
 		status := string(*body.Status)
 		edit.Status = &status
 	}
-	return edit
+	return edit, true
+}
+
+// iconChange is the change of an icon sent by the user, false for a key out of the contract's list,
+// which the generated decoder does not check. It is the one form of a category checked here and not
+// in internal/classification: the list belongs to the contract (category-icons design D2).
+func iconChange(member nullable.Nullable[CategoryIcon]) (store.Change[string], bool) {
+	change := changeOf(member)
+	if change.Value != nil && !change.Value.Valid() {
+		return store.Change[string]{}, false
+	}
+	return store.Change[string]{Set: change.Set, Value: (*string)(change.Value)}, true
 }
 
 // updateCategoryProblem is problem as an answer of PATCH /api/categories/{category_id}.
