@@ -54,9 +54,9 @@ The one group that cannot be cut: the tab goes as its screen moves.
 
 ## 6. Integration checks
 
-- [ ] 6.1 `make check` is green.
+- [x] 6.1 `make check` is green.
 - [x] 6.2 On the simulator (iPhone 18 Pro), against a local backend with fictitious data, then 3 000 items: unfold, fold, « Tout replier », the touched row at its place, the state after a change of tab; a page, its subcategories, its filters, its search; the bands while scrolling; « Tout voir » over an opened item; light, dark, the largest text size, reduced motion; VoiceOver's words for an unfolded row; Aujourd'hui as before, side by side.
-- [ ] 6.3 `code-reviewer`, `/web-design-guidelines` and `/review-animations` on the uncommitted diff, findings settled, then `/opsx:verify`.
-- [ ] 6.4 Just before merging: pull request #85 (`category-icons`) is merged, then `main` merged into the branch, the CI green again.
-- [ ] 6.5 At the archive: `openspec/specs/explore/` goes away (`retire_capabilities` in `.openspec.yaml`, tried on a copy), the Purpose of `library`, `today`, `classification-actions` and `offline-cache` is read again.
-- [ ] 6.6 `/dod-check` passes (make check green, definition of done in docs/dev/workflow.md)
+- [x] 6.3 `code-reviewer`, `/web-design-guidelines` and `/review-animations` on the uncommitted diff, findings settled, then `/opsx:verify`.
+- [x] 6.4 Just before merging: pull request #85 (`category-icons`) is merged, then `main` merged into the branch, the CI green again.
+- [x] 6.5 At the archive: `openspec/specs/explore/` goes away (`retire_capabilities` in `.openspec.yaml`, tried on a copy), the Purpose of `library`, `today`, `classification-actions` and `offline-cache` is read again.
+- [x] 6.6 `/dod-check` passes (make check green, definition of done in docs/dev/workflow.md)
