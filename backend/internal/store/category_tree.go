@@ -4,6 +4,8 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"maps"
+	"slices"
 )
 
 // categoryTree is the live categories of one user, at any depth (RG-51, category-levels design
@@ -20,25 +22,34 @@ type categoryTree struct {
 // whose parent is not live is in the tree, under no category of it.
 func readCategoryTree(ctx context.Context, tx *sql.Tx, userID string) (categoryTree, error) {
 	rows, err := tx.QueryContext(ctx,
-		`SELECT id, name, COALESCE(name_key, ''), parent_id, description, color, icon, status FROM categories
-		 WHERE user_id = ? AND deleted_at IS NULL ORDER BY id`, userID)
+		`SELECT id, name, COALESCE(name_key, ''), parent_id, description, color, icon, position, status FROM categories
+		 WHERE user_id = ? AND deleted_at IS NULL`, userID)
 	if err != nil {
 		return categoryTree{}, fmt.Errorf("read category tree: %w", err)
 	}
 	defer func() { _ = rows.Close() }() // read only: rows.Err below reports what matters
-	tree := categoryTree{rows: map[int64]categoryRow{}, childIDs: map[int64][]int64{}}
+	live := map[int64]categoryRow{}
 	for rows.Next() {
 		var c categoryRow
-		if err := rows.Scan(&c.id, &c.name, &c.nameKey, &c.parentID, &c.description, &c.color, &c.icon, &c.status); err != nil {
+		if err := rows.Scan(&c.id, &c.name, &c.nameKey, &c.parentID, &c.description, &c.color, &c.icon, &c.position, &c.status); err != nil {
 			return categoryTree{}, fmt.Errorf("read category tree: %w", err)
 		}
-		tree.rows[c.id] = c
-		tree.childIDs[c.parentID.V] = append(tree.childIDs[c.parentID.V], c.id)
+		live[c.id] = c
 	}
 	if err := rows.Err(); err != nil {
 		return categoryTree{}, fmt.Errorf("read category tree: %w", err)
 	}
-	return tree, nil
+	return newCategoryTree(live), nil
+}
+
+// newCategoryTree is the tree of rows, live categories of one user by id.
+func newCategoryTree(rows map[int64]categoryRow) categoryTree {
+	tree := categoryTree{rows: rows, childIDs: map[int64][]int64{}}
+	for _, id := range slices.Sorted(maps.Keys(rows)) {
+		parent := rows[id].parentID.V
+		tree.childIDs[parent] = append(tree.childIDs[parent], id)
+	}
+	return tree
 }
 
 // children returns the categories directly under id, by id.

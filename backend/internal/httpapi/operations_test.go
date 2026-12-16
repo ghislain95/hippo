@@ -47,11 +47,12 @@ var implementedOperations = map[string]bool{
 	"getReview":      true,
 	"completeReview": true,
 	// manage-categories (E4-07)
-	"listCategories": true,
-	"createCategory": true,
-	"updateCategory": true,
-	"deleteCategory": true,
-	"mergeCategory":  true,
+	"listCategories":    true,
+	"createCategory":    true,
+	"updateCategory":    true,
+	"deleteCategory":    true,
+	"mergeCategory":     true,
+	"arrangeCategories": true, // category-order
 	// manage-types-and-tags (E4-08)
 	"listContentTypes":  true,
 	"updateContentType": true,

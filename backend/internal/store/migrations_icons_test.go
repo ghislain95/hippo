@@ -311,6 +311,7 @@ func TestMigrationCategoryIcons(t *testing.T) {
 		}
 		for id := range want {
 			want[id]["icon"] = "<nil>"
+			want[id]["position"] = "<nil>" // 00017_category_position.sql, run too
 		}
 		for name, id := range v.ids {
 			if !buried[name] {

@@ -89,6 +89,62 @@ func checkMergeTarget(targetID int64) error {
 	return nil
 }
 
+// checkArrangement fails with a *ValidationError unless a holds a list at least, nil being an absent
+// one, its ids are from 1, no category is moved twice, no siblings are ordered twice, and each order
+// lists one category at least, each once (category-order design D3).
+func checkArrangement(a store.CategoryArrangement) error {
+	if a.Moves == nil && a.Orders == nil {
+		return &ValidationError{Field: "body", Reason: "no member"}
+	}
+	moved := map[int64]bool{}
+	for _, move := range a.Moves {
+		switch {
+		case move.ID < 1:
+			return &ValidationError{Field: "category_id", Reason: "missing or below 1"}
+		case move.ParentID != nil && *move.ParentID < 1:
+			return &ValidationError{Field: "parent_id", Reason: "below 1"}
+		case moved[move.ID]:
+			return &ValidationError{Field: "moves", Reason: "a category moved twice"}
+		}
+		moved[move.ID] = true
+	}
+	ordered := map[int64]bool{}
+	for _, order := range a.Orders {
+		var parent int64 // 0 for the roots: no category has this id
+		if order.ParentID != nil {
+			if parent = *order.ParentID; parent < 1 {
+				return &ValidationError{Field: "parent_id", Reason: "below 1"}
+			}
+		}
+		if ordered[parent] {
+			return &ValidationError{Field: "orders", Reason: "siblings ordered twice"}
+		}
+		ordered[parent] = true
+		if err := checkOrder(order.IDs); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// checkOrder fails with a *ValidationError unless ids holds one id at least, each from 1 and once.
+func checkOrder(ids []int64) error {
+	if len(ids) == 0 {
+		return &ValidationError{Field: "category_ids", Reason: "empty"}
+	}
+	listed := make(map[int64]bool, len(ids))
+	for _, id := range ids {
+		switch {
+		case id < 1:
+			return &ValidationError{Field: "category_ids", Reason: "an id below 1"}
+		case listed[id]:
+			return &ValidationError{Field: "category_ids", Reason: "a category twice"}
+		}
+		listed[id] = true
+	}
+	return nil
+}
+
 // checkTypeKey fails with a *ValidationError naming field for a key outside the pattern of
 // ContentTypeKey.
 func checkTypeKey(field, key string) error {

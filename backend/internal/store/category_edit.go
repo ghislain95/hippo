@@ -31,7 +31,8 @@ type CategoryEdit struct {
 	// Name is the new name, trimmed.
 	Name *string
 	// ParentID is a live category of the user, active or proposed, at any level, neither the
-	// category itself nor one below it; cleared, the category is a root.
+	// category itself nor one below it; cleared, the category is a root. A parent that changes
+	// leaves the category without a position (RG-132).
 	ParentID Change[int64]
 	// Description is trimmed; cleared, none.
 	Description Change[string]
@@ -85,10 +86,10 @@ func (s *Store) UpdateCategory(ctx context.Context, userID string, id int64, edi
 		return SyncCategory{}, err
 	}
 	_, err = tx.ExecContext(ctx,
-		`UPDATE categories SET name = ?, name_key = ?, parent_id = ?, description = ?, color = ?, icon = ?, status = ?, updated_at = ?,
-		   change_seq = ?
+		`UPDATE categories SET name = ?, name_key = ?, parent_id = ?, description = ?, color = ?, icon = ?, position = ?, status = ?,
+		   updated_at = ?, change_seq = ?
 		 WHERE user_id = ? AND id = ? AND deleted_at IS NULL`,
-		next.name, next.nameKey, next.parentID, next.description, next.color, next.icon, next.status, date, seq, userID, id)
+		next.name, next.nameKey, next.parentID, next.description, next.color, next.icon, next.position, next.status, date, seq, userID, id)
 	if err := asNameTaken(err); err != nil {
 		return SyncCategory{}, fmt.Errorf("update category %d: %w", id, err)
 	}
@@ -114,6 +115,7 @@ type categoryRow struct {
 	description sql.Null[string]
 	color       sql.Null[string]
 	icon        sql.Null[string]
+	position    sql.Null[int] // among its siblings (RG-132)
 	status      string
 }
 
@@ -130,9 +132,9 @@ func syncCategory(ctx context.Context, tx *sql.Tx, userID string, id int64) (Syn
 func categoryByID(ctx context.Context, tx *sql.Tx, userID string, id int64) (categoryRow, error) {
 	row := categoryRow{id: id}
 	err := tx.QueryRowContext(ctx,
-		`SELECT name, COALESCE(name_key, ''), parent_id, description, color, icon, status FROM categories
+		`SELECT name, COALESCE(name_key, ''), parent_id, description, color, icon, position, status FROM categories
 		 WHERE user_id = ? AND id = ? AND deleted_at IS NULL`, userID, id).Scan(
-		&row.name, &row.nameKey, &row.parentID, &row.description, &row.color, &row.icon, &row.status)
+		&row.name, &row.nameKey, &row.parentID, &row.description, &row.color, &row.icon, &row.position, &row.status)
 	switch {
 	case errors.Is(err, sql.ErrNoRows):
 		return categoryRow{}, ErrNotFound
@@ -152,6 +154,9 @@ func planCategory(current categoryRow, edit CategoryEdit) categoryRow {
 	}
 	if edit.ParentID.Set {
 		next.parentID = nullOf(edit.ParentID.Value)
+	}
+	if next.parentID != current.parentID {
+		next.position = sql.Null[int]{} // it arrives: last where the user arranged, by name elsewhere (RG-132)
 	}
 	if edit.Description.Set && !equalPtr(edit.Description.Value, trimmedOrNil(current.description)) {
 		next.description = nullOf(edit.Description.Value)
@@ -322,7 +327,7 @@ func writeCategoryTombstone(ctx context.Context, tx *sql.Tx, userID string, id i
 	}
 	if _, err := tx.ExecContext(ctx,
 		`UPDATE categories SET name = '', name_key = '', description = NULL, proposal_reason = NULL, color = NULL, icon = NULL,
-		   merged_into_id = ?, deleted_at = ?, updated_at = ?, change_seq = ?
+		   position = NULL, merged_into_id = ?, deleted_at = ?, updated_at = ?, change_seq = ?
 		 WHERE user_id = ? AND id = ? AND deleted_at IS NULL`, mergedInto, date, date, seq, userID, id); err != nil {
 		return fmt.Errorf("delete category %d: %w", id, err)
 	}

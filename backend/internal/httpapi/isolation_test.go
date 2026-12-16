@@ -369,7 +369,7 @@ func TestWriteRoutesIsolateUsers(t *testing.T) {
 	}
 }
 
-// TestCategoryWritesIsolateUsers sends, as each user, the four writes of a category on the other's
+// TestCategoryWritesIsolateUsers sends, as each user, the five writes of a category on the other's
 // category, and on an own one with the other's as parent or target: nothing of either changes, and
 // no answer holds anything of the other.
 func TestCategoryWritesIsolateUsers(t *testing.T) {
@@ -394,6 +394,9 @@ func TestCategoryWritesIsolateUsers(t *testing.T) {
 				{"merge theirs into itself", http.MethodPost, categoryPath(theirs) + "/merge", target, http.StatusNotFound, blankType},
 				{"merge an own one into theirs", http.MethodPost, categoryPath(own) + "/merge", target, http.StatusBadRequest, problemUnknownCategory},
 				{"create under theirs", http.MethodPost, "/api/categories", members{"name": "Intruse", "parent_id": theirs}.json(t), http.StatusBadRequest, problemUnknownCategory},
+				{"arrange theirs", http.MethodPatch, "/api/categories", arrangement([]members{move(theirs, 0)}, nil).json(t), http.StatusBadRequest, problemUnknownCategory},
+				{"arrange an own one under theirs", http.MethodPatch, "/api/categories", arrangement([]members{move(own, theirs)}, nil).json(t), http.StatusBadRequest, problemUnknownCategory},
+				{"order theirs among own ones", http.MethodPatch, "/api/categories", arrangement(nil, []members{order(0, own, theirs)}).json(t), http.StatusBadRequest, problemUnknownCategory},
 				{"move an own one under theirs", http.MethodPatch, categoryPath(own), members{"parent_id": theirs}.json(t), http.StatusBadRequest, problemUnknownCategory},
 			} {
 				contentType := ""

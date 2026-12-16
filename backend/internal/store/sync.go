@@ -74,6 +74,7 @@ type SyncCategory struct {
 	InheritedColor *string // the colour of the nearest category above that has one, nil when none has
 	Icon           *string // a key of the contract's list (RG-130)
 	InheritedIcon  *string // the icon of the nearest category above that has one, nil when none has
+	Position       *int    // among its siblings, nil when it has none (RG-132)
 	CreatedAt      time.Time
 	UpdatedAt      time.Time
 	ItemCount      int
@@ -367,7 +368,7 @@ const (
 	syncContentTypesSelect = `SELECT ct.id, ct.key, ct.name, ct.status, ct.has_template, ct.change_seq, ct.proposal_reason,
 		   (SELECT COUNT(*) FROM items i WHERE i.user_id = ? AND i.type_id = ct.id AND i.deleted_at IS NULL)
 		 FROM content_types ct WHERE ct.deleted_at IS NULL AND ct.key IN `
-	syncCategoriesSelect = `SELECT c.id, c.name, c.description, c.parent_id, c.status, c.change_seq, c.proposal_reason, c.color, c.icon,
+	syncCategoriesSelect = `SELECT c.id, c.name, c.description, c.parent_id, c.status, c.change_seq, c.proposal_reason, c.color, c.icon, c.position,
 		   c.created_at, c.updated_at,
 		   (SELECT COUNT(*) FROM items i WHERE i.user_id = c.user_id AND i.deleted_at IS NULL
 		     AND i.category_id IN (
@@ -477,13 +478,15 @@ func syncCategories(ctx context.Context, tx *sql.Tx, userID string, ids []any) (
 			c                                SyncCategory
 			description, reason, color, icon sql.Null[string]
 			parentID                         sql.Null[int64]
+			position                         sql.Null[int]
 			createdAt, updatedAt             string
 		)
-		if err := rows.Scan(&c.ID, &c.Name, &description, &parentID, &c.Status, &c.ChangeSeq, &reason, &color, &icon,
+		if err := rows.Scan(&c.ID, &c.Name, &description, &parentID, &c.Status, &c.ChangeSeq, &reason, &color, &icon, &position,
 			&createdAt, &updatedAt, &c.ItemCount); err != nil {
 			return nil, fmt.Errorf("read synced categories: %w", err)
 		}
 		c.Description, c.ParentID, c.ProposalReason, c.Color, c.Icon = ptr(description), ptr(parentID), ptr(reason), ptr(color), ptr(icon)
+		c.Position = ptr(position)
 		c.InheritedColor, c.InheritedIcon = tree.inheritedColor(c.ID), tree.inheritedIcon(c.ID)
 		if c.CreatedAt, err = parseTime(createdAt); err != nil {
 			return nil, fmt.Errorf("read category %d: created_at: %w", c.ID, err)

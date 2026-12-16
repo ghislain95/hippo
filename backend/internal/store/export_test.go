@@ -288,6 +288,7 @@ type CategoryRowForTest struct {
 	ProposalReason *string
 	Color          *string
 	Icon           *string
+	Position       *int
 	CreatedAt      string
 	UpdatedAt      string
 	Deleted        bool
@@ -299,7 +300,7 @@ type CategoryRowForTest struct {
 func CategoryRowsForTest(t testing.TB, s *Store, userID string) []CategoryRowForTest {
 	t.Helper()
 	rows, err := s.db.QueryContext(t.Context(),
-		`SELECT id, user_id, name, description, parent_id, status, proposal_reason, color, icon, created_at, updated_at,
+		`SELECT id, user_id, name, description, parent_id, status, proposal_reason, color, icon, position, created_at, updated_at,
 		   deleted_at IS NOT NULL, change_seq
 		 FROM categories WHERE user_id = ? ORDER BY id`, userID)
 	if err != nil {
@@ -312,12 +313,14 @@ func CategoryRowsForTest(t testing.TB, s *Store, userID string) []CategoryRowFor
 			row                                      CategoryRowForTest
 			description, proposalReason, color, icon sql.Null[string]
 			parentID                                 sql.Null[int64]
+			position                                 sql.Null[int]
 		)
 		if err := rows.Scan(&row.ID, &row.UserID, &row.Name, &description, &parentID, &row.Status, &proposalReason,
-			&color, &icon, &row.CreatedAt, &row.UpdatedAt, &row.Deleted, &row.ChangeSeq); err != nil {
+			&color, &icon, &position, &row.CreatedAt, &row.UpdatedAt, &row.Deleted, &row.ChangeSeq); err != nil {
 			t.Fatalf("read categories: %v", err)
 		}
 		row.Description, row.ParentID, row.ProposalReason, row.Color, row.Icon = ptr(description), ptr(parentID), ptr(proposalReason), ptr(color), ptr(icon)
+		row.Position = ptr(position)
 		categories = append(categories, row)
 	}
 	if err := rows.Err(); err != nil {
