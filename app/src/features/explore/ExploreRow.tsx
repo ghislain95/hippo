@@ -3,6 +3,7 @@ import { Pressable, StyleSheet } from 'react-native';
 
 import { Badge } from '@/ui/Badge';
 import { ContextMenu, type MenuAction } from '@/ui/ContextMenu';
+import { useIndentation } from '@/ui/indentation';
 import { menuAccessibility } from '@/ui/menuAccessibility';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
@@ -18,8 +19,8 @@ type Props = {
   menuTitle?: string;
   /** « Proposée » or « Proposé ». */
   badge?: string;
-  /** A subcategory, under its root. */
-  nested?: boolean;
+  /** How many categories are above it, for a row of their tree. */
+  depth?: number;
   /** The first row of its group, without a line above it. */
   first?: boolean;
   /** Before the name: the dot of a category. */
@@ -35,11 +36,12 @@ export function ExploreRow({
   actions,
   menuTitle,
   badge,
-  nested = false,
+  depth = 0,
   first = false,
   leading,
 }: Props) {
   const theme = useTheme();
+  const paddingLeft = useIndentation(depth);
   // Not a style function: the link of the context menu merges the row's props and drops a style
   // given as a function (seen on the simulator), so the pressed state is kept here.
   const [pressed, setPressed] = useState(false);
@@ -63,7 +65,7 @@ export function ExploreRow({
             minHeight: theme.sizes.target,
             paddingVertical: theme.spacing.md,
             paddingRight: theme.spacing.lg,
-            paddingLeft: nested ? theme.spacing.lg + theme.spacing.xl : theme.spacing.lg,
+            paddingLeft,
             borderTopWidth: first ? 0 : StyleSheet.hairlineWidth,
             borderTopColor: theme.colors.border,
             backgroundColor: pressed ? theme.colors.border : theme.colors.surface,

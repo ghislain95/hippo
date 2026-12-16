@@ -118,7 +118,7 @@ A long press on a row SHALL open the native context menu of its gestures, and Vo
 - **THEN** « 200 caractères au plus. » is shown under it, « Enregistrer » is disabled, and nothing was sent
 
 ### Requirement: A merge chooses a valid target, then asks for confirmation
-« Fusionner dans… » SHALL list the possible targets only: for a category, every category of the copy, at any level, but itself and those below it; for a type, every other type; for a tag, every other tag, by name, with a search. Choosing a target SHALL ask for a confirmation that says the merge cannot be undone; cancelling sends nothing (RG-51, RG-72, RG-74, RG-98).
+« Fusionner dans… » SHALL list the possible targets only: for a category, every category of the copy, at any level, but itself and those below it; for a type, every other type; for a tag, every other tag, by name, with a search. VoiceOver SHALL read where a subcategory is after its name, as Explorer does. Choosing a target SHALL ask for a confirmation that names a target category by its whole path and says the merge cannot be undone; cancelling sends nothing (RG-51, RG-72, RG-74, RG-98).
 
 #### Scenario: The category targets leave out what is impossible
 - **GIVEN** a copy holding the roots Dev, with its subcategory Java & Spring, and Infra & DevOps, with its subcategory Kubernetes
@@ -160,6 +160,16 @@ A long press on a row SHALL open the native context menu of its gestures, and Vo
 - **WHEN** « Fusionner dans… » is chosen on Dev
 - **THEN** Tech is the only target offered
 
+#### Scenario: The confirmation names a target subcategory by its whole path
+- **GIVEN** a copy holding Maison and Dev, each with its own subcategory Outils, and the root Bricolage
+- **WHEN** Outils, under Maison, is chosen as the target of Bricolage
+- **THEN** « Fusionner « Bricolage » dans « Maison › Outils » ? » is shown
+
+#### Scenario: The merge targets tell apart two categories of the same name
+- **GIVEN** a copy holding Tech, Dev under it and Outils under Dev, and Maison, with its own subcategory Outils, and the root Bricolage
+- **WHEN** « Fusionner dans… » is chosen on Bricolage
+- **THEN** one is read « Outils, dans Tech › Dev » and the other « Outils, dans Maison », both show « Outils » only, and Maison is read without a place
+
 ### Requirement: Colours are chosen among the swatches of the category palette
 The colour SHALL be chosen among the nine swatches of the category palette, one per starting root, each with a French name read by VoiceOver, drawn in the shade of the theme and always sent as its light colour; a subcategory SHALL also offer « Couleur de la catégorie parente », which sends no colour of its own; a root created without a swatch takes the server's default colour (RG-59).
 
@@ -187,7 +197,7 @@ The colour SHALL be chosen among the nine swatches of the category palette, one 
 ## ADDED Requirements
 
 ### Requirement: A category can be placed under any category that is not below it
-The emplacement SHALL offer « Catégorie racine » and every category of the copy at any level, proposals included, in the order and with the setting in of Explorer, the category itself and those below it excluded; a category that has subcategories in the copy SHALL say « Ses sous-catégories la suivent. » (RG-51).
+The emplacement SHALL offer « Catégorie racine » and every category of the copy at any level, proposals included, in the order and with the setting in of Explorer, the category itself and those below it excluded, VoiceOver reading where a subcategory is after its name, as Explorer does; a category that has subcategories in the copy SHALL say « Ses sous-catégories la suivent. » (RG-51).
 
 #### Scenario: A move sends the new parent
 - **GIVEN** a copy holding the roots Kubernetes, id 7, and Infra & DevOps, id 3
@@ -208,3 +218,8 @@ The emplacement SHALL offer « Catégorie racine » and every category of the co
 - **GIVEN** a copy where Dev, moved under Java on the server meanwhile, is still a root, and Java
 - **WHEN** Java is placed under Dev and the server answers `400` `urn:hippo:problem:category-loop` with a detail
 - **THEN** « Hippo a refusé » is shown with that detail as is, and the sheet stays open
+
+#### Scenario: The emplacement tells apart two categories of the same name
+- **GIVEN** a copy holding Tech, Dev under it and Outils under Dev, and Maison, with its own subcategory Outils, and the root Bricolage
+- **WHEN** « Modifier… » is chosen on Bricolage and its emplacement opened
+- **THEN** one is read « Outils, dans Tech › Dev » and the other « Outils, dans Maison », both show « Outils » only, and Maison is read without a place

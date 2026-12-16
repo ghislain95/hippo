@@ -31,9 +31,11 @@ const targets = () => within(screen.getByTestId('merge-targets'));
 const offered = () =>
   targets()
     .queryAllByRole('button')
-    .map((target) => String(target.props.accessibilityLabel).replace(/, \d+ éléments?$/, ''));
+    .map((target) =>
+      String(target.props.accessibilityLabel).replace(/(, dans .+)?, \d+ éléments?$/, ''),
+    );
 const target = (name: string) =>
-  targets().getByRole('button', { name: new RegExp(`^${name}, \\d+ éléments?$`) });
+  targets().getByRole('button', { name: new RegExp(`^${name}(, dans .+)?, \\d+ éléments?$`) });
 const lastAlert = () => alertsShown().at(-1);
 
 describe('A merge chooses a valid target, then asks for confirmation', () => {
@@ -51,7 +53,73 @@ describe('A merge chooses a valid target, then asks for confirmation', () => {
 
     await chooseAction(row('Infra & DevOps'), 'Fusionner dans…');
 
-    expect(offered()).toEqual(['Dev']);
+    expect(offered()).toEqual(['Dev', 'Java & Spring']);
+  });
+
+  test('The category targets leave out every level below', async () => {
+    await showExplore({
+      content: {
+        categories: [
+          aCategory(9, 'Tech'),
+          aCategory(1, 'Dev', { parent_id: 9 }),
+          aCategory(2, 'Java & Spring', { parent_id: 1 }),
+          aCategory(4, 'Spring Boot', { parent_id: 2 }),
+        ],
+      },
+    });
+
+    await chooseAction(row('Dev'), 'Fusionner dans…');
+
+    expect(offered()).toEqual(['Tech']);
+  });
+
+  test('The confirmation names a target subcategory by its whole path', async () => {
+    await showExplore({
+      content: {
+        categories: [
+          aCategory(5, 'Maison'),
+          aCategory(6, 'Outils', { parent_id: 5 }),
+          aCategory(1, 'Dev'),
+          aCategory(2, 'Outils', { parent_id: 1 }),
+          aCategory(7, 'Bricolage'),
+        ],
+      },
+    });
+
+    await chooseAction(row('Bricolage'), 'Fusionner dans…');
+    await press(targets().getByRole('button', { name: 'Outils, dans Maison, 0 élément' }));
+
+    expect(lastAlert()?.title).toBe('Fusionner « Bricolage » dans « Maison › Outils » ?');
+  });
+
+  test('The merge targets tell apart two categories of the same name', async () => {
+    await showExplore({
+      content: {
+        categories: [
+          aCategory(9, 'Tech'),
+          aCategory(1, 'Dev', { parent_id: 9 }),
+          aCategory(2, 'Outils', { parent_id: 1 }),
+          aCategory(5, 'Maison'),
+          aCategory(6, 'Outils', { parent_id: 5 }),
+          aCategory(7, 'Bricolage'),
+        ],
+      },
+    });
+
+    await chooseAction(row('Bricolage'), 'Fusionner dans…');
+
+    expect(
+      targets()
+        .getAllByRole('button')
+        .map((choice) => choice.props.accessibilityLabel),
+    ).toEqual([
+      'Maison, 0 élément',
+      'Outils, dans Maison, 0 élément',
+      'Tech, 0 élément',
+      'Dev, dans Tech, 0 élément',
+      'Outils, dans Tech › Dev, 0 élément',
+    ]);
+    expect(targets().getAllByText('Outils')).toHaveLength(2);
   });
 
   test("A category without subcategory can go into another's subcategory", async () => {

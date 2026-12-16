@@ -1,4 +1,12 @@
 import type { components } from '@/api/schema.gen';
+import {
+  byName,
+  categoryTree,
+  flattenTree,
+  pathOf,
+  type CategoryNode,
+  type CategoryRow,
+} from '@/features/offline/categoryTree';
 import type { CacheExecutor, SqlValue } from '@/features/offline/db/CacheDb';
 import { overlayItem, tagIdsByName } from '@/features/offline/overlay';
 import type { QueuedWrite } from '@/features/offline/queue/WriteQueue';
@@ -6,7 +14,6 @@ import { isBlank, matchExpression, searchWords } from '@/features/offline/search
 
 type Item = components['schemas']['Item'];
 type ItemSummary = components['schemas']['ItemSummary'];
-type Category = components['schemas']['Category'];
 type ContentType = components['schemas']['ContentType'];
 type Tag = components['schemas']['Tag'];
 type ReadStatus = components['schemas']['ReadStatus'];
@@ -17,7 +24,7 @@ export type ItemFilters = {
   q?: string;
   /** A content type key. */
   type?: string;
-  /** A category, with its subcategories. */
+  /** A category, with every category below it. */
   categoryId?: number;
   /** Every tag is required. */
   tagIds?: number[];
@@ -38,7 +45,8 @@ type Names = {
     id: number;
     name: string;
     color: string;
-    root: { id: number; name: string } | null;
+    /** The categories above it in the copy, its root first. */
+    parents: { id: number; name: string }[];
   } | null;
   /** The name of its content type, null when the copy holds none. */
   contentTypeName: string | null;
@@ -63,18 +71,7 @@ export type FicheEntry = Omit<Names, 'tags'> & {
   pendingCount: number;
 };
 
-export type CategoryNode = Category & { subcategories: Category[] };
-
 export const DEFAULT_LIST_LIMIT = 50;
-
-type CategoryRow = {
-  id: number;
-  parent_id: number | null;
-  name: string;
-  color: string | null;
-  display_color: string;
-  row: string;
-};
 
 /** The rows a list holds; null when its filters and search can match none. */
 type Selection = { from: string; where: string; params: SqlValue[]; searching: boolean };
@@ -100,9 +97,14 @@ function selectionOf(filters: ItemFilters): Selection | null {
     params.push(filters.type, filters.type);
   }
   if (filters.categoryId !== undefined) {
-    // The category and its subcategories, only while the category is in the copy.
-    where.push(`items.category_id IN (SELECT c.id FROM categories c JOIN categories r ON r.id = ?
-      WHERE c.id = r.id OR c.parent_id = r.id)`);
+    // The category and every one below it, only while the category is in the copy. UNION, never
+    // UNION ALL, and no other column: it ends on two categories under each other.
+    where.push(`items.category_id IN (
+      WITH RECURSIVE under(id) AS (
+        SELECT id FROM categories WHERE id = ?
+        UNION
+        SELECT c.id FROM under JOIN categories c ON c.parent_id = under.id)
+      SELECT id FROM under)`);
     params.push(filters.categoryId);
   }
   for (const tagId of new Set(filters.tagIds ?? [])) {
@@ -266,46 +268,26 @@ export async function getItem(db: CacheExecutor, id: string): Promise<Item | nul
   return row === null ? null : (JSON.parse(row.item) as Item);
 }
 
-/**
- * The categories as a tree (design D14): roots by name, each with its subcategories by name; a
- * subcategory whose root is absent comes among the roots. Each carries the colour to show and
- * the number of the copy's items in it and its subcategories.
- */
-export async function listCategories(db: CacheExecutor): Promise<CategoryNode[]> {
+/** The categories of the copy as a tree; without `own`, its counts are all 0. */
+async function readTree(
+  db: CacheExecutor,
+  own?: ReadonlyMap<number, number>,
+): Promise<CategoryNode[]> {
   const rows = await db.all<CategoryRow>(
     'SELECT id, parent_id, name, color, display_color, row FROM categories',
   );
+  return categoryTree(rows, own);
+}
+
+/**
+ * The categories as a tree of any depth, each with the colour to show and the number of the copy's
+ * items in it and in every category below it (category-levels design D7).
+ */
+export async function listCategories(db: CacheExecutor): Promise<CategoryNode[]> {
   const counts = await db.all<{ id: number; n: number }>(
     'SELECT category_id AS id, count(*) AS n FROM items WHERE category_id IS NOT NULL GROUP BY category_id',
   );
-  const own = new Map(counts.map((count) => [count.id, count.n]));
-  const byId = new Map(rows.map((row) => [row.id, row]));
-  const toCategory = (row: CategoryRow, itemCount: number): Category => ({
-    ...(JSON.parse(row.row) as Category),
-    parent_id: row.parent_id,
-    name: row.name,
-    color: row.color,
-    display_color: colourOf(row, byId),
-    item_count: itemCount,
-  });
-
-  const childrenOf = new Map<number, CategoryRow[]>();
-  const tops: CategoryRow[] = [];
-  for (const row of rows) {
-    if (row.parent_id !== null && byId.has(row.parent_id)) {
-      childrenOf.set(row.parent_id, [...(childrenOf.get(row.parent_id) ?? []), row]);
-    } else {
-      tops.push(row);
-    }
-  }
-  return tops.sort(byName).map((top) => {
-    const children = (childrenOf.get(top.id) ?? []).sort(byName);
-    const childCount = children.reduce((sum, child) => sum + (own.get(child.id) ?? 0), 0);
-    return {
-      ...toCategory(top, (own.get(top.id) ?? 0) + childCount),
-      subcategories: children.map((child) => toCategory(child, own.get(child.id) ?? 0)),
-    };
-  });
+  return readTree(db, new Map(counts.map((count) => [count.id, count.n])));
 }
 
 /** The content types by name, each with the number of the copy's items of that type. */
@@ -326,21 +308,6 @@ export async function listTags(db: CacheExecutor): Promise<Tag[]> {
      FROM tags t`,
   );
   return rows.map((row) => ({ id: row.id, name: row.name, item_count: row.n })).sort(byName);
-}
-
-/**
- * Its own colour, else, when its root is in the copy, the colour the server sent for the root,
- * else the colour the server sent for it (RG-59, design D14): a root recoloured or uncoloured
- * recolours its subcategories without the server rewriting them.
- */
-function colourOf(row: CategoryRow, byId: Map<number, CategoryRow>): string {
-  const root = row.parent_id === null ? undefined : byId.get(row.parent_id);
-  return row.color ?? (root === undefined ? row.display_color : root.display_color);
-}
-
-/** The order of names shown to the user, the same for every list. */
-function byName(a: { name: string }, b: { name: string }): number {
-  return a.name.localeCompare(b.name, 'fr');
 }
 
 /** A failed item, as « Échecs » of Réglages lists it (settings design D5). */
@@ -451,10 +418,14 @@ export async function reviewEntries(
   }));
 }
 
-/** The name of every category of the copy, by id. */
-export async function categoryNames(db: CacheExecutor): Promise<Record<number, string>> {
-  const rows = await db.all<{ id: number; name: string }>('SELECT id, name FROM categories');
-  return Object.fromEntries(rows.map((row) => [row.id, row.name]));
+/** The path of every category of the copy, by id (category-levels design D7). */
+export async function categoryPaths(db: CacheExecutor): Promise<Record<number, string>> {
+  return Object.fromEntries(
+    flattenTree(await readTree(db)).map(({ category, parents }) => [
+      category.id,
+      pathOf(category, parents),
+    ]),
+  );
 }
 
 const BULK = 500;
@@ -463,10 +434,9 @@ async function entriesOf(db: CacheExecutor, summaries: ItemSummary[]): Promise<L
   if (summaries.length === 0) {
     return [];
   }
-  const categories = await db.all<CategoryRow>(
-    'SELECT id, parent_id, name, color, display_color, row FROM categories',
+  const places = new Map(
+    flattenTree(await readTree(db)).map((place) => [place.category.id, place]),
   );
-  const byId = new Map(categories.map((row) => [row.id, row]));
   const types = await db.all<{ key: string; name: string }>('SELECT key, name FROM content_types');
   const typeNames = new Map(types.map((type) => [type.key, type.name]));
   const tagsOf = new Map<string, { id: number; name: string }[]>();
@@ -487,18 +457,17 @@ async function entriesOf(db: CacheExecutor, summaries: ItemSummary[]): Promise<L
   }
 
   return summaries.map((summary) => {
-    const row = summary.category_id === null ? undefined : byId.get(summary.category_id);
-    const root = row === undefined || row.parent_id === null ? undefined : byId.get(row.parent_id);
+    const place = summary.category_id === null ? undefined : places.get(summary.category_id);
     return {
       summary,
       category:
-        row === undefined
+        place === undefined
           ? null
           : {
-              id: row.id,
-              name: row.name,
-              color: colourOf(row, byId),
-              root: root === undefined ? null : { id: root.id, name: root.name },
+              id: place.category.id,
+              name: place.category.name,
+              color: place.category.display_color,
+              parents: place.parents.map(({ id, name }) => ({ id, name })),
             },
       contentTypeName:
         summary.content_type === null ? null : (typeNames.get(summary.content_type) ?? null),

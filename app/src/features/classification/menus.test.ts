@@ -1,11 +1,11 @@
 import { aCategory, aContentType, aTag } from '@/features/offline/__fixtures__/builders';
-import type { CategoryNode } from '@/features/offline/queries';
+import type { CategoryNode } from '@/features/offline/categoryTree';
 
 import { categoryActions, tagActions, typeActions } from './menus';
 
 type Category = ReturnType<typeof aCategory>;
 
-function node(category: Category, subcategories: Category[] = []): CategoryNode {
+function node(category: Category, subcategories: CategoryNode[] = []): CategoryNode {
   return { ...category, subcategories };
 }
 
@@ -27,8 +27,8 @@ describe('categoryActions', () => {
     [
       'a proposed subcategory with items',
       kubernetes,
-      [node(infra, [kubernetes])],
-      ['Accepter', 'Modifier…', 'Fusionner dans…'],
+      [node(infra, [node(kubernetes)])],
+      ['Accepter', 'Modifier…', 'Nouvelle sous-catégorie', 'Fusionner dans…'],
     ],
     [
       'an empty active root beside another',
@@ -39,14 +39,20 @@ describe('categoryActions', () => {
     [
       'an empty root with an empty subcategory',
       dev,
-      [node(dev, [java])],
+      [node(dev, [node(java)])],
       ['Modifier…', 'Nouvelle sous-catégorie'],
     ],
     [
       'an empty subcategory',
       java,
-      [node(dev, [java])],
-      ['Modifier…', 'Fusionner dans…', 'Supprimer'],
+      [node(dev, [node(java)])],
+      ['Modifier…', 'Nouvelle sous-catégorie', 'Fusionner dans…', 'Supprimer'],
+    ],
+    [
+      'an empty subcategory with an empty subcategory',
+      java,
+      [node(dev, [node(java, [node(aCategory(6, 'Spring Boot', { parent_id: 4 }))])])],
+      ['Modifier…', 'Nouvelle sous-catégorie', 'Fusionner dans…'],
     ],
     ['a lone root', menage, [node(menage)], ['Modifier…', 'Nouvelle sous-catégorie', 'Supprimer']],
     [
@@ -59,7 +65,7 @@ describe('categoryActions', () => {
       'an orphan subcategory among the roots',
       lille,
       [node(lille), node(menage)],
-      ['Modifier…', 'Fusionner dans…', 'Supprimer'],
+      ['Modifier…', 'Nouvelle sous-catégorie', 'Fusionner dans…', 'Supprimer'],
     ],
     [
       'a proposed empty root',

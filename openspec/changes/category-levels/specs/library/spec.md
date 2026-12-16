@@ -29,3 +29,16 @@ A card SHALL show the title, the kind, the site, the type name and the reading t
 - **GIVEN** an item in Spring Boot, under Java & Spring, under Dev, under Tech
 - **WHEN** its card is shown
 - **THEN** « Tech › Dev › Java & Spring › Spring Boot » is visible and read in its label
+
+### Requirement: The sheets list the choices with their counts
+The sheets SHALL list the categories as a tree, the types and the tags, each with its number of items of the copy, the proposed ones included; VoiceOver SHALL read where a subcategory is after its name, as Explorer does (RG-51, RG-57, RG-58, RG-73).
+
+#### Scenario: The category sheet lists the tree with counts
+- **GIVEN** one item in Dev and two in Dev › Java & Spring
+- **WHEN** the category sheet is opened
+- **THEN** Dev shows 3 and, under it, Java & Spring shows 2
+
+#### Scenario: The category sheet tells apart two categories of the same name
+- **GIVEN** a copy holding Tech, Dev under it and Outils under Dev, and Maison, with its own subcategory Outils
+- **WHEN** the category sheet is opened
+- **THEN** one is read « Outils, dans Tech › Dev » and the other « Outils, dans Maison », both show « Outils » only, and Maison is read without a place

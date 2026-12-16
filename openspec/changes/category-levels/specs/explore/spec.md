@@ -3,7 +3,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: Explorer shows the category tree with its counts
-Explorer SHALL list, from the local copy, the root categories by name, each followed by the categories under it by name, and so on at every level, with the number of the copy's items in it and in every category below it, private items included, an empty category included, and « Proposée » on a proposal. A category SHALL be set in further than its parent down to the fifth level, and no further beyond, and VoiceOver SHALL read the path of the categories above it (RG-11, RG-50, RG-51, RG-53, RG-73).
+Explorer SHALL list, from the local copy, the root categories by name, each followed by the categories under it by name, and so on at every level, with the number of the copy's items in it and in every category below it, private items included, an empty category included, and « Proposée » on a proposal. A category SHALL be set in further than its parent down to the fifth level, and no further beyond, by a smaller step at the accessibility text sizes, and VoiceOver SHALL read the path of the categories above it (RG-11, RG-50, RG-51, RG-53, RG-73).
 
 #### Scenario: The tree lists roots and subcategories by name with their counts
 - **GIVEN** a copy holding the roots Dev and Cuisine, Dev's subcategories Java & Spring and Bases de données, one item in Dev, two in Java & Spring and one in Cuisine
@@ -34,6 +34,11 @@ Explorer SHALL list, from the local copy, the root categories by name, each foll
 - **GIVEN** a copy holding seven categories, each under the one before
 - **WHEN** Explorer is shown
 - **THEN** the rows of the fifth, sixth and seventh start at the same place, and the seventh is read with the path of the six above it
+
+#### Scenario: At an accessibility text size the rows are set in by a smaller step
+- **GIVEN** a copy holding Tech and Dev under it
+- **WHEN** Explorer is shown at a standard text size, then iOS is set to its largest accessibility size
+- **THEN** Dev is set in further than Tech each time, by less at the accessibility size
 
 #### Scenario: A category whose parent is not in the copy keeps those below it
 - **GIVEN** a copy holding Lille, whose parent was removed by a sync, and Vieux-Lille under Lille

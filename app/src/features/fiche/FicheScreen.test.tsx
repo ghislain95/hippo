@@ -84,6 +84,21 @@ describe('The fiche shows what the item is', () => {
     expect(fiche().queryByText('Privé')).toBeNull();
   });
 
+  test('The header shows the whole path of a category at any level', async () => {
+    await openFiche([anAnalysedItem(techArticleFiche(), { category_id: 3 })], {
+      content: {
+        categories: [
+          aCategory(9, 'Tech'),
+          aCategory(1, 'Dev', { parent_id: 9 }),
+          aCategory(2, 'Java & Spring', { parent_id: 1 }),
+          aCategory(3, 'Spring Boot', { parent_id: 2 }),
+        ],
+      },
+    });
+
+    expect(fiche().getByText('Tech › Dev › Java & Spring › Spring Boot')).toBeVisible();
+  });
+
   test('A private item shows its lock', async () => {
     await openFiche([
       anAnalysedItem(genericExample(), {

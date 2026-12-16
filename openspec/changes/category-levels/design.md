@@ -36,6 +36,7 @@ func (t categoryTree) below(id int64) []int64             // every level, each p
 func (t categoryTree) isBelow(id, ancestor int64) bool
 func (t categoryTree) rootOf(id int64) (int64, bool)      // false when the chain ends on a row that is not live, or loops
 func (t categoryTree) inheritedColor(id int64) *string    // nearest category above with a colour
+func (t categoryTree) displayColor(id int64) string       // its own colour, else the inherited one, else the default
 ```
 
 It serves the loop check (D3), the colours (D4), the merge (D5), the parent of a proposal (D6). Every walk keeps the ids already seen, so it ends on a loop. `SyncCategory.RootColor` becomes `InheritedColor`.
@@ -112,7 +113,7 @@ export function flattenTree(tree: CategoryNode[]): CategoryRowOfTree[];
 
 Explorer, « Emplacement », « Fusionner dans… », « Corriger » and the category filter all read it, as `findInTree` does. Five hand-written double loops disappear.
 
-- **A loop is a normal state of the copy.** The sync orders rows by their last write. Say Dev is under Tech, then Dev becomes a root, Tech goes under Dev, and Dev is recoloured: Tech comes before Dev. A sync cut between the two leaves each under the other until the next one. A tree built from its roots would show neither. So the rows no root reaches are taken by id: the first becomes a root of the tree, the others follow under it. Every category is given exactly once.
+- **A loop is a normal state of the copy.** The sync orders rows by their last write. Say Dev is under Tech, then Dev becomes a root, Tech goes under Dev, and Dev is recoloured: Tech comes before Dev. A sync cut between the two leaves each under the other until the next one. A tree built from its roots would show neither. So among the rows no root reaches, the category of smallest id of each loop becomes a root of the tree, and the others follow under it. A category below a loop keeps its parent, even when its own id is smaller. Every category is given exactly once. Paths, counts and colours are read on this tree, so they agree with what Explorer shows.
 - A category whose parent is not in the copy is listed among the roots, with those below it, as today.
 - **Colour**: the nearest own colour going up, else the `display_color` of the highest category reached.
 - **Filter**: the recursive expression of D1, on the copy.
@@ -127,7 +128,8 @@ A live category that no root reaches (a loop, a missing parent) is not listed, a
 
 ### D9 — What changes on the screen
 
-- **Indentation**: one function in `ui/`, used by `ExploreRow`, `ChoiceRow` and `OptionRow`: `spacing.lg + min(depth, 4) * spacing.xl`. It grows until the fifth level, as in the mock-up shown to Ghislain. On a 390-point screen about 175 points are left for a name in Explorer at the fifth level: it wraps and is never cut. Beyond, VoiceOver reads the whole path in Explorer.
+- **Indentation**: one function in `ui/`, used by `ExploreRow`, `ChoiceRow` and `OptionRow`: `spacing.lg + min(depth, 4) * step`, the step being `spacing.xl`, or `spacing.sm` at the accessibility text sizes (`ui/textScale`), where the larger one breaks words in the middle (seen on the simulator). It is a hook (`useIndentation`), so that a row drawn follows a change of the text size. It grows until the fifth level, as in the mock-up shown to Ghislain. On a 390-point screen about 175 points are left for a name in Explorer at the fifth level: it wraps and is never cut. Beyond, VoiceOver reads the whole path in Explorer.
+- **Where a category is, for VoiceOver**: with free levels, two branches often hold the same name. « Emplacement », the merge sheet, « Corriger » and the category filter read « Outils, dans Tech › Dev » as Explorer does, by the same helper (`placeLabel`); a root keeps its name alone. The visible text does not change: the setting in shows it.
 - « Couleur de la catégorie racine » becomes « Couleur de la catégorie parente »: at the third level the root may not be the one that gives the colour.
 - « Une catégorie qui a des sous-catégories reste une racine (deux niveaux au plus). » becomes « Ses sous-catégories la suivent. ».
 - « Nouvelle sous-catégorie » is offered on every category.

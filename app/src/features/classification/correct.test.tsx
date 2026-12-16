@@ -22,10 +22,12 @@ import {
   press,
   renderApp,
   settle,
+  styleOf,
   within,
   type App,
   type AppOptions,
 } from '@/testing/renderApp';
+import tokens from '@/ui/theme/tokens.json';
 
 import { correctionHref } from './index';
 
@@ -179,6 +181,71 @@ describe('The Corriger sheet corrects the category, the type and the tags', () =
     await settle();
 
     expect(patches(app)).toEqual([{ category_id: KUBERNETES }]);
+  });
+
+  test('the category choice lists every level, each set in further than its parent', async () => {
+    const item = anItemIn({ category_id: null });
+    const spring = aCategory(5, 'Spring Boot', { parent_id: JAVA });
+    const app = await correct(item, serverWith({ ...item, category_id: 5 }), {
+      ...library,
+      categories: [...(library.categories ?? []), spring],
+    });
+
+    await press(row('Catégorie'));
+    const listed = choices('category-choices');
+    expect(listed.map((c) => String(c.props.accessibilityLabel).split(', ')[0])).toEqual([
+      'À trier',
+      'Cuisine',
+      'Dev',
+      'Java & Spring',
+      'Spring Boot',
+      'Kubernetes',
+    ]);
+    const { lg, sm } = tokens.spacing;
+    expect(listed.map((c) => styleOf(c).paddingLeft)).toEqual([
+      lg,
+      lg,
+      lg,
+      lg + sm,
+      lg + 2 * sm,
+      lg + sm,
+    ]);
+    await press(choice('category-choices', 'Spring Boot'));
+    await ok();
+    await settle();
+
+    expect(patches(app)).toEqual([{ category_id: 5 }]);
+  });
+
+  test('The category choice tells apart two categories of the same name', async () => {
+    await correct(
+      anItemIn({ category_id: null }),
+      {},
+      {
+        ...library,
+        categories: [
+          aCategory(9, 'Tech'),
+          aCategory(1, 'Dev', { parent_id: 9 }),
+          aCategory(2, 'Outils', { parent_id: 1 }),
+          aCategory(5, 'Maison'),
+          aCategory(6, 'Outils', { parent_id: 5 }),
+          aCategory(7, 'Outillage', { parent_id: 5, status: 'proposed' }),
+        ],
+      },
+    );
+
+    await press(row('Catégorie'));
+
+    expect(choices('category-choices').map((c) => c.props.accessibilityLabel)).toEqual([
+      'À trier, 1 élément',
+      'Maison, 0 élément',
+      'Outillage, dans Maison, Proposée, 0 élément',
+      'Outils, dans Maison, 0 élément',
+      'Tech, 0 élément',
+      'Dev, dans Tech, 0 élément',
+      'Outils, dans Tech › Dev, 0 élément',
+    ]);
+    expect(within(screen.getByTestId('category-choices')).getAllByText('Outils')).toHaveLength(2);
   });
 
   test('The type choice lists the types with their proposals', async () => {

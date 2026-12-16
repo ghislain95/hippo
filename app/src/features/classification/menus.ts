@@ -1,5 +1,5 @@
 import type { components } from '@/api/schema.gen';
-import type { CategoryNode } from '@/features/offline/queries';
+import type { CategoryNode } from '@/features/offline/categoryTree';
 import type { IconName } from '@/ui/Icon';
 
 import {
@@ -51,8 +51,7 @@ function menu(keys: (ActionKey | false)[], pending: boolean): MenuEntry[] {
 
 /**
  * The gestures of a category row, in order (explore design D5): « Supprimer » when the copy sees
- * it empty (the server decides in the end); « Nouvelle sous-catégorie » on a real root only, not
- * on a subcategory listed among the roots because its root is not in the copy.
+ * it without item nor subcategory (the server decides in the end).
  */
 export function categoryActions(
   category: Category,
@@ -63,7 +62,7 @@ export function categoryActions(
     [
       category.status === 'proposed' && 'accept',
       'edit',
-      category.parent_id === null && 'newSubcategory',
+      'newSubcategory',
       categoryMergeTargets(category, tree).length > 0 && 'merge',
       category.item_count === 0 && !hasSubcategories(category, tree) && 'delete',
     ],

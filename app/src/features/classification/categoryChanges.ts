@@ -1,6 +1,10 @@
 // What the category sheet sends (explore design D10). Pure.
 import type { components } from '@/api/schema.gen';
-import type { CategoryNode } from '@/features/offline/queries';
+import {
+  flattenTree,
+  type CategoryNode,
+  type CategoryRowOfTree,
+} from '@/features/offline/categoryTree';
 
 import { lengthOf, oneLine } from './names';
 
@@ -16,7 +20,7 @@ export type CategoryFields = {
   description: string;
   /** Null for a root. */
   parentId: number | null;
-  /** A swatch; null for the root's colour (a subcategory) or no choice (a new root). */
+  /** A swatch; null for the colour of those above (a subcategory) or no choice (a new root). */
   color: string | null;
 };
 
@@ -31,7 +35,7 @@ export function fieldsOf(category: Category): CategoryFields {
   };
 }
 
-/** The fields of a new category, a root or under `parentId`, with its root's colour. */
+/** The fields of a new category, a root or under `parentId`, without a colour of its own. */
 export function newFields(parentId: number | null): CategoryFields {
   return { name: '', description: '', parentId, color: null };
 }
@@ -92,28 +96,19 @@ export function descriptionError(description: string): string | null {
 }
 
 /**
- * Where a category can be placed (RG-51): the roots of the copy, proposals included, without the
- * category itself, and without a subcategory listed among the roots because its root is absent.
+ * Where a category can be placed (RG-51): every category of the copy at any level, proposals
+ * included, without itself nor those below it; every one for a new category (a null id).
  */
-export function placeChoices(selfId: number | null, tree: CategoryNode[]): Category[] {
-  return tree.filter((root) => root.parent_id === null && root.id !== selfId);
+export function placeChoices(selfId: number | null, tree: CategoryNode[]): CategoryRowOfTree[] {
+  return flattenTree(tree).filter(
+    ({ category, parents }) =>
+      category.id !== selfId && !parents.some((parent) => parent.id === selfId),
+  );
 }
 
-/** A category of the tree by its id, with its root when it is listed under one. */
-export function findInTree(
-  tree: CategoryNode[],
-  id: number,
-): { category: Category; root: Category | null } | null {
-  for (const root of tree) {
-    if (root.id === id) {
-      return { category: root, root: null };
-    }
-    const sub = root.subcategories.find((category) => category.id === id);
-    if (sub !== undefined) {
-      return { category: sub, root };
-    }
-  }
-  return null;
+/** A category of the tree by its id, with those above it. */
+export function findInTree(tree: CategoryNode[], id: number): CategoryRowOfTree | null {
+  return flattenTree(tree).find(({ category }) => category.id === id) ?? null;
 }
 
 /** Said under the name when the server finds it taken where the category goes (RG-54, RG-74). */

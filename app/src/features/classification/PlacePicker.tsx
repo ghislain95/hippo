@@ -1,29 +1,29 @@
 import { ScrollView, View } from 'react-native';
 
-import type { components } from '@/api/schema.gen';
+import type { CategoryRowOfTree } from '@/features/offline/categoryTree';
 import { FormSection } from '@/ui/FormSection';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
 
-import { oneLine } from './names';
+import { oneLine, placeLabel } from './names';
 import { OptionRow } from './OptionRow';
-
-type Category = components['schemas']['Category'];
 
 type Props = {
   /** The name typed, for « Placer « … » ». */
   name: string;
-  /** The roots it can go under (`placeChoices`). */
-  roots: Category[];
+  /** The categories it can go under (`placeChoices`). */
+  places: CategoryRowOfTree[];
+  /** It has subcategories: they follow it. */
+  follows: boolean;
   parentId: number | null;
   onChoose: (parentId: number | null) => void;
 };
 
-export const FIXED_ROOT =
-  'Une catégorie qui a des sous-catégories reste une racine (deux niveaux au plus).';
+/** Said where a category that has subcategories is placed. */
+export const SUBCATEGORIES_FOLLOW = 'Ses sous-catégories la suivent.';
 
-/** The emplacement of a category, a second view of its sheet (F3): a root, or under a root. */
-export function PlacePicker({ name, roots, parentId, onChoose }: Props) {
+/** The emplacement of a category, a second view of its sheet (F3): a root, or under another one. */
+export function PlacePicker({ name, places, follows, parentId, onChoose }: Props) {
   const theme = useTheme();
   const shown = name.trim();
   return (
@@ -33,9 +33,11 @@ export function PlacePicker({ name, roots, parentId, onChoose }: Props) {
       contentInsetAdjustmentBehavior="automatic"
       contentContainerStyle={{ padding: theme.spacing.lg, gap: theme.spacing.lg }}
     >
-      <ThemedText size="caption" color="textMuted">
-        {FIXED_ROOT}
-      </ThemedText>
+      {follows ? (
+        <ThemedText size="caption" color="textMuted">
+          {SUBCATEGORIES_FOLLOW}
+        </ThemedText>
+      ) : null}
       <View style={{ gap: theme.spacing.xs }}>
         <FormSection title={shown === '' ? undefined : `Placer « ${shown} »`}>
           <OptionRow
@@ -44,12 +46,14 @@ export function PlacePicker({ name, roots, parentId, onChoose }: Props) {
             first
             onPress={() => onChoose(null)}
           />
-          {roots.map((root) => (
+          {places.map(({ category, parents, depth }) => (
             <OptionRow
-              key={root.id}
-              label={oneLine(root.name)}
-              selected={parentId === root.id}
-              onPress={() => onChoose(root.id)}
+              key={category.id}
+              label={oneLine(category.name)}
+              selected={parentId === category.id}
+              depth={depth}
+              place={placeLabel(parents)}
+              onPress={() => onChoose(category.id)}
             />
           ))}
         </FormSection>

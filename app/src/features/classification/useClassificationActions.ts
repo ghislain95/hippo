@@ -1,7 +1,7 @@
 import { useRouter } from 'expo-router';
 
 import type { components } from '@/api/schema.gen';
-import type { CategoryNode } from '@/features/offline/queries';
+import type { CategoryNode } from '@/features/offline/categoryTree';
 
 import { deleteConfirmation } from './confirmations';
 import { askName, confirm, tell } from './dialogs';

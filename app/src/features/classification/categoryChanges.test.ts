@@ -1,5 +1,5 @@
 import { aCategory } from '@/features/offline/__fixtures__/builders';
-import type { CategoryNode } from '@/features/offline/queries';
+import type { CategoryNode } from '@/features/offline/categoryTree';
 
 import {
   changedMembers,
@@ -134,24 +134,25 @@ describe('lengths, in code points', () => {
 describe('placeChoices', () => {
   const node = (
     category: ReturnType<typeof aCategory>,
-    subs: ReturnType<typeof aCategory>[] = [],
-  ) => ({ ...category, subcategories: subs }) as CategoryNode;
+    subcategories: CategoryNode[] = [],
+  ): CategoryNode => ({ ...category, subcategories });
   const tree = [
-    node(aCategory(1, 'Dev'), [aCategory(4, 'Java & Spring', { parent_id: 1 })]),
+    node(aCategory(1, 'Dev'), [node(aCategory(4, 'Java & Spring', { parent_id: 1 }))]),
     node(aCategory(3, 'Infra & DevOps', { status: 'proposed' })),
     node(aCategory(7, 'Kubernetes')),
     node(aCategory(5, 'Lille', { parent_id: 40 })),
   ];
 
-  test('the roots, proposals included, without the category itself nor an orphan subcategory', () => {
-    expect(placeChoices(7, tree).map((c) => c.name)).toEqual(['Dev', 'Infra & DevOps']);
+  const names = (selfId: number | null) =>
+    placeChoices(selfId, tree).map(({ category }) => category.name);
+
+  test('every category at any level, proposals included, without itself nor those below it', () => {
+    expect(names(7)).toEqual(['Dev', 'Java & Spring', 'Infra & DevOps', 'Lille']);
+    expect(names(1)).toEqual(['Infra & DevOps', 'Kubernetes', 'Lille']);
+    expect(names(4)).toEqual(['Dev', 'Infra & DevOps', 'Kubernetes', 'Lille']);
   });
 
-  test('every root for a new category', () => {
-    expect(placeChoices(null, tree).map((c) => c.name)).toEqual([
-      'Dev',
-      'Infra & DevOps',
-      'Kubernetes',
-    ]);
+  test('every category for a new one', () => {
+    expect(names(null)).toEqual(['Dev', 'Java & Spring', 'Infra & DevOps', 'Kubernetes', 'Lille']);
   });
 });
