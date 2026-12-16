@@ -124,9 +124,18 @@ func startedFIFO(t *testing.T) (string, <-chan struct{}) {
 	return path, started
 }
 
+// patientLimits are the default limits with more time: the tests that are not about the time limit
+// must not fail on a loaded machine, where the race detector and the other packages share the
+// processor (a copy took more than 30 s on the CI on 2026-12-16, about 3 s on a developer machine).
+func patientLimits() imagecopy.Limits {
+	limits := imagecopy.DefaultLimits()
+	limits.Timeout = 5 * time.Minute
+	return limits
+}
+
 func TestCopier(t *testing.T) {
 	ctx := context.Background()
-	copier := imagecopy.NewCopier(argv(imagecopy.ChildCommand), imagecopy.DefaultLimits())
+	copier := imagecopy.NewCopier(argv(imagecopy.ChildCommand), patientLimits())
 
 	t.Run("the child writes the copy to the output file", func(t *testing.T) {
 		asset, out := files(t, imagetest.QuadrantJPEG(4000, 3000))
@@ -194,7 +203,7 @@ func TestCopier(t *testing.T) {
 	}
 
 	t.Run("a child over its memory limit gives too_large", func(t *testing.T) {
-		limits := imagecopy.DefaultLimits()
+		limits := patientLimits()
 		limits.Memory = 16 << 20
 		asset, out := files(t, imagetest.QuadrantJPEG(4000, 3000))
 		res, err := imagecopy.NewCopier(argv(imagecopy.ChildCommand), limits).Copy(ctx, asset, out)
@@ -219,7 +228,7 @@ func TestCopier(t *testing.T) {
 	for _, mode := range []string{garbageChild, liarChild, crashChild, sizeChild} {
 		t.Run("a "+mode+" gives copy_failed", func(t *testing.T) {
 			asset, out := files(t, imagetest.PNG(4, 4))
-			res, err := imagecopy.NewCopier(argv(mode), imagecopy.DefaultLimits()).Copy(ctx, asset, out)
+			res, err := imagecopy.NewCopier(argv(mode), patientLimits()).Copy(ctx, asset, out)
 			if err != nil || res.Reason != imagecopy.ReasonCopyFailed {
 				t.Errorf("Copy: %+v, %v; want copy_failed", res, err)
 			}

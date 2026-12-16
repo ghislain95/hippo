@@ -15,7 +15,7 @@ app/
 │   │   └── upload.ts       envoi natif d'une image capturée ; avec download.ts, seuls appels HTTP hors client.ts
 │   ├── config.ts           configuration injectée au build (URL du serveur, token)
 │   ├── features/<feature>/ hooks, composants et tests d'une fonctionnalité (today, library, fiche, explore, classification, review, settings, health, offline, capture)
-│   ├── testing/            aides de test partagées entre fonctionnalités (captureConsole.ts, renderApp.tsx, fakeWrites.ts, fakeStats.ts, fakeFileSystem.ts, themeChoiceMemory.ts, phoneInUtc.ts), jamais importées par l'appli
+│   ├── testing/            aides de test partagées entre fonctionnalités (captureConsole.ts, renderApp.tsx, fakeWrites.ts, fakeStats.ts, fakeFileSystem.ts, themeChoiceMemory.ts, phoneInUtc.ts, requestSignal.ts : un faux serveur lit le signal d'une requête par elle, sinon une annulation peut se perdre), jamais importées par l'appli
 │   └── ui/                 composants transverses (ThemedText, Screen, Icon), dates, couleurs, useNow, et thème (theme/tokens.json)
 ├── plugins/                plugins de configuration Expo locaux (with-share-config.js)
 ├── scripts/                builds du simulateur et du .ipa (make build-ios-sim, make ipa)

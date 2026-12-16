@@ -6,6 +6,7 @@ import { createApiClient, type ApiClient } from '@/api/client';
 import { TEST_SERVER_URL, TEST_TOKEN } from '@/features/offline/__fixtures__/fakeServer';
 
 import type { NativeUpload, NativeUploadAnswer } from './fakeFileSystem';
+import { requestSignal } from './requestSignal';
 
 export type WriteAnswer =
   /** A status with a JSON body (none for 204). */
@@ -113,7 +114,7 @@ export class FakeWrites {
         authorization: request.headers.get('Authorization'),
         aborted: false,
       },
-      request.signal,
+      requestSignal(request),
     );
   }
 

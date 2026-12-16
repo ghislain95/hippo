@@ -34,6 +34,7 @@ import { answerUploadsWith, resetFileSystem, type FakeExport } from './fakeFileS
 import { resetImagePicker, type FakeImagePicker } from './fakeImagePicker';
 import { FakeStats, type StatsAnswer } from './fakeStats';
 import { FakeWrites } from './fakeWrites';
+import { requestSignal } from './requestSignal';
 import {
   resetThemeChoice,
   themeChoiceMemory,
@@ -209,7 +210,7 @@ export class FakeHealth {
     this.requests.push(seen);
     const { answer } = this;
     return new Promise((resolve, reject) => {
-      request.signal.addEventListener('abort', () => {
+      requestSignal(request).addEventListener('abort', () => {
         seen.aborted = true;
         reject(new Error('The request was aborted'));
       });
