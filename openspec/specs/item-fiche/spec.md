@@ -158,12 +158,17 @@ Opening an item « À lire » that has a fiche SHALL record the position 0, so t
 - **THEN** no progress request was sent and it is still to read
 
 ### Requirement: The position is measured on the template only
-The position SHALL be how far the top of the visible area went from the top of the content towards the point where the end of the template shows, from 0 to 1; what lies below the template (annotations, capture note, original) MUST NOT count; a progress bar under the navigation bar SHALL show it (RG-75, RG-76).
+The position SHALL be how far the top of the visible area went from the top of the content towards the point where the end of the template shows, from 0 to 1; what lies below the template (annotations, capture note, original) MUST NOT count; a progress bar SHALL show it, right under the navigation bar whatever the scroll (RG-75, RG-76).
 
 #### Scenario: Scrolling to the end of the template is the whole fiche
 - **GIVEN** a fiche whose template ends 3 000 points down a content of 4 000, in a visible area of 800
 - **WHEN** it is scrolled to 1 100, then to 2 200, then to 3 200
 - **THEN** the progress bar shows 50 %, then 100 %, then 100 %
+
+#### Scenario: The progress bar stays under the native bar
+- **GIVEN** a fiche taller than the screen, opened under a native bar
+- **WHEN** it is scrolled down
+- **THEN** the progress bar is right under the native bar, as before the scroll
 
 ### Requirement: The position is recorded while reading and when leaving
 While a fiche is shown, its position SHALL be recorded every 5 seconds when it changed by 1 % or more since the last one recorded, at once when it reaches 95 %, and when the fiche is left; an item read stays read when its position goes back (RG-75, RG-76).
@@ -212,7 +217,7 @@ The menu SHALL offer « Marquer comme lu » for an item not read and « Marquer 
 - **THEN** the server received `{"read_status":"read"}` only, and its card reads « Lu »
 
 ### Requirement: Reopening a fiche in progress offers to resume
-Opening a fiche « En cours » whose position is 1 % or more SHALL show a floating « Reprendre à N % », which scrolls the fiche to that position; its ✕, or any scroll by the user, SHALL remove it. The position resumed SHALL be the one recorded, not the rounded percentage shown, in the fiche as it is laid out once the offer is gone: resuming alone MUST NOT mark the fiche « Lu » (RG-75, RG-76).
+Opening a fiche « En cours » whose position is 1 % or more SHALL show « Reprendre à N % » at the top of the content, under the progress bar, which scrolls the fiche to that position; its ✕, or any scroll by the user, SHALL remove it, and so SHALL another analysis that replaces the open fiche. The position resumed SHALL be the one recorded, not the rounded percentage shown, in the fiche as it is laid out once the offer is gone: resuming alone MUST NOT mark the fiche « Lu » (RG-62, RG-75, RG-76).
 
 #### Scenario: Reprendre scrolls to the position
 - **GIVEN** an item in progress at 40 % with a fiche
@@ -233,6 +238,11 @@ Opening a fiche « En cours » whose position is 1 % or more SHALL show a floati
 - **GIVEN** an item in progress at 40 % opened twice
 - **WHEN** the ✕ of the offer is pressed the first time, and the fiche is scrolled the second time
 - **THEN** the offer is gone both times, and the fiche was not moved to 40 %
+
+#### Scenario: The offer goes when the fiche is analysed again
+- **GIVEN** an item in progress at 40 % whose fiche is open, « Reprendre à 40 % » shown
+- **WHEN** a sync brings another analysis of the item, its position back to 0
+- **THEN** the offer is gone, and no position is sent to the server when the fiche is left
 
 ### Requirement: The pin is set and removed from the fiche
 The pin button of the header and « Épingler » / « Ne plus épingler » of the menu SHALL pin or unpin the item at once, with or without network (RG-77, RG-102).
