@@ -1,6 +1,7 @@
 // A fake server behind the generated client (testing.md, « Appli »): each request to
 // GET /api/sync takes the next scripted answer, recorded with its parameters.
 import { createApiClient, type ApiClient } from '@/api/client';
+import { requestSignal } from '@/testing/requestSignal';
 
 import type { SyncPage } from './builders';
 
@@ -106,11 +107,12 @@ export class FakeSyncServer {
         error.name = 'AbortError';
         reject(error);
       };
-      if (request.signal.aborted) {
+      const signal = requestSignal(request);
+      if (signal.aborted) {
         abort();
         return;
       }
-      request.signal.addEventListener('abort', abort);
+      signal.addEventListener('abort', abort);
       void settle(scripted).then((answer) => {
         if (answer.kind === 'noAnswer') {
           reject(new TypeError('Network request failed'));
