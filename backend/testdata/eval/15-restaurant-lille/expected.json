@@ -33,5 +33,6 @@
   "fiche_values": {
     "website": null
   },
+  "max_extra_sections": 1,
   "max_output_tokens": 900
 }

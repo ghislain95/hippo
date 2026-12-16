@@ -21,5 +21,6 @@
     "percarbonate",
     "citrons"
   ],
+  "max_extra_sections": 1,
   "max_output_tokens": 900
 }

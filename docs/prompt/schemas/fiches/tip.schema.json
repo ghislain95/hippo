@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://hippo.local/schemas/fiches/tip.schema.json",
   "title": "Fiche : astuce",
-  "x-schema-version": 1,
+  "x-schema-version": 2,
   "type": "object",
   "additionalProperties": false,
   "required": ["template", "tip", "steps", "materials", "warnings"],
@@ -23,6 +23,7 @@
     "warnings": {
       "$ref": "_common.schema.json#/$defs/textList",
       "description": "Précautions mentionnées par la source (surfaces à éviter, mélanges dangereux…). Liste vide si aucune."
-    }
+    },
+    "extra_sections": { "$ref": "_common.schema.json#/$defs/extraSections" }
   }
 }

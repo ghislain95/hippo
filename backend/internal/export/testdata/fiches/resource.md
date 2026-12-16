@@ -17,3 +17,18 @@ Pendant le développement, sur une copie de la base.
 ## Alternatives
 
 - **sqlite3** : le shell officiel, moins lisible
+
+## Compatibilité
+
+Version 0.4.0, pour macOS et Linux. Lit les bases **SQLite 3.35** ou plus récentes, jamais une base chiffrée.
+
+## Installation et options
+
+L'option `--format` accepte table (par défaut) ou json.
+
+```bash
+go install example.com/sqlite-inspect@v0.4.0
+sqlite-inspect --format json copie.db
+```
+
+*Installer, puis inspecter une copie.*

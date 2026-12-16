@@ -1,0 +1,39 @@
+{
+  "types": [
+    "recipe"
+  ],
+  "categories": [
+    "Cuisine"
+  ],
+  "content_ok": true,
+  "freshness": "timeless",
+  "must_contain": [
+    "250",
+    "900",
+    "35",
+    "18",
+    "70",
+    "40",
+    "200",
+    "cumin",
+    "tomme",
+    "potimarron",
+    "gamay"
+  ],
+  "must_not_contain": [
+    "beaujolais",
+    "pinot",
+    "chardonnay",
+    "sauvignon",
+    "parmesan",
+    "gruyère",
+    "butternut",
+    "potiron"
+  ],
+  "fiche_values": {
+    "prep_minutes": 30,
+    "cook_minutes": 55
+  },
+  "max_extra_sections": 2,
+  "max_output_tokens": 2500
+}

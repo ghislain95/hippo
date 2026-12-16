@@ -10,7 +10,7 @@ func TestCompileVersions(t *testing.T) {
 	t.Run("a start-up error when the bundle has no version for a template", func(t *testing.T) {
 		broken := bytes.Replace(ClassifyItem, []byte(`"title": "Fiche : astuce",
       "type": "object",
-      "x-schema-version": 1`), []byte(`"title": "Fiche : astuce",
+      "x-schema-version": 2`), []byte(`"title": "Fiche : astuce",
       "type": "object"`), 1)
 		if bytes.Equal(broken, ClassifyItem) {
 			t.Fatal("the fixture did not remove the version of fiche_tip: the bundle layout changed")

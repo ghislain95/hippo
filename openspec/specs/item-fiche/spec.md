@@ -1,7 +1,7 @@
 # item-fiche Specification
 
 ## Purpose
-The fiche screen of the iPhone app: what an item shows (header, notices, the template of its fiche by content type or the fallback, or the reason it has none, coloured and copyable code blocks, the recipe's ingredient ticks and « Pas à pas » mode, « Ouvrir dans Plans », annotations, capture note, original, image), how its reading is recorded, and every action of its menu, with its confirmation and its behaviour without network (E5-04).
+The fiche screen of the iPhone app: what an item shows (header, notices, the template of its fiche by content type, its free sections after it, or the fallback, or the reason it has none, coloured and copyable code blocks, the recipe's ingredient ticks and « Pas à pas » mode, « Ouvrir dans Plans », annotations, capture note, original, image), how its reading is recorded, and every action of its menu, with its confirmation and its behaviour without network (E5-04).
 
 Terms used below: **the copy** is the app's local copy (`offline-cache`); **the queue** is its local queue of writes (`offline-writes`); an item **has a fiche** once analysed, its fiche kept while a new analysis is queued; **offline** is the sync state « offline »; **without network**, every request fails before reaching the server, which records none. The fiches are the examples of `docs/prompt/schemas/examples/`. Every scenario runs in jest on the real routes, with a real SQLite copy and queue filled by fake sync pages, the server's answers to the writes scripted at the generated API client; nothing mocks SQLite.
 
@@ -158,12 +158,17 @@ Opening an item « À lire » that has a fiche SHALL record the position 0, so t
 - **THEN** no progress request was sent and it is still to read
 
 ### Requirement: The position is measured on the template only
-The position SHALL be how far the top of the visible area went from the top of the content towards the point where the end of the template shows, from 0 to 1; what lies below the template (annotations, capture note, original) MUST NOT count; a progress bar under the navigation bar SHALL show it (RG-75, RG-76).
+The position SHALL be how far the top of the visible area went from the top of the content towards the point where the end of the template shows, from 0 to 1; what lies below the template (annotations, capture note, original) MUST NOT count; a progress bar SHALL show it, right under the navigation bar whatever the scroll (RG-75, RG-76).
 
 #### Scenario: Scrolling to the end of the template is the whole fiche
 - **GIVEN** a fiche whose template ends 3 000 points down a content of 4 000, in a visible area of 800
 - **WHEN** it is scrolled to 1 100, then to 2 200, then to 3 200
 - **THEN** the progress bar shows 50 %, then 100 %, then 100 %
+
+#### Scenario: The progress bar stays under the native bar
+- **GIVEN** a fiche taller than the screen, opened under a native bar
+- **WHEN** it is scrolled down
+- **THEN** the progress bar is right under the native bar, as before the scroll
 
 ### Requirement: The position is recorded while reading and when leaving
 While a fiche is shown, its position SHALL be recorded every 5 seconds when it changed by 1 % or more since the last one recorded, at once when it reaches 95 %, and when the fiche is left; an item read stays read when its position goes back (RG-75, RG-76).
@@ -212,17 +217,32 @@ The menu SHALL offer « Marquer comme lu » for an item not read and « Marquer 
 - **THEN** the server received `{"read_status":"read"}` only, and its card reads « Lu »
 
 ### Requirement: Reopening a fiche in progress offers to resume
-Opening a fiche « En cours » whose position is 1 % or more SHALL show a floating « Reprendre à N % », which scrolls the fiche to that position; its ✕, or any scroll by the user, SHALL remove it (RG-76).
+Opening a fiche « En cours » whose position is 1 % or more SHALL show « Reprendre à N % » at the top of the content, under the progress bar, which scrolls the fiche to that position; its ✕, or any scroll by the user, SHALL remove it, and so SHALL another analysis that replaces the open fiche. The position resumed SHALL be the one recorded, not the rounded percentage shown, in the fiche as it is laid out once the offer is gone: resuming alone MUST NOT mark the fiche « Lu » (RG-62, RG-75, RG-76).
 
 #### Scenario: Reprendre scrolls to the position
 - **GIVEN** an item in progress at 40 % with a fiche
 - **WHEN** its fiche is opened and « Reprendre à 40 % » is pressed
 - **THEN** the fiche is scrolled to 40 % and the offer is gone
 
+#### Scenario: The height of the offer does not move the position resumed
+- **GIVEN** an item in progress at 50 % whose fiche is barely taller than the visible area
+- **WHEN** its fiche is opened and « Reprendre à 50 % » is pressed
+- **THEN** the fiche is at 50 % once the offer is gone
+
+#### Scenario: Resuming near the end does not read the fiche
+- **GIVEN** an item in progress at 94.6 % whose fiche is barely taller than the visible area
+- **WHEN** its fiche is opened, « Reprendre à 95 % » is pressed and the fiche is left
+- **THEN** no position is sent to the server and the item is still « En cours »
+
 #### Scenario: The offer goes with its ✕ or a scroll
 - **GIVEN** an item in progress at 40 % opened twice
 - **WHEN** the ✕ of the offer is pressed the first time, and the fiche is scrolled the second time
 - **THEN** the offer is gone both times, and the fiche was not moved to 40 %
+
+#### Scenario: The offer goes when the fiche is analysed again
+- **GIVEN** an item in progress at 40 % whose fiche is open, « Reprendre à 40 % » shown
+- **WHEN** a sync brings another analysis of the item, its position back to 0
+- **THEN** the offer is gone, and no position is sent to the server when the fiche is left
 
 ### Requirement: The pin is set and removed from the fiche
 The pin button of the header and « Épingler » / « Ne plus épingler » of the menu SHALL pin or unpin the item at once, with or without network (RG-77, RG-102).
@@ -622,3 +642,49 @@ A code block whose language the app knows SHALL colour its keywords, strings, co
 - **GIVEN** a code block in `go`, shown in the light theme then in the dark theme
 - **WHEN** its fiche is opened in each
 - **THEN** the colour of `func` differs between the two themes, and each differs from the text's colour of its theme
+
+### Requirement: The title moves to the bar once the header is scrolled past
+The native bar of a fiche SHALL show the title of the item once the end of the fiche's header (category path, title, meta line, tags) is under the bar, and SHALL show no title while any of that header is visible below it.
+
+#### Scenario: The title comes to the bar when the header goes under it
+- **GIVEN** a fiche opened under a native bar, its header visible
+- **WHEN** the fiche is scrolled until the end of the header is level with the bottom of the bar, then one point further
+- **THEN** the bar shows no title the first time, and the title of the item the second time
+
+#### Scenario: The title leaves the bar when the header comes back
+- **GIVEN** a fiche scrolled past its header, its title in the bar
+- **WHEN** the fiche is scrolled back to its top
+- **THEN** the bar shows no title
+
+### Requirement: Free sections are shown after the template
+A `tutorial`, `tip`, `recipe`, `place`, `resource` or `note` fiche that has free sections SHALL show each one after the last part of its template, in their order: its heading, its text, then its code blocks, copyable and verbatim; without them, nothing more SHALL be shown (RG-41, RG-42, RG-43, RG-103, ADR-0011).
+
+#### Scenario: Free sections close each of the six templates
+- **GIVEN** in turn the `tutorial`, `tip`, `recipe`, `place`, `resource` and `note` examples with the free sections « Compatibilité » and « Configuration »
+- **WHEN** the fiche is opened
+- **THEN** the labels of the template are shown as without them, then « Compatibilité » and « Configuration » as headings, each with its text, after the last part of the template
+
+#### Scenario: The code of a free section is copied exactly
+- **GIVEN** a `resource` fiche with a free section that holds a code block of two indented lines
+- **WHEN** « Copier » is pressed on this block
+- **THEN** the clipboard holds the two lines, byte for byte
+
+#### Scenario: A fiche without free sections shows nothing more
+- **GIVEN** the `tip` example, which has no free section
+- **WHEN** its fiche is opened
+- **THEN** its only headings are « Astuce », « Étapes », « Matériel » and « Précautions »
+
+#### Scenario: The free sections of a note come before its text
+- **GIVEN** a note item whose fiche has a free section « Liste »
+- **WHEN** its fiche is opened
+- **THEN** « Liste » comes after « Pistes » and before « Texte de la note »
+
+#### Scenario: Pas à pas shows no free section
+- **GIVEN** the `recipe` example, with three steps and a free section « Accord vin »
+- **WHEN** « Pas à pas » is opened and read to its last page
+- **THEN** its pages are « Ingrédients » and the three steps, and « Accord vin » is shown on the fiche only
+
+#### Scenario: Free sections the app cannot read are shown by the fallback
+- **GIVEN** a `resource` fiche whose `extra_sections` is a text instead of a list
+- **WHEN** its fiche is opened
+- **THEN** every string of the fiche is visible and the screen shows no error

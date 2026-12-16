@@ -24,7 +24,7 @@ export type TemplateChoice =
 
 /**
  * The template of a fiche (item-fiche design D10, fiche-templates D2): one of the app's eight
- * only when a structural guard accepts the value as that template's schema version 1 (every
+ * only when a structural guard accepts the value as a version of that template's schema (every
  * required member of the right JSON type, lists of the right shape), else the fallback, which
  * hides nothing (RG-41). Lengths, minimums and URL patterns are the server's to check.
  */
@@ -63,7 +63,7 @@ function isObject(value: unknown): value is Fields {
 }
 
 /**
- * An object whose members are all among `members`: every object of schema version 1 is closed
+ * An object whose members are all among `members`: every object of the schemas is closed
  * (`additionalProperties: false`), so a member the app does not know (a later version's) sends
  * the fiche to the fallback rather than being hidden (RG-41).
  */
@@ -115,6 +115,14 @@ function isSection(value: unknown): value is components['schemas']['FicheSection
   );
 }
 
+/**
+ * The free sections of a fiche (RG-103), which a fiche of schema version 1 does not have: absent,
+ * or a list of sections.
+ */
+function hasExtraSections(value: Fields): boolean {
+  return isOptionalListOf(value.extra_sections, isSection);
+}
+
 function isLink(value: unknown): value is components['schemas']['FicheLink'] {
   return isClosed(value, ['label', 'url']) && isString(value.label) && isString(value.url);
 }
@@ -162,13 +170,15 @@ function isTutorial(value: unknown): value is FicheTutorial {
       'steps',
       'expected_result',
       'troubleshooting',
+      'extra_sections',
     ]) &&
     value.template === 'tutorial' &&
     isString(value.goal) &&
     isListOf(value.prerequisites, isString) &&
     isListOf(value.steps, isStep) &&
     (value.expected_result === null || isString(value.expected_result)) &&
-    isListOf(value.troubleshooting, isString)
+    isListOf(value.troubleshooting, isString) &&
+    hasExtraSections(value)
   );
 }
 
@@ -184,12 +194,13 @@ function isGeneric(value: unknown): value is FicheGeneric {
 
 function isTip(value: unknown): value is FicheTip {
   return (
-    isClosed(value, ['template', 'tip', 'steps', 'materials', 'warnings']) &&
+    isClosed(value, ['template', 'tip', 'steps', 'materials', 'warnings', 'extra_sections']) &&
     value.template === 'tip' &&
     isString(value.tip) &&
     isListOf(value.steps, isString) &&
     isListOf(value.materials, isString) &&
-    isListOf(value.warnings, isString)
+    isListOf(value.warnings, isString) &&
+    hasExtraSections(value)
   );
 }
 
@@ -213,6 +224,7 @@ function isRecipe(value: unknown): value is FicheRecipe {
       'ingredients',
       'steps',
       'tips',
+      'extra_sections',
     ]) &&
     value.template === 'recipe' &&
     isStringOrNull(value.servings) &&
@@ -220,7 +232,8 @@ function isRecipe(value: unknown): value is FicheRecipe {
     (value.cook_minutes === null || isNumber(value.cook_minutes)) &&
     isListOf(value.ingredients, isIngredient) &&
     isListOf(value.steps, isString) &&
-    isListOf(value.tips, isString)
+    isListOf(value.tips, isString) &&
+    hasExtraSections(value)
   );
 }
 
@@ -237,6 +250,7 @@ function isPlace(value: unknown): value is FichePlace {
       'best_time',
       'website',
       'maps_query',
+      'extra_sections',
     ]) &&
     value.template === 'place' &&
     isString(value.name) &&
@@ -247,7 +261,8 @@ function isPlace(value: unknown): value is FichePlace {
     isListOf(value.practical_info, isString) &&
     isStringOrNull(value.best_time) &&
     (value.website === null || isLink(value.website)) &&
-    isString(value.maps_query)
+    isString(value.maps_query) &&
+    hasExtraSections(value)
   );
 }
 
@@ -266,6 +281,7 @@ function isResource(value: unknown): value is FicheResource {
       'url',
       'pricing',
       'alternatives',
+      'extra_sections',
     ]) &&
     value.template === 'resource' &&
     isString(value.name) &&
@@ -274,16 +290,18 @@ function isResource(value: unknown): value is FicheResource {
     isStringOrNull(value.when_to_use) &&
     isStringOrNull(value.url) &&
     isStringOrNull(value.pricing) &&
-    isListOf(value.alternatives, isAlternative)
+    isListOf(value.alternatives, isAlternative) &&
+    hasExtraSections(value)
   );
 }
 
 function isNote(value: unknown): value is FicheNote {
   return (
-    isClosed(value, ['template', 'idea', 'key_points', 'leads']) &&
+    isClosed(value, ['template', 'idea', 'key_points', 'leads', 'extra_sections']) &&
     value.template === 'note' &&
     isString(value.idea) &&
     isListOf(value.key_points, isString) &&
-    isListOf(value.leads, isString)
+    isListOf(value.leads, isString) &&
+    hasExtraSections(value)
   );
 }

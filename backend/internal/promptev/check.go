@@ -100,10 +100,30 @@ func Check(e Expected, a Answer) []Failure {
 	for _, f := range ficheValues(e, fiche) {
 		fail(true, "valeur de la fiche inattendue", f)
 	}
+	if sections, _ := fiche[extraSections].([]any); e.MaxExtraSections != nil && len(sections) > *e.MaxExtraSections {
+		fail(true, "trop de sections libres", fmt.Sprintf("%d, attendu au plus %d", len(sections), *e.MaxExtraSections))
+	}
 	if e.MaxOutputTokens > 0 && a.OutputTokens > e.MaxOutputTokens {
 		fail(false, "réponse trop longue", fmt.Sprintf("%d tokens, attendu au plus %d", a.OutputTokens, e.MaxOutputTokens))
 	}
 	return failures
+}
+
+// CheckMissing tells whether the fiche kept, which lacks missing of its source, lacks more facts than e
+// allows.
+func CheckMissing(e Expected, missing factcheck.Missing) []Failure {
+	if e.MaxMissingFacts == nil || missing.Facts <= *e.MaxMissingFacts {
+		return nil
+	}
+	return []Failure{{
+		Blocking: true, Check: "trop de faits manquants", Text: fmt.Sprintf("%d, attendu au plus %d", missing.Facts, *e.MaxMissingFacts),
+	}}
+}
+
+// inputItem is the input of c as the texts that a fiche may come from; an image has none.
+func inputItem(c Case) factcheck.Item {
+	in := c.Input
+	return factcheck.Item{Source: sourceOf(c), Note: strings.Join([]string{in.UserNote, in.Title, in.SiteName}, "\n"), URL: in.URL}
 }
 
 // mayPropose tells whether a category proposed at path is acceptable.
@@ -122,10 +142,7 @@ func CheckLinks(c Case, a Answer) []Failure {
 	if c.Input.Kind == capture.KindImage {
 		return nil
 	}
-	in := c.Input
-	unknown, err := factcheck.UnknownLinks(factcheck.Item{
-		Source: sourceOf(c), Note: strings.Join([]string{in.UserNote, in.Title, in.SiteName}, "\n"), URL: in.URL,
-	}, a.Fiche)
+	unknown, err := factcheck.UnknownLinks(inputItem(c), a.Fiche)
 	if err != nil {
 		return nil // Check says so
 	}

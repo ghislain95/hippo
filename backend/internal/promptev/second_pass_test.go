@@ -2,6 +2,7 @@ package promptev_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
@@ -74,6 +75,20 @@ func TestSecondPassOfACase(t *testing.T) {
 		}
 		if s := r.Second; s.Outcome != "nothing_added" || s.After.Facts != 1 {
 			t.Errorf("second pass = %+v", s)
+		}
+	})
+
+	t.Run("a first fiche written as a text is read as the analysis reads it", func(t *testing.T) {
+		t.Parallel()
+		fiche, err := json.Marshal(tipAnswer()["fiche"])
+		if err != nil {
+			t.Fatal(err)
+		}
+		service := analysistest.New(nil)
+		service.ScriptMessages(analysistest.Answered(answered(t, tipAnswer().with("fiche", string(fiche)+`, "best_time": ""}`))), analysistest.Answered(completedAnswer(t)))
+		r := play(t, service, lackingCases(t, "01-link"), nil).Results[0]
+		if r.Outcome != promptev.OutcomeValid || len(r.Failures) != 0 || r.RejectedAnswers != 0 || r.Second.Before.Facts != 1 || r.Second.After.Facts != 0 {
+			t.Errorf("result = %+v, want the fiche read, then completed", r)
 		}
 	})
 

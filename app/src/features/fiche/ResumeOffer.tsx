@@ -1,4 +1,4 @@
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 
 import { Icon } from '@/ui/Icon';
 import { ThemedText } from '@/ui/ThemedText';
@@ -10,13 +10,18 @@ type Props = {
   percent: number;
   onResume: () => void;
   onDismiss: () => void;
+  onLayout: (event: LayoutChangeEvent) => void;
 };
 
 /** « Reprendre à N % » with its ✕, under the progress bar of a fiche reopened in progress (E3). */
-export function ResumeOffer({ percent, onResume, onDismiss }: Props) {
+export function ResumeOffer({ percent, onResume, onDismiss, onLayout }: Props) {
   const theme = useTheme();
   return (
-    <View style={[styles.row, { paddingVertical: theme.spacing.sm }]}>
+    <View
+      testID="fiche-resume"
+      style={[styles.row, { paddingVertical: theme.spacing.sm }]}
+      onLayout={onLayout}
+    >
       <View
         style={[
           styles.pill,

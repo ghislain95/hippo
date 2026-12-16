@@ -2,6 +2,7 @@ package factcheck
 
 import (
 	"encoding/json"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -68,6 +69,10 @@ func (l Links) missingFrom(text string) []string {
 	}
 	return missing
 }
+
+// bareAddress is an address without its scheme, told by its path: docs.example.org/a. A host alone is
+// a dotted name, so a fact.
+var bareAddress = regexp.MustCompile("(?i)\\b(?:[a-z0-9-]+\\.)+[a-z]{2,}(?::\\d+)?/[^\\s<>\"'`()\\[\\]{}|\\\\]*")
 
 // UnknownLinks returns the addresses that a text, a code block or a link of fiche holds, and that
 // item does not. An address written there without scheme nor « www. » is not looked for: nothing

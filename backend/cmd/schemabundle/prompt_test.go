@@ -58,8 +58,8 @@ func TestPromptCopy(t *testing.T) {
 			t.Errorf("fixed part does not span the whole fence: starts %.30q, ends %.30q",
 				copied.Fixed, copied.Fixed[max(0, len(copied.Fixed)-30):])
 		}
-		if copied.PromptVersion != 6 {
-			t.Errorf("prompt_version = %d, want 6", copied.PromptVersion)
+		if copied.PromptVersion != 7 {
+			t.Errorf("prompt_version = %d, want 7", copied.PromptVersion)
 		}
 	})
 
@@ -102,13 +102,13 @@ func TestPromptCopy(t *testing.T) {
 	}{
 		{
 			name:    "a missing version fails",
-			mutate:  func(s string) string { return strings.Replace(s, "`prompt_version = 6`", "`version 4`", 1) },
+			mutate:  func(s string) string { return strings.Replace(s, "`prompt_version = 7`", "`version 4`", 1) },
 			message: "prompt_version",
 		},
 		{
 			name: "two versions fail",
 			mutate: func(s string) string {
-				return strings.Replace(s, "- **Modèle**", "- `prompt_version = 6`\n- **Modèle**", 1)
+				return strings.Replace(s, "- **Modèle**", "- `prompt_version = 7`\n- **Modèle**", 1)
 			},
 			message: "prompt_version",
 		},

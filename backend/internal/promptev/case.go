@@ -68,8 +68,12 @@ type Expected struct {
 	CodeVerbatim   []string `json:"code_verbatim"`
 	// FicheValues are exact values of top-level members of the fiche, null included: the
 	// flattened text leaves the numbers out (RG-37).
-	FicheValues     map[string]any `json:"fiche_values"`
-	MaxOutputTokens int64          `json:"max_output_tokens"` // 0: not checked
+	FicheValues map[string]any `json:"fiche_values"`
+	// MaxExtraSections bounds the free sections of the fiche (RG-103), and MaxMissingFacts the facts of
+	// the case that the fiche kept still lacks (RG-39); nil: not checked, since 0 is a bound.
+	MaxExtraSections *int  `json:"max_extra_sections"`
+	MaxMissingFacts  *int  `json:"max_missing_facts"`
+	MaxOutputTokens  int64 `json:"max_output_tokens"` // 0: not checked
 }
 
 // Case is one case of the eval set.
@@ -125,6 +129,9 @@ func loadCase(folder, name string) (Case, error) {
 	}
 	if err := c.Expected.check(); err != nil {
 		return Case{}, fmt.Errorf("expected.json: %w", err)
+	}
+	if c.Expected.MaxMissingFacts != nil && sourceOf(c) == "" {
+		return Case{}, errors.New("expected.json: max_missing_facts: the case has no text to check")
 	}
 	return c, nil
 }
@@ -207,6 +214,10 @@ func (e Expected) check() error {
 		return errors.New("freshness: want dated or timeless")
 	case e.MaxOutputTokens < 0:
 		return errors.New("max_output_tokens: want a positive number")
+	case e.MaxExtraSections != nil && *e.MaxExtraSections < 0:
+		return errors.New("max_extra_sections: want 0 or more")
+	case e.MaxMissingFacts != nil && *e.MaxMissingFacts < 0:
+		return errors.New("max_missing_facts: want 0 or more")
 	}
 	blank := func(s string) bool { return strings.TrimSpace(s) == "" }
 	for member, texts := range map[string][]string{
@@ -216,7 +227,7 @@ func (e Expected) check() error {
 			return fmt.Errorf("%s: an empty text checks nothing", member)
 		}
 	}
-	return e.checkFicheValues()
+	return e.checkFicheMembers()
 }
 
 // templates are the templates a fiche may have: the key of an accepted type, and generic for a
@@ -229,10 +240,20 @@ func (e Expected) templates() []string {
 	return templates
 }
 
-// checkFicheValues refuses a member that no fiche of an accepted type has: an absent member
-// counts as null, so a typo would pass unseen.
-func (e Expected) checkFicheValues() error {
-	if len(e.FicheValues) == 0 {
+// extraSections is the member of the free sections in a fiche.
+const extraSections = "extra_sections"
+
+// checkFicheMembers refuses a check on a member that no fiche of an accepted type has: an absent
+// member counts as null, and an absent list as empty, so a typo would pass unseen.
+func (e Expected) checkFicheMembers() error {
+	members := map[string]string{} // the expectation of each member
+	for member := range e.FicheValues {
+		members[member] = "fiche_values"
+	}
+	if e.MaxExtraSections != nil {
+		members[extraSections] = "max_extra_sections"
+	}
+	if len(members) == 0 {
 		return nil
 	}
 	var bundle struct {
@@ -243,12 +264,12 @@ func (e Expected) checkFicheValues() error {
 	if err := json.Unmarshal(schema.ClassifyItem, &bundle); err != nil {
 		return fmt.Errorf("read the fiche schemas: %w", err)
 	}
-	for member := range e.FicheValues {
+	for member, expectation := range members {
 		if !slices.ContainsFunc(e.templates(), func(template string) bool {
 			_, ok := bundle.Defs["fiche_"+template].Properties[member]
 			return ok
 		}) {
-			return fmt.Errorf("fiche_values: no fiche of the expected types has a member %q", member)
+			return fmt.Errorf("%s: no fiche of the expected types has a member %q", expectation, member)
 		}
 	}
 	return nil
