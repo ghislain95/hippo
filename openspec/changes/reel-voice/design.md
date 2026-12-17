@@ -687,9 +687,10 @@ Without caption: « Sources : voix » when the voice is in the fiche, else the r
 Existing components and styles only.
 
 - **Order at the end of the fiche**: « Ouvrir l'original », « Lire la transcription » (`Button`, `kind="secondary"`, only when there is a transcript), the sources (only with a fiche), the cost. Sources and cost have the same `ThemedText`, `caption`, `textMuted`, centred. All of it is under the template: the reading position does not move (RG-75).
-- **The sheet**: route `transcript/[id]`, the `formSheet` options of `annotations/[id]`, title « Transcription ». First « Transcription automatique, elle peut contenir des erreurs. » in `caption` and `textMuted`, then the text, selectable. From the copy, so offline too. An item that is gone: `GONE`. Opened through `openSheet`, so the fiche is not « left ».
+- **The sheet**: route `transcript/[id]`, the `formSheet` options of `annotations/[id]`, title « Transcription ». First « Transcription automatique, elle peut contenir des erreurs. » in `caption` and `textMuted`, then the text, selectable. From the copy, so offline too. « OK » in the bar closes it, as in Réglages. An item that is gone, or that has no transcript: `GONE`, as the other sheets say what is missing, never an empty sheet. Opened through `openSheet`, so the fiche is not « left ».
+- **A long transcript is drawn in several texts**, each selectable, of 4 000 characters at most (`transcriptPieces.ts`, pure): iOS draws one text of 20 000 characters blank at the largest text size, its layer is too tall. Cut after a line, else after a sentence, else after a word, else at the bound; no character is lost, and no gap shows between two texts.
 - **« Analyser maintenant »**: under « Analyse en cours… », « Hippo écoute aussi la voix, c'est un peu plus long. », for a public Instagram link whose `reel_sources` is null or whose voice may be tried again. Said once by VoiceOver, with the first line.
-- **Recognising the address** there is one small pure function, for this hint only: the server decides what it listens to. Without a key on the NAS, the line would be wrong; accepted.
+- **Recognising the address** there is one small pure function, for this hint only: the server decides what it listens to. Without a key on the NAS, the line would be wrong; accepted. It answers as `InstagramPostOf` does: both suites read `backend/internal/capture/testdata/instagram.json`.
 - **Files of `recipe-portions`** (`RecipeTemplate`, `Ingredients`, `CookingMode`, `features/recipe/`) are not touched.
 
 ### D17. Logs

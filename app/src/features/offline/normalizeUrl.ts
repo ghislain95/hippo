@@ -69,14 +69,21 @@ const POST_KINDS: ReadonlySet<string> = new Set(['reel', 'reels', 'p']);
 
 /**
  * A reel or a post of Instagram, alone or after a user name, which loses its whole query (RG-05):
- * the twin of `capture.InstagramPostOf`.
+ * the twin of `capture.InstagramPostOf`, on the same cases. Its escapes are read first, as `url.Parse`
+ * does; byte by byte, for only ASCII counts here. An escape that is none makes no address.
  */
 function namesInstagramPost(authority: string, path: string): boolean {
   const host = authority.slice(authority.lastIndexOf('@') + 1).replace(/:\d*$/, '');
   if (!INSTAGRAM.has(host.toLowerCase().replace(/\.$/, ''))) {
     return false;
   }
-  let [kind = '', id = '', next = ''] = path.slice(1).split('/');
+  if (/%(?![\da-f]{2})/i.test(path)) {
+    return false;
+  }
+  const read = path.replace(/%([\da-f]{2})/gi, (_, hex: string) =>
+    String.fromCharCode(parseInt(hex, 16)),
+  );
+  let [kind = '', id = '', next = ''] = read.slice(1).split('/');
   if (!POST_KINDS.has(kind) && /^[\w.]{1,30}$/.test(kind) && kind.toLowerCase() !== 'share') {
     [kind, id] = [id, next];
   }

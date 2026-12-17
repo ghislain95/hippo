@@ -171,6 +171,45 @@ describe('The transcript of a reel can be read', () => {
     expect(within(sheet).getByText(TRANSCRIPT).props.selectable).toBe(true);
   });
 
+  test('A long transcript is drawn whole', async () => {
+    const sentence = 'On encolle le pied de la chaise, puis on serre. ';
+    const long = sentence.repeat(420).slice(0, 20_000);
+    await openFiche([aReel(heard({ transcript: long }))]);
+
+    await press(fiche().getByRole('button', { name: READ_TRANSCRIPT }));
+
+    const [heading, ...pieces] = allTexts(screen.getByTestId('transcript-scroll'));
+    expect(textOf(heading ?? '')).toBe(HEADING);
+    expect(pieces.map(textOf).join('')).toBe(long);
+    expect(pieces.length).toBeGreaterThan(1);
+    for (const piece of pieces) {
+      expect(textOf(piece).length).toBeLessThanOrEqual(4_000);
+      expect(piece.props.selectable).toBe(true);
+    }
+  });
+
+  test('a transcript cut between two lines shows no blank line there', async () => {
+    const line = `${'On serre. '.repeat(390)}Fin.`;
+    await openFiche([aReel(heard({ transcript: `${line}\n${line}\n\n${line}\n` }))]);
+
+    await press(fiche().getByRole('button', { name: READ_TRANSCRIPT }));
+
+    // The end of a text ends its line: iOS would draw one more for a last line break.
+    const [, ...pieces] = allTexts(screen.getByTestId('transcript-scroll')).map(textOf);
+    expect(pieces).toEqual([line, `${line}\n`, `${line}\n`]);
+  });
+
+  test('OK closes the transcript', async () => {
+    const reel = aReel(heard());
+    const app = await openFiche([reel]);
+    await press(fiche().getByRole('button', { name: READ_TRANSCRIPT }));
+
+    await press(screen.getByRole('button', { name: 'OK' }));
+
+    expect(app.pathname()).toBe(`/item/${reel.id}`);
+    expect(screen.queryByTestId('transcript-scroll')).toBeNull();
+  });
+
   test('The transcript is read offline', async () => {
     await openFiche([aReel(heard())], offline);
 
@@ -220,6 +259,17 @@ describe('The transcript of a reel can be read', () => {
     const sheet = within(screen.getByTestId('transcript-scroll'));
     expect(sheet.getByText("Cet élément n'est plus dans ta bibliothèque.")).toBeVisible();
     expect(sheet.queryByText(HEADING)).toBeNull();
+  });
+
+  test('A transcript opened for a reel that has none is not an empty sheet', async () => {
+    const reel = aReel(voice());
+    await renderApp({ content: { items: [reel] } });
+
+    await act(async () => router.push({ pathname: '/transcript/[id]', params: { id: reel.id } }));
+    await settle();
+
+    const sheet = screen.getByTestId('transcript-scroll');
+    expect(allTexts(sheet).map(textOf)).toEqual(["Cet élément n'est plus dans ta bibliothèque."]);
   });
 });
 
