@@ -621,6 +621,12 @@ One more line is corrected: a fiche said that the voice gives nothing, for a ree
 
 **Second run** (`2026-12-17-prompt-v11-2.md`, 117 plays, 0.1854 $): 117 valid fiches, no rejected answer, no unexpected type nor category. Two blocking failures, both on case 50: nothing is lost, but the request taught to the viewer is told in other words, so it cannot be copied. The prompt now asks for it word for word, between quotes. **Agreed by Ghislain on 2026-12-17**: only the fourteen cases of reels are played three times again, since the line is in the section on the voice, then the reserved cases. This departs from the rule « every case three times » of `docs/prompt/eval-set.md`, for this one line.
 
+**Third run** (`2026-12-17-prompt-v11-3.md`, the fourteen cases of reels, 42 plays, 0.0532 $): 42 valid fiches, no rejected answer, two blocking failures. Case 50 once in three instead of twice: the taught request told in other words, nothing lost, and the transcript holds it exactly. Case 31 once, for the first time in its fifteen plays: a summary written in the wrong place became « En bref » (RG-103), which says the fiche again. **Accepted by Ghislain on 2026-12-17**, rather than another round: the rule « one blocking failure blocks » is set aside for these two.
+
+**Fourth run** (`2026-12-17-prompt-v11-4.md`, the reserved cases, 24 plays, 0.0348 $): 24 valid fiches, no blocking failure, no rejected answer. Case 45 files Kotlin under « Java & Spring » in its three plays, as with version 9.
+
+**In all**: 300 plays, 300 valid fiches, 0.4538 $ for 0.50 agreed. The wording that ships was played in the third and fourth runs; the other cases, 75 plays of the second run, were played with the wording before its last line, which speaks of the voice only.
+
 ### D14. The secret and the NAS
 
 `MISTRAL_API_KEY`, read by `config.Load` like `ANTHROPIC_API_KEY`: optional, never logged. Empty: one line at start (`no MISTRAL_API_KEY: the voice of reels is not listened to`), no request to Instagram at the analysis, no outcome written, every request and fiche as today.
