@@ -653,6 +653,7 @@ func TestResultApplication(t *testing.T) {
 			t.Errorf("item %s with %d attempts, batch %v, last_error %v", it.Status, it.Attempts, it.BatchID, it.LastError)
 		}
 		e.wantNothingWritten(t, it)
+		e.wantCost(t, ids[0], 50) // the 100 input tokens of the line (RG-105)
 		if report.Counts.Cut != 1 {
 			t.Errorf("counts %+v, want one cut", report.Counts)
 		}
@@ -752,6 +753,7 @@ func TestResultApplication(t *testing.T) {
 			t.Errorf("item %s, batch %v, %d attempts, last_error %v", it.Status, it.BatchID, it.Attempts, it.LastError)
 		}
 		e.wantNothingWritten(t, it)
+		e.wantCost(t, ids[0], 50) // the line is billed all the same (RG-105)
 		closing := storetest.BatchClosingOf(t, e.path, e.userID, b.ID)
 		if closing.Status != "ended" || closing.Input == nil || *closing.Input != 100 || report.Counts.Requeued != 1 {
 			t.Errorf("batch %+v, counts %+v; want ended with the 100 input tokens of the line", closing, report.Counts)

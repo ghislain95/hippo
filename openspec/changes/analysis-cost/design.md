@@ -80,7 +80,7 @@ Each item pays for its own line, so the one whose line writes the shared cache p
 
 `RecordAnalysisCall` is the one writer. In one transaction it inserts the row, then, if the item is live, raises its total with a new `updated_at` and `change_seq`. `SettleCall`, `WriteCallAnalysis` and `CompleteFiche` do not know the cost: an answer rejected, cut or dropped is counted without any of them.
 
-**The month comes first.** Today a call is counted in the month even when the item refuses every write (RG-81), and a test proves it. So the item's part runs under a savepoint: if it is refused, it alone is undone, the row is committed, and the call is recorded. The error is returned as `ErrItemCostNotAdded`, beside the id of the row, and logged by the class `item_cost_not_added`. It does not stop the next calls, as `cost_not_recorded` does. The figure is then too low by one call, never too high.
+**A refusal of the item alone takes nothing from the month.** Today a call is counted in the month even when the item refuses every write (RG-81), and a test proves it. So the item's part runs under a savepoint: if it is refused, it alone is undone, the row is committed, and the call is recorded. The error is returned as `ErrItemCostNotAdded`, beside the id of the row, and logged by the class `item_cost_not_added`. It does not stop the next calls, as `cost_not_recorded` does. The savepoint does not cover a transaction that falls as a whole (deadline during the item's write, full disk, I/O error): the row is lost with the item's part, the error is `cost_not_recorded` and the direct calls stop, as before. In both cases the figure is too low by one call, never too high.
 
 A deleted item gets nothing, its tombstone and its sequence unchanged; the month keeps the call.
 

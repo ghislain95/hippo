@@ -121,23 +121,34 @@ func TestItemCostOfACall(t *testing.T) {
 		}
 	})
 
-	t.Run("a cost the item refuses keeps the row and draws no sequence", func(t *testing.T) {
-		e := newResultsEnv(t)
-		id := e.extractedLink(t, e.users[0])
-		before, sequence := e.item(t, e.users[0], id), store.SequenceForTest(t, e.st)
-		storetest.RefuseItemWrites(t, e.path, e.users[0], id, "")
-		callID, err := e.st.RecordAnalysisCall(ctx, e.users[0], callOf(id, 0.002, e.clock.Now()))
-		if !errors.Is(err, store.ErrItemCostNotAdded) {
-			t.Errorf("RecordAnalysisCall = %v, want ErrItemCostNotAdded", err)
-		}
-		if calls := storetest.AnalysisCalls(t, e.path, e.users[0]); len(calls) != 1 || calls[0].ID != callID || calls[0].CostUSD != 0.002 {
-			t.Errorf("calls %+v, want the one of id %q", calls, callID)
-		}
-		if after := e.item(t, e.users[0], id); after.AnalysisCostMicroUSD != nil || after.ChangeSeq != before.ChangeSeq {
-			t.Errorf("item %+v, want it unchanged", after)
-		}
-		if got := store.SequenceForTest(t, e.st); got != sequence {
-			t.Errorf("sequence %d → %d, want it unchanged", sequence, got)
-		}
-	})
+	for _, refusal := range []struct {
+		at     string
+		refuse func(t testing.TB, path, userID, itemID string)
+	}{
+		{"its first write", func(t testing.TB, path, userID, itemID string) {
+			t.Helper()
+			storetest.RefuseItemWrites(t, path, userID, itemID, "")
+		}},
+		{"its revision, once the cost is raised", storetest.RefuseItemRevision},
+	} {
+		t.Run("a cost the item refuses at "+refusal.at+" keeps the row and draws no sequence", func(t *testing.T) {
+			e := newResultsEnv(t)
+			id := e.extractedLink(t, e.users[0])
+			before, sequence := e.item(t, e.users[0], id), store.SequenceForTest(t, e.st)
+			refusal.refuse(t, e.path, e.users[0], id)
+			callID, err := e.st.RecordAnalysisCall(ctx, e.users[0], callOf(id, 0.002, e.clock.Now()))
+			if !errors.Is(err, store.ErrItemCostNotAdded) {
+				t.Errorf("RecordAnalysisCall = %v, want ErrItemCostNotAdded", err)
+			}
+			if calls := storetest.AnalysisCalls(t, e.path, e.users[0]); len(calls) != 1 || calls[0].ID != callID || calls[0].CostUSD != 0.002 {
+				t.Errorf("calls %+v, want the one of id %q", calls, callID)
+			}
+			if after := e.item(t, e.users[0], id); after.AnalysisCostMicroUSD != nil || after.ChangeSeq != before.ChangeSeq {
+				t.Errorf("item %+v, want it unchanged", after)
+			}
+			if got := store.SequenceForTest(t, e.st); got != sequence {
+				t.Errorf("sequence %d → %d, want it unchanged", sequence, got)
+			}
+		})
+	}
 }
