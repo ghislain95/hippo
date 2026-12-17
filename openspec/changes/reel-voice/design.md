@@ -687,7 +687,7 @@ Without caption: « Sources : voix » when the voice is in the fiche, else the r
 Existing components and styles only.
 
 - **Order at the end of the fiche**: « Ouvrir l'original », « Lire la transcription » (`Button`, `kind="secondary"`, only when there is a transcript), the sources (only with a fiche), the cost. Sources and cost have the same `ThemedText`, `caption`, `textMuted`, centred. All of it is under the template: the reading position does not move (RG-75).
-- **The sheet**: route `transcript/[id]`, the `formSheet` options of `annotations/[id]`, title « Transcription ». First « Transcription automatique, elle peut contenir des erreurs » in `caption` and `textMuted`, then the text, selectable. From the copy, so offline too. An item that is gone: `GONE`. Opened through `openSheet`, so the fiche is not « left ».
+- **The sheet**: route `transcript/[id]`, the `formSheet` options of `annotations/[id]`, title « Transcription ». First « Transcription automatique, elle peut contenir des erreurs. » in `caption` and `textMuted`, then the text, selectable. From the copy, so offline too. An item that is gone: `GONE`. Opened through `openSheet`, so the fiche is not « left ».
 - **« Analyser maintenant »**: under « Analyse en cours… », « Hippo écoute aussi la voix, c'est un peu plus long. », for a public Instagram link whose `reel_sources` is null or whose voice may be tried again. Said once by VoiceOver, with the first line.
 - **Recognising the address** there is one small pure function, for this hint only: the server decides what it listens to. Without a key on the NAS, the line would be wrong; accepted.
 - **Files of `recipe-portions`** (`RecipeTemplate`, `Ingredients`, `CookingMode`, `features/recipe/`) are not touched.

@@ -72,11 +72,11 @@ Tests first: each scenario's test is written, seen failing, then made to pass, a
 
 ## 10. The app (second pull request)
 
-- [ ] 10.1 `sources.ts` (pure): the line for each outcome, the reels whose analysis listens. Scenarios: « A missing voice says why », « An outcome the app does not know is still said »
-- [ ] 10.2 The line in `FicheScreen`, above the cost (D16). Scenarios: « A reel read and heard shows both sources », « A reel without caption names its voice alone », « A fiche older than its voice does not claim it », « An item without sources shows no line »
-- [ ] 10.3 « Lire la transcription » and the sheet `transcript/[id]`. The five scenarios of « The transcript of a reel can be read »
-- [ ] 10.4 The line of « Analyser maintenant ». Scenarios: « A reel not listened to yet says it takes longer », « A reel already heard says nothing more »
-- [ ] 10.5 Docs: `docs/spec-v1.md` (the fiche screen), `docs/dev/conventions-app.md` (the route), `docs/glossary.md`. `RecipeTemplate`, `Ingredients`, `CookingMode` and `features/recipe/` unchanged: verify with `git diff --stat`
+- [x] 10.1 `sources.ts` (pure): the line for each outcome, the reels whose analysis listens. Scenarios: « A missing voice says why », « An outcome the app does not know is still said »
+- [x] 10.2 The line in `FicheScreen`, above the cost (D16). Scenarios: « A reel read and heard shows both sources », « A reel without caption names its voice alone », « A fiche older than its voice does not claim it », « An item without sources shows no line »
+- [x] 10.3 « Lire la transcription » and the sheet `transcript/[id]`. The five scenarios of « The transcript of a reel can be read »
+- [x] 10.4 The line of « Analyser maintenant ». Scenarios: « A reel not listened to yet says it takes longer », « A reel already heard says nothing more »
+- [x] 10.5 Docs: `docs/spec-v1.md` (the fiche screen), `docs/dev/conventions-app.md` (the route), `docs/glossary.md`. `RecipeTemplate`, `Ingredients`, `CookingMode` and `features/recipe/` unchanged: verify with `git diff --stat`
 
 ## 11. End
 

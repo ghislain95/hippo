@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useEffectEvent } from 'react';
 import { AccessibilityInfo, ActivityIndicator, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/ui/ThemedText';
@@ -8,21 +8,26 @@ type Props = {
   pending: boolean;
   /** What is said while it waits; « Envoi au serveur… » by default. */
   text?: string;
+  /** A second line, under it. */
+  hint?: string | null;
 };
 
 const TEXT = 'Envoi au serveur…';
 
 /**
  * « Envoi au serveur… » while a management write waits for its answer (explore design D6), also
- * announced by VoiceOver (a live region is Android only).
+ * announced by VoiceOver (a live region is Android only): once for one wait, with the hint, even
+ * when a sync changes the hint meanwhile.
  */
-export function WritePending({ pending, text = TEXT }: Props) {
+export function WritePending({ pending, text = TEXT, hint = null }: Props) {
   const theme = useTheme();
+  const label = hint === null ? text : `${text} ${hint}`;
+  const announce = useEffectEvent(() => AccessibilityInfo.announceForAccessibility(label));
   useEffect(() => {
     if (pending) {
-      AccessibilityInfo.announceForAccessibility(text);
+      announce();
     }
-  }, [pending, text]);
+  }, [pending]);
 
   if (!pending) {
     return null;
@@ -31,13 +36,20 @@ export function WritePending({ pending, text = TEXT }: Props) {
     <View
       accessible
       accessibilityRole="text"
-      accessibilityLabel={text}
+      accessibilityLabel={label}
       style={[styles.line, { gap: theme.spacing.sm }]}
     >
       <ActivityIndicator size="small" color={theme.colors.textMuted} />
-      <ThemedText size="caption" color="textMuted">
-        {text}
-      </ThemedText>
+      <View style={styles.texts}>
+        <ThemedText size="caption" color="textMuted">
+          {text}
+        </ThemedText>
+        {hint === null ? null : (
+          <ThemedText size="caption" color="textMuted">
+            {hint}
+          </ThemedText>
+        )}
+      </View>
     </View>
   );
 }
@@ -46,5 +58,8 @@ const styles = StyleSheet.create({
   line: {
     alignItems: 'center',
     flexDirection: 'row',
+  },
+  texts: {
+    flexShrink: 1,
   },
 });

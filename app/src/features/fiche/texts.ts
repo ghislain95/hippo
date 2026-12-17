@@ -310,6 +310,8 @@ export const deleteConfirmation = {
 export const actionTexts = {
   /** While the immediate analysis waits (F5). */
   analyzing: 'Analyse en cours…',
+  /** Under it, for a reel whose voice is listened to first (RG-106). */
+  listening: "Hippo écoute aussi la voix, c'est un peu plus long.",
   analysisBusy: 'Une analyse est déjà en cours, réessaie plus tard.',
   budgetExceeded: 'Budget du mois atteint.',
   analysisUnavailable: "Service d'analyse indisponible, rien n'a changé.",
@@ -353,7 +355,41 @@ export function analysisCostText(microUsd: number): string {
   return `Coût de l'analyse${NO_BREAK_SPACE}: ${amount}${NO_BREAK_SPACE}$`;
 }
 
-/** The same, read by VoiceOver, with plain spaces. */
-export function analysisCostLabel(microUsd: number): string {
-  return analysisCostText(microUsd).replaceAll(NO_BREAK_SPACE, ' ');
+/** A drawn text as VoiceOver reads it. */
+export function plainSpaces(text: string): string {
+  return text.replaceAll(NO_BREAK_SPACE, ' ');
 }
+
+/** What the fiche of a reel was written from (RG-106, reel-voice design D15). */
+export const sourceTexts = {
+  caption: 'légende',
+  voice: 'voix',
+} as const;
+
+/** « Sources : légende, voix ». */
+export function sourcesLine(sources: string): string {
+  return `Sources${NO_BREAK_SPACE}: ${sources}`;
+}
+
+/** « voix non écoutée (service indisponible) », or without a reason the app knows. */
+export function voiceNotHeard(reason?: string): string {
+  return reason === undefined ? 'voix non écoutée' : `voix non écoutée (${reason})`;
+}
+
+/** Why a reel has no voice, by `reel_sources.voice`. */
+export const voiceMissingTexts = {
+  no_speech: 'pas de voix dans ce reel',
+  no_video: voiceNotHeard('vidéo non disponible'),
+  too_long: voiceNotHeard(`plus de 5${NO_BREAK_SPACE}minutes`),
+  too_large: voiceNotHeard('vidéo trop lourde'),
+  unreadable: voiceNotHeard('son illisible'),
+  unavailable: voiceNotHeard('service indisponible'),
+  budget: voiceNotHeard('budget du mois atteint'),
+} as const;
+
+export const transcriptTexts = {
+  open: 'Lire la transcription',
+  /** The sheet. */
+  title: 'Transcription',
+  warning: 'Transcription automatique, elle peut contenir des erreurs.',
+} as const;

@@ -78,6 +78,7 @@ function RootStack() {
               />
               <Stack.Screen name="move/[id]" options={sheet} />
               <Stack.Screen name="annotations/[id]" options={sheet} />
+              <Stack.Screen name="transcript/[id]" options={sheet} />
               <Stack.Screen
                 name="correct/[id]"
                 options={{ ...sheet, contentStyle: { backgroundColor: theme.colors.surface } }}

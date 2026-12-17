@@ -35,12 +35,12 @@ For an item that has a fiche and `reel_sources`, the app SHALL show one line jus
 - **THEN** neither « Sources » nor « Lire la transcription » is shown
 
 ### Requirement: The transcript of a reel can be read
-A reel with a transcript SHALL offer « Lire la transcription », which opens a sheet headed « Transcription automatique, elle peut contenir des erreurs » with the whole text, selectable, offline too, without recording any reading (RG-75, RG-97, RG-106).
+A reel with a transcript SHALL offer « Lire la transcription », which opens a sheet headed « Transcription automatique, elle peut contenir des erreurs. » with the whole text, selectable, offline too, without recording any reading (RG-75, RG-97, RG-106).
 
 #### Scenario: The transcript opens in its sheet
 - **GIVEN** an analysed reel with a transcript of three sentences
 - **WHEN** « Lire la transcription » is pressed
-- **THEN** a sheet « Transcription » shows « Transcription automatique, elle peut contenir des erreurs », then the three sentences, selectable
+- **THEN** a sheet « Transcription » shows « Transcription automatique, elle peut contenir des erreurs. », then the three sentences, selectable
 
 #### Scenario: The transcript is read offline
 - **GIVEN** a copy that holds a reel with its transcript, and no network

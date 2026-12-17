@@ -17,6 +17,7 @@ import { CopyGate } from '@/features/offline/CopyGate';
 import type { FicheEntry } from '@/features/offline/queries';
 import { useCopyGate } from '@/features/offline/useCopyGate';
 import { useItemWrites } from '@/features/offline/useItemWrites';
+import { Button } from '@/ui/Button';
 import { categoryColour } from '@/ui/colour';
 import { ProgressBar } from '@/ui/ProgressBar';
 import { ThemedText } from '@/ui/ThemedText';
@@ -34,16 +35,20 @@ import { ficheActions, type FicheActionKey } from './menu';
 import { analysisStateOf, noticesOf } from './notices';
 import { OpenOriginal } from './OpenOriginal';
 import { ResumeOffer } from './ResumeOffer';
+import { listensToVoice, sourcesText } from './sources';
 import { FicheTemplate } from './templates/FicheTemplate';
 import {
   actionTexts,
-  analysisCostLabel,
   analysisCostText,
   GONE,
+  isShown,
   menuTexts,
+  plainSpaces,
   readingTexts,
   readLabel,
+  transcriptTexts,
 } from './texts';
+import { transcriptHref } from './TranscriptSheet';
 import { useFicheActions, type FicheActions } from './useFicheActions';
 import { useFicheEntry } from '@/features/offline/useFicheEntry';
 import { useReadingPosition, type Reading } from './useReadingPosition';
@@ -55,7 +60,8 @@ type Props = {
 /**
  * The fiche of an item (E1 to G6, design D9): one scroll view, with the offer to resume, the image,
  * the header, the notices, the template (or why there is none), « Lu ✓ », the notes, the
- * original and the cost; the reading progress is laid over it, under the native bar.
+ * original, the transcript and the sources of a reel, and the cost; the reading progress is laid
+ * over it, under the native bar.
  */
 export function FicheScreen({ id }: Props) {
   const theme = useTheme();
@@ -175,6 +181,7 @@ export function FicheScreen({ id }: Props) {
             offline={fiche.offline}
             actions={actions}
             onAnnotate={() => openSheet(annotationsHref(id))}
+            onReadTranscript={() => openSheet(transcriptHref(id))}
             percent={position.percent}
             onHeaderLayout={onHeaderLayout}
             onTemplateLayout={position.onTemplateLayout}
@@ -210,6 +217,7 @@ type ContentProps = {
   offline: boolean;
   actions: FicheActions;
   onAnnotate: () => void;
+  onReadTranscript: () => void;
   percent: number;
   onHeaderLayout: (event: LayoutChangeEvent) => void;
   onTemplateLayout: (event: LayoutChangeEvent) => void;
@@ -224,6 +232,7 @@ function FicheContent({
   offline,
   actions,
   onAnnotate,
+  onReadTranscript,
   percent,
   onHeaderLayout,
   onTemplateLayout,
@@ -232,6 +241,9 @@ function FicheContent({
   const [asset] = item.assets;
   const analysis = analysisStateOf(item, { offline });
   const withFiche = hasFiche(item);
+  const analyzing = actions.pending === 'analyze';
+  // Absent from an item an older server answered, which the contract's type cannot say.
+  const reelSources = item.reel_sources ?? null;
   return (
     <>
       {item.kind === 'image' && asset !== undefined ? (
@@ -245,7 +257,8 @@ function FicheContent({
       />
       <WritePending
         pending={actions.pending !== null}
-        text={actions.pending === 'analyze' ? actionTexts.analyzing : undefined}
+        text={analyzing ? actionTexts.analyzing : undefined}
+        hint={analyzing && listensToVoice(item) ? actionTexts.listening : null}
       />
       <FicheNotices notices={noticesOf(item)} />
       {analysis === null ? null : (
@@ -271,7 +284,11 @@ function FicheContent({
       <Annotations annotations={item.annotations} onEdit={onAnnotate} />
       <ItemText item={item} />
       {item.url === null ? null : <OpenOriginal url={item.url} />}
-      {/* Absent from an item an older server answered, which the contract's type cannot say. */}
+      {isShown(reelSources?.transcript) ? (
+        <Button label={transcriptTexts.open} kind="secondary" onPress={onReadTranscript} />
+      ) : null}
+      <QuietLine text={withFiche && reelSources !== null ? sourcesText(reelSources) : null} />
+      {/* Absent from an older server's item, as the sources. */}
       <AnalysisCost microUsd={item.analysis_cost_micro_usd ?? null} />
     </>
   );
@@ -293,17 +310,22 @@ function ReadMark() {
 
 /** What the item has cost (RG-105): the last line of the fiche, nothing without a figure. */
 function AnalysisCost({ microUsd }: { microUsd: number | null }) {
-  if (microUsd === null) {
+  return <QuietLine text={microUsd === null ? null : analysisCostText(microUsd)} />;
+}
+
+/** A line about the fiche itself, at its end; nothing without a text. */
+function QuietLine({ text }: { text: string | null }) {
+  if (text === null) {
     return null;
   }
   return (
     <ThemedText
       size="caption"
       color="textMuted"
-      accessibilityLabel={analysisCostLabel(microUsd)}
+      accessibilityLabel={plainSpaces(text)}
       style={styles.centred}
     >
-      {analysisCostText(microUsd)}
+      {text}
     </ThemedText>
   );
 }
