@@ -39,13 +39,13 @@ A change has an `id` (ULID) and exactly one other member:
 | `tick` | `ids` (1 to 500), `ticked` | Those still there; an unknown `id` is ignored |
 | `remove` | `ids` (1 to 500) | Those still there; an unknown `id` is ignored |
 
-**Applied once.** A change whose `id` was already applied is skipped, the others still applied. Without it, an answer lost in a tunnel would send `put_recipe` again two days later and bring back everything the other iPhone bought and removed.
+**Applied once.** A change whose `id` was already applied is skipped, the others still applied, also when the same `id` comes twice in one request. Without it, an answer lost in a tunnel would send `put_recipe` again two days later and bring back everything the other iPhone bought and removed.
 
 **A tick is never carried by a recipe.** An iPhone that changed the portions without network would erase the ticks made meanwhile on the other one, against ADR-0018 (field by field). Lines whose amount grows are unticked by their own `tick`.
 
 « Retirer les cochés » and « Vider la liste » send the ids the user saw, 500 at a time, so a line the other iPhone added meanwhile stays.
 
-**Refused, `400 about:blank`**: what breaks the contract; a change with no member or several; the same line `id` twice in one `put_recipe`; a null or missing member that is not nullable, at any depth. `checkNested` only goes down lists of objects today: it learns to go down an object, without changing what the existing bodies accept. « Exactly one member » and the lengths are checked in the code: the generator enforces neither.
+**Refused, `413`**: a body over 1 MiB, as everywhere. **Refused, `400 about:blank`**: what breaks the contract; a change with no member or several; the same line `id` twice in one `put_recipe`; a null or missing member that is not nullable, at any depth. `checkNested` only goes down lists of objects today: it learns to go down an object, without changing what the existing bodies accept. « Exactly one member » (`minProperties` and `maxProperties` 2 in the contract) and the bounds are checked in the code: the generator enforces neither. A `title` and a `name` are never empty, `portions` is 1 or more, `factor` above 0.
 
 Why one operation, not one per gesture: one request sends what a whole trip without network left, and its answer brings back what the other iPhone did.
 
@@ -53,7 +53,7 @@ Why one operation, not one per gesture: one request sends what a whole trip with
 
 - **Copy**: the next migration, table `shopping_list`, one row at most, the list as answered. No row: never received. Not in `tablesOf`: a full sync leaves it, as the editions. Emptied by `openCopy` for another fingerprint.
 - **Queue**: the next entry, table `shopping_changes` (`seq`, `id`, `body`, `written_ms`), written by `queue/ShoppingQueue.ts` alone, emptied by `openQueue` for another fingerprint (RG-90).
-- **What is shown**: the held list with the pending changes applied by one pure function, `applyChange`, the same as the server's. The queue is read first, then the copy, as `capturesToSend`: a change that leaves in between is shown twice, which shows the same thing, never zero times. One file of cases (`backend/internal/store/testdata/shopping-changes.json`) is played by the Go and the TypeScript tests.
+- **What is shown**: the held list with the pending changes applied by one pure function, `applyChange`, the same as the server's. The queue is read first, then the copy, as `capturesToSend`: a change that leaves in between is applied twice, never zero times: the same lines are shown, at worst in another order until the queue is read again. One file of cases (`backend/internal/store/testdata/shopping-changes.json`) is played by the Go tests, through the API, and by the TypeScript tests.
 - **Sending**: the replay sends the changes first, before the writes of items, 100 at a time. An accepted request stores the answered list, then deletes the changes sent, by their `seq`. It asks no sync: ticking a line must not sync the library.
 
 | Answer | Effect |

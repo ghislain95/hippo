@@ -6,12 +6,12 @@
 
 ## 2. Server, contract first
 
-- [ ] 2.1 The two operations and their schemas in `api/openapi.yaml`; `make generate`
-- [ ] 2.2 The migration (D1), its test, and the shared cases `shopping-changes.json`
-- [ ] 2.3 `internal/store/shopping.go`: read and change the list (D1, D2)
-- [ ] 2.4 `checkNested` goes down an object, with a test per refused body (D2)
-- [ ] 2.5 The handlers, with the scenarios of `shopping-list`, and the sweep (RG-90, RG-12)
-- [ ] 2.6 `docs/spec-v1.md` (routes, tables), `docs/dev/conventions-backend.md` if a convention changes
+- [x] 2.1 The two operations and their schemas in `api/openapi.yaml`; `make generate`
+- [x] 2.2 The migration (D1), its test, and the shared cases `shopping-changes.json`
+- [x] 2.3 `internal/store/shopping.go`: read and change the list (D1, D2)
+- [x] 2.4 `checkNested` goes down an object, with a test per refused body (D2)
+- [x] 2.5 The handlers, with the scenarios of `shopping-list`, and the sweep (RG-90, RG-12)
+- [x] 2.6 `docs/spec-v1.md` (routes, tables), `docs/dev/conventions-backend.md` if a convention changes
 
 ## 3. The list in the copy and the queue
 

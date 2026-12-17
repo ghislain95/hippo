@@ -406,6 +406,25 @@ Tous les champs sont `NOT NULL`. Index `analysis_calls_user_created` sur `(user_
 - Table `STRICT`. Index `edition_calls_user_created` sur `(user_id, created_at)`.
 - Aucune clé vers `editions` : le coût d'un mois survit à ses éditions, supprimées après 30 jours. Les lignes sont gardées.
 
+**shopping_lines** — les **lignes** de la [liste de courses](#liste-de-courses) d'un utilisateur (RG-109), créée par E7-05 (change `shopping-list`).
+
+| Champ | Type | Rôle |
+| --- | --- | --- |
+| seq | INTEGER | Clé (`AUTOINCREMENT`) et ordre d'arrivée ; une ligne mise à jour garde le sien |
+| id, user_id | TEXT | ULID choisi par l'appli, et propriétaire ; uniques ensemble |
+| item_id, recipe_title | TEXT, nullable | La recette de la ligne et son titre, copié à l'ajout ; nuls pour une ligne tapée à la main |
+| portions | INTEGER, nullable | Les portions choisies (RG-108), au moins 1 ; nul quand la fiche ne donne pas un nombre unique, et pour une ligne tapée à la main |
+| factor | REAL, nullable | Ce qui multiplie les quantités de la fiche, plus de 0 ; nul pour une ligne tapée à la main |
+| name | TEXT | Le nom de l'ingrédient, ou le texte tapé |
+| quantity | TEXT, nullable | Le texte de la fiche, jamais recalculé : l'appli additionne les quantités exactes, puis arrondit |
+| ticked | INTEGER (0/1) | 1 = cochée |
+
+**shopping_change_ids** — les **changements** déjà appliqués à la liste (`user_id`, `id`, `applied_at`, clé primaire `(user_id, id)`), créée par la même migration. Un changement renvoyé est passé (RG-102). Les lignes de plus de 30 jours partent dans la transaction du changement suivant.
+
+- Les deux tables sont `STRICT` et non synchronisées ; une ligne retirée part aussitôt, sans marque.
+- `item_id` n'a pas de clé vers `items` : une recette supprimée laisse ses lignes (RG-79), et elles ne bloquent pas la purge de sa marque.
+- Un `CHECK` refuse une ligne qui n'aurait qu'une moitié de recette.
+
 **Autres tables**
 
 - **settings** : réglages par utilisateur, un texte par clé (`user_id`, `key`, `value`, tous `NOT NULL`, clé primaire `(user_id, key)`, table `STRICT`), créée par E4-06 (migration `00011_review.sql`). Seule clé à ce jour : `last_review_at`, la **date de revue** (RG-71), au format des autres dates ; pas de ligne avant la première revue. Pas synchronisée : ni `change_seq`, ni `updated_at`, et son écriture n'avance pas la séquence. `store.UpdateLastReview` en est le seul écrivain.
@@ -1053,7 +1072,7 @@ Valeurs d'`outcome` :
 
 ## API REST
 
-Le contrat fait foi : `api/openapi.yaml` ([ADR-0017](adr/0017-contrat-openapi.md), [ADR-0035](adr/0035-contrat-identifiants-et-synchronisation.md)) ; il porte aussi le catalogue des types d'erreur. Toutes les routes sont sous `/api` et exigent `Authorization: Bearer <token>`, sauf `/healthz`. JSON en `snake_case`, erreurs au format problem+json, pagination par curseur (sauf la [revue](#revue) et la liste des [éditions](#lire-une-édition)). Une route déclarée mais pas encore implémentée répond `501`. Le corps JSON d'une opération implémentée est strict : un membre non déclaré (un nom dans une autre casse en est un), un membre répété ou des données après la valeur répondent `400` ; un corps JSON de plus de 1 Mio répond `413` ([conventions du backend](dev/conventions-backend.md#contrat-dapi)). Le tableau ci-dessous résume le contrat ; en cas d'écart, le contrat gagne.
+Le contrat fait foi : `api/openapi.yaml` ([ADR-0017](adr/0017-contrat-openapi.md), [ADR-0035](adr/0035-contrat-identifiants-et-synchronisation.md)) ; il porte aussi le catalogue des types d'erreur. Toutes les routes sont sous `/api` et exigent `Authorization: Bearer <token>`, sauf `/healthz`. JSON en `snake_case`, erreurs au format problem+json, pagination par curseur (sauf la [revue](#revue), la liste des [éditions](#lire-une-édition) et la [liste de courses](#liste-de-courses)). Une route déclarée mais pas encore implémentée répond `501`. Le corps JSON d'une opération implémentée est strict : un membre non déclaré (un nom dans une autre casse en est un), un membre répété ou des données après la valeur répondent `400` ; un corps JSON de plus de 1 Mio répond `413` ([conventions du backend](dev/conventions-backend.md#contrat-dapi)). Le tableau ci-dessous résume le contrat ; en cas d'écart, le contrat gagne.
 
 | Méthode | Route | Rôle |
 | --- | --- | --- |
@@ -1071,6 +1090,8 @@ Le contrat fait foi : `api/openapi.yaml` ([ADR-0017](adr/0017-contrat-openapi.md
 | GET | /api/editions | Éditions des 7 derniers jours, sans leur contenu : jour, fabrication, date de lecture ([détail](#lire-une-édition)) |
 | GET | /api/editions/{date} | Une édition entière, tant qu'elle est gardée ; `404` pour un jour sans édition, `400` pour un jour qui n'est pas une date ([détail](#lire-une-édition)) |
 | PUT | /api/editions/{date}/read | Marquer une édition lue, sans corps : `200` avec la date de la première fois ; `404` et `400` comme ci-dessus ([détail](#lire-une-édition)) |
+| GET | /api/shopping-list | La liste de courses entière, dans l'ordre d'arrivée des lignes ([détail](#liste-de-courses)) |
+| POST | /api/shopping-list/changes | Appliquer 1 à 100 changements à la liste, dans l'ordre, tout ou rien : `200` avec la liste entière ; un changement déjà appliqué est passé ; corps hors contrat : `400 about:blank` ([détail](#liste-de-courses)) |
 | GET, POST | /api/categories | Catégories actives et proposées, à plat ; créer une catégorie active : `201` ; `400 unknown-category` ; `409 name-taken` ([détail](#catégories)) |
 | PATCH | /api/categories | Ranger les catégories : en déplacer et en ordonner plusieurs d'un coup, tout ou rien : `204`, aussi pour le même rangement renvoyé ; `400` `unknown-category`, `category-loop` ; `409 name-taken` ([détail](#catégories)) |
 | PATCH, DELETE | /api/categories/{category_id} | Renommer, déplacer, décrire, recolorer, accepter une proposition : `200` ; `400` `unknown-category`, `category-loop` ; `409 name-taken`. Supprimer une catégorie vide : `204`, aussi pour une catégorie déjà supprimée ou fusionnée et pas encore purgée ; `409 category-not-empty` ([détail](#catégories)) |
@@ -1185,6 +1206,28 @@ E8-03, change `news-today` (16 décembre 2026) ; RG-122 à RG-124. `edition.Read
 - `GET /api/sync` ne répond toujours rien de la veille (RG-113).
 
 Le prix : une requête de plus après une synchronisation.
+
+### Liste de courses
+
+E7-05, change `shopping-list` (17 décembre 2026) ; RG-109, RG-102. Le store lit et change la liste, `httpapi` vérifie les bornes ; les réponses exactes sont dans le contrat (`getShoppingList`, `changeShoppingList`). Les deux routes répondent la liste entière, avec `Cache-Control: no-store`.
+
+Un changement a un `id` (ULID choisi par l'appli) et un seul autre membre :
+
+| Membre | Contenu | Effet |
+| --- | --- | --- |
+| `put_recipe` | `item_id`, `title`, `portions` ou nul, `factor`, 1 à 200 `lines` (`id`, `name`, `quantity` ou nul) | Les lignes de la recette deviennent celles-ci. Une ligne dont l'`id` est déjà dans la liste, d'où qu'elle vienne, est mise à jour à sa place et garde sa coche ; une nouvelle arrive à la fin, pas cochée ; celles de la recette qui manquent sont supprimées |
+| `add_line` | `id`, `name` | Ajoute à la fin une ligne tapée à la main ; un `id` déjà là ne change rien |
+| `tick` | 1 à 500 `ids`, `ticked` | Coche ou décoche les lignes encore là |
+| `remove` | 1 à 500 `ids` | Supprime les lignes encore là |
+
+- **Appliqué une fois** : le serveur retient l'`id` d'un changement 30 jours. Renvoyé, le changement est passé et les autres s'appliquent. Sans cela, une réponse perdue ferait revenir ce que l'autre iPhone a retiré entre-temps.
+- **Une recette ne porte jamais de coche** : l'iPhone qui change les portions sans réseau effacerait sinon les coches faites sur l'autre ([ADR-0018](adr/0018-lecture-hors-ligne.md)).
+- **Un `id` inconnu est ignoré**, comme celui d'une ligne d'un autre utilisateur (RG-90). L'`item_id` est gardé tel quel, sans lire l'élément : il a pu être supprimé.
+- **Refus** (`400 about:blank`, rien n'est appliqué) : tout corps hors contrat, à toute profondeur ; un changement sans autre membre que son `id`, ou avec plusieurs ; deux fois le même `id` de ligne dans un `put_recipe`. Les longueurs se comptent en caractères : 500 pour un titre ou un nom, qui ne sont jamais vides, 200 pour une quantité. Le refus ne dit pas quel changement est en cause.
+- **Rien vers l'IA** (RG-12) : ni l'analyse ni le batch ne lisent ces tables, et un test le prouve pour une recette privée.
+- **Logs** : une ligne `change shopping list` (info) avec `changes` et `lines`, deux nombres ; jamais un nom, une quantité ni un titre.
+
+La liste ne passe pas par `/api/sync` : courte, elle se répond entière, sans séquence ni marque de suppression.
 
 ### Catégories
 

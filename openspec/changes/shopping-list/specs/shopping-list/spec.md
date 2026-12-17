@@ -42,7 +42,7 @@
 - **THEN** each answers `400 about:blank`, and the list is unchanged
 
 ### Requirement: Putting a recipe replaces its lines
-`put_recipe` SHALL make the lines of this recipe those it holds: a line whose `id` is already there SHALL be updated in its place and keep its tick, a new one SHALL arrive unticked at the end, and the others of this recipe SHALL be deleted; the lines of other recipes and those typed by hand SHALL not change (RG-109).
+`put_recipe` SHALL make the lines of this recipe those it holds: a line whose `id` is already there SHALL be updated in its place and keep its tick, a new one SHALL arrive unticked at the end, and the others of this recipe SHALL be deleted; the lines of other recipes and those typed by hand SHALL not change, unless it holds their `id` (RG-109).
 
 #### Scenario: A recipe put again keeps its place and its ticks
 - **GIVEN** a recipe for six with épinards, ticked, and lait de coco, then « café »
