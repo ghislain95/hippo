@@ -18,7 +18,7 @@ import (
 	"github.com/ghislain95/hippo/backend/internal/store/storetest"
 )
 
-// The tests of this file follow openspec/changes/news-today/specs/edition-reading/spec.md: one
+// The tests of this file follow openspec/specs/edition-reading/spec.md: one
 // subtest per scenario, named after it, grouped by requirement.
 
 // dec16 is a time of 16 December 2026 in Paris, the day of most editions of the tests.

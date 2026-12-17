@@ -40,7 +40,7 @@ func TestPassWatchArticles(t *testing.T) {
 }
 
 // TestPassEditions follows « An edition is never among the items » of
-// openspec/changes/news-today/specs/news-edition/spec.md (RG-113, RG-124).
+// openspec/specs/news-edition/spec.md (RG-113, RG-124).
 func TestPassEditions(t *testing.T) {
 	t.Parallel()
 	t.Run("The nightly analysis sends nothing of an edition", func(t *testing.T) {

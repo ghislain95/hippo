@@ -318,7 +318,7 @@ func TestEditionPurge(t *testing.T) {
 		}
 	})
 
-	// « Nothing is left of a deleted edition » of openspec/changes/news-today/specs/edition-reading/spec.md.
+	// « Nothing is left of a deleted edition » of openspec/specs/edition-reading/spec.md.
 	t.Run("A deleted edition leaves no trace", func(t *testing.T) {
 		const word = "zibeline"
 		env := serviceEnv(t)

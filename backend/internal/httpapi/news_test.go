@@ -32,7 +32,7 @@ func TestArticleIsNotAnItem(t *testing.T) {
 }
 
 // TestEditionIsNotAnItem follows « An edition is never among the items » of
-// openspec/changes/news-today/specs/news-edition/spec.md (RG-113, RG-124).
+// openspec/specs/news-edition/spec.md (RG-113, RG-124).
 func TestEditionIsNotAnItem(t *testing.T) {
 	t.Parallel()
 	t.Run("The routes of the items answer nothing of an edition", func(t *testing.T) {

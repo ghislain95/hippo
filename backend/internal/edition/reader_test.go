@@ -11,7 +11,7 @@ import (
 	"github.com/ghislain95/hippo/backend/internal/store/storetest"
 )
 
-// The scenarios of openspec/changes/news-today/specs/edition-reading/spec.md run through the API
+// The scenarios of openspec/specs/edition-reading/spec.md run through the API
 // (internal/httpapi/editions_test.go). Here are the bounds they do not reach.
 
 // readerAt is a reader of the editions of e at now.
