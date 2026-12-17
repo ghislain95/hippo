@@ -5,17 +5,18 @@
 // name, with github.com/ledongthuc/pdf and a layout layer of its own; both are read in a child
 // process bounded in memory and time. A YouTube video is read from its canonical page, for its
 // title, channel, description and duration, in the same child, else from its oEmbed answer;
-// it has no transcript in V1 (RG-22, ADR-0037). A note or an image has nothing to extract. It
-// is the only domain that imports net/http, and the only package that imports Readability,
-// golang.org/x/net/html and the PDF reader (docs/dev/conventions-backend.md).
+// it has no transcript in V1 (RG-22, ADR-0037). An Instagram reel or post is read for the caption
+// its public embed page gives, else as a page (RG-104, ADR-0045). A note or an image has nothing
+// to extract. It is the only domain that imports net/http, and the only package that imports
+// Readability, golang.org/x/net/html and the PDF reader (docs/dev/conventions-backend.md).
 //
 // Before it loads the page of an article kept from an edition, the worker finds out whether its site
 // lets the AI read it, and keeps the link alone when it does not (RG-112, RG-125).
 //
 // Private items are extracted like the others: the extraction asks the captured URL from its
 // own site, with its robots.txt for a kept article, and sends nothing else; for a video, the
-// canonical page and oEmbed of YouTube, which carry the video id only (RG-92 exception). Nothing
-// here talks to the AI (RG-12).
+// canonical page and oEmbed of YouTube, and for a reel or a post, its embed page and its page, which
+// carry its id only (RG-92 exception). Nothing here talks to the AI (RG-12).
 package extraction
 
 import (
@@ -30,6 +31,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/ghislain95/hippo/backend/internal/capture"
 	"github.com/ghislain95/hippo/backend/internal/store"
 )
 
@@ -91,7 +93,7 @@ type Worker struct {
 	store     *store.Store
 	fetcher   *fetcher
 	reader    *pageReader
-	timeout   time.Duration // a whole download, a video's two requests together (RG-23)
+	timeout   time.Duration // a whole download, the two requests of a video or a reel together (RG-23)
 	logger    *slog.Logger
 	after     func(time.Duration) <-chan time.Time
 	now       func() time.Time
@@ -277,7 +279,7 @@ func (w *Worker) extract(ctx context.Context, userID string, item store.QueuedIt
 	// The host in the form of the provisional title (RG-26): the site name of a fallback.
 	l := link{title: item.Title, host: strings.ToLower(target.Hostname())}
 	var kept *keptLink
-	if item.Source == sourceRSS {
+	if item.Source == capture.SourceRSS {
 		known, err := w.store.KeptArticle(ctx, userID, item.NormalizedURL)
 		if err != nil {
 			if ctx.Err() != nil {
@@ -314,18 +316,36 @@ func (w *Worker) extract(ctx context.Context, userID string, item store.QueuedIt
 		return stepNext
 	}
 	id, isVideo := videoID(target)
-	page := target
-	if isVideo {
-		page = canonicalPage(id) // the page asked, whatever the form captured
+	post, isPost := capture.InstagramPostOf(target.Hostname(), target.Path)
+	// The pages asked, whatever the form captured.
+	pages := []*url.URL{target}
+	switch {
+	case isVideo:
+		pages = []*url.URL{canonicalPage(id)}
+	case isPost:
+		pages = []*url.URL{embedPage(post), postPage(post)}
 	}
 	// Once the attempt has started: its row counts the network outages.
-	if next, ok := w.mayRead(ctx, userID, item, kept, page, l, start); !ok {
-		return next
+	for _, page := range pages {
+		if next, ok := w.mayRead(ctx, userID, item, kept, page, l, start); !ok {
+			return next
+		}
 	}
 	if isVideo {
 		return w.extractVideo(ctx, userID, item, id, kept, l, start)
 	}
-	resp, err := w.fetcher.fetch(ctx, target, pageRequest(w.timeout))
+	timeout := w.timeout
+	var embed embedAttempt
+	if isPost {
+		var next step
+		var done bool
+		if embed, next, done = w.extractCaption(ctx, userID, item, post, kept, l, start); done {
+			return next
+		}
+		// No caption: the page of the reel, read as any page, in the last third of the time.
+		target, timeout = postPage(post), w.timeout/3
+	}
+	resp, err := w.fetcher.fetch(ctx, target, pageRequest(timeout))
 	if resp.PDF != nil {
 		// Both descriptors of the file are closed on every path; its data goes with them.
 		defer func() { _ = resp.PDF.Close() }() // no name, nothing to flush: a failure loses nothing
@@ -347,7 +367,7 @@ func (w *Worker) extract(ctx context.Context, userID string, item store.QueuedIt
 				w.duration(start))
 			return stepStorage
 		case reasonNetwork:
-			return w.networkOutage(ctx, userID, item, kept, l, start)
+			return w.networkOutage(ctx, userID, item, kept.orLinkOnly(embed.mark(fallback(reasonNetwork, l)), l), start)
 		default:
 			out := fallback(reason, l)
 			if resp.Format == formatPDF {
@@ -355,7 +375,7 @@ func (w *Worker) extract(ctx context.Context, userID string, item store.QueuedIt
 				out = pdfFallback(reason, resp.URL, l)
 			}
 			// A refusal of the address policy never reached the site.
-			w.write(ctx, userID, item.ID, out, start, reason != reasonBlocked)
+			w.write(ctx, userID, item.ID, embed.mark(out), start, embed.reachedSite || reason != reasonBlocked)
 			return stepNext
 		}
 	}
@@ -383,8 +403,71 @@ func (w *Worker) extract(ctx context.Context, userID string, item store.QueuedIt
 		}
 	}
 	out.Status = resp.Status
-	w.write(ctx, userID, item.ID, out, start, true)
+	w.write(ctx, userID, item.ID, embed.mark(out), start, true)
 	return stepNext
+}
+
+// embedAttempt tells why the embed page of a reel or post gave no caption; its zero value is a link
+// that is neither.
+type embedAttempt struct {
+	reason string
+	status int // the HTTP status of the embed page, 0 when there was no answer
+	// reachedSite tells that the request got as far as Instagram.
+	reachedSite bool
+}
+
+// mark returns out, the outcome of the page read instead, with why the caption was not read.
+func (e embedAttempt) mark(out outcome) outcome {
+	if e.reason != "" {
+		out.Format, out.EmbedReason, out.EmbedStatus = formatInstagram, e.reason, e.status
+	}
+	return out
+}
+
+// extractCaption extracts the reel or post of item, whose attempt has started, from its embed page:
+// its caption, read in the child (RG-104). done is false when the page gave no caption: the caller
+// reads the page of the reel and logs attempt with it (RG-23). A stop, a network outage of the NAS
+// or a reader that cannot start leaves the item queued, as for a page. kept is nil unless the item is
+// an article kept from an edition.
+func (w *Worker) extractCaption(ctx context.Context, userID string, item store.QueuedItem, post capture.InstagramPost, kept *keptLink, l link, start time.Time) (attempt embedAttempt, next step, done bool) {
+	page, err := w.fetcher.fetch(ctx, embedPage(post), fetchRequest{Timeout: w.timeout * 2 / 3, Accept: acceptHeader, Mode: modeHTML})
+	if next, ok := w.mayRead(ctx, userID, item, kept, page.URL, l, start); !ok {
+		return attempt, next, true
+	}
+	if err != nil {
+		attempt.reason = classify(ctx, err)
+		switch attempt.reason {
+		case reasonStopped:
+			w.releaseAttempt(ctx, userID, item.ID)
+			return attempt, stepStop, true
+		case reasonNetwork:
+			// The page is not asked: it is the same site, behind the same network.
+			return attempt, w.networkOutage(ctx, userID, item, kept.orLinkOnly(attempt.mark(fallback(reasonNetwork, l)), l), start), true
+		}
+		attempt.reachedSite = attempt.reason != reasonBlocked // a refusal of the address policy never reached the site
+		return attempt, stepNext, false
+	}
+	attempt.status, attempt.reachedSite = page.Status, true
+	if attempt.reason = sitePageReason(page, capture.IsInstagram, reasonNoCaption); attempt.reason != "" {
+		return attempt, stepNext, false
+	}
+	out, err := w.reader.readInstagram(ctx, page, post.ID, l)
+	switch {
+	case errors.Is(err, errReaderStopped):
+		w.releaseAttempt(ctx, userID, item.ID)
+		return attempt, stepStop, true
+	case errors.Is(err, errReaderUnavailable):
+		w.releaseAttempt(ctx, userID, item.ID)
+		w.logger.ErrorContext(ctx, "page reader unavailable", slog.String("item_id", item.ID),
+			slog.String("reason", reasonReaderUnavailable), slog.String("error", err.Error()), w.duration(start))
+		return attempt, stepPause, true
+	case out.Reason != reasonOK:
+		attempt.reason = out.Reason
+		return attempt, stepNext, false
+	}
+	out.Format, out.Status = formatInstagram, page.Status
+	w.write(ctx, userID, item.ID, out, start, true)
+	return embedAttempt{}, stepNext, true
 }
 
 // extractVideo extracts the YouTube video id of item, whose attempt has started: its
@@ -410,12 +493,12 @@ func (w *Worker) extractVideo(ctx context.Context, userID string, item store.Que
 			return stepStop
 		case reasonNetwork:
 			// oEmbed is not asked: it is the same site, behind the same network.
-			return w.networkOutage(ctx, userID, item, kept, l, start)
+			return w.networkOutage(ctx, userID, item, kept.orLinkOnly(fallback(reasonNetwork, l), l), start)
 		}
 		reachedSite = reason != reasonBlocked // a refusal of the address policy never reached the site
 	} else {
 		reachedSite = true
-		reason = videoPageReason(page)
+		reason = sitePageReason(page, isYouTube, reasonNoMetadata)
 		if reason == "" {
 			out, err = w.reader.readYouTube(ctx, page, id, l)
 			switch {
@@ -441,7 +524,7 @@ func (w *Worker) extractVideo(ctx context.Context, userID string, item store.Que
 				w.releaseAttempt(ctx, userID, itemID)
 				return stepStop
 			case reasonNetwork:
-				return w.networkOutage(ctx, userID, item, kept, l, start)
+				return w.networkOutage(ctx, userID, item, kept.orLinkOnly(fallback(reasonNetwork, l), l), start)
 			default:
 				reachedSite = reachedSite || oembedReason != reasonBlocked
 			}
@@ -464,15 +547,21 @@ func (w *Worker) extractVideo(ctx context.Context, userID string, item store.Que
 	return stepNext
 }
 
-// sourceRSS is the source of an article kept from an edition (capture.SourceRSS).
-const sourceRSS = "rss"
-
 // keptLink is an article kept from an edition, while its extraction runs (RG-125).
 type keptLink struct {
 	media string // its medium in the edition, "" when none holds the page
 	// sites tells whether its sites let the AI read it: one reader per item, so that nothing a site
 	// answered is remembered for the next one.
 	sites *SiteReader
+}
+
+// orLinkOnly is what becomes of a link that stays out of reach: out, which the AI gets, or for a kept
+// article the link alone, since its site never said that the AI may read it. A nil k is any other link.
+func (k *keptLink) orLinkOnly(out outcome, l link) outcome {
+	if k == nil {
+		return out
+	}
+	return linkOnly(k.media, l)
 }
 
 // mayRead asks the site of page whether the AI may read it, for an article kept from an edition; a nil
@@ -491,7 +580,7 @@ func (w *Worker) mayRead(ctx context.Context, userID string, item store.QueuedIt
 		w.releaseAttempt(ctx, userID, item.ID)
 		return stepStop, false
 	case err != nil:
-		return w.networkOutage(ctx, userID, item, kept, l, start), false
+		return w.networkOutage(ctx, userID, item, linkOnly(kept.media, l), start), false
 	case !allowed:
 		sites, unreadable := kept.sites.Counts()
 		w.write(ctx, userID, item.ID, linkOnly(kept.media, l), start, unreadable < sites)
@@ -500,15 +589,15 @@ func (w *Worker) mayRead(ctx context.Context, userID string, item store.QueuedIt
 	return stepNext, true
 }
 
-// videoPageReason tells why the answer to a video's page cannot hold its player data, "" when
-// it can: a success status, a final URL on YouTube, an HTML body within MaxBodySize.
-func videoPageReason(page response) string {
+// sitePageReason tells why the answer to the page of a video, a reel or a post cannot hold its data,
+// "" when it can: a success status, a final URL on its site, an HTML body within MaxBodySize. A
+// redirect off the site (a check for robots) is the reason elsewhere: its body is not the site's.
+func sitePageReason(page response, isSite func(host string) bool, elsewhere string) string {
 	switch {
 	case !isSuccess(page.Status):
 		return reasonStatus
-	case page.URL == nil || !isYouTube(page.URL.Hostname()):
-		// A redirect off YouTube (a check for robots): its body is not YouTube's.
-		return reasonNoMetadata
+	case page.URL == nil || !isSite(page.URL.Hostname()):
+		return elsewhere
 	case page.TooLarge:
 		return reasonTooLarge
 	case page.Format != formatHTML:
@@ -528,19 +617,14 @@ func isSuccess(status int) bool {
 // counts only when another link reached its site since this link's previous outage (since
 // start-up for its first one): during a real outage of the NAS, nothing reaches a site and the
 // link waits, queued; a site that fails alone while the others answer falls back at its
-// MaxNetworkRetries-th counted outage. A kept article becomes a link alone then: its site never said
-// that the AI may read it, and a fallback would be sent.
-func (w *Worker) networkOutage(ctx context.Context, userID string, item store.QueuedItem, kept *keptLink, l link, start time.Time) step {
+// MaxNetworkRetries-th counted outage, written as out.
+func (w *Worker) networkOutage(ctx context.Context, userID string, item store.QueuedItem, out outcome, start time.Time) step {
 	counted := w.siteAnswers > w.postponedAt[item.ID]
 	retries := item.NetworkRetries
 	if counted {
 		retries++
 	}
 	if retries >= MaxNetworkRetries {
-		out := fallback(reasonNetwork, l)
-		if kept != nil {
-			out = linkOnly(kept.media, l)
-		}
 		w.write(ctx, userID, item.ID, out, start, false)
 		return stepOutage
 	}
@@ -588,6 +672,12 @@ func (w *Worker) write(ctx context.Context, userID, itemID string, out outcome, 
 	if out.OEmbedStatus != 0 {
 		attrs = append(attrs, slog.Int("oembed_status", out.OEmbedStatus))
 	}
+	if out.EmbedReason != "" {
+		attrs = append(attrs, slog.String("embed_reason", out.EmbedReason))
+	}
+	if out.EmbedStatus != 0 {
+		attrs = append(attrs, slog.Int("embed_status", out.EmbedStatus))
+	}
 	attrs = append(attrs, w.duration(start))
 	w.logger.LogAttrs(ctx, slog.LevelInfo, "item extracted", attrs...)
 }
@@ -617,7 +707,8 @@ func (w *Worker) logStoreError(ctx context.Context, msg, itemID string, err erro
 
 // downloadHost is the host a queued item would be downloaded from, in lower case, "" when its
 // extraction makes no request: a note, an image, a URL without host, a link whose previous
-// attempt never finished. A YouTube video is asked from www.youtube.com whatever its form.
+// attempt never finished. A YouTube video is asked from www.youtube.com whatever its form, and an
+// Instagram reel or post from www.instagram.com.
 func downloadHost(item store.QueuedItem) string {
 	if item.Kind != "link" || item.URL == nil || item.AttemptStarted {
 		return ""
@@ -628,6 +719,9 @@ func downloadHost(item store.QueuedItem) string {
 	}
 	if _, ok := videoID(target); ok {
 		return youtubeHost
+	}
+	if _, ok := capture.InstagramPostOf(target.Hostname(), target.Path); ok {
+		return instagramHost
 	}
 	return strings.ToLower(target.Hostname())
 }

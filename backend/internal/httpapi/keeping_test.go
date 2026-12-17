@@ -13,7 +13,6 @@ import (
 	"path/filepath"
 	"reflect"
 	"strings"
-	"syscall"
 	"testing"
 	"time"
 
@@ -26,15 +25,6 @@ import (
 
 // The scenarios of news-keeping that go through the API (RG-125): one subtest each, named after it,
 // grouped by requirement. Those of the check of the sites are in internal/extraction/kept_test.go.
-
-// TestMain runs the test binary as the child that reads a page when the extraction asks for it.
-func TestMain(m *testing.M) {
-	if len(os.Args) > 1 && os.Args[1] == extraction.ChildCommand {
-		// syscall.Exit: under -race, os.Exit(0) waits a second for the race detector.
-		syscall.Exit(extraction.RunChild(os.Stdin, os.Stdout))
-	}
-	os.Exit(m.Run())
-}
 
 // oneSite has every host resolve to one local server.
 type oneSite struct{ addr netip.AddrPort }

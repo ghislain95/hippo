@@ -72,6 +72,11 @@ Before it loads the page of a kept article, the backend SHALL find out whether t
 - **WHEN** the user keeps it
 - **THEN** the page of the video is not asked, and the item is link-only
 
+#### Scenario: A link to a reel is judged on Instagram
+- **GIVEN** an article whose link is `https://instagram.com/<user>/reel/<id>`, and a `robots.txt` of `www.instagram.com` that refuses `Claude-User`
+- **WHEN** the user keeps it
+- **THEN** neither the embed page nor the page of the reel is asked, and the item is link-only
+
 #### Scenario: An extraction cut by a crash does not skip the check
 - **GIVEN** two kept articles whose extraction had started when the backend stopped abruptly, one whose site refuses `Claude-User` and one whose site allows it
 - **WHEN** the backend starts again

@@ -79,7 +79,9 @@ type outcome struct {
 	Reason       string
 	Status       int    // the HTTP status, 0 when there was no answer; of the page for a video
 	OEmbedStatus int    // the HTTP status of a video's oEmbed answer, 0 when not asked or no answer
-	Format       string // formatPDF for a PDF, formatYouTube for a video, logged; "" otherwise
+	EmbedReason  string // why the embed page of a reel or post gave no caption, "" when it did or for another link
+	EmbedStatus  int    // the HTTP status of that embed page, 0 when there was no answer
+	Format       string // formatPDF, formatYouTube or formatInstagram, logged; "" otherwise
 	Extraction   store.Extraction
 
 	needsPage bool // the answer is an HTML page: readPage decides, in the reading process
@@ -215,7 +217,8 @@ func readPage(body []byte, contentType string, pageURL *url.URL, l link) (out ou
 	}}
 }
 
-// pageMeta is the metadata of a page, cleaned; "" when absent.
+// pageMeta is the metadata of a page, cleaned; "" when absent. Only the description keeps its line
+// breaks.
 type pageMeta struct {
 	ogTitle, ogDescription, siteName, title string
 }
@@ -250,7 +253,7 @@ func readMeta(doc *html.Node) pageMeta {
 				case "og:title":
 					meta.ogTitle = firstOf(meta.ogTitle, clean(content))
 				case "og:description":
-					meta.ogDescription = firstOf(meta.ogDescription, clean(content))
+					meta.ogDescription = firstOf(meta.ogDescription, cleanLines(content))
 				case "og:site_name":
 					meta.siteName = firstOf(meta.siteName, clean(content))
 				}

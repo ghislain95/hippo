@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/ghislain95/hippo/backend/internal/capture"
+	"github.com/ghislain95/hippo/backend/internal/extraction/pagestest"
 	"github.com/ghislain95/hippo/backend/internal/store"
 	"github.com/ghislain95/hippo/backend/internal/store/storetest"
 )
@@ -97,6 +98,13 @@ func (h *harness) started(id string) {
 
 func (w *web) status(rawURL string, code int) {
 	w.handle(rawURL, func(rw http.ResponseWriter, _ *http.Request) { rw.WriteHeader(code) })
+}
+
+// restoreHost undoes failHost.
+func (w *web) restoreHost(host string) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	delete(w.failing, host)
 }
 
 // cut has rawURL close the connection instead of answering.
@@ -249,6 +257,16 @@ func TestKeptArticle(t *testing.T) {
 		h.wantAsked("www.youtube.com/robots.txt")
 	})
 
+	t.Run("A link to a reel is judged on Instagram", func(t *testing.T) {
+		h := newHarness(t)
+		h.web.embed(pagestest.Reel{ID: reelA, Caption: "A tip.", Seconds: 20})
+		h.web.robots("https://www.instagram.com", refusesClaude)
+		item := h.keep("https://instagram.com/example.user/reel/" + reelA)
+		h.start()
+		h.wantLinkOnly(item.ID)
+		h.wantAsked("www.instagram.com/robots.txt")
+	})
+
 	t.Run("An extraction cut by a crash does not skip the check", func(t *testing.T) {
 		h := newHarness(t)
 		const allowing = "https://pixel.example.com/a" // where its page led before the crash is unknown
@@ -392,6 +410,77 @@ func TestKeptArticle(t *testing.T) {
 		h.start()
 		h.wantLinkOnly(item.ID)
 		h.wantAsked("www.youtube.com/robots.txt", "www.youtube.com/watch", "consent.example.com/m", "consent.example.com/robots.txt")
+	})
+
+	t.Run("a reel that Instagram lets the AI read keeps its caption", func(t *testing.T) {
+		h := newHarness(t)
+		h.web.embed(pagestest.Reel{ID: reelA, Caption: "A tip.", Seconds: 20})
+		item := h.keep("https://instagram.com/reel/" + reelA)
+		h.start()
+		h.wantRead(item.ID)
+		h.wantAsked("www.instagram.com/robots.txt", "www.instagram.com/reel/"+reelA+"/embed/captioned/")
+	})
+
+	t.Run("a reel whose embed page or whose page alone is refused is a link", func(t *testing.T) {
+		for _, rule := range []string{"Disallow: /reel/*/embed/", "Disallow: /reel/*/$"} {
+			h := newHarness(t)
+			h.web.embed(pagestest.Reel{ID: reelA, Caption: "A tip.", Seconds: 20})
+			h.web.robots("https://www.instagram.com", "User-agent: *\n"+rule+"\n")
+			item := h.keep("https://www.instagram.com/reel/" + reelA)
+			h.start()
+			h.wantLinkOnly(item.ID)
+			h.wantAsked("www.instagram.com/robots.txt")
+		}
+	})
+
+	t.Run("a reel whose embed page leads to a site that refuses the AI is a link", func(t *testing.T) {
+		const embed = "www.instagram.com/reel/" + reelA + "/embed/captioned/"
+		for _, cut := range []bool{false, true} {
+			h := newHarness(t)
+			h.web.robots("https://refus.example.com", refusesClaude)
+			h.web.redirect("https://"+embed, "https://refus.example.com/a")
+			if cut {
+				h.web.cut("https://refus.example.com/a")
+			}
+			item := h.keep("https://www.instagram.com/reel/" + reelA)
+			h.start()
+			h.wantLinkOnly(item.ID)
+			h.wantAsked("www.instagram.com/robots.txt", embed, "refus.example.com/a", "refus.example.com/robots.txt")
+		}
+	})
+
+	t.Run("a reel whose page alone stays out of reach ends as a link", func(t *testing.T) {
+		h := newHarness(t)
+		h.web.handle("https://www.instagram.com/robots.txt", func(rw http.ResponseWriter, _ *http.Request) {
+			h.web.failHost("www.instagram.com") // its pages cannot be resolved any more
+			rw.WriteHeader(http.StatusNotFound)
+		})
+		other := func(n int) string {
+			link := fmt.Sprintf("https://blog.example.com/%d", n)
+			h.web.page(link, "text/html", fixture(t, "article.html"))
+			return link
+		}
+		h.captureLink(other(0), false) // the network works
+		h.start()
+		h.relay.mute(true)
+		item := h.keep("https://www.instagram.com/reel/" + reelA)
+		for pass := 1; pass <= 3; pass++ {
+			if got := h.item(h.owner, item.ID); got.Status != "queued" {
+				t.Fatalf("before pass %d: status %q, want queued", pass, got.Status)
+			}
+			h.web.restoreHost("www.instagram.com")
+			h.captureLink(other(pass), false) // succeeds after the reel, so that each outage counts
+			if pass == 1 {
+				h.relay.wakeNow()
+			} else {
+				h.endPause()
+			}
+			h.waitPass()
+		}
+		h.wantLinkOnly(item.ID)
+		if n := h.web.requestsTo("https://www.instagram.com/robots.txt"); n != 3 {
+			t.Errorf("the robots.txt was asked %d times, want once a pass: the pages must be what fails", n)
+		}
 	})
 
 	t.Run("a page cut on a site that allows the AI falls back as any link", func(t *testing.T) {

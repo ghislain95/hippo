@@ -201,3 +201,45 @@ func BenchmarkReadYouTubeInChild(b *testing.B) {
 		})
 	}
 }
+
+// BenchmarkReadInstagramInChild measures the child that reads an embed page (design.md of
+// reel-caption, task 3.3), as BenchmarkReadInChild does for pages. Run it with:
+//
+//	go test -run '^$' -bench ReadInstagramInChild -benchtime 3x ./internal/extraction/
+func BenchmarkReadInstagramInChild(b *testing.B) {
+	const size = 1900 << 10
+	caption := strings.Repeat("A line of the caption, with an emoji 🍪 and a #hashtag\n", 20)
+	pages := []struct {
+		name string
+		body []byte
+	}{
+		{name: "real-shape-1080-chars", body: pagestest.LargeReelPage(pagestest.Reel{ID: reelA, Caption: caption, Seconds: 64.2}, size)},
+		{name: "caption-fills-page-quotes", body: fullReelPage(`"`)},
+		{name: "caption-fills-page-escaped-accents", body: fullReelPage("é")},
+		{name: "caption-fills-page-ascii", body: fullReelPage("a")},
+	}
+	for _, page := range pages {
+		b.Run(page.name, func(b *testing.B) {
+			if len(page.body) > extraction.MaxBodySize {
+				b.Fatalf("page of %d bytes, over the limit", len(page.body))
+			}
+			var worst extraction.ChildMeasure
+			begin := time.Now()
+			for b.Loop() {
+				m, err := extraction.MeasureReelChild(childArgv(extraction.ChildCommand), page.body, reelA)
+				if err != nil {
+					b.Fatalf("MeasureReelChild: %v", err)
+				}
+				worst.ExitCode, worst.Mode, worst.Reason = m.ExitCode, m.Mode, m.Reason
+				worst.PeakBytes = max(worst.PeakBytes, m.PeakBytes)
+				worst.MaxRSS = max(worst.MaxRSS, m.MaxRSS)
+			}
+			b.ReportMetric(float64(len(page.body))/(1<<20), "page-MB")
+			b.ReportMetric(float64(time.Since(begin).Milliseconds())/float64(b.N), "read-ms")
+			b.ReportMetric(float64(worst.PeakBytes)/(1<<20), "child-held-MB")
+			b.ReportMetric(float64(worst.MaxRSS)/(1<<20), "child-rss-MB")
+			b.ReportMetric(float64(worst.ExitCode), "exit")
+			b.Logf("%s: %s %s", page.name, worst.Mode, worst.Reason)
+		})
+	}
+}

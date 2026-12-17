@@ -1,0 +1,9 @@
+{
+  "kind": "link",
+  "url": "https://www.instagram.example/reel/DcT7mQ2vKe5/",
+  "site_name": "Instagram",
+  "title": "3 réglages de Grivelle que personne n'active 👇",
+  "extraction": "full",
+  "truncated": false,
+  "content": "3 réglages de Grivelle que personne n'active 👇\n\nGrivelle relit ton code dans le terminal, avant la pull request.\n\n1️⃣ Le mode hors ligne\ngrivelle review --offline\nRien ne sort de ta machine. Il faut la version 2.4 ou plus.\n\n2️⃣ Le contexte limité\ngrivelle review --max-files 40\nPar défaut il lit 200 fichiers : c'est lent, et il se perd.\n\n3️⃣ Les règles de l'équipe\nCrée un fichier .grivelle/rules.md à la racine du dépôt. Il est lu à chaque revue. Garde-le sous 150 lignes, la suite est ignorée.\n\n⚠️ Le mode hors ligne ne marche pas encore sous Windows.\n\n💾 Enregistre ce reel pour le retrouver\n👉 Abonne-toi, une astuce par jour\n.\n.\n#dev #ia #cli #codereview #terminal"
+}

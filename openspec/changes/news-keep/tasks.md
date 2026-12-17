@@ -16,7 +16,7 @@ Tests first: each scenario is one test, written, seen failing, then made to pass
 ## 3. Backend: keeping
 
 - [x] 3.1 The source `rss` and the title (D1), `store.KeptArticle`. Scenarios of `item-capture`; of `news-keeping`: « A kept page that no edition holds is titled by its host », « A page already captured is answered as it is », « A kept item outlives its edition ».
-- [x] 3.2 `SiteReader.verdict` and the worker (D3). Scenarios: the eleven of « The refusal of a medium is checked before its page is read », « A link-only item is kept with what the edition said », « A kept article leaves no content in the logs ».
+- [x] 3.2 `SiteReader.verdict` and the worker (D3). Scenarios: the twelve of « The refusal of a medium is checked before its page is read », « A link-only item is kept with what the edition said », « A kept article leaves no content in the logs ».
 - [x] 3.3 The one condition of the queue, the two builders, the immediate analysis (D2). Scenarios: « An article kept from the edition gets its fiche the next night », « A link-only item stays out of the batch », « Nothing the user does sends a link-only item », « The waiting items are counted without it », the two of `item-analysis`.
 - [x] 3.4 The isolation sweep (D10). `docs/spec-v1.md` (tables, capture, extraction, analysis, API, problem types), `docs/dev/conventions-backend.md`, the mandatory tests of `docs/dev/testing.md`.
 - [x] 3.5 `code-reviewer` on the slice, then the commit.

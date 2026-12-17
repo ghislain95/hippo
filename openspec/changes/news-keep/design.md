@@ -59,7 +59,7 @@ Categories and tags that Ghislain gives to a link-only item keep being named to 
 In the worker, for an item of source `rss`:
 
 1. `store.KeptArticle(ctx, userID, normalizedURL)`: the medium and title of the latest edition of the user that holds the page, and `LinkOnly`, true when **any** edition article or feed entry of the user with that URL is link-only. True: written at once, no request. So is an item whose attempt a crash cut: where its page led is unknown, its site may refuse the AI, and the fallback of any other link would be sent.
-2. Otherwise, once the attempt is recorded (the count of the network outages is on its row), the `robots.txt` of the site that will be asked, through the reader of the edition: `www.youtube.com` for a video, whatever its link. Refused or unreadable: link-only (RG-121: unreadable is a refusal).
+2. Otherwise, once the attempt is recorded (the count of the network outages is on its row), the `robots.txt` of the site that will be asked, through the reader of the edition: `www.youtube.com` for a video, whatever its link. A reel or a post is judged on `www.instagram.com`, on both pages that may be asked, its embed page and its own, before the first one (`reel-caption`). Refused or unreadable: link-only (RG-121: unreadable is a refusal).
 3. The page is loaded as for any link. The last address asked, after the redirects, is checked in the same way, whatever it answered and even when it did not (`fetch` gives it along with its error: connection cut, time over, TLS): a refusal there drops what was read, and a fallback of a refusing site would be sent too.
 
 - **The mark of the morning is obeyed even if the site would allow the page now**: the button said « sans fiche », and the item does what the button said.

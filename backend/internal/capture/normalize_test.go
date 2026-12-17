@@ -19,8 +19,8 @@ func TestNormalize(t *testing.T) {
 	if err := json.Unmarshal(raw, &cases); err != nil {
 		t.Fatal(err)
 	}
-	if len(cases) < 40 {
-		t.Fatalf("%d cases read, want at least 40", len(cases))
+	if len(cases) < 48 {
+		t.Fatalf("%d cases read, want at least 48", len(cases))
 	}
 	for _, tc := range cases {
 		t.Run(tc.Name, func(t *testing.T) {

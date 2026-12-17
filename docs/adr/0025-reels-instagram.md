@@ -1,6 +1,6 @@
 # ADR-0025 — Reels Instagram : lien en V1, extraction en V1.5
 
-- **Statut** : Accepté (mise en œuvre en V1.5)
+- **Statut** : Remplacé par [ADR-0045](0045-legende-des-reels-sans-compte.md)
 - **Date** : 2026-10-11
 
 ## Contexte
