@@ -8,8 +8,11 @@ const TITLE = "Une modification n'a pas pu être appliquée";
 const PROBLEM = 'urn:hippo:problem:';
 
 /** What a refusal says, by the problem type answered (G6 and the session texts, design D6). */
-function messageOf({ problemType }: Refusal): string {
-  switch (problemType) {
+function messageOf(refusal: Refusal): string {
+  if (refusal.kind === 'shopping') {
+    return "Un changement de la liste de courses n'a pas pu être appliqué.";
+  }
+  switch (refusal.problemType) {
     case `${PROBLEM}unknown-category`:
       return "La catégorie choisie n'existe plus. L'élément garde celle du serveur.";
     case `${PROBLEM}unknown-content-type`:

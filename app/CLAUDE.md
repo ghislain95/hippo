@@ -20,6 +20,7 @@ Appli iPhone de capture et de lecture, Expo + React Native + TypeScript strict, 
 - Un test de rendu par template de fiche, sur l'exemple de son type.
 - Gestionnaire de paquets : **npm** (`package-lock.json`) ; ajouter une dépendance par `npx expo install <paquet>`, jamais `npm install` (versions compatibles avec le SDK).
 - Expo change à chaque SDK : lire la doc de la version installée (`https://docs.expo.dev/versions/v58.0.0/`) et celle des librairies dans `node_modules/`, jamais de mémoire.
+- Liste de courses (RG-109) : lue et changée seulement par `features/offline/useShoppingList.ts` ; une quantité ne se lit que dans `features/recipe/`.
 - Routes dans `src/app/` (expo-router), rien d'autre dedans ; imports internes par l'alias `@/`.
 - React Native Testing Library 14 : `render` est asynchrone (`await render(...)`).
 - Extension de partage en Swift dans `targets/` : logique pure dans `targets/share/Core`, testée par `swift test` ; rien d'autre que la cible sous `targets/share/` ; aucun log ; aucun App Group. Détail : [conventions, « Swift de l'extension »](../docs/dev/conventions-app.md#swift-de-lextension).

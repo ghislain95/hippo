@@ -1593,6 +1593,115 @@ type ReviewDoneRequest struct {
 	ReviewedUntil time.Time `json:"reviewed_until"`
 }
 
+// ShoppingAddedLine Adds a line typed by hand at the end, not ticked. An `id` already in the list changes nothing.
+type ShoppingAddedLine struct {
+	// Id The `id` of the line, chosen by the app.
+	//
+	// Examples: 01JB8Z6Q4M1X2Y3Z4A5B6C7D8E
+	Id   Ulid   `json:"id"`
+	Name string `json:"name"`
+}
+
+// ShoppingChange One gesture on the list - its `id` and exactly one other member, which tells what it does.
+type ShoppingChange struct {
+	// AddLine Adds a line typed by hand at the end, not ticked. An `id` already in the list changes nothing.
+	AddLine *ShoppingAddedLine `json:"add_line,omitempty"`
+
+	// Id Chosen by the app; a change sent again with the same id is not applied twice.
+	//
+	// Examples: 01JB8Z6Q4M1X2Y3Z4A5B6C7D8E
+	Id Ulid `json:"id"`
+
+	// PutRecipe The lines of this recipe become `lines`. One whose `id` is already in the list, whatever it came from, is updated in its place and keeps its tick; a new one arrives at the end, not ticked; the lines of this recipe left out are deleted. Each line has its own `factor`: one whose ingredient is no longer in the fiche, since a reanalysis, keeps the one it had.
+	PutRecipe *ShoppingRecipe `json:"put_recipe,omitempty"`
+
+	// Remove Deletes the lines still in the list.
+	Remove *ShoppingRemoval `json:"remove,omitempty"`
+
+	// Tick Ticks or unticks the lines still in the list.
+	Tick *ShoppingTick `json:"tick,omitempty"`
+}
+
+// ShoppingChanges defines model for ShoppingChanges.
+type ShoppingChanges struct {
+	// Changes In the order they were made.
+	Changes []ShoppingChange `json:"changes"`
+}
+
+// ShoppingIngredient defines model for ShoppingIngredient.
+type ShoppingIngredient struct {
+	// Factor What the quantity is multiplied by (RG-108).
+	Factor float64 `json:"factor"`
+
+	// Id The `id` of the line, chosen by the app.
+	//
+	// Examples: 01JB8Z6Q4M1X2Y3Z4A5B6C7D8E
+	Id   Ulid   `json:"id"`
+	Name string `json:"name"`
+
+	// Quantity As the fiche gives it, never recalculated.
+	Quantity nullable.Nullable[string] `json:"quantity"`
+}
+
+// ShoppingLine What one recipe, or the user by hand, asks to buy. `item_id`, `recipe_title`, `portions` and `factor` are all null for a line typed by hand.
+type ShoppingLine struct {
+	// Factor What the quantity is multiplied by (RG-108).
+	Factor nullable.Nullable[float64] `json:"factor"`
+
+	// Id Chosen by the app.
+	//
+	// Examples: 01JB8Z6Q4M1X2Y3Z4A5B6C7D8E
+	Id Ulid `json:"id"`
+
+	// ItemId The recipe the line comes from, which may have been deleted since.
+	ItemId nullable.Nullable[Ulid] `json:"item_id"`
+	Name   string                  `json:"name"`
+
+	// Portions The portions the recipe was put in the list for (RG-108); null when its fiche gives no single number.
+	Portions nullable.Nullable[int] `json:"portions"`
+
+	// Quantity The quantity as the fiche of the recipe gives it, before `factor`; null without any.
+	Quantity nullable.Nullable[string] `json:"quantity"`
+
+	// RecipeTitle The title of the recipe when it was put in the list.
+	RecipeTitle nullable.Nullable[string] `json:"recipe_title"`
+	Ticked      bool                      `json:"ticked"`
+}
+
+// ShoppingList defines model for ShoppingList.
+type ShoppingList struct {
+	// Lines In the order they arrived.
+	Lines []ShoppingLine `json:"lines"`
+}
+
+// ShoppingRecipe The lines of this recipe become `lines`. One whose `id` is already in the list, whatever it came from, is updated in its place and keeps its tick; a new one arrives at the end, not ticked; the lines of this recipe left out are deleted. Each line has its own `factor`: one whose ingredient is no longer in the fiche, since a reanalysis, keeps the one it had.
+type ShoppingRecipe struct {
+	// ItemId The recipe.
+	//
+	// Examples: 01JB8Z6Q4M1X2Y3Z4A5B6C7D8E
+	ItemId Ulid `json:"item_id"`
+
+	// Lines The ingredients to buy, no `id` twice.
+	Lines []ShoppingIngredient `json:"lines"`
+
+	// Portions The portions shown (RG-108); null when the fiche gives no single number.
+	Portions nullable.Nullable[int] `json:"portions"`
+
+	// Title Its title, kept with the lines.
+	Title string `json:"title"`
+}
+
+// ShoppingRemoval Deletes the lines still in the list.
+type ShoppingRemoval struct {
+	Ids []Ulid `json:"ids"`
+}
+
+// ShoppingTick Ticks or unticks the lines still in the list.
+type ShoppingTick struct {
+	Ids    []Ulid `json:"ids"`
+	Ticked bool   `json:"ticked"`
+}
+
 // Stats The authenticated user's statistics, read in one snapshot of the database (RG-90).
 type Stats struct {
 	// BudgetReached True when `month_cost_usd` is at least `monthly_budget_usd` (a budget of 0 is reached at once); no analysis is sent, nightly nor immediate, until the 1st of next month in Paris time (RG-81).
@@ -1790,6 +1899,9 @@ type UpdateReadingProgressJSONRequestBody = ReadingProgress
 
 // CompleteReviewJSONRequestBody defines body for CompleteReview for application/json ContentType.
 type CompleteReviewJSONRequestBody = ReviewDoneRequest
+
+// ChangeShoppingListJSONRequestBody defines body for ChangeShoppingList for application/json ContentType.
+type ChangeShoppingListJSONRequestBody = ShoppingChanges
 
 // UpdateTagJSONRequestBody defines body for UpdateTag for application/json ContentType.
 type UpdateTagJSONRequestBody = TagPatch
@@ -2188,6 +2300,12 @@ type ServerInterface interface {
 	// CompleteReview Mark the review as done
 	// (POST /api/review/done)
 	CompleteReview(w http.ResponseWriter, r *http.Request)
+	// GetShoppingList The shopping list
+	// (GET /api/shopping-list)
+	GetShoppingList(w http.ResponseWriter, r *http.Request)
+	// ChangeShoppingList Change the shopping list
+	// (POST /api/shopping-list/changes)
+	ChangeShoppingList(w http.ResponseWriter, r *http.Request)
 	// GetStats Queue, failures and AI cost
 	// (GET /api/stats)
 	GetStats(w http.ResponseWriter, r *http.Request)
@@ -2857,6 +2975,34 @@ func (siw *ServerInterfaceWrapper) CompleteReview(w http.ResponseWriter, r *http
 	handler.ServeHTTP(w, r)
 }
 
+// GetShoppingList operation middleware
+func (siw *ServerInterfaceWrapper) GetShoppingList(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetShoppingList(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ChangeShoppingList operation middleware
+func (siw *ServerInterfaceWrapper) ChangeShoppingList(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ChangeShoppingList(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetStats operation middleware
 func (siw *ServerInterfaceWrapper) GetStats(w http.ResponseWriter, r *http.Request) {
 
@@ -3154,6 +3300,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/items/{item_id}/retry", wrapper.RetryItem)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/review", wrapper.GetReview)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/review/done", wrapper.CompleteReview)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/shopping-list", wrapper.GetShoppingList)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/shopping-list/changes", wrapper.ChangeShoppingList)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/stats", wrapper.GetStats)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/sync", wrapper.SyncChanges)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/tags", wrapper.ListTags)
@@ -4773,6 +4921,131 @@ func (response CompleteReview401ApplicationProblemPlusJSONResponse) VisitComplet
 	return err
 }
 
+type GetShoppingListRequestObject struct {
+}
+
+type GetShoppingListResponseObject interface {
+	VisitGetShoppingListResponse(w http.ResponseWriter) error
+}
+
+type GetShoppingList200ResponseHeaders struct {
+	CacheControl *string
+}
+
+type GetShoppingList200JSONResponse struct {
+	Body    ShoppingList
+	Headers GetShoppingList200ResponseHeaders
+}
+
+func (response GetShoppingList200JSONResponse) VisitGetShoppingListResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.CacheControl != nil {
+		w.Header().Set("Cache-Control", fmt.Sprint(*response.Headers.CacheControl))
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetShoppingList401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetShoppingList401ApplicationProblemPlusJSONResponse) VisitGetShoppingListResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeShoppingListRequestObject struct {
+	Body *ChangeShoppingListJSONRequestBody
+}
+
+type ChangeShoppingListResponseObject interface {
+	VisitChangeShoppingListResponse(w http.ResponseWriter) error
+}
+
+type ChangeShoppingList200ResponseHeaders struct {
+	CacheControl *string
+}
+
+type ChangeShoppingList200JSONResponse struct {
+	Body    ShoppingList
+	Headers ChangeShoppingList200ResponseHeaders
+}
+
+func (response ChangeShoppingList200JSONResponse) VisitChangeShoppingListResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.CacheControl != nil {
+		w.Header().Set("Cache-Control", fmt.Sprint(*response.Headers.CacheControl))
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeShoppingList400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response ChangeShoppingList400ApplicationProblemPlusJSONResponse) VisitChangeShoppingListResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeShoppingList401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ChangeShoppingList401ApplicationProblemPlusJSONResponse) VisitChangeShoppingListResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeShoppingList413ApplicationProblemPlusJSONResponse Problem
+
+func (response ChangeShoppingList413ApplicationProblemPlusJSONResponse) VisitChangeShoppingListResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(413)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetStatsRequestObject struct {
 }
 
@@ -5182,6 +5455,12 @@ type StrictServerInterface interface {
 	// CompleteReview Mark the review as done
 	// (POST /api/review/done)
 	CompleteReview(ctx context.Context, request CompleteReviewRequestObject) (CompleteReviewResponseObject, error)
+	// GetShoppingList The shopping list
+	// (GET /api/shopping-list)
+	GetShoppingList(ctx context.Context, request GetShoppingListRequestObject) (GetShoppingListResponseObject, error)
+	// ChangeShoppingList Change the shopping list
+	// (POST /api/shopping-list/changes)
+	ChangeShoppingList(ctx context.Context, request ChangeShoppingListRequestObject) (ChangeShoppingListResponseObject, error)
 	// GetStats Queue, failures and AI cost
 	// (GET /api/stats)
 	GetStats(ctx context.Context, request GetStatsRequestObject) (GetStatsResponseObject, error)
@@ -5922,6 +6201,61 @@ func (sh *strictHandler) CompleteReview(w http.ResponseWriter, r *http.Request) 
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(CompleteReviewResponseObject); ok {
 		if err := validResponse.VisitCompleteReviewResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetShoppingList operation middleware
+func (sh *strictHandler) GetShoppingList(w http.ResponseWriter, r *http.Request) {
+	var request GetShoppingListRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetShoppingList(ctx, request.(GetShoppingListRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetShoppingList")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetShoppingListResponseObject); ok {
+		if err := validResponse.VisitGetShoppingListResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ChangeShoppingList operation middleware
+func (sh *strictHandler) ChangeShoppingList(w http.ResponseWriter, r *http.Request) {
+	var request ChangeShoppingListRequestObject
+
+	var body ChangeShoppingListJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ChangeShoppingList(ctx, request.(ChangeShoppingListRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ChangeShoppingList")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ChangeShoppingListResponseObject); ok {
+		if err := validResponse.VisitChangeShoppingListResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

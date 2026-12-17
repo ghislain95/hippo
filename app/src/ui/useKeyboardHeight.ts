@@ -6,7 +6,7 @@ import { Dimensions, Keyboard, type KeyboardMetrics } from 'react-native';
  * iOS as it starts to move, its changes of height included (suggestions, emojis, dictation).
  */
 export function useKeyboardHeight(): number {
-  // Already shown when the sheet opens over a search, it may not move again.
+  // Already shown when a sheet opens over a search, it may not move again.
   const [height, setHeight] = useState(() => covered(Keyboard.metrics()));
 
   useEffect(() => {

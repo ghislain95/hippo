@@ -286,6 +286,7 @@ func runWith(ctx context.Context, args []string, getenv func(string) string, std
 		Reviews: review.NewService(st),
 		// With the watch on or off: what it made stays readable (news-today design D3).
 		Editions:   edition.NewReader(st, time.Now, paris),
+		Shopping:   st,
 		Categories: classification.NewService(st, logger),
 		// The statistics compare the month's spend to the very budget of the analysis guards.
 		Stats: stats.NewService(st, stats.Config{Now: time.Now, Location: paris, BudgetUSD: cfg.MonthlyBudgetUSD}),

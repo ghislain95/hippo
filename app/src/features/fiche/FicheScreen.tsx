@@ -175,6 +175,7 @@ export function FicheScreen({ id }: Props) {
             offline={fiche.offline}
             actions={actions}
             onAnnotate={() => openSheet(annotationsHref(id))}
+            onOpenSheet={openSheet}
             percent={position.percent}
             onHeaderLayout={onHeaderLayout}
             onTemplateLayout={position.onTemplateLayout}
@@ -210,6 +211,7 @@ type ContentProps = {
   offline: boolean;
   actions: FicheActions;
   onAnnotate: () => void;
+  onOpenSheet: (href: Href) => void;
   percent: number;
   onHeaderLayout: (event: LayoutChangeEvent) => void;
   onTemplateLayout: (event: LayoutChangeEvent) => void;
@@ -224,6 +226,7 @@ function FicheContent({
   offline,
   actions,
   onAnnotate,
+  onOpenSheet,
   percent,
   onHeaderLayout,
   onTemplateLayout,
@@ -264,7 +267,7 @@ function FicheContent({
       )}
       {withFiche ? (
         <View testID="fiche-template" onLayout={onTemplateLayout}>
-          <FicheTemplate fiche={item.fiche} />
+          <FicheTemplate fiche={item.fiche} itemId={item.id} onOpenSheet={onOpenSheet} />
         </View>
       ) : null}
       {item.read_status === 'read' ? <ReadMark /> : null}

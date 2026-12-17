@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Hippo API
-  version: 0.14.0
+  version: 0.15.0
   summary: Personal second brain — capture, nightly analysis, reading.
   description: |
     Contract between the Hippo backend (Go, on the home NAS) and the Expo app and its share
@@ -18,9 +18,9 @@ info:
       tags; content types are named by their `key`. An item references its category, content
       type and tags by identifier, never by name. A morning edition is named by its day.
     - Collections are paginated by cursor: query parameters `cursor` and `limit`; the response
-      carries `next_cursor`, `null` on the last page. Two exceptions: the review (`getReview`)
-      answers everything to review in one response, and the list of the editions
-      (`listEditions`) holds 7 of them at most.
+      carries `next_cursor`, `null` on the last page. Three exceptions: the review (`getReview`)
+      answers everything to review in one response, the list of the editions (`listEditions`)
+      holds 7 of them at most, and the shopping list (`getShoppingList`) is answered whole.
     - Nullability: a nullable value is declared on its property; in a `PATCH` body an absent
       field changes nothing and an explicit `null` clears the value.
     - The fiche of an item is rendered by `fiche.template`, never by the item's content type:
@@ -95,6 +95,8 @@ tags:
     description: Morning review of what the AI classified
   - name: editions
     description: Morning editions of the watch
+  - name: shopping
+    description: The shopping list
   - name: classification
     description: Categories, content types and tags
   - name: sync
@@ -724,6 +726,80 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/NotFound"
+
+  /api/shopping-list:
+    get:
+      operationId: getShoppingList
+      summary: The shopping list
+      description: |
+        Every line of the shopping list of the user (RG-109), in the order they arrived, ticked or
+        not; an empty list when there is none. The lines of a recipe deleted since are still there,
+        with its title (RG-79).
+
+        The list is apart from `syncChanges`, which answers nothing of it. Not paginated.
+      tags: [shopping]
+      responses:
+        "200":
+          description: The list, whole.
+          headers:
+            Cache-Control:
+              description: Always `no-store`.
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ShoppingList"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/shopping-list/changes:
+    post:
+      operationId: changeShoppingList
+      summary: Change the shopping list
+      description: |
+        Applies the changes in their order, in one write, all or nothing, and answers the whole list
+        as `getShoppingList` does (RG-102, RG-109).
+
+        **Applied once**: a change whose `id` was already applied is skipped, and the others are
+        still applied, so that a request whose answer was lost can be sent again as it was. The
+        server remembers the `id` of a change for 30 days.
+
+        **Gestures on a line that is gone** change nothing: `tick` and `remove` ignore every `id`
+        that is not in the list of the user, another user's included (RG-90).
+
+        An `item_id` is kept as sent and never looked up: the recipe may have been deleted since.
+
+        Refusals: `400 about:blank` for a body that breaks this contract. Nothing is applied then.
+      tags: [shopping]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ShoppingChanges"
+      responses:
+        "200":
+          description: The list once the changes are applied, whole.
+          headers:
+            Cache-Control:
+              description: Always `no-store`.
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ShoppingList"
+        "400":
+          description: "`about:blank` for a body that breaks this contract, at any depth (undeclared member, member given twice, data after the value, wrong type, a missing member, null for a member that is not nullable, no change or more than 100, a change with no member beside its `id` or with several, the same line `id` twice in one `put_recipe`, an id that is not a ULID, a number, a list or a text out of its bounds)."
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "413":
+          description: "`about:blank` for a body over 1 MiB, which 100 changes of 500 ids reach: the client sends them in smaller sets, down to one."
+          $ref: "#/components/responses/Problem"
 
   /api/categories:
     get:
@@ -2409,6 +2485,176 @@ components:
           description: >-
             The AI may not read it (RG-112, RG-121): its source is link-only, or its site refused
             that morning. Kept, it has no fiche (RG-125).
+
+    ShoppingList:
+      type: object
+      required: [lines]
+      properties:
+        lines:
+          type: array
+          description: In the order they arrived.
+          items:
+            $ref: "#/components/schemas/ShoppingLine"
+
+    ShoppingLine:
+      type: object
+      description: >-
+        What one recipe, or the user by hand, asks to buy. `item_id`, `recipe_title`, `portions` and
+        `factor` are all null for a line typed by hand.
+      required: [id, name, quantity, ticked, item_id, recipe_title, portions, factor]
+      properties:
+        id:
+          $ref: "#/components/schemas/Ulid"
+          description: Chosen by the app.
+        name:
+          type: string
+        quantity:
+          type: [string, "null"]
+          description: The quantity as the fiche of the recipe gives it, before `factor`; null without any.
+        ticked:
+          type: boolean
+        item_id:
+          anyOf:
+            - $ref: "#/components/schemas/Ulid"
+            - type: "null"
+          description: The recipe the line comes from, which may have been deleted since.
+        recipe_title:
+          type: [string, "null"]
+          description: The title of the recipe when it was put in the list.
+        portions:
+          type: [integer, "null"]
+          description: The portions the recipe was put in the list for (RG-108); null when its fiche gives no single number.
+        factor:
+          type: [number, "null"]
+          format: double
+          description: What the quantity is multiplied by (RG-108).
+
+    ShoppingChanges:
+      type: object
+      additionalProperties: false
+      required: [changes]
+      properties:
+        changes:
+          type: array
+          minItems: 1
+          maxItems: 100
+          description: In the order they were made.
+          items:
+            $ref: "#/components/schemas/ShoppingChange"
+
+    ShoppingChange:
+      type: object
+      description: One gesture on the list - its `id` and exactly one other member, which tells what it does.
+      additionalProperties: false
+      minProperties: 2
+      maxProperties: 2
+      required: [id]
+      properties:
+        id:
+          $ref: "#/components/schemas/Ulid"
+          description: Chosen by the app; a change sent again with the same id is not applied twice.
+        put_recipe:
+          $ref: "#/components/schemas/ShoppingRecipe"
+        add_line:
+          $ref: "#/components/schemas/ShoppingAddedLine"
+        tick:
+          $ref: "#/components/schemas/ShoppingTick"
+        remove:
+          $ref: "#/components/schemas/ShoppingRemoval"
+
+    ShoppingRecipe:
+      type: object
+      description: >-
+        The lines of this recipe become `lines`. One whose `id` is already in the list, whatever it
+        came from, is updated in its place and keeps its tick; a new one arrives at the end, not
+        ticked; the lines of this recipe left out are deleted. Each line has its own `factor`: one whose
+        ingredient is no longer in the fiche, since a reanalysis, keeps the one it had.
+      additionalProperties: false
+      required: [item_id, title, portions, lines]
+      properties:
+        item_id:
+          $ref: "#/components/schemas/Ulid"
+          description: The recipe.
+        title:
+          type: string
+          minLength: 1
+          maxLength: 500
+          description: Its title, kept with the lines.
+        portions:
+          type: [integer, "null"]
+          minimum: 1
+          description: The portions shown (RG-108); null when the fiche gives no single number.
+        lines:
+          type: array
+          minItems: 1
+          maxItems: 200
+          description: The ingredients to buy, no `id` twice.
+          items:
+            $ref: "#/components/schemas/ShoppingIngredient"
+
+    ShoppingIngredient:
+      type: object
+      additionalProperties: false
+      required: [id, name, quantity, factor]
+      properties:
+        id:
+          $ref: "#/components/schemas/Ulid"
+          description: The `id` of the line, chosen by the app.
+        name:
+          type: string
+          minLength: 1
+          maxLength: 500
+        quantity:
+          type: [string, "null"]
+          maxLength: 200
+          description: As the fiche gives it, never recalculated.
+        factor:
+          type: number
+          format: double
+          exclusiveMinimum: 0
+          description: What the quantity is multiplied by (RG-108).
+
+    ShoppingAddedLine:
+      type: object
+      description: Adds a line typed by hand at the end, not ticked. An `id` already in the list changes nothing.
+      additionalProperties: false
+      required: [id, name]
+      properties:
+        id:
+          $ref: "#/components/schemas/Ulid"
+          description: The `id` of the line, chosen by the app.
+        name:
+          type: string
+          minLength: 1
+          maxLength: 500
+
+    ShoppingTick:
+      type: object
+      description: Ticks or unticks the lines still in the list.
+      additionalProperties: false
+      required: [ids, ticked]
+      properties:
+        ids:
+          type: array
+          minItems: 1
+          maxItems: 500
+          items:
+            $ref: "#/components/schemas/Ulid"
+        ticked:
+          type: boolean
+
+    ShoppingRemoval:
+      type: object
+      description: Deletes the lines still in the list.
+      additionalProperties: false
+      required: [ids]
+      properties:
+        ids:
+          type: array
+          minItems: 1
+          maxItems: 500
+          items:
+            $ref: "#/components/schemas/Ulid"
 
     Stats:
       type: object

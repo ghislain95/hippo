@@ -44,6 +44,20 @@ export function originalPortions(servings: Servings | null): number {
   return servings?.count ?? 1;
 }
 
+/**
+ * The portions at which a recipe kept in the shopping list is shown (shopping-list design D6); null
+ * when the control cannot say them, the fiche having changed since.
+ */
+export function keptPortions(
+  servings: Servings | null,
+  { portions, factor }: { portions: number | null; factor: number },
+): number | null {
+  if (servings !== null) {
+    return portions;
+  }
+  return MULTIPLIERS.includes(factor) ? factor : null;
+}
+
 /** The portions one press further; the same at the last ones. */
 export function nextPortions(
   servings: Servings | null,

@@ -11,6 +11,7 @@ import { clearLeftoverPhotos } from '@/features/offline/queue/captureFiles';
 import { ReplayRefusals } from '@/features/offline/ReplayRefusals';
 import { SyncProvider } from '@/features/offline/SyncProvider';
 import { createThemeChoiceStore } from '@/features/settings/themeChoiceStore';
+import { sheetTexts } from '@/features/shopping/texts';
 import { navigationThemeFor } from '@/ui/theme/theme';
 import { ThemeChoiceProvider } from '@/ui/theme/themeChoice';
 import { useTheme } from '@/ui/theme/useTheme';
@@ -78,6 +79,10 @@ function RootStack() {
               />
               <Stack.Screen name="move/[id]" options={sheet} />
               <Stack.Screen name="annotations/[id]" options={sheet} />
+              <Stack.Screen
+                name="shopping/[id]"
+                options={{ ...sheet, sheetAllowedDetents: [1], title: sheetTexts.title }}
+              />
               <Stack.Screen
                 name="correct/[id]"
                 options={{ ...sheet, contentStyle: { backgroundColor: theme.colors.surface } }}

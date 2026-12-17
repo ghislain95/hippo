@@ -8,7 +8,7 @@ import { FallbackTemplate } from './FallbackTemplate';
 import { GenericTemplate } from './GenericTemplate';
 import { NoteTemplate } from './NoteTemplate';
 import { PlaceTemplate } from './PlaceTemplate';
-import { RecipeTemplate } from './RecipeTemplate';
+import { RecipeTemplate, type RecipeContext } from './RecipeTemplate';
 import { ResourceTemplate } from './ResourceTemplate';
 import { TechArticleTemplate } from './TechArticleTemplate';
 import { templateFor, type TemplateChoice } from './templateFor';
@@ -19,12 +19,12 @@ import { TutorialTemplate } from './TutorialTemplate';
  * The template of a fiche, or the fallback (item-fiche design D10, fiche-templates D1), then its
  * free sections, whatever the template (RG-103). It shows; it never interprets.
  */
-export function FicheTemplate({ fiche }: { fiche: unknown }) {
+export function FicheTemplate({ fiche, ...context }: { fiche: unknown } & RecipeContext) {
   const theme = useTheme();
   const choice = useMemo(() => templateFor(fiche), [fiche]);
   return (
     <View style={{ gap: theme.spacing.xl }}>
-      <ChosenTemplate choice={choice} />
+      <ChosenTemplate choice={choice} {...context} />
       <ExtraSections sections={extraSectionsOf(choice)} />
     </View>
   );
@@ -47,7 +47,7 @@ function extraSectionsOf(choice: TemplateChoice) {
   }
 }
 
-function ChosenTemplate({ choice }: { choice: TemplateChoice }) {
+function ChosenTemplate({ choice, ...context }: { choice: TemplateChoice } & RecipeContext) {
   switch (choice.kind) {
     case 'tech_article':
       return <TechArticleTemplate fiche={choice.fiche} />;
@@ -58,7 +58,7 @@ function ChosenTemplate({ choice }: { choice: TemplateChoice }) {
     case 'tip':
       return <TipTemplate fiche={choice.fiche} />;
     case 'recipe':
-      return <RecipeTemplate fiche={choice.fiche} />;
+      return <RecipeTemplate fiche={choice.fiche} {...context} />;
     case 'place':
       return <PlaceTemplate fiche={choice.fiche} />;
     case 'resource':

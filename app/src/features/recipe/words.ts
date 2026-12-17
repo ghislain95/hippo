@@ -21,6 +21,11 @@ export function stems(...words: string[]): ReadonlySet<string> {
   return new Set(words.map(stem));
 }
 
+/** The ways to write a spoon, « c. à soupe » and « cs » included. */
+export const SPOONS = stems(
+  ...['c', 'cs', 'cc', 'cas', 'cac', 'cuil', 'cuill', 'cuillère', 'cuillerée'],
+);
+
 /** The adjectives that come before their noun (« 2 petits bols »): a closed list in French. */
 const LEADING_ADJECTIVES = stems(
   ...['petit', 'petite', 'grand', 'grande', 'gros', 'grosse', 'bon', 'bonne', 'beau', 'belle'],
