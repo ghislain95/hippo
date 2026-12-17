@@ -42,8 +42,8 @@ Tests first: each scenario is one test, written, seen failing, then made to pass
 
 ## 7. Integration checks
 
-- [ ] 7.1 `make check` is green; no log in the app's folders touched; `git diff` of `infra/`, `app/package.json` and `backend/go.mod` is empty.
+- [x] 7.1 `make check` is green; no log in the app's folders touched; `git diff` of `infra/`, `app/package.json` and `backend/go.mod` is empty.
 - [x] 7.2 On the simulator (iPhone 18 Pro), against a local backend with fictional editions: keep, undo, another medium, a refusing one, the item of each, without network then with it; light, dark, the largest text size; the page does not move when an item is kept.
 - [x] 7.3 `code-reviewer`, `/web-design-guidelines` on the diff, findings settled, then `/opsx:verify`.
-- [ ] 7.4 Just before merging: `main` merged into the branch, the number of the migration and the version of the contract settled against `main` and the open pull requests, the CI green again.
-- [ ] 7.5 `/dod-check` passes (make check green, definition of done in docs/dev/workflow.md)
+- [x] 7.4 Just before merging: `main` merged into the branch, the number of the migration and the version of the contract settled against `main` and the open pull requests, the CI green again.
+- [x] 7.5 `/dod-check` passes (make check green, definition of done in docs/dev/workflow.md)

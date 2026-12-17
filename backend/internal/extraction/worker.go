@@ -556,7 +556,7 @@ type keptLink struct {
 }
 
 // orLinkOnly is what becomes of a link that stays out of reach: out, which the AI gets, or for a kept
-// article the link alone, since its site never said that the AI may read it. A nil k is any other link.
+// article the link alone, since where its page leads could not be checked. A nil k is any other link.
 func (k *keptLink) orLinkOnly(out outcome, l link) outcome {
 	if k == nil {
 		return out
