@@ -30,6 +30,6 @@
 
 ## 5. End
 
-- [ ] 5.1 Check on the iPhone 18 Pro simulator with a local backend: light and dark, large text, without network, a long list
-- [ ] 5.2 `make check`; `code-reviewer` on the uncommitted diff and `/web-design-guidelines`; `/opsx:verify`
-- [ ] 5.3 /dod-check passes (make check green, definition of done in docs/dev/workflow.md)
+- [x] 5.1 Check on the iPhone 18 Pro simulator with a local backend: light and dark, large text, without network, a long list
+- [x] 5.2 `make check`; `code-reviewer` on the uncommitted diff and `/web-design-guidelines`; `/opsx:verify`
+- [x] 5.3 /dod-check passes (make check green, definition of done in docs/dev/workflow.md)

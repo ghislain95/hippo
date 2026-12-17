@@ -8,12 +8,12 @@ Terms used below: **the copy** is the app's local copy (`offline-cache`); a **sh
 ## Requirements
 
 ### Requirement: The library opens on its shelves
-The library SHALL open on its shelves, its search in sight until they scroll, in this order: the sync line, the captures to send, the shortcuts, « Catégories », with « Organiser » when there are two categories or more, the roots and « Nouvelle catégorie », then « Types » and « Tags », folded; without any item the shortcuts read 0, and without any type or carried tag its row is absent (RG-06, RG-131, RG-132).
+The library SHALL open on its shelves, its search in sight until they scroll, in this order: the sync line, the captures to send, the shortcuts, « Liste de courses », « Catégories », with « Organiser » when there are two categories or more, the roots and « Nouvelle catégorie », then « Types » and « Tags », folded; without any item the shortcuts read 0, and without any type or carried tag its row is absent (RG-06, RG-131, RG-132).
 
 #### Scenario: The shelves are in order and folded
 - **GIVEN** a copy with Tech, Dev under it and Cuisine, the type Recette and the tag `helm`, carried by an item
 - **WHEN** the library is shown
-- **THEN** it reads, in order, « À jour », « À lire », « En cours », « Épinglés », « À trier », « Tous les éléments », « Catégories », « Organiser », Cuisine, Tech, « Nouvelle catégorie », « Types » 1, « Tags » 1, and neither Dev, Recette nor `helm`
+- **THEN** it reads, in order, « À jour », « À lire », « En cours », « Épinglés », « À trier », « Tous les éléments », « Liste de courses », « Catégories », « Organiser », Cuisine, Tech, « Nouvelle catégorie », « Types » 1, « Tags » 1, and neither Dev, Recette nor `helm`
 
 #### Scenario: Without any item the shelves are still there
 - **GIVEN** a copy with the category Cuisine, without any item, type nor tag
@@ -268,3 +268,21 @@ Every category, type and tag SHALL offer its gestures (`classification-actions`)
 - **GIVEN** a copy without any category
 - **WHEN** « Nouvelle catégorie » is pressed
 - **THEN** the sheet « Nouvelle catégorie » is shown, with « Catégorie racine » selected
+
+### Requirement: The library leads to the shopping list
+Under « Tous les éléments », the library SHALL show one row « Liste de courses » with the number of rows left to buy, always there, opening the list; the number SHALL be absent while the list was never received (RG-109, RG-131).
+
+#### Scenario: The row counts what is left to buy
+- **GIVEN** a list with oignon of two recipes, lait de coco, and « café » ticked
+- **WHEN** the library is shown, then the row pressed
+- **THEN** it read « Liste de courses » 2, after « Tous les éléments » and before « Catégories », and the list is open
+
+#### Scenario: The row is there for an empty list
+- **GIVEN** an empty list
+- **WHEN** the library is shown
+- **THEN** the row reads « Liste de courses » 0
+
+#### Scenario: A list never received has no number
+- **GIVEN** a copy that never received the list
+- **WHEN** the library is shown
+- **THEN** the row reads « Liste de courses » without a number
