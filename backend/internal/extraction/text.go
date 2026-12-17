@@ -60,8 +60,30 @@ func readingMinutes(text string) int64 {
 	return max(1, (words+wordsPerMinute-1)/wordsPerMinute)
 }
 
-// clean makes text valid UTF-8 and collapses its whitespace: the form of a title, a site name
-// or a description.
+// clean makes text valid UTF-8 and collapses its whitespace: the form of a title or a site name.
 func clean(text string) string {
 	return strings.Join(strings.Fields(strings.ToValidUTF8(text, "�")), " ")
+}
+
+// cleanLines cleans each line of text as clean does and keeps its line breaks, with one empty line
+// in a row at most: the form of the description of a page (RG-23).
+func cleanLines(text string) string {
+	var b strings.Builder
+	apart := false // an empty line comes before the next one
+	for line := range strings.SplitSeq(text, "\n") {
+		line = clean(line)
+		if line == "" {
+			apart = true
+			continue
+		}
+		if b.Len() > 0 {
+			b.WriteByte('\n')
+			if apart {
+				b.WriteByte('\n')
+			}
+		}
+		apart = false
+		b.WriteString(line)
+	}
+	return b.String()
 }

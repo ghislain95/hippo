@@ -71,6 +71,20 @@ func TestFacts(t *testing.T) {
 		{"decimals of zeros, the other way", "1 299 $", "$1,299.00", 0},
 		{"one zero may be a version", "La version 1.0", "La version 1", 1},
 
+		// A numbered emoji is the rank of a list item; the figures around it are facts.
+		{"a numbered emoji", "7️⃣ Le dernier réglage", "Le dernier réglage", 0},
+		{"a numbered emoji without its variation selector", "7\u20e3 Le dernier réglage", "Le dernier réglage", 0},
+		{"a rank of two numbered emojis", "1️⃣2️⃣ Le douzième", "Le douzième", 0},
+		{"a rank after a bullet", "👉 7️⃣ Le dernier réglage", "Le dernier réglage", 0},
+		{"a rank on the second line", "Pour 2\n7️⃣ Le dernier réglage", "Pour 2, le dernier réglage", 0},
+		{"a quantity in numbered emojis", "2️⃣0️⃣0️⃣ g de farine", "De la farine", 2},
+		{"a numbered emoji inside a line", "Pour 4️⃣ personnes", "Une recette", 1},
+		{"a figure after a numbered emoji", "7️⃣ 350 g de farine", "De la farine", 1},
+		{"a figure glued after a numbered emoji", "7️⃣350 g de farine", "De la farine", 1},
+		{"a digit before another emoji", "Il en reste 7 🍪", "Il en reste", 1},
+		{"a digit with a variation selector alone", "Il en reste 7\ufe0f", "Il en reste", 1},
+		{"a longer number is no numbered emoji", "Il en reste 350\ufe0f\u20e3", "Il en reste", 1},
+
 		// Thousands written k.
 		{"thousands in k", "10k lignes, 1.5k et 2 K", "10 000 lignes, 1 500 et 2000", 0},
 		{"thousands in k, the other way", "10,000 rows and 1500 more", "10 k lignes et 1,5 k de plus", 0},

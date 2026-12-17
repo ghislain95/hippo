@@ -99,6 +99,9 @@ func TestMustNotContainWords(t *testing.T) {
 		{"30 min", "cuire 30 min.", true},
 		{"pg_dump", "lancer pg_dump -Fc", true},
 		{"MIT", "limite", false},
+		{"ail", "Les détails du travail sont ailleurs : l'émail, un vitrail, des médailles.", false},
+		{"ail", "Frotter le plat avec de l'ail.", true},
+		{"180", "1180 g, 180g et 1800", false},
 		{"(MIT", "licence(MIT)", true}, // no boundary on the side of a sign
 		{"à 20 €", "à 20 €/mois", true},
 	}
