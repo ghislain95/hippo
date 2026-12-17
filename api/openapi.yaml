@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Hippo API
-  version: 0.11.0
+  version: 0.12.0
   summary: Personal second brain — capture, nightly analysis, reading.
   description: |
     Contract between the Hippo backend (Go, on the home NAS) and the Expo app and its share
@@ -1510,7 +1510,7 @@ components:
     Item:
       type: object
       description: An item with everything shown on its fiche screen and kept in the offline cache. Never carries the extracted content.
-      required: [id, kind, source, title, url, site_name, user_note, is_private, status, extraction_mode, content_truncated, reading_minutes, content_type, category_id, tag_ids, content_ok, content_issue, language, freshness, model, prompt_version, schema_version, user_edited, annotations, is_pinned, read_status, read_progress, read_progress_at, attempts, last_error, assets, created_at, updated_at, extracted_at, analyzed_at, read_at]
+      required: [id, kind, source, title, url, site_name, user_note, is_private, status, extraction_mode, content_truncated, reading_minutes, content_type, category_id, tag_ids, content_ok, content_issue, language, freshness, model, prompt_version, schema_version, user_edited, annotations, is_pinned, read_status, read_progress, read_progress_at, attempts, last_error, analysis_cost_micro_usd, assets, created_at, updated_at, extracted_at, analyzed_at, read_at]
       properties:
         id:
           $ref: "#/components/schemas/Ulid"
@@ -1601,6 +1601,11 @@ components:
           anyOf:
             - $ref: "#/components/schemas/AnalysisError"
             - type: "null"
+        analysis_cost_micro_usd:
+          type: [integer, "null"]
+          format: int64
+          minimum: 1
+          description: What the analyses of this item have cost since it is counted (RG-105), in millionths of a US dollar - nightly batches, immediate analyses, answers asked again, second passes; null when nothing was counted.
         assets:
           type: array
           items:

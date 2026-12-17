@@ -66,6 +66,7 @@ export function anItem(overrides: Partial<Item> = {}): Item {
     read_progress: 0,
     attempts: 1,
     last_error: null,
+    analysis_cost_micro_usd: null,
     assets: [],
     created_at: '2026-11-01T10:00:00Z',
     updated_at: '2026-11-01T10:00:00Z',

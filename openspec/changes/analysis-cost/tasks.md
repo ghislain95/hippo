@@ -4,9 +4,9 @@ Tests first: each scenario's test is written, seen failing, then made to pass, a
 
 ## 1. Rule and contract
 
-- [ ] 1.1 `docs/metier.md` (RG-105, worded as in `design.md`, after RG-82), `docs/glossary.md` (« Coût de l'analyse », under « Coûts et exploitation »), E7-03 in `docs/backlog.md` (the two halves and their changes).
-- [ ] 1.2 `api/openapi.yaml` (D6): `analysis_cost_micro_usd` on `Item`, required and nullable; version: the next minor after the one of `main`. `make generate`, `make lint-api`, `make check-generated`.
-- [ ] 1.3 The least that keeps both sides compiling: `internal/httpapi/items.go` answers null; `anItem` and the other complete items of the app's tests carry the member.
+- [x] 1.1 `docs/metier.md` (RG-105, worded as in `design.md`, after RG-82), `docs/glossary.md` (« Coût de l'analyse », under « Coûts et exploitation »), E7-03 in `docs/backlog.md` (the two halves and their changes).
+- [x] 1.2 `api/openapi.yaml` (D6): `analysis_cost_micro_usd` on `Item`, required and nullable; version: the next minor after the one of `main`. `make generate`, `make lint-api`, `make check-generated`.
+- [x] 1.3 The least that keeps both sides compiling: `internal/httpapi/items.go` answers null; `anItem` and the other complete items of the app's tests carry the member.
 
 ## 2. Backend: counting
 

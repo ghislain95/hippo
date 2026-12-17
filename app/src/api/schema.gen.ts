@@ -1068,6 +1068,11 @@ export interface components {
             attempts: number;
             /** @description Why the last analysis failed, shown with the Relancer button (RG-35, RG-36); a code, never a message. */
             last_error: components["schemas"]["AnalysisError"] | null;
+            /**
+             * Format: int64
+             * @description What the analyses of this item have cost since it is counted (RG-105), in millionths of a US dollar - nightly batches, immediate analyses, answers asked again, second passes; null when nothing was counted.
+             */
+            analysis_cost_micro_usd: number | null;
             assets: components["schemas"]["Asset"][];
             /** Format: date-time */
             created_at: string;
