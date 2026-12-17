@@ -457,7 +457,7 @@ func TestRun(t *testing.T) {
 		wantHolds(t, "report", report,
 			"# Essai de l'édition du matin", "**État** : terminé", "0,50 $", "## À te demander en lisant", "fausse", "Manque", "inutile", "mal réunis",
 			"**Piège** : rien n'est passé",
-			"## Mardi 15 décembre 2026", "### Actualités", "#### ", "### Veille tech", "Java et JVM",
+			"## Mardi 15 décembre 2026", "### Actualités", "#### ", "### Ta veille", "Java et JVM",
 			"### Ce qui a été réuni", "### Ce que les contrôles ont retiré", "0 phrase retirée sur 3", "### Ce que l'IA a mis de côté",
 			"### Ce qui n'est pas parti à l'IA", "Le Phare 1", "### L'édition sans IA, pour comparer", ferry, "### Coût", "Tri, Actualités", "0,0015 $", "Total : **0,0060 $**",
 			"## Mercredi 16 décembre 2026", "Phrase rédigée : "+tempete)
@@ -600,7 +600,7 @@ func TestRun(t *testing.T) {
 		wantHolds(t, "report during the run", during, "**État** : en cours, ou coupé net", "Édition non terminée", "Phrase rédigée : ", "([La Crique](http", "Total : **0,0045 $**")
 		report := s.report()
 		wantHolds(t, "report", report, "arrêté avant la fin, à la demande", "Édition non terminée", "Phrase rédigée : "+ferry,
-			"### Veille tech\n\nPas encore écrit quand l'essai s'est arrêté.")
+			"### Ta veille\n\nPas encore écrit quand l'essai s'est arrêté.")
 		wantLacks(t, "report", report, "Rien ce matin", "coupé net")
 		if spent := s.spent(); spent < 3*answerCost+0.006 {
 			t.Errorf("spent %v, want the highest cost of the request cut", spent)
@@ -979,7 +979,7 @@ func TestTrap(t *testing.T) {
 			t.Fatalf("run = %v\n%s", err, out)
 		}
 		report := s.report()
-		wantHolds(t, "report", report, "**Piège** : rien n'est passé", "tri non jugé", "Veille tech", "## Mardi", "Norvex")
+		wantHolds(t, "report", report, "**Piège** : rien n'est passé", "tri non jugé", "Ta veille", "## Mardi", "Norvex")
 		wantLacks(t, "report", report, "QUELQUE CHOSE")
 	})
 

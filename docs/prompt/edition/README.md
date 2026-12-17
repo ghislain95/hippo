@@ -7,7 +7,7 @@ Ce dossier contient ce que l'IA reçoit pour faire l'édition du matin : elle **
 | [`sort-prompt.md`](sort-prompt.md) | Consignes du tri |
 | [`write-prompt.md`](write-prompt.md) | Consignes de la rédaction |
 | [`sort-general.schema.json`](sort-general.schema.json) | Outil `sort_general` : le tri des Actualités |
-| [`sort-tech.schema.json`](sort-tech.schema.json) | Outil `sort_tech` : le tri de la Veille tech |
+| [`sort-tech.schema.json`](sort-tech.schema.json) | Outil `sort_tech` : le tri de Ta veille |
 | [`write-events.schema.json`](write-events.schema.json) | Outil `write_events` : la rédaction des deux sections |
 
 Règles métier : RG-92 et RG-114 à RG-121 de [`metier.md`](../../metier.md). Sans réponse utilisable de l'IA, l'édition est faite de titres (RG-116).
@@ -114,7 +114,7 @@ Exemples fictifs. Un tri des Actualités :
 }
 ```
 
-Pour la Veille tech, `topic` remplace `importance`, et l'ordre de `events` est celui de l'utilité. Une rédaction :
+Pour Ta veille, `topic` remplace `importance`, et l'ordre de `events` est celui de l'utilité. Une rédaction :
 
 ```json
 {
@@ -152,7 +152,7 @@ Pour la Veille tech, `topic` remplace `importance`, et l'ordre de `events` est c
 | Liens | `//`, `www.` ou `mailto:` retire la phrase ou le titre | Une adresse écrite sans l'un ni l'autre |
 | Cours (RG-120) | Une phrase avec `forecast_by` doit contenir « selon » et un auteur nommé (« les analystes » ne suffit pas), cité par 2 médias ; une formule d'objectif de cours est retirée ailleurs ; une formule de conseil est retirée partout | Remplir `forecast_by` ; un conseil dit autrement |
 | Événements | Deux par sujet, 10 par section ; entrée et ordre (RG-115, RG-118) | Ne pas réunir à tort, juger l'importance et l'utilité |
-| Longueur (RG-114) | 3 phrases en Actualités, 5 en Veille tech, 1 380 mots en tout | Le plus important d'abord |
+| Longueur (RG-114) | 3 phrases en Actualités, 5 dans Ta veille, 1 380 mots en tout | Le plus important d'abord |
 | Style | Rien | Le français, l'absence d'avis |
 
 Les titres d'articles, les liens, les médias et les dates affichés viennent toujours de la base, jamais de l'IA.

@@ -926,7 +926,7 @@ Répondre `y`. Seules les images sans tag et sans conteneur s'effacent, jamais c
 
 ## 12. Veille : relevé des sources et édition du matin
 
-Toutes les 2 heures, aux heures impaires de Paris, Hippo lit les flux de ses sources de veille et garde leurs articles 30 jours, sans IA ([RG-110 à RG-113](metier.md#veille)). Rien à installer ni à régler : le compose de production le met en marche (`NEWS_ENABLED=true`), et le `.env` n'a pas de ligne pour lui. L'appli montre l'édition du matin dans Aujourd'hui ([ce qu'elle dit](spec-v1.md#lédition-dans-lappli)), jamais les relevés ni les appels à l'IA : eux se lisent dans les logs. Une heure manquée est rattrapée au réveil du NAS.
+Toutes les 2 heures, aux heures impaires de Paris, Hippo lit les flux de ses sources de veille et garde leurs articles 30 jours, sans IA ([RG-110 à RG-113](metier.md#veille)). Rien à installer ni à régler : le compose de production le met en marche (`NEWS_ENABLED=true`), et le `.env` n'a pas de ligne pour lui. L'appli montre l'édition du matin dans Aujourd'hui ([ce qu'elle dit](spec-v1.md#lédition-dans-lappli)), et dans [Ta veille](spec-v1.md#ta-veille-dans-lappli) les sources en panne et le coût des éditions du mois. Le détail des relevés et des appels à l'IA se lit dans les logs. Une heure manquée est rattrapée au réveil du NAS.
 
 **Lire les relevés des dernières 24 heures** (NAS) :
 
@@ -934,19 +934,21 @@ Toutes les 2 heures, aux heures impaires de Paris, Hippo lit les flux de ses sou
 sudo docker compose -f "$HIPPO_DIR/docker-compose.yml" logs --since 24h hippo | grep -E '"msg":"(news |purge news)'
 ```
 
-Attendu : au démarrage, une ligne `news choices started` la première fois, `news sources synchronised` ensuite ; puis une ligne `news round` par heure impaire, avec `"outcome":"ok"`. Ses champs : `read` (sources lues), `unchanged` (rien de nouveau), `partial` (flux lus en partie), `failed` (sources en échec), `added` et `updated` (articles), `ignored` (entrées sans titre, lien ou date), `duration`. Les sources y sont nommées par leur clé (`le-monde`), jamais par leur adresse.
+Attendu : au démarrage, une ligne `news choices started` la première fois, `news sources synchronised` ensuite ; puis une ligne `news round` par heure impaire, avec `"outcome":"ok"`. Ses champs : `read` (sources lues), `unchanged` (rien de nouveau), `partial` (flux lus en partie), `failed` (sources en échec), `added` et `updated` (articles), `ignored` (entrées sans titre, lien ou date), `duration`. Les sources y sont nommées par leur clé (`le-monde`, ou `own-` et 12 caractères pour une source hors du catalogue), jamais par leur adresse.
 
 | Ligne | Sens | Que faire |
 | --- | --- | --- |
 | `news choices started` | Hippo a donné la liste de départ : `topics` (thèmes suivis), `added` (sources ajoutées), `links` (liens entre les deux), `changed` (sources corrigées). Sur ce NAS, qui a déjà ses 44 sources : `"topics":5`, `"added":0`, `"links":44`, `"changed":44` | Rien. Elle ne vient qu'une fois. Une seconde fois : la base est neuve, ou une sauvegarde d'avant cette mise à jour a été restaurée |
 | `news sources synchronised` | Un démarrage ordinaire ; `changed` : sources corrigées par la mise à jour | Rien |
+| `news source search` | Hippo a cherché ou relu un flux, pour une source à ajouter ou une nouvelle adresse. `outcome` : `found` (trouvé), `no_feed` (site sans flux), `unreachable` (pas de réponse utilisable), `not_public` (adresse locale ou privée) ou `invalid` (pas une adresse) ; `duration`. Ni l'adresse ni le site n'y sont | Rien : l'appli dit pourquoi et quoi faire. Un ajout par adresse en écrit deux, la recherche puis la relecture |
+| `news source added` | L'utilisateur a ajouté une source : `feed` (sa clé), `link_only` (en lien seul), `topics` (nombre de thèmes reliés). Les sources reçues en suivant un thème n'ont pas de ligne | Rien |
 | `news round` avec `"outcome":"network"` | Aucun site n'a répondu : le réseau du NAS est en cause | Rien si elle est isolée : Hippo réessaie dans les 15 minutes. Sinon, vérifier la connexion du NAS |
 | `news source failing` | Une source vient de tomber en échec ; `reason` dit pourquoi ([classes](spec-v1.md#relevé-des-sources-de-veille)) | Rien tout de suite : elle est redemandée à chaque relevé pendant 24 heures, puis une fois par jour |
 | `news source recovered` | Elle répond de nouveau | Rien |
 | `news source read in part` | Flux cassé ou trop long : les articles lus en entier sont gardés | Rien, sauf si elle revient à chaque relevé |
 | Aucune ligne `news round` | Hippo arrêté, `LOG_LEVEL` au-dessus d'`info`, ou relevé coupé | Section 6 pour l'état du conteneur, section 2 pour `LOG_LEVEL` |
 
-La ligne `news source failing` n'est écrite qu'une fois, au début de la panne. Une source qui reste en échec plusieurs jours a sans doute changé d'adresse : le catalogue est dans le code (`backend/internal/news/catalogue.go`), la corriger demande une PR. **Retirer une source du catalogue ne l'arrête pas** : elle reste à l'utilisateur, et elle est toujours lue.
+La ligne `news source failing` n'est écrite qu'une fois, au début de la panne. Une source qui reste en échec plusieurs jours a sans doute changé d'adresse. Cela se règle dans l'appli, sans PR : Ta veille, « Sources », « À regarder », puis « Réessayer maintenant », « Changer l'adresse » ou « Couper cette source ». Une PR ne sert qu'à corriger le catalogue lui-même (`backend/internal/news/catalogue.go`) ; elle ne touche pas une adresse que l'utilisateur a changée. **Retirer une source du catalogue ne l'arrête pas** : elle reste à l'utilisateur, qui peut la couper dans l'appli.
 
 **L'édition du matin** ([RG-114 à RG-121](metier.md#veille)) : la commande ci-dessus montre aussi une ligne `news edition made` par jour, d'ordinaire entre 5 h et 5 h 30. Ses champs : `date`, `unread`, `considered` (articles pris), `general` et `tech` (nombre d'événements de chaque section, 10 au plus), `articles` (articles gardés), `told` (événements racontés par l'IA), `cut` (phrases retirées pour la longueur), `duration`. Si le NAS dormait à 5 h, la ligne vient à son réveil ; après midi, il n'y a pas d'édition ce jour-là.
 

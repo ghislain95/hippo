@@ -1283,7 +1283,7 @@ Le prix : une requête de plus après une synchronisation.
 
 ### Thèmes et sources de veille
 
-E8-05, change `news-sources`, en cours (17 décembre 2026) ; RG-126, RG-127. `news.Choices` porte les règles, le store fait les vérifications qui lisent la base dans la transaction qui écrit ; les réponses exactes sont dans le contrat (étiquette `news`). Un refus n'écrit rien. Rien de ces routes n'atteint l'IA (RG-12). Elles répondent aussi quand la veille est coupée ([interrupteur](#relevé-des-sources-de-veille)).
+E8-05, change `news-sources`, en cours (17 décembre 2026) ; RG-126, RG-127. `news.Choices` porte les règles, le store fait les vérifications qui lisent la base dans la transaction qui écrit ; les réponses exactes sont dans le contrat (étiquette `news`). Un refus n'écrit rien. Rien de ces routes n'atteint l'IA (RG-12). Elles répondent aussi quand la veille est coupée ([interrupteur](#relevé-des-sources-de-veille)). L'écran : [Ta veille dans l'appli](#ta-veille-dans-lappli).
 
 **Lire** (`GET /api/news`) — les choix se lisent dans un seul instantané, et la réponse porte `Cache-Control: no-store`. Les états d'une source sont dans le [glossaire](glossary.md#veille). Trois nombres se ressemblent :
 
@@ -1599,7 +1599,7 @@ Toute autre erreur de lecture d'une image interrompt l'export. Un lien ou une no
 
 ## Application mobile
 
-Une appli de lecture avant tout : huit écrans, une extension de partage, et un template par type de contenu. La dernière colonne donne la story de la [backlog](backlog.md#e5--appli-mobile) qui apporte l'écran.
+Une appli de lecture avant tout : neuf écrans, une extension de partage, et un template par type de contenu. La dernière colonne donne la story de la [backlog](backlog.md#e5--appli-mobile) qui apporte l'écran.
 
 | Écran | Contenu | Story |
 | --- | --- | --- |
@@ -1610,14 +1610,15 @@ Une appli de lecture avant tout : huit écrans, une extension de partage, et un 
 | Revue | Ouverte depuis le bloc d'Aujourd'hui, en ligne seulement : les propositions d'abord (accepter, renommer, fusionner, un geste chacun), puis les éléments analysés depuis la dernière revue, chacun corrigeable par « Corriger… » ; « Terminer » | E5-06 |
 | Matins précédents | Ouvert depuis la fin du bloc de l'édition, hors ligne aussi : les éditions des 7 derniers jours, sauf celle qu'Aujourd'hui montre, chacune avec son jour et son nombre d'événements (RG-124) ([détail](#lédition-dans-lappli)) | E8-03 |
 | Édition d'un matin | Ouverte depuis « Matins précédents » : l'édition entière, comme dans Aujourd'hui, sans « J'ai terminé » | E8-03 |
-| Réglages | Thème, taille du texte, état du serveur, file d'attente, coût du mois, échecs à relancer, export | E5-08 ; version minimale : E5-03 |
+| Ta veille | Ouverte depuis la fin du bloc de l'édition ou depuis Réglages, en ligne seulement : les thèmes suivis et proposés, les sources et leur état, le coût des éditions du mois (RG-126, RG-127) ([détail](#ta-veille-dans-lappli)) | E8-05 |
+| Réglages | Thème, taille du texte, état du serveur, file d'attente, coût du mois, accès à Ta veille, échecs à relancer, export | E5-08 ; version minimale : E5-03 |
 
 **Navigation** (décidée avec Ghislain le 3 décembre 2026, change `library` ; deux onglets au lieu de trois depuis le 16 décembre 2026, change `library-shelves`) : une barre d'onglets native en bas (onglets natifs d'expo-router), avec deux onglets : Aujourd'hui, Bibliothèque. L'appli s'ouvre sur Aujourd'hui.
 
 - Un onglet ou un bouton n'apparaît qu'avec son contenu. Le bouton Capture est arrivé avec le change `app-capture` (E5-05).
 - En haut de chaque onglet, deux boutons : Capturer (＋), qui ouvre la feuille de capture, puis Réglages (⚙), qui ouvre Réglages en feuille ([ci-dessous](#application-mobile)). Une liste de la Bibliothèque montre Capturer puis Filtrer.
 
-**États** : chaque onglet montre une **ligne de synchro**, qui dit ce que vaut la copie locale ([états de la synchronisation](#hors-ligne)). Sans aucune copie, l'onglet dit pourquoi il est vide ; avec une copie, une erreur garde le contenu affiché. Textes et cas exacts : specs OpenSpec `app-shell` (ligne, première synchronisation, serveur injoignable, Réglages), `library-shelves` (rayons), `library` (listes, tranches, recherche, filtres, listes vides), `today` (blocs, cartes, « Rien à lire ») et `edition-screen` (édition du matin, matins précédents).
+**États** : chaque onglet montre une **ligne de synchro**, qui dit ce que vaut la copie locale ([états de la synchronisation](#hors-ligne)). Sans aucune copie, l'onglet dit pourquoi il est vide ; avec une copie, une erreur garde le contenu affiché. Textes et cas exacts : specs OpenSpec `app-shell` (ligne, première synchronisation, serveur injoignable, Réglages), `library-shelves` (rayons), `library` (listes, tranches, recherche, filtres, listes vides), `today` (blocs, cartes, « Rien à lire »), `edition-screen` (édition du matin, matins précédents) et `news-choices-screen` (Ta veille).
 
 **Rayons de la Bibliothèque** (change `library-shelves`, E9-03, décidé avec Ghislain les 15 et 16 décembre 2026, RG-131) : la Bibliothèque s'ouvre sur eux, lus dans la copie locale.
 
@@ -1675,7 +1676,7 @@ Textes et cas exacts : specs OpenSpec `capture-screen`, `today` et `library`.
 - **« Terminer »**, en haut et en bas de la liste, sans confirmation, envoie le `reviewed_until` répondu par la revue affichée, tel quel, jamais l'heure du téléphone ni une valeur tirée de la copie (RG-71) ; puis l'appli demande une synchronisation et revient sur Aujourd'hui, où le bloc disparaît dès que la synchronisation apporte la nouvelle date de revue. Sans réponse, « Réessayer » renvoie le même corps : une date égale ne change rien. Une revue sans aucune date (rien d'analysé, jamais de revue) revient sans rien envoyer. Les propositions non traitées restent (RG-73). Textes et cas exacts : specs OpenSpec `review-screen` et `today`.
 - **« Corriger… » un élément** (change `review-correct`, décidé avec Ghislain le 7 décembre 2026) : un appui long sur un élément de la liste ouvre le menu natif d'iOS avec « Ouvrir » (comme un toucher) et « Corriger… », qui ouvre au-dessus de la revue la feuille « Corriger » de la [fiche](#fiche) (catégorie ou À trier, type, tags). Les mêmes gestes sont offerts à VoiceOver. Les corrections passent par la [file d'écritures](#file-décritures), avec ou sans réseau (RG-102) : la carte les montre aussitôt, la revue affichée n'est pas relue.
 
-**Réglages** (change `settings`, E5-08, décidé avec Ghislain le 7 décembre 2026) : une feuille en sections, dans cet ordre : l'alerte de budget quand il est atteint, « Serveur » (état du serveur, dernière synchronisation, nombre d'éléments sur l'iPhone, « Synchroniser maintenant »), « Analyse », « Échecs », « Apparence » ([thème](#application-mobile) et taille du texte), « Export », « Application » (version). Textes et cas exacts : spec OpenSpec `settings-screen`.
+**Réglages** (change `settings`, E5-08, décidé avec Ghislain le 7 décembre 2026) : une feuille en sections, dans cet ordre : l'alerte de budget quand il est atteint, « Serveur » (état du serveur, dernière synchronisation, nombre d'éléments sur l'iPhone, « Synchroniser maintenant »), « Analyse », « Ta veille » (« Thèmes et sources », qui ouvre [sa page](#ta-veille-dans-lappli)), « Échecs », « Apparence » ([thème](#application-mobile) et taille du texte), « Export », « Application » (version). Textes et cas exacts : spec OpenSpec `settings-screen`.
 
 - **Analyse** (RG-82) : « File de la nuit » (« 7 éléments ») et « Coût du mois » au centime sur le budget (« 1,24 $ sur 5 $ »), avec une jauge à rail visible, pleine au plus, pleine aussi pour un budget de 0. Lus par `GET /api/stats` à chaque ouverture de Réglages et d'Aujourd'hui, bornés à 10 s ; la dernière réponse reste en mémoire pour la session, jamais sur le disque : sans réponse, Réglages la montre datée (« Chiffres lus il y a 12 min. ») ; sans aucune réponse depuis le lancement, « Disponible avec le réseau ».
 - **Alerte de budget** (RG-81) : quand la dernière réponse dit le budget atteint, « Budget du mois atteint » — « Plus aucune analyse jusqu'au 1er janvier. Les éléments restent dans la file. » — en tête de Réglages **et** d'Aujourd'hui, sous sa ligne de synchro ; le mois est le suivant à l'heure de Paris, celle du mois du serveur. Dans Aujourd'hui, la toucher ouvre Réglages ; sans réponse depuis le lancement, Aujourd'hui ne montre rien (choix d'écran de Ghislain, Q5 du cadrage).
@@ -1684,7 +1685,7 @@ Textes et cas exacts : specs OpenSpec `capture-screen`, `today` et `library`.
 
 **Templates** : un par type ([ADR-0011](adr/0011-types-de-contenu-et-templates.md)) : code coloré et copiable (`tech_article`, `tutorial`, `generic`), versions en badges ; étapes toutes dépliées (`tutorial`) ; ingrédients à cocher et mode « Pas à pas » écran allumé (`recipe`) ; bouton « Ouvrir dans Plans » (`place`) ; template `generic` pour les types proposés ; une fiche illisible passe par le [repli](#fiche). Les libellés des sections sont ceux de l'[export](#export-markdown).
 
-**Hors ligne** : copie locale dans `expo-sqlite`, synchronisée par `/api/sync`, écritures mises en file et rejouées ([ADR-0018](adr/0018-lecture-hors-ligne.md)). Lecture et recherche : [Hors ligne](#hors-ligne). Les écritures d'un élément, les éditions lues et les captures passent par la [file d'écritures](#file-décritures) ; la gestion du classement, elle, se fait en ligne seulement, sans file (ci-dessus).
+**Hors ligne** : copie locale dans `expo-sqlite`, synchronisée par `/api/sync`, écritures mises en file et rejouées ([ADR-0018](adr/0018-lecture-hors-ligne.md)). Lecture et recherche : [Hors ligne](#hors-ligne). Les écritures d'un élément, les éditions lues et les captures passent par la [file d'écritures](#file-décritures) ; la gestion du classement (ci-dessus) et [Ta veille](#ta-veille-dans-lappli), elles, se règlent en ligne seulement, sans file.
 
 **Direction artistique** : style éditorial et sobre, typographie soignée, beaucoup d'air ; thèmes clair et sombre (automatique, forçable) ; couleur d'accent par catégorie ; animations discrètes (transition carte → fiche, retour haptique) ; taille du texte réglable en respectant iOS. Maquettes avant le code.
 
@@ -1726,10 +1727,10 @@ Change `news-today` (E8-03, 16 décembre 2026), RG-122 à RG-124. Tout vient de 
 **Le bloc d'Aujourd'hui** — sous « Revue de la nuit », au-dessus de « Reprendre la lecture » et « À lire ».
 
 - **En-tête** : « L'édition du matin », puis « 16 événements · 6 min de lecture ».
-- **Événement replié** : son titre, puis une ligne. En Actualités : « Majeur » ou « Important », et les médias. En Veille tech : le sujet, « À la une » pour le premier, et les médias. Les médias sont un nombre (« 3 médias »), ou le nom du seul.
+- **Événement replié** : son titre, puis une ligne. En Actualités : « Majeur » ou « Important », et les médias. Dans Ta veille : le thème, « À la une » pour le premier, et les médias. Les médias sont un nombre (« 3 médias »), ou le nom du seul.
 - **Événement déplié** : chaque phrase suivie de ses médias, puis « Aussi dans » pour les articles qu'aucune phrase ne cite. Deux articles d'un même média se distinguent : « Octet », « Octet (2) ». Plusieurs événements peuvent être dépliés ensemble.
-- **Surplus** : « Voir les 3 autres », au-delà de 6 Actualités et de 4 événements de Veille tech ; jamais pour un seul.
-- **Section vide** : « Rien de marquant. » ou « Rien d'utile à tes sujets. ». Section sans aucune phrase : « Les titres seuls, sans texte rédigé. ».
+- **Surplus** : « Voir les 3 autres », au-delà de 6 Actualités et de 4 événements de Ta veille ; jamais pour un seul.
+- **Section vide** : « Rien de marquant. » ou « Rien d'utile à tes thèmes. ». Section sans aucune phrase : « Les titres seuls, sans texte rédigé. ».
 - **Qui a écrit le texte** (change `news-keep`) : un événement déplié dit « Texte rédigé par l'IA à partir des médias cités. », ou « Titres des médias, sans texte de l'IA. ».
 - **Fin** : « C'est tout pour ce matin », « Prochaine édition vers 6 h 15. », le sens de la pastille, puis « J'ai terminé ».
 - **Pastille** (RG-122, change `news-keep`) : elle suit le nom de chaque média qui accepte l'IA. La fin de l'édition dit ce qu'elle veut dire : « Média qui accepte l'IA ». VoiceOver lit « accepte l'IA » après le nom.
@@ -1759,6 +1760,50 @@ Change `news-today` (E8-03, 16 décembre 2026), RG-122 à RG-124. Tout vient de 
 L'heure est relue à minuit et au retour au premier plan : une appli laissée ouverte à 5 h change au retour suivant.
 
 **« Matins précédents »** (RG-124) — une ligne à la fin du bloc, dans tous ses états, dès que la copie tient une autre édition des 7 derniers jours. La liste va du plus récent au plus ancien (« Mardi 15 décembre », « 16 événements » ou « Aucun événement ») ; vide, elle dit « Aucun matin précédent. ». Elle ne dit pas lesquelles ont été lues. Une édition partie de la copie, ou un lien vers un jour qui n'existe pas, dit « Cette édition n'est plus disponible. ».
+
+**« Régler ta veille »** (RG-122, change `news-sources`) — la dernière ligne du bloc, chaque fois qu'il montre quelque chose. Elle ouvre [Ta veille](#ta-veille-dans-lappli).
+
+### Ta veille dans l'appli
+
+Change `news-sources` (E8-05, en cours, 17 décembre 2026), RG-126 et RG-127. La page où se règlent les thèmes et les sources de la veille. Ce que fait le serveur : [Thèmes et sources de veille](#thèmes-et-sources-de-veille). Textes et cas exacts : spec OpenSpec `news-choices-screen`. Code : [conventions de l'appli](dev/conventions-app.md#organisation).
+
+**L'ouvrir** — par « Régler ta veille », sous l'édition, ou par « Thèmes et sources », dans Réglages. Réglages se ferme alors : la page est toujours dans Aujourd'hui.
+
+**Ses deux côtés** montrent les mêmes liens.
+
+| Côté | Contenu, dans l'ordre |
+| --- | --- |
+| Thèmes | « Actualité générale » ; « Ce que tu suis », puis « Créer un thème » ; « Proposés par Hippo » ; le coût des éditions du mois et leur plafond (« 0,41 $ sur 1,50 $ »), avec ce qui arrive au plafond |
+| Sources | « Ajouter une source » ; « À regarder » (en panne) ; « Actualités », en une ligne ; « Utilisées par tes thèmes », avec leurs noms ; « Sans thème » ; « Coupées ». Un groupe vide n'est pas montré |
+
+**Ce qui s'ouvre depuis la page**
+
+| Écran | Ce qu'on y fait |
+| --- | --- |
+| Actualité générale | Couper ou remettre chaque source, rangée par langue. « Titres et liens seulement » est à part, avec la raison (RG-112). Puis les sources que Hippo propose, et « Ajouter une source » |
+| Un thème | Lire et modifier ses mots ; relier ou détacher chaque source, proposées comprises ; « Ajouter une source » ; « Ne plus suivre ce thème », après une confirmation |
+| Une source | La couper partout ou la remettre (« Lire cette source ») ; cocher ses thèmes, sauf pour une source d'Actualités ; voir ses articles retenus, son dernier article et son site |
+| Feuille d'un thème | Suivre un thème proposé : son nom, ses mots, ses sources à décocher. En modifier un : son nom et ses mots. En créer un : de même, puis sa page s'ouvre pour lui donner des sources |
+| Feuille d'une source | Chercher un site par son adresse, voir ce qu'il donne, puis l'ajouter. Ouverte depuis un thème, elle offre aussi les autres sources de l'utilisateur. Elle sert aussi à changer l'adresse d'une source en panne |
+
+- **Détacher n'est pas couper** : sous un thème, l'interrupteur ne défait que ce lien. Une source détachée garde sa place, éteinte, jusqu'à ce qu'on quitte l'écran. Si plus aucun thème ne l'utilise, sa ligne dit « Plus lue : aucun thème ne l'utilise ».
+- **Les mots d'un thème** : là où ils s'écrivent, la feuille dit « Ces mots partent à l'IA chaque matin : n'y mets rien de personnel. » (RG-126). « Bourse et investissement », au moment de le suivre, dit aussi « Des faits et leurs sources, jamais un conseil. » (RG-120). Fermer la feuille avec un changement demande « Abandonner tes changements ? ».
+- **Avant d'ajouter une source** : son nom, sa langue, son rythme, ses trois derniers titres, et si l'IA a le droit de la lire. Rien n'est écrit avant « Ajouter ». Une source que l'utilisateur a déjà dit « Tu la suis déjà ».
+- **Un site qui refuse l'IA** : depuis un thème, « Ajouter » n'est pas offert, et la feuille dit pourquoi. Il peut entrer dans les Actualités, en titres et liens seulement.
+- **Une recherche sans résultat** dit pourquoi et quoi faire, et garde l'adresse tapée. Une recherche peut durer 30 secondes ; on peut l'arrêter.
+- **En panne** : la page d'une source dit depuis quand et pourquoi, sa dernière réponse et son dernier essai. Elle offre « Réessayer maintenant », « Changer l'adresse » et « Couper cette source ».
+- **Silencieuse** : elle dit depuis quand rien n'a paru, et « Ce n'est pas une panne. ». De ces trois gestes, elle n'offre que « Couper cette source », et n'est jamais dans « À regarder ».
+
+**Ce que la page dit de son état** — elle se règle en ligne seulement. Rien n'est gardé sur l'iPhone entre deux lancements, et aucun changement n'attend en file.
+
+| État | Ce qui est montré |
+| --- | --- |
+| Choix lus | « Un changement compte dès la prochaine édition. » |
+| NAS sans réponse, choix déjà lus depuis le lancement | « Hors ligne » et leur âge (« Choix lus il y a 12 min. ») ; ils se lisent, rien ne se change |
+| NAS sans réponse, aucun choix lu | « Hors ligne », « Ta veille se règle quand le NAS répond. », « Réessayer » |
+| Serveur plus ancien que l'appli | « Cette page arrive avec la prochaine mise à jour du NAS. » |
+| Changement en attente | Le nouvel état, puis « Envoi au serveur… » si la réponse tarde ; aucun autre changement ne part |
+| Changement refusé, ou sans réponse | L'état d'avant, et la raison ; rien ne partira plus tard |
 
 ### Fiche
 
@@ -1998,8 +2043,8 @@ Le détail des étapes est dans la [backlog](backlog.md).
 ## V2 : décisions déjà prises
 
 - **Articles de veille** : à part des éléments ; seul un article gardé suit le pipeline des captures, avec la source `rss` ([ADR-0041](adr/0041-articles-de-veille-a-part.md)).
-- **Sources de départ** : toutes actives dès le départ ([relevé](#relevé-des-sources-de-veille)), sans les releases GitHub, que le `robots.txt` de github.com refuse. Leur choix dans l'appli : change `news-sources`, en cours.
-- **Thèmes suivis**, déclarés en langage naturel : [seize proposés](prompt/edition/README.md#les-seize-thèmes), dont cinq suivis au départ. Leur choix dans l'appli : change `news-sources`, en cours.
+- **Sources de départ** : toutes actives dès le départ ([relevé](#relevé-des-sources-de-veille)), sans les releases GitHub, que le `robots.txt` de github.com refuse. Leur choix dans l'appli : [Ta veille](#ta-veille-dans-lappli) (change `news-sources`, en cours).
+- **Thèmes suivis**, déclarés en langage naturel : [seize proposés](prompt/edition/README.md#les-seize-thèmes), dont cinq suivis au départ. Leur choix dans l'appli : [Ta veille](#ta-veille-dans-lappli) (change `news-sources`, en cours).
 - **[Édition du matin](#édition-du-matin)** : l'actualité générale d'abord, Ta veille en dessous. Longueur, pertinence, à la une et phrases rédigées : RG-114 et RG-117 à RG-121. Lecture dans Aujourd'hui : RG-122 à RG-124 ([écrans](#lédition-dans-lappli)). Reste à faire : la notification locale.
 - **Actualités** : sources de lignes éditoriales variées, chaque événement lié à ses sources.
 - **Importance** : pour les actualités uniquement, sans alerte en temps réel (RG-117).

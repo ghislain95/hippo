@@ -19,7 +19,7 @@ Hippo est un **deuxième cerveau** personnel :
 1. **Capturer en un geste**, depuis n'importe quelle appli de l'iPhone.
 2. **Laisser l'IA ranger et résumer pendant la nuit**, dans une forme adaptée à chaque contenu.
 3. **Retrouver en quelques secondes**, et lire confortablement, même hors ligne.
-4. *(V2)* **Se tenir au courant** grâce à une édition du matin : l'actualité générale, puis les sujets suivis.
+4. *(V2)* **Se tenir au courant** grâce à une édition du matin : l'actualité générale, puis les thèmes suivis.
 
 Le nom vient de l'hippocampe, la zone du cerveau qui enregistre les souvenirs de la journée et les consolide, en grande partie pendant le sommeil. C'est exactement le rythme de l'appli : on capture le jour, Hippo range la nuit.
 

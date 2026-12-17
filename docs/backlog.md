@@ -18,7 +18,7 @@ Le travail de la V1, découpé en epics et en user stories, **dans l'ordre de r�
 | [E4](#e4--bibliothèque-revue-et-recherche-api) | Lire, chercher, corriger, réviser, exporter (API) | E3 |
 | [E5](#e5--appli-mobile) | L'appli iPhone et son extension de partage | E1, E4 |
 | [E6](#e6--mise-en-production) | Faire tourner Hippo sur le NAS, sauvegardé | E2 |
-| [E8](#e8--veille-v2) | V2 : une édition du matin, actualité générale et veille tech | E5, E6 |
+| [E8](#e8--veille-v2) | V2 : une édition du matin, l'actualité générale et les thèmes suivis | E5, E6 |
 | [E9](#e9--organiser-la-bibliothèque) | Organiser librement ses catégories, dans un seul onglet Bibliothèque | E4, E5 |
 
 E2 à E4 peuvent commencer en parallèle de E1 : ils n'en dépendent pas. Mais **si E1 échoue, on revoit les ADR 0012 à 0014 avant d'avancer sur E5**. E1 a réussi : ADR-0013 et ADR-0014 sont confirmés, et l'extension sera en Swift ([ADR-0036](adr/0036-extension-de-partage-swift.md)).
