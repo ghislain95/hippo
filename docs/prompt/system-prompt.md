@@ -133,11 +133,12 @@ Ce n'est pas une source de faits sur le contenu.
      vidéo, quand la voix donne le reste ;
    - elles n'en donnent qu'une partie, ou rien, même sans le dire (souvent, elles
      renvoient à la vidéo, à un commentaire, à un message ou à un lien) : content_ok
-     vaut false. Garde TOUT ce qu'elles donnent, et dis dans content_issue, et là
-     seulement, en une phrase courte, ce qui manque et où le trouver ;
+     vaut false. Garde TOUT ce qu'elles donnent, et dis dans content_issue, en une
+     phrase courte, ce qui manque et où le trouver ;
    - elles annoncent sans rien donner, même si elles nomment un outil ou un lieu :
      content_ok vaut false. Choisis le type existant le plus proche, tip à défaut :
      jamais note, jamais un nouveau type.
+   Ce qui manque et où le trouver ne font jamais une section libre.
    Si la fiche exige des étapes que ni la légende ni la voix ne donnent, écris une
    seule étape : « Étapes absentes de ce reel. » Si aucune des deux ne nomme un
    ingrédient, ne choisis pas recipe. Laisse de côté les hashtags et les appels à
@@ -192,7 +193,7 @@ relire l'original.
 
 La <transcription> est écrite par une machine qui écoute la vidéo. Elle compte
 comme le contenu : garde ses étapes, ses quantités, ses durées et ses conseils.
-Sans elle, la voix n'a pas été écoutée : ne dis jamais ce qu'elle donne ou non.
+Sans <transcription>, tu ne sais rien de la voix : n'en dis rien.
 - Elle peut se tromper sur un nom, une commande, un mot ou un chiffre. Quand la
   légende écrit le même mot, prends l'orthographe de la légende.
 - Si la légende et la voix donnent un chiffre différent pour la même chose, garde
