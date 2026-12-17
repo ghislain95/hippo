@@ -221,19 +221,28 @@ func (r *ReelReader) Video(ctx context.Context, v ReelVideo) (*os.File, error) {
 		return nil, &ReelError{Outcome: store.VoiceUnavailable, Reason: reasonNoAddress}
 	}
 	answer, err := r.fetcher.fetch(ctx, v.address, fetchRequest{Timeout: r.videoTimeout, Accept: acceptVideo, Mode: modeVideo})
-	if answer.Video != nil {
-		defer func() { _ = answer.Video.w.Close() }() // written: the data stays while the other end is open
+	if err = r.videoRefusal(ctx, answer, err); err != nil {
+		if answer.Video != nil {
+			_ = answer.Video.Close() // downloaded, then refused: closing both ends frees it
+		}
+		return nil, err
 	}
+	_ = answer.Video.w.Close() // written: the data stays while the other end is open
+	return answer.Video.r, nil
+}
+
+// videoRefusal tells why the answer to a video gives none, nil when it does.
+func (r *ReelReader) videoRefusal(ctx context.Context, answer response, err error) error {
 	err = r.refusal(ctx, "video_", answer, err)
 	switch {
 	case err != nil:
-		return nil, err
+		return err
 	case answer.TooLarge:
-		return nil, &ReelError{Outcome: store.VoiceTooLarge, Reason: "video_" + reasonTooLarge, Status: answer.Status}
+		return &ReelError{Outcome: store.VoiceTooLarge, Reason: "video_" + reasonTooLarge, Status: answer.Status}
 	case !isSuccess(answer.Status) || answer.Video == nil:
-		return nil, &ReelError{Outcome: store.VoiceUnavailable, Reason: "video_" + reasonStatus, Status: answer.Status}
+		return &ReelError{Outcome: store.VoiceUnavailable, Reason: "video_" + reasonStatus, Status: answer.Status}
 	}
-	return answer.Video.r, nil
+	return nil
 }
 
 // refusal turns into an error a download that failed, or an answer that asks to wait or to log in.

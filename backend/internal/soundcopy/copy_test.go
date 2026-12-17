@@ -125,6 +125,8 @@ func TestCopySoundDuration(t *testing.T) {
 		{"too long by both", soundtest.Video{Packets: minutes(301)}, ReasonTooLong, 0},
 		{"too long by the table", soundtest.Video{PacketTime: 200 * 1024}, ReasonTooLong, 0},
 		{"too long by the packets: a minute announced, 400 s held", soundtest.Video{Packets: minutes(400), PacketTime: 1024 * 60 / 400}, ReasonTooLong, 0},
+		{"a timescale ten times too high: 40 s by the header, 400 s held", soundtest.Video{Packets: minutes(400), PacketSize: 64, Timescale: 441_000}, ReasonTooLong, 0},
+		{"a timescale ten times too high, for two seconds", soundtest.Video{Timescale: 441_000}, ReasonOK, 2},
 		{"far too long", soundtest.Video{Packets: minutes(1200), PacketSize: 8, ConstantSize: true}, ReasonTooLong, 0},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -171,6 +173,7 @@ func TestCopySoundRefusals(t *testing.T) {
 		{soundtest.Video{Defect: soundtest.ImageOutside}, ReasonOutside},
 		{soundtest.Video{Defect: soundtest.SoundOnImage}, ReasonShared},
 		{soundtest.Video{Defect: soundtest.SoundTouchesImage}, ReasonShared},
+		{soundtest.Video{Defect: soundtest.SoundTouchesEnd}, ReasonShared},
 		{soundtest.Video{Defect: soundtest.SoundOnSound}, ReasonShared},
 		{soundtest.Video{Defect: soundtest.SoundTouchesSound}, ReasonShared},
 		{soundtest.Video{Defect: soundtest.SoundOnSecondSound}, ReasonShared},

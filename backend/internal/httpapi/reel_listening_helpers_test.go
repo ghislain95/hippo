@@ -15,9 +15,12 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"testing"
 	"time"
 
@@ -535,4 +538,29 @@ func refusingService(t *testing.T) (address string, connections func() int) {
 		defer mu.Unlock()
 		return count
 	}
+}
+
+// unlinkedFiles counts the descriptors of the process open on a regular file without name.
+func unlinkedFiles(t *testing.T) int {
+	t.Helper()
+	dir := "/dev/fd"
+	if runtime.GOOS == "linux" {
+		dir = "/proc/self/fd"
+	}
+	list, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatalf("list descriptors: %v", err)
+	}
+	n := 0
+	for _, e := range list {
+		fd, err := strconv.Atoi(e.Name())
+		if err != nil {
+			continue
+		}
+		var st syscall.Stat_t
+		if syscall.Fstat(fd, &st) == nil && st.Mode&syscall.S_IFMT == syscall.S_IFREG && st.Nlink == 0 {
+			n++
+		}
+	}
+	return n
 }

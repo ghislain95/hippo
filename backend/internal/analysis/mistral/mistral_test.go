@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"mime"
 	"mime/multipart"
@@ -238,17 +239,17 @@ func TestTranscribe(t *testing.T) {
 		wantFailure(t, err, analysis.ErrNoTranscript, "service_no_answer", 0)
 	})
 
-	t.Run("a redirect is not followed", func(t *testing.T) {
-		elsewhere := serve(t, answering(200, goodAnswer))
-		s := serve(t, func(rw http.ResponseWriter, r *http.Request) {
-			http.Redirect(rw, r, elsewhere.URL, http.StatusTemporaryRedirect)
+	for _, status := range []int{http.StatusFound, http.StatusSeeOther, http.StatusTemporaryRedirect} {
+		t.Run(fmt.Sprintf("a redirect is not followed: %d", status), func(t *testing.T) {
+			elsewhere := serve(t, answering(200, goodAnswer))
+			s := serve(t, func(rw http.ResponseWriter, r *http.Request) { http.Redirect(rw, r, elsewhere.URL, status) })
+			_, err := client(t, s.URL).Transcribe(t.Context(), m4a)
+			wantFailure(t, err, analysis.ErrNoTranscript, "service_status", status)
+			if len(elsewhere.received()) != 0 {
+				t.Error("the call went to another host")
+			}
 		})
-		_, err := client(t, s.URL).Transcribe(t.Context(), m4a)
-		wantFailure(t, err, analysis.ErrNoTranscript, "service_status", 307)
-		if len(elsewhere.received()) != 0 {
-			t.Error("the sound and the key went to another host")
-		}
-	})
+	}
 
 	t.Run("a service silent for its whole time is an outage, a stop is not", func(t *testing.T) {
 		over := make(chan struct{})

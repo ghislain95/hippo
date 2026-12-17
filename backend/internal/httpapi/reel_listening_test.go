@@ -9,6 +9,7 @@ import (
 	"net/netip"
 	"os"
 	"path/filepath"
+	"runtime/debug"
 	"strings"
 	"testing"
 	"time"
@@ -381,6 +382,26 @@ func TestTranscriptionCostReserved(t *testing.T) {
 		answer.Result.Usage = analysis.Usage{Input: 800, Output: 200}
 		f.script(answer)
 		assertMembers(t, f.analysed(t, id), map[string]any{"analysis_cost_micro_usd": float64(5650)})
+	})
+
+	t.Run("A budget reached while the reels are listened to stops the batch", func(t *testing.T) {
+		f := newReelFixture(t)
+		id := f.stored(t, 1, reel{caption: captionOf(1)})
+		f.service.answers(func(rw http.ResponseWriter, r *http.Request) {
+			storetest.AddEditionCall(t, f.store, f.userID, f.clock.Now(), 5) // an edition, outside the lock of the pass
+			hears(spoken, 60)(rw, r)
+		})
+		f.night(t)
+		f.wantVoice(t, "read", id)
+		if f.ai.Calls() != 0 {
+			t.Errorf("%d calls to the AI, want none", f.ai.Calls())
+		}
+		if item := f.storedItem(t, f.userID, id); item.Status != "extracted" {
+			t.Errorf("status %s, want extracted", item.Status)
+		}
+		if !strings.Contains(f.logs.String(), `"outcome":"budget_reached","selected":1`) {
+			t.Errorf("no line of the pass with budget_reached:\n%s", f.logs.String())
+		}
 	})
 
 	t.Run("Another user's spend does not stop a voice", func(t *testing.T) {
@@ -831,10 +852,12 @@ func TestVoiceBeforeUnavailableAnalysis(t *testing.T) {
 	})
 }
 
+// TestListeningLeavesNothing is not parallel: it counts the descriptors of the process.
 func TestListeningLeavesNothing(t *testing.T) {
-	t.Parallel()
 	t.Run("No file remains after a listening", func(t *testing.T) {
+		defer debug.SetGCPercent(debug.SetGCPercent(-1)) // the collector would close a file left open
 		f := newReelFixture(t)
+		before := unlinkedFiles(t)
 		for n, c := range []struct {
 			voice string
 			r     reel
@@ -847,6 +870,10 @@ func TestListeningLeavesNothing(t *testing.T) {
 			id := f.stored(t, n+1, c.r)
 			f.analysed(t, id)
 			f.wantVoice(t, c.voice, id)
+			// The videos and the sounds have no name: only their descriptors keep them on the disk.
+			if n := unlinkedFiles(t); n != before {
+				t.Errorf("%d descriptors open on a file without name after the voice %s, want %d", n, c.voice, before)
+			}
 		}
 		left, err := os.ReadDir(f.tmp)
 		if err != nil || len(left) != 0 {

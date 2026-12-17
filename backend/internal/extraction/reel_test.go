@@ -10,7 +10,9 @@ import (
 	"net/netip"
 	"path/filepath"
 	"reflect"
+	"runtime/debug"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -237,8 +239,21 @@ func TestReelReader(t *testing.T) {
 	})
 }
 
+// stoppedLate is a context that says it is done once stopped, and never interrupts a call under way.
+type stoppedLate struct {
+	context.Context
+	stopped atomic.Bool
+}
+
+func (c *stoppedLate) Err() error {
+	if c.stopped.Load() {
+		return context.Canceled
+	}
+	return nil
+}
+
 // TestReelReaderLimits is not parallel: its bounds of a few hundred milliseconds would be missed by
-// a loaded process, and it writes 80 MiB.
+// a loaded process, it writes 80 MiB, and it counts the descriptors of the process.
 func TestReelReaderLimits(t *testing.T) {
 	endless := func(step []byte, pause time.Duration) http.HandlerFunc {
 		return func(rw http.ResponseWriter, r *http.Request) {
@@ -291,6 +306,32 @@ func TestReelReaderLimits(t *testing.T) {
 		})
 		if grown > 16<<20 {
 			t.Errorf("the heap grew by %d MiB for a video of 80", grown>>20)
+		}
+	})
+
+	t.Run("a video refused once downloaded leaves no file", func(t *testing.T) {
+		defer debug.SetGCPercent(debug.SetGCPercent(-1)) // the collector would close a file left open
+		w := newWeb(t)
+		w.embed(pagestest.Reel{ID: reelA, Seconds: 12, VideoURL: reelVideoA})
+		w.page("https://www.instagram.com/accounts/login/", "text/html", []byte("<!doctype html><html></html>"))
+		r, _ := reelReader(t, w)
+
+		w.redirect(reelVideoA, "https://www.instagram.com/accounts/login/")
+		_, _, err := video(t.Context(), r)
+		wantNoVideo(t, err, extraction.ReelError{Outcome: "unavailable", Reason: "instagram_login", Status: 200, LeftAlone: true})
+
+		// The backend stops while the last byte arrives: the download itself ends well.
+		ctx := &stoppedLate{Context: context.Background()}
+		w.handle(reelVideoA, func(rw http.ResponseWriter, _ *http.Request) {
+			ctx.stopped.Store(true)
+			_, _ = rw.Write([]byte("fictional video"))
+		})
+		if _, _, err := video(ctx, r); !errors.Is(err, context.Canceled) {
+			t.Errorf("error %v, want the one of the context", err)
+		}
+
+		if n := unlinkedFiles(t); n != 0 {
+			t.Errorf("%d descriptors open on a file without name", n)
 		}
 	})
 

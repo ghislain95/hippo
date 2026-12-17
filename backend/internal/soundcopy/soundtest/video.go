@@ -58,7 +58,8 @@ const (
 	OutsideBySum        Defect = "a packet whose end overflows"
 	ImageOutside        Defect = "an image packet out of the file"
 	SoundOnImage        Defect = "a sound chunk at the place of an image chunk"
-	SoundTouchesImage   Defect = "a sound packet that takes one byte of an image"
+	SoundTouchesImage   Defect = "a sound packet that takes the first byte of an image"
+	SoundTouchesEnd     Defect = "a sound packet that takes the last byte of an image"
 	SoundOnSound        Defect = "two sound chunks at the same place"
 	SoundTouchesSound   Defect = "a sound packet that takes one byte of the next"
 	SoundOnSecondSound  Defect = "a sound chunk at the place of the second sound track"
@@ -101,6 +102,7 @@ var Defects = []Defect{
 	ImageOutside,
 	SoundOnImage,
 	SoundTouchesImage,
+	SoundTouchesEnd,
 	SoundOnSound,
 	SoundTouchesSound,
 	SoundOnSecondSound,
@@ -131,6 +133,8 @@ type Video struct {
 	ObjectType, Rate, Channels int
 	// PacketTime is the time the tables give to a packet, at the rate; 0 gives 1 024.
 	PacketTime int
+	// Timescale is the one of the header of the sound, a hostile number; 0 gives the rate.
+	Timescale int
 	// TablesLast puts the tables after the packets.
 	TablesLast bool
 	// WideOffsets writes the offsets on 64 bits; WideBoxes the size of the box of the packets.
@@ -165,6 +169,7 @@ func (v Video) filled() Video {
 	set(&v.Rate, 44100)
 	set(&v.Channels, 2)
 	set(&v.PacketTime, packetSamples)
+	set(&v.Timescale, v.Rate)
 	set(&v.Packets, Seconds(2, v.Rate))
 	if v.Defect == SoundOnSecondSound {
 		v.SoundTracks = 2
@@ -225,7 +230,7 @@ func (v Video) Bytes() []byte {
 	}}
 	for n := range max(0, v.SoundTracks) {
 		tracks = append(tracks, &track{
-			handler: "soun", timescale: v.Rate, packetTime: v.PacketTime, perChunk: soundPerChunk,
+			handler: "soun", timescale: v.Timescale, packetTime: v.PacketTime, perChunk: soundPerChunk,
 			packets: v.Sound(n + 1), description: v.soundDescription(),
 		})
 	}
@@ -427,6 +432,8 @@ func (v Video) offsets(tracks []*track, t *track, is, image func(Defect) bool, b
 		offsets[1] = offsets[0]
 	case is(SoundTouchesSound):
 		offsets[1] = offsets[0] + uint64(len(t.chunk(0))) - 1
+	case is(SoundTouchesEnd): // the second chunk, just after an image chunk
+		offsets[1]--
 	case is(SoundOnSecondSound):
 		offsets[1] = base + tracks[2].offsets[1]
 	}

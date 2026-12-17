@@ -65,6 +65,11 @@ Before building a user's batch, and after reconciling and following that user's 
 - **WHEN** the pass runs
 - **THEN** no batch is sent and a log line gives the reason `budget_reached`
 
+#### Scenario: A budget reached while the reels are listened to stops the batch
+- **GIVEN** an `extracted` public reel, and a call of an edition that brings the month's spend to `MONTHLY_BUDGET_USD` while its voice is transcribed
+- **WHEN** the nightly pass runs
+- **THEN** no batch is sent, the reel stays `extracted` with its transcript, and a log line gives the reason `budget_reached`
+
 #### Scenario: The transcriptions count in the nightly guard
 - **GIVEN** `MONTHLY_BUDGET_USD` 5, ended batches of the user created this Paris month costing 4.50, transcriptions of the user this Paris month costing 0.50, and one `extracted` public item
 - **WHEN** the pass runs
