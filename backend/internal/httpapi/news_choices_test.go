@@ -14,7 +14,7 @@ import (
 	"github.com/ghislain95/hippo/backend/internal/store/storetest"
 )
 
-// The scenarios of openspec/changes/news-sources/specs/news-choices/spec.md, one subtest per
+// The scenarios of openspec/specs/news-choices/spec.md, one subtest per
 // scenario, named after it, grouped by requirement: here reading and changing the choices. Finding a
 // feed is in news_find_test.go, adding and correcting a source in news_sources_test.go, the users,
 // the AI and the logs in news_guard_test.go.

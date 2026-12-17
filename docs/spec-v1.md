@@ -953,7 +953,7 @@ Mise en œuvre de RG-14, RG-35, RG-36 et RG-90 par E3-07 (change `analyze-and-re
 
 ## Relevé des sources de veille
 
-Mise en œuvre de RG-110 à RG-113 par E8-01 (change `news-collect`) ; le catalogue et les thèmes (RG-126, RG-127) par E8-05 (change `news-sources`, en cours). Le service lit les flux dans la journée, sans IA, et garde ce qu'ils annoncent. Le package `internal/news` décide quoi lire et enregistre ; `internal/extraction` télécharge et lit les flux ([conventions](dev/conventions-backend.md#http-sortant)). Aucune route de l'API ne rend les articles relevés. Les thèmes et les sources se lisent et se changent par [leurs routes](#thèmes-et-sources-de-veille).
+Mise en œuvre de RG-110 à RG-113 par E8-01 (change `news-collect`) ; le catalogue et les thèmes (RG-126, RG-127) par E8-05 (change `news-sources`). Le service lit les flux dans la journée, sans IA, et garde ce qu'ils annoncent. Le package `internal/news` décide quoi lire et enregistre ; `internal/extraction` télécharge et lit les flux ([conventions](dev/conventions-backend.md#http-sortant)). Aucune route de l'API ne rend les articles relevés. Les thèmes et les sources se lisent et se changent par [leurs routes](#thèmes-et-sources-de-veille).
 
 **Interrupteur** — `NEWS_ENABLED`, `false` par défaut. Toute autre valeur que `true` ou `false` arrête le démarrage. Sans lui :
 
@@ -1037,7 +1037,7 @@ Un relevé lit les sources une par une, et relit l'état de chacune juste avant 
 
 ## Édition du matin
 
-Mise en œuvre de RG-114 à RG-121 par E8-02 (changes `news-edition`, puis `news-writing` pour l'IA) ; les thèmes lus en base par E8-05 (change `news-sources`, en cours). Le package `internal/edition` décide quand faire l'édition, ce qui y entre et dans quel ordre ; `internal/newswriting` interroge l'IA et contrôle ses réponses ; le store lit et écrit. Sans clé d'API, chaque édition est faite [sans l'IA](#sans-lia), et aucun site n'est interrogé. Trois routes de l'API donnent les éditions et les marquent lues ([Lire une édition](#lire-une-édition), E8-03, change `news-today`) ; l'appli les montre dans Aujourd'hui ([L'édition dans l'appli](#lédition-dans-lappli)). Pas d'interrupteur à part : `NEWS_ENABLED` met en marche le relevé et l'édition.
+Mise en œuvre de RG-114 à RG-121 par E8-02 (changes `news-edition`, puis `news-writing` pour l'IA) ; les thèmes lus en base par E8-05 (change `news-sources`). Le package `internal/edition` décide quand faire l'édition, ce qui y entre et dans quel ordre ; `internal/newswriting` interroge l'IA et contrôle ses réponses ; le store lit et écrit. Sans clé d'API, chaque édition est faite [sans l'IA](#sans-lia), et aucun site n'est interrogé. Trois routes de l'API donnent les éditions et les marquent lues ([Lire une édition](#lire-une-édition), E8-03, change `news-today`) ; l'appli les montre dans Aujourd'hui ([L'édition dans l'appli](#lédition-dans-lappli)). Pas d'interrupteur à part : `NEWS_ENABLED` met en marche le relevé et l'édition.
 
 **Quand elle est faite** — la boucle du [relevé](#relevé-des-sources-de-veille) appelle l'édition à la fin de chacun de ses tours, 15 minutes d'écart au plus. Pour chaque utilisateur, à l'heure de Paris :
 
@@ -1304,7 +1304,7 @@ Le prix : une requête de plus après une synchronisation.
 
 ### Thèmes et sources de veille
 
-E8-05, change `news-sources`, en cours (17 décembre 2026) ; RG-126, RG-127. `news.Choices` porte les règles, le store fait les vérifications qui lisent la base dans la transaction qui écrit ; les réponses exactes sont dans le contrat (étiquette `news`). Un refus n'écrit rien. Rien de ces routes n'atteint l'IA (RG-12). Elles répondent aussi quand la veille est coupée ([interrupteur](#relevé-des-sources-de-veille)). L'écran : [Ta veille dans l'appli](#ta-veille-dans-lappli).
+E8-05, change `news-sources` (17 décembre 2026) ; RG-126, RG-127. `news.Choices` porte les règles, le store fait les vérifications qui lisent la base dans la transaction qui écrit ; les réponses exactes sont dans le contrat (étiquette `news`). Un refus n'écrit rien. Rien de ces routes n'atteint l'IA (RG-12). Elles répondent aussi quand la veille est coupée ([interrupteur](#relevé-des-sources-de-veille)). L'écran : [Ta veille dans l'appli](#ta-veille-dans-lappli).
 
 **Lire** (`GET /api/news`) — les choix se lisent dans un seul instantané, et la réponse porte `Cache-Control: no-store`. Les états d'une source sont dans le [glossaire](glossary.md#veille). Trois nombres se ressemblent :
 
@@ -1810,7 +1810,7 @@ L'heure est relue à minuit et au retour au premier plan : une appli laissée ou
 
 ### Ta veille dans l'appli
 
-Change `news-sources` (E8-05, en cours, 17 décembre 2026), RG-126 et RG-127. La page où se règlent les thèmes et les sources de la veille. Ce que fait le serveur : [Thèmes et sources de veille](#thèmes-et-sources-de-veille). Textes et cas exacts : spec OpenSpec `news-choices-screen`. Code : [conventions de l'appli](dev/conventions-app.md#organisation).
+Change `news-sources` (E8-05, 17 décembre 2026), RG-126 et RG-127. La page où se règlent les thèmes et les sources de la veille. Ce que fait le serveur : [Thèmes et sources de veille](#thèmes-et-sources-de-veille). Textes et cas exacts : spec OpenSpec `news-choices-screen`. Code : [conventions de l'appli](dev/conventions-app.md#organisation).
 
 **L'ouvrir** — par « Régler ta veille », sous l'édition, ou par « Thèmes et sources », dans Réglages. Réglages se ferme alors : la page est toujours dans Aujourd'hui.
 
@@ -2114,8 +2114,8 @@ Le détail des étapes est dans la [backlog](backlog.md).
 ## V2 : décisions déjà prises
 
 - **Articles de veille** : à part des éléments ; seul un article gardé suit le pipeline des captures, avec la source `rss` ([ADR-0041](adr/0041-articles-de-veille-a-part.md)).
-- **Sources de départ** : toutes actives dès le départ ([relevé](#relevé-des-sources-de-veille)), sans les releases GitHub, que le `robots.txt` de github.com refuse. Leur choix dans l'appli : [Ta veille](#ta-veille-dans-lappli) (change `news-sources`, en cours).
-- **Thèmes suivis**, déclarés en langage naturel : [seize proposés](prompt/edition/README.md#les-seize-thèmes), dont cinq suivis au départ. Leur choix dans l'appli : [Ta veille](#ta-veille-dans-lappli) (change `news-sources`, en cours).
+- **Sources de départ** : toutes actives dès le départ ([relevé](#relevé-des-sources-de-veille)), sans les releases GitHub, que le `robots.txt` de github.com refuse. Leur choix dans l'appli : [Ta veille](#ta-veille-dans-lappli) (change `news-sources`).
+- **Thèmes suivis**, déclarés en langage naturel : [seize proposés](prompt/edition/README.md#les-seize-thèmes), dont cinq suivis au départ. Leur choix dans l'appli : [Ta veille](#ta-veille-dans-lappli) (change `news-sources`).
 - **[Édition du matin](#édition-du-matin)** : l'actualité générale d'abord, Ta veille en dessous. Longueur, pertinence, à la une et phrases rédigées : RG-114 et RG-117 à RG-121. Lecture dans Aujourd'hui : RG-122 à RG-124 ([écrans](#lédition-dans-lappli)). Reste à faire : la notification locale.
 - **Actualités** : sources de lignes éditoriales variées, chaque événement lié à ses sources.
 - **Importance** : pour les actualités uniquement, sans alerte en temps réel (RG-117).

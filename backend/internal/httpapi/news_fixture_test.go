@@ -28,7 +28,7 @@ import (
 	"github.com/ghislain95/hippo/backend/internal/store"
 )
 
-// The fixture of the scenarios of openspec/changes/news-sources/specs/news-choices/spec.md: the API,
+// The fixture of the scenarios of openspec/specs/news-choices/spec.md: the API,
 // the rounds of readings and the editions on one database, one clock and fictional sites.
 
 // newsSites are the sites of a test: every host under « .example », a domain each, is one server on
