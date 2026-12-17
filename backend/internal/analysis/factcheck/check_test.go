@@ -372,10 +372,10 @@ func TestHostileSources(t *testing.T) {
 // the length read 4 times takes as long as the whole when each step is linear. A quadratic step takes
 // 4 times less in quarters: one that costs twice the rest makes the whole twice as long, and fails.
 // No limit in seconds holds: under -race, a loaded CI machine is 40 times slower than a quiet one.
-// Both sides last as long, so the load cuts into both alike, where a short run alone slips between
-// two interruptions. It may still fall on one side: one good pair is enough, out of 10, or of those
-// of the first minute, 3 at least. The first try reads the quarter once only: enough on most runs,
-// for half the time. The last run is on the whole length.
+// The first try reads the quarter once, for 4: enough on most runs, for a third less time. From the
+// second, both sides last as long, so the load cuts into both alike, where a short run alone slips
+// between two interruptions. One good pair is enough, out of 10, or of those of the first minute, 3 at
+// least. The last run is on the whole length.
 func followsLength(t *testing.T, size int, run func(n int)) {
 	t.Helper()
 	const harmless = 50 * time.Millisecond // below it, the clock measures its own noise
