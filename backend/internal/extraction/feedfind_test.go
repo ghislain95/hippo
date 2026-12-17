@@ -202,6 +202,37 @@ func TestFindFeed(t *testing.T) {
 		}
 	})
 
+	t.Run("a site that redirects to its usual port is asked, and kept, without it", func(t *testing.T) {
+		w := newWeb(t)
+		const home = "https://accueil.example.com:443/"
+		w.handle(findSite+"/", func(rw http.ResponseWriter, r *http.Request) { http.Redirect(rw, r, home, http.StatusFound) })
+		serve := func(contentType string, body []byte) http.HandlerFunc {
+			return func(rw http.ResponseWriter, _ *http.Request) {
+				rw.Header().Set("Content-Type", contentType)
+				_, _ = rw.Write(body)
+			}
+		}
+		for _, host := range []string{"https://accueil.example.com", "https://accueil.example.com:443"} {
+			w.handle(host+"/", serve("text/html", declaring()))
+			w.handle(host+"/feed", serve("text/xml", []byte(marshFeed)))
+		}
+		if found, err := finder(w, testPolicy).Find(ctx, findSite+"/"); err != nil || found.URL != "https://accueil.example.com/feed" {
+			t.Errorf("%+v, %v; want https://accueil.example.com/feed", found, err)
+		}
+
+		// A page that declares itself is not asked twice for it.
+		for _, host := range []string{"https://accueil.example.com", "https://accueil.example.com:443"} {
+			w.handle(host+"/", serve("text/html", declaring(feedLink("/"), feedLink("/feed"))))
+		}
+		before := len(w.askedPaths())
+		if _, err := finder(w, testPolicy).Find(ctx, findSite+"/"); err != nil {
+			t.Fatal(err)
+		}
+		if asked := w.askedPaths()[before:]; len(asked) != 3 {
+			t.Errorf("requests %q, want the address, the page it leads to, then the feed", asked)
+		}
+	})
+
 	t.Run("what a feed does not say comes from its site", func(t *testing.T) {
 		const item = `<item><title>Un titre</title><link>https://le-marais.example.com/a</link></item>`
 		for link, want := range map[string]string{
@@ -437,19 +468,21 @@ func TestFindFeedRobots(t *testing.T) {
 		rules    string   // of findSite, 404 for ""
 		status   int      // of its file, 200 for 0
 		linkOnly bool
+		unread   bool
 	}{
-		{"every page refused", []string{findSite + "/a", findSite + "/b"}, refusesClaude, 0, true},
-		{"no file", []string{findSite + "/a"}, "", 0, false},
-		{"a file that cannot be read", []string{findSite + "/a"}, refusesClaude, 503, false},
-		{"a refusal answered to the file itself", []string{findSite + "/a"}, refusesClaude, 403, false},
-		{"another folder refused", []string{findSite + "/a"}, "User-agent: *\nDisallow: /prive/\n", 0, false},
-		{"one of the three latest allowed", []string{findSite + "/prive/a", findSite + "/b", findSite + "/prive/c"}, "User-agent: *\nDisallow: /prive/\n", 0, false},
-		{"the three latest refused, an older one allowed", []string{findSite + "/a", findSite + "/prive/b", findSite + "/prive/c", findSite + "/prive/d"}, "User-agent: *\nDisallow: /prive/\n", 0, true},
-		{"pages of another site, which allows them", []string{other + "/a"}, refusesClaude, 0, false},
-		{"no article, the site refused", nil, refusesClaude, 0, true},
-		{"no article, the site allowed", nil, "User-agent: *\nDisallow: /prive/\n", 0, false},
-		{"no article but one without a page, the site refused", []string{"mailto:a@example.com"}, refusesClaude, 0, true},
-		{"the latest without a page, the others refused", []string{findSite + "/a", findSite + "/b", "", "mailto:a@example.com"}, refusesClaude, 0, true},
+		{"every page refused", []string{findSite + "/a", findSite + "/b"}, refusesClaude, 0, true, false},
+		{"no file", []string{findSite + "/a"}, "", 0, false, false},
+		{"a file that cannot be read", []string{findSite + "/a"}, refusesClaude, 503, false, true},
+		{"a refusal answered to the file itself", []string{findSite + "/a"}, refusesClaude, 403, false, true},
+		{"another folder refused", []string{findSite + "/a"}, "User-agent: *\nDisallow: /prive/\n", 0, false, false},
+		{"one of the three latest allowed", []string{findSite + "/prive/a", findSite + "/b", findSite + "/prive/c"}, "User-agent: *\nDisallow: /prive/\n", 0, false, false},
+		{"the three latest refused, an older one allowed", []string{findSite + "/a", findSite + "/prive/b", findSite + "/prive/c", findSite + "/prive/d"}, "User-agent: *\nDisallow: /prive/\n", 0, true, false},
+		{"pages of another site, which allows them", []string{other + "/a"}, refusesClaude, 0, false, false},
+		{"no article, the site refused", nil, refusesClaude, 0, true, false},
+		{"no article, the site allowed", nil, "User-agent: *\nDisallow: /prive/\n", 0, false, false},
+		{"no article but one without a page, the site refused", []string{"mailto:a@example.com"}, refusesClaude, 0, true, false},
+		{"the latest without a page, the others refused", []string{findSite + "/a", findSite + "/b", "", "mailto:a@example.com"}, refusesClaude, 0, true, false},
+		{"a page allowed beside a file that cannot be read", []string{findSite + "/a", other + "/b"}, refusesClaude, 503, false, false},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			w := newWeb(t)
@@ -461,8 +494,8 @@ func TestFindFeedRobots(t *testing.T) {
 				})
 			}
 			found, err := finder(w, testPolicy).Find(ctx, findSite+"/feed")
-			if err != nil || found.LinkOnly != c.linkOnly {
-				t.Errorf("link-only %t, %v; want %t", found.LinkOnly, err, c.linkOnly)
+			if err != nil || found.LinkOnly != c.linkOnly || found.RulesUnread != c.unread {
+				t.Errorf("link-only %t, rules unread %t, %v; want %t and %t", found.LinkOnly, found.RulesUnread, err, c.linkOnly, c.unread)
 			}
 			if n := w.requestsTo(findSite + "/robots.txt"); n > 1 {
 				t.Errorf("robots.txt asked %d times, want once at most", n)

@@ -334,6 +334,30 @@ func TestLookupRobots(t *testing.T) {
 		}
 	})
 
+	t.Run("An address given again on a day its rules cannot be read keeps the refusal seen before", func(t *testing.T) {
+		f := startedNews(t)
+		for _, host := range []string{"gazette.example", "nouvelle.example"} {
+			f.sites.feed(host+"/feed", "La Gazette")
+		}
+		f.sites.refuseClaude("gazette.example")
+		gazette := f.added(t, "gazette.example/feed").ID
+		unreadable := func(host string) { f.sites.status(host+"/robots.txt", http.StatusServiceUnavailable) }
+		unreadable("gazette.example")
+		if feed := f.patched(t, gazette, members{"address": "gazette.example/feed?utm_source=a"}); !feed.LinkOnly {
+			t.Errorf("source %+v, want it link-only still", feed)
+		}
+		f.sites.status("gazette.example/robots.txt", http.StatusNotFound) // its site answers, and accepts
+		if feed := f.patched(t, gazette, members{"address": "gazette.example/feed"}); feed.LinkOnly {
+			t.Errorf("source %+v, want what its site says now", feed)
+		}
+		f.sites.refuseClaude("gazette.example")
+		f.patched(t, gazette, members{"address": "gazette.example/feed"})
+		unreadable("nouvelle.example")
+		if feed := f.patched(t, gazette, members{"address": "nouvelle.example/feed"}); feed.LinkOnly {
+			t.Errorf("source %+v, want nothing of the refusal of another site", feed)
+		}
+	})
+
 	t.Run("An unreadable robots.txt is not a refusal for good", func(t *testing.T) {
 		f := startedNews(t)
 		f.sites.feed("gazette.example/feed", "La Gazette", feedItem("a", f.clock.Now()))

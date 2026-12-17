@@ -491,6 +491,9 @@ func (c *Choices) addressFor(ctx context.Context, current store.ChosenFeed, addr
 	if known != nil && known.Key == current.Key {
 		to.URL, to.Also, to.Own = known.URL, []string{found.URL, found.FinalURL}, false
 	}
+	if found.RulesUnread && current.LinkOnly && capture.Normalize(to.URL) == capture.Normalize(current.URL) {
+		to.LinkOnly = true // the refusal seen before stands until its site says otherwise
+	}
 	if c.catalogue.source(current.Key) == nil {
 		to.Site = found.Site // the catalogue gives the one of its own sources
 	}

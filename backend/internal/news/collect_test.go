@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -24,6 +25,19 @@ import (
 // deletion.
 func TestCollectArticles(t *testing.T) {
 	t.Parallel()
+
+	t.Run("a network down is told as such when a source is cut during the round", func(t *testing.T) {
+		h := newHarness(t, "2026-12-15 05:00", marais, octet)
+		h.sites.setDown(true)
+		h.sites.onResolve = sync.OnceFunc(func() { storetest.SetFeedActive(t, h.st, h.userID, octet.Key, false) })
+		h.start()
+		if f := h.feed(marais); f.FailingSince != nil || f.LastAttempt != nil || h.feed(octet).Active {
+			t.Errorf("source %+v, want no failure of its own, and octet cut", f)
+		}
+		if lines := h.logLines("news round"); len(lines) != 1 || lines[0]["outcome"] != "network" {
+			t.Errorf("log lines %v, want one round without network", lines)
+		}
+	})
 
 	t.Run("An entry without title, link or date is ignored", func(t *testing.T) {
 		h := newHarness(t, "2026-12-15 05:00", marais)

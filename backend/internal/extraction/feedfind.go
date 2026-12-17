@@ -81,7 +81,10 @@ type FoundFeed struct {
 	Language string // « fr », « en »; "" when not said
 	// LinkOnly: the rules of the site refuse the AI the pages of its latest articles (RG-112).
 	LinkOnly bool
-	Entries  []FeedEntry
+	// RulesUnread: none of these pages is allowed, and the rules of one at least could not be read.
+	// LinkOnly is then false for want of an answer.
+	RulesUnread bool
+	Entries     []FeedEntry
 }
 
 // FeedFinderOptions configures a FeedFinder.
@@ -292,7 +295,7 @@ func isSiteName(host string) bool {
 // siteAnswer is what a site answered to one request: a feed, or a page when its url is set beside a
 // failure.
 type siteAnswer struct {
-	url         *url.URL // where the request led
+	url         *url.URL // where the request led, in one form
 	contentType string
 	body        []byte // its beginning, MaxFeedSize at most
 	channel     feedChannel
@@ -313,7 +316,7 @@ func (f *FeedFinder) ask(ctx context.Context, target *url.URL) (siteAnswer, *Fin
 	case !isSuccess(resp.Status):
 		return siteAnswer{}, &FindError{Reason: FindUnreachable}
 	}
-	answer := siteAnswer{url: resp.URL, contentType: resp.ContentType, body: resp.Body}
+	answer := siteAnswer{url: oneForm(resp.URL), contentType: resp.ContentType, body: resp.Body}
 	if answer.channel, answer.entries, _, err = parseFeed(resp.Body); err != nil {
 		return answer, &FindError{Reason: FindNoFeed}
 	}
@@ -330,17 +333,19 @@ func (f *FeedFinder) found(ctx context.Context, target *url.URL, feed siteAnswer
 	if read, err := idna.Display.ToUnicode(host); err == nil {
 		host = read // as a reader writes it
 	}
+	refused, unread := f.refusesAI(ctx, feed.entries, &site)
 	return FoundFeed{
-		URL: target.String(), FinalURL: oneForm(feed.url).String(),
+		URL: target.String(), FinalURL: feed.url.String(),
 		Name: firstOf(feed.channel.Name, host), Site: host, Language: feed.channel.Language,
-		LinkOnly: f.refusesAI(ctx, feed.entries, &site), Entries: feed.entries,
+		LinkOnly: refused, RulesUnread: unread, Entries: feed.entries,
 	}
 }
 
 // refusesAI tells whether the rules of their sites refuse the AI the pages of the latest articles, all
-// of them, or the first page of site without any. Rules that cannot be read refuse nothing here: the
-// article of each morning is checked again, strictly (RG-121).
-func (f *FeedFinder) refusesAI(ctx context.Context, entries []FeedEntry, site *url.URL) bool {
+// of them, or the first page of site without any. Rules that cannot be read refuse nothing here, the
+// article of each morning being checked again, strictly (RG-121): unread tells it, unless another of
+// the pages is allowed.
+func (f *FeedFinder) refusesAI(ctx context.Context, entries []FeedEntry, site *url.URL) (refused, unread bool) {
 	// Its own reader for each search: what a site answers is not kept for the next.
 	reader := &SiteReader{
 		fetcher: f.fetcher, robotsTimeout: RobotsTimeout, robotsLeft: f.timeout, now: time.Now, sites: map[string]siteRules{},
@@ -355,11 +360,12 @@ func (f *FeedFinder) refusesAI(ctx context.Context, entries []FeedEntry, site *u
 		pages = []*url.URL{{Scheme: site.Scheme, Host: site.Host, Path: "/"}}
 	}
 	for _, page := range pages {
-		if !reader.refuses(ctx, page) {
-			return false
+		if reader.allowed(ctx, page) {
+			return false, false
 		}
+		unread = unread || !reader.refuses(ctx, page)
 	}
-	return true
+	return !unread, unread
 }
 
 // IsArticle tells whether an entry has a title and a web link.
@@ -386,7 +392,7 @@ func declaredFeeds(ctx context.Context, page siteAnswer) (feeds []*url.URL) {
 	tokens := html.NewTokenizer(decoded)
 	tokens.SetMaxBuf(maxPageToken)
 	base, based := page.url, false
-	seen := map[string]bool{oneForm(page.url).String(): true}
+	seen := map[string]bool{page.url.String(): true}
 	for len(feeds) < maxDeclaredFeeds && ctx.Err() == nil {
 		kind := tokens.Next()
 		if kind == html.ErrorToken { // the end, or a token too long

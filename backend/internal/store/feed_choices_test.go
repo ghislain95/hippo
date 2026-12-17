@@ -278,6 +278,34 @@ func TestNewsChangesRefused(t *testing.T) {
 		}
 	})
 
+	t.Run("a reading asked before a retry is not saved", func(t *testing.T) {
+		st, path, userID := start(t)
+		id := storetest.FeedID(t, st, userID, "le-marais")
+		if _, err := st.SaveReading(t.Context(), userID, id, store.FeedReading{At: feedTime}); err != nil {
+			t.Fatal(err)
+		}
+		asked, err := st.ActiveFeed(t.Context(), userID, id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := st.ForgetFailure(t.Context(), userID, id); err != nil {
+			t.Fatal(err)
+		}
+		later := feedTime.Add(2 * time.Hour)
+		if _, err := st.SaveReading(t.Context(), userID, id, store.FeedReading{Asked: &asked, At: later, ETag: `"v1"`}); !errors.Is(err, store.ErrNotFound) {
+			t.Errorf("SaveReading: %v, want ErrNotFound", err)
+		}
+		if f := storetest.Feeds(t, path, userID)["le-marais"]; f.LastAttempt != nil || f.ETag != "" {
+			t.Errorf("source %+v, want it still to ask at once, in full", f)
+		}
+		if asked, err = st.ActiveFeed(t.Context(), userID, id); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := st.SaveReading(t.Context(), userID, id, store.FeedReading{Asked: &asked, At: later}); err != nil {
+			t.Errorf("SaveReading of the source as it is: %v", err)
+		}
+	})
+
 	t.Run("a reading of a former address is not saved", func(t *testing.T) {
 		st, path, userID := start(t)
 		id := storetest.FeedID(t, st, userID, "le-marais")

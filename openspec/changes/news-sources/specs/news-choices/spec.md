@@ -208,12 +208,17 @@ Looking for a feed, adding, correcting and retrying a source SHALL contact a pub
 - **THEN** the answer is `409 site-unreachable` within the time allowed, and the API answers other requests meanwhile
 
 ### Requirement: The user is told whether the AI may read a source
-The rules of `robots.txt` for `Claude-User` SHALL be read for the pages of the latest articles of a feed. When they refuse them all, the source SHALL be link-only: accepted in the Actualités, refused for a topic with `409 ai-refused`. A file that cannot be read SHALL not make a source link-only (RG-112, RG-121, RG-127).
+The rules of `robots.txt` for `Claude-User` SHALL be read for the pages of the latest articles of a feed. When they refuse them all, the source SHALL be link-only: accepted in the Actualités, refused for a topic with `409 ai-refused`. A file that cannot be read SHALL not make a source link-only, nor take that mark from one whose address does not change (RG-112, RG-121, RG-127).
 
 #### Scenario: A site that refuses the AI enters the general news only
 - **GIVEN** a site whose `robots.txt` refuses `Claude-User`
 - **WHEN** the user looks for it, adds it to a topic, then to the Actualités, and it is read
 - **THEN** the answers are `200` with the refusal, `409 ai-refused`, then `201`, and its articles have no summary
+
+#### Scenario: An address given again on a day its rules cannot be read keeps the refusal seen before
+- **GIVEN** a general source link-only because its site refused the AI
+- **WHEN** the user gives it the same address while its `robots.txt` answers `503`, then once its site accepts the AI
+- **THEN** it is link-only, then no longer
 
 #### Scenario: An unreadable robots.txt is not a refusal for good
 - **GIVEN** a site whose `robots.txt` answers `503` on that day

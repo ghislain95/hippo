@@ -967,7 +967,8 @@ Les textes des thèmes sont avec [les consignes](prompt/edition/README.md#les-se
 
 **Quand une source est lue** — il y a 12 heures de relevé par jour, les heures impaires de Paris, changements d'heure compris. Seules comptent les sources **à lire** : celles qui ne sont pas coupées et, hors Actualités, qu'un thème suivi utilise (RG-127). Une telle source est lue dans l'un de ces cas :
 
-- elle n'a jamais été lue, vient d'être remise ou reliée à un thème, ou sa dernière lecture est dans le futur (horloge fausse) : elle est alors relue en entier, sans validateur ;
+- elle vient d'être remise, ou reliée à un thème quand aucun ne l'utilisait ;
+- elle n'a jamais été lue, ou sa dernière lecture est dans le futur (horloge fausse) : elle est alors relue en entier, sans validateur ;
 - sa dernière lecture précède la dernière heure de relevé, et elle n'est pas en échec, ou l'était depuis 24 heures au plus à cette heure-là ;
 - elle est en échec depuis plus de 24 heures, et sa dernière lecture précède de plus de 22 h 30 la dernière heure de relevé. À 24 heures pile, la demande glisserait de 2 heures chaque jour.
 
@@ -1316,7 +1317,7 @@ Les articles retenus sont ceux relevés depuis 30 jours dont la page est dans un
 **Changer une source** (`updateFeed`) — tout ou rien.
 
 - **Couper** garde ses liens et ses articles. **Remettre** une source, ou la relier à un thème quand aucun ne l'utilisait, la fait lire dans les 15 minutes, en échec ou non ([relevé](#relevé-des-sources-de-veille)).
-- **Nouvelle adresse** : cherchée comme ci-dessus. Nom, liens et articles restent ; validateurs, dernière lecture et échec sont effacés. Le catalogue ne la corrige plus (`own_address`), sauf si c'est celle qu'il donne à cette source. C'est le seul moyen de retirer le lien seul : la réponse du site fait alors foi, sauf si le catalogue donne cette adresse en lien seul.
+- **Nouvelle adresse** : cherchée comme ci-dessus. Nom, liens et articles restent ; validateurs, dernière lecture et échec sont effacés. Le catalogue ne la corrige plus (`own_address`), sauf si c'est celle qu'il donne à cette source. C'est le seul moyen de retirer le lien seul : la réponse du site fait alors foi, sauf si le catalogue donne cette adresse en lien seul. Si ses règles ne peuvent pas être lues ce jour-là et que l'adresse ne change pas, la source reste en lien seul.
 - **Nouvelle adresse d'un site qui refuse l'IA** : une source d'Actualités passe en lien seul et perd ses résumés. Toute autre est refusée (`ai-refused`), sauf à l'adresse que le catalogue lui donne, et si elle ne sert que des thèmes pour lesquels il la propose.
 
 **Réessayer** (`retryFeed`) — demande le flux tout de suite, sans `robots.txt`. S'il répond, l'échec, la dernière lecture et les validateurs sont effacés, et le relevé lit la source dans les 15 minutes, si la veille est en marche. Les articles ne sont jamais enregistrés ici : à côté d'une édition en train de se faire, ils ne seraient ni dans celle-là, ni nouveaux pour la suivante. S'il ne répond pas, rien n'est écrit.
