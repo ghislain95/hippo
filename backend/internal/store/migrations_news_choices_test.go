@@ -14,7 +14,7 @@ import (
 
 // newsChoicesVersion is the number of *_news_choices.sql: the one place of this file to change when
 // the migration is renumbered (with latestVersion, and beforeNewsChoices of storetest).
-const newsChoicesVersion = 23
+const newsChoicesVersion = 24
 
 // fortyFourSources are fictional sources, as many as a service before the choices has.
 func fortyFourSources() []store.FeedSource {

@@ -26,6 +26,7 @@ import { writeAnswers } from '@/testing/fakeWrites';
 import {
   allTexts,
   chooseFromMenu,
+  ficheMenu,
   goBack,
   inTab,
   inTop,
@@ -209,6 +210,24 @@ describe('An item without fiche says why', () => {
     expect(
       fiche().getByText("Cet élément n'aura pas de fiche : il reste lisible et cherchable."),
     ).toBeVisible();
+  });
+
+  test('A link-only item offers its original and no analysis', async () => {
+    const linkOnly = { status: 'extracted', content_ok: null, link_only: true } as const;
+    for (const isPrivate of [false, true]) {
+      await openFiche([anItem({ title: 'Les dockers', ...linkOnly, is_private: isPrivate })]);
+
+      expect(fiche().getByText('Pas de fiche')).toBeVisible();
+      expect(
+        fiche().getByText(
+          "Son site refuse l'IA, ou Hippo n'a pas pu le vérifier. Seuls le titre et le lien sont gardés.",
+        ),
+      ).toBeVisible();
+      expect(original()).toBeVisible();
+      expect(fiche().queryByText(/cette nuit|jamais envoyé/)).toBeNull();
+      expect(ficheMenu().getByRole('button', { name: 'Corriger…' })).toBeVisible();
+      expect(screen.queryByRole('button', { name: /nalyser|Relancer/ })).toBeNull();
+    }
   });
 
   test('A failed item says its reason', async () => {

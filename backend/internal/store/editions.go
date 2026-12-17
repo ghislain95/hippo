@@ -62,6 +62,10 @@ type EditionArticle struct {
 	// gave is not given again (RG-114).
 	NormalizedURL string
 	PublishedAt   time.Time
+	// LinkOnly: nothing of it may be sent to the AI (RG-112). A link-only source announced this page,
+	// this one or another, cut or not, in any article kept, or its site refused the AI that morning (RG-121):
+	// what its publisher refuses does not reach the AI through an aggregator.
+	LinkOnly bool
 }
 
 // EditionFacts is what decides whether an edition is due (news-edition design D2, D3). A date is
@@ -118,12 +122,8 @@ type EditionCandidate struct {
 	ID      int64
 	Section string
 	// New: collected since the previous edition. The others were there for it, and did not enter.
-	New bool
-	// LinkOnly: nothing of it may be sent to the AI (RG-112). A link-only source announced this page,
-	// this one or another, cut or not, in any article kept: what its publisher refuses does not reach
-	// the AI through an aggregator.
-	LinkOnly bool
-	Summary  string // "" without any, and for a link-only page
+	New     bool
+	Summary string // "" without any, and for a link-only page
 	EditionArticle
 }
 
@@ -259,9 +259,9 @@ func saveStory(ctx context.Context, tx *sql.Tx, userID string, editionID int64, 
 	}
 	for i, a := range story.Articles {
 		if _, err := tx.ExecContext(ctx,
-			`INSERT INTO edition_articles (user_id, story_id, position, source, media, title, url, normalized_url, published_at)
-			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-			userID, storyID, i+1, a.Source, a.Media, a.Title, a.URL, a.NormalizedURL, a.PublishedAt.UTC().Format(TimeLayout)); err != nil {
+			`INSERT INTO edition_articles (user_id, story_id, position, source, media, title, url, normalized_url, published_at, link_only)
+			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			userID, storyID, i+1, a.Source, a.Media, a.Title, a.URL, a.NormalizedURL, a.PublishedAt.UTC().Format(TimeLayout), a.LinkOnly); err != nil {
 			return fmt.Errorf("article: %w", err)
 		}
 	}

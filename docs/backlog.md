@@ -584,7 +584,12 @@ Deux moitiés, séparées le 17 décembre 2026 :
 
 ### E7-05 — Portions et liste de courses · M
 
-- Changer le nombre de portions recalcule les quantités ; les ingrédients s'ajoutent à une liste de courses.
+RG-108 · RG-109
+
+Cadrée avec Ghislain le 17 décembre 2026, en deux moitiés :
+
+- ✅ Changer le nombre de portions recalcule les quantités, dans la fiche, dans « Pas à pas » et dans les étapes, sans IA (RG-108) : terminé le 17 décembre 2026 par le change `recipe-portions` ([archive](../openspec/changes/archive/2026-12-17-recipe-portions/proposal.md)). L'appli est à réinstaller.
+- Les ingrédients s'ajoutent à une liste de courses, ouverte depuis la Bibliothèque, rangée par rayon du magasin, lisible et modifiable sans réseau (RG-109) : change `shopping-list`.
 
 ## E8 — Veille (V2)
 
@@ -596,7 +601,7 @@ Cadré avec Ghislain les 15 et 16 décembre 2026 : sept changes, dans l'ordre. E
 | E8-02 | Composer l'édition du matin, première moitié, sans IA : grouper les articles par événement, garder ceux que plusieurs médias annoncent, sept sources de plus (RG-114 à RG-116) | `news-edition` | ✅ |
 | E8-02 | Composer l'édition du matin, seconde moitié, avec l'IA : tri par sujet suivi (cinq sujets de départ et leurs textes), pertinence et importance, réunion des groupes d'un même événement, aussi entre deux langues, phrases rédigées et vérifiées. Relire le `robots.txt` des médias avant tout envoi. Décidé le 15 décembre 2026 : Haiku 5.5 en appel direct le matin, 1 $ par mois au plus, pris dans les 5 $ du budget mensuel (RG-81, RG-117 à RG-121, [ADR-0044](adr/0044-edition-en-appels-directs.md)) | `news-writing` | ✅ |
 | E8-03 | Lire l'édition du matin dans Aujourd'hui (première version utilisable). Idée de Ghislain du 3 décembre 2026 : l'actualité générale d'abord, l'actualité tech en dessous (RG-122 à RG-124) | `news-today` | ✅ |
-| E8-04 | Garder un article de veille : il devient un élément ; régler le cas d'une source en lien seul | `news-keep` | À cadrer |
+| E8-04 | Garder un article de l'édition : il devient un élément et reçoit sa fiche ; celui d'un média qui refuse l'IA est gardé en lien seul (RG-112, RG-125). Une pastille marque les médias qui acceptent l'IA (RG-122) | `news-keep` | ✅ |
 | E8-05 | Choisir ses thèmes et ses sources dans l'appli, sur une page « Ta veille » ouverte depuis l'édition et depuis Réglages : suivre un thème proposé avec ses sources, en changer les mots, en créer un, ne plus le suivre ; relier une source à plusieurs thèmes, en ajouter une par l'adresse de son site, couper n'importe laquelle ; distinguer une source en panne d'une source silencieuse, et voir ce que chacune apporte. La seconde section de l'édition devient « Ta veille », 10 événements au plus ; les éditions coûtent 1,50 $ par mois au plus (RG-92, RG-110, RG-111, RG-114, RG-116 à RG-118, RG-121, RG-122, RG-126, RG-127). Idée de Ghislain du 16 décembre 2026, décidée avec lui le 17 décembre 2026 | `news-sources` | En cours |
 | E8-06 | Suivre une actualité dans le temps | `news-follow` | À cadrer |
 

@@ -494,7 +494,7 @@ A fiche of template `tip` SHALL show « Astuce », the « Étapes » numbered, �
 - **THEN** « Astuce » and its text are visible, and neither « Étapes », « Matériel » nor « Précautions » is
 
 ### Requirement: The recipe template shows every part of its fiche
-A fiche of template `recipe` SHALL show « Portions », « Préparation » and « Cuisson » (in minutes, « N min ») when not null, « Ingrédients » with each quantity, name and note, the « Étapes » numbered and « Conseils », every text and number as written, an empty list or a null value without its label (RG-40, RG-41, RG-42, RG-43, ADR-0011).
+A fiche of template `recipe` SHALL show its portions in the control of `recipe-portions`, « Préparation » and « Cuisson » (in minutes, « N min ») when not null, « Ingrédients » with each quantity, name and note, the « Étapes » numbered and « Conseils », every text and number as written until the portions are changed, an empty list or a null time without its label (RG-40, RG-41, RG-42, RG-43, RG-108, ADR-0011).
 
 #### Scenario: A recipe fiche is shown whole
 - **GIVEN** an item whose fiche is the `recipe` example
@@ -504,7 +504,7 @@ A fiche of template `recipe` SHALL show « Portions », « Préparation » and �
 #### Scenario: Unknown times are left out
 - **GIVEN** the `recipe` example with `servings`, `prep_minutes` and `cook_minutes` null and no tip
 - **WHEN** its fiche is opened
-- **THEN** neither « Portions », « Préparation », « Cuisson » nor « Conseils » is visible
+- **THEN** neither « Préparation », « Cuisson » nor « Conseils » is visible, and « Portions non précisées » is
 
 ### Requirement: The ingredients of a recipe are grouped as in its export
 The ingredients SHALL keep their order; each run of consecutive ingredients of the same non-null group SHALL be under the group's name; once the fiche has a group, each run without group (null or blank) SHALL be under « Autres ingrédients »; a recipe without any group SHALL show one list without sub-heading (RG-41, RG-43).
@@ -720,3 +720,29 @@ The fiche SHALL end with « Coût de l'analyse : » and the cost of the item in 
 - **GIVEN** a copy holding an item with a cost of 1 400 millionths, and no network
 - **WHEN** its fiche is opened
 - **THEN** « Coût de l'analyse : 0,0014 $ » is visible
+
+### Requirement: An item kept as a link says why it has no fiche
+A link-only item SHALL show, instead of a template, « Pas de fiche », « Son site refuse l'IA, ou Hippo n'a pas pu le vérifier. Seuls le titre et le lien sont gardés. », and no button of analysis, in the page nor in its menu. A private one SHALL say the same (RG-112, RG-125).
+
+#### Scenario: A link-only item offers its original and no analysis
+- **GIVEN** a link-only item, then the same made private
+- **WHEN** it is opened and its menu read
+- **THEN** each time « Pas de fiche » and « Son site refuse l'IA, ou Hippo n'a pas pu le vérifier. Seuls le titre et le lien sont gardés. » are visible with the link to its original, « Corriger… » is offered, and no analysis is
+
+### Requirement: An item waiting for the night can be analysed now
+A public item at `extracted` without a fiche SHALL offer « Analyser maintenant · plein tarif » under « Fiche prévue cette nuit », after a confirmation that says its price, disabled offline with « Disponible avec le réseau ». A failed item without a fiche SHALL ask the same confirmation, which does not speak of a fiche to replace (RG-33, RG-81).
+
+#### Scenario: A waiting item is analysed at once
+- **GIVEN** a public link at `extracted` without a fiche, and a server that answers the analysis with the analysed item
+- **WHEN** « Analyser maintenant · plein tarif » is pressed and confirmed
+- **THEN** the server received one `POST /api/items/{id}/analyze`, and the fiche is shown after the sync
+
+#### Scenario: Offline a waiting item cannot be analysed
+- **GIVEN** the same item, and a server that does not answer
+- **WHEN** it is opened
+- **THEN** the button is disabled, with « Disponible avec le réseau »
+
+#### Scenario: A failed item is told of a fiche replaced only when it has one
+- **GIVEN** a failed public item without a fiche, then one that kept its fiche
+- **WHEN** « Analyser maintenant · plein tarif » is pressed
+- **THEN** « Analyser maintenant ? » is asked for the first, without « La fiche sera remplacée », and « Réanalyser maintenant ? » with it for the second

@@ -2,7 +2,7 @@ import type { CacheDb, CacheExecutor } from '@/features/offline/db/CacheDb';
 import { sha256Hex } from '@/features/offline/sha256';
 
 /** The schema version of the copy this build creates (`PRAGMA user_version`, design D3). */
-export const SCHEMA_VERSION = 3;
+export const SCHEMA_VERSION = 4;
 
 /** The live copy's tables, or the next copy's a full sync fills (design D8). */
 export type CopyTarget = 'live' | 'next';
@@ -156,6 +156,13 @@ export const MIGRATIONS: readonly ((tx: CacheExecutor) => Promise<void>)[] = [
         body TEXT NOT NULL
       ) STRICT;
       ALTER TABLE sync_state ADD COLUMN editions_checked_ms INTEGER;`);
+  },
+  // Entry 4: the editions are asked again, for what each article says of the AI (news-keep design
+  // D11). Made at no time, each differs from the one listed, and is read until it is replaced.
+  async (tx) => {
+    // As every write of the editions (`writeEditions`, RG-124).
+    await tx.exec('PRAGMA secure_delete = ON');
+    await tx.exec("UPDATE editions SET made_at = ''");
   },
 ];
 

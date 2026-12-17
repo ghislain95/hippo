@@ -6,15 +6,24 @@ import { useTheme } from '@/ui/theme/useTheme';
 import { useAnnounced } from '@/ui/useAnnounced';
 
 import { ArticleLink } from './ArticleLink';
+import type { Kept } from './keep';
+import { KeepRow } from './KeepRow';
 import { SourceLinks } from './SourceLinks';
 import { articlesOf, otherArticles, sentencesOf, type EditionStory } from './stories';
 import { editionTexts } from './texts';
 
+type Props = {
+  story: EditionStory;
+  /** Its article in the library, or about to be; undefined until it is known. */
+  kept: Kept | null | undefined;
+};
+
 /**
  * What an unfolded event tells (RG-119, RG-122): each sentence followed by its media, then the
  * media no sentence names; without a sentence, the title and the medium of each of its articles.
+ * Then who wrote it, and « Garder » (RG-125).
  */
-export function StoryText({ story }: { story: EditionStory }) {
+export function StoryText({ story, kept }: Props) {
   const theme = useTheme();
   const [failed, setFailed] = useState(false);
   useAnnounced(failed ? editionTexts.linkFailed : null);
@@ -42,6 +51,10 @@ export function StoryText({ story }: { story: EditionStory }) {
           {editionTexts.linkFailed}
         </ThemedText>
       ) : null}
+      <ThemedText size="caption" color="textMuted" style={{ marginTop: theme.spacing.xs }}>
+        {story.sentences.length === 0 ? editionTexts.byMedia : editionTexts.byAi}
+      </ThemedText>
+      {kept === undefined ? null : <KeepRow story={story} kept={kept} />}
     </View>
   );
 }

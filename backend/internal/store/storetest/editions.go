@@ -23,7 +23,7 @@ func Editions(t testing.TB, path, userID string) []store.Edition {
 	defer func() { _ = db.Close() }() // read-only: nothing to flush
 	rows, err := db.QueryContext(context.Background(),
 		`SELECT e.id, e.date, e.made_at, e.unread, s.id, s.section, s.position,
-		   s.title, s.importance, s.topic, s.topic_name, a.position, a.source, a.media, a.title, a.url, a.normalized_url, a.published_at
+		   s.title, s.importance, s.topic, s.topic_name, a.position, a.source, a.media, a.title, a.url, a.normalized_url, a.published_at, a.link_only
 		 FROM editions e
 		 LEFT JOIN edition_stories s ON s.edition_id = e.id AND s.user_id = e.user_id
 		 LEFT JOIN edition_articles a ON a.story_id = s.id AND a.user_id = s.user_id
@@ -49,9 +49,10 @@ func Editions(t testing.TB, path, userID string) []store.Edition {
 			source, media, title, address, publish sql.Null[string]
 			normalized                             sql.Null[string]
 			written, importance, topic, topicName  sql.Null[string]
+			linkOnly                               sql.Null[bool]
 		)
 		if err := rows.Scan(&id, &edition.Date, &made, &edition.Unread, &story, &inSection, &storyPosition,
-			&written, &importance, &topic, &topicName, &position, &source, &media, &title, &address, &normalized, &publish); err != nil {
+			&written, &importance, &topic, &topicName, &position, &source, &media, &title, &address, &normalized, &publish, &linkOnly); err != nil {
 			t.Fatalf("read editions: %v", err)
 		}
 		if id != editionID {
@@ -80,7 +81,8 @@ func Editions(t testing.TB, path, userID string) []store.Edition {
 		}
 		last := &current.Stories[len(current.Stories)-1]
 		last.Articles = append(last.Articles, store.EditionArticle{
-			Source: source.V, Media: media.V, Title: title.V, URL: address.V, NormalizedURL: normalized.V, PublishedAt: *storedDate(t, publish),
+			Source: source.V, Media: media.V, Title: title.V, URL: address.V, NormalizedURL: normalized.V,
+			PublishedAt: *storedDate(t, publish), LinkOnly: linkOnly.V,
 		})
 	}
 	if err := rows.Err(); err != nil {

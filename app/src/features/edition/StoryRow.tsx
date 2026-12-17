@@ -1,11 +1,14 @@
 import { memo, useState, type Ref } from 'react';
 import { Pressable, StyleSheet, View, type ViewInstance } from 'react-native';
 
+import type { KeptPages } from '@/features/offline/useKept';
 import { FoldArrow } from '@/ui/FoldArrow';
+import { Icon } from '@/ui/Icon';
 import { useAccessibilityTextSize } from '@/ui/textScale';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
 
+import { foldedText, keptOf } from './keep';
 import type { EditionStory } from './stories';
 import { StoryText } from './StoryText';
 import { captionOf, labelOf } from './texts';
@@ -19,19 +22,30 @@ type Props = {
   /** The first of its section: on the front page for a topic, and without a line above it. */
   first: boolean;
   reducedMotion: boolean;
+  /** The pages of the edition in the library, or about to be; null until it is known. */
+  pages: KeptPages | null;
   /** Its button. */
   ref?: Ref<ViewInstance>;
 };
 
 /**
  * An event of an edition (RG-122): its title and its caption as one button, which unfolds what it
- * tells in place. Unfolded as long as it is drawn: nothing is stored.
+ * tells in place. Unfolded as long as it is drawn: nothing is stored. Kept, it says so (RG-125).
  */
-export const StoryRow = memo(function StoryRow({ story, tech, first, reducedMotion, ref }: Props) {
+export const StoryRow = memo(function StoryRow({
+  story,
+  tech,
+  first,
+  reducedMotion,
+  pages,
+  ref,
+}: Props) {
   const theme = useTheme();
   const large = useAccessibilityTextSize();
   const [expanded, setExpanded] = useState(false);
   const { strong, rest } = captionOf(story, { tech, first });
+  const kept = keptOf(story, pages);
+  const mark = kept === null ? null : foldedText(kept);
 
   return (
     <View
@@ -43,7 +57,7 @@ export const StoryRow = memo(function StoryRow({ story, tech, first, reducedMoti
       <Pressable
         ref={ref}
         accessibilityRole="button"
-        accessibilityLabel={labelOf(story, { tech, first })}
+        accessibilityLabel={labelOf(story, { tech, first }, mark)}
         accessibilityState={{ expanded }}
         onPress={() => setExpanded((before) => !before)}
         style={({ pressed }) => [
@@ -65,18 +79,34 @@ export const StoryRow = memo(function StoryRow({ story, tech, first, reducedMoti
           >
             {story.title}
           </ThemedText>
-          <ThemedText testID="edition-story-caption" size="caption" color="textMuted">
-            {strong === null ? null : (
-              <ThemedText size="caption" weight="semibold">
-                {strong}
-              </ThemedText>
+          <View style={[styles.caption, { columnGap: theme.spacing.xs }]}>
+            <ThemedText testID="edition-story-caption" size="caption" color="textMuted">
+              {strong === null ? null : (
+                <ThemedText size="caption" weight="semibold">
+                  {strong}
+                </ThemedText>
+              )}
+              {strong === null ? rest.join(' · ') : ` · ${rest.join(' · ')}`}
+              {mark === null ? null : ' ·'}
+            </ThemedText>
+            {mark === null ? null : (
+              <View style={[styles.mark, { gap: theme.spacing.xs }]}>
+                <Icon name="bookmark.fill" color="success" />
+                <ThemedText
+                  size="caption"
+                  weight="semibold"
+                  color="success"
+                  style={styles.markText}
+                >
+                  {mark}
+                </ThemedText>
+              </View>
             )}
-            {strong === null ? rest.join(' · ') : ` · ${rest.join(' · ')}`}
-          </ThemedText>
+          </View>
         </View>
         <FoldArrow expanded={expanded} reducedMotion={reducedMotion} />
       </Pressable>
-      {expanded ? <StoryText story={story} /> : null}
+      {expanded ? <StoryText story={story} kept={pages === null ? undefined : kept} /> : null}
     </View>
   );
 });
@@ -88,5 +118,17 @@ const styles = StyleSheet.create({
   },
   texts: {
     flex: 1,
+  },
+  caption: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+  },
+  mark: {
+    alignItems: 'center',
+    flexDirection: 'row',
+  },
+  markText: {
+    flexShrink: 1,
   },
 });

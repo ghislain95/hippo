@@ -74,6 +74,19 @@ func TestSilence(t *testing.T) {
 		}
 	})
 
+	// Of news-writing (news-keep): a NAS without network learns nothing of the sites.
+	t.Run("An edition made while the sites are unreachable marks the sources only", func(t *testing.T) {
+		e := newEnv(t, "2026-12-16 08:20", phare, marais)
+		e.announce(phare, e.entry(barrage, "", four))
+		e.announce(marais, e.entry(barrageToo, "", four))
+		e.web.unreachable()
+		made := e.today()
+		if len(e.ai.requests("")) != 0 || len(made.Stories) != 1 {
+			t.Fatalf("edition %+v after %d requests, want one event made without the AI", made, len(e.ai.requests("")))
+		}
+		e.wantMarks(map[string]bool{"Le Phare": true, "Le Marais": false})
+	})
+
 	t.Run("A late edition does not wait", func(t *testing.T) {
 		e := aMorning(t, "2026-12-16 08:20", "2026-12-16 07:00")
 		e.ai.on("sort general", silence)

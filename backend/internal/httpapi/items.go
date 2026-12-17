@@ -211,6 +211,7 @@ func itemFromStore(item store.Item) (Item, error) {
 		SiteName:             nullableOf(item.SiteName),
 		UserNote:             nullableOf(item.UserNote),
 		IsPrivate:            item.IsPrivate,
+		LinkOnly:             item.LinkOnly,
 		Status:               ProcessingStatus(item.Status),
 		ExtractionMode:       nullableOf(enumOf[ExtractionMode](item.ExtractionMode)),
 		ContentTruncated:     item.ContentTruncated,

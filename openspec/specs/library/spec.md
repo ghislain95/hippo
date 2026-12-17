@@ -238,7 +238,7 @@ A row SHALL show, at its left, the icon of its category, or that of its kind wit
 - **THEN** its icon has the theme's accent colour
 
 ### Requirement: A row tells where the item stands
-A row SHALL show the states of a card (`today`) under the same conditions: « En attente », « Échec », « À trier », on a line of their own, absent without any. An item whose category is not in the copy SHALL show neither a category nor « À trier » (RG-12, RG-13, RG-36).
+A row SHALL show the states of a card (`today`) under the same conditions: « En attente », « Échec », « À trier », on a line of their own, absent without any. An item whose category is not in the copy SHALL show neither a category nor « À trier ». A link-only item waits for nothing: without a category it SHALL show « À trier », and never « En attente » (RG-12, RG-13, RG-36, RG-125).
 
 #### Scenario: Each state has its badge on a row
 - **GIVEN** items without category: a pending link, a private note at `extracted`, a failed link, an analysed link; and items of Dev: an analysed link, a link queued again for analysis, a link whose new analysis failed
@@ -249,6 +249,11 @@ A row SHALL show the states of a card (`today`) under the same conditions: « En
 - **GIVEN** an analysed item whose category the copy no longer holds
 - **WHEN** its row is shown
 - **THEN** it shows the icon of its kind, and neither « À trier » nor a category
+
+#### Scenario: A link-only item is À trier until it is filed
+- **GIVEN** two link-only items at `extracted`, one without category and one of Dev
+- **WHEN** their rows are shown
+- **THEN** the first shows « À trier », the second no badge
 
 ### Requirement: A row is one accessible button
 A row SHALL be one button of 44 points at least whose label holds what the label of a card holds, the whole title, the whole path of the category, the kind and the type included, and « à lire » for an item to read; its title SHALL be cut after two lines and its other line after one at the standard text sizes only, never at the accessibility sizes (RG-51, RG-57).

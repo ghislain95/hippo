@@ -53,16 +53,22 @@ type SiteReaderOptions struct {
 // some (RG-92, RG-121, news-writing design D3). It has the address policy, the limits and the user
 // agent of the extraction, and sends a site nothing but the request for its robots.txt or its page.
 //
-// A value serves one making of an edition: it keeps what each site answered, and the time spent
-// asking. It is not safe for concurrent use. It logs nothing.
+// A value serves one making of an edition, or one article kept from it (RG-125): it keeps what each
+// site answered, and the time spent asking. It is not safe for concurrent use. It logs nothing.
 type SiteReader struct {
 	fetcher                              *fetcher
 	reader                               *pageReader
 	robotsTimeout, robotsLeft, pageLimit time.Duration
 	now                                  func() time.Time
-	// sites holds the rules of each site, by the address of its robots.txt; nil when they could not
-	// be read: it refuses everything.
-	sites map[string]*robotsRules
+	// sites holds what each site answered, by the address of its robots.txt.
+	sites map[string]siteRules
+}
+
+// siteRules is what a site answered when its rules were asked.
+type siteRules struct {
+	rules *robotsRules // nil when they could not be read: it refuses everything
+	// outage is the error of the download when the network of the NAS is at fault, not the site.
+	outage error
 }
 
 // NewSiteReader returns a reader configured by opts. Opts.Policy is required.
@@ -81,15 +87,21 @@ func NewSiteReader(opts SiteReaderOptions) *SiteReader {
 	if now == nil {
 		now = time.Now
 	}
+	// No temporary directory: neither modeFeed nor modeHTML streams a PDF.
+	r := newSiteReader(newFetcher(opts.Policy, resolver, opts.RootCAs, opts.Version, nil), now)
+	r.reader = &pageReader{argv: opts.ReaderCommand, timeout: orDefault(opts.ReadTimeout, ReadTimeout)}
+	r.robotsTimeout = orDefault(opts.RobotsTimeout, RobotsTimeout)
+	r.robotsLeft = orDefault(opts.RobotsTotalTimeout, RobotsTotalTimeout)
+	r.pageLimit = orDefault(opts.PageTimeout, DownloadTimeout)
+	return r
+}
+
+// newSiteReader returns a reader that asks through f, for the rules of the sites only: its Text
+// needs a pageReader.
+func newSiteReader(f *fetcher, now func() time.Time) *SiteReader {
 	return &SiteReader{
-		// No temporary directory: neither modeFeed nor modeHTML streams a PDF.
-		fetcher:       newFetcher(opts.Policy, resolver, opts.RootCAs, opts.Version, nil),
-		reader:        &pageReader{argv: opts.ReaderCommand, timeout: orDefault(opts.ReadTimeout, ReadTimeout)},
-		robotsTimeout: orDefault(opts.RobotsTimeout, RobotsTimeout),
-		robotsLeft:    orDefault(opts.RobotsTotalTimeout, RobotsTotalTimeout),
-		pageLimit:     orDefault(opts.PageTimeout, DownloadTimeout),
-		now:           now,
-		sites:         map[string]*robotsRules{},
+		fetcher: f, robotsTimeout: RobotsTimeout, robotsLeft: RobotsTotalTimeout, pageLimit: DownloadTimeout,
+		now: now, sites: map[string]siteRules{},
 	}
 }
 
@@ -102,23 +114,34 @@ func (r *SiteReader) Allowed(ctx context.Context, pageURL string) bool {
 }
 
 func (r *SiteReader) allowed(ctx context.Context, page *url.URL) bool {
+	allowed, _ := r.verdict(ctx, page) // an outage refuses, as any file that cannot be read
+	return allowed
+}
+
+// verdict is Allowed for a caller that can wait: err is set, and nothing is decided, only when the
+// backend is stopping or when the network of the NAS is at fault, as classify tells them (news-keep
+// design D3). Anything else that keeps the rules from being read is a refusal.
+func (r *SiteReader) verdict(ctx context.Context, page *url.URL) (allowed bool, err error) {
 	if (page.Scheme != "http" && page.Scheme != "https") || page.Hostname() == "" {
-		return false
+		return false, nil
 	}
 	target := page.RequestURI() // what the site receives
 	if len(target) > maxPageAddress || hasDotSegment(page) {
-		return false
+		return false, nil
 	}
 	file := robotsFile(page)
-	rules, known := r.sites[file.String()]
+	site, known := r.sites[file.String()]
 	if !known {
-		rules = r.readRobots(ctx, file)
+		site = r.readRobots(ctx, file)
 		if ctx.Err() != nil {
-			return false // a stop says nothing of the site
+			return false, ctx.Err() // a stop says nothing of the site
 		}
-		r.sites[file.String()] = rules
+		r.sites[file.String()] = site
 	}
-	return rules != nil && rules.allows(target)
+	if site.outage != nil {
+		return false, site.outage
+	}
+	return site.rules != nil && site.rules.allows(target), nil
 }
 
 // refuses tells whether a rule of the site of page forbids it: unlike a file that cannot be read, which
@@ -127,7 +150,7 @@ func (r *SiteReader) refuses(ctx context.Context, page *url.URL) bool {
 	if r.allowed(ctx, page) {
 		return false
 	}
-	rules := r.sites[robotsFile(page).String()]
+	rules := r.sites[robotsFile(page).String()].rules
 	return rules != nil && !rules.allows(page.RequestURI())
 }
 
@@ -151,9 +174,9 @@ func hasDotSegment(page *url.URL) bool {
 // section 2.3.1.3 allows everything on any 4xx: a 403 looks more like a publisher that refuses than
 // like a missing file. A page answered in place of the file is no file either, and a site not
 // asked because the time is over refuses too.
-func (r *SiteReader) readRobots(ctx context.Context, file *url.URL) *robotsRules {
+func (r *SiteReader) readRobots(ctx context.Context, file *url.URL) siteRules {
 	if r.robotsLeft <= 0 {
-		return nil
+		return siteRules{}
 	}
 	start := r.now()
 	// modeFeed reads a body in memory whatever its type, and keeps the start of a long one.
@@ -162,15 +185,17 @@ func (r *SiteReader) readRobots(ctx context.Context, file *url.URL) *robotsRules
 	})
 	r.robotsLeft -= r.now().Sub(start)
 	switch {
+	case err != nil && classify(ctx, err) == reasonNetwork:
+		return siteRules{outage: err}
 	case err != nil:
-		return nil
+		return siteRules{}
 	case resp.Status == http.StatusNotFound || resp.Status == http.StatusGone:
-		return &robotsRules{}
+		return siteRules{rules: &robotsRules{}}
 	case !isSuccess(resp.Status) || !isRobotsFile(resp.Body):
-		return nil
+		return siteRules{}
 	}
 	rules := parseRobots(resp.Body, robotsAgent)
-	return &rules
+	return siteRules{rules: &rules}
 }
 
 // Text returns the beginning of the main text of the page at pageURL, MaxSiteText at most, cut
@@ -200,8 +225,8 @@ func (r *SiteReader) Text(ctx context.Context, pageURL string) (string, bool) {
 // Counts returns the number of sites whose rules were needed so far, and of those whose rules could
 // not be read, not in time included: what the log of an edition tells of them.
 func (r *SiteReader) Counts() (hosts, unreadable int) {
-	for _, rules := range r.sites {
-		if rules == nil {
+	for _, site := range r.sites {
+		if site.rules == nil {
 			unreadable++
 		}
 	}

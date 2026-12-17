@@ -5,6 +5,7 @@
 package capture
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -24,6 +25,8 @@ const (
 	KindNote     = "note"
 	SourceShare  = "share"
 	SourceManual = "manual"
+	// SourceRSS is an article kept from a morning edition (RG-125).
+	SourceRSS    = "rss"
 	StatusQueued = "queued"
 )
 
@@ -71,6 +74,8 @@ type Result struct {
 // Store is the storage the capture needs.
 type Store interface {
 	CaptureItem(ctx context.Context, userID string, in store.NewItem, merge store.NoteMerge) (store.Item, bool, error)
+	// KeptArticle is what the editions of the user say of a page they keep (RG-125).
+	KeptArticle(ctx context.Context, userID, normalizedURL string) (store.KeptArticle, error)
 	// NewID returns a new ULID, for an asset whose file is named before its transaction.
 	NewID() (string, error)
 }
@@ -117,7 +122,7 @@ func (s *Service) Capture(ctx context.Context, userID string, req Request) (Resu
 	if err := checkClientID(req.ClientID); err != nil {
 		return Result{}, err
 	}
-	source, err := checkSource(req.Source)
+	source, err := checkSource(req.Source, req.URL != nil)
 	if err != nil {
 		return Result{}, err
 	}
@@ -177,6 +182,14 @@ func (s *Service) captureLink(ctx context.Context, userID, rawURL string, userNo
 	}
 
 	normalized := Normalize(rawURL)
+	if source == SourceRSS {
+		// Read here and not taken from the client, whose edition may be older (news-keep design D1).
+		kept, err := s.store.KeptArticle(ctx, userID, normalized)
+		if err != nil {
+			return Result{}, fmt.Errorf("capture: %w", err)
+		}
+		title = cmp.Or(kept.Title, title)
+	}
 	in := store.NewItem{
 		Kind:          KindLink,
 		Source:        source,
@@ -220,16 +233,17 @@ func checkClientID(clientID *string) error {
 	return nil
 }
 
-// checkSource returns the source of the capture, share when absent.
-func checkSource(source *string) (string, error) {
+// checkSource returns the source of the capture, share when absent. Only a link comes from an edition
+// (RG-125).
+func checkSource(source *string, isLink bool) (string, error) {
 	if source == nil {
 		return SourceShare, nil
 	}
-	switch *source {
-	case SourceShare, SourceManual:
+	switch {
+	case *source == SourceShare, *source == SourceManual, *source == SourceRSS && isLink:
 		return *source, nil
 	default:
-		return "", &ValidationError{Field: "source", Reason: "neither share nor manual"}
+		return "", &ValidationError{Field: "source", Reason: "neither share nor manual, nor rss for a link"}
 	}
 }
 

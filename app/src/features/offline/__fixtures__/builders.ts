@@ -48,6 +48,7 @@ export function anItem(overrides: Partial<Item> = {}): Item {
     site_name: 'example.com',
     user_note: null,
     is_private: false,
+    link_only: false,
     status: 'analyzed',
     extraction_mode: 'full',
     content_truncated: false,
@@ -209,8 +210,18 @@ export function anEditionStory(overrides: Partial<EditionStory> = {}): EditionSt
       { text: 'Le vote a duré trois semaines.', sources: [2] },
     ],
     articles: [
-      { media: 'Octet', title: 'Arvenel vote son budget', url: 'https://octet.example/budget' },
-      { media: 'La Dune', title: 'Un budget, enfin', url: 'https://ladune.example/arvenel' },
+      {
+        media: 'Octet',
+        title: 'Arvenel vote son budget',
+        url: 'https://octet.example/budget',
+        link_only: false,
+      },
+      {
+        media: 'La Dune',
+        title: 'Un budget, enfin',
+        url: 'https://ladune.example/arvenel',
+        link_only: false,
+      },
     ],
     ...overrides,
   };

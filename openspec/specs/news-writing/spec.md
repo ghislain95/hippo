@@ -363,3 +363,11 @@ Each request SHALL write one log line with its section, its kind, its outcome, i
 - **GIVEN** an edition with a refused site, a removed sentence and a removed title
 - **WHEN** the edition is made
 - **THEN** one line for each request gives those numbers, and no line of the logs holds a title, a sentence, an address, a host nor a media
+
+### Requirement: A morning without network marks no medium as refusing
+When no site could be asked for its `robots.txt`, or the time of the edition was over before, the articles of the edition SHALL carry only the mark of their sources: nothing was learnt of their sites (RG-112, RG-116, RG-121).
+
+#### Scenario: An edition made while the sites are unreachable marks the sources only
+- **GIVEN** an article of a link-only source and one of an ordinary source, and no site that answers
+- **WHEN** the edition is made without the AI
+- **THEN** only the first is marked link-only in the edition

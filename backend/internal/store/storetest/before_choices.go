@@ -10,7 +10,7 @@ import (
 
 // beforeNewsChoices is the version of a database whose sources and topics are those of the code
 // (news-sources): the number of *_news_choices.sql, less one.
-const beforeNewsChoices = 22
+const beforeNewsChoices = 23
 
 // BeforeNewsChoices is what SeedBeforeNewsChoices wrote.
 type BeforeNewsChoices struct {

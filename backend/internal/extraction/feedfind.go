@@ -304,7 +304,7 @@ func (f *FeedFinder) found(ctx context.Context, target *url.URL, feed siteAnswer
 func (f *FeedFinder) refusesAI(ctx context.Context, entries []FeedEntry, site *url.URL) bool {
 	// Its own reader for each search: what a site answers is not kept for the next.
 	reader := &SiteReader{
-		fetcher: f.fetcher, robotsTimeout: RobotsTimeout, robotsLeft: f.timeout, now: time.Now, sites: map[string]*robotsRules{},
+		fetcher: f.fetcher, robotsTimeout: RobotsTimeout, robotsLeft: f.timeout, now: time.Now, sites: map[string]siteRules{},
 	}
 	var pages []*url.URL
 	for _, e := range LatestEntries(entries, robotsPages) {

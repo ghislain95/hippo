@@ -2,7 +2,12 @@
 // and what touching one offers.
 import { act } from 'expo-router/testing-library';
 
-import { anItem, lastPage } from '@/features/offline/__fixtures__/builders';
+import {
+  anEdition,
+  anEditionStory,
+  anItem,
+  lastPage,
+} from '@/features/offline/__fixtures__/builders';
 import { answers } from '@/features/offline/__fixtures__/fakeServer';
 import { faultyDb } from '@/features/offline/__fixtures__/faultyDb';
 import { tearDown } from '@/features/offline/__fixtures__/harness';
@@ -98,6 +103,35 @@ describe('The block lists the captures to send', () => {
 
     await pressTab('library');
     expect(screenText()).not.toContain('À envoyer');
+  });
+});
+
+describe('The block leaves out the news items kept', () => {
+  test('A kept news item is told by its event, not by the block', async () => {
+    const link = 'https://octet.example.com/budget';
+    const edition = anEdition('2026-12-03', {
+      general: [
+        anEditionStory({
+          title: 'Arvenel',
+          articles: [{ media: 'Octet', title: 'Un budget', url: link, link_only: false }],
+        }),
+      ],
+    });
+    const app = await start({ ...offline, editions: [edition] });
+    await press(inTab('today').getByRole('button', { name: /^Arvenel, / }));
+
+    await press(inTab('today').getByRole('button', { name: /^Garder, / }));
+    await settle();
+
+    expect(await app.captures.all()).toHaveLength(1);
+    for (const tab of ['today', 'library'] as const) {
+      expect(inTab(tab).queryByTestId('to-send')).toBeNull();
+    }
+
+    app.server.editions.kept = [];
+    await app.syncs({});
+
+    expect(block().getByText('octet.example.com/budget')).toBeVisible();
   });
 });
 

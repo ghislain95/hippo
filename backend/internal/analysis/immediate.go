@@ -41,6 +41,8 @@ const (
 var (
 	// ErrPrivate: the item is private; it is never sent nor reanalysed (RG-12, RG-14).
 	ErrPrivate = errors.New("the item is private")
+	// ErrLinkOnly: the site of the item refuses the AI; it is never sent either (RG-112, RG-125).
+	ErrLinkOnly = errors.New("the item is link-only")
 	// ErrNotReady: the item is still being extracted (RG-33).
 	ErrNotReady = errors.New("the item is still being extracted")
 	// ErrSubmitted: the item is in tonight's batch (RG-33).
@@ -60,7 +62,7 @@ var (
 
 // Outcome classes of the log line of an immediate analysis, of a retry and of « Relancer », besides the
 // outcomes of a result line (itemAnalyzed, itemInvalid…) and the classes shared with the pass
-// (outcomeNoAPIKey, outcomeBudget, outcomeCopier, outcomeStorage, outcomeStopped,
+// (outcomeNoAPIKey, outcomeLinkOnly, outcomeBudget, outcomeCopier, outcomeStorage, outcomeStopped,
 // outcomeFailed). Classes only: never an item content, an answer nor a message.
 const (
 	immediateNotFound    = "not_found"
@@ -108,7 +110,7 @@ type immediateLine struct {
 
 // Analyze analyses the item itemID of userID now (design D1, D12) and returns it as the call
 // left it. The refusals come in a fixed order, before anything is sent: the item (unknown,
-// private, queued, submitted), the API key, another analysis running, the month's spend. The
+// private, link-only, queued, submitted), the API key, another analysis running, the month's spend. The
 // request is the nightly batch's, from the stored content; its privacy is checked again just
 // before the call. The call is sent once, under a context detached from ctx: a client that
 // leaves does not abort a call that may be billed; Abort does. An answered call records its
@@ -342,7 +344,7 @@ func (p *Pass) stopping(work context.Context) bool {
 }
 
 // refusal reads the item of line and refuses it when it may not be sent now: unknown, deleted
-// or another user's, private, queued or submitted (design D12 step 1); for a rejected answer asked
+// or another user's, private, link-only, queued or submitted (design D12 step 1); for a rejected answer asked
 // again, anything but waiting.
 func (p *Pass) refusal(ctx context.Context, line *immediateLine) (store.AnalysisQueueItem, error) {
 	item, err := p.cfg.Store.ItemForAnalysis(ctx, line.userID, line.itemID)
@@ -362,6 +364,8 @@ func (p *Pass) refusal(ctx context.Context, line *immediateLine) (store.Analysis
 		return store.AnalysisQueueItem{}, fmt.Errorf("analyze item: %w", err)
 	case item.IsPrivate:
 		return refuse(immediatePrivate, ErrPrivate)
+	case item.LinkOnly: // right after the privacy: both say « never », the others « not now »
+		return refuse(outcomeLinkOnly, ErrLinkOnly)
 	case item.Status == capture.StatusQueued:
 		return refuse(immediateNotReady, ErrNotReady)
 	case item.Status == "submitted":

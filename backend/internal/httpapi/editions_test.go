@@ -54,9 +54,10 @@ type editionStory struct {
 }
 
 type editionArticle struct {
-	Media string `json:"media"`
-	Title string `json:"title"`
-	URL   string `json:"url"`
+	Media    string `json:"media"`
+	Title    string `json:"title"`
+	URL      string `json:"url"`
+	LinkOnly bool   `json:"link_only"`
 }
 
 func editionPath(date string) string { return "/api/editions/" + date }
@@ -284,9 +285,11 @@ func TestGetEdition(t *testing.T) {
 	t.Run("An edition is read whole", func(t *testing.T) {
 		t.Run("A written edition is answered whole", func(t *testing.T) {
 			f := newFixture(t)
+			refusing := editionArticleOf("La Dune", "b")
+			refusing.LinkOnly = true
 			madeAt := f.madeEdition(t, december(16), store.EditionStory{
 				Section: store.SectionGeneral, Title: "Valdorme vide son barrage", Importance: store.ImportanceImportant,
-				Articles: []store.EditionArticle{editionArticleOf("Le Marais", "a"), editionArticleOf("La Dune", "b")},
+				Articles: []store.EditionArticle{editionArticleOf("Le Marais", "a"), refusing},
 				Sentences: []store.EditionSentence{
 					{Text: "Le barrage de Valdorme est vide.", Sources: []int{1, 2}}, {Text: "Les travaux durent 3 mois.", Sources: []int{2}},
 				},
@@ -306,14 +309,14 @@ func TestGetEdition(t *testing.T) {
 					"title": "Valdorme vide son barrage", "importance": "important", "topic": null,
 					"sentences": [{"text": "Le barrage de Valdorme est vide.", "sources": [1, 2]}, {"text": "Les travaux durent 3 mois.", "sources": [2]}],
 					"articles": [
-						{"media": "Le Marais", "title": "Titre a", "url": "https://example.com/a"},
-						{"media": "La Dune", "title": "Titre b", "url": "https://example.com/b"}
+						{"media": "Le Marais", "title": "Titre a", "url": "https://example.com/a", "link_only": false},
+						{"media": "La Dune", "title": "Titre b", "url": "https://example.com/b", "link_only": true}
 					]
 				}],
 				"tech": [{
 					"title": "Brumal 5 est sorti", "importance": null, "topic": "Java et JVM",
 					"sentences": [{"text": "Brumal 5 demande moins de mémoire.", "sources": [1]}],
-					"articles": [{"media": "Octet", "title": "Titre c", "url": "https://example.com/c"}]
+					"articles": [{"media": "Octet", "title": "Titre c", "url": "https://example.com/c", "link_only": false}]
 				}]
 			}`), &want); err != nil {
 				t.Fatal(err)
@@ -337,7 +340,9 @@ func TestGetEdition(t *testing.T) {
 				t.Errorf("event %+v, want the title of the first article and nothing else written", event)
 			}
 			want := []editionArticle{
-				{"Le Marais", "Titre a", "https://example.com/a"}, {"La Dune", "Titre b", "https://example.com/b"}, {"Le Phare", "Titre c", "https://example.com/c"},
+				{Media: "Le Marais", Title: "Titre a", URL: "https://example.com/a"},
+				{Media: "La Dune", Title: "Titre b", URL: "https://example.com/b"},
+				{Media: "Le Phare", Title: "Titre c", URL: "https://example.com/c"},
 			}
 			if !reflect.DeepEqual(event.Articles, want) {
 				t.Errorf("articles %+v, want %+v", event.Articles, want)

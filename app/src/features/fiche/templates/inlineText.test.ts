@@ -1,4 +1,4 @@
-import { inlineText } from './inlineText';
+import { inlineText, withEdits } from './inlineText';
 
 const plain = (text: string) => ({ text, bold: false, code: false });
 const bold = (text: string) => ({ text, bold: true, code: false });
@@ -35,5 +35,49 @@ describe('inlineText, the formatting of a fiche text (design D10)', () => {
     ['an empty text', '', []],
   ])('%s', (_name, text, pieces) => {
     expect(inlineText(text)).toEqual(pieces);
+  });
+});
+
+describe('withEdits, what is shown in another way than written (recipe-portions design D4)', () => {
+  const edited = (text: string, isBold = false) => ({
+    text,
+    bold: isBold,
+    code: false,
+    edited: true,
+  });
+  const kept = (piece: ReturnType<typeof plain>) => ({ ...piece, edited: false });
+
+  test.each([
+    ['no edit', [plain('Cuire.')], [], [kept(plain('Cuire.'))]],
+    [
+      'inside a piece',
+      [plain('Ajouter 200 g de farine')],
+      [{ start: 8, end: 13, text: '400 g' }],
+      [kept(plain('Ajouter ')), edited('400 g'), kept(plain(' de farine'))],
+    ],
+    [
+      'a whole piece',
+      [plain('Ajouter '), bold('200 g'), plain(' de farine')],
+      [{ start: 8, end: 13, text: '400 g' }],
+      [kept(plain('Ajouter ')), edited('400 g', true), kept(plain(' de farine'))],
+    ],
+    [
+      'across pieces, with the look of the first',
+      [plain('Ajouter '), bold('200'), plain(' g'), plain(' de farine')],
+      [{ start: 8, end: 13, text: '400 g' }],
+      [kept(plain('Ajouter ')), edited('400 g', true), kept(plain(' de farine'))],
+    ],
+    [
+      'two edits, at both ends',
+      [plain('2 œufs et 3')],
+      [
+        { start: 0, end: 1, text: '4' },
+        { start: 10, end: 11, text: '6' },
+      ],
+      [edited('4'), kept(plain(' œufs et ')), edited('6')],
+    ],
+    ['no text', [], [], []],
+  ])('%s', (_name, pieces, edits, drawn) => {
+    expect(withEdits(pieces, edits)).toEqual(drawn);
   });
 });

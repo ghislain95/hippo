@@ -22,7 +22,7 @@ import {
   tearDown,
   type Harness,
 } from '@/features/offline/__fixtures__/harness';
-import { asVersion2 } from '@/features/offline/__fixtures__/olderCopy';
+import { asVersion2, asVersion3 } from '@/features/offline/__fixtures__/olderCopy';
 import type { CacheDb } from '@/features/offline/db/CacheDb';
 import { editionOf, editionsCheckedMs, heldEditions } from '@/features/offline/editions';
 import { createItemWrites } from '@/features/offline/itemWrites';
@@ -613,6 +613,61 @@ describe('The editions follow the life of the copy', () => {
     expect(h.server.requests[0]).toMatchObject({ syncToken: null, cursor: 'C1' });
     expect(await itemIds(h.db)).toEqual([resynced.id]);
     expect(await daysHeld(h.db)).toEqual(['2026-12-16']);
+  });
+
+  test('A copy of the former version gets its editions again', async () => {
+    const item = anItem();
+    const readAt = '2026-12-16T06:12:00Z';
+    // As a server older than the mark answers it.
+    const told = { ...D16, read_at: readAt };
+    const untold = {
+      ...told,
+      general: told.general.map((story) => ({
+        ...story,
+        articles: story.articles.map(({ link_only: _, ...article }) => article),
+      })),
+    };
+    const first = await morning();
+    await syncLast(first, { items: [item] }, 'T1');
+    first.server.editions.kept = [told];
+    first.server.editions.answer('2026-12-16', answers.json(untold));
+    first.server.answer(answers.page(lastPage({}, 'T1')));
+    await syncAll(first);
+    await asVersion3(first.db);
+    await closeApp(first);
+
+    const h = await morning(first.folder);
+    h.server.editions.kept = [told];
+    h.server.answer(answers.noAnswer());
+    await syncAll(h);
+    expect(await schemaVersion(h.db)).toBe(SCHEMA_VERSION);
+    expect(await itemIds(h.db)).toEqual([item.id]);
+    expect(await editionOf(h.db, '2026-12-16')).toEqual({ edition: untold, read: true });
+    expect(h.server.editions.daysAsked).toEqual([]);
+
+    await syncAll(h);
+    expect(h.server.requests.map(({ syncToken }) => syncToken)).toEqual(['T1', 'T1']);
+    expect(h.server.editions.daysAsked).toEqual(['2026-12-16']);
+    expect(await editionOf(h.db, '2026-12-16')).toEqual({ edition: told, read: true });
+
+    // Once: the next sync asks nothing again, whatever the server told of the AI.
+    await syncAll(h);
+    expect(h.server.editions.daysAsked).toHaveLength(1);
+  });
+
+  test('the migration to version 4 overwrites what it replaces', async () => {
+    const h = await morningWith(D16);
+    await asVersion3(h.db);
+    const { db, faults } = faultyDb(h.db);
+    const run: string[] = [];
+    faults.failExec = (sql) => {
+      run.push(sql);
+      return false;
+    };
+
+    await openCopy(db, copyFingerprint(TEST_SERVER_URL, TEST_TOKEN));
+
+    expect(run[0]).toBe('PRAGMA secure_delete = ON');
   });
 
   test('A full resync keeps the editions', async () => {

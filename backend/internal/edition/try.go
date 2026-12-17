@@ -39,9 +39,13 @@ type try struct {
 // of sentences removed for length. Its only error is errPostponed. The end of the time of ctx is a
 // silence of the AI.
 func (t *try) run(ctx context.Context, generalGroups, techGroups []*group) (stories []store.EditionStory, cut int, err error) {
-	if readable := t.askSites(ctx, slices.Concat(generalGroups, techGroups)); !readable || isOver(ctx) {
+	if readable, refused := t.askSites(ctx, slices.Concat(generalGroups, techGroups)); !readable || isOver(ctx) {
 		// The network is down, or the time over: the sites said nothing of these articles, and the
-		// AI would be as silent.
+		// AI would be as silent. The marks made meanwhile are taken back: the edition keeps them
+		// (news-keep design D4).
+		for _, a := range refused {
+			a.LinkOnly = false
+		}
 		if t.patient {
 			return nil, 0, errPostponed
 		}
@@ -86,10 +90,10 @@ func storiesOf(general, tech []*event) (stories []store.EditionStory) {
 	return stories
 }
 
-// askSites marks as link-only, for this try, the articles whose site does not let an AI read them
-// (RG-121). It is false when not one of the sites asked could be read.
-func (t *try) askSites(ctx context.Context, groups []*group) bool {
-	start, articles := t.clock.Now(), 0
+// askSites marks as link-only the articles whose site does not let an AI read them (RG-121), and
+// returns those it marked. readable is false when not one of the sites asked could be read.
+func (t *try) askSites(ctx context.Context, groups []*group) (readable bool, refused []*store.EditionCandidate) {
+	start := t.clock.Now()
 	refusing := map[string]bool{}
 	for _, g := range groups {
 		for i := range g.articles {
@@ -98,14 +102,14 @@ func (t *try) askSites(ctx context.Context, groups []*group) bool {
 				continue
 			}
 			a.LinkOnly = true
-			articles++
+			refused = append(refused, a)
 			refusing[siteOf(a.URL)] = true
 		}
 	}
 	hosts, unreadable := t.sites.Counts()
 	t.logger.InfoContext(ctx, "news edition sites", slog.Int("hosts", hosts), slog.Int("refused", len(refusing)),
-		slog.Int("unreadable", unreadable), slog.Int("articles_refused", articles), slog.Duration("duration", t.clock.Now().Sub(start)))
-	return hosts == 0 || unreadable < hosts
+		slog.Int("unreadable", unreadable), slog.Int("articles_refused", len(refused)), slog.Duration("duration", t.clock.Now().Sub(start)))
+	return hosts == 0 || unreadable < hosts, refused
 }
 
 // siteOf is the scheme and host of a page, or the address itself when it has none.

@@ -85,6 +85,7 @@ func itemSummaryFromStore(item store.Item) ItemSummary {
 		Url:            nullableOf(item.URL),
 		SiteName:       nullableOf(item.SiteName),
 		IsPrivate:      item.IsPrivate,
+		LinkOnly:       item.LinkOnly,
 		IsPinned:       item.IsPinned,
 		Status:         ProcessingStatus(item.Status),
 		ReadStatus:     ReadStatus(item.ReadStatus),
