@@ -63,7 +63,7 @@ func (f fixture) applied(t *testing.T, batchID, id, typeKey, fiche string, tags 
 	if err := json.Unmarshal([]byte(fiche), &head); err != nil {
 		t.Fatal(err)
 	}
-	written, err := f.store.WriteAnalysis(ctx, f.userID, batchID, id, store.Analysis{
+	written, err := f.store.WriteAnalysis(ctx, f.userID, batchID, id, 0, store.Analysis{
 		Type: store.TypeChoice{Key: typeKey}, Template: head.Template, Category: store.CategoryChoice{ID: dev},
 		Tags: tags, Title: "Un titre fictif", FicheJSON: json.RawMessage(fiche), SearchText: "Une astuce fictive.",
 		Language: "en", Freshness: "timeless", ContentOK: true, SchemaVersion: 1,
@@ -183,7 +183,7 @@ func TestItemClassification(t *testing.T) {
 			id := f.newLink(t, testToken, false)
 			ctx := context.Background()
 			for range 2 { // a first cut response retried, then a second one
-				if _, err := f.store.SettleItem(ctx, f.userID, f.submit(t, id), id, store.OutcomeCut); err != nil {
+				if _, err := f.store.SettleItem(ctx, f.userID, f.submit(t, id), id, store.OutcomeCut, 0); err != nil {
 					t.Fatalf("SettleItem: %v", err)
 				}
 			}
@@ -196,7 +196,7 @@ func TestItemClassification(t *testing.T) {
 			f := newFixture(t)
 			id := f.newLink(t, testToken, false)
 			for range 3 { // three nights whose valid response the store refused
-				if _, err := f.store.SettleItem(context.Background(), f.userID, f.submit(t, id), id, store.OutcomeStorageFailed); err != nil {
+				if _, err := f.store.SettleItem(context.Background(), f.userID, f.submit(t, id), id, store.OutcomeStorageFailed, 0); err != nil {
 					t.Fatalf("SettleItem: %v", err)
 				}
 			}

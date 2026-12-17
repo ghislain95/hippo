@@ -74,7 +74,7 @@ func TestDeleteItem(t *testing.T) {
 		for _, column := range []string{
 			"url", "normalized_url", "site_name", "user_note", "content_text", "fiche_json", "content_ok", "content_issue",
 			"language", "freshness", "annotations", "reading_minutes", "type_id", "category_id", "model", "prompt_version",
-			"schema_version", "envelope_version", "last_error", "read_progress_at",
+			"schema_version", "envelope_version", "last_error", "read_progress_at", "analysis_cost_micro_usd",
 		} {
 			if row[column] != nil {
 				t.Errorf("%s = %#v, want NULL", column, row[column])

@@ -521,6 +521,7 @@ func (f fixture) seedLibrary(t *testing.T) exportLibrary {
 	})
 	f.tag(t, u, "spring-boot", l.analysedLink.id)
 	f.tag(t, u, "java", l.analysedLink.id)
+	f.paid(t, l.analysedLink.id, 0.0014) // its cost is not exported (RG-91, RG-105)
 	l.waitingNote = add(seed{kind: "note", title: "Une note en attente"})
 	l.yamlTitle = add(seed{title: yamlBreakingTitle})
 	l.orderedLink = add(seed{

@@ -822,7 +822,7 @@ func TestSearchItems(t *testing.T) {
 			f := newFixture(t)
 			id := f.newLink(t, testToken, false) // titled example.com until analysed
 			batchID := f.submit(t, id)
-			written, err := f.store.WriteAnalysis(ctx, f.userID, batchID, id, store.Analysis{
+			written, err := f.store.WriteAnalysis(ctx, f.userID, batchID, id, 0, store.Analysis{
 				Type: store.TypeChoice{Key: "tip"}, Template: "tip", Category: store.CategoryChoice{ID: f.categoryID(t, "Dev")},
 				Title: "Guide du sourdough", FicheJSON: json.RawMessage(tipFiche), SearchText: "Une astuce fictive.",
 				Language: "fr", Freshness: "timeless", ContentOK: true, SchemaVersion: 1,

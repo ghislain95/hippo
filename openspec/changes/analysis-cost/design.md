@@ -115,7 +115,7 @@ The file adds the column of D1. It writes no row and advances no sequence: every
 - `feat/news-today` is merged: nothing to do.
 - It is not: this file becomes `00021`, and `news-today` takes the next number.
 
-Never a deferred merge while another open branch carries a migration. The contract version follows the same order: the next minor after the one of `main`.
+Agreed with the session of `news-today` on 2026-12-17: it merges first. Until then, the test « the migrations are numbered without a gap » stays red on this branch, and no pull request is opened. Never a deferred merge while another open branch carries a migration. The contract version follows the same order: the next minor after the one of `main`.
 
 A restored backup brings back its own figures (RG-98); one from before the update is migrated at start.
 
@@ -142,7 +142,7 @@ The unit is in the name, as in `month_cost_usd`. It stays a whole number of doll
 
 The last element of the fiche, under « Ouvrir l'original »: `ThemedText`, `size="caption"`, `color="textMuted"`, centred by the style `FicheScreen` already has. No new component, no new style, nothing to press.
 
-- **Words**: « Coût de l'analyse : 0,0014 $ », a no-break space before `$`.
+- **Words**: « Coût de l'analyse : 0,0014 $ », no-break spaces before the colon and `$`, so that neither starts a line at the largest text size.
 - **Digits**: always four decimals, so that two fiches compare at a glance (a night costs 0.0009 to 0.0043 $ per item, `docs/spec-v1.md`, « Coûts et garde-fous »). A cost under one ten-thousandth shows « 0,0001 $ », never zero. The function is in `features/fiche/texts.ts`; `formatUsd` of Réglages keeps its cents.
 - **When**: whenever there is a figure, with or without a fiche. An item that failed three times has cost three answers, and hiding it would hide the money best worth knowing. No figure: no line, no dash, no zero.
 - **VoiceOver**: one element, the same words with a plain space before `$`, as the cost of Réglages.

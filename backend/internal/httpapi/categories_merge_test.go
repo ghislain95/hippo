@@ -150,7 +150,7 @@ func TestMergeCategory(t *testing.T) {
 		if item := f.storedItem(t, f.userID, id); item.Status != "submitted" {
 			t.Errorf("the item is %s after the merge, want submitted", item.Status)
 		}
-		if settled, err := f.store.SettleItem(context.Background(), f.userID, batchID, id, store.OutcomeErrored); err != nil || settled != store.SettledExtracted {
+		if settled, err := f.store.SettleItem(context.Background(), f.userID, batchID, id, store.OutcomeErrored, 0); err != nil || settled != store.SettledExtracted {
 			t.Fatalf("SettleItem = %v, %v", settled, err)
 		}
 		f.wantIn(t, plantes, id)

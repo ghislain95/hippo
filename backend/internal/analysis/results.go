@@ -260,9 +260,11 @@ func (p *Pass) applyResults(ctx context.Context, userID string, b store.Batch, r
 			return lines, fmt.Errorf("read results: %w", err)
 		}
 		lines++
+		var costUSD float64
 		switch result.Kind {
 		case ResultSucceeded:
 			report.Tokens = report.Tokens.Add(result.Usage)
+			costUSD = BatchCost(result.Usage, p.cfg.Prices)
 		case ResultErrored, ResultExpired, ResultCanceled:
 		default:
 			// The reader refuses any other kind; a line of another kind is unreadable all the
@@ -270,7 +272,7 @@ func (p *Pass) applyResults(ctx context.Context, userID string, b store.Batch, r
 			report.Counts.UnreadableLines++
 			continue
 		}
-		item, err := p.applyResult(ctx, userID, batchTarget(b.ID), sameEnvelope, result)
+		item, err := p.applyResult(ctx, userID, batchTarget(b.ID, costUSD), sameEnvelope, result)
 		if err != nil {
 			err = cutByContext(ctx, err)
 			report.Err = err
@@ -332,13 +334,17 @@ func (r *followReport) count(item appliedItem) {
 
 // resultTarget is where a result comes from: a line of the batch batchID, or the answer of a
 // direct call (call set: the versions its request was built with), analyze-and-retry design D3.
+// costUSD is what a line was billed, for its item (RG-105); recordCall gives that of a call.
 type resultTarget struct {
 	batchID string
+	costUSD float64
 	call    *store.Provenance
 }
 
-// batchTarget is the target of a line of the batch batchID.
-func batchTarget(batchID string) resultTarget { return resultTarget{batchID: batchID} }
+// batchTarget is the target of a line of the batch batchID billed costUSD.
+func batchTarget(batchID string, costUSD float64) resultTarget {
+	return resultTarget{batchID: batchID, costUSD: costUSD}
+}
 
 // callTarget is the target of the answer of a direct call built with prov.
 func callTarget(prov store.Provenance) resultTarget { return resultTarget{call: &prov} }
@@ -348,7 +354,7 @@ func (p *Pass) settle(ctx context.Context, userID, itemID string, target resultT
 	if target.call != nil {
 		return p.cfg.Store.SettleCall(ctx, userID, itemID, outcome)
 	}
-	return p.cfg.Store.SettleItem(ctx, userID, target.batchID, itemID, outcome)
+	return p.cfg.Store.SettleItem(ctx, userID, target.batchID, itemID, outcome, target.costUSD)
 }
 
 // write writes the valid response a on the item of userID for the target.
@@ -356,7 +362,7 @@ func (p *Pass) write(ctx context.Context, userID, itemID string, target resultTa
 	if target.call != nil {
 		return p.cfg.Store.WriteCallAnalysis(ctx, userID, itemID, *target.call, a)
 	}
-	return p.cfg.Store.WriteAnalysis(ctx, userID, target.batchID, itemID, a)
+	return p.cfg.Store.WriteAnalysis(ctx, userID, target.batchID, itemID, target.costUSD, a)
 }
 
 // applyResult decides the outcome of one result and writes it in one store transaction (design

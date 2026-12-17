@@ -233,7 +233,7 @@ func itemFromStore(item store.Item) (Item, error) {
 		ReadProgress:         item.ReadProgress,
 		Attempts:             int(item.Attempts),
 		LastError:            nullableOf(lastError),
-		AnalysisCostMicroUsd: nullable.NewNullNullable[int64](),
+		AnalysisCostMicroUsd: nullableOf(item.AnalysisCostMicroUSD),
 		Assets:               assetsFromStore(item.Assets),
 		CreatedAt:            item.CreatedAt,
 		UpdatedAt:            item.UpdatedAt,

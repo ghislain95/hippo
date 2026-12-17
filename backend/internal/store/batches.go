@@ -101,25 +101,43 @@ type NewAnalysisCall struct {
 	SentAt          time.Time
 }
 
-// RecordAnalysisCall records the tokens and the cost of a direct call of userID, in its own
-// write, and returns the row's id. It is written before the item, so that a call whose item is
-// deleted, or whose write fails, is still counted in the month's spend (RG-81). The row keeps
-// the item's id only, never its content.
+// RecordAnalysisCall records the tokens and the cost of a direct call of userID and adds the cost to
+// its item (RG-105), in one write transaction, and returns the row's id. It runs before the outcome
+// is written, so that a call whose item is deleted, or whose write fails, is still counted in the
+// month's spend (RG-81). The month comes first: when the item refuses its cost, the row is committed
+// alone and the error wraps ErrItemCostNotAdded, beside the id. A deleted item gets nothing. The row
+// keeps the item's id only, never its content.
 func (s *Store) RecordAnalysisCall(ctx context.Context, userID string, c NewAnalysisCall) (string, error) {
 	if c.ItemID == "" || c.Model == "" || c.PromptVersion < 1 || c.EnvelopeVersion < 1 || c.SentAt.IsZero() {
 		return "", errors.New("record analysis call: item, model, prompt version, envelope version and send time are required")
 	}
-	id, err := s.newID(s.now())
+	now := s.now()
+	id, err := s.newID(now)
 	if err != nil {
 		return "", fmt.Errorf("record analysis call: %w", err)
 	}
-	if _, err := s.db.ExecContext(ctx,
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return "", fmt.Errorf("record analysis call: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }() // no-op after Commit
+	if _, err := tx.ExecContext(ctx,
 		`INSERT INTO analysis_calls (id, user_id, item_id, model, prompt_version, envelope_version, input_tokens,
 		   output_tokens, cache_creation_input_tokens, cache_read_input_tokens, cost_usd, created_at)
 		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		id, userID, c.ItemID, c.Model, c.PromptVersion, c.EnvelopeVersion, c.Tokens.Input, c.Tokens.Output,
 		c.Tokens.CacheCreation, c.Tokens.CacheRead, c.CostUSD, c.SentAt.UTC().Format(TimeLayout)); err != nil {
 		return "", fmt.Errorf("record analysis call: %w", err)
+	}
+	refused, err := underSavepoint(ctx, tx, func() error { return addCallCost(ctx, tx, userID, c.ItemID, c.CostUSD, now) })
+	if err != nil {
+		return "", fmt.Errorf("record analysis call: %w", err)
+	}
+	if err := tx.Commit(); err != nil {
+		return "", fmt.Errorf("record analysis call: %w", err)
+	}
+	if refused != nil {
+		return id, fmt.Errorf("record analysis call: %w: %w", ErrItemCostNotAdded, refused)
 	}
 	return id, nil
 }
