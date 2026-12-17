@@ -82,4 +82,12 @@ Unverified: the embed page for `/p/` addresses, and the form of every address th
 
 **Split**: the cost goes to its own change, `analysis-cost`, with the only migration, contract change and app rebuild. It does not wait for the trial. The parts of this proposal about the cost (RG-105, `item-fiche`, the migration, the contract) move there.
 
+## Result of the trial (2026-12-17)
+
+Fourteen reels really shared by Ghislain, one request each with the NAS's own client, from home: **14 whole captions of 14**, line breaks kept, 0.5 to 0.9 s, about 240 KB. The condition (8 of 10) is met.
+- **What a caption is worth**: four hold the essential, two the ingredients without the steps, eight almost nothing (a teaser, « recipe on YouTube », « comment SKILLS »). So most of these reels stay « contenu partiel » until voice and images.
+- **The video**: offered for 12 of 14. The two without are `copyright_blocked`, and their captions are among the empty ones.
+- **The tracking parameter changes its name at each share** (ten names in fourteen links, never `igsh`). RG-05 removes `igsh` only: the same reel shared twice makes two items. For a recognised reel or post, the whole query goes from the normalised URL; the captured URL is kept as it is.
+- `/p/` addresses were not tried.
+
 The French wording of the rules is written in the design, and needs his reading.
