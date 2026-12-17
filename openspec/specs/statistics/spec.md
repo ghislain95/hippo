@@ -49,7 +49,7 @@ Terms used below: **the user** is the authenticated user, **another user** a sec
 - **THEN** `queue_size` is `201`
 
 ### Requirement: The cost of the month is the spend the budget guards read
-`month_cost_usd` SHALL be the recorded cost of the user's batches, immediate analyses and calls of the editions created in the month, the sum the budget guards compare to the budget (RG-80, RG-81, RG-82). `monthly_budget_usd` SHALL be the budget, and `budget_reached` SHALL be true exactly when `month_cost_usd` is at least the budget.
+`month_cost_usd` SHALL be the recorded cost of the user's batches, immediate analyses, transcriptions of reels and calls of the editions created in the month, the sum the budget guards compare to the budget (RG-80, RG-81, RG-82, RG-106). `monthly_budget_usd` SHALL be the budget, and `budget_reached` SHALL be true exactly when `month_cost_usd` is at least the budget.
 
 #### Scenario: Batches and immediate analyses of the month are added
 - **GIVEN** a batch that cost 0.40 $ and an immediate analysis that cost 0.05 $, both this month, and a batch of last month that cost 1 $
@@ -78,6 +78,11 @@ Terms used below: **the user** is the authenticated user, **another user** a sec
 
 #### Scenario: The calls of the editions are added
 - **GIVEN** a batch that cost 0.40 $ and the calls of an edition that cost 0.02 $, both this month, and calls of an edition of last month that cost 0.50 $
+- **WHEN** the user reads the statistics
+- **THEN** `month_cost_usd` is `0.42`
+
+#### Scenario: The transcriptions are added
+- **GIVEN** a batch that cost 0.40 $ and transcriptions that cost 0.02 $, both this month, and transcriptions of last month that cost 0.50 $
 - **WHEN** the user reads the statistics
 - **THEN** `month_cost_usd` is `0.42`
 

@@ -1,9 +1,9 @@
 import {
-  analysisCostLabel,
   analysisCostText,
   backToOriginText,
   NO_BREAK_SPACE,
   originText,
+  plainSpaces,
   portionsCaption,
   portionsValue,
   stepPortionsText,
@@ -33,7 +33,7 @@ describe('The cost of an analysis is written in dollars', () => {
   });
 
   test('VoiceOver reads the same words with plain spaces', () => {
-    expect(analysisCostLabel(1_400)).toBe("Coût de l'analyse : 0,0014 $");
+    expect(plainSpaces(analysisCostText(1_400))).toBe("Coût de l'analyse : 0,0014 $");
   });
 });
 

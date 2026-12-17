@@ -1,5 +1,6 @@
 import { Pressable, StyleSheet } from 'react-native';
 
+import { useAccessibilityTextSize } from './textScale';
 import { ThemedText } from './ThemedText';
 import { useTheme } from './theme/useTheme';
 
@@ -19,7 +20,10 @@ type Props = {
   fill?: 'equal' | 'grow';
 };
 
-/** A button with its text, at least 44 points high. */
+/**
+ * A button with its text, at least 44 points high. Its sides are thinner at the accessibility text
+ * sizes, where a long word (« transcription ») would otherwise break in the middle.
+ */
 export function Button({
   label,
   onPress,
@@ -29,6 +33,7 @@ export function Button({
   fill,
 }: Props) {
   const theme = useTheme();
+  const thinSides = useAccessibilityTextSize() || fill !== undefined;
   const primary = kind === 'primary' && !disabled;
   return (
     <Pressable
@@ -42,7 +47,7 @@ export function Button({
         {
           minHeight: theme.sizes.target,
           marginTop: theme.spacing.sm,
-          paddingHorizontal: fill === undefined ? theme.spacing.lg : theme.spacing.sm,
+          paddingHorizontal: thinSides ? theme.spacing.sm : theme.spacing.lg,
           flexGrow: fill === undefined ? undefined : 1,
           flexBasis: fill === 'equal' ? 0 : undefined,
           paddingVertical: theme.spacing.md,

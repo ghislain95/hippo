@@ -77,7 +77,7 @@ A batch SHALL hold at most 200 requests, and its request body SHALL stay within 
 - **THEN** the batch holds the two oldest items, and the newest stays `extracted` and is sent by the next pass
 
 ### Requirement: Sends are guarded in a fixed order
-Before building a user's batch, and after reconciling and following that user's batches, the pass SHALL check in this order, and send nothing and log the reason on the first refusal: an Anthropic API key is configured; the user has no earlier batch whose cost is not recorded (still being sent, in progress, or ended without a cost); the recorded cost of the user's batches, immediate analyses and calls of the editions created in the current Paris calendar month is below `MONTHLY_BUDGET_USD` (RG-30, RG-81, RG-90).
+Before building a user's batch, and after reconciling and following that user's batches, the pass SHALL check in this order, and send nothing and log the reason on the first refusal: an Anthropic API key is configured; the user has no earlier batch whose cost is not recorded (still being sent, in progress, or ended without a cost); the recorded cost of the user's batches, immediate analyses, transcriptions of reels and calls of the editions created in the current Paris calendar month is below `MONTHLY_BUDGET_USD`. That cost SHALL be read again once the reels of the night are listened to (RG-30, RG-81, RG-90, RG-106).
 
 #### Scenario: No API key, no send
 - **GIVEN** no `ANTHROPIC_API_KEY` and one `extracted` public item
@@ -139,6 +139,16 @@ Before building a user's batch, and after reconciling and following that user's 
 - **WHEN** the pass runs
 - **THEN** no batch is sent and a log line gives the reason `budget_reached`
 
+#### Scenario: A budget reached while the reels are listened to stops the batch
+- **GIVEN** an `extracted` public reel, and a call of an edition that brings the month's spend to `MONTHLY_BUDGET_USD` while its voice is transcribed
+- **WHEN** the nightly pass runs
+- **THEN** no batch is sent, the reel stays `extracted` with its transcript, and a log line gives the reason `budget_reached`
+
+#### Scenario: The transcriptions count in the nightly guard
+- **GIVEN** `MONTHLY_BUDGET_USD` 5, ended batches of the user created this Paris month costing 4.50, transcriptions of the user this Paris month costing 0.50, and one `extracted` public item
+- **WHEN** the pass runs
+- **THEN** no batch is sent and a log line gives the reason `budget_reached`
+
 ### Requirement: Each request follows the prompt contract
 Each request SHALL carry the item id as `custom_id`, the configured model, the `classify_item` tool with the wire schema as its input schema, offered and not forced, then a system made of the fixed part of the prompt and the référentiel, with a cache point after the référentiel, adaptive thinking whose text is not asked for, at the effort `medium`, then one user message for the item. The output cap SHALL be 12000 tokens, 6000 of them for the thinking, or 18000 for an item whose cut response was already retried once. A model that refuses adaptive thinking SHALL get the forced tool, no thinking, and the caps 6000 and 12000. The référentiel SHALL be identical in every request of a batch. The wire schema SHALL be derived from the bundled schema: the same members, written in the order of their `required` list and required alike, with two exceptions: a member a fiche may lack, its free sections, is required, last; a list that another object may lack and would end on, the `code` of a section or of a step, is required, before its last member. The type of a choice between objects (`fiche`, `type`, `category`) SHALL be said beside its branches; a string or null SHALL be a string, empty when unknown; the lengths, counts and bounds SHALL be said in the descriptions (RG-34, RG-36, RG-52, RG-103, ADR-0005, ADR-0006, ADR-0043).
 
@@ -168,7 +178,7 @@ Each request SHALL carry the item id as `custom_id`, the configured model, the `
 - **THEN** in the input schema of its request, `extra_sections` is the last member and a required one of the `tutorial`, `tip`, `recipe`, `place`, `resource` and `note` fiches, and neither the `tech_article` nor the `generic` fiche has it
 
 ### Requirement: The item message describes the item by its form
-The user message SHALL start with an `<element>` block of `key: value` lines in the order `forme`, `url`, `site`, `titre_original`, `extraction`, `contenu_tronqué`, `note_de_capture`, leaving out every absent field. A link SHALL add its extracted content in a `<contenu>` block when it has one; a note SHALL put its text in `<contenu>` and carry no `note_de_capture`; an image SHALL follow the `<element>` block with its image. `extraction` SHALL read `complète`, `repli sur les métadonnées` or `aucune` (RG-03, RG-23, RG-24, RG-26).
+The user message SHALL start with an `<element>` block of `key: value` lines in the order `forme`, `url`, `site`, `titre_original`, `extraction`, `contenu_tronqué`, `note_de_capture`, leaving out every absent field. A link SHALL add its extracted content in a `<contenu>` block when it has one, then, for a reel, its transcript in a `<transcription>` block when it has one, in the message of a second pass too; a note SHALL put its text in `<contenu>` and carry no `note_de_capture`; an image SHALL follow the `<element>` block with its image. `extraction` SHALL read `complète`, `repli sur les métadonnées` or `aucune` (RG-03, RG-23, RG-24, RG-26, RG-106).
 
 #### Scenario: A fully extracted link
 - **GIVEN** an `extracted` public link with a site name, a title from its page, extracted content, content not truncated and a capture note
@@ -199,6 +209,16 @@ The user message SHALL start with an `<element>` block of `key: value` lines in 
 - **GIVEN** an `extracted` public image with a capture note
 - **WHEN** the pass runs
 - **THEN** its message is a text block with `forme: image`, `extraction: aucune` and `note_de_capture:`, without `titre_original` nor `<contenu>`, followed by one JPEG image block
+
+#### Scenario: A reel with its transcript
+- **GIVEN** an `extracted` public reel with its caption and its transcript
+- **WHEN** it is analysed, and its fiche lacks a figure of the transcript
+- **THEN** both messages hold the caption inside `<contenu>`, then the transcript inside `<transcription>`, each tag alone on its line
+
+#### Scenario: A reel whose caption was not read
+- **GIVEN** an `extracted` public reel in fallback, without content, with its transcript
+- **WHEN** it is analysed
+- **THEN** its message has no `<contenu>` block and holds the transcript inside `<transcription>`
 
 ### Requirement: The AI receives a reduced, upright copy of an image, without metadata
 For an image item, the request SHALL carry a copy of the stored image: decoded, turned upright from its orientation metadata, scaled down so that its longer side is at most 1568 pixels (never scaled up), and encoded as JPEG without any metadata. The stored file SHALL stay unchanged. JPEG, PNG, WebP and HEIC images SHALL be copied (RG-12, RG-92).
@@ -663,7 +683,7 @@ Once its results are read, a batch SHALL record the sums, over every `succeeded`
 - **THEN** the batch is sent
 
 ### Requirement: An item can be analysed now
-`POST /api/items/{item_id}/analyze` SHALL analyse the authenticated user's public item whose status is `extracted`, `analyzed` or `failed` by one direct call to the AI service, at the standard price, carrying the request the nightly batch would carry for it, built from the stored content, then at most one second pass when the fiche lacks a fact of its source, and SHALL answer `200` with the item as the last call left it (RG-33, RG-39, RG-63, RG-64, ADR-0005).
+`POST /api/items/{item_id}/analyze` SHALL analyse the authenticated user's public item whose status is `extracted`, `analyzed` or `failed` by one direct call to the AI service, at the standard price, carrying the request the nightly batch would carry for it, built from the stored content and, for a reel, from its transcript, obtained just before when it has none (`reel-transcription`), then at most one second pass when the fiche lacks a fact of its source, and SHALL answer `200` with the item as the last call left it (RG-33, RG-39, RG-63, RG-64, RG-106, ADR-0005).
 
 #### Scenario: An extracted item is analysed now
 - **GIVEN** an `extracted` public link of the user and an AI service answering a valid response choosing the type `tip`, whose fiche holds every fact of the content
@@ -749,7 +769,7 @@ Before anything is read or sent, the refusals SHALL be checked in this order, th
 - **THEN** the answer is `409` with the problem type `urn:hippo:problem:analysis-busy`
 
 ### Requirement: A private item is never sent by an immediate analysis
-An immediate analysis SHALL never send a private item, its id or any of its content, whatever its status, including an item checked Privé while its request is being built: the item is read again just before the call, and a private item answers `409 private-item` with nothing sent, written or recorded (RG-12, ADR-0023).
+An immediate analysis SHALL never send a private item, its id or any of its content, whatever its status, including an item checked Privé while its request is being built: the item is read again just before the call, and a private item answers `409 private-item` with nothing sent, written or recorded, but the transcript and its cost when it was made private while its sound was already with the transcription service (RG-12, RG-106, ADR-0023).
 
 #### Scenario: Private items at every status are never sent
 - **GIVEN** private items of the user in each status `queued`, `extracted`, `submitted`, `analyzed` and `failed`, with distinctive titles, notes and contents
@@ -767,7 +787,7 @@ An immediate analysis SHALL never send a private item, its id or any of its cont
 - **THEN** the answer is `404` and the AI service receives no call
 
 ### Requirement: An immediate analysis respects the monthly budget
-Before an immediate analysis is sent, the recorded cost of the user's batches, immediate analyses and calls of the editions created in the current Paris calendar month SHALL be compared to `MONTHLY_BUDGET_USD`; when it is reached, nothing SHALL be sent, the answer SHALL be `409 budget-exceeded` and the refusal logged. A batch whose cost is not recorded yet SHALL NOT block it (RG-81, RG-90, ADR-0021).
+Before an immediate analysis is sent, the recorded cost of the user's batches, immediate analyses, transcriptions of reels and calls of the editions created in the current Paris calendar month SHALL be compared to `MONTHLY_BUDGET_USD`; when it is reached, nothing SHALL be sent, the answer SHALL be `409 budget-exceeded` and the refusal logged. A batch whose cost is not recorded yet SHALL NOT block it (RG-81, RG-90, RG-106, ADR-0021).
 
 #### Scenario: Budget reached, no immediate call
 - **GIVEN** `MONTHLY_BUDGET_USD` 5, ended batches of the user created this Paris month costing 5.00, and an `extracted` public item
@@ -806,6 +826,11 @@ Before an immediate analysis is sent, the recorded cost of the user's batches, i
 
 #### Scenario: The calls of the editions count for an immediate analysis
 - **GIVEN** `MONTHLY_BUDGET_USD` 5, batches of the user this Paris month costing 4.50, calls of the editions of the user this Paris month costing 0.50, and an `extracted` public item
+- **WHEN** the user analyses it now
+- **THEN** the answer is `409` with the problem type `urn:hippo:problem:budget-exceeded`
+
+#### Scenario: The transcriptions count for an immediate analysis
+- **GIVEN** `MONTHLY_BUDGET_USD` 5, batches of the user this Paris month costing 4.50, transcriptions of the user this Paris month costing 0.50, and an `extracted` public item
 - **WHEN** the user analyses it now
 - **THEN** the answer is `409` with the problem type `urn:hippo:problem:budget-exceeded`
 
@@ -881,7 +906,7 @@ The response to the first call of an immediate analysis SHALL be validated and a
 - **THEN** the answer is `200` with the item `failed`, `last_error` `too_long`, its `attempts` unchanged and its extracted content kept
 
 ### Requirement: A direct call without a usable answer changes nothing
-The first call of an immediate analysis, when it gets no usable answer, SHALL write nothing on the item, count no attempt, record no cost and answer `503 analysis-unavailable`: an error status other than `400` `invalid_request_error`, a `400` `invalid_request_error` whose message is about billing, credit or a spend limit (the message is read for this classification only, never kept), no answer within its time bound, a lost connection, or an answer that cannot be read. The call SHALL be sent once, never retried (RG-35, ADR-0021).
+The first call of an immediate analysis, when it gets no usable answer, SHALL write nothing on the item, the transcript of a reel read just before and its cost excepted, count no attempt, record no cost of its own and answer `503 analysis-unavailable`: an error status other than `400` `invalid_request_error`, a `400` `invalid_request_error` whose message is about billing, credit or a spend limit (the message is read for this classification only, never kept), no answer within its time bound, a lost connection, or an answer that cannot be read. The call SHALL be sent once, never retried (RG-33, RG-35, RG-106, ADR-0021).
 
 #### Scenario: Errors of the service change nothing
 - **GIVEN** an `extracted` public item with `attempts` 1, and an AI service answering in turn `401`, `402` with the error type `billing_error`, `403`, `404`, `413`, `429`, `500` and `529`
@@ -1579,7 +1604,7 @@ When the answer of an analysis is rejected (RG-35) and its item is not `failed` 
 - **THEN** the AI service received no direct call for that item
 
 ### Requirement: Links that are not in the source are removed
-Before a fiche is written for a link or a note, the backend SHALL remove each structured link whose address is neither in the source, nor in the capture note, nor the item's own address or the root of its site: the entry of a list of links, or the link member set to null. Two addresses that differ only by their scheme, `www.`, a trailing slash, trailing punctuation or percent-encoding SHALL be the same; for the item's own address, so SHALL two that have the same normalised URL (RG-05). An address without a host SHALL be removed. Addresses inside a text or a code block SHALL be kept (RG-05, RG-37).
+Before a fiche is written for a link or a note, the backend SHALL remove each structured link whose address is neither in the source, nor in the capture note, nor the item's own address or the root of its site: the entry of a list of links, or the link member set to null. Two addresses that differ only by their scheme, `www.`, a trailing slash, trailing punctuation or percent-encoding SHALL be the same; for the item's own address, so SHALL two that have the same normalised URL (RG-05). An address without a host SHALL be removed. Addresses inside a text or a code block SHALL be kept. The transcript of a reel SHALL give no link: an address that is only said is in no source of links, however it is written (RG-05, RG-37, RG-106).
 
 #### Scenario: An invented link is removed
 - **GIVEN** a link whose content names a documentation without its address, and a valid answer whose fiche links it
@@ -1624,6 +1649,16 @@ Before a fiche is written for a link or a note, the backend SHALL remove each st
 #### Scenario: Removed links are counted, not named
 - **WHEN** a fiche is written without one of its links
 - **THEN** the log line counts one removed link, and no log line holds its address
+
+#### Scenario: A spoken address is not a link
+- **GIVEN** a reel whose transcript holds « va sur exemple.com », whose caption does not, and a valid response whose fiche names « exemple.com » in a text and links `https://exemple.com`
+- **WHEN** the user analyses it now
+- **THEN** the stored fiche has no such link, its text still names « exemple.com », and no second call is made
+
+#### Scenario: An address of the caption stays a link when the voice says it too
+- **GIVEN** a reel whose caption and transcript both hold « exemple.com », and the same response
+- **WHEN** the user analyses it now
+- **THEN** the stored fiche has the link
 
 ### Requirement: A fiche may end with free sections
 A `tutorial`, `tip`, `recipe`, `place`, `resource` or `note` fiche SHALL be accepted with or without `extra_sections`, a list of sections (a heading, a text and optional code blocks), and SHALL be stored, returned by the API and found by the search with them. A section that breaks the form of a section SHALL reject the whole response (RG-35, RG-41, RG-103, ADR-0006, ADR-0007).
@@ -1690,7 +1725,7 @@ The check and the second pass SHALL apply to a `resource` fiche as to the others
 - **THEN** the answer is `200` with the first fiche, and the AI service received exactly one call
 
 ### Requirement: A fiche is checked against its source
-Once a response with `content_ok` true is written for a link or a note, the backend SHALL look, without AI, in the stored title and fiche for each number and each code-like word (option of one or two dashes, dotted name, snake_case name, `KEY=value`) of the source: the extracted content of a link, the text of a note. A fact found in none of them is missing, except in a passage that is only a date, a reading time, a rating, a count (the branches, tags, releases, stars, forks, watchers and contributors of a code repository included) or the shares of the languages of a repository, or in a sentence that starts with a label of other pages (« À lire aussi », « Voir aussi : », “Related:”) and holds no code-like word (RG-39, RG-41).
+Once a response with `content_ok` true is written for a link or a note, the backend SHALL look, without AI, in the stored title and fiche for each number and each code-like word (option of one or two dashes, dotted name, snake_case name, `KEY=value`) of the source: the extracted content of a link and the transcript of a reel, the text of a note. A number written in letters in the source, however long, SHALL be held as the number it is. A fact found in none of them is missing, except in a passage that is only a date, a reading time, a rating, a count (the branches, tags, releases, stars, forks, watchers and contributors of a code repository included) or the shares of the languages of a repository, or in a sentence that starts with a label of other pages (« À lire aussi », « Voir aussi : », “Related:”) and holds no code-like word (RG-39, RG-41, RG-106).
 
 #### Scenario: A lost figure is missing
 - **GIVEN** a link whose content says « Batch size 20: 7900 jobs per second », and a valid response whose fiche does not hold 7900
@@ -1771,6 +1806,16 @@ Once a response with `content_ok` true is written for a link or a note, the back
 - **GIVEN** a link whose content holds 60 distinct figures, each in a sentence of 400 characters, and a valid response whose fiche holds none
 - **WHEN** the user analyses it now
 - **THEN** the second call carries the first 40 passages in the order of the content, each of at most 300 characters and holding its figure
+
+#### Scenario: A figure that is only said is missing
+- **GIVEN** a reel whose caption holds no figure, whose transcript says « laisse reposer 25 minutes », and a valid response whose fiche does not hold 25
+- **WHEN** the user analyses it now
+- **THEN** a second call is made, and its missing passages hold « laisse reposer 25 minutes »
+
+#### Scenario: A number said in words is held by the source
+- **GIVEN** a reel whose transcript says « cent quatre-vingts degrés pendant 25 minutes », a first fiche that lacks 25, and a valid second response that holds 25 and « 180 °C »
+- **WHEN** the user analyses it now
+- **THEN** the item has the second fiche
 
 ### Requirement: An unknown member that repeats the fiche is removed
 An unknown member at the root of a fiche, or beside the fiche in the answer, SHALL be removed before the validation, whatever its value, when it repeats the fiche: each number, in figures or in letters, and each code-like word it holds is also in the rest of the fiche or in the title, each address, each e-mail address and each code block also in the rest of the fiche, and, in each of its sentences, at most one significant word in seven is found in neither. A sentence that holds a negation SHALL repeat the fiche only when the fiche or the title has the same whole sentence, its case, accents, apostrophes and punctuation aside. What letters do not tell (`S3`, `C++`, `US`, `½`), and a sentence without any significant word, SHALL be there as written, as whole words. A member whose name says that it is a placeholder (`dummy`, `placeholder`) and whose whole value is one (`ignore`, `none`, `x`) SHALL be removed too, and a member of the fiche that has the name and the value of a member of the envelope. A true or a false, and an answer with more than 20 unknown filled members, SHALL repeat nothing. Otherwise the answer SHALL be rejected, unless the member becomes a free section (« A useful member in the wrong place becomes a free section »). The rest of the fiche SHALL be the members that the schema of its type names. A member that this schema names, written beside the fiche, SHALL be removed when the fiche holds it with the same JSON value, nothing folded; filled with another value, or lacking in the fiche, it SHALL reject the answer, as an unknown filled member elsewhere SHALL (RG-35, RG-41).
@@ -1994,7 +2039,7 @@ Only what is recorded after the update SHALL count: an item analysed before SHAL
 - **THEN** the item has the cost of its line
 
 ### Requirement: The cost of an item never changes the month's spend
-The month's spend SHALL stay the sum of the costs recorded for the batches, the direct calls and the editions, never of the costs of the items; a direct call whose item refuses the cost MUST still count in it (RG-80, RG-81, RG-82, RG-105, ADR-0021).
+The month's spend SHALL stay the sum of the costs recorded for the batches, the direct calls, the transcriptions of reels and the editions, never of the costs of the items; a direct call or a transcription whose item refuses the cost MUST still count in it (RG-80, RG-81, RG-82, RG-105, RG-106, ADR-0021).
 
 #### Scenario: The month counts each cost once
 - **GIVEN** prices of 1 and 5 US dollars per million input and output tokens, and an item analysed this month by a batch that cost 0.001, then by an immediate analysis that cost 0.002
@@ -2005,6 +2050,11 @@ The month's spend SHALL stay the sum of the costs recorded for the batches, the 
 - **GIVEN** an item whose writes the store refuses while its second pass waits for the AI service
 - **WHEN** the second answer comes
 - **THEN** the cost of the second call counts in the month's spend, the item keeps the cost of the first one, and a log line gives the class `item_cost_not_added`
+
+#### Scenario: A transcription its item refuses still counts in the month
+- **GIVEN** an item whose writes the store refuses while the transcription service answers
+- **WHEN** the answer comes
+- **THEN** the real cost of the transcription counts in the month's spend, the item has no transcript, and a log line gives the class `item_cost_not_added`
 
 ### Requirement: An immediate analysis refuses a link-only item
 An immediate analysis of a link-only item SHALL answer `409 link-only-item`, checked right after the privacy: nothing is read, sent nor written (RG-33, RG-112, RG-125).

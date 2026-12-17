@@ -35,12 +35,12 @@ For an item that has a fiche and `reel_sources`, the app SHALL show one line jus
 - **THEN** neither « Sources » nor « Lire la transcription » is shown
 
 ### Requirement: The transcript of a reel can be read
-A reel with a transcript SHALL offer « Lire la transcription », which opens a sheet headed « Transcription automatique, elle peut contenir des erreurs » with the whole text, selectable, offline too, without recording any reading (RG-75, RG-97, RG-106).
+A reel with a transcript SHALL offer « Lire la transcription », which opens a sheet headed « Transcription automatique, elle peut contenir des erreurs. » with the whole text, whatever its length and the text size, selectable, offline too, without recording any reading (RG-75, RG-97, RG-106). « OK » SHALL close it, and it SHALL never be empty.
 
 #### Scenario: The transcript opens in its sheet
 - **GIVEN** an analysed reel with a transcript of three sentences
 - **WHEN** « Lire la transcription » is pressed
-- **THEN** a sheet « Transcription » shows « Transcription automatique, elle peut contenir des erreurs », then the three sentences, selectable
+- **THEN** a sheet « Transcription » shows « Transcription automatique, elle peut contenir des erreurs. », then the three sentences, selectable
 
 #### Scenario: The transcript is read offline
 - **GIVEN** a copy that holds a reel with its transcript, and no network
@@ -61,6 +61,21 @@ A reel with a transcript SHALL offer « Lire la transcription », which opens a 
 - **GIVEN** an item the copy does not hold
 - **WHEN** its transcript sheet is opened by its address
 - **THEN** the sheet says that the item is gone, as its fiche does
+
+#### Scenario: A transcript opened for a reel that has none is not an empty sheet
+- **GIVEN** a reel without transcript
+- **WHEN** its transcript sheet is opened by its address
+- **THEN** the sheet says the same as for an item that is gone
+
+#### Scenario: A long transcript is drawn whole
+- **GIVEN** a reel whose transcript has 20 000 characters
+- **WHEN** « Lire la transcription » is pressed
+- **THEN** its whole text is shown in order, in selectable texts of 4 000 characters at most
+
+#### Scenario: OK closes the transcript
+- **GIVEN** the transcript sheet of a reel, opened from its fiche
+- **WHEN** « OK » is pressed
+- **THEN** the sheet is closed and the fiche is shown
 
 ### Requirement: An analysis that listens says it takes longer
 While an immediate analysis asked from the fiche waits for its answer, the fiche SHALL add « Hippo écoute aussi la voix, c'est un peu plus long. » under « Analyse en cours… » for a public reel or post of Instagram that has not been listened to, or whose voice may be tried again (RG-33, RG-106).

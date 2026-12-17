@@ -580,7 +580,8 @@ Deux moitiés, séparées le 17 décembre 2026 :
 ### E7-04 — Images et voix d'un reel · L
 
 - Les images utiles de la vidéo vont à l'IA ; la voix est transcrite par Voxtral, jamais pour un élément privé (RG-12).
-- Change `reel-voice` : la voix d'abord, en deux PR, le NAS (17 décembre 2026) puis l'appli. Les images viennent ensuite.
+- ✅ La voix (RG-106, [ADR-0047](adr/0047-voix-des-reels-par-voxtral.md)) : terminé le 17 décembre 2026 par le change `reel-voice` ([archive](../openspec/changes/archive/2026-12-17-reel-voice/proposal.md)), en deux PR, le NAS puis l'appli. Essai sur 12 vrais reels : 11 voix lues, 7 des 10 fiches incomplètes complétées. Reste à lire dans la console de Mistral si une minute commencée est facturée entière.
+- Les images (RG-107) : à cadrer, maquettes d'abord. Comparer `gen2brain/h264`, en Go, avec ffmpeg.
 - But de l'épic (Ghislain, 17 décembre 2026) : la fiche d'un reel est complète même quand l'information est seulement dite ou montrée. Vient juste après E7-03, dont la mention « contenu partiel » n'est qu'une étape.
 
 ### E7-05 — Portions et liste de courses · M

@@ -12,11 +12,23 @@ export function normalizeUrl(url: string): string {
   if (afterScheme === null) {
     return url;
   }
-  const slash = afterScheme.indexOf('/');
-  const authority = slash < 0 ? afterScheme : afterScheme.slice(0, slash);
-  const path = slash < 0 ? '' : afterScheme.slice(slash).replace(/\/$/, '');
-  const kept = isInstagramPost(authority, path) ? '' : normalizeQuery(query ?? '');
+  const [authority, path] = authorityAndPath(afterScheme);
+  const kept = namesInstagramPost(authority, path) ? '' : normalizeQuery(query ?? '');
   return `${scheme.toLowerCase()}://${lowerHost(authority)}${path}${kept === '' ? '' : `?${kept}`}`;
+}
+
+/** Whether a link is the address of a reel or a post of Instagram (RG-104). */
+export function isInstagramPost(url: string): boolean {
+  const [, afterScheme] = cut(cut(cut(url.trim(), '#')[0], '?')[0], '://');
+  return afterScheme !== null && namesInstagramPost(...authorityAndPath(afterScheme));
+}
+
+/** What follows `://`, without its query: the authority, then the path without its last slash. */
+function authorityAndPath(afterScheme: string): [string, string] {
+  const slash = afterScheme.indexOf('/');
+  return slash < 0
+    ? [afterScheme, '']
+    : [afterScheme.slice(0, slash), afterScheme.slice(slash).replace(/\/$/, '')];
 }
 
 /** What is before the first `separator`, and after it; null without any. */
@@ -57,14 +69,21 @@ const POST_KINDS: ReadonlySet<string> = new Set(['reel', 'reels', 'p']);
 
 /**
  * A reel or a post of Instagram, alone or after a user name, which loses its whole query (RG-05):
- * the twin of `capture.InstagramPostOf`.
+ * the twin of `capture.InstagramPostOf`, on the same cases. Its escapes are read first, as `url.Parse`
+ * does; byte by byte, for only ASCII counts here. An escape that is none makes no address.
  */
-function isInstagramPost(authority: string, path: string): boolean {
+function namesInstagramPost(authority: string, path: string): boolean {
   const host = authority.slice(authority.lastIndexOf('@') + 1).replace(/:\d*$/, '');
   if (!INSTAGRAM.has(host.toLowerCase().replace(/\.$/, ''))) {
     return false;
   }
-  let [kind = '', id = '', next = ''] = path.slice(1).split('/');
+  if (/%(?![\da-f]{2})/i.test(path)) {
+    return false;
+  }
+  const read = path.replace(/%([\da-f]{2})/gi, (_, hex: string) =>
+    String.fromCharCode(parseInt(hex, 16)),
+  );
+  let [kind = '', id = '', next = ''] = read.slice(1).split('/');
   if (!POST_KINDS.has(kind) && /^[\w.]{1,30}$/.test(kind) && kind.toLowerCase() !== 'share') {
     [kind, id] = [id, next];
   }
