@@ -9,8 +9,9 @@
 
 - [x] 2.1 Merge `main`; change step 2, the history and the description of `category`; `make generate`; update the tests that name the version
 - [x] 2.2 `code-reviewer` on the prompt and the cases, before the paid run
-- [ ] 2.3 The paid run, three times per case; read it against D4; commit the report and refresh the golden file of the wire schema
+- [x] 2.3 The paid run, three times per case; read it against D4: version 8 fails on case 16
+- [x] 2.4 Prompt version 9 (D5, D6), fourteen more cases, the paid run three times per case; commit the reports and refresh the golden file of the wire schema
 
 ## 3. End
 
-- [ ] 3.1 Update `docs/backlog.md`; `make check` green; `/opsx:verify`
+- [x] 3.1 Update `docs/backlog.md`; `make check` green; `/opsx:verify`

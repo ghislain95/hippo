@@ -27,6 +27,28 @@ Every case three times, each criterion read in the fiches of the report:
 
 The former cases say little about too many proposals: nearly all of them have a precise category that fits. Cases 26 to 28 are the real watch.
 
+**Result, 2026-12-17.** Version 8 does not meet D4: « Bruges » in one play of three, and in one of six more. « Go » passes with two of three; nothing is proposed in cases 26 to 28 nor in the others. Reports: `2026-12-17-prompt-v8.md`, `-v8-2.md`.
+
+Version 9 meets it: « Bruges » in two plays of three, « Go » in three of three, nothing proposed in cases 26 to 28 nor in the other cases that accept no proposal, no blocking failure in 102 plays. Reports: `-v9.md`, `-v9-2.md` (the third play), `-v9-3.md` (cases 40 to 47).
+
+### D5. Version 9: a sequence of decisions
+
+Version 8 listed the conditions; the broader category « fits », so the model stopped there. Version 9 says in which order to decide, and that filing in the broader category is an error when a sub-category is of the same kind. Alone, this step gave « Bruges » in seven plays of eight and « Go » in seven of eight (`-v9-4.md`).
+
+The three exceptions stay after the rule. A reviewer found that order illogical, since the rule is read first. Moving them before it, with other examples of themes, was played: « Bruges » in three plays of six, too few to say that it is worse, but no better, and case 13 wrong in six of six (`-v9-5.md`). With the order kept, no exception was broken in any play of cases 26 to 28 and 46, so the measured text stays.
+
+Known cost: case 13 (a range hood) goes to « Astuces pratiques » instead of « Ménage » in three plays of three, against two of nine with version 8. Not blocking: both exist and the item is moved in one gesture. Part of it comes from step 2, which alone gives four wrong plays of eight. Naming « Ménage » among the themes is not the cause: without it, the case stays wrong (`-v9-5.md`). Case 15 (a place in Lille) is also filed one level too high in one play of three, never in three with version 8, and right in six of six with the variant.
+
+Not tested: the reuse of a category that is itself proposed. No tree of the eval set holds one.
+
+### D6. Version 9: a fact once, a measure per line
+
+Two rules of writing, from defects read in the fiches of version 8: the summary, the key points and the details said the same thing, and measures ran on in one paragraph. Same cases, versions 8 and 9: repeated sentences (70 % of their words, or more, in another sentence of the fiche) 17 % and 11 %, lines of text over 450 characters 0.40 and 0.17 per fiche, cost 0.0015 and 0.0017 $ per fiche.
+
+Nineteen real public pages, kept out of the repository, were played once on each version: long paragraphs 3.8 and 1.0 per fiche, facts still missing 148 and 169, of which 17 on one page where the second pass was refused. Played three more times, that page lost none of them, but one answer of version 9 was cut at the output cap. A reader who did not know the versions preferred version 9 ten times of sixteen; its fidelity was judged level at best (4.2 against 4.4 of 5). Version 9 is easier to read, not more faithful. The raw answers on real pages and the notes of that reader are kept outside the repository, which is public: the figures of this paragraph cannot be checked from it, nor can those of the next one.
+
+Left out after a measure: a last re-reading step (no gain), a low effort of thinking (28 wrong categories instead of 6), a high one (4 answers cut of 14 real pages).
+
 ## Alternatives
 
 - **Leave the rule as it was**: the broader categories grow, and the user creates the others. Ghislain refused it.
