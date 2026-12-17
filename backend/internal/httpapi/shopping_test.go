@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"maps"
 	"net/http"
 	"os"
 	"reflect"
@@ -76,10 +77,22 @@ func change(id, member string, value members) members {
 	return members{"id": shoppingID(id), member: value}
 }
 
+// putRecipe puts lines, each multiplied by factor.
 func putRecipe(id, recipe, title string, portions any, factor float64, lines ...members) members {
 	return change(id, "put_recipe", members{
-		"item_id": shoppingID(recipe), "title": title, "portions": portions, "factor": factor, "lines": lines,
+		"item_id": shoppingID(recipe), "title": title, "portions": portions, "lines": multiplied(factor, lines...),
 	})
+}
+
+// multiplied is a copy of lines, with factor in each.
+func multiplied(factor float64, lines ...members) []members {
+	out := make([]members, 0, len(lines))
+	for _, line := range lines {
+		line = maps.Clone(line)
+		line["factor"] = factor
+		out = append(out, line)
+	}
+	return out
 }
 
 func ingredient(id, name string, quantity any) members {
@@ -399,9 +412,9 @@ func shoppingRefusals(t *testing.T) {
 		{name: "a tick with ticked twice", body: `{"changes": [{"id": ` + id + `, "tick": {` + ticked + `, "ticked": true, "ticked": false}}]}`, codeOnly: true},
 		{name: "a put_recipe without lines", body: put(without("lines"))},
 		{name: "a put_recipe with no line", body: put(with("lines", []members{}))},
-		{name: "a put_recipe with the same line id twice", body: put(with("lines", []members{ingredient("A01", "épinards", nil), ingredient("A01", "oignon", nil)})), codeOnly: true},
+		{name: "a put_recipe with the same line id twice", body: put(with("lines", multiplied(1.5, ingredient("A01", "épinards", nil), ingredient("A01", "oignon", nil)))), codeOnly: true},
 		{name: "a put_recipe with a null name", body: line(with("name", nil))},
-		{name: "a put_recipe with a factor of 0", body: put(with("factor", 0))},
+		{name: "a line with a factor of 0", body: line(with("factor", 0))},
 		{name: "a name of 501 characters", body: line(with("name", strings.Repeat("é", 501)))},
 		{name: "an undeclared member inside a line", body: line(with("group", "Pâte"))},
 
@@ -449,17 +462,18 @@ func shoppingRefusals(t *testing.T) {
 		{name: "a put_recipe without portions", body: put(without("portions"))},
 		{name: "a put_recipe for 0", body: put(with("portions", 0))},
 		{name: "a put_recipe for 1.5", body: put(with("portions", 1.5))},
-		{name: "a put_recipe without factor", body: put(without("factor"))},
-		{name: "a put_recipe with a null factor", body: put(with("factor", nil))},
-		{name: "a put_recipe with a factor below 0", body: put(with("factor", -1))},
+		{name: "a put_recipe with a factor of its own", body: put(with("factor", 1.5))},
 		{name: "a put_recipe with lines null", body: put(with("lines", nil))},
 		{name: "a put_recipe with a null line", body: put(with("lines", []any{nil}))},
-		{name: "a put_recipe of 201 lines", body: put(with("lines", manyLines))},
+		{name: "a put_recipe of 201 lines", body: put(with("lines", multiplied(1.5, manyLines...)))},
 		{name: "a line without id", body: line(without("id"))},
 		{name: "a line with an id that is no ULID", body: line(with("id", "A01"))},
 		{name: "a line without name", body: line(without("name"))},
 		{name: "a line with an empty name", body: line(with("name", ""))},
 		{name: "a line without quantity", body: line(without("quantity"))},
+		{name: "a line without factor", body: line(without("factor"))},
+		{name: "a line with a null factor", body: line(with("factor", nil))},
+		{name: "a line with a factor below 0", body: line(with("factor", -1))},
 		{name: "a quantity of 201 characters", body: line(with("quantity", strings.Repeat("é", 201)))},
 		{name: "a ticked line", body: line(with("ticked", true))},
 	} {
@@ -563,10 +577,10 @@ func (f fixture) startFrom(t *testing.T, raw json.RawMessage) {
 		if line.ItemID == nil {
 			f.changed(t, testToken, change(id, "add_line", added))
 		} else {
-			added["quantity"] = line.Quantity
+			added["quantity"], added["factor"] = line.Quantity, line.Factor
 			recipes[*line.ItemID] = append(recipes[*line.ItemID], added)
 			f.changed(t, testToken, change(id, "put_recipe", members{
-				"item_id": line.ItemID, "title": line.RecipeTitle, "portions": line.Portions, "factor": line.Factor, "lines": recipes[*line.ItemID],
+				"item_id": line.ItemID, "title": line.RecipeTitle, "portions": line.Portions, "lines": recipes[*line.ItemID],
 			}))
 		}
 		if line.Ticked {

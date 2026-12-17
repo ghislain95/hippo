@@ -1,3 +1,6 @@
+import { useRouter } from 'expo-router';
+import { useMemo } from 'react';
+
 import {
   useClassificationActions,
   type RowAction,
@@ -5,6 +8,9 @@ import {
 import { WritePending } from '@/features/classification/WritePending';
 import { scopeTitle, type ListScope } from '@/features/library/scope';
 import { flattenTree } from '@/features/offline/categoryTree';
+import { useShoppingList } from '@/features/offline/useShoppingList';
+import { shoppingRows } from '@/features/shopping/rows';
+import { leftToBuy, listTexts } from '@/features/shopping/texts';
 import type { MenuAction } from '@/ui/ContextMenu';
 import { Icon } from '@/ui/Icon';
 import { itemCount } from '@/ui/itemCount';
@@ -35,18 +41,30 @@ function countOf(count: number, what: 'type' | 'tag'): string {
   return `${count} ${count < 2 ? what : `${what}s`}`;
 }
 
+/** How many rows of the shopping list are left to buy; null before the server ever gave it. */
+function useToBuy(): number | null {
+  const list = useShoppingList().value;
+  return useMemo(
+    () => (list?.received ? shoppingRows(list.lines).filter(({ ticked }) => !ticked).length : null),
+    [list],
+  );
+}
+
 /** A gesture as its row's context menu and accessibility actions take it. */
 function menuOf(actions: RowAction[]): MenuAction[] {
   return actions.map(({ run, ...action }) => ({ ...action, onPress: run }));
 }
 
 /**
- * The shelves themselves, from the copy only: the shortcuts, the categories, the types and the tags
- * (RG-131). A touch unfolds a row or opens its list; a long press, its management gestures.
+ * The shelves themselves, from the copy only: the shortcuts, the shopping list, the categories, the
+ * types and the tags (RG-131). A touch unfolds a row or opens its list; a long press, its management
+ * gestures.
  */
 export function ShelvesContent({ shelves, folding, onOpen }: Props) {
   const actions = useClassificationActions();
   const reducedMotion = useReducedMotion();
+  const router = useRouter();
+  const toBuy = useToBuy();
   const { counts, categories, types, tags } = shelves;
   const { unfolded, toggle, foldCategories } = folding;
   const carried = tags.filter((tag) => tag.item_count > 0);
@@ -74,6 +92,13 @@ export function ShelvesContent({ shelves, folding, onOpen }: Props) {
           leading={<Icon name="books.vertical" size="body" color="accent" />}
           first
           onPress={() => onOpen({ kind: 'all' })}
+        />
+        <ShelfRow
+          name={listTexts.row}
+          count={toBuy}
+          label={rowLabel([listTexts.row, toBuy === null ? null : leftToBuy(toBuy)])}
+          leading={<Icon name="cart" size="body" color="accent" />}
+          onPress={() => router.navigate('/shopping')}
         />
       </ShelfSection>
       <ShelfSection

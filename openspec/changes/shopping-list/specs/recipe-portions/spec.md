@@ -13,6 +13,11 @@ The portions chosen SHALL last while the fiche stays open, the app in the backgr
 - **WHEN** a synchronisation brings another recipe for « 4 personnes » in the same item
 - **THEN** « 4 personnes » is visible, with its quantities as written
 
+#### Scenario: An open fiche keeps its portions
+- **GIVEN** the fiche of the `recipe` example open as written, the recipe not in the shopping list
+- **WHEN** a synchronisation brings the list with this recipe for six
+- **THEN** « 200 g » is still visible, with « Mettre la liste à jour, pour 2 »
+
 #### Scenario: A recipe of the list opens on its portions
 - **GIVEN** the `recipe` example in the shopping list for three
 - **WHEN** its fiche is opened

@@ -1600,7 +1600,7 @@ type ShoppingChange struct {
 	// Examples: 01JB8Z6Q4M1X2Y3Z4A5B6C7D8E
 	Id Ulid `json:"id"`
 
-	// PutRecipe The lines of this recipe become `lines`. One whose `id` is already in the list, whatever it came from, is updated in its place and keeps its tick; a new one arrives at the end, not ticked; the lines of this recipe left out are deleted.
+	// PutRecipe The lines of this recipe become `lines`. One whose `id` is already in the list, whatever it came from, is updated in its place and keeps its tick; a new one arrives at the end, not ticked; the lines of this recipe left out are deleted. Each line has its own `factor`: one whose ingredient is no longer in the fiche, since a reanalysis, keeps the one it had.
 	PutRecipe *ShoppingRecipe `json:"put_recipe,omitempty"`
 
 	// Remove Deletes the lines still in the list.
@@ -1618,6 +1618,9 @@ type ShoppingChanges struct {
 
 // ShoppingIngredient defines model for ShoppingIngredient.
 type ShoppingIngredient struct {
+	// Factor What the quantity is multiplied by (RG-108).
+	Factor float64 `json:"factor"`
+
 	// Id The `id` of the line, chosen by the app.
 	//
 	// Examples: 01JB8Z6Q4M1X2Y3Z4A5B6C7D8E
@@ -1630,7 +1633,7 @@ type ShoppingIngredient struct {
 
 // ShoppingLine What one recipe, or the user by hand, asks to buy. `item_id`, `recipe_title`, `portions` and `factor` are all null for a line typed by hand.
 type ShoppingLine struct {
-	// Factor What the quantities of the fiche are multiplied by (RG-108).
+	// Factor What the quantity is multiplied by (RG-108).
 	Factor nullable.Nullable[float64] `json:"factor"`
 
 	// Id Chosen by the app.
@@ -1659,11 +1662,8 @@ type ShoppingList struct {
 	Lines []ShoppingLine `json:"lines"`
 }
 
-// ShoppingRecipe The lines of this recipe become `lines`. One whose `id` is already in the list, whatever it came from, is updated in its place and keeps its tick; a new one arrives at the end, not ticked; the lines of this recipe left out are deleted.
+// ShoppingRecipe The lines of this recipe become `lines`. One whose `id` is already in the list, whatever it came from, is updated in its place and keeps its tick; a new one arrives at the end, not ticked; the lines of this recipe left out are deleted. Each line has its own `factor`: one whose ingredient is no longer in the fiche, since a reanalysis, keeps the one it had.
 type ShoppingRecipe struct {
-	// Factor What the quantities of the fiche are multiplied by (RG-108).
-	Factor float64 `json:"factor"`
-
 	// ItemId The recipe.
 	//
 	// Examples: 01JB8Z6Q4M1X2Y3Z4A5B6C7D8E

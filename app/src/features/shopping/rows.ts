@@ -1,0 +1,101 @@
+import type { ShoppingLine } from '@/features/offline/shopping';
+import { isKept, quantityKind, totalText, type Share } from '@/features/recipe/quantity';
+import { NO_BREAK_SPACE } from '@/features/library/itemText';
+
+import { capitalised, nameKey } from './names';
+import { listTexts, shortTitle } from './texts';
+
+/** What the list shows on one row: every line of an ingredient whose quantities add up. */
+export type ShoppingRow = {
+  key: string;
+  name: string;
+  /** The ids of its lines. */
+  ids: string[];
+  /** What to buy; empty when no line says it. */
+  amount: string;
+  /** Where it comes from, with the part of each once they are several or differ from the total. */
+  detail: string;
+  /** The same with the titles whole, for VoiceOver. */
+  detailLabel: string;
+  /** Whether its lines are in the basket: a row never holds both kinds. */
+  ticked: boolean;
+  recipes: { id: string; title: string }[];
+};
+
+/**
+ * The rows left to buy, then those of the basket, each in the order of their first line (design D4).
+ * An ingredient another recipe asks for again has one of each: what is bought is not bought twice.
+ */
+export function shoppingRows(lines: readonly ShoppingLine[]): ShoppingRow[] {
+  return [false, true].flatMap((ticked) =>
+    rowsAmong(lines.filter((line) => line.ticked === ticked)),
+  );
+}
+
+function rowsAmong(lines: readonly ShoppingLine[]): ShoppingRow[] {
+  const keyOf = ({ name, quantity }: ShoppingLine) =>
+    quantity === null ? nameKey(name) : `${nameKey(name)} | ${quantityKind(quantity)}`;
+  /** The first row of each name: a line without quantity joins it. */
+  const firstRows = new Map<string, string>();
+  for (const line of lines) {
+    const name = nameKey(line.name);
+    if (line.quantity !== null && !firstRows.has(name)) {
+      firstRows.set(name, keyOf(line));
+    }
+  }
+  const rows = groupBy(lines, (line) => {
+    const key = keyOf(line);
+    return line.quantity === null ? (firstRows.get(key) ?? key) : key;
+  });
+  return [...rows].map(([key, own]) => rowOf(key, own));
+}
+
+function rowOf(key: string, lines: readonly ShoppingLine[]): ShoppingRow {
+  const ticked = lines.every((line) => line.ticked);
+  const amount = totalText(sharesOf(lines), { toBuy: true });
+  const sources = [...groupBy(lines, ({ item_id: id }) => id)];
+  const detailWith = (titleOf: (title: string) => string) =>
+    sources
+      .map(([, own]) => {
+        const shares = sharesOf(own);
+        const part = totalText(shares, { toBuy: false });
+        const title = titleOf(own[0]?.recipe_title ?? listTexts.byHand);
+        if (shares.some(isKept)) {
+          return `${title}, ${listTexts.kept}`;
+        }
+        return part === '' || (sources.length === 1 && part === amount)
+          ? title
+          : `${title}${NO_BREAK_SPACE}${part}`;
+      })
+      .join(' · ');
+  return {
+    key: `${key} | ${ticked ? 'basket' : 'left'}`,
+    name: capitalised(lines[0]?.name ?? ''),
+    ids: lines.map(({ id }) => id),
+    amount,
+    detail: detailWith(shortTitle),
+    detailLabel: detailWith((title) => title),
+    ticked,
+    recipes: sources.flatMap(([id, own]) =>
+      id === null ? [] : [{ id, title: own[0]?.recipe_title ?? '' }],
+    ),
+  };
+}
+
+function sharesOf(lines: readonly ShoppingLine[]): Share[] {
+  return lines.flatMap(({ quantity, factor }) =>
+    quantity === null ? [] : [{ text: quantity, factor: factor ?? 1 }],
+  );
+}
+
+function groupBy<K>(
+  lines: readonly ShoppingLine[],
+  keyOf: (line: ShoppingLine) => K,
+): Map<K, ShoppingLine[]> {
+  const groups = new Map<K, ShoppingLine[]>();
+  for (const line of lines) {
+    const key = keyOf(line);
+    groups.set(key, [...(groups.get(key) ?? []), line]);
+  }
+  return groups;
+}

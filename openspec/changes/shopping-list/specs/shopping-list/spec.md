@@ -38,7 +38,7 @@
 
 #### Scenario: A body outside the contract is refused
 - **GIVEN** a list with a ticked line
-- **WHEN** are sent in turn: no change, 101 changes, a change without member, with two, a `tick` without `ticked`, with `ticked` null, with `ticked` twice, a `put_recipe` without `lines`, with no line, with the same line `id` twice, with a null name, with a factor of 0, a name of 501 characters, an undeclared member inside a line
+- **WHEN** are sent in turn: no change, 101 changes, a change without member, with two, a `tick` without `ticked`, with `ticked` null, with `ticked` twice, a `put_recipe` without `lines`, with no line, with the same line `id` twice, with a null name, with a factor of 0 in a line, a name of 501 characters, an undeclared member inside a line
 - **THEN** each answers `400 about:blank`, and the list is unchanged
 
 ### Requirement: Putting a recipe replaces its lines

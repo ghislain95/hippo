@@ -3210,7 +3210,7 @@
               "null"
             ],
             "format": "double",
-            "description": "What the quantities of the fiche are multiplied by (RG-108)."
+            "description": "What the quantity is multiplied by (RG-108)."
           }
         }
       },
@@ -3262,13 +3262,12 @@
       },
       "ShoppingRecipe": {
         "type": "object",
-        "description": "The lines of this recipe become `lines`. One whose `id` is already in the list, whatever it came from, is updated in its place and keeps its tick; a new one arrives at the end, not ticked; the lines of this recipe left out are deleted.",
+        "description": "The lines of this recipe become `lines`. One whose `id` is already in the list, whatever it came from, is updated in its place and keeps its tick; a new one arrives at the end, not ticked; the lines of this recipe left out are deleted. Each line has its own `factor`: one whose ingredient is no longer in the fiche, since a reanalysis, keeps the one it had.",
         "additionalProperties": false,
         "required": [
           "item_id",
           "title",
           "portions",
-          "factor",
           "lines"
         ],
         "properties": {
@@ -3290,12 +3289,6 @@
             "minimum": 1,
             "description": "The portions shown (RG-108); null when the fiche gives no single number."
           },
-          "factor": {
-            "type": "number",
-            "format": "double",
-            "exclusiveMinimum": 0,
-            "description": "What the quantities of the fiche are multiplied by (RG-108)."
-          },
           "lines": {
             "type": "array",
             "minItems": 1,
@@ -3313,7 +3306,8 @@
         "required": [
           "id",
           "name",
-          "quantity"
+          "quantity",
+          "factor"
         ],
         "properties": {
           "id": {
@@ -3332,6 +3326,12 @@
             ],
             "maxLength": 200,
             "description": "As the fiche gives it, never recalculated."
+          },
+          "factor": {
+            "type": "number",
+            "format": "double",
+            "exclusiveMinimum": 0,
+            "description": "What the quantity is multiplied by (RG-108)."
           }
         }
       },

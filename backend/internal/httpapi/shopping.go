@@ -117,22 +117,22 @@ func shoppingChangeOf(c ShoppingChange) (store.ShoppingChange, bool) {
 // twice.
 func shoppingRecipeOf(r ShoppingRecipe) (store.ShoppingRecipeLines, bool) {
 	put := store.ShoppingRecipeLines{
-		ShoppingRecipe: store.ShoppingRecipe{ItemID: r.ItemId, Title: r.Title, Portions: changeOf(r.Portions).Value, Factor: r.Factor},
+		ShoppingRecipe: store.ShoppingRecipe{ItemID: r.ItemId, Title: r.Title, Portions: changeOf(r.Portions).Value},
 		Lines:          make([]store.ShoppingIngredient, 0, len(r.Lines)),
 	}
-	if !isULID(r.ItemId) || !isShoppingName(r.Title) || r.Factor <= 0 || (put.Portions != nil && *put.Portions < 1) ||
+	if !isULID(r.ItemId) || !isShoppingName(r.Title) || (put.Portions != nil && *put.Portions < 1) ||
 		!within(len(r.Lines), maxShoppingLines) {
 		return put, false
 	}
 	seen := make(map[string]bool, len(r.Lines))
 	for _, line := range r.Lines {
 		quantity := changeOf(line.Quantity).Value
-		if !isULID(line.Id) || seen[line.Id] || !isShoppingName(line.Name) ||
+		if !isULID(line.Id) || seen[line.Id] || !isShoppingName(line.Name) || line.Factor <= 0 ||
 			(quantity != nil && utf8.RuneCountInString(*quantity) > maxQuantityLength) {
 			return put, false
 		}
 		seen[line.Id] = true
-		put.Lines = append(put.Lines, store.ShoppingIngredient{ID: line.Id, Name: line.Name, Quantity: quantity})
+		put.Lines = append(put.Lines, store.ShoppingIngredient{ID: line.Id, Name: line.Name, Quantity: quantity, Factor: line.Factor})
 	}
 	return put, true
 }
@@ -171,7 +171,7 @@ func shoppingListOf(lines []store.ShoppingLine) ShoppingList {
 		}
 		if l.Recipe != nil {
 			line.ItemId, line.RecipeTitle = nullableOf(&l.Recipe.ItemID), nullableOf(&l.Recipe.Title)
-			line.Portions, line.Factor = nullableOf(l.Recipe.Portions), nullableOf(&l.Recipe.Factor)
+			line.Portions, line.Factor = nullableOf(l.Recipe.Portions), nullableOf(&l.Factor)
 		}
 		list.Lines = append(list.Lines, line)
 	}

@@ -1,0 +1,414 @@
+// The shopping list (shopping-list-screen, design D7), on the app's real routes. The names and the
+// amounts of its rows are in `rows.test.ts`, their aisles in `aisles.test.ts`.
+import { fireEvent, isHiddenFromAccessibility, screen } from 'expo-router/testing-library';
+import { AccessibilityInfo } from 'react-native';
+
+import { recipeExample } from '@/features/fiche/__fixtures__/fiche';
+import { setFontScale } from '@/features/library/__fixtures__/entries';
+import {
+  anItem,
+  aShoppingLine,
+  startingContentTypes,
+  type Item,
+  type ShoppingLine,
+} from '@/features/offline/__fixtures__/builders';
+import { answers } from '@/features/offline/__fixtures__/fakeServer';
+import { tearDown } from '@/features/offline/__fixtures__/harness';
+import { captureConsole } from '@/testing/captureConsole';
+import { writeAnswers } from '@/testing/fakeWrites';
+import {
+  actionsOf,
+  alertsShown,
+  allTexts,
+  chooseAction,
+  inTop,
+  menuChildStylesOf,
+  menuTitlesOf,
+  moveKeyboard,
+  press,
+  pressAlertButton,
+  pressTab,
+  renderApp,
+  settle,
+  styleOf,
+  textOf,
+  topTitle,
+  within,
+  type App,
+  type AppOptions,
+} from '@/testing/renderApp';
+
+import { onionsOfTwo, plain, recipeLines } from './__fixtures__/lines';
+
+afterEach(async () => {
+  jest.restoreAllMocks();
+  await setFontScale();
+  await tearDown();
+});
+
+const aRecipe = (overrides: Partial<Item> = {}) =>
+  anItem({ fiche: recipeExample(), content_type: 'recipe', ...overrides });
+
+/** The list opened from the library, without network unless `online`. */
+async function openList(
+  shopping: ShoppingLine[] | undefined,
+  { online = false, ...options }: AppOptions & { online?: boolean } = {},
+): Promise<App> {
+  const app = await renderApp({
+    content: { items: [anItem()], contentTypes: startingContentTypes() },
+    shopping,
+    writes: (writes) => {
+      writes.networkOff = !online;
+    },
+    ...options,
+  });
+  await pressTab('library');
+  await press(inTop('library').getByRole('button', { name: /^Liste de courses/ }));
+  await settle();
+  return app;
+}
+
+const list = () => within(screen.getByTestId('shopping-list'));
+const row = (name: string | RegExp) =>
+  list().getByRole('checkbox', { name: typeof name === 'string' ? new RegExp(`^${name}`) : name });
+const button = (name: string) => inTop('library').getByRole('button', { name });
+const field = () => screen.getByLabelText('Ajouter à la liste de courses');
+/** Every text of the list, in order. */
+const texts = () =>
+  allTexts(screen.getByTestId('shopping-list'))
+    .filter((text) => !isHiddenFromAccessibility(text))
+    .map((text) => plain(textOf(text)));
+const type = async (text: string) => {
+  await fireEvent.changeText(field(), text);
+  await fireEvent(field(), 'submitEditing');
+  await settle();
+};
+const announced = () =>
+  jest.mocked(AccessibilityInfo.announceForAccessibility).mock.calls.map(([text]) => text);
+
+describe('The list follows the aisles of a shop', () => {
+  test('its rows are under the titles of their aisles, with their amount and their detail', async () => {
+    await setFontScale(1);
+    await openList([aShoppingLine('éponges'), ...onionsOfTwo(), aShoppingLine('ficelle')]);
+
+    expect(topTitle('library')).toBe('Courses');
+    expect(texts()).toEqual([
+      'À jour',
+      ...['Fruits et légumes', 'Oignon', 'Curry 1 ½ · Tarte 2', '4'],
+      ...['Maison', 'Éponges', 'Ajouté à la main'],
+      ...['Autres', 'Ficelle', 'Ajouté à la main'],
+    ]);
+    expect(plain(String(row('Oignon').props.accessibilityLabel))).toBe(
+      'Oignon, 4, Curry 1 ½ · Tarte 2',
+    );
+  });
+
+  test('a long title is cut in the detail, and read whole', async () => {
+    const title = 'Curry de pois chiches aux épinards';
+    await openList(recipeLines(title, { written: 4 }, [['1', 'oignon']]));
+
+    expect(texts()).toContain('Curry de pois chiches…');
+    expect(row('Oignon').props.accessibilityLabel).toBe(`Oignon, 1, ${title}`);
+  });
+
+  test('at the accessibility sizes, the amount goes under the name', async () => {
+    await setFontScale(2);
+    await openList(onionsOfTwo());
+
+    expect(allTexts(row('Oignon')).map((text) => plain(textOf(text)))).toEqual([
+      'Oignon',
+      '4',
+      'Curry 1 ½ · Tarte 2',
+    ]);
+  });
+});
+
+describe('A row is ticked and goes to the basket', () => {
+  test('an ingredient in the basket and asked again has a row in each', async () => {
+    const [curry, tart] = onionsOfTwo() as [ShoppingLine, ShoppingLine];
+    await openList([{ ...curry, ticked: true }, tart]);
+
+    const rows = list().getAllByRole('checkbox', { name: /^Oignon/ });
+
+    expect(rows.map((shown) => shown.props.accessibilityState.checked)).toEqual([false, true]);
+    await press(rows[0]!);
+    await settle();
+    expect(list().getAllByRole('checkbox', { name: /^Oignon/ })).toHaveLength(1);
+  });
+
+  test('Ticking moves a row to the basket and back', async () => {
+    const app = await openList(onionsOfTwo());
+    jest.mocked(AccessibilityInfo.announceForAccessibility).mockClear();
+
+    await press(row('Oignon'));
+    await settle();
+
+    expect(row('Oignon')).toBeChecked();
+    expect(texts()).toContain('Dans le panier · 1');
+    expect(texts()).not.toContain('Fruits et légumes');
+    expect(styleOf(within(row('Oignon')).getByText('Oignon')).textDecorationLine).toBe(
+      'line-through',
+    );
+    expect((await app.shopping.pending()).map(({ change }) => change.tick?.ids)).toEqual([
+      [expect.any(String), expect.any(String)],
+    ]);
+
+    await press(row('Oignon'));
+    await settle();
+
+    expect(row('Oignon')).not.toBeChecked();
+    expect(texts()).toContain('Fruits et légumes');
+    expect(texts().join()).not.toContain('Dans le panier');
+    expect(announced()).toEqual(['Oignon, dans le panier', 'Oignon, à acheter']);
+  });
+
+  test('What is in the basket is not bought twice', async () => {
+    const [bought, asked] = [
+      ...recipeLines('Curry', { written: 4 }, [['2', 'oignons']]),
+      ...recipeLines('Tarte', { written: 4 }, [['1', 'oignon']]),
+    ];
+    await openList([{ ...bought!, ticked: true }, asked!]);
+
+    const rows = list().getAllByRole('checkbox', { name: /^Oignon/ });
+    expect(rows.map((each) => plain(String(each.props.accessibilityLabel)))).toEqual([
+      'Oignon, 1, Tarte',
+      'Oignons, 2, Curry',
+    ]);
+    expect(rows[0]).not.toBeChecked();
+    expect(rows[1]).toBeChecked();
+    expect(texts()).toContain('Dans le panier · 1');
+  });
+
+  test('The ticked rows are removed together', async () => {
+    const [coffee, rice, milk] = ['café', 'riz', 'lait'].map((name) =>
+      aShoppingLine(name, { ticked: name !== 'lait' }),
+    );
+    await openList([coffee, rice, milk] as ShoppingLine[]);
+    expect(texts()).toContain('Dans le panier · 2');
+    expect(styleOf(button('Retirer les cochés')).minHeight).toBe(44);
+
+    await press(button('Retirer les cochés'));
+    await settle();
+
+    expect(
+      list()
+        .getAllByRole('checkbox')
+        .map((line) => line.props.accessibilityLabel),
+    ).toEqual(['Lait, Ajouté à la main']);
+    expect(texts().join()).not.toContain('Dans le panier');
+  });
+
+  test('Emptying the list asks first', async () => {
+    // What is in the basket goes too.
+    await openList(
+      ['café', 'riz', 'lait'].map((name) => aShoppingLine(name, { ticked: name === 'riz' })),
+    );
+
+    await press(button('Vider la liste'));
+    expect(alertsShown().map(({ title }) => title)).toEqual(['Vider la liste ?']);
+    await pressAlertButton('Annuler');
+    await settle();
+    expect(list().getAllByRole('checkbox')).toHaveLength(3);
+
+    await press(button('Vider la liste'));
+    await pressAlertButton('Vider');
+    await settle();
+
+    expect(list().queryAllByRole('checkbox')).toEqual([]);
+    expect(list().getByText('Rien à acheter')).toBeVisible();
+    expect(button('Vider la liste')).toBeDisabled();
+  });
+});
+
+describe('A line is typed by hand', () => {
+  test('Two lines are typed one after the other', async () => {
+    const app = await openList([]);
+    const input = field();
+
+    await type('café');
+    await type('  ');
+    await type('  éponges  ');
+
+    expect(
+      list()
+        .getAllByRole('checkbox')
+        .map((line) => line.props.accessibilityLabel),
+    ).toEqual(['Café, Ajouté à la main', 'Éponges, Ajouté à la main']);
+    expect(await app.shopping.pending()).toHaveLength(2);
+    expect(field().props.value).toBe('');
+    // The same field, which iOS leaves focused when it is validated.
+    expect(field()).toBe(input);
+    expect(field().props.submitBehavior).toBe('submit');
+  });
+
+  test('what could not be kept is said and given back', async () => {
+    let full = false;
+    await openList([], {
+      openQueue: async (db) => ({
+        ...db,
+        write: (task) => (full ? Promise.reject(new Error('disk full')) : db.write(task)),
+      }),
+    });
+    full = true;
+
+    await type('café');
+
+    expect(alertsShown().map(({ title }) => title)).toEqual(["La liste n'a pas pu être modifiée"]);
+    expect(field().props.value).toBe('café');
+  });
+
+  test('the keyboard leaves room to the last rows', async () => {
+    await openList([aShoppingLine('café')]);
+    const room = () =>
+      Number(screen.getByTestId('shopping-list').props.contentContainerStyle.paddingBottom);
+    const before = room();
+
+    await moveKeyboard(336);
+
+    expect(room() - before).toBe(336);
+  });
+});
+
+describe('A row has its own gestures', () => {
+  test('A row leads to its recipes', async () => {
+    const curry = aRecipe({ title: 'Curry' });
+    const deleted = anItem();
+    const app = await openList(
+      [
+        ...recipeLines('Curry', { written: 4, itemId: curry.id }, [['1', 'oignon']]),
+        ...recipeLines('Tarte', { written: 4, itemId: deleted.id }, [['2', 'oignons']]),
+        aShoppingLine('café'),
+      ],
+      { content: { items: [curry] } },
+    );
+
+    expect(actionsOf(row('Oignon'))).toEqual(['Voir la recette', 'Retirer']);
+    expect(actionsOf(row('Café'))).toEqual(['Retirer']);
+    expect(menuTitlesOf('check-row')).toEqual(['Retirer']);
+
+    await chooseAction(row('Oignon'), 'Voir la recette');
+    expect(app.pathname()).toBe(`/item/${curry.id}`);
+  });
+
+  test('each recipe is named when a row has several', async () => {
+    const [curry, tart] = ['Curry', 'Tarte'].map((title) => aRecipe({ title })) as [Item, Item];
+    await openList(
+      [
+        ...recipeLines('Curry', { written: 4, itemId: curry.id }, [['1', 'oignon']]),
+        ...recipeLines('Tarte', { written: 4, itemId: tart.id }, [['2', 'oignons']]),
+      ],
+      { content: { items: [curry, tart] } },
+    );
+
+    expect(actionsOf(row('Oignon')).map(plain)).toEqual([
+      'Voir la recette : Curry',
+      'Voir la recette : Tarte',
+      'Retirer',
+    ]);
+
+    await chooseAction(row('Oignon'), 'Retirer');
+    await settle();
+    expect(list().getByText('Rien à acheter')).toBeVisible();
+  });
+
+  test('the style of a row is one plain object, which the native menu keeps', async () => {
+    await openList([aShoppingLine('café')]);
+
+    const styles = menuChildStylesOf('check-row');
+    expect(styles.length).toBeGreaterThan(0);
+    expect(styles.every((style) => typeof style === 'object' && !Array.isArray(style))).toBe(true);
+  });
+});
+
+describe('The list says what it is worth', () => {
+  test('Changes that wait are counted', async () => {
+    const [coffee, rice] = [aShoppingLine('café'), aShoppingLine('riz')];
+    const app = await openList([coffee, rice]);
+
+    await press(row('Café'));
+    await settle();
+    expect(texts()).toContain('· 1 changement à envoyer');
+    await press(row('Riz'));
+    await settle();
+    expect(texts()).toContain('· 2 changements à envoyer');
+
+    app.writes.networkOff = false;
+    app.writes.answer(
+      writeAnswers.ok({
+        lines: [
+          { ...coffee, ticked: true },
+          { ...rice, ticked: true },
+        ],
+      }),
+    );
+    app.engine.requestReplay();
+    await settle();
+
+    expect(texts().join()).not.toContain('à envoyer');
+    expect(texts()).toContain('Dans le panier · 2');
+  });
+
+  test('An empty list leads to the recipes', async () => {
+    const app = await openList([], {
+      content: { items: [aRecipe()], contentTypes: startingContentTypes() },
+    });
+    expect(list().getByText('Rien à acheter')).toBeVisible();
+    expect(field()).toBeVisible();
+
+    await press(button('Voir les recettes'));
+    await settle();
+
+    expect(app.pathname()).toBe('/list');
+    expect(topTitle('library')).toBe('Recette');
+  });
+
+  test('without a recipe in the copy, an empty list offers none', async () => {
+    await openList([]);
+
+    expect(list().getByText('Rien à acheter')).toBeVisible();
+    expect(list().queryByText('Voir les recettes')).toBeNull();
+  });
+
+  test('A list never received does not say that there is nothing to buy', async () => {
+    await openList(undefined, {
+      server: (server) => {
+        server.fallback = () => answers.noAnswer();
+      },
+    });
+    expect(list().getByText('Liste pas encore reçue')).toBeVisible();
+    expect(list().queryByText('Rien à acheter')).toBeNull();
+
+    await type('café');
+
+    expect(row('Café')).toBeVisible();
+    expect(list().queryByText('Rien à acheter')).toBeNull();
+  });
+
+  test('an unavailable copy says so, without a field', async () => {
+    const app = await renderApp({
+      initialUrl: '/shopping',
+      content: {},
+      shopping: [],
+      openDb: async () => null,
+    });
+
+    expect(app.pathname()).toBe('/shopping');
+    expect(list().getByText("Ferme puis rouvre l'appli.")).toBeVisible();
+    expect(screen.queryByLabelText('Ajouter à la liste de courses')).toBeNull();
+  });
+});
+
+test('The list logs nothing, even when every change fails', async () => {
+  const printed = captureConsole();
+  await openList([aShoppingLine('secret de famille')], {
+    online: true,
+    writes: (writes) => {
+      writes.fallback = () => writeAnswers.problem(500);
+    },
+  });
+
+  await press(row('Secret de famille'));
+  await type('cadeau surprise');
+
+  expect(printed()).not.toMatch(/secret|cadeau/i);
+});

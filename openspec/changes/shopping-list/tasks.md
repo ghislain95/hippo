@@ -15,18 +15,18 @@
 
 ## 3. The list in the copy and the queue
 
-- [ ] 3.1 The migrations of the copy and of the queue, `openCopy` and `openQueue` (D3)
-- [ ] 3.2 `applyChange`, on the shared cases; `ShoppingQueue`
-- [ ] 3.3 The sending and the reading, with the scenarios of `offline-writes`
-- [ ] 3.4 `docs/dev/conventions-app.md` (« Copie locale ») and `docs/spec-v1.md` (« File d'écritures »)
+- [x] 3.1 The migrations of the copy and of the queue, `openCopy` and `openQueue` (D3)
+- [x] 3.2 `applyChange`, on the shared cases; `ShoppingQueue`
+- [x] 3.3 The sending and the reading, with the scenarios of `offline-writes`
+- [x] 3.4 `docs/dev/conventions-app.md` (« Copie locale ») and `docs/spec-v1.md` (« File d'écritures »)
 
 ## 4. Screens
 
-- [ ] 4.1 `rows.ts` (D4) and `aisles.ts` (D5), on tables
-- [ ] 4.2 The list, its field, its gestures, its empty states (D7)
-- [ ] 4.3 The sheet and the button of the fiche; the portions of the list (D6)
-- [ ] 4.4 The row of the library
-- [ ] 4.5 `docs/spec-v1.md` (« Bibliothèque », « Fiche », « Liste de courses »), `docs/dev/conventions-app.md`
+- [x] 4.1 `rows.ts` (D4) and `aisles.ts` (D5), on tables
+- [x] 4.2 The list, its field, its gestures, its empty states (D7)
+- [x] 4.3 The sheet and the button of the fiche; the portions of the list (D6)
+- [x] 4.4 The row of the library
+- [x] 4.5 `docs/spec-v1.md` (« Bibliothèque », « Fiche », « Liste de courses »), `docs/dev/conventions-app.md`
 
 ## 5. End
 

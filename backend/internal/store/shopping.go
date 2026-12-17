@@ -30,8 +30,6 @@ type ShoppingRecipe struct {
 	ItemID, Title string
 	// Portions is nil when the fiche gives no single number (RG-108).
 	Portions *int
-	// Factor is what the quantities of the fiche are multiplied by.
-	Factor float64
 }
 
 // ShoppingIngredient is a line as a recipe gives it: the id chosen by the app, the name, and the
@@ -39,6 +37,9 @@ type ShoppingRecipe struct {
 type ShoppingIngredient struct {
 	ID, Name string
 	Quantity *string
+	// Factor is what the quantity is multiplied by (RG-108), 0 for a line typed by hand. Two lines of
+	// a recipe may have different ones: an ingredient a reanalysis removed keeps the one it had.
+	Factor float64
 }
 
 // ShoppingChange is one gesture on the list: an id chosen by the app, and exactly one of the others.
@@ -167,7 +168,7 @@ func putShoppingRecipe(ctx context.Context, tx *sql.Tx, userID string, put Shopp
 			 ON CONFLICT (user_id, id) DO UPDATE SET
 			   item_id = excluded.item_id, recipe_title = excluded.recipe_title, portions = excluded.portions,
 			   factor = excluded.factor, name = excluded.name, quantity = excluded.quantity`,
-			userID, line.ID, put.ItemID, put.Title, put.Portions, put.Factor, line.Name, line.Quantity); err != nil {
+			userID, line.ID, put.ItemID, put.Title, put.Portions, line.Factor, line.Name, line.Quantity); err != nil {
 			return fmt.Errorf("put a recipe: %w", err)
 		}
 	}
@@ -209,7 +210,8 @@ func shoppingLines(ctx context.Context, db querier, userID string) ([]ShoppingLi
 			return nil, fmt.Errorf("lines: %w", err)
 		}
 		if itemID.Valid {
-			line.Recipe = &ShoppingRecipe{ItemID: itemID.V, Title: title.V, Portions: portions, Factor: factor.V}
+			line.Recipe = &ShoppingRecipe{ItemID: itemID.V, Title: title.V, Portions: portions}
+			line.Factor = factor.V
 		}
 		lines = append(lines, line)
 	}

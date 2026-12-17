@@ -134,7 +134,7 @@ func TestStrictJSONBodiesMemberNames(t *testing.T) {
 		{mergeTagPattern, `{"target_id": 3}`, "target_id", "3", nil},
 		{
 			changeShoppingListPattern, `{"changes": []}`, "changes", "[]",
-			[]string{`{"changes": [{"id": "a", "put_recipe": {"item_id": "b", "title": "c", "portions": null, "factor": 1, "lines": [{"id": "d", "name": "e", "quantity": null}]}}]}`},
+			[]string{`{"changes": [{"id": "a", "put_recipe": {"item_id": "b", "title": "c", "portions": null, "lines": [{"id": "d", "name": "e", "quantity": null, "factor": 1}]}}]}`},
 		},
 	}
 	covered := map[string]bool{}
@@ -181,13 +181,13 @@ func TestStrictJSONBodiesNestedObjects(t *testing.T) {
 	t.Parallel()
 	const (
 		tick = `"ids": ["a"], "ticked": true`
-		line = `"id": "a", "name": "b", "quantity": null`
-		put  = `"item_id": "a", "title": "b", "portions": null, "factor": 1, "lines": [{` + line + `}]`
+		line = `"id": "a", "name": "b", "quantity": null, "factor": 1`
+		put  = `"item_id": "a", "title": "b", "portions": null, "lines": [{` + line + `}]`
 	)
 	inTick := func(members string) string { return `{"changes": [{"id": "c", "tick": {` + members + `}}]}` }
 	inPut := func(members string) string { return `{"changes": [{"id": "c", "put_recipe": {` + members + `}}]}` }
 	inLine := func(members string) string {
-		return inPut(`"item_id": "a", "title": "b", "portions": null, "factor": 1, "lines": [{` + members + `}]`)
+		return inPut(`"item_id": "a", "title": "b", "portions": null, "lines": [{` + members + `}]`)
 	}
 	for _, c := range []struct {
 		name, body string
@@ -204,13 +204,13 @@ func TestStrictJSONBodiesNestedObjects(t *testing.T) {
 		{"a member in another case", inTick(`"ids": ["a"], "Ticked": true`), http.StatusBadRequest},
 		{"a null object", `{"changes": [{"id": "c", "tick": null}]}`, http.StatusBadRequest},
 		{"an object twice", `{"changes": [{"id": "c", "tick": {` + tick + `}, "tick": {` + tick + `}}]}`, http.StatusBadRequest},
-		{"a missing nullable member", inPut(`"item_id": "a", "title": "b", "factor": 1, "lines": [{` + line + `}]`), http.StatusBadRequest},
-		{"a missing member deeper", inLine(`"id": "a", "quantity": null`), http.StatusBadRequest},
-		{"a missing nullable member deeper", inLine(`"id": "a", "name": "b"`), http.StatusBadRequest},
-		{"a null member deeper", inLine(`"id": "a", "name": null, "quantity": null`), http.StatusBadRequest},
+		{"a missing nullable member", inPut(`"item_id": "a", "title": "b", "lines": [{` + line + `}]`), http.StatusBadRequest},
+		{"a missing member deeper", inLine(`"id": "a", "quantity": null, "factor": 1`), http.StatusBadRequest},
+		{"a missing nullable member deeper", inLine(`"id": "a", "name": "b", "factor": 1`), http.StatusBadRequest},
+		{"a null member deeper", inLine(`"id": "a", "name": null, "quantity": null, "factor": 1`), http.StatusBadRequest},
 		{"a member twice deeper", inLine(line + `, "name": "b"`), http.StatusBadRequest},
 		{"an undeclared member deeper", inLine(line + `, "group": null`), http.StatusBadRequest},
-		{"a member in another case deeper", inLine(`"ID": "a", "name": "b", "quantity": null`), http.StatusBadRequest},
+		{"a member in another case deeper", inLine(`"ID": "a", "name": "b", "quantity": null, "factor": 1`), http.StatusBadRequest},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			if got := serveStrict(changeShoppingListPattern, c.body); got != c.want {

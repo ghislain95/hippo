@@ -22,9 +22,9 @@ func addedLine(id, line, name string) store.ShoppingChange {
 }
 
 func putRecipe(id string, factor float64, lines ...string) store.ShoppingChange {
-	put := store.ShoppingRecipeLines{ShoppingRecipe: store.ShoppingRecipe{ItemID: shoppingRecipeID, Title: "Palak", Factor: factor}}
+	put := store.ShoppingRecipeLines{ShoppingRecipe: store.ShoppingRecipe{ItemID: shoppingRecipeID, Title: "Palak"}}
 	for _, line := range lines {
-		put.Lines = append(put.Lines, store.ShoppingIngredient{ID: shoppingID(line), Name: "épinards " + line})
+		put.Lines = append(put.Lines, store.ShoppingIngredient{ID: shoppingID(line), Name: "épinards " + line, Factor: factor})
 	}
 	return store.ShoppingChange{ID: shoppingID(id), PutRecipe: &put}
 }

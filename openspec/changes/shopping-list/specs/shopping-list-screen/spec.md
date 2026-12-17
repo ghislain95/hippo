@@ -13,13 +13,18 @@ Under its ingredients, the fiche of a recipe SHALL offer « Ajouter à la liste 
 - **WHEN** the sheet is opened
 - **THEN** « Poivre » alone is unchecked, and the button says « Ajouter 3 ingrédients »
 
+#### Scenario: A quantity that is not read says that it is not recalculated
+- **GIVEN** a recipe with « une douzaine » of œufs, its sheet open
+- **WHEN** its portions are raised
+- **THEN** Œufs reads « une douzaine » with « Quantité d'origine, non recalculée »
+
 #### Scenario: Nothing checked adds nothing
 - **GIVEN** the sheet open
 - **WHEN** « Aucun » is pressed
 - **THEN** the button is disabled, and « Tous » takes the place of « Aucun »
 
 ### Requirement: A recipe already in the list is brought up to date
-A recipe with a line left to buy SHALL be said in the list by its fiche, with its portions; at other portions the button SHALL say « Mettre la liste à jour, pour N »; its sheet SHALL check the ingredients that have a line, paired by name in their order, show a line whose ingredient left the recipe with « Plus dans la recette », and offer « Retirer cette recette de la liste »; saving SHALL keep the ticks, except of the lines whose amount grows (RG-109).
+A recipe with a line left to buy SHALL be said in the list by its fiche, with its portions; at other portions the button SHALL say « Mettre la liste à jour, pour N »; its sheet SHALL check the ingredients that have a line, paired by name and quantity then by name in their order, show a line whose ingredient left the recipe with « Plus dans la recette », and offer « Retirer cette recette de la liste »; saving SHALL keep the ticks, except of the lines whose amount grows (RG-109).
 
 #### Scenario: Changing the portions updates the list without doubles
 - **GIVEN** the `recipe` example in the list for two, spaghetti ticked
@@ -40,6 +45,16 @@ A recipe with a line left to buy SHALL be said in the list by its fiche, with it
 - **GIVEN** a recipe in the list with « crème liquide », reanalysed with « crème » instead
 - **WHEN** its sheet is opened, then saved as it is
 - **THEN** « Crème liquide » was shown checked with « Plus dans la recette », « Crème » unchecked, and the list still holds crème liquide
+
+#### Scenario: What was bought and removed stays unchecked
+- **GIVEN** a recipe with « 200 g » and « 1 c. à soupe » of farine, in the list, the 200 g bought and removed
+- **WHEN** its sheet is opened
+- **THEN** the « 200 g » are unchecked and « 1 c. à soupe » checked
+
+#### Scenario: A line no longer in the recipe keeps its amount
+- **GIVEN** « 20 cl » of crème liquide in the list, of a recipe for four at its portions, reanalysed as a recipe for two without it
+- **WHEN** its sheet is opened, then saved as it is
+- **THEN** it was shown for four with « 20 cl », and the list still reads 20 cl
 
 #### Scenario: A recipe bought whole can be added again
 - **GIVEN** the `recipe` example in the list, every line ticked
@@ -63,6 +78,11 @@ Lines of the same name, whatever its case and its plural, whose quantities can b
 - **GIVEN** « 200 g » and « 2 c. à soupe » of farine, « 20 cl » of crème and « 10 cl » of crème liquide, « 100 g » of pâté and « 200 g » of pâtes
 - **WHEN** the list is opened
 - **THEN** it holds six rows
+
+#### Scenario: A quantity that is not read is not told as recalculated
+- **GIVEN** « une douzaine » of œufs of a curry at twice its portions, and of a tart at its own
+- **WHEN** the list is opened
+- **THEN** one row Œufs reads « 2 × une douzaine », with « Curry, quantité d'origine · Tarte une douzaine »
 
 #### Scenario: A line without quantity joins its ingredient
 - **GIVEN** « ail » « 2 gousses » in a recipe, and « ail » typed by hand
@@ -102,6 +122,11 @@ Pressing a row SHALL tick every line of it and move it to « Dans le panier · N
 - **GIVEN** a list with oignon of two recipes
 - **WHEN** Oignon is pressed, then pressed again
 - **THEN** it is announced checked under « Dans le panier · 1 », then not checked under « Fruits et légumes »
+
+#### Scenario: What is in the basket is not bought twice
+- **GIVEN** « 2 » oignons of a curry, ticked
+- **WHEN** a tart with « 1 » oignon is added
+- **THEN** Oignon reads 1 under « Fruits et légumes », with « Tarte », and 2 under « Dans le panier · 1 »
 
 #### Scenario: The ticked rows are removed together
 - **GIVEN** a list of three rows, two of them ticked

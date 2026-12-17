@@ -7,7 +7,7 @@ import type { CacheExecutor } from '@/features/offline/db/CacheDb';
 import { MIGRATIONS, schemaVersion } from '@/features/offline/schema';
 import { openNodeCacheDb } from '@/features/offline/testing/nodeCacheDb';
 
-import { asVersion1, asVersion2 } from './olderCopy';
+import { asVersion1, asVersion2, asVersion3 } from './olderCopy';
 
 afterEach(tearDown);
 
@@ -52,28 +52,32 @@ describe('asVersion1', () => {
   });
 });
 
-describe('asVersion2', () => {
-  test('leaves the tables and the columns entries 1 and 2 create', async () => {
+describe.each([
+  [2, asVersion2],
+  [3, asVersion3],
+])('asVersion%d', (version, asVersion) => {
+  test('leaves the tables and the columns the entries up to it create', async () => {
     const h = await setUp();
     await syncLast(h, { items: [anItem()] }, 'T1');
 
-    await asVersion2(h.db);
+    await asVersion(h.db);
 
-    const second = openNodeCacheDb(join(tempFolder(), 'entry-2.db'));
+    const older = openNodeCacheDb(join(tempFolder(), 'older.db'));
     try {
-      await second.write(async (tx) => {
-        await MIGRATIONS[0]?.(tx);
-        await MIGRATIONS[1]?.(tx);
+      await older.write(async (tx) => {
+        for (const migration of MIGRATIONS.slice(0, version)) {
+          await migration(tx);
+        }
       });
       const tables = (db: CacheExecutor) =>
         db.all("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name");
-      expect(await schemaVersion(h.db)).toBe(2);
-      expect(await tables(h.db)).toEqual(await tables(second));
+      expect(await schemaVersion(h.db)).toBe(version);
+      expect(await tables(h.db)).toEqual(await tables(older));
       for (const table of ['items', 'sync_state']) {
-        expect(await columnsOf(h.db, table)).toEqual(await columnsOf(second, table));
+        expect(await columnsOf(h.db, table)).toEqual(await columnsOf(older, table));
       }
     } finally {
-      await second.close();
+      await older.close();
     }
   });
 });

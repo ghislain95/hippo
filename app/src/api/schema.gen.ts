@@ -1598,7 +1598,7 @@ export interface components {
             portions: number | null;
             /**
              * Format: double
-             * @description What the quantities of the fiche are multiplied by (RG-108).
+             * @description What the quantity is multiplied by (RG-108).
              */
             factor: number | null;
         };
@@ -1615,7 +1615,7 @@ export interface components {
             tick?: components["schemas"]["ShoppingTick"];
             remove?: components["schemas"]["ShoppingRemoval"];
         };
-        /** @description The lines of this recipe become `lines`. One whose `id` is already in the list, whatever it came from, is updated in its place and keeps its tick; a new one arrives at the end, not ticked; the lines of this recipe left out are deleted. */
+        /** @description The lines of this recipe become `lines`. One whose `id` is already in the list, whatever it came from, is updated in its place and keeps its tick; a new one arrives at the end, not ticked; the lines of this recipe left out are deleted. Each line has its own `factor`: one whose ingredient is no longer in the fiche, since a reanalysis, keeps the one it had. */
         ShoppingRecipe: {
             /** @description The recipe. */
             item_id: components["schemas"]["Ulid"];
@@ -1623,11 +1623,6 @@ export interface components {
             title: string;
             /** @description The portions shown (RG-108); null when the fiche gives no single number. */
             portions: number | null;
-            /**
-             * Format: double
-             * @description What the quantities of the fiche are multiplied by (RG-108).
-             */
-            factor: number;
             /** @description The ingredients to buy, no `id` twice. */
             lines: components["schemas"]["ShoppingIngredient"][];
         };
@@ -1637,6 +1632,11 @@ export interface components {
             name: string;
             /** @description As the fiche gives it, never recalculated. */
             quantity: string | null;
+            /**
+             * Format: double
+             * @description What the quantity is multiplied by (RG-108).
+             */
+            factor: number;
         };
         /** @description Adds a line typed by hand at the end, not ticked. An `id` already in the list changes nothing. */
         ShoppingAddedLine: {
