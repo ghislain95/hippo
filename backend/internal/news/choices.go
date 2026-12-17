@@ -168,8 +168,10 @@ func (c *Choices) sourceOf(f store.ChosenFeed, now time.Time) Source {
 		status = StatusSilent
 	}
 	source := Source{ChosenFeed: f, Status: status, PerWeek: f.LastWeek}
-	// A week is not counted yet: a feed often holds its last day only.
-	if f.CollectedSince == nil || f.CollectedSince.After(now.Add(-week)) {
+	// A week is not counted yet: a feed often holds its last day only. One that gives nothing any more
+	// has no usual pace.
+	isNew := f.CollectedSince == nil || f.CollectedSince.After(now.Add(-week))
+	if isNew && status != StatusFailing && status != StatusSilent {
 		if known := c.catalogue.source(f.Key); known != nil {
 			source.PerWeek = max(f.LastWeek, known.PerWeek)
 		}

@@ -1310,7 +1310,7 @@ E8-05, change `news-sources`, en cours (17 décembre 2026) ; RG-126, RG-127. `ne
 
 | Nombre d'articles par semaine | Ce qu'il compte |
 | --- | --- |
-| D'une source de l'utilisateur | Ses articles relevés depuis 7 jours ; la première semaine, son rythme habituel dans le catalogue s'il est plus élevé, car un flux ne contient souvent que sa dernière journée |
+| D'une source de l'utilisateur | Ses articles relevés depuis 7 jours ; tant que les articles gardés couvrent moins d'une semaine, son rythme habituel dans le catalogue s'il est plus élevé, car un flux ne contient souvent que sa dernière journée. Jamais pour une source en panne ou silencieuse |
 | D'une source du catalogue | Son rythme habituel, écrit dans le catalogue ; nul quand il n'est pas connu |
 | D'un flux trouvé | Ses articles datés des 7 derniers jours ; un flux qui couvre moins d'une semaine est supposé continuer au même rythme, sur un jour au moins |
 
@@ -1642,7 +1642,7 @@ Toute autre erreur de lecture d'une image interrompt l'export. Un lien ou une no
 
 ## Application mobile
 
-Une appli de lecture avant tout : neuf écrans, une extension de partage, et un template par type de contenu. La dernière colonne donne la story de la [backlog](backlog.md#e5--appli-mobile) qui apporte l'écran.
+Une appli de lecture avant tout : dix écrans, une extension de partage, et un template par type de contenu. La dernière colonne donne la story de la [backlog](backlog.md#e5--appli-mobile) qui apporte l'écran.
 
 | Écran | Contenu | Story |
 | --- | --- | --- |

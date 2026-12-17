@@ -23,7 +23,7 @@ Terms used below: a **topic** is a subject the user follows, with a name and wor
 - **THEN** the answer is `200` with no topic, no source and the whole catalogue
 
 ### Requirement: Each source tells its state and what it brings
-A source SHALL be `cut` when the user cut it; else `unused` when it is not general and no topic uses it; else `failing` when it has not answered for more than 24 hours; else `silent` when its latest known article is more than 30 days old; else `read`. It SHALL tell the number of its articles of the last 7 days, or its usual pace in the catalogue when that is higher and its articles have been collected for less than a week, and how many of those of the last 30 days entered an edition (RG-111, RG-127).
+A source SHALL be `cut` when the user cut it; else `unused` when it is not general and no topic uses it; else `failing` when it has not answered for more than 24 hours; else `silent` when its latest known article is more than 30 days old; else `read`. It SHALL tell the number of its articles of the last 7 days, or its usual pace in the catalogue when that is higher, the articles kept cover less than a week and the source is neither failing nor silent, and how many of those of the last 30 days entered an edition (RG-111, RG-127).
 
 #### Scenario: A source that no longer answers is failing after a day
 - **GIVEN** a source whose site answers `503` since 07:00

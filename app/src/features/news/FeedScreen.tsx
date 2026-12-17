@@ -47,7 +47,7 @@ function FeedPage({ choices, feed, editable }: Props) {
   const setActive = async (active: boolean) => {
     const outcome = await writes.updateFeed({ id: feed.id, body: { active } });
     if (outcome.kind === 'done') {
-      setSettled(!active);
+      setSettled(!active && isTroubled);
       setFound(outcome.data.status === 'failing' || outcome.data.status === 'silent');
     }
     return wasDone(outcome, 'feed');

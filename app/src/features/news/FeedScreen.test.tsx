@@ -262,6 +262,17 @@ describe('A failure and a silence are told apart', () => {
     expect(focused()).toEqual([READ]);
   });
 
+  test('a source that answers keeps the focus of VoiceOver where it is once cut', async () => {
+    await openNews(choices({}), { url: '/news/feed/1' });
+    focused();
+
+    await press(switchOf(READ));
+    await settle();
+
+    expect(isOn(switchOf(READ))).toBe(false);
+    expect(focused()).toEqual([]);
+  });
+
   test('a source turned on while it still fails says so to VoiceOver', async () => {
     await openNews(choices({ ...failing(3), status: 'cut' }), { url: '/news/feed/1' });
     focused();

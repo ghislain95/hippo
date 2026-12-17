@@ -199,6 +199,11 @@ func TestNewsSourceState(t *testing.T) {
 		if feed := f.choices(t).source(t, "tulipe"); feed.ArticlesPerWeek != 1 {
 			t.Errorf("%d a week after a week, want its one article", feed.ArticlesPerWeek)
 		}
+		// Its articles are all gone: a usual pace would be a lie.
+		f.clock.Set(inParis(t, "2027-02-01 09:30"))
+		if feed := f.choices(t).source(t, "tulipe"); feed.Status != "silent" || feed.ArticlesPerWeek != 0 {
+			t.Errorf("%s, %d a week without any article for 40 days; want silent, 0", feed.Status, feed.ArticlesPerWeek)
+		}
 	})
 
 	t.Run("The articles that entered an edition are counted", func(t *testing.T) {

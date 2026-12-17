@@ -1707,7 +1707,7 @@ type NewsChoices struct {
 
 // NewsFeed A source of the user. What its site wrote is plain text.
 type NewsFeed struct {
-	// ArticlesPerWeek Its articles collected in the last 7 days. During its first week, the usual pace of the catalogue when it is higher.
+	// ArticlesPerWeek Its articles collected in the last 7 days. While those kept cover less than a week, the usual pace of the catalogue when it is higher, unless the source is failing or silent.
 	ArticlesPerWeek int `json:"articles_per_week"`
 
 	// FailingSince Since when its readings fail, from the first one; null when the last one succeeded. Set before the 24 hours of `failing`.

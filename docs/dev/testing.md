@@ -167,9 +167,9 @@ Depuis le change `app-capture` (15 décembre 2026) :
 Depuis le change `news-sources` (17 décembre 2026), pour « Ta veille » :
 
 - **Faux serveur de la veille** : `src/testing/fakeNews.ts` (`FakeNews`, `app.news`). Il tient les choix d'un utilisateur (`choices`) et les change à chaque requête, comme le contrat le dit : l'écran montre ce que le serveur répond, pas ce que le test a écrit. Il écrit ses propres règles et n'importe aucune fonction de `features/news` : une erreur de l'appli ne serait pas la sienne aussi. `renderApp({ news })` le prépare avant le lancement.
-- **Réponses scriptées** : il étend `FakeWrites`. `answer`, `hold` et `networkOff` passent donc avant ses propres réponses, quelle que soit la requête, lecture comprise. Il ne refuse rien de lui-même, sauf la modification d'un identifiant inconnu (`404`) et une recherche sans `found` (`no-feed`) : tout autre refus se scripte, avec `problem(statut, slug)`.
+- **Réponses scriptées** : il étend `FakeWrites`. `answer`, `hold` et `networkOff` passent donc avant ses propres réponses, quelle que soit la requête, lecture comprise. De lui-même, il ne refuse que la modification d'un identifiant inconnu (`404`), une recherche sans `found` (`no-feed`), un thème disparu (`unknown-topic`) et une source déjà suivie (`already-followed`) : tout autre refus se scripte, avec `problem(statut, slug)`.
 - **Ce qui est parti** : `app.news.sent()` rend la méthode, le chemin et le corps de chaque requête, sauf les lectures.
-- **Ce qu'il ne prouve pas** : il applique un changement avec les fonctions de l'appli (`features/news/choices.ts`). Une erreur dans l'une d'elles serait donc des deux côtés : `choices.test.ts` les vérifie seules.
+- **Ce qu'il ne prouve pas** : que le vrai serveur suit les mêmes règles. Ce sont les tests de `internal/httpapi` qui le vérifient.
 - **Ouvrir la page** : `openNews(choix, { url, prepare })` (`features/news/__fixtures__/page.ts`) ; `builders.ts`, à côté, construit thèmes, sources et catalogue. Les noms sont inventés (ADR-0027), sauf ceux du catalogue.
 
 Depuis le change `settings` (7 décembre 2026), pour Réglages :

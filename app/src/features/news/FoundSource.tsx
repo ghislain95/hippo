@@ -62,9 +62,9 @@ export function FoundSource(props: Props) {
   );
 }
 
-/** « Tu la suis déjà » : tied to the topic as it is, or opened. */
 type HeldProps = Props & { feedId: number };
 
+/** « Tu la suis déjà » : tied to the topic as it is, or opened. */
 function HeldSource({ mode, choices, editable, found, sending, onSending, feedId }: HeldProps) {
   const router = useRouter();
   const close = useCloseSheet();
@@ -135,9 +135,9 @@ const SECTIONS: readonly SegmentOption<Section>[] = [
   { value: 'general', label: sheetTexts.inGeneral },
 ];
 
-/** What its site gives, before anything is written, then where it goes. */
 type NewProps = Props & { onLost: () => void };
 
+/** What its site gives, before anything is written, then where it goes. */
 function NewSource({ mode, choices, editable, found, sending, onSending, onLost }: NewProps) {
   const theme = useTheme();
   const close = useCloseSheet();
