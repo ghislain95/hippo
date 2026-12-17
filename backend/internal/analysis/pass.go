@@ -82,6 +82,9 @@ type PassConfig struct {
 	Assets AssetOpener
 	Copier ImageCopier
 	Temp   TempFiles
+	// Voice listens to the voice of the public reels before their analysis (RG-106); nil listens to
+	// none: no key of the transcription service is configured.
+	Voice *VoiceConfig
 	// Logger receives the lines of the pass; nil discards them.
 	Logger *slog.Logger
 	// BodyLimit bounds the body of a batch; zero or less means MaxBodySize. Tests lower it.
@@ -154,6 +157,13 @@ func NewPass(cfg PassConfig) (*Pass, error) {
 		// A price of zero would make every batch free and the budget unreachable (RG-81).
 		return nil, errors.New("analysis pass: the input and output prices must be above zero")
 	}
+	if cfg.Voice != nil {
+		if cfg.Voice.Transcriber == nil || cfg.Voice.Reels == nil || cfg.Voice.Sounds == nil {
+			return nil, errors.New("analysis pass: the listening needs a transcriber, the reels and a sound copier")
+		}
+		voice := cfg.Voice.withDefaults()
+		cfg.Voice = &voice
+	}
 	validator, err := newValidator()
 	if err != nil {
 		return nil, err
@@ -213,12 +223,13 @@ func (p *Pass) Run(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("analysis pass: %w", err)
 	}
+	reels := &listening{p: p, night: true}
 	var followed []followedItems
 	for _, userID := range users {
 		if ctx.Err() != nil {
 			break
 		}
-		followed = append(followed, followedItems{userID: userID, items: p.runUser(ctx, userID)})
+		followed = append(followed, followedItems{userID: userID, items: p.runUser(ctx, userID, reels)})
 	}
 	// After every send, so that they never delay a batch (RG-35, RG-39, haiku-5-5 design D8, D11).
 	p.directCalls(ctx, followed)
@@ -256,6 +267,7 @@ func (p *Pass) Reconcile(ctx context.Context) error {
 type userPass struct {
 	userID, outcome           string
 	selected, submitted       int
+	listened                  int // reels whose voice was listened to
 	imagesWithoutCopy         int
 	bodyBytes                 int64
 	batchID, anthropicBatchID string
@@ -270,14 +282,14 @@ type userPass struct {
 
 // runUser runs the pass of userID, writes its log line and returns the items its follow-up wrote or
 // rejected.
-func (p *Pass) runUser(ctx context.Context, userID string) []followedItem {
+func (p *Pass) runUser(ctx context.Context, userID string, reels *listening) []followedItem {
 	start := p.cfg.Now()
 	line := &userPass{userID: userID, level: slog.LevelInfo}
-	p.sendUser(ctx, line)
+	p.sendUser(ctx, line, reels)
 
 	attrs := []slog.Attr{
 		slog.String("user_id", userID), slog.String("outcome", line.outcome),
-		slog.Int("selected", line.selected), slog.Int("submitted", line.submitted),
+		slog.Int("selected", line.selected), slog.Int("listened", line.listened), slog.Int("submitted", line.submitted),
 		slog.Int("images_without_copy", line.imagesWithoutCopy), slog.Int64("body_bytes", line.bodyBytes),
 		slog.Int64("duration_ms", p.cfg.Now().Sub(start).Milliseconds()),
 	}
@@ -303,9 +315,9 @@ func (p *Pass) runUser(ctx context.Context, userID string) []followedItem {
 	return line.followed
 }
 
-// sendUser runs the guards, the selection, the request building, the submission and the send
-// of userID, filling line.
-func (p *Pass) sendUser(ctx context.Context, line *userPass) {
+// sendUser runs the guards, the selection, the listening to the reels, the request building, the
+// submission and the send of userID, filling line.
+func (p *Pass) sendUser(ctx context.Context, line *userPass, reels *listening) {
 	userID := line.userID
 	fail := func(outcome string, level slog.Level, err error) {
 		line.outcome, line.level, line.err = outcome, level, err
@@ -355,6 +367,29 @@ func (p *Pass) sendUser(ctx context.Context, line *userPass) {
 	if len(queue) == 0 {
 		line.outcome = outcomeNothing
 		return
+	}
+
+	// The voice of the reels, one at a time, then the budget again, which they spent (RG-81, RG-106).
+	// The requests read the transcripts in the store.
+	if p.cfg.Voice != nil {
+		for _, item := range queue {
+			if reels.listen(ctx, userID, item) {
+				line.listened++
+			}
+		}
+		if err := ctx.Err(); err != nil {
+			fail(outcomeStopped, slog.LevelWarn, err)
+			return
+		}
+		reached, err := p.budgetReached(ctx, userID)
+		if err != nil {
+			fail(outcomeFailed, slog.LevelError, err)
+			return
+		}
+		if reached {
+			fail(outcomeBudget, slog.LevelWarn, nil)
+			return
+		}
 	}
 
 	reqs, outcome, err := p.build(ctx, userID, queue)

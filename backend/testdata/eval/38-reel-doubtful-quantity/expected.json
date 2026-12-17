@@ -1,0 +1,25 @@
+{
+  "types": [
+    "tip",
+    "tutorial"
+  ],
+  "categories": [
+    "Plantes"
+  ],
+  "content_ok": true,
+  "must_contain": [
+    "à vérifier dans la vidéo",
+    "15",
+    "bouchon",
+    "10",
+    "feuilles",
+    "avril"
+  ],
+  "must_not_contain": [
+    "1 bouchon",
+    "9 bouchons"
+  ],
+  "max_extra_sections": 0,
+  "max_missing_facts": 0,
+  "max_output_tokens": 1500
+}

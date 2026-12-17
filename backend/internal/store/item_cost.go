@@ -10,11 +10,11 @@ import (
 )
 
 // This file counts what each item has cost (RG-105, analysis-cost design D1 to D3): a running total
-// raised by the two writers of a billed answer, the settlement of a line of a batch and
-// RecordAnalysisCall. The month's spend never reads it (monthSpend).
+// raised by the three writers of a billed answer, the settlement of a line of a batch,
+// RecordAnalysisCall and SettleTranscription. The month's spend never reads it (monthSpend).
 
-// ErrItemCostNotAdded: RecordAnalysisCall recorded the call, which counts in the month's spend, but
-// its item refused the cost.
+// ErrItemCostNotAdded: RecordAnalysisCall or SettleTranscription recorded the call, which counts in
+// the month's spend, but its item refused the cost.
 var ErrItemCostNotAdded = errors.New("cost not added to the item")
 
 // microUSD is costUSD in whole millionths of a dollar, to the nearest: whole numbers add up without

@@ -25,6 +25,8 @@ services:
       - NEWS_ENABLED=false
       - API_TOKEN=${API_TOKEN:?set API_TOKEN in infra/.env or in the shell}
       - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
+      # Optional: empty, no reel is listened to (RG-106).
+      - MISTRAL_API_KEY=${MISTRAL_API_KEY:-}
       # The analysis model and its prices come with the image, never from .env (ADR-0043): only the
       # model the eval set was played on runs here.
       - BATCH_SCHEDULE=${BATCH_SCHEDULE:-0 2 * * *}

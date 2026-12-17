@@ -221,6 +221,7 @@ func (f fixture) sweepLibrary(t *testing.T, lib *userLibrary, other bool) {
 		CreatedAt: f.clock.Now().Add(-time.Hour),
 	})
 	storetest.AddEditionCall(t, f.store, lib.userID, f.clock.Now().Add(-time.Hour), 0.0625)
+	storetest.GiveVoice(t, f.store, lib.userID, lib.analysed, f.clock.Now(), store.VoiceRead, "transcription "+m, 0.03125)
 	// An edition of the same day for both users, and one of a day that the other user alone has.
 	days := []string{sweepEditionDay}
 	if other {

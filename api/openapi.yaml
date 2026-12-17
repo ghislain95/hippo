@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Hippo API
-  version: 0.16.0
+  version: 0.17.0
   summary: Personal second brain — capture, nightly analysis, reading.
   description: |
     Contract between the Hippo backend (Go, on the home NAS) and the Expo app and its share
@@ -468,7 +468,9 @@ paths:
       summary: Analyse an item now
       description: |
         Analyses the item at once, out of the nightly batch, by one direct call to the AI
-        service at the standard price, built from the stored content (RG-33, RG-63). An invalid
+        service at the standard price, built from the stored content (RG-33, RG-63). A public
+        Instagram reel or post without transcript is listened to first: up to one minute more,
+        and a voice that fails never stops the analysis (RG-106, `reel_sources`). An invalid
         response is asked again once, at once (RG-35). When facts of the source are missing from
         the fiche, one more call may complete it (RG-39). The request waits for all of them: up to
         a few minutes. Accepted for an `extracted`,
@@ -500,7 +502,7 @@ paths:
           description: "`private-item`, `link-only-item`, `not-ready`, `already-submitted`, `analysis-busy`, `budget-exceeded`."
           $ref: "#/components/responses/Problem"
         "503":
-          description: "`analysis-unavailable`: nothing written, no attempt counted."
+          description: "`analysis-unavailable`: no attempt counted, nothing written but the transcript of a reel obtained just before and its cost (RG-33)."
           $ref: "#/components/responses/Problem"
 
   /api/items/{item_id}/retry:
@@ -1937,6 +1939,30 @@ components:
       type: string
       description: A field the user corrected by hand (RG-60).
       enum: [content_type, category, tags]
+    ReelSources:
+      type: object
+      description: What the fiche of an Instagram reel or post was written from (RG-104, RG-106).
+      required: [caption, voice, in_fiche, transcript]
+      properties:
+        caption:
+          type: boolean
+          description: Its caption was read.
+        voice:
+          type: string
+          description: |
+            How its voice was listened to. `read`: `transcript` holds it; `no_speech`: nothing is
+            said; `no_video`: Instagram gives no video; `too_long`: over 5 minutes; `too_large`:
+            over 80 MiB; `unreadable`: the sound cannot be read; `unavailable`: Instagram or the
+            transcription service gave no usable answer; `budget`: the month's budget would be
+            reached (RG-81). The last three are tried again at the next analysis.
+          enum: [read, no_speech, no_video, too_long, too_large, unreadable, unavailable, budget]
+        in_fiche:
+          type: boolean
+          description: The fiche was written after the voice was read; false without fiche.
+        transcript:
+          type: [string, "null"]
+          maxLength: 20000
+          description: What the voice says, written by a machine; only with the voice `read`.
 
     Asset:
       type: object
@@ -2024,8 +2050,8 @@ components:
 
     Item:
       type: object
-      description: An item with everything shown on its fiche screen and kept in the offline cache. Never carries the extracted content.
-      required: [id, kind, source, title, url, site_name, user_note, is_private, link_only, status, extraction_mode, content_truncated, reading_minutes, content_type, category_id, tag_ids, content_ok, content_issue, language, freshness, model, prompt_version, schema_version, user_edited, annotations, is_pinned, read_status, read_progress, read_progress_at, attempts, last_error, analysis_cost_micro_usd, assets, created_at, updated_at, extracted_at, analyzed_at, read_at]
+      description: An item with everything shown on its fiche screen and kept in the offline cache. Never carries the extracted content; the transcript of a reel, which is not part of it, is in `reel_sources`.
+      required: [id, kind, source, title, url, site_name, user_note, is_private, link_only, status, extraction_mode, content_truncated, reading_minutes, content_type, category_id, tag_ids, content_ok, content_issue, language, freshness, model, prompt_version, schema_version, user_edited, annotations, is_pinned, read_status, read_progress, read_progress_at, attempts, last_error, analysis_cost_micro_usd, reel_sources, assets, created_at, updated_at, extracted_at, analyzed_at, read_at]
       properties:
         id:
           $ref: "#/components/schemas/Ulid"
@@ -2125,7 +2151,12 @@ components:
           type: [integer, "null"]
           format: int64
           minimum: 1
-          description: What the analyses of this item have cost since it is counted (RG-105), in millionths of a US dollar - nightly batches, immediate analyses, answers asked again, second passes; null when nothing was counted.
+          description: What the analyses of this item have cost since it is counted (RG-105), in millionths of a US dollar - nightly batches, immediate analyses, answers asked again, second passes, the transcription of the voice of a reel (RG-106); null when nothing was counted.
+        reel_sources:
+          description: Null for an item whose voice was never listened to - anything but an Instagram reel or post, a private one, one not analysed since it is listened to, or any item of a backend without transcription key.
+          anyOf:
+            - $ref: "#/components/schemas/ReelSources"
+            - type: "null"
         assets:
           type: array
           items:

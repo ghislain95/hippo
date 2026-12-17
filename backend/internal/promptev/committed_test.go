@@ -12,6 +12,10 @@ import (
 	"github.com/ghislain95/hippo/backend/internal/store/storetest"
 )
 
+// askedByThePrompt are the words that a fiche must hold because the prompt asks for them, whatever the
+// input says: the mark of a doubtful quantity (reel-voice design D10).
+var askedByThePrompt = []string{"à vérifier dans la vidéo"}
+
 // TestCommittedCases checks the fictional cases of the repository without any call: a case that
 // cannot be played, or that expects what its own input does not hold, is found here, not during
 // a paid run.
@@ -69,8 +73,11 @@ func TestCommittedCases(t *testing.T) {
 				}
 			}
 			if c.Input.Kind != "image" {
-				source := strings.Join([]string{c.Input.URL, c.Input.SiteName, c.Input.Title, c.Input.Content, c.Input.UserNote}, "\n")
+				source := strings.Join([]string{c.Input.URL, c.Input.SiteName, c.Input.Title, c.Input.Content, c.Input.Transcript, c.Input.UserNote}, "\n")
 				for _, text := range c.Expected.MustContain {
+					if slices.Contains(askedByThePrompt, text) {
+						continue
+					}
 					if !strings.Contains(strings.ToLower(source), strings.ToLower(text)) {
 						t.Errorf("must_contain: %q is not in the input", text)
 					}

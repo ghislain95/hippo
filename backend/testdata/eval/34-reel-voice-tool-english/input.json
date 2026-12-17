@@ -1,0 +1,10 @@
+{
+  "kind": "link",
+  "url": "https://www.instagram.example/reel/DgC5wT1zLr8/",
+  "site_name": "Instagram",
+  "title": "J'ai arrêté d'écrire mes changelogs à la main 🤯",
+  "extraction": "full",
+  "truncated": false,
+  "content": "J'ai arrêté d'écrire mes changelogs à la main 🤯\n\nL'outil est dans la vidéo 👆\n\n#dev #git #productivite",
+  "transcript": "I stopped writing changelogs by hand. The tool is called Brindle, it's open source, and it reads your commits. You install it with npm install -g brindle. Then you run brindle draft, and it sorts your commits into three sections: added, fixed and removed. It works offline, it needs Node 20 or later, and it does not support monorepos yet. Follow me for one tool a day."
+}

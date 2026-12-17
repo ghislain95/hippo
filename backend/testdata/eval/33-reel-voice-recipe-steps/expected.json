@@ -1,0 +1,31 @@
+{
+  "types": [
+    "recipe"
+  ],
+  "categories": [
+    "Cuisine"
+  ],
+  "content_ok": true,
+  "must_contain": [
+    "600",
+    "80",
+    "pois chiche",
+    "cumin",
+    "vapeur",
+    "15",
+    "10",
+    "citron"
+  ],
+  "must_not_contain": [
+    "poids chiche",
+    "cumain",
+    "abonne-toi",
+    "recettefacile",
+    "préchauffez",
+    "préchauffer",
+    "absentes de ce reel"
+  ],
+  "max_extra_sections": 1,
+  "max_missing_facts": 0,
+  "max_output_tokens": 2200
+}

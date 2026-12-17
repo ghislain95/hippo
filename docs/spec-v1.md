@@ -37,7 +37,7 @@ Un seul utilisateur en V1 ; le modèle de données prévoit plusieurs utilisateu
 | Lecture hors ligne, thèmes clair et sombre | V1 |
 | Export Markdown compatible Obsidian | V1 |
 | Légende des reels Instagram, sans compte ([ADR-0045](adr/0045-legende-des-reels-sans-compte.md)) | V1.5 |
-| Images et voix des reels Instagram | V1.5 |
+| Images des reels Instagram | V1.5 |
 | Transcription des vidéos YouTube ([ADR-0037](adr/0037-youtube-sans-transcription.md)) | V1.5 |
 | Recherche par le sens et « Éléments liés » | V1.5 |
 | Découpage des contenus très longs | V1.5 |
@@ -122,6 +122,10 @@ Identifiants ([ADR-0035](adr/0035-contrat-identifiants-et-synchronisation.md)) :
 | read_progress_at | TEXT, nullable | **Date de dernière lecture** : dernière écriture de la position ou du statut de lecture par `PUT /progress` ; nulle tant que l'élément n'a jamais été lu, et après « Non lu » ([position de lecture](#position-de-lecture)) ; ajoutée par E4-04 |
 | attempts, last_error | INTEGER, TEXT | Tentatives comptées (RG-35) ; **code d'échec** de la dernière tentative : `invalid_response`, `request_errored`, `too_long` ou `storage_failed`, jamais un message ([issues](#issue-de-chaque-ligne)) |
 | analysis_cost_micro_usd | INTEGER, nullable | **Coût de l'analyse** (RG-105) : ce que l'élément a coûté depuis la migration `00022_item_analysis_cost.sql`, en millionièmes de dollar, au moins 1 ; nul tant que rien n'a été compté ([calcul](#tokens-et-coût)) ; ajoutée par E7-03 |
+| voice_outcome | TEXT, nullable | Issue de l'**écoute** d'un reel (RG-106) : `read`, `no_speech`, `no_video`, `too_long`, `too_large`, `unreadable`, `unavailable`, `budget` ; nulle tant qu'il n'a jamais été écouté. Un `CHECK` la refuse à un élément en lien seul ; ajoutée par E7-04, comme les trois suivantes |
+| voice_at | TEXT, nullable | Date d'écriture de cette issue. La voix est dans la fiche quand elle est antérieure ou égale à `analyzed_at` |
+| transcript | TEXT, nullable | **Transcription** de la voix, 20 000 caractères au plus ; un `CHECK` ne l'accepte qu'avec l'issue `read`. Ni cherchée, ni exportée |
+| transcript_model | TEXT, nullable | Modèle qui l'a écrite (RG-64) |
 | batch_id | TEXT (ULID), nullable | Batch de la nuit qui porte l'élément (`batches.id`), écrit à l'envoi ; remis à nul par toute écriture d'une analyse immédiate ; ajouté par E3-01 |
 | created_at, updated_at, extracted_at, analyzed_at, read_at, deleted_at | TEXT | Horodatage |
 | change_seq | INTEGER | Séquence de modification, pour la synchronisation |
@@ -139,10 +143,11 @@ La table `items` naît avec E2-01 (migration `00002_items.sql`). Elle évolue ai
 | Index `items_user_analyzed` sur `(user_id, analyzed_at, id)`, partiel `WHERE analyzed_at IS NOT NULL` | E4-06 (change `morning-review`, migration `00011_review.sql`) | Sert la revue (les éléments analysés depuis la date de revue, dans l'ordre) et la dernière date d'analyse d'un utilisateur. Il garde les marques de suppression : un élément vu puis supprimé borne encore ce qui a été vu |
 | `analysis_cost_micro_usd` | E7-03 (change `analysis-cost`, migration `00022_item_analysis_cost.sql`) | Le coût de chaque élément (RG-105). Nulle pour les éléments existants, même quand un de leurs coûts est connu : la migration n'écrit aucune ligne et n'avance pas la séquence, donc aucun élément n'est synchronisé de nouveau |
 | `link_only` | E8-04 (change `news-keep`, migration `00023_news_keep.sql`) | Les éléments en lien seul (RG-125). 0 pour les éléments existants ; la séquence n'avance pas |
+| `voice_outcome`, `voice_at`, `transcript`, `transcript_model` | E7-04 (change `reel-voice`, migration `00026_reel_voice.sql`) | La voix des reels (RG-106). Nulles pour les éléments existants ; la séquence n'avance pas : un reel déjà gardé est écouté à sa prochaine analyse |
 
 **Élément supprimé** (E4-05, change `edit-and-delete`, 2 décembre 2026) — la ligne reste comme marque de suppression jusqu'à la [purge](#supprimer-un-élément) (RG-79) :
 
-- **Vidées** : `title` et `search_text` (chaîne vide), `user_edited` (`[]`), `is_pinned` (0), et à nul `url`, `normalized_url`, `site_name`, `user_note`, `content_text`, `fiche_json`, `content_ok`, `content_issue`, `language`, `freshness`, `annotations`, `reading_minutes`, `type_id`, `category_id`, `model`, `prompt_version`, `schema_version`, `envelope_version`, `last_error`, `read_progress_at`, `analysis_cost_micro_usd`.
+- **Vidées** : `title` et `search_text` (chaîne vide), `user_edited` (`[]`), `is_pinned` (0), et à nul `url`, `normalized_url`, `site_name`, `user_note`, `content_text`, `fiche_json`, `content_ok`, `content_issue`, `language`, `freshness`, `annotations`, `reading_minutes`, `type_id`, `category_id`, `model`, `prompt_version`, `schema_version`, `envelope_version`, `last_error`, `read_progress_at`, `analysis_cost_micro_usd`, `voice_outcome`, `voice_at`, `transcript`, `transcript_model`.
 - **Gardées** : `id`, `user_id`, `kind`, `source`, `status`, `batch_id`, `is_private`, `link_only`, `extraction_mode`, `content_truncated`, `incomplete_retried`, `attempts`, `read_status`, `read_progress`, `change_seq` et les dates. Aucune n'est un contenu ; elles tiennent les contraintes `NOT NULL` et `CHECK` de la table, et un résultat d'analyse qui revient pour l'élément trouve encore une ligne supprimée, qu'il n'écrit pas.
 - Vider `normalized_url` libère l'index unique : la même URL capturée ensuite crée un nouvel élément (RG-04).
 
@@ -433,6 +438,19 @@ Tous les champs sont `NOT NULL`. Index `analysis_calls_user_created` sur `(user_
 - Table `STRICT`. Index `edition_calls_user_created` sur `(user_id, created_at)`.
 - Aucune clé vers `editions` : le coût d'un mois survit à ses éditions, supprimées après 30 jours. Les lignes sont gardées.
 
+**transcription_calls** — les envois du son d'un reel à la transcription (RG-106, [ADR-0047](adr/0047-voix-des-reels-par-voxtral.md)), créée par E7-04 (change `reel-voice`, migration `00026_reel_voice.sql`). Une ligne par envoi, écrite **avant** son départ, pour la [dépense du mois](#tokens-et-coût). Non synchronisée.
+
+| Champ | Type | Rôle |
+| --- | --- | --- |
+| id, user_id | INTEGER, TEXT | Clé et propriétaire |
+| item_id | TEXT | L'élément, par son seul identifiant : le coût survit à sa suppression |
+| model | TEXT | Modèle demandé |
+| seconds | REAL, nullable | Secondes entendues, 0 pour un refus du service ; nulles tant que l'envoi n'est pas réglé |
+| cost_usd | REAL | Le coût le plus élevé possible, puis le vrai |
+| created_at | TEXT | Départ du son ; il compte dans le mois de Paris de son départ |
+
+- Table `STRICT`. Index `transcription_calls_user_created` sur `(user_id, created_at)`. Les lignes sont gardées.
+
 **shopping_lines** — les **lignes** de la [liste de courses](#liste-de-courses) d'un utilisateur (RG-109), créée par E7-05 (change `shopping-list`).
 
 | Champ | Type | Rôle |
@@ -451,6 +469,7 @@ Tous les champs sont `NOT NULL`. Index `analysis_calls_user_created` sur `(user_
 - Les deux tables sont `STRICT` et non synchronisées ; une ligne retirée part aussitôt, sans marque.
 - `item_id` n'a pas de clé vers `items` : une recette supprimée laisse ses lignes (RG-79), et elles ne bloquent pas la purge de sa marque.
 - Un `CHECK` refuse une ligne qui n'aurait qu'une moitié de recette.
+
 
 **Autres tables**
 
@@ -571,7 +590,7 @@ Une vidéo YouTube est lue pour ses métadonnées, sans transcription en V1 (E2-
 
 **Reels Instagram**
 
-Un reel ou une publication Instagram est lu pour sa légende, sans compte ni cookie gardé (E7-03, change `reel-caption`, RG-104, [ADR-0045](adr/0045-legende-des-reels-sans-compte.md)).
+Un reel ou une publication Instagram est lu pour sa légende, sans compte ni cookie gardé (E7-03, change `reel-caption`, RG-104, [ADR-0045](adr/0045-legende-des-reels-sans-compte.md)). Sa voix est écoutée plus tard, [juste avant son analyse](#voix-des-reels).
 
 - **Reconnaissance** (`capture.InstagramPostOf`, la même fonction pour la normalisation de RG-05 et pour l'extraction) : hôte `instagram.com`, `www.instagram.com` ou `m.instagram.com`, et chemin `/reel/<id>`, `/reels/<id>` ou `/p/<id>`, seul ou après un nom d'utilisateur, l'identifiant ayant 10 à 40 caractères (`A-Z`, `a-z`, `0-9`, `-`, `_`). Toute autre adresse d'Instagram est lue comme une page web : un profil, `/reels/audio/…`, et `/share/reel/…`, dont le jeton n'est pas un identifiant.
 - **Page d'intégration** : `https://www.instagram.com/reel/<id>/embed/captioned/` (`/p/` pour une publication) est demandée en premier, construite à partir du seul identifiant. Ni le paramètre de suivi, ni le nom d'utilisateur de l'URL capturée ne quittent le NAS.
@@ -635,9 +654,9 @@ Mise en œuvre de RG-12, RG-14, RG-30 à RG-32, RG-38 et RG-81 par E3-01 (change
 
 1. **Clé d'API** : sans `ANTHROPIC_API_KEY`, rien n'est envoyé, réconcilié ni suivi (`no_api_key`, une ligne par passe). Le service démarre quand même.
 2. **Batch sans coût** : après la réconciliation de ses batchs `pending` puis le [suivi](#suivi-du-batch-et-résultats) de ses batchs en cours, un utilisateur qui a encore un batch `pending`, `in_progress`, ou `ended` sans coût enregistré n'envoie rien (`cost_pending`). Un batch `failed` ne bloque jamais. Le suivi ferme chaque batch avec son coût, y compris quand ses résultats ne sont plus disponibles : la garde ne bloque que tant qu'Anthropic traite le batch, ou tant que son état ne peut pas être demandé (clé révoquée, panne du service). Un batch terminé à 1 h 56 est appliqué avant la garde de 2 h (RG-30).
-3. **Budget (RG-81)** : [dépense du mois](#tokens-et-coût) de l'utilisateur, batchs et analyses immédiates créés dans le mois en cours, de minuit le 1er à minuit le 1er du mois suivant, heure de Paris. Atteinte (`>=`, donc un budget de 0 n'envoie jamais) : rien n'est envoyé (`budget_reached`). Un batch compte dans le mois de son envoi, même s'il finit le mois suivant.
+3. **Budget (RG-81)** : [dépense du mois](#tokens-et-coût) de l'utilisateur, batchs, analyses immédiates, écoutes de reels et appels d'édition créés dans le mois en cours, de minuit le 1er à minuit le 1er du mois suivant, heure de Paris. Atteinte (`>=`, donc un budget de 0 n'envoie jamais) : rien n'est envoyé (`budget_reached`). Un batch compte dans le mois de son envoi, même s'il finit le mois suivant.
 
-Chaque refus logue l'utilisateur, la raison et le nombre d'éléments en attente. Aucune image n'est décodée pour une passe qui n'enverra rien.
+Chaque refus logue l'utilisateur, la raison et le nombre d'éléments en attente. Aucune image n'est décodée pour une passe qui n'enverra rien. La dépense du mois est relue une fois les [reels de la nuit écoutés](#voix-des-reels).
 
 **Sélection (RG-32)**
 
@@ -649,7 +668,7 @@ Chaque refus logue l'utilisateur, la raison et le nombre d'éléments en attente
 
 - Une requête par élément, `custom_id` = id de l'élément. Partie fixe du prompt, référentiel (construit une fois par batch) et outil identiques octet pour octet dans chaque requête.
 - L'URL envoyée est l'URL capturée sans ses identifiants (`user:mot-de-passe@`), paramètres de suivi compris : c'est ce qui a été partagé (RG-92).
-- Le contenu d'un élément est lu au moment d'écrire sa requête : un seul en mémoire à la fois.
+- Le contenu d'un élément, et la transcription d'un reel, sont lus au moment d'écrire sa requête : un seul élément en mémoire à la fois. La transcription suit `<contenu>` dans un bloc `<transcription>`, écrit seulement quand elle existe.
 - Chaque requête est écrite dans un fichier de **segments** ; le **corps** est ensuite assemblé, dans un second fichier, à partir des seuls éléments soumis, puis envoyé en flux. Le service ne tient jamais un corps en mémoire. Deux fichiers temporaires sans nom ([conventions du backend](dev/conventions-backend.md#dossier-temporaire)) : au plus deux fois 200 Mio de disque, un instant. Un disque plein arrête la passe de l'utilisateur avant la soumission (`storage_unavailable`).
 - Garde-fou de RG-12 : un élément privé qui atteindrait la construction l'arrête ; rien n'est soumis ni envoyé, une erreur est loguée (`private_item`). De même pour un élément en lien seul (`link_only_item`).
 
@@ -680,10 +699,59 @@ Les écritures après l'envoi passent par un contexte non annulable, borné à 1
 
 **Logs**
 
-- Une ligne par utilisateur et par passe : `user_id`, `outcome` (`sent`, `nothing_to_send`, ou la raison du refus ou de l'échec), éléments sélectionnés, soumis et laissés en attente, images sans copie, taille du corps, identifiants du batch, durée.
+- Une ligne par utilisateur et par passe : `user_id`, `outcome` (`sent`, `nothing_to_send`, ou la raison du refus ou de l'échec), éléments sélectionnés, reels écoutés, éléments soumis et laissés en attente, images sans copie, taille du corps, identifiants du batch, durée.
 - Un avertissement par batch dont des éléments cochés Privé ou supprimés ont été retirés avant l'envoi (`analysis pass: items made private or deleted before the send left out`) : `user_id`, `batch_id`, `outcome` `private_after_submit` (le nom reste, il couvre aussi les éléments supprimés), `removed` (éléments retirés), `remaining` (éléments restants).
 - Une ligne par image sans copie : `item_id`, `asset_id`, `reason`. Une ligne par batch réconcilié : `batch_id`, `item_count`, `outcome` (`adopted`, `possible_double_send`, `list_failed`, `not_pending`).
 - Jamais un titre, une URL, une note, un contenu, une image, un corps, le message d'erreur de l'API ni la clé ; un test le vérifie.
+
+### Voix des reels
+
+Mise en œuvre de RG-106, avec RG-12, RG-27, RG-33, RG-63, RG-81, RG-92, RG-105 et RG-125 (E7-04, change `reel-voice`, décembre 2026, [ADR-0047](adr/0047-voix-des-reels-par-voxtral.md)). `internal/analysis/listen.go` ; vidéo dans `internal/extraction/reel.go`, son dans `internal/soundcopy`, transcription dans `internal/analysis/mistral`.
+
+**Quand** : juste avant l'analyse, sous son verrou. La nuit, après la sélection et avant la construction des requêtes : les reels sélectionnés sont écoutés l'un après l'autre, puis la dépense du mois est relue et le batch est construit depuis la base. À la demande, après les refus et avant la requête. Une réponse redemandée (RG-35) et une seconde passe (RG-39) n'écoutent jamais.
+
+**Quoi** : un lien reconnu par `capture.InstagramPostOf`, public, pas en lien seul, dont l'issue est nulle, `unavailable`, `unreadable` ou `budget`. Les autres issues sont définitives.
+
+**Étapes et gardes**, la première qui échoue arrête l'écoute de ce reel, jamais son analyse :
+
+1. Une clé (`MISTRAL_API_KEY`). Sans elle, rien n'est demandé, écrit ni logué ; une ligne au démarrage le dit.
+2. Élément relu : supprimé, privé ou en lien seul, rien n'est demandé ni écrit.
+3. Page d'intégration, demandée du seul identifiant : adresse de la vidéo, durée, « pas une vidéo » (`is_video`), « bloquée » (`copyright_blocked`, à côté des données du reel). Plus de 300 s : `too_long`, rien n'est téléchargé.
+4. Élément relu, comme en 2.
+5. Vidéo : `https` seulement, redirections comprises, 80 Mio au plus, dans un fichier sans nom de `DATA_DIR/tmp`.
+6. Son : l'enfant `hippo copy-sound` copie les paquets de la première piste de son dans un M4A, sans rien décoder, et refuse une vidéo dont un paquet de son partage un octet avec un autre paquet ([règles](dev/conventions-backend.md#processus-enfants)). La durée vient des paquets et du taux de la configuration AAC, jamais d'un en-tête. La vidéo est effacée aussitôt.
+7. Réservation (`store.ReserveTranscription`) : dernière relecture de l'élément et du budget, dans la transaction qui laisse partir le son. Refusée quand le coût le plus élevé ferait **atteindre** `MONTHLY_BUDGET_USD`.
+8. Envoi du modèle et du son seul, puis règlement (`store.SettleTranscription`) : vrai coût, issue, transcription nettoyée (texte valide, sans caractère de contrôle sauf les retours à la ligne) et coupée après un mot à 20 000 caractères. Le son est effacé.
+
+**Issues**
+
+| Ce qui s'est passé | `voice_outcome` | Coût dans le mois | Service redemandé pendant la passe |
+| --- | --- | --- | --- |
+| Texte reçu | `read` | le vrai | oui |
+| Texte vide, ou vidéo sans piste de son (aucun envoi) | `no_speech` | le vrai, ou rien | oui |
+| La page dit que ce n'est pas une vidéo, ou qu'elle est bloquée | `no_video` | rien | oui |
+| Plus de 300 s, d'après la page ou d'après le son | `too_long` | rien | oui |
+| Vidéo de plus de 80 Mio, annoncés ou lus | `too_large` | rien | oui |
+| Vidéo que Hippo ne sait pas lire, ou son que le service ne décode pas (`400`, code 3310) | `unreadable` | rien | oui |
+| Coût qui ferait atteindre le budget | `budget` | rien | oui |
+| Page ou vidéo non lue, disque plein, enfant qui ne démarre pas, plus le temps d'un appel entier | `unavailable` | rien | oui |
+| `429` d'Instagram, ou renvoi à sa page de connexion | `unavailable` | rien | **Instagram ne l'est plus** |
+| `429` du service : une seule nouvelle tentative, 5 s après, élément et budget relus | `unavailable` au second | rien | non |
+| Autre refus du service (4xx) : clé, crédit, modèle | `unavailable` | rien | non |
+| Erreur du service (5xx), connexion refusée ou coupée, réponse illisible, ou aucune réponse en 30 s | `unavailable` | le plus élevé, **jamais renvoyé** | non |
+| Élément devenu privé ou supprimé avant l'envoi | aucune | rien | oui |
+| Arrêt du service | aucune | le plus élevé si le son était parti | — |
+
+Un élément coché Privé pendant l'envoi garde sa transcription et n'est pas analysé. Quand l'analyse qui suit est indisponible, la transcription et son coût restent ; la fiche, sa date, le statut et les tentatives ne bougent pas (RG-33), et `in_fiche` est faux.
+
+**Bornes**
+
+- Un reel : 60 s, soit 5 s pour la page (lecture comprise), 20 s pour la vidéo, 5 s pour le son et 30 s pour l'appel. Le son ne part que si ces 30 s restent entières : un appel sans réponse dit donc que le service est en panne, jamais que le NAS était lent. Un service muet coûte une attente et un coût le plus élevé par nuit.
+- Une nuit : 30 minutes pour tous les reels ensemble ; aucun ne commence avec moins de 60 s. Les autres sont analysés sur leur légende la même nuit, `unavailable`. Pendant ce temps, une analyse immédiate répond `409 analysis-busy`.
+- À la demande : les 4 minutes de l'analyse ne changent pas.
+- Mesures du 17 décembre 2026 (darwin/arm64), pire cas, une vidéo de 80 Mio et 15 Mio de son : mémoire du service +2 Mio, enfant 7 Mio tenus et 15 Mio résidents, 0,2 s sans réseau.
+
+**Logs** : une ligne par écoute (`reel voice`) : `user_id`, `item_id`, `outcome` (l'issue, ou `private_item`, `link_only_item`, `deleted`, `stopped`, `failed`, `item_cost_not_added`), `reason` (classe de l'étape : `page_timeout`, `page_no_video_address`, `video_status`, `video_blocked`, `sound_fragmented`, `sound_shared`, `service_status`, `service_no_answer`, `service_timeout`, `service_down`, `instagram_login`, `instagram_wait`, `instagram_down`, `no_time_left`…), `http_status`, `video_bytes`, `sound_bytes`, `sound_tracks` quand il y en a plusieurs, `seconds`, `cost_usd`, `duration_ms`. La ligne de la passe compte les reels auxquels le service a répondu (`listened`). Jamais une adresse, l'identifiant du reel, un texte, la clé ni le message du service ; un test le vérifie.
 
 ### Copie de l'image
 
@@ -802,7 +870,7 @@ Le bloc `<tags>` du référentiel (RG-52, format dans [`prompt/system-prompt.md`
 - **Prix** : `ANALYSIS_INPUT_PRICE_USD_PER_MTOK` et `ANALYSIS_OUTPUT_PRICE_USD_PER_MTOK`, prix standard de `ANALYSIS_MODEL` par million de tokens, 0,10 et 0,50 par défaut (Haiku 5.5) ; une valeur qui n'est pas un décimal fini et positif arrête le démarrage avec une erreur qui nomme la variable, comme un autre modèle que celui par défaut sans ses deux prix. Le démarrage logue le modèle et les deux prix (`analysis prices`). Les variables sont dans `infra/.env.example` ; on les change avec le modèle ou ses tarifs.
 - Un batch compte dans le mois de sa création, même s'il finit le mois suivant (RG-81).
 - **Coût d'un appel direct** (analyse immédiate, réponse redemandée, seconde passe, `CallCost`) : la même formule au plein tarif, sans la remise batch (rapport 1 au lieu de 0,5) ; les rapports du cache s'appliquent au prix d'entrée standard. Exemple : l'usage qui coûte 0,0143 $ en batch coûte 0,0286 $ en appel direct. Il est enregistré dans `analysis_calls`.
-- **Coût d'un élément** (RG-105, change `analysis-cost`) : un total courant, `items.analysis_cost_micro_usd`, augmenté par chaque réponse facturée, quelle que soit son issue. Chaque coût est arrondi une fois au millionième de dollar le plus proche ; des nombres entiers s'additionnent sans dérive. Une ligne de batch ajoute le coût de ses propres tokens au tarif batch, dans la transaction qui écrit son issue : relue, elle ne compte pas deux fois. Un appel direct l'ajoute avec sa ligne `analysis_calls` ([détail](#analyse-immédiate)). Des résultats perdus ou une ligne illisible n'ajoutent rien ; un élément supprimé non plus. La dépense du mois ne lit jamais ce total.
+- **Coût d'un élément** (RG-105, change `analysis-cost`) : un total courant, `items.analysis_cost_micro_usd`, augmenté par chaque réponse facturée, quelle que soit son issue. Chaque coût est arrondi une fois au millionième de dollar le plus proche ; des nombres entiers s'additionnent sans dérive. Une ligne de batch ajoute le coût de ses propres tokens au tarif batch, dans la transaction qui écrit son issue : relue, elle ne compte pas deux fois. Un appel direct l'ajoute avec sa ligne `analysis_calls` ([détail](#analyse-immédiate)). Des résultats perdus ou une ligne illisible n'ajoutent rien ; un élément supprimé non plus. Une écoute ajoute son vrai coût avec la transcription (RG-106) ; sans réponse, elle n'ajoute rien à l'élément. La dépense du mois ne lit jamais ce total.
 - **Coût d'un appel d'édition** : le plein tarif, avec le modèle et les prix de l'édition, qui sont dans le code ([ADR-0044](adr/0044-edition-en-appels-directs.md)). `store.ReserveEditionCall` enregistre le coût le plus élevé possible avant le départ ; `store.SettleEditionCall` le remplace :
 
   | Issue | Coût enregistré |
@@ -811,7 +879,8 @@ Le bloc `<tags>` du référentiel (RG-52, format dans [`prompt/system-prompt.md`
   | Refus du service (4xx) | Zéro |
   | Tout le reste (5xx, coupure, délai, arrêt, réponse illisible) | Le plus élevé possible reste : l'appel a pu être facturé |
 
-- **Dépense du mois** (`store.MonthSpend`) : somme des `cost_usd` des batchs, des appels directs des analyses et des appels d'édition de l'utilisateur dont `created_at` tombe dans `[début, fin)` du mois de Paris, chaque table filtrée par `user_id`. Toutes les gardes du budget lisent cette même somme : la passe de nuit, chaque appel direct d'une analyse et la réservation d'un appel d'édition. Les bornes du mois viennent de `schedule.MonthBounds`. `GET /api/stats` montre la même somme, par la même requête lue dans son instantané (`store.Stats`), entre les mêmes bornes (E4-11) ; un batch dont le coût n'est pas encore enregistré n'y compte pas.
+- **Coût d'une écoute** (RG-106, change `reel-voice`) : 0,0035 $ la minute, plus 10 % pour le point d'accès européen, donc 0,00385 $, dans le code avec le modèle. `store.ReserveTranscription` enregistre avant le départ le coût des minutes commencées, dans la transaction qui relit l'élément (existant, public, pas en lien seul) et refuse un envoi qui ferait **atteindre** le budget. `store.SettleTranscription` le remplace par celui des secondes entendues, arrondies à la seconde supérieure, et écrit la transcription et le coût de l'élément. Les issues comptent comme celles d'un appel d'édition : le vrai coût pour une réponse lue, zéro pour un refus (4xx), le plus élevé pour tout le reste.
+- **Dépense du mois** (`store.MonthSpend`) : somme des `cost_usd` des batchs, des appels directs des analyses, des écoutes et des appels d'édition de l'utilisateur dont `created_at` tombe dans `[début, fin)` du mois de Paris, chaque table filtrée par `user_id`. Toutes les gardes du budget lisent cette même somme : la passe de nuit, chaque appel direct d'une analyse, la réservation d'une écoute et celle d'un appel d'édition. Les bornes du mois viennent de `schedule.MonthBounds`. `GET /api/stats` montre la même somme, par la même requête lue dans son instantané (`store.Stats`), entre les mêmes bornes (E4-11) ; un batch dont le coût n'est pas encore enregistré n'y compte pas.
 
 #### Logs
 
@@ -834,11 +903,12 @@ Mise en œuvre de RG-12 à RG-14, RG-33, RG-35, RG-36, RG-61 à RG-64, RG-79 à 
 
 1. **Élément** : inconnu, supprimé ou d'un autre utilisateur, `404` ; privé, `409 private-item` ; en lien seul, `409 link-only-item` ; `queued`, `409 not-ready` ; `submitted`, `409 already-submitted`. Rien n'est encore verrouillé : un élément privé n'attend ni ne prend jamais le verrou.
 2. **Clé d'API** absente, ou service en cours d'arrêt : `503 analysis-unavailable`.
-3. **Une analyse à la fois** : le verrou de la passe de nuit, pris sans attendre ; déjà tenu (autre analyse immédiate, passe de nuit, suivi, réconciliation), `409 analysis-busy`. Il est gardé jusqu'à l'écriture du coût et de l'élément. L'attente peut durer : jusqu'à 10 minutes pendant l'envoi d'un batch ou la lecture de ses résultats, 4 minutes pendant une autre analyse immédiate, une trentaine de minutes pendant les secondes passes d'une nuit (quelques minutes en pratique). Une passe de nuit, un suivi ou une réconciliation qui commencent pendant un appel attendent sa fin.
+3. **Une analyse à la fois** : le verrou de la passe de nuit, pris sans attendre ; déjà tenu (autre analyse immédiate, passe de nuit, suivi, réconciliation), `409 analysis-busy`. Il est gardé jusqu'à l'écriture du coût et de l'élément. L'attente peut durer : jusqu'à 10 minutes pendant l'envoi d'un batch ou la lecture de ses résultats, 30 minutes pendant l'écoute des reels d'une nuit (quelques minutes en pratique), 4 minutes pendant une autre analyse immédiate, une trentaine de minutes pendant les secondes passes d'une nuit (quelques minutes en pratique). Une passe de nuit, un suivi ou une réconciliation qui commencent pendant un appel attendent sa fin.
 4. **Élément relu** sous le verrou : mêmes refus qu'à l'étape 1.
 5. **Budget (RG-81)** : [dépense du mois](#tokens-et-coût) de Paris `>=` `MONTHLY_BUDGET_USD`, `409 budget-exceeded`, logué `budget_reached`. Lue sous le verrou : aucun autre appel ni batch ne passe la garde en même temps. **Un batch en cours sans coût enregistré ne bloque pas**, à la différence de la passe de nuit : il n'a pas de coût connu pendant des minutes ou des heures après 2 h, et le bloquer rendrait l'analyse immédiate inutilisable la plupart des matins. Le dépassement est borné au coût d'un batch et d'un appel.
-6. **Construction** de la requête, copie de l'image comprise. Élément supprimé entre-temps, `404` ; enfant de copie qui ne démarre pas (`copier_unavailable`), disque plein (`storage_unavailable`) ou requête trop grande (`too_large`), `503`.
-7. **Dernière relecture**, juste avant l'envoi : supprimé, `404` ; privé, `409 private-item` ; autre statut, son refus ; budget relu. Rien n'est envoyé. Pour un élément coché Privé, il ne reste comme fenêtre que l'envoi lui-même, comme pour un batch.
+6. **Voix** d'un reel pas encore écouté ([écoute](#voix-des-reels)) : jamais un refus, une minute au plus.
+7. **Construction** de la requête, copie de l'image comprise. Élément supprimé entre-temps, `404` ; enfant de copie qui ne démarre pas (`copier_unavailable`), disque plein (`storage_unavailable`) ou requête trop grande (`too_large`), `503`.
+8. **Dernière relecture**, juste avant l'envoi : supprimé, `404` ; privé, `409 private-item` ; autre statut, son refus ; budget relu. Rien n'est envoyé. Pour un élément coché Privé, il ne reste comme fenêtre que l'envoi lui-même, comme pour un batch.
 
 **Issue**
 
@@ -850,7 +920,7 @@ Mise en œuvre de RG-12 à RG-14, RG-33, RG-35, RG-36, RG-61 à RG-64, RG-79 à 
 | Coupée (`max_tokens`), première fois | `extracted`, `incomplete_retried` à 1, sans tentative ; prochaine analyse, de nuit ou immédiate, à 18 000 tokens ; la fiche d'une réanalyse reste (RG-36) | `200` avec l'élément |
 | Coupée, déjà retentée | `failed`, `last_error = too_long`, sans tentative (RG-36) | `200` avec l'élément |
 | Valide, que la base refuse d'écrire | Une tentative, `last_error = storage_failed` ; même suite que l'invalide | `200` avec l'élément |
-| Aucune réponse utilisable : `400 invalid_request_error` de facturation (crédit épuisé, limite de dépense atteinte, reconnu à son message, logué `billing`), autre refus du service (401, 402, 403, 404, 409, 413, 429), erreur du service (500, 504, 529), délai, connexion perdue, réponse illisible ou de plus de 4 Mio, arrêt du service | Rien n'est écrit, aucune tentative | `503 analysis-unavailable` |
+| Aucune réponse utilisable : `400 invalid_request_error` de facturation (crédit épuisé, limite de dépense atteinte, reconnu à son message, logué `billing`), autre refus du service (401, 402, 403, 404, 409, 413, 429), erreur du service (500, 504, 529), délai, connexion perdue, réponse illisible ou de plus de 4 Mio, arrêt du service | Rien n'est écrit, sauf la transcription d'un reel obtenue juste avant et son coût ; aucune tentative | `503 analysis-unavailable` |
 | Élément supprimé pendant l'appel | Rien n'est écrit (RG-79), ni proposition ni tag | `404` |
 
 - La réponse est appliquée par le code d'une ligne de batch ([issue de chaque ligne](#issue-de-chaque-ligne)), sans copie : seule la condition d'écriture change. Au lieu de « encore `submitted` dans ce batch », l'élément doit être `extracted`, `analyzed` ou `failed` et non supprimé. Toute écriture d'un appel direct remet `batch_id` à nul.
@@ -867,7 +937,7 @@ Mise en œuvre de RG-12 à RG-14, RG-33, RG-35, RG-36, RG-61 à RG-64, RG-79 à 
 **Délais et arrêt**
 
 - Une fois le verrou pris, le travail ne dépend plus du client : un client qui se déconnecte (appli mise en arrière-plan, changement de réseau) n'annule pas un appel peut-être déjà facturé. Le résultat est écrit ; l'appli le reçoit à sa synchronisation suivante.
-- Bornes : 4 minutes pour tout le travail sous le verrou (`DirectAnalysisTimeout` : construction, copie de l'image, appels, écritures), dont 3 minutes au plus par appel (`DirectCallTimeout`) et 30 s pour la copie de l'image ; 10 s pour chaque écriture après la réponse. Le serveur HTTP accorde 5 minutes à la réponse de la route ([API REST](#api-rest)).
+- Bornes : 4 minutes pour tout le travail sous le verrou (`DirectAnalysisTimeout` : voix d'un reel, construction, copie de l'image, appels, écritures), dont 3 minutes au plus par appel (`DirectCallTimeout`) et 30 s pour la copie de l'image ; 10 s pour chaque écriture après la réponse. Le serveur HTTP accorde 5 minutes à la réponse de la route ([API REST](#api-rest)).
 - **Arrêt du service** : dès le début de l'arrêt du serveur HTTP, l'appel en cours est abandonné (`Pass.Abort`) : rien n'est écrit, aucun coût, la route répond `503`, et l'arrêt n'attend pas son délai de grâce de 10 s. La passe est fermée (`Pass.Close`) après ses goroutines et avant la base : aucune écriture dans une base fermée. Une passe fermée répond `503`.
 
 **Logs**
@@ -893,7 +963,7 @@ Mise en œuvre de RG-35, avec RG-12, RG-80, RG-81 et RG-90 (change `haiku-5-5`, 
 Mise en œuvre de RG-37 (change `haiku-5-5`, décembre 2026), sans IA ni E/S : `schema.RemoveLinks` et `factcheck.Links`.
 
 - **Quand** : avant l'écriture de toute fiche d'un lien ou d'une note, première ou seconde, et avant la comparaison des deux. Le texte de recherche suit la fiche enregistrée. Les liens d'une image restent : il n'y a pas de texte à comparer.
-- **Adresses gardées** : celles du contenu et de la note de capture, avec ou sans `https://`, celle de l'élément, et la racine de son site. `http` ou `https`, `www.`, la barre finale, la ponctuation qui suit, la casse de l'hôte et l'encodage (`/Café`, `/Caf%C3%A9`) ne comptent pas. Pour l'adresse de l'élément seulement, les paramètres de tracking et le fragment non plus (RG-05). Une partie d'une adresse plus longue n'est pas la même adresse, et une adresse sans hôte (`https:///docs`) n'en est pas une.
+- **Adresses gardées** : celles du contenu et de la note de capture, avec ou sans `https://`, celle de l'élément, et la racine de son site. `http` ou `https`, `www.`, la barre finale, la ponctuation qui suit, la casse de l'hôte et l'encodage (`/Café`, `/Caf%C3%A9`) ne comptent pas. Pour l'adresse de l'élément seulement, les paramètres de tracking et le fragment non plus (RG-05). Une partie d'une adresse plus longue n'est pas la même adresse, et une adresse sans hôte (`https:///docs`) n'en est pas une. **La transcription d'un reel n'en donne aucune** : une adresse seulement dite reste dans le texte (RG-106).
 - **Retrait** : l'entrée de `links` disparaît ; `resource.url` et `place.website` passent à `null`. Les champs qui sont des liens sont lus dans le schéma de la fiche (motif `^https?://`) ; un test échoue si un schéma ajoute un lien sans ce motif.
 - **Pas touchée** : une adresse dans un texte ou un bloc de code. Le [jeu de test](prompt/eval-set.md#contrôles-automatiques-bloquants) la signale, et une seconde fiche qui en ajoute une est refusée.
 - L'extraction ne garde pas la cible des liens d'une page : seules survivent les adresses écrites en toutes lettres et celle de l'élément.
@@ -906,17 +976,17 @@ Mise en œuvre de RG-39, avec RG-12, RG-14, RG-37, RG-41, RG-61, RG-62, RG-64, R
 **Quand**
 
 - La première fiche est écrite comme toujours. Elle est ensuite relue avec l'élément et son contenu, en une lecture, et contrôlée.
-- Aucune seconde passe : image, `content_ok` faux (RG-37), contenu vide, élément qui n'est plus `analyzed`, ou aucun fait manquant. Tous les types de fiche sont contrôlés : une fiche `resource` aussi depuis le change `free-sections`, car ses versions, options et commandes ont une place dans ses sections libres (RG-103).
+- Aucune seconde passe : image, `content_ok` faux (RG-37), contenu et transcription vides, élément qui n'est plus `analyzed`, ou aucun fait manquant. Tous les types de fiche sont contrôlés : une fiche `resource` aussi depuis le change `free-sections`, car ses versions, options et commandes ont une place dans ses sections libres (RG-103).
 - **Analyse immédiate** : dans la même requête HTTP, sous le même verrou et la même borne de 4 minutes, avec les octets du système du premier appel. Elle ne commence que s'il reste 90 secondes.
 - **Batch** : après la lecture de tous les batchs du suivi, une à la fois, avec les [réponses redemandées](#réponse-rejetée-redemandée-tout-de-suite), le référentiel relu avant chaque appel (un tag ou une catégorie qui ne doit plus partir ne part pas, RG-12). Aucune ne commence après 30 minutes. La première sans réponse utilisable arrête la série, sauf un `400 invalid_request_error` hors facturation, qui ne concerne que son élément ; le budget atteint et un coût qui ne s'enregistre pas l'arrêtent aussi. La liste est en mémoire : les éléments non atteints ne sont pas complétés plus tard.
 
 **Faits et passages manquants**
 
-- Faits : les nombres et versions, les options (`--option`, `-Xmx512m`), les noms à points, les noms `snake_case` et `CLÉ=valeur` du contenu. Présents s'ils sont dans un texte ou un nombre de la fiche, ou dans le titre, quelle que soit l'écriture : séparateurs français ou anglais, nombre en lettres, heures en minutes.
+- Faits : les nombres et versions, les options (`--option`, `-Xmx512m`), les noms à points, les noms `snake_case` et `CLÉ=valeur` du contenu, et de la transcription d'un reel (RG-106). Présents s'ils sont dans un texte ou un nombre de la fiche, ou dans le titre, quelle que soit l'écriture : séparateurs français ou anglais, nombre en lettres, même long (« cent quatre-vingts » vaut 180), heures en minutes.
 - Écartés : les passages qui ne sont qu'une date, un temps de lecture, une note ou un compte (avis, commentaires, commits ; branches, tags, releases, étoiles, forks, observateurs et contributeurs d'un dépôt de code), la ligne des parts de langages d'un dépôt (« Languages: Java 97.8 %, Shell 2.2 % »), les phrases qui renvoient à d'autres pages (« À lire aussi… », « Vous aimerez aussi… », « Voir aussi : … »), sauf si elles contiennent une option, un nom de code ou `CLÉ=valeur`, les numéros d'une liste ou d'une étape, emojis numérotés compris (`1️⃣`).
-- 40 passages de 300 caractères au plus partent à l'IA, dans l'ordre du contenu.
+- 40 passages de 300 caractères au plus partent à l'IA, dans l'ordre du contenu, puis de la transcription.
 
-**Requête** : même modèle, même outil, même réflexion, même système que la première ; plafond de 18 000 tokens ; un message de quatre blocs ([format](prompt/system-prompt.md#message-utilisateur--la-seconde-passe)).
+**Requête** : même modèle, même outil, même réflexion, même système que la première ; plafond de 18 000 tokens ; un message de quatre blocs, cinq avec la transcription d'un reel ([format](prompt/system-prompt.md#message-utilisateur--la-seconde-passe)).
 
 **Gardes, juste avant l'appel, dans cet ordre** : aucun arrêt demandé ; élément relu, qui existe, n'est pas privé et est encore `analyzed` avec la fiche contrôlée (même `analyzed_at`) ; dépense du mois sous `MONTHLY_BUDGET_USD`. L'appel part une fois, sans nouvelle tentative. Une réponse reçue est enregistrée dans `analysis_calls`, quel que soit son sort.
 
@@ -1193,7 +1263,7 @@ Le contrat fait foi : `api/openapi.yaml` ([ADR-0017](adr/0017-contrat-openapi.md
 | GET | /api/stats | Statistiques de l'utilisateur, lues en un seul instantané, sans rien écrire ni rien envoyer à l'IA (E4-11) : éléments vivants par statut de traitement, privés compris (`items_by_status`) ; [file de la nuit](glossary.md#traitement) (`queue_size`), les éléments `extracted`, ni privés ni en lien seul, que le batch sélectionnerait, sans son plafond de 200 (RG-12, RG-32, RG-125) ; échecs (`failed_count`, égal à `items_by_status.failed`, RG-35) ; [dépense du mois](#tokens-et-coût) (`month_cost_usd`, RG-82) ; budget (`monthly_budget_usd`) et `budget_reached`, par la même comparaison `>=` que les gardes, donc vrai d'emblée pour un budget de 0 (RG-81) |
 | GET | /healthz | État du service, sans authentification |
 
-**Élément répondu** (E3-02, change `apply-batch-results`, novembre 2026 ; étendu par E4-02 et E4-09, change `read-api`, 30 novembre 2026) — l'`Item` que renvoient les opérations qui en répondent un, `createItem` (doublon, capture rejouée), `updateItem`, `updateReadingProgress` (E4-04), `getItem`, `syncChanges` (`SyncPage.items`), `analyzeItem` et `retryItem` (E3-06, E3-07), porte la clé du type de contenu, l'id de la catégorie, les ids des tags non supprimés par ordre croissant et la fiche d'un élément analysé ; avant l'analyse, `content_type` et `category_id` sont `null`, `tag_ids` vaut `[]` et le membre `fiche` est absent. `last_error` est `null` ou un **code d'échec** du schéma `AnalysisError` : `invalid_response` (réponse invalide, RG-35), `request_errored` (requête en erreur chez le service, RG-35), `too_long` (fiche trop longue, RG-36), `storage_failed` (réponse valide que la base a refusé d'écrire, RG-35). Une fiche enregistrée qui ne se décode pas, ou un code hors de cette liste, répond `500` sans rien citer de la fiche, y compris pour la page de synchronisation qui porte l'élément : le log `handler failed` nomme l'élément, et la synchronisation reprend une fois la fiche réparée. `analysis_cost_micro_usd` est le [coût de l'élément](#tokens-et-coût), un nombre entier de millionièmes de dollar, ou `null` quand rien n'a été compté (RG-105, change `analysis-cost`) ; ni `ItemSummary`, ni l'export, ni la recherche ne le portent.
+**Élément répondu** (E3-02, change `apply-batch-results`, novembre 2026 ; étendu par E4-02 et E4-09, change `read-api`, 30 novembre 2026) — l'`Item` que renvoient les opérations qui en répondent un, `createItem` (doublon, capture rejouée), `updateItem`, `updateReadingProgress` (E4-04), `getItem`, `syncChanges` (`SyncPage.items`), `analyzeItem` et `retryItem` (E3-06, E3-07), porte la clé du type de contenu, l'id de la catégorie, les ids des tags non supprimés par ordre croissant et la fiche d'un élément analysé ; avant l'analyse, `content_type` et `category_id` sont `null`, `tag_ids` vaut `[]` et le membre `fiche` est absent. `last_error` est `null` ou un **code d'échec** du schéma `AnalysisError` : `invalid_response` (réponse invalide, RG-35), `request_errored` (requête en erreur chez le service, RG-35), `too_long` (fiche trop longue, RG-36), `storage_failed` (réponse valide que la base a refusé d'écrire, RG-35). Une fiche enregistrée qui ne se décode pas, ou un code hors de cette liste, répond `500` sans rien citer de la fiche, y compris pour la page de synchronisation qui porte l'élément : le log `handler failed` nomme l'élément, et la synchronisation reprend une fois la fiche réparée. `analysis_cost_micro_usd` est le [coût de l'élément](#tokens-et-coût), un nombre entier de millionièmes de dollar, ou `null` quand rien n'a été compté (RG-105, change `analysis-cost`) ; ni `ItemSummary`, ni l'export, ni la recherche ne le portent. `reel_sources` dit à partir de quoi la fiche d'un reel a été écrite (RG-106, change `reel-voice`) : `caption` (légende lue, mode `full`), `voice` (issue de l'écoute), `in_fiche` (voix lue, puis fiche écrite) et `transcript` ; `null` pour un élément jamais écouté. `ItemSummary` ne le porte pas.
 
 **Analyse immédiate et « Relancer »** (E3-06, E3-07, change `analyze-and-retry`, novembre 2026) — comportement : [Analyse immédiate](#analyse-immédiate), [Relancer](#relancer).
 
@@ -2057,6 +2127,7 @@ Deux conteneurs : le service Go et un sidecar Tailscale qui le publie en HTTPS s
 - **Batch** : 0,50 à 0,90 $, selon la part d'articles techniques.
 - **Appels directs** : environ 0,35 $, avec les fréquences du [passage de validation](../backend/testdata/eval/reports/2026-12-16-prompt-v5-2.md) du jeu de test (16 décembre 2026, 36 fiches) : 2 réponses redemandées et 5 secondes passes. Les analyses immédiates demandées à la main viennent en plus.
 - **Sections libres** (change `free-sections`) : 0,10 à 0,30 $ de plus, une estimation, surtout pour les secondes passes des fiches `resource`. Le jeu de test ne mesure pas un mois, mais il ne la contredit pas : 67 fiches pour 0,1067 $ en appels directs ([trois essais de chaque cas](../backend/testdata/eval/reports/2026-12-16-prompt-v7-10.md), [huit des deux plus difficiles](../backend/testdata/eval/reports/2026-12-16-prompt-v7-11.md)), soit 0,0016 $ en moyenne par fiche, nouvelles demandes et secondes passes comprises : 0,0014 $ sur les trois essais de chaque cas, autant qu'avant les sections libres à un dix-millième près, et 0,0022 $ sur les deux cas difficiles. Une seconde passe peut ne servir à rien : une page de dépôt dont la seule ligne manquante est une version datée (« Latest: 0.9.2, 14 September 2026. ») en demande une, et l'IA laisse la date de côté.
+- **Voix des reels** (RG-106) : 0,0039 $ par minute de son, une seule fois par reel, soit environ 0,12 $ pour 30 reels d'une minute. Pas de tarif de nuit.
 - **Au pire** : rien que des articles techniques, chacun redemandé puis complété, environ 4,70 $ par mois, tout près du budget de 5 $, qui arrête alors le reste (RG-81).
 
 Tarifs de Haiku 5.5 relevés le 15 décembre 2026 : 0,10 $ / 0,50 $ par million de tokens (entrée / sortie), moitié prix via l'API Batch. Ils sont en configuration, à vérifier sur la page de tarifs d'Anthropic quand le modèle change ([prix et formule du coût](#tokens-et-coût)).
@@ -2127,5 +2198,5 @@ Le détail des étapes est dans la [backlog](backlog.md).
 
 - **Nom définitif** : Hippo est provisoire ; autres pistes Engram, Mnemo, Cortex, Synapse.
 - **Questions posées à la base** : en local sur le NAS si des modèles plus légers et performants sortent, sinon via Haiku.
-- **Reels Instagram** : l'outil qui lira leurs images et leur voix (E7-04), à choisir depuis l'[ADR-0045](adr/0045-legende-des-reels-sans-compte.md).
+- **Reels Instagram** : l'outil qui lira leurs images (E7-04). Leur voix est transcrite par Voxtral ([ADR-0047](adr/0047-voix-des-reels-par-voxtral.md)).
 - **Compte Apple Developer payant** : seulement si d'autres projets iOS le justifient.

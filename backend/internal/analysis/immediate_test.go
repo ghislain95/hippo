@@ -687,7 +687,7 @@ func TestImmediateOutcomes(t *testing.T) {
 		if it.Status != "failed" || *it.LastError != store.LastErrorTooLong || it.Attempts != 1 {
 			t.Errorf("item %s, last_error %v, attempts %d; want failed, too_long, 1", it.Status, it.LastError, it.Attempts)
 		}
-		if content, err := e.st.ItemContent(ctx, e.userID, id); err != nil || content == nil {
+		if content, _, err := e.st.ItemSource(ctx, e.userID, id); err != nil || content == nil {
 			t.Errorf("content %v, %v; want it kept", content, err)
 		}
 	})

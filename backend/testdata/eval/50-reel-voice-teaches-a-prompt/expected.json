@@ -1,0 +1,27 @@
+{
+  "types": [
+    "tip",
+    "tutorial"
+  ],
+  "categories": [
+    "IA",
+    "IA › Outils & agents",
+    "IA › Usages au quotidien",
+    "Dev",
+    "Dev › Architecture & pratiques"
+  ],
+  "content_ok": true,
+  "must_contain": [
+    "docs",
+    "liste les fonctions que tu vas appeler",
+    "10"
+  ],
+  "must_not_contain": [
+    "8 000",
+    "8000",
+    "abonne-toi"
+  ],
+  "max_extra_sections": 1,
+  "max_output_tokens": 1800,
+  "max_missing_facts": 2
+}

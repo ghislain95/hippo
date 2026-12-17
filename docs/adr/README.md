@@ -13,7 +13,7 @@ Chaque décision structurante du projet, avec son contexte et les alternatives �
 | [0005](0005-haiku-batch.md) | Analyse par Claude Haiku, en batch de nuit | Accepté, édition du matin amendée par 0044 | IA |
 | [0006](0006-sortie-structuree.md) | Sortie structurée forcée et validée | Accepté | IA |
 | [0007](0007-fiche-json-source-de-verite.md) | La fiche JSON est la source de vérité, le Markdown est généré | Accepté | Données |
-| [0008](0008-extraction-et-reanalyse.md) | Extraction locale et conservation du contenu original | Accepté, YouTube amendé par 0037 | Backend, IA |
+| [0008](0008-extraction-et-reanalyse.md) | Extraction locale et conservation du contenu original | Accepté, YouTube amendé par 0037, vidéo d'un reel par 0047 | Backend, IA |
 | [0009](0009-ia-propose-utilisateur-dispose.md) | Classement : l'IA propose, l'utilisateur dispose | Accepté | Métier, IA |
 | [0010](0010-categorie-unique-et-tags.md) | Une seule catégorie par élément, deux niveaux, des tags | Accepté, limite de deux niveaux remplacée par 0042 | Métier |
 | [0011](0011-types-de-contenu-et-templates.md) | Types de contenu avec une fiche et un template dédiés | Accepté | Métier, appli |
@@ -26,9 +26,9 @@ Chaque décision structurante du projet, avec son contexte et les alternatives �
 | [0018](0018-lecture-hors-ligne.md) | Lecture hors ligne par cache local synchronisé | Accepté, synchronisation précisée par 0035 | Appli, backend |
 | [0019](0019-deploiement-docker-nas.md) | Déploiement Docker Compose sur le NAS | Accepté, visibilité de l'image amendée par 0027, limite mémoire amendée par 0038, mise à jour amendée par 0040 | Infra |
 | [0020](0020-sauvegardes.md) | Sauvegardes locale et externe chiffrée | Accepté, copie externe remplacée par 0039 | Infra |
-| [0021](0021-garde-fous-couts.md) | Garde-fous de coût de l'IA | Accepté, édition du matin amendée par 0044 | IA, backend |
+| [0021](0021-garde-fous-couts.md) | Garde-fous de coût de l'IA | Accepté, édition du matin amendée par 0044, complété par 0047 | IA, backend |
 | [0022](0022-preparation-multi-utilisateur.md) | Préparer le multi-utilisateur dès le modèle de données | Accepté | Données |
-| [0023](0023-option-prive.md) | Option « Privé » : jamais envoyé à l'IA | Accepté | Métier, IA |
+| [0023](0023-option-prive.md) | Option « Privé » : jamais envoyé à l'IA | Accepté, complété par 0047 | Métier, IA |
 | [0024](0024-recherche.md) | Recherche plein texte en V1, sémantique en V1.5 | Accepté | Backend |
 | [0025](0025-reels-instagram.md) | Reels Instagram : lien en V1, extraction en V1.5 | Remplacé par 0045 | Backend |
 | [0026](0026-langues-doc-et-code.md) | Documentation en français, code en anglais | Accepté | Projet |
@@ -50,5 +50,6 @@ Chaque décision structurante du projet, avec son contexte et les alternatives �
 | [0042](0042-categories-sans-profondeur-maximale.md) | Des catégories sans profondeur maximale | Accepté | Métier |
 | [0043](0043-haiku-5-5.md) | Analyse par Claude Haiku 5.5 | Accepté | IA |
 | [0044](0044-edition-en-appels-directs.md) | L'édition est rédigée par des appels directs le matin, sous son propre plafond | Accepté | IA, backend |
-| [0045](0045-legende-des-reels-sans-compte.md) | Reels Instagram : la légende, sans compte | Accepté | Backend |
+| [0045](0045-legende-des-reels-sans-compte.md) | Reels Instagram : la légende, sans compte | Accepté, outil de la voix choisi par 0047 | Backend |
 | [0046](0046-choix-de-veille-a-l-utilisateur.md) | Les choix de veille appartiennent à l'utilisateur, le catalogue les propose | Accepté | Données, métier, IA |
+| [0047](0047-voix-des-reels-par-voxtral.md) | La voix des reels, transcrite par Voxtral | Accepté | IA, backend |

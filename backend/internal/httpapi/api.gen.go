@@ -24,22 +24,22 @@ import (
 
 // Defines values for AnalysisError.
 const (
-	InvalidResponse AnalysisError = "invalid_response"
-	RequestErrored  AnalysisError = "request_errored"
-	StorageFailed   AnalysisError = "storage_failed"
-	TooLong         AnalysisError = "too_long"
+	AnalysisErrorInvalidResponse AnalysisError = "invalid_response"
+	AnalysisErrorRequestErrored  AnalysisError = "request_errored"
+	AnalysisErrorStorageFailed   AnalysisError = "storage_failed"
+	AnalysisErrorTooLong         AnalysisError = "too_long"
 )
 
 // Valid indicates whether the value is a known member of the AnalysisError enum.
 func (e AnalysisError) Valid() bool {
 	switch e {
-	case InvalidResponse:
+	case AnalysisErrorInvalidResponse:
 		return true
-	case RequestErrored:
+	case AnalysisErrorRequestErrored:
 		return true
-	case StorageFailed:
+	case AnalysisErrorStorageFailed:
 		return true
-	case TooLong:
+	case AnalysisErrorTooLong:
 		return true
 	default:
 		return false
@@ -781,6 +781,42 @@ func (e ReadStatus) Valid() bool {
 	}
 }
 
+// Defines values for ReelSourcesVoice.
+const (
+	ReelSourcesVoiceBudget      ReelSourcesVoice = "budget"
+	ReelSourcesVoiceNoSpeech    ReelSourcesVoice = "no_speech"
+	ReelSourcesVoiceNoVideo     ReelSourcesVoice = "no_video"
+	ReelSourcesVoiceRead        ReelSourcesVoice = "read"
+	ReelSourcesVoiceTooLarge    ReelSourcesVoice = "too_large"
+	ReelSourcesVoiceTooLong     ReelSourcesVoice = "too_long"
+	ReelSourcesVoiceUnavailable ReelSourcesVoice = "unavailable"
+	ReelSourcesVoiceUnreadable  ReelSourcesVoice = "unreadable"
+)
+
+// Valid indicates whether the value is a known member of the ReelSourcesVoice enum.
+func (e ReelSourcesVoice) Valid() bool {
+	switch e {
+	case ReelSourcesVoiceBudget:
+		return true
+	case ReelSourcesVoiceNoSpeech:
+		return true
+	case ReelSourcesVoiceNoVideo:
+		return true
+	case ReelSourcesVoiceRead:
+		return true
+	case ReelSourcesVoiceTooLarge:
+		return true
+	case ReelSourcesVoiceTooLong:
+		return true
+	case ReelSourcesVoiceUnavailable:
+		return true
+	case ReelSourcesVoiceUnreadable:
+		return true
+	default:
+		return false
+	}
+}
+
 // AnalysisError Why the last analysis attempt of an item failed (RG-35, RG-36). A closed set of codes, never a message:
 // `invalid_response`: the AI's response was rejected by the validation (wrong tool call, schema, template, type or category);
 // `request_errored`: the AI service reported the request in error;
@@ -1496,9 +1532,9 @@ type IdTombstone struct {
 	Id        int64     `json:"id"`
 }
 
-// Item An item with everything shown on its fiche screen and kept in the offline cache. Never carries the extracted content.
+// Item An item with everything shown on its fiche screen and kept in the offline cache. Never carries the extracted content; the transcript of a reel, which is not part of it, is in `reel_sources`.
 type Item struct {
-	// AnalysisCostMicroUsd What the analyses of this item have cost since it is counted (RG-105), in millionths of a US dollar - nightly batches, immediate analyses, answers asked again, second passes; null when nothing was counted.
+	// AnalysisCostMicroUsd What the analyses of this item have cost since it is counted (RG-105), in millionths of a US dollar - nightly batches, immediate analyses, answers asked again, second passes, the transcription of the voice of a reel (RG-106); null when nothing was counted.
 	AnalysisCostMicroUsd nullable.Nullable[int64]     `json:"analysis_cost_micro_usd"`
 	AnalyzedAt           nullable.Nullable[time.Time] `json:"analyzed_at"`
 	Annotations          nullable.Nullable[string]    `json:"annotations"`
@@ -1558,6 +1594,9 @@ type Item struct {
 	// ReadStatus Where the user is in reading (glossary "Statut de lecture").
 	ReadStatus     ReadStatus             `json:"read_status"`
 	ReadingMinutes nullable.Nullable[int] `json:"reading_minutes"`
+
+	// ReelSources Null for an item whose voice was never listened to - anything but an Instagram reel or post, a private one, one not analysed since it is listened to, or any item of a backend without transcription key.
+	ReelSources nullable.Nullable[ReelSources] `json:"reel_sources"`
 
 	// SchemaVersion Version of the fiche schema that produced the fiche (RG-64).
 	SchemaVersion nullable.Nullable[int]    `json:"schema_version"`
@@ -1825,6 +1864,32 @@ type ReadingProgress struct {
 	// ReadStatus A read status the user forces (RG-75); `in_progress` only comes from a position.
 	ReadStatus *ForcedReadStatus `json:"read_status,omitempty"`
 }
+
+// ReelSources What the fiche of an Instagram reel or post was written from (RG-104, RG-106).
+type ReelSources struct {
+	// Caption Its caption was read.
+	Caption bool `json:"caption"`
+
+	// InFiche The fiche was written after the voice was read; false without fiche.
+	InFiche bool `json:"in_fiche"`
+
+	// Transcript What the voice says, written by a machine; only with the voice `read`.
+	Transcript nullable.Nullable[string] `json:"transcript"`
+
+	// Voice How its voice was listened to. `read`: `transcript` holds it; `no_speech`: nothing is
+	// said; `no_video`: Instagram gives no video; `too_long`: over 5 minutes; `too_large`:
+	// over 80 MiB; `unreadable`: the sound cannot be read; `unavailable`: Instagram or the
+	// transcription service gave no usable answer; `budget`: the month's budget would be
+	// reached (RG-81). The last three are tried again at the next analysis.
+	Voice ReelSourcesVoice `json:"voice"`
+}
+
+// ReelSourcesVoice How its voice was listened to. `read`: `transcript` holds it; `no_speech`: nothing is
+// said; `no_video`: Instagram gives no video; `too_long`: over 5 minutes; `too_large`:
+// over 80 MiB; `unreadable`: the sound cannot be read; `unavailable`: Instagram or the
+// transcription service gave no usable answer; `budget`: the month's budget would be
+// reached (RG-81). The last three are tried again at the next analysis.
+type ReelSourcesVoice string
 
 // Review defines model for Review.
 type Review struct {

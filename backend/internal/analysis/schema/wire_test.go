@@ -99,8 +99,8 @@ var update = flag.Bool("update", false, "rewrite testdata/wire.golden.json")
 //
 //	go test ./internal/analysis/schema -run TestWireGolden -update
 //
-// This one gave 111 valid fiches of 111 plays on 2026-12-17 (2026-12-17-prompt-v10-2.md and -v10-3.md
-// in testdata/eval/reports, at the root of the backend).
+// This one gave 300 valid fiches of 300 plays on 2026-12-17, with prompt 11 (2026-12-17-prompt-v11.md
+// and -v11-2.md to -v11-4.md in testdata/eval/reports, at the root of the backend).
 func TestWireGolden(t *testing.T) {
 	const file = "testdata/wire.golden.json"
 	var got bytes.Buffer

@@ -278,9 +278,9 @@ func TestWriteExtraction(t *testing.T) {
 		if got.ChangeSeq != before+1 || store.SequenceForTest(t, st) != before+1 {
 			t.Errorf("change_seq %d, want %d", got.ChangeSeq, before+1)
 		}
-		content, err := st.ItemContent(ctx, owner, item.ID)
+		content, _, err := st.ItemSource(ctx, owner, item.ID)
 		if err != nil || content == nil || *content != "Article text" {
-			t.Errorf("ItemContent = %v, %v; want the article text", content, err)
+			t.Errorf("ItemSource = %v, %v; want the article text", content, err)
 		}
 		if queued, err := st.QueuedItems(ctx, owner, "", 10); err != nil || len(queued) != 0 {
 			t.Errorf("QueuedItems = %+v, %v; want none", queued, err)
@@ -338,8 +338,8 @@ func TestWriteExtraction(t *testing.T) {
 		st, _ := openWithClock(t)
 		owner, other := newUser(t, st, "owner"), newUser(t, st, "other")
 		item, _ := capture(t, st, owner, link("https://example.com/a"), keepNote)
-		if _, err := st.ItemContent(ctx, other, item.ID); err == nil {
-			t.Error("ItemContent of another user's item: want ErrNotFound")
+		if _, _, err := st.ItemSource(ctx, other, item.ID); err == nil {
+			t.Error("ItemSource of another user's item: want ErrNotFound")
 		}
 	})
 }

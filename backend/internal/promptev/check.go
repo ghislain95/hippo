@@ -122,8 +122,9 @@ func CheckMissing(e Expected, missing factcheck.Missing) []Failure {
 
 // inputItem is the input of c as the texts that a fiche may come from; an image has none.
 func inputItem(c Case) factcheck.Item {
-	in := c.Input
-	return factcheck.Item{Source: sourceOf(c), Note: strings.Join([]string{in.UserNote, in.Title, in.SiteName}, "\n"), URL: in.URL}
+	in, item := c.Input, sourceOf(c)
+	item.Note, item.URL = strings.Join([]string{in.UserNote, in.Title, in.SiteName}, "\n"), in.URL
+	return item
 }
 
 // mayPropose tells whether a category proposed at path is acceptable.

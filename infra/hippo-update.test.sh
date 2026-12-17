@@ -513,6 +513,21 @@ HIPPO_IMAGE_TAG=latest
   check "goes on to the backup" has_call "$BACKUP_CALL"
 }
 
+# With the .env.example of the repository: what the NAS really gets (RG-106, reel-voice design D14).
+test_the_key_of_the_voice_is_not_required() {
+  setup
+  local real
+  real=$(dirname "$SCRIPT")/.env.example
+  cp "$real" "$F/repo/$NEW_REV/infra/.env.example"
+  # A .env as before the voice: each uncommented variable of the example, and no other.
+  sed -n 's/^\([A-Z_][A-Z0-9_]*\)=.*/\1=test-value/p' "$real" | sed 's/^HIPPO_IMAGE_TAG=.*/HIPPO_IMAGE_TAG=latest/' >"$P/.env"
+  check "the example names the key" grep -q 'MISTRAL_API_KEY' "$real"
+  check "the environment file lacks it" not_in MISTRAL_API_KEY "$P/.env"
+  run
+  check "exit code 0" status_is 0
+  check "logs updated" last_log_has '"outcome":"updated"'
+}
+
 test_a_compose_that_does_not_render_is_refused() {
   echo 1 >"$F/config_exit"
   run
@@ -798,6 +813,7 @@ t "Same image and same files" test_same_image_and_same_files
 t "A changed deployment file alone is an update" test_a_changed_deployment_file_alone_is_an_update
 t "A new required variable is missing from the environment file" test_a_new_required_variable_is_missing_from_the_environment_file
 t "A commented variable is not required" test_a_commented_variable_is_not_required
+t "The key of the voice is not required" test_the_key_of_the_voice_is_not_required
 t "A compose that does not render is refused" test_a_compose_that_does_not_render_is_refused
 t "The backup runs in the running container before the files change" test_the_backup_runs_in_the_running_container_before_the_files_change
 t "A failed backup stops the update" test_a_failed_backup_stops_the_update

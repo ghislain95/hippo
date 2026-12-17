@@ -32,6 +32,9 @@ type Config struct {
 	// AnthropicAPIKey is the dedicated Anthropic key (ANTHROPIC_API_KEY). Never logged.
 	// Optional until the analysis lands (E3).
 	AnthropicAPIKey string
+	// MistralAPIKey is the key of the service that writes down the voice of reels (MISTRAL_API_KEY,
+	// RG-106). Optional: empty, no reel is listened to. Never logged.
+	MistralAPIKey string
 	// AnalysisModel is the Claude model used for the analysis (ANALYSIS_MODEL).
 	AnalysisModel string
 	// BatchSchedule is the time of the nightly batch, Paris wall-clock time (BATCH_SCHEDULE,
@@ -95,6 +98,7 @@ func Load(getenv func(string) string) (Config, error) {
 		DataDir:         value("DATA_DIR", defaultDataDir),
 		APIToken:        getenv("API_TOKEN"),
 		AnthropicAPIKey: getenv("ANTHROPIC_API_KEY"),
+		MistralAPIKey:   strings.TrimSpace(getenv("MISTRAL_API_KEY")),
 		AnalysisModel:   value("ANALYSIS_MODEL", DefaultAnalysisModel),
 		BackupDir:       value("BACKUP_DIR", defaultBackupDir),
 	}

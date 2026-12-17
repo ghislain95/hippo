@@ -16,7 +16,7 @@
 #   tailscale sidecar only; a mem_limit on hippo (ADR-0038); the hippo environment matches
 #   .env.example (every uncommented variable reaches hippo through ${NAME...}, and the reverse),
 #   minus COMPOSE_ONLY_VARS, which never reach hippo, plus the variables each compose sets
-#   itself; hippo mounts a volume on /backups, the backup folder (change nightly-backup);
+#   itself and OPTIONAL_VARS, read with an empty default and only commented in .env.example; hippo mounts a volume on /backups, the backup folder (change nightly-backup);
 # - production (docker-compose.yml): exactly the services hippo and tailscale, no published port,
 #   hippo on 127.0.0.1:8080 in the network of the sidecar and restarted with it; sidecar in
 #   kernel mode (TS_USERSPACE=false, no userspace-networking in its extra arguments) with exactly
@@ -49,6 +49,9 @@ COMPOSE_ONLY_VARS='["TS_AUTHKEY", "HIPPO_IMAGE_TAG", "BACKUP_HOST_DIR"]'
 # nightly update (hippo-update.sh).
 PROD_SET_VARS='{"HTTP_ADDR": "127.0.0.1:8080", "NEWS_ENABLED": "true"}'
 LOCAL_SET_VARS='{"NEWS_ENABLED": "false"}'
+# Variables hippo does without, which each compose reads as ${NAME:-}: a .env without the line must
+# render, and .env.example names them in a comment only, for the same reason as above (RG-99).
+OPTIONAL_VARS='["MISTRAL_API_KEY"]'
 
 for f in "$PROD" "$LOCAL" "$EXAMPLE" "$SERVE"; do
   [ -f "$COMPOSE_DIR/$f" ] || { echo "check-compose: $COMPOSE_DIR/$f not found." >&2; exit 1; }
@@ -77,6 +80,9 @@ if [ -z "$EXAMPLE_NAMES" ]; then
   exit 1
 fi
 EXAMPLE_VARS=$(printf '%s\n' "$EXAMPLE_NAMES" | jq -R . | jq -sc .)
+# Names that .env.example gives in a comment, as « # NAME=value ».
+COMMENTED_NAMES=$(grep -oE '^# [A-Z_][A-Z0-9_]*=' "$COMPOSE_DIR/$EXAMPLE" | tr -d '# =' || true)
+COMMENTED_VARS=$(printf '%s\n' "$COMMENTED_NAMES" | jq -R . | jq -sc .)
 
 # Assertions shared by both files. Each emits one message per failure.
 COMMON='
@@ -130,10 +136,19 @@ def common:
           elif $env[$n] != $set[$n] then
             "hippo: \($n) must be \($set[$n])"
           else empty end ),
+      ( $optional[] | . as $n
+        | ( if $env[$n] != "${" + $n + ":-}" then
+              "hippo: \($n) is optional and must be read as ${\($n):-}, so that a .env without it renders"
+            else empty end ),
+          ( if ($example | index($n)) != null then
+              "\($n) is optional and must not stand uncommented in .env.example: the nightly update would require it (RG-99)"
+            elif ($commented | index($n)) == null then
+              "\($n) is optional and must be named in a comment of .env.example (# \($n)=)"
+            else empty end ) ),
       ( $env | keys[] | . as $n | select(($compose_only | index($n)) != null)
         | "hippo: \($n) is read by Compose only and must not reach the container" ),
       ( $env | keys[] | . as $n
-        | select((($documented + ($set | keys) + $compose_only) | index($n)) == null)
+        | select((($documented + ($set | keys) + $compose_only + $optional) | index($n)) == null)
         | "hippo: \($n) is not documented in .env.example (or in this script'"'"'s lists)" ) );
 '
 
@@ -216,6 +231,8 @@ check() {
   if ! messages=$(printf '%s' "$json" | jq -r \
     --argjson example "$EXAMPLE_VARS" \
     --argjson compose_only "$COMPOSE_ONLY_VARS" \
+    --argjson optional "$OPTIONAL_VARS" \
+    --argjson commented "$COMMENTED_VARS" \
     --argjson set "$3" \
     "$COMMON $2"); then
     echo "check-compose: the assertions cannot run on $1 (jq error)." >&2

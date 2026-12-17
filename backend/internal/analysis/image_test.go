@@ -282,9 +282,9 @@ func TestPrivateLinkIsRefusedBeforeAnyRead(t *testing.T) {
 // failingContents fails the test when the content of an item is read.
 type failingContents struct{ t *testing.T }
 
-func (f failingContents) ItemContent(context.Context, string, string) (*string, error) {
+func (f failingContents) ItemSource(context.Context, string, string) (content, transcript *string, err error) {
 	f.t.Error("the content of the item was read")
-	return nil, errors.New("read refused by the test")
+	return nil, nil, errors.New("read refused by the test")
 }
 
 // segmentPresent tells whether the JPEG jpg has a segment of marker before its scan.

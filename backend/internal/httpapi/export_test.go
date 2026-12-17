@@ -480,6 +480,7 @@ type exportLibrary struct {
 const (
 	yamlBreakingTitle = "Spring: \"le\" guide\n---"
 	extractedMarker   = "marker-du-contenu-extrait"
+	transcriptMarker  = "marker-de-la-transcription"
 	headingSummary    = "Résumé.\n# Titre\n---"
 	inertSummary      = "Texte <script>x</script> fin.\nLien [[Page]] et voir #astuce.\nPrix de $5 à $10.\n" +
 		"Note %%caché%% et ==surligné== ici."
@@ -553,6 +554,7 @@ func (f fixture) seedLibrary(t *testing.T) exportLibrary {
 		title: "Lien analysé extrait", extracted: "Début " + extractedMarker + " fin.", analysed: true, typeKey: "generic",
 		fiche: jsonOf(t, exampleFiche(t, "generic")),
 	})
+	storetest.GiveVoice(t, f.store, f.userID, l.extractedAnalysed.id, f.clock.Now(), store.VoiceRead, transcriptMarker, 0.004)
 	l.extractedWaiting = add(seed{title: "Lien extrait en attente", extracted: extractedMarker})
 	l.springImage = add(seed{kind: "image", title: "Image Spring", image: jpegImage("jpeg bytes of spring"), category: &l.spring})
 	l.deepImage = add(seed{kind: "image", title: "Image profonde", image: jpegImage("jpeg bytes of the fourth level"), category: &l.fourthLevel})
@@ -812,6 +814,14 @@ func TestExportContent(t *testing.T) {
 			}
 			if found := a.holding(t, extractedMarker); len(found) != 0 {
 				t.Errorf("entries %v hold the extracted content", found)
+			}
+		})
+		t.Run("No transcript in the archive", func(t *testing.T) {
+			if item := f.storedItem(t, f.userID, l.extractedAnalysed.id); item.Transcript == nil || *item.Transcript != transcriptMarker {
+				t.Fatalf("transcript = %v, want the marker", item.Transcript)
+			}
+			if found := a.holding(t, transcriptMarker); len(found) != 0 {
+				t.Errorf("entries %v hold the transcript", found)
 			}
 		})
 	})

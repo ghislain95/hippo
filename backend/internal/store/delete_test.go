@@ -39,6 +39,7 @@ func (e *editEnv) fullItem(t *testing.T, clientID string) store.Item {
 	if err := e.st.StartExtractionAttempt(ctx, e.owner, item.ID); err != nil {
 		t.Fatal(err)
 	}
+	storetest.GiveVoice(t, e.st, e.owner, item.ID, e.clock.Now(), store.VoiceRead, "zanzibar spoken", 0.004)
 	return e.item(t, e.owner, item.ID)
 }
 
@@ -75,6 +76,7 @@ func TestDeleteItem(t *testing.T) {
 			"url", "normalized_url", "site_name", "user_note", "content_text", "fiche_json", "content_ok", "content_issue",
 			"language", "freshness", "annotations", "reading_minutes", "type_id", "category_id", "model", "prompt_version",
 			"schema_version", "envelope_version", "last_error", "read_progress_at", "analysis_cost_micro_usd",
+			"voice_outcome", "voice_at", "transcript", "transcript_model",
 		} {
 			if row[column] != nil {
 				t.Errorf("%s = %#v, want NULL", column, row[column])

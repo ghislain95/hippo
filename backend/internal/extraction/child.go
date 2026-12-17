@@ -60,11 +60,11 @@ type childRequest struct {
 	Title       string `json:"title"`
 	Host        string `json:"host"`
 	// Format is formatPDF for a PDF, formatYouTube for a video page, formatInstagram for the embed
-	// page of a reel or post; "" for a page.
+	// page of a reel or post read for its caption, formatInstagramVideo for its video; "" for a page.
 	Format string `json:"format,omitempty"`
 	// VideoID is the video whose player data a video page is read for.
 	VideoID string `json:"video_id,omitempty"`
-	// PostID is the reel or post whose caption an embed page is read for.
+	// PostID is the reel or post an embed page is read for.
 	PostID string `json:"post_id,omitempty"`
 	// DeadlineMS is when the child answers with what it read of a PDF, in milliseconds.
 	DeadlineMS int64 `json:"deadline_ms,omitempty"`
@@ -80,7 +80,9 @@ type childResult struct {
 	ContentText      *string `json:"content_text"`
 	ContentTruncated bool    `json:"content_truncated"`
 	ReadingMinutes   *int64  `json:"reading_minutes"`
-	PeakBytes        uint64  `json:"peak_bytes"`
+	// Video is the answer for formatInstagramVideo, absent for any other format.
+	Video     *reelMedia `json:"video,omitempty"`
+	PeakBytes uint64     `json:"peak_bytes"`
 }
 
 // RunChild is the child process: it reads one request from stdin, reads the page with
@@ -132,6 +134,8 @@ func runChild(stdin io.Reader, stdout io.Writer, opts childOptions) int {
 			out = readYouTube(body, req.VideoID, l)
 		case formatInstagram:
 			out = readInstagram(body, req.PostID, l)
+		case formatInstagramVideo:
+			out = readInstagramVideo(body, req.PostID)
 		default:
 			out = readPage(body, req.ContentType, pageURL, l)
 		}
@@ -139,7 +143,7 @@ func runChild(stdin io.Reader, stdout io.Writer, opts childOptions) int {
 	e := out.Extraction
 	result := childResult{
 		Reason: out.Reason, Mode: e.Mode, Title: e.Title, SiteName: e.SiteName, ContentText: e.ContentText,
-		ContentTruncated: e.ContentTruncated, ReadingMinutes: e.ReadingMinutes, PeakBytes: watch.Peak(),
+		ContentTruncated: e.ContentTruncated, ReadingMinutes: e.ReadingMinutes, Video: out.Video, PeakBytes: watch.Peak(),
 	}
 	encoder := json.NewEncoder(stdout)
 	encoder.SetEscapeHTML(false) // <, > and & stay one byte: the answer stays under maxChildOutput
@@ -220,6 +224,9 @@ var childReasons = map[string]map[string]map[string]bool{
 		ModeFull:     {reasonOK: true},
 		ModeFallback: {reasonNoCaption: true},
 	},
+	formatInstagramVideo: {
+		ModeFallback: {reasonOK: true, reasonNoReel: true},
+	},
 }
 
 // spec describes the child for one page, or for one PDF given as descriptor 3; its
@@ -277,6 +284,15 @@ func (r *pageReader) readInstagram(ctx context.Context, resp response, id string
 	return r.run(ctx, req, resp.Body, nil, func(reason string) outcome { return fallback(reason, l) })
 }
 
+// readInstagramVideo reads the embed page of resp for the video of the reel or post id, in a child
+// process. Its errors are those of read; the outcome has no Video unless its reason is reasonOK.
+func (r *pageReader) readInstagramVideo(ctx context.Context, resp response, id string) (outcome, error) {
+	req := childRequest{
+		ContentType: resp.ContentType, URL: resp.URL.String(), Host: instagramHost, Format: formatInstagramVideo, PostID: id,
+	}
+	return r.run(ctx, req, resp.Body, nil, func(reason string) outcome { return outcome{Reason: reason} })
+}
+
 // readPDF reads the PDF of file, served from final, for the link l in a child process, which
 // answers before the parent's limit with what it read (deadlineShare). Its errors are those of
 // read.
@@ -319,7 +335,7 @@ func (r *pageReader) run(ctx context.Context, req childRequest, body []byte, pdf
 	out := outcome{Reason: result.Reason, Extraction: store.Extraction{
 		Mode: result.Mode, Title: result.Title, SiteName: result.SiteName, ContentText: result.ContentText,
 		ContentTruncated: result.ContentTruncated, ReadingMinutes: result.ReadingMinutes,
-	}}
+	}, Video: result.Video}
 	if format == formatPDF {
 		out.Format = formatPDF
 	}

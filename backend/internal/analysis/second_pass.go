@@ -163,8 +163,8 @@ func checkedItem(item store.CompletionItem) (factcheck.Item, bool) {
 	if item.Status != "analyzed" || !item.ContentOK {
 		return factcheck.Item{}, false
 	}
-	checked, ok := sourceOf(item.AnalysisQueueItem, item.Content)
-	return checked, ok && checked.Source != ""
+	checked, ok := sourceOf(item.AnalysisQueueItem, item.Content, item.Transcript)
+	return checked, ok && checked.HasText()
 }
 
 // refuseSecond reads again, just before the second call, what may forbid it (design D7, in this

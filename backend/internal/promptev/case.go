@@ -24,6 +24,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/ghislain95/hippo/backend/internal/analysis"
 	"github.com/ghislain95/hippo/backend/internal/analysis/schema"
 	"github.com/ghislain95/hippo/backend/internal/capture"
 	"github.com/ghislain95/hippo/backend/internal/extraction"
@@ -45,6 +46,8 @@ type Input struct {
 	Extraction string `json:"extraction"` // full or fallback
 	Truncated  bool   `json:"truncated"`
 	Content    string `json:"content"`
+	// Transcript is what the voice of a reel says, as the transcription service wrote it (RG-106).
+	Transcript string `json:"transcript"`
 	// UserNote is the note de capture of a link or of an image, and the text of a note.
 	UserNote string `json:"user_note"`
 	// Image is the name of the image file of an image case, in its folder.
@@ -130,7 +133,7 @@ func loadCase(folder, name string) (Case, error) {
 	if err := c.Expected.check(); err != nil {
 		return Case{}, fmt.Errorf("expected.json: %w", err)
 	}
-	if c.Expected.MaxMissingFacts != nil && sourceOf(c) == "" {
+	if c.Expected.MaxMissingFacts != nil && !sourceOf(c).HasText() {
 		return Case{}, errors.New("expected.json: max_missing_facts: the case has no text to check")
 	}
 	return c, nil
@@ -157,7 +160,7 @@ func (c Case) checkInput() error {
 	in := c.Input
 	given := map[string]bool{
 		"url": in.URL != "", "site_name": in.SiteName != "", "title": in.Title != "", "extraction": in.Extraction != "",
-		"truncated": in.Truncated, "content": in.Content != "", "image": in.Image != "",
+		"truncated": in.Truncated, "content": in.Content != "", "transcript": in.Transcript != "", "image": in.Image != "",
 	}
 	refuse := func(members ...string) error {
 		for _, member := range members {
@@ -181,12 +184,15 @@ func (c Case) checkInput() error {
 		if utf8.RuneCountInString(in.Content) > extraction.MaxContentLength {
 			return fmt.Errorf("content: over %d characters, Hippo never sends it whole (RG-24)", extraction.MaxContentLength)
 		}
+		if utf8.RuneCountInString(in.Transcript) > analysis.MaxTranscript {
+			return fmt.Errorf("transcript: over %d characters, Hippo never keeps it whole (RG-106)", analysis.MaxTranscript)
+		}
 		return refuse("image")
 	case capture.KindNote:
 		if strings.TrimSpace(in.UserNote) == "" {
 			return errors.New("user_note: it holds the text of a note")
 		}
-		return refuse("url", "site_name", "title", "extraction", "truncated", "content", "image")
+		return refuse("url", "site_name", "title", "extraction", "truncated", "content", "transcript", "image")
 	case capture.KindImage:
 		if in.Image == "" || in.Image != filepath.Base(in.Image) {
 			return errors.New("image: want the name of a file of the folder of the case")
@@ -196,7 +202,7 @@ func (c Case) checkInput() error {
 		} else if !info.Mode().IsRegular() {
 			return fmt.Errorf("image: %s is not a file", in.Image)
 		}
-		return refuse("url", "site_name", "title", "extraction", "truncated", "content")
+		return refuse("url", "site_name", "title", "extraction", "truncated", "content", "transcript")
 	}
 	return errors.New("kind: want link, note or image")
 }

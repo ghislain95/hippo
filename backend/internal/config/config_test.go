@@ -44,6 +44,7 @@ func TestLoad(t *testing.T) {
 			"DATA_DIR":                           "/tmp/hippo",
 			"LOG_LEVEL":                          "debug",
 			"ANTHROPIC_API_KEY":                  "sk-ant-test",
+			"MISTRAL_API_KEY":                    " mistral-test ",
 			"ANALYSIS_MODEL":                     "claude-haiku-4-5-20251001",
 			"BATCH_SCHEDULE":                     "30 1 * * *",
 			"BACKUP_SCHEDULE":                    "30 4 * * *",
@@ -57,7 +58,7 @@ func TestLoad(t *testing.T) {
 			t.Fatalf("Load: %v", err)
 		}
 		if cfg.HTTPAddr != "127.0.0.1:9000" || cfg.DataDir != "/tmp/hippo" || cfg.LogLevel != slog.LevelDebug ||
-			cfg.AnthropicAPIKey != "sk-ant-test" || cfg.AnalysisModel != "claude-haiku-4-5-20251001" ||
+			cfg.AnthropicAPIKey != "sk-ant-test" || cfg.MistralAPIKey != "mistral-test" || cfg.AnalysisModel != "claude-haiku-4-5-20251001" ||
 			cfg.BatchSchedule != (schedule.Daily{Hour: 1, Minute: 30}) || cfg.BackupSchedule != (schedule.Daily{Hour: 4, Minute: 30}) || cfg.BackupDir != "/tmp/hippo-backups" || cfg.MonthlyBudgetUSD != 2.5 ||
 			cfg.Prices != (Prices{InputPerMTok: 0.8, OutputPerMTok: 4}) || !cfg.NewsEnabled {
 			t.Errorf("Load() = %+v", cfg)

@@ -54,6 +54,7 @@ func TestRun(t *testing.T) {
 		}
 		for _, want := range []string{
 			`"msg":"no ANTHROPIC_API_KEY: the nightly analysis sends nothing"`,
+			`"msg":"no MISTRAL_API_KEY: the voice of reels is not listened to"`,
 			`"msg":"analysis scheduled","batch_schedule":"0 2 * * *","time_zone":"Europe/Paris"`,
 			`"msg":"backup scheduled","backup_schedule":"0 3 * * *","time_zone":"Europe/Paris"`,
 		} {
@@ -88,6 +89,7 @@ func TestRun(t *testing.T) {
 		env := map[string]string{
 			"API_TOKEN":         "test-token-0123456789abcdef012345",
 			"ANTHROPIC_API_KEY": "sk-ant-test-KEY-MUST-NOT-LEAK-7f3c9e",
+			"MISTRAL_API_KEY":   "mistral-test-KEY-MUST-NOT-LEAK-5d1a",
 			"HTTP_ADDR":         "127.0.0.1:" + port,
 			"DATA_DIR":          t.TempDir(),
 			"BACKUP_DIR":        t.TempDir(),
@@ -109,12 +111,12 @@ func TestRun(t *testing.T) {
 		if err := <-done; err != nil {
 			t.Fatalf("run: %v", err)
 		}
-		for _, secret := range []string{env["ANTHROPIC_API_KEY"], "KEY-MUST-NOT-LEAK", env["API_TOKEN"]} {
+		for _, secret := range []string{env["ANTHROPIC_API_KEY"], env["MISTRAL_API_KEY"], "KEY-MUST-NOT-LEAK", env["API_TOKEN"]} {
 			if strings.Contains(logs.String(), secret) {
 				t.Errorf("logs contain %q", secret)
 			}
 		}
-		if strings.Contains(logs.String(), "no ANTHROPIC_API_KEY") {
+		if strings.Contains(logs.String(), "no ANTHROPIC_API_KEY") || strings.Contains(logs.String(), "no MISTRAL_API_KEY") {
 			t.Errorf("logs say there is no key:\n%s", logs)
 		}
 		if !strings.Contains(logs.String(), `"msg":"analysis scheduled"`) {

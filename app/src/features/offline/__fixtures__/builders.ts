@@ -72,6 +72,7 @@ export function anItem(overrides: Partial<Item> = {}): Item {
     attempts: 1,
     last_error: null,
     analysis_cost_micro_usd: null,
+    reel_sources: null,
     assets: [],
     created_at: '2026-11-01T10:00:00Z',
     updated_at: '2026-11-01T10:00:00Z',

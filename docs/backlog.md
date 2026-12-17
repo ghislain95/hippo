@@ -580,6 +580,7 @@ Deux moitiés, séparées le 17 décembre 2026 :
 ### E7-04 — Images et voix d'un reel · L
 
 - Les images utiles de la vidéo vont à l'IA ; la voix est transcrite par Voxtral, jamais pour un élément privé (RG-12).
+- Change `reel-voice` : la voix d'abord, en deux PR, le NAS (17 décembre 2026) puis l'appli. Les images viennent ensuite.
 - But de l'épic (Ghislain, 17 décembre 2026) : la fiche d'un reel est complète même quand l'information est seulement dite ou montrée. Vient juste après E7-03, dont la mention « contenu partiel » n'est qu'une étape.
 
 ### E7-05 — Portions et liste de courses · M

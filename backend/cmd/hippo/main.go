@@ -11,6 +11,8 @@
 //	                    the extraction (internal use)
 //	hippo copy-image    copy the image of descriptor 3 to descriptor 4, as the child of the
 //	                    analysis (internal use)
+//	hippo copy-sound    copy the sound of the video of descriptor 3 to descriptor 4, as the child
+//	                    of the analysis (internal use)
 package main
 
 import (
@@ -32,6 +34,7 @@ import (
 	"github.com/ghislain95/hippo/backend/internal/analysis"
 	"github.com/ghislain95/hippo/backend/internal/analysis/anthropic"
 	"github.com/ghislain95/hippo/backend/internal/analysis/factcheck"
+	"github.com/ghislain95/hippo/backend/internal/analysis/mistral"
 	"github.com/ghislain95/hippo/backend/internal/analysis/prompt"
 	"github.com/ghislain95/hippo/backend/internal/assetfs"
 	"github.com/ghislain95/hippo/backend/internal/auth"
@@ -50,6 +53,7 @@ import (
 	"github.com/ghislain95/hippo/backend/internal/newswriting"
 	"github.com/ghislain95/hippo/backend/internal/review"
 	"github.com/ghislain95/hippo/backend/internal/schedule"
+	"github.com/ghislain95/hippo/backend/internal/soundcopy"
 	"github.com/ghislain95/hippo/backend/internal/stats"
 	"github.com/ghislain95/hippo/backend/internal/store"
 )
@@ -74,6 +78,11 @@ func main() {
 	// (internal/imagecopy, RunChild).
 	if len(os.Args) > 1 && os.Args[1] == imagecopy.ChildCommand {
 		os.Exit(imagecopy.RunChild(os.Stdin, os.Stdout))
+	}
+	// The child that copies the sound of one reel out of its video, under the same rules
+	// (internal/soundcopy, RunChild).
+	if len(os.Args) > 1 && os.Args[1] == soundcopy.ChildCommand {
+		os.Exit(soundcopy.RunChild(os.Stdin, os.Stdout))
 	}
 	// `hippo backup` runs beside the service and a batch's child in the container's memory: a
 	// soft limit on its Go heap (nightly-backup design D13).
@@ -133,6 +142,10 @@ func runWith(ctx context.Context, args []string, getenv func(string) string, std
 		return err
 	}
 	analyzer, err := newAnalyzer(cfg.AnthropicAPIKey, logger)
+	if err != nil {
+		return err
+	}
+	transcriber, err := newTranscriber(cfg.MistralAPIKey, logger)
 	if err != nil {
 		return err
 	}
@@ -229,6 +242,7 @@ func runWith(ctx context.Context, args []string, getenv func(string) string, std
 	pass, stopAnalysis, err := startAnalysis(ctx, analysisOptions{
 		Store:         st,
 		Analyzer:      analyzer,
+		Voice:         voiceConfig(transcriber, executable, tmp),
 		Model:         cfg.AnalysisModel,
 		Prompt:        analysisPrompt,
 		BudgetUSD:     cfg.MonthlyBudgetUSD,
@@ -346,6 +360,37 @@ func newAnalyzer(apiKey string, logger *slog.Logger) (analysis.Analyzer, error) 
 		return nil, fmt.Errorf("create the AI service client: %w", err)
 	}
 	return client, nil
+}
+
+// newTranscriber returns the client of the service that writes down the voice of reels, or nil
+// without a key: no reel is then listened to (RG-106). The returned interface is nil itself, never a
+// nil client.
+func newTranscriber(apiKey string, logger *slog.Logger) (analysis.Transcriber, error) {
+	if apiKey == "" {
+		logger.Info("no MISTRAL_API_KEY: the voice of reels is not listened to")
+		return nil, nil
+	}
+	client, err := mistral.New(apiKey)
+	if err != nil {
+		return nil, fmt.Errorf("create the transcription client: %w", err)
+	}
+	return client, nil
+}
+
+// voiceConfig is what the analysis needs to listen to the reels, nil without transcriber. Their
+// videos come under the address policy of the extraction (RG-27), and the sound is taken out of them
+// by a child of this binary (`hippo copy-sound`).
+func voiceConfig(transcriber analysis.Transcriber, executable string, tmp *extraction.TempDir) *analysis.VoiceConfig {
+	if transcriber == nil {
+		return nil
+	}
+	return &analysis.VoiceConfig{
+		Transcriber: transcriber,
+		Reels: extraction.NewReelReader(extraction.ReelReaderOptions{
+			Policy: extraction.PublicAddress, Version: version, ReaderCommand: []string{executable, extraction.ChildCommand}, TempDir: tmp,
+		}),
+		Sounds: soundcopy.NewCopier([]string{executable, soundcopy.ChildCommand}, tmp, soundcopy.DefaultLimits()),
+	}
 }
 
 // openAssets creates the assets directory if needed, removes the temporary files an

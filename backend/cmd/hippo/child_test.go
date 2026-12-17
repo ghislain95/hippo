@@ -7,14 +7,17 @@ import (
 	"testing"
 
 	"github.com/ghislain95/hippo/backend/internal/capture/imagetest"
+	"github.com/ghislain95/hippo/backend/internal/extraction"
 	"github.com/ghislain95/hippo/backend/internal/imagecopy"
+	"github.com/ghislain95/hippo/backend/internal/soundcopy"
+	"github.com/ghislain95/hippo/backend/internal/soundcopy/soundtest"
 )
 
 // TestMain makes the test binary the binary of production when a test runs it with
-// imagecopy.ChildCommand or backupCommandName: main dispatches it. main returns on a
+// imagecopy.ChildCommand, soundcopy.ChildCommand or backupCommandName: main dispatches it. main returns on a
 // successful backup, as the real binary ends with exit code 0: never run the tests then.
 func TestMain(m *testing.M) {
-	if len(os.Args) > 1 && (os.Args[1] == imagecopy.ChildCommand || os.Args[1] == backupCommandName) {
+	if len(os.Args) > 1 && (os.Args[1] == imagecopy.ChildCommand || os.Args[1] == soundcopy.ChildCommand || os.Args[1] == backupCommandName) {
 		main()
 		os.Exit(0)
 	}
@@ -46,5 +49,33 @@ func TestCopyImageCommand(t *testing.T) {
 		if err != nil || res.Reason != imagecopy.ReasonOK || res.Width != 64 || res.Height != 32 {
 			t.Errorf("Copy: %+v, %v; want ok 64×32", res, err)
 		}
+	})
+}
+
+func TestCopySoundCommand(t *testing.T) {
+	t.Run("the subcommand runs without any environment variable", func(t *testing.T) {
+		// As above: had main read the configuration first, the copy would fail.
+		dir := t.TempDir()
+		path := filepath.Join(dir, "video.mp4")
+		if err := os.WriteFile(path, soundtest.Video{}.Bytes(), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		video, err := os.Open(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = video.Close() }()
+		files, _, err := extraction.OpenTempDir(filepath.Join(dir, "tmp"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = files.Close() }()
+
+		copier := soundcopy.NewCopier([]string{os.Args[0], soundcopy.ChildCommand}, files, soundcopy.DefaultLimits())
+		res, err := copier.Copy(context.Background(), video)
+		if err != nil || res.Reason != soundcopy.ReasonOK || res.Sound.Seconds() < 2 {
+			t.Errorf("Copy: %+v, %v; want ok and two seconds", res, err)
+		}
+		_ = res.Sound.Close()
 	})
 }

@@ -17,6 +17,10 @@ type Reel struct {
 	ID, Caption string
 	// Seconds is the duration of the video, any JSON value; nil leaves it out, as for a photo.
 	Seconds any
+	// VideoURL is the address of the video, "" for a made-up one.
+	VideoURL string
+	// Blocked tells that its video is blocked by copyright: none is given.
+	Blocked bool
 }
 
 // ReelMedia is the shortcode_media object of r, as a map, so that a test can give a field another
@@ -50,18 +54,26 @@ func ReelMedia(r Reel) map[string]any {
 	if r.Seconds != nil {
 		media["video_duration"] = r.Seconds
 		media["video_url"] = "https://scontent.cdninstagram.example/v/" + r.ID + ".mp4?efg=" + strings.Repeat("eyJ2ZW5jb2RlX3RhZyI6", 20) + "&oe=6A000000"
+		if r.VideoURL != "" {
+			media["video_url"] = r.VideoURL
+		}
+		if r.Blocked {
+			delete(media, "video_url")
+		}
 	}
 	return media
 }
 
 // ReelContext is the document held by contextJSON, with media as its shortcode_media.
-func ReelContext(media any) []byte {
+func ReelContext(media any) []byte { return reelContext(media, false) }
+
+func reelContext(media any, blocked bool) []byte {
 	id := ""
 	if fields, ok := media.(map[string]any); ok {
 		id, _ = fields["shortcode"].(string)
 	}
 	return asciiJSON(map[string]any{
-		"context":  map[string]any{"type": "GraphVideo", "shortcode": id, "copyright_blocked": false},
+		"context":  map[string]any{"type": "GraphVideo", "shortcode": id, "copyright_blocked": blocked},
 		"gql_data": map[string]any{"shortcode_media": media},
 	})
 }
@@ -87,7 +99,7 @@ func EmbedPage(scripts ...string) []byte {
 }
 
 // ReelPage is the embed page of r.
-func ReelPage(r Reel) []byte { return EmbedPage(EmbedScript(ReelContext(ReelMedia(r)))) }
+func ReelPage(r Reel) []byte { return EmbedPage(EmbedScript(reelContext(ReelMedia(r), r.Blocked))) }
 
 // LargeReelPage is the embed page of r, of about size bytes: scripts of filler data come before its
 // data (90 % of them) and after, as on a real page.

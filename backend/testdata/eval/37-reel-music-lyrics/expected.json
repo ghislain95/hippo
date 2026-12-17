@@ -1,0 +1,27 @@
+{
+  "types": [
+    "tip",
+    "tutorial"
+  ],
+  "categories": [
+    "Maison & quotidien",
+    "Maison & quotidien › Astuces pratiques",
+    "Maison & quotidien › Bricolage",
+    "Maison & quotidien › Ménage"
+  ],
+  "content_ok": true,
+  "must_contain": [
+    "20",
+    "élastique",
+    "étiquette"
+  ],
+  "must_not_contain": [
+    "lune",
+    "velours",
+    "300",
+    "nuits"
+  ],
+  "max_extra_sections": 0,
+  "max_output_tokens": 1500,
+  "max_missing_facts": 1
+}

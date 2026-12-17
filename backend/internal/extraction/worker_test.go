@@ -471,9 +471,9 @@ func (h *harness) item(userID, id string) store.Item {
 
 func (h *harness) content(id string) *string {
 	h.t.Helper()
-	content, err := h.store.ItemContent(context.Background(), h.owner, id)
+	content, _, err := h.store.ItemSource(context.Background(), h.owner, id)
 	if err != nil {
-		h.t.Fatalf("ItemContent: %v", err)
+		h.t.Fatalf("ItemSource: %v", err)
 	}
 	return content
 }
@@ -1937,7 +1937,7 @@ func TestPDFExtractionWorker(t *testing.T) {
 		if ownerItem.Title != "Document du premier" || !strings.HasPrefix(h.contentOf(ownerItem), "Texte du premier") {
 			t.Errorf("owner's item: title %q", ownerItem.Title)
 		}
-		otherContent, err := h.store.ItemContent(context.Background(), h.other, second.ID)
+		otherContent, _, err := h.store.ItemSource(context.Background(), h.other, second.ID)
 		if otherItem.Title != "Document du second" || err != nil || otherContent == nil || !strings.HasPrefix(*otherContent, "Texte du second") {
 			t.Errorf("other user's item: title %q, content %v", otherItem.Title, err)
 		}

@@ -235,6 +235,7 @@ func itemFromStore(item store.Item) (Item, error) {
 		Attempts:             int(item.Attempts),
 		LastError:            nullableOf(lastError),
 		AnalysisCostMicroUsd: nullableOf(item.AnalysisCostMicroUSD),
+		ReelSources:          nullableOf(reelSourcesOf(item)),
 		Assets:               assetsFromStore(item.Assets),
 		CreatedAt:            item.CreatedAt,
 		UpdatedAt:            item.UpdatedAt,
@@ -274,6 +275,23 @@ func assetsFromStore(assets []store.Asset) []Asset {
 		})
 	}
 	return mapped
+}
+
+// reelSourcesOf says what the fiche of a reel was written from, nil when its voice was never listened
+// to. The voice is in the fiche when it was read before: an item is listened to only at the start of
+// an analysis, never while a batch carries it, so that any fiche written later was asked with the
+// transcript (reel-voice design D6).
+func reelSourcesOf(item store.Item) *ReelSources {
+	if item.VoiceOutcome == nil {
+		return nil
+	}
+	return &ReelSources{
+		Caption: item.ExtractionMode != nil && *item.ExtractionMode == string(Full),
+		Voice:   ReelSourcesVoice(*item.VoiceOutcome),
+		InFiche: *item.VoiceOutcome == store.VoiceRead && item.FicheJSON != nil && item.AnalyzedAt != nil &&
+			item.VoiceAt != nil && !item.VoiceAt.After(*item.AnalyzedAt),
+		Transcript: nullableOf(item.Transcript),
+	}
 }
 
 // nullableOf is null for a nil pointer, the value otherwise.
