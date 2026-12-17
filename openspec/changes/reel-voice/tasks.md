@@ -21,7 +21,7 @@ Tests first: each scenario's test is written, seen failing, then made to pass, a
 
 ## 3. The check of the sound (paid, 0.01 $ at most)
 
-- [ ] 3.1 With Ghislain's agreement and his key, outside the repository: one fictional MP4 of 60 s made on the Mac goes through `copy-sound`, then once to the EU endpoint (D12). Write in design.md: read or not, the model identifier, the members of the answer. **Refused: stop and ask**
+- [x] 3.1 With Ghislain's agreement and his key, outside the repository: one fictional MP4 of 60 s made on the Mac goes through `copy-sound`, then once to the EU endpoint (D12). Write in design.md: read or not, the model identifier, the members of the answer. **Refused: stop and ask**
 
 ## 4. Migration and store
 

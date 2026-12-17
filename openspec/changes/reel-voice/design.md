@@ -561,6 +561,10 @@ Cases 14, 31 and 32 have no transcript and must stay poor. The single step of ca
 
 One fictional MP4, made on the Mac by its own voice (no reel, no Instagram), goes through `copy-sound`, then once to Mistral. 60 s, 0.004 $; 0.01 $ at most. It answers two questions: is our M4A read, and what does the answer look like. If it is refused, stop: the choice of D1 is reopened.
 
+**Done on 2026-12-17: our M4A is read.** A fictional recipe of 30.7 s, 404 KB of sound out of a 13 MB video, came back in 1.3 s with every word right, its seven quantities, times and temperatures included, written in digits (« 30 grammes », « 190°C »). Endpoint `api.eu.mistral.ai`, identifier `voxtral-mini-transcribe-3`, part `file` of type `audio/mp4`. Members of the answer: `model`, `text`, `language` (null unless `return_language` is asked), `segments` (empty), `usage` (`prompt_audio_seconds`: 30, `prompt_tokens`, `completion_tokens`, `total_tokens`, `prompt_tokens_details`, `service_tier`), `finish_reason` (null). About 0.002 $.
+
+**Agreed by Ghislain on 2026-12-17**: 0.50 $ at most for D13, and two amounts given by the voice are both kept, marked « à vérifier dans la vidéo ».
+
 ### D13. The gate
 
 `make eval-prompt`, through `/eval-prompt`, one call at a time, after a `DRY_RUN=1`. Version 10 cost 0.0017 $ a play; the new cases should ask a little more.
