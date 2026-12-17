@@ -121,7 +121,9 @@ Step 7 becomes:
      renvoie à la vidéo, à un commentaire, à un message ou à un lien) : content_ok
      vaut false. Garde TOUT ce qu'elle donne, et dis dans content_issue, en une
      phrase courte, ce qui manque et où le trouver ;
-   - elle annonce sans rien donner : c'est une note, jamais un nouveau type.
+   - elle annonce sans rien donner, même si elle nomme un outil ou un lieu :
+     content_ok vaut false. Choisis le type existant le plus proche, tip à défaut :
+     jamais note, jamais un nouveau type.
    Si la fiche exige des étapes que la légende ne donne pas, écris une seule étape :
    « Étapes absentes de la légende. » Si la légende ne nomme aucun ingrédient, ne
    choisis pas recipe. Laisse de côté les hashtags et les appels à s'abonner, à
@@ -135,7 +137,7 @@ Two other lines follow from it:
 
 Envelope, description of `content_ok`: « false si le contenu fourni est trop pauvre pour une vraie fiche (paywall, page vide, simple présentation d'une vidéo), ou si une légende ne donne pas tout ce qu'elle annonce. » Its version does not change: no member does.
 
-**After the first paid run** (`2026-12-17-prompt-v10.md`, 87 plays, 0.1379 $): cases 30 and 31 are right in their six plays, and case 32 ended twice without a fiche. Its `content_issue` had 210 to 232 characters for the 200 allowed, so the whole answer was rejected, and it proposed a new type (`social_post`, `video`) in four answers of five. Eight of the fourteen reels of the trial are such teasers. So `content_issue` may have 300 characters (nothing else in the code, the base nor the contract bounds it), the prompt asks for a short sentence, and a caption that gives nothing is a `note`. *Set aside*: cutting a long explanation in `Repair` (RG-35 never cuts a text).
+**After the first paid run** (`2026-12-17-prompt-v10.md`, 87 plays, 0.1379 $): cases 30 and 31 are right in their six plays, and case 32 ended twice without a fiche. Its `content_issue` had 210 to 232 characters for the 200 allowed, so the whole answer was rejected, and it proposed a new type (`social_post`, `video`) in four answers of five. Eight of the fourteen reels of the trial are such teasers. So `content_issue` may have 300 characters (nothing else in the code, the base nor the contract bounds it), the prompt asks for a short sentence, and a caption that gives nothing takes the closest type, `tip` by default, as case 14 already gets in its three plays. Not `note`: it is « Note perso », an idea of Ghislain. *Set aside*: cutting a long explanation in `Repair` (RG-35 never cuts a text).
 
 - **The single step.** `recipe` and `tutorial` need at least one step. A recipe with its ingredients only would push the AI to invent one, or to have its answer rejected (RG-35). One true sentence fits the schema and reads well in the app. *Set aside*: allowing no step (a fiche schema, so the API contract, the app and the export, for a gap that E7-04 fills); a `tip` instead (the recipe would leave « Recettes »).
 - **A teaser** gives a fiche of a few lines: what it is about, and where the rest is. It stays findable.
@@ -144,7 +146,7 @@ Envelope, description of `content_ok`: « false si le contenu fourni est trop pa
 
 ### D9. A numbered emoji is a rank
 
-`1️⃣` is a digit followed by U+20E3. The check of a fiche takes the digit for a fact, when it already leaves aside the rank of a list item. One caption of the trial has eight of them, hence a paid second pass for nothing. `counts` refuses a digit followed by U+20E3, with or without U+FE0F between, when it stands before any word of its line, alone or by two: « 2️⃣0️⃣0️⃣ g » and « pour 4️⃣ personnes » are quantities (review before the paid run). Hashtags need nothing: none of the fourteen captions has one that counts as a fact. Two captions have a user name that does; they are teasers, so never checked, and the rule stays small.
+`1️⃣` is a digit followed by U+20E3. The check of a fiche takes the digit for a fact, when it already leaves aside the rank of a list item. One caption of the trial has eight of them, hence a paid second pass for nothing. `counts` refuses a digit followed by U+20E3, with or without U+FE0F between, when it stands before any word of its line, alone or by two: « 2️⃣0️⃣0️⃣ g » and « pour 4️⃣ personnes » are quantities. A quantity of one or two emojis that opens a line (« 3️⃣ œufs ») is still taken for a rank: accepted (review before the paid run). Hashtags need nothing: none of the fourteen captions has one that counts as a fact. Two captions have a user name that does; they are teasers, so never checked, and the rule stays small.
 
 ### D10. The cases, written before any run
 
@@ -242,7 +244,7 @@ What the run must show:
 - Case 30: the second pass is never asked for because of a numbered emoji.
 - The other cases: no unexpected type or category that version 9 did not have.
 
-**Second run, after the correction** (0.16 $ left): every case of 1 to 32 once, then cases 14, 20, 30, 31 and 32 six times each, then cases 40 to 47 three times as planned. The same conditions hold over the two runs of the corrected wording, and at most 1 play of 6 of each reel case may have a rejected answer.
+**Second run, after the correction** (0.16 $ left): every case of 1 to 32 three times again, since the prompt changed (`docs/prompt/eval-set.md`), with the same conditions; then cases 40 to 47 three times as planned, once Ghislain agrees to go over the 0.30 $.
 
 What is left of the 0.30 $ may replay failing cases after a correction. Beyond, or for a second whole run, Ghislain is asked.
 

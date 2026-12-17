@@ -127,7 +127,9 @@ Ce n'est pas une source de faits sur le contenu.
      renvoie à la vidéo, à un commentaire, à un message ou à un lien) : content_ok
      vaut false. Garde TOUT ce qu'elle donne, et dis dans content_issue, en une
      phrase courte, ce qui manque et où le trouver ;
-   - elle annonce sans rien donner : c'est une note, jamais un nouveau type.
+   - elle annonce sans rien donner, même si elle nomme un outil ou un lieu :
+     content_ok vaut false. Choisis le type existant le plus proche, tip à défaut :
+     jamais note, jamais un nouveau type.
    Si la fiche exige des étapes que la légende ne donne pas, écris une seule étape :
    « Étapes absentes de la légende. » Si la légende ne nomme aucun ingrédient, ne
    choisis pas recipe. Laisse de côté les hashtags et les appels à s'abonner, à
