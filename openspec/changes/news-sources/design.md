@@ -420,7 +420,7 @@ Same style as the five of today: what interests, then what is not wanted. Read a
 | Source coupée, sans thème, en panne, silencieuse | `cut`, `unused`, `failing`, `silent` | New: the states of a source |
 | Retenu | `retained` | New: an article that entered an edition. Not « gardé », which makes an item (`news-keep`) |
 
-## ADR to write (next free number, just before the merge)
+## ADR written: ADR-0046
 
 **Title**: Les choix de veille appartiennent à l'utilisateur, le catalogue les propose. **Amends** ADR-0044 for its cap. **Context**: the list in the code was the truth, rewritten at each start; the user now chooses. **Decision**: topics, links and cut sources live in the database; the catalogue gives once, proposes, and corrects only an address the user left alone; the editions cost 1.50 $ a month at most, still a constant. **Consequences**: a source added to the code reaches nobody by itself; a source the maintainers remove stays with its user; going back needs the backup. **Rejected**: those of D1.
 
