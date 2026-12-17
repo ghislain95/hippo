@@ -374,18 +374,22 @@ func TestHostileSources(t *testing.T) {
 // No limit in seconds holds: under -race, a loaded CI machine is 40 times slower than a quiet one.
 // Both sides last as long, so the load cuts into both alike, where a short run alone slips between
 // two interruptions. It may still fall on one side: one good pair is enough, out of 10, or of those
-// of the first minute, 3 at least. The last run is on the whole length.
+// of the first minute, 3 at least. The first try reads the quarter once only: enough on most runs,
+// for half the time. The last run is on the whole length.
 func followsLength(t *testing.T, size int, run func(n int)) {
 	t.Helper()
 	const harmless = 50 * time.Millisecond // below it, the clock measures its own noise
 	var quarters, whole time.Duration
 	first := time.Now()
 	for try := 0; try < 3 || try < 10 && time.Since(first) < time.Minute; try++ {
-		start := time.Now()
-		for range 4 {
+		start, reads := time.Now(), 4
+		if try == 0 {
+			reads = 1
+		}
+		for range reads {
 			run(size / 4)
 		}
-		quarters = time.Since(start)
+		quarters = time.Since(start) * time.Duration(4/reads)
 		start = time.Now()
 		run(size)
 		if whole = time.Since(start); whole < harmless || whole < 2*quarters {
