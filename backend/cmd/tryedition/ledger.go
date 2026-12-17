@@ -95,7 +95,7 @@ func readSpent(configDir string) (usd float64, err error) {
 	if err != nil {
 		return 0, fmt.Errorf("the ledger of the trial: %w", err)
 	}
-	defer func() { _ = file.Close() }() // read only
+	defer func() { _ = unlockAndClose(file) }() // read only
 	calls, _, err := lockAndRead(file, syscall.LOCK_SH)
 	if err != nil {
 		return 0, err
@@ -228,7 +228,14 @@ func (l *ledger) add(line ledgerLine) error {
 }
 
 // Close ends the lock.
-func (l *ledger) Close() error { return l.file.Close() }
+func (l *ledger) Close() error { return unlockAndClose(l.file) }
+
+// unlockAndClose ends the lock itself: closing is not enough while a program being started still has a
+// copy of the file.
+func unlockAndClose(file *os.File) error {
+	_ = syscall.Flock(int(file.Fd()), syscall.LOCK_UN) // the close tells what is wrong with the file
+	return file.Close()
+}
 
 func syncFolder(root *os.Root) error {
 	folder, err := root.Open(".")
