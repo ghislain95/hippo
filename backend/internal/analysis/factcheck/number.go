@@ -8,7 +8,7 @@ import (
 )
 
 // number is one number of a text. counts tells whether it is a fact: the digits of a name or of a
-// link, the rank of a list item and the month of a date are held, but a fiche may leave them out.
+// link, the rank of a list item, an emoji included, and the month of a date are held, but a fiche may leave them out.
 type number struct {
 	fact
 	counts bool
@@ -213,6 +213,12 @@ var joiners = map[string]bool{"h": true, "m": true, "mn": true, "min": true, "s"
 // maxJoiner is the length of the longest joiner.
 const maxJoiner = 3
 
+// A numbered emoji is a digit, variationSelector, which may be left out, then keycap.
+const (
+	variationSelector = "\ufe0f"
+	keycap            = "\u20e3"
+)
+
 // counts tells whether n is a fact, from the letters around it: a unit may follow it (64Ko, 4xx)
 // and a v come before it, but the digits of a name (S3, sha256) or of a hash are none.
 func counts(text string, n number, previous *number, link []int) bool {
@@ -222,6 +228,9 @@ func counts(text string, n number, previous *number, link []int) bool {
 	raw := text[n.start:n.end]
 	if len(raw) > 1 && strings.Trim(raw, "0") == "" {
 		return false // the minutes of 12:00
+	}
+	if len(raw) == 1 && strings.HasPrefix(strings.TrimPrefix(text[n.end:], variationSelector), keycap) {
+		return false // the rank of a list item, as an emoji: 1️⃣
 	}
 	before := n.start
 	for before > 0 && n.start-before <= maxJoiner {

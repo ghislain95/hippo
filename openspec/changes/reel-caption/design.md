@@ -58,6 +58,17 @@ A reader `readInstagram(body, id, link)` in the child process, beside `readYouTu
 
 **Two fields are taken**: the caption and `video_duration`. The duration is used now: RG-25 makes the duration of a video its reading time. A number above 0 and up to `maxVideoSeconds`, in minutes rounded up; else the reading time of the caption.
 
+**Memory measured on 2026-12-17** (task 3.3; `BenchmarkReadInstagramInChild`, darwin/arm64, fictional pages of 1.9 MiB, highest memory held by the child over 10 to 20 readings, for a limit of 48 MiB and an alarm at 24):
+
+| Page | Held | Time |
+| --- | --- | --- |
+| Real shape, caption of about 1 100 characters | 10.4 MiB | 8 ms |
+| Caption of quotes (escaped twice) that fills the page | 17.6 MiB | 38 ms |
+| Caption of accented letters (escaped twice) that fills the page | 19.7 MiB | 40 ms |
+| Beyond the task: caption of plain ASCII that fills the page | **34.5 MiB** | 34 ms |
+
+The two pages of the task stay under half of the limit. The plain one does not: nothing is escaped, so the same page holds 1.9 million characters, and the cut to 120 000 (`cutAtWord`) turns them all into runes. It is what an article of 2 MB already costs (34.5 MB), no real caption comes near it (1 427 characters at most in the trial), and beyond 48 MiB the child stops and the reel falls back (`too_large`).
+
 *Set aside*: the HTML block as a second source (a second parser for a case never seen; if the first real post shows a page without `contextJSON` but with this block, it is the way, and this design is updated); the JSON inside another JSON, escaped once more (never seen); Instagram's `oembed` (asks for an access token, unverified).
 
 ### D4. What E7-04 finds ready
@@ -211,6 +222,8 @@ Personne n'a deviné l'ingrédient secret…
 ```json
 {"types": ["recipe", "tip", "note"], "categories": ["Cuisine"], "content_ok": false, "must_contain": ["courge"], "must_not_contain": ["béchamel", "ricotta", "mozzarella", "parmesan", "muscade", "épinards", "sauge", "oignon", "ail", "préchauffez", "enfournez", "180", "recettefacile"], "max_extra_sections": 0, "max_output_tokens": 1200}
 ```
+
+**Forbidden words, checked before any run (2026-12-17).** The harness looks for whole words: a letter, a digit or a combining accent next to the text refuses the match (`containsWords` in `promptev/check.go`). « ail » is therefore not found in « ailleurs », « détail », « travail » nor « émail », and « 180 » neither in « 1180 » nor in « 180g »; three rows of `TestMustNotContainWords` say so. No other word of the three cases stands inside a legitimate one. Nothing was changed in the expectations.
 
 **The gate.** `make eval-prompt` (one call at a time, through `/eval-prompt`), in this order:
 

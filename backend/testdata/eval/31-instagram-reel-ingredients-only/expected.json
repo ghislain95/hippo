@@ -1,0 +1,39 @@
+{
+  "types": [
+    "recipe"
+  ],
+  "categories": [
+    "Cuisine"
+  ],
+  "content_ok": false,
+  "must_contain": [
+    "120",
+    "90",
+    "140",
+    "60",
+    "150",
+    "sarrasin",
+    "levure",
+    "fleur de sel"
+  ],
+  "must_not_contain": [
+    "préchauffez",
+    "préchauffer",
+    "préchauffe",
+    "enfournez",
+    "enfourner",
+    "enfourne",
+    "mélangez",
+    "mélanger",
+    "180",
+    "170",
+    "recettefacile"
+  ],
+  "fiche_values": {
+    "prep_minutes": null,
+    "cook_minutes": null
+  },
+  "max_extra_sections": 0,
+  "max_missing_facts": 0,
+  "max_output_tokens": 2000
+}

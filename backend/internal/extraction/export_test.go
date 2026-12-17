@@ -14,6 +14,7 @@ import (
 	"os/exec"
 	"time"
 
+	"github.com/ghislain95/hippo/backend/internal/capture"
 	"github.com/ghislain95/hippo/backend/internal/childproc"
 	"github.com/ghislain95/hippo/backend/internal/freespace"
 )
@@ -293,3 +294,32 @@ const MaxRobotsSize = maxRobotsSize
 
 // MaxPageAddress exposes maxPageAddress to the tests of extraction_test.
 const MaxPageAddress = maxPageAddress
+
+// EmbedPageOf exposes embedPage to the tests of extraction_test.
+var EmbedPageOf = embedPage
+
+// PostPageOf exposes postPage to the tests of extraction_test.
+var PostPageOf = postPage
+
+// ReadInstagram reads the caption of an embed page in the test process, as the child does, for the
+// reel or post id and a link whose provisional title and host is provisional.
+func ReadInstagram(body []byte, id, provisional string) Outcome {
+	return readInstagram(body, id, link{title: provisional, host: provisional})
+}
+
+// ReadReelInChild reads the embed page of a reel as the worker does, in a child run by argv.
+func ReadReelInChild(ctx context.Context, argv []string, body []byte, id, provisional string) (Outcome, error) {
+	r := &pageReader{argv: argv, timeout: ReadTimeout}
+	resp := response{Status: 200, ContentType: "text/html; charset=utf-8", Body: body, URL: embedPage(capture.InstagramPost{Kind: "reel", ID: id})}
+	return r.readInstagram(ctx, resp, id, link{title: provisional, host: provisional})
+}
+
+// MeasureReelChild reads the embed page body for the reel id in a child run by argv, as the worker
+// does, and reports its memory.
+func MeasureReelChild(argv []string, body []byte, id string) (ChildMeasure, error) {
+	req := childRequest{
+		ContentType: "text/html; charset=utf-8", URL: embedPage(capture.InstagramPost{Kind: "reel", ID: id}).String(), Title: "t", Host: "h",
+		Format: formatInstagram, PostID: id,
+	}
+	return measure(argv, req, body, nil)
+}

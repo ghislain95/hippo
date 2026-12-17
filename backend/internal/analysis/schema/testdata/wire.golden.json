@@ -172,7 +172,7 @@
       ]
     },
     "content_ok": {
-      "description": "false si le contenu fourni est trop pauvre pour une vraie fiche (paywall, page vide, simple légende).",
+      "description": "false si le contenu fourni est trop pauvre pour une vraie fiche (paywall, page vide, simple présentation d'une vidéo), ou si une légende ne donne pas tout ce qu'elle annonce.",
       "type": "boolean"
     },
     "content_issue": {
