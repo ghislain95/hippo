@@ -570,7 +570,7 @@ RG-35, RG-37, RG-39, RG-103 · ADR-0006, ADR-0011, ADR-0043
 
 ### E7-03 — Légende d'un reel et coût d'une analyse · M
 
-- La légende entière d'un reel public est lue sans compte Instagram, avec ses retours à la ligne, et compte comme un vrai contenu.
+- ✅ La légende entière d'un reel public est lue sans compte Instagram (RG-104, [ADR-0045](adr/0045-legende-des-reels-sans-compte.md)) : terminé le 17 décembre 2026 par le change `reel-caption` ([archive](../openspec/changes/archive/2026-12-17-reel-caption/proposal.md)). Essai sur 14 vrais reels : 14 légendes entières. Les publications (`/p/`) ne sont pas vérifiées.
 - La fiche montre le coût de son analyse.
 
 ### E7-04 — Images et voix d'un reel · L
@@ -621,7 +621,7 @@ Sans détail pour l'instant ; chaque ligne deviendra un epic le moment venu. La 
 | --- | --- |
 | V1.5 | Recherche sémantique (embeddings locaux) et recherche hybride |
 | V1.5 | Éléments liés |
-| V1.5 | Extraction des reels Instagram (ADR-0025) : epic E7 |
+| V1.5 | Extraction des reels Instagram ([ADR-0045](adr/0045-legende-des-reels-sans-compte.md)) : epic E7 |
 | V1.5 | Transcription des vidéos YouTube (ADR-0037), avec l'outil des reels |
 | V1.5 | Découpage des contenus très longs |
 | V1.5 ou plus tard | Mémo vocal transcrit |

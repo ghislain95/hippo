@@ -180,7 +180,7 @@ The `201` and `200` answers SHALL be valid against the `Item` schema of the cont
 - **THEN** none of the log lines of these three requests (`201`, `200`, `400 invalid-url`) contains `secret.example.com` nor `private thought`
 
 ### Requirement: Links are normalised for deduplication
-Every link capture SHALL compute a normalised URL from the trimmed URL as a string: scheme and host in lower case (user info and port kept), fragment removed, empty query pairs and every pair whose name is `fbclid`, `gclid`, `igsh`, `si` or `ref` or starts with `utm_` removed (names compared in lower case), one trailing `/` of the path removed (the root included), remaining pairs sorted by name with values of a same name kept in order, no `?` left on an empty query, percent-encoding untouched. The item's `url` SHALL stay as sent (RG-05).
+Every link capture SHALL compute a normalised URL from the trimmed URL as a string: scheme and host in lower case (user info and port kept), fragment removed, empty query pairs and every pair whose name is `fbclid`, `gclid`, `igsh`, `si` or `ref` or starts with `utm_` removed (names compared in lower case), one trailing `/` of the path removed (the root included), remaining pairs sorted by name with values of a same name kept in order, no `?` left on an empty query, percent-encoding untouched. The address of an Instagram reel or post, as item-extraction recognises it, SHALL lose its whole query. The item's `url` SHALL stay as sent (RG-05, RG-104).
 
 #### Scenario: Tracking parameters do not make a new item
 - **GIVEN** an item for `https://example.com/article?id=3`
@@ -210,6 +210,21 @@ Every link capture SHALL compute a normalised URL from the trimmed URL as a stri
 - **GIVEN** user A has an item for `https://example.com/a`
 - **WHEN** user B captures `https://example.com/a`
 - **THEN** user B gets `201` with a new item of their own
+
+#### Scenario: The same reel shared twice is one item
+- **GIVEN** an item captured as `https://www.instagram.com/reel/AAAAAAAAAA1/?abcd=x1`
+- **WHEN** the user captures `https://www.instagram.com/reel/AAAAAAAAAA1/?wxyz=y2&n=3`
+- **THEN** the answer is `200` with the existing item, whose `url` is still `https://www.instagram.com/reel/AAAAAAAAAA1/?abcd=x1`
+
+#### Scenario: Other Instagram addresses keep their query
+- **GIVEN** an item for `https://www.instagram.com/share/reel/BBBBBBBBB2?abcd=x1`
+- **WHEN** the user captures `https://www.instagram.com/share/reel/BBBBBBBBB2?abcd=x2`
+- **THEN** the answer is `201` with a new item
+
+#### Scenario: A reel saved under its former normalised URL
+- **GIVEN** an item stored before this rule, whose normalised URL is `https://www.instagram.com/reel/AAAAAAAAAA1?abcd=x1`
+- **WHEN** the user captures `https://www.instagram.com/reel/AAAAAAAAAA1/?abcd=x1`
+- **THEN** the answer is `201` with a new item, and the former item is unchanged
 
 ### Requirement: A duplicate link returns the existing item
 A link capture whose normalised URL matches an item of the same user SHALL create no item and answer `200` with the existing item in its current state; its `url`, `source`, title and processing status SHALL stay as they are (RG-04, RG-90).
