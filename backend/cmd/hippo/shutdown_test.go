@@ -2,15 +2,20 @@ package main
 
 import (
 	"context"
+	"log/slog"
 	"net"
 	"net/http"
+	"net/http/httptest"
+	"net/netip"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/ghislain95/hippo/backend/internal/analysis/analysistest"
 	"github.com/ghislain95/hippo/backend/internal/auth"
+	"github.com/ghislain95/hippo/backend/internal/extraction"
 	"github.com/ghislain95/hippo/backend/internal/httpapi"
+	"github.com/ghislain95/hippo/backend/internal/news"
 	"github.com/ghislain95/hippo/backend/internal/store/storetest"
 )
 
@@ -58,7 +63,7 @@ func (e *analysisEnv) shutDownDuring(t *testing.T, id string, started <-chan str
 	server := newServer("127.0.0.1:0", httpapi.NewServer(httpapi.Options{
 		Store: e.st, Auth: auth.NewSingleUser(e.userID, auth.HashToken(token)), Analyses: pass,
 		Logger: e.opts.Logger, Version: "test",
-	}), pass)
+	}), pass.Abort)
 	listener, err := (&net.ListenConfig{}).Listen(context.Background(), "tcp", server.Addr)
 	if err != nil {
 		t.Fatal(err)
@@ -94,6 +99,54 @@ func (e *analysisEnv) shutDownDuring(t *testing.T, id string, started <-chan str
 		t.Errorf("the shutdown took %v, want it not to wait for the answer", elapsed)
 	}
 	return <-status, stop
+}
+
+// TestShutdownDuringSearch is the same for the search of a feed (news-sources design D7): the server
+// built by newServer ends it when its shutdown starts.
+func TestShutdownDuringSearch(t *testing.T) {
+	t.Run("a stop does not wait for a site that never answers", func(t *testing.T) {
+		st := storetest.Open(t)
+		userID, err := st.EnsureSingleUser(t.Context(), auth.HashToken(testToken))
+		if err != nil {
+			t.Fatal(err)
+		}
+		asked := make(chan struct{}, 1)
+		site := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+			asked <- struct{}{}
+			<-r.Context().Done()
+		}))
+		t.Cleanup(site.Close)
+		// Without the abort, the search would last an hour: the limit below only keeps the test from
+		// hanging.
+		finder := extraction.NewFeedFinder(extraction.FeedFinderOptions{
+			Policy: func(netip.AddrPort) bool { return true }, Version: "test", Timeout: time.Hour, RequestTimeout: time.Hour,
+		})
+		logger := slog.New(slog.DiscardHandler)
+		server := newServer("127.0.0.1:0", httpapi.NewServer(httpapi.Options{
+			Store: st, Auth: auth.NewSingleUser(userID, auth.HashToken(testToken)), Logger: logger, Version: "test",
+			Watch: news.NewChoices(news.ChoicesOptions{Store: st, Finder: finder, Catalogue: news.DefaultCatalogue(), Location: time.UTC, Now: time.Now, Logger: logger}),
+		}), finder.Abort)
+		listener, err := (&net.ListenConfig{}).Listen(t.Context(), "tcp", server.Addr)
+		if err != nil {
+			t.Fatal(err)
+		}
+		go func() { _ = server.Serve(listener) }()
+		status := make(chan int, 1)
+		go func() {
+			defer close(status)
+			code, _ := sendToService(t, map[string]string{"HTTP_ADDR": listener.Addr().String()}, http.MethodPost, "/api/news/feeds/lookup", `{"address": "`+site.URL+`"}`)
+			status <- code
+		}()
+		<-asked
+		ctx, cancel := context.WithTimeout(t.Context(), shutdownTimeout)
+		defer cancel()
+		if err := server.Shutdown(ctx); err != nil {
+			t.Fatalf("Shutdown: %v", err)
+		}
+		if code := <-status; code != http.StatusServiceUnavailable {
+			t.Errorf("the search answered %d, want 503", code)
+		}
+	})
 }
 
 // The stops during a second pass (haiku-5-5 task 7.3, RG-39), through the wiring of main: the

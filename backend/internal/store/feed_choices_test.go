@@ -228,7 +228,7 @@ func TestNewsChangesRefused(t *testing.T) {
 		}
 	})
 
-	t.Run("a source turned on is asked at once when it was failing", func(t *testing.T) {
+	t.Run("a source that becomes to read is asked at once, and one that was stays as it was", func(t *testing.T) {
 		st, path, userID := start(t)
 		for key, reason := range map[string]string{"octet": "status", "le-marais": ""} {
 			id := storetest.FeedID(t, st, userID, key)
@@ -248,8 +248,33 @@ func TestNewsChangesRefused(t *testing.T) {
 			storetest.SetFeedActive(t, st, userID, key, true)
 		}
 		feeds := storetest.Feeds(t, path, userID)
-		if feeds["octet"].LastAttempt != nil || feeds["octet"].FailingSince == nil || feeds["le-marais"].LastAttempt == nil {
-			t.Errorf("sources %+v, want the failing one to ask at once, still failing, and the other as it was", feeds)
+		if feeds["octet"].LastAttempt != nil || feeds["octet"].FailingSince == nil || feeds["le-marais"].LastAttempt != nil {
+			t.Errorf("sources %+v, want both to ask at once, octet still failing", feeds)
+		}
+		// Read again, untied from its only topic, then tied to it, and twice rather than once.
+		octetID := storetest.FeedID(t, st, userID, "octet")
+		read := func() {
+			t.Helper()
+			if _, err := st.SaveReading(t.Context(), userID, octetID, store.FeedReading{At: feedTime}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		read()
+		storetest.UnlinkFeed(t, st, userID, "octet", "Java et JVM")
+		storetest.SetFeedActive(t, st, userID, "octet", false)
+		storetest.SetFeedActive(t, st, userID, "octet", true)
+		if f := storetest.Feeds(t, path, userID)["octet"]; f.LastAttempt == nil {
+			t.Error("last attempt forgotten for a source that no topic uses: nobody will ask it")
+		}
+		storetest.LinkFeed(t, st, userID, "octet", "Java et JVM")
+		if f := storetest.Feeds(t, path, userID)["octet"]; f.LastAttempt != nil {
+			t.Errorf("source %+v, want it to ask at once", f)
+		}
+		read()
+		storetest.LinkFeed(t, st, userID, "octet", "Java et JVM")
+		storetest.LinkFeed(t, st, userID, "octet", "IA pour le dev")
+		if f := storetest.Feeds(t, path, userID)["octet"]; f.LastAttempt == nil {
+			t.Error("last attempt forgotten for a source that was read already")
 		}
 	})
 
@@ -258,8 +283,9 @@ func TestNewsChangesRefused(t *testing.T) {
 		id := storetest.FeedID(t, st, userID, "le-marais")
 		storetest.SetOwnAddress(t, st, userID, "le-marais", "https://autre.example.com/feed")
 		before := storetest.Feeds(t, path, userID)
-		_, err := st.SaveReading(t.Context(), userID, id, store.FeedReading{URL: marais.URL, At: feedTime, ETag: `"v1"`, Entries: []store.FeedEntry{article("a", "")}})
-		failure := st.SaveReadingFailure(t.Context(), userID, id, store.ReadingFailure{URL: marais.URL, At: feedTime, Reason: "status"})
+		asked := store.Feed{URL: marais.URL}
+		_, err := st.SaveReading(t.Context(), userID, id, store.FeedReading{Asked: &asked, At: feedTime, ETag: `"v1"`, Entries: []store.FeedEntry{article("a", "")}})
+		failure := st.SaveReadingFailure(t.Context(), userID, id, store.ReadingFailure{Asked: &asked, At: feedTime, Reason: "status"})
 		if !errors.Is(err, store.ErrNotFound) || !errors.Is(failure, store.ErrNotFound) {
 			t.Errorf("SaveReading: %v, SaveReadingFailure: %v; want ErrNotFound", err, failure)
 		}

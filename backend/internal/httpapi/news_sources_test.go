@@ -163,6 +163,7 @@ func TestAddFeed(t *testing.T) {
 				{"url": "a.example", "section": "tech", "topic_ids": []int64{0}},
 				{"url": nil, "catalogue_feed": "rose", "section": "general", "topic_ids": []int64{}},
 				{"url": "a.example", "section": "general", "topic_ids": []int64{}, "name": "Mon nom"},
+				{"url": "a.example", "section": "tech", "topic_ids": slices.Repeat([]int64{java}, 21)},
 			} {
 				assertProblemType(t, f.write(t, http.MethodPost, "/api/news/feeds", body), http.StatusBadRequest, blankType)
 			}
@@ -244,6 +245,26 @@ func TestRetryFeed(t *testing.T) {
 		}
 	})
 
+	t.Run("A retry during a round is not undone by it", func(t *testing.T) {
+		f, octet := failing(t)
+		healthy := func(rw http.ResponseWriter, _ *http.Request) {
+			_, _ = rw.Write([]byte(feedOf("https://octet.example/", "Octet", feedItem("nouveau", inParis(t, "2026-12-16 08:00")))))
+		}
+		f.sites.handle("octet.example/feed", func(rw http.ResponseWriter, _ *http.Request) { // asked by the round
+			f.sites.handle("octet.example/feed", healthy)
+			wantBody[feedBody](t, f.retryFeed(t, octet.ID), "NewsFeed")
+			rw.WriteHeader(http.StatusServiceUnavailable) // the answer to the request of before
+		})
+		f.round(t, "2026-12-16 09:00")
+		if feed := f.choices(t).source(t, "octet"); feed.Status != "read" || feed.FailingSince != nil {
+			t.Errorf("source %+v, want it no longer failing", feed)
+		}
+		f.round(t, "2026-12-16 09:15")
+		if entries := storetest.FeedEntries(t, f.dbPath, f.userID); len(entries) != 3 || entries[2].Title != "Titre nouveau" {
+			t.Errorf("articles %+v, want the new one", entries)
+		}
+	})
+
 	t.Run("A retry while the edition is made loses no article", func(t *testing.T) {
 		f, octet := failing(t)
 		f.sites.feed("le-marais.example/feed", "Le Marais")
@@ -319,6 +340,23 @@ func TestRetryFeed(t *testing.T) {
 			if (e.Summary == "") != (e.FeedKey == "le-marais") {
 				t.Errorf("article %+v, want the summary of le-marais alone erased", e)
 			}
+		}
+	})
+
+	t.Run("a link-only address of the catalogue is refused while another topic uses the source", func(t *testing.T) {
+		f := startedNews(t)
+		turing := f.choices(t).source(t, "turing").ID
+		f.sites.feed("gazette.example/feed", "La Gazette")
+		f.sites.feed("turing.example/feed", "Turing")
+		f.patched(t, turing, members{"address": "gazette.example/feed"}) // a site that lets the AI read
+		java := f.choices(t).topic(t, "Java et JVM").ID
+		wantStatus(t, f.link(t, http.MethodPut, java, turing), http.StatusNoContent)
+		f.unchangedBy(t, func() {
+			assertProblemType(t, f.patchFeed(t, turing, members{"address": "turing.example/feed"}), http.StatusConflict, problemAIRefused)
+		})
+		wantStatus(t, f.link(t, http.MethodDelete, java, turing), http.StatusNoContent)
+		if feed := f.patched(t, turing, members{"address": "turing.example/feed"}); !feed.LinkOnly {
+			t.Errorf("source %+v, want it link-only, for the topic it is proposed for", feed)
 		}
 	})
 

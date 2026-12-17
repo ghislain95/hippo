@@ -69,11 +69,15 @@ func TestFindFeed(t *testing.T) {
 
 	t.Run("a feed is found where the page declares it, whatever the way it is written", func(t *testing.T) {
 		for name, c := range map[string]struct{ head, want string }{
-			"absolute":                 {feedLink("https://flux.example.com/marais"), "https://flux.example.com/marais"},
-			"relative":                 {feedLink("flux.xml"), findSite + "/rubrique/flux.xml"},
-			"relative to a base":       {`<base href="/autre/">` + feedLink("flux.xml"), findSite + "/autre/flux.xml"},
-			"without scheme":           {feedLink("//flux.example.com/marais#haut"), "https://flux.example.com/marais"},
-			"in capitals, with spaces": {`<LINK HREF=" /Flux?a=1&amp;b=2 " TYPE="Application/Atom+XML; charset=utf-8" REL="Feed Alternate">`, findSite + "/Flux?a=1&b=2"},
+			"absolute":           {feedLink("https://flux.example.com/marais"), "https://flux.example.com/marais"},
+			"relative":           {feedLink("flux.xml"), findSite + "/rubrique/flux.xml"},
+			"relative to a base": {`<base href="/autre/">` + feedLink("flux.xml"), findSite + "/autre/flux.xml"},
+			"relative to the first base that has an address": {
+				`<base target="_blank"><base href="/autre/"><base href="/encore/">` + feedLink("flux.xml"), findSite + "/autre/flux.xml",
+			},
+			"after one that is too long": {feedLink("/"+strings.Repeat("a", 2_001)) + feedLink("/"+strings.Repeat("é", 900)) + feedLink("/flux"), findSite + "/flux"},
+			"without scheme":             {feedLink("//flux.example.com/marais#haut"), "https://flux.example.com/marais"},
+			"in capitals, with spaces":   {`<LINK HREF=" /Flux?a=1&amp;b=2 " TYPE="Application/Atom+XML; charset=utf-8" REL="Feed Alternate">`, findSite + "/Flux?a=1&b=2"},
 			"after what is no feed": {
 				`<link rel="stylesheet" type="text/css" href="/a.css"><link rel="alternate" hreflang="en" href="/en"><link rel="alternate stylesheet" type="application/rss+xml" href="/b.css">` +
 					`<link rel="alternate" type="application/json" href="/feed.json"><!-- ` + feedLink("/commentaire") + ` --><script>'` + feedLink("/script") + `'</script>` +
@@ -141,8 +145,9 @@ func TestFindFeed(t *testing.T) {
 		if n := w.lookups.Load(); n != 0 || w.conns.Load() != 0 {
 			t.Errorf("%d names resolved, %d connections; want none", n, w.conns.Load())
 		}
-		w.page(findSite+"/"+strings.Repeat("a", 2_000-len("le-marais.example.com/")), "text/xml", []byte(marshFeed))
-		if _, err := finder(w, testPolicy).Find(ctx, "  le-marais.example.com/"+strings.Repeat("a", 2_000-len("le-marais.example.com/"))+" "); err != nil {
+		longest := findSite + "/" + strings.Repeat("a", 2_000-len(findSite+"/"))
+		w.page(longest, "text/xml", []byte(marshFeed))
+		if _, err := finder(w, testPolicy).Find(ctx, "  "+longest+" "); err != nil {
 			t.Errorf("an address of 2,000 characters: %v", err)
 		}
 	})
@@ -170,6 +175,30 @@ func TestFindFeed(t *testing.T) {
 			_, err := finder(w, testPolicy).Find(ctx, address)
 			t.Log(address)
 			wantReason(t, err, reason)
+		}
+	})
+
+	t.Run("an address is as long as what is asked, not as what is typed", func(t *testing.T) {
+		w := newWeb(t)
+		_, err := finder(w, testPolicy).Find(ctx, "le-marais.example.com/"+strings.Repeat("é", 900)) // 5,400 characters once encoded
+		wantReason(t, err, extraction.FindInvalid)
+		if n := w.conns.Load(); n != 0 {
+			t.Errorf("%d connections, want none", n)
+		}
+	})
+
+	t.Run("a host has one form, and is shown as it is read", func(t *testing.T) {
+		const address = "https://xn--caf-dma.example.com/feed"
+		for _, typed := range []string{"café.example.com/feed", "https://CAFÉ.example.com:443/feed", "https://xn--caf-dma.example.com./feed", "XN--CAF-DMA.example.com:0443/feed"} {
+			w := newWeb(t)
+			w.page(address, "text/xml", []byte(`<rss><channel><title>Le Café</title></channel></rss>`))
+			w.page(address+"/page", "text/html", declaring(feedLink("//Café.example.com:443/feed")))
+			for _, from := range []string{typed, typed + "/page"} {
+				found, err := finder(w, testPolicy).Find(ctx, from)
+				if err != nil || found.URL != address || found.FinalURL != address || found.Site != "café.example.com" {
+					t.Errorf("%s: %+v, %v; want %s of café.example.com", from, found, err, address)
+				}
+			}
 		}
 	})
 
@@ -419,7 +448,8 @@ func TestFindFeedRobots(t *testing.T) {
 		{"pages of another site, which allows them", []string{other + "/a"}, refusesClaude, 0, false},
 		{"no article, the site refused", nil, refusesClaude, 0, true},
 		{"no article, the site allowed", nil, "User-agent: *\nDisallow: /prive/\n", 0, false},
-		{"an address that is no page", []string{"mailto:a@example.com"}, refusesClaude, 0, false},
+		{"no article but one without a page, the site refused", []string{"mailto:a@example.com"}, refusesClaude, 0, true},
+		{"the latest without a page, the others refused", []string{findSite + "/a", findSite + "/b", "", "mailto:a@example.com"}, refusesClaude, 0, true},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			w := newWeb(t)
@@ -461,11 +491,11 @@ func TestFindFeedBounds(t *testing.T) {
 		for _, path := range []string{"/1", "/2", "/3", "/4", "/5"} {
 			w.handle(findSite+path, drip)
 		}
-		start := time.Now()
 		_, err := finder(w, testPolicy, short).Find(ctx, findSite+"/")
 		wantReason(t, err, extraction.FindUnreachable)
-		if took := time.Since(start); took > 3*time.Second {
-			t.Errorf("the search took %s, want 1.2 s, not 5 times 1 s", took)
+		// Each feed may take nearly the whole time of the search: there is no room for a third.
+		if asked := w.askedPaths(); len(asked) > 3 {
+			t.Errorf("requests %q, want the page and two feeds at most", asked)
 		}
 	})
 
@@ -475,6 +505,45 @@ func TestFindFeedBounds(t *testing.T) {
 		w.handle(findSite+"/robots.txt", drip)
 		if found, err := finder(w, testPolicy, func(o *extraction.FeedFinderOptions) { o.Timeout = 1500 * time.Millisecond }).Find(ctx, findSite+"/feed"); err != nil || found.LinkOnly {
 			t.Errorf("%+v, %v; want the feed", found, err)
+		}
+	})
+
+	t.Run("a feed that never ends leaves its time to the next one", func(t *testing.T) {
+		w := newWeb(t)
+		w.page(findSite+"/", "text/html", declaring(feedLink("/lent"), feedLink("/feed")))
+		w.handle(findSite+"/lent", drip)
+		w.page(findSite+"/feed", "text/xml", []byte(marshFeed))
+		// Without its own limit, the first request would last until the test gives up.
+		ctx, cancel := context.WithTimeout(ctx, waitLimit)
+		defer cancel()
+		f := finder(w, testPolicy, func(o *extraction.FeedFinderOptions) { o.Timeout, o.RequestTimeout = time.Hour, 2*time.Second })
+		if found, err := f.Find(ctx, findSite+"/"); err != nil || found.URL != findSite+"/feed" {
+			t.Errorf("%+v, %v; want the second feed", found, err)
+		}
+	})
+
+	t.Run("a stop of the service ends the search under way and the ones that wait", func(t *testing.T) {
+		w := newWeb(t)
+		started := make(chan struct{}, 1)
+		w.handle(findSite+"/feed", func(_ http.ResponseWriter, r *http.Request) {
+			started <- struct{}{}
+			<-r.Context().Done()
+		})
+		ctx, cancel := context.WithTimeout(ctx, waitLimit)
+		defer cancel()
+		f := finder(w, testPolicy, func(o *extraction.FeedFinderOptions) { o.Timeout, o.RequestTimeout = time.Hour, time.Hour })
+		errs := make(chan error, 2)
+		go func() { _, err := f.Read(ctx, findSite+"/feed"); errs <- err }()
+		<-started
+		go func() { errs <- f.Ask(ctx, findSite+"/feed") }()
+		f.Abort()
+		for range 2 {
+			if err := <-errs; !errors.Is(err, context.Canceled) {
+				t.Errorf("error %v, want the cancellation", err)
+			}
+		}
+		if err := f.Ask(ctx, findSite+"/feed"); !errors.Is(err, context.Canceled) {
+			t.Errorf("a search after the stop: %v, want the cancellation", err)
 		}
 	})
 
@@ -551,6 +620,51 @@ func TestFindFeedBounds(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TestDeclaredFeedsTime measures the growth of a time: it is not parallel.
+func TestDeclaredFeedsTime(t *testing.T) {
+	for name, repeated := range map[string]string{
+		"bases one after the other": `<base href=x/>`,
+		"links without an address":  `<link rel=alternate type=text/xml href="https://%zz/">`,
+		"one link again and again":  `<link rel=alternate type=text/xml href="/a">`,
+	} {
+		t.Run("a hostile page is read in a time that follows its length: "+name, func(t *testing.T) {
+			followsLength(t, 256<<10, func(n int) {
+				extraction.DeclaredFeeds(context.Background(), findSite+"/", []byte(strings.Repeat(repeated, n/len(repeated))))
+			})
+		})
+	}
+
+	t.Run("a search that is over reads no more of a page", func(t *testing.T) {
+		over, cancel := context.WithCancel(context.Background())
+		cancel()
+		if feeds := extraction.DeclaredFeeds(over, findSite+"/", declaring(feedLink("/feed"))); len(feeds) != 0 {
+			t.Errorf("feeds %q, want none", feeds)
+		}
+	})
+}
+
+// followsLength checks that the time of run follows the length n it is given, here up to size: a size
+// whole takes about as long as in 4 parts, where a time that followed its square would take 4 times
+// longer. It measures no speed, which changes with the machine.
+func followsLength(t *testing.T, size int, run func(n int)) {
+	t.Helper()
+	const harmless = 50 * time.Millisecond // below it, the clock measures its own noise
+	var quarters, whole time.Duration
+	for range 3 {
+		start := time.Now()
+		for range 4 {
+			run(size / 4)
+		}
+		quarters = time.Since(start)
+		start = time.Now()
+		run(size)
+		if whole = time.Since(start); whole < harmless || whole < 2*quarters {
+			return
+		}
+	}
+	t.Errorf("%d bytes take %s, the same in 4 parts %s", size, whole, quarters)
 }
 
 func TestSiteDomain(t *testing.T) {

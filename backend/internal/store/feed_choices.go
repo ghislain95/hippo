@@ -236,7 +236,7 @@ func (s *Store) ChangeFeed(ctx context.Context, userID string, id int64, change 
 		case change.Active == nil:
 			return nil
 		case *change.Active:
-			return turnOn(ctx, tx, userID, id)
+			return haveRead(ctx, tx, userID, id, `UPDATE feeds SET active = 1 WHERE user_id = ? AND id = ?`, userID, id)
 		}
 		if _, err := tx.ExecContext(ctx, `UPDATE feeds SET active = 0 WHERE user_id = ? AND id = ?`, userID, id); err != nil {
 			return fmt.Errorf("cut: %w", err)
@@ -343,13 +343,30 @@ func eraseSummaries(ctx context.Context, tx *sql.Tx, userID string, current held
 	return nil
 }
 
-// turnOn has the source id of userID read again, inside tx, when it was cut. One that was failing is
-// asked at once, not at its turn of the next day (RG-111).
-func turnOn(ctx context.Context, tx *sql.Tx, userID string, id int64) error {
-	if _, err := tx.ExecContext(ctx,
-		`UPDATE feeds SET active = 1, last_attempt_at = CASE WHEN failing_since IS NULL THEN last_attempt_at END
-		 WHERE user_id = ? AND id = ? AND active = 0`, userID, id); err != nil {
-		return fmt.Errorf("turn on: %w", err)
+// haveRead runs statement, with args, inside tx: it turns on or ties the source id of userID. A source
+// that becomes to read by it is read at once, not at the next reading time, nor the next day when it
+// was failing (RG-111).
+func haveRead(ctx context.Context, tx *sql.Tx, userID string, id int64, statement string, args ...any) error {
+	isRead := func() (read bool, err error) {
+		err = tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM feeds f WHERE f.user_id = ? AND f.id = ? AND `+readFeeds+`)`, userID, id).Scan(&read)
+		return read, err
+	}
+	before, err := isRead()
+	if err != nil {
+		return fmt.Errorf("read source: %w", err)
+	}
+	if _, err := tx.ExecContext(ctx, statement, args...); err != nil {
+		return fmt.Errorf("have a source read: %w", err)
+	}
+	after, err := isRead()
+	if err != nil {
+		return fmt.Errorf("read source: %w", err)
+	}
+	if before || !after {
+		return nil
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE feeds SET last_attempt_at = NULL WHERE user_id = ? AND id = ?`, userID, id); err != nil {
+		return fmt.Errorf("have a source read: %w", err)
 	}
 	return nil
 }

@@ -48,11 +48,11 @@ type feedChannel struct {
 }
 
 // parseFeed reads the entries of a feed in RSS 2.0, RSS 1.0 or Atom, in the character set it
-// declares, and what it says of itself. complete tells that it was read whole: a feed damaged, cut, longer than
-// maxFeedEntries or with a tag longer than maxFeedTag gives the entries closed before that
-// point, and an entry left open is dropped, the next ones still read. It runs in the service:
-// it builds no tree, and its memory is bounded by the size of body, maxFeedDepth, maxFeedTag,
-// maxFeedEntries and maxFeedField.
+// declares, and what it says of itself. complete tells that it was read whole: a feed damaged,
+// cut, longer than maxFeedEntries or with a tag longer than maxFeedTag gives the entries closed
+// before that point, and an entry left open is dropped, the next ones still read. It runs in the
+// service: it builds no tree, and its memory is bounded by the size of body, maxFeedDepth,
+// maxFeedTag, maxFeedEntries and maxFeedField.
 func parseFeed(body []byte) (channel feedChannel, entries []FeedEntry, complete bool, err error) {
 	var p feedParser
 	if complete, err = p.parse(body); err != nil {

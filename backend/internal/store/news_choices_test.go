@@ -128,7 +128,7 @@ func TestApplyCatalogue(t *testing.T) {
 		}
 	})
 
-	t.Run("a change to link-only erases the summaries, and back has the source read in full", func(t *testing.T) {
+	t.Run("a change to link-only erases the summaries, and a change back is not applied", func(t *testing.T) {
 		st, path, userID := failingMarais(t)
 		save(t, st, path, userID, "octet", store.FeedReading{At: feedTime, Entries: []store.FeedEntry{article("b", "Un autre.")}}, store.SavedReading{Added: 1})
 		links := marais
@@ -140,11 +140,11 @@ func TestApplyCatalogue(t *testing.T) {
 			t.Fatalf("articles %+v, want the first without summary, the other source's untouched", entries)
 		}
 
-		apply(t, st, userID, correct(marais, octet), store.AppliedCatalogue{Changed: 1})
-		wantReset(t, storetest.Feeds(t, path, userID)["le-marais"])
-		save(t, st, path, userID, "le-marais", store.FeedReading{At: feedTime, Entries: []store.FeedEntry{article("a", "Un résumé.")}}, store.SavedReading{Updated: 1})
-		if entries := storetest.FeedEntries(t, path, userID); entries[0].Summary != "Un résumé." || entries[0].LinkOnly {
-			t.Errorf("article %+v, want its summary back", entries[0])
+		// The mark is never taken away: the site was seen refusing the AI (RG-127).
+		before := storetest.Feeds(t, path, userID)
+		apply(t, st, userID, correct(marais, octet), store.AppliedCatalogue{})
+		if after := storetest.Feeds(t, path, userID); !reflect.DeepEqual(after, before) {
+			t.Errorf("sources %+v, want %+v", after, before)
 		}
 	})
 

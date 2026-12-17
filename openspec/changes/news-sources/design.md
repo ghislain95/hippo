@@ -44,7 +44,7 @@ At each start, `ApplyCatalogue` does, for each user, in one transaction:
 | --- | --- |
 | The user never got the starting list (no `news_started` in `settings`) | The starting sources not held yet, the five topics and their links are written, then `news_started`. A source already held keeps its `active`: this is how the NAS of today moves over |
 | A topic of that key or name, or a source, held before `news_started` (chosen while the reading was off) | Left as it is, and so are the links between two of those; what is given beside them is tied to them. A starting source at an address the user follows already, compared as RG-05 compares links, is the one they have, whatever its key: it is not added a second time (RG-127) |
-| A source of the catalogue that the user has | Name, media, site, language follow the catalogue. Address and link-only too, **unless the user changed the address** (`own_address = 1`). A new address or link-only value resets validators, last attempt and failure, as today; a source that becomes link-only loses its summaries first. An address that another source of the user has already, cut or not and compared as RG-05 compares links, is not taken: the source keeps its address and its link-only value, so that one address is read once (RG-127); the next start tries again |
+| A source of the catalogue that the user has | Name, media, site, language follow the catalogue. Address and link-only too, **unless the user changed the address** (`own_address = 1`). A start may make a source link-only, never the contrary: the mark may come from a refusal seen when the source was added, which the catalogue does not know (RG-127). A new look at its address, by the user, says what its site says then. A new address or link-only value resets validators, last attempt and failure, as today; a source that becomes link-only loses its summaries first. An address that another source of the user has already, cut or not and compared as RG-05 compares links, is not taken: the source keeps its address and its link-only value, so that one address is read once (RG-127); the next start tries again |
 | `active`, links, section, words of a topic | Never written |
 | A source or topic new in the catalogue | Written for nobody: it is proposed in the app |
 | A source gone from the catalogue | Left as it is: it is the user's. Today it would be turned off |
@@ -66,7 +66,7 @@ UPDATE feeds SET etag = NULL, last_modified = NULL;                  -- the next
 CREATE UNIQUE INDEX feeds_id_user ON feeds (id, user_id);            -- target of the key of feed_topics
 
 CREATE TABLE topics (
-    id         INTEGER PRIMARY KEY,
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,                    -- never given again: a DELETE sent twice
     user_id    TEXT NOT NULL REFERENCES users (id),
     key        TEXT,                                                 -- in the catalogue; NULL: created by the user
     name       TEXT NOT NULL CHECK (length(name) BETWEEN 1 AND 40),
@@ -186,7 +186,7 @@ FeedPatch:      {active?, address?}
 - **A link-only source is linked only to a topic the catalogue proposes it for** (Ars Technica and La Tribune, for « Entreprises et innovations »), so that one unticked there can be ticked again. To any other topic, one the user created included: `409 ai-refused`, nothing written, for nothing would tell whether its articles suit it (RG-127). The topic is known by its `key`, the source by its own: no new column.
 - `cut`, then `unused`, win over `failing` and `silent`: Hippo does not judge what it does not read.
 - `NewsFeed.name`, `titles` and the rest come from a site: plain text, cut, never HTML.
-- Limits: 20 topics, 120 sources read (D7), `409 news-limit`. They bound what the user adds. The starting list is given without counting: 5 topics and 44 sources can only pass them for choices made while the reading was off (`NEWS_ENABLED=false`), then turned on; nothing is refused nor lost, and the next addition answers `news-limit`.
+- Limits: 20 topics, 120 sources read (D7), `409 news-limit`. No list of a body is longer than these: each identifier costs a write under the lock of the database. They bound what the user adds. The starting list is given without counting: 5 topics and 44 sources can only pass them for choices made while the reading was off (`NEWS_ENABLED=false`), then turned on; nothing is refused nor lost, and the next addition answers `news-limit`.
 
 | New type | Status | When |
 | --- | --- | --- |
@@ -215,11 +215,11 @@ func (f *FeedFinder) Ask(ctx context.Context, address string) error             
 type FindError struct{ Reason string } // invalid, not_public, unreachable, no_feed: never an address nor a network error
 ```
 
-1. **Address**: spaces removed, `https://` added when there is no scheme; `http` and `https` only, a host with a dot or an IP address, which the policy then judges, a port that is one, no user name nor password, 2,000 characters at most.
-2. **Ask it once.** A feed: done. A page: its first 5 `<link rel="alternate">` of a feed type, in order, read by the tokenizer that already reads summaries, without building a tree. None declared: `/feed`, `/rss.xml`, `/feed.xml`, `/atom.xml`. The first that is a feed wins; one at a local address is passed over, and is the reason given only when nothing else is found. So 6 requests of feeds at most, whatever the page declares. A `404` or a `410` is a site that answers without a feed; any other error status is a site that gives nothing usable.
+1. **Address**: spaces removed, `https://` added when there is no scheme; `http` and `https` only, a host with a dot or an IP address, which the policy then judges, a port that is one, no user name nor password, 2,000 characters at most as it is asked. It is kept in one form: host in lower case and in ASCII (`idna`, of the module already used), without the usual port of its scheme.
+2. **Ask it once.** A feed: done. A page: its first 5 `<link rel="alternate">` of a feed type, in order, read by the tokenizer that already reads summaries, without building a tree. The first `<base>` that has an address counts alone, as HTML says: each one resolved on the one before makes it longer, and a page of 2 MB took minutes of a core. The reading of the page stops with the search. None declared: `/feed`, `/rss.xml`, `/feed.xml`, `/atom.xml`. The first that is a feed wins; one at a local address is passed over, and is the reason given only when nothing else is found. So 6 requests of feeds at most, whatever the page declares. A `404` or a `410` is a site that answers without a feed; any other error status is a site that gives nothing usable.
 3. **May the AI read it?** `robots.txt` as each morning (RG-121), for the pages of the three latest entries, or the site without any. All refused by a rule: link-only. A file that cannot be read is not a lasting refusal: the source is added whole, and the check of each morning protects its articles.
    What the catalogue gives as link-only is link-only, whatever the rules of its site say that day.
-4. 30 seconds in all, the wait for the search before included, 10 for a request, one search at a time for the service; a second one waits. The app gives up after 40 seconds, the server's own limit is 60 (`cmd/hippo/main.go:316`).
+4. 30 seconds in all, the wait for the search before included, 10 for a request, one search at a time for the service; a second one waits. The stop of the service ends it (`Abort`, as the immediate analysis); cancelled that way or by the app, it answers `503` and logs no error. The app gives up after 40 seconds, the server's own limit is 60 (`cmd/hippo/main.go:316`).
 
 **What protects**, all existing and reused: the policy is checked on the address really dialled, so a name that resolves to `192.168.…`, a DNS that changes its mind and a redirect are refused alike; 2 MiB after decompression, 10 redirects; 5,000 entries, depth and length of tags bounded by `parseFeed`; titles are plain text. Nothing is stored by a lookup.
 
@@ -240,8 +240,8 @@ type FindError struct{ Reason string } // invalid, not_public, unreachable, no_f
 - **Retained**: the articles of `feed_entries` whose page is in an edition. Both are kept 30 days from about the same day, so the count is exact; a page announced by two sources counts for both. No table.
 - **Retry**: asks the feed. It answers: the failure, the last attempt and the validators are cleared, and the loop reads it within 15 minutes. It does not: nothing is written, the reason is answered. The handler **never saves articles**: one saved beside an edition being made would be in neither that one, nor new for the next.
 - **New address**: searched like an addition; validators, attempt and failure cleared, articles kept, `own_address` set, unless it is the one the catalogue gives to this source. Found link-only: summaries erased for a general one; refused for any other, whether a topic uses it or not, but at the address of the catalogue. Otherwise a source proposed for one topic could be sent to any site that refuses the AI, and keep its place there.
-- **An address changed while the collector reads the former one**: `SaveReading` and `SaveReadingFailure` carry the address that was asked, and write nothing when the source has another one. Without it, the validators of the former site would be sent to the new one, and the new one would wait for the next reading time.
-- **Turned on again while failing** for more than a day: asked at once, not at its turn of the next day (RG-111).
+- **A source changed while the collector reads it**: before each request the collector reads the source again, and asks nothing to one that is cut. `SaveReading` and `SaveReadingFailure` carry the source as it was when asked, and write nothing when its address or its last attempt changed since: a retry that succeeded is not undone by the failure of the round under way. Without it, the validators of the former site would be sent to the new one, and the new one would wait for the next reading time.
+- **Read again**, turned on or used by a topic again: its last attempt is cleared, so that it is asked within 15 minutes, failing or not (RG-111).
 
 ### D9. The prompts do not change
 

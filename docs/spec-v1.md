@@ -317,7 +317,7 @@ Tous les champs sont `NOT NULL`. Index `analysis_calls_user_created` sur `(user_
 | site | TEXT | Hôte du site, à afficher ; vide par défaut |
 | language | TEXT, nullable | Langue de la source (`fr`, `en`) ; nulle : pas connue |
 | own_address | INTEGER (0/1) | 1 = adresse changée par l'utilisateur : le catalogue ne la corrige plus ; 0 par défaut |
-| link_only | INTEGER (0/1) | 1 = source en lien seul (RG-112) |
+| link_only | INTEGER (0/1) | 1 = source en lien seul (RG-112) : posé par le catalogue ou par un refus constaté ; un démarrage ne le retire jamais (RG-127) |
 | active | INTEGER (0/1) | 0 = **coupée**, jamais lue (RG-127) ; 1 par défaut |
 | etag, last_modified | TEXT, nullable | Validateurs donnés par le site, pour la requête suivante |
 | last_attempt_at | TEXT, nullable | Dernière lecture, réussie ou non ; nulle = à lire tout de suite |
@@ -331,7 +331,7 @@ Tous les champs sont `NOT NULL`. Index `analysis_calls_user_created` sur `(user_
 
 | Champ | Type | Rôle |
 | --- | --- | --- |
-| id, user_id | INTEGER, TEXT | Clé et propriétaire |
+| id, user_id | INTEGER, TEXT | Clé et propriétaire. Un `id` n'est jamais réattribué : une demande ancienne ne peut pas atteindre un autre thème |
 | key | TEXT, nullable | Le thème dans le catalogue, unique par utilisateur ; nulle : créé par l'utilisateur |
 | name | TEXT | Nom, 1 à 40 caractères |
 | name_key | TEXT | Nom sans casse ni accents, unique par utilisateur |
@@ -957,7 +957,7 @@ Les textes des thèmes sont avec [les consignes](prompt/edition/README.md#les-se
 | --- | --- |
 | Liste de départ jamais reçue (pas de `news_started`) | Les sources et les thèmes de départ qui manquent sont ajoutés, avec leurs liens. Une seule fois, même pour un utilisateur qui ne suit plus rien |
 | Source ou thème déjà là à ce moment | Gardés, corrections ci-dessous mises à part : une source coupée reste coupée, un thème garde ses mots, et les liens entre eux ne changent pas |
-| Source que l'utilisateur a et que le catalogue connaît | Nom, média, site et langue prennent les valeurs du catalogue ; adresse et lien seul aussi, sauf si l'utilisateur a changé l'adresse |
+| Source que l'utilisateur a et que le catalogue connaît | Nom, média, site et langue prennent les valeurs du catalogue ; adresse et lien seul aussi, sauf si l'utilisateur a changé l'adresse. Le catalogue peut mettre une source en lien seul, jamais lui retirer cette marque |
 | Adresse ou lien seul corrigés | Validateurs, dernière lecture et échec effacés : la source est relue tout de suite, en entier |
 | Source passée en lien seul | Ses résumés sont effacés |
 | Source ou thème nouveau dans le catalogue | Donné à personne |
@@ -967,11 +967,11 @@ Les textes des thèmes sont avec [les consignes](prompt/edition/README.md#les-se
 
 **Quand une source est lue** — il y a 12 heures de relevé par jour, les heures impaires de Paris, changements d'heure compris. Seules comptent les sources **à lire** : celles qui ne sont pas coupées et, hors Actualités, qu'un thème suivi utilise (RG-127). Une telle source est lue dans l'un de ces cas :
 
-- elle n'a jamais été lue, ou sa dernière lecture est dans le futur (horloge fausse) : elle est alors relue en entier, sans validateur ;
+- elle n'a jamais été lue, vient d'être remise ou reliée à un thème, ou sa dernière lecture est dans le futur (horloge fausse) : elle est alors relue en entier, sans validateur ;
 - sa dernière lecture précède la dernière heure de relevé, et elle n'est pas en échec, ou l'était depuis 24 heures au plus à cette heure-là ;
 - elle est en échec depuis plus de 24 heures, et sa dernière lecture précède de plus de 22 h 30 la dernière heure de relevé. À 24 heures pile, la demande glisserait de 2 heures chaque jour.
 
-Un relevé lit les sources une par une. La boucle se réveille à chaque heure de relevé, et toutes les 15 minutes au plus : une heure manquée (service arrêté, NAS en veille) est rattrapée une fois, et un redémarrage ne relit rien.
+Un relevé lit les sources une par une, et relit l'état de chacune juste avant : une source coupée entre-temps n'est pas demandée. Une lecture n'est pas enregistrée si l'adresse ou la dernière lecture de la source a changé pendant la demande. La boucle se réveille à chaque heure de relevé, et toutes les 15 minutes au plus : une heure manquée (service arrêté, NAS en veille) est rattrapée une fois, et un redémarrage ne relit rien.
 
 **Échecs**
 
@@ -1294,7 +1294,7 @@ E8-05, change `news-sources`, en cours (17 décembre 2026) ; RG-126, RG-127. `ne
 
 Les articles retenus sont ceux relevés depuis 30 jours dont la page est dans une édition : une page annoncée par deux sources compte pour les deux.
 
-**Limites** — 20 thèmes suivis et 120 sources [à lire](#relevé-des-sources-de-veille) par utilisateur (`news-limit`). Une source coupée ou sans thème ne compte pas.
+**Limites** — 20 thèmes suivis et 120 sources [à lire](#relevé-des-sources-de-veille) par utilisateur (`news-limit`). Une source coupée ou sans thème ne compte pas. Une demande qui nomme plus de sources ou de thèmes que ces nombres est refusée (`400`).
 
 **Thèmes**
 
@@ -1315,8 +1315,8 @@ Les articles retenus sont ceux relevés depuis 30 jours dont la page est dans un
 
 **Changer une source** (`updateFeed`) — tout ou rien.
 
-- **Couper** garde ses liens et ses articles. **Remettre** une source en échec la fait lire dans les 15 minutes ; les autres suivent les règles du [relevé](#relevé-des-sources-de-veille).
-- **Nouvelle adresse** : cherchée comme ci-dessus. Nom, liens et articles restent ; validateurs, dernière lecture et échec sont effacés. Le catalogue ne la corrige plus (`own_address`), sauf si c'est celle qu'il donne à cette source.
+- **Couper** garde ses liens et ses articles. **Remettre** une source, ou la relier à un thème quand aucun ne l'utilisait, la fait lire dans les 15 minutes, en échec ou non ([relevé](#relevé-des-sources-de-veille)).
+- **Nouvelle adresse** : cherchée comme ci-dessus. Nom, liens et articles restent ; validateurs, dernière lecture et échec sont effacés. Le catalogue ne la corrige plus (`own_address`), sauf si c'est celle qu'il donne à cette source. C'est le seul moyen de retirer le lien seul : la réponse du site fait alors foi, sauf si le catalogue donne cette adresse en lien seul.
 - **Nouvelle adresse d'un site qui refuse l'IA** : une source d'Actualités passe en lien seul et perd ses résumés. Toute autre est refusée (`ai-refused`), sauf à l'adresse que le catalogue lui donne, et si elle ne sert que des thèmes pour lesquels il la propose.
 
 **Réessayer** (`retryFeed`) — demande le flux tout de suite, sans `robots.txt`. S'il répond, l'échec, la dernière lecture et les validateurs sont effacés, et le relevé lit la source dans les 15 minutes, si la veille est en marche. Les articles ne sont jamais enregistrés ici : à côté d'une édition en train de se faire, ils ne seraient ni dans celle-là, ni nouveaux pour la suivante. S'il ne répond pas, rien n'est écrit.

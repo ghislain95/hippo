@@ -1,6 +1,8 @@
 package httpapi_test
 
 import (
+	"context"
+	"errors"
 	"io"
 	"log/slog"
 	"net/http"
@@ -206,6 +208,46 @@ func TestNewsChoicesLogs(t *testing.T) {
 			if !strings.Contains(f.logs.String(), want) {
 				t.Errorf("no log line holds %s:\n%s", want, f.logs)
 			}
+		}
+	})
+}
+
+// TestAbandonedSearch covers a search whose caller leaves before its end.
+func TestAbandonedSearch(t *testing.T) {
+	t.Parallel()
+
+	t.Run("a search the app gave up is no error of the service", func(t *testing.T) {
+		f := startedNews(t)
+		asked := make(chan struct{}, 1)
+		f.sites.handle("gazette.example/", func(_ http.ResponseWriter, r *http.Request) {
+			asked <- struct{}{}
+			<-r.Context().Done()
+		})
+		ctx, leave := context.WithCancel(t.Context())
+		req, err := http.NewRequestWithContext(ctx, http.MethodPost, f.server.URL+"/api/news/feeds/lookup", strings.NewReader(`{"address": "gazette.example"}`))
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Header.Set("Authorization", "Bearer "+testToken)
+		req.Header.Set("Content-Type", "application/json")
+		done := make(chan error, 1)
+		go func() {
+			resp, err := http.DefaultClient.Do(req)
+			if err == nil {
+				_ = resp.Body.Close()
+			}
+			done <- err
+		}()
+		<-asked
+		leave()
+		if err := <-done; !errors.Is(err, context.Canceled) {
+			t.Fatalf("the request ended with %v, want the departure of the client", err)
+		}
+		waitUntil(t, func() bool {
+			return strings.Contains(f.logs.String(), `"route":"POST /api/news/feeds/lookup"`)
+		}, "the line of the request")
+		if logs := f.logs.String(); strings.Contains(logs, `"level":"ERROR"`) || !strings.Contains(logs, "request cancelled") {
+			t.Errorf("logs %s\nwant the departure told, and no error", logs)
 		}
 	})
 }

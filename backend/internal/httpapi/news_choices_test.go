@@ -282,6 +282,7 @@ func TestFollowTopic(t *testing.T) {
 	t.Run("A topic outside its forms is refused", func(t *testing.T) {
 		f := startedNews(t)
 		long := func(n int) string { return strings.Repeat("é", n) }
+		octet := f.choices(t).source(t, "octet").ID
 		f.unchangedBy(t, func() {
 			for what, body := range map[string]string{
 				"a blank name":                   `{"name": " \n", "text": "a", "feed_ids": [], "catalogue_feeds": []}`,
@@ -304,6 +305,13 @@ func TestFollowTopic(t *testing.T) {
 			} {
 				t.Log(what)
 				assertProblemType(t, f.do(t, http.MethodPost, "/api/news/topics", testToken, "application/json", body), http.StatusBadRequest, blankType)
+			}
+			for list, n := range map[string]int{"feed_ids": 121, "catalogue_feeds": 121} {
+				values := []any{}
+				for range n {
+					values = append(values, map[string]any{"feed_ids": octet, "catalogue_feeds": "octet"}[list])
+				}
+				assertProblemType(t, f.follow(t, members{"name": "a", "text": "a", list: values}), http.StatusBadRequest, blankType)
 			}
 			for _, body := range []members{{"feed_ids": []int64{999999}}, {"catalogue_feeds": []string{"inconnue"}}, {"catalogue_feeds": []string{"rose", ""}}} {
 				body["name"], body["text"] = "a", "a"
@@ -369,6 +377,18 @@ func TestFollowTopic(t *testing.T) {
 // TestChangeTopic follows « The words of a topic are changed, or the topic is forgotten ».
 func TestChangeTopic(t *testing.T) {
 	t.Parallel()
+
+	t.Run("A topic forgotten twice takes no other one with it", func(t *testing.T) {
+		f := startedNews(t)
+		first := f.followed(t, members{"name": "Vélo à Lille", "text": "Les pistes."})
+		path := numbered("/api/news/topics/{}", first.ID)
+		wantStatus(t, f.write(t, http.MethodDelete, path, nil), http.StatusNoContent)
+		second := f.followed(t, members{"name": "Train de nuit", "text": "Les lignes."})
+		assertProblem(t, f.write(t, http.MethodDelete, path, nil), http.StatusNotFound)
+		if got := f.choices(t).topic(t, "Train de nuit"); got.ID != second.ID || got.ID == first.ID {
+			t.Errorf("topic %+v, want %+v, whose identifier no other one had", got, second)
+		}
+	})
 
 	t.Run("New words are kept as given", func(t *testing.T) {
 		f := startedNews(t)
@@ -487,6 +507,37 @@ func TestLinkFeed(t *testing.T) {
 // TestCutSource follows « A source is cut everywhere and turned on again ».
 func TestCutSource(t *testing.T) {
 	t.Parallel()
+
+	t.Run("A source that is read again does not wait for the next reading time", func(t *testing.T) {
+		f := startedNews(t)
+		b := f.choices(t)
+		ai := b.topic(t, "IA pour le dev").ID
+		f.round(t, "2026-12-15 07:00")
+		f.clock.Set(inParis(t, "2026-12-15 07:20"))
+		f.patched(t, b.source(t, "le-marais").ID, members{"active": false})
+		wantStatus(t, f.link(t, http.MethodDelete, ai, b.source(t, "turing").ID), http.StatusNoContent)
+		f.round(t, "2026-12-15 07:35")
+		f.patched(t, b.source(t, "le-marais").ID, members{"active": true})
+		wantStatus(t, f.link(t, http.MethodPut, ai, b.source(t, "turing").ID), http.StatusNoContent)
+		before := len(f.sites.requests())
+		f.round(t, "2026-12-15 07:50")
+		if asked := f.sites.requests()[before:]; !slices.Equal(asked, []string{"le-marais.example/feed", "turing.example/feed"}) {
+			t.Errorf("requests %q, want the one turned on and the one used again", asked)
+		}
+	})
+
+	t.Run("A source cut during a round is not asked", func(t *testing.T) {
+		f := startedNews(t)
+		turing := f.choices(t).source(t, "turing").ID
+		f.sites.handle("le-marais.example/feed", func(rw http.ResponseWriter, r *http.Request) { // the first asked
+			f.patched(t, turing, members{"active": false})
+			_, _ = rw.Write([]byte(feedOf("https://le-marais.example/", "Le Marais")))
+		})
+		f.round(t, "2026-12-15 05:00")
+		if f.sites.count("turing.example/feed") != 0 || f.sites.count("octet.example/feed") != 1 {
+			t.Errorf("requests %q, want none to the source cut", f.sites.requests())
+		}
+	})
 
 	t.Run("A cut source stops for all its topics", func(t *testing.T) {
 		f := startedNews(t)

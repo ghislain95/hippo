@@ -202,7 +202,8 @@ func heldFeeds(ctx context.Context, db querier, userID string) (map[string]heldF
 
 // correctFeed gives the source current of userID the facts of source, inside tx, and returns it as it
 // is then. Its section stays, and so do its address and link-only value when the user changed the
-// address or when the new one is taken by another of their sources. A new address or link-only value
+// address or when the new one is taken by another of their sources. A source that is link-only stays so,
+// whatever the catalogue says: its site was seen refusing the AI (RG-127). A new address or link-only value
 // also clears the validators, the last attempt and the failure, so that the source is read at
 // once and in full. A source that becomes link-only loses its summaries first (RG-112): the database
 // refuses the change while one remains.
@@ -212,6 +213,7 @@ func correctFeed(ctx context.Context, tx *sql.Tx, userID string, current heldFee
 	if own || taken {
 		source.URL, source.LinkOnly = current.URL, current.LinkOnly
 	}
+	source.LinkOnly = source.LinkOnly || current.LinkOnly
 	corrected = heldFeed{FeedSource: source, id: current.id, ownAddress: own}
 	if corrected == current {
 		return current, nil

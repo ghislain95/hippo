@@ -53,6 +53,12 @@ func TestPublicAddress(t *testing.T) {
 		{"[ff02::1]:80", false},
 		{"[64:ff9b::a00:5]:80", false},
 		{"[2002:a00:5::1]:80", false},
+		{"[::127.0.0.1]:80", false},
+		{"[::c0a8:101]:80", false},
+		{"[64:ff9b:1::c0a8:101]:80", false},
+		{"[64:ff9b:1:ffff::1]:80", false},
+		{"[2001::1]:80", false},
+		{"[2001:0:c0a8:101::1]:80", false},
 
 		// An IPv4 address mapped in IPv6 is judged as IPv4.
 		{"[::ffff:127.0.0.1]:80", false},
@@ -64,6 +70,10 @@ func TestPublicAddress(t *testing.T) {
 		{"100.128.0.0:80", true},
 		{"198.17.255.255:80", true},
 		{"172.32.0.1:80", true},
+		{"[2001:1::1]:443", true},
+		{"[2001:200::1]:443", true},
+		{"[2001:41d0:301::21]:443", true},
+		{"[2a00:1450:4007::1]:443", true},
 	}
 	for _, tc := range cases {
 		t.Run(tc.addr, func(t *testing.T) {

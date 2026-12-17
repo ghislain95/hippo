@@ -278,6 +278,7 @@ func runWith(ctx context.Context, args []string, getenv func(string) string, std
 		defer stopNews()
 	}
 
+	finder := extraction.NewFeedFinder(extraction.FeedFinderOptions{Policy: extraction.PublicAddress, Version: version})
 	server := newServer(cfg.HTTPAddr, httpapi.NewServer(httpapi.Options{
 		Store:   st,
 		Auth:    auth.NewSingleUser(userID, tokenHash),
@@ -292,7 +293,7 @@ func runWith(ctx context.Context, args []string, getenv func(string) string, std
 		// is asked under the policy of the extraction (RG-27, news-sources design D7).
 		Watch: news.NewChoices(news.ChoicesOptions{
 			Store: st, Catalogue: catalogue, CapUSD: newswriting.CapUSD, Location: paris, Now: time.Now, Logger: logger,
-			Finder: extraction.NewFeedFinder(extraction.FeedFinderOptions{Policy: extraction.PublicAddress, Version: version}),
+			Finder: finder,
 		}),
 		Categories: classification.NewService(st, logger),
 		// The statistics compare the month's spend to the very budget of the analysis guards.
@@ -306,14 +307,15 @@ func runWith(ctx context.Context, args []string, getenv func(string) string, std
 		AssetFiles: assets,
 		Logger:     logger,
 		Version:    version,
-	}), pass)
+	}), pass.Abort, finder.Abort)
 	return serve(ctx, server, logger)
 }
 
 // newServer returns the HTTP server of handler on addr, with its timeouts. When its shutdown
-// starts, the analysis is aborted: an immediate analysis in flight ends at once, nothing
-// written, and the shutdown does not wait for its answer (analyze-and-retry design D9).
-func newServer(addr string, handler http.Handler, pass *analysis.Pass) *http.Server {
+// starts, each of aborts is called: an immediate analysis or the search of a feed in flight ends at
+// once, nothing written, and the shutdown waits for no answer from outside (analyze-and-retry design
+// D9, news-sources design D7).
+func newServer(addr string, handler http.Handler, aborts ...func()) *http.Server {
 	server := &http.Server{
 		Addr:              addr,
 		Handler:           handler,
@@ -324,7 +326,9 @@ func newServer(addr string, handler http.Handler, pass *analysis.Pass) *http.Ser
 		WriteTimeout: 60 * time.Second,
 		IdleTimeout:  120 * time.Second,
 	}
-	server.RegisterOnShutdown(pass.Abort)
+	for _, abort := range aborts {
+		server.RegisterOnShutdown(abort)
+	}
 	return server
 }
 

@@ -3828,6 +3828,7 @@
           },
           "feed_ids": {
             "type": "array",
+            "maxItems": 120,
             "description": "Sources the user has, none of the general news; may be empty.",
             "items": {
               "type": "integer",
@@ -3837,6 +3838,7 @@
           },
           "catalogue_feeds": {
             "type": "array",
+            "maxItems": 120,
             "description": "Keys of sources of the catalogue, none of the general news; may be empty.",
             "items": {
               "type": "string"
@@ -3872,7 +3874,7 @@
         "properties": {
           "address": {
             "type": "string",
-            "description": "The address of a site or of a feed, with or without `https://`; 2,000 characters at most."
+            "description": "The address of a site or of a feed, with or without `https://`; 2,000 characters at most as it is asked, `https://` and percent-encoding included."
           }
         }
       },
@@ -3955,6 +3957,7 @@
           },
           "topic_ids": {
             "type": "array",
+            "maxItems": 20,
             "description": "The topics it serves, one at least for `tech`, none for `general`.",
             "items": {
               "type": "integer",

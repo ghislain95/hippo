@@ -1898,7 +1898,7 @@ export interface components {
             text?: string;
         };
         FeedLookup: {
-            /** @description The address of a site or of a feed, with or without `https://`; 2,000 characters at most. */
+            /** @description The address of a site or of a feed, with or without `https://`; 2,000 characters at most as it is asked, `https://` and percent-encoding included. */
             address: string;
         };
         /** @description A feed found, not stored. What its site wrote is plain text. */

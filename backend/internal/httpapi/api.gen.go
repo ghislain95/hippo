@@ -1172,7 +1172,7 @@ type FeedAdd struct {
 
 // FeedLookup defines model for FeedLookup.
 type FeedLookup struct {
-	// Address The address of a site or of a feed, with or without `https://`; 2,000 characters at most.
+	// Address The address of a site or of a feed, with or without `https://`; 2,000 characters at most as it is asked, `https://` and percent-encoding included.
 	Address string `json:"address"`
 }
 

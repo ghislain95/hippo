@@ -182,6 +182,13 @@ func newServer(opts Options, serve func(*handlers) StrictServerInterface) http.H
 				writeProblem(w, r, http.StatusNotImplemented, problemTypeNotImplemented, "Not implemented", "Cette fonction n'est pas encore disponible.")
 				return
 			}
+			if errors.Is(err, context.Canceled) {
+				// The client left, or the service is stopping: nothing failed, and nobody may be there to
+				// read the answer.
+				opts.Logger.InfoContext(r.Context(), "request cancelled", slog.String("route", r.Pattern))
+				writeProblem(w, r, http.StatusServiceUnavailable, problemTypeBlank, "Service unavailable", "La demande a été interrompue.")
+				return
+			}
 			opts.Logger.ErrorContext(r.Context(), "handler failed", slog.String("error", err.Error()))
 			writeProblem(w, r, http.StatusInternalServerError, problemTypeBlank, "Internal server error", "Erreur interne du serveur.")
 		},

@@ -67,8 +67,8 @@ func (c Catalogue) Feeds() (feeds store.FeedCatalogue) {
 //
 // A key is never reused nor renamed. Corrected here, the name, the media, the site and the language
 // of a source reach those who have it, and so do its address and link-only value unless they changed
-// the address. A source or a topic added here is proposed and given to nobody; a source that leaves
-// stays with those who have it.
+// the address. A link-only mark is given that way, never taken away. A source or a topic added here is
+// proposed and given to nobody; a source that leaves stays with those who have it.
 func DefaultCatalogue() Catalogue {
 	c := Catalogue{Topics: catalogueTopics()}
 	add := func(section string, starting bool, sources []CatalogueSource) {

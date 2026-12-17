@@ -295,6 +295,18 @@ func ParseChannel(body []byte) (FeedChannel, []FeedEntry, error) {
 	return channel, entries, err
 }
 
+// DeclaredFeeds are the feeds that the HTML page body, at the address page, declares.
+func DeclaredFeeds(ctx context.Context, page string, body []byte) (addresses []string) {
+	u, err := url.Parse(page)
+	if err != nil {
+		panic(err)
+	}
+	for _, feed := range declaredFeeds(ctx, siteAnswer{url: u, contentType: "text/html; charset=utf-8", body: body}) {
+		addresses = append(addresses, feed.String())
+	}
+	return addresses
+}
+
 // MaxFeedName exposes maxFeedName to the tests of extraction_test.
 const MaxFeedName = maxFeedName
 

@@ -67,8 +67,18 @@ func (c *Collector) collectUser(ctx context.Context, userID string) error {
 	}
 
 	r := round{userID: userID}
+	asked := 0
 	var silences []silence
 	for _, f := range feeds {
+		// A round may last half an hour: the user may have cut this source, or moved it, since.
+		f, err := c.store.ActiveFeed(ctx, userID, f.ID)
+		if errors.Is(err, store.ErrNotFound) {
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		asked++
 		at := c.clock.Now()
 		request := extraction.FeedRequest{URL: f.URL, ETag: f.ETag, LastModified: f.LastModified}
 		if f.LastAttemptAt != nil && f.LastAttemptAt.After(at) {
@@ -92,8 +102,11 @@ func (c *Collector) collectUser(ctx context.Context, userID string) error {
 			return ctx.Err()
 		}
 	}
+	if asked == 0 {
+		return nil
+	}
 	outcome, level := "ok", slog.LevelInfo
-	if len(silences) == len(feeds) {
+	if len(silences) == asked {
 		// No site answered: the network of the NAS is at fault, and every source stays due.
 		outcome, level = "network", slog.LevelWarn
 		silences = nil
@@ -115,7 +128,7 @@ func (c *Collector) collectUser(ctx context.Context, userID string) error {
 // articles of a whole feed only: after a reading in part, the next one asks for everything.
 func (c *Collector) saveReading(ctx context.Context, r *round, f store.Feed, at time.Time, feed extraction.Feed) {
 	entries, latest, ignored := articles(feed.Entries, f.LinkOnly, at)
-	reading := store.FeedReading{URL: f.URL, At: at, NotModified: feed.NotModified, LatestArticle: latest, Entries: entries}
+	reading := store.FeedReading{Asked: &f, At: at, NotModified: feed.NotModified, LatestArticle: latest, Entries: entries}
 	if !feed.Partial {
 		reading.ETag, reading.LastModified = feed.ETag, feed.LastModified
 	}
@@ -143,7 +156,7 @@ func (c *Collector) saveReading(ctx context.Context, r *round, f store.Feed, at 
 
 // saveFailure records that the reading of f at at failed.
 func (c *Collector) saveFailure(ctx context.Context, r *round, f store.Feed, at time.Time, failure *extraction.FeedError) {
-	if err := c.store.SaveReadingFailure(ctx, r.userID, f.ID, store.ReadingFailure{URL: f.URL, At: at, Reason: failure.Reason}); err != nil {
+	if err := c.store.SaveReadingFailure(ctx, r.userID, f.ID, store.ReadingFailure{Asked: &f, At: at, Reason: failure.Reason}); err != nil {
 		c.notSaved(ctx, f, err)
 		return
 	}
@@ -155,19 +168,14 @@ func (c *Collector) saveFailure(ctx context.Context, r *round, f store.Feed, at 
 }
 
 // notSaved logs that nothing of the reading of f was recorded: the source stays due. A stop is
-// no error, nor is a source the user gave another address meanwhile: no source is ever deleted.
+// no error, nor is a source the user moved, retried or turned on meanwhile: it is to read at once, and no
+// source is ever deleted.
 func (c *Collector) notSaved(ctx context.Context, f store.Feed, err error) {
 	if ctx.Err() != nil || errors.Is(err, store.ErrNotFound) {
 		return
 	}
 	// The store's errors name tables and statements, never a value of a row.
 	c.logger.ErrorContext(ctx, "news reading not saved", slog.String("feed", f.Key), slog.String("error", err.Error()))
-}
-
-// isArticle tells whether an entry has a title and a web link.
-func isArticle(e extraction.FeedEntry) bool {
-	_, web := capture.ProvisionalTitle(e.URL)
-	return web && e.Title != ""
 }
 
 // articles returns the entries of a feed read at at that are kept, the date of the latest one, kept
@@ -178,7 +186,7 @@ func isArticle(e extraction.FeedEntry) bool {
 func articles(entries []extraction.FeedEntry, linkOnly bool, at time.Time) (kept []store.FeedEntry, latest time.Time, ignored int) {
 	seen := map[string]bool{}
 	for _, e := range entries {
-		if !isArticle(e) || e.PublishedAt.IsZero() {
+		if !e.IsArticle() || e.PublishedAt.IsZero() {
 			ignored++
 			continue
 		}

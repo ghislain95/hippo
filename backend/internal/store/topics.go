@@ -273,11 +273,12 @@ func linkFeed(ctx context.Context, tx *sql.Tx, userID string, topicID, feedID in
 	case linkOnly && !rules.Proposed(topicKey, feedKey):
 		return ErrAIRefused
 	}
-	if _, err := tx.ExecContext(ctx,
+	// Two statements, each counted: the first leaves a source that is cut unread.
+	if err := haveRead(ctx, tx, userID, feedID,
 		`INSERT INTO feed_topics (user_id, topic_id, feed_id) VALUES (?, ?, ?) ON CONFLICT DO NOTHING`, userID, topicID, feedID); err != nil {
-		return fmt.Errorf("insert link: %w", err)
+		return err
 	}
-	return turnOn(ctx, tx, userID, feedID)
+	return haveRead(ctx, tx, userID, feedID, `UPDATE feeds SET active = 1 WHERE user_id = ? AND id = ?`, userID, feedID)
 }
 
 // UnlinkFeed unties the source feedID of userID from their topic topicID, now or before. The source is

@@ -2948,6 +2948,7 @@ components:
           description: 1 to 500 characters once its white space is collapsed. Sent to the AI each morning.
         feed_ids:
           type: array
+          maxItems: 120
           description: Sources the user has, none of the general news; may be empty.
           items:
             type: integer
@@ -2955,6 +2956,7 @@ components:
             minimum: 1
         catalogue_feeds:
           type: array
+          maxItems: 120
           description: Keys of sources of the catalogue, none of the general news; may be empty.
           items:
             type: string
@@ -2982,7 +2984,7 @@ components:
       properties:
         address:
           type: string
-          description: The address of a site or of a feed, with or without `https://`; 2,000 characters at most.
+          description: The address of a site or of a feed, with or without `https://`; 2,000 characters at most as it is asked, `https://` and percent-encoding included.
 
     FoundFeed:
       type: object
@@ -3032,6 +3034,7 @@ components:
           $ref: "#/components/schemas/NewsFeedSection"
         topic_ids:
           type: array
+          maxItems: 20
           description: The topics it serves, one at least for `tech`, none for `general`.
           items:
             type: integer

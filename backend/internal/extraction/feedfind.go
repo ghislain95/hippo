@@ -19,7 +19,10 @@ import (
 
 	"golang.org/x/net/html"
 	"golang.org/x/net/html/charset"
+	"golang.org/x/net/idna"
 	"golang.org/x/net/publicsuffix"
+
+	"github.com/ghislain95/hippo/backend/internal/capture"
 )
 
 // The search of the feed of a site, from an address the user gave (RG-127, news-sources design D7).
@@ -31,7 +34,7 @@ const (
 	FindTimeout = 30 * time.Second
 	// FindRequestTimeout bounds each of its downloads.
 	FindRequestTimeout = 10 * time.Second
-	// maxAddress is the longest address taken, in characters.
+	// maxAddress is the longest address taken, in characters, as it is typed and as it is asked.
 	maxAddress = 2_000
 	// maxDeclaredFeeds is the number of feeds asked of those a page declares.
 	maxDeclaredFeeds = 5
@@ -103,6 +106,8 @@ type FeedFinder struct {
 	fetcher                 *fetcher
 	timeout, requestTimeout time.Duration
 	busy                    chan struct{} // holds a value while a search runs
+	stopped                 context.Context
+	abort                   context.CancelFunc // ends stopped
 }
 
 // NewFeedFinder returns a finder configured by opts. Opts.Policy is required.
@@ -111,13 +116,18 @@ func NewFeedFinder(opts FeedFinderOptions) *FeedFinder {
 	if resolver == nil {
 		resolver = systemResolver{resolver: &net.Resolver{}}
 	}
+	stopped, abort := context.WithCancel(context.Background())
 	return &FeedFinder{
 		// No temporary directory: modeFeed never streams a PDF.
 		fetcher: newFetcher(opts.Policy, resolver, opts.RootCAs, opts.Version, nil),
 		timeout: cmp.Or(opts.Timeout, FindTimeout), requestTimeout: cmp.Or(opts.RequestTimeout, FindRequestTimeout),
-		busy: make(chan struct{}, 1),
+		busy: make(chan struct{}, 1), stopped: stopped, abort: abort,
 	}
 }
+
+// Abort ends the search under way and refuses every later one, with context.Canceled: the HTTP server
+// runs it when its shutdown starts, which then waits for no site. It may run more than once.
+func (f *FeedFinder) Abort() { f.abort() }
 
 // Find looks for a feed at address, the one of a site or of a feed, with or without « https:// »: there,
 // then at the first feeds the page declares, or at the usual addresses when it declares none. The
@@ -131,7 +141,7 @@ func (f *FeedFinder) Find(ctx context.Context, address string) (FoundFeed, error
 		case page.url == nil: // no page to look into
 			return FoundFeed{}, failure
 		}
-		candidates := declaredFeeds(page)
+		candidates := declaredFeeds(ctx, page)
 		if len(candidates) == 0 {
 			for _, path := range usualFeeds {
 				candidates = append(candidates, &url.URL{Scheme: page.url.Scheme, Host: page.url.Host, Path: path})
@@ -182,10 +192,13 @@ func (f *FeedFinder) search(caller context.Context, address string, find func(co
 	}
 	ctx, cancel := context.WithTimeout(caller, f.timeout)
 	defer cancel()
+	defer context.AfterFunc(f.stopped, cancel)()
 	found, err := f.alone(ctx, func() (FoundFeed, error) { return find(ctx, target) })
 	switch {
 	case caller.Err() != nil: // a stop says nothing of the site
 		return FoundFeed{}, fmt.Errorf("find feed: %w", caller.Err())
+	case f.stopped.Err() != nil:
+		return FoundFeed{}, fmt.Errorf("find feed: %w", f.stopped.Err())
 	case err != nil && ctx.Err() != nil:
 		return FoundFeed{}, &FindError{Reason: FindUnreachable}
 	}
@@ -214,11 +227,34 @@ func siteAddress(address string) (*url.URL, bool) {
 		address = "https://" + address
 	}
 	target, err := url.Parse(address)
-	if err != nil || target.User != nil || !isSite(target) {
+	if err != nil || target.User != nil {
 		return nil, false
 	}
-	target.Fragment, target.RawFragment = "", ""
-	return target, true
+	target = oneForm(target)
+	return target, isSite(target) && len(target.String()) <= maxAddress
+}
+
+// oneForm is u as it is asked, kept and compared: without user, password nor fragment, its host in
+// lower case, in ASCII (RFC 5891) and without its final dot, its port only when it is not the one of
+// its scheme. Two ways to write one address are then one source (RG-127).
+func oneForm(u *url.URL) *url.URL {
+	one := *u
+	one.User, one.Fragment, one.RawFragment = nil, "", ""
+	host, port := strings.ToLower(strings.TrimSuffix(u.Hostname(), ".")), u.Port()
+	if ascii, err := idna.Lookup.ToASCII(host); err == nil {
+		host = ascii
+	}
+	if n, err := strconv.ParseUint(port, 10, 16); err == nil {
+		port = strconv.FormatUint(n, 10)
+	}
+	if strings.Contains(host, ":") { // IPv6
+		host = "[" + host + "]"
+	}
+	one.Host = host
+	if port != "" && (one.Scheme != "http" || port != "80") && (one.Scheme != "https" || port != "443") {
+		one.Host += ":" + port
+	}
+	return &one
 }
 
 // isSite tells whether u may be asked: http or https, a name with a dot or an IP address, which the
@@ -291,14 +327,17 @@ func (f *FeedFinder) found(ctx context.Context, target *url.URL, feed siteAnswer
 		site, host = *link, link.Hostname()
 	}
 	host = strings.TrimPrefix(strings.ToLower(strings.TrimSuffix(host, ".")), "www.")
+	if read, err := idna.Display.ToUnicode(host); err == nil {
+		host = read // as a reader writes it
+	}
 	return FoundFeed{
-		URL: target.String(), FinalURL: feed.url.String(),
+		URL: target.String(), FinalURL: oneForm(feed.url).String(),
 		Name: firstOf(feed.channel.Name, host), Site: host, Language: feed.channel.Language,
 		LinkOnly: f.refusesAI(ctx, feed.entries, &site), Entries: feed.entries,
 	}
 }
 
-// refusesAI tells whether the rules of their sites refuse the AI the pages of the latest entries, all
+// refusesAI tells whether the rules of their sites refuse the AI the pages of the latest articles, all
 // of them, or the first page of site without any. Rules that cannot be read refuse nothing here: the
 // article of each morning is checked again, strictly (RG-121).
 func (f *FeedFinder) refusesAI(ctx context.Context, entries []FeedEntry, site *url.URL) bool {
@@ -307,12 +346,10 @@ func (f *FeedFinder) refusesAI(ctx context.Context, entries []FeedEntry, site *u
 		fetcher: f.fetcher, robotsTimeout: RobotsTimeout, robotsLeft: f.timeout, now: time.Now, sites: map[string]siteRules{},
 	}
 	var pages []*url.URL
-	for _, e := range LatestEntries(entries, robotsPages) {
-		page, err := url.Parse(e.URL)
-		if err != nil {
-			return false
+	for _, e := range LatestArticles(entries, robotsPages) {
+		if page, err := url.Parse(e.URL); err == nil {
+			pages = append(pages, page)
 		}
-		pages = append(pages, page)
 	}
 	if len(pages) == 0 {
 		pages = []*url.URL{{Scheme: site.Scheme, Host: site.Host, Path: "/"}}
@@ -325,25 +362,32 @@ func (f *FeedFinder) refusesAI(ctx context.Context, entries []FeedEntry, site *u
 	return true
 }
 
-// LatestEntries are the n entries of a feed published last, the latest first; those without a date come
-// after the others, in the order of the feed.
-func LatestEntries(entries []FeedEntry, n int) []FeedEntry {
-	latest := slices.Clone(entries)
+// IsArticle tells whether an entry has a title and a web link.
+func (e FeedEntry) IsArticle() bool {
+	_, web := capture.ProvisionalTitle(e.URL)
+	return web && e.Title != ""
+}
+
+// LatestArticles are the n articles of a feed published last, the latest first; those without a date
+// come after the others, in the order of the feed.
+func LatestArticles(entries []FeedEntry, n int) []FeedEntry {
+	latest := slices.DeleteFunc(slices.Clone(entries), func(e FeedEntry) bool { return !e.IsArticle() })
 	slices.SortStableFunc(latest, func(a, b FeedEntry) int { return b.PublishedAt.Compare(a.PublishedAt) })
 	return latest[:min(n, len(latest))]
 }
 
 // declaredFeeds are the first addresses of feeds that the head of a page declares, in its order, each
-// once and other than its own. It reads tags one by one, without building a tree.
-func declaredFeeds(page siteAnswer) (feeds []*url.URL) {
+// once and other than its own, until ctx is done. It reads tags one by one, without building a tree.
+func declaredFeeds(ctx context.Context, page siteAnswer) (feeds []*url.URL) {
 	decoded, err := charset.NewReader(bytes.NewReader(page.body), page.contentType)
 	if err != nil {
 		return nil
 	}
 	tokens := html.NewTokenizer(decoded)
 	tokens.SetMaxBuf(maxPageToken)
-	base, seen := page.url, map[string]bool{page.url.String(): true}
-	for len(feeds) < maxDeclaredFeeds {
+	base, based := page.url, false
+	seen := map[string]bool{oneForm(page.url).String(): true}
+	for len(feeds) < maxDeclaredFeeds && ctx.Err() == nil {
 		kind := tokens.Next()
 		if kind == html.ErrorToken { // the end, or a token too long
 			break
@@ -352,7 +396,9 @@ func declaredFeeds(page siteAnswer) (feeds []*url.URL) {
 			continue
 		}
 		name, more := tokens.TagName()
-		isBase := string(name) == "base"
+		// The first base that has an address counts alone, as HTML says: each one read after the one
+		// before would also make it longer.
+		isBase := string(name) == "base" && !based
 		if !isBase && string(name) != "link" {
 			continue
 		}
@@ -371,18 +417,21 @@ func declaredFeeds(page siteAnswer) (feeds []*url.URL) {
 		}
 		rels := strings.Fields(strings.ToLower(rel))
 		isFeed := feedTypes[mediaType] && slices.Contains(rels, "alternate") && !slices.Contains(rels, "stylesheet")
-		if href == "" || len(href) > maxAddress || !isBase && !isFeed {
+		if href == "" || !isBase && !isFeed {
 			continue
 		}
+		based = based || isBase
 		target, err := base.Parse(href)
-		if err != nil || !isSite(target) {
+		if err != nil {
+			continue
+		}
+		if target = oneForm(target); !isSite(target) || len(target.String()) > maxAddress {
 			continue
 		}
 		if isBase {
 			base = target
 			continue
 		}
-		target.User, target.Fragment, target.RawFragment = nil, "", ""
 		if address := target.String(); !seen[address] {
 			seen[address] = true
 			feeds = append(feeds, target)

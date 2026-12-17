@@ -230,8 +230,11 @@ func (c *Choices) Follow(ctx context.Context, userID string, topic NewTopic) (st
 	if followed.Text, err = checkWords("text", topic.Text, maxTopicText); err != nil {
 		return store.FollowedTopic{}, err
 	}
-	if err := checkIDs("feed_ids", topic.FeedIDs); err != nil {
+	if err := checkIDs("feed_ids", topic.FeedIDs, MaxFeeds); err != nil {
 		return store.FollowedTopic{}, err
+	}
+	if len(topic.CatalogueFeeds) > MaxFeeds {
+		return store.FollowedTopic{}, &ValidationError{Field: "catalogue_feeds", Reason: "too long"}
 	}
 	if topic.Key != nil {
 		if followed.Key = *topic.Key; !slices.ContainsFunc(c.catalogue.Topics, func(t CatalogueTopic) bool { return t.Key == followed.Key }) {
@@ -313,8 +316,9 @@ func (c *Choices) Lookup(ctx context.Context, userID, address string) (Found, er
 		key = known.Key
 	}
 	// The address first: the source of the catalogue may have another one, of the user's.
-	if found.FeedID = indexOf(feeds).find("", feed.URL, feed.FinalURL); found.FeedID == 0 {
-		found.FeedID = indexOf(feeds).find(key)
+	index := indexOf(feeds)
+	if found.FeedID = index.find("", feed.URL, feed.FinalURL); found.FeedID == 0 {
+		found.FeedID = index.find(key)
 	}
 	return found, nil
 }
@@ -346,7 +350,7 @@ func (c *Choices) find(ctx context.Context, address string, search func(context.
 func perWeek(entries []extraction.FeedEntry, now time.Time) int {
 	recent, oldest := 0, now
 	for _, e := range entries {
-		if !isArticle(e) || e.PublishedAt.IsZero() {
+		if !e.IsArticle() || e.PublishedAt.IsZero() {
 			continue
 		}
 		if e.PublishedAt.Before(oldest) {
@@ -362,8 +366,7 @@ func perWeek(entries []extraction.FeedEntry, now time.Time) int {
 
 // latestTitles are the titles of the latest articles of a feed, in plain text.
 func latestTitles(entries []extraction.FeedEntry) (titles []string) {
-	articles := slices.DeleteFunc(slices.Clone(entries), func(e extraction.FeedEntry) bool { return !isArticle(e) })
-	for _, e := range extraction.LatestEntries(articles, shownTitles) {
+	for _, e := range extraction.LatestArticles(entries, shownTitles) {
 		titles = append(titles, e.Title)
 	}
 	return titles
@@ -389,7 +392,7 @@ func (c *Choices) Add(ctx context.Context, userID string, added NewSource) (Sour
 	case (added.Section == store.SectionGeneral) != (len(added.TopicIDs) == 0):
 		return Source{}, &ValidationError{Field: "topic_ids", Reason: "none for a general source, one at least for another"}
 	}
-	if err := checkIDs("topic_ids", added.TopicIDs); err != nil {
+	if err := checkIDs("topic_ids", added.TopicIDs, MaxTopics); err != nil {
 		return Source{}, err
 	}
 	var feed store.NewFeed
@@ -443,7 +446,7 @@ func (c *Choices) readNew(ctx context.Context, userID, address string) (store.Ne
 func (c *Choices) mediaOf(site string, feeds []store.ChosenFeed) string {
 	domain := extraction.SiteDomain(site)
 	for _, f := range feeds {
-		if f.Site != "" && extraction.SiteDomain(f.Site) == domain {
+		if extraction.SiteDomain(f.Site) == domain {
 			return f.Media
 		}
 	}
@@ -541,7 +544,12 @@ func isVisible(r rune) bool {
 	return unicode.IsLetter(r) || unicode.IsNumber(r) || unicode.IsPunct(r) || unicode.IsSymbol(r)
 }
 
-func checkIDs(field string, ids []int64) error {
+// checkIDs refuses more identifiers than could ever be accepted, each one costing a write, and those
+// below 1.
+func checkIDs(field string, ids []int64, limit int) error {
+	if len(ids) > limit {
+		return &ValidationError{Field: field, Reason: "too long"}
+	}
 	if slices.ContainsFunc(ids, func(id int64) bool { return id < 1 }) {
 		return &ValidationError{Field: field, Reason: "below 1"}
 	}

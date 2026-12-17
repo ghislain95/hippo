@@ -92,11 +92,16 @@ A source SHALL be `cut` when the user cut it; else `unused` when it is not gener
 - **THEN** the answer is `409 news-limit`, and the user has no source more
 
 ### Requirement: The words of a topic are changed, or the topic is forgotten
-`PATCH /api/news/topics/{topic_id}` SHALL change the name, the words or both. `DELETE` SHALL forget the topic, its words and its links, and nothing else: its sources stay, and an edition already made keeps its name. An unknown topic SHALL answer `404` (RG-126).
+`PATCH /api/news/topics/{topic_id}` SHALL change the name, the words or both. `DELETE` SHALL forget the topic, its words and its links, and nothing else: its sources stay, and an edition already made keeps its name. An unknown topic SHALL answer `404`, and so SHALL a topic already forgotten, whatever was followed since (RG-126).
 
 #### Scenario: New words are kept as given
 - **WHEN** the user changes the words of a topic, then its name
 - **THEN** each answer is `200`, and the choices hold both, with the same sources
+
+#### Scenario: A topic forgotten twice takes no other one with it
+- **GIVEN** a topic the user stopped following, then another one they created
+- **WHEN** the first request is sent again
+- **THEN** the answer is `404`, and the other topic is still there with its words
 
 #### Scenario: A topic no longer followed is proposed again in the words of Hippo
 - **GIVEN** a topic of the catalogue whose words the user changed, with a source it shares and one it alone uses
@@ -131,7 +136,17 @@ A source SHALL be `cut` when the user cut it; else `unused` when it is not gener
 - **THEN** the answers are `409 ai-refused` twice, nothing written, then `204`, and the source serves that topic alone
 
 ### Requirement: A source is cut everywhere and turned on again
-`PATCH /api/news/feeds/{feed_id}` with `active` SHALL cut any source, general or not, or turn it on again, its links and its articles kept (RG-127).
+`PATCH /api/news/feeds/{feed_id}` with `active` SHALL cut any source, general or not, or turn it on again, its links and its articles kept. A source cut SHALL receive no request from then on, a round of readings under way included. A source that becomes to read, turned on or used by a topic again, SHALL be read without waiting for the next reading time (RG-111, RG-127).
+
+#### Scenario: A source that is read again does not wait for the next reading time
+- **GIVEN** a source cut and one that no topic uses any more, both read at 07:00
+- **WHEN** the user turns the first on and ties the second to its topic at 07:40, and 15 minutes pass
+- **THEN** the site of each received one request, and no other site any
+
+#### Scenario: A source cut during a round is not asked
+- **GIVEN** a round of readings under way
+- **WHEN** the user cuts a source that is still to be asked
+- **THEN** its site receives no request
 
 #### Scenario: A cut source stops for all its topics
 - **GIVEN** a source tied to three topics, and a general one
@@ -170,7 +185,7 @@ A source SHALL be `cut` when the user cut it; else `unused` when it is not gener
 - **THEN** each answer is `400 invalid-url`, and no site receives a request
 
 ### Requirement: Looking for a feed reaches the public internet only, for a bounded time
-Looking for a feed, adding, correcting and retrying a source SHALL contact a public address only, redirections and declared feeds included, and answer `400 address-not-public` otherwise. They SHALL read 2 MB at most of each answer once decompressed, ask for six feeds at most, and end within 30 seconds with `409 site-unreachable` when the site gives nothing usable. They SHALL send nothing about the user (RG-27, RG-92).
+Looking for a feed, adding, correcting and retrying a source SHALL contact a public address only, redirections and declared feeds included, and answer `400 address-not-public` otherwise. They SHALL read 2 MB at most of each answer once decompressed, ask for six feeds at most, and end within 30 seconds with `409 site-unreachable` when the site gives nothing usable, however the page is written. The end of the caller or of the service SHALL end them. They SHALL send nothing about the user (RG-27, RG-92).
 
 #### Scenario: A local address is never contacted
 - **GIVEN** a server on the home network
@@ -206,7 +221,7 @@ The rules of `robots.txt` for `Claude-User` SHALL be read for the pages of the l
 - **THEN** the answer is `201` with a source that is not link-only
 
 ### Requirement: A source is added once, as its own site gives it
-`POST /api/news/feeds` SHALL read the address again and add the source as it was just read, to the Actualités or to at least one topic, or add a source of the catalogue by its key. It SHALL be refused, nothing written, with `409 already-followed` when the user has this address, its form aside (RG-05), `400 unknown-topic`, and `409 news-limit` beyond 120 sources read. An added source whose site shares its domain with another source SHALL be of the same media (RG-05, RG-115, RG-127).
+`POST /api/news/feeds` SHALL read the address again and add the source as it was just read, to the Actualités or to at least one topic, or add a source of the catalogue by its key. It SHALL be refused, nothing written, with `409 already-followed` when the user has this address, its form aside (RG-05, and the case, the alphabet and the usual port of its host), `400 unknown-topic`, and `409 news-limit` beyond 120 sources read. An added source whose site shares its domain with another source SHALL be of the same media (RG-05, RG-115, RG-127).
 
 #### Scenario: A source is added to two topics
 - **GIVEN** the feed of a site
@@ -245,6 +260,11 @@ The rules of `robots.txt` for `Claude-User` SHALL be read for the pages of the l
 - **GIVEN** a source failing for three days
 - **WHEN** the user retries it, its site still failing
 - **THEN** the answer is `409 site-unreachable`, and the source fails since the same time, with the same last attempt
+
+#### Scenario: A retry during a round is not undone by it
+- **GIVEN** a source failing for three days, asked by a round of readings
+- **WHEN** its site answers a retry of the user, then fails to answer the request of the round
+- **THEN** the source is no longer failing, and its articles are there at the next round
 
 #### Scenario: A retry while the edition is made loses no article
 - **GIVEN** a source failing, whose site answers again with an article, and an edition being made

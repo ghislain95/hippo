@@ -113,6 +113,28 @@ func TestLookupFeed(t *testing.T) {
 		}
 	})
 
+	t.Run("a feed found can be added, however its address was typed", func(t *testing.T) {
+		f := startedNews(t)
+		const path = "/le-caf%C3%A9"
+		f.sites.page("xn--caf-dma.example/", declaring("/le-café"))
+		f.sites.feed("xn--caf-dma.example/le-café", "Le Café")
+		found := f.found(t, "Café.example")
+		if found.URL != "https://xn--caf-dma.example"+path || found.Site != "xn--caf-dma.example" && found.Site != "café.example" {
+			t.Errorf("found %+v, want the address as it is asked", found)
+		}
+		feed := f.added(t, found.URL)
+		f.unchangedBy(t, func() {
+			for _, again := range []string{"café.example" + path, "https://CAFÉ.example:443/le-café", "xn--caf-dma.example./le-café"} {
+				assertProblemType(t, f.add(t, again), http.StatusConflict, problemAlreadyFollowed)
+			}
+		})
+		// What is too long once encoded is refused everywhere: kept, it could never be asked again.
+		long := "gazette.example/" + strings.Repeat("é", 900)
+		for _, resp := range []*http.Response{f.lookup(t, long), f.add(t, long), f.patchFeed(t, feed.ID, members{"address": long})} {
+			assertProblemType(t, resp, http.StatusBadRequest, problemInvalidURL)
+		}
+	})
+
 	t.Run("An address that is not one is refused", func(t *testing.T) {
 		f := startedNews(t)
 		marais := f.choices(t).source(t, "le-marais").ID
@@ -218,9 +240,9 @@ func TestLookupSafety(t *testing.T) {
 // TestLookupTime depends on short time limits: it is not parallel.
 func TestLookupTime(t *testing.T) {
 	t.Run("A site that never ends its answer is given up", func(t *testing.T) {
-		const allowed = 2 * time.Second
+		// One request could last an hour: the search ends by the time it is allowed, or never.
 		f := newNewsFixture(t, func(_ *news.ChoicesOptions, finder *extraction.FeedFinderOptions) {
-			finder.Timeout, finder.RequestTimeout = allowed, allowed
+			finder.Timeout, finder.RequestTimeout = 2*time.Second, time.Hour
 		})
 		f.start(t, f.userID)
 		asked := make(chan struct{}, 1)
@@ -232,16 +254,8 @@ func TestLookupTime(t *testing.T) {
 				time.Sleep(50 * time.Millisecond)
 			}
 		})
-		type outcome struct {
-			resp *http.Response
-			took time.Duration
-		}
-		done := make(chan outcome, 1)
-		go func() {
-			start := time.Now()
-			resp := f.lookup(t, "gazette.example")
-			done <- outcome{resp, time.Since(start)}
-		}()
+		done := make(chan *http.Response, 1)
+		go func() { done <- f.lookup(t, "gazette.example") }()
 		<-asked
 		// The API answers meanwhile, the writes of the choices included.
 		f.patched(t, f.choices(t).source(t, "le-marais").ID, members{"active": false})
@@ -251,11 +265,7 @@ func TestLookupTime(t *testing.T) {
 			t.Error("the search was over before the API answered")
 		default:
 		}
-		o := <-done
-		assertProblemType(t, o.resp, http.StatusConflict, problemSiteUnreachable)
-		if o.took > 2*allowed {
-			t.Errorf("the search took %s, want %s at most", o.took, allowed)
-		}
+		assertProblemType(t, <-done, http.StatusConflict, problemSiteUnreachable)
 	})
 }
 
@@ -282,6 +292,45 @@ func TestLookupRobots(t *testing.T) {
 		entries := storetest.FeedEntries(t, f.dbPath, f.userID)
 		if len(entries) != 1 || entries[0].Title != "Une dune" || entries[0].Summary != "" || !entries[0].LinkOnly {
 			t.Errorf("articles %+v, want one without summary", entries)
+		}
+	})
+
+	t.Run("A refusal of the AI seen once stays after an update", func(t *testing.T) {
+		f := startedNews(t)
+		article := func(host string) string {
+			return strings.ReplaceAll(feedItem("a", inParis(t, "2026-12-15 04:00")), "articles.example", host)
+		}
+		for _, host := range []string{"rose.example", "gazette.example"} {
+			f.sites.feed(host+"/feed", "La Rose", article(host))
+			f.sites.refuseClaude(host)
+		}
+		if feed := f.added(t, "rose.example/feed"); !feed.LinkOnly || feed.Name != "Nom rose" {
+			t.Errorf("source %+v, want the one of the catalogue, link-only", feed)
+		}
+		rose := f.choices(t).source(t, "rose").ID
+		restart := func(url string) {
+			t.Helper()
+			catalogue := testCatalogue()
+			catalogue.Sources[4].URL = url // rose
+			if _, err := f.store.ApplyCatalogue(t.Context(), f.userID, catalogue.Feeds()); err != nil {
+				t.Fatal(err)
+			}
+		}
+		restart("https://rose.example/feed")
+		f.round(t, "2026-12-15 05:00")
+		restart("https://rose.example/nouveau") // the mark stays with another address of the catalogue
+		if feed := f.choices(t).source(t, "rose"); !feed.LinkOnly || feed.URL != "https://rose.example/nouveau" {
+			t.Errorf("source %+v, want it link-only still, at the new address", feed)
+		}
+		for _, e := range storetest.FeedEntries(t, f.dbPath, f.userID) {
+			if e.FeedKey == "rose" && e.Summary != "" {
+				t.Errorf("article %+v, want no summary", e)
+			}
+		}
+		// The user may look again: its site then says.
+		f.sites.status("rose.example/robots.txt", http.StatusNotFound)
+		if feed := f.patched(t, rose, members{"address": "rose.example/feed"}); feed.LinkOnly {
+			t.Errorf("source %+v, want what its site says now", feed)
 		}
 	})
 

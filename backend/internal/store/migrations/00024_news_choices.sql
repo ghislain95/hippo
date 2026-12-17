@@ -18,8 +18,9 @@ UPDATE feeds SET etag = NULL, last_modified = NULL;
 CREATE UNIQUE INDEX feeds_id_user ON feeds (id, user_id);              -- target of the key of feed_topics
 
 -- The topics a user follows (RG-126): a row is a followed topic, deleted when it is no longer.
+-- The id of a topic deleted is never given again: an old request about it must not reach another one.
 CREATE TABLE topics (
-    id         INTEGER PRIMARY KEY,
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
     user_id    TEXT    NOT NULL REFERENCES users (id),
     key        TEXT,                                                   -- in the catalogue; NULL: created by the user
     name       TEXT    NOT NULL CHECK (length(name) BETWEEN 1 AND 40),
