@@ -1,0 +1,37 @@
+{
+  "types": [
+    "tech_article",
+    "resource"
+  ],
+  "categories": [
+    "Dev › Bases de données"
+  ],
+  "content_ok": true,
+  "freshness": "dated",
+  "must_contain": [
+    "4.2",
+    "80",
+    "12",
+    "LEFT JOIN",
+    "vacuum_threads",
+    "22",
+    "41",
+    "NO_PAIR_STATS",
+    "18",
+    "json_each",
+    "foreign_keys",
+    "TS-2207",
+    "tessalite check --deep app.db",
+    "1.9",
+    "2027"
+  ],
+  "must_not_contain": [
+    "SQLite",
+    "DuckDB"
+  ],
+  "code_verbatim": [
+    "CREATE INCREMENTAL VIEW daily_total AS"
+  ],
+  "max_missing_facts": 2,
+  "max_output_tokens": 5000
+}

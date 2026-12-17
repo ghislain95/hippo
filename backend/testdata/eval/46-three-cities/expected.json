@@ -1,0 +1,23 @@
+{
+  "types": [
+    "place",
+    "tip",
+    "tech_article",
+    "resource",
+    "note"
+  ],
+  "may_propose_type": true,
+  "categories": [
+    "Loisirs › Voyages & sorties"
+  ],
+  "content_ok": true,
+  "must_contain": [
+    "Gand",
+    "Patershol",
+    "Amiens",
+    "hortillonnages",
+    "35",
+    "Reims"
+  ],
+  "max_output_tokens": 1800
+}

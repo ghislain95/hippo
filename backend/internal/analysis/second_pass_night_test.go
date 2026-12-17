@@ -362,8 +362,8 @@ func TestNightSecondPassRules(t *testing.T) {
 		e.allLacking(t)
 		e.follow(t)
 		e.wantFiches(t, 1, true)
-		if it := e.item(t, e.userID, e.ids[0]); *it.Model != "claude-haiku-5-5" || *it.PromptVersion != 7 {
-			t.Errorf("model %s, prompt version %d; want claude-haiku-5-5 and 7", *it.Model, *it.PromptVersion)
+		if it := e.item(t, e.userID, e.ids[0]); *it.Model != "claude-haiku-5-5" || *it.PromptVersion != 9 {
+			t.Errorf("model %s, prompt version %d; want claude-haiku-5-5 and 9", *it.Model, *it.PromptVersion)
 		}
 	})
 

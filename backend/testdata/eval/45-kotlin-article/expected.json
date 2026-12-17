@@ -1,0 +1,22 @@
+{
+  "types": [
+    "tech_article",
+    "tip"
+  ],
+  "categories": [],
+  "may_propose_category": true,
+  "proposed_under": [
+    "Dev"
+  ],
+  "content_ok": true,
+  "must_contain": [
+    "OrderId",
+    "JvmInline",
+    "List<OrderId>",
+    "nullable"
+  ],
+  "must_not_contain": [
+    "Scala"
+  ],
+  "max_output_tokens": 2500
+}
