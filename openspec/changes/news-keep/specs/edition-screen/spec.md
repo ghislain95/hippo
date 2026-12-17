@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: A news item is kept from its unfolded event
-An unfolded event SHALL end with « Garder » and « L'article de <medium>, avec sa fiche la nuit prochaine. ». Pressing it SHALL capture the link of that article once, public, without a note, with the source `rss`, through the queue of the captures, with or without network; the event SHALL then show « Gardée » in place of the button. A folded event SHALL have no such button. It SHALL work for the previous mornings too (RG-06, RG-08, RG-97, RG-125).
+An unfolded event SHALL end with « Garder » and « <medium>, avec sa fiche la nuit prochaine. ». Pressing it SHALL capture the link of that article once, public, without a note, with the source `rss`, through the queue of the captures, with or without network; the event SHALL then show « Gardée » in place of the button. A folded event SHALL have no such button. It SHALL work for the previous mornings too (RG-06, RG-08, RG-97, RG-125).
 
 #### Scenario: A news item is kept in one gesture
 - **GIVEN** an event of one article of « Octet », unfolded, and a server that answers
@@ -29,7 +29,7 @@ The article proposed SHALL be, among those whose medium accepts the AI, the one 
 #### Scenario: The most cited article is proposed
 - **GIVEN** an event whose articles are of « Le Cap », which refuses the AI, « Octet », named by one sentence, and « La Dune », named by two
 - **WHEN** it is unfolded
-- **THEN** « L'article de La Dune, avec sa fiche la nuit prochaine. » is shown
+- **THEN** « La Dune, avec sa fiche la nuit prochaine. » is shown
 
 #### Scenario: Another medium is chosen
 - **GIVEN** the same event
@@ -42,12 +42,12 @@ The article proposed SHALL be, among those whose medium accepts the AI, the one 
 - **THEN** « Autre média » is absent
 
 ### Requirement: A medium that refuses the AI is kept as a link, said before
-When the article proposed or chosen refuses the AI, the button SHALL be « Garder le lien », with « L'article de <medium>, sans fiche : son site refuse l'IA. »; once kept, the event SHALL say « <medium>, sans fiche » (RG-112, RG-125).
+When the article proposed or chosen refuses the AI, the button SHALL be « Garder le lien », with « <medium>, sans fiche : son site refuse l'IA. »; once kept, the event SHALL say « <medium>, sans fiche » (RG-112, RG-125).
 
 #### Scenario: An event told only by media that refuse the AI
 - **GIVEN** an event without a sentence, of two articles of « Le Cap » and « La Vigie », both refusing the AI
 - **WHEN** it is unfolded, then « Garder le lien » pressed
-- **THEN** « L'article de Le Cap, sans fiche : son site refuse l'IA. » was shown, then « Gardée » and « Le Cap, sans fiche »
+- **THEN** « Le Cap, sans fiche : son site refuse l'IA. » was shown, then « Gardée » and « Le Cap, sans fiche »
 
 ### Requirement: An event says that it is in the library
 An event one of whose pages is an item of the copy, compared by their normalised URL, SHALL say « Gardée » when the item was kept from an edition, « Déjà dans ta bibliothèque » otherwise, folded too, on every iPhone; of several, the one kept from an edition first; unfolded it SHALL offer « Ouvrir », which opens the item. Once the item is deleted, it SHALL offer « Garder » again (RG-04, RG-05, RG-79, RG-125).
@@ -68,7 +68,7 @@ An event one of whose pages is an item of the copy, compared by their normalised
 - **THEN** « Garder » is offered again
 
 ### Requirement: Keeping can be undone while nothing would be lost
-« Annuler » SHALL be offered beside « Gardée », without confirmation, until the capture is being sent, then, with the network, while the item has no fiche, no capture note, no annotation, no category, no tag and no pin, and is not in the batch of the night. It SHALL remove the capture that still waits, then delete the item at once if it is on the server, after asking the server what it has become. It SHALL NOT be offered for an item that was not kept from an edition. A deletion that fails SHALL be said and change nothing (RG-79, RG-102, RG-125).
+« Annuler » SHALL be offered beside « Gardée », without confirmation, until the capture is being sent, then, with the network, while the item has no fiche, no capture note, no annotation, no type chosen by hand, no category, no tag and no pin, and is not in the batch of the night. It SHALL remove the capture that still waits, then delete the item at once if it is on the server, after asking the server what it has become. It SHALL NOT be offered for an item that was not kept from an edition. While another action waits for the server, it SHALL say so and ask nothing. A deletion that fails SHALL be said and change nothing (RG-79, RG-102, RG-125).
 
 #### Scenario: Keeping is undone before it was sent
 - **GIVEN** an event kept without network
@@ -81,7 +81,7 @@ An event one of whose pages is an item of the copy, compared by their normalised
 - **THEN** the server received one `DELETE` of that item, no confirmation was asked, « Garder » is offered again, and the item is no longer in the library
 
 #### Scenario: An item with something to lose is not undone here
-- **GIVEN** events whose items, kept from them, have a fiche, an annotation, a category, a tag, a pin, a category waiting to be sent, and one in the batch of the night
+- **GIVEN** events whose items, kept from them, have a fiche, an annotation, a type corrected by hand, a category, a tag, a pin, a category waiting to be sent, and one in the batch of the night
 - **WHEN** each is unfolded
 - **THEN** « Ouvrir » is offered, and « Annuler » is not
 
@@ -122,7 +122,7 @@ An unfolded event with sentences SHALL say « Texte rédigé par l'IA à partir 
 - **THEN** the first says « Texte rédigé par l'IA à partir des médias cités. », the second « Titres des médias, sans texte de l'IA. »
 
 ### Requirement: Keeping is usable with VoiceOver and at any text size
-« Garder », « Autre média », « Ouvrir » and « Annuler » SHALL be buttons at least 44 points high that name the event or its medium. « Gardée » SHALL be part of the label of the folded event. Once « Garder » is pressed, the focus of VoiceOver SHALL be on « Gardée »; once undone, on « Garder » (RG-122, RG-125).
+« Garder », « Autre média », « Ouvrir » and « Annuler » SHALL be buttons at least 44 points high that name the event or its medium. « Gardée » SHALL be part of the label of the folded event. Once « Garder » is pressed, the focus of VoiceOver SHALL be on « Gardée »; once undone, on « Garder »; what a sync brings or removes afterwards SHALL NOT take it (RG-122, RG-125).
 
 #### Scenario: The focus follows the gesture
 - **GIVEN** an unfolded event

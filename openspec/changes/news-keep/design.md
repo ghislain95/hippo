@@ -17,7 +17,7 @@ See `proposal.md` for the why and the decisions of Ghislain. What the code gives
 
 ## What it touches
 
-- **Go**: `internal/store` (migration, `editions.go`, `editions_read.go`, `items.go`, `extraction.go`, `analysis.go`, `batches.go`, `review.go`, new `kept_article.go`), `internal/capture`, `internal/extraction` (`worker.go`, `site.go`), `internal/edition/try.go`, `internal/analysis` (`immediate.go`, `requests.go`), `internal/httpapi` (`items.go`, `editions.go`, `analyze.go`, `problem.go`).
+- **Go**: `internal/store` (migration, `editions.go`, `editions_read.go`, `items.go`, `extraction.go`, `analysis.go`, `batches.go`, `review.go`, new `kept_article.go`), `internal/capture`, `internal/extraction` (`worker.go`, `site.go`), `internal/edition/try.go`, `internal/analysis` (`immediate.go`, `requests.go`, `pass.go`), `internal/httpapi` (`items.go`, `editions.go`, `analyze.go`, `problem.go`).
 - **`api/openapi.yaml`**: `CaptureSource`, `Item`, `ItemSummary`, `EditionArticle`, the table of the problem types, `analyzeItem`; next minor version.
 - **App**: `features/edition` (new `KeepRow`, `keep.ts`, `AiMark`), `features/offline` (`schema.ts`, `captures.ts`, `captureReplay.ts`, `sync.ts`, `apply.ts`, new `kept.ts`, `normalizeUrl.ts`), `features/capture/ToSendBlock`, `features/fiche` (`notices.ts`, `AnalysisState`, `texts.ts`), `features/library/itemText.ts`.
 - **Migration**: one new file, `00023_news_keep.sql`; the number is checked again just before the merge.
@@ -56,23 +56,24 @@ Categories and tags that Ghislain gives to a link-only item keep being named to 
 
 ### D3. The refusal is decided before the page is loaded
 
-In the worker, for an item of source `rss`, once the attempt is recorded (the count of the network outages is on its row) and before the fallback of an attempt that a crash cut:
+In the worker, for an item of source `rss`:
 
-1. `store.KeptArticle(ctx, userID, normalizedURL)`: the medium and title of the latest edition of the user that holds the page, and `LinkOnly`, true when **any** edition article or feed entry of the user with that URL is link-only. True: written at once, no request.
-2. Otherwise the `robots.txt` of the site that will be asked, through the reader of the edition: `www.youtube.com` for a video, whatever its link. Refused or unreadable: link-only (RG-121: unreadable is a refusal).
-3. The page is loaded as for any link. Its final address is checked in the same way when it is not the one asked, right after the answer and whatever its status: a refusal there drops what was read, and a fallback of a refusing site would be sent too.
+1. `store.KeptArticle(ctx, userID, normalizedURL)`: the medium and title of the latest edition of the user that holds the page, and `LinkOnly`, true when **any** edition article or feed entry of the user with that URL is link-only. True: written at once, no request. So is an item whose attempt a crash cut: where its page led is unknown, its site may refuse the AI, and the fallback of any other link would be sent.
+2. Otherwise, once the attempt is recorded (the count of the network outages is on its row), the `robots.txt` of the site that will be asked, through the reader of the edition: `www.youtube.com` for a video, whatever its link. Refused or unreadable: link-only (RG-121: unreadable is a refusal).
+3. The page is loaded as for any link. The last address asked, after the redirects, is checked in the same way, whatever it answered and even when it did not (`fetch` gives it along with its error: connection cut, time over, TLS): a refusal there drops what was read, and a fallback of a refusing site would be sent too.
 
 - **The mark of the morning is obeyed even if the site would allow the page now**: the button said « sans fiche », and the item does what the button said.
 - **A network outage of the NAS decides nothing**: `SiteReader` gets `verdict(ctx, page) (allowed bool, err error)`, whose error is set only when `classify` says `network` or `stopped`; the worker then does as for the page itself (`networkOutage`, or stop). `Allowed` keeps its answer. At the third counted outage the item becomes link-only, not a fallback: a fallback would be sent.
 - The reader shares the fetcher of the worker: address policy, limits, user agent. One reader per item: nothing is remembered between two.
 - Reason `link_only` in the log line, mode `fallback`: a link never has the mode `none` (`item-extraction`).
+- The extraction does not write the title of a link-only item: the capture took it from the edition.
 - `robots.txt` is asked of the site of the page only (RG-92, fourth exception, completed).
 
 *Alternative*: refuse at the capture, synchronously. A capture is answered without network (RG-01). *Alternative*: read `robots.txt` again at each analysis. The edition does not for a text it already has, nor does a share ever; the night follows the extraction by a few hours.
 
 ### D4. An edition keeps what it learnt of the AI
 
-`EditionArticle.LinkOnly`, copied from the candidate, stored, answered as `link_only` (required boolean). The word is the glossary's: « source en lien seul », and RG-121 already treats a refusing page « comme elle ».
+`EditionArticle.LinkOnly`, the one field of the mark (an `EditionCandidate` holds its `EditionArticle`, and loses its own), stored, answered as `link_only` (required boolean). The word is the glossary's: « source en lien seul », and RG-121 already treats a refusing page « comme elle ».
 
 `askSites` collects the articles it marked and puts them back when `run` leaves by its first branch (no site readable, or the time over): a NAS without network would otherwise write that everyone refuses the AI. Without the AI for lack of budget, the sites are not asked: the mark is then the sources' one, and the extraction decides (D3).
 
@@ -80,7 +81,7 @@ In the worker, for an item of source `rss`, once the attempt is recorded (the co
 
 `keep.ts`, pure: `proposedArticle(story)` is the article with `link_only === false` that the most sentences name, the first at equality, else the first of the event. « Autre média » is the `ActionSheetIOS` the app already uses in `ToSendLine`, one line per article under the name it has in the event (« Octet (2) »), « : sans fiche » after a refusing one. The reason given is « son site refuse l'IA », never « Hacker News refuse l'IA »: an aggregator announces pages of many sites. The choice lives as long as the row.
 
-`link_only` absent from an article: the server is older than the app and would refuse `rss`. No mark, no meaning, no « Garder »; the rest is as before. The type says `boolean`, the reading tests `=== false` and `=== true`.
+`link_only` absent from an article: the server is older than the app and would refuse `rss`. No mark, no meaning, no « Garder »; the rest is as before. The type says `boolean`, the reading tests `=== false` and `=== true`. Neither is an article whose link is not a web one proposed: it opens nowhere either (RG-02).
 
 ### D6. What an event says of its keeping is read, never stored
 
@@ -89,17 +90,21 @@ In the worker, for an item of source `rss`, once the attempt is recorded (the co
 | State | Folded | Unfolded |
 | --- | --- | --- |
 | Nothing | — | « Garder » or « Garder le lien » |
-| In the queue, offline | Gardée | « Sur cet iPhone. Partira au retour du réseau. », « Annuler » |
+| In the queue, offline, not accepted | Gardée | « Sur cet iPhone. Partira au retour du réseau. », « Annuler » |
+| In the queue, online, left without a useful answer | Gardée | « Sur cet iPhone, pas encore envoyée. », « Annuler » |
 | In the queue, online | Gardée | « Octet · fiche la nuit prochaine », « Annuler » unless it is being sent or was accepted |
 | Refused | — | « Garder »; « À envoyer » says why |
 | Item `rss`, waiting | Gardée | « Octet · fiche la nuit prochaine », « Ouvrir », and « Annuler » (D7) |
 | Item `rss`, link-only | Gardée | « Le Cap, sans fiche », « Ouvrir », and « Annuler » (D7) |
+| Item `rss`, in the batch of the night | Gardée | « Octet · analyse en cours cette nuit », « Ouvrir » |
 | Item `rss`, with a fiche | Gardée | « Sa fiche est prête. », « Ouvrir » |
-| Item `rss`, failed without a fiche | Gardée | « Analyse en échec », « Ouvrir » |
+| Item `rss`, failed without a fiche | Gardée | « Analyse en échec », « Ouvrir », and « Annuler » (D7) |
 | Item `rss`, private without a fiche | Gardée | « Privé, sans fiche », « Ouvrir » |
 | Item of another source | Dans ta bibliothèque | « Déjà dans ta bibliothèque », « Ouvrir » |
 
-The rows are in order of precedence, but for « Nothing »: link-only before private, the fiche before a failure. When several articles of the event are in the library, the item of source `rss` is shown, else the first of the event. The capture in the queue comes after an item of the copy: a capture whose answer was lost waits beside its item.
+The rows are in order of precedence, but for « Nothing »: link-only before private, the fiche before a failure. A page the AI may not read (the mark of the article) is said « sans fiche » before its extraction tells it (D3). When several articles of the event are known, the item of source `rss` is shown, else a capture that waits, else the first item of the event. A capture comes after the item of its own page: one whose answer was lost waits beside its item. It comes before the item of another page: « À envoyer » leaves it out, and its event alone can tell it.
+
+« Left without a useful answer » (no network, `401`, `5xx`) is read on the capture itself: the state of the sync only changes at the next one, and the network may go between the two. « Garder » looks at the queue and the copy again before it captures, so that a second press makes no second capture.
 
 Read and not stored, it is right after a deletion, on the other iPhone and after a restored backup, with nothing to purge with the edition (RG-124).
 
@@ -111,18 +116,18 @@ The links of the copy are read once per change of the copy: `json_extract` of th
 
 ### D7. « Annuler » without confirmation, while nothing would be lost
 
-RG-79 asks a confirmation because a deletion loses something. Offered only when the item, with its pending writes, is of source `rss`, public, without fiche, capture note, annotation, category, tag nor pin, and not `submitted` (already paid). Two steps, always in this order: `removeCapture` of the capture that still waits, if any, otherwise its replay would make the item again (RG-08); then, if the copy holds the item, `GET` then `DELETE /api/items/{id}` through the bounded sender of the fiche screen, `forgetItem` and a sync. The `GET` sees what the other iPhone did since the last sync: the conditions are tested again on its answer, and one that fails is told instead of deleting. `404` is a success. Offline the button is absent, as deleting always needs the network (RG-102).
+RG-79 asks a confirmation because a deletion loses something. Offered only when the item, with its pending writes, is of source `rss`, public, without fiche, capture note, annotation, type, category, tag nor pin (without a fiche, only the user gives a type), and not `submitted` (already paid). Two steps, always in this order: `removeCapture` of the capture that still waits, if any, otherwise its replay would make the item again (RG-08); then, if the copy holds the item, `GET` then `DELETE /api/items/{id}` through the bounded sender of the fiche screen, `forgetItem` and a sync. The `GET` sees what the other iPhone did since the last sync: the conditions are tested again on its answer, and one that fails is told instead of deleting (« Tu as déjà travaillé sur cet élément… »; « L'analyse de cet élément a commencé : supprime-le depuis sa fiche. » when it has a fiche or is in the batch: the user did nothing). `404` is a success. Offline the button is absent, as deleting always needs the network (RG-102).
 
-*Race*: what changes between the `GET` and the `DELETE`, in the same second, is lost.
+*Race*: what changes between the `GET` and the `DELETE`, in the same second, is lost. While another action or a management write waits, « Annuler » asks nothing and says « Une autre action est en cours. Réessaie dans un instant. ».
 
 ### D8. The mark and the line
 
-- The mark is the SF Symbol `sparkles`, in `textMuted`, after the name of the medium, in `ArticleLink`, hence under each sentence, in « Aussi dans » and in an event without text. Its meaning closes the edition, under « C'est tout pour ce matin », once. No colour alone: a shape, a legend and the label of VoiceOver.
+- The mark is the SF Symbol `sparkles`, in `textMuted`, after the name of the medium, in `ArticleLink`, hence under each sentence, in « Aussi dans » and in an event without text. Its meaning closes the edition, under « C'est tout pour ce matin », once, and only when a mark was drawn. No colour alone: a shape, a legend and the label of VoiceOver.
 - The line of the text says who wrote it, last before « Garder »: the mark speaks of the media, the line of what is being read. It is needed because the two differ on a morning without the AI.
 
 ### D9. The fiche screen
 
-`analysisStateOf` gets a `linkOnly` state, before the private one: « Privé · jamais envoyé à l'IA » is true of it too, but the reason that lasts is the medium's. A waiting public item gets the button of a failed one, « Analyser maintenant · plein tarif », with a confirmation of its own (« Analyser maintenant ? », the price, no fiche to replace).
+`analysisStateOf` gets a `linkOnly` state, before the private one: « Privé · jamais envoyé à l'IA » is true of it too, but the reason that lasts is the medium's. A waiting public item gets the button of a failed one, « Analyser maintenant · plein tarif », with a confirmation of its own (« Analyser maintenant ? », the price, no fiche to replace). A failed item without a fiche gets the same one.
 
 `standingOf`: a link-only item is never pending, and is « À trier » without a category.
 
@@ -141,11 +146,11 @@ RG-79 asks a confirmation because a deletion loses something. Offered only when 
 
 ## Adversarial pass (2026-12-17)
 
-`architect` read the design against the code before any of it was written. What broke, and is corrected above: the outages of a `robots.txt` were never counted (D3); a short link to a video, a refusing site after a redirect and an attempt cut by a crash got round the check (D3); undoing left a capture that made the item again (D7); the update of the migration took five seconds (D2); a medium was blamed for the refusal of another site (D5); the editions vanished offline (D11). It ran the migration on the pinned driver (SQLite 3.54.1): the `CHECK` is accepted on a filled `STRICT` table and refuses a content, a fiche and `submitted`.
+`architect` read the design against the code before any of it was written. What broke, and is corrected above: the outages of a `robots.txt` were never counted (D3); a short link to a video, a refusing site after a redirect and an attempt cut by a crash got round the check (D3); undoing left a capture that made the item again (D7); the update of the migration took five seconds (D2); a medium was blamed for the refusal of another site (D5); the editions vanished offline (D11). The review of the code found two more ways round the check, closed in D3: a refusing site, reached by a redirect, that cuts the connection, and the fallback of an attempt cut by a crash. It ran the migration on the pinned driver (SQLite 3.54.1): the `CHECK` is accepted on a filled `STRICT` table and refuses a content, a fiche and `submitted`.
 
 ## Rules to write in `docs/metier.md` (French)
 
-- **RG-125 — Garder une nouvelle.** Au bas d'un événement déplié, « Garder » fait d'un de ses articles un élément de la bibliothèque, de source `rss`, public et sans note. L'élément suit le chemin d'une capture : sa fiche arrive la nuit suivante, ou tout de suite par l'analyse immédiate (RG-33), et son coût compte dans le budget du mois (RG-81), pas dans le plafond des éditions (RG-121). Quand plusieurs articles racontent l'événement, Hippo en propose un seul : celui que le texte cite le plus parmi les médias qui acceptent l'IA, le premier à égalité ; son média est nommé avant le geste, et l'utilisateur peut en choisir un autre. Un article dont le média refuse l'IA (RG-112, RG-121) est gardé comme un **élément en lien seul** : le titre, le média et le lien, sans fiche, ce qui est dit avant le geste. Hippo ne charge pas sa page et n'en envoie jamais rien à l'IA, quoi que l'utilisateur change ensuite ; il attend dans À trier et se range à la main. Avant de charger la page de tout autre article gardé, Hippo relit le `robots.txt` de son site ; un refus en fait un élément en lien seul. Une page déjà dans la bibliothèque n'est pas gardée une seconde fois (RG-04) : l'événement le dit et ouvre l'élément. Garder se fait aussi sans réseau (RG-06) et pour les 7 derniers matins. « Annuler » retire l'élément sans confirmation tant qu'il n'a ni fiche, ni rien de l'utilisateur (note, annotation, catégorie, tag, épingle) ; ensuite, il se supprime comme les autres (RG-79). L'élément reste quand l'édition est supprimée ; le texte de l'édition et les liens des autres médias disparaissent avec elle. *(Ajoutée le 17 décembre 2026 avec Ghislain.)*
+- **RG-125 — Garder une nouvelle.** Au bas d'un événement déplié, « Garder » fait d'un de ses articles un élément de la bibliothèque, de source `rss`, public et sans note. L'élément suit le chemin d'une capture : sa fiche arrive la nuit suivante, ou tout de suite par l'analyse immédiate (RG-33), et son coût compte dans le budget du mois (RG-81), pas dans le plafond des éditions (RG-121). Quand plusieurs articles racontent l'événement, Hippo en propose un seul : celui que le texte cite le plus parmi les médias qui acceptent l'IA, le premier à égalité ; son média est nommé avant le geste, et l'utilisateur peut en choisir un autre. Un article dont le média refuse l'IA (RG-112, RG-121) est gardé comme un **élément en lien seul** : le titre, le média et le lien, sans fiche, ce qui est dit avant le geste. Hippo ne charge pas sa page et n'en envoie jamais rien à l'IA, quoi que l'utilisateur change ensuite ; il attend dans À trier et se range à la main. Avant de charger la page de tout autre article gardé, Hippo relit le `robots.txt` de son site ; un refus, ou un site ou une page que Hippo n'a pas pu vérifier, en fait un élément en lien seul. Une page déjà dans la bibliothèque n'est pas gardée une seconde fois (RG-04) : l'événement le dit et ouvre l'élément. Garder se fait aussi sans réseau (RG-06) et pour les 7 derniers matins. « Annuler » retire l'élément sans confirmation tant qu'il n'a ni fiche, ni rien de l'utilisateur (note, annotation, type, catégorie, tag, épingle) ; ensuite, il se supprime comme les autres (RG-79). L'élément reste quand l'édition est supprimée ; le texte de l'édition et les liens des autres médias disparaissent avec elle. *(Ajoutée le 17 décembre 2026 avec Ghislain.)*
 - **RG-06**, at its end: Une nouvelle gardée (RG-125) et pas encore envoyée est dite par son événement plutôt que parmi les captures à envoyer, tant que l'iPhone a son édition.
 - **RG-14**, at its end: Un élément en lien seul (RG-125) n'entre jamais dans la file, privé ou non.
 - **RG-23**, at its end: Exception : une nouvelle gardée dont le site refuse l'IA ne part pas en analyse (RG-125).
@@ -174,6 +179,7 @@ Each with its date, « avec Ghislain ».
 - [The mark says « accepts » for a medium that nothing asked, on a morning without the AI] → the extraction asks before loading.
 - [Two implementations of RG-05] → one list of cases, and a harmless difference.
 - [The app installed before the NAS is updated] → no « Garder » on the mornings received in between; the copy of version 4 asks its editions again only once.
+- [A capture whose answer was lost, undone before a sync brings its item: the iPhone does not know that the server has made it] → only the capture is removed; the item comes at the next sync, its event says « Gardée » again and offers « Annuler ». Nothing hides it: it is in the library.
 
 ## Migration Plan
 

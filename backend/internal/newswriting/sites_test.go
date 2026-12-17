@@ -74,6 +74,17 @@ func TestPublishers(t *testing.T) {
 		}
 	})
 
+	// Of edition-reading (news-keep): the edition keeps what it learnt of each article.
+	t.Run("The articles the AI could not read are marked", func(t *testing.T) {
+		e := newEnv(t, fiveAM, phare, marais, octet)
+		e.web.refuseClaude("refus.example.com")
+		e.announce(phare, e.entry("Zibeline : le barrage de Valdorme inquiète un ingénieur", "", "2026-12-16 02:00"))
+		e.announce(marais, e.entryOn("refus.example.com/a", "Loutre : un ingénieur ausculte le barrage à Valdorme", "", "2026-12-16 03:00"))
+		e.announce(octet, e.entry(compilateur, "", four))
+		e.make()
+		e.wantMarks(map[string]bool{"Le Phare": true, "Le Marais": true, "Octet": false})
+	})
+
 	t.Run("A refusal of one folder leaves the other pages", func(t *testing.T) {
 		e := newEnv(t, fiveAM, octet)
 		e.web.serve("site.example.com/robots.txt", "text/plain", "User-agent: *\nDisallow: /prive/\n")

@@ -30,7 +30,7 @@ Keeping a page whose normalised URL is the one of a live item of the user SHALL 
 - **THEN** the answer is `200` with that item, its source `share` and its fiche unchanged
 
 ### Requirement: The refusal of a medium is checked before its page is read
-Before it loads the page of a kept article, the backend SHALL find out whether the AI may read it. It may not when an edition of the user, or an article of the watch kept for the user, marks that page as link-only, when the `robots.txt` of its site refuses it as RG-121 reads it, or when the page redirects to a site that refuses it, whatever that site answers. A page marked so SHALL cause no request at all (RG-92, RG-112, RG-121, RG-125).
+Before it loads the page of a kept article, the backend SHALL find out whether the AI may read it. It may not when an edition of the user, or an article of the watch kept for the user, marks that page as link-only, when the `robots.txt` of its site refuses it as RG-121 reads it, or when the page redirects to a site that refuses it, whatever that site answers and even when it does not answer. An extraction that a crash cut SHALL end as a link, without any request: where its page led is unknown. A page marked so SHALL cause no request at all (RG-92, RG-112, RG-121, RG-125).
 
 #### Scenario: A page of a link-only source is never loaded
 - **GIVEN** an article of a link-only source in an edition of the user
@@ -48,9 +48,9 @@ Before it loads the page of a kept article, the backend SHALL find out whether t
 - **THEN** the site received one request, for `/robots.txt`, and the item is link-only
 
 #### Scenario: A redirect to a site that refuses the AI keeps nothing of the page
-- **GIVEN** two articles whose pages redirect to another site, whose `robots.txt` refuses `Claude-User`, and which answers one with its article and the other with `403`
+- **GIVEN** three articles whose pages redirect to another site, whose `robots.txt` refuses `Claude-User`, and which answers the first with its article, the second with `403`, and cuts the connection of the third
 - **WHEN** the user keeps them
-- **THEN** both items are link-only, and no content is stored
+- **THEN** the three items are link-only, and no content is stored
 
 #### Scenario: An unreadable robots.txt is a refusal
 - **GIVEN** three articles whose sites answer their `robots.txt` with `403`, with `500` and with an HTML page
@@ -73,9 +73,9 @@ Before it loads the page of a kept article, the backend SHALL find out whether t
 - **THEN** the page of the video is not asked, and the item is link-only
 
 #### Scenario: An extraction cut by a crash does not skip the check
-- **GIVEN** a kept article whose extraction had started when the backend stopped abruptly, and whose site refuses `Claude-User`
+- **GIVEN** two kept articles whose extraction had started when the backend stopped abruptly, one whose site refuses `Claude-User` and one whose site allows it
 - **WHEN** the backend starts again
-- **THEN** its page is not asked, and the item is link-only
+- **THEN** both items are link-only, and no site received a request
 
 #### Scenario: The mark of another user decides nothing
 - **GIVEN** a page marked as link-only in the edition of another user only, whose site allows everything

@@ -10,11 +10,12 @@ import (
 	"github.com/ghislain95/hippo/backend/internal/store/storetest"
 )
 
-// withoutItemCost is lines, a dump of a migrated database, without the null cost each item got.
-func withoutItemCost(lines []string) []string {
+// withoutNewColumns is lines, a dump of a migrated database, without what the migrations 22 and 23
+// gave each item: no cost, and no refusal of the AI.
+func withoutNewColumns(lines []string) []string {
 	out := make([]string, len(lines))
 	for i, line := range lines {
-		out[i] = strings.TrimSuffix(line, ", analysis_cost_micro_usd=<nil>")
+		out[i] = strings.TrimSuffix(line, ", analysis_cost_micro_usd=<nil>, link_only=0")
 	}
 	return out
 }
@@ -36,7 +37,7 @@ func TestMigrationItemCost(t *testing.T) {
 			t.Errorf("cost = %d, want none", *item.AnalysisCostMicroUSD)
 		}
 		// Every row is as it was, its updated_at, its change_seq and the sequence included.
-		if after := withoutItemCost(dumpRows(t, rawDB(t, path))); !slices.Equal(before, after) {
+		if after := withoutNewColumns(dumpRows(t, rawDB(t, path))); !slices.Equal(before, after) {
 			t.Errorf("rows changed by the migration:\nbefore %v\nafter  %v", before, after)
 		}
 		if got := storetest.DatabaseEpoch(t, path); got != epoch {

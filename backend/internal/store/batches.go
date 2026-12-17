@@ -145,8 +145,8 @@ func (s *Store) RecordAnalysisCall(ctx context.Context, userID string, c NewAnal
 
 // SubmitBatch moves the items ids of userID to submitted with a new pending batch, in one write
 // transaction (BEGIN IMMEDIATE), and returns the batch id and the ids it moved, in the order of
-// ids. Each item is read again under the transaction: only those still extracted, not private
-// and not deleted move, so an item checked Privé since the selection stays extracted and is
+// ids. Each item is read again under the transaction: only those still waiting for the analysis
+// (waitingForAnalysis) move, so an item checked Privé since the selection stays extracted and is
 // never sent (RG-12, design.md D7, D11). Each moved item gets its own change_seq and a new
 // updated_at; its attempts are unchanged. When none can move, nothing is written and the batch
 // id is empty: nothing is sent (RG-31).
@@ -171,8 +171,7 @@ func (s *Store) SubmitBatch(ctx context.Context, userID string, b NewBatch, ids 
 		seen[id] = true
 		var waiting bool
 		err := tx.QueryRowContext(ctx,
-			`SELECT status = 'extracted' AND is_private = 0 AND deleted_at IS NULL FROM items WHERE user_id = ? AND id = ?`,
-			userID, id).Scan(&waiting)
+			`SELECT `+waitingForAnalysis+` FROM items WHERE user_id = ? AND id = ?`, userID, id).Scan(&waiting)
 		if errors.Is(err, sql.ErrNoRows) {
 			continue
 		}
@@ -379,12 +378,11 @@ func (s *Store) batches(ctx context.Context, query, userID string) ([]Batch, err
 }
 
 // WaitingCount counts the items of userID waiting for the nightly batch, as AnalysisQueue
-// selects them: extracted, not private, not deleted. The log line of a refused send carries it.
+// selects them. The log line of a refused send carries it.
 func (s *Store) WaitingCount(ctx context.Context, userID string) (int, error) {
 	var count int
 	if err := s.db.QueryRowContext(ctx,
-		`SELECT COUNT(*) FROM items WHERE user_id = ? AND status = 'extracted' AND is_private = 0 AND deleted_at IS NULL`,
-		userID).Scan(&count); err != nil {
+		`SELECT COUNT(*) FROM items WHERE user_id = ? AND `+waitingForAnalysis, userID).Scan(&count); err != nil {
 		return 0, fmt.Errorf("count waiting items: %w", err)
 	}
 	return count, nil

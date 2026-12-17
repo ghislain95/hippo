@@ -212,7 +212,8 @@ func marshal(v any) ([]byte, error) {
 // stops there, the item and the later ones waiting for the next pass (RG-32). An error stops the
 // user's batch, except ErrItemGone (the item is skipped):
 //
-//   - ErrPrivateItem for a private item, before anything is read or written (RG-12);
+//   - ErrPrivateItem for a private item, ErrLinkOnlyItem for a link-only one, before anything is
+//     read or written (RG-12, RG-125);
 //   - ErrCopierUnavailable when the image copier cannot start;
 //   - a storage error when a temporary file cannot be written;
 //   - the error of ctx when it is done.
@@ -225,6 +226,9 @@ func (r *Requests) Add(ctx context.Context, item store.AnalysisQueueItem) (added
 	if item.IsPrivate {
 		// Checked again rather than trusted from the selection: fail closed.
 		return false, fmt.Errorf("request of item %s: %w", item.ID, ErrPrivateItem)
+	}
+	if item.LinkOnly {
+		return false, fmt.Errorf("request of item %s: %w", item.ID, ErrLinkOnlyItem)
 	}
 	if err := ctx.Err(); err != nil {
 		return false, fmt.Errorf("request of item %s: %w", item.ID, err)
@@ -347,13 +351,17 @@ func (r *Requests) writeHead(w io.Writer, capTokens int, text string) error {
 // WriteCompletion writes to dst the body of the direct call of the second pass on item (RG-39,
 // haiku-5-5 design D7): the model, the tool and the system of every request of r, the output cap
 // of a retried item, and one message with the item, its content, its fiche and the missing
-// passages. It returns the size written, and refuses a private item (RG-12).
+// passages. It returns the size written, and refuses a private item (RG-12) and a link-only one
+// (RG-125).
 func (r *Requests) WriteCompletion(dst io.Writer, item store.CompletionItem, passages []string) (int64, error) {
 	if r.closed {
 		return 0, errors.New("request writer: closed")
 	}
 	if item.IsPrivate {
 		return 0, fmt.Errorf("second request of item %s: %w", item.ID, ErrPrivateItem)
+	}
+	if item.LinkOnly {
+		return 0, fmt.Errorf("second request of item %s: %w", item.ID, ErrLinkOnlyItem)
 	}
 	text, err := completionText(item, passages)
 	if err != nil {

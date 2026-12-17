@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Hippo API
-  version: 0.13.0
+  version: 0.14.0
   summary: Personal second brain — capture, nightly analysis, reading.
   description: |
     Contract between the Hippo backend (Go, on the home NAS) and the Expo app and its share
@@ -59,6 +59,7 @@ info:
     | `unknown-tag` | 400 | The tag is unknown, merged or another user's (RG-74, RG-90) |
     | `image-too-large` | 413 | The image exceeds 20 MB (RG-02) |
     | `private-item` | 409 | A private item is never sent to the AI nor reanalysed (RG-12, RG-14, RG-33) |
+    | `link-only-item` | 409 | An article kept from an edition whose site refuses the AI is never sent to it (RG-33, RG-125) |
     | `budget-exceeded` | 409 | The monthly AI budget is reached (RG-81) |
     | `not-ready` | 409 | The item is still being extracted (RG-33) |
     | `already-submitted` | 409 | The item is already in tonight's batch (RG-33) |
@@ -484,7 +485,7 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
         "409":
-          description: "`private-item`, `not-ready`, `already-submitted`, `analysis-busy`, `budget-exceeded`."
+          description: "`private-item`, `link-only-item`, `not-ready`, `already-submitted`, `analysis-busy`, `budget-exceeded`."
           $ref: "#/components/responses/Problem"
         "503":
           description: "`analysis-unavailable`: nothing written, no attempt counted."
@@ -1494,8 +1495,8 @@ components:
       enum: [link, image, note]
     CaptureSource:
       type: string
-      description: Where the capture comes from (`rss` arrives with V2).
-      enum: [share, manual]
+      description: Where the capture comes from; `rss` is an article kept from a morning edition (RG-125).
+      enum: [share, manual, rss]
     ProcessingStatus:
       type: string
       description: Where the item is in the pipeline (glossary "Statut de traitement").
@@ -1557,7 +1558,7 @@ components:
     ItemSummary:
       type: object
       description: An item as shown in a list (cards of the library and of the review).
-      required: [id, kind, title, url, site_name, status, is_private, content_type, category_id, tag_ids, is_pinned, read_status, read_progress, read_progress_at, reading_minutes, content_ok, created_at, updated_at]
+      required: [id, kind, title, url, site_name, status, is_private, link_only, content_type, category_id, tag_ids, is_pinned, read_status, read_progress, read_progress_at, reading_minutes, content_ok, created_at, updated_at]
       properties:
         id:
           $ref: "#/components/schemas/Ulid"
@@ -1574,6 +1575,9 @@ components:
           $ref: "#/components/schemas/ProcessingStatus"
         is_private:
           type: boolean
+        link_only:
+          type: boolean
+          description: Its site refuses the AI, it has no fiche and waits for none (RG-125).
         content_type:
           description: Content type key; null until analysed or sorted.
           anyOf:
@@ -1617,7 +1621,7 @@ components:
     Item:
       type: object
       description: An item with everything shown on its fiche screen and kept in the offline cache. Never carries the extracted content.
-      required: [id, kind, source, title, url, site_name, user_note, is_private, status, extraction_mode, content_truncated, reading_minutes, content_type, category_id, tag_ids, content_ok, content_issue, language, freshness, model, prompt_version, schema_version, user_edited, annotations, is_pinned, read_status, read_progress, read_progress_at, attempts, last_error, analysis_cost_micro_usd, assets, created_at, updated_at, extracted_at, analyzed_at, read_at]
+      required: [id, kind, source, title, url, site_name, user_note, is_private, link_only, status, extraction_mode, content_truncated, reading_minutes, content_type, category_id, tag_ids, content_ok, content_issue, language, freshness, model, prompt_version, schema_version, user_edited, annotations, is_pinned, read_status, read_progress, read_progress_at, attempts, last_error, analysis_cost_micro_usd, assets, created_at, updated_at, extracted_at, analyzed_at, read_at]
       properties:
         id:
           $ref: "#/components/schemas/Ulid"
@@ -1639,6 +1643,11 @@ components:
         is_private:
           type: boolean
           description: Never sent to the AI (RG-12).
+        link_only:
+          type: boolean
+          description: >-
+            An article kept from an edition whose site refuses the AI (RG-112, RG-125): its title,
+            its medium and its link, without content nor fiche, never sent to the AI.
         status:
           $ref: "#/components/schemas/ProcessingStatus"
         extraction_mode:
@@ -1772,7 +1781,7 @@ components:
         source:
           $ref: "#/components/schemas/CaptureSource"
           default: share
-          description: Where the capture comes from; `share` when absent.
+          description: Where the capture comes from; `share` when absent. `rss` is for a link only (RG-125).
         client_id:
           $ref: "#/components/schemas/Ulid"
           description: Chosen by the device; a capture replayed with the same id returns the existing item (RG-08).
@@ -1801,7 +1810,7 @@ components:
         source:
           $ref: "#/components/schemas/CaptureSource"
           default: share
-          description: Where the capture comes from; `share` when absent.
+          description: Where the capture comes from; `share` when absent. `rss` is for a link only (RG-125).
         client_id:
           $ref: "#/components/schemas/Ulid"
           description: Chosen by the device; a capture replayed with the same id returns the existing item (RG-08).
@@ -2385,7 +2394,7 @@ components:
 
     EditionArticle:
       type: object
-      required: [media, title, url]
+      required: [media, title, url, link_only]
       properties:
         media:
           type: string
@@ -2395,6 +2404,11 @@ components:
         url:
           type: string
           description: Link to the article, `http` or `https`.
+        link_only:
+          type: boolean
+          description: >-
+            The AI may not read it (RG-112, RG-121): its source is link-only, or its site refused
+            that morning. Kept, it has no fiche (RG-125).
 
     Stats:
       type: object
@@ -2418,7 +2432,7 @@ components:
               type: integer
         queue_size:
           type: integer
-          description: Items the next nightly batch would select, without its cap of 200 items per batch; live, `extracted` and not private (RG-12, RG-32). A queued reanalysis counts; an item waiting for its extraction does not.
+          description: Items the next nightly batch would select, without its cap of 200 items per batch; live, `extracted`, neither private nor link-only (RG-12, RG-32, RG-125). A queued reanalysis counts; an item waiting for its extraction does not.
         failed_count:
           type: integer
           description: The user's live items in `failed` (RG-35); always equal to `items_by_status.failed`.

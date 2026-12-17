@@ -9,9 +9,13 @@
 // is the only domain that imports net/http, and the only package that imports Readability,
 // golang.org/x/net/html and the PDF reader (docs/dev/conventions-backend.md).
 //
+// Before it loads the page of an article kept from an edition, the worker finds out whether its site
+// lets the AI read it, and keeps the link alone when it does not (RG-112, RG-125).
+//
 // Private items are extracted like the others: the extraction asks the captured URL from its
-// own site and sends nothing else; for a video, the canonical page and oEmbed of YouTube, which
-// carry the video id only (RG-92 exception). Nothing here talks to the AI (RG-12).
+// own site, with its robots.txt for a kept article, and sends nothing else; for a video, the
+// canonical page and oEmbed of YouTube, which carry the video id only (RG-92 exception). Nothing
+// here talks to the AI (RG-12).
 package extraction
 
 import (
@@ -272,6 +276,24 @@ func (w *Worker) extract(ctx context.Context, userID string, item store.QueuedIt
 	}
 	// The host in the form of the provisional title (RG-26): the site name of a fallback.
 	l := link{title: item.Title, host: strings.ToLower(target.Hostname())}
+	var kept *keptLink
+	if item.Source == sourceRSS {
+		known, err := w.store.KeptArticle(ctx, userID, item.NormalizedURL)
+		if err != nil {
+			if ctx.Err() != nil {
+				return stepStop
+			}
+			w.logStoreError(ctx, "read kept article", item.ID, err)
+			return stepNext // no attempt started: the next pass takes it
+		}
+		// After a crash, where the page led is unknown: its site may refuse the AI, and a fallback would
+		// be sent to it (news-keep design D3).
+		if known.LinkOnly || item.AttemptStarted {
+			w.write(ctx, userID, item.ID, linkOnly(known.Media, l), start, false)
+			return stepNext
+		}
+		kept = &keptLink{media: known.Media, sites: newSiteReader(w.fetcher, w.now)}
+	}
 	if item.AttemptStarted {
 		// The previous attempt never finished: the page may have crashed the backend. It is not
 		// downloaded again.
@@ -291,13 +313,25 @@ func (w *Worker) extract(ctx context.Context, userID string, item store.QueuedIt
 		w.logStoreError(ctx, "start extraction attempt", item.ID, err)
 		return stepNext
 	}
-	if id, ok := videoID(target); ok {
-		return w.extractVideo(ctx, userID, item, id, l, start)
+	id, isVideo := videoID(target)
+	page := target
+	if isVideo {
+		page = canonicalPage(id) // the page asked, whatever the form captured
+	}
+	// Once the attempt has started: its row counts the network outages.
+	if next, ok := w.mayRead(ctx, userID, item, kept, page, l, start); !ok {
+		return next
+	}
+	if isVideo {
+		return w.extractVideo(ctx, userID, item, id, kept, l, start)
 	}
 	resp, err := w.fetcher.fetch(ctx, target, pageRequest(w.timeout))
 	if resp.PDF != nil {
 		// Both descriptors of the file are closed on every path; its data goes with them.
 		defer func() { _ = resp.PDF.Close() }() // no name, nothing to flush: a failure loses nothing
+	}
+	if next, ok := w.mayRead(ctx, userID, item, kept, resp.URL, l, start); !ok {
+		return next
 	}
 	if err != nil {
 		switch reason := classify(ctx, err); reason {
@@ -313,7 +347,7 @@ func (w *Worker) extract(ctx context.Context, userID string, item store.QueuedIt
 				w.duration(start))
 			return stepStorage
 		case reasonNetwork:
-			return w.networkOutage(ctx, userID, item, l, start)
+			return w.networkOutage(ctx, userID, item, kept, l, start)
 		default:
 			out := fallback(reason, l)
 			if resp.Format == formatPDF {
@@ -357,12 +391,16 @@ func (w *Worker) extract(ctx context.Context, userID string, item store.QueuedIt
 // canonical page, read in the child for its player data, else its oEmbed answer, else the
 // fallback of l (RG-22, RG-23, RG-26). The two requests share the timeout of a download, 2/3
 // for the page and 1/3 for oEmbed. A stop or a network outage of the NAS on either request
-// leaves the item queued, as for a page.
-func (w *Worker) extractVideo(ctx context.Context, userID string, item store.QueuedItem, id string, l link, start time.Time) step {
+// leaves the item queued, as for a page. kept is nil unless the item is an article kept from an
+// edition.
+func (w *Worker) extractVideo(ctx context.Context, userID string, item store.QueuedItem, id string, kept *keptLink, l link, start time.Time) step {
 	itemID := item.ID
 	reachedSite := false
 	var out outcome
 	page, err := w.fetcher.fetch(ctx, canonicalPage(id), fetchRequest{Timeout: w.timeout * 2 / 3, Accept: acceptHeader, Mode: modeHTML})
+	if next, ok := w.mayRead(ctx, userID, item, kept, page.URL, l, start); !ok {
+		return next
+	}
 	reason := ""
 	if err != nil {
 		reason = classify(ctx, err)
@@ -372,7 +410,7 @@ func (w *Worker) extractVideo(ctx context.Context, userID string, item store.Que
 			return stepStop
 		case reasonNetwork:
 			// oEmbed is not asked: it is the same site, behind the same network.
-			return w.networkOutage(ctx, userID, item, l, start)
+			return w.networkOutage(ctx, userID, item, kept, l, start)
 		}
 		reachedSite = reason != reasonBlocked // a refusal of the address policy never reached the site
 	} else {
@@ -403,7 +441,7 @@ func (w *Worker) extractVideo(ctx context.Context, userID string, item store.Que
 				w.releaseAttempt(ctx, userID, itemID)
 				return stepStop
 			case reasonNetwork:
-				return w.networkOutage(ctx, userID, item, l, start)
+				return w.networkOutage(ctx, userID, item, kept, l, start)
 			default:
 				reachedSite = reachedSite || oembedReason != reasonBlocked
 			}
@@ -424,6 +462,42 @@ func (w *Worker) extractVideo(ctx context.Context, userID string, item store.Que
 	out.OEmbedStatus = oembedStatus
 	w.write(ctx, userID, itemID, out, start, reachedSite)
 	return stepNext
+}
+
+// sourceRSS is the source of an article kept from an edition (capture.SourceRSS).
+const sourceRSS = "rss"
+
+// keptLink is an article kept from an edition, while its extraction runs (RG-125).
+type keptLink struct {
+	media string // its medium in the edition, "" when none holds the page
+	// sites tells whether its sites let the AI read it: one reader per item, so that nothing a site
+	// answered is remembered for the next one.
+	sites *SiteReader
+}
+
+// mayRead asks the site of page whether the AI may read it, for an article kept from an edition; a nil
+// kept is any other link, which may be read. It is called before the first request, then on the last
+// address asked, whatever it answered and even when it did not: the fallback of a page is sent to the
+// AI too (news-keep design D3). When the site refuses, the item is written as a link alone; when the
+// network of the NAS is down or the worker stops, nothing is decided and the item waits. ok is false
+// then, and its extraction ends with next.
+func (w *Worker) mayRead(ctx context.Context, userID string, item store.QueuedItem, kept *keptLink, page *url.URL, l link, start time.Time) (next step, ok bool) {
+	if kept == nil {
+		return stepNext, true
+	}
+	allowed, err := kept.sites.verdict(ctx, page)
+	switch {
+	case err != nil && ctx.Err() != nil:
+		w.releaseAttempt(ctx, userID, item.ID)
+		return stepStop, false
+	case err != nil:
+		return w.networkOutage(ctx, userID, item, kept, l, start), false
+	case !allowed:
+		sites, unreadable := kept.sites.Counts()
+		w.write(ctx, userID, item.ID, linkOnly(kept.media, l), start, unreadable < sites)
+		return stepNext, false
+	}
+	return stepNext, true
 }
 
 // videoPageReason tells why the answer to a video's page cannot hold its player data, "" when
@@ -454,15 +528,20 @@ func isSuccess(status int) bool {
 // counts only when another link reached its site since this link's previous outage (since
 // start-up for its first one): during a real outage of the NAS, nothing reaches a site and the
 // link waits, queued; a site that fails alone while the others answer falls back at its
-// MaxNetworkRetries-th counted outage.
-func (w *Worker) networkOutage(ctx context.Context, userID string, item store.QueuedItem, l link, start time.Time) step {
+// MaxNetworkRetries-th counted outage. A kept article becomes a link alone then: its site never said
+// that the AI may read it, and a fallback would be sent.
+func (w *Worker) networkOutage(ctx context.Context, userID string, item store.QueuedItem, kept *keptLink, l link, start time.Time) step {
 	counted := w.siteAnswers > w.postponedAt[item.ID]
 	retries := item.NetworkRetries
 	if counted {
 		retries++
 	}
 	if retries >= MaxNetworkRetries {
-		w.write(ctx, userID, item.ID, fallback(reasonNetwork, l), start, false)
+		out := fallback(reasonNetwork, l)
+		if kept != nil {
+			out = linkOnly(kept.media, l)
+		}
+		w.write(ctx, userID, item.ID, out, start, false)
 		return stepOutage
 	}
 	w.postponedAt[item.ID] = w.siteAnswers
