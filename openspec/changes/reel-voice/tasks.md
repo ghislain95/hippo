@@ -80,7 +80,7 @@ Tests first: each scenario's test is written, seen failing, then made to pass, a
 
 ## 11. End
 
-- [ ] 11.1 On the simulator (iPhone 18 Pro), against a local backend and fictional data: each outcome, the sheet, the waiting line, in light and dark, at the largest text size, offline
+- [x] 11.1 On the simulator (iPhone 18 Pro), against a local backend and fictional data: each outcome, the sheet, the waiting line, in light and dark, at the largest text size, offline
 - [ ] 11.2 `docs/backlog.md`: E7-04, its first half done, the images next with `gen2brain/h264` to compare with ffmpeg
 - [ ] 11.3 `make check` green; `code-reviewer` and `/web-design-guidelines` on the uncommitted diff, findings settled; `/opsx:verify`
 - [ ] 11.4 `/dod-check` passes (make check green, definition of done in docs/dev/workflow.md)
