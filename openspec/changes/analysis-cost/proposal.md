@@ -48,7 +48,7 @@ Ghislain wants to see what each fiche has cost. Today only the total of the mont
 - **Prompt, fiche schemas**: none.
 - **Dependencies**: none.
 - **Rollout**: the NAS counts from the night of its update. The app has to be installed again to show the line; what was synced meanwhile by the older build already holds the figure.
-- **Parallel work**: `feat/news-today`, not pushed yet, holds migration `00021` and contract version 0.12.0. The order of the merges matters (design D5).
+- **Parallel work**: `news-today` was merged first, with migration `00021` and contract version 0.12.0 (design D5). This change has `00022` and 0.13.0.
 - **Docs**: `metier.md`, `glossary.md`, `spec-v1.md`, `backlog.md`, `conventions-backend.md`.
 
 User QA: no checklist (daily use, agreed on 2026-12-08), although the line is visible in the app; the simulator check is done by the agent.

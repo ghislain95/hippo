@@ -1,5 +1,5 @@
-// Builders of the rows GET /api/sync answers, typed by the contract. Fictitious data only (the
-// repository is public).
+// Builders of the rows GET /api/sync answers and of the morning editions, typed by the contract.
+// Fictitious data only (the repository is public).
 import type { components } from '@/api/schema.gen';
 
 import recipeExample from '../../../../../docs/prompt/schemas/examples/recipe.json';
@@ -10,6 +10,9 @@ export type ContentType = components['schemas']['ContentType'];
 export type Tag = components['schemas']['Tag'];
 export type SyncPage = components['schemas']['SyncPage'];
 export type Fiche = components['schemas']['Fiche'];
+export type Edition = components['schemas']['Edition'];
+export type EditionHead = components['schemas']['EditionHead'];
+export type EditionStory = components['schemas']['EditionStory'];
 
 const CROCKFORD = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
 let itemSequence = 0;
@@ -193,4 +196,44 @@ export function middlePage(content: PageContent, cursor: string): SyncPage {
 /** The last page of a sync, which carries the token to send next time. */
 export function lastPage(content: PageContent, token: string): SyncPage {
   return page(content, null, token);
+}
+
+/** An event of two sentences, told by two articles of fictitious media. */
+export function anEditionStory(overrides: Partial<EditionStory> = {}): EditionStory {
+  return {
+    title: 'Arvenel : le budget adopté après trois semaines',
+    importance: 'notable',
+    topic: null,
+    sentences: [
+      { text: "Le conseil d'Arvenel a voté le budget.", sources: [1, 2] },
+      { text: 'Le vote a duré trois semaines.', sources: [2] },
+    ],
+    articles: [
+      { media: 'Octet', title: 'Arvenel vote son budget', url: 'https://octet.example/budget' },
+      { media: 'La Dune', title: 'Un budget, enfin', url: 'https://ladune.example/arvenel' },
+    ],
+    ...overrides,
+  };
+}
+
+/** The edition of `date` (YYYY-MM-DD), not read, made at 04:10 UTC; its only title holds its day. */
+export function anEdition(date: Edition['date'], overrides: Partial<Edition> = {}): Edition {
+  return {
+    date,
+    made_at: `${date}T04:10:00Z`,
+    read_at: null,
+    sources_failed: false,
+    reading_minutes: 1,
+    general: [anEditionStory({ title: titleOfDay(date) })],
+    tech: [],
+    ...overrides,
+  };
+}
+
+/** The title of the one event of `anEdition(date)`. */
+export const titleOfDay = (date: Edition['date']) => `Arvenel au matin du ${date}`;
+
+/** What the list answers of an edition. */
+export function headOf({ date, made_at, read_at }: Edition): EditionHead {
+  return { date, made_at, read_at };
 }

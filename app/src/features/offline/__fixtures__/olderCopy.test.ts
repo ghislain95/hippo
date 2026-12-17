@@ -7,7 +7,7 @@ import type { CacheExecutor } from '@/features/offline/db/CacheDb';
 import { MIGRATIONS, schemaVersion } from '@/features/offline/schema';
 import { openNodeCacheDb } from '@/features/offline/testing/nodeCacheDb';
 
-import { asVersion1 } from './olderCopy';
+import { asVersion1, asVersion2 } from './olderCopy';
 
 afterEach(tearDown);
 
@@ -48,6 +48,32 @@ describe('asVersion1', () => {
       expect(await columnsOf(h.db, 'next_items')).toEqual(await columnsOf(first, 'items'));
     } finally {
       await first.close();
+    }
+  });
+});
+
+describe('asVersion2', () => {
+  test('leaves the tables and the columns entries 1 and 2 create', async () => {
+    const h = await setUp();
+    await syncLast(h, { items: [anItem()] }, 'T1');
+
+    await asVersion2(h.db);
+
+    const second = openNodeCacheDb(join(tempFolder(), 'entry-2.db'));
+    try {
+      await second.write(async (tx) => {
+        await MIGRATIONS[0]?.(tx);
+        await MIGRATIONS[1]?.(tx);
+      });
+      const tables = (db: CacheExecutor) =>
+        db.all("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name");
+      expect(await schemaVersion(h.db)).toBe(2);
+      expect(await tables(h.db)).toEqual(await tables(second));
+      for (const table of ['items', 'sync_state']) {
+        expect(await columnsOf(h.db, table)).toEqual(await columnsOf(second, table));
+      }
+    } finally {
+      await second.close();
     }
   });
 });

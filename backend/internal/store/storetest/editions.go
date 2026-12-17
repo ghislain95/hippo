@@ -3,15 +3,20 @@ package storetest
 import (
 	"context"
 	"database/sql"
+	"database/sql/driver"
+	"strings"
+	"sync"
 	"testing"
+
+	"modernc.org/sqlite"
 
 	"github.com/ghislain95/hippo/backend/internal/store"
 )
 
 // Editions reads, read-only, every morning edition of userID by date, with its events in the
-// order of their section (general, then tech) and position, their articles and their text: no
-// function of the store reads a whole edition before the app shows it (news-today). It fails the
-// test when the positions of a section, of an event or of its sentences are not 1, 2, 3…
+// order of their section (general, then tech) and position, their articles and their text, apart
+// from store.KeptEdition, which it helps to check. It fails the test when the positions of a
+// section, of an event or of its sentences are not 1, 2, 3…
 func Editions(t testing.TB, path, userID string) []store.Edition {
 	t.Helper()
 	db := openForRead(t, path)
@@ -149,4 +154,69 @@ func RefuseEditionWrites(t testing.TB, path string) (allow func()) {
 func RefuseEditionPurge(t testing.TB, path string) {
 	t.Helper()
 	refuseOn(t, path, "DELETE", "editions", "storetest_refuse_edition_purge", "1")
+}
+
+// editionReads are the functions of OnEditionRead not run yet, by the path of their database.
+var editionReads sync.Map
+
+// A function is known to the connections opened after it only: it is registered before any test
+// opens a database.
+func init() {
+	sqlite.MustRegisterScalarFunction("storetest_edition_read", 1, func(_ *sqlite.FunctionContext, args []driver.Value) (driver.Value, error) {
+		if run, ok := editionReads.LoadAndDelete(args[0]); ok {
+			run.(func())()
+		}
+		return int64(1), nil
+	})
+}
+
+// OnEditionRead runs run once, in the middle of the next reading of the sentences of an edition in
+// the database at path: what a reading meets when the base changes under it, without any delay to
+// guess. run is called by the goroutine that reads, and must not end the test. The sentences become
+// a view: no edition with a text can be saved afterwards.
+func OnEditionRead(t testing.TB, path string, run func()) {
+	t.Helper()
+	editionReads.Store(path, run)
+	t.Cleanup(func() { editionReads.Delete(path) })
+	ExecWithoutSequence(t, path, `ALTER TABLE edition_sentences RENAME TO storetest_edition_sentences`)
+	ExecWithoutSequence(t, path, `CREATE VIEW edition_sentences AS
+		SELECT * FROM storetest_edition_sentences WHERE storetest_edition_read('`+strings.ReplaceAll(path, "'", "''")+`')`)
+}
+
+// Holding lists, as table.column, sorted and each once, the places of the database at path with a
+// value that holds text, whatever the case of its ASCII letters, in any table and for any user: what a deletion leaves.
+func Holding(t testing.TB, path, text string) []string {
+	t.Helper()
+	db := openForRead(t, path)
+	defer func() { _ = db.Close() }() // read-only: nothing to flush
+	ctx := context.Background()
+	rows, err := db.QueryContext(ctx, `SELECT m.name, c.name FROM sqlite_master m JOIN pragma_table_info(m.name) c
+		WHERE m.type = 'table' ORDER BY m.name, c.name`)
+	if err != nil {
+		t.Fatalf("list columns: %v", err)
+	}
+	defer func() { _ = rows.Close() }() // read only
+	var columns [][2]string
+	for rows.Next() {
+		var c [2]string
+		if err := rows.Scan(&c[0], &c[1]); err != nil {
+			t.Fatalf("list columns: %v", err)
+		}
+		columns = append(columns, c)
+	}
+	if err := rows.Err(); err != nil {
+		t.Fatalf("list columns: %v", err)
+	}
+	var places []string
+	for _, c := range columns {
+		var held bool
+		if err := db.QueryRowContext(ctx, // the names are those of the schema
+			`SELECT EXISTS (SELECT 1 FROM "`+c[0]+`" WHERE instr(lower(CAST("`+c[1]+`" AS TEXT)), lower(?)) > 0)`, text).Scan(&held); err != nil {
+			t.Fatalf("read %s.%s: %v", c[0], c[1], err)
+		}
+		if held {
+			places = append(places, c[0]+"."+c[1])
+		}
+	}
+	return places
 }

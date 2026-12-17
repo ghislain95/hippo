@@ -1,0 +1,226 @@
+package store
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+	"time"
+)
+
+// What the user reads of the editions (news-today design D3): the last ones, one whole, and the
+// date they finished it.
+
+// EditionHead is an edition without what it tells.
+type EditionHead struct {
+	Date   string // in Paris, YYYY-MM-DD
+	MadeAt time.Time
+	// ReadAt is when the user first marked the edition read (RG-123), nil until then.
+	ReadAt *time.Time
+}
+
+// KeptEdition is an edition as it is kept.
+type KeptEdition struct {
+	Edition
+	ReadAt *time.Time // as EditionHead.ReadAt
+}
+
+// editionHeadColumns are the columns scanEditionHead reads.
+const editionHeadColumns = `date, made_at, read_at`
+
+// scanEditionHead reads the editionHeadColumns of a row, then its other columns into more.
+func scanEditionHead(scan func(dest ...any) error, more ...any) (EditionHead, error) {
+	var (
+		head EditionHead
+		made string
+		read sql.Null[string]
+	)
+	if err := scan(append([]any{&head.Date, &made, &read}, more...)...); err != nil {
+		return EditionHead{}, err
+	}
+	var err error
+	if head.MadeAt, err = parseTime(made); err != nil {
+		return EditionHead{}, err
+	}
+	if read.Valid {
+		at, err := parseTime(read.V)
+		if err != nil {
+			return EditionHead{}, err
+		}
+		head.ReadAt = &at
+	}
+	return head, nil
+}
+
+// EditionHeads returns the editions of userID dated from from to to, both included (YYYY-MM-DD),
+// the latest first.
+func (s *Store) EditionHeads(ctx context.Context, userID, from, to string) ([]EditionHead, error) {
+	rows, err := s.db.QueryContext(ctx,
+		`SELECT `+editionHeadColumns+` FROM editions WHERE user_id = ? AND date BETWEEN ? AND ? ORDER BY date DESC`, userID, from, to)
+	if err != nil {
+		return nil, fmt.Errorf("list editions: %w", err)
+	}
+	defer func() { _ = rows.Close() }() // read only
+	var heads []EditionHead
+	for rows.Next() {
+		head, err := scanEditionHead(rows.Scan)
+		if err != nil {
+			return nil, fmt.Errorf("list editions: %w", err)
+		}
+		heads = append(heads, head)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("list editions: %w", err)
+	}
+	return heads, nil
+}
+
+// KeptEdition returns the edition of date of userID, whole, or ErrNotFound: a day without edition,
+// or another user's (RG-90). One read-only transaction reads it: a purge cannot cut it in two.
+func (s *Store) KeptEdition(ctx context.Context, userID, date string) (KeptEdition, error) {
+	tx, err := readOnlyTx(ctx, s.db)
+	if err != nil {
+		return KeptEdition{}, fmt.Errorf("read edition: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }() // read only: nothing to commit
+
+	var (
+		id     int64
+		unread bool
+	)
+	head, err := scanEditionHead(tx.QueryRowContext(ctx,
+		`SELECT `+editionHeadColumns+`, id, unread FROM editions WHERE user_id = ? AND date = ?`, userID, date).Scan, &id, &unread)
+	if errors.Is(err, sql.ErrNoRows) {
+		return KeptEdition{}, ErrNotFound
+	}
+	if err != nil {
+		return KeptEdition{}, fmt.Errorf("read edition: %w", err)
+	}
+	sentences, err := editionSentences(ctx, tx, userID, id)
+	if err != nil {
+		return KeptEdition{}, fmt.Errorf("read edition: %w", err)
+	}
+	stories, err := editionStories(ctx, tx, userID, id, sentences)
+	if err != nil {
+		return KeptEdition{}, fmt.Errorf("read edition: %w", err)
+	}
+	return KeptEdition{
+		Edition: Edition{Date: head.Date, MadeAt: head.MadeAt, Unread: unread, Stories: stories},
+		ReadAt:  head.ReadAt,
+	}, nil
+}
+
+// editionStories reads the events of the edition id of userID, general news then tech watch, each
+// section in its order, with their articles and those of sentences, by the id of the event.
+func editionStories(ctx context.Context, tx *sql.Tx, userID string, id int64, sentences map[int64][]EditionSentence) ([]EditionStory, error) {
+	rows, err := tx.QueryContext(ctx,
+		`SELECT s.id, s.section, COALESCE(s.title, ''), COALESCE(s.importance, ''), COALESCE(s.topic, ''),
+		   a.source, a.media, a.title, a.url, a.normalized_url, a.published_at
+		 FROM edition_stories s
+		 JOIN edition_articles a ON a.story_id = s.id AND a.user_id = s.user_id
+		 WHERE s.user_id = ? AND s.edition_id = ?
+		 ORDER BY s.section, s.position, a.position`, userID, id)
+	if err != nil {
+		return nil, fmt.Errorf("events: %w", err)
+	}
+	defer func() { _ = rows.Close() }() // read only
+	var (
+		stories []EditionStory
+		last    int64 // the ids start at 1
+	)
+	for rows.Next() {
+		var (
+			storyID   int64
+			story     EditionStory
+			article   EditionArticle
+			published string
+		)
+		if err := rows.Scan(&storyID, &story.Section, &story.Title, &story.Importance, &story.Topic,
+			&article.Source, &article.Media, &article.Title, &article.URL, &article.NormalizedURL, &published); err != nil {
+			return nil, fmt.Errorf("events: %w", err)
+		}
+		if article.PublishedAt, err = parseTime(published); err != nil {
+			return nil, fmt.Errorf("events: %w", err)
+		}
+		if storyID != last {
+			story.Sentences = sentences[storyID]
+			stories, last = append(stories, story), storyID
+		}
+		current := &stories[len(stories)-1]
+		current.Articles = append(current.Articles, article)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("events: %w", err)
+	}
+	return stories, nil
+}
+
+// editionSentences reads the sentences of the edition id of userID, by the id of their event, each
+// with the positions of its articles.
+func editionSentences(ctx context.Context, tx *sql.Tx, userID string, id int64) (map[int64][]EditionSentence, error) {
+	rows, err := tx.QueryContext(ctx,
+		`SELECT t.story_id, t.position, t.text, a.article
+		 FROM edition_stories s
+		 JOIN edition_sentences t ON t.story_id = s.id AND t.user_id = s.user_id
+		 LEFT JOIN edition_sentence_sources a ON a.story_id = t.story_id AND a.sentence = t.position AND a.user_id = t.user_id
+		 WHERE s.user_id = ? AND s.edition_id = ?
+		 ORDER BY t.story_id, t.position, a.article`, userID, id)
+	if err != nil {
+		return nil, fmt.Errorf("sentences: %w", err)
+	}
+	defer func() { _ = rows.Close() }() // read only
+	var (
+		sentences           = map[int64][]EditionSentence{}
+		lastStory, lastRank int64 // both start at 1
+	)
+	for rows.Next() {
+		var (
+			storyID, rank int64
+			text          string
+			article       sql.Null[int]
+		)
+		if err := rows.Scan(&storyID, &rank, &text, &article); err != nil {
+			return nil, fmt.Errorf("sentences: %w", err)
+		}
+		if storyID != lastStory || rank != lastRank {
+			sentences[storyID] = append(sentences[storyID], EditionSentence{Text: text})
+			lastStory, lastRank = storyID, rank
+		}
+		if article.Valid {
+			current := &sentences[storyID][len(sentences[storyID])-1]
+			current.Sources = append(current.Sources, article.V)
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("sentences: %w", err)
+	}
+	return sentences, nil
+}
+
+// MarkEditionRead records that userID finished the edition of date, now by the store's clock, and
+// returns it as stored, or ErrNotFound: a day without edition, or another user's (RG-90). Only the
+// first mark writes: sent twice, or by two iPhones, it answers the first date (RG-123).
+func (s *Store) MarkEditionRead(ctx context.Context, userID, date string) (EditionHead, error) {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return EditionHead{}, fmt.Errorf("mark edition read: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }() // no-op after Commit
+
+	if _, err := tx.ExecContext(ctx, `UPDATE editions SET read_at = ? WHERE user_id = ? AND date = ? AND read_at IS NULL`,
+		s.now().UTC().Format(TimeLayout), userID, date); err != nil {
+		return EditionHead{}, fmt.Errorf("mark edition read: %w", err)
+	}
+	head, err := scanEditionHead(tx.QueryRowContext(ctx,
+		`SELECT `+editionHeadColumns+` FROM editions WHERE user_id = ? AND date = ?`, userID, date).Scan)
+	if errors.Is(err, sql.ErrNoRows) {
+		return EditionHead{}, ErrNotFound
+	}
+	if err != nil {
+		return EditionHead{}, fmt.Errorf("mark edition read: %w", err)
+	}
+	if err := tx.Commit(); err != nil {
+		return EditionHead{}, fmt.Errorf("mark edition read: %w", err)
+	}
+	return head, nil
+}

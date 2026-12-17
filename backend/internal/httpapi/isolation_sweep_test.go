@@ -214,7 +214,28 @@ func (f fixture) sweepLibrary(t *testing.T, lib *userLibrary, other bool) {
 		CreatedAt: f.clock.Now().Add(-time.Hour),
 	})
 	storetest.AddEditionCall(t, f.store, lib.userID, f.clock.Now().Add(-time.Hour), 0.0625)
+	// An edition of the same day for both users, and one of a day that the other user alone has.
+	days := []string{sweepEditionDay}
+	if other {
+		days = append(days, sweepOtherEditionDay)
+	}
+	for _, day := range days {
+		storetest.AddEdition(t, f.store, lib.userID, store.Edition{Date: day, MadeAt: fixtureStart, Stories: []store.EditionStory{{
+			Section: store.SectionTech, Title: "évènement " + m, Topic: "java",
+			Articles:  []store.EditionArticle{{Source: m, Media: "média " + m, Title: "article " + m, URL: "https://example.com/" + m + "/veille", PublishedAt: fixtureStart}},
+			Sentences: []store.EditionSentence{{Text: "phrase " + m, Sources: []int{1}}},
+		}}})
+	}
 }
+
+var (
+	// sweepEditionDay is the day of the edition of each user, the one the sweep runs on.
+	sweepEditionDay = fixtureStart.Format(time.DateOnly)
+	// sweepOtherEditionDay is a day whose edition the other user alone has, and unknownEditionDay
+	// one without any: the answer to the first must equal the answer to the second.
+	sweepOtherEditionDay = fixtureStart.AddDate(0, 0, -1).Format(time.DateOnly)
+	unknownEditionDay    = fixtureStart.AddDate(0, 0, -2).Format(time.DateOnly)
+)
 
 // summaryFiche is a fiche of the generic template whose summary is summary.
 func summaryFiche(t *testing.T, summary string) string {
@@ -348,6 +369,16 @@ var sweepEntries = []sweepEntry{
 	{op: "getReview", calls: func(*testing.T, *sweep) []sweepCall {
 		return []sweepCall{sweepGet("the review", "/api/review", http.StatusOK)}
 	}},
+	{op: "listEditions", calls: func(*testing.T, *sweep) []sweepCall {
+		return []sweepCall{sweepGet("the editions", "/api/editions", http.StatusOK)}
+	}},
+	{op: "getEdition", calls: func(*testing.T, *sweep) []sweepCall {
+		return []sweepCall{
+			sweepGet("the edition", "/api/editions/"+sweepEditionDay, http.StatusOK),
+			sweepGet("the other user's edition", "/api/editions/"+sweepOtherEditionDay, http.StatusNotFound).
+				asUnknown("/api/editions/"+unknownEditionDay, ""),
+		}
+	}},
 	{op: "listCategories", calls: func(*testing.T, *sweep) []sweepCall {
 		return []sweepCall{sweepGet("the categories", "/api/categories", http.StatusOK)}
 	}},
@@ -441,6 +472,13 @@ var sweepEntries = []sweepEntry{
 			t.Fatal("the user's review has no reviewed_until")
 		}
 		return []sweepCall{sweepSend("the user's review", http.MethodPost, "/api/review/done", doneBody(*reviewedUntil), http.StatusOK)}
+	}},
+	{op: "markEditionRead", write: true, calls: func(*testing.T, *sweep) []sweepCall {
+		return []sweepCall{
+			sweepSend("the user's edition read", http.MethodPut, "/api/editions/"+sweepEditionDay+"/read", "", http.StatusOK),
+			sweepSend("the other user's edition read", http.MethodPut, "/api/editions/"+sweepOtherEditionDay+"/read", "", http.StatusNotFound).
+				asUnknown("/api/editions/"+unknownEditionDay+"/read", ""),
+		}
 	}},
 	{op: "createCategory", write: true, calls: func(t *testing.T, s *sweep) []sweepCall {
 		u, o := s.user, s.other
@@ -706,6 +744,7 @@ func newSweep(t *testing.T, reversed bool) *sweep {
 		foreignValue{"the other user's image bytes", string(s.other.imageBytes)},
 		foreignValue{"the other user's id", s.other.userID},
 		foreignValue{"the other user's token", s.other.token},
+		foreignValue{"the day of an edition the other user alone has", sweepOtherEditionDay},
 	)
 	return s
 }
@@ -928,7 +967,7 @@ type sweepState struct {
 
 // stateOf reads everything the API answers the owner of lib: a full sync, the list of items,
 // every item and image by id, the review, the statistics, the lists of categories, tags and
-// content types, and the export's entries.
+// content types, the editions, listed then whole, and the export's entries.
 func (s *sweep) stateOf(t *testing.T, lib *userLibrary) sweepState {
 	t.Helper()
 	f := s.f
@@ -1008,6 +1047,13 @@ func (s *sweep) stateOf(t *testing.T, lib *userLibrary) sweepState {
 	st.parts["review"] = normalisedBody(t, canonicalBytes(t, review))
 	for _, path := range []string{"/api/stats", "/api/categories", "/api/tags"} {
 		st.parts[path] = string(s.readOK(t, path, lib.token, http.StatusOK))
+	}
+	editions, raw := wantBody[struct {
+		Editions []editionHead `json:"editions"`
+	}](t, f.get(t, "/api/editions", lib.token), "EditionList")
+	st.parts["editions"] = string(raw)
+	for _, head := range editions.Editions {
+		st.parts["edition "+head.Date] = string(s.readOK(t, "/api/editions/"+head.Date, lib.token, http.StatusOK))
 	}
 	types, _ := f.contentTypesOf(t, lib.token)
 	for _, row := range types {
@@ -1224,7 +1270,7 @@ func sweepScenarios(t *testing.T, operations map[string]contractRoute, reversed 
 					t.Errorf("the leak check misses %s in the other user's own sync: it would prove nothing", want)
 				}
 			}
-			for _, what := range []string{"every item", "a full sync", "the review", "the categories", "the tags"} {
+			for _, what := range []string{"every item", "a full sync", "the review", "the edition", "the categories", "the tags"} {
 				holds := false
 				for _, a := range s.answers {
 					holds = holds || (a.call.what == what && bytes.Contains(a.body, []byte(s.user.marker)))
@@ -1257,7 +1303,7 @@ func sweepScenarios(t *testing.T, operations map[string]contractRoute, reversed 
 			// body or query refers to a category or a tag, is called with the other user's.
 			want := map[string]bool{"listItems": true, "updateItem": true, "createCategory": true, "arrangeCategories": true}
 			for op, route := range operations {
-				for _, param := range []string{"{item_id}", "{asset_id}", "{category_id}", "{tag_id}"} {
+				for _, param := range []string{"{item_id}", "{asset_id}", "{category_id}", "{tag_id}", "{date}"} {
 					if strings.Contains(route.path, param) {
 						want[op] = true
 					}
@@ -1308,8 +1354,13 @@ func sweepScenarios(t *testing.T, operations map[string]contractRoute, reversed 
 			}
 			// The state reader sees a change of the other user's own: it would not pass blind.
 			capturedItem(t, s.f.patchItem(t, s.other.token, s.other.link, `{"annotations": "changée"}`), http.StatusOK)
-			if len(s.before.diff(s.stateOf(t, s.other))) == 0 {
+			changed := s.stateOf(t, s.other)
+			if len(s.before.diff(changed)) == 0 {
 				t.Error("the state reader misses a change of the other user's link: it would prove nothing")
+			}
+			wantBody[editionHead](t, s.f.do(t, http.MethodPut, "/api/editions/"+sweepEditionDay+"/read", s.other.token, "", ""), "EditionHead")
+			if diff := changed.diff(s.stateOf(t, s.other)); len(diff) != 2 {
+				t.Errorf("the state reader sees %v once the other user read their edition, want it in the list and in the edition", diff)
 			}
 		})
 

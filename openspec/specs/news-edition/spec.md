@@ -1,7 +1,7 @@
 # news-edition Specification
 
 ## Purpose
-Describes the morning edition (« édition ») made from the articles of the watch; what the AI does in it is in the capability `news-writing`: when it is made, from which articles, how the articles about one event are grouped, what enters and in which order, what is kept and for how long (RG-114 to RG-116). Nothing of it goes through the API yet: its observable behaviour is the state of the database and the log lines.
+Describes the morning edition (« édition ») made from the articles of the watch; what the AI does in it is in the capability `news-writing`: when it is made, from which articles, how the articles about one event are grouped, what enters and in which order, what is kept and for how long (RG-114 to RG-116). Its observable behaviour here is the state of the database and the log lines; the API answers it in `edition-reading`, and the app shows it in `edition-screen`.
 
 Terms used below: a **source**, an **article** and a **reading** are those of the capability `news-collection`; a **media** is the publisher of one or more sources; a **group** is the articles of one section that tell the same event, one article at least; the **day** of an edition is its date in Paris. Every scenario runs on a real SQLite database with every migration applied; the sites are local test servers, the clock and the list of sources are set by the test, and every title is fictional.
 
@@ -206,19 +206,6 @@ An edition made more than 30 days ago SHALL be deleted with all it holds, its wr
 - **WHEN** a start of the service deletes it on 31 January at 06:00
 - **THEN** the cost of January does not change
 
-### Requirement: An edition stays apart from the items
-An edition SHALL be absent from the library, the search, the synchronisation and the export. The nightly analysis SHALL send nothing of it (RG-113).
-
-#### Scenario: The API answers nothing of an edition
-- **GIVEN** a user with one item and one edition whose titles and sentences hold a word found nowhere else
-- **WHEN** the user lists the items, searches that word, synchronises and exports
-- **THEN** only the item is answered, and the word is in no answer nor in the archive
-
-#### Scenario: The nightly analysis sends nothing of an edition
-- **GIVEN** a user with one item waiting for its analysis and one edition
-- **WHEN** the nightly analysis runs
-- **THEN** the batch holds the item alone, and nothing of the edition
-
 ### Requirement: Each user has an edition of their own
 An edition SHALL be made from the articles of its user only, and belong to that user (RG-90).
 
@@ -250,3 +237,16 @@ Each edition SHALL write one log line with its day, whether its sources could be
 - **GIVEN** an event of two media in general news and three tech articles
 - **WHEN** the edition is made
 - **THEN** one line gives 5 articles considered, 1 and 3 groups, 5 articles kept and no event told by the AI, and no line of the logs holds a title, an address nor a host
+
+### Requirement: An edition is never among the items
+An edition SHALL be absent from the library, the search, the synchronisation of the items (`GET /api/sync`) and the export; only its own routes (`edition-reading`) SHALL answer it. The nightly analysis SHALL send nothing of it (RG-113, RG-124).
+
+#### Scenario: The routes of the items answer nothing of an edition
+- **GIVEN** a user with one item and one edition whose titles and sentences hold a word found nowhere else
+- **WHEN** the user lists the items, searches that word, synchronises and exports
+- **THEN** only the item is answered, and the word is in no answer nor in the archive
+
+#### Scenario: The nightly analysis sends nothing of an edition
+- **GIVEN** a user with one item waiting for its analysis and one edition
+- **WHEN** the nightly analysis runs
+- **THEN** the batch holds the item alone, and nothing of the edition

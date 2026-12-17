@@ -14,6 +14,7 @@ import (
 	"github.com/ghislain95/hippo/backend/internal/capture"
 	"github.com/ghislain95/hippo/backend/internal/classification"
 	"github.com/ghislain95/hippo/backend/internal/editing"
+	"github.com/ghislain95/hippo/backend/internal/edition"
 	"github.com/ghislain95/hippo/backend/internal/export"
 	"github.com/ghislain95/hippo/backend/internal/library"
 	"github.com/ghislain95/hippo/backend/internal/review"
@@ -73,6 +74,15 @@ type Reviews interface {
 	Complete(ctx context.Context, userID string, until time.Time) (time.Time, error)
 }
 
+// Editions reads the morning editions of a user and marks them read (internal/edition,
+// *edition.Reader): the handlers map them, no rule lives here (news-today design D3). Read and
+// MarkRead return store.ErrNotFound for a day without edition.
+type Editions interface {
+	Recent(ctx context.Context, userID string) ([]store.EditionHead, error)
+	Read(ctx context.Context, userID, date string) (edition.Reading, error)
+	MarkRead(ctx context.Context, userID, date string) (store.EditionHead, error)
+}
+
 // Categories manages the categories, the content types and the tags of a user
 // (internal/classification, *classification.Service): the handlers map its rows and refusals, no
 // rule lives here (manage-categories design D3, manage-types-and-tags design D3).
@@ -113,6 +123,7 @@ type Options struct {
 	Items      ItemEditor
 	Library    Library
 	Reviews    Reviews
+	Editions   Editions // given with the watch on or off: what is kept stays readable
 	Categories Categories
 	Stats      Statistics
 	Export     Exporter
@@ -141,7 +152,7 @@ func newServer(opts Options, serve func(*handlers) StrictServerInterface) http.H
 	limits := newExportLimits(opts.ExportIdleTimeout, opts.ExportMaxDuration)
 	handlers := &handlers{
 		store: opts.Store, capture: opts.Capture, assets: opts.Assets, items: opts.Items, library: opts.Library,
-		reviews: opts.Reviews, categories: opts.Categories, stats: opts.Stats, export: opts.Export, exportLimits: limits,
+		reviews: opts.Reviews, editions: opts.Editions, categories: opts.Categories, stats: opts.Stats, export: opts.Export, exportLimits: limits,
 		analyses: opts.Analyses, assetFiles: opts.AssetFiles, logger: opts.Logger, version: opts.Version,
 	}
 	strict := NewStrictHandlerWithOptions(serve(handlers), nil, StrictHTTPServerOptions{
@@ -194,6 +205,7 @@ type handlers struct {
 	items      ItemEditor
 	library    Library
 	reviews    Reviews
+	editions   Editions
 	categories Categories
 	stats      Statistics
 	export     Exporter

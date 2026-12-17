@@ -25,6 +25,8 @@ export function openNodeCacheDb(file: string): CacheDb {
     ...read,
     write: <T>(task: (executor: CacheExecutor) => Promise<T>) =>
       chain(async () => {
+        // Each write of `expo-sqlite` has its own connection, without the settings of the one before.
+        writer.exec('PRAGMA secure_delete = OFF');
         writer.exec('BEGIN');
         try {
           const result = await task(tx);

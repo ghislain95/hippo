@@ -926,7 +926,7 @@ Répondre `y`. Seules les images sans tag et sans conteneur s'effacent, jamais c
 
 ## 12. Veille : relevé des sources et édition du matin
 
-Toutes les 2 heures, aux heures impaires de Paris, Hippo lit les flux de ses sources de veille et garde leurs articles 30 jours, sans IA ([RG-110 à RG-113](metier.md#veille)). Rien à installer ni à régler : le compose de production le met en marche (`NEWS_ENABLED=true`), et le `.env` n'a pas de ligne pour lui. Rien n'est visible dans l'appli : tout se lit dans les logs. Une heure manquée est rattrapée au réveil du NAS.
+Toutes les 2 heures, aux heures impaires de Paris, Hippo lit les flux de ses sources de veille et garde leurs articles 30 jours, sans IA ([RG-110 à RG-113](metier.md#veille)). Rien à installer ni à régler : le compose de production le met en marche (`NEWS_ENABLED=true`), et le `.env` n'a pas de ligne pour lui. L'appli montre l'édition du matin dans Aujourd'hui ([ce qu'elle dit](spec-v1.md#lédition-dans-lappli)), jamais les relevés ni les appels à l'IA : eux se lisent dans les logs. Une heure manquée est rattrapée au réveil du NAS.
 
 **Lire les relevés des dernières 24 heures** (NAS) :
 
@@ -972,6 +972,6 @@ La ligne `news source failing` n'est écrite qu'une fois, au début de la panne.
 
 **Arrêter les textes**, et garder l'édition de titres : par une PR qui ne donne plus de `Writer` à l'édition, dans `backend/cmd/hippo/news.go`. La mise à jour de nuit l'installe. Il n'y a pas de réglage pour cela sur le NAS : retirer la clé Anthropic arrêterait aussi l'analyse des captures.
 
-**Couper le relevé**, et l'édition avec lui : mettre `NEWS_ENABLED=false` dans `infra/docker-compose.yml` par une PR ([`infra/CLAUDE.md`](../infra/CLAUDE.md#invariants-vérifiés-par-make-check-infra) dit quoi changer avec). La mise à jour de nuit l'installe. Ne pas modifier le compose sur le NAS : la mise à jour suivante le remplace. Les articles et les éditions déjà gardés s'effacent quand même après 30 jours.
+**Couper le relevé**, et l'édition avec lui : mettre `NEWS_ENABLED=false` dans `infra/docker-compose.yml` par une PR ([`infra/CLAUDE.md`](../infra/CLAUDE.md#invariants-vérifiés-par-make-check-infra) dit quoi changer avec). La mise à jour de nuit l'installe. Ne pas modifier le compose sur le NAS : la mise à jour suivante le remplace. Les articles et les éditions déjà gardés s'effacent quand même après 30 jours. L'appli, elle, dit encore quelques jours que l'édition n'est pas arrivée ou qu'il n'y en a pas ; elle ne montre plus rien de l'édition quand la dernière a plus de 7 jours.
 
 **Place occupée** : environ 32 Mo de plus dans la base, 68 Mo au pire (estimation du 15 décembre 2026), recopiés dans chaque sauvegarde (section 9).
