@@ -9,6 +9,7 @@ import {
   storeReviewDate,
   type SyncPage,
 } from '@/features/offline/apply';
+import { boundedRequest } from '@/features/offline/boundedRequest';
 import {
   imageCaptureFields,
   imageFileName,
@@ -19,6 +20,7 @@ import {
   type CaptureToSend,
 } from '@/features/offline/captures';
 import type { CacheDb, CacheExecutor } from '@/features/offline/db/CacheDb';
+import { dropOldEditions, refreshEditions, showRead } from '@/features/offline/editions';
 import { recomputeOverlay } from '@/features/offline/overlay';
 import type { CaptureFiles } from '@/features/offline/queue/captureFiles';
 import {
@@ -26,6 +28,7 @@ import {
   type CaptureMoment,
   type QueuedCapture,
 } from '@/features/offline/queue/CaptureQueue';
+import { EditionReads } from '@/features/offline/queue/EditionReads';
 import { WriteQueue } from '@/features/offline/queue/WriteQueue';
 import { Replayer, type Refusal } from '@/features/offline/replay';
 import { createNextCopy, dropNextCopy, tablesOf } from '@/features/offline/schema';
@@ -106,8 +109,13 @@ export type SyncEngineOptions = {
   pageTimeoutMs?: number;
 };
 
-/** The copy, and its queue of item writes and captures, opened together. */
-export type Stores = { db: CacheDb; queue: WriteQueue; captures: CaptureQueue };
+/** The copy, and its queue of item writes, captures and finished editions, opened together. */
+export type Stores = {
+  db: CacheDb;
+  queue: WriteQueue;
+  captures: CaptureQueue;
+  editionReads: EditionReads;
+};
 
 type Deferred = { promise: Promise<void>; resolve: () => void };
 
@@ -120,10 +128,13 @@ type Run = { controller: AbortController; resting: SyncState; upToDate: boolean 
 /**
  * Fills and keeps the copy in step with GET /api/sync (design D8 to D10): one run at a time and
  * at most one follow-up, full, resumed and incremental syncs, errors and cancel, and the state.
+ * The morning editions (`editions.ts`) follow each run the server answered, apart from it: nothing
+ * of the library waits for them, and they never change that state.
  */
 export class SyncEngine {
   private readonly options: SyncEngineOptions;
   private readonly now: () => number;
+  private readonly timeoutMs: number;
   private state: SyncState = { kind: 'never', lastSuccessMs: null };
   private started = false;
   private readonly listeners = new Set<() => void>();
@@ -132,6 +143,8 @@ export class SyncEngine {
   private running: Promise<void> | null = null;
   private followUp: Deferred | null = null;
   private controller: AbortController | null = null;
+  /** The refresh of the editions under way, apart from the run it follows. */
+  private editionRefresh: { controller: AbortController; done: Promise<void> } | null = null;
   private lastTick = 0;
   private readonly replayer: Replayer;
   private readonly noticeListeners = new Set<(notice: CaptureNotice) => void>();
@@ -141,6 +154,7 @@ export class SyncEngine {
   constructor(options: SyncEngineOptions) {
     this.options = options;
     this.now = options.now ?? Date.now;
+    this.timeoutMs = options.pageTimeoutMs ?? PAGE_TIMEOUT_MS;
     this.replayer = new Replayer({
       stores: () => this.stores(),
       client: options.writeClient,
@@ -223,7 +237,8 @@ export class SyncEngine {
   /**
    * Called when the visible copy changed: after an incremental page that holds rows and at the
    * replacement of the copy, not after the pages of the next copy (library design D4). Also when
-   * the captures to send changed, or the state of one (app-capture design D6).
+   * the captures to send changed, or the state of one (app-capture design D6), and when the
+   * editions did (news-today design D4).
    */
   onApplied(listener: () => void): () => void {
     this.appliedListeners.add(listener);
@@ -245,13 +260,16 @@ export class SyncEngine {
     return this.opened;
   }
 
-  /** Resolves once neither a sync nor a replay runs, nor follows (tests). */
+  /** Resolves once neither a sync, a replay nor a refresh of the editions runs, nor follows (tests). */
   async idle(): Promise<void> {
     for (;;) {
       if (this.running !== null) {
         await this.running;
       } else if (!(await this.replayer.settle())) {
-        return;
+        if (this.editionRefresh === null) {
+          return;
+        }
+        await this.editionRefresh.done;
       }
     }
   }
@@ -291,6 +309,18 @@ export class SyncEngine {
     });
     this.applied();
   }
+
+  /**
+   * « J'ai terminé » (RG-123, news-today design D5), online or not: the queue, then the copy, then
+   * the screens told, then the replay asked. Rejects when the copy is unavailable.
+   */
+  finishEdition = async (date: string): Promise<void> => {
+    const { db, editionReads } = await this.requireStores();
+    await editionReads.add(date, this.now());
+    await showRead(db, [date]);
+    this.applied();
+    this.requestReplay();
+  };
 
   /**
    * Keeps a capture of the app (RG-06, app-capture design D1, D7), online or not, then asks its
@@ -435,7 +465,8 @@ export class SyncEngine {
 
   /**
    * Starts a sync, or, while one runs, marks one follow-up that starts as soon as it ends; the
-   * promise resolves when the sync started (or the follow-up) has ended. Never rejects.
+   * promise resolves when the sync started (or the follow-up) has ended, without waiting for the
+   * editions. Never rejects.
    */
   sync = (): Promise<void> => {
     if (this.running === null) {
@@ -453,13 +484,15 @@ export class SyncEngine {
 
   /**
    * Cancels the running sync (the app went to the background): its request is aborted, what it
-   * applied stays, the follow-up is dropped and the state goes back to what it was before it.
+   * applied stays, the follow-up is dropped and the state goes back to what it was before it. The
+   * refresh of the editions is cancelled too, what it stored stays.
    */
   cancel = (): void => {
     const followUp = this.followUp;
     this.followUp = null;
     followUp?.resolve();
     this.controller?.abort();
+    this.editionRefresh?.controller.abort();
   };
 
   private publish(state: SyncState): void {
@@ -488,12 +521,14 @@ export class SyncEngine {
           db,
           queue: new WriteQueue(queueDb),
           captures: new CaptureQueue(queueDb),
+          editionReads: new EditionReads(queueDb),
         };
         // Repairs an app killed between a write of the queue and its write of the copy (D5).
         // A failure leaves the copy as the sync wrote it; the next write of an item redoes it.
         await stores.db
           .write(async (tx) => recomputeOverlay(tx, 'live', await stores.queue.pending()))
           .catch(() => undefined);
+        await this.openEditions(stores).catch(() => undefined);
         // A failure (storage full) changes nothing the user has: the replay checks each image
         // again, and the next launch sweeps again.
         await this.sweepImages(stores.captures).catch(() => undefined);
@@ -504,6 +539,18 @@ export class SyncEngine {
     }
     this.publish({ kind: 'unavailable', lastSuccessMs: null });
     return null;
+  }
+
+  /**
+   * At launch (news-today design D4, D5): the editions older than their seven days deleted, and
+   * those finished shown read again, for an app killed between the queue and the copy. The log of
+   * SQLite is then emptied, where an edition deleted before could still be read. No other writer
+   * has started yet: the stores are not given to anyone.
+   */
+  private async openEditions({ db, editionReads }: Stores): Promise<void> {
+    await dropOldEditions(db, this.now());
+    await showRead(db, await editionReads.days());
+    await db.exec('PRAGMA wal_checkpoint(TRUNCATE)');
   }
 
   /**
@@ -525,6 +572,8 @@ export class SyncEngine {
   }
 
   private start(): Promise<void> {
+    // The refresh that follows this run goes on from what this one stored.
+    this.editionRefresh?.controller.abort();
     const controller = new AbortController();
     this.controller = controller;
     const current: Run = { controller, resting: this.state, upToDate: false };
@@ -539,12 +588,58 @@ export class SyncEngine {
         this.followUp = null;
         if (followUp !== null) {
           void this.start().then(followUp.resolve);
-        } else if (current.upToDate) {
-          this.replayer.request();
+        } else {
+          if (current.upToDate) {
+            this.replayer.request();
+          }
+          // Not when the network or the token stopped the library.
+          const { kind } = this.state;
+          if (!controller.signal.aborted && (kind === 'upToDate' || kind === 'failed')) {
+            this.startEditionRefresh();
+          }
         }
       });
     this.running = run;
     return run;
+  }
+
+  /**
+   * Refreshes the editions after a run (news-today design D4), one refresh at a time. A failure is
+   * silent: the refresh after the next sync goes on from there.
+   */
+  private startEditionRefresh(): void {
+    const controller = new AbortController();
+    const before = this.editionRefresh?.done ?? Promise.resolve();
+    const refresh = {
+      controller,
+      // The cancelled one may still be writing.
+      done: before
+        .then(() => this.refreshEditions(controller.signal))
+        .catch(() => undefined)
+        .finally(() => {
+          if (this.editionRefresh === refresh) {
+            this.editionRefresh = null;
+          }
+        }),
+    };
+    this.editionRefresh = refresh;
+  }
+
+  private async refreshEditions(signal: AbortSignal): Promise<void> {
+    const stores = await this.stores();
+    if (stores === null || signal.aborted) {
+      return;
+    }
+    await refreshEditions({
+      db: stores.db,
+      reads: stores.editionReads,
+      client: this.options.client,
+      signal,
+      timeoutMs: this.timeoutMs,
+      now: this.now,
+      tick: () => this.tick(),
+      changed: () => this.applied(),
+    });
   }
 
   private async runOnce(run: Run): Promise<void> {
@@ -561,6 +656,10 @@ export class SyncEngine {
     const resting = run.resting;
     const stored = await readSyncState(db);
     const lastSuccessMs = stored.lastSuccessMs;
+    // Even without network (RG-124); a failure (storage full) is made up for by the next sync.
+    if (await dropOldEditions(db, this.now()).catch(() => false)) {
+      this.applied();
+    }
     const settle = (state: SyncState) => this.settle(run, state);
     if (controller.signal.aborted) {
       return;
@@ -713,10 +812,6 @@ export class SyncEngine {
     cursor: string | null,
     runSignal: AbortSignal,
   ): Promise<Outcome> {
-    const controller = new AbortController();
-    const abort = () => controller.abort();
-    runSignal.addEventListener('abort', abort);
-    const timer = setTimeout(abort, this.options.pageTimeoutMs ?? PAGE_TIMEOUT_MS);
     try {
       const query: { limit: number; sync_token?: string; cursor?: string } = { limit: PAGE_LIMIT };
       if (token !== null) {
@@ -725,10 +820,11 @@ export class SyncEngine {
       if (cursor !== null) {
         query.cursor = cursor;
       }
-      const { data, error, response } = await this.options.client.GET('/api/sync', {
-        params: { query },
-        signal: controller.signal,
-      });
+      const { data, error, response } = await boundedRequest(
+        this.timeoutMs,
+        (signal) => this.options.client.GET('/api/sync', { params: { query }, signal }),
+        runSignal,
+      );
       if (response.ok) {
         return isSyncPage(data) ? { kind: 'page', page: data } : { kind: 'failed' };
       }
@@ -753,9 +849,6 @@ export class SyncEngine {
       // A body that is not JSON is the server's fault; anything else is the network's, or the
       // page's 30 seconds running out.
       return error instanceof SyntaxError ? { kind: 'failed' } : { kind: 'offline' };
-    } finally {
-      clearTimeout(timer);
-      runSignal.removeEventListener('abort', abort);
     }
   }
 }

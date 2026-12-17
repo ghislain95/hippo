@@ -5,6 +5,7 @@ import type { ReviewCounts } from '@/features/offline/queries';
 import { blockLabel, blockLine, REVIEW_TITLE } from '@/features/review/texts';
 import { tint } from '@/ui/colour';
 import { Icon } from '@/ui/Icon';
+import { useAccessibilityTextSize } from '@/ui/textScale';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
 
@@ -14,11 +15,13 @@ type Props = {
 
 /**
  * « Revue de la nuit » (RG-70, review design D5): what the AI filed since the last review, from the
- * copy only, as one button that opens the review.
+ * copy only, as one button that opens the review. Its counts go under its title when both do not
+ * fit on one line (news-today design D6).
  */
 export function ReviewBlock({ counts }: Props) {
   const theme = useTheme();
   const router = useRouter();
+  const large = useAccessibilityTextSize();
   return (
     <Pressable
       accessibilityRole="button"
@@ -28,7 +31,8 @@ export function ReviewBlock({ counts }: Props) {
         styles.card,
         {
           gap: theme.spacing.md,
-          padding: theme.spacing.lg,
+          paddingHorizontal: theme.spacing.lg,
+          paddingVertical: theme.spacing.md,
           minHeight: theme.sizes.target,
           borderRadius: theme.radius.card,
           borderColor: theme.colors.border,
@@ -36,22 +40,27 @@ export function ReviewBlock({ counts }: Props) {
         },
       ]}
     >
+      {/* At the accessibility sizes, its width cut « éléments ». */}
+      {large ? null : (
+        <View
+          testID="review-icon"
+          style={[
+            styles.icon,
+            {
+              padding: theme.spacing.sm,
+              borderRadius: theme.radius.control,
+              backgroundColor: tint(theme.colors.accent, theme.colors.surface),
+            },
+          ]}
+        >
+          <Icon name="moon.stars" size="subheading" color="accent" />
+        </View>
+      )}
       <View
-        style={[
-          styles.icon,
-          {
-            padding: theme.spacing.sm,
-            borderRadius: theme.radius.control,
-            backgroundColor: tint(theme.colors.accent, theme.colors.surface),
-          },
-        ]}
+        testID="review-texts"
+        style={[styles.texts, { columnGap: theme.spacing.sm, rowGap: theme.spacing.xxs }]}
       >
-        <Icon name="moon.stars" size="subheading" color="accent" />
-      </View>
-      <View style={[styles.grow, { gap: theme.spacing.xxs }]}>
-        <ThemedText size="subheading" weight="semibold">
-          {REVIEW_TITLE}
-        </ThemedText>
+        <ThemedText weight="semibold">{REVIEW_TITLE}</ThemedText>
         <ThemedText size="caption" color="textMuted">
           {blockLine(counts)}
         </ThemedText>
@@ -71,7 +80,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  grow: {
+  texts: {
+    alignItems: 'center',
     flex: 1,
+    flexDirection: 'row',
+    flexWrap: 'wrap',
   },
 });

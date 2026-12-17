@@ -35,3 +35,13 @@ func startingTopics() []Topic {
 		},
 	}
 }
+
+// TopicName returns the name of the topic key, "" when the service does not know it, or no longer.
+func TopicName(key string) string {
+	for _, topic := range startingTopics() {
+		if topic.Key == key {
+			return topic.Name
+		}
+	}
+	return ""
+}

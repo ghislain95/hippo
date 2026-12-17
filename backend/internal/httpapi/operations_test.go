@@ -27,6 +27,7 @@ var pathValues = map[string]string{
 	"{category_id}": "1",
 	"{tag_id}":      "1",
 	"{type_key}":    "recipe",
+	"{date}":        "2026-12-16",
 }
 
 // implementedOperations answer for real: the sweep skips them.
@@ -46,6 +47,10 @@ var implementedOperations = map[string]bool{
 	// morning-review (E4-06)
 	"getReview":      true,
 	"completeReview": true,
+	// news-today (E8-03)
+	"listEditions":    true,
+	"getEdition":      true,
+	"markEditionRead": true,
 	// manage-categories (E4-07)
 	"listCategories":    true,
 	"createCategory":    true,

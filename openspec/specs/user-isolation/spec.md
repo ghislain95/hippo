@@ -3,7 +3,7 @@
 ## Purpose
 Describes how the API as a whole keeps each user's data to that user (RG-90, ADR-0022): a sweep of every operation of the contract, called by one user with their own identifiers and with another user's, proves that no answer reveals the other user's data and that the other user's data never changes, and fails when a new operation arrives without its place in the sweep.
 
-Terms used below: **the user** is the authenticated user; **the other user** a second user of the same database, with their own token; **the other user's state** is everything the API answers the other user (full sync, statistics, review, lists of categories, content types and tags, every item and image, the export); a **marker** is a word written in every title, note, annotation, tag and category name of one user, and in the bytes of their images. Every scenario runs on a real SQLite database with every migration applied, real image files, the fake AI service, and a clock the test sets.
+Terms used below: **the user** is the authenticated user; **the other user** a second user of the same database, with their own token; **the other user's state** is everything the API answers the other user (full sync, statistics, review, lists of categories, content types and tags, every item and image, the export, the list and the content of the editions); a **marker** is a word written in every title, note, annotation, tag and category name of one user, and in the bytes of their images. Every scenario runs on a real SQLite database with every migration applied, real image files, the fake AI service, and a clock the test sets.
 
 ## Requirements
 

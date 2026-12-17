@@ -2,8 +2,10 @@ package main
 
 import (
 	"context"
+	"io"
 	"log/slog"
 	"net"
+	"net/http"
 	"net/netip"
 	"path/filepath"
 	"strings"
@@ -131,6 +133,32 @@ func TestNewsSwitch(t *testing.T) {
 		}
 	})
 
+	t.Run("The editions made stay readable without the switch", func(t *testing.T) {
+		env := serviceEnv(t)
+		path := filepath.Join(env["DATA_DIR"], "hippo.db")
+		st := storetest.OpenAt(t, path, time.Now)
+		userID, err := st.EnsureSingleUser(context.Background(), auth.HashToken(testToken))
+		if err != nil {
+			t.Fatal(err)
+		}
+		paris, err := capture.LoadParis()
+		if err != nil {
+			t.Fatal(err)
+		}
+		now := time.Now()
+		date := now.In(paris).Format(time.DateOnly) // the real clock: the list holds it for seven days
+		storetest.AddEdition(t, st, userID, store.Edition{Date: date, MadeAt: now})
+		stop, _ := startServiceWithLogs(t, env)
+		defer stop()
+		for _, c := range []struct{ method, path string }{
+			{http.MethodGet, "/api/editions"}, {http.MethodGet, "/api/editions/" + date}, {http.MethodPut, "/api/editions/" + date + "/read"},
+		} {
+			if status, body := askService(t, env, c.method, c.path); status != http.StatusOK || !strings.Contains(body, date) {
+				t.Errorf("%s %s: status %d, body %s; want the edition of %s", c.method, c.path, status, body, date)
+			}
+		}
+	})
+
 	t.Run("An invalid switch refuses the start-up", func(t *testing.T) {
 		env := serviceEnv(t)
 		env["NEWS_ENABLED"] = "maybe"
@@ -139,6 +167,26 @@ func TestNewsSwitch(t *testing.T) {
 			t.Errorf("run() error = %v, want a NEWS_ENABLED error", err)
 		}
 	})
+}
+
+// askService sends method on path to the service of env, as the owner of testToken.
+func askService(t *testing.T, env map[string]string, method, path string) (status int, body string) {
+	t.Helper()
+	req, err := http.NewRequestWithContext(t.Context(), method, "http://"+env["HTTP_ADDR"]+path, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("Authorization", "Bearer "+testToken)
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+	raw, err := io.ReadAll(resp.Body)
+	if err != nil {
+		t.Fatalf("%s %s: %v", method, path, err)
+	}
+	return resp.StatusCode, string(raw)
 }
 
 // eventAt gives the owner of testToken, in the database at path, two sources of general news of
@@ -267,6 +315,66 @@ func TestEditionPurge(t *testing.T) {
 		wantYoungEdition(t, path, userID)
 		if entry := logEntry(t, logs.String(), "purge news editions"); entry["count"] != 1.0 || entry["level"] != "INFO" {
 			t.Errorf("purge log line %v, want one edition counted at info", entry)
+		}
+	})
+
+	// « Nothing is left of a deleted edition » of openspec/specs/edition-reading/spec.md.
+	t.Run("A deleted edition leaves no trace", func(t *testing.T) {
+		const word = "zibeline"
+		env := serviceEnv(t)
+		path := filepath.Join(env["DATA_DIR"], "hippo.db")
+		clock := time.Now().UTC() // as the database keeps its dates, whose day is looked for below
+		st := storetest.OpenAt(t, path, func() time.Time { return clock })
+		userID, err := st.EnsureSingleUser(t.Context(), auth.HashToken(testToken))
+		if err != nil {
+			t.Fatal(err)
+		}
+		made := clock.Add(-31 * day)
+		date, url := made.Format(time.DateOnly), "https://example.com/"+word
+		// The article as the watch collected it the day before, the edition that tells it, and what
+		// it cost.
+		storetest.AddFeedEntry(t, st, userID, store.FeedEntry{URL: url, NormalizedURL: url, Title: "Titre " + word, PublishedAt: made.Add(-day)}, made.Add(-day))
+		storetest.AddEdition(t, st, userID, store.Edition{Date: date, MadeAt: made, Stories: []store.EditionStory{{
+			Section: store.SectionTech, Title: "Évènement " + word, Topic: "sujet-" + word,
+			Articles:  []store.EditionArticle{{Source: word, Media: word, Title: "Titre " + word, URL: url, NormalizedURL: url, PublishedAt: made}},
+			Sentences: []store.EditionSentence{{Text: "Phrase " + word + ".", Sources: []int{1}}},
+		}}})
+		storetest.AddEditionCall(t, st, userID, made, 0.0072)
+		clock = made.Add(2 * time.Hour)
+		head, err := st.MarkEditionRead(t.Context(), userID, date)
+		if err != nil || head.ReadAt == nil {
+			t.Fatalf("MarkEditionRead = %+v, %v", head, err)
+		}
+		readAt := head.ReadAt.UTC().Format(store.TimeLayout)
+		// Holding sees all of it before the deletion: it would not pass blind.
+		for _, text := range []string{"Évènement " + word, "Phrase " + word, "Titre " + word, url, "sujet-" + word, readAt} {
+			if len(storetest.Holding(t, path, text)) == 0 {
+				t.Fatalf("the database does not hold %q before the deletion", text)
+			}
+		}
+
+		startService(t, env)
+		for _, c := range []struct{ method, path string }{
+			{http.MethodGet, "/api/editions/" + date}, {http.MethodPut, "/api/editions/" + date + "/read"},
+		} {
+			if status, body := askService(t, env, c.method, c.path); status != http.StatusNotFound || strings.Contains(body, word) {
+				t.Errorf("%s %s: status %d, body %s; want 404", c.method, c.path, status, body)
+			}
+		}
+		for _, text := range []string{word, readAt} {
+			if places := storetest.Holding(t, path, text); len(places) != 0 {
+				t.Errorf("the database still holds %q in %v", text, places)
+			}
+		}
+		// Its day stays with the cost of its calls, and nowhere else (RG-121).
+		places := storetest.Holding(t, path, date)
+		if len(places) == 0 {
+			t.Error("the cost of the calls of the edition is gone")
+		}
+		for _, place := range places {
+			if !strings.HasPrefix(place, "edition_calls.") {
+				t.Errorf("the database still holds the day of the edition in %s", place)
+			}
 		}
 	})
 

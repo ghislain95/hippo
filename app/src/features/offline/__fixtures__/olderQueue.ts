@@ -1,6 +1,7 @@
-// A queue of version 1, as the builds before app-capture created it (design D1): the SQL below is
-// what they shipped, frozen here apart from the app's migrations, so that editing entry 1 fails a
-// test. The state of a test is then written by the app's own methods (testing.md).
+// A queue of version 1, as the builds before app-capture created it (design D1), and one of version
+// 2, as those before news-today did: the SQL below is what they shipped, frozen here apart from the
+// app's migrations, so that editing a shipped entry fails a test. The state of a test is then
+// written by the app's own methods (testing.md).
 import { join } from 'node:path';
 
 import type { CacheDb } from '@/features/offline/db/CacheDb';
@@ -23,13 +24,47 @@ const VERSION_1 = `
     UNIQUE (item_id, kind)
   ) STRICT;`;
 
+/** Never edited: what version 2 of `queueSchema.ts` added, at commit be5378e. */
+const VERSION_2 = `
+  CREATE TABLE captures (
+    seq INTEGER PRIMARY KEY AUTOINCREMENT,
+    client_id TEXT NOT NULL UNIQUE,
+    kind TEXT NOT NULL CHECK (kind IN ('link', 'note', 'image')),
+    body TEXT NOT NULL,
+    image TEXT CHECK (image IN ('heic', 'png', 'webp', 'jpeg')),
+    size INTEGER,
+    captured_ms INTEGER NOT NULL,
+    attempted INTEGER NOT NULL DEFAULT 0 CHECK (attempted IN (0, 1)),
+    accepted_ms INTEGER,
+    item_id TEXT,
+    known_ms INTEGER,
+    refused_status INTEGER,
+    refused_detail TEXT,
+    CHECK ((kind = 'image') = (image IS NOT NULL AND size IS NOT NULL))
+  ) STRICT;`;
+
 /** Creates the queue of version 1 in `folder`, bound to `fingerprint`; the test closes it. */
-export async function createQueueVersion1(folder: string, fingerprint: string): Promise<CacheDb> {
+export function createQueueVersion1(folder: string, fingerprint: string): Promise<CacheDb> {
+  return createQueue(folder, fingerprint, [VERSION_1]);
+}
+
+/** Creates the queue of version 2, as `createQueueVersion1`. */
+export function createQueueVersion2(folder: string, fingerprint: string): Promise<CacheDb> {
+  return createQueue(folder, fingerprint, [VERSION_1, VERSION_2]);
+}
+
+async function createQueue(
+  folder: string,
+  fingerprint: string,
+  versions: readonly string[],
+): Promise<CacheDb> {
   const db = openNodeCacheDb(join(folder, QUEUE_FILE));
   await db.write(async (tx) => {
-    await tx.exec(VERSION_1);
+    for (const version of versions) {
+      await tx.exec(version);
+    }
     await tx.run('UPDATE queue_state SET fingerprint = ? WHERE id = 1', [fingerprint]);
-    await tx.exec('PRAGMA user_version = 1');
+    await tx.exec(`PRAGMA user_version = ${versions.length}`);
   });
   return db;
 }

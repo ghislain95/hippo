@@ -2,9 +2,9 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Hippo API",
-    "version": "0.11.0",
+    "version": "0.12.0",
     "summary": "Personal second brain — capture, nightly analysis, reading.",
-    "description": "Contract between the Hippo backend (Go, on the home NAS) and the Expo app and its share\nextension. This file is the source of truth (ADR-0017): the Go server and the TypeScript\ntypes are generated from it (ADR-0031), through `api/openapi.bundled.gen.json`, which\n`make generate` assembles with the fiche components of `api/fiches.gen.json` (ADR-0035).\n\n## Conventions\n\n- Every route lives under `/api` and requires `Authorization: Bearer <token>`, except\n  `/healthz` (ADR-0016). A missing or wrong token answers `401` before any routing.\n- JSON in `snake_case`; dates in ISO 8601 UTC (`format: date-time`).\n- Identifiers (ADR-0035): ULIDs for items, assets and batches; integers for categories and\n  tags; content types are named by their `key`. An item references its category, content\n  type and tags by identifier, never by name.\n- Collections are paginated by cursor: query parameters `cursor` and `limit`; the response\n  carries `next_cursor`, `null` on the last page. One exception: the review (`getReview`)\n  answers everything to review in one response.\n- Nullability: a nullable value is declared on its property; in a `PATCH` body an absent\n  field changes nothing and an explicit `null` clears the value.\n- The fiche of an item is rendered by `fiche.template`, never by the item's content type:\n  the two differ after a type correction (RG-60), a type merge (RG-72) or for a proposed\n  type. `schema_version` tells which version of the fiche schema produced it (RG-64).\n- Operations and schemas are binding. The status codes and problem types listed for each\n  operation are provisional until the story that implements it, which amends them here\n  first.\n- An operation, request format or field declared here but not implemented yet answers\n  `501` with the problem type `urn:hippo:problem:not-implemented`.\n- The JSON body of an implemented operation is strict: a member this contract does not\n  declare, or data after the JSON value, answers `400` with `about:blank` before the\n  operation runs, so that a misspelt field is refused rather than silently ignored.\n- A JSON body is 1 MiB at most; a larger one answers `413` with `about:blank`. A\n  multipart body is 21 MiB at most, each of its text fields 1 MiB.\n- Every response carries `X-Content-Type-Options: nosniff`.\n\n## Problem types\n\nErrors use `application/problem+json` (RFC 9457, schema `Problem`); `detail` is in French\nand can be shown as is. Generic HTTP errors (`400` for a request that breaks this\ncontract, `401`, `404` for an unknown route or another user's resource, `415`) use\n`about:blank`. Business errors use one of these types:\n\n| Type (`urn:hippo:problem:…`) | Status | Meaning |\n| --- | --- | --- |\n| `invalid-url` | 400 | The URL of a capture is not a valid `http` or `https` URL (RG-02) |\n| `empty-note` | 400 | The text of a note is empty (RG-02), for a capture or an edit |\n| `empty-capture` | 400 | The capture holds neither a URL, a note nor an image (RG-02) |\n| `ambiguous-capture` | 400 | The capture holds a URL and a note, or a note and a capture note (RG-07) |\n| `unsupported-image` | 400 | The image is not JPEG, PNG, HEIC or WebP (RG-02) |\n| `invalid-tag` | 400 | A tag name holds another character than unaccented lower-case letters, digits and dashes once normalised, or is empty (RG-58) |\n| `too-many-tags` | 400 | More than 5 distinct tags once normalised (RG-58, RG-60) |\n| `unknown-category` | 400 | The category is unknown, deleted or another user's (RG-50, RG-90) |\n| `unknown-content-type` | 400 | The content type is unknown, deleted or merged (RG-57, RG-72) |\n| `unknown-tag` | 400 | The tag is unknown, merged or another user's (RG-74, RG-90) |\n| `image-too-large` | 413 | The image exceeds 20 MB (RG-02) |\n| `private-item` | 409 | A private item is never sent to the AI nor reanalysed (RG-12, RG-14, RG-33) |\n| `budget-exceeded` | 409 | The monthly AI budget is reached (RG-81) |\n| `not-ready` | 409 | The item is still being extracted (RG-33) |\n| `already-submitted` | 409 | The item is already in tonight's batch (RG-33) |\n| `analysis-busy` | 409 | Another analysis is running (RG-33) |\n| `analysis-unavailable` | 503 | No usable answer can come from the AI service (RG-33) |\n| `not-retryable` | 409 | Only a failed or analysed item can be queued again (RG-35) |\n| `name-taken` | 409 | Another category under the same parent, another content type, or another tag of the user has this normalised name: at a creation, a renaming, a move or an arrangement (RG-54, RG-72, RG-74, RG-132) |\n| `category-loop` | 400 | A category can be placed neither under itself nor under a category below it, by an edit or by an arrangement (RG-51, RG-132) |\n| `category-not-empty` | 409 | Only an empty category can be deleted: no live item, private ones included, and no live subcategory, proposed ones included (RG-74) |\n| `invalid-merge-target` | 400 | A category, type or tag cannot be merged into itself, nor a category into one below it, at any level (RG-74) |\n| `type-not-proposed` | 409 | Only a proposed content type can be merged into another one (RG-72) |\n| `sync-expired` | 410 | The sync token or cursor is no longer valid (older than 30 days, older than a purged tombstone, from another database or a restored backup): drop the cache and sync again without a token (ADR-0035) |\n| `not-implemented` | 501 | Declared in this contract, not implemented yet |\n"
+    "description": "Contract between the Hippo backend (Go, on the home NAS) and the Expo app and its share\nextension. This file is the source of truth (ADR-0017): the Go server and the TypeScript\ntypes are generated from it (ADR-0031), through `api/openapi.bundled.gen.json`, which\n`make generate` assembles with the fiche components of `api/fiches.gen.json` (ADR-0035).\n\n## Conventions\n\n- Every route lives under `/api` and requires `Authorization: Bearer <token>`, except\n  `/healthz` (ADR-0016). A missing or wrong token answers `401` before any routing.\n- JSON in `snake_case`; dates in ISO 8601 UTC (`format: date-time`).\n- Identifiers (ADR-0035): ULIDs for items, assets and batches; integers for categories and\n  tags; content types are named by their `key`. An item references its category, content\n  type and tags by identifier, never by name. A morning edition is named by its day.\n- Collections are paginated by cursor: query parameters `cursor` and `limit`; the response\n  carries `next_cursor`, `null` on the last page. Two exceptions: the review (`getReview`)\n  answers everything to review in one response, and the list of the editions\n  (`listEditions`) holds 7 of them at most.\n- Nullability: a nullable value is declared on its property; in a `PATCH` body an absent\n  field changes nothing and an explicit `null` clears the value.\n- The fiche of an item is rendered by `fiche.template`, never by the item's content type:\n  the two differ after a type correction (RG-60), a type merge (RG-72) or for a proposed\n  type. `schema_version` tells which version of the fiche schema produced it (RG-64).\n- Operations and schemas are binding. The status codes and problem types listed for each\n  operation are provisional until the story that implements it, which amends them here\n  first.\n- An operation, request format or field declared here but not implemented yet answers\n  `501` with the problem type `urn:hippo:problem:not-implemented`.\n- The JSON body of an implemented operation is strict: a member this contract does not\n  declare, or data after the JSON value, answers `400` with `about:blank` before the\n  operation runs, so that a misspelt field is refused rather than silently ignored.\n- A JSON body is 1 MiB at most; a larger one answers `413` with `about:blank`. A\n  multipart body is 21 MiB at most, each of its text fields 1 MiB.\n- Every response carries `X-Content-Type-Options: nosniff`.\n\n## Problem types\n\nErrors use `application/problem+json` (RFC 9457, schema `Problem`); `detail` is in French\nand can be shown as is. Generic HTTP errors (`400` for a request that breaks this\ncontract, `401`, `404` for an unknown route or another user's resource, `415`) use\n`about:blank`. Business errors use one of these types:\n\n| Type (`urn:hippo:problem:…`) | Status | Meaning |\n| --- | --- | --- |\n| `invalid-url` | 400 | The URL of a capture is not a valid `http` or `https` URL (RG-02) |\n| `empty-note` | 400 | The text of a note is empty (RG-02), for a capture or an edit |\n| `empty-capture` | 400 | The capture holds neither a URL, a note nor an image (RG-02) |\n| `ambiguous-capture` | 400 | The capture holds a URL and a note, or a note and a capture note (RG-07) |\n| `unsupported-image` | 400 | The image is not JPEG, PNG, HEIC or WebP (RG-02) |\n| `invalid-tag` | 400 | A tag name holds another character than unaccented lower-case letters, digits and dashes once normalised, or is empty (RG-58) |\n| `too-many-tags` | 400 | More than 5 distinct tags once normalised (RG-58, RG-60) |\n| `unknown-category` | 400 | The category is unknown, deleted or another user's (RG-50, RG-90) |\n| `unknown-content-type` | 400 | The content type is unknown, deleted or merged (RG-57, RG-72) |\n| `unknown-tag` | 400 | The tag is unknown, merged or another user's (RG-74, RG-90) |\n| `image-too-large` | 413 | The image exceeds 20 MB (RG-02) |\n| `private-item` | 409 | A private item is never sent to the AI nor reanalysed (RG-12, RG-14, RG-33) |\n| `budget-exceeded` | 409 | The monthly AI budget is reached (RG-81) |\n| `not-ready` | 409 | The item is still being extracted (RG-33) |\n| `already-submitted` | 409 | The item is already in tonight's batch (RG-33) |\n| `analysis-busy` | 409 | Another analysis is running (RG-33) |\n| `analysis-unavailable` | 503 | No usable answer can come from the AI service (RG-33) |\n| `not-retryable` | 409 | Only a failed or analysed item can be queued again (RG-35) |\n| `name-taken` | 409 | Another category under the same parent, another content type, or another tag of the user has this normalised name: at a creation, a renaming, a move or an arrangement (RG-54, RG-72, RG-74, RG-132) |\n| `category-loop` | 400 | A category can be placed neither under itself nor under a category below it, by an edit or by an arrangement (RG-51, RG-132) |\n| `category-not-empty` | 409 | Only an empty category can be deleted: no live item, private ones included, and no live subcategory, proposed ones included (RG-74) |\n| `invalid-merge-target` | 400 | A category, type or tag cannot be merged into itself, nor a category into one below it, at any level (RG-74) |\n| `type-not-proposed` | 409 | Only a proposed content type can be merged into another one (RG-72) |\n| `sync-expired` | 410 | The sync token or cursor is no longer valid (older than 30 days, older than a purged tombstone, from another database or a restored backup): drop the cache and sync again without a token (ADR-0035) |\n| `not-implemented` | 501 | Declared in this contract, not implemented yet |\n"
   },
   "servers": [
     {
@@ -43,6 +43,10 @@
     {
       "name": "review",
       "description": "Morning review of what the AI classified"
+    },
+    {
+      "name": "editions",
+      "description": "Morning editions of the watch"
     },
     {
       "name": "classification",
@@ -586,6 +590,130 @@
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      }
+    },
+    "/api/editions": {
+      "get": {
+        "operationId": "listEditions",
+        "summary": "The editions of the last seven days",
+        "description": "The editions of the user whose day is today or one of the six days before, in Paris\n(RG-124), the latest first; an empty list when there is none, whether the watch is on or\noff. A day without edition is not filled.\n\nIt tells what changed without sending any edition again: an edition never changes once\nmade, but for `read_at`. An edition of a day the app holds with another `made_at` was\nmade again, after a backup was put back.\n\nThe editions are apart from `syncChanges`, which answers nothing of them (RG-113). Not\npaginated: 7 at most.\n",
+        "tags": [
+          "editions"
+        ],
+        "responses": {
+          "200": {
+            "description": "The editions, without what they tell.",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always `no-store`.",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EditionList"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      }
+    },
+    "/api/editions/{date}": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/EditionDate"
+        }
+      ],
+      "get": {
+        "operationId": "getEdition",
+        "summary": "Read an edition",
+        "description": "The edition of a day, whole (RG-114 to RG-119, RG-122). Any edition still kept is\nanswered, until the nightly deletion that follows its 30 days, even one that\n`listEditions` no longer holds. `404` for a day without edition, whose edition was deleted, or that only another\nuser has (RG-90).\n",
+        "tags": [
+          "editions"
+        ],
+        "responses": {
+          "200": {
+            "description": "The edition.",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always `no-store`.",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Edition"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/api/editions/{date}/read": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/EditionDate"
+        }
+      ],
+      "put": {
+        "operationId": "markEditionRead",
+        "summary": "Mark an edition as read",
+        "description": "Records that the user finished the edition (RG-123), at the server's time. Sent again, by\nthis iPhone or another one, it answers the same and keeps the first date. Any edition\nstill kept can be marked, even one that `listEditions` no longer holds. Nothing else of\nthe edition changes, nor the date of the last review (RG-71). No body.\n",
+        "tags": [
+          "editions"
+        ],
+        "responses": {
+          "200": {
+            "description": "The edition marked, without what it tells.",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always `no-store`.",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EditionHead"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
           }
         }
       }
@@ -1258,6 +1386,16 @@
         "required": true,
         "schema": {
           "$ref": "#/components/schemas/ContentTypeKey"
+        }
+      },
+      "EditionDate": {
+        "name": "date",
+        "in": "path",
+        "required": true,
+        "description": "The day of the edition, in Paris.",
+        "schema": {
+          "type": "string",
+          "format": "date"
         }
       }
     },
@@ -2687,6 +2825,211 @@
             "type": "string",
             "format": "date-time",
             "description": "The stored date of the last review, which may differ from the date sent (RG-71)."
+          }
+        }
+      },
+      "EditionHead": {
+        "type": "object",
+        "description": "A morning edition, without what it tells.",
+        "required": [
+          "date",
+          "made_at",
+          "read_at"
+        ],
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date",
+            "description": "The day of the edition, in Paris; one edition a day."
+          },
+          "made_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the edition was made. Another value for the same day is another edition."
+          },
+          "read_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "When the user first marked the edition read (RG-123); null until then."
+          }
+        }
+      },
+      "EditionList": {
+        "type": "object",
+        "required": [
+          "editions"
+        ],
+        "properties": {
+          "editions": {
+            "type": "array",
+            "maxItems": 7,
+            "description": "The latest first.",
+            "items": {
+              "$ref": "#/components/schemas/EditionHead"
+            }
+          }
+        }
+      },
+      "Edition": {
+        "type": "object",
+        "description": "A morning edition, whole. It holds public articles only, and never changes but for `read_at`.",
+        "required": [
+          "date",
+          "made_at",
+          "read_at",
+          "sources_failed",
+          "reading_minutes",
+          "general",
+          "tech"
+        ],
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date",
+            "description": "The day of the edition, in Paris."
+          },
+          "made_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the edition was made."
+          },
+          "read_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "When the user first marked the edition read (RG-123); null until then."
+          },
+          "sources_failed": {
+            "type": "boolean",
+            "description": "True when no source could be read since the edition before, which tells an empty edition from the one of a calm day (RG-114)."
+          },
+          "reading_minutes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1,
+            "description": "Reading time of the titles and the sentences, at the speed of RG-25, rounded up; null without any event."
+          },
+          "general": {
+            "type": "array",
+            "description": "The events of the general news, in their order (RG-115, RG-117).",
+            "items": {
+              "$ref": "#/components/schemas/EditionStory"
+            }
+          },
+          "tech": {
+            "type": "array",
+            "description": "The events of the tech watch, in their order (RG-118).",
+            "items": {
+              "$ref": "#/components/schemas/EditionStory"
+            }
+          }
+        }
+      },
+      "EditionImportance": {
+        "type": "string",
+        "description": "The importance of an event of the general news, the lowest first (RG-117).",
+        "enum": [
+          "info",
+          "notable",
+          "important",
+          "major"
+        ]
+      },
+      "EditionStory": {
+        "type": "object",
+        "description": "An event of an edition, told by one article or more.",
+        "required": [
+          "title",
+          "importance",
+          "topic",
+          "sentences",
+          "articles"
+        ],
+        "properties": {
+          "title": {
+            "type": "string",
+            "description": "The title to show - the one written for the event, else the one of its first article."
+          },
+          "importance": {
+            "description": "Null in the tech watch, and for an event the AI did not judge.",
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EditionImportance"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "topic": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The name of the followed topic of an event of the tech watch (RG-118), to show as is; null without any, or when the service no longer knows it."
+          },
+          "sentences": {
+            "type": "array",
+            "description": "What the AI wrote of the event, the most important first; empty when the event is shown by its articles alone (RG-116).",
+            "items": {
+              "$ref": "#/components/schemas/EditionSentence"
+            }
+          },
+          "articles": {
+            "type": "array",
+            "minItems": 1,
+            "description": "Every article of the event, the first published first.",
+            "items": {
+              "$ref": "#/components/schemas/EditionArticle"
+            }
+          }
+        }
+      },
+      "EditionSentence": {
+        "type": "object",
+        "required": [
+          "text",
+          "sources"
+        ],
+        "properties": {
+          "text": {
+            "type": "string"
+          },
+          "sources": {
+            "type": "array",
+            "description": "The articles the sentence comes from (RG-119), by their position in `articles`, from 1.",
+            "items": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        }
+      },
+      "EditionArticle": {
+        "type": "object",
+        "required": [
+          "media",
+          "title",
+          "url"
+        ],
+        "properties": {
+          "media": {
+            "type": "string",
+            "description": "The publisher, to show as is."
+          },
+          "title": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string",
+            "description": "Link to the article, `http` or `https`."
           }
         }
       },

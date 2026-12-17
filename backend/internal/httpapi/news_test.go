@@ -31,11 +31,11 @@ func TestArticleIsNotAnItem(t *testing.T) {
 	})
 }
 
-// TestEditionIsNotAnItem follows « An edition stays apart from the items » of
-// openspec/specs/news-edition/spec.md (RG-113, RG-116).
+// TestEditionIsNotAnItem follows « An edition is never among the items » of
+// openspec/specs/news-edition/spec.md (RG-113, RG-124).
 func TestEditionIsNotAnItem(t *testing.T) {
 	t.Parallel()
-	t.Run("The API answers nothing of an edition", func(t *testing.T) {
+	t.Run("The routes of the items answer nothing of an edition", func(t *testing.T) {
 		const word = "zibeline"
 		f := newExportFixture(t)
 		id := f.readItem(t, testToken, "Un titre ordinaire")

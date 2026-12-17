@@ -1,7 +1,7 @@
 # today Specification
 
 ## Purpose
-The screen the app opens on: the captures still to send, the night's review to go over and what there is to read today, from the local copy, headed by the budget alert while the monthly budget is reached. Each block is independent and absent when it has nothing to show.
+The screen the app opens on: the captures still to send, the night's review to go over, the morning edition (`edition-screen`) and what there is to read today, from the local copy, headed by the budget alert while the monthly budget is reached. Each block is independent and absent when it has nothing to show, but for the edition, whose absence may be told (RG-122).
 
 Terms used below: **the copy** is the app's local copy (`offline-cache`); an item **has a fiche** once analysed, its fiche kept while a new analysis is queued. Every scenario runs in jest on a real SQLite copy filled by fake sync pages.
 
@@ -70,7 +70,7 @@ Aujourd'hui SHALL show the items to read that have a fiche, newest capture first
 - **THEN** the list « À lire » is shown, and going back shows the shelves, not the item
 
 ### Requirement: Nothing to read is said without filling
-With a copy and neither « Reprendre la lecture » nor « À lire », Aujourd'hui SHALL show « Rien à lire » and « Partage un lien, un texte ou une image depuis n'importe quelle appli. Hippo le range dans la nuit. », below the « Revue de la nuit » block when it is shown (RG-01, RG-100).
+With a copy and neither « Reprendre la lecture », « À lire » nor an edition to read, Aujourd'hui SHALL show « Rien à lire » and « Partage un lien, un texte ou une image depuis n'importe quelle appli. Hippo le range dans la nuit. », below the « Revue de la nuit » and edition blocks when they are shown (RG-01, RG-100, RG-122).
 
 #### Scenario: Nothing to read
 - **GIVEN** a copy synced without any item
@@ -81,6 +81,11 @@ With a copy and neither « Reprendre la lecture » nor « À lire », Aujourd'hu
 - **GIVEN** a copy whose only item is read and was analysed since the review date
 - **WHEN** Aujourd'hui is shown
 - **THEN** the « Revue de la nuit » block is visible, then « Rien à lire »
+
+#### Scenario: An edition to read is something to read
+- **GIVEN** a copy without any item, and the edition of the day with one event
+- **WHEN** Aujourd'hui is shown, then « J'ai terminé » is pressed
+- **THEN** « Rien à lire » was absent, then is visible under the folded edition
 
 ### Requirement: Aujourd'hui works offline
 Aujourd'hui SHALL read the copy only, except the budget alert, which reads the statistics; with the server unreachable, its blocks SHALL be shown as they are (RG-97).
@@ -247,3 +252,19 @@ Pressing a card of Aujourd'hui SHALL open the fiche of its item (`item-fiche`) i
 - **GIVEN** « À lire » showing a link with the `tech_article` example fiche
 - **WHEN** its card is pressed, then the back button
 - **THEN** the TL;DR of its fiche was visible in the tab Aujourd'hui, and Aujourd'hui is shown
+
+### Requirement: The review of the night holds on one line
+The « Revue de la nuit » block SHALL show its title and its counts side by side, on one line when they fit, the counts passing under the title otherwise; none SHALL ever be cut: at the accessibility sizes, the moon of the block SHALL give them its width (RG-70).
+
+#### Scenario: The review is one row with its whole text
+- **GIVEN** a copy with six items analysed since the review date, a proposed category and a proposed type
+- **WHEN** Aujourd'hui is shown at the standard text size, then at an accessibility size
+- **THEN** the title and « 6 éléments rangés · 1 catégorie et 1 type proposés » are in one row that may wrap, both visible and without a limit of lines, the moon beside them at the standard size only
+
+### Requirement: The edition comes between the review and what there is to read
+The edition block SHALL be under « Revue de la nuit » and above « Reprendre la lecture » and « À lire », whatever its state; it SHALL never hide nor change the other blocks (RG-100, RG-101, RG-122).
+
+#### Scenario: Aujourd'hui is in order
+- **GIVEN** a copy with a link to send, an item analysed since the review, an edition to read, an item in progress and an item to read
+- **WHEN** Aujourd'hui is shown
+- **THEN** « À envoyer », « Revue de la nuit », « L'édition du matin », « Reprendre la lecture » and « À lire » are shown in this order

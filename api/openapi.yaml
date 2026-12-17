@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Hippo API
-  version: 0.11.0
+  version: 0.12.0
   summary: Personal second brain — capture, nightly analysis, reading.
   description: |
     Contract between the Hippo backend (Go, on the home NAS) and the Expo app and its share
@@ -16,10 +16,11 @@ info:
     - JSON in `snake_case`; dates in ISO 8601 UTC (`format: date-time`).
     - Identifiers (ADR-0035): ULIDs for items, assets and batches; integers for categories and
       tags; content types are named by their `key`. An item references its category, content
-      type and tags by identifier, never by name.
+      type and tags by identifier, never by name. A morning edition is named by its day.
     - Collections are paginated by cursor: query parameters `cursor` and `limit`; the response
-      carries `next_cursor`, `null` on the last page. One exception: the review (`getReview`)
-      answers everything to review in one response.
+      carries `next_cursor`, `null` on the last page. Two exceptions: the review (`getReview`)
+      answers everything to review in one response, and the list of the editions
+      (`listEditions`) holds 7 of them at most.
     - Nullability: a nullable value is declared on its property; in a `PATCH` body an absent
       field changes nothing and an explicit `null` clears the value.
     - The fiche of an item is rendered by `fiche.template`, never by the item's content type:
@@ -91,6 +92,8 @@ tags:
     description: Immediate analysis and retry
   - name: review
     description: Morning review of what the AI classified
+  - name: editions
+    description: Morning editions of the watch
   - name: classification
     description: Categories, content types and tags
   - name: sync
@@ -624,6 +627,102 @@ paths:
           $ref: "#/components/responses/Problem"
         "401":
           $ref: "#/components/responses/Unauthorized"
+
+  /api/editions:
+    get:
+      operationId: listEditions
+      summary: The editions of the last seven days
+      description: |
+        The editions of the user whose day is today or one of the six days before, in Paris
+        (RG-124), the latest first; an empty list when there is none, whether the watch is on or
+        off. A day without edition is not filled.
+
+        It tells what changed without sending any edition again: an edition never changes once
+        made, but for `read_at`. An edition of a day the app holds with another `made_at` was
+        made again, after a backup was put back.
+
+        The editions are apart from `syncChanges`, which answers nothing of them (RG-113). Not
+        paginated: 7 at most.
+      tags: [editions]
+      responses:
+        "200":
+          description: The editions, without what they tell.
+          headers:
+            Cache-Control:
+              description: Always `no-store`.
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EditionList"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/editions/{date}:
+    parameters:
+      - $ref: "#/components/parameters/EditionDate"
+    get:
+      operationId: getEdition
+      summary: Read an edition
+      description: |
+        The edition of a day, whole (RG-114 to RG-119, RG-122). Any edition still kept is
+        answered, until the nightly deletion that follows its 30 days, even one that
+        `listEditions` no longer holds. `404` for a day without edition, whose edition was deleted, or that only another
+        user has (RG-90).
+      tags: [editions]
+      responses:
+        "200":
+          description: The edition.
+          headers:
+            Cache-Control:
+              description: Always `no-store`.
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Edition"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/editions/{date}/read:
+    parameters:
+      - $ref: "#/components/parameters/EditionDate"
+    put:
+      operationId: markEditionRead
+      summary: Mark an edition as read
+      description: |
+        Records that the user finished the edition (RG-123), at the server's time. Sent again, by
+        this iPhone or another one, it answers the same and keeps the first date. Any edition
+        still kept can be marked, even one that `listEditions` no longer holds. Nothing else of
+        the edition changes, nor the date of the last review (RG-71). No body.
+      tags: [editions]
+      responses:
+        "200":
+          description: The edition marked, without what it tells.
+          headers:
+            Cache-Control:
+              description: Always `no-store`.
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EditionHead"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
 
   /api/categories:
     get:
@@ -1298,6 +1397,14 @@ components:
       required: true
       schema:
         $ref: "#/components/schemas/ContentTypeKey"
+    EditionDate:
+      name: date
+      in: path
+      required: true
+      description: The day of the edition, in Paris.
+      schema:
+        type: string
+        format: date
 
   responses:
     Problem:
@@ -2160,6 +2267,129 @@ components:
           type: string
           format: date-time
           description: The stored date of the last review, which may differ from the date sent (RG-71).
+
+    EditionHead:
+      type: object
+      description: A morning edition, without what it tells.
+      required: [date, made_at, read_at]
+      properties:
+        date:
+          type: string
+          format: date
+          description: The day of the edition, in Paris; one edition a day.
+        made_at:
+          type: string
+          format: date-time
+          description: When the edition was made. Another value for the same day is another edition.
+        read_at:
+          type: [string, "null"]
+          format: date-time
+          description: When the user first marked the edition read (RG-123); null until then.
+
+    EditionList:
+      type: object
+      required: [editions]
+      properties:
+        editions:
+          type: array
+          maxItems: 7
+          description: The latest first.
+          items:
+            $ref: "#/components/schemas/EditionHead"
+
+    Edition:
+      type: object
+      description: A morning edition, whole. It holds public articles only, and never changes but for `read_at`.
+      required: [date, made_at, read_at, sources_failed, reading_minutes, general, tech]
+      properties:
+        date:
+          type: string
+          format: date
+          description: The day of the edition, in Paris.
+        made_at:
+          type: string
+          format: date-time
+          description: When the edition was made.
+        read_at:
+          type: [string, "null"]
+          format: date-time
+          description: When the user first marked the edition read (RG-123); null until then.
+        sources_failed:
+          type: boolean
+          description: True when no source could be read since the edition before, which tells an empty edition from the one of a calm day (RG-114).
+        reading_minutes:
+          type: [integer, "null"]
+          minimum: 1
+          description: Reading time of the titles and the sentences, at the speed of RG-25, rounded up; null without any event.
+        general:
+          type: array
+          description: The events of the general news, in their order (RG-115, RG-117).
+          items:
+            $ref: "#/components/schemas/EditionStory"
+        tech:
+          type: array
+          description: The events of the tech watch, in their order (RG-118).
+          items:
+            $ref: "#/components/schemas/EditionStory"
+
+    EditionImportance:
+      type: string
+      description: The importance of an event of the general news, the lowest first (RG-117).
+      enum: [info, notable, important, major]
+
+    EditionStory:
+      type: object
+      description: An event of an edition, told by one article or more.
+      required: [title, importance, topic, sentences, articles]
+      properties:
+        title:
+          type: string
+          description: The title to show - the one written for the event, else the one of its first article.
+        importance:
+          description: Null in the tech watch, and for an event the AI did not judge.
+          anyOf:
+            - $ref: "#/components/schemas/EditionImportance"
+            - type: "null"
+        topic:
+          type: [string, "null"]
+          description: The name of the followed topic of an event of the tech watch (RG-118), to show as is; null without any, or when the service no longer knows it.
+        sentences:
+          type: array
+          description: What the AI wrote of the event, the most important first; empty when the event is shown by its articles alone (RG-116).
+          items:
+            $ref: "#/components/schemas/EditionSentence"
+        articles:
+          type: array
+          minItems: 1
+          description: Every article of the event, the first published first.
+          items:
+            $ref: "#/components/schemas/EditionArticle"
+
+    EditionSentence:
+      type: object
+      required: [text, sources]
+      properties:
+        text:
+          type: string
+        sources:
+          type: array
+          description: The articles the sentence comes from (RG-119), by their position in `articles`, from 1.
+          items:
+            type: integer
+            minimum: 1
+
+    EditionArticle:
+      type: object
+      required: [media, title, url]
+      properties:
+        media:
+          type: string
+          description: The publisher, to show as is.
+        title:
+          type: string
+        url:
+          type: string
+          description: Link to the article, `http` or `https`.
 
     Stats:
       type: object

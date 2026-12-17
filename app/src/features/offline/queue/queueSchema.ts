@@ -1,7 +1,7 @@
 import type { CacheDb, CacheExecutor } from '@/features/offline/db/CacheDb';
 
 /** The schema version of the queue this build creates (`PRAGMA user_version`, design D2). */
-export const QUEUE_VERSION = 2;
+export const QUEUE_VERSION = 3;
 
 /**
  * The migrations, in order: entry n brings a queue from version n to n + 1. A later version adds
@@ -47,6 +47,14 @@ const MIGRATIONS: readonly string[] = [
     refused_detail TEXT,
     CHECK ((kind = 'image') = (image IS NOT NULL AND size IS NOT NULL))
   ) STRICT;`,
+  // Entry 3 (news-today design D5), the editions finished: `date` is the day of the edition,
+  // `written_ms` when the user finished it, `accepted_ms` null until the server accepted it.
+  `
+  CREATE TABLE edition_reads (
+    date TEXT PRIMARY KEY,
+    written_ms INTEGER NOT NULL,
+    accepted_ms INTEGER
+  ) STRICT;`,
 ];
 
 /**
@@ -77,7 +85,7 @@ export async function openQueue(db: CacheDb, fingerprint: string): Promise<void>
     );
     if (state?.fingerprint != null && state.fingerprint !== fingerprint) {
       // The images of these captures have no row any more: the engine deletes them (D7, D8).
-      await tx.exec('DELETE FROM writes; DELETE FROM captures;');
+      await tx.exec('DELETE FROM writes; DELETE FROM captures; DELETE FROM edition_reads;');
     }
     await tx.run('UPDATE queue_state SET fingerprint = ? WHERE id = 1', [fingerprint]);
   });
