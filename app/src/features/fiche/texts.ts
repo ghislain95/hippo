@@ -1,5 +1,6 @@
 // Every text of the fiche screen and its accessibility labels (design D10 to D13, « Texts »),
 // as the mockups E1 to G6 give them. Pure: no React.
+import { originalPortions, servingsText, type Servings } from '@/features/recipe/servings';
 
 /** Between « and », and before %, never on two lines. */
 export const NO_BREAK_SPACE = ' ';
@@ -129,6 +130,85 @@ export const templateTexts = {
 /** « N min » (H2): a time of a recipe, its unit never alone on a line. */
 export function minutesText(minutes: number): string {
   return `${minutes}${NO_BREAK_SPACE}min`;
+}
+
+/** The portions of a recipe and what follows them (mockups of `recipe-portions`). */
+export const portionsTexts = {
+  unknown: 'Portions non précisées',
+  /** The accessibility labels of « − » and « + ». */
+  less: 'Moins de portions',
+  more: 'Plus de portions',
+  /** An ingredient, once the portions are changed. */
+  kept: "Quantité d'origine, non recalculée",
+  missing: 'Quantité non précisée',
+  /** Its note holds a number, which is not recalculated. */
+  note: "Note écrite pour les quantités d'origine",
+} as const;
+
+/** The portions shown: those the fiche gives, and those chosen (recipe-portions design D3). */
+export type Portions = {
+  /** As the fiche writes them; null when it does not. */
+  written: string | null;
+  /** The same as one number; null when they are not, and the quantities are multiplied. */
+  servings: Servings | null;
+  /** A number of portions, or what the quantities are multiplied by. */
+  chosen: number;
+};
+
+export function portionsCaption({ written, servings }: Portions): string {
+  if (servings !== null) {
+    return templateTexts.servings;
+  }
+  return isShown(written)
+    ? `${templateTexts.servings}${NO_BREAK_SPACE}: ${written}`
+    : portionsTexts.unknown;
+}
+
+/** « 6 personnes », as written until it is changed, or « Quantités × 2 ». */
+export function portionsValue({ written, servings, chosen }: Portions): string {
+  if (servings === null) {
+    return `Quantités ×${NO_BREAK_SPACE}${chosen === 0.5 ? '½' : chosen}`;
+  }
+  return chosen === servings.count && written !== null ? written : servingsText(servings, chosen);
+}
+
+/** « Recette d'origine : 4 personnes. », once changed; null when it was not one number. */
+export function originText({ servings }: Portions): string | null {
+  return servings === null
+    ? null
+    : `Recette d'origine${NO_BREAK_SPACE}: ${sentence(servingsText(servings, servings.count))}`;
+}
+
+export function backToOriginText({ servings }: Portions): string {
+  return servings === null
+    ? "Quantités d'origine"
+    : `Revenir à${NO_BREAK_SPACE}${originalPortions(servings)}`;
+}
+
+/** Above the steps once the portions are changed: what is missed must not pass for recalculated. */
+export function stepsPortionsText({ servings }: Portions): string {
+  const origin =
+    servings === null ? "les quantités d'origine" : servingsText(servings, servings.count);
+  return `En couleur${NO_BREAK_SPACE}: recalculé. Le reste est écrit pour ${sentence(origin)}`;
+}
+
+/** A recalculated quantity of a step as VoiceOver reads it, which does not tell its colour. */
+export function recalculatedLabel(text: string): string {
+  return `${text} (recalculé)`;
+}
+
+/** « Pour 6 personnes », on a step of Pas à pas; null when there is nothing to say. */
+export function stepPortionsText(portions: Portions): string | null {
+  const { servings, chosen } = portions;
+  if (servings !== null) {
+    return `Pour ${servingsText(servings, chosen)}`;
+  }
+  return chosen === originalPortions(servings) ? null : portionsValue(portions);
+}
+
+/** Ended by one point: « 4 pers. » has its own. */
+function sentence(text: string): string {
+  return text.endsWith('.') ? text : `${text}.`;
 }
 
 /** An optional text of a fiche worth showing: neither absent, null, empty nor blank (as the export). */
