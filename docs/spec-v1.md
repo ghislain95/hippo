@@ -1289,7 +1289,7 @@ E8-05, change `news-sources`, en cours (17 décembre 2026) ; RG-126, RG-127. `ne
 
 | Nombre d'articles par semaine | Ce qu'il compte |
 | --- | --- |
-| D'une source de l'utilisateur | Ses articles relevés depuis 7 jours |
+| D'une source de l'utilisateur | Ses articles relevés depuis 7 jours ; la première semaine, son rythme habituel dans le catalogue s'il est plus élevé, car un flux ne contient souvent que sa dernière journée |
 | D'une source du catalogue | Son rythme habituel, écrit dans le catalogue ; nul quand il n'est pas connu |
 | D'un flux trouvé | Ses articles datés des 7 derniers jours ; un flux qui couvre moins d'une semaine est supposé continuer au même rythme, sur un jour au moins |
 

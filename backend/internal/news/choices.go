@@ -97,6 +97,9 @@ func NewChoices(opts ChoicesOptions) *Choices {
 type Source struct {
 	store.ChosenFeed
 	Status string
+	// PerWeek is its articles of the last 7 days or, until they were collected whole, its usual pace
+	// when the catalogue knows a higher one.
+	PerWeek int
 }
 
 // ProposedSource is a source of the catalogue, with the one of the user it is, 0 without any.
@@ -131,7 +134,7 @@ func (c *Choices) Read(ctx context.Context, userID string) (Overview, error) {
 	}
 	overview := Overview{Topics: choices.Topics, CostUSD: choices.EditionsCost, CapUSD: c.capUSD}
 	for _, f := range choices.Feeds {
-		overview.Sources = append(overview.Sources, sourceOf(f, now))
+		overview.Sources = append(overview.Sources, c.sourceOf(f, now))
 	}
 	index := indexOf(choices.Feeds)
 	for _, topic := range c.catalogue.Topics {
@@ -152,7 +155,7 @@ func (c *Choices) Read(ctx context.Context, userID string) (Overview, error) {
 }
 
 // sourceOf is f with its state at now: what Hippo does not read, it does not judge.
-func sourceOf(f store.ChosenFeed, now time.Time) Source {
+func (c *Choices) sourceOf(f store.ChosenFeed, now time.Time) Source {
 	status := StatusRead
 	switch {
 	case !f.Active:
@@ -164,7 +167,14 @@ func sourceOf(f store.ChosenFeed, now time.Time) Source {
 	case f.LastArticleAt != nil && now.Sub(*f.LastArticleAt) > silentAfter:
 		status = StatusSilent
 	}
-	return Source{ChosenFeed: f, Status: status}
+	source := Source{ChosenFeed: f, Status: status, PerWeek: f.LastWeek}
+	// A week is not counted yet: a feed often holds its last day only.
+	if f.CollectedSince == nil || f.CollectedSince.After(now.Add(-week)) {
+		if known := c.catalogue.source(f.Key); known != nil {
+			source.PerWeek = max(f.LastWeek, known.PerWeek)
+		}
+	}
+	return source
 }
 
 // feedIndex finds the source of a user by its key, then by an address (RG-05).
@@ -524,7 +534,7 @@ func (c *Choices) read(ctx context.Context, userID string, id int64) (Source, er
 	if err != nil {
 		return Source{}, err
 	}
-	return sourceOf(f, now), nil
+	return c.sourceOf(f, now), nil
 }
 
 // checkWords returns the name or the words of a topic on one line, its white space collapsed: 1 to limit

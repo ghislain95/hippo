@@ -333,7 +333,7 @@ func newsFeedOf(source news.Source) NewsFeed {
 	return NewsFeed{
 		Id: source.ID, Name: source.Name, Media: source.Media, Site: source.Site, Url: source.URL, Section: NewsFeedSection(source.Section),
 		Language: nullableOf(textOf(source.Language)), LinkOnly: source.LinkOnly, Status: NewsFeedStatus(source.Status),
-		ArticlesPerWeek: source.LastWeek, Retained: source.Retained,
+		ArticlesPerWeek: source.PerWeek, Retained: source.Retained,
 		LastArticleAt: nullableOf(source.LastArticleAt), LastSuccessAt: nullableOf(source.LastSuccessAt), LastAttemptAt: nullableOf(source.LastAttemptAt),
 		FailingSince: nullableOf(source.FailingSince), Failure: nullableOf(enumOf[NewsFeedFailure](textOf(source.FailureReason))),
 	}

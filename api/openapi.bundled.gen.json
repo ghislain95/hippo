@@ -3638,7 +3638,7 @@
           "articles_per_week": {
             "type": "integer",
             "minimum": 0,
-            "description": "Its articles collected in the last 7 days."
+            "description": "Its articles collected in the last 7 days. During its first week, the usual pace of the catalogue when it is higher."
           },
           "retained": {
             "type": "integer",

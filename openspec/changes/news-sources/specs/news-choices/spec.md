@@ -23,7 +23,7 @@ Terms used below: a **topic** is a subject the user follows, with a name and wor
 - **THEN** the answer is `200` with no topic, no source and the whole catalogue
 
 ### Requirement: Each source tells its state and what it brings
-A source SHALL be `cut` when the user cut it; else `unused` when it is not general and no topic uses it; else `failing` when it has not answered for more than 24 hours; else `silent` when its latest known article is more than 30 days old; else `read`. It SHALL tell the number of its articles of the last 7 days, and how many of those of the last 30 days entered an edition (RG-111, RG-127).
+A source SHALL be `cut` when the user cut it; else `unused` when it is not general and no topic uses it; else `failing` when it has not answered for more than 24 hours; else `silent` when its latest known article is more than 30 days old; else `read`. It SHALL tell the number of its articles of the last 7 days, or its usual pace in the catalogue when that is higher and its articles have been collected for less than a week, and how many of those of the last 30 days entered an edition (RG-111, RG-127).
 
 #### Scenario: A source that no longer answers is failing after a day
 - **GIVEN** a source whose site answers `503` since 07:00
@@ -44,6 +44,11 @@ A source SHALL be `cut` when the user cut it; else `unused` when it is not gener
 - **GIVEN** a source failing for three days and one silent
 - **WHEN** the user cuts both
 - **THEN** both are `cut`
+
+#### Scenario: A source just followed keeps its usual pace for a week
+- **GIVEN** a source of the catalogue that usually gives 12 articles a week, followed today, whose feed holds one
+- **WHEN** the choices are read on that day, then after a week of readings
+- **THEN** it gives 12 articles a week, then the number of its articles of the last 7 days
 
 #### Scenario: The articles that entered an edition are counted
 - **GIVEN** a source with ten articles, two of which entered an edition and a third whose page entered one from another source, and a source with none in any edition

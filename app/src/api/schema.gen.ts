@@ -1819,7 +1819,7 @@ export interface components {
             /** @description Its site refuses the AI - its articles are kept as a title and a link (RG-112). */
             link_only: boolean;
             status: components["schemas"]["NewsFeedStatus"];
-            /** @description Its articles collected in the last 7 days. */
+            /** @description Its articles collected in the last 7 days. During its first week, the usual pace of the catalogue when it is higher. */
             articles_per_week: number;
             /** @description Its articles of the last 30 days that entered an edition. */
             retained: number;

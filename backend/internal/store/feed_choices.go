@@ -48,10 +48,10 @@ type ChosenFeed struct {
 	Used     bool // a followed topic uses it
 	LastWeek int  // its articles collected in the last 7 days
 	Retained int  // those of the last 30 days whose page is in an edition
-	// LastArticleAt is the date of the latest article it ever announced. Each date is nil when not
-	// known.
-	LastArticleAt, LastSuccessAt, LastAttemptAt, FailingSince *time.Time
-	FailureReason                                             string // the class of the last failure, "" when not failing
+	// CollectedSince is when the first of those 30 days was collected, and LastArticleAt the date of the
+	// latest article it ever announced. Each date is nil when not known.
+	CollectedSince, LastArticleAt, LastSuccessAt, LastAttemptAt, FailingSince *time.Time
+	FailureReason                                                             string // the class of the last failure, "" when not failing
 }
 
 // NewsChoices is everything a user chose of the watch.
@@ -106,10 +106,10 @@ func chosenFeeds(ctx context.Context, db querier, userID string, id int64, now t
 	rows, err := db.QueryContext(ctx,
 		`SELECT f.id, f.key, f.name, f.media, f.section, f.url, f.site, coalesce(f.language, ''), f.link_only, f.active,
 		   EXISTS (SELECT 1 FROM feed_topics l WHERE l.feed_id = f.id AND l.user_id = f.user_id),
-		   coalesce(e.week, 0), coalesce(e.retained, 0),
+		   coalesce(e.week, 0), coalesce(e.retained, 0), e.since,
 		   f.last_article_at, f.last_success_at, f.last_attempt_at, f.failing_since, coalesce(f.failure_reason, '')
 		 FROM feeds f LEFT JOIN (
-		   SELECT feed_id, sum(collected_at > ?3) AS week,
+		   SELECT feed_id, sum(collected_at > ?3) AS week, min(collected_at) AS since,
 		     sum(normalized_url IN (SELECT normalized_url FROM edition_articles WHERE user_id = ?1)) AS retained
 		   FROM feed_entries WHERE user_id = ?1 AND collected_at > ?4 AND (?2 = 0 OR feed_id = ?2) GROUP BY feed_id
 		 ) e ON e.feed_id = f.id
@@ -122,17 +122,17 @@ func chosenFeeds(ctx context.Context, db querier, userID string, id int64, now t
 	var feeds []ChosenFeed
 	for rows.Next() {
 		var (
-			f                                 ChosenFeed
-			article, success, attempt, failed sql.Null[string]
+			f                                        ChosenFeed
+			since, article, success, attempt, failed sql.Null[string]
 		)
 		if err := rows.Scan(&f.ID, &f.Key, &f.Name, &f.Media, &f.Section, &f.URL, &f.Site, &f.Language, &f.LinkOnly, &f.Active,
-			&f.Used, &f.LastWeek, &f.Retained, &article, &success, &attempt, &failed, &f.FailureReason); err != nil {
+			&f.Used, &f.LastWeek, &f.Retained, &since, &article, &success, &attempt, &failed, &f.FailureReason); err != nil {
 			return nil, fmt.Errorf("list sources: %w", err)
 		}
 		for _, date := range []struct {
 			raw  sql.Null[string]
 			dest **time.Time
-		}{{article, &f.LastArticleAt}, {success, &f.LastSuccessAt}, {attempt, &f.LastAttemptAt}, {failed, &f.FailingSince}} {
+		}{{since, &f.CollectedSince}, {article, &f.LastArticleAt}, {success, &f.LastSuccessAt}, {attempt, &f.LastAttemptAt}, {failed, &f.FailingSince}} {
 			if !date.raw.Valid {
 				continue
 			}

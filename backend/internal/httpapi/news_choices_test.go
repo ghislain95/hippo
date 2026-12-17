@@ -182,6 +182,25 @@ func TestNewsSourceState(t *testing.T) {
 		}
 	})
 
+	t.Run("A source just followed keeps its usual pace for a week", func(t *testing.T) {
+		f := startedNews(t)
+		f.followed(t, members{"key": "garden", "name": "Plantes et jardin", "text": "a", "catalogue_feeds": []string{"tulipe"}})
+		f.sites.feed("tulipe.example/feed", "Tulipe", feedItem("a", inParis(t, "2026-12-15 04:00")))
+		f.round(t, "2026-12-15 05:00")
+		if feed := f.choices(t).source(t, "tulipe"); feed.ArticlesPerWeek != 12 {
+			t.Errorf("%d a week on the first day, want the 12 of the catalogue", feed.ArticlesPerWeek)
+		}
+		f.clock.Set(inParis(t, "2026-12-22 04:59"))
+		if feed := f.choices(t).source(t, "tulipe"); feed.ArticlesPerWeek != 12 {
+			t.Errorf("%d a week before a whole week, want 12", feed.ArticlesPerWeek)
+		}
+		f.sites.feed("tulipe.example/feed", "Tulipe", feedItem("b", inParis(t, "2026-12-22 04:00")))
+		f.round(t, "2026-12-22 05:00")
+		if feed := f.choices(t).source(t, "tulipe"); feed.ArticlesPerWeek != 1 {
+			t.Errorf("%d a week after a week, want its one article", feed.ArticlesPerWeek)
+		}
+	})
+
 	t.Run("The articles that entered an edition are counted", func(t *testing.T) {
 		f := startedNews(t)
 		f.clock.Set(inParis(t, "2026-12-15 09:30"))
