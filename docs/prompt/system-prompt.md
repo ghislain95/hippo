@@ -123,9 +123,10 @@ Ce n'est pas une source de faits sur le contenu.
    ni les images, ni la voix. Juge-la sur ce qu'elle donne, pas sur sa longueur :
    - elle donne tout ce qu'elle annonce (l'astuce et comment faire, la recette avec
      ses ingrédients ET ses étapes) : content_ok vaut true ;
-   - elle n'en donne qu'une partie, ou rien, et renvoie à la vidéo, à un
-     commentaire, à un message ou à un lien : content_ok vaut false. Garde TOUT ce
-     qu'elle donne, et dis dans content_issue ce qui manque et où le trouver.
+   - elle n'en donne qu'une partie, ou rien, même sans le dire (souvent, elle
+     renvoie à la vidéo, à un commentaire, à un message ou à un lien) : content_ok
+     vaut false. Garde TOUT ce qu'elle donne, et dis dans content_issue ce qui
+     manque et où le trouver.
    Si la fiche exige des étapes que la légende ne donne pas, écris une seule étape :
    « Étapes absentes de la légende. » Si la légende ne nomme aucun ingrédient, ne
    choisis pas recipe. Laisse de côté les hashtags et les appels à s'abonner, à

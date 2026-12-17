@@ -117,9 +117,10 @@ Step 7 becomes:
    ni les images, ni la voix. Juge-la sur ce qu'elle donne, pas sur sa longueur :
    - elle donne tout ce qu'elle annonce (l'astuce et comment faire, la recette avec
      ses ingrédients ET ses étapes) : content_ok vaut true ;
-   - elle n'en donne qu'une partie, ou rien, et renvoie à la vidéo, à un
-     commentaire, à un message ou à un lien : content_ok vaut false. Garde TOUT ce
-     qu'elle donne, et dis dans content_issue ce qui manque et où le trouver.
+   - elle n'en donne qu'une partie, ou rien, même sans le dire (souvent, elle
+     renvoie à la vidéo, à un commentaire, à un message ou à un lien) : content_ok
+     vaut false. Garde TOUT ce qu'elle donne, et dis dans content_issue ce qui
+     manque et où le trouver.
    Si la fiche exige des étapes que la légende ne donne pas, écris une seule étape :
    « Étapes absentes de la légende. » Si la légende ne nomme aucun ingrédient, ne
    choisis pas recipe. Laisse de côté les hashtags et les appels à s'abonner, à
@@ -140,7 +141,7 @@ Envelope, description of `content_ok`: « false si le contenu fourni est trop pa
 
 ### D9. A numbered emoji is a rank
 
-`1️⃣` is a digit followed by U+20E3. The check of a fiche takes the digit for a fact, when it already leaves aside the rank of a list item. One caption of the trial has eight of them, hence a paid second pass for nothing. `counts` refuses a digit followed by U+20E3, with or without U+FE0F between. Hashtags need nothing: none of the fourteen captions has one that counts as a fact. Two captions have a user name that does; they are teasers, so never checked, and the rule stays small.
+`1️⃣` is a digit followed by U+20E3. The check of a fiche takes the digit for a fact, when it already leaves aside the rank of a list item. One caption of the trial has eight of them, hence a paid second pass for nothing. `counts` refuses a digit followed by U+20E3, with or without U+FE0F between, when it stands before any word of its line, alone or by two: « 2️⃣0️⃣0️⃣ g » and « pour 4️⃣ personnes » are quantities (review before the paid run). Hashtags need nothing: none of the fourteen captions has one that counts as a fact. Two captions have a user name that does; they are teasers, so never checked, and the rule stays small.
 
 ### D10. The cases, written before any run
 
