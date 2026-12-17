@@ -25,7 +25,7 @@ No API contract, no migration, no fiche schema, no dependency, no app change (de
 - [x] 4.2 Implement the branch of `extract` (design D5), `downloadHost`, `format`, `embed_reason` and `embed_status` (D6); verify with `-race` that the page, PDF and video tests pass unchanged
 - [x] 4.3 The test « Reel extraction logs no content »
 - [x] 4.4 The test « A private reel keeps its caption on the NAS »: the real worker, then the night and an immediate analysis against the fake service; read every byte the service received (RG-12)
-- [ ] 4.5 If Ghislain gives the address of a post (`/p/`), ask its embed page once, by hand, with Hippo's client; record in design.md whether `contextJSON` holds its caption. Otherwise it stays unverified
+- [x] 4.5 *(None given on 2026-12-17: unverified, said in the pull request.)* If Ghislain gives the address of a post (`/p/`), ask its embed page once, by hand, with Hippo's client; record in design.md whether `contextJSON` holds its caption. Otherwise it stays unverified
 - [x] 4.6 Docs: `docs/spec-v1.md` (extraction: modes, a section « Reels Instagram », private items; the V1.5 table, the risk and the open point on reels), `docs/glossary.md` (design, Vocabulary), `docs/dev/conventions-backend.md` (`extraction` imports `capture`; the log members)
 
 ## 5. The check of a fiche
@@ -36,12 +36,12 @@ No API contract, no migration, no fiche schema, no dependency, no app change (de
 
 - [x] 6.1 Write cases 30, 31 and 32 exactly as in design D10, update `docs/prompt/eval-set.md` and case 14's line; verify `TestCommittedCases`
 - [x] 6.2 Change the prompt, its version and history, and the description of `content_ok` (design D8), with Ghislain's agreement on the wording; `make generate`; refresh the golden file of the wire schema; update the tests that name the version
-- [ ] 6.3 `code-reviewer` on the prompt and the cases, before any paid run
-- [ ] 6.4 `/eval-prompt`: cases 1 to 32 three times, `MAX_USD=0.21`, after a `DRY_RUN=1`; read the report against design D10
-- [ ] 6.5 The wording final: cases 40 to 47 three times, once, `MAX_USD=0.05`; write the results in design.md and commit both reports. 0.30 $ at most for 6.4, 6.5 and any replay
+- [x] 6.3 `code-reviewer` on the prompt and the cases, before any paid run
+- [x] 6.4 `/eval-prompt`: cases 1 to 32 three times, `MAX_USD=0.21`, after a `DRY_RUN=1`; read the report against design D10
+- [x] 6.5 The wording final: cases 40 to 47 three times, once, `MAX_USD=0.05`; write the results in design.md and commit both reports. 0.30 $ at most for 6.4, 6.5 and any replay
 
 ## 7. End
 
-- [ ] 7.1 `docs/backlog.md`: E7-03 (the caption half), the two V1.5 lines on reels and YouTube
-- [ ] 7.2 `make check` green; `code-reviewer` without open 🛑 nor 🔴; `/opsx:verify`
-- [ ] 7.3 `/dod-check` passes (make check green, definition of done in docs/dev/workflow.md)
+- [x] 7.1 `docs/backlog.md`: E7-03 (the caption half), the two V1.5 lines on reels and YouTube
+- [x] 7.2 `make check` green; `code-reviewer` without open 🛑 nor 🔴; `/opsx:verify`
+- [x] 7.3 `/dod-check` passes (make check green, definition of done in docs/dev/workflow.md)

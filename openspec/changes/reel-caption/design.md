@@ -246,6 +246,16 @@ What the run must show:
 
 **Second run, after the correction** (0.16 $ left): every case of 1 to 32 three times again, since the prompt changed (`docs/prompt/eval-set.md`), with the same conditions; then cases 40 to 47 three times as planned, once Ghislain agrees to go over the 0.30 $.
 
+**Result** (2026-12-17). Ghislain raised the cap to 0.36 $ before the last run; 0.3154 $ were spent.
+
+| Run | Plays | Valid | Blocking | Rejected answers | Cost |
+| --- | --- | --- | --- | --- | --- |
+| `-v10.md`, first wording | 87 | 85 | 2 | 5 | 0.1379 $ |
+| `-v10-2.md`, the wording that ships | 87 | 87 | 0 | 4 | 0.1447 $ |
+| `-v10-3.md`, cases 40 to 47, the same wording | 24 | 24 | 0 | 3 | 0.0328 $ |
+
+`content_ok` is right in the 15 plays of the poor and reel cases. In case 31, the only step written is the sentence of D8. Case 30 never asked for a second pass. One condition is not met to the letter: two plays have a category that version 9 never gave, case 27 (a trip filed under Lille, once in three) and case 44 (Porto not proposed, once in three). Neither blocks, the prompt did not change on categories, and case 45 does better than with version 9 (one right of three, none before). Told to Ghislain with the pull request.
+
 What is left of the 0.30 $ may replay failing cases after a correction. Beyond, or for a second whole run, Ghislain is asked.
 
 ### D11. Guarantees

@@ -99,9 +99,8 @@ var update = flag.Bool("update", false, "rewrite testdata/wire.golden.json")
 //
 //	go test ./internal/analysis/schema -run TestWireGolden -update
 //
-// The one before gave 102 valid fiches of 102 plays on 2026-12-17 (2026-12-17-prompt-v9.md, -v9-2.md
-// and -v9-3.md in testdata/eval/reports, at the root of the backend). This one, the description of
-// content_ok changed (reel-caption), is still to be played: the change waits for that run.
+// This one gave 111 valid fiches of 111 plays on 2026-12-17 (2026-12-17-prompt-v10-2.md and -v10-3.md
+// in testdata/eval/reports, at the root of the backend).
 func TestWireGolden(t *testing.T) {
 	const file = "testdata/wire.golden.json"
 	var got bytes.Buffer
