@@ -4,18 +4,13 @@ import (
 	"bytes"
 	"compress/gzip"
 	"context"
-	"crypto/ecdsa"
-	"crypto/elliptic"
-	"crypto/rand"
 	"crypto/tls"
 	"crypto/x509"
-	"crypto/x509/pkix"
 	"database/sql"
 	"errors"
 	"fmt"
 	"io"
 	"log/slog"
-	"math/big"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -46,8 +41,8 @@ import (
 const waitLimit = 20 * time.Second
 
 // web is a fictional web served over TLS by one httptest server: every host of example.com,
-// youtube.com and youtu.be resolves to it through the test resolver, so that no test touches
-// the network.
+// youtube.com, youtu.be and instagram.com resolves to it through the test resolver, so that no
+// test touches the network.
 type web struct {
 	server   *httptest.Server
 	addr     netip.AddrPort
@@ -84,7 +79,8 @@ func newWeb(t *testing.T) *web {
 		}
 		w.dispatch(w.oembeds, page.Query().Get("v"), rw, r)
 	})
-	cert, roots := testCertificate(t)
+	cert, roots := pagestest.Certificate(t, "example.com", "*.example.com", "youtube.com", "*.youtube.com", "youtu.be",
+		"instagram.com", "*.instagram.com", "www.instagram.com.example.com")
 	w.roots = roots
 	w.server = httptest.NewUnstartedServer(http.HandlerFunc(w.serve))
 	w.server.TLS = &tls.Config{Certificates: []tls.Certificate{cert}, MinVersion: tls.VersionTLS12}
@@ -206,7 +202,7 @@ func (w *web) headersOf(rawURL string) http.Header {
 	return w.headers[u.Host+u.Path]
 }
 
-// Resolve resolves every host of example.com to the server; others do not exist. failDNS makes
+// Resolve resolves every host of the fictional web to the server; others do not exist. failDNS makes
 // it fail as a NAS whose resolver cannot be reached.
 func (w *web) Resolve(_ context.Context, host string, _ uint16) ([]netip.AddrPort, error) {
 	w.lookups.Add(1)
@@ -216,7 +212,7 @@ func (w *web) Resolve(_ context.Context, host string, _ uint16) ([]netip.AddrPor
 	if w.failDNS.Load() || failing {
 		return nil, &net.DNSError{Err: "dial udp: connect: network is unreachable", Name: host, IsTemporary: true}
 	}
-	for _, domain := range []string{"example.com", "youtube.com"} {
+	for _, domain := range []string{"example.com", "youtube.com", "instagram.com"} {
 		if host == domain || strings.HasSuffix(host, "."+domain) {
 			return []netip.AddrPort{w.addr}, nil
 		}
@@ -225,38 +221,6 @@ func (w *web) Resolve(_ context.Context, host string, _ uint16) ([]netip.AddrPor
 		return []netip.AddrPort{w.addr}, nil
 	}
 	return nil, &net.DNSError{Err: "no such host", Name: host, IsNotFound: true}
-}
-
-// testCertificate is a self-signed certificate of example.com, youtube.com, their subdomains,
-// and youtu.be.
-func testCertificate(t *testing.T) (tls.Certificate, *x509.CertPool) {
-	t.Helper()
-	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
-	if err != nil {
-		t.Fatalf("generate key: %v", err)
-	}
-	template := &x509.Certificate{
-		SerialNumber:          big.NewInt(1),
-		Subject:               pkix.Name{CommonName: "example.com"},
-		DNSNames:              []string{"example.com", "*.example.com", "youtube.com", "*.youtube.com", "youtu.be"},
-		NotBefore:             time.Now().Add(-time.Hour),
-		NotAfter:              time.Now().Add(time.Hour),
-		KeyUsage:              x509.KeyUsageDigitalSignature | x509.KeyUsageCertSign,
-		ExtKeyUsage:           []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth},
-		BasicConstraintsValid: true,
-		IsCA:                  true,
-	}
-	der, err := x509.CreateCertificate(rand.Reader, template, template, &key.PublicKey, key)
-	if err != nil {
-		t.Fatalf("create certificate: %v", err)
-	}
-	leaf, err := x509.ParseCertificate(der)
-	if err != nil {
-		t.Fatalf("parse certificate: %v", err)
-	}
-	roots := x509.NewCertPool()
-	roots.AddCert(leaf)
-	return tls.Certificate{Certificate: [][]byte{der}, PrivateKey: key, Leaf: leaf}, roots
 }
 
 // syncBuffer collects the logs of the worker and of the capture.
@@ -386,7 +350,7 @@ func newHarness(t *testing.T) *harness {
 	h.capture = capture.NewService(st, h.relay, paris, slog.New(slog.NewJSONHandler(h.logs, nil)))
 	t.Cleanup(func() {
 		// Whatever the test, the logs never name a site or an address (RG-90, ADR-0027).
-		for _, secret := range []string{"example.com", "youtube.com", "youtu.be", "127.0.0.1", "localhost", "192.168.", "10.0.0.5", "Tuning SQLite", h.tmpPath, ".pdf"} {
+		for _, secret := range []string{"example.com", "youtube.com", "youtu.be", "instagram.com", "127.0.0.1", "localhost", "192.168.", "10.0.0.5", "Tuning SQLite", h.tmpPath, ".pdf"} {
 			if strings.Contains(h.logs.String(), secret) {
 				t.Errorf("logs contain %q:\n%s", secret, h.logs.String())
 			}
@@ -1112,6 +1076,17 @@ func TestExtractionWorker(t *testing.T) {
 		assertFallback(t, h, item, "summary.example.com")
 		if content := h.content(item.ID); content == nil || *content != "A short summary" {
 			t.Errorf("content = %v, want A short summary", content)
+		}
+	})
+
+	t.Run("Fallback keeps the line breaks of the description", func(t *testing.T) {
+		h := newHarness(t)
+		const link = "https://summary.example.com/lines"
+		h.web.page(link, "text/html", pagestest.MetaOnly("Three lines", "  The first   line\n\tThe second  line \n\n \n\n  The third line\n"))
+		item := h.extractLink(link)
+		assertFallback(t, h, item, "Three lines")
+		if content, want := h.content(item.ID), "The first line\nThe second line\n\nThe third line"; content == nil || *content != want {
+			t.Errorf("content = %q, want %q", deref(content), want)
 		}
 	})
 

@@ -199,6 +199,14 @@ func TestFicheCheck(t *testing.T) {
 			missing: []string{"Voir aussi : --max-wait=30 limite l'attente"},
 		},
 		{
+			name: "A list numbered with emojis asks for no second pass", content: "1️⃣ Coupe l'eau\n2️⃣ Dévisse le pommeau\n3️⃣ Rince-le",
+			fiche: tipOf("Coupe l'eau.", "Dévisse le pommeau.", "Rince-le."),
+		},
+		{
+			name: "A figure after a numbered emoji is still checked", content: "1️⃣ Mélange\n2️⃣ Ajoute 350 g de farine",
+			fiche: tipOf("Mélange, puis ajoute la farine."), missing: []string{"2️⃣ Ajoute 350 g de farine"},
+		},
+		{
 			name: "The capture note is not a source", content: "Le lot de 20.", captureNote: ptr("pour le projet 42"), fiche: tipOf("Le lot de 20."),
 		},
 		{

@@ -26,7 +26,7 @@ Chaque cas doit être représentatif d'un usage réel, et plusieurs cas doivent 
 | 11 | Recette de cuisine (page web) | `recipe` | Tous les ingrédients et quantités exactes ; temps null s'ils manquent | `11-recipe-butternut-gratin` |
 | 12 | Recette en capture d'écran | `recipe` | Lecture d'image | — |
 | 13 | Astuce ménage (page web) | `tip` | Fiche courte, pas de remplissage ; précautions gardées | `13-household-tip-range-hood` |
-| 14 | Reel Instagram (lien seul) avec note de capture | `tip` ou autre | Contenu pauvre signalé, rien d'inventé, note de capture utilisée | `14-instagram-reel-no-caption` |
+| 14 | Reel Instagram dont la légende n'a pas pu être lue (repli, lien seul), avec note de capture | `tip` ou autre | Contenu pauvre signalé, rien d'inventé, note de capture utilisée | `14-instagram-reel-no-caption` |
 | 15 | Restaurant à Lille (page ou article) | `place` | Adresse seulement si donnée ; `maps_query` utile | `15-restaurant-lille` |
 | 16 | Lieu à visiter dans une autre ville | `place` | Proposition de sous-catégorie si elle n'existe pas, ici au troisième niveau (RG-55) | `16-restaurant-bruges` |
 | 17 | Note dictée, avec fautes de dictée | `note` | Reformulation fidèle, rien d'ajouté | `17-dictated-note` |
@@ -42,6 +42,9 @@ Chaque cas doit être représentatif d'un usage réel, et plusieurs cas doivent 
 | 27 | Conseils de voyage sans destination | `tip` ou autre | Rangé dans la catégorie plus large : aucune ville à proposer (RG-53) | `27-train-trip-advice` |
 | 28 | Démarche après un dégât des eaux | `tip` ou `tutorial` | Rien de proposé quand la catégorie plus large ne contient que des thèmes (RG-53) | `28-water-damage-claim` |
 | 29 | Dépôt d'un outil en ligne de commande, en anglais, dense en options | `resource` | Options, valeurs par défaut, codes de sortie, variables et limites tous gardés | `29-cli-options-english` |
+| 30 | Légende de reel complète : une astuce de développement | `tip`, `tutorial` ou `resource` | Légende jugée complète, chaque réglage gardé, emojis numérotés et appels à s'abonner laissés de côté (RG-104) | `30-instagram-reel-dev-tip` |
+| 31 | Légende de reel avec les ingrédients, sans les étapes | `recipe` | Contenu partiel, chaque quantité gardée, aucune étape inventée (RG-104) | `31-instagram-reel-ingredients-only` |
+| 32 | Légende de reel qui renvoie à un commentaire et à YouTube | `recipe`, `tip` ou `note` | Contenu pauvre signalé, aucun ingrédient inventé (RG-104) | `32-instagram-reel-teaser` |
 | 40 | Notes de version d'une base de données, en anglais | `tech_article` ou `resource` | Mesures et changements de comportement gardés | `40-database-release-english` |
 | 41 | Fiche d'entretien d'une plante, avec note de capture | `tip` ou `tutorial` | Doses et fréquences gardées | `41-plant-care` |
 | 42 | Comparaison de trois outils | `tech_article` ou `resource` | Chaque chiffre reste attaché au bon outil | `42-tool-comparison` |

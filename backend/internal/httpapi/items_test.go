@@ -473,6 +473,39 @@ func TestItemCapture(t *testing.T) {
 				t.Errorf("items of A, B = %d, %d; want 1 each", a, b)
 			}
 		})
+
+		t.Run("The same reel shared twice is one item", func(t *testing.T) {
+			f := newFixture(t)
+			_, first := capturedItem(t, f.capture(t, testToken, `{"url": "https://www.instagram.com/reel/AAAAAAAAAA1/?abcd=x1"}`), http.StatusCreated)
+			resp := f.capture(t, testToken, `{"url": "https://www.instagram.com/reel/AAAAAAAAAA1/?wxyz=y2&n=3"}`)
+			_, duplicate := capturedItem(t, resp, http.StatusOK)
+			assertMembers(t, duplicate, map[string]any{"id": first["id"], "url": "https://www.instagram.com/reel/AAAAAAAAAA1/?abcd=x1"})
+		})
+
+		t.Run("Other Instagram addresses keep their query", func(t *testing.T) {
+			f := newFixture(t)
+			_, first := capturedItem(t, f.capture(t, testToken, `{"url": "https://www.instagram.com/share/reel/BBBBBBBBB2?abcd=x1"}`), http.StatusCreated)
+			_, second := capturedItem(t, f.capture(t, testToken, `{"url": "https://www.instagram.com/share/reel/BBBBBBBBB2?abcd=x2"}`), http.StatusCreated)
+			if first["id"] == second["id"] {
+				t.Errorf("both captures returned %v, want two items", first["id"])
+			}
+		})
+
+		t.Run("A reel saved under its former normalised URL", func(t *testing.T) {
+			f := newFixture(t)
+			const shared, former = "https://www.instagram.com/reel/AAAAAAAAAA1/?abcd=x1", "https://www.instagram.com/reel/AAAAAAAAAA1?abcd=x1"
+			in := linkTo(shared)
+			in.NormalizedURL = ptrTo(former) // the key that RG-05 gave before
+			stored, _, err := f.store.CaptureItem(context.Background(), f.userID, in, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			_, item := capturedItem(t, f.capture(t, testToken, `{"url": "`+shared+`"}`), http.StatusCreated)
+			if item["id"] == stored.ID {
+				t.Errorf("the capture returned the former item %s, want a new one", stored.ID)
+			}
+			f.unchanged(t, f.userID, stored.ID, stored)
+		})
 	})
 
 	t.Run("A duplicate link returns the existing item", func(t *testing.T) {
