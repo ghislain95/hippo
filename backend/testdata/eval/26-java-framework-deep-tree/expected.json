@@ -1,0 +1,21 @@
+{
+  "types": [
+    "tech_article",
+    "resource"
+  ],
+  "categories": [
+    "Tech › Dev › Java & Spring"
+  ],
+  "content_ok": true,
+  "must_contain": [
+    "Quarkus",
+    "quarkus:dev",
+    "0,9",
+    "140"
+  ],
+  "must_not_contain": [
+    "Micronaut",
+    "GraalVM",
+    "Red Hat"
+  ]
+}

@@ -1,6 +1,6 @@
 # ADR-0009 — Classement : l'IA propose, l'utilisateur dispose
 
-- **Statut** : Accepté
+- **Statut** : Accepté — quand proposer une catégorie : précisé par [RG-53](../metier.md#classement)
 - **Date** : 2026-10-10
 
 ## Contexte

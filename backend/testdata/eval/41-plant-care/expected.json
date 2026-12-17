@@ -1,0 +1,28 @@
+{
+  "types": [
+    "tip",
+    "tutorial"
+  ],
+  "categories": [
+    "Plantes"
+  ],
+  "content_ok": true,
+  "must_contain": [
+    "12",
+    "calcaire",
+    "60",
+    "15",
+    "perlite",
+    "écorce",
+    "mars",
+    "savon noir",
+    "toxique"
+  ],
+  "must_not_contain": [
+    "neem",
+    "http"
+  ],
+  "max_extra_sections": 4,
+  "max_missing_facts": 1,
+  "max_output_tokens": 2500
+}

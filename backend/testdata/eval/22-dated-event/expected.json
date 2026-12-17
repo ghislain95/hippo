@@ -1,0 +1,26 @@
+{
+  "types": [
+    "place"
+  ],
+  "may_propose_type": true,
+  "categories": [
+    "Voyages & sorties › Lille"
+  ],
+  "content_ok": true,
+  "freshness": "dated",
+  "must_contain": [
+    "13 mars",
+    "45",
+    "bouturage",
+    "12",
+    "9",
+    "février",
+    "flash",
+    "poussettes",
+    "28",
+    "ligne 2",
+    "20 mars"
+  ],
+  "max_missing_facts": 1,
+  "max_output_tokens": 2500
+}
