@@ -186,7 +186,7 @@ FeedPatch:      {active?, address?}
 - **A link-only source is linked only to a topic the catalogue proposes it for** (Ars Technica and La Tribune, for « Entreprises et innovations »), so that one unticked there can be ticked again. To any other topic, one the user created included: `409 ai-refused`, nothing written, for nothing would tell whether its articles suit it (RG-127). The topic is known by its `key`, the source by its own: no new column.
 - `cut`, then `unused`, win over `failing` and `silent`: Hippo does not judge what it does not read.
 - `NewsFeed.name`, `titles` and the rest come from a site: plain text, cut, never HTML.
-- Limits: 20 topics, 120 sources read (D7), `409 news-limit`.
+- Limits: 20 topics, 120 sources read (D7), `409 news-limit`. They bound what the user adds. The starting list is given without counting: 5 topics and 44 sources can only pass them for choices made while the reading was off (`NEWS_ENABLED=false`), then turned on; nothing is refused nor lost, and the next addition answers `news-limit`.
 
 | New type | Status | When |
 | --- | --- | --- |

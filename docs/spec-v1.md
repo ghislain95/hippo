@@ -309,7 +309,7 @@ Tous les champs sont `NOT NULL`. Index `analysis_calls_user_created` sur `(user_
 | Champ | Type | Rôle |
 | --- | --- | --- |
 | id, user_id | INTEGER, TEXT | Clé et propriétaire |
-| key | TEXT | La source dans le **catalogue** ; unique par utilisateur, jamais renommée ni réutilisée |
+| key | TEXT | La source dans le **catalogue**, ou `own-` et 12 caractères au hasard pour une source ajoutée par son adresse ; unique par utilisateur, jamais renommée ni réutilisée |
 | name | TEXT | Nom affiché |
 | media | TEXT | Le **média** de la source, compté par RG-115 ; ajouté par E8-02 (migration `00017_editions.sql`), égal au nom pour les sources existantes |
 | section | TEXT | `general` (Actualités) ou `tech` (Ta veille) |
@@ -934,9 +934,13 @@ Mise en œuvre de RG-14, RG-35, RG-36 et RG-90 par E3-07 (change `analyze-and-re
 
 ## Relevé des sources de veille
 
-Mise en œuvre de RG-110 à RG-113 par E8-01 (change `news-collect`) ; le catalogue et les thèmes (RG-126, RG-127) par E8-05 (change `news-sources`, en cours). Le service lit les flux dans la journée, sans IA, et garde ce qu'ils annoncent. Le package `internal/news` décide quoi lire et enregistre ; `internal/extraction` télécharge et lit les flux ([conventions](dev/conventions-backend.md#http-sortant)). Aucune route de l'API ne rend encore les sources ni les articles : le résultat se voit dans les logs. Les routes qui changeront les thèmes et les sources sont au contrat, mais répondent `501`.
+Mise en œuvre de RG-110 à RG-113 par E8-01 (change `news-collect`) ; le catalogue et les thèmes (RG-126, RG-127) par E8-05 (change `news-sources`, en cours). Le service lit les flux dans la journée, sans IA, et garde ce qu'ils annoncent. Le package `internal/news` décide quoi lire et enregistre ; `internal/extraction` télécharge et lit les flux ([conventions](dev/conventions-backend.md#http-sortant)). Aucune route de l'API ne rend les articles relevés. Les thèmes et les sources se lisent et se changent par [leurs routes](#thèmes-et-sources-de-veille).
 
-**Interrupteur** — `NEWS_ENABLED`, `false` par défaut : sans lui, aucune source n'est créée et aucun site n'est demandé. Toute autre valeur que `true` ou `false` arrête le démarrage.
+**Interrupteur** — `NEWS_ENABLED`, `false` par défaut. Toute autre valeur que `true` ou `false` arrête le démarrage. Sans lui :
+
+- la liste de départ n'est pas donnée, le catalogue ne corrige rien, aucun relevé ni aucune édition ne se fait ;
+- les routes des thèmes et des sources répondent quand même. Un utilisateur qui n'a jamais eu la veille en marche y voit le catalogue entier, sans thème ni source à lui ;
+- un site n'est demandé que si l'utilisateur cherche un flux, ajoute une source par son adresse, en change l'adresse ou réessaie. Ce qu'il choisit est gardé, et lu une fois la veille en marche.
 
 **Catalogue** — tout ce que Hippo propose, dans le code (`news.DefaultCatalogue`), vérifié à la main les 15, 16 et 17 décembre 2026. Il propose ; la base garde ce que l'utilisateur a (design D1).
 
@@ -999,6 +1003,8 @@ Un relevé lit les sources une par une. La boucle se réveille à chaque heure d
 | --- | --- | --- |
 | `news choices started` | info | `topics`, `added` (sources), `links` : ce qui a été donné ; `changed` (sources corrigées). Une seule fois par utilisateur, quand il reçoit la liste de départ |
 | `news sources synchronised` | info | `changed` (sources corrigées) ; aux démarrages suivants |
+| `news source search` | info | `outcome` (`found`, `invalid`, `not_public`, `unreachable`, `no_feed`), `duration` ; à chaque recherche, ajout par adresse ou changement d'adresse, pas à un nouvel essai |
+| `news source added` | info | `feed`, `link_only`, `topics` (leur nombre) |
 | `news round` | info ; warn pour `network` | `outcome` (`ok`, `network`), `read`, `unchanged`, `partial`, `failed`, `added`, `updated`, `ignored`, `duration` ; une par relevé et par utilisateur |
 | `news source failing` | warn | `feed`, `reason`, `status` ; au changement d'état seulement |
 | `news source recovered` | info | `feed`, `reason` (la classe quittée) ; au changement d'état seulement |
@@ -1142,6 +1148,14 @@ Le contrat fait foi : `api/openapi.yaml` ([ADR-0017](adr/0017-contrat-openapi.md
 | GET | /api/editions | Éditions des 7 derniers jours, sans leur contenu : jour, fabrication, date de lecture ([détail](#lire-une-édition)) |
 | GET | /api/editions/{date} | Une édition entière, tant qu'elle est gardée ; `404` pour un jour sans édition, `400` pour un jour qui n'est pas une date ([détail](#lire-une-édition)) |
 | PUT | /api/editions/{date}/read | Marquer une édition lue, sans corps : `200` avec la date de la première fois ; `404` et `400` comme ci-dessus ([détail](#lire-une-édition)) |
+| GET | /api/news | Thèmes suivis, sources avec leur état, catalogue, coût des éditions du mois et leur plafond ; en une seule réponse ([détail](#thèmes-et-sources-de-veille)) |
+| POST | /api/news/topics | Suivre un thème proposé, ou en créer un, avec ses sources : `201` ; `400 unknown-feed` ; `409` `already-followed`, `name-taken`, `ai-refused`, `news-limit` ([détail](#thèmes-et-sources-de-veille)) |
+| PATCH, DELETE | /api/news/topics/{topic_id} | Changer le nom ou les mots d'un thème : `200` ; `409 name-taken`. Ne plus le suivre : `204` ([détail](#thèmes-et-sources-de-veille)) |
+| PUT, DELETE | /api/news/topics/{topic_id}/feeds/{feed_id} | Relier une source à un thème, ou l'en détacher : `204`, aussi pour la même demande renvoyée ; relier : `400 about:blank` pour une source d'Actualités, `409` `ai-refused`, `news-limit` ([détail](#thèmes-et-sources-de-veille)) |
+| POST | /api/news/feeds/lookup | Chercher le flux d'un site, sans rien écrire : `200` ; `400` `invalid-url`, `address-not-public` ; `409` `no-feed`, `site-unreachable` ([détail](#thèmes-et-sources-de-veille)) |
+| POST | /api/news/feeds | Ajouter une source, par l'adresse de son flux ou par sa clé du catalogue : `201` ; les refus de la recherche, plus `400` `unknown-feed`, `unknown-topic` et `409` `already-followed`, `ai-refused`, `news-limit` ([détail](#thèmes-et-sources-de-veille)) |
+| PATCH | /api/news/feeds/{feed_id} | Couper une source, la remettre, ou changer son adresse : `200` ; les refus de la recherche, plus `409` `already-followed`, `ai-refused`, `news-limit` ([détail](#thèmes-et-sources-de-veille)) |
+| POST | /api/news/feeds/{feed_id}/retry | Réessayer une source, sans corps : `200` si son flux répond ; `400 address-not-public` ; `409` `no-feed`, `site-unreachable` ([détail](#thèmes-et-sources-de-veille)) |
 | GET, POST | /api/categories | Catégories actives et proposées, à plat ; créer une catégorie active : `201` ; `400 unknown-category` ; `409 name-taken` ([détail](#catégories)) |
 | PATCH | /api/categories | Ranger les catégories : en déplacer et en ordonner plusieurs d'un coup, tout ou rien : `204`, aussi pour le même rangement renvoyé ; `400` `unknown-category`, `category-loop` ; `409 name-taken` ([détail](#catégories)) |
 | PATCH, DELETE | /api/categories/{category_id} | Renommer, déplacer, décrire, recolorer, accepter une proposition : `200` ; `400` `unknown-category`, `category-loop` ; `409 name-taken`. Supprimer une catégorie vide : `204`, aussi pour une catégorie déjà supprimée ou fusionnée et pas encore purgée ; `409 category-not-empty` ([détail](#catégories)) |
@@ -1265,6 +1279,47 @@ Le prix : une requête de plus après une synchronisation.
 - **`rss` sur une note ou une image** : `400 about:blank`.
 - **Ensuite** : l'[extraction](#extraction-dun-élément) décide si l'élément est en lien seul. `Item` et `ItemSummary` portent `link_only`, faux jusque-là.
 - L'édition ne change pas. L'élément reste quand elle est supprimée (RG-124).
+
+### Thèmes et sources de veille
+
+E8-05, change `news-sources`, en cours (17 décembre 2026) ; RG-126, RG-127. `news.Choices` porte les règles, le store fait les vérifications qui lisent la base dans la transaction qui écrit ; les réponses exactes sont dans le contrat (étiquette `news`). Un refus n'écrit rien. Rien de ces routes n'atteint l'IA (RG-12). Elles répondent aussi quand la veille est coupée ([interrupteur](#relevé-des-sources-de-veille)).
+
+**Lire** (`GET /api/news`) — les choix se lisent dans un seul instantané, et la réponse porte `Cache-Control: no-store`. Les états d'une source sont dans le [glossaire](glossary.md#veille). Trois nombres se ressemblent :
+
+| Nombre d'articles par semaine | Ce qu'il compte |
+| --- | --- |
+| D'une source de l'utilisateur | Ses articles relevés depuis 7 jours |
+| D'une source du catalogue | Son rythme habituel, écrit dans le catalogue ; nul quand il n'est pas connu |
+| D'un flux trouvé | Ses articles datés des 7 derniers jours ; un flux qui couvre moins d'une semaine est supposé continuer au même rythme, sur un jour au moins |
+
+Les articles retenus sont ceux relevés depuis 30 jours dont la page est dans une édition : une page annoncée par deux sources compte pour les deux.
+
+**Limites** — 20 thèmes suivis et 120 sources [à lire](#relevé-des-sources-de-veille) par utilisateur (`news-limit`). Une source coupée ou sans thème ne compte pas.
+
+**Thèmes**
+
+- **Suivre ou créer** : la même opération ; `key` nomme le thème proposé, son absence en crée un. Nom de 1 à 40 caractères et mots de 1 à 500, ramenés sur une ligne, sans caractère de contrôle. Deux thèmes ne peuvent pas avoir le même nom, casse et accents à part.
+- **Ses sources** : celles que l'utilisateur a, par identifiant, et celles du catalogue, par clé. Une source du catalogue qu'il a déjà, par sa clé ou à son adresse, n'est pas ajoutée une seconde fois.
+- **Relier** une source coupée la remet. **Détacher** ne coupe jamais.
+- **Source en lien seul** : elle ne sert que les thèmes pour lesquels le catalogue la propose ; pour tout autre, même créé par l'utilisateur, `ai-refused`.
+
+**Chercher un flux** (`lookupFeed`) — à l'adresse donnée, puis aux flux que la page déclare, ou aux adresses habituelles si elle n'en déclare aucun ; le premier flux trouvé est la réponse. Les adresses, le nombre de demandes, la taille et la durée sont bornés : [conventions](dev/conventions-backend.md#http-sortant). La réponse donne les titres des 3 derniers articles, dit si l'IA a le droit de lire le site, et quelle source de l'utilisateur a déjà ce flux. Une source que le catalogue donne en lien seul l'est toujours, quoi que dise son site ce jour-là.
+
+**Ajouter** (`addFeed`)
+
+- Par adresse : le flux est relu, et c'est ce que le site vient de répondre qui est enregistré, jamais ce que l'appli a reçu de la recherche. L'adresse gardée est celle demandée, pas celle d'une redirection.
+- L'adresse d'une source du catalogue donne cette source, avec sa clé et son nom.
+- Sinon, son média est celui d'une source du même domaine, de l'utilisateur d'abord, du catalogue ensuite ; à défaut, son propre nom (RG-115).
+- Par clé du catalogue : aucun site n'est demandé.
+- Une source ajoutée est lue dans les 15 minutes, si la veille est en marche.
+
+**Changer une source** (`updateFeed`) — tout ou rien.
+
+- **Couper** garde ses liens et ses articles. **Remettre** une source en échec la fait lire dans les 15 minutes ; les autres suivent les règles du [relevé](#relevé-des-sources-de-veille).
+- **Nouvelle adresse** : cherchée comme ci-dessus. Nom, liens et articles restent ; validateurs, dernière lecture et échec sont effacés. Le catalogue ne la corrige plus (`own_address`), sauf si c'est celle qu'il donne à cette source.
+- **Nouvelle adresse d'un site qui refuse l'IA** : une source d'Actualités passe en lien seul et perd ses résumés. Toute autre est refusée (`ai-refused`), sauf à l'adresse que le catalogue lui donne, et si elle ne sert que des thèmes pour lesquels il la propose.
+
+**Réessayer** (`retryFeed`) — demande le flux tout de suite, sans `robots.txt`. S'il répond, l'échec, la dernière lecture et les validateurs sont effacés, et le relevé lit la source dans les 15 minutes, si la veille est en marche. Les articles ne sont jamais enregistrés ici : à côté d'une édition en train de se faire, ils ne seraient ni dans celle-là, ni nouveaux pour la suivante. S'il ne répond pas, rien n'est écrit.
 
 ### Catégories
 

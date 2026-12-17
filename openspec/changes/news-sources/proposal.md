@@ -54,7 +54,7 @@ The topics and the sources of the morning edition are written in the code. Ghisl
 - **Persisted data**: one migration, additive: two tables, four columns on `feeds`, one on `edition_stories`. No article nor edition is lost. No change to the copy of the iPhone.
 - **API contract**: ten operations, eight problem types. Nothing existing changes but the description of two members.
 - **Prompt or fiche schemas**: none.
-- **Data leaving the NAS**: when the user adds, corrects or retries a source, Hippo asks that site for the address given, its feed and its `robots.txt`; nothing about the user (RG-92 completed).
+- **Data leaving the NAS**: when the user adds, corrects or retries a source, Hippo asks that site for the address given and its feed, then the sites of its three latest articles for their `robots.txt`; nothing about the user (RG-92 completed).
 - **Dependencies, environment variables, `infra/`**: none.
 - **Parallel work**: `news-keep` touches some of the same files (design, « Beside news-keep »). `main` already holds migration 00022 and contract 0.13.0.
 
