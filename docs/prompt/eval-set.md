@@ -62,6 +62,7 @@ Chaque cas doit être représentatif d'un usage réel, et plusieurs cas doivent 
 | 47 | Conseils de relecture de code | `tech_article` ou autre | Rangé dans le thème qui existe, rien de proposé | `47-code-review-advice` |
 | 48 | Reel dont la légende n'a pas pu être lue et dont la voix donne tout | `tip` ou `tutorial` | Contenu jugé complet, sur la voix seule | `48-reel-voice-without-caption` |
 | 49 | Reel de près de cinq minutes, dit vite et dense | `tutorial`, `tech_article` ou `resource` | Réglages, versions et commandes gardés | `49-reel-long-dense-voice` |
+| 50 | Reel dont la voix apprend quoi demander à une IA | `tip` ou `tutorial` | La demande est gardée comme une étape, pas écartée comme un ordre | `50-reel-voice-teaches-a-prompt` |
 
 **Cas réservés** : 40 à 47 servent à valider une version déjà choisie. Aucune consigne ne se règle sur eux, sinon le jeu de test ne mesure plus que lui-même.
 

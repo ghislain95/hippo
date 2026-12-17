@@ -1,0 +1,10 @@
+{
+  "kind": "link",
+  "url": "https://www.instagram.example/reel/DkP6rZ3fYc8/",
+  "site_name": "Instagram",
+  "title": "Ton assistant de code invente des fonctions ? 🤯",
+  "extraction": "full",
+  "truncated": false,
+  "content": "Ton assistant de code invente des fonctions ? 🤯\n\nLa technique en 40 secondes.\n\n#ia #dev",
+  "transcript": "Ton assistant de code invente des fonctions qui n'existent pas ? Voilà ce que je fais. Avant de coder, demande à ton IA : lis le dossier docs, puis liste les fonctions que tu vas appeler, avec le fichier et la ligne de chacune. Elle doit te répondre avec une liste, sans écrire de code. Tu vérifies trois fonctions au hasard. Si une seule n'existe pas, tu lui dis : recommence, et cite le fichier. Ensuite seulement, tu la laisses coder. Limite à dix fonctions par demande, au-delà elle mélange tout. Abonne-toi, on est bientôt 8 000."
+}

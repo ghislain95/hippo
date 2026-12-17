@@ -57,9 +57,9 @@ Tests first: each scenario's test is written, seen failing, then made to pass, a
 ## 8. The prompt, with Ghislain's agreement
 
 - [x] 8.1 The member `transcript` of `input.json` in `internal/promptev`, kept by the store as a real one; cases 33 to 39, 48 and 49 exactly as in D11, the caption that was not read included; `docs/prompt/eval-set.md`; verify `TestCommittedCases`
-- [ ] 8.2 `prompt-engineer`: the next version, its history, the message, the description of `content_ok` (D10); `make generate`; the golden file of the wire schema; the tests that name the version; `docs/prompt/README.md`
+- [x] 8.2 `prompt-engineer`: the next version, its history, the message, the description of `content_ok` (D10); `make generate`; the golden file of the wire schema; the tests that name the version; `docs/prompt/README.md`
 - [ ] 8.3 `code-reviewer` on the prompt and the cases, before any paid run
-- [ ] 8.4 `/eval-prompt`: `DRY_RUN=1`, then cases 1 to 39, 48 and 49 three times, `MAX_USD=0.23`; read the report against D13
+- [ ] 8.4 `/eval-prompt`: `DRY_RUN=1`, then cases 1 to 39 and 48 to 50 three times, `MAX_USD=0.23`; read the report against D13
 - [ ] 8.5 The wording final: cases 40 to 47 three times, once, `MAX_USD=0.05`; the results in design.md, the reports committed. 0.50 $ at most for 8.4, 8.5 and any replay
 
 ## 9. The NAS, and the end of the first pull request
