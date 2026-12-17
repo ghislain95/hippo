@@ -10,8 +10,8 @@ export const editionTexts = {
     empty: 'Rien de marquant.',
   },
   tech: {
-    title: 'Veille tech',
-    empty: "Rien d'utile à tes sujets.",
+    title: 'Ta veille',
+    empty: "Rien d'utile à tes thèmes.",
   },
   titlesOnly: 'Les titres seuls, sans texte rédigé.',
   alsoIn: 'Aussi dans',
@@ -20,6 +20,7 @@ export const editionTexts = {
   sourcesFailed: "Les sources n'ont pas pu être lues.",
   done: "J'ai terminé",
   pastMornings: 'Matins précédents',
+  news: 'Régler ta veille',
   noPastMorning: 'Aucun matin précédent.',
   gone: "Cette édition n'est plus disponible.",
   byAi: "Texte rédigé par l'IA à partir des médias cités.",

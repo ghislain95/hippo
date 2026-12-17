@@ -1,9 +1,15 @@
-import { useCallback, useMemo, useState } from 'react';
+import type { Href } from 'expo-router';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import type { components } from '@/api/schema.gen';
-import { originalPortions, readServings } from '@/features/recipe/servings';
+import { useShoppingList } from '@/features/offline/useShoppingList';
+import { keptPortions, originalPortions, readServings } from '@/features/recipe/servings';
 import { stepEdits } from '@/features/recipe/stepQuantities';
+import { listedRecipe } from '@/features/shopping/recipe';
+import { RecipeShopping } from '@/features/shopping/RecipeShopping';
+import { recipeSheetHref } from '@/features/shopping/RecipeSheet';
+import { onSavedPortions } from '@/features/shopping/savedPortions';
 import { tint } from '@/ui/colour';
 import { Icon } from '@/ui/Icon';
 import { ThemedText } from '@/ui/ThemedText';
@@ -27,8 +33,18 @@ import { TextList } from './TextList';
 
 type Fiche = components['schemas']['FicheRecipe'];
 
-/** What is ticked and chosen on one recipe: nothing of it is carried over to another. */
-type Session = { recipe: string; ticked: ReadonlySet<number>; chosen: number };
+/** What a recipe needs of the item it is the fiche of, to be put in the shopping list (RG-109). */
+export type RecipeContext = {
+  itemId: string;
+  /** Opens a sheet of the fiche, which is not left. */
+  onOpenSheet: (href: Href) => void;
+};
+
+/**
+ * What is ticked and chosen on one recipe: nothing of it is carried over to another. `chosen` is null
+ * until the shopping list is read, which may hold the recipe at other portions than its own.
+ */
+type Session = { recipe: string; ticked: ReadonlySet<number>; chosen: number | null };
 
 const NONE: ReadonlySet<number> = new Set();
 
@@ -36,23 +52,36 @@ const NONE: ReadonlySet<number> = new Set();
  * A recipe (H2, H3): its portions to change (RG-108), the times as tiles, the ingredients to tick,
  * the steps numbered with « Pas à pas », the tips; a null time or an empty list without its label
  * (RG-42). The ticks and the portions live while the fiche is open, in memory only (design D4,
- * recipe-portions D5).
+ * recipe-portions D5); they start from the portions of the shopping list when the recipe is in it
+ * (RG-108, RG-109).
  */
-export function RecipeTemplate({ fiche }: { fiche: Fiche }) {
+export function RecipeTemplate({ fiche, itemId, onOpenSheet }: { fiche: Fiche } & RecipeContext) {
   const theme = useTheme();
   const { ingredients, steps, servings: written } = fiche;
   const recipe = useMemo(() => JSON.stringify([ingredients, written]), [ingredients, written]);
   const servings = useMemo(() => readServings(written), [written]);
   const original = originalPortions(servings);
-  const asWritten: Session = { recipe, ticked: NONE, chosen: original };
-  const [session, setSession] = useState(asWritten);
+  const { value: list, settled: listRead } = useShoppingList();
+  const lines = list?.lines;
+  const listed = useMemo(
+    () => listedRecipe(lines ?? [], itemId, ingredients),
+    [lines, itemId, ingredients],
+  );
+  const kept = listed === null ? null : keptPortions(servings, listed);
+  const untouched: Session = { recipe, ticked: NONE, chosen: null };
+  const [session, setSession] = useState(untouched);
   const [cooking, setCooking] = useState(false);
   if (session.recipe !== recipe) {
-    // Another recipe (a reanalysis while open): it starts as written, and what was ticked and
-    // chosen on the one before is gone, even if it comes back. Set while drawing, as React advises.
-    setSession(asWritten);
+    // Another recipe (a reanalysis while open): what was ticked and chosen on the one before is
+    // gone, even if it comes back. Set while drawing, as React advises.
+    setSession(untouched);
+  } else if (session.chosen === null && listRead) {
+    // Settled once, whether the recipe is in the list or not: from then on, only the user changes
+    // them, here or in the sheet, never what the other iPhone does.
+    setSession({ ...session, chosen: kept ?? original });
   }
-  const { ticked, chosen } = session.recipe === recipe ? session : asWritten;
+  const { ticked, chosen: settled } = session.recipe === recipe ? session : untouched;
+  const chosen = settled ?? kept ?? original;
 
   const toggle = useCallback(
     (index: number) =>
@@ -70,6 +99,15 @@ export function RecipeTemplate({ fiche }: { fiche: Fiche }) {
   const choose = useCallback(
     (next: number) => setSession((current) => ({ ...current, chosen: next })),
     [],
+  );
+  useEffect(
+    () =>
+      onSavedPortions((savedId, saved) => {
+        if (savedId === itemId) {
+          choose(saved);
+        }
+      }),
+    [itemId, choose],
   );
 
   const portions: Portions = { written, servings, chosen };
@@ -103,6 +141,12 @@ export function RecipeTemplate({ fiche }: { fiche: Fiche }) {
             factor={factor}
             ticked={ticked}
             onToggle={toggle}
+          />
+          <RecipeShopping
+            servings={servings}
+            chosen={chosen}
+            listed={listed}
+            onOpen={() => onOpenSheet(recipeSheetHref(itemId, { chosen, ticked: [...ticked] }))}
           />
         </Part>
       )}

@@ -204,7 +204,7 @@ CREATE INDEX transcription_calls_user_created ON transcription_calls (user_id, c
 ```
 
 - **Two more checks of the database**: a link-only item (RG-125) refuses any outcome, and a transcript stands only with `read`.
-- **Number**: `000NN_reel_voice.sql`, the next free one of `main` **just before the merge** (`main` has `00022`; `news-keep`, `news-sources` and the shopping list carry one too). goose refuses to start when a lower number appears later. One open pull request with a migration at a time, never a deferred merge while another is open. The contract version follows the same order.
+- **Number**: `000NN_reel_voice.sql`, the next free one of `main` **just before the merge** (`00026` on 2026-12-17: `main` has `00024`, the shopping list, and `00025`, the choices of the watch). goose refuses to start when a lower number appears later. One open pull request with a migration at a time, never a deferred merge while another is open. The contract version follows the same order.
 - **Columns, not a table**: an item is read in one row everywhere, and deletion clears its columns in one statement.
 - **Deletion (RG-79)**: the four columns are cleared with the others. The calls stay, with the id only, as `analysis_calls`.
 - **Backup**: in the database, hence in it. A restored backup of before the update is migrated at start.
@@ -755,9 +755,9 @@ One line per listening, `reel voice`: `user_id`, `item_id`, `outcome`, `reason` 
 
 ## The ADR (its text, in French like every ADR)
 
-Written at implementation with the next free number (0046 today). Statuses: ADR-0008 « amendé par 0046 (la vidéo d'un reel) », ADR-0021 and ADR-0023 « complété par 0046 », ADR-0045 « outil de la voix choisi par 0046 ».
+Written at implementation with the next free number (0047 at the merge: 0046 is the choice of the watch). Statuses: ADR-0008 « amendé par 0047 (la vidéo d'un reel) », ADR-0021 and ADR-0023 « complété par 0047 », ADR-0045 « outil de la voix choisi par 0047 ».
 
-> # ADR-0046 — La voix des reels, transcrite par Voxtral
+> # ADR-0047 — La voix des reels, transcrite par Voxtral
 >
 > - **Statut** : Accepté
 > - **Date** : 2026-12-17

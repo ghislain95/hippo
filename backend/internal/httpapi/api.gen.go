@@ -640,6 +640,81 @@ func (e ItemKind) Valid() bool {
 	}
 }
 
+// Defines values for NewsFeedFailure.
+const (
+	Blocked     NewsFeedFailure = "blocked"
+	Network     NewsFeedFailure = "network"
+	NotFeed     NewsFeedFailure = "not_feed"
+	Status      NewsFeedFailure = "status"
+	Timeout     NewsFeedFailure = "timeout"
+	Unreachable NewsFeedFailure = "unreachable"
+)
+
+// Valid indicates whether the value is a known member of the NewsFeedFailure enum.
+func (e NewsFeedFailure) Valid() bool {
+	switch e {
+	case Blocked:
+		return true
+	case Network:
+		return true
+	case NotFeed:
+		return true
+	case Status:
+		return true
+	case Timeout:
+		return true
+	case Unreachable:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for NewsFeedSection.
+const (
+	General NewsFeedSection = "general"
+	Tech    NewsFeedSection = "tech"
+)
+
+// Valid indicates whether the value is a known member of the NewsFeedSection enum.
+func (e NewsFeedSection) Valid() bool {
+	switch e {
+	case General:
+		return true
+	case Tech:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for NewsFeedStatus.
+const (
+	NewsFeedStatusCut     NewsFeedStatus = "cut"
+	NewsFeedStatusFailing NewsFeedStatus = "failing"
+	NewsFeedStatusRead    NewsFeedStatus = "read"
+	NewsFeedStatusSilent  NewsFeedStatus = "silent"
+	NewsFeedStatusUnused  NewsFeedStatus = "unused"
+)
+
+// Valid indicates whether the value is a known member of the NewsFeedStatus enum.
+func (e NewsFeedStatus) Valid() bool {
+	switch e {
+	case NewsFeedStatusCut:
+		return true
+	case NewsFeedStatusFailing:
+		return true
+	case NewsFeedStatusRead:
+		return true
+	case NewsFeedStatusSilent:
+		return true
+	case NewsFeedStatusUnused:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ProcessingStatus.
 const (
 	Analyzed  ProcessingStatus = "analyzed"
@@ -815,6 +890,38 @@ type CaptureRequest struct {
 
 // CaptureSource Where the capture comes from; `rss` is an article kept from a morning edition (RG-125).
 type CaptureSource string
+
+// CatalogueFeed defines model for CatalogueFeed.
+type CatalogueFeed struct {
+	// ArticlesPerWeek Its usual pace, null when not known.
+	ArticlesPerWeek nullable.Nullable[int] `json:"articles_per_week"`
+
+	// FeedId The source of the user it is, or the one that has its address; null when they have it not. One they put in the general news serves no topic.
+	FeedId   nullable.Nullable[int64]  `json:"feed_id"`
+	Key      string                    `json:"key"`
+	Language nullable.Nullable[string] `json:"language"`
+	Name     string                    `json:"name"`
+
+	// Note A few words in French to show as is.
+	Note nullable.Nullable[string] `json:"note"`
+
+	// Site The host of its site, to show as is.
+	Site string `json:"site"`
+
+	// Ticked Whether it is chosen at first when the topic is followed.
+	Ticked bool `json:"ticked"`
+}
+
+// CatalogueTopic defines model for CatalogueTopic.
+type CatalogueTopic struct {
+	// Feeds The sources proposed for it.
+	Feeds []CatalogueFeed `json:"feeds"`
+	Key   string          `json:"key"`
+	Name  string          `json:"name"`
+
+	// Text The words of Hippo, which the user changes before or after following the topic.
+	Text string `json:"text"`
+}
 
 // Category defines model for Category.
 type Category struct {
@@ -1018,7 +1125,7 @@ type Edition struct {
 	// SourcesFailed True when no source could be read since the edition before, which tells an empty edition from the one of a calm day (RG-114).
 	SourcesFailed bool `json:"sources_failed"`
 
-	// Tech The events of the tech watch, in their order (RG-118).
+	// Tech The events of the followed topics, the section the app calls « Ta veille », in their order (RG-118) - 2 at most for each topic, 10 in all.
 	Tech []EditionStory `json:"tech"`
 }
 
@@ -1077,12 +1184,42 @@ type EditionStory struct {
 	// Title The title to show - the one written for the event, else the one of its first article.
 	Title string `json:"title"`
 
-	// Topic The name of the followed topic of an event of the tech watch (RG-118), to show as is; null without any, or when the service no longer knows it.
+	// Topic The name of the followed topic of an event of `tech` (RG-118), to show as is - the one it had when the edition was made, whatever became of the topic since (RG-126); null without any.
 	Topic nullable.Nullable[string] `json:"topic"`
 }
 
 // ExtractionMode `full`: main content extracted; `fallback`: metadata only (RG-23); `none`: image or note.
 type ExtractionMode string
+
+// FeedAdd defines model for FeedAdd.
+type FeedAdd struct {
+	// CatalogueFeed The key of a source of the catalogue.
+	CatalogueFeed *string `json:"catalogue_feed,omitempty"`
+
+	// Section `general` for the general news (Actualités), `tech` for a source of the followed topics (RG-110).
+	Section NewsFeedSection `json:"section"`
+
+	// TopicIds The topics it serves, one at least for `tech`, none for `general`.
+	TopicIds []int64 `json:"topic_ids"`
+
+	// Url The address of a feed. Exactly one of `url` and `catalogue_feed`.
+	Url *string `json:"url,omitempty"`
+}
+
+// FeedLookup defines model for FeedLookup.
+type FeedLookup struct {
+	// Address The address of a site or of a feed, with or without `https://`; 2,000 characters at most as it is asked, `https://` and percent-encoding included.
+	Address string `json:"address"`
+}
+
+// FeedPatch defines model for FeedPatch.
+type FeedPatch struct {
+	// Active False cuts the source, true has it read again.
+	Active *bool `json:"active,omitempty"`
+
+	// Address As in `FeedLookup`.
+	Address *string `json:"address,omitempty"`
+}
 
 // Fiche Fiche of an item, in the format of its template (docs/prompt/schemas/fiches). Render it by its template, never by the content type of the item.
 type Fiche struct {
@@ -1349,6 +1486,29 @@ type FicheTutorialTemplate string
 // ForcedReadStatus A read status the user forces (RG-75); `in_progress` only comes from a position.
 type ForcedReadStatus string
 
+// FoundFeed A feed found, not stored. What its site wrote is plain text.
+type FoundFeed struct {
+	// ArticlesPerWeek Its pace, from the dates of its articles.
+	ArticlesPerWeek int `json:"articles_per_week"`
+
+	// FeedId The source of the user it already is, by its address or as a source of the catalogue, cut or not; null without any.
+	FeedId   nullable.Nullable[int64]  `json:"feed_id"`
+	Language nullable.Nullable[string] `json:"language"`
+
+	// LinkOnly True when its site refuses the AI - it can join the general news, not a topic (RG-112, RG-127).
+	LinkOnly bool   `json:"link_only"`
+	Name     string `json:"name"`
+
+	// Site The host of its site, to show as is.
+	Site string `json:"site"`
+
+	// Titles The titles of its latest articles.
+	Titles []string `json:"titles"`
+
+	// Url The address of the feed, to give to `addFeed`.
+	Url string `json:"url"`
+}
+
 // Freshness defines model for Freshness.
 type Freshness string
 
@@ -1557,6 +1717,109 @@ type KeyTombstone struct {
 	Id ContentTypeKey `json:"id"`
 }
 
+// NewsCatalogue What Hippo proposes, the same for every user but for `feed_id`.
+type NewsCatalogue struct {
+	// General The sources of the general news.
+	General []CatalogueFeed `json:"general"`
+
+	// Topics Every topic Hippo knows, followed or not.
+	Topics []CatalogueTopic `json:"topics"`
+}
+
+// NewsChoices What the user chose of the watch, and what Hippo proposes (RG-126, RG-127).
+type NewsChoices struct {
+	// Catalogue What Hippo proposes, the same for every user but for `feed_id`.
+	Catalogue NewsCatalogue `json:"catalogue"`
+
+	// EditionsCapUsd What they cost at most in a month. Above it, the editions give titles and links until the 1st (RG-116).
+	EditionsCapUsd float64 `json:"editions_cap_usd"`
+
+	// EditionsCostUsd What the editions cost this calendar month in Paris, inside the month's spend (RG-81, RG-121); unrounded.
+	EditionsCostUsd float64 `json:"editions_cost_usd"`
+
+	// Feeds Every source of the user, those that are cut or that no topic uses included.
+	Feeds []NewsFeed `json:"feeds"`
+
+	// Topics The followed topics, in the order they were followed.
+	Topics []NewsTopic `json:"topics"`
+}
+
+// NewsFeed A source of the user. What its site wrote is plain text.
+type NewsFeed struct {
+	// ArticlesPerWeek Its articles collected in the last 7 days. While those kept cover less than a week, the usual pace of the catalogue when it is higher, unless the source is failing or silent.
+	ArticlesPerWeek int `json:"articles_per_week"`
+
+	// FailingSince Since when its readings fail, from the first one; null when the last one succeeded. Set before the 24 hours of `failing`.
+	FailingSince nullable.Nullable[time.Time] `json:"failing_since"`
+
+	// Failure The reason of the last failure, null when not failing.
+	Failure nullable.Nullable[NewsFeedFailure] `json:"failure"`
+	Id      int64                              `json:"id"`
+
+	// Language A language code, `fr` or `en` for instance; null when the feed does not say it.
+	Language nullable.Nullable[string] `json:"language"`
+
+	// LastArticleAt The date of the latest article its feed announced, however old; null when not known.
+	LastArticleAt nullable.Nullable[time.Time] `json:"last_article_at"`
+
+	// LastAttemptAt When its feed was last asked; null when it is to be read at once.
+	LastAttemptAt nullable.Nullable[time.Time] `json:"last_attempt_at"`
+
+	// LastSuccessAt When its feed last answered.
+	LastSuccessAt nullable.Nullable[time.Time] `json:"last_success_at"`
+
+	// LinkOnly Its site refuses the AI - its articles are kept as a title and a link (RG-112).
+	LinkOnly bool `json:"link_only"`
+
+	// Media Its publisher; two sources of one media count for one (RG-115).
+	Media string `json:"media"`
+	Name  string `json:"name"`
+
+	// Retained Its articles of the last 30 days that entered an edition.
+	Retained int `json:"retained"`
+
+	// Section `general` for the general news (Actualités), `tech` for a source of the followed topics (RG-110).
+	Section NewsFeedSection `json:"section"`
+
+	// Site The host of its site, to show as is.
+	Site string `json:"site"`
+
+	// Status The state of a source, the first that holds (RG-127): `cut` by the user; `unused`, not
+	// general and no topic uses it; `failing`, no answer for more than 24 hours; `silent`, it
+	// answers but its latest known article is more than 30 days old; `read` otherwise.
+	Status NewsFeedStatus `json:"status"`
+
+	// Url The address of its feed.
+	Url string `json:"url"`
+}
+
+// NewsFeedFailure Why the last reading of a source failed: `status` (the site answered with an error),
+// `timeout`, `not_feed` (the answer is no feed), `blocked` (a local address, RG-27),
+// `unreachable` and `network` (no answer).
+type NewsFeedFailure string
+
+// NewsFeedSection `general` for the general news (Actualités), `tech` for a source of the followed topics (RG-110).
+type NewsFeedSection string
+
+// NewsFeedStatus The state of a source, the first that holds (RG-127): `cut` by the user; `unused`, not
+// general and no topic uses it; `failing`, no answer for more than 24 hours; `silent`, it
+// answers but its latest known article is more than 30 days old; `read` otherwise.
+type NewsFeedStatus string
+
+// NewsTopic A topic the user follows (RG-126).
+type NewsTopic struct {
+	// FeedIds The sources tied to it, those that are cut included.
+	FeedIds []int64 `json:"feed_ids"`
+	Id      int64   `json:"id"`
+
+	// Key The one of the proposed topic it comes from; null for a topic the user created.
+	Key  nullable.Nullable[string] `json:"key"`
+	Name string                    `json:"name"`
+
+	// Text What interests the user, and what does not. Sent to the AI each morning with the name.
+	Text string `json:"text"`
+}
+
 // Problem Error body (RFC 9457).
 type Problem struct {
 	// Detail Explanation of this occurrence, in French, that the app can display as is.
@@ -1658,6 +1921,115 @@ type ReviewDoneRequest struct {
 	ReviewedUntil time.Time `json:"reviewed_until"`
 }
 
+// ShoppingAddedLine Adds a line typed by hand at the end, not ticked. An `id` already in the list changes nothing.
+type ShoppingAddedLine struct {
+	// Id The `id` of the line, chosen by the app.
+	//
+	// Examples: 01JB8Z6Q4M1X2Y3Z4A5B6C7D8E
+	Id   Ulid   `json:"id"`
+	Name string `json:"name"`
+}
+
+// ShoppingChange One gesture on the list - its `id` and exactly one other member, which tells what it does.
+type ShoppingChange struct {
+	// AddLine Adds a line typed by hand at the end, not ticked. An `id` already in the list changes nothing.
+	AddLine *ShoppingAddedLine `json:"add_line,omitempty"`
+
+	// Id Chosen by the app; a change sent again with the same id is not applied twice.
+	//
+	// Examples: 01JB8Z6Q4M1X2Y3Z4A5B6C7D8E
+	Id Ulid `json:"id"`
+
+	// PutRecipe The lines of this recipe become `lines`. One whose `id` is already in the list, whatever it came from, is updated in its place and keeps its tick; a new one arrives at the end, not ticked; the lines of this recipe left out are deleted. Each line has its own `factor`: one whose ingredient is no longer in the fiche, since a reanalysis, keeps the one it had.
+	PutRecipe *ShoppingRecipe `json:"put_recipe,omitempty"`
+
+	// Remove Deletes the lines still in the list.
+	Remove *ShoppingRemoval `json:"remove,omitempty"`
+
+	// Tick Ticks or unticks the lines still in the list.
+	Tick *ShoppingTick `json:"tick,omitempty"`
+}
+
+// ShoppingChanges defines model for ShoppingChanges.
+type ShoppingChanges struct {
+	// Changes In the order they were made.
+	Changes []ShoppingChange `json:"changes"`
+}
+
+// ShoppingIngredient defines model for ShoppingIngredient.
+type ShoppingIngredient struct {
+	// Factor What the quantity is multiplied by (RG-108).
+	Factor float64 `json:"factor"`
+
+	// Id The `id` of the line, chosen by the app.
+	//
+	// Examples: 01JB8Z6Q4M1X2Y3Z4A5B6C7D8E
+	Id   Ulid   `json:"id"`
+	Name string `json:"name"`
+
+	// Quantity As the fiche gives it, never recalculated.
+	Quantity nullable.Nullable[string] `json:"quantity"`
+}
+
+// ShoppingLine What one recipe, or the user by hand, asks to buy. `item_id`, `recipe_title`, `portions` and `factor` are all null for a line typed by hand.
+type ShoppingLine struct {
+	// Factor What the quantity is multiplied by (RG-108).
+	Factor nullable.Nullable[float64] `json:"factor"`
+
+	// Id Chosen by the app.
+	//
+	// Examples: 01JB8Z6Q4M1X2Y3Z4A5B6C7D8E
+	Id Ulid `json:"id"`
+
+	// ItemId The recipe the line comes from, which may have been deleted since.
+	ItemId nullable.Nullable[Ulid] `json:"item_id"`
+	Name   string                  `json:"name"`
+
+	// Portions The portions the recipe was put in the list for (RG-108); null when its fiche gives no single number.
+	Portions nullable.Nullable[int] `json:"portions"`
+
+	// Quantity The quantity as the fiche of the recipe gives it, before `factor`; null without any.
+	Quantity nullable.Nullable[string] `json:"quantity"`
+
+	// RecipeTitle The title of the recipe when it was put in the list.
+	RecipeTitle nullable.Nullable[string] `json:"recipe_title"`
+	Ticked      bool                      `json:"ticked"`
+}
+
+// ShoppingList defines model for ShoppingList.
+type ShoppingList struct {
+	// Lines In the order they arrived.
+	Lines []ShoppingLine `json:"lines"`
+}
+
+// ShoppingRecipe The lines of this recipe become `lines`. One whose `id` is already in the list, whatever it came from, is updated in its place and keeps its tick; a new one arrives at the end, not ticked; the lines of this recipe left out are deleted. Each line has its own `factor`: one whose ingredient is no longer in the fiche, since a reanalysis, keeps the one it had.
+type ShoppingRecipe struct {
+	// ItemId The recipe.
+	//
+	// Examples: 01JB8Z6Q4M1X2Y3Z4A5B6C7D8E
+	ItemId Ulid `json:"item_id"`
+
+	// Lines The ingredients to buy, no `id` twice.
+	Lines []ShoppingIngredient `json:"lines"`
+
+	// Portions The portions shown (RG-108); null when the fiche gives no single number.
+	Portions nullable.Nullable[int] `json:"portions"`
+
+	// Title Its title, kept with the lines.
+	Title string `json:"title"`
+}
+
+// ShoppingRemoval Deletes the lines still in the list.
+type ShoppingRemoval struct {
+	Ids []Ulid `json:"ids"`
+}
+
+// ShoppingTick Ticks or unticks the lines still in the list.
+type ShoppingTick struct {
+	Ids    []Ulid `json:"ids"`
+	Ticked bool   `json:"ticked"`
+}
+
 // Stats The authenticated user's statistics, read in one snapshot of the database (RG-90).
 type Stats struct {
 	// BudgetReached True when `month_cost_usd` is at least `monthly_budget_usd` (a budget of 0 is reached at once); no analysis is sent, nightly nor immediate, until the 1st of next month in Paris time (RG-81).
@@ -1736,6 +2108,33 @@ type TagPatch struct {
 	Name string `json:"name"`
 }
 
+// TopicFollow defines model for TopicFollow.
+type TopicFollow struct {
+	// CatalogueFeeds Keys of sources of the catalogue, none of the general news; may be empty.
+	CatalogueFeeds []string `json:"catalogue_feeds"`
+
+	// FeedIds Sources the user has, none of the general news; may be empty.
+	FeedIds []int64 `json:"feed_ids"`
+
+	// Key The proposed topic followed; absent for one the user creates.
+	Key *string `json:"key,omitempty"`
+
+	// Name 1 to 40 characters on one line once its white space is collapsed.
+	Name string `json:"name"`
+
+	// Text 1 to 500 characters once its white space is collapsed. Sent to the AI each morning.
+	Text string `json:"text"`
+}
+
+// TopicPatch defines model for TopicPatch.
+type TopicPatch struct {
+	// Name As in `TopicFollow`.
+	Name *string `json:"name,omitempty"`
+
+	// Text As in `TopicFollow`.
+	Text *string `json:"text,omitempty"`
+}
+
 // Ulid ULID, sortable by creation time.
 //
 // Examples: 01JB8Z6Q4M1X2Y3Z4A5B6C7D8E
@@ -1760,6 +2159,9 @@ type Cursor = string
 // EditionDate defines model for EditionDate.
 type EditionDate = openapi_types.Date
 
+// FeedId defines model for FeedId.
+type FeedId = int64
+
 // ItemId ULID, sortable by creation time.
 //
 // Examples: 01JB8Z6Q4M1X2Y3Z4A5B6C7D8E
@@ -1770,6 +2172,9 @@ type Limit = int
 
 // TagId defines model for TagId.
 type TagId = int64
+
+// TopicId defines model for TopicId.
+type TopicId = int64
 
 // BadRequest Error body (RFC 9457).
 type BadRequest = Problem
@@ -1853,8 +2258,26 @@ type UpdateItemJSONRequestBody = ItemPatch
 // UpdateReadingProgressJSONRequestBody defines body for UpdateReadingProgress for application/json ContentType.
 type UpdateReadingProgressJSONRequestBody = ReadingProgress
 
+// AddFeedJSONRequestBody defines body for AddFeed for application/json ContentType.
+type AddFeedJSONRequestBody = FeedAdd
+
+// LookupFeedJSONRequestBody defines body for LookupFeed for application/json ContentType.
+type LookupFeedJSONRequestBody = FeedLookup
+
+// UpdateFeedJSONRequestBody defines body for UpdateFeed for application/json ContentType.
+type UpdateFeedJSONRequestBody = FeedPatch
+
+// FollowTopicJSONRequestBody defines body for FollowTopic for application/json ContentType.
+type FollowTopicJSONRequestBody = TopicFollow
+
+// UpdateTopicJSONRequestBody defines body for UpdateTopic for application/json ContentType.
+type UpdateTopicJSONRequestBody = TopicPatch
+
 // CompleteReviewJSONRequestBody defines body for CompleteReview for application/json ContentType.
 type CompleteReviewJSONRequestBody = ReviewDoneRequest
+
+// ChangeShoppingListJSONRequestBody defines body for ChangeShoppingList for application/json ContentType.
+type ChangeShoppingListJSONRequestBody = ShoppingChanges
 
 // UpdateTagJSONRequestBody defines body for UpdateTag for application/json ContentType.
 type UpdateTagJSONRequestBody = TagPatch
@@ -2247,12 +2670,48 @@ type ServerInterface interface {
 	// RetryItem Queue an item again
 	// (POST /api/items/{item_id}/retry)
 	RetryItem(w http.ResponseWriter, r *http.Request, itemId ItemId)
+	// GetNewsChoices The topics and the sources of the watch
+	// (GET /api/news)
+	GetNewsChoices(w http.ResponseWriter, r *http.Request)
+	// AddFeed Add a source
+	// (POST /api/news/feeds)
+	AddFeed(w http.ResponseWriter, r *http.Request)
+	// LookupFeed Find the feed of a site
+	// (POST /api/news/feeds/lookup)
+	LookupFeed(w http.ResponseWriter, r *http.Request)
+	// UpdateFeed Cut a source, turn it on, or change its address
+	// (PATCH /api/news/feeds/{feed_id})
+	UpdateFeed(w http.ResponseWriter, r *http.Request, feedId FeedId)
+	// RetryFeed Ask a failing source again
+	// (POST /api/news/feeds/{feed_id}/retry)
+	RetryFeed(w http.ResponseWriter, r *http.Request, feedId FeedId)
+	// FollowTopic Follow a topic
+	// (POST /api/news/topics)
+	FollowTopic(w http.ResponseWriter, r *http.Request)
+	// UnfollowTopic Stop following a topic
+	// (DELETE /api/news/topics/{topic_id})
+	UnfollowTopic(w http.ResponseWriter, r *http.Request, topicId TopicId)
+	// UpdateTopic Change the name or the words of a topic
+	// (PATCH /api/news/topics/{topic_id})
+	UpdateTopic(w http.ResponseWriter, r *http.Request, topicId TopicId)
+	// UnlinkFeed Untie a source from a topic
+	// (DELETE /api/news/topics/{topic_id}/feeds/{feed_id})
+	UnlinkFeed(w http.ResponseWriter, r *http.Request, topicId TopicId, feedId FeedId)
+	// LinkFeed Tie a source to a topic
+	// (PUT /api/news/topics/{topic_id}/feeds/{feed_id})
+	LinkFeed(w http.ResponseWriter, r *http.Request, topicId TopicId, feedId FeedId)
 	// GetReview What to review
 	// (GET /api/review)
 	GetReview(w http.ResponseWriter, r *http.Request)
 	// CompleteReview Mark the review as done
 	// (POST /api/review/done)
 	CompleteReview(w http.ResponseWriter, r *http.Request)
+	// GetShoppingList The shopping list
+	// (GET /api/shopping-list)
+	GetShoppingList(w http.ResponseWriter, r *http.Request)
+	// ChangeShoppingList Change the shopping list
+	// (POST /api/shopping-list/changes)
+	ChangeShoppingList(w http.ResponseWriter, r *http.Request)
 	// GetStats Queue, failures and AI cost
 	// (GET /api/stats)
 	GetStats(w http.ResponseWriter, r *http.Request)
@@ -2894,6 +3353,236 @@ func (siw *ServerInterfaceWrapper) RetryItem(w http.ResponseWriter, r *http.Requ
 	handler.ServeHTTP(w, r)
 }
 
+// GetNewsChoices operation middleware
+func (siw *ServerInterfaceWrapper) GetNewsChoices(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetNewsChoices(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AddFeed operation middleware
+func (siw *ServerInterfaceWrapper) AddFeed(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AddFeed(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// LookupFeed operation middleware
+func (siw *ServerInterfaceWrapper) LookupFeed(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.LookupFeed(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateFeed operation middleware
+func (siw *ServerInterfaceWrapper) UpdateFeed(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "feed_id" -------------
+	var feedId FeedId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "feed_id", r.PathValue("feed_id"), &feedId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "feed_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateFeed(w, r, feedId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RetryFeed operation middleware
+func (siw *ServerInterfaceWrapper) RetryFeed(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "feed_id" -------------
+	var feedId FeedId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "feed_id", r.PathValue("feed_id"), &feedId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "feed_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RetryFeed(w, r, feedId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// FollowTopic operation middleware
+func (siw *ServerInterfaceWrapper) FollowTopic(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.FollowTopic(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UnfollowTopic operation middleware
+func (siw *ServerInterfaceWrapper) UnfollowTopic(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "topic_id" -------------
+	var topicId TopicId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "topic_id", r.PathValue("topic_id"), &topicId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "topic_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UnfollowTopic(w, r, topicId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateTopic operation middleware
+func (siw *ServerInterfaceWrapper) UpdateTopic(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "topic_id" -------------
+	var topicId TopicId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "topic_id", r.PathValue("topic_id"), &topicId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "topic_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateTopic(w, r, topicId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UnlinkFeed operation middleware
+func (siw *ServerInterfaceWrapper) UnlinkFeed(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "topic_id" -------------
+	var topicId TopicId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "topic_id", r.PathValue("topic_id"), &topicId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "topic_id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "feed_id" -------------
+	var feedId FeedId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "feed_id", r.PathValue("feed_id"), &feedId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "feed_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UnlinkFeed(w, r, topicId, feedId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// LinkFeed operation middleware
+func (siw *ServerInterfaceWrapper) LinkFeed(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "topic_id" -------------
+	var topicId TopicId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "topic_id", r.PathValue("topic_id"), &topicId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "topic_id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "feed_id" -------------
+	var feedId FeedId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "feed_id", r.PathValue("feed_id"), &feedId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "feed_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.LinkFeed(w, r, topicId, feedId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetReview operation middleware
 func (siw *ServerInterfaceWrapper) GetReview(w http.ResponseWriter, r *http.Request) {
 
@@ -2913,6 +3602,34 @@ func (siw *ServerInterfaceWrapper) CompleteReview(w http.ResponseWriter, r *http
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.CompleteReview(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetShoppingList operation middleware
+func (siw *ServerInterfaceWrapper) GetShoppingList(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetShoppingList(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ChangeShoppingList operation middleware
+func (siw *ServerInterfaceWrapper) ChangeShoppingList(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ChangeShoppingList(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -3217,8 +3934,20 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/items/{item_id}/analyze", wrapper.AnalyzeItem)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/items/{item_id}/progress", wrapper.UpdateReadingProgress)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/items/{item_id}/retry", wrapper.RetryItem)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/news", wrapper.GetNewsChoices)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/news/feeds", wrapper.AddFeed)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/news/feeds/lookup", wrapper.LookupFeed)
+	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/api/news/feeds/{feed_id}", wrapper.UpdateFeed)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/news/feeds/{feed_id}/retry", wrapper.RetryFeed)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/news/topics", wrapper.FollowTopic)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/news/topics/{topic_id}", wrapper.UnfollowTopic)
+	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/api/news/topics/{topic_id}", wrapper.UpdateTopic)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/news/topics/{topic_id}/feeds/{feed_id}", wrapper.UnlinkFeed)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/news/topics/{topic_id}/feeds/{feed_id}", wrapper.LinkFeed)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/review", wrapper.GetReview)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/review/done", wrapper.CompleteReview)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/shopping-list", wrapper.GetShoppingList)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/shopping-list/changes", wrapper.ChangeShoppingList)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/stats", wrapper.GetStats)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/sync", wrapper.SyncChanges)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/tags", wrapper.ListTags)
@@ -4747,6 +5476,721 @@ func (response RetryItem409ApplicationProblemPlusJSONResponse) VisitRetryItemRes
 	return err
 }
 
+type GetNewsChoicesRequestObject struct {
+}
+
+type GetNewsChoicesResponseObject interface {
+	VisitGetNewsChoicesResponse(w http.ResponseWriter) error
+}
+
+type GetNewsChoices200ResponseHeaders struct {
+	CacheControl *string
+}
+
+type GetNewsChoices200JSONResponse struct {
+	Body    NewsChoices
+	Headers GetNewsChoices200ResponseHeaders
+}
+
+func (response GetNewsChoices200JSONResponse) VisitGetNewsChoicesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.CacheControl != nil {
+		w.Header().Set("Cache-Control", fmt.Sprint(*response.Headers.CacheControl))
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetNewsChoices401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetNewsChoices401ApplicationProblemPlusJSONResponse) VisitGetNewsChoicesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddFeedRequestObject struct {
+	Body *AddFeedJSONRequestBody
+}
+
+type AddFeedResponseObject interface {
+	VisitAddFeedResponse(w http.ResponseWriter) error
+}
+
+type AddFeed201JSONResponse NewsFeed
+
+func (response AddFeed201JSONResponse) VisitAddFeedResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddFeed400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response AddFeed400ApplicationProblemPlusJSONResponse) VisitAddFeedResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddFeed401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response AddFeed401ApplicationProblemPlusJSONResponse) VisitAddFeedResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddFeed409ApplicationProblemPlusJSONResponse Problem
+
+func (response AddFeed409ApplicationProblemPlusJSONResponse) VisitAddFeedResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type LookupFeedRequestObject struct {
+	Body *LookupFeedJSONRequestBody
+}
+
+type LookupFeedResponseObject interface {
+	VisitLookupFeedResponse(w http.ResponseWriter) error
+}
+
+type LookupFeed200JSONResponse FoundFeed
+
+func (response LookupFeed200JSONResponse) VisitLookupFeedResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type LookupFeed400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response LookupFeed400ApplicationProblemPlusJSONResponse) VisitLookupFeedResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type LookupFeed401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response LookupFeed401ApplicationProblemPlusJSONResponse) VisitLookupFeedResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type LookupFeed409ApplicationProblemPlusJSONResponse Problem
+
+func (response LookupFeed409ApplicationProblemPlusJSONResponse) VisitLookupFeedResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateFeedRequestObject struct {
+	FeedId FeedId `json:"feed_id"`
+	Body   *UpdateFeedJSONRequestBody
+}
+
+type UpdateFeedResponseObject interface {
+	VisitUpdateFeedResponse(w http.ResponseWriter) error
+}
+
+type UpdateFeed200JSONResponse NewsFeed
+
+func (response UpdateFeed200JSONResponse) VisitUpdateFeedResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateFeed400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateFeed400ApplicationProblemPlusJSONResponse) VisitUpdateFeedResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateFeed401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateFeed401ApplicationProblemPlusJSONResponse) VisitUpdateFeedResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateFeed404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateFeed404ApplicationProblemPlusJSONResponse) VisitUpdateFeedResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateFeed409ApplicationProblemPlusJSONResponse Problem
+
+func (response UpdateFeed409ApplicationProblemPlusJSONResponse) VisitUpdateFeedResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RetryFeedRequestObject struct {
+	FeedId FeedId `json:"feed_id"`
+}
+
+type RetryFeedResponseObject interface {
+	VisitRetryFeedResponse(w http.ResponseWriter) error
+}
+
+type RetryFeed200JSONResponse NewsFeed
+
+func (response RetryFeed200JSONResponse) VisitRetryFeedResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RetryFeed400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response RetryFeed400ApplicationProblemPlusJSONResponse) VisitRetryFeedResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RetryFeed401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response RetryFeed401ApplicationProblemPlusJSONResponse) VisitRetryFeedResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RetryFeed404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response RetryFeed404ApplicationProblemPlusJSONResponse) VisitRetryFeedResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RetryFeed409ApplicationProblemPlusJSONResponse Problem
+
+func (response RetryFeed409ApplicationProblemPlusJSONResponse) VisitRetryFeedResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type FollowTopicRequestObject struct {
+	Body *FollowTopicJSONRequestBody
+}
+
+type FollowTopicResponseObject interface {
+	VisitFollowTopicResponse(w http.ResponseWriter) error
+}
+
+type FollowTopic201JSONResponse NewsTopic
+
+func (response FollowTopic201JSONResponse) VisitFollowTopicResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type FollowTopic400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response FollowTopic400ApplicationProblemPlusJSONResponse) VisitFollowTopicResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type FollowTopic401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response FollowTopic401ApplicationProblemPlusJSONResponse) VisitFollowTopicResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type FollowTopic409ApplicationProblemPlusJSONResponse Problem
+
+func (response FollowTopic409ApplicationProblemPlusJSONResponse) VisitFollowTopicResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UnfollowTopicRequestObject struct {
+	TopicId TopicId `json:"topic_id"`
+}
+
+type UnfollowTopicResponseObject interface {
+	VisitUnfollowTopicResponse(w http.ResponseWriter) error
+}
+
+type UnfollowTopic204Response struct {
+}
+
+func (response UnfollowTopic204Response) VisitUnfollowTopicResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type UnfollowTopic400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response UnfollowTopic400ApplicationProblemPlusJSONResponse) VisitUnfollowTopicResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UnfollowTopic401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response UnfollowTopic401ApplicationProblemPlusJSONResponse) VisitUnfollowTopicResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UnfollowTopic404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response UnfollowTopic404ApplicationProblemPlusJSONResponse) VisitUnfollowTopicResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateTopicRequestObject struct {
+	TopicId TopicId `json:"topic_id"`
+	Body    *UpdateTopicJSONRequestBody
+}
+
+type UpdateTopicResponseObject interface {
+	VisitUpdateTopicResponse(w http.ResponseWriter) error
+}
+
+type UpdateTopic200JSONResponse NewsTopic
+
+func (response UpdateTopic200JSONResponse) VisitUpdateTopicResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateTopic400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateTopic400ApplicationProblemPlusJSONResponse) VisitUpdateTopicResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateTopic401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateTopic401ApplicationProblemPlusJSONResponse) VisitUpdateTopicResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateTopic404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateTopic404ApplicationProblemPlusJSONResponse) VisitUpdateTopicResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateTopic409ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateTopic409ApplicationProblemPlusJSONResponse) VisitUpdateTopicResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UnlinkFeedRequestObject struct {
+	TopicId TopicId `json:"topic_id"`
+	FeedId  FeedId  `json:"feed_id"`
+}
+
+type UnlinkFeedResponseObject interface {
+	VisitUnlinkFeedResponse(w http.ResponseWriter) error
+}
+
+type UnlinkFeed204Response struct {
+}
+
+func (response UnlinkFeed204Response) VisitUnlinkFeedResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type UnlinkFeed400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response UnlinkFeed400ApplicationProblemPlusJSONResponse) VisitUnlinkFeedResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UnlinkFeed401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response UnlinkFeed401ApplicationProblemPlusJSONResponse) VisitUnlinkFeedResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UnlinkFeed404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response UnlinkFeed404ApplicationProblemPlusJSONResponse) VisitUnlinkFeedResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type LinkFeedRequestObject struct {
+	TopicId TopicId `json:"topic_id"`
+	FeedId  FeedId  `json:"feed_id"`
+}
+
+type LinkFeedResponseObject interface {
+	VisitLinkFeedResponse(w http.ResponseWriter) error
+}
+
+type LinkFeed204Response struct {
+}
+
+func (response LinkFeed204Response) VisitLinkFeedResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type LinkFeed400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response LinkFeed400ApplicationProblemPlusJSONResponse) VisitLinkFeedResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type LinkFeed401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response LinkFeed401ApplicationProblemPlusJSONResponse) VisitLinkFeedResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type LinkFeed404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response LinkFeed404ApplicationProblemPlusJSONResponse) VisitLinkFeedResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type LinkFeed409ApplicationProblemPlusJSONResponse Problem
+
+func (response LinkFeed409ApplicationProblemPlusJSONResponse) VisitLinkFeedResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetReviewRequestObject struct {
 }
 
@@ -4834,6 +6278,131 @@ func (response CompleteReview401ApplicationProblemPlusJSONResponse) VisitComplet
 	}
 	w.Header().Set("Content-Type", "application/problem+json")
 	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetShoppingListRequestObject struct {
+}
+
+type GetShoppingListResponseObject interface {
+	VisitGetShoppingListResponse(w http.ResponseWriter) error
+}
+
+type GetShoppingList200ResponseHeaders struct {
+	CacheControl *string
+}
+
+type GetShoppingList200JSONResponse struct {
+	Body    ShoppingList
+	Headers GetShoppingList200ResponseHeaders
+}
+
+func (response GetShoppingList200JSONResponse) VisitGetShoppingListResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.CacheControl != nil {
+		w.Header().Set("Cache-Control", fmt.Sprint(*response.Headers.CacheControl))
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetShoppingList401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetShoppingList401ApplicationProblemPlusJSONResponse) VisitGetShoppingListResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeShoppingListRequestObject struct {
+	Body *ChangeShoppingListJSONRequestBody
+}
+
+type ChangeShoppingListResponseObject interface {
+	VisitChangeShoppingListResponse(w http.ResponseWriter) error
+}
+
+type ChangeShoppingList200ResponseHeaders struct {
+	CacheControl *string
+}
+
+type ChangeShoppingList200JSONResponse struct {
+	Body    ShoppingList
+	Headers ChangeShoppingList200ResponseHeaders
+}
+
+func (response ChangeShoppingList200JSONResponse) VisitChangeShoppingListResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.CacheControl != nil {
+		w.Header().Set("Cache-Control", fmt.Sprint(*response.Headers.CacheControl))
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeShoppingList400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response ChangeShoppingList400ApplicationProblemPlusJSONResponse) VisitChangeShoppingListResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeShoppingList401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ChangeShoppingList401ApplicationProblemPlusJSONResponse) VisitChangeShoppingListResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeShoppingList413ApplicationProblemPlusJSONResponse Problem
+
+func (response ChangeShoppingList413ApplicationProblemPlusJSONResponse) VisitChangeShoppingListResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(413)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -5241,12 +6810,48 @@ type StrictServerInterface interface {
 	// RetryItem Queue an item again
 	// (POST /api/items/{item_id}/retry)
 	RetryItem(ctx context.Context, request RetryItemRequestObject) (RetryItemResponseObject, error)
+	// GetNewsChoices The topics and the sources of the watch
+	// (GET /api/news)
+	GetNewsChoices(ctx context.Context, request GetNewsChoicesRequestObject) (GetNewsChoicesResponseObject, error)
+	// AddFeed Add a source
+	// (POST /api/news/feeds)
+	AddFeed(ctx context.Context, request AddFeedRequestObject) (AddFeedResponseObject, error)
+	// LookupFeed Find the feed of a site
+	// (POST /api/news/feeds/lookup)
+	LookupFeed(ctx context.Context, request LookupFeedRequestObject) (LookupFeedResponseObject, error)
+	// UpdateFeed Cut a source, turn it on, or change its address
+	// (PATCH /api/news/feeds/{feed_id})
+	UpdateFeed(ctx context.Context, request UpdateFeedRequestObject) (UpdateFeedResponseObject, error)
+	// RetryFeed Ask a failing source again
+	// (POST /api/news/feeds/{feed_id}/retry)
+	RetryFeed(ctx context.Context, request RetryFeedRequestObject) (RetryFeedResponseObject, error)
+	// FollowTopic Follow a topic
+	// (POST /api/news/topics)
+	FollowTopic(ctx context.Context, request FollowTopicRequestObject) (FollowTopicResponseObject, error)
+	// UnfollowTopic Stop following a topic
+	// (DELETE /api/news/topics/{topic_id})
+	UnfollowTopic(ctx context.Context, request UnfollowTopicRequestObject) (UnfollowTopicResponseObject, error)
+	// UpdateTopic Change the name or the words of a topic
+	// (PATCH /api/news/topics/{topic_id})
+	UpdateTopic(ctx context.Context, request UpdateTopicRequestObject) (UpdateTopicResponseObject, error)
+	// UnlinkFeed Untie a source from a topic
+	// (DELETE /api/news/topics/{topic_id}/feeds/{feed_id})
+	UnlinkFeed(ctx context.Context, request UnlinkFeedRequestObject) (UnlinkFeedResponseObject, error)
+	// LinkFeed Tie a source to a topic
+	// (PUT /api/news/topics/{topic_id}/feeds/{feed_id})
+	LinkFeed(ctx context.Context, request LinkFeedRequestObject) (LinkFeedResponseObject, error)
 	// GetReview What to review
 	// (GET /api/review)
 	GetReview(ctx context.Context, request GetReviewRequestObject) (GetReviewResponseObject, error)
 	// CompleteReview Mark the review as done
 	// (POST /api/review/done)
 	CompleteReview(ctx context.Context, request CompleteReviewRequestObject) (CompleteReviewResponseObject, error)
+	// GetShoppingList The shopping list
+	// (GET /api/shopping-list)
+	GetShoppingList(ctx context.Context, request GetShoppingListRequestObject) (GetShoppingListResponseObject, error)
+	// ChangeShoppingList Change the shopping list
+	// (POST /api/shopping-list/changes)
+	ChangeShoppingList(ctx context.Context, request ChangeShoppingListRequestObject) (ChangeShoppingListResponseObject, error)
 	// GetStats Queue, failures and AI cost
 	// (GET /api/stats)
 	GetStats(ctx context.Context, request GetStatsRequestObject) (GetStatsResponseObject, error)
@@ -5939,6 +7544,295 @@ func (sh *strictHandler) RetryItem(w http.ResponseWriter, r *http.Request, itemI
 	}
 }
 
+// GetNewsChoices operation middleware
+func (sh *strictHandler) GetNewsChoices(w http.ResponseWriter, r *http.Request) {
+	var request GetNewsChoicesRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetNewsChoices(ctx, request.(GetNewsChoicesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetNewsChoices")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetNewsChoicesResponseObject); ok {
+		if err := validResponse.VisitGetNewsChoicesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AddFeed operation middleware
+func (sh *strictHandler) AddFeed(w http.ResponseWriter, r *http.Request) {
+	var request AddFeedRequestObject
+
+	var body AddFeedJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.AddFeed(ctx, request.(AddFeedRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AddFeed")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AddFeedResponseObject); ok {
+		if err := validResponse.VisitAddFeedResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// LookupFeed operation middleware
+func (sh *strictHandler) LookupFeed(w http.ResponseWriter, r *http.Request) {
+	var request LookupFeedRequestObject
+
+	var body LookupFeedJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.LookupFeed(ctx, request.(LookupFeedRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "LookupFeed")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(LookupFeedResponseObject); ok {
+		if err := validResponse.VisitLookupFeedResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateFeed operation middleware
+func (sh *strictHandler) UpdateFeed(w http.ResponseWriter, r *http.Request, feedId FeedId) {
+	var request UpdateFeedRequestObject
+
+	request.FeedId = feedId
+
+	var body UpdateFeedJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.UpdateFeed(ctx, request.(UpdateFeedRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateFeed")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateFeedResponseObject); ok {
+		if err := validResponse.VisitUpdateFeedResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RetryFeed operation middleware
+func (sh *strictHandler) RetryFeed(w http.ResponseWriter, r *http.Request, feedId FeedId) {
+	var request RetryFeedRequestObject
+
+	request.FeedId = feedId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.RetryFeed(ctx, request.(RetryFeedRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RetryFeed")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RetryFeedResponseObject); ok {
+		if err := validResponse.VisitRetryFeedResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// FollowTopic operation middleware
+func (sh *strictHandler) FollowTopic(w http.ResponseWriter, r *http.Request) {
+	var request FollowTopicRequestObject
+
+	var body FollowTopicJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.FollowTopic(ctx, request.(FollowTopicRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "FollowTopic")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(FollowTopicResponseObject); ok {
+		if err := validResponse.VisitFollowTopicResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UnfollowTopic operation middleware
+func (sh *strictHandler) UnfollowTopic(w http.ResponseWriter, r *http.Request, topicId TopicId) {
+	var request UnfollowTopicRequestObject
+
+	request.TopicId = topicId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.UnfollowTopic(ctx, request.(UnfollowTopicRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UnfollowTopic")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UnfollowTopicResponseObject); ok {
+		if err := validResponse.VisitUnfollowTopicResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateTopic operation middleware
+func (sh *strictHandler) UpdateTopic(w http.ResponseWriter, r *http.Request, topicId TopicId) {
+	var request UpdateTopicRequestObject
+
+	request.TopicId = topicId
+
+	var body UpdateTopicJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.UpdateTopic(ctx, request.(UpdateTopicRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateTopic")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateTopicResponseObject); ok {
+		if err := validResponse.VisitUpdateTopicResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UnlinkFeed operation middleware
+func (sh *strictHandler) UnlinkFeed(w http.ResponseWriter, r *http.Request, topicId TopicId, feedId FeedId) {
+	var request UnlinkFeedRequestObject
+
+	request.TopicId = topicId
+	request.FeedId = feedId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.UnlinkFeed(ctx, request.(UnlinkFeedRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UnlinkFeed")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UnlinkFeedResponseObject); ok {
+		if err := validResponse.VisitUnlinkFeedResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// LinkFeed operation middleware
+func (sh *strictHandler) LinkFeed(w http.ResponseWriter, r *http.Request, topicId TopicId, feedId FeedId) {
+	var request LinkFeedRequestObject
+
+	request.TopicId = topicId
+	request.FeedId = feedId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.LinkFeed(ctx, request.(LinkFeedRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "LinkFeed")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(LinkFeedResponseObject); ok {
+		if err := validResponse.VisitLinkFeedResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetReview operation middleware
 func (sh *strictHandler) GetReview(w http.ResponseWriter, r *http.Request) {
 	var request GetReviewRequestObject
@@ -5987,6 +7881,61 @@ func (sh *strictHandler) CompleteReview(w http.ResponseWriter, r *http.Request) 
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(CompleteReviewResponseObject); ok {
 		if err := validResponse.VisitCompleteReviewResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetShoppingList operation middleware
+func (sh *strictHandler) GetShoppingList(w http.ResponseWriter, r *http.Request) {
+	var request GetShoppingListRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetShoppingList(ctx, request.(GetShoppingListRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetShoppingList")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetShoppingListResponseObject); ok {
+		if err := validResponse.VisitGetShoppingListResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ChangeShoppingList operation middleware
+func (sh *strictHandler) ChangeShoppingList(w http.ResponseWriter, r *http.Request) {
+	var request ChangeShoppingListRequestObject
+
+	var body ChangeShoppingListJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ChangeShoppingList(ctx, request.(ChangeShoppingListRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ChangeShoppingList")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ChangeShoppingListResponseObject); ok {
+		if err := validResponse.VisitChangeShoppingListResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

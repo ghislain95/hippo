@@ -18,7 +18,7 @@ Le travail de la V1, découpé en epics et en user stories, **dans l'ordre de r�
 | [E4](#e4--bibliothèque-revue-et-recherche-api) | Lire, chercher, corriger, réviser, exporter (API) | E3 |
 | [E5](#e5--appli-mobile) | L'appli iPhone et son extension de partage | E1, E4 |
 | [E6](#e6--mise-en-production) | Faire tourner Hippo sur le NAS, sauvegardé | E2 |
-| [E8](#e8--veille-v2) | V2 : une édition du matin, actualité générale et veille tech | E5, E6 |
+| [E8](#e8--veille-v2) | V2 : une édition du matin, l'actualité générale et les thèmes suivis | E5, E6 |
 | [E9](#e9--organiser-la-bibliothèque) | Organiser librement ses catégories, dans un seul onglet Bibliothèque | E4, E5 |
 
 E2 à E4 peuvent commencer en parallèle de E1 : ils n'en dépendent pas. Mais **si E1 échoue, on revoit les ADR 0012 à 0014 avant d'avancer sur E5**. E1 a réussi : ADR-0013 et ADR-0014 sont confirmés, et l'extension sera en Swift ([ADR-0036](adr/0036-extension-de-partage-swift.md)).
@@ -589,7 +589,7 @@ RG-108 · RG-109
 Cadrée avec Ghislain le 17 décembre 2026, en deux moitiés :
 
 - ✅ Changer le nombre de portions recalcule les quantités, dans la fiche, dans « Pas à pas » et dans les étapes, sans IA (RG-108) : terminé le 17 décembre 2026 par le change `recipe-portions` ([archive](../openspec/changes/archive/2026-12-17-recipe-portions/proposal.md)). L'appli est à réinstaller.
-- Les ingrédients s'ajoutent à une liste de courses, ouverte depuis la Bibliothèque, rangée par rayon du magasin, lisible et modifiable sans réseau (RG-109) : change `shopping-list`.
+- ✅ Les ingrédients s'ajoutent à une liste de courses, ouverte depuis la Bibliothèque, rangée par rayon du magasin, lisible et modifiable sans réseau (RG-109) : terminé le 17 décembre 2026 par le change `shopping-list` ([archive](../openspec/changes/archive/2026-12-17-shopping-list/proposal.md)). L'appli est à réinstaller, après la mise à jour de nuit du NAS.
 
 ## E8 — Veille (V2)
 
@@ -602,7 +602,7 @@ Cadré avec Ghislain les 15 et 16 décembre 2026 : sept changes, dans l'ordre. E
 | E8-02 | Composer l'édition du matin, seconde moitié, avec l'IA : tri par sujet suivi (cinq sujets de départ et leurs textes), pertinence et importance, réunion des groupes d'un même événement, aussi entre deux langues, phrases rédigées et vérifiées. Relire le `robots.txt` des médias avant tout envoi. Décidé le 15 décembre 2026 : Haiku 5.5 en appel direct le matin, 1 $ par mois au plus, pris dans les 5 $ du budget mensuel (RG-81, RG-117 à RG-121, [ADR-0044](adr/0044-edition-en-appels-directs.md)) | `news-writing` | ✅ |
 | E8-03 | Lire l'édition du matin dans Aujourd'hui (première version utilisable). Idée de Ghislain du 3 décembre 2026 : l'actualité générale d'abord, l'actualité tech en dessous (RG-122 à RG-124) | `news-today` | ✅ |
 | E8-04 | Garder un article de l'édition : il devient un élément et reçoit sa fiche ; celui d'un média qui refuse l'IA est gardé en lien seul (RG-112, RG-125). Une pastille marque les médias qui acceptent l'IA (RG-122) | `news-keep` | ✅ |
-| E8-05 | Choisir ses sujets et ses sources dans l'appli : activer un centre d'intérêt parmi ceux que l'appli propose, chacun avec ses sources (idée de Ghislain du 16 décembre 2026), modifier un sujet, ajouter ou couper une source ; voir celles qui sont en panne | `news-sources` | À cadrer |
+| E8-05 | Choisir ses thèmes et ses sources dans l'appli, sur une page « Ta veille » ouverte depuis l'édition et depuis Réglages : suivre un thème proposé avec ses sources, en changer les mots, en créer un, ne plus le suivre ; relier une source à plusieurs thèmes, en ajouter une par l'adresse de son site, couper n'importe laquelle ; distinguer une source en panne d'une source silencieuse, et voir ce que chacune apporte. La seconde section de l'édition devient « Ta veille », 10 événements au plus ; les éditions coûtent 1,50 $ par mois au plus (RG-92, RG-110, RG-111, RG-114, RG-116 à RG-118, RG-121, RG-122, RG-126, RG-127). Idée de Ghislain du 16 décembre 2026, décidée avec lui le 17 décembre 2026 | `news-sources` | ✅ |
 | E8-06 | Suivre une actualité dans le temps | `news-follow` | À cadrer |
 
 ---
@@ -642,5 +642,6 @@ Sans détail pour l'instant ; chaque ligne deviendra un epic le moment venu. La 
 | V3 | Serveur MCP sur la base |
 | Plus tard | Questions posées à la base, suggestions de sujets, radar techno, widget iOS |
 | Plus tard | « Creuser » une nouvelle, à la demande : un dossier de faits publiés, ce qui va dans son sens, ce qui la contredit, les sources de chaque point, sans conclusion ni conseil. Idée du 16 décembre 2026 avec Ghislain, née des prévisions de cours ; coût à mesurer avant |
+| Plus tard | Garder l'édition de la veille affichée jusqu'à l'arrivée de la nouvelle, au lieu de la remplacer par une ligne à 5 h (RG-122). Idée du 17 décembre 2026 avec Ghislain |
 | Plus tard | État de la mise à jour automatique du NAS visible dans l'appli (RG-99, ADR-0040) |
 | Plus tard | Sortir le dossier du projet du partage `docker` d'UGOS, pour fermer la course sur les montages de la mise à jour automatique (ADR-0040, risque accepté le 24 novembre 2026) ; à reconsidérer si ce partage est monté sur un autre appareil |

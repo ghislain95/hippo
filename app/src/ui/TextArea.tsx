@@ -1,6 +1,6 @@
 import { TextInput } from 'react-native';
 
-import { useTheme } from '@/ui/theme/useTheme';
+import { useTheme } from './theme/useTheme';
 
 type Props = {
   label: string;
@@ -20,7 +20,7 @@ type Props = {
   disabled: boolean;
 };
 
-/** A text of several lines of the Capture sheet, written or dictated with the iOS keyboard. */
+/** A text of several lines of a sheet, written or dictated with the iOS keyboard. */
 export function TextArea({
   label,
   value,

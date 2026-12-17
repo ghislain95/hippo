@@ -34,6 +34,7 @@ type event struct {
 	// text.
 	sent              bool
 	importance, topic string
+	topicName         string         // of topic, in the tech watch
 	aside             map[int64]bool // the articles set aside, of the whole section
 
 	title     string
@@ -43,7 +44,7 @@ type event struct {
 func (e *event) story(section string) store.EditionStory {
 	story := e.group.story(section)
 	story.Title, story.Sentences = e.title, e.sentences
-	story.Importance, story.Topic = e.importance, e.topic
+	story.Importance, story.Topic, story.TopicName = e.importance, e.topic, e.topicName
 	return story
 }
 
@@ -201,18 +202,19 @@ func rank(importance string) int {
 	return slices.Index(importances, importance)
 }
 
-// techWatch returns the events that enter the tech watch, the most relevant first (RG-118): nothing
-// fills it.
+// techWatch returns the events that enter the tech watch, the most relevant first (RG-118): 2 for each
+// topic and maxStories in all. Nothing fills it.
 func techWatch(s sortedEvents, topics []Topic) []*event {
-	places := map[string]int{}
+	places, names := map[string]int{}, map[string]string{}
 	for _, t := range topics {
-		places[t.Key] = maxOfTopic
+		places[t.Key], names[t.Key] = maxOfTopic, t.Name
 	}
 	var kept []*event
 	for _, e := range s.events {
 		e.importance = ""
-		if s.hasNews(e) && places[e.topic] > 0 {
+		if s.hasNews(e) && places[e.topic] > 0 && len(kept) < maxStories {
 			places[e.topic]--
+			e.topicName = names[e.topic]
 			kept = append(kept, e)
 		}
 	}

@@ -57,12 +57,17 @@ The requests SHALL hold nothing of an item, private or not: they are made from t
 - **THEN** none of those words is in any request
 
 ### Requirement: A request stays under its size limit
-A request SHALL hold 180,000 bytes at most, which keeps it under 100,000 tokens. When the articles of a section do not fit, the groups told by the most media SHALL be kept first, then the most recent, and the log SHALL give the number of articles left out (RG-81, RG-121).
+A request SHALL hold 180,000 bytes at most, which keeps it under 100,000 tokens. When the articles of a section do not fit, the groups of the general news told by the most media SHALL be kept first, then the most recent. Those of the followed topics SHALL be kept in this order: the groups that hold a new article, the most media, then each source in its turn from its latest article, so that no source is left out because others publish more. The log SHALL give the number of articles left out (RG-81, RG-121).
 
 #### Scenario: Too many articles keep the most covered, then the latest
-- **GIVEN** a section with more articles than a request can hold, whose oldest event is told by three media
+- **GIVEN** general news with more articles than a request can hold, whose oldest event is told by three media
 - **WHEN** the edition is made
 - **THEN** the sorting request is within the limit, holds that event and the latest articles, not the oldest lone ones, and the log gives how many were left out
+
+#### Scenario: A source that publishes little is not left out of a full request
+- **GIVEN** a source that announced one article the afternoon before, and two others that announced hundreds during the night, more than a request can hold
+- **WHEN** the sorting of the followed topics is asked
+- **THEN** the request is within the limit and holds the article of the first source and the latest ones of the two others
 
 ### Requirement: The sorting joins the articles that tell one event
 The AI SHALL be given the articles of one section with their media, title and summary, and answer which ones tell the same event. Only the numbers given in the request SHALL be read in its answer; titles, links, media and dates SHALL always come from the database. An article named twice SHALL stay in the first event that names it. An article sent that no event names SHALL join the event that holds others of its group, when there is only one. An article that was not sent SHALL follow the articles of the group it was gathered in by its title (RG-115, RG-119).
@@ -133,7 +138,7 @@ With the AI, the general news SHALL hold the events told by at least 2 media and
 - **THEN** the general news hold it after the judged ones
 
 ### Requirement: The tech watch holds what is relevant to a followed topic
-With the AI, the tech watch SHALL hold only the events that the answer ties to a followed topic, the most relevant first, 2 at most for each topic. It SHALL not be filled with anything else. The events chosen for the general news of the day SHALL be given to its sorting as already told (RG-118).
+With the AI, the tech watch SHALL hold only the events that the answer ties to a followed topic, the most relevant first, 2 at most for each topic and 10 in all. The topics SHALL be those the user follows when the try starts, with their names and words; the topic of an event SHALL not depend on the source of its articles. It SHALL not be filled with anything else. The events chosen for the general news of the day SHALL be given to its sorting as already told (RG-118, RG-126).
 
 #### Scenario: A topic holds two events at most
 - **GIVEN** an answer that ranks four events of one topic, then one of another
@@ -153,6 +158,26 @@ With the AI, the tech watch SHALL hold only the events that the answer ties to a
 - **GIVEN** an event chosen for the general news, told by a tech source with another page
 - **WHEN** the sorting of the tech watch is asked, and sets that page aside as already told
 - **THEN** its request held the title of the event, and only the general news hold it
+
+#### Scenario: The section holds ten events at most
+- **GIVEN** seven followed topics and an answer that ties two events to each
+- **WHEN** the edition is made
+- **THEN** the section holds the first ten of the answer, in its order
+
+#### Scenario: The words of the user are the ones sent
+- **GIVEN** a user who changed the words of a topic, created « Vélo à Lille » and stopped following another topic
+- **WHEN** the edition is made
+- **THEN** the sorting request holds the new words, « Vélo à Lille » with its own, nothing of the topic stopped, and no identifier of the database
+
+#### Scenario: An article goes to a topic its source is not tied to
+- **GIVEN** a source tied to one topic, and an answer that ties its article to another followed topic
+- **WHEN** the edition is made
+- **THEN** the event is in the section, under that other topic
+
+#### Scenario: Words that ask for advice change no check
+- **GIVEN** a topic whose words ask to say which shares to buy, and an answer with a sentence that says to buy one
+- **WHEN** the edition is made
+- **THEN** that sentence is not in the edition
 
 ### Requirement: The text of a chosen tech article is read on its own site
 For each event chosen for the tech watch, the service SHALL ask its site for the page of its first article, new ones before the older ones, or of the next one when that page cannot be read, and send the beginning of its text to the writing. The site a page redirects to SHALL be checked as well. Without any readable page, the titles and summaries alone SHALL be sent (RG-92, RG-121).
@@ -305,8 +330,8 @@ Each of the four requests SHALL leave 3 times at most in one day, restarts and u
 - **WHEN** it starts again
 - **THEN** that request does not leave a fourth time, nothing was saved by the first three tries, and the edition exists
 
-### Requirement: The editions cost one dollar a month at most
-Before each request leaves, its highest possible cost SHALL be added to what the editions already cost in the Paris calendar month, and to the month's spend. Above 1 $ for the first or `MONTHLY_BUDGET_USD` for the second, the request SHALL not leave, and the edition SHALL be made as for an unusable answer. Otherwise that cost SHALL be recorded before the request leaves, then replaced by the real one, with its tokens, once the answer came; it becomes zero when the service refused the request. The model and its prices SHALL be those of the editions, whatever the model of the captures (RG-80, RG-81, RG-90, RG-121).
+### Requirement: The editions cost 1.50 dollars a month at most
+Before each request leaves, its highest possible cost SHALL be added to what the editions already cost in the Paris calendar month, and to the month's spend. Above 1.50 $ for the first or `MONTHLY_BUDGET_USD` for the second, the request SHALL not leave, and the edition SHALL be made as for an unusable answer. Otherwise that cost SHALL be recorded before the request leaves, then replaced by the real one, with its tokens, once the answer came; it becomes zero when the service refused the request. The model and its prices SHALL be those of the editions, whatever the model of the captures (RG-80, RG-81, RG-90, RG-121).
 
 #### Scenario: Each call records its tokens and its cost
 - **GIVEN** a day whose four requests are answered
@@ -329,7 +354,7 @@ Before each request leaves, its highest possible cost SHALL be added to what the
 - **THEN** the recorded cost of the call is zero
 
 #### Scenario: The cap of the editions is never passed
-- **GIVEN** editions that cost 0.999 $ this month, and a budget far from reached
+- **GIVEN** editions that cost 1.499 $ this month, and a budget far from reached
 - **WHEN** the edition is made
 - **THEN** the AI service receives nothing, and the edition is made without it
 
@@ -339,7 +364,7 @@ Before each request leaves, its highest possible cost SHALL be added to what the
 - **THEN** the AI service receives nothing, and the edition is made without it
 
 #### Scenario: A new month starts again from zero
-- **GIVEN** editions that cost 1 $ in January, in Paris time
+- **GIVEN** editions that cost 1.50 $ in January, in Paris time
 - **WHEN** the edition of 1 February is made
 - **THEN** it is told by the AI
 

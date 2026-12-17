@@ -201,6 +201,54 @@ func TestUsers(t *testing.T) {
 	})
 }
 
+// TestReadSources follows « Only the sources the user keeps feed an edition », without the AI.
+func TestReadSources(t *testing.T) {
+	t.Parallel()
+
+	t.Run("A source cut in the evening is out of the next edition", func(t *testing.T) {
+		e := newEnv(t, "2026-12-15 21:00", marais, dune, octet)
+		for _, s := range []store.FeedSource{marais, dune} {
+			e.announce(s, "2026-12-15 21:00", e.entry(eventTitle(1), "2026-12-15 20:00"))
+		}
+		e.announce(octet, "2026-12-15 21:00", e.entry(eventTitle(2), "2026-12-15 20:00"))
+		e.clock.Set(e.paris("2026-12-15 23:00"))
+		storetest.SetFeedActive(t, e.st, e.userID, dune.Key, false)
+		e.announce(marais, fiveAM)
+		e.clock.Set(e.paris(fiveAM))
+		made := e.today()
+		wantStories(t, made, store.SectionGeneral)
+		wantStories(t, made, store.SectionTech, []string{eventTitle(2)})
+	})
+
+	t.Run("A source turned on again counts again", func(t *testing.T) {
+		e := newEnv(t, "2026-12-15 21:00", marais, octet)
+		e.announce(octet, "2026-12-15 20:30", e.entry(eventTitle(1), "2026-12-15 20:00"))
+		storetest.SetFeedActive(t, e.st, e.userID, octet.Key, false)
+		e.clock.Set(e.paris("2026-12-15 23:00"))
+		storetest.SetFeedActive(t, e.st, e.userID, octet.Key, true)
+		e.announce(marais, fiveAM)
+		e.clock.Set(e.paris(fiveAM))
+		wantStories(t, e.today(), store.SectionTech, []string{eventTitle(1)})
+		if lines := e.logLines("news edition made"); len(lines) != 1 || lines[0]["considered"] != 1.0 {
+			t.Errorf("log lines %v, want the article considered", lines)
+		}
+	})
+
+	t.Run("a source that no topic uses any more is out, its user without any other gets no edition", func(t *testing.T) {
+		e := newEnv(t, fiveAM, octet)
+		e.announce(octet, fiveAM, e.entry(eventTitle(1), four))
+		for _, topic := range storetest.FiveTopics {
+			storetest.StopTopic(t, e.st, e.userID, topic.Name)
+		}
+		for _, at := range []string{fiveAM, "2026-12-16 06:30", "2026-12-16 11:59"} {
+			e.makeAt(at)
+		}
+		if made := e.editions(); len(made) != 0 {
+			t.Errorf("editions %+v, want none", made)
+		}
+	})
+}
+
 // TestDue checks when Make makes the edition of the day (design D2), beyond the scenarios the
 // loop answers in internal/news.
 func TestDue(t *testing.T) {
@@ -237,8 +285,8 @@ func TestDue(t *testing.T) {
 			calls []string // the edition is made at the last one only
 		}{
 			{[]string{"05:00", "05:15", "05:59", "06:00"}},
-			{[]string{"10:50", "11:29", "11:30"}},
-			{[]string{"11:31"}}, // the next call may come 15 minutes and a round of 11 minutes later
+			{[]string{"10:50", "11:14", "11:15"}},
+			{[]string{"11:16"}}, // the next call may come 15 minutes and a round of 30 minutes later
 			{[]string{"11:59"}},
 		} {
 			e := newEnv(t, fiveAM, marais)

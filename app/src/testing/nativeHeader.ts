@@ -1,6 +1,7 @@
 // Jest draws no native item of a bar (testing.md, « Barres natives »). Each button given to the header
 // of `react-native-screens` (`ui/headerIcon`) becomes a plain button inside that header, named and
-// disabled as iOS is told; pressing it sends the header the event iOS sends. Loaded by jest.config.js.
+// disabled as iOS is told; pressing it sends the header the event iOS sends. Each action of a menu
+// (`headerMenu`) does too, the menu always open. Loaded by jest.config.js.
 import type { ComponentType, ReactNode } from 'react';
 
 /** What `react-native-screens` gives iOS for an item of a bar (`prepareHeaderBarButtonItems`). */
@@ -12,12 +13,14 @@ export type NativeHeaderItem = {
   tintColor?: unknown;
   disabled?: boolean;
   sharesBackground?: boolean;
+  menu?: { items: { menuId: string; title: string; disabled?: boolean }[] };
 };
 
 type NativeHeaderProps = {
   children?: ReactNode;
   headerRightBarButtonItems?: NativeHeaderItem[];
   onPressHeaderBarButtonItem?: (event: { nativeEvent: { buttonId: string } }) => void;
+  onPressHeaderBarButtonMenuItem?: (event: { nativeEvent: { menuId: string } }) => void;
 };
 
 jest.mock('react-native-screens/lib/commonjs/fabric/ScreenStackHeaderConfigNativeComponent', () => {
@@ -45,6 +48,18 @@ jest.mock('react-native-screens/lib/commonjs/fabric/ScreenStackHeaderConfigNativ
               accessibilityState: { disabled },
               disabled,
               onPress: () => props.onPressHeaderBarButtonItem?.({ nativeEvent: { buttonId } }),
+            }),
+          ),
+        ...(props.headerRightBarButtonItems ?? [])
+          .flatMap((item) => item.menu?.items ?? [])
+          .map(({ menuId, title, disabled }) =>
+            h(Pressable, {
+              key: menuId,
+              accessibilityRole: 'button',
+              accessibilityLabel: title,
+              accessibilityState: { disabled },
+              disabled,
+              onPress: () => props.onPressHeaderBarButtonMenuItem?.({ nativeEvent: { menuId } }),
             }),
           ),
       ),

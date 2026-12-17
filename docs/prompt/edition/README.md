@@ -7,7 +7,7 @@ Ce dossier contient ce que l'IA reçoit pour faire l'édition du matin : elle **
 | [`sort-prompt.md`](sort-prompt.md) | Consignes du tri |
 | [`write-prompt.md`](write-prompt.md) | Consignes de la rédaction |
 | [`sort-general.schema.json`](sort-general.schema.json) | Outil `sort_general` : le tri des Actualités |
-| [`sort-tech.schema.json`](sort-tech.schema.json) | Outil `sort_tech` : le tri de la Veille tech |
+| [`sort-tech.schema.json`](sort-tech.schema.json) | Outil `sort_tech` : le tri de Ta veille |
 | [`write-events.schema.json`](write-events.schema.json) | Outil `write_events` : la rédaction des deux sections |
 
 Règles métier : RG-92 et RG-114 à RG-121 de [`metier.md`](../../metier.md). Sans réponse utilisable de l'IA, l'édition est faite de titres (RG-116).
@@ -28,6 +28,7 @@ messages:
 - **Réflexion courte pour trier, plus longue pour rédiger** : avec `medium` partout, un matin chargé, la réflexion du tri remplissait la limite avant la réponse. Avec `low` partout, un agent de relecture a compté 7 erreurs sur 124 titres et phrases, contre 2 sur 126 avec ce réglage.
 - Un **appel direct**, le matin, sans cache de prompt : chaque partie fixe ne part que deux fois par jour.
 - La partie fixe fait **moins de 8 000 octets**. Le corps de la requête fait 180 000 octets au plus, donc moins de 100 000 tokens : au-delà, le prix est multiplié par 5.
+- Les éditions coûtent **1,50 $ par mois au plus** (RG-121), pris dans le budget mensuel. Au plafond, l'appel ne part pas et l'édition est faite de titres (RG-116).
 - Les articles sont des valeurs de texte dans du JSON : ils ne peuvent pas fermer leur cadre ni imiter une consigne du système.
 - Rien d'un élément ni d'une source en lien seul ne part (RG-12, RG-112). Aucun identifiant de la base non plus : le code numérote les articles de 1 à n.
 
@@ -73,9 +74,15 @@ messages:
 - 6 articles au plus par événement, les nouveaux d'abord. `topic` et `text` : seulement pour `tech`. `text` : le début de la page, 10 000 caractères au plus.
 - `published` n'est pas une source : une phrase qui en recopie la date peut être retirée.
 
-### Les cinq sujets
+### Les seize thèmes
 
-Ils partent dans `topics`, pas dans la partie fixe. Le texte de référence, que le code recopie (`backend/internal/edition/topics.go`) :
+Hippo propose seize thèmes (RG-126). Les cinq premiers sont suivis au départ, les onze autres attendent que l'utilisateur les choisisse. Seuls les thèmes suivis partent, dans `topics`, pas dans la partie fixe.
+
+- **Les mots de l'utilisateur remplacent ceux de la table** dès qu'il les change : 40 caractères au plus pour le nom, 500 pour le texte. Ce sont des données de la requête. Ils ne changent aucun contrôle : même si un thème demande quelles actions acheter, une phrase de conseil est retirée comme ailleurs (RG-120).
+- **Un thème créé par l'utilisateur** n'a pas de clé dans la table. Dans la requête, sa `key` est `theme-1`, `theme-2`, etc. : un numéro d'ordre, jamais l'identifiant de la base.
+- **Un texte de la table** dit ce qui intéresse, puis ce qui n'est pas voulu. Il ne demande ni avis, ni conseil, ni ce que les articles ne disent pas : la rédaction l'interdit.
+
+Le texte de référence, que le code recopie (`backend/internal/news/catalogue.go`) :
 
 | `key` | `name` | `text` |
 | --- | --- | --- |
@@ -84,6 +91,17 @@ Ils partent dans `topics`, pas dans la partie fixe. Le texte de référence, que
 | `infra` | Infra et DevOps | Niveau débutant : conteneurs, Kubernetes, GitHub Actions, auto-hébergement sur un NAS ; expliquer les termes. |
 | `databases` | Bases de données | PostgreSQL avant tout, aussi Kafka et Redis, modélisation et optimisation. |
 | `companies` | Entreprises et innovations | Groupes industriels et entreprises technologiques, contrats, recherche devenue produit, informatique quantique, énergie, puces, espace ; pas de conseils boursiers, pas de compte rendu quotidien des marchés. |
+| `finance` | Bourse et investissement | Résultats publiés et contrats signés d'entreprises cotées, décisions des banques centrales et des régulateurs, mouvements de marché marquants et leurs causes d'après les articles ; des faits sourcés, pas de conseil ni d'avis d'analyste sur une action, pas de prévision de cours, pas de compte rendu quotidien des marchés. |
+| `security` | Sécurité informatique | Failles et versions qui les corrigent, fuites de données, attaques et leurs méthodes, mesures de protection, décisions de la CNIL ; pas de publicité pour un produit, pas de sondages d'éditeurs de logiciels. |
+| `linux` | Linux et auto-hébergement | Distributions, noyau, logiciels libres à installer chez soi, sauvegarde et réseau domestique, ce que change une nouvelle version ; pas de bons plans. |
+| `web` | Développement web et mobile | React, React Native, Expo et TypeScript avant tout, aussi CSS, accessibilité et performance, nouvelles versions et ruptures de compatibilité ; pas de tutoriels pour débutants. |
+| `apple` | Produits Apple | Nouveaux appareils, versions d'iOS et de macOS et ce qu'elles changent à l'usage, règles de l'App Store ; pas de rumeurs, pas de promotions. |
+| `space` | Espace et sciences | Missions spatiales, astronomie, découvertes en physique, en biologie et en santé, avec la méthode et les limites de l'étude si l'article les donne ; expliquer les termes ; pas de découverte annoncée sans étude. |
+| `energy` | Énergie et climat | Production d'électricité, énergies renouvelables, nucléaire, réseaux électriques, températures et émissions mesurées, lois votées et projets lancés ; expliquer les termes ; pas de tribunes d'opinion. |
+| `games` | Jeux vidéo | Jeux et dates de sortie annoncés, studios, consoles, mises à jour importantes ; pas de rumeurs, pas de bons plans, pas de solutions de jeu. |
+| `movies` | Cinéma et séries | Sorties, projets confirmés, festivals, récompenses, fréquentation des salles ; pas de critiques, pas de vie privée des acteurs, pas de révélation de l'intrigue. |
+| `cars` | Automobile et mobilité | Voitures électriques, nouveaux modèles, recharge, transports en commun, trains et vélo, règles et aides publiques ; pas d'essais sponsorisés, pas de sport automobile. |
+| `garden` | Plantes et jardin | Travaux de saison et méthodes de culture, au jardin et pour les plantes d'intérieur, maladies et ravageurs, variétés, économies d'eau ; pas de promotions. |
 
 ## Réponses
 
@@ -96,7 +114,7 @@ Exemples fictifs. Un tri des Actualités :
 }
 ```
 
-Pour la Veille tech, `topic` remplace `importance`, et l'ordre de `events` est celui de l'utilité. Une rédaction :
+Pour Ta veille, `topic` remplace `importance`, et l'ordre de `events` est celui de l'utilité. Une rédaction :
 
 ```json
 {
@@ -134,7 +152,7 @@ Pour la Veille tech, `topic` remplace `importance`, et l'ordre de `events` est c
 | Liens | `//`, `www.` ou `mailto:` retire la phrase ou le titre | Une adresse écrite sans l'un ni l'autre |
 | Cours (RG-120) | Une phrase avec `forecast_by` doit contenir « selon » et un auteur nommé (« les analystes » ne suffit pas), cité par 2 médias ; une formule d'objectif de cours est retirée ailleurs ; une formule de conseil est retirée partout | Remplir `forecast_by` ; un conseil dit autrement |
 | Événements | Deux par sujet, 10 par section ; entrée et ordre (RG-115, RG-118) | Ne pas réunir à tort, juger l'importance et l'utilité |
-| Longueur (RG-114) | 3 phrases en Actualités, 5 en Veille tech, 1 380 mots en tout | Le plus important d'abord |
+| Longueur (RG-114) | 3 phrases en Actualités, 5 dans Ta veille, 1 380 mots en tout | Le plus important d'abord |
 | Style | Rien | Le français, l'absence d'avis |
 
 Les titres d'articles, les liens, les médias et les dates affichés viennent toujours de la base, jamais de l'IA.

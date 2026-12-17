@@ -95,7 +95,10 @@ describe("« J'ai terminé » alone makes the edition read", () => {
     expect(storyTitles()).toEqual([]);
     expect(today().queryByText(DONE)).toBeNull();
     const drawn = textsShown();
-    expect(drawn[drawn.indexOf('Édition du matin lue') + 1]).toBe('À lire');
+    expect(drawn.slice(drawn.indexOf('Édition du matin lue') + 1).slice(0, 2)).toEqual([
+      'Régler ta veille',
+      'À lire',
+    ]);
     expect(scrollCommands()).toEqual([{ y: -168, animated: !reduced }]);
     expect(today().getByTestId('today-screen').props.scrollToOverflowEnabled).toBe(true);
     await settle();
@@ -541,6 +544,39 @@ describe('The edition comes between the review and what there is to read', () =>
   });
 });
 
+describe('The edition leads to the page of the watch', () => {
+  const open = async () => {
+    await press(today().getByRole('button', { name: 'Régler ta veille' }));
+    await settle();
+  };
+
+  test('The line under the edition opens the page', async () => {
+    const app = await showEdition({ general: stories(1) });
+
+    await open();
+    expect(app.pathname()).toBe('/news');
+    expect(topTitle('today')).toBe('Ta veille');
+    await goBack();
+    expect(app.pathname()).toBe('/');
+
+    await press(done());
+    await open();
+    expect(app.pathname()).toBe('/news');
+    await goBack();
+    expect(readLine()).toBeVisible();
+  });
+
+  test('it is there when there is no edition to show, but not before any', async () => {
+    await shownAt('2026-12-16T09:00:00+01:00', [anEdition('2026-12-15')]);
+    expect(today().getByText(LATE)).toBeVisible();
+    expect(today().getByText('Régler ta veille')).toBeVisible();
+    await tearDown();
+
+    await showEdition([]);
+    expect(today().queryByText('Régler ta veille')).toBeNull();
+  });
+});
+
 describe('Nothing to read is said without filling', () => {
   test('An edition to read is something to read', async () => {
     await showEdition({ general: stories(1) });
@@ -652,6 +688,16 @@ describe('The previous mornings stay readable', () => {
     await app.syncs({});
 
     expect(event()).toBeCollapsed();
+  });
+
+  test('A past edition has the new name of the section', async () => {
+    await showEdition([anEdition('2026-12-15', { tech: stories(1, 'Outil') })]);
+    await press(today().getByRole('button', { name: PAST }));
+    await press(top().getByTestId('past-morning'));
+    await settle();
+
+    expect(top().getByRole('header', { name: 'Ta veille' })).toBeVisible();
+    expect(top().queryByText(/veille tech/i)).toBeNull();
   });
 
   test('the mornings of the list are tall enough', async () => {

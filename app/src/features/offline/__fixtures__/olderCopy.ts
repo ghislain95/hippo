@@ -12,11 +12,21 @@ async function hasTable(tx: CacheExecutor, name: string): Promise<boolean> {
   return row !== null;
 }
 
+/** Turns a copy of the current version back into a copy of version 4, its rows kept. */
+export async function asVersion4(db: CacheDb): Promise<void> {
+  await db.write((tx) =>
+    tx.exec(`
+      DROP TABLE shopping_list;
+      PRAGMA user_version = 4;`),
+  );
+}
+
 /**
  * Turns a copy of the current version back into a copy of version 3, its rows kept: entry 4 changes
  * no table.
  */
 export async function asVersion3(db: CacheDb): Promise<void> {
+  await asVersion4(db);
   await db.write((tx) => tx.exec('PRAGMA user_version = 3'));
 }
 

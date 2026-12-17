@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -24,6 +25,19 @@ import (
 // deletion.
 func TestCollectArticles(t *testing.T) {
 	t.Parallel()
+
+	t.Run("a network down is told as such when a source is cut during the round", func(t *testing.T) {
+		h := newHarness(t, "2026-12-15 05:00", marais, octet)
+		h.sites.setDown(true)
+		h.sites.onResolve = sync.OnceFunc(func() { storetest.SetFeedActive(t, h.st, h.userID, octet.Key, false) })
+		h.start()
+		if f := h.feed(marais); f.FailingSince != nil || f.LastAttempt != nil || h.feed(octet).Active {
+			t.Errorf("source %+v, want no failure of its own, and octet cut", f)
+		}
+		if lines := h.logLines("news round"); len(lines) != 1 || lines[0]["outcome"] != "network" {
+			t.Errorf("log lines %v, want one round without network", lines)
+		}
+	})
 
 	t.Run("An entry without title, link or date is ignored", func(t *testing.T) {
 		h := newHarness(t, "2026-12-15 05:00", marais)
@@ -134,6 +148,27 @@ func TestCollectArticles(t *testing.T) {
 		}
 	})
 
+	t.Run("the date of the latest article announced is kept, even of one too old to be collected", func(t *testing.T) {
+		h := newHarness(t, "2026-12-15 05:00", marais, octet, phare)
+		old, older, undated, ahead := entry("vieux"), entry("plus-vieux"), entry("sans-date"), entry("demain")
+		old.date, older.date = published(t, "2026-09-07 10:00"), published(t, "2026-09-01 10:00")
+		undated.date, ahead.date = "", published(t, "2026-12-16 10:00")
+		h.sites.serveFeed(marais, rss(older, old, undated))
+		h.sites.serveFeed(octet, rss(ahead))
+		h.sites.serveFeed(phare, rss(undated))
+		h.start()
+		h.wantTitles("Titre demain")
+		if at := h.feed(marais).LatestArticle; at == nil || !at.Equal(inParis(t, "2026-09-07 10:00")) {
+			t.Errorf("latest article of le-marais %v, want the one of 7 September", at)
+		}
+		if at := h.feed(octet).LatestArticle; at == nil || !at.Equal(inParis(t, "2026-12-15 05:00")) {
+			t.Errorf("latest article of octet %v, want the time of the reading", at)
+		}
+		if at := h.feed(phare).LatestArticle; at != nil {
+			t.Errorf("latest article of le-phare %v, want none", at)
+		}
+	})
+
 	t.Run("A source that becomes link-only loses its summaries", func(t *testing.T) {
 		h := newHarness(t, "2026-12-15 05:00", marais)
 		h.sites.serveFeed(marais, rss(entry("a")))
@@ -177,12 +212,31 @@ func TestCollectArticles(t *testing.T) {
 func TestCollectUsers(t *testing.T) {
 	t.Parallel()
 
+	t.Run("A source without a followed topic is not read", func(t *testing.T) {
+		h := newHarness(t, "2026-12-15 05:00", marais, octet)
+		h.sites.serveFeed(marais, rss())
+		h.sites.serveFeed(octet, rss())
+		h.start()
+		h.wantRequests(octet, 1)
+		storetest.StopTopic(t, h.st, h.userID, "Java et JVM")
+		h.advance("2026-12-15 07:00")
+		h.wantRequests(marais, 2)
+		h.wantRequests(octet, 1)
+
+		// A source that becomes to read is read within 15 minutes.
+		storetest.AddTopic(t, h.st, h.userID, "Vélo à Lille", "Les pistes.")
+		storetest.LinkFeed(t, h.st, h.userID, "octet", "Vélo à Lille")
+		h.advance("2026-12-15 07:15")
+		h.wantRequests(marais, 2)
+		h.wantRequests(octet, 2)
+	})
+
 	t.Run("An inactive source is not read", func(t *testing.T) {
 		h := newHarness(t, "2026-12-15 05:00", marais, octet)
 		h.sites.serveFeed(marais, rss())
 		h.sites.serveFeed(octet, rss())
 		h.start()
-		storetest.SetFeedActive(t, h.path, h.userID, "octet", false)
+		storetest.SetFeedActive(t, h.st, h.userID, "octet", false)
 		h.advance("2026-12-15 07:00")
 		h.wantRequests(marais, 2)
 		h.wantRequests(octet, 1)
@@ -195,7 +249,7 @@ func TestCollectUsers(t *testing.T) {
 		h.sites.serveFeed(octet, rss())
 		h.start()
 		h.wantRequests(marais, 2) // once for each user
-		storetest.SetFeedActive(t, h.path, h.userID, "octet", false)
+		storetest.SetFeedActive(t, h.st, h.userID, "octet", false)
 		before := h.feed(octet)
 		h.sites.serveFeed(marais, rss(entry("a")))
 		h.sites.serveFeed(octet, rss(entry("b")))

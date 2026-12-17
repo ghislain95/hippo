@@ -24,9 +24,9 @@ linters:
     misspell:
       # French words of the domain (docs/metier.md section 6, the starting categories) and of
       # the scenarios (read-api, « A private item is found »), and the unaccented French words of
-      # internal/edition/words.go (decembre), the text of a followed topic in
-      # internal/edition/topics.go (industriels) and the wordings of an investment advice in
-      # internal/newswriting/checks.go (recommande, recommandation), with the unaccented names of
+      # internal/edition/words.go (decembre), the text of a topic in
+      # internal/news/catalogue.go (industriels) and the wordings of an investment advice in
+      # internal/newswriting/checks.go (recommande, recommandation, opportunites), with the unaccented names of
       # those who forecast a price (analystes…), and the French numbers of
       # internal/analysis/factcheck/words.go, not English misspellings. « quarante » was once
       # rewritten as an English word there, which lost every 40 written in letters.
@@ -38,6 +38,7 @@ linters:
         - industriels
         - recommande
         - recommandation
+        - opportunites
         - analyste
         - analystes
         - economistes
@@ -154,14 +155,14 @@ linters:
               desc: an export has no path to the AI (RG-12, ADR-0005)
         news-knows-no-http:
           # The watch decides what to read and keeps what was announced, without knowing HTTP
-          # (extraction.FeedReader downloads), the image files or the AI: no path from the watch
+          # (extraction.FeedReader and FeedFinder download), the image files or the AI: no path from the watch
           # to the AI exists (RG-112, news-collect design D1, D13).
           files:
             - "**/internal/news/**"
             - "!$test" # the tests serve the feeds from httptest servers
           deny:
             - pkg: net/http
-              desc: only internal/extraction contacts sites; the watch reads feeds through extraction.FeedReader
+              desc: only internal/extraction contacts sites; the watch reads feeds through extraction.FeedReader and FeedFinder
             - pkg: github.com/ghislain95/hippo/backend/internal/httpapi
               desc: the watch sits below the transport and never sees the generated API code
             - pkg: github.com/ghislain95/hippo/backend/internal/assetfs

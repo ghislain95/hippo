@@ -1,6 +1,6 @@
 # ADR-0023 — Option « Privé » : jamais envoyé à l'IA
 
-- **Statut** : Accepté — complété par [ADR-0046](0046-voix-des-reels-par-voxtral.md) (le service qui transcrit la voix des reels)
+- **Statut** : Accepté — complété par [ADR-0047](0047-voix-des-reels-par-voxtral.md) (le service qui transcrit la voix des reels)
 - **Date** : 2026-10-11
 
 ## Contexte

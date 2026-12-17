@@ -541,7 +541,7 @@ func (e *env) launch() {
 	e.restart()
 	collector := news.NewCollector(news.Options{
 		Store: e.st, Reader: extraction.NewFeedReader(extraction.FeedReaderOptions{Policy: e.web.policy, Resolver: e.web, Version: "test"}),
-		Sources: e.sources, Location: e.zone(), Clock: e.clock, Logger: slog.New(slog.NewJSONHandler(e.logs, nil)), AfterRound: e.maker.Make,
+		Catalogue: e.catalogue(), Location: e.zone(), Clock: e.clock, Logger: slog.New(slog.NewJSONHandler(e.logs, nil)), AfterRound: e.maker.Make,
 	})
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{})
@@ -588,14 +588,19 @@ func (e *env) wantMade(want ...string) []store.Edition {
 	return editions
 }
 
-// user is a new user with the sources.
+// catalogue gives the sources, and the five topics, which use those that are not general.
+func (e *env) catalogue() store.FeedCatalogue {
+	return storetest.CatalogueOf(storetest.FiveTopics, e.sources...)
+}
+
+// user is a new user with the sources and the five topics.
 func (e *env) user(name string) string {
 	e.t.Helper()
 	id, err := e.st.CreateUser(e.t.Context(), name, "hash-"+name)
 	if err != nil {
 		e.t.Fatal(err)
 	}
-	if _, err := e.st.SyncFeeds(e.t.Context(), id, e.sources); err != nil {
+	if _, err := e.st.ApplyCatalogue(e.t.Context(), id, e.catalogue()); err != nil {
 		e.t.Fatal(err)
 	}
 	return id

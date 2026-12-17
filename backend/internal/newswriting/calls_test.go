@@ -117,8 +117,17 @@ func TestCosts(t *testing.T) {
 
 	t.Run("The cap of the editions is never passed", func(t *testing.T) {
 		e := aDay(t, fiveAM)
-		storetest.AddEditionCall(t, e.st, e.userID, e.paris("2026-12-10 05:00"), 0.999)
+		storetest.AddEditionCall(t, e.st, e.userID, e.paris("2026-12-10 05:00"), 1.499)
 		wantWithoutAI(t, e, "cap")
+	})
+
+	t.Run("the AI tells the edition until the cap of 1.50 $ is near", func(t *testing.T) {
+		e := aDay(t, fiveAM)
+		storetest.AddEditionCall(t, e.st, e.userID, e.paris("2026-12-10 05:00"), 1.47)
+		e.today()
+		if n := len(e.ai.requests("")); n != 4 {
+			t.Errorf("%d requests, want the 4 of a day", n)
+		}
 	})
 
 	t.Run("The monthly budget stops the editions too", func(t *testing.T) {
@@ -133,7 +142,7 @@ func TestCosts(t *testing.T) {
 		e := newEnv(t, "2027-02-01 05:00", marais, dune)
 		e.announce(marais, e.entry(barrage, "", "2027-02-01 04:00"))
 		e.announce(dune, e.entry(barrageToo, "", "2027-02-01 04:00"))
-		storetest.AddEditionCall(t, e.st, e.userID, e.paris("2027-01-31 23:30"), 1) // still January in Paris
+		storetest.AddEditionCall(t, e.st, e.userID, e.paris("2027-01-31 23:30"), 1.50) // still January in Paris
 		if made := e.today(); len(made.Stories) != 1 || len(made.Stories[0].Sentences) != 1 {
 			t.Errorf("edition %+v, want it told", made)
 		}
@@ -143,7 +152,7 @@ func TestCosts(t *testing.T) {
 		e := newEnv(t, "2027-02-01 05:00", marais, dune)
 		e.announce(marais, e.entry(barrage, "", "2027-02-01 04:00"))
 		e.announce(dune, e.entry(barrageToo, "", "2027-02-01 04:00"))
-		storetest.AddEditionCall(t, e.st, e.userID, e.paris("2027-02-01 00:30"), 1) // still January in UTC
+		storetest.AddEditionCall(t, e.st, e.userID, e.paris("2027-02-01 00:30"), 1.50) // still January in UTC
 		wantPlain(t, e.today().Stories[0])
 		if n := len(e.ai.requests("")); n != 0 {
 			t.Errorf("%d requests, want none", n)

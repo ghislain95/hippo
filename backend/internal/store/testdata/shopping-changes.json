@@ -1,0 +1,467 @@
+[
+  {
+    "name": "put_recipe: the lines of a new recipe arrive in their order, not ticked",
+    "list": [],
+    "changes": [
+      {"id": "01KCP000000000000000000C01", "put_recipe": {"item_id": "01KCP000000000000000000R01", "title": "Aloo gobi", "portions": 6, "lines": [{"id": "01KCP000000000000000000A01", "name": "pommes de terre", "quantity": "500 g", "factor": 1.5}, {"id": "01KCP000000000000000000A02", "name": "chou-fleur", "quantity": "1", "factor": 1.5}]}}
+    ],
+    "expected": [
+      {"id": "01KCP000000000000000000A01", "name": "pommes de terre", "quantity": "500 g", "ticked": false, "item_id": "01KCP000000000000000000R01", "recipe_title": "Aloo gobi", "portions": 6, "factor": 1.5},
+      {"id": "01KCP000000000000000000A02", "name": "chou-fleur", "quantity": "1", "ticked": false, "item_id": "01KCP000000000000000000R01", "recipe_title": "Aloo gobi", "portions": 6, "factor": 1.5}
+    ]
+  },
+  {
+    "name": "put_recipe: portions and a quantity may be null",
+    "list": [],
+    "changes": [
+      {"id": "01KCP000000000000000000C01", "put_recipe": {"item_id": "01KCP000000000000000000R02", "title": "Dahl de lentilles", "portions": null, "lines": [{"id": "01KCP000000000000000000A11", "name": "lentilles corail", "quantity": "200 g", "factor": 2}, {"id": "01KCP000000000000000000A12", "name": "sel", "quantity": null, "factor": 2}]}}
+    ],
+    "expected": [
+      {"id": "01KCP000000000000000000A11", "name": "lentilles corail", "quantity": "200 g", "ticked": false, "item_id": "01KCP000000000000000000R02", "recipe_title": "Dahl de lentilles", "portions": null, "factor": 2},
+      {"id": "01KCP000000000000000000A12", "name": "sel", "quantity": null, "ticked": false, "item_id": "01KCP000000000000000000R02", "recipe_title": "Dahl de lentilles", "portions": null, "factor": 2}
+    ]
+  },
+  {
+    "name": "put_recipe: a quantity the recipe no longer gives becomes null",
+    "list": [
+      {"id": "01KCP000000000000000000A01", "name": "pommes de terre", "quantity": "500 g", "ticked": true, "item_id": "01KCP000000000000000000R01", "recipe_title": "Aloo gobi", "portions": 6, "factor": 1.5}
+    ],
+    "changes": [
+      {"id": "01KCP000000000000000000C01", "put_recipe": {"item_id": "01KCP000000000000000000R01", "title": "Aloo gobi", "portions": null, "lines": [{"id": "01KCP000000000000000000A01", "name": "pommes de terre", "quantity": null, "factor": 2}]}}
+    ],
+    "expected": [
+      {"id": "01KCP000000000000000000A01", "name": "pommes de terre", "quantity": null, "ticked": true, "item_id": "01KCP000000000000000000R01", "recipe_title": "Aloo gobi", "portions": null, "factor": 2}
+    ]
+  },
+  {
+    "name": "put_recipe: a second recipe comes after what is there",
+    "list": [
+      {"id": "01KCP000000000000000000A01", "name": "pommes de terre", "quantity": "500 g", "ticked": false, "item_id": "01KCP000000000000000000R01", "recipe_title": "Aloo gobi", "portions": 6, "factor": 1.5},
+      {"id": "01KCP000000000000000000A21", "name": "café", "quantity": null, "ticked": false, "item_id": null, "recipe_title": null, "portions": null, "factor": null}
+    ],
+    "changes": [
+      {"id": "01KCP000000000000000000C01", "put_recipe": {"item_id": "01KCP000000000000000000R02", "title": "Dahl de lentilles", "portions": null, "lines": [{"id": "01KCP000000000000000000A11", "name": "lentilles corail", "quantity": "200 g", "factor": 2}]}}
+    ],
+    "expected": [
+      {"id": "01KCP000000000000000000A01", "name": "pommes de terre", "quantity": "500 g", "ticked": false, "item_id": "01KCP000000000000000000R01", "recipe_title": "Aloo gobi", "portions": 6, "factor": 1.5},
+      {"id": "01KCP000000000000000000A21", "name": "café", "quantity": null, "ticked": false, "item_id": null, "recipe_title": null, "portions": null, "factor": null},
+      {"id": "01KCP000000000000000000A11", "name": "lentilles corail", "quantity": "200 g", "ticked": false, "item_id": "01KCP000000000000000000R02", "recipe_title": "Dahl de lentilles", "portions": null, "factor": 2}
+    ]
+  },
+  {
+    "name": "put_recipe: put again, a line keeps its place and its tick, a new one arrives at the end",
+    "list": [
+      {"id": "01KCP000000000000000000A01", "name": "pommes de terre", "quantity": "500 g", "ticked": true, "item_id": "01KCP000000000000000000R01", "recipe_title": "Aloo gobi", "portions": 6, "factor": 1.5},
+      {"id": "01KCP000000000000000000A02", "name": "chou-fleur", "quantity": "1", "ticked": false, "item_id": "01KCP000000000000000000R01", "recipe_title": "Aloo gobi", "portions": 6, "factor": 1.5},
+      {"id": "01KCP000000000000000000A21", "name": "café", "quantity": null, "ticked": false, "item_id": null, "recipe_title": null, "portions": null, "factor": null}
+    ],
+    "changes": [
+      {"id": "01KCP000000000000000000C01", "put_recipe": {"item_id": "01KCP000000000000000000R01", "title": "Aloo gobi", "portions": 8, "lines": [{"id": "01KCP000000000000000000A01", "name": "pommes de terre", "quantity": "500 g", "factor": 2}, {"id": "01KCP000000000000000000A02", "name": "chou-fleur", "quantity": "1", "factor": 2}, {"id": "01KCP000000000000000000A03", "name": "oignon", "quantity": "1", "factor": 2}]}}
+    ],
+    "expected": [
+      {"id": "01KCP000000000000000000A01", "name": "pommes de terre", "quantity": "500 g", "ticked": true, "item_id": "01KCP000000000000000000R01", "recipe_title": "Aloo gobi", "portions": 8, "factor": 2},
+      {"id": "01KCP000000000000000000A02", "name": "chou-fleur", "quantity": "1", "ticked": false, "item_id": "01KCP000000000000000000R01", "recipe_title": "Aloo gobi", "portions": 8, "factor": 2},
+      {"id": "01KCP000000000000000000A21", "name": "café", "quantity": null, "ticked": false, "item_id": null, "recipe_title": null, "portions": null, "factor": null},
+      {"id": "01KCP000000000000000000A03", "name": "oignon", "quantity": "1", "ticked": false, "item_id": "01KCP000000000000000000R01", "recipe_title": "Aloo gobi", "portions": 8, "factor": 2}
+    ]
+  },
+  {
+    "name": "put_recipe: put again, the title, a name and a quantity are those of the change",
+    "list": [
+      {"id": "01KCP000000000000000000A01", "name": "pommes de terre", "quantity": "500 g", "ticked": true, "item_id": "01KCP000000000000000000R01", "recipe_title": "Aloo gobi", "portions": 6, "factor": 1.5}
+    ],
+    "changes": [
+      {"id": "01KCP000000000000000000C01", "put_recipe": {"item_id": "01KCP000000000000000000R01", "title": "Aloo gobi maison", "portions": 6, "lines": [{"id": "01KCP000000000000000000A01", "name": "pommes de terre à chair ferme", "quantity": "600 g", "factor": 1.5}]}}
+    ],
+    "expected": [
+      {"id": "01KCP000000000000000000A01", "name": "pommes de terre à chair ferme", "quantity": "600 g", "ticked": true, "item_id": "01KCP000000000000000000R01", "recipe_title": "Aloo gobi maison", "portions": 6, "factor": 1.5}
+    ]
+  },
+  {
+    "name": "put_recipe: two lines of different factors keep each its own",
+    "list": [
+      {"id": "01KCP000000000000000000A01", "name": "pommes de terre", "quantity": "500 g", "ticked": false, "item_id": "01KCP000000000000000000R01", "recipe_title": "Aloo gobi", "portions": 6, "factor": 1.5},
+      {"id": "01KCP000000000000000000A02", "name": "chou-fleur", "quantity": "1", "ticked": true, "item_id": "01KCP000000000000000000R01", "recipe_title": "Aloo gobi", "portions": 6, "factor": 1.5}
+    ],
+    "changes": [
+      {"id": "01KCP000000000000000000C01", "put_recipe": {"item_id": "01KCP000000000000000000R01", "title": "Aloo gobi", "portions": 8, "lines": [{"id": "01KCP000000000000000000A01", "name": "pommes de terre", "quantity": "500 g", "factor": 2}, {"id": "01KCP000000000000000000A02", "name": "chou-fleur", "quantity": "1", "factor": 1.5}]}}
+    ],
+    "expected": [
+      {"id": "01KCP000000000000000000A01", "name": "pommes de terre", "quantity": "500 g", "ticked": false, "item_id": "01KCP000000000000000000R01", "recipe_title": "Aloo gobi", "portions": 8, "factor": 2},
+      {"id": "01KCP000000000000000000A02", "name": "chou-fleur", "quantity": "1", "ticked": true, "item_id": "01KCP000000000000000000R01", "recipe_title": "Aloo gobi", "portions": 8, "factor": 1.5}
+    ]
+  },
+  {
+    "name": "put_recipe: put again in another order, the lines keep their places",
+    "list": [
+      {"id": "01KCP000000000000000000A01", "name": "pommes de terre", "quantity": "500 g", "ticked": false, "item_id": "01KCP000000000000000000R01", "recipe_title": "Aloo gobi", "portions": 6, "factor": 1.5},
+      {"id": "01KCP000000000000000000A02", "name": "chou-fleur", "quantity": "1", "ticked": false, "item_id": "01KCP000000000000000000R01", "recipe_title": "Aloo gobi", "portions": 6, "factor": 1.5}
+    ],
+    "changes": [
+      {"id": "01KCP000000000000000000C01", "put_recipe": {"item_id": "01KCP000000000000000000R01", "title": "Aloo gobi", "portions": 6, "lines": [{"id": "01KCP000000000000000000A02", "name": "chou-fleur", "quantity": "1", "factor": 1.5}, {"id": "01KCP000000000000000000A01", "name": "pommes de terre", "quantity": "500 g", "factor": 1.5}]}}
+    ],
+    "expected": [
+      {"id": "01KCP000000000000000000A01", "name": "pommes de terre", "quantity": "500 g", "ticked": false, "item_id": "01KCP000000000000000000R01", "recipe_title": "Aloo gobi", "portions": 6, "factor": 1.5},
+      {"id": "01KCP000000000000000000A02", "name": "chou-fleur", "quantity": "1", "ticked": false, "item_id": "01KCP000000000000000000R01", "recipe_title": "Aloo gobi", "portions": 6, "factor": 1.5}
+    ]
+  },
+  {
+    "name": "put_recipe: the lines left out leave the list, those of another recipe and those typed by hand stay",
+    "list": [
+      {"id": "01KCP000000000000000000A01", "name": "pommes de terre", "quantity": "500 g", "ticked": false, "item_id": "01KCP000000000000000000R01", "recipe_title": "Aloo gobi", "portions": 6, "factor": 1.5},
+      {"id": "01KCP000000000000000000A11", "name": "oignon", "quantity": "1", "ticked": false, "item_id": "01KCP000000000000000000R02", "recipe_title": "Dahl de lentilles", "portions": null, "factor": 2},
+      {"id": "01KCP000000000000000000A02", "name": "chou-fleur", "quantity": "1", "ticked": true, "item_id": "01KCP000000000000000000R01", "recipe_title": "Aloo gobi", "portions": 6, "factor": 1.5},
+      {"id": "01KCP000000000000000000A21", "name": "café", "quantity": null, "ticked": false, "item_id": null, "recipe_title": null, "portions": null, "factor": null}
+    ],
+    "changes": [
+      {"id": "01KCP000000000000000000C01", "put_recipe": {"item_id": "01KCP000000000000000000R01", "title": "Aloo gobi", "portions": 6, "lines": [{"id": "01KCP000000000000000000A01", "name": "pommes de terre", "quantity": "500 g", "factor": 1.5}]}}
+    ],
+    "expected": [
+      {"id": "01KCP000000000000000000A01", "name": "pommes de terre", "quantity": "500 g", "ticked": false, "item_id": "01KCP000000000000000000R01", "recipe_title": "Aloo gobi", "portions": 6, "factor": 1.5},
+      {"id": "01KCP000000000000000000A11", "name": "oignon", "quantity": "1", "ticked": false, "item_id": "01KCP000000000000000000R02", "recipe_title": "Dahl de lentilles", "portions": null, "factor": 2},
+      {"id": "01KCP000000000000000000A21", "name": "café", "quantity": null, "ticked": false, "item_id": null, "recipe_title": null, "portions": null, "factor": null}
+    ]
+  },
+  {
+    "name": "put_recipe: a recipe all bought, put again with new ids, starts from new lines",
+    "list": [
+      {"id": "01KCP000000000000000000A01", "name": "pommes de terre", "quantity": "500 g", "ticked": true, "item_id": "01KCP000000000000000000R01", "recipe_title": "Aloo gobi", "portions": 6, "factor": 1.5},
+      {"id": "01KCP000000000000000000A02", "name": "chou-fleur", "quantity": "1", "ticked": true, "item_id": "01KCP000000000000000000R01", "recipe_title": "Aloo gobi", "portions": 6, "factor": 1.5},
+      {"id": "01KCP000000000000000000A21", "name": "café", "quantity": null, "ticked": false, "item_id": null, "recipe_title": null, "portions": null, "factor": null}
+    ],
+    "changes": [
+      {"id": "01KCP000000000000000000C01", "put_recipe": {"item_id": "01KCP000000000000000000R01", "title": "Aloo gobi", "portions": 6, "lines": [{"id": "01KCP000000000000000000A03", "name": "pommes de terre", "quantity": "500 g", "factor": 1.5}, {"id": "01KCP000000000000000000A04", "name": "chou-fleur", "quantity": "1", "factor": 1.5}]}}
+    ],
+    "expected": [
+      {"id": "01KCP000000000000000000A21", "name": "café", "quantity": null, "ticked": false, "item_id": null, "recipe_title": null, "portions": null, "factor": null},
+      {"id": "01KCP000000000000000000A03", "name": "pommes de terre", "quantity": "500 g", "ticked": false, "item_id": "01KCP000000000000000000R01", "recipe_title": "Aloo gobi", "portions": 6, "factor": 1.5},
+      {"id": "01KCP000000000000000000A04", "name": "chou-fleur", "quantity": "1", "ticked": false, "item_id": "01KCP000000000000000000R01", "recipe_title": "Aloo gobi", "portions": 6, "factor": 1.5}
+    ]
+  },
+  {
+    "name": "put_recipe: a line of another recipe moves to this one, with its place and its tick",
+    "list": [
+      {"id": "01KCP000000000000000000A01", "name": "pommes de terre", "quantity": "500 g", "ticked": false, "item_id": "01KCP000000000000000000R01", "recipe_title": "Aloo gobi", "portions": 6, "factor": 1.5},
+      {"id": "01KCP000000000000000000A02", "name": "oignon", "quantity": "1", "ticked": true, "item_id": "01KCP000000000000000000R01", "recipe_title": "Aloo gobi", "portions": 6, "factor": 1.5},
+      {"id": "01KCP000000000000000000A21", "name": "café", "quantity": null, "ticked": false, "item_id": null, "recipe_title": null, "portions": null, "factor": null}
+    ],
+    "changes": [
+      {"id": "01KCP000000000000000000C01", "put_recipe": {"item_id": "01KCP000000000000000000R02", "title": "Dahl de lentilles", "portions": null, "lines": [{"id": "01KCP000000000000000000A11", "name": "lentilles corail", "quantity": "200 g", "factor": 2}, {"id": "01KCP000000000000000000A02", "name": "oignon", "quantity": "2", "factor": 2}]}}
+    ],
+    "expected": [
+      {"id": "01KCP000000000000000000A01", "name": "pommes de terre", "quantity": "500 g", "ticked": false, "item_id": "01KCP000000000000000000R01", "recipe_title": "Aloo gobi", "portions": 6, "factor": 1.5},
+      {"id": "01KCP000000000000000000A02", "name": "oignon", "quantity": "2", "ticked": true, "item_id": "01KCP000000000000000000R02", "recipe_title": "Dahl de lentilles", "portions": null, "factor": 2},
+      {"id": "01KCP000000000000000000A21", "name": "café", "quantity": null, "ticked": false, "item_id": null, "recipe_title": null, "portions": null, "factor": null},
+      {"id": "01KCP000000000000000000A11", "name": "lentilles corail", "quantity": "200 g", "ticked": false, "item_id": "01KCP000000000000000000R02", "recipe_title": "Dahl de lentilles", "portions": null, "factor": 2}
+    ]
+  },
+  {
+    "name": "put_recipe: a line moved to another recipe is no longer one of the first",
+    "list": [
+      {"id": "01KCP000000000000000000A01", "name": "pommes de terre", "quantity": "500 g", "ticked": false, "item_id": "01KCP000000000000000000R01", "recipe_title": "Aloo gobi", "portions": 6, "factor": 1.5},
+      {"id": "01KCP000000000000000000A02", "name": "oignon", "quantity": "1", "ticked": false, "item_id": "01KCP000000000000000000R01", "recipe_title": "Aloo gobi", "portions": 6, "factor": 1.5}
+    ],
+    "changes": [
+      {"id": "01KCP000000000000000000C01", "put_recipe": {"item_id": "01KCP000000000000000000R02", "title": "Dahl de lentilles", "portions": null, "lines": [{"id": "01KCP000000000000000000A02", "name": "oignon", "quantity": "1", "factor": 2}]}},
+      {"id": "01KCP000000000000000000C02", "put_recipe": {"item_id": "01KCP000000000000000000R01", "title": "Aloo gobi", "portions": 6, "lines": [{"id": "01KCP000000000000000000A01", "name": "pommes de terre", "quantity": "500 g", "factor": 1.5}]}}
+    ],
+    "expected": [
+      {"id": "01KCP000000000000000000A01", "name": "pommes de terre", "quantity": "500 g", "ticked": false, "item_id": "01KCP000000000000000000R01", "recipe_title": "Aloo gobi", "portions": 6, "factor": 1.5},
+      {"id": "01KCP000000000000000000A02", "name": "oignon", "quantity": "1", "ticked": false, "item_id": "01KCP000000000000000000R02", "recipe_title": "Dahl de lentilles", "portions": null, "factor": 2}
+    ]
+  },
+  {
+    "name": "put_recipe: a line typed by hand becomes one of the recipe",
+    "list": [
+      {"id": "01KCP000000000000000000A21", "name": "oignon", "quantity": null, "ticked": true, "item_id": null, "recipe_title": null, "portions": null, "factor": null}
+    ],
+    "changes": [
+      {"id": "01KCP000000000000000000C01", "put_recipe": {"item_id": "01KCP000000000000000000R01", "title": "Aloo gobi", "portions": 6, "lines": [{"id": "01KCP000000000000000000A21", "name": "oignon", "quantity": "1", "factor": 1.5}]}}
+    ],
+    "expected": [
+      {"id": "01KCP000000000000000000A21", "name": "oignon", "quantity": "1", "ticked": true, "item_id": "01KCP000000000000000000R01", "recipe_title": "Aloo gobi", "portions": 6, "factor": 1.5}
+    ]
+  },
+  {
+    "name": "put_recipe: twice in one request, the last one holds",
+    "list": [],
+    "changes": [
+      {"id": "01KCP000000000000000000C01", "put_recipe": {"item_id": "01KCP000000000000000000R01", "title": "Aloo gobi", "portions": 6, "lines": [{"id": "01KCP000000000000000000A01", "name": "pommes de terre", "quantity": "500 g", "factor": 1.5}, {"id": "01KCP000000000000000000A02", "name": "chou-fleur", "quantity": "1", "factor": 1.5}]}},
+      {"id": "01KCP000000000000000000C02", "put_recipe": {"item_id": "01KCP000000000000000000R01", "title": "Aloo gobi", "portions": 8, "lines": [{"id": "01KCP000000000000000000A02", "name": "chou-fleur", "quantity": "1", "factor": 2}, {"id": "01KCP000000000000000000A03", "name": "oignon", "quantity": "1", "factor": 2}]}}
+    ],
+    "expected": [
+      {"id": "01KCP000000000000000000A02", "name": "chou-fleur", "quantity": "1", "ticked": false, "item_id": "01KCP000000000000000000R01", "recipe_title": "Aloo gobi", "portions": 8, "factor": 2},
+      {"id": "01KCP000000000000000000A03", "name": "oignon", "quantity": "1", "ticked": false, "item_id": "01KCP000000000000000000R01", "recipe_title": "Aloo gobi", "portions": 8, "factor": 2}
+    ]
+  },
+  {
+    "name": "put_recipe: after a tick, the tick is kept",
+    "list": [
+      {"id": "01KCP000000000000000000A01", "name": "pommes de terre", "quantity": "500 g", "ticked": false, "item_id": "01KCP000000000000000000R01", "recipe_title": "Aloo gobi", "portions": 6, "factor": 1.5}
+    ],
+    "changes": [
+      {"id": "01KCP000000000000000000C01", "tick": {"ids": ["01KCP000000000000000000A01"], "ticked": true}},
+      {"id": "01KCP000000000000000000C02", "put_recipe": {"item_id": "01KCP000000000000000000R01", "title": "Aloo gobi", "portions": 8, "lines": [{"id": "01KCP000000000000000000A01", "name": "pommes de terre", "quantity": "500 g", "factor": 2}]}}
+    ],
+    "expected": [
+      {"id": "01KCP000000000000000000A01", "name": "pommes de terre", "quantity": "500 g", "ticked": true, "item_id": "01KCP000000000000000000R01", "recipe_title": "Aloo gobi", "portions": 8, "factor": 2}
+    ]
+  },
+  {
+    "name": "put_recipe: after a removal, the line arrives again at the end, not ticked",
+    "list": [
+      {"id": "01KCP000000000000000000A01", "name": "pommes de terre", "quantity": "500 g", "ticked": true, "item_id": "01KCP000000000000000000R01", "recipe_title": "Aloo gobi", "portions": 6, "factor": 1.5},
+      {"id": "01KCP000000000000000000A21", "name": "café", "quantity": null, "ticked": false, "item_id": null, "recipe_title": null, "portions": null, "factor": null}
+    ],
+    "changes": [
+      {"id": "01KCP000000000000000000C01", "remove": {"ids": ["01KCP000000000000000000A01"]}},
+      {"id": "01KCP000000000000000000C02", "put_recipe": {"item_id": "01KCP000000000000000000R01", "title": "Aloo gobi", "portions": 6, "lines": [{"id": "01KCP000000000000000000A01", "name": "pommes de terre", "quantity": "500 g", "factor": 1.5}]}}
+    ],
+    "expected": [
+      {"id": "01KCP000000000000000000A21", "name": "café", "quantity": null, "ticked": false, "item_id": null, "recipe_title": null, "portions": null, "factor": null},
+      {"id": "01KCP000000000000000000A01", "name": "pommes de terre", "quantity": "500 g", "ticked": false, "item_id": "01KCP000000000000000000R01", "recipe_title": "Aloo gobi", "portions": 6, "factor": 1.5}
+    ]
+  },
+  {
+    "name": "add_line: a line typed by hand arrives at the end, not ticked",
+    "list": [
+      {"id": "01KCP000000000000000000A01", "name": "pommes de terre", "quantity": "500 g", "ticked": true, "item_id": "01KCP000000000000000000R01", "recipe_title": "Aloo gobi", "portions": 6, "factor": 1.5}
+    ],
+    "changes": [
+      {"id": "01KCP000000000000000000C01", "add_line": {"id": "01KCP000000000000000000A21", "name": "café"}}
+    ],
+    "expected": [
+      {"id": "01KCP000000000000000000A01", "name": "pommes de terre", "quantity": "500 g", "ticked": true, "item_id": "01KCP000000000000000000R01", "recipe_title": "Aloo gobi", "portions": 6, "factor": 1.5},
+      {"id": "01KCP000000000000000000A21", "name": "café", "quantity": null, "ticked": false, "item_id": null, "recipe_title": null, "portions": null, "factor": null}
+    ]
+  },
+  {
+    "name": "add_line: an id already there changes nothing, typed by hand or of a recipe",
+    "list": [
+      {"id": "01KCP000000000000000000A21", "name": "café", "quantity": null, "ticked": true, "item_id": null, "recipe_title": null, "portions": null, "factor": null},
+      {"id": "01KCP000000000000000000A01", "name": "pommes de terre", "quantity": "500 g", "ticked": false, "item_id": "01KCP000000000000000000R01", "recipe_title": "Aloo gobi", "portions": 6, "factor": 1.5}
+    ],
+    "changes": [
+      {"id": "01KCP000000000000000000C01", "add_line": {"id": "01KCP000000000000000000A21", "name": "thé"}},
+      {"id": "01KCP000000000000000000C02", "add_line": {"id": "01KCP000000000000000000A01", "name": "thé"}}
+    ],
+    "expected": [
+      {"id": "01KCP000000000000000000A21", "name": "café", "quantity": null, "ticked": true, "item_id": null, "recipe_title": null, "portions": null, "factor": null},
+      {"id": "01KCP000000000000000000A01", "name": "pommes de terre", "quantity": "500 g", "ticked": false, "item_id": "01KCP000000000000000000R01", "recipe_title": "Aloo gobi", "portions": 6, "factor": 1.5}
+    ]
+  },
+  {
+    "name": "add_line: twice the same id in one request adds the first only",
+    "list": [],
+    "changes": [
+      {"id": "01KCP000000000000000000C01", "add_line": {"id": "01KCP000000000000000000A21", "name": "café"}},
+      {"id": "01KCP000000000000000000C02", "add_line": {"id": "01KCP000000000000000000A21", "name": "thé"}}
+    ],
+    "expected": [
+      {"id": "01KCP000000000000000000A21", "name": "café", "quantity": null, "ticked": false, "item_id": null, "recipe_title": null, "portions": null, "factor": null}
+    ]
+  },
+  {
+    "name": "add_line: two lines of the same name are two lines",
+    "list": [],
+    "changes": [
+      {"id": "01KCP000000000000000000C01", "add_line": {"id": "01KCP000000000000000000A21", "name": "café"}},
+      {"id": "01KCP000000000000000000C02", "add_line": {"id": "01KCP000000000000000000A22", "name": "café"}}
+    ],
+    "expected": [
+      {"id": "01KCP000000000000000000A21", "name": "café", "quantity": null, "ticked": false, "item_id": null, "recipe_title": null, "portions": null, "factor": null},
+      {"id": "01KCP000000000000000000A22", "name": "café", "quantity": null, "ticked": false, "item_id": null, "recipe_title": null, "portions": null, "factor": null}
+    ]
+  },
+  {
+    "name": "add_line: after its removal, the line arrives again at the end",
+    "list": [
+      {"id": "01KCP000000000000000000A21", "name": "café", "quantity": null, "ticked": true, "item_id": null, "recipe_title": null, "portions": null, "factor": null},
+      {"id": "01KCP000000000000000000A22", "name": "éponges", "quantity": null, "ticked": false, "item_id": null, "recipe_title": null, "portions": null, "factor": null}
+    ],
+    "changes": [
+      {"id": "01KCP000000000000000000C01", "remove": {"ids": ["01KCP000000000000000000A21"]}},
+      {"id": "01KCP000000000000000000C02", "add_line": {"id": "01KCP000000000000000000A21", "name": "café"}}
+    ],
+    "expected": [
+      {"id": "01KCP000000000000000000A22", "name": "éponges", "quantity": null, "ticked": false, "item_id": null, "recipe_title": null, "portions": null, "factor": null},
+      {"id": "01KCP000000000000000000A21", "name": "café", "quantity": null, "ticked": false, "item_id": null, "recipe_title": null, "portions": null, "factor": null}
+    ]
+  },
+  {
+    "name": "tick: the lines still there are ticked, an unknown id and a repeated one change nothing more",
+    "list": [
+      {"id": "01KCP000000000000000000A01", "name": "pommes de terre", "quantity": "500 g", "ticked": false, "item_id": "01KCP000000000000000000R01", "recipe_title": "Aloo gobi", "portions": 6, "factor": 1.5},
+      {"id": "01KCP000000000000000000A21", "name": "café", "quantity": null, "ticked": false, "item_id": null, "recipe_title": null, "portions": null, "factor": null},
+      {"id": "01KCP000000000000000000A22", "name": "éponges", "quantity": null, "ticked": false, "item_id": null, "recipe_title": null, "portions": null, "factor": null}
+    ],
+    "changes": [
+      {"id": "01KCP000000000000000000C01", "tick": {"ids": ["01KCP000000000000000000A21", "01KCP000000000000000000A99", "01KCP000000000000000000A01", "01KCP000000000000000000A21"], "ticked": true}}
+    ],
+    "expected": [
+      {"id": "01KCP000000000000000000A01", "name": "pommes de terre", "quantity": "500 g", "ticked": true, "item_id": "01KCP000000000000000000R01", "recipe_title": "Aloo gobi", "portions": 6, "factor": 1.5},
+      {"id": "01KCP000000000000000000A21", "name": "café", "quantity": null, "ticked": true, "item_id": null, "recipe_title": null, "portions": null, "factor": null},
+      {"id": "01KCP000000000000000000A22", "name": "éponges", "quantity": null, "ticked": false, "item_id": null, "recipe_title": null, "portions": null, "factor": null}
+    ]
+  },
+  {
+    "name": "tick: a line already ticked stays ticked, and is unticked by false",
+    "list": [
+      {"id": "01KCP000000000000000000A21", "name": "café", "quantity": null, "ticked": true, "item_id": null, "recipe_title": null, "portions": null, "factor": null},
+      {"id": "01KCP000000000000000000A22", "name": "éponges", "quantity": null, "ticked": true, "item_id": null, "recipe_title": null, "portions": null, "factor": null}
+    ],
+    "changes": [
+      {"id": "01KCP000000000000000000C01", "tick": {"ids": ["01KCP000000000000000000A21", "01KCP000000000000000000A22"], "ticked": true}},
+      {"id": "01KCP000000000000000000C02", "tick": {"ids": ["01KCP000000000000000000A22"], "ticked": false}}
+    ],
+    "expected": [
+      {"id": "01KCP000000000000000000A21", "name": "café", "quantity": null, "ticked": true, "item_id": null, "recipe_title": null, "portions": null, "factor": null},
+      {"id": "01KCP000000000000000000A22", "name": "éponges", "quantity": null, "ticked": false, "item_id": null, "recipe_title": null, "portions": null, "factor": null}
+    ]
+  },
+  {
+    "name": "tick: an empty list stays empty",
+    "list": [],
+    "changes": [
+      {"id": "01KCP000000000000000000C01", "tick": {"ids": ["01KCP000000000000000000A21"], "ticked": true}}
+    ],
+    "expected": []
+  },
+  {
+    "name": "tick: after put_recipe, a line whose amount grows is unticked by its own change",
+    "list": [
+      {"id": "01KCP000000000000000000A01", "name": "pommes de terre", "quantity": "500 g", "ticked": true, "item_id": "01KCP000000000000000000R01", "recipe_title": "Aloo gobi", "portions": 6, "factor": 1.5},
+      {"id": "01KCP000000000000000000A02", "name": "chou-fleur", "quantity": "1", "ticked": true, "item_id": "01KCP000000000000000000R01", "recipe_title": "Aloo gobi", "portions": 6, "factor": 1.5}
+    ],
+    "changes": [
+      {"id": "01KCP000000000000000000C01", "put_recipe": {"item_id": "01KCP000000000000000000R01", "title": "Aloo gobi", "portions": 8, "lines": [{"id": "01KCP000000000000000000A01", "name": "pommes de terre", "quantity": "500 g", "factor": 2}, {"id": "01KCP000000000000000000A02", "name": "chou-fleur", "quantity": "1", "factor": 2}]}},
+      {"id": "01KCP000000000000000000C02", "tick": {"ids": ["01KCP000000000000000000A01"], "ticked": false}}
+    ],
+    "expected": [
+      {"id": "01KCP000000000000000000A01", "name": "pommes de terre", "quantity": "500 g", "ticked": false, "item_id": "01KCP000000000000000000R01", "recipe_title": "Aloo gobi", "portions": 8, "factor": 2},
+      {"id": "01KCP000000000000000000A02", "name": "chou-fleur", "quantity": "1", "ticked": true, "item_id": "01KCP000000000000000000R01", "recipe_title": "Aloo gobi", "portions": 8, "factor": 2}
+    ]
+  },
+  {
+    "name": "tick: after put_recipe, a line left out does not come back",
+    "list": [
+      {"id": "01KCP000000000000000000A01", "name": "pommes de terre", "quantity": "500 g", "ticked": false, "item_id": "01KCP000000000000000000R01", "recipe_title": "Aloo gobi", "portions": 6, "factor": 1.5},
+      {"id": "01KCP000000000000000000A02", "name": "chou-fleur", "quantity": "1", "ticked": false, "item_id": "01KCP000000000000000000R01", "recipe_title": "Aloo gobi", "portions": 6, "factor": 1.5}
+    ],
+    "changes": [
+      {"id": "01KCP000000000000000000C01", "put_recipe": {"item_id": "01KCP000000000000000000R01", "title": "Aloo gobi", "portions": 6, "lines": [{"id": "01KCP000000000000000000A01", "name": "pommes de terre", "quantity": "500 g", "factor": 1.5}]}},
+      {"id": "01KCP000000000000000000C02", "tick": {"ids": ["01KCP000000000000000000A02", "01KCP000000000000000000A01"], "ticked": true}}
+    ],
+    "expected": [
+      {"id": "01KCP000000000000000000A01", "name": "pommes de terre", "quantity": "500 g", "ticked": true, "item_id": "01KCP000000000000000000R01", "recipe_title": "Aloo gobi", "portions": 6, "factor": 1.5}
+    ]
+  },
+  {
+    "name": "tick: after a removal, the line does not come back",
+    "list": [
+      {"id": "01KCP000000000000000000A21", "name": "café", "quantity": null, "ticked": false, "item_id": null, "recipe_title": null, "portions": null, "factor": null},
+      {"id": "01KCP000000000000000000A22", "name": "éponges", "quantity": null, "ticked": false, "item_id": null, "recipe_title": null, "portions": null, "factor": null}
+    ],
+    "changes": [
+      {"id": "01KCP000000000000000000C01", "remove": {"ids": ["01KCP000000000000000000A21"]}},
+      {"id": "01KCP000000000000000000C02", "tick": {"ids": ["01KCP000000000000000000A21", "01KCP000000000000000000A22"], "ticked": true}}
+    ],
+    "expected": [
+      {"id": "01KCP000000000000000000A22", "name": "éponges", "quantity": null, "ticked": true, "item_id": null, "recipe_title": null, "portions": null, "factor": null}
+    ]
+  },
+  {
+    "name": "remove: the lines still there leave, an unknown id and a repeated one change nothing more",
+    "list": [
+      {"id": "01KCP000000000000000000A01", "name": "pommes de terre", "quantity": "500 g", "ticked": false, "item_id": "01KCP000000000000000000R01", "recipe_title": "Aloo gobi", "portions": 6, "factor": 1.5},
+      {"id": "01KCP000000000000000000A02", "name": "chou-fleur", "quantity": "1", "ticked": true, "item_id": "01KCP000000000000000000R01", "recipe_title": "Aloo gobi", "portions": 6, "factor": 1.5},
+      {"id": "01KCP000000000000000000A21", "name": "café", "quantity": null, "ticked": false, "item_id": null, "recipe_title": null, "portions": null, "factor": null}
+    ],
+    "changes": [
+      {"id": "01KCP000000000000000000C01", "remove": {"ids": ["01KCP000000000000000000A02", "01KCP000000000000000000A99", "01KCP000000000000000000A21", "01KCP000000000000000000A02"]}}
+    ],
+    "expected": [
+      {"id": "01KCP000000000000000000A01", "name": "pommes de terre", "quantity": "500 g", "ticked": false, "item_id": "01KCP000000000000000000R01", "recipe_title": "Aloo gobi", "portions": 6, "factor": 1.5}
+    ]
+  },
+  {
+    "name": "remove: every line gone, the list is empty",
+    "list": [
+      {"id": "01KCP000000000000000000A01", "name": "pommes de terre", "quantity": "500 g", "ticked": false, "item_id": "01KCP000000000000000000R01", "recipe_title": "Aloo gobi", "portions": 6, "factor": 1.5},
+      {"id": "01KCP000000000000000000A21", "name": "café", "quantity": null, "ticked": false, "item_id": null, "recipe_title": null, "portions": null, "factor": null}
+    ],
+    "changes": [
+      {"id": "01KCP000000000000000000C01", "remove": {"ids": ["01KCP000000000000000000A01", "01KCP000000000000000000A21"]}}
+    ],
+    "expected": []
+  },
+  {
+    "name": "remove: after add_line, the line is gone",
+    "list": [],
+    "changes": [
+      {"id": "01KCP000000000000000000C01", "add_line": {"id": "01KCP000000000000000000A21", "name": "café"}},
+      {"id": "01KCP000000000000000000C02", "add_line": {"id": "01KCP000000000000000000A22", "name": "éponges"}},
+      {"id": "01KCP000000000000000000C03", "remove": {"ids": ["01KCP000000000000000000A21"]}}
+    ],
+    "expected": [
+      {"id": "01KCP000000000000000000A22", "name": "éponges", "quantity": null, "ticked": false, "item_id": null, "recipe_title": null, "portions": null, "factor": null}
+    ]
+  },
+  {
+    "name": "a change sent twice in one request is applied once, and the next ones still are",
+    "list": [],
+    "changes": [
+      {"id": "01KCP000000000000000000C01", "add_line": {"id": "01KCP000000000000000000A21", "name": "café"}},
+      {"id": "01KCP000000000000000000C02", "remove": {"ids": ["01KCP000000000000000000A21"]}},
+      {"id": "01KCP000000000000000000C01", "add_line": {"id": "01KCP000000000000000000A21", "name": "café"}},
+      {"id": "01KCP000000000000000000C03", "add_line": {"id": "01KCP000000000000000000A22", "name": "éponges"}}
+    ],
+    "expected": [
+      {"id": "01KCP000000000000000000A22", "name": "éponges", "quantity": null, "ticked": false, "item_id": null, "recipe_title": null, "portions": null, "factor": null}
+    ]
+  },
+  {
+    "name": "a change id already applied is skipped whatever the change holds",
+    "list": [
+      {"id": "01KCP000000000000000000A21", "name": "café", "quantity": null, "ticked": false, "item_id": null, "recipe_title": null, "portions": null, "factor": null}
+    ],
+    "changes": [
+      {"id": "01KCP000000000000000000C01", "tick": {"ids": ["01KCP000000000000000000A21"], "ticked": true}},
+      {"id": "01KCP000000000000000000C01", "remove": {"ids": ["01KCP000000000000000000A21"]}},
+      {"id": "01KCP000000000000000000C01", "put_recipe": {"item_id": "01KCP000000000000000000R01", "title": "Aloo gobi", "portions": 6, "lines": [{"id": "01KCP000000000000000000A01", "name": "pommes de terre", "quantity": "500 g", "factor": 1.5}]}}
+    ],
+    "expected": [
+      {"id": "01KCP000000000000000000A21", "name": "café", "quantity": null, "ticked": true, "item_id": null, "recipe_title": null, "portions": null, "factor": null}
+    ]
+  },
+  {
+    "name": "a recipe sent twice does not bring back what was bought and removed meanwhile",
+    "list": [
+      {"id": "01KCP000000000000000000A21", "name": "café", "quantity": null, "ticked": false, "item_id": null, "recipe_title": null, "portions": null, "factor": null}
+    ],
+    "changes": [
+      {"id": "01KCP000000000000000000C01", "put_recipe": {"item_id": "01KCP000000000000000000R01", "title": "Aloo gobi", "portions": 6, "lines": [{"id": "01KCP000000000000000000A01", "name": "pommes de terre", "quantity": "500 g", "factor": 1.5}, {"id": "01KCP000000000000000000A02", "name": "chou-fleur", "quantity": "1", "factor": 1.5}]}},
+      {"id": "01KCP000000000000000000C02", "tick": {"ids": ["01KCP000000000000000000A01", "01KCP000000000000000000A02"], "ticked": true}},
+      {"id": "01KCP000000000000000000C03", "remove": {"ids": ["01KCP000000000000000000A01"]}},
+      {"id": "01KCP000000000000000000C01", "put_recipe": {"item_id": "01KCP000000000000000000R01", "title": "Aloo gobi", "portions": 6, "lines": [{"id": "01KCP000000000000000000A01", "name": "pommes de terre", "quantity": "500 g", "factor": 1.5}, {"id": "01KCP000000000000000000A02", "name": "chou-fleur", "quantity": "1", "factor": 1.5}]}}
+    ],
+    "expected": [
+      {"id": "01KCP000000000000000000A21", "name": "café", "quantity": null, "ticked": false, "item_id": null, "recipe_title": null, "portions": null, "factor": null},
+      {"id": "01KCP000000000000000000A02", "name": "chou-fleur", "quantity": "1", "ticked": true, "item_id": "01KCP000000000000000000R01", "recipe_title": "Aloo gobi", "portions": 6, "factor": 1.5}
+    ]
+  },
+  {
+    "name": "every kind of change in one request, in order",
+    "list": [],
+    "changes": [
+      {"id": "01KCP000000000000000000C01", "put_recipe": {"item_id": "01KCP000000000000000000R01", "title": "Aloo gobi", "portions": 6, "lines": [{"id": "01KCP000000000000000000A01", "name": "pommes de terre", "quantity": "500 g", "factor": 1.5}, {"id": "01KCP000000000000000000A02", "name": "chou-fleur", "quantity": "1", "factor": 1.5}]}},
+      {"id": "01KCP000000000000000000C02", "tick": {"ids": ["01KCP000000000000000000A01"], "ticked": true}},
+      {"id": "01KCP000000000000000000C03", "add_line": {"id": "01KCP000000000000000000A21", "name": "café"}},
+      {"id": "01KCP000000000000000000C04", "remove": {"ids": ["01KCP000000000000000000A02"]}}
+    ],
+    "expected": [
+      {"id": "01KCP000000000000000000A01", "name": "pommes de terre", "quantity": "500 g", "ticked": true, "item_id": "01KCP000000000000000000R01", "recipe_title": "Aloo gobi", "portions": 6, "factor": 1.5},
+      {"id": "01KCP000000000000000000A21", "name": "café", "quantity": null, "ticked": false, "item_id": null, "recipe_title": null, "portions": null, "factor": null}
+    ]
+  }
+]

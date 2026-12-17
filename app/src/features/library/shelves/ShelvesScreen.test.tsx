@@ -9,11 +9,13 @@ import {
   aCategory,
   aContentType,
   anItem,
+  aShoppingLine,
   aTag,
   type Item,
 } from '@/features/offline/__fixtures__/builders';
 import { answers } from '@/features/offline/__fixtures__/fakeServer';
 import { tearDown } from '@/features/offline/__fixtures__/harness';
+import { onionsOfTwo } from '@/features/shopping/__fixtures__/lines';
 import { writeAnswers } from '@/testing/fakeWrites';
 import {
   actionsOf,
@@ -126,13 +128,15 @@ describe('The library opens on its shelves', () => {
         tags: [aTag(8, 'helm')],
         items: [anItem({ tag_ids: [8], category_id: 1 })],
       },
+      shopping: [],
     });
+    await settle();
 
     expect(topTitle('library')).toBe('Bibliothèque');
     expect(texts()).toEqual([
       'À jour',
       ...['1', 'À lire', '0', 'En cours', '0', 'Épinglés', '0', 'À trier'],
-      ...['Tous les éléments', '1'],
+      ...['Tous les éléments', '1', 'Liste de courses', '0'],
       ...['Catégories', 'Organiser'],
       ...['Cuisine', '0', 'Tech', '1', 'Nouvelle catégorie'],
       ...['Types', '1', 'Tags', '1'],
@@ -158,6 +162,45 @@ describe('The library opens on its shelves', () => {
         .getAllByRole('button', { name: /^(Capturer|Filtrer|Réglages)$/ })
         .map((shown) => shown.props.accessibilityLabel),
     ).toEqual(['Capturer', 'Réglages']);
+  });
+});
+
+describe('The library leads to the shopping list', () => {
+  test('The row counts what is left to buy', async () => {
+    const app = await showShelves({
+      content: { categories: [CUISINE] },
+      shopping: [
+        ...onionsOfTwo(),
+        aShoppingLine('lait de coco'),
+        aShoppingLine('café', { ticked: true }),
+      ],
+    });
+    await settle();
+    const shown = texts();
+    expect(shown.slice(shown.indexOf('Tous les éléments'), shown.indexOf('Catégories'))).toEqual([
+      ...['Tous les éléments', '0', 'Liste de courses', '2'],
+    ]);
+
+    await press(button('Liste de courses, 2 à acheter'));
+    await settle();
+
+    expect(app.pathname()).toBe('/shopping');
+    expect(inTop('library').getByRole('checkbox', { name: /^Oignon, 4/ })).toBeVisible();
+  });
+
+  test('The row is there for an empty list', async () => {
+    await showShelves({ content: {}, shopping: [] });
+    await settle();
+
+    expect(button('Liste de courses, 0 à acheter')).toBeVisible();
+    expect(allTexts(button(/^Liste de courses/)).map(textOf)).toEqual(['Liste de courses', '0']);
+  });
+
+  test('A list never received has no number', async () => {
+    await showShelves({ content: {} });
+    await settle();
+
+    expect(allTexts(button('Liste de courses')).map(textOf)).toEqual(['Liste de courses']);
   });
 });
 

@@ -90,7 +90,7 @@ func TestRequests(t *testing.T) {
 		if !reflect.DeepEqual(general.Told, []store.ToldStory{before}) || general.Topics != nil {
 			t.Errorf("sorting of the general news %+v, want the event of the day before and no topic", general)
 		}
-		if !reflect.DeepEqual(tech.Told, []store.ToldStory{before, {Title: eventTitle(1)}}) || !reflect.DeepEqual(tech.Topics, edition.Topics()) {
+		if !reflect.DeepEqual(tech.Told, []store.ToldStory{before, {Title: eventTitle(1)}}) || !reflect.DeepEqual(tech.Topics, fiveTopics()) {
 			t.Errorf("sorting of the tech watch %+v, want both events and the topics", tech)
 		}
 	})

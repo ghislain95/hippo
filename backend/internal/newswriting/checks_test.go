@@ -200,7 +200,7 @@ func TestChecks(t *testing.T) {
 	e := newEnv(t, fiveAM)
 	req := edition.WriteRequest{Section: store.SectionTech, Events: []edition.WriteEvent{
 		{ID: 1, Articles: []edition.Article{
-			{ID: 1, Media: "Le Marais", Title: "La Banque du Lac et ING commentent", Summary: "Un cours de 42 euros.", Text: "Une page de 1300 mots, citée par Booking.com. La Banque centrale et la Banque mondiale répondent."},
+			{ID: 1, Media: "Le Marais", Title: "La Banque du Lac et ING commentent", Summary: "Un cours de 42 euros.", Text: "Une page de 1300 mots, citée par Booking.com, sur les modèles 11, 16 et 17. La Banque centrale et la Banque mondiale répondent."},
 			{ID: 2, Media: "La Dune", Title: "L'avis de la banque du lac", Summary: "Une baisse de 7 %.", Text: "La Banque centrale et la Banque mondiale répondent."},
 			{ID: 3, Media: "La Crique", Title: "Le trading selon Édouard Némo"},
 			{ID: 4, Media: "Canal 33", Title: "Le pari d'Edouard Nemo"},
@@ -328,6 +328,72 @@ func TestChecks(t *testing.T) {
 		"Elle défend son titre.", "Le club va acheter un joueur.",
 	} {
 		t.Run("a fact: "+fact, func(t *testing.T) {
+			got, _ := answered(t, told(1, fact, sentence(fact, 1)))
+			if len(got) != 1 || got[0].Title != fact || len(got[0].Sentences) != 1 {
+				t.Errorf("texts %+v, want both kept", got)
+			}
+		})
+	}
+
+	// The same two lists for the topics outside computing (news-sources): who is rated is named, or
+	// what is bought is not a share.
+	for _, text := range []string{
+		"La Banque du Lac passe Octelis à l'achat.", "La Banque du Lac passe l'action Octelis à l'achat.", "La Banque du Lac repasse Octelis à l’achat.",
+		"La Banque du Lac fait passer Octelis à l'achat.", "La Banque du Lac passe la valeur à l'achat.", "La Banque du Lac passe Octelis et Brumal à l'achat.",
+		"La Banque du Lac reclasse Octelis à l'achat.", "La Banque du Lac réitère Octelis à l'achat.", "La Banque du Lac initie Octelis à l'achat.",
+		"La Banque du Lac recommande Octelis à l'achat.", "La Banque du Lac conseille Octelis à l'achat.", "La Banque du Lac garde Octelis à l'achat.",
+		"La Banque du Lac passe Octelis à la vente.", "La Banque du Lac abaisse Octelis à la vente.", "La Banque du Lac dégrade Octelis à « vendre ».",
+		"Octelis est relevé à l'achat par la Banque du Lac.", "Octelis est relevée à l'achat.", "Octelis, initié à l'achat par la Banque du Lac.", "Octelis repasse à l'achat.", "Octelis est maintenu à l'achat.", "Octelis est désormais à l'achat.",
+		"La Banque du Lac passe de neutre à acheter sur Octelis.", "La Banque du Lac passe d'« alléger » à « acheter » sur Octelis.", "La Banque du Lac relève Octelis de « conserver » à « achat ».",
+		"La Banque du Lac passe à « acheter » sur Octelis.", "Octelis est à acheter.", "Octelis passe à l'achat contre neutre.", "La Banque du Lac passe Octelis à l'achat de neutre.",
+		"La Banque du Lac a une opinion à l'achat.", "Son avis passe à l'achat.", "Sa recommandation reste à la vente.", "La Banque du Lac confirme son conseil à l'achat.",
+		"La Banque du Lac surpondère Octelis.", "Il faut sous-pondérer le secteur.", "Octelis est une valeur à acheter.", "Dix actions à acheter cette année.",
+		"La Banque du Lac conseille à ses clients d'acheter Octelis.", "La Banque du Lac préconise de vendre Octelis.", "La Banque du Lac suggère d'acheter Octelis.",
+		"La Banque du Lac conseille l'achat d'Octelis.", "La Banque du Lac conseille l'achat de titres Octelis.", "La Banque du Lac recommande l'action Octelis.",
+		"Il faut acheter Octelis.", "Mieux vaut vendre Octelis.", "Il est temps d'acheter Octelis.", "C'est le moment de vendre Octelis.", "Achetez Octelis.", "Gardez Octelis.",
+		"La Banque du Lac recommande de garder Octelis.", "La Banque du Lac recommande de garder Octelis en portefeuille.", "Mieux vaut conserver la valeur en portefeuille.", "Une opportunité d'achat.", "Un signal de vente.",
+		// By a noun, by a past participle, to several, with a thing that is a company.
+		"Octelis est recommandé à l'achat par la Banque du Lac.", "L'action Octelis est conseillée à l'achat.", "La Banque du Lac est passée à l'achat.",
+		"La Banque du Lac démarre le suivi d'Octelis à l'achat.", "La Banque du Lac reprend la couverture d'Octelis à l'achat.", "La Banque du Lac entame le suivi à l'achat.",
+		"La Banque du Lac maintient sa recommandation « acheter » sur Octelis.", "La Banque du Lac maintient sa note « acheter ».", "La Banque du Lac réitère son opinion « vendre ».",
+		"La Banque du Lac abaisse sa recommandation sur Octelis à « vendre ».", "La Banque du Lac dégrade Octelis à « neutre ».",
+		"La Banque du Lac conseille aux épargnants d'acheter Octelis.", "La Banque du Lac recommande aux petits épargnants de vendre Octelis.",
+		"La Banque du Lac maintiendra Octelis à la vente.", "La Banque du Lac maintient le groupe Octelis à la vente.", "La Banque du Lac passe la Société Brumal à la vente.",
+		"La Banque du Lac maintient le titre à la vente.", "La Banque du Lac abaisse la note d'Octelis à la vente.", "La Banque du Lac note le constructeur à l'achat.",
+		"LA BANQUE DU LAC PASSE OCTELIS À L'ACHAT.",
+	} {
+		t.Run("an advice: "+text, func(t *testing.T) {
+			got, line := answered(t, told(1, text, sentence(text, 1)))
+			if len(got) != 1 || got[0].Title != "" || len(got[0].Sentences) != 0 || line["removed_forecast"] != 1.0 {
+				t.Errorf("texts %+v, want neither the title nor the sentence", got)
+			}
+		})
+	}
+	for _, fact := range []string{
+		"Le jeu est disponible à l'achat sur Steam.", "Les joueurs pourront acheter le jeu dès mars.", "L'agence recommande de garder Windows à jour.",
+		"Le gouvernement maintient la subvention à l'achat pour les ménages modestes.",
+		// Games and films.
+		"Le film est proposé à l'achat sur plusieurs sites.", "Le film est disponible à la location et à l'achat sur plusieurs sites.", "Les deux saisons sont disponibles dès mardi à l'achat sur la console.",
+		"Le film est à l'achat ou à la location.", "Le studio est à vendre.", "Le studio vend son jeu en ligne.", "Le magazine recommande Brumal aux débutants.", "L'action se passe à Valdorme.", "Les joueurs passent du temps à conserver leurs objets.",
+		// Cars, energy and homes.
+		"La prime écologique à l'achat est maintenue.", "Le département relève son aide directe à l'achat.", "L'État maintient le bonus écologique à l'achat.", "La région maintient une remise à l'achat pour les vélos.",
+		"Les ménages passent de la location à l'achat.", "Valdorme passe de la location à l'achat pour ses bus.", "La voiture passe à 42 euros à l'achat.", "La ville passe la prime à l'achat à 42 euros.", "La voiture est moins chère à l'achat.",
+		// Security, systems and phones.
+		"L'agence conseille de garder Firefox toujours à jour.", "L'agence recommande de garder Bluetooth désactivé.", "Gardez Windows à jour.", "Il faut garder Android à jour.", "Le logiciel passe à l'achat unique.",
+		"L'application passe à l'achat en ligne.", "Les actions à éviter après une fuite sont connues.", "La CNIL recommande de conserver les journaux un an.", "L'agence recommande l'action collective.",
+		// Plants, sciences and climate.
+		"Le jardinier conseille d'acheter des plants en mars.", "Le jardinier conseille de garder les bulbes au sec.", "Les bulbes sont à conserver au frais.", "Un accord pour renforcer l'action climatique.",
+		// Companies.
+		"La filiale est à vendre.", "Octelis met sa filiale en vente.", "Octelis passe commande de navires.", "Octelis a surperformé son marché.",
+		// A thing on sale has an article before its name.
+		"Apple garde l'iPhone 16 à la vente.", "Apple garde les iPhone 16 et 17 à la vente.", "Renault garde la Zoé à la vente jusqu'en juin.", "Google place le Pixel 11 à la vente en France.",
+		"Microsoft maintient sa Xbox Series X à la vente.", "Le musée confirme Brumal à la vente aux enchères.",
+		// Councils and authorities.
+		"Le conseil municipal donne un avis favorable à la vente du terrain.", "Le conseil municipal reporte son avis à la vente du terrain.", "Le conseil municipal renonce à la vente.",
+		"L'AMF met en garde contre les faux conseils d'achat.", "Un avis invite les entreprises à renforcer leur sécurité.", "Le comité rend un avis neutre.",
+		"Le jeu passe de l'abonnement à l'achat.", "Valdorme passe des bus loués à l'achat.",
+	} {
+		t.Run("a fact of another topic: "+fact, func(t *testing.T) {
 			got, _ := answered(t, told(1, fact, sentence(fact, 1)))
 			if len(got) != 1 || got[0].Title != fact || len(got[0].Sentences) != 1 {
 				t.Errorf("texts %+v, want both kept", got)

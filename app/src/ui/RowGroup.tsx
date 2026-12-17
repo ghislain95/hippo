@@ -1,11 +1,12 @@
-import { Children, Fragment, type ReactNode } from 'react';
+import { Children, Fragment, isValidElement, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { ThemedText } from '@/ui/ThemedText';
-import { useTheme } from '@/ui/theme/useTheme';
+import { ThemedText } from './ThemedText';
+import { useTheme } from './theme/useTheme';
 
 type Props = {
-  title: string;
+  /** Without one, for a group of gestures. */
+  title?: string;
   /** The rows of the group, separated by hairlines; the group is not drawn without any. */
   children?: ReactNode;
   /** A muted note under the group. */
@@ -13,22 +14,24 @@ type Props = {
 };
 
 /**
- * One group of Réglages: a muted caption title over rows on the surface, and an optional note
+ * One group of a screen of rows (Réglages, « Ta veille »): a muted caption title over rows on the surface, and an optional note
  * under them (settings design D7).
  */
-export function SettingsSection({ title, children, footnote = null }: Props) {
+export function RowGroup({ title, children, footnote = null }: Props) {
   const theme = useTheme();
   const rows = Children.toArray(children);
   return (
     <View style={{ gap: theme.spacing.sm }}>
-      <ThemedText
-        accessibilityRole="header"
-        size="caption"
-        color="textMuted"
-        style={[styles.title, { paddingHorizontal: theme.spacing.lg }]}
-      >
-        {title}
-      </ThemedText>
+      {title === undefined ? null : (
+        <ThemedText
+          accessibilityRole="header"
+          size="caption"
+          color="textMuted"
+          style={[styles.title, { paddingHorizontal: theme.spacing.lg }]}
+        >
+          {title}
+        </ThemedText>
+      )}
       {rows.length === 0 ? null : (
         <View
           style={[
@@ -37,8 +40,8 @@ export function SettingsSection({ title, children, footnote = null }: Props) {
           ]}
         >
           {rows.map((row, index) => (
-            // The rows are a fixed list: their place is their identity.
-            <Fragment key={index}>
+            // Its own key, or the one of its place (`Children.toArray`).
+            <Fragment key={isValidElement(row) ? row.key : index}>
               {index === 0 ? null : (
                 <View
                   style={[

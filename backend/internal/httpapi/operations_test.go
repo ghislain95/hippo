@@ -51,6 +51,9 @@ var implementedOperations = map[string]bool{
 	"listEditions":    true,
 	"getEdition":      true,
 	"markEditionRead": true,
+	// shopping-list (E7-05)
+	"getShoppingList":    true,
+	"changeShoppingList": true,
 	// manage-categories (E4-07)
 	"listCategories":    true,
 	"createCategory":    true,
@@ -65,8 +68,19 @@ var implementedOperations = map[string]bool{
 	"listTags":          true,
 	"updateTag":         true,
 	"mergeTag":          true,
-	"getStats":          true, // stats (E4-11)
-	"exportArchive":     true, // markdown-export (E4-10)
+	// news-sources (E8-05)
+	"getNewsChoices": true,
+	"followTopic":    true,
+	"updateTopic":    true,
+	"unfollowTopic":  true,
+	"linkFeed":       true,
+	"unlinkFeed":     true,
+	"lookupFeed":     true,
+	"addFeed":        true,
+	"updateFeed":     true,
+	"retryFeed":      true,
+	"getStats":       true, // stats (E4-11)
+	"exportArchive":  true, // markdown-export (E4-10)
 }
 
 type contractOperation struct {

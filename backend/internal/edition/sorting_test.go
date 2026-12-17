@@ -3,7 +3,6 @@ package edition_test
 import (
 	"context"
 	"fmt"
-	"os"
 	"reflect"
 	"slices"
 	"strings"
@@ -12,6 +11,7 @@ import (
 
 	"github.com/ghislain95/hippo/backend/internal/edition"
 	"github.com/ghislain95/hippo/backend/internal/store"
+	"github.com/ghislain95/hippo/backend/internal/store/storetest"
 )
 
 // The scenarios of openspec/specs/news-writing/spec.md that the rules of the
@@ -434,6 +434,9 @@ func TestTopics(t *testing.T) {
 			if s := made.Stories[i]; s.Topic != want || s.Importance != "" {
 				t.Errorf("event %d: topic %q, importance %q; want %q and none", i, s.Topic, s.Importance, want)
 			}
+			if name := map[string]string{"java": "Java et JVM", "infra": "Infra et DevOps"}[want]; made.Stories[i].TopicName != name {
+				t.Errorf("event %d: name of the topic %q, want %q", i, made.Stories[i].TopicName, name)
+			}
 		}
 	})
 
@@ -483,31 +486,6 @@ func TestTopics(t *testing.T) {
 		e.sorted(store.SectionTech, a)
 		wantStories(t, e.today(), store.SectionTech, []string{eventTitle(1)}, []string{eventTitle(2)})
 	})
-
-	t.Run("the topics are those of the prompt contract", func(t *testing.T) {
-		raw, err := os.ReadFile("../../../docs/prompt/edition/README.md")
-		if err != nil {
-			t.Fatal(err)
-		}
-		_, section, _ := strings.Cut(string(raw), "\n### Les cinq sujets\n")
-		section, _, _ = strings.Cut(section, "\n## ")
-		var documented []edition.Topic
-		for line := range strings.Lines(section) {
-			cells := strings.Split(strings.Trim(strings.TrimSpace(line), "|"), "|")
-			if len(cells) != 3 {
-				continue
-			}
-			for i := range cells {
-				cells[i] = strings.TrimSpace(cells[i])
-			}
-			if key := strings.Trim(cells[0], "`"); key != "key" && !strings.HasPrefix(key, "-") {
-				documented = append(documented, edition.Topic{Key: key, Name: cells[1], Text: cells[2]})
-			}
-		}
-		if len(documented) != 5 || !reflect.DeepEqual(documented, edition.Topics()) {
-			t.Errorf("topics %+v, want those documented %+v", edition.Topics(), documented)
-		}
-	})
 }
 
 // wordsOf is the number of words of the titles and sentences of made.
@@ -541,7 +519,7 @@ func TestLength(t *testing.T) {
 			e.announce(marais, fiveAM, e.entry(eventTitle(n), four))
 			e.announce(octet, fiveAM, e.entry(eventTitle(n+10), four))
 			a.events = append(a.events, event("major", eventTitle(n)))
-			b.events = append(b.events, event(edition.Topics()[n%5].Key, eventTitle(n+10)))
+			b.events = append(b.events, event(storetest.FiveTopics[n%5].Key, eventTitle(n+10)))
 		}
 		e.sorted(store.SectionGeneral, a)
 		e.sorted(store.SectionTech, b)

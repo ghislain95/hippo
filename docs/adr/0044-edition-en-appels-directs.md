@@ -3,6 +3,7 @@
 - **Statut** : Accepté
 - **Date** : 2026-12-16
 - **Amende** : [ADR-0005](0005-haiku-batch.md) et [ADR-0021](0021-garde-fous-couts.md), pour l'édition du matin seulement
+- **Amendé par** : [ADR-0046](0046-choix-de-veille-a-l-utilisateur.md) : plafond de 1,50 $ par mois
 
 ## Contexte
 

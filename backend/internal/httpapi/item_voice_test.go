@@ -150,7 +150,7 @@ func TestReelVoiceSync(t *testing.T) {
 	t.Run("The update of the voices brings no item again", func(t *testing.T) {
 		path := filepath.Join(t.TempDir(), "hippo.db")
 		seed := storetest.SeedBeforeItemCost(t, path)
-		storetest.CreateAtVersion(t, path, 23) // as the version before left it
+		storetest.CreateAtVersion(t, path, 25) // as the version before left it
 		token := "t1." + base64.RawURLEncoding.EncodeToString(fmt.Appendf(nil, `{"e":%q,"s":%d,"t":%d}`,
 			storetest.DatabaseEpoch(t, path), seed.Sequence, fixtureStart.Add(-time.Hour).UnixMilli()))
 

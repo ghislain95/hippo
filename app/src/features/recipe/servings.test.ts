@@ -1,4 +1,10 @@
-import { nextPortions, originalPortions, readServings, servingsText } from './servings';
+import {
+  keptPortions,
+  nextPortions,
+  originalPortions,
+  readServings,
+  servingsText,
+} from './servings';
 
 const plain = (text: string) => text.replace(/ /g, ' ');
 
@@ -83,6 +89,21 @@ describe('The step and the bounds of the portions (design D3)', () => {
   test('without one number, the quantities are multiplied', () => {
     expect(walk(null, 'less')).toEqual([1, 0.5]);
     expect(walk(null, 'more')).toEqual([1, 2, 3, 4]);
+  });
+});
+
+describe('keptPortions, where a recipe of the shopping list opens (shopping-list design D6)', () => {
+  const four = { count: 4, unit: 'personnes' };
+
+  test.each([
+    [four, { portions: 6, factor: 1.5 }, 6],
+    [null, { portions: null, factor: 2 }, 2],
+    [null, { portions: null, factor: 0.5 }, 0.5],
+    // The fiche changed since: the control cannot say them.
+    [null, { portions: 6, factor: 1.5 }, null],
+    [four, { portions: null, factor: 2 }, null],
+  ])('%j kept at %j is shown at %s', (servings, kept, shown) => {
+    expect(keptPortions(servings, kept)).toBe(shown);
   });
 });
 
