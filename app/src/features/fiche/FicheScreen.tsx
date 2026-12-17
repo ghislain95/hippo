@@ -35,7 +35,15 @@ import { analysisStateOf, noticesOf } from './notices';
 import { OpenOriginal } from './OpenOriginal';
 import { ResumeOffer } from './ResumeOffer';
 import { FicheTemplate } from './templates/FicheTemplate';
-import { actionTexts, GONE, menuTexts, readingTexts, readLabel } from './texts';
+import {
+  actionTexts,
+  analysisCostLabel,
+  analysisCostText,
+  GONE,
+  menuTexts,
+  readingTexts,
+  readLabel,
+} from './texts';
 import { useFicheActions, type FicheActions } from './useFicheActions';
 import { useFicheEntry } from '@/features/offline/useFicheEntry';
 import { useReadingPosition, type Reading } from './useReadingPosition';
@@ -46,8 +54,8 @@ type Props = {
 
 /**
  * The fiche of an item (E1 to G6, design D9): one scroll view, with the offer to resume, the image,
- * the header, the notices, the template (or why there is none), « Lu ✓ », the notes and the
- * original; the reading progress is laid over it, under the native bar.
+ * the header, the notices, the template (or why there is none), « Lu ✓ », the notes, the
+ * original and the cost; the reading progress is laid over it, under the native bar.
  */
 export function FicheScreen({ id }: Props) {
   const theme = useTheme();
@@ -255,6 +263,8 @@ function FicheContent({
       <Annotations annotations={item.annotations} onEdit={onAnnotate} />
       <ItemText item={item} />
       {item.url === null ? null : <OpenOriginal url={item.url} />}
+      {/* Absent from an item an older server answered, which the contract's type cannot say. */}
+      <AnalysisCost microUsd={item.analysis_cost_micro_usd ?? null} />
     </>
   );
 }
@@ -269,6 +279,23 @@ function ReadMark() {
       style={styles.centred}
     >
       {readingTexts.read}
+    </ThemedText>
+  );
+}
+
+/** What the item has cost (RG-105): the last line of the fiche, nothing without a figure. */
+function AnalysisCost({ microUsd }: { microUsd: number | null }) {
+  if (microUsd === null) {
+    return null;
+  }
+  return (
+    <ThemedText
+      size="caption"
+      color="textMuted"
+      accessibilityLabel={analysisCostLabel(microUsd)}
+      style={styles.centred}
+    >
+      {analysisCostText(microUsd)}
     </ThemedText>
   );
 }

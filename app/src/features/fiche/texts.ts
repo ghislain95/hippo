@@ -251,3 +251,18 @@ export const annotationTexts = {
 export function readLabel(percent: number): string {
   return `lu à ${percent} %`;
 }
+
+/**
+ * « Coût de l'analyse : 0,0014 $ » (RG-105), from millionths of a dollar: always four decimals, so
+ * that two fiches compare, and never zero.
+ */
+export function analysisCostText(microUsd: number): string {
+  const tenThousandths = Math.max(1, Math.round(microUsd / 100));
+  const amount = (tenThousandths / 10_000).toFixed(4).replace('.', ',');
+  return `Coût de l'analyse${NO_BREAK_SPACE}: ${amount}${NO_BREAK_SPACE}$`;
+}
+
+/** The same, read by VoiceOver, with plain spaces. */
+export function analysisCostLabel(microUsd: number): string {
+  return analysisCostText(microUsd).replaceAll(NO_BREAK_SPACE, ' ');
+}
