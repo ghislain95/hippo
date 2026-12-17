@@ -20,7 +20,7 @@ export function SourceLinks({ articles, intro, onOpen }: Props) {
     return null;
   }
   return (
-    <View style={[styles.row, { columnGap: theme.spacing.lg }]}>
+    <View testID="edition-sources" style={[styles.row, { columnGap: theme.spacing.lg }]}>
       {intro === undefined ? null : (
         <ThemedText size="callout" color="textMuted">
           {intro}

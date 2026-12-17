@@ -5,6 +5,7 @@ import type { ReviewCounts } from '@/features/offline/queries';
 import { blockLabel, blockLine, REVIEW_TITLE } from '@/features/review/texts';
 import { tint } from '@/ui/colour';
 import { Icon } from '@/ui/Icon';
+import { useAccessibilityTextSize } from '@/ui/textScale';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
 
@@ -20,6 +21,7 @@ type Props = {
 export function ReviewBlock({ counts }: Props) {
   const theme = useTheme();
   const router = useRouter();
+  const large = useAccessibilityTextSize();
   return (
     <Pressable
       accessibilityRole="button"
@@ -38,18 +40,22 @@ export function ReviewBlock({ counts }: Props) {
         },
       ]}
     >
-      <View
-        style={[
-          styles.icon,
-          {
-            padding: theme.spacing.sm,
-            borderRadius: theme.radius.control,
-            backgroundColor: tint(theme.colors.accent, theme.colors.surface),
-          },
-        ]}
-      >
-        <Icon name="moon.stars" size="subheading" color="accent" />
-      </View>
+      {/* At the accessibility sizes, its width cut « éléments ». */}
+      {large ? null : (
+        <View
+          testID="review-icon"
+          style={[
+            styles.icon,
+            {
+              padding: theme.spacing.sm,
+              borderRadius: theme.radius.control,
+              backgroundColor: tint(theme.colors.accent, theme.colors.surface),
+            },
+          ]}
+        >
+          <Icon name="moon.stars" size="subheading" color="accent" />
+        </View>
+      )}
       <View
         testID="review-texts"
         style={[styles.texts, { columnGap: theme.spacing.sm, rowGap: theme.spacing.xxs }]}

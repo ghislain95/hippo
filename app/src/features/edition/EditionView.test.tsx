@@ -11,6 +11,7 @@ import tokens from '@/ui/theme/tokens.json';
 import {
   articlesOf,
   aStory,
+  focused,
   inOrder,
   linksIn,
   setFontScale,
@@ -217,6 +218,8 @@ describe('A surplus is folded, never thrown away', () => {
     expect([shown('Actualité'), shown('Outil')]).toEqual([9, 4]);
     expect(storyTitles().slice(0, 9)).toEqual(stories(9).map(({ title }) => title));
     expect(today().queryByRole('button', { name: 'Voir les 3 autres' })).toBeNull();
+    // Its button is gone: VoiceOver goes on from the first event it showed.
+    expect(focused()).toEqual(['Actualité 7, Octet']);
   });
 
   test('One event more is shown', async () => {
@@ -356,6 +359,28 @@ describe('The edition is usable with VoiceOver and at any text size', () => {
     await press(today().getByRole('button', { name: new RegExp(LONG) }));
     await setFontScale(2);
     expect(lines()).toBeUndefined();
+  });
+
+  test('the title of the edition is smaller at the accessibility sizes, to hold in the width', async () => {
+    await showEdition({ general: stories(1) });
+    const size = () => styleOf(today().getByText("L'édition du matin")).fontSize;
+
+    expect(size()).toBe(tokens.textSizes.heading);
+    await setFontScale(2);
+    expect(size()).toBe(tokens.textSizes.subheading);
+  });
+
+  test('the media of a sentence wrap', async () => {
+    await showEdition({
+      general: [aStory('Arvenel', { articles: articlesOf('Octet', 'La Dune') })],
+    });
+    await press(story('Arvenel'));
+
+    const rows = today().getAllByTestId('edition-sources');
+    expect(rows).toHaveLength(2);
+    for (const row of rows) {
+      expect(styleOf(row)).toMatchObject({ flexDirection: 'row', flexWrap: 'wrap' });
+    }
   });
 
   test('Every control of the edition is tall enough', async () => {

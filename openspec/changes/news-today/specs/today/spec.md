@@ -5,12 +5,12 @@ Further terms used below: the **edition block** is what Aujourd'hui shows of the
 ## ADDED Requirements
 
 ### Requirement: The review of the night holds on one line
-The « Revue de la nuit » block SHALL show its title and its counts side by side, on one line when they fit, the counts passing under the title otherwise; none SHALL ever be cut (RG-70).
+The « Revue de la nuit » block SHALL show its title and its counts side by side, on one line when they fit, the counts passing under the title otherwise; none SHALL ever be cut: at the accessibility sizes, the moon of the block SHALL give them its width (RG-70).
 
 #### Scenario: The review is one row with its whole text
 - **GIVEN** a copy with six items analysed since the review date, a proposed category and a proposed type
 - **WHEN** Aujourd'hui is shown at the standard text size, then at an accessibility size
-- **THEN** the title and « 6 éléments rangés · 1 catégorie et 1 type proposés » are in one row that may wrap, both visible and without a limit of lines
+- **THEN** the title and « 6 éléments rangés · 1 catégorie et 1 type proposés » are in one row that may wrap, both visible and without a limit of lines, the moon beside them at the standard size only
 
 ### Requirement: The edition comes between the review and what there is to read
 The edition block SHALL be under « Revue de la nuit » and above « Reprendre la lecture » and « À lire », whatever its state; it SHALL never hide nor change the other blocks (RG-100, RG-101, RG-122).

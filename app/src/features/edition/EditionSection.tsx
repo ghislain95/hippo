@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
+import { useFocusWhen } from '@/ui/useFocusWhen';
 
 import { surplusOf, type EditionStory } from './stories';
 import { StoryRow } from './StoryRow';
@@ -21,6 +22,8 @@ type Props = {
 export function EditionSection({ of, stories, reducedMotion }: Props) {
   const theme = useTheme();
   const [whole, setWhole] = useState(false);
+  // The first of the others takes the place of the button that showed them.
+  const firstOther = useFocusWhen(whole);
   const texts = editionTexts[of];
   const surplus = whole ? 0 : surplusOf(stories.length, SHOWN[of]);
   const shown = surplus === 0 ? stories : stories.slice(0, SHOWN[of]);
@@ -58,6 +61,7 @@ export function EditionSection({ of, stories, reducedMotion }: Props) {
             <StoryRow
               // An edition never changes once made: the place of an event is its own.
               key={index}
+              ref={index === SHOWN[of] ? firstOther : undefined}
               story={story}
               tech={of === 'tech'}
               first={index === 0}

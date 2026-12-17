@@ -66,7 +66,7 @@ The library, its sync when a screen asks for one, and the replay of the writes S
 - **THEN** the state is up to date, the copy holds no edition and no error is shown
 
 #### Scenario: An answer that is not an edition is not stored
-- **GIVEN** a server that lists an edition and answers it without its sections
+- **GIVEN** a server that lists an edition and answers it without its sections, or with an event, an article or a sentence that is not one
 - **WHEN** the app syncs
 - **THEN** the copy does not hold it, and the state is up to date
 

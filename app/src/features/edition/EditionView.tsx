@@ -2,6 +2,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { tint } from '@/ui/colour';
 import { Icon } from '@/ui/Icon';
+import { useAccessibilityTextSize } from '@/ui/textScale';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
 import { useReducedMotion } from '@/ui/useReducedMotion';
@@ -27,11 +28,17 @@ type Props = {
 export function EditionView({ edition, title, end, next }: Props) {
   const theme = useTheme();
   const reducedMotion = useReducedMotion();
+  const large = useAccessibilityTextSize();
   return (
     <View style={{ gap: theme.spacing.xl }}>
       <View style={{ gap: theme.spacing.xxs }}>
         {title === null ? null : (
-          <ThemedText size="heading" weight="bold" accessibilityRole="header">
+          // As a heading, it does not hold in the width at the largest text size.
+          <ThemedText
+            size={large ? 'subheading' : 'heading'}
+            weight="bold"
+            accessibilityRole="header"
+          >
             {title}
           </ThemedText>
         )}

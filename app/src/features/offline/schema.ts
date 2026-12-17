@@ -197,10 +197,10 @@ export async function openCopy(db: CacheDb, fingerprint: string): Promise<void> 
       'SELECT fingerprint, next_cursor FROM sync_state WHERE id = 1',
     );
     if (state?.fingerprint != null && state.fingerprint !== fingerprint) {
+      // What another server or token brought is overwritten in the file, not only freed (RG-124).
+      await tx.exec('PRAGMA secure_delete = ON');
       await dropNextCopy(tx);
-      // What another server or token brought is overwritten in the file, not only freed (RG-98).
       await tx.exec(`
-        PRAGMA secure_delete = ON;
         DELETE FROM items; DELETE FROM item_tags; DELETE FROM categories;
         DELETE FROM content_types; DELETE FROM tags; DELETE FROM items_fts;
         DELETE FROM editions;

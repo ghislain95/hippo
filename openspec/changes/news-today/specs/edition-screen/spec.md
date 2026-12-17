@@ -64,7 +64,7 @@ Beyond 6 general events and 4 tech events, the others SHALL be folded under « V
 #### Scenario: A busy day folds its surplus
 - **GIVEN** an edition of 9 general events and 8 tech events
 - **WHEN** Aujourd'hui is shown, then « Voir les 3 autres » is pressed
-- **THEN** 6 general and 4 tech events were shown, with « Voir les 3 autres » and « Voir les 4 autres », then the 9 general ones and still 4 tech ones
+- **THEN** 6 general and 4 tech events were shown, with « Voir les 3 autres » and « Voir les 4 autres », then the 9 general ones and still 4 tech ones, and the focus of VoiceOver is on the seventh
 
 #### Scenario: One event more is shown
 - **GIVEN** an edition of 7 general events
@@ -118,12 +118,38 @@ An edition to read SHALL end with « J'ai terminé ». Pressing it SHALL fold th
 #### Scenario: An edition read on the other iPhone is one line
 - **GIVEN** an edition shown to read
 - **WHEN** a sync gives it as read
-- **THEN** « Édition du matin lue » is visible and no event is
+- **THEN** « Édition du matin lue » is visible, no event is, and the screen is back at its top without animation
 
 #### Scenario: An edition read can be opened again
 - **GIVEN** an edition read
 - **WHEN** its line is pressed, then pressed again
 - **THEN** its titles were visible without « J'ai terminé », then are not, and nothing was sent
+
+### Requirement: Another edition brings the screen back to its top
+When the edition shown gives way to the one of another day or to none, is made again, or becomes read on another iPhone, the screen SHALL go back to its top, without animation. It SHALL stay where it is while the edition shown is the same, at midnight included, and when an edition arrives where there was none (RG-122, RG-123).
+
+#### Scenario: An edition made again starts folded, at the top
+- **GIVEN** the edition of the day with an event unfolded
+- **WHEN** a sync brings the one made again for the same day
+- **THEN** its events are folded, and the screen is back at its top without animation
+
+#### Scenario: The edition of the next day takes the place of the one shown
+- **GIVEN** a copy that holds the editions of 15 and 16 December, shown at 04:30 on 16 December
+- **WHEN** the app comes back at 05:30
+- **THEN** the edition of 16 December is shown, and the screen is back at its top without animation
+
+#### Scenario: The same edition leaves the screen where it is
+- **GIVEN** a copy that holds the edition of 15 December only
+- **WHEN** a sync brings the one of 16 December, then another sync brings an item
+- **THEN** the screen was never moved
+
+### Requirement: An edition that cannot be read does not break the screens
+An edition of the copy that is not one SHALL be « Cette édition n'est plus disponible. », in Aujourd'hui and on its own screen, the rest of Aujourd'hui unchanged (RG-122, RG-124).
+
+#### Scenario: A malformed edition of the copy is not available
+- **GIVEN** a copy whose edition of the day holds an event that is `null`, and an item to read
+- **WHEN** Aujourd'hui is shown, then the screen of that edition
+- **THEN** both say « Cette édition n'est plus disponible. », and « À lire » is shown in Aujourd'hui
 
 ### Requirement: The screen says what it knows of the edition of the day
 Until 5:00 in Paris, Aujourd'hui SHALL keep the edition of the day before, under « L'édition d'hier » or « Édition d'hier lue », ending with « Fin de l'édition ». Without the edition of the edition day, it SHALL show one line: « Prochaine édition vers 6 h 15. » until 6:15; « Pas d'édition aujourd'hui. » once the server answered after noon that there is none; otherwise « L'édition de ce matin n'est pas encore arrivée. ». Before the editions were ever received, and when the copy holds none, it SHALL show nothing of the editions (RG-100, RG-114, RG-122).
@@ -177,7 +203,7 @@ The edition block SHALL end with a discreet line « Matins précédents », in e
 - **THEN** each screen says « Cette édition n'est plus disponible. »
 
 ### Requirement: The edition is usable with VoiceOver and at any text size
-The titles of the block and of its sections SHALL be headers. An event SHALL be one button whose label holds its whole title and all it shows, and which tells whether it is unfolded. The link of an article SHALL be a link whose label holds its media and its title. Every control SHALL be at least 44 points high. A title SHALL be cut after four lines only while its event is folded at a standard text size. Once the edition is finished, VoiceOver SHALL be told so (RG-122).
+The titles of the block and of its sections SHALL be headers. An event SHALL be one button whose label holds its whole title and all it shows, and which tells whether it is unfolded. The link of an article SHALL be a link whose label holds its media and its title. Every control SHALL be at least 44 points high. A title SHALL be cut after four lines only while its event is folded at a standard text size. Once the edition is finished, the focus of VoiceOver SHALL be on the line that says so; once the others of a section are shown, on the first of them (RG-122).
 
 #### Scenario: An event is one button that tells its state
 - **GIVEN** an important event of five media with a title of 300 characters
@@ -199,6 +225,6 @@ The titles of the block and of its sections SHALL be headers. An event SHALL be 
 - **WHEN** Aujourd'hui is shown
 - **THEN** the events, the links of the articles, « Voir les N autres », « J'ai terminé » and « Matins précédents » are at least 44 points high
 
-#### Scenario: The end of the reading is announced
+#### Scenario: The end of the reading is told once
 - **WHEN** « J'ai terminé » is pressed
-- **THEN** « Édition du matin lue » is announced
+- **THEN** the focus of VoiceOver is on « Édition du matin lue », and nothing is announced beside it

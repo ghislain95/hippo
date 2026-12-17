@@ -1,5 +1,5 @@
-import { memo, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { memo, useState, type Ref } from 'react';
+import { Pressable, StyleSheet, View, type ViewInstance } from 'react-native';
 
 import { FoldArrow } from '@/ui/FoldArrow';
 import { useAccessibilityTextSize } from '@/ui/textScale';
@@ -19,13 +19,15 @@ type Props = {
   /** The first of its section: on the front page for a topic, and without a line above it. */
   first: boolean;
   reducedMotion: boolean;
+  /** Its button. */
+  ref?: Ref<ViewInstance>;
 };
 
 /**
  * An event of an edition (RG-122): its title and its caption as one button, which unfolds what it
  * tells in place. Unfolded as long as it is drawn: nothing is stored.
  */
-export const StoryRow = memo(function StoryRow({ story, tech, first, reducedMotion }: Props) {
+export const StoryRow = memo(function StoryRow({ story, tech, first, reducedMotion, ref }: Props) {
   const theme = useTheme();
   const large = useAccessibilityTextSize();
   const [expanded, setExpanded] = useState(false);
@@ -39,6 +41,7 @@ export const StoryRow = memo(function StoryRow({ story, tech, first, reducedMoti
       }}
     >
       <Pressable
+        ref={ref}
         accessibilityRole="button"
         accessibilityLabel={labelOf(story, { tech, first })}
         accessibilityState={{ expanded }}

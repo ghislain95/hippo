@@ -16,7 +16,7 @@ export const editionTexts = {
   titlesOnly: 'Les titres seuls, sans texte rédigé.',
   alsoIn: 'Aussi dans',
   linkFailed: "Impossible d'ouvrir l'article.",
-  calmDay: 'Un jour calme : rien à raconter.',
+  calmDay: `Un jour calme${NO_BREAK_SPACE}: rien à raconter.`,
   sourcesFailed: "Les sources n'ont pas pu être lues.",
   done: "J'ai terminé",
   pastMornings: 'Matins précédents',
@@ -104,10 +104,9 @@ function importanceOf({ importance }: EditionStory): string | null {
 /** An event as VoiceOver reads it: its whole title, then its caption. */
 export function labelOf(story: EditionStory, place: Place): string {
   const { strong, rest } = captionOf(story, place);
-  const importance = importanceOf(story);
   return [
     story.title,
-    place.tech ? strong : importance?.toLowerCase(),
+    place.tech ? strong : strong?.toLowerCase(),
     ...rest.map((part) => (part === FRONT ? part.toLowerCase() : part)),
   ]
     .filter((part) => part != null)

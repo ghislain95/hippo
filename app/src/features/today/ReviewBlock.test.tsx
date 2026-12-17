@@ -218,6 +218,8 @@ describe('The review of the night holds on one line', () => {
       lastReviewAt: at('02:00'),
     });
 
+    // The moon gives its width to the words, which would be cut without it.
+    expect(today().queryAllByTestId('review-icon')).toHaveLength(scale === 1 ? 1 : 0);
     const row = today().getByTestId('review-texts');
     expect(styleOf(row)).toMatchObject({ flexDirection: 'row', flexWrap: 'wrap' });
     for (const text of [TITLE, '6 éléments rangés · 1 catégorie et 1 type proposés']) {

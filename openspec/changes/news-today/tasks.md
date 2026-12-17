@@ -46,7 +46,7 @@ Nothing changes on screen in this group.
 
 - [x] 6.1 `ReviewBlock` on one line. Scenario of `today`: « The review is one row with its whole text »; the scenarios of its two requirements still pass.
 - [x] 6.2 `EditionBlock` in `TodayScreen` (D6, D7). Scenarios: « Aujourd'hui is in order », « Nothing to read », « Nothing to read under the review block », « An edition to read is something to read » (`today`); « An edition is shown by its titles », « Midnight does not take the edition away », « From five o'clock the new edition is awaited », « An unreachable server does not say there is no edition », « A day without edition says so after noon », « The day of the edition is the one of Paris », « Without any edition nothing is shown » (`edition-screen`).
-- [x] 6.3 « J'ai terminé », the folded line, the return to the top, the announcement (D5, D6). Scenarios: « The readings move up once the edition is finished », « Reaching the end does not make the edition read », « An edition read on the other iPhone is one line », « An edition read can be opened again », « The end of the reading is announced ».
+- [x] 6.3 « J'ai terminé », the folded line, the return to the top, the focus of VoiceOver (D5, D6). Scenarios: « The readings move up once the edition is finished », « Reaching the end does not make the edition read », « An edition read on the other iPhone is one line », « An edition read can be opened again », « The end of the reading is told once ».
 
 ## 7. The previous mornings (`mobile-dev`)
 

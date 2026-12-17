@@ -1,6 +1,7 @@
+import { NO_BREAK_SPACE } from '@/features/library/itemText';
 import { anEdition, anEditionStory } from '@/features/offline/__fixtures__/builders';
 
-import { captionOf, eventCount, labelOf, summaryOf } from './texts';
+import { captionOf, emptyText, eventCount, labelOf, summaryOf } from './texts';
 
 const media = (...names: string[]) =>
   names.map((name) => ({ media: name, title: 'Titre', url: 'https://exemple.test' }));
@@ -18,6 +19,12 @@ test('an edition is summed up by its events and its reading time', () => {
 
   expect(summaryOf(edition)).toBe('2 événements · 6 min de lecture');
   expect(summaryOf({ ...edition, reading_minutes: null })).toBe('2 événements');
+});
+
+test('the colon of a calm day never starts a line', () => {
+  const calm = anEdition('2026-12-16', { general: [] });
+
+  expect(emptyText(calm)).toBe(`Un jour calme${NO_BREAK_SPACE}: rien à raconter.`);
 });
 
 describe('The caption of an event', () => {

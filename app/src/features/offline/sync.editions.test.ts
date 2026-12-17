@@ -12,7 +12,7 @@ import {
   middlePage,
   titleOfDay,
 } from '@/features/offline/__fixtures__/builders';
-import { answers, TEST_TOKEN } from '@/features/offline/__fixtures__/fakeServer';
+import { answers, TEST_SERVER_URL, TEST_TOKEN } from '@/features/offline/__fixtures__/fakeServer';
 import { faultyDb } from '@/features/offline/__fixtures__/faultyDb';
 import {
   closeApp,
@@ -27,7 +27,12 @@ import type { CacheDb } from '@/features/offline/db/CacheDb';
 import { editionOf, editionsCheckedMs, heldEditions } from '@/features/offline/editions';
 import { createItemWrites } from '@/features/offline/itemWrites';
 import { listItems } from '@/features/offline/queries';
-import { SCHEMA_VERSION, schemaVersion } from '@/features/offline/schema';
+import {
+  copyFingerprint,
+  openCopy,
+  SCHEMA_VERSION,
+  schemaVersion,
+} from '@/features/offline/schema';
 import { createSyncEngine } from '@/features/offline/sync';
 import { captureConsole } from '@/testing/captureConsole';
 import { writeAnswers } from '@/testing/fakeWrites';
@@ -69,6 +74,13 @@ async function syncAll(h: Harness): Promise<void> {
   await h.engine.sync();
   await h.engine.idle();
 }
+
+/** The edition of 16 December, its only event replaced by `event`, whatever its shape. */
+const withEvent = (event: unknown, section: 'general' | 'tech' = 'general') => ({
+  ...D16,
+  [section]: [event],
+});
+const [anArticle] = anEditionStory().articles;
 
 const daysHeld = async (db: CacheDb) => (await heldEditions(db)).map(({ date }) => date);
 const titlesOf = async (db: CacheDb, date: string) =>
@@ -304,10 +316,37 @@ describe('The editions never prevent the library from syncing', () => {
     expect(await editionsCheckedMs(h.db)).toBeNull();
   });
 
-  test.each([
+  test.each<[string, unknown]>([
     ['without its sections', { ...headOf(D16), sources_failed: false, reading_minutes: 1 }],
     ['of another day', D15],
     ['that is not an object', 'edition'],
+    ['with an event that is null', withEvent(null)],
+    ['with a tech event that is null', withEvent(null, 'tech')],
+    ['with an event without a title', withEvent({ ...anEditionStory(), title: null })],
+    ['with a topic that is not a text', withEvent({ ...anEditionStory(), topic: {} }, 'tech')],
+    ['with an event without `articles`', withEvent({ ...anEditionStory(), articles: undefined })],
+    ['with `articles` null', withEvent({ ...anEditionStory(), articles: null })],
+    ['with `articles` empty', withEvent({ ...anEditionStory(), articles: [] })],
+    ['with an article that is null', withEvent({ ...anEditionStory(), articles: [null] })],
+    ...(['media', 'title', 'url'] as const).map((field): [string, unknown] => [
+      `with an article whose \`${field}\` is not a text`,
+      withEvent({ ...anEditionStory(), articles: [anArticle, { ...anArticle, [field]: 1 }] }),
+    ]),
+    ['with an event without `sentences`', withEvent({ ...anEditionStory(), sentences: undefined })],
+    ['with `sentences` null', withEvent({ ...anEditionStory(), sentences: null })],
+    ['with a sentence that is null', withEvent({ ...anEditionStory(), sentences: [null] })],
+    [
+      'with a sentence whose text is not one',
+      withEvent({ ...anEditionStory(), sentences: [{ text: null, sources: [1] }] }),
+    ],
+    [
+      'with `sources` null',
+      withEvent({ ...anEditionStory(), sentences: [{ text: 'Une phrase.', sources: null }] }),
+    ],
+    [
+      'with a source that is not a number',
+      withEvent({ ...anEditionStory(), sentences: [{ text: 'Une phrase.', sources: ['1'] }] }),
+    ],
   ])('An answer that is not an edition is not stored: %s', async (_name, body) => {
     const h = await morning();
     h.server.editions.kept = [D16];
@@ -604,6 +643,24 @@ describe('The editions follow the life of the copy', () => {
     expect(await daysHeld(h.db)).toEqual([]);
     expect(await editionsCheckedMs(h.db)).toBeNull();
     expect(isInFiles(first.folder, titleOfDay('2026-12-16'))).toBe(false);
+  });
+
+  test('another token overwrites all that it deletes', async () => {
+    const h = await morningWith(D16);
+    const { db, faults } = faultyDb(h.db);
+    const run: string[] = [];
+    faults.failExec = (sql) => {
+      run.push(sql);
+      return false;
+    };
+
+    await openCopy(db, copyFingerprint(TEST_SERVER_URL, 'token-b-0123456789abcdef0123456789'));
+
+    // The vacuum at the opening hides the lack in the files: the order is what can be read.
+    const sql = run.join('\n');
+    expect(sql).toContain('DROP TABLE');
+    expect(sql).toContain('PRAGMA secure_delete = ON');
+    expect(sql.indexOf('PRAGMA secure_delete = ON')).toBeLessThan(sql.indexOf('DROP TABLE'));
   });
 });
 

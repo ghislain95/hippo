@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { AccessibilityInfo, Pressable, StyleSheet, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import type { StoredEdition } from '@/features/offline/editions';
 import { useFinishEdition } from '@/features/offline/useEditions';
@@ -9,6 +9,7 @@ import { Icon } from '@/ui/Icon';
 import { Notice } from '@/ui/Notice';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
+import { useFocusWhen } from '@/ui/useFocusWhen';
 import { useReducedMotion } from '@/ui/useReducedMotion';
 
 import { EditionView } from './EditionView';
@@ -21,19 +22,35 @@ type Props = {
   past: boolean;
   /** « J'ai terminé » was pressed: the edition is folded in the same drawing. */
   onFinished: () => void;
+  /** It was read on the other iPhone, and is folded. */
+  onReadElsewhere: () => void;
 };
 
 /**
  * The edition Aujourd'hui shows (RG-122, RG-123): whole until « J'ai terminé », which alone makes it
  * read; then one line, which shows it again in place. Keyed by its day and when it was made.
  */
-export function MorningEdition({ stored: { edition, read }, past, onFinished }: Props) {
+export function MorningEdition({
+  stored: { edition, read },
+  past,
+  onFinished,
+  onReadElsewhere,
+}: Props) {
   const theme = useTheme();
   const reducedMotion = useReducedMotion();
   const finishEdition = useFinishEdition();
   // Folded at once, before the copy tells it.
   const [finished, setFinished] = useState(false);
   const [reopened, setReopened] = useState(false);
+  // It takes the place of the button, and says that the edition is read.
+  const line = useFocusWhen(finished);
+  const wasRead = useRef(read);
+  useEffect(() => {
+    if (read && !wasRead.current && !finished) {
+      onReadElsewhere();
+    }
+    wasRead.current = read;
+  }, [finished, onReadElsewhere, read]);
   const texts = past ? morningTexts.yesterday : morningTexts.today;
 
   if (eventsOf(edition) === 0) {
@@ -43,8 +60,6 @@ export function MorningEdition({ stored: { edition, read }, past, onFinished }: 
     const finish = () => {
       setFinished(true);
       onFinished();
-      // Its button goes: VoiceOver is told what was done.
-      AccessibilityInfo.announceForAccessibility(texts.read);
       // Not kept (storage full): still to read.
       finishEdition(edition.date).catch(() => setFinished(false));
     };
@@ -58,6 +73,7 @@ export function MorningEdition({ stored: { edition, read }, past, onFinished }: 
   return (
     <View style={{ gap: theme.spacing.lg }}>
       <Pressable
+        ref={line}
         accessibilityRole="button"
         accessibilityLabel={texts.read}
         accessibilityState={{ expanded: reopened }}

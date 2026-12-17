@@ -26,15 +26,17 @@ export async function heldEditions(db: CacheExecutor): Promise<HeldEdition[]> {
 }
 
 /**
- * The edition of `date`, as the server answered it; null when the copy does not hold it. `read`
- * tells whether it is read, never its `read_at`, which is the one of the day it was received.
+ * The edition of `date`, as the server answered it; null when the copy does not hold it, or holds
+ * something else. `read` tells whether it is read, never its `read_at`, which is the one of the day
+ * it was received.
  */
 export async function editionOf(db: CacheExecutor, date: string): Promise<StoredEdition | null> {
   const row = await db.first<{ read: number; body: string }>(
     'SELECT read, body FROM editions WHERE date = ?',
     [date],
   );
-  return row === null ? null : { edition: JSON.parse(row.body) as Edition, read: row.read === 1 };
+  const body: unknown = row === null ? null : JSON.parse(row.body);
+  return isEditionOf(date, body) ? { edition: body, read: row?.read === 1 } : null;
 }
 
 /** A morning of the copy, as the list of the previous ones shows it. */
@@ -226,33 +228,61 @@ function isRead(head: EditionHead, finished: ReadonlySet<string>): boolean {
   return head.read_at !== null || finished.has(head.date);
 }
 
+const isRecord = (body: unknown): body is Record<string, unknown> =>
+  typeof body === 'object' && body !== null;
+
+const isText = (body: unknown): body is string => typeof body === 'string';
+
+const isListOf = (check: (element: unknown) => boolean, body: unknown): body is unknown[] =>
+  Array.isArray(body) && body.every(check);
+
 function isEditionHead(body: unknown): body is EditionHead {
-  if (typeof body !== 'object' || body === null) {
-    return false;
-  }
-  const head = body as Record<string, unknown>;
   return (
-    typeof head.date === 'string' &&
-    typeof head.made_at === 'string' &&
-    (head.read_at === null || typeof head.read_at === 'string')
+    isRecord(body) &&
+    isText(body.date) &&
+    isText(body.made_at) &&
+    (body.read_at === null || isText(body.read_at))
   );
 }
 
 function isEditionList(body: unknown): body is components['schemas']['EditionList'] {
-  if (typeof body !== 'object' || body === null || !('editions' in body)) {
-    return false;
-  }
-  return Array.isArray(body.editions) && body.editions.every(isEditionHead);
+  return isRecord(body) && isListOf(isEditionHead, body.editions);
 }
 
-/** A body shaped as the Edition of `date`; its events are trusted as the contract types them. */
+/**
+ * A body shaped as the Edition of `date`, down to what a screen draws: one it could not draw would
+ * take the app down at each opening.
+ */
 function isEditionOf(date: string, body: unknown): body is Edition {
   return (
-    isEditionHead(body) &&
+    isRecord(body) &&
     body.date === date &&
-    'general' in body &&
-    Array.isArray(body.general) &&
-    'tech' in body &&
-    Array.isArray(body.tech)
+    isListOf(isStory, body.general) &&
+    isListOf(isStory, body.tech) &&
+    isEditionHead(body)
+  );
+}
+
+/** An importance the app does not know is let through: it says nothing on screen. */
+function isStory(body: unknown): boolean {
+  return (
+    isRecord(body) &&
+    isText(body.title) &&
+    (body.topic === null || isText(body.topic)) &&
+    isListOf(isArticle, body.articles) &&
+    body.articles.length > 0 &&
+    isListOf(isSentence, body.sentences)
+  );
+}
+
+function isArticle(body: unknown): boolean {
+  return isRecord(body) && isText(body.media) && isText(body.title) && isText(body.url);
+}
+
+function isSentence(body: unknown): boolean {
+  return (
+    isRecord(body) &&
+    isText(body.text) &&
+    isListOf((source) => typeof source === 'number', body.sources)
   );
 }

@@ -8,40 +8,47 @@ type Props = {
   screen: RefObject<ScrollViewInstance | null>;
   /** The screen goes back to its top each time this changes. */
   when: number;
+  /** Never with reduced motion. */
+  animated: boolean;
 };
 
 /**
- * Takes a `Screen` back to its top. Alone, and drawing nothing: the height of the native header
- * changes while the large title folds, and only this follows it. The top is minus the height of the
- * header with its title unfolded, the tallest one told at this text size: minus the height of the
- * folded one, iOS would leave the title folded (116 and 168 points on an iPhone 18 Pro, 189 at the largest text size).
+ * Takes a `Screen` back to its top. Alone, and drawing nothing: only this follows the height of the
+ * native header, which changes while the large title folds. The top is minus the tallest height told
+ * at this text size, the title unfolded: at minus the folded one, iOS would leave it folded.
  */
-export function ScrollToTop({ screen, when }: Props) {
+export function ScrollToTop({ screen, when, animated }: Props) {
   const headerHeight = useHeaderHeight();
   const reducedMotion = useReducedMotion();
-  const { fontScale, width } = useWindowDimensions();
-  const tallest = useRef({ fontScale, width, height: headerHeight });
+  const { fontScale } = useWindowDimensions();
+  const tallest = useRef({ fontScale, height: headerHeight });
   const done = useRef(when);
+  // After a jump, iOS unfolds the title and moves the content down by as much: a void, until the
+  // screen goes to its top once more. An animated return unfolds it on its way.
+  const unfolding = useRef(false);
 
   useEffect(() => {
     const before = tallest.current;
-    const same = before.fontScale === fontScale && before.width === width;
     // At another text size, the height told may still be the former one: the next ones count. One too
     // small leaves the title folded; one too tall would leave a void above the content.
     tallest.current = {
       fontScale,
-      width,
-      height: same ? Math.max(before.height, headerHeight) : 0,
+      height: before.fontScale === fontScale ? Math.max(before.height, headerHeight) : 0,
     };
-  }, [fontScale, headerHeight, width]);
+  }, [fontScale, headerHeight]);
 
   useEffect(() => {
+    const top = tallest.current.height || headerHeight;
     if (done.current !== when) {
       done.current = when;
-      const top = tallest.current.height || headerHeight;
-      screen.current?.scrollTo({ y: -top, animated: !reducedMotion });
+      const jump = !animated || reducedMotion;
+      screen.current?.scrollTo({ y: -top, animated: !jump });
+      unfolding.current = jump && headerHeight < top;
+    } else if (unfolding.current && headerHeight === top) {
+      unfolding.current = false;
+      screen.current?.scrollTo({ y: -top, animated: false });
     }
-  }, [headerHeight, reducedMotion, screen, when]);
+  }, [animated, headerHeight, reducedMotion, screen, when]);
 
   return null;
 }

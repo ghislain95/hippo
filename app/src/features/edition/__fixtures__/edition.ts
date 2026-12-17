@@ -1,6 +1,6 @@
 // Helpers of the edition scenarios: Aujourd'hui shown on the morning of 16 December 2026, and what
 // it draws of the edition. Fictitious media and titles only.
-import { Dimensions } from 'react-native';
+import { AccessibilityInfo, Dimensions, type ViewProps } from 'react-native';
 import { act, within } from 'expo-router/testing-library';
 
 import {
@@ -55,6 +55,7 @@ export function showEdition(
   edition: Partial<Edition> | Edition[],
   options: AppOptions = {},
 ): Promise<App> {
+  focused();
   return renderApp({
     now: MORNING,
     content: {},
@@ -99,6 +100,17 @@ export const marksSent = (app: App) =>
 /** The names of the links drawn under `root`, in order. */
 export const linksIn = (root: ReturnType<typeof within>) =>
   root.queryAllByRole('link').map((node) => String(node.props.accessibilityLabel));
+
+/** The labels of the views given the focus of VoiceOver since the last call. */
+export function focused(): string[] {
+  const sent = jest
+    .mocked(AccessibilityInfo.sendAccessibilityEvent)
+    .mock.calls.filter(([, event]) => event === 'focus')
+    // React Native's jest setup draws a view by a component: its instance holds its props.
+    .map(([view]) => String((view as unknown as { props: ViewProps }).props.accessibilityLabel));
+  jest.mocked(AccessibilityInfo.sendAccessibilityEvent).mockClear();
+  return sent;
+}
 
 export async function setFontScale(fontScale: number): Promise<void> {
   const window = Dimensions.get('window');

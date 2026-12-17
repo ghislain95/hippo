@@ -30,8 +30,8 @@ import { useToday } from './useToday';
  * Aujourd'hui, the screen the app opens on: the captures to send first (RG-06), then what the AI
  * filed since the last review, the morning edition (RG-122) and what there is to read, from the copy
  * only. Each block is independent, and absent when it has nothing to show (RG-70, RG-100, RG-101);
- * « Rien à lire » looks at the two reading blocks and at an edition to read. The budget alert, under the sync line, reads the
- * statistics (RG-81, settings design D3).
+ * « Rien à lire » looks at the two reading blocks and at an edition to read. The budget alert reads
+ * the statistics (RG-81, settings design D3).
  */
 export function TodayScreen() {
   const theme = useTheme();
@@ -42,13 +42,20 @@ export function TodayScreen() {
   const { stats } = useStats();
   const router = useRouter();
   const screen = useRef<ScrollViewInstance>(null);
-  // The edition folded is far shorter: the reader would be left below the end of the page.
-  const [finishes, setFinishes] = useState(0);
-  const onFinished = useCallback(() => setFinishes((count) => count + 1), []);
+  // Without the edition, the reader would be left below the end of the page; only a press animates.
+  const [back, setBack] = useState({ times: 0, animated: false });
+  const onFinished = useCallback(
+    () => setBack(({ times }) => ({ times: times + 1, animated: true })),
+    [],
+  );
+  const onChanged = useCallback(
+    () => setBack(({ times }) => ({ times: times + 1, animated: false })),
+    [],
+  );
 
   return (
     <Screen ref={screen} testID="today-screen">
-      <ScrollToTop screen={screen} when={finishes} />
+      <ScrollToTop screen={screen} when={back.times} animated={back.animated} />
       <View style={{ gap: theme.spacing.xs }}>
         <ThemedText size="caption" weight="semibold" color="textMuted">
           {formatToday(now)}
@@ -65,7 +72,12 @@ export function TodayScreen() {
           <ResyncNotice />
           {today.value?.review ? <ReviewBlock counts={today.value.review} /> : null}
           {editions.value ? (
-            <EditionBlock now={now} held={editions.value} onFinished={onFinished} />
+            <EditionBlock
+              now={now}
+              held={editions.value}
+              onFinished={onFinished}
+              onChanged={onChanged}
+            />
           ) : null}
           {today.value?.resume ? <ResumeCard entry={today.value.resume} /> : null}
           {today.value && today.value.reading.length > 0 ? (
