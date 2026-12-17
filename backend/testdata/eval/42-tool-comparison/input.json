@@ -1,0 +1,9 @@
+{
+  "kind": "link",
+  "url": "https://carnet-dev.example/trois-outils-de-migration",
+  "site_name": "Carnet dev",
+  "title": "Trois outils de migration de schéma comparés",
+  "extraction": "full",
+  "truncated": false,
+  "content": "Trois outils de migration de schéma comparés\n\nNous avons essayé Planchette 5.1, Marelle 2.8 et Cordeau 0.14 pendant deux semaines, sur une base PostgreSQL 17 de 300 tables et un historique de 420 migrations.\n\nPlanchette écrit ses migrations en SQL simple. Démarrage sur l'historique complet : 38 s. Les retours en arrière sont payants (édition Équipe, 45 € par mois). Elle verrouille la table d'historique pendant toute la migration : avec deux instances qui démarrent ensemble, la seconde attend, puis échoue au bout de 60 s par défaut (planchette.lockRetryCount).\n\nMarelle décrit l'état voulu en YAML et calcule la différence. Démarrage : 51 s. Les retours en arrière sont gratuits et générés, mais ceux qui suppriment une colonne perdent les données sans avertir. Elle ne sait pas créer un index CONCURRENTLY.\n\nCordeau est un binaire unique, sans JVM. Démarrage : 9 s. Il refuse de lancer une migration dangereuse (colonne NOT NULL sans défaut, index bloquant) sauf avec --allow-unsafe. Il est jeune : 3 changements incompatibles en un an, et seulement PostgreSQL.\n\n| | Planchette | Marelle | Cordeau |\n| Bases | 22 | 14 | 1 |\n| Mémoire au démarrage | 410 Mo | 530 Mo | 24 Mo |\n| Licence | Apache 2.0 et payante | Apache 2.0 | MIT |\n\nNotre choix : Planchette pour les projets Spring Boot existants, Cordeau pour un nouveau service seul sur PostgreSQL. Nous n'avons gardé Marelle nulle part.\n\nDans tous les cas, lancez les migrations dans un job à part avant le déploiement, pas au démarrage de l'application : avec 6 réplicas, nous avons eu un arrêt de 4 minutes.\n\ncordeau apply --env prod --lock-timeout 5s --allow-unsafe=false"
+}

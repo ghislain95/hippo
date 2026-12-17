@@ -72,6 +72,21 @@ func TestMessage(t *testing.T) {
 		}
 	})
 
+	t.Run("ignores the thinking of the model, and counts it in the output", func(t *testing.T) {
+		const thought = "Une zibeline réfléchit."
+		answer := strings.Replace(messageAnswer(true), `"content":[`, `"content":[`+
+			`{"type":"thinking","thinking":"`+thought+`","signature":"c2lnbmF0dXJl"},{"type":"redacted_thinking","data":"`+thought+`"},`, 1)
+		answer = strings.Replace(answer, `"output_tokens":20,`, `"output_tokens":320,"output_tokens_details":{"thinking_tokens":300},`, 1)
+		s := newServer(t, func(w http.ResponseWriter, _ *http.Request) { _, _ = io.WriteString(w, answer) })
+		got, err := send(ctx, t, newClient(t, s))
+		if err != nil || len(got.ToolCalls) != 1 || got.ToolCalls[0].Name != "classify_item" || string(got.ToolCalls[0].Input) != `{"title":"T"}` || got.Usage.Output != 320 {
+			t.Errorf("Message = %+v, %v; want the classify_item call alone and 320 output tokens", got, err)
+		}
+		if strings.Contains(fmt.Sprintf("%+v", got), "zibeline") {
+			t.Errorf("Message = %+v, want nothing of the thinking", got)
+		}
+	})
+
 	t.Run("ignores the thinking blocks and keeps nothing of them", func(t *testing.T) {
 		thinking := `"content":[{"type":"thinking","thinking":"` + leak + `","signature":"` + leak + `"},{"type":"redacted_thinking","data":"` + leak + `"},`
 		s := newServer(t, func(w http.ResponseWriter, _ *http.Request) {

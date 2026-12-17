@@ -56,7 +56,7 @@
       ]
     },
     "category": {
-      "description": "Catégorie du sujet principal : une catégorie existante (active ou proposée) par son id, OU une proposition si aucune ne convient.",
+      "description": "Catégorie du sujet principal : une catégorie existante (active ou proposée) par son id, OU une proposition, seulement dans les deux cas de l'étape 2.",
       "type": "object",
       "anyOf": [
         {
@@ -94,7 +94,7 @@
                   "type": "string"
                 },
                 "reason": {
-                  "description": "Pourquoi aucune catégorie existante ne convient, en une ligne. Jamais vide. 200 caractères au plus.",
+                  "description": "Pourquoi la proposer plutôt que ranger dans une catégorie existante, en une ligne. Jamais vide. 200 caractères au plus.",
                   "type": "string"
                 }
               },

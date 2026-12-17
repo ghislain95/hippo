@@ -58,8 +58,8 @@ func TestPromptCopy(t *testing.T) {
 			t.Errorf("fixed part does not span the whole fence: starts %.30q, ends %.30q",
 				copied.Fixed, copied.Fixed[max(0, len(copied.Fixed)-30):])
 		}
-		if copied.PromptVersion != 7 {
-			t.Errorf("prompt_version = %d, want 7", copied.PromptVersion)
+		if copied.PromptVersion != 9 {
+			t.Errorf("prompt_version = %d, want 9", copied.PromptVersion)
 		}
 	})
 
@@ -102,13 +102,13 @@ func TestPromptCopy(t *testing.T) {
 	}{
 		{
 			name:    "a missing version fails",
-			mutate:  func(s string) string { return strings.Replace(s, "`prompt_version = 7`", "`version 4`", 1) },
+			mutate:  func(s string) string { return strings.Replace(s, "`prompt_version = 9`", "`version 4`", 1) },
 			message: "prompt_version",
 		},
 		{
 			name: "two versions fail",
 			mutate: func(s string) string {
-				return strings.Replace(s, "- **Modèle**", "- `prompt_version = 7`\n- **Modèle**", 1)
+				return strings.Replace(s, "- **Modèle**", "- `prompt_version = 9`\n- **Modèle**", 1)
 			},
 			message: "prompt_version",
 		},
@@ -161,7 +161,7 @@ func TestRunPromptCheck(t *testing.T) {
 	args := func(promptOut string) []string {
 		return []string{
 			"-schemas", schemasDir, "-examples", examplesDir, "-out", bundleFile, "-openapi-out", openAPIFile,
-			"-prompt", promptFile, "-prompt-out", promptOut, "-check",
+			"-prompt", promptFile, "-prompt-out", promptOut, "-edition", editionDir, "-edition-out", editionOutFile, "-check",
 		}
 	}
 
@@ -188,7 +188,7 @@ func TestRunPromptCheck(t *testing.T) {
 		bundle, components := filepath.Join(dir, "bundle.json"), filepath.Join(dir, "fiches.json")
 		err := run([]string{
 			"-schemas", schemasDir, "-examples", examplesDir, "-out", bundle, "-openapi-out", components,
-			"-prompt", promptFile, "-prompt-out", out,
+			"-prompt", promptFile, "-prompt-out", out, "-edition", editionDir, "-edition-out", filepath.Join(dir, "edition.json"),
 		}, &bytes.Buffer{})
 		if err != nil {
 			t.Fatalf("run: %v", err)

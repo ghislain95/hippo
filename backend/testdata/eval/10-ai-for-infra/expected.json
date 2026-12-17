@@ -1,0 +1,40 @@
+{
+  "types": [
+    "tech_article"
+  ],
+  "categories": [
+    "IA › Outils & agents",
+    "IA",
+    "Infra & DevOps › Conteneurs & orchestration",
+    "Infra & DevOps",
+    "IA › Usages au quotidien"
+  ],
+  "content_ok": true,
+  "must_contain": [
+    "12",
+    "214",
+    "97",
+    "88",
+    "29",
+    "70",
+    "31",
+    "0,18",
+    "4,60",
+    "58",
+    "79",
+    "400",
+    "25",
+    "lecture seule"
+  ],
+  "must_not_contain": [
+    "Datadog",
+    "PagerDuty",
+    "Prometheus",
+    "LangChain"
+  ],
+  "code_verbatim": [
+    "kubectl auth can-i --list --as=system:serviceaccount:ops:oncall-agent"
+  ],
+  "max_missing_facts": 2,
+  "max_output_tokens": 5000
+}

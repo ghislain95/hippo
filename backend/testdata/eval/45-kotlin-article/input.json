@@ -1,0 +1,9 @@
+{
+  "kind": "link",
+  "url": "https://carnet-dev.example/kotlin-value-classes",
+  "site_name": "Carnet dev",
+  "title": "Kotlin : les value classes pour des identifiants sûrs",
+  "extraction": "full",
+  "truncated": false,
+  "content": "Kotlin : les value classes pour des identifiants sûrs\n\nPasser un identifiant de client là où on attend un identifiant de commande : le compilateur ne dit rien si les deux sont des Long. Une value class règle le problème sans allocation, ou presque.\n\n@JvmInline\nvalue class OrderId(val raw: Long)\n\nÀ l'exécution, c'est un Long. Il y a pourtant une allocation dans trois cas : quand le type est nullable (OrderId?), quand il sert d'argument générique (List<OrderId>), et quand il est vu à travers une interface.\n\nUne value class n'a qu'une propriété, déclarée dans le constructeur principal. Elle peut avoir un bloc init pour vérifier la valeur, et des fonctions."
+}

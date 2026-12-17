@@ -59,14 +59,14 @@ func startServiceWithLogs(t *testing.T, env map[string]string) (stop func(), log
 	return startServiceWith(t, env, startNews)
 }
 
-// startServiceWith is startServiceWithLogs, the reading of the watch sources started by news.
-func startServiceWith(t *testing.T, env map[string]string, news newsStarter) (stop func(), logs *syncBuffer) {
+// startServiceWith is startServiceWithLogs, the reading of the watch sources started by starter.
+func startServiceWith(t *testing.T, env map[string]string, starter newsStarter) (stop func(), logs *syncBuffer) {
 	t.Helper()
 	getenv := func(name string) string { return env[name] }
 	ctx, cancel := context.WithCancel(context.Background())
 	logs = &syncBuffer{}
 	done := make(chan error, 1)
-	go func() { done <- runWith(ctx, nil, getenv, logs, news) }()
+	go func() { done <- runWith(ctx, nil, getenv, logs, starter) }()
 	deadline := time.Now().Add(5 * time.Second)
 	for healthcheck(context.Background(), getenv) != nil {
 		if time.Now().After(deadline) {

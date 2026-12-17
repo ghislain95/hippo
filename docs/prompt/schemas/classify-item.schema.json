@@ -43,7 +43,7 @@
       ]
     },
     "category": {
-      "description": "Catégorie du sujet principal : une catégorie existante (active ou proposée) par son id, OU une proposition si aucune ne convient.",
+      "description": "Catégorie du sujet principal : une catégorie existante (active ou proposée) par son id, OU une proposition, seulement dans les deux cas de l'étape 2.",
       "anyOf": [
         {
           "type": "object",
@@ -69,7 +69,7 @@
                   "description": "Id de la catégorie existante sous laquelle la placer, dont le chemin a un ou deux noms, ou null pour une nouvelle catégorie racine. La catégorie proposée est au plus au troisième niveau."
                 },
                 "description": { "type": "string", "minLength": 1, "maxLength": 200, "description": "Ce que la catégorie doit contenir, pour bien ranger les prochains éléments." },
-                "reason": { "type": "string", "minLength": 1, "maxLength": 200, "description": "Pourquoi aucune catégorie existante ne convient, en une ligne." }
+                "reason": { "type": "string", "minLength": 1, "maxLength": 200, "description": "Pourquoi la proposer plutôt que ranger dans une catégorie existante, en une ligne." }
               }
             }
           }

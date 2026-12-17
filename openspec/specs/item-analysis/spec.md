@@ -77,7 +77,7 @@ A batch SHALL hold at most 200 requests, and its request body SHALL stay within 
 - **THEN** the batch holds the two oldest items, and the newest stays `extracted` and is sent by the next pass
 
 ### Requirement: Sends are guarded in a fixed order
-Before building a user's batch, and after reconciling and following that user's batches, the pass SHALL check in this order, and send nothing and log the reason on the first refusal: an Anthropic API key is configured; the user has no earlier batch whose cost is not recorded (still being sent, in progress, or ended without a cost); the recorded cost of the user's batches and immediate analyses created in the current Paris calendar month is below `MONTHLY_BUDGET_USD` (RG-30, RG-81, RG-90).
+Before building a user's batch, and after reconciling and following that user's batches, the pass SHALL check in this order, and send nothing and log the reason on the first refusal: an Anthropic API key is configured; the user has no earlier batch whose cost is not recorded (still being sent, in progress, or ended without a cost); the recorded cost of the user's batches, immediate analyses and calls of the editions created in the current Paris calendar month is below `MONTHLY_BUDGET_USD` (RG-30, RG-81, RG-90).
 
 #### Scenario: No API key, no send
 - **GIVEN** no `ANTHROPIC_API_KEY` and one `extracted` public item
@@ -133,6 +133,11 @@ Before building a user's batch, and after reconciling and following that user's 
 - **GIVEN** a batch of the user in progress that the AI service reports ended with valid results, not yet followed, and one new `extracted` public item
 - **WHEN** the nightly pass runs
 - **THEN** the results are applied, the batch is ended with its cost, and a new batch is sent with the new item the same night
+
+#### Scenario: The calls of the editions count in the nightly guard
+- **GIVEN** `MONTHLY_BUDGET_USD` 5, ended batches of the user created this Paris month costing 4.50, calls of the editions of the user this Paris month costing 0.50, and one `extracted` public item
+- **WHEN** the pass runs
+- **THEN** no batch is sent and a log line gives the reason `budget_reached`
 
 ### Requirement: Each request follows the prompt contract
 Each request SHALL carry the item id as `custom_id`, the configured model, the `classify_item` tool with the wire schema as its input schema, offered and not forced, then a system made of the fixed part of the prompt and the référentiel, with a cache point after the référentiel, adaptive thinking whose text is not asked for, at the effort `medium`, then one user message for the item. The output cap SHALL be 12000 tokens, 6000 of them for the thinking, or 18000 for an item whose cut response was already retried once. A model that refuses adaptive thinking SHALL get the forced tool, no thinking, and the caps 6000 and 12000. The référentiel SHALL be identical in every request of a batch. The wire schema SHALL be derived from the bundled schema: the same members, written in the order of their `required` list and required alike, with two exceptions: a member a fiche may lack, its free sections, is required, last; a list that another object may lack and would end on, the `code` of a section or of a step, is required, before its last member. The type of a choice between objects (`fiche`, `type`, `category`) SHALL be said beside its branches; a string or null SHALL be a string, empty when unknown; the lengths, counts and bounds SHALL be said in the descriptions (RG-34, RG-36, RG-52, RG-103, ADR-0005, ADR-0006, ADR-0043).
@@ -762,7 +767,7 @@ An immediate analysis SHALL never send a private item, its id or any of its cont
 - **THEN** the answer is `404` and the AI service receives no call
 
 ### Requirement: An immediate analysis respects the monthly budget
-Before an immediate analysis is sent, the recorded cost of the user's batches and immediate analyses created in the current Paris calendar month SHALL be compared to `MONTHLY_BUDGET_USD`; when it is reached, nothing SHALL be sent, the answer SHALL be `409 budget-exceeded` and the refusal logged. A batch whose cost is not recorded yet SHALL NOT block it (RG-81, RG-90, ADR-0021).
+Before an immediate analysis is sent, the recorded cost of the user's batches, immediate analyses and calls of the editions created in the current Paris calendar month SHALL be compared to `MONTHLY_BUDGET_USD`; when it is reached, nothing SHALL be sent, the answer SHALL be `409 budget-exceeded` and the refusal logged. A batch whose cost is not recorded yet SHALL NOT block it (RG-81, RG-90, ADR-0021).
 
 #### Scenario: Budget reached, no immediate call
 - **GIVEN** `MONTHLY_BUDGET_USD` 5, ended batches of the user created this Paris month costing 5.00, and an `extracted` public item
@@ -798,6 +803,11 @@ Before an immediate analysis is sent, the recorded cost of the user's batches an
 - **GIVEN** `MONTHLY_BUDGET_USD` 5, a batch of the user in progress without a recorded cost, a recorded spend of 1.00 this month, and an `extracted` public item
 - **WHEN** the user analyses it now
 - **THEN** the AI service receives the call
+
+#### Scenario: The calls of the editions count for an immediate analysis
+- **GIVEN** `MONTHLY_BUDGET_USD` 5, batches of the user this Paris month costing 4.50, calls of the editions of the user this Paris month costing 0.50, and an `extracted` public item
+- **WHEN** the user analyses it now
+- **THEN** the answer is `409` with the problem type `urn:hippo:problem:budget-exceeded`
 
 ### Requirement: One analysis runs at a time
 An immediate analysis SHALL run only while no other immediate analysis, nightly pass, reconciliation nor follow-up runs, their second passes included, without waiting: otherwise it SHALL answer `409 analysis-busy` and send nothing. A nightly pass, reconciliation or follow-up that starts during an immediate analysis SHALL wait until its result is written (RG-33, RG-39, ADR-0038).

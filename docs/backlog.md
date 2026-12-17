@@ -256,7 +256,7 @@ La garde du batch de la nuit est faite par E3-01 (change `submit-nightly-batch`)
 En partie fait le 15 décembre 2026 par le change `prompt-eval` ([archive](../openspec/changes/archive/2026-12-15-prompt-eval/proposal.md)) : le harnais et douze cas fictifs. Les vrais contenus restent à venir.
 
 - ✅ `make eval-prompt`, lancé par `/eval-prompt`, exécute les contrôles automatiques et produit le rapport. Il compare plusieurs modèles (`MODELS`) et plafonne la dépense d'un passage (`MAX_USD`).
-- ✅ Douze cas fictifs sont figés dans `backend/testdata/eval/`.
+- ✅ Douze cas fictifs sont figés dans `backend/testdata/eval/` ; 34 depuis le 17 décembre 2026, dont huit réservés à la validation.
 - À faire : Ghislain choisit de vrais contenus. Ils restent hors du dépôt, dans le dossier donné par `EVAL_DIR`, car le dépôt est public (ADR-0027).
 - À faire : premier passage payant, avec l'accord de Ghislain. Avant tout changement de prompt, de schéma ou de modèle : aucun échec bloquant.
 
@@ -590,7 +590,7 @@ Cadré avec Ghislain les 15 et 16 décembre 2026 : sept changes, dans l'ordre. E
 | --- | --- | --- | --- |
 | E8-01 | Relever les sources de veille toutes les 2 heures, sans IA, et garder leurs articles 30 jours (RG-92, RG-110 à RG-113, [ADR-0041](adr/0041-articles-de-veille-a-part.md)) | `news-collect` | ✅ |
 | E8-02 | Composer l'édition du matin, première moitié, sans IA : grouper les articles par événement, garder ceux que plusieurs médias annoncent, sept sources de plus (RG-114 à RG-116) | `news-edition` | ✅ |
-| E8-02 | Composer l'édition du matin, seconde moitié, avec l'IA : tri par sujet suivi (cinq sujets de départ et leurs textes), pertinence et importance, réunion des groupes d'un même événement, aussi entre deux langues, phrases rédigées et vérifiées. Relire le `robots.txt` des médias avant tout envoi. Décidé le 15 décembre 2026 : Haiku 5.5 en appel direct le matin, 1 $ par mois au plus, pris dans les 5 $ du budget mensuel (RG-81) | `news-writing` | À cadrer |
+| E8-02 | Composer l'édition du matin, seconde moitié, avec l'IA : tri par sujet suivi (cinq sujets de départ et leurs textes), pertinence et importance, réunion des groupes d'un même événement, aussi entre deux langues, phrases rédigées et vérifiées. Relire le `robots.txt` des médias avant tout envoi. Décidé le 15 décembre 2026 : Haiku 5.5 en appel direct le matin, 1 $ par mois au plus, pris dans les 5 $ du budget mensuel (RG-81, RG-117 à RG-121, [ADR-0044](adr/0044-edition-en-appels-directs.md)) | `news-writing` | ✅ |
 | E8-03 | Lire l'édition du matin dans Aujourd'hui (première version utilisable). Idée de Ghislain du 3 décembre 2026 : l'actualité générale d'abord, l'actualité tech en dessous. Régler la trace légère des articles supprimés | `news-today` | À cadrer |
 | E8-04 | Garder un article de veille : il devient un élément ; régler le cas d'une source en lien seul | `news-keep` | À cadrer |
 | E8-05 | Choisir ses sujets et ses sources dans l'appli : activer un centre d'intérêt parmi ceux que l'appli propose, chacun avec ses sources (idée de Ghislain du 16 décembre 2026), modifier un sujet, ajouter ou couper une source ; voir celles qui sont en panne | `news-sources` | À cadrer |
@@ -609,7 +609,7 @@ Cadré avec Ghislain les 15 et 16 décembre 2026 : cinq changes (la Bibliothèqu
 | E9-03 | Réunir Bibliothèque et Explorer dans un seul onglet : accès par état de lecture, catégories repliables, une page par catégorie (RG-77, RG-131) | `library-shelves` | ✅ 16 décembre 2026 ([archive](../openspec/changes/archive/2026-12-16-library-shelves/proposal.md)) |
 | E9-05 | Ranger ses catégories dans l'ordre de son choix : « Organiser » en glissant, « Déplacer vers… » à l'appui long (RG-132) | `category-order` | ✅ 16 décembre 2026 ([archive](../openspec/changes/archive/2026-12-16-category-order/proposal.md)) |
 | E9-04 | Laisser l'IA proposer des catégories jusqu'au troisième niveau (RG-55) : prompt version 6, trois cas du jeu de test sur une arborescence de quatre niveaux. Mesuré avec `free-sections`, en un seul passage | `proposal-depth` | ✅ 16 décembre 2026 ([archive](../openspec/changes/archive/2026-12-16-proposal-depth/proposal.md)) |
-| E9-06 | Dire quand l'IA propose une catégorie plutôt que de ranger dans une plus large (RG-53). Constat du jeu de test : un restaurant de Bruges est rangé dans « Voyages & sorties » neuf fois sur neuf, sans proposer « Bruges » à côté de « Lille ». Change le prompt : jeu de test à rejouer | — | À trancher par Ghislain |
+| E9-06 | Proposer une catégorie à côté d'une autre du même genre : « Bruges » quand « Lille » existe, au lieu de ranger au plus large (RG-53). Prompt version 9, mesurée sur 34 cas fictifs ; elle écrit aussi un fait une seule fois et une mesure par ligne | `sibling-proposals` | ✅ 17 décembre 2026 ([archive](../openspec/changes/archive/2026-12-17-sibling-proposals/proposal.md)) |
 
 ---
 

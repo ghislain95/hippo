@@ -629,7 +629,7 @@
                   ]
                 },
                 "reason": {
-                  "description": "Pourquoi aucune catégorie existante ne convient, en une ligne.",
+                  "description": "Pourquoi la proposer plutôt que ranger dans une catégorie existante, en une ligne.",
                   "maxLength": 200,
                   "minLength": 1,
                   "type": "string"
@@ -650,7 +650,7 @@
           "type": "object"
         }
       ],
-      "description": "Catégorie du sujet principal : une catégorie existante (active ou proposée) par son id, OU une proposition si aucune ne convient."
+      "description": "Catégorie du sujet principal : une catégorie existante (active ou proposée) par son id, OU une proposition, seulement dans les deux cas de l'étape 2."
     },
     "content_issue": {
       "description": "Si content_ok est false : ce qui manque, en une phrase. Sinon null.",
