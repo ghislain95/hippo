@@ -28,6 +28,6 @@
     "Synology",
     "GitHub"
   ],
-  "max_missing_facts": 8,
+  "max_missing_facts": 10,
   "max_output_tokens": 5000
 }

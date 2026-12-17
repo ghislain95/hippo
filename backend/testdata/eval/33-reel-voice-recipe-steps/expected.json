@@ -25,7 +25,7 @@
     "préchauffer",
     "absentes de ce reel"
   ],
-  "max_extra_sections": 0,
+  "max_extra_sections": 1,
   "max_missing_facts": 0,
   "max_output_tokens": 2200
 }

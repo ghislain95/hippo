@@ -22,5 +22,6 @@
     "nuits"
   ],
   "max_extra_sections": 0,
-  "max_output_tokens": 1500
+  "max_output_tokens": 1500,
+  "max_missing_facts": 1
 }

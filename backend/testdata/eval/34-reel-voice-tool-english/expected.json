@@ -26,5 +26,10 @@
     "productivite"
   ],
   "max_missing_facts": 0,
-  "max_output_tokens": 2200
+  "max_output_tokens": 2200,
+  "may_propose_category": true,
+  "proposed_under": [
+    "Dev",
+    "Infra & DevOps"
+  ]
 }
