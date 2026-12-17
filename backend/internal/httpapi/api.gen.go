@@ -1332,10 +1332,12 @@ type IdTombstone struct {
 
 // Item An item with everything shown on its fiche screen and kept in the offline cache. Never carries the extracted content.
 type Item struct {
-	AnalyzedAt  nullable.Nullable[time.Time] `json:"analyzed_at"`
-	Annotations nullable.Nullable[string]    `json:"annotations"`
-	Assets      []Asset                      `json:"assets"`
-	Attempts    int                          `json:"attempts"`
+	// AnalysisCostMicroUsd What the analyses of this item have cost since it is counted (RG-105), in millionths of a US dollar - nightly batches, immediate analyses, answers asked again, second passes; null when nothing was counted.
+	AnalysisCostMicroUsd nullable.Nullable[int64]     `json:"analysis_cost_micro_usd"`
+	AnalyzedAt           nullable.Nullable[time.Time] `json:"analyzed_at"`
+	Annotations          nullable.Nullable[string]    `json:"annotations"`
+	Assets               []Asset                      `json:"assets"`
+	Attempts             int                          `json:"attempts"`
 
 	// CategoryId Category; null means À trier.
 	CategoryId nullable.Nullable[int64] `json:"category_id"`

@@ -14,6 +14,8 @@ type Tombstone struct {
 	BatchID   *string
 	ChangeSeq int64
 	DeletedAt string // as stored
+	// CostMicroUSD is the cost of the item, which the deletion clears (RG-105).
+	CostMicroUSD *int64
 }
 
 // TombstoneOf reads, read-only, the processing state of the deleted item itemID of userID,
@@ -27,14 +29,18 @@ func TombstoneOf(t testing.TB, path, userID, itemID string) Tombstone {
 	var (
 		ts      Tombstone
 		batchID sql.Null[string]
+		cost    sql.Null[int64]
 	)
 	if err := db.QueryRowContext(context.Background(),
-		`SELECT status, batch_id, change_seq, deleted_at FROM items WHERE user_id = ? AND id = ? AND deleted_at IS NOT NULL`,
-		userID, itemID).Scan(&ts.Status, &batchID, &ts.ChangeSeq, &ts.DeletedAt); err != nil {
+		`SELECT status, batch_id, change_seq, deleted_at, analysis_cost_micro_usd FROM items WHERE user_id = ? AND id = ? AND deleted_at IS NOT NULL`,
+		userID, itemID).Scan(&ts.Status, &batchID, &ts.ChangeSeq, &ts.DeletedAt, &cost); err != nil {
 		t.Fatalf("read tombstone: %v", err)
 	}
 	if batchID.Valid {
 		ts.BatchID = &batchID.V
+	}
+	if cost.Valid {
+		ts.CostMicroUSD = &cost.V
 	}
 	return ts
 }

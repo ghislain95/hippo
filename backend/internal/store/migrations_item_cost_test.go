@@ -1,0 +1,61 @@
+package store_test
+
+import (
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/ghislain95/hippo/backend/internal/store/storetest"
+)
+
+// withoutItemCost is lines, a dump of a migrated database, without the null cost each item got.
+func withoutItemCost(lines []string) []string {
+	out := make([]string, len(lines))
+	for i, line := range lines {
+		out[i] = strings.TrimSuffix(line, ", analysis_cost_micro_usd=<nil>")
+	}
+	return out
+}
+
+// « The cost of an item starts with the update that brings it » (analysis-cost, RG-105).
+func TestMigrationItemCost(t *testing.T) {
+	t.Run("Past analyses give no figure", func(t *testing.T) {
+		path := filepath.Join(t.TempDir(), "hippo.db")
+		seed := storetest.SeedBeforeItemCost(t, path)
+		before, epoch := dumpRows(t, rawDB(t, path)), storetest.DatabaseEpoch(t, path)
+
+		st := storetest.OpenAt(t, path, time.Now)
+
+		item, err := st.Item(t.Context(), seed.UserID, seed.Analysed)
+		if err != nil {
+			t.Fatalf("Item: %v", err)
+		}
+		if item.AnalysisCostMicroUSD != nil {
+			t.Errorf("cost = %d, want none", *item.AnalysisCostMicroUSD)
+		}
+		// Every row is as it was, its updated_at, its change_seq and the sequence included.
+		if after := withoutItemCost(dumpRows(t, rawDB(t, path))); !slices.Equal(before, after) {
+			t.Errorf("rows changed by the migration:\nbefore %v\nafter  %v", before, after)
+		}
+		if got := storetest.DatabaseEpoch(t, path); got != epoch {
+			t.Errorf("epoch = %q, want %q unchanged: the tokens would be refused", got, epoch)
+		}
+		if got := storetest.MigrationVersion(t, path); got != latestVersion {
+			t.Errorf("version = %d, want %d", got, latestVersion)
+		}
+	})
+
+	t.Run("the base refuses a cost below 1", func(t *testing.T) {
+		path := filepath.Join(t.TempDir(), "hippo.db")
+		seed := storetest.SeedBeforeItemCost(t, path)
+		storetest.OpenAt(t, path, time.Now)
+		db := rawDB(t, path)
+		for _, cost := range []int{0, -1} {
+			if _, err := db.ExecContext(t.Context(), `UPDATE items SET analysis_cost_micro_usd = ? WHERE id = ?`, cost, seed.Analysed); err == nil {
+				t.Errorf("the cost %d is accepted", cost)
+			}
+		}
+	})
+}

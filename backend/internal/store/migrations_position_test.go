@@ -66,7 +66,7 @@ func TestMigrationCategoryPosition(t *testing.T) {
 		others := func(lines []string) []string {
 			return slices.DeleteFunc(lines, func(line string) bool { return strings.HasPrefix(line, "categories: ") })
 		}
-		if want, got := others(rows), others(dumpRows(t, db)); !slices.Equal(want, got) {
+		if want, got := others(rows), others(withoutItemCost(dumpRows(t, db))); !slices.Equal(want, got) {
 			t.Errorf("rows of other tables changed:\nbefore %v\nafter  %v", want, got)
 		}
 		if got := storetest.MigrationVersion(t, v.path); got != latestVersion {

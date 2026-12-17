@@ -100,7 +100,7 @@ func (e *resultsEnv) moveUnderTech(t *testing.T, name string) {
 
 func (e *resultsEnv) settle(t *testing.T, userID, batchID, itemID string, outcome store.Outcome) store.Settlement {
 	t.Helper()
-	settled, err := e.st.SettleItem(context.Background(), userID, batchID, itemID, outcome)
+	settled, err := e.st.SettleItem(context.Background(), userID, batchID, itemID, outcome, 0)
 	if err != nil {
 		t.Fatalf("SettleItem(%s): %v", outcome, err)
 	}
@@ -331,7 +331,7 @@ func withProposedCategory(a store.Analysis, name string, parentID *int64) store.
 
 func (e *resultsEnv) write(t *testing.T, userID, batchID, itemID string, a store.Analysis) store.AnalysisWrite {
 	t.Helper()
-	written, err := e.st.WriteAnalysis(context.Background(), userID, batchID, itemID, a)
+	written, err := e.st.WriteAnalysis(context.Background(), userID, batchID, itemID, 0, a)
 	if err != nil {
 		t.Fatalf("WriteAnalysis: %v", err)
 	}

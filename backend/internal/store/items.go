@@ -75,11 +75,14 @@ type Item struct {
 	ReadProgress     float64
 	Attempts         int64
 	LastError        *string
-	CreatedAt        time.Time
-	UpdatedAt        time.Time
-	ExtractedAt      *time.Time
-	AnalyzedAt       *time.Time
-	ReadAt           *time.Time
+	// AnalysisCostMicroUSD is what the analyses of the item have cost, in millionths of a US dollar
+	// (RG-105), nil when nothing was counted.
+	AnalysisCostMicroUSD *int64
+	CreatedAt            time.Time
+	UpdatedAt            time.Time
+	ExtractedAt          *time.Time
+	AnalyzedAt           *time.Time
+	ReadAt               *time.Time
 	// ReadProgressAt is the last write of the reading position or status (PUT /progress), nil
 	// until then and after « non lu ».
 	ReadProgressAt *time.Time
@@ -413,7 +416,8 @@ const itemColumns = `i.id, i.user_id, i.kind, i.source, i.title, i.url, i.site_n
 	i.extraction_mode, i.content_truncated, i.reading_minutes, i.content_ok, i.content_issue, i.language, i.freshness, i.model,
 	i.prompt_version, i.schema_version, i.user_edited, i.annotations, i.is_pinned, i.read_status, i.read_progress, i.attempts,
 	i.last_error, i.created_at, i.updated_at, i.extracted_at, i.analyzed_at, i.read_at, i.change_seq, i.batch_id,
-	ct.key, i.category_id, i.fiche_json, i.envelope_version, i.read_progress_at`
+	ct.key, i.category_id, i.fiche_json, i.envelope_version, i.read_progress_at,
+	i.analysis_cost_micro_usd`
 
 const itemsFrom = ` FROM items i LEFT JOIN content_types ct ON ct.id = i.type_id`
 
@@ -472,14 +476,14 @@ func scanItem(scan func(dest ...any) error) (Item, error) {
 		extractedAt, analyzedAt, readAt              sql.Null[string]
 		readProgressAt                               sql.Null[string]
 		batchID, typeKey, fiche                      sql.Null[string]
-		categoryID, envelopeVersion                  sql.Null[int64]
+		categoryID, envelopeVersion, analysisCost    sql.Null[int64]
 	)
 	err := scan(&item.ID, &item.UserID, &item.Kind, &item.Source, &item.Title, &url, &siteName, &userNote,
 		&item.IsPrivate, &item.Status, &extractionMode, &item.ContentTruncated, &readingMinutes,
 		&contentOK, &contentIssue, &language, &freshness, &model, &promptVersion, &schemaVersion, &userEdited,
 		&annotations, &item.IsPinned, &item.ReadStatus, &item.ReadProgress, &item.Attempts, &lastError,
 		&createdAt, &updatedAt, &extractedAt, &analyzedAt, &readAt, &item.ChangeSeq, &batchID,
-		&typeKey, &categoryID, &fiche, &envelopeVersion, &readProgressAt)
+		&typeKey, &categoryID, &fiche, &envelopeVersion, &readProgressAt, &analysisCost)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Item{}, ErrNotFound
 	}
@@ -493,6 +497,7 @@ func scanItem(scan func(dest ...any) error) (Item, error) {
 	item.ReadingMinutes, item.PromptVersion, item.SchemaVersion = ptr(readingMinutes), ptr(promptVersion), ptr(schemaVersion)
 	item.ContentOK, item.BatchID = ptr(contentOK), ptr(batchID)
 	item.TypeKey, item.CategoryID, item.EnvelopeVersion = ptr(typeKey), ptr(categoryID), ptr(envelopeVersion)
+	item.AnalysisCostMicroUSD = ptr(analysisCost)
 	if fiche.Valid {
 		item.FicheJSON = json.RawMessage(fiche.V)
 	}

@@ -10,6 +10,7 @@ import {
   openFiche,
   techArticleFiche,
 } from '@/features/fiche/__fixtures__/fiche';
+import { NO_BREAK_SPACE } from '@/features/fiche/texts';
 import {
   aCategory,
   aContentType,
@@ -23,6 +24,8 @@ import { tearDown } from '@/features/offline/__fixtures__/harness';
 import { captureConsole } from '@/testing/captureConsole';
 import { writeAnswers } from '@/testing/fakeWrites';
 import {
+  allTexts,
+  chooseFromMenu,
   goBack,
   inTab,
   inTop,
@@ -34,6 +37,7 @@ import {
   renderApp,
   scrollFiche,
   settle,
+  textOf,
   topTitle,
   typeSearch,
   within,
@@ -473,6 +477,99 @@ describe('The original opens outside the app', () => {
     await press(screen.getByRole('button', { name: "Ouvrir l'original" }));
 
     expect(screen.getByText("Impossible d'ouvrir l'original.")).toBeVisible();
+  });
+});
+
+describe('The fiche ends with what its item has cost', () => {
+  const COST = /^Coût de l'analyse/;
+  /** An item as a server without costs answers it: the member itself is missing. */
+  const withoutCostMember = (item: Item): Item => {
+    const older: Partial<Item> = { ...item };
+    delete older.analysis_cost_micro_usd;
+    return older as Item;
+  };
+
+  test('The cost closes the fiche', async () => {
+    await openFiche([
+      anAnalysedItem(genericExample(), {
+        title: 'Conférence Go',
+        user_note: 'À revoir',
+        analysis_cost_micro_usd: 1_400,
+      }),
+    ]);
+
+    expect(fiche().getByText("Coût de l'analyse : 0,0014 $")).toBeVisible();
+    expect(allTexts(screen.getByTestId('fiche-scroll')).slice(-2).map(textOf)).toEqual([
+      "Ouvrir l'original",
+      `Coût de l'analyse${NO_BREAK_SPACE}: 0,0014${NO_BREAK_SPACE}$`,
+    ]);
+  });
+
+  test('An item without cost shows no line', async () => {
+    const nothingCounted = anAnalysedItem(genericExample(), { title: 'Rien de compté' });
+    const olderServer = withoutCostMember(
+      anAnalysedItem(genericExample(), { title: 'Ancien serveur' }),
+    );
+
+    for (const item of [nothingCounted, olderServer]) {
+      await openFiche([item]);
+      expect(fiche().getByRole('header', { name: item.title })).toBeVisible();
+      expect(original()).toBeVisible();
+      expect(fiche().queryByText(COST)).toBeNull();
+    }
+  });
+
+  test('An item in failure shows what it cost', async () => {
+    await openFiche([
+      anItem({
+        title: 'En échec',
+        status: 'failed',
+        last_error: 'invalid_response',
+        attempts: 3,
+        analysis_cost_micro_usd: 4_200,
+      }),
+    ]);
+
+    expect(screen.queryByTestId('fiche-template')).toBeNull();
+    expect(fiche().getByText('Analyse en échec')).toBeVisible();
+    expect(fiche().getByText("Coût de l'analyse : 0,0042 $")).toBeVisible();
+  });
+
+  test('VoiceOver reads the cost in one piece', async () => {
+    await openFiche([
+      anAnalysedItem(genericExample(), { title: 'Conférence Go', analysis_cost_micro_usd: 1_400 }),
+    ]);
+
+    const labelled = fiche().getAllByLabelText(COST);
+    expect(labelled.map((element) => element.props.accessibilityLabel)).toEqual([
+      "Coût de l'analyse : 0,0014 $",
+    ]);
+  });
+
+  test('The cost is shown offline', async () => {
+    await openFiche(
+      [
+        anAnalysedItem(genericExample(), {
+          title: 'Conférence Go',
+          read_status: 'read',
+          analysis_cost_micro_usd: 1_400,
+        }),
+      ],
+      {
+        server: (server) => {
+          server.fallback = () => answers.noAnswer();
+        },
+        writes: (writes) => {
+          writes.networkOff = true;
+        },
+      },
+    );
+    // A write that waits shows that the fiche knows there is no network.
+    await chooseFromMenu('Épingler');
+    await settle();
+
+    expect(fiche().getByText('Hors ligne · 1 modification en attente')).toBeVisible();
+    expect(fiche().getByText("Coût de l'analyse : 0,0014 $")).toBeVisible();
   });
 });
 
