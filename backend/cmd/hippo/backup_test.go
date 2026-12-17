@@ -67,7 +67,7 @@ func startServiceWith(t *testing.T, env map[string]string, starter newsStarter) 
 	logs = &syncBuffer{}
 	done := make(chan error, 1)
 	go func() { done <- runWith(ctx, nil, getenv, logs, starter) }()
-	deadline := time.Now().Add(5 * time.Second)
+	deadline := time.Now().Add(startLimit)
 	for healthcheck(context.Background(), getenv) != nil {
 		if time.Now().After(deadline) {
 			cancel()

@@ -32,7 +32,7 @@ func TestRun(t *testing.T) {
 		done := make(chan error, 1)
 		go func() { done <- run(ctx, nil, getenv, logs) }()
 
-		deadline := time.Now().Add(5 * time.Second)
+		deadline := time.Now().Add(startLimit)
 		for {
 			err := healthcheck(context.Background(), getenv)
 			if err == nil {
@@ -99,7 +99,7 @@ func TestRun(t *testing.T) {
 		logs := &bytes.Buffer{}
 		done := make(chan error, 1)
 		go func() { done <- run(ctx, nil, getenv, logs) }()
-		deadline := time.Now().Add(5 * time.Second)
+		deadline := time.Now().Add(startLimit)
 		for healthcheck(context.Background(), getenv) != nil {
 			if time.Now().After(deadline) {
 				cancel()
@@ -184,6 +184,10 @@ func TestRun(t *testing.T) {
 	})
 }
 
+// startLimit bounds the wait for a service that starts: every migration runs first, under the race
+// detector, on a runner that other packages load. A service that starts is never waited for that long.
+const startLimit = 30 * time.Second
+
 // runUntilHealthy runs the server with env until it answers its healthcheck, stops it, and
 // returns its logs.
 func runUntilHealthy(t *testing.T, env map[string]string) string {
@@ -193,7 +197,7 @@ func runUntilHealthy(t *testing.T, env map[string]string) string {
 	logs := &bytes.Buffer{}
 	done := make(chan error, 1)
 	go func() { done <- run(ctx, nil, getenv, logs) }()
-	deadline := time.Now().Add(5 * time.Second)
+	deadline := time.Now().Add(startLimit)
 	for healthcheck(context.Background(), getenv) != nil {
 		if time.Now().After(deadline) {
 			cancel()
