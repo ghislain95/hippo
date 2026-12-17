@@ -43,6 +43,9 @@ const (
 	secondSecret = "confidentiel-poire"
 	// sameLinkURL is captured by the other user, then by the user during the sweep.
 	sameLinkURL = "https://example.com/meme-lien"
+	// keptPageURL is a page that an edition of the other user alone gives, marked as refusing the AI;
+	// the user keeps it during the sweep (news-keep design D10).
+	keptPageURL = "https://example.com/meme-page"
 	// sweepClientID is the client id of a capture of the other user, sent again by the user.
 	sweepClientID = "01JB8Z6Q4M1X2Y3Z4A5B6C7D9C"
 	// unknownAssetID and unknownNumber are identifiers nobody has: the answer to an identifier
@@ -219,10 +222,18 @@ func (f fixture) sweepLibrary(t *testing.T, lib *userLibrary, other bool) {
 	if other {
 		days = append(days, sweepOtherEditionDay)
 	}
+	articles := []store.EditionArticle{{
+		Source: m, Media: "média " + m, Title: "article " + m, URL: "https://example.com/" + m + "/veille", PublishedAt: fixtureStart,
+	}}
+	if other {
+		articles = append(articles, store.EditionArticle{
+			Source: m, Media: "média " + m, Title: "autre article " + m, URL: keptPageURL, NormalizedURL: keptPageURL, PublishedAt: fixtureStart, LinkOnly: true,
+		})
+	}
 	for _, day := range days {
 		storetest.AddEdition(t, f.store, lib.userID, store.Edition{Date: day, MadeAt: fixtureStart, Stories: []store.EditionStory{{
 			Section: store.SectionTech, Title: "évènement " + m, Topic: "java",
-			Articles:  []store.EditionArticle{{Source: m, Media: "média " + m, Title: "article " + m, URL: "https://example.com/" + m + "/veille", PublishedAt: fixtureStart}},
+			Articles:  articles,
 			Sentences: []store.EditionSentence{{Text: "phrase " + m, Sources: []int{1}}},
 		}}})
 	}
@@ -405,6 +416,7 @@ var sweepEntries = []sweepEntry{
 		return []sweepCall{
 			capture(sweepSameLink, members{"url": sameLinkURL, "user_note": "note " + m}, http.StatusCreated),
 			capture(sweepSameLinkAgain, members{"url": sameLinkURL, "user_note": "autre note " + m}, http.StatusOK),
+			capture("a page of an edition of the other user", members{"url": keptPageURL, "source": "rss"}, http.StatusCreated),
 			capture(sweepOtherClientID, members{"note": "texte " + m, "client_id": sweepClientID}, http.StatusCreated),
 			capture("a note", members{"note": "commun note " + m}, http.StatusCreated),
 			capture("a private link", members{"url": "https://example.com/" + m + "/nouveau", "is_private": true}, http.StatusCreated),

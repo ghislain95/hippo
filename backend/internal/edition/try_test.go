@@ -486,6 +486,30 @@ func TestOutcomes(t *testing.T) {
 		wantStories(t, made, store.SectionTech, []string{eventTitle(2)}, []string{eventTitle(3)})
 	})
 
+	t.Run("a refusal learnt before the time of the try is over is taken back with the others", func(t *testing.T) {
+		e := bothSections(t, "2026-12-16 08:00")
+		e.clock.Set(e.paris("2026-12-16 11:55").Add(-300 * time.Millisecond))
+		// The first site refuses in time, the second one takes all that is left.
+		e.sites.beforeRules = func(ctx context.Context) {
+			if len(e.sites.asked) == 1 {
+				e.sites.refused[e.sites.asked[0]] = true
+				return
+			}
+			untilOver(ctx)
+		}
+		made := e.today()
+		if len(e.sites.asked) < 2 || len(e.writer.sorts) != 0 || len(made.Stories) == 0 {
+			t.Fatalf("%d sites asked, %d sortings, edition %+v; want the sites asked and an edition without the AI", len(e.sites.asked), len(e.writer.sorts), made)
+		}
+		for _, s := range made.Stories {
+			for _, a := range s.Articles {
+				if a.LinkOnly {
+					t.Errorf("article %+v is marked, want no mark of a try whose time was over", a)
+				}
+			}
+		}
+	})
+
 	t.Run("a step cut by the end of the time is a silence, and no other request leaves", func(t *testing.T) {
 		e := bothSections(t, "2026-12-16 08:00")
 		e.clock.Set(e.paris("2026-12-16 11:55").Add(-500 * time.Millisecond))

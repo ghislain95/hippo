@@ -16,6 +16,7 @@ import (
 const (
 	detailNotFound     = "Cet élément n'existe pas."
 	detailPrivate      = "Cet élément est privé : il n'est jamais envoyé à l'IA ni réanalysé."
+	detailLinkOnly     = "Le site de cet élément refuse l'IA : il n'est jamais envoyé à l'IA."
 	detailNotReady     = "Cet élément est encore en cours d'extraction."
 	detailSubmitted    = "Cet élément part déjà dans le batch de cette nuit."
 	detailBusy         = "Une analyse est déjà en cours, elle peut durer quelques minutes. Réessaie plus tard."
@@ -32,6 +33,8 @@ func refusal(err error) (status int, problemType, title, detail string, ok bool)
 		return http.StatusNotFound, problemTypeBlank, "Not found", detailNotFound, true
 	case errors.Is(err, analysis.ErrPrivate):
 		return http.StatusConflict, problemTypePrivateItem, "Private item", detailPrivate, true
+	case errors.Is(err, analysis.ErrLinkOnly):
+		return http.StatusConflict, problemTypeLinkOnlyItem, "Link-only item", detailLinkOnly, true
 	case errors.Is(err, analysis.ErrNotReady):
 		return http.StatusConflict, problemTypeNotReady, "Item not ready", detailNotReady, true
 	case errors.Is(err, analysis.ErrSubmitted):

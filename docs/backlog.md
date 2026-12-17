@@ -596,7 +596,7 @@ Cadré avec Ghislain les 15 et 16 décembre 2026 : sept changes, dans l'ordre. E
 | E8-02 | Composer l'édition du matin, première moitié, sans IA : grouper les articles par événement, garder ceux que plusieurs médias annoncent, sept sources de plus (RG-114 à RG-116) | `news-edition` | ✅ |
 | E8-02 | Composer l'édition du matin, seconde moitié, avec l'IA : tri par sujet suivi (cinq sujets de départ et leurs textes), pertinence et importance, réunion des groupes d'un même événement, aussi entre deux langues, phrases rédigées et vérifiées. Relire le `robots.txt` des médias avant tout envoi. Décidé le 15 décembre 2026 : Haiku 5.5 en appel direct le matin, 1 $ par mois au plus, pris dans les 5 $ du budget mensuel (RG-81, RG-117 à RG-121, [ADR-0044](adr/0044-edition-en-appels-directs.md)) | `news-writing` | ✅ |
 | E8-03 | Lire l'édition du matin dans Aujourd'hui (première version utilisable). Idée de Ghislain du 3 décembre 2026 : l'actualité générale d'abord, l'actualité tech en dessous (RG-122 à RG-124) | `news-today` | ✅ |
-| E8-04 | Garder un article de veille : il devient un élément ; régler le cas d'une source en lien seul | `news-keep` | À cadrer |
+| E8-04 | Garder un article de l'édition : il devient un élément et reçoit sa fiche ; celui d'un média qui refuse l'IA est gardé en lien seul (RG-112, RG-125). Une pastille marque les médias qui acceptent l'IA (RG-122) | `news-keep` | ✅ |
 | E8-05 | Choisir ses sujets et ses sources dans l'appli : activer un centre d'intérêt parmi ceux que l'appli propose, chacun avec ses sources (idée de Ghislain du 16 décembre 2026), modifier un sujet, ajouter ou couper une source ; voir celles qui sont en panne | `news-sources` | À cadrer |
 | E8-06 | Suivre une actualité dans le temps | `news-follow` | À cadrer |
 

@@ -50,7 +50,8 @@ func TestCaptureRefusals(t *testing.T) {
 		{name: "malformed client_id", req: capture.Request{URL: ptr("https://example.com/a"), ClientID: ptr("not-a-ulid")}, field: "client_id"},
 		{name: "lower-case client_id", req: capture.Request{URL: ptr("https://example.com/a"), ClientID: ptr(strings.ToLower(testClientID))}, field: "client_id"},
 		{name: "client_id with surrounding spaces", req: capture.Request{URL: ptr("https://example.com/a"), ClientID: ptr(" " + testClientID)}, field: "client_id"},
-		{name: "unknown source", req: capture.Request{URL: ptr("https://example.com/a"), Source: ptr("rss")}, field: "source"},
+		{name: "unknown source", req: capture.Request{URL: ptr("https://example.com/a"), Source: ptr("feed")}, field: "source"},
+		{name: "a note from an edition", req: capture.Request{Note: ptr("buy milk"), Source: ptr("rss")}, field: "source"},
 		{name: "empty source", req: capture.Request{URL: ptr("https://example.com/a"), Source: ptr("")}, field: "source"},
 		{name: "client_id checked before ambiguity", req: capture.Request{URL: ptr("https://example.com/a"), Note: ptr("x"), ClientID: ptr("bad")}, field: "client_id"},
 

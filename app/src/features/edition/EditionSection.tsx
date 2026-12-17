@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import type { KeptPages } from '@/features/offline/useKept';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
 import { useFocusWhen } from '@/ui/useFocusWhen';
@@ -16,10 +17,11 @@ type Props = {
   of: keyof typeof SHOWN;
   stories: EditionStory[];
   reducedMotion: boolean;
+  pages: KeptPages | null;
 };
 
 /** A section of an edition: its title, its events, its surplus folded; empty, it says so. */
-export function EditionSection({ of, stories, reducedMotion }: Props) {
+export function EditionSection({ of, stories, reducedMotion, pages }: Props) {
   const theme = useTheme();
   const [whole, setWhole] = useState(false);
   // The first of the others takes the place of the button that showed them.
@@ -66,6 +68,7 @@ export function EditionSection({ of, stories, reducedMotion }: Props) {
               tech={of === 'tech'}
               first={index === 0}
               reducedMotion={reducedMotion}
+              pages={pages}
             />
           ))}
           {surplus === 0 ? null : (

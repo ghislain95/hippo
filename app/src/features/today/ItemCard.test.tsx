@@ -198,6 +198,20 @@ describe('A card tells where the item stands', () => {
     }
   });
 
+  test('The card of a link-only item is À trier until it is filed', async () => {
+    const linkOnly = { status: 'extracted', content_ok: null, link_only: true } as const;
+    await showCards(
+      [
+        anItem({ title: 'Les dockers', ...linkOnly }),
+        anItem({ title: 'Le marais', category_id: 1, ...linkOnly }),
+      ],
+      [DEV],
+    );
+
+    expect(badgesOf('Les dockers')).toEqual(['À trier']);
+    expect(badgesOf('Le marais')).toEqual(['Dev']);
+  });
+
   test('An item whose category was removed is not À trier', async () => {
     const h = await showCards([anItem({ title: 'Orphelin', category_id: 1 })], [DEV]);
     expect(badgesOf('Orphelin')).toEqual(['Dev']);

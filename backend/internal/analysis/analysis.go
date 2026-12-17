@@ -64,6 +64,9 @@ var (
 	// one; the user's batch stops and nothing is sent, so that a bug blocks the analysis rather
 	// than leaks the item (RG-12, ADR-0023, design.md D11).
 	ErrPrivateItem = errors.New("a private item reached the request building")
+	// ErrLinkOnlyItem: an item whose site refuses the AI reached the request building, which stops as
+	// for a private one (RG-112, RG-125, news-keep design D2).
+	ErrLinkOnlyItem = errors.New("a link-only item reached the request building")
 	// ErrItemGone: the item was deleted since the selection; it is skipped, the batch goes on.
 	ErrItemGone = errors.New("the item is gone since the selection")
 	// ErrCopierUnavailable: the child that copies an image could not start. The NAS is at fault,

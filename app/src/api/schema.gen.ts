@@ -1005,10 +1005,10 @@ export interface components {
          */
         ItemKind: "link" | "image" | "note";
         /**
-         * @description Where the capture comes from (`rss` arrives with V2).
+         * @description Where the capture comes from; `rss` is an article kept from a morning edition (RG-125).
          * @enum {string}
          */
-        CaptureSource: "share" | "manual";
+        CaptureSource: "share" | "manual" | "rss";
         /**
          * @description Where the item is in the pipeline (glossary "Statut de traitement").
          * @enum {string}
@@ -1075,6 +1075,8 @@ export interface components {
             site_name: string | null;
             status: components["schemas"]["ProcessingStatus"];
             is_private: boolean;
+            /** @description Its site refuses the AI, it has no fiche and waits for none (RG-125). */
+            link_only: boolean;
             /** @description Content type key; null until analysed or sorted. */
             content_type: components["schemas"]["ContentTypeKey"] | null;
             /**
@@ -1115,6 +1117,8 @@ export interface components {
             user_note: string | null;
             /** @description Never sent to the AI (RG-12). */
             is_private: boolean;
+            /** @description An article kept from an edition whose site refuses the AI (RG-112, RG-125): its title, its medium and its link, without content nor fiche, never sent to the AI. */
+            link_only: boolean;
             status: components["schemas"]["ProcessingStatus"];
             extraction_mode: components["schemas"]["ExtractionMode"] | null;
             /** @description The extracted content exceeded the limit and was cut (RG-24). */
@@ -1190,7 +1194,7 @@ export interface components {
             /** @default false */
             is_private: boolean;
             /**
-             * @description Where the capture comes from; `share` when absent.
+             * @description Where the capture comes from; `share` when absent. `rss` is for a link only (RG-125).
              * @default share
              */
             source: components["schemas"]["CaptureSource"];
@@ -1212,7 +1216,7 @@ export interface components {
              */
             is_private: boolean;
             /**
-             * @description Where the capture comes from; `share` when absent.
+             * @description Where the capture comes from; `share` when absent. `rss` is for a link only (RG-125).
              * @default share
              */
             source: components["schemas"]["CaptureSource"];
@@ -1521,6 +1525,8 @@ export interface components {
             title: string;
             /** @description Link to the article, `http` or `https`. */
             url: string;
+            /** @description The AI may not read it (RG-112, RG-121): its source is link-only, or its site refused that morning. Kept, it has no fiche (RG-125). */
+            link_only: boolean;
         };
         /** @description The authenticated user's statistics, read in one snapshot of the database (RG-90). */
         Stats: {
@@ -1532,7 +1538,7 @@ export interface components {
                 analyzed: number;
                 failed: number;
             };
-            /** @description Items the next nightly batch would select, without its cap of 200 items per batch; live, `extracted` and not private (RG-12, RG-32). A queued reanalysis counts; an item waiting for its extraction does not. */
+            /** @description Items the next nightly batch would select, without its cap of 200 items per batch; live, `extracted`, neither private nor link-only (RG-12, RG-32, RG-125). A queued reanalysis counts; an item waiting for its extraction does not. */
             queue_size: number;
             /** @description The user's live items in `failed` (RG-35); always equal to `items_by_status.failed`. */
             failed_count: number;
@@ -2085,7 +2091,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
-            /** @description `private-item`, `not-ready`, `already-submitted`, `analysis-busy`, `budget-exceeded`. */
+            /** @description `private-item`, `link-only-item`, `not-ready`, `already-submitted`, `analysis-busy`, `budget-exceeded`. */
             409: components["responses"]["Problem"];
             /** @description `analysis-unavailable`: nothing written, no attempt counted. */
             503: components["responses"]["Problem"];

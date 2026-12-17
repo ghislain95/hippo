@@ -22,7 +22,67 @@ export const editionTexts = {
   pastMornings: 'Matins précédents',
   noPastMorning: 'Aucun matin précédent.',
   gone: "Cette édition n'est plus disponible.",
+  byAi: "Texte rédigé par l'IA à partir des médias cités.",
+  byMedia: "Titres des médias, sans texte de l'IA.",
+  /** What the mark beside a medium means, then as VoiceOver reads it after its name. */
+  mark: "Média qui accepte l'IA",
+  markLabel: "accepte l'IA",
 } as const;
+
+/** Keeping a news item (news-keep design D5 to D7, RG-125). */
+export const keepTexts = {
+  keep: 'Garder',
+  keepLink: 'Garder le lien',
+  otherMedium: 'Autre média',
+  kept: 'Gardée',
+  /** A page captured otherwise, folded then unfolded. */
+  foldedOther: 'Dans ta bibliothèque',
+  other: 'Déjà dans ta bibliothèque',
+  open: 'Ouvrir',
+  undo: 'Annuler',
+  waiting: 'Sur cet iPhone. Partira au retour du réseau.',
+  notSent: 'Sur cet iPhone, pas encore envoyée.',
+  ficheReady: 'Sa fiche est prête.',
+  failed: 'Analyse en échec',
+  private: 'Privé, sans fiche',
+  /** The list of « Autre média ». */
+  choose: 'Quel article garder ?',
+  chooseHint: 'Un seul devient un élément.',
+  cancel: 'Annuler',
+  worked: 'Tu as déjà travaillé sur cet élément : supprime-le depuis sa fiche.',
+  /** Session text: the AI has begun since the last sync, the user has done nothing. */
+  analysed: "L'analyse de cet élément a commencé : supprime-le depuis sa fiche.",
+  busy: 'Une autre action est en cours. Réessaie dans un instant.',
+  unreached: 'Annulation impossible : serveur injoignable. Réessaie avec le réseau.',
+  /** Session texts: the queue could not be written. */
+  notKept: 'Enregistrement impossible',
+  notKeptHint: "La nouvelle n'a pas pu être gardée sur l'iPhone. Réessaie.",
+  notUndone: 'Annulation impossible',
+  notUndoneHint: 'La nouvelle est toujours gardée. Réessaie.',
+} as const;
+
+/** What « Garder » will do, said before it: the medium, and whether there will be a fiche. */
+export function offerText(name: string, accepts: boolean): string {
+  return accepts
+    ? `${name}, avec sa fiche la nuit prochaine.`
+    : `${name}, sans fiche${NO_BREAK_SPACE}: son site refuse l'IA.`;
+}
+
+/** A medium in the list of « Autre média ». */
+export const choiceText = (name: string, accepts: boolean) =>
+  accepts ? name : `${name}${NO_BREAK_SPACE}: sans fiche`;
+
+/** « Octet · fiche la nuit prochaine ». */
+export const nightText = (name: string) => `${name} · fiche la nuit prochaine`;
+
+/** « Octet · analyse en cours cette nuit ». */
+export const analysingText = (name: string) => `${name} · analyse en cours cette nuit`;
+
+/** « Le Cap, sans fiche ». */
+export const withoutFicheText = (name: string) => `${name}, sans fiche`;
+
+/** A control of an event, as VoiceOver reads it: « Garder, Arvenel… ». */
+export const controlLabel = (control: string, story: EditionStory) => `${control}, ${story.title}`;
 
 const NEXT = `Prochaine édition vers 6${NO_BREAK_SPACE}h${NO_BREAK_SPACE}15.`;
 
@@ -101,13 +161,14 @@ function importanceOf({ importance }: EditionStory): string | null {
   }
 }
 
-/** An event as VoiceOver reads it: its whole title, then its caption. */
-export function labelOf(story: EditionStory, place: Place): string {
+/** An event as VoiceOver reads it: its whole title, then its caption, and where it is kept. */
+export function labelOf(story: EditionStory, place: Place, kept: string | null = null): string {
   const { strong, rest } = captionOf(story, place);
   return [
     story.title,
     place.tech ? strong : strong?.toLowerCase(),
     ...rest.map((part) => (part === FRONT ? part.toLowerCase() : part)),
+    kept?.toLowerCase(),
   ]
     .filter((part) => part != null)
     .join(', ');

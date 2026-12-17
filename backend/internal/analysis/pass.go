@@ -45,6 +45,7 @@ const (
 	outcomeCopier        = "copier_unavailable"
 	outcomeStorage       = "storage_unavailable"
 	outcomePrivate       = "private_item"
+	outcomeLinkOnly      = "link_only_item"
 	outcomeRejected      = "rejected"
 	outcomeUnknown       = "send_unknown"
 	outcomeStopped       = "stopped"
@@ -450,6 +451,8 @@ func buildOutcome(err error) string {
 	switch {
 	case errors.Is(err, ErrPrivateItem):
 		return outcomePrivate
+	case errors.Is(err, ErrLinkOnlyItem):
+		return outcomeLinkOnly
 	case errors.Is(err, ErrCopierUnavailable):
 		return outcomeCopier
 	case errors.Is(err, errStorage):

@@ -69,6 +69,8 @@ jobs:
               - api/**
               # app/src/api/fiche-examples.typecheck.ts type-checks the fiche examples.
               - docs/prompt/schemas/examples/**
+              # offline/normalizeUrl.test.ts passes the cases of the Go normalisation.
+              - backend/internal/capture/testdata/normalize.json
             # Not under *ci: the SDK version check compares with what the Expo API lists that day, so
             # it runs only when the app dependencies change (see doctor-app-versions in the Makefile).
             app_deps:

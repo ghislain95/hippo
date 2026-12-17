@@ -51,7 +51,7 @@ func itemCounts(ctx context.Context, db querier, userID string) (Stats, error) {
 		stats.ByStatus[status] = 0
 	}
 	rows, err := db.QueryContext(ctx,
-		`SELECT status, COUNT(*), COALESCE(SUM(`+analysisQueueWhere+`), 0)
+		`SELECT status, COUNT(*), COALESCE(SUM(`+waitingForAnalysis+`), 0)
 		 FROM items WHERE user_id = ? AND deleted_at IS NULL
 		 GROUP BY status`, userID)
 	if err != nil {

@@ -339,6 +339,7 @@ describe('The edition is usable with VoiceOver and at any text size', () => {
               media: 'Octet',
               title: 'Le marais gagne du terrain',
               url: 'https://octet.example/marais',
+              link_only: true,
             },
           ],
         }),
@@ -354,9 +355,9 @@ describe('The edition is usable with VoiceOver and at any text size', () => {
     const lines = () => today().getByTestId('edition-story-title').props.numberOfLines;
 
     expect(lines()).toBe(4);
-    await press(today().getByRole('button', { name: new RegExp(LONG) }));
+    await press(story(LONG));
     expect(lines()).toBeUndefined();
-    await press(today().getByRole('button', { name: new RegExp(LONG) }));
+    await press(story(LONG));
     await setFontScale(2);
     expect(lines()).toBeUndefined();
   });
