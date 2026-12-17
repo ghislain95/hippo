@@ -584,7 +584,12 @@ Deux moitiés, séparées le 17 décembre 2026 :
 
 ### E7-05 — Portions et liste de courses · M
 
-- Changer le nombre de portions recalcule les quantités ; les ingrédients s'ajoutent à une liste de courses.
+RG-108 · RG-109
+
+Cadrée avec Ghislain le 17 décembre 2026, en deux moitiés :
+
+- ✅ Changer le nombre de portions recalcule les quantités, dans la fiche, dans « Pas à pas » et dans les étapes, sans IA (RG-108) : terminé le 17 décembre 2026 par le change `recipe-portions` ([archive](../openspec/changes/archive/2026-12-17-recipe-portions/proposal.md)). L'appli est à réinstaller.
+- Les ingrédients s'ajoutent à une liste de courses, ouverte depuis la Bibliothèque, rangée par rayon du magasin, lisible et modifiable sans réseau (RG-109) : change `shopping-list`.
 
 ## E8 — Veille (V2)
 

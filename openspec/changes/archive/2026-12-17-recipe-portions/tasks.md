@@ -21,4 +21,4 @@
 
 - [x] 4.1 Check on the iPhone 18 Pro simulator, light and dark, large text
 - [x] 4.2 `make check`; `code-reviewer` on the uncommitted diff and `/web-design-guidelines`; `/opsx:verify`
-- [ ] 4.3 /dod-check passes (make check green, definition of done in docs/dev/workflow.md)
+- [x] 4.3 /dod-check passes (make check green, definition of done in docs/dev/workflow.md)
