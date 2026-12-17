@@ -6,7 +6,7 @@ The morning edition as the app shows it (RG-114 to RG-125): in Aujourd'hui, by t
 ## Requirements
 
 ### Requirement: The edition is scanned by its titles and has an end
-Aujourd'hui SHALL show the edition of the edition day: « L'édition du matin », the number of its events and its reading time, « Actualités », « Veille tech », each with its events in the order of the edition, all folded, then « C'est tout pour ce matin » and « Prochaine édition vers 6 h 15. ». A folded event SHALL show its title and, under it, how many media tell it, or the name of the only one (RG-97, RG-114, RG-122).
+Aujourd'hui SHALL show the edition of the edition day: « L'édition du matin », the number of its events and its reading time, « Actualités », « Ta veille », each with its events in the order of the edition, all folded, then « C'est tout pour ce matin » and « Prochaine édition vers 6 h 15. ». A folded event SHALL show its title and, under it, how many media tell it, or the name of the only one (RG-97, RG-114, RG-122).
 
 #### Scenario: An edition is shown by its titles
 - **GIVEN** an edition of 6 minutes with two general events, of three media and of one media named « Octet », and a tech event
@@ -73,22 +73,27 @@ Beyond 6 general events and 4 tech events, the others SHALL be folded under « V
 - **THEN** the 7 are visible, without « Voir »
 
 ### Requirement: What is missing is said without filling
-An empty section SHALL say « Rien de marquant. » or « Rien d'utile à tes sujets. »; a section whose events have no sentence at all, « Les titres seuls, sans texte rédigé. ». An edition without any event SHALL say « Un jour calme : rien à raconter. », or « Les sources n'ont pas pu être lues. » when they could not, without section, end nor « J'ai terminé » (RG-114, RG-116, RG-122).
+An empty section SHALL say « Rien de marquant. » or « Rien d'utile à tes thèmes. »; a section whose events have no sentence at all, « Les titres seuls, sans texte rédigé. ». An edition without any event SHALL say « Un jour calme : rien à raconter. », or « Les sources n'ont pas pu être lues. » when they could not, without section, end nor « J'ai terminé » (RG-114, RG-116, RG-122).
 
 #### Scenario: A poor day is short and says so
 - **GIVEN** an edition of one general event and no tech event
 - **WHEN** Aujourd'hui is shown
-- **THEN** « 1 événement · 1 min de lecture » is visible, and « Veille tech » says « Rien d'utile à tes sujets. »
+- **THEN** « 1 événement · 1 min de lecture » is visible, and « Ta veille » says « Rien d'utile à tes thèmes. »
 
 #### Scenario: An edition of titles says so
 - **GIVEN** an edition whose general events have sentences, and whose tech events have none
 - **WHEN** Aujourd'hui is shown
-- **THEN** « Les titres seuls, sans texte rédigé. » is under « Veille tech » only
+- **THEN** « Les titres seuls, sans texte rédigé. » is under « Ta veille » only
 
 #### Scenario: An empty edition has nothing to finish
 - **GIVEN** an edition without event, then one without event whose sources could not be read
 - **WHEN** Aujourd'hui is shown on each
 - **THEN** the first says « Un jour calme : rien à raconter. », the second « Les sources n'ont pas pu être lues. », and neither has « J'ai terminé »
+
+#### Scenario: A past edition has the new name of the section
+- **GIVEN** a copy that holds an edition received by an earlier version of the app
+- **WHEN** it is opened from « Matins précédents », without network
+- **THEN** its second section is « Ta veille », and « Veille tech » is nowhere
 
 ### Requirement: Only web links are opened
 A link SHALL be opened outside the app, and only when it starts with `http://` or `https://`. An article with any other link SHALL be shown as plain text. A link that cannot be opened SHALL say « Impossible d'ouvrir l'article. » (RG-02, RG-122).
@@ -363,3 +368,11 @@ An unfolded event with sentences SHALL say « Texte rédigé par l'IA à partir 
 - **GIVEN** an event to keep with several media, and one kept
 - **WHEN** both are unfolded
 - **THEN** « Garder », « Autre média », « Ouvrir » and « Annuler » are buttons at least 44 points high
+
+### Requirement: The edition leads to the page of the watch
+The edition block SHALL end with « Régler ta veille », in every state in which it shows something, which opens the page « Ta veille » in the same tab (RG-122, RG-126).
+
+#### Scenario: The line under the edition opens the page
+- **GIVEN** an edition to read, then the same one read
+- **WHEN** « Régler ta veille » is pressed on each
+- **THEN** the page « Ta veille » is open, and going back shows Aujourd'hui

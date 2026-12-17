@@ -36,15 +36,18 @@ func TestPublishers(t *testing.T) {
 	t.Parallel()
 
 	t.Run("Nothing of a link-only source is sent", func(t *testing.T) {
-		e := newEnv(t, fiveAM, marais, phare)
+		e := newEnv(t, fiveAM, marais, phare, octet, linkOnly(pixel))
+		e.follow("Vélo à Lille", "Les pistes.")
+		e.announce(octet, e.entry(compilateur, "", four))
+		e.announce(linkOnly(pixel), e.entry("Une belette", "", four))
 		const full, linked = "Zibeline : le barrage de Valdorme inquiète un ingénieur", "Loutre : un ingénieur ausculte le barrage à Valdorme"
 		e.announce(marais, e.entry(full, "", "2026-12-16 02:00"))
 		e.announce(phare, e.entry(linked, "", "2026-12-16 03:00"))
 		made := e.today()
-		e.wantSent([]string{"Zibeline", "Loutre", "Le Phare", `\"group\"`}, "Zibeline")
+		e.wantSent([]string{"Zibeline", "Loutre", "Le Phare", "belette", "Pixel", `\"group\"`, "Vélo à Lille", compilateur}, "Zibeline", "Vélo à Lille", compilateur)
 		for _, r := range e.ai.requests("") {
 			if len(r.Articles) > 1 || len(r.Events) > 0 && len(r.Events[0].Articles) != 1 {
-				t.Errorf("request %s, want the article of le Marais alone", r.user)
+				t.Errorf("request %s, want one article, of the only source of its section that may be sent", r.user)
 			}
 		}
 		wantStrings(t, "general news", titles(made, store.SectionGeneral), full+" | "+linked)

@@ -22,7 +22,7 @@ func TestKeptArticle(t *testing.T) {
 	// announced has the link-only source of userID announce the page.
 	announced := func(t *testing.T, st *store.Store, path, userID string) {
 		t.Helper()
-		syncFeeds(t, st, userID, store.FeedSync{Added: 1}, phare)
+		storetest.StartNews(t, st, userID, phare)
 		if _, err := st.SaveReading(t.Context(), userID, storetest.Feeds(t, path, userID)[phare.Key].ID, store.FeedReading{
 			At: editionTime, Entries: []store.FeedEntry{{URL: page, NormalizedURL: page, Title: "Un titre du phare", PublishedAt: editionTime.Add(-time.Hour)}},
 		}); err != nil {

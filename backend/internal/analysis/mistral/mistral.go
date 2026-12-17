@@ -1,5 +1,5 @@
 // Package mistral is the analysis.Transcriber backed by Voxtral, through the European endpoint of
-// Mistral (RG-106, ADR-0046): the only package that knows its address.
+// Mistral (RG-106, ADR-0047): the only package that knows its address.
 //
 // A call sends the name of the model and the sound of a reel, nothing else: no language, no title,
 // no caption, no id. It is sent once, whatever comes back. Errors carry an HTTP status and a class

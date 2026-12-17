@@ -1,6 +1,6 @@
 import { FormSection } from '@/ui/FormSection';
+import { TextArea } from '@/ui/TextArea';
 
-import { TextArea } from './TextArea';
 import { captureTexts } from './texts';
 
 type Props = {

@@ -13,6 +13,7 @@ export type Fiche = components['schemas']['Fiche'];
 export type Edition = components['schemas']['Edition'];
 export type EditionHead = components['schemas']['EditionHead'];
 export type EditionStory = components['schemas']['EditionStory'];
+export type ShoppingLine = components['schemas']['ShoppingLine'];
 
 const CROCKFORD = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
 let itemSequence = 0;
@@ -248,4 +249,19 @@ export const titleOfDay = (date: Edition['date']) => `Arvenel au matin du ${date
 /** What the list answers of an edition. */
 export function headOf({ date, made_at, read_at }: Edition): EditionHead {
   return { date, made_at, read_at };
+}
+
+/** A line of the shopping list typed by hand, not ticked. */
+export function aShoppingLine(name: string, overrides: Partial<ShoppingLine> = {}): ShoppingLine {
+  return {
+    id: nextItemId(),
+    name,
+    quantity: null,
+    ticked: false,
+    item_id: null,
+    recipe_title: null,
+    portions: null,
+    factor: null,
+    ...overrides,
+  };
 }

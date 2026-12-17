@@ -26,8 +26,8 @@ const (
 	// networkWait is how long an edition waits for a reading that gets an answer.
 	networkWait = time.Hour
 	// lastCall is the time before noon from which an edition waits no more: the next call may
-	// come 15 minutes later, plus a round of 11 minutes whose requests all time out.
-	lastCall = 30 * time.Minute
+	// come 15 minutes later, plus a round of 30 minutes whose 120 requests all time out.
+	lastCall = 45 * time.Minute
 	// aiTime is the longest time the steps with the AI and the sites take together, and aiMargin
 	// the time before noon they end at: what is not answered then is not waited for.
 	aiTime   = 15 * time.Minute
@@ -115,7 +115,8 @@ func (m *Maker) makeFor(ctx context.Context, userID string) error {
 	}
 	date := now.In(m.location).Format(time.DateOnly)
 	facts, err := m.store.EditionFacts(ctx, userID, date, now)
-	if err != nil || facts.Exists {
+	// Without any source to read, there is nothing to wait for nor to tell (RG-114, RG-127).
+	if err != nil || facts.Exists || !facts.HasSources {
 		return err
 	}
 	// An attempt is recorded only when a site answered: without any since the opening, the
@@ -176,9 +177,13 @@ func (m *Maker) stories(ctx context.Context, userID, date string, now, closes ti
 	if err != nil {
 		return nil, 0, err
 	}
+	topics, err := m.store.Topics(ctx, userID)
+	if err != nil {
+		return nil, 0, err
+	}
 	t := &try{
 		writer: m.writer, sites: m.newSites(), clock: m.clock, logger: m.logger,
-		userID: userID, date: date, told: told, patient: now.Before(silenceEnds.RunAt(year, month, day, m.location)),
+		userID: userID, date: date, told: told, topics: topicsOf(topics), patient: now.Before(silenceEnds.RunAt(year, month, day, m.location)),
 	}
 	timed, cancel := context.WithTimeout(ctx, left)
 	defer cancel()

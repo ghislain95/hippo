@@ -14,7 +14,7 @@ import (
 )
 
 const (
-	// TranscriptionModel writes down the voice of a reel (RG-106, ADR-0046): Voxtral Mini Transcribe
+	// TranscriptionModel writes down the voice of a reel (RG-106, ADR-0047): Voxtral Mini Transcribe
 	// 3, a public preview. Its price ships with it, as ADR-0043 does for the analysis.
 	TranscriptionModel = "voxtral-mini-transcribe-3"
 	// transcriptionMinuteUSD is the price of a minute of sound: 0.0035 $, and 10 % for the European

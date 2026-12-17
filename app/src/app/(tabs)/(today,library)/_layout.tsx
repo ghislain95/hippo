@@ -1,12 +1,15 @@
 import { Stack } from 'expo-router';
 
 import { TabStack } from '@/features/navigation/TabStack';
+import { listTexts } from '@/features/shopping/texts';
 
 /** A screen opened by a link has the first one of its tab below it. */
 export const unstable_settings = {
   today: { anchor: 'index' },
   library: { anchor: 'library' },
 };
+
+const named = { title: '', headerLargeTitleEnabled: false };
 
 export default function TabLayout({ segment }: { segment: string }) {
   return (
@@ -22,11 +25,21 @@ export default function TabLayout({ segment }: { segment: string }) {
               options={{ title: 'Matins précédents' }}
             />,
             <Stack.Screen key="edition" name="editions/[date]" options={{ title: '' }} />,
+            <Stack.Screen key="news" name="news/index" options={{ title: 'Ta veille' }} />,
+            // Their name is in the page, whole: a large title would cut it.
+            <Stack.Screen key="general" name="news/general" options={named} />,
+            <Stack.Screen key="topic" name="news/topic/[id]" options={named} />,
+            <Stack.Screen key="feed" name="news/feed/[id]" options={named} />,
           ]
         : [
             <Stack.Screen key="library" name="library" options={{ title: 'Bibliothèque' }} />,
             <Stack.Screen key="list" name="list" options={{ title: '' }} />,
           ]}
+      <Stack.Screen
+        name="shopping"
+        // Its menu takes the place of « Capturer » and « Réglages » (`ShoppingScreen`).
+        options={{ title: listTexts.title, unstable_headerRightItems: undefined }}
+      />
       <Stack.Screen
         name="item/[id]"
         options={{

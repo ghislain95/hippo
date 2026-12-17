@@ -10,7 +10,7 @@ import {
   withPlainSpaces,
   type MetricUnit,
 } from './reading';
-import { agree, isPlural, stem, stems, wordsOf } from './words';
+import { agree, fold, isPlural, SPOONS, stem, stems, wordsOf } from './words';
 
 /** A quantity read with certainty (RG-108, design D1). */
 export type Quantity = {
@@ -125,53 +125,188 @@ function textOf({ number, unit }: Shown): string {
 }
 
 /**
- * The text of a quantity multiplied by `factor` (design D2). `scaled` is false when the text is
- * kept: not read with certainty, or too small to be measured once multiplied.
+ * The text of a quantity multiplied by `factor` (design D2), before the name of its ingredient.
+ * `scaled` is false when the text is kept: not read with certainty, or too small to be measured once
+ * multiplied.
  */
 export function scaleQuantity(text: string, factor: number): { text: string; scaled: boolean } {
-  const kept = { text, scaled: false };
-  const quantity = factor === 1 ? null : readQuantity(text);
-  if (quantity === null) {
-    return kept;
+  const sum = factor === 1 ? null : sumOf([{ text, factor }]);
+  const written = sum === null ? null : write(sum.words, sum.total);
+  if (sum === null || written === null) {
+    return { text, scaled: false };
   }
-  const { prefix, low, high, separator, unit, rest } = quantity;
+  const { low, high, unit, rest } = sum.words;
+  // The name follows, and is never rewritten: « 2 × citron », « 1 × œufs ».
+  const agrees = (high ?? low) >= 2 === written.value >= 2 || written.value < 1;
+  const mark = unit === null && rest === '' && !agrees ? `${NO_BREAK_SPACE}×` : '';
+  return { text: written.text + mark, scaled: true };
+}
+
+type Range = Pick<Quantity, 'low' | 'high'>;
+
+/** An amount in the words of `quantity`; null when it rounds to nothing. */
+function write(
+  { prefix, high: second, low: first, separator, unit, rest }: Quantity,
+  { low, high }: Range,
+  showThings = showCounted,
+): { text: string; value: number } | null {
   const show = (amount: number) =>
-    unit === null ? showCounted(amount * factor) : showMeasured(amount * factor, unit);
+    unit === null ? showThings(amount) : showMeasured(amount, unit);
   const from = show(low);
   const to = high === null ? from : show(high);
   if (from === null || to === null) {
-    return kept;
+    return null;
   }
   let start = '';
   // Both ends of a range may round to the same.
   if (textOf(from) !== textOf(to)) {
     start = (from.unit === to.unit ? from.number : textOf(from)) + separator;
   }
-  const after = unit === null ? thingsOf(rest, high ?? low, to.value) : rest;
-  return { text: `${prefix}${start}${textOf(to)}${after}`, scaled: true };
+  const after = unit === null ? thingsOf(rest, second ?? first, to.value) : rest;
+  return { text: `${prefix}${start}${textOf(to)}${after}`, value: to.value };
 }
 
 /** What is counted, in agreement with its new number. */
 function thingsOf(rest: string, before: number, after: number): string {
-  const areSeveral = after >= 2;
-  const agreed = before >= 2 === areSeveral;
-  if (rest === '') {
-    // The name of the ingredient follows, and is never rewritten: « 2 × citron », « 1 × œufs ».
-    return agreed || after < 1 ? '' : `${NO_BREAK_SPACE}×`;
-  }
-  if (rest.startsWith(',')) {
+  if (rest === '' || rest.startsWith(',')) {
     return rest;
   }
   const things = rest.slice(skipSpaces(rest, 0));
-  return NO_BREAK_SPACE + (agreed ? things : agree(things, areSeveral));
+  const areSeveral = after >= 2;
+  return NO_BREAK_SPACE + (before >= 2 === areSeveral ? things : agree(things, areSeveral));
+}
+
+/** A quantity as its fiche writes it, and what it is multiplied by. */
+export type Share = { text: string; factor: number };
+
+const TABLESPOON = /^(?:cs|cas|(?:c|cuil\w*) a s(?:oupe)?)$/;
+const TEASPOON = /^(?:cc|cac|(?:c|cuil\w*) a c(?:afe)?)$/;
+
+/** Only quantities of the same kind are added up (shopping-list design D4). */
+export function quantityKind(text: string): string {
+  const quantity = readQuantity(text);
+  if (quantity === null) {
+    return `text ${fold(text.trim())}`;
+  }
+  const { unit, rest } = quantity;
+  if (unit !== null) {
+    return isWeight(unit) ? 'weight' : 'volume';
+  }
+  const words = wordsOf(rest).join(' ');
+  if (TABLESPOON.test(words) || TEASPOON.test(words)) {
+    return TABLESPOON.test(words) ? 'tablespoon' : 'teaspoon';
+  }
+  // The figures too: « boîtes de 400 g » are not « boîtes de 800 g ».
+  return `things ${(rest.match(/[\p{L}\p{M}]+|\p{N}+/gu) ?? []).map(stem).join(' ')}`;
+}
+
+/** The sum of quantities of the same kind, in the words of the first; null when one is not read. */
+function sumOf(shares: readonly Share[]): { words: Quantity; total: Range } | null {
+  const quantities = shares.flatMap(({ text }) => readQuantity(text) ?? []);
+  const [first] = quantities;
+  if (first === undefined || quantities.length < shares.length) {
+    return null;
+  }
+  const amounts = quantities.map(({ unit, low, high }, at) => {
+    const size = ((shares[at]?.factor ?? 1) * sizeOf(unit)) / sizeOf(first.unit);
+    return { low: low * size, high: (high ?? low) * size };
+  });
+  const sum = (end: 'low' | 'high') => amounts.reduce((all, amount) => all + amount[end], 0);
+  const isRange = quantities.some(({ high }) => high !== null);
+  return {
+    words: {
+      ...first,
+      prefix: quantities.find(({ prefix }) => prefix !== '')?.prefix ?? '',
+      separator: quantities.find(({ separator }) => separator !== '')?.separator ?? '',
+      // « 500 g égouttés » and « 200 g »; things of the same kind have the same words.
+      rest:
+        first.unit === null || quantities.every(({ rest }) => rest === first.rest)
+          ? first.rest
+          : '',
+    },
+    total: { low: sum('low'), high: isRange ? sum('high') : null },
+  };
+}
+
+/** What is counted but never bought by the piece: a spoon, a glass, a cup. */
+const MEASURES: ReadonlySet<string> = new Set([
+  ...SPOONS,
+  ...stems('verre', 'tasse', 'mug', 'bol', 'louche', 'poignée', 'pincée', 'goutte', 'trait'),
+]);
+
+/** An egg, a clove, a tin, when there is not a whole number of them. */
+function isCutThing({ unit, rest }: Quantity, { low, high }: Range): boolean {
+  return (
+    unit === null &&
+    !wordsOf(rest).some((word) => MEASURES.has(stem(word))) &&
+    [low, high ?? low].some((amount) => Math.abs(amount - Math.round(amount)) > 1e-6)
+  );
+}
+
+function wholeOf(amount: number): number {
+  return Math.ceil(amount - 1e-6);
+}
+
+function showWhole(amount: number): Shown {
+  const value = wholeOf(amount);
+  return { number: String(value), unit: '', value };
+}
+
+/**
+ * What quantities of the same kind come to, added on their exact amounts and rounded once; with
+ * `toBuy`, what is bought whole is rounded up (RG-109). On its own, not before a name.
+ */
+export function totalText(shares: readonly Share[], { toBuy }: { toBuy: boolean }): string {
+  const [first] = shares;
+  const sum = sumOf(shares);
+  if (first !== undefined && sum === null && shares.length > 1) {
+    // Not read, so the same text each time (`quantityKind`).
+    return `${shares.length}${NO_BREAK_SPACE}×${NO_BREAK_SPACE}${first.text}`;
+  }
+  const cut = toBuy && sum !== null && isCutThing(sum.words, sum.total);
+  if (first === undefined || sum === null || (shares.length === 1 && first.factor === 1 && !cut)) {
+    return first?.text ?? '';
+  }
+  return write(sum.words, sum.total, cut ? showWhole : showCounted)?.text ?? first.text;
+}
+
+/** Whether its text is shown as the fiche writes it although it is multiplied: that must be said. */
+export function isKept({ text, factor }: Share): boolean {
+  return factor !== 1 && !scaleQuantity(text, factor).scaled;
+}
+
+/** Whether `after` asks to buy more than `before`; false when they cannot be compared. */
+export function needsMore(before: Share, after: Share): boolean {
+  const [had, needed] = [before, after].map((share) => {
+    const sum = sumOf([share]);
+    if (sum === null) {
+      return null;
+    }
+    const most = sum.total.high ?? sum.total.low;
+    return isCutThing(sum.words, sum.total) ? wholeOf(most) : most * sizeOf(sum.words.unit);
+  });
+  return (
+    had != null &&
+    needed != null &&
+    quantityKind(before.text) === quantityKind(after.text) &&
+    needed > had + 1e-6
+  );
 }
 
 /** How many of the smallest unit of its kind each one is. */
 const SIZES: Record<MetricUnit, number> = { g: 1, kg: 1000, ml: 1, cl: 10, dl: 100, l: 1000 };
 
+function sizeOf(unit: MetricUnit | null): number {
+  return unit === null ? 1 : SIZES[unit];
+}
+
+function isWeight(unit: MetricUnit): boolean {
+  return unit === 'g' || unit === 'kg';
+}
+
 /** A weight or a volume, in the unit that suits its size; null when it rounds to nothing. */
 function showMeasured(amount: number, unit: MetricUnit): Shown | null {
-  const weight = unit === 'g' || unit === 'kg';
+  const weight = isWeight(unit);
   const small = weight ? 'g' : unit === 'ml' ? 'ml' : 'cl';
   const size = amount * SIZES[unit];
   const inSmall = size / SIZES[small];

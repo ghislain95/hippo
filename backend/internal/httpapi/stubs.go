@@ -11,7 +11,7 @@ var errNotImplemented = errors.New("operation not implemented yet")
 // StrictServerInterface that no story has implemented yet. handlers embeds it: a story implements
 // an operation as a method of handlers, in its own file, which shadows the stub, and deletes the
 // stub in the same change. An operation implemented in part (a request format, a field) returns
-// errNotImplemented for the rest. Since markdown-export (E4-10) every operation of the contract
+// errNotImplemented for the rest. Since news-sources (E8-05) every operation of the contract
 // is implemented and it holds no stub; it stays for the next operation the contract declares
 // (markdown-export design D12).
 type notImplemented struct{} //nolint:unused // no stub left; kept for the next operation (design D12)

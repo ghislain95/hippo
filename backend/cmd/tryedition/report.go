@@ -185,7 +185,7 @@ func (r *report) trapFound() (found []string) {
 	return found
 }
 
-var sectionNames = []struct{ key, name string }{{store.SectionGeneral, "Actualités"}, {store.SectionTech, "Veille tech"}}
+var sectionNames = []struct{ key, name string }{{store.SectionGeneral, "Actualités"}, {store.SectionTech, "Ta veille"}}
 
 // writeMorning writes the edition of m first, as it would be read, then what explains it. below is
 // what its titles have before their signs.
@@ -374,7 +374,7 @@ func (r *report) writeSetAside(b *strings.Builder, m *morning) {
 }
 
 func (r *report) writeNotSent(b *strings.Builder, m *morning) {
-	fmt.Fprintf(b, "- Articles relevés ce matin : %s en Actualités, %s en Veille tech.\n",
+	fmt.Fprintf(b, "- Articles relevés ce matin : %s en Actualités, %s dans Ta veille.\n",
 		plural(m.arrived.general, "article", "articles"), plural(m.arrived.tech, "article", "articles"))
 	if len(m.arrived.linkOnly) > 0 {
 		fmt.Fprintf(b, "- Sources en lien seul : %s.\n", counted(m.arrived.linkOnly))

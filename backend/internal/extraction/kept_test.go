@@ -135,9 +135,7 @@ func TestKeptArticle(t *testing.T) {
 		h.web.page(page, "text/html", fixture(t, "article.html"))
 		h.edition(h.owner, article(page, false))
 		phare := store.FeedSource{Key: "le-phare", Name: "Le Phare", Media: "Le Phare", Section: "general", URL: "https://le-phare.example.com/feed", LinkOnly: true}
-		if _, err := h.store.SyncFeeds(t.Context(), h.owner, []store.FeedSource{phare}); err != nil {
-			t.Fatal(err)
-		}
+		storetest.StartNews(t, h.store, h.owner, phare)
 		id := storetest.Feeds(t, h.dbPath, h.owner)[phare.Key].ID
 		if _, err := h.store.SaveReading(t.Context(), h.owner, id, store.FeedReading{At: keptDay, Entries: []store.FeedEntry{
 			{URL: page, NormalizedURL: page, Title: "Un titre", PublishedAt: keptDay},

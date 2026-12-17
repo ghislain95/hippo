@@ -50,6 +50,7 @@ import (
 	"github.com/ghislain95/hippo/backend/internal/imagecopy"
 	"github.com/ghislain95/hippo/backend/internal/library"
 	"github.com/ghislain95/hippo/backend/internal/news"
+	"github.com/ghislain95/hippo/backend/internal/newswriting"
 	"github.com/ghislain95/hippo/backend/internal/review"
 	"github.com/ghislain95/hippo/backend/internal/schedule"
 	"github.com/ghislain95/hippo/backend/internal/soundcopy"
@@ -269,11 +270,12 @@ func runWith(ctx context.Context, args []string, getenv func(string) string, std
 	// design D11). The AI that tells the edition is the client of the analysis, under the same
 	// budget and without its lock (news-writing design D2). Like the extraction, it never reaches a
 	// local or private address (RG-27), and it is stopped before the store is closed.
+	catalogue := news.DefaultCatalogue()
 	if cfg.NewsEnabled {
 		stopNews, err := starter(ctx, newsOptions{
-			Store:   st,
-			Sources: news.StartingSources(),
-			Feeds:   extraction.FeedReaderOptions{Policy: extraction.PublicAddress, Version: version},
+			Store:     st,
+			Catalogue: catalogue.Feeds(),
+			Feeds:     extraction.FeedReaderOptions{Policy: extraction.PublicAddress, Version: version},
 			Sites: extraction.SiteReaderOptions{
 				Policy: extraction.PublicAddress, Version: version, ReaderCommand: []string{executable, extraction.ChildCommand},
 			},
@@ -290,6 +292,7 @@ func runWith(ctx context.Context, args []string, getenv func(string) string, std
 		defer stopNews()
 	}
 
+	finder := extraction.NewFeedFinder(extraction.FeedFinderOptions{Policy: extraction.PublicAddress, Version: version})
 	server := newServer(cfg.HTTPAddr, httpapi.NewServer(httpapi.Options{
 		Store:   st,
 		Auth:    auth.NewSingleUser(userID, tokenHash),
@@ -299,7 +302,14 @@ func runWith(ctx context.Context, args []string, getenv func(string) string, std
 		Library: library.NewService(st, time.Now),
 		Reviews: review.NewService(st),
 		// With the watch on or off: what it made stays readable (news-today design D3).
-		Editions:   edition.NewReader(st, time.Now, paris),
+		Editions: edition.NewReader(st, time.Now, paris),
+		// The topics and the sources are chosen with the watch on or off. An address the user gives
+		// is asked under the policy of the extraction (RG-27, news-sources design D7).
+		Watch: news.NewChoices(news.ChoicesOptions{
+			Store: st, Catalogue: catalogue, CapUSD: newswriting.CapUSD, Location: paris, Now: time.Now, Logger: logger,
+			Finder: finder,
+		}),
+		Shopping:   st,
 		Categories: classification.NewService(st, logger),
 		// The statistics compare the month's spend to the very budget of the analysis guards.
 		Stats: stats.NewService(st, stats.Config{Now: time.Now, Location: paris, BudgetUSD: cfg.MonthlyBudgetUSD}),
@@ -312,14 +322,15 @@ func runWith(ctx context.Context, args []string, getenv func(string) string, std
 		AssetFiles: assets,
 		Logger:     logger,
 		Version:    version,
-	}), pass)
+	}), pass.Abort, finder.Abort)
 	return serve(ctx, server, logger)
 }
 
 // newServer returns the HTTP server of handler on addr, with its timeouts. When its shutdown
-// starts, the analysis is aborted: an immediate analysis in flight ends at once, nothing
-// written, and the shutdown does not wait for its answer (analyze-and-retry design D9).
-func newServer(addr string, handler http.Handler, pass *analysis.Pass) *http.Server {
+// starts, each of aborts is called: an immediate analysis or the search of a feed in flight ends at
+// once, nothing written, and the shutdown waits for no answer from outside (analyze-and-retry design
+// D9, news-sources design D7).
+func newServer(addr string, handler http.Handler, aborts ...func()) *http.Server {
 	server := &http.Server{
 		Addr:              addr,
 		Handler:           handler,
@@ -330,7 +341,9 @@ func newServer(addr string, handler http.Handler, pass *analysis.Pass) *http.Ser
 		WriteTimeout: 60 * time.Second,
 		IdleTimeout:  120 * time.Second,
 	}
-	server.RegisterOnShutdown(pass.Abort)
+	for _, abort := range aborts {
+		server.RegisterOnShutdown(abort)
+	}
 	return server
 }
 

@@ -273,7 +273,7 @@ func TestWriteVoiceOutcome(t *testing.T) {
 func TestMigrationReelVoice(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "hippo.db")
 	seed := storetest.SeedBeforeItemCost(t, path)
-	storetest.CreateAtVersion(t, path, 23)
+	storetest.CreateAtVersion(t, path, 25)
 	before := dumpRows(t, rawDB(t, path))
 	st := storetest.OpenAt(t, path, time.Now)
 

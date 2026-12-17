@@ -3,11 +3,11 @@ import { View } from 'react-native';
 import { listFailed } from '@/features/offline/queries';
 import { useCopyQuery } from '@/features/offline/useCopyQuery';
 import { useSyncSelector } from '@/features/offline/useSyncState';
+import { RowGroup } from '@/ui/RowGroup';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
 
 import { FailureRow } from './FailureRow';
-import { SettingsSection } from './SettingsSection';
 import { failuresTitle, failureTexts, PENDING_LABEL, PENDING_VALUE } from './texts';
 
 /**
@@ -20,7 +20,7 @@ export function FailuresSection() {
   const offline = useSyncSelector((state) => state.kind === 'offline');
   const entries = failed.value ?? [];
   return (
-    <SettingsSection
+    <RowGroup
       title={failuresTitle(entries.length)}
       footnote={entries.length === 0 ? null : failureTexts.footnote}
     >
@@ -42,6 +42,6 @@ export function FailuresSection() {
       ) : (
         entries.map((entry) => <FailureRow key={entry.id} entry={entry} offline={offline} />)
       )}
-    </SettingsSection>
+    </RowGroup>
   );
 }

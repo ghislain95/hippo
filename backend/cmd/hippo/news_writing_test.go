@@ -124,10 +124,11 @@ func (p *press) client() *anthropic.Client {
 // text are all taken as held.
 func (p *press) wire(opts newsOptions) newsOptions {
 	local := func(addr netip.AddrPort) bool { return addr.String() == p.sites.Listener.Addr().String() }
-	opts.Sources = nil
+	var sources []store.FeedSource
 	for _, key := range []string{"le-marais", "la-dune"} {
-		opts.Sources = append(opts.Sources, store.FeedSource{Key: key, Name: key, Media: key, Section: store.SectionGeneral, URL: "http://" + key + ".example.com/feed"})
+		sources = append(sources, store.FeedSource{Key: key, Name: key, Media: key, Section: store.SectionGeneral, URL: "http://" + key + ".example.com/feed"})
 	}
+	opts.Catalogue = storetest.CatalogueOf(nil, sources...)
 	opts.Feeds = extraction.FeedReaderOptions{Policy: local, Resolver: p, Version: "test"}
 	opts.Sites.Policy, opts.Sites.Resolver = local, p
 	opts.Clock = p.clock

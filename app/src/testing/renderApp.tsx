@@ -1,8 +1,9 @@
 // Test helper: the whole app on its real routes (library design D12), its sync engine on a real
-// SQLite copy (node:sqlite) and a fake server, its health check, its statistics and its writes on
-// three other fake servers behind one client (explore design D15, settings design D3). The native
-// boundaries of Réglages are fakes too: the theme choice's store, the appearance, the file system
-// and its download, the share sheet (settings design D2, D6). Imported by tests only.
+// SQLite copy (node:sqlite) and a fake server, its health check, its statistics, its choices of the
+// watch and its writes on four other fake servers behind one client (explore design D15, settings
+// design D3). The native boundaries of Réglages are fakes too: the theme choice's store, the
+// appearance, the file system and its download, the share sheet (settings design D2, D6). Imported
+// by tests only.
 import { act, cleanup, fireEvent, renderRouter, screen, within } from 'expo-router/testing-library';
 import type { ReactElement } from 'react';
 import {
@@ -19,7 +20,11 @@ import {
 } from 'react-native';
 
 import { createApiClient, type ApiClient } from '@/api/client';
-import { lastPage, type Edition } from '@/features/offline/__fixtures__/builders';
+import {
+  lastPage,
+  type Edition,
+  type ShoppingLine,
+} from '@/features/offline/__fixtures__/builders';
 import { answers, TEST_SERVER_URL, TEST_TOKEN } from '@/features/offline/__fixtures__/fakeServer';
 import {
   imageOptions,
@@ -33,6 +38,7 @@ import { createSyncEngine, type SyncEngine } from '@/features/offline/sync';
 
 import { answerUploadsWith, resetFileSystem, type FakeExport } from './fakeFileSystem';
 import { resetImagePicker, type FakeImagePicker } from './fakeImagePicker';
+import { FakeNews } from './fakeNews';
 import { FakeStats, type StatsAnswer } from './fakeStats';
 import { FakeWrites } from './fakeWrites';
 import type { NativeHeaderItem } from './nativeHeader';
@@ -255,13 +261,15 @@ export type App = Harness & {
   health: FakeHealth;
   /** GET /api/stats, apart from the writes. */
   stats: FakeStats;
+  /** /api/news, which holds the topics and sources of the watch. */
+  news: FakeNews;
   /** The native download of GET /api/export, and the caches folder it writes in. */
   export: FakeExport;
   /** The iOS photo picker: cancelled, until the test says what the user chooses. */
   picker: FakeImagePicker;
   /** The theme choice's store, in memory. */
   themeStore: MemoryThemeChoiceStore;
-  /** The writes, management and item ones, and the captures: `/api/…` but the sync. */
+  /** The writes, management and item ones, and the captures: every other `/api/…` but the sync. */
   writes: FakeWrites;
   pathname: () => string;
   /**
@@ -279,6 +287,8 @@ export type AppOptions = {
    * brings them. The test changes them later by `app.server.editions.kept`.
    */
   editions?: Edition[];
+  /** The server's shopping list, held as the editions are; a server without it answers `404`. */
+  shopping?: ShoppingLine[];
   /** When that sync succeeded. */
   syncedAt?: string;
   /** The time the app starts at. */
@@ -292,6 +302,8 @@ export type AppOptions = {
   server?: (server: Harness['server']) => void;
   /** Prepares the answers to the app's other `/api/…` requests, before it starts. */
   writes?: (writes: FakeWrites) => void;
+  /** Prepares the topics and sources of the watch, before the app starts. */
+  news?: (news: FakeNews) => void;
   /** The answer to every statistics request, until the test changes `app.stats.answer`. */
   stats?: StatsAnswer;
   /** The raw theme choice stored before the app starts; an error makes it unreadable. */
@@ -318,6 +330,7 @@ export const NOW = '2026-12-03T10:00:00+01:00';
 export async function renderApp({
   content,
   editions = [],
+  shopping,
   syncedAt,
   now = NOW,
   initialUrl = '/',
@@ -325,6 +338,7 @@ export async function renderApp({
   openQueue = async (db) => db,
   server,
   writes: prepareWrites,
+  news: prepareNews,
   stats: statsAnswer,
   themeChoice,
   keepThemeChoice = false,
@@ -339,10 +353,11 @@ export async function renderApp({
   await relaunch?.queueDb.close();
   const h = await setUp(relaunch?.folder);
   h.server.editions.kept = editions;
+  h.server.shopping.kept = shopping ?? null;
   if (content !== undefined) {
     h.clock.ms = Date.parse(syncedAt ?? now);
     await syncLast(h, content, 'T1');
-    // The editions come after the library.
+    // The shopping list and the editions come after the library.
     await h.engine.idle();
   }
   h.clock.ms = Date.parse(now);
@@ -357,6 +372,8 @@ export async function renderApp({
   const writes = new FakeWrites();
   prepareWrites?.(writes);
   answerUploadsWith(writes.receiveUpload);
+  const news = new FakeNews();
+  prepareNews?.(news);
   const stats = new FakeStats();
   if (statsAnswer !== undefined) {
     stats.answer = statsAnswer;
@@ -369,6 +386,9 @@ export async function renderApp({
       const { pathname } = new URL(request.url);
       if (pathname === '/api/stats') {
         return stats.handle(request);
+      }
+      if (pathname === '/api/news' || pathname.startsWith('/api/news/')) {
+        return news.handle(request);
       }
       return pathname.startsWith('/api/') ? writes.handle(request) : health.handle(request);
     },
@@ -416,6 +436,7 @@ export async function renderApp({
     engine,
     health,
     stats,
+    news,
     export: exportServer,
     picker,
     themeStore,

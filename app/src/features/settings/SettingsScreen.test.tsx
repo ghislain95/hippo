@@ -6,11 +6,17 @@ import { answers, TEST_TOKEN, type Answer } from '@/features/offline/__fixtures_
 import { tearDown } from '@/features/offline/__fixtures__/harness';
 import { statsAnswers } from '@/testing/fakeStats';
 import {
+  goBack,
   inTab,
+  inTop,
   press,
+  pressTab,
   renderApp,
   settle,
+  shownTab,
+  tabSets,
   textOf,
+  topTitle,
   within,
   type App,
   type AppOptions,
@@ -133,8 +139,56 @@ describe('Réglages shows its sections in order', () => {
     await showSettings();
 
     const titles = within(screen.getByTestId('settings-screen')).getAllByRole('header').map(textOf);
-    expect(titles).toEqual(['Serveur', 'Analyse', 'Échecs', 'Apparence', 'Export', 'Application']);
+    expect(titles).toEqual([
+      'Serveur',
+      'Analyse',
+      'Ta veille',
+      'Échecs',
+      'Apparence',
+      'Export',
+      'Application',
+    ]);
   });
+});
+
+describe('Réglages leads to the page of the watch', () => {
+  test('Réglages opens the page of the watch', async () => {
+    const app = await renderApp({ content: {} });
+    await pressTab('library');
+    await press(inTab('library').getByRole('button', { name: 'Réglages' }));
+    await settle(100);
+
+    await press(screen.getByRole('button', { name: 'Thèmes et sources' }));
+    await settle();
+
+    expect(screen.queryByTestId('settings-screen')).toBeNull();
+    expect(tabSets()).toBe(1);
+    expect(shownTab()).toBe('today');
+    expect(app.pathname()).toBe('/news');
+    expect(topTitle('today')).toBe('Ta veille');
+    await goBack();
+    expect(app.pathname()).toBe('/');
+    expect(topTitle('today')).toBe("Aujourd'hui");
+  });
+
+  test.each(['/news', '/news/general'])(
+    'opened above %s, it comes back to the page',
+    async (url) => {
+      const app = await renderApp({ content: {}, initialUrl: '/news' });
+      if (url === '/news/general') {
+        await press(inTop('today').getByRole('button', { name: /^Actualité générale/ }));
+      }
+      await press(inTop('today').getByRole('button', { name: 'Réglages' }));
+      await settle(100);
+
+      await press(screen.getByRole('button', { name: 'Thèmes et sources' }));
+      await settle();
+
+      expect(app.pathname()).toBe('/news');
+      await goBack();
+      expect(app.pathname()).toBe('/');
+    },
+  );
 });
 
 describe('The text size follows iOS', () => {

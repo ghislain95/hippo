@@ -17,132 +17,27 @@ const (
 	SectionTech    = "tech"
 )
 
-// FeedSource is a source as the starting list gives it: the five facts the list owns at every
-// start, by key (design D3).
+// FeedSource is a source as the catalogue gives it: the facts it corrects at each start, by key
+// (news-sources design D1).
 type FeedSource struct {
 	Key  string
 	Name string
 	// Media is the publisher of the source: two sources of one media count for one (RG-115).
-	Media   string
-	Section string // SectionGeneral or SectionTech
-	URL     string
+	Media    string
+	Section  string // SectionGeneral or SectionTech
+	URL      string
+	Site     string // the host of its site, shown
+	Language string // « fr », « en »; "" when not said
 	// LinkOnly: only the title, the link and the dates of its articles are kept (RG-112).
 	LinkOnly bool
 }
 
-// FeedSync is what SyncFeeds changed, in sources.
-type FeedSync struct {
-	Added, Changed, Deactivated int
-}
+// readFeeds is the condition of a source f (feeds) that is read: not cut and, outside the general
+// news, used by a followed topic (RG-111, RG-127). What is read and what feeds an edition share it.
+const readFeeds = `f.active = 1 AND (f.section = '` + SectionGeneral + `'
+	OR EXISTS (SELECT 1 FROM feed_topics l WHERE l.feed_id = f.id AND l.user_id = f.user_id))`
 
-// SyncFeeds writes the list sources over the sources of userID, in one transaction (design D3):
-// an unknown key is inserted, active; a known one takes the name, media, section, address and
-// link-only of the list, active left alone; a key gone from the list becomes inactive, its
-// articles kept.
-// A new address or link-only value also clears the validators, the last attempt and the failure,
-// so that the source is read at once and in full. A source that becomes link-only loses its
-// summaries first (RG-112): the database refuses the change while one remains.
-func (s *Store) SyncFeeds(ctx context.Context, userID string, sources []FeedSource) (FeedSync, error) {
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return FeedSync{}, fmt.Errorf("sync feeds: %w", err)
-	}
-	defer func() { _ = tx.Rollback() }() // no-op after Commit
-
-	stored, err := storedFeeds(ctx, tx, userID)
-	if err != nil {
-		return FeedSync{}, err
-	}
-	var counts FeedSync
-	listed := map[string]bool{}
-	for _, source := range sources {
-		listed[source.Key] = true
-		current, known := stored[source.Key]
-		switch {
-		case !known:
-			if _, err := tx.ExecContext(ctx,
-				`INSERT INTO feeds (user_id, key, name, media, section, url, link_only) VALUES (?, ?, ?, ?, ?, ?, ?)`,
-				userID, source.Key, source.Name, source.Media, source.Section, source.URL, source.LinkOnly); err != nil {
-				return FeedSync{}, fmt.Errorf("sync feeds: insert: %w", err)
-			}
-			counts.Added++
-		case current.FeedSource != source:
-			if err := rewriteFeed(ctx, tx, userID, current, source); err != nil {
-				return FeedSync{}, err
-			}
-			counts.Changed++
-		}
-	}
-	for key, current := range stored {
-		if listed[key] || !current.active {
-			continue
-		}
-		if _, err := tx.ExecContext(ctx, `UPDATE feeds SET active = 0 WHERE user_id = ? AND id = ?`, userID, current.id); err != nil {
-			return FeedSync{}, fmt.Errorf("sync feeds: deactivate: %w", err)
-		}
-		counts.Deactivated++
-	}
-	if err := tx.Commit(); err != nil {
-		return FeedSync{}, fmt.Errorf("sync feeds: %w", err)
-	}
-	return counts, nil
-}
-
-// storedFeed is a source as SyncFeeds compares it with the list.
-type storedFeed struct {
-	FeedSource
-	id     int64
-	active bool
-}
-
-// storedFeeds reads every source of userID by key, the inactive ones included.
-func storedFeeds(ctx context.Context, db querier, userID string) (map[string]storedFeed, error) {
-	rows, err := db.QueryContext(ctx,
-		`SELECT id, key, name, media, section, url, link_only, active FROM feeds WHERE user_id = ?`, userID)
-	if err != nil {
-		return nil, fmt.Errorf("sync feeds: read: %w", err)
-	}
-	defer func() { _ = rows.Close() }() // read only
-	stored := map[string]storedFeed{}
-	for rows.Next() {
-		var f storedFeed
-		if err := rows.Scan(&f.id, &f.Key, &f.Name, &f.Media, &f.Section, &f.URL, &f.LinkOnly, &f.active); err != nil {
-			return nil, fmt.Errorf("sync feeds: read: %w", err)
-		}
-		stored[f.Key] = f
-	}
-	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("sync feeds: read: %w", err)
-	}
-	return stored, nil
-}
-
-// rewriteFeed gives the stored source current the facts of source, inside tx.
-func rewriteFeed(ctx context.Context, tx *sql.Tx, userID string, current storedFeed, source FeedSource) error {
-	if source.LinkOnly && !current.LinkOnly {
-		if _, err := tx.ExecContext(ctx,
-			`UPDATE feed_entries SET summary = NULL WHERE user_id = ? AND feed_id = ?`, userID, current.id); err != nil {
-			return fmt.Errorf("sync feeds: erase summaries: %w", err)
-		}
-	}
-	// link_only reaches the articles by the cascade of their foreign key.
-	if _, err := tx.ExecContext(ctx,
-		`UPDATE feeds SET name = ?, media = ?, section = ?, url = ?, link_only = ? WHERE user_id = ? AND id = ?`,
-		source.Name, source.Media, source.Section, source.URL, source.LinkOnly, userID, current.id); err != nil {
-		return fmt.Errorf("sync feeds: update: %w", err)
-	}
-	if source.URL == current.URL && source.LinkOnly == current.LinkOnly {
-		return nil
-	}
-	if _, err := tx.ExecContext(ctx,
-		`UPDATE feeds SET etag = NULL, last_modified = NULL, last_attempt_at = NULL, failing_since = NULL, failure_reason = NULL
-		 WHERE user_id = ? AND id = ?`, userID, current.id); err != nil {
-		return fmt.Errorf("sync feeds: reset: %w", err)
-	}
-	return nil
-}
-
-// Feed is an active source with what its next reading needs.
+// Feed is a source to read, with what its next reading needs.
 type Feed struct {
 	ID       int64
 	Key      string
@@ -156,12 +51,30 @@ type Feed struct {
 	FailureReason      string     // the class of the last failure, "" when not failing
 }
 
-// ActiveFeeds returns the active sources of userID, in the order they were added.
+// ActiveFeeds returns the sources of userID to read (readFeeds), in the order they were added.
 func (s *Store) ActiveFeeds(ctx context.Context, userID string) ([]Feed, error) {
+	return s.activeFeeds(ctx, userID, 0)
+}
+
+// ActiveFeed returns the source id of userID as it is now, or ErrNotFound when it is not to read, or no
+// longer.
+func (s *Store) ActiveFeed(ctx context.Context, userID string, id int64) (Feed, error) {
+	feeds, err := s.activeFeeds(ctx, userID, id)
+	if err != nil {
+		return Feed{}, err
+	}
+	if len(feeds) == 0 {
+		return Feed{}, ErrNotFound
+	}
+	return feeds[0], nil
+}
+
+// activeFeeds reads the sources of userID to read, or the one of id alone when it is not 0.
+func (s *Store) activeFeeds(ctx context.Context, userID string, id int64) ([]Feed, error) {
 	rows, err := s.db.QueryContext(ctx,
 		`SELECT id, key, url, link_only, coalesce(etag, ''), coalesce(last_modified, ''),
 		   last_attempt_at, failing_since, coalesce(failure_reason, '')
-		 FROM feeds WHERE user_id = ? AND active = 1 ORDER BY id`, userID)
+		 FROM feeds f WHERE f.user_id = ?1 AND (?2 = 0 OR f.id = ?2) AND `+readFeeds+` ORDER BY f.id`, userID, id)
 	if err != nil {
 		return nil, fmt.Errorf("list feeds: %w", err)
 	}
@@ -208,6 +121,10 @@ type FeedEntry struct {
 
 // FeedReading is a successful reading of a source.
 type FeedReading struct {
+	// Asked is the source as it was when it was asked: nothing is saved when its address or its last
+	// attempt changed since, by the user who moved it, retried it or turned it on. nil when the caller
+	// does not check it.
+	Asked *Feed
 	// At is the time of the reading: the last attempt and the last success of the source, and
 	// the collection date of its new articles.
 	At time.Time
@@ -216,7 +133,10 @@ type FeedReading struct {
 	// ETag and LastModified replace the stored validators, unless NotModified; "" clears them: a
 	// reading in part gives none, so that the next one asks for the whole feed.
 	ETag, LastModified string
-	Entries            []FeedEntry
+	// LatestArticle is the date of the latest entry the feed announced, kept or not; zero without
+	// any.
+	LatestArticle time.Time
+	Entries       []FeedEntry
 }
 
 // SavedReading is what SaveReading wrote, in articles.
@@ -228,7 +148,7 @@ type SavedReading struct {
 // facts about the source together, or nothing (design D9). An article already known by its
 // normalised link takes the title and the summary of the reading where one differs; its link
 // and its two dates are written once. The failure of the source, if any, is cleared. An unknown
-// source or another user's returns ErrNotFound (RG-90).
+// source, another user's (RG-90) or one that changed since it was asked returns ErrNotFound.
 func (s *Store) SaveReading(ctx context.Context, userID string, feedID int64, reading FeedReading) (SavedReading, error) {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -236,14 +156,21 @@ func (s *Store) SaveReading(ctx context.Context, userID string, feedID int64, re
 	}
 	defer func() { _ = tx.Rollback() }() // no-op after Commit
 
-	at := reading.At.UTC().Format(TimeLayout)
+	at, latest := reading.At.UTC().Format(TimeLayout), ""
+	if !reading.LatestArticle.IsZero() {
+		latest = reading.LatestArticle.UTC().Format(TimeLayout)
+	}
 	var linkOnly bool
+	address, attempt := reading.Asked.guard()
+	// The latest article stays the latest one ever announced, but for a date left by a clock that was
+	// wrong.
 	err = tx.QueryRowContext(ctx,
 		`UPDATE feeds SET last_attempt_at = ?1, last_success_at = ?1, failing_since = NULL, failure_reason = NULL,
 		   etag          = CASE WHEN ?2 THEN etag          ELSE nullif(?3, '') END,
-		   last_modified = CASE WHEN ?2 THEN last_modified ELSE nullif(?4, '') END
-		 WHERE user_id = ?5 AND id = ?6 RETURNING link_only`,
-		at, reading.NotModified, reading.ETag, reading.LastModified, userID, feedID).Scan(&linkOnly)
+		   last_modified = CASE WHEN ?2 THEN last_modified ELSE nullif(?4, '') END,
+		   last_article_at = nullif(max(CASE WHEN last_article_at <= ?1 THEN last_article_at ELSE '' END, ?7), '')
+		 WHERE user_id = ?5 AND id = ?6 AND (?8 = '' OR url = ?8 AND last_attempt_at IS ?9) RETURNING link_only`,
+		at, reading.NotModified, reading.ETag, reading.LastModified, userID, feedID, latest, address, attempt).Scan(&linkOnly)
 	switch {
 	case errors.Is(err, sql.ErrNoRows):
 		return SavedReading{}, ErrNotFound
@@ -303,19 +230,40 @@ func saveEntries(ctx context.Context, tx *sql.Tx, userID string, feedID int64, l
 	return SavedReading{Added: after - before, Updated: written - (after - before)}, nil
 }
 
-// SaveReadingFailure records a failed reading of the source feedID of userID at at: the class
-// reason, and since when the source fails, the first failure since its last success. A date
-// later than at, left by a clock that was wrong, becomes at. The last success stays, and so do
-// the validators, unless the last attempt is dated after at: what was kept under the wrong
-// clock says nothing, and the next reading must give the whole feed. An unknown source or
-// another user's returns ErrNotFound (RG-90).
-func (s *Store) SaveReadingFailure(ctx context.Context, userID string, feedID int64, at time.Time, reason string) error {
+// ReadingFailure is a reading of a source that failed.
+type ReadingFailure struct {
+	Asked  *Feed // as in FeedReading
+	At     time.Time
+	Reason string // its class, never the text of an error
+}
+
+// guard gives the address and the last attempt of f, as stored, for a write to check that they have not
+// changed; "" for no check when f is nil.
+func (f *Feed) guard() (address string, attempt *string) {
+	if f == nil {
+		return "", nil
+	}
+	if f.LastAttemptAt != nil {
+		stored := f.LastAttemptAt.UTC().Format(TimeLayout)
+		attempt = &stored
+	}
+	return f.URL, attempt
+}
+
+// SaveReadingFailure records a failed reading of the source feedID of userID: its class, and since
+// when the source fails, the first failure since its last success. A date later than the one of the
+// failure, left by a clock that was wrong, becomes that one. The last success stays, and so do the
+// validators, unless the last attempt is dated after the failure: what was kept under the wrong clock
+// says nothing, and the next reading must give the whole feed. It returns ErrNotFound as SaveReading
+// does.
+func (s *Store) SaveReadingFailure(ctx context.Context, userID string, feedID int64, failure ReadingFailure) error {
+	address, attempt := failure.Asked.guard()
 	result, err := s.db.ExecContext(ctx,
 		`UPDATE feeds SET last_attempt_at = ?1, failing_since = min(coalesce(failing_since, ?1), ?1), failure_reason = ?2,
 		   etag          = CASE WHEN last_attempt_at > ?1 THEN NULL ELSE etag          END,
 		   last_modified = CASE WHEN last_attempt_at > ?1 THEN NULL ELSE last_modified END
-		 WHERE user_id = ?3 AND id = ?4`,
-		at.UTC().Format(TimeLayout), reason, userID, feedID)
+		 WHERE user_id = ?3 AND id = ?4 AND (?5 = '' OR url = ?5 AND last_attempt_at IS ?6)`,
+		failure.At.UTC().Format(TimeLayout), failure.Reason, userID, feedID, address, attempt)
 	if err != nil {
 		return fmt.Errorf("save reading failure: %w", err)
 	}

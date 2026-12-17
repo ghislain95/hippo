@@ -181,7 +181,7 @@ export function FicheScreen({ id }: Props) {
             offline={fiche.offline}
             actions={actions}
             onAnnotate={() => openSheet(annotationsHref(id))}
-            onReadTranscript={() => openSheet(transcriptHref(id))}
+            onOpenSheet={openSheet}
             percent={position.percent}
             onHeaderLayout={onHeaderLayout}
             onTemplateLayout={position.onTemplateLayout}
@@ -217,7 +217,7 @@ type ContentProps = {
   offline: boolean;
   actions: FicheActions;
   onAnnotate: () => void;
-  onReadTranscript: () => void;
+  onOpenSheet: (href: Href) => void;
   percent: number;
   onHeaderLayout: (event: LayoutChangeEvent) => void;
   onTemplateLayout: (event: LayoutChangeEvent) => void;
@@ -232,7 +232,7 @@ function FicheContent({
   offline,
   actions,
   onAnnotate,
-  onReadTranscript,
+  onOpenSheet,
   percent,
   onHeaderLayout,
   onTemplateLayout,
@@ -277,7 +277,7 @@ function FicheContent({
       )}
       {withFiche ? (
         <View testID="fiche-template" onLayout={onTemplateLayout}>
-          <FicheTemplate fiche={item.fiche} />
+          <FicheTemplate fiche={item.fiche} itemId={item.id} onOpenSheet={onOpenSheet} />
         </View>
       ) : null}
       {item.read_status === 'read' ? <ReadMark /> : null}
@@ -285,7 +285,11 @@ function FicheContent({
       <ItemText item={item} />
       {item.url === null ? null : <OpenOriginal url={item.url} />}
       {isShown(reelSources?.transcript) ? (
-        <Button label={transcriptTexts.open} kind="secondary" onPress={onReadTranscript} />
+        <Button
+          label={transcriptTexts.open}
+          kind="secondary"
+          onPress={() => onOpenSheet(transcriptHref(item.id))}
+        />
       ) : null}
       <QuietLine text={withFiche && reelSources !== null ? sourcesText(reelSources) : null} />
       {/* Absent from an older server's item, as the sources. */}

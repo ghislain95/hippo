@@ -768,7 +768,7 @@ func TestTranscriptNeverPaidTwice(t *testing.T) {
 		t.Helper()
 		path = filepath.Join(t.TempDir(), "hippo.db")
 		seed = storetest.SeedBeforeItemCost(t, path)
-		storetest.CreateAtVersion(t, path, 23)
+		storetest.CreateAtVersion(t, path, 25)
 		if n := storetest.ExecWithoutSequence(t, path, `UPDATE items SET url = ?1, normalized_url = ?1 WHERE id = ?2`, addressOf(1), seed.Analysed); n != 1 {
 			t.Fatalf("%d rows, want 1", n)
 		}

@@ -17,28 +17,112 @@ import (
 // minForecastMedia is the number of media that must quote a price forecast (RG-120).
 const minForecastMedia = 2
 
-// The usual wordings of a price target and of an investment advice, in a text as key writes it. A
-// forecast told with its author may hold a target; nothing may hold an advice.
-var (
-	targets = regexp.MustCompile(`objectifs? de cours|potentiel de hausse|price target`)
-	// advice is about shares: « vendre la filiale » and « racheter ses actions » are facts of a
-	// company, and « vendre des actions » is nearly always one of its owners.
-	advice = regexp.MustCompile(`\b(?:(?:acheter|vendre|conserver) (?:l'action|les actions|le titre|les titres)|acheter des (?:actions|titres)|` +
-		`recommandation (?:d'achat|de vente)|recommande(?:nt|r)? l'achat|surponderer)\b`)
-	// ratedBuy is the rating of a share, « Octelis passe à l'achat », « maintient Octelis à l'achat »,
-	// once purchase is taken out of the text: what is bought in a shop, « une aide à l'achat d'un
-	// vélo ». « Plus cher à l'achat » is no rating.
-	ratedBuy = regexp.MustCompile(`\b(?:passe(?:nt|r)?|est|sont|reste(?:nt)?|(?:maintient|maintiennent|releve(?:nt)?|place(?:nt)?|note(?:nt)?)(?: \S+){0,4}) a l'achat\b|\ba l'achat sur\b`)
-	purchase = regexp.MustCompile(`\b(?:aides?|primes?|bonus|frais|prix|taxes?) a l'achat\b|\ba l'achat (?:d'|de |du |des )`)
-	// namedAdvice is an advice on a company by its name, in a text as written: « recommande de vendre
-	// Octelis », not « recommande de vendre la filiale ».
-	namedAdvice = regexp.MustCompile(`(?i:(?:recommande|conseille)(?:nt|r)? (?:d['’]acheter|de (?:vendre|conserver|garder))) \p{Lu}`)
+// targets are the usual wordings of a price target, in a text as key writes it. A forecast told with
+// its author may hold one; nothing may hold an advice.
+var targets = regexp.MustCompile(`objectifs? de cours|potentiel de hausse|price target`)
+
+// The usual wordings of an investment advice, in a text as folded writes it. What is bought or kept
+// may also be a game, a car, a bulb or a version of Windows: a wording that needs to tell them from a
+// share looks for the name of a company, by its capital. In doubt a text is an advice: one that passes
+// is worse than a sentence lost.
+const (
+	// ratingVerbs give a rating to a share, or keep it.
+	ratingVerbs = `(?:(?:(?:re)?pass|bascul|(?:re|de)?class|relev|remont|abaiss|degrad|initi|reiter|confirm|recommand|conseill|gard|plac|not)` +
+		`(?:er?(?:a|ont|ait|aient)?|es|ees?|ent|ait|aient|ant)|maintien(?:nent|t|dra|dront|drait|draient)|mainten(?:ir|ait|aient|ue?s?)|remise?s?)`
+	// ratingNouns are followed by a rating, « son avis passe à l'achat », « démarre le suivi d'Octelis à
+	// l'achat ». « Conseil » is not one of them: a town council may say no to a sale.
+	ratingNouns = `(?:avis|opinion|recommandation|notation|note|suivi|couverture)s?`
+	// ratings are the ratings, without the article two of them may have.
+	ratings   = `(?:achat|acheter|vente|vendre|conserver|alleger|renforcer|accumuler)`
+	anyRating = `(?:l'achat|la vente|neutre|` + ratings + `)`
+	// aids are what is given or taken when something is bought in a shop.
+	aids = `(?:aide|prime|bonus|subvention|remise|reduction|rabai|ristourne|incitation|soutien|frai|prix|taxe|tva|malu|cout)s?`
 )
+
+var (
+	// advice is an advice whatever it is about. « Vendre la filiale » and « racheter ses actions » are
+	// facts of a company, and « vendre des actions » is nearly always one of its owners.
+	advice = regexp.MustCompile(`(?i)\b(?:(?:acheter|vendre|conserver|achetez|vendez|conservez) (?:l'action|les actions|le titre|les titres)|acheter des (?:actions|titres)|` +
+		`recommandation (?:d'achat|de vente)|recommande(?:nt|r)? l'achat|(?:sur|sous-?)ponder(?:er|e|ent)|` +
+		`(?:action|valeur|titre)s? (?:\S+ )?a (?:acheter|vendre)|opportunites? d'achat|sign(?:al|aux) (?:d'achat|de vente)|` +
+		`(?:garde[rz]|conserve[rz]|mettre)(?: \S+){1,4} en portefeuille|` +
+		// A rating by itself. « La filiale est à vendre » is a fact.
+		`(?:d' ?|de )(?:neutre|` + ratings + `) a ` + anyRating + `|a l'achat (?:de|contre) (?:neutre|` + ratings + `)|(?:est|reste) a acheter|` +
+		`(?:` + ratingNouns + `|conseils?) ` + ratings + `)\b`)
+	// purchase is what is bought or sold, taken out of a text before rated and stance: an aid, a thing on
+	// sale, the choice between buying and renting, the sale of something.
+	purchase = regexp.MustCompile(`(?i)\b` + aids + `(?: (?:ecologique|directe?|publique?|nationale?|regionale?|locale?|actuel(?:le)?|fiscale?)s?)* a l'achat\b|` +
+		`\b(?:disponible|accessible|propose|offert|ouvert)e?s?(?: [^\s,;:.]+){0,3} a l'achat\b|\blocation (?:et |ou |comme )?a l'achat\b|` +
+		`\b(?:de)?favorables? a la vente\b|` +
+		`\ba (?:l'achat|la vente) (?:d'|de |du |des |unique\b|en ligne\b|aux encheres\b|(?:et|ou|comme) (?:a la|en) location\b)`)
+	// rated is a rating by a state or a noun, « Octelis est désormais à l'achat », « un avis à l'achat ».
+	rated = regexp.MustCompile(`(?i)\b(?:(?:est|sont|etait|reste(?:nt)?|demeure(?:nt)?)(?: (?:desormais|maintenant|toujours|encore))? a l'achat|a l'achat sur|` +
+		`conseils? a l'achat|` + ratingNouns + `(?: \S+){0,3} a (?:l'achat|la vente))\b`)
+	// stance is a rating by its verb, with what stands between them: see isRating.
+	stance = regexp.MustCompile(`(?i)\b` + ratingVerbs + `((?: [^\s.;:!?]+){0,5}?) a (` + anyRating + `)\b`)
+	// priced is what has a price or an aid, or is rented, not a rating.
+	priced = regexp.MustCompile(`(?i)[€$%]|\b(?:euros?|dollars?|location|abonnements?|louee?s?|` + aids + `)\b`)
+	// firm and share name who is rated: « la Société Générale », « l'action », « Octelis ». A name that
+	// follows an article is a thing on sale, « l'iPhone 16 », « la Model S »: thing takes it out before
+	// share.
+	firm  = regexp.MustCompile(`(?i)\b(?:groupe|societe|compagnie|banque|credit)\b`)
+	share = regexp.MustCompile(`\b(?i:actions?|titres?|valeurs?|conseils?|` + ratingNouns + `)\b|\p{Lu}`)
+	thing = regexp.MustCompile(`(?:^|[ '])(?:l'|(?:le|la|les|un|une|des|son|sa|ses|leurs?) )[^\s,]*\p{Lu}[^\s,]*(?: [^\s,]*[\p{Lu}\d][^\s,]*)*`)
+	// namedAdvice is an advice on a company by its name: « recommande de vendre Octelis », not
+	// « recommande de vendre la filiale ».
+	namedAdvice = regexp.MustCompile(`\b(?i:(?:recommande|conseille|preconise|suggere)(?:nt|r)?(?: (?:a|aux)(?: \S+){1,3})? (?:d'acheter|de (?:vendre|conserver|garder|renforcer))|` +
+		`(?:il faut|mieux vaut|temps d'|temps de|moment d'|moment de) ?(?:acheter|vendre|conserver|garder)|` +
+		`(?:achetez|vendez|conservez|gardez)|` +
+		`(?:(?:recommande|conseille|preconise|suggere)(?:nt|r)?|privilegi(?:ent|er?)) (?:l'action|les actions|le titre|la valeur)) \p{Lu}|` +
+		`\b(?i:(?:conseille|preconise|suggere)(?:nt|r)? l'achat) (?:d'|de |du |des )(?:(?i:actions?|titres?)\b|\p{Lu})`)
+	// upToDate is the state a program or a device is kept in: « garder Windows à jour » is no advice on
+	// a share.
+	upToDate = regexp.MustCompile(`(?i:garde[rz]|conserve[rz]) \p{Lu}[^\s.,;:!?]*(?: [^\s.,;:!?]+){0,3} (?:a (?:jour|distance|l'ecart)|hors ligne|(?:des)?activee?s?|(?:in)?acti(?:f|ve)s?|ouverte?s?|fermee?s?|allumee?s?|eteinte?s?)\b`)
+)
+
+// folded is text as the patterns of an advice read it: as key writes it, but with its capitals, and
+// without its quotation marks.
+func folded(text string) string {
+	var b strings.Builder
+	for _, r := range naming.NFC(text) {
+		switch plain := key(string(r)); {
+		case strings.ContainsRune("«»“”\"", r) || unicode.IsSpace(r):
+			b.WriteByte(' ')
+		case unicode.IsUpper(r):
+			b.WriteString(strings.ToUpper(plain))
+		default:
+			b.WriteString(plain)
+		}
+	}
+	return strings.Join(strings.Fields(b.String()), " ")
+}
 
 // isAdvice tells whether text, as written, holds an investment advice.
 func isAdvice(text string) bool {
-	plain := key(text)
-	return advice.MatchString(plain) || ratedBuy.MatchString(purchase.ReplaceAllString(plain, "")) || namedAdvice.MatchString(text)
+	text = folded(text)
+	if advice.MatchString(text) || namedAdvice.MatchString(upToDate.ReplaceAllString(text, "")) {
+		return true
+	}
+	text = purchase.ReplaceAllString(text, ";")
+	return rated.MatchString(text) || slices.ContainsFunc(stance.FindAllStringSubmatch(text, -1), func(match []string) bool {
+		return isRating(match[1], strings.ToLower(match[2]))
+	})
+}
+
+// isRating tells whether between, the words between a verb of ratingVerbs and rating, are those of an
+// advice. « À l'achat » is a rating, unless a price or an aid is told: « la voiture passe à 42 euros à
+// l'achat ». The others are also what is done with a thing, « garde l'iPhone 16 à la vente »: they need
+// a share.
+func isRating(between, rating string) bool {
+	switch {
+	case priced.MatchString(between):
+		return false
+	case rating == "l'achat":
+		return true
+	case between == "":
+		return rating != "la vente"
+	}
+	return firm.MatchString(between) || share.MatchString(thing.ReplaceAllString(between, ""))
 }
 
 // nobody are the words, as key writes them, that do not name the author of a forecast: « selon les

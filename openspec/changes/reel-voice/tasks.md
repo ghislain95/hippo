@@ -58,17 +58,17 @@ Tests first: each scenario's test is written, seen failing, then made to pass, a
 
 - [x] 8.1 The member `transcript` of `input.json` in `internal/promptev`, kept by the store as a real one; cases 33 to 39, 48 and 49 exactly as in D11, the caption that was not read included; `docs/prompt/eval-set.md`; verify `TestCommittedCases`
 - [x] 8.2 `prompt-engineer`: the next version, its history, the message, the description of `content_ok` (D10); `make generate`; the golden file of the wire schema; the tests that name the version; `docs/prompt/README.md`
-- [ ] 8.3 `code-reviewer` on the prompt and the cases, before any paid run
-- [ ] 8.4 `/eval-prompt`: `DRY_RUN=1`, then cases 1 to 39 and 48 to 50 three times, `MAX_USD=0.23`; read the report against D13
-- [ ] 8.5 The wording final: cases 40 to 47 three times, once, `MAX_USD=0.05`; the results in design.md, the reports committed. 0.50 $ at most for 8.4, 8.5 and any replay
+- [x] 8.3 `code-reviewer` on the prompt and the cases, before any paid run
+- [x] 8.4 `/eval-prompt`: `DRY_RUN=1`, then cases 1 to 39 and 48 to 50 three times, `MAX_USD=0.23`; read the report against D13
+- [x] 8.5 The wording final: cases 40 to 47 three times, once, `MAX_USD=0.05`; the results in design.md, the reports committed. 0.50 $ at most for 8.4, 8.5 and any replay
 
 ## 9. The NAS, and the end of the first pull request
 
 - [x] 9.1 `OPTIONAL_VARS` in `infra/check-compose.sh` (D14), seen failing on a copy with the line uncommented, then with a required form; `MISTRAL_API_KEY` in both compose files; its comment in `.env.example`; `infra/CLAUDE.md`
 - [x] 9.2 `infra/hippo-update.test.sh`: the update passes with the real `.env.example` and a `.env` that lacks the key
 - [x] 9.3 `docs/runbook-nas.md`: a section on the voice (the key before and after the update, the console of Mistral, the lines `reel voice` and what to do), the key in the table of section 2, without adding a required line
-- [ ] 9.4 `make check` green; `code-reviewer` without open 🛑 nor 🔴; `/opsx:verify` on groups 1 to 9
-- [ ] 9.5 Just before the merge: `main` merged into the branch; the number of the migration, the contract version, the prompt version and the number of the ADR settled against `main` and the open pull requests. Tell Ghislain to put the key on the NAS (D14)
+- [x] 9.4 `make check` green; `code-reviewer` without open 🛑 nor 🔴; `/opsx:verify` on groups 1 to 9
+- [x] 9.5 Just before the merge: `main` merged into the branch; the number of the migration, the contract version, the prompt version and the number of the ADR settled against `main` and the open pull requests. Tell Ghislain to put the key on the NAS (D14)
 
 ## 10. The app (second pull request)
 

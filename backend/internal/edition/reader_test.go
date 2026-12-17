@@ -68,18 +68,3 @@ func TestReaderRead(t *testing.T) {
 		}
 	})
 }
-
-func TestTopicName(t *testing.T) {
-	t.Run("names every topic the editions are made with, and no other key", func(t *testing.T) {
-		for _, topic := range edition.Topics() {
-			if got := edition.TopicName(topic.Key); got == "" || got != topic.Name {
-				t.Errorf("TopicName(%q) = %q, want %q", topic.Key, got, topic.Name)
-			}
-		}
-		for _, key := range []string{"", "gardening", "Java et JVM"} {
-			if got := edition.TopicName(key); got != "" {
-				t.Errorf("TopicName(%q) = %q, want none", key, got)
-			}
-		}
-	})
-}

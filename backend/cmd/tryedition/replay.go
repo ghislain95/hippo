@@ -44,15 +44,16 @@ var (
 // player replays mornings as the service lives them: the reading of 5:00 saved in a database of its
 // own, then the real maker, writer and reader of sites at 5:05.
 type player struct {
-	dir      string // of the databases
-	paris    *time.Location
-	sources  []store.FeedSource
-	trap     trap
-	articles []article
-	readings []time.Time
-	caller   newswriting.Caller
-	newSites func() edition.Sites
-	invented func(text string, sources ...string) int
+	dir       string // of the databases
+	paris     *time.Location
+	catalogue store.FeedCatalogue
+	sources   []store.FeedSource // the starting ones of catalogue
+	trap      trap
+	articles  []article
+	readings  []time.Time
+	caller    newswriting.Caller
+	newSites  func() edition.Sites
+	invented  func(text string, sources ...string) int
 	// ledger is nil in a dry run.
 	ledger *ledger
 	// refusals is the number of requests the AI service has refused so far.
@@ -93,6 +94,34 @@ func (d *database) ReserveEditionCall(ctx context.Context, userID string, call s
 	return d.Store.ReserveEditionCall(ctx, userID, call, limits)
 }
 
+// startingSources are the sources of catalogue that every user is given.
+func startingSources(catalogue store.FeedCatalogue) (sources []store.FeedSource) {
+	for _, s := range catalogue.Known {
+		if slices.Contains(catalogue.Starting, s.Key) {
+			sources = append(sources, s)
+		}
+	}
+	return sources
+}
+
+// withTrap is the catalogue of the trial and the sources of the trap, which serve every topic.
+func (p *player) withTrap() store.FeedCatalogue {
+	with := store.FeedCatalogue{
+		Known: slices.Concat(p.catalogue.Known, p.trap.sources), Starting: slices.Clone(p.catalogue.Starting), Normalize: p.catalogue.Normalize,
+	}
+	for _, s := range p.trap.sources {
+		with.Starting = append(with.Starting, s.Key)
+	}
+	for _, topic := range p.catalogue.Topics {
+		topic.Feeds = slices.Clone(topic.Feeds)
+		for _, s := range p.trap.sources {
+			topic.Feeds = append(topic.Feeds, s.Key) // a general one is not tied
+		}
+		with.Topics = append(with.Topics, topic)
+	}
+	return with
+}
+
 func (p *player) open(ctx context.Context, name string) (*database, error) {
 	st, err := store.Open(ctx, filepath.Join(p.dir, name+".db"))
 	if err != nil {
@@ -104,7 +133,7 @@ func (p *player) open(ctx context.Context, name string) (*database, error) {
 		if d.userID, err = st.CreateUser(ctx, "owner", "tryedition"); err != nil {
 			return nil, err
 		}
-		if _, err = st.SyncFeeds(ctx, d.userID, slices.Concat(p.sources, p.trap.sources)); err != nil {
+		if _, err = st.ApplyCatalogue(ctx, d.userID, p.withTrap()); err != nil {
 			return nil, err
 		}
 		return st.ActiveFeeds(ctx, d.userID)

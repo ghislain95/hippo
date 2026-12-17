@@ -2,10 +2,10 @@ import { ActivityIndicator, Pressable, View } from 'react-native';
 
 import { menuTexts } from '@/features/fiche/texts';
 import { useSyncSelector } from '@/features/offline/useSyncState';
+import { RowGroup } from '@/ui/RowGroup';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
 
-import { SettingsSection } from './SettingsSection';
 import { exportProgressText, exportTexts } from './texts';
 import { useExport } from './useExport';
 
@@ -21,7 +21,7 @@ export function ExportSection() {
   const disabled = offline || running;
   const label = running ? exportProgressText(state.bytesWritten) : exportTexts.action;
   return (
-    <SettingsSection title={exportTexts.title} footnote={exportTexts.footnote}>
+    <RowGroup title={exportTexts.title} footnote={exportTexts.footnote}>
       <View testID="export-row">
         <Pressable
           accessibilityRole="button"
@@ -55,6 +55,6 @@ export function ExportSection() {
           </ThemedText>
         ) : null}
       </View>
-    </SettingsSection>
+    </RowGroup>
   );
 }

@@ -8,7 +8,7 @@ import {
   skipSpaces,
   withPlainSpaces,
 } from './reading';
-import { fold, isLeadingAdjective, stem, stems, wordsOf } from './words';
+import { fold, isLeadingAdjective, stem, stems, wordsOf, SPOONS } from './words';
 
 /** A range of the text of a step, and what is shown in its place. */
 export type StepEdit = { start: number; end: number; text: string };
@@ -277,7 +277,6 @@ function asks(tokens: readonly Token[], at: number): boolean | null {
   return NOT_ASKING.test(token.word) ? false : null;
 }
 
-const SPOONS = stems('c', 'cs', 'cc', 'cas', 'cac', 'cuil', 'cuill', 'cuillère', 'cuillerée');
 const SPOON_KINDS = stems('soupe', 'café', 'thé', 'dessert', 's', 'c');
 
 /** The units a step counts an ingredient in. « couches » or « côtés » are not amounts of it. */

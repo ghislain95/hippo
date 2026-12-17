@@ -1,5 +1,6 @@
-import type { NativeStackHeaderItemButton } from 'expo-router';
+import type { NativeStackHeaderItemButton, NativeStackHeaderItemMenu } from 'expo-router';
 
+import type { MenuAction } from './ContextMenu';
 import type { IconName } from './Icon';
 import type { Theme } from './theme/theme';
 
@@ -28,5 +29,30 @@ export function headerIcon(
     tintColor: theme.colors.text,
     sharesBackground: true,
     onPress,
+  };
+}
+
+/** The « ⋯ » menu of a native bar, the same kind of item. */
+export function headerMenu(
+  theme: Theme,
+  { label, actions }: { label: string; actions: MenuAction[] },
+): NativeStackHeaderItemMenu {
+  return {
+    type: 'menu',
+    label: '',
+    accessibilityLabel: label,
+    icon: { type: 'sfSymbol', name: 'ellipsis' },
+    tintColor: theme.colors.text,
+    sharesBackground: true,
+    menu: {
+      items: actions.map(({ title, icon, destructive, disabled, onPress }) => ({
+        type: 'action',
+        label: title,
+        icon: { type: 'sfSymbol', name: icon },
+        destructive,
+        disabled,
+        onPress,
+      })),
+    },
   };
 }

@@ -11,7 +11,7 @@ type Props = {
   /** The text it goes with: it grows with it (Dynamic Type). */
   size?: TextSize;
   color?: ColorName;
-  /** In a native bar, which does not grow with the text size. */
+  /** In what does not grow with the text size: a native bar, a circle to check. */
   fixed?: boolean;
   /** A colour that is not a token: the theme's `onAccent`. */
   tintColor?: string;

@@ -46,7 +46,7 @@ type Reading struct {
 type Story struct {
 	Title      string // its own, or the one of its first article
 	Importance string // as store.EditionStory.Importance
-	Topic      string // the name of its topic, "" without any or for an unknown one
+	Topic      string // the name its topic had that morning, "" without any
 	Sentences  []store.EditionSentence
 	Articles   []store.EditionArticle
 }
@@ -73,7 +73,7 @@ func (r *Reader) Read(ctx context.Context, userID, date string) (Reading, error)
 	words := 0
 	for _, s := range kept.Stories {
 		story := Story{
-			Title: shownTitle(s.Title, s.Articles[0]), Importance: s.Importance, Topic: TopicName(s.Topic),
+			Title: shownTitle(s.Title, s.Articles[0]), Importance: s.Importance, Topic: s.TopicName,
 			Sentences: s.Sentences, Articles: s.Articles,
 		}
 		words += shownWords(story.Title, story.Sentences)
