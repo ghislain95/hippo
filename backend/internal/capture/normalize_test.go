@@ -54,6 +54,16 @@ func TestNormalize(t *testing.T) {
 		{"semicolon is not a separator", "https://example.com/a?b=1;a=2", "https://example.com/a?b=1;a=2"},
 		{"only tracking parameters", "https://example.com/a/?utm_source=x", "https://example.com/a"},
 
+		// Instagram: the whole query of a reel or a post goes (RG-05, RG-104), the path stays.
+		{"reel", "https://www.instagram.com/reel/AAAAAAAAAA1/?abcd=x1&n=3", "https://www.instagram.com/reel/AAAAAAAAAA1"},
+		{"reels stay another path", "https://www.instagram.com/reels/AAAAAAAAAA1/?abcd=x1", "https://www.instagram.com/reels/AAAAAAAAAA1"},
+		{"reel of a user, user name kept", "https://Instagram.com/example.user/reel/AAAAAAAAAA1?abcd=x1#top", "https://instagram.com/example.user/reel/AAAAAAAAAA1"},
+		{"post", "https://www.instagram.com/p/AAAAAAAAAA1/?img_index=2", "https://www.instagram.com/p/AAAAAAAAAA1"},
+		{"reel with a port and user info", "https://User:Pass@www.instagram.com:8443/reel/AAAAAAAAAA1/?abcd=x1", "https://User:Pass@www.instagram.com:8443/reel/AAAAAAAAAA1"},
+		{"shared reel keeps its query", "https://www.instagram.com/share/reel/BBBBBBBBB2?abcd=x1", "https://www.instagram.com/share/reel/BBBBBBBBB2?abcd=x1"},
+		{"profile keeps its query", "https://www.instagram.com/example.user/?abcd=x1", "https://www.instagram.com/example.user?abcd=x1"},
+		{"look-alike host keeps its query", "https://www.instagram.com.example.com/reel/AAAAAAAAAA1/?abcd=x1", "https://www.instagram.com.example.com/reel/AAAAAAAAAA1?abcd=x1"},
+
 		// Delta scenarios.
 		{"scenario tracking parameters", "https://example.com/article?utm_source=x&id=3&fbclid=abc&UTM_Medium=y", "https://example.com/article?id=3"},
 		{"scenario fragment, trailing slash and host case", "HTTPS://Example.COM/docs/page/#section-2", "https://example.com/docs/page"},

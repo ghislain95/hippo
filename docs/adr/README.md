@@ -30,7 +30,7 @@ Chaque décision structurante du projet, avec son contexte et les alternatives �
 | [0022](0022-preparation-multi-utilisateur.md) | Préparer le multi-utilisateur dès le modèle de données | Accepté | Données |
 | [0023](0023-option-prive.md) | Option « Privé » : jamais envoyé à l'IA | Accepté | Métier, IA |
 | [0024](0024-recherche.md) | Recherche plein texte en V1, sémantique en V1.5 | Accepté | Backend |
-| [0025](0025-reels-instagram.md) | Reels Instagram : lien en V1, extraction en V1.5 | Accepté (V1.5) | Backend |
+| [0025](0025-reels-instagram.md) | Reels Instagram : lien en V1, extraction en V1.5 | Remplacé par 0045 | Backend |
 | [0026](0026-langues-doc-et-code.md) | Documentation en français, code en anglais | Accepté | Projet |
 | [0027](0027-depot-public.md) | Dépôt et image publics | Accepté | Projet, infra |
 | [0028](0028-langues-du-developpement.md) | Langues des artefacts de développement | Accepté | Projet |
@@ -42,7 +42,7 @@ Chaque décision structurante du projet, avec son contexte et les alternatives �
 | [0034](0034-auto-merge-github.md) | Fusion différée par l'auto-merge de GitHub | Accepté | Projet |
 | [0035](0035-contrat-identifiants-et-synchronisation.md) | Contrat d'API : fiches générées, identifiants et synchronisation | Accepté | Backend, appli |
 | [0036](0036-extension-de-partage-swift.md) | Extension de partage native en Swift | Accepté | Appli |
-| [0037](0037-youtube-sans-transcription.md) | Vidéos YouTube sans transcription en V1 | Accepté | Backend |
+| [0037](0037-youtube-sans-transcription.md) | Vidéos YouTube sans transcription en V1 | Accepté, outil de la transcription à choisir de nouveau depuis 0045 | Backend |
 | [0038](0038-limite-memoire-384-mo.md) | Limite mémoire du conteneur à 384 Mo | Accepté | Infra |
 | [0039](0039-sauvegardes-sur-le-nas.md) | Sauvegardes sur le NAS, sans copie externe | Accepté | Infra, backend |
 | [0040](0040-mise-a-jour-automatique-de-nuit.md) | Mise à jour automatique de nuit sur le NAS | Accepté | Infra |
@@ -50,3 +50,4 @@ Chaque décision structurante du projet, avec son contexte et les alternatives �
 | [0042](0042-categories-sans-profondeur-maximale.md) | Des catégories sans profondeur maximale | Accepté | Métier |
 | [0043](0043-haiku-5-5.md) | Analyse par Claude Haiku 5.5 | Accepté | IA |
 | [0044](0044-edition-en-appels-directs.md) | L'édition est rédigée par des appels directs le matin, sous son propre plafond | Accepté | IA, backend |
+| [0045](0045-legende-des-reels-sans-compte.md) | Reels Instagram : la légende, sans compte | Accepté | Backend |

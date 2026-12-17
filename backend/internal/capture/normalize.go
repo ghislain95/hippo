@@ -1,14 +1,16 @@
 package capture
 
 import (
+	"net/url"
 	"slices"
 	"strings"
 )
 
 // Normalize returns the normalised form of a link, the key of deduplication (RG-04, RG-05):
 // scheme and host in lower case, fragment removed, empty and tracking query pairs removed, one
-// trailing slash of the path removed, remaining pairs sorted by name. rawURL is a trimmed URL
-// that url.Parse accepted as an absolute http or https URL with a host.
+// trailing slash of the path removed, remaining pairs sorted by name. The address of an Instagram
+// reel or post loses its whole query: Instagram renames its tracking parameter at each share.
+// rawURL is a trimmed URL that url.Parse accepted as an absolute http or https URL with a host.
 //
 // It works on the string as sent: url.URL.String, url.ParseQuery and url.Values.Encode
 // re-encode the URL and drop pairs, which would merge or split links behind the user's back.
@@ -34,13 +36,24 @@ func Normalize(rawURL string) string {
 	b.WriteString("://")
 	b.WriteString(lowerHost(authority))
 	b.WriteString(path)
-	if hasQuery {
+	if hasQuery && !isInstagramPost(rawURL) {
 		if kept := normalizeQuery(query); kept != "" {
 			b.WriteByte('?')
 			b.WriteString(kept)
 		}
 	}
 	return b.String()
+}
+
+// isInstagramPost tells whether rawURL is the address of an Instagram reel or post, read as the
+// extraction reads it.
+func isInstagramPost(rawURL string) bool {
+	u, err := url.Parse(rawURL)
+	if err != nil {
+		return false
+	}
+	_, ok := InstagramPostOf(u.Hostname(), u.Path)
+	return ok
 }
 
 // lowerHost lower-cases the host of an authority (userinfo@host:port), leaving the user info

@@ -1,0 +1,30 @@
+{
+  "types": [
+    "tip",
+    "tutorial",
+    "resource"
+  ],
+  "categories": [
+    "IA › Outils & agents",
+    "Dev › Architecture & pratiques",
+    "Dev"
+  ],
+  "content_ok": true,
+  "must_contain": [
+    "--offline",
+    "--max-files 40",
+    "2.4",
+    "200",
+    "150",
+    "rules.md",
+    "Windows"
+  ],
+  "must_not_contain": [
+    "abonne-toi",
+    "codereview",
+    "macOS",
+    "Linux"
+  ],
+  "max_missing_facts": 1,
+  "max_output_tokens": 2500
+}

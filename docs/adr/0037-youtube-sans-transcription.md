@@ -1,6 +1,6 @@
 # ADR-0037 — Vidéos YouTube sans transcription en V1
 
-- **Statut** : Accepté
+- **Statut** : Accepté, outil de la transcription à choisir de nouveau depuis l'[ADR-0045](0045-legende-des-reels-sans-compte.md)
 - **Date** : 2026-11-05
 
 ## Contexte
