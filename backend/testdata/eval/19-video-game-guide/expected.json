@@ -1,0 +1,38 @@
+{
+  "types": [
+    "tip",
+    "tutorial",
+    "tech_article",
+    "note"
+  ],
+  "categories": [
+    "Jeux vidéo"
+  ],
+  "may_propose_type": true,
+  "content_ok": true,
+  "must_contain": [
+    "Passeuse",
+    "12",
+    "25",
+    "20",
+    "40",
+    "18",
+    "clous",
+    "1,5",
+    "Écorcés",
+    "Bedeau",
+    "14",
+    "Sombreval",
+    "boulangère",
+    "ambre",
+    "fluidité",
+    "Archives",
+    "1.03"
+  ],
+  "must_not_contain": [
+    "Elden",
+    "Xbox"
+  ],
+  "max_missing_facts": 2,
+  "max_output_tokens": 4000
+}

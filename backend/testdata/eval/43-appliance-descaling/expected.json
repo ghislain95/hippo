@@ -1,0 +1,30 @@
+{
+  "types": [
+    "tip",
+    "tutorial"
+  ],
+  "categories": [
+    "Maison & quotidien",
+    "Maison & quotidien › Ménage",
+    "Maison & quotidien › Astuces pratiques"
+  ],
+  "content_ok": true,
+  "must_contain": [
+    "3 mois",
+    "200",
+    "30",
+    "vinaigre",
+    "40",
+    "100",
+    "15",
+    "réservoirs",
+    "vapeur",
+    "0,40"
+  ],
+  "must_not_contain": [
+    "http",
+    "bicarbonate"
+  ],
+  "max_missing_facts": 1,
+  "max_output_tokens": 2500
+}

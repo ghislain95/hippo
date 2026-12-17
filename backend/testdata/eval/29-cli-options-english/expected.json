@@ -1,0 +1,45 @@
+{
+  "types": [
+    "resource"
+  ],
+  "categories": [
+    "Infra & DevOps",
+    "Infra & DevOps › Auto-hébergement",
+    "Dev › Architecture & pratiques"
+  ],
+  "content_ok": true,
+  "must_contain": [
+    "brew install quillpath/tap/ferrule",
+    "cargo install ferrule --locked",
+    "24.04",
+    "1.82",
+    "WSL 2",
+    "ferrule push",
+    "ferrule verify",
+    "--jobs",
+    "--bwlimit",
+    "sha256",
+    "--delete",
+    "--dry-run",
+    ".ferruleignore",
+    "--no-resume",
+    "64M",
+    "--log-json",
+    "FERRULE_SSH",
+    "FERRULE_CACHE",
+    "120",
+    "ACL",
+    "-j 2",
+    "rsync",
+    "rclone",
+    "MPL-2.0",
+    "2.3.1",
+    "41"
+  ],
+  "must_not_contain": [
+    "Syncthing",
+    "Unison"
+  ],
+  "max_missing_facts": 4,
+  "max_output_tokens": 5000
+}

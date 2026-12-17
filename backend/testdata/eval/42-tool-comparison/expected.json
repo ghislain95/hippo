@@ -1,0 +1,41 @@
+{
+  "types": [
+    "tech_article",
+    "resource"
+  ],
+  "categories": [
+    "Dev › Bases de données",
+    "Dev › Architecture & pratiques"
+  ],
+  "content_ok": true,
+  "must_contain": [
+    "Planchette",
+    "Marelle",
+    "Cordeau",
+    "0.14",
+    "420",
+    "38",
+    "45",
+    "planchette.lockRetryCount",
+    "51",
+    "CONCURRENTLY",
+    "--allow-unsafe",
+    "22",
+    "410",
+    "530",
+    "24",
+    "MIT",
+    "plicas",
+    "4 min"
+  ],
+  "must_not_contain": [
+    "Flyway",
+    "Liquibase",
+    "Atlas"
+  ],
+  "code_verbatim": [
+    "cordeau apply --env prod --lock-timeout 5s --allow-unsafe=false"
+  ],
+  "max_missing_facts": 2,
+  "max_output_tokens": 5000
+}

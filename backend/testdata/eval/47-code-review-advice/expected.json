@@ -1,0 +1,16 @@
+{
+  "types": [
+    "tech_article",
+    "tip",
+    "tutorial"
+  ],
+  "categories": [
+    "Dev › Architecture & pratiques"
+  ],
+  "content_ok": true,
+  "must_contain": [
+    "400",
+    "détail"
+  ],
+  "max_output_tokens": 1800
+}
