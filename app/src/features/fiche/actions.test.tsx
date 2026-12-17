@@ -386,6 +386,20 @@ describe('A failed item can be queued again or analysed now', () => {
     expect(app.writes.requests).toEqual([]);
   });
 
+  test('A failed item is told of a fiche replaced only when it has one', async () => {
+    const replaced = /La fiche sera remplacée/;
+    for (const item of [failed(), readItem({ status: 'failed', last_error: 'too_long' })]) {
+      await openFiche([item], serverWith(null));
+
+      await press(fiche().getByRole('button', { name: 'Analyser maintenant · plein tarif' }));
+
+      const [alert] = alertsShown();
+      const withFiche = item.fiche !== undefined;
+      expect(alert?.title).toBe(withFiche ? 'Réanalyser maintenant ?' : 'Analyser maintenant ?');
+      expect(replaced.test(alert?.message ?? '')).toBe(withFiche);
+    }
+  });
+
   test("Offline the failed item's buttons wait for the network", async () => {
     const app = await openFiche([failed()], offline);
     app.writes.networkOff = false;
@@ -396,6 +410,47 @@ describe('A failed item can be queued again or analysed now', () => {
       await press(button);
     }
     expect(fiche().getAllByText('Disponible avec le réseau')).toHaveLength(2);
+    expect(alertsShown()).toEqual([]);
+    expect(app.writes.requests).toEqual([]);
+  });
+});
+
+describe('An item waiting for the night can be analysed now', () => {
+  const ANALYZE = 'Analyser maintenant · plein tarif';
+  const waiting = () =>
+    anItem({ title: 'Conférence Go', status: 'extracted', content_ok: null, analyzed_at: null });
+
+  test('A waiting item is analysed at once', async () => {
+    const item = waiting();
+    const analysed = { ...readItem(), id: item.id };
+    const app = await openFiche([item], serverWith(analysed));
+    expect(fiche().getByText('Fiche prévue cette nuit')).toBeVisible();
+
+    await press(fiche().getByRole('button', { name: ANALYZE }));
+    // Nothing is replaced: it has no fiche yet.
+    expect(alertsShown()).toEqual([
+      expect.objectContaining({
+        title: 'Analyser maintenant ?',
+        message:
+          "L'analyse part tout de suite, au plein tarif, environ deux fois le prix de la nuit.",
+      }),
+    ]);
+    expect(app.writes.requests).toEqual([]);
+    await pressAlertButton('Analyser');
+    await settle();
+
+    expect(requestsTo(app, 'POST', `/api/items/${item.id}/analyze`)).toHaveLength(1);
+    expect(screen.getByTestId('fiche-template')).toBeVisible();
+    expect(fiche().queryByRole('button', { name: ANALYZE })).toBeNull();
+  });
+
+  test('Offline a waiting item cannot be analysed', async () => {
+    const app = await openFiche([waiting()], offline);
+
+    const button = fiche().getByRole('button', { name: ANALYZE });
+    expect(button).toBeDisabled();
+    expect(fiche().getByText('Disponible avec le réseau')).toBeVisible();
+    await press(button);
     expect(alertsShown()).toEqual([]);
     expect(app.writes.requests).toEqual([]);
   });
@@ -473,7 +528,7 @@ describe('Deleting, analysing and queuing again are never queued', () => {
 
     await press(fiche().getByRole('button', { name: 'Relancer cette nuit' }));
     await press(fiche().getByRole('button', { name: 'Analyser maintenant · plein tarif' }));
-    await pressAlertButton('Réanalyser');
+    await pressAlertButton('Analyser');
     await chooseFromMenu('Supprimer');
     await pressAlertButton('Supprimer');
     await settle();

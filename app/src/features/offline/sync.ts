@@ -20,7 +20,13 @@ import {
   type CaptureToSend,
 } from '@/features/offline/captures';
 import type { CacheDb, CacheExecutor } from '@/features/offline/db/CacheDb';
-import { dropOldEditions, refreshEditions, showRead } from '@/features/offline/editions';
+import {
+  dropOldEditions,
+  editionLinks,
+  refreshEditions,
+  showRead,
+} from '@/features/offline/editions';
+import { normalizeUrl } from '@/features/offline/normalizeUrl';
 import { recomputeOverlay } from '@/features/offline/overlay';
 import type { CaptureFiles } from '@/features/offline/queue/captureFiles';
 import {
@@ -32,6 +38,7 @@ import { EditionReads } from '@/features/offline/queue/EditionReads';
 import { WriteQueue } from '@/features/offline/queue/WriteQueue';
 import { Replayer, type Refusal } from '@/features/offline/replay';
 import { createNextCopy, dropNextCopy, tablesOf } from '@/features/offline/schema';
+import { firstEditionDay } from '@/ui/dates';
 
 // No log in this module (design D10): an error keeps only its category, never a URL (it holds
 // the token), a body, a message or a query.
@@ -372,7 +379,7 @@ export class SyncEngine {
    */
   removeCapture = async (clientId: string): Promise<boolean> => {
     const { captures } = await this.requireStores();
-    const removed = await captures.remove(clientId, () => this.replayer.isSending(clientId));
+    const removed = await captures.remove(clientId, () => this.isSending(clientId));
     if (removed === null) {
       return false;
     }
@@ -385,7 +392,8 @@ export class SyncEngine {
 
   /**
    * The captures to send, in the order they were made: every one of the queue but those whose
-   * item the copy already holds (design D6). None when the copy is unavailable.
+   * item the copy already holds (design D6), and but the news items kept that their event tells
+   * (news-keep design D6). None when the copy is unavailable.
    */
   capturesToSend = async (): Promise<CaptureToSend[]> => {
     const stores = await this.stores();
@@ -398,10 +406,36 @@ export class SyncEngine {
       stores.db,
       queued.flatMap((capture) => capture.itemId ?? []),
     );
+    const told = await this.toldByEvents(stores.db, queued);
     return queued
       .filter((capture) => capture.itemId === null || !arrived.has(capture.itemId))
-      .map((capture) => captureToSend(capture, this.replayer.isSending(capture.clientId)));
+      .filter((capture) => !told.has(capture.clientId))
+      .map((capture) => captureToSend(capture, this.isSending(capture.clientId)));
   };
+
+  /**
+   * The captures of articles kept from an edition the copy still shows, but the refused ones: in
+   * « À envoyer », above the edition, they would push the page being read.
+   */
+  private async toldByEvents(
+    db: CacheDb,
+    queued: readonly QueuedCapture[],
+  ): Promise<ReadonlySet<string>> {
+    const kept = queued.filter(({ body, refusal }) => body.source === 'rss' && refusal === null);
+    if (kept.length === 0) {
+      return new Set();
+    }
+    const links = await editionLinks(db, firstEditionDay(this.now()));
+    const shown = new Set(links.map(normalizeUrl));
+    return new Set(
+      kept
+        .filter(({ body }) => 'url' in body && shown.has(normalizeUrl(body.url ?? '')))
+        .map(({ clientId }) => clientId),
+    );
+  }
+
+  /** Whether the request of a capture is under way. */
+  isSending = (clientId: string): boolean => this.replayer.isSending(clientId);
 
   /**
    * At launch, once the stores are open and before anything is sent (design D7): the captures not
@@ -882,7 +916,7 @@ function captureToSend(capture: QueuedCapture, sending: boolean): CaptureToSend 
     clientId: capture.clientId,
     isPrivate: capture.body.is_private,
     capturedMs: capture.capturedMs,
-    state: stateOf(capture, sending),
+    state: captureStateOf(capture, sending),
   };
   switch (capture.kind) {
     case 'image':
@@ -894,7 +928,11 @@ function captureToSend(capture: QueuedCapture, sending: boolean): CaptureToSend 
   }
 }
 
-function stateOf({ acceptedMs, itemId, refusal }: QueuedCapture, sending: boolean): CaptureState {
+/** What becomes of a capture of the queue, its request under way or not. */
+export function captureStateOf(
+  { acceptedMs, itemId, refusal }: QueuedCapture,
+  sending: boolean,
+): CaptureState {
   if (acceptedMs !== null) {
     return { kind: 'accepted', itemId };
   }

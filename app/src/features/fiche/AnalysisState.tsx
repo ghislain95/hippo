@@ -9,11 +9,15 @@ import type { AnalysisActionKey, AnalysisStateView } from './notices';
 
 type Props = {
   state: AnalysisStateView;
-  /** « Relancer cette nuit » and « Analyser maintenant · plein tarif » of a failed item. */
+  /**
+   * « Relancer cette nuit » and « Analyser maintenant · plein tarif » of a failed item; the second
+   * alone of one that waits for the night.
+   */
   onAction: (key: AnalysisActionKey) => void;
 };
 
 const icons: Record<AnalysisStateView['key'], IconName> = {
+  linkOnly: 'nosign',
   private: 'lock.fill',
   extracted: 'moon',
   queued: 'hourglass',
@@ -22,8 +26,9 @@ const icons: Record<AnalysisStateView['key'], IconName> = {
 };
 
 /**
- * Why an item has no fiche, or that its analysis failed (G3, G4), with the buttons of a failed
- * public item: disabled offline with their reason (RG-12, RG-33, RG-35, RG-36).
+ * Why an item has no fiche, or that its analysis failed (G3, G4), with the buttons of a public
+ * item failed or waiting for the night: disabled offline with their reason (RG-12, RG-33, RG-35,
+ * RG-36).
  */
 export function AnalysisState({ state, onAction }: Props) {
   const theme = useTheme();

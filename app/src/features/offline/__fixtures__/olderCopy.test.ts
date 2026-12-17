@@ -7,7 +7,7 @@ import type { CacheExecutor } from '@/features/offline/db/CacheDb';
 import { MIGRATIONS, schemaVersion } from '@/features/offline/schema';
 import { openNodeCacheDb } from '@/features/offline/testing/nodeCacheDb';
 
-import { asVersion1, asVersion2 } from './olderCopy';
+import { asVersion1, asVersion2, asVersion3 } from './olderCopy';
 
 afterEach(tearDown);
 
@@ -48,6 +48,30 @@ describe('asVersion1', () => {
       expect(await columnsOf(h.db, 'next_items')).toEqual(await columnsOf(first, 'items'));
     } finally {
       await first.close();
+    }
+  });
+});
+
+describe('asVersion3', () => {
+  test('leaves the tables and the columns entries 1 to 3 create', async () => {
+    const h = await setUp();
+    await syncLast(h, { items: [anItem()] }, 'T1');
+
+    await asVersion3(h.db);
+
+    const third = openNodeCacheDb(join(tempFolder(), 'entry-3.db'));
+    try {
+      await third.write(async (tx) => {
+        for (const migration of MIGRATIONS.slice(0, 3)) {
+          await migration(tx);
+        }
+      });
+      expect(await schemaVersion(h.db)).toBe(3);
+      for (const table of ['items', 'editions', 'sync_state']) {
+        expect(await columnsOf(h.db, table)).toEqual(await columnsOf(third, table));
+      }
+    } finally {
+      await third.close();
     }
   });
 });
