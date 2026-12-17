@@ -19,6 +19,9 @@ export const analysisTexts = {
   extractedHint: 'Hippo analyse les éléments capturés pendant la nuit.',
   queued: 'Lecture de la page en cours…',
   submitted: 'Analyse en cours cette nuit',
+  linkOnly: 'Pas de fiche',
+  linkOnlyHint:
+    "Son site refuse l'IA, ou Hippo n'a pas pu le vérifier. Seuls le titre et le lien sont gardés.",
   privateHint: "Cet élément n'aura pas de fiche : il reste lisible et cherchable.",
   failed: 'Analyse en échec',
   retry: 'Relancer cette nuit',
@@ -206,6 +209,14 @@ export const analyzeConfirmation = {
     "L'analyse part tout de suite, au plein tarif, environ deux fois le prix de la nuit. La fiche sera remplacée et la lecture reprendra au début. Tes corrections et annotations sont gardées.",
   verb: 'Réanalyser',
   /** Not a deletion: « Réanalyser » is not red. */
+  destructive: false,
+} as const;
+
+/** The first analysis of an item, asked before the night (RG-33): there is no fiche to replace. */
+export const firstAnalysisConfirmation = {
+  title: 'Analyser maintenant ?',
+  message: "L'analyse part tout de suite, au plein tarif, environ deux fois le prix de la nuit.",
+  verb: 'Analyser',
   destructive: false,
 } as const;
 

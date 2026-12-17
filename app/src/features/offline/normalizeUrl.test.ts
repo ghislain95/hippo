@@ -1,0 +1,17 @@
+// RG-05 in TypeScript, on the cases of the server's own test (news-keep design D6): one list, read
+// by both suites, so that the two implementations cannot drift unseen.
+import cases from '../../../../backend/internal/capture/testdata/normalize.json';
+
+import { normalizeUrl } from './normalizeUrl';
+
+test('the cases are those of the server', () => {
+  expect(cases.length).toBeGreaterThanOrEqual(40);
+});
+
+test.each(cases)('$name', ({ in: url, want }) => {
+  expect(normalizeUrl(url)).toBe(want);
+});
+
+test('a text that is no URL is left as it is', () => {
+  expect(normalizeUrl('octet.example.com/a')).toBe('octet.example.com/a');
+});

@@ -28,12 +28,16 @@ export const today = () => inTab('today');
 /** The screen on top of the stack of Aujourd'hui. */
 export const top = () => inTop('today');
 
-/** Articles of these media, « Titre 1 » then « Titre 2 »…, each with its own link. */
+/**
+ * Articles of these media, « Titre 1 » then « Titre 2 »…, each with its own link. They refuse the
+ * AI: their links are labelled by their name and title alone.
+ */
 export const articlesOf = (...media: string[]): EditionStory['articles'] =>
   media.map((name, i) => ({
     media: name,
     title: `Titre ${i + 1}`,
     url: `https://exemple.test/${i + 1}`,
+    link_only: true,
   }));
 
 /** An event of this title, its sentence coming from its first article. */

@@ -25,6 +25,7 @@ import (
 
 const (
 	problemPrivateItem     = "urn:hippo:problem:private-item"
+	problemLinkOnlyItem    = "urn:hippo:problem:link-only-item"
 	problemNotReady        = "urn:hippo:problem:not-ready"
 	problemSubmitted       = "urn:hippo:problem:already-submitted"
 	problemBusy            = "urn:hippo:problem:analysis-busy"
@@ -323,6 +324,25 @@ func TestAnalyzeItem(t *testing.T) {
 			in := linkTo("https://example.com/private")
 			in.IsPrivate = true
 			id := f.extractedItem(t, f.userID, in)
+			assertProblemType(t, f.analyzeNow(t, testToken, id), http.StatusConflict, problemPrivateItem)
+		})
+
+		t.Run("A link-only item is refused before the budget", func(t *testing.T) {
+			f := newAnalysisFixture(t)
+			f.spent(t, f.userID, 5)
+			id := f.linkOnlyItem(t, "https://le-cap.example.com/a")
+			before := f.storedItem(t, f.userID, id)
+			assertProblemType(t, f.analyzeNow(t, testToken, id), http.StatusConflict, problemLinkOnlyItem)
+			f.unchanged(t, f.userID, id, before)
+			if f.ai.Messages() != 0 {
+				t.Errorf("%d calls, want none", f.ai.Messages())
+			}
+		})
+
+		t.Run("A private link-only item answers private first", func(t *testing.T) {
+			f := newAnalysisFixture(t)
+			id := f.linkOnlyItem(t, "https://le-cap.example.com/a")
+			f.patchOK(t, id, `{"is_private": true}`)
 			assertProblemType(t, f.analyzeNow(t, testToken, id), http.StatusConflict, problemPrivateItem)
 		})
 

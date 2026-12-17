@@ -23,6 +23,9 @@ type AnalysisQueueItem struct {
 	// IsPrivate is always false as selected; it is returned so that the request builder checks
 	// it again rather than trust the selection (RG-12, fail closed).
 	IsPrivate bool
+	// LinkOnly is checked again for the same reason: the site of the item refuses the AI (RG-112,
+	// RG-125).
+	LinkOnly bool
 	// Status is the item's status: always extracted as AnalysisQueue selects it; any status as
 	// ItemForAnalysis reads it, so that an immediate analysis refuses what it may not send.
 	Status string
@@ -31,7 +34,7 @@ type AnalysisQueueItem struct {
 
 // analysisItemColumns are the columns of an AnalysisQueueItem, read by scanAnalysisItem.
 const analysisItemColumns = `id, kind, url, site_name, title, extraction_mode, content_truncated, user_note, incomplete_retried,
-	is_private, status`
+	is_private, link_only, status`
 
 // scanAnalysisItem reads the analysisItemColumns of a row, without the assets.
 func scanAnalysisItem(scan func(dest ...any) error) (AnalysisQueueItem, error) {
@@ -40,7 +43,7 @@ func scanAnalysisItem(scan func(dest ...any) error) (AnalysisQueueItem, error) {
 		url, siteName, extractionMode, note sql.Null[string]
 	)
 	if err := scan(&item.ID, &item.Kind, &url, &siteName, &item.Title, &extractionMode, &item.ContentTruncated,
-		&note, &item.IncompleteRetried, &item.IsPrivate, &item.Status); err != nil {
+		&note, &item.IncompleteRetried, &item.IsPrivate, &item.LinkOnly, &item.Status); err != nil {
 		return AnalysisQueueItem{}, err
 	}
 	item.URL, item.SiteName, item.ExtractionMode, item.UserNote = ptr(url), ptr(siteName), ptr(extractionMode), ptr(note)
@@ -48,8 +51,8 @@ func scanAnalysisItem(scan func(dest ...any) error) (AnalysisQueueItem, error) {
 }
 
 // ItemForAnalysis returns the item id of userID as an immediate analysis needs it: what the
-// nightly batch reads of a queued item, its privacy and its status, whatever they are, so that
-// the caller refuses a private item or a status it may not send (RG-12, RG-33; design D4 of
+// nightly batch reads of a queued item, its privacy, its refusal of the AI and its status, whatever
+// they are, so that the caller refuses what it may not send (RG-12, RG-33, RG-125; design D4 of
 // analyze-and-retry). It returns ErrNotFound for an unknown, deleted or another user's item
 // (RG-90). Its content is read apart, with ItemContent.
 func (s *Store) ItemForAnalysis(ctx context.Context, userID, id string) (AnalysisQueueItem, error) {
@@ -68,13 +71,14 @@ func (s *Store) ItemForAnalysis(ctx context.Context, userID, id string) (Analysi
 	return item, nil
 }
 
-// analysisQueueWhere is the condition, besides the user, of an item waiting for the nightly
-// batch: extracted, not private, not deleted (RG-12, RG-32). AnalysisQueue selects by it and
-// Stats counts by it, so that the queue shown never differs from the queue sent (stats design D3).
-const analysisQueueWhere = `status = 'extracted' AND is_private = 0 AND deleted_at IS NULL`
+// waitingForAnalysis is the condition, besides the user, of an item waiting for the nightly batch:
+// extracted, not private, not link-only, not deleted (RG-12, RG-32, RG-125). It is written here only:
+// AnalysisQueue selects by it, SubmitBatch checks it again, WaitingCount and Stats count by it, so
+// that what is shown never differs from what is sent (stats design D3, news-keep design D2).
+const waitingForAnalysis = `status = 'extracted' AND is_private = 0 AND link_only = 0 AND deleted_at IS NULL`
 
 // AnalysisQueue returns at most limit items of userID waiting for the nightly batch: extracted,
-// not private, not deleted, oldest capture first (ULIDs from the store clock), the order in
+// not private, not link-only, not deleted, oldest capture first (ULIDs from the store clock), the order in
 // which the batch takes them and leaves the surplus waiting (RG-12, RG-30 to RG-32, RG-90).
 func (s *Store) AnalysisQueue(ctx context.Context, userID string, limit int) ([]AnalysisQueueItem, error) {
 	if limit < 1 {
@@ -84,7 +88,7 @@ func (s *Store) AnalysisQueue(ctx context.Context, userID string, limit int) ([]
 	rows, err := s.db.QueryContext(ctx,
 		`SELECT `+analysisItemColumns+`
 		 FROM items
-		 WHERE user_id = ? AND `+analysisQueueWhere+`
+		 WHERE user_id = ? AND `+waitingForAnalysis+`
 		 ORDER BY id
 		 LIMIT ?`, userID, limit)
 	if err != nil {

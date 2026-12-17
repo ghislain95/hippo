@@ -11,7 +11,7 @@ import { useItemWrites } from '@/features/offline/useItemWrites';
 import { useRequestSync } from '@/features/offline/useSyncState';
 
 import { actionAlertOf, itemGone, type NetworkAction } from './actionOutcomes';
-import { analyzeConfirmation, deleteConfirmation } from './texts';
+import { analyzeConfirmation, deleteConfirmation, firstAnalysisConfirmation } from './texts';
 
 /** Every network action of the fiche runs under this key: one at a time, with the management writes. */
 export const FICHE_MUTATION_KEY = ['fiche'] as const;
@@ -19,13 +19,16 @@ export const FICHE_MUTATION_KEY = ['fiche'] as const;
 /** The server gives an immediate analysis 5 minutes (spec-v1, « Analyse immédiate »): plus a margin. */
 export const ANALYZE_TIMEOUT_MS = 330_000;
 
+/** Deletes an item of the server: also what « Annuler » of a kept news item sends (RG-125). */
+export const deleteItem: Send<string, unknown> = (client, itemId, signal) =>
+  client.DELETE('/api/items/{item_id}', { params: { path: { item_id: itemId } }, signal });
+
 const senders: Record<NetworkAction, Send<string, unknown>> = {
   retry: (client, itemId, signal) =>
     client.POST('/api/items/{item_id}/retry', { params: { path: { item_id: itemId } }, signal }),
   analyze: (client, itemId, signal) =>
     client.POST('/api/items/{item_id}/analyze', { params: { path: { item_id: itemId } }, signal }),
-  delete: (client, itemId, signal) =>
-    client.DELETE('/api/items/{item_id}', { params: { path: { item_id: itemId } }, signal }),
+  delete: deleteItem,
 };
 
 export type FicheActions = {
@@ -33,8 +36,18 @@ export type FicheActions = {
   pending: NetworkAction | null;
   retry: () => void;
   analyze: () => void;
+  /** The same for an item without a fiche to replace. */
+  analyzeFirst: () => void;
   delete: () => void;
 };
+
+/** Whether a network action of an item, or a management write, waits: read when it is called. */
+export function useNetworkBusy(): () => boolean {
+  const queryClient = useQueryClient();
+  return () =>
+    queryClient.isMutating({ mutationKey: FICHE_MUTATION_KEY }) > 0 ||
+    queryClient.isMutating({ mutationKey: CLASSIFICATION_MUTATION_KEY }) > 0;
+}
 
 /**
  * The actions of the fiche that need the network (design D14): « Relancer » and « Réanalyser
@@ -44,7 +57,7 @@ export type FicheActions = {
  * before a deleted item leaves the copy: the reading stops recording.
  */
 export function useFicheActions(itemId: string, onDeleted: () => void): FicheActions {
-  const queryClient = useQueryClient();
+  const busy = useNetworkBusy();
   const requestSync = useRequestSync();
   const writes = useItemWrites();
   const close = useCloseSheet();
@@ -69,10 +82,6 @@ export function useFicheActions(itemId: string, onDeleted: () => void): FicheAct
     networkMode: 'always',
     retry: 0,
   });
-
-  const busy = () =>
-    queryClient.isMutating({ mutationKey: FICHE_MUTATION_KEY }) > 0 ||
-    queryClient.isMutating({ mutationKey: CLASSIFICATION_MUTATION_KEY }) > 0;
 
   const send = async (action: NetworkAction) => {
     if (busy()) {
@@ -101,6 +110,7 @@ export function useFicheActions(itemId: string, onDeleted: () => void): FicheAct
     pending: isPending ? (variables ?? null) : null,
     retry: () => void send('retry'),
     analyze: () => void confirmed('analyze', analyzeConfirmation),
+    analyzeFirst: () => void confirmed('analyze', firstAnalysisConfirmation),
     delete: () => void confirmed('delete', deleteConfirmation),
   };
 }

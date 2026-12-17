@@ -115,7 +115,7 @@ func (s *Store) KeptEdition(ctx context.Context, userID, date string) (KeptEditi
 func editionStories(ctx context.Context, tx *sql.Tx, userID string, id int64, sentences map[int64][]EditionSentence) ([]EditionStory, error) {
 	rows, err := tx.QueryContext(ctx,
 		`SELECT s.id, s.section, COALESCE(s.title, ''), COALESCE(s.importance, ''), COALESCE(s.topic, ''),
-		   a.source, a.media, a.title, a.url, a.normalized_url, a.published_at
+		   a.source, a.media, a.title, a.url, a.normalized_url, a.published_at, a.link_only
 		 FROM edition_stories s
 		 JOIN edition_articles a ON a.story_id = s.id AND a.user_id = s.user_id
 		 WHERE s.user_id = ? AND s.edition_id = ?
@@ -136,7 +136,7 @@ func editionStories(ctx context.Context, tx *sql.Tx, userID string, id int64, se
 			published string
 		)
 		if err := rows.Scan(&storyID, &story.Section, &story.Title, &story.Importance, &story.Topic,
-			&article.Source, &article.Media, &article.Title, &article.URL, &article.NormalizedURL, &published); err != nil {
+			&article.Source, &article.Media, &article.Title, &article.URL, &article.NormalizedURL, &published, &article.LinkOnly); err != nil {
 			return nil, fmt.Errorf("events: %w", err)
 		}
 		if article.PublishedAt, err = parseTime(published); err != nil {

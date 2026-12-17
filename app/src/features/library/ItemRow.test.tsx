@@ -176,6 +176,20 @@ describe('A row tells where the item stands', () => {
     expect(badgesOf('Retombé')).toEqual(['Échec']);
   });
 
+  test('A link-only item is À trier until it is filed', async () => {
+    const linkOnly = { status: 'extracted', content_ok: null, link_only: true } as const;
+    await showRows(
+      [
+        anItem({ title: 'Les dockers', ...linkOnly }),
+        anItem({ title: 'Le marais', category_id: 1, ...linkOnly }),
+      ],
+      [DEV],
+    );
+
+    expect(badgesOf('Les dockers')).toEqual(['À trier']);
+    expect(badgesOf('Le marais')).toEqual([]);
+  });
+
   test('An item whose category was removed is not À trier on a row', async () => {
     const h = await showRows(
       [anItem({ title: 'Orphelin', category_id: 1, site_name: null, reading_minutes: null })],

@@ -18,7 +18,8 @@ export type ImageFormat = keyof typeof IMAGE_TYPES;
  * here, and a blank capture note is left out (RG-09). A note has no capture note (RG-07).
  */
 export type CaptureDraft =
-  | { kind: 'link'; url: string; userNote: string; isPrivate: boolean }
+  /** `source` for an article kept from an edition (RG-125); made by hand without it. */
+  | { kind: 'link'; url: string; userNote: string; isPrivate: boolean; source?: 'rss' }
   | { kind: 'note'; note: string; isPrivate: boolean }
   /** `uri` is the picker's file: copied when the capture is kept, then deleted. */
   | { kind: 'image'; uri: string; format: ImageFormat; userNote: string; isPrivate: boolean };
@@ -35,7 +36,8 @@ export function textCaptureBody(draft: TextDraft, clientId: string): TextCapture
     draft.kind === 'link'
       ? { url: draft.url.trim(), ...userNoteOf(draft.userNote) }
       : { note: draft.note.trim() };
-  return { ...content, is_private: draft.isPrivate, client_id: clientId, source: 'manual' };
+  const source = (draft.kind === 'link' ? draft.source : undefined) ?? 'manual';
+  return { ...content, is_private: draft.isPrivate, client_id: clientId, source };
 }
 
 /** The text fields sent with an image. */

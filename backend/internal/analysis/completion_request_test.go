@@ -105,6 +105,26 @@ func TestCompletionRequest(t *testing.T) {
 		}
 	})
 
+	t.Run("a link-only item is refused by both builders, before anything is read", func(t *testing.T) {
+		e := newEnv(t)
+		userID := e.user(t, "owner")
+		cfg := e.config(t, userID)
+		cfg.Contents = failingContents{t: t}
+		reqs := e.open(t, cfg)
+		item := completionItem()
+		item.LinkOnly = true
+		if added, err := reqs.Add(t.Context(), item.AnalysisQueueItem); added || !errors.Is(err, analysis.ErrLinkOnlyItem) {
+			t.Errorf("Add = %t, %v; want ErrLinkOnlyItem", added, err)
+		}
+		if size, err := analysis.SegmentFileSize(reqs); err != nil || size != 0 {
+			t.Errorf("segment file of %d bytes (%v), want empty", size, err)
+		}
+		var buf bytes.Buffer
+		if _, err := reqs.WriteCompletion(&buf, item, []string{"x"}); !errors.Is(err, analysis.ErrLinkOnlyItem) || buf.Len() != 0 {
+			t.Errorf("WriteCompletion wrote %d bytes, %v; want ErrLinkOnlyItem and nothing", buf.Len(), err)
+		}
+	})
+
 	t.Run("a private item, an image and an empty list are refused", func(t *testing.T) {
 		e := newEnv(t)
 		reqs := e.requests(t, e.user(t, "owner"), 0)

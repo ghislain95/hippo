@@ -1,5 +1,6 @@
 import { StyleSheet, View } from 'react-native';
 
+import { useKeptPages } from '@/features/offline/useKept';
 import { tint } from '@/ui/colour';
 import { Icon } from '@/ui/Icon';
 import { useAccessibilityTextSize } from '@/ui/textScale';
@@ -7,9 +8,11 @@ import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
 import { useReducedMotion } from '@/ui/useReducedMotion';
 
+import { AiMark } from './AiMark';
 import { EditionSection } from './EditionSection';
+import { acceptsAi } from './keep';
 import type { Edition } from './stories';
-import { summaryOf } from './texts';
+import { editionTexts, summaryOf } from './texts';
 
 type Props = {
   /** An edition with at least one event. */
@@ -22,13 +25,18 @@ type Props = {
 };
 
 /**
- * An edition, whole (RG-122): how much there is to read, its two sections, then its end. Shared by
- * Aujourd'hui and the previous mornings.
+ * An edition, whole (RG-122): how much there is to read, its two sections, then its end and what
+ * its mark means. Shared by Aujourd'hui and the previous mornings.
  */
 export function EditionView({ edition, title, end, next }: Props) {
   const theme = useTheme();
   const reducedMotion = useReducedMotion();
   const large = useAccessibilityTextSize();
+  // Once for the edition: its events read nothing themselves.
+  const pages = useKeptPages(edition);
+  const marked = [...edition.general, ...edition.tech].some(({ articles }) =>
+    articles.some(acceptsAi),
+  );
   return (
     <View style={{ gap: theme.spacing.xl }}>
       <View style={{ gap: theme.spacing.xxs }}>
@@ -46,8 +54,18 @@ export function EditionView({ edition, title, end, next }: Props) {
           {summaryOf(edition)}
         </ThemedText>
       </View>
-      <EditionSection of="general" stories={edition.general} reducedMotion={reducedMotion} />
-      <EditionSection of="tech" stories={edition.tech} reducedMotion={reducedMotion} />
+      <EditionSection
+        of="general"
+        stories={edition.general}
+        reducedMotion={reducedMotion}
+        pages={pages}
+      />
+      <EditionSection
+        of="tech"
+        stories={edition.tech}
+        reducedMotion={reducedMotion}
+        pages={pages}
+      />
       <View style={[styles.end, { gap: theme.spacing.xs }]}>
         <View
           style={{
@@ -67,6 +85,14 @@ export function EditionView({ edition, title, end, next }: Props) {
             {next}
           </ThemedText>
         )}
+        {marked ? (
+          <View style={[styles.mark, { gap: theme.spacing.xs }]}>
+            <AiMark />
+            <ThemedText size="caption" color="textMuted" style={styles.markText}>
+              {editionTexts.mark}
+            </ThemedText>
+          </View>
+        ) : null}
       </View>
     </View>
   );
@@ -78,5 +104,12 @@ const styles = StyleSheet.create({
   },
   text: {
     textAlign: 'center',
+  },
+  mark: {
+    alignItems: 'center',
+    flexDirection: 'row',
+  },
+  markText: {
+    flexShrink: 1,
   },
 });

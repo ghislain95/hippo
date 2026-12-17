@@ -98,7 +98,7 @@ func (s *Service) CaptureImage(ctx context.Context, userID string, req ImageRequ
 	if err := checkClientID(req.ClientID); err != nil {
 		return Result{}, err
 	}
-	source, err := checkSource(req.Source)
+	source, err := checkSource(req.Source, false)
 	if err != nil {
 		return Result{}, err
 	}

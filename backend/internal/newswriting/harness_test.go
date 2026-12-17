@@ -8,6 +8,7 @@ import (
 	"html"
 	"io"
 	"log/slog"
+	"maps"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -88,6 +89,7 @@ type web struct {
 	asked []string                    // host and path of every request, in order
 	// home are the hosts with an address of the home network, which policy refuses.
 	home map[string]netip.AddrPort
+	down bool // no host can be resolved, as on a NAS without network
 }
 
 func newWeb(t *testing.T) *web {
@@ -115,6 +117,9 @@ func (w *web) ServeHTTP(rw http.ResponseWriter, r *http.Request) {
 func (w *web) Resolve(_ context.Context, host string, _ uint16) ([]netip.AddrPort, error) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
+	if w.down {
+		return nil, &net.DNSError{Err: "dial udp: connect: network is unreachable", Name: host, IsTemporary: true}
+	}
 	if addr, atHome := w.home[host]; atHome {
 		return []netip.AddrPort{addr}, nil
 	}
@@ -126,6 +131,13 @@ func (w *web) Resolve(_ context.Context, host string, _ uint16) ([]netip.AddrPor
 
 // policy accepts the sites only: any other address is a local one (RG-27).
 func (w *web) policy(addr netip.AddrPort) bool { return addr == w.addr }
+
+// unreachable cuts the network of the NAS.
+func (w *web) unreachable() {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.down = true
+}
 
 // handle has address, « host/path », answer with page.
 func (w *web) handle(address string, page http.HandlerFunc) {
@@ -635,6 +647,25 @@ func (e *env) today() store.Edition {
 		e.t.Fatalf("no edition; logs:\n%s", e.logs)
 	}
 	return editions[len(editions)-1]
+}
+
+// wantMarks checks, in the edition of the day as the user reads it, which articles are marked as
+// refusing the AI, by media.
+func (e *env) wantMarks(want map[string]bool) {
+	e.t.Helper()
+	reading, err := edition.NewReader(e.st, e.clock.Now, e.zone()).Read(e.t.Context(), e.userID, e.clock.Now().Format(time.DateOnly))
+	if err != nil {
+		e.t.Fatalf("read the edition: %v; logs:\n%s", err, e.logs)
+	}
+	got := map[string]bool{}
+	for _, s := range slices.Concat(reading.General, reading.Tech) {
+		for _, a := range s.Articles {
+			got[a.Media] = a.LinkOnly
+		}
+	}
+	if !maps.Equal(got, want) {
+		e.t.Errorf("articles marked %v, want %v", got, want)
+	}
 }
 
 // calls are the recorded calls of the owner.

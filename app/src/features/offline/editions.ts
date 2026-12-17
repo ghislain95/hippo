@@ -39,6 +39,19 @@ export async function editionOf(db: CacheExecutor, date: string): Promise<Stored
   return isEditionOf(date, body) ? { edition: body, read: row?.read === 1 } : null;
 }
 
+/** The links of every article of the editions since `firstDay`, as the server answered them. */
+export async function editionLinks(db: CacheExecutor, firstDay: string): Promise<string[]> {
+  const links: string[] = [];
+  for (const { date } of await heldEditions(db)) {
+    const stored = date < firstDay ? null : await editionOf(db, date);
+    if (stored !== null) {
+      const { general, tech } = stored.edition;
+      links.push(...[...general, ...tech].flatMap(({ articles }) => articles.map((a) => a.url)));
+    }
+  }
+  return links;
+}
+
 /** A morning of the copy, as the list of the previous ones shows it. */
 export type Morning = { date: string; events: number };
 
