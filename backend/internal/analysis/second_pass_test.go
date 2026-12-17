@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"slices"
 	"strings"
 	"testing"
@@ -489,10 +490,19 @@ func TestSecondFicheKept(t *testing.T) {
 			e.duringSecond(func(context.Context) { first = e.item(t, e.userID, e.id) })
 			it := e.mustAnalyze(t, e.id)
 			e.wantFiche(t, it, want, 2)
-			if it.Status != "analyzed" || it.Attempts != 0 || it.LastError != nil || it.ChangeSeq != first.ChangeSeq {
-				t.Errorf("item %s, %d attempts, last_error %v, seq %d → %d; want it as the first answer left it", it.Status, it.Attempts,
-					it.LastError, first.ChangeSeq, it.ChangeSeq)
+			if it.Status != "analyzed" || it.Attempts != 0 || it.LastError != nil || !it.AnalyzedAt.Equal(*first.AnalyzedAt) {
+				t.Errorf("item %s, %d attempts, last_error %v, analyzed_at %v → %v; want it as the first answer left it", it.Status,
+					it.Attempts, it.LastError, first.AnalyzedAt, it.AnalyzedAt)
 			}
+			// Only its cost changed, which brings it to the next sync (RG-105).
+			if it.ChangeSeq <= first.ChangeSeq {
+				t.Errorf("seq %d → %d, want a greater one", first.ChangeSeq, it.ChangeSeq)
+			}
+			var paid float64
+			for _, call := range e.calls(t) {
+				paid += call.CostUSD
+			}
+			e.wantCost(t, e.id, int64(math.Round(paid*1e6)))
 			if e.retried(t, e.id) {
 				t.Error("the item is marked retried after a cut")
 			}

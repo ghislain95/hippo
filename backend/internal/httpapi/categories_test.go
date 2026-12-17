@@ -211,7 +211,7 @@ func (f fixture) propose(t *testing.T, name string, parentID *int64) store.Item 
 // answered applies, in a batch, a valid response for the owner's item id that chooses category.
 func (f fixture) answered(t *testing.T, id string, category store.CategoryChoice) {
 	t.Helper()
-	written, err := f.store.WriteAnalysis(context.Background(), f.userID, f.submit(t, id), id, store.Analysis{
+	written, err := f.store.WriteAnalysis(context.Background(), f.userID, f.submit(t, id), id, 0, store.Analysis{
 		Type: store.TypeChoice{Key: "tip"}, Template: "tip", Category: category, Tags: []string{"go", "testing"},
 		Title: "Un titre fictif", FicheJSON: json.RawMessage(tipFiche), SearchText: "Une astuce fictive.",
 		Language: "en", Freshness: "timeless", ContentOK: true, SchemaVersion: 1,

@@ -192,7 +192,7 @@ func TestItemDeletion(t *testing.T) {
 				t.Fatal(err)
 			}
 			f.deleted(t, id)
-			written, err := f.store.WriteAnalysis(ctx, f.userID, batchID, id, store.Analysis{
+			written, err := f.store.WriteAnalysis(ctx, f.userID, batchID, id, 0, store.Analysis{
 				Type: store.TypeChoice{Key: "tip"}, Template: "tip", Category: store.CategoryChoice{ID: f.categoryID(t, "Dev")},
 				Title: "Un titre fictif", FicheJSON: json.RawMessage(tipFiche), SearchText: "Une astuce fictive.",
 				Language: "en", Freshness: "timeless", ContentOK: true, SchemaVersion: 1,

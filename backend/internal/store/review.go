@@ -26,7 +26,8 @@ const reviewColumns = `i.id, i.user_id, i.kind, i.source, i.title, i.url, i.site
 	i.extraction_mode, i.content_truncated, i.reading_minutes, i.content_ok, i.content_issue, i.language, i.freshness, i.model,
 	i.prompt_version, i.schema_version, i.user_edited, NULL, i.is_pinned, i.read_status, i.read_progress, i.attempts,
 	i.last_error, i.created_at, i.updated_at, i.extracted_at, i.analyzed_at, i.read_at, i.change_seq, i.batch_id,
-	ct.key, i.category_id, NULL, i.envelope_version, i.read_progress_at`
+	ct.key, i.category_id, NULL, i.envelope_version, i.read_progress_at,
+	i.analysis_cost_micro_usd`
 
 // reviewItemsQuery reads the live items of a user analysed after a date, every analysed one for
 // an empty date, from the index items_user_analyzed. Dates are compared as stored (TimeLayout).

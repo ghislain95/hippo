@@ -440,3 +440,16 @@ No log line SHALL hold `q` or any of its words, on success or on failure; a prob
 - **GIVEN** an item of the user whose stored fiche does not decode into a fiche of a known template
 - **WHEN** the user asks for its detail
 - **THEN** the answer is `500` with a generic `detail`, and the log line names the item id and holds nothing of the fiche
+
+### Requirement: The detail of an item carries its cost
+The complete `Item` SHALL carry `analysis_cost_micro_usd`, the cost of the item as a whole number of millionths of a US dollar, at least 1, or null when nothing was counted (RG-105, ADR-0017).
+
+#### Scenario: The detail carries the cost
+- **GIVEN** an analysed item of the user with a cost of 1 400 millionths
+- **WHEN** the user sends `GET /api/items/{item_id}`
+- **THEN** the answer is `200` with `analysis_cost_micro_usd` `1400`
+
+#### Scenario: An item without cost answers null
+- **GIVEN** a link just captured
+- **WHEN** the user asks for its detail
+- **THEN** the answer is `200` with `analysis_cost_micro_usd` null

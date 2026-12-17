@@ -19,7 +19,7 @@ type DeletedItem struct {
 // RG-79, edit-and-delete design D6). The row stays as a tombstone for the sync until the purge:
 // deleted_at and updated_at now, a new change_seq, every content column cleared (title, text,
 // note, annotations, URL and normalised URL, extraction, fiche, classification, pin, date of the
-// last reading write), the identity and the processing columns kept, so that a batch result
+// last reading write, cost), the identity and the processing columns kept, so that a batch result
 // that comes back for it still finds a deleted row. Its tags, asset rows, extraction attempt and
 // capture ids are deleted after the tombstone is written, so that the search index triggers
 // leave it out: the same link or a replayed capture then creates a new item (RG-04, RG-08).
@@ -62,7 +62,8 @@ func (s *Store) DeleteItem(ctx context.Context, userID, itemID string) (DeletedI
 		   url = NULL, normalized_url = NULL, site_name = NULL, user_note = NULL, content_text = NULL, fiche_json = NULL,
 		   content_ok = NULL, content_issue = NULL, language = NULL, freshness = NULL, annotations = NULL,
 		   reading_minutes = NULL, type_id = NULL, category_id = NULL, model = NULL, prompt_version = NULL,
-		   schema_version = NULL, envelope_version = NULL, last_error = NULL, read_progress_at = NULL
+		   schema_version = NULL, envelope_version = NULL, last_error = NULL, read_progress_at = NULL,
+		   analysis_cost_micro_usd = NULL
 		 WHERE user_id = ? AND id = ? AND deleted_at IS NULL`,
 		date, date, seq, userID, itemID); err != nil {
 		return DeletedItem{}, fmt.Errorf("delete item: %w", err)

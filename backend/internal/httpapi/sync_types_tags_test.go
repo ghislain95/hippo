@@ -139,7 +139,7 @@ func TestSyncTypesAndTags(t *testing.T) {
 			t.Fatalf("PurgeTombstones = %+v, %v; want the merged type", counts, err)
 		}
 		id := f.syncLink(t, testToken, false)
-		written, err := f.store.WriteAnalysis(context.Background(), f.userID, f.submit(t, id), id, store.Analysis{
+		written, err := f.store.WriteAnalysis(context.Background(), f.userID, f.submit(t, id), id, 0, store.Analysis{
 			Type:     store.TypeChoice{Proposed: &store.ProposedType{Key: "podcast", Name: "Podcast", Reason: "Raison fictive"}},
 			Template: "generic", Category: store.CategoryChoice{ID: f.categoryID(t, "Dev")}, Tags: []string{"go", "testing"},
 			Title: "Un titre fictif", FicheJSON: json.RawMessage(genericFiche), SearchText: "Un résumé fictif.",

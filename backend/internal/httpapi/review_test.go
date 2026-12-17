@@ -196,7 +196,7 @@ func TestReview(t *testing.T) {
 			id := f.analysedNowAt(t, dec3(2, 0, 0, 0))
 			capturedItem(t, f.retry(t, testToken, id), http.StatusOK)
 			for range store.MaxAttempts {
-				if _, err := f.store.SettleItem(ctx, f.userID, f.submit(t, id), id, store.OutcomeInvalid); err != nil {
+				if _, err := f.store.SettleItem(ctx, f.userID, f.submit(t, id), id, store.OutcomeInvalid, 0); err != nil {
 					t.Fatalf("SettleItem: %v", err)
 				}
 			}

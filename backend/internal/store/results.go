@@ -146,10 +146,15 @@ type AnalysisWrite struct {
 type resultTarget struct {
 	batchID string
 	direct  bool
+	// costUSD is what the line was billed, added to the cost of the item by the write that settles
+	// it (RG-105). Zero for a direct call: RecordAnalysisCall added its cost already.
+	costUSD float64
 }
 
-// batchTarget is the target of a result line of the batch batchID.
-func batchTarget(batchID string) resultTarget { return resultTarget{batchID: batchID} }
+// batchTarget is the target of a result line of the batch batchID billed costUSD.
+func batchTarget(batchID string, costUSD float64) resultTarget {
+	return resultTarget{batchID: batchID, costUSD: costUSD}
+}
 
 // callTarget is the target of the answer of a direct call.
 var callTarget = resultTarget{direct: true}
@@ -231,17 +236,18 @@ func lockItem(ctx context.Context, tx *sql.Tx, userID, itemID string, target res
 // SettleItem writes the outcome of the result of the item itemID of userID in its batch
 // batchID, when it writes no analysis (design D4), in one write transaction: only while the
 // item is still submitted in that batch and not deleted, re-read under the transaction, so
-// that a line applied before a stop, or repeated, writes nothing. Each write advances
+// that a line applied before a stop, or repeated, writes nothing. costUSD, what the line was
+// billed, is added to the cost of the item by the same transaction (RG-105). Each write advances
 // updated_at and change_seq. An extracted item has no batch; a failed one keeps it. A private
 // item with a fiche put back in the queue goes back to analyzed instead (design D6 of
 // analyze-and-retry); the settlement stays the outcome's.
-func (s *Store) SettleItem(ctx context.Context, userID, batchID, itemID string, outcome Outcome) (Settlement, error) {
+func (s *Store) SettleItem(ctx context.Context, userID, batchID, itemID string, outcome Outcome, costUSD float64) (Settlement, error) {
 	switch outcome {
 	case OutcomeRequeue, OutcomeCut, OutcomeInvalid, OutcomeErrored, OutcomeStorageFailed:
 	default:
 		return "", fmt.Errorf("settle item %s: unknown outcome %q", itemID, outcome)
 	}
-	return s.settleTx(ctx, userID, itemID, batchTarget(batchID), outcome)
+	return s.settleTx(ctx, userID, itemID, batchTarget(batchID, costUSD), outcome)
 }
 
 // SettleCall writes the outcome of the answer of a direct call on the item itemID of userID,
@@ -342,6 +348,9 @@ func (s *Store) settle(ctx context.Context, tx *sql.Tx, userID, itemID string, t
 		// lockItem read the item in the target in this transaction: a programming error.
 		return "", fmt.Errorf("write outcome %s: %d rows written, want 1", outcome, n)
 	}
+	if _, err := raiseItemCost(ctx, tx, userID, itemID, target.costUSD); err != nil {
+		return "", fmt.Errorf("write outcome %s: %w", outcome, err)
+	}
 	if settled == SettledExtracted {
 		if err := cancelQueuedReanalysis(ctx, tx, userID, []string{itemID}); err != nil {
 			return "", fmt.Errorf("write outcome %s: %w", outcome, err)
@@ -390,9 +399,10 @@ type Provenance struct {
 // its batch row (RG-64), and its failure counters reset. When it already had a fiche, its
 // reading position goes back to 0, its read status, pin, annotations and capture note
 // untouched (RG-61, RG-62). Its analyzed_at is later than every one of the user and than their
-// review date (nextAnalysisDate); updated_at stays the store's clock.
-func (s *Store) WriteAnalysis(ctx context.Context, userID, batchID, itemID string, a Analysis) (AnalysisWrite, error) {
-	return s.writeAnalysisTx(ctx, userID, itemID, batchTarget(batchID), nil, a)
+// review date (nextAnalysisDate); updated_at stays the store's clock. costUSD is added to the cost
+// of the item, its response rejected or not, as SettleItem does (RG-105).
+func (s *Store) WriteAnalysis(ctx context.Context, userID, batchID, itemID string, costUSD float64, a Analysis) (AnalysisWrite, error) {
+	return s.writeAnalysisTx(ctx, userID, itemID, batchTarget(batchID, costUSD), nil, a)
 }
 
 // WriteCallAnalysis writes the valid response of a direct call on the item itemID of userID, in
@@ -520,6 +530,9 @@ func (s *Store) writeAnalysis(ctx context.Context, tx *sql.Tx, userID, itemID st
 	if n != 1 {
 		// lockItem read the item in the target in this transaction: a programming error.
 		return AnalysisWrite{}, fmt.Errorf("write item: %d rows written, want 1", n)
+	}
+	if _, err := raiseItemCost(ctx, tx, userID, itemID, target.costUSD); err != nil {
+		return AnalysisWrite{}, err
 	}
 	return AnalysisWrite{Settlement: SettledAnalyzed}, nil
 }

@@ -77,6 +77,7 @@ const (
 	immediateQueued      = "queued"
 	immediateNotRetry    = "not_retryable"
 	costNotRecorded      = "cost_not_recorded"
+	itemCostNotAdded     = "item_cost_not_added"
 	outcomeNoTime        = "no_time"
 	outcomeChanged       = "changed" // deleted, queued again, analysed: no longer what the call is for
 )
@@ -306,7 +307,8 @@ func (p *Pass) provenance() store.Provenance {
 }
 
 // recordCall records the tokens and the cost of an answered direct call (RG-80), even when ctx is
-// done.
+// done, and adds the cost to its item (RG-105). A cost the item alone refuses is logged and is no
+// error: the month counts it, so the next calls may go on (RG-81).
 func (p *Pass) recordCall(ctx context.Context, userID, itemID string, usage Usage, costUSD float64, sentAt time.Time) error {
 	wctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), writeTimeout)
 	defer cancel()
@@ -315,6 +317,11 @@ func (p *Pass) recordCall(ctx context.Context, userID, itemID string, usage Usag
 		ItemID: itemID, Model: prov.Model, PromptVersion: prov.PromptVersion, EnvelopeVersion: prov.EnvelopeVersion,
 		Tokens: batchTokens(usage), CostUSD: costUSD, SentAt: sentAt,
 	})
+	if errors.Is(err, store.ErrItemCostNotAdded) {
+		p.cfg.Logger.Error("direct call: cost not added to its item", slog.String("user_id", userID),
+			slog.String("item_id", itemID), slog.String("outcome", itemCostNotAdded), slog.String("error", err.Error()))
+		return nil
+	}
 	return err
 }
 

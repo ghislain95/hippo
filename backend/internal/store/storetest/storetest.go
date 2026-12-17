@@ -602,6 +602,15 @@ func RefuseItemWrites(t testing.TB, path, userID, itemID, toStatus string) {
 	refuse(t, path, "items", "storetest_refuse_item_"+itemID+toStatus, when)
 }
 
+// RefuseItemRevision makes every later write of the change_seq of the item itemID of userID fail, as
+// RefuseItemWrites does, and lets its other columns be written: an operation that writes the item in
+// two statements then fails at the second one (analysis-cost design D3).
+func RefuseItemRevision(t testing.TB, path, userID, itemID string) {
+	t.Helper()
+	refuseOn(t, path, "UPDATE OF change_seq", "items", "storetest_refuse_revision_"+itemID,
+		"OLD.user_id = "+quoted(t, userID)+" AND OLD.id = "+quoted(t, itemID))
+}
+
 // RefuseCategoryWrites makes every later update of the category id of userID fail, by a trigger of
 // the database at path: an operation that writes several categories then fails in the middle
 // (category-order design D4).
@@ -635,8 +644,8 @@ func refuse(t testing.TB, path, table, name, when string) {
 	refuseOn(t, path, "UPDATE", table, name, when)
 }
 
-// refuseOn creates the trigger name that aborts the statements event (UPDATE, INSERT) of table
-// matching when.
+// refuseOn creates the trigger name that aborts the statements event (UPDATE, UPDATE OF a column,
+// INSERT) of table matching when.
 func refuseOn(t testing.TB, path, event, table, name, when string) {
 	t.Helper()
 	db := openForWrite(t, path)

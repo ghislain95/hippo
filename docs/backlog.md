@@ -570,8 +570,12 @@ RG-35, RG-37, RG-39, RG-103 · ADR-0006, ADR-0011, ADR-0043
 
 ### E7-03 — Légende d'un reel et coût d'une analyse · M
 
+RG-104 · RG-105 · ADR-0045
+
+Deux moitiés, séparées le 17 décembre 2026 :
+
 - ✅ La légende entière d'un reel public est lue sans compte Instagram (RG-104, [ADR-0045](adr/0045-legende-des-reels-sans-compte.md)) : terminé le 17 décembre 2026 par le change `reel-caption` ([archive](../openspec/changes/archive/2026-12-17-reel-caption/proposal.md)). Essai sur 14 vrais reels : 14 légendes entières. Les publications (`/p/`) ne sont pas vérifiées.
-- La fiche montre le coût de son analyse.
+- ✅ La fiche montre le coût de son analyse : terminé le 17 décembre 2026 par le change `analysis-cost` ([archive](../openspec/changes/archive/2026-12-17-analysis-cost/proposal.md)). L'appli est à réinstaller pour voir la ligne.
 
 ### E7-04 — Images et voix d'un reel · L
 
