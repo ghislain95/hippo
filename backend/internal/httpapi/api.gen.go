@@ -400,6 +400,30 @@ func (e CorrectedField) Valid() bool {
 	}
 }
 
+// Defines values for EditionImportance.
+const (
+	Important EditionImportance = "important"
+	Info      EditionImportance = "info"
+	Major     EditionImportance = "major"
+	Notable   EditionImportance = "notable"
+)
+
+// Valid indicates whether the value is a known member of the EditionImportance enum.
+func (e EditionImportance) Valid() bool {
+	switch e {
+	case Important:
+		return true
+	case Info:
+		return true
+	case Major:
+		return true
+	case Notable:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ExtractionMode.
 const (
 	Fallback ExtractionMode = "fallback"
@@ -934,6 +958,86 @@ type ContentTypePatchStatus string
 
 // CorrectedField A field the user corrected by hand (RG-60).
 type CorrectedField string
+
+// Edition A morning edition, whole. It holds public articles only, and never changes but for `read_at`.
+type Edition struct {
+	// Date The day of the edition, in Paris.
+	Date openapi_types.Date `json:"date"`
+
+	// General The events of the general news, in their order (RG-115, RG-117).
+	General []EditionStory `json:"general"`
+
+	// MadeAt When the edition was made.
+	MadeAt time.Time `json:"made_at"`
+
+	// ReadAt When the user first marked the edition read (RG-123); null until then.
+	ReadAt nullable.Nullable[time.Time] `json:"read_at"`
+
+	// ReadingMinutes Reading time of the titles and the sentences, at the speed of RG-25, rounded up; null without any event.
+	ReadingMinutes nullable.Nullable[int] `json:"reading_minutes"`
+
+	// SourcesFailed True when no source could be read since the edition before, which tells an empty edition from the one of a calm day (RG-114).
+	SourcesFailed bool `json:"sources_failed"`
+
+	// Tech The events of the tech watch, in their order (RG-118).
+	Tech []EditionStory `json:"tech"`
+}
+
+// EditionArticle defines model for EditionArticle.
+type EditionArticle struct {
+	// Media The publisher, to show as is.
+	Media string `json:"media"`
+	Title string `json:"title"`
+
+	// Url Link to the article, `http` or `https`.
+	Url string `json:"url"`
+}
+
+// EditionHead A morning edition, without what it tells.
+type EditionHead struct {
+	// Date The day of the edition, in Paris; one edition a day.
+	Date openapi_types.Date `json:"date"`
+
+	// MadeAt When the edition was made. Another value for the same day is another edition.
+	MadeAt time.Time `json:"made_at"`
+
+	// ReadAt When the user first marked the edition read (RG-123); null until then.
+	ReadAt nullable.Nullable[time.Time] `json:"read_at"`
+}
+
+// EditionImportance The importance of an event of the general news, the lowest first (RG-117).
+type EditionImportance string
+
+// EditionList defines model for EditionList.
+type EditionList struct {
+	// Editions The latest first.
+	Editions []EditionHead `json:"editions"`
+}
+
+// EditionSentence defines model for EditionSentence.
+type EditionSentence struct {
+	// Sources The articles the sentence comes from (RG-119), by their position in `articles`, from 1.
+	Sources []int  `json:"sources"`
+	Text    string `json:"text"`
+}
+
+// EditionStory An event of an edition, told by one article or more.
+type EditionStory struct {
+	// Articles Every article of the event, the first published first.
+	Articles []EditionArticle `json:"articles"`
+
+	// Importance Null in the tech watch, and for an event the AI did not judge.
+	Importance nullable.Nullable[EditionImportance] `json:"importance"`
+
+	// Sentences What the AI wrote of the event, the most important first; empty when the event is shown by its articles alone (RG-116).
+	Sentences []EditionSentence `json:"sentences"`
+
+	// Title The title to show - the one written for the event, else the one of its first article.
+	Title string `json:"title"`
+
+	// Topic The name of the followed topic of an event of the tech watch (RG-118), to show as is; null without any, or when the service no longer knows it.
+	Topic nullable.Nullable[string] `json:"topic"`
+}
 
 // ExtractionMode `full`: main content extracted; `fallback`: metadata only (RG-23); `none`: image or note.
 type ExtractionMode string
@@ -1574,6 +1678,9 @@ type ContentTypeKeyPath = ContentTypeKey
 // Cursor defines model for Cursor.
 type Cursor = string
 
+// EditionDate defines model for EditionDate.
+type EditionDate = openapi_types.Date
+
 // ItemId ULID, sortable by creation time.
 //
 // Examples: 01JB8Z6Q4M1X2Y3Z4A5B6C7D8E
@@ -2025,6 +2132,15 @@ type ServerInterface interface {
 	// MergeContentType Merge a proposed content type into another
 	// (POST /api/content-types/{type_key}/merge)
 	MergeContentType(w http.ResponseWriter, r *http.Request, typeKey ContentTypeKeyPath)
+	// ListEditions The editions of the last seven days
+	// (GET /api/editions)
+	ListEditions(w http.ResponseWriter, r *http.Request)
+	// GetEdition Read an edition
+	// (GET /api/editions/{date})
+	GetEdition(w http.ResponseWriter, r *http.Request, date EditionDate)
+	// MarkEditionRead Mark an edition as read
+	// (PUT /api/editions/{date}/read)
+	MarkEditionRead(w http.ResponseWriter, r *http.Request, date EditionDate)
 	// ExportArchive Markdown export
 	// (GET /api/export)
 	ExportArchive(w http.ResponseWriter, r *http.Request)
@@ -2290,6 +2406,72 @@ func (siw *ServerInterfaceWrapper) MergeContentType(w http.ResponseWriter, r *ht
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.MergeContentType(w, r, typeKey)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListEditions operation middleware
+func (siw *ServerInterfaceWrapper) ListEditions(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListEditions(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetEdition operation middleware
+func (siw *ServerInterfaceWrapper) GetEdition(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "date" -------------
+	var date EditionDate
+
+	err = runtime.BindStyledParameterWithOptions("simple", "date", r.PathValue("date"), &date, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "date", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "date", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetEdition(w, r, date)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// MarkEditionRead operation middleware
+func (siw *ServerInterfaceWrapper) MarkEditionRead(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "date" -------------
+	var date EditionDate
+
+	err = runtime.BindStyledParameterWithOptions("simple", "date", r.PathValue("date"), &date, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "date", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "date", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.MarkEditionRead(w, r, date)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -2944,6 +3126,9 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/content-types", wrapper.ListContentTypes)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/api/content-types/{type_key}", wrapper.UpdateContentType)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/content-types/{type_key}/merge", wrapper.MergeContentType)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/editions", wrapper.ListEditions)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/editions/{date}", wrapper.GetEdition)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/editions/{date}/read", wrapper.MarkEditionRead)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/export", wrapper.ExportArchive)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/items", wrapper.ListItems)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/items", wrapper.CreateItem)
@@ -3652,6 +3837,213 @@ func (response MergeContentType409ApplicationProblemPlusJSONResponse) VisitMerge
 	}
 	w.Header().Set("Content-Type", "application/problem+json")
 	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListEditionsRequestObject struct {
+}
+
+type ListEditionsResponseObject interface {
+	VisitListEditionsResponse(w http.ResponseWriter) error
+}
+
+type ListEditions200ResponseHeaders struct {
+	CacheControl *string
+}
+
+type ListEditions200JSONResponse struct {
+	Body    EditionList
+	Headers ListEditions200ResponseHeaders
+}
+
+func (response ListEditions200JSONResponse) VisitListEditionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.CacheControl != nil {
+		w.Header().Set("Cache-Control", fmt.Sprint(*response.Headers.CacheControl))
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListEditions401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ListEditions401ApplicationProblemPlusJSONResponse) VisitListEditionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetEditionRequestObject struct {
+	Date EditionDate `json:"date"`
+}
+
+type GetEditionResponseObject interface {
+	VisitGetEditionResponse(w http.ResponseWriter) error
+}
+
+type GetEdition200ResponseHeaders struct {
+	CacheControl *string
+}
+
+type GetEdition200JSONResponse struct {
+	Body    Edition
+	Headers GetEdition200ResponseHeaders
+}
+
+func (response GetEdition200JSONResponse) VisitGetEditionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.CacheControl != nil {
+		w.Header().Set("Cache-Control", fmt.Sprint(*response.Headers.CacheControl))
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetEdition400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response GetEdition400ApplicationProblemPlusJSONResponse) VisitGetEditionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetEdition401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetEdition401ApplicationProblemPlusJSONResponse) VisitGetEditionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetEdition404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response GetEdition404ApplicationProblemPlusJSONResponse) VisitGetEditionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type MarkEditionReadRequestObject struct {
+	Date EditionDate `json:"date"`
+}
+
+type MarkEditionReadResponseObject interface {
+	VisitMarkEditionReadResponse(w http.ResponseWriter) error
+}
+
+type MarkEditionRead200ResponseHeaders struct {
+	CacheControl *string
+}
+
+type MarkEditionRead200JSONResponse struct {
+	Body    EditionHead
+	Headers MarkEditionRead200ResponseHeaders
+}
+
+func (response MarkEditionRead200JSONResponse) VisitMarkEditionReadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.CacheControl != nil {
+		w.Header().Set("Cache-Control", fmt.Sprint(*response.Headers.CacheControl))
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type MarkEditionRead400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response MarkEditionRead400ApplicationProblemPlusJSONResponse) VisitMarkEditionReadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type MarkEditionRead401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response MarkEditionRead401ApplicationProblemPlusJSONResponse) VisitMarkEditionReadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type MarkEditionRead404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response MarkEditionRead404ApplicationProblemPlusJSONResponse) VisitMarkEditionReadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -4734,6 +5126,15 @@ type StrictServerInterface interface {
 	// MergeContentType Merge a proposed content type into another
 	// (POST /api/content-types/{type_key}/merge)
 	MergeContentType(ctx context.Context, request MergeContentTypeRequestObject) (MergeContentTypeResponseObject, error)
+	// ListEditions The editions of the last seven days
+	// (GET /api/editions)
+	ListEditions(ctx context.Context, request ListEditionsRequestObject) (ListEditionsResponseObject, error)
+	// GetEdition Read an edition
+	// (GET /api/editions/{date})
+	GetEdition(ctx context.Context, request GetEditionRequestObject) (GetEditionResponseObject, error)
+	// MarkEditionRead Mark an edition as read
+	// (PUT /api/editions/{date}/read)
+	MarkEditionRead(ctx context.Context, request MarkEditionReadRequestObject) (MarkEditionReadResponseObject, error)
 	// ExportArchive Markdown export
 	// (GET /api/export)
 	ExportArchive(ctx context.Context, request ExportArchiveRequestObject) (ExportArchiveResponseObject, error)
@@ -5113,6 +5514,82 @@ func (sh *strictHandler) MergeContentType(w http.ResponseWriter, r *http.Request
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(MergeContentTypeResponseObject); ok {
 		if err := validResponse.VisitMergeContentTypeResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListEditions operation middleware
+func (sh *strictHandler) ListEditions(w http.ResponseWriter, r *http.Request) {
+	var request ListEditionsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListEditions(ctx, request.(ListEditionsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListEditions")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListEditionsResponseObject); ok {
+		if err := validResponse.VisitListEditionsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetEdition operation middleware
+func (sh *strictHandler) GetEdition(w http.ResponseWriter, r *http.Request, date EditionDate) {
+	var request GetEditionRequestObject
+
+	request.Date = date
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetEdition(ctx, request.(GetEditionRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetEdition")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetEditionResponseObject); ok {
+		if err := validResponse.VisitGetEditionResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// MarkEditionRead operation middleware
+func (sh *strictHandler) MarkEditionRead(w http.ResponseWriter, r *http.Request, date EditionDate) {
+	var request MarkEditionReadRequestObject
+
+	request.Date = date
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.MarkEditionRead(ctx, request.(MarkEditionReadRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "MarkEditionRead")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(MarkEditionReadResponseObject); ok {
+		if err := validResponse.VisitMarkEditionReadResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

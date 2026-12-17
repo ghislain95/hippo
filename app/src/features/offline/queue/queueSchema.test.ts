@@ -11,7 +11,10 @@ import {
   tearDown,
   tempFolder,
 } from '@/features/offline/__fixtures__/harness';
-import { createQueueVersion1 } from '@/features/offline/__fixtures__/olderQueue';
+import {
+  createQueueVersion1,
+  createQueueVersion2,
+} from '@/features/offline/__fixtures__/olderQueue';
 import { cacheFolderFrom } from '@/features/offline/db/cacheFolder';
 import type { CacheDb } from '@/features/offline/db/CacheDb';
 import { COPY_FILE_NAME, openCopyInCaches } from '@/features/offline/db/openCopyInCaches';
@@ -66,7 +69,7 @@ describe('The queue lives next to the copy, out of the backups, bound to its tok
     expect(queue).not.toBeNull();
     expect(copy).not.toBeNull();
     expect(await versionOf(queue as CacheDb)).toBe(QUEUE_VERSION);
-    expect(QUEUE_VERSION).toBe(2);
+    expect(QUEUE_VERSION).toBe(3);
   });
 
   test('An unexpected default folder opens no queue', async () => {
@@ -124,7 +127,7 @@ describe('The queue lives next to the copy, out of the backups, bound to its tok
     expect(await versionOf(db)).toBe(QUEUE_VERSION);
     expect(await new WriteQueue(db).pending()).toEqual([]);
     expect(await new CaptureQueue(db).all()).toEqual([]);
-    expect(await tablesIn(db)).toEqual(['captures', 'queue_state', 'writes']);
+    expect(await tablesIn(db)).toEqual(['captures', 'edition_reads', 'queue_state', 'writes']);
   });
 });
 
@@ -173,12 +176,15 @@ describe('A new version of the queue keeps what waits in it', () => {
     };
     const older = openNodeCacheDb(join(await queueOfVersion1(), QUEUE_FILE));
     const fresh = openNodeCacheDb(join(tempFolder(), QUEUE_FILE));
-    opened.push(older, fresh);
+    const second = await createQueueVersion2(tempFolder(), FINGERPRINT);
+    opened.push(older, fresh, second);
 
     await openQueue(older, FINGERPRINT);
+    await openQueue(second, FINGERPRINT);
     await openQueue(fresh, FINGERPRINT);
 
     expect(await schemaOf(older)).toEqual(await schemaOf(fresh));
+    expect(await schemaOf(second)).toEqual(await schemaOf(fresh));
   });
 
   test('a migration that fails recreates the queue, empty', async () => {
@@ -193,7 +199,7 @@ describe('A new version of the queue keeps what waits in it', () => {
 
     expect(await versionOf(real)).toBe(QUEUE_VERSION);
     expect(await new WriteQueue(real).pending()).toEqual([]);
-    expect(await tablesIn(real)).toEqual(['captures', 'queue_state', 'writes']);
+    expect(await tablesIn(real)).toEqual(['captures', 'edition_reads', 'queue_state', 'writes']);
   });
 
   test('a queue opened again at the same version keeps its captures', async () => {

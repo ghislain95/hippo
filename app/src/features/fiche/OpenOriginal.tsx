@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Linking, View } from 'react-native';
 
 import { Button } from '@/ui/Button';
+import { isOpenable } from '@/ui/links';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
 
@@ -9,15 +10,12 @@ type Props = {
   url: string;
 };
 
-/** The only schemes ever opened (RG-02). */
-const OPENABLE = /^https?:\/\//i;
-
 /** Opens the original outside the app (RG-45); absent for any other scheme than http and https. */
 export function OpenOriginal({ url }: Props) {
   const theme = useTheme();
   const [failed, setFailed] = useState(false);
 
-  if (!OPENABLE.test(url)) {
+  if (!isOpenable(url)) {
     return null;
   }
   const open = () => {

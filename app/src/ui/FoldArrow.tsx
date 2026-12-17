@@ -14,7 +14,7 @@ type Props = {
 
 /**
  * The arrow of a row that unfolds: to the right, then down (library-shelves design D8). Shared by
- * the shelves and « Organiser ». Decorative: the state is told by the row.
+ * the shelves, « Organiser » and the edition. Decorative: the state is told by the row.
  */
 export function FoldArrow({ expanded, reducedMotion }: Props) {
   const [turn] = useState(() => new Animated.Value(expanded ? 1 : 0));

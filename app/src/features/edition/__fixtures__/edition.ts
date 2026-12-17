@@ -1,0 +1,118 @@
+// Helpers of the edition scenarios: Aujourd'hui shown on the morning of 16 December 2026, and what
+// it draws of the edition. Fictitious media and titles only.
+import { AccessibilityInfo, Dimensions, type ViewProps } from 'react-native';
+import { act, within } from 'expo-router/testing-library';
+
+import {
+  anEdition,
+  anEditionStory,
+  type Edition,
+  type EditionStory,
+} from '@/features/offline/__fixtures__/builders';
+import { answers } from '@/features/offline/__fixtures__/fakeServer';
+import { writeAnswers } from '@/testing/fakeWrites';
+import {
+  allTexts,
+  inTab,
+  inTop,
+  renderApp,
+  textOf,
+  type App,
+  type AppOptions,
+} from '@/testing/renderApp';
+
+export const DAY = '2026-12-16';
+export const MORNING = '2026-12-16T07:00:00+01:00';
+
+export const today = () => inTab('today');
+/** The screen on top of the stack of Aujourd'hui. */
+export const top = () => inTop('today');
+
+/** Articles of these media, « Titre 1 » then « Titre 2 »…, each with its own link. */
+export const articlesOf = (...media: string[]): EditionStory['articles'] =>
+  media.map((name, i) => ({
+    media: name,
+    title: `Titre ${i + 1}`,
+    url: `https://exemple.test/${i + 1}`,
+  }));
+
+/** An event of this title, its sentence coming from its first article. */
+export const aStory = (title: string, overrides: Partial<EditionStory> = {}): EditionStory =>
+  anEditionStory({
+    title,
+    importance: 'info',
+    sentences: [{ text: `Phrase de ${title}.`, sources: [1] }],
+    articles: articlesOf('Octet'),
+    ...overrides,
+  });
+
+/** « Actualité 1 » to « Actualité n », or another name. */
+export const stories = (count: number, name = 'Actualité'): EditionStory[] =>
+  Array.from({ length: count }, (_, i) => aStory(`${name} ${i + 1}`));
+
+/** The app on that morning, the edition in its copy, the server of the syncs not answering. */
+export function showEdition(
+  edition: Partial<Edition> | Edition[],
+  options: AppOptions = {},
+): Promise<App> {
+  focused();
+  return renderApp({
+    now: MORNING,
+    content: {},
+    editions: Array.isArray(edition) ? edition : [anEdition(DAY, edition)],
+    server: (server) => {
+      server.fallback = () => answers.noAnswer();
+    },
+    ...options,
+    writes: (writes) => {
+      writes.fallback = () => writeAnswers.ok({});
+      options.writes?.(writes);
+    },
+  });
+}
+
+/** The event of this title, as one button. */
+export const story = (title: string) =>
+  today().getByRole('button', { name: new RegExp(`^${title}(,|$)`) });
+
+/** The titles of the events drawn, in order. */
+export const storyTitles = () =>
+  today()
+    .queryAllByTestId('edition-story-title')
+    .map((node) => textOf(node));
+
+/** Every text drawn in Aujourd'hui, in order. */
+export const textsShown = () => allTexts(today().getByTestId('today-screen')).map(textOf);
+
+/** Whether these texts are drawn in this order. */
+export function inOrder(...texts: string[]): boolean {
+  const drawn = textsShown().map((text) => text.replaceAll(' ', ' '));
+  const places = texts.map((text) => drawn.indexOf(text));
+  return places.every((place, i) => place >= 0 && (i === 0 || place > (places[i - 1] ?? 0)));
+}
+
+/** What was sent about the editions. */
+export const marksSent = (app: App) =>
+  app.writes.requests
+    .filter(({ path }) => path.startsWith('/api/editions'))
+    .map(({ method, path }) => [method, path]);
+
+/** The names of the links drawn under `root`, in order. */
+export const linksIn = (root: ReturnType<typeof within>) =>
+  root.queryAllByRole('link').map((node) => String(node.props.accessibilityLabel));
+
+/** The labels of the views given the focus of VoiceOver since the last call. */
+export function focused(): string[] {
+  const sent = jest
+    .mocked(AccessibilityInfo.sendAccessibilityEvent)
+    .mock.calls.filter(([, event]) => event === 'focus')
+    // React Native's jest setup draws a view by a component: its instance holds its props.
+    .map(([view]) => String((view as unknown as { props: ViewProps }).props.accessibilityLabel));
+  jest.mocked(AccessibilityInfo.sendAccessibilityEvent).mockClear();
+  return sent;
+}
+
+export async function setFontScale(fontScale: number): Promise<void> {
+  const window = Dimensions.get('window');
+  await act(async () => Dimensions.set({ window: { ...window, fontScale } }));
+}

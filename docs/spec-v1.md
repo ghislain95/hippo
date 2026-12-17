@@ -340,6 +340,7 @@ Tous les champs sont `NOT NULL`. Index `analysis_calls_user_created` sur `(user_
 | date | TEXT | Jour de Paris, `AAAA-MM-JJ` ; unique par utilisateur |
 | made_at | TEXT | Fabrication de l'édition ; un article relevé après est nouveau pour la suivante |
 | unread | INTEGER (0/1) | 1 = les sources n'ont pas pu être lues |
+| read_at | TEXT, nullable | Première fois que l'utilisateur a marqué l'édition lue (RG-123), à l'heure du serveur ; nul : pas lue. Sans rapport avec `unread`. Ajouté par E8-03 (change `news-today`, migration `00021_edition_read.sql`) |
 
 **edition_stories** — les **groupes** d'une édition, ou ses **événements** quand l'IA les a triés, créée par la même migration. Les trois derniers champs viennent de la migration `00020_edition_text.sql` (change `news-writing`) ; ils sont nuls dans une édition sans IA (RG-116).
 
@@ -937,7 +938,7 @@ Un relevé lit les sources une par une. La boucle se réveille à chaque heure d
 
 ## Édition du matin
 
-Mise en œuvre de RG-114 à RG-121 par E8-02 (changes `news-edition`, puis `news-writing` pour l'IA). Le package `internal/edition` décide quand faire l'édition, ce qui y entre et dans quel ordre ; `internal/newswriting` interroge l'IA et contrôle ses réponses ; le store lit et écrit. Sans clé d'API, chaque édition est faite [sans l'IA](#sans-lia), et aucun site n'est interrogé. Aucune route de l'API ne rend une édition : elle se voit dans la base et dans les logs. Pas d'interrupteur à part : `NEWS_ENABLED` met en marche le relevé et l'édition.
+Mise en œuvre de RG-114 à RG-121 par E8-02 (changes `news-edition`, puis `news-writing` pour l'IA). Le package `internal/edition` décide quand faire l'édition, ce qui y entre et dans quel ordre ; `internal/newswriting` interroge l'IA et contrôle ses réponses ; le store lit et écrit. Sans clé d'API, chaque édition est faite [sans l'IA](#sans-lia), et aucun site n'est interrogé. Trois routes de l'API donnent les éditions et les marquent lues ([Lire une édition](#lire-une-édition), E8-03, change `news-today`) ; l'appli les montre dans Aujourd'hui ([L'édition dans l'appli](#lédition-dans-lappli)). Pas d'interrupteur à part : `NEWS_ENABLED` met en marche le relevé et l'édition.
 
 **Quand elle est faite** — la boucle du [relevé](#relevé-des-sources-de-veille) appelle l'édition à la fin de chacun de ses tours, 15 minutes d'écart au plus. Pour chaque utilisateur, à l'heure de Paris :
 
@@ -1021,7 +1022,7 @@ L'heure est celle du début de l'essai. Une édition faite au réveil du NAS, à
 
 ### Suppression et logs
 
-**Suppression** — `store.PurgeEditions` supprime les éditions faites depuis plus de 30 jours, en même temps que les vieux articles de veille, que le relevé soit en marche ou non.
+**Suppression** — `store.PurgeEditions` supprime les éditions faites depuis plus de 30 jours, en même temps que les vieux articles de veille, que le relevé soit en marche ou non. La date de lecture est dans la ligne supprimée : elle part avec l'édition (RG-124).
 
 **Logs** — des nombres et des classes seulement : ni titre, ni phrase, ni adresse, ni site, ni source, ni média.
 
@@ -1048,7 +1049,7 @@ Valeurs d'`outcome` :
 
 ## API REST
 
-Le contrat fait foi : `api/openapi.yaml` ([ADR-0017](adr/0017-contrat-openapi.md), [ADR-0035](adr/0035-contrat-identifiants-et-synchronisation.md)) ; il porte aussi le catalogue des types d'erreur. Toutes les routes sont sous `/api` et exigent `Authorization: Bearer <token>`, sauf `/healthz`. JSON en `snake_case`, erreurs au format problem+json, pagination par curseur (sauf la [revue](#revue)). Une route déclarée mais pas encore implémentée répond `501`. Le corps JSON d'une opération implémentée est strict : un membre non déclaré (un nom dans une autre casse en est un), un membre répété ou des données après la valeur répondent `400` ; un corps JSON de plus de 1 Mio répond `413` ([conventions du backend](dev/conventions-backend.md#contrat-dapi)). Le tableau ci-dessous résume le contrat ; en cas d'écart, le contrat gagne.
+Le contrat fait foi : `api/openapi.yaml` ([ADR-0017](adr/0017-contrat-openapi.md), [ADR-0035](adr/0035-contrat-identifiants-et-synchronisation.md)) ; il porte aussi le catalogue des types d'erreur. Toutes les routes sont sous `/api` et exigent `Authorization: Bearer <token>`, sauf `/healthz`. JSON en `snake_case`, erreurs au format problem+json, pagination par curseur (sauf la [revue](#revue) et la liste des [éditions](#lire-une-édition)). Une route déclarée mais pas encore implémentée répond `501`. Le corps JSON d'une opération implémentée est strict : un membre non déclaré (un nom dans une autre casse en est un), un membre répété ou des données après la valeur répondent `400` ; un corps JSON de plus de 1 Mio répond `413` ([conventions du backend](dev/conventions-backend.md#contrat-dapi)). Le tableau ci-dessous résume le contrat ; en cas d'écart, le contrat gagne.
 
 | Méthode | Route | Rôle |
 | --- | --- | --- |
@@ -1063,6 +1064,9 @@ Le contrat fait foi : `api/openapi.yaml` ([ADR-0017](adr/0017-contrat-openapi.md
 | GET | /api/assets/{asset_id} | Récupérer une image, intacte, à son propriétaire seul (voir ci-dessous) |
 | GET | /api/review | Éléments analysés depuis la dernière revue, propositions, dates ; en une seule réponse ([détail](#revue)) |
 | POST | /api/review/done | Marquer la revue comme faite ; corps `{reviewed_until}`, réponse `200` avec la date enregistrée ; corps hors contrat : `400 about:blank` ([détail](#revue)) |
+| GET | /api/editions | Éditions des 7 derniers jours, sans leur contenu : jour, fabrication, date de lecture ([détail](#lire-une-édition)) |
+| GET | /api/editions/{date} | Une édition entière, tant qu'elle est gardée ; `404` pour un jour sans édition, `400` pour un jour qui n'est pas une date ([détail](#lire-une-édition)) |
+| PUT | /api/editions/{date}/read | Marquer une édition lue, sans corps : `200` avec la date de la première fois ; `404` et `400` comme ci-dessus ([détail](#lire-une-édition)) |
 | GET, POST | /api/categories | Catégories actives et proposées, à plat ; créer une catégorie active : `201` ; `400 unknown-category` ; `409 name-taken` ([détail](#catégories)) |
 | PATCH | /api/categories | Ranger les catégories : en déplacer et en ordonner plusieurs d'un coup, tout ou rien : `204`, aussi pour le même rangement renvoyé ; `400` `unknown-category`, `category-loop` ; `409 name-taken` ([détail](#catégories)) |
 | PATCH, DELETE | /api/categories/{category_id} | Renommer, déplacer, décrire, recolorer, accepter une proposition : `200` ; `400` `unknown-category`, `category-loop` ; `409 name-taken`. Supprimer une catégorie vide : `204`, aussi pour une catégorie déjà supprimée ou fusionnée et pas encore purgée ; `409 category-not-empty` ([détail](#catégories)) |
@@ -1154,6 +1158,29 @@ E4-06, change `morning-review` (3 décembre 2026) ; RG-70, RG-71, RG-73. Les rè
 - **Refus** (`400 about:blank`, rien n'est enregistré) : un corps hors contrat (absent, `{}`, `null`, membre non déclaré), la date zéro (`0001-01-01T00:00:00Z`, ce que donne aussi un membre absent) et une année hors de 1 à 9999 une fois en UTC, qu'une date au format de la base ne saurait pas relire. Une date postérieure à l'heure du serveur n'est pas refusée : une horloge remise en arrière entre la lecture et la fin refuserait une valeur légitime.
 - **Rien d'autre ne change** : ni élément, ni proposition, ni séquence de modification (RG-73). Rien n'est logué de la date ni du corps.
 - **Sans pagination** : 200 éléments au plus par nuit (RG-32), environ 0,5 Ko chacun dans la réponse (1 Mo pour 2 000), et la revue se termine d'un bloc (RG-71).
+
+### Lire une édition
+
+E8-03, change `news-today` (16 décembre 2026) ; RG-122 à RG-124. `edition.Reader` lit et marque, le store fait les requêtes ; les réponses exactes sont dans le contrat (`listEditions`, `getEdition`, `markEditionRead`). Ces routes répondent aussi quand la veille est coupée (`NEWS_ENABLED=false`) : ce qui est gardé reste lisible. Rien de ces routes n'atteint l'IA.
+
+- **Liste** (`GET /api/editions`) : les éditions d'aujourd'hui et des six jours précédents, à la date de Paris, la plus récente d'abord. Un jour sans édition n'est pas comblé. Sans pagination : 7 au plus.
+- **Une édition** (`GET /api/editions/{date}`) : toute édition encore gardée, même sortie de la liste, lue dans un seul instantané. Les Actualités et la Veille tech sont à part, chacune dans son ordre. Le serveur décide de ce qui s'affiche :
+  - le titre d'un événement, ou celui de son premier article quand il n'en a pas ;
+  - le nom du sujet suivi, nul quand le service ne le connaît plus ;
+  - le temps de lecture des titres et des phrases, à la vitesse de RG-25, arrondi à la minute supérieure, nul sans événement ;
+  - `sources_failed`, la valeur d'`unread`.
+- **Marquer lue** (`PUT /api/editions/{date}/read`) : à l'heure du serveur. Renvoyée, ou envoyée par un autre iPhone, la marque garde la première date. Toute édition encore gardée peut être marquée. Rien d'autre ne change, pas même la date de revue (RG-71). Aucune route n'enlève la marque.
+- **Refus** (`about:blank`) : `404` pour un jour sans édition, une édition supprimée ou celle d'un autre utilisateur (RG-90) ; `400` pour un jour qui n'est pas une date.
+- **Aucun cache** : les trois réponses `200` portent `Cache-Control: no-store`, pour qu'aucun cache ne garde une édition supprimée (RG-124).
+
+**Pourquoi à part de `/api/sync`** (design D1) :
+
+- Une fois faite, une édition ne change plus, sauf sa date de lecture. La liste, moins de 1 Ko, dit donc tout ce qui a changé : ce qui est nouveau, parti ou lu. Pour un même jour, un autre `made_at` est une autre édition, refaite après le retour d'une sauvegarde.
+- Une édition supprimée sort de la liste. La synchronisation garderait sa marque de suppression 30 jours de plus : une trace, que RG-124 exclut.
+- Une édition illisible ne fait pas échouer la synchronisation des éléments.
+- `GET /api/sync` ne répond toujours rien de la veille (RG-113).
+
+Le prix : une requête de plus après une synchronisation.
 
 ### Catégories
 
@@ -1432,15 +1459,17 @@ Toute autre erreur de lecture d'une image interrompt l'export. Un lien ou une no
 
 ## Application mobile
 
-Une appli de lecture avant tout : six écrans, une extension de partage, et un template par type de contenu. La dernière colonne donne la story de la [backlog](backlog.md#e5--appli-mobile) qui apporte l'écran.
+Une appli de lecture avant tout : huit écrans, une extension de partage, et un template par type de contenu. La dernière colonne donne la story de la [backlog](backlog.md#e5--appli-mobile) qui apporte l'écran.
 
 | Écran | Contenu | Story |
 | --- | --- | --- |
-| Aujourd'hui (écran d'ouverture) | Date du jour ; alerte « Budget du mois atteint » sous la ligne de synchro, tant que le budget est atteint (RG-81) ; bloc « À envoyer » en tête tant qu'une capture attend (RG-06) ; puis blocs « Revue de la nuit » (RG-70), « Reprendre la lecture » (RG-101) et « À lire » (RG-100) | E5-03 ; bloc de revue : E5-06 ; alerte de budget : E5-08 ; « À envoyer » : E5-05 |
+| Aujourd'hui (écran d'ouverture) | Date du jour ; alerte « Budget du mois atteint » sous la ligne de synchro, tant que le budget est atteint (RG-81) ; bloc « À envoyer » en tête tant qu'une capture attend (RG-06) ; puis blocs « Revue de la nuit » (RG-70), [édition du matin](#lédition-dans-lappli) (RG-122), « Reprendre la lecture » (RG-101) et « À lire » (RG-100) | E5-03 ; bloc de revue : E5-06 ; alerte de budget : E5-08 ; « À envoyer » : E5-05 ; édition : E8-03 |
 | Bibliothèque | Ses [rayons](glossary.md#lecture-et-organisation) : bloc « À envoyer » (RG-06), accès avec leur nombre, catégories qui se déplient, types et tags ; appui long : gérer catégories, types et tags. Ils ouvrent les listes : lignes compactes en tranches de date, filtres combinables. Recherche locale ; tirer pour rafraîchir ([ci-dessous](#application-mobile)) | E5-03, E5-07 ; « À envoyer » : E5-05 ; rayons et listes : E9-03 |
 | Fiche | Template du type, barre de progression, reprise de position, mentions (partiel, tronqué), épingle, annotations, type, catégorie et tags modifiables, ouvrir l'original, réanalyser, supprimer | E5-04 : socle le 7 décembre 2026 ([Fiche](#fiche)), autres templates à venir |
 | Capture | Feuille « Capturer » : lien, note (dictée iOS possible) ou image de la photothèque, interrupteur « Privé » décoché ([ci-dessous](#application-mobile)) | E5-05 |
 | Revue | Ouverte depuis le bloc d'Aujourd'hui, en ligne seulement : les propositions d'abord (accepter, renommer, fusionner, un geste chacun), puis les éléments analysés depuis la dernière revue, chacun corrigeable par « Corriger… » ; « Terminer » | E5-06 |
+| Matins précédents | Ouvert depuis la fin du bloc de l'édition, hors ligne aussi : les éditions des 7 derniers jours, sauf celle qu'Aujourd'hui montre, chacune avec son jour et son nombre d'événements (RG-124) ([détail](#lédition-dans-lappli)) | E8-03 |
+| Édition d'un matin | Ouverte depuis « Matins précédents » : l'édition entière, comme dans Aujourd'hui, sans « J'ai terminé » | E8-03 |
 | Réglages | Thème, taille du texte, état du serveur, file d'attente, coût du mois, échecs à relancer, export | E5-08 ; version minimale : E5-03 |
 
 **Navigation** (décidée avec Ghislain le 3 décembre 2026, change `library` ; deux onglets au lieu de trois depuis le 16 décembre 2026, change `library-shelves`) : une barre d'onglets native en bas (onglets natifs d'expo-router), avec deux onglets : Aujourd'hui, Bibliothèque. L'appli s'ouvre sur Aujourd'hui.
@@ -1448,7 +1477,7 @@ Une appli de lecture avant tout : six écrans, une extension de partage, et un t
 - Un onglet ou un bouton n'apparaît qu'avec son contenu. Le bouton Capture est arrivé avec le change `app-capture` (E5-05).
 - En haut de chaque onglet, deux boutons : Capturer (＋), qui ouvre la feuille de capture, puis Réglages (⚙), qui ouvre Réglages en feuille ([ci-dessous](#application-mobile)). Une liste de la Bibliothèque montre Capturer puis Filtrer.
 
-**États** : chaque onglet montre une **ligne de synchro**, qui dit ce que vaut la copie locale ([états de la synchronisation](#hors-ligne)). Sans aucune copie, l'onglet dit pourquoi il est vide ; avec une copie, une erreur garde le contenu affiché. Textes et cas exacts : specs OpenSpec `app-shell` (ligne, première synchronisation, serveur injoignable, Réglages), `library-shelves` (rayons), `library` (listes, tranches, recherche, filtres, listes vides) et `today` (blocs, cartes, « Rien à lire »).
+**États** : chaque onglet montre une **ligne de synchro**, qui dit ce que vaut la copie locale ([états de la synchronisation](#hors-ligne)). Sans aucune copie, l'onglet dit pourquoi il est vide ; avec une copie, une erreur garde le contenu affiché. Textes et cas exacts : specs OpenSpec `app-shell` (ligne, première synchronisation, serveur injoignable, Réglages), `library-shelves` (rayons), `library` (listes, tranches, recherche, filtres, listes vides), `today` (blocs, cartes, « Rien à lire ») et `edition-screen` (édition du matin, matins précédents).
 
 **Rayons de la Bibliothèque** (change `library-shelves`, E9-03, décidé avec Ghislain les 15 et 16 décembre 2026, RG-131) : la Bibliothèque s'ouvre sur eux, lus dans la copie locale.
 
@@ -1500,7 +1529,7 @@ Textes et cas exacts : specs OpenSpec `capture-screen`, `today` et `library`.
 
 **Revue de la nuit** (change `review`, E5-06, décidé avec Ghislain le 7 décembre 2026) :
 
-- **Le bloc d'Aujourd'hui** est lu dans la copie locale seulement, donc visible hors ligne. Il apparaît, sous « À envoyer » et au-dessus des blocs de lecture, dès qu'un élément de la copie a été analysé après la date de revue de la copie (tout élément analysé avant une première revue), et compte ces éléments et les propositions de la copie (« 6 éléments rangés · 1 catégorie et 1 type proposés »). Sans un tel élément, il est absent, même s'il reste des propositions (RG-73, RG-100) ; tant que la copie ne connaît pas la date de revue, aussi. « Rien à lire » ne regarde que les deux blocs de lecture.
+- **Le bloc d'Aujourd'hui** est lu dans la copie locale seulement, donc visible hors ligne. Il apparaît, sous « À envoyer » et au-dessus de l'édition du matin et des blocs de lecture, dès qu'un élément de la copie a été analysé après la date de revue de la copie (tout élément analysé avant une première revue), et compte ces éléments et les propositions de la copie (« 6 éléments rangés · 1 catégorie et 1 type proposés »). Il tient sur une ligne ; ses nombres passent sous le titre quand la largeur ne suffit pas, jamais coupés (change `news-today`, 16 décembre 2026). Sans un tel élément, il est absent, même s'il reste des propositions (RG-73, RG-100) ; tant que la copie ne connaît pas la date de revue, aussi. « Rien à lire » ne regarde que les deux blocs de lecture et l'édition du matin : une édition à lire suffit à l'écarter.
 - **L'écran Revue** lit `GET /api/review` une fois par ouverture, jamais après un geste : la borne envoyée est celle de la liste vue (RG-71). Sans réseau, il dit « Pas de réseau » avec « Réessayer » ; rien de neuf : « Rien de neuf », « Terminer » restant offert. La liste et son ordre viennent de la revue ; ce qu'une carte montre (catégorie, type, tags, badges « Proposée » et « Proposé ») vient de la copie et suit chaque synchronisation.
 - **Les propositions** se traitent en un geste par les écritures de la [gestion du classement](#application-mobile) : « Accepter » écrit le statut `active` ; « Renommer » ouvre une invite « Renommer et accepter » dont le nouveau nom accepte la proposition, en une seule écriture (RG-72) ; « Fusionner » ouvre la feuille de fusion des rayons et sa confirmation. Une proposition traitée reste à sa place, en vert, avec ce qui a été fait, jusqu'à ce que l'écran soit quitté.
 - **« Terminer »**, en haut et en bas de la liste, sans confirmation, envoie le `reviewed_until` répondu par la revue affichée, tel quel, jamais l'heure du téléphone ni une valeur tirée de la copie (RG-71) ; puis l'appli demande une synchronisation et revient sur Aujourd'hui, où le bloc disparaît dès que la synchronisation apporte la nouvelle date de revue. Sans réponse, « Réessayer » renvoie le même corps : une date égale ne change rien. Une revue sans aucune date (rien d'analysé, jamais de revue) revient sans rien envoyer. Les propositions non traitées restent (RG-73). Textes et cas exacts : specs OpenSpec `review-screen` et `today`.
@@ -1515,7 +1544,7 @@ Textes et cas exacts : specs OpenSpec `capture-screen`, `today` et `library`.
 
 **Templates** : un par type ([ADR-0011](adr/0011-types-de-contenu-et-templates.md)) : code coloré et copiable (`tech_article`, `tutorial`, `generic`), versions en badges ; étapes toutes dépliées (`tutorial`) ; ingrédients à cocher et mode « Pas à pas » écran allumé (`recipe`) ; bouton « Ouvrir dans Plans » (`place`) ; template `generic` pour les types proposés ; une fiche illisible passe par le [repli](#fiche). Les libellés des sections sont ceux de l'[export](#export-markdown).
 
-**Hors ligne** : copie locale dans `expo-sqlite`, synchronisée par `/api/sync`, écritures mises en file et rejouées ([ADR-0018](adr/0018-lecture-hors-ligne.md)). Lecture et recherche : [Hors ligne](#hors-ligne). Les écritures d'un élément et les captures passent par la [file d'écritures](#file-décritures) ; la gestion du classement, elle, se fait en ligne seulement, sans file (ci-dessus).
+**Hors ligne** : copie locale dans `expo-sqlite`, synchronisée par `/api/sync`, écritures mises en file et rejouées ([ADR-0018](adr/0018-lecture-hors-ligne.md)). Lecture et recherche : [Hors ligne](#hors-ligne). Les écritures d'un élément, les éditions lues et les captures passent par la [file d'écritures](#file-décritures) ; la gestion du classement, elle, se fait en ligne seulement, sans file (ci-dessus).
 
 **Direction artistique** : style éditorial et sobre, typographie soignée, beaucoup d'air ; thèmes clair et sombre (automatique, forçable) ; couleur d'accent par catégorie ; animations discrètes (transition carte → fiche, retour haptique) ; taille du texte réglable en respectant iOS. Maquettes avant le code.
 
@@ -1550,6 +1579,36 @@ Code et conventions : [conventions de l'appli, « Swift de l'extension »](dev/c
 
 **Librairies prévues** : expo-router, TanStack Query, expo-sqlite, expo-symbols (icônes SF Symbols, accord de Ghislain le 3 décembre 2026) et expo-font, qu'elle exige (accord du 4 décembre 2026), expo-clipboard (« Copier » d'un bloc de code, puis « Coller » et « Copier » de la capture, accord de Ghislain le 7 décembre 2026), prismjs (coloration syntaxique, en JavaScript pur, accord de Ghislain le 7 décembre 2026) et expo-keep-awake (écran allumé du mode « Pas à pas », déjà installé par `expo` et déclaré, accord du 7 décembre 2026), expo-file-system (téléchargement de l'export, puis images des captures, déjà installé par `expo` et déclaré, accord de Ghislain le 7 décembre 2026), expo-image-picker (photo d'une capture, accord de Ghislain le 8 décembre 2026), react-native-reanimated, expo-haptics. Extension de partage en Swift, générée par `@bacons/apple-targets` ([ADR-0036](adr/0036-extension-de-partage-swift.md)).
 
+### L'édition dans l'appli
+
+Change `news-today` (E8-03, 16 décembre 2026), RG-122 à RG-124. Tout vient de la [copie locale](#éditions-du-matin-dans-la-copie), donc se lit hors ligne. Textes et cas exacts : spec OpenSpec `edition-screen`. Code : [conventions de l'appli](dev/conventions-app.md#organisation).
+
+**Le bloc d'Aujourd'hui** — sous « Revue de la nuit », au-dessus de « Reprendre la lecture » et « À lire ».
+
+- **En-tête** : « L'édition du matin », puis « 16 événements · 6 min de lecture ».
+- **Événement replié** : son titre, puis une ligne. En Actualités : « Majeur » ou « Important », et les médias. En Veille tech : le sujet, « À la une » pour le premier, et les médias. Les médias sont un nombre (« 3 médias »), ou le nom du seul.
+- **Événement déplié** : chaque phrase suivie de ses médias, puis « Aussi dans » pour les articles qu'aucune phrase ne cite. Deux articles d'un même média se distinguent : « Octet », « Octet (2) ». Plusieurs événements peuvent être dépliés ensemble.
+- **Surplus** : « Voir les 3 autres », au-delà de 6 Actualités et de 4 événements de Veille tech ; jamais pour un seul.
+- **Section vide** : « Rien de marquant. » ou « Rien d'utile à tes sujets. ». Section sans aucune phrase : « Les titres seuls, sans texte rédigé. ».
+- **Fin** : « C'est tout pour ce matin », « Prochaine édition vers 6 h 15. », puis « J'ai terminé ».
+- **Lien** : l'article s'ouvre hors de l'appli. Un lien qui n'est ni `http` ni `https` est un simple texte. Un échec se dit : « Impossible d'ouvrir l'article. ».
+
+**« J'ai terminé »** (RG-123) — l'édition se replie aussitôt sur « Édition du matin lue », et l'écran remonte en haut. Toucher cette ligne la rouvre sur place, sans « J'ai terminé ». La marque part par la [file d'écritures](#éditions-lues). Si l'iPhone ne peut pas la garder, l'édition se déplie de nouveau.
+
+**Ce que le bloc montre**, à l'heure de Paris :
+
+| Dans la copie | Avant 5 h | À partir de 5 h |
+| --- | --- | --- |
+| l'édition du [jour d'édition](glossary.md#veille), à lire | « L'édition d'hier », entière, qui finit par « Fin de l'édition » | « L'édition du matin », entière |
+| la même, lue | « Édition d'hier lue » | « Édition du matin lue » |
+| la même, sans événement | « Un jour calme : rien à raconter. » ou « Les sources n'ont pas pu être lues. », sans « J'ai terminé » | de même |
+| pas celle-là, mais une autre des 7 derniers jours | « Prochaine édition vers 6 h 15. » | de même jusqu'à 6 h 15, puis « L'édition de ce matin n'est pas encore arrivée. » ; « Pas d'édition aujourd'hui. » si le serveur l'a confirmé après midi |
+| aucune des 7 derniers jours | rien | rien |
+
+L'heure est relue à minuit et au retour au premier plan : une appli laissée ouverte à 5 h change au retour suivant.
+
+**« Matins précédents »** (RG-124) — une ligne à la fin du bloc, dans tous ses états, dès que la copie tient une autre édition des 7 derniers jours. La liste va du plus récent au plus ancien (« Mardi 15 décembre », « 16 événements » ou « Aucun événement ») ; vide, elle dit « Aucun matin précédent. ». Elle ne dit pas lesquelles ont été lues. Une édition partie de la copie, ou un lien vers un jour qui n'existe pas, dit « Cette édition n'est plus disponible. ».
+
 ### Fiche
 
 Change `item-fiche` (E5-04, socle, 7 décembre 2026 ; maquettes E1 à G6 validées par Ghislain le 7 décembre 2026), puis change `fiche-templates` (fin d'E5-04 : les cinq autres templates et la coloration du code ; maquettes H1 à J2 validées le 7 décembre 2026). Une carte ouvre la fiche de son élément, dans son onglet ; l'écran provisoire du change `library` (« La fiche arrive avec la prochaine version. ») n'existe plus. Textes et cas exacts : spec OpenSpec `item-fiche`.
@@ -1573,7 +1632,7 @@ Change `item-fiche` (E5-04, socle, 7 décembre 2026 ; maquettes E1 à G6 validé
 
 ### Hors ligne
 
-E5-09, change `offline-cache` (2 décembre 2026) : la lecture et la recherche sans réseau (RG-97, [ADR-0018](adr/0018-lecture-hors-ligne.md)). Change `item-fiche` (E5-04, 7 décembre 2026) : les **écritures d'un élément** sans réseau (RG-102), par la [file d'écritures](#file-décritures). Change `app-capture` (E5-05, 15 décembre 2026) : les **captures** de l'appli, par la même file (RG-06). Les images ne sont pas copiées : elles viennent à la demande, avec la [fiche](#fiche). Code : [conventions de l'appli, « Copie locale »](dev/conventions-app.md#copie-locale).
+E5-09, change `offline-cache` (2 décembre 2026) : la lecture et la recherche sans réseau (RG-97, [ADR-0018](adr/0018-lecture-hors-ligne.md)). Change `item-fiche` (E5-04, 7 décembre 2026) : les **écritures d'un élément** sans réseau (RG-102), par la [file d'écritures](#file-décritures). Change `app-capture` (E5-05, 15 décembre 2026) : les **captures** de l'appli, par la même file (RG-06). Change `news-today` (E8-03, 16 décembre 2026) : les [éditions du matin](#éditions-du-matin-dans-la-copie) des 7 derniers jours (RG-124), et leur marque « lue » par la même file (RG-123). Les images ne sont pas copiées : elles viennent à la demande, avec la [fiche](#fiche). Code : [conventions de l'appli, « Copie locale »](dev/conventions-app.md#copie-locale).
 
 **Copie locale** (`hippo-cache.db`) — une copie jetable de la bibliothèque de l'utilisateur. Chaque élément y garde l'`Item` tel que `GET /api/sync` l'a répondu ([synchronisation](#lecture-recherche-et-synchronisation)), écrit seulement par la synchronisation ; ce que les listes, filtres, compteurs et la recherche en montrent tient compte en plus des écritures en attente de la file. Les écrans la lisent toujours, même en ligne ; jamais l'API.
 
@@ -1583,12 +1642,12 @@ E5-09, change `offline-cache` (2 décembre 2026) : la lecture et la recherche sa
 - Couleur d'une catégorie : sa couleur ; sinon celle de la catégorie la plus proche au-dessus d'elle qui en a une ; sinon le `display_color` reçu pour la plus haute, dans la copie, au-dessus d'elle (elle-même si elle n'en a pas) (RG-59). Une catégorie recolorée ou décolorée change donc celles sous elle sans que le serveur les réécrive ; il réécrit pourtant celles qui en héritent (E4-07, [catégories](#catégories)), pour que sa propre réponse ne change jamais sans que la synchronisation le dise. La copie n'en dépend pas.
 - Icône d'une catégorie (RG-130) : la même règle, avec `icon` puis `display_icon`, et le dossier à défaut. Les deux sont lues dans la réponse gardée en JSON : une copie remplie avant les icônes montre des dossiers, puis la synchronisation suivante la complète, sans la refaire.
 - Dossier `Library/Caches` de l'appli, hors des sauvegardes iCloud et ordinateur de l'iPhone (RG-92). iOS peut vider ce dossier faute de place : l'appli resynchronise alors tout.
-- Liée à son serveur et à son token par une empreinte (16 octets d'un SHA-256 de l'URL et du token ; le token n'est jamais gardé) : une copie remplie pour une autre empreinte est vidée et resynchronisée (RG-90).
+- Liée à son serveur et à son token par une empreinte (16 octets d'un SHA-256 de l'URL et du token ; le token n'est jamais gardé) : une copie remplie pour une autre empreinte est vidée, éditions comprises, et resynchronisée (RG-90).
 - Les éléments privés y sont comme les autres (RG-11). Rien de la copie n'est loggé ni envoyé ailleurs ; rien ne va à l'IA (RG-12).
 - **Pour le bloc de la revue** (change `review`, E5-06) : chaque élément garde sa date d'analyse en millisecondes (`analyzed_ms`, nulle s'il n'a jamais été analysé), remplacée par chaque ligne reçue ; la copie garde la date de revue (`last_review_at`) de la **dernière page** de la dernière synchronisation, remplacée et jamais maximisée, comparée comme un instant. Une dernière page sans ce membre (un serveur plus ancien) ou avec une valeur illisible la laisse **inconnue**, sans faire échouer la synchronisation ; une synchronisation coupée avant sa dernière page la garde. Une copie remplie pour une autre empreinte l'oublie. La revue elle-même se fait en ligne seulement ([Revue de la nuit](#application-mobile)).
-- **Schéma versionné** (`PRAGMA user_version`) : une copie plus ancienne est migrée en une transaction, ses lignes, son jeton et une complète interrompue gardés ; la version 2 ajoute la date d'analyse, déduite de l'`Item` déjà gardé, sans synchronisation complète, et la date de revue, inconnue jusqu'à la synchronisation suivante. Une version inconnue ou une migration qui échoue efface la copie, qui se resynchronise.
+- **Schéma versionné** (`PRAGMA user_version`) : une copie plus ancienne est migrée en une transaction, ses lignes, son jeton et une complète interrompue gardés ; la version 2 ajoute la date d'analyse, déduite de l'`Item` déjà gardé, sans synchronisation complète, et la date de revue, inconnue jusqu'à la synchronisation suivante ; la version 3 ajoute les éditions, vides jusqu'à la synchronisation suivante. Une version inconnue ou une migration qui échoue efface la copie, qui se resynchronise.
 
-**Déclencheurs** — l'ouverture de l'appli, chaque retour au premier plan, et la demande d'un écran (tirer pour rafraîchir, dans la Bibliothèque, rayons et listes ; « Réessayer », sans copie ; « Synchroniser maintenant », dans Réglages). Une seule synchronisation à la fois : une demande pendant qu'une tourne en lance **une seule** à la suite, pour qu'une capture partagée entre-temps ne soit jamais manquée. Passer en arrière-plan annule la synchronisation en cours, sans afficher « hors ligne ». Ni minuterie, ni synchronisation en arrière-plan.
+**Déclencheurs** — l'ouverture de l'appli, chaque retour au premier plan, et la demande d'un écran (tirer pour rafraîchir, dans la Bibliothèque, rayons et listes ; « Réessayer », sans copie ; « Synchroniser maintenant », dans Réglages). Une seule synchronisation à la fois : une demande pendant qu'une tourne en lance **une seule** à la suite, pour qu'une capture partagée entre-temps ne soit jamais manquée. Passer en arrière-plan annule la synchronisation en cours, et le rafraîchissement des éditions, sans afficher « hors ligne ». Ni minuterie, ni synchronisation en arrière-plan.
 
 **Application des pages** :
 
@@ -1602,7 +1661,7 @@ E5-09, change `offline-cache` (2 décembre 2026) : la lecture et la recherche sa
 
 **Reprise d'une complète interrompue** — le curseur de la dernière page appliquée est gardé avec elle ; la synchronisation suivante repart de ce curseur, sans jeton. Un `400` ou un `410` sur ce curseur efface la copie suivante et recommence la complète depuis le début, une fois.
 
-**État de la synchronisation**, montré par les écrans :
+**État de la synchronisation**, montré par les écrans. Il ne parle que de la bibliothèque, jamais des [éditions](#éditions-du-matin-dans-la-copie) :
 
 | État | Quand | Copie |
 | --- | --- | --- |
@@ -1615,18 +1674,43 @@ E5-09, change `offline-cache` (2 décembre 2026) : la lecture et la recherche sa
 | échec | `500`, un autre statut, une réponse qui n'est pas une page | gardée ; pas de nouvel essai en boucle, le déclencheur suivant réessaie |
 | copie indisponible | la copie ne peut pas s'ouvrir (dossier inattendu, SQLite sans FTS5) | aucune |
 
+#### Éditions du matin dans la copie
+
+Change `news-today` (E8-03, 16 décembre 2026), RG-124. La copie garde les éditions des 7 derniers jours, celle du jour comprise, à la date de Paris. Elles ne passent pas par `/api/sync` : elles ont [leurs propres routes](#lire-une-édition). Code : [conventions de l'appli, « Copie locale »](dev/conventions-app.md#copie-locale).
+
+**Quand** — après une synchronisation qui finit à jour ou en échec. Pas après « hors ligne », « token refusé » ou une annulation. Si une autre synchronisation suit aussitôt, c'est après elle.
+
+**Comment** :
+
+1. L'appli demande la liste. Un `404` (un serveur plus ancien que l'appli), une autre erreur ou une réponse illisible ne change rien. Les jours hors des 7 de l'iPhone sont ignorés.
+2. Une édition absente de la liste quitte la copie. Une édition lue sur un autre iPhone devient lue, sans être redemandée.
+3. L'appli demande une à une les éditions qui manquent, la plus récente d'abord, et garde chacune dès qu'elle arrive. Une édition refaite (un autre `made_at`) remplace l'ancienne, lisible jusque-là.
+4. Quand plus rien ne manque, la copie retient l'heure de la liste. Sans cette heure, l'appli ne peut pas affirmer qu'un jour n'a pas d'édition.
+
+**Quand ça échoue** — rien n'est dit, et la synchronisation suivante reprend ce qui manque.
+
+| Cas | Effet |
+| --- | --- |
+| le serveur répond à une édition par une erreur, ou par autre chose qu'une édition | elle est sautée, les suivantes sont demandées |
+| pas de réponse, ou 30 s dépassées | arrêt ; les éditions déjà reçues restent |
+| une synchronisation commence, ou l'appli passe en arrière-plan | arrêt, de même |
+
+**La bibliothèque n'attend jamais les éditions** — la synchronisation est finie, et le rejeu part, sans attendre les éditions. Le prix : une écriture acceptée pendant ce temps demande une synchronisation, et l'édition en cours de réception est redemandée.
+
+**Effacement** — à l'ouverture de l'appli et au début de chaque synchronisation, même sans réseau, les éditions de plus de 7 jours sont supprimées. Leur texte est écrasé dans le fichier de la copie. Il peut rester dans le journal de SQLite jusqu'à l'ouverture suivante de l'appli, qui le vide. Une synchronisation complète ne touche pas aux éditions.
+
 #### File d'écritures
 
-Change `item-fiche` (E5-04, 7 décembre 2026), RG-102. L'épingle, les annotations, la position et le statut de lecture forcé, le type, la catégorie et les tags d'un élément s'écrivent d'abord dans la **file d'écritures** de l'iPhone, s'affichent tout de suite, et partent au serveur par le **rejeu**, avec ou sans réseau. Supprimer, analyser maintenant et relancer ne passent jamais par la file : ils demandent le réseau. Depuis le change `app-capture` (E5-05, 15 décembre 2026), la file garde aussi les [captures à envoyer](#captures-à-envoyer).
+Change `item-fiche` (E5-04, 7 décembre 2026), RG-102. L'épingle, les annotations, la position et le statut de lecture forcé, le type, la catégorie et les tags d'un élément s'écrivent d'abord dans la **file d'écritures** de l'iPhone, s'affichent tout de suite, et partent au serveur par le **rejeu**, avec ou sans réseau. Supprimer, analyser maintenant et relancer ne passent jamais par la file : ils demandent le réseau. Depuis le change `app-capture` (E5-05, 15 décembre 2026), la file garde aussi les [captures à envoyer](#captures-à-envoyer) ; depuis le change `news-today` (E8-03, 16 décembre 2026), les [éditions lues](#éditions-lues).
 
-**La file** (`hippo-writes.db`) — un fichier à part, à côté de la copie dans `Library/Caches` (hors des sauvegardes, RG-92), avec sa propre version de schéma ; jamais effacé avec la copie, qui reste jetable. Liée à la même empreinte de serveur et de token que la copie, jamais au token lui-même : ouverte avec une autre empreinte, elle est vidée, captures et images comprises (RG-90). **Version 2** : une file plus ancienne est migrée en une transaction, tout ce qui y attend gardé ; seule une version plus récente, ou une migration qui échoue, la recrée vide. La copie et la file s'ouvrent ensemble ; l'une indisponible rend la copie indisponible. Elle garde, par élément :
+**La file** (`hippo-writes.db`) — un fichier à part, à côté de la copie dans `Library/Caches` (hors des sauvegardes, RG-92), avec sa propre version de schéma ; jamais effacé avec la copie, qui reste jetable. Liée à la même empreinte de serveur et de token que la copie, jamais au token lui-même : ouverte avec une autre empreinte, elle est vidée, captures, images et éditions lues comprises (RG-90). **Version 3** : une file plus ancienne est migrée en une transaction, tout ce qui y attend gardé ; seule une version plus récente, ou une migration qui échoue, la recrée vide. La copie et la file s'ouvrent ensemble ; l'une indisponible rend la copie indisponible. Elle garde, par élément :
 
 - **une ligne par champ** (épingle, annotations, catégorie, type, tags), son corps `PATCH /api/items/{id}` exact, réduit à ce champ : une nouvelle écriture du même champ remplace la ligne en attente et passe en fin de file (pour un champ, la dernière gagne, RG-102). Annotations rognées à leurs bords (RG-09), vides effacées (`null`) ; tags déjà normalisés (RG-58), cinq au plus ; À trier est la catégorie `null` ;
 - **au plus deux lignes de lecture**, dans cet ordre, pour que le serveur finisse dans l'état que RG-75 donne aux gestes dans leur ordre : une ligne « Non lu » (`{"read_status":"to_read"}`), qui remplace toutes les lignes de lecture d'avant ; puis une ligne de lecture, où « Lu » et la position fusionnent (`{"read_status":"read","read_progress":p}` : le serveur donne le même état que les deux envois successifs). Une position après « Non lu » est donc une seconde requête. Chaque position garde la date d'analyse de la fiche sur laquelle elle a été mesurée.
 
 **Ce que montre la copie** — l'élément tel que le serveur l'a répondu, ses écritures de la file appliquées dans leur ordre, la lecture recalculée comme le serveur le fera (RG-75), datée du moment du geste. Une position mesurée sur une autre fiche que celle de la copie est ignorée (RG-62). Un tag nouveau d'une écriture, que la copie ne connaît pas encore, est cherché et nommé tout de suite, mais ne compte dans aucun filtre ni compteur avant la synchronisation qui apporte le tag. Chaque page appliquée, le remplacement d'une copie complète et l'ouverture de l'appli montrent de nouveau les écritures en attente.
 
-**Rejeu** — après chaque synchronisation qui finit à jour (donc à l'ouverture et à chaque retour au premier plan) et après chaque écriture ou capture mise en file ; jamais pendant une synchronisation (demandé pendant l'une, il attend sa fin à jour) ; jamais deux à la fois. Il envoie d'abord les écritures d'éléments en attente dans leur ordre, puis les [captures à envoyer](#captures-à-envoyer), une requête à la fois, chacune bornée à 15 s (330 s pour une image) ; l'ordre ne compte qu'au sein d'un élément. Avant d'envoyer une position, il compare sa date d'analyse à celle de la copie : différente, la position est abandonnée sans rien dire, un « Lu » envoyé avec elle gardé. Après un rejeu qui a reçu au moins une réponse, une synchronisation de plus est demandée. Aucune détection du réseau : une écriture faite sans réseau coûte une requête qui échoue.
+**Rejeu** — après chaque synchronisation qui finit à jour (donc à l'ouverture et à chaque retour au premier plan) et après chaque écriture, édition lue ou capture mise en file ; jamais pendant une synchronisation (demandé pendant l'une, il attend sa fin à jour) ; jamais deux à la fois. Il envoie d'abord les écritures d'éléments en attente dans leur ordre, puis les [éditions lues](#éditions-lues), puis les [captures à envoyer](#captures-à-envoyer), une requête à la fois, chacune bornée à 15 s (330 s pour une image) ; l'ordre ne compte qu'au sein d'un élément. Avant d'envoyer une position, il compare sa date d'analyse à celle de la copie : différente, la position est abandonnée sans rien dire, un « Lu » envoyé avec elle gardé. Après un rejeu qui a reçu au moins une réponse, une synchronisation de plus est demandée. Aucune détection du réseau : une écriture faite sans réseau coûte une requête qui échoue.
 
 | Réponse à une écriture d'élément | Effet |
 | --- | --- |
@@ -1638,6 +1722,19 @@ Change `item-fiche` (E5-04, 7 décembre 2026), RG-102. L'épingle, les annotatio
 
 Une analyse immédiate réussie abandonne les positions en attente de son élément ; une suppression réussie, toutes ses écritures. Les écritures d'un élément privé se rejouent comme les autres, vers le serveur seulement (RG-12). Rien de la file ni du rejeu n'est loggé : ni valeur, ni nom de tag, ni annotation, ni id, ni token.
 
+##### Éditions lues
+
+Change `news-today` (E8-03, 16 décembre 2026), RG-123. « J'ai terminé » s'écrit dans la file (table `edition_reads`, une ligne par jour), avec ou sans réseau. La copie montre tout de suite l'édition lue, et le rejeu envoie `PUT /api/editions/{date}/read`. La première fois compte : finir deux fois la même édition n'envoie qu'une requête.
+
+| Réponse à une édition lue | Effet |
+| --- | --- |
+| `2xx` | acceptée ; gardée dans la file jusqu'à la première liste des éditions demandée **après** la réponse, pour qu'une liste plus ancienne ne la remontre pas « non lue » |
+| `404` (édition supprimée), tout autre `4xx` que `401`, `408` et `429` | abandonnée sans rien dire |
+| `408`, `429`, `5xx`, réponse illisible | gardée pour le rejeu suivant ; celui-ci **continue** avec les autres éditions et les captures |
+| `401`, pas de réponse, 15 s | arrêt, tout gardé |
+
+Limite acceptée : la marque ne nomme qu'un jour. Une édition finie sans réseau, puis refaite le même matin après le retour d'une sauvegarde, est marquée lue sans l'avoir été.
+
 ##### Captures à envoyer
 
 Change `app-capture` (E5-05, 15 décembre 2026), RG-06. Toute capture faite dans l'appli, avec ou sans réseau, est d'abord écrite dans la file (table `captures`), puis envoyée par le rejeu. Code : [conventions de l'appli, « Copie locale »](dev/conventions-app.md#copie-locale).
@@ -1645,7 +1742,7 @@ Change `app-capture` (E5-05, 15 décembre 2026), RG-06. Toute capture faite dans
 - **Identifiant de capture** (RG-08) : un ULID tiré au moment de la capture (48 bits d'horloge en millisecondes, 80 bits de hasard donnés par SQLite), gardé pour tous les envois.
 - **Corps** : construit une fois, à la capture, et renvoyé tel quel. Un lien ou une note part en JSON (`url` ou `note`, `user_note` si elle n'est pas vide, `is_private`, `client_id`, `source: manual`), textes rognés (RG-09) ; une image part en `multipart/form-data`, ses octets inchangés, sous le nom `<client_id>.<format>` : le nom de la photo ne quitte jamais l'iPhone.
 - **Image** : une copie de la photo attend dans `Library/Caches/captures/`, hors des sauvegardes (RG-92), jusqu'à ce que la capture soit acceptée, retirée ou abandonnée. Au lancement, tout de suite, les photos qu'une appli tuée a laissées en cours de choix ou d'envoi sont effacées ; puis, la file ouverte, les images sans capture ; une capture pas encore acceptée dont iOS a effacé l'image est abandonnée, et l'appli le dit une fois. Le rejeu le vérifie encore avant chaque envoi.
-- **Ordre** : après les écritures d'éléments (une épingle n'attend pas une image de 20 Mo), puis dans l'ordre où les captures ont été faites.
+- **Ordre** : après les écritures d'éléments et les éditions lues (une épingle n'attend pas une image de 20 Mo), puis dans l'ordre où les captures ont été faites.
 
 | Réponse à une capture | Effet |
 | --- | --- |
@@ -1665,10 +1762,10 @@ Une capture pas encore partie ou refusée peut être retirée pour de bon, son i
 
 **Limites acceptées** (RG-102, décidé avec Ghislain le 7 décembre 2026) :
 
-- les écritures et les captures pas encore parties sont perdues si iOS vide `Library/Caches` faute de place, si l'appli est reconstruite avec un autre token ou un autre serveur, ou si une version plus ancienne de l'appli rencontre une file d'une version plus récente (elle la recrée vide) ;
+- les écritures, les éditions lues et les captures pas encore parties sont perdues si iOS vide `Library/Caches` faute de place, si l'appli est reconstruite avec un autre token ou un autre serveur, ou si une version plus ancienne de l'appli rencontre une file d'une version plus récente (elle la recrée vide) ;
 - les dates du serveur (`read_at`, `read_progress_at`, `updated_at`) sont celles du rejeu, pas du geste ; la copie montre l'heure du geste jusqu'à la synchronisation ;
 - une écriture de tags envoie des noms : un tag fusionné ou renommé sur le serveur entre-temps est recréé sous l'ancien nom (RG-74 : un nom tapé à la main est un nouveau tag) ;
-- une écriture ou une capture qui reçoit toujours `500` bloque tout ce qui la suit dans le rejeu jusqu'à ce que le serveur réponde : les écritures passant d'abord, une seule retient aussi **toutes les captures**, qui restent « Pas encore envoyée ».
+- une écriture ou une capture qui reçoit toujours `500` bloque tout ce qui la suit dans le rejeu jusqu'à ce que le serveur réponde : les écritures passant d'abord, une seule retient aussi les éditions lues et **toutes les captures**, qui restent « Pas encore envoyée ». Une édition lue qui reçoit `500` ne retient rien.
 
 **Recherche locale** — toujours sur la copie, même en ligne (décidé avec Ghislain le 2 décembre 2026). Elle reproduit celle du serveur ([liste et recherche](#lecture-recherche-et-synchronisation), RG-95) : mêmes mots (découpés sur les espaces, un mot sans lettre ni chiffre ignoré), même expression FTS5 (chaque mot entre guillemets suivi de `*`), même tokenizer `unicode61 remove_diacritics 2`, même ordre (bm25, le titre pesant 10, puis du plus récent au plus ancien). Les filtres suivent RG-96, comme le serveur. Sans recherche, l'ordre est le sien, du plus récent au plus ancien, mais les listes de la Bibliothèque demandent les épinglés en tête quel que soit le filtre, À trier excepté (RG-77, RG-131), quand `GET /api/items` ne le fait que dans une catégorie : l'appli ne liste pas par cette route. L'**index local** porte les mêmes colonnes que l'[index de recherche](#modèle-de-données) du serveur ; le [texte de recherche](#écriture-dune-réponse-valide) n'est pas dans le contrat : l'appli aplatit elle-même la fiche de l'`Item` reçu, par `searchText.ts`, miroir de `SearchText` (`backend/internal/analysis/searchtext.go`). Les deux se citent l'un l'autre ; un changement de l'un se reporte dans l'autre. De petits écarts avec le serveur sont acceptés (l'ordre des membres d'une fiche reçue peut changer l'adjacence de deux mots).
 
@@ -1751,11 +1848,11 @@ Le détail des étapes est dans la [backlog](backlog.md).
 - **Articles de veille** : à part des éléments ; seul un article gardé suit le pipeline des captures, avec la source `rss` ([ADR-0041](adr/0041-articles-de-veille-a-part.md)).
 - **Sources de départ** : toutes actives dès le départ ([relevé](#relevé-des-sources-de-veille)), sans les releases GitHub, que le `robots.txt` de github.com refuse ; ajout manuel possible.
 - **Sujets** déclarés en langage naturel : [cinq au départ](prompt/edition/README.md#les-cinq-sujets), leur choix dans l'appli avec `news-sources`.
-- **[Édition du matin](#édition-du-matin)** : l'actualité générale d'abord, la veille tech en dessous. Longueur, pertinence, à la une et phrases rédigées : RG-114 et RG-117 à RG-121. Restent à faire : le temps de lecture affiché, la notification locale.
+- **[Édition du matin](#édition-du-matin)** : l'actualité générale d'abord, la veille tech en dessous. Longueur, pertinence, à la une et phrases rédigées : RG-114 et RG-117 à RG-121. Lecture dans Aujourd'hui : RG-122 à RG-124 ([écrans](#lédition-dans-lappli)). Reste à faire : la notification locale.
 - **Actualités** : sources de lignes éditoriales variées, chaque événement lié à ses sources.
 - **Importance** : pour les actualités uniquement, sans alerte en temps réel (RG-117).
 - **Regroupement** : dix articles sur la même annonce donnent un seul groupe avec toutes les sources. Un sujet suivi ne prend pas plus de deux places (RG-118).
-- **Rétention** : articles non gardés supprimés après 30 jours (RG-113) ; trace légère conservée (lien, sujet, ouvert ou ignoré), à régler avec le change `news-today`.
+- **Rétention** : articles non gardés supprimés après 30 jours (RG-113), sans trace (RG-124).
 - **Plus tard** : suggestions de sujets une fois par semaine (3 au maximum, avec leur raison), rubrique « Ça monte », radar techno personnel.
 
 ## Points ouverts

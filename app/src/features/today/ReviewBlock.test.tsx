@@ -1,3 +1,6 @@
+import { act } from 'expo-router/testing-library';
+import { Dimensions } from 'react-native';
+
 import {
   aCategory,
   aContentType,
@@ -6,7 +9,15 @@ import {
 } from '@/features/offline/__fixtures__/builders';
 import { answers } from '@/features/offline/__fixtures__/fakeServer';
 import { tearDown } from '@/features/offline/__fixtures__/harness';
-import { headerTitles, inTab, press, renderApp, shownTab } from '@/testing/renderApp';
+import {
+  headerTitles,
+  inTab,
+  press,
+  renderApp,
+  shownTab,
+  styleOf,
+  within,
+} from '@/testing/renderApp';
 import { analysed, at, drawnBefore, MONDAY, TITLE } from '@/features/review/__fixtures__/review';
 
 afterEach(async () => {
@@ -186,5 +197,35 @@ describe('The block opens the review', () => {
     expect(app.pathname()).toBe('/review');
     expect(shownTab()).toBe('today');
     expect(headerTitles()).toContain(TITLE);
+  });
+});
+
+describe('The review of the night holds on one line', () => {
+  const window = Dimensions.get('window');
+  const setFontScale = (fontScale: number) =>
+    act(async () => Dimensions.set({ window: { ...window, fontScale } }));
+  afterEach(() => setFontScale(window.fontScale));
+
+  test.each([
+    ['the standard text size', 1],
+    ['an accessibility size', 2],
+  ])('The review is one row with its whole text, at %s', async (_name, scale) => {
+    await setFontScale(scale);
+    await showToday({
+      items: Array.from({ length: 6 }, () => anItem({ analyzed_at: at('03:00') })),
+      categories: [aCategory(7, 'Kubernetes', { status: 'proposed' })],
+      contentTypes: [aContentType('video_guide', 'Guide vidéo', { status: 'proposed' })],
+      lastReviewAt: at('02:00'),
+    });
+
+    // The moon gives its width to the words, which would be cut without it.
+    expect(today().queryAllByTestId('review-icon')).toHaveLength(scale === 1 ? 1 : 0);
+    const row = today().getByTestId('review-texts');
+    expect(styleOf(row)).toMatchObject({ flexDirection: 'row', flexWrap: 'wrap' });
+    for (const text of [TITLE, '6 éléments rangés · 1 catégorie et 1 type proposés']) {
+      const drawn = within(row).getByText(text);
+      expect(drawn).toBeVisible();
+      expect(drawn.props.numberOfLines).toBeUndefined();
+    }
   });
 });

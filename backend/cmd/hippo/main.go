@@ -40,6 +40,7 @@ import (
 	"github.com/ghislain95/hippo/backend/internal/classification"
 	"github.com/ghislain95/hippo/backend/internal/config"
 	"github.com/ghislain95/hippo/backend/internal/editing"
+	"github.com/ghislain95/hippo/backend/internal/edition"
 	"github.com/ghislain95/hippo/backend/internal/export"
 	"github.com/ghislain95/hippo/backend/internal/extraction"
 	"github.com/ghislain95/hippo/backend/internal/httpapi"
@@ -276,13 +277,15 @@ func runWith(ctx context.Context, args []string, getenv func(string) string, std
 	}
 
 	server := newServer(cfg.HTTPAddr, httpapi.NewServer(httpapi.Options{
-		Store:      st,
-		Auth:       auth.NewSingleUser(userID, tokenHash),
-		Capture:    capture.NewService(st, worker, paris, logger),
-		Assets:     st,
-		Items:      editing.NewService(st, paris, logger),
-		Library:    library.NewService(st, time.Now),
-		Reviews:    review.NewService(st),
+		Store:   st,
+		Auth:    auth.NewSingleUser(userID, tokenHash),
+		Capture: capture.NewService(st, worker, paris, logger),
+		Assets:  st,
+		Items:   editing.NewService(st, paris, logger),
+		Library: library.NewService(st, time.Now),
+		Reviews: review.NewService(st),
+		// With the watch on or off: what it made stays readable (news-today design D3).
+		Editions:   edition.NewReader(st, time.Now, paris),
 		Categories: classification.NewService(st, logger),
 		// The statistics compare the month's spend to the very budget of the analysis guards.
 		Stats: stats.NewService(st, stats.Config{Now: time.Now, Location: paris, BudgetUSD: cfg.MonthlyBudgetUSD}),

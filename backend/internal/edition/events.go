@@ -14,9 +14,10 @@ import (
 const (
 	// maxOfTopic is the number of events of one followed topic (RG-118).
 	maxOfTopic = 2
-	// maxWords is what the titles and sentences of an edition hold: 6 minutes at the 230 words a
-	// minute of RG-25 (RG-114).
-	maxWords = 6 * 230
+	// wordsPerMinute is the reading speed of RG-25.
+	wordsPerMinute = 230
+	// maxWords is what the titles and sentences of an edition hold: 6 minutes (RG-114).
+	maxWords = 6 * wordsPerMinute
 	// maxGeneralSentences and maxTechSentences are the number of sentences of an event of each
 	// section (RG-114).
 	maxGeneralSentences = 3
@@ -218,9 +219,6 @@ func techWatch(s sortedEvents, topics []Topic) []*event {
 	return kept
 }
 
-// shownTitle is the title an event is shown with: its own, or the one of its first article.
-func (e *event) shownTitle() string { return cmp.Or(e.title, e.articles[0].Title) }
-
 // shorten cuts the events of an edition, in their order, to its length, and returns the number of
 // sentences it removed: those beyond the number of their section, then, while the whole is too
 // long, the last one of an event, from the last event to the first, and again. The first sentence
@@ -236,10 +234,7 @@ func shorten(general, tech []*event) (cut int) {
 			e.sentences = e.sentences[:most]
 			cut += extra
 		}
-		words += wordCount(e.shownTitle())
-		for _, s := range e.sentences {
-			words += wordCount(s.Text)
-		}
+		words += shownWords(shownTitle(e.title, e.articles[0].EditionArticle), e.sentences)
 	}
 	for removed := true; removed; {
 		removed = false

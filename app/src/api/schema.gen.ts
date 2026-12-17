@@ -373,6 +373,87 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/editions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The editions of the last seven days
+         * @description The editions of the user whose day is today or one of the six days before, in Paris
+         *     (RG-124), the latest first; an empty list when there is none, whether the watch is on or
+         *     off. A day without edition is not filled.
+         *
+         *     It tells what changed without sending any edition again: an edition never changes once
+         *     made, but for `read_at`. An edition of a day the app holds with another `made_at` was
+         *     made again, after a backup was put back.
+         *
+         *     The editions are apart from `syncChanges`, which answers nothing of them (RG-113). Not
+         *     paginated: 7 at most.
+         */
+        get: operations["listEditions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/editions/{date}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The day of the edition, in Paris. */
+                date: components["parameters"]["EditionDate"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Read an edition
+         * @description The edition of a day, whole (RG-114 to RG-119, RG-122). Any edition still kept is
+         *     answered, until the nightly deletion that follows its 30 days, even one that
+         *     `listEditions` no longer holds. `404` for a day without edition, whose edition was deleted, or that only another
+         *     user has (RG-90).
+         */
+        get: operations["getEdition"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/editions/{date}/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The day of the edition, in Paris. */
+                date: components["parameters"]["EditionDate"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Mark an edition as read
+         * @description Records that the user finished the edition (RG-123), at the server's time. Sent again, by
+         *     this iPhone or another one, it answers the same and keeps the first date. Any edition
+         *     still kept can be marked, even one that `listEditions` no longer holds. Nothing else of
+         *     the edition changes, nor the date of the last review (RG-71). No body.
+         */
+        put: operations["markEditionRead"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/categories": {
         parameters: {
             query?: never;
@@ -1358,6 +1439,84 @@ export interface components {
              */
             last_review_at: string;
         };
+        /** @description A morning edition, without what it tells. */
+        EditionHead: {
+            /**
+             * Format: date
+             * @description The day of the edition, in Paris; one edition a day.
+             */
+            date: string;
+            /**
+             * Format: date-time
+             * @description When the edition was made. Another value for the same day is another edition.
+             */
+            made_at: string;
+            /**
+             * Format: date-time
+             * @description When the user first marked the edition read (RG-123); null until then.
+             */
+            read_at: string | null;
+        };
+        EditionList: {
+            /** @description The latest first. */
+            editions: components["schemas"]["EditionHead"][];
+        };
+        /** @description A morning edition, whole. It holds public articles only, and never changes but for `read_at`. */
+        Edition: {
+            /**
+             * Format: date
+             * @description The day of the edition, in Paris.
+             */
+            date: string;
+            /**
+             * Format: date-time
+             * @description When the edition was made.
+             */
+            made_at: string;
+            /**
+             * Format: date-time
+             * @description When the user first marked the edition read (RG-123); null until then.
+             */
+            read_at: string | null;
+            /** @description True when no source could be read since the edition before, which tells an empty edition from the one of a calm day (RG-114). */
+            sources_failed: boolean;
+            /** @description Reading time of the titles and the sentences, at the speed of RG-25, rounded up; null without any event. */
+            reading_minutes: number | null;
+            /** @description The events of the general news, in their order (RG-115, RG-117). */
+            general: components["schemas"]["EditionStory"][];
+            /** @description The events of the tech watch, in their order (RG-118). */
+            tech: components["schemas"]["EditionStory"][];
+        };
+        /**
+         * @description The importance of an event of the general news, the lowest first (RG-117).
+         * @enum {string}
+         */
+        EditionImportance: "info" | "notable" | "important" | "major";
+        /** @description An event of an edition, told by one article or more. */
+        EditionStory: {
+            /** @description The title to show - the one written for the event, else the one of its first article. */
+            title: string;
+            /** @description Null in the tech watch, and for an event the AI did not judge. */
+            importance: components["schemas"]["EditionImportance"] | null;
+            /** @description The name of the followed topic of an event of the tech watch (RG-118), to show as is; null without any, or when the service no longer knows it. */
+            topic: string | null;
+            /** @description What the AI wrote of the event, the most important first; empty when the event is shown by its articles alone (RG-116). */
+            sentences: components["schemas"]["EditionSentence"][];
+            /** @description Every article of the event, the first published first. */
+            articles: components["schemas"]["EditionArticle"][];
+        };
+        EditionSentence: {
+            text: string;
+            /** @description The articles the sentence comes from (RG-119), by their position in `articles`, from 1. */
+            sources: number[];
+        };
+        EditionArticle: {
+            /** @description The publisher, to show as is. */
+            media: string;
+            title: string;
+            /** @description Link to the article, `http` or `https`. */
+            url: string;
+        };
         /** @description The authenticated user's statistics, read in one snapshot of the database (RG-90). */
         Stats: {
             /** @description The number of the user's live items at each processing status, private items included; a deleted item counts nowhere, and a status without items is 0. */
@@ -1672,6 +1831,8 @@ export interface components {
         CategoryId: number;
         TagId: number;
         ContentTypeKeyPath: components["schemas"]["ContentTypeKey"];
+        /** @description The day of the edition, in Paris. */
+        EditionDate: string;
     };
     requestBodies: never;
     headers: never;
@@ -2025,6 +2186,85 @@ export interface operations {
             /** @description `about:blank` for a body that breaks this contract (no body, `{}`, undeclared member, data after the value, a `reviewed_until` that is null, not a date-time, the zero date `0001-01-01T00:00:00Z` or outside years 1 to 9999 in UTC). Nothing is recorded. */
             400: components["responses"]["Problem"];
             401: components["responses"]["Unauthorized"];
+        };
+    };
+    listEditions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The editions, without what they tell. */
+            200: {
+                headers: {
+                    /** @description Always `no-store`. */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EditionList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    getEdition: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The day of the edition, in Paris. */
+                date: components["parameters"]["EditionDate"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The edition. */
+            200: {
+                headers: {
+                    /** @description Always `no-store`. */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Edition"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    markEditionRead: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The day of the edition, in Paris. */
+                date: components["parameters"]["EditionDate"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The edition marked, without what it tells. */
+            200: {
+                headers: {
+                    /** @description Always `no-store`. */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EditionHead"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
         };
     };
     listCategories: {

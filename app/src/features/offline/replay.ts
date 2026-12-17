@@ -1,5 +1,7 @@
 import { CaptureReplay, type CaptureReplayDeps } from '@/features/offline/captureReplay';
+import { boundedRequest } from '@/features/offline/boundedRequest';
 import type { CacheExecutor } from '@/features/offline/db/CacheDb';
+import type { EditionReads } from '@/features/offline/queue/EditionReads';
 import type { FieldKind, QueuedWrite, ReadingKind } from '@/features/offline/queue/WriteQueue';
 import { RETRIED_LATER, WRITE_TIMEOUT_MS } from '@/features/offline/replayRules';
 import type { Stores } from '@/features/offline/sync';
@@ -14,7 +16,12 @@ type Answer =
   | { kind: 'accepted' }
   | { kind: 'gone' }
   | { kind: 'refused'; problemType: string }
-  /** 401, 408, 429, 5xx, no answer, the bound reached: the replay stops, every row kept. */
+  /**
+   * 408, 429, 5xx, a body that is not JSON: kept. After an item write the replay stops, after the
+   * mark of an edition it goes on.
+   */
+  | { kind: 'later' }
+  /** 401, no answer, the bound reached: the replay stops, every row kept. */
   | { kind: 'stop' };
 
 export type ReplayerDeps = CaptureReplayDeps & {
@@ -28,11 +35,11 @@ export type ReplayerDeps = CaptureReplayDeps & {
 };
 
 /**
- * Sends the queue to the server, the pending writes first, then the captures (item-fiche design
- * D6, app-capture design D3: a pin does not wait for an image of 20 MB): asked after each local
- * write and at the end of each sync that ends up to date; never during a sync (asked meanwhile,
- * it waits for the end of one that ends up to date); never two at a time, a replay asked while
- * one runs running once after it.
+ * Sends the queue to the server, the pending writes first, then the finished editions, then the
+ * captures (item-fiche design D6, news-today design D5, app-capture design D3: neither a pin nor
+ * « J'ai terminé » waits for an image of 20 MB): asked after each local write and at the end of each
+ * sync that ends up to date; never during a sync (asked meanwhile, it waits for the end of one that
+ * ends up to date); never two at a time, a replay asked while one runs running once after it.
  */
 export class Replayer {
   private readonly deps: ReplayerDeps;
@@ -100,7 +107,10 @@ export class Replayer {
       answered = true;
     };
     try {
-      if (await this.sendWrites(stores, onAnswer)) {
+      if (
+        (await this.sendWrites(stores, onAnswer)) &&
+        (await this.sendFinishes(stores.editionReads, onAnswer))
+      ) {
         await this.captureReplay.run(stores.captures, onAnswer);
       }
     } finally {
@@ -155,6 +165,7 @@ export class Replayer {
             refusals.push({ kind: write.kind, problemType: answer.problemType });
             onAnswer();
             break;
+          case 'later':
           case 'stop':
             return false;
         }
@@ -173,24 +184,52 @@ export class Replayer {
     this.deps.changed();
   }
 
-  /** One request, bounded by its own timer; reduced to what the table of design D6 needs. */
-  private async send(write: QueuedWrite): Promise<Answer> {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), WRITE_TIMEOUT_MS);
+  /**
+   * Marks read the editions finished, in their order; false when the replay must stop, all kept.
+   * One that is gone or refused is dropped without a word (RG-123); one the server fails on waits
+   * for the next replay without holding back the captures (news-today design D5).
+   */
+  private async sendFinishes(reads: EditionReads, onAnswer: () => void): Promise<boolean> {
+    for (const date of await reads.pending()) {
+      const answer = await this.ask((signal) =>
+        this.deps.client.PUT('/api/editions/{date}/read', { params: { path: { date } }, signal }),
+      );
+      if (answer.kind === 'stop') {
+        return false;
+      }
+      if (answer.kind === 'later') {
+        continue;
+      }
+      if (answer.kind === 'accepted') {
+        // Kept, and shown read, until a refresh of the editions started after now.
+        await reads.accept(date, this.deps.tick());
+      } else {
+        await reads.drop(date);
+      }
+      onAnswer();
+    }
+    return true;
+  }
+
+  private send(write: QueuedWrite): Promise<Answer> {
     const params = { path: { item_id: write.itemId } };
+    return this.ask((signal) =>
+      write.kind === 'unread' || write.kind === 'reading'
+        ? this.deps.client.PUT('/api/items/{item_id}/progress', {
+            params,
+            body: write.body,
+            signal,
+          })
+        : this.deps.client.PATCH('/api/items/{item_id}', { params, body: write.body, signal }),
+    );
+  }
+
+  /** One request, bounded by its own timer; reduced to what the table of design D6 needs. */
+  private async ask(
+    request: (signal: AbortSignal) => Promise<{ response: Response; error?: unknown }>,
+  ): Promise<Answer> {
     try {
-      const { response, error } =
-        write.kind === 'unread' || write.kind === 'reading'
-          ? await this.deps.client.PUT('/api/items/{item_id}/progress', {
-              params,
-              body: write.body,
-              signal: controller.signal,
-            })
-          : await this.deps.client.PATCH('/api/items/{item_id}', {
-              params,
-              body: write.body,
-              signal: controller.signal,
-            });
+      const { response, error } = await boundedRequest(WRITE_TIMEOUT_MS, request);
       const status = response.status;
       if (status >= 200 && status < 300) {
         return { kind: 'accepted' };
@@ -202,12 +241,11 @@ export class Replayer {
       if (status >= 400 && status < 500 && !RETRIED_LATER.has(status)) {
         return { kind: 'refused', problemType: problemTypeOf(error) };
       }
-      return { kind: 'stop' };
-    } catch {
-      // No network, the bound reached, or a body that cannot be read: kept for later.
-      return { kind: 'stop' };
-    } finally {
-      clearTimeout(timer);
+      return { kind: status === 401 ? 'stop' : 'later' };
+    } catch (error) {
+      // A body that is not JSON is the server's fault; anything else is the network's, or the
+      // bound reached.
+      return { kind: error instanceof SyntaxError ? 'later' : 'stop' };
     }
   }
 }

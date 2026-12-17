@@ -1,14 +1,18 @@
 import {
+  editionDay,
+  firstEditionDay,
   formatAgo,
   formatCopyDate,
+  formatDateAlone,
   formatMonth,
   formatNextMonthStart,
   formatSyncedAt,
   formatToday,
   nextMidnight,
+  parisTime,
   startOfWeek,
 } from '@/ui/dates';
-import { phoneInUtc } from '@/testing/phoneInUtc';
+import { phoneInTokyo, phoneInUtc } from '@/testing/phoneInUtc';
 
 const at = (date: string) => Date.parse(date);
 
@@ -139,4 +143,85 @@ describe('The next month starts in Paris time', () => {
   ])('the month after %s', (now, expected) => {
     expect(formatNextMonthStart(at(now))).toBe(expected);
   });
+});
+
+// The day of an edition is its date in Paris (news-today design D7, D8), wherever the phone is.
+describe.each([
+  ['in Paris', () => () => undefined],
+  ['in UTC', phoneInUtc],
+  ['in Tokyo', phoneInTokyo],
+])('The days of the editions are those of Paris, on a phone %s', (_name, move) => {
+  let restore: () => void = () => undefined;
+
+  beforeAll(() => {
+    restore = move();
+  });
+
+  afterAll(() => restore());
+
+  test.each([
+    ['at 04:59, the day before', '2026-12-16T04:59:59+01:00', '2026-12-15'],
+    ['at 05:00, the day', '2026-12-16T05:00:00+01:00', '2026-12-16'],
+    ['before midnight', '2026-12-16T23:59:59+01:00', '2026-12-16'],
+    ['at midnight, still the day before', '2026-12-17T00:00:00+01:00', '2026-12-16'],
+    ['over two years', '2027-01-01T04:59:00+01:00', '2026-12-31'],
+    // The clocks go forward: five hours after midnight are not 05:00.
+    ['on a day of 23 hours, at 04:59', '2026-03-29T04:59:00+02:00', '2026-03-28'],
+    ['on a day of 23 hours, at 05:00', '2026-03-29T05:00:00+02:00', '2026-03-29'],
+    ['on a day of 25 hours, at 04:59', '2026-10-25T04:59:00+01:00', '2026-10-24'],
+    ['on a day of 25 hours, at 05:00', '2026-10-25T05:00:00+01:00', '2026-10-25'],
+  ])('the edition day %s', (_case, now, expected) => {
+    expect(editionDay(at(now))).toBe(expected);
+  });
+
+  test.each([
+    ['before midnight', '2026-12-16T23:59:59+01:00', '2026-12-10'],
+    ['at midnight, whatever the edition day', '2026-12-17T00:00:00+01:00', '2026-12-11'],
+    ['over two years', '2027-01-03T12:00:00+01:00', '2026-12-28'],
+    ['after the clocks went forward', '2026-04-01T00:30:00+02:00', '2026-03-26'],
+    ['after the clocks went back', '2026-10-28T23:30:00+01:00', '2026-10-22'],
+  ])('the first of the seven days %s', (_case, now, expected) => {
+    expect(firstEditionDay(at(now))).toBe(expected);
+  });
+});
+
+// A day as the server writes it, never through the zone of the phone (news-today design D8).
+describe.each([
+  ['in UTC', phoneInUtc],
+  ['in Tokyo', phoneInTokyo],
+])('On a phone %s', (_name, move) => {
+  let restore: () => void = () => undefined;
+
+  beforeAll(() => {
+    restore = move();
+  });
+
+  afterAll(() => restore());
+
+  test.each([
+    ['2026-12-15', 'Mardi 15 décembre'],
+    ['2027-01-01', 'Vendredi 1er janvier'],
+    ['hier', null],
+    ['2026-02-30', null],
+    ['', null],
+  ])('the date « %s » is written %s', (date, expected) => {
+    expect(formatDateAlone(date)).toBe(expected);
+  });
+
+  test.each([
+    ['2026-12-16T06:14:59+01:00', { date: '2026-12-16', minutes: 374 }],
+    ['2026-12-17T00:00:00+01:00', { date: '2026-12-17', minutes: 0 }],
+    ['2026-07-01T12:00:00+02:00', { date: '2026-07-01', minutes: 720 }],
+  ])('at %s, the date and the minutes are those of Paris', (now, expected) => {
+    expect(parisTime(at(now))).toEqual(expected);
+  });
+});
+
+test('the phone in Tokyo is there', () => {
+  const restore = phoneInTokyo();
+  const evening = at('2026-12-16T16:00:00+01:00');
+  expect(new Date(evening).getDate()).toBe(17);
+  expect(new Intl.DateTimeFormat('fr-FR', { day: 'numeric' }).format(evening)).toBe('17');
+  restore();
+  expect(new Date(evening).getDate()).toBe(16);
 });

@@ -1,6 +1,7 @@
-// A copy of schema version 1, for the migration tests (review design D13): a copy filled by sync
-// pages at the current version, then the schema of entry 2 reversed. The only schema SQL of the
-// fixtures; it writes no data, so the state stays the one the sync pages set (testing.md).
+// A copy of an older schema version, for the migration tests (review design D13): a copy filled by
+// sync pages at the current version, then the schema of the later entries reversed. The only schema
+// SQL of the fixtures; it writes no data, so the state stays the one the sync pages set
+// (testing.md).
 import type { CacheDb, CacheExecutor } from '@/features/offline/db/CacheDb';
 
 async function hasTable(tx: CacheExecutor, name: string): Promise<boolean> {
@@ -11,8 +12,19 @@ async function hasTable(tx: CacheExecutor, name: string): Promise<boolean> {
   return row !== null;
 }
 
+/** Turns a copy of the current version back into a copy of version 2, its rows kept. */
+export async function asVersion2(db: CacheDb): Promise<void> {
+  await db.write((tx) =>
+    tx.exec(`
+      DROP TABLE editions;
+      ALTER TABLE sync_state DROP COLUMN editions_checked_ms;
+      PRAGMA user_version = 2;`),
+  );
+}
+
 /** Turns a copy of the current version back into a copy of version 1, its rows kept. */
 export async function asVersion1(db: CacheDb): Promise<void> {
+  await asVersion2(db);
   await db.write(async (tx) => {
     await tx.exec('ALTER TABLE items DROP COLUMN analyzed_ms');
     if (await hasTable(tx, 'next_items')) {

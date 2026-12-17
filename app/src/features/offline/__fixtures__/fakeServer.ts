@@ -1,9 +1,10 @@
 // A fake server behind the generated client (testing.md, « Appli »): each request to
-// GET /api/sync takes the next scripted answer, recorded with its parameters.
+// GET /api/sync takes the next scripted answer, recorded with its parameters. The requests about
+// the editions are answered by their path and recorded apart (news-today design D4).
 import { createApiClient, type ApiClient } from '@/api/client';
 import { requestSignal } from '@/testing/requestSignal';
 
-import type { SyncPage } from './builders';
+import { headOf, type Edition, type SyncPage } from './builders';
 
 export const TEST_SERVER_URL = 'http://hippo.test';
 export const TEST_TOKEN = 'test-token-0123456789abcdef012345';
@@ -11,6 +12,10 @@ export const SYNC_EXPIRED = 'urn:hippo:problem:sync-expired';
 
 export type Answer =
   | { kind: 'page'; page: SyncPage }
+  /** Any other body answered `200`, out of the contract too. */
+  | { kind: 'json'; body: unknown }
+  /** A `200` that is not JSON, as a proxy may answer. */
+  | { kind: 'text'; text: string }
   | { kind: 'status'; status: number; problemType?: string }
   /** The network fails at once (no answer). */
   | { kind: 'noAnswer' }
@@ -21,6 +26,8 @@ export type Answer =
 
 export const answers = {
   page: (page: SyncPage): Answer => ({ kind: 'page', page }),
+  json: (body: unknown): Answer => ({ kind: 'json', body }),
+  text: (text: string): Answer => ({ kind: 'text', text }),
   status: (status: number, problemType?: string): Answer => ({
     kind: 'status',
     status,
@@ -42,9 +49,84 @@ export type SeenRequest = {
 
 export type Held = { answer: Answer; release: (answer: Answer) => void };
 
-export class FakeSyncServer {
+/** The requests a fake server received, in order. */
+class RequestLog {
   readonly requests: SeenRequest[] = [];
+  private waiters: { count: number; resolve: () => void }[] = [];
+
+  /** Resolves once the server has received `count` requests in all. */
+  receivedRequests(count: number): Promise<void> {
+    if (this.requests.length >= count) {
+      return Promise.resolve();
+    }
+    return new Promise((resolve) => this.waiters.push({ count, resolve }));
+  }
+
+  protected record(request: Request): SeenRequest {
+    const url = new URL(request.url);
+    const seen: SeenRequest = {
+      path: url.pathname,
+      syncToken: url.searchParams.get('sync_token'),
+      cursor: url.searchParams.get('cursor'),
+      limit: url.searchParams.get('limit'),
+      authorization: request.headers.get('Authorization'),
+      aborted: false,
+    };
+    this.requests.push(seen);
+    for (const waiter of this.waiters.filter((w) => this.requests.length >= w.count)) {
+      waiter.resolve();
+    }
+    this.waiters = this.waiters.filter((w) => this.requests.length < w.count);
+    return seen;
+  }
+}
+
+const EDITIONS_PATH = '/api/editions';
+
+/** GET /api/editions and GET /api/editions/{date}: those of `kept`, none by default. */
+export class FakeEditions extends RequestLog {
+  /** The editions of the server, in any order; a test changes them between two syncs. */
+  kept: Edition[] = [];
+  private readonly script = new Map<string, Answer[]>();
+
+  /** Scripts the next answers to the list, or to an edition by its date, before those of `kept`. */
+  answer(to: 'list' | Edition['date'], ...next: Answer[]): this {
+    const path = to === 'list' ? EDITIONS_PATH : `${EDITIONS_PATH}/${to}`;
+    this.script.set(path, [...(this.script.get(path) ?? []), ...next]);
+    return this;
+  }
+
+  /** The days asked one by one, in order. */
+  get daysAsked(): string[] {
+    return this.requests
+      .filter(({ path }) => path !== EDITIONS_PATH)
+      .map(({ path }) => path.slice(EDITIONS_PATH.length + 1));
+  }
+
+  /** How many times the list was asked. */
+  get listsAsked(): number {
+    return this.requests.filter(({ path }) => path === EDITIONS_PATH).length;
+  }
+
+  handle(request: Request): Promise<Response> {
+    const seen = this.record(request);
+    return respond(request, seen, this.script.get(seen.path)?.shift() ?? this.keptAt(seen.path));
+  }
+
+  private keptAt(path: string): Answer {
+    if (path === EDITIONS_PATH) {
+      const latestFirst = this.kept.toSorted((a, b) => b.date.localeCompare(a.date));
+      return answers.json({ editions: latestFirst.map(headOf) });
+    }
+    const edition = this.kept.find(({ date }) => path === `${EDITIONS_PATH}/${date}`);
+    return edition === undefined ? answers.status(404) : answers.json(edition);
+  }
+}
+
+export class FakeSyncServer extends RequestLog {
   readonly client: ApiClient;
+  /** Its editions, whose requests are not among `requests`. */
+  readonly editions = new FakeEditions();
   /** The highest number of requests in flight at once. */
   maxInFlight = 0;
   /** The answer to a request the script does not cover. */
@@ -52,9 +134,9 @@ export class FakeSyncServer {
 
   private script: Answer[] = [];
   private inFlight = 0;
-  private waiters: { count: number; resolve: () => void }[] = [];
 
   constructor(token: string = TEST_TOKEN) {
+    super();
     this.client = createApiClient({
       baseUrl: TEST_SERVER_URL,
       token,
@@ -77,69 +159,59 @@ export class FakeSyncServer {
     return { answer: { kind: 'held', answer }, release };
   }
 
-  /** Resolves once the server has received `count` requests in all. */
-  receivedRequests(count: number): Promise<void> {
-    if (this.requests.length >= count) {
-      return Promise.resolve();
-    }
-    return new Promise((resolve) => this.waiters.push({ count, resolve }));
-  }
-
   private handle(request: Request): Promise<Response> {
-    const url = new URL(request.url);
-    const seen: SeenRequest = {
-      path: url.pathname,
-      syncToken: url.searchParams.get('sync_token'),
-      cursor: url.searchParams.get('cursor'),
-      limit: url.searchParams.get('limit'),
-      authorization: request.headers.get('Authorization'),
-      aborted: false,
-    };
-    this.requests.push(seen);
+    if (new URL(request.url).pathname.startsWith(EDITIONS_PATH)) {
+      return this.editions.handle(request);
+    }
+    const seen = this.record(request);
     this.inFlight += 1;
     this.maxInFlight = Math.max(this.maxInFlight, this.inFlight);
-    const scripted = this.script.shift() ?? this.fallback();
-
-    const response = new Promise<Response>((resolve, reject) => {
-      const abort = () => {
-        seen.aborted = true;
-        const error = new Error('The request was aborted');
-        error.name = 'AbortError';
-        reject(error);
-      };
-      const signal = requestSignal(request);
-      if (signal.aborted) {
-        abort();
-        return;
-      }
-      signal.addEventListener('abort', abort);
-      void settle(scripted).then((answer) => {
-        if (answer.kind === 'noAnswer') {
-          reject(new TypeError('Network request failed'));
-        } else if (answer.kind === 'page' || answer.kind === 'status') {
-          resolve(responseOf(answer));
-        }
-      });
-    });
+    const response = respond(request, seen, this.script.shift() ?? this.fallback());
     const done = () => {
       this.inFlight -= 1;
     };
     response.then(done, done);
-    for (const waiter of this.waiters.filter((w) => this.requests.length >= w.count)) {
-      waiter.resolve();
-    }
-    this.waiters = this.waiters.filter((w) => this.requests.length < w.count);
     return response;
   }
+}
+
+/** Gives `scripted` to a request, unless it is cancelled before. */
+function respond(request: Request, seen: SeenRequest, scripted: Answer): Promise<Response> {
+  return new Promise<Response>((resolve, reject) => {
+    const abort = () => {
+      seen.aborted = true;
+      const error = new Error('The request was aborted');
+      error.name = 'AbortError';
+      reject(error);
+    };
+    const signal = requestSignal(request);
+    if (signal.aborted) {
+      abort();
+      return;
+    }
+    signal.addEventListener('abort', abort);
+    void settle(scripted).then((answer) => {
+      if (answer.kind === 'noAnswer') {
+        reject(new TypeError('Network request failed'));
+      } else if (answer.kind !== 'never' && answer.kind !== 'held') {
+        resolve(responseOf(answer));
+      }
+    });
+  });
 }
 
 async function settle(answer: Answer): Promise<Answer> {
   return answer.kind === 'held' ? settle(await answer.answer) : answer;
 }
 
-function responseOf(answer: Extract<Answer, { kind: 'page' | 'status' }>): Response {
-  if (answer.kind === 'page') {
-    return new Response(JSON.stringify(answer.page), {
+function responseOf(
+  answer: Extract<Answer, { kind: 'page' | 'json' | 'text' | 'status' }>,
+): Response {
+  if (answer.kind === 'text') {
+    return new Response(answer.text, { status: 200, headers: { 'Content-Type': 'text/html' } });
+  }
+  if (answer.kind !== 'status') {
+    return new Response(JSON.stringify(answer.kind === 'page' ? answer.page : answer.body), {
       status: 200,
       headers: { 'Content-Type': 'application/json' },
     });

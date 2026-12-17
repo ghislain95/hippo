@@ -29,6 +29,7 @@ import (
 	"github.com/ghislain95/hippo/backend/internal/capture/imagetest"
 	"github.com/ghislain95/hippo/backend/internal/classification"
 	"github.com/ghislain95/hippo/backend/internal/editing"
+	"github.com/ghislain95/hippo/backend/internal/edition"
 	"github.com/ghislain95/hippo/backend/internal/export"
 	"github.com/ghislain95/hippo/backend/internal/extraction"
 	"github.com/ghislain95/hippo/backend/internal/httpapi"
@@ -293,6 +294,7 @@ func serveSetup(t *testing.T, st *store.Store, dbPath string, clock *testClock, 
 		Items:      editing.NewService(st, paris, logger),
 		Library:    library.NewService(st, clock.Now),
 		Reviews:    review.NewService(st),
+		Editions:   edition.NewReader(st, clock.Now, paris),
 		Categories: classification.NewService(st, logger),
 		Stats:      stats.NewService(st, stats.Config{Now: clock.Now, Location: paris, BudgetUSD: budget}),
 		Export: export.NewService(st, files, export.Config{
