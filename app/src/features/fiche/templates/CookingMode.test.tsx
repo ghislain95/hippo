@@ -50,6 +50,10 @@ function cooking(visible: boolean, steps: readonly string[] = recipeExample.fich
         visible={visible}
         ingredients={recipeExample.fiche.ingredients}
         steps={steps}
+        portions={{ written: null, servings: null, chosen: 1 }}
+        onPortions={() => undefined}
+        factor={1}
+        editsOf={() => []}
         ticked={new Set()}
         onToggle={() => undefined}
         onClose={() => undefined}

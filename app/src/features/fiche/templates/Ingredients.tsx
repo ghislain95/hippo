@@ -1,15 +1,19 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { scaleQuantity } from '@/features/recipe/quantity';
+import { holdsNumber } from '@/features/recipe/reading';
 import { Icon } from '@/ui/Icon';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
 
-import { isShown } from '../texts';
+import { isShown, portionsTexts } from '../texts';
 import { ingredientRuns, type Ingredient } from './ingredientRuns';
 import { SectionTitle } from './SectionTitle';
 
 type Props = {
   ingredients: readonly Ingredient[];
+  /** What their quantities are multiplied by; 1 as written. */
+  factor: number;
   /** The indexes of the ticked ingredients. */
   ticked: ReadonlySet<number>;
   onToggle: (index: number) => void;
@@ -18,8 +22,9 @@ type Props = {
 /**
  * The ingredients of a recipe to tick (H2, H3, design D4): grouped as in the export, each run in
  * its box under its heading. A tick is shown, never written: it is not an edit of the fiche (RG-44).
+ * Once multiplied, a quantity is recalculated or says that it is not (RG-108).
  */
-export function Ingredients({ ingredients, ticked, onToggle }: Props) {
+export function Ingredients({ ingredients, factor, ticked, onToggle }: Props) {
   const theme = useTheme();
   return (
     <View style={{ gap: theme.spacing.md }}>
@@ -41,6 +46,7 @@ export function Ingredients({ ingredients, ticked, onToggle }: Props) {
               <IngredientRow
                 key={index}
                 ingredient={ingredient}
+                factor={factor}
                 checked={ticked.has(index)}
                 first={rowIndex === 0}
                 onPress={() => onToggle(index)}
@@ -55,15 +61,24 @@ export function Ingredients({ ingredients, ticked, onToggle }: Props) {
 
 type RowProps = {
   ingredient: Ingredient;
+  factor: number;
   checked: boolean;
   first: boolean;
   onPress: () => void;
 };
 
 /** One ingredient, ticked or not by a touch anywhere on its row. */
-function IngredientRow({ ingredient, checked, first, onPress }: RowProps) {
+function IngredientRow({ ingredient, factor, checked, first, onPress }: RowProps) {
   const theme = useTheme();
   const { quantity, name, note } = ingredient;
+  const { text: amount, scaled } = scaleQuantity(isShown(quantity) ? quantity : '', factor);
+  const captions: string[] = [];
+  if (factor !== 1 && !scaled) {
+    captions.push(amount === '' ? portionsTexts.missing : portionsTexts.kept);
+  }
+  if (factor !== 1 && isShown(note) && holdsNumber(note)) {
+    captions.push(portionsTexts.note);
+  }
   const struck = checked ? styles.struck : null;
   return (
     <Pressable
@@ -96,21 +111,32 @@ function IngredientRow({ ingredient, checked, first, onPress }: RowProps) {
       >
         {checked ? <Icon name="checkmark" size="callout" tintColor={theme.onAccent} /> : null}
       </View>
-      <ThemedText color={checked ? 'textMuted' : 'text'} style={[styles.text, struck]}>
-        {isShown(quantity) ? (
-          <ThemedText weight="semibold" color={checked ? 'textMuted' : 'text'} style={struck}>
-            {quantity}
+      <View style={[styles.text, { gap: theme.spacing.xxs }]}>
+        <ThemedText color={checked ? 'textMuted' : 'text'} style={struck}>
+          {amount === '' ? null : (
+            <ThemedText
+              weight="semibold"
+              color={checked ? 'textMuted' : scaled ? 'accent' : 'text'}
+              style={struck}
+            >
+              {amount}
+            </ThemedText>
+          )}
+          {amount === '' ? null : ' '}
+          {name}
+          {isShown(note) ? ' ' : null}
+          {isShown(note) ? (
+            <ThemedText color="textMuted" style={struck}>
+              ({note})
+            </ThemedText>
+          ) : null}
+        </ThemedText>
+        {captions.map((caption) => (
+          <ThemedText key={caption} size="caption" color="textMuted">
+            {caption}
           </ThemedText>
-        ) : null}
-        {isShown(quantity) ? ' ' : null}
-        {name}
-        {isShown(note) ? ' ' : null}
-        {isShown(note) ? (
-          <ThemedText color="textMuted" style={struck}>
-            ({note})
-          </ThemedText>
-        ) : null}
-      </ThemedText>
+        ))}
+      </View>
     </Pressable>
   );
 }
