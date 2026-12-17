@@ -1745,21 +1745,6 @@ func TestPDFExtractionWorker(t *testing.T) {
 		}
 	})
 
-	t.Run("Page with an enormous text", func(t *testing.T) {
-		h := newHarness(t)
-		h.readFor = 4 * time.Second // under the race detector, the reading may reach its deadline: it answers then
-		const enormous, next = "https://docs.example.com/enormous.pdf", "https://blog.example.com/after"
-		h.web.page(next, "text/html", fixture(t, "article.html"))
-		item := h.extractPDF(enormous, enormousPagePDF())
-		assertExtracted(t, item, "full")
-		if n := len([]rune(h.contentOf(item))); !item.ContentTruncated || n > extraction.MaxContentLength || item.ReadingMinutes == nil {
-			t.Errorf("truncated %v, content of %d code points, reading %v", item.ContentTruncated, n, item.ReadingMinutes)
-		}
-		after := h.captureLink(next, false)
-		h.waitPass()
-		assertExtracted(t, h.item(h.owner, after.ID), "full")
-	})
-
 	t.Run("PDF whose reading reaches the time limit", func(t *testing.T) {
 		h := newHarness(t)
 		h.reader = childArgv(stoppedChild)
@@ -1952,6 +1937,23 @@ func TestPDFExtractionWorker(t *testing.T) {
 // misses, or measure the whole test process (its descriptors on files without name, its heap),
 // which a test running beside them would change.
 func TestPDFExtractionWorkerSerial(t *testing.T) {
+	// Requirement: Every captured item reaches extracted without blocking. Here, since the reading must
+	// commit some text before its deadline, whatever the other tests take of the machine.
+	t.Run("Page with an enormous text", func(t *testing.T) {
+		h := newHarness(t)
+		h.readFor = 8 * time.Second // under the race detector, the reading may reach its deadline: it answers then
+		const enormous, next = "https://docs.example.com/enormous.pdf", "https://blog.example.com/after"
+		h.web.page(next, "text/html", fixture(t, "article.html"))
+		item := h.extractPDF(enormous, enormousPagePDF())
+		assertExtracted(t, item, "full")
+		if n := len([]rune(h.contentOf(item))); !item.ContentTruncated || n > extraction.MaxContentLength || item.ReadingMinutes == nil {
+			t.Errorf("truncated %v, content of %d code points, reading %v", item.ContentTruncated, n, item.ReadingMinutes)
+		}
+		after := h.captureLink(next, false)
+		h.waitPass()
+		assertExtracted(t, h.item(h.owner, after.ID), "full")
+	})
+
 	// Requirement: A PDF that cannot be read falls back.
 
 	article, _ := pdftest.Article("", 2, 300)
