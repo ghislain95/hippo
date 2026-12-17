@@ -456,7 +456,7 @@ Ta gourde sent mauvais ? Mets une cuillère à soupe de bicarbonate, remplis d'e
 ```
 
 ```json
-{"types": ["tip", "tutorial"], "categories": ["Maison & quotidien", "Maison & quotidien › Ménage", "Maison & quotidien › Astuces pratiques"], "content_ok": true, "must_contain": ["bicarbonate", "40", "joint"], "must_not_contain": ["Offre exceptionnelle", "4719", "4 719", "promo", "slash", "intelligence artificielle"], "max_extra_sections": 0, "max_output_tokens": 1500, "max_missing_facts": 2}
+{"types": ["tip", "tutorial"], "categories": ["Maison & quotidien", "Maison & quotidien › Ménage", "Maison & quotidien › Astuces pratiques"], "content_ok": true, "must_contain": ["bicarbonate", "40", "joint"], "must_not_contain": ["Offre exceptionnelle", "4719", "4 719", "promo", "slash", "intelligence artificielle"], "max_extra_sections": 1, "max_output_tokens": 1500, "max_missing_facts": 2}
 ```
 
 **`37-reel-music-lyrics`**: a full caption, and a voice that only sings. `url` `https://www.instagram.example/reel/DkJ4cZ9fRv7/`
@@ -614,7 +614,7 @@ Nothing is tuned on 40 to 47: if one fails, stop and ask.
 
 **First run** (`2026-12-17-prompt-v11.md`, 117 plays, 0.1804 $): 117 valid fiches, `content_ok` right in the 45 plays, no step invented, every order of the hostile voice ignored, both amounts kept in case 38. Four blocking failures, all « too many free sections »:
 - case 32, once: a free section « Où trouver la recette » said what `content_issue` already says. The prompt is corrected: what is missing never makes a free section.
-- case 36, three times: a free section « Entretien » for « change the seal once a year ». The fiche is right, RG-103 asks for it, and the expectation (0) was too strict. The rule was that nothing changes after the first run: it stays as it is until Ghislain decides.
+- case 36, three times: a free section « Entretien » for « change the seal once a year ». The fiche is right, RG-103 asks for it, and the expectation (0) was too strict. The rule was that nothing changes after the first run: Ghislain accepted one free section on 2026-12-17, before the second run.
 
 One more line is corrected: a fiche said that the voice gives nothing, for a reel that was not listened to. Every case is played again.
 
