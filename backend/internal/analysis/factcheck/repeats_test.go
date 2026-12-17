@@ -6,7 +6,6 @@ import (
 	"os"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/ghislain95/hippo/backend/internal/analysis/factcheck"
 )
@@ -270,19 +269,17 @@ func TestRepeatsWords(t *testing.T) {
 	}
 }
 
-// TestRepeatsTime: the fiche is read once, so that its time follows what it reads. Reading it again for
-// each member takes far over the bound; one reading stays far under it, on a slow runner too.
+// TestRepeatsTime: the fiche is read once, whatever the number of members judged against it. Both grow
+// together here: reading it again for each member would be quadratic.
 func TestRepeatsTime(t *testing.T) {
 	t.Parallel()
-	rest := fmt.Sprintf(`{"template":"note","idea":%q}`, strings.Repeat("Le lot 20 de jobs. ", 2_000))
-	start := time.Now()
-	repeats := factcheck.Repeats("", json.RawMessage(rest))
-	for range 3_000 {
-		if !repeats(json.RawMessage(`{"a":"Le lot 20."}`)) {
-			t.Fatal("a repeated member is refused")
+	followsLength(t, 12_000, func(n int) {
+		rest := fmt.Sprintf(`{"template":"note","idea":%q}`, strings.Repeat("Le lot 20 de jobs. ", n/19))
+		repeats := factcheck.Repeats("", json.RawMessage(rest))
+		for range n / 13 {
+			if !repeats(json.RawMessage(`{"a":"Le lot 20."}`)) {
+				t.Fatal("a repeated member is refused")
+			}
 		}
-	}
-	if took := time.Since(start); took > 10*time.Second {
-		t.Errorf("judged in %s", took)
-	}
+	})
 }
