@@ -16,6 +16,7 @@ type Store interface {
 	UserIDs(ctx context.Context) ([]string, error)
 	EditionFacts(ctx context.Context, userID, date string, now time.Time) (store.EditionFacts, error)
 	EditionCandidates(ctx context.Context, userID string, window store.EditionWindow) ([]store.EditionCandidate, error)
+	Topics(ctx context.Context, userID string) ([]store.Topic, error)
 	ToldStories(ctx context.Context, userID, from, to string) ([]store.ToldStory, error)
 	SaveEdition(ctx context.Context, userID string, edition store.Edition) error
 }
@@ -76,6 +77,9 @@ type SortRequest struct {
 	// most media first, then the latest. What does not fit in a request is left out from the end,
 	// by whole groups.
 	Groups [][]Article
+	// Keep are the places in Groups, the first to keep first, when their own order is not the one in
+	// which they are kept: what does not fit is then left out from the end of it.
+	Keep []int
 }
 
 // Sorting is the answer to a SortRequest. Its articles are numbers of the request. A number the

@@ -19,9 +19,9 @@ import (
 // newsOptions is what the reading of the watch sources and the morning edition need (news-collect
 // design D5, news-edition design D1, news-writing design D1).
 type newsOptions struct {
-	Store   *store.Store
-	Sources []store.FeedSource // the starting list
-	Feeds   extraction.FeedReaderOptions
+	Store     *store.Store
+	Catalogue store.FeedCatalogue // what each user starts with
+	Feeds     extraction.FeedReaderOptions
 	// Sites reads what the sites of the articles let the AI read; asked by an edition that the AI
 	// tells only.
 	Sites extraction.SiteReaderOptions
@@ -40,7 +40,7 @@ type newsOptions struct {
 // newsStarter starts the reading of the watch sources: startNews, or its stand-in in a test.
 type newsStarter func(ctx context.Context, opts newsOptions) (stop func(), err error)
 
-// startNews gives each user the starting sources, then reads them at their reading times and makes
+// startNews gives each user what they start with, then reads their sources at their reading times and makes
 // the morning edition, in the background. stop cancels it, the reading or the edition under way
 // included, and returns once nothing is being written any more: the store can then be closed. An
 // error is one of the build: nothing is started.
@@ -65,7 +65,7 @@ func startNews(ctx context.Context, opts newsOptions) (stop func(), err error) {
 	collector := news.NewCollector(news.Options{
 		Store:      opts.Store,
 		Reader:     extraction.NewFeedReader(opts.Feeds),
-		Sources:    opts.Sources,
+		Catalogue:  opts.Catalogue,
 		Location:   opts.Location,
 		Clock:      opts.Clock,
 		Logger:     opts.Logger,

@@ -51,3 +51,4 @@ Chaque décision structurante du projet, avec son contexte et les alternatives �
 | [0043](0043-haiku-5-5.md) | Analyse par Claude Haiku 5.5 | Accepté | IA |
 | [0044](0044-edition-en-appels-directs.md) | L'édition est rédigée par des appels directs le matin, sous son propre plafond | Accepté | IA, backend |
 | [0045](0045-legende-des-reels-sans-compte.md) | Reels Instagram : la légende, sans compte | Accepté | Backend |
+| [0046](0046-choix-de-veille-a-l-utilisateur.md) | Les choix de veille appartiennent à l'utilisateur, le catalogue les propose | Accepté | Données, métier, IA |

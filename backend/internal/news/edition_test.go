@@ -1,8 +1,10 @@
 package news_test
 
 import (
+	"fmt"
 	"reflect"
 	"testing"
+	"time"
 
 	"github.com/ghislain95/hippo/backend/internal/store"
 	"github.com/ghislain95/hippo/backend/internal/store/storetest"
@@ -196,6 +198,33 @@ func TestEditionNetwork(t *testing.T) {
 		h.startAt("2026-12-16 11:30")
 		h.advance("2026-12-16 11:59:59")
 		h.wantEditions("2026-12-16 11:30")
+	})
+
+	// The most sources a user may have read (RG-127), without network: each takes 15 seconds.
+	many := make([]store.FeedSource, 120)
+	for n := range many {
+		name := fmt.Sprintf("source-%03d", n)
+		many[n] = store.FeedSource{Key: name, Name: name, Media: name, Section: store.SectionGeneral, URL: "http://" + name + ".example.com/feed"}
+	}
+	slow := func(h *harness) func() {
+		return func() { h.clock.Set(h.clock.Now().Add(15 * time.Second)) }
+	}
+
+	t.Run("a round of 120 sources that all time out, started at 11:15, still gives an edition before noon", func(t *testing.T) {
+		h := newHarness(t, "2026-12-16 11:15", many...)
+		h.sites.setDown(true)
+		h.sites.onResolve = slow(h)
+		h.start()
+		h.wantEditions("2026-12-16 11:45")
+	})
+
+	t.Run("an edition does not wait at 11:15 for a round that could end after noon", func(t *testing.T) {
+		h := newHarness(t, "2026-12-16 11:15", many...)
+		h.sites.setDown(true) // each site fails at once, this time
+		h.start()
+		h.sites.onResolve = slow(h)
+		h.advance("2026-12-16 12:30")
+		h.wantEditions("2026-12-16 11:15")
 	})
 }
 

@@ -5,6 +5,11 @@
 export const PENDING_VALUE = '–';
 export const PENDING_LABEL = 'en attente';
 
+export const newsSectionTexts = {
+  title: 'Ta veille',
+  open: 'Thèmes et sources',
+} as const;
+
 export const failureTexts = {
   title: 'Échecs',
   none: 'Aucun échec.',

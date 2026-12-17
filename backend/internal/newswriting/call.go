@@ -16,9 +16,9 @@ import (
 )
 
 const (
-	// capUSD is what the editions of a month cost at most, and maxSends how many times a request
-	// that may have been billed leaves in a day (RG-121).
-	capUSD   = 1.0
+	// CapUSD is what the editions of a month cost at most (RG-121).
+	CapUSD = 1.50
+	// maxSends is how many times a request that may have been billed leaves in a day (RG-121).
 	maxSends = 3
 	// maxForms is how many times a request is asked when its answers are unusable.
 	maxForms = 2
@@ -126,7 +126,7 @@ func (w *Writer) send(ctx context.Context, c call, read func(answer []byte) ([]R
 	from, to := schedule.MonthBounds(now, w.opts.Location)
 	id, err := w.opts.Ledger.ReserveEditionCall(ctx, c.userID,
 		store.NewEditionCall{Date: c.date, Step: c.step, MaxCostUSD: highest, SentAt: now},
-		store.EditionLimits{From: from, To: to, Sends: maxSends, CapUSD: capUSD, BudgetUSD: w.opts.BudgetUSD})
+		store.EditionLimits{From: from, To: to, Sends: maxSends, CapUSD: CapUSD, BudgetUSD: w.opts.BudgetUSD})
 	switch {
 	case errors.Is(err, store.ErrEditionSends):
 		return line{outcome: outcomeSends}, nil

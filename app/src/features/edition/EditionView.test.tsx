@@ -56,7 +56,7 @@ describe('The edition is scanned by its titles and has an end', () => {
         '3 médias',
         'Le marais gagne du terrain',
         'Octet',
-        'Veille tech',
+        'Ta veille',
         'Brumal 5.0 est sorti',
         "C'est tout pour ce matin",
         'Prochaine édition vers 6 h 15.',
@@ -235,14 +235,14 @@ describe('What is missing is said without filling', () => {
     await showEdition({ general: stories(1), tech: [], reading_minutes: 1 });
 
     expect(today().getByText('1 événement · 1 min de lecture')).toBeVisible();
-    expect(inOrder('Veille tech', "Rien d'utile à tes sujets.")).toBe(true);
+    expect(inOrder('Ta veille', "Rien d'utile à tes thèmes.")).toBe(true);
     expect(today().queryByText('Les titres seuls, sans texte rédigé.')).toBeNull();
   });
 
   test('a day without general news says so', async () => {
     await showEdition({ general: [], tech: stories(1, 'Outil') });
 
-    expect(inOrder('Actualités', 'Rien de marquant.', 'Veille tech', 'Outil 1')).toBe(true);
+    expect(inOrder('Actualités', 'Rien de marquant.', 'Ta veille', 'Outil 1')).toBe(true);
   });
 
   test('An edition of titles says so', async () => {
@@ -252,7 +252,7 @@ describe('What is missing is said without filling', () => {
     });
 
     expect(today().getAllByText('Les titres seuls, sans texte rédigé.')).toHaveLength(1);
-    expect(inOrder('Veille tech', 'Les titres seuls, sans texte rédigé.', 'Outil 1')).toBe(true);
+    expect(inOrder('Ta veille', 'Les titres seuls, sans texte rédigé.', 'Outil 1')).toBe(true);
   });
 
   test('An empty edition has nothing to finish', async () => {
@@ -399,13 +399,13 @@ describe('The edition is usable with VoiceOver and at any text size', () => {
     await press(story('Actualité 1'));
     await press(story('Actualité 2'));
 
-    const named = ['Voir les 3 autres', "J'ai terminé", 'Matins précédents'];
+    const named = ['Voir les 3 autres', "J'ai terminé", 'Matins précédents', 'Régler ta veille'];
     const controls = [
       ...storyTitles().map(story),
       ...today().getAllByRole('link'),
       ...named.map((name) => today().getByRole('button', { name })),
     ];
-    expect(controls).toHaveLength(6 + 3 + 3);
+    expect(controls).toHaveLength(6 + 3 + 4);
     for (const control of controls) {
       expect(Number(styleOf(control).minHeight)).toBeGreaterThanOrEqual(tokens.sizes.target);
     }
@@ -414,7 +414,7 @@ describe('The edition is usable with VoiceOver and at any text size', () => {
   test('the titles of the block and of its sections are headers', async () => {
     await showEdition({ general: stories(1), tech: stories(1, 'Outil') });
 
-    for (const name of ["L'édition du matin", 'Actualités', 'Veille tech']) {
+    for (const name of ["L'édition du matin", 'Actualités', 'Ta veille']) {
       expect(today().getByRole('header', { name })).toBeVisible();
     }
   });

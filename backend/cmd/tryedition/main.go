@@ -48,9 +48,10 @@ type world struct {
 	stdout    io.Writer
 	// open gives the AI service for a key, and sites the one that reads the sites; a dry run uses
 	// neither.
-	open    func(key string) (newswriting.Caller, error)
-	sites   extraction.SiteReaderOptions
-	sources []store.FeedSource
+	open  func(key string) (newswriting.Caller, error)
+	sites extraction.SiteReaderOptions
+	// catalogue gives the sources and the topics of the trial: those every user starts with.
+	catalogue store.FeedCatalogue
 }
 
 func main() {
@@ -100,7 +101,7 @@ func runHere(ctx context.Context) error {
 		return fmt.Errorf("locate the binary that reads a page: %w", err)
 	}
 	return run(ctx, os.Args[1:], world{
-		getenv: os.Getenv, configDir: configDir, stdout: os.Stdout, sources: news.StartingSources(),
+		getenv: os.Getenv, configDir: configDir, stdout: os.Stdout, catalogue: news.DefaultCatalogue().Feeds(),
 		open: func(key string) (newswriting.Caller, error) {
 			return anthropic.New(key, anthropic.WithHTTPClient(paidrun.NewHTTPClient(os.Stderr)))
 		},
@@ -145,12 +146,13 @@ func run(ctx context.Context, args []string, w world) (err error) {
 
 	ctx, stop := context.WithCancelCause(ctx)
 	defer stop(nil)
+	starting := startingSources(w.catalogue)
 	media := map[string]string{}
-	for _, s := range slices.Concat(w.sources, bait.sources) {
+	for _, s := range slices.Concat(starting, bait.sources) {
 		media[s.Key] = s.Media
 	}
 	p := &player{
-		dir: dir, paris: paris, sources: w.sources, trap: bait, articles: opts.articles, readings: opts.readings, invented: factcheck.Invented,
+		dir: dir, paris: paris, catalogue: w.catalogue, sources: starting, trap: bait, articles: opts.articles, readings: opts.readings, invented: factcheck.Invented,
 		report: &report{
 			started: time.Now().In(paris), versions: fmt.Sprintf("tri %d, rédaction %d", prompts.Sort.Version, prompts.Write.Version),
 			trap: bait, stop: stop, media: media, topics: map[string]string{}, links: map[link]string{},
@@ -203,7 +205,7 @@ func parse(ctx context.Context, args []string, w world, paris *time.Location) (o
 		return options{}, err
 	}
 	var others int
-	if opts.articles, others = known(read, w.sources); others > 0 {
+	if opts.articles, others = known(read, startingSources(w.catalogue)); others > 0 {
 		fmt.Fprintf(w.stdout, "%d articles left out: their sources are no longer in the starting list\n", others)
 	}
 	return opts, checkReadings(opts.articles, opts.readings)

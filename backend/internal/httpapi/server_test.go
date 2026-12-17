@@ -11,6 +11,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"net/netip"
 	"os"
 	"path/filepath"
 	"strings"
@@ -35,6 +36,8 @@ import (
 	"github.com/ghislain95/hippo/backend/internal/httpapi"
 	"github.com/ghislain95/hippo/backend/internal/imagecopy"
 	"github.com/ghislain95/hippo/backend/internal/library"
+	"github.com/ghislain95/hippo/backend/internal/news"
+	"github.com/ghislain95/hippo/backend/internal/newswriting"
 	"github.com/ghislain95/hippo/backend/internal/review"
 	"github.com/ghislain95/hippo/backend/internal/stats"
 	"github.com/ghislain95/hippo/backend/internal/store"
@@ -80,7 +83,19 @@ type serverSetup struct {
 	// smallBuffers gives each accepted connection a small send buffer, so that a client that
 	// stops reading blocks the server's writes after a few kilobytes.
 	smallBuffers bool
+	// watch changes the choices of the watch: their catalogue, and the sites they ask. Without it
+	// they know the catalogue of the service, and reach no site at all.
+	watch func(*news.ChoicesOptions)
 }
+
+// nowhere resolves no name, and refuses every address: no test reaches a real site.
+type nowhere struct{}
+
+func (nowhere) Resolve(_ context.Context, host string, _ uint16) ([]netip.AddrPort, error) {
+	return nil, &net.DNSError{Err: "no such host", Name: host, IsNotFound: true}
+}
+
+func (nowhere) policy(netip.AddrPort) bool { return false }
 
 // smallSocketBuffer is the send buffer of a connection under serverSetup.smallBuffers.
 const smallSocketBuffer = 8 << 10
@@ -284,6 +299,13 @@ func serveSetup(t *testing.T, st *store.Store, dbPath string, clock *testClock, 
 		})
 		analyses = pass
 	}
+	watch := news.ChoicesOptions{
+		Store: st, Catalogue: news.DefaultCatalogue(), CapUSD: newswriting.CapUSD, Location: paris, Now: clock.Now, Logger: logger,
+		Finder: extraction.NewFeedFinder(extraction.FeedFinderOptions{Policy: nowhere{}.policy, Resolver: nowhere{}, Version: "test"}),
+	}
+	if setup.watch != nil {
+		setup.watch(&watch)
+	}
 	hook, files := &pageHook{}, &countingFiles{dir: assets}
 	handler := httpapi.NewServer(httpapi.Options{
 		Analyses:   analyses,
@@ -295,6 +317,7 @@ func serveSetup(t *testing.T, st *store.Store, dbPath string, clock *testClock, 
 		Library:    library.NewService(st, clock.Now),
 		Reviews:    review.NewService(st),
 		Editions:   edition.NewReader(st, clock.Now, paris),
+		Watch:      news.NewChoices(watch),
 		Shopping:   st,
 		Categories: classification.NewService(st, logger),
 		Stats:      stats.NewService(st, stats.Config{Now: clock.Now, Location: paris, BudgetUSD: budget}),

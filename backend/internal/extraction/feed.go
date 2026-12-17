@@ -105,7 +105,7 @@ func (r *FeedReader) Read(ctx context.Context, req FeedRequest) (Feed, error) {
 	case resp.Status < 200 || resp.Status > 299:
 		return Feed{}, failure(reasonStatus)
 	}
-	entries, complete, err := parseFeed(resp.Body)
+	_, entries, complete, err := parseFeed(resp.Body)
 	if err != nil {
 		return Feed{}, failure(reasonNotFeed)
 	}

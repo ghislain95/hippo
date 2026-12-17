@@ -60,30 +60,42 @@ type sortArticle struct {
 }
 
 // sortBody sets the body of the sorting req on c, and returns the articles that did not fit: whole
-// groups from the end.
+// groups, from the end of req.Keep. Those that fit are sent in the order of req.Groups.
 func (w *Writer) sortBody(c *call, req edition.SortRequest) (leftOut []int, err error) {
 	message := sortMessage{Section: req.Section, Told: toldOf(req.Told)}
 	for _, t := range req.Topics {
 		message.Topics = append(message.Topics, topic{Key: t.Key, Name: t.Name, Text: t.Text})
+	}
+	keep := req.Keep
+	if keep == nil {
+		for place := range req.Groups {
+			keep = append(keep, place)
+		}
+	}
+	at := func(places []int) (groups [][]edition.Article) {
+		for _, place := range slices.Sorted(slices.Values(places)) {
+			groups = append(groups, req.Groups[place])
+		}
+		return groups
 	}
 	body := func(groups [][]edition.Article) ([]byte, error) {
 		message.Articles = sortArticles(groups)
 		return w.body(*c, message)
 	}
 	// The first number of groups whose body is too long: the length grows with it.
-	tooMany := 1 + sort.Search(len(req.Groups), func(i int) bool {
-		raw, err := body(req.Groups[:i+1])
+	tooMany := 1 + sort.Search(len(keep), func(i int) bool {
+		raw, err := body(at(keep[:i+1]))
 		return err != nil || len(raw) > maxBody
 	})
-	kept := req.Groups[:tooMany-1]
-	if len(kept) == 0 {
+	kept := tooMany - 1
+	if kept == 0 {
 		return nil, fmt.Errorf("sort the %s section: no article fits in a request: %w", req.Section, edition.ErrNoText)
 	}
-	if c.body, err = body(kept); err != nil {
+	if c.body, err = body(at(keep[:kept])); err != nil {
 		return nil, err
 	}
 	c.sent = len(message.Articles)
-	for _, a := range slices.Concat(req.Groups[len(kept):]...) {
+	for _, a := range slices.Concat(at(keep[kept:])...) {
 		leftOut = append(leftOut, a.ID)
 	}
 	c.leftOut = len(leftOut)

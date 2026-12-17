@@ -56,7 +56,7 @@ export class FakeWrites {
   /** The app's client to this server, reached with the token given at construction. */
   readonly client: ApiClient;
   /** The answer to a request the script does not cover. */
-  fallback: () => WriteAnswer = () => writeAnswers.problem(599);
+  fallback: (seen: SeenWrite) => WriteAnswer = () => writeAnswers.problem(599);
   /**
    * Without network (« without network » in the specs): every request rejects at once, before
    * reaching the server, which records none and keeps its script.
@@ -140,7 +140,7 @@ export class FakeWrites {
   /** Records a request and gives it the next answer. */
   private receive(seen: SeenWrite, signal: AbortSignal | undefined): Promise<Response> {
     this.requests.push(seen);
-    const scripted = this.script.shift() ?? this.fallback();
+    const scripted = this.script.shift() ?? this.fallback(seen);
     for (const waiter of this.waiters.filter((w) => this.requests.length >= w.count)) {
       waiter.resolve();
     }

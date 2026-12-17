@@ -36,6 +36,15 @@ const (
 	problemTypeCategoryNotEmpty   = "urn:hippo:problem:category-not-empty"
 	problemTypeInvalidMergeTarget = "urn:hippo:problem:invalid-merge-target"
 	problemTypeTypeNotProposed    = "urn:hippo:problem:type-not-proposed"
+
+	problemTypeAddressNotPublic = "urn:hippo:problem:address-not-public"
+	problemTypeUnknownFeed      = "urn:hippo:problem:unknown-feed"
+	problemTypeUnknownTopic     = "urn:hippo:problem:unknown-topic"
+	problemTypeAlreadyFollowed  = "urn:hippo:problem:already-followed"
+	problemTypeNoFeed           = "urn:hippo:problem:no-feed"
+	problemTypeSiteUnreachable  = "urn:hippo:problem:site-unreachable"
+	problemTypeAIRefused        = "urn:hippo:problem:ai-refused"
+	problemTypeNewsLimit        = "urn:hippo:problem:news-limit"
 )
 
 // newProblem returns a problem document for a typed response of the strict server.

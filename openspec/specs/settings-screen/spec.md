@@ -1,19 +1,24 @@
 # settings-screen Specification
 
 ## Purpose
-Describes Réglages beyond the server and the copy: the theme choice, the text size line, the nightly queue and the cost of the month read from the server, the budget alert, the failed items with « Relancer », and the Markdown export, as the user sees them (RG-14, RG-35, RG-81, RG-82, RG-91, RG-92).
+Describes Réglages beyond the server and the copy: the theme choice, the text size line, the nightly queue and the cost of the month read from the server, the budget alert, the failed items with « Relancer », the way into « Ta veille », and the Markdown export, as the user sees them (RG-14, RG-35, RG-81, RG-82, RG-91, RG-92).
 
 Terms used below: **the statistics** are the answer of `GET /api/stats`; **the copy** is the app's local copy (`offline-cache`); **offline** means the sync state says « Hors ligne ». Every scenario runs in jest on a real SQLite copy filled by fake sync pages, with a fake server; the native download, the share sheet and the appearance are replaced by fakes that record what they are asked.
 
 ## Requirements
 
 ### Requirement: Réglages shows its sections in order
-Réglages SHALL show, top to bottom: the budget alert when the budget is reached, then the sections « Serveur », « Analyse », « Échecs », « Apparence », « Export » and « Application » (the version) (RG-81, RG-82).
+Réglages SHALL show, top to bottom: the budget alert when the budget is reached, then the sections « Serveur », « Analyse », « Ta veille », « Échecs », « Apparence », « Export » and « Application » (the version) (RG-81, RG-82, RG-126).
 
 #### Scenario: Sections are shown in order
 - **GIVEN** statistics with the budget not reached
 - **WHEN** Réglages is shown
-- **THEN** the section titles read « Serveur », « Analyse », « Échecs », « Apparence », « Export », « Application », in that order
+- **THEN** the section titles read « Serveur », « Analyse », « Ta veille », « Échecs », « Apparence », « Export », « Application », in that order
+
+#### Scenario: Réglages opens the page of the watch
+- **GIVEN** Réglages opened from the Bibliothèque
+- **WHEN** « Thèmes et sources » is pressed under « Ta veille »
+- **THEN** Réglages is closed, and the page « Ta veille » is open in Aujourd'hui, with Aujourd'hui behind it
 
 ### Requirement: The theme can be forced
 Réglages SHALL offer « Automatique », « Clair » and « Sombre », one selected. « Clair » and « Sombre » SHALL apply at once to every screen, whatever the iOS appearance; « Automatique » SHALL follow iOS. Nothing is sent to the server.

@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
 
 	"github.com/ghislain95/hippo/backend/internal/analysis"
@@ -231,6 +232,22 @@ func TestLedger(t *testing.T) {
 			t.Fatal(err)
 		}
 		opened(t, dir) // the lock ends with the run
+	})
+
+	t.Run("the lock ends with the run, even while a program just started holds the file", func(t *testing.T) {
+		t.Parallel()
+		dir := t.TempDir()
+		l := opened(t, dir)
+		// Between its fork and its exec, a child has every file of its parent: so does this copy.
+		child, err := syscall.Dup(int(l.file.Fd()))
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = syscall.Close(child) })
+		if err := l.Close(); err != nil {
+			t.Fatal(err)
+		}
+		opened(t, dir)
 	})
 
 	t.Run("a dry run reads what is spent and leaves nothing", func(t *testing.T) {

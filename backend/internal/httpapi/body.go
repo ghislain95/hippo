@@ -41,6 +41,11 @@ var strictBodies = map[string]func() any{
 	mergeContentTypePattern:      func() any { return &ContentTypeMerge{} },
 	updateTagPattern:             func() any { return &TagPatch{} },
 	mergeTagPattern:              func() any { return &TagMerge{} },
+	followTopicPattern:           func() any { return &TopicFollow{} },
+	updateTopicPattern:           func() any { return &TopicPatch{} },
+	lookupFeedPattern:            func() any { return &FeedLookup{} },
+	addFeedPattern:               func() any { return &FeedAdd{} },
+	updateFeedPattern:            func() any { return &FeedPatch{} },
 	changeShoppingListPattern:    func() any { return &ShoppingChanges{} },
 }
 
@@ -82,6 +87,16 @@ func nonNullMembers(pattern string) []string {
 		return []string{"target_key"}
 	case updateTagPattern:
 		return []string{"name"}
+	case followTopicPattern:
+		return []string{"key", "name", "text", "feed_ids", "catalogue_feeds"}
+	case updateTopicPattern:
+		return []string{"name", "text"}
+	case lookupFeedPattern:
+		return []string{"address"}
+	case addFeedPattern:
+		return []string{"url", "catalogue_feed", "section", "topic_ids"}
+	case updateFeedPattern:
+		return []string{"active", "address"}
 	case changeShoppingListPattern:
 		return []string{"changes"}
 	default:
@@ -89,14 +104,20 @@ func nonNullMembers(pattern string) []string {
 	}
 }
 
-// requiredMembers lists the string members of the strict body of the operation pattern that the
-// contract requires with minLength 1, when the domain cannot tell them missing or empty from the
+// requiredMembers lists the members of the strict body of the operation pattern that the contract
+// requires, the strings with minLength 1, when the domain cannot tell them missing or empty from the
 // zero value: a missing or empty tag name decodes to "", which the domain would refuse as an
-// invalid tag rather than a body outside the contract. The other required members are refused by
+// invalid tag rather than a body outside the contract, and a missing list to an empty one, which the
+// choices of the watch accept. The other required members are refused by
 // their form.
 func requiredMembers(pattern string) []string {
-	if pattern == updateTagPattern {
+	switch pattern {
+	case updateTagPattern:
 		return []string{"name"}
+	case followTopicPattern:
+		return []string{"feed_ids", "catalogue_feeds"}
+	case addFeedPattern:
+		return []string{"topic_ids"}
 	}
 	return nil
 }
@@ -385,6 +406,12 @@ const (
 	mergeContentTypePattern  = "POST /api/content-types/{type_key}/merge"
 	updateTagPattern         = "PATCH /api/tags/{tag_id}"
 	mergeTagPattern          = "POST /api/tags/{tag_id}/merge"
+	// The writes of the choices of the watch that have a body (news-sources, E8-05).
+	followTopicPattern = "POST /api/news/topics"
+	updateTopicPattern = "PATCH /api/news/topics/{topic_id}"
+	lookupFeedPattern  = "POST /api/news/feeds/lookup"
+	addFeedPattern     = "POST /api/news/feeds"
+	updateFeedPattern  = "PATCH /api/news/feeds/{feed_id}"
 	// changeShoppingListPattern is POST /changes (shopping-list, E7-05).
 	changeShoppingListPattern = "POST " + shoppingChangesPath
 	// analyzeItemPattern waits for a direct call to the AI service: up to a few minutes.

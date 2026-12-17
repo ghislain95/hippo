@@ -9,6 +9,8 @@ export const unstable_settings = {
   library: { anchor: 'library' },
 };
 
+const named = { title: '', headerLargeTitleEnabled: false };
+
 export default function TabLayout({ segment }: { segment: string }) {
   return (
     <TabStack>
@@ -23,6 +25,11 @@ export default function TabLayout({ segment }: { segment: string }) {
               options={{ title: 'Matins précédents' }}
             />,
             <Stack.Screen key="edition" name="editions/[date]" options={{ title: '' }} />,
+            <Stack.Screen key="news" name="news/index" options={{ title: 'Ta veille' }} />,
+            // Their name is in the page, whole: a large title would cut it.
+            <Stack.Screen key="general" name="news/general" options={named} />,
+            <Stack.Screen key="topic" name="news/topic/[id]" options={named} />,
+            <Stack.Screen key="feed" name="news/feed/[id]" options={named} />,
           ]
         : [
             <Stack.Screen key="library" name="library" options={{ title: 'Bibliothèque' }} />,

@@ -68,8 +68,19 @@ var implementedOperations = map[string]bool{
 	"listTags":          true,
 	"updateTag":         true,
 	"mergeTag":          true,
-	"getStats":          true, // stats (E4-11)
-	"exportArchive":     true, // markdown-export (E4-10)
+	// news-sources (E8-05)
+	"getNewsChoices": true,
+	"followTopic":    true,
+	"updateTopic":    true,
+	"unfollowTopic":  true,
+	"linkFeed":       true,
+	"unlinkFeed":     true,
+	"lookupFeed":     true,
+	"addFeed":        true,
+	"updateFeed":     true,
+	"retryFeed":      true,
+	"getStats":       true, // stats (E4-11)
+	"exportArchive":  true, // markdown-export (E4-10)
 }
 
 type contractOperation struct {

@@ -3,6 +3,7 @@ package store_test
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -28,15 +29,6 @@ func newsStore(t *testing.T) (st *store.Store, path, userID, otherID string) {
 	return st, path, newUser(t, st, "owner"), newUser(t, st, "other")
 }
 
-// syncFeeds gives userID the sources, and checks what the store counted.
-func syncFeeds(t *testing.T, st *store.Store, userID string, want store.FeedSync, sources ...store.FeedSource) {
-	t.Helper()
-	got, err := st.SyncFeeds(t.Context(), userID, sources)
-	if err != nil || got != want {
-		t.Fatalf("SyncFeeds = %+v, %v; want %+v", got, err, want)
-	}
-}
-
 // article is an entry of a feed named name, published an hour before feedTime.
 func article(name, summary string) store.FeedEntry {
 	url := "https://example.com/" + name
@@ -54,156 +46,42 @@ func save(t *testing.T, st *store.Store, path, userID, key string, reading store
 
 func sameDate(got *time.Time, want time.Time) bool { return got != nil && got.Equal(want) }
 
-func TestSyncFeeds(t *testing.T) {
-	// failingMarais is a user whose source le-marais was read with validators, then failed.
-	failingMarais := func(t *testing.T) (st *store.Store, path, userID string) {
-		st, path, userID, _ = newsStore(t)
-		syncFeeds(t, st, userID, store.FeedSync{Added: 2}, marais, octet)
-		save(t, st, path, userID, "le-marais", store.FeedReading{
-			At: feedTime, ETag: `"v1"`, LastModified: "Tue, 15 Dec 2026 05:00:00 GMT", Entries: []store.FeedEntry{article("a", "Un résumé.")},
-		}, store.SavedReading{Added: 1})
-		if err := st.SaveReadingFailure(t.Context(), userID, storetest.Feeds(t, path, userID)["le-marais"].ID, feedTime.Add(2*time.Hour), "status"); err != nil {
-			t.Fatal(err)
-		}
-		return st, path, userID
-	}
-	// wantReset checks that the source is to read at once and in full, its last success kept.
-	wantReset := func(t *testing.T, f storetest.FeedRow) {
-		t.Helper()
-		if f.ETag != "" || f.LastModified != "" || f.LastAttempt != nil || f.FailingSince != nil || f.FailureReason != "" {
-			t.Errorf("source %+v, want its validators, last attempt and failure cleared", f)
-		}
-		if !sameDate(f.LastSuccess, feedTime) {
-			t.Errorf("last success %v, want %v kept", f.LastSuccess, feedTime)
-		}
-	}
-
-	t.Run("inserts the unknown sources, active, then changes nothing", func(t *testing.T) {
-		st, path, userID, _ := newsStore(t)
-		syncFeeds(t, st, userID, store.FeedSync{Added: 3}, marais, octet, phare)
-		syncFeeds(t, st, userID, store.FeedSync{}, marais, octet, phare)
-		feeds := storetest.Feeds(t, path, userID)
-		if len(feeds) != 3 {
-			t.Fatalf("%d sources, want 3", len(feeds))
-		}
-		for _, want := range []store.FeedSource{marais, octet, phare} {
-			f := feeds[want.Key]
-			got := store.FeedSource{Key: f.Key, Name: f.Name, Media: f.Media, Section: f.Section, URL: f.URL, LinkOnly: f.LinkOnly}
-			if got != want || !f.Active || f.LastAttempt != nil {
-				t.Errorf("source %+v, want %+v active and never read", f, want)
-			}
-		}
-	})
-
-	t.Run("a new name or section keeps the facts of the readings", func(t *testing.T) {
-		st, path, userID := failingMarais(t)
-		before := storetest.Feeds(t, path, userID)["le-marais"]
-		renamed := marais
-		renamed.Name, renamed.Section = "Le Grand Marais", "tech"
-		syncFeeds(t, st, userID, store.FeedSync{Changed: 1}, renamed, octet)
-		after := storetest.Feeds(t, path, userID)["le-marais"]
-		if after.Name != "Le Grand Marais" || after.Section != "tech" {
-			t.Errorf("source %+v, want its new name and section", after)
-		}
-		if after.ETag != before.ETag || after.FailureReason != "status" || !sameDate(after.LastAttempt, *before.LastAttempt) ||
-			!sameDate(after.FailingSince, *before.FailingSince) {
-			t.Errorf("source %+v, want the facts of %+v", after, before)
-		}
-	})
-
-	t.Run("a new media alone rewrites the source and keeps its validators", func(t *testing.T) {
-		st, path, userID := failingMarais(t)
-		before := storetest.Feeds(t, path, userID)["le-marais"]
-		bought := marais
-		bought.Media = "Groupe des marais"
-		syncFeeds(t, st, userID, store.FeedSync{Changed: 1}, bought, octet)
-		after := storetest.Feeds(t, path, userID)["le-marais"]
-		if after.Media != "Groupe des marais" || after.ETag != `"v1"` || after.LastModified != before.LastModified ||
-			!sameDate(after.LastAttempt, *before.LastAttempt) || !sameDate(after.FailingSince, *before.FailingSince) {
-			t.Errorf("source %+v, want its new media and the facts of %+v", after, before)
-		}
-		syncFeeds(t, st, userID, store.FeedSync{}, bought, octet)
-	})
-
-	t.Run("a new address has the source read at once and in full, its articles kept", func(t *testing.T) {
-		st, path, userID := failingMarais(t)
-		moved := marais
-		moved.URL = "https://le-marais.example.com/nouveau"
-		syncFeeds(t, st, userID, store.FeedSync{Changed: 1}, moved, octet)
-		f := storetest.Feeds(t, path, userID)["le-marais"]
-		wantReset(t, f)
-		if f.URL != moved.URL {
-			t.Errorf("address %q, want %q", f.URL, moved.URL)
-		}
-		if entries := storetest.FeedEntries(t, path, userID); len(entries) != 1 || entries[0].Summary != "Un résumé." {
-			t.Errorf("articles %+v, want the one kept with its summary", entries)
-		}
-	})
-
-	t.Run("a change to link-only erases the summaries, and back has the source read in full", func(t *testing.T) {
-		st, path, userID := failingMarais(t)
-		save(t, st, path, userID, "octet", store.FeedReading{At: feedTime, Entries: []store.FeedEntry{article("b", "Un autre.")}}, store.SavedReading{Added: 1})
-		links := marais
-		links.LinkOnly = true
-		syncFeeds(t, st, userID, store.FeedSync{Changed: 1}, links, octet)
-		wantReset(t, storetest.Feeds(t, path, userID)["le-marais"])
-		entries := storetest.FeedEntries(t, path, userID)
-		if len(entries) != 2 || entries[0].Summary != "" || !entries[0].LinkOnly || entries[1].Summary != "Un autre." {
-			t.Fatalf("articles %+v, want the first without summary, the other source's untouched", entries)
-		}
-
-		syncFeeds(t, st, userID, store.FeedSync{Changed: 1}, marais, octet)
-		wantReset(t, storetest.Feeds(t, path, userID)["le-marais"])
-		save(t, st, path, userID, "le-marais", store.FeedReading{At: feedTime, Entries: []store.FeedEntry{article("a", "Un résumé.")}}, store.SavedReading{Updated: 1})
-		if entries := storetest.FeedEntries(t, path, userID); entries[0].Summary != "Un résumé." || entries[0].LinkOnly {
-			t.Errorf("article %+v, want its summary back", entries[0])
-		}
-	})
-
-	t.Run("a key gone is turned off once, its articles kept, and active is left alone", func(t *testing.T) {
-		st, path, userID := failingMarais(t)
-		syncFeeds(t, st, userID, store.FeedSync{Deactivated: 1}, octet)
-		syncFeeds(t, st, userID, store.FeedSync{}, octet)
-		if f := storetest.Feeds(t, path, userID)["le-marais"]; f.Active {
-			t.Errorf("source %+v, want inactive", f)
-		}
-		if entries := storetest.FeedEntries(t, path, userID); len(entries) != 1 {
-			t.Errorf("%d articles, want 1 kept", len(entries))
-		}
-		syncFeeds(t, st, userID, store.FeedSync{}, marais, octet)
-		if f := storetest.Feeds(t, path, userID)["le-marais"]; f.Active {
-			t.Errorf("source %+v, want still inactive: active is the user's", f)
-		}
-	})
-
-	t.Run("a second user is left untouched", func(t *testing.T) {
-		st, path, userID, otherID := newsStore(t)
-		syncFeeds(t, st, userID, store.FeedSync{Added: 1}, marais)
-		syncFeeds(t, st, otherID, store.FeedSync{Added: 1}, marais)
-		save(t, st, path, otherID, "le-marais", store.FeedReading{At: feedTime, ETag: `"v1"`, Entries: []store.FeedEntry{article("a", "Un résumé.")}}, store.SavedReading{Added: 1})
-		links := marais
-		links.LinkOnly, links.URL = true, "https://le-marais.example.com/nouveau"
-		syncFeeds(t, st, userID, store.FeedSync{Changed: 1}, links)
-		syncFeeds(t, st, userID, store.FeedSync{Deactivated: 1})
-		f := storetest.Feeds(t, path, otherID)["le-marais"]
-		if f.URL != marais.URL || f.LinkOnly || !f.Active || f.ETag != `"v1"` {
-			t.Errorf("source of the other user %+v, want unchanged", f)
-		}
-		if entries := storetest.FeedEntries(t, path, otherID); len(entries) != 1 || entries[0].Summary != "Un résumé." {
-			t.Errorf("articles of the other user %+v, want unchanged", entries)
-		}
-	})
-}
-
 func TestActiveFeeds(t *testing.T) {
+	t.Run("a source that is not general is read while a topic of its user uses it", func(t *testing.T) {
+		st, _, userID, otherID := newsStore(t)
+		storetest.StartNews(t, st, userID, marais, octet)
+		storetest.StartNews(t, st, otherID, marais, octet)
+		read := func(id string) (keys []string) {
+			t.Helper()
+			feeds, err := st.ActiveFeeds(t.Context(), id)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, f := range feeds {
+				keys = append(keys, f.Key)
+			}
+			return keys
+		}
+		if got := read(userID); !slices.Equal(got, []string{"le-marais", "octet"}) {
+			t.Errorf("sources to read %v, want both", got)
+		}
+		storetest.StopTopic(t, st, userID, "Java et JVM")
+		if got := read(userID); !slices.Equal(got, []string{"le-marais"}) {
+			t.Errorf("sources to read %v, want the general one alone", got)
+		}
+		if got := read(otherID); !slices.Equal(got, []string{"le-marais", "octet"}) {
+			t.Errorf("sources of the other user to read %v, want both", got)
+		}
+	})
+
 	t.Run("answers the active sources of the user, with what a reading needs", func(t *testing.T) {
 		st, path, userID, otherID := newsStore(t)
-		syncFeeds(t, st, userID, store.FeedSync{Added: 3}, marais, octet, phare)
-		syncFeeds(t, st, otherID, store.FeedSync{Added: 1}, octet)
-		storetest.SetFeedActive(t, path, userID, "octet", false)
+		storetest.StartNews(t, st, userID, marais, octet, phare)
+		storetest.StartNews(t, st, otherID, octet)
+		storetest.SetFeedActive(t, st, userID, "octet", false)
 		save(t, st, path, userID, "le-phare", store.FeedReading{At: feedTime, ETag: `"v1"`, LastModified: "hier"}, store.SavedReading{})
 		failed := feedTime.Add(2 * time.Hour)
-		if err := st.SaveReadingFailure(t.Context(), userID, storetest.Feeds(t, path, userID)["le-phare"].ID, failed, "timeout"); err != nil {
+		if err := st.SaveReadingFailure(t.Context(), userID, storetest.Feeds(t, path, userID)["le-phare"].ID, store.ReadingFailure{At: failed, Reason: "timeout"}); err != nil {
 			t.Fatal(err)
 		}
 		feeds, err := st.ActiveFeeds(t.Context(), userID)
@@ -224,7 +102,7 @@ func TestSaveReading(t *testing.T) {
 	// one is a user with the source le-marais.
 	one := func(t *testing.T) (st *store.Store, path, userID string) {
 		st, path, userID, _ = newsStore(t)
-		syncFeeds(t, st, userID, store.FeedSync{Added: 1}, marais)
+		storetest.StartNews(t, st, userID, marais)
 		return st, path, userID
 	}
 
@@ -286,6 +164,33 @@ func TestSaveReading(t *testing.T) {
 		}
 	})
 
+	t.Run("the latest article is the latest one ever announced, a date to come by a wrong clock aside", func(t *testing.T) {
+		st, path, userID := one(t)
+		want := func(what string, date time.Time) {
+			t.Helper()
+			f := storetest.Feeds(t, path, userID)["le-marais"]
+			if date.IsZero() != (f.LatestArticle == nil) || !date.IsZero() && !sameDate(f.LatestArticle, date) {
+				t.Errorf("%s: latest article %v, want %v", what, f.LatestArticle, date)
+			}
+		}
+		read := func(at, latest time.Time, unchanged bool) {
+			t.Helper()
+			save(t, st, path, userID, "le-marais", store.FeedReading{At: at, LatestArticle: latest, NotModified: unchanged}, store.SavedReading{})
+		}
+		read(feedTime, time.Time{}, false)
+		want("a feed without any entry", time.Time{})
+		old := feedTime.AddDate(0, 0, -99)
+		read(feedTime.Add(time.Hour), old, false)
+		want("an entry too old to be kept", old)
+		read(feedTime.Add(2*time.Hour), old.AddDate(0, 0, -1), false)
+		want("an older one", old)
+		read(feedTime.Add(3*time.Hour), time.Time{}, true)
+		want("an unchanged feed", old)
+		read(feedTime.AddDate(0, 3, 0), feedTime.AddDate(0, 2, 0), false)
+		read(feedTime.Add(4*time.Hour), old, false)
+		want("after a clock ahead", old)
+	})
+
 	t.Run("a failure keeps its first date, the last class and the validators, and a success clears it", func(t *testing.T) {
 		st, path, userID := one(t)
 		save(t, st, path, userID, "le-marais", store.FeedReading{At: feedTime, ETag: `"v1"`}, store.SavedReading{})
@@ -295,7 +200,7 @@ func TestSaveReading(t *testing.T) {
 			at     time.Time
 			reason string
 		}{{first, "status"}, {second, "timeout"}} {
-			if err := st.SaveReadingFailure(t.Context(), userID, id, failure.at, failure.reason); err != nil {
+			if err := st.SaveReadingFailure(t.Context(), userID, id, store.ReadingFailure{At: failure.at, Reason: failure.reason}); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -314,7 +219,7 @@ func TestSaveReading(t *testing.T) {
 		st, path, userID := one(t)
 		id := storetest.Feeds(t, path, userID)["le-marais"].ID
 		for _, at := range []time.Time{feedTime.AddDate(0, 3, 0), feedTime} {
-			if err := st.SaveReadingFailure(t.Context(), userID, id, at, "status"); err != nil {
+			if err := st.SaveReadingFailure(t.Context(), userID, id, store.ReadingFailure{At: at, Reason: "status"}); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -326,7 +231,7 @@ func TestSaveReading(t *testing.T) {
 	t.Run("a failure after a reading dated in the future clears the validators", func(t *testing.T) {
 		st, path, userID := one(t)
 		save(t, st, path, userID, "le-marais", store.FeedReading{At: feedTime.AddDate(0, 3, 0), ETag: `"v1"`, LastModified: "hier"}, store.SavedReading{})
-		if err := st.SaveReadingFailure(t.Context(), userID, storetest.Feeds(t, path, userID)["le-marais"].ID, feedTime, "status"); err != nil {
+		if err := st.SaveReadingFailure(t.Context(), userID, storetest.Feeds(t, path, userID)["le-marais"].ID, store.ReadingFailure{At: feedTime, Reason: "status"}); err != nil {
 			t.Fatal(err)
 		}
 		if f := storetest.Feeds(t, path, userID)["le-marais"]; f.ETag != "" || f.LastModified != "" || !sameDate(f.LastAttempt, feedTime) {
@@ -365,12 +270,12 @@ func TestSaveReading(t *testing.T) {
 
 	t.Run("another user's source is refused", func(t *testing.T) {
 		st, path, userID, otherID := newsStore(t)
-		syncFeeds(t, st, otherID, store.FeedSync{Added: 1}, marais)
+		storetest.StartNews(t, st, otherID, marais)
 		id := storetest.Feeds(t, path, otherID)["le-marais"].ID
 		if _, err := st.SaveReading(t.Context(), userID, id, store.FeedReading{At: feedTime, Entries: []store.FeedEntry{article("a", "")}}); !errors.Is(err, store.ErrNotFound) {
 			t.Errorf("SaveReading = %v, want ErrNotFound", err)
 		}
-		if err := st.SaveReadingFailure(t.Context(), userID, id, feedTime, "status"); !errors.Is(err, store.ErrNotFound) {
+		if err := st.SaveReadingFailure(t.Context(), userID, id, store.ReadingFailure{At: feedTime, Reason: "status"}); !errors.Is(err, store.ErrNotFound) {
 			t.Errorf("SaveReadingFailure = %v, want ErrNotFound", err)
 		}
 		if f := storetest.Feeds(t, path, otherID)["le-marais"]; f.LastAttempt != nil || f.FailingSince != nil {
@@ -385,7 +290,7 @@ func TestSaveReading(t *testing.T) {
 func TestPurgeFeedEntries(t *testing.T) {
 	t.Run("clears the validators of the sources not asked for a week, the sign of a wrong clock", func(t *testing.T) {
 		st, path, userID, _ := newsStore(t)
-		syncFeeds(t, st, userID, store.FeedSync{Added: 2}, marais, octet)
+		storetest.StartNews(t, st, userID, marais, octet)
 		now := feedTime.AddDate(0, 0, 25)
 		save(t, st, path, userID, "le-marais", store.FeedReading{At: now.Add(-7*24*time.Hour - time.Second), ETag: `"v1"`, LastModified: "hier"}, store.SavedReading{})
 		save(t, st, path, userID, "octet", store.FeedReading{At: now.Add(-7 * 24 * time.Hour), ETag: `"v1"`, LastModified: "hier"}, store.SavedReading{})
@@ -404,7 +309,7 @@ func TestPurgeFeedEntries(t *testing.T) {
 	t.Run("deletes the articles collected before the cutoff, of every user, and nothing else", func(t *testing.T) {
 		st, path, userID, otherID := newsStore(t)
 		for _, id := range []string{userID, otherID} {
-			syncFeeds(t, st, id, store.FeedSync{Added: 1}, marais)
+			storetest.StartNews(t, st, id, marais)
 			save(t, st, path, id, "le-marais", store.FeedReading{At: feedTime, Entries: []store.FeedEntry{article("ancien", "")}}, store.SavedReading{Added: 1})
 			// Published long before, collected at the cutoff: the collection counts.
 			save(t, st, path, id, "le-marais", store.FeedReading{At: feedTime.Add(time.Hour), Entries: []store.FeedEntry{article("recent", "")}}, store.SavedReading{Added: 1})

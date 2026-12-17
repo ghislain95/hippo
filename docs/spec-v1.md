@@ -47,7 +47,7 @@ Un seul utilisateur en V1 ; le modèle de données prévoit plusieurs utilisateu
 | Surlignage de passages | V2 |
 | Questions de révision, badge « peut-être obsolète » | V3 |
 | Avis de pertinence, serveur MCP | V3 |
-| Suggestions de sujets, radar techno, widget iOS | Après V2 |
+| Suggestions de thèmes, radar techno, widget iOS | Après V2 |
 
 ## Architecture et stack
 
@@ -309,17 +309,39 @@ Tous les champs sont `NOT NULL`. Index `analysis_calls_user_created` sur `(user_
 | Champ | Type | Rôle |
 | --- | --- | --- |
 | id, user_id | INTEGER, TEXT | Clé et propriétaire |
-| key | TEXT | La source dans la liste de départ ; unique par utilisateur, jamais renommée ni réutilisée |
+| key | TEXT | La source dans le **catalogue**, ou `own-` et 12 caractères au hasard pour une source ajoutée par son adresse ; unique par utilisateur, jamais renommée ni réutilisée |
 | name | TEXT | Nom affiché |
 | media | TEXT | Le **média** de la source, compté par RG-115 ; ajouté par E8-02 (migration `00017_editions.sql`), égal au nom pour les sources existantes |
-| section | TEXT | `general` (Actualités) ou `tech` (Veille tech) |
+| section | TEXT | `general` (Actualités) ou `tech` (Ta veille) |
 | url | TEXT | Adresse du flux |
-| link_only | INTEGER (0/1) | 1 = source en lien seul (RG-112) |
-| active | INTEGER (0/1) | 0 = jamais lue ; 1 par défaut |
+| site | TEXT | Hôte du site, à afficher ; vide par défaut |
+| language | TEXT, nullable | Langue de la source (`fr`, `en`) ; nulle : pas connue |
+| own_address | INTEGER (0/1) | 1 = adresse changée par l'utilisateur : le catalogue ne la corrige plus ; 0 par défaut |
+| link_only | INTEGER (0/1) | 1 = source en lien seul (RG-112) : posé par le catalogue ou par un refus constaté ; un démarrage ne le retire jamais (RG-127) |
+| active | INTEGER (0/1) | 0 = **coupée**, jamais lue (RG-127) ; 1 par défaut |
 | etag, last_modified | TEXT, nullable | Validateurs donnés par le site, pour la requête suivante |
 | last_attempt_at | TEXT, nullable | Dernière lecture, réussie ou non ; nulle = à lire tout de suite |
 | last_success_at | TEXT, nullable | Dernière lecture réussie |
 | failing_since, failure_reason | TEXT, nullable | Début de l'échec en cours, et classe du dernier échec ; nuls ou renseignés ensemble (`CHECK`) |
+| last_article_at | TEXT, nullable | Date du dernier article annoncé, gardé ou non ; nulle : pas connue |
+
+`site`, `language`, `own_address` et `last_article_at` viennent d'E8-05 (change `news-sources`, migration `00025_news_choices.sql`). Cette migration efface aussi une fois les validateurs de toutes les sources : sans cela, un site où rien ne change répondrait toujours `304`, et `last_article_at` resterait vide. Elle ne supprime ni source, ni article, ni édition.
+
+**topics** — les **thèmes suivis** d'un utilisateur (RG-126), créée par la même migration `00025_news_choices.sql`. Une ligne est un thème suivi ; ne plus le suivre la supprime. Non synchronisée.
+
+| Champ | Type | Rôle |
+| --- | --- | --- |
+| id, user_id | INTEGER, TEXT | Clé et propriétaire. Un `id` n'est jamais réattribué : une demande ancienne ne peut pas atteindre un autre thème |
+| key | TEXT, nullable | Le thème dans le catalogue, unique par utilisateur ; nulle : créé par l'utilisateur |
+| name | TEXT | Nom, 1 à 40 caractères |
+| name_key | TEXT | Nom sans casse ni accents, unique par utilisateur |
+| text | TEXT | Ce qui intéresse l'utilisateur et ce qu'il ne veut pas, 1 à 500 caractères |
+| created_at | TEXT | Début du suivi |
+
+**feed_topics** — les liens entre les thèmes et leurs sources (RG-126), créée par la même migration. Clé primaire `(topic_id, feed_id)`, plus `user_id`. Non synchronisée.
+
+- Clés étrangères `(topic_id, user_id)` vers `topics` et `(feed_id, user_id)` vers `feeds` : la base refuse un lien entre deux utilisateurs (RG-90).
+- Un thème supprimé emporte ses liens (`ON DELETE CASCADE`), jamais ses sources.
 
 **feed_entries** — les **articles de veille** (RG-113, [ADR-0041](adr/0041-articles-de-veille-a-part.md)), créée par la même migration. Non synchronisée ; une suppression ne laisse aucune marque.
 
@@ -347,7 +369,7 @@ Tous les champs sont `NOT NULL`. Index `analysis_calls_user_created` sur `(user_
 | unread | INTEGER (0/1) | 1 = les sources n'ont pas pu être lues |
 | read_at | TEXT, nullable | Première fois que l'utilisateur a marqué l'édition lue (RG-123), à l'heure du serveur ; nul : pas lue. Sans rapport avec `unread`. Ajouté par E8-03 (change `news-today`, migration `00021_edition_read.sql`) |
 
-**edition_stories** — les **groupes** d'une édition, ou ses **événements** quand l'IA les a triés, créée par la même migration. Les trois derniers champs viennent de la migration `00020_edition_text.sql` (change `news-writing`) ; ils sont nuls dans une édition sans IA (RG-116).
+**edition_stories** — les **groupes** d'une édition, ou ses **événements** quand l'IA les a triés, créée par la même migration. `title`, `importance` et `topic` viennent de la migration `00020_edition_text.sql` (change `news-writing`), `topic_name` de `00025_news_choices.sql` (change `news-sources`) ; les quatre sont nuls dans une édition sans IA (RG-116).
 
 | Champ | Type | Rôle |
 | --- | --- | --- |
@@ -357,7 +379,8 @@ Tous les champs sont `NOT NULL`. Index `analysis_calls_user_created` sur `(user_
 | position | INTEGER | Place dans la section, à partir de 1 |
 | title | TEXT, nullable | Titre écrit par l'IA, 120 caractères au plus ; nul : le titre du premier article en tient lieu |
 | importance | TEXT, nullable | `info`, `notable`, `important` ou `major` (RG-117) ; Actualités seulement |
-| topic | TEXT, nullable | Clé du **sujet suivi** (RG-118), 40 caractères au plus ; Veille tech seulement |
+| topic | TEXT, nullable | Clé du **thème suivi** (RG-118), 40 caractères au plus ; Ta veille seulement. `theme-1`, `theme-2`… pour un thème créé par l'utilisateur |
+| topic_name | TEXT, nullable | Nom du thème ce matin-là (RG-126), 1 à 40 caractères. La migration l'a écrit pour les cinq thèmes de départ ; nul pour une clé qu'elle ne connaît pas |
 
 **edition_articles** — les articles d'un groupe, créée par la même migration. Clé primaire `(story_id, position)`, sans `id`.
 
@@ -390,10 +413,10 @@ Tous les champs sont `NOT NULL`. Index `analysis_calls_user_created` sur `(user_
 | article | INTEGER | Place de l'article dans l'événement |
 
 - Les cinq tables sont `STRICT` et non synchronisées. Une suppression ne laisse aucune marque.
-- `edition_articles` est une **copie**, sans clé vers `feed_entries` : un article qui change de titre ou qui est supprimé ne change pas l'édition.
+- `edition_articles` est une **copie**, sans clé vers `feed_entries` : un article qui change de titre ou qui est supprimé ne change pas l'édition. `topic_name` aussi : un thème renommé ou arrêté ne change aucune édition passée.
 - Clés étrangères `(edition_id, user_id)` et `(story_id, user_id)`, en `ON DELETE CASCADE` : un groupe et tout ce qu'il contient sont à l'utilisateur de l'édition (RG-90), et partent avec elle.
 - `edition_sentence_sources` a deux autres clés, en cascade aussi : vers la phrase, et `(story_id, article)` vers `edition_articles`. La base refuse donc elle-même une source prise dans un autre événement (RG-119).
-- Rien ne marque l'événement à la une, c'est le premier de la Veille tech, ni une édition sans IA, qui n'a ni importance, ni sujet, ni phrase.
+- Rien ne marque l'événement à la une, c'est le premier de Ta veille, ni une édition sans IA, qui n'a ni importance, ni thème, ni phrase.
 - Le nombre de médias d'un groupe se compte sur ses lignes ; il n'est pas stocké.
 
 **edition_calls** — les **appels d'édition** (RG-121, [ADR-0044](adr/0044-edition-en-appels-directs.md)), créée par E8-02 (change `news-writing`, migration `00019_edition_calls.sql`). Une ligne par appel, écrite **avant** son départ, pour le plafond des éditions et la [dépense du mois](#tokens-et-coût). Non synchronisée.
@@ -431,7 +454,7 @@ Tous les champs sont `NOT NULL`. Index `analysis_calls_user_created` sur `(user_
 
 **Autres tables**
 
-- **settings** : réglages par utilisateur, un texte par clé (`user_id`, `key`, `value`, tous `NOT NULL`, clé primaire `(user_id, key)`, table `STRICT`), créée par E4-06 (migration `00011_review.sql`). Seule clé à ce jour : `last_review_at`, la **date de revue** (RG-71), au format des autres dates ; pas de ligne avant la première revue. Pas synchronisée : ni `change_seq`, ni `updated_at`, et son écriture n'avance pas la séquence. `store.UpdateLastReview` en est le seul écrivain.
+- **settings** : réglages par utilisateur, un texte par clé (`user_id`, `key`, `value`, tous `NOT NULL`, clé primaire `(user_id, key)`, table `STRICT`), créée par E4-06 (migration `00011_review.sql`). Pas synchronisée : ni `change_seq`, ni `updated_at`, et son écriture n'avance pas la séquence. Deux clés, au format des autres dates : `last_review_at`, la **date de revue** (RG-71), absente avant la première revue, écrite par `store.UpdateLastReview` seulement ; `news_started` (change `news-sources`), le jour où l'utilisateur a reçu la [liste de départ](#relevé-des-sources-de-veille), écrite une seule fois par `store.ApplyCatalogue`.
 - **sync_sequence** : une seule ligne (`id = 1`), la valeur courante de la séquence de modification (`value`). Elle n'avance que par une seule fonction du store, dans la transaction de l'écriture ([conventions du backend](dev/conventions-backend.md#stockage-sqlite)). `purged_through` (E4-05, migration `00010_edit_and_delete.sql`, 0 par défaut) est l'**horizon de purge** : le plus grand `change_seq` d'une marque de suppression déjà purgée. Seule la purge le relève, jamais ne le baisse, et elle n'avance pas `value` ([synchronisation](#lecture-recherche-et-synchronisation)).
 - **database_epoch** : une seule ligne (`id = 1`), l'**époque de la base**, 128 bits aléatoires en hexadécimal minuscule, créée par E4-09 (migration `00008_reading.sql`). Le service ne l'écrit jamais ; chaque sauvegarde en écrit une nouvelle dans sa copie seulement ([Sauvegardes](dev/conventions-backend.md#sauvegardes)). Un jeton ou un curseur de synchronisation d'une autre époque est refusé ([synchronisation](#lecture-recherche-et-synchronisation)). Commune à toute la base, comme `sync_sequence` : pas de `user_id`.
 - **items_fts**, **items_fts_rowids** : l'index de recherche, ci-dessous.
@@ -930,27 +953,45 @@ Mise en œuvre de RG-14, RG-35, RG-36 et RG-90 par E3-07 (change `analyze-and-re
 
 ## Relevé des sources de veille
 
-Mise en œuvre de RG-110 à RG-113 par E8-01 (change `news-collect`). Le service lit les flux dans la journée, sans IA, et garde ce qu'ils annoncent. Le package `internal/news` décide quoi lire et enregistre ; `internal/extraction` télécharge et lit les flux ([conventions](dev/conventions-backend.md#http-sortant)). Aucune route de l'API ne rend les sources ni les articles : le résultat se voit dans les logs.
+Mise en œuvre de RG-110 à RG-113 par E8-01 (change `news-collect`) ; le catalogue et les thèmes (RG-126, RG-127) par E8-05 (change `news-sources`). Le service lit les flux dans la journée, sans IA, et garde ce qu'ils annoncent. Le package `internal/news` décide quoi lire et enregistre ; `internal/extraction` télécharge et lit les flux ([conventions](dev/conventions-backend.md#http-sortant)). Aucune route de l'API ne rend les articles relevés. Les thèmes et les sources se lisent et se changent par [leurs routes](#thèmes-et-sources-de-veille).
 
-**Interrupteur** — `NEWS_ENABLED`, `false` par défaut : sans lui, aucune source n'est créée et aucun site n'est demandé. Toute autre valeur que `true` ou `false` arrête le démarrage.
+**Interrupteur** — `NEWS_ENABLED`, `false` par défaut. Toute autre valeur que `true` ou `false` arrête le démarrage. Sans lui :
 
-**Liste de départ** — 44 sources vérifiées à la main, 37 le 15 décembre 2026 et 7 le 16 : 16 d'actualité générale, 28 de veille tech, dont 7 en lien seul. Chacune nomme son média ; seules BBC World et BBC Business en partagent un. Elle est dans le code (`news.StartingSources`). À chaque démarrage, `store.SyncFeeds` l'applique à chaque utilisateur :
+- la liste de départ n'est pas donnée, le catalogue ne corrige rien, aucun relevé ni aucune édition ne se fait ;
+- les routes des thèmes et des sources répondent quand même. Un utilisateur qui n'a jamais eu la veille en marche y voit le catalogue entier, sans thème ni source à lui ;
+- un site n'est demandé que si l'utilisateur cherche un flux, ajoute une source par son adresse, en change l'adresse ou réessaie. Ce qu'il choisit est gardé, et lu une fois la veille en marche.
+
+**Catalogue** — tout ce que Hippo propose, dans le code (`news.DefaultCatalogue`), vérifié à la main les 15, 16 et 17 décembre 2026. Il propose ; la base garde ce que l'utilisateur a (design D1).
+
+| Part | Thèmes | Sources |
+| --- | --- | --- |
+| **Liste de départ**, donnée à chaque utilisateur | 5 | 44 : 16 d'Actualités, 28 de Ta veille ; 7 en lien seul |
+| Le reste, proposé seulement | 11 | 61, toutes de Ta veille |
+
+Les textes des thèmes sont avec [les consignes](prompt/edition/README.md#les-seize-thèmes). Chaque source de Ta veille sert un thème au moins. Chacune nomme son média ; les sources d'un même éditeur (BBC, BFM, Apple) ont le même (RG-115).
+
+À chaque démarrage, `store.ApplyCatalogue` l'applique à chaque utilisateur, en une transaction :
 
 | Cas | Effet |
 | --- | --- |
-| Source inconnue | Ajoutée, active |
-| Source connue | Nom, média, section, adresse et lien seul prennent les valeurs de la liste ; `active` ne change pas |
-| Adresse ou lien seul modifiés | Validateurs, dernière lecture et échec effacés : la source est relue tout de suite, en entier |
+| Liste de départ jamais reçue (pas de `news_started`) | Les sources et les thèmes de départ qui manquent sont ajoutés, avec leurs liens. Une seule fois, même pour un utilisateur qui ne suit plus rien |
+| Source ou thème déjà là à ce moment | Gardés, corrections ci-dessous mises à part : une source coupée reste coupée, un thème garde ses mots, et les liens entre eux ne changent pas |
+| Source que l'utilisateur a et que le catalogue connaît | Nom, média, site et langue prennent les valeurs du catalogue ; adresse et lien seul aussi, sauf si l'utilisateur a changé l'adresse. Le catalogue peut mettre une source en lien seul, jamais lui retirer cette marque |
+| Adresse ou lien seul corrigés | Validateurs, dernière lecture et échec effacés : la source est relue tout de suite, en entier |
 | Source passée en lien seul | Ses résumés sont effacés |
-| Source retirée de la liste | Inactive ; ses articles restent. Remise dans la liste, elle reste inactive |
+| Source ou thème nouveau dans le catalogue | Donné à personne |
+| Source retirée du catalogue | Rien ne change : elle reste à l'utilisateur, et elle est toujours lue |
 
-**Quand une source est lue** — il y a 12 heures de relevé par jour, les heures impaires de Paris, changements d'heure compris. Une source active est à lire dans l'un de ces cas :
+`active`, la section, les liens et les mots d'un thème ne sont jamais réécrits.
 
+**Quand une source est lue** — il y a 12 heures de relevé par jour, les heures impaires de Paris, changements d'heure compris. Seules comptent les sources **à lire** : celles qui ne sont pas coupées et, hors Actualités, qu'un thème suivi utilise (RG-127). Une telle source est lue dans l'un de ces cas :
+
+- elle vient d'être remise, ou reliée à un thème quand aucun ne l'utilisait ;
 - elle n'a jamais été lue, ou sa dernière lecture est dans le futur (horloge fausse) : elle est alors relue en entier, sans validateur ;
 - sa dernière lecture précède la dernière heure de relevé, et elle n'est pas en échec, ou l'était depuis 24 heures au plus à cette heure-là ;
 - elle est en échec depuis plus de 24 heures, et sa dernière lecture précède de plus de 22 h 30 la dernière heure de relevé. À 24 heures pile, la demande glisserait de 2 heures chaque jour.
 
-Un relevé lit les sources une par une. La boucle se réveille à chaque heure de relevé, et toutes les 15 minutes au plus : une heure manquée (service arrêté, NAS en veille) est rattrapée une fois, et un redémarrage ne relit rien.
+Un relevé lit les sources une par une, et relit l'état de chacune juste avant : une source coupée entre-temps n'est pas demandée. Une lecture n'est pas enregistrée si l'adresse ou la dernière lecture de la source a changé pendant la demande. La boucle se réveille à chaque heure de relevé, et toutes les 15 minutes au plus : une heure manquée (service arrêté, NAS en veille) est rattrapée une fois, et un redémarrage ne relit rien.
 
 **Échecs**
 
@@ -970,7 +1011,7 @@ Un relevé lit les sources une par une. La boucle se réveille à chaque heure d
 
 - Formats lus : RSS 2.0, RSS 1.0 et Atom, dans le jeu de caractères déclaré, 2 Mio décompressés au plus. Un flux cassé ou trop long (plus de 2 Mio, de 5 000 entrées, ou de 256 Kio pour une balise) garde les articles lus en entier avant la coupure : la lecture est réussie, mais **partielle**. Une entrée dont la balise fermante manque est écartée, les suivantes sont lues, et la lecture est partielle aussi.
 - D'un article : titre, lien, dates, et le résumé, à défaut le début du contenu. Le tout en texte brut, coupé entre deux mots.
-- Sont écartées les entrées sans titre, sans lien web ou sans date lisible, et celles publiées plus de 7 jours avant. Une date future devient l'heure du relevé.
+- Sont écartées les entrées sans titre, sans lien web ou sans date lisible, et celles publiées plus de 7 jours avant. Une date future devient l'heure du relevé. La date de l'article le plus récent du flux est gardée dans la source (`last_article_at`), même s'il est écarté pour son âge.
 - Un même lien normalisé fait un seul article par source. Relu, l'article prend le nouveau titre et le nouveau résumé ; ses dates ne changent jamais. Deux sources qui annoncent la même page ont chacune leur article.
 - **Requêtes conditionnelles** : après une lecture complète, la requête suivante porte les validateurs du site ; une réponse `304` est une lecture réussie. Après une lecture partielle, elle n'en porte aucun ; ni après une horloge fausse, pour que les articles refusés ou supprimés à tort reviennent.
 
@@ -980,7 +1021,10 @@ Un relevé lit les sources une par une. La boucle se réveille à chaque heure d
 
 | Ligne | Niveau | Champs |
 | --- | --- | --- |
-| `news sources synchronised` | info | `added`, `changed`, `deactivated` ; au démarrage |
+| `news choices started` | info | `topics`, `added` (sources), `links` : ce qui a été donné ; `changed` (sources corrigées). Une seule fois par utilisateur, quand il reçoit la liste de départ |
+| `news sources synchronised` | info | `changed` (sources corrigées) ; aux démarrages suivants |
+| `news source search` | info | `outcome` (`found`, `invalid`, `not_public`, `unreachable`, `no_feed`), `duration` ; à chaque recherche, ajout par adresse ou changement d'adresse, pas à un nouvel essai |
+| `news source added` | info | `feed`, `link_only`, `topics` (leur nombre) |
 | `news round` | info ; warn pour `network` | `outcome` (`ok`, `network`), `read`, `unchanged`, `partial`, `failed`, `added`, `updated`, `ignored`, `duration` ; une par relevé et par utilisateur |
 | `news source failing` | warn | `feed`, `reason`, `status` ; au changement d'état seulement |
 | `news source recovered` | info | `feed`, `reason` (la classe quittée) ; au changement d'état seulement |
@@ -993,22 +1037,22 @@ Un relevé lit les sources une par une. La boucle se réveille à chaque heure d
 
 ## Édition du matin
 
-Mise en œuvre de RG-114 à RG-121 par E8-02 (changes `news-edition`, puis `news-writing` pour l'IA). Le package `internal/edition` décide quand faire l'édition, ce qui y entre et dans quel ordre ; `internal/newswriting` interroge l'IA et contrôle ses réponses ; le store lit et écrit. Sans clé d'API, chaque édition est faite [sans l'IA](#sans-lia), et aucun site n'est interrogé. Trois routes de l'API donnent les éditions et les marquent lues ([Lire une édition](#lire-une-édition), E8-03, change `news-today`) ; l'appli les montre dans Aujourd'hui ([L'édition dans l'appli](#lédition-dans-lappli)). Pas d'interrupteur à part : `NEWS_ENABLED` met en marche le relevé et l'édition.
+Mise en œuvre de RG-114 à RG-121 par E8-02 (changes `news-edition`, puis `news-writing` pour l'IA) ; les thèmes lus en base par E8-05 (change `news-sources`). Le package `internal/edition` décide quand faire l'édition, ce qui y entre et dans quel ordre ; `internal/newswriting` interroge l'IA et contrôle ses réponses ; le store lit et écrit. Sans clé d'API, chaque édition est faite [sans l'IA](#sans-lia), et aucun site n'est interrogé. Trois routes de l'API donnent les éditions et les marquent lues ([Lire une édition](#lire-une-édition), E8-03, change `news-today`) ; l'appli les montre dans Aujourd'hui ([L'édition dans l'appli](#lédition-dans-lappli)). Pas d'interrupteur à part : `NEWS_ENABLED` met en marche le relevé et l'édition.
 
 **Quand elle est faite** — la boucle du [relevé](#relevé-des-sources-de-veille) appelle l'édition à la fin de chacun de ses tours, 15 minutes d'écart au plus. Pour chaque utilisateur, à l'heure de Paris :
 
 1. Avant 5 h, ou à partir de midi : rien.
-2. L'édition du jour existe déjà : rien.
-3. Une source active a été demandée depuis 5 h : l'édition est faite. Une demande n'est notée que si un site au moins a répondu pendant le relevé.
-4. Sinon, aucun site n'a répondu : le réseau du NAS est en panne. L'édition est faite avec les articles déjà relevés, au premier tour qui vient une heure après le premier tour sans réponse : vers 6 h, ou 6 h 30 quand les requêtes vont au bout de leur délai. À partir de 11 h 30, elle est faite sans attendre : le tour suivant pourrait passer midi.
+2. L'édition du jour existe déjà, ou l'utilisateur n'a aucune source [à lire](#relevé-des-sources-de-veille) : rien.
+3. Une source à lire a été demandée depuis 5 h : l'édition est faite. Une demande n'est notée que si un site au moins a répondu pendant le relevé.
+4. Sinon, aucun site n'a répondu : le réseau du NAS est en panne. L'édition est faite avec les articles déjà relevés, au premier tour qui vient une heure après le premier tour sans réponse : vers 6 h, ou 6 h 30 quand les requêtes vont au bout de leur délai. À partir de 11 h 15, elle est faite sans attendre : le tour suivant pourrait passer midi, car un relevé de 120 sources muettes dure 30 minutes.
 
 Rien d'autre n'est planifié ni stocké : un redémarrage ne fait pas de seconde édition. Une édition est écrite en une seule transaction (`store.SaveEdition`). Après une écriture refusée ou un arrêt, rien n'en reste, et le tour suivant recommence. Avec l'IA, un essai peut aussi être [reporté](#avec-lia) au tour suivant.
 
-**Les articles pris** — ceux relevés et publiés depuis 48 heures au plus, sauf les pages qu'une édition encore gardée a déjà données, comparées par lien normalisé. Un article relevé depuis l'édition précédente est **nouveau** ; un groupe n'entre que s'il en contient un. Un événement annoncé par un média avant l'édition et par un autre après entre donc le lendemain, avec les deux articles. Un événement écarté la veille ne revient pas sans rien de neuf. `unread` vaut 1 quand aucune source n'a été lue avec succès depuis l'édition précédente, 48 heures en arrière au plus. Une édition vide sans `unread` est un jour calme.
+**Les articles pris** — ceux des sources à lire au moment de l'édition, relevés et publiés depuis 48 heures au plus, sauf les pages qu'une édition encore gardée a déjà données, comparées par lien normalisé. Un article relevé depuis l'édition précédente est **nouveau** ; un groupe n'entre que s'il en contient un. Un événement annoncé par un média avant l'édition et par un autre après entre donc le lendemain, avec les deux articles. Un événement écarté la veille ne revient pas sans rien de neuf. Une source coupée le soir n'est donc plus dans l'édition du lendemain, même pour ses articles déjà relevés ; remise, elle y revient avec eux. `unread` vaut 1 quand aucune source n'a été lue avec succès depuis l'édition précédente, 48 heures en arrière au plus. Une édition vide sans `unread` est un jour calme.
 
 **Les groupes** — une même page annoncée deux fois compte une fois pour toute l'édition ; puis, une section à la fois, sur les seuls titres :
 
-- Les articles au même lien normalisé n'en font qu'un, le premier publié. Une page annoncée dans les deux sections reste dans les Actualités. Elle est en lien seul dès qu'une source en lien seul l'a annoncée, même dans un article gardé de plus de 48 heures (RG-112).
+- Les articles au même lien normalisé n'en font qu'un, le premier publié. Une page annoncée dans les deux sections reste dans les Actualités. Elle est en lien seul dès qu'une source en lien seul l'a annoncée, même coupée depuis, et même dans un article gardé de plus de 48 heures (RG-112).
 - Les mots d'un titre sont comparés sans casse ni accents, et coupés à 6 caractères. Ne comptent pas : les mots de moins de 4 lettres, les nombres de moins de 3 chiffres, les années, et une liste, dans le code, de mots courants du français, de l'anglais et de l'actualité, au singulier comme au pluriel. Un nombre écrit par tranches (« 10 000 ») est un seul mot.
 - Des mots communs qui se suivent dans les deux titres comptent pour un seul : un prénom et un nom, par exemple.
 - Deux titres annoncent le même événement quand ils ont ainsi **trois points communs**.
@@ -1023,17 +1067,17 @@ La taille d'un groupe est son nombre de médias distincts. L'ordre est le même 
 | Section | Entrent | Au plus |
 | --- | --- | --- |
 | Actualités | Les groupes d'au moins 2 médias, dont un article nouveau | 10 |
-| Veille tech | Tous les groupes, même d'un seul article, dont un article nouveau | 10 |
+| Ta veille | Tous les groupes, même d'un seul article, dont un article nouveau | 10 |
 
 ### Avec l'IA
 
 **L'essai** — une fabrication de l'édition. Il part toujours de zéro : rien n'est gardé d'un essai à l'autre, pas même une réponse déjà payée.
 
-1. Lire les articles pris et les événements racontés par les éditions des deux jours précédents, puis faire les groupes.
+1. Lire les articles pris, les thèmes suivis et les événements racontés par les éditions des deux jours précédents, puis faire les groupes. Un thème changé pendant l'essai compte à l'essai suivant.
 2. Lire le `robots.txt` du site de chaque page qui n'est pas en lien seul. Un refus met l'article en lien seul pour cet essai ([règles de lecture](dev/conventions-backend.md#http-sortant)), et l'édition garde cette marque (`edition_articles.link_only`). Si aucun fichier n'a pu être lu, ou si le temps est écoulé, les marques de l'essai sont annulées : une panne du NAS ne dit rien des sites.
-3. Trier les Actualités et choisir ce qui y entre. Trier ensuite la Veille tech : les événements choisis pour les Actualités lui sont donnés comme déjà racontés.
+3. Trier les Actualités et choisir ce qui y entre. Trier ensuite Ta veille : les événements choisis pour les Actualités lui sont donnés comme déjà racontés.
 4. Rédiger les Actualités. Elles passent avant la lecture des pages, qui peut prendre tout le temps restant.
-5. Lire une page pour chaque événement choisi pour la Veille tech, puis la rédiger.
+5. Lire une page pour chaque événement choisi pour Ta veille, puis la rédiger.
 6. Couper à 6 minutes et enregistrer.
 
 Une section dont aucun article ne peut partir n'est pas demandée à l'IA.
@@ -1041,7 +1085,9 @@ Une section dont aucun article ne peut partir n'est pas demandée à l'IA.
 **Ce qui part** — la structure des quatre demandes est avec [les consignes](prompt/edition/README.md#structure-dune-requête). Ce qui part est choisi dans `feed_entries`, jamais dans la copie que garde une édition. La marque `link_only` de cette copie ne sert qu'à l'affichage et aux nouvelles gardées.
 
 - **Déjà racontés** : seulement les événements qui ont un texte. Un événement montré par ses titres peut venir d'une source en lien seul. La rédaction les reçoit aussi, pour dire ce qui est nouveau ; ils ne sont jamais une source.
-- **Tri trop long** : les groupes annoncés par le plus de médias passent d'abord, puis les plus récents. Les derniers sont laissés de côté, par groupes entiers.
+- **Tri trop long** : les derniers groupes sont laissés de côté, entiers. L'ordre qui décide dépend de la section ; ceux qui restent partent toujours dans l'ordre de l'édition.
+  - Actualités : le plus de médias, puis les plus récents.
+  - Ta veille (`edition/turns.go`) : les groupes qui ont un article nouveau, puis le plus de médias, puis **chaque source à son tour** : le groupe le plus récent de chacune, puis le deuxième de chacune, etc. Un groupe compte pour la source de son dernier article. Une source qui publie peu n'est donc pas écartée par celles qui publient toute la nuit.
 - **Sources d'un événement** : 6 articles au plus, les plus utiles d'abord. Ce sont les nouveaux, puis les anciens, puis ceux que l'IA a écartés ; dans chaque lot, un article par média pas encore pris, puis les autres. Les articles choisis partent dans l'ordre de leurs dates.
 - **Page d'un événement tech** : celle de l'article le plus utile, à défaut celle du suivant. Deux pages au plus sont demandées.
 - **Rédaction trop longue** : les textes de page les plus longs sont retirés d'abord, puis les résumés les plus longs. Si les titres seuls sont encore trop longs, la demande ne part pas, et la section reste sans texte.
@@ -1066,13 +1112,13 @@ L'heure est celle du début de l'essai. Une édition faite au réveil du NAS, à
 - **Du nouveau** : un article nouveau que l'IA n'a pas écarté. Elle écarte un article qui répète un événement déjà raconté, ou qui ne contient qu'une prévision de cours (RG-120). Un titre nouveau que l'IA n'a pas reçu ne compte que si elle n'a reçu aucun article nouveau de l'événement.
 - Ordre : `major`, `important`, puis ensemble `notable` et les événements sans importance, puis `info`. À égalité, le plus de médias, puis l'article le plus récent. 10 au plus.
 
-**Ce qui entre dans la Veille tech** (RG-118) — les événements rattachés à un des [cinq sujets](prompt/edition/README.md#les-cinq-sujets) et qui ont du nouveau, dans l'ordre de l'IA, 2 au plus par sujet. Rien d'autre.
+**Ce qui entre dans Ta veille** (RG-118) — les événements rattachés à un thème suivi et qui ont du nouveau, dans l'ordre de l'IA, 2 au plus par thème et 10 en tout. Rien d'autre. Les thèmes sont ceux de la table `topics`, avec les mots de l'utilisateur ([ce qui part](prompt/edition/README.md#les-seize-thèmes)). Leurs liens ne classent rien : un article peut entrer dans un thème que sa source ne sert pas (RG-126).
 
 **Les contrôles** (RG-119, RG-120) — le code relit chaque phrase et chaque titre, et retire ce qui ne passe pas ; il ne corrige rien. La liste est avec [les consignes](prompt/edition/README.md#ce-que-le-code-contrôle). Les chiffres se comparent à ce qui a été envoyé des articles nommés (titre, résumé, texte), avec leur échelle : « 2.5 billion » vaut « 2,5 milliards », pas « 2,5 millions ». Un conseil d'achat ou de vente est retiré même dans une prévision dont l'auteur est nommé. Un événement sans phrase valable garde sa place, ses titres et ses liens.
 
 **La longueur** (RG-114)
 
-- 3 phrases au plus par événement des Actualités, 5 en Veille tech : les suivantes sont retirées.
+- 3 phrases au plus par événement des Actualités, 5 dans Ta veille : les suivantes sont retirées.
 - Titres affichés et phrases de toute l'édition : 1 380 mots au plus, soit 6 minutes à la vitesse de RG-25. Au-delà, la dernière phrase d'un événement est retirée, du dernier événement au premier, puis on recommence. Un événement garde toujours sa première phrase.
 
 ### Suppression et logs
@@ -1122,6 +1168,14 @@ Le contrat fait foi : `api/openapi.yaml` ([ADR-0017](adr/0017-contrat-openapi.md
 | GET | /api/editions | Éditions des 7 derniers jours, sans leur contenu : jour, fabrication, date de lecture ([détail](#lire-une-édition)) |
 | GET | /api/editions/{date} | Une édition entière, tant qu'elle est gardée ; `404` pour un jour sans édition, `400` pour un jour qui n'est pas une date ([détail](#lire-une-édition)) |
 | PUT | /api/editions/{date}/read | Marquer une édition lue, sans corps : `200` avec la date de la première fois ; `404` et `400` comme ci-dessus ([détail](#lire-une-édition)) |
+| GET | /api/news | Thèmes suivis, sources avec leur état, catalogue, coût des éditions du mois et leur plafond ; en une seule réponse ([détail](#thèmes-et-sources-de-veille)) |
+| POST | /api/news/topics | Suivre un thème proposé, ou en créer un, avec ses sources : `201` ; `400 unknown-feed` ; `409` `already-followed`, `name-taken`, `ai-refused`, `news-limit` ([détail](#thèmes-et-sources-de-veille)) |
+| PATCH, DELETE | /api/news/topics/{topic_id} | Changer le nom ou les mots d'un thème : `200` ; `409 name-taken`. Ne plus le suivre : `204` ([détail](#thèmes-et-sources-de-veille)) |
+| PUT, DELETE | /api/news/topics/{topic_id}/feeds/{feed_id} | Relier une source à un thème, ou l'en détacher : `204`, aussi pour la même demande renvoyée ; relier : `400 about:blank` pour une source d'Actualités, `409` `ai-refused`, `news-limit` ([détail](#thèmes-et-sources-de-veille)) |
+| POST | /api/news/feeds/lookup | Chercher le flux d'un site, sans rien écrire : `200` ; `400` `invalid-url`, `address-not-public` ; `409` `no-feed`, `site-unreachable` ([détail](#thèmes-et-sources-de-veille)) |
+| POST | /api/news/feeds | Ajouter une source, par l'adresse de son flux ou par sa clé du catalogue : `201` ; les refus de la recherche, plus `400` `unknown-feed`, `unknown-topic` et `409` `already-followed`, `ai-refused`, `news-limit` ([détail](#thèmes-et-sources-de-veille)) |
+| PATCH | /api/news/feeds/{feed_id} | Couper une source, la remettre, ou changer son adresse : `200` ; les refus de la recherche, plus `409` `already-followed`, `ai-refused`, `news-limit` ([détail](#thèmes-et-sources-de-veille)) |
+| POST | /api/news/feeds/{feed_id}/retry | Réessayer une source, sans corps : `200` si son flux répond ; `400 address-not-public` ; `409` `no-feed`, `site-unreachable` ([détail](#thèmes-et-sources-de-veille)) |
 | GET | /api/shopping-list | La liste de courses entière, dans l'ordre d'arrivée des lignes ([détail](#liste-de-courses)) |
 | POST | /api/shopping-list/changes | Appliquer 1 à 100 changements à la liste, dans l'ordre, tout ou rien : `200` avec la liste entière ; un changement déjà appliqué est passé ; corps hors contrat : `400 about:blank` ([détail](#liste-de-courses)) |
 | GET, POST | /api/categories | Catégories actives et proposées, à plat ; créer une catégorie active : `201` ; `400 unknown-category` ; `409 name-taken` ([détail](#catégories)) |
@@ -1222,9 +1276,9 @@ E4-06, change `morning-review` (3 décembre 2026) ; RG-70, RG-71, RG-73. Les rè
 E8-03, change `news-today` (16 décembre 2026) ; RG-122 à RG-124. `edition.Reader` lit et marque, le store fait les requêtes ; les réponses exactes sont dans le contrat (`listEditions`, `getEdition`, `markEditionRead`). Ces routes répondent aussi quand la veille est coupée (`NEWS_ENABLED=false`) : ce qui est gardé reste lisible. Rien de ces routes n'atteint l'IA.
 
 - **Liste** (`GET /api/editions`) : les éditions d'aujourd'hui et des six jours précédents, à la date de Paris, la plus récente d'abord. Un jour sans édition n'est pas comblé. Sans pagination : 7 au plus.
-- **Une édition** (`GET /api/editions/{date}`) : toute édition encore gardée, même sortie de la liste, lue dans un seul instantané. Les Actualités et la Veille tech sont à part, chacune dans son ordre. Le serveur décide de ce qui s'affiche :
+- **Une édition** (`GET /api/editions/{date}`) : toute édition encore gardée, même sortie de la liste, lue dans un seul instantané. Les Actualités et Ta veille sont à part, chacune dans son ordre. Le serveur décide de ce qui s'affiche :
   - le titre d'un événement, ou celui de son premier article quand il n'en a pas ;
-  - le nom du sujet suivi, nul quand le service ne le connaît plus ;
+  - le nom que le thème suivi avait ce matin-là (`topic_name`), nul quand l'édition n'en a pas gardé ;
   - le temps de lecture des titres et des phrases, à la vitesse de RG-25, arrondi à la minute supérieure, nul sans événement ;
   - `sources_failed`, la valeur d'`unread` ;
   - `link_only` sur chaque article : l'IA ne peut pas le lire (E8-04, RG-112, RG-121).
@@ -1247,6 +1301,47 @@ Le prix : une requête de plus après une synchronisation.
 - **`rss` sur une note ou une image** : `400 about:blank`.
 - **Ensuite** : l'[extraction](#extraction-dun-élément) décide si l'élément est en lien seul. `Item` et `ItemSummary` portent `link_only`, faux jusque-là.
 - L'édition ne change pas. L'élément reste quand elle est supprimée (RG-124).
+
+### Thèmes et sources de veille
+
+E8-05, change `news-sources` (17 décembre 2026) ; RG-126, RG-127. `news.Choices` porte les règles, le store fait les vérifications qui lisent la base dans la transaction qui écrit ; les réponses exactes sont dans le contrat (étiquette `news`). Un refus n'écrit rien. Rien de ces routes n'atteint l'IA (RG-12). Elles répondent aussi quand la veille est coupée ([interrupteur](#relevé-des-sources-de-veille)). L'écran : [Ta veille dans l'appli](#ta-veille-dans-lappli).
+
+**Lire** (`GET /api/news`) — les choix se lisent dans un seul instantané, et la réponse porte `Cache-Control: no-store`. Les états d'une source sont dans le [glossaire](glossary.md#veille). Trois nombres se ressemblent :
+
+| Nombre d'articles par semaine | Ce qu'il compte |
+| --- | --- |
+| D'une source de l'utilisateur | Ses articles relevés depuis 7 jours ; tant que les articles gardés couvrent moins d'une semaine, son rythme habituel dans le catalogue s'il est plus élevé, car un flux ne contient souvent que sa dernière journée. Jamais pour une source en panne ou silencieuse |
+| D'une source du catalogue | Son rythme habituel, écrit dans le catalogue ; nul quand il n'est pas connu |
+| D'un flux trouvé | Ses articles datés des 7 derniers jours ; un flux qui couvre moins d'une semaine est supposé continuer au même rythme, sur un jour au moins |
+
+Les articles retenus sont ceux relevés depuis 30 jours dont la page est dans une édition : une page annoncée par deux sources compte pour les deux.
+
+**Limites** — 20 thèmes suivis et 120 sources [à lire](#relevé-des-sources-de-veille) par utilisateur (`news-limit`). Une source coupée ou sans thème ne compte pas. Une demande qui nomme plus de sources ou de thèmes que ces nombres est refusée (`400`).
+
+**Thèmes**
+
+- **Suivre ou créer** : la même opération ; `key` nomme le thème proposé, son absence en crée un. Nom de 1 à 40 caractères et mots de 1 à 500, ramenés sur une ligne, sans caractère de contrôle. Deux thèmes ne peuvent pas avoir le même nom, casse et accents à part.
+- **Ses sources** : celles que l'utilisateur a, par identifiant, et celles du catalogue, par clé. Une source du catalogue qu'il a déjà, par sa clé ou à son adresse, n'est pas ajoutée une seconde fois.
+- **Relier** une source coupée la remet. **Détacher** ne coupe jamais.
+- **Source en lien seul** : elle ne sert que les thèmes pour lesquels le catalogue la propose ; pour tout autre, même créé par l'utilisateur, `ai-refused`.
+
+**Chercher un flux** (`lookupFeed`) — à l'adresse donnée, puis aux flux que la page déclare, ou aux adresses habituelles si elle n'en déclare aucun ; le premier flux trouvé est la réponse. Les adresses, le nombre de demandes, la taille et la durée sont bornés : [conventions](dev/conventions-backend.md#http-sortant). La réponse donne les titres des 3 derniers articles, dit si l'IA a le droit de lire le site, et quelle source de l'utilisateur a déjà ce flux. Une source que le catalogue donne en lien seul l'est toujours, quoi que dise son site ce jour-là.
+
+**Ajouter** (`addFeed`)
+
+- Par adresse : le flux est relu, et c'est ce que le site vient de répondre qui est enregistré, jamais ce que l'appli a reçu de la recherche. L'adresse gardée est celle demandée, pas celle d'une redirection.
+- L'adresse d'une source du catalogue donne cette source, avec sa clé et son nom.
+- Sinon, son média est celui d'une source du même domaine, de l'utilisateur d'abord, du catalogue ensuite ; à défaut, son propre nom (RG-115).
+- Par clé du catalogue : aucun site n'est demandé.
+- Une source ajoutée est lue dans les 15 minutes, si la veille est en marche.
+
+**Changer une source** (`updateFeed`) — tout ou rien.
+
+- **Couper** garde ses liens et ses articles. **Remettre** une source, ou la relier à un thème quand aucun ne l'utilisait, la fait lire dans les 15 minutes, en échec ou non ([relevé](#relevé-des-sources-de-veille)).
+- **Nouvelle adresse** : cherchée comme ci-dessus. Nom, liens et articles restent ; validateurs, dernière lecture et échec sont effacés. Le catalogue ne la corrige plus (`own_address`), sauf si c'est celle qu'il donne à cette source. C'est le seul moyen de retirer le lien seul : la réponse du site fait alors foi, sauf si le catalogue donne cette adresse en lien seul. Si ses règles ne peuvent pas être lues ce jour-là et que l'adresse ne change pas, la source reste en lien seul.
+- **Nouvelle adresse d'un site qui refuse l'IA** : une source d'Actualités passe en lien seul et perd ses résumés. Toute autre est refusée (`ai-refused`), sauf à l'adresse que le catalogue lui donne, et si elle ne sert que des thèmes pour lesquels il la propose.
+
+**Réessayer** (`retryFeed`) — demande le flux tout de suite, sans `robots.txt`. S'il répond, l'échec, la dernière lecture et les validateurs sont effacés, et le relevé lit la source dans les 15 minutes, si la veille est en marche. Les articles ne sont jamais enregistrés ici : à côté d'une édition en train de se faire, ils ne seraient ni dans celle-là, ni nouveaux pour la suivante. S'il ne répond pas, rien n'est écrit.
 
 ### Liste de courses
 
@@ -1547,7 +1642,7 @@ Toute autre erreur de lecture d'une image interrompt l'export. Un lien ou une no
 
 ## Application mobile
 
-Une appli de lecture avant tout : neuf écrans, une extension de partage, et un template par type de contenu. La dernière colonne donne la story de la [backlog](backlog.md#e5--appli-mobile) qui apporte l'écran.
+Une appli de lecture avant tout : dix écrans, une extension de partage, et un template par type de contenu. La dernière colonne donne la story de la [backlog](backlog.md#e5--appli-mobile) qui apporte l'écran.
 
 | Écran | Contenu | Story |
 | --- | --- | --- |
@@ -1559,14 +1654,15 @@ Une appli de lecture avant tout : neuf écrans, une extension de partage, et un 
 | Revue | Ouverte depuis le bloc d'Aujourd'hui, en ligne seulement : les propositions d'abord (accepter, renommer, fusionner, un geste chacun), puis les éléments analysés depuis la dernière revue, chacun corrigeable par « Corriger… » ; « Terminer » | E5-06 |
 | Matins précédents | Ouvert depuis la fin du bloc de l'édition, hors ligne aussi : les éditions des 7 derniers jours, sauf celle qu'Aujourd'hui montre, chacune avec son jour et son nombre d'événements (RG-124) ([détail](#lédition-dans-lappli)) | E8-03 |
 | Édition d'un matin | Ouverte depuis « Matins précédents » : l'édition entière, comme dans Aujourd'hui, sans « J'ai terminé » | E8-03 |
-| Réglages | Thème, taille du texte, état du serveur, file d'attente, coût du mois, échecs à relancer, export | E5-08 ; version minimale : E5-03 |
+| Ta veille | Ouverte depuis la fin du bloc de l'édition ou depuis Réglages, en ligne seulement : les thèmes suivis et proposés, les sources et leur état, le coût des éditions du mois (RG-126, RG-127) ([détail](#ta-veille-dans-lappli)) | E8-05 |
+| Réglages | Thème, taille du texte, état du serveur, file d'attente, coût du mois, accès à Ta veille, échecs à relancer, export | E5-08 ; version minimale : E5-03 |
 
 **Navigation** (décidée avec Ghislain le 3 décembre 2026, change `library` ; deux onglets au lieu de trois depuis le 16 décembre 2026, change `library-shelves`) : une barre d'onglets native en bas (onglets natifs d'expo-router), avec deux onglets : Aujourd'hui, Bibliothèque. L'appli s'ouvre sur Aujourd'hui.
 
 - Un onglet ou un bouton n'apparaît qu'avec son contenu. Le bouton Capture est arrivé avec le change `app-capture` (E5-05).
 - En haut de chaque onglet, deux boutons : Capturer (＋), qui ouvre la feuille de capture, puis Réglages (⚙), qui ouvre Réglages en feuille ([ci-dessous](#application-mobile)). Une liste de la Bibliothèque montre Capturer puis Filtrer.
 
-**États** : chaque onglet montre une **ligne de synchro**, qui dit ce que vaut la copie locale ([états de la synchronisation](#hors-ligne)). Sans aucune copie, l'onglet dit pourquoi il est vide ; avec une copie, une erreur garde le contenu affiché. Textes et cas exacts : specs OpenSpec `app-shell` (ligne, première synchronisation, serveur injoignable, Réglages), `library-shelves` (rayons), `library` (listes, tranches, recherche, filtres, listes vides), `today` (blocs, cartes, « Rien à lire ») et `edition-screen` (édition du matin, matins précédents).
+**États** : chaque onglet montre une **ligne de synchro**, qui dit ce que vaut la copie locale ([états de la synchronisation](#hors-ligne)). Sans aucune copie, l'onglet dit pourquoi il est vide ; avec une copie, une erreur garde le contenu affiché. Textes et cas exacts : specs OpenSpec `app-shell` (ligne, première synchronisation, serveur injoignable, Réglages), `library-shelves` (rayons), `library` (listes, tranches, recherche, filtres, listes vides), `today` (blocs, cartes, « Rien à lire »), `edition-screen` (édition du matin, matins précédents) et `news-choices-screen` (Ta veille).
 
 **Rayons de la Bibliothèque** (change `library-shelves`, E9-03, décidé avec Ghislain les 15 et 16 décembre 2026, RG-131) : la Bibliothèque s'ouvre sur eux, lus dans la copie locale.
 
@@ -1625,7 +1721,7 @@ Textes et cas exacts : specs OpenSpec `capture-screen`, `today` et `library`.
 - **« Terminer »**, en haut et en bas de la liste, sans confirmation, envoie le `reviewed_until` répondu par la revue affichée, tel quel, jamais l'heure du téléphone ni une valeur tirée de la copie (RG-71) ; puis l'appli demande une synchronisation et revient sur Aujourd'hui, où le bloc disparaît dès que la synchronisation apporte la nouvelle date de revue. Sans réponse, « Réessayer » renvoie le même corps : une date égale ne change rien. Une revue sans aucune date (rien d'analysé, jamais de revue) revient sans rien envoyer. Les propositions non traitées restent (RG-73). Textes et cas exacts : specs OpenSpec `review-screen` et `today`.
 - **« Corriger… » un élément** (change `review-correct`, décidé avec Ghislain le 7 décembre 2026) : un appui long sur un élément de la liste ouvre le menu natif d'iOS avec « Ouvrir » (comme un toucher) et « Corriger… », qui ouvre au-dessus de la revue la feuille « Corriger » de la [fiche](#fiche) (catégorie ou À trier, type, tags). Les mêmes gestes sont offerts à VoiceOver. Les corrections passent par la [file d'écritures](#file-décritures), avec ou sans réseau (RG-102) : la carte les montre aussitôt, la revue affichée n'est pas relue.
 
-**Réglages** (change `settings`, E5-08, décidé avec Ghislain le 7 décembre 2026) : une feuille en sections, dans cet ordre : l'alerte de budget quand il est atteint, « Serveur » (état du serveur, dernière synchronisation, nombre d'éléments sur l'iPhone, « Synchroniser maintenant »), « Analyse », « Échecs », « Apparence » ([thème](#application-mobile) et taille du texte), « Export », « Application » (version). Textes et cas exacts : spec OpenSpec `settings-screen`.
+**Réglages** (change `settings`, E5-08, décidé avec Ghislain le 7 décembre 2026) : une feuille en sections, dans cet ordre : l'alerte de budget quand il est atteint, « Serveur » (état du serveur, dernière synchronisation, nombre d'éléments sur l'iPhone, « Synchroniser maintenant »), « Analyse », « Ta veille » (« Thèmes et sources », qui ouvre [sa page](#ta-veille-dans-lappli)), « Échecs », « Apparence » ([thème](#application-mobile) et taille du texte), « Export », « Application » (version). Textes et cas exacts : spec OpenSpec `settings-screen`.
 
 - **Analyse** (RG-82) : « File de la nuit » (« 7 éléments ») et « Coût du mois » au centime sur le budget (« 1,24 $ sur 5 $ »), avec une jauge à rail visible, pleine au plus, pleine aussi pour un budget de 0. Lus par `GET /api/stats` à chaque ouverture de Réglages et d'Aujourd'hui, bornés à 10 s ; la dernière réponse reste en mémoire pour la session, jamais sur le disque : sans réponse, Réglages la montre datée (« Chiffres lus il y a 12 min. ») ; sans aucune réponse depuis le lancement, « Disponible avec le réseau ».
 - **Alerte de budget** (RG-81) : quand la dernière réponse dit le budget atteint, « Budget du mois atteint » — « Plus aucune analyse jusqu'au 1er janvier. Les éléments restent dans la file. » — en tête de Réglages **et** d'Aujourd'hui, sous sa ligne de synchro ; le mois est le suivant à l'heure de Paris, celle du mois du serveur. Dans Aujourd'hui, la toucher ouvre Réglages ; sans réponse depuis le lancement, Aujourd'hui ne montre rien (choix d'écran de Ghislain, Q5 du cadrage).
@@ -1634,7 +1730,7 @@ Textes et cas exacts : specs OpenSpec `capture-screen`, `today` et `library`.
 
 **Templates** : un par type ([ADR-0011](adr/0011-types-de-contenu-et-templates.md)) : code coloré et copiable (`tech_article`, `tutorial`, `generic`), versions en badges ; étapes toutes dépliées (`tutorial`) ; ingrédients à cocher et mode « Pas à pas » écran allumé (`recipe`) ; bouton « Ouvrir dans Plans » (`place`) ; template `generic` pour les types proposés ; une fiche illisible passe par le [repli](#fiche). Les libellés des sections sont ceux de l'[export](#export-markdown).
 
-**Hors ligne** : copie locale dans `expo-sqlite`, synchronisée par `/api/sync`, écritures mises en file et rejouées ([ADR-0018](adr/0018-lecture-hors-ligne.md)). Lecture et recherche : [Hors ligne](#hors-ligne). Les écritures d'un élément, les éditions lues et les captures passent par la [file d'écritures](#file-décritures) ; la gestion du classement, elle, se fait en ligne seulement, sans file (ci-dessus).
+**Hors ligne** : copie locale dans `expo-sqlite`, synchronisée par `/api/sync`, écritures mises en file et rejouées ([ADR-0018](adr/0018-lecture-hors-ligne.md)). Lecture et recherche : [Hors ligne](#hors-ligne). Les écritures d'un élément, les éditions lues et les captures passent par la [file d'écritures](#file-décritures) ; la gestion du classement (ci-dessus) et [Ta veille](#ta-veille-dans-lappli), elles, se règlent en ligne seulement, sans file.
 
 **Direction artistique** : style éditorial et sobre, typographie soignée, beaucoup d'air ; thèmes clair et sombre (automatique, forçable) ; couleur d'accent par catégorie ; animations discrètes (transition carte → fiche, retour haptique) ; taille du texte réglable en respectant iOS. Maquettes avant le code.
 
@@ -1676,10 +1772,10 @@ Change `news-today` (E8-03, 16 décembre 2026), RG-122 à RG-124. Tout vient de 
 **Le bloc d'Aujourd'hui** — sous « Revue de la nuit », au-dessus de « Reprendre la lecture » et « À lire ».
 
 - **En-tête** : « L'édition du matin », puis « 16 événements · 6 min de lecture ».
-- **Événement replié** : son titre, puis une ligne. En Actualités : « Majeur » ou « Important », et les médias. En Veille tech : le sujet, « À la une » pour le premier, et les médias. Les médias sont un nombre (« 3 médias »), ou le nom du seul.
+- **Événement replié** : son titre, puis une ligne. En Actualités : « Majeur » ou « Important », et les médias. Dans Ta veille : le thème, « À la une » pour le premier, et les médias. Les médias sont un nombre (« 3 médias »), ou le nom du seul.
 - **Événement déplié** : chaque phrase suivie de ses médias, puis « Aussi dans » pour les articles qu'aucune phrase ne cite. Deux articles d'un même média se distinguent : « Octet », « Octet (2) ». Plusieurs événements peuvent être dépliés ensemble.
-- **Surplus** : « Voir les 3 autres », au-delà de 6 Actualités et de 4 événements de Veille tech ; jamais pour un seul.
-- **Section vide** : « Rien de marquant. » ou « Rien d'utile à tes sujets. ». Section sans aucune phrase : « Les titres seuls, sans texte rédigé. ».
+- **Surplus** : « Voir les 3 autres », au-delà de 6 Actualités et de 4 événements de Ta veille ; jamais pour un seul.
+- **Section vide** : « Rien de marquant. » ou « Rien d'utile à tes thèmes. ». Section sans aucune phrase : « Les titres seuls, sans texte rédigé. ».
 - **Qui a écrit le texte** (change `news-keep`) : un événement déplié dit « Texte rédigé par l'IA à partir des médias cités. », ou « Titres des médias, sans texte de l'IA. ».
 - **Fin** : « C'est tout pour ce matin », « Prochaine édition vers 6 h 15. », le sens de la pastille, puis « J'ai terminé ».
 - **Pastille** (RG-122, change `news-keep`) : elle suit le nom de chaque média qui accepte l'IA. La fin de l'édition dit ce qu'elle veut dire : « Média qui accepte l'IA ». VoiceOver lit « accepte l'IA » après le nom.
@@ -1709,6 +1805,51 @@ Change `news-today` (E8-03, 16 décembre 2026), RG-122 à RG-124. Tout vient de 
 L'heure est relue à minuit et au retour au premier plan : une appli laissée ouverte à 5 h change au retour suivant.
 
 **« Matins précédents »** (RG-124) — une ligne à la fin du bloc, dans tous ses états, dès que la copie tient une autre édition des 7 derniers jours. La liste va du plus récent au plus ancien (« Mardi 15 décembre », « 16 événements » ou « Aucun événement ») ; vide, elle dit « Aucun matin précédent. ». Elle ne dit pas lesquelles ont été lues. Une édition partie de la copie, ou un lien vers un jour qui n'existe pas, dit « Cette édition n'est plus disponible. ».
+
+**« Régler ta veille »** (RG-122, change `news-sources`) — la dernière ligne du bloc, chaque fois qu'il montre quelque chose. Elle ouvre [Ta veille](#ta-veille-dans-lappli).
+
+### Ta veille dans l'appli
+
+Change `news-sources` (E8-05, 17 décembre 2026), RG-126 et RG-127. La page où se règlent les thèmes et les sources de la veille. Ce que fait le serveur : [Thèmes et sources de veille](#thèmes-et-sources-de-veille). Textes et cas exacts : spec OpenSpec `news-choices-screen`. Code : [conventions de l'appli](dev/conventions-app.md#organisation).
+
+**L'ouvrir** — par « Régler ta veille », sous l'édition, ou par « Thèmes et sources », dans Réglages. Réglages se ferme alors : la page est toujours dans Aujourd'hui.
+
+**Ses deux côtés** montrent les mêmes liens.
+
+| Côté | Contenu, dans l'ordre |
+| --- | --- |
+| Thèmes | « Actualité générale » ; « Ce que tu suis », puis « Créer un thème » ; « Proposés par Hippo » ; le coût des éditions du mois et leur plafond (« 0,41 $ sur 1,50 $ »), avec ce qui arrive au plafond |
+| Sources | « Ajouter une source » ; « À regarder » (en panne) ; « Actualités », en une ligne ; « Utilisées par tes thèmes », avec leurs noms ; « Sans thème » ; « Coupées ». Un groupe vide n'est pas montré |
+
+**Ce qui s'ouvre depuis la page**
+
+| Écran | Ce qu'on y fait |
+| --- | --- |
+| Actualité générale | Couper ou remettre chaque source, rangée par langue. « Titres et liens seulement » est à part, avec la raison (RG-112). Puis les sources que Hippo propose, et « Ajouter une source » |
+| Un thème | Lire et modifier ses mots ; relier ou détacher chaque source, proposées comprises ; « Ajouter une source » ; « Ne plus suivre ce thème », après une confirmation |
+| Une source | La couper partout ou la remettre (« Lire cette source ») ; cocher ses thèmes, sauf pour une source d'Actualités ; voir ses articles retenus, son dernier article et son site |
+| Feuille d'un thème | Suivre un thème proposé : son nom, ses mots, ses sources à décocher. En modifier un : son nom et ses mots. En créer un : de même, puis sa page s'ouvre pour lui donner des sources |
+| Feuille d'une source | Chercher un site par son adresse, voir ce qu'il donne, puis l'ajouter. Ouverte depuis un thème, elle offre aussi les autres sources de l'utilisateur. Elle sert aussi à changer l'adresse d'une source en panne |
+
+- **Détacher n'est pas couper** : sous un thème, l'interrupteur ne défait que ce lien. Une source détachée garde sa place, éteinte, jusqu'à ce qu'on quitte l'écran. Si plus aucun thème ne l'utilise, sa ligne dit « Plus lue : aucun thème ne l'utilise ».
+- **Les mots d'un thème** : là où ils s'écrivent, la feuille dit « Ces mots partent à l'IA chaque matin : n'y mets rien de personnel. » (RG-126). « Bourse et investissement », au moment de le suivre, dit aussi « Des faits et leurs sources, jamais un conseil. » (RG-120). Fermer la feuille avec un changement demande « Abandonner tes changements ? ».
+- **Avant d'ajouter une source** : son nom, sa langue, son rythme, ses trois derniers titres, et si l'IA a le droit de la lire. Rien n'est écrit avant « Ajouter » ; un bandeau dit ensuite ce qui est fait (« Korben ajoutée »), comme après « Suivre ce thème ». Une source que l'utilisateur a déjà dit « Tu la suis déjà ».
+- **Un site qui refuse l'IA** : depuis un thème, « Ajouter » n'est pas offert, et la feuille dit pourquoi. Il peut entrer dans les Actualités, en titres et liens seulement.
+- **Une recherche sans résultat** dit pourquoi et quoi faire, et garde l'adresse tapée. Une recherche peut durer 30 secondes ; on peut l'arrêter.
+- **En panne** : la page d'une source dit depuis quand et pourquoi, sa dernière réponse et son dernier essai. Elle offre « Réessayer maintenant », « Changer l'adresse » et « Couper cette source ».
+- **Silencieuse** : elle dit depuis quand rien n'a paru, et « Ce n'est pas une panne. ». De ces trois gestes, elle n'offre que « Couper cette source », et n'est jamais dans « À regarder ».
+
+**Ce que la page dit de son état** — elle se règle en ligne seulement. Rien n'est gardé sur l'iPhone entre deux lancements, et aucun changement n'attend en file.
+
+| État | Ce qui est montré |
+| --- | --- |
+| Choix lus | « Un changement compte dès la prochaine édition. » |
+| NAS sans réponse, choix déjà lus depuis le lancement | « Hors ligne » et leur âge (« Choix lus il y a 12 min. ») ; ils se lisent, rien ne se change |
+| NAS sans réponse, aucun choix lu | « Hors ligne », « Ta veille se règle quand le NAS répond. », « Réessayer » |
+| Serveur plus ancien que l'appli | « Cette page arrive avec la prochaine mise à jour du NAS. » |
+| Changement en attente | Le nouvel état, puis « Envoi au serveur… » si la réponse tarde ; un autre geste est refusé, et le bandeau le dit |
+| Changement refusé, ou sans réponse | L'état d'avant, et la raison ; rien ne partira plus tard. Une source qu'un site trop lent laisse sans réponse « a peut-être été ajoutée » : la page relit les choix pour le savoir |
+| Retour dans l'appli après plus d'une heure | Les choix sont relus |
 
 ### Fiche
 
@@ -1933,12 +2074,12 @@ Tokens mesurés au même passage, réflexion comprise dans la sortie. Les coûts
 
 **Garde-fous** : crédits prépayés sans recharge automatique ; budget mensuel applicatif (`MONTHLY_BUDGET_USD`, 5 $) vérifié avant chaque envoi ; plafonds de 200 éléments et 200 Mio par batch, ~120 000 caractères en entrée, 12 000 tokens en sortie (18 000 pour une réponse coupée retentée ou une seconde passe). Clé d'API dédiée au projet. Pour le batch de la nuit, les gardes s'appliquent dans cet ordre : clé d'API, batch sans coût enregistré, budget du mois ([détail](#envoi-du-batch-de-la-nuit)). Pour l'analyse immédiate, une à la fois, budget vérifié sous le verrou ([ordre des refus](#analyse-immédiate)). Une réponse rejetée redemandée une fois et une seconde passe au plus par analyse, budget relu avant chaque appel ([gardes](#contrôle-de-la-fiche-et-seconde-passe)) . Aucune nouvelle tentative automatique d'un envoi : un envoi de batch à l'issue inconnue est réconcilié plutôt que renvoyé, un appel direct sans réponse n'est pas renvoyé.
 
-**Édition du matin** : 0,02 à 0,03 $ par jour, d'après un essai du 16 décembre 2026 sur de vrais articles ; environ 0,90 $ par mois si tous les matins sont chargés, 1 $ au plus, par le plafond. Ses garde-fous sont à part ([RG-121](metier.md#veille), [ADR-0044](adr/0044-edition-en-appels-directs.md)). Avant chaque appel, `store.ReserveEditionCall` les vérifie dans cet ordre, en une seule transaction ; au premier refus, rien n'est écrit et l'appel ne part pas.
+**Édition du matin** : 0,02 à 0,03 $ par jour, d'après un essai du 16 décembre 2026 sur de vrais articles ; environ 0,90 $ par mois avec les cinq thèmes de départ si tous les matins sont chargés. Avec les seize thèmes : environ 1,15 $, un calcul du 17 décembre 2026, pas une mesure. Le plafond est de 1,50 $ par mois (`newswriting.CapUSD`), 1 $ jusqu'au change `news-sources`. Ses garde-fous sont à part ([RG-121](metier.md#veille), [ADR-0044](adr/0044-edition-en-appels-directs.md)). Avant chaque appel, `store.ReserveEditionCall` les vérifie dans cet ordre, en une seule transaction ; au premier refus, rien n'est écrit et l'appel ne part pas.
 
 | Garde | Refus |
 | --- | --- |
 | Envois | La même demande est déjà partie 3 fois ce jour-là. Un appel au coût nul ne compte pas |
-| Plafond des éditions | Le coût des éditions du mois et le coût le plus élevé de cet appel dépassent ensemble 1 $ |
+| Plafond des éditions | Le coût des éditions du mois et le coût le plus élevé de cet appel dépassent ensemble 1,50 $ |
 | Budget mensuel | La dépense du mois et le coût le plus élevé de cet appel dépassent ensemble `MONTHLY_BUDGET_USD` |
 
 ## Risques et points à vérifier
@@ -1973,14 +2114,14 @@ Le détail des étapes est dans la [backlog](backlog.md).
 ## V2 : décisions déjà prises
 
 - **Articles de veille** : à part des éléments ; seul un article gardé suit le pipeline des captures, avec la source `rss` ([ADR-0041](adr/0041-articles-de-veille-a-part.md)).
-- **Sources de départ** : toutes actives dès le départ ([relevé](#relevé-des-sources-de-veille)), sans les releases GitHub, que le `robots.txt` de github.com refuse ; ajout manuel possible.
-- **Sujets** déclarés en langage naturel : [cinq au départ](prompt/edition/README.md#les-cinq-sujets), leur choix dans l'appli avec `news-sources`.
-- **[Édition du matin](#édition-du-matin)** : l'actualité générale d'abord, la veille tech en dessous. Longueur, pertinence, à la une et phrases rédigées : RG-114 et RG-117 à RG-121. Lecture dans Aujourd'hui : RG-122 à RG-124 ([écrans](#lédition-dans-lappli)). Reste à faire : la notification locale.
+- **Sources de départ** : toutes actives dès le départ ([relevé](#relevé-des-sources-de-veille)), sans les releases GitHub, que le `robots.txt` de github.com refuse. Leur choix dans l'appli : [Ta veille](#ta-veille-dans-lappli) (change `news-sources`).
+- **Thèmes suivis**, déclarés en langage naturel : [seize proposés](prompt/edition/README.md#les-seize-thèmes), dont cinq suivis au départ. Leur choix dans l'appli : [Ta veille](#ta-veille-dans-lappli) (change `news-sources`).
+- **[Édition du matin](#édition-du-matin)** : l'actualité générale d'abord, Ta veille en dessous. Longueur, pertinence, à la une et phrases rédigées : RG-114 et RG-117 à RG-121. Lecture dans Aujourd'hui : RG-122 à RG-124 ([écrans](#lédition-dans-lappli)). Reste à faire : la notification locale.
 - **Actualités** : sources de lignes éditoriales variées, chaque événement lié à ses sources.
 - **Importance** : pour les actualités uniquement, sans alerte en temps réel (RG-117).
-- **Regroupement** : dix articles sur la même annonce donnent un seul groupe avec toutes les sources. Un sujet suivi ne prend pas plus de deux places (RG-118).
+- **Regroupement** : dix articles sur la même annonce donnent un seul groupe avec toutes les sources. Un thème suivi ne prend pas plus de deux places (RG-118).
 - **Rétention** : articles non gardés supprimés après 30 jours (RG-113), sans trace (RG-124).
-- **Plus tard** : suggestions de sujets une fois par semaine (3 au maximum, avec leur raison), rubrique « Ça monte », radar techno personnel.
+- **Plus tard** : suggestions de thèmes une fois par semaine (3 au maximum, avec leur raison), rubrique « Ça monte », radar techno personnel.
 
 ## Points ouverts
 
