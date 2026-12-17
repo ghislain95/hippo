@@ -120,7 +120,7 @@ func fiveTopics() (topics []edition.Topic) {
 // follow has the owner follow a topic they created.
 func (e *env) follow(name, text string) {
 	e.t.Helper()
-	storetest.AddTopic(e.t, e.path, e.userID, name, text)
+	storetest.AddTopic(e.t, e.st, e.userID, name, text)
 }
 
 // entry is an article published at at in Paris, with a link of its own.

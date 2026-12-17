@@ -132,6 +132,11 @@ func TestStrictJSONBodiesMemberNames(t *testing.T) {
 		{mergeContentTypePattern, `{"target_key": "resource"}`, "target_key", `"resource"`, nil},
 		{updateTagPattern, `{"name": "golang"}`, "name", `"golang"`, nil},
 		{mergeTagPattern, `{"target_id": 3}`, "target_id", "3", nil},
+		{followTopicPattern, `{"name": "Vélo", "text": "Les pistes.", "feed_ids": [], "catalogue_feeds": []}`, "name", `"Vélo"`, nil},
+		{updateTopicPattern, `{"name": "Vélo"}`, "name", `"Vélo"`, nil},
+		{lookupFeedPattern, `{"address": "example.com"}`, "address", `"example.com"`, nil},
+		{addFeedPattern, `{"url": "example.com", "section": "general", "topic_ids": []}`, "url", `"example.com"`, nil},
+		{updateFeedPattern, `{"active": true}`, "active", "true", nil},
 	}
 	serve := func(pattern, body string) int {
 		r := httptest.NewRequest(http.MethodPost, "/", strings.NewReader(body))

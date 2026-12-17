@@ -17,6 +17,7 @@ import (
 	"github.com/ghislain95/hippo/backend/internal/edition"
 	"github.com/ghislain95/hippo/backend/internal/export"
 	"github.com/ghislain95/hippo/backend/internal/library"
+	"github.com/ghislain95/hippo/backend/internal/news"
 	"github.com/ghislain95/hippo/backend/internal/review"
 	"github.com/ghislain95/hippo/backend/internal/stats"
 	"github.com/ghislain95/hippo/backend/internal/store"
@@ -83,6 +84,22 @@ type Editions interface {
 	MarkRead(ctx context.Context, userID, date string) (store.EditionHead, error)
 }
 
+// Watch reads and changes the topics and the sources a user follows (internal/news, *news.Choices):
+// the handlers map its rows and refusals, no rule lives here (news-sources design D6). Not
+// NewsChoices, the name of the contract's schema.
+type Watch interface {
+	Read(ctx context.Context, userID string) (news.Overview, error)
+	Follow(ctx context.Context, userID string, topic news.NewTopic) (store.FollowedTopic, error)
+	UpdateTopic(ctx context.Context, userID string, id int64, name, text *string) (store.FollowedTopic, error)
+	Unfollow(ctx context.Context, userID string, id int64) error
+	Link(ctx context.Context, userID string, topicID, feedID int64) error
+	Unlink(ctx context.Context, userID string, topicID, feedID int64) error
+	Lookup(ctx context.Context, userID, address string) (news.Found, error)
+	Add(ctx context.Context, userID string, added news.NewSource) (news.Source, error)
+	Change(ctx context.Context, userID string, id int64, active *bool, address *string) (news.Source, error)
+	Retry(ctx context.Context, userID string, id int64) (news.Source, error)
+}
+
 // Categories manages the categories, the content types and the tags of a user
 // (internal/classification, *classification.Service): the handlers map its rows and refusals, no
 // rule lives here (manage-categories design D3, manage-types-and-tags design D3).
@@ -124,6 +141,7 @@ type Options struct {
 	Library    Library
 	Reviews    Reviews
 	Editions   Editions // given with the watch on or off: what is kept stays readable
+	Watch      Watch    // given with the watch on or off too
 	Categories Categories
 	Stats      Statistics
 	Export     Exporter
@@ -152,7 +170,7 @@ func newServer(opts Options, serve func(*handlers) StrictServerInterface) http.H
 	limits := newExportLimits(opts.ExportIdleTimeout, opts.ExportMaxDuration)
 	handlers := &handlers{
 		store: opts.Store, capture: opts.Capture, assets: opts.Assets, items: opts.Items, library: opts.Library,
-		reviews: opts.Reviews, editions: opts.Editions, categories: opts.Categories, stats: opts.Stats, export: opts.Export, exportLimits: limits,
+		reviews: opts.Reviews, editions: opts.Editions, watch: opts.Watch, categories: opts.Categories, stats: opts.Stats, export: opts.Export, exportLimits: limits,
 		analyses: opts.Analyses, assetFiles: opts.AssetFiles, logger: opts.Logger, version: opts.Version,
 	}
 	strict := NewStrictHandlerWithOptions(serve(handlers), nil, StrictHTTPServerOptions{
@@ -195,6 +213,8 @@ func newServer(opts Options, serve func(*handlers) StrictServerInterface) http.H
 // handlers implements StrictServerInterface. Operations no story has implemented yet come from
 // the embedded notImplemented stubs (stubs.go).
 type handlers struct {
+	// No stub is left since news-sources (E8-05); the embedding stays for the next operation.
+	//nolint:unused // see above
 	notImplemented
 
 	store      Pinger
@@ -204,6 +224,7 @@ type handlers struct {
 	library    Library
 	reviews    Reviews
 	editions   Editions
+	watch      Watch
 	categories Categories
 	stats      Statistics
 	export     Exporter

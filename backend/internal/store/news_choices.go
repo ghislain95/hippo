@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"maps"
 	"slices"
 
 	"github.com/ghislain95/hippo/backend/internal/naming"
@@ -55,7 +56,7 @@ func (s *Store) ApplyCatalogue(ctx context.Context, userID string, catalogue Fee
 	var applied AppliedCatalogue
 	held, err := heldFeeds(ctx, tx, userID)
 	if err != nil {
-		return AppliedCatalogue{}, err
+		return AppliedCatalogue{}, fmt.Errorf("apply catalogue: %w", err)
 	}
 	for _, source := range catalogue.Known {
 		current, has := held[source.Key]
@@ -97,22 +98,15 @@ func (c FeedCatalogue) isTaken(held map[string]heldFeed, source FeedSource) bool
 	if source.URL == held[source.Key].URL {
 		return false
 	}
-	normalize := c.Normalize
-	if normalize == nil {
-		normalize = func(address string) string { return address }
-	}
-	address := normalize(source.URL)
-	for key, f := range held {
-		if key != source.Key && normalize(f.URL) == address {
-			return true
-		}
-	}
-	return false
+	others := maps.Clone(held)
+	delete(others, source.Key)
+	return feedAt(others, c.Normalize, source.URL) != nil
 }
 
 // startNews gives userID, inside tx, the starting sources and topics they do not have, held being
 // their sources, and the links of each one given. One they have already, from before the choices or
-// chosen while the reading was off, stays as it is, and so do the links between two of those.
+// chosen while the reading was off, stays as it is, and so do the links between two of those. A source at
+// the address of a starting one is that one, whatever its key: it is not given twice (RG-127).
 func (s *Store) startNews(ctx context.Context, tx *sql.Tx, userID string, catalogue FeedCatalogue, held map[string]heldFeed, applied *AppliedCatalogue) error {
 	applied.Started = true
 	given := map[string]heldFeed{}
@@ -120,14 +114,15 @@ func (s *Store) startNews(ctx context.Context, tx *sql.Tx, userID string, catalo
 		if _, has := held[source.Key]; has || !slices.Contains(catalogue.Starting, source.Key) {
 			continue
 		}
-		f := heldFeed{FeedSource: source}
-		if err := tx.QueryRowContext(ctx,
-			`INSERT INTO feeds (user_id, key, name, media, section, url, site, language, link_only)
-			 VALUES (?, ?, ?, ?, ?, ?, ?, NULLIF(?, ''), ?) RETURNING id`,
-			userID, source.Key, source.Name, source.Media, source.Section, source.URL, source.Site, source.Language, source.LinkOnly).Scan(&f.id); err != nil {
-			return fmt.Errorf("apply catalogue: insert source: %w", err)
+		if f := feedAt(held, catalogue.Normalize, source.URL); f != nil {
+			held[source.Key] = *f
+			continue
 		}
-		given[source.Key] = f
+		id, err := insertFeed(ctx, tx, userID, source)
+		if err != nil {
+			return fmt.Errorf("apply catalogue: %w", err)
+		}
+		given[source.Key] = heldFeed{FeedSource: source, id: id}
 		applied.Added++
 	}
 	for _, topic := range catalogue.Topics {
@@ -188,19 +183,19 @@ func heldFeeds(ctx context.Context, db querier, userID string) (map[string]heldF
 	rows, err := db.QueryContext(ctx,
 		`SELECT id, key, name, media, section, url, site, coalesce(language, ''), link_only, own_address FROM feeds WHERE user_id = ?`, userID)
 	if err != nil {
-		return nil, fmt.Errorf("apply catalogue: read sources: %w", err)
+		return nil, fmt.Errorf("read sources: %w", err)
 	}
 	defer func() { _ = rows.Close() }() // read only
 	held := map[string]heldFeed{}
 	for rows.Next() {
 		var f heldFeed
 		if err := rows.Scan(&f.id, &f.Key, &f.Name, &f.Media, &f.Section, &f.URL, &f.Site, &f.Language, &f.LinkOnly, &f.ownAddress); err != nil {
-			return nil, fmt.Errorf("apply catalogue: read sources: %w", err)
+			return nil, fmt.Errorf("read sources: %w", err)
 		}
 		held[f.Key] = f
 	}
 	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("apply catalogue: read sources: %w", err)
+		return nil, fmt.Errorf("read sources: %w", err)
 	}
 	return held, nil
 }
@@ -221,11 +216,8 @@ func correctFeed(ctx context.Context, tx *sql.Tx, userID string, current heldFee
 	if corrected == current {
 		return current, nil
 	}
-	if source.LinkOnly && !current.LinkOnly {
-		if _, err := tx.ExecContext(ctx,
-			`UPDATE feed_entries SET summary = NULL WHERE user_id = ? AND feed_id = ?`, userID, current.id); err != nil {
-			return heldFeed{}, fmt.Errorf("apply catalogue: erase summaries: %w", err)
-		}
+	if err := eraseSummaries(ctx, tx, userID, current, source.LinkOnly); err != nil {
+		return heldFeed{}, fmt.Errorf("apply catalogue: %w", err)
 	}
 	// link_only reaches the articles by the cascade of their foreign key.
 	if _, err := tx.ExecContext(ctx,
@@ -236,10 +228,8 @@ func correctFeed(ctx context.Context, tx *sql.Tx, userID string, current heldFee
 	if source.URL == current.URL && source.LinkOnly == current.LinkOnly {
 		return corrected, nil
 	}
-	if _, err := tx.ExecContext(ctx,
-		`UPDATE feeds SET etag = NULL, last_modified = NULL, last_attempt_at = NULL, failing_since = NULL, failure_reason = NULL
-		 WHERE user_id = ? AND id = ?`, userID, current.id); err != nil {
-		return heldFeed{}, fmt.Errorf("apply catalogue: reset source: %w", err)
+	if _, err := resetReading(ctx, tx, userID, current.id); err != nil {
+		return heldFeed{}, fmt.Errorf("apply catalogue: %w", err)
 	}
 	return corrected, nil
 }

@@ -18,11 +18,6 @@ var requestBodies = map[string]string{
 	"mergeContentType":  `{"target_key": "note"}`,
 	"updateTag":         `{"name": "go"}`,
 	"mergeTag":          `{"target_id": 2}`,
-	"followTopic":       `{"name": "Vélo à Lille", "text": "Les pistes.", "feed_ids": [], "catalogue_feeds": []}`,
-	"updateTopic":       `{"name": "Vélo à Lille"}`,
-	"addFeed":           `{"url": "https://example.com/feed", "section": "general", "topic_ids": []}`,
-	"lookupFeed":        `{"address": "example.com"}`,
-	"updateFeed":        `{"active": false}`,
 }
 
 // pathValues gives a value of the right type to every path parameter of the contract.
@@ -32,8 +27,6 @@ var pathValues = map[string]string{
 	"{category_id}": "1",
 	"{tag_id}":      "1",
 	"{type_key}":    "recipe",
-	"{topic_id}":    "1",
-	"{feed_id}":     "1",
 	"{date}":        "2026-12-16",
 }
 
@@ -72,8 +65,19 @@ var implementedOperations = map[string]bool{
 	"listTags":          true,
 	"updateTag":         true,
 	"mergeTag":          true,
-	"getStats":          true, // stats (E4-11)
-	"exportArchive":     true, // markdown-export (E4-10)
+	// news-sources (E8-05)
+	"getNewsChoices": true,
+	"followTopic":    true,
+	"updateTopic":    true,
+	"unfollowTopic":  true,
+	"linkFeed":       true,
+	"unlinkFeed":     true,
+	"lookupFeed":     true,
+	"addFeed":        true,
+	"updateFeed":     true,
+	"retryFeed":      true,
+	"getStats":       true, // stats (E4-11)
+	"exportArchive":  true, // markdown-export (E4-10)
 }
 
 type contractOperation struct {

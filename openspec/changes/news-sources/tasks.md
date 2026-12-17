@@ -35,16 +35,16 @@ Before starting: read RG-12, RG-27, RG-81, RG-90, RG-92, RG-110 to RG-124, ADR-0
 
 ## 5. Reading and changing the choices (`backend-dev`, then `tester`)
 
-- [ ] 5.1 Store: the choices read in one transaction, the counts of D8; follow, change, forget, link, unlink, cut, each with its checks in the transaction that writes. Tests of two writers at once on the limit and on a name.
-- [ ] 5.2 `news/choices.go` and `httpapi/news.go`: `getNewsChoices`, the topics, the links, `updateFeed` with `active`; bodies in the strict registry; wired with the reading on or off. Scenarios of `news-choices`, requirements « The choices are read in one answer » to « A source is cut everywhere and turned on again ».
-- [ ] 5.3 `tester`: the entries of `sweepEntries`, a topic and a source of its own for each user with their markers, the choices in the other user's state. Scenarios: « Another user's topics and sources are unknown », « The choices need the token ».
+- [x] 5.1 Store: the choices read in one transaction, the counts of D8; follow, change, forget, link, unlink, cut, each with its checks in the transaction that writes. Tests of two writers at once on the limit and on a name.
+- [x] 5.2 `news/choices.go` and `httpapi/news.go`: `getNewsChoices`, the topics, the links, `updateFeed` with `active`; bodies in the strict registry; wired with the reading on or off. Scenarios of `news-choices`, requirements « The choices are read in one answer » to « A source is cut everywhere and turned on again ».
+- [x] 5.3 `tester`: the entries of `sweepEntries`, a topic and a source of its own for each user with their markers, the choices in the other user's state. Scenarios: « Another user's topics and sources are unknown », « The choices need the token ».
 
 ## 6. Finding a feed (`backend-dev`, then `tester`)
 
-- [ ] 6.1 `feedparse.go`: name, site and language of the channel; the existing scenarios of `news-collection` pass unchanged. Unit tests: RSS 2.0, RSS 1.0, Atom, `xml:lang`, nothing said, a hostile channel.
-- [ ] 6.2 `extraction.FeedFinder` (D7). Scenarios of « The address of a site is enough to find its feed », « Looking for a feed reaches the public internet only, for a bounded time » and « The user is told whether the AI may read a source ». The test of the policy runs with the one of production.
-- [ ] 6.3 `lookupFeed`, `addFeed`, `updateFeed` with `address`, `retryFeed`; the media by domain. Scenarios of « A source is added once, as its own site gives it » and « A failing source is retried or given another address »; « A source added between two reading times is read at once ».
-- [ ] 6.4 `tester`: « Changing the choices sends nothing to the AI », « Changing the choices logs no content ».
+- [x] 6.1 `feedparse.go`: name, site and language of the channel; the existing scenarios of `news-collection` pass unchanged. Unit tests: RSS 2.0, RSS 1.0, Atom, `xml:lang`, nothing said, a hostile channel.
+- [x] 6.2 `extraction.FeedFinder` (D7). Scenarios of « The address of a site is enough to find its feed », « Looking for a feed reaches the public internet only, for a bounded time » and « The user is told whether the AI may read a source ». The test of the policy runs with the one of production.
+- [x] 6.3 `lookupFeed`, `addFeed`, `updateFeed` with `address`, `retryFeed`; the media by domain. Scenarios of « A source is added once, as its own site gives it » and « A failing source is retried or given another address »; « A source added between two reading times is read at once ».
+- [x] 6.4 `tester`: « Changing the choices sends nothing to the AI », « Changing the choices logs no content ».
 - [ ] 6.5 `doc-keeper`: `docs/spec-v1.md` (« API REST »: the routes, the search of a feed, its limits), `docs/dev/conventions-backend.md` (« HTTP sortant », depguard), `docs/dev/testing.md` (mandatory tests of RG-12 and RG-90), `backend/CLAUDE.md` and `api/CLAUDE.md` if they list the routes. Second slice: `make check` green, `code-reviewer` with the safety of D7 as its first point, findings settled, commit `feat(news-sources)`.
 
 ## 7. The page (`mobile-dev`)

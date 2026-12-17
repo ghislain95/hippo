@@ -3,6 +3,7 @@ package storetest
 import (
 	"context"
 	"testing"
+	"time"
 
 	"github.com/ghislain95/hippo/backend/internal/capture"
 	"github.com/ghislain95/hippo/backend/internal/store"
@@ -80,61 +81,118 @@ func FeedTopics(t testing.TB, path, userID string) map[string][]string {
 	return links
 }
 
-// What the user changes of the topics and the sources, by SQL until the store does it
-// (news-sources, tasks 5.1 and 6.3).
+// What the user changes of the topics and the sources, through the store.
 
-func writeOne(t testing.TB, path, what, statement string, args ...any) {
+// NewsRules are rules under which no source is proposed for any topic, with the limits of the service.
+var NewsRules = store.NewsRules{
+	MaxTopics: 20, MaxFeeds: 120, Normalize: capture.Normalize, Proposed: func(string, string) bool { return false },
+}
+
+// TopicID is the id of the topic of userID named name.
+func TopicID(t testing.TB, st *store.Store, userID, name string) int64 {
 	t.Helper()
-	if n := ExecWithoutSequence(t, path, statement, args...); n != 1 {
-		t.Fatalf("%s: %d rows written, want 1", what, n)
+	topics, err := st.Topics(context.Background(), userID)
+	if err != nil {
+		t.Fatalf("Topics: %v", err)
+	}
+	for _, topic := range topics {
+		if topic.Name == name {
+			return topic.ID
+		}
+	}
+	t.Fatalf("no topic %q among %+v", name, topics)
+	return 0
+}
+
+// FeedID is the id of the source key of userID.
+func FeedID(t testing.TB, st *store.Store, userID, key string) int64 {
+	t.Helper()
+	feeds, err := st.ChosenFeeds(context.Background(), userID, time.Now())
+	if err != nil {
+		t.Fatalf("ChosenFeeds: %v", err)
+	}
+	for _, f := range feeds {
+		if f.Key == key {
+			return f.ID
+		}
+	}
+	t.Fatalf("no source %q", key)
+	return 0
+}
+
+// AddTopic has userID follow a topic they created, without any source.
+func AddTopic(t testing.TB, st *store.Store, userID, name, text string) {
+	t.Helper()
+	if _, err := st.FollowTopic(context.Background(), userID, store.NewTopic{Name: name, Text: text}, NewsRules); err != nil {
+		t.Fatalf("FollowTopic: %v", err)
 	}
 }
 
-// AddTopic has userID follow a topic they created.
-func AddTopic(t testing.TB, path, userID, name, text string) {
+// SetTopicWords gives the topic of userID named former another name and text.
+func SetTopicWords(t testing.TB, st *store.Store, userID, former, name, text string) {
 	t.Helper()
-	writeOne(t, path, "add topic", `INSERT INTO topics (user_id, name, name_key, text, created_at) VALUES (?1, ?2, lower(?2), ?3, '2026-12-15T04:00:00.000Z')`,
-		userID, name, text)
+	if _, err := st.UpdateTopic(context.Background(), userID, TopicID(t, st, userID, former), store.TopicEdit{Name: &name, Text: &text}); err != nil {
+		t.Fatalf("UpdateTopic: %v", err)
+	}
 }
 
-// SetTopicWords gives the topic key of userID another name and text.
-func SetTopicWords(t testing.TB, path, userID, key, name, text string) {
+// StopTopic has userID follow the topic named name no more.
+func StopTopic(t testing.TB, st *store.Store, userID, name string) {
 	t.Helper()
-	writeOne(t, path, "set topic words", `UPDATE topics SET name = ?1, name_key = lower(?1), text = ?2 WHERE user_id = ?3 AND key = ?4`,
-		name, text, userID, key)
-}
-
-// StopTopic has userID follow the topic named name no more: its links go with it.
-func StopTopic(t testing.TB, path, userID, name string) {
-	t.Helper()
-	writeOne(t, path, "stop topic", `DELETE FROM topics WHERE user_id = ? AND name = ?`, userID, name)
+	if err := st.UnfollowTopic(context.Background(), userID, TopicID(t, st, userID, name)); err != nil {
+		t.Fatalf("UnfollowTopic: %v", err)
+	}
 }
 
 // LinkFeed ties the source key of userID to their topic named name.
-func LinkFeed(t testing.TB, path, userID, key, name string) {
+func LinkFeed(t testing.TB, st *store.Store, userID, key, name string) {
 	t.Helper()
-	writeOne(t, path, "link feed", `INSERT INTO feed_topics (user_id, topic_id, feed_id)
-		SELECT t.user_id, t.id, f.id FROM topics t JOIN feeds f ON f.user_id = t.user_id WHERE t.user_id = ? AND f.key = ? AND t.name = ?`,
-		userID, key, name)
+	if err := st.LinkFeed(context.Background(), userID, TopicID(t, st, userID, name), FeedID(t, st, userID, key), NewsRules); err != nil {
+		t.Fatalf("LinkFeed: %v", err)
+	}
 }
 
 // UnlinkFeed unties the source key of userID from their topic named name.
-func UnlinkFeed(t testing.TB, path, userID, key, name string) {
+func UnlinkFeed(t testing.TB, st *store.Store, userID, key, name string) {
 	t.Helper()
-	writeOne(t, path, "unlink feed", `DELETE FROM feed_topics WHERE user_id = ?1
-		AND feed_id = (SELECT id FROM feeds WHERE user_id = ?1 AND key = ?2) AND topic_id = (SELECT id FROM topics WHERE user_id = ?1 AND name = ?3)`,
-		userID, key, name)
+	if err := st.UnlinkFeed(context.Background(), userID, TopicID(t, st, userID, name), FeedID(t, st, userID, key)); err != nil {
+		t.Fatalf("UnlinkFeed: %v", err)
+	}
 }
 
-// AddOwnFeed gives userID a source they added: its key is in no catalogue.
-func AddOwnFeed(t testing.TB, path, userID string, s store.FeedSource) {
+// SetFeedActive cuts the source key of userID, or turns it on.
+func SetFeedActive(t testing.TB, st *store.Store, userID, key string, active bool) {
 	t.Helper()
-	writeOne(t, path, "add feed", `INSERT INTO feeds (user_id, key, name, media, section, url, site, language, link_only) VALUES (?, ?, ?, ?, ?, ?, ?, NULLIF(?, ''), ?)`,
-		userID, s.Key, s.Name, s.Media, s.Section, s.URL, s.Site, s.Language, s.LinkOnly)
+	changeFeed(t, st, userID, key, store.FeedChange{Active: &active})
 }
 
-// SetOwnAddress gives the source key of userID an address of their own.
-func SetOwnAddress(t testing.TB, path, userID, key, url string) {
+// SetOwnAddress gives the source key of userID an address of their own: it is then to read at once.
+func SetOwnAddress(t testing.TB, st *store.Store, userID, key, url string) {
 	t.Helper()
-	writeOne(t, path, "set feed address", `UPDATE feeds SET url = ?, own_address = 1 WHERE user_id = ? AND key = ?`, url, userID, key)
+	changeFeed(t, st, userID, key, store.FeedChange{Address: &store.FeedAddress{URL: url, Own: true}})
+}
+
+func changeFeed(t testing.TB, st *store.Store, userID, key string, change store.FeedChange) {
+	t.Helper()
+	if err := st.ChangeFeed(context.Background(), userID, FeedID(t, st, userID, key), change, NewsRules); err != nil {
+		t.Fatalf("ChangeFeed: %v", err)
+	}
+}
+
+// AddOwnFeed gives userID the source s, tied to their topics named topics.
+func AddOwnFeed(t testing.TB, st *store.Store, userID string, s store.FeedSource, topics ...string) {
+	t.Helper()
+	feed := store.NewFeed{FeedSource: s}
+	for _, name := range topics {
+		feed.TopicIDs = append(feed.TopicIDs, TopicID(t, st, userID, name))
+	}
+	if _, err := st.AddFeed(context.Background(), userID, feed, NewsRules); err != nil {
+		t.Fatalf("AddFeed: %v", err)
+	}
+}
+
+// RefuseTopicWrites makes the database at path refuse every new topic, by a trigger.
+func RefuseTopicWrites(t testing.TB, path string) {
+	t.Helper()
+	refuseOn(t, path, "INSERT", "topics", "storetest_refuse_topic", "1")
 }

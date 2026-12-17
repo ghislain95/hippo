@@ -2,7 +2,9 @@
 // articles they announce, read during the day without any AI call (RG-110 to RG-113, ADR-0041).
 // A watch article is not an item: it lives in its own table, outside the library, the search,
 // the synchronisation, the export and the analysis. The feeds are downloaded by
-// extraction.FeedReader, the only code that contacts their sites; nothing here leads to the AI.
+// extraction.FeedReader, and those the user adds found by extraction.FeedFinder, the only code that
+// contacts their sites; nothing here leads to the AI. What a user follows is read and changed by
+// Choices (RG-126, RG-127).
 package news
 
 import (

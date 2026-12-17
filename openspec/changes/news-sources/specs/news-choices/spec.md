@@ -51,7 +51,7 @@ A source SHALL be `cut` when the user cut it; else `unused` when it is not gener
 - **THEN** the first has 3 articles retained and the second 0
 
 ### Requirement: A topic is followed with its words and its sources
-`POST /api/news/topics` SHALL follow a topic, proposed or created, with a name of 1 to 40 characters, words of 1 to 500, white space collapsed, and the sources named, those of the catalogue being given to the user when they have them not. A source cut that is named SHALL be read again. It SHALL be refused, nothing written, with `409 already-followed` for a proposal already followed, `409 name-taken` when another topic has this name, case and accents aside, `400 unknown-feed` for a source unknown to the user or to the catalogue, and `409 news-limit` beyond 20 topics or 120 sources read (RG-126, RG-127).
+`POST /api/news/topics` SHALL follow a topic, proposed or created, with a name of 1 to 40 characters, words of 1 to 500, white space collapsed, and the sources named, those of the catalogue being given to the user when they have them not. A source of the catalogue whose address another source of the user has SHALL be that one, not a second one. A source cut that is named SHALL be read again. It SHALL be refused, nothing written, with `409 already-followed` for a proposal already followed, `409 name-taken` when another topic has this name, case and accents aside, `400 unknown-feed` for a source unknown to the user or to the catalogue, `409 ai-refused` for a link-only source that the catalogue does not propose for this topic, and `409 news-limit` beyond 20 topics or 120 sources read (RG-112, RG-126, RG-127).
 
 #### Scenario: A proposed topic is followed without one of its sources
 - **GIVEN** a topic of the catalogue with five sources, one of which the user already has for another topic
@@ -75,6 +75,16 @@ A source SHALL be `cut` when the user cut it; else `unused` when it is not gener
 #### Scenario: A topic outside its forms is refused
 - **WHEN** the user creates a topic with a blank name, a name of 41 characters, no words, words of 501 characters, or an undeclared member
 - **THEN** each answer is `400` and nothing is written
+
+#### Scenario: A topic takes a link-only source only when it is proposed for it
+- **GIVEN** a link-only source of the catalogue, proposed for one topic
+- **WHEN** the user follows another proposed topic with it, creates a topic with it, then follows the one it is proposed for with it
+- **THEN** the answers are `409 ai-refused` twice, nothing written, then `201`, and the source serves that topic alone
+
+#### Scenario: A source already at the address of a proposed one serves the topic
+- **GIVEN** a source the user added, at an address that the catalogue later gives to a source of a topic
+- **WHEN** the user follows that topic with that source
+- **THEN** the answer is `201`, the user has no source more, and the one they added serves the topic
 
 #### Scenario: A refused topic leaves no source behind
 - **GIVEN** a user who follows 20 topics
@@ -224,7 +234,7 @@ The rules of `robots.txt` for `Claude-User` SHALL be read for the pages of the l
 - **THEN** each answer is `409 news-limit`, and nothing is written
 
 ### Requirement: A failing source is retried or given another address
-`POST /api/news/feeds/{feed_id}/retry` SHALL ask the feed at once: when it answers, the failure SHALL be cleared and the source read within 15 minutes; otherwise nothing SHALL be written, and the answer SHALL be `409 site-unreachable` or `409 no-feed`. `PATCH` with `address` SHALL look for a feed there, as for an addition, and give it to the source, its articles, links and name kept (RG-111, RG-127).
+`POST /api/news/feeds/{feed_id}/retry` SHALL ask the feed at once: when it answers, the failure SHALL be cleared and the source read within 15 minutes; otherwise nothing SHALL be written, and the answer SHALL be `409 site-unreachable` or `409 no-feed`. `PATCH` with `address` SHALL look for a feed there, as for an addition, and give it to the source, its articles, links and name kept. The address of a site that refuses the AI SHALL be refused with `409 ai-refused`, nothing written, for a source that is not general, unless it is the one the catalogue gives to that source; a general source SHALL then become link-only and lose its summaries (RG-111, RG-112, RG-127).
 
 #### Scenario: A source that answers again is read without waiting for its day
 - **GIVEN** a source failing for three days, asked this morning, whose site answers again
@@ -245,6 +255,16 @@ The rules of `robots.txt` for `Claude-User` SHALL be read for the pages of the l
 - **GIVEN** a failing source with two articles, tied to a topic
 - **WHEN** the user gives it the address of a site that declares a feed
 - **THEN** the answer is `200` with the address of that feed, the source is no longer failing, its two articles and its topic are still there, and the next reading asks the new address without the old validators
+
+#### Scenario: A new address that refuses the AI is for a general source only
+- **GIVEN** a source of a topic and a general one, each with an article and its summary, and a site that refuses the AI
+- **WHEN** the user gives its address to the first, then to the second
+- **THEN** the answers are `409 ai-refused`, nothing written, then `200` with a link-only source whose article is kept without its summary
+
+#### Scenario: An address changed while the old one is read keeps nothing of that reading
+- **GIVEN** a source being read, whose site gives a validator
+- **WHEN** the user gives it another address before its site answers
+- **THEN** nothing of that reading is kept, and the next one asks the new address at once, without validator
 
 #### Scenario: An address another source has is refused
 - **WHEN** the user gives a source the address of another one of theirs

@@ -97,11 +97,11 @@ func TestEditionFacts(t *testing.T) {
 		st, path, userID, _ := newsStore(t)
 		storetest.StartNews(t, st, userID, marais, octet, phare)
 		save(t, st, path, userID, "le-marais", store.FeedReading{At: editionTime.Add(-3 * time.Hour)}, store.SavedReading{})
-		if err := st.SaveReadingFailure(t.Context(), userID, storetest.Feeds(t, path, userID)["octet"].ID, editionTime.Add(-2*time.Hour), "status"); err != nil {
+		if err := st.SaveReadingFailure(t.Context(), userID, storetest.Feeds(t, path, userID)["octet"].ID, store.ReadingFailure{At: editionTime.Add(-2 * time.Hour), Reason: "status"}); err != nil {
 			t.Fatal(err)
 		}
 		save(t, st, path, userID, "le-phare", store.FeedReading{At: editionTime.Add(-time.Hour), NotModified: true}, store.SavedReading{})
-		storetest.SetFeedActive(t, path, userID, "le-phare", false)
+		storetest.SetFeedActive(t, st, userID, "le-phare", false)
 		if got := facts(t, st, userID); !sameDate(got.LastAttempt, editionTime.Add(-2*time.Hour)) || !sameDate(got.LastSuccess, editionTime.Add(-time.Hour)) {
 			t.Errorf("facts %+v, want the failed attempt of octet and the success of le-phare", got)
 		}
@@ -112,11 +112,11 @@ func TestEditionFacts(t *testing.T) {
 		storetest.StartNews(t, st, userID, marais, octet)
 		storetest.StartNews(t, st, otherID, marais)
 		save(t, st, path, userID, "octet", store.FeedReading{At: editionTime.Add(-time.Hour)}, store.SavedReading{})
-		storetest.UnlinkFeed(t, path, userID, "octet", "Java et JVM")
+		storetest.UnlinkFeed(t, st, userID, "octet", "Java et JVM")
 		if got := facts(t, st, userID); !got.HasSources || got.LastAttempt != nil || !sameDate(got.LastSuccess, editionTime.Add(-time.Hour)) {
 			t.Errorf("facts %+v, want le-marais to read, and the attempt of octet left out", got)
 		}
-		storetest.SetFeedActive(t, path, userID, "le-marais", false)
+		storetest.SetFeedActive(t, st, userID, "le-marais", false)
 		if got := facts(t, st, userID); got.HasSources {
 			t.Errorf("facts %+v, want no source to read", got)
 		}
@@ -216,16 +216,16 @@ func TestEditionCandidates(t *testing.T) {
 			}
 		}
 		want("both sources read", "[a* b*]")
-		storetest.SetFeedActive(t, path, userID, "le-marais", false)
+		storetest.SetFeedActive(t, st, userID, "le-marais", false)
 		want("the general source cut", "[b*]")
-		storetest.UnlinkFeed(t, path, userID, "octet", "Java et JVM")
+		storetest.UnlinkFeed(t, st, userID, "octet", "Java et JVM")
 		want("the other without a topic", "[]")
-		storetest.AddTopic(t, path, userID, "Vélo à Lille", "Les pistes.")
-		storetest.LinkFeed(t, path, userID, "octet", "Vélo à Lille")
+		storetest.AddTopic(t, st, userID, "Vélo à Lille", "Les pistes.")
+		storetest.LinkFeed(t, st, userID, "octet", "Vélo à Lille")
 		want("tied to another topic", "[b*]")
-		storetest.SetFeedActive(t, path, userID, "octet", false)
+		storetest.SetFeedActive(t, st, userID, "octet", false)
 		want("cut with a topic", "[]")
-		storetest.SetFeedActive(t, path, userID, "le-marais", true)
+		storetest.SetFeedActive(t, st, userID, "le-marais", true)
 		want("the general source turned on again", "[a*]")
 		if got := titles(t, st, otherID, window); got != "[a* b*]" {
 			t.Errorf("articles of the other user %s, want both", got)
@@ -285,7 +285,7 @@ func TestEditionCandidatesLinkOnly(t *testing.T) {
 	collect(otherID, "le-phare", "libre", "", long)
 	collect(userID, "octet", "gardee", "Un résumé.", at)
 	collect(userID, "octet", "libre", "Un autre.", at)
-	storetest.SetFeedActive(t, path, userID, "le-phare", false) // cut, its pages stay refused
+	storetest.SetFeedActive(t, st, userID, "le-phare", false) // cut, its pages stay refused
 	got, err := st.EditionCandidates(t.Context(), userID, store.EditionWindow{Oldest: editionTime.Add(-48 * time.Hour), Now: editionTime})
 	if err != nil || len(got) != 2 {
 		t.Fatalf("EditionCandidates = %+v, %v; want the two articles of Octet", got, err)

@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/ghislain95/hippo/backend/internal/analysis"
 	"github.com/ghislain95/hippo/backend/internal/capture/imagetest"
 	"github.com/ghislain95/hippo/backend/internal/store"
 	"github.com/ghislain95/hippo/backend/internal/store/storetest"
@@ -85,6 +86,9 @@ type userLibrary struct {
 	third, fourth                  int64
 	branch, branchSub, branchThird int64
 	tag, secondTag                 int64
+	// What they follow of the watch (sweepWatch): a topic of their own with a source of its own, and
+	// the source sweepSharedFeed, which both users have.
+	topic, feed, sharedFeed int64
 	// syncToken is a sync token of the user taken once their library is written.
 	syncToken string
 }
@@ -236,6 +240,29 @@ var (
 	sweepOtherEditionDay = fixtureStart.AddDate(0, 0, -1).Format(time.DateOnly)
 	unknownEditionDay    = fixtureStart.AddDate(0, 0, -2).Format(time.DateOnly)
 )
+
+// sweepSharedFeed is the address of a source of both users.
+const sweepSharedFeed = "https://commun.example/feed"
+
+// sweepWatch gives lib's user, through the API, a topic whose name and words carry their marker, a
+// source of it whose site does too, and the source both users have.
+func (s *sweep) sweepWatch(t *testing.T, lib *userLibrary) {
+	t.Helper()
+	m := lib.marker
+	send := func(path string, body members, schema string) int64 {
+		t.Helper()
+		answer, _ := wantAnswer[struct {
+			ID int64 `json:"id"`
+		}](t, s.f.do(t, http.MethodPost, path, lib.token, "application/json", body.json(t)), http.StatusCreated, schema)
+		return answer.ID
+	}
+	s.sites.feed(m+".example/feed", "source "+m, feedItem(m, s.f.clock.Now()))
+	s.sites.feed("autre-"+m+".example/feed", "autre source "+m)
+	s.sites.feed("commun.example/feed", "Commun")
+	lib.topic = send("/api/news/topics", members{"name": "thème " + m, "text": "mots " + m, "feed_ids": []int64{}, "catalogue_feeds": []string{}}, "NewsTopic")
+	lib.feed = send("/api/news/feeds", members{"url": m + ".example/feed", "section": "tech", "topic_ids": []int64{lib.topic}}, "NewsFeed")
+	lib.sharedFeed = send("/api/news/feeds", members{"url": sweepSharedFeed, "section": "general", "topic_ids": []int64{}}, "NewsFeed")
+}
 
 // summaryFiche is a fiche of the generic template whose summary is summary.
 func summaryFiche(t *testing.T, summary string) string {
@@ -627,25 +654,90 @@ var sweepEntries = []sweepEntry{
 			namedItem{"link", o.link}, namedItem{"private note", o.privateNote}, namedItem{"image", o.image},
 			namedItem{"deleted item", o.deleted})...)
 	}},
-	// Declared, not implemented yet: the entry of each comes with it (news-sources, tasks 5.3).
-	notImplementedYet("getNewsChoices", http.MethodGet, "/api/news", ""),
-	notImplementedYet("followTopic", http.MethodPost, "/api/news/topics", `{"name": "a", "text": "a", "feed_ids": [], "catalogue_feeds": []}`),
-	notImplementedYet("updateTopic", http.MethodPatch, "/api/news/topics/1", `{"name": "a"}`),
-	notImplementedYet("unfollowTopic", http.MethodDelete, "/api/news/topics/1", ""),
-	notImplementedYet("linkFeed", http.MethodPut, "/api/news/topics/1/feeds/1", ""),
-	notImplementedYet("unlinkFeed", http.MethodDelete, "/api/news/topics/1/feeds/1", ""),
-	notImplementedYet("addFeed", http.MethodPost, "/api/news/feeds", `{"section": "general", "topic_ids": []}`),
-	notImplementedYet("lookupFeed", http.MethodPost, "/api/news/feeds/lookup", `{"address": "example.com"}`),
-	notImplementedYet("updateFeed", http.MethodPatch, "/api/news/feeds/1", `{"active": false}`),
-	notImplementedYet("retryFeed", http.MethodPost, "/api/news/feeds/1/retry", ""),
+	{op: "getNewsChoices", calls: func(*testing.T, *sweep) []sweepCall {
+		return []sweepCall{sweepGet("the choices of the watch", "/api/news", http.StatusOK)}
+	}},
+	{op: "lookupFeed", write: true, calls: func(t *testing.T, s *sweep) []sweepCall {
+		return []sweepCall{
+			sweepSend("the feed of a source of both users", http.MethodPost, "/api/news/feeds/lookup", members{"address": sweepSharedFeed}.json(t), http.StatusOK),
+		}
+	}},
+	{op: "followTopic", write: true, calls: func(t *testing.T, s *sweep) []sweepCall {
+		u, o := s.user, s.other
+		body := func(feeds ...int64) string {
+			return members{"name": "autre thème " + u.marker, "text": "mots " + u.marker, "feed_ids": feeds, "catalogue_feeds": []string{"rose"}}.json(t)
+		}
+		return []sweepCall{
+			sweepSend("a topic with the other user's source", http.MethodPost, "/api/news/topics", body(u.feed, o.feed), http.StatusBadRequest).
+				refused(problemUnknownFeed).asUnknown("/api/news/topics", body(u.feed, unknownNumber)),
+			sweepSend("a topic with the user's source", http.MethodPost, "/api/news/topics", body(u.feed), http.StatusCreated),
+		}
+	}},
+	{op: "updateTopic", write: true, calls: func(t *testing.T, s *sweep) []sweepCall {
+		u, o := s.user, s.other
+		body := members{"name": "thème changé " + u.marker, "text": "mots changés " + u.marker}.json(t)
+		return []sweepCall{
+			sweepSend("the user's topic", http.MethodPatch, topicPath(u.topic), body, http.StatusOK),
+			sweepSend("the other user's topic", http.MethodPatch, topicPath(o.topic), body, http.StatusNotFound).asUnknown(topicPath(unknownNumber), body),
+		}
+	}},
+	{op: "addFeed", write: true, calls: func(t *testing.T, s *sweep) []sweepCall {
+		u, o := s.user, s.other
+		body := func(topics ...int64) string {
+			return members{"url": "autre-" + u.marker + ".example/feed", "section": "tech", "topic_ids": topics}.json(t)
+		}
+		return []sweepCall{
+			sweepSend("a source for the other user's topic", http.MethodPost, "/api/news/feeds", body(u.topic, o.topic), http.StatusBadRequest).
+				refused(problemUnknownTopic).asUnknown("/api/news/feeds", body(u.topic, unknownNumber)),
+			sweepSend("a source for the user's topic", http.MethodPost, "/api/news/feeds", body(u.topic), http.StatusCreated),
+		}
+	}},
+	{op: "unlinkFeed", write: true, calls: linkCalls(http.MethodDelete)},
+	{op: "linkFeed", write: true, calls: linkCalls(http.MethodPut)},
+	{op: "updateFeed", write: true, calls: func(t *testing.T, s *sweep) []sweepCall {
+		u, o := s.user, s.other
+		moved := members{"address": "autre-" + u.marker + ".example/feed"}.json(t)
+		return []sweepCall{
+			sweepSend("the user's source cut", http.MethodPatch, feedPath(u.feed), `{"active": false}`, http.StatusOK),
+			sweepSend("the other user's source cut", http.MethodPatch, feedPath(o.feed), `{"active": false}`, http.StatusNotFound).
+				asUnknown(feedPath(unknownNumber), `{"active": false}`),
+			sweepSend("the other user's source moved", http.MethodPatch, feedPath(o.sharedFeed), moved, http.StatusNotFound).asUnknown(feedPath(unknownNumber), moved),
+		}
+	}},
+	{op: "retryFeed", write: true, calls: func(_ *testing.T, s *sweep) []sweepCall {
+		u, o := s.user, s.other
+		return []sweepCall{
+			sweepSend("the user's source asked", http.MethodPost, feedPath(u.sharedFeed)+"/retry", "", http.StatusOK),
+			sweepSend("the other user's source asked", http.MethodPost, feedPath(o.sharedFeed)+"/retry", "", http.StatusNotFound).
+				asUnknown(feedPath(unknownNumber)+"/retry", ""),
+		}
+	}},
+	{op: "unfollowTopic", write: true, calls: func(_ *testing.T, s *sweep) []sweepCall {
+		u, o := s.user, s.other
+		return []sweepCall{
+			sweepSend("the user's topic forgotten", http.MethodDelete, topicPath(u.topic), "", http.StatusNoContent),
+			sweepSend("the other user's topic forgotten", http.MethodDelete, topicPath(o.topic), "", http.StatusNotFound).asUnknown(topicPath(unknownNumber), ""),
+		}
+	}},
 }
 
-// notImplementedYet is the entry of an operation that answers 501 whoever asks: it fails as soon as
-// the operation is implemented.
-func notImplementedYet(op, method, path, body string) sweepEntry {
-	return sweepEntry{op: op, calls: func(*testing.T, *sweep) []sweepCall {
-		return []sweepCall{sweepSend("not implemented yet", method, path, body, http.StatusNotImplemented).refused(notImplementedType)}
-	}}
+func topicPath(id int64) string { return "/api/news/topics/" + idKey(id) }
+
+func feedPath(id int64) string { return "/api/news/feeds/" + idKey(id) }
+
+// linkCalls sends method on the link of the user's source and topic, then with one, the other, or both
+// of the other user.
+func linkCalls(method string) func(t *testing.T, s *sweep) []sweepCall {
+	return func(_ *testing.T, s *sweep) []sweepCall {
+		u, o := s.user, s.other
+		path := func(topic, feed int64) string { return topicPath(topic) + "/feeds/" + idKey(feed) }
+		return []sweepCall{
+			sweepSend("the user's source and topic", method, path(u.topic, u.feed), "", http.StatusNoContent),
+			sweepSend("the other user's topic", method, path(o.topic, u.feed), "", http.StatusNotFound).asUnknown(path(unknownNumber, u.feed), ""),
+			sweepSend("the other user's source", method, path(u.topic, o.feed), "", http.StatusNotFound).asUnknown(path(u.topic, unknownNumber), ""),
+			sweepSend("the other user's topic and source", method, path(o.topic, o.feed), "", http.StatusNotFound).asUnknown(path(unknownNumber, unknownNumber), ""),
+		}
+	}
 }
 
 // The calls the scenarios look up by what they are.
@@ -716,6 +808,7 @@ type sweepAnswer struct {
 // the other user's state.
 type sweep struct {
 	f           fixture
+	sites       *newsSites
 	user, other *userLibrary
 	before      sweepState
 	after       sweepState
@@ -734,10 +827,11 @@ type sweep struct {
 // the other user's library is written.
 func newSweep(t *testing.T, reversed bool) *sweep {
 	t.Helper()
-	f := newAnalysisFixture(t)
+	watch := newNewsFixtureWith(t, func(*analysis.PassConfig) {})
+	f := watch.fixture
 	owner := &userLibrary{token: testToken, userID: f.userID, marker: ownerMarker, secret: ownerSecret}
 	second := &userLibrary{token: otherToken, userID: f.otherID, marker: secondMarker, secret: secondSecret}
-	s := &sweep{f: f, user: owner, other: second}
+	s := &sweep{f: f, sites: watch.sites, user: owner, other: second}
 	if reversed {
 		s.user, s.other = second, owner
 	}
@@ -747,11 +841,13 @@ func newSweep(t *testing.T, reversed bool) *sweep {
 		})
 	}
 	f.sweepLibrary(t, s.user, false)
+	s.sweepWatch(t, s.user)
 	typed(s.user, s.user.analysed, userType, sharedTypeNames[userType])
 	pages := f.syncPages(t, s.user.token, "limit=100")
 	s.user.syncToken = *pages[len(pages)-1].SyncToken
 	own := s.stateOf(t, s.user)
 	f.sweepLibrary(t, s.other, true)
+	s.sweepWatch(t, s.other)
 	typed(s.other, s.other.analysed, otherType, sharedTypeNames[otherType])
 	typed(s.other, s.other.extracted, otherNamedType, sharedTypeNames[otherNamedType])
 	s.ownChanges = own.diff(s.stateOf(t, s.user))
@@ -871,21 +967,27 @@ func (a sweepAnswer) unexpected() string {
 type foreignValue struct{ name, value string }
 
 // foreignValues are the other user's marker, secret, image bytes, and the identifiers of their
-// items, images, categories and tags, collected from their state (design D4).
+// items, images, categories, tags, topics and sources, collected from their state (design D4).
 type foreignValues struct {
-	values           []foreignValue
-	categories, tags map[int64]bool
+	values []foreignValue
+	ids    map[string]map[int64]bool // by kind: category, tag, topic, source
 }
 
-// rootKinds tells which operations answer a category or a tag at the root of their body.
+func noForeignIDs() map[string]map[int64]bool {
+	return map[string]map[int64]bool{"category": {}, "tag": {}, "topic": {}, "source": {}}
+}
+
+// rootKinds tells which operations answer a category, a tag, a topic or a source at the root of their
+// body.
 var rootKinds = map[string]string{
 	"createCategory": "category", "updateCategory": "category", "mergeCategory": "category",
 	"updateTag": "tag", "mergeTag": "tag",
+	"followTopic": "topic", "updateTopic": "topic", "addFeed": "source", "updateFeed": "source", "retryFeed": "source",
 }
 
 // leaks lists what an answer of op to the request of path sent holds of the other user: in its
 // headers, in its body (a JSON document, or the entries of an archive), and,
-// for the numeric identifiers of categories and tags, at the places of the body that hold one.
+// for the numeric identifiers, at the places of the body that hold one.
 func (v foreignValues) leaks(t *testing.T, op, sent string, header http.Header, body []byte) []string {
 	t.Helper()
 	var found []string
@@ -928,7 +1030,7 @@ func (v foreignValues) leaks(t *testing.T, op, sent string, header http.Header, 
 		}
 		search("the body", string(text))
 		walkIDs(doc, rootKinds[op], func(kind string, id int64) {
-			if (kind == "category" && v.categories[id]) || (kind == "tag" && v.tags[id]) {
+			if v.ids[kind][id] {
 				found = append(found, fmt.Sprintf("the body holds the other user's %s %d", kind, id))
 			}
 		})
@@ -938,9 +1040,9 @@ func (v foreignValues) leaks(t *testing.T, op, sent string, header http.Header, 
 	return found
 }
 
-// walkIDs calls visit with every numeric identifier of a category or a tag of doc: the id of an
-// object of kind, the members category_id, parent_id and tag_ids, and the ids of the objects of
-// the arrays categories, proposed_categories and tags.
+// walkIDs calls visit with every numeric identifier of doc, of a category, a tag, a topic or a source:
+// the id of an object of kind, the members category_id, parent_id, tag_ids, feed_id and feed_ids, and
+// the ids of the objects of the arrays categories, proposed_categories, tags, topics and feeds.
 func walkIDs(doc any, kind string, visit func(kind string, id int64)) {
 	switch doc := doc.(type) {
 	case map[string]any:
@@ -954,8 +1056,18 @@ func walkIDs(doc any, kind string, visit func(kind string, id int64)) {
 				if n, ok := child.(float64); ok {
 					visit("category", int64(n))
 				}
+			case "feed_id":
+				if n, ok := child.(float64); ok {
+					visit("source", int64(n))
+				}
 			case "tag_ids":
 				walkIDs(child, "tag ids", visit)
+			case "feed_ids":
+				walkIDs(child, "source ids", visit)
+			case "topics":
+				walkIDs(child, "topic", visit)
+			case "feeds":
+				walkIDs(child, "source", visit)
 			case "categories", "proposed_categories":
 				walkIDs(child, "category", visit)
 			case "tags":
@@ -966,8 +1078,10 @@ func walkIDs(doc any, kind string, visit func(kind string, id int64)) {
 		}
 	case []any:
 		for _, child := range doc {
-			if n, ok := child.(float64); ok && kind == "tag ids" {
-				visit("tag", int64(n))
+			if listed, isList := strings.CutSuffix(kind, " ids"); isList {
+				if n, ok := child.(float64); ok {
+					visit(listed, int64(n))
+				}
 				continue
 			}
 			walkIDs(child, kind, visit)
@@ -980,19 +1094,20 @@ func walkIDs(doc any, kind string, visit func(kind string, id int64)) {
 type sweepState struct {
 	parts        map[string]string
 	contentTypes map[string]map[string]any
-	foreign      foreignValues // the identifiers of the user's items, images, categories and tags
+	foreign      foreignValues // the identifiers of the user's items, images, categories, tags, topics and sources
+	choices      []byte        // of the watch, as answered
 	syncBodies   [][]byte      // the pages of the full sync, as answered
 }
 
 // stateOf reads everything the API answers the owner of lib: a full sync, the list of items,
 // every item and image by id, the review, the statistics, the lists of categories, tags and
-// content types, the editions, listed then whole, and the export's entries.
+// content types, the editions, listed then whole, the choices of the watch, and the export's entries.
 func (s *sweep) stateOf(t *testing.T, lib *userLibrary) sweepState {
 	t.Helper()
 	f := s.f
 	st := sweepState{
 		parts: map[string]string{}, contentTypes: map[string]map[string]any{},
-		foreign: foreignValues{categories: map[int64]bool{}, tags: map[int64]bool{}},
+		foreign: foreignValues{ids: noForeignIDs()},
 	}
 	pages := f.syncPages(t, lib.token, "limit=10")
 	for _, p := range pages {
@@ -1028,14 +1143,14 @@ func (s *sweep) stateOf(t *testing.T, lib *userLibrary) sweepState {
 	for _, rows := range [][]map[string]any{sum.Categories, sum.Deleted.Categories} {
 		for _, row := range rows {
 			if id, ok := row["id"].(float64); ok {
-				st.foreign.categories[int64(id)] = true
+				st.foreign.ids["category"][int64(id)] = true
 			}
 		}
 	}
 	for _, rows := range [][]map[string]any{sum.Tags, sum.Deleted.Tags} {
 		for _, row := range rows {
 			if id, ok := row["id"].(float64); ok {
-				st.foreign.tags[int64(id)] = true
+				st.foreign.ids["tag"][int64(id)] = true
 			}
 		}
 	}
@@ -1073,6 +1188,14 @@ func (s *sweep) stateOf(t *testing.T, lib *userLibrary) sweepState {
 	st.parts["editions"] = string(raw)
 	for _, head := range editions.Editions {
 		st.parts["edition "+head.Date] = string(s.readOK(t, "/api/editions/"+head.Date, lib.token, http.StatusOK))
+	}
+	choices, raw := wantBody[choicesBody](t, f.get(t, "/api/news", lib.token), "NewsChoices")
+	st.parts["choices of the watch"], st.choices = string(raw), raw
+	for _, topic := range choices.Topics {
+		st.foreign.ids["topic"][topic.ID] = true
+	}
+	for _, feed := range choices.Feeds {
+		st.foreign.ids["source"][feed.ID] = true
 	}
 	types, _ := f.contentTypesOf(t, lib.token)
 	for _, row := range types {
@@ -1284,12 +1407,13 @@ func sweepScenarios(t *testing.T, operations map[string]contractRoute, reversed 
 			for _, page := range s.before.syncBodies {
 				blind = append(blind, s.foreign.leaks(t, "syncChanges", "", http.Header{"Content-Type": {"application/json; charset=utf-8"}}, page)...)
 			}
-			for _, want := range []string{"the other user's marker", "the other user's category", "the other user's tag"} {
+			blind = append(blind, s.foreign.leaks(t, "getNewsChoices", "", http.Header{"Content-Type": {"application/json"}}, s.before.choices)...)
+			for _, want := range []string{"the other user's marker", "the other user's category", "the other user's tag", "the other user's topic", "the other user's source"} {
 				if !slices.ContainsFunc(blind, func(leak string) bool { return strings.Contains(leak, want) }) {
-					t.Errorf("the leak check misses %s in the other user's own sync: it would prove nothing", want)
+					t.Errorf("the leak check misses %s in the other user's own answers: it would prove nothing", want)
 				}
 			}
-			for _, what := range []string{"every item", "a full sync", "the review", "the edition", "the categories", "the tags"} {
+			for _, what := range []string{"every item", "a full sync", "the review", "the edition", "the categories", "the tags", "the choices of the watch"} {
 				holds := false
 				for _, a := range s.answers {
 					holds = holds || (a.call.what == what && bytes.Contains(a.body, []byte(s.user.marker)))
@@ -1319,10 +1443,10 @@ func sweepScenarios(t *testing.T, operations map[string]contractRoute, reversed 
 				}
 			}
 			// Every operation whose path takes an identifier of a user's data, and every one whose
-			// body or query refers to a category or a tag, is called with the other user's.
-			want := map[string]bool{"listItems": true, "updateItem": true, "createCategory": true, "arrangeCategories": true}
+			// body or query refers to a category, a tag, a topic or a source, is called with the other user's.
+			want := map[string]bool{"listItems": true, "updateItem": true, "createCategory": true, "arrangeCategories": true, "followTopic": true, "addFeed": true}
 			for op, route := range operations {
-				for _, param := range []string{"{item_id}", "{asset_id}", "{category_id}", "{tag_id}", "{date}"} {
+				for _, param := range []string{"{item_id}", "{asset_id}", "{category_id}", "{tag_id}", "{date}", "{topic_id}", "{feed_id}"} {
 					if strings.Contains(route.path, param) {
 						want[op] = true
 					}

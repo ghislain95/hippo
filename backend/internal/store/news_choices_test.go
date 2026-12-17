@@ -24,17 +24,22 @@ func apply(t *testing.T, st *store.Store, userID string, catalogue store.FeedCat
 
 func TestApplyCatalogue(t *testing.T) {
 	correct := func(sources ...store.FeedSource) store.FeedCatalogue { return storetest.CatalogueOf(nil, sources...) }
+	// readThenFail has the source le-marais read with validators, then fail.
+	readThenFail := func(t *testing.T, st *store.Store, path, userID string, added int) {
+		t.Helper()
+		save(t, st, path, userID, "le-marais", store.FeedReading{
+			At: feedTime, ETag: `"v1"`, LastModified: "Tue, 15 Dec 2026 05:00:00 GMT", Entries: []store.FeedEntry{article("a", "Un résumé.")},
+		}, store.SavedReading{Added: added})
+		if err := st.SaveReadingFailure(t.Context(), userID, storetest.Feeds(t, path, userID)["le-marais"].ID, store.ReadingFailure{At: feedTime.Add(2 * time.Hour), Reason: "status"}); err != nil {
+			t.Fatal(err)
+		}
+	}
 	// failingMarais is a user whose source le-marais was read with validators, then failed.
 	failingMarais := func(t *testing.T) (st *store.Store, path, userID string) {
 		t.Helper()
 		st, path, userID, _ = newsStore(t)
 		storetest.StartNews(t, st, userID, marais, octet)
-		save(t, st, path, userID, "le-marais", store.FeedReading{
-			At: feedTime, ETag: `"v1"`, LastModified: "Tue, 15 Dec 2026 05:00:00 GMT", Entries: []store.FeedEntry{article("a", "Un résumé.")},
-		}, store.SavedReading{Added: 1})
-		if err := st.SaveReadingFailure(t.Context(), userID, storetest.Feeds(t, path, userID)["le-marais"].ID, feedTime.Add(2*time.Hour), "status"); err != nil {
-			t.Fatal(err)
-		}
+		readThenFail(t, st, path, userID, 1)
 		return st, path, userID
 	}
 	// wantReset checks that the source is to read at once and in full, its last success kept.
@@ -146,7 +151,8 @@ func TestApplyCatalogue(t *testing.T) {
 	t.Run("an address of the user keeps its link-only value too, until the catalogue gives the same", func(t *testing.T) {
 		st, path, userID := failingMarais(t)
 		const own = "https://marais.example.org/flux"
-		storetest.SetOwnAddress(t, path, userID, "le-marais", own)
+		storetest.SetOwnAddress(t, st, userID, "le-marais", own)
+		readThenFail(t, st, path, userID, 0)
 		moved := marais
 		moved.URL, moved.LinkOnly, moved.Name = "https://le-marais.example.com/nouveau", true, "Le Grand Marais"
 		apply(t, st, userID, correct(moved, octet), store.AppliedCatalogue{Changed: 1})
@@ -173,8 +179,8 @@ func TestApplyCatalogue(t *testing.T) {
 	t.Run("an address another source of the user has is not taken until it is free", func(t *testing.T) {
 		st, path, userID := failingMarais(t)
 		added := store.FeedSource{Key: "own-abcdefgh1234", Name: "Ma source", Media: "Ma source", Section: "general", URL: "https://Marais.example.org/flux/?utm_source=a"}
-		storetest.AddOwnFeed(t, path, userID, added)
-		storetest.SetFeedActive(t, path, userID, added.Key, false) // it may be turned on again
+		storetest.AddOwnFeed(t, st, userID, added)
+		storetest.SetFeedActive(t, st, userID, added.Key, false) // it may be turned on again
 		moved := marais
 		moved.URL, moved.LinkOnly, moved.Name = "https://marais.example.org/flux", true, "Le Grand Marais"
 		apply(t, st, userID, correct(moved, octet), store.AppliedCatalogue{Changed: 1})
@@ -184,7 +190,7 @@ func TestApplyCatalogue(t *testing.T) {
 		}
 		apply(t, st, userID, correct(moved, octet), store.AppliedCatalogue{})
 
-		storetest.SetOwnAddress(t, path, userID, added.Key, "https://ailleurs.example.org/flux")
+		storetest.SetOwnAddress(t, st, userID, added.Key, "https://ailleurs.example.org/flux")
 		apply(t, st, userID, correct(moved, octet), store.AppliedCatalogue{Changed: 1})
 		if f := storetest.Feeds(t, path, userID)["le-marais"]; f.URL != moved.URL || !f.LinkOnly {
 			t.Errorf("source %+v, want the address of the catalogue", f)
@@ -194,7 +200,7 @@ func TestApplyCatalogue(t *testing.T) {
 	t.Run("an address of the user stays theirs when another source has the one of the catalogue", func(t *testing.T) {
 		st, path, userID := failingMarais(t)
 		const own = "https://marais.example.org/flux"
-		storetest.SetOwnAddress(t, path, userID, "le-marais", own)
+		storetest.SetOwnAddress(t, st, userID, "le-marais", own)
 		moved := marais
 		moved.URL = octet.URL
 		apply(t, st, userID, correct(moved, octet), store.AppliedCatalogue{})
@@ -226,8 +232,8 @@ func TestApplyCatalogue(t *testing.T) {
 
 	t.Run("the topic of that key is the one tied, not the one of that name", func(t *testing.T) {
 		st, path, userID, _ := newsStore(t)
-		storetest.AddTopic(t, path, userID, "java et jvm", "Mes mots.")
-		storetest.AddTopic(t, path, userID, "mon java", "Nouveautés.") // the proposal, followed then renamed
+		storetest.AddTopic(t, st, userID, "java et jvm", "Mes mots.")
+		storetest.AddTopic(t, st, userID, "mon java", "Nouveautés.") // the proposal, followed then renamed
 		if n := storetest.ExecWithoutSequence(t, path, `UPDATE topics SET key = 'java' WHERE user_id = ? AND name = 'mon java'`, userID); n != 1 {
 			t.Fatalf("%d topics changed, want 1", n)
 		}
@@ -239,12 +245,12 @@ func TestApplyCatalogue(t *testing.T) {
 
 	t.Run("a key gone, one the user added and what they chose are left alone", func(t *testing.T) {
 		st, path, userID := failingMarais(t)
-		storetest.AddOwnFeed(t, path, userID, store.FeedSource{
+		storetest.AddOwnFeed(t, st, userID, store.FeedSource{
 			Key: "own-abcdefgh1234", Name: "Ma source", Media: "Ma source", Section: "tech", URL: "https://ma-source.example.com/feed",
 		})
-		storetest.SetTopicWords(t, path, userID, "java", "Mon Java", "Mes mots.")
-		storetest.SetFeedActive(t, path, userID, "octet", false)
-		storetest.UnlinkFeed(t, path, userID, "octet", "Mon Java")
+		storetest.SetTopicWords(t, st, userID, "Java et JVM", "Mon Java", "Mes mots.")
+		storetest.SetFeedActive(t, st, userID, "octet", false)
+		storetest.UnlinkFeed(t, st, userID, "octet", "Mon Java")
 		before := storetest.Feeds(t, path, userID)
 		apply(t, st, userID, correct(octet, phare), store.AppliedCatalogue{})
 		if after := storetest.Feeds(t, path, userID); !reflect.DeepEqual(after, before) {
@@ -261,9 +267,9 @@ func TestApplyCatalogue(t *testing.T) {
 	t.Run("a topic of that name and a source held before the start keep what the user chose of them", func(t *testing.T) {
 		st, path, userID, _ := newsStore(t)
 		// The reading was off: the user followed a topic and cut a source before any start.
-		storetest.AddTopic(t, path, userID, "java et jvm", "Mes mots.")
-		storetest.AddOwnFeed(t, path, userID, octet)
-		storetest.SetFeedActive(t, path, userID, "octet", false)
+		storetest.AddTopic(t, st, userID, "java et jvm", "Mes mots.")
+		storetest.AddOwnFeed(t, st, userID, octet)
+		storetest.SetFeedActive(t, st, userID, "octet", false)
 		pixel := store.FeedSource{Key: "pixel", Name: "Pixel", Media: "Pixel", Section: "tech", URL: "https://pixel.example.com/feed"}
 		topics := []store.StartingTopic{storetest.JavaTopic, {Key: "ai", Name: "IA pour le dev", Text: "Un texte."}}
 		apply(t, st, userID, storetest.CatalogueOf(topics, octet, pixel), store.AppliedCatalogue{Started: true, Topics: 1, Added: 1, Links: 3})

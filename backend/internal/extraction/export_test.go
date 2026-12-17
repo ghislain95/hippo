@@ -280,8 +280,23 @@ func MeasureVideoChild(argv []string, body []byte, id string) (ChildMeasure, err
 	return measure(argv, req, body, nil)
 }
 
-// ParseFeed exposes parseFeed to the tests of extraction_test.
-var ParseFeed = parseFeed
+// ParseFeed reads the entries of a feed, as the collection does.
+func ParseFeed(body []byte) (entries []FeedEntry, complete bool, err error) {
+	_, entries, complete, err = parseFeed(body)
+	return entries, complete, err
+}
+
+// FeedChannel exposes feedChannel to the tests of extraction_test.
+type FeedChannel = feedChannel
+
+// ParseChannel reads what a feed says of itself, with its entries.
+func ParseChannel(body []byte) (FeedChannel, []FeedEntry, error) {
+	channel, entries, _, err := parseFeed(body)
+	return channel, entries, err
+}
+
+// MaxFeedName exposes maxFeedName to the tests of extraction_test.
+const MaxFeedName = maxFeedName
 
 // RobotsAllow parses the robots.txt body for agent and tells whether it allows target, the path
 // and query of a page.

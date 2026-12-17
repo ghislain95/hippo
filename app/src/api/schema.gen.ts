@@ -494,12 +494,16 @@ export interface paths {
          * @description Follows a topic proposed by Hippo, named by its `key`, or one the user creates, without any
          *     (RG-126). The name and the words are those of the body in both cases, their white space
          *     collapsed. Its sources are those the body names: sources the user has, by identifier, and
-         *     sources of the catalogue, by key, given to the user when they have them not. A source that
-         *     was cut is read again.
+         *     sources of the catalogue, by key, given to the user when they have them not; one whose address
+         *     another source of the user has is that source. A source that was cut is read again.
          *
-         *     Refusals: `400 about:blank` (a body that breaks this contract, a general source, an unknown
-         *     `key`), `400 unknown-feed`, `409 already-followed` (the proposal is followed), `409
-         *     name-taken`, `409 news-limit`. Nothing is written then, no source either.
+         *     A link-only source joins only a topic of the catalogue it is proposed for, as for `linkFeed`
+         *     (RG-127).
+         *
+         *     Refusals: `400 about:blank` (a body that breaks this contract, a source of the general news, an
+         *     unknown `key`), `400 unknown-feed`, `409 already-followed` (the proposal is followed), `409
+         *     name-taken`, `409 ai-refused` (a link-only source not proposed for this topic), `409
+         *     news-limit`. Nothing is written then, no source either.
          */
         post: operations["followTopic"];
         delete?: never;
@@ -582,8 +586,10 @@ export interface paths {
          * Add a source
          * @description Adds the feed at `url`, as `lookupFeed` gave it, read again and stored as its site gives it; or
          *     the source `catalogue_feed` of the catalogue, without asking its site. Exactly one of the two.
-         *     It joins the general news, or one topic at least (RG-127). A source of the same domain as
-         *     another one is of the same media (RG-115).
+         *     It joins the general news, or one topic at least (RG-127). The address of a source of the
+         *     catalogue gives that source, with its name. A source of the same domain as another one is of
+         *     the same media (RG-115). A link-only source joins only a topic of the catalogue it is proposed
+         *     for, as for `linkFeed`.
          *
          *     Refusals: `400 about:blank` (a body that breaks this contract, both or none of `url` and
          *     `catalogue_feed`, a topic for a general source, none for another), `400 invalid-url`, `400
@@ -644,7 +650,8 @@ export interface paths {
          *     one of the source, whose name, articles and links stay; its failure is cleared. An absent
          *     member changes nothing; everything is applied, or nothing.
          *
-         *     A source of a topic cannot take the address of a site that refuses the AI (`409 ai-refused`).
+         *     A source that is not of the general news cannot take the address of a site that refuses the AI
+         *     (`409 ai-refused`), but for the address Hippo proposes for it, under the rule of `linkFeed`.
          */
         patch: operations["updateFeed"];
         trace?: never;
@@ -1862,7 +1869,7 @@ export interface components {
             ticked: boolean;
             /**
              * Format: int64
-             * @description The source of the user it is; null when they have it not.
+             * @description The source of the user it is, or the one that has its address; null when they have it not. One they put in the general news serves no topic.
              */
             feed_id: number | null;
         };
@@ -1904,7 +1911,7 @@ export interface components {
             link_only: boolean;
             /**
              * Format: int64
-             * @description The source of the user that has this address already, cut or not; null without any.
+             * @description The source of the user it already is, by its address or as a source of the catalogue, cut or not; null without any.
              */
             feed_id: number | null;
         };
@@ -2723,7 +2730,7 @@ export interface operations {
             /** @description `unknown-feed`; `about:blank` for a body that breaks this contract. */
             400: components["responses"]["Problem"];
             401: components["responses"]["Unauthorized"];
-            /** @description `already-followed`, `name-taken`, `news-limit`. */
+            /** @description `already-followed`, `name-taken`, `ai-refused`, `news-limit`. */
             409: components["responses"]["Problem"];
         };
     };

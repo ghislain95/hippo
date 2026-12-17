@@ -103,6 +103,9 @@ type FeedEntry struct {
 
 // FeedReading is a successful reading of a source.
 type FeedReading struct {
+	// URL is the address that was asked: nothing is saved when the source has another one by then. ""
+	// when the caller does not check it.
+	URL string
 	// At is the time of the reading: the last attempt and the last success of the source, and
 	// the collection date of its new articles.
 	At time.Time
@@ -126,7 +129,7 @@ type SavedReading struct {
 // facts about the source together, or nothing (design D9). An article already known by its
 // normalised link takes the title and the summary of the reading where one differs; its link
 // and its two dates are written once. The failure of the source, if any, is cleared. An unknown
-// source or another user's returns ErrNotFound (RG-90).
+// source, another user's (RG-90) or one whose address changed since it was asked returns ErrNotFound.
 func (s *Store) SaveReading(ctx context.Context, userID string, feedID int64, reading FeedReading) (SavedReading, error) {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -146,8 +149,8 @@ func (s *Store) SaveReading(ctx context.Context, userID string, feedID int64, re
 		   etag          = CASE WHEN ?2 THEN etag          ELSE nullif(?3, '') END,
 		   last_modified = CASE WHEN ?2 THEN last_modified ELSE nullif(?4, '') END,
 		   last_article_at = nullif(max(CASE WHEN last_article_at <= ?1 THEN last_article_at ELSE '' END, ?7), '')
-		 WHERE user_id = ?5 AND id = ?6 RETURNING link_only`,
-		at, reading.NotModified, reading.ETag, reading.LastModified, userID, feedID, latest).Scan(&linkOnly)
+		 WHERE user_id = ?5 AND id = ?6 AND (?8 = '' OR url = ?8) RETURNING link_only`,
+		at, reading.NotModified, reading.ETag, reading.LastModified, userID, feedID, latest, reading.URL).Scan(&linkOnly)
 	switch {
 	case errors.Is(err, sql.ErrNoRows):
 		return SavedReading{}, ErrNotFound
@@ -207,19 +210,25 @@ func saveEntries(ctx context.Context, tx *sql.Tx, userID string, feedID int64, l
 	return SavedReading{Added: after - before, Updated: written - (after - before)}, nil
 }
 
-// SaveReadingFailure records a failed reading of the source feedID of userID at at: the class
-// reason, and since when the source fails, the first failure since its last success. A date
-// later than at, left by a clock that was wrong, becomes at. The last success stays, and so do
-// the validators, unless the last attempt is dated after at: what was kept under the wrong
-// clock says nothing, and the next reading must give the whole feed. An unknown source or
-// another user's returns ErrNotFound (RG-90).
-func (s *Store) SaveReadingFailure(ctx context.Context, userID string, feedID int64, at time.Time, reason string) error {
+// ReadingFailure is a reading of a source that failed.
+type ReadingFailure struct {
+	URL    string // as in FeedReading
+	At     time.Time
+	Reason string // its class, never the text of an error
+}
+
+// SaveReadingFailure records a failed reading of the source feedID of userID: its class, and since when the source fails, the first failure since its last success. A date
+// later than the one of the failure, left by a clock that was wrong, becomes that one. The last success
+// stays, and so do the validators, unless the last attempt is dated after the failure: what was kept
+// under the wrong clock says nothing, and the next reading must give the whole feed. It returns
+// ErrNotFound as SaveReading does.
+func (s *Store) SaveReadingFailure(ctx context.Context, userID string, feedID int64, failure ReadingFailure) error {
 	result, err := s.db.ExecContext(ctx,
 		`UPDATE feeds SET last_attempt_at = ?1, failing_since = min(coalesce(failing_since, ?1), ?1), failure_reason = ?2,
 		   etag          = CASE WHEN last_attempt_at > ?1 THEN NULL ELSE etag          END,
 		   last_modified = CASE WHEN last_attempt_at > ?1 THEN NULL ELSE last_modified END
-		 WHERE user_id = ?3 AND id = ?4`,
-		at.UTC().Format(TimeLayout), reason, userID, feedID)
+		 WHERE user_id = ?3 AND id = ?4 AND (?5 = '' OR url = ?5)`,
+		failure.At.UTC().Format(TimeLayout), failure.Reason, userID, feedID, failure.URL)
 	if err != nil {
 		return fmt.Errorf("save reading failure: %w", err)
 	}

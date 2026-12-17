@@ -212,7 +212,7 @@ func TestReadSources(t *testing.T) {
 		}
 		e.announce(octet, "2026-12-15 21:00", e.entry(eventTitle(2), "2026-12-15 20:00"))
 		e.clock.Set(e.paris("2026-12-15 23:00"))
-		storetest.SetFeedActive(t, e.path, e.userID, dune.Key, false)
+		storetest.SetFeedActive(t, e.st, e.userID, dune.Key, false)
 		e.announce(marais, fiveAM)
 		e.clock.Set(e.paris(fiveAM))
 		made := e.today()
@@ -223,9 +223,9 @@ func TestReadSources(t *testing.T) {
 	t.Run("A source turned on again counts again", func(t *testing.T) {
 		e := newEnv(t, "2026-12-15 21:00", marais, octet)
 		e.announce(octet, "2026-12-15 20:30", e.entry(eventTitle(1), "2026-12-15 20:00"))
-		storetest.SetFeedActive(t, e.path, e.userID, octet.Key, false)
+		storetest.SetFeedActive(t, e.st, e.userID, octet.Key, false)
 		e.clock.Set(e.paris("2026-12-15 23:00"))
-		storetest.SetFeedActive(t, e.path, e.userID, octet.Key, true)
+		storetest.SetFeedActive(t, e.st, e.userID, octet.Key, true)
 		e.announce(marais, fiveAM)
 		e.clock.Set(e.paris(fiveAM))
 		wantStories(t, e.today(), store.SectionTech, []string{eventTitle(1)})
@@ -238,7 +238,7 @@ func TestReadSources(t *testing.T) {
 		e := newEnv(t, fiveAM, octet)
 		e.announce(octet, fiveAM, e.entry(eventTitle(1), four))
 		for _, topic := range storetest.FiveTopics {
-			storetest.StopTopic(t, e.path, e.userID, topic.Name)
+			storetest.StopTopic(t, e.st, e.userID, topic.Name)
 		}
 		for _, at := range []string{fiveAM, "2026-12-16 06:30", "2026-12-16 11:59"} {
 			e.makeAt(at)

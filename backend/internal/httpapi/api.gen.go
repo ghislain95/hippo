@@ -857,7 +857,7 @@ type CatalogueFeed struct {
 	// ArticlesPerWeek Its usual pace, null when not known.
 	ArticlesPerWeek nullable.Nullable[int] `json:"articles_per_week"`
 
-	// FeedId The source of the user it is; null when they have it not.
+	// FeedId The source of the user it is, or the one that has its address; null when they have it not. One they put in the general news serves no topic.
 	FeedId   nullable.Nullable[int64]  `json:"feed_id"`
 	Key      string                    `json:"key"`
 	Language nullable.Nullable[string] `json:"language"`
@@ -1449,7 +1449,7 @@ type FoundFeed struct {
 	// ArticlesPerWeek Its pace, from the dates of its articles.
 	ArticlesPerWeek int `json:"articles_per_week"`
 
-	// FeedId The source of the user that has this address already, cut or not; null without any.
+	// FeedId The source of the user it already is, by its address or as a source of the catalogue, cut or not; null without any.
 	FeedId   nullable.Nullable[int64]  `json:"feed_id"`
 	Language nullable.Nullable[string] `json:"language"`
 

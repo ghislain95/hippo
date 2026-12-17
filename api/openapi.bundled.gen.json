@@ -760,7 +760,7 @@
       "post": {
         "operationId": "followTopic",
         "summary": "Follow a topic",
-        "description": "Follows a topic proposed by Hippo, named by its `key`, or one the user creates, without any\n(RG-126). The name and the words are those of the body in both cases, their white space\ncollapsed. Its sources are those the body names: sources the user has, by identifier, and\nsources of the catalogue, by key, given to the user when they have them not. A source that\nwas cut is read again.\n\nRefusals: `400 about:blank` (a body that breaks this contract, a general source, an unknown\n`key`), `400 unknown-feed`, `409 already-followed` (the proposal is followed), `409\nname-taken`, `409 news-limit`. Nothing is written then, no source either.\n",
+        "description": "Follows a topic proposed by Hippo, named by its `key`, or one the user creates, without any\n(RG-126). The name and the words are those of the body in both cases, their white space\ncollapsed. Its sources are those the body names: sources the user has, by identifier, and\nsources of the catalogue, by key, given to the user when they have them not; one whose address\nanother source of the user has is that source. A source that was cut is read again.\n\nA link-only source joins only a topic of the catalogue it is proposed for, as for `linkFeed`\n(RG-127).\n\nRefusals: `400 about:blank` (a body that breaks this contract, a source of the general news, an\nunknown `key`), `400 unknown-feed`, `409 already-followed` (the proposal is followed), `409\nname-taken`, `409 ai-refused` (a link-only source not proposed for this topic), `409\nnews-limit`. Nothing is written then, no source either.\n",
         "tags": [
           "news"
         ],
@@ -793,7 +793,7 @@
             "$ref": "#/components/responses/Unauthorized"
           },
           "409": {
-            "description": "`already-followed`, `name-taken`, `news-limit`.",
+            "description": "`already-followed`, `name-taken`, `ai-refused`, `news-limit`.",
             "$ref": "#/components/responses/Problem"
           }
         }
@@ -934,7 +934,7 @@
       "post": {
         "operationId": "addFeed",
         "summary": "Add a source",
-        "description": "Adds the feed at `url`, as `lookupFeed` gave it, read again and stored as its site gives it; or\nthe source `catalogue_feed` of the catalogue, without asking its site. Exactly one of the two.\nIt joins the general news, or one topic at least (RG-127). A source of the same domain as\nanother one is of the same media (RG-115).\n\nRefusals: `400 about:blank` (a body that breaks this contract, both or none of `url` and\n`catalogue_feed`, a topic for a general source, none for another), `400 invalid-url`, `400\naddress-not-public`, `400 unknown-feed`, `400 unknown-topic`, `409 already-followed`, `409\nno-feed`, `409 site-unreachable`, `409 ai-refused`, `409 news-limit`. Nothing is written then.\n",
+        "description": "Adds the feed at `url`, as `lookupFeed` gave it, read again and stored as its site gives it; or\nthe source `catalogue_feed` of the catalogue, without asking its site. Exactly one of the two.\nIt joins the general news, or one topic at least (RG-127). The address of a source of the\ncatalogue gives that source, with its name. A source of the same domain as another one is of\nthe same media (RG-115). A link-only source joins only a topic of the catalogue it is proposed\nfor, as for `linkFeed`.\n\nRefusals: `400 about:blank` (a body that breaks this contract, both or none of `url` and\n`catalogue_feed`, a topic for a general source, none for another), `400 invalid-url`, `400\naddress-not-public`, `400 unknown-feed`, `400 unknown-topic`, `409 already-followed`, `409\nno-feed`, `409 site-unreachable`, `409 ai-refused`, `409 news-limit`. Nothing is written then.\n",
         "tags": [
           "news"
         ],
@@ -1025,7 +1025,7 @@
       "patch": {
         "operationId": "updateFeed",
         "summary": "Cut a source, turn it on, or change its address",
-        "description": "`active` cuts the source everywhere, general or not, or has it read again; its links and its\narticles stay (RG-127). `address` is looked for as `lookupFeed` does, and its feed replaces the\none of the source, whose name, articles and links stay; its failure is cleared. An absent\nmember changes nothing; everything is applied, or nothing.\n\nA source of a topic cannot take the address of a site that refuses the AI (`409 ai-refused`).\n",
+        "description": "`active` cuts the source everywhere, general or not, or has it read again; its links and its\narticles stay (RG-127). `address` is looked for as `lookupFeed` does, and its feed replaces the\none of the source, whose name, articles and links stay; its failure is cleared. An absent\nmember changes nothing; everything is applied, or nothing.\n\nA source that is not of the general news cannot take the address of a site that refuses the AI\n(`409 ai-refused`), but for the address Hippo proposes for it, under the rule of `linkFeed`.\n",
         "tags": [
           "news"
         ],
@@ -3780,7 +3780,7 @@
               "null"
             ],
             "format": "int64",
-            "description": "The source of the user it is; null when they have it not."
+            "description": "The source of the user it is, or the one that has its address; null when they have it not. One they put in the general news serves no topic."
           }
         }
       },
@@ -3914,7 +3914,7 @@
               "null"
             ],
             "format": "int64",
-            "description": "The source of the user that has this address already, cut or not; null without any."
+            "description": "The source of the user it already is, by its address or as a source of the catalogue, cut or not; null without any."
           }
         }
       },

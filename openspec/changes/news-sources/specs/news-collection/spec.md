@@ -9,12 +9,17 @@
 ## ADDED Requirements
 
 ### Requirement: Each user is given the starting sources once
-The first time the reading is turned on for a user, the service SHALL give them the sources of the starting list, all active, each with its name, its media, its section (general news or the followed topics), its address and whether it is link-only, and the five starting topics, followed, each source of the second section tied to one of them at least. It SHALL give them once: what the list holds later is only proposed (`news-choices`). At each start, a source the user has and the list knows SHALL take the name and the media of the list, and its address and link-only value unless the user changed the address or has another source at the new one, its form aside (RG-05). No start SHALL change whether a source is cut, a link, or the words of a topic, nor touch a source the list does not hold (RG-110, RG-126, RG-127, RG-90).
+The first time the reading is turned on for a user, the service SHALL give them the sources of the starting list, all active, each with its name, its media, its section (general news or the followed topics), its address and whether it is link-only, and the five starting topics, followed, each source of the second section tied to one of them at least. It SHALL give them once: what the list holds later is only proposed (`news-choices`). A source of the list whose address the user follows already, its form aside (RG-05), SHALL not be given a second time: the one they have takes its place in the topics given. At each start, a source the user has and the list knows SHALL take the name and the media of the list, and its address and link-only value unless the user changed the address or has another source at the new one, its form aside (RG-05). No start SHALL change whether a source is cut, a link, or the words of a topic, nor touch a source the list does not hold (RG-110, RG-126, RG-127, RG-90).
 
 #### Scenario: The first start gives the starting sources
 - **GIVEN** a user without any source
 - **WHEN** the service starts with its real starting list
 - **THEN** the user has 44 active sources, 16 of general news and 28 of tech watch, 7 of them link-only, the two sources of the BBC have the same media, five topics are followed, and every source of the second section serves one of them at least
+
+#### Scenario: An address followed before the first start is not given again
+- **GIVEN** a user who, with the reading off, added a source at the address of one of the starting list
+- **WHEN** the service starts for the first time with the reading on
+- **THEN** the user has one source at that address, the one they added, and it serves the starting topics of the other
 
 #### Scenario: A restart neither duplicates nor reactivates a source
 - **GIVEN** a user who has the starting sources, one of them made inactive

@@ -159,6 +159,23 @@ func TestNewsSwitch(t *testing.T) {
 		}
 	})
 
+	t.Run("the choices are read, and an address checked, with the switch on or off", func(t *testing.T) {
+		for _, value := range []string{"false", "true"} {
+			env := serviceEnv(t)
+			env["NEWS_ENABLED"] = value
+			stop, _ := startServiceWith(t, env, func(context.Context, newsOptions) (func(), error) { return func() {}, nil })
+			if status, body := askService(t, env, http.MethodGet, "/api/news"); status != http.StatusOK || !strings.Contains(body, `"editions_cap_usd":1.5`) || !strings.Contains(body, `"key":"garden"`) {
+				t.Errorf("NEWS_ENABLED=%s: status %d, body %.200s; want the catalogue and the cap", value, status, body)
+			}
+			// The policy of production: the port is one this machine listens on, the service's own.
+			status, body := sendToService(t, env, http.MethodPost, "/api/news/feeds/lookup", `{"address": "http://`+env["HTTP_ADDR"]+`/healthz"}`)
+			if status != http.StatusBadRequest || !strings.Contains(body, "address-not-public") {
+				t.Errorf("NEWS_ENABLED=%s: status %d, body %s; want the local address refused", value, status, body)
+			}
+			stop()
+		}
+	})
+
 	t.Run("An invalid switch refuses the start-up", func(t *testing.T) {
 		env := serviceEnv(t)
 		env["NEWS_ENABLED"] = "maybe"
@@ -172,11 +189,20 @@ func TestNewsSwitch(t *testing.T) {
 // askService sends method on path to the service of env, as the owner of testToken.
 func askService(t *testing.T, env map[string]string, method, path string) (status int, body string) {
 	t.Helper()
-	req, err := http.NewRequestWithContext(t.Context(), method, "http://"+env["HTTP_ADDR"]+path, nil)
+	return sendToService(t, env, method, path, "")
+}
+
+// sendToService is askService with a JSON body, none when sent is "".
+func sendToService(t *testing.T, env map[string]string, method, path, sent string) (status int, body string) {
+	t.Helper()
+	req, err := http.NewRequestWithContext(t.Context(), method, "http://"+env["HTTP_ADDR"]+path, strings.NewReader(sent))
 	if err != nil {
 		t.Fatal(err)
 	}
 	req.Header.Set("Authorization", "Bearer "+testToken)
+	if sent != "" {
+		req.Header.Set("Content-Type", "application/json")
+	}
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		t.Fatal(err)

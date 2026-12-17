@@ -136,15 +136,6 @@ func AddFeedEntry(t testing.TB, st *store.Store, userID string, entry store.Feed
 	}
 }
 
-// SetFeedActive turns the source key of userID on or off, by SQL, until the app does it
-// (news-sources).
-func SetFeedActive(t testing.TB, path, userID, key string, active bool) {
-	t.Helper()
-	if n := ExecWithoutSequence(t, path, `UPDATE feeds SET active = ? WHERE user_id = ? AND key = ?`, active, userID, key); n != 1 {
-		t.Fatalf("set feed active: %d rows written, want 1", n)
-	}
-}
-
 // RefuseFeedEntryWrites makes the database at path refuse every new watch article, by a trigger,
 // until allow is called: a reading whose articles cannot be saved (news-collect).
 func RefuseFeedEntryWrites(t testing.TB, path string) (allow func()) {

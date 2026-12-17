@@ -291,7 +291,7 @@ func TestStartingSources(t *testing.T) {
 		h.sites.serveFeed(octet, rss())
 		h.start()
 		h.stop()
-		storetest.SetFeedActive(t, h.path, h.userID, "octet", false)
+		storetest.SetFeedActive(t, h.st, h.userID, "octet", false)
 		h.startAt("2026-12-15 07:00")
 		if feeds := storetest.Feeds(t, h.path, h.userID); len(feeds) != 2 || !feeds["le-marais"].Active || feeds["octet"].Active {
 			t.Errorf("sources %+v, want the same two, octet inactive", feeds)
@@ -424,10 +424,10 @@ func TestStartingSources(t *testing.T) {
 		h.sites.setDown(true)
 		h.start()
 		h.stop()
-		storetest.UnlinkFeed(t, h.path, h.userID, "octet", "Java et JVM")
-		storetest.StopTopic(t, h.path, h.userID, "Java et JVM")
-		storetest.StopTopic(t, h.path, h.userID, "IA pour le dev")
-		storetest.SetFeedActive(t, h.path, h.userID, "le-phare", false)
+		storetest.UnlinkFeed(t, h.st, h.userID, "octet", "Java et JVM")
+		storetest.StopTopic(t, h.st, h.userID, "Java et JVM")
+		storetest.StopTopic(t, h.st, h.userID, "IA pour le dev")
+		storetest.SetFeedActive(t, h.st, h.userID, "le-phare", false)
 
 		pixel := store.FeedSource{Key: "pixel", Name: "Pixel", Media: "Pixel", Section: "tech", URL: "http://pixel.example.com/feed"}
 		h.sources, h.topics = append(h.sources, pixel), storetest.FiveTopics[:3]
@@ -452,7 +452,7 @@ func TestStartingSources(t *testing.T) {
 		h.start()
 		h.stop()
 		const own = "http://mon-marais.example.com/feed"
-		storetest.SetOwnAddress(t, h.path, h.userID, "le-marais", own)
+		storetest.SetOwnAddress(t, h.st, h.userID, "le-marais", own)
 		moved, other := marais, octet
 		moved.URL, other.URL = "http://nouveau-marais.example.com/feed", "http://nouvel-octet.example.com/feed"
 		h.sources = []store.FeedSource{moved, other}
@@ -462,13 +462,30 @@ func TestStartingSources(t *testing.T) {
 		}
 	})
 
+	t.Run("An address followed before the first start is not given again", func(t *testing.T) {
+		h := newHarness(t, "2026-12-15 05:00", marais, octet)
+		added := octet
+		added.Key, added.Name, added.URL = "own-abcdefgh1234", "Mon Octet", octet.URL+"/?utm_source=a"
+		storetest.AddOwnFeed(t, h.st, h.userID, added)
+		h.sites.serveFeed(octet, rss(entry("a")))
+		h.start()
+		feeds := storetest.Feeds(t, h.path, h.userID)
+		if _, twice := feeds[octet.Key]; twice || len(feeds) != 2 || feeds[added.Key].Name != "Mon Octet" {
+			t.Errorf("sources %+v, want le-marais and the one of the user", feeds)
+		}
+		if links := storetest.FeedTopics(t, h.path, h.userID)[added.Key]; !slices.Equal(links, []string{"java"}) {
+			t.Errorf("the source of the user serves %q, want java", links)
+		}
+		h.wantRequests(octet, 1)
+	})
+
 	t.Run("An address already followed is not taken by a second source", func(t *testing.T) {
 		h := newHarness(t, "2026-12-15 05:00", marais)
 		h.sites.serveFeed(marais, rss())
 		h.start()
 		h.stop()
 		added := store.FeedSource{Key: "own-abcdefgh1234", Name: "Ajout", Media: "Ajout", Section: store.SectionGeneral, URL: "http://ajout.example.com/feed"}
-		storetest.AddOwnFeed(t, h.path, h.userID, added)
+		storetest.AddOwnFeed(t, h.st, h.userID, added)
 		h.sites.serveFeed(added, rss())
 		moved := marais
 		moved.URL = added.URL + "/"
@@ -568,7 +585,7 @@ func TestLogs(t *testing.T) {
 			Key: "own-k3v9x2m7q1zt", Name: "Le Goéland", Media: "Le Goéland", Section: store.SectionGeneral,
 			URL: "http://le-goeland.example.com/flux", Site: "le-goeland.example.com",
 		}
-		storetest.AddOwnFeed(t, h.path, h.userID, own)
+		storetest.AddOwnFeed(t, h.st, h.userID, own)
 		h.sites.serveStatus(own, http.StatusServiceUnavailable)
 		h.advance("2026-12-15 07:00")
 		h.wantFailing(own, "2026-12-15 05:15", "status")

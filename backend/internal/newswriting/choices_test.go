@@ -17,7 +17,7 @@ import (
 // follow has the owner follow a topic they created.
 func (e *env) follow(name, text string) {
 	e.t.Helper()
-	storetest.AddTopic(e.t, e.path, e.userID, name, text)
+	storetest.AddTopic(e.t, e.st, e.userID, name, text)
 }
 
 // TestChoices follows « The tech watch holds what is relevant to a followed topic » for what the user
@@ -28,8 +28,8 @@ func TestChoices(t *testing.T) {
 	t.Run("The words of the user are the ones sent", func(t *testing.T) {
 		e := newEnv(t, fiveAM, octet)
 		e.follow("Vélo à Lille", "Les pistes et les trains, pas les courses.")
-		storetest.SetTopicWords(t, e.path, e.userID, "java", "Java au bureau", "Une zibeline et des tests.")
-		storetest.StopTopic(t, e.path, e.userID, "IA pour le dev")
+		storetest.SetTopicWords(t, e.st, e.userID, "Java et JVM", "Java au bureau", "Une zibeline et des tests.")
+		storetest.StopTopic(t, e.st, e.userID, "IA pour le dev")
 		e.announce(octet, e.entry(compilateur, "", four), e.entry(noyau, "", four))
 		e.ai.on("sort tech", sorting(func(r request) []object {
 			return []object{{"articles": r.ids(noyau), "topic": "theme-1"}, {"articles": r.ids(compilateur), "topic": "java"}}
@@ -85,7 +85,7 @@ func TestChoices(t *testing.T) {
 	t.Run("An article goes to a topic its source is not tied to", func(t *testing.T) {
 		e := newEnv(t, fiveAM, octet)
 		for _, topic := range storetest.FiveTopics[1:] {
-			storetest.UnlinkFeed(t, e.path, e.userID, octet.Key, topic.Name)
+			storetest.UnlinkFeed(t, e.st, e.userID, octet.Key, topic.Name)
 		}
 		e.announce(octet, e.entry(compilateur, "", four))
 		e.ai.on("sort tech", sorting(func(r request) []object {
@@ -176,7 +176,7 @@ func TestReadSources(t *testing.T) {
 		e := newEnv(t, fiveAM, octet, linkOnly(pixel))
 		page := e.entry("Une loutre", "", four)
 		e.announce(linkOnly(pixel), page)
-		storetest.SetFeedActive(t, e.path, e.userID, pixel.Key, false)
+		storetest.SetFeedActive(t, e.st, e.userID, pixel.Key, false)
 		page.Title, page.Summary = "Une belette", "Une hermine."
 		e.announce(octet, page, e.entry("Une zibeline", "", four))
 		e.today()
@@ -188,9 +188,9 @@ func TestReadSources(t *testing.T) {
 		e.web.announce(marais, e.entry(barrage, "", four))
 		e.web.announce(octet, e.entry(compilateur, "", four))
 		e.announce(octet, e.entry(noyau, "", "2026-12-16 02:00"))
-		storetest.SetFeedActive(t, e.path, e.userID, marais.Key, false)
+		storetest.SetFeedActive(t, e.st, e.userID, marais.Key, false)
 		for _, topic := range storetest.FiveTopics {
-			storetest.StopTopic(t, e.path, e.userID, topic.Name)
+			storetest.StopTopic(t, e.st, e.userID, topic.Name)
 		}
 		e.start()
 		e.advance("2026-12-16 12:00")

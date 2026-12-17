@@ -48,7 +48,7 @@ func sameDate(got *time.Time, want time.Time) bool { return got != nil && got.Eq
 
 func TestActiveFeeds(t *testing.T) {
 	t.Run("a source that is not general is read while a topic of its user uses it", func(t *testing.T) {
-		st, path, userID, otherID := newsStore(t)
+		st, _, userID, otherID := newsStore(t)
 		storetest.StartNews(t, st, userID, marais, octet)
 		storetest.StartNews(t, st, otherID, marais, octet)
 		read := func(id string) (keys []string) {
@@ -65,7 +65,7 @@ func TestActiveFeeds(t *testing.T) {
 		if got := read(userID); !slices.Equal(got, []string{"le-marais", "octet"}) {
 			t.Errorf("sources to read %v, want both", got)
 		}
-		storetest.StopTopic(t, path, userID, "Java et JVM")
+		storetest.StopTopic(t, st, userID, "Java et JVM")
 		if got := read(userID); !slices.Equal(got, []string{"le-marais"}) {
 			t.Errorf("sources to read %v, want the general one alone", got)
 		}
@@ -78,10 +78,10 @@ func TestActiveFeeds(t *testing.T) {
 		st, path, userID, otherID := newsStore(t)
 		storetest.StartNews(t, st, userID, marais, octet, phare)
 		storetest.StartNews(t, st, otherID, octet)
-		storetest.SetFeedActive(t, path, userID, "octet", false)
+		storetest.SetFeedActive(t, st, userID, "octet", false)
 		save(t, st, path, userID, "le-phare", store.FeedReading{At: feedTime, ETag: `"v1"`, LastModified: "hier"}, store.SavedReading{})
 		failed := feedTime.Add(2 * time.Hour)
-		if err := st.SaveReadingFailure(t.Context(), userID, storetest.Feeds(t, path, userID)["le-phare"].ID, failed, "timeout"); err != nil {
+		if err := st.SaveReadingFailure(t.Context(), userID, storetest.Feeds(t, path, userID)["le-phare"].ID, store.ReadingFailure{At: failed, Reason: "timeout"}); err != nil {
 			t.Fatal(err)
 		}
 		feeds, err := st.ActiveFeeds(t.Context(), userID)
@@ -200,7 +200,7 @@ func TestSaveReading(t *testing.T) {
 			at     time.Time
 			reason string
 		}{{first, "status"}, {second, "timeout"}} {
-			if err := st.SaveReadingFailure(t.Context(), userID, id, failure.at, failure.reason); err != nil {
+			if err := st.SaveReadingFailure(t.Context(), userID, id, store.ReadingFailure{At: failure.at, Reason: failure.reason}); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -219,7 +219,7 @@ func TestSaveReading(t *testing.T) {
 		st, path, userID := one(t)
 		id := storetest.Feeds(t, path, userID)["le-marais"].ID
 		for _, at := range []time.Time{feedTime.AddDate(0, 3, 0), feedTime} {
-			if err := st.SaveReadingFailure(t.Context(), userID, id, at, "status"); err != nil {
+			if err := st.SaveReadingFailure(t.Context(), userID, id, store.ReadingFailure{At: at, Reason: "status"}); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -231,7 +231,7 @@ func TestSaveReading(t *testing.T) {
 	t.Run("a failure after a reading dated in the future clears the validators", func(t *testing.T) {
 		st, path, userID := one(t)
 		save(t, st, path, userID, "le-marais", store.FeedReading{At: feedTime.AddDate(0, 3, 0), ETag: `"v1"`, LastModified: "hier"}, store.SavedReading{})
-		if err := st.SaveReadingFailure(t.Context(), userID, storetest.Feeds(t, path, userID)["le-marais"].ID, feedTime, "status"); err != nil {
+		if err := st.SaveReadingFailure(t.Context(), userID, storetest.Feeds(t, path, userID)["le-marais"].ID, store.ReadingFailure{At: feedTime, Reason: "status"}); err != nil {
 			t.Fatal(err)
 		}
 		if f := storetest.Feeds(t, path, userID)["le-marais"]; f.ETag != "" || f.LastModified != "" || !sameDate(f.LastAttempt, feedTime) {
@@ -275,7 +275,7 @@ func TestSaveReading(t *testing.T) {
 		if _, err := st.SaveReading(t.Context(), userID, id, store.FeedReading{At: feedTime, Entries: []store.FeedEntry{article("a", "")}}); !errors.Is(err, store.ErrNotFound) {
 			t.Errorf("SaveReading = %v, want ErrNotFound", err)
 		}
-		if err := st.SaveReadingFailure(t.Context(), userID, id, feedTime, "status"); !errors.Is(err, store.ErrNotFound) {
+		if err := st.SaveReadingFailure(t.Context(), userID, id, store.ReadingFailure{At: feedTime, Reason: "status"}); !errors.Is(err, store.ErrNotFound) {
 			t.Errorf("SaveReadingFailure = %v, want ErrNotFound", err)
 		}
 		if f := storetest.Feeds(t, path, otherID)["le-marais"]; f.LastAttempt != nil || f.FailingSince != nil {

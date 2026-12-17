@@ -109,7 +109,7 @@ func (r *SiteReader) allowed(ctx context.Context, page *url.URL) bool {
 	if len(target) > maxPageAddress || hasDotSegment(page) {
 		return false
 	}
-	file := &url.URL{Scheme: page.Scheme, Host: strings.ToLower(page.Host), Path: "/robots.txt"}
+	file := robotsFile(page)
 	rules, known := r.sites[file.String()]
 	if !known {
 		rules = r.readRobots(ctx, file)
@@ -119,6 +119,20 @@ func (r *SiteReader) allowed(ctx context.Context, page *url.URL) bool {
 		r.sites[file.String()] = rules
 	}
 	return rules != nil && rules.allows(target)
+}
+
+// refuses tells whether a rule of the site of page forbids it: unlike a file that cannot be read, which
+// is the trouble of a day, a rule says what the publisher wants.
+func (r *SiteReader) refuses(ctx context.Context, page *url.URL) bool {
+	if r.allowed(ctx, page) {
+		return false
+	}
+	rules := r.sites[robotsFile(page).String()]
+	return rules != nil && !rules.allows(page.RequestURI())
+}
+
+func robotsFile(page *url.URL) *url.URL {
+	return &url.URL{Scheme: page.Scheme, Host: strings.ToLower(page.Host), Path: "/robots.txt"}
 }
 
 // hasDotSegment tells whether the path of page holds a « . » or « .. » segment, encoded or not: the

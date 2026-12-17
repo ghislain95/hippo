@@ -16,6 +16,8 @@ const (
 	// code points, cut on a whole word (news-collect design D8).
 	maxFeedTitle   = 300
 	maxFeedSummary = 1_000
+	// maxFeedName is the longest name kept of a feed, in code points.
+	maxFeedName = 100
 	// maxFeedDepth is the largest number of elements open at once: the decoder holds a record of
 	// each, so that 2 MiB of nested elements would hold about 45 MB.
 	maxFeedDepth = 100
@@ -37,13 +39,30 @@ type FeedEntry struct {
 // nests its elements beyond maxFeedDepth.
 var errNotFeed = errors.New("not a feed")
 
+// feedChannel is what a feed says of itself, "" for what it does not say. Anything may be in it: a
+// site writes the link and the name it wants.
+type feedChannel struct {
+	Name     string // plain text
+	Link     string // of its site, as written
+	Language string // « fr », « en »: the language alone, without its region
+}
+
 // parseFeed reads the entries of a feed in RSS 2.0, RSS 1.0 or Atom, in the character set it
-// declares. complete tells that it was read whole: a feed damaged, cut, longer than
+// declares, and what it says of itself. complete tells that it was read whole: a feed damaged, cut, longer than
 // maxFeedEntries or with a tag longer than maxFeedTag gives the entries closed before that
 // point, and an entry left open is dropped, the next ones still read. It runs in the service:
 // it builds no tree, and its memory is bounded by the size of body, maxFeedDepth, maxFeedTag,
 // maxFeedEntries and maxFeedField.
-func parseFeed(body []byte) (entries []FeedEntry, complete bool, err error) {
+func parseFeed(body []byte) (channel feedChannel, entries []FeedEntry, complete bool, err error) {
+	var p feedParser
+	if complete, err = p.parse(body); err != nil {
+		return feedChannel{}, nil, false, err
+	}
+	return p.channel.read(), p.entries, complete, nil
+}
+
+// parse reads body into p, and tells whether it was read whole.
+func (p *feedParser) parse(body []byte) (complete bool, err error) {
 	guard := newFeedGuard(body)
 	dec := xml.NewDecoder(guard)
 	dec.Strict = false // feeds hold bare ampersands and HTML entities
@@ -51,7 +70,6 @@ func parseFeed(body []byte) (entries []FeedEntry, complete bool, err error) {
 	dec.CharsetReader = guard.decode
 
 	var (
-		p        feedParser
 		offset   int64 // where the last token ended
 		afterEnd bool  // it was a closing tag
 	)
@@ -62,9 +80,9 @@ func parseFeed(body []byte) (entries []FeedEntry, complete bool, err error) {
 		if err != nil {
 			switch {
 			case p.root == "":
-				return nil, false, errNotFeed
+				return false, errNotFeed
 			case errors.Is(err, io.EOF):
-				return p.entries, !p.damaged, nil
+				return !p.damaged, nil
 			}
 			// The decoder also closes elements in the place of a tag that closes none of them, then
 			// fails there.
@@ -72,32 +90,32 @@ func parseFeed(body []byte) (entries []FeedEntry, complete bool, err error) {
 			if errors.As(err, &syntax) && strings.HasPrefix(syntax.Msg, "unexpected end element") {
 				p.dropClosedAt(at)
 			}
-			return p.entries, false, nil
+			return false, nil
 		}
 		_, ending := token.(xml.EndElement)
 		switch token := token.(type) {
 		case xml.StartElement:
 			if p.depth == maxFeedDepth {
-				return nil, false, errNotFeed
+				return false, errNotFeed
 			}
 			if p.depth == 0 {
 				if p.root != "" {
-					return p.entries, false, nil // a second document
+					return false, nil // a second document
 				}
 				if name := token.Name.Local; name != "rss" && name != "RDF" && name != "feed" {
-					return nil, false, errNotFeed
+					return false, errNotFeed
 				}
 				p.root = token.Name.Local
 			}
 			p.depth++
 			p.start(token)
 			if p.entry != nil && len(p.entries) == maxFeedEntries {
-				return p.entries, false, nil
+				return false, nil
 			}
 		case xml.EndElement:
 			// Two elements closed by one tag: the decoder closed the first, left open, in the place
 			// of the second. Inside a title or a summary, it is HTML written as is: nothing is lost.
-			if afterEnd && at == offset && p.field == nil {
+			if afterEnd && at == offset && (p.field == nil || p.entry == nil) {
 				p.damaged = true
 				p.dropClosedAt(at)
 			}
@@ -113,7 +131,8 @@ func parseFeed(body []byte) (entries []FeedEntry, complete bool, err error) {
 // feedParser collects the entries of a feed from its tokens.
 type feedParser struct {
 	root    string // the root element, "" before it
-	depth   int    // the number of open elements
+	channel rawChannel
+	depth   int // the number of open elements
 	entries []FeedEntry
 	lastEnd int64 // where the last entry was closed
 	damaged bool  // an element was left open
@@ -126,6 +145,41 @@ type feedParser struct {
 	fieldDepth int
 	literal    bool // its text is text, not HTML: Atom says which
 	buf        strings.Builder
+}
+
+// rawChannel is what a feed says of itself, as written. Title is HTML.
+type rawChannel struct {
+	title, link, language string
+	rootLanguage          string // the xml:lang of the feed or of its channel
+	depth                 int    // of the element that holds them while it is open, 0 otherwise
+	space                 string // its namespace
+}
+
+// element is where the child name of the channel goes, nil when it is not read.
+func (c *rawChannel) element(name xml.Name) *string {
+	switch {
+	case name.Space == c.space && name.Local == "title":
+		return &c.title
+	case name.Space == c.space && name.Local == "link":
+		return &c.link
+	case name.Local == "language" && (name.Space == c.space || name.Space == dublinCoreSpace || name.Space == "dc"):
+		return &c.language
+	}
+	return nil
+}
+
+func (c *rawChannel) read() feedChannel {
+	return feedChannel{Name: plainText(c.title, maxFeedName), Link: c.link, Language: firstOf(languageOf(c.language), languageOf(c.rootLanguage))}
+}
+
+// languageOf is the language of a tag such as « fr-FR », in lower case, "" when it is not one.
+func languageOf(tag string) string {
+	tag, _, _ = strings.Cut(strings.ReplaceAll(strings.TrimSpace(tag), "_", "-"), "-")
+	tag = strings.ToLower(tag)
+	if len(tag) < 2 || len(tag) > 3 || strings.Trim(tag, "abcdefghijklmnopqrstuvwxyz") != "" {
+		return ""
+	}
+	return tag
 }
 
 // rawEntry is an entry as written in the feed. Title, summary and content are HTML.
@@ -143,26 +197,41 @@ const (
 
 // start opens the element e, depth counting it.
 func (p *feedParser) start(e xml.StartElement) {
+	isEntry := e.Name.Local == "item" || e.Name.Local == "entry"
+	if p.field != nil && p.entry == nil && isEntry {
+		p.field = nil // the closing tag of a fact of the channel is missing: the entry counts more
+	}
 	if p.field != nil {
 		p.add("<" + e.Name.Local + ">") // XHTML written as is: read as HTML once closed
 		return
 	}
 	child := p.entry != nil && p.depth == p.entryDepth+1
-	isEntry := e.Name.Local == "item" || e.Name.Local == "entry"
 	if isEntry && (p.entry == nil || child && e.Name.Space == p.entrySpace) {
 		// Right inside another, the closing tag of the first is missing: that one is dropped.
 		p.damaged = p.damaged || p.entry != nil
 		p.entry, p.entryDepth, p.entrySpace = &rawEntry{}, p.depth, e.Name.Space
 		return
 	}
-	if !child {
+	var dest, link *string
+	switch {
+	case child:
+		dest, link = p.entry.element(e.Name, p.entrySpace), &p.entry.link
+	case p.entry != nil:
 		return
+	case p.channel.depth == 0 && (p.root == "feed" && p.depth == 1 || p.root != "feed" && p.depth == 2 && e.Name.Local == "channel"):
+		p.channel.depth, p.channel.space = p.depth, e.Name.Space
+		p.channel.rootLanguage = firstOf(xmlLanguage(e), p.channel.rootLanguage)
+		return
+	case p.depth == 1:
+		p.channel.rootLanguage = xmlLanguage(e)
+		return
+	case p.channel.depth > 0 && p.depth == p.channel.depth+1:
+		dest, link = p.channel.element(e.Name), &p.channel.link
 	}
-	dest := p.entry.element(e.Name, p.entrySpace)
 	if dest == nil || *dest != "" {
 		return
 	}
-	if p.root == "feed" && dest == &p.entry.link {
+	if p.root == "feed" && dest == link {
 		if rel := attribute(e, "rel"); rel == "" || rel == "alternate" {
 			*dest = strings.TrimSpace(attribute(e, "href"))
 		}
@@ -207,6 +276,8 @@ func (p *feedParser) end(e xml.EndElement, at int64) {
 	case p.entry != nil && p.depth == p.entryDepth:
 		p.entries = append(p.entries, p.entry.read())
 		p.entry, p.lastEnd = nil, at
+	case p.entry == nil && p.depth == p.channel.depth:
+		p.channel.depth = 0 // what follows is beside it: the image of RSS 1.0
 	}
 }
 
@@ -261,6 +332,16 @@ func (e *rawEntry) read() FeedEntry {
 		Summary:     firstOf(plainText(e.summary, maxFeedSummary), plainText(e.content, maxFeedSummary)),
 		PublishedAt: feedDate(firstOf(e.pubDate, e.dcDate, e.published, e.updatedAt)),
 	}
+}
+
+// xmlLanguage is the xml:lang of e, "" when absent.
+func xmlLanguage(e xml.StartElement) string {
+	for _, attr := range e.Attr {
+		if (attr.Name.Space == "xml" || attr.Name.Space == "http://www.w3.org/XML/1998/namespace") && attr.Name.Local == "lang" {
+			return attr.Value
+		}
+	}
+	return ""
 }
 
 // attribute is the value of the attribute name, without namespace, of e, "" when absent.

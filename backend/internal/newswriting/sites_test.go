@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"github.com/ghislain95/hippo/backend/internal/store"
-	"github.com/ghislain95/hippo/backend/internal/store/storetest"
 )
 
 // What the sites of the articles let the AI read, and what is sent of them (RG-112, RG-121, design
@@ -39,7 +38,6 @@ func TestPublishers(t *testing.T) {
 	t.Run("Nothing of a link-only source is sent", func(t *testing.T) {
 		e := newEnv(t, fiveAM, marais, phare, octet, linkOnly(pixel))
 		e.follow("Vélo à Lille", "Les pistes.")
-		storetest.LinkFeed(t, e.path, e.userID, pixel.Key, "Vélo à Lille")
 		e.announce(octet, e.entry(compilateur, "", four))
 		e.announce(linkOnly(pixel), e.entry("Une belette", "", four))
 		const full, linked = "Zibeline : le barrage de Valdorme inquiète un ingénieur", "Loutre : un ingénieur ausculte le barrage à Valdorme"

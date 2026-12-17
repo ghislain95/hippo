@@ -25,7 +25,7 @@ See `proposal.md` for the why and the decisions. The visual reference is `v2-new
 
 ## Packages, contract, migration, prompt
 
-- **Go**: `internal/store` (new `topics.go`, `news_choices.go`; `feeds.go`; small changes in `editions.go`, `editions_read.go`), `internal/news` (`sources.go` becomes `catalogue.go`; new `choices.go`), `internal/extraction` (new `feedfind.go`; `feedparse.go` reads the facts of the channel), `internal/edition` (`topics.go`, new `turns.go`; a few lines in `try.go`, `events.go`, `edition.go`, `reader.go`), `internal/newswriting` (the cap), `internal/httpapi` (new `news.go`), `cmd/hippo`, `cmd/tryedition`.
+- **Go**: `internal/store` (new `topics.go`, `news_choices.go`, `feed_choices.go`; `feeds.go`; small changes in `editions.go`, `editions_read.go`), `internal/news` (`sources.go` becomes `catalogue.go`; new `choices.go`), `internal/extraction` (new `feedfind.go`; `feedparse.go` reads the facts of the channel), `internal/edition` (`topics.go`, new `turns.go`; a few lines in `try.go`, `events.go`, `edition.go`, `reader.go`), `internal/newswriting` (the cap), `internal/httpapi` (new `news.go`), `cmd/hippo`, `cmd/tryedition`.
 - **`api/openapi.yaml`**: ten operations, tag `news` (D6). Next free minor version.
 - **App**: new `features/news`; `features/edition` (`texts.ts`, `EditionBlock`); `features/settings` (one row); routes; `api` unchanged.
 - **Migration**: one new file, `000NN_news_choices.sql`. The number is taken just before the merge: 00022 is on `main`, `news-keep` carries one too.
@@ -43,7 +43,7 @@ At each start, `ApplyCatalogue` does, for each user, in one transaction:
 | Case | Effect |
 | --- | --- |
 | The user never got the starting list (no `news_started` in `settings`) | The starting sources not held yet, the five topics and their links are written, then `news_started`. A source already held keeps its `active`: this is how the NAS of today moves over |
-| A topic of that key or name, or a source, held before `news_started` (chosen while the reading was off) | Left as it is, and so are the links between two of those; what is given beside them is tied to them |
+| A topic of that key or name, or a source, held before `news_started` (chosen while the reading was off) | Left as it is, and so are the links between two of those; what is given beside them is tied to them. A starting source at an address the user follows already, compared as RG-05 compares links, is the one they have, whatever its key: it is not added a second time (RG-127) |
 | A source of the catalogue that the user has | Name, media, site, language follow the catalogue. Address and link-only too, **unless the user changed the address** (`own_address = 1`). A new address or link-only value resets validators, last attempt and failure, as today; a source that becomes link-only loses its summaries first. An address that another source of the user has already, cut or not and compared as RG-05 compares links, is not taken: the source keeps its address and its link-only value, so that one address is read once (RG-127); the next start tries again |
 | `active`, links, section, words of a topic | Never written |
 | A source or topic new in the catalogue | Written for nobody: it is proposed in the app |
@@ -181,6 +181,7 @@ FeedPatch:      {active?, address?}
 - **One answer for the whole page**: both sides show the same links, and a single query cannot disagree with itself. About 45 KB with everything followed. The app derives the proposals (a catalogue topic whose key is followed by nobody in `topics`), what a topic could still take, and the groups of the Sources side.
 - Following and creating are one operation: a proposal is a form already filled. `key` says which one.
 - `PUT` and `DELETE` of a link are idempotent. **Linking a source that was cut turns it on**: ticking it under a topic can only mean « read it ». Unlinking never cuts.
+- `followTopic` ties under the same rules as `linkFeed`, the two below: they are one function of the store. A source of the catalogue that the user has by its key, or at its address, is the one they have; `catalogue.feed_id` names it, so that the app never proposes it as new.
 - A general source cannot be linked (`400 about:blank`): it belongs to the Actualités (RG-110).
 - **A link-only source is linked only to a topic the catalogue proposes it for** (Ars Technica and La Tribune, for « Entreprises et innovations »), so that one unticked there can be ticked again. To any other topic, one the user created included: `409 ai-refused`, nothing written, for nothing would tell whether its articles suit it (RG-127). The topic is known by its `key`, the source by its own: no new column.
 - `cut`, then `unused`, win over `failing` and `silent`: Hippo does not judge what it does not read.
@@ -209,20 +210,24 @@ FeedPatch:      {active?, address?}
 
 ```go
 func (f *FeedFinder) Find(ctx context.Context, address string) (FoundFeed, error) // from the address of a site or of a feed
-func (f *FeedFinder) Read(ctx context.Context, feedURL string) (FoundFeed, error) // that feed only
+func (f *FeedFinder) Read(ctx context.Context, address string) (FoundFeed, error) // that feed only
+func (f *FeedFinder) Ask(ctx context.Context, address string) error               // does it answer? without robots.txt: a retry
 type FindError struct{ Reason string } // invalid, not_public, unreachable, no_feed: never an address nor a network error
 ```
 
-1. **Address**: spaces removed, `https://` added when there is no scheme; `http` and `https` only, a host with a dot, no user name nor password, 2,000 characters at most.
-2. **Ask it once.** A feed: done. A page: its first 5 `<link rel="alternate">` of a feed type, in order, read by the tokenizer that already reads summaries, without building a tree. None declared: `/feed`, `/rss.xml`, `/feed.xml`, `/atom.xml`. The first that is a feed wins; one at a local address is passed over, and is the reason given only when nothing else is found. So 6 requests of feeds at most, whatever the page declares.
+1. **Address**: spaces removed, `https://` added when there is no scheme; `http` and `https` only, a host with a dot or an IP address, which the policy then judges, a port that is one, no user name nor password, 2,000 characters at most.
+2. **Ask it once.** A feed: done. A page: its first 5 `<link rel="alternate">` of a feed type, in order, read by the tokenizer that already reads summaries, without building a tree. None declared: `/feed`, `/rss.xml`, `/feed.xml`, `/atom.xml`. The first that is a feed wins; one at a local address is passed over, and is the reason given only when nothing else is found. So 6 requests of feeds at most, whatever the page declares. A `404` or a `410` is a site that answers without a feed; any other error status is a site that gives nothing usable.
 3. **May the AI read it?** `robots.txt` as each morning (RG-121), for the pages of the three latest entries, or the site without any. All refused by a rule: link-only. A file that cannot be read is not a lasting refusal: the source is added whole, and the check of each morning protects its articles.
-4. 30 seconds in all, 10 for a request, one search at a time for the service; a second one waits. The app gives up after 40 seconds, the server's own limit is 60 (`cmd/hippo/main.go:316`).
+   What the catalogue gives as link-only is link-only, whatever the rules of its site say that day.
+4. 30 seconds in all, the wait for the search before included, 10 for a request, one search at a time for the service; a second one waits. The app gives up after 40 seconds, the server's own limit is 60 (`cmd/hippo/main.go:316`).
 
 **What protects**, all existing and reused: the policy is checked on the address really dialled, so a name that resolves to `192.168.…`, a DNS that changes its mind and a redirect are refused alike; 2 MiB after decompression, 10 redirects; 5,000 entries, depth and length of tags bounded by `parseFeed`; titles are plain text. Nothing is stored by a lookup.
 
-**`addFeed` trusts nothing the app sends**: it reads the address again, and what it stores is what it just read. An address of the catalogue, typed by hand, gets the key and the name of the catalogue, so that following its topic later finds it. An address already held, compared as RG-05 compares links, is `already-followed`. `catalogue_feed` adds one of the catalogue without asking its site.
+**`addFeed` trusts nothing the app sends**: it reads the address again, and what it stores is what it just read. An address of the catalogue, typed by hand, gets the key and the name of the catalogue, so that following its topic later finds it. An address already held, compared as RG-05 compares links, is `already-followed`, and so is one that redirects to it. The address stored is the one asked, not the one it leads to, which may be of a day. `catalogue_feed` adds one of the catalogue without asking its site.
 
-**The media of an added source** (RG-115) is the one of a source held or in the catalogue whose site has the same registrable domain, otherwise its own name: a second feed of Libération must not make an event of two media. Known gap: `bbc.com` and `bbci.co.uk`.
+**The media of an added source** (RG-115) is the one of a source held or in the catalogue whose site has the same registrable domain, otherwise its own name: a second feed of Libération must not make an event of two media. Known gaps: `bbc.com` and `bbci.co.uk`; two authors of one platform that is not in the public suffix list, taken for one media.
+
+**The pace** is the number of articles of the last 7 days; a feed that holds less than a week is taken to go on as it does, over a day at least.
 
 **120 sources read.** A round asks them one by one, 15 seconds each at worst: 30 minutes when all time out. `lastCall` goes from 30 to 45 minutes, so that such a round on a late wake-up still ends before noon. With the sixteen topics and all their sources, the catalogue gives 105.
 
@@ -234,7 +239,9 @@ type FindError struct{ Reason string } // invalid, not_public, unreachable, no_f
 - **Silent**: the site answers, and its latest article is more than 30 days old. Information, never in « À regarder ». `last_article_at` is the latest date of the whole feed at each reading, before the 7-day filter; unknown is not silent. The mockup says « habituel pour ce blog »: not known from 30 days of articles, so the text says « Ce n'est pas une panne. » and the date.
 - **Retained**: the articles of `feed_entries` whose page is in an edition. Both are kept 30 days from about the same day, so the count is exact; a page announced by two sources counts for both. No table.
 - **Retry**: asks the feed. It answers: the failure, the last attempt and the validators are cleared, and the loop reads it within 15 minutes. It does not: nothing is written, the reason is answered. The handler **never saves articles**: one saved beside an edition being made would be in neither that one, nor new for the next.
-- **New address**: searched like an addition; validators, attempt and failure cleared, articles kept, `own_address` set. Found link-only: refused for a source of a topic, summaries erased for a general one.
+- **New address**: searched like an addition; validators, attempt and failure cleared, articles kept, `own_address` set, unless it is the one the catalogue gives to this source. Found link-only: summaries erased for a general one; refused for any other, whether a topic uses it or not, but at the address of the catalogue. Otherwise a source proposed for one topic could be sent to any site that refuses the AI, and keep its place there.
+- **An address changed while the collector reads the former one**: `SaveReading` and `SaveReadingFailure` carry the address that was asked, and write nothing when the source has another one. Without it, the validators of the former site would be sent to the new one, and the new one would wait for the next reading time.
+- **Turned on again while failing** for more than a day: asked at once, not at its turn of the next day (RG-111).
 
 ### D9. The prompts do not change
 

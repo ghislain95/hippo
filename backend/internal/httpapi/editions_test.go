@@ -64,12 +64,18 @@ func editionPath(date string) string { return "/api/editions/" + date }
 // wantBody reads the 200 of resp, checks it against the schema of the contract and decodes it.
 func wantBody[T any](t *testing.T, resp *http.Response, schema string) (body T, raw []byte) {
 	t.Helper()
+	return wantAnswer[T](t, resp, http.StatusOK, schema)
+}
+
+// wantAnswer is wantBody for an answer of status.
+func wantAnswer[T any](t *testing.T, resp *http.Response, status int, schema string) (body T, raw []byte) {
+	t.Helper()
 	raw, err := io.ReadAll(resp.Body)
 	if err != nil {
 		t.Fatalf("read body: %v", err)
 	}
-	if resp.StatusCode != http.StatusOK {
-		t.Fatalf("status = %d, want 200; body %s", resp.StatusCode, raw)
+	if resp.StatusCode != status {
+		t.Fatalf("status = %d, want %d; body %s", resp.StatusCode, status, raw)
 	}
 	instance, err := jsonschema.UnmarshalJSON(bytes.NewReader(raw))
 	if err != nil {
@@ -341,14 +347,14 @@ func TestGetEdition(t *testing.T) {
 		t.Run("An edition keeps the name of a topic renamed or stopped", func(t *testing.T) {
 			f := newFixture(t)
 			storetest.StartNews(t, f.store, f.userID)
-			storetest.AddTopic(t, f.dbPath, f.userID, "Vélo à Lille", "Les pistes.")
+			storetest.AddTopic(t, f.store, f.userID, "Vélo à Lille", "Les pistes.")
 			f.madeEdition(t, december(16), store.EditionStory{
 				Section: store.SectionTech, Topic: "java", TopicName: "Java et JVM", Articles: []store.EditionArticle{editionArticleOf("Octet", "a")},
 			}, store.EditionStory{
 				Section: store.SectionTech, Topic: "theme-1", TopicName: "Vélo à Lille", Articles: []store.EditionArticle{editionArticleOf("Octet", "b")},
 			})
-			storetest.SetTopicWords(t, f.dbPath, f.userID, "java", "Mon Java", "Mes mots.")
-			storetest.StopTopic(t, f.dbPath, f.userID, "Vélo à Lille")
+			storetest.SetTopicWords(t, f.store, f.userID, "Java et JVM", "Mon Java", "Mes mots.")
+			storetest.StopTopic(t, f.store, f.userID, "Vélo à Lille")
 			got := f.edition(t, december(16))
 			if len(got.Tech) != 2 || got.Tech[0].Topic == nil || *got.Tech[0].Topic != "Java et JVM" || got.Tech[1].Topic == nil || *got.Tech[1].Topic != "Vélo à Lille" {
 				t.Errorf("edition %+v, want the names the topics had", got)
