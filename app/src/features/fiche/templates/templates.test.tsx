@@ -295,6 +295,7 @@ describe('The recipe template shows every part of its fiche', () => {
       expect(within(template()).queryByText(label)).toBeNull();
     }
     expect(templateText()).not.toMatch(/min$/m);
+    expect(within(template()).getByText('Portions non précisées')).toBeVisible();
   });
 });
 

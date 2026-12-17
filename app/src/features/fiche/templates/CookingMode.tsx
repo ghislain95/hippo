@@ -18,10 +18,19 @@ import { Icon } from '@/ui/Icon';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
 
-import { cookingStepLabel, cookingStepTitle, cookingTexts } from '../texts';
+import {
+  cookingStepLabel,
+  cookingStepTitle,
+  cookingTexts,
+  stepPortionsText,
+  stepsPortionsText,
+  type Portions,
+} from '../texts';
 import { FicheText } from './FicheText';
 import { Ingredients } from './Ingredients';
 import type { Ingredient } from './ingredientRuns';
+import type { TextEdit } from './inlineText';
+import { PortionsControl } from './PortionsControl';
 
 /** The tag of the screen kept awake: only this mode holds it (design D5). */
 const KEEP_AWAKE_TAG = 'hippo-cooking';
@@ -29,6 +38,12 @@ const KEEP_AWAKE_TAG = 'hippo-cooking';
 type Content = {
   ingredients: readonly Ingredient[];
   steps: readonly string[];
+  /** The portions of the fiche, shared as its ticks are (recipe-portions design D5). */
+  portions: Portions;
+  onPortions: (chosen: number) => void;
+  /** What the quantities are multiplied by, in the ingredients and in the steps. */
+  factor: number;
+  editsOf: (plain: string) => readonly TextEdit[];
   /** The ticks of the fiche: the same set, shared (design D4). */
   ticked: ReadonlySet<number>;
   onToggle: (index: number) => void;
@@ -79,13 +94,24 @@ export function CookingMode({ visible, ...content }: Props) {
   );
 }
 
-function CookingPages({ ingredients, steps, ticked, onToggle, onClose }: Content) {
+function CookingPages({
+  ingredients,
+  steps,
+  portions,
+  onPortions,
+  factor,
+  editsOf,
+  ticked,
+  onToggle,
+  onClose,
+}: Content) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const pages = useRef<ScrollViewInstance>(null);
   const [chosen, setPage] = useState(0);
   const last = steps.length;
+  const madeFor = stepPortionsText(portions);
   // A reanalysis while open may bring fewer steps: the page shown stays among them.
   const page = Math.min(chosen, last);
 
@@ -165,13 +191,31 @@ function CookingPages({ ingredients, steps, ticked, onToggle, onClose }: Content
             }}
           >
             {index === 0 ? (
-              <Ingredients ingredients={ingredients} ticked={ticked} onToggle={onToggle} />
+              <>
+                <PortionsControl portions={portions} onChange={onPortions} />
+                <Ingredients
+                  ingredients={ingredients}
+                  factor={factor}
+                  ticked={ticked}
+                  onToggle={onToggle}
+                />
+              </>
             ) : (
               <>
+                {madeFor === null ? null : (
+                  <ThemedText size="caption" color="textMuted" style={styles.madeFor}>
+                    {madeFor}
+                  </ThemedText>
+                )}
+                {factor === 1 ? null : (
+                  <ThemedText size="caption" color="textMuted" style={styles.madeFor}>
+                    {stepsPortionsText(portions)}
+                  </ThemedText>
+                )}
                 <ThemedText size="callout" weight="bold" color="accent">
                   {cookingStepLabel(index)}
                 </ThemedText>
-                <FicheText text={steps[index - 1] ?? ''} size="heading" />
+                <FicheText text={steps[index - 1] ?? ''} size="heading" editsOf={editsOf} />
               </>
             )}
           </ScrollView>
@@ -227,6 +271,9 @@ const styles = StyleSheet.create({
   },
   pages: {
     flex: 1,
+  },
+  madeFor: {
+    textAlign: 'center',
   },
   awake: {
     flexDirection: 'row',
