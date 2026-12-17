@@ -256,7 +256,7 @@ La garde du batch de la nuit est faite par E3-01 (change `submit-nightly-batch`)
 En partie fait le 15 décembre 2026 par le change `prompt-eval` ([archive](../openspec/changes/archive/2026-12-15-prompt-eval/proposal.md)) : le harnais et douze cas fictifs. Les vrais contenus restent à venir.
 
 - ✅ `make eval-prompt`, lancé par `/eval-prompt`, exécute les contrôles automatiques et produit le rapport. Il compare plusieurs modèles (`MODELS`) et plafonne la dépense d'un passage (`MAX_USD`).
-- ✅ Douze cas fictifs sont figés dans `backend/testdata/eval/`.
+- ✅ Douze cas fictifs sont figés dans `backend/testdata/eval/` ; 34 depuis le 17 décembre 2026, dont huit réservés à la validation.
 - À faire : Ghislain choisit de vrais contenus. Ils restent hors du dépôt, dans le dossier donné par `EVAL_DIR`, car le dépôt est public (ADR-0027).
 - À faire : premier passage payant, avec l'accord de Ghislain. Avant tout changement de prompt, de schéma ou de modèle : aucun échec bloquant.
 
@@ -608,7 +608,7 @@ Cadré avec Ghislain les 15 et 16 décembre 2026 : cinq changes (la Bibliothèqu
 | E9-03 | Réunir Bibliothèque et Explorer dans un seul onglet : accès par état de lecture, catégories repliables, une page par catégorie (RG-77, RG-131) | `library-shelves` | ✅ 16 décembre 2026 ([archive](../openspec/changes/archive/2026-12-16-library-shelves/proposal.md)) |
 | E9-05 | Ranger ses catégories dans l'ordre de son choix : « Organiser » en glissant, « Déplacer vers… » à l'appui long (RG-132) | `category-order` | ✅ 16 décembre 2026 ([archive](../openspec/changes/archive/2026-12-16-category-order/proposal.md)) |
 | E9-04 | Laisser l'IA proposer des catégories jusqu'au troisième niveau (RG-55) : prompt version 6, trois cas du jeu de test sur une arborescence de quatre niveaux. Mesuré avec `free-sections`, en un seul passage | `proposal-depth` | ✅ 16 décembre 2026 ([archive](../openspec/changes/archive/2026-12-16-proposal-depth/proposal.md)) |
-| E9-06 | Proposer une catégorie à côté d'une autre du même genre : « Bruges » quand « Lille » existe, au lieu de ranger au plus large (RG-53). Change le prompt : jeu de test à rejouer | `sibling-proposals` | En cours |
+| E9-06 | Proposer une catégorie à côté d'une autre du même genre : « Bruges » quand « Lille » existe, au lieu de ranger au plus large (RG-53). Prompt version 9, mesurée sur 34 cas fictifs ; elle écrit aussi un fait une seule fois et une mesure par ligne | `sibling-proposals` | ✅ 17 décembre 2026 ([archive](../openspec/changes/archive/2026-12-17-sibling-proposals/proposal.md)) |
 
 ---
 
