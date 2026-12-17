@@ -33,8 +33,8 @@ Needs group 1 only.
 
 ## 5. Integration checks
 
-- [ ] 5.1 `make check` is green.
+- [x] 5.1 `make check` is green.
 - [x] 5.2 On the simulator (iPhone 18 Pro), against a local backend and fictitious data: the line at the end of a link, of a note and of an item in failure, in light and dark, at the largest text size; no line on an older item.
-- [ ] 5.3 `code-reviewer` and `/web-design-guidelines` on the uncommitted diff, findings settled, then `/opsx:verify`.
-- [ ] 5.4 Just before merging: `main` merged into the branch, the number of the migration and the contract version settled as D5 says, against `main`, the remote branches and the local ones; the CI green again.
-- [ ] 5.5 `/dod-check` passes (make check green, definition of done in docs/dev/workflow.md)
+- [x] 5.3 `code-reviewer` and `/web-design-guidelines` on the uncommitted diff, findings settled, then `/opsx:verify`.
+- [x] 5.4 Just before merging: `main` merged into the branch, the number of the migration and the contract version settled as D5 says, against `main`, the remote branches and the local ones; the CI green again.
+- [x] 5.5 `/dod-check` passes (make check green, definition of done in docs/dev/workflow.md)

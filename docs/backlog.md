@@ -575,7 +575,7 @@ RG-105
 Deux moitiés, séparées le 17 décembre 2026 :
 
 - La légende entière d'un reel public est lue sans compte Instagram, avec ses retours à la ligne, et compte comme un vrai contenu : change `reel-caption`.
-- La fiche montre le coût de son analyse : change `analysis-cost`.
+- ✅ La fiche montre le coût de son analyse : terminé le 17 décembre 2026 par le change `analysis-cost` ([archive](../openspec/changes/archive/2026-12-17-analysis-cost/proposal.md)). L'appli est à réinstaller pour voir la ligne.
 
 ### E7-04 — Images et voix d'un reel · L
 

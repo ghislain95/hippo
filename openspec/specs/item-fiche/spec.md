@@ -1,7 +1,7 @@
 # item-fiche Specification
 
 ## Purpose
-The fiche screen of the iPhone app: what an item shows (header, notices, the template of its fiche by content type, its free sections after it, or the fallback, or the reason it has none, coloured and copyable code blocks, the recipe's ingredient ticks and « Pas à pas » mode, « Ouvrir dans Plans », annotations, capture note, original, image), how its reading is recorded, and every action of its menu, with its confirmation and its behaviour without network (E5-04).
+The fiche screen of the iPhone app: what an item shows (header, notices, the template of its fiche by content type, its free sections after it, or the fallback, or the reason it has none, coloured and copyable code blocks, the recipe's ingredient ticks and « Pas à pas » mode, « Ouvrir dans Plans », annotations, capture note, original, image, what the item has cost), how its reading is recorded, and every action of its menu, with its confirmation and its behaviour without network (E5-04).
 
 Terms used below: **the copy** is the app's local copy (`offline-cache`); **the queue** is its local queue of writes (`offline-writes`); an item **has a fiche** once analysed, its fiche kept while a new analysis is queued; **offline** is the sync state « offline »; **without network**, every request fails before reaching the server, which records none. The fiches are the examples of `docs/prompt/schemas/examples/`. Every scenario runs in jest on the real routes, with a real SQLite copy and queue filled by fake sync pages, the server's answers to the writes scripted at the generated API client; nothing mocks SQLite.
 
@@ -688,3 +688,35 @@ A `tutorial`, `tip`, `recipe`, `place`, `resource` or `note` fiche that has free
 - **GIVEN** a `resource` fiche whose `extra_sections` is a text instead of a list
 - **WHEN** its fiche is opened
 - **THEN** every string of the fiche is visible and the screen shows no error
+
+### Requirement: The fiche ends with what its item has cost
+The fiche SHALL end with « Coût de l'analyse : » and the cost of the item in dollars with four decimals, « 0,0001 $ » at least, with or without a fiche to read, and SHALL show nothing when the item has no cost (RG-97, RG-105).
+
+#### Scenario: The cost closes the fiche
+- **GIVEN** an analysed link with a cost of 1 400 millionths
+- **WHEN** its fiche is opened
+- **THEN** « Coût de l'analyse : 0,0014 $ » is visible, after « Ouvrir l'original »
+
+#### Scenario: The cost has four decimals and is never zero
+- **WHEN** costs of 1 400, 28 600, 1 234 567 and 12 millionths are written
+- **THEN** they read « 0,0014 $ », « 0,0286 $ », « 1,2346 $ » and « 0,0001 $ »
+
+#### Scenario: An item without cost shows no line
+- **GIVEN** an analysed item whose cost is null, and another one that a server without costs answered
+- **WHEN** each fiche is opened
+- **THEN** « Coût de l'analyse » is not shown
+
+#### Scenario: An item in failure shows what it cost
+- **GIVEN** a failed item without fiche, with a cost of 4 200 millionths
+- **WHEN** it is opened
+- **THEN** « Analyse en échec » and « Coût de l'analyse : 0,0042 $ » are visible
+
+#### Scenario: VoiceOver reads the cost in one piece
+- **GIVEN** an item with a cost of 1 400 millionths
+- **WHEN** its fiche is opened
+- **THEN** one element is labelled « Coût de l'analyse : 0,0014 $ », with plain spaces
+
+#### Scenario: The cost is shown offline
+- **GIVEN** a copy holding an item with a cost of 1 400 millionths, and no network
+- **WHEN** its fiche is opened
+- **THEN** « Coût de l'analyse : 0,0014 $ » is visible
