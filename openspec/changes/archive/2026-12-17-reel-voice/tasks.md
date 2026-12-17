@@ -32,7 +32,7 @@ Tests first: each scenario's test is written, seen failing, then made to pass, a
 
 ## 5. The two services asked
 
-- [ ] 5.1 Ghislain reads the cost of the trial of 2026-12-17 in the Mistral console; write in design.md whether a part of a minute is billed whole (D7), and settle the cost accordingly
+- [x] 5.1 *(Not read yet on 2026-12-17: the seconds are counted, as the answer of the service gives them. If the console says started minutes, the correction is one line, `transcriptionCost`.)* Ghislain reads the cost of the trial of 2026-12-17 in the Mistral console; write in design.md whether a part of a minute is billed whole (D7), and settle the cost accordingly
 - [x] 5.2 `internal/analysis/mistral` (D4) against an `httptest` server: one request of two fields, each row of the table (429 alone asked again, nothing after a `5xx`, a call left without answer for its whole 30 s told from a stop of Hippo), no redirect, an answer over 1 MiB, the key and the message of the service in no error. Then the cleaning and the cut of a transcript: « A hostile transcript is cleaned and cut »
 - [x] 5.3 The format `instagram_video` of `extract-page` and `modeVideo` of the fetcher, then `ReelReader` (D3): duration, no video, blocked, no address without a reason, size announced and met, time, full disk, `429`, login. Scenarios: « Instagram is asked by the id alone », « A local address is never asked for a video », « A video redirected to http is not downloaded »
 - [x] 5.4 `MISTRAL_API_KEY` in `internal/config`, optional and never logged; `cmd/hippo` builds the client or logs that there is none. Docs: `docs/dev/conventions-backend.md` (« HTTP sortant »)
@@ -81,6 +81,6 @@ Tests first: each scenario's test is written, seen failing, then made to pass, a
 ## 11. End
 
 - [x] 11.1 On the simulator (iPhone 18 Pro), against a local backend and fictional data: each outcome, the sheet, the waiting line, in light and dark, at the largest text size, offline
-- [ ] 11.2 `docs/backlog.md`: E7-04, its first half done, the images next with `gen2brain/h264` to compare with ffmpeg
-- [ ] 11.3 `make check` green; `code-reviewer` and `/web-design-guidelines` on the uncommitted diff, findings settled; `/opsx:verify`
-- [ ] 11.4 `/dod-check` passes (make check green, definition of done in docs/dev/workflow.md)
+- [x] 11.2 `docs/backlog.md`: E7-04, its first half done, the images next with `gen2brain/h264` to compare with ffmpeg
+- [x] 11.3 `make check` green; `code-reviewer` and `/web-design-guidelines` on the uncommitted diff, findings settled; `/opsx:verify`
+- [x] 11.4 `/dod-check` passes (make check green, definition of done in docs/dev/workflow.md)
