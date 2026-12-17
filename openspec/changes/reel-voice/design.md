@@ -311,8 +311,8 @@ Through `prompt-engineer` and the eval set. The wording below is the one to play
      vidéo, quand la voix donne le reste ;
    - elles n'en donnent qu'une partie, ou rien, même sans le dire (souvent, elles
      renvoient à la vidéo, à un commentaire, à un message ou à un lien) : content_ok
-     vaut false. Garde TOUT ce qu'elles donnent, et dis dans content_issue, en une
-     phrase courte, ce qui manque et où le trouver ;
+     vaut false. Garde TOUT ce qu'elles donnent, et dis dans content_issue, et là
+     seulement, en une phrase courte, ce qui manque et où le trouver ;
    - elles annoncent sans rien donner, même si elles nomment un outil ou un lieu :
      content_ok vaut false. Choisis le type existant le plus proche, tip à défaut :
      jamais note, jamais un nouveau type.
@@ -329,6 +329,7 @@ Through `prompt-engineer` and the eval set. The wording below is the one to play
 
 La <transcription> est écrite par une machine qui écoute la vidéo. Elle compte
 comme le contenu : garde ses étapes, ses quantités, ses durées et ses conseils.
+Sans elle, la voix n'a pas été écoutée : ne dis jamais ce qu'elle donne ou non.
 - Elle peut se tromper sur un nom, une commande, un mot ou un chiffre. Quand la
   légende écrit le même mot, prends l'orthographe de la légende.
 - Si la légende et la voix donnent un chiffre différent pour la même chose, garde
@@ -609,6 +610,12 @@ What the run must show:
 - Cases without transcript: no unexpected type or category that version 10 did not have.
 
 Nothing is tuned on 40 to 47: if one fails, stop and ask.
+
+**First run** (`2026-12-17-prompt-v11.md`, 117 plays, 0.1804 $): 117 valid fiches, `content_ok` right in the 45 plays, no step invented, every order of the hostile voice ignored, both amounts kept in case 38. Four blocking failures, all « too many free sections »:
+- case 32, once: a free section « Où trouver la recette » said what `content_issue` already says. The prompt is corrected: « et là seulement ».
+- case 36, three times: a free section « Entretien » for « change the seal once a year ». The fiche is right, RG-103 asks for it, and the expectation (0) was too strict. The rule was that nothing changes after the first run: it stays as it is until Ghislain decides.
+
+One more line is corrected: a fiche said that the voice gives nothing, for a reel that was not listened to. Every case is played again.
 
 ### D14. The secret and the NAS
 
