@@ -82,6 +82,8 @@ function RootStack() {
                 name="correct/[id]"
                 options={{ ...sheet, contentStyle: { backgroundColor: theme.colors.surface } }}
               />
+              <Stack.Screen name="news-topic" options={{ ...sheet, sheetAllowedDetents: [1] }} />
+              <Stack.Screen name="news-feed" options={{ ...sheet, sheetAllowedDetents: [1] }} />
               <Stack.Screen name="+not-found" options={{ title: '' }} />
             </Stack>
             <StatusBar style="auto" />

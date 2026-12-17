@@ -23,7 +23,8 @@ type Props = {
 
 /**
  * What Aujourd'hui shows of the morning editions (RG-122, RG-124): the one of the edition day, or
- * what is known of it, then the way to the previous ones. Nothing before any edition.
+ * what is known of it, then the ways to the previous ones and to « Ta veille ». Nothing before any
+ * edition.
  */
 export function EditionBlock({ now, held, onFinished, onChanged }: Props) {
   const theme = useTheme();
@@ -60,37 +61,46 @@ export function EditionBlock({ now, held, onFinished, onChanged }: Props) {
         />
       )}
       {shown.others ? (
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => router.navigate('/editions')}
-          style={({ pressed }) => [
-            styles.past,
-            {
-              gap: theme.spacing.xs,
-              minHeight: theme.sizes.target,
-              paddingHorizontal: theme.spacing.md,
-              opacity: pressed ? 0.6 : 1,
-            },
-          ]}
-        >
-          <ThemedText size="callout" color="textMuted" style={styles.pastText}>
-            {editionTexts.pastMornings}
-          </ThemedText>
-          <Icon name="chevron.right" />
-        </Pressable>
+        <BlockLink label={editionTexts.pastMornings} onPress={() => router.navigate('/editions')} />
       ) : null}
+      <BlockLink label={editionTexts.news} onPress={() => router.navigate('/news')} />
     </View>
   );
 }
 
+/** A line under the edition, which opens another screen of the tab. */
+function BlockLink({ label, onPress }: { label: string; onPress: () => void }) {
+  const theme = useTheme();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.link,
+        {
+          gap: theme.spacing.xs,
+          minHeight: theme.sizes.target,
+          paddingHorizontal: theme.spacing.md,
+          opacity: pressed ? 0.6 : 1,
+        },
+      ]}
+    >
+      <ThemedText size="callout" color="textMuted" style={styles.linkText}>
+        {label}
+      </ThemedText>
+      <Icon name="chevron.right" />
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
-  past: {
+  link: {
     alignItems: 'center',
     alignSelf: 'center',
     flexDirection: 'row',
     maxWidth: '100%',
   },
-  pastText: {
+  linkText: {
     flexShrink: 1,
   },
 });

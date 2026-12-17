@@ -18,6 +18,7 @@ import { AnalysisSection } from './AnalysisSection';
 import { BudgetAlert } from './BudgetAlert';
 import { ExportSection } from './ExportSection';
 import { FailuresSection } from './FailuresSection';
+import { NewsSection } from './NewsSection';
 import { SettingsRow } from './SettingsRow';
 import { SettingsSection } from './SettingsSection';
 import { PENDING_VALUE } from './texts';
@@ -43,6 +44,7 @@ export function SettingsScreen() {
         {stats.stats?.budget_reached ? <BudgetAlert /> : null}
         <ServerSection />
         <AnalysisSection view={stats} />
+        <NewsSection />
         <FailuresSection />
         <SettingsSection title="Apparence">
           <View style={{ padding: theme.spacing.sm }}>

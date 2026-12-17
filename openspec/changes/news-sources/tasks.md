@@ -50,16 +50,16 @@ Before starting: read RG-12, RG-27, RG-81, RG-90, RG-92, RG-110 to RG-124, ADR-0
 ## 7. The page (`mobile-dev`)
 
 - [ ] 7.1 Merge `main` into the branch, with `news-keep` if it is merged: the migration takes the next free number, the contract its next version, `make generate`; settle `features/edition`, `store/editions.go`, `try.go`, `sweepEntries`. Verify `make check`.
-- [ ] 7.2 `features/news`, pure modules first: `choices.ts` (proposals, what a topic may still take, groups of Sources, « Tes 5 thèmes »), `texts.ts` (paces, « depuis 3 jours », reasons of a failure, plurals), `looks.ts` (symbol and colour by key), with unit tests. `useNewsChoices` and `useNewsWrites` (D11); builders and the fake server.
-- [ ] 7.3 The routes, the two sides. Scenarios of « The page shows the same links from two sides » and « The choices are changed online only ».
-- [ ] 7.4 A topic, the general news, a source. Scenarios of « The page of a topic ties and unties its sources », « The page of a source ties it to topics and cuts it », « The sources of the general news are chosen too », « A failure and a silence are told apart ».
+- [x] 7.2 `features/news`, pure modules first: `choices.ts` (proposals, what a topic may still take, groups of Sources, « Tes 5 thèmes »), `texts.ts` (paces, « depuis 3 jours », reasons of a failure, plurals), `looks.ts` (symbol and colour by key), with unit tests. `useNewsChoices` and `useNewsWrites` (D11); builders and the fake server.
+- [x] 7.3 The routes, the two sides. Scenarios of « The page shows the same links from two sides » and « The choices are changed online only ».
+- [x] 7.4 A topic, the general news, a source. Scenarios of « The page of a topic ties and unties its sources », « The page of a source ties it to topics and cuts it », « The sources of the general news are chosen too », « A failure and a silence are told apart ».
 
 ## 8. The sheets and the ways in (`mobile-dev`, then `tester`)
 
-- [ ] 8.1 The form of a topic. Scenarios of « A proposed topic is seen before it is followed » and « The user creates a topic and changes its words ».
-- [ ] 8.2 The sheet of a source: add, tie one of the others, change an address. Scenarios of « A source is added from the address of its site ».
-- [ ] 8.3 `EditionBlock` (one line), `features/edition/texts.ts` (two strings), the section of Réglages. Scenarios of `edition-screen` and `settings-screen`; those of `edition-screen` that name the section follow. Verify that `git grep -n "Veille tech\|tes sujets" -- app/src` is empty.
-- [ ] 8.4 `tester`: « A source is read with its state », « Every control of the page is tall enough », « The page logs no address nor name ».
+- [x] 8.1 The form of a topic. Scenarios of « A proposed topic is seen before it is followed » and « The user creates a topic and changes its words ».
+- [x] 8.2 The sheet of a source: add, tie one of the others, change an address. Scenarios of « A source is added from the address of its site ».
+- [x] 8.3 `EditionBlock` (one line), `features/edition/texts.ts` (two strings), the section of Réglages. Scenarios of `edition-screen` and `settings-screen`; those of `edition-screen` that name the section follow. Verify that `git grep -n "Veille tech\|tes sujets" -- app/src` is empty.
+- [x] 8.4 `tester`: « A source is read with its state », « Every control of the page is tall enough », « The page logs no address nor name ».
 - [ ] 8.5 `doc-keeper`: `docs/spec-v1.md` (« Application mobile »: the page, its states; the new name of the section everywhere), `docs/dev/conventions-app.md` (organisation, routes, « Écritures de gestion »), `docs/dev/testing.md`, `app/CLAUDE.md`. `cmd/tryedition` (`backend-dev`): its report says « Ta veille ». Verify that `git grep -n "Veille tech" -- docs backend/cmd` gives the history only, the prompts aside, and `make check`.
 
 ## 9. Integration checks

@@ -8,6 +8,7 @@ import {
   formatNextMonthStart,
   formatSyncedAt,
   formatToday,
+  formatWhen,
   nextMidnight,
   parisTime,
   startOfWeek,
@@ -224,4 +225,22 @@ test('the phone in Tokyo is there', () => {
   expect(new Intl.DateTimeFormat('fr-FR', { day: 'numeric' }).format(evening)).toBe('17');
   restore();
   expect(new Date(evening).getDate()).toBe(16);
+});
+
+describe('A moment alone', () => {
+  const now = at('2026-12-17T10:00:00+01:00');
+
+  test.each([
+    ['2026-12-17T00:05:00+01:00', "Aujourd'hui, 00:05"],
+    ['2026-12-16T23:59:00+01:00', 'Hier, 23:59'],
+    ['2026-12-14T13:02:00+01:00', 'Lundi, 13:02'],
+    ['2026-12-11T00:00:00+01:00', 'Vendredi, 00:00'],
+    ['2026-12-10T23:59:00+01:00', '10 décembre'],
+    ['2026-09-01T08:00:00+02:00', '1er septembre'],
+    ['2025-12-17T10:00:00+01:00', '17 décembre 2025'],
+    // A site may date an article in the future.
+    ['2026-12-19T10:00:00+01:00', '19 décembre'],
+  ])('%s', (ms, expected) => {
+    expect(formatWhen(at(ms), now)).toBe(expected);
+  });
 });

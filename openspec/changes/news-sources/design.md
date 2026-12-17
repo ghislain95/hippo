@@ -301,7 +301,7 @@ Other costs: about 10,000 articles more kept over 30 days, some 10 MB in the bas
 
 `features/news`, online only. Nothing of the page is on the disk: one query, `['news']`, with the same settings as `useStats` (read at each opening, bounded at 10 seconds, the last answer kept in memory for the session). Without network the last answer of the session stays readable, dated, its gestures off; without any, one sentence and « Réessayer ». *Alternative*: a table in the copy, with its migration, its refresh and its emptying, to show offline settings that cannot be changed offline.
 
-Writes follow « Écritures de gestion » of the conventions with their own key `['news']`: one at a time, never queued, `sendBounded`, the query read again after each. A switch shows its new place while it waits and returns if it is refused.
+Writes follow « Écritures de gestion » of the conventions with their own key `['news']`: one at a time, never queued, `sendBounded`, the query read again after each. A switch shows its new place while it waits and returns if it is refused. What a change answered does to the choices is applied to those shown until they are read again: without it, a switch would go back between its answer and that read.
 
 | Route | Screen |
 | --- | --- |
@@ -312,7 +312,11 @@ Writes follow « Écritures de gestion » of the conventions with their own key 
 | `news-feed` (sheet; `topic`, `general`, `address` of a source, or nothing) | Add by address; under a topic, also tick one of the other sources |
 
 - **Ways in**: « Régler ta veille » under the edition, in `EditionBlock` beside « Matins précédents »; a section « Ta veille » of Réglages, which uses `router.dismissTo`, as a failure does, so that the page is in the tab and not over a sheet.
-- **Sources side**: « À regarder » (failing), « Actualités » (one row), « Utilisées par tes thèmes », « Sans thème » (unused), « Coupées ».
+- **`news-feed` opened from the side Sources** asks where the source goes, « Tes thèmes » or « Actualités »; one that refuses the AI goes to the Actualités without asking.
+- **In a list, a source has two targets**: its name opens its page, its switch ties or cuts it. The mockup shows the switch alone, and a way back from the page of a source to a topic: without the first target, nothing would lead there.
+- **« Envoi au serveur… » is over the bottom of the screen**, after 0.3 second: at its top, as the sheets of the categories have it, it would move the list under the finger at each switch, and be out of view further down.
+- **The name of a topic or of a source is in the page**, not in the large title of iOS, which cuts it at the end of its line.
+- **Sources side**: « Ajouter une source » first, not last as in the mockup: up to 120 sources are below it. Then « À regarder » (failing), « Actualités » (one row), « Utilisées par tes thèmes », « Sans thème » (unused), « Coupées ».
 - **A topic** lists its sources and those the catalogue proposes for it, off. A row unticked stays in its place until the screen is left.
 - **Cut for a topic or everywhere?** The switch under a topic undoes the link; « Lire cette source », on the page of the source, cuts it everywhere. When the last topic lets a source go, its row says « Plus lue : aucun thème ne l'utilise ».
 - **Creating a topic** asks for a name and words, then opens its page, where sources are added. The mockup has sources in that sheet: a second sheet over a form not saved yet, for the same result.

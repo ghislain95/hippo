@@ -76,6 +76,20 @@ export function formatAgo(ms: number, now: number): string {
   return formatSyncedAt(ms, now);
 }
 
+/**
+ * A moment alone, as a value: « Aujourd'hui, 07:05 », « Hier, 13:02 », « Lundi, 13:02 » from two to
+ * six days before, « 9 septembre » beyond.
+ */
+export function formatWhen(ms: number, now: number): string {
+  const days = daysBetween(ms, now);
+  if (days < 0 || days > 6) {
+    return formatDay(ms, now);
+  }
+  const day =
+    days === 0 ? "Aujourd'hui" : days === 1 ? 'Hier' : capitalised(format(ms, { weekday: 'long' }));
+  return `${day}, ${formatTime(ms)}`;
+}
+
 /** The server's time zone: the budget's month and the days of the editions are counted in it. */
 const SERVER_TIME_ZONE = 'Europe/Paris';
 

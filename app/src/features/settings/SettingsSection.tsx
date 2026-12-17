@@ -5,7 +5,8 @@ import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
 
 type Props = {
-  title: string;
+  /** Without one, for a group of gestures. */
+  title?: string;
   /** The rows of the group, separated by hairlines; the group is not drawn without any. */
   children?: ReactNode;
   /** A muted note under the group. */
@@ -21,14 +22,16 @@ export function SettingsSection({ title, children, footnote = null }: Props) {
   const rows = Children.toArray(children);
   return (
     <View style={{ gap: theme.spacing.sm }}>
-      <ThemedText
-        accessibilityRole="header"
-        size="caption"
-        color="textMuted"
-        style={[styles.title, { paddingHorizontal: theme.spacing.lg }]}
-      >
-        {title}
-      </ThemedText>
+      {title === undefined ? null : (
+        <ThemedText
+          accessibilityRole="header"
+          size="caption"
+          color="textMuted"
+          style={[styles.title, { paddingHorizontal: theme.spacing.lg }]}
+        >
+          {title}
+        </ThemedText>
+      )}
       {rows.length === 0 ? null : (
         <View
           style={[

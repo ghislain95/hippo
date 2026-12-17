@@ -1,0 +1,149 @@
+import { useState, type ReactNode } from 'react';
+import { StyleSheet, View } from 'react-native';
+
+import { Button } from '@/ui/Button';
+import { Icon } from '@/ui/Icon';
+import { StateMessage } from '@/ui/StateMessage';
+import { ThemedText } from '@/ui/ThemedText';
+import { useTheme } from '@/ui/theme/useTheme';
+import { useFocusWhen } from '@/ui/useFocusWhen';
+import { useNow } from '@/ui/useNow';
+
+import type { NewsChoices } from './choices';
+import { alertFor } from './problems';
+import { choicesAge, newsTexts } from './texts';
+import { useNewsChoices, type ReadProblem } from './useNewsChoices';
+
+type Props = {
+  /** `editable`: the last read succeeded, so a change can be sent. */
+  children: (choices: NewsChoices, editable: boolean) => ReactNode;
+};
+
+const refusedToken = alertFor({ kind: 'tokenRefused' }, 'feed');
+
+const PROBLEMS: Record<ReadProblem, { title: string; text: string }> = {
+  offline: { title: newsTexts.offline, text: newsTexts.setWhenUp },
+  outdated: { title: newsTexts.outdated, text: newsTexts.outdatedText },
+  tokenRefused: { title: refusedToken?.title ?? '', text: refusedToken?.message ?? '' },
+  failed: { title: newsTexts.failed, text: newsTexts.failedText },
+};
+
+/**
+ * What every screen and sheet of « Ta veille » shows first (news-sources design D11): the last
+ * choices of the session, dated and unchangeable when the last read failed; without any, why, and
+ * « Réessayer ».
+ */
+export function NewsGate({ children }: Props) {
+  const { choices, answeredAt, problem, readAgain } = useNewsChoices();
+  /** Why it failed, kept while « Réessayer » waits: the query forgets it then. */
+  const [trying, setTrying] = useState<ReadProblem | null>(null);
+  const [tried, setTried] = useState(false);
+  const shown = trying ?? problem;
+  // A later failure, which may end by itself, is not one « Réessayer » was pressed for.
+  if (tried && trying === null && problem !== null) {
+    setTried(false);
+  }
+  // « Réessayer » is gone: the line above the choices takes its place.
+  const line = useFocusWhen(tried && shown === null);
+
+  const tryAgain = async () => {
+    setTrying(problem);
+    setTried(true);
+    await readAgain();
+    setTrying(null);
+  };
+  const retry = (
+    <Button
+      label={trying === null ? newsTexts.tryAgain : newsTexts.tryingAgain}
+      disabled={trying !== null}
+      onPress={() => void tryAgain()}
+    />
+  );
+
+  if (choices === null) {
+    return shown === null ? (
+      <StateMessage title={newsTexts.reading} text={newsTexts.readingText} />
+    ) : (
+      <StateMessage
+        icon={shown === 'offline' ? 'wifi.slash' : 'exclamationmark.triangle'}
+        title={PROBLEMS[shown].title}
+        text={PROBLEMS[shown].text}
+      >
+        {retry}
+      </StateMessage>
+    );
+  }
+  return (
+    <>
+      {shown === null ? (
+        <View ref={line} accessible accessibilityRole="text">
+          <ThemedText size="callout" color="textMuted">
+            {newsTexts.nextEdition}
+          </ThemedText>
+        </View>
+      ) : (
+        <StaleNotice problem={shown} answeredAt={answeredAt}>
+          {retry}
+        </StaleNotice>
+      )}
+      {children(choices, shown === null)}
+    </>
+  );
+}
+
+type StaleProps = { problem: ReadProblem; answeredAt: number; children: ReactNode };
+
+/** Above choices that cannot be changed: why, and their age. */
+function StaleNotice({ problem, answeredAt, children }: StaleProps) {
+  const theme = useTheme();
+  const now = useNow('minute');
+  const { title, text } = PROBLEMS[problem];
+  const age = choicesAge(answeredAt, now);
+  return (
+    <View
+      style={[
+        styles.notice,
+        {
+          padding: theme.spacing.lg,
+          borderRadius: theme.radius.control,
+          borderColor: theme.colors.border,
+          backgroundColor: theme.colors.surface,
+        },
+      ]}
+    >
+      <View
+        accessible
+        accessibilityRole="text"
+        accessibilityLabel={`${title}. ${text} ${age}`}
+        style={{ gap: theme.spacing.xs }}
+      >
+        <View style={[styles.title, { gap: theme.spacing.sm }]}>
+          <Icon name={problem === 'offline' ? 'wifi.slash' : 'exclamationmark.triangle'} />
+          <ThemedText weight="semibold" style={styles.shrink}>
+            {title}
+          </ThemedText>
+        </View>
+        <ThemedText size="callout" color="textMuted">
+          {text}
+        </ThemedText>
+        <ThemedText size="callout" color="textMuted">
+          {age}
+        </ThemedText>
+      </View>
+      {children}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  notice: {
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  title: {
+    alignItems: 'center',
+    flexDirection: 'row',
+  },
+  shrink: {
+    flexShrink: 1,
+  },
+});
