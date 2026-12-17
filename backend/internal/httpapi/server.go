@@ -100,6 +100,13 @@ type Watch interface {
 	Retry(ctx context.Context, userID string, id int64) (news.Source, error)
 }
 
+// ShoppingLists reads and changes the shopping list of a user (internal/store, *store.Store): the
+// handlers check the form of a change and map the lines, no rule lives here (shopping-list design D2).
+type ShoppingLists interface {
+	ShoppingList(ctx context.Context, userID string) ([]store.ShoppingLine, error)
+	ChangeShoppingList(ctx context.Context, userID string, changes []store.ShoppingChange) ([]store.ShoppingLine, error)
+}
+
 // Categories manages the categories, the content types and the tags of a user
 // (internal/classification, *classification.Service): the handlers map its rows and refusals, no
 // rule lives here (manage-categories design D3, manage-types-and-tags design D3).
@@ -142,6 +149,7 @@ type Options struct {
 	Reviews    Reviews
 	Editions   Editions // given with the watch on or off: what is kept stays readable
 	Watch      Watch    // given with the watch on or off too
+	Shopping   ShoppingLists
 	Categories Categories
 	Stats      Statistics
 	Export     Exporter
@@ -170,7 +178,8 @@ func newServer(opts Options, serve func(*handlers) StrictServerInterface) http.H
 	limits := newExportLimits(opts.ExportIdleTimeout, opts.ExportMaxDuration)
 	handlers := &handlers{
 		store: opts.Store, capture: opts.Capture, assets: opts.Assets, items: opts.Items, library: opts.Library,
-		reviews: opts.Reviews, editions: opts.Editions, watch: opts.Watch, categories: opts.Categories, stats: opts.Stats, export: opts.Export, exportLimits: limits,
+		reviews: opts.Reviews, editions: opts.Editions, shopping: opts.Shopping, watch: opts.Watch,
+		categories: opts.Categories, stats: opts.Stats, export: opts.Export, exportLimits: limits,
 		analyses: opts.Analyses, assetFiles: opts.AssetFiles, logger: opts.Logger, version: opts.Version,
 	}
 	strict := NewStrictHandlerWithOptions(serve(handlers), nil, StrictHTTPServerOptions{
@@ -232,6 +241,7 @@ type handlers struct {
 	reviews    Reviews
 	editions   Editions
 	watch      Watch
+	shopping   ShoppingLists
 	categories Categories
 	stats      Statistics
 	export     Exporter

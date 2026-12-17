@@ -13,7 +13,8 @@ import { useTheme } from '@/ui/theme/useTheme';
 type Props = {
   testID?: string;
   name: string;
-  count: number;
+  /** Null when it is not known. */
+  count: number | null;
   label: string;
   onPress: () => void;
   /** The gestures of the row: its context menu and its accessibility actions (explore design D4). */
@@ -73,9 +74,11 @@ export function ShelfRow({
         {name}
       </ThemedText>
       {badge === undefined || large ? null : <Badge label={badge} color="warning" />}
-      <ThemedText size="callout" color="textMuted" style={styles.count}>
-        {String(count)}
-      </ThemedText>
+      {count === null ? null : (
+        <ThemedText size="callout" color="textMuted" style={styles.count}>
+          {String(count)}
+        </ThemedText>
+      )}
       {badge === undefined || !large ? null : (
         <View testID="shelf-badge" style={styles.underName}>
           <Badge label={badge} color="warning" />

@@ -10,7 +10,10 @@ import type { Stores } from '@/features/offline/sync';
 // problem type, never a body, a value, an id nor the token.
 
 /** A write the server refused: its kind and the problem type answered, nothing else. */
-export type Refusal = { kind: FieldKind | ReadingKind; problemType: string };
+export type Refusal =
+  | { kind: FieldKind | ReadingKind; problemType: string }
+  /** A change of the shopping list (RG-109). */
+  | { kind: 'shopping' };
 
 type Answer =
   | { kind: 'accepted' }
@@ -30,16 +33,22 @@ export type ReplayerDeps = CaptureReplayDeps & {
   syncing: () => boolean;
   /** Asks one more sync, after a replay that got at least one answer. */
   sync: () => void;
+  /**
+   * Sends the changes of the shopping list (shopping-list design D3); false when the replay must
+   * stop. Their answer is the list: no sync follows them.
+   */
+  sendShopping: (stores: Stores, onRefused: () => void) => Promise<boolean>;
   /** Writes again the rows of these items with the queue's writes (design D5). */
   recompute: (itemIds: readonly string[]) => Promise<void>;
 };
 
 /**
- * Sends the queue to the server, the pending writes first, then the finished editions, then the
- * captures (item-fiche design D6, news-today design D5, app-capture design D3: neither a pin nor
- * « J'ai terminé » waits for an image of 20 MB): asked after each local write and at the end of each
- * sync that ends up to date; never during a sync (asked meanwhile, it waits for the end of one that
- * ends up to date); never two at a time, a replay asked while one runs running once after it.
+ * Sends the queue to the server, the changes of the shopping list first, then the writes of items,
+ * the finished editions and the captures (item-fiche design D6, news-today design D5, app-capture
+ * design D3: neither a pin nor « J'ai terminé » waits for an image of 20 MB): asked after each local
+ * write and at the end of each sync that ends up to date; never during a sync (asked meanwhile, it
+ * waits for the end of one that ends up to date); never two at a time, a replay asked while one runs
+ * running once after it.
  */
 export class Replayer {
   private readonly deps: ReplayerDeps;
@@ -108,7 +117,7 @@ export class Replayer {
     };
     try {
       if (
-        (await this.sendWrites(stores, onAnswer)) &&
+        (await this.sendChanges(stores, onAnswer)) &&
         (await this.sendFinishes(stores.editionReads, onAnswer))
       ) {
         await this.captureReplay.run(stores.captures, onAnswer);
@@ -120,61 +129,76 @@ export class Replayer {
     }
   }
 
-  /** Sends the pending writes in their order; false when the replay must stop, all kept. */
-  private async sendWrites({ db, queue }: Stores, onAnswer: () => void): Promise<boolean> {
+  /**
+   * Sends the changes of the list, then the writes of items, and says what was refused of both at
+   * once; false when the replay must stop.
+   */
+  private async sendChanges(stores: Stores, onAnswer: () => void): Promise<boolean> {
     const refusals: Refusal[] = [];
-    let lastSeq = 0;
     try {
-      for (;;) {
-        const next = (await queue.pending()).find(
-          (write) => write.acceptedMs === null && write.seq > lastSeq,
-        );
-        if (next === undefined) {
-          return true;
-        }
-        lastSeq = next.seq;
-        let write: QueuedWrite | undefined = next;
-        if (write.kind === 'reading' && write.body.read_progress !== undefined) {
-          const analyzedAt = await analysisDateOf(db, write.itemId);
-          if (analyzedAt === undefined || analyzedAt !== write.analyzedAt) {
-            // Measured on a fiche replaced meanwhile (RG-62): dropped silently, a forced Lu
-            // sent with it kept.
-            await queue.dropPositions(write.itemId);
-            await this.changedItem(write.itemId);
-            write = (await queue.pendingFor(next.itemId)).find((row) => row.seq === next.seq);
-            if (write === undefined) {
-              continue;
-            }
-          }
-        }
-        const answer = await this.send(write);
-        switch (answer.kind) {
-          case 'accepted':
-            // Kept, and shown, until the end of the first sync started after now (D6).
-            await queue.accept(write.seq, this.deps.tick());
-            onAnswer();
-            break;
-          case 'gone':
-            await queue.drop(write.seq);
-            await this.changedItem(write.itemId);
-            onAnswer();
-            break;
-          case 'refused':
-            await queue.drop(write.seq);
-            await this.changedItem(write.itemId);
-            refusals.push({ kind: write.kind, problemType: answer.problemType });
-            onAnswer();
-            break;
-          case 'later':
-          case 'stop':
-            return false;
-        }
-      }
+      return (
+        (await this.deps.sendShopping(stores, () => refusals.push({ kind: 'shopping' }))) &&
+        (await this.sendWrites(stores, refusals, onAnswer))
+      );
     } finally {
       if (refusals.length > 0) {
         for (const listener of this.listeners) {
           listener(refusals);
         }
+      }
+    }
+  }
+
+  /** Sends the pending writes in their order; false when the replay must stop, all kept. */
+  private async sendWrites(
+    { db, queue }: Stores,
+    refusals: Refusal[],
+    onAnswer: () => void,
+  ): Promise<boolean> {
+    let lastSeq = 0;
+    for (;;) {
+      const next = (await queue.pending()).find(
+        (write) => write.acceptedMs === null && write.seq > lastSeq,
+      );
+      if (next === undefined) {
+        return true;
+      }
+      lastSeq = next.seq;
+      let write: QueuedWrite | undefined = next;
+      if (write.kind === 'reading' && write.body.read_progress !== undefined) {
+        const analyzedAt = await analysisDateOf(db, write.itemId);
+        if (analyzedAt === undefined || analyzedAt !== write.analyzedAt) {
+          // Measured on a fiche replaced meanwhile (RG-62): dropped silently, a forced Lu
+          // sent with it kept.
+          await queue.dropPositions(write.itemId);
+          await this.changedItem(write.itemId);
+          write = (await queue.pendingFor(next.itemId)).find((row) => row.seq === next.seq);
+          if (write === undefined) {
+            continue;
+          }
+        }
+      }
+      const answer = await this.send(write);
+      switch (answer.kind) {
+        case 'accepted':
+          // Kept, and shown, until the end of the first sync started after now (D6).
+          await queue.accept(write.seq, this.deps.tick());
+          onAnswer();
+          break;
+        case 'gone':
+          await queue.drop(write.seq);
+          await this.changedItem(write.itemId);
+          onAnswer();
+          break;
+        case 'refused':
+          await queue.drop(write.seq);
+          await this.changedItem(write.itemId);
+          refusals.push({ kind: write.kind, problemType: answer.problemType });
+          onAnswer();
+          break;
+        case 'later':
+        case 'stop':
+          return false;
       }
     }
   }

@@ -26,6 +26,7 @@ import {
   refreshEditions,
   showRead,
 } from '@/features/offline/editions';
+import { FollowUp } from '@/features/offline/followUp';
 import { normalizeUrl } from '@/features/offline/normalizeUrl';
 import { recomputeOverlay } from '@/features/offline/overlay';
 import type { CaptureFiles } from '@/features/offline/queue/captureFiles';
@@ -35,9 +36,18 @@ import {
   type QueuedCapture,
 } from '@/features/offline/queue/CaptureQueue';
 import { EditionReads } from '@/features/offline/queue/EditionReads';
+import { ShoppingQueue } from '@/features/offline/queue/ShoppingQueue';
 import { WriteQueue } from '@/features/offline/queue/WriteQueue';
 import { Replayer, type Refusal } from '@/features/offline/replay';
 import { createNextCopy, dropNextCopy, tablesOf } from '@/features/offline/schema';
+import {
+  applyChanges,
+  changesOf,
+  heldShoppingList,
+  type ShoppingGesture,
+  type ShoppingLine,
+} from '@/features/offline/shopping';
+import { ShoppingSync } from '@/features/offline/shoppingSync';
 import { firstEditionDay } from '@/ui/dates';
 
 // No log in this module (design D10): an error keeps only its category, never a URL (it holds
@@ -116,12 +126,27 @@ export type SyncEngineOptions = {
   pageTimeoutMs?: number;
 };
 
-/** The copy, and its queue of item writes, captures and finished editions, opened together. */
+/** The shopping list as it is shown, its pending changes applied (shopping-list design D3). */
+export type ShownShoppingList = {
+  lines: ShoppingLine[];
+  /** The server answered it once: without that, an empty list says nothing. */
+  received: boolean;
+  /** How many changes wait for the server. */
+  waiting: number;
+  /** The recipes of the lines the copy still holds. */
+  recipes: string[];
+};
+
+/**
+ * The copy, and its queue of item writes, captures, finished editions and changes of the shopping
+ * list, opened together.
+ */
 export type Stores = {
   db: CacheDb;
   queue: WriteQueue;
   captures: CaptureQueue;
   editionReads: EditionReads;
+  shopping: ShoppingQueue;
 };
 
 type Deferred = { promise: Promise<void>; resolve: () => void };
@@ -135,8 +160,9 @@ type Run = { controller: AbortController; resting: SyncState; upToDate: boolean 
 /**
  * Fills and keeps the copy in step with GET /api/sync (design D8 to D10): one run at a time and
  * at most one follow-up, full, resumed and incremental syncs, errors and cancel, and the state.
- * The morning editions (`editions.ts`) follow each run the server answered, apart from it: nothing
- * of the library waits for them, and they never change that state.
+ * The shopping list (`shoppingSync.ts`) and the morning editions (`editions.ts`) follow each run the
+ * server answered, apart from it and from each other: nothing of the library waits for them, and
+ * they never change that state.
  */
 export class SyncEngine {
   private readonly options: SyncEngineOptions;
@@ -150,8 +176,9 @@ export class SyncEngine {
   private running: Promise<void> | null = null;
   private followUp: Deferred | null = null;
   private controller: AbortController | null = null;
-  /** The refresh of the editions under way, apart from the run it follows. */
-  private editionRefresh: { controller: AbortController; done: Promise<void> } | null = null;
+  private readonly shoppingReading = new FollowUp();
+  private readonly editionRefresh = new FollowUp();
+  private readonly shoppingSync: ShoppingSync;
   private lastTick = 0;
   private readonly replayer: Replayer;
   private readonly noticeListeners = new Set<(notice: CaptureNotice) => void>();
@@ -162,6 +189,13 @@ export class SyncEngine {
     this.options = options;
     this.now = options.now ?? Date.now;
     this.timeoutMs = options.pageTimeoutMs ?? PAGE_TIMEOUT_MS;
+    this.shoppingSync = new ShoppingSync({
+      client: options.client,
+      writeClient: options.writeClient,
+      timeoutMs: this.timeoutMs,
+      tick: () => this.tick(),
+      changed: () => this.applied(),
+    });
     this.replayer = new Replayer({
       stores: () => this.stores(),
       client: options.writeClient,
@@ -171,6 +205,7 @@ export class SyncEngine {
       tick: () => this.tick(),
       syncing: () => this.running !== null,
       sync: () => void this.sync(),
+      sendShopping: (stores, onRefused) => this.shoppingSync.send(stores, onRefused),
       recompute: async (itemIds) => {
         const stores = await this.stores();
         if (stores !== null) {
@@ -245,7 +280,7 @@ export class SyncEngine {
    * Called when the visible copy changed: after an incremental page that holds rows and at the
    * replacement of the copy, not after the pages of the next copy (library design D4). Also when
    * the captures to send changed, or the state of one (app-capture design D6), and when the
-   * editions did (news-today design D4).
+   * editions or the shopping list did (news-today design D4, shopping-list design D3).
    */
   onApplied(listener: () => void): () => void {
     this.appliedListeners.add(listener);
@@ -267,16 +302,17 @@ export class SyncEngine {
     return this.opened;
   }
 
-  /** Resolves once neither a sync, a replay nor a refresh of the editions runs, nor follows (tests). */
+  /** Resolves once neither a sync, a replay nor what follows a sync runs, nor comes next (tests). */
   async idle(): Promise<void> {
     for (;;) {
       if (this.running !== null) {
         await this.running;
-      } else if (!(await this.replayer.settle())) {
-        if (this.editionRefresh === null) {
-          return;
-        }
-        await this.editionRefresh.done;
+      } else if (
+        !(await this.replayer.settle()) &&
+        !(await this.shoppingReading.settle()) &&
+        !(await this.editionRefresh.settle())
+      ) {
+        return;
       }
     }
   }
@@ -327,6 +363,35 @@ export class SyncEngine {
     await showRead(db, [date]);
     this.applied();
     this.requestReplay();
+  };
+
+  /**
+   * Changes the shopping list (RG-109, shopping-list design D3), online or not: the gestures made
+   * together are kept together, shown, then sent. Rejects when the copy is unavailable.
+   */
+  changeShoppingList = async (gestures: readonly ShoppingGesture[]): Promise<void> => {
+    const { captures, shopping } = await this.requireStores();
+    const nowMs = this.now();
+    await shopping.add(await changesOf(gestures, () => captures.newId(nowMs)), nowMs);
+    this.applied();
+    this.requestReplay();
+  };
+
+  /** The shopping list as it is shown. Rejects when the copy is unavailable. */
+  shoppingList = async (): Promise<ShownShoppingList> => {
+    const { db, shopping } = await this.requireStores();
+    // The queue first: a change that leaves in between is applied twice, never zero times.
+    const pending = await shopping.pending();
+    const held = await heldShoppingList(db);
+    const lines = applyChanges(
+      held?.lines ?? [],
+      pending.map(({ change }) => change),
+    );
+    const recipes = await itemsIn(
+      db,
+      lines.flatMap((line) => line.item_id ?? []),
+    );
+    return { lines, received: held !== null, waiting: pending.length, recipes: [...recipes] };
   };
 
   /**
@@ -500,7 +565,7 @@ export class SyncEngine {
   /**
    * Starts a sync, or, while one runs, marks one follow-up that starts as soon as it ends; the
    * promise resolves when the sync started (or the follow-up) has ended, without waiting for the
-   * editions. Never rejects.
+   * shopping list nor the editions. Never rejects.
    */
   sync = (): Promise<void> => {
     if (this.running === null) {
@@ -519,14 +584,16 @@ export class SyncEngine {
   /**
    * Cancels the running sync (the app went to the background): its request is aborted, what it
    * applied stays, the follow-up is dropped and the state goes back to what it was before it. The
-   * refresh of the editions is cancelled too, what it stored stays.
+   * reading of the shopping list and the refresh of the editions are cancelled too, what they
+   * stored stays.
    */
   cancel = (): void => {
     const followUp = this.followUp;
     this.followUp = null;
     followUp?.resolve();
     this.controller?.abort();
-    this.editionRefresh?.controller.abort();
+    this.shoppingReading.cancel();
+    this.editionRefresh.cancel();
   };
 
   private publish(state: SyncState): void {
@@ -556,6 +623,7 @@ export class SyncEngine {
           queue: new WriteQueue(queueDb),
           captures: new CaptureQueue(queueDb),
           editionReads: new EditionReads(queueDb),
+          shopping: new ShoppingQueue(queueDb),
         };
         // Repairs an app killed between a write of the queue and its write of the copy (D5).
         // A failure leaves the copy as the sync wrote it; the next write of an item redoes it.
@@ -606,8 +674,9 @@ export class SyncEngine {
   }
 
   private start(): Promise<void> {
-    // The refresh that follows this run goes on from what this one stored.
-    this.editionRefresh?.controller.abort();
+    // What follows this run reads the list again, and goes on from the editions stored.
+    this.shoppingReading.cancel();
+    this.editionRefresh.cancel();
     const controller = new AbortController();
     this.controller = controller;
     const current: Run = { controller, resting: this.state, upToDate: false };
@@ -629,7 +698,8 @@ export class SyncEngine {
           // Not when the network or the token stopped the library.
           const { kind } = this.state;
           if (!controller.signal.aborted && (kind === 'upToDate' || kind === 'failed')) {
-            this.startEditionRefresh();
+            this.shoppingReading.start((signal) => this.readShoppingList(signal));
+            this.editionRefresh.start((signal) => this.refreshEditions(signal));
           }
         }
       });
@@ -637,26 +707,11 @@ export class SyncEngine {
     return run;
   }
 
-  /**
-   * Refreshes the editions after a run (news-today design D4), one refresh at a time. A failure is
-   * silent: the refresh after the next sync goes on from there.
-   */
-  private startEditionRefresh(): void {
-    const controller = new AbortController();
-    const before = this.editionRefresh?.done ?? Promise.resolve();
-    const refresh = {
-      controller,
-      // The cancelled one may still be writing.
-      done: before
-        .then(() => this.refreshEditions(controller.signal))
-        .catch(() => undefined)
-        .finally(() => {
-          if (this.editionRefresh === refresh) {
-            this.editionRefresh = null;
-          }
-        }),
-    };
-    this.editionRefresh = refresh;
+  private async readShoppingList(signal: AbortSignal): Promise<void> {
+    const stores = await this.stores();
+    if (stores !== null) {
+      await this.shoppingSync.read(stores, signal);
+    }
   }
 
   private async refreshEditions(signal: AbortSignal): Promise<void> {

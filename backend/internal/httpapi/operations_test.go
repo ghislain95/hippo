@@ -51,6 +51,9 @@ var implementedOperations = map[string]bool{
 	"listEditions":    true,
 	"getEdition":      true,
 	"markEditionRead": true,
+	// shopping-list (E7-05)
+	"getShoppingList":    true,
+	"changeShoppingList": true,
 	// manage-categories (E4-07)
 	"listCategories":    true,
 	"createCategory":    true,

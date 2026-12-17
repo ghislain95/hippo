@@ -325,9 +325,9 @@ Tous les champs sont `NOT NULL`. Index `analysis_calls_user_created` sur `(user_
 | failing_since, failure_reason | TEXT, nullable | Début de l'échec en cours, et classe du dernier échec ; nuls ou renseignés ensemble (`CHECK`) |
 | last_article_at | TEXT, nullable | Date du dernier article annoncé, gardé ou non ; nulle : pas connue |
 
-`site`, `language`, `own_address` et `last_article_at` viennent d'E8-05 (change `news-sources`, migration `00024_news_choices.sql`). Cette migration efface aussi une fois les validateurs de toutes les sources : sans cela, un site où rien ne change répondrait toujours `304`, et `last_article_at` resterait vide. Elle ne supprime ni source, ni article, ni édition.
+`site`, `language`, `own_address` et `last_article_at` viennent d'E8-05 (change `news-sources`, migration `00025_news_choices.sql`). Cette migration efface aussi une fois les validateurs de toutes les sources : sans cela, un site où rien ne change répondrait toujours `304`, et `last_article_at` resterait vide. Elle ne supprime ni source, ni article, ni édition.
 
-**topics** — les **thèmes suivis** d'un utilisateur (RG-126), créée par la même migration `00024_news_choices.sql`. Une ligne est un thème suivi ; ne plus le suivre la supprime. Non synchronisée.
+**topics** — les **thèmes suivis** d'un utilisateur (RG-126), créée par la même migration `00025_news_choices.sql`. Une ligne est un thème suivi ; ne plus le suivre la supprime. Non synchronisée.
 
 | Champ | Type | Rôle |
 | --- | --- | --- |
@@ -369,7 +369,7 @@ Tous les champs sont `NOT NULL`. Index `analysis_calls_user_created` sur `(user_
 | unread | INTEGER (0/1) | 1 = les sources n'ont pas pu être lues |
 | read_at | TEXT, nullable | Première fois que l'utilisateur a marqué l'édition lue (RG-123), à l'heure du serveur ; nul : pas lue. Sans rapport avec `unread`. Ajouté par E8-03 (change `news-today`, migration `00021_edition_read.sql`) |
 
-**edition_stories** — les **groupes** d'une édition, ou ses **événements** quand l'IA les a triés, créée par la même migration. `title`, `importance` et `topic` viennent de la migration `00020_edition_text.sql` (change `news-writing`), `topic_name` de `00024_news_choices.sql` (change `news-sources`) ; les quatre sont nuls dans une édition sans IA (RG-116).
+**edition_stories** — les **groupes** d'une édition, ou ses **événements** quand l'IA les a triés, créée par la même migration. `title`, `importance` et `topic` viennent de la migration `00020_edition_text.sql` (change `news-writing`), `topic_name` de `00025_news_choices.sql` (change `news-sources`) ; les quatre sont nuls dans une édition sans IA (RG-116).
 
 | Champ | Type | Rôle |
 | --- | --- | --- |
@@ -432,6 +432,25 @@ Tous les champs sont `NOT NULL`. Index `analysis_calls_user_created` sur `(user_
 
 - Table `STRICT`. Index `edition_calls_user_created` sur `(user_id, created_at)`.
 - Aucune clé vers `editions` : le coût d'un mois survit à ses éditions, supprimées après 30 jours. Les lignes sont gardées.
+
+**shopping_lines** — les **lignes** de la [liste de courses](#liste-de-courses) d'un utilisateur (RG-109), créée par E7-05 (change `shopping-list`).
+
+| Champ | Type | Rôle |
+| --- | --- | --- |
+| seq | INTEGER | Clé (`AUTOINCREMENT`) et ordre d'arrivée ; une ligne mise à jour garde le sien |
+| id, user_id | TEXT | ULID choisi par l'appli, et propriétaire ; uniques ensemble |
+| item_id, recipe_title | TEXT, nullable | La recette de la ligne et son titre, copié à l'ajout ; nuls pour une ligne tapée à la main |
+| portions | INTEGER, nullable | Les portions choisies (RG-108), au moins 1 ; nul quand la fiche ne donne pas un nombre unique, et pour une ligne tapée à la main |
+| factor | REAL, nullable | Ce qui multiplie la quantité de cette ligne, plus de 0 ; nul pour une ligne tapée à la main. Propre à la ligne : un ingrédient qu'une réanalyse a retiré de la fiche garde le sien quand les portions changent |
+| name | TEXT | Le nom de l'ingrédient, ou le texte tapé |
+| quantity | TEXT, nullable | Le texte de la fiche, jamais recalculé : l'appli additionne les quantités exactes, puis arrondit |
+| ticked | INTEGER (0/1) | 1 = cochée |
+
+**shopping_change_ids** — les **changements** déjà appliqués à la liste (`user_id`, `id`, `applied_at`, clé primaire `(user_id, id)`), créée par la même migration. Un changement renvoyé est passé (RG-102). Les lignes de plus de 30 jours partent dans la transaction du changement suivant.
+
+- Les deux tables sont `STRICT` et non synchronisées ; une ligne retirée part aussitôt, sans marque.
+- `item_id` n'a pas de clé vers `items` : une recette supprimée laisse ses lignes (RG-79), et elles ne bloquent pas la purge de sa marque.
+- Un `CHECK` refuse une ligne qui n'aurait qu'une moitié de recette.
 
 **Autres tables**
 
@@ -1131,7 +1150,7 @@ Valeurs d'`outcome` :
 
 ## API REST
 
-Le contrat fait foi : `api/openapi.yaml` ([ADR-0017](adr/0017-contrat-openapi.md), [ADR-0035](adr/0035-contrat-identifiants-et-synchronisation.md)) ; il porte aussi le catalogue des types d'erreur. Toutes les routes sont sous `/api` et exigent `Authorization: Bearer <token>`, sauf `/healthz`. JSON en `snake_case`, erreurs au format problem+json, pagination par curseur (sauf la [revue](#revue) et la liste des [éditions](#lire-une-édition)). Une route déclarée mais pas encore implémentée répond `501`. Le corps JSON d'une opération implémentée est strict : un membre non déclaré (un nom dans une autre casse en est un), un membre répété ou des données après la valeur répondent `400` ; un corps JSON de plus de 1 Mio répond `413` ([conventions du backend](dev/conventions-backend.md#contrat-dapi)). Le tableau ci-dessous résume le contrat ; en cas d'écart, le contrat gagne.
+Le contrat fait foi : `api/openapi.yaml` ([ADR-0017](adr/0017-contrat-openapi.md), [ADR-0035](adr/0035-contrat-identifiants-et-synchronisation.md)) ; il porte aussi le catalogue des types d'erreur. Toutes les routes sont sous `/api` et exigent `Authorization: Bearer <token>`, sauf `/healthz`. JSON en `snake_case`, erreurs au format problem+json, pagination par curseur (sauf la [revue](#revue), la liste des [éditions](#lire-une-édition) et la [liste de courses](#liste-de-courses)). Une route déclarée mais pas encore implémentée répond `501`. Le corps JSON d'une opération implémentée est strict : un membre non déclaré (un nom dans une autre casse en est un), un membre répété ou des données après la valeur répondent `400` ; un corps JSON de plus de 1 Mio répond `413` ([conventions du backend](dev/conventions-backend.md#contrat-dapi)). Le tableau ci-dessous résume le contrat ; en cas d'écart, le contrat gagne.
 
 | Méthode | Route | Rôle |
 | --- | --- | --- |
@@ -1157,6 +1176,8 @@ Le contrat fait foi : `api/openapi.yaml` ([ADR-0017](adr/0017-contrat-openapi.md
 | POST | /api/news/feeds | Ajouter une source, par l'adresse de son flux ou par sa clé du catalogue : `201` ; les refus de la recherche, plus `400` `unknown-feed`, `unknown-topic` et `409` `already-followed`, `ai-refused`, `news-limit` ([détail](#thèmes-et-sources-de-veille)) |
 | PATCH | /api/news/feeds/{feed_id} | Couper une source, la remettre, ou changer son adresse : `200` ; les refus de la recherche, plus `409` `already-followed`, `ai-refused`, `news-limit` ([détail](#thèmes-et-sources-de-veille)) |
 | POST | /api/news/feeds/{feed_id}/retry | Réessayer une source, sans corps : `200` si son flux répond ; `400 address-not-public` ; `409` `no-feed`, `site-unreachable` ([détail](#thèmes-et-sources-de-veille)) |
+| GET | /api/shopping-list | La liste de courses entière, dans l'ordre d'arrivée des lignes ([détail](#liste-de-courses)) |
+| POST | /api/shopping-list/changes | Appliquer 1 à 100 changements à la liste, dans l'ordre, tout ou rien : `200` avec la liste entière ; un changement déjà appliqué est passé ; corps hors contrat : `400 about:blank` ([détail](#liste-de-courses)) |
 | GET, POST | /api/categories | Catégories actives et proposées, à plat ; créer une catégorie active : `201` ; `400 unknown-category` ; `409 name-taken` ([détail](#catégories)) |
 | PATCH | /api/categories | Ranger les catégories : en déplacer et en ordonner plusieurs d'un coup, tout ou rien : `204`, aussi pour le même rangement renvoyé ; `400` `unknown-category`, `category-loop` ; `409 name-taken` ([détail](#catégories)) |
 | PATCH, DELETE | /api/categories/{category_id} | Renommer, déplacer, décrire, recolorer, accepter une proposition : `200` ; `400` `unknown-category`, `category-loop` ; `409 name-taken`. Supprimer une catégorie vide : `204`, aussi pour une catégorie déjà supprimée ou fusionnée et pas encore purgée ; `409 category-not-empty` ([détail](#catégories)) |
@@ -1321,6 +1342,28 @@ Les articles retenus sont ceux relevés depuis 30 jours dont la page est dans un
 - **Nouvelle adresse d'un site qui refuse l'IA** : une source d'Actualités passe en lien seul et perd ses résumés. Toute autre est refusée (`ai-refused`), sauf à l'adresse que le catalogue lui donne, et si elle ne sert que des thèmes pour lesquels il la propose.
 
 **Réessayer** (`retryFeed`) — demande le flux tout de suite, sans `robots.txt`. S'il répond, l'échec, la dernière lecture et les validateurs sont effacés, et le relevé lit la source dans les 15 minutes, si la veille est en marche. Les articles ne sont jamais enregistrés ici : à côté d'une édition en train de se faire, ils ne seraient ni dans celle-là, ni nouveaux pour la suivante. S'il ne répond pas, rien n'est écrit.
+
+### Liste de courses
+
+E7-05, change `shopping-list` (17 décembre 2026) ; RG-109, RG-102. Le store lit et change la liste, `httpapi` vérifie les bornes ; les réponses exactes sont dans le contrat (`getShoppingList`, `changeShoppingList`). Les deux routes répondent la liste entière, avec `Cache-Control: no-store`.
+
+Un changement a un `id` (ULID choisi par l'appli) et un seul autre membre :
+
+| Membre | Contenu | Effet |
+| --- | --- | --- |
+| `put_recipe` | `item_id`, `title`, `portions` ou nul, 1 à 200 `lines` (`id`, `name`, `quantity` ou nul, `factor`) | Les lignes de la recette deviennent celles-ci. Une ligne dont l'`id` est déjà dans la liste, d'où qu'elle vienne, est mise à jour à sa place et garde sa coche ; une nouvelle arrive à la fin, pas cochée ; celles de la recette qui manquent sont supprimées |
+| `add_line` | `id`, `name` | Ajoute à la fin une ligne tapée à la main ; un `id` déjà là ne change rien |
+| `tick` | 1 à 500 `ids`, `ticked` | Coche ou décoche les lignes encore là |
+| `remove` | 1 à 500 `ids` | Supprime les lignes encore là |
+
+- **Appliqué une fois** : le serveur retient l'`id` d'un changement 30 jours. Renvoyé, le changement est passé et les autres s'appliquent. Sans cela, une réponse perdue ferait revenir ce que l'autre iPhone a retiré entre-temps.
+- **Une recette ne porte jamais de coche** : l'iPhone qui change les portions sans réseau effacerait sinon les coches faites sur l'autre ([ADR-0018](adr/0018-lecture-hors-ligne.md)).
+- **Un `id` inconnu est ignoré**, comme celui d'une ligne d'un autre utilisateur (RG-90). L'`item_id` est gardé tel quel, sans lire l'élément : il a pu être supprimé.
+- **Refus** (`400 about:blank`, rien n'est appliqué) : tout corps hors contrat, à toute profondeur ; un changement sans autre membre que son `id`, ou avec plusieurs ; deux fois le même `id` de ligne dans un `put_recipe`. Les longueurs se comptent en caractères : 500 pour un titre ou un nom, qui ne sont jamais vides, 200 pour une quantité. Le refus ne dit pas quel changement est en cause.
+- **Rien vers l'IA** (RG-12) : ni l'analyse ni le batch ne lisent ces tables, et un test le prouve pour une recette privée.
+- **Logs** : une ligne `change shopping list` (info) avec `changes` et `lines`, deux nombres ; jamais un nom, une quantité ni un titre.
+
+La liste ne passe pas par `/api/sync` : courte, elle se répond entière, sans séquence ni marque de suppression.
 
 ### Catégories
 
@@ -1606,6 +1649,7 @@ Une appli de lecture avant tout : neuf écrans, une extension de partage, et un 
 | Aujourd'hui (écran d'ouverture) | Date du jour ; alerte « Budget du mois atteint » sous la ligne de synchro, tant que le budget est atteint (RG-81) ; bloc « À envoyer » en tête tant qu'une capture attend (RG-06) ; puis blocs « Revue de la nuit » (RG-70), [édition du matin](#lédition-dans-lappli) (RG-122), « Reprendre la lecture » (RG-101) et « À lire » (RG-100) | E5-03 ; bloc de revue : E5-06 ; alerte de budget : E5-08 ; « À envoyer » : E5-05 ; édition : E8-03 |
 | Bibliothèque | Ses [rayons](glossary.md#lecture-et-organisation) : bloc « À envoyer » (RG-06), accès avec leur nombre, catégories qui se déplient, types et tags ; appui long : gérer catégories, types et tags. Ils ouvrent les listes : lignes compactes en tranches de date, filtres combinables. Recherche locale ; tirer pour rafraîchir ([ci-dessous](#application-mobile)) | E5-03, E5-07 ; « À envoyer » : E5-05 ; rayons et listes : E9-03 |
 | Fiche | Template du type, barre de progression, reprise de position, mentions (partiel, tronqué), épingle, annotations, type, catégorie et tags modifiables, ouvrir l'original, réanalyser, supprimer | E5-04 : socle le 7 décembre 2026 ([Fiche](#fiche)), autres templates à venir |
+| Liste de courses | Ouverte depuis la Bibliothèque et depuis la fiche d'une recette, hors ligne aussi : ce qui reste à acheter par rayon du magasin, puis le panier (RG-109) ; une feuille y met une recette ([détail](#liste-de-courses-dans-lappli)) | E7-05 |
 | Capture | Feuille « Capturer » : lien, note (dictée iOS possible) ou image de la photothèque, interrupteur « Privé » décoché ([ci-dessous](#application-mobile)) | E5-05 |
 | Revue | Ouverte depuis le bloc d'Aujourd'hui, en ligne seulement : les propositions d'abord (accepter, renommer, fusionner, un geste chacun), puis les éléments analysés depuis la dernière revue, chacun corrigeable par « Corriger… » ; « Terminer » | E5-06 |
 | Matins précédents | Ouvert depuis la fin du bloc de l'édition, hors ligne aussi : les éditions des 7 derniers jours, sauf celle qu'Aujourd'hui montre, chacune avec son jour et son nombre d'événements (RG-124) ([détail](#lédition-dans-lappli)) | E8-03 |
@@ -1623,6 +1667,7 @@ Une appli de lecture avant tout : neuf écrans, une extension de partage, et un 
 **Rayons de la Bibliothèque** (change `library-shelves`, E9-03, décidé avec Ghislain les 15 et 16 décembre 2026, RG-131) : la Bibliothèque s'ouvre sur eux, lus dans la copie locale.
 
 - **Accès** : « À lire », « En cours », « Épinglés », « À trier », puis « Tous les éléments », chacun avec le nombre d'éléments de la liste qu'il ouvre, privés et en attente compris.
+- **Liste de courses** (change `shopping-list`) : une ligne sous « Tous les éléments », toujours là, avec le nombre de rangées qui restent à acheter, sans nombre tant que la liste n'a jamais été reçue ; elle ouvre [la liste](#liste-de-courses-dans-lappli).
 - **Catégories** : les racines dans l'ordre de l'utilisateur (RG-132), repliées à chaque lancement. Toucher une catégorie qui a des sous-catégories la déplie sur place, sous elle « Tout Dev » (la catégorie entière) puis ses sous-catégories directes ; toucher une catégorie sans sous-catégorie ouvre sa page. « Tout replier » les replie toutes ; ce qui est déplié le reste tant que l'appli tourne. « Nouvelle catégorie » ferme la section.
 - **Types et tags** : deux lignes repliées, avec leur nombre ; dépliées, chaque type et chaque tag porté par un élément, avec le sien.
 - **Propositions** : « Proposée » ou « Proposé » sur la ligne ; une ligne repliée dit celles qu'elle cache (« 2 proposées », « 1 proposé »).
@@ -1815,6 +1860,7 @@ Change `item-fiche` (E5-04, socle, 7 décembre 2026 ; maquettes E1 à G6 validé
 - **Sections libres** (RG-103, change `free-sections`) : dans une fiche `tutorial`, `tip`, `recipe`, `place`, `resource` ou `note`, chacune après la dernière partie du template, dans leur ordre : son titre, son texte, puis ses blocs de code à copier ; sans titre commun, et rien de plus quand il n'y en a pas. Elles comptent dans la position de lecture et passent avant « Mes annotations » et « Texte de la note ». « Pas à pas » ne les montre pas. Des sections libres illisibles envoient la fiche au repli.
 - **Ingrédients** (décidé avec Ghislain le 7 décembre 2026) : dans leur ordre, chaque suite d'un même groupe sous son nom, les ingrédients sans groupe sous « Autres ingrédients » dès qu'un groupe existe (règle de l'export). Toucher une ligne la coche (barrée, grisée) ou la décoche. Les coches durent le temps de la fiche ouverte, appli en arrière-plan comprise, et sont perdues en la quittant ; elles ne vont ni au serveur, ni dans la copie, ni dans la file (RG-44 : ce n'est pas une modification de la fiche).
 - **Portions** (RG-108, change `recipe-portions`, maquettes validées le 17 décembre 2026) : « − » et « + » en haut de la recette, par un, ou par quart de la recette à partir de 12 ; sans nombre unique, « Quantités × ½ » à « × 4 ». Une fois changées : les quantités recalculées en couleur, dans les ingrédients et les étapes ; sous un ingrédient, « Quantité d'origine, non recalculée » ou « Quantité non précisée », et « Note écrite pour les quantités d'origine » quand sa note contient un nombre ; « Recette d'origine : 4 personnes. » et « Revenir à 4 ». Dans une étape, seule une quantité certaine change ; au-dessus, « En couleur : recalculé. Le reste est écrit pour 4 personnes. » Formes lues et arrondis : spec OpenSpec `recipe-portions`.
+- **Courses** (RG-109, change `shopping-list`) : sous les ingrédients d'une recette, un bouton la met dans la [liste de courses](#liste-de-courses-dans-lappli), ou dit qu'elle y est (« Dans la liste, pour 6 »), ou l'y met à jour (« Mettre la liste à jour, pour 8 »). La fiche d'une recette de la liste s'ouvre sur les portions de la liste. Une fiche ouverte ne change jamais de portions d'elle-même : seul l'utilisateur les change, dans la fiche ou dans la feuille qu'il en enregistre.
 - **Pas à pas** (décidé avec Ghislain le 7 décembre 2026) : plein écran ouvert depuis « Étapes » ; une page « Ingrédients » (les mêmes coches, les mêmes portions à changer), puis une étape par page en grand, avec « Pour 6 personnes » (et, une fois les portions changées, la même ligne « En couleur »), « Étape N sur M », « Précédente » / « Suivante », « Terminé » à la dernière, « Fermer » ; l'écran reste allumé tant que ce mode est ouvert, jamais sur la fiche seule.
 - **Ouvrir dans Plans** : ouvre `https://maps.apple.com/?q=<maps_query encodé>`, donc l'app Plans ; un échec dit « Impossible d'ouvrir le lien. ».
 - **Repli** : une fiche d'un template que l'appli ne connaît pas, et toute fiche qu'elle ne sait pas lire comme son template, s'affichent par le repli : chaque texte et chaque nombre dans l'ordre de la fiche, les listes en listes, un bloc de code en bloc de code ; rien n'est caché (RG-41).
@@ -1828,9 +1874,20 @@ Change `item-fiche` (E5-04, socle, 7 décembre 2026 ; maquettes E1 à G6 validé
 - **Annotations** : « Mes annotations » avec « Modifier », ou « ＋ Ajouter une annotation » ; la feuille « Annotations » enregistre le texte rogné, un texte vide les efface (RG-09, RG-78) ; la fermer avec des changements demande « Abandonner les modifications ? ».
 - **Un élément absent** de la copie (inconnu, ou supprimé pendant qu'il est affiché) : « Cet élément n'est plus dans ta bibliothèque. », et rien n'est enregistré.
 
+### Liste de courses dans l'appli
+
+Change `shopping-list` (E7-05, maquettes validées par Ghislain le 17 décembre 2026), RG-109. Textes et cas exacts : spec OpenSpec `shopping-list-screen`. Côté serveur : [Liste de courses](#liste-de-courses).
+
+- **Ajouter une recette** : depuis sa fiche, la feuille « Ajouter aux courses » montre les portions à régler et chaque ingrédient coché, sauf ceux cochés dans la fiche ; « Aucun » / « Tous ». Pour une recette déjà dans la liste, les ingrédients cochés sont ceux que la liste tient, reconnus à leur nom et leur quantité, puis à leur nom seul ; une ligne dont l'ingrédient a quitté la recette reste, avec « Plus dans la recette », et sa quantité ne suit que les portions changées depuis ; « Retirer cette recette de la liste ». Enregistrer garde les coches, sauf celle d'une ligne dont la quantité à acheter augmente.
+- **Une recette est dans la liste** tant qu'une de ses lignes n'est pas cochée. Toutes cochées, elle est achetée : l'ajouter de nouveau crée des lignes neuves.
+- **Rangées** : les lignes de même nom (casse et pluriel ignorés, accents gardés) dont les quantités s'additionnent en font une seule : poids, volume, même chose comptée, même cuillère. Le total se calcule sur les quantités exactes ; ce qui s'achète entier est arrondi au-dessus, mais pas une cuillère, un verre ni une tasse. Le détail dit la part de chaque recette (« Curry 1 ½ · Tarte 2 »), un long titre coupé après un mot. Une quantité que l'appli ne sait pas lire n'est jamais additionnée (« 2 × une douzaine ») ; multipliée, elle est dite « quantité d'origine ». Une ligne sans quantité rejoint la première rangée de son nom.
+- **Rayons du magasin** : « Fruits et légumes », « Pain et pâtisserie », « Crèmerie et œufs », « Viandes et poissons », « Épicerie », « Surgelés », « Boissons », « Maison », « Autres », par une liste de mots dans l'appli, sans IA. Un mot inconnu va dans « Autres ».
+- **Gestes** : toucher une rangée coche ou décoche toutes ses lignes ; cochée, elle passe dans « Dans le panier · N », en bas. « Retirer les cochés » ; « Vider la liste » (menu « ⋯ »), après confirmation ; un appui long offre « Voir la recette » (si la copie la tient encore) et « Retirer ». Le champ du haut ajoute une ligne à la main et reste prêt pour la suivante.
+- **États** : la ligne de synchro, suivie de « · 2 changements à envoyer » ; vide, « Rien à acheter » et « Voir les recettes » ; jamais reçue, « Liste pas encore reçue », et on peut quand même taper une ligne.
+
 ### Hors ligne
 
-E5-09, change `offline-cache` (2 décembre 2026) : la lecture et la recherche sans réseau (RG-97, [ADR-0018](adr/0018-lecture-hors-ligne.md)). Change `item-fiche` (E5-04, 7 décembre 2026) : les **écritures d'un élément** sans réseau (RG-102), par la [file d'écritures](#file-décritures). Change `app-capture` (E5-05, 15 décembre 2026) : les **captures** de l'appli, par la même file (RG-06). Change `news-today` (E8-03, 16 décembre 2026) : les [éditions du matin](#éditions-du-matin-dans-la-copie) des 7 derniers jours (RG-124), et leur marque « lue » par la même file (RG-123). Les images ne sont pas copiées : elles viennent à la demande, avec la [fiche](#fiche). Code : [conventions de l'appli, « Copie locale »](dev/conventions-app.md#copie-locale).
+E5-09, change `offline-cache` (2 décembre 2026) : la lecture et la recherche sans réseau (RG-97, [ADR-0018](adr/0018-lecture-hors-ligne.md)). Change `item-fiche` (E5-04, 7 décembre 2026) : les **écritures d'un élément** sans réseau (RG-102), par la [file d'écritures](#file-décritures). Change `app-capture` (E5-05, 15 décembre 2026) : les **captures** de l'appli, par la même file (RG-06). Change `news-today` (E8-03, 16 décembre 2026) : les [éditions du matin](#éditions-du-matin-dans-la-copie) des 7 derniers jours (RG-124), et leur marque « lue » par la même file (RG-123). Change `shopping-list` (E7-05, 17 décembre 2026) : la [liste de courses](#changements-de-la-liste-de-courses) (RG-109). Les images ne sont pas copiées : elles viennent à la demande, avec la [fiche](#fiche). Code : [conventions de l'appli, « Copie locale »](dev/conventions-app.md#copie-locale).
 
 **Copie locale** (`hippo-cache.db`) — une copie jetable de la bibliothèque de l'utilisateur. Chaque élément y garde l'`Item` tel que `GET /api/sync` l'a répondu ([synchronisation](#lecture-recherche-et-synchronisation)), écrit seulement par la synchronisation ; ce que les listes, filtres, compteurs et la recherche en montrent tient compte en plus des écritures en attente de la file. Les écrans la lisent toujours, même en ligne ; jamais l'API.
 
@@ -1840,12 +1897,12 @@ E5-09, change `offline-cache` (2 décembre 2026) : la lecture et la recherche sa
 - Couleur d'une catégorie : sa couleur ; sinon celle de la catégorie la plus proche au-dessus d'elle qui en a une ; sinon le `display_color` reçu pour la plus haute, dans la copie, au-dessus d'elle (elle-même si elle n'en a pas) (RG-59). Une catégorie recolorée ou décolorée change donc celles sous elle sans que le serveur les réécrive ; il réécrit pourtant celles qui en héritent (E4-07, [catégories](#catégories)), pour que sa propre réponse ne change jamais sans que la synchronisation le dise. La copie n'en dépend pas.
 - Icône d'une catégorie (RG-130) : la même règle, avec `icon` puis `display_icon`, et le dossier à défaut. Les deux sont lues dans la réponse gardée en JSON : une copie remplie avant les icônes montre des dossiers, puis la synchronisation suivante la complète, sans la refaire.
 - Dossier `Library/Caches` de l'appli, hors des sauvegardes iCloud et ordinateur de l'iPhone (RG-92). iOS peut vider ce dossier faute de place : l'appli resynchronise alors tout.
-- Liée à son serveur et à son token par une empreinte (16 octets d'un SHA-256 de l'URL et du token ; le token n'est jamais gardé) : une copie remplie pour une autre empreinte est vidée, éditions comprises, et resynchronisée (RG-90).
+- Liée à son serveur et à son token par une empreinte (16 octets d'un SHA-256 de l'URL et du token ; le token n'est jamais gardé) : une copie remplie pour une autre empreinte est vidée, éditions et liste de courses comprises, et resynchronisée (RG-90).
 - Les éléments privés y sont comme les autres (RG-11). Rien de la copie n'est loggé ni envoyé ailleurs ; rien ne va à l'IA (RG-12).
 - **Pour le bloc de la revue** (change `review`, E5-06) : chaque élément garde sa date d'analyse en millisecondes (`analyzed_ms`, nulle s'il n'a jamais été analysé), remplacée par chaque ligne reçue ; la copie garde la date de revue (`last_review_at`) de la **dernière page** de la dernière synchronisation, remplacée et jamais maximisée, comparée comme un instant. Une dernière page sans ce membre (un serveur plus ancien) ou avec une valeur illisible la laisse **inconnue**, sans faire échouer la synchronisation ; une synchronisation coupée avant sa dernière page la garde. Une copie remplie pour une autre empreinte l'oublie. La revue elle-même se fait en ligne seulement ([Revue de la nuit](#application-mobile)).
-- **Schéma versionné** (`PRAGMA user_version`) : une copie plus ancienne est migrée en une transaction, ses lignes, son jeton et une complète interrompue gardés ; la version 2 ajoute la date d'analyse, déduite de l'`Item` déjà gardé, sans synchronisation complète, et la date de revue, inconnue jusqu'à la synchronisation suivante ; la version 3 ajoute les éditions, vides jusqu'à la synchronisation suivante ; la version 4 (change `news-keep`) les garde lisibles et les fait redemander une fois, pour savoir quels médias refusent l'IA. Une version inconnue ou une migration qui échoue efface la copie, qui se resynchronise.
+- **Schéma versionné** (`PRAGMA user_version`) : une copie plus ancienne est migrée en une transaction, ses lignes, son jeton et une complète interrompue gardés ; la version 2 ajoute la date d'analyse, déduite de l'`Item` déjà gardé, sans synchronisation complète, et la date de revue, inconnue jusqu'à la synchronisation suivante ; la version 3 ajoute les éditions, vides jusqu'à la synchronisation suivante ; la version 4 (change `news-keep`) les garde lisibles et les fait redemander une fois, pour savoir quels médias refusent l'IA ; la version 5 (change `shopping-list`) ajoute la liste de courses, vide jusqu'à la synchronisation suivante. Une version inconnue ou une migration qui échoue efface la copie, qui se resynchronise.
 
-**Déclencheurs** — l'ouverture de l'appli, chaque retour au premier plan, et la demande d'un écran (tirer pour rafraîchir, dans la Bibliothèque, rayons et listes ; « Réessayer », sans copie ; « Synchroniser maintenant », dans Réglages). Une seule synchronisation à la fois : une demande pendant qu'une tourne en lance **une seule** à la suite, pour qu'une capture partagée entre-temps ne soit jamais manquée. Passer en arrière-plan annule la synchronisation en cours, et le rafraîchissement des éditions, sans afficher « hors ligne ». Ni minuterie, ni synchronisation en arrière-plan.
+**Déclencheurs** — l'ouverture de l'appli, chaque retour au premier plan, et la demande d'un écran (tirer pour rafraîchir, dans la Bibliothèque, rayons et listes ; « Réessayer », sans copie ; « Synchroniser maintenant », dans Réglages). Une seule synchronisation à la fois : une demande pendant qu'une tourne en lance **une seule** à la suite, pour qu'une capture partagée entre-temps ne soit jamais manquée. Passer en arrière-plan annule la synchronisation en cours, la lecture de la liste de courses et le rafraîchissement des éditions, sans afficher « hors ligne ». Ni minuterie, ni synchronisation en arrière-plan.
 
 **Application des pages** :
 
@@ -1899,16 +1956,16 @@ Change `news-today` (E8-03, 16 décembre 2026), RG-124. La copie garde les édit
 
 #### File d'écritures
 
-Change `item-fiche` (E5-04, 7 décembre 2026), RG-102. L'épingle, les annotations, la position et le statut de lecture forcé, le type, la catégorie et les tags d'un élément s'écrivent d'abord dans la **file d'écritures** de l'iPhone, s'affichent tout de suite, et partent au serveur par le **rejeu**, avec ou sans réseau. Supprimer, analyser maintenant et relancer ne passent jamais par la file : ils demandent le réseau. Depuis le change `app-capture` (E5-05, 15 décembre 2026), la file garde aussi les [captures à envoyer](#captures-à-envoyer) ; depuis le change `news-today` (E8-03, 16 décembre 2026), les [éditions lues](#éditions-lues).
+Change `item-fiche` (E5-04, 7 décembre 2026), RG-102. L'épingle, les annotations, la position et le statut de lecture forcé, le type, la catégorie et les tags d'un élément s'écrivent d'abord dans la **file d'écritures** de l'iPhone, s'affichent tout de suite, et partent au serveur par le **rejeu**, avec ou sans réseau. Supprimer, analyser maintenant et relancer ne passent jamais par la file : ils demandent le réseau. Depuis le change `app-capture` (E5-05, 15 décembre 2026), la file garde aussi les [captures à envoyer](#captures-à-envoyer) ; depuis le change `news-today` (E8-03, 16 décembre 2026), les [éditions lues](#éditions-lues) ; depuis le change `shopping-list` (E7-05, 17 décembre 2026), les [changements de la liste de courses](#changements-de-la-liste-de-courses).
 
-**La file** (`hippo-writes.db`) — un fichier à part, à côté de la copie dans `Library/Caches` (hors des sauvegardes, RG-92), avec sa propre version de schéma ; jamais effacé avec la copie, qui reste jetable. Liée à la même empreinte de serveur et de token que la copie, jamais au token lui-même : ouverte avec une autre empreinte, elle est vidée, captures, images et éditions lues comprises (RG-90). **Version 3** : une file plus ancienne est migrée en une transaction, tout ce qui y attend gardé ; seule une version plus récente, ou une migration qui échoue, la recrée vide. La copie et la file s'ouvrent ensemble ; l'une indisponible rend la copie indisponible. Elle garde, par élément :
+**La file** (`hippo-writes.db`) — un fichier à part, à côté de la copie dans `Library/Caches` (hors des sauvegardes, RG-92), avec sa propre version de schéma ; jamais effacé avec la copie, qui reste jetable. Liée à la même empreinte de serveur et de token que la copie, jamais au token lui-même : ouverte avec une autre empreinte, elle est vidée, captures, images, éditions lues et changements de la liste compris (RG-90). **Version 4** : une file plus ancienne est migrée en une transaction, tout ce qui y attend gardé ; seule une version plus récente, ou une migration qui échoue, la recrée vide. La copie et la file s'ouvrent ensemble ; l'une indisponible rend la copie indisponible. Elle garde, par élément :
 
 - **une ligne par champ** (épingle, annotations, catégorie, type, tags), son corps `PATCH /api/items/{id}` exact, réduit à ce champ : une nouvelle écriture du même champ remplace la ligne en attente et passe en fin de file (pour un champ, la dernière gagne, RG-102). Annotations rognées à leurs bords (RG-09), vides effacées (`null`) ; tags déjà normalisés (RG-58), cinq au plus ; À trier est la catégorie `null` ;
 - **au plus deux lignes de lecture**, dans cet ordre, pour que le serveur finisse dans l'état que RG-75 donne aux gestes dans leur ordre : une ligne « Non lu » (`{"read_status":"to_read"}`), qui remplace toutes les lignes de lecture d'avant ; puis une ligne de lecture, où « Lu » et la position fusionnent (`{"read_status":"read","read_progress":p}` : le serveur donne le même état que les deux envois successifs). Une position après « Non lu » est donc une seconde requête. Chaque position garde la date d'analyse de la fiche sur laquelle elle a été mesurée.
 
 **Ce que montre la copie** — l'élément tel que le serveur l'a répondu, ses écritures de la file appliquées dans leur ordre, la lecture recalculée comme le serveur le fera (RG-75), datée du moment du geste. Une position mesurée sur une autre fiche que celle de la copie est ignorée (RG-62). Un tag nouveau d'une écriture, que la copie ne connaît pas encore, est cherché et nommé tout de suite, mais ne compte dans aucun filtre ni compteur avant la synchronisation qui apporte le tag. Chaque page appliquée, le remplacement d'une copie complète et l'ouverture de l'appli montrent de nouveau les écritures en attente.
 
-**Rejeu** — après chaque synchronisation qui finit à jour (donc à l'ouverture et à chaque retour au premier plan) et après chaque écriture, édition lue ou capture mise en file ; jamais pendant une synchronisation (demandé pendant l'une, il attend sa fin à jour) ; jamais deux à la fois. Il envoie d'abord les écritures d'éléments en attente dans leur ordre, puis les [éditions lues](#éditions-lues), puis les [captures à envoyer](#captures-à-envoyer), une requête à la fois, chacune bornée à 15 s (330 s pour une image) ; l'ordre ne compte qu'au sein d'un élément. Avant d'envoyer une position, il compare sa date d'analyse à celle de la copie : différente, la position est abandonnée sans rien dire, un « Lu » envoyé avec elle gardé. Après un rejeu qui a reçu au moins une réponse, une synchronisation de plus est demandée. Aucune détection du réseau : une écriture faite sans réseau coûte une requête qui échoue.
+**Rejeu** — après chaque synchronisation qui finit à jour (donc à l'ouverture et à chaque retour au premier plan) et après chaque écriture, édition lue, capture ou changement de la liste mis en file ; jamais pendant une synchronisation (demandé pendant l'une, il attend sa fin à jour) ; jamais deux à la fois. Il envoie d'abord les [changements de la liste de courses](#changements-de-la-liste-de-courses), puis les écritures d'éléments en attente dans leur ordre, puis les [éditions lues](#éditions-lues), puis les [captures à envoyer](#captures-à-envoyer), une requête à la fois, chacune bornée à 15 s (330 s pour une image) ; l'ordre ne compte qu'au sein d'un élément. Avant d'envoyer une position, il compare sa date d'analyse à celle de la copie : différente, la position est abandonnée sans rien dire, un « Lu » envoyé avec elle gardé. Après un rejeu qui a reçu au moins une réponse, une synchronisation de plus est demandée, sauf si seule la liste de courses a été envoyée. Aucune détection du réseau : une écriture faite sans réseau coûte une requête qui échoue.
 
 | Réponse à une écriture d'élément | Effet |
 | --- | --- |
@@ -1919,6 +1976,19 @@ Change `item-fiche` (E5-04, 7 décembre 2026), RG-102. L'épingle, les annotatio
 | `408`, `429`, `5xx`, pas de réponse, 15 s | arrêt, tout gardé, la ligne envoyée comprise ; le déclencheur suivant réessaie |
 
 Une analyse immédiate réussie abandonne les positions en attente de son élément ; une suppression réussie, toutes ses écritures. Les écritures d'un élément privé se rejouent comme les autres, vers le serveur seulement (RG-12). Rien de la file ni du rejeu n'est loggé : ni valeur, ni nom de tag, ni annotation, ni id, ni token.
+
+##### Changements de la liste de courses
+
+Change `shopping-list` (E7-05, 17 décembre 2026), RG-109. Chaque geste sur la liste s'écrit dans la file (table `shopping_changes`, une ligne par changement, avec son `id`), avec ou sans réseau, et s'affiche tout de suite : l'appli montre la liste reçue (table `shopping_list` de la copie), les changements en attente appliqués par la même règle que le serveur. Le rejeu les envoie en premier, dans leur ordre, 100 au plus par requête (`POST /api/shopping-list/changes`). La réponse est la liste entière, qui remplace celle de la copie : aucune synchronisation ne suit.
+
+| Réponse | Effet |
+| --- | --- |
+| `2xx` | la liste répondue remplace celle de la copie, puis les changements envoyés quittent la file |
+| `404` (NAS pas encore à jour), `408`, `429`, `5xx`, réponse illisible | gardés pour le rejeu suivant ; celui-ci **continue** avec le reste de la file |
+| tout autre `4xx`, `413` compris | les changements repartent un par un ; celui qui est refusé est abandonné, et l'appli le dit une fois : « Un changement de la liste de courses n'a pas pu être appliqué. » |
+| `401`, pas de réponse, 15 s | arrêt, tout gardé |
+
+**Lecture** — après chaque synchronisation à laquelle le serveur a répondu, même par un échec (pas sans réseau ni avec un token refusé), l'appli relit la liste (`GET /api/shopping-list`), avant les éditions et sans les faire attendre. Une réponse demandée avant le dernier changement accepté est ignorée : elle ramènerait une liste plus ancienne. Un échec ne change ni la liste, ni l'état de la synchronisation.
 
 ##### Éditions lues
 

@@ -2,7 +2,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { scaleQuantity } from '@/features/recipe/quantity';
 import { holdsNumber } from '@/features/recipe/reading';
-import { Icon } from '@/ui/Icon';
+import { CheckCircle } from '@/ui/CheckCircle';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
 
@@ -96,21 +96,7 @@ function IngredientRow({ ingredient, factor, checked, first, onPress }: RowProps
         },
       ]}
     >
-      <View
-        style={[
-          styles.check,
-          {
-            // The size of a step's circled number (`StepNumber`): one circle size per fiche.
-            width: theme.sizes.swatch,
-            height: theme.sizes.swatch,
-            borderRadius: theme.radius.pill,
-            borderColor: checked ? theme.colors.accent : theme.colors.textMuted,
-            backgroundColor: checked ? theme.colors.accent : 'transparent',
-          },
-        ]}
-      >
-        {checked ? <Icon name="checkmark" size="callout" tintColor={theme.onAccent} /> : null}
-      </View>
+      <CheckCircle checked={checked} />
       <View style={[styles.text, { gap: theme.spacing.xxs }]}>
         <ThemedText color={checked ? 'textMuted' : 'text'} style={struck}>
           {amount === '' ? null : (
@@ -148,12 +134,6 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-  },
-  check: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    // As `StepNumber`'s ring: the theme has no token for a line's width.
-    borderWidth: 1.5,
   },
   text: {
     flex: 1,

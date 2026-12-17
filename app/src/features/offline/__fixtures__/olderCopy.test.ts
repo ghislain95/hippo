@@ -7,7 +7,7 @@ import type { CacheExecutor } from '@/features/offline/db/CacheDb';
 import { MIGRATIONS, schemaVersion } from '@/features/offline/schema';
 import { openNodeCacheDb } from '@/features/offline/testing/nodeCacheDb';
 
-import { asVersion1, asVersion2, asVersion3 } from './olderCopy';
+import { asVersion1, asVersion2, asVersion3, asVersion4 } from './olderCopy';
 
 afterEach(tearDown);
 
@@ -52,52 +52,33 @@ describe('asVersion1', () => {
   });
 });
 
-describe('asVersion3', () => {
-  test('leaves the tables and the columns entries 1 to 3 create', async () => {
+describe.each([
+  [2, asVersion2],
+  [3, asVersion3],
+  [4, asVersion4],
+])('asVersion%d', (version, asVersion) => {
+  test('leaves the tables and the columns the entries up to it create', async () => {
     const h = await setUp();
     await syncLast(h, { items: [anItem()] }, 'T1');
 
-    await asVersion3(h.db);
+    await asVersion(h.db);
 
-    const third = openNodeCacheDb(join(tempFolder(), 'entry-3.db'));
+    const older = openNodeCacheDb(join(tempFolder(), 'older.db'));
     try {
-      await third.write(async (tx) => {
-        for (const migration of MIGRATIONS.slice(0, 3)) {
+      await older.write(async (tx) => {
+        for (const migration of MIGRATIONS.slice(0, version)) {
           await migration(tx);
         }
       });
-      expect(await schemaVersion(h.db)).toBe(3);
-      for (const table of ['items', 'editions', 'sync_state']) {
-        expect(await columnsOf(h.db, table)).toEqual(await columnsOf(third, table));
-      }
-    } finally {
-      await third.close();
-    }
-  });
-});
-
-describe('asVersion2', () => {
-  test('leaves the tables and the columns entries 1 and 2 create', async () => {
-    const h = await setUp();
-    await syncLast(h, { items: [anItem()] }, 'T1');
-
-    await asVersion2(h.db);
-
-    const second = openNodeCacheDb(join(tempFolder(), 'entry-2.db'));
-    try {
-      await second.write(async (tx) => {
-        await MIGRATIONS[0]?.(tx);
-        await MIGRATIONS[1]?.(tx);
-      });
       const tables = (db: CacheExecutor) =>
         db.all("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name");
-      expect(await schemaVersion(h.db)).toBe(2);
-      expect(await tables(h.db)).toEqual(await tables(second));
+      expect(await schemaVersion(h.db)).toBe(version);
+      expect(await tables(h.db)).toEqual(await tables(older));
       for (const table of ['items', 'sync_state']) {
-        expect(await columnsOf(h.db, table)).toEqual(await columnsOf(second, table));
+        expect(await columnsOf(h.db, table)).toEqual(await columnsOf(older, table));
       }
     } finally {
-      await second.close();
+      await older.close();
     }
   });
 });

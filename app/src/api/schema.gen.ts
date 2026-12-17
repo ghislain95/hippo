@@ -679,6 +679,62 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/shopping-list": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The shopping list
+         * @description Every line of the shopping list of the user (RG-109), in the order they arrived, ticked or
+         *     not; an empty list when there is none. The lines of a recipe deleted since are still there,
+         *     with its title (RG-79).
+         *
+         *     The list is apart from `syncChanges`, which answers nothing of it. Not paginated.
+         */
+        get: operations["getShoppingList"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/shopping-list/changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Change the shopping list
+         * @description Applies the changes in their order, in one write, all or nothing, and answers the whole list
+         *     as `getShoppingList` does (RG-102, RG-109).
+         *
+         *     **Applied once**: a change whose `id` was already applied is skipped, and the others are
+         *     still applied, so that a request whose answer was lost can be sent again as it was. The
+         *     server remembers the `id` of a change for 30 days.
+         *
+         *     **Gestures on a line that is gone** change nothing: `tick` and `remove` ignore every `id`
+         *     that is not in the list of the user, another user's included (RG-90).
+         *
+         *     An `item_id` is kept as sent and never looked up: the recipe may have been deleted since.
+         *
+         *     Refusals: `400 about:blank` for a body that breaks this contract. Nothing is applied then.
+         */
+        post: operations["changeShoppingList"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/categories": {
         parameters: {
             query?: never;
@@ -1936,6 +1992,81 @@ export interface components {
             /** @description As in `FeedLookup`. */
             address?: string;
         };
+        ShoppingList: {
+            /** @description In the order they arrived. */
+            lines: components["schemas"]["ShoppingLine"][];
+        };
+        /** @description What one recipe, or the user by hand, asks to buy. `item_id`, `recipe_title`, `portions` and `factor` are all null for a line typed by hand. */
+        ShoppingLine: {
+            /** @description Chosen by the app. */
+            id: components["schemas"]["Ulid"];
+            name: string;
+            /** @description The quantity as the fiche of the recipe gives it, before `factor`; null without any. */
+            quantity: string | null;
+            ticked: boolean;
+            /** @description The recipe the line comes from, which may have been deleted since. */
+            item_id: components["schemas"]["Ulid"] | null;
+            /** @description The title of the recipe when it was put in the list. */
+            recipe_title: string | null;
+            /** @description The portions the recipe was put in the list for (RG-108); null when its fiche gives no single number. */
+            portions: number | null;
+            /**
+             * Format: double
+             * @description What the quantity is multiplied by (RG-108).
+             */
+            factor: number | null;
+        };
+        ShoppingChanges: {
+            /** @description In the order they were made. */
+            changes: components["schemas"]["ShoppingChange"][];
+        };
+        /** @description One gesture on the list - its `id` and exactly one other member, which tells what it does. */
+        ShoppingChange: {
+            /** @description Chosen by the app; a change sent again with the same id is not applied twice. */
+            id: components["schemas"]["Ulid"];
+            put_recipe?: components["schemas"]["ShoppingRecipe"];
+            add_line?: components["schemas"]["ShoppingAddedLine"];
+            tick?: components["schemas"]["ShoppingTick"];
+            remove?: components["schemas"]["ShoppingRemoval"];
+        };
+        /** @description The lines of this recipe become `lines`. One whose `id` is already in the list, whatever it came from, is updated in its place and keeps its tick; a new one arrives at the end, not ticked; the lines of this recipe left out are deleted. Each line has its own `factor`: one whose ingredient is no longer in the fiche, since a reanalysis, keeps the one it had. */
+        ShoppingRecipe: {
+            /** @description The recipe. */
+            item_id: components["schemas"]["Ulid"];
+            /** @description Its title, kept with the lines. */
+            title: string;
+            /** @description The portions shown (RG-108); null when the fiche gives no single number. */
+            portions: number | null;
+            /** @description The ingredients to buy, no `id` twice. */
+            lines: components["schemas"]["ShoppingIngredient"][];
+        };
+        ShoppingIngredient: {
+            /** @description The `id` of the line, chosen by the app. */
+            id: components["schemas"]["Ulid"];
+            name: string;
+            /** @description As the fiche gives it, never recalculated. */
+            quantity: string | null;
+            /**
+             * Format: double
+             * @description What the quantity is multiplied by (RG-108).
+             */
+            factor: number;
+        };
+        /** @description Adds a line typed by hand at the end, not ticked. An `id` already in the list changes nothing. */
+        ShoppingAddedLine: {
+            /** @description The `id` of the line, chosen by the app. */
+            id: components["schemas"]["Ulid"];
+            name: string;
+        };
+        /** @description Ticks or unticks the lines still in the list. */
+        ShoppingTick: {
+            ids: components["schemas"]["Ulid"][];
+            ticked: boolean;
+        };
+        /** @description Deletes the lines still in the list. */
+        ShoppingRemoval: {
+            ids: components["schemas"]["Ulid"][];
+        };
         /** @description The authenticated user's statistics, read in one snapshot of the database (RG-90). */
         Stats: {
             /** @description The number of the user's live items at each processing status, private items included; a deleted item counts nowhere, and a status without items is 0. */
@@ -2961,6 +3092,60 @@ export interface operations {
             404: components["responses"]["NotFound"];
             /** @description `no-feed`, `site-unreachable`. */
             409: components["responses"]["Problem"];
+        };
+    };
+    getShoppingList: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The list, whole. */
+            200: {
+                headers: {
+                    /** @description Always `no-store`. */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShoppingList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    changeShoppingList: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShoppingChanges"];
+            };
+        };
+        responses: {
+            /** @description The list once the changes are applied, whole. */
+            200: {
+                headers: {
+                    /** @description Always `no-store`. */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShoppingList"];
+                };
+            };
+            /** @description `about:blank` for a body that breaks this contract, at any depth (undeclared member, member given twice, data after the value, wrong type, a missing member, null for a member that is not nullable, no change or more than 100, a change with no member beside its `id` or with several, the same line `id` twice in one `put_recipe`, an id that is not a ULID, a number, a list or a text out of its bounds). */
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Unauthorized"];
+            /** @description `about:blank` for a body over 1 MiB, which 100 changes of 500 ids reach: the client sends them in smaller sets, down to one. */
+            413: components["responses"]["Problem"];
         };
     };
     listCategories: {

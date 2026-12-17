@@ -1,10 +1,11 @@
 // A fake server behind the generated client (testing.md, « Appli »): each request to
 // GET /api/sync takes the next scripted answer, recorded with its parameters. The requests about
-// the editions are answered by their path and recorded apart (news-today design D4).
+// the editions and the shopping list are answered by their path and recorded apart (news-today
+// design D4, shopping-list design D3).
 import { createApiClient, type ApiClient } from '@/api/client';
 import { requestSignal } from '@/testing/requestSignal';
 
-import { headOf, type Edition, type SyncPage } from './builders';
+import { headOf, type Edition, type ShoppingLine, type SyncPage } from './builders';
 
 export const TEST_SERVER_URL = 'http://hippo.test';
 export const TEST_TOKEN = 'test-token-0123456789abcdef012345';
@@ -123,10 +124,32 @@ export class FakeEditions extends RequestLog {
   }
 }
 
+const SHOPPING_PATH = '/api/shopping-list';
+
+/** GET /api/shopping-list: the lines of `kept`, or `404` without any, as an older server answers. */
+export class FakeShoppingList extends RequestLog {
+  /** The list of the server; a test changes it between two syncs. */
+  kept: ShoppingLine[] | null = null;
+  private readonly script: Answer[] = [];
+
+  /** Scripts the next answers, before those of `kept`. */
+  answer(...next: Answer[]): this {
+    this.script.push(...next);
+    return this;
+  }
+
+  handle(request: Request): Promise<Response> {
+    const kept = this.kept === null ? answers.status(404) : answers.json({ lines: this.kept });
+    return respond(request, this.record(request), this.script.shift() ?? kept);
+  }
+}
+
 export class FakeSyncServer extends RequestLog {
   readonly client: ApiClient;
   /** Its editions, whose requests are not among `requests`. */
   readonly editions = new FakeEditions();
+  /** Its shopping list, whose requests are not among `requests`. */
+  readonly shopping = new FakeShoppingList();
   /** The highest number of requests in flight at once. */
   maxInFlight = 0;
   /** The answer to a request the script does not cover. */
@@ -160,8 +183,12 @@ export class FakeSyncServer extends RequestLog {
   }
 
   private handle(request: Request): Promise<Response> {
-    if (new URL(request.url).pathname.startsWith(EDITIONS_PATH)) {
+    const { pathname } = new URL(request.url);
+    if (pathname.startsWith(EDITIONS_PATH)) {
       return this.editions.handle(request);
+    }
+    if (pathname === SHOPPING_PATH) {
+      return this.shopping.handle(request);
     }
     const seen = this.record(request);
     this.inFlight += 1;

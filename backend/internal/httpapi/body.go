@@ -46,6 +46,7 @@ var strictBodies = map[string]func() any{
 	lookupFeedPattern:            func() any { return &FeedLookup{} },
 	addFeedPattern:               func() any { return &FeedAdd{} },
 	updateFeedPattern:            func() any { return &FeedPatch{} },
+	changeShoppingListPattern:    func() any { return &ShoppingChanges{} },
 }
 
 // strictBody returns an empty value of the JSON body declared for the operation pattern, or
@@ -59,8 +60,8 @@ func strictBody(pattern string) (any, bool) {
 }
 
 // nonNullMembers lists the members of the strict body of the operation pattern that the
-// contract does not declare nullable; those of the objects nested in it are known by their type
-// (checkNested). encoding/json decodes null into a nil pointer, as if the
+// contract does not declare nullable; those of the objects nested in it, at any depth, are known by
+// their type (checkNested). encoding/json decodes null into a nil pointer, as if the
 // member were absent, so a null there is refused explicitly. The nullable members of a PATCH
 // (nullable.Nullable) tell null from absent themselves.
 func nonNullMembers(pattern string) []string {
@@ -96,6 +97,8 @@ func nonNullMembers(pattern string) []string {
 		return []string{"url", "catalogue_feed", "section", "topic_ids"}
 	case updateFeedPattern:
 		return []string{"active", "address"}
+	case changeShoppingListPattern:
+		return []string{"changes"}
 	default:
 		return nil
 	}
@@ -156,7 +159,7 @@ var (
 // checkMembers fails when raw, already decoded strictly into target (a pointer to a struct), is
 // neither a JSON object nor null, holds a member whose name is not exactly the name of a field
 // of target (case included), holds a member twice, or holds null for one of nonNull. The objects
-// of its lists are checked by checkNested.
+// nested in it are checked by checkNested.
 func checkMembers(raw []byte, target any, nonNull []string) error {
 	if isNull(raw) {
 		return nil // a null body has no member; each operation answers it as the contract says
@@ -206,17 +209,25 @@ func checkObject(raw []byte, typ reflect.Type, refuseNull func(name string, m me
 	return seen, nil
 }
 
-// checkNested checks value, a member of type typ, when it is a list of objects the contract
-// declares (the moves and the orders of a CategoryArrangement): each is an object held to the rules
-// of checkObject, with every member it requires, and null only for a nullable one. Their generated
-// type says both, unlike that of a body whose members are all optional: the tag of a required
-// member has no omitempty, and a nullable one is a nullable.Nullable, a map. Any other value is not
-// checked here.
+// checkNested checks value, a member of type typ, when it is an object the contract declares (the
+// put_recipe of a ShoppingChange) or a list of them (the moves and the orders of a
+// CategoryArrangement): each is an object held to the rules of checkObject, so at any depth, with
+// every member it requires, and null only for a nullable one. Their generated type says both, unlike
+// that of a body whose members are all optional: the tag of a required member has no omitempty, and
+// a nullable one is a nullable.Nullable, a map. Any other value is not checked here: a null, which
+// the object that holds it refuses or not, and a nullable object, which no strict body has
+// (TestStrictBodiesAreWalkedWhole).
 func checkNested(value []byte, typ reflect.Type) error {
 	if typ.Kind() == reflect.Pointer {
 		typ = typ.Elem()
 	}
-	if typ.Kind() != reflect.Slice || typ.Elem().Kind() != reflect.Struct || isNull(value) {
+	if isNull(value) {
+		return nil
+	}
+	if isObject(typ) {
+		return checkDeclared(value, typ)
+	}
+	if typ.Kind() != reflect.Slice || !isObject(typ.Elem()) {
 		return nil
 	}
 	var objects []json.RawMessage
@@ -224,17 +235,31 @@ func checkNested(value []byte, typ reflect.Type) error {
 		return err // defensive: the strict decoding already refused it
 	}
 	for _, object := range objects {
-		seen, err := checkObject(object, typ.Elem(), func(_ string, m member) bool { return m.typ.Kind() != reflect.Map })
-		if err != nil {
+		if err := checkDeclared(object, typ.Elem()); err != nil {
 			return err
-		}
-		for name, m := range declaredMembers(typ.Elem()) {
-			if m.required && !seen[name] {
-				return errMissingMember
-			}
 		}
 	}
 	return nil
+}
+
+// checkDeclared fails when raw is no object of typ as checkNested requires it.
+func checkDeclared(raw []byte, typ reflect.Type) error {
+	seen, err := checkObject(raw, typ, func(_ string, m member) bool { return m.typ.Kind() != reflect.Map })
+	if err != nil {
+		return err
+	}
+	for name, m := range declaredMembers(typ) {
+		if m.required && !seen[name] {
+			return errMissingMember
+		}
+	}
+	return nil
+}
+
+// isObject tells whether a value of typ is written as a JSON object whose members are the fields of
+// typ: a struct, but not one that reads its own JSON, as time.Time does from a string.
+func isObject(typ reflect.Type) bool {
+	return typ.Kind() == reflect.Struct && !reflect.PointerTo(typ).Implements(reflect.TypeFor[json.Unmarshaler]())
 }
 
 // isNull tells whether raw is the JSON null.
@@ -387,6 +412,8 @@ const (
 	lookupFeedPattern  = "POST /api/news/feeds/lookup"
 	addFeedPattern     = "POST /api/news/feeds"
 	updateFeedPattern  = "PATCH /api/news/feeds/{feed_id}"
+	// changeShoppingListPattern is POST /changes (shopping-list, E7-05).
+	changeShoppingListPattern = "POST " + shoppingChangesPath
 	// analyzeItemPattern waits for a direct call to the AI service: up to a few minutes.
 	analyzeItemPattern = "POST /api/items/{item_id}/analyze"
 	// exportPattern streams an archive for as long as bytes flow (markdown-export, E4-10). It

@@ -137,16 +137,10 @@ func TestStrictJSONBodiesMemberNames(t *testing.T) {
 		{lookupFeedPattern, `{"address": "example.com"}`, "address", `"example.com"`, nil},
 		{addFeedPattern, `{"url": "example.com", "section": "general", "topic_ids": []}`, "url", `"example.com"`, nil},
 		{updateFeedPattern, `{"active": true}`, "active", "true", nil},
-	}
-	serve := func(pattern, body string) int {
-		r := httptest.NewRequest(http.MethodPost, "/", strings.NewReader(body))
-		r.Pattern = pattern
-		r.Header.Set("Content-Type", "application/json")
-		w := httptest.NewRecorder()
-		strictJSONBodies(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-			w.WriteHeader(http.StatusNoContent)
-		})).ServeHTTP(w, r)
-		return w.Code
+		{
+			changeShoppingListPattern, `{"changes": []}`, "changes", "[]",
+			[]string{`{"changes": [{"id": "a", "put_recipe": {"item_id": "b", "title": "c", "portions": null, "lines": [{"id": "d", "name": "e", "quantity": null, "factor": 1}]}}]}`},
+		},
 	}
 	covered := map[string]bool{}
 	for _, b := range bodies {
@@ -163,7 +157,7 @@ func TestStrictJSONBodiesMemberNames(t *testing.T) {
 		}
 		t.Run(b.pattern, func(t *testing.T) {
 			for _, body := range append([]string{b.valid, `null`}, b.nullable...) {
-				if code := serve(b.pattern, body); code != http.StatusNoContent {
+				if code := serveStrict(b.pattern, body); code != http.StatusNoContent {
 					t.Errorf("%s answers %d, want it passed on", body, code)
 				}
 			}
@@ -177,7 +171,7 @@ func TestStrictJSONBodiesMemberNames(t *testing.T) {
 				`{"` + b.member + `": ` + b.value + `, "` + b.member + `": null}`,
 				`{"` + b.member + `": null, "` + b.member + `": ` + b.value + `}`,
 			} {
-				if code := serve(b.pattern, body); code != http.StatusBadRequest {
+				if code := serveStrict(b.pattern, body); code != http.StatusBadRequest {
 					t.Errorf("%s answers %d, want 400", body, code)
 				}
 			}
@@ -185,32 +179,100 @@ func TestStrictJSONBodiesMemberNames(t *testing.T) {
 	}
 }
 
-// TestStrictBodiesHaveNoAnonymousField guards declaredMembers, which reads the tags of the
-// fields of a strict body but not the members encoding/json flattens from an anonymous field:
-// a body with one would refuse its own members (design D4 of fix-strict-body-member-names).
-func TestStrictBodiesHaveNoAnonymousField(t *testing.T) {
+// TestStrictJSONBodiesNestedObjects checks that an object of a strict body is held to the same rules
+// at any depth (shopping-list design D2): in a list, in an object of that list, and in a list of
+// that object.
+func TestStrictJSONBodiesNestedObjects(t *testing.T) {
 	t.Parallel()
-	for pattern, newBody := range strictBodies {
-		target := newBody()
-		typ := reflect.TypeOf(target).Elem()
+	const (
+		tick = `"ids": ["a"], "ticked": true`
+		line = `"id": "a", "name": "b", "quantity": null, "factor": 1`
+		put  = `"item_id": "a", "title": "b", "portions": null, "lines": [{` + line + `}]`
+	)
+	inTick := func(members string) string { return `{"changes": [{"id": "c", "tick": {` + members + `}}]}` }
+	inPut := func(members string) string { return `{"changes": [{"id": "c", "put_recipe": {` + members + `}}]}` }
+	inLine := func(members string) string {
+		return inPut(`"item_id": "a", "title": "b", "portions": null, "lines": [{` + members + `}]`)
+	}
+	for _, c := range []struct {
+		name, body string
+		want       int
+	}{
+		{"an object whole", inTick(tick), http.StatusNoContent},
+		{"an object in an object whole", inPut(put), http.StatusNoContent},
+		{"a missing member", inTick(`"ids": ["a"]`), http.StatusBadRequest},
+		{"an empty object", inTick(""), http.StatusBadRequest},
+		{"a null member", inTick(`"ids": ["a"], "ticked": null`), http.StatusBadRequest},
+		{"a null list", inTick(`"ids": null, "ticked": true`), http.StatusBadRequest},
+		{"a member twice", inTick(tick + `, "ticked": true`), http.StatusBadRequest},
+		{"an undeclared member", inTick(tick + `, "note": ""`), http.StatusBadRequest},
+		{"a member in another case", inTick(`"ids": ["a"], "Ticked": true`), http.StatusBadRequest},
+		{"a null object", `{"changes": [{"id": "c", "tick": null}]}`, http.StatusBadRequest},
+		{"an object twice", `{"changes": [{"id": "c", "tick": {` + tick + `}, "tick": {` + tick + `}}]}`, http.StatusBadRequest},
+		{"a missing nullable member", inPut(`"item_id": "a", "title": "b", "lines": [{` + line + `}]`), http.StatusBadRequest},
+		{"a missing member deeper", inLine(`"id": "a", "quantity": null, "factor": 1`), http.StatusBadRequest},
+		{"a missing nullable member deeper", inLine(`"id": "a", "name": "b", "factor": 1`), http.StatusBadRequest},
+		{"a null member deeper", inLine(`"id": "a", "name": null, "quantity": null, "factor": 1`), http.StatusBadRequest},
+		{"a member twice deeper", inLine(line + `, "name": "b"`), http.StatusBadRequest},
+		{"an undeclared member deeper", inLine(line + `, "group": null`), http.StatusBadRequest},
+		{"a member in another case deeper", inLine(`"ID": "a", "name": "b", "quantity": null, "factor": 1`), http.StatusBadRequest},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			if got := serveStrict(changeShoppingListPattern, c.body); got != c.want {
+				t.Errorf("%s answers %d, want %d", c.body, got, c.want)
+			}
+		})
+	}
+}
+
+// serveStrict sends body through strictJSONBodies as a request of pattern: 204 when it is passed on.
+func serveStrict(pattern, body string) int {
+	r := httptest.NewRequest(http.MethodPost, "/", strings.NewReader(body))
+	r.Pattern = pattern
+	r.Header.Set("Content-Type", "application/json")
+	w := httptest.NewRecorder()
+	strictJSONBodies(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusNoContent)
+	})).ServeHTTP(w, r)
+	return w.Code
+}
+
+// TestStrictBodiesAreWalkedWhole guards what checkMembers and checkNested read of the generated
+// types, at any depth. declaredMembers reads the tags of the fields but not the members
+// encoding/json flattens from an anonymous field: a body with one would refuse its own members
+// (design D4 of fix-strict-body-member-names). And checkNested does not go down a nullable object,
+// a map, nor a list of them: a body with one would accept what the contract refuses.
+func TestStrictBodiesAreWalkedWhole(t *testing.T) {
+	t.Parallel()
+	var walk func(t *testing.T, path string, typ reflect.Type)
+	walk = func(t *testing.T, path string, typ reflect.Type) {
+		t.Helper()
 		for i := range typ.NumField() {
 			field := typ.Field(i)
+			at := path + "." + field.Name
 			if field.Anonymous {
-				t.Errorf("%s: %s has the anonymous field %s", pattern, typ.Name(), field.Name)
+				t.Errorf("%s is an anonymous field", at)
 			}
-			// The objects of a list (checkNested).
 			nested := field.Type
-			if nested.Kind() == reflect.Pointer {
+			for nested.Kind() == reflect.Pointer || nested.Kind() == reflect.Slice {
 				nested = nested.Elem()
 			}
-			if nested.Kind() != reflect.Slice || nested.Elem().Kind() != reflect.Struct {
-				continue
-			}
-			for j := range nested.Elem().NumField() {
-				if inner := nested.Elem().Field(j); inner.Anonymous {
-					t.Errorf("%s: %s has the anonymous field %s", pattern, nested.Elem().Name(), inner.Name)
+			if nested.Kind() == reflect.Map {
+				held := nested.Elem()
+				for held.Kind() == reflect.Pointer || held.Kind() == reflect.Slice {
+					held = held.Elem()
+				}
+				if isObject(held) {
+					t.Errorf("%s is a nullable object or list of objects, which checkNested does not check", at)
 				}
 			}
+			if isObject(nested) {
+				walk(t, at, nested)
+			}
 		}
+	}
+	for pattern, newBody := range strictBodies {
+		typ := reflect.TypeOf(newBody()).Elem()
+		walk(t, pattern+": "+typ.Name(), typ)
 	}
 }

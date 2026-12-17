@@ -295,6 +295,7 @@ func runWith(ctx context.Context, args []string, getenv func(string) string, std
 			Store: st, Catalogue: catalogue, CapUSD: newswriting.CapUSD, Location: paris, Now: time.Now, Logger: logger,
 			Finder: finder,
 		}),
+		Shopping:   st,
 		Categories: classification.NewService(st, logger),
 		// The statistics compare the month's spend to the very budget of the analysis guards.
 		Stats: stats.NewService(st, stats.Config{Now: time.Now, Location: paris, BudgetUSD: cfg.MonthlyBudgetUSD}),

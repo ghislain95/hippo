@@ -14,6 +14,7 @@ import { captureFiles } from '@/features/offline/queue/captureFiles';
 import { CaptureQueue } from '@/features/offline/queue/CaptureQueue';
 import { EditionReads } from '@/features/offline/queue/EditionReads';
 import { openQueue } from '@/features/offline/queue/queueSchema';
+import { ShoppingQueue } from '@/features/offline/queue/ShoppingQueue';
 import { WriteQueue } from '@/features/offline/queue/WriteQueue';
 import { copyFingerprint, openCopy } from '@/features/offline/schema';
 import {
@@ -89,6 +90,8 @@ export type Harness = {
   captures: CaptureQueue;
   /** The editions finished of the queue, to read them, and to write one as a killed app did. */
   editionReads: EditionReads;
+  /** The changes of the shopping list of the queue, to read them. */
+  shopping: ShoppingQueue;
   server: FakeSyncServer;
   /** The server of what the replay sends: the item writes and the captures, images included. */
   writes: FakeWrites;
@@ -125,6 +128,7 @@ export async function setUp(
     queue: new WriteQueue(queueDb),
     captures: new CaptureQueue(queueDb),
     editionReads: new EditionReads(queueDb),
+    shopping: new ShoppingQueue(queueDb),
     server,
     writes,
     engine,

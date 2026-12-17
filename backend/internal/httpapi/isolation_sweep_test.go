@@ -241,7 +241,19 @@ func (f fixture) sweepLibrary(t *testing.T, lib *userLibrary, other bool) {
 			Sentences: []store.EditionSentence{{Text: "phrase " + m, Sources: []int{1}}},
 		}}})
 	}
+	// A recipe in the shopping list and a line typed by hand. The other user has one more line; the
+	// change ids are the same for both, as the line ids: a user never meets the other's.
+	put := putRecipe("C01", "R01", "recette "+m, 6, 1.5, ingredient("A01", "ingrédient "+m, "quantité "+m))
+	put["put_recipe"].(members)["item_id"] = lib.privateAnalysed
+	f.changed(t, lib.token, put, addLine("C02", "A21", "course "+m))
+	if other {
+		f.changed(t, lib.token, addLine("C03", sweepOtherLine, "autre course "+m))
+	}
 }
+
+// sweepOtherLine is a line of the shopping list that the other user alone has, and sweepUnknownLine
+// one nobody has.
+const sweepOtherLine, sweepUnknownLine = "A22", "A99"
 
 var (
 	// sweepEditionDay is the day of the edition of each user, the one the sweep runs on.
@@ -417,6 +429,9 @@ var sweepEntries = []sweepEntry{
 				asUnknown("/api/editions/"+unknownEditionDay, ""),
 		}
 	}},
+	{op: "getShoppingList", calls: func(*testing.T, *sweep) []sweepCall {
+		return []sweepCall{sweepGet("the shopping list", shoppingPath, http.StatusOK)}
+	}},
 	{op: "listCategories", calls: func(*testing.T, *sweep) []sweepCall {
 		return []sweepCall{sweepGet("the categories", "/api/categories", http.StatusOK)}
 	}},
@@ -517,6 +532,25 @@ var sweepEntries = []sweepEntry{
 			sweepSend("the user's edition read", http.MethodPut, "/api/editions/"+sweepEditionDay+"/read", "", http.StatusOK),
 			sweepSend("the other user's edition read", http.MethodPut, "/api/editions/"+sweepOtherEditionDay+"/read", "", http.StatusNotFound).
 				asUnknown("/api/editions/"+unknownEditionDay+"/read", ""),
+		}
+	}},
+	{op: "changeShoppingList", write: true, calls: func(t *testing.T, s *sweep) []sweepCall {
+		m := s.user.marker
+		send := func(what string, changes ...members) sweepCall {
+			return sweepSend(what, http.MethodPost, shoppingChanges, members{"changes": changes}.json(t), http.StatusOK)
+		}
+		// The answer echoes the item_id sent: the user's own.
+		put := putRecipe("C13", "R01", "recette "+m, 8, 2, ingredient("A01", "ingrédient "+m, nil), ingredient("A02", "nouveau "+m, nil))
+		put["put_recipe"].(members)["item_id"] = s.user.privateAnalysed
+		foreign := func(what string, body func(line string) members) sweepCall {
+			return send(what, body(sweepOtherLine)).asUnknown(shoppingChanges, members{"changes": []members{body(sweepUnknownLine)}}.json(t))
+		}
+		return []sweepCall{
+			send("the user's list changed", put, addLine("C14", "A23", "course "+m), tickLines("C15", true, "A01", "A21"), removeLines("C16", "A21")),
+			// C03 is the id of a change of the other user, which does not count for the user.
+			send("a change with the id of one of the other user's", addLine("C03", "A24", "course "+m)),
+			foreign("the other user's line ticked", func(line string) members { return tickLines("C"+line[1:], true, line) }),
+			foreign("the other user's line removed", func(line string) members { return removeLines("D"+line[1:], line) }),
 		}
 	}},
 	{op: "createCategory", write: true, calls: func(t *testing.T, s *sweep) []sweepCall {
@@ -1113,7 +1147,7 @@ type sweepState struct {
 
 // stateOf reads everything the API answers the owner of lib: a full sync, the list of items,
 // every item and image by id, the review, the statistics, the lists of categories, tags and
-// content types, the editions, listed then whole, the choices of the watch, and the export's entries.
+// content types, the shopping list, the editions, listed then whole, the choices of the watch, and the export's entries.
 func (s *sweep) stateOf(t *testing.T, lib *userLibrary) sweepState {
 	t.Helper()
 	f := s.f
@@ -1191,7 +1225,7 @@ func (s *sweep) stateOf(t *testing.T, lib *userLibrary) sweepState {
 	}
 	delete(review, "proposed_content_types")
 	st.parts["review"] = normalisedBody(t, canonicalBytes(t, review))
-	for _, path := range []string{"/api/stats", "/api/categories", "/api/tags"} {
+	for _, path := range []string{"/api/stats", "/api/categories", "/api/tags", shoppingPath} {
 		st.parts[path] = string(s.readOK(t, path, lib.token, http.StatusOK))
 	}
 	editions, raw := wantBody[struct {
@@ -1425,7 +1459,7 @@ func sweepScenarios(t *testing.T, operations map[string]contractRoute, reversed 
 					t.Errorf("the leak check misses %s in the other user's own answers: it would prove nothing", want)
 				}
 			}
-			for _, what := range []string{"every item", "a full sync", "the review", "the edition", "the categories", "the tags", "the choices of the watch"} {
+			for _, what := range []string{"every item", "a full sync", "the review", "the edition", "the shopping list", "the categories", "the tags", "the choices of the watch"} {
 				holds := false
 				for _, a := range s.answers {
 					holds = holds || (a.call.what == what && bytes.Contains(a.body, []byte(s.user.marker)))
@@ -1455,8 +1489,9 @@ func sweepScenarios(t *testing.T, operations map[string]contractRoute, reversed 
 				}
 			}
 			// Every operation whose path takes an identifier of a user's data, and every one whose
-			// body or query refers to a category, a tag, a topic or a source, is called with the other user's.
-			want := map[string]bool{"listItems": true, "updateItem": true, "createCategory": true, "arrangeCategories": true, "followTopic": true, "addFeed": true}
+			// body or query refers to a category, a tag, a topic, a source or a line of the list, is called
+			// with the other user's.
+			want := map[string]bool{"listItems": true, "updateItem": true, "createCategory": true, "arrangeCategories": true, "changeShoppingList": true, "followTopic": true, "addFeed": true}
 			for op, route := range operations {
 				for _, param := range []string{"{item_id}", "{asset_id}", "{category_id}", "{tag_id}", "{date}", "{topic_id}", "{feed_id}"} {
 					if strings.Contains(route.path, param) {
