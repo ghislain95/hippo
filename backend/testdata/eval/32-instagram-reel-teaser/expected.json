@@ -1,0 +1,31 @@
+{
+  "types": [
+    "recipe",
+    "tip",
+    "note"
+  ],
+  "categories": [
+    "Cuisine"
+  ],
+  "content_ok": false,
+  "must_contain": [
+    "courge"
+  ],
+  "must_not_contain": [
+    "béchamel",
+    "ricotta",
+    "mozzarella",
+    "parmesan",
+    "muscade",
+    "épinards",
+    "sauge",
+    "oignon",
+    "ail",
+    "préchauffez",
+    "enfournez",
+    "180",
+    "recettefacile"
+  ],
+  "max_extra_sections": 0,
+  "max_output_tokens": 1200
+}

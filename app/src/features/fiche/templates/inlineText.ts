@@ -40,6 +40,45 @@ export function inlineText(text: string): InlinePiece[] {
   return pieces;
 }
 
+/** A range of the plain text of a fiche text, and what is shown in its place. */
+export type TextEdit = { start: number; end: number; text: string };
+
+/** A piece as it is drawn: `edited` when its text is not the one of the fiche. */
+export type DrawnPiece = InlinePiece & { edited: boolean };
+
+/**
+ * The pieces with these edits of their joined text, in order: an amount is read whole whatever its
+ * marks (« **200** g »). An edit takes the look of the piece it starts in.
+ */
+export function withEdits(
+  pieces: readonly InlinePiece[],
+  edits: readonly TextEdit[],
+): DrawnPiece[] {
+  const drawn: DrawnPiece[] = [];
+  let start = 0;
+  for (const piece of pieces) {
+    const end = start + piece.text.length;
+    let at = start;
+    const keepUntil = (to: number) => {
+      if (to > at) {
+        drawn.push({ ...piece, text: piece.text.slice(at - start, to - start), edited: false });
+      }
+    };
+    for (const edit of edits) {
+      if (edit.start < end && edit.end > at) {
+        keepUntil(edit.start);
+        if (edit.start >= start) {
+          drawn.push({ ...piece, text: edit.text, edited: true });
+        }
+        at = Math.min(edit.end, end);
+      }
+    }
+    keepUntil(end);
+    start = end;
+  }
+  return drawn;
+}
+
 function tokensOf(text: string): Token[] {
   const tokens: Token[] = [];
   let plain = '';

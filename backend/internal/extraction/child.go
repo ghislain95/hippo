@@ -59,10 +59,13 @@ type childRequest struct {
 	URL         string `json:"url"`
 	Title       string `json:"title"`
 	Host        string `json:"host"`
-	// Format is formatPDF for a PDF, formatYouTube for a video page; "" for a page.
+	// Format is formatPDF for a PDF, formatYouTube for a video page, formatInstagram for the embed
+	// page of a reel or post; "" for a page.
 	Format string `json:"format,omitempty"`
 	// VideoID is the video whose player data a video page is read for.
 	VideoID string `json:"video_id,omitempty"`
+	// PostID is the reel or post whose caption an embed page is read for.
+	PostID string `json:"post_id,omitempty"`
 	// DeadlineMS is when the child answers with what it read of a PDF, in milliseconds.
 	DeadlineMS int64 `json:"deadline_ms,omitempty"`
 }
@@ -124,9 +127,12 @@ func runChild(stdin io.Reader, stdout io.Writer, opts childOptions) int {
 		if err != nil {
 			return childExitInput
 		}
-		if req.Format == formatYouTube {
+		switch req.Format {
+		case formatYouTube:
 			out = readYouTube(body, req.VideoID, l)
-		} else {
+		case formatInstagram:
+			out = readInstagram(body, req.PostID, l)
+		default:
 			out = readPage(body, req.ContentType, pageURL, l)
 		}
 	}
@@ -210,6 +216,10 @@ var childReasons = map[string]map[string]map[string]bool{
 	formatYouTube: {
 		ModeFallback: {reasonOK: true, reasonNoMetadata: true},
 	},
+	formatInstagram: {
+		ModeFull:     {reasonOK: true},
+		ModeFallback: {reasonNoCaption: true},
+	},
 }
 
 // spec describes the child for one page, or for one PDF given as descriptor 3; its
@@ -254,6 +264,17 @@ func (r *pageReader) readYouTube(ctx context.Context, resp response, id string, 
 	out, err := r.run(ctx, req, resp.Body, nil, func(reason string) outcome { return fallback(reason, l) })
 	out.Format = formatYouTube
 	return out, err
+}
+
+// readInstagram reads the embed page of resp for the caption of the reel or post id, for the link l,
+// in a child process. Its errors are those of read; a child that fails gives the fallback of l with
+// the reason of its failure.
+func (r *pageReader) readInstagram(ctx context.Context, resp response, id string, l link) (outcome, error) {
+	req := childRequest{
+		ContentType: resp.ContentType, URL: resp.URL.String(), Title: l.title, Host: l.host,
+		Format: formatInstagram, PostID: id,
+	}
+	return r.run(ctx, req, resp.Body, nil, func(reason string) outcome { return fallback(reason, l) })
 }
 
 // readPDF reads the PDF of file, served from final, for the link l in a child process, which

@@ -99,8 +99,8 @@ var update = flag.Bool("update", false, "rewrite testdata/wire.golden.json")
 //
 //	go test ./internal/analysis/schema -run TestWireGolden -update
 //
-// This one gave 102 valid fiches of 102 plays on 2026-12-17 (2026-12-17-prompt-v9.md, -v9-2.md and
-// -v9-3.md in testdata/eval/reports, at the root of the backend).
+// This one gave 111 valid fiches of 111 plays on 2026-12-17 (2026-12-17-prompt-v10-2.md and -v10-3.md
+// in testdata/eval/reports, at the root of the backend).
 func TestWireGolden(t *testing.T) {
 	const file = "testdata/wire.golden.json"
 	var got bytes.Buffer
@@ -216,7 +216,7 @@ func TestWireDescriptions(t *testing.T) {
 	}
 	for path, want := range map[string]string{
 		"/title":         "Titre clair et informatif, en français sauf nom propre ou titre officiel. Pas de titre racoleur. Jamais vide. 160 caractères au plus.",
-		"/content_issue": "Si content_ok est false : ce qui manque, en une phrase. Sinon chaîne vide. 200 caractères au plus.",
+		"/content_issue": "Si content_ok est false : ce qui manque, en une phrase. Sinon chaîne vide. 300 caractères au plus.",
 		"/tags[]":        "40 caractères au plus.",
 		"/tags": "2 à 5 tags. Réutiliser en priorité les tags existants. Nouveau tag : minuscules, mots séparés par des tirets, sans accent. " +
 			"Au moins 2 entrées. 5 entrées au plus. Sans doublon.",

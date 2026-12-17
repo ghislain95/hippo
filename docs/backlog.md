@@ -570,20 +570,26 @@ RG-35, RG-37, RG-39, RG-103 · ADR-0006, ADR-0011, ADR-0043
 
 ### E7-03 — Légende d'un reel et coût d'une analyse · M
 
-RG-105
+RG-104 · RG-105 · ADR-0045
 
 Deux moitiés, séparées le 17 décembre 2026 :
 
-- La légende entière d'un reel public est lue sans compte Instagram, avec ses retours à la ligne, et compte comme un vrai contenu : change `reel-caption`.
+- ✅ La légende entière d'un reel public est lue sans compte Instagram (RG-104, [ADR-0045](adr/0045-legende-des-reels-sans-compte.md)) : terminé le 17 décembre 2026 par le change `reel-caption` ([archive](../openspec/changes/archive/2026-12-17-reel-caption/proposal.md)). Essai sur 14 vrais reels : 14 légendes entières. Les publications (`/p/`) ne sont pas vérifiées.
 - ✅ La fiche montre le coût de son analyse : terminé le 17 décembre 2026 par le change `analysis-cost` ([archive](../openspec/changes/archive/2026-12-17-analysis-cost/proposal.md)). L'appli est à réinstaller pour voir la ligne.
 
 ### E7-04 — Images et voix d'un reel · L
 
 - Les images utiles de la vidéo vont à l'IA ; la voix est transcrite par Voxtral, jamais pour un élément privé (RG-12).
+- But de l'épic (Ghislain, 17 décembre 2026) : la fiche d'un reel est complète même quand l'information est seulement dite ou montrée. Vient juste après E7-03, dont la mention « contenu partiel » n'est qu'une étape.
 
 ### E7-05 — Portions et liste de courses · M
 
-- Changer le nombre de portions recalcule les quantités ; les ingrédients s'ajoutent à une liste de courses.
+RG-108 · RG-109
+
+Cadrée avec Ghislain le 17 décembre 2026, en deux moitiés :
+
+- ✅ Changer le nombre de portions recalcule les quantités, dans la fiche, dans « Pas à pas » et dans les étapes, sans IA (RG-108) : terminé le 17 décembre 2026 par le change `recipe-portions` ([archive](../openspec/changes/archive/2026-12-17-recipe-portions/proposal.md)). L'appli est à réinstaller.
+- Les ingrédients s'ajoutent à une liste de courses, ouverte depuis la Bibliothèque, rangée par rayon du magasin, lisible et modifiable sans réseau (RG-109) : change `shopping-list`.
 
 ## E8 — Veille (V2)
 
@@ -624,7 +630,7 @@ Sans détail pour l'instant ; chaque ligne deviendra un epic le moment venu. La 
 | --- | --- |
 | V1.5 | Recherche sémantique (embeddings locaux) et recherche hybride |
 | V1.5 | Éléments liés |
-| V1.5 | Extraction des reels Instagram (ADR-0025) : epic E7 |
+| V1.5 | Extraction des reels Instagram ([ADR-0045](adr/0045-legende-des-reels-sans-compte.md)) : epic E7 |
 | V1.5 | Transcription des vidéos YouTube (ADR-0037), avec l'outil des reels |
 | V1.5 | Découpage des contenus très longs |
 | V1.5 ou plus tard | Mémo vocal transcrit |
