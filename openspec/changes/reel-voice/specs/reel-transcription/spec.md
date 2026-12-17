@@ -74,7 +74,7 @@ The transcription service SHALL receive the name of the model and one file: the 
 - **THEN** that address received no request, and the voice is `unavailable`
 
 ### Requirement: A private item is never listened to
-A private reel SHALL cause no request to Instagram at its analysis, none to the transcription service, and no byte of it to the analysis service, whatever its status. Its privacy MUST be read again before the page, before the video, and in the transaction that lets its sound leave (RG-12, RG-14, RG-106, ADR-0023).
+A private reel SHALL cause no request to Instagram at its analysis, none to the transcription service, and no byte of it to the analysis service, whatever its status. Its privacy MUST be read again before the page, before the video, and in the transaction that lets its sound leave. A reel kept as a link alone (RG-125) SHALL cause none of them either (RG-12, RG-14, RG-106, RG-125, ADR-0023).
 
 #### Scenario: A private reel sends no byte to anyone
 - **GIVEN** private reels at `extracted`, `analyzed` and `failed`, already extracted, with distinctive captions, and one public page
@@ -105,6 +105,11 @@ A private reel SHALL cause no request to Instagram at its analysis, none to the 
 - **GIVEN** a public reel deleted while the transcription service answers
 - **WHEN** the answer comes
 - **THEN** the tombstone holds no transcript, and the cost counts in the month's spend
+
+#### Scenario: A reel in link alone is never listened to
+- **GIVEN** a reel kept as a link alone, since its site refuses the AI
+- **WHEN** the nightly pass runs, then the user asks for an immediate analysis
+- **THEN** Instagram, the transcription service and the analysis service received no request
 
 ### Requirement: A reel too long or too heavy is not listened to
 A reel whose page announces more than 300 seconds SHALL not be downloaded, and a sound that lasts more than 300 seconds, counted from its packets and the rate of its own configuration, SHALL not be sent, whatever its file or its page announces. A video of more than 80 MiB SHALL be given up, once for all (RG-106).

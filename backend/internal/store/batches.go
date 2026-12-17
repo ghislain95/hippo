@@ -64,25 +64,27 @@ func (s *Store) HasBatchWithoutCost(ctx context.Context, userID string) (bool, e
 	return found, nil
 }
 
-// MonthSpend returns the recorded cost of userID's batches, immediate analyses and calls of the
-// editions created in [from, to), in US dollars: the caller gives the bounds of the Paris calendar
-// month. A batch counts in the month it was created (sent), whenever it ends; an immediate
-// analysis and a call of an edition in the month they were sent, the latter at its highest cost
-// until its answer. The nightly guard and the guard of an immediate analysis both read it (RG-81,
-// design.md D3 of nightly-batch, D11 of analyze-and-retry, D4 of news-writing).
+// MonthSpend returns the recorded cost of userID's batches, immediate analyses, transcriptions of
+// reels and calls of the editions created in [from, to), in US dollars: the caller gives the bounds
+// of the Paris calendar month. A batch counts in the month it was created (sent), whenever it ends;
+// any other call in the month it was sent, a transcription and a call of an edition at their
+// highest cost until their answer. The nightly guard and the guard of an immediate analysis both read it (RG-81,
+// design.md D3 of nightly-batch, D11 of analyze-and-retry, D4 of news-writing, D7 of reel-voice).
 func (s *Store) MonthSpend(ctx context.Context, userID string, from, to time.Time) (float64, error) {
 	return monthSpend(ctx, s.db, userID, from, to)
 }
 
 // monthSpend is the one SQL text of the month's spend, read by MonthSpend for the budget guards,
-// by Stats in its snapshot (stats design D3) and by ReserveEditionCall in its transaction.
+// by Stats in its snapshot (stats design D3), by ReserveEditionCall and by ReserveTranscription in
+// their transactions.
 func monthSpend(ctx context.Context, db querier, userID string, from, to time.Time) (float64, error) {
 	var spent float64
 	lo, hi := from.UTC().Format(TimeLayout), to.UTC().Format(TimeLayout)
 	if err := db.QueryRowContext(ctx,
 		`SELECT (SELECT COALESCE(SUM(cost_usd), 0) FROM batches WHERE user_id = ?1 AND created_at >= ?2 AND created_at < ?3)
 		      + (SELECT COALESCE(SUM(cost_usd), 0) FROM analysis_calls WHERE user_id = ?1 AND created_at >= ?2 AND created_at < ?3)
-		      + (SELECT COALESCE(SUM(cost_usd), 0) FROM edition_calls WHERE user_id = ?1 AND created_at >= ?2 AND created_at < ?3)`,
+		      + (SELECT COALESCE(SUM(cost_usd), 0) FROM edition_calls WHERE user_id = ?1 AND created_at >= ?2 AND created_at < ?3)
+		      + (SELECT COALESCE(SUM(cost_usd), 0) FROM transcription_calls WHERE user_id = ?1 AND created_at >= ?2 AND created_at < ?3)`,
 		userID, lo, hi).Scan(&spent); err != nil {
 		return 0, fmt.Errorf("read month spend: %w", err)
 	}

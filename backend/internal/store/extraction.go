@@ -3,7 +3,6 @@ package store
 import (
 	"context"
 	"database/sql"
-	"errors"
 	"fmt"
 )
 
@@ -185,19 +184,4 @@ func (s *Store) WriteExtraction(ctx context.Context, userID, itemID string, e Ex
 		return false, fmt.Errorf("write extraction: %w", err)
 	}
 	return queued, nil
-}
-
-// ItemContent returns the extracted content of the item id of userID, nil when it has none, or
-// ErrNotFound.
-func (s *Store) ItemContent(ctx context.Context, userID, id string) (*string, error) {
-	var content sql.Null[string]
-	err := s.db.QueryRowContext(ctx,
-		`SELECT content_text FROM items WHERE user_id = ? AND id = ? AND deleted_at IS NULL`, userID, id).Scan(&content)
-	if errors.Is(err, sql.ErrNoRows) {
-		return nil, ErrNotFound
-	}
-	if err != nil {
-		return nil, fmt.Errorf("read item content: %w", err)
-	}
-	return ptr(content), nil
 }

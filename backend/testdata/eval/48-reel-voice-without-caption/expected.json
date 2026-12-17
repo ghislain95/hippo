@@ -1,0 +1,27 @@
+{
+  "types": [
+    "tip",
+    "tutorial"
+  ],
+  "categories": [
+    "Maison & quotidien",
+    "Maison & quotidien › Ménage",
+    "Maison & quotidien › Astuces pratiques"
+  ],
+  "content_ok": true,
+  "must_contain": [
+    "30",
+    "10",
+    "bicarbonate",
+    "huile",
+    "plastique"
+  ],
+  "must_not_contain": [
+    "absentes de ce reel",
+    "alcool",
+    "vinaigre"
+  ],
+  "max_extra_sections": 0,
+  "max_missing_facts": 0,
+  "max_output_tokens": 1500
+}

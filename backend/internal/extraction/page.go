@@ -61,6 +61,7 @@ type response struct {
 	Format      string // formatHTML, formatPDF or formatOther; "" before the headers
 	Body        []byte // nil when TooLarge or a PDF, the first bytes only of formatOther or a long feed
 	PDF         *tempFile
+	Video       *tempFile // of modeVideo
 	TooLarge    bool
 	URL         *url.URL // the final URL, after redirects; the last one asked when none answered
 	// ETag and LastModified are the validators the site gave, "" when absent.
@@ -83,6 +84,8 @@ type outcome struct {
 	EmbedStatus  int    // the HTTP status of that embed page, 0 when there was no answer
 	Format       string // formatPDF, formatYouTube or formatInstagram, logged; "" otherwise
 	Extraction   store.Extraction
+	// Video is what the embed page of a reel says of its video, read for it alone.
+	Video *reelMedia
 
 	needsPage bool // the answer is an HTML page: readPage decides, in the reading process
 	needsPDF  bool // the answer is a PDF: the reading process reads its file

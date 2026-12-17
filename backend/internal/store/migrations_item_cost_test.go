@@ -10,12 +10,13 @@ import (
 	"github.com/ghislain95/hippo/backend/internal/store/storetest"
 )
 
-// withoutNewColumns is lines, a dump of a migrated database, without what the migrations 22 and 23
-// gave each item: no cost, and no refusal of the AI.
+// withoutNewColumns is lines, a dump of a migrated database, without what the migrations 22 to
+// 24 gave each item: no cost, no refusal of the AI and no voice.
 func withoutNewColumns(lines []string) []string {
 	out := make([]string, len(lines))
 	for i, line := range lines {
-		out[i] = strings.TrimSuffix(line, ", analysis_cost_micro_usd=<nil>, link_only=0")
+		out[i] = strings.TrimSuffix(line, ", analysis_cost_micro_usd=<nil>, link_only=0"+
+			", voice_outcome=<nil>, voice_at=<nil>, transcript=<nil>, transcript_model=<nil>")
 	}
 	return out
 }

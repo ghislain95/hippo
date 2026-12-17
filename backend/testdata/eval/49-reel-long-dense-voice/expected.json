@@ -1,0 +1,33 @@
+{
+  "types": [
+    "tutorial",
+    "tech_article",
+    "resource"
+  ],
+  "categories": [
+    "Infra & DevOps",
+    "Infra & DevOps › Auto-hébergement",
+    "Infra & DevOps › Conteneurs & orchestration"
+  ],
+  "content_ok": true,
+  "must_contain": [
+    "Pellicine",
+    "3.2",
+    "3.1",
+    "PELLICINE_WORKERS",
+    "--dry-run",
+    "--keep-originals",
+    "pellicine pause",
+    "pellicine repair",
+    "pellicine export-db",
+    "pellicine unlock"
+  ],
+  "must_not_contain": [
+    "Immich",
+    "PhotoPrism",
+    "Synology",
+    "GitHub"
+  ],
+  "max_missing_facts": 8,
+  "max_output_tokens": 5000
+}

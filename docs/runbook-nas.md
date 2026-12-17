@@ -205,6 +205,7 @@ Conventions de ce document :
    | --- | --- |
    | `API_TOKEN` | le token du point 2 |
    | `ANTHROPIC_API_KEY` | **vide** en phase 1 (section 4) : rien ne peut partir vers l'IA |
+   | `MISTRAL_API_KEY` | facultative, à **ajouter** (le fichier d'exemple ne la donne qu'en commentaire) : la clé de la voix des reels, section 13. Sans cette ligne, aucun reel n'est écouté et tout le reste marche |
    | `BATCH_SCHEDULE` | `"0 2 * * *"` (heure de Paris) |
    | `BACKUP_SCHEDULE` | `"0 3 * * *"` (heure de Paris) ; seule la forme quotidienne `M H * * *` est acceptée, toute autre empêche Hippo de démarrer |
    | `BACKUP_HOST_DIR` | `/<volume>/Sauvegardes/hippo`, le dossier de la section 1, point 4 ; obligatoire, le compose refuse de démarrer sans. Jamais `BACKUP_DIR` ni `DATA_DIR` dans ce fichier : l'image les fixe |
@@ -677,6 +678,7 @@ Juste avant, une ligne `purge tombstones` : les suppressions de plus de 30 jours
 | Rien n'est analysé la nuit | `ANTHROPIC_API_KEY` vide ? budget du mois atteint (RG-81) ? NAS éteint à 2 h ? Lire la ligne `analysis pass` (son `outcome`) |
 | L'interface montre `healthy` mais rien ne répond par Tailscale | le conteneur Tailscale a été redémarré seul, ou a planté et été relancé par Docker : redémarrer les deux conteneurs en SSH (section 6) |
 | Aucune ligne `news round` depuis plus de 2 heures, ou une ligne `news source failing` | section 12 |
+| Aucun reel n'est écouté, ou une ligne `reel voice` avec `unavailable` | section 13 |
 | Pas de ligne `news edition made` le matin | section 12, « L'édition du matin » |
 | Pas de ligne de la nuit dans le journal de mise à jour | NAS éteint à 4 h (pas de rattrapage) ; ligne cron ou script effacés par une mise à jour d'UGOS, ou `cron` arrêté : section 11, « Après chaque mise à jour d'UGOS » ; sinon le script s'est arrêté avant d'écrire : le lancer à la main (section 11, « Mettre en marche », point 2) et lire ce qu'il affiche |
 | `failed` dans le journal de mise à jour | le tableau des `reason`, section 11 |
@@ -975,3 +977,65 @@ La ligne `news source failing` n'est écrite qu'une fois, au début de la panne.
 **Couper le relevé**, et l'édition avec lui : mettre `NEWS_ENABLED=false` dans `infra/docker-compose.yml` par une PR ([`infra/CLAUDE.md`](../infra/CLAUDE.md#invariants-vérifiés-par-make-check-infra) dit quoi changer avec). La mise à jour de nuit l'installe. Ne pas modifier le compose sur le NAS : la mise à jour suivante le remplace. Les articles et les éditions déjà gardés s'effacent quand même après 30 jours. L'appli, elle, dit encore quelques jours que l'édition n'est pas arrivée ou qu'il n'y en a pas ; elle ne montre plus rien de l'édition quand la dernière a plus de 7 jours.
 
 **Place occupée** : environ 32 Mo de plus dans la base, 68 Mo au pire (estimation du 15 décembre 2026), recopiés dans chaque sauvegarde (section 9).
+
+## 13. Voix des reels
+
+Juste avant d'analyser un reel public, Hippo en télécharge la vidéo, en sort le son et l'envoie à Mistral, qui en écrit la transcription (RG-106, [ADR-0046](adr/0046-voix-des-reels-par-voxtral.md)). Il lui faut une clé, facultative : la mise à jour de nuit ne l'attend jamais.
+
+### La clé, dans la console de Mistral (une fois)
+
+1. Une clé **pour le NAS seul** (nommée par exemple `hippo-nas`), avec **sa propre limite de dépense**. La ranger dans le gestionnaire de mots de passe.
+2. Crédits prépayés, **sans recharge automatique**.
+3. Admin › Privacy : l'utilisation des données pour l'entraînement **coupée**. Mistral garde tout de même le son 30 jours, pour surveiller les abus ; accepté, ce sont des reels publics.
+4. Supprimer la clé qui a servi aux essais.
+
+### Poser la clé
+
+**Le mieux est avant la mise à jour** qui apporte la voix : le compose en place ignore une ligne qu'il ne connaît pas. NAS :
+
+```bash
+sudo vi "$HIPPO_DIR/.env"
+```
+
+Ajouter une ligne à la fin : `MISTRAL_API_KEY=<la clé>`. Puis vérifier que le fichier est resté à root seul :
+
+```bash
+sudo ls -ln "$HIPPO_DIR/.env"
+```
+
+Attendu : `-rw-------`, propriétaire `0 0`, sans `+`. Rien à redémarrer : la mise à jour de 4 h installe le nouveau compose, et les reels sont écoutés à partir de la nuit suivante.
+
+**Si la mise à jour est déjà passée** : la même ligne, puis, comme pour tout `up -d` à la main, le frein à main d'abord (section 11). Dans `.env`, `HIPPO_IMAGE_TAG=sha-<7 caractères de la version en place>`, puis :
+
+```bash
+sudo docker compose -f "$HIPPO_DIR/docker-compose.yml" up -d && sleep 20 && sudo docker compose -f "$HIPPO_DIR/docker-compose.yml" logs --tail 20 hippo
+```
+
+Attendu : `hippo started`, et **plus** la ligne `no MISTRAL_API_KEY: the voice of reels is not listened to`. Remettre ensuite `HIPPO_IMAGE_TAG=latest`, sans relancer `up -d`.
+
+**Pour arrêter d'écouter** : effacer la ligne, puis la même commande. Les transcriptions déjà écrites restent.
+
+### Lire les lignes
+
+```bash
+sudo docker compose -f "$HIPPO_DIR/docker-compose.yml" logs --since 24h hippo | grep '"msg":"reel voice"'
+```
+
+Une ligne par reel écouté : `outcome` dit comment, `reason` pourquoi, `seconds` et `cost_usd` ce que l'écoute a compté. Le reel est analysé dans tous les cas, sur sa légende quand la voix manque.
+
+| `outcome`, `reason` | Sens | Que faire |
+| --- | --- | --- |
+| `read`, `no_speech`, `no_video`, `too_long`, `too_large` | définitif : voix lue, rien de dit, pas de vidéo, plus de 5 minutes, plus de 80 Mio | rien |
+| `unavailable`, `service_status` avec `http_status` 401 | clé refusée : les autres reels de la nuit ne sont pas écoutés | vérifier la ligne du `.env`, en poser une neuve |
+| `unavailable`, `service_status` avec `http_status` 402 ou 429 | crédits épuisés, limite de dépense de la clé atteinte, ou service saturé | la console de Mistral |
+| `unavailable`, `service_status` avec un autre 4xx, toutes les nuits | le modèle a changé de nom ou de comportement : c'est une préversion publique | le signaler : il est livré avec l'image |
+| `unavailable`, `service_timeout`, `service_no_answer`, ou `http_status` 5xx | panne de Mistral : une seule attente et un seul coût par nuit | rien ; les reels sont réécoutés à leur prochaine analyse |
+| `unavailable`, `service_down` ou `instagram_down` | pas demandé : le service, ou Instagram, avait déjà refusé cette nuit-là | lire la première ligne de la nuit |
+| `unavailable`, `instagram_login` ou `instagram_wait` | Instagram demande un compte ou d'attendre | rien la première fois ; chaque nuit, le signaler |
+| `unavailable`, `page_…` ou `video_…` | page ou vidéo pas lue | rien ; plusieurs nuits de suite, le signaler |
+| `unavailable`, `no_time_left` | plus assez de temps pour ce reel, ou pour cette nuit (30 minutes en tout) | rien |
+| `unreadable`, `sound_…` ou `service_undecodable` | son que Hippo ou Mistral ne sait pas lire | le signaler avec la ligne : elle ne contient ni adresse, ni texte |
+| `budget` | l'écoute aurait fait atteindre le budget du mois (RG-81) | rien, ou augmenter `MONTHLY_BUDGET_USD` |
+| `failed`, `item_cost_not_added` | la base a refusé une écriture | section 10, et vérifier la place du volume |
+
+Un reel `unavailable`, `unreadable` ou `budget` n'est réécouté qu'à sa prochaine analyse, jamais tout seul : « Analyser maintenant » ou « Relancer » dans l'appli.

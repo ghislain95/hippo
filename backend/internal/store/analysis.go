@@ -8,7 +8,7 @@ import (
 )
 
 // AnalysisQueueItem is an item waiting for the nightly batch, with what its message to the AI
-// needs except its content, read one item at a time with ItemContent while the request is
+// needs except its content, read one item at a time with ItemSource while the request is
 // written, so that a single content is in memory at once.
 type AnalysisQueueItem struct {
 	ID                string
@@ -29,24 +29,28 @@ type AnalysisQueueItem struct {
 	// Status is the item's status: always extracted as AnalysisQueue selects it; any status as
 	// ItemForAnalysis reads it, so that an immediate analysis refuses what it may not send.
 	Status string
-	Assets []Asset // never nil
+	// VoiceOutcome is how the voice of a reel was listened to, nil when it never was (RG-106).
+	VoiceOutcome *string
+	Assets       []Asset // never nil
 }
 
 // analysisItemColumns are the columns of an AnalysisQueueItem, read by scanAnalysisItem.
 const analysisItemColumns = `id, kind, url, site_name, title, extraction_mode, content_truncated, user_note, incomplete_retried,
-	is_private, link_only, status`
+	is_private, link_only, status, voice_outcome`
 
 // scanAnalysisItem reads the analysisItemColumns of a row, without the assets.
 func scanAnalysisItem(scan func(dest ...any) error) (AnalysisQueueItem, error) {
 	var (
 		item                                AnalysisQueueItem
 		url, siteName, extractionMode, note sql.Null[string]
+		voice                               sql.Null[string]
 	)
 	if err := scan(&item.ID, &item.Kind, &url, &siteName, &item.Title, &extractionMode, &item.ContentTruncated,
-		&note, &item.IncompleteRetried, &item.IsPrivate, &item.LinkOnly, &item.Status); err != nil {
+		&note, &item.IncompleteRetried, &item.IsPrivate, &item.LinkOnly, &item.Status, &voice); err != nil {
 		return AnalysisQueueItem{}, err
 	}
 	item.URL, item.SiteName, item.ExtractionMode, item.UserNote = ptr(url), ptr(siteName), ptr(extractionMode), ptr(note)
+	item.VoiceOutcome = ptr(voice)
 	return item, nil
 }
 
@@ -54,7 +58,7 @@ func scanAnalysisItem(scan func(dest ...any) error) (AnalysisQueueItem, error) {
 // nightly batch reads of a queued item, its privacy, its refusal of the AI and its status, whatever
 // they are, so that the caller refuses what it may not send (RG-12, RG-33, RG-125; design D4 of
 // analyze-and-retry). It returns ErrNotFound for an unknown, deleted or another user's item
-// (RG-90). Its content is read apart, with ItemContent.
+// (RG-90). Its content is read apart, with ItemSource.
 func (s *Store) ItemForAnalysis(ctx context.Context, userID, id string) (AnalysisQueueItem, error) {
 	row := s.db.QueryRowContext(ctx,
 		`SELECT `+analysisItemColumns+` FROM items WHERE user_id = ? AND id = ? AND deleted_at IS NULL`, userID, id)

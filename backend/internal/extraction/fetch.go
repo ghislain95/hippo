@@ -60,6 +60,9 @@ const (
 	// modeFeed reads the body in memory whatever its type and keeps its first MaxFeedSize
 	// bytes, TooLarge set beyond. A feed of the watch (feed.go).
 	modeFeed
+	// modeVideo streams the body to a temporary file whatever its type, up to MaxVideoSize,
+	// TooLarge beyond, and follows redirects to https only. The video of a reel (reel.go).
+	modeVideo
 )
 
 // fetchRequest are the options of one download.
@@ -221,11 +224,14 @@ func (f *fetcher) fetch(ctx context.Context, target *url.URL, req fetchRequest) 
 		return response{URL: &clean}, fmt.Errorf("fetch: %w", err)
 	}
 	last := httpReq.URL
-	client := &http.Client{Transport: f.transport, Jar: jar, CheckRedirect: func(req *http.Request, via []*http.Request) error {
-		if err := checkRedirect(req, via); err != nil {
+	client := &http.Client{Transport: f.transport, Jar: jar, CheckRedirect: func(next *http.Request, via []*http.Request) error {
+		if err := checkRedirect(next, via); err != nil {
 			return err
 		}
-		last = req.URL
+		if req.Mode == modeVideo && next.URL.Scheme != "https" {
+			return errScheme
+		}
+		last = next.URL
 		return nil
 	}}
 	resp, err := client.Do(httpReq)
@@ -251,9 +257,11 @@ func (f *fetcher) fetch(ctx context.Context, target *url.URL, req fetchRequest) 
 		// the error wraps the context's, so that classify tells a timeout from a stop. Too large
 		// stands: more than the limit was read.
 		out.Body = nil
-		if out.PDF != nil {
-			_ = out.PDF.Close() // no name: closing frees the data, there is nothing to flush
-			out.PDF = nil
+		for _, file := range []**tempFile{&out.PDF, &out.Video} {
+			if *file != nil {
+				_ = (*file).Close() // no name: closing frees the data, there is nothing to flush
+				*file = nil
+			}
 		}
 		return out, fmt.Errorf("fetch: read body: %w", ctx.Err())
 	}
@@ -267,6 +275,11 @@ func (f *fetcher) readBody(resp *http.Response, mode fetchMode, out response) (r
 	}
 	if mode == modeFeed {
 		return readFeed(resp.Body, out)
+	}
+	if mode == modeVideo {
+		var err error
+		out.Video, out.TooLarge, err = f.download(resp.Body, resp.ContentLength, MaxVideoSize)
+		return out, err
 	}
 	if mode == modePage && mediaTypeOf(out.ContentType) == "application/pdf" && resp.ContentLength > MaxPDFSize {
 		// Announced too large: not a byte of the body is read.
@@ -283,7 +296,8 @@ func (f *fetcher) readBody(resp *http.Response, mode fetchMode, out response) (r
 	}
 	switch {
 	case out.Format == formatPDF && mode == modePage:
-		return f.downloadPDF(body, resp.ContentLength, out)
+		out.PDF, out.TooLarge, err = f.download(body, resp.ContentLength, MaxPDFSize)
+		return out, err
 	case out.Format == formatHTML:
 		// The limit applies to the decompressed stream: a gzip bomb or a lying Content-Length
 		// stops at the limit.
@@ -329,39 +343,35 @@ func readFeed(body io.Reader, out response) (response, error) {
 	return out, nil
 }
 
-// downloadPDF copies the body of a PDF to a temporary file without name, up to MaxPDFSize of
-// the decompressed stream: the memory of the service does not grow with the PDF. A volume
-// without room for it, or a failure to create or write the file, wraps errStorage; a failure
-// to read the body is the site's.
-func (f *fetcher) downloadPDF(body io.Reader, length int64, out response) (response, error) {
-	if length > MaxPDFSize {
-		out.TooLarge = true
-		return out, nil
+// download copies a body to a temporary file without name, up to limit bytes of the decompressed
+// stream: the memory of the service does not grow with the file. length is the one announced, -1
+// when unknown: a body announced over limit is not read at all. A volume without room for it, or a
+// failure to create or write the file, wraps errStorage; a failure to read the body is the site's.
+func (f *fetcher) download(body io.Reader, length, limit int64) (file *tempFile, tooLarge bool, err error) {
+	if length > limit {
+		return nil, true, nil
 	}
 	// A gzip body that the transport decompresses comes with no length (-1): its size is
-	// unknown until read, MaxPDFSize at most.
-	need := uint64(MaxPDFSize)
+	// unknown until read, limit at most.
+	need := uint64(limit) //nolint:gosec // a constant
 	if length >= 0 {
 		need = uint64(length)
 	}
 	if err := f.temp.checkRoom(need); err != nil {
-		return out, fmt.Errorf("fetch: %w", err)
+		return nil, false, fmt.Errorf("fetch: %w", err)
 	}
-	file, err := f.temp.create()
-	if err != nil {
-		return out, fmt.Errorf("fetch: %w", err)
+	if file, err = f.temp.create(); err != nil {
+		return nil, false, fmt.Errorf("fetch: %w", err)
 	}
-	n, err := io.Copy(file, io.LimitReader(body, MaxPDFSize+1))
-	if err == nil && n <= MaxPDFSize {
-		out.PDF = file
-		return out, nil
+	n, err := io.Copy(file, io.LimitReader(body, limit+1))
+	if err == nil && n <= limit {
+		return file, false, nil
 	}
 	_ = file.Close() // no name: closing frees the data, there is nothing to flush
 	if err != nil {
-		return out, fmt.Errorf("fetch: read body: %w", err)
+		return nil, false, fmt.Errorf("fetch: read body: %w", err)
 	}
-	out.TooLarge = true
-	return out, nil
+	return nil, true, nil
 }
 
 func checkRedirect(req *http.Request, via []*http.Request) error {

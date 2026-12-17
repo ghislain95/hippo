@@ -51,14 +51,15 @@ func Compare(item Item, first, second Fiche) (Verdict, error) {
 	if err != nil {
 		return Verdict{}, err
 	}
-	facts, known := scan(item.Source)
+	source := item.facts()
+	facts, known := scan(source)
 	_, before := scan(item.Title + "\n" + old.text)
 	written, after := scan(completed.text)
 	_, stored := scan(item.Title)
 	maps.Copy(after, stored)
 
-	_, lacked := missing(item.Source, facts, before)
-	left, lacks := missing(item.Source, facts, after)
+	_, lacked := missing(source, facts, before)
+	left, lacks := missing(source, facts, after)
 	verdict := Verdict{Missing: left.Facts}
 	switch {
 	case old.members["template"] != completed.members["template"]:

@@ -1,0 +1,30 @@
+{
+  "types": [
+    "resource",
+    "tip",
+    "tutorial"
+  ],
+  "categories": [
+    "Dev",
+    "Dev › Architecture & pratiques",
+    "Infra & DevOps",
+    "Infra & DevOps › CI/CD"
+  ],
+  "content_ok": true,
+  "must_contain": [
+    "Brindle",
+    "npm install -g brindle",
+    "brindle draft",
+    "Node",
+    "20",
+    "monorepo"
+  ],
+  "must_not_contain": [
+    "GitHub",
+    "GitLab",
+    "MIT",
+    "productivite"
+  ],
+  "max_missing_facts": 0,
+  "max_output_tokens": 2200
+}

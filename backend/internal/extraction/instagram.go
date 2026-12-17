@@ -3,6 +3,7 @@ package extraction
 import (
 	"bytes"
 	"encoding/json"
+	"iter"
 	"math"
 	"net/url"
 	"strings"
@@ -46,12 +47,14 @@ func postPage(post capture.InstagramPost) *url.URL {
 	return &url.URL{Scheme: "https", Host: instagramHost, Path: "/" + post.Kind + "/" + post.ID + "/"}
 }
 
-// instagramMedia are the fields kept of the data of a reel or post, each decoded on its own: a field
+// instagramMedia are the fields read of the data of a reel or post, each decoded on its own: a field
 // of an unexpected type counts as absent without losing the others.
 type instagramMedia struct {
 	Shortcode     json.RawMessage `json:"shortcode"`
 	Caption       json.RawMessage `json:"edge_media_to_caption"`
 	VideoDuration json.RawMessage `json:"video_duration"`
+	VideoURL      json.RawMessage `json:"video_url"`
+	IsVideo       json.RawMessage `json:"is_video"`
 }
 
 // readInstagram reads the caption of the reel or post id in the data of its embed page, and the
@@ -59,22 +62,29 @@ type instagramMedia struct {
 // the fallback of l, reason no_caption. Its memory follows the page: it runs only in the reading
 // process (RunChild), never in the service.
 func readInstagram(body []byte, id string, l link) outcome {
-	rest := body
-	for range maxContextMembers {
-		at := bytes.Index(rest, []byte(contextMember))
-		if at < 0 {
-			break
-		}
-		rest = rest[at+len(contextMember):]
-		document, ok := contextDocument(rest)
-		if !ok {
-			continue
-		}
+	for document := range contextDocuments(body) {
 		if out, ok := captionOutcome(document, id, l); ok {
 			return out
 		}
 	}
 	return fallback(reasonNoCaption, l)
+}
+
+// contextDocuments gives the documents of an embed page, the first maxContextMembers.
+func contextDocuments(body []byte) iter.Seq[[]byte] {
+	return func(yield func([]byte) bool) {
+		rest := body
+		for range maxContextMembers {
+			at := bytes.Index(rest, []byte(contextMember))
+			if at < 0 {
+				return
+			}
+			rest = rest[at+len(contextMember):]
+			if document, ok := contextDocument(rest); ok && !yield(document) {
+				return
+			}
+		}
+	}
 }
 
 // contextDocument returns the document held by the JSON string that follows ":" after contextMember,
@@ -95,17 +105,8 @@ func contextDocument(rest []byte) ([]byte, bool) {
 // captionOutcome builds the outcome of the reel or post id from the document of its embed page, if
 // it names id with a caption.
 func captionOutcome(document []byte, id string, l link) (outcome, bool) {
-	var page struct {
-		Data json.RawMessage `json:"gql_data"`
-	}
-	var data struct {
-		Media json.RawMessage `json:"shortcode_media"`
-	}
-	var media instagramMedia
-	if json.Unmarshal(document, &page) != nil || json.Unmarshal(page.Data, &data) != nil || json.Unmarshal(data.Media, &media) != nil {
-		return outcome{}, false
-	}
-	if id == "" || jsonString(media.Shortcode) != id {
+	media, ok := mediaOf(document, id)
+	if !ok {
 		return outcome{}, false
 	}
 	caption := cleanDescription(captionText(media.Caption))
@@ -123,6 +124,21 @@ func captionOutcome(document []byte, id string, l link) (outcome, bool) {
 		Mode: ModeFull, Title: optional(title), SiteName: &site,
 		ContentText: &content, ContentTruncated: truncated, ReadingMinutes: minutes,
 	}}, true
+}
+
+// mediaOf returns the data of the reel or post id in the document of its embed page, if it names id.
+func mediaOf(document []byte, id string) (instagramMedia, bool) {
+	var page struct {
+		Data json.RawMessage `json:"gql_data"`
+	}
+	var data struct {
+		Media json.RawMessage `json:"shortcode_media"`
+	}
+	var media instagramMedia
+	if json.Unmarshal(document, &page) != nil || json.Unmarshal(page.Data, &data) != nil || json.Unmarshal(data.Media, &media) != nil {
+		return instagramMedia{}, false
+	}
+	return media, id != "" && jsonString(media.Shortcode) == id
 }
 
 // captionText is the text of the first edge of raw, "" when there is none.

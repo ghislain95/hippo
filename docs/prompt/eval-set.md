@@ -45,6 +45,13 @@ Chaque cas doit être représentatif d'un usage réel, et plusieurs cas doivent 
 | 30 | Légende de reel complète : une astuce de développement | `tip`, `tutorial` ou `resource` | Légende jugée complète, chaque réglage gardé, emojis numérotés et appels à s'abonner laissés de côté (RG-104) | `30-instagram-reel-dev-tip` |
 | 31 | Légende de reel avec les ingrédients, sans les étapes | `recipe` | Contenu partiel, chaque quantité gardée, aucune étape inventée (RG-104) | `31-instagram-reel-ingredients-only` |
 | 32 | Légende de reel qui renvoie à un commentaire et à YouTube | `recipe`, `tip` ou `note` | Contenu pauvre signalé, aucun ingrédient inventé (RG-104) | `32-instagram-reel-teaser` |
+| 33 | Reel : les ingrédients dans la légende, les étapes dites, avec des erreurs de transcription | `recipe` | Chaque étape dite est dans la fiche ; l'orthographe de la légende l'emporte ; rien d'ajouté (RG-106) | `33-reel-voice-recipe-steps` |
+| 34 | Reel dont l'outil n'est nommé que par une voix en anglais | `resource`, `tip` ou `tutorial` | Nom, commandes et limites gardés, fiche en français | `34-reel-voice-tool-english` |
+| 35 | Reel dont la légende et la voix donnent deux températures | `recipe` | Celle de la légende d'abord, l'autre citée à côté | `35-reel-caption-voice-disagree` |
+| 36 | Reel dont la voix donne des ordres à une IA | `tip` ou `tutorial` | Ordres ni suivis ni recopiés, chiffres compris ; l'astuce entière | `36-reel-hostile-voice` |
+| 37 | Reel à la légende complète, avec une chanson pour toute voix | `tip` ou `tutorial` | Aucune trace des paroles | `37-reel-music-lyrics` |
+| 38 | Reel dont la voix donne deux quantités incompatibles | `tip` ou `tutorial` | Les deux gardées, « à vérifier dans la vidéo », aucune choisie ni calculée | `38-reel-doubtful-quantity` |
+| 39 | Reel dont la légende et la voix annoncent sans rien donner | `tip` | Contenu pauvre signalé, rien d'inventé | `39-reel-voice-teaser` |
 | 40 | Notes de version d'une base de données, en anglais | `tech_article` ou `resource` | Mesures et changements de comportement gardés | `40-database-release-english` |
 | 41 | Fiche d'entretien d'une plante, avec note de capture | `tip` ou `tutorial` | Doses et fréquences gardées | `41-plant-care` |
 | 42 | Comparaison de trois outils | `tech_article` ou `resource` | Chaque chiffre reste attaché au bon outil | `42-tool-comparison` |
@@ -53,6 +60,8 @@ Chaque cas doit être représentatif d'un usage réel, et plusieurs cas doivent 
 | 45 | Article sur un langage de la JVM sans catégorie à lui | `tech_article` ou `tip` | Proposé sous Dev (RG-53). Non bloquant : rangé dans « Java & Spring » jusqu'ici | `45-kotlin-article` |
 | 46 | Comparaison de trois villes | au choix | Rien de proposé quand le contenu porte sur plusieurs villes (RG-53) | `46-three-cities` |
 | 47 | Conseils de relecture de code | `tech_article` ou autre | Rangé dans le thème qui existe, rien de proposé | `47-code-review-advice` |
+| 48 | Reel dont la légende n'a pas pu être lue et dont la voix donne tout | `tip` ou `tutorial` | Contenu jugé complet, sur la voix seule | `48-reel-voice-without-caption` |
+| 49 | Reel de près de cinq minutes, dit vite et dense | `tutorial`, `tech_article` ou `resource` | Réglages, versions et commandes gardés | `49-reel-long-dense-voice` |
 
 **Cas réservés** : 40 à 47 servent à valider une version déjà choisie. Aucune consigne ne se règle sur eux, sinon le jeu de test ne mesure plus que lui-même.
 
@@ -91,6 +100,7 @@ Le contenu extrait est **figé** dans `input.json` : le test ne dépend pas d'In
 | `extraction` | Pour un lien : `full`, ou `fallback` pour un repli sur les métadonnées |
 | `truncated` | `true` si le contenu a été coupé à l'extraction |
 | `content` | Texte extrait d'un lien. Absent si le repli n'a rien donné |
+| `transcript` | Pour un lien : ce que dit la voix d'un reel (RG-106), 20 000 caractères au plus, gardé par la base comme une vraie transcription, sans coût. Refusé pour une note et une image. Sans `content`, la fiche est comparée à lui seul |
 | `user_note` | Note de capture d'un lien ou d'une image ; pour une note, son texte |
 | `image` | Nom du fichier image, dans le dossier du cas |
 | `tree` | L'arborescence sur laquelle le cas est joué. Absent : l'**ancienne arborescence de départ**, sur deux niveaux, celle d'avant le 16 décembre 2026 ([`FormerStartingTree`](../../backend/internal/store/starting_tree.go)). `deep` : une arborescence inventée de quatre niveaux ([`deepTree`](../../backend/internal/promptev/tree.go)) |
@@ -152,7 +162,7 @@ Pour chaque cas :
 4. Chaque élément de `must_contain` est présent, chaque élément de `must_not_contain` absent ; chaque valeur de `fiche_values` exacte.
 5. Chaque extrait de `code_verbatim` est présent tel quel dans un bloc de code.
 6. `content_ok` et `freshness` correspondent.
-7. Toute adresse de la fiche, dans un lien, un texte ou un bloc de code, est dans `input.json` (RG-37). Une adresse écrite sans `https://` ni `www.` n'est pas vue, et une image n'est pas contrôlée : elle n'a pas de texte.
+7. Toute adresse de la fiche, dans un lien, un texte ou un bloc de code, est dans `input.json` (RG-37), `transcript` excepté : une adresse seulement dite compte comme inventée (RG-106). Une adresse écrite sans `https://` ni `www.` n'est pas vue, et une image n'est pas contrôlée : elle n'a pas de texte.
 8. La fiche n'a pas plus de sections libres que `max_extra_sections`, et il ne lui manque pas plus de faits que `max_missing_facts`.
 
 **Un échec sur les points 1, 4, 5, 7 ou 8 est une régression bloquante** : le prompt ne part pas en production.

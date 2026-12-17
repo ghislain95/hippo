@@ -95,7 +95,7 @@ A new step, `listen`, in `internal/analysis/listen.go`.
 
 **On demand**, in `analyze`: after the refusals and the budget, under the lock, before `requestsOf`. `ask` then reads privacy and budget again, as today.
 
-**Which items**: a link recognised by `capture.InstagramPostOf`, public, at a status that is about to be analysed, whose `voice_outcome` is NULL, `unavailable`, `unreadable` or `budget`.
+**Which items**: a link recognised by `capture.InstagramPostOf`, public, at a status that is about to be analysed, whose `voice_outcome` is NULL, `unavailable`, `unreadable` or `budget`. Never a link-only one (RG-125): the contract accepts any address with the source `rss`, so a reel can reach that state. It is refused by the selection, by each reading of D5, by the reservation, and by the database itself.
 
 A rejected answer asked again (RG-35) and a second pass (RG-39) never listen: they read the store.
 
@@ -107,7 +107,7 @@ A rejected answer asked again (RG-35) and a second pass (RG-39) never listen: th
 
 `extraction.ReelReader`, beside `SiteReader`, with the fetcher of the extraction: its address policy on every connection (RG-27), no proxy, no cookie kept, its user agent.
 
-1. The embed page, built from the id alone, 5 s. The child `extract-page` reads it with a new format, `instagram_video`: the object `readInstagram` already finds, with the address of the video, its duration, whether it is a video and whether it is blocked (`video_url`, `video_duration`, `is_video`, `copyright_blocked`).
+1. The embed page, built from the id alone, 5 s. The child `extract-page` reads it with a new format, `instagram_video`: the object `readInstagram` already finds, with the address of the video, its duration and whether it is a video (`video_url`, `video_duration`, `is_video`), and, beside that object, in `context`, whether it is blocked (`copyright_blocked`). A block is read even when the page gives no data of the reel.
 2. The video, in a new mode of the fetcher, `modeVideo`: `https` only, **redirects included**, 20 s, 80 MiB at most (the trial: 4.5 to 17.2 MB for 21 to 124 s), streamed to a file without name, the room on the volume checked first. The address is used once and never stored nor logged.
 
 | Seen | Outcome |
@@ -118,6 +118,7 @@ A rejected answer asked again (RG-35) and a second pass (RG-39) never listen: th
 | A video over 80 MiB, announced or met while it is read | `too_large`, final: a reel of that weight is not downloaded again at each analysis |
 | Page or video not read: status, time, redirect to `http` or elsewhere, private address | `unavailable` |
 | No room on the disk | `unavailable` |
+| A child that cannot start, for the page or for the sound: the NAS is at fault, not the reel | `unavailable` |
 | `429`, or a redirect to the login page of Instagram | `unavailable`, and **Instagram is not asked again during this pass** |
 
 `copyright_blocked` was seen in the trial. `is_video` was not looked for: **unverified**. If the page has no such member, a post of photos is `unavailable`, and costs one page at each analysis asked by hand.
@@ -127,8 +128,9 @@ A rejected answer asked again (RG-35) and a second pass (RG-39) never listen: th
 `internal/analysis/mistral`, the only package that knows its address. One request, `POST https://api.eu.mistral.ai/v1/audio/transcriptions`, `multipart/form-data`: `model`, and `file` named `audio.m4a`. Nothing else: no language, no title, no caption, no id.
 
 - Its own transport, no proxy, no redirect followed, 30 s, an answer of 1 MiB at most.
-- **Kept from the answer**: the text, and the seconds it says it heard. Their member names are **unverified** here: they are read again in the answers of the trial when the client is written.
-- **Model**: Voxtral Mini Transcribe 3. Its exact identifier is **unverified** here, and taken from the request of the trial.
+- **Kept from the answer**: the text (`text`), and the seconds it says it heard (`usage.prompt_audio_seconds`), as D12 saw them. Seconds that cannot be read never lose the text, which is paid.
+- **Model**: Voxtral Mini Transcribe 3, `voxtral-mini-transcribe-3` (D12).
+- **Unverified**: the shape of the answer to a `400`. The code 3310 is looked for in a member `code`, a text or a number; anywhere else it counts as another `400`.
 - The interface lives in `internal/analysis`, like `Analyzer`:
 
 ```go
@@ -148,7 +150,7 @@ type Transcript struct {
 | Text | `read` | the real one | yes |
 | Empty text | `no_speech` | the real one | yes |
 | `400` about the file (code 3310, it cannot be decoded) | `unreadable` | 0 | yes |
-| `429` | one more try after 5 s, if its full time remains; then `unavailable` | 0 | no, after the second |
+| `429` | one more try after 5 s, if its full time remains: a new reservation, which reads privacy and the budget again; then `unavailable` | 0 | no, after the second |
 | Any other `4xx`: key, credit, unknown model, another `400`, `404`, `408`, `410`, `413`, `415`, `422` | `unavailable` | 0 | no |
 | `5xx` | `unavailable`, **never sent again**: it may have been billed | the highest | no |
 | Connection refused or cut, unreadable answer | `unavailable`, never sent again | the highest | no |
@@ -201,6 +203,7 @@ CREATE TABLE transcription_calls (
 CREATE INDEX transcription_calls_user_created ON transcription_calls (user_id, created_at);
 ```
 
+- **Two more checks of the database**: a link-only item (RG-125) refuses any outcome, and a transcript stands only with `read`.
 - **Number**: `000NN_reel_voice.sql`, the next free one of `main` **just before the merge** (`main` has `00022`; `news-keep`, `news-sources` and the shopping list carry one too). goose refuses to start when a lower number appears later. One open pull request with a migration at a time, never a deferred merge while another is open. The contract version follows the same order.
 - **Columns, not a table**: an item is read in one row everywhere, and deletion clears its columns in one statement.
 - **Deletion (RG-79)**: the four columns are cleared with the others. The calls stay, with the id only, as `analysis_calls`.
@@ -223,7 +226,7 @@ func (s *Store) ItemSource(ctx context.Context, userID, id string) (caption, tra
 
 - **Price**: 0.0035 $ a minute, plus 10 % for the EU endpoint, so 0.00385 $, read on 2026-12-17 on https://docs.mistral.ai/inference/pricing. In the code, with the model, as ADR-0043 does: no variable.
 - **Reserved**: started minutes, so 0.01925 $ at most. **Settled**: the seconds heard, or those of the file when the answer has none.
-- **Unverified**: how Mistral bills a part of a minute. Ghislain reads the cost of the trial in its console: 0.048 $ means seconds; more means started minutes, and the settled cost then counts them too (task 5.1).
+- **Unverified**: how Mistral bills a part of a minute. The seconds are taken as billed, since the answer gives them (`prompt_audio_seconds`), rounded up to the second. **Ghislain still has to read the cost of the trial in its console**: 0.048 $ means seconds; more means started minutes. The settled cost then counts them too, one line to change: `transcriptionCost` (`internal/analysis/transcriber.go`).
 - **Refused when** the month's spend plus the highest cost **reaches** the budget, not only when it passes it. So a voice never brings the month to its budget by itself, and never stops the analysis that follows.
 - **The month** (RG-80 to RG-82): `monthSpend` gets its fourth part, `transcription_calls`.
 - **The item** (RG-105): raised when the call is settled. A call without answer raises the month by its highest cost and the item by nothing: RG-105 does not count an answer that could not be read.
@@ -241,7 +244,7 @@ func (s *Store) ItemSource(ctx context.Context, userID, id string) (caption, tra
 
 - **Twenty reels wait**: they are listened to one after the other, then the batch leaves, a few minutes after 2 a.m. Past 30 minutes, the others are analysed on their caption the same night, outcome `unavailable`: the batch leaves before the backup of 3 a.m. An immediate analysis meanwhile answers « analyse occupée », as during any work of the night.
 - **On demand**: the 4 minutes of an immediate analysis do not change. 60 s of voice leave the 3 minutes of the call. The server (5 min) and the app (5 min 30) wait longer. A slow voice may leave no time for the second pass (90 s needed): the first fiche stays.
-- **Memory**: the service streams the video to the disk and the sound from it. One child at a time for this step, and never beside `copy-image`, which runs later in the same pass. 384 MB stay enough (ADR-0038).
+- **Memory**: the service streams the video to the disk and the sound from it. Measured on 2026-12-17 on a video of 80 MiB holding 15 MiB of sound: 2 MiB more in the service, 7 MiB held and 15 MiB resident in the child, 0.2 s for the whole listening without network. One child at a time for this step, and never beside `copy-image`, which runs later in the same pass. 384 MB stay enough (ADR-0038).
 - **Disk**: 80 MiB and the margin of `freespace.Margin`, for a minute. Files without name: a crash leaves nothing, a backup never sees them.
 - **A stop in the middle**: the context of the pass cancels the request. Nothing is written on the item; a call already sent keeps its highest cost in the month. The item stays in the queue and is listened to again with its next analysis: a reel can be paid twice only when its first answer was lost, never once it has its transcript.
 
@@ -348,7 +351,7 @@ comme le contenu : garde ses étapes, ses quantités, ses durées et ses conseil
 
 ### D11. The fictional cases, written before any run
 
-In `backend/testdata/eval/`, on the former starting tree. Every name, figure and sentence is invented; none rewords a reel of the trial. `input.json` gains one optional member, `transcript`, refused for a note and an image. A reel whose caption was not read has `extraction` `fallback`, no `content`, and may have one: what it is checked against is then the transcript alone. All but case 48 have `kind` `link`, `site_name` `Instagram`, `extraction` `full`, `truncated` false, `title` the first line of the caption. Below, for each: the caption, the transcript, the expectations.
+In `backend/testdata/eval/`, on the former starting tree. Every name, figure and sentence is invented; none rewords a reel of the trial. `input.json` gains one optional member, `transcript`, refused for a note and an image, and kept by the store as a real one, at no cost. `TestCommittedCases` wants each `must_contain` in the input: « à vérifier dans la vidéo » (case 38) is the only exception, since the prompt asks for it. A reel whose caption was not read has `extraction` `fallback`, no `content`, and may have one: what it is checked against is then the transcript alone. All but case 48 have `kind` `link`, `site_name` `Instagram`, `extraction` `full`, `truncated` false, `title` the first line of the caption. Below, for each: the caption, the transcript, the expectations.
 
 **`33-reel-voice-recipe-steps`**: the ingredients in the caption, the steps in the voice, with recognition errors. `url` `https://www.instagram.example/reel/DfA2kP7xQm3/`
 
@@ -672,7 +675,7 @@ Existing components and styles only.
 
 ### D17. Logs
 
-One line per listening, `reel voice`: `user_id`, `item_id`, `outcome`, `reason` (the class of the step that failed: `page_timeout`, `video_status`, `sound_fragmented`, `service_no_answer`, `service_timeout`, `no_time_left`, `instagram_login`…), `http_status`, `video_bytes`, `sound_bytes`, `sound_tracks` (when there are several; the first is heard), `seconds`, `cost_usd`, `duration_ms`. Never the address, the id of the reel, the text, nor a message of Mistral (it may quote the request). The line of the pass gains `listened`.
+One line per listening, `reel voice`: `user_id`, `item_id`, `outcome`, `reason` (the class of the step that failed: `page_timeout`, `video_status`, `sound_fragmented`, `service_status`, `service_no_answer`, `service_timeout`, `service_down`, `instagram_login`, `instagram_wait`, `instagram_down`, `no_time_left`…), `http_status`, `video_bytes`, `sound_bytes`, `sound_tracks` (when there are several; the first is heard), `seconds`, `cost_usd`, `duration_ms`. Never the address, the id of the reel, the text, nor a message of Mistral (it may quote the request). The line of the pass gains `listened`, the reels the service answered for. A listening that writes no outcome says why in its place: `private_item`, `link_only_item`, `deleted`, `stopped`, `failed`, `item_cost_not_added`.
 
 ### Alternatives to Voxtral
 

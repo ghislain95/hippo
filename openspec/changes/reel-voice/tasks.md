@@ -25,38 +25,38 @@ Tests first: each scenario's test is written, seen failing, then made to pass, a
 
 ## 4. Migration and store
 
-- [ ] 4.1 `000NN_reel_voice.sql` (D6) with the next number of `main`, `latestVersion`, the four columns in the reads of an item, `in_fiche` computed from `voice_at` and `analyzed_at`, and in `DeleteItem`, `reel_sources` answered by `internal/httpapi/items.go`. Scenarios of `item-reading`, `item-deletion`, `markdown-export`, and « The update of the voices brings no item again »
-- [ ] 4.2 `ReserveTranscription`, `SettleTranscription`, `WriteVoiceOutcome` (D6, D7): privacy, deletion, user and budget in the transaction; the savepoint of the item; the bounds of a cost. Unit tests on a real SQLite, the budget reached to the cent included
-- [ ] 4.3 The fourth part of `monthSpend`. Scenarios: « The transcriptions are added », « The transcriptions count in the nightly guard », « The transcriptions count for an immediate analysis », « A transcription its item refuses still counts in the month »
-- [ ] 4.4 Docs: `docs/spec-v1.md` (columns, table, « Tokens et coût », « Coûts et garde-fous »), `docs/dev/conventions-backend.md` (the writers of the total)
+- [x] 4.1 `000NN_reel_voice.sql` (D6) with the next number of `main`, `latestVersion`, the four columns in the reads of an item, `in_fiche` computed from `voice_at` and `analyzed_at`, and in `DeleteItem`, `reel_sources` answered by `internal/httpapi/items.go`. Scenarios of `item-reading`, `item-deletion`, `markdown-export`, and « The update of the voices brings no item again »
+- [x] 4.2 `ReserveTranscription`, `SettleTranscription`, `WriteVoiceOutcome` (D6, D7): privacy, deletion, user and budget in the transaction; the savepoint of the item; the bounds of a cost. Unit tests on a real SQLite, the budget reached to the cent included
+- [x] 4.3 The fourth part of `monthSpend`. Scenarios: « The transcriptions are added », « The transcriptions count in the nightly guard », « The transcriptions count for an immediate analysis », « A transcription its item refuses still counts in the month »
+- [x] 4.4 Docs: `docs/spec-v1.md` (columns, table, « Tokens et coût », « Coûts et garde-fous »), `docs/dev/conventions-backend.md` (the writers of the total)
 
 ## 5. The two services asked
 
 - [ ] 5.1 Ghislain reads the cost of the trial of 2026-12-17 in the Mistral console; write in design.md whether a part of a minute is billed whole (D7), and settle the cost accordingly
-- [ ] 5.2 `internal/analysis/mistral` (D4) against an `httptest` server: one request of two fields, each row of the table (429 alone asked again, nothing after a `5xx`, a call left without answer for its whole 30 s told from a stop of Hippo), no redirect, an answer over 1 MiB, the key and the message of the service in no error. Then the cleaning and the cut of a transcript: « A hostile transcript is cleaned and cut »
-- [ ] 5.3 The format `instagram_video` of `extract-page` and `modeVideo` of the fetcher, then `ReelReader` (D3): duration, no video, blocked, no address without a reason, size announced and met, time, full disk, `429`, login. Scenarios: « Instagram is asked by the id alone », « A local address is never asked for a video », « A video redirected to http is not downloaded »
-- [ ] 5.4 `MISTRAL_API_KEY` in `internal/config`, optional and never logged; `cmd/hippo` builds the client or logs that there is none. Docs: `docs/dev/conventions-backend.md` (« HTTP sortant »)
+- [x] 5.2 `internal/analysis/mistral` (D4) against an `httptest` server: one request of two fields, each row of the table (429 alone asked again, nothing after a `5xx`, a call left without answer for its whole 30 s told from a stop of Hippo), no redirect, an answer over 1 MiB, the key and the message of the service in no error. Then the cleaning and the cut of a transcript: « A hostile transcript is cleaned and cut »
+- [x] 5.3 The format `instagram_video` of `extract-page` and `modeVideo` of the fetcher, then `ReelReader` (D3): duration, no video, blocked, no address without a reason, size announced and met, time, full disk, `429`, login. Scenarios: « Instagram is asked by the id alone », « A local address is never asked for a video », « A video redirected to http is not downloaded »
+- [x] 5.4 `MISTRAL_API_KEY` in `internal/config`, optional and never logged; `cmd/hippo` builds the client or logs that there is none. Docs: `docs/dev/conventions-backend.md` (« HTTP sortant »)
 
 ## 6. The listening, in the pass
 
-- [ ] 6.1 The three fake servers of the tests, which record every byte (D5), and a transcription service that can hold, lose or refuse an answer
-- [ ] 6.2 `listen.go` in an immediate analysis (D2, D7, D8). Scenarios of « A public reel is listened to just before its analysis » (immediate), « Only the sound of a reel leaves the NAS », « A reel too long or too heavy is not listened to », « The highest cost of a transcription is reserved before the sound leaves », « A voice that fails never stops the analysis » (one reel)
-- [ ] 6.3 The same step in the night: one at a time, 60 s and 30 min, a call only with its full time, what stops Mistral (a silent one included: one wait and one highest cost per night) and what stops Instagram for the pass, the budget read again. The remaining scenarios of these requirements
-- [ ] 6.4 **The mandatory test of RG-12**: every scenario of « A private item is never listened to ». Add it to the table of `docs/dev/testing.md`
-- [ ] 6.5 Scenarios of « A reel that has its transcript is never paid twice », « A listening leaves nothing behind », « A listening logs no content » and « A transcript comes with the next sync »
-- [ ] 6.6 « A voice read before an unavailable analysis is kept » (both scenarios), and the changed requirements « A direct call without a usable answer changes nothing » and « A private item is never sent by an immediate analysis »: their other scenarios pass unchanged
-- [ ] 6.7 `make test-backend` with `-race`; the memory of the service and of the child measured on an 80 MiB video, written in design.md
-- [ ] 6.8 Docs: `docs/spec-v1.md` (« Reels Instagram », the night, the immediate analysis, its limits of time, the log line)
+- [x] 6.1 The three fake servers of the tests, which record every byte (D5), and a transcription service that can hold, lose or refuse an answer
+- [x] 6.2 `listen.go` in an immediate analysis (D2, D7, D8). Scenarios of « A public reel is listened to just before its analysis » (immediate), « Only the sound of a reel leaves the NAS », « A reel too long or too heavy is not listened to », « The highest cost of a transcription is reserved before the sound leaves », « A voice that fails never stops the analysis » (one reel)
+- [x] 6.3 The same step in the night: one at a time, 60 s and 30 min, a call only with its full time, what stops Mistral (a silent one included: one wait and one highest cost per night) and what stops Instagram for the pass, the budget read again. The remaining scenarios of these requirements
+- [x] 6.4 **The mandatory test of RG-12**: every scenario of « A private item is never listened to ». Add it to the table of `docs/dev/testing.md`
+- [x] 6.5 Scenarios of « A reel that has its transcript is never paid twice », « A listening leaves nothing behind », « A listening logs no content » and « A transcript comes with the next sync »
+- [x] 6.6 « A voice read before an unavailable analysis is kept » (both scenarios), and the changed requirements « A direct call without a usable answer changes nothing » and « A private item is never sent by an immediate analysis »: their other scenarios pass unchanged
+- [x] 6.7 `make test-backend` with `-race`; the memory of the service and of the child measured on an 80 MiB video, written in design.md
+- [x] 6.8 Docs: `docs/spec-v1.md` (« Reels Instagram », the night, the immediate analysis, its limits of time, the log line)
 
 ## 7. The request and the check
 
-- [ ] 7.1 `<transcription>` in both messages (D9), other messages byte for byte as before. Scenarios: « A reel with its transcript », « A reel whose caption was not read »
-- [ ] 7.2 `factcheck.Item.Spoken` (D9): facts from both, links from the caption only, in the check, the removal, `Compare` and `UnknownLinks`. Scenarios: « A figure that is only said is missing », « A spoken address is not a link », « An address of the caption stays a link when the voice says it too »
-- [ ] 7.3 `holdNumberWords` holds what `readCardinal` reads at each word, besides what it holds today: failing table tests (the numbers of D9, « cent grammes et vingt minutes » which holds 100 and 20, never 120), then the call; the other tests of `factcheck` pass unchanged, the one of its time included. Scenario: « A number said in words is held by the source »
+- [x] 7.1 `<transcription>` in both messages (D9), other messages byte for byte as before. Scenarios: « A reel with its transcript », « A reel whose caption was not read »
+- [x] 7.2 `factcheck.Item.Spoken` (D9): facts from both, links from the caption only, in the check, the removal, `Compare` and `UnknownLinks`. Scenarios: « A figure that is only said is missing », « A spoken address is not a link », « An address of the caption stays a link when the voice says it too »
+- [x] 7.3 `holdNumberWords` holds what `readCardinal` reads at each word, besides what it holds today: failing table tests (the numbers of D9, « cent grammes et vingt minutes » which holds 100 and 20, never 120), then the call; the other tests of `factcheck` pass unchanged, the one of its time included. Scenario: « A number said in words is held by the source »
 
 ## 8. The prompt, with Ghislain's agreement
 
-- [ ] 8.1 The member `transcript` of `input.json` in `internal/promptev`, kept by the store as a real one; cases 33 to 39, 48 and 49 exactly as in D11, the caption that was not read included; `docs/prompt/eval-set.md`; verify `TestCommittedCases`
+- [x] 8.1 The member `transcript` of `input.json` in `internal/promptev`, kept by the store as a real one; cases 33 to 39, 48 and 49 exactly as in D11, the caption that was not read included; `docs/prompt/eval-set.md`; verify `TestCommittedCases`
 - [ ] 8.2 `prompt-engineer`: the next version, its history, the message, the description of `content_ok` (D10); `make generate`; the golden file of the wire schema; the tests that name the version; `docs/prompt/README.md`
 - [ ] 8.3 `code-reviewer` on the prompt and the cases, before any paid run
 - [ ] 8.4 `/eval-prompt`: `DRY_RUN=1`, then cases 1 to 39, 48 and 49 three times, `MAX_USD=0.23`; read the report against D13
@@ -64,9 +64,9 @@ Tests first: each scenario's test is written, seen failing, then made to pass, a
 
 ## 9. The NAS, and the end of the first pull request
 
-- [ ] 9.1 `OPTIONAL_VARS` in `infra/check-compose.sh` (D14), seen failing on a copy with the line uncommented, then with a required form; `MISTRAL_API_KEY` in both compose files; its comment in `.env.example`; `infra/CLAUDE.md`
-- [ ] 9.2 `infra/hippo-update.test.sh`: the update passes with the real `.env.example` and a `.env` that lacks the key
-- [ ] 9.3 `docs/runbook-nas.md`: a section on the voice (the key before and after the update, the console of Mistral, the lines `reel voice` and what to do), the key in the table of section 2, without adding a required line
+- [x] 9.1 `OPTIONAL_VARS` in `infra/check-compose.sh` (D14), seen failing on a copy with the line uncommented, then with a required form; `MISTRAL_API_KEY` in both compose files; its comment in `.env.example`; `infra/CLAUDE.md`
+- [x] 9.2 `infra/hippo-update.test.sh`: the update passes with the real `.env.example` and a `.env` that lacks the key
+- [x] 9.3 `docs/runbook-nas.md`: a section on the voice (the key before and after the update, the console of Mistral, the lines `reel voice` and what to do), the key in the table of section 2, without adding a required line
 - [ ] 9.4 `make check` green; `code-reviewer` without open 🛑 nor 🔴; `/opsx:verify` on groups 1 to 9
 - [ ] 9.5 Just before the merge: `main` merged into the branch; the number of the migration, the contract version, the prompt version and the number of the ADR settled against `main` and the open pull requests. Tell Ghislain to put the key on the NAS (D14)
 

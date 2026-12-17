@@ -13,9 +13,9 @@ import (
 // This file removes from a fiche, before it is stored, the links that its item does not hold (RG-37,
 // haiku-5-5 design D12). An address inside a text or a code block is left there.
 
-// sourceOf returns what the fiche of item is compared with, content being the extracted content of a
-// link; ok is false for an image, which has no text to compare with.
-func sourceOf(item store.AnalysisQueueItem, content *string) (source factcheck.Item, ok bool) {
+// sourceOf returns what the fiche of item is compared with, content and transcript being those of a
+// link: what is written, and what the voice of a reel says. ok is false for an image, which has no text to compare with.
+func sourceOf(item store.AnalysisQueueItem, content, transcript *string) (source factcheck.Item, ok bool) {
 	source.Title = item.Title
 	text := content
 	switch item.Kind {
@@ -27,6 +27,9 @@ func sourceOf(item store.AnalysisQueueItem, content *string) (source factcheck.I
 		}
 		if item.UserNote != nil {
 			source.Note = *item.UserNote
+		}
+		if transcript != nil {
+			source.Spoken = *transcript
 		}
 	case capture.KindNote:
 		text = item.UserNote
@@ -44,9 +47,9 @@ func sourceOf(item store.AnalysisQueueItem, content *string) (source factcheck.I
 // which writes nothing on it.
 func (p *Pass) withKnownLinks(ctx context.Context, userID, itemID string, a store.Analysis) (store.Analysis, int, error) {
 	item, err := p.cfg.Store.ItemForAnalysis(ctx, userID, itemID)
-	var content *string
+	var content, transcript *string
 	if err == nil && item.Kind == capture.KindLink {
-		content, err = p.cfg.Store.ItemContent(ctx, userID, itemID)
+		content, transcript, err = p.cfg.Store.ItemSource(ctx, userID, itemID)
 	}
 	switch {
 	case errors.Is(err, store.ErrNotFound):
@@ -54,7 +57,7 @@ func (p *Pass) withKnownLinks(ctx context.Context, userID, itemID string, a stor
 	case err != nil:
 		return store.Analysis{}, 0, fmt.Errorf("links of item %s: %w", itemID, err)
 	}
-	source, ok := sourceOf(item, content)
+	source, ok := sourceOf(item, content, transcript)
 	if !ok {
 		return a, 0, nil
 	}

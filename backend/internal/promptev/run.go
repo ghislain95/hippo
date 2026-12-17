@@ -244,7 +244,7 @@ func playCase(ctx context.Context, cfg Config, paris *time.Location, c Case, mod
 	}
 
 	source := sourceOf(c)
-	m := &meter{Analyzer: cfg.Analyzer, model: model, leftUSD: leftUSD, dryRun: cfg.DryRun, sourceBytes: int64(len(source))}
+	m := &meter{Analyzer: cfg.Analyzer, model: model, leftUSD: leftUSD, dryRun: cfg.DryRun, sourceBytes: int64(len(source.Source) + len(source.Spoken))}
 	if c.Input.Kind == capture.KindImage {
 		m.images = 1
 	}
@@ -388,7 +388,9 @@ func removedLinks(c Case, fiches []json.RawMessage) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	links := factcheck.LinksOf(factcheck.Item{Source: sourceOf(c), Note: c.Input.UserNote, URL: c.Input.URL})
+	item := sourceOf(c)
+	item.Note, item.URL = c.Input.UserNote, c.Input.URL
+	links := factcheck.LinksOf(item)
 	var removed []string
 	for _, fiche := range fiches {
 		if _, _, err := validator.RemoveLinks(fiche, func(address string) bool {
@@ -425,23 +427,25 @@ const (
 	outcomeRejected = "invalid"
 )
 
-// sourceOf returns the text the fiche of c is checked against, empty when it has none.
-func sourceOf(c Case) string {
+// sourceOf returns the texts the fiche of c is checked against: what is written, and what the voice of
+// a reel says. An image has none.
+func sourceOf(c Case) factcheck.Item {
 	switch c.Input.Kind {
 	case capture.KindLink:
-		return c.Input.Content
+		return factcheck.Item{Source: c.Input.Content, Spoken: c.Input.Transcript}
 	case capture.KindNote:
-		return c.Input.UserNote
+		return factcheck.Item{Source: c.Input.UserNote}
 	}
-	return ""
+	return factcheck.Item{}
 }
 
 // check fills what the first fiche and the fiche kept lack of source.
-func (s *Second) check(source string, first json.RawMessage, kept Answer) error {
-	if source == "" {
+func (s *Second) check(source factcheck.Item, first json.RawMessage, kept Answer) error {
+	if !source.HasText() {
 		return nil
 	}
-	item := factcheck.Item{Source: source, Title: kept.Title}
+	item := source
+	item.Title = kept.Title
 	var err error
 	if s.Before, err = factcheck.Check(item, first); err != nil {
 		return err
@@ -534,7 +538,25 @@ func (e *environment) capture(ctx context.Context, paris *time.Location, c Case)
 	} else if !ok {
 		return "", errors.New("the extraction was not written")
 	}
+	if in.Transcript != "" {
+		if err := e.hear(ctx, captured.Item.ID, in.Transcript); err != nil {
+			return "", err
+		}
+	}
 	return captured.Item.ID, nil
+}
+
+// hear writes transcript as the one of the reel itemID, as the listening of production does, at no
+// cost: the eval set sends no sound, and its budget is the one of the answers.
+func (e *environment) hear(ctx context.Context, itemID, transcript string) error {
+	now := time.Now()
+	call, err := e.store.ReserveTranscription(ctx, e.userID, store.NewTranscription{
+		ItemID: itemID, Model: analysis.TranscriptionModel, MaxCostUSD: math.SmallestNonzeroFloat64, SentAt: now,
+	}, store.SpendLimits{From: now, To: now.Add(time.Hour), BudgetUSD: math.MaxFloat64})
+	if err != nil {
+		return err
+	}
+	return e.store.SettleTranscription(ctx, e.userID, call, store.Heard{Outcome: store.VoiceRead, Transcript: transcript})
 }
 
 func (e *environment) captureImage(ctx context.Context, service *capture.Service, c Case) (capture.Result, error) {

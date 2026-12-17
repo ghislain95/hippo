@@ -224,6 +224,8 @@ linters:
           deny:
             - pkg: github.com/ghislain95/hippo/backend/internal/analysis/anthropic
               desc: the eval set receives an analysis.Analyzer; cmd/evalprompt wires the real one
+            - pkg: github.com/ghislain95/hippo/backend/internal/analysis/mistral
+              desc: the eval set sends no sound; its cases give the transcript
             - pkg: github.com/ghislain95/hippo/backend/internal/httpapi
               desc: the eval set goes through analysis.Pass, never through the API
         analysis-manages-no-category:

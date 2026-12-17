@@ -29,12 +29,26 @@ type Item struct {
 	// Source is the content alone: the extracted content of a link or the text of a note, never the
 	// capture note nor the site.
 	Source string
+	// Spoken is what the voice of a reel says, written by a machine (RG-106). It holds facts as Source
+	// does, but gives no link: one letter misheard opens another site (Links).
+	Spoken string
 	// Title is the stored title: it holds facts as the fiche does.
 	Title string
 	// URL is the link of the item as the AI got it, empty for a note, and Note the capture note of a
 	// link. They hold no fact: they only tell which links a fiche may cite (Links).
 	URL, Note string
 }
+
+// facts is the text whose facts a fiche is to hold: what is written, then what is said.
+func (i Item) facts() string {
+	if i.Source == "" || i.Spoken == "" {
+		return i.Source + i.Spoken
+	}
+	return i.Source + "\n" + i.Spoken
+}
+
+// HasText tells whether there is anything to compare a fiche with.
+func (i Item) HasText() bool { return i.facts() != "" }
 
 // Missing is what a fiche lacks of its source.
 type Missing struct {
@@ -53,9 +67,10 @@ func Check(item Item, fiche json.RawMessage) (Missing, error) {
 	if err != nil {
 		return Missing{}, err
 	}
-	facts, _ := scan(item.Source)
+	source := item.facts()
+	facts, _ := scan(source)
 	_, held := scan(item.Title + "\n" + read.text)
-	found, _ := missing(item.Source, facts, held)
+	found, _ := missing(source, facts, held)
 	return found, nil
 }
 
@@ -69,7 +84,7 @@ func UnknownFacts(item Item, fiche json.RawMessage) ([]string, error) {
 	}
 	written, _ := scan(read.text)
 	template, _ := read.members["template"].(string)
-	_, known := scan(strings.Join([]string{item.Source, item.Note, item.URL, template}, "\n"))
+	_, known := scan(strings.Join([]string{item.facts(), item.Note, item.URL, template}, "\n"))
 	var unknown []string
 	seen := keys{}
 	covered := 0 // end of the last one: the 99 of max_wait=99 is no other fact

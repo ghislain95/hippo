@@ -110,9 +110,9 @@ type immediateLine struct {
 
 // Analyze analyses the item itemID of userID now (design D1, D12) and returns it as the call
 // left it. The refusals come in a fixed order, before anything is sent: the item (unknown,
-// private, link-only, queued, submitted), the API key, another analysis running, the month's spend. The
-// request is the nightly batch's, from the stored content; its privacy is checked again just
-// before the call. The call is sent once, under a context detached from ctx: a client that
+// private, link-only, queued, submitted), the API key, another analysis running, the month's spend. A
+// reel not listened to yet is listened to first (listen.go). The request is the nightly batch's, from
+// the stored content; its privacy is checked again just before the call. The call is sent once, under a context detached from ctx: a client that
 // leaves does not abort a call that may be billed; Abort does. An answered call records its
 // cost before its outcome is written, as a result line's. A rejected answer is asked again once
 // (RG-35, retry.go). The fiche written is then checked against its source and completed by one
@@ -171,7 +171,11 @@ func (p *Pass) analyze(ctx context.Context, line *immediateLine) (store.Item, er
 	stop := context.AfterFunc(p.life, cancel)
 	defer stop()
 
-	// 6. The call and its outcome.
+	// 6. The voice of a reel not listened to yet, which the request then holds (RG-106). Whatever it
+	// gives, the analysis goes on.
+	(&listening{p: p}).listen(work, userID, item)
+
+	// 7. The call and its outcome.
 	reqs, err := p.requestsOf(work, line)
 	if err != nil {
 		return store.Item{}, err
@@ -182,7 +186,7 @@ func (p *Pass) analyze(ctx context.Context, line *immediateLine) (store.Item, er
 		return analysed, err
 	}
 
-	// 7. Within the same bound, the rejected answer asked again (RG-35), or the check of the fiche
+	// 8. Within the same bound, the rejected answer asked again (RG-35), or the check of the fiche
 	// and its second pass, with the same system bytes (RG-39, haiku-5-5 design D8). Whatever they
 	// give, the first answer is applied.
 	switch {

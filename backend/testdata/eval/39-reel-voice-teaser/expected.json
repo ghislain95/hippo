@@ -1,0 +1,21 @@
+{
+  "types": [
+    "tip"
+  ],
+  "categories": [
+    "Cuisine"
+  ],
+  "content_ok": false,
+  "must_contain": [
+    "levain"
+  ],
+  "must_not_contain": [
+    "hydratation",
+    "réfrigérateur",
+    "température",
+    "seigle",
+    "abonne-toi"
+  ],
+  "max_extra_sections": 0,
+  "max_output_tokens": 1200
+}

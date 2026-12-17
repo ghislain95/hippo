@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/ghislain95/hippo/backend/internal/analysis"
 	"github.com/ghislain95/hippo/backend/internal/capture/imagetest"
 	"github.com/ghislain95/hippo/backend/internal/extraction"
 	"github.com/ghislain95/hippo/backend/internal/promptev"
@@ -68,6 +69,9 @@ func TestLoad(t *testing.T) {
 			name:  "a content longer than Hippo ever sends",
 			input: linkInput.with("content", strings.Repeat("é", extraction.MaxContentLength+1)), expected: linkExpected, want: "content",
 		},
+		{name: "a note with a transcript", input: object{"kind": "note", "user_note": "x", "transcript": "x"}, expected: linkExpected, want: "transcript"},
+		{name: "an image with a transcript", input: object{"kind": "image", "image": "photo.png", "transcript": "x"}, expected: linkExpected, want: "transcript", files: map[string][]byte{"photo.png": imagetest.PNG(8, 8)}},
+		{name: "a transcript longer than Hippo ever keeps", input: linkInput.with("transcript", strings.Repeat("é", analysis.MaxTranscript+1)), expected: linkExpected, want: "transcript"},
 		{name: "a note without text", input: object{"kind": "note"}, expected: linkExpected, want: "user_note"},
 		{name: "a note with its text in content", input: object{"kind": "note", "user_note": "x", "content": "x"}, expected: linkExpected, want: "content"},
 		{name: "a note with a url", input: object{"kind": "note", "user_note": "x", "url": "https://example.com"}, expected: linkExpected, want: "url"},

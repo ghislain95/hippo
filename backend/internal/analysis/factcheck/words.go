@@ -40,6 +40,10 @@ func holdNumberWords(text string, held keys) {
 		if end-start > maxNumberWord {
 			return
 		}
+		// The whole number that starts here: « cent quatre-vingts » is 180 too. An ordinal is none.
+		if v, stop, ordinal := readCardinal(text, start); stop > start && !ordinal {
+			hold(v)
+		}
 		name := strings.ToLower(text[start:end])
 		v, ok := numberOf(name)
 		if !ok {

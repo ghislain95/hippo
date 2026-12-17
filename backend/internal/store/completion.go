@@ -18,6 +18,7 @@ type CompletionItem struct {
 	// AnalysisQueueItem carries no assets: an image has no second pass.
 	AnalysisQueueItem
 	Content    *string // the extracted content of a link
+	Transcript *string // what the voice of a reel says (RG-106)
 	TypeKey    string
 	CategoryID *int64
 	Tags       []string // the names of its tags, sorted
@@ -40,17 +41,18 @@ func (s *Store) ItemForCompletion(ctx context.Context, userID, id string) (Compl
 	var (
 		item                                   CompletionItem
 		content, typeKey, searchText, analyzed sql.Null[string]
+		transcript                             sql.Null[string]
 		fiche                                  string
 		categoryID                             sql.Null[int64]
 		contentOK                              sql.Null[bool]
 	)
 	row := tx.QueryRowContext(ctx,
 		`SELECT `+analysisItemColumns+`, content_text, (SELECT key FROM content_types WHERE id = items.type_id), category_id,
-		   fiche_json, search_text, content_ok, analyzed_at
+		   fiche_json, search_text, content_ok, analyzed_at, transcript
 		 FROM items WHERE user_id = ? AND id = ? AND deleted_at IS NULL AND fiche_json IS NOT NULL AND analyzed_at IS NOT NULL`,
 		userID, id)
 	item.AnalysisQueueItem, err = scanAnalysisItem(func(dest ...any) error {
-		return row.Scan(append(dest, &content, &typeKey, &categoryID, &fiche, &searchText, &contentOK, &analyzed)...)
+		return row.Scan(append(dest, &content, &typeKey, &categoryID, &fiche, &searchText, &contentOK, &analyzed, &transcript)...)
 	})
 	if errors.Is(err, sql.ErrNoRows) {
 		return CompletionItem{}, ErrNotFound
@@ -61,7 +63,8 @@ func (s *Store) ItemForCompletion(ctx context.Context, userID, id string) (Compl
 	if item.AnalyzedAt, err = parseTime(analyzed.V); err != nil {
 		return CompletionItem{}, fmt.Errorf("read item for completion: analyzed_at: %w", err)
 	}
-	item.Content, item.CategoryID, item.FicheJSON = ptr(content), ptr(categoryID), json.RawMessage(fiche)
+	item.Content, item.Transcript = ptr(content), ptr(transcript)
+	item.CategoryID, item.FicheJSON = ptr(categoryID), json.RawMessage(fiche)
 	item.TypeKey, item.SearchText, item.ContentOK = typeKey.V, searchText.V, contentOK.V
 
 	if item.Tags, err = tagNamesOfItem(ctx, tx, userID, id); err != nil {
