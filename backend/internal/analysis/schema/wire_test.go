@@ -217,7 +217,7 @@ func TestWireDescriptions(t *testing.T) {
 	}
 	for path, want := range map[string]string{
 		"/title":         "Titre clair et informatif, en français sauf nom propre ou titre officiel. Pas de titre racoleur. Jamais vide. 160 caractères au plus.",
-		"/content_issue": "Si content_ok est false : ce qui manque, en une phrase. Sinon chaîne vide. 200 caractères au plus.",
+		"/content_issue": "Si content_ok est false : ce qui manque, en une phrase. Sinon chaîne vide. 300 caractères au plus.",
 		"/tags[]":        "40 caractères au plus.",
 		"/tags": "2 à 5 tags. Réutiliser en priorité les tags existants. Nouveau tag : minuscules, mots séparés par des tirets, sans accent. " +
 			"Au moins 2 entrées. 5 entrées au plus. Sans doublon.",

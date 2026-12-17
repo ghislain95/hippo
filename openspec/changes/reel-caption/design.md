@@ -119,8 +119,9 @@ Step 7 becomes:
      ses ingrédients ET ses étapes) : content_ok vaut true ;
    - elle n'en donne qu'une partie, ou rien, même sans le dire (souvent, elle
      renvoie à la vidéo, à un commentaire, à un message ou à un lien) : content_ok
-     vaut false. Garde TOUT ce qu'elle donne, et dis dans content_issue ce qui
-     manque et où le trouver.
+     vaut false. Garde TOUT ce qu'elle donne, et dis dans content_issue, en une
+     phrase courte, ce qui manque et où le trouver ;
+   - elle annonce sans rien donner : c'est une note, jamais un nouveau type.
    Si la fiche exige des étapes que la légende ne donne pas, écris une seule étape :
    « Étapes absentes de la légende. » Si la légende ne nomme aucun ingrédient, ne
    choisis pas recipe. Laisse de côté les hashtags et les appels à s'abonner, à
@@ -133,6 +134,8 @@ Two other lines follow from it:
 - Seconde passe, what to leave aside: « …articles liés, publicité, **hashtags, appels à s'abonner** ».
 
 Envelope, description of `content_ok`: « false si le contenu fourni est trop pauvre pour une vraie fiche (paywall, page vide, simple présentation d'une vidéo), ou si une légende ne donne pas tout ce qu'elle annonce. » Its version does not change: no member does.
+
+**After the first paid run** (`2026-12-17-prompt-v10.md`, 87 plays, 0.1379 $): cases 30 and 31 are right in their six plays, and case 32 ended twice without a fiche. Its `content_issue` had 210 to 232 characters for the 200 allowed, so the whole answer was rejected, and it proposed a new type (`social_post`, `video`) in four answers of five. Eight of the fourteen reels of the trial are such teasers. So `content_issue` may have 300 characters (nothing else in the code, the base nor the contract bounds it), the prompt asks for a short sentence, and a caption that gives nothing is a `note`. *Set aside*: cutting a long explanation in `Repair` (RG-35 never cuts a text).
 
 - **The single step.** `recipe` and `tutorial` need at least one step. A recipe with its ingredients only would push the AI to invent one, or to have its answer rejected (RG-35). One true sentence fits the schema and reads well in the app. *Set aside*: allowing no step (a fiche schema, so the API contract, the app and the export, for a gap that E7-04 fills); a `tip` instead (the recipe would leave « Recettes »).
 - **A teaser** gives a fiche of a few lines: what it is about, and where the rest is. It stays findable.
@@ -238,6 +241,8 @@ What the run must show:
 - Case 31: in the three fiches, every step is either the sentence of D8 or what the caption says (the night in the cold). None is invented.
 - Case 30: the second pass is never asked for because of a numbered emoji.
 - The other cases: no unexpected type or category that version 9 did not have.
+
+**Second run, after the correction** (0.16 $ left): every case of 1 to 32 once, then cases 14, 20, 30, 31 and 32 six times each, then cases 40 to 47 three times as planned. The same conditions hold over the two runs of the corrected wording, and at most 1 play of 6 of each reel case may have a rejected answer.
 
 What is left of the 0.30 $ may replay failing cases after a correction. Beyond, or for a second whole run, Ghislain is asked.
 

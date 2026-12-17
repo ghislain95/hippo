@@ -654,7 +654,7 @@
     },
     "content_issue": {
       "description": "Si content_ok est false : ce qui manque, en une phrase. Sinon null.",
-      "maxLength": 200,
+      "maxLength": 300,
       "type": [
         "string",
         "null"

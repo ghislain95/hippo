@@ -176,7 +176,7 @@
       "type": "boolean"
     },
     "content_issue": {
-      "description": "Si content_ok est false : ce qui manque, en une phrase. Sinon chaîne vide. 200 caractères au plus.",
+      "description": "Si content_ok est false : ce qui manque, en une phrase. Sinon chaîne vide. 300 caractères au plus.",
       "type": "string"
     }
   },
