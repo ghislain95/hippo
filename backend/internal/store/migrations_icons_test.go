@@ -335,7 +335,7 @@ func TestMigrationCategoryIcons(t *testing.T) {
 				return strings.HasPrefix(line, "categories: ") || strings.HasPrefix(line, "sync_sequence: ")
 			})
 		}
-		if lines := withoutItemCost(dumpRows(t, db)); !slices.Equal(others(before), others(lines)) {
+		if lines := withoutNewColumns(dumpRows(t, db)); !slices.Equal(others(before), others(lines)) {
 			t.Errorf("rows of other tables changed:\nbefore %v\nafter  %v", others(before), others(lines))
 		}
 		if got := storetest.IntegrityCheck(t, v.path); got != "ok" {

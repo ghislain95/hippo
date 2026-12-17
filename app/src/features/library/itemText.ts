@@ -22,18 +22,24 @@ export const kindIcons: Record<ItemSummary['kind'], IconName> = {
 /** Between a number and its unit, never on two lines; a label, read and not drawn, has plain ones. */
 export const NO_BREAK_SPACE = '\u00a0';
 
-/** Where an item stands (RG-12, RG-13, RG-36), as the truth table of design D7 tells it. */
+/**
+ * Where an item stands (RG-12, RG-13, RG-36), as the truth table of design D7 tells it. A link-only
+ * item waits for nothing: it is to be filed (RG-125).
+ */
 export type Standing = { pending: boolean; failed: boolean; unsorted: boolean };
 
 export function standingOf(summary: ItemSummary): Standing {
-  const { status, is_private: isPrivate } = summary;
+  const { status, is_private: isPrivate, link_only: linkOnly } = summary;
   const failed = status === 'failed';
   const pending =
-    !isPrivate && (status === 'queued' || status === 'extracted' || status === 'submitted');
+    !isPrivate &&
+    !linkOnly &&
+    (status === 'queued' || status === 'extracted' || status === 'submitted');
   return {
     pending,
     failed,
-    unsorted: summary.category_id === null && (isPrivate || failed || status === 'analyzed'),
+    unsorted:
+      summary.category_id === null && (isPrivate || linkOnly || failed || status === 'analyzed'),
   };
 }
 

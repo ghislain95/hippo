@@ -77,11 +77,6 @@ describe('analysisStateOf, the state of an item without fiche or failed (design 
   });
 
   test.each([
-    [
-      'extracted',
-      'Fiche prévue cette nuit',
-      ['Hippo analyse les éléments capturés pendant la nuit.'],
-    ],
     ['queued', 'Lecture de la page en cours…', []],
     ['submitted', 'Analyse en cours cette nuit', []],
   ] as const)('an item without fiche at %s says why', (status, title, lines) => {
@@ -92,6 +87,39 @@ describe('analysisStateOf, the state of an item without fiche or failed (design 
       actions: [],
     });
   });
+
+  test.each([false, true])('an item that waits can be analysed now, offline: %s', (offline) => {
+    expect(analysisStateOf(withoutFiche({ status: 'extracted' }), { offline })).toEqual({
+      key: 'extracted',
+      title: 'Fiche prévue cette nuit',
+      lines: ['Hippo analyse les éléments capturés pendant la nuit.'],
+      actions: [
+        {
+          key: 'analyze',
+          title: 'Analyser maintenant · plein tarif',
+          disabled: offline,
+          note: offline ? 'Disponible avec le réseau' : null,
+        },
+      ],
+    });
+  });
+
+  test.each(['queued', 'extracted'] as const)(
+    'a link-only item at %s says why it has none, private or not',
+    (status) => {
+      for (const isPrivate of [false, true]) {
+        const item = withoutFiche({ status, link_only: true, is_private: isPrivate });
+        expect(analysisStateOf(item, online)).toEqual({
+          key: 'linkOnly',
+          title: 'Pas de fiche',
+          lines: [
+            "Son site refuse l'IA, ou Hippo n'a pas pu le vérifier. Seuls le titre et le lien sont gardés.",
+          ],
+          actions: [],
+        });
+      }
+    },
+  );
 
   test.each(['queued', 'extracted', 'failed'] as const)(
     'a private item without fiche at %s says it will have none',

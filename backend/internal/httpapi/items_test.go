@@ -15,6 +15,7 @@ import (
 
 	"github.com/santhosh-tekuri/jsonschema/v6"
 
+	"github.com/ghislain95/hippo/backend/internal/capture/imagetest"
 	"github.com/ghislain95/hippo/backend/internal/store/storetest"
 )
 
@@ -193,7 +194,16 @@ func TestItemCapture(t *testing.T) {
 
 		t.Run("Unknown source is refused", func(t *testing.T) {
 			f := newFixture(t)
-			assertProblemType(t, f.capture(t, testToken, `{"url": "https://example.com/a", "source": "rss"}`), http.StatusBadRequest, blankType)
+			assertProblemType(t, f.capture(t, testToken, `{"url": "https://example.com/a", "source": "feed"}`), http.StatusBadRequest, blankType)
+			if got := f.itemCount(t, f.userID); got != 0 {
+				t.Errorf("items = %d, want 0", got)
+			}
+		})
+
+		t.Run("A note does not come from an edition", func(t *testing.T) {
+			f := newFixture(t)
+			assertProblemType(t, f.capture(t, testToken, `{"note": "milk", "source": "rss"}`), http.StatusBadRequest, blankType)
+			assertProblemType(t, f.captureImage(t, testToken, imagePart(imagetest.PNG(8, 8)), field("source", "rss")), http.StatusBadRequest, blankType)
 			if got := f.itemCount(t, f.userID); got != 0 {
 				t.Errorf("items = %d, want 0", got)
 			}

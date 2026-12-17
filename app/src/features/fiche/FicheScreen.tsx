@@ -254,7 +254,15 @@ function FicheContent({
       {analysis === null ? null : (
         <AnalysisState
           state={analysis}
-          onAction={(key) => (key === 'retry' ? actions.retry() : actions.analyze())}
+          onAction={(key) => {
+            if (key === 'retry') {
+              actions.retry();
+            } else if (withFiche) {
+              actions.analyze();
+            } else {
+              actions.analyzeFirst();
+            }
+          }}
         />
       )}
       {withFiche ? (

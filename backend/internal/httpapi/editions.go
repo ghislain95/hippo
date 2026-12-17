@@ -129,7 +129,7 @@ func editionStoriesOf(stories []edition.Story) []EditionStory {
 			story.Sentences = append(story.Sentences, EditionSentence{Text: sentence.Text, Sources: append([]int{}, sentence.Sources...)})
 		}
 		for _, a := range s.Articles {
-			story.Articles = append(story.Articles, EditionArticle{Media: a.Media, Title: a.Title, Url: a.URL})
+			story.Articles = append(story.Articles, EditionArticle{Media: a.Media, Title: a.Title, Url: a.URL, LinkOnly: a.LinkOnly})
 		}
 		mapped = append(mapped, story)
 	}

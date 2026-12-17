@@ -25,8 +25,10 @@ func editionOf(date string, at time.Time) store.Edition {
 			PublishedAt: at.Add(-time.Hour),
 		}
 	}
+	refusing := told("b", "Le Phare")
+	refusing.LinkOnly = true
 	return store.Edition{Date: date, MadeAt: at, Stories: []store.EditionStory{
-		{Section: store.SectionGeneral, Articles: []store.EditionArticle{told("a", "Le Marais"), told("b", "Le Phare")}},
+		{Section: store.SectionGeneral, Articles: []store.EditionArticle{told("a", "Le Marais"), refusing}},
 		{Section: store.SectionTech, Articles: []store.EditionArticle{told("c", "Octet")}},
 		{Section: store.SectionTech, Articles: []store.EditionArticle{told("d", "Octet")}},
 	}}
@@ -175,9 +177,9 @@ func TestEditionCandidates(t *testing.T) {
 				NormalizedURL: "https://example.com/a",
 				Source:        "Octet", Media: "Octet", Title: "Titre a", URL: "https://example.com/a", PublishedAt: at,
 			}},
-			{Section: "general", New: true, LinkOnly: true, EditionArticle: store.EditionArticle{
+			{Section: "general", New: true, EditionArticle: store.EditionArticle{
 				NormalizedURL: "https://example.com/c",
-				Source:        "Le Phare", Media: "Groupe des marais", Title: "Titre c", URL: "https://example.com/c", PublishedAt: at.Add(-time.Minute),
+				Source:        "Le Phare", Media: "Groupe des marais", Title: "Titre c", URL: "https://example.com/c", PublishedAt: at.Add(-time.Minute), LinkOnly: true,
 			}},
 		} {
 			want.ID = got[i].ID

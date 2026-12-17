@@ -13,6 +13,10 @@ type QueuedItem struct {
 	Kind  string
 	URL   *string // nil for a note or an image
 	Title string  // the provisional title (RG-26)
+	// Source is the source of the capture: rss is an article kept from an edition (RG-125).
+	Source string
+	// NormalizedURL is the form of URL that tells two links apart (RG-05), "" without URL.
+	NormalizedURL string
 	// AttemptStarted tells that an extraction of this link started and never finished: the
 	// backend stopped abruptly while reading the page.
 	AttemptStarted bool
@@ -29,6 +33,9 @@ type Extraction struct {
 	ContentText      *string
 	ContentTruncated bool
 	ReadingMinutes   *int64
+	// LinkOnly makes the item link-only for its whole life (RG-125): the only place that writes it.
+	// The database refuses a content with it.
+	LinkOnly bool
 }
 
 // UserIDs returns the id of every user, so that the extraction scans each user's items on its
@@ -59,7 +66,7 @@ func (s *Store) UserIDs(ctx context.Context) ([]string, error) {
 // outcome is no longer written nor read.
 func (s *Store) QueuedItems(ctx context.Context, userID, afterID string, limit int) ([]QueuedItem, error) {
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT i.id, i.kind, i.url, i.title, a.started_at IS NOT NULL, COALESCE(a.network_retries, 0)
+		`SELECT i.id, i.kind, i.url, COALESCE(i.normalized_url, ''), i.title, i.source, a.started_at IS NOT NULL, COALESCE(a.network_retries, 0)
 		 FROM items i
 		 LEFT JOIN extraction_attempts a ON a.user_id = ? AND a.item_id = i.id
 		 WHERE i.user_id = ? AND i.status = 'queued' AND i.deleted_at IS NULL AND i.id > ?
@@ -75,7 +82,7 @@ func (s *Store) QueuedItems(ctx context.Context, userID, afterID string, limit i
 			item QueuedItem
 			url  sql.Null[string]
 		)
-		if err := rows.Scan(&item.ID, &item.Kind, &url, &item.Title, &item.AttemptStarted, &item.NetworkRetries); err != nil {
+		if err := rows.Scan(&item.ID, &item.Kind, &url, &item.NormalizedURL, &item.Title, &item.Source, &item.AttemptStarted, &item.NetworkRetries); err != nil {
 			return nil, fmt.Errorf("list queued items: %w", err)
 		}
 		item.URL = ptr(url)
@@ -138,7 +145,9 @@ func (s *Store) PostponeExtraction(ctx context.Context, userID, itemID string, c
 // WriteExtraction writes the result of the extraction of the item itemID of userID, in one
 // short transaction: status extracted, the extraction columns only (never the note nor the
 // privacy), updated_at and extracted_at from the store's clock, a new change_seq (ADR-0035).
-// The attempt row is deleted in the same transaction. An item that is no longer queued, is
+// The attempt row is deleted in the same transaction. This is the only write of link_only, in the
+// statement that makes the item extracted: no one ever reads it waiting without its mark, and nothing
+// clears it (RG-125, news-keep design D2). An item that is no longer queued, is
 // deleted or belongs to another user is not written, and written is false.
 func (s *Store) WriteExtraction(ctx context.Context, userID, itemID string, e Extraction) (written bool, err error) {
 	tx, err := s.db.BeginTx(ctx, nil)
@@ -165,9 +174,9 @@ func (s *Store) WriteExtraction(ctx context.Context, userID, itemID string, e Ex
 		date := s.now().UTC().Format(TimeLayout)
 		if _, err := tx.ExecContext(ctx,
 			`UPDATE items SET status = 'extracted', extraction_mode = ?, title = COALESCE(?, title), site_name = ?,
-			   content_text = ?, content_truncated = ?, reading_minutes = ?, extracted_at = ?, updated_at = ?, change_seq = ?
+			   content_text = ?, content_truncated = ?, reading_minutes = ?, link_only = ?, extracted_at = ?, updated_at = ?, change_seq = ?
 			 WHERE user_id = ? AND id = ? AND status = 'queued' AND deleted_at IS NULL`,
-			e.Mode, e.Title, e.SiteName, e.ContentText, boolInt(e.ContentTruncated), e.ReadingMinutes, date, date, seq,
+			e.Mode, e.Title, e.SiteName, e.ContentText, boolInt(e.ContentTruncated), e.ReadingMinutes, boolInt(e.LinkOnly), date, date, seq,
 			userID, itemID); err != nil {
 			return false, fmt.Errorf("write extraction: %w", err)
 		}

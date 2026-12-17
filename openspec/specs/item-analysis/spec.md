@@ -2005,3 +2005,16 @@ The month's spend SHALL stay the sum of the costs recorded for the batches, the 
 - **GIVEN** an item whose writes the store refuses while its second pass waits for the AI service
 - **WHEN** the second answer comes
 - **THEN** the cost of the second call counts in the month's spend, the item keeps the cost of the first one, and a log line gives the class `item_cost_not_added`
+
+### Requirement: An immediate analysis refuses a link-only item
+An immediate analysis of a link-only item SHALL answer `409 link-only-item`, checked right after the privacy: nothing is read, sent nor written (RG-33, RG-112, RG-125).
+
+#### Scenario: A link-only item is refused before the budget
+- **GIVEN** a link-only item of the user and a month's spend that reached `MONTHLY_BUDGET_USD`
+- **WHEN** the user analyses it now
+- **THEN** the answer is `409` with the problem type `urn:hippo:problem:link-only-item`, and the item is unchanged
+
+#### Scenario: A private link-only item answers private first
+- **GIVEN** a link-only item made private
+- **WHEN** the user analyses it now
+- **THEN** the answer is `409` with the problem type `urn:hippo:problem:private-item`

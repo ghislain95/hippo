@@ -48,16 +48,19 @@ type NoteMerge func(existing *string, now time.Time) (merged *string, changed bo
 
 // Item is a stored item, without its extracted content.
 type Item struct {
-	ID               string
-	UserID           string
-	Kind             string
-	Source           string
-	Title            string
-	URL              *string
-	SiteName         *string
-	UserNote         *string
-	IsPrivate        bool
-	Status           string
+	ID        string
+	UserID    string
+	Kind      string
+	Source    string
+	Title     string
+	URL       *string
+	SiteName  *string
+	UserNote  *string
+	IsPrivate bool
+	Status    string
+	// LinkOnly: an article kept from an edition whose site refuses the AI (RG-125). It never has a
+	// content nor a fiche, and nothing sends it.
+	LinkOnly         bool
 	ExtractionMode   *string
 	ContentTruncated bool
 	ReadingMinutes   *int64
@@ -417,7 +420,7 @@ const itemColumns = `i.id, i.user_id, i.kind, i.source, i.title, i.url, i.site_n
 	i.prompt_version, i.schema_version, i.user_edited, i.annotations, i.is_pinned, i.read_status, i.read_progress, i.attempts,
 	i.last_error, i.created_at, i.updated_at, i.extracted_at, i.analyzed_at, i.read_at, i.change_seq, i.batch_id,
 	ct.key, i.category_id, i.fiche_json, i.envelope_version, i.read_progress_at,
-	i.analysis_cost_micro_usd`
+	i.analysis_cost_micro_usd, i.link_only`
 
 const itemsFrom = ` FROM items i LEFT JOIN content_types ct ON ct.id = i.type_id`
 
@@ -483,7 +486,7 @@ func scanItem(scan func(dest ...any) error) (Item, error) {
 		&contentOK, &contentIssue, &language, &freshness, &model, &promptVersion, &schemaVersion, &userEdited,
 		&annotations, &item.IsPinned, &item.ReadStatus, &item.ReadProgress, &item.Attempts, &lastError,
 		&createdAt, &updatedAt, &extractedAt, &analyzedAt, &readAt, &item.ChangeSeq, &batchID,
-		&typeKey, &categoryID, &fiche, &envelopeVersion, &readProgressAt, &analysisCost)
+		&typeKey, &categoryID, &fiche, &envelopeVersion, &readProgressAt, &analysisCost, &item.LinkOnly)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Item{}, ErrNotFound
 	}

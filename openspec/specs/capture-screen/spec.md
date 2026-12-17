@@ -161,7 +161,7 @@ Once the sheet is closed, the app SHALL keep no file of a photo that was not sav
 - **THEN** no image file is left in the app's caches
 
 ### Requirement: The block lists the captures to send
-The block SHALL show « À envoyer » with the number of captures to send, then one line each in the order they were made: the URL without its scheme, the first non-empty line of a note, or « Image · <format> · <size> »; then its state: « Pas encore envoyée · <time> », « Envoi… », « Envoyée », or « Refusée : » and the server's detail; a private capture SHALL say « Privée ». Without any capture to send it MUST be absent (RG-06, RG-11).
+The block SHALL show « À envoyer » with the number of captures to send, then one line each in the order they were made: the URL without its scheme, the first non-empty line of a note, or « Image · <format> · <size> »; then its state: « Pas encore envoyée · <time> », « Envoi… », « Envoyée », or « Refusée : » and the server's detail; a private capture SHALL say « Privée ». A news item kept from an edition that the copy still holds is told by its event instead, unless it was refused. Without any capture to show it MUST be absent (RG-06, RG-11, RG-125).
 
 #### Scenario: Captures made without network are listed
 - **GIVEN** a server that does not answer, a link captured at 9:38, then a private note at 9:40
@@ -177,6 +177,11 @@ The block SHALL show « À envoyer » with the number of captures to send, then 
 - **GIVEN** a queue without any capture
 - **WHEN** Aujourd'hui, then the library, is shown
 - **THEN** « À envoyer » is not visible
+
+#### Scenario: A kept news item is told by its event, not by the block
+- **GIVEN** a server that does not answer, and an article of the edition of the day kept
+- **WHEN** Aujourd'hui is shown, then shown again once the copy holds that edition no more
+- **THEN** « À envoyer » was absent, then shows the link of the article
 
 ### Requirement: A capture leaves the block when its item arrives
 A capture the server accepted SHALL stay in the block, « Envoyée », until the copy holds its item, then leave it, never shown both as a line and as an item; it SHALL leave it at the latest at the end of the first successful sync started after the answer (RG-06).

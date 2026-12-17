@@ -73,6 +73,7 @@ func (e AssetMimeType) Valid() bool {
 // Defines values for CaptureSource.
 const (
 	Manual CaptureSource = "manual"
+	Rss    CaptureSource = "rss"
 	Share  CaptureSource = "share"
 )
 
@@ -80,6 +81,8 @@ const (
 func (e CaptureSource) Valid() bool {
 	switch e {
 	case Manual:
+		return true
+	case Rss:
 		return true
 	case Share:
 		return true
@@ -744,7 +747,7 @@ type CaptureImageRequest struct {
 	// IsPrivate Exactly `true` or `false` (RG-10).
 	IsPrivate *bool `json:"is_private,omitempty"`
 
-	// Source Where the capture comes from; `share` when absent.
+	// Source Where the capture comes from; `share` when absent. `rss` is for a link only (RG-125).
 	Source *CaptureSource `json:"source,omitempty"`
 
 	// UserNote Capture note (RG-03), 1 MiB at most; trimmed, blank means absent (RG-09).
@@ -762,7 +765,7 @@ type CaptureRequest struct {
 	// Note Text of a note item.
 	Note *string `json:"note,omitempty"`
 
-	// Source Where the capture comes from; `share` when absent.
+	// Source Where the capture comes from; `share` when absent. `rss` is for a link only (RG-125).
 	Source *CaptureSource `json:"source,omitempty"`
 
 	// Url `http` or `https` URL (RG-02).
@@ -774,7 +777,7 @@ type CaptureRequest struct {
 	UserNote *string `json:"user_note,omitempty"`
 }
 
-// CaptureSource Where the capture comes from (`rss` arrives with V2).
+// CaptureSource Where the capture comes from; `rss` is an article kept from a morning edition (RG-125).
 type CaptureSource string
 
 // Category defines model for Category.
@@ -985,6 +988,9 @@ type Edition struct {
 
 // EditionArticle defines model for EditionArticle.
 type EditionArticle struct {
+	// LinkOnly The AI may not read it (RG-112, RG-121): its source is link-only, or its site refused that morning. Kept, it has no fiche (RG-125).
+	LinkOnly bool `json:"link_only"`
+
 	// Media The publisher, to show as is.
 	Media string `json:"media"`
 	Title string `json:"title"`
@@ -1377,6 +1383,9 @@ type Item struct {
 	// LastError Why the last analysis failed, shown with the Relancer button (RG-35, RG-36); a code, never a message.
 	LastError nullable.Nullable[AnalysisError] `json:"last_error"`
 
+	// LinkOnly An article kept from an edition whose site refuses the AI (RG-112, RG-125): its title, its medium and its link, without content nor fiche, never sent to the AI.
+	LinkOnly bool `json:"link_only"`
+
 	// Model Model that wrote the fiche (RG-64).
 	Model         nullable.Nullable[string]    `json:"model"`
 	PromptVersion nullable.Nullable[int]       `json:"prompt_version"`
@@ -1394,7 +1403,7 @@ type Item struct {
 	SchemaVersion nullable.Nullable[int]    `json:"schema_version"`
 	SiteName      nullable.Nullable[string] `json:"site_name"`
 
-	// Source Where the capture comes from (`rss` arrives with V2).
+	// Source Where the capture comes from; `rss` is an article kept from a morning edition (RG-125).
 	Source CaptureSource `json:"source"`
 
 	// Status Where the item is in the pipeline (glossary "Statut de traitement").
@@ -1463,8 +1472,11 @@ type ItemSummary struct {
 	IsPrivate bool `json:"is_private"`
 
 	// Kind What was captured (glossary "Forme de l'élément").
-	Kind         ItemKind `json:"kind"`
-	ReadProgress float64  `json:"read_progress"`
+	Kind ItemKind `json:"kind"`
+
+	// LinkOnly Its site refuses the AI, it has no fiche and waits for none (RG-125).
+	LinkOnly     bool    `json:"link_only"`
+	ReadProgress float64 `json:"read_progress"`
 
 	// ReadProgressAt Last time the reading position or status was written by PUT /progress; null until then, and again after unread.
 	ReadProgressAt nullable.Nullable[time.Time] `json:"read_progress_at"`
@@ -1713,7 +1725,7 @@ type Stats struct {
 	// MonthlyBudgetUsd The configured monthly budget (`MONTHLY_BUDGET_USD`).
 	MonthlyBudgetUsd float64 `json:"monthly_budget_usd"`
 
-	// QueueSize Items the next nightly batch would select, without its cap of 200 items per batch; live, `extracted` and not private (RG-12, RG-32). A queued reanalysis counts; an item waiting for its extraction does not.
+	// QueueSize Items the next nightly batch would select, without its cap of 200 items per batch; live, `extracted`, neither private nor link-only (RG-12, RG-32, RG-125). A queued reanalysis counts; an item waiting for its extraction does not.
 	QueueSize int `json:"queue_size"`
 }
 

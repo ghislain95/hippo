@@ -56,7 +56,7 @@ Un seul binaire Go sur le NAS porte l'API, le stockage SQLite, l'extraction et l
 ```
 iPhone ──HTTPS (Tailscale)──► service Go ──► SQLite (+ images sur disque)
  ├─ appli Expo                    │
- └─ extension de partage          ├──► sites web (extraction, relevé de la veille, robots.txt et pages de l'édition)
+ └─ extension de partage          ├──► sites web (extraction, relevé de la veille, robots.txt, pages de l'édition et des nouvelles gardées)
                                   └──► API Anthropic (Haiku 5.5 : batch, appels directs)
 ```
 
@@ -90,12 +90,13 @@ Identifiants ([ADR-0035](adr/0035-contrat-identifiants-et-synchronisation.md)) :
 | id | TEXT (ULID) | Identifiant triable par date |
 | user_id | TEXT | Propriétaire |
 | kind | TEXT | `link`, `image`, `note` |
-| source | TEXT | `share`, `manual` (V2 : `rss`) ; pas de `CHECK` en base, la valeur est vérifiée par le domaine |
+| source | TEXT | `share`, `manual`, ou `rss` pour une nouvelle gardée (RG-125) ; pas de `CHECK` en base, la valeur est vérifiée par le domaine |
 | url | TEXT, nullable | URL d'origine, telle que capturée |
 | normalized_url | TEXT, nullable | URL normalisée (RG-05) d'un lien, unique par utilisateur ; l'adresse d'un reel ou d'une publication Instagram y perd tous ses paramètres, et un lien capturé avant le change `reel-caption` y garde son ancienne forme ; nulle pour une image, une note, un lien capturé avant E2-02 et un élément supprimé |
 | site_name | TEXT, nullable | Nom du site, issu de l'extraction |
 | user_note | TEXT, nullable | Note de capture (contenu de l'élément pour `kind = note`) |
 | is_private | INTEGER (0/1) | 1 = jamais envoyé à l'IA ; 0 par défaut |
+| link_only | INTEGER (0/1) | 1 = **élément en lien seul** (RG-125) : une nouvelle gardée dont le site refuse l'IA. Écrit par l'extraction seulement, jamais remis à 0. Un `CHECK` refuse alors un contenu, une fiche et tout statut autre que `queued` et `extracted` ; ajoutée par E8-04 |
 | status | TEXT | `queued`, `extracted`, `submitted`, `analyzed`, `failed` |
 | extraction_mode | TEXT, nullable | `full`, `fallback`, `none` ; `none` pour une note ou une image seulement ([extraction](#extraction-dun-élément)) |
 | content_text | TEXT, nullable | Contenu extrait, conservé pour la réanalyse (~120 000 caractères max) |
@@ -103,7 +104,7 @@ Identifiants ([ADR-0035](adr/0035-contrat-identifiants-et-synchronisation.md)) :
 | reading_minutes | INTEGER, nullable | Temps de lecture de l'original, calculé à l'extraction (RG-25) |
 | type_id | INTEGER, nullable | Type de contenu ; ajouté par E3-01, écrit à partir d'E3-02 |
 | category_id | INTEGER, nullable | Catégorie ; null = À trier ; ajouté par E3-01, écrit à partir d'E3-02 |
-| title | TEXT | Titre affiché : avant analyse, titre provisoire (nom d'hôte d'un lien, première ligne d'une note, note de capture ou date d'une image, [RG-26](metier.md#extraction)), puis titre d'origine ou écrit par l'IA |
+| title | TEXT | Titre affiché : avant analyse, titre provisoire (nom d'hôte d'un lien, titre de l'article dans l'édition pour une nouvelle gardée, première ligne d'une note, note de capture ou date d'une image, [RG-26](metier.md#extraction)), puis titre d'origine ou écrit par l'IA |
 | fiche_json | TEXT (JSON), nullable | Fiche générée, au format du type |
 | search_text | TEXT | Fiche aplatie en texte, pour la recherche ([texte de recherche](#écriture-dune-réponse-valide)) |
 | content_ok | INTEGER (0/1), nullable | 0 = contenu pauvre (RG-37) |
@@ -137,11 +138,12 @@ La table `items` naît avec E2-01 (migration `00002_items.sql`). Elle évolue ai
 | `read_progress_at` | E4-04 (change `edit-and-delete`, migration `00010_edit_and_delete.sql`) | Le bloc « Reprendre la lecture » cherche l'élément lu le plus récemment, et `updated_at` bouge à chaque écriture. Nulle pour les éléments existants : aucune date de lecture n'avait été enregistrée |
 | Index `items_user_analyzed` sur `(user_id, analyzed_at, id)`, partiel `WHERE analyzed_at IS NOT NULL` | E4-06 (change `morning-review`, migration `00011_review.sql`) | Sert la revue (les éléments analysés depuis la date de revue, dans l'ordre) et la dernière date d'analyse d'un utilisateur. Il garde les marques de suppression : un élément vu puis supprimé borne encore ce qui a été vu |
 | `analysis_cost_micro_usd` | E7-03 (change `analysis-cost`, migration `00022_item_analysis_cost.sql`) | Le coût de chaque élément (RG-105). Nulle pour les éléments existants, même quand un de leurs coûts est connu : la migration n'écrit aucune ligne et n'avance pas la séquence, donc aucun élément n'est synchronisé de nouveau |
+| `link_only` | E8-04 (change `news-keep`, migration `00023_news_keep.sql`) | Les éléments en lien seul (RG-125). 0 pour les éléments existants ; la séquence n'avance pas |
 
 **Élément supprimé** (E4-05, change `edit-and-delete`, 2 décembre 2026) — la ligne reste comme marque de suppression jusqu'à la [purge](#supprimer-un-élément) (RG-79) :
 
 - **Vidées** : `title` et `search_text` (chaîne vide), `user_edited` (`[]`), `is_pinned` (0), et à nul `url`, `normalized_url`, `site_name`, `user_note`, `content_text`, `fiche_json`, `content_ok`, `content_issue`, `language`, `freshness`, `annotations`, `reading_minutes`, `type_id`, `category_id`, `model`, `prompt_version`, `schema_version`, `envelope_version`, `last_error`, `read_progress_at`, `analysis_cost_micro_usd`.
-- **Gardées** : `id`, `user_id`, `kind`, `source`, `status`, `batch_id`, `is_private`, `extraction_mode`, `content_truncated`, `incomplete_retried`, `attempts`, `read_status`, `read_progress`, `change_seq` et les dates. Aucune n'est un contenu ; elles tiennent les contraintes `NOT NULL` et `CHECK` de la table, et un résultat d'analyse qui revient pour l'élément trouve encore une ligne supprimée, qu'il n'écrit pas.
+- **Gardées** : `id`, `user_id`, `kind`, `source`, `status`, `batch_id`, `is_private`, `link_only`, `extraction_mode`, `content_truncated`, `incomplete_retried`, `attempts`, `read_status`, `read_progress`, `change_seq` et les dates. Aucune n'est un contenu ; elles tiennent les contraintes `NOT NULL` et `CHECK` de la table, et un résultat d'analyse qui revient pour l'élément trouve encore une ligne supprimée, qu'il n'écrit pas.
 - Vider `normalized_url` libère l'index unique : la même URL capturée ensuite crée un nouvel élément (RG-04).
 
 **capture_ids** — l'identifiant de chaque capture reçue (RG-08), créée par E2-02 (migration `00003_capture_ids.sql`).
@@ -367,6 +369,7 @@ Tous les champs sont `NOT NULL`. Index `analysis_calls_user_created` sur `(user_
 | source, media | TEXT | Noms de la source et de son média, ce matin-là |
 | title, url, published_at | TEXT | Titre, lien et date de publication, ce matin-là |
 | normalized_url | TEXT | Lien normalisé (RG-05) : une page déjà donnée ne revient pas |
+| link_only | INTEGER (0/1) | 1 = l'IA ne peut pas lire cet article : sa source est en lien seul, une source en lien seul a annoncé la même page, ou son site a refusé ce matin-là (RG-112, RG-121). Ajoutée par E8-04 (migration `00023_news_keep.sql`), qui ne marque les éditions déjà gardées que d'après leurs sources : la réponse des sites n'avait pas été enregistrée |
 
 **edition_sentences** — les phrases écrites par l'IA sur un événement, créée par la migration `00020_edition_text.sql`. Clé primaire `(story_id, position)`.
 
@@ -450,7 +453,7 @@ Un élément passe par cinq étapes ; l'étape 3 appelle l'IA une fois par nuit,
 
 1. **Capture** — `POST /api/items` crée l'élément en `queued` et répond tout de suite (RG-01 à RG-06).
 2. **Extraction** — en arrière-plan, juste après : page web via go-readability, texte d'un PDF, titre, chaîne, durée et description d'une vidéo YouTube (sans transcription en V1), légende d'un reel ou d'une publication Instagram (RG-104), rien pour une image ou une note. Repli sur les métadonnées `og:*` (ou le titre du PDF) en cas d'échec ; l'élément passe toujours à `extracted` (RG-20 à RG-28). Détail ci-dessous, [Extraction d'un élément](#extraction-dun-élément).
-3. **Envoi du batch** — une fois par nuit, à l'heure de Paris (`BATCH_SCHEDULE`, 2 h par défaut), les éléments `extracted` **non privés** de chaque utilisateur partent dans un seul batch, 200 au maximum et 200 Mio au plus, après les gardes (clé d'API, batch sans coût, budget) (RG-30 à RG-32, RG-81). Les images partent en copie réduite et sans métadonnées (RG-38). Statut `submitted`. Détail ci-dessous, [Envoi du batch de la nuit](#envoi-du-batch-de-la-nuit).
+3. **Envoi du batch** — une fois par nuit, à l'heure de Paris (`BATCH_SCHEDULE`, 2 h par défaut), les éléments `extracted`, **ni privés ni en lien seul**, de chaque utilisateur partent dans un seul batch, 200 au maximum et 200 Mio au plus, après les gardes (clé d'API, batch sans coût, budget) (RG-30 à RG-32, RG-81). Les images partent en copie réduite et sans métadonnées (RG-38). Statut `submitted`. Détail ci-dessous, [Envoi du batch de la nuit](#envoi-du-batch-de-la-nuit).
 4. **Suivi** — l'état de chaque batch en cours est demandé à Anthropic au démarrage, toutes les 15 minutes, et juste avant les gardes de la passe de nuit, jusqu'à la fin du batch (24 h au maximum). Des résultats qu'Anthropic ne sert plus ferment le batch. Détail ci-dessous, [Suivi du batch et résultats](#suivi-du-batch-et-résultats).
 5. **Résultats** — lecture ligne par ligne, validation puis écriture, création des propositions, normalisation et réutilisation des tags, gestion des échecs et des réponses coupées par le plafond de sortie, coût du batch (RG-34 à RG-37, RG-53 à RG-58, RG-80). Statut `analyzed`, `extracted` ou `failed`. Même section.
 
@@ -490,6 +493,18 @@ Mise en œuvre de RG-20 à RG-28 : les pages web, livrées par E2-05 (change `ex
 | `none` | Note, image | Rien |
 
 L'image d'aperçu de RG-23 n'est pas récupérée : aucune image n'est créée pour un lien.
+
+**Nouvelle gardée** (E8-04, change `news-keep`, RG-112, RG-125)
+
+Pour un élément de source `rss`, et pour lui seul, le worker cherche si l'IA peut lire la page **avant** de la charger. Une page partagée à la main est lue comme avant.
+
+1. `store.KeptArticle` dit ce que la veille de l'utilisateur sait de la page (RG-05, RG-90). Une édition ou un article de veille la marque en lien seul : l'élément est écrit en lien seul tout de suite, sans aucune requête.
+2. Sinon, le `robots.txt` du site est lu, avec les [règles de l'édition](dev/conventions-backend.md#http-sortant). Pour une vidéo, c'est celui de `www.youtube.com`, quelle que soit la forme du lien. Pour un reel ou une publication Instagram, c'est celui de `www.instagram.com`, pour la page d'intégration et pour la page du reel. Un refus, ou un fichier illisible, donne un élément en lien seul.
+3. La page est chargée. La dernière adresse demandée, après les redirections, est jugée de la même façon, quelle que soit sa réponse, et même sans réponse (connexion coupée, délai dépassé, échec TLS). Un refus jette ce qui a été lu.
+
+- **Élément en lien seul** : mode `fallback`, sans contenu ni temps de lecture. Son titre reste celui de l'article dans l'édition ; son site est le média de l'article, ou l'hôte si aucune édition ne contient la page. Motif du log : `link_only`.
+- **Panne réseau du NAS** pendant la lecture d'un `robots.txt` : rien n'est décidé, l'élément reste en file, comme pour la page. Au 3e report compté, il devient un élément en lien seul et non un repli : un repli partirait à l'IA.
+- **Tentative coupée par un crash** : l'élément devient un élément en lien seul, sans aucune requête, même si son site accepte l'IA. On ne sait pas où sa page menait, et un repli partirait à l'IA.
 
 **Limites**
 
@@ -552,7 +567,7 @@ Seules les adresses publiques d'Internet sont contactées. Sont refusées : bouc
 
 **Éléments privés (RG-92)**
 
-Ils sont extraits comme les autres : seule l'URL capturée est demandée à son site, rien d'autre ne lui est envoyé, et rien ne part vers l'IA (RG-12). Pour une vidéo YouTube, la page canonique et oEmbed sont demandés à YouTube, le site de l'URL capturée, et ne portent que l'identifiant de la vidéo. Pour un reel ou une publication Instagram, la page d'intégration puis, à défaut de légende, la page du reel sont demandées à Instagram et ne portent que son identifiant. Le site voit l'adresse publique du NAS, comme pour un navigateur ; un lien à usage unique est consommé.
+Ils sont extraits comme les autres : seule l'URL capturée est demandée à son site, rien d'autre ne lui est envoyé, et rien ne part vers l'IA (RG-12). Pour une vidéo YouTube, la page canonique et oEmbed sont demandés à YouTube, le site de l'URL capturée, et ne portent que l'identifiant de la vidéo. Pour un reel ou une publication Instagram, la page d'intégration puis, à défaut de légende, la page du reel sont demandées à Instagram et ne portent que son identifiant. Pour une nouvelle gardée, le `robots.txt` de son site est demandé en plus. Le site voit l'adresse publique du NAS, comme pour un navigateur ; un lien à usage unique est consommé.
 
 **Requête**
 
@@ -565,14 +580,14 @@ Ils sont extraits comme les autres : seule l'URL capturée est demandée à son 
 | Cas | Effet |
 | --- | --- |
 | Arrêt du backend pendant un téléchargement | Rien n'est écrit sur l'élément ; `started_at` est remis à null ; l'élément est repris au redémarrage |
-| Panne réseau côté NAS (aucun résolveur DNS joignable, réseau ou hôte injoignable) | Rien n'est écrit sur l'élément ; la passe essaie encore 2 liens d'autres hôtes au plus, puis le worker attend 5 minutes. Un report ne compte que si un autre lien a joint son site depuis le report précédent de ce lien : une panne du NAS qui empêche la résolution, coupe le réseau ou rend les hôtes injoignables ne fait donc jamais passer un lien en repli ; au 3e report compté (un domaine en panne), le lien passe en repli. Si le DNS répond depuis un cache alors que la liaison Internet est coupée, la connexion expire : c'est un échec du site, et le lien passe en repli |
+| Panne réseau côté NAS (aucun résolveur DNS joignable, réseau ou hôte injoignable) | Rien n'est écrit sur l'élément ; la passe essaie encore 2 liens d'autres hôtes au plus, puis le worker attend 5 minutes. Un report ne compte que si un autre lien a joint son site depuis le report précédent de ce lien : une panne du NAS qui empêche la résolution, coupe le réseau ou rend les hôtes injoignables ne fait donc jamais passer un lien en repli ; au 3e report compté (un domaine en panne), le lien passe en repli, ou devient un lien seul pour une nouvelle gardée. Si le DNS répond depuis un cache alors que la liaison Internet est coupée, la connexion expire : c'est un échec du site, et le lien passe en repli |
 | Le NAS ne peut pas écrire le fichier temporaire d'un PDF (moins de place libre que la taille du PDF, ou 50 Mio si elle est inconnue, plus 64 Mio de marge ; volume en lecture seule ; erreur d'entrée-sortie) | Rien n'est écrit sur l'élément ; `started_at` est remis à null ; une erreur est loguée (`storage_unavailable`) ; la passe continue avec les éléments qui n'ont pas besoin de fichier (notes, images, pages web), puis le worker attend 5 minutes |
 
 Un site qui ne répond pas, refuse la connexion ou n'existe pas (le résolveur a répondu « hôte inconnu ») est un échec du site : repli.
 
 **Marqueur de tentative**
 
-Avant de télécharger un lien, `started_at` est renseigné dans sa ligne `extraction_attempts` et validé. La ligne disparaît avec l'écriture du résultat ; un arrêt ou un report réseau remet `started_at` à null. Au démarrage, une ligne dont `started_at` est renseigné signale une tentative interrompue (crash, arrêt faute de mémoire) : le lien passe en repli sans être téléchargé de nouveau. Une page hostile ne peut donc pas faire tomber le service en boucle.
+Avant de télécharger un lien, `started_at` est renseigné dans sa ligne `extraction_attempts` et validé. La ligne disparaît avec l'écriture du résultat ; un arrêt ou un report réseau remet `started_at` à null. Au démarrage, une ligne dont `started_at` est renseigné signale une tentative interrompue (crash, arrêt faute de mémoire) : le lien passe en repli sans être téléchargé de nouveau (une nouvelle gardée devient un lien seul). Une page hostile ne peut donc pas faire tomber le service en boucle.
 
 **Bibliothèque**
 
@@ -603,7 +618,7 @@ Chaque refus logue l'utilisateur, la raison et le nombre d'éléments en attente
 
 **Sélection (RG-32)**
 
-- Par utilisateur (RG-90) : éléments `extracted`, non privés, non supprimés, les plus anciens d'abord (ordre des ULID), 200 au plus.
+- Par utilisateur (RG-90) : éléments `extracted`, non privés, pas en lien seul (RG-125), non supprimés, les plus anciens d'abord (ordre des ULID), 200 au plus. Cette condition n'est écrite qu'une fois (`waitingForAnalysis`) : la sélection, la soumission, le compte des éléments en attente et les statistiques la partagent.
 - Le corps assemblé ne dépasse pas 200 Mio (209 715 200 octets, sous la limite de 256 Mo annoncée par l'API, non vérifiée) : la requête qui ne tient plus et toutes les suivantes attendent la nuit suivante.
 - Un élément supprimé depuis la sélection est sauté, la passe continue.
 
@@ -613,11 +628,11 @@ Chaque refus logue l'utilisateur, la raison et le nombre d'éléments en attente
 - L'URL envoyée est l'URL capturée sans ses identifiants (`user:mot-de-passe@`), paramètres de suivi compris : c'est ce qui a été partagé (RG-92).
 - Le contenu d'un élément est lu au moment d'écrire sa requête : un seul en mémoire à la fois.
 - Chaque requête est écrite dans un fichier de **segments** ; le **corps** est ensuite assemblé, dans un second fichier, à partir des seuls éléments soumis, puis envoyé en flux. Le service ne tient jamais un corps en mémoire. Deux fichiers temporaires sans nom ([conventions du backend](dev/conventions-backend.md#dossier-temporaire)) : au plus deux fois 200 Mio de disque, un instant. Un disque plein arrête la passe de l'utilisateur avant la soumission (`storage_unavailable`).
-- Garde-fou de RG-12 : un élément privé qui atteindrait la construction l'arrête ; rien n'est soumis ni envoyé, une erreur est loguée (`private_item`).
+- Garde-fou de RG-12 : un élément privé qui atteindrait la construction l'arrête ; rien n'est soumis ni envoyé, une erreur est loguée (`private_item`). De même pour un élément en lien seul (`link_only_item`).
 
 **Soumission et envoi**
 
-1. **Transaction** (`BEGIN IMMEDIATE`) : le statut, `is_private` et `deleted_at` de chaque élément sont relus pour l'utilisateur ; seuls ceux encore `extracted`, non privés et non supprimés sont gardés. Le batch est inséré en `pending` et ces éléments passent à `submitted` (`batch_id`, `updated_at`, `change_seq`), sans changer `attempts`. Aucun élément gardé : aucune ligne, aucun appel (RG-31).
+1. **Transaction** (`BEGIN IMMEDIATE`) : le statut, `is_private`, `link_only` et `deleted_at` de chaque élément sont relus pour l'utilisateur ; seuls ceux qui attendent encore l'analyse (même condition qu'à la sélection) sont gardés. Le batch est inséré en `pending` et ces éléments passent à `submitted` (`batch_id`, `updated_at`, `change_seq`), sans changer `attempts`. Aucun élément gardé : aucune ligne, aucun appel (RG-31).
 2. **Assemblage du corps** à partir des éléments soumis.
 3. **Retrait des éléments devenus privés ou supprimés** : les éléments soumis sont relus ; un élément coché Privé depuis la transaction est retiré du batch et revient à `extracted`, sans nouvelle fiche (à `analyzed` avec sa fiche s'il en avait une, [ci-dessous](#issue-de-chaque-ligne)) ; un élément supprimé depuis la transaction (E4-05) perd seulement son `batch_id`, sa marque de suppression inchangée (statut, `change_seq`). Le corps est réécrit sans eux. Cette étape se répète jusqu'à ce qu'aucun élément ne soit retiré ; les autres partent la même nuit (RG-12, RG-14, RG-79). S'il n'en reste aucun, le batch passe en `failed` et rien n'est envoyé. Un élément supprimé n'est jamais remis à `extracted`, ni par un arrêt, ni par un refus, ni par la réconciliation.
 4. **Arrêt** : un service qui s'arrête à ce moment n'envoie rien ; le batch passe en `failed`, ses éléments reviennent à `extracted`.
@@ -794,7 +809,7 @@ Mise en œuvre de RG-12 à RG-14, RG-33, RG-35, RG-36, RG-61 à RG-64, RG-79 à 
 
 **Refus, dans cet ordre, avant tout envoi**
 
-1. **Élément** : inconnu, supprimé ou d'un autre utilisateur, `404` ; privé, `409 private-item` ; `queued`, `409 not-ready` ; `submitted`, `409 already-submitted`. Rien n'est encore verrouillé : un élément privé n'attend ni ne prend jamais le verrou.
+1. **Élément** : inconnu, supprimé ou d'un autre utilisateur, `404` ; privé, `409 private-item` ; en lien seul, `409 link-only-item` ; `queued`, `409 not-ready` ; `submitted`, `409 already-submitted`. Rien n'est encore verrouillé : un élément privé n'attend ni ne prend jamais le verrou.
 2. **Clé d'API** absente, ou service en cours d'arrêt : `503 analysis-unavailable`.
 3. **Une analyse à la fois** : le verrou de la passe de nuit, pris sans attendre ; déjà tenu (autre analyse immédiate, passe de nuit, suivi, réconciliation), `409 analysis-busy`. Il est gardé jusqu'à l'écriture du coût et de l'élément. L'attente peut durer : jusqu'à 10 minutes pendant l'envoi d'un batch ou la lecture de ses résultats, 4 minutes pendant une autre analyse immédiate, une trentaine de minutes pendant les secondes passes d'une nuit (quelques minutes en pratique). Une passe de nuit, un suivi ou une réconciliation qui commencent pendant un appel attendent sa fin.
 4. **Élément relu** sous le verrou : mêmes refus qu'à l'étape 1.
@@ -834,7 +849,7 @@ Mise en œuvre de RG-12 à RG-14, RG-33, RG-35, RG-36, RG-61 à RG-64, RG-79 à 
 
 **Logs**
 
-- Une ligne par analyse immédiate (`immediate analysis`) : `user_id`, `item_id`, `outcome`, `reason` (classe de motif de la validation), `removed_members`, `moved_members`, `fiche_as_text` et `removed_links` s'il y en a, `status` et `error_type` d'un refus du service, tokens, `cost_usd`, `duration_ms`. `outcome` est une issue (`analyzed`, `invalid`, `cut`, `too_long`, `errored`, `deleted`) ou un refus (`not_found`, `private_item`, `not_ready`, `already_submitted`, `no_api_key`, `analysis_busy`, `budget_reached`, `no_answer`, `server_error`, `rejected`, `billing`, `unreadable`, `stopped`, `copier_unavailable`, `storage_unavailable`, `too_large`, `failed`).
+- Une ligne par analyse immédiate (`immediate analysis`) : `user_id`, `item_id`, `outcome`, `reason` (classe de motif de la validation), `removed_members`, `moved_members`, `fiche_as_text` et `removed_links` s'il y en a, `status` et `error_type` d'un refus du service, tokens, `cost_usd`, `duration_ms`. `outcome` est une issue (`analyzed`, `invalid`, `cut`, `too_long`, `errored`, `deleted`) ou un refus (`not_found`, `private_item`, `link_only_item`, `not_ready`, `already_submitted`, `no_api_key`, `analysis_busy`, `budget_reached`, `no_answer`, `server_error`, `rejected`, `billing`, `unreadable`, `stopped`, `copier_unavailable`, `storage_unavailable`, `too_large`, `failed`).
 - Jamais un titre, un contenu, une réponse, une fiche, le message de l'API ni celui du validateur ; un test le vérifie.
 
 ### Réponse rejetée redemandée tout de suite
@@ -909,7 +924,7 @@ Mise en œuvre de RG-14, RG-35, RG-36 et RG-90 par E3-07 (change `analyze-and-re
 - Une transaction `BEGIN IMMEDIATE`, sans le verrou de la passe ni le budget : rien n'est envoyé. La réanalyse se fait la nuit suivante, au tarif du batch.
 - **Élément `failed`** : `extracted`, `batch_id` nul, `attempts` à 0, `last_error` nul. `incomplete_retried` est gardé : un élément en échec « fiche trop longue » a encore une tentative à 18 000 tokens.
 - **Élément `analyzed`** : `extracted` pour une réanalyse la nuit suivante (**réanalyse en file**) ; sa fiche, son classement et `analyzed_at` restent jusqu'à la nouvelle fiche (RG-36), écrite selon les mêmes règles (RG-61, RG-62).
-- **Refus**, rien n'est écrit : inconnu, supprimé ou d'un autre utilisateur, `404` ; privé, `409 private-item` (RG-14) ; `queued`, `extracted` ou `submitted`, `409 not-retryable`.
+- **Refus**, rien n'est écrit : inconnu, supprimé ou d'un autre utilisateur, `404` ; privé, `409 private-item` (RG-14) ; `queued`, `extracted` ou `submitted`, `409 not-retryable`. Un élément en lien seul est toujours `queued` ou `extracted` : il n'est jamais relancé (RG-125).
 - Un élément relancé pendant la passe de nuit n'est pas dans sa sélection : il attend la nuit suivante. Relancé pendant son analyse immédiate, il reçoit le résultat de l'appel.
 - Une ligne de log par appel (`retry item`) : `user_id`, `item_id`, `outcome` (`queued`, `private_item`, `not_retryable`, `not_found`, `failed`), `duration_ms`.
 
@@ -1015,7 +1030,7 @@ La taille d'un groupe est son nombre de médias distincts. L'ordre est le même 
 **L'essai** — une fabrication de l'édition. Il part toujours de zéro : rien n'est gardé d'un essai à l'autre, pas même une réponse déjà payée.
 
 1. Lire les articles pris et les événements racontés par les éditions des deux jours précédents, puis faire les groupes.
-2. Lire le `robots.txt` du site de chaque page qui n'est pas en lien seul. Un refus met l'article en lien seul pour cet essai ([règles de lecture](dev/conventions-backend.md#http-sortant)).
+2. Lire le `robots.txt` du site de chaque page qui n'est pas en lien seul. Un refus met l'article en lien seul pour cet essai ([règles de lecture](dev/conventions-backend.md#http-sortant)), et l'édition garde cette marque (`edition_articles.link_only`). Si aucun fichier n'a pu être lu, ou si le temps est écoulé, les marques de l'essai sont annulées : une panne du NAS ne dit rien des sites.
 3. Trier les Actualités et choisir ce qui y entre. Trier ensuite la Veille tech : les événements choisis pour les Actualités lui sont donnés comme déjà racontés.
 4. Rédiger les Actualités. Elles passent avant la lecture des pages, qui peut prendre tout le temps restant.
 5. Lire une page pour chaque événement choisi pour la Veille tech, puis la rédiger.
@@ -1023,7 +1038,7 @@ La taille d'un groupe est son nombre de médias distincts. L'ordre est le même 
 
 Une section dont aucun article ne peut partir n'est pas demandée à l'IA.
 
-**Ce qui part** — la structure des quatre demandes est avec [les consignes](prompt/edition/README.md#structure-dune-requête). Ce qui part est choisi dans `feed_entries`, jamais dans la copie que garde une édition, qui ne dit pas qu'une source est en lien seul.
+**Ce qui part** — la structure des quatre demandes est avec [les consignes](prompt/edition/README.md#structure-dune-requête). Ce qui part est choisi dans `feed_entries`, jamais dans la copie que garde une édition. La marque `link_only` de cette copie ne sert qu'à l'affichage et aux nouvelles gardées.
 
 - **Déjà racontés** : seulement les événements qui ont un texte. Un événement montré par ses titres peut venir d'une source en lien seul. La rédaction les reçoit aussi, pour dire ce qui est nouveau ; ils ne sont jamais une source.
 - **Tri trop long** : les groupes annoncés par le plus de médias passent d'abord, puis les plus récents. Les derniers sont laissés de côté, par groupes entiers.
@@ -1093,13 +1108,13 @@ Le contrat fait foi : `api/openapi.yaml` ([ADR-0017](adr/0017-contrat-openapi.md
 
 | Méthode | Route | Rôle |
 | --- | --- | --- |
-| POST | /api/items | Capturer : JSON `{url ou note, user_note?, is_private?, client_id?, source?}`, ou multipart avec une image (voir ci-dessous) ; `source` facultatif dans les deux formats, `share` par défaut, ou `manual` ; `201` nouvel élément, `200` doublon ou capture rejouée avec l'élément existant (RG-04, RG-07, RG-08) ; après la suppression de cet élément, la même URL ou le même `client_id` crée un nouvel élément (`201`) ; un doublon ajoute sa note datée (RG-04) et ne fait que resserrer la confidentialité : il peut rendre l'élément privé, jamais public (RG-15) |
+| POST | /api/items | Capturer : JSON `{url ou note, user_note?, is_private?, client_id?, source?}`, ou multipart avec une image (voir ci-dessous) ; `source` facultatif dans les deux formats, `share` par défaut, `manual`, ou `rss` pour une nouvelle gardée, un lien seulement ([détail](#lire-une-édition)) ; `201` nouvel élément, `200` doublon ou capture rejouée avec l'élément existant (RG-04, RG-07, RG-08) ; après la suppression de cet élément, la même URL ou le même `client_id` crée un nouvel élément (`201`) ; un doublon ajoute sa note datée (RG-04) et ne fait que resserrer la confidentialité : il peut rendre l'élément privé, jamais public (RG-15) |
 | GET | /api/items | Lister : `q`, `type` (clé), `category` (id), `tag` (id, répétable, 20 au plus), `status`, `read_status`, `pinned`, `unsorted` ; curseur lié aux filtres et à `q` ; correspondance et ordre : RG-77, RG-95 ([lecture](#lecture-recherche-et-synchronisation)) |
 | GET | /api/items/{item_id} | Détail complet avec la fiche et les images, jamais `content_text` ; `404` pour un élément inconnu, supprimé, d'un autre utilisateur ou un id mal formé |
 | PATCH | /api/items/{item_id} | Corriger type, catégorie, tags ; épingle, annotations, note, privé ; tous les membres appliqués, tout ou rien ; `200` avec l'élément ; `400` `invalid-tag`, `too-many-tags`, `unknown-category`, `unknown-content-type`, `empty-note` ([détail](#modifier-un-élément)) |
 | PUT | /api/items/{item_id}/progress | Position (`read_progress`, 0 à 1) et statut forcé (`read_status`, schéma `ForcedReadStatus` : `read` ou `to_read`) selon RG-75 ; `200` avec l'élément, `read_progress_at` compris ; `in_progress` forcé, `{}` ou position hors de 0 à 1 : `400 about:blank` ([détail](#position-de-lecture)) |
 | DELETE | /api/items/{item_id} | Supprimer pour de bon (RG-79) : `204`, aussi pour un élément déjà supprimé et pas encore purgé ; `404` pour un élément inconnu, purgé ou d'un autre utilisateur ([détail](#supprimer-un-élément)) |
-| POST | /api/items/{item_id}/analyze | Analyse immédiate, synchrone ([détail](#analyse-immédiate)) : `200` avec l'élément quelle que soit l'issue de la réponse de l'IA ; `409` `private-item`, `not-ready`, `already-submitted`, `analysis-busy`, `budget-exceeded` ; `503 analysis-unavailable`. Non idempotente (ci-dessous) |
+| POST | /api/items/{item_id}/analyze | Analyse immédiate, synchrone ([détail](#analyse-immédiate)) : `200` avec l'élément quelle que soit l'issue de la réponse de l'IA ; `409` `private-item`, `link-only-item`, `not-ready`, `already-submitted`, `analysis-busy`, `budget-exceeded` ; `503 analysis-unavailable`. Non idempotente (ci-dessous) |
 | POST | /api/items/{item_id}/retry | « Relancer » : remettre un élément `failed`, ou `analyzed` pour sa réanalyse, dans la file de la nuit ([détail](#relancer)) ; `200` avec l'élément ; `409` `private-item`, `not-retryable` |
 | GET | /api/assets/{asset_id} | Récupérer une image, intacte, à son propriétaire seul (voir ci-dessous) |
 | GET | /api/review | Éléments analysés depuis la dernière revue, propositions, dates ; en une seule réponse ([détail](#revue)) |
@@ -1121,7 +1136,7 @@ Le contrat fait foi : `api/openapi.yaml` ([ADR-0017](adr/0017-contrat-openapi.md
 | POST | /api/tags/{tag_id}/merge | Fusionner un tag dans un autre : `200` avec la cible, aussi pour la même fusion renvoyée ; `400` `invalid-merge-target`, `unknown-tag` ([détail](#tags)) |
 | GET | /api/sync | Changements depuis un `sync_token`, pour le cache hors ligne ; `410 sync-expired` pour un jeton ou un curseur dont la borne a plus de 30 jours ou est sous l'horizon de purge, d'une autre époque de la base (autre base, sauvegarde restaurée), en avance sur la base ou d'une version de format inconnue ([ADR-0035](adr/0035-contrat-identifiants-et-synchronisation.md), [synchronisation](#lecture-recherche-et-synchronisation)) |
 | GET | /api/export | Export Markdown ([détail](#export-markdown)) : `200` `application/zip` diffusé à mesure qu'il est écrit, sans `Content-Length`, avec `Content-Disposition: attachment; filename="hippo-export-<date de Paris>.zip"` et `Cache-Control: no-store` ; `500` avant le premier octet seulement, connexion interrompue après ; dure tant que le client lit, 2 h au plus, interrompu après 2 min sans octet accepté ; `HEAD` répond les en-têtes sans rien construire |
-| GET | /api/stats | Statistiques de l'utilisateur, lues en un seul instantané, sans rien écrire ni rien envoyer à l'IA (E4-11) : éléments vivants par statut de traitement, privés compris (`items_by_status`) ; [file de la nuit](glossary.md#traitement) (`queue_size`), les éléments `extracted` non privés que le batch sélectionnerait, sans son plafond de 200 (RG-12, RG-32) ; échecs (`failed_count`, égal à `items_by_status.failed`, RG-35) ; [dépense du mois](#tokens-et-coût) (`month_cost_usd`, RG-82) ; budget (`monthly_budget_usd`) et `budget_reached`, par la même comparaison `>=` que les gardes, donc vrai d'emblée pour un budget de 0 (RG-81) |
+| GET | /api/stats | Statistiques de l'utilisateur, lues en un seul instantané, sans rien écrire ni rien envoyer à l'IA (E4-11) : éléments vivants par statut de traitement, privés compris (`items_by_status`) ; [file de la nuit](glossary.md#traitement) (`queue_size`), les éléments `extracted`, ni privés ni en lien seul, que le batch sélectionnerait, sans son plafond de 200 (RG-12, RG-32, RG-125) ; échecs (`failed_count`, égal à `items_by_status.failed`, RG-35) ; [dépense du mois](#tokens-et-coût) (`month_cost_usd`, RG-82) ; budget (`monthly_budget_usd`) et `budget_reached`, par la même comparaison `>=` que les gardes, donc vrai d'emblée pour un budget de 0 (RG-81) |
 | GET | /healthz | État du service, sans authentification |
 
 **Élément répondu** (E3-02, change `apply-batch-results`, novembre 2026 ; étendu par E4-02 et E4-09, change `read-api`, 30 novembre 2026) — l'`Item` que renvoient les opérations qui en répondent un, `createItem` (doublon, capture rejouée), `updateItem`, `updateReadingProgress` (E4-04), `getItem`, `syncChanges` (`SyncPage.items`), `analyzeItem` et `retryItem` (E3-06, E3-07), porte la clé du type de contenu, l'id de la catégorie, les ids des tags non supprimés par ordre croissant et la fiche d'un élément analysé ; avant l'analyse, `content_type` et `category_id` sont `null`, `tag_ids` vaut `[]` et le membre `fiche` est absent. `last_error` est `null` ou un **code d'échec** du schéma `AnalysisError` : `invalid_response` (réponse invalide, RG-35), `request_errored` (requête en erreur chez le service, RG-35), `too_long` (fiche trop longue, RG-36), `storage_failed` (réponse valide que la base a refusé d'écrire, RG-35). Une fiche enregistrée qui ne se décode pas, ou un code hors de cette liste, répond `500` sans rien citer de la fiche, y compris pour la page de synchronisation qui porte l'élément : le log `handler failed` nomme l'élément, et la synchronisation reprend une fois la fiche réparée. `analysis_cost_micro_usd` est le [coût de l'élément](#tokens-et-coût), un nombre entier de millionièmes de dollar, ou `null` quand rien n'a été compté (RG-105, change `analysis-cost`) ; ni `ItemSummary`, ni l'export, ni la recherche ne le portent.
@@ -1131,6 +1146,7 @@ Le contrat fait foi : `api/openapi.yaml` ([ADR-0017](adr/0017-contrat-openapi.md
 - `analyzeItem` attend la réponse de l'IA : jusqu'à quelques minutes. Le serveur lui accorde 5 minutes (`analysisTimeout`) pour ses délais de lecture et d'écriture, au lieu des 60 s des autres routes : passé le délai de lecture, `net/http` annulerait le contexte de la requête pendant l'appel.
 - **Non idempotente** : chaque appel peut être facturé. Un client ne la rejoue jamais de lui-même : après un délai ou une connexion perdue, l'appel a pu continuer et écrire son résultat ; le client relit l'élément à la place.
 - Trois types d'erreur ([catalogue du contrat](../api/openapi.yaml)) : `analysis-busy` (`409`, une autre analyse tourne), `analysis-unavailable` (`503`, aucune réponse utilisable ne peut venir du service d'IA : rien n'est écrit, aucune tentative), `not-retryable` (`409`, seul un élément en échec ou analysé peut être relancé). `not-failed` est retiré : il n'a jamais été servi, la route répondait `501`. `private-item` cite aussi RG-14 : un élément privé n'est ni envoyé ni réanalysé.
+- `link-only-item` (`409`, E8-04) : un élément en lien seul n'est jamais envoyé à l'IA (RG-125). Vérifié juste après `private-item` : ces deux refus disent « jamais », les autres « pas maintenant ».
 - Le `detail` de ces refus est en français, affiché tel quel par l'appli ; celui d'`analysis-busy` dit que l'attente peut durer quelques minutes. Aucun en-tête `Retry-After`.
 
 **Capture d'une image** (E2-04) — `POST /api/items` en `multipart/form-data` :
@@ -1210,7 +1226,8 @@ E8-03, change `news-today` (16 décembre 2026) ; RG-122 à RG-124. `edition.Read
   - le titre d'un événement, ou celui de son premier article quand il n'en a pas ;
   - le nom du sujet suivi, nul quand le service ne le connaît plus ;
   - le temps de lecture des titres et des phrases, à la vitesse de RG-25, arrondi à la minute supérieure, nul sans événement ;
-  - `sources_failed`, la valeur d'`unread`.
+  - `sources_failed`, la valeur d'`unread` ;
+  - `link_only` sur chaque article : l'IA ne peut pas le lire (E8-04, RG-112, RG-121).
 - **Marquer lue** (`PUT /api/editions/{date}/read`) : à l'heure du serveur. Renvoyée, ou envoyée par un autre iPhone, la marque garde la première date. Toute édition encore gardée peut être marquée. Rien d'autre ne change, pas même la date de revue (RG-71). Aucune route n'enlève la marque.
 - **Refus** (`about:blank`) : `404` pour un jour sans édition, une édition supprimée ou celle d'un autre utilisateur (RG-90) ; `400` pour un jour qui n'est pas une date.
 - **Aucun cache** : les trois réponses `200` portent `Cache-Control: no-store`, pour qu'aucun cache ne garde une édition supprimée (RG-124).
@@ -1223,6 +1240,13 @@ E8-03, change `news-today` (16 décembre 2026) ; RG-122 à RG-124. `edition.Read
 - `GET /api/sync` ne répond toujours rien de la veille (RG-113).
 
 Le prix : une requête de plus après une synchronisation.
+
+**Garder un article** (E8-04, change `news-keep`, RG-125) — aucune route à part : c'est une capture, `POST /api/items` avec `{"url": …, "source": "rss"}`. Le doublon (RG-04), le rejeu (RG-08) et la normalisation du lien (RG-05) sont ceux de toute capture.
+
+- **Titre** : celui de l'article dans la dernière édition de l'utilisateur qui contient la page, sinon l'hôte. Le serveur le lit dans ses tables ; le client ne l'envoie pas, et n'envoie pas non plus le refus du site.
+- **`rss` sur une note ou une image** : `400 about:blank`.
+- **Ensuite** : l'[extraction](#extraction-dun-élément) décide si l'élément est en lien seul. `Item` et `ItemSummary` portent `link_only`, faux jusque-là.
+- L'édition ne change pas. L'élément reste quand elle est supprimée (RG-124).
 
 ### Liste de courses
 
@@ -1565,7 +1589,7 @@ Une appli de lecture avant tout : neuf écrans, une extension de partage, et un 
 - **Trois formes** : « Lien » (URL tapée ou « Coller »), « Note » (son texte seul, RG-07), « Image » (une photo, par le sélecteur d'iOS, ouvert aussitôt, sans demande d'accès). Un lien et une image prennent une « Note (facultative) » (RG-03). Changer de forme garde ce que chacune contient jusqu'à la fermeture ; seule la forme affichée est capturée. « Privé » est décoché à chaque ouverture (RG-10).
 - **Vérifié avant la file** (RG-02) : une URL `http` ou `https` avec un hôte, que le serveur saurait lire (« Ce n'est pas un lien web. ») ; une photo HEIC, PNG, WebP ou JPEG, gardée telle quelle, jamais convertie (« Format non pris en charge : GIF… ») ; image de 20 Mo au plus, corps JSON d'un lien ou d'une note et note de capture d'une image de 1 Mo au plus, corps entier d'une image sous 21 Mo. Tailles en mégaoctets de 1 048 576 octets, une décimale arrondie au-dessus. Sinon « Enregistrer » est grisé et rien n'est gardé : un `413` n'arrive jamais à une capture en file.
 - **« Enregistrer »** garde la capture sur l'iPhone, ferme la feuille sans attendre le réseau et lance l'envoi ([Captures à envoyer](#captures-à-envoyer)) ; si elle ne peut pas être gardée, « Enregistrement impossible » et la feuille reste telle quelle. Rien n'y change pendant l'enregistrement : ce qui est capturé est ce qui était affiché à l'appui. Fermer une feuille qui contient un texte ou une photo, par « Annuler » ou en la glissant, demande « Abandonner la capture ? » ; une photo non enregistrée ne laisse aucun fichier.
-- **« À envoyer »** : en tête d'Aujourd'hui, même avant la première synchronisation, et des rayons de la Bibliothèque, seulement sans recherche, jamais dans une liste. Une ligne par capture, dans l'ordre : l'URL sans `https://`, la première ligne de la note ou « Image · HEIC · 2,4 Mo », puis son état : « Pas encore envoyée · 09:38 », « Envoi… », « Envoyée » (acceptée, son élément pas encore synchronisé), « Refusée : » et la raison du serveur ; « Privée » devant pour une capture privée. Absent sans capture ; dans aucun résultat ni compteur.
+- **« À envoyer »** : en tête d'Aujourd'hui, même avant la première synchronisation, et des rayons de la Bibliothèque, seulement sans recherche, jamais dans une liste. Une ligne par capture, dans l'ordre : l'URL sans `https://`, la première ligne de la note ou « Image · HEIC · 2,4 Mo », puis son état : « Pas encore envoyée · 09:38 », « Envoi… », « Envoyée » (acceptée, son élément pas encore synchronisé), « Refusée : » et la raison du serveur ; « Privée » devant pour une capture privée. Une nouvelle gardée n'y est pas tant que l'iPhone a son édition, dont l'événement la dit, sauf refusée (RG-06, RG-125). Absent sans capture ; dans aucun résultat ni compteur.
 - **Toucher une ligne** ne l'ouvre pas : « Copier le lien » ou « Copier le texte » (rien pour une image, qui reste dans Photos) et « Retirer », sauf pendant l'envoi et une fois acceptée ; un retrait que l'iPhone ne peut pas écrire est dit (« Retrait impossible »).
 - **Dit une fois** : « Déjà dans Hippo » pour un doublon certain (RG-04, RG-15), avec « Ouvrir » quand la copie contient l'élément et qu'aucune feuille n'est ouverte ; « Une image n'a pas pu partir » quand iOS a effacé la photo avant l'envoi (RG-06).
 
@@ -1656,8 +1680,19 @@ Change `news-today` (E8-03, 16 décembre 2026), RG-122 à RG-124. Tout vient de 
 - **Événement déplié** : chaque phrase suivie de ses médias, puis « Aussi dans » pour les articles qu'aucune phrase ne cite. Deux articles d'un même média se distinguent : « Octet », « Octet (2) ». Plusieurs événements peuvent être dépliés ensemble.
 - **Surplus** : « Voir les 3 autres », au-delà de 6 Actualités et de 4 événements de Veille tech ; jamais pour un seul.
 - **Section vide** : « Rien de marquant. » ou « Rien d'utile à tes sujets. ». Section sans aucune phrase : « Les titres seuls, sans texte rédigé. ».
-- **Fin** : « C'est tout pour ce matin », « Prochaine édition vers 6 h 15. », puis « J'ai terminé ».
+- **Qui a écrit le texte** (change `news-keep`) : un événement déplié dit « Texte rédigé par l'IA à partir des médias cités. », ou « Titres des médias, sans texte de l'IA. ».
+- **Fin** : « C'est tout pour ce matin », « Prochaine édition vers 6 h 15. », le sens de la pastille, puis « J'ai terminé ».
+- **Pastille** (RG-122, change `news-keep`) : elle suit le nom de chaque média qui accepte l'IA. La fin de l'édition dit ce qu'elle veut dire : « Média qui accepte l'IA ». VoiceOver lit « accepte l'IA » après le nom.
 - **Lien** : l'article s'ouvre hors de l'appli. Un lien qui n'est ni `http` ni `https` est un simple texte. Un échec se dit : « Impossible d'ouvrir l'article. ».
+
+**« Garder »** (RG-125, change `news-keep`, E8-04, 17 décembre 2026) — au bas d'un événement déplié, pour l'édition du jour comme pour les matins précédents.
+
+- **Avant le geste** : « La Dune, avec sa fiche la nuit prochaine. ». Si le média refuse l'IA, le bouton devient « Garder le lien », avec « Le Cap, sans fiche : son site refuse l'IA. ». « Autre média » ouvre la liste des articles, quand il y en a plusieurs.
+- **Le geste** est une [capture](#captures-à-envoyer) de source `rss`, publique et sans note. Il marche donc sans réseau. La page lue ne bouge pas.
+- **Après** : « Gardée », même replié, puis où en est l'élément (« Octet · fiche la nuit prochaine », « Le Cap, sans fiche », « Octet · analyse en cours cette nuit », « Sa fiche est prête. »), et « Ouvrir ». Une capture qui attend dit « Sur cet iPhone. Partira au retour du réseau. » hors ligne, et « Sur cet iPhone, pas encore envoyée. » quand le serveur n'a pas accepté l'envoi. Une page que la bibliothèque a déjà autrement dit « Déjà dans ta bibliothèque ».
+- **« Annuler »** : sans confirmation, tant que rien ne serait perdu. Avant l'envoi, la capture quitte l'iPhone. Après, il faut le réseau : l'appli redemande l'élément au serveur, vérifie qu'il n'a toujours rien à perdre, puis le supprime.
+- **Rien n'est stocké** : cet état est lu dans la copie et dans la file à chaque changement. Il est donc juste sur l'autre iPhone, et après une suppression.
+- **Un serveur plus ancien que l'appli** ne dit pas qui refuse l'IA : ni pastille, ni « Garder ».
 
 **« J'ai terminé »** (RG-123) — l'édition se replie aussitôt sur « Édition du matin lue », et l'écran remonte en haut. Toucher cette ligne la rouvre sur place, sans « J'ai terminé ». La marque part par la [file d'écritures](#éditions-lues). Si l'iPhone ne peut pas la garder, l'édition se déplie de nouveau.
 
@@ -1690,7 +1725,7 @@ Change `item-fiche` (E5-04, socle, 7 décembre 2026 ; maquettes E1 à G6 validé
 - **Repli** : une fiche d'un template que l'appli ne connaît pas, et toute fiche qu'elle ne sait pas lire comme son template, s'affichent par le repli : chaque texte et chaque nombre dans l'ordre de la fiche, les listes en listes, un bloc de code en bloc de code ; rien n'est caché (RG-41).
 - **Blocs de code** : langage, code tel que stocké en police à chasse fixe, jamais replié (défilement latéral), sélectionnable, légende dessous ; « Copier » met le code exact dans le presse-papiers et devient « Copié » 2 s. Coloré selon son langage (mots-clés, chaînes, commentaires, nombres, types, fonctions ; une paire de couleurs claire et sombre) quand l'appli le connaît (Go, Java, Kotlin, C, C++, C#, Rust, Swift, Python, Ruby, PHP, JavaScript, TypeScript, JSX, Bash, PowerShell, SQL, YAML, JSON, TOML, INI, properties, Dockerfile, nginx, Makefile, diff, GraphQL, HCL, HTML, XML, CSS, avec leurs noms courts) ; `text` ou un langage inconnu reste sans couleur. La coloration ne change jamais le code affiché, sélectionné ou copié.
 - **Mentions** : « Privé · jamais envoyé à l'IA » (RG-12) ; « Contenu partiel » avec la raison de l'IA et « Ouvre l'original pour la suite. » (RG-37) ; « Contenu tronqué · La page était trop longue : sa fin n'a pas été lue. » (RG-24) ; « Réanalyse prévue cette nuit · Cette fiche reste affichée jusque-là. » (RG-36).
-- **Sans fiche** : « Fiche prévue cette nuit » (extrait), « Lecture de la page en cours… » (en file), « Analyse en cours cette nuit » (dans le batch), et pour un élément privé « Cet élément n'aura pas de fiche : il reste lisible et cherchable. » ; en échec, « Analyse en échec » avec sa raison (« Fiche trop longue », « Réponse de l'IA refusée », « Erreur du service d'analyse », « Enregistrement impossible ») et, sauf pour un élément privé, « Relancer cette nuit » et « Analyser maintenant · plein tarif », grisés avec « Disponible avec le réseau » hors ligne (RG-33, RG-35).
+- **Sans fiche** : « Fiche prévue cette nuit » (extrait), « Lecture de la page en cours… » (en file), « Analyse en cours cette nuit » (dans le batch), et pour un élément privé « Cet élément n'aura pas de fiche : il reste lisible et cherchable. » ; un élément en lien seul (RG-125), privé ou non, dit « Pas de fiche » et « Son site refuse l'IA, ou Hippo n'a pas pu le vérifier. Seuls le titre et le lien sont gardés. », sans aucun bouton d'analyse ; un élément public extrait offre « Analyser maintenant · plein tarif », après une confirmation qui dit le prix, sans parler d'une fiche remplacée, comme pour un élément en échec sans fiche (RG-33, change `news-keep`) ; en échec, « Analyse en échec » avec sa raison (« Fiche trop longue », « Réponse de l'IA refusée », « Erreur du service d'analyse », « Enregistrement impossible ») et, sauf pour un élément privé, « Relancer cette nuit » et « Analyser maintenant · plein tarif », grisés avec « Disponible avec le réseau » hors ligne (RG-33, RG-35).
 - **L'original** (RG-45) : « Ouvrir l'original » ouvre l'URL d'un lien dans le navigateur, `http` et `https` seulement (RG-02), et dit « Impossible d'ouvrir l'original. » quand l'ouverture échoue ; une note montre son texte en entier sous « Texte de la note », une image son image.
 - **Images** : chargées à la demande depuis `/api/assets/{asset_id}` avec le token, gardées par le cache d'URL du système dans `Library/Caches`, hors sauvegarde (ADR-0018) ; non chargées, « Image disponible avec le réseau » ; touchées, plein écran. Une image d'un élément supprimé reste dans ce cache jusqu'à ce qu'iOS l'en chasse.
 - **Lecture** (RG-75, RG-76, précisée avec Ghislain le 7 décembre 2026) : la position est mesurée sur le template seul (de 0 au point où sa fin se voit) ; ouvrir une fiche « À lire » enregistre 0 (« En cours ») ; la position s'enregistre toutes les 5 s quand elle a bougé d'1 % au moins, tout de suite à 95 % (« Lu ✓ » sous le template), et en quittant la fiche ; une fiche dont la fin se voit sans défiler est lue en la quittant. Rouvrir une fiche « En cours » propose « Reprendre à N % », que sa croix, un défilement ou une nouvelle analyse de la fiche ouverte (RG-62) retire. Un élément sans fiche n'enregistre jamais de position.
@@ -1724,7 +1759,7 @@ E5-09, change `offline-cache` (2 décembre 2026) : la lecture et la recherche sa
 - Liée à son serveur et à son token par une empreinte (16 octets d'un SHA-256 de l'URL et du token ; le token n'est jamais gardé) : une copie remplie pour une autre empreinte est vidée, éditions et liste de courses comprises, et resynchronisée (RG-90).
 - Les éléments privés y sont comme les autres (RG-11). Rien de la copie n'est loggé ni envoyé ailleurs ; rien ne va à l'IA (RG-12).
 - **Pour le bloc de la revue** (change `review`, E5-06) : chaque élément garde sa date d'analyse en millisecondes (`analyzed_ms`, nulle s'il n'a jamais été analysé), remplacée par chaque ligne reçue ; la copie garde la date de revue (`last_review_at`) de la **dernière page** de la dernière synchronisation, remplacée et jamais maximisée, comparée comme un instant. Une dernière page sans ce membre (un serveur plus ancien) ou avec une valeur illisible la laisse **inconnue**, sans faire échouer la synchronisation ; une synchronisation coupée avant sa dernière page la garde. Une copie remplie pour une autre empreinte l'oublie. La revue elle-même se fait en ligne seulement ([Revue de la nuit](#application-mobile)).
-- **Schéma versionné** (`PRAGMA user_version`) : une copie plus ancienne est migrée en une transaction, ses lignes, son jeton et une complète interrompue gardés ; la version 2 ajoute la date d'analyse, déduite de l'`Item` déjà gardé, sans synchronisation complète, et la date de revue, inconnue jusqu'à la synchronisation suivante ; la version 3 ajoute les éditions, la version 4 la liste de courses, vides jusqu'à la synchronisation suivante. Une version inconnue ou une migration qui échoue efface la copie, qui se resynchronise.
+- **Schéma versionné** (`PRAGMA user_version`) : une copie plus ancienne est migrée en une transaction, ses lignes, son jeton et une complète interrompue gardés ; la version 2 ajoute la date d'analyse, déduite de l'`Item` déjà gardé, sans synchronisation complète, et la date de revue, inconnue jusqu'à la synchronisation suivante ; la version 3 ajoute les éditions, vides jusqu'à la synchronisation suivante ; la version 4 (change `news-keep`) les garde lisibles et les fait redemander une fois, pour savoir quels médias refusent l'IA ; la version 5 (change `shopping-list`) ajoute la liste de courses, vide jusqu'à la synchronisation suivante. Une version inconnue ou une migration qui échoue efface la copie, qui se resynchronise.
 
 **Déclencheurs** — l'ouverture de l'appli, chaque retour au premier plan, et la demande d'un écran (tirer pour rafraîchir, dans la Bibliothèque, rayons et listes ; « Réessayer », sans copie ; « Synchroniser maintenant », dans Réglages). Une seule synchronisation à la fois : une demande pendant qu'une tourne en lance **une seule** à la suite, pour qu'une capture partagée entre-temps ne soit jamais manquée. Passer en arrière-plan annule la synchronisation en cours, la lecture de la liste de courses et le rafraîchissement des éditions, sans afficher « hors ligne ». Ni minuterie, ni synchronisation en arrière-plan.
 
@@ -1832,7 +1867,7 @@ Limite acceptée : la marque ne nomme qu'un jour. Une édition finie sans résea
 Change `app-capture` (E5-05, 15 décembre 2026), RG-06. Toute capture faite dans l'appli, avec ou sans réseau, est d'abord écrite dans la file (table `captures`), puis envoyée par le rejeu. Code : [conventions de l'appli, « Copie locale »](dev/conventions-app.md#copie-locale).
 
 - **Identifiant de capture** (RG-08) : un ULID tiré au moment de la capture (48 bits d'horloge en millisecondes, 80 bits de hasard donnés par SQLite), gardé pour tous les envois.
-- **Corps** : construit une fois, à la capture, et renvoyé tel quel. Un lien ou une note part en JSON (`url` ou `note`, `user_note` si elle n'est pas vide, `is_private`, `client_id`, `source: manual`), textes rognés (RG-09) ; une image part en `multipart/form-data`, ses octets inchangés, sous le nom `<client_id>.<format>` : le nom de la photo ne quitte jamais l'iPhone.
+- **Corps** : construit une fois, à la capture, et renvoyé tel quel. Un lien ou une note part en JSON (`url` ou `note`, `user_note` si elle n'est pas vide, `is_private`, `client_id`, `source: manual`, ou `rss` pour une nouvelle gardée), textes rognés (RG-09) ; une image part en `multipart/form-data`, ses octets inchangés, sous le nom `<client_id>.<format>` : le nom de la photo ne quitte jamais l'iPhone.
 - **Image** : une copie de la photo attend dans `Library/Caches/captures/`, hors des sauvegardes (RG-92), jusqu'à ce que la capture soit acceptée, retirée ou abandonnée. Au lancement, tout de suite, les photos qu'une appli tuée a laissées en cours de choix ou d'envoi sont effacées ; puis, la file ouverte, les images sans capture ; une capture pas encore acceptée dont iOS a effacé l'image est abandonnée, et l'appli le dit une fois. Le rejeu le vérifie encore avant chaque envoi.
 - **Ordre** : après les écritures d'éléments et les éditions lues (une épingle n'attend pas une image de 20 Mo), puis dans l'ordre où les captures ont été faites.
 

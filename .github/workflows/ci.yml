@@ -71,6 +71,8 @@ jobs:
               - docs/prompt/schemas/examples/**
               # The cases of the shopping list are played by both sides (shopping.test.ts).
               - backend/internal/store/testdata/shopping-changes.json
+              # offline/normalizeUrl.test.ts passes the cases of the Go normalisation.
+              - backend/internal/capture/testdata/normalize.json
             # Not under *ci: the SDK version check compares with what the Expo API lists that day, so
             # it runs only when the app dependencies change (see doctor-app-versions in the Makefile).
             app_deps:

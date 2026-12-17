@@ -189,9 +189,9 @@ func (f *fetcher) dial(ctx context.Context, network, addr string) (net.Conn, err
 // modePage, an HTML page is read in memory, up to MaxBodySize; a PDF is streamed to a temporary
 // file without name, up to MaxPDFSize, which the caller closes (response.PDF). The response
 // keeps its format and final URL along with an error of the body, so that a PDF that fails
-// falls back with its file name. A body that ends once the call is over is such an error, of
-// the context: none of it is kept. The error names the URL: it is classified, never logged nor
-// stored.
+// falls back with its file name. Without any answer, its URL is the last address asked: it is never
+// nil. A body that ends once the call is over is such an error, of the context: none of it is kept.
+// The error names the URL: it is classified, never logged nor stored.
 func (f *fetcher) fetch(ctx context.Context, target *url.URL, req fetchRequest) (response, error) {
 	ctx, cancel := context.WithTimeout(ctx, req.Timeout)
 	defer cancel()
@@ -201,7 +201,7 @@ func (f *fetcher) fetch(ctx context.Context, target *url.URL, req fetchRequest) 
 	clean.User = nil // net/http would send it as Basic Auth
 	httpReq, err := http.NewRequestWithContext(ctx, http.MethodGet, clean.String(), nil)
 	if err != nil {
-		return response{}, fmt.Errorf("fetch: %w", err)
+		return response{URL: &clean}, fmt.Errorf("fetch: %w", err)
 	}
 	httpReq.Header.Set("User-Agent", f.userAgent)
 	httpReq.Header.Set("Accept", req.Accept)
@@ -218,12 +218,19 @@ func (f *fetcher) fetch(ctx context.Context, target *url.URL, req fetchRequest) 
 	// kept from one site to the next.
 	jar, err := cookiejar.New(nil)
 	if err != nil {
-		return response{}, fmt.Errorf("fetch: %w", err)
+		return response{URL: &clean}, fmt.Errorf("fetch: %w", err)
 	}
-	client := &http.Client{Transport: f.transport, Jar: jar, CheckRedirect: checkRedirect}
+	last := httpReq.URL
+	client := &http.Client{Transport: f.transport, Jar: jar, CheckRedirect: func(req *http.Request, via []*http.Request) error {
+		if err := checkRedirect(req, via); err != nil {
+			return err
+		}
+		last = req.URL
+		return nil
+	}}
 	resp, err := client.Do(httpReq)
 	if err != nil {
-		return response{}, fmt.Errorf("fetch: %w", err)
+		return response{URL: last}, fmt.Errorf("fetch: %w", err)
 	}
 	defer func() { _ = resp.Body.Close() }() // read only
 

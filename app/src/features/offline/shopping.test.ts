@@ -19,7 +19,7 @@ import {
   tempFolder,
   type Harness,
 } from '@/features/offline/__fixtures__/harness';
-import { asVersion3 } from '@/features/offline/__fixtures__/olderCopy';
+import { asVersion4 } from '@/features/offline/__fixtures__/olderCopy';
 import { createQueueVersion3 } from '@/features/offline/__fixtures__/olderQueue';
 import { heldEditions } from '@/features/offline/editions';
 import { createItemWrites } from '@/features/offline/itemWrites';
@@ -549,7 +549,7 @@ describe('The shopping list follows the life of the copy and of the queue', () =
     const first = await opened();
     const item = anItem();
     await syncLast(first, { items: [item] }, 'T1');
-    await asVersion3(first.db);
+    await asVersion4(first.db);
     await closeApp(first);
 
     const h = await holding([spinach], first.folder);

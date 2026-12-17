@@ -2,6 +2,7 @@ package extraction
 
 import (
 	"bytes"
+	"cmp"
 	"mime"
 	"net/http"
 	"net/url"
@@ -33,6 +34,8 @@ const (
 	reasonShort         = "short"
 	reasonCrashedBefore = "crashed_before"
 	reasonNetwork       = "network"
+	// reasonLinkOnly: the site of an article kept from an edition refuses the AI (RG-125).
+	reasonLinkOnly = "link_only"
 	// reasonUnreachable: the site failed before answering (refused connection, TLS error, host
 	// that does not exist, redirect loop).
 	reasonUnreachable = "unreachable"
@@ -59,7 +62,7 @@ type response struct {
 	Body        []byte // nil when TooLarge or a PDF, the first bytes only of formatOther or a long feed
 	PDF         *tempFile
 	TooLarge    bool
-	URL         *url.URL // the final URL, after redirects
+	URL         *url.URL // the final URL, after redirects; the last one asked when none answered
 	// ETag and LastModified are the validators the site gave, "" when absent.
 	ETag, LastModified string
 }
@@ -97,6 +100,15 @@ type link struct {
 func fallback(reason string, l link) outcome {
 	return outcome{Reason: reason, Extraction: store.Extraction{
 		Mode: ModeFallback, Title: &l.title, SiteName: optional(l.host),
+	}}
+}
+
+// linkOnly is the outcome of a kept article whose site refuses the AI: its title kept, its medium, its
+// host when no edition holds the page, as site name, and never a content (RG-125). The title is left
+// as it is: the capture took it from the edition.
+func linkOnly(media string, l link) outcome {
+	return outcome{Reason: reasonLinkOnly, Extraction: store.Extraction{
+		Mode: ModeFallback, SiteName: optional(cmp.Or(media, l.host)), LinkOnly: true,
 	}}
 }
 

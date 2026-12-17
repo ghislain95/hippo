@@ -399,8 +399,8 @@ func TestReadSync(t *testing.T) {
 		e := newListEnv(t)
 		id := e.item(t, e.owner, "")
 		// Without the column, a query that names it fails: a real SQLite proves the reads never
-		// select it.
-		storetest.ExecWithoutSequence(t, e.path, `ALTER TABLE items DROP COLUMN content_text`)
+		// select it. Renamed rather than dropped: the CHECK of link_only names it.
+		storetest.ExecWithoutSequence(t, e.path, `ALTER TABLE items RENAME COLUMN content_text TO content_elsewhere`)
 		page := e.readSync(t, e.owner, store.SyncWindow{Full: true, Limit: 100})
 		assertIDs(t, "items", itemIDs(page.Items), id)
 	})

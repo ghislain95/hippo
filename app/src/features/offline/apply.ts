@@ -181,6 +181,7 @@ function summaryOf(item: Item): ItemSummary {
     site_name: item.site_name,
     status: item.status,
     is_private: item.is_private,
+    link_only: item.link_only,
     content_type: item.content_type,
     category_id: item.category_id,
     tag_ids: item.tag_ids,

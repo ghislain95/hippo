@@ -4,7 +4,12 @@ import { anEdition, anEditionStory } from '@/features/offline/__fixtures__/build
 import { captionOf, emptyText, eventCount, labelOf, summaryOf } from './texts';
 
 const media = (...names: string[]) =>
-  names.map((name) => ({ media: name, title: 'Titre', url: 'https://exemple.test' }));
+  names.map((name) => ({
+    media: name,
+    title: 'Titre',
+    url: 'https://exemple.test',
+    link_only: false,
+  }));
 
 test.each([
   [0, 'Aucun événement'],
