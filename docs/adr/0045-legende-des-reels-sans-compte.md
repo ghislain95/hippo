@@ -1,6 +1,6 @@
 # ADR-0045 — Reels Instagram : la légende, sans compte
 
-- **Statut** : Accepté
+- **Statut** : Accepté — outil de la voix choisi par [ADR-0046](0046-voix-des-reels-par-voxtral.md)
 - **Date** : 2026-12-17
 
 ## Contexte

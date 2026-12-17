@@ -227,7 +227,9 @@ export interface paths {
         /**
          * Analyse an item now
          * @description Analyses the item at once, out of the nightly batch, by one direct call to the AI
-         *     service at the standard price, built from the stored content (RG-33, RG-63). An invalid
+         *     service at the standard price, built from the stored content (RG-33, RG-63). A public
+         *     Instagram reel or post without transcript is listened to first: up to one minute more,
+         *     and a voice that fails never stops the analysis (RG-106, `reel_sources`). An invalid
          *     response is asked again once, at once (RG-35). When facts of the source are missing from
          *     the fiche, one more call may complete it (RG-39). The request waits for all of them: up to
          *     a few minutes. Accepted for an `extracted`,
@@ -1050,6 +1052,24 @@ export interface components {
          * @enum {string}
          */
         CorrectedField: "content_type" | "category" | "tags";
+        /** @description What the fiche of an Instagram reel or post was written from (RG-104, RG-106). */
+        ReelSources: {
+            /** @description Its caption was read. */
+            caption: boolean;
+            /**
+             * @description How its voice was listened to. `read`: `transcript` holds it; `no_speech`: nothing is
+             *     said; `no_video`: Instagram gives no video; `too_long`: over 5 minutes; `too_large`:
+             *     over 80 MiB; `unreadable`: the sound cannot be read; `unavailable`: Instagram or the
+             *     transcription service gave no usable answer; `budget`: the month's budget would be
+             *     reached (RG-81). The last three are tried again at the next analysis.
+             * @enum {string}
+             */
+            voice: "read" | "no_speech" | "no_video" | "too_long" | "too_large" | "unreadable" | "unavailable" | "budget";
+            /** @description The fiche was written after the voice was read; false without fiche. */
+            in_fiche: boolean;
+            /** @description What the voice says, written by a machine; only with the voice `read`. */
+            transcript: string | null;
+        };
         /** @description An image of an item, stored on the NAS. */
         Asset: {
             id: components["schemas"]["Ulid"];
@@ -1101,7 +1121,7 @@ export interface components {
             /** Format: date-time */
             updated_at: string;
         };
-        /** @description An item with everything shown on its fiche screen and kept in the offline cache. Never carries the extracted content. */
+        /** @description An item with everything shown on its fiche screen and kept in the offline cache. Never carries the extracted content; the transcript of a reel, which is not part of it, is in `reel_sources`. */
         Item: {
             id: components["schemas"]["Ulid"];
             kind: components["schemas"]["ItemKind"];
@@ -1151,9 +1171,11 @@ export interface components {
             last_error: components["schemas"]["AnalysisError"] | null;
             /**
              * Format: int64
-             * @description What the analyses of this item have cost since it is counted (RG-105), in millionths of a US dollar - nightly batches, immediate analyses, answers asked again, second passes; null when nothing was counted.
+             * @description What the analyses of this item have cost since it is counted (RG-105), in millionths of a US dollar - nightly batches, immediate analyses, answers asked again, second passes, the transcription of the voice of a reel (RG-106); null when nothing was counted.
              */
             analysis_cost_micro_usd: number | null;
+            /** @description Null for an item whose voice was never listened to - anything but an Instagram reel or post, a private one, one not analysed since it is listened to, or any item of a backend without transcription key. */
+            reel_sources: components["schemas"]["ReelSources"] | null;
             assets: components["schemas"]["Asset"][];
             /** Format: date-time */
             created_at: string;
@@ -2087,7 +2109,7 @@ export interface operations {
             404: components["responses"]["NotFound"];
             /** @description `private-item`, `not-ready`, `already-submitted`, `analysis-busy`, `budget-exceeded`. */
             409: components["responses"]["Problem"];
-            /** @description `analysis-unavailable`: nothing written, no attempt counted. */
+            /** @description `analysis-unavailable`: no attempt counted, nothing written but the transcript of a reel obtained just before and its cost (RG-33). */
             503: components["responses"]["Problem"];
         };
     };

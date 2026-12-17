@@ -11,6 +11,8 @@
 //	                    the extraction (internal use)
 //	hippo copy-image    copy the image of descriptor 3 to descriptor 4, as the child of the
 //	                    analysis (internal use)
+//	hippo copy-sound    copy the sound of the video of descriptor 3 to descriptor 4, as the child
+//	                    of the analysis (internal use)
 package main
 
 import (
@@ -49,6 +51,7 @@ import (
 	"github.com/ghislain95/hippo/backend/internal/news"
 	"github.com/ghislain95/hippo/backend/internal/review"
 	"github.com/ghislain95/hippo/backend/internal/schedule"
+	"github.com/ghislain95/hippo/backend/internal/soundcopy"
 	"github.com/ghislain95/hippo/backend/internal/stats"
 	"github.com/ghislain95/hippo/backend/internal/store"
 )
@@ -73,6 +76,11 @@ func main() {
 	// (internal/imagecopy, RunChild).
 	if len(os.Args) > 1 && os.Args[1] == imagecopy.ChildCommand {
 		os.Exit(imagecopy.RunChild(os.Stdin, os.Stdout))
+	}
+	// The child that copies the sound of one reel out of its video, under the same rules
+	// (internal/soundcopy, RunChild).
+	if len(os.Args) > 1 && os.Args[1] == soundcopy.ChildCommand {
+		os.Exit(soundcopy.RunChild(os.Stdin, os.Stdout))
 	}
 	// `hippo backup` runs beside the service and a batch's child in the container's memory: a
 	// soft limit on its Go heap (nightly-backup design D13).

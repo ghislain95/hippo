@@ -62,11 +62,11 @@ A reel is a progressive MP4: H.264 images and AAC sound, in one file. The sound 
 - One minute of fuzzing: no crash.
 - **Not proven**: that Mistral reads an M4A written by this code. The trial sent one written by another tool. D12 checks it before anything is built on it.
 
-**What it accepts**: top-level boxes with 32 or 64-bit sizes; one `moov`, 4 MiB at most; no `moof` nor `mvex`; 16 tracks at most, all with readable tables; the first track whose handler is `soun` (their number is logged); one `mp4a` description whose AAC configuration is read: object type 2, 5 or 29, a rate of the standard table, 1 to 7 channels. Only type 2 was tried.
+**What it accepts**: top-level boxes with 32 or 64-bit sizes; one `moov`, 4 MiB at most; no `moof` nor `mvex`; 16 tracks at most, all with readable tables; the first track whose handler is `soun` (their number is logged); one `mp4a` description whose AAC configuration is read: object type 2, 5 or 29, a rate of the standard table, 1 to 7 channels, 1 024 samples a packet (a configuration of 960 is refused).
 
-**Every number is checked before use**: each length against its box; a timescale of zero refused; each packet by `length > size - offset`, after `offset > size`, so that no sum can overflow; 20 000 sound packets and 16 MiB of sound at most; as many packets in `stts` and `stsc` as in `stsz`. Anything else is `unreadable`; no sound track at all is `no_speech`, without any call.
+**Every number is checked before use**: each length against its box; a timescale of zero refused; each packet by `length > size - offset`, after `offset > size`, so that no sum can overflow; 20 000 sound packets and 16 MiB of sound at most; as many packets in `stts` and `stsc` as in `stsz`; no box twice where one is read. The duration is checked before the number of packets: at 44.1 and 48 kHz, more than 20 000 packets is `too_long`, hence final. Anything else is `unreadable`, the child out of time or of memory included; no sound track at all is `no_speech`, without any call.
 
-**What it writes**: `ftyp`, `moov` with one track, `mdat`. **Nothing of the description is copied**: it is written again from the object type, the rate and the channels; the tables, from the numbers read. No date, no name, no metadata. The edit list is left out: the sound starts about 20 ms early, which a transcription does not see.
+**What it writes**: `ftyp`, `moov` with one track, `mdat`. **Nothing of the description is copied**: it is written again from the object type, the rate and the channels, and for types 5 and 29 the second rate of their configuration, an index of the same table. Of the tables, only the size of each packet is taken: the places are new, and each packet is given its 1 024 samples, whatever `stts` said. No date, no name, no metadata. The edit list is left out: the sound starts about 20 ms early, which a transcription does not see.
 
 **What is guaranteed, exactly.** The file sent holds tables written by Hippo, and the bytes that the video itself gives as packets of its first sound track. A packet that shares one byte with a packet of any other track, or with another sound packet, refuses the whole video. So **no byte of the image track leaves**. What is not guaranteed: that bytes given as sound, and claimed by no other track, are sound. Only a file forged by its author could hide something there, and it would be his own public reel. Nothing is decoded, so nothing checks it.
 
@@ -74,7 +74,14 @@ A reel is a progressive MP4: H.264 images and AAC sound, in one file. The sound 
 
 **Limits of the child**: 48 MiB (soft 36), 5 s, descriptor 3 read-only, descriptor 4 for the M4A, an answer of 4 KiB `{reason, seconds, size, sound_tracks, peak_bytes}`.
 
-**The type carries the promise.** `soundcopy.Sound` has no exported field and is built by this package only; the transcriber accepts nothing else. No code can hand it the video by mistake.
+**The type carries the promise.** `soundcopy.Sound` has no exported field and is built by this package only; the transcriber accepts nothing else. No code can hand it the video by mistake: `Copier.Copy` takes the video alone and makes the file of the sound itself, so that nobody else ever holds its write end.
+
+**The code, measured on 2026-12-17** (darwin/arm64, spawn of the child included):
+
+- Fictional video of 60 s made with ffmpeg, 23.3 MB: 0.73 MB out, 30 to 50 ms, 10 MiB held by the runtime, 23 MiB resident. Same packets byte for byte; read by `ffprobe` and `afinfo`, decoded whole by ffmpeg; the same M4A with `moov` first or last.
+- Heaviest case, built by code: 300 s at 48 kHz, 15 MiB of sound in a video of 80 MiB, tables last: 26 ms, 7 MiB held, 15 MiB resident.
+- HE-AAC (types 5 and 29), encoded on the Mac: copied, recognised and decoded as such.
+- Fuzzing, ten minutes, 14 workers, from the videos of the tests and each of their defects: 40 million files, no crash. For each video accepted, a reader that shares no code with the copy checks that no byte copied is in a packet of another track, nor in two.
 
 **What `reel-images` changes to this choice: nothing.** It needs an H.264 decoder, which this is not. The draft took ffmpeg for granted; a decoder in pure Go now exists, `gen2brain/h264` v0.1.3 (MIT), by the author of the HEIC decoder Hippo already has. Tried the same day on a fictional video: 300 pictures of 720 × 1280 decoded, 59 MB resident. It is young (four versions) and its README warns about H.264 patents: a choice for that change. With ffmpeg or with it, the sound keeps this path.
 
@@ -145,10 +152,12 @@ type Transcript struct {
 | Any other `4xx`: key, credit, unknown model, another `400`, `404`, `408`, `410`, `413`, `415`, `422` | `unavailable` | 0 | no |
 | `5xx` | `unavailable`, **never sent again**: it may have been billed | the highest | no |
 | Connection refused or cut, unreadable answer | `unavailable`, never sent again | the highest | no |
-| **Our own limit of time**, or a stop of Hippo | `unavailable` for the limit, nothing written for the stop; never sent again | the highest | **yes**: it says nothing of Mistral |
+| **No answer in its whole 30 s** | `unavailable`, never sent again | the highest | **no**: a silent Mistral is an outage |
+| No whole 30 s left for the call: the sound does not leave | `unavailable` | 0 | **yes**: it says nothing of Mistral |
+| A stop of Hippo during the call | nothing written on the item; never sent again | the highest | the pass ends |
 
 - The call starts only when its 30 s are left whole, in the 60 s of the reel and in the 30 min of the night. A slow download is then never taken for a slow Mistral.
-- A Mistral that stays silent costs 30 s and the highest cost of one reel, for each reel: twenty of one minute are 10 minutes and 0.08 $, inside both limits.
+- A Mistral that stays silent costs **one** wait of 30 s and **one** highest cost per night, not one per reel: the reels left are `unavailable` at once, Instagram is not asked for them, and the batch leaves.
 - That a 4xx costs nothing is an assumption, as for the calls of the editions.
 
 **The transcript stored**: valid UTF-8, control characters removed, trimmed, 20 000 characters at most, cut at a word. The longest of the trial has 2 200 for 124 s, so five minutes are about 5 300; case 49 has 4 740.
@@ -226,9 +235,9 @@ func (s *Store) ItemSource(ctx context.Context, userID, id string) (caption, tra
 | Page | 5 s | 0.5 to 0.9 s |
 | Video | 20 s, 80 MiB | 0.5 to 3.5 s, 17 MB at most |
 | Sound copied | 5 s, 48 MiB | 70 ms, 17 MiB (prototype) |
-| Transcription | 30 s | 0.8 to 2.8 s |
+| Transcription | 30 s, always whole; without an answer, Mistral is not asked again during the pass (D4) | 0.8 to 2.8 s |
 | **One reel, all of it** | **60 s**, the sum: the last step always has its own | about 7 s at most |
-| **All the reels of a night** | **30 min**; none starts with less than 60 s left | 20 reels: 2 to 3 min by these figures; 20 min at worst |
+| **All the reels of a night** | **30 min**; none starts with less than 60 s left | 20 reels: 2 to 3 min by these figures; 20 min at worst, every step slow but answered |
 
 - **Twenty reels wait**: they are listened to one after the other, then the batch leaves, a few minutes after 2 a.m. Past 30 minutes, the others are analysed on their caption the same night, outcome `unavailable`: the batch leaves before the backup of 3 a.m. An immediate analysis meanwhile answers « analyse occupée », as during any work of the night.
 - **On demand**: the 4 minutes of an immediate analysis do not change. 60 s of voice leave the 3 minutes of the call. The server (5 min) and the app (5 min 30) wait longer. A slow voice may leave no time for the second pass (90 s needed): the first fiche stays.
@@ -659,7 +668,7 @@ Existing components and styles only.
 
 ### D17. Logs
 
-One line per listening, `reel voice`: `user_id`, `item_id`, `outcome`, `reason` (the class of the step that failed: `page_timeout`, `video_status`, `sound_fragmented`, `service_no_answer`, `own_timeout`, `instagram_login`…), `http_status`, `video_bytes`, `sound_bytes`, `sound_tracks` (when there are several; the first is heard), `seconds`, `cost_usd`, `duration_ms`. Never the address, the id of the reel, the text, nor a message of Mistral (it may quote the request). The line of the pass gains `listened`.
+One line per listening, `reel voice`: `user_id`, `item_id`, `outcome`, `reason` (the class of the step that failed: `page_timeout`, `video_status`, `sound_fragmented`, `service_no_answer`, `service_timeout`, `no_time_left`, `instagram_login`…), `http_status`, `video_bytes`, `sound_bytes`, `sound_tracks` (when there are several; the first is heard), `seconds`, `cost_usd`, `duration_ms`. Never the address, the id of the reel, the text, nor a message of Mistral (it may quote the request). The line of the pass gains `listened`.
 
 ### Alternatives to Voxtral
 
@@ -752,7 +761,7 @@ Written at implementation with the next free number (0046 today). Statuses: ADR-
 | Our M4A refused by Mistral | D12, before anything is built on it |
 | Reels of another shape (fragmented, another codec) | `unreadable`, seen in the logs, tried again at the next analysis once the code knows them. The 12 videos of the trial were H.264 and AAC; that they were all progressive is **unverified** |
 | Posts (`/p/`) never tried | Same path, `no_video` or `unavailable` at worst |
-| Sound in HE-AAC (types 5 and 29) | Accepted by design, **unverified**: only AAC-LC was tried. Else `unreadable`, seen in the logs |
+| Sound in HE-AAC (types 5 and 29) | Copied and decoded on the Mac (D1); that Mistral reads it is **unverified**. Else `unreadable`, seen in the logs |
 | Lyrics or orders with digits pay a second pass | About 0.002 $ each, and its prompt leaves them out; cases 36 and 37 |
 | The AI trusts the voice too much, or too little | Cases 33 to 39, 48 and 49; daily use |
 | A transcript cut like its video | The fiche has what was said; nothing can tell that the end is missing |

@@ -27,6 +27,8 @@ backend/
 │   │   └── prompt/         consignes et outils de l'édition (prompt.gen.json, généré), embarqués
 │   ├── childproc/          lancement et bornes des processus enfants (seul à lancer un sous-processus)
 │   ├── imagecopy/          copie d'une image pour l'IA, dans l'enfant `hippo copy-image`
+│   ├── soundcopy/          son d'un reel sorti de sa vidéo, dans l'enfant `hippo copy-sound`
+│   │   └── soundtest/      vidéos fictives des tests, construites en code
 │   ├── schedule/           horaire quotidien à l'heure de Paris (BATCH_SCHEDULE, BACKUP_SCHEDULE),
 │   │                       bornes du mois de Paris (MonthBounds)
 │   ├── backup/             sauvegarde de la base et des images dans BACKUP_DIR ; ni réseau ni IA
@@ -91,6 +93,7 @@ cmd/hippo ──► httpapi ──► <domaine> ──► store
 - Seul `internal/analysis/anthropic` importe `anthropic-sdk-go` ; il implémente l'interface `analysis.Analyzer`, branchée par `cmd/hippo` ([ADR-0005](../adr/0005-haiku-batch.md)). Règle `depguard` `anthropic-only-in-analysis`.
 - Seul `internal/naming` importe `golang.org/x/text` (normalisation Unicode, pour retirer les accents des tags et des noms de catégorie, RG-54, RG-58, et pour nommer les fichiers de l'export : `NFC`, et `FileKey`, la clé sur laquelle deux noms d'un même dossier entrent en collision une fois extraits, à la casse et à la normalisation près, E4-10) : règle `depguard` `text-normalisation-only-in-naming` (E3-02 à E3-05). `naming` est une feuille : il n'importe que la librairie standard et `golang.org/x/text/unicode/norm`.
 - Seul `internal/imagecopy` importe les décodeurs d'images `golang.org/x/image` et `github.com/gen2brain` (HEIC), exécutés dans le processus enfant qui les borne : règle `depguard` `image-decoding-only-in-imagecopy` (E3-01).
+- `internal/soundcopy` sort le son d'un reel de sa vidéo et n'envoie rien : il n'importe ni `net/http`, ni `internal/store`, ni `internal/analysis` (et ses sous-paquets) : règle `depguard` `soundcopy-sends-nothing` (E7-04, RG-12, RG-106).
 - `internal/backup` ne lit et n'écrit que des fichiers locaux : la règle `depguard` `backup-stays-on-the-nas` lui interdit `net` (et ses sous-paquets), `internal/analysis` (et ses sous-paquets), `internal/extraction`, `internal/httpapi` et `database/sql`. Aucun chemin ne mène d'une sauvegarde au réseau ni à l'IA (RG-12, RG-92) ; SQLite reste dans `store` (`store.Snapshot`). `internal/freespace` est une feuille : il n'importe que la librairie standard.
 - Ces règles sont vérifiées par `depguard` dans `backend/.golangci.yml` : une violation casse le lint.
 - `assetfs` est une feuille, importée seulement par `httpapi`, `cmd/hippo` et `promptev`, qui range les images de ses cas dans un dossier temporaire (les domaines `capture`, `editing` et `export` déclarent l'interface dont ils ont besoin) : elle ne connaît ni HTTP, ni la base, ni aucun autre package Hippo. Des règles `depguard` le vérifient : `assetfs-is-a-leaf` pour ce qu'elle importe, et celles des domaines `capture` (E2-04), `editing` et `export`, qui leur interdisent d'importer `assetfs`.
@@ -228,12 +231,13 @@ Seul `internal/extraction` contacte des sites (E2-05). Le comportement est dans 
 
 ## Processus enfants
 
-Le travail qui peut exploser en mémoire tourne dans un processus enfant du même binaire : `hippo extract-page` (une page ou un PDF, `internal/extraction`) et `hippo copy-image` (la copie d'une image pour l'IA, `internal/imagecopy`). `cmd/hippo` aiguille ces deux sous-commandes avant de lire la configuration.
+Le travail qui peut exploser en mémoire tourne dans un processus enfant du même binaire : `hippo extract-page` (une page ou un PDF, `internal/extraction`), `hippo copy-image` (la copie d'une image pour l'IA, `internal/imagecopy`) et `hippo copy-sound` (le son d'un reel sorti de sa vidéo, `internal/soundcopy`). `cmd/hippo` aiguille ces trois sous-commandes avant de lire la configuration.
 
 - **Seul `internal/childproc` lance un sous-processus** (exclusion `gosec` G204 ciblée sur `childproc.go` dans `.golangci.yml`). Côté parent, `childproc.Run` : environnement explicite (`childproc.Env()`, `GOMAXPROCS=2` seulement, jamais celui du service, qui porte les secrets), stderr ignoré (un message de panique peut citer le contenu), sortie bornée (`CappedBuffer`), délai, `Pdeathsig` sous Linux (l'enfant meurt avec le parent), descripteurs passés par `ExtraFiles`. Chaque issue enveloppe une seule erreur sentinelle : `ErrStopped` (contexte du parent fini), `ErrTimeout`, `ErrUnavailable` (lancement impossible), `ErrMemory` (sortie 86), `ErrFailed` (tout le reste). Les appelants les traduisent par `errors.Is`.
 - Côté enfant, `childproc.Guard(hard, soft)` pose la limite souple (`debug.SetMemoryLimit`) et surveille la mémoire chaque milliseconde ; `childproc.GuardEvery(hard, soft, interval)` fixe un autre intervalle : 10 ms pour `copy-image` ([spec V1, « Copie de l'image »](../spec-v1.md#copie-de-limage)) ; au-delà de `hard`, sortie 86 (`ExitMemory`).
-- L'enfant ne lit pas la configuration, n'ouvre pas la base et n'écrit pas de log. Aucun chemin ne traverse la frontière : les fichiers passent comme descripteurs (3, et 4 pour la copie de l'image).
-- Bornes de mémoire, de temps et de sortie de chaque enfant : dans la spec, [extraction](../spec-v1.md#extraction-dun-élément) (« Limites ») et [copie de l'image](../spec-v1.md#copie-de-limage).
+- L'enfant ne lit pas la configuration, n'ouvre pas la base et n'écrit pas de log. Aucun chemin ne traverse la frontière : les fichiers passent comme descripteurs (3, et 4 pour la copie de l'image et celle du son).
+- Bornes de mémoire, de temps et de sortie de chaque enfant : dans la spec, [extraction](../spec-v1.md#extraction-dun-élément) (« Limites ») et [copie de l'image](../spec-v1.md#copie-de-limage). `copy-sound` : 48 Mio (limite souple 36), 5 s, réponse de 4 Kio.
+- **`copy-sound` ne décode rien** (RG-106, [ADR-0046](../adr/0046-voix-des-reels-par-voxtral.md)) : il copie les paquets de la première piste de son d'un MP4, tels quels, sous des tables réécrites. De la vidéo, ces tables ne reprennent que des nombres : le type, le taux et les canaux de la configuration AAC, et la taille de chaque paquet. Une vidéo dont un paquet de son partage un octet avec un autre paquet est refusée. `soundcopy.Copier` crée lui-même le fichier du son (`TempDir.NewFile`) et rend un `soundcopy.Sound`, que seul ce package sait remplir : le service de transcription n'accepte rien d'autre, donc aucun code ne peut lui donner la vidéo par erreur. L'appelant ferme le `Sound`.
 
 ## Dossier temporaire
 

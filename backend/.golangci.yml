@@ -270,6 +270,19 @@ linters:
               desc: only internal/imagecopy decodes and scales images, in the child process that bounds them (E3-01)
             - pkg: github.com/gen2brain
               desc: only internal/imagecopy decodes HEIC, in the child process that bounds it (E3-01)
+        soundcopy-sends-nothing:
+          # The sound of a reel is taken out of its video here, and sent elsewhere: no path leads
+          # from the bytes of a video to the network, the database nor the AI (RG-12, RG-106,
+          # reel-voice design D1).
+          files:
+            - "**/internal/soundcopy/**"
+          deny:
+            - pkg: net/http
+              desc: the copy sends nothing; the transcriber is given a soundcopy.Sound
+            - pkg: github.com/ghislain95/hippo/backend/internal/store
+              desc: the copy knows a video and its sound, never an item
+            - pkg: github.com/ghislain95/hippo/backend/internal/analysis
+              desc: the analysis uses the copy, never the reverse, nor its subpackages
         text-normalisation-only-in-naming:
           files:
             - "$all"
@@ -322,8 +335,8 @@ linters:
       - std-error-handling
     rules:
       # Only internal/childproc starts a subprocess: the service's own binary (os.Executable) as
-      # the child that reads a page or copies an image, with fixed arguments and an environment
-      # of its own (internal/childproc/childproc.go).
+      # the child that reads a page, copies an image or copies a sound, with fixed arguments and
+      # an environment of its own (internal/childproc/childproc.go).
       - path: internal/childproc/childproc\.go
         linters:
           - gosec
@@ -336,6 +349,13 @@ linters:
         linters:
           - gosec
         text: "G115|G401|G404|G405|G501|G503"
+      # The generator of test videos writes the sizes and offsets it has just computed, on 32 bits
+      # or less (G115), and its reader recovers from a file it cannot follow (G602); both are
+      # imported by tests only.
+      - path: internal/soundcopy/soundtest/
+        linters:
+          - gosec
+        text: "G115|G602"
       - path: _test\.go
         linters:
           - bodyclose # bodies are closed in t.Cleanup by the test helpers

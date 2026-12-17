@@ -6,18 +6,18 @@ Tests first: each scenario's test is written, seen failing, then made to pass, a
 
 ## 1. Rules, decision, contract
 
-- [ ] 1.1 `docs/metier.md`: RG-106 added, RG-12, RG-20, RG-33, RG-63, RG-81, RG-92, RG-104 and RG-105 amended, with the wording of design.md once Ghislain has read it
-- [ ] 1.2 `/new-adr`: « La voix des reels, transcrite par Voxtral », with the text of design.md and the next free number; the statuses of ADR-0008, ADR-0021, ADR-0023 and ADR-0045, and the index; `docs/glossary.md` (design, Vocabulary); verify `make check-docs`
-- [ ] 1.3 `api/openapi.yaml` (D15): `ReelSources`, `Item.reel_sources` required and nullable, the descriptions of `Item` and `analyzeItem`, the next minor version; `make generate`, `make lint-api`, `make check-generated`
-- [ ] 1.4 The least that keeps both sides compiling: `internal/httpapi/items.go` answers null; the complete items of the app's tests carry the member
+- [x] 1.1 `docs/metier.md`: RG-106 added, RG-12, RG-20, RG-33, RG-63, RG-81, RG-92, RG-104 and RG-105 amended, with the wording of design.md once Ghislain has read it
+- [x] 1.2 `/new-adr`: « La voix des reels, transcrite par Voxtral », with the text of design.md and the next free number; the statuses of ADR-0008, ADR-0021, ADR-0023 and ADR-0045, and the index; `docs/glossary.md` (design, Vocabulary); verify `make check-docs`
+- [x] 1.3 `api/openapi.yaml` (D15): `ReelSources`, `Item.reel_sources` required and nullable, the descriptions of `Item` and `analyzeItem`, the next minor version; `make generate`, `make lint-api`, `make check-generated`
+- [x] 1.4 The least that keeps both sides compiling: `internal/httpapi/items.go` answers null; the complete items of the app's tests carry the member
 
 ## 2. The sound out of the video
 
-- [ ] 2.1 A generator of fictional MP4 files for the tests, in `internal/soundcopy`: image packets filled with one marker, sound packets with another, `moov` first or last, `stco` or `co64`, one or two sound tracks, a marker in the description of the sound, and one switch for each defect
-- [ ] 2.2 Failing table tests of the copy (D1): packets equal and in order, no image marker, nothing of the description but object type, rate and channels, duration by the rate of the AAC configuration, every refusal (fragmented, no sound, two descriptions, configuration that cannot be read, timescale of zero, a length over its box, a packet out of the file by offset, by size and by a sum that would overflow, a packet shared with another track or another packet, another track whose tables cannot be read, counts that differ, too many packets, too long by the table, too long by the packets, too big); then implement the copy
-- [ ] 2.3 A fuzz test whose seeds are 2.1; run it ten minutes once, and write the result in design.md
-- [ ] 2.4 The child `hippo copy-sound` and its parent, on the model of `imagecopy`; the type `Sound`, which only this package builds; tests of its limits of time and memory; `cmd/hippo` routes the subcommand before it reads the configuration
-- [ ] 2.5 The depguard rule: `soundcopy` imports neither `net/http`, the store nor the analysis. Docs: `docs/dev/conventions-backend.md` (« Processus enfants »)
+- [x] 2.1 A generator of fictional MP4 files for the tests, in `internal/soundcopy`: image packets filled with one marker, sound packets with another, `moov` first or last, `stco` or `co64`, one or two sound tracks, a marker in the description of the sound, and one switch for each defect
+- [x] 2.2 Failing table tests of the copy (D1): packets equal and in order, no image marker, nothing of the description but object type, rate and channels, duration by the rate of the AAC configuration, every refusal (fragmented, no sound, two descriptions, configuration that cannot be read, timescale of zero, a length over its box, a packet out of the file by offset, by size and by a sum that would overflow, a packet shared with another track or another packet, another track whose tables cannot be read, counts that differ, too many packets, too long by the table, too long by the packets, too big); then implement the copy
+- [x] 2.3 A fuzz test whose seeds are 2.1; run it ten minutes once, and write the result in design.md
+- [x] 2.4 The child `hippo copy-sound` and its parent, on the model of `imagecopy`; the type `Sound`, which only this package builds; tests of its limits of time and memory; `cmd/hippo` routes the subcommand before it reads the configuration
+- [x] 2.5 The depguard rule: `soundcopy` imports neither `net/http`, the store nor the analysis. Docs: `docs/dev/conventions-backend.md` (« Processus enfants »)
 
 ## 3. The check of the sound (paid, 0.01 $ at most)
 
@@ -33,7 +33,7 @@ Tests first: each scenario's test is written, seen failing, then made to pass, a
 ## 5. The two services asked
 
 - [ ] 5.1 Ghislain reads the cost of the trial of 2026-12-17 in the Mistral console; write in design.md whether a part of a minute is billed whole (D7), and settle the cost accordingly
-- [ ] 5.2 `internal/analysis/mistral` (D4) against an `httptest` server: one request of two fields, each row of the table (429 alone asked again, nothing after a `5xx`, our own limit told from an outage), no redirect, an answer over 1 MiB, the key and the message of the service in no error. Then the cleaning and the cut of a transcript: « A hostile transcript is cleaned and cut »
+- [ ] 5.2 `internal/analysis/mistral` (D4) against an `httptest` server: one request of two fields, each row of the table (429 alone asked again, nothing after a `5xx`, a call left without answer for its whole 30 s told from a stop of Hippo), no redirect, an answer over 1 MiB, the key and the message of the service in no error. Then the cleaning and the cut of a transcript: « A hostile transcript is cleaned and cut »
 - [ ] 5.3 The format `instagram_video` of `extract-page` and `modeVideo` of the fetcher, then `ReelReader` (D3): duration, no video, blocked, no address without a reason, size announced and met, time, full disk, `429`, login. Scenarios: « Instagram is asked by the id alone », « A local address is never asked for a video », « A video redirected to http is not downloaded »
 - [ ] 5.4 `MISTRAL_API_KEY` in `internal/config`, optional and never logged; `cmd/hippo` builds the client or logs that there is none. Docs: `docs/dev/conventions-backend.md` (« HTTP sortant »)
 
@@ -41,7 +41,7 @@ Tests first: each scenario's test is written, seen failing, then made to pass, a
 
 - [ ] 6.1 The three fake servers of the tests, which record every byte (D5), and a transcription service that can hold, lose or refuse an answer
 - [ ] 6.2 `listen.go` in an immediate analysis (D2, D7, D8). Scenarios of « A public reel is listened to just before its analysis » (immediate), « Only the sound of a reel leaves the NAS », « A reel too long or too heavy is not listened to », « The highest cost of a transcription is reserved before the sound leaves », « A voice that fails never stops the analysis » (one reel)
-- [ ] 6.3 The same step in the night: one at a time, 60 s and 30 min, a call only with its full time, what stops Mistral and what stops Instagram for the pass, the budget read again. The remaining scenarios of these requirements
+- [ ] 6.3 The same step in the night: one at a time, 60 s and 30 min, a call only with its full time, what stops Mistral (a silent one included: one wait and one highest cost per night) and what stops Instagram for the pass, the budget read again. The remaining scenarios of these requirements
 - [ ] 6.4 **The mandatory test of RG-12**: every scenario of « A private item is never listened to ». Add it to the table of `docs/dev/testing.md`
 - [ ] 6.5 Scenarios of « A reel that has its transcript is never paid twice », « A listening leaves nothing behind », « A listening logs no content » and « A transcript comes with the next sync »
 - [ ] 6.6 « A voice read before an unavailable analysis is kept » (both scenarios), and the changed requirements « A direct call without a usable answer changes nothing » and « A private item is never sent by an immediate analysis »: their other scenarios pass unchanged

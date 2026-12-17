@@ -168,7 +168,7 @@ Before a sound leaves, its highest cost SHALL be recorded in the month's spend, 
 - **THEN** the transcription service received its sound, and the cost is the user's
 
 ### Requirement: A voice that fails never stops the analysis
-Whatever prevents a listening, the item SHALL be analysed the same night, or in the same immediate analysis, on what it has, and the outcome SHALL be kept. One reel SHALL take at most 60 seconds and the reels of a night 30 minutes together, and a sound SHALL leave only when the whole time of its call remains. The transcription service SHALL not be asked again during the same pass after a refusal (`4xx`) that is not about the file, an error of the service, or a connection refused or cut; a limit of time of the backend itself SHALL never count as such. Instagram SHALL not be asked again during the same pass after a `429` or a redirect to its login (RG-30, RG-33, RG-106).
+Whatever prevents a listening, the item SHALL be analysed the same night, or in the same immediate analysis, on what it has, and the outcome SHALL be kept. One reel SHALL take at most 60 seconds and the reels of a night 30 minutes together, and a sound SHALL leave only when the whole time of its call remains. The transcription service SHALL not be asked again during the same pass after a refusal (`4xx`) that is not about the file, an error of the service, a connection refused or cut, or a call that had its whole time and got no answer; a sound that does not leave because the whole time of its call no longer remains SHALL never count as such. Instagram SHALL not be asked again during the same pass after a `429` or a redirect to its login (RG-30, RG-33, RG-106).
 
 #### Scenario: Without a key nothing changes
 - **GIVEN** no `MISTRAL_API_KEY`, and a public reel
@@ -210,10 +210,10 @@ Whatever prevents a listening, the item SHALL be analysed the same night, or in 
 - **WHEN** each nightly pass runs
 - **THEN** it received one sound per night, each voice is `unavailable`, and nothing is added to the month's spend
 
-#### Scenario: Our own limit of time does not stop the next reels
-- **GIVEN** a transcription service that never answers the first sound, then answers the next ones
-- **WHEN** the nightly pass runs with three public reels
-- **THEN** the first voice is `unavailable` with its highest cost in the month's spend, and the two others are `read`
+#### Scenario: A silent service is waited for once in a night
+- **GIVEN** a transcription service that receives a sound and never answers, and three public reels
+- **WHEN** the nightly pass runs
+- **THEN** it received one sound, Instagram was asked for one reel, the month's spend holds one highest cost, the three voices are `unavailable`, and the batch leaves the same night with the three items
 
 #### Scenario: A sound that has no time left is not sent
 - **GIVEN** a listening whose page, video and sound left less than the time of a call

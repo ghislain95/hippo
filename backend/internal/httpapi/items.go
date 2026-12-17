@@ -234,6 +234,7 @@ func itemFromStore(item store.Item) (Item, error) {
 		Attempts:             int(item.Attempts),
 		LastError:            nullableOf(lastError),
 		AnalysisCostMicroUsd: nullableOf(item.AnalysisCostMicroUSD),
+		ReelSources:          nullable.NewNullNullable[ReelSources](),
 		Assets:               assetsFromStore(item.Assets),
 		CreatedAt:            item.CreatedAt,
 		UpdatedAt:            item.UpdatedAt,
