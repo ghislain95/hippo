@@ -203,9 +203,7 @@ func eventAt(t *testing.T, path string, at time.Time) (userID string) {
 	for _, key := range []string{"le-marais", "la-dune"} {
 		sources = append(sources, store.FeedSource{Key: key, Name: key, Media: key, Section: store.SectionGeneral, URL: "https://" + key + ".example.com/feed"})
 	}
-	if _, err := st.SyncFeeds(ctx, userID, sources); err != nil {
-		t.Fatal(err)
-	}
+	storetest.StartNews(t, st, userID, sources...)
 	feeds, err := st.ActiveFeeds(ctx, userID)
 	if err != nil {
 		t.Fatal(err)

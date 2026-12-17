@@ -39,8 +39,10 @@ type EditionStory struct {
 	Title string
 	// Importance is ImportanceInfo to ImportanceMajor in the general news, "" when nothing judged it.
 	Importance string
-	// Topic is the key of the followed topic of an event of the tech watch, "" without any.
+	// Topic is the key of the followed topic of an event of the tech watch, "" without any, and
+	// TopicName the name it had when the edition was made.
 	Topic     string
+	TopicName string
 	Sentences []EditionSentence // the most important first
 }
 
@@ -66,9 +68,10 @@ type EditionArticle struct {
 // nil when there is none.
 type EditionFacts struct {
 	Exists      bool       // the edition of the date was made
+	HasSources  bool       // one source at least is to read (readFeeds)
 	Previous    *time.Time // when the last edition was made
-	LastAttempt *time.Time // when an active source was last asked, with an answer or not
-	LastSuccess *time.Time // when a source, active or not, was last read
+	LastAttempt *time.Time // when a source to read was last asked, with an answer or not
+	LastSuccess *time.Time // when a source, to read or not, was last read
 }
 
 // EditionFacts reads the facts about the edition of date, at now, for userID. A date later than
@@ -80,10 +83,11 @@ func (s *Store) EditionFacts(ctx context.Context, userID, date string, now time.
 	)
 	if err := s.db.QueryRowContext(ctx,
 		`SELECT EXISTS (SELECT 1 FROM editions WHERE user_id = ?1 AND date = ?2),
+		   EXISTS (SELECT 1 FROM feeds f WHERE f.user_id = ?1 AND `+readFeeds+`),
 		   (SELECT max(made_at) FROM editions WHERE user_id = ?1 AND made_at <= ?3),
-		   (SELECT max(last_attempt_at) FROM feeds WHERE user_id = ?1 AND active = 1 AND last_attempt_at <= ?3),
+		   (SELECT max(f.last_attempt_at) FROM feeds f WHERE f.user_id = ?1 AND `+readFeeds+` AND f.last_attempt_at <= ?3),
 		   (SELECT max(last_success_at) FROM feeds WHERE user_id = ?1 AND last_success_at <= ?3)`,
-		userID, date, now.UTC().Format(TimeLayout)).Scan(&facts.Exists, &previous, &attempt, &success); err != nil {
+		userID, date, now.UTC().Format(TimeLayout)).Scan(&facts.Exists, &facts.HasSources, &previous, &attempt, &success); err != nil {
 		return EditionFacts{}, fmt.Errorf("read edition facts: %w", err)
 	}
 	for _, d := range []struct {
@@ -116,15 +120,16 @@ type EditionCandidate struct {
 	// New: collected since the previous edition. The others were there for it, and did not enter.
 	New bool
 	// LinkOnly: nothing of it may be sent to the AI (RG-112). A link-only source announced this page,
-	// this one or another, in any article kept: what its publisher refuses does not reach the AI
-	// through an aggregator.
+	// this one or another, cut or not, in any article kept: what its publisher refuses does not reach
+	// the AI through an aggregator.
 	LinkOnly bool
 	Summary  string // "" without any, and for a link-only page
 	EditionArticle
 }
 
 // EditionCandidates returns the articles of userID in window whose page no edition kept gave yet,
-// in the order they were first kept, those of the inactive sources included.
+// in the order they were first kept: those of the sources to read now (readFeeds), whenever they were
+// collected (RG-127).
 func (s *Store) EditionCandidates(ctx context.Context, userID string, window EditionWindow) ([]EditionCandidate, error) {
 	previous := "" // before any date
 	if window.Previous != nil {
@@ -134,7 +139,7 @@ func (s *Store) EditionCandidates(ctx context.Context, userID string, window Edi
 		`SELECT e.id, f.section, e.normalized_url, f.name, f.media, e.title, e.url, e.published_at, e.collected_at > ?2,
 		   e.normalized_url IN (SELECT normalized_url FROM feed_entries WHERE user_id = ?1 AND link_only = 1), COALESCE(e.summary, '')
 		 FROM feed_entries e JOIN feeds f ON f.id = e.feed_id AND f.user_id = e.user_id
-		 WHERE e.user_id = ?1 AND e.collected_at BETWEEN ?3 AND ?4 AND e.published_at >= ?3
+		 WHERE e.user_id = ?1 AND `+readFeeds+` AND e.collected_at BETWEEN ?3 AND ?4 AND e.published_at >= ?3
 		   AND e.normalized_url NOT IN (SELECT normalized_url FROM edition_articles WHERE user_id = ?1)
 		 ORDER BY e.id`,
 		userID, previous, window.Oldest.UTC().Format(TimeLayout), window.Now.UTC().Format(TimeLayout))
@@ -247,9 +252,9 @@ func (s *Store) SaveEdition(ctx context.Context, userID string, edition Edition)
 func saveStory(ctx context.Context, tx *sql.Tx, userID string, editionID int64, position int, story EditionStory) error {
 	var storyID int64
 	if err := tx.QueryRowContext(ctx,
-		`INSERT INTO edition_stories (user_id, edition_id, section, position, title, importance, topic)
-		 VALUES (?, ?, ?, ?, NULLIF(?, ''), NULLIF(?, ''), NULLIF(?, '')) RETURNING id`,
-		userID, editionID, story.Section, position, story.Title, story.Importance, story.Topic).Scan(&storyID); err != nil {
+		`INSERT INTO edition_stories (user_id, edition_id, section, position, title, importance, topic, topic_name)
+		 VALUES (?, ?, ?, ?, NULLIF(?, ''), NULLIF(?, ''), NULLIF(?, ''), NULLIF(?, '')) RETURNING id`,
+		userID, editionID, story.Section, position, story.Title, story.Importance, story.Topic, story.TopicName).Scan(&storyID); err != nil {
 		return fmt.Errorf("group: %w", err)
 	}
 	for i, a := range story.Articles {

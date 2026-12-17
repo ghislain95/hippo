@@ -195,8 +195,6 @@ func newServer(opts Options, serve func(*handlers) StrictServerInterface) http.H
 // handlers implements StrictServerInterface. Operations no story has implemented yet come from
 // the embedded notImplemented stubs (stubs.go).
 type handlers struct {
-	// No stub is left since markdown-export (E4-10); the embedding stays for the next operation.
-	//nolint:unused // see above
 	notImplemented
 
 	store      Pinger

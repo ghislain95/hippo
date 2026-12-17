@@ -23,7 +23,7 @@ func Editions(t testing.TB, path, userID string) []store.Edition {
 	defer func() { _ = db.Close() }() // read-only: nothing to flush
 	rows, err := db.QueryContext(context.Background(),
 		`SELECT e.id, e.date, e.made_at, e.unread, s.id, s.section, s.position,
-		   s.title, s.importance, s.topic, a.position, a.source, a.media, a.title, a.url, a.normalized_url, a.published_at
+		   s.title, s.importance, s.topic, s.topic_name, a.position, a.source, a.media, a.title, a.url, a.normalized_url, a.published_at
 		 FROM editions e
 		 LEFT JOIN edition_stories s ON s.edition_id = e.id AND s.user_id = e.user_id
 		 LEFT JOIN edition_articles a ON a.story_id = s.id AND a.user_id = s.user_id
@@ -48,10 +48,10 @@ func Editions(t testing.TB, path, userID string) []store.Edition {
 			inSection                              sql.Null[string]
 			source, media, title, address, publish sql.Null[string]
 			normalized                             sql.Null[string]
-			written, importance, topic             sql.Null[string]
+			written, importance, topic, topicName  sql.Null[string]
 		)
 		if err := rows.Scan(&id, &edition.Date, &made, &edition.Unread, &story, &inSection, &storyPosition,
-			&written, &importance, &topic, &position, &source, &media, &title, &address, &normalized, &publish); err != nil {
+			&written, &importance, &topic, &topicName, &position, &source, &media, &title, &address, &normalized, &publish); err != nil {
 			t.Fatalf("read editions: %v", err)
 		}
 		if id != editionID {
@@ -68,7 +68,7 @@ func Editions(t testing.TB, path, userID string) []store.Edition {
 				section, storyCount = inSection.V, 0
 			}
 			current.Stories = append(current.Stories, store.EditionStory{
-				Section: section, Title: written.V, Importance: importance.V, Topic: topic.V, Sentences: texts[story.V],
+				Section: section, Title: written.V, Importance: importance.V, Topic: topic.V, TopicName: topicName.V, Sentences: texts[story.V],
 			})
 			storyID, articles = story.V, 0
 			storyCount++

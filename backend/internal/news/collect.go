@@ -114,8 +114,8 @@ func (c *Collector) collectUser(ctx context.Context, userID string) error {
 // saveReading records what the site of f answered at at. The validators are kept with the
 // articles of a whole feed only: after a reading in part, the next one asks for everything.
 func (c *Collector) saveReading(ctx context.Context, r *round, f store.Feed, at time.Time, feed extraction.Feed) {
-	entries, ignored := articles(feed.Entries, f.LinkOnly, at)
-	reading := store.FeedReading{At: at, NotModified: feed.NotModified, Entries: entries}
+	entries, latest, ignored := articles(feed.Entries, f.LinkOnly, at)
+	reading := store.FeedReading{At: at, NotModified: feed.NotModified, LatestArticle: latest, Entries: entries}
 	if !feed.Partial {
 		reading.ETag, reading.LastModified = feed.ETag, feed.LastModified
 	}
@@ -164,16 +164,23 @@ func (c *Collector) notSaved(ctx context.Context, f store.Feed, err error) {
 	c.logger.ErrorContext(ctx, "news reading not saved", slog.String("feed", f.Key), slog.String("error", err.Error()))
 }
 
-// articles returns the entries of a feed read at at that are kept, and the number of those
-// ignored for want of a title, a web link or a readable date (RG-113). An entry older than
-// maxArticleAge is left out, a date to come becomes at, and of two entries with the same
-// normalised link (RG-05) the first is kept. A link-only source keeps no summary (RG-112).
-func articles(entries []extraction.FeedEntry, linkOnly bool, at time.Time) (kept []store.FeedEntry, ignored int) {
+// articles returns the entries of a feed read at at that are kept, the date of the latest one, kept
+// or not, and the number of those ignored for want of a title, a web link or a readable date
+// (RG-113). An entry older than maxArticleAge is left out, a date to come becomes at, and of two
+// entries with the same normalised link (RG-05) the first is kept. A link-only source keeps no
+// summary (RG-112).
+func articles(entries []extraction.FeedEntry, linkOnly bool, at time.Time) (kept []store.FeedEntry, latest time.Time, ignored int) {
 	seen := map[string]bool{}
 	for _, e := range entries {
 		if _, web := capture.ProvisionalTitle(e.URL); !web || e.Title == "" || e.PublishedAt.IsZero() {
 			ignored++
 			continue
+		}
+		if e.PublishedAt.After(at) {
+			e.PublishedAt = at
+		}
+		if e.PublishedAt.After(latest) {
+			latest = e.PublishedAt
 		}
 		if e.PublishedAt.Before(at.Add(-maxArticleAge)) {
 			continue
@@ -185,13 +192,10 @@ func articles(entries []extraction.FeedEntry, linkOnly bool, at time.Time) (kept
 			continue
 		}
 		seen[article.NormalizedURL] = true
-		if article.PublishedAt.After(at) {
-			article.PublishedAt = at
-		}
 		if linkOnly {
 			article.Summary = ""
 		}
 		kept = append(kept, article)
 	}
-	return kept, ignored
+	return kept, latest, ignored
 }

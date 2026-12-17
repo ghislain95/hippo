@@ -1,8 +1,11 @@
 package news_test
 
 import (
+	"fmt"
 	"net/http"
-	"net/url"
+	"path/filepath"
+	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -239,15 +242,24 @@ func TestRun(t *testing.T) {
 	})
 }
 
-// TestStartingSources follows « Each user has the starting sources ».
+// TestStartingSources follows « Each user is given the starting sources once ».
 func TestStartingSources(t *testing.T) {
 	t.Parallel()
 
-	t.Run("The first start gives the starting sources", func(t *testing.T) {
-		h := newHarness(t, "2026-12-15 05:00", news.StartingSources()...)
+	// production is a service not started yet, whose catalogue is the one of production, without network.
+	production := func(t *testing.T, now string) *harness {
+		t.Helper()
+		h := newHarness(t, now)
+		h.feeds = new(store.FeedCatalogue)
+		*h.feeds = news.DefaultCatalogue().Feeds()
 		h.sites.setDown(true)
+		return h
+	}
+
+	t.Run("The first start gives the starting sources", func(t *testing.T) {
+		h := production(t, "2026-12-15 05:00")
 		h.start()
-		feeds := storetest.Feeds(t, h.path, h.userID)
+		feeds, links := storetest.Feeds(t, h.path, h.userID), storetest.FeedTopics(t, h.path, h.userID)
 		counts := map[string]int{}
 		for _, f := range feeds {
 			counts[f.Section]++
@@ -257,6 +269,9 @@ func TestStartingSources(t *testing.T) {
 			if f.LinkOnly {
 				counts["link-only"]++
 			}
+			if (f.Section == store.SectionTech) != (len(links[f.Key]) > 0) {
+				t.Errorf("source %s of %s serves %v", f.Key, f.Section, links[f.Key])
+			}
 		}
 		if len(feeds) != 44 || counts["active"] != 44 || counts["general"] != 16 || counts["tech"] != 28 || counts["link-only"] != 7 {
 			t.Errorf("%d sources %v, want 44 active, 16 general, 28 tech, 7 link-only", len(feeds), counts)
@@ -264,22 +279,9 @@ func TestStartingSources(t *testing.T) {
 		if world, business := feeds["bbc-world"].Media, feeds["bbc-business"].Media; world != "BBC" || business != world {
 			t.Errorf("media of the BBC sources: %q and %q, want the same one", world, business)
 		}
-		if lines := h.logLines("news sources synchronised"); len(lines) != 1 || lines[0]["added"] != 44.0 || lines[0]["changed"] != 0.0 || lines[0]["deactivated"] != 0.0 {
-			t.Errorf("log lines %v, want 44 sources added", lines)
-		}
-	})
-
-	t.Run("every starting source has a key of its own, a name, a media and an https address", func(t *testing.T) {
-		keys, addresses := map[string]bool{}, map[string]bool{}
-		for _, s := range news.StartingSources() {
-			u, err := url.Parse(s.URL)
-			if err != nil || u.Scheme != "https" || u.Host == "" {
-				t.Errorf("%s: address %q, want an https one", s.Key, s.URL)
-			}
-			if s.Key == "" || s.Name == "" || s.Media == "" || keys[s.Key] || addresses[s.URL] {
-				t.Errorf("source %+v: its key, name, media or address is missing or taken", s)
-			}
-			keys[s.Key], addresses[s.URL] = true, true
+		h.wantTopics("Java et JVM", "IA pour le dev", "Infra et DevOps", "Bases de données", "Entreprises et innovations")
+		if lines := h.logLines("news choices started"); len(lines) != 1 || lines[0]["topics"] != 5.0 || lines[0]["added"] != 44.0 || lines[0]["links"] != 44.0 {
+			t.Errorf("log lines %v, want 5 topics, 44 sources and their 44 links", lines)
 		}
 	})
 
@@ -319,7 +321,7 @@ func TestStartingSources(t *testing.T) {
 		h.wantTitles("Titre a", "Titre b")
 	})
 
-	t.Run("A source gone from the starting list is no longer read", func(t *testing.T) {
+	t.Run("A source gone from the starting list stays with its user", func(t *testing.T) {
 		h := newHarness(t, "2026-12-15 05:00", marais, octet)
 		h.sites.serveFeed(marais, rss(entry("a")))
 		h.sites.serveFeed(octet, rss())
@@ -328,11 +330,165 @@ func TestStartingSources(t *testing.T) {
 		h.sources = []store.FeedSource{octet}
 		h.start()
 		h.advance("2026-12-15 07:00")
-		h.wantRequests(marais, 1)
+		h.wantRequests(marais, 2)
 		h.wantRequests(octet, 2)
 		h.wantTitles("Titre a")
 	})
+
+	t.Run("A database of before the choices keeps all it holds", func(t *testing.T) {
+		// The real catalogue, each source on a site of the test.
+		catalogue := news.DefaultCatalogue().Feeds()
+		var known []store.FeedSource // as the version before had them
+		for i := range catalogue.Known {
+			s := &catalogue.Known[i]
+			s.URL = "http://" + s.Key + ".example.com/feed"
+			if slices.Contains(catalogue.Starting, s.Key) {
+				before := *s
+				before.Site, before.Language = "", ""
+				known = append(known, before)
+			}
+		}
+		h := newHarness(t, "2026-12-15 08:10")
+		h.feeds = &catalogue
+		h.path = filepath.Join(t.TempDir(), "hippo.db")
+		seed := storetest.SeedBeforeNewsChoices(t, h.path, known)
+		h.userID = seed.UserID
+		h.st = storetest.OpenAt(t, h.path, h.clock.Now)
+		before, articles := storetest.Feeds(t, h.path, h.userID), h.articles()
+		edition, err := h.st.KeptEdition(t.Context(), h.userID, "2026-12-15")
+		if err != nil || len(before) != 44 || len(articles) != 44 {
+			t.Fatalf("%d sources, %d articles, %v; want 44 of each and the edition", len(before), len(articles), err)
+		}
+		for _, s := range known {
+			h.sites.serveFeed(s, rss())
+		}
+
+		h.start() // between two reading times: nothing is asked but what the update wants
+		after := storetest.Feeds(t, h.path, h.userID)
+		if len(after) != 44 {
+			t.Errorf("%d sources, want the same 44", len(after))
+		}
+		for key, was := range before {
+			is := after[key]
+			if is.Site == "" || is.Language == "" {
+				t.Errorf("source %+v, want the site and the language of the catalogue", is)
+			}
+			is.Site, is.Language = "", ""
+			if !reflect.DeepEqual(is, was) {
+				t.Errorf("source\n%+v, want\n%+v", is, was)
+			}
+		}
+		if after[seed.Inactive].Active || after[seed.Failed].FailureReason != "status" {
+			t.Errorf("sources %+v and %+v, want one inactive and the other failing", after[seed.Inactive], after[seed.Failed])
+		}
+		if got := h.articles(); !reflect.DeepEqual(got, articles) {
+			t.Errorf("articles %+v, want %+v", got, articles)
+		}
+		topics, err := h.st.Topics(t.Context(), h.userID)
+		if err != nil || len(topics) != 5 {
+			t.Fatalf("topics %+v, %v; want the five", topics, err)
+		}
+		var texts strings.Builder // of the version before, each on its line
+		for _, topic := range topics {
+			fmt.Fprintf(&texts, "%s|%s|%s\n", topic.Key, topic.Name, topic.Text)
+		}
+		if texts.String() != topicsBefore {
+			t.Errorf("topics\n%s, want\n%s", texts.String(), topicsBefore)
+		}
+		if kept, err := h.st.KeptEdition(t.Context(), h.userID, "2026-12-15"); err != nil || !reflect.DeepEqual(kept, edition) {
+			t.Errorf("edition %+v, %v; want %+v", kept, err, edition)
+		}
+		for i, want := range []string{"Java et JVM", "IA pour le dev", "Infra et DevOps", "Bases de données", "Entreprises et innovations", ""} {
+			if got := edition.Stories[i].TopicName; got != want {
+				t.Errorf("topic of the event %d: %q, want %q", i+1, got, want)
+			}
+		}
+
+		h.advance("2026-12-15 09:00")
+		for _, s := range known {
+			requests := h.sites.requests(s)
+			if want := map[bool]int{false: 1}[s.Key == seed.Inactive]; len(requests) != want {
+				t.Errorf("%s: %d requests, want %d", s.Key, len(requests), want)
+			}
+			for _, r := range requests {
+				if r.Get("If-None-Match") != "" || r.Get("If-Modified-Since") != "" {
+					t.Errorf("%s: a request for what changed, want the whole feed", s.Key)
+				}
+			}
+		}
+	})
+
+	t.Run("A restart gives nothing again", func(t *testing.T) {
+		h := newHarness(t, "2026-12-15 05:00", marais, octet, phare)
+		h.topics = storetest.FiveTopics[:2]
+		h.sites.setDown(true)
+		h.start()
+		h.stop()
+		storetest.UnlinkFeed(t, h.path, h.userID, "octet", "Java et JVM")
+		storetest.StopTopic(t, h.path, h.userID, "Java et JVM")
+		storetest.StopTopic(t, h.path, h.userID, "IA pour le dev")
+		storetest.SetFeedActive(t, h.path, h.userID, "le-phare", false)
+
+		pixel := store.FeedSource{Key: "pixel", Name: "Pixel", Media: "Pixel", Section: "tech", URL: "http://pixel.example.com/feed"}
+		h.sources, h.topics = append(h.sources, pixel), storetest.FiveTopics[:3]
+		h.start()
+		h.wantTopics()
+		feeds := storetest.Feeds(t, h.path, h.userID)
+		if len(feeds) != 3 || feeds["le-phare"].Active || !feeds["le-marais"].Active || !feeds["octet"].Active {
+			t.Errorf("sources %+v, want the same three, le-phare cut", feeds)
+		}
+		if links := storetest.FeedTopics(t, h.path, h.userID); len(links) != 0 {
+			t.Errorf("links %v, want none", links)
+		}
+		if n := len(h.logLines("news choices started")); n != 1 {
+			t.Errorf("the choices were given %d times, want once", n)
+		}
+		h.wantRequests(pixel, 0)
+	})
+
+	t.Run("An address changed by the user is never taken back", func(t *testing.T) {
+		h := newHarness(t, "2026-12-15 05:00", marais, octet)
+		h.sites.setDown(true)
+		h.start()
+		h.stop()
+		const own = "http://mon-marais.example.com/feed"
+		storetest.SetOwnAddress(t, h.path, h.userID, "le-marais", own)
+		moved, other := marais, octet
+		moved.URL, other.URL = "http://nouveau-marais.example.com/feed", "http://nouvel-octet.example.com/feed"
+		h.sources = []store.FeedSource{moved, other}
+		h.start()
+		if a, b := h.feed(marais).URL, h.feed(octet).URL; a != own || b != other.URL {
+			t.Errorf("addresses %s and %s, want the one of the user and the new one", a, b)
+		}
+	})
+
+	t.Run("An address already followed is not taken by a second source", func(t *testing.T) {
+		h := newHarness(t, "2026-12-15 05:00", marais)
+		h.sites.serveFeed(marais, rss())
+		h.start()
+		h.stop()
+		added := store.FeedSource{Key: "own-abcdefgh1234", Name: "Ajout", Media: "Ajout", Section: store.SectionGeneral, URL: "http://ajout.example.com/feed"}
+		storetest.AddOwnFeed(t, h.path, h.userID, added)
+		h.sites.serveFeed(added, rss())
+		moved := marais
+		moved.URL = added.URL + "/"
+		h.sources = []store.FeedSource{moved}
+		h.startAt("2026-12-15 07:00")
+		if got := h.feed(marais).URL; got != marais.URL {
+			t.Errorf("address %s, want the former one", got)
+		}
+		h.wantRequests(marais, 2) // one of them at 05:00
+		h.wantRequests(added, 1)
+	})
 }
+
+// topicsBefore are the key, name and text of the topics of the version before the choices.
+const topicsBefore = `java|Java et JVM|Nouveautés de Java et de Spring, performance, pratiques de test ; pas de tutoriels pour débutants.
+ai|IA pour le dev|Agents de code, nouveaux modèles, outils et retours d'expérience ; pas de levées de fonds.
+infra|Infra et DevOps|Niveau débutant : conteneurs, Kubernetes, GitHub Actions, auto-hébergement sur un NAS ; expliquer les termes.
+databases|Bases de données|PostgreSQL avant tout, aussi Kafka et Redis, modélisation et optimisation.
+companies|Entreprises et innovations|Groupes industriels et entreprises technologiques, contrats, recherche devenue produit, informatique quantique, énergie, puces, espace ; pas de conseils boursiers, pas de compte rendu quotidien des marchés.
+`
 
 // TestLogs follows « The logs of the readings hold no content ».
 func TestLogs(t *testing.T) {
@@ -368,10 +524,10 @@ func TestLogs(t *testing.T) {
 				t.Errorf("line %v, want the fields %v only", line, want)
 			}
 		}
-		if lines := h.logLines("news sources synchronised"); len(lines) != 1 {
-			t.Errorf("%d lines for the starting list, want one at the start only", len(lines))
+		if lines := h.logLines("news choices started"); len(lines) != 1 {
+			t.Errorf("%d lines for the starting choices, want one at the start only", len(lines))
 		} else {
-			wantLine(lines[0], map[string]any{"level": "INFO", "added": 3.0, "changed": 0.0, "deactivated": 0.0})
+			wantLine(lines[0], map[string]any{"level": "INFO", "topics": 1.0, "added": 3.0, "links": 1.0, "changed": 0.0})
 		}
 		rounds := h.logLines("news round")
 		if len(rounds) != 2 {
@@ -398,6 +554,28 @@ func TestLogs(t *testing.T) {
 			wantLine(lines[0], want)
 		}
 		for _, leak := range []string{"Titre", "Résumé", "example", "http", "127.0.0.1", "/feed", "refused", "dial", "Le Phare"} {
+			if strings.Contains(h.logs.String(), leak) {
+				t.Errorf("the logs hold %q:\n%s", leak, h.logs)
+			}
+		}
+	})
+
+	t.Run("A source added by the user is logged without its site", func(t *testing.T) {
+		h := newHarness(t, "2026-12-15 05:00", marais)
+		h.sites.serveFeed(marais, rss())
+		h.start()
+		own := store.FeedSource{
+			Key: "own-k3v9x2m7q1zt", Name: "Le Goéland", Media: "Le Goéland", Section: store.SectionGeneral,
+			URL: "http://le-goeland.example.com/flux", Site: "le-goeland.example.com",
+		}
+		storetest.AddOwnFeed(t, h.path, h.userID, own)
+		h.sites.serveStatus(own, http.StatusServiceUnavailable)
+		h.advance("2026-12-15 07:00")
+		h.wantFailing(own, "2026-12-15 05:15", "status")
+		if lines := h.logLines("news source failing"); len(lines) != 1 || lines[0]["feed"] != own.Key || lines[0]["status"] != 503.0 {
+			t.Errorf("log lines %v, want one that names the source by its key", lines)
+		}
+		for _, leak := range []string{"oéland", "goeland", "example", "http", "flux"} {
 			if strings.Contains(h.logs.String(), leak) {
 				t.Errorf("the logs hold %q:\n%s", leak, h.logs)
 			}

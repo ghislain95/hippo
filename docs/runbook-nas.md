@@ -934,17 +934,19 @@ Toutes les 2 heures, aux heures impaires de Paris, Hippo lit les flux de ses sou
 sudo docker compose -f "$HIPPO_DIR/docker-compose.yml" logs --since 24h hippo | grep -E '"msg":"(news |purge news)'
 ```
 
-Attendu : une ligne `news round` par heure impaire, avec `"outcome":"ok"`. Ses champs : `read` (sources lues), `unchanged` (rien de nouveau), `partial` (flux lus en partie), `failed` (sources en échec), `added` et `updated` (articles), `ignored` (entrées sans titre, lien ou date), `duration`. Les sources y sont nommées par leur clé (`le-monde`), jamais par leur adresse.
+Attendu : au démarrage, une ligne `news choices started` la première fois, `news sources synchronised` ensuite ; puis une ligne `news round` par heure impaire, avec `"outcome":"ok"`. Ses champs : `read` (sources lues), `unchanged` (rien de nouveau), `partial` (flux lus en partie), `failed` (sources en échec), `added` et `updated` (articles), `ignored` (entrées sans titre, lien ou date), `duration`. Les sources y sont nommées par leur clé (`le-monde`), jamais par leur adresse.
 
 | Ligne | Sens | Que faire |
 | --- | --- | --- |
+| `news choices started` | Hippo a donné la liste de départ : `topics` (thèmes suivis), `added` (sources ajoutées), `links` (liens entre les deux), `changed` (sources corrigées). Sur ce NAS, qui a déjà ses 44 sources : `"topics":5`, `"added":0`, `"links":44`, `"changed":44` | Rien. Elle ne vient qu'une fois. Une seconde fois : la base est neuve, ou une sauvegarde d'avant cette mise à jour a été restaurée |
+| `news sources synchronised` | Un démarrage ordinaire ; `changed` : sources corrigées par la mise à jour | Rien |
 | `news round` avec `"outcome":"network"` | Aucun site n'a répondu : le réseau du NAS est en cause | Rien si elle est isolée : Hippo réessaie dans les 15 minutes. Sinon, vérifier la connexion du NAS |
 | `news source failing` | Une source vient de tomber en échec ; `reason` dit pourquoi ([classes](spec-v1.md#relevé-des-sources-de-veille)) | Rien tout de suite : elle est redemandée à chaque relevé pendant 24 heures, puis une fois par jour |
 | `news source recovered` | Elle répond de nouveau | Rien |
 | `news source read in part` | Flux cassé ou trop long : les articles lus en entier sont gardés | Rien, sauf si elle revient à chaque relevé |
 | Aucune ligne `news round` | Hippo arrêté, `LOG_LEVEL` au-dessus d'`info`, ou relevé coupé | Section 6 pour l'état du conteneur, section 2 pour `LOG_LEVEL` |
 
-La ligne `news source failing` n'est écrite qu'une fois, au début de la panne. Une source qui reste en échec plusieurs jours a sans doute changé d'adresse : la liste est dans le code, la corriger demande une PR. Une source retirée de la liste s'éteint et garde ses articles ; **remise dans la liste, elle reste éteinte** : pour la rallumer, la remettre sous une autre clé.
+La ligne `news source failing` n'est écrite qu'une fois, au début de la panne. Une source qui reste en échec plusieurs jours a sans doute changé d'adresse : le catalogue est dans le code (`backend/internal/news/catalogue.go`), la corriger demande une PR. **Retirer une source du catalogue ne l'arrête pas** : elle reste à l'utilisateur, et elle est toujours lue.
 
 **L'édition du matin** ([RG-114 à RG-121](metier.md#veille)) : la commande ci-dessus montre aussi une ligne `news edition made` par jour, d'ordinaire entre 5 h et 5 h 30. Ses champs : `date`, `unread`, `considered` (articles pris), `general` et `tech` (nombre d'événements de chaque section, 10 au plus), `articles` (articles gardés), `told` (événements racontés par l'IA), `cut` (phrases retirées pour la longueur), `duration`. Si le NAS dormait à 5 h, la ligne vient à son réveil ; après midi, il n'y a pas d'édition ce jour-là.
 
@@ -956,13 +958,13 @@ La ligne `news source failing` n'est écrite qu'une fois, au début de la panne.
 | `news edition postponed` | L'IA n'a pas répondu, ou aucun site n'a pu être lu : rien n'est enregistré | Rien : Hippo réessaie 15 minutes après la fin de l'essai. À partir de 6 h, ou après 3 envois d'une même demande, il fait l'édition avec ce qu'il a |
 | `news edition call not settled` | La base n'a pas enregistré le vrai coût d'un appel : le plus élevé possible reste compté | Rien si elle est isolée. Sinon, lire `error` |
 | `news edition failed` | La base a refusé l'édition, ou l'enregistrement du coût d'un appel | Rien si une ligne `news edition made` suit : Hippo réessaie dans les 15 minutes, jusqu'à midi. Sinon, lire `error` |
-| Aucune des deux à midi | NAS éteint ou en veille toute la matinée, Hippo arrêté, `LOG_LEVEL` au-dessus d'`info`, ou relevé coupé | Comme pour une ligne `news round` absente |
+| Ni `made` ni `failed` à midi | Aucune source à lire (RG-114), NAS éteint ou en veille toute la matinée, Hippo arrêté, `LOG_LEVEL` au-dessus d'`info`, ou relevé coupé | Comme pour une ligne `news round` absente |
 
 **L'IA de l'édition** — un matin normal donne une ligne `news edition sites` (les sites qui laissent lire leurs pages à l'IA), puis quatre lignes `news edition call` avec `"outcome":"ok"` : le tri (`"kind":"sort"`) et la rédaction (`"write"`) de chaque section. `cost_usd` est le coût de l'appel, 0,02 à 0,03 $ pour les quatre. Le modèle et le plafond sont dans le code : rien à régler dans le `.env`.
 
 | `outcome` | Sens | Que faire |
 | --- | --- | --- |
-| `cap` | Plafond des éditions atteint : cet appel pourrait faire passer les éditions du mois au-delà de 1 $. Il n'est pas parti | Rien : les éditions n'ont que des titres jusqu'au 1er du mois. Des matins tous chargés peuvent suffire à l'atteindre à la fin du mois. Plus tôt, chercher des lignes `silent`, qui comptent au coût le plus élevé |
+| `cap` | Plafond des éditions atteint : cet appel pourrait faire passer les éditions du mois au-delà de 1,50 $. Il n'est pas parti | Les éditions n'ont que des titres jusqu'au 1er du mois. Un mois de matins chargés coûte environ 0,90 $ avec les cinq thèmes de départ : chercher des lignes `silent`, qui comptent au coût le plus élevé |
 | `budget` | Même chose pour le budget du mois (`MONTHLY_BUDGET_USD`), captures comprises | Section 2 pour le relever ; sinon, attendre le 1er |
 | `silent` | Aucune réponse de l'IA : service en panne, réseau coupé, ou plus de 3 minutes d'attente. L'appel a pu être facturé | Rien si elle est isolée : Hippo réessaie jusqu'à 6 h, 3 fois par demande au plus. Ensuite, il fait l'édition avec ce que l'IA a donné. Plusieurs matins de suite : vérifier la connexion du NAS et l'état du service d'Anthropic |
 | `refused` | Le service a refusé l'appel, qui ne coûte rien ; `status` et `error_type` disent pourquoi | `429` : rien, trop de demandes. `401` ou `403` : la clé (section 5). `400` : le crédit prépayé, sur la console Anthropic ; s'il en reste, c'est un défaut de Hippo |

@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -66,6 +67,8 @@ type sites struct {
 	headers map[string][]http.Header    // of each request, by host
 	refused map[string]bool
 	down    bool
+	// onResolve, when set, runs at each request: a site that takes its time.
+	onResolve func()
 }
 
 func newSites(t *testing.T) *sites {
@@ -99,6 +102,9 @@ func (s *sites) serve(rw http.ResponseWriter, r *http.Request) {
 
 // Resolve is the extraction.Resolver of the sites.
 func (s *sites) Resolve(_ context.Context, host string, _ uint16) ([]netip.AddrPort, error) {
+	if s.onResolve != nil {
+		s.onResolve()
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	switch {
@@ -193,13 +199,15 @@ type harness struct {
 	sites   *sites
 	clock   *scheduletest.Clock
 	logs    *syncBuffer
-	sources []store.FeedSource
-	timeout time.Duration // of a download, 0 for the real one
-	next    time.Time     // when the collector wakes next
+	sources []store.FeedSource    // of the catalogue, all given at the first start
+	topics  []store.StartingTopic // of the catalogue, JavaTopic alone for nil
+	feeds   *store.FeedCatalogue  // the catalogue itself, instead of these two
+	timeout time.Duration         // of a download, 0 for the real one
+	next    time.Time             // when the collector wakes next
 	stop    func()
 }
 
-// newHarness is a service not started yet, at now in Paris, with sources for starting list.
+// newHarness is a service not started yet, at now in Paris, with sources for those each user starts with.
 func newHarness(t *testing.T, now string, sources ...store.FeedSource) *harness {
 	t.Helper()
 	st, path := storetest.OpenWithPath(t)
@@ -221,6 +229,30 @@ func (h *harness) user(name string) string {
 	return id
 }
 
+// catalogue is the one of the service, whose topics use every source that is not general.
+func (h *harness) catalogue() store.FeedCatalogue {
+	if h.feeds != nil {
+		return *h.feeds
+	}
+	return storetest.CatalogueOf(h.topics, h.sources...)
+}
+
+// wantTopics checks the names of the topics the user follows, in order.
+func (h *harness) wantTopics(want ...string) {
+	h.t.Helper()
+	topics, err := h.st.Topics(h.t.Context(), h.userID)
+	if err != nil {
+		h.t.Fatal(err)
+	}
+	var got []string
+	for _, topic := range topics {
+		got = append(got, topic.Name)
+	}
+	if !slices.Equal(got, want) {
+		h.t.Errorf("topics %q, want %q", got, want)
+	}
+}
+
 // collector is a collector of the service, which makes the editions too.
 func (h *harness) collector() *news.Collector {
 	logger := slog.New(slog.NewJSONHandler(h.logs, nil))
@@ -230,7 +262,7 @@ func (h *harness) collector() *news.Collector {
 		Reader: extraction.NewFeedReader(extraction.FeedReaderOptions{
 			Policy: h.sites.policy, Resolver: h.sites, Version: "test", Timeout: h.timeout,
 		}),
-		Sources: h.sources, Location: paris(h.t), Clock: h.clock, Logger: logger,
+		Catalogue: h.catalogue(), Location: paris(h.t), Clock: h.clock, Logger: logger,
 		AfterRound: maker.Make,
 	})
 }

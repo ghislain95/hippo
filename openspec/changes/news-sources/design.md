@@ -43,7 +43,8 @@ At each start, `ApplyCatalogue` does, for each user, in one transaction:
 | Case | Effect |
 | --- | --- |
 | The user never got the starting list (no `news_started` in `settings`) | The starting sources not held yet, the five topics and their links are written, then `news_started`. A source already held keeps its `active`: this is how the NAS of today moves over |
-| A source of the catalogue that the user has | Name, media, site, language follow the catalogue. Address and link-only too, **unless the user changed the address** (`own_address = 1`). A new address or link-only value resets validators, last attempt and failure, as today; a source that becomes link-only loses its summaries first |
+| A topic of that key or name, or a source, held before `news_started` (chosen while the reading was off) | Left as it is, and so are the links between two of those; what is given beside them is tied to them |
+| A source of the catalogue that the user has | Name, media, site, language follow the catalogue. Address and link-only too, **unless the user changed the address** (`own_address = 1`). A new address or link-only value resets validators, last attempt and failure, as today; a source that becomes link-only loses its summaries first. An address that another source of the user has already, cut or not and compared as RG-05 compares links, is not taken: the source keeps its address and its link-only value, so that one address is read once (RG-127); the next start tries again |
 | `active`, links, section, words of a topic | Never written |
 | A source or topic new in the catalogue | Written for nobody: it is proposed in the app |
 | A source gone from the catalogue | Left as it is: it is the user's. Today it would be turned off |
@@ -138,7 +139,9 @@ One SQL condition, `readFeeds` (not cut, and general or tied to a topic), is wri
 
 The groups that do not fit are dropped from the end. Today the end is the oldest lone article. With PC Gamer, Gematsu and IndieWire publishing all night, it would be the announcement the AMF or PostgreSQL made the afternoon before: the rare sources, for which a topic is followed, would vanish first and in silence.
 
-For the second section only, `edition/turns.go` puts the groups in this order before they are numbered: those that hold a new article first (a lone old one cannot enter by itself); the most media; then by turns, the latest article of each source, the second latest of each, and so on. The cut then falls on the fifteenth article of the most talkative. The general news keep their order.
+For the second section only, `edition/turns.go` gives the order in which the groups are kept (`SortRequest.Keep`): those that hold a new article first (a lone old one cannot enter by itself); the most media; then by turns, the latest article of each source, the second latest of each, and so on. The cut then falls on the fifteenth article of the most talkative. The general news keep their order.
+
+That order decides **what is left out, never how the rest is sent**: the groups kept stay in the order of the edition, as today. A request that fits is therefore the same, byte for byte, as without this change, and the first morning is too (task 4.5). The first version of this design put the groups themselves in that order, which changed every request of the section for nothing.
 
 *Alternatives*: two sorting calls (twice the fixed part, a second bill, and two orders of relevance to merge into one); shorter summaries (the sorting judges on them); a limit of articles for each source (removes some even on quiet days).
 
@@ -156,7 +159,7 @@ Glossary: a source of the watch is a `feed`, a followed topic a `topic`.
 /api/news/feeds/lookup:                     post   lookupFeed          → 200 FoundFeed; 400, 409
 /api/news/feeds:                            post   addFeed             → 201 NewsFeed; 400, 409
 /api/news/feeds/{feed_id}:                  patch  updateFeed          → 200 NewsFeed; 400, 404, 409
-/api/news/feeds/{feed_id}/retry:            post   retryFeed           → 200 NewsFeed; 404, 409
+/api/news/feeds/{feed_id}/retry:            post   retryFeed           → 200 NewsFeed; 400, 404, 409
 
 NewsChoices:    {topics: [NewsTopic], feeds: [NewsFeed], catalogue: {topics: [CatalogueTopic], general: [CatalogueFeed]},
                  editions_cost_usd: number, editions_cap_usd: number}
@@ -179,6 +182,7 @@ FeedPatch:      {active?, address?}
 - Following and creating are one operation: a proposal is a form already filled. `key` says which one.
 - `PUT` and `DELETE` of a link are idempotent. **Linking a source that was cut turns it on**: ticking it under a topic can only mean « read it ». Unlinking never cuts.
 - A general source cannot be linked (`400 about:blank`): it belongs to the Actualités (RG-110).
+- **A link-only source is linked only to a topic the catalogue proposes it for** (Ars Technica and La Tribune, for « Entreprises et innovations »), so that one unticked there can be ticked again. To any other topic, one the user created included: `409 ai-refused`, nothing written, for nothing would tell whether its articles suit it (RG-127). The topic is known by its `key`, the source by its own: no new column.
 - `cut`, then `unused`, win over `failing` and `silent`: Hippo does not judge what it does not read.
 - `NewsFeed.name`, `titles` and the rest come from a site: plain text, cut, never HTML.
 - Limits: 20 topics, 120 sources read (D7), `409 news-limit`.
@@ -190,7 +194,7 @@ FeedPatch:      {active?, address?}
 | `already-followed` | 409 | The proposal is followed, or the feed of that address is already held |
 | `no-feed` | 409 | The site answers, but gives no feed |
 | `site-unreachable` | 409 | The site gives no usable answer in time |
-| `ai-refused` | 409 | The site refuses the AI: not for a topic (RG-127) |
+| `ai-refused` | 409 | The site refuses the AI: not for a topic, but one the catalogue proposes its source for (RG-127) |
 | `news-limit` | 409 | 20 topics or 120 sources read |
 
 `invalid-url` and `name-taken` exist, and their description grows. Never `502` nor `504` for a site that fails: the app reads them as « no answer of the NAS ».
@@ -250,7 +254,9 @@ So nothing is sent that differs, but the topics themselves, which are data of th
 
 **The user's words are data**: JSON string values, 40 and 500 characters, white space collapsed. Words that ask for advice on shares change nothing to the checks of RG-119 and RG-120, which read the answer. They are the user's own: the risk is not an attack but something personal written there; the form says where it goes.
 
-**In reserve, not in this change.** If the first mornings miss a topic that is not about computing although the articles were sent: in both prompts, the line of `section` becomes « - section : « general » (actualités) ou « tech » (les sujets que suit le lecteur, quels qu'ils soient). ». Versions 2 and 4, a trial on two mornings, about 0.07 $ of the 0.20 $ left in its envelope, Ghislain's agreement first.
+**In reserve, not in this change.** If the first mornings miss a topic that is not about computing although the articles were sent: in both prompts, the line of `section` becomes « - section : « general » (actualités) ou « tech » (les sujets que suit le lecteur, quels qu'ils soient). ». Versions 2 and 4, a trial on two mornings, about 0.07 $ of the 0.20 $ left in its envelope, Ghislain's agreement first. The same change would then also say « les actualités et les sujets qu'il suit » in the first sentence of `sort-prompt.md`, « # Section « tech » » in place of « # Veille tech » in `write-prompt.md`, and « les articles des sujets suivis » in the description of `sort-tech.schema.json`.
+
+**The check of advice (RG-120) is corrected in this change**, not the rule: written for news of computing, it removed « disponible à l'achat » of a game and let pass « passe Octelis à l'achat ». With shares and games among the topics, both would be seen.
 
 ### D10. Cost
 
@@ -357,17 +363,18 @@ What remains, accepted: « Risks ».
 ## Rules to write in `docs/metier.md` (French)
 
 - **RG-126 — Thèmes suivis.** Un thème a un nom et un texte libre, qui dit ce qui intéresse l'utilisateur et ce qu'il ne veut pas. Les deux partent à l'IA chaque matin (RG-121), et l'appli le dit là où ils s'écrivent. Hippo propose seize thèmes, chacun avec ses sources ; les cinq premiers sont suivis au départ. L'utilisateur suit un thème proposé après avoir vu ses mots et ses sources, en change les mots, en crée un, ou ne le suit plus : ses mots et ses liens sont alors oubliés, ses sources restent. Vingt thèmes au plus. Hippo ne change jamais les mots d'un thème suivi. Un thème et une source sont reliés ou détachés depuis l'un ou l'autre, et une source peut servir plusieurs thèmes. Le lien décide de ce qui est lu, pas du classement : l'IA range un article dans le thème qui lui va le mieux, quelle que soit sa source, et cherche un thème sans source dans toutes les autres. Une édition garde le nom que le thème avait ce matin-là. *(Ajoutée le 17 décembre 2026 avec Ghislain.)*
-- **RG-127 — Choisir ses sources.** Toute source de veille, des Actualités comme d'un thème, peut être coupée, puis remise. Coupée, elle n'est plus lue nulle part et rien d'elle n'entre dans l'édition suivante. Une source qu'aucun thème suivi n'utilise n'est plus lue non plus, sauf en Actualités. Une source s'ajoute par l'adresse de son site : Hippo cherche son flux, montre son nom, sa langue, son rythme et trois titres, et dit si l'IA a le droit de la lire ; sinon, il dit pourquoi et quoi faire. Un site qui refuse l'IA peut entrer dans les Actualités, en lien seul (RG-112), jamais dans un thème. Une même adresse n'est suivie qu'une fois, et 120 sources au plus sont lues. Une source qui ne répond plus depuis plus de 24 heures est signalée, avec sa dernière réponse et son dernier essai : on peut réessayer, changer l'adresse ou la couper. Une source qui répond mais n'a rien publié depuis 30 jours est silencieuse : c'est une information, pas une panne. Chaque source dit combien de ses articles des 30 derniers jours sont entrés dans une édition (« retenus »). Thèmes et sources se règlent en ligne seulement et comptent dès l'édition suivante. Une mise à jour de Hippo ne défait aucun de ces choix ; elle corrige l'adresse d'une source qu'il propose, sauf si l'utilisateur l'a changée. *(Ajoutée le 17 décembre 2026 avec Ghislain.)*
+- **RG-127 — Choisir ses sources.** Toute source de veille, des Actualités comme d'un thème, peut être coupée, puis remise. Coupée, elle n'est plus lue nulle part et rien d'elle n'entre dans l'édition suivante. Une source qu'aucun thème suivi n'utilise n'est plus lue non plus, sauf en Actualités. Une source s'ajoute par l'adresse de son site : Hippo cherche son flux, montre son nom, sa langue, son rythme et trois titres, et dit si l'IA a le droit de la lire ; sinon, il dit pourquoi et quoi faire. Un site qui refuse l'IA peut entrer dans les Actualités, en lien seul (RG-112), mais ne s'ajoute pas à un thème : rien ne dirait si ses articles y sont pertinents. Les rares sources en lien seul que Hippo y a mises y restent ; elles comptent comme un média de plus, sans jamais faire entrer un événement à elles seules (RG-118). Une même adresse n'est suivie qu'une fois, et 120 sources au plus sont lues. Une source qui ne répond plus depuis plus de 24 heures est signalée, avec sa dernière réponse et son dernier essai : on peut réessayer, changer l'adresse ou la couper. Une source qui répond mais n'a rien publié depuis 30 jours est silencieuse : c'est une information, pas une panne. Chaque source dit combien de ses articles des 30 derniers jours sont entrés dans une édition (« retenus »). Thèmes et sources se règlent en ligne seulement et comptent dès l'édition suivante. Une mise à jour de Hippo ne défait aucun de ces choix ; elle corrige le nom, l'adresse ou le lien seul d'une source qu'il propose ; l'adresse et le lien seul, sauf si l'utilisateur a changé l'adresse. *(Ajoutée le 17 décembre 2026 avec Ghislain.)*
 
 Completed, each dated « le 17 décembre 2026 avec Ghislain »:
 
 | Rule | Change |
 | --- | --- |
-| RG-92 | After « rien sur l'utilisateur ne lui est envoyé » of the third exception: « Quand l'utilisateur ajoute une source, en change l'adresse ou réessaie, Hippo demande au site l'adresse donnée, son flux et son `robots.txt`, rien de plus. » In the fourth: « les sujets suivis » becomes « le nom et le texte des thèmes suivis » |
+| RG-92 | After « rien sur l'utilisateur ne lui est envoyé » of the third exception: « Quand l'utilisateur ajoute une source, en change l'adresse ou réessaie, Hippo demande au site l'adresse donnée, les flux qu'il annonce ou leurs adresses habituelles, et son `robots.txt`, rien de plus. » In the fourth: « les sujets suivis » becomes « le nom et le texte des thèmes suivis » |
 | RG-110 | « Actualités ou Ta veille » ; the last sentence: « Hippo arrive avec une liste de départ, dont toutes les sources sont actives ; l'utilisateur en fait ensuite ce qu'il veut (RG-127). » |
-| RG-111 | « Les sources actives » becomes « Les sources ni coupées ni sans thème (RG-127) » |
+| RG-111 | « Les sources actives » becomes « Les sources à lire (RG-127) »; « jusqu'à ce qu'elle réponde de nouveau, ou que l'utilisateur réessaie. Une source ajoutée ou remise est lue sans attendre le relevé suivant. » |
 | RG-114 | « la Veille tech » becomes « Ta veille » ; added: « Sans aucune source à lire, il n'y a pas d'édition. » |
-| RG-116, RG-117 | « La Veille tech » becomes « Ta veille » |
+| RG-116 | « La Veille tech » becomes « Ta veille » |
+| RG-117 | « Les événements de Ta veille n'ont pas de niveau d'importance. » |
 | RG-118 | « **Ta veille** (la Veille tech jusqu'au 17 décembre 2026). Un événement y entre quand il est pertinent pour un thème suivi (RG-126), 2 au plus par thème et 10 en tout. » ; the rest with « Ta veille » |
 | RG-121 | « le nom et le texte des thèmes suivis » ; « 1,50 $ par mois au plus » ; « choisi pour Ta veille » |
 | RG-122 | « Ta veille » ; « le nom de son thème » ; added: « Sous l'édition, une ligne ouvre la page Ta veille (RG-126). » |
@@ -380,23 +387,23 @@ Same style as the five of today: what interests, then what is not wanted. Read a
 
 | `key` | Nom | Texte |
 | --- | --- | --- |
-| `finance` | Bourse et investissement | Résultats d'entreprises, contrats, décisions des banques centrales et des régulateurs, mouvements de marché marquants et leurs causes ; des faits sourcés, pas de conseil d'achat ou de vente, pas de prévision de cours, pas de compte rendu quotidien. |
-| `security` | Sécurité informatique | Failles à corriger, fuites de données, attaques et leurs méthodes, décisions de la CNIL, moyens de se protéger ; pas de publicité pour un produit, pas de sondages d'éditeurs. |
+| `finance` | Bourse et investissement | Résultats publiés et contrats signés d'entreprises cotées, décisions des banques centrales et des régulateurs, mouvements de marché marquants et leurs causes d'après les articles ; des faits sourcés, pas de conseil ni d'avis d'analyste sur une action, pas de prévision de cours, pas de compte rendu quotidien des marchés. |
+| `security` | Sécurité informatique | Failles et versions qui les corrigent, fuites de données, attaques et leurs méthodes, mesures de protection, décisions de la CNIL ; pas de publicité pour un produit, pas de sondages d'éditeurs de logiciels. |
 | `linux` | Linux et auto-hébergement | Distributions, noyau, logiciels libres à installer chez soi, sauvegarde et réseau domestique, ce que change une nouvelle version ; pas de bons plans. |
 | `web` | Développement web et mobile | React, React Native, Expo et TypeScript avant tout, aussi CSS, accessibilité et performance, nouvelles versions et ruptures de compatibilité ; pas de tutoriels pour débutants. |
 | `apple` | Produits Apple | Nouveaux appareils, versions d'iOS et de macOS et ce qu'elles changent à l'usage, règles de l'App Store ; pas de rumeurs, pas de promotions. |
-| `space` | Espace et sciences | Missions spatiales, astronomie, découvertes en physique, en biologie et en santé, avec la méthode et les limites de l'étude ; expliquer les termes ; pas de résultat annoncé sans étude. |
-| `energy` | Énergie et climat | Production d'électricité, renouvelables, nucléaire, réseaux, mesures du climat, lois votées et projets lancés ; expliquer les termes ; pas de tribunes. |
+| `space` | Espace et sciences | Missions spatiales, astronomie, découvertes en physique, en biologie et en santé, avec la méthode et les limites de l'étude si l'article les donne ; expliquer les termes ; pas de découverte annoncée sans étude. |
+| `energy` | Énergie et climat | Production d'électricité, énergies renouvelables, nucléaire, réseaux électriques, températures et émissions mesurées, lois votées et projets lancés ; expliquer les termes ; pas de tribunes d'opinion. |
 | `games` | Jeux vidéo | Jeux et dates de sortie annoncés, studios, consoles, mises à jour importantes ; pas de rumeurs, pas de bons plans, pas de solutions de jeu. |
-| `movies` | Cinéma et séries | Sorties, projets confirmés, festivals, prix, fréquentation des salles ; pas de critiques, pas de vie privée des acteurs, pas de révélation de l'intrigue. |
+| `movies` | Cinéma et séries | Sorties, projets confirmés, festivals, récompenses, fréquentation des salles ; pas de critiques, pas de vie privée des acteurs, pas de révélation de l'intrigue. |
 | `cars` | Automobile et mobilité | Voitures électriques, nouveaux modèles, recharge, transports en commun, trains et vélo, règles et aides publiques ; pas d'essais sponsorisés, pas de sport automobile. |
-| `garden` | Plantes et jardin | Gestes de saison au jardin et pour les plantes d'intérieur, maladies et ravageurs, variétés, économies d'eau ; pas de promotions. |
+| `garden` | Plantes et jardin | Travaux de saison et méthodes de culture, au jardin et pour les plantes d'intérieur, maladies et ravageurs, variétés, économies d'eau ; pas de promotions. |
 
 ## Vocabulary
 
 | Term | Code | Change |
 | --- | --- | --- |
-| Thème suivi | `topic`, table `topics` | Replaces « sujet suivi », the word of the screens. Near « thème choisi » (`ThemeChoice`, the look of the app): the glossary says that they have nothing in common, and no code calls a topic `theme` |
+| Thème suivi | `topic`, table `topics` | Replaces « sujet suivi », the word of the screens. Near « thème choisi » (`ThemeChoice`, the look of the app): the glossary says that they have nothing in common, and no code calls a topic `theme`, but for the key `theme-1` sent to the AI (D9) |
 | Ta veille | section `tech`; page `NewsScreen` | Replaces « Veille tech ». Ghislain gave one name to two things, the second section and the page, which also holds the Actualités. « La veille » alone stays the whole |
 | Catalogue | `news.Catalogue` | New: what Hippo proposes; the « liste de départ » is the part given at first |
 | Source coupée, sans thème, en panne, silencieuse | `cut`, `unused`, `failing`, `silent` | New: the states of a source |
@@ -443,8 +450,8 @@ One pull request, three slices, each reviewed apart and leaving `make check` gre
 ## Migration Plan
 
 1. `main` merged, the number of the migration and the version of the contract taken, then the merge. The nightly backup precedes the update (RG-98, RG-99).
-2. At the start: the migration, then the topics and links. The log says `news choices started` with 5 topics, 44 sources and their links; the next round reads 44 sources, all whole.
-3. The edition of 5:00 has the same topics as the day before.
+2. At the start: the migration, then the topics and links. The log says `news choices started`, with `topics` 5, `added` 0 (the 44 sources are held already), `links` 44 and `changed` 44 (their site and language); the next round reads 44 sources, all whole.
+3. The edition of 5:00 has the same topics as the day before, and sends the same requests but for one word: the articles of BFM Entreprises bear the media « BFM » (D2).
 4. The app is rebuilt by Ghislain; the one installed keeps working, and still says « Veille tech ».
 
 Rollback: the previous image **with the backup made before the update** (runbook, section 8).

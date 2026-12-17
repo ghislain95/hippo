@@ -31,6 +31,7 @@ type try struct {
 	logger       *slog.Logger
 	userID, date string
 	told         []store.ToldStory // the two days before
+	topics       []Topic           // followed when the try starts
 	patient      bool              // a silent AI is waited for
 }
 
@@ -47,7 +48,7 @@ func (t *try) run(ctx context.Context, generalGroups, techGroups []*group) (stor
 		return storiesOf(withoutAI(generalGroups, store.SectionGeneral), withoutAI(techGroups, store.SectionTech)), 0, nil
 	}
 
-	topics, before := startingTopics(), t.told
+	topics, before := t.topics, t.told
 	general, err := t.sort(ctx, store.SectionGeneral, generalGroups, nil)
 	if err != nil {
 		return nil, 0, err
@@ -137,8 +138,12 @@ func (t *try) sort(ctx context.Context, section string, groups []*group, topics 
 	articles, ids := numbered(groups)
 	var sorting Sorting
 	if len(articles) > 0 { // otherwise there is nothing to ask
+		req := SortRequest{Date: t.date, Section: section, Topics: topics, Told: t.told, Groups: articles}
+		if section == store.SectionTech {
+			req.Keep = byTurns(groups)
+		}
 		var err error
-		sorting, err = t.writer.Sort(ctx, t.userID, SortRequest{Date: t.date, Section: section, Topics: topics, Told: t.told, Groups: articles})
+		sorting, err = t.writer.Sort(ctx, t.userID, req)
 		if err != nil {
 			return withoutAI(groups, section), t.unanswered(ctx, err)
 		}

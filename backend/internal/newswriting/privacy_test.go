@@ -18,6 +18,7 @@ func TestItems(t *testing.T) {
 
 	t.Run("An edition sends nothing of the items", func(t *testing.T) {
 		e := aDay(t, fiveAM)
+		e.follow("Vélo à Lille", "Les pistes.") // the topics of the user leave, and nothing else of theirs
 		var words []string
 		for _, private := range []bool{true, false} {
 			// word is a word of its own for each part of the item.
@@ -71,7 +72,7 @@ func TestUsers(t *testing.T) {
 			e.announce(s, e.entry(barrage, "", four))
 			e.announceTo(otherID, s, e.entry(ferry, "Une zibeline.", four))
 		}
-		storetest.AddEditionCall(t, e.st, otherID, e.paris("2026-12-10 05:00"), 1)
+		storetest.AddEditionCall(t, e.st, otherID, e.paris("2026-12-10 05:00"), 1.50)
 		wantStrings(t, "sentences", texts(e.today().Stories[0]), "Phrase rédigée.")
 		e.wantSent([]string{"Valdorme", "Aravelles", "zibeline"}, "Valdorme")
 		others := storetest.Editions(t, e.path, otherID)

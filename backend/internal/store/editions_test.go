@@ -69,11 +69,11 @@ func TestEditionFacts(t *testing.T) {
 	t.Run("a user without edition nor reading has none", func(t *testing.T) {
 		st, path, userID, otherID := newsStore(t)
 		for _, id := range []string{userID, otherID} {
-			syncFeeds(t, st, id, store.FeedSync{Added: 1}, marais)
+			storetest.StartNews(t, st, id, marais)
 		}
 		save(t, st, path, otherID, "le-marais", store.FeedReading{At: editionTime}, store.SavedReading{})
 		storetest.AddEdition(t, st, otherID, editionOf("2026-12-16", editionTime))
-		if got := facts(t, st, userID); got != (store.EditionFacts{}) {
+		if got := facts(t, st, userID); got != (store.EditionFacts{HasSources: true}) {
 			t.Errorf("facts %+v, want none of the other user's", got)
 		}
 		if got := facts(t, st, otherID); !got.Exists || !sameDate(got.Previous, editionTime) ||
@@ -95,7 +95,7 @@ func TestEditionFacts(t *testing.T) {
 
 	t.Run("only an active source counts for the last attempt, any source for the last success", func(t *testing.T) {
 		st, path, userID, _ := newsStore(t)
-		syncFeeds(t, st, userID, store.FeedSync{Added: 3}, marais, octet, phare)
+		storetest.StartNews(t, st, userID, marais, octet, phare)
 		save(t, st, path, userID, "le-marais", store.FeedReading{At: editionTime.Add(-3 * time.Hour)}, store.SavedReading{})
 		if err := st.SaveReadingFailure(t.Context(), userID, storetest.Feeds(t, path, userID)["octet"].ID, editionTime.Add(-2*time.Hour), "status"); err != nil {
 			t.Fatal(err)
@@ -107,13 +107,28 @@ func TestEditionFacts(t *testing.T) {
 		}
 	})
 
+	t.Run("a source cut or without topic counts for no attempt, and a user with no other has none to read", func(t *testing.T) {
+		st, path, userID, otherID := newsStore(t)
+		storetest.StartNews(t, st, userID, marais, octet)
+		storetest.StartNews(t, st, otherID, marais)
+		save(t, st, path, userID, "octet", store.FeedReading{At: editionTime.Add(-time.Hour)}, store.SavedReading{})
+		storetest.UnlinkFeed(t, path, userID, "octet", "Java et JVM")
+		if got := facts(t, st, userID); !got.HasSources || got.LastAttempt != nil || !sameDate(got.LastSuccess, editionTime.Add(-time.Hour)) {
+			t.Errorf("facts %+v, want le-marais to read, and the attempt of octet left out", got)
+		}
+		storetest.SetFeedActive(t, path, userID, "le-marais", false)
+		if got := facts(t, st, userID); got.HasSources {
+			t.Errorf("facts %+v, want no source to read", got)
+		}
+	})
+
 	t.Run("what a clock that was wrong dated later than now is ignored", func(t *testing.T) {
 		st, path, userID, _ := newsStore(t)
-		syncFeeds(t, st, userID, store.FeedSync{Added: 2}, marais, octet)
+		storetest.StartNews(t, st, userID, marais, octet)
 		later := editionTime.AddDate(0, 3, 0)
 		save(t, st, path, userID, "le-marais", store.FeedReading{At: later}, store.SavedReading{})
 		storetest.AddEdition(t, st, userID, editionOf(later.Format(time.DateOnly), later))
-		if got := facts(t, st, userID); got != (store.EditionFacts{}) {
+		if got := facts(t, st, userID); got != (store.EditionFacts{HasSources: true}) {
 			t.Errorf("facts %+v, want none", got)
 		}
 		before := editionTime.Add(-time.Hour)
@@ -159,13 +174,12 @@ func TestEditionCandidates(t *testing.T) {
 		st, path, userID, otherID := newsStore(t)
 		bought := phare
 		bought.Media = "Groupe des marais"
-		syncFeeds(t, st, userID, store.FeedSync{Added: 2}, octet, bought)
-		syncFeeds(t, st, otherID, store.FeedSync{Added: 1}, octet)
+		storetest.StartNews(t, st, userID, octet, bought)
+		storetest.StartNews(t, st, otherID, octet)
 		at := editionTime.Add(-time.Hour)
 		collect(t, st, path, userID, "octet", "a", at, at)
 		collect(t, st, path, otherID, "octet", "b", at, at)
 		collect(t, st, path, userID, "le-phare", "c", at, at.Add(-time.Minute))
-		storetest.SetFeedActive(t, path, userID, "octet", false)
 		got, err := st.EditionCandidates(t.Context(), userID, store.EditionWindow{Oldest: oldest, Now: editionTime})
 		if err != nil || len(got) != 2 || got[0].ID == 0 || got[0].ID >= got[1].ID {
 			t.Fatalf("EditionCandidates = %+v, %v; want two articles in the order of their ids", got, err)
@@ -187,9 +201,40 @@ func TestEditionCandidates(t *testing.T) {
 		}
 	})
 
+	t.Run("an article counts while its source is to read, whenever it was collected", func(t *testing.T) {
+		st, path, userID, otherID := newsStore(t)
+		for _, id := range []string{userID, otherID} {
+			storetest.StartNews(t, st, id, marais, octet)
+			collect(t, st, path, id, "le-marais", "a", editionTime, editionTime)
+			collect(t, st, path, id, "octet", "b", editionTime, editionTime)
+		}
+		window := store.EditionWindow{Oldest: oldest, Now: editionTime}
+		want := func(what, want string) {
+			t.Helper()
+			if got := titles(t, st, userID, window); got != want {
+				t.Errorf("%s: articles %s, want %s", what, got, want)
+			}
+		}
+		want("both sources read", "[a* b*]")
+		storetest.SetFeedActive(t, path, userID, "le-marais", false)
+		want("the general source cut", "[b*]")
+		storetest.UnlinkFeed(t, path, userID, "octet", "Java et JVM")
+		want("the other without a topic", "[]")
+		storetest.AddTopic(t, path, userID, "Vélo à Lille", "Les pistes.")
+		storetest.LinkFeed(t, path, userID, "octet", "Vélo à Lille")
+		want("tied to another topic", "[b*]")
+		storetest.SetFeedActive(t, path, userID, "octet", false)
+		want("cut with a topic", "[]")
+		storetest.SetFeedActive(t, path, userID, "le-marais", true)
+		want("the general source turned on again", "[a*]")
+		if got := titles(t, st, otherID, window); got != "[a* b*]" {
+			t.Errorf("articles of the other user %s, want both", got)
+		}
+	})
+
 	t.Run("the window starts 48 hours ago and ends now, the articles collected since the previous edition being new", func(t *testing.T) {
 		st, path, userID, _ := newsStore(t)
-		syncFeeds(t, st, userID, store.FeedSync{Added: 1}, marais)
+		storetest.StartNews(t, st, userID, marais)
 		previous := editionTime.Add(-24 * time.Hour)
 		for _, a := range []struct {
 			name                 string
@@ -226,7 +271,7 @@ func TestEditionCandidates(t *testing.T) {
 func TestEditionCandidatesLinkOnly(t *testing.T) {
 	st, path, userID, otherID := newsStore(t)
 	for _, id := range []string{userID, otherID} {
-		syncFeeds(t, st, id, store.FeedSync{Added: 2}, octet, phare)
+		storetest.StartNews(t, st, id, octet, phare)
 	}
 	long := editionTime.Add(-20 * 24 * time.Hour) // far before the window
 	at := editionTime.Add(-time.Hour)
@@ -240,6 +285,7 @@ func TestEditionCandidatesLinkOnly(t *testing.T) {
 	collect(otherID, "le-phare", "libre", "", long)
 	collect(userID, "octet", "gardee", "Un résumé.", at)
 	collect(userID, "octet", "libre", "Un autre.", at)
+	storetest.SetFeedActive(t, path, userID, "le-phare", false) // cut, its pages stay refused
 	got, err := st.EditionCandidates(t.Context(), userID, store.EditionWindow{Oldest: editionTime.Add(-48 * time.Hour), Now: editionTime})
 	if err != nil || len(got) != 2 {
 		t.Fatalf("EditionCandidates = %+v, %v; want the two articles of Octet", got, err)
@@ -259,7 +305,7 @@ func TestEditionCandidatesGiven(t *testing.T) {
 		st, path, userID, otherID := newsStore(t)
 		at := editionTime.Add(-time.Hour)
 		for _, id := range []string{userID, otherID} {
-			syncFeeds(t, st, id, store.FeedSync{Added: 2}, marais, octet)
+			storetest.StartNews(t, st, id, marais, octet)
 			for _, key := range []string{"le-marais", "octet"} {
 				entries := []store.FeedEntry{article("donne", ""), article("autre-"+key, "")}
 				save(t, st, path, id, key, store.FeedReading{At: at, Entries: entries}, store.SavedReading{Added: 2})

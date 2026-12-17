@@ -94,7 +94,7 @@ A source SHALL be `cut` when the user cut it; else `unused` when it is not gener
 - **THEN** the answer is `204`, the catalogue proposes it with its first words, the shared source is `read`, the other is `unused` with its articles still there
 
 ### Requirement: A link is made and undone, whoever asks
-`PUT` and `DELETE /api/news/topics/{topic_id}/feeds/{feed_id}` SHALL tie a source to a topic and untie it, the same answer coming to the same request sent again. Tying a source that was cut SHALL make it read again. A general source SHALL be refused with `400`, an unknown topic or source with `404` (RG-126, RG-127).
+`PUT` and `DELETE /api/news/topics/{topic_id}/feeds/{feed_id}` SHALL tie a source to a topic and untie it, the same answer coming to the same request sent again. Tying a source that was cut SHALL make it read again. A general source SHALL be refused with `400`, an unknown topic or source with `404`. A link-only source SHALL be tied only to a topic of the catalogue it is proposed for, and refused for any other with `409 ai-refused`, nothing written (RG-112, RG-126, RG-127).
 
 #### Scenario: A source serves two topics, then one
 - **GIVEN** a source tied to one topic
@@ -114,6 +114,11 @@ A source SHALL be `cut` when the user cut it; else `unused` when it is not gener
 #### Scenario: A general source serves no topic
 - **WHEN** the user ties a source of the Actualités to a topic
 - **THEN** the answer is `400` and nothing is written
+
+#### Scenario: A link-only source goes back to its own topic only
+- **GIVEN** a link-only source that the catalogue proposes for one topic, followed, and that the user untied from it
+- **WHEN** the user ties it to another topic of the catalogue, to a topic they created, then to the one it is proposed for
+- **THEN** the answers are `409 ai-refused` twice, nothing written, then `204`, and the source serves that topic alone
 
 ### Requirement: A source is cut everywhere and turned on again
 `PATCH /api/news/feeds/{feed_id}` with `active` SHALL cut any source, general or not, or turn it on again, its links and its articles kept (RG-127).

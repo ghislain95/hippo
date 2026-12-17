@@ -3,13 +3,15 @@ package storetest
 import (
 	"context"
 	"database/sql"
+	"slices"
 	"testing"
 	"time"
 
 	"github.com/ghislain95/hippo/backend/internal/store"
 )
 
-// FeedRow is a source of the watch as stored, every column but its user (news-collect design D2).
+// FeedRow is a source of the watch as stored, every column but its user (news-collect design D2,
+// news-sources design D2).
 type FeedRow struct {
 	ID                       int64
 	Key, Name, Media         string
@@ -19,6 +21,9 @@ type FeedRow struct {
 	LastAttempt, LastSuccess *time.Time
 	FailingSince             *time.Time
 	FailureReason            string // "" for NULL
+	Site, Language           string // "" for NULL
+	OwnAddress               bool
+	LatestArticle            *time.Time
 }
 
 // FeedEntryRow is a watch article as stored.
@@ -40,7 +45,7 @@ func Feeds(t testing.TB, path, userID string) map[string]FeedRow {
 	defer func() { _ = db.Close() }() // read-only: nothing to flush
 	rows, err := db.QueryContext(context.Background(),
 		`SELECT id, key, name, media, section, url, link_only, active, coalesce(etag, ''), coalesce(last_modified, ''),
-		   last_attempt_at, last_success_at, failing_since, coalesce(failure_reason, '')
+		   last_attempt_at, last_success_at, failing_since, coalesce(failure_reason, ''), site, coalesce(language, ''), own_address, last_article_at
 		 FROM feeds WHERE user_id = ?`, userID)
 	if err != nil {
 		t.Fatalf("read feeds: %v", err)
@@ -49,14 +54,15 @@ func Feeds(t testing.TB, path, userID string) map[string]FeedRow {
 	feeds := map[string]FeedRow{}
 	for rows.Next() {
 		var (
-			f                         FeedRow
-			attempt, success, failing sql.Null[string]
+			f                                 FeedRow
+			attempt, success, failing, latest sql.Null[string]
 		)
 		if err := rows.Scan(&f.ID, &f.Key, &f.Name, &f.Media, &f.Section, &f.URL, &f.LinkOnly, &f.Active, &f.ETag, &f.LastModified,
-			&attempt, &success, &failing, &f.FailureReason); err != nil {
+			&attempt, &success, &failing, &f.FailureReason, &f.Site, &f.Language, &f.OwnAddress, &latest); err != nil {
 			t.Fatalf("read feeds: %v", err)
 		}
 		f.LastAttempt, f.LastSuccess, f.FailingSince = storedDate(t, attempt), storedDate(t, success), storedDate(t, failing)
+		f.LatestArticle = storedDate(t, latest)
 		feeds[f.Key] = f
 	}
 	if err := rows.Err(); err != nil {
@@ -109,22 +115,22 @@ func storedDate(t testing.TB, raw sql.Null[string]) *time.Time {
 	return &date
 }
 
-// AddFeedEntry gives userID, through the store, the one source « le-marais » with the article
-// entry, collected at at. Other sources of the user become inactive, as with a starting list
-// that holds only this one.
+// AddFeedEntry gives userID, through the store, the source « le-marais », their only one unless they
+// had others, with the article entry, collected at at.
 func AddFeedEntry(t testing.TB, st *store.Store, userID string, entry store.FeedEntry, at time.Time) {
 	t.Helper()
 	ctx := context.Background()
-	if _, err := st.SyncFeeds(ctx, userID, []store.FeedSource{
-		{Key: "le-marais", Name: "Le Marais", Media: "Le Marais", Section: "general", URL: "https://le-marais.example.com/feed"},
-	}); err != nil {
-		t.Fatalf("SyncFeeds: %v", err)
+	if _, err := st.ApplyCatalogue(ctx, userID, CatalogueOf(nil, store.FeedSource{
+		Key: "le-marais", Name: "Le Marais", Media: "Le Marais", Section: store.SectionGeneral, URL: "https://le-marais.example.com/feed",
+	})); err != nil {
+		t.Fatalf("ApplyCatalogue: %v", err)
 	}
 	feeds, err := st.ActiveFeeds(ctx, userID)
-	if err != nil || len(feeds) != 1 {
-		t.Fatalf("ActiveFeeds = %v, %v; want one source", feeds, err)
+	i := slices.IndexFunc(feeds, func(f store.Feed) bool { return f.Key == "le-marais" })
+	if err != nil || i < 0 {
+		t.Fatalf("ActiveFeeds = %v, %v; want le-marais", feeds, err)
 	}
-	saved, err := st.SaveReading(ctx, userID, feeds[0].ID, store.FeedReading{At: at, Entries: []store.FeedEntry{entry}})
+	saved, err := st.SaveReading(ctx, userID, feeds[i].ID, store.FeedReading{At: at, Entries: []store.FeedEntry{entry}})
 	if err != nil || saved.Added != 1 {
 		t.Fatalf("SaveReading = %+v, %v; want one article added", saved, err)
 	}

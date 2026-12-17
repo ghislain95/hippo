@@ -96,17 +96,31 @@ func (e *env) paris(value string) time.Time {
 	return at.UTC()
 }
 
-// user is a new user with the sources.
+// user is a new user with the sources and the five topics, which use those that are not general.
 func (e *env) user(name string) string {
 	e.t.Helper()
 	id, err := e.st.CreateUser(e.t.Context(), name, "hash-"+name)
 	if err != nil {
 		e.t.Fatal(err)
 	}
-	if _, err := e.st.SyncFeeds(e.t.Context(), id, e.sources); err != nil {
+	if _, err := e.st.ApplyCatalogue(e.t.Context(), id, storetest.CatalogueOf(storetest.FiveTopics, e.sources...)); err != nil {
 		e.t.Fatal(err)
 	}
 	return id
+}
+
+// fiveTopics are the topics of user, as a request gives them.
+func fiveTopics() (topics []edition.Topic) {
+	for _, t := range storetest.FiveTopics {
+		topics = append(topics, edition.Topic{Key: t.Key, Name: t.Name, Text: t.Text})
+	}
+	return topics
+}
+
+// follow has the owner follow a topic they created.
+func (e *env) follow(name, text string) {
+	e.t.Helper()
+	storetest.AddTopic(e.t, e.path, e.userID, name, text)
 }
 
 // entry is an article published at at in Paris, with a link of its own.

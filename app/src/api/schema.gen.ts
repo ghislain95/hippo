@@ -454,6 +454,224 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/news": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The topics and the sources of the watch
+         * @description Everything the user chose of the watch and can choose, read at once: the followed topics with
+         *     their words and their sources, every source of the user with its state, what Hippo proposes,
+         *     and what the editions cost this month in Paris with their cap (RG-121, RG-126, RG-127). It
+         *     answers the same whether the watch is on or off; a user it was never on for has no topic, no
+         *     source and the whole catalogue.
+         *
+         *     A proposed topic is one of `catalogue.topics` whose key no topic of `topics` has.
+         */
+        get: operations["getNewsChoices"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/news/topics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Follow a topic
+         * @description Follows a topic proposed by Hippo, named by its `key`, or one the user creates, without any
+         *     (RG-126). The name and the words are those of the body in both cases, their white space
+         *     collapsed. Its sources are those the body names: sources the user has, by identifier, and
+         *     sources of the catalogue, by key, given to the user when they have them not. A source that
+         *     was cut is read again.
+         *
+         *     Refusals: `400 about:blank` (a body that breaks this contract, a general source, an unknown
+         *     `key`), `400 unknown-feed`, `409 already-followed` (the proposal is followed), `409
+         *     name-taken`, `409 news-limit`. Nothing is written then, no source either.
+         */
+        post: operations["followTopic"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/news/topics/{topic_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                topic_id: components["parameters"]["TopicId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Stop following a topic
+         * @description Forgets the topic, its words and its links. Its sources stay, unread when no other topic uses
+         *     them, and the editions already made do not change (RG-126). A topic of the catalogue is
+         *     proposed again, in the words of Hippo.
+         */
+        delete: operations["unfollowTopic"];
+        options?: never;
+        head?: never;
+        /**
+         * Change the name or the words of a topic
+         * @description Applies the members given in one write; an absent one changes nothing. It counts from the next
+         *     edition, and those already made keep the former name (RG-126).
+         */
+        patch: operations["updateTopic"];
+        trace?: never;
+    };
+    "/api/news/topics/{topic_id}/feeds/{feed_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                topic_id: components["parameters"]["TopicId"];
+                feed_id: components["parameters"]["FeedId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Tie a source to a topic
+         * @description The source serves the topic; one that was cut is read again (RG-126, RG-127). Sent again, it
+         *     answers the same. A general source serves no topic. A link-only source is tied only to a topic
+         *     of the catalogue it is proposed for, where one unticked can be ticked again; to any other topic
+         *     it is refused (`409 ai-refused`): nothing would tell whether its articles suit it. Nothing is
+         *     written then. No body.
+         */
+        put: operations["linkFeed"];
+        post?: never;
+        /**
+         * Untie a source from a topic
+         * @description The source no longer serves the topic. It is never cut by this: without any topic left, it is
+         *     only no longer read (RG-127). Sent again, it answers the same.
+         */
+        delete: operations["unlinkFeed"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/news/feeds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add a source
+         * @description Adds the feed at `url`, as `lookupFeed` gave it, read again and stored as its site gives it; or
+         *     the source `catalogue_feed` of the catalogue, without asking its site. Exactly one of the two.
+         *     It joins the general news, or one topic at least (RG-127). A source of the same domain as
+         *     another one is of the same media (RG-115).
+         *
+         *     Refusals: `400 about:blank` (a body that breaks this contract, both or none of `url` and
+         *     `catalogue_feed`, a topic for a general source, none for another), `400 invalid-url`, `400
+         *     address-not-public`, `400 unknown-feed`, `400 unknown-topic`, `409 already-followed`, `409
+         *     no-feed`, `409 site-unreachable`, `409 ai-refused`, `409 news-limit`. Nothing is written then.
+         */
+        post: operations["addFeed"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/news/feeds/lookup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Find the feed of a site
+         * @description Looks for a feed at the address of a site or of a feed, with or without `https://`: at the
+         *     address itself, at the first five feeds its page declares, or at four usual addresses when it
+         *     declares none (RG-127). Writes nothing.
+         *
+         *     It asks public addresses only, redirections included (RG-27), sends nothing about the user
+         *     (RG-92), and ends within 30 seconds. One search runs at a time; a second one waits.
+         */
+        post: operations["lookupFeed"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/news/feeds/{feed_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                feed_id: components["parameters"]["FeedId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Cut a source, turn it on, or change its address
+         * @description `active` cuts the source everywhere, general or not, or has it read again; its links and its
+         *     articles stay (RG-127). `address` is looked for as `lookupFeed` does, and its feed replaces the
+         *     one of the source, whose name, articles and links stay; its failure is cleared. An absent
+         *     member changes nothing; everything is applied, or nothing.
+         *
+         *     A source of a topic cannot take the address of a site that refuses the AI (`409 ai-refused`).
+         */
+        patch: operations["updateFeed"];
+        trace?: never;
+    };
+    "/api/news/feeds/{feed_id}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                feed_id: components["parameters"]["FeedId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask a failing source again
+         * @description Asks the feed at once. When it answers, the failure is cleared and the source is read within 15
+         *     minutes; otherwise nothing is written, and the answer says why (RG-127). No body.
+         */
+        post: operations["retryFeed"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/categories": {
         parameters: {
             query?: never;
@@ -1489,7 +1707,7 @@ export interface components {
             reading_minutes: number | null;
             /** @description The events of the general news, in their order (RG-115, RG-117). */
             general: components["schemas"]["EditionStory"][];
-            /** @description The events of the tech watch, in their order (RG-118). */
+            /** @description The events of the followed topics, the section the app calls « Ta veille », in their order (RG-118) - 2 at most for each topic, 10 in all. */
             tech: components["schemas"]["EditionStory"][];
         };
         /**
@@ -1503,7 +1721,7 @@ export interface components {
             title: string;
             /** @description Null in the tech watch, and for an event the AI did not judge. */
             importance: components["schemas"]["EditionImportance"] | null;
-            /** @description The name of the followed topic of an event of the tech watch (RG-118), to show as is; null without any, or when the service no longer knows it. */
+            /** @description The name of the followed topic of an event of `tech` (RG-118), to show as is - the one it had when the edition was made, whatever became of the topic since (RG-126); null without any. */
             topic: string | null;
             /** @description What the AI wrote of the event, the most important first; empty when the event is shown by its articles alone (RG-116). */
             sentences: components["schemas"]["EditionSentence"][];
@@ -1521,6 +1739,189 @@ export interface components {
             title: string;
             /** @description Link to the article, `http` or `https`. */
             url: string;
+        };
+        /** @description What the user chose of the watch, and what Hippo proposes (RG-126, RG-127). */
+        NewsChoices: {
+            /** @description The followed topics, in the order they were followed. */
+            topics: components["schemas"]["NewsTopic"][];
+            /** @description Every source of the user, those that are cut or that no topic uses included. */
+            feeds: components["schemas"]["NewsFeed"][];
+            catalogue: components["schemas"]["NewsCatalogue"];
+            /**
+             * Format: double
+             * @description What the editions cost this calendar month in Paris, inside the month's spend (RG-81, RG-121); unrounded.
+             */
+            editions_cost_usd: number;
+            /**
+             * Format: double
+             * @description What they cost at most in a month. Above it, the editions give titles and links until the 1st (RG-116).
+             */
+            editions_cap_usd: number;
+        };
+        /** @description A topic the user follows (RG-126). */
+        NewsTopic: {
+            /** Format: int64 */
+            id: number;
+            /** @description The one of the proposed topic it comes from; null for a topic the user created. */
+            key: string | null;
+            name: string;
+            /** @description What interests the user, and what does not. Sent to the AI each morning with the name. */
+            text: string;
+            /** @description The sources tied to it, those that are cut included. */
+            feed_ids: number[];
+        };
+        /**
+         * @description `general` for the general news (Actualités), `tech` for a source of the followed topics (RG-110).
+         * @enum {string}
+         */
+        NewsFeedSection: "general" | "tech";
+        /**
+         * @description The state of a source, the first that holds (RG-127): `cut` by the user; `unused`, not
+         *     general and no topic uses it; `failing`, no answer for more than 24 hours; `silent`, it
+         *     answers but its latest known article is more than 30 days old; `read` otherwise.
+         * @enum {string}
+         */
+        NewsFeedStatus: "read" | "cut" | "unused" | "failing" | "silent";
+        /**
+         * @description Why the last reading of a source failed: `status` (the site answered with an error),
+         *     `timeout`, `not_feed` (the answer is no feed), `blocked` (a local address, RG-27),
+         *     `unreachable` and `network` (no answer).
+         * @enum {string}
+         */
+        NewsFeedFailure: "status" | "timeout" | "not_feed" | "blocked" | "unreachable" | "network";
+        /** @description A source of the user. What its site wrote is plain text. */
+        NewsFeed: {
+            /** Format: int64 */
+            id: number;
+            name: string;
+            /** @description Its publisher; two sources of one media count for one (RG-115). */
+            media: string;
+            /** @description The host of its site, to show as is. */
+            site: string;
+            /** @description The address of its feed. */
+            url: string;
+            section: components["schemas"]["NewsFeedSection"];
+            /** @description A language code, `fr` or `en` for instance; null when the feed does not say it. */
+            language: string | null;
+            /** @description Its site refuses the AI - its articles are kept as a title and a link (RG-112). */
+            link_only: boolean;
+            status: components["schemas"]["NewsFeedStatus"];
+            /** @description Its articles collected in the last 7 days. */
+            articles_per_week: number;
+            /** @description Its articles of the last 30 days that entered an edition. */
+            retained: number;
+            /**
+             * Format: date-time
+             * @description The date of the latest article its feed announced, however old; null when not known.
+             */
+            last_article_at: string | null;
+            /**
+             * Format: date-time
+             * @description When its feed last answered.
+             */
+            last_success_at: string | null;
+            /**
+             * Format: date-time
+             * @description When its feed was last asked; null when it is to be read at once.
+             */
+            last_attempt_at: string | null;
+            /**
+             * Format: date-time
+             * @description Since when its readings fail, from the first one; null when the last one succeeded. Set before the 24 hours of `failing`.
+             */
+            failing_since: string | null;
+            /** @description The reason of the last failure, null when not failing. */
+            failure: components["schemas"]["NewsFeedFailure"] | null;
+        };
+        /** @description What Hippo proposes, the same for every user but for `feed_id`. */
+        NewsCatalogue: {
+            /** @description Every topic Hippo knows, followed or not. */
+            topics: components["schemas"]["CatalogueTopic"][];
+            /** @description The sources of the general news. */
+            general: components["schemas"]["CatalogueFeed"][];
+        };
+        CatalogueTopic: {
+            key: string;
+            name: string;
+            /** @description The words of Hippo, which the user changes before or after following the topic. */
+            text: string;
+            /** @description The sources proposed for it. */
+            feeds: components["schemas"]["CatalogueFeed"][];
+        };
+        CatalogueFeed: {
+            key: string;
+            name: string;
+            /** @description The host of its site, to show as is. */
+            site: string;
+            language: string | null;
+            /** @description Its usual pace, null when not known. */
+            articles_per_week: number | null;
+            /** @description A few words in French to show as is. */
+            note: string | null;
+            /** @description Whether it is chosen at first when the topic is followed. */
+            ticked: boolean;
+            /**
+             * Format: int64
+             * @description The source of the user it is; null when they have it not.
+             */
+            feed_id: number | null;
+        };
+        TopicFollow: {
+            /** @description The proposed topic followed; absent for one the user creates. */
+            key?: string;
+            /** @description 1 to 40 characters on one line once its white space is collapsed. */
+            name: string;
+            /** @description 1 to 500 characters once its white space is collapsed. Sent to the AI each morning. */
+            text: string;
+            /** @description Sources the user has, none of the general news; may be empty. */
+            feed_ids: number[];
+            /** @description Keys of sources of the catalogue, none of the general news; may be empty. */
+            catalogue_feeds: string[];
+        };
+        TopicPatch: {
+            /** @description As in `TopicFollow`. */
+            name?: string;
+            /** @description As in `TopicFollow`. */
+            text?: string;
+        };
+        FeedLookup: {
+            /** @description The address of a site or of a feed, with or without `https://`; 2,000 characters at most. */
+            address: string;
+        };
+        /** @description A feed found, not stored. What its site wrote is plain text. */
+        FoundFeed: {
+            /** @description The address of the feed, to give to `addFeed`. */
+            url: string;
+            name: string;
+            /** @description The host of its site, to show as is. */
+            site: string;
+            language: string | null;
+            /** @description Its pace, from the dates of its articles. */
+            articles_per_week: number;
+            /** @description The titles of its latest articles. */
+            titles: string[];
+            /** @description True when its site refuses the AI - it can join the general news, not a topic (RG-112, RG-127). */
+            link_only: boolean;
+            /**
+             * Format: int64
+             * @description The source of the user that has this address already, cut or not; null without any.
+             */
+            feed_id: number | null;
+        };
+        FeedAdd: {
+            /** @description The address of a feed. Exactly one of `url` and `catalogue_feed`. */
+            url?: string;
+            /** @description The key of a source of the catalogue. */
+            catalogue_feed?: string;
+            section: components["schemas"]["NewsFeedSection"];
+            /** @description The topics it serves, one at least for `tech`, none for `general`. */
+            topic_ids: number[];
+        };
+        FeedPatch: {
+            /** @description False cuts the source, true has it read again. */
+            active?: boolean;
+            /** @description As in `FeedLookup`. */
+            address?: string;
         };
         /** @description The authenticated user's statistics, read in one snapshot of the database (RG-90). */
         Stats: {
@@ -1836,6 +2237,8 @@ export interface components {
         CategoryId: number;
         TagId: number;
         ContentTypeKeyPath: components["schemas"]["ContentTypeKey"];
+        TopicId: number;
+        FeedId: number;
         /** @description The day of the edition, in Paris. */
         EditionDate: string;
     };
@@ -2270,6 +2673,281 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    getNewsChoices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The choices. */
+            200: {
+                headers: {
+                    /** @description Always `no-store`. */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NewsChoices"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    followTopic: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TopicFollow"];
+            };
+        };
+        responses: {
+            /** @description The topic, followed. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NewsTopic"];
+                };
+            };
+            /** @description `unknown-feed`; `about:blank` for a body that breaks this contract. */
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Unauthorized"];
+            /** @description `already-followed`, `name-taken`, `news-limit`. */
+            409: components["responses"]["Problem"];
+        };
+    };
+    unfollowTopic: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                topic_id: components["parameters"]["TopicId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No longer followed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    updateTopic: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                topic_id: components["parameters"]["TopicId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TopicPatch"];
+            };
+        };
+        responses: {
+            /** @description The topic. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NewsTopic"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            /** @description `name-taken`. */
+            409: components["responses"]["Problem"];
+        };
+    };
+    linkFeed: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                topic_id: components["parameters"]["TopicId"];
+                feed_id: components["parameters"]["FeedId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Tied, now or before. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `about:blank` for a malformed identifier or a general source. */
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            /** @description `ai-refused` for a link-only source not proposed for this topic, `news-limit`. */
+            409: components["responses"]["Problem"];
+        };
+    };
+    unlinkFeed: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                topic_id: components["parameters"]["TopicId"];
+                feed_id: components["parameters"]["FeedId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Untied, now or before. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    addFeed: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FeedAdd"];
+            };
+        };
+        responses: {
+            /** @description The source, read within 15 minutes. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NewsFeed"];
+                };
+            };
+            /** @description `invalid-url`, `address-not-public`, `unknown-feed`, `unknown-topic`; `about:blank` for a body that breaks this contract. */
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Unauthorized"];
+            /** @description `already-followed`, `no-feed`, `site-unreachable`, `ai-refused`, `news-limit`. */
+            409: components["responses"]["Problem"];
+        };
+    };
+    lookupFeed: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FeedLookup"];
+            };
+        };
+        responses: {
+            /** @description The feed found. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FoundFeed"];
+                };
+            };
+            /** @description `invalid-url`, `address-not-public`; `about:blank` for a body that breaks this contract. */
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Unauthorized"];
+            /** @description `no-feed`, `site-unreachable`. */
+            409: components["responses"]["Problem"];
+        };
+    };
+    updateFeed: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                feed_id: components["parameters"]["FeedId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FeedPatch"];
+            };
+        };
+        responses: {
+            /** @description The source. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NewsFeed"];
+                };
+            };
+            /** @description `invalid-url`, `address-not-public`; `about:blank` for a malformed identifier or a body that breaks this contract. */
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            /** @description `already-followed`, `no-feed`, `site-unreachable`, `ai-refused`, `news-limit`. */
+            409: components["responses"]["Problem"];
+        };
+    };
+    retryFeed: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                feed_id: components["parameters"]["FeedId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The source, no longer failing. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NewsFeed"];
+                };
+            };
+            /** @description `address-not-public`; `about:blank` for a malformed identifier. */
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            /** @description `no-feed`, `site-unreachable`. */
+            409: components["responses"]["Problem"];
         };
     };
     listCategories: {

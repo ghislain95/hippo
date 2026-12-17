@@ -257,9 +257,9 @@ func runWith(ctx context.Context, args []string, getenv func(string) string, std
 	// local or private address (RG-27), and it is stopped before the store is closed.
 	if cfg.NewsEnabled {
 		stopNews, err := starter(ctx, newsOptions{
-			Store:   st,
-			Sources: news.StartingSources(),
-			Feeds:   extraction.FeedReaderOptions{Policy: extraction.PublicAddress, Version: version},
+			Store:     st,
+			Catalogue: news.DefaultCatalogue().Feeds(),
+			Feeds:     extraction.FeedReaderOptions{Policy: extraction.PublicAddress, Version: version},
 			Sites: extraction.SiteReaderOptions{
 				Policy: extraction.PublicAddress, Version: version, ReaderCommand: []string{executable, extraction.ChildCommand},
 			},

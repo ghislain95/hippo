@@ -221,7 +221,7 @@ func (f fixture) sweepLibrary(t *testing.T, lib *userLibrary, other bool) {
 	}
 	for _, day := range days {
 		storetest.AddEdition(t, f.store, lib.userID, store.Edition{Date: day, MadeAt: fixtureStart, Stories: []store.EditionStory{{
-			Section: store.SectionTech, Title: "évènement " + m, Topic: "java",
+			Section: store.SectionTech, Title: "évènement " + m, Topic: "java", TopicName: "thème " + m,
 			Articles:  []store.EditionArticle{{Source: m, Media: "média " + m, Title: "article " + m, URL: "https://example.com/" + m + "/veille", PublishedAt: fixtureStart}},
 			Sentences: []store.EditionSentence{{Text: "phrase " + m, Sources: []int{1}}},
 		}}})
@@ -627,6 +627,25 @@ var sweepEntries = []sweepEntry{
 			namedItem{"link", o.link}, namedItem{"private note", o.privateNote}, namedItem{"image", o.image},
 			namedItem{"deleted item", o.deleted})...)
 	}},
+	// Declared, not implemented yet: the entry of each comes with it (news-sources, tasks 5.3).
+	notImplementedYet("getNewsChoices", http.MethodGet, "/api/news", ""),
+	notImplementedYet("followTopic", http.MethodPost, "/api/news/topics", `{"name": "a", "text": "a", "feed_ids": [], "catalogue_feeds": []}`),
+	notImplementedYet("updateTopic", http.MethodPatch, "/api/news/topics/1", `{"name": "a"}`),
+	notImplementedYet("unfollowTopic", http.MethodDelete, "/api/news/topics/1", ""),
+	notImplementedYet("linkFeed", http.MethodPut, "/api/news/topics/1/feeds/1", ""),
+	notImplementedYet("unlinkFeed", http.MethodDelete, "/api/news/topics/1/feeds/1", ""),
+	notImplementedYet("addFeed", http.MethodPost, "/api/news/feeds", `{"section": "general", "topic_ids": []}`),
+	notImplementedYet("lookupFeed", http.MethodPost, "/api/news/feeds/lookup", `{"address": "example.com"}`),
+	notImplementedYet("updateFeed", http.MethodPatch, "/api/news/feeds/1", `{"active": false}`),
+	notImplementedYet("retryFeed", http.MethodPost, "/api/news/feeds/1/retry", ""),
+}
+
+// notImplementedYet is the entry of an operation that answers 501 whoever asks: it fails as soon as
+// the operation is implemented.
+func notImplementedYet(op, method, path, body string) sweepEntry {
+	return sweepEntry{op: op, calls: func(*testing.T, *sweep) []sweepCall {
+		return []sweepCall{sweepSend("not implemented yet", method, path, body, http.StatusNotImplemented).refused(notImplementedType)}
+	}}
 }
 
 // The calls the scenarios look up by what they are.

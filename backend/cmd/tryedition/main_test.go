@@ -334,7 +334,7 @@ func (s *scene) run(args ...string) (output string, err error) {
 			}
 			return ""
 		},
-		configDir: s.config, stdout: out, sources: testSources,
+		configDir: s.config, stdout: out, catalogue: storetest.CatalogueOf(storetest.FiveTopics, testSources...),
 		open: func(key string) (newswriting.Caller, error) {
 			s.opened++
 			return anthropic.New(key, anthropic.WithBaseURL(s.aiURL))
