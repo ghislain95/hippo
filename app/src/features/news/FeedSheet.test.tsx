@@ -10,7 +10,9 @@ import { alertsShown, goBack, press, settle, tabSets, type App } from '@/testing
 import type { FoundFeed, NewsChoices } from './choices';
 import { aChoices, aFeed, aFound, aGeneralFeed, aTopic, failing } from './__fixtures__/builders';
 import {
+  announced,
   button,
+  focused,
   groupUnder,
   isOn,
   openNews,
@@ -70,7 +72,12 @@ describe('A source is added from the address of its site', () => {
   test('A source found is added', async () => {
     const app = await openSheet('topic');
 
+    focused();
+
     await search(' korben.info ');
+
+    // « Arrêter la recherche » is gone: VoiceOver goes to what was found.
+    expect(focused()).toEqual(['Flux trouvé, Korben, En français, 7 par jour']);
 
     expect(app.news.sent()).toEqual([['POST', LOOKUP, { address: 'korben.info' }]]);
     for (const text of [
@@ -95,6 +102,11 @@ describe('A source is added from the address of its site', () => {
     ]);
     expect(sheet()).toBeNull();
     expect(isOn(switchOf('Korben'))).toBe(true);
+    // It may be out of view: said, then gone.
+    expect(page().getByText('Korben ajoutée')).toBeVisible();
+    expect(announced()).toContain('Korben ajoutée');
+    await settle(4_000);
+    expect(page().queryByText('Korben ajoutée')).toBeNull();
   });
 
   test('at least one topic is needed', async () => {
@@ -108,6 +120,117 @@ describe('A source is added from the address of its site', () => {
     await settle();
 
     expect(app.news.sent().at(-1)?.[2]).toMatchObject({ topic_ids: [2] });
+  });
+
+  test('a topic that is gone meanwhile is not sent, though it was ticked', async () => {
+    const app = await openSheet('topic');
+    app.news.choices = { ...two(), topics: [aTopic(2, 'Vélo')] };
+    app.news.answer(problem(409, 'no-feed'));
+    // What was refused has the choices read again.
+    await search('korben.info');
+    await press(button('Chercher'));
+    await settle();
+    app.news.answer(problem(400, 'unknown-topic', "Le thème choisi n'existe pas."));
+    await press(button('Ajouter'));
+    await settle();
+
+    expect(screen.queryByRole('checkbox', { name: 'Infra et DevOps' })).toBeNull();
+    expect(button('Ajouter')).toBeDisabled();
+    await press(tickOf('Vélo'));
+    await press(button('Ajouter'));
+    await settle();
+
+    expect(app.news.sent().at(-1)?.[2]).toMatchObject({ topic_ids: [2] });
+    expect(sheet()).toBeNull();
+  });
+
+  test('topics ticked, then the general news chosen: none is sent', async () => {
+    const app = await openSheet('sources');
+    await search('korben.info');
+    await press(tickOf('Vélo'));
+
+    await press(screen.getByRole('tab', { name: 'Actualités' }));
+    await press(button('Ajouter'));
+    await settle();
+
+    expect(app.news.sent().at(-1)?.[2]).toMatchObject({ section: 'general', topic_ids: [] });
+  });
+
+  test('without any topic, it says that the source goes to the general news', async () => {
+    const app = await openSheet('sources', aChoices());
+    await search('korben.info');
+
+    expect(screen.getByText('Elle ira dans tes Actualités.')).toBeVisible();
+    await press(button('Ajouter'));
+    await settle();
+    expect(app.news.sent().at(-1)?.[2]).toMatchObject({ section: 'general' });
+  });
+
+  test('the address cannot change while the source is being added', async () => {
+    const app = await openSheet('topic');
+    await search('korben.info');
+    const held = app.news.hold();
+    app.news.answer(held.answer);
+
+    await press(button('Ajouter'));
+    expect(screen.getByLabelText(ADDRESS).props.editable).toBe(false);
+    expect(button('Chercher')).toBeDisabled();
+    held.release(problem(409, 'news-limit'));
+    await settle();
+
+    expect(screen.getByLabelText(ADDRESS).props.editable).toBe(true);
+  });
+
+  test('An addition without answer may have been made', async () => {
+    const app = await openSheet('topic');
+    await search('korben.info');
+    app.news.answer(writeAnswers.never());
+    await press(button('Ajouter'));
+    await settle(39_000);
+    expect(alertsShown()).toEqual([]);
+    // The server had added it: only its answer was lost.
+    const korben = aFeed(9, 'Korben', { url: aFound().url });
+    const [infra, velo] = two().topics;
+    app.news.choices = {
+      ...two(),
+      topics: [{ ...infra!, feed_ids: [1, 9] }, velo!],
+      feeds: [...two().feeds, korben],
+    };
+    await settle(1_000);
+
+    expect(alertsShown()).toHaveLength(1);
+    expect(alertsShown()[0]?.title).toBe('Pas de réponse du NAS');
+    expect(alertsShown()[0]?.message).toMatch(/a peut-être été ajoutée/);
+    await settle();
+    expect(screen.getByText('Tu la suis déjà')).toBeVisible();
+    expect(queryButton('Ajouter')).toBeNull();
+  });
+
+  test('once the NAS no longer answers, nothing can be looked for nor added', async () => {
+    const app = await openSheet('topic');
+    await search('korben.info');
+    app.news.networkOff = true;
+    await press(button('Ajouter'));
+    await settle();
+
+    expect(screen.getByText('Hors ligne')).toBeVisible();
+    expect(button('Ajouter')).toBeDisabled();
+    expect(button('Chercher')).toBeDisabled();
+    const before = app.news.sent().length;
+    app.news.networkOff = false;
+    await press(button('Ajouter'));
+    await press(button('Chercher'));
+    expect(app.news.sent()).toHaveLength(before);
+  });
+
+  test('a source or a topic that is gone says so', async () => {
+    await openNews(two(), { url: '/news-feed?address=99' });
+    expect(screen.getByText("Cette source n'existe plus.")).toBeVisible();
+    expect(queryButton('Chercher')).toBeNull();
+    await tearDown();
+
+    await openNews(two(), { url: '/news-feed?topic=99' });
+    expect(screen.getByText("Ce thème n'existe plus.")).toBeVisible();
   });
 
   test('A site that refuses the AI cannot serve a topic', async () => {
@@ -168,6 +291,7 @@ describe('A source is added from the address of its site', () => {
     expect(app.news.sent().at(-1)).toEqual(['PUT', '/api/news/topics/1/feeds/2', null]);
     expect(sheet()).toBeNull();
     expect(isOn(switchOf('Cuivre'))).toBe(true);
+    expect(page().getByText('Cuivre ajoutée')).toBeVisible();
   });
 
   test('one of the general news serves no topic, and its page is offered', async () => {
@@ -208,7 +332,10 @@ describe('A source is added from the address of its site', () => {
     await typeIn(ADDRESS, 'lent.example.com');
     await press(button('Chercher'));
 
+    focused();
     await press(button('Arrêter la recherche'));
+    await settle();
+    expect(focused()).toEqual(['Chercher']);
     expect(screen.queryByText(/jusqu'à 30 secondes/)).toBeNull();
     expect(screen.queryByText('Le NAS ne répond pas')).toBeNull();
     expect(button('Chercher')).toBeEnabled();
@@ -326,6 +453,7 @@ describe('a failing source is given another address', () => {
     ]);
     expect(sheet()).toBeNull();
     expect(page().queryByText(/Ne répond plus/)).toBeNull();
+    expect(page().getByText('Adresse de Zinc changée')).toBeVisible();
   });
 
   test('neither the address of another source nor one that refuses the AI can be used', async () => {
@@ -339,6 +467,19 @@ describe('a failing source is given another address', () => {
     await searchNew('refus.example.com');
     expect(screen.getByText(/ses articles ne pourraient pas être jugés/)).toBeVisible();
     expect(queryButton('Utiliser cette adresse')).toBeNull();
+  });
+
+  test('a site slow to answer for the new address is waited for', async () => {
+    const app = await openAddress(aFound());
+    await searchNew('korben.info');
+    app.news.answer(writeAnswers.never());
+
+    await press(button('Utiliser cette adresse'));
+    await settle(39_000);
+    expect(app.news.requests.at(-1)).toMatchObject({ method: 'PATCH', aborted: false });
+    expect(alertsShown()).toEqual([]);
+    await settle(1_000);
+    expect(alertsShown()).toHaveLength(1);
   });
 
   test('the same source found at another address can be used', async () => {

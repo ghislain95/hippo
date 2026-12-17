@@ -20,7 +20,9 @@ import {
   type NewsFeed,
   type NewsTopic,
 } from './choices';
+import { useTellNews } from './NewsNotices';
 import { alertFor, type Subject } from './problems';
+import { newsTexts } from './texts';
 import { NEWS_QUERY_KEY } from './useNewsChoices';
 
 type Schemas = components['schemas'];
@@ -35,8 +37,23 @@ type Write<A, T> = {
   send: Send<A, T>;
   /** What the change does to the choices shown, until they are read again. */
   apply: (choices: NewsChoices, args: A, answer: T) => NewsChoices;
-  timeoutMs?: number;
+  /** 15 seconds, but for what asks a site. */
+  timeoutMs?: (args: A) => number;
 };
+
+/** Whether a change waits: the gesture just made is then lost, and said to be. */
+function useRefuseWhenBusy(): () => boolean {
+  const queryClient = useQueryClient();
+  const tellNews = useTellNews();
+  return useCallback(() => {
+    // Read now, not at the last render: two gestures in a row see the first one waiting.
+    const isBusy = queryClient.isMutating({ mutationKey: NEWS_MUTATION_KEY }) > 0;
+    if (isBusy) {
+      tellNews({ text: newsTexts.busy, done: false });
+    }
+    return isBusy;
+  }, [queryClient, tellNews]);
+}
 
 /**
  * One route as a mutation, as the management writes (conventions, « Écritures de gestion »): online
@@ -46,13 +63,14 @@ type Write<A, T> = {
 function useNewsWrite<A, T>({
   send,
   apply,
-  timeoutMs = WRITE_TIMEOUT_MS,
+  timeoutMs = () => WRITE_TIMEOUT_MS,
 }: Write<A, T>): (args: A) => Promise<WriteOutcome<T>> {
   const queryClient = useQueryClient();
+  const refuse = useRefuseWhenBusy();
   const { mutateAsync } = useMutation({
     mutationKey: NEWS_MUTATION_KEY,
     mutationFn: async (args: A) => {
-      const outcome = await sendBounded(send, args, timeoutMs);
+      const outcome = await sendBounded(send, args, timeoutMs(args));
       if (outcome.kind === 'done') {
         queryClient.setQueryData<NewsChoices>(
           NEWS_QUERY_KEY,
@@ -69,13 +87,12 @@ function useNewsWrite<A, T>({
 
   return useCallback(
     async (args: A) => {
-      // Read now, not at the last render: two gestures in a row see the first one waiting.
-      if (queryClient.isMutating({ mutationKey: NEWS_MUTATION_KEY }) > 0) {
+      if (refuse()) {
         return { kind: 'busy' };
       }
       return mutateAsync(args);
     },
-    [mutateAsync, queryClient],
+    [mutateAsync, refuse],
   );
 }
 
@@ -114,21 +131,21 @@ const addFeed: Write<Schemas['FeedAdd'], NewsFeed> = {
   send: (client, body, signal) => client.POST('/api/news/feeds', { body, signal }),
   apply: (choices, { topic_ids, catalogue_feed }, feed) =>
     keepFeed(choices, { feed, topicIds: topic_ids, catalogueKey: catalogue_feed }),
-  timeoutMs: SITE_TIMEOUT_MS,
+  timeoutMs: ({ url }) => (url === undefined ? WRITE_TIMEOUT_MS : SITE_TIMEOUT_MS),
 };
 
 const updateFeed: Write<{ id: number; body: Schemas['FeedPatch'] }, NewsFeed> = {
   send: (client, { id, body }, signal) =>
     client.PATCH('/api/news/feeds/{feed_id}', { params: { path: { feed_id: id } }, body, signal }),
   apply: (choices, _args, feed) => keepFeed(choices, { feed }),
-  timeoutMs: SITE_TIMEOUT_MS,
+  timeoutMs: ({ body }) => (body.address === undefined ? WRITE_TIMEOUT_MS : SITE_TIMEOUT_MS),
 };
 
 const retryFeed: Write<number, NewsFeed> = {
   send: (client, id, signal) =>
     client.POST('/api/news/feeds/{feed_id}/retry', { params: { path: { feed_id: id } }, signal }),
   apply: (choices, _id, feed) => keepFeed(choices, { feed }),
-  timeoutMs: SITE_TIMEOUT_MS,
+  timeoutMs: () => SITE_TIMEOUT_MS,
 };
 
 /** Whether a change waits for its answer, from any screen. */
@@ -137,6 +154,8 @@ export const useNewsSending = (): boolean => useIsMutating({ mutationKey: NEWS_M
 /** The changes of the topics and sources (RG-126, RG-127), each answering its outcome. */
 export function useNewsWrites() {
   return {
+    /** Asked before a confirmation, so that what is confirmed is sent. */
+    refuseWhenBusy: useRefuseWhenBusy(),
     followTopic: useNewsWrite(followTopic),
     updateTopic: useNewsWrite(updateTopic),
     unfollowTopic: useNewsWrite(unfollowTopic),

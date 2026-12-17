@@ -137,10 +137,31 @@ describe('factsOf', () => {
     });
     expect(factsOf(feed, now)).toEqual([
       ['Dernière réponse', 'Jamais'],
-      ['Dernier essai', 'Dans les 15 minutes'],
+      ['Prochaine lecture', 'Dans les 15 minutes'],
       ['Retenus en 30 jours', '2'],
       ['Site', 'la-dune.example.com'],
     ]);
+  });
+});
+
+describe('when a source is asked', () => {
+  const rows = (overrides: Parameters<typeof aFeed>[2]) =>
+    factsOf(aFeed(1, 'La Dune', overrides), now).map(([label]) => label);
+
+  test('one that is cut or unused tells no reading to come nor failed', () => {
+    const asked = { ...failing(3), last_attempt_at: null };
+    for (const status of ['cut', 'unused'] as const) {
+      expect(rows({ ...asked, status })).toEqual([
+        'Retenus en 30 jours',
+        'Dernier article',
+        'Site',
+      ]);
+    }
+    expect(rows({ last_attempt_at: null })[0]).toBe('Prochaine lecture');
+  });
+
+  test('a source without a site has no line for it', () => {
+    expect(rows({ site: '' })).not.toContain('Site');
   });
 });
 

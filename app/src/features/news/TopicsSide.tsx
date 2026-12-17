@@ -1,7 +1,7 @@
 import { useRouter } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
-import { SettingsSection } from '@/features/settings/SettingsSection';
+import { RowGroup } from '@/ui/RowGroup';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
 
@@ -28,7 +28,7 @@ export function TopicsSide({ choices, editable }: Props) {
   const generalWarning = generalFailing === 0 ? null : failingCount(generalFailing);
   return (
     <>
-      <SettingsSection title={newsTexts.news}>
+      <RowGroup title={newsTexts.news}>
         <NewsRow
           name={newsTexts.general}
           caption={sourceCount(general.length)}
@@ -38,8 +38,8 @@ export function TopicsSide({ choices, editable }: Props) {
           leading={<TopicIcon {...GENERAL_LOOK} />}
           onPress={() => router.navigate('/news/general')}
         />
-      </SettingsSection>
-      <SettingsSection title={newsTexts.followed} footnote={newsTexts.perMorning}>
+      </RowGroup>
+      <RowGroup title={newsTexts.followed} footnote={newsTexts.perMorning}>
         {choices.topics.length === 0 ? <EmptyRow text={newsTexts.noTopic} /> : null}
         {choices.topics.map((topic) => (
           <TopicRow key={topic.id} topic={topic} />
@@ -50,7 +50,7 @@ export function TopicsSide({ choices, editable }: Props) {
           disabled={!editable}
           onPress={() => router.navigate('/news-topic')}
         />
-      </SettingsSection>
+      </RowGroup>
       <Proposals choices={choices} editable={editable} />
       <Cost choices={choices} />
     </>
@@ -80,7 +80,7 @@ function Proposals({ choices, editable }: Props) {
     return null;
   }
   return (
-    <SettingsSection title={newsTexts.proposed}>
+    <RowGroup title={newsTexts.proposed}>
       {proposals.map(({ key, name, feeds }) => {
         const examples = feeds.slice(0, EXAMPLES).map((feed) => feed.name);
         return (
@@ -97,7 +97,7 @@ function Proposals({ choices, editable }: Props) {
           />
         );
       })}
-    </SettingsSection>
+    </RowGroup>
   );
 }
 
@@ -105,7 +105,7 @@ function Cost({ choices }: { choices: NewsChoices }) {
   const theme = useTheme();
   const cost = costText(choices);
   return (
-    <SettingsSection title={newsTexts.cost} footnote={newsTexts.costNote}>
+    <RowGroup title={newsTexts.cost} footnote={newsTexts.costNote}>
       <View
         accessible
         accessibilityLabel={spoken(newsTexts.cost, cost)}
@@ -120,7 +120,7 @@ function Cost({ choices }: { choices: NewsChoices }) {
       >
         <ThemedText weight="semibold">{cost}</ThemedText>
       </View>
-    </SettingsSection>
+    </RowGroup>
   );
 }
 

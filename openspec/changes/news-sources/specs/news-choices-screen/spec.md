@@ -23,12 +23,12 @@ The page SHALL have two sides, « Thèmes » and « Sources ». Thèmes SHALL sh
 - **THEN** it shows « Tes 5 thèmes »
 
 ### Requirement: A proposed topic is seen before it is followed
-Pressing a proposed topic SHALL open its name, its words, which can be changed, and its sources, each with its pace and a tick, those not ticked by the catalogue or cut by the user not being ticked. « Suivre ce thème » SHALL follow it and close the sheet; « Annuler » SHALL write nothing. Where words are written, the screen SHALL say that they go to the AI each morning (RG-121, RG-126).
+Pressing a proposed topic SHALL open its name, its words, which can be changed, and its sources, each with its pace and a tick, those not ticked by the catalogue or cut by the user not being ticked. « Suivre ce thème » SHALL follow it, close the sheet and say so, on the screen and to VoiceOver, for what was followed may be out of view; « Annuler » SHALL write nothing. Where words are written, the screen SHALL say that they go to the AI each morning (RG-121, RG-126).
 
 #### Scenario: A topic is followed with the sources chosen
 - **GIVEN** « Bourse et investissement », whose « Le Revenu » is not ticked
 - **WHEN** it is opened, « AMF » is unticked and « Suivre ce thème » pressed
-- **THEN** what is sent holds its words and its sources but these two, the sheet is closed, and the topic is among those followed
+- **THEN** what is sent holds its words and its sources but these two, the sheet is closed, the topic is among those followed, and « Bourse et investissement suivi » is said
 
 #### Scenario: The topic of investing says what it never does
 - **WHEN** « Bourse et investissement » is opened
@@ -40,7 +40,7 @@ Pressing a proposed topic SHALL open its name, its words, which can be changed, 
 - **THEN** it asks before losing them, and nothing was sent
 
 ### Requirement: The user creates a topic and changes its words
-« Créer un thème » SHALL ask for a name and words, then show the page of the topic, where its sources are added. The page of a topic SHALL show its words, which open the same form. A refusal SHALL keep what was written and say why (RG-126).
+« Créer un thème » SHALL ask for a name and words, then show the page of the topic, where its sources are added. The page of a topic SHALL show its words, which open the same form. A refusal SHALL keep what was written and say why (RG-126). A topic whose creation had no answer may have been created: the app SHALL say so.
 
 #### Scenario: A topic is created, then given sources
 - **WHEN** « Vélo à Lille » is created with its words
@@ -52,7 +52,7 @@ Pressing a proposed topic SHALL open its name, its words, which can be changed, 
 - **THEN** « Un autre thème porte déjà ce nom. » is under the name, and the words are still there
 
 ### Requirement: The page of a topic ties and unties its sources
-It SHALL list the sources of the topic and those the catalogue proposes for it, each with its pace, how many articles it brought in 30 days and a switch. The switch SHALL tie or untie that source for this topic, and a source untied SHALL stay in place, off, until the screen is left. When no other topic uses it, its row SHALL say that it is no longer read. « Ne plus suivre ce thème » SHALL say what is forgotten and ask first (RG-126, RG-127).
+It SHALL list the sources of the topic and those the catalogue proposes for it, each with its pace, how many articles it brought in 30 days and a switch. The switch SHALL tie or untie that source for this topic, and a source untied SHALL stay in place, off, until the screen is left. When no other topic uses it, its row SHALL say that it is no longer read. A switch SHALL move no other row. « Ne plus suivre ce thème » SHALL say what is forgotten and ask first (RG-126, RG-127).
 
 #### Scenario: A source untied stays in view
 - **GIVEN** a topic of two sources, the first used by it alone, with « 2 retenus en 30 jours »
@@ -69,7 +69,7 @@ It SHALL list the sources of the topic and those the catalogue proposes for it, 
 - **THEN** nothing was sent the first time, and the second time the page « Ta veille » is shown, the topic among those proposed
 
 ### Requirement: The page of a source ties it to topics and cuts it
-It SHALL show « Lire cette source », which cuts it everywhere, the topics with a tick for each that uses it, its articles retained in 30 days, its last article and its site. Without any topic it SHALL say that it is no longer read. A general source SHALL show no topic (RG-127).
+It SHALL show « Lire cette source », which cuts it everywhere, the topics with a tick for each that uses it, its articles retained in 30 days, its last article and its site. Without any topic it SHALL say that it is no longer read. Cutting a source or turning it on SHALL move nothing above what is told of it. A general source SHALL show no topic (RG-127).
 
 #### Scenario: A source is tied from its own page
 - **GIVEN** a source tied to one topic of two
@@ -81,6 +81,11 @@ It SHALL show « Lire cette source », which cuts it everywhere, the topics with
 - **WHEN** « Lire cette source » is turned off
 - **THEN** it is under « Coupées », and off in both topics, which say « Coupée »
 
+#### Scenario: Cutting a source moves nothing on its page
+- **GIVEN** the page of a source of a topic
+- **WHEN** « Lire cette source » is turned off, then on
+- **THEN** the texts of the page down to its topics are the same each time, and the page then says below them that it is read within 15 minutes
+
 ### Requirement: The sources of the general news are chosen too
 « Actualité générale » SHALL list its sources by language, those of link-only apart with the reason, each with a switch that cuts it or turns it on again, then those the catalogue proposes, and « Ajouter une source » (RG-112, RG-127).
 
@@ -90,12 +95,12 @@ It SHALL show « Lire cette source », which cuts it everywhere, the topics with
 - **THEN** the link-only ones are under « Titres et liens seulement » with the reason, the one of no language is listed too, and the one turned off is cut on the server
 
 ### Requirement: A source is added from the address of its site
-« Ajouter une source » SHALL take an address, look for its feed and show its name, language, pace, three titles and whether the AI may read it, before « Ajouter ». Opened from a topic, that topic SHALL be ticked, and the other sources of the user SHALL be offered too. When it cannot be added, the sheet SHALL say why and what to do, and keep the address (RG-127).
+« Ajouter une source » SHALL take an address, look for its feed and show its name, language, pace, three titles and whether the AI may read it, before « Ajouter ». Once added, the sheet SHALL close and say so, on the screen and to VoiceOver. A topic stopped meanwhile SHALL not be sent. An addition without answer may have been made: the app SHALL say so, and offer the source as one the user has once the choices tell it. Opened from a topic, that topic SHALL be ticked, and the other sources of the user SHALL be offered too. When it cannot be added, the sheet SHALL say why and what to do, and keep the address (RG-127).
 
 #### Scenario: A source found is added
 - **GIVEN** the sheet opened from « Infra et DevOps », and a site that has a feed
 - **WHEN** « korben.info » is written, looked for, then « Ajouter » pressed
-- **THEN** its name, « En français, 7 par jour », its three titles and « L'IA a le droit de lire ce site. » were visible before anything was added, and it is in the topic
+- **THEN** its name, « En français, 7 par jour », its three titles and « L'IA a le droit de lire ce site. » were visible before anything was added, it is in the topic, and « Korben ajoutée » is said
 
 #### Scenario: A site that refuses the AI cannot serve a topic
 - **GIVEN** a site that refuses the AI
@@ -111,6 +116,11 @@ It SHALL show « Lire cette source », which cuts it everywhere, the topics with
 - **GIVEN** a source the user has, not used by the topic
 - **WHEN** it is looked for from that topic
 - **THEN** « Tu la suis déjà » is visible, and it can be tied to the topic without being added
+
+#### Scenario: An addition without answer may have been made
+- **GIVEN** a source being added, that the server adds without its answer coming
+- **WHEN** the app gives up
+- **THEN** it says that the source may have been added, then « Tu la suis déjà », without « Ajouter »
 
 #### Scenario: An address is not looked for twice
 - **GIVEN** a search that has not been answered
@@ -135,7 +145,7 @@ The page of a failing source SHALL say since when it does not answer, why in wor
 - **THEN** « Rien de neuf depuis 99 jours » and « Ce n'est pas une panne. » are visible, and neither « Réessayer maintenant » nor « Changer l'adresse » is
 
 ### Requirement: The choices are changed online only
-Nothing of the page SHALL be kept on the iPhone between two launches, nor any change queued. Offline, the last choices of the session SHALL stay readable with their age, every gesture off; without any, the page SHALL say so and offer to try again. One change SHALL be sent at a time; a change refused or not answered SHALL be undone on the screen and said (RG-102, RG-127).
+Nothing of the page SHALL be kept on the iPhone between two launches, nor any change queued. Offline, the last choices of the session SHALL stay readable with their age, every gesture off; without any, the page SHALL say so and offer to try again. One change SHALL be sent at a time: a gesture made meanwhile SHALL do nothing and say at once that it is to be made again, before any confirmation. A change refused or not answered SHALL be undone on the screen and said. When the app comes back from the background, choices read more than an hour ago SHALL be read again, unless a change waits or a sheet is open (RG-102, RG-127).
 
 #### Scenario: Offline, the page is read and not changed
 - **GIVEN** the choices read, then a server that does not answer
@@ -159,7 +169,12 @@ Nothing of the page SHALL be kept on the iPhone between two launches, nor any ch
 #### Scenario: Two changes are not sent together
 - **GIVEN** a change that has not been answered
 - **WHEN** another switch is pressed
-- **THEN** one request was sent, and the screen says that it is being sent
+- **THEN** one request was sent, the second switch is back in its place, and the screen says at once « Un changement était déjà en cours. Refais ce geste. »
+
+#### Scenario: Choices of more than an hour are read again
+- **GIVEN** the page of a topic, its choices read 59 minutes ago
+- **WHEN** the app comes back from the background, then again two minutes later
+- **THEN** nothing is read the first time, and the choices are read once the second time
 
 ### Requirement: The page is usable with VoiceOver and at any text size
 Group titles SHALL be headers; the sides a list of tabs; each switch and each tick SHALL be named after its source or topic and tell its state; every control SHALL be at least 44 points high. A state SHALL never be told by a colour alone (RG-126, RG-127).

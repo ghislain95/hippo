@@ -1788,7 +1788,7 @@ Change `news-sources` (E8-05, en cours, 17 décembre 2026), RG-126 et RG-127. La
 
 - **Détacher n'est pas couper** : sous un thème, l'interrupteur ne défait que ce lien. Une source détachée garde sa place, éteinte, jusqu'à ce qu'on quitte l'écran. Si plus aucun thème ne l'utilise, sa ligne dit « Plus lue : aucun thème ne l'utilise ».
 - **Les mots d'un thème** : là où ils s'écrivent, la feuille dit « Ces mots partent à l'IA chaque matin : n'y mets rien de personnel. » (RG-126). « Bourse et investissement », au moment de le suivre, dit aussi « Des faits et leurs sources, jamais un conseil. » (RG-120). Fermer la feuille avec un changement demande « Abandonner tes changements ? ».
-- **Avant d'ajouter une source** : son nom, sa langue, son rythme, ses trois derniers titres, et si l'IA a le droit de la lire. Rien n'est écrit avant « Ajouter ». Une source que l'utilisateur a déjà dit « Tu la suis déjà ».
+- **Avant d'ajouter une source** : son nom, sa langue, son rythme, ses trois derniers titres, et si l'IA a le droit de la lire. Rien n'est écrit avant « Ajouter » ; un bandeau dit ensuite ce qui est fait (« Korben ajoutée »), comme après « Suivre ce thème ». Une source que l'utilisateur a déjà dit « Tu la suis déjà ».
 - **Un site qui refuse l'IA** : depuis un thème, « Ajouter » n'est pas offert, et la feuille dit pourquoi. Il peut entrer dans les Actualités, en titres et liens seulement.
 - **Une recherche sans résultat** dit pourquoi et quoi faire, et garde l'adresse tapée. Une recherche peut durer 30 secondes ; on peut l'arrêter.
 - **En panne** : la page d'une source dit depuis quand et pourquoi, sa dernière réponse et son dernier essai. Elle offre « Réessayer maintenant », « Changer l'adresse » et « Couper cette source ».
@@ -1802,8 +1802,9 @@ Change `news-sources` (E8-05, en cours, 17 décembre 2026), RG-126 et RG-127. La
 | NAS sans réponse, choix déjà lus depuis le lancement | « Hors ligne » et leur âge (« Choix lus il y a 12 min. ») ; ils se lisent, rien ne se change |
 | NAS sans réponse, aucun choix lu | « Hors ligne », « Ta veille se règle quand le NAS répond. », « Réessayer » |
 | Serveur plus ancien que l'appli | « Cette page arrive avec la prochaine mise à jour du NAS. » |
-| Changement en attente | Le nouvel état, puis « Envoi au serveur… » si la réponse tarde ; aucun autre changement ne part |
-| Changement refusé, ou sans réponse | L'état d'avant, et la raison ; rien ne partira plus tard |
+| Changement en attente | Le nouvel état, puis « Envoi au serveur… » si la réponse tarde ; un autre geste est refusé, et le bandeau le dit |
+| Changement refusé, ou sans réponse | L'état d'avant, et la raison ; rien ne partira plus tard. Une source qu'un site trop lent laisse sans réponse « a peut-être été ajoutée » : la page relit les choix pour le savoir |
+| Retour dans l'appli après plus d'une heure | Les choix sont relus |
 
 ### Fiche
 

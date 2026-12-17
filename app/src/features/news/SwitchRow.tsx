@@ -1,5 +1,12 @@
-import type { Ref } from 'react';
-import { Pressable, StyleSheet, Switch, View, type ViewInstance } from 'react-native';
+import { useRef, useState, type Ref } from 'react';
+import {
+  Pressable,
+  StyleSheet,
+  Switch,
+  useWindowDimensions,
+  View,
+  type ViewInstance,
+} from 'react-native';
 
 import { useAccessibilityTextSize } from '@/ui/textScale';
 import { useTheme } from '@/ui/theme/useTheme';
@@ -44,7 +51,19 @@ export function SwitchRow({
     paddingLeft: theme.spacing.lg,
     paddingVertical: theme.spacing.md,
   };
-  const texts = <RowTexts {...content} />;
+  // What it says may take a line less once it is switched: the rows below would move under the finger.
+  const { fontScale } = useWindowDimensions();
+  const height = useRef(0);
+  const [held, setHeld] = useState({ fontScale, height: 0 });
+  const texts = (
+    <RowTexts
+      {...content}
+      minHeight={held.fontScale === fontScale ? held.height : 0}
+      onLayout={({ nativeEvent }) => {
+        height.current = nativeEvent.layout.height;
+      }}
+    />
+  );
   return (
     <View style={large ? null : styles.row}>
       {onOpen === undefined ? (
@@ -79,7 +98,10 @@ export function SwitchRow({
         accessibilityLabel={switchLabel}
         accessibilityState={{ checked: shown, disabled, busy: waiting }}
         disabled={disabled}
-        onPress={toggle}
+        onPress={() => {
+          setHeld({ fontScale, height: height.current });
+          toggle();
+        }}
         style={[
           styles.switch,
           { minHeight: theme.sizes.target, paddingHorizontal: theme.spacing.lg },

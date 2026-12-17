@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
 
-import { SettingsSection } from '@/features/settings/SettingsSection';
+import { RowGroup } from '@/ui/RowGroup';
 import { useNow } from '@/ui/useNow';
 
 import { ActionRow } from './ActionRow';
@@ -41,19 +41,19 @@ export function SourcesSide({ choices, editable }: Props) {
 
   return (
     <>
-      <SettingsSection footnote={choices.feeds.length === 0 ? newsTexts.noSource : undefined}>
+      <RowGroup footnote={choices.feeds.length === 0 ? newsTexts.noSource : undefined}>
         <ActionRow
           label={newsTexts.add}
           icon="plus"
           disabled={!editable}
           onPress={() => router.navigate('/news-feed')}
         />
-      </SettingsSection>
+      </RowGroup>
       {failing.length === 0 ? null : (
-        <SettingsSection title={newsTexts.toWatch}>{rows(failing, true)}</SettingsSection>
+        <RowGroup title={newsTexts.toWatch}>{rows(failing, true)}</RowGroup>
       )}
       {general.length === 0 ? null : (
-        <SettingsSection title={newsTexts.news}>
+        <RowGroup title={newsTexts.news}>
           <NewsRow
             name={sourceCount(general.length)}
             caption={general.map(({ name }) => name).join(', ')}
@@ -62,19 +62,15 @@ export function SourcesSide({ choices, editable }: Props) {
             leading={<TopicIcon {...GENERAL_LOOK} />}
             onPress={() => router.navigate('/news/general')}
           />
-        </SettingsSection>
+        </RowGroup>
       )}
-      {used.length === 0 ? null : (
-        <SettingsSection title={newsTexts.used}>{rows(used, true)}</SettingsSection>
-      )}
+      {used.length === 0 ? null : <RowGroup title={newsTexts.used}>{rows(used, true)}</RowGroup>}
       {unused.length === 0 ? null : (
-        <SettingsSection title={newsTexts.unused} footnote={newsTexts.needsTopic}>
+        <RowGroup title={newsTexts.unused} footnote={newsTexts.needsTopic}>
           {rows(unused, false)}
-        </SettingsSection>
+        </RowGroup>
       )}
-      {cut.length === 0 ? null : (
-        <SettingsSection title={newsTexts.cutGroup}>{rows(cut, false)}</SettingsSection>
-      )}
+      {cut.length === 0 ? null : <RowGroup title={newsTexts.cutGroup}>{rows(cut, false)}</RowGroup>}
     </>
   );
 }

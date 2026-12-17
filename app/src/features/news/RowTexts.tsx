@@ -1,4 +1,4 @@
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 
 import { Badge } from '@/ui/Badge';
 import { ThemedText } from '@/ui/ThemedText';
@@ -21,6 +21,11 @@ export type RowContent = {
   disabled?: boolean;
 };
 
+type Props = RowContent & {
+  minHeight?: number;
+  onLayout?: (event: LayoutChangeEvent) => void;
+};
+
 /** The texts of a row: a name whole, what is told of it under it. */
 export function RowTexts({
   name,
@@ -30,11 +35,17 @@ export function RowTexts({
   state = null,
   alert = false,
   disabled = false,
-}: RowContent) {
+  minHeight = 0,
+  onLayout,
+}: Props) {
   const theme = useTheme();
   const badge = languageBadge(language);
   return (
-    <View style={[styles.texts, { gap: theme.spacing.xxs }]}>
+    <View
+      testID="news-row-texts"
+      onLayout={onLayout}
+      style={[styles.texts, { gap: theme.spacing.xxs, minHeight }]}
+    >
       <View style={[styles.name, { columnGap: theme.spacing.sm }]}>
         <ThemedText
           testID="news-name"

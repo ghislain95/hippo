@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 
-import { SettingsSection } from '@/features/settings/SettingsSection';
 import { ChoiceSegment, type SegmentOption } from '@/ui/ChoiceSegment';
+import { RowGroup } from '@/ui/RowGroup';
 import { useTheme } from '@/ui/theme/useTheme';
 
 import { NewsPage } from './NewsPage';
@@ -25,7 +25,7 @@ export function NewsScreen() {
     <NewsPage testID="news-screen">
       {(choices, editable) => (
         <>
-          <SettingsSection>
+          <RowGroup>
             <View style={{ padding: theme.spacing.sm }}>
               <ChoiceSegment
                 label={newsTexts.sides}
@@ -34,7 +34,7 @@ export function NewsScreen() {
                 onChange={setSide}
               />
             </View>
-          </SettingsSection>
+          </RowGroup>
           {side === 'topics' ? (
             <TopicsSide choices={choices} editable={editable} />
           ) : (

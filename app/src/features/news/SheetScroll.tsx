@@ -1,17 +1,25 @@
 import { useRef, type ComponentRef, type ReactNode } from 'react';
 import { ScrollView, type View } from 'react-native';
 
-import { useKeyboardHeight } from '@/features/capture/useKeyboardHeight';
 import { useRevealFocused } from '@/features/capture/useRevealFocused';
+import { ScrollToTop } from '@/ui/ScrollToTop';
 import { useTheme } from '@/ui/theme/useTheme';
+import { useKeyboardHeight } from '@/ui/useKeyboardHeight';
 
-import { SendingNotice } from './SendingNotice';
+import { NoticeBar } from './NoticeBar';
+
+type Props = {
+  testID: string;
+  /** The sheet goes back to its top, where a field says why, each time this changes. */
+  refusals?: number;
+  children: ReactNode;
+};
 
 /**
  * The content of a sheet with fields: the one being typed in stays above the keyboard, as in the
  * Capture sheet, which says why it is done this way.
  */
-export function SheetScroll({ testID, children }: { testID: string; children: ReactNode }) {
+export function SheetScroll({ testID, refusals = 0, children }: Props) {
   const theme = useTheme();
   const keyboardHeight = useKeyboardHeight();
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
@@ -37,7 +45,8 @@ export function SheetScroll({ testID, children }: { testID: string; children: Re
       >
         {children}
       </ScrollView>
-      <SendingNotice />
+      <ScrollToTop screen={scroll} when={refusals} animated />
+      <NoticeBar />
     </>
   );
 }

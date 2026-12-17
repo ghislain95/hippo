@@ -4,11 +4,11 @@ import { ActivityIndicator, StyleSheet, TextInput, View } from 'react-native';
 
 import type { components } from '@/api/schema.gen';
 import type { WriteOutcome } from '@/features/classification/problems';
-import { TextArea } from '@/features/capture/TextArea';
-import { SettingsSection } from '@/features/settings/SettingsSection';
 import { Button } from '@/ui/Button';
 import { FormSection } from '@/ui/FormSection';
 import { HeaderButton } from '@/ui/HeaderButton';
+import { RowGroup } from '@/ui/RowGroup';
+import { TextArea } from '@/ui/TextArea';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
 import { useAnnounced } from '@/ui/useAnnounced';
@@ -24,9 +24,10 @@ import {
 } from './choices';
 import { lookOf } from './looks';
 import { NewsGate } from './NewsGate';
+import { useTellNews } from './NewsNotices';
 import { SheetScroll } from './SheetScroll';
 import { sourceRowTexts } from './sources';
-import { collapsed, formTexts, nameError, newsTexts, wordsError } from './texts';
+import { collapsed, followedText, formTexts, nameError, newsTexts, wordsError } from './texts';
 import { TickRow } from './TickRow';
 import { TopicIcon } from './TopicIcon';
 import { useLeaving } from './useLeaving';
@@ -62,6 +63,7 @@ function openedOf(choices: NewsChoices, mode: TopicFormMode): Opened | null {
 /** The sheet of a topic (RG-126): its name, its words, and the sources of a proposal. */
 export function TopicForm({ mode }: { mode: TopicFormMode }) {
   const router = useRouter();
+  const [refusals, setRefusals] = useState(0);
   return (
     <>
       <Stack.Screen
@@ -70,10 +72,15 @@ export function TopicForm({ mode }: { mode: TopicFormMode }) {
           headerLeft: () => <HeaderButton label={formTexts.cancel} onPress={() => router.back()} />,
         }}
       />
-      <SheetScroll testID="news-topic-sheet">
+      <SheetScroll testID="news-topic-sheet" refusals={refusals}>
         <NewsGate>
           {(choices, editable) => (
-            <TopicFormBody mode={mode} choices={choices} editable={editable} />
+            <TopicFormBody
+              mode={mode}
+              choices={choices}
+              editable={editable}
+              onRefused={() => setRefusals((count) => count + 1)}
+            />
           )}
         </NewsGate>
       </SheetScroll>
@@ -81,23 +88,33 @@ export function TopicForm({ mode }: { mode: TopicFormMode }) {
   );
 }
 
-type BodyProps = { mode: TopicFormMode; choices: NewsChoices; editable: boolean };
+type BodyProps = {
+  mode: TopicFormMode;
+  choices: NewsChoices;
+  editable: boolean;
+  /** The name was refused: the button pressed may be far below it. */
+  onRefused: () => void;
+};
 
-function TopicFormBody({ mode, choices, editable }: BodyProps) {
+function TopicFormBody(props: BodyProps) {
+  const { mode, choices } = props;
   const [opened] = useState(() => openedOf(choices, mode));
   return opened === null ? (
     <ThemedText color="textMuted">
       {mode.kind === 'follow' ? newsTexts.notProposed : newsTexts.topicGone}
     </ThemedText>
   ) : (
-    <Fields mode={mode} choices={choices} editable={editable} opened={opened} />
+    <Fields {...props} opened={opened} />
   );
 }
 
-function Fields({ mode, choices, editable, opened }: BodyProps & { opened: Opened }) {
+type FieldsProps = BodyProps & { opened: Opened };
+
+function Fields({ mode, choices, editable, onRefused, opened }: FieldsProps) {
   const theme = useTheme();
   const router = useRouter();
   const writes = useNewsWrites();
+  const tellNews = useTellNews();
   const [name, setName] = useState(opened.name);
   const [text, setText] = useState(opened.text);
   const [ticked, setTicked] = useState(opened.ticked);
@@ -150,7 +167,11 @@ function Fields({ mode, choices, editable, opened }: BodyProps & { opened: Opene
     setSending(false);
     if (outcome.kind === 'nameTaken') {
       setTaken(true);
-    } else if (wasDone(outcome, 'topic') && outcome.kind === 'done') {
+      onRefused();
+    } else if (
+      wasDone(outcome, mode.kind === 'change' ? 'topic' : 'newTopic') &&
+      outcome.kind === 'done'
+    ) {
       const { id } = outcome.data;
       leave(() =>
         mode.kind === 'create'
@@ -161,6 +182,10 @@ function Fields({ mode, choices, editable, opened }: BodyProps & { opened: Opene
             })
           : router.back(),
       );
+      if (mode.kind === 'follow') {
+        // Where it is now may be out of view; a topic created is on its own page.
+        tellNews({ text: followedText(outcome.data.name), done: true });
+      }
     }
   };
 
@@ -257,7 +282,7 @@ type SourcesProps = {
 function Sources({ choices, feeds, ticked, disabled, onChange }: SourcesProps) {
   const now = useNow();
   return (
-    <SettingsSection title={formTexts.untick}>
+    <RowGroup title={formTexts.untick}>
       {feeds.map((offer) => {
         const isTicked = ticked.includes(offer.key);
         return (
@@ -276,7 +301,7 @@ function Sources({ choices, feeds, ticked, disabled, onChange }: SourcesProps) {
           />
         );
       })}
-    </SettingsSection>
+    </RowGroup>
   );
 }
 

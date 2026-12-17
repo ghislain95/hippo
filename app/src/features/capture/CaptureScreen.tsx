@@ -10,6 +10,7 @@ import { HeaderButton } from '@/ui/HeaderButton';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
 import { useAnnounced } from '@/ui/useAnnounced';
+import { useKeyboardHeight } from '@/ui/useKeyboardHeight';
 
 import {
   captureForm,
@@ -23,7 +24,6 @@ import { ImageForm } from './ImageForm';
 import { LinkForm } from './LinkForm';
 import { NoteForm } from './NoteForm';
 import { captureTexts } from './texts';
-import { useKeyboardHeight } from './useKeyboardHeight';
 import { useRevealFocused } from './useRevealFocused';
 import { usePhotoPicker } from './usePhotoPicker';
 

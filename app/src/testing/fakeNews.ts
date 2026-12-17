@@ -1,23 +1,16 @@
 // A fake server of /api/news: it holds the choices of a user and changes them as the contract says,
 // so that a screen shows what the server answers and not what the test scripts. A scripted answer
-// (`answer`, `hold`) is taken first, whatever the request. Imported by tests only.
-import {
-  addTopic,
-  feedOf,
-  keepFeed,
-  linkFeed,
-  stopTopic,
-  topicOf,
-  topicsUsing,
-  type FoundFeed,
-  type NewsChoices,
-  type NewsFeed,
-} from '@/features/news/choices';
+// (`answer`, `hold`) is taken first, whatever the request. Its rules are its own, never those of
+// `features/news/choices`: the app applies these to what it shows, and a mistake in them has to be
+// seen. Imported by tests only.
 import type { components } from '@/api/schema.gen';
 
 import { FakeWrites, writeAnswers, type SeenWrite, type WriteAnswer } from './fakeWrites';
 
 type Schemas = components['schemas'];
+type NewsChoices = Schemas['NewsChoices'];
+type NewsFeed = Schemas['NewsFeed'];
+type NewsTopic = Schemas['NewsTopic'];
 
 export const problem = (status: number, slug: string, detail?: string): WriteAnswer =>
   writeAnswers.problem(status, `urn:hippo:problem:${slug}`, detail);
@@ -31,7 +24,7 @@ export class FakeNews extends FakeWrites {
     editions_cap_usd: 1.5,
   };
   /** What the next search finds. */
-  found: FoundFeed | null = null;
+  found: Schemas['FoundFeed'] | null = null;
 
   private lastId = 1000;
 
@@ -56,27 +49,18 @@ export class FakeNews extends FakeWrites {
         return writeAnswers.ok(this.choices);
       case 'POST topics':
         return this.follow(body as Schemas['TopicFollow']);
-      case 'PATCH topics/': {
-        const topic = topicOf(this.choices, id);
-        if (topic === null) {
+      case 'PATCH topics/':
+        return this.editTopic(id, body as Schemas['TopicPatch']);
+      case 'PUT topics/':
+        return this.link(id, Number(linkedId), true);
+      case 'DELETE topics/':
+        if (linkedId !== undefined) {
+          return this.link(id, Number(linkedId), false);
+        }
+        if (!this.choices.topics.some((topic) => topic.id === id)) {
           return writeAnswers.problem(404);
         }
-        const changed = { ...topic, ...(body as Schemas['TopicPatch']) };
-        this.choices = addTopic(this.choices, changed, { follows: false });
-        return writeAnswers.ok(changed);
-      }
-      case 'PUT topics/':
-        this.choices = linkFeed(this.choices, {
-          topicId: id,
-          feedId: Number(linkedId),
-          linked: true,
-        });
-        return writeAnswers.noContent();
-      case 'DELETE topics/':
-        this.choices =
-          linkedId === undefined
-            ? stopTopic(this.choices, id)
-            : linkFeed(this.choices, { topicId: id, feedId: Number(linkedId), linked: false });
+        this.save({ topics: this.choices.topics.filter((topic) => topic.id !== id) });
         return writeAnswers.noContent();
       case 'POST feeds':
         return this.add(body as Schemas['FeedAdd']);
@@ -100,7 +84,59 @@ export class FakeNews extends FakeWrites {
 
   private nextId = () => (this.lastId += 1);
 
-  private feedFrom(name: string, overrides: Partial<NewsFeed>): NewsFeed {
+  /** The choices changed, each source that is not cut being read when something uses it. */
+  private save(changes: Partial<NewsChoices>): void {
+    const next = { ...this.choices, ...changes };
+    const used = next.topics.flatMap(({ feed_ids }) => feed_ids);
+    const feeds = next.feeds.map((feed): NewsFeed => {
+      if (feed.status === 'cut') {
+        return feed;
+      }
+      const isUsed = feed.section === 'general' || used.includes(feed.id);
+      const status = feed.status === 'unused' ? 'read' : feed.status;
+      return { ...feed, status: isUsed ? status : 'unused' };
+    });
+    this.choices = { ...next, feeds };
+  }
+
+  private editTopic(id: number, changes: Schemas['TopicPatch']): WriteAnswer {
+    const former = this.choices.topics.find((topic) => topic.id === id);
+    if (former === undefined) {
+      return writeAnswers.problem(404);
+    }
+    const topic = { ...former, ...changes };
+    this.save({ topics: this.choices.topics.map((other) => (other === former ? topic : other)) });
+    return writeAnswers.ok(topic);
+  }
+
+  private link(topicId: number, feedId: number, linked: boolean): WriteAnswer {
+    const { topics, feeds } = this.choices;
+    if (!topics.some(({ id }) => id === topicId) || !feeds.some(({ id }) => id === feedId)) {
+      return writeAnswers.problem(404);
+    }
+    this.save({
+      topics: topics.map((topic): NewsTopic => {
+        if (topic.id !== topicId) {
+          return topic;
+        }
+        const others = topic.feed_ids.filter((id) => id !== feedId);
+        return { ...topic, feed_ids: linked ? [...others, feedId] : others };
+      }),
+      feeds: linked ? this.readAgain([feedId]) : feeds,
+    });
+    return writeAnswers.noContent();
+  }
+
+  /** The sources, those of `ids` that were cut being read within 15 minutes. */
+  private readAgain(ids: number[]): NewsFeed[] {
+    return this.choices.feeds.map((feed) =>
+      ids.includes(feed.id) && feed.status === 'cut'
+        ? { ...feed, status: 'read', last_attempt_at: null }
+        : feed,
+    );
+  }
+
+  private newFeed(name: string, overrides: Partial<NewsFeed>): NewsFeed {
     return {
       id: this.nextId(),
       name,
@@ -122,62 +158,91 @@ export class FakeNews extends FakeWrites {
     };
   }
 
-  private take(catalogueKey: string, section: NewsFeed['section'], topicIds: number[] = []) {
+  /** Gives a source of the catalogue to the user, who has it from then on. */
+  private take(key: string, section: NewsFeed['section']): NewsFeed {
     const { topics, general } = this.choices.catalogue;
-    const offer = [...topics.flatMap(({ feeds }) => feeds), ...general].find(
-      ({ key }) => key === catalogueKey,
+    const offer = [...topics.flatMap((topic) => topic.feeds), ...general].find(
+      (other) => other.key === key,
     );
-    const feed = this.feedFrom(offer?.name ?? catalogueKey, {
+    const feed = this.newFeed(offer?.name ?? key, {
       section,
-      site: offer?.site,
+      site: offer?.site ?? '',
       language: offer?.language ?? null,
     });
-    this.choices = keepFeed(this.choices, { feed, topicIds, catalogueKey });
+    const held = (offers: Schemas['CatalogueFeed'][]) =>
+      offers.map((other) => (other.key === key ? { ...other, feed_id: feed.id } : other));
+    this.choices = {
+      ...this.choices,
+      feeds: [...this.choices.feeds, feed],
+      catalogue: {
+        topics: topics.map((topic) => ({ ...topic, feeds: held(topic.feeds) })),
+        general: held(general),
+      },
+    };
     return feed;
   }
 
   private follow({ key, name, text, feed_ids, catalogue_feeds }: Schemas['TopicFollow']) {
     const added = catalogue_feeds.map((feed) => this.take(feed, 'tech').id);
-    const topic = {
+    const topic: NewsTopic = {
       id: this.nextId(),
       key: key ?? null,
       name,
       text,
       feed_ids: [...feed_ids, ...added],
     };
-    this.choices = addTopic(this.choices, topic, { follows: true });
+    this.save({ topics: [...this.choices.topics, topic], feeds: this.readAgain(feed_ids) });
     return writeAnswers.created(topic);
   }
 
-  private add({ url, catalogue_feed, section, topic_ids }: Schemas['FeedAdd']) {
-    if (catalogue_feed !== undefined) {
-      return writeAnswers.created(this.take(catalogue_feed, section, topic_ids));
+  private add({ url, catalogue_feed, section, topic_ids }: Schemas['FeedAdd']): WriteAnswer {
+    if (!topic_ids.every((id) => this.choices.topics.some((topic) => topic.id === id))) {
+      return problem(400, 'unknown-topic', "Le thème choisi n'existe pas.");
+    }
+    if (this.choices.feeds.some((feed) => feed.url === url)) {
+      return problem(409, 'already-followed', 'Cette source est déjà dans la veille.');
     }
     const { found } = this;
-    const feed = this.feedFrom(found?.name ?? 'Source', {
-      section,
-      url,
-      site: found?.site,
-      language: found?.language ?? null,
-      link_only: found?.link_only ?? false,
+    let feed: NewsFeed;
+    if (catalogue_feed === undefined) {
+      feed = this.newFeed(found?.name ?? 'Source', {
+        section,
+        url,
+        site: found?.site ?? '',
+        language: found?.language ?? null,
+        link_only: found?.link_only ?? false,
+      });
+      this.choices = { ...this.choices, feeds: [...this.choices.feeds, feed] };
+    } else {
+      feed = this.take(catalogue_feed, section);
+    }
+    this.save({
+      topics: this.choices.topics.map((topic) =>
+        topic_ids.includes(topic.id) ? { ...topic, feed_ids: [...topic.feed_ids, feed.id] } : topic,
+      ),
     });
-    this.choices = keepFeed(this.choices, { feed, topicIds: topic_ids });
     return writeAnswers.created(feed);
   }
 
   /** The source changed, with the status the server would give it. */
   private change(id: number, changes: Partial<NewsFeed>, active = true): WriteAnswer {
-    const former = feedOf(this.choices, id);
-    if (former === null) {
+    if (!this.choices.feeds.some((feed) => feed.id === id)) {
       return writeAnswers.problem(404);
     }
-    const isUsed = former.section === 'general' || topicsUsing(this.choices, id).length > 0;
-    const feed: NewsFeed = {
-      ...former,
-      ...changes,
-      status: !active ? 'cut' : isUsed ? 'read' : 'unused',
-    };
-    this.choices = keepFeed(this.choices, { feed });
-    return writeAnswers.ok(feed);
+    this.save({
+      feeds: this.choices.feeds.map((feed): NewsFeed => {
+        if (feed.id !== id) {
+          return feed;
+        }
+        const changed = { ...feed, ...changes };
+        if (!active) {
+          return { ...changed, status: 'cut' };
+        }
+        // Turned on, it is asked within 15 minutes; one that failed still does until then.
+        const isFailing = changed.failing_since !== null;
+        return { ...changed, status: isFailing ? 'failing' : 'read', last_attempt_at: null };
+      }),
+    });
+    return writeAnswers.ok(this.choices.feeds.find((feed) => feed.id === id));
   }
 }

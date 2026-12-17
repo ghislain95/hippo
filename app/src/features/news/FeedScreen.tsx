@@ -1,7 +1,7 @@
 import { useState } from 'react';
 
 import { SettingsRow } from '@/features/settings/SettingsRow';
-import { SettingsSection } from '@/features/settings/SettingsSection';
+import { RowGroup } from '@/ui/RowGroup';
 import { ThemedText } from '@/ui/ThemedText';
 import { useFocusWhen } from '@/ui/useFocusWhen';
 import { useNow } from '@/ui/useNow';
@@ -38,16 +38,19 @@ function FeedPage({ choices, feed, editable }: Props) {
   const now = useNow();
   const writes = useNewsWrites();
   const isTroubled = feed.status === 'failing' || feed.status === 'silent';
-  /** « Réessayer maintenant » or « Couper cette source » was pressed, and is gone with the trouble. */
+  // The control pressed is gone with the trouble, or with its end: what takes its place is read.
   const [settled, setSettled] = useState(false);
+  const [found, setFound] = useState(false);
   const readSwitch = useFocusWhen(settled && !isTroubled);
+  const trouble = useFocusWhen(found && isTroubled);
 
-  const setActive = async (active: boolean) =>
-    wasDone(await writes.updateFeed({ id: feed.id, body: { active } }), 'feed');
-  const cut = async () => {
-    if (await setActive(false)) {
-      setSettled(true);
+  const setActive = async (active: boolean) => {
+    const outcome = await writes.updateFeed({ id: feed.id, body: { active } });
+    if (outcome.kind === 'done') {
+      setSettled(!active);
+      setFound(outcome.data.status === 'failing' || outcome.data.status === 'silent');
     }
+    return wasDone(outcome, 'feed');
   };
 
   return (
@@ -55,53 +58,63 @@ function FeedPage({ choices, feed, editable }: Props) {
       <PageTitle name={feed.name} language={feed.language} />
       {isTroubled ? (
         <FeedTrouble
+          ref={trouble}
           feed={feed}
           now={now}
           editable={editable}
-          onCut={cut}
+          onCut={() => setActive(false)}
           onRetried={() => setSettled(true)}
         />
       ) : (
-        <SettingsSection>
+        <RowGroup>
           <SwitchRow
             ref={readSwitch}
             name={newsTexts.read}
+            // Whatever its state: what is below would move under the finger.
             caption={describeFound(feed)}
-            state={stateText(feed, now)}
             label={newsTexts.read}
             switchLabel={newsTexts.read}
             on={feed.status !== 'cut'}
             disabled={!editable}
             onChange={setActive}
           />
-        </SettingsSection>
+        </RowGroup>
       )}
       {feed.section === 'general' ? null : (
-        <Topics choices={choices} feed={feed} editable={editable} />
+        <Topics choices={choices} feed={feed} editable={editable} now={now} />
       )}
-      <SettingsSection
+      <RowGroup
         title={newsTexts.facts}
         footnote={feed.link_only ? newsTexts.linkOnlyFeed : undefined}
       >
         {factsOf(feed, now).map(([label, value]) => (
           <SettingsRow key={label} label={label} value={value} />
         ))}
-      </SettingsSection>
+      </RowGroup>
     </>
   );
 }
 
 /** The topics a source may serve, ticked when it does. */
-function Topics({ choices, feed, editable }: Props) {
+function Topics({ choices, feed, editable, now }: Props & { now: number }) {
   const writes = useNewsWrites();
   const serves = (feedIds: readonly number[]) => feedIds.includes(feed.id);
   const topics = choices.topics.filter(
     (topic) => serves(topic.feed_ids) || canServe(choices, feed, topic),
   );
+  // Said here: the switch above tells whether it is cut, not that nothing uses it.
+  const unread =
+    feed.status === 'unused'
+      ? `${stateText(feed, now) ?? ''}.`
+      : feed.link_only
+        ? null
+        : newsTexts.needsTopic;
   return (
-    <SettingsSection
+    <RowGroup
       title={newsTexts.usedBy}
-      footnote={feed.link_only ? newsTexts.linkOnlyTopics : newsTexts.needsTopic}
+      footnote={[unread, feed.link_only ? newsTexts.linkOnlyTopics : null]
+        .filter((part) => part !== null)
+        .join(' ')}
     >
       {topics.length === 0 ? <EmptyRow text={newsTexts.noTopicForIt} /> : null}
       {topics.map((topic) => (
@@ -115,6 +128,6 @@ function Topics({ choices, feed, editable }: Props) {
           }
         />
       ))}
-    </SettingsSection>
+    </RowGroup>
   );
 }

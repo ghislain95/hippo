@@ -8,6 +8,7 @@ import { useCopyQuery } from '@/features/offline/useCopyQuery';
 import { useRequestSync, useSyncSelector } from '@/features/offline/useSyncState';
 import { ChoiceSegment, type SegmentOption } from '@/ui/ChoiceSegment';
 import { formatAgo } from '@/ui/dates';
+import { RowGroup } from '@/ui/RowGroup';
 import { Screen } from '@/ui/Screen';
 import { ThemedText } from '@/ui/ThemedText';
 import { useThemeChoice, type ThemeChoice } from '@/ui/theme/themeChoice';
@@ -20,7 +21,6 @@ import { ExportSection } from './ExportSection';
 import { FailuresSection } from './FailuresSection';
 import { NewsSection } from './NewsSection';
 import { SettingsRow } from './SettingsRow';
-import { SettingsSection } from './SettingsSection';
 import { PENDING_VALUE } from './texts';
 import { useStats } from './useStats';
 
@@ -46,7 +46,7 @@ export function SettingsScreen() {
         <AnalysisSection view={stats} />
         <NewsSection />
         <FailuresSection />
-        <SettingsSection title="Apparence">
+        <RowGroup title="Apparence">
           <View style={{ padding: theme.spacing.sm }}>
             <ChoiceSegment
               label="Apparence"
@@ -56,11 +56,11 @@ export function SettingsScreen() {
             />
           </View>
           <SettingsRow label="Taille du texte" value="Suit le réglage d'iOS" />
-        </SettingsSection>
+        </RowGroup>
         <ExportSection />
-        <SettingsSection title="Application">
+        <RowGroup title="Application">
           <SettingsRow label="Version" value={Constants.expoConfig?.version ?? PENDING_VALUE} />
-        </SettingsSection>
+        </RowGroup>
       </View>
     </Screen>
   );
@@ -82,7 +82,7 @@ function ServerSection() {
     void requestSync().then(() => setRequested(false));
   };
   return (
-    <SettingsSection title="Serveur">
+    <RowGroup title="Serveur">
       <ServerStatus />
       <SettingsRow
         label="Dernière synchro"
@@ -111,6 +111,6 @@ function ServerSection() {
           Synchroniser maintenant
         </ThemedText>
       </Pressable>
-    </SettingsSection>
+    </RowGroup>
   );
 }

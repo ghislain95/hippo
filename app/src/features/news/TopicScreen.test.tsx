@@ -1,4 +1,6 @@
 // The page of a topic and the one of the general news (news-choices-screen).
+import { fireEvent } from 'expo-router/testing-library';
+
 import { tearDown } from '@/features/offline/__fixtures__/harness';
 import { writeAnswers } from '@/testing/fakeWrites';
 import {
@@ -6,7 +8,10 @@ import {
   goBack,
   press,
   pressAlertButton,
+  pressTab,
   settle,
+  shownTab,
+  styleOf,
   type App,
 } from '@/testing/renderApp';
 
@@ -28,6 +33,7 @@ import {
   pressSources,
   queryRow,
   row,
+  setFontScale,
   switchOf,
 } from './__fixtures__/page';
 
@@ -157,6 +163,88 @@ describe('The page of a topic ties and unties its sources', () => {
     expect(app.pathname()).toBe('/news');
   });
 
+  test('a topic stopped while another tab is shown leaves that tab in place, then is gone', async () => {
+    const app = await openNews(aChoices({ topics: [infra([1])], feeds: [aFeed(1, 'Zinc')] }));
+    await press(row('Infra et DevOps'));
+    await settle();
+    const held = app.news.hold();
+    app.news.answer(held.answer);
+    await press(row('Ne plus suivre ce thème'));
+    await pressAlertButton('Ne plus suivre');
+
+    await pressTab('library');
+    app.news.choices = aChoices({ feeds: [aFeed(1, 'Zinc', { status: 'unused' })] });
+    held.release(writeAnswers.noContent());
+    await settle();
+    expect(shownTab()).toBe('library');
+    await pressTab('today');
+    await settle();
+
+    expect(page().getByText("Ce thème n'existe plus.")).toBeVisible();
+    expect(page().queryByRole('switch')).toBeNull();
+  });
+
+  test('a topic is not stopped while another change waits, and nothing is asked', async () => {
+    const app = await openNews(aChoices({ topics: [infra([1])], feeds: [aFeed(1, 'Zinc')] }), {
+      url: '/news/topic/5',
+    });
+    app.news.answer(writeAnswers.never());
+    await press(switchOf('Zinc'));
+
+    await press(row('Ne plus suivre ce thème'));
+
+    expect(alertsShown()).toEqual([]);
+    expect(page().getByText('Un changement était déjà en cours. Refais ce geste.')).toBeVisible();
+  });
+
+  test('untying the only source moves no row', async () => {
+    await openNews(aChoices({ topics: [infra([1])], feeds: [aFeed(1, 'Zinc')] }), {
+      url: '/news/topic/5',
+    });
+    expect(groupUnder('Ses sources')[0]).toBe('Zinc');
+
+    await press(switchOf('Zinc'));
+    await settle();
+
+    expect(groupUnder('Ses sources')[0]).toBe('Zinc');
+    expect(page().getByText(/cherché par l'IA dans toutes tes autres sources/)).toBeVisible();
+  });
+
+  test('a row keeps its height when its switch changes what it says', async () => {
+    await openNews(aChoices({ topics: [infra([1])], feeds: [aFeed(1, 'Zinc')] }), {
+      url: '/news/topic/5',
+    });
+    const texts = () => page().getByTestId('news-row-texts');
+    await fireEvent(texts(), 'layout', { nativeEvent: { layout: { height: 58 } } });
+
+    await press(switchOf('Zinc'));
+    await settle();
+    expect(page().getByText("Plus lue : aucun thème ne l'utilise")).toBeVisible();
+    expect(styleOf(texts()).minHeight).toBe(58);
+
+    // Another text size gives it another height.
+    await setFontScale(1.2);
+    expect(styleOf(texts()).minHeight).toBe(0);
+    await setFontScale(1);
+  });
+
+  test('a source of the catalogue without answer is given up after fifteen seconds', async () => {
+    const app = await openNews(
+      aChoices({
+        topics: [infra([])],
+        proposed: [aProposedTopic('infra', 'Infra et DevOps', [aProposedFeed('Cuivre')])],
+      }),
+      { url: '/news/topic/5' },
+    );
+    app.news.answer(writeAnswers.never());
+
+    await press(switchOf('Cuivre'));
+    await settle(15_000);
+
+    // Its site is not asked: the server answers at once, or not at all.
+    expect(isOn(switchOf('Cuivre'))).toBe(false);
+  });
+
   test('a topic stopped on the other iPhone says so', async () => {
     const app = await openNews(aChoices({ topics: [infra([1])], feeds: [aFeed(1, 'Zinc')] }), {
       url: '/news/topic/5',
@@ -197,7 +285,9 @@ describe('The sources of the general news are chosen too', () => {
     const app = await openGeneral();
 
     expect(groupUnder('En français')).toEqual(['La Dune', '1 par jour · 2 retenus en 30 jours']);
-    expect(groupUnder('En anglais')).toContain('Ne répond plus depuis 3 jours');
+    expect(groupUnder('En anglais')).toEqual(['The Cape', 'Ne répond plus depuis 3 jours']);
+    // Its group says its language; VoiceOver reads it with the source.
+    expect(row('The Cape').props.accessibilityLabel).toMatch(/^The Cape, en anglais,/);
     expect(groupUnder('Autres langues')).toContain('Sans Langue');
     expect(groupUnder('Titres et liens seulement')).toEqual(
       expect.arrayContaining([

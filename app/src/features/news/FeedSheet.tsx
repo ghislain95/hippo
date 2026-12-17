@@ -2,14 +2,15 @@ import { Stack, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { ActivityIndicator, Keyboard, TextInput, View } from 'react-native';
 
-import { SettingsSection } from '@/features/settings/SettingsSection';
 import { HeaderButton } from '@/ui/HeaderButton';
+import { RowGroup } from '@/ui/RowGroup';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
 import { useAnnounced } from '@/ui/useAnnounced';
+import { useFocusWhen } from '@/ui/useFocusWhen';
 
 import { ActionRow } from './ActionRow';
-import { topicOf, type NewsChoices } from './choices';
+import { feedOf, topicOf, type NewsChoices } from './choices';
 import { FoundSource } from './FoundSource';
 import { NewsGate } from './NewsGate';
 import { OtherSources } from './OtherSources';
@@ -50,13 +51,31 @@ export function FeedSheet({ mode }: { mode: FeedSheetMode }) {
 
 type BodyProps = { mode: FeedSheetMode; choices: NewsChoices; editable: boolean };
 
-function FeedSheetBody({ mode, choices, editable }: BodyProps) {
+function FeedSheetBody(props: BodyProps) {
+  const { mode, choices } = props;
+  // Gone before it opened; one that goes meanwhile loses nothing of what is written.
+  const [gone] = useState(() =>
+    mode.kind === 'topic' && topicOf(choices, mode.topicId) === null
+      ? newsTexts.topicGone
+      : mode.kind === 'address' && feedOf(choices, mode.feedId) === null
+        ? newsTexts.feedGone
+        : null,
+  );
+  return gone === null ? <Search {...props} /> : <ThemedText color="textMuted">{gone}</ThemedText>;
+}
+
+function Search({ mode, choices, editable }: BodyProps) {
   const theme = useTheme();
   const { search, look, stop } = useFeedLookup();
   const [address, setAddress] = useState('');
+  /** What was found is being added: it is of the address written. */
+  const [sending, setSending] = useState(false);
+  const [stopped, setStopped] = useState(false);
+  // « Arrêter la recherche » is gone once pressed.
+  const again = useFocusWhen(stopped);
   const isSearching = search.kind === 'searching';
   useAnnounced(isSearching ? sheetTexts.searching : null);
-  const canSearch = editable && !isSearching && address.trim() !== '';
+  const canSearch = editable && !isSearching && !sending && address.trim() !== '';
   const label = mode.kind === 'address' ? sheetTexts.newAddress : sheetTexts.address;
   const topic = mode.kind === 'topic' ? topicOf(choices, mode.topicId) : null;
 
@@ -64,21 +83,24 @@ function FeedSheetBody({ mode, choices, editable }: BodyProps) {
     if (canSearch) {
       // What is found is under the keyboard otherwise.
       Keyboard.dismiss();
+      setStopped(false);
       void look(address.trim());
     }
   };
 
   return (
     <>
-      <SettingsSection title={label}>
+      <RowGroup title={label}>
         <TextInput
           accessibilityLabel={label}
           value={address}
           onChangeText={(typed) => {
             // What was found, or is being looked for, is of another address.
             stop();
+            setStopped(false);
             setAddress(typed);
           }}
+          editable={!sending}
           onSubmitEditing={start}
           placeholder={sheetTexts.placeholder}
           placeholderTextColor={theme.colors.textMuted}
@@ -98,26 +120,40 @@ function FeedSheetBody({ mode, choices, editable }: BodyProps) {
           }}
         />
         <ActionRow
+          ref={again}
           label={sheetTexts.search}
           icon="magnifyingglass"
           disabled={!canSearch}
           onPress={start}
         />
-      </SettingsSection>
+      </RowGroup>
       {isSearching ? (
-        <SettingsSection>
+        <RowGroup>
           <View style={{ gap: theme.spacing.md, padding: theme.spacing.lg }}>
             <ActivityIndicator color={theme.colors.textMuted} />
             <ThemedText size="callout" color="textMuted">
               {sheetTexts.searching}
             </ThemedText>
           </View>
-          <ActionRow label={sheetTexts.stopSearch} onPress={stop} />
-        </SettingsSection>
+          <ActionRow
+            label={sheetTexts.stopSearch}
+            onPress={() => {
+              stop();
+              setStopped(true);
+            }}
+          />
+        </RowGroup>
       ) : null}
       {search.kind === 'failed' ? <ResultCard {...lookupFailure(search.outcome)} /> : null}
       {search.kind === 'found' ? (
-        <FoundSource mode={mode} choices={choices} editable={editable} found={search.feed} />
+        <FoundSource
+          mode={mode}
+          choices={choices}
+          editable={editable}
+          found={search.feed}
+          sending={sending}
+          onSending={setSending}
+        />
       ) : null}
       {topic !== null && search.kind === 'idle' && address === '' ? (
         <OtherSources choices={choices} topic={topic} editable={editable} />

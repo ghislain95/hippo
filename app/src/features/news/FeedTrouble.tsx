@@ -1,9 +1,10 @@
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
-import { View } from 'react-native';
+import { useState, type Ref } from 'react';
+import { View, type ViewInstance } from 'react-native';
 
-import { SettingsSection } from '@/features/settings/SettingsSection';
 import { tint } from '@/ui/colour';
+import { NO_BREAK_SPACE } from '@/features/library/itemText';
+import { RowGroup } from '@/ui/RowGroup';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
 import { useAnnounced } from '@/ui/useAnnounced';
@@ -19,15 +20,17 @@ type Props = {
   feed: NewsFeed;
   now: number;
   editable: boolean;
-  onCut: () => Promise<void>;
+  onCut: () => Promise<boolean>;
   onRetried: () => void;
+  /** What it says, to give it VoiceOver's focus. */
+  ref?: Ref<ViewInstance>;
 };
 
 /**
  * What is wrong with a source, or only quiet (RG-111, RG-127): a failure says why and what can be
  * done, a silence says that it is none.
  */
-export function FeedTrouble({ feed, now, editable, onCut, onRetried }: Props) {
+export function FeedTrouble({ feed, now, editable, onCut, onRetried, ref }: Props) {
   const theme = useTheme();
   const router = useRouter();
   const writes = useNewsWrites();
@@ -35,6 +38,11 @@ export function FeedTrouble({ feed, now, editable, onCut, onRetried }: Props) {
   const [stillFails, setStillFails] = useState<string | null>(null);
   useAnnounced(stillFails);
   const isFailing = feed.status === 'failing';
+
+  const state = stateText(feed, now) ?? '';
+  const why = isFailing
+    ? `${failureText(feed.failure)} ${newsTexts.retriesAlone}`
+    : silentText(feed, now);
 
   const retry = async () => {
     setRetrying(true);
@@ -51,6 +59,12 @@ export function FeedTrouble({ feed, now, editable, onCut, onRetried }: Props) {
   return (
     <>
       <View
+        ref={ref}
+        accessible
+        accessibilityLabel={[`${state}.`, why, isFailing ? null : newsTexts.notAFailure, stillFails]
+          .filter((part) => part !== null)
+          .join(' ')
+          .replaceAll(NO_BREAK_SPACE, ' ')}
         style={{
           gap: theme.spacing.xs,
           padding: theme.spacing.lg,
@@ -61,13 +75,9 @@ export function FeedTrouble({ feed, now, editable, onCut, onRetried }: Props) {
         }}
       >
         <ThemedText weight="semibold" color={isFailing ? 'warning' : 'text'}>
-          {stateText(feed, now)}
+          {state}
         </ThemedText>
-        <ThemedText size="callout">
-          {isFailing
-            ? `${failureText(feed.failure)} ${newsTexts.retriesAlone}`
-            : silentText(feed, now)}
-        </ThemedText>
+        <ThemedText size="callout">{why}</ThemedText>
         {isFailing ? null : <ThemedText size="callout">{newsTexts.notAFailure}</ThemedText>}
         {stillFails === null ? null : (
           <ThemedText size="callout" weight="semibold">
@@ -75,7 +85,7 @@ export function FeedTrouble({ feed, now, editable, onCut, onRetried }: Props) {
           </ThemedText>
         )}
       </View>
-      <SettingsSection>
+      <RowGroup>
         {isFailing ? (
           <ActionRow
             label={retrying ? newsTexts.retrying : newsTexts.retry}
@@ -99,7 +109,7 @@ export function FeedTrouble({ feed, now, editable, onCut, onRetried }: Props) {
           disabled={!editable || retrying}
           onPress={() => void onCut()}
         />
-      </SettingsSection>
+      </RowGroup>
     </>
   );
 }

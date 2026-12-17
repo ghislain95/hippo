@@ -1,4 +1,5 @@
-import { ActivityIndicator, Pressable, StyleSheet } from 'react-native';
+import type { Ref } from 'react';
+import { ActivityIndicator, Pressable, StyleSheet, type ViewInstance } from 'react-native';
 
 import { Icon, type IconName } from '@/ui/Icon';
 import { ThemedText } from '@/ui/ThemedText';
@@ -13,6 +14,8 @@ type Props = {
   disabled?: boolean;
   /** Its answer is awaited: a spinner before its label. */
   waiting?: boolean;
+  /** To give it VoiceOver's focus. */
+  ref?: Ref<ViewInstance>;
 };
 
 /** A gesture of the watch, as a row of a group. */
@@ -23,12 +26,15 @@ export function ActionRow({
   destructive = false,
   disabled = false,
   waiting = false,
+  ref,
 }: Props) {
   const theme = useTheme();
   const colour = disabled ? 'textMuted' : destructive ? 'danger' : 'accent';
   return (
     <Pressable
+      ref={ref}
       accessibilityRole="button"
+      accessibilityLabel={label}
       accessibilityState={{ disabled, busy: waiting }}
       disabled={disabled}
       onPress={onPress}

@@ -71,6 +71,11 @@ export const newsTexts = {
   linkGone: "Ce thème ou cette source n'existe plus.",
   feedGone: "Cette source n'existe plus.",
 
+  busy: 'Un changement était déjà en cours. Refais ce geste.',
+  noAnswer: 'Pas de réponse du NAS',
+  maybeCreated: 'Le thème a peut-être été créé. Regarde dans ta veille avant de recommencer.',
+  maybeAdded: 'La source a peut-être été ajoutée. Regarde dans ta veille avant de recommencer.',
+
   reading: 'Lecture de ta veille…',
   readingText: 'Hippo demande tes thèmes et tes sources au NAS.',
   offline: 'Hors ligne',
@@ -116,6 +121,7 @@ export const sheetTexts = {
   refusedForGeneral:
     "Il compte pour juger l'importance d'un événement, mais son texte ne sera jamais résumé.",
   where: 'Où la mettre',
+  toGeneral: 'Elle ira dans tes Actualités.',
   forTopics: 'Pour quels thèmes',
   inTopics: 'Tes thèmes',
   inGeneral: newsTexts.news,
@@ -132,6 +138,9 @@ export const sheetTexts = {
 } as const;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** When a source is asked whose last attempt is not known, or was cleared. */
+const SOON = 'dans les 15 minutes';
 
 /** Whole days since a date, one at least. */
 function daysSince(date: string, now: number): string {
@@ -191,7 +200,7 @@ export function stateText(feed: NewsFeed, now: number): string | null {
     case 'silent':
       return `Rien de neuf depuis ${daysSince(feed.last_article_at ?? '', now)}`;
     default:
-      return feed.last_attempt_at === null ? 'Lue dans les 15 minutes' : null;
+      return feed.last_attempt_at === null ? `Lue ${SOON}` : null;
   }
 }
 
@@ -243,17 +252,24 @@ export function factsOf(feed: NewsFeed, now: number): [label: string, value: str
   const when = (date: string | null, otherwise: string) =>
     date === null ? otherwise : formatWhen(Date.parse(date), now);
   const facts: [string, string][] = [];
-  if (feed.failing_since !== null) {
-    facts.push(
-      ['Dernière réponse', when(feed.last_success_at, 'Jamais')],
-      ['Dernier essai', when(feed.last_attempt_at, 'Dans les 15 minutes')],
-    );
+  // Nothing is asked to a source that is cut or unused: what it last answered is of no use.
+  const isAsked = feed.status !== 'cut' && feed.status !== 'unused';
+  if (isAsked && feed.failing_since !== null) {
+    facts.push(['Dernière réponse', when(feed.last_success_at, 'Jamais')]);
+    if (feed.last_attempt_at !== null) {
+      facts.push(['Dernier essai', when(feed.last_attempt_at, '')]);
+    }
+  }
+  if (isAsked && feed.last_attempt_at === null) {
+    facts.push(['Prochaine lecture', upperFirst(SOON)]);
   }
   facts.push(['Retenus en 30 jours', String(feed.retained)]);
   if (feed.last_article_at !== null) {
     facts.push(['Dernier article', when(feed.last_article_at, '')]);
   }
-  facts.push(['Site', feed.site]);
+  if (feed.site !== '') {
+    facts.push(['Site', feed.site]);
+  }
   return facts;
 }
 
@@ -304,3 +320,8 @@ export const stopConfirmation = (name: string) => ({
 
 export const tieText = (topic: string) => `Utiliser pour «${NBSP}${topic}${NBSP}»`;
 export const heldBy = (users: string) => `Pour${NBSP}: ${users}.`;
+
+// Said once a sheet is closed.
+export const addedText = (source: string) => `${source} ajoutée`;
+export const followedText = (topic: string) => `${topic} suivi`;
+export const movedText = (source: string) => `Adresse de ${source} changée`;

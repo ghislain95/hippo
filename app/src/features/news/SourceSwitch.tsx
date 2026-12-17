@@ -9,17 +9,19 @@ type Props = {
   now: number;
   disabled: boolean;
   onChange: (on: boolean) => Promise<boolean>;
+  /** Its group says its language: « EN » is not told again. */
+  languageTold?: boolean;
 };
 
 /** A source in the list of a topic or of the general news; its name opens its page. */
-export function SourceSwitch({ row, now, disabled, onChange }: Props) {
+export function SourceSwitch({ row, now, disabled, onChange, languageTold = false }: Props) {
   const router = useRouter();
   const { label, ...texts } = sourceRowTexts(row, now);
   const { feed } = row;
   return (
     <SwitchRow
       name={row.name}
-      language={row.language}
+      language={languageTold ? null : row.language}
       {...texts}
       label={label}
       switchLabel={row.name}

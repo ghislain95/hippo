@@ -3,9 +3,9 @@ import { useCallback, useEffect, useRef, type ComponentRef, type RefObject } fro
 import { Keyboard, TextInput, type ScrollView, type View } from 'react-native';
 
 import { useTheme } from '@/ui/theme/useTheme';
+import { covered } from '@/ui/useKeyboardHeight';
 
 import { revealOffset } from './revealOffset';
-import { covered } from './useKeyboardHeight';
 
 type Window = { y: number; height: number };
 type ScrollRef = RefObject<ComponentRef<typeof ScrollView> | null>;

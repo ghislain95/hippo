@@ -1,6 +1,5 @@
 // The page of a source, read, cut, failing or silent (news-choices-screen).
 import { screen } from 'expo-router/testing-library';
-import { AccessibilityInfo, type ViewProps } from 'react-native';
 
 import { tearDown } from '@/features/offline/__fixtures__/harness';
 import { problem } from '@/testing/fakeNews';
@@ -18,6 +17,7 @@ import {
   silent,
 } from './__fixtures__/builders';
 import {
+  focused,
   groupUnder,
   isOn,
   openNews,
@@ -34,16 +34,6 @@ afterEach(async () => {
   jest.restoreAllMocks();
   await tearDown();
 });
-
-/** What VoiceOver was sent to since the last call. */
-function focused(): string[] {
-  const { mock } = jest.mocked(AccessibilityInfo.sendAccessibilityEvent);
-  const labels = mock.calls
-    .filter(([, event]) => event === 'focus')
-    .map(([view]) => String((view as unknown as { props: ViewProps }).props.accessibilityLabel));
-  mock.calls.length = 0;
-  return labels;
-}
 
 const READ = 'Lire cette source';
 const RETRY = 'Réessayer maintenant';
@@ -117,7 +107,54 @@ describe('The page of a source ties it to topics and cuts it', () => {
       { url: '/news/feed/1' },
     );
 
-    expect(page().getByText("Plus lue : aucun thème ne l'utilise")).toBeVisible();
+    expect(page().getByText("Plus lue : aucun thème ne l'utilise.")).toBeVisible();
+  });
+
+  test('Cutting a source moves nothing on its page', async () => {
+    await openNews(aChoices({ topics: [aTopic(1, 'Java', [1])], feeds: [aFeed(1, 'Zinc')] }), {
+      url: '/news/feed/1',
+    });
+    const down = () => {
+      const texts = pageTexts();
+      return texts.slice(0, texts.indexOf('En bref'));
+    };
+    const before = down();
+    expect(before).toContain('En français, 1 par jour');
+
+    await press(switchOf(READ));
+    await settle();
+    expect(isOn(switchOf(READ))).toBe(false);
+    expect(down()).toEqual(before);
+
+    await press(switchOf(READ));
+    await settle();
+    expect(isOn(switchOf(READ))).toBe(true);
+    expect(down()).toEqual(before);
+    // Told below, where nothing else moves.
+    expect(groupUnder('En bref')).toEqual(
+      expect.arrayContaining(['Prochaine lecture', 'Dans les 15 minutes']),
+    );
+  });
+
+  test('a source without a site has no empty line for it', async () => {
+    await openNews(aChoices({ feeds: [aGeneralFeed(1, 'La Dune', { site: '' })] }), {
+      url: '/news/feed/1',
+    });
+
+    expect(pageTexts()).not.toContain('Site');
+  });
+
+  test('a cut without answer is given up after fifteen seconds', async () => {
+    const app = await openNews(aChoices({ feeds: [aGeneralFeed(1, 'La Dune')] }), {
+      url: '/news/feed/1',
+    });
+    app.news.answer(writeAnswers.never());
+
+    await press(switchOf(READ));
+    await settle(15_000);
+
+    expect(isOn(switchOf(READ))).toBe(true);
+    expect(alertsShown().at(-1)?.title).toBe('Pas de réseau');
   });
 
   test('a general source shows no topic', async () => {
@@ -223,6 +260,17 @@ describe('A failure and a silence are told apart', () => {
     expect(app.news.sent()).toEqual([['PATCH', '/api/news/feeds/1', { active: false }]]);
     expect(isOn(switchOf(READ))).toBe(false);
     expect(focused()).toEqual([READ]);
+  });
+
+  test('a source turned on while it still fails says so to VoiceOver', async () => {
+    await openNews(choices({ ...failing(3), status: 'cut' }), { url: '/news/feed/1' });
+    focused();
+
+    await press(switchOf(READ));
+    await settle();
+
+    expect(page().getByText('Ne répond plus depuis 3 jours')).toBeVisible();
+    expect(focused()).toEqual([expect.stringMatching(/^Ne répond plus depuis 3 jours\./)]);
   });
 
   test('A silent source is not an alert', async () => {

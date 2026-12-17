@@ -2,12 +2,12 @@ import { StyleSheet, View } from 'react-native';
 
 import { menuTexts } from '@/features/fiche/texts';
 import { ProgressBar } from '@/ui/ProgressBar';
+import { RowGroup } from '@/ui/RowGroup';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
 import { useNow } from '@/ui/useNow';
 
 import { SettingsRow } from './SettingsRow';
-import { SettingsSection } from './SettingsSection';
 import { PENDING_VALUE } from './texts';
 import {
   analysisTexts,
@@ -29,7 +29,7 @@ export function AnalysisSection({ view }: { view: StatsView }) {
   const { stats, answeredAt, stale, pending } = view;
   if (stats === null) {
     return (
-      <SettingsSection title="Analyse">
+      <RowGroup title="Analyse">
         {pending ? (
           [
             <SettingsRow key="queue" label={analysisTexts.queue} value={PENDING_VALUE} />,
@@ -38,17 +38,17 @@ export function AnalysisSection({ view }: { view: StatsView }) {
         ) : (
           <NoteRow text={menuTexts.needsNetwork} />
         )}
-      </SettingsSection>
+      </RowGroup>
     );
   }
   return (
-    <SettingsSection
+    <RowGroup
       title="Analyse"
       footnote={stale && answeredAt !== null ? statsAgeText(answeredAt, now) : null}
     >
       <SettingsRow label={analysisTexts.queue} value={queueText(stats.queue_size)} />
       <CostRow stats={stats} />
-    </SettingsSection>
+    </RowGroup>
   );
 }
 

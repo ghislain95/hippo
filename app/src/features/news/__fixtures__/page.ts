@@ -1,10 +1,24 @@
 // Helpers of the scenarios of the page « Ta veille »: the app opened on one of its screens, and
 // what VoiceOver finds there.
 import { act, fireEvent, screen } from 'expo-router/testing-library';
-import { Dimensions } from 'react-native';
+import {
+  AccessibilityInfo,
+  AppState,
+  Dimensions,
+  type AppStateStatus,
+  type ViewProps,
+} from 'react-native';
 
 import type { FakeNews } from '@/testing/fakeNews';
-import { inTop, press, renderApp, textOf, type App, type AppOptions } from '@/testing/renderApp';
+import {
+  inTop,
+  press,
+  renderApp,
+  settle,
+  textOf,
+  type App,
+  type AppOptions,
+} from '@/testing/renderApp';
 
 import type { NewsChoices } from '../choices';
 import { NOW } from './builders';
@@ -78,4 +92,42 @@ export async function typeIn(label: string, text: string): Promise<void> {
 export async function setFontScale(fontScale: number): Promise<void> {
   const window = Dimensions.get('window');
   await act(async () => Dimensions.set({ window: { ...window, fontScale } }));
+}
+
+/** What VoiceOver was sent to since the last call, by its label. */
+export function focused(): string[] {
+  const { mock } = jest.mocked(AccessibilityInfo.sendAccessibilityEvent);
+  const labels = mock.calls
+    .filter(([, event]) => event === 'focus')
+    // React Native's jest setup draws a view by a component: its instance holds its props.
+    .map(([view]) => String((view as unknown as { props: ViewProps }).props.accessibilityLabel));
+  mock.calls.length = 0;
+  return labels;
+}
+
+/** What VoiceOver was told since the last call. */
+export function announced(): string[] {
+  const { mock } = jest.mocked(AccessibilityInfo.announceForAccessibility);
+  const texts = mock.calls.map(([text]) => text);
+  mock.calls.length = 0;
+  return texts;
+}
+
+/** Follows what listens to the state of the app, before it starts: answers how it comes back. */
+export function appInBackground(): { comeBackAfter: (ms: number) => Promise<void> } {
+  const listeners = new Set<(state: AppStateStatus) => void>();
+  jest.spyOn(AppState, 'addEventListener').mockImplementation((type, listener) => {
+    const told = listener as (state: AppStateStatus) => void;
+    if (type === 'change') {
+      listeners.add(told);
+    }
+    return { remove: () => void listeners.delete(told) };
+  });
+  return {
+    comeBackAfter: async (ms) => {
+      jest.setSystemTime(Date.now() + ms);
+      await act(async () => [...listeners].forEach((listener) => listener('active')));
+      await settle();
+    },
+  };
 }

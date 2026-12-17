@@ -3,14 +3,13 @@ import { useState } from 'react';
 import { Pressable } from 'react-native';
 
 import { confirm } from '@/features/classification/dialogs';
-import { SettingsSection } from '@/features/settings/SettingsSection';
+import { RowGroup } from '@/ui/RowGroup';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
 import { useNow } from '@/ui/useNow';
 
 import { ActionRow } from './ActionRow';
 import { topicOf, topicRows, type NewsChoices, type NewsTopic, type SourceRow } from './choices';
-import { EmptyRow } from './EmptyRow';
 import { lookOf } from './looks';
 import { NewsPage } from './NewsPage';
 import { PageTitle } from './PageTitle';
@@ -20,16 +19,14 @@ import { useNewsWrites, wasDone } from './useNewsWrites';
 
 /** The page of a topic (RG-126): its words, its sources and those proposed for it, and its end. */
 export function TopicScreen({ topicId }: { topicId: number }) {
-  /** Being stopped: still drawn while the page of the watch comes back. */
-  const [stopping, setStopping] = useState<NewsTopic | null>(null);
   return (
     <NewsPage testID="news-topic-screen">
       {(choices, editable) => {
-        const topic = topicOf(choices, topicId) ?? stopping;
+        const topic = topicOf(choices, topicId);
         return topic === null ? (
           <ThemedText color="textMuted">{newsTexts.topicGone}</ThemedText>
         ) : (
-          <TopicPage choices={choices} topic={topic} editable={editable} onStopping={setStopping} />
+          <TopicPage choices={choices} topic={topic} editable={editable} />
         );
       }}
     </NewsPage>
@@ -40,13 +37,12 @@ type Props = {
   choices: NewsChoices;
   topic: NewsTopic;
   editable: boolean;
-  onStopping: (topic: NewsTopic | null) => void;
 };
 
 const sameKeys = (a: readonly string[], b: readonly string[]) =>
   a.length === b.length && a.every((key, i) => key === b[i]);
 
-function TopicPage({ choices, topic, editable, onStopping }: Props) {
+function TopicPage({ choices, topic, editable }: Props) {
   const router = useRouter();
   const navigation = useNavigation();
   const now = useNow();
@@ -68,13 +64,11 @@ function TopicPage({ choices, topic, editable, onStopping }: Props) {
     );
 
   const stop = async () => {
-    if (!(await confirm(stopConfirmation(topic.name)))) {
+    if (writes.refuseWhenBusy() || !(await confirm(stopConfirmation(topic.name)))) {
       return;
     }
-    onStopping(topic);
-    if (!wasDone(await writes.unfollowTopic(topic.id), 'topic')) {
-      onStopping(null);
-    } else if (navigation.isFocused()) {
+    // On another screen meanwhile, that one stays; this one, found again, says that the topic is gone.
+    if (wasDone(await writes.unfollowTopic(topic.id), 'topic') && navigation.isFocused()) {
       router.dismissTo('/news');
     }
   };
@@ -83,15 +77,18 @@ function TopicPage({ choices, topic, editable, onStopping }: Props) {
   return (
     <>
       <PageTitle name={topic.name} look={lookOf(topic.key)} />
-      <SettingsSection title={newsTexts.words}>
+      <RowGroup title={newsTexts.words}>
         <Words
           text={topic.text}
           disabled={!editable}
           onPress={() => router.navigate({ pathname: '/news-topic', params })}
         />
-      </SettingsSection>
-      <SettingsSection title={newsTexts.itsSources} footnote={newsTexts.retainedMeaning}>
-        {topic.feed_ids.length === 0 ? <EmptyRow text={newsTexts.withoutSource} /> : null}
+      </RowGroup>
+      <RowGroup
+        title={newsTexts.itsSources}
+        // Under the rows, which stay in place when the last one is untied.
+        footnote={topic.feed_ids.length === 0 ? newsTexts.withoutSource : newsTexts.retainedMeaning}
+      >
         {rows.map((row) => (
           <SourceSwitch
             key={row.key}
@@ -109,15 +106,15 @@ function TopicPage({ choices, topic, editable, onStopping }: Props) {
             router.navigate({ pathname: '/news-feed', params: { topic: String(topic.id) } })
           }
         />
-      </SettingsSection>
-      <SettingsSection footnote={newsTexts.sorting}>
+      </RowGroup>
+      <RowGroup footnote={newsTexts.sorting}>
         <ActionRow
           label={newsTexts.stop}
           destructive
           disabled={!editable}
           onPress={() => void stop()}
         />
-      </SettingsSection>
+      </RowGroup>
     </>
   );
 }

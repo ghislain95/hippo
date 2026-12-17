@@ -1,7 +1,7 @@
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 
-import { SettingsSection } from '@/features/settings/SettingsSection';
+import { RowGroup } from '@/ui/RowGroup';
 import { useNow } from '@/ui/useNow';
 
 import { ActionRow } from './ActionRow';
@@ -43,7 +43,7 @@ function GeneralPage({ choices, editable }: { choices: NewsChoices; editable: bo
 
   const section = (title: string, rows: SourceRow[], footnote?: string) =>
     rows.length === 0 ? null : (
-      <SettingsSection title={title} footnote={footnote}>
+      <RowGroup title={title} footnote={footnote}>
         {rows.map((row) => (
           <SourceSwitch
             key={row.key}
@@ -51,9 +51,10 @@ function GeneralPage({ choices, editable }: { choices: NewsChoices; editable: bo
             now={now}
             disabled={!editable}
             onChange={(on) => change(row, on)}
+            languageTold={title === newsTexts.inEnglish}
           />
         ))}
-      </SettingsSection>
+      </RowGroup>
     );
   const held = (title: string, feeds: NewsFeed[], footnote?: string) =>
     section(title, feeds.map(heldRow), footnote);
@@ -66,14 +67,14 @@ function GeneralPage({ choices, editable }: { choices: NewsChoices; editable: bo
       {held(newsTexts.otherLanguages, groups.others)}
       {held(newsTexts.linkOnly, groups.linkOnly, newsTexts.linkOnlyNote)}
       {section(newsTexts.proposedSources, groups.proposed)}
-      <SettingsSection footnote={choices.feeds.length === 0 ? newsTexts.noSource : undefined}>
+      <RowGroup footnote={choices.feeds.length === 0 ? newsTexts.noSource : undefined}>
         <ActionRow
           label={newsTexts.add}
           icon="plus"
           disabled={!editable}
           onPress={() => router.navigate({ pathname: '/news-feed', params: { general: '1' } })}
         />
-      </SettingsSection>
+      </RowGroup>
     </>
   );
 }

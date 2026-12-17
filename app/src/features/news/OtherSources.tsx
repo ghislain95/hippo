@@ -1,7 +1,7 @@
 import { useState } from 'react';
 
 import { byName } from '@/features/offline/categoryTree';
-import { SettingsSection } from '@/features/settings/SettingsSection';
+import { RowGroup } from '@/ui/RowGroup';
 import { useNow } from '@/ui/useNow';
 
 import { canServe, feedOf, type NewsChoices, type NewsFeed, type NewsTopic } from './choices';
@@ -27,7 +27,7 @@ export function OtherSources({ choices, topic, editable }: Props) {
     return null;
   }
   return (
-    <SettingsSection title={sheetTexts.others}>
+    <RowGroup title={sheetTexts.others}>
       {feeds.map((feed) => (
         <SourceTick
           key={feed.id}
@@ -41,7 +41,7 @@ export function OtherSources({ choices, topic, editable }: Props) {
           }
         />
       ))}
-    </SettingsSection>
+    </RowGroup>
   );
 }
 

@@ -3,9 +3,9 @@ import { useState } from 'react';
 import { View } from 'react-native';
 
 import { useCloseSheet } from '@/features/classification/useCloseSheet';
-import { SettingsSection } from '@/features/settings/SettingsSection';
 import { Button } from '@/ui/Button';
 import { ChoiceSegment, type SegmentOption } from '@/ui/ChoiceSegment';
+import { RowGroup } from '@/ui/RowGroup';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
 
@@ -19,8 +19,19 @@ import {
 } from './choices';
 import type { FeedSheetMode } from './FeedSheet';
 import { lookOf } from './looks';
+import { useTellNews } from './NewsNotices';
 import { ResultCard } from './ResultCard';
-import { describeFound, heldBy, newsTexts, sheetTexts, spoken, tieText, usersText } from './texts';
+import {
+  addedText,
+  describeFound,
+  heldBy,
+  movedText,
+  newsTexts,
+  sheetTexts,
+  spoken,
+  tieText,
+  usersText,
+} from './texts';
 import { TickRow } from './TickRow';
 import { TopicIcon } from './TopicIcon';
 import { useNewsWrites, wasDone } from './useNewsWrites';
@@ -30,43 +41,54 @@ type Props = {
   choices: NewsChoices;
   editable: boolean;
   found: FoundFeed;
+  /** Its change waits for the server, and how to say so. */
+  sending: boolean;
+  onSending: (sending: boolean) => void;
 };
 
 /** A feed found: one the user has already, or one to add, or the new address of a source. */
 export function FoundSource(props: Props) {
-  const { mode, found } = props;
+  const { mode, choices, found } = props;
+  /** An addition had no answer: it may have been made. */
+  const [lost, setLost] = useState(false);
+  const addedId = lost ? choices.feeds.find(({ url }) => url === found.url)?.id : undefined;
+  const heldId = found.feed_id ?? addedId ?? null;
   // The same source at another address is what « Changer l'adresse » looks for.
   const isOwn = mode.kind === 'address' && found.feed_id === mode.feedId;
-  return found.feed_id !== null && !isOwn ? (
-    <HeldSource {...props} feedId={found.feed_id} />
+  return heldId !== null && !isOwn ? (
+    <HeldSource {...props} feedId={heldId} />
   ) : (
-    <NewSource {...props} />
+    <NewSource {...props} onLost={() => setLost(true)} />
   );
 }
 
 /** « Tu la suis déjà » : tied to the topic as it is, or opened. */
-function HeldSource({ mode, choices, editable, found, feedId }: Props & { feedId: number }) {
+type HeldProps = Props & { feedId: number };
+
+function HeldSource({ mode, choices, editable, found, sending, onSending, feedId }: HeldProps) {
   const router = useRouter();
   const close = useCloseSheet();
   const writes = useNewsWrites();
-  const [sending, setSending] = useState(false);
+  const tellNews = useTellNews();
   const feed = feedOf(choices, feedId);
+  const name = feed?.name ?? found.name;
   const topic = mode.kind === 'topic' ? topicOf(choices, mode.topicId) : null;
   const isUsed = topic?.feed_ids.includes(feedId) === true && feed?.status !== 'cut';
   const canBeTied = topic !== null && !isUsed && (feed === null || canServe(choices, feed, topic));
 
   const tie = async (topicId: number) => {
-    setSending(true);
+    onSending(true);
     const done = wasDone(await writes.changeLink({ topicId, feedId, linked: true }), 'link');
-    setSending(false);
+    onSending(false);
     if (done) {
       close();
+      tellNews({ text: addedText(name), done: true });
     }
   };
   return (
     <ResultCard title={sheetTexts.held} text={heldText(choices, feed)}>
       <ThemedText size="subheading" weight="bold">
-        {feed?.name ?? found.name}
+        {name}
       </ThemedText>
       {topic !== null && canBeTied ? (
         <Button
@@ -114,12 +136,16 @@ const SECTIONS: readonly SegmentOption<Section>[] = [
 ];
 
 /** What its site gives, before anything is written, then where it goes. */
-function NewSource({ mode, choices, editable, found }: Props) {
+type NewProps = Props & { onLost: () => void };
+
+function NewSource({ mode, choices, editable, found, sending, onSending, onLost }: NewProps) {
   const theme = useTheme();
   const close = useCloseSheet();
   const writes = useNewsWrites();
-  const [sending, setSending] = useState(false);
-  const [ticked, setTicked] = useState(mode.kind === 'topic' ? [mode.topicId] : []);
+  const tellNews = useTellNews();
+  const [chosen, setChosen] = useState(mode.kind === 'topic' ? [mode.topicId] : []);
+  // One stopped on the other iPhone is no longer drawn: it could not be unticked.
+  const ticked = chosen.filter((id) => topicOf(choices, id) !== null);
   // Only the general news take a source that refuses the AI.
   const isOpen = mode.kind === 'any' && !found.link_only && choices.topics.length > 0;
   const [section, setSection] = useState<Section>(
@@ -132,7 +158,7 @@ function NewSource({ mode, choices, editable, found }: Props) {
     (mode.kind === 'topic' || (changed?.section === 'tech' && !changed.link_only));
 
   const send = async () => {
-    setSending(true);
+    onSending(true);
     const outcome =
       mode.kind === 'address'
         ? await writes.updateFeed({ id: mode.feedId, body: { address: found.url } })
@@ -141,9 +167,14 @@ function NewSource({ mode, choices, editable, found }: Props) {
             section,
             topic_ids: section === 'general' ? [] : ticked,
           });
-    setSending(false);
-    if (wasDone(outcome, 'feed')) {
+    onSending(false);
+    if (outcome.kind === 'noAnswer' && mode.kind !== 'address') {
+      onLost();
+    }
+    if (wasDone(outcome, mode.kind === 'address' ? 'feed' : 'newFeed') && outcome.kind === 'done') {
+      const { name } = outcome.data;
       close();
+      tellNews({ text: mode.kind === 'address' ? movedText(name) : addedText(name), done: true });
     }
   };
   const label =
@@ -160,7 +191,7 @@ function NewSource({ mode, choices, editable, found }: Props) {
     <>
       <FoundCard found={found} isRefused={isRefused} />
       {isOpen ? (
-        <SettingsSection title={sheetTexts.where}>
+        <RowGroup title={sheetTexts.where}>
           <View style={{ padding: theme.spacing.sm }}>
             <ChoiceSegment
               label={sheetTexts.where}
@@ -170,10 +201,13 @@ function NewSource({ mode, choices, editable, found }: Props) {
               disabled={sending}
             />
           </View>
-        </SettingsSection>
+        </RowGroup>
+      ) : null}
+      {mode.kind === 'any' && !isOpen ? (
+        <ThemedText size="callout">{sheetTexts.toGeneral}</ThemedText>
       ) : null}
       {mode.kind === 'address' || section === 'general' || isRefused ? null : (
-        <SettingsSection title={sheetTexts.forTopics}>
+        <RowGroup title={sheetTexts.forTopics}>
           {choices.topics.map(({ id, key, name }) => (
             <TickRow
               key={id}
@@ -183,13 +217,13 @@ function NewSource({ mode, choices, editable, found }: Props) {
               ticked={ticked.includes(id)}
               disabled={sending}
               onPress={() =>
-                setTicked((before) =>
+                setChosen((before) =>
                   before.includes(id) ? before.filter((other) => other !== id) : [...before, id],
                 )
               }
             />
           ))}
-        </SettingsSection>
+        </RowGroup>
       )}
       {isRefused ? null : (
         <Button

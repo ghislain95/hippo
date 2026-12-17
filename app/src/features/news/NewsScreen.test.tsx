@@ -1,6 +1,7 @@
 // The page « Ta veille » (news-choices-screen): its two sides, and what it does without network.
 // On the app's real routes, with a fake server that holds the choices.
 import { screen } from 'expo-router/testing-library';
+import { onlineManager } from '@tanstack/react-query';
 import { AccessibilityInfo } from 'react-native';
 
 import { tearDown } from '@/features/offline/__fixtures__/harness';
@@ -27,7 +28,9 @@ import {
   sixteenTopics,
 } from './__fixtures__/builders';
 import {
+  announced,
   button,
+  appInBackground,
   groupUnder,
   isOn,
   openNews,
@@ -45,6 +48,7 @@ afterEach(async () => {
   await tearDown();
 });
 
+const BUSY = 'Un changement était déjà en cours. Refais ce geste.';
 const NEXT = 'Un changement compte dès la prochaine édition.';
 
 describe('The page shows the same links from two sides', () => {
@@ -259,11 +263,14 @@ describe('The choices are changed online only', () => {
     app.news.answer(held.answer);
 
     await press(switchOf('Zinc'));
+    expect(page().queryByText(BUSY)).toBeNull();
+    announced();
     await press(switchOf('Cuivre'));
-    await settle();
 
     expect(app.news.sent()).toHaveLength(1);
-    expect(page().getByText('Envoi au serveur…')).toBeVisible();
+    // At once, and read by VoiceOver: the switch pressed has gone back.
+    expect(page().getByText(BUSY)).toBeVisible();
+    expect(announced()).toEqual([BUSY]);
     expect(isOn(switchOf('Zinc'))).toBe(false);
     expect(isOn(switchOf('Cuivre'))).toBe(true);
 
@@ -271,8 +278,26 @@ describe('The choices are changed online only', () => {
     await settle();
 
     expect(page().queryByText('Envoi au serveur…')).toBeNull();
+    // Still there once the first one is answered, then gone.
+    expect(page().getByText(BUSY)).toBeVisible();
+    await settle(4_000);
+    expect(page().queryByText(BUSY)).toBeNull();
     expect(isOn(switchOf('Zinc'))).toBe(true);
     expect(alertsShown().at(-1)?.message).toBe('La veille lit 120 sources au plus.');
+  });
+
+  test('a change is sent even when the iPhone is said to be offline', async () => {
+    const app = await openNews(oneTopic(), { url: '/news/topic/1' });
+    onlineManager.setOnline(false);
+    try {
+      await press(switchOf('Zinc'));
+      await settle();
+      // Never kept for later, as TanStack would do.
+      expect(app.news.sent()).toHaveLength(1);
+      expect(isOn(switchOf('Zinc'))).toBe(false);
+    } finally {
+      onlineManager.setOnline(true);
+    }
   });
 
   test('a change that waits is announced once, by the screen shown', async () => {
@@ -328,6 +353,45 @@ describe('The choices are changed online only', () => {
     expect(page().queryByText('Hors ligne')).toBeNull();
     expect(page().getByText("Le NAS n'a pas pu répondre")).toBeVisible();
     expect(queryButton('Réessayer')).toBeEnabled();
+  });
+});
+
+describe('back from the background', () => {
+  const HOUR = 60 * 60_000;
+  const reads = (app: App) => app.news.requests.filter(({ method }) => method === 'GET').length;
+
+  test('Choices of more than an hour are read again', async () => {
+    const { comeBackAfter } = appInBackground();
+    const app = await openNews(oneTopic());
+    await press(row('Java'));
+    await settle();
+    const before = reads(app);
+
+    await comeBackAfter(HOUR - 60_000);
+    expect(reads(app)).toBe(before);
+    await comeBackAfter(120_000);
+
+    // Once, whatever the number of screens below.
+    expect(reads(app)).toBe(before + 1);
+  });
+
+  test('not while a change waits, nor under a sheet', async () => {
+    const { comeBackAfter } = appInBackground();
+    const app = await openNews(oneTopic(), { url: '/news/topic/1' });
+    const held = app.news.hold();
+    app.news.answer(held.answer);
+    await press(switchOf('Zinc'));
+    const before = reads(app);
+    await comeBackAfter(2 * HOUR);
+    expect(reads(app)).toBe(before);
+    held.release(writeAnswers.noContent());
+    await settle();
+
+    await press(row('Ajouter une source'));
+    await settle();
+    const under = reads(app);
+    await comeBackAfter(2 * HOUR);
+    expect(reads(app)).toBe(under);
   });
 });
 

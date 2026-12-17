@@ -6,6 +6,8 @@ import { problem } from '@/testing/fakeNews';
 import { writeAnswers } from '@/testing/fakeWrites';
 import {
   alertsShown,
+  scrollCommands,
+  setHeaderHeight,
   press,
   pressAlertButton,
   settle,
@@ -22,6 +24,7 @@ import {
   aTopic,
 } from './__fixtures__/builders';
 import {
+  announced,
   button,
   groupUnder,
   isOn,
@@ -106,6 +109,8 @@ describe('A proposed topic is seen before it is followed', () => {
     expect(sheet()).toBeNull();
     expect(groupUnder('Ce que tu suis')).toContain('Bourse et investissement');
     expect(page().queryByText('Proposés par Hippo')).toBeNull();
+    expect(page().getByText('Bourse et investissement suivi')).toBeVisible();
+    expect(announced()).toContain('Bourse et investissement suivi');
   });
 
   test('The topic of investing says what it never does', async () => {
@@ -132,9 +137,77 @@ describe('A proposed topic is seen before it is followed', () => {
     expect(valueOf(HIPPO_WORDS)).toBe('Mes mots');
 
     await leave();
+    expect(alertsShown()).toHaveLength(2);
     await pressAlertButton('Abandonner');
     await settle();
     expect(sheet()).toBeNull();
+    expect(app.news.sent()).toEqual([]);
+  });
+
+  test('leaving with a source unticked asks first too', async () => {
+    await openNews(finance());
+    await press(row('Bourse et investissement'));
+    await settle();
+    await press(tickOf('AMF'));
+
+    await press(button('Annuler'));
+
+    expect(alertsShown()).toHaveLength(1);
+    expect(sheet()).not.toBeNull();
+  });
+
+  test('only the topic of investing speaks of advice', async () => {
+    await openNews(aChoices({ proposed: [aProposedTopic('garden', 'Plantes et jardin')] }));
+    await press(row('Plantes et jardin'));
+    await settle();
+
+    expect(screen.getByText(TO_THE_AI)).toBeVisible();
+    expect(screen.queryByText(/jamais un conseil/)).toBeNull();
+  });
+
+  test('a later read changes nothing of the form', async () => {
+    const app = await openNews(finance());
+    await press(row('Bourse et investissement'));
+    await settle();
+    await typeIn(HIPPO_WORDS, 'Mes mots');
+    await press(tickOf('AMF'));
+    app.news.choices = { ...finance(), catalogue: { topics: [], general: [] } };
+    app.news.answer(problem(409, 'news-limit', 'La veille suit 20 thèmes au plus.'));
+
+    await press(button('Suivre ce thème'));
+    await settle();
+
+    expect(valueOf(HIPPO_WORDS)).toBe('Mes mots');
+    expect(isOn(tickOf('AMF'))).toBe(false);
+    expect(isOn(tickOf('Autre'))).toBe(true);
+  });
+
+  test('a name already taken brings the form back to it', async () => {
+    const app = await openNews(finance());
+    await press(row('Bourse et investissement'));
+    await settle();
+    await setHeaderHeight(60);
+    scrollCommands();
+    app.news.answer(problem(409, 'name-taken'));
+
+    await press(button('Suivre ce thème'));
+    await settle();
+
+    expect(screen.getByText('Un autre thème porte déjà ce nom.')).toBeVisible();
+    expect(scrollCommands()).toEqual([{ y: -60, animated: true }]);
+  });
+
+  test('once the NAS no longer answers, the form cannot be sent', async () => {
+    const app = await openNews(finance());
+    await press(row('Bourse et investissement'));
+    await settle();
+    app.news.networkOff = true;
+    await press(button('Suivre ce thème'));
+    await settle();
+    app.news.networkOff = false;
+
+    expect(button('Suivre ce thème')).toBeDisabled();
+    await press(button('Suivre ce thème'));
     expect(app.news.sent()).toEqual([]);
   });
 
@@ -284,7 +357,8 @@ describe('The user creates a topic and changes its words', () => {
     await settle();
 
     expect(app.news.sent()).toHaveLength(1);
-    expect(alertsShown().map(({ title }) => title)).toEqual(['Pas de réseau']);
+    expect(alertsShown().map(({ title }) => title)).toEqual(['Pas de réponse du NAS']);
+    expect(alertsShown()[0]?.message).toMatch(/a peut-être été créé/);
     expect(valueOf(MY_WORDS)).toBe('Mes mots');
   });
 

@@ -11,21 +11,33 @@ const slugOf = (outcome: WriteOutcome<unknown>): string | null =>
     ? outcome.type.slice(PROBLEM.length)
     : null;
 
-/** What a change is about; a link is of both, and the server does not say which one is gone. */
-export type Subject = 'topic' | 'feed' | 'link';
+/**
+ * What a change is about: a link is of both, and the server does not say which one is gone. A new
+ * one may be there although no answer came.
+ */
+export type Subject = 'topic' | 'feed' | 'link' | 'newTopic' | 'newFeed';
 
 const GONE: Record<Subject, string> = {
   topic: newsTexts.topicGone,
+  newTopic: newsTexts.topicGone,
   feed: newsTexts.feedGone,
+  newFeed: newsTexts.feedGone,
   link: newsTexts.linkGone,
 };
 
 /** The alert that tells an outcome; null when nothing is said by an alert. */
 export function alertFor(outcome: WriteOutcome<unknown>, subject: Subject): AlertText | null {
-  return outcome.kind === 'gone'
-    ? { title: GONE[subject] }
-    : // The same words as for any other change made on the server.
-      alertOf(outcome, 'category');
+  if (outcome.kind === 'gone') {
+    return { title: GONE[subject] };
+  }
+  if (outcome.kind === 'noAnswer' && (subject === 'newTopic' || subject === 'newFeed')) {
+    return {
+      title: newsTexts.noAnswer,
+      message: subject === 'newTopic' ? newsTexts.maybeCreated : newsTexts.maybeAdded,
+    };
+  }
+  // The same words as for any other change made on the server.
+  return alertOf(outcome, 'category');
 }
 
 export type Failure = { title: string; text: string };
