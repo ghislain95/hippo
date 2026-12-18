@@ -62,6 +62,12 @@ type player struct {
 	// progress is told each request, once answered.
 	progress func(m *morning, c call)
 	capped   bool // the ledger refused a call
+	// follows is how many events the run follows after its first morning, and followed those it
+	// follows (design D15).
+	follows  int
+	followed []trialFollow
+	// notice prints a line on the terminal: never a title.
+	notice func(format string, args ...any)
 }
 
 // database is a database of the replay, as the edition reads and writes it. It keeps the last
@@ -75,12 +81,13 @@ type database struct {
 }
 
 // SaveEdition implements edition.Store.
-func (d *database) SaveEdition(ctx context.Context, userID string, e store.Edition) error {
-	if err := d.Store.SaveEdition(ctx, userID, e); err != nil {
-		return err
+func (d *database) SaveEdition(ctx context.Context, userID string, e store.Edition) (store.SavedEdition, error) {
+	saved, err := d.Store.SaveEdition(ctx, userID, e)
+	if err != nil {
+		return store.SavedEdition{}, err
 	}
 	d.saved = &e
-	return nil
+	return saved, nil
 }
 
 // ReserveEditionCall implements newswriting.Ledger. A call that the ledger of the trial would refuse
@@ -200,6 +207,9 @@ func (p *player) play(ctx context.Context, v variant, readings []time.Time) (err
 			return err
 		}
 		err := p.makeTold(ctx, told, m)
+		if err == nil && v.key == "" && p.follows > 0 {
+			err = p.follow(ctx, told, m, i)
+		}
 		if saveErr := p.report.save(); err == nil {
 			err = saveErr
 		}
@@ -214,6 +224,15 @@ func (p *player) play(ctx context.Context, v variant, readings []time.Time) (err
 		}
 	}
 	return nil
+}
+
+// follow chooses the events to follow after the first morning, and tells what the next ones made of
+// them.
+func (p *player) follow(ctx context.Context, d *database, m *morning, i int) error {
+	if i == 0 {
+		return p.chooseFollows(ctx, d, m)
+	}
+	return p.noteFollows(ctx, d, m)
 }
 
 // arrived counts articles by section; those of link-only sources also by media.

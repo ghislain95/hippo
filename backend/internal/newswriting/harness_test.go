@@ -224,11 +224,20 @@ type message struct {
 		Sentences []string
 	}
 	Articles []sent
+	Followed []followedStep
 	Events   []struct {
 		Event    int
 		Topic    *struct{ Name, Text string }
 		Articles []sent
+		Previous *followedStep
 	}
+}
+
+// followedStep is the last step of a follow, in a sorting or a writing.
+type followedStep struct {
+	ID                int
+	Title             string
+	Sentences, Titles []string
 }
 
 // sent is an article of a request.

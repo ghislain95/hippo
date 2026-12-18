@@ -5,7 +5,7 @@
 // Usage:
 //
 //	tryedition -articles hippo.db -mornings "2026-12-15 2026-12-16" -out folder
-//	           [-compare "tool low strict"] [-dry-run]
+//	           [-compare "tool low strict"] [-follow N] [-dry-run]
 //	tryedition extract-page   read one page, as the child of the extraction (internal use)
 //
 // The articles and the report stay outside any repository. It reads ANTHROPIC_API_KEY from its
@@ -118,6 +118,7 @@ type options struct {
 	variants []variant // those to compare, then the one of the service
 	out      string
 	dryRun   bool
+	follows  int // events followed after the first morning
 }
 
 // run plays the mornings args select.
@@ -151,8 +152,10 @@ func run(ctx context.Context, args []string, w world) (err error) {
 	for _, s := range slices.Concat(starting, bait.sources) {
 		media[s.Key] = s.Media
 	}
+	notice := func(format string, args ...any) { fmt.Fprintf(w.stdout, format, args...) }
 	p := &player{
 		dir: dir, paris: paris, catalogue: w.catalogue, sources: starting, trap: bait, articles: opts.articles, readings: opts.readings, invented: factcheck.Invented,
+		follows: opts.follows, notice: notice,
 		report: &report{
 			started: time.Now().In(paris), versions: fmt.Sprintf("tri %d, rédaction %d", prompts.Sort.Version, prompts.Write.Version),
 			trap: bait, stop: stop, media: media, topics: map[string]string{}, links: map[link]string{},
@@ -172,6 +175,7 @@ func parse(ctx context.Context, args []string, w world, paris *time.Location) (o
 	out := flags.String("out", "", "folder of the report, outside any repository")
 	compare := flags.String("compare", "", "other ways to play the first morning in too: tool (forced), low (effort), strict")
 	flags.BoolVar(&opts.dryRun, "dry-run", false, "contact no site, send nothing, print the estimate")
+	flags.IntVar(&opts.follows, "follow", 0, "events of the general news to follow after the first morning, 10 at most")
 	if err := flags.Parse(args); err != nil {
 		return options{}, err
 	}
@@ -190,6 +194,12 @@ func parse(ctx context.Context, args []string, w world, paris *time.Location) (o
 	opts.variants = append(opts.variants, asService)
 	if opts.readings, err = readingsOf(*mornings, paris); err != nil {
 		return options{}, err
+	}
+	switch {
+	case opts.follows < 0 || opts.follows > maxFollows:
+		return options{}, fmt.Errorf("follow %d: want 0 to %d events", opts.follows, maxFollows)
+	case opts.follows > 0 && len(opts.readings) < 2:
+		return options{}, errors.New("follow: the events are followed after the first morning, play two at least")
 	}
 	if *out != "" || !opts.dryRun {
 		if opts.out, err = paidrun.OutsideRepository(*out); err != nil {

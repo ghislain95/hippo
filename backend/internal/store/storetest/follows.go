@@ -1,18 +1,16 @@
 package storetest
 
 import (
-	"cmp"
 	"context"
-	"encoding/json"
 	"testing"
 	"time"
 
 	"github.com/ghislain95/hippo/backend/internal/store"
 )
 
-// The states of a follow that only the edition writes (news-follow, tasks 4.7): its quiet mornings,
-// its stop by itself, and the link of a next step. Until the edition writes them, and for the
-// scenarios that start from them, they are written here by SQL, for one user.
+// The states of a follow that only the edition writes (news-follow design D10, D11): its quiet
+// mornings, its stop by itself, and the link of a next step. For the scenarios that start from them,
+// they are written here by SQL, for one user; a whole next step goes through the store (AddStep).
 
 // SetQuietMornings gives the follow id of userID n quiet mornings.
 func SetQuietMornings(t testing.TB, path, userID, id string, n int) {
@@ -47,61 +45,45 @@ func LinkStep(t testing.TB, path, userID, date, section string, position int, id
 	}
 }
 
-// AddStep appends to the thread of the follow id of userID a step dated date, a copy of story, as an
-// edition does (news-follow design D10), and makes it the last.
-func AddStep(t testing.TB, path, userID, id, date string, story store.EditionStory) {
+// AddStep makes the story a next step of the follow id of userID, in an edition of date that holds it
+// alone, saved by the store as the morning edition saves a next step (news-follow design D10): the
+// step is copied to the thread, and the follow takes its title, its day and no quiet morning. date
+// must have no edition yet.
+func AddStep(t testing.TB, st *store.Store, path, userID, id, date string, story store.EditionStory) {
 	t.Helper()
-	body := stepBody(t, story)
-	if ExecWithoutSequence(t, path, `INSERT INTO follow_steps (user_id, follow_seq, date, body)
-		SELECT user_id, seq, ?, ? FROM follows WHERE user_id = ? AND id = ?`, date, body, userID, id) != 1 {
-		t.Fatal("add step: no such follow")
+	day, err := time.Parse(time.DateOnly, date)
+	if err != nil {
+		t.Fatalf("add step: %v", err)
 	}
-	title := cmp.Or(story.Title, story.Articles[0].Title)
-	if ExecWithoutSequence(t, path, `UPDATE follows SET title = ?, last_step_date = ?, steps = steps + 1, quiet_mornings = 0
-		WHERE user_id = ? AND id = ?`, title, date, userID, id) != 1 {
-		t.Fatal("add step: no such follow")
+	story.Follow = FollowSeq(t, path, userID, id)
+	madeAt := day.Add(4 * time.Hour) // 05:00 in Paris, in winter
+	if _, err := st.SaveEdition(context.Background(), userID, store.Edition{Date: date, MadeAt: madeAt, Stories: []store.EditionStory{story}}); err != nil {
+		t.Fatalf("add step: %v", err)
 	}
 }
 
-// stepBody is the body of follow_steps for story, in the form of the migration 00027 and
-// store.encodeStep (ADR-0048).
-func stepBody(t testing.TB, story store.EditionStory) string {
+// FollowSeq is the seq of the follow id of userID, which must exist.
+func FollowSeq(t testing.TB, path, userID, id string) int64 {
 	t.Helper()
-	type sentence struct {
-		Text    string `json:"text"`
-		Kind    string `json:"kind"`
-		Sources []int  `json:"sources"`
+	db := openForRead(t, path)
+	defer func() { _ = db.Close() }() // read-only: nothing to flush
+	var seq int64
+	if err := db.QueryRowContext(context.Background(), `SELECT seq FROM follows WHERE user_id = ? AND id = ?`, userID, id).Scan(&seq); err != nil {
+		t.Fatalf("no follow %s: %v", id, err)
 	}
-	type article struct {
-		Media       string    `json:"media"`
-		Title       string    `json:"title"`
-		URL         string    `json:"url"`
-		PublishedAt time.Time `json:"published_at"`
-		LinkOnly    bool      `json:"link_only"`
+	return seq
+}
+
+// StepLinks is how many events of the editions of userID are next steps, read read-only.
+func StepLinks(t testing.TB, path, userID string) int {
+	t.Helper()
+	db := openForRead(t, path)
+	defer func() { _ = db.Close() }() // read-only: nothing to flush
+	var n int
+	if err := db.QueryRowContext(context.Background(), `SELECT count(*) FROM edition_story_follows WHERE user_id = ?`, userID).Scan(&n); err != nil {
+		t.Fatalf("count the next steps: %v", err)
 	}
-	body := struct {
-		Title      string     `json:"title"`
-		Section    string     `json:"section"`
-		Importance string     `json:"importance"`
-		Topic      string     `json:"topic"`
-		TopicName  string     `json:"topic_name"`
-		Sentences  []sentence `json:"sentences"`
-		Articles   []article  `json:"articles"`
-	}{
-		Title: story.Title, Section: story.Section, Importance: story.Importance, Topic: story.Topic, TopicName: story.TopicName,
-		Sentences: []sentence{}, Articles: []article{},
-	}
-	for _, s := range story.Sentences {
-		body.Sentences = append(body.Sentences, sentence{Text: s.Text, Kind: cmp.Or(s.Kind, store.SentenceFact), Sources: s.Sources})
-	}
-	for _, a := range story.Articles {
-		body.Articles = append(body.Articles, article{Media: a.Media, Title: a.Title, URL: a.URL, PublishedAt: a.PublishedAt.UTC(), LinkOnly: a.LinkOnly})
-	}
-	raw, err := json.Marshal(body)
-	if err != nil {
-		t.Fatalf("step body: %v", err)
-	}
-	return string(raw)
+	return n
 }
 
 // Follows reads, read-only, the follows of userID in the database at path: the number of steps of

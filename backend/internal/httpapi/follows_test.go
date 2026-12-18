@@ -485,8 +485,8 @@ func TestReadFollows(t *testing.T) {
 			f.followed(t, testToken, newFollow(followIDOf(2), december(15), madeAt, "general", 2), http.StatusCreated)
 			f.followed(t, testToken, newFollow(followIDOf(3), december(15), madeAt, "general", 3), http.StatusCreated)
 			f.changedFollow(t, testToken, followIDOf(3), true)
-			storetest.AddStep(t, f.dbPath, f.userID, followIDOf(1), december(16), lormeEvent())
-			storetest.AddStep(t, f.dbPath, f.userID, followIDOf(1), december(17), lormeEvent())
+			storetest.AddStep(t, f.store, f.dbPath, f.userID, followIDOf(1), december(16), lormeEvent())
+			storetest.AddStep(t, f.store, f.dbPath, f.userID, followIDOf(1), december(17), lormeEvent())
 			resp := f.get(t, "/api/follows", testToken)
 			if got := resp.Header.Get("Cache-Control"); got != "no-store" {
 				t.Errorf("Cache-Control %q, want no-store", got)
@@ -522,7 +522,7 @@ func TestReadFollows(t *testing.T) {
 			}{{16, "À Lorme, les dockers bloquent neuf terminaux"}, {17, "Lorme : les terminaux rouvrent"}} {
 				step := lormeEvent()
 				step.Title = s.title
-				storetest.AddStep(t, f.dbPath, f.userID, id, december(s.day), step)
+				storetest.AddStep(t, f.store, f.dbPath, f.userID, id, december(s.day), step)
 			}
 			resp := f.get(t, "/api/follows/"+id, testToken)
 			if got := resp.Header.Get("Cache-Control"); got != "no-store" {

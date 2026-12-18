@@ -184,7 +184,7 @@ type hookedStore struct {
 	before func()
 }
 
-func (s hookedStore) SaveEdition(ctx context.Context, userID string, made store.Edition) error {
+func (s hookedStore) SaveEdition(ctx context.Context, userID string, made store.Edition) (store.SavedEdition, error) {
 	s.before()
 	return s.Store.SaveEdition(ctx, userID, made)
 }

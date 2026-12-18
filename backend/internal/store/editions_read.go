@@ -19,10 +19,13 @@ type EditionHead struct {
 	ReadAt *time.Time
 }
 
-// KeptEdition is an edition as it is kept.
+// KeptEdition is an edition as it is kept. Its next steps carry Follow and Continues.
 type KeptEdition struct {
 	Edition
 	ReadAt *time.Time // as EditionHead.ReadAt
+	// FollowedQuiet is how many follows looked for had no next step that morning, nil when they
+	// could not all be looked for (news-follow design D10); 0 for an edition made before the follows.
+	FollowedQuiet *int
 }
 
 // editionHeadColumns are the columns scanEditionHead reads.
@@ -87,9 +90,11 @@ func (s *Store) KeptEdition(ctx context.Context, userID, date string) (KeptEditi
 	var (
 		id     int64
 		unread bool
+		quiet  sql.Null[int]
 	)
 	head, err := scanEditionHead(tx.QueryRowContext(ctx,
-		`SELECT `+editionHeadColumns+`, id, unread FROM editions WHERE user_id = ? AND date = ?`, userID, date).Scan, &id, &unread)
+		`SELECT `+editionHeadColumns+`, id, unread, followed_quiet FROM editions WHERE user_id = ? AND date = ?`, userID, date).Scan,
+		&id, &unread, &quiet)
 	if errors.Is(err, sql.ErrNoRows) {
 		return KeptEdition{}, ErrNotFound
 	}
@@ -104,10 +109,52 @@ func (s *Store) KeptEdition(ctx context.Context, userID, date string) (KeptEditi
 	if err != nil {
 		return KeptEdition{}, fmt.Errorf("read edition: %w", err)
 	}
-	return KeptEdition{
+	if err := continuedFollows(ctx, tx, userID, head.Date, stories); err != nil {
+		return KeptEdition{}, fmt.Errorf("read edition: %w", err)
+	}
+	kept := KeptEdition{
 		Edition: Edition{Date: head.Date, MadeAt: head.MadeAt, Unread: unread, Stories: stories},
 		ReadAt:  head.ReadAt,
-	}, nil
+	}
+	if quiet.Valid {
+		kept.FollowedQuiet = &quiet.V
+	}
+	return kept, nil
+}
+
+// continuedFollows gives each next step of stories, of the edition of date of userID, what it
+// continues: the follow, the day of its first step and the step before date, which a later step does
+// not change (news-follow design D5).
+func continuedFollows(ctx context.Context, tx *sql.Tx, userID, date string, stories []EditionStory) error {
+	for i := range stories {
+		seq := stories[i].Follow
+		if seq == 0 {
+			continue
+		}
+		follow := StoryFollow{}
+		if err := tx.QueryRowContext(ctx,
+			`SELECT f.id, (SELECT min(date) FROM follow_steps WHERE follow_seq = f.seq AND user_id = f.user_id)
+			 FROM follows f WHERE f.user_id = ? AND f.seq = ?`, userID, seq).Scan(&follow.ID, &follow.Since); err != nil {
+			return fmt.Errorf("follow of a next step: %w", err)
+		}
+		var previousDate, body string
+		err := tx.QueryRowContext(ctx,
+			`SELECT date, body FROM follow_steps WHERE user_id = ? AND follow_seq = ? AND date < ? ORDER BY date DESC LIMIT 1`,
+			userID, seq, date).Scan(&previousDate, &body)
+		switch {
+		case errors.Is(err, sql.ErrNoRows):
+		case err != nil:
+			return fmt.Errorf("previous step: %w", err)
+		default:
+			previous, err := decodeStep(body)
+			if err != nil {
+				return err
+			}
+			follow.Previous = &PreviousStep{Date: previousDate, Title: shownTitle(previous)}
+		}
+		stories[i].Continues = &follow
+	}
+	return nil
 }
 
 // storyScope is the events editionStories and editionSentences read: those of the edition of an id,
@@ -117,9 +164,10 @@ type storyScope struct{ stories, sentences string }
 // The statements of the events and of their sentences, but for the condition on edition_stories s.
 const (
 	storiesSelect = `SELECT s.id, s.section, COALESCE(s.title, ''), COALESCE(s.importance, ''), COALESCE(s.topic, ''), COALESCE(s.topic_name, ''),
-		   a.source, a.media, a.title, a.url, a.normalized_url, a.published_at, a.link_only
+		   COALESCE(l.follow_seq, 0), a.source, a.media, a.title, a.url, a.normalized_url, a.published_at, a.link_only
 		 FROM edition_stories s
 		 JOIN edition_articles a ON a.story_id = s.id AND a.user_id = s.user_id
+		 LEFT JOIN edition_story_follows l ON l.story_id = s.id AND l.user_id = s.user_id
 		 WHERE s.user_id = ? AND `
 	storiesOrder    = ` ORDER BY s.section, s.position, a.position`
 	sentencesSelect = `SELECT t.story_id, t.position, t.text, t.kind, a.article
@@ -156,7 +204,7 @@ func editionStories(ctx context.Context, tx *sql.Tx, userID string, scope storyS
 			article   EditionArticle
 			published string
 		)
-		if err := rows.Scan(&storyID, &story.Section, &story.Title, &story.Importance, &story.Topic, &story.TopicName,
+		if err := rows.Scan(&storyID, &story.Section, &story.Title, &story.Importance, &story.Topic, &story.TopicName, &story.Follow,
 			&article.Source, &article.Media, &article.Title, &article.URL, &article.NormalizedURL, &published, &article.LinkOnly); err != nil {
 			return nil, fmt.Errorf("events: %w", err)
 		}

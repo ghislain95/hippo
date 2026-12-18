@@ -4,6 +4,7 @@ import (
 	"errors"
 	"maps"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 
@@ -138,6 +139,125 @@ func TestFollowPurge(t *testing.T) {
 		}
 		if n := purge(t, st, now); n != 1 {
 			t.Errorf("PurgeFollows = %d, want 1 once its edition is gone", n)
+		}
+	})
+}
+
+func TestActiveFollows(t *testing.T) {
+	t.Run("gives the active follows of the user, each with its last step, and never the shown title of a step", func(t *testing.T) {
+		st, path, userID, otherID := readingStore(t)
+		edition := writtenOf("2026-12-16", editionTime)
+		edition.Stories[1].Title = "" // a text without title: shown by its first article
+		for _, id := range []string{userID, otherID} {
+			storetest.AddEdition(t, st, id, edition)
+		}
+		origin := func(section string, position int) store.FollowOrigin {
+			return store.FollowOrigin{Date: "2026-12-16", MadeAt: editionTime, Section: section, Position: position}
+		}
+		follow(t, st, userID, followID, origin(store.SectionGeneral, 1))
+		follow(t, st, userID, otherFollowID, origin(store.SectionTech, 1))
+		follow(t, st, userID, "01JFQ0F0110W00000000000003", origin(store.SectionTech, 2))
+		follow(t, st, otherID, followID, origin(store.SectionGeneral, 1))
+		if _, err := st.ChangeFollow(t.Context(), userID, "01JFQ0F0110W00000000000003", true); err != nil {
+			t.Fatal(err)
+		}
+		next := edition.Stories[0]
+		next.Title = "Valdorme remplit son barrage"
+		storetest.AddStep(t, st, path, userID, followID, "2026-12-17", next)
+		got, err := st.ActiveFollows(t.Context(), userID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(got) != 2 || got[0].Last.Title != "Valdorme remplit son barrage" || got[1].Last.Title != "" ||
+			len(got[1].Last.Sentences) != 1 || got[0].Seq == got[1].Seq {
+			t.Errorf("active follows %+v, want the two active ones of the user, with their last step as written", got)
+		}
+	})
+}
+
+func TestActiveFollowsLinkOnly(t *testing.T) {
+	t.Run("an article of a step without text is link-only when its host is the one of a link-only source", func(t *testing.T) {
+		st, _, userID, otherID := readingStore(t)
+		storetest.StartNews(t, st, userID, marais, phare)
+		storetest.StartNews(t, st, otherID, marais)
+		edition := editionOf("2026-12-16", editionTime)
+		edition.Stories[1].Articles[0].URL = "https://WWW.Le-Phare.example.com/une-page" // phare's feed is at le-phare.example.com
+		for _, id := range []string{userID, otherID} {
+			storetest.AddEdition(t, st, id, edition)
+			follow(t, st, id, followID, store.FollowOrigin{Date: "2026-12-16", MadeAt: editionTime, Section: store.SectionTech, Position: 1})
+		}
+		for id, want := range map[string]bool{userID: true, otherID: false} {
+			got, err := st.ActiveFollows(t.Context(), id)
+			if err != nil || len(got) != 1 || got[0].Last.Articles[0].LinkOnly != want {
+				t.Errorf("active follows %+v, %v; want the article link-only: %t", got, err, want)
+			}
+		}
+	})
+}
+
+func TestSaveEditionSteps(t *testing.T) {
+	// stepsStore is a store whose owner follows the event of the general news of 16 December 2026.
+	stepsStore := func(t *testing.T) (st *store.Store, path, userID, otherID string, seq int64) {
+		t.Helper()
+		st, path, userID, otherID = readingStore(t)
+		for _, id := range []string{userID, otherID} {
+			storetest.AddEdition(t, st, id, writtenOf("2026-12-16", editionTime))
+		}
+		follow(t, st, userID, followID, store.FollowOrigin{Date: "2026-12-16", MadeAt: editionTime, Section: store.SectionGeneral, Position: 1})
+		return st, path, userID, otherID, storetest.FollowSeq(t, path, userID, followID)
+	}
+
+	t.Run("a next step is saved after the other events of its section, and read with what it continues", func(t *testing.T) {
+		st, path, userID, _, seq := stepsStore(t)
+		next := writtenOf("2026-12-17", editionTime.Add(24*time.Hour))
+		step := next.Stories[0]
+		step.Follow, step.Title = seq, "Valdorme remplit son barrage"
+		step.Sentences = append(step.Sentences, store.EditionSentence{Text: "Le Marais dit 3 mois, Le Phare 6.", Kind: store.SentenceDisagreement, Sources: []int{1, 2}})
+		next.Stories = append([]store.EditionStory{step}, next.Stories...)
+		next.Followed, next.Looked = []int64{seq}, true
+		saved, err := st.SaveEdition(t.Context(), userID, next)
+		if err != nil || saved != (store.SavedEdition{Steps: 1}) {
+			t.Fatalf("SaveEdition = %+v, %v; want one step", saved, err)
+		}
+		got := kept(t, st, userID, "2026-12-17")
+		if len(got.Stories) != 4 || got.Stories[1].Follow != seq || got.Stories[0].Follow != 0 || got.Stories[1].Continues == nil {
+			t.Fatalf("stories %+v, want the step second, after the other general event", got.Stories)
+		}
+		want := store.StoryFollow{ID: followID, Since: "2026-12-16", Previous: &store.PreviousStep{Date: "2026-12-16", Title: "Valdorme vide son barrage"}}
+		if !reflect.DeepEqual(*got.Stories[1].Continues, want) || got.FollowedQuiet == nil || *got.FollowedQuiet != 0 {
+			t.Errorf("step continues %+v with %v quiet, want %+v and 0", got.Stories[1].Continues, got.FollowedQuiet, want)
+		}
+		if kinds := got.Stories[1].Sentences; len(kinds) != 3 || kinds[2].Kind != store.SentenceDisagreement {
+			t.Errorf("sentences %+v, want the disagreement kept as such", kinds)
+		}
+		if steps := storetest.Follows(t, path, userID)[followID]; steps != 2 {
+			t.Errorf("%d steps, want 2", steps)
+		}
+	})
+
+	t.Run("a next step of another user's follow is refused, and nothing is saved", func(t *testing.T) {
+		st, path, _, otherID, seq := stepsStore(t)
+		next := writtenOf("2026-12-17", editionTime.Add(24*time.Hour))
+		next.Stories[0].Follow = seq
+		if _, err := st.SaveEdition(t.Context(), otherID, next); err == nil || strings.Contains(err.Error(), "Valdorme") {
+			t.Errorf("SaveEdition = %v, want a refusal that holds no content", err)
+		}
+		if editions := storetest.Editions(t, path, otherID); len(editions) != 1 {
+			t.Errorf("editions %+v, want the one of 16 December alone", editions)
+		}
+	})
+
+	t.Run("followed_quiet is null when the follows were not all looked for, 0 without any", func(t *testing.T) {
+		st, _, userID, otherID, seq := stepsStore(t)
+		for _, c := range []struct {
+			userID   string
+			followed []int64
+			want     *int
+		}{{userID, []int64{seq}, nil}, {otherID, nil, new(int)}} {
+			storetest.AddEdition(t, st, c.userID, store.Edition{Date: "2026-12-17", MadeAt: editionTime.Add(24 * time.Hour), Followed: c.followed})
+			if got := kept(t, st, c.userID, "2026-12-17").FollowedQuiet; !reflect.DeepEqual(got, c.want) {
+				t.Errorf("followed_quiet %v, want %v", got, c.want)
+			}
 		}
 	})
 }

@@ -144,8 +144,13 @@ type request struct {
 	raw          string
 	Section      string
 	Told         []struct{ Title string }
-	Articles     []sentArticle
-	Events       []struct {
+	Followed     []struct {
+		ID        int
+		Title     string
+		Sentences []string
+	}
+	Articles []sentArticle
+	Events   []struct {
 		Event    int
 		Articles []sentArticle
 	}
@@ -673,6 +678,9 @@ func TestRun(t *testing.T) {
 			{"reste"},
 			{"-max-usd", "5"},
 			{"-cap", "5"},
+			{"-follow", "11"},
+			{"-follow", "-1"},
+			{"-follow", "1", "-mornings", "2026-12-15"},
 		} {
 			if _, err := s.try(args...); err == nil {
 				t.Errorf("%v accepted", args)

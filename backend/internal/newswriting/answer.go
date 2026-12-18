@@ -28,6 +28,7 @@ func readSorting(raw []byte, section string) (sorting edition.Sorting, why []str
 			Articles   []int          `json:"articles"`
 			Importance jsontext.Value `json:"importance"`
 			Topic      jsontext.Value `json:"topic"`
+			Follows    jsontext.Value `json:"follows"`
 		} `json:"events"`
 		SetAside []struct {
 			Article *int    `json:"article"`
@@ -38,7 +39,7 @@ func readSorting(raw []byte, section string) (sorting edition.Sorting, why []str
 		return edition.Sorting{}, nil, errForm
 	}
 	for _, e := range answer.Events {
-		sorted := edition.SortedEvent{Articles: e.Articles}
+		sorted := edition.SortedEvent{Articles: e.Articles, Follows: numberOf(e.Follows)}
 		worth, dest := e.Importance, &sorted.Importance
 		if section == store.SectionTech {
 			worth, dest = e.Topic, &sorted.Topic
@@ -60,6 +61,16 @@ func readSorting(raw []byte, section string) (sorting edition.Sorting, why []str
 	return sorting, why, nil
 }
 
+// numberOf is the number value holds, 0 for anything else: a follows that is absent, null, or not a
+// number costs its entry alone, as an unknown number does (news-follow design D6).
+func numberOf(value jsontext.Value) int {
+	var n int
+	if value.Kind() != '0' || json.Unmarshal(value, &n) != nil || n < 1 {
+		return 0
+	}
+	return n
+}
+
 // writtenEvent is an event of the input of write_events.
 type writtenEvent struct {
 	Event     *int              `json:"event"`
@@ -72,7 +83,12 @@ type writtenSentence struct {
 	Sources []int   `json:"sources"`
 	// ForecastBy is the author of a price forecast; empty or null, it is no forecast.
 	ForecastBy string `json:"forecast_by"`
+	// Disagreement marks what the media do not say alike: true, and nothing else, marks it.
+	Disagreement jsontext.Value `json:"disagreement"`
 }
+
+// disagrees tells whether s is marked as a disagreement.
+func (s writtenSentence) disagrees() bool { return string(s.Disagreement) == "true" }
 
 // readTexts reads the input of write_events. The pointers of what it returns are not nil.
 func readTexts(raw []byte) ([]writtenEvent, error) {

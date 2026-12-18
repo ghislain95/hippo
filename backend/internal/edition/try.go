@@ -30,16 +30,33 @@ type try struct {
 	clock        schedule.Clock
 	logger       *slog.Logger
 	userID, date string
-	told         []store.ToldStory // the two days before
-	topics       []Topic           // followed when the try starts
-	patient      bool              // a silent AI is waited for
+	told         []store.ToldStory    // the two days before
+	topics       []Topic              // followed when the try starts
+	active       []store.ActiveFollow // the follows active when the try starts
+	patient      bool                 // a silent AI is waited for
+
+	// sent are the follows sent to a sorting, and looked tells whether every sorting asked answered
+	// (news-follow design D10).
+	sent   []*following
+	looked bool
 }
 
-// run sorts both sections, then tells them, and returns the events of the edition with the number
-// of sentences removed for length. Its only error is errPostponed. The end of the time of ctx is a
-// silence of the AI.
-func (t *try) run(ctx context.Context, generalGroups, techGroups []*group) (stories []store.EditionStory, cut int, err error) {
-	if readable, refused := t.askSites(ctx, slices.Concat(generalGroups, techGroups)); !readable || isOver(ctx) {
+// result is what a try made: the events of the edition, the sentences removed for length, and the
+// follows it looked for.
+type result struct {
+	stories []store.EditionStory
+	cut     int
+	// followed and looked are those of store.Edition: when nothing could be sent, the follows active
+	// when the try started, not looked for.
+	followed []int64
+	looked   bool
+}
+
+// run sorts both sections, then tells them, and returns what it made. Its only error is errPostponed.
+// The end of the time of ctx is a silence of the AI.
+func (t *try) run(ctx context.Context, generalGroups, techGroups []*group) (result, error) {
+	readable, refused, followed := t.askSites(ctx, slices.Concat(generalGroups, techGroups))
+	if !readable || isOver(ctx) {
 		// The network is down, or the time over: the sites said nothing of these articles, and the
 		// AI would be as silent. The marks made meanwhile are taken back: the edition keeps them
 		// (news-keep design D4).
@@ -47,52 +64,72 @@ func (t *try) run(ctx context.Context, generalGroups, techGroups []*group) (stor
 			a.LinkOnly = false
 		}
 		if t.patient {
-			return nil, 0, errPostponed
+			return result{}, errPostponed
 		}
-		return storiesOf(withoutAI(generalGroups, store.SectionGeneral), withoutAI(techGroups, store.SectionTech)), 0, nil
+		return withoutAny(generalGroups, techGroups, t.active), nil
 	}
 
 	topics, before := t.topics, t.told
-	general, err := t.sort(ctx, store.SectionGeneral, generalGroups, nil)
+	t.looked = true
+	general, generalSteps, err := t.sort(ctx, store.SectionGeneral, generalGroups, nil, followed)
 	if err != nil {
-		return nil, 0, err
+		return result{}, err
 	}
-	t.told = slices.Concat(before, headlines(general))
-	tech, err := t.sort(ctx, store.SectionTech, techGroups, topics)
+	// The next steps of the general news are told to the tech watch by their headline, and their
+	// follows are not (news-follow design D6).
+	t.told = slices.Concat(before, headlines(general), headlines(generalSteps))
+	continued := continuedBy(generalSteps)
+	rest := slices.DeleteFunc(slices.Clone(followed), func(f *following) bool { return continued[f] })
+	tech, techSteps, err := t.sort(ctx, store.SectionTech, techGroups, topics, rest)
 	if err != nil {
-		return nil, 0, err
+		return result{}, err
 	}
 
 	// The general news first: pages that take all the time do not cost them their text.
-	if err := t.write(ctx, t.prepare(store.SectionGeneral, general, before, nil)); err != nil {
-		return nil, 0, err
+	if err := t.write(ctx, t.prepare(store.SectionGeneral, slices.Concat(general, generalSteps), before, nil)); err != nil {
+		return result{}, err
 	}
-	techText := t.prepare(store.SectionTech, tech, before, topics)
+	techText := t.prepare(store.SectionTech, slices.Concat(tech, techSteps), before, topics)
 	t.readPages(ctx, techText)
 	if err := t.write(ctx, techText); err != nil {
-		return nil, 0, err
+		return result{}, err
 	}
-	cut = shorten(general, tech)
-	return storiesOf(general, tech), cut, nil
+	cut := shorten(generalSteps, techSteps, general, tech)
+	return result{
+		stories: storiesOf(general, tech, generalSteps, techSteps), cut: cut,
+		followed: seqsOf(t.sent, func(f *following) int64 { return f.seq }), looked: t.looked,
+	}, nil
+}
+
+// withoutAny is the edition made without the AI: nothing is linked to the follows, which were not
+// looked for (RG-129).
+func withoutAny(generalGroups, techGroups []*group, active []store.ActiveFollow) result {
+	return result{
+		stories:  storiesOf(withoutAI(generalGroups, store.SectionGeneral), withoutAI(techGroups, store.SectionTech), nil, nil),
+		followed: seqsOf(active, func(f store.ActiveFollow) int64 { return f.Seq }),
+	}
 }
 
 // isOver tells whether the time of the try is over, or the service stops.
 func isOver(ctx context.Context) bool { return ctx.Err() != nil }
 
-// storiesOf are the events of both sections, as they are saved.
-func storiesOf(general, tech []*event) (stories []store.EditionStory) {
-	for _, e := range general {
+// storiesOf are the events of both sections, as they are saved: each next step after the others of
+// its section.
+func storiesOf(general, tech, generalSteps, techSteps []*event) (stories []store.EditionStory) {
+	for _, e := range slices.Concat(general, generalSteps) {
 		stories = append(stories, e.story(store.SectionGeneral))
 	}
-	for _, e := range tech {
+	for _, e := range slices.Concat(tech, techSteps) {
 		stories = append(stories, e.story(store.SectionTech))
 	}
 	return stories
 }
 
 // askSites marks as link-only the articles whose site does not let an AI read them (RG-121), and
-// returns those it marked. readable is false when not one of the sites asked could be read.
-func (t *try) askSites(ctx context.Context, groups []*group) (readable bool, refused []*store.EditionCandidate) {
+// returns those it marked. readable is false when not one of the sites asked could be read. When
+// they can be, it also asks the sites of the steps without text of the active follows, and returns
+// what may be sent of each (news-follow design D6): its line of log counts them.
+func (t *try) askSites(ctx context.Context, groups []*group) (readable bool, refused []*store.EditionCandidate, followed []*following) {
 	start := t.clock.Now()
 	refusing := map[string]bool{}
 	for _, g := range groups {
@@ -107,9 +144,13 @@ func (t *try) askSites(ctx context.Context, groups []*group) (readable bool, ref
 		}
 	}
 	hosts, unreadable := t.sites.Counts()
+	if readable = hosts == 0 || unreadable < hosts; readable {
+		followed = followedOf(ctx, t.active, t.sites)
+		hosts, unreadable = t.sites.Counts()
+	}
 	t.logger.InfoContext(ctx, "news edition sites", slog.Int("hosts", hosts), slog.Int("refused", len(refusing)),
 		slog.Int("unreadable", unreadable), slog.Int("articles_refused", len(refused)), slog.Duration("duration", t.clock.Now().Sub(start)))
-	return hosts == 0 || unreadable < hosts, refused
+	return readable, refused, followed
 }
 
 // siteOf is the scheme and host of a page, or the address itself when it has none.
@@ -136,27 +177,48 @@ func (t *try) unanswered(ctx context.Context, err error) error {
 	return nil
 }
 
-// sort returns the events that enter a section, in their order: as the AI sorted its articles, or
-// as without the AI when it gave no answer.
-func (t *try) sort(ctx context.Context, section string, groups []*group, topics []Topic) ([]*event, error) {
+// sort returns the events that enter a section, in their order, and the next steps of followed it
+// holds: as the AI sorted its articles, or as without the AI when it gave no answer, without any next
+// step. A section without any article to send asks nothing, and counts as looked at.
+func (t *try) sort(ctx context.Context, section string, groups []*group, topics []Topic, followed []*following) (events, steps []*event, err error) {
 	articles, ids := numbered(groups)
+	sent, numbers := numberedFollows(followed)
 	var sorting Sorting
 	if len(articles) > 0 { // otherwise there is nothing to ask
-		req := SortRequest{Date: t.date, Section: section, Topics: topics, Told: t.told, Groups: articles}
+		req := SortRequest{Date: t.date, Section: section, Topics: topics, Told: t.told, Groups: articles, Followed: sent}
 		if section == store.SectionTech {
 			req.Keep = byTurns(groups)
 		}
-		var err error
+		if len(followed) > 0 {
+			usual := req.Keep
+			if usual == nil {
+				for place := range articles {
+					usual = append(usual, place)
+				}
+			}
+			req.Keep = likelyFirst(groups, followed, usual)
+		}
+		for _, f := range followed {
+			if !slices.Contains(t.sent, f) {
+				t.sent = append(t.sent, f)
+			}
+		}
 		sorting, err = t.writer.Sort(ctx, t.userID, req)
 		if err != nil {
-			return withoutAI(groups, section), t.unanswered(ctx, err)
+			t.looked = false
+			return withoutAI(groups, section), nil, t.unanswered(ctx, err)
 		}
 	}
-	sorted := tie(groups, ids, sorting)
+	sorted := tie(groups, ids, numbers, sorting)
+	steps = sorted.nextSteps()
 	if section == store.SectionGeneral {
-		return generalNews(sorted), nil
+		for _, e := range steps {
+			judgedGeneral(e)
+		}
+		return generalNews(sorted), steps, nil
 	}
-	return techWatch(sorted, topics), nil
+	judgedTech(steps, topics)
+	return techWatch(sorted, topics), steps, nil
 }
 
 // numbered returns the articles of groups that may be sent, numbered from 1 in order, and the
@@ -225,6 +287,10 @@ func (t *try) prepare(section string, events []*event, told []store.ToldStory, t
 		asked := WriteEvent{ID: len(w.events) + 1}
 		if i := slices.IndexFunc(topics, func(topic Topic) bool { return topic.Key == e.topic }); i >= 0 {
 			asked.Topic = topics[i]
+		}
+		if e.follow != nil {
+			previous := e.follow.last
+			asked.Previous = &previous
 		}
 		chosen := sourcesOf(e)
 		numbers := map[int]int{} // by place in e.articles
@@ -316,9 +382,11 @@ func (t *try) write(ctx context.Context, w writing) error {
 }
 
 // sentences are those of answered that are within their bounds and name an article of e, with the
-// places of these articles (RG-119). The Writer checked them already; the database would refuse the
-// whole edition for any other.
+// places of these articles (RG-119): the facts, then the disagreements of a next step, each in the
+// order written (news-follow design D8). The Writer checked them already; the database would refuse
+// the whole edition for any other.
 func (w writing) sentences(e *event, answered []Sentence) (kept []store.EditionSentence) {
+	var disagreements []store.EditionSentence
 	for _, s := range answered {
 		var places []int
 		for _, number := range s.Sources {
@@ -327,9 +395,14 @@ func (w writing) sentences(e *event, answered []Sentence) (kept []store.EditionS
 			}
 		}
 		slices.Sort(places)
-		if places = slices.Compact(places); len(places) > 0 && IsSentence(s.Text) {
-			kept = append(kept, store.EditionSentence{Text: s.Text, Sources: places})
+		if places = slices.Compact(places); len(places) == 0 || !IsSentence(s.Text) {
+			continue
 		}
+		if s.Disagreement && e.follow != nil {
+			disagreements = append(disagreements, store.EditionSentence{Text: s.Text, Kind: store.SentenceDisagreement, Sources: places})
+			continue
+		}
+		kept = append(kept, store.EditionSentence{Text: s.Text, Sources: places})
 	}
-	return kept
+	return append(kept, disagreements...)
 }

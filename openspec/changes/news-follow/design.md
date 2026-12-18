@@ -134,6 +134,8 @@ Each sorting request gains `followed`, in both sections (a flaw followed from Ta
 - The tech watch is not told the follows that the general news continued (D7). Their next step is already in its `told`, by its headline.
 - The answer may name `follows` on an event: the number of one of them. The form of that member (absent, `null` or required) is the prompt engineer's, measured by the trial. A number the request does not hold is ignored.
 
+*As built (tasks 4.2, 4.3)*: an article of a step without text is also left out when its host is now the one of a link-only source of the user, or of a page such a source announced (`store.ActiveFollows`, by `hostOf`, without « www. »): the step only knows whether the article was link-only that morning, and a source marked link-only later, by the user or the catalogue, would otherwise see its titles leave (RG-112). The `robots.txt` of the other ones are read in `askSites`, after those of the articles and before the line « news edition sites », which counts them. The numbers start at 1 in each request: the tech watch, told fewer follows, numbers them again. `edition.Followed` carries `title` and `sentences`, or `titles`, and the JSON omits what is empty: no `followed` at all for a user who follows nothing. A `follows` that is absent, `null`, not a number or below 1 counts as none. The titles of a step without text are asked of the `Sites` of the try once its rules are read (`followedOf`), and a site that cannot answer refuses.
+
 ### D7. What makes a next step
 
 In `tie`, an event that names a follow is a candidate next step. Then, section by section:
@@ -144,6 +146,8 @@ In `tie`, an event that names a follow is a candidate next step. Then, section b
 - Its importance, in the general news, is judged as for any event.
 - `try` keeps the steps beside `general` and `tech` (`[]*event` with the follow), writes them with their section (D8), and `storiesOf` gives `EditionStory.Follow` (the `seq`) to `SaveEdition`.
 
+*As built (task 4.3)*: « the first event that names a follow » is the first, in the order of the answer, that names it **and has something new** (`nextSteps`): an event of the answer all set aside does not keep a later one from being the step, so the order of the events of the answer loses no step. The sorting prompt asks the AI to mark the event that moves the story most, once; the code does not judge that, it only keeps the first one that may enter. An event whose articles all went to an earlier event of the answer is not made, and its mark goes with it, as today.
+
 ### D8. The writing of a next step
 
 - The step is an event of the writing request of its section, after the others, with `"previous": {"title": "…", "sentences": ["…"]}`: the last step as D6 gives it (its text, or its titles). Like `told`, it is never a source: a figure found in `previous` only removes the sentence (`facts` does not read it).
@@ -151,11 +155,13 @@ In `tie`, an event that names a follow is a candidate next step. Then, section b
 - `EditionSentence.Kind` is saved in `edition_sentences.kind`. In an event, the facts come first and the disagreements after, each in the order written: the first sentence, the one never removed for length, is a fact when the event has one.
 - A disagreement counts among the 3 or 5 sentences of its section (RG-114): it is a sentence.
 
+*As built (task 4.5)*: only `true` marks a disagreement. The writer checks it after the sources and before the forecasts (`ReasonDisagreement`, counted as `removed_disagreement` in the log of a writing); the edition puts the facts first, and drops a mark that reaches an ordinary event, a second guard.
+
 *Alternative (the starting idea)*: remove a disagreement written for an ordinary event. It would remove a true sentence that today's prompt asks for.
 
 ### D9. Length: the next steps are shortened last
 
-`shorten` keeps its rule, over `slices.Concat(steps, general, tech)` instead of `general, tech`: the last sentences of the tech watch go first, those of the steps last, and every event keeps its first sentence. The number of sentences of a step is the one of its section. Ten steps of three sentences fit in the 1,380 words with the first sentence of every other event.
+`shorten` keeps its rule, over `slices.Concat(steps, general, tech)` instead of `general, tech` (as built: the steps of the general news, then those of the tech watch): the last sentences of the tech watch go first, those of the steps last, and every event keeps its first sentence. The number of sentences of a step is the one of its section. Ten steps of three sentences fit in the 1,380 words with the first sentence of every other event.
 
 ### D10. The quiet mornings, in the transaction of the edition
 
@@ -167,6 +173,8 @@ In `tie`, an event that names a follow is a candidate next step. Then, section b
 - **A request cut for its size** (D12) counts as looked: the likely articles were kept first.
 
 The log line « news edition made » gains `followed`, `steps`, `quiet` and `stopped`.
+
+*As built (tasks 4.1, 4.7, 4.9)*: `store.SaveEdition` returns `SavedEdition{Steps, Quiet, Stopped}`, the counts of the log line, written in its transaction; its other callers (`storetest.AddEdition`, the replay of `cmd/tryedition`, a hooked store of `httpapi`) take the new signature. `ActiveFollows` is read by the maker before the try, without a Writer too: when nothing can be sent (no key, no time left, no site readable), `Followed` holds every active follow and `Looked` is false, so `followed_quiet` is `NULL`, and the log's `followed` counts them. With the AI, `Followed` holds those sent to a sorting; a morning whose two sections have no article to send asks nothing, sends no follow, counts nothing, and answers `followed_quiet` 0. `followed_quiet` counts the follows that gained a quiet morning: one stopped by the user during the making is neither counted nor quiet. `KeptEdition` reads `followed_quiet` beside the edition (`KeptEdition.FollowedQuiet`), the follow of each event (`EditionStory.Follow`, its `seq`) and, for a step, `EditionStory.Continues`; `storetest.Editions` reads `Follow` and the kind of each sentence. `storetest.AddStep` now saves an edition of its date that holds the step alone, through `SaveEdition`: no copy of `encodeStep` is left in the tests.
 
 ### D11. The link of a step, and the purge
 
@@ -186,6 +194,7 @@ ALTER TABLE editions ADD COLUMN followed_quiet INTEGER DEFAULT 0 CHECK (followed
 - **The purge**: `PurgeFollows(before)` deletes the follows stopped before `before` that no kept edition links, called by `maintenance.go` right after `PurgeEditions`, with the same `EditionRetention`. A follow's last step is never later than its stop (D10), so its editions are always purged first; `NO ACTION` makes the database refuse the opposite, and the `NOT EXISTS` makes the purge skip a follow rather than fail. Across users, like `PurgeEditions` (the documented exception to RG-90).
 - `follow_steps` cascade with their follow. The backups keep them until they are erased (RG-98).
 - No sequence advances: nothing here is synced.
+- *As built (task 4.8)*: `previous` is the latest step of the thread dated before the edition, read when the edition is read; `since` the earliest step. A step is never added before another one, so both stay what they were.
 
 ### D12. The likely articles are kept first when a request is too long
 
@@ -197,6 +206,8 @@ ALTER TABLE editions ADD COLUMN followed_quiet INTEGER DEFAULT 0 CHECK (followed
 - **Queue, version 5**: a table `follow_writes (seq, follow_id, body, written_ms, accepted_ms)`, one row per gesture (`follow`, `stop`, `resume`). The replay sends them after the finishes and before the captures, in order. What is shown is the copy with the waiting gestures laid over it, as the shopping list. An accepted gesture stays laid over until a refresh of the follows started after it (as `EditionReads`).
 - **Answers**: `409` (`news-limit`, `ai-refused`) and `404` of a creation drop the gesture and say it once (RG-102); `404` of a change drops it silently (the follow was deleted, or its creation refused); `401` or no answer stop the replay; `408`, `429`, `5xx` or an unreadable body keep it without holding back the captures. A `200` of a creation that answers another `id` (D4) replaces the local follow by that one, and its waiting changes are dropped.
 - **Read, never stored** (as news-keep D6): whether an event is followed is read from the copy (`origin`, and `follow` on a step) and the waiting gestures, matched by `date`, `made_at`, `section` and `position`.
+
+*As built (tasks 6.1 to 6.4)*: a head enters the copy with the list, `steps` 0 and an empty thread, and the thread follows: the event shows « Suivie » even when its thread cannot be read yet; `steps` is the number of steps of the thread held, so a thread that failed is asked again. `refreshFollows` runs after `refreshEditions` in the same `FollowUp`, even when the editions failed. A gesture is laid over until a refresh started after its acceptance (`dropAccepted` once the list is read, as `EditionReads`). A `200` with another `id` rewrites the creation's row to that `id`, accepted, and drops the waiting gestures of the app's `id`: the copy needs no write before the next refresh. A gesture the server fails on (`later`) keeps the gestures after it waiting, so that a stop is never sent before its creation. The refusals of one replay run are said in one alert, those of the item writes and the shopping list included. Proposed texts beyond the spec: a creation refused otherwise (`400`) says « Une nouvelle n'a pas été suivie. »; a gesture the queue cannot keep, « Enregistrement impossible » and « Le geste n'a pas pu être gardé sur l'iPhone. Réessaie. ». The texts of the refusals put a no-break space before the colon, as the edition's.
 
 ### D14. The screens
 
@@ -221,9 +232,20 @@ ALTER TABLE editions ADD COLUMN followed_quiet INTEGER DEFAULT 0 CHECK (followed
 - Accessibility: as the edition (`edition-screen`): headers, one button per row with its whole label, 44 points, the focus on « Suivie » after « Suivre » and on « Suivre » after « Ne plus suivre ».
 - Conventions: `docs/dev/conventions-app.md` (copy, queue, texts, accessibility); no log in these folders.
 
+*As built (tasks 7.1 to 8.4)*:
+
+- **`useFollow(story, edition)`** (`features/follow/useFollow.ts`, asked by the coordination with the redesign of « Aujourd'hui » on 18 December 2026): `{ state, follow(), unfollow(), pending }`, the states `none`, `refused`, `notFollowed`, `limit`, `followed` and `waiting`, `follow()` answering `kept`, `limit` or `nothing`. The redesign will offer « Suivre » and « Ne plus suivre » in a swipe and in the long-press menu, outside `FollowRow`, which is now one client of the hook among others; `stateLine` (`texts.ts`) says each state in one line for a toast (« Suivie · Dès la prochaine édition »). The hook has its own tests, `FollowRow` keeps its.
+- **`FollowRow` takes `story` and `edition` only**, not `at` and `state`: the place of the event (D3) is found by its identity in the edition it was read with (`placeOf`), and the state is read by the hook. `StoryText` gains the prop `edition`, and so do `StoryRow` and `EditionSection`, which pass it down; `KeepBox` takes a `testID`.
+- **« Dès la prochaine édition »** for a followed event whose only step is of the edition day and that has no quiet morning (no edition has looked yet), and for a creation not yet in the copy; « Depuis le 15 décembre » otherwise, the day of its first step; « Sur cet iPhone. Partira au retour du réseau. » while the creation waits, with or without network (the event and the list say the same).
+- **A next step whose followed event the copy does not hold** (not refreshed yet) shows « Suivie » and « Depuis » its `since`, and « Ne plus suivre » stops it by its `id`; stopped, « Suivre » takes it up again. A step is never the origin of a new follow.
+- **Folded marks**: « Suivie » on a followed event, « Du nouveau depuis hier » (or « depuis le 12 décembre », « Du nouveau » without a previous step) on a next step, in the accent with the symbol `point.topleft.down.curvedto.point.bottomright.up`, before « Gardée ».
+- **« Tu suis »** is `FollowedSection`, a new file of `features/edition`, drawn by `EditionView` before « Actualités »; the counts of « Matins précédents » include the next steps too. The box of the disagreements is tinted with the warning colour at 12 %, where the warning, the text and the accent keep 4.5:1 in both themes (a test).
+- **The line « Nouvelles suivies · N »** shows as soon as the copy or the queue holds a followed event; `N` counts the active ones, waiting creations included.
+- **The thread** draws the step of each morning on a line of dots, the latest in the accent; the limit of ten applies to « Suivre de nouveau » too, which then says it and sends nothing.
+
 ### D15. The trial
 
-`cmd/tryedition` gains `-follow N`: after the first morning, it follows the first N events of the general news that have a text and an article not link-only, then plays the next mornings with the real maker, writer and sites. The report gains, for each morning after the first: « Tu suis » (each step: its follow, its title, its sentences, its disagreements and their media), the follows without step, and for each of these the titles of the events of that morning that share words with its last step, so that Ghislain can judge what was missed. The ledger stays as it is: 0.50 $ for all the trials, 0.2965 $ spent, so a run stops before 0.2035 $. Expected: 3 mornings (15, 16, 17 December 2026), about 0.08 $ by the estimate of the dry run. What passes: no false next step among those shown, no disagreement that its sources do not support, nothing of the trap, and the criteria of today (`docs/prompt/edition/README.md`, « Essai »).
+`cmd/tryedition` gains `-follow N`: after the first morning, it follows the first N events of the general news that have a text and an article not link-only, then plays the next mornings with the real maker, writer and sites. The report gains, for each morning after the first: « Tu suis » (each step: its follow, its title, its sentences, its disagreements and their media), the follows without step, and for each of these the titles of the events of that morning that share words with its last step, so that Ghislain can judge what was missed. The ledger stays as it is: 0.50 $ for all the trials, 0.2965 $ spent, so a run stops before 0.2035 $. *As built (task 5.1)*: `FOLLOW=N` in `make try-edition`; the follows have ULIDs of the trial, chosen by their place as an app would; « near » lists the titles of the articles of the morning, in the edition or not, that share two words of five letters or more with the last step; a dry run follows the events without text, since it writes none, and prints how many it follows. *Task 5.2 (dry run, 18 December 2026)*: the base of articles ends on 16 December 2026 at 17:36 UTC, so the morning of 17 December lacks its night; the mornings of 15 and 16 December with `-follow 3` are likely 0.049 $, 0.147 $ at most when each request leaves once. Expected (as measured by task 5.2, the run of task 5.3): 2 mornings, 15 and 16 December 2026, the first one followed by 3 events; 0.049 $ likely, 0.147 $ at most. What passes: no false next step among those shown, no disagreement that its sources do not support, nothing of the trap, and the criteria of today (`docs/prompt/edition/README.md`, « Essai »).
 
 ### D16. Guarantees on the paths touched
 

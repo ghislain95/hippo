@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"time"
 )
@@ -27,8 +28,17 @@ type Edition struct {
 	// Unread: no source could be read since the previous edition, which an empty edition alone
 	// does not tell (RG-114).
 	Unread bool
-	// Stories are the events of the two sections, each section in its order.
+	// Stories are the events of the two sections, each section in its order. The next steps of the
+	// follows (Follow not 0) are saved after the other events of their section (news-follow design
+	// D5), in their order.
 	Stories []EditionStory
+	// Followed are the follows, by their seq, that the edition looked for: those sent to a sorting,
+	// or, when nothing could be sent, those active when it started (news-follow design D10). Written
+	// by SaveEdition, never read back.
+	Followed []int64
+	// Looked: every sorting asked of that morning answered, so that a follow of Followed without a
+	// next step had a quiet morning (RG-128). Written by SaveEdition, never read back.
+	Looked bool
 }
 
 // EditionStory is an event: the articles of one section that tell it, one at least, and what the AI
@@ -45,6 +55,25 @@ type EditionStory struct {
 	Topic     string
 	TopicName string
 	Sentences []EditionSentence // the most important first
+	// Follow is the seq of the follow whose next step it is (RG-129), 0 for any other event.
+	Follow int64
+	// Continues is what a reading tells of the follow of a next step, nil on any other event; never
+	// written.
+	Continues *StoryFollow
+}
+
+// StoryFollow is the follow a next step of a kept edition continues, as its thread was when the step
+// was added: a step is only ever added after the others (news-follow design D5).
+type StoryFollow struct {
+	ID    string // ULID chosen by the app
+	Since string // the day of its first step, in Paris
+	// Previous is the step before this one in its thread, nil when there is none.
+	Previous *PreviousStep
+}
+
+// PreviousStep is a step of a thread by its day and its shown title.
+type PreviousStep struct {
+	Date, Title string
 }
 
 // The kinds of a sentence (RG-129, news-follow design D8).
@@ -227,68 +256,181 @@ func (s *Store) ToldStories(ctx context.Context, userID, from, to string) ([]Tol
 	return told, nil
 }
 
+// SavedEdition is what saving an edition did to the follows of its user (news-follow design D10).
+type SavedEdition struct {
+	Steps   int // next steps added to their threads
+	Quiet   int // follows of Edition.Followed that gained a quiet morning
+	Stopped int // of these, those stopped by their fourteenth
+}
+
+// maxQuietMornings is the number of quiet mornings that stops a follow (RG-128).
+const maxQuietMornings = 14
+
 // SaveEdition writes the edition of userID, its events, their articles and their text together, or
 // nothing (news-edition design D7). The database refuses a second edition of the same date, and a
 // sentence that names an article its event does not hold (RG-119).
-func (s *Store) SaveEdition(ctx context.Context, userID string, edition Edition) error {
+//
+// In the same transaction (news-follow design D10, D11): each next step is written after the other
+// events of its section, linked to its follow, and copied to its thread, whose head takes its title,
+// its day and no quiet morning, the follow staying as it is, stopped or not. Then, when the edition
+// Looked, each follow of Followed without a next step that is still active gains a quiet morning, and
+// at its fourteenth is stopped, by itself, at the time the edition was made. editions.followed_quiet
+// is how many gained one, 0 without any follow looked for, NULL when they were not all looked for.
+func (s *Store) SaveEdition(ctx context.Context, userID string, edition Edition) (SavedEdition, error) {
+	saved, err := s.saveEdition(ctx, userID, edition)
+	if err != nil {
+		return SavedEdition{}, fmt.Errorf("save edition: %w", err)
+	}
+	return saved, nil
+}
+
+func (s *Store) saveEdition(ctx context.Context, userID string, edition Edition) (SavedEdition, error) {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
-		return fmt.Errorf("save edition: %w", err)
+		return SavedEdition{}, err
 	}
 	defer func() { _ = tx.Rollback() }() // no-op after Commit
 
 	var editionID int64
 	if err := tx.QueryRowContext(ctx,
-		`INSERT INTO editions (user_id, date, made_at, unread) VALUES (?, ?, ?, ?) RETURNING id`,
+		`INSERT INTO editions (user_id, date, made_at, unread, followed_quiet) VALUES (?, ?, ?, ?, NULL) RETURNING id`,
 		userID, edition.Date, edition.MadeAt.UTC().Format(TimeLayout), edition.Unread).Scan(&editionID); err != nil {
-		return fmt.Errorf("save edition: %w", err)
+		return SavedEdition{}, err
 	}
-	positions := map[string]int{} // of the last event of each section
-	for _, story := range edition.Stories {
-		positions[story.Section]++
-		if err := saveStory(ctx, tx, userID, editionID, positions[story.Section], story); err != nil {
-			return fmt.Errorf("save edition: %w", err)
+	var (
+		saved     SavedEdition
+		positions = map[string]int{} // of the last event of each section
+		continued = map[int64]bool{}
+	)
+	// The other events first, then the next steps: an event is followed by its place among the others
+	// (news-follow design D3).
+	for _, steps := range []bool{false, true} {
+		for _, story := range edition.Stories {
+			if (story.Follow != 0) != steps {
+				continue
+			}
+			positions[story.Section]++
+			storyID, err := saveStory(ctx, tx, userID, editionID, positions[story.Section], story)
+			if err != nil {
+				return SavedEdition{}, err
+			}
+			if steps {
+				if err := saveStep(ctx, tx, userID, edition.Date, storyID, story); err != nil {
+					return SavedEdition{}, err
+				}
+				continued[story.Follow] = true
+				saved.Steps++
+			}
 		}
 	}
+	quiet := sql.Null[int]{V: 0, Valid: len(edition.Followed) == 0}
+	if edition.Looked {
+		for _, seq := range edition.Followed {
+			if continued[seq] {
+				continue
+			}
+			gained, stopped, err := quietMorning(ctx, tx, userID, seq, edition.MadeAt)
+			if err != nil {
+				return SavedEdition{}, err
+			}
+			if gained {
+				saved.Quiet++
+			}
+			if stopped {
+				saved.Stopped++
+			}
+		}
+		quiet = sql.Null[int]{V: saved.Quiet, Valid: true}
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE editions SET followed_quiet = ? WHERE user_id = ? AND id = ?`,
+		quiet, userID, editionID); err != nil {
+		return SavedEdition{}, fmt.Errorf("quiet follows: %w", err)
+	}
 	if err := tx.Commit(); err != nil {
-		return fmt.Errorf("save edition: %w", err)
+		return SavedEdition{}, err
+	}
+	return saved, nil
+}
+
+// saveStep links the event storyID, the next step story of an edition of date, to its follow, and
+// appends its copy to the thread (news-follow design D2, D11). The keys refuse a follow of another
+// user (RG-90), and a second step of one morning.
+func saveStep(ctx context.Context, tx *sql.Tx, userID, date string, storyID int64, story EditionStory) error {
+	if _, err := tx.ExecContext(ctx, `INSERT INTO edition_story_follows (story_id, user_id, follow_seq) VALUES (?, ?, ?)`,
+		storyID, userID, story.Follow); err != nil {
+		return fmt.Errorf("link of a next step: %w", err)
+	}
+	body, err := encodeStep(story)
+	if err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `INSERT INTO follow_steps (user_id, follow_seq, date, body) VALUES (?, ?, ?, ?)`,
+		userID, story.Follow, date, body); err != nil {
+		return fmt.Errorf("step of a thread: %w", err)
+	}
+	result, err := tx.ExecContext(ctx,
+		`UPDATE follows SET title = ?, last_step_date = ?, steps = steps + 1, quiet_mornings = 0 WHERE user_id = ? AND seq = ?`,
+		shownTitle(story), date, userID, story.Follow)
+	if err != nil {
+		return fmt.Errorf("head of a follow: %w", err)
+	}
+	if n, err := result.RowsAffected(); err != nil || n != 1 {
+		return errors.Join(err, errors.New("head of a follow: no such follow"))
 	}
 	return nil
 }
 
+// quietMorning gives the follow seq of userID a quiet morning when it is still active, and stops it
+// by itself at madeAt at its fourteenth (RG-128).
+func quietMorning(ctx context.Context, tx *sql.Tx, userID string, seq int64, madeAt time.Time) (gained, stopped bool, err error) {
+	err = tx.QueryRowContext(ctx,
+		`UPDATE follows SET quiet_mornings = quiet_mornings + 1,
+		   stopped_at = CASE WHEN quiet_mornings + 1 >= ?1 THEN ?2 END,
+		   stopped_by = CASE WHEN quiet_mornings + 1 >= ?1 THEN ?3 END
+		 WHERE user_id = ?4 AND seq = ?5 AND stopped_at IS NULL
+		 RETURNING stopped_at IS NOT NULL`,
+		maxQuietMornings, madeAt.UTC().Format(TimeLayout), StoppedByQuiet, userID, seq).Scan(&stopped)
+	switch {
+	case errors.Is(err, sql.ErrNoRows): // stopped meanwhile, by the user
+		return false, false, nil
+	case err != nil:
+		return false, false, fmt.Errorf("quiet morning: %w", err)
+	}
+	return true, stopped, nil
+}
+
 // saveStory writes story at position in its section, with its articles, then the sentences that
-// name them.
-func saveStory(ctx context.Context, tx *sql.Tx, userID string, editionID int64, position int, story EditionStory) error {
-	var storyID int64
+// name them, and returns its id.
+func saveStory(ctx context.Context, tx *sql.Tx, userID string, editionID int64, position int, story EditionStory) (storyID int64, err error) {
 	if err := tx.QueryRowContext(ctx,
 		`INSERT INTO edition_stories (user_id, edition_id, section, position, title, importance, topic, topic_name)
 		 VALUES (?, ?, ?, ?, NULLIF(?, ''), NULLIF(?, ''), NULLIF(?, ''), NULLIF(?, '')) RETURNING id`,
 		userID, editionID, story.Section, position, story.Title, story.Importance, story.Topic, story.TopicName).Scan(&storyID); err != nil {
-		return fmt.Errorf("group: %w", err)
+		return 0, fmt.Errorf("group: %w", err)
 	}
 	for i, a := range story.Articles {
 		if _, err := tx.ExecContext(ctx,
 			`INSERT INTO edition_articles (user_id, story_id, position, source, media, title, url, normalized_url, published_at, link_only)
 			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 			userID, storyID, i+1, a.Source, a.Media, a.Title, a.URL, a.NormalizedURL, a.PublishedAt.UTC().Format(TimeLayout), a.LinkOnly); err != nil {
-			return fmt.Errorf("article: %w", err)
+			return 0, fmt.Errorf("article: %w", err)
 		}
 	}
 	for i, sentence := range story.Sentences {
 		if _, err := tx.ExecContext(ctx,
 			`INSERT INTO edition_sentences (user_id, story_id, position, text, kind) VALUES (?, ?, ?, ?, ?)`,
 			userID, storyID, i+1, sentence.Text, cmp.Or(sentence.Kind, SentenceFact)); err != nil {
-			return fmt.Errorf("sentence: %w", err)
+			return 0, fmt.Errorf("sentence: %w", err)
 		}
 		for _, article := range sentence.Sources {
 			if _, err := tx.ExecContext(ctx,
 				`INSERT INTO edition_sentence_sources (user_id, story_id, sentence, article) VALUES (?, ?, ?, ?)`,
 				userID, storyID, i+1, article); err != nil {
-				return fmt.Errorf("source of a sentence: %w", err)
+				return 0, fmt.Errorf("source of a sentence: %w", err)
 			}
 		}
 	}
-	return nil
+	return storyID, nil
 }
 
 // EditionRetention is how long an edition is kept after it was made (RG-114).

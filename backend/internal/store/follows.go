@@ -7,6 +7,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/url"
+	"strings"
 	"time"
 )
 
@@ -466,6 +468,120 @@ func (s *Store) follow(ctx context.Context, userID, id string) (Follow, error) {
 		return Follow{}, err
 	}
 	return follow, nil
+}
+
+// ActiveFollow is a follow active when an edition starts, with its last step (news-follow design
+// D6, D10).
+type ActiveFollow struct {
+	Seq int64 // never sent: the requests number the follows (RG-121)
+	// Last is the copy of its last step. Its Title is the one the AI wrote, "" without any: never the
+	// shown title of a step without one, which may be the title of a link-only article. In a step
+	// without any sentence, an article is also LinkOnly when its host is now the one of a link-only
+	// source of the user (RG-112).
+	Last EditionStory
+}
+
+// ActiveFollows returns the follows of userID that are not stopped, the first made first, each with
+// its last step. It reads neither follows.title, the shown title of that step, nor any item.
+func (s *Store) ActiveFollows(ctx context.Context, userID string) ([]ActiveFollow, error) {
+	active, err := s.activeFollows(ctx, userID)
+	if err != nil {
+		return nil, fmt.Errorf("list active follows: %w", err)
+	}
+	return active, nil
+}
+
+func (s *Store) activeFollows(ctx context.Context, userID string) ([]ActiveFollow, error) {
+	tx, err := readOnlyTx(ctx, s.db)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = tx.Rollback() }() // read only: nothing to commit
+
+	rows, err := tx.QueryContext(ctx,
+		`SELECT f.seq, s.body FROM follows f
+		 JOIN follow_steps s ON s.follow_seq = f.seq AND s.user_id = f.user_id AND s.date = f.last_step_date
+		 WHERE f.user_id = ? AND f.stopped_at IS NULL ORDER BY f.seq`, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }() // read only
+	var (
+		active []ActiveFollow
+		untold bool // a last step has no sentence: its titles may be sent
+	)
+	for rows.Next() {
+		var (
+			f    ActiveFollow
+			body string
+		)
+		if err := rows.Scan(&f.Seq, &body); err != nil {
+			return nil, err
+		}
+		if f.Last, err = decodeStep(body); err != nil {
+			return nil, err
+		}
+		untold = untold || len(f.Last.Sentences) == 0
+		active = append(active, f)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	if !untold {
+		return active, nil
+	}
+	refusing, err := linkOnlyHosts(ctx, tx, userID)
+	if err != nil {
+		return nil, err
+	}
+	for i := range active {
+		last := &active[i].Last
+		if len(last.Sentences) > 0 {
+			continue
+		}
+		for j := range last.Articles {
+			if refusing[hostOf(last.Articles[j].URL)] {
+				last.Articles[j].LinkOnly = true
+			}
+		}
+	}
+	return active, nil
+}
+
+// linkOnlyHosts are the hosts of the link-only sources of userID and of the pages they announced, as
+// hostOf writes them: in doubt, a site that a source of the user keeps from the AI is kept from it
+// whatever announced the page (RG-112).
+func linkOnlyHosts(ctx context.Context, tx *sql.Tx, userID string) (map[string]bool, error) {
+	rows, err := tx.QueryContext(ctx,
+		`SELECT url FROM feeds WHERE user_id = ?1 AND link_only = 1
+		 UNION SELECT url FROM feed_entries WHERE user_id = ?1 AND link_only = 1`, userID)
+	if err != nil {
+		return nil, fmt.Errorf("link-only hosts: %w", err)
+	}
+	defer func() { _ = rows.Close() }() // read only
+	hosts := map[string]bool{}
+	for rows.Next() {
+		var address string
+		if err := rows.Scan(&address); err != nil {
+			return nil, fmt.Errorf("link-only hosts: %w", err)
+		}
+		if host := hostOf(address); host != "" {
+			hosts[host] = true
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("link-only hosts: %w", err)
+	}
+	return hosts, nil
+}
+
+// hostOf is the host of address, lower case and without « www. », "" when it has none.
+func hostOf(address string) string {
+	u, err := url.Parse(address)
+	if err != nil {
+		return ""
+	}
+	return strings.TrimPrefix(strings.ToLower(u.Hostname()), "www.")
 }
 
 // PurgeFollows deletes the follows stopped before before, FollowRetention ago, with their

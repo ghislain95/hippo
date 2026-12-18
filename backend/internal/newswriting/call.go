@@ -243,7 +243,7 @@ func (w *Writer) log(ctx context.Context, c call, l line, duration time.Duration
 				sentences[r.Reason]++
 			}
 		}
-		for _, reason := range []string{ReasonForm, ReasonSource, ReasonFigure, ReasonLink, ReasonForecast} {
+		for _, reason := range []string{ReasonForm, ReasonSource, ReasonFigure, ReasonLink, ReasonForecast, ReasonDisagreement} {
 			fields = append(fields, slog.Int("removed_"+reason, sentences[reason]))
 		}
 		fields = append(fields, slog.Int("removed_titles", titles))

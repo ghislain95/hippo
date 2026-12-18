@@ -36,17 +36,6 @@ type group struct {
 	titles   []title // of articles
 }
 
-// compose makes the events of an edition without the AI, the general news then the tech watch, each
-// section in its order. The order of candidates does not matter. The error is the one of ctx when
-// it is done.
-func compose(ctx context.Context, candidates []store.EditionCandidate) ([]store.EditionStory, error) {
-	general, tech, err := groupBoth(ctx, candidates)
-	if err != nil {
-		return nil, err
-	}
-	return storiesOf(withoutAI(general, store.SectionGeneral), withoutAI(tech, store.SectionTech)), nil
-}
-
 // groupBoth groups the articles of each section, an article that two sources announce counting once.
 func groupBoth(ctx context.Context, candidates []store.EditionCandidate) (general, tech []*group, err error) {
 	articles := distinctPages(candidates)

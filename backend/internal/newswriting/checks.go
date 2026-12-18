@@ -14,8 +14,12 @@ import (
 // The checks of a text (RG-119, RG-120, design D8, D9). What the code cannot see is left to the
 // prompt: a fact without any figure, a figure tied to the wrong thing, an advice in other words.
 
-// minForecastMedia is the number of media that must quote a price forecast (RG-120).
-const minForecastMedia = 2
+// minForecastMedia is the number of media that must quote a price forecast (RG-120), and
+// minDisagreementMedia those a disagreement names (RG-129).
+const (
+	minForecastMedia     = 2
+	minDisagreementMedia = 2
+)
 
 // targets are the usual wordings of a price target, in a text as key writes it. A forecast told with
 // its author may hold one; nothing may hold an advice.
@@ -172,7 +176,7 @@ func (w *Writer) check(written []writtenEvent, sent []writeEvent) (texts []editi
 		told[*e.Event] = true
 		text := edition.Text{Event: *e.Event}
 		for _, s := range e.Sentences {
-			sentence, reason := w.checkSentence(s, sent[i].Articles)
+			sentence, reason := w.checkSentence(s, sent[i])
 			if reason != "" {
 				removed = append(removed, Removal{Event: *e.Event, Text: *s.Text, Reason: reason})
 				continue
@@ -189,16 +193,19 @@ func (w *Writer) check(written []writtenEvent, sent []writeEvent) (texts []editi
 	return texts, removed
 }
 
-// checkSentence returns s with the articles of its event it names, or the reason why it is removed.
-func (w *Writer) checkSentence(s writtenSentence, articles []writeArticle) (sentence edition.Sentence, reason string) {
+// checkSentence returns s with the articles of its event it names, or the reason why it is removed. A
+// disagreement stays one in a next step only, and only from minDisagreementMedia; on any other event
+// the mark is dropped, and the sentence checked as a fact (news-follow design D8).
+func (w *Writer) checkSentence(s writtenSentence, event writeEvent) (sentence edition.Sentence, reason string) {
 	var named []writeArticle
-	for _, a := range articles {
+	for _, a := range event.Articles {
 		if slices.Contains(s.Sources, a.ID) {
 			named = append(named, a)
 			sentence.Sources = append(sentence.Sources, a.ID)
 		}
 	}
 	sentence.Text = *s.Text
+	sentence.Disagreement = s.disagrees() && event.Previous != nil
 	switch {
 	case !edition.IsSentence(sentence.Text):
 		reason = ReasonForm
@@ -206,6 +213,8 @@ func (w *Writer) checkSentence(s writtenSentence, articles []writeArticle) (sent
 		reason = ReasonLink
 	case len(named) == 0:
 		reason = ReasonSource
+	case sentence.Disagreement && mediaOf(named) < minDisagreementMedia:
+		reason = ReasonDisagreement
 	case !mayTell(sentence.Text, s.ForecastBy, named):
 		reason = ReasonForecast
 	case w.opts.Invented(sentence.Text, facts(named)...) > 0:
@@ -231,6 +240,15 @@ func (w *Writer) checkTitle(title string, articles []writeArticle) (reason strin
 		return ReasonFigure
 	}
 	return ""
+}
+
+// mediaOf is the number of media of articles.
+func mediaOf(articles []writeArticle) int {
+	media := map[string]bool{}
+	for _, a := range articles {
+		media[a.Media] = true
+	}
+	return len(media)
 }
 
 // contents are the texts sent of articles.

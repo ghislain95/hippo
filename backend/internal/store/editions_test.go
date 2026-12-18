@@ -332,7 +332,7 @@ func TestSaveEdition(t *testing.T) {
 		others.Unread, others.Stories = true, nil
 		storetest.AddEdition(t, st, userID, edition)
 		storetest.AddEdition(t, st, otherID, others)
-		err := st.SaveEdition(t.Context(), userID, editionOf("2026-12-16", editionTime.Add(time.Hour)))
+		_, err := st.SaveEdition(t.Context(), userID, editionOf("2026-12-16", editionTime.Add(time.Hour)))
 		if err == nil || strings.Contains(err.Error(), "Titre") || strings.Contains(err.Error(), "2026") {
 			t.Errorf("a second edition of the day: %v, want a refusal that holds no value", err)
 		}
@@ -353,7 +353,7 @@ func TestSaveEdition(t *testing.T) {
 		st, path, userID, _ := newsStore(t)
 		edition := writtenOf("2026-12-16", editionTime)
 		edition.Stories[1].Sentences[0].Sources = []int{2} // the event has one article
-		err := st.SaveEdition(t.Context(), userID, edition)
+		_, err := st.SaveEdition(t.Context(), userID, edition)
 		if err == nil || !strings.Contains(err.Error(), "FOREIGN KEY") || strings.Contains(err.Error(), "compilateur") {
 			t.Errorf("SaveEdition = %v, want the refusal of the key, without any content", err)
 		}
@@ -364,14 +364,14 @@ func TestSaveEdition(t *testing.T) {
 		st, path, userID, _ := newsStore(t)
 		edition := editionOf("2026-12-16", editionTime)
 		allow := storetest.RefuseEditionWrites(t, path)
-		if err := st.SaveEdition(t.Context(), userID, edition); err == nil {
+		if _, err := st.SaveEdition(t.Context(), userID, edition); err == nil {
 			t.Error("SaveEdition succeeded, want the refusal")
 		}
 		wantEditions(t, path, userID)
 		allow()
 		ctx, cancel := context.WithCancel(t.Context())
 		cancel()
-		if err := st.SaveEdition(ctx, userID, edition); !errors.Is(err, context.Canceled) {
+		if _, err := st.SaveEdition(ctx, userID, edition); !errors.Is(err, context.Canceled) {
 			t.Errorf("SaveEdition = %v, want the cancellation", err)
 		}
 		wantEditions(t, path, userID)
