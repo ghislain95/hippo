@@ -7,7 +7,14 @@ import type { CacheExecutor } from '@/features/offline/db/CacheDb';
 import { MIGRATIONS, schemaVersion } from '@/features/offline/schema';
 import { openNodeCacheDb } from '@/features/offline/testing/nodeCacheDb';
 
-import { asVersion1, asVersion2, asVersion3, asVersion4, asVersion5 } from './olderCopy';
+import {
+  asVersion1,
+  asVersion2,
+  asVersion3,
+  asVersion4,
+  asVersion5,
+  asVersion6,
+} from './olderCopy';
 
 afterEach(tearDown);
 
@@ -57,6 +64,7 @@ describe.each([
   [3, asVersion3],
   [4, asVersion4],
   [5, asVersion5],
+  [6, asVersion6],
 ])('asVersion%d', (version, asVersion) => {
   test('leaves the tables and the columns the entries up to it create', async () => {
     const h = await setUp();
@@ -75,7 +83,7 @@ describe.each([
         db.all("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name");
       expect(await schemaVersion(h.db)).toBe(version);
       expect(await tables(h.db)).toEqual(await tables(older));
-      for (const table of ['items', 'sync_state']) {
+      for (const table of ['items', 'sync_state', ...(version >= 3 ? ['editions'] : [])]) {
         expect(await columnsOf(h.db, table)).toEqual(await columnsOf(older, table));
       }
     } finally {

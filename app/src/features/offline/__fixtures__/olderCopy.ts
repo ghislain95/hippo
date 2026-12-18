@@ -12,8 +12,22 @@ async function hasTable(tx: CacheExecutor, name: string): Promise<boolean> {
   return row !== null;
 }
 
+/**
+ * Turns a copy of the current version back into a copy of version 6, its rows kept but the states
+ * of the editions and the swipe setting.
+ */
+export async function asVersion6(db: CacheDb): Promise<void> {
+  await db.write((tx) =>
+    tx.exec(`
+      DROP TABLE gesture_setting;
+      ALTER TABLE editions DROP COLUMN states;
+      PRAGMA user_version = 6;`),
+  );
+}
+
 /** Turns a copy of the current version back into a copy of version 5, its rows kept. */
 export async function asVersion5(db: CacheDb): Promise<void> {
+  await asVersion6(db);
   await db.write((tx) =>
     tx.exec(`
       DROP TABLE follows;

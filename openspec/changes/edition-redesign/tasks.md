@@ -24,10 +24,10 @@ Tests first: each scenario is one test, written, seen failing, then made to pass
 
 ## 4. App: the copy and the queue
 
-- [ ] 4.1 Copy version 7 (D14): column `states`, table `gesture_setting`, `made_at` emptied; `openCopy` empties both for another fingerprint. The scenario of « The editions of an older copy are asked again for their identifiers », and « Another token loses the setting ».
-- [ ] 4.2 `refreshEditions` stores `story_states` without asking an edition again (D3); `refreshGestures` in the same follow-up (D13). The two scenarios of « The copy holds the state of the events of each edition », the two others of « The copy holds the swipe setting ».
-- [ ] 4.3 Queue version 6: `queue/StoryMarks.ts` (D4), `dropUnread` at the finish (D5), the replay after the finishes and before the follows, the overlay `laidOverStates`. The four scenarios of « The marks of an event are queued and shown at once », the three of « The marks go after the finishes… », the two of « A mark the server refuses is dropped silently », the two of « The queue keeps what waits when it learns the marks ».
-- [ ] 4.4 `useEditions.ts` gives the states; `useStoryMarks()`, `useGestures()`; `docs/dev/conventions-app.md` (« Copie locale »: the states, the marks, the setting). `code-reviewer` on the slice, then the commit.
+- [x] 4.1 Copy version 7 (D14): column `states`, table `gesture_setting`, `made_at` emptied; `openCopy` empties both for another fingerprint. The scenario of « The editions of an older copy are asked again for their identifiers », and « Another token loses the setting ».
+- [x] 4.2 `refreshEditions` stores `story_states` without asking an edition again (D3); `refreshGestures` in the same follow-up (D13). The two scenarios of « The copy holds the state of the events of each edition », the two others of « The copy holds the swipe setting ».
+- [x] 4.3 Queue version 6: `queue/StoryMarks.ts` (D4), `dropUnread` at the finish (D5), the replay after the finishes and before the follows, the overlay `laidOverStates`. The four scenarios of « The marks of an event are queued and shown at once », the three of « The marks go after the finishes… », the two of « A mark the server refuses is dropped silently », the two of « The queue keeps what waits when it learns the marks ».
+- [x] 4.4 `useEditions.ts` gives the states; `useStoryMarks()`, `useGestures()`; `docs/dev/conventions-app.md` (« Copie locale »: the states, the marks, the setting). `code-reviewer` on the slice, then the commit.
 
 ## 5. App: the list and the swipes
 

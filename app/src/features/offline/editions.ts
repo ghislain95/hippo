@@ -3,6 +3,7 @@ import type { components } from '@/api/schema.gen';
 import { boundedRequest } from '@/features/offline/boundedRequest';
 import type { CacheDb, CacheExecutor } from '@/features/offline/db/CacheDb';
 import type { EditionReads } from '@/features/offline/queue/EditionReads';
+import type { StoryMarks } from '@/features/offline/queue/StoryMarks';
 import { editionDay, firstEditionDay } from '@/ui/dates';
 
 // The morning editions of the copy (news-today design D4). No log in this module: what an edition
@@ -10,6 +11,7 @@ import { editionDay, firstEditionDay } from '@/ui/dates';
 
 export type Edition = components['schemas']['Edition'];
 type EditionHead = components['schemas']['EditionHead'];
+export type EditionStoryState = components['schemas']['EditionStoryState'];
 
 /** An edition the copy holds, without what it tells. */
 export type HeldEdition = { date: string; madeAt: string; read: boolean };
@@ -31,12 +33,33 @@ export async function heldEditions(db: CacheExecutor): Promise<HeldEdition[]> {
  * it was received.
  */
 export async function editionOf(db: CacheExecutor, date: string): Promise<StoredEdition | null> {
-  const row = await db.first<{ read: number; body: string }>(
-    'SELECT read, body FROM editions WHERE date = ?',
+  const held = await editionAndStatesOf(db, date);
+  return held === null ? null : { edition: held.edition, read: held.read };
+}
+
+/**
+ * The edition of `date` as `editionOf` answers it, and the states of its events as the server last
+ * told them (edition-redesign design D3), read together; `states` is null until a list or the
+ * edition told them.
+ */
+export async function editionAndStatesOf(
+  db: CacheExecutor,
+  date: string,
+): Promise<(StoredEdition & { states: EditionStoryState[] | null }) | null> {
+  const row = await db.first<{ read: number; body: string; states: string | null }>(
+    'SELECT read, body, states FROM editions WHERE date = ?',
     [date],
   );
   const body: unknown = row === null ? null : JSON.parse(row.body);
-  return isEditionOf(date, body) ? { edition: body, read: row?.read === 1 } : null;
+  if (row === null || !isEditionOf(date, body)) {
+    return null;
+  }
+  const states: unknown = row.states === null ? null : JSON.parse(row.states);
+  return {
+    edition: body,
+    read: row.read === 1,
+    states: isStates(states) ? states : null,
+  };
 }
 
 /** The links of every article of the editions since `firstDay`, as the server answered them. */
@@ -134,6 +157,7 @@ export async function showRead(db: CacheDb, days: Iterable<string>): Promise<voi
 export type EditionRefresh = {
   db: CacheDb;
   reads: EditionReads;
+  marks: StoryMarks;
   client: ApiClient;
   /** Cancels the refresh: what it stored stays. */
   signal: AbortSignal;
@@ -146,13 +170,14 @@ export type EditionRefresh = {
 };
 
 /**
- * Brings the editions of the copy in step with the server's (design D4): the list, then each
- * edition the copy does not hold as it was made, the latest first. An edition the server cannot
+ * Brings the editions of the copy in step with the server's (design D4): the list, with the states
+ * of the events of each edition (edition-redesign design D3), then each edition the copy does not
+ * hold as it was made, the latest first. An edition the server cannot
  * give is left to the next refresh, the others still asked; without answer (no network, the bound
  * reached, cancelled), it rejects, what it stored kept.
  */
 export async function refreshEditions(refresh: EditionRefresh): Promise<void> {
-  const { db, reads, client, signal, timeoutMs, now, changed } = refresh;
+  const { db, reads, marks, client, signal, timeoutMs, now, changed } = refresh;
   const startedMs = refresh.tick();
   const list = await boundedRequest(
     timeoutMs,
@@ -166,9 +191,12 @@ export async function refreshEditions(refresh: EditionRefresh): Promise<void> {
   const listedMs = now();
   const first = firstEditionDay(listedMs);
   const heads = list.data.editions.filter((head) => head.date >= first);
-  // This list already tells the marks accepted before it was asked; the others still count.
-  await reads.dropAccepted(startedMs);
-  const applied = await writeEditions(db, async (tx) => applyList(tx, heads, await reads.days()));
+  // This list already tells the finishes and the marks accepted before it was asked: only the others
+  // count in what it writes. Those accepted stay in the queue, shown, until the end of the refresh,
+  // after the states and the editions made again they led to: a screen that reads in between shows
+  // them twice, never zero times.
+  const finished = await reads.daysAfter(startedMs);
+  const applied = await writeEditions(db, async (tx) => applyList(tx, heads, finished));
   if (applied.changed) {
     changed();
   }
@@ -182,11 +210,15 @@ export async function refreshEditions(refresh: EditionRefresh): Promise<void> {
       signal,
     ).then(({ data }) => data, nullWhenNotJson);
     if (isEditionOf(date, body)) {
-      await writeEditions(db, async (tx) => storeEdition(tx, body, await reads.days()));
+      await writeEditions(db, async (tx) => storeEdition(tx, body, finished));
       changed();
     } else {
       complete = false;
     }
+  }
+  await reads.dropAccepted(startedMs);
+  if (await marks.dropAccepted(startedMs)) {
+    changed();
   }
   if (!complete) {
     return;
@@ -210,8 +242,9 @@ function nullWhenNotJson(error: unknown): null {
 }
 
 /**
- * Drops the editions that are not listed and updates which are read; answers the listed ones the
- * copy does not hold. One made again stays as it is until the new one replaces it.
+ * Drops the editions that are not listed and updates which are read and the states of their events;
+ * answers the listed ones the copy does not hold. One made again stays as it is until the new one
+ * replaces it.
  */
 async function applyList(
   tx: CacheExecutor,
@@ -225,8 +258,22 @@ async function applyList(
     if (head === undefined) {
       await tx.run('DELETE FROM editions WHERE date = ?', [date]);
       changed = true;
-    } else if (head.made_at === madeAt && isRead(head, finished) !== read) {
+      continue;
+    }
+    if (head.made_at !== madeAt) {
+      continue;
+    }
+    if (isRead(head, finished) !== read) {
       await tx.run('UPDATE editions SET read = ? WHERE date = ?', [read ? 0 : 1, date]);
+      changed = true;
+    }
+    const states = statesText(head);
+    const stored = await tx.first('SELECT 1 FROM editions WHERE date = ? AND states IS ?', [
+      date,
+      states,
+    ]);
+    if (stored === null) {
+      await tx.run('UPDATE editions SET states = ? WHERE date = ?', [states, date]);
       changed = true;
     }
   }
@@ -242,11 +289,22 @@ function storeEdition(
   finished: ReadonlySet<string>,
 ): Promise<void> {
   return tx.run(
-    `INSERT INTO editions (date, made_at, read, body) VALUES (?, ?, ?, ?)
+    `INSERT INTO editions (date, made_at, read, body, states) VALUES (?, ?, ?, ?, ?)
      ON CONFLICT (date) DO UPDATE SET made_at = excluded.made_at, read = excluded.read,
-       body = excluded.body`,
-    [edition.date, edition.made_at, isRead(edition, finished) ? 1 : 0, JSON.stringify(edition)],
+       body = excluded.body, states = excluded.states`,
+    [
+      edition.date,
+      edition.made_at,
+      isRead(edition, finished) ? 1 : 0,
+      JSON.stringify(edition),
+      statesText(edition),
+    ],
   );
+}
+
+/** The states as the copy stores them; null from a server older than them. */
+function statesText({ story_states }: Pick<EditionHead, 'story_states'>): string | null {
+  return story_states === undefined ? null : JSON.stringify(story_states);
 }
 
 /** Read on the server, or finished here and not yet told by a list. */
@@ -262,12 +320,27 @@ export const isText = (body: unknown): body is string => typeof body === 'string
 export const isListOf = (check: (element: unknown) => boolean, body: unknown): body is unknown[] =>
   Array.isArray(body) && body.every(check);
 
+/** `story_states` may be absent: a server older than them does not answer them. */
 function isEditionHead(body: unknown): body is EditionHead {
   return (
     isRecord(body) &&
     isText(body.date) &&
     isText(body.made_at) &&
-    (body.read_at === null || isText(body.read_at))
+    (body.read_at === null || isText(body.read_at)) &&
+    (body.story_states === undefined || isStates(body.story_states))
+  );
+}
+
+function isStates(body: unknown): body is EditionStoryState[] {
+  return isListOf(isStoryState, body);
+}
+
+function isStoryState(body: unknown): body is EditionStoryState {
+  return (
+    isRecord(body) &&
+    typeof body.id === 'number' &&
+    typeof body.read === 'boolean' &&
+    typeof body.dismissed === 'boolean'
   );
 }
 
@@ -291,10 +364,14 @@ function isEditionOf(date: string, body: unknown): body is Edition {
   );
 }
 
-/** An importance the app does not know is let through: it says nothing on screen. */
+/**
+ * An importance the app does not know is let through: it says nothing on screen. `id` may be
+ * absent: a server older than the marks does not answer it (edition-redesign design D9).
+ */
 function isStory(body: unknown): boolean {
   return (
     isRecord(body) &&
+    (body.id === undefined || typeof body.id === 'number') &&
     isText(body.title) &&
     (body.topic === null || isText(body.topic)) &&
     isListOf(isArticle, body.articles) &&

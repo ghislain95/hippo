@@ -16,6 +16,7 @@ import {
   createQueueVersion2,
   createQueueVersion3,
   createQueueVersion4,
+  createQueueVersion5,
 } from '@/features/offline/__fixtures__/olderQueue';
 import { cacheFolderFrom } from '@/features/offline/db/cacheFolder';
 import type { CacheDb } from '@/features/offline/db/CacheDb';
@@ -38,6 +39,7 @@ const TABLES = [
   'follow_writes',
   'queue_state',
   'shopping_changes',
+  'story_marks',
   'writes',
 ];
 const opened: CacheDb[] = [];
@@ -79,7 +81,7 @@ describe('The queue lives next to the copy, out of the backups, bound to its tok
     expect(queue).not.toBeNull();
     expect(copy).not.toBeNull();
     expect(await versionOf(queue as CacheDb)).toBe(QUEUE_VERSION);
-    expect(QUEUE_VERSION).toBe(5);
+    expect(QUEUE_VERSION).toBe(6);
   });
 
   test('An unexpected default folder opens no queue', async () => {
@@ -189,18 +191,21 @@ describe('A new version of the queue keeps what waits in it', () => {
     const second = await createQueueVersion2(tempFolder(), FINGERPRINT);
     const third = await createQueueVersion3(tempFolder(), FINGERPRINT);
     const fourth = await createQueueVersion4(tempFolder(), FINGERPRINT);
-    opened.push(older, fresh, second, third, fourth);
+    const fifth = await createQueueVersion5(tempFolder(), FINGERPRINT);
+    opened.push(older, fresh, second, third, fourth, fifth);
 
     await openQueue(older, FINGERPRINT);
     await openQueue(second, FINGERPRINT);
     await openQueue(third, FINGERPRINT);
     await openQueue(fourth, FINGERPRINT);
+    await openQueue(fifth, FINGERPRINT);
     await openQueue(fresh, FINGERPRINT);
 
     expect(await schemaOf(older)).toEqual(await schemaOf(fresh));
     expect(await schemaOf(second)).toEqual(await schemaOf(fresh));
     expect(await schemaOf(third)).toEqual(await schemaOf(fresh));
     expect(await schemaOf(fourth)).toEqual(await schemaOf(fresh));
+    expect(await schemaOf(fifth)).toEqual(await schemaOf(fresh));
   });
 
   test('a migration that fails recreates the queue, empty', async () => {

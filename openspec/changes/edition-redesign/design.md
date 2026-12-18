@@ -122,6 +122,22 @@ Where the backend departs from, or settles, what is written above:
 - **Generated enum names**: the value `none` of `EditionGestureAction` collides with the one of `ExtractionMode`, so oapi-codegen now prefixes the constants of `ExtractionMode` (`ExtractionModeFull`); `httpapi/items.go` follows (one line).
 - **`story_states` bounded**: `maxItems: 30` (10 + 10 + 10).
 
+## Implementation notes (2026-12-18, app: copy and queue)
+
+Where section 4 departs from, or settles, what is written above:
+
+- **`ShownEdition`, not `StoredEdition`**: `editionOf` keeps its shape (`{edition, read}`, the copy alone); `editionAndStatesOf` reads the body and the `states` column in one statement. The states the screens see come from `storyStates.ts` (a new file): `shownEditionOf(stores, date)` reads the queue, then the copy, and `laidOverStates` (pure) lays them over; `ShownEdition = StoredEdition & { states: StoryStates }`, `StoryStates` a record by event `id` of `{read, dismissed}`. `useEditionOfDay` and `useEdition` answer `ShownEdition` through `engine.shownEdition(date)`; `stateOf(states, story)` and `markedStory(edition, story)` (null without `id`) are the helpers of the next sections.
+- **The finish in the overlay is the queue's only**: an edition finished whose states are still unknown (an older copy before its refresh) shows its events unread, as offline-cache asks (« no event read nor dismissed until its state is known »); the `read` column of the copy is not read for it.
+- **`dropUnread` drops the accepted marks « unread » too**, not only the waiting ones: one accepted before the finish is read by the server's first finish, and showing it unread after the finish would be wrong until the next refresh. `EditionReads.add` takes the drop as `alongside`, so that both happen in one write of the queue.
+- **A mark written again moves to the end** (its `written_ms` is the new one), as a field written again in `WriteQueue`: "the order of their first `written_ms`" is the order of the earliest mark still waiting for each event.
+- **Accept and drop are guarded** on the mark sent (`made_at`, `value`, `written_ms`): a mark written again during its request stays waiting and goes at the next replay.
+- **The accepted finishes and marks leave the queue at the end of the refresh**, after the states of the list and the editions made again are written (`EditionReads.daysAfter(startedMs)` gives the finishes that still count in what it writes): a screen that reads in between sees their effect twice, never zero times, even while an edition made again (or emptied by migration 7) is being asked. The finishes were dropped before the list until this change.
+- **The marks of an edition whose finish still waits are held back** (`sendMarks` skips the days of `EditionReads.pending()`): a finish answered `500` and sent again after a mark « unread » would read the event again and lose the last gesture (RG-102, RG-123).
+- **`dropUnread` runs only when the finish is recorded**: a second « J'ai terminé » drops no mark.
+- **Each step of the follow-up is caught**: `refreshFollows` failing no longer keeps `refreshGestures` from being asked (offline-cache: « a failure… change nothing »).
+- **`{dismissed: true, read: false}`** can be queued only if an event is made unread while its dismissal waits, which no screen of this change offers; the server answers `400` and both fields are dropped silently.
+- **Tests**: `captures.test.ts`'s `offline()` now waits for the replay that follows its first sync (it read the queue a little longer and crossed the capture of the test); `sync.follows.test.ts` « A copy of the former version gains the follows » now sees the edition asked again by migration 7.
+
 ## Adversarial pass (2026-12-18)
 
 | # | Objection | Class | Resolution |

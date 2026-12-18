@@ -2,7 +2,7 @@ import type { CacheDb, CacheExecutor } from '@/features/offline/db/CacheDb';
 import { sha256Hex } from '@/features/offline/sha256';
 
 /** The schema version of the copy this build creates (`PRAGMA user_version`, design D3). */
-export const SCHEMA_VERSION = 6;
+export const SCHEMA_VERSION = 7;
 
 /** The live copy's tables, or the next copy's a full sync fills (design D8). */
 export type CopyTarget = 'live' | 'next';
@@ -185,6 +185,17 @@ export const MIGRATIONS: readonly ((tx: CacheExecutor) => Promise<void>)[] = [
         thread TEXT NOT NULL
       ) STRICT;`);
   },
+  // Entry 7 (edition-redesign design D14): `states`, the `story_states` of each edition as the list
+  // last answered them, null until one does; the swipe setting as the server answered it, no row
+  // before the first one (design D13), not in `tablesOf` either. The editions held are asked again,
+  // for the identifiers of their events, as entry 4 did.
+  async (tx) => {
+    await tx.exec('PRAGMA secure_delete = ON');
+    await tx.exec(`
+      ALTER TABLE editions ADD COLUMN states TEXT;
+      CREATE TABLE gesture_setting (id INTEGER PRIMARY KEY CHECK (id = 1), body TEXT NOT NULL) STRICT;
+      UPDATE editions SET made_at = '';`);
+  },
 ];
 
 /**
@@ -232,6 +243,7 @@ export async function openCopy(db: CacheDb, fingerprint: string): Promise<void> 
         DELETE FROM items; DELETE FROM item_tags; DELETE FROM categories;
         DELETE FROM content_types; DELETE FROM tags; DELETE FROM items_fts;
         DELETE FROM editions; DELETE FROM shopping_list; DELETE FROM follows;
+        DELETE FROM gesture_setting;
         UPDATE sync_state SET sync_token = NULL, next_cursor = NULL, last_success_ms = NULL,
           review_known = 0, last_review_ms = NULL, editions_checked_ms = NULL;`);
     } else if (state?.next_cursor == null) {
