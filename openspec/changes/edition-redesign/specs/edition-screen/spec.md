@@ -1,0 +1,326 @@
+# Spec Delta
+
+## ADDED Requirements
+
+### Requirement: A line tells whether its event is read
+An unread event SHALL have a blue dot before its title and a semibold title; a read one, no dot and a grey title of normal weight, at the same place. The state SHALL be the one the copy holds, with the marks still in the queue (RG-123).
+
+#### Scenario: A read event keeps its place
+- **GIVEN** an edition of three unread general events
+- **WHEN** the second is marked read
+- **THEN** the three lines are in the same order, the second without dot and with a grey title, the two others with their dot
+
+#### Scenario: An event read on the other iPhone is read here
+- **GIVEN** an edition shown with an unread event
+- **WHEN** a refresh gives that event as read
+- **THEN** its line has no dot, and the screen did not move
+
+### Requirement: A dismissed event leaves the list and can be put back
+A dismissed event SHALL leave the list of its section, on every iPhone. While its section holds some, a line at its bottom SHALL say « 1 écartée · Revoir » or « N écartées · Revoir »; « Revoir » SHALL show them, each with its title and « Remettre », which puts it back at its place, still read. A section whose events are all dismissed SHALL show that line only (RG-123, RG-133).
+
+#### Scenario: A dismissed event is counted at the bottom of its section
+- **GIVEN** an edition of four general events
+- **WHEN** the second and the third are dismissed
+- **THEN** « Actualités » shows two lines and « 2 écartées · Revoir »
+
+#### Scenario: A dismissed event is put back
+- **GIVEN** a section with one dismissed event
+- **WHEN** « Revoir » is touched, then « Remettre »
+- **THEN** the event is back at its place, read, and the line « 1 écartée · Revoir » is gone
+
+#### Scenario: A dismissal on the other iPhone is shown here
+- **GIVEN** an edition shown with five general events
+- **WHEN** a refresh gives the first as dismissed
+- **THEN** « Actualités » shows four lines and « 1 écartée · Revoir »
+
+#### Scenario: A section all dismissed keeps its line
+- **GIVEN** a tech watch of one event
+- **WHEN** it is dismissed
+- **THEN** « Ta veille » shows « 1 écartée · Revoir » and not « Rien d'utile à tes thèmes. »
+
+### Requirement: The list of the edition is usable with VoiceOver and at any text size
+The titles of the block and of its sections SHALL be headers. A line SHALL be one button whose label holds its whole title and all it shows, « non lue » when unread, and whose hint says it opens the event. Every control SHALL be at least 44 points high. A title SHALL be cut after three lines only at a standard text size. Once the edition is finished, the focus of VoiceOver SHALL be on the line that says so; once the others of a section are shown, on the first of them; once an event is dismissed, on the line that took its place (RG-122, RG-133).
+
+#### Scenario: A line is one button that tells its state
+- **GIVEN** an unread important event of five media, kept, with a title of 300 characters
+- **WHEN** it is read by its role
+- **THEN** it is one button, labelled with its whole title, « important », « 5 médias », « gardée » and « non lue »
+
+#### Scenario: A long title is whole at an accessibility size
+- **GIVEN** an event with a title of 300 characters
+- **WHEN** it is shown at the standard text size, then at an accessibility size
+- **THEN** its title is limited to three lines, then not limited
+
+#### Scenario: Every control of the edition is tall enough
+- **GIVEN** an edition with a surplus, a dismissed event and another morning
+- **WHEN** Aujourd'hui is shown
+- **THEN** the lines, « Voir les N autres », « Revoir », « J'ai terminé » and « Matins précédents » are at least 44 points high
+
+#### Scenario: The end of the reading is told once
+- **WHEN** « J'ai terminé » is touched
+- **THEN** the focus of VoiceOver is on « Édition du matin lue », and nothing is announced beside it
+
+## MODIFIED Requirements
+
+### Requirement: The edition is scanned by its titles and has an end
+Aujourd'hui SHALL show the edition shown (below): its title, then « N événements · M min · K non lues », N its events, next steps and dismissed ones included, K the unread, then « Tu suis » when it has one (below), « Actualités », « Ta veille », each as one card holding one line per event, separated by a hairline, in the order of the edition, then « C'est tout pour ce matin » and « Prochaine édition vers 6 h 15. ». A line SHALL show its overline, its title on three lines at most, the initials of three of its media and how many media tell it, or the name of the only one, « Gardée » and « Suivie », and a chevron; no sentence (RG-97, RG-114, RG-122, RG-129).
+
+#### Scenario: An edition is shown by its titles
+- **GIVEN** an edition of 6 minutes with two general events, of three media and of one media named « Octet », and a tech event, none read
+- **WHEN** Aujourd'hui is shown, the server not answering
+- **THEN** « 3 événements · 6 min · 3 non lues », both sections, the three titles in order, « 3 médias », « Octet » and the end are visible, and no sentence is
+
+#### Scenario: Two articles of one media count for one
+- **GIVEN** an event of two articles of « Octet » and one of « La Dune »
+- **WHEN** Aujourd'hui is shown
+- **THEN** the line shows « 2 médias » and two initials
+
+#### Scenario: The next steps come first and are counted
+- **GIVEN** an edition with two general events, one tech event and one next step
+- **WHEN** Aujourd'hui is shown
+- **THEN** « 4 événements » is visible, and « Tu suis » with the next step comes before « Actualités »
+
+#### Scenario: The unread are counted
+- **GIVEN** an edition of nine events, two read and one dismissed
+- **WHEN** Aujourd'hui is shown
+- **THEN** « 9 événements · 5 min · 6 non lues » is visible
+
+### Requirement: A surplus is folded, never thrown away
+Beyond 6 general events and 4 tech events not dismissed, the others SHALL be folded under « Voir les N autres », which shows them at the end of their section. One event alone SHALL never be folded so (RG-122, RG-133).
+
+#### Scenario: A busy day folds its surplus
+- **GIVEN** an edition of 9 general events and 8 tech events
+- **WHEN** Aujourd'hui is shown, then « Voir les 3 autres » is touched
+- **THEN** 6 general and 4 tech events were shown, with « Voir les 3 autres » and « Voir les 4 autres », then the 9 general ones and still 4 tech ones, and the focus of VoiceOver is on the seventh
+
+#### Scenario: One event more is shown
+- **GIVEN** an edition of 7 general events
+- **WHEN** Aujourd'hui is shown
+- **THEN** the 7 are visible, without « Voir »
+
+#### Scenario: A dismissed event leaves room
+- **GIVEN** an edition of 8 general events, two of them dismissed
+- **WHEN** Aujourd'hui is shown
+- **THEN** the 6 others are visible, without « Voir », and « 2 écartées · Revoir » under them
+
+### Requirement: What is missing is said without filling
+An empty section SHALL say « Rien de marquant. » or « Rien d'utile à tes thèmes. »; a section whose events have no sentence at all, « Les titres seuls, sans texte rédigé. ». An edition without any event SHALL say « Un jour calme : rien à raconter. », or « Les sources n'ont pas pu être lues. » when they could not, without section, end nor « J'ai terminé » (RG-114, RG-116, RG-122).
+
+#### Scenario: A poor day is short and says so
+- **GIVEN** an edition of one general event and no tech event
+- **WHEN** Aujourd'hui is shown
+- **THEN** « 1 événement · 1 min · 1 non lue » is visible, and « Ta veille » says « Rien d'utile à tes thèmes. »
+
+#### Scenario: An edition of titles says so
+- **GIVEN** an edition whose general events have sentences, and whose tech events have none
+- **WHEN** Aujourd'hui is shown
+- **THEN** « Les titres seuls, sans texte rédigé. » is under « Ta veille » only
+
+#### Scenario: An empty edition has nothing to finish
+- **GIVEN** an edition without event, then one without event whose sources could not be read
+- **WHEN** Aujourd'hui is shown on each
+- **THEN** the first says « Un jour calme : rien à raconter. », the second « Les sources n'ont pas pu être lues. », and neither has « J'ai terminé »
+
+#### Scenario: A past edition has the new name of the section
+- **GIVEN** a copy that holds an edition received by an earlier version of the app
+- **WHEN** it is opened from « Matins précédents », without network
+- **THEN** its second section is « Ta veille », and « Veille tech » is nowhere
+
+### Requirement: « J'ai terminé » alone makes the edition read
+An edition to read SHALL end with « J'ai terminé ». Touching it SHALL make its unread events read, fold the edition into one line, « Édition du matin lue », bring the screen back to its top and record it (`offline-writes`). Nothing else SHALL make an edition read: neither the scroll, nor opening or marking every event. An edition read SHALL be one line wherever it was read; touching that line SHALL show it again in place, without « J'ai terminé », and fold it again (RG-97, RG-123).
+
+#### Scenario: The readings move up once the edition is finished
+- **GIVEN** an edition to read, an item to read, and a server that does not answer
+- **WHEN** « J'ai terminé » is touched
+- **THEN** « Édition du matin lue » is visible, no event is, « À lire » comes next, and the screen is back at its top
+
+#### Scenario: Reaching the end does not make the edition read
+- **GIVEN** an edition to read
+- **WHEN** every event is opened and the screen scrolled to its end, then left and shown again
+- **THEN** every event is read, the edition is still to read, and nothing was sent about the edition
+
+#### Scenario: Finishing reads the unread events
+- **GIVEN** an edition of three unread events, without network
+- **WHEN** « J'ai terminé » is touched, then its line
+- **THEN** the three lines have no dot
+
+#### Scenario: An edition read on the other iPhone is one line
+- **GIVEN** an edition shown to read
+- **WHEN** a sync gives it as read
+- **THEN** « Édition du matin lue » is visible, no event is, and the screen is back at its top without animation
+
+#### Scenario: An edition read can be opened again
+- **GIVEN** an edition read
+- **WHEN** its line is touched, then touched again
+- **THEN** its titles were visible without « J'ai terminé », then are not, and nothing was sent
+
+### Requirement: Another edition brings the screen back to its top
+When the edition shown gives way to the one of another day or to none, is made again, or becomes read on another iPhone, the screen SHALL go back to its top, without animation. It SHALL stay where it is while the edition shown is the same, at midnight included, and when an edition arrives where there was none (RG-122, RG-123).
+
+#### Scenario: An edition made again starts folded, at the top
+- **GIVEN** the edition of the day, with « Voir les 3 autres » touched and the screen scrolled to « Ta veille »
+- **WHEN** a sync brings the one made again for the same day
+- **THEN** its surplus is folded again under « Voir les 3 autres », and the screen is back at its top without animation
+
+#### Scenario: The edition of the next day takes the place of the one shown
+- **GIVEN** a copy that holds the edition of 15 December, shown at 06:00 on 16 December
+- **WHEN** a sync at 06:20 brings the one of 16 December
+- **THEN** the edition of 16 December is shown, and the screen is back at its top without animation
+
+#### Scenario: The same edition leaves the screen where it is
+- **GIVEN** a copy that holds the edition of 15 December only, shown on 15 December at 23:59
+- **WHEN** a minute passes, then a sync brings an item
+- **THEN** the edition of 15 December is still shown, and the screen was never moved
+
+### Requirement: The screen says what it knows of the edition of the day
+From midnight until the edition of the day is in the copy, at most until the end of the day, in Paris, Aujourd'hui SHALL show the edition of the day before, under « L'édition d'hier » or « Édition d'hier lue », ending with « Fin de l'édition ». From 5:00, a line above it SHALL say « L'édition de ce matin arrive vers 6 h 15. En attendant, celle d'hier. » until 6:15, « L'édition de ce matin n'est pas encore arrivée. » then, and « Pas d'édition aujourd'hui. » once the server answered after noon that there is none. Without yesterday's edition, that line SHALL be shown alone. Before the editions were ever received, and when the copy holds none of the last seven days, it SHALL show nothing of the editions (RG-100, RG-114, RG-122).
+
+#### Scenario: Midnight does not take the edition away
+- **GIVEN** the edition of 16 December, at 23:59 on that day
+- **WHEN** one minute passes, then « J'ai terminé » is touched
+- **THEN** « L'édition d'hier » was shown, then « Édition d'hier lue », and the edition of 16 December is the one recorded
+
+#### Scenario: From five o'clock the new edition is awaited
+- **GIVEN** a copy that holds the edition of 15 December, not read, and not the one of 16 December
+- **WHEN** Aujourd'hui is shown on 16 December at 04:59, then at 05:00, then at 06:15
+- **THEN** « L'édition d'hier » is shown each time, alone at 04:59, under « L'édition de ce matin arrive vers 6 h 15. En attendant, celle d'hier. » at 05:00, under « L'édition de ce matin n'est pas encore arrivée. » at 06:15
+
+#### Scenario: An unreachable server does not say there is no edition
+- **GIVEN** a copy that holds the edition of 14 December, last refreshed on that day, and a server that does not answer
+- **WHEN** Aujourd'hui is shown on 16 December at 15:00
+- **THEN** « L'édition de ce matin n'est pas encore arrivée. » is visible alone, with « Matins précédents », and the sync line starts with « Hors ligne »
+
+#### Scenario: A day without edition says so after noon
+- **GIVEN** a copy that holds the edition of 15 December, and a server that lists no other
+- **WHEN** a sync ends on 16 December at 11:50, then another at 12:10
+- **THEN** « L'édition de ce matin n'est pas encore arrivée. » is shown above « L'édition d'hier », then « Pas d'édition aujourd'hui. » above it
+
+#### Scenario: Yesterday's edition leaves at the end of the day
+- **GIVEN** a copy that holds the edition of 15 December only
+- **WHEN** Aujourd'hui is shown on 17 December at 00:01
+- **THEN** no edition is shown, and « Matins précédents » lists 15 December
+
+#### Scenario: The day of the edition is the one of Paris
+- **GIVEN** a phone set to Tokyo time, at 08:00 there on 17 December, and a copy that holds the edition of 16 December
+- **WHEN** Aujourd'hui is shown
+- **THEN** « L'édition d'hier » is shown, without a line above it
+
+#### Scenario: Without any edition nothing is shown
+- **GIVEN** a copy never refreshed for the editions, then one refreshed from a server that lists none
+- **WHEN** Aujourd'hui is shown on each
+- **THEN** nothing about an edition is visible
+
+### Requirement: The previous mornings stay readable
+The edition block SHALL end with a discreet line « Matins précédents », in every state, when the copy holds another edition of the last seven days than the one shown. It SHALL open their list, the latest first, each with its date and its number of events, « Aucun événement » for an empty one, and each SHALL open its edition, shown as in Aujourd'hui, ending with « Fin de l'édition », without « J'ai terminé », whether it was read or not (RG-97, RG-124).
+
+#### Scenario: A previous morning is read offline
+- **GIVEN** a copy that holds the editions of 16, 15 and 13 December, the last one empty, and a server that does not answer
+- **WHEN** « Matins précédents » is touched, then « Mardi 15 décembre », and the line of an event
+- **THEN** the list held « Mardi 15 décembre » and « Dimanche 13 décembre », the first with its number of events, the screen of the event shows its sentences with their tags, and « J'ai terminé » is not in the edition
+
+#### Scenario: Without another morning there is no line
+- **GIVEN** a copy that holds the edition of the day only
+- **WHEN** Aujourd'hui is shown
+- **THEN** « Matins précédents » is absent
+
+#### Scenario: Yesterday's edition shown is not a previous morning
+- **GIVEN** a copy that holds the editions of 15 and 14 December, on 16 December at 07:00
+- **WHEN** « Matins précédents » is touched
+- **THEN** the list holds « Lundi 14 décembre » only
+
+#### Scenario: A morning that is gone says so
+- **GIVEN** the edition of 10 December opened from the list
+- **WHEN** a sync of 17 December no longer lists it, and a link opens the edition `hier`
+- **THEN** each screen says « Cette édition n'est plus disponible. »
+
+### Requirement: An event says that it is in the library
+A line one of whose pages is an item of the copy, compared by their normalised URL, SHALL say « Gardée » in green with a bookmark when the item was kept from an edition, « Déjà dans ta bibliothèque » otherwise, on every iPhone; of several, the one kept from an edition first. Once the item is deleted, it SHALL say neither (RG-04, RG-05, RG-79, RG-125).
+
+#### Scenario: A kept news item is told on the other iPhone
+- **GIVEN** an edition shown
+- **WHEN** a sync brings the item of one of its articles, with the source `rss` and a fiche
+- **THEN** its line shows « Gardée »
+
+#### Scenario: A page captured before is already there
+- **GIVEN** an item of `https://octet.example.com/a?utm_source=x`, with the source `share`, and an event of the article `https://octet.example.com/a`
+- **WHEN** Aujourd'hui is shown
+- **THEN** its line shows « Déjà dans ta bibliothèque »
+
+#### Scenario: A deleted item can be kept again
+- **GIVEN** a line that shows « Gardée »
+- **WHEN** a sync brings the deletion of the item
+- **THEN** the line shows neither « Gardée » nor « Déjà dans ta bibliothèque », and its screen offers « Garder »
+
+### Requirement: « Tu suis » holds the next steps and says what stayed quiet
+« Tu suis » SHALL be shown when the edition has a next step, or when `followed_quiet` is not 0: its next steps as lines, each with the overline « Du nouveau depuis hier », or since the day of its previous step, then one line: « Rien de nouveau sur les N autres nouvelles que tu suis. », « sur l'autre nouvelle », or, without a next step, « sur les N nouvelles » or « sur la nouvelle »; and when `followed_quiet` is null, « L'IA n'a pas pu chercher la suite des nouvelles que tu suis. », « des autres nouvelles » beside a next step. An edition without `followed_quiet` SHALL show no such line. The next steps SHALL take no place of « Actualités » nor of « Ta veille », nor count in their « Voir les N autres » (RG-115, RG-116, RG-118, RG-129).
+
+#### Scenario: A next step and two quiet follows
+- **GIVEN** an edition with one next step whose previous step is of the day before, and `followed_quiet` 2
+- **WHEN** Aujourd'hui is shown
+- **THEN** « Tu suis » shows the line of the next step with « Du nouveau depuis hier », then « Rien de nouveau sur les 2 autres nouvelles que tu suis. »
+
+#### Scenario: A quiet morning is one line
+- **GIVEN** an edition without a next step, and `followed_quiet` 1
+- **WHEN** Aujourd'hui is shown
+- **THEN** « Tu suis » shows « Rien de nouveau sur la nouvelle que tu suis. » only
+
+#### Scenario: A morning without the AI says it could not look
+- **GIVEN** an edition made without the AI, with `followed_quiet` null
+- **WHEN** Aujourd'hui is shown
+- **THEN** « Tu suis » shows « L'IA n'a pas pu chercher la suite des nouvelles que tu suis. »
+
+#### Scenario: Without follows there is no « Tu suis »
+- **GIVEN** an edition with `followed_quiet` 0 and no next step, then one received from a server that does not tell it
+- **WHEN** Aujourd'hui is shown on each
+- **THEN** « Tu suis » is absent from both
+
+#### Scenario: A next step does not fold the general news
+- **GIVEN** an edition of 6 general events and 2 next steps sorted in the general news
+- **WHEN** Aujourd'hui is shown
+- **THEN** the 6 general events are visible, without « Voir »
+
+## REMOVED Requirements
+
+### Requirement: An event unfolds in place, each sentence with its media
+**Reason**: Ghislain found unfolding in place hard to read (2026-12-18); RG-122 is rewritten: touching a line opens the screen of its event.
+**Migration**: `story-screen`: « Touching a line opens the screen of its event », « Each sentence names its first medium and opens its media », « The articles of the event are listed with what the AI did of them ».
+
+### Requirement: Only web links are opened
+**Reason**: The links of the articles are on the screen of the event only.
+**Migration**: `story-screen`: « Only web links are opened from the screen ».
+
+### Requirement: A news item is kept from its unfolded event
+**Reason**: There is no unfolded event any more; « Garder » is on the screen of the event (RG-125 retouched) and in the gestures (RG-134).
+**Migration**: `story-screen`: « A news item is kept from the screen of its event »; `edition-gestures`.
+
+### Requirement: The article kept is named before the gesture
+**Reason**: Moved with « Garder » to the screen of the event.
+**Migration**: `story-screen`: « The article kept is named before the gesture ».
+
+### Requirement: A medium that refuses the AI is kept as a link, said before
+**Reason**: Moved with « Garder » to the screen of the event.
+**Migration**: `story-screen`: « A medium that refuses the AI is kept as a link, said before ».
+
+### Requirement: Keeping can be undone while nothing would be lost
+**Reason**: Moved with « Garder » to the screen of the event; the toast of a gesture undoes it too.
+**Migration**: `story-screen`: « Keeping can be undone while nothing would be lost »; `edition-gestures`: « Each action says what it did, with « Annuler » ».
+
+### Requirement: The media that accept the AI are marked
+**Reason**: Ghislain found the « ✦ » marks unclear (2026-12-18); RG-122 is rewritten: each article says in the list of the media whether the AI read it.
+**Migration**: `story-screen`: « The articles of the event are listed with what the AI did of them ».
+
+### Requirement: An unfolded event says who wrote its text
+**Reason**: Said on the screen of the event, in the words of RG-122 rewritten.
+**Migration**: `story-screen`: « The screen says who wrote the text ».
+
+### Requirement: Keeping is usable with VoiceOver and at any text size
+**Reason**: Moved with « Garder » to the screen of the event.
+**Migration**: `story-screen`: « Keeping is usable with VoiceOver and at any text size ».
+
+### Requirement: An unfolded next step shows what the media disagree on and what came before
+**Reason**: There is no unfolded next step any more (RG-129 retouched).
+**Migration**: `story-screen`: « The screen of a next step shows what the media disagree on and what came before ».
+
+### Requirement: The edition is usable with VoiceOver and at any text size
+**Reason**: Its events were buttons that unfolded, and its links were in the unfolded events.
+**Migration**: « The list of the edition is usable with VoiceOver and at any text size » in this capability; `story-screen`: « The screen is usable with VoiceOver and at any text size ».
