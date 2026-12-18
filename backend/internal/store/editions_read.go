@@ -17,6 +17,25 @@ type EditionHead struct {
 	MadeAt time.Time
 	// ReadAt is when the user first marked the edition read (RG-123), nil until then.
 	ReadAt *time.Time
+	// States are its events, in the order of the edition: the next steps first, those of the general
+	// news before those of the tech watch, then the general news, then the tech watch, each in its
+	// order (edition-redesign design D3). Empty, never nil, for an edition without any event.
+	States []StoryState
+}
+
+// StoryState is the state of an event of an edition (RG-123, RG-133). Not synced (RG-113).
+type StoryState struct {
+	ID        int64 // edition_stories.id: names the event with its edition's day and made_at (design D1)
+	Read      bool
+	Dismissed bool // « Pas pour moi »: a mask read by nothing of the making of the editions (RG-133)
+}
+
+// StoryChange is what a gesture changes of an event: the fields not nil (design D4).
+type StoryChange struct {
+	// MadeAt is the made_at of the edition the event is of: another value is another edition.
+	MadeAt time.Time
+	// Read is ignored when Dismissed is true: a dismissed event is read (RG-133).
+	Read, Dismissed *bool
 }
 
 // KeptEdition is an edition as it is kept. Its next steps carry Follow and Continues.
@@ -26,6 +45,8 @@ type KeptEdition struct {
 	// FollowedQuiet is how many follows looked for had no next step that morning, nil when they
 	// could not all be looked for (news-follow design D10); 0 for an edition made before the follows.
 	FollowedQuiet *int
+	// States are the states of Stories, one each, in the same order.
+	States []StoryState
 }
 
 // editionHeadColumns are the columns scanEditionHead reads.
@@ -56,26 +77,76 @@ func scanEditionHead(scan func(dest ...any) error, more ...any) (EditionHead, er
 }
 
 // EditionHeads returns the editions of userID dated from from to to, both included (YYYY-MM-DD),
-// the latest first.
+// the latest first, each with the states of its events. One read-only transaction reads them: a
+// purge cannot cut an edition from its events.
 func (s *Store) EditionHeads(ctx context.Context, userID, from, to string) ([]EditionHead, error) {
-	rows, err := s.db.QueryContext(ctx,
-		`SELECT `+editionHeadColumns+` FROM editions WHERE user_id = ? AND date BETWEEN ? AND ? ORDER BY date DESC`, userID, from, to)
+	tx, err := readOnlyTx(ctx, s.db)
 	if err != nil {
 		return nil, fmt.Errorf("list editions: %w", err)
 	}
-	defer func() { _ = rows.Close() }() // read only
-	var heads []EditionHead
-	for rows.Next() {
-		head, err := scanEditionHead(rows.Scan)
-		if err != nil {
-			return nil, fmt.Errorf("list editions: %w", err)
-		}
-		heads = append(heads, head)
-	}
-	if err := rows.Err(); err != nil {
+	defer func() { _ = tx.Rollback() }() // read only: nothing to commit
+
+	heads, ids, err := editionHeads(ctx, tx, userID, from, to)
+	if err != nil {
 		return nil, fmt.Errorf("list editions: %w", err)
 	}
+	for i := range heads {
+		if heads[i].States, err = storyStates(ctx, tx, userID, ids[i]); err != nil {
+			return nil, fmt.Errorf("list editions: %w", err)
+		}
+	}
 	return heads, nil
+}
+
+// editionHeads reads the editions of userID dated from from to to, the latest first, without their
+// states, and the id of each.
+func editionHeads(ctx context.Context, tx *sql.Tx, userID, from, to string) ([]EditionHead, []int64, error) {
+	rows, err := tx.QueryContext(ctx,
+		`SELECT `+editionHeadColumns+`, id FROM editions WHERE user_id = ? AND date BETWEEN ? AND ? ORDER BY date DESC`, userID, from, to)
+	if err != nil {
+		return nil, nil, err
+	}
+	defer func() { _ = rows.Close() }() // read only
+	var (
+		heads []EditionHead
+		ids   []int64
+	)
+	for rows.Next() {
+		var id int64
+		head, err := scanEditionHead(rows.Scan, &id)
+		if err != nil {
+			return nil, nil, err
+		}
+		heads, ids = append(heads, head), append(ids, id)
+	}
+	return heads, ids, rows.Err()
+}
+
+// storyStates reads the states of the events of the edition of id of userID, in the order of the
+// edition (EditionHead.States): the next steps, then the general news, then the tech watch.
+func storyStates(ctx context.Context, tx *sql.Tx, userID string, editionID int64) ([]StoryState, error) {
+	rows, err := tx.QueryContext(ctx,
+		`SELECT s.id, s.read, s.dismissed
+		 FROM edition_stories s
+		 LEFT JOIN edition_story_follows l ON l.story_id = s.id AND l.user_id = s.user_id
+		 WHERE s.user_id = ? AND s.edition_id = ?
+		 ORDER BY l.story_id IS NULL, s.section, s.position`, userID, editionID)
+	if err != nil {
+		return nil, fmt.Errorf("states of the events: %w", err)
+	}
+	defer func() { _ = rows.Close() }() // read only
+	states := []StoryState{}
+	for rows.Next() {
+		var state StoryState
+		if err := rows.Scan(&state.ID, &state.Read, &state.Dismissed); err != nil {
+			return nil, fmt.Errorf("states of the events: %w", err)
+		}
+		states = append(states, state)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("states of the events: %w", err)
+	}
+	return states, nil
 }
 
 // KeptEdition returns the edition of date of userID, whole, or ErrNotFound: a day without edition,
@@ -105,7 +176,7 @@ func (s *Store) KeptEdition(ctx context.Context, userID, date string) (KeptEditi
 	if err != nil {
 		return KeptEdition{}, fmt.Errorf("read edition: %w", err)
 	}
-	stories, err := editionStories(ctx, tx, userID, ofEdition, id, sentences)
+	stories, states, err := editionStoriesWithStates(ctx, tx, userID, ofEdition, id, sentences)
 	if err != nil {
 		return KeptEdition{}, fmt.Errorf("read edition: %w", err)
 	}
@@ -115,6 +186,7 @@ func (s *Store) KeptEdition(ctx context.Context, userID, date string) (KeptEditi
 	kept := KeptEdition{
 		Edition: Edition{Date: head.Date, MadeAt: head.MadeAt, Unread: unread, Stories: stories},
 		ReadAt:  head.ReadAt,
+		States:  states,
 	}
 	if quiet.Valid {
 		kept.FollowedQuiet = &quiet.V
@@ -163,7 +235,7 @@ type storyScope struct{ stories, sentences string }
 
 // The statements of the events and of their sentences, but for the condition on edition_stories s.
 const (
-	storiesSelect = `SELECT s.id, s.section, COALESCE(s.title, ''), COALESCE(s.importance, ''), COALESCE(s.topic, ''), COALESCE(s.topic_name, ''),
+	storiesSelect = `SELECT s.id, s.read, s.dismissed, s.section, COALESCE(s.title, ''), COALESCE(s.importance, ''), COALESCE(s.topic, ''), COALESCE(s.topic_name, ''),
 		   COALESCE(l.follow_seq, 0), a.source, a.media, a.title, a.url, a.normalized_url, a.published_at, a.link_only
 		 FROM edition_stories s
 		 JOIN edition_articles a ON a.story_id = s.id AND a.user_id = s.user_id
@@ -188,40 +260,49 @@ var (
 // editionStories reads the events of userID that scope names by id, general news then tech watch,
 // each section in its order, with their articles and those of sentences, by the id of the event.
 func editionStories(ctx context.Context, tx *sql.Tx, userID string, scope storyScope, id int64, sentences map[int64][]EditionSentence) ([]EditionStory, error) {
+	stories, _, err := editionStoriesWithStates(ctx, tx, userID, scope, id, sentences)
+	return stories, err
+}
+
+// editionStoriesWithStates is editionStories, with the state of each event, in the same order.
+func editionStoriesWithStates(ctx context.Context, tx *sql.Tx, userID string, scope storyScope, id int64,
+	sentences map[int64][]EditionSentence,
+) ([]EditionStory, []StoryState, error) {
 	rows, err := tx.QueryContext(ctx, scope.stories, userID, id)
 	if err != nil {
-		return nil, fmt.Errorf("events: %w", err)
+		return nil, nil, fmt.Errorf("events: %w", err)
 	}
 	defer func() { _ = rows.Close() }() // read only
 	var (
 		stories []EditionStory
+		states  []StoryState
 		last    int64 // the ids start at 1
 	)
 	for rows.Next() {
 		var (
-			storyID   int64
+			state     StoryState
 			story     EditionStory
 			article   EditionArticle
 			published string
 		)
-		if err := rows.Scan(&storyID, &story.Section, &story.Title, &story.Importance, &story.Topic, &story.TopicName, &story.Follow,
+		if err := rows.Scan(&state.ID, &state.Read, &state.Dismissed, &story.Section, &story.Title, &story.Importance, &story.Topic, &story.TopicName, &story.Follow,
 			&article.Source, &article.Media, &article.Title, &article.URL, &article.NormalizedURL, &published, &article.LinkOnly); err != nil {
-			return nil, fmt.Errorf("events: %w", err)
+			return nil, nil, fmt.Errorf("events: %w", err)
 		}
 		if article.PublishedAt, err = parseTime(published); err != nil {
-			return nil, fmt.Errorf("events: %w", err)
+			return nil, nil, fmt.Errorf("events: %w", err)
 		}
-		if storyID != last {
-			story.Sentences = sentences[storyID]
-			stories, last = append(stories, story), storyID
+		if state.ID != last {
+			story.Sentences = sentences[state.ID]
+			stories, states, last = append(stories, story), append(states, state), state.ID
 		}
 		current := &stories[len(stories)-1]
 		current.Articles = append(current.Articles, article)
 	}
 	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("events: %w", err)
+		return nil, nil, fmt.Errorf("events: %w", err)
 	}
-	return stories, nil
+	return stories, states, nil
 }
 
 // editionSentences reads the sentences of the events of userID that scope names by id, by the id of
@@ -262,7 +343,9 @@ func editionSentences(ctx context.Context, tx *sql.Tx, userID string, scope stor
 
 // MarkEditionRead records that userID finished the edition of date, now by the store's clock, and
 // returns it as stored, or ErrNotFound: a day without edition, or another user's (RG-90). Only the
-// first mark writes: sent twice, or by two iPhones, it answers the first date (RG-123).
+// first mark writes: sent twice, or by two iPhones, it answers the first date (RG-123). The first
+// mark also makes every unread event of the edition read, in the same write; a later one changes no
+// event, so that one made unread after the finish stays so (edition-redesign design D5).
 func (s *Store) MarkEditionRead(ctx context.Context, userID, date string) (EditionHead, error) {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -270,20 +353,69 @@ func (s *Store) MarkEditionRead(ctx context.Context, userID, date string) (Editi
 	}
 	defer func() { _ = tx.Rollback() }() // no-op after Commit
 
-	if _, err := tx.ExecContext(ctx, `UPDATE editions SET read_at = ? WHERE user_id = ? AND date = ? AND read_at IS NULL`,
-		s.now().UTC().Format(TimeLayout), userID, date); err != nil {
+	result, err := tx.ExecContext(ctx, `UPDATE editions SET read_at = ? WHERE user_id = ? AND date = ? AND read_at IS NULL`,
+		s.now().UTC().Format(TimeLayout), userID, date)
+	if err != nil {
 		return EditionHead{}, fmt.Errorf("mark edition read: %w", err)
 	}
+	first, err := result.RowsAffected()
+	if err != nil {
+		return EditionHead{}, fmt.Errorf("mark edition read: %w", err)
+	}
+	if first > 0 {
+		if _, err := tx.ExecContext(ctx,
+			`UPDATE edition_stories SET read = 1
+			 WHERE user_id = ? AND read = 0 AND edition_id = (SELECT id FROM editions WHERE user_id = ? AND date = ?)`,
+			userID, userID, date); err != nil {
+			return EditionHead{}, fmt.Errorf("mark edition read: events: %w", err)
+		}
+	}
+	var id int64
 	head, err := scanEditionHead(tx.QueryRowContext(ctx,
-		`SELECT `+editionHeadColumns+` FROM editions WHERE user_id = ? AND date = ?`, userID, date).Scan)
+		`SELECT `+editionHeadColumns+`, id FROM editions WHERE user_id = ? AND date = ?`, userID, date).Scan, &id)
 	if errors.Is(err, sql.ErrNoRows) {
 		return EditionHead{}, ErrNotFound
 	}
 	if err != nil {
 		return EditionHead{}, fmt.Errorf("mark edition read: %w", err)
 	}
+	if head.States, err = storyStates(ctx, tx, userID, id); err != nil {
+		return EditionHead{}, fmt.Errorf("mark edition read: %w", err)
+	}
 	if err := tx.Commit(); err != nil {
 		return EditionHead{}, fmt.Errorf("mark edition read: %w", err)
 	}
 	return head, nil
+}
+
+// MarkEditionStory changes the fields of change of the event storyID of the edition of date of
+// userID made at change.MadeAt, in one statement, and returns its state as stored, or ErrNotFound: a
+// day without edition, another user's (RG-90), another making of the edition, or an event of
+// another edition (edition-redesign design D1). Only the fields sent change: for one field, the last
+// mark wins (RG-102, design D4). A dismissal also reads the event (RG-133). Nothing else of the
+// edition changes, nor any follow: a next step dismissed stays followed.
+func (s *Store) MarkEditionStory(ctx context.Context, userID, date string, storyID int64, change StoryChange) (StoryState, error) {
+	var state StoryState
+	err := s.db.QueryRowContext(ctx,
+		`UPDATE edition_stories
+		 SET dismissed = COALESCE(?1, dismissed), read = CASE WHEN ?1 = 1 THEN 1 ELSE COALESCE(?2, read) END
+		 WHERE user_id = ?3 AND id = ?4 AND edition_id = (SELECT id FROM editions WHERE user_id = ?3 AND date = ?5 AND made_at = ?6)
+		 RETURNING id, read, dismissed`,
+		nullBool(change.Dismissed), nullBool(change.Read), userID, storyID, date, change.MadeAt.UTC().Format(TimeLayout),
+	).Scan(&state.ID, &state.Read, &state.Dismissed)
+	if errors.Is(err, sql.ErrNoRows) {
+		return StoryState{}, ErrNotFound
+	}
+	if err != nil {
+		return StoryState{}, fmt.Errorf("mark event: %w", err)
+	}
+	return state, nil
+}
+
+// nullBool is value as SQLite reads it: 1, 0, or NULL for nil.
+func nullBool(value *bool) sql.Null[bool] {
+	if value == nil {
+		return sql.Null[bool]{}
+	}
+	return sql.Null[bool]{V: *value, Valid: true}
 }

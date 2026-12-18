@@ -18,10 +18,15 @@ type ReaderStore interface {
 	EditionHeads(ctx context.Context, userID, from, to string) ([]store.EditionHead, error)
 	KeptEdition(ctx context.Context, userID, date string) (store.KeptEdition, error)
 	MarkEditionRead(ctx context.Context, userID, date string) (store.EditionHead, error)
+	MarkEditionStory(ctx context.Context, userID, date string, storyID int64, change store.StoryChange) (store.StoryState, error)
+	EditionGestures(ctx context.Context, userID string) (store.EditionGestures, error)
+	SetEditionGestures(ctx context.Context, userID string, g store.EditionGestures) (store.EditionGestures, error)
 }
 
-// Reader reads the editions of a user and marks them read. It knows nothing of how they are made:
-// what is kept stays readable with the watch turned off.
+// Reader reads the editions of a user, marks them and their events read, and reads and changes the
+// swipe setting of the editions. It knows nothing of how they are made: what is kept stays readable
+// with the watch turned off, and nothing of the making reads what it marks (edition-redesign design
+// D6).
 type Reader struct {
 	store    ReaderStore
 	now      func() time.Time
@@ -49,6 +54,7 @@ type Reading struct {
 
 // Story is an event as it is shown.
 type Story struct {
+	ID         int64  // names it with the day and the making of its edition (edition-redesign design D1)
 	Title      string // its own, or the one of its first article
 	Importance string // as store.EditionStory.Importance
 	Topic      string // the name its topic had that morning, "" without any
@@ -78,21 +84,25 @@ func (r *Reader) Read(ctx context.Context, userID, date string) (Reading, error)
 		SourcesFailed: kept.Unread, FollowedQuiet: kept.FollowedQuiet,
 	}
 	words := 0
-	for _, s := range kept.Stories {
+	var followed, general, tech []store.StoryState
+	for i, s := range kept.Stories {
+		state := kept.States[i]
 		story := Story{
-			Title: shownTitle(s.Title, s.Articles[0]), Importance: s.Importance, Topic: s.TopicName,
+			ID: state.ID, Title: shownTitle(s.Title, s.Articles[0]), Importance: s.Importance, Topic: s.TopicName,
 			Sentences: s.Sentences, Articles: s.Articles, Follow: s.Continues,
 		}
 		words += shownWords(story.Title, story.Sentences)
 		switch {
 		case s.Continues != nil: // the store reads the general news first
-			reading.Followed = append(reading.Followed, story)
+			reading.Followed, followed = append(reading.Followed, story), append(followed, state)
 		case s.Section == store.SectionGeneral:
-			reading.General = append(reading.General, story)
+			reading.General, general = append(reading.General, story), append(general, state)
 		default:
-			reading.Tech = append(reading.Tech, story)
+			reading.Tech, tech = append(reading.Tech, story), append(tech, state)
 		}
 	}
+	// In the order of the edition, as the list gives them (store.EditionHead.States).
+	reading.States = append(append(append([]store.StoryState{}, followed...), general...), tech...)
 	if len(kept.Stories) > 0 {
 		minutes := max(1, (words+wordsPerMinute-1)/wordsPerMinute)
 		reading.Minutes = &minutes
@@ -104,6 +114,22 @@ func (r *Reader) Read(ctx context.Context, userID, date string) (Reading, error)
 // it with the date of its first mark (RG-123), or store.ErrNotFound.
 func (r *Reader) MarkRead(ctx context.Context, userID, date string) (store.EditionHead, error) {
 	return r.store.MarkEditionRead(ctx, userID, date)
+}
+
+// MarkStory changes the fields of change of the event storyID of the edition of date (YYYY-MM-DD) of
+// userID, and returns its state, or store.ErrNotFound (edition-redesign design D1, D4).
+func (r *Reader) MarkStory(ctx context.Context, userID, date string, storyID int64, change store.StoryChange) (store.StoryState, error) {
+	return r.store.MarkEditionStory(ctx, userID, date, storyID, change)
+}
+
+// Gestures returns the swipe setting of userID, the defaults when never changed (RG-134).
+func (r *Reader) Gestures(ctx context.Context, userID string) (store.EditionGestures, error) {
+	return r.store.EditionGestures(ctx, userID)
+}
+
+// SetGestures replaces the swipe setting of userID and returns it as stored (RG-134).
+func (r *Reader) SetGestures(ctx context.Context, userID string, g store.EditionGestures) (store.EditionGestures, error) {
+	return r.store.SetEditionGestures(ctx, userID, g)
 }
 
 // shownTitle is the title an event is shown with: its own, or the one of its first article.

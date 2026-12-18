@@ -146,6 +146,8 @@ func TestStrictJSONBodiesMemberNames(t *testing.T) {
 			"section", `"general"`, nil,
 		},
 		{changeFollowPattern, `{"stopped": true}`, "stopped", "true", nil},
+		{markEditionStoryPattern, `{"made_at": "2026-12-17T04:05:00Z", "read": true}`, "read", "true", nil},
+		{setEditionGesturesPattern, `{"right": "read", "left": "none"}`, "left", `"none"`, nil},
 	}
 	covered := map[string]bool{}
 	for _, b := range bodies {

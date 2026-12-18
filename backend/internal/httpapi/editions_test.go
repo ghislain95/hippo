@@ -242,6 +242,8 @@ func TestListEditions(t *testing.T) {
 			for what, resp := range map[string]*http.Response{
 				"the list": f.get(t, "/api/editions", testToken), "the edition": f.get(t, editionPath(december(16)), testToken),
 				"the mark": f.putRead(t, december(16)),
+				"the mark of an event": f.patchStory(t, testToken, december(16), f.statedEditionOf(t, december(16)).ids()[0],
+					markBody(time.Date(2026, 12, 16, 4, 5, 0, 0, time.UTC), `"read":true`)),
 			} {
 				if got := resp.Header.Get("Cache-Control"); resp.StatusCode != http.StatusOK || got != "no-store" {
 					t.Errorf("%s: status %d, Cache-Control %q; want 200 and no-store", what, resp.StatusCode, got)
@@ -253,13 +255,14 @@ func TestListEditions(t *testing.T) {
 			const word = "zibeline"
 			f := newFixture(t)
 			f.logLevel.Set(slog.LevelDebug)
-			f.madeEdition(t, december(13), storyHolding(word))
+			madeAt := f.madeEdition(t, december(13), storyHolding(word))
 			f.clock.Set(dec16(7, 0))
 			f.editions(t)
 			if _, raw := wantBody[editionBody](t, f.get(t, editionPath(december(13)), testToken), "Edition"); bytes.Count(raw, []byte(word)) != 5 {
 				t.Fatalf("the edition does not hold the word in its title, its sentence and its article: %s", raw)
 			}
 			f.markRead(t, december(13))
+			f.markStory(t, december(13), madeAt, f.statedEditionOf(t, december(13)).ids()[0], `"dismissed":true`)
 			assertProblem(t, f.get(t, editionPath(december(14)), testToken), http.StatusNotFound)
 
 			logs := f.logs.String()
@@ -270,7 +273,8 @@ func TestListEditions(t *testing.T) {
 				}
 			}
 			for route, want := range map[string]int{
-				"GET /api/editions": 1, "GET /api/editions/{date}": 2, "PUT /api/editions/{date}/read": 1,
+				"GET /api/editions": 1, "GET /api/editions/{date}": 3, "PUT /api/editions/{date}/read": 1,
+				"PATCH /api/editions/{date}/stories/{story_id}": 1,
 			} {
 				if got := strings.Count(logs, `"route":"`+route+`"`); got != want {
 					t.Errorf("%d log lines of %s, want %d: the test would prove less\n%s", got, route, want, logs)
@@ -305,9 +309,10 @@ func TestGetEdition(t *testing.T) {
 			}
 			if err := json.Unmarshal([]byte(`{
 				"date": "2026-12-16", "made_at": "`+madeAt.Format(time.RFC3339)+`", "read_at": null, "sources_failed": false, "reading_minutes": 1,
+				"story_states": [{"id": 1, "read": false, "dismissed": false}, {"id": 2, "read": false, "dismissed": false}],
 				"followed": [], "followed_quiet": 0,
 				"general": [{
-					"title": "Valdorme vide son barrage", "importance": "important", "topic": null, "follow": null,
+					"id": 1, "title": "Valdorme vide son barrage", "importance": "important", "topic": null, "follow": null,
 					"sentences": [
 						{"text": "Le barrage de Valdorme est vide.", "kind": "fact", "sources": [1, 2]},
 						{"text": "Les travaux durent 3 mois.", "kind": "fact", "sources": [2]}
@@ -318,7 +323,7 @@ func TestGetEdition(t *testing.T) {
 					]
 				}],
 				"tech": [{
-					"title": "Brumal 5 est sorti", "importance": null, "topic": "Java et JVM", "follow": null,
+					"id": 2, "title": "Brumal 5 est sorti", "importance": null, "topic": "Java et JVM", "follow": null,
 					"sentences": [{"text": "Brumal 5 demande moins de mémoire.", "kind": "fact", "sources": [1]}],
 					"articles": [{"media": "Octet", "title": "Titre c", "url": "https://example.com/c", "link_only": false}]
 				}]
@@ -441,7 +446,10 @@ func TestGetEdition(t *testing.T) {
 			f := newFixture(t)
 			f.clock.Set(dec16(7, 0))
 			path := editionPath(december(14))
-			for _, resp := range []*http.Response{f.get(t, path, testToken), f.putRead(t, december(14))} {
+			for _, resp := range []*http.Response{
+				f.get(t, path, testToken), f.putRead(t, december(14)),
+				f.patchStory(t, testToken, december(14), 1, markBody(dec16(5, 5), `"read":true`)),
+			} {
 				if problem := assertProblem(t, resp, http.StatusNotFound); problem.Type != "about:blank" {
 					t.Errorf("problem = %+v, want about:blank", problem)
 				}
@@ -454,7 +462,9 @@ func TestGetEdition(t *testing.T) {
 		t.Run("A day that is not a date answers 400", func(t *testing.T) {
 			f := newFixture(t)
 			for _, day := range []string{"hier", "2026-02-30"} {
-				for _, resp := range []*http.Response{f.get(t, editionPath(day), testToken), f.putRead(t, day)} {
+				for _, resp := range []*http.Response{
+					f.get(t, editionPath(day), testToken), f.putRead(t, day), f.patchStory(t, testToken, day, 1, markBody(dec16(5, 5), `"read":true`)),
+				} {
 					if problem := assertProblem(t, resp, http.StatusBadRequest); problem.Type != "about:blank" {
 						t.Errorf("%s: problem = %+v, want about:blank", day, problem)
 					}

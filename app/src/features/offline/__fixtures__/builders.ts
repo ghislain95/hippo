@@ -207,6 +207,7 @@ export function lastPage(content: PageContent, token: string): SyncPage {
 /** An event of two sentences, told by two articles of fictitious media. */
 export function anEditionStory(overrides: Partial<EditionStory> = {}): EditionStory {
   return {
+    id: 1,
     title: 'Arvenel : le budget adopté après trois semaines',
     importance: 'notable',
     topic: null,
@@ -235,10 +236,11 @@ export function anEditionStory(overrides: Partial<EditionStory> = {}): EditionSt
 
 /** The edition of `date` (YYYY-MM-DD), not read, made at 04:10 UTC; its only title holds its day. */
 export function anEdition(date: Edition['date'], overrides: Partial<Edition> = {}): Edition {
-  return {
+  const edition: Edition = {
     date,
     made_at: `${date}T04:10:00Z`,
     read_at: null,
+    story_states: [],
     sources_failed: false,
     reading_minutes: 1,
     followed: [],
@@ -247,14 +249,25 @@ export function anEdition(date: Edition['date'], overrides: Partial<Edition> = {
     tech: [],
     ...overrides,
   };
+  return { ...edition, story_states: overrides.story_states ?? statesOf(edition) };
+}
+
+/**
+ * The states the server answers of `edition`: every event unread until the edition is finished. A
+ * malformed event (a test's `null`) has none.
+ */
+function statesOf({ followed, general, tech, read_at }: Edition): Edition['story_states'] {
+  return [...followed, ...general, ...tech].flatMap((story: EditionStory | null) =>
+    story ? [{ id: story.id, read: read_at !== null, dismissed: false }] : [],
+  );
 }
 
 /** The title of the one event of `anEdition(date)`. */
 export const titleOfDay = (date: Edition['date']) => `Arvenel au matin du ${date}`;
 
 /** What the list answers of an edition. */
-export function headOf({ date, made_at, read_at }: Edition): EditionHead {
-  return { date, made_at, read_at };
+export function headOf({ date, made_at, read_at, story_states }: Edition): EditionHead {
+  return { date, made_at, read_at, story_states };
 }
 
 /** A line of the shopping list typed by hand, not ticked. */

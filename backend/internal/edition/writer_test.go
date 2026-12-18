@@ -18,6 +18,15 @@ type fakeWriter struct {
 	sorts   []edition.SortRequest
 	writes  []edition.WriteRequest
 	userIDs []string // of every request
+	// requests are every request, with its user, in the order they were sent.
+	requests []writerRequest
+}
+
+// writerRequest is a request to the fake AI and the user it was sent for.
+type writerRequest struct {
+	userID string
+	sort   *edition.SortRequest
+	write  *edition.WriteRequest
 }
 
 func (w *fakeWriter) Sort(ctx context.Context, userID string, req edition.SortRequest) (edition.Sorting, error) {
@@ -25,6 +34,7 @@ func (w *fakeWriter) Sort(ctx context.Context, userID string, req edition.SortRe
 		return edition.Sorting{}, edition.ErrSilent // as the real one: nothing leaves
 	}
 	w.sorts, w.userIDs = append(w.sorts, req), append(w.userIDs, userID)
+	w.requests = append(w.requests, writerRequest{userID: userID, sort: &req})
 	if answer := w.sort[req.Section]; answer != nil {
 		return answer(ctx, req)
 	}
@@ -36,6 +46,7 @@ func (w *fakeWriter) Write(ctx context.Context, userID string, req edition.Write
 		return nil, edition.ErrSilent
 	}
 	w.writes, w.userIDs = append(w.writes, req), append(w.userIDs, userID)
+	w.requests = append(w.requests, writerRequest{userID: userID, write: &req})
 	if answer := w.write[req.Section]; answer != nil {
 		return answer(ctx, req)
 	}

@@ -5,22 +5,22 @@ Tests first: each scenario is one test, written, seen failing, then made to pass
 ## 1. Rules, vocabulary, contract and migration
 
 - [x] 1.1 `docs/metier.md`: RG-122 and RG-123 rewritten, RG-133 and RG-134 added, RG-125, RG-128 and RG-129 retouched, dated 18 December 2026; `docs/glossary.md`: the terms of « Vocabulary », and « Pastille « accepte l'IA » » marked removed by this change; E8-07 in `docs/backlog.md`. Verify `make check-docs`.
-- [ ] 1.2 `api/openapi.yaml` (D1, D3, D4, D9): `EditionStory.id`; `EditionStoryState`; `EditionHead.story_states`, `Edition.story_states`; parameter `StoryId`; `markEditionStory` with `EditionStoryChange` and its statuses; the description of `markEditionRead`, `listEditions` and `Edition`; `getEditionGestures`, `setEditionGestures`, `EditionGestures`, `EditionGestureAction`; version 0.19.0. `make generate`, `make lint-api`, `make check-generated`.
-- [ ] 1.3 `00028_edition_redesign.sql` (D2) and `latestVersion`. Tests on the pinned driver: the `CHECK` refuses a `read` of 2 and an unknown action; the scenario « The update reads the events of a finished edition ».
+- [x] 1.2 `api/openapi.yaml` (D1, D3, D4, D9): `EditionStory.id`; `EditionStoryState`; `EditionHead.story_states`, `Edition.story_states`; parameter `StoryId`; `markEditionStory` with `EditionStoryChange` and its statuses; the description of `markEditionRead`, `listEditions` and `Edition`; `getEditionGestures`, `setEditionGestures`, `EditionGestures`, `EditionGestureAction`; version 0.19.0. `make generate`, `make lint-api`, `make check-generated`.
+- [x] 1.3 `00028_edition_redesign.sql` (D2) and `latestVersion`. Tests on the pinned driver: the `CHECK` refuses a `read` of 2 and an unknown action; the scenario « The update reads the events of a finished edition ».
 
 ## 2. Backend: the state of the events
 
-- [ ] 2.1 `store/editions_read.go`: `story_states` in `EditionHeads`, `KeptEdition`, and the id of each event (D1, D3). The two scenarios of « Each event of an edition is named and tells its state ».
-- [ ] 2.2 `store.MarkEditionStory` (D1, D4): the six scenarios of « An event is marked read, unread, dismissed or put back », the two of « Dismissing an event marks it read », the two of « A mark names an event of the edition as it was made ».
-- [ ] 2.3 `store.MarkEditionRead` reads the unread events at the first finish only, in its transaction (D5): the six scenarios of « An edition is marked read once ».
-- [ ] 2.4 `httpapi/editions.go`: `markEditionStory`, `story_states` in the three answers. The scenario of « A mark that breaks the contract is refused », the two of « An unknown edition is not found », the three of « The editions of another user are out of reach » (the isolation sweep gains `markEditionStory`), the one of « Nothing is left of a deleted edition », the two of « No cache and no log keeps an edition ».
-- [ ] 2.5 `internal/edition` test (D6): « The next edition is made as if nothing were dismissed », with the fake analyzer.
-- [ ] 2.6 `docs/spec-v1.md` (« Modèle de données », « API REST », « Édition du matin »: the state of the events), the mandatory isolation test listed in `docs/dev/testing.md` if it names the operations. `code-reviewer` on the slice, then the commit.
+- [x] 2.1 `store/editions_read.go`: `story_states` in `EditionHeads`, `KeptEdition`, and the id of each event (D1, D3). The two scenarios of « Each event of an edition is named and tells its state ».
+- [x] 2.2 `store.MarkEditionStory` (D1, D4): the six scenarios of « An event is marked read, unread, dismissed or put back », the two of « Dismissing an event marks it read », the two of « A mark names an event of the edition as it was made ».
+- [x] 2.3 `store.MarkEditionRead` reads the unread events at the first finish only, in its transaction (D5): the six scenarios of « An edition is marked read once ».
+- [x] 2.4 `httpapi/editions.go`: `markEditionStory`, `story_states` in the three answers. The scenario of « A mark that breaks the contract is refused », the two of « An unknown edition is not found », the three of « The editions of another user are out of reach » (the isolation sweep gains `markEditionStory`), the one of « Nothing is left of a deleted edition », the two of « No cache and no log keeps an edition ».
+- [x] 2.5 `internal/edition` test (D6): « The next edition is made as if nothing were dismissed », with the fake analyzer.
+- [x] 2.6 `docs/spec-v1.md` (« Modèle de données », « API REST », « Édition du matin »: the state of the events), the mandatory isolation test listed in `docs/dev/testing.md` if it names the operations. `code-reviewer` on the slice, then the commit.
 
 ## 3. Backend: the swipe setting
 
-- [ ] 3.1 `store/edition_gestures.go` (D2, D13): read with the defaults, write in one statement. `httpapi`: `getEditionGestures`, `setEditionGestures`. The scenario of « The swipe setting is read from the server », the two of « The swipe setting is changed whole », the one of « The swipe setting of another user is out of reach » (the isolation sweep gains both operations).
-- [ ] 3.2 `docs/spec-v1.md` (API, model: `edition_gestures`). `code-reviewer` on the slice, then the commit.
+- [x] 3.1 `store/edition_gestures.go` (D2, D13): read with the defaults, write in one statement. `httpapi`: `getEditionGestures`, `setEditionGestures`. The scenario of « The swipe setting is read from the server », the two of « The swipe setting is changed whole », the one of « The swipe setting of another user is out of reach » (the isolation sweep gains both operations).
+- [x] 3.2 `docs/spec-v1.md` (API, model: `edition_gestures`). `code-reviewer` on the slice, then the commit.
 
 ## 4. App: the copy and the queue
 

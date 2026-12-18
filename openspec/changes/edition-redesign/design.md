@@ -24,7 +24,7 @@ See `proposal.md` for the why. Today (after `news-follow`, `main` at 593deab):
   - `markEditionRead`: its description says that the first finish makes the unread events read; it answers `EditionHead` with `story_states`.
   - `getEditionGestures` / `setEditionGestures`: `GET` / `PUT /api/news/gestures`, schema `EditionGestures` `{right, left}` of `EditionGestureAction` (`read`, `keep`, `follow`, `dismiss`, `none`), tag `news`, `no-store`.
 - **Migration** `000NN_edition_redesign.sql` (NN = 28 today, D2).
-- **Backend**: `internal/store` (`editions_read.go`: the state columns read with the events and the heads, `MarkEditionStory`, `MarkEditionRead` in one transaction; new `edition_gestures.go`), `internal/httpapi` (`editions.go`, new `gestures.go` or in `news.go`; isolation sweep), `cmd/hippo` nothing. `internal/edition` and `internal/news` untouched: nothing of the making reads the new columns (D6).
+- **Backend**: `internal/store` (`editions_read.go`: the state columns read with the events and the heads, `MarkEditionStory`, `MarkEditionRead` in one transaction; new `edition_gestures.go`), `internal/httpapi` (`editions.go`, new `gestures.go`; isolation sweep), `cmd/hippo` nothing. `internal/edition/reader.go` (the reading side only) passes the marks and the setting through; nothing of the making in `internal/edition` or `internal/news` reads the new columns (D6).
 - **App**: `src/features/edition/` (new `StoryRow`, `StoryScreen` and its parts, `SwipeRow`/`useSwipe`, `DismissedLine`, `storyActions.ts`, `navigation.ts`; `shown.ts`; removed `StoryText`, `SourceLinks`, `AiMark`, `aiMark.test.tsx`, unfolding in `StoryRow`), `src/features/offline/` (`editions.ts`, `schema.ts` version 7, `queue/StoryMarks.ts`, `queue/queueSchema.ts` version 6, `replay.ts`, `gestures.ts`, `useEditions.ts`, new `useGestures.ts`), `src/features/settings/` (`GesturesSection.tsx`, route of the choice), `src/ui/Toast.tsx` (+ `ToastProvider` in `_layout.tsx`), routes `src/app/(tabs)/(today)/editions/[date]/index.tsx` (moved from `[date].tsx`), `editions/[date]/[story].tsx`, `src/app/gesture-side.tsx` (sheet), `(today,library)/_layout.tsx`.
 - **Prompt and fiche schemas**: none. No eval run.
 
@@ -50,7 +50,7 @@ CREATE TABLE edition_gestures (
 ) STRICT, WITHOUT ROWID;
 ```
 
-(`right` and `left` are SQLite keywords in joins: the store quotes them, or the columns are named `right_action`, `left_action`; the implementer picks one and says it here.) Not synced: no `change_seq`, no tombstone, no sequence advanced. The columns are deleted with their row when the edition is deleted (RG-124: no reading date, no mark left). No `read_at` per event: nothing needs the date, and RG-124 asks for less. No row means the defaults (D9): the server writes a row only when the user changes the setting. A table of its own rather than columns on `users`: `users` holds identity, and a later setting will not have to share its migration. `SetEditionGestures` is one `INSERT … ON CONFLICT (user_id) DO UPDATE`.
+(`right` and `left` are SQLite keywords in joins: the columns are named `right_action` and `left_action`, chosen at implementation; the API keeps `right` and `left`.) Not synced: no `change_seq`, no tombstone, no sequence advanced. The columns are deleted with their row when the edition is deleted (RG-124: no reading date, no mark left). No `read_at` per event: nothing needs the date, and RG-124 asks for less. No row means the defaults (D9): the server writes a row only when the user changes the setting. A table of its own rather than columns on `users`: `users` holds identity, and a later setting will not have to share its migration. `SetEditionGestures` is one `INSERT … ON CONFLICT (user_id) DO UPDATE`.
 
 ### D3. The other iPhone learns the state from the list it already asks
 
@@ -110,6 +110,17 @@ Copy version 7: column `states` on `editions` (JSON of `story_states`, null unti
 ### D16. Numbers to settle just before the merge
 
 Migration `00028`, contract `0.19.0`, copy version 7, queue version 6, story E8-07: those of `main` on 18 December 2026. Before the merge, `git fetch` and take the next free ones from `main` (rename the migration file, `latestVersion`, the versions, the tests that name them).
+
+## Implementation notes (2026-12-18, backend)
+
+Where the backend departs from, or settles, what is written above:
+
+- **Through `edition.Reader`**: the handlers reach the marks and the setting through the `Editions` interface (`MarkStory`, `Gestures`, `SetGestures`), which `edition.Reader` passes to the store, rather than a second interface wired in `cmd/hippo`. `cmd/hippo` stays untouched; `internal/edition/reader.go` changes (the reading side: `Story.ID`, `Reading.States`), the making does not.
+- **The state beside the events**: `store.KeptEdition.States` holds one `StoryState` per `Stories`, in the same order, and `store.EditionHead.States` the order of the edition; `store.EditionStory`, which `SaveEdition` writes, gains no field.
+- **Defaults in the store**: `store.EditionGestures` answers `DefaultEditionGestures()` (`read`, `dismiss`) without a row; `dismissed ⇒ read` is applied by the `UPDATE` itself (`MarkEditionStory`), and the pair `{dismissed: true, read: false}` refused `400` by the handler before.
+- **Problem `instance`** of a mark: the path of the request, as for the editions, so that the sweep finds nothing of the other user in it.
+- **Generated enum names**: the value `none` of `EditionGestureAction` collides with the one of `ExtractionMode`, so oapi-codegen now prefixes the constants of `ExtractionMode` (`ExtractionModeFull`); `httpapi/items.go` follows (one line).
+- **`story_states` bounded**: `maxItems: 30` (10 + 10 + 10).
 
 ## Adversarial pass (2026-12-18)
 

@@ -389,8 +389,9 @@ export interface paths {
          *     off. A day without edition is not filled.
          *
          *     It tells what changed without sending any edition again: an edition never changes once
-         *     made, but for `read_at`. An edition of a day the app holds with another `made_at` was
-         *     made again, after a backup was put back.
+         *     made, but for `read_at` and `story_states`, which each head carries whole (RG-122, RG-123,
+         *     RG-133). An edition of a day the app holds with another `made_at` was made again, after a
+         *     backup was put back.
          *
          *     The editions are apart from `syncChanges`, which answers nothing of them (RG-113). Not
          *     paginated: 7 at most.
@@ -443,10 +444,12 @@ export interface paths {
         get?: never;
         /**
          * Mark an edition as read
-         * @description Records that the user finished the edition (RG-123), at the server's time. Sent again, by
-         *     this iPhone or another one, it answers the same and keeps the first date. Any edition
-         *     still kept can be marked, even one that `listEditions` no longer holds. Nothing else of
-         *     the edition changes, nor the date of the last review (RG-71). No body.
+         * @description Records that the user finished the edition (RG-123), at the server's time. The first time,
+         *     it also makes every unread event of the edition read, in the same write; a dismissed event
+         *     stays dismissed. Sent again, by this iPhone or another one, it answers the same, keeps the
+         *     first date and changes no event: an event made unread after the finish stays so. Any
+         *     edition still kept can be marked, even one that `listEditions` no longer holds. Nothing
+         *     else of the edition changes, nor the date of the last review (RG-71). No body.
          */
         put: operations["markEditionRead"];
         post?: never;
@@ -454,6 +457,44 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/editions/{date}/stories/{story_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The day of the edition, in Paris. */
+                date: components["parameters"]["EditionDate"];
+                /** @description The `id` of an event of the edition (`EditionStory.id`). */
+                story_id: components["parameters"]["StoryId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Mark an event of an edition read, unread, dismissed or put back
+         * @description Changes the state of the event `story_id` of the edition of `date` made at `made_at`
+         *     (RG-123, RG-133): only the fields sent change. `dismissed` true also makes the event read,
+         *     whether `read` is sent or not; `dismissed` false puts it back and leaves `read` as it is.
+         *     The same body sent again answers the same; for one field, the last request received wins
+         *     (RG-102). Nothing else of the edition changes, nor its `read_at`, nor any follow: a next
+         *     step dismissed stays followed. A dismissal is a mask: the making of the next editions never
+         *     reads it (RG-133).
+         *
+         *     Refusals: `400 about:blank` for a body that breaks this contract (no `made_at`, neither
+         *     `read` nor `dismissed`, an undeclared member, a value that is not a boolean, `dismissed`
+         *     true with `read` false) or a `story_id` that is not a whole number from 1; `404
+         *     about:blank` for a day without edition of the user, an edition deleted or of another user,
+         *     a `made_at` that is not the one of the edition, or an event that is not one of that
+         *     edition (RG-90). Nothing is written then.
+         */
+        patch: operations["markEditionStory"];
         trace?: never;
     };
     "/api/follows": {
@@ -561,6 +602,36 @@ export interface paths {
          */
         get: operations["getNewsChoices"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/news/gestures": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The swipe setting of the editions
+         * @description The action of each side of a swipe on an event of an edition (RG-134). A user who never
+         *     changed it gets `right` `read` and `left` `dismiss`. One setting for every iPhone of the
+         *     user; apart from `syncChanges`.
+         */
+        get: operations["getEditionGestures"];
+        /**
+         * Change the swipe setting of the editions
+         * @description Replaces the setting whole, both sides at once (RG-134); the same action may be on both
+         *     sides. The same body sent again answers the same. The app changes it online only.
+         *
+         *     Refusals: `400 about:blank` for a body that breaks this contract (a side missing, an action
+         *     that is not one of the five, an undeclared member). Nothing is written then.
+         */
+        put: operations["setEditionGestures"];
         post?: never;
         delete?: never;
         options?: never;
@@ -1837,7 +1908,7 @@ export interface components {
              */
             last_review_at: string;
         };
-        /** @description A morning edition, without what it tells. */
+        /** @description A morning edition, without what it tells, with the state of its events. */
         EditionHead: {
             /**
              * Format: date
@@ -1854,12 +1925,14 @@ export interface components {
              * @description When the user first marked the edition read (RG-123); null until then.
              */
             read_at: string | null;
+            /** @description Every event of the edition, in the order of the edition (`followed`, `general`, then `tech`), with whether it is read and dismissed (RG-123, RG-133); empty for an edition without any event. Nothing of what the events tell. */
+            story_states: components["schemas"]["EditionStoryState"][];
         };
         EditionList: {
             /** @description The latest first. */
             editions: components["schemas"]["EditionHead"][];
         };
-        /** @description A morning edition, whole. It holds public articles only, and never changes but for `read_at`. */
+        /** @description A morning edition, whole. It holds public articles only, and never changes but for `read_at` and `story_states`. */
         Edition: {
             /**
              * Format: date
@@ -1876,6 +1949,8 @@ export interface components {
              * @description When the user first marked the edition read (RG-123); null until then.
              */
             read_at: string | null;
+            /** @description As `EditionHead.story_states`, one for each event of `followed`, `general` and `tech`, in that order. */
+            story_states: components["schemas"]["EditionStoryState"][];
             /** @description True when no source could be read since the edition before, which tells an empty edition from the one of a calm day (RG-114). */
             sources_failed: boolean;
             /** @description Reading time of the titles and the sentences, at the speed of RG-25, rounded up, the next steps of `followed` included; null without any event. */
@@ -1896,6 +1971,11 @@ export interface components {
         EditionImportance: "info" | "notable" | "important" | "major";
         /** @description An event of an edition, told by one article or more. */
         EditionStory: {
+            /**
+             * Format: int64
+             * @description Names the event for as long as its edition is kept, with the edition's day and `made_at` (`markEditionStory`); an edition made again has other ids.
+             */
+            id: number;
             /** @description The title to show - the one written for the event, else the one of its first article. */
             title: string;
             /** @description Null in the tech watch, and for an event the AI did not judge. */
@@ -1925,6 +2005,39 @@ export interface components {
          * @enum {string}
          */
         EditionSection: "general" | "tech";
+        /** @description The state of an event of an edition (RG-123, RG-133), apart from what it tells. */
+        EditionStoryState: {
+            /**
+             * Format: int64
+             * @description The `id` of the event.
+             */
+            id: number;
+            /** @description The user read it, by its screen, a gesture or the finish of the edition. */
+            read: boolean;
+            /** @description « Pas pour moi » - a mask on the event, read by nothing of the making of the next editions (RG-133). A dismissed event is read. */
+            dismissed: boolean;
+        };
+        /** @description What a gesture changes of an event (RG-123, RG-133): only the fields sent. `dismissed` true with `read` false is refused. */
+        EditionStoryChange: {
+            /**
+             * Format: date-time
+             * @description The `made_at` of the edition the event is of; another value is another edition (`404`).
+             */
+            made_at: string;
+            read?: boolean;
+            /** @description True also makes the event read; false puts it back, its `read` as it is. */
+            dismissed?: boolean;
+        };
+        /** @description The action of each side of a swipe on an event of an edition (RG-134). */
+        EditionGestures: {
+            right: components["schemas"]["EditionGestureAction"];
+            left: components["schemas"]["EditionGestureAction"];
+        };
+        /**
+         * @description `read` toggles read and unread, `keep` keeps the article proposed or undoes it, `follow` follows or stops, `dismiss` is « Pas pour moi », `none` leaves the side still (RG-134).
+         * @enum {string}
+         */
+        EditionGestureAction: "read" | "keep" | "follow" | "dismiss" | "none";
         /** @description The followed event a next step continues, as the thread was when the step was added. */
         EditionFollow: {
             id: components["schemas"]["Ulid"];
@@ -2652,6 +2765,8 @@ export interface components {
         FeedId: number;
         /** @description The day of the edition, in Paris. */
         EditionDate: string;
+        /** @description The `id` of an event of the edition (`EditionStory.id`). */
+        StoryId: number;
         /** @description The identifier of a followed event, chosen by the app. */
         FollowId: components["schemas"]["Ulid"];
     };
@@ -3072,7 +3187,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The edition marked, without what it tells. */
+            /** @description The edition marked, without what it tells, with the state of its events. */
             200: {
                 headers: {
                     /** @description Always `no-store`. */
@@ -3084,6 +3199,41 @@ export interface operations {
                 };
             };
             400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    markEditionStory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The day of the edition, in Paris. */
+                date: components["parameters"]["EditionDate"];
+                /** @description The `id` of an event of the edition (`EditionStory.id`). */
+                story_id: components["parameters"]["StoryId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EditionStoryChange"];
+            };
+        };
+        responses: {
+            /** @description The state of the event, changed. */
+            200: {
+                headers: {
+                    /** @description Always `no-store`. */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EditionStoryState"];
+                };
+            };
+            /** @description `about:blank` for a body or a `story_id` that breaks this contract. */
+            400: components["responses"]["Problem"];
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
         };
@@ -3236,6 +3386,58 @@ export interface operations {
                     "application/json": components["schemas"]["NewsChoices"];
                 };
             };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    getEditionGestures: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The setting. */
+            200: {
+                headers: {
+                    /** @description Always `no-store`. */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EditionGestures"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setEditionGestures: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EditionGestures"];
+            };
+        };
+        responses: {
+            /** @description The setting, stored. */
+            200: {
+                headers: {
+                    /** @description Always `no-store`. */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EditionGestures"];
+                };
+            };
+            /** @description `about:blank` for a body that breaks this contract. */
+            400: components["responses"]["Problem"];
             401: components["responses"]["Unauthorized"];
         };
     };

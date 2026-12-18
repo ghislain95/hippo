@@ -286,7 +286,7 @@ func reelSourcesOf(item store.Item) *ReelSources {
 		return nil
 	}
 	return &ReelSources{
-		Caption: item.ExtractionMode != nil && *item.ExtractionMode == string(Full),
+		Caption: item.ExtractionMode != nil && *item.ExtractionMode == string(ExtractionModeFull),
 		Voice:   ReelSourcesVoice(*item.VoiceOutcome),
 		InFiche: *item.VoiceOutcome == store.VoiceRead && item.FicheJSON != nil && item.AnalyzedAt != nil &&
 			item.VoiceAt != nil && !item.VoiceAt.After(*item.AnalyzedAt),

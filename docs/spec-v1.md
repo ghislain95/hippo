@@ -387,6 +387,10 @@ Tous les champs sont `NOT NULL`. Index `analysis_calls_user_created` sur `(user_
 | importance | TEXT, nullable | `info`, `notable`, `important` ou `major` (RG-117) ; Actualités seulement |
 | topic | TEXT, nullable | Clé du **thème suivi** (RG-118), 40 caractères au plus ; Ta veille seulement. `theme-1`, `theme-2`… pour un thème créé par l'utilisateur |
 | topic_name | TEXT, nullable | Nom du thème ce matin-là (RG-126), 1 à 40 caractères. La migration l'a écrit pour les cinq thèmes de départ ; nul pour une clé qu'elle ne connaît pas |
+| read | INTEGER (0/1) | **Événement lu** (RG-123) : par son écran, un geste ou « J'ai terminé ». Ajouté par E8-07 (change `edition-redesign`, migration `00028_edition_redesign.sql`), à 1 pour les événements des éditions déjà lues |
+| dismissed | INTEGER (0/1) | **Événement écarté** (« Pas pour moi », RG-133) : un masque, que rien de la fabrication des éditions ne lit. Même migration, à 0 |
+
+L'`id` d'un événement le nomme dans l'API (`EditionStory.id`), avec le jour et le `made_at` de son édition (change `edition-redesign`, design D1). Ses deux états partent avec la ligne quand l'édition est supprimée : ni date de lecture, ni marque ne restent (RG-124).
 
 **edition_articles** — les articles d'un groupe, créée par la même migration. Clé primaire `(story_id, position)`, sans `id`.
 
@@ -457,6 +461,13 @@ Tous les champs sont `NOT NULL`. Index `analysis_calls_user_created` sur `(user_
 - Les trois tables sont `STRICT` et non synchronisées ; aucune écriture n'avance la séquence. Leurs clés composites lient chaque ligne à l'utilisateur de la nouvelle suivie (RG-90).
 - Le fil est une copie, comme `edition_articles` : il garde ce que les éditions ont dit de l'événement après leur suppression (RG-124, ADR-0048). Une suite est écrite après les autres événements de sa section.
 - Une nouvelle suivie n'est pas un élément : rien d'elle n'est dans la recherche, la synchronisation, l'export ni le batch de la nuit.
+
+**edition_gestures** — les **gestes de l'édition** d'un utilisateur (RG-134), créée par E8-07 (change `edition-redesign`, migration `00028_edition_redesign.sql`). Une ligne pour un utilisateur qui a changé le réglage ; sans ligne, les valeurs par défaut : `read` à droite, `dismiss` à gauche. `STRICT, WITHOUT ROWID`, non synchronisée.
+
+| Champ | Type | Rôle |
+| --- | --- | --- |
+| user_id | TEXT | Clé primaire et propriétaire |
+| right_action, left_action | TEXT | Action du balayage vers la droite et vers la gauche : `read`, `keep`, `follow`, `dismiss` ou `none`. Nommées ainsi parce que `RIGHT` et `LEFT` sont des mots réservés de SQLite |
 
 **edition_calls** — les **appels d'édition** (RG-121, [ADR-0044](adr/0044-edition-en-appels-directs.md)), créée par E8-02 (change `news-writing`, migration `00019_edition_calls.sql`). Une ligne par appel, écrite **avant** son départ, pour le plafond des éditions et la [dépense du mois](#tokens-et-coût). Non synchronisée.
 
@@ -1237,7 +1248,9 @@ E8-06, change `news-follow` (18 décembre 2026) ; RG-128, RG-129, design D6 à D
 
 ### Suppression et logs
 
-**Suppression** — `store.PurgeEditions` supprime les éditions faites depuis plus de 30 jours, en même temps que les vieux articles de veille, que le relevé soit en marche ou non. Juste après, `store.PurgeFollows` efface les nouvelles suivies arrêtées depuis plus de 30 jours, avec leur fil (RG-128), sauf celles qu'une édition encore gardée relie : elles attendent sa suppression (design D11). La date de lecture est dans la ligne supprimée : elle part avec l'édition (RG-124).
+**Suppression** — `store.PurgeEditions` supprime les éditions faites depuis plus de 30 jours, en même temps que les vieux articles de veille, que le relevé soit en marche ou non. Juste après, `store.PurgeFollows` efface les nouvelles suivies arrêtées depuis plus de 30 jours, avec leur fil (RG-128), sauf celles qu'une édition encore gardée relie : elles attendent sa suppression (design D11). La date de lecture est dans la ligne supprimée, et l'état de chaque événement (lu, écarté) dans la ligne de l'événement : ils partent avec l'édition (RG-124).
+
+**Ce qui n'est pas lu** — rien de la fabrication d'une édition (`internal/edition`, `internal/newswriting`, les nouvelles suivies) ne lit l'état des événements : un événement écarté ne change ni les demandes à l'IA, ni les articles pris, ni l'ordre de l'édition suivante, et une suite écartée reste suivie (RG-133, change `edition-redesign`, design D6).
 
 **Logs** — des nombres et des classes seulement : ni titre, ni phrase, ni adresse, ni site, ni source, ni média.
 
@@ -1280,9 +1293,11 @@ Le contrat fait foi : `api/openapi.yaml` ([ADR-0017](adr/0017-contrat-openapi.md
 | GET | /api/assets/{asset_id} | Récupérer une image, intacte, à son propriétaire seul (voir ci-dessous) |
 | GET | /api/review | Éléments analysés depuis la dernière revue, propositions, dates ; en une seule réponse ([détail](#revue)) |
 | POST | /api/review/done | Marquer la revue comme faite ; corps `{reviewed_until}`, réponse `200` avec la date enregistrée ; corps hors contrat : `400 about:blank` ([détail](#revue)) |
-| GET | /api/editions | Éditions des 7 derniers jours, sans leur contenu : jour, fabrication, date de lecture ([détail](#lire-une-édition)) |
+| GET | /api/editions | Éditions des 7 derniers jours, sans leur contenu : jour, fabrication, date de lecture, état de chaque événement ([détail](#lire-une-édition)) |
 | GET | /api/editions/{date} | Une édition entière, tant qu'elle est gardée ; `404` pour un jour sans édition, `400` pour un jour qui n'est pas une date ([détail](#lire-une-édition)) |
-| PUT | /api/editions/{date}/read | Marquer une édition lue, sans corps : `200` avec la date de la première fois ; `404` et `400` comme ci-dessus ([détail](#lire-une-édition)) |
+| PUT | /api/editions/{date}/read | Marquer une édition lue, sans corps : `200` avec la date de la première fois et l'état des événements, lus la première fois ; `404` et `400` comme ci-dessus ([détail](#lire-une-édition)) |
+| PATCH | /api/editions/{date}/stories/{story_id} | Marquer un événement lu, non lu, écarté ou remis : corps `{made_at, read?, dismissed?}`, `200` avec son état ; `400` ; `404` ([détail](#lire-une-édition)) |
+| GET, PUT | /api/news/gestures | Gestes de l'édition : l'action de chaque côté du balayage, `{right, left}` ; le changer en entier : `200` ; `400` ([détail](#lire-une-édition)) |
 | GET, POST | /api/follows | Nouvelles suivies, actives et arrêtées, sans leur fil ; suivre un événement d'une édition par sa place : `201`, `200` si l'utilisateur la suit déjà ; `404` ; `409` `ai-refused`, `news-limit` ([détail](#nouvelles-suivies)) |
 | GET, PATCH | /api/follows/{follow_id} | Une nouvelle suivie et son fil ; l'arrêter ou la reprendre : `200` ; `404` ; `409 news-limit` ([détail](#nouvelles-suivies)) |
 | GET | /api/news | Thèmes suivis, sources avec leur état, catalogue, coût des éditions du mois et leur plafond ; en une seule réponse ([détail](#thèmes-et-sources-de-veille)) |
@@ -1399,9 +1414,18 @@ E8-03, change `news-today` (16 décembre 2026) ; RG-122 à RG-124. `edition.Read
   - le temps de lecture des titres et des phrases, à la vitesse de RG-25, arrondi à la minute supérieure, nul sans événement ;
   - `sources_failed`, la valeur d'`unread` ;
   - `link_only` sur chaque article : l'IA ne peut pas le lire (E8-04, RG-112, RG-121).
-- **Marquer lue** (`PUT /api/editions/{date}/read`) : à l'heure du serveur. Renvoyée, ou envoyée par un autre iPhone, la marque garde la première date. Toute édition encore gardée peut être marquée. Rien d'autre ne change, pas même la date de revue (RG-71). Aucune route n'enlève la marque.
+- **Marquer lue** (`PUT /api/editions/{date}/read`) : à l'heure du serveur. Renvoyée, ou envoyée par un autre iPhone, la marque garde la première date. La première fois seulement, tous les événements non lus de l'édition deviennent lus, dans la même écriture ; un événement écarté le reste, et un événement remis non lu après coup le reste aussi. Toute édition encore gardée peut être marquée. Rien d'autre ne change, pas même la date de revue (RG-71). Aucune route n'enlève la marque.
 - **Refus** (`about:blank`) : `404` pour un jour sans édition, une édition supprimée ou celle d'un autre utilisateur (RG-90) ; `400` pour un jour qui n'est pas une date.
-- **Aucun cache** : les trois réponses `200` portent `Cache-Control: no-store`, pour qu'aucun cache ne garde une édition supprimée (RG-124).
+- **Aucun cache** : les réponses `200` des éditions, des marques d'événement et des gestes portent `Cache-Control: no-store`, pour qu'aucun cache ne garde une édition supprimée (RG-124).
+
+**L'état des événements** (E8-07, change `edition-redesign`, 18 décembre 2026 ; RG-122, RG-123, RG-133, RG-134). Les réponses exactes sont dans le contrat (`markEditionStory`, `getEditionGestures`, `setEditionGestures`) ; `edition.Reader` les passe au store, les handlers vérifient la forme du corps.
+
+- **Nom d'un événement** : son `id` (`edition_stories.id`), dans chaque événement de `getEdition`, avec le jour et le `made_at` de l'édition. Une édition refaite après le retour d'une sauvegarde a d'autres événements : une marque qui nomme l'ancienne répond `404`.
+- **`story_states`** : dans la liste, une édition et la réponse de « J'ai terminé », tous les événements de l'édition dans son ordre (`followed`, `general`, puis `tech`), chacun avec `id`, `read` et `dismissed`, sans rien de ce qu'ils racontent. L'autre iPhone apprend une marque par la liste qu'il demande déjà après chaque synchronisation : une édition ne change que par `read_at` et `story_states`.
+- **Marquer un événement** (`PATCH /api/editions/{date}/stories/{story_id}`, corps `{made_at, read?, dismissed?}`) : une seule requête SQL, filtrée par l'utilisateur, l'`id`, le jour et le `made_at` de l'édition. Seuls les champs envoyés changent ; pour un même champ, la dernière requête reçue gagne (RG-102), sans horloge du client. `dismissed: true` rend aussi l'événement lu ; `dismissed: false` le remet, sa lecture inchangée. Rien d'autre de l'édition ne change, ni `read_at`, ni aucune nouvelle suivie.
+- **Refus d'une marque** : `400 about:blank` pour un corps sans `made_at`, sans `read` ni `dismissed`, avec un membre inconnu, nul ou répété, une valeur qui n'est pas un booléen, `{dismissed: true, read: false}`, ou un `story_id` qui n'est pas un entier à partir de 1 ; `404 about:blank` pour un jour sans édition de l'utilisateur, une édition supprimée ou d'un autre utilisateur, un autre `made_at`, ou un événement d'une autre édition (RG-90). Le membre `instance` est le chemin de la requête.
+- **Gestes de l'édition** (`GET`, `PUT /api/news/gestures`, `{right, left}`) : l'action de chaque côté du balayage, parmi `read`, `keep`, `follow`, `dismiss`, `none` ; `read` et `dismiss` pour qui ne l'a jamais changé. Le `PUT` remplace les deux côtés, en une requête (`INSERT … ON CONFLICT`) ; la même action peut être des deux côtés. Un côté manquant, nul, une action inconnue ou un membre de plus : `400 about:blank`, rien d'écrit. Un réglage par utilisateur, pour tous ses iPhone, à part de `/api/sync`.
+- **Logs** : aucune ligne propre à ces routes ; celle de la requête nomme la route, pas le chemin.
 
 **Pourquoi à part de `/api/sync`** (design D1) :
 

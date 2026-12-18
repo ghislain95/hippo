@@ -29,6 +29,7 @@ var pathValues = map[string]string{
 	"{type_key}":    "recipe",
 	"{date}":        "2026-12-16",
 	"{follow_id}":   "01JB8Z6Q4M1X2Y3Z4A5B6C7D8G",
+	"{story_id}":    "1",
 }
 
 // implementedOperations answer for real: the sweep skips them.
@@ -52,6 +53,10 @@ var implementedOperations = map[string]bool{
 	"listEditions":    true,
 	"getEdition":      true,
 	"markEditionRead": true,
+	// edition-redesign (E8-07)
+	"markEditionStory":   true,
+	"getEditionGestures": true,
+	"setEditionGestures": true,
 	// shopping-list (E7-05)
 	"getShoppingList":    true,
 	"changeShoppingList": true,

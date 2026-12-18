@@ -75,13 +75,17 @@ type Reviews interface {
 	Complete(ctx context.Context, userID string, until time.Time) (time.Time, error)
 }
 
-// Editions reads the morning editions of a user and marks them read (internal/edition,
-// *edition.Reader): the handlers map them, no rule lives here (news-today design D3). Read and
-// MarkRead return store.ErrNotFound for a day without edition.
+// Editions reads the morning editions of a user, marks them and their events read, and reads and
+// changes the swipe setting of the editions (internal/edition, *edition.Reader): the handlers check
+// the form of a gesture and map them, no rule lives here (news-today design D3, edition-redesign
+// design D1 to D5). Read, MarkRead and MarkStory return store.ErrNotFound for a day without edition.
 type Editions interface {
 	Recent(ctx context.Context, userID string) ([]store.EditionHead, error)
 	Read(ctx context.Context, userID, date string) (edition.Reading, error)
 	MarkRead(ctx context.Context, userID, date string) (store.EditionHead, error)
+	MarkStory(ctx context.Context, userID, date string, storyID int64, change store.StoryChange) (store.StoryState, error)
+	Gestures(ctx context.Context, userID string) (store.EditionGestures, error)
+	SetGestures(ctx context.Context, userID string, g store.EditionGestures) (store.EditionGestures, error)
 }
 
 // Watch reads and changes the topics and the sources a user follows (internal/news, *news.Choices):

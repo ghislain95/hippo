@@ -403,6 +403,33 @@ func (e CorrectedField) Valid() bool {
 	}
 }
 
+// Defines values for EditionGestureAction.
+const (
+	EditionGestureActionDismiss EditionGestureAction = "dismiss"
+	EditionGestureActionFollow  EditionGestureAction = "follow"
+	EditionGestureActionKeep    EditionGestureAction = "keep"
+	EditionGestureActionNone    EditionGestureAction = "none"
+	EditionGestureActionRead    EditionGestureAction = "read"
+)
+
+// Valid indicates whether the value is a known member of the EditionGestureAction enum.
+func (e EditionGestureAction) Valid() bool {
+	switch e {
+	case EditionGestureActionDismiss:
+		return true
+	case EditionGestureActionFollow:
+		return true
+	case EditionGestureActionKeep:
+		return true
+	case EditionGestureActionNone:
+		return true
+	case EditionGestureActionRead:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for EditionImportance.
 const (
 	Important EditionImportance = "important"
@@ -465,19 +492,19 @@ func (e EditionSentenceKind) Valid() bool {
 
 // Defines values for ExtractionMode.
 const (
-	Fallback ExtractionMode = "fallback"
-	Full     ExtractionMode = "full"
-	None     ExtractionMode = "none"
+	ExtractionModeFallback ExtractionMode = "fallback"
+	ExtractionModeFull     ExtractionMode = "full"
+	ExtractionModeNone     ExtractionMode = "none"
 )
 
 // Valid indicates whether the value is a known member of the ExtractionMode enum.
 func (e ExtractionMode) Valid() bool {
 	switch e {
-	case Fallback:
+	case ExtractionModeFallback:
 		return true
-	case Full:
+	case ExtractionModeFull:
 		return true
-	case None:
+	case ExtractionModeNone:
 		return true
 	default:
 		return false
@@ -1159,7 +1186,7 @@ type ContentTypePatchStatus string
 // CorrectedField A field the user corrected by hand (RG-60).
 type CorrectedField string
 
-// Edition A morning edition, whole. It holds public articles only, and never changes but for `read_at`.
+// Edition A morning edition, whole. It holds public articles only, and never changes but for `read_at` and `story_states`.
 type Edition struct {
 	// Date The day of the edition, in Paris.
 	Date openapi_types.Date `json:"date"`
@@ -1184,6 +1211,9 @@ type Edition struct {
 
 	// SourcesFailed True when no source could be read since the edition before, which tells an empty edition from the one of a calm day (RG-114).
 	SourcesFailed bool `json:"sources_failed"`
+
+	// StoryStates As `EditionHead.story_states`, one for each event of `followed`, `general` and `tech`, in that order.
+	StoryStates []EditionStoryState `json:"story_states"`
 
 	// Tech The events of the followed topics, the section the app calls « Ta veille », in their order (RG-118) - 2 at most for each topic, 10 in all. An event is named by its place here, from 1 (`followEvent`).
 	Tech []EditionStory `json:"tech"`
@@ -1216,7 +1246,19 @@ type EditionFollow struct {
 	Since openapi_types.Date `json:"since"`
 }
 
-// EditionHead A morning edition, without what it tells.
+// EditionGestureAction `read` toggles read and unread, `keep` keeps the article proposed or undoes it, `follow` follows or stops, `dismiss` is « Pas pour moi », `none` leaves the side still (RG-134).
+type EditionGestureAction string
+
+// EditionGestures The action of each side of a swipe on an event of an edition (RG-134).
+type EditionGestures struct {
+	// Left `read` toggles read and unread, `keep` keeps the article proposed or undoes it, `follow` follows or stops, `dismiss` is « Pas pour moi », `none` leaves the side still (RG-134).
+	Left EditionGestureAction `json:"left"`
+
+	// Right `read` toggles read and unread, `keep` keeps the article proposed or undoes it, `follow` follows or stops, `dismiss` is « Pas pour moi », `none` leaves the side still (RG-134).
+	Right EditionGestureAction `json:"right"`
+}
+
+// EditionHead A morning edition, without what it tells, with the state of its events.
 type EditionHead struct {
 	// Date The day of the edition, in Paris; one edition a day.
 	Date openapi_types.Date `json:"date"`
@@ -1226,6 +1268,9 @@ type EditionHead struct {
 
 	// ReadAt When the user first marked the edition read (RG-123); null until then.
 	ReadAt nullable.Nullable[time.Time] `json:"read_at"`
+
+	// StoryStates Every event of the edition, in the order of the edition (`followed`, `general`, then `tech`), with whether it is read and dismissed (RG-123, RG-133); empty for an edition without any event. Nothing of what the events tell.
+	StoryStates []EditionStoryState `json:"story_states"`
 }
 
 // EditionImportance The importance of an event of the general news, the lowest first (RG-117).
@@ -1261,6 +1306,9 @@ type EditionStory struct {
 	// Follow On a next step of `followed`, the followed event it continues (RG-129); null on any other event.
 	Follow nullable.Nullable[EditionFollow] `json:"follow"`
 
+	// Id Names the event for as long as its edition is kept, with the edition's day and `made_at` (`markEditionStory`); an edition made again has other ids.
+	Id int64 `json:"id"`
+
 	// Importance Null in the tech watch, and for an event the AI did not judge.
 	Importance nullable.Nullable[EditionImportance] `json:"importance"`
 
@@ -1272,6 +1320,28 @@ type EditionStory struct {
 
 	// Topic The name of the followed topic of an event of `tech` (RG-118), to show as is - the one it had when the edition was made, whatever became of the topic since (RG-126); null without any.
 	Topic nullable.Nullable[string] `json:"topic"`
+}
+
+// EditionStoryChange What a gesture changes of an event (RG-123, RG-133): only the fields sent. `dismissed` true with `read` false is refused.
+type EditionStoryChange struct {
+	// Dismissed True also makes the event read; false puts it back, its `read` as it is.
+	Dismissed *bool `json:"dismissed,omitempty"`
+
+	// MadeAt The `made_at` of the edition the event is of; another value is another edition (`404`).
+	MadeAt time.Time `json:"made_at"`
+	Read   *bool     `json:"read,omitempty"`
+}
+
+// EditionStoryState The state of an event of an edition (RG-123, RG-133), apart from what it tells.
+type EditionStoryState struct {
+	// Dismissed « Pas pour moi » - a mask on the event, read by nothing of the making of the next editions (RG-133). A dismissed event is read.
+	Dismissed bool `json:"dismissed"`
+
+	// Id The `id` of the event.
+	Id int64 `json:"id"`
+
+	// Read The user read it, by its screen, a gesture or the finish of the edition.
+	Read bool `json:"read"`
 }
 
 // ExtractionMode `full`: main content extracted; `fallback`: metadata only (RG-23); `none`: image or note.
@@ -2402,6 +2472,9 @@ type ItemId = Ulid
 // Limit defines model for Limit.
 type Limit = int
 
+// StoryId defines model for StoryId.
+type StoryId = int64
+
 // TagId defines model for TagId.
 type TagId = int64
 
@@ -2478,6 +2551,9 @@ type UpdateContentTypeJSONRequestBody = ContentTypePatch
 // MergeContentTypeJSONRequestBody defines body for MergeContentType for application/json ContentType.
 type MergeContentTypeJSONRequestBody = ContentTypeMerge
 
+// MarkEditionStoryJSONRequestBody defines body for MarkEditionStory for application/json ContentType.
+type MarkEditionStoryJSONRequestBody = EditionStoryChange
+
 // FollowEventJSONRequestBody defines body for FollowEvent for application/json ContentType.
 type FollowEventJSONRequestBody = NewFollow
 
@@ -2504,6 +2580,9 @@ type LookupFeedJSONRequestBody = FeedLookup
 
 // UpdateFeedJSONRequestBody defines body for UpdateFeed for application/json ContentType.
 type UpdateFeedJSONRequestBody = FeedPatch
+
+// SetEditionGesturesJSONRequestBody defines body for SetEditionGestures for application/json ContentType.
+type SetEditionGesturesJSONRequestBody = EditionGestures
 
 // FollowTopicJSONRequestBody defines body for FollowTopic for application/json ContentType.
 type FollowTopicJSONRequestBody = TopicFollow
@@ -2881,6 +2960,9 @@ type ServerInterface interface {
 	// MarkEditionRead Mark an edition as read
 	// (PUT /api/editions/{date}/read)
 	MarkEditionRead(w http.ResponseWriter, r *http.Request, date EditionDate)
+	// MarkEditionStory Mark an event of an edition read, unread, dismissed or put back
+	// (PATCH /api/editions/{date}/stories/{story_id})
+	MarkEditionStory(w http.ResponseWriter, r *http.Request, date EditionDate, storyId StoryId)
 	// ExportArchive Markdown export
 	// (GET /api/export)
 	ExportArchive(w http.ResponseWriter, r *http.Request)
@@ -2935,6 +3017,12 @@ type ServerInterface interface {
 	// RetryFeed Ask a failing source again
 	// (POST /api/news/feeds/{feed_id}/retry)
 	RetryFeed(w http.ResponseWriter, r *http.Request, feedId FeedId)
+	// GetEditionGestures The swipe setting of the editions
+	// (GET /api/news/gestures)
+	GetEditionGestures(w http.ResponseWriter, r *http.Request)
+	// SetEditionGestures Change the swipe setting of the editions
+	// (PUT /api/news/gestures)
+	SetEditionGestures(w http.ResponseWriter, r *http.Request)
 	// FollowTopic Follow a topic
 	// (POST /api/news/topics)
 	FollowTopic(w http.ResponseWriter, r *http.Request)
@@ -3260,6 +3348,41 @@ func (siw *ServerInterfaceWrapper) MarkEditionRead(w http.ResponseWriter, r *htt
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.MarkEditionRead(w, r, date)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// MarkEditionStory operation middleware
+func (siw *ServerInterfaceWrapper) MarkEditionStory(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "date" -------------
+	var date EditionDate
+
+	err = runtime.BindStyledParameterWithOptions("simple", "date", r.PathValue("date"), &date, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "date", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "date", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "story_id" -------------
+	var storyId StoryId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "story_id", r.PathValue("story_id"), &storyId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "story_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.MarkEditionStory(w, r, date, storyId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -3777,6 +3900,34 @@ func (siw *ServerInterfaceWrapper) RetryFeed(w http.ResponseWriter, r *http.Requ
 	handler.ServeHTTP(w, r)
 }
 
+// GetEditionGestures operation middleware
+func (siw *ServerInterfaceWrapper) GetEditionGestures(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetEditionGestures(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetEditionGestures operation middleware
+func (siw *ServerInterfaceWrapper) SetEditionGestures(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetEditionGestures(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // FollowTopic operation middleware
 func (siw *ServerInterfaceWrapper) FollowTopic(w http.ResponseWriter, r *http.Request) {
 
@@ -4255,6 +4406,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/editions", wrapper.ListEditions)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/editions/{date}", wrapper.GetEdition)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/editions/{date}/read", wrapper.MarkEditionRead)
+	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/api/editions/{date}/stories/{story_id}", wrapper.MarkEditionStory)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/export", wrapper.ExportArchive)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/follows", wrapper.ListFollows)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/follows", wrapper.FollowEvent)
@@ -4273,6 +4425,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/news/feeds/lookup", wrapper.LookupFeed)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/api/news/feeds/{feed_id}", wrapper.UpdateFeed)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/news/feeds/{feed_id}/retry", wrapper.RetryFeed)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/news/gestures", wrapper.GetEditionGestures)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/news/gestures", wrapper.SetEditionGestures)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/news/topics", wrapper.FollowTopic)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/news/topics/{topic_id}", wrapper.UnfollowTopic)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/api/news/topics/{topic_id}", wrapper.UpdateTopic)
@@ -5179,6 +5333,88 @@ type MarkEditionRead404ApplicationProblemPlusJSONResponse struct {
 }
 
 func (response MarkEditionRead404ApplicationProblemPlusJSONResponse) VisitMarkEditionReadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type MarkEditionStoryRequestObject struct {
+	Date    EditionDate `json:"date"`
+	StoryId StoryId     `json:"story_id"`
+	Body    *MarkEditionStoryJSONRequestBody
+}
+
+type MarkEditionStoryResponseObject interface {
+	VisitMarkEditionStoryResponse(w http.ResponseWriter) error
+}
+
+type MarkEditionStory200ResponseHeaders struct {
+	CacheControl *string
+}
+
+type MarkEditionStory200JSONResponse struct {
+	Body    EditionStoryState
+	Headers MarkEditionStory200ResponseHeaders
+}
+
+func (response MarkEditionStory200JSONResponse) VisitMarkEditionStoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.CacheControl != nil {
+		w.Header().Set("Cache-Control", fmt.Sprint(*response.Headers.CacheControl))
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type MarkEditionStory400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response MarkEditionStory400ApplicationProblemPlusJSONResponse) VisitMarkEditionStoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type MarkEditionStory401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response MarkEditionStory401ApplicationProblemPlusJSONResponse) VisitMarkEditionStoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type MarkEditionStory404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response MarkEditionStory404ApplicationProblemPlusJSONResponse) VisitMarkEditionStoryResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -6486,6 +6722,117 @@ func (response RetryFeed409ApplicationProblemPlusJSONResponse) VisitRetryFeedRes
 	return err
 }
 
+type GetEditionGesturesRequestObject struct {
+}
+
+type GetEditionGesturesResponseObject interface {
+	VisitGetEditionGesturesResponse(w http.ResponseWriter) error
+}
+
+type GetEditionGestures200ResponseHeaders struct {
+	CacheControl *string
+}
+
+type GetEditionGestures200JSONResponse struct {
+	Body    EditionGestures
+	Headers GetEditionGestures200ResponseHeaders
+}
+
+func (response GetEditionGestures200JSONResponse) VisitGetEditionGesturesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.CacheControl != nil {
+		w.Header().Set("Cache-Control", fmt.Sprint(*response.Headers.CacheControl))
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetEditionGestures401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetEditionGestures401ApplicationProblemPlusJSONResponse) VisitGetEditionGesturesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetEditionGesturesRequestObject struct {
+	Body *SetEditionGesturesJSONRequestBody
+}
+
+type SetEditionGesturesResponseObject interface {
+	VisitSetEditionGesturesResponse(w http.ResponseWriter) error
+}
+
+type SetEditionGestures200ResponseHeaders struct {
+	CacheControl *string
+}
+
+type SetEditionGestures200JSONResponse struct {
+	Body    EditionGestures
+	Headers SetEditionGestures200ResponseHeaders
+}
+
+func (response SetEditionGestures200JSONResponse) VisitSetEditionGesturesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.CacheControl != nil {
+		w.Header().Set("Cache-Control", fmt.Sprint(*response.Headers.CacheControl))
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetEditionGestures400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response SetEditionGestures400ApplicationProblemPlusJSONResponse) VisitSetEditionGesturesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetEditionGestures401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response SetEditionGestures401ApplicationProblemPlusJSONResponse) VisitSetEditionGesturesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type FollowTopicRequestObject struct {
 	Body *FollowTopicJSONRequestBody
 }
@@ -7441,6 +7788,9 @@ type StrictServerInterface interface {
 	// MarkEditionRead Mark an edition as read
 	// (PUT /api/editions/{date}/read)
 	MarkEditionRead(ctx context.Context, request MarkEditionReadRequestObject) (MarkEditionReadResponseObject, error)
+	// MarkEditionStory Mark an event of an edition read, unread, dismissed or put back
+	// (PATCH /api/editions/{date}/stories/{story_id})
+	MarkEditionStory(ctx context.Context, request MarkEditionStoryRequestObject) (MarkEditionStoryResponseObject, error)
 	// ExportArchive Markdown export
 	// (GET /api/export)
 	ExportArchive(ctx context.Context, request ExportArchiveRequestObject) (ExportArchiveResponseObject, error)
@@ -7495,6 +7845,12 @@ type StrictServerInterface interface {
 	// RetryFeed Ask a failing source again
 	// (POST /api/news/feeds/{feed_id}/retry)
 	RetryFeed(ctx context.Context, request RetryFeedRequestObject) (RetryFeedResponseObject, error)
+	// GetEditionGestures The swipe setting of the editions
+	// (GET /api/news/gestures)
+	GetEditionGestures(ctx context.Context, request GetEditionGesturesRequestObject) (GetEditionGesturesResponseObject, error)
+	// SetEditionGestures Change the swipe setting of the editions
+	// (PUT /api/news/gestures)
+	SetEditionGestures(ctx context.Context, request SetEditionGesturesRequestObject) (SetEditionGesturesResponseObject, error)
 	// FollowTopic Follow a topic
 	// (POST /api/news/topics)
 	FollowTopic(ctx context.Context, request FollowTopicRequestObject) (FollowTopicResponseObject, error)
@@ -7944,6 +8300,40 @@ func (sh *strictHandler) MarkEditionRead(w http.ResponseWriter, r *http.Request,
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(MarkEditionReadResponseObject); ok {
 		if err := validResponse.VisitMarkEditionReadResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// MarkEditionStory operation middleware
+func (sh *strictHandler) MarkEditionStory(w http.ResponseWriter, r *http.Request, date EditionDate, storyId StoryId) {
+	var request MarkEditionStoryRequestObject
+
+	request.Date = date
+	request.StoryId = storyId
+
+	var body MarkEditionStoryJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.MarkEditionStory(ctx, request.(MarkEditionStoryRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "MarkEditionStory")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(MarkEditionStoryResponseObject); ok {
+		if err := validResponse.VisitMarkEditionStoryResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -8466,6 +8856,61 @@ func (sh *strictHandler) RetryFeed(w http.ResponseWriter, r *http.Request, feedI
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(RetryFeedResponseObject); ok {
 		if err := validResponse.VisitRetryFeedResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetEditionGestures operation middleware
+func (sh *strictHandler) GetEditionGestures(w http.ResponseWriter, r *http.Request) {
+	var request GetEditionGesturesRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetEditionGestures(ctx, request.(GetEditionGesturesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetEditionGestures")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetEditionGesturesResponseObject); ok {
+		if err := validResponse.VisitGetEditionGesturesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SetEditionGestures operation middleware
+func (sh *strictHandler) SetEditionGestures(w http.ResponseWriter, r *http.Request) {
+	var request SetEditionGesturesRequestObject
+
+	var body SetEditionGesturesJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.SetEditionGestures(ctx, request.(SetEditionGesturesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SetEditionGestures")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SetEditionGesturesResponseObject); ok {
+		if err := validResponse.VisitSetEditionGesturesResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

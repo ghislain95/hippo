@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"io"
 	"log/slog"
 	"net"
@@ -370,6 +371,19 @@ func TestEditionPurge(t *testing.T) {
 			t.Fatalf("MarkEditionRead = %+v, %v", head, err)
 		}
 		readAt := head.ReadAt.UTC().Format(store.TimeLayout)
+		// Its event dismissed (edition-redesign).
+		kept, err := st.KeptEdition(t.Context(), userID, date)
+		if err != nil || len(kept.States) != 1 {
+			t.Fatalf("KeptEdition = %+v, %v; want one event", kept, err)
+		}
+		story := kept.States[0].ID
+		dismissed := true
+		if state, err := st.MarkEditionStory(t.Context(), userID, date, story, store.StoryChange{MadeAt: made, Dismissed: &dismissed}); err != nil || !state.Dismissed {
+			t.Fatalf("MarkEditionStory = %+v, %v", state, err)
+		}
+		if marks := storetest.EditionStoryStates(t, path); len(marks) != 1 {
+			t.Fatalf("the database holds the marks %v before the deletion, want the event's", marks)
+		}
 		// Holding sees all of it before the deletion: it would not pass blind.
 		for _, text := range []string{"Évènement " + word, "Phrase " + word, "Titre " + word, url, "sujet-" + word, readAt} {
 			if len(storetest.Holding(t, path, text)) == 0 {
@@ -378,12 +392,18 @@ func TestEditionPurge(t *testing.T) {
 		}
 
 		startService(t, env)
-		for _, c := range []struct{ method, path string }{
-			{http.MethodGet, "/api/editions/" + date}, {http.MethodPut, "/api/editions/" + date + "/read"},
+		mark := `{"made_at":"` + made.UTC().Format(time.RFC3339Nano) + `","dismissed":false}`
+		for _, c := range []struct{ method, path, body string }{
+			{http.MethodGet, "/api/editions/" + date, ""},
+			{http.MethodPut, "/api/editions/" + date + "/read", ""},
+			{http.MethodPatch, fmt.Sprintf("/api/editions/%s/stories/%d", date, story), mark},
 		} {
-			if status, body := askService(t, env, c.method, c.path); status != http.StatusNotFound || strings.Contains(body, word) {
+			if status, body := sendToService(t, env, c.method, c.path, c.body); status != http.StatusNotFound || strings.Contains(body, word) {
 				t.Errorf("%s %s: status %d, body %s; want 404", c.method, c.path, status, body)
 			}
+		}
+		if marks := storetest.EditionStoryStates(t, path); len(marks) != 0 {
+			t.Errorf("the database still holds the marks %v", marks)
 		}
 		for _, text := range []string{word, readAt} {
 			if places := storetest.Holding(t, path, text); len(places) != 0 {
