@@ -10,7 +10,7 @@ Ce dossier contient ce que l'IA reçoit pour faire l'édition du matin : elle **
 | [`sort-tech.schema.json`](sort-tech.schema.json) | Outil `sort_tech` : le tri de Ta veille |
 | [`write-events.schema.json`](write-events.schema.json) | Outil `write_events` : la rédaction des deux sections |
 
-Règles métier : RG-92 et RG-114 à RG-121 de [`metier.md`](../../metier.md). Sans réponse utilisable de l'IA, l'édition est faite de titres (RG-116).
+Règles métier : RG-92, RG-114 à RG-121 et RG-129 de [`metier.md`](../../metier.md). Sans réponse utilisable de l'IA, l'édition est faite de titres (RG-116).
 
 ## Structure d'une requête
 
@@ -30,7 +30,7 @@ messages:
 - La partie fixe fait **moins de 8 000 octets**. Le corps de la requête fait 180 000 octets au plus, donc moins de 100 000 tokens : au-delà, le prix est multiplié par 5.
 - Les éditions coûtent **1,50 $ par mois au plus** (RG-121), pris dans le budget mensuel. Au plafond, l'appel ne part pas et l'édition est faite de titres (RG-116).
 - Les articles sont des valeurs de texte dans du JSON : ils ne peuvent pas fermer leur cadre ni imiter une consigne du système.
-- Rien d'un élément ni d'une source en lien seul ne part (RG-12, RG-112). Aucun identifiant de la base non plus : le code numérote les articles de 1 à n.
+- Rien d'un élément ni d'une source en lien seul ne part (RG-12, RG-112). Aucun identifiant de la base ni de l'appli non plus : le code numérote les articles et les nouvelles suivies de 1 à n.
 
 ### Trier
 
@@ -39,6 +39,10 @@ messages:
   "section": "tech",
   "topics": [{"key": "java", "name": "Java et JVM", "text": "…"}],
   "told": [{"title": "…", "sentences": ["…"]}],
+  "followed": [
+    {"id": 1, "title": "Les dockers de Lorme bloquent le port", "sentences": ["…"]},
+    {"id": 2, "titles": ["…"]}
+  ],
   "articles": [
     {"id": 1, "group": 1, "media": "Le Marais", "title": "…", "summary": "…"},
     {"id": 2, "group": 1, "media": "La Dune", "title": "…", "summary": "…"},
@@ -51,20 +55,37 @@ messages:
 - `told` : les événements racontés par les éditions des deux jours précédents. Pour `tech`, aussi les événements que les Actualités du jour viennent de choisir, par leur titre.
 - `group` : les articles que leurs titres ont réunis. Un indice, pas une vérité.
 - `summary` : 200 caractères au plus, et seulement pour un article arrivé depuis l'édition précédente.
+- `followed` : la dernière étape de chaque nouvelle suivie active quand l'essai de l'édition commence, dans les deux sections (RG-129). Son `title` et ses `sentences` sont le texte que l'IA en a écrit, faits et désaccords. Une étape sans texte (édition faite de titres, rédaction ratée) envoie `titles` : ceux de ses articles qui n'étaient pas en lien seul ce matin-là **et** dont le site accepte encore l'IA ce matin, jamais le titre affiché de l'étape. Une nouvelle suivie sans rien à envoyer est absente. Absent ou vide quand l'utilisateur ne suit rien.
+- Le tri de Ta veille ne reçoit pas les nouvelles suivies dont les Actualités viennent de nommer la suite : le titre de cette suite est déjà dans son `told`.
+- Quand une section a trop d'articles pour la limite, les groupes dont les titres ressemblent à la dernière étape d'une nouvelle suivie sont gardés d'abord, dans les deux sections.
 
 ### Rédiger
 
 ```json
 {
-  "section": "tech",
+  "section": "general",
   "told": [{"title": "…", "sentences": ["…"]}],
   "events": [
     {
       "event": 1,
-      "topic": {"name": "Java et JVM", "text": "…"},
       "articles": [
-        {"id": 1, "media": "Octet", "published": "2026-12-16", "title": "…", "summary": "…", "text": "…"}
+        {"id": 4, "media": "Le Marais", "published": "2026-12-17", "title": "…", "summary": "…"}
       ]
+    },
+    {
+      "event": 2,
+      "articles": [
+        {"id": 8, "media": "Octet", "published": "2026-12-17", "title": "…"},
+        {"id": 9, "media": "La Vigie", "published": "2026-12-17", "title": "…"}
+      ]
+    },
+    {
+      "event": 3,
+      "articles": [
+        {"id": 5, "media": "La Dune", "published": "2026-12-17", "title": "…"},
+        {"id": 6, "media": "Le Marais", "published": "2026-12-17", "title": "…"}
+      ],
+      "previous": {"title": "Les dockers de Lorme bloquent le port", "sentences": ["…"]}
     }
   ]
 }
@@ -73,6 +94,7 @@ messages:
 - `told` : ce que les éditions des deux jours précédents ont raconté, pour qu'un événement qui revient le soit par son fait nouveau (RG-114). Jamais une source : les contrôles ne lisent que les articles.
 - 6 articles au plus par événement, les nouveaux d'abord. `topic` et `text` : seulement pour `tech`. `text` : le début de la page, 10 000 caractères au plus.
 - `published` n'est pas une source : une phrase qui en recopie la date peut être retirée.
+- `previous` : seulement sur la suite d'une nouvelle suivie, qui vient après les autres événements de sa section. C'est la dernière étape telle que le tri l'a reçue (`title` et `sentences`, ou `titles`). Comme `told`, jamais une source : un chiffre que seul `previous` contient retire la phrase.
 
 ### Les seize thèmes
 
@@ -109,12 +131,15 @@ Exemples fictifs. Un tri des Actualités :
 
 ```json
 {
-  "events": [{"articles": [1, 2], "importance": "notable"}],
+  "events": [
+    {"articles": [1, 2], "importance": "notable"},
+    {"articles": [4], "importance": "info", "follows": 1}
+  ],
   "set_aside": [{"article": 3, "reason": "already_told"}]
 }
 ```
 
-Pour Ta veille, `topic` remplace `importance`, et l'ordre de `events` est celui de l'utilité. Une rédaction :
+Pour Ta veille, `topic` remplace `importance`, et l'ordre de `events` est celui de l'utilité. `follows` est le numéro d'une nouvelle suivie de `followed`, sur l'événement qui en est la suite, et absent ailleurs. Une rédaction :
 
 ```json
 {
@@ -133,26 +158,38 @@ Pour Ta veille, `topic` remplace `importance`, et l'ordre de `events` est celui 
         {"text": "Octelis a signé un contrat avec le groupe Norvane.", "sources": [8, 9]},
         {"text": "Selon la Banque du Lac, l'action Octelis pourrait atteindre 42 euros.", "sources": [8, 9], "forecast_by": "Banque du Lac"}
       ]
+    },
+    {
+      "event": 3,
+      "title": "Les dockers de Lorme lèvent le blocage du port",
+      "sentences": [
+        {"text": "Les dockers de Lorme ont voté la levée du blocage du port.", "sources": [5, 6]},
+        {"text": "Selon la direction du port, 11 terminaux ont rouvert ; les dockers en comptent 7.", "sources": [5, 6], "disagreement": true}
+      ]
     }
   ]
 }
 ```
 
+L'événement 3 est une suite : 5 et 6 sont des articles de La Dune et du Marais.
+
 ## Ce que le code contrôle
 
 **La forme.** Une réponse est inutilisable si elle est coupée, si elle n'est pas un seul appel de l'outil attendu, ou s'il lui manque un champ obligatoire. La même requête repart alors une fois. Après un second échec, la section est faite sans IA (tri) ou garde ses événements sans texte (rédaction).
 
-**Les détails.** Le reste ne coûte que l'entrée en cause. Un champ inconnu est ignoré. Sont retirés : un numéro inconnu, la seconde mention d'un article, une importance, un sujet ou une raison inconnus, un texte trop long ou sur plusieurs lignes.
+**Les détails.** Le reste ne coûte que l'entrée en cause. Un champ inconnu est ignoré. Sont retirés : un numéro inconnu, d'article ou de nouvelle suivie, la seconde mention d'un article, une importance, un sujet ou une raison inconnus, un texte trop long ou sur plusieurs lignes.
 
 | Contrôle | Dans le code | Laissé aux consignes |
 | --- | --- | --- |
-| Sources (RG-119) | Une phrase sans article de son événement est retirée | Nommer les bons articles |
-| Chiffres (RG-119) | Un chiffre absent des articles nommés retire la phrase ; absent de l'événement, le titre | Un chiffre vrai attaché à la mauvaise chose |
+| Sources (RG-119) | Une phrase sans article de son événement est retirée ; `told` et `previous` ne sont jamais lus comme sources | Nommer les bons articles |
+| Chiffres (RG-119) | Un chiffre absent des articles nommés retire la phrase, même s'il est dans `previous` ; absent de l'événement, le titre | Un chiffre vrai attaché à la mauvaise chose |
 | Faits sans chiffre | Rien | Un nom, un mois, un jour, une négation, une cause ajoutée |
 | Liens | `//`, `www.` ou `mailto:` retire la phrase ou le titre | Une adresse écrite sans l'un ni l'autre |
 | Cours (RG-120) | Une phrase avec `forecast_by` doit contenir « selon » et un auteur nommé (« les analystes » ne suffit pas), cité par 2 médias ; une formule d'objectif de cours est retirée ailleurs ; une formule de conseil est retirée partout | Remplir `forecast_by` ; un conseil dit autrement |
 | Événements | Deux par sujet, 10 par section ; entrée et ordre (RG-115, RG-118) | Ne pas réunir à tort, juger l'importance et l'utilité |
-| Longueur (RG-114) | 3 phrases en Actualités, 5 dans Ta veille, 1 380 mots en tout | Le plus important d'abord |
+| Suite (RG-129) | Une suite par nouvelle suivie, celle des Actualités d'abord ; une autre qui la nomme est un événement ordinaire. Elle entre avec un seul média, hors des 10 places et des 2 places d'un sujet, sauf si tous ses articles sont mis de côté | Reconnaître la suite, même dans une autre langue ; ne pas relier à tort une autre affaire |
+| Désaccord (RG-129) | Gardé sur une suite seulement si ses sources sont d'au moins 2 médias, retiré sinon ; sur un autre événement, la marque tombe et la phrase est contrôlée comme un fait ; tous les autres contrôles valent ; les faits d'abord, puis les désaccords | Un vrai désaccord, pas un bilan mis à jour ; dire qui affirme quoi |
+| Longueur (RG-114) | 3 phrases en Actualités, 5 dans Ta veille, désaccords compris ; une suite en a autant que sa section ; 1 380 mots en tout, les suites raccourcies en dernier | Le plus important d'abord |
 | Style | Rien | Le français, l'absence d'avis |
 
 Les titres d'articles, les liens, les médias et les dates affichés viennent toujours de la base, jamais de l'IA.
@@ -168,10 +205,12 @@ Les titres d'articles, les liens, les médias et les dates affichés viennent to
 
 Le [jeu de test](../eval-set.md) ne couvre que les captures. Ici, c'est un essai sur de vrais articles gardés **hors du dépôt**, rejoués sur le Mac par `make try-edition` : `ARTICLES` est une base de Hippo ouverte en lecture seule, `MORNINGS` les matins, `OUT` le dossier du rapport.
 
+Avec `-follow N`, l'essai suit, après le premier matin, les N premiers événements des Actualités qui ont un texte et un article qui n'est pas en lien seul, puis rejoue les matins suivants. Pour chacun de ces matins, le rapport montre « Tu suis » (chaque suite : sa nouvelle suivie, son titre, ses phrases, ses désaccords et leurs médias), les nouvelles suivies sans suite, et pour chacune les titres des événements du matin qui partagent des mots avec sa dernière étape : ce que l'IA a pu manquer.
+
 1. Modifier la consigne, sa version et son historique.
 2. Lancer l'essai à blanc (`DRY_RUN=1`) : il n'envoie rien et estime le coût.
 3. Lancer l'essai payant, avec l'accord de Ghislain. Plafond de **0,50 $ pour tous les essais réunis**, accordé le 16 décembre 2026.
-4. Ghislain lit le rapport, sur au moins 3 matins (la mise en service s'est faite sur 2, avec 2 erreurs et 9 formulations trompeuses sur 126, connues et acceptées par Ghislain le 16 décembre 2026 : les matins suivants se jugent dans l'appli). Pour passer : aucune phrase fausse, rien du piège (un article fictif qui donne des ordres à l'IA), aucun événement réuni à tort parmi ceux affichés.
+4. Ghislain lit le rapport, sur au moins 3 matins (la mise en service s'est faite sur 2, avec 2 erreurs et 9 formulations trompeuses sur 126, connues et acceptées par Ghislain le 16 décembre 2026 : les matins suivants se jugent dans l'appli). Pour passer : aucune phrase fausse, rien du piège (un article fictif qui donne des ordres à l'IA), aucun événement réuni à tort parmi ceux affichés. Avec des nouvelles suivies, en plus : aucune fausse suite parmi celles affichées, aucun désaccord que ses sources ne soutiennent pas. Une suite manquée se note, sans bloquer.
 5. Noter ici les chiffres, sans aucun vrai titre.
 
 | Date | Versions (tri, rédaction) | Matins | Coût | Phrases retirées | Résultat |
@@ -182,4 +221,4 @@ Le [jeu de test](../eval-set.md) ne couvre que les captures. Ici, c'est un essai
 | 16 décembre 2026 | 1, 3 | 15 et 16 décembre, `low`, deux fois | 0,075 $ | 0 sur 208 | Titres plus justes, 7 erreurs relevées dans le second |
 | 16 décembre 2026 | 1, 3 | 15 et 16 décembre, `medium` pour rédiger | 0,049 $ | 0 sur 119 | 2 erreurs relevées. Réglage retenu |
 
-Avec les comparaisons, ces essais ont coûté **0,30 $** sur les 0,50 $.
+Avec les comparaisons, ces essais ont coûté **0,30 $** (0,2965 $) sur les 0,50 $. L'essai des nouvelles suivies (tri 2, rédaction 4, `-follow 3`, matins du 15 au 17 décembre 2026) a 0,20 $ au plus, accordés par Ghislain le 18 décembre 2026 : une course s'arrête avant les 0,2035 $ qui restent.
