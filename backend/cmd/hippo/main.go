@@ -174,6 +174,7 @@ func runWith(ctx context.Context, args []string, getenv func(string) string, std
 	purgeTombstones(ctx, st, time.Now(), logger)
 	purgeNewsArticles(ctx, st, time.Now(), logger)
 	purgeNewsEditions(ctx, st, time.Now(), logger)
+	purgeFollows(ctx, st, time.Now(), logger)
 
 	assets, err := openAssets(filepath.Join(cfg.DataDir, assetsDirectory), logger)
 	if err != nil {
@@ -310,6 +311,7 @@ func runWith(ctx context.Context, args []string, getenv func(string) string, std
 			Finder: finder,
 		}),
 		Shopping:   st,
+		Follows:    st,
 		Categories: classification.NewService(st, logger),
 		// The statistics compare the month's spend to the very budget of the analysis guards.
 		Stats: stats.NewService(st, stats.Config{Now: time.Now, Location: paris, BudgetUSD: cfg.MonthlyBudgetUSD}),

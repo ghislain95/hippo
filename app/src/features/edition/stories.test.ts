@@ -11,7 +11,11 @@ function aStory(media: string[], ...sources: number[][]): EditionStory {
       url: `https://exemple.test/${i + 1}`,
       link_only: false,
     })),
-    sentences: sources.map((cited, i) => ({ text: `Phrase ${i + 1}.`, sources: cited })),
+    sentences: sources.map((cited, i) => ({
+      text: `Phrase ${i + 1}.`,
+      kind: 'fact',
+      sources: cited,
+    })),
   });
 }
 

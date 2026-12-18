@@ -8,6 +8,7 @@ import (
 	"io"
 	"io/fs"
 	"log/slog"
+	"maps"
 	"mime/multipart"
 	"net/http"
 	"os"
@@ -501,6 +502,17 @@ func TestNightlyPurge(t *testing.T) {
 		if entry := logEntry(t, e.logs.String(), "purge news editions"); entry["count"] != 1.0 || entry["level"] != "INFO" {
 			t.Errorf("purge log line %v, want one edition counted at info", entry)
 		}
+	})
+
+	// « A follow stopped 31 days ago is deleted » of news-following.
+	t.Run("A follow stopped 31 days ago is deleted", func(t *testing.T) {
+		e, userID, paths := nightOf(t, followsAgo)
+		for what, path := range paths {
+			if got := storetest.Follows(t, path, userID); !maps.Equal(got, map[string]int{youngFollowID: 1}) {
+				t.Errorf("follows of the %s: %v, want the one stopped 29 days ago, with its step", what, got)
+			}
+		}
+		wantNoFollowContent(t, e.logs.String(), 1)
 	})
 
 	t.Run("A failed purge does not stop the backup", func(t *testing.T) {

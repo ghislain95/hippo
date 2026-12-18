@@ -45,7 +45,7 @@ export const aStory = (title: string, overrides: Partial<EditionStory> = {}): Ed
   anEditionStory({
     title,
     importance: 'info',
-    sentences: [{ text: `Phrase de ${title}.`, sources: [1] }],
+    sentences: [{ text: `Phrase de ${title}.`, kind: 'fact', sources: [1] }],
     articles: articlesOf('Octet'),
     ...overrides,
   });

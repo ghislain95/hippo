@@ -94,6 +94,7 @@ func nightlyBackupOptions(cfg config.Config, st *store.Store, paris *time.Locati
 			purgeTombstones(ctx, st, clock.Now(), logger)
 			purgeNewsArticles(ctx, st, clock.Now(), logger)
 			purgeNewsEditions(ctx, st, clock.Now(), logger)
+			purgeFollows(ctx, st, clock.Now(), logger)
 		},
 	}
 }

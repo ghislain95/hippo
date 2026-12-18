@@ -10,10 +10,10 @@ import (
 )
 
 // The maintenance of the data at start-up and before the nightly backup (edit-and-delete
-// design D8, D9; news-collect design D10; news-edition design D8). All run across every user, as
+// design D8, D9; news-collect design D10; news-edition design D8; news-follow design D11). All run across every user, as
 // the migrations do: they read no content and answer no client, the documented exception to
-// RG-90. Their logs hold counts only, never a file name nor the content of an item, of an article
-// or of an edition.
+// RG-90. Their logs hold counts only, never a file name nor the content of an item, of an article,
+// of an edition or of a followed event.
 
 // purgeTombstones removes the tombstones deleted more than 30 days before now (RG-79). A failure
 // is logged at error level and stops nothing: neither the start-up nor the backup that follows.
@@ -54,6 +54,20 @@ func purgeNewsEditions(ctx context.Context, st *store.Store, now time.Time, logg
 		return
 	}
 	logger.InfoContext(ctx, "purge news editions", slog.Int("count", count))
+}
+
+// purgeFollows deletes the followed events stopped more than 30 days before now, with their
+// threads (RG-128, news-follow design D11). It runs right after purgeNewsEditions: a follow that an
+// edition still kept links waits for it. A failure is logged at error level and stops nothing, as for
+// the tombstones. The log holds a count, never a title nor an identifier of a follow.
+func purgeFollows(ctx context.Context, st *store.Store, now time.Time, logger *slog.Logger) {
+	count, err := st.PurgeFollows(ctx, now.Add(-store.FollowRetention))
+	if err != nil {
+		// The store's errors name tables and statements, never a value of a row.
+		logger.ErrorContext(ctx, "purge follows", slog.String("error", err.Error()))
+		return
+	}
+	logger.InfoContext(ctx, "purge follows", slog.Int("count", count))
 }
 
 // removeOrphanImages removes the image files no asset references: a crash between the rename of

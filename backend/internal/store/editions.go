@@ -1,6 +1,7 @@
 package store
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"fmt"
@@ -46,9 +47,17 @@ type EditionStory struct {
 	Sentences []EditionSentence // the most important first
 }
 
+// The kinds of a sentence (RG-129, news-follow design D8).
+const (
+	SentenceFact         = "fact"
+	SentenceDisagreement = "disagreement" // what the media do not say alike, in a next step only
+)
+
 // EditionSentence is a sentence the AI wrote about an event.
 type EditionSentence struct {
 	Text string // one line, 300 characters at most
+	// Kind is SentenceFact or SentenceDisagreement; "" is a fact.
+	Kind string
 	// Sources are the articles it comes from: their positions in the event, from 1, each once
 	// (RG-119).
 	Sources []int
@@ -267,8 +276,8 @@ func saveStory(ctx context.Context, tx *sql.Tx, userID string, editionID int64, 
 	}
 	for i, sentence := range story.Sentences {
 		if _, err := tx.ExecContext(ctx,
-			`INSERT INTO edition_sentences (user_id, story_id, position, text) VALUES (?, ?, ?, ?)`,
-			userID, storyID, i+1, sentence.Text); err != nil {
+			`INSERT INTO edition_sentences (user_id, story_id, position, text, kind) VALUES (?, ?, ?, ?, ?)`,
+			userID, storyID, i+1, sentence.Text, cmp.Or(sentence.Kind, SentenceFact)); err != nil {
 			return fmt.Errorf("sentence: %w", err)
 		}
 		for _, article := range sentence.Sources {

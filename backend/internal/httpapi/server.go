@@ -107,6 +107,16 @@ type ShoppingLists interface {
 	ChangeShoppingList(ctx context.Context, userID string, changes []store.ShoppingChange) ([]store.ShoppingLine, error)
 }
 
+// Follows reads and changes the followed events of a user and their threads (internal/store,
+// *store.Store): the handlers check the form of a gesture and map the follows, no rule lives here
+// (news-follow design D3 to D5).
+type Follows interface {
+	Follows(ctx context.Context, userID string) ([]store.FollowHead, error)
+	Follow(ctx context.Context, userID, id string) (store.Follow, error)
+	FollowEvent(ctx context.Context, userID, id string, origin store.FollowOrigin) (store.FollowHead, bool, error)
+	ChangeFollow(ctx context.Context, userID, id string, stopped bool) (store.FollowHead, error)
+}
+
 // Categories manages the categories, the content types and the tags of a user
 // (internal/classification, *classification.Service): the handlers map its rows and refusals, no
 // rule lives here (manage-categories design D3, manage-types-and-tags design D3).
@@ -150,6 +160,7 @@ type Options struct {
 	Editions   Editions // given with the watch on or off: what is kept stays readable
 	Watch      Watch    // given with the watch on or off too
 	Shopping   ShoppingLists
+	Follows    Follows // given with the watch on or off: what is followed stays readable
 	Categories Categories
 	Stats      Statistics
 	Export     Exporter
@@ -178,7 +189,7 @@ func newServer(opts Options, serve func(*handlers) StrictServerInterface) http.H
 	limits := newExportLimits(opts.ExportIdleTimeout, opts.ExportMaxDuration)
 	handlers := &handlers{
 		store: opts.Store, capture: opts.Capture, assets: opts.Assets, items: opts.Items, library: opts.Library,
-		reviews: opts.Reviews, editions: opts.Editions, shopping: opts.Shopping, watch: opts.Watch,
+		reviews: opts.Reviews, editions: opts.Editions, shopping: opts.Shopping, follows: opts.Follows, watch: opts.Watch,
 		categories: opts.Categories, stats: opts.Stats, export: opts.Export, exportLimits: limits,
 		analyses: opts.Analyses, assetFiles: opts.AssetFiles, logger: opts.Logger, version: opts.Version,
 	}
@@ -242,6 +253,7 @@ type handlers struct {
 	editions   Editions
 	watch      Watch
 	shopping   ShoppingLists
+	follows    Follows
 	categories Categories
 	stats      Statistics
 	export     Exporter

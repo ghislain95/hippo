@@ -74,10 +74,13 @@ func writeProblem(w http.ResponseWriter, r *http.Request, status int, problemTyp
 
 // problemInstance is the instance of a problem of the request path: the path, except under the
 // content types, where it holds a key, the AI's word for the user's item (manage-types-and-tags
-// design D12): their root then.
+// design D12), and under the follows, where it holds the identifier of a follow (news-follow): their
+// root then.
 func problemInstance(path string) string {
-	if strings.HasPrefix(path, contentTypesPath+"/") {
-		return contentTypesPath
+	for _, root := range []string{contentTypesPath, followsPath} {
+		if strings.HasPrefix(path, root+"/") {
+			return root
+		}
 	}
 	return path
 }

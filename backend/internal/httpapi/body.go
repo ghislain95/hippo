@@ -47,6 +47,8 @@ var strictBodies = map[string]func() any{
 	addFeedPattern:               func() any { return &FeedAdd{} },
 	updateFeedPattern:            func() any { return &FeedPatch{} },
 	changeShoppingListPattern:    func() any { return &ShoppingChanges{} },
+	followEventPattern:           func() any { return &NewFollow{} },
+	changeFollowPattern:          func() any { return &FollowChange{} },
 }
 
 // strictBody returns an empty value of the JSON body declared for the operation pattern, or
@@ -99,6 +101,10 @@ func nonNullMembers(pattern string) []string {
 		return []string{"active", "address"}
 	case changeShoppingListPattern:
 		return []string{"changes"}
+	case followEventPattern:
+		return []string{"id", "date", "made_at", "section", "position"}
+	case changeFollowPattern:
+		return []string{"stopped"}
 	default:
 		return nil
 	}
@@ -118,8 +124,21 @@ func requiredMembers(pattern string) []string {
 		return []string{"feed_ids", "catalogue_feeds"}
 	case addFeedPattern:
 		return []string{"topic_ids"}
+	case followEventPattern:
+		// A missing date or made_at decodes to the zero value, a missing position to 0.
+		return []string{"id", "date", "made_at", "section", "position"}
+	case changeFollowPattern:
+		// A missing stopped decodes to false, which takes the follow up again.
+		return []string{"stopped"}
 	}
 	return nil
+}
+
+// nullRefused tells whether a null body of the operation pattern breaks the contract, when the
+// generated decoder would make of it a zero value the operation accepts: a change of a follow would
+// take it up again (news-follow).
+func nullRefused(pattern string) bool {
+	return pattern == followEventPattern || pattern == changeFollowPattern
 }
 
 // errMissingMember reports a required member that is absent or the empty string.
@@ -336,6 +355,10 @@ func strictJSONBodies(next http.Handler) http.Handler {
 			writeBodyError(w, r, err)
 			return
 		}
+		if isNull(raw) && nullRefused(r.Pattern) {
+			writeBodyError(w, r, errMissingMember)
+			return
+		}
 		r.Body = io.NopCloser(bytes.NewReader(raw))
 		next.ServeHTTP(w, r)
 	})
@@ -414,6 +437,9 @@ const (
 	updateFeedPattern  = "PATCH /api/news/feeds/{feed_id}"
 	// changeShoppingListPattern is POST /changes (shopping-list, E7-05).
 	changeShoppingListPattern = "POST " + shoppingChangesPath
+	// The gestures on the followed events (news-follow, E8-06).
+	followEventPattern  = "POST " + followsPath
+	changeFollowPattern = "PATCH " + followsPath + "/{follow_id}"
 	// analyzeItemPattern waits for a direct call to the AI service: up to a few minutes.
 	analyzeItemPattern = "POST /api/items/{item_id}/analyze"
 	// exportPattern streams an archive for as long as bytes flow (markdown-export, E4-10). It

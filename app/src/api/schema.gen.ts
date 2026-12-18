@@ -456,6 +456,92 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/follows": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The followed events
+         * @description Every followed event of the user, active and stopped, without its thread (RG-128), the
+         *     latest made first; an empty list when there is none. A stopped one is deleted 30 days after
+         *     its stop.
+         *
+         *     `steps` tells whether the thread changed since the app last read it: a step is only ever
+         *     added. The followed events are apart from `syncChanges`, the search and the export, which
+         *     answer nothing of them (RG-91, RG-128). Not paginated: 10 active at most, and the stopped
+         *     ones of 30 days.
+         */
+        get: operations["listFollows"];
+        put?: never;
+        /**
+         * Follow an event of an edition
+         * @description Follows the event at `position`, from 1, of the array `general` or `tech` that `getEdition`
+         *     answers for the edition of `date` made at `made_at` (RG-128). An edition of any day it still
+         *     keeps is accepted, on purpose: the app offers the 7 mornings it shows (RG-128), and an older
+         *     one changes nothing for the server. The thread starts on its day. The thread holds one step, a copy of the
+         *     event as the edition answers it, which outlives the edition (ADR-0048).
+         *
+         *     **Applied once** (RG-102): a creation whose `id` the user already has answers `200` with
+         *     that followed event, unchanged, whatever the body says; a creation of an event that is the
+         *     origin of another followed event of the user answers `200` with that one, under its own
+         *     `id`, taken up again when it was stopped. Neither makes a second one.
+         *
+         *     The count of 10 and the checks are made in the write itself: two iPhones cannot pass the
+         *     limit together.
+         *
+         *     Refusals: `400 about:blank` for a body that breaks this contract (an `id` that is no ULID,
+         *     an unknown `section`, a `position` below 1, a member undeclared or missing); `404
+         *     about:blank` for a day without edition of the user, an edition of another user, a `made_at`
+         *     that is not the one of the edition, or a position beyond its section (RG-90); `409
+         *     ai-refused` when every article of the event is `link_only` (RG-112, RG-121); `409
+         *     news-limit` when 10 events are followed already. Nothing is written then.
+         */
+        post: operations["followEvent"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/follows/{follow_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The identifier of a followed event, chosen by the app. */
+                follow_id: components["parameters"]["FollowId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Read a followed event and its thread
+         * @description The followed event with its thread, its steps the latest first (RG-128). The thread holds
+         *     what the editions told of it, even once those editions are deleted (RG-124). `404` for an
+         *     unknown, deleted or another user's followed event (RG-90).
+         */
+        get: operations["getFollow"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Stop or take up again a followed event
+         * @description `{"stopped": true}` stops an active followed event, by the user, at the server's time;
+         *     `{"stopped": false}` takes up again a stopped one, its quiet mornings back to 0 (RG-128).
+         *     The same state again changes nothing and answers the same, its first date of stop kept: a
+         *     gesture sent again is applied once (RG-102). Its thread never changes here.
+         *
+         *     Refusals: `400 about:blank` for a body that breaks this contract; `404 about:blank` for an
+         *     unknown, deleted or another user's followed event (RG-90); `409 news-limit` when taking it
+         *     up again would make more than 10 active. Nothing is written then.
+         */
+        patch: operations["changeFollow"];
+        trace?: never;
+    };
     "/api/news": {
         parameters: {
             query?: never;
@@ -1792,11 +1878,15 @@ export interface components {
             read_at: string | null;
             /** @description True when no source could be read since the edition before, which tells an empty edition from the one of a calm day (RG-114). */
             sources_failed: boolean;
-            /** @description Reading time of the titles and the sentences, at the speed of RG-25, rounded up; null without any event. */
+            /** @description Reading time of the titles and the sentences, at the speed of RG-25, rounded up, the next steps of `followed` included; null without any event. */
             reading_minutes: number | null;
-            /** @description The events of the general news, in their order (RG-115, RG-117). */
+            /** @description The next steps of the followed events that morning, the section the app calls « Tu suis » (RG-129): those of the general news first, then those of the tech watch, each in its order. Each carries `follow`. They are in neither `general` nor `tech`, and take none of their places; empty when there is none, and for an edition made before the follows. */
+            followed: components["schemas"]["EditionStory"][];
+            /** @description How many of the events followed when the edition was made had no next step that morning (RG-116, RG-129); 0 when none was followed, and for an edition made before the follows; null when the AI could not look for all of them. */
+            followed_quiet: number | null;
+            /** @description The events of the general news, in their order (RG-115, RG-117). An event is named by its place here, from 1 (`followEvent`). */
             general: components["schemas"]["EditionStory"][];
-            /** @description The events of the followed topics, the section the app calls « Ta veille », in their order (RG-118) - 2 at most for each topic, 10 in all. */
+            /** @description The events of the followed topics, the section the app calls « Ta veille », in their order (RG-118) - 2 at most for each topic, 10 in all. An event is named by its place here, from 1 (`followEvent`). */
             tech: components["schemas"]["EditionStory"][];
         };
         /**
@@ -1812,15 +1902,170 @@ export interface components {
             importance: components["schemas"]["EditionImportance"] | null;
             /** @description The name of the followed topic of an event of `tech` (RG-118), to show as is - the one it had when the edition was made, whatever became of the topic since (RG-126); null without any. */
             topic: string | null;
-            /** @description What the AI wrote of the event, the most important first; empty when the event is shown by its articles alone (RG-116). */
+            /** @description On a next step of `followed`, the followed event it continues (RG-129); null on any other event. */
+            follow: components["schemas"]["EditionFollow"] | null;
+            /** @description What the AI wrote of the event, the most important first, the facts before the disagreements; empty when the event is shown by its articles alone (RG-116). */
             sentences: components["schemas"]["EditionSentence"][];
             /** @description Every article of the event, the first published first. */
             articles: components["schemas"]["EditionArticle"][];
         };
         EditionSentence: {
             text: string;
+            kind: components["schemas"]["EditionSentenceKind"];
             /** @description The articles the sentence comes from (RG-119), by their position in `articles`, from 1. */
             sources: number[];
+        };
+        /**
+         * @description `fact`, or `disagreement` for what the media do not say alike, who affirms what, in a next step only, from two media at least (RG-129). The sentences of the editions made before the follows are facts.
+         * @enum {string}
+         */
+        EditionSentenceKind: "fact" | "disagreement";
+        /**
+         * @description `general` for the array `general` of an edition, `tech` for `tech`.
+         * @enum {string}
+         */
+        EditionSection: "general" | "tech";
+        /** @description The followed event a next step continues, as the thread was when the step was added. */
+        EditionFollow: {
+            id: components["schemas"]["Ulid"];
+            /**
+             * Format: date
+             * @description The day of the first step of its thread, in Paris.
+             */
+            since: string;
+            /** @description The step before this one in the thread; null when there is none. */
+            previous: components["schemas"]["PreviousStep"] | null;
+        };
+        /** @description A step of a thread, by its day and its title, as the thread keeps it; never written again by the AI. */
+        PreviousStep: {
+            /**
+             * Format: date
+             * @description The day of its edition, in Paris.
+             */
+            date: string;
+            /** @description The title to show of the step. */
+            title: string;
+        };
+        /** @description The event followed, as `followEvent` named it. */
+        FollowOrigin: {
+            /**
+             * Format: date
+             * @description The day of its edition, in Paris.
+             */
+            date: string;
+            /**
+             * Format: date-time
+             * @description When its edition was made.
+             */
+            made_at: string;
+            section: components["schemas"]["EditionSection"];
+            /** @description Its place in the array of its section, from 1. */
+            position: number;
+        };
+        /**
+         * @description `user` when the user stopped it; `quiet` when it stopped by itself after 14 quiet mornings (RG-128).
+         * @enum {string}
+         */
+        FollowStopper: "user" | "quiet";
+        FollowList: {
+            /** @description Active and stopped, the latest made first. */
+            follows: components["schemas"]["FollowHead"][];
+        };
+        /** @description A followed event, without its thread (RG-128). */
+        FollowHead: {
+            /** @description Chosen by the app. */
+            id: components["schemas"]["Ulid"];
+            /** @description The title to show of its last step. */
+            title: string;
+            /**
+             * Format: date
+             * @description The day of the first step of its thread, in Paris.
+             */
+            started_on: string;
+            /**
+             * Format: date
+             * @description The day of the last step of its thread, in Paris.
+             */
+            last_step_on: string;
+            /** @description The number of steps of its thread; a step is only ever added, so another number tells a thread that changed. */
+            steps: number;
+            /** @description The mornings without a next step since the last one, or since it was taken up again; at 14 it stops by itself (RG-128). */
+            quiet_mornings: number;
+            /**
+             * Format: date-time
+             * @description When it was stopped; null while active. It is deleted 30 days later.
+             */
+            stopped_at: string | null;
+            /** @description Who stopped it; null while active. */
+            stopped_by: components["schemas"]["FollowStopper"] | null;
+            origin: components["schemas"]["FollowOrigin"];
+        };
+        /** @description A followed event with its thread (RG-128); the members of `FollowHead`, and `thread`. */
+        Follow: {
+            /** @description Chosen by the app. */
+            id: components["schemas"]["Ulid"];
+            /** @description As in `FollowHead`. */
+            title: string;
+            /**
+             * Format: date
+             * @description As in `FollowHead`.
+             */
+            started_on: string;
+            /**
+             * Format: date
+             * @description As in `FollowHead`.
+             */
+            last_step_on: string;
+            /** @description As in `FollowHead`; the length of `thread`. */
+            steps: number;
+            /** @description As in `FollowHead`. */
+            quiet_mornings: number;
+            /**
+             * Format: date-time
+             * @description As in `FollowHead`.
+             */
+            stopped_at: string | null;
+            /** @description As in `FollowHead`. */
+            stopped_by: components["schemas"]["FollowStopper"] | null;
+            origin: components["schemas"]["FollowOrigin"];
+            /** @description Its steps, one a morning it moved, the latest first; the last one is the event followed. */
+            thread: components["schemas"]["FollowStep"][];
+        };
+        /** @description A step of a thread: a copy of the event as its edition told it that morning, kept as long as the followed event, even once the edition is deleted (RG-124, ADR-0048). */
+        FollowStep: {
+            /**
+             * Format: date
+             * @description The day of its edition, in Paris.
+             */
+            date: string;
+            /** @description The title to show - the one written for the event, else the one of its first article. */
+            title: string;
+            /** @description As in `EditionStory`; empty for a step shown by its articles alone. */
+            sentences: components["schemas"]["EditionSentence"][];
+            /** @description As in `EditionStory`. */
+            articles: components["schemas"]["EditionArticle"][];
+        };
+        /** @description An event of an edition to follow, named by its place. */
+        NewFollow: {
+            /** @description Chosen by the app; a creation sent again with the same id makes nothing more. */
+            id: components["schemas"]["Ulid"];
+            /**
+             * Format: date
+             * @description The day of the edition, in Paris.
+             */
+            date: string;
+            /**
+             * Format: date-time
+             * @description When the edition was made, as `getEdition` answered it; another value is another edition.
+             */
+            made_at: string;
+            section: components["schemas"]["EditionSection"];
+            /** @description The place of the event in the array `general` or `tech`, from 1. */
+            position: number;
+        };
+        FollowChange: {
+            /** @description True to stop it, false to take it up again. */
+            stopped: boolean;
         };
         EditionArticle: {
             /** @description The publisher, to show as is. */
@@ -2407,6 +2652,8 @@ export interface components {
         FeedId: number;
         /** @description The day of the edition, in Paris. */
         EditionDate: string;
+        /** @description The identifier of a followed event, chosen by the app. */
+        FollowId: components["schemas"]["Ulid"];
     };
     requestBodies: never;
     headers: never;
@@ -2839,6 +3086,134 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    listFollows: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The followed events, without their threads. */
+            200: {
+                headers: {
+                    /** @description Always `no-store`. */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FollowList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    followEvent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewFollow"];
+            };
+        };
+        responses: {
+            /** @description The followed event the user had already, by its `id` or by its event. */
+            200: {
+                headers: {
+                    /** @description Always `no-store`. */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FollowHead"];
+                };
+            };
+            /** @description The event, followed; its thread holds one step. */
+            201: {
+                headers: {
+                    /** @description Always `no-store`. */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FollowHead"];
+                };
+            };
+            /** @description `about:blank` for a body that breaks this contract. */
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            /** @description `ai-refused`, `news-limit`. */
+            409: components["responses"]["Problem"];
+        };
+    };
+    getFollow: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The identifier of a followed event, chosen by the app. */
+                follow_id: components["parameters"]["FollowId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The followed event and its thread. */
+            200: {
+                headers: {
+                    /** @description Always `no-store`. */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Follow"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    changeFollow: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The identifier of a followed event, chosen by the app. */
+                follow_id: components["parameters"]["FollowId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FollowChange"];
+            };
+        };
+        responses: {
+            /** @description The followed event, changed. */
+            200: {
+                headers: {
+                    /** @description Always `no-store`. */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FollowHead"];
+                };
+            };
+            /** @description `about:blank` for a body that breaks this contract. */
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            /** @description `news-limit`. */
+            409: components["responses"]["Problem"];
         };
     };
     getNewsChoices: {

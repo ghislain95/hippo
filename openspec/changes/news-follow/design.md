@@ -78,6 +78,8 @@ The body of a step is what the edition held of the event that morning: the title
 
 `follows.title`, `last_step_date` and `steps` are written with each step: the list reads no JSON, and `steps` is the version the app compares (D13).
 
+*As built (tasks 1.3, 2.1)*: the unique key of the origin holds `origin_made_at` too, `UNIQUE (user_id, origin_date, origin_made_at, origin_section, origin_position)`: an edition made again is another edition (D3), and the lookup of « the same event under another `id` » (D4) matches the four values. An index `edition_story_follows (follow_seq)` serves the `NOT EXISTS` of the purge and the check of `NO ACTION`. The body of a step holds `title`, `section`, `importance`, `topic`, `topic_name`, `sentences` (`text`, `kind`, `sources`) and `articles` (`media`, `title`, `url`, `published_at`, `link_only`): neither the name of the source nor the normalised link, which the thread never shows. `store.encodeStep` writes it, `decodeStep` reads it back into a `store.EditionStory`. `store.EditionSentence` gains `Kind` now, read and written in `edition_sentences.kind` (`""` saved as `fact`), because the copy of a step carries it.
+
 *Alternative*: keep the editions that hold a step beyond 30 days. A thread would then hold the whole edition of each of its mornings, and RG-124 would have two kinds of editions.
 
 **ADR-0048** (« Une nouvelle suivie garde sa propre copie de ce que les éditions en ont dit »): Context, the decision Q4 of Ghislain, this table, the consequences (a thread lives as long as its follow plus 30 days, in the backups until they are erased; the exception to RG-124; one more place to purge), the alternatives above.
@@ -94,6 +96,7 @@ The body of a step is what the edition held of the event that morning: the title
 - `changeFollow` (`PATCH /api/follows/{follow_id}`): `{stopped: true}` stops it, by the user, now; `{stopped: false}` takes it up again: `stopped_at`, `stopped_by` and `quiet_mornings` cleared, `409 news-limit` at 10 active. The same state again changes nothing and answers `200`: a replay. `404` for an unknown, deleted or another user's follow.
 - The count of 10 and the checks are made in the transaction that writes, so two iPhones cannot pass it together (SQLite serialises the writers).
 - `400 about:blank` for a body that breaks the contract (strict JSON, an `id` that is no ULID, a section unknown, a position below 1).
+- *As built (task 2.1)*: in the transaction, in this order: a known `id` (`200`, before anything is read of the edition, as « whatever it says »), the edition, its `made_at` and the event (`404`), the same event under another `id` (`200`), the media (`409 ai-refused`), the count (`409 news-limit`), then the writes.
 
 A follow is never deleted by the user: « Ne plus suivre » stops it, and it is deleted 30 days later (D11).
 
@@ -106,6 +109,8 @@ A follow is never deleted by the user: « Ne plus suivre » stops it, and it is 
 - `EditionSentence.kind`: `fact` or `disagreement`.
 - `Edition.followed_quiet`: how many of the events followed when the edition was made had no next step that morning; `0` when none was followed; `null` when the AI could not look for all of them (D10). The editions made before the update answer `0`.
 - All four with `Cache-Control: no-store`, as the editions.
+
+*As built (task 1.2)*: `previous` is a named schema, `PreviousStep` (`date`, `title`): a nullable inline object would break the rule of the contract on nullability; the enumerations are named too, `EditionSection`, `EditionSentenceKind` and `FollowStopper`. `Follow` repeats the members of `FollowHead`, beside `thread`, as `Item` does those of `ItemSummary` (the contract has no `allOf`). `listFollows` answers the latest made first. The `instance` of every problem of the follows is `/api/follows`, never a path that holds an identifier; an identifier in the path that is no ULID answers `404`; a `null` body of `followEvent` or `changeFollow` answers `400` (its zero value would be a gesture: `{stopped: false}` takes a follow up again). Until task 4.8, `getEdition` answers `followed` empty, `followed_quiet` 0 and `follow` null.
 
 A server older than the app answers neither `followed` nor the follows routes: the app offers no « Suivre » on an edition without `followed` (D14), and a `404` of `listFollows` leaves the copy as it is.
 

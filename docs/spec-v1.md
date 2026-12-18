@@ -373,6 +373,7 @@ Tous les champs sont `NOT NULL`. Index `analysis_calls_user_created` sur `(user_
 | made_at | TEXT | Fabrication de l'édition ; un article relevé après est nouveau pour la suivante |
 | unread | INTEGER (0/1) | 1 = les sources n'ont pas pu être lues |
 | read_at | TEXT, nullable | Première fois que l'utilisateur a marqué l'édition lue (RG-123), à l'heure du serveur ; nul : pas lue. Sans rapport avec `unread`. Ajouté par E8-03 (change `news-today`, migration `00021_edition_read.sql`) |
+| followed_quiet | INTEGER, nullable | Nombre de **nouvelles suivies** sans suite ce matin-là (RG-116, RG-129) ; nul quand l'IA n'a pas pu chercher la suite de toutes. Ajouté par E8-06 (change `news-follow`, migration `00027_news_follow.sql`) avec la valeur 0 : les éditions déjà gardées ne suivaient rien |
 
 **edition_stories** — les **groupes** d'une édition, ou ses **événements** quand l'IA les a triés, créée par la même migration. `title`, `importance` et `topic` viennent de la migration `00020_edition_text.sql` (change `news-writing`), `topic_name` de `00025_news_choices.sql` (change `news-sources`) ; les quatre sont nuls dans une édition sans IA (RG-116).
 
@@ -407,6 +408,7 @@ Tous les champs sont `NOT NULL`. Index `analysis_calls_user_created` sur `(user_
 | story_id | INTEGER | Événement |
 | position | INTEGER | Place dans l'événement, à partir de 1 : la plus importante d'abord |
 | text | TEXT | La phrase, 300 caractères au plus |
+| kind | TEXT | `fact`, ou `disagreement` pour un **désaccord** d'une suite (RG-129). Ajouté par E8-06 (migration `00027_news_follow.sql`) avec la valeur `fact` : les phrases déjà gardées sont des faits |
 
 **edition_sentence_sources** — les articles dont vient une phrase (RG-119), créée par la même migration. Clé primaire `(story_id, sentence, article)`.
 
@@ -423,6 +425,38 @@ Tous les champs sont `NOT NULL`. Index `analysis_calls_user_created` sur `(user_
 - `edition_sentence_sources` a deux autres clés, en cascade aussi : vers la phrase, et `(story_id, article)` vers `edition_articles`. La base refuse donc elle-même une source prise dans un autre événement (RG-119).
 - Rien ne marque l'événement à la une, c'est le premier de Ta veille, ni une édition sans IA, qui n'a ni importance, ni thème, ni phrase.
 - Le nombre de médias d'un groupe se compte sur ses lignes ; il n'est pas stocké.
+
+**follows** — les **nouvelles suivies** d'un utilisateur (RG-128, [ADR-0048](adr/0048-copie-des-nouvelles-suivies.md)), créée par E8-06 (change `news-follow`, migration `00027_news_follow.sql`).
+
+| Champ | Type | Rôle |
+| --- | --- | --- |
+| seq, user_id | INTEGER, TEXT | Clé interne, jamais répondue, et propriétaire |
+| id | TEXT (ULID) | Identifiant choisi par l'appli, unique par utilisateur : le même chez un autre utilisateur est une autre nouvelle suivie (RG-90) |
+| origin_date, origin_made_at, origin_section, origin_position | TEXT, TEXT, TEXT, INTEGER | L'événement suivi, tel que l'appli l'a nommé : le jour et la fabrication de son édition, `general` ou `tech`, sa place dans la section à partir de 1. Sans clé vers `editions` : la nouvelle suivie survit à l'édition. Unique par utilisateur : un événement se suit une fois |
+| title | TEXT | Titre affiché de sa dernière étape |
+| created_at | TEXT | Création, à l'heure du serveur |
+| last_step_date, steps | TEXT, INTEGER | Jour de sa dernière étape, et nombre d'étapes de son fil : une étape ne fait que s'ajouter, l'appli compare ce nombre |
+| quiet_mornings | INTEGER | **Matins calmes** depuis sa dernière suite ou sa reprise, de 0 à 14 |
+| stopped_at, stopped_by | TEXT, TEXT, nullables ensemble | **Arrêtée** : quand, et par qui, `user` ou `quiet` (après 14 matins calmes) ; nuls tant qu'elle est suivie |
+
+**follow_steps** — le **fil** d'une nouvelle suivie, créée par la même migration. Clé primaire `(follow_seq, date)` : une étape par matin.
+
+| Champ | Type | Rôle |
+| --- | --- | --- |
+| user_id, follow_seq | TEXT, INTEGER | Propriétaire et nouvelle suivie ; clé `(follow_seq, user_id)` vers `follows`, en `ON DELETE CASCADE` |
+| date | TEXT | Jour de l'édition de l'étape, à Paris |
+| body | TEXT (JSON) | **Copie** de l'événement ce matin-là, refusée par la base si ce n'est pas du JSON (`json_valid`) : `title` (écrit, `""` sans), `section`, `importance`, `topic`, `topic_name`, `sentences` (`text`, `kind`, `sources`) et `articles` (`media`, `title`, `url`, `published_at`, `link_only`). Écrite une fois, lue entière, jamais cherchée ni modifiée |
+
+**edition_story_follows** — le lien d'une **suite** à sa nouvelle suivie (RG-129), créée par la même migration. `story_id` est la clé primaire : un événement continue une nouvelle suivie au plus.
+
+| Champ | Type | Rôle |
+| --- | --- | --- |
+| story_id, user_id | INTEGER, TEXT | L'événement ; clé `(story_id, user_id)` vers `edition_stories`, en `ON DELETE CASCADE` : le lien part avec l'édition |
+| follow_seq | INTEGER | La nouvelle suivie ; clé `(follow_seq, user_id)` vers `follows`, sans action : la base refuse d'effacer une nouvelle suivie qu'une édition gardée relie |
+
+- Les trois tables sont `STRICT` et non synchronisées ; aucune écriture n'avance la séquence. Leurs clés composites lient chaque ligne à l'utilisateur de la nouvelle suivie (RG-90).
+- Le fil est une copie, comme `edition_articles` : il garde ce que les éditions ont dit de l'événement après leur suppression (RG-124, ADR-0048). Une suite est écrite après les autres événements de sa section.
+- Une nouvelle suivie n'est pas un élément : rien d'elle n'est dans la recherche, la synchronisation, l'export ni le batch de la nuit.
 
 **edition_calls** — les **appels d'édition** (RG-121, [ADR-0044](adr/0044-edition-en-appels-directs.md)), créée par E8-02 (change `news-writing`, migration `00019_edition_calls.sql`). Une ligne par appel, écrite **avant** son départ, pour le plafond des éditions et la [dépense du mois](#tokens-et-coût). Non synchronisée.
 
@@ -1193,7 +1227,7 @@ L'heure est celle du début de l'essai. Une édition faite au réveil du NAS, à
 
 ### Suppression et logs
 
-**Suppression** — `store.PurgeEditions` supprime les éditions faites depuis plus de 30 jours, en même temps que les vieux articles de veille, que le relevé soit en marche ou non. La date de lecture est dans la ligne supprimée : elle part avec l'édition (RG-124).
+**Suppression** — `store.PurgeEditions` supprime les éditions faites depuis plus de 30 jours, en même temps que les vieux articles de veille, que le relevé soit en marche ou non. Juste après, `store.PurgeFollows` efface les nouvelles suivies arrêtées depuis plus de 30 jours, avec leur fil (RG-128), sauf celles qu'une édition encore gardée relie : elles attendent sa suppression (design D11). La date de lecture est dans la ligne supprimée : elle part avec l'édition (RG-124).
 
 **Logs** — des nombres et des classes seulement : ni titre, ni phrase, ni adresse, ni site, ni source, ni média.
 
@@ -1206,6 +1240,7 @@ L'heure est celle du début de l'essai. Une édition faite au réveil du NAS, à
 | `news edition made` | info ; warn si `unread` | `date`, `unread`, `considered` (articles pris), `general` et `tech` (événements), `articles` (gardés), `told` (événements qui ont un texte, 0 sans l'IA), `cut` (phrases retirées pour la longueur), `duration` |
 | `news edition failed` | error | `error` |
 | `purge news editions` | info, error en cas d'échec | `count` ; `error` |
+| `purge follows` | info, error en cas d'échec | `count` (nouvelles suivies effacées) ; `error` |
 
 Valeurs d'`outcome` :
 
@@ -1238,6 +1273,8 @@ Le contrat fait foi : `api/openapi.yaml` ([ADR-0017](adr/0017-contrat-openapi.md
 | GET | /api/editions | Éditions des 7 derniers jours, sans leur contenu : jour, fabrication, date de lecture ([détail](#lire-une-édition)) |
 | GET | /api/editions/{date} | Une édition entière, tant qu'elle est gardée ; `404` pour un jour sans édition, `400` pour un jour qui n'est pas une date ([détail](#lire-une-édition)) |
 | PUT | /api/editions/{date}/read | Marquer une édition lue, sans corps : `200` avec la date de la première fois ; `404` et `400` comme ci-dessus ([détail](#lire-une-édition)) |
+| GET, POST | /api/follows | Nouvelles suivies, actives et arrêtées, sans leur fil ; suivre un événement d'une édition par sa place : `201`, `200` si l'utilisateur la suit déjà ; `404` ; `409` `ai-refused`, `news-limit` ([détail](#nouvelles-suivies)) |
+| GET, PATCH | /api/follows/{follow_id} | Une nouvelle suivie et son fil ; l'arrêter ou la reprendre : `200` ; `404` ; `409 news-limit` ([détail](#nouvelles-suivies)) |
 | GET | /api/news | Thèmes suivis, sources avec leur état, catalogue, coût des éditions du mois et leur plafond ; en une seule réponse ([détail](#thèmes-et-sources-de-veille)) |
 | POST | /api/news/topics | Suivre un thème proposé, ou en créer un, avec ses sources : `201` ; `400 unknown-feed` ; `409` `already-followed`, `name-taken`, `ai-refused`, `news-limit` ([détail](#thèmes-et-sources-de-veille)) |
 | PATCH, DELETE | /api/news/topics/{topic_id} | Changer le nom ou les mots d'un thème : `200` ; `409 name-taken`. Ne plus le suivre : `204` ([détail](#thèmes-et-sources-de-veille)) |
@@ -1371,6 +1408,25 @@ Le prix : une requête de plus après une synchronisation.
 - **`rss` sur une note ou une image** : `400 about:blank`.
 - **Ensuite** : l'[extraction](#extraction-dun-élément) décide si l'élément est en lien seul. `Item` et `ItemSummary` portent `link_only`, faux jusque-là.
 - L'édition ne change pas. L'élément reste quand elle est supprimée (RG-124).
+
+**Ce que l'édition répond des nouvelles suivies** (E8-06, change `news-follow`, design D5) — le contrat porte déjà `followed` (les suites du matin, à part des deux sections), `followed_quiet`, `follow` sur chaque événement et `kind` sur chaque phrase. Jusqu'à la tranche de l'édition du change (tâche 4.8), `getEdition` répond `followed` vide, `followed_quiet` à 0, `follow` nul et le `kind` enregistré de chaque phrase, `fact` pour toutes les éditions faites jusque-là.
+
+### Nouvelles suivies
+
+E8-06, change `news-follow` (18 décembre 2026) ; RG-128, [ADR-0048](adr/0048-copie-des-nouvelles-suivies.md). Le store fait les vérifications et les écritures, les handlers vérifient la forme du corps ; les réponses exactes sont dans le contrat (`listFollows`, `getFollow`, `followEvent`, `changeFollow`). Ces routes répondent aussi quand la veille est coupée. Rien de ces routes n'atteint l'IA.
+
+- **Suivre** (`POST /api/follows`, corps `{id, date, made_at, section, position}`) : `id` est un ULID choisi par l'appli, pour qu'un « Ne plus suivre » hors ligne puisse nommer une nouvelle suivie dont la création n'a pas encore de réponse. L'événement est nommé par sa place, à partir de 1, dans `general` ou `tech` de l'édition de `date` faite à `made_at` : une édition refaite est une autre édition, et un geste en attente ne suit pas l'événement qui a pris sa place. Toute édition encore gardée est acceptée ; le fil commence à son jour. Dans une seule transaction d'écriture, dans cet ordre :
+  1. un `id` déjà connu de l'utilisateur : `200` avec cette nouvelle suivie, inchangée, quoi que dise le corps (rejeu, RG-102) ;
+  2. l'édition, son `made_at` et l'événement à cette place parmi ceux de la section qui ne sont pas des suites : sinon `404 about:blank` (RG-90) ;
+  3. un événement déjà suivi sous un autre `id` (deux iPhone) : `200` avec cette nouvelle suivie, reprise si elle était arrêtée ;
+  4. tous ses articles en lien seul : `409 ai-refused` (RG-112, RG-121) ;
+  5. 10 nouvelles suivies actives déjà : `409 news-limit` ;
+  6. sinon `201` : la nouvelle suivie, et la première étape de son fil, copie de l'événement tel que l'édition le répond.
+- **Arrêter, reprendre** (`PATCH /api/follows/{follow_id}`, corps `{stopped}`) : `true` l'arrête, par l'utilisateur, à l'heure du serveur ; `false` la reprend, ses matins calmes remis à 0, `409 news-limit` au-delà de 10 actives. Le même état renvoyé ne change rien et répond `200` : un arrêt garde sa première date. Le fil ne change jamais ici. Une nouvelle suivie ne se supprime pas par l'utilisateur : elle est effacée 30 jours après son arrêt.
+- **Lire** : `GET /api/follows` répond les têtes de toutes les nouvelles suivies, actives et arrêtées, la plus récente d'abord, sans leur fil et sans pagination ; `GET /api/follows/{follow_id}` répond la tête et le fil, la dernière étape d'abord. Le titre d'une étape est le titre écrit, sinon celui de son premier article. `steps` dit à l'appli si le fil a changé.
+- **Refus** : `400 about:blank` pour un corps hors contrat (membre inconnu, manquant ou nul, corps `null`, `id` qui n'est pas un ULID canonique, section inconnue, position sous 1) ; `404 about:blank` pour une nouvelle suivie inconnue, effacée, d'un autre utilisateur, ou un identifiant mal formé. Le membre `instance` d'un problème vaut toujours `/api/follows`, jamais le chemin qui porte l'identifiant.
+- **Aucun cache** : les réponses `200` et `201` portent `Cache-Control: no-store`.
+- **Logs** : `follow event` (info, `made`) et `change follow` (info, `stopped`), sans titre, média, lien ni identifiant de nouvelle suivie.
 
 ### Thèmes et sources de veille
 

@@ -319,6 +319,7 @@ func serveSetup(t *testing.T, st *store.Store, dbPath string, clock *testClock, 
 		Editions:   edition.NewReader(st, clock.Now, paris),
 		Watch:      news.NewChoices(watch),
 		Shopping:   st,
+		Follows:    st,
 		Categories: classification.NewService(st, logger),
 		Stats:      stats.NewService(st, stats.Config{Now: clock.Now, Location: paris, BudgetUSD: budget}),
 		Export: export.NewService(st, files, export.Config{

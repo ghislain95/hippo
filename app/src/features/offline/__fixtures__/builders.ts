@@ -207,9 +207,10 @@ export function anEditionStory(overrides: Partial<EditionStory> = {}): EditionSt
     title: 'Arvenel : le budget adopté après trois semaines',
     importance: 'notable',
     topic: null,
+    follow: null,
     sentences: [
-      { text: "Le conseil d'Arvenel a voté le budget.", sources: [1, 2] },
-      { text: 'Le vote a duré trois semaines.', sources: [2] },
+      { text: "Le conseil d'Arvenel a voté le budget.", kind: 'fact', sources: [1, 2] },
+      { text: 'Le vote a duré trois semaines.', kind: 'fact', sources: [2] },
     ],
     articles: [
       {
@@ -237,6 +238,8 @@ export function anEdition(date: Edition['date'], overrides: Partial<Edition> = {
     read_at: null,
     sources_failed: false,
     reading_minutes: 1,
+    followed: [],
+    followed_quiet: 0,
     general: [anEditionStory({ title: titleOfDay(date) })],
     tech: [],
     ...overrides,

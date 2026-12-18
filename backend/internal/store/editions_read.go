@@ -96,11 +96,11 @@ func (s *Store) KeptEdition(ctx context.Context, userID, date string) (KeptEditi
 	if err != nil {
 		return KeptEdition{}, fmt.Errorf("read edition: %w", err)
 	}
-	sentences, err := editionSentences(ctx, tx, userID, id)
+	sentences, err := editionSentences(ctx, tx, userID, ofEdition, id)
 	if err != nil {
 		return KeptEdition{}, fmt.Errorf("read edition: %w", err)
 	}
-	stories, err := editionStories(ctx, tx, userID, id, sentences)
+	stories, err := editionStories(ctx, tx, userID, ofEdition, id, sentences)
 	if err != nil {
 		return KeptEdition{}, fmt.Errorf("read edition: %w", err)
 	}
@@ -110,16 +110,37 @@ func (s *Store) KeptEdition(ctx context.Context, userID, date string) (KeptEditi
 	}, nil
 }
 
-// editionStories reads the events of the edition id of userID, general news then tech watch, each
-// section in its order, with their articles and those of sentences, by the id of the event.
-func editionStories(ctx context.Context, tx *sql.Tx, userID string, id int64, sentences map[int64][]EditionSentence) ([]EditionStory, error) {
-	rows, err := tx.QueryContext(ctx,
-		`SELECT s.id, s.section, COALESCE(s.title, ''), COALESCE(s.importance, ''), COALESCE(s.topic, ''), COALESCE(s.topic_name, ''),
+// storyScope is the events editionStories and editionSentences read: those of the edition of an id,
+// or the event of an id (news-follow design D2). Its queries are constants.
+type storyScope struct{ stories, sentences string }
+
+// The statements of the events and of their sentences, but for the condition on edition_stories s.
+const (
+	storiesSelect = `SELECT s.id, s.section, COALESCE(s.title, ''), COALESCE(s.importance, ''), COALESCE(s.topic, ''), COALESCE(s.topic_name, ''),
 		   a.source, a.media, a.title, a.url, a.normalized_url, a.published_at, a.link_only
 		 FROM edition_stories s
 		 JOIN edition_articles a ON a.story_id = s.id AND a.user_id = s.user_id
-		 WHERE s.user_id = ? AND s.edition_id = ?
-		 ORDER BY s.section, s.position, a.position`, userID, id)
+		 WHERE s.user_id = ? AND `
+	storiesOrder    = ` ORDER BY s.section, s.position, a.position`
+	sentencesSelect = `SELECT t.story_id, t.position, t.text, t.kind, a.article
+		 FROM edition_stories s
+		 JOIN edition_sentences t ON t.story_id = s.id AND t.user_id = s.user_id
+		 LEFT JOIN edition_sentence_sources a ON a.story_id = t.story_id AND a.sentence = t.position AND a.user_id = t.user_id
+		 WHERE s.user_id = ? AND `
+	sentencesOrder = ` ORDER BY t.story_id, t.position, a.article`
+)
+
+var (
+	ofEdition = storyScope{
+		stories: storiesSelect + `s.edition_id = ?` + storiesOrder, sentences: sentencesSelect + `s.edition_id = ?` + sentencesOrder,
+	}
+	ofStory = storyScope{stories: storiesSelect + `s.id = ?` + storiesOrder, sentences: sentencesSelect + `s.id = ?` + sentencesOrder}
+)
+
+// editionStories reads the events of userID that scope names by id, general news then tech watch,
+// each section in its order, with their articles and those of sentences, by the id of the event.
+func editionStories(ctx context.Context, tx *sql.Tx, userID string, scope storyScope, id int64, sentences map[int64][]EditionSentence) ([]EditionStory, error) {
+	rows, err := tx.QueryContext(ctx, scope.stories, userID, id)
 	if err != nil {
 		return nil, fmt.Errorf("events: %w", err)
 	}
@@ -155,16 +176,10 @@ func editionStories(ctx context.Context, tx *sql.Tx, userID string, id int64, se
 	return stories, nil
 }
 
-// editionSentences reads the sentences of the edition id of userID, by the id of their event, each
-// with the positions of its articles.
-func editionSentences(ctx context.Context, tx *sql.Tx, userID string, id int64) (map[int64][]EditionSentence, error) {
-	rows, err := tx.QueryContext(ctx,
-		`SELECT t.story_id, t.position, t.text, a.article
-		 FROM edition_stories s
-		 JOIN edition_sentences t ON t.story_id = s.id AND t.user_id = s.user_id
-		 LEFT JOIN edition_sentence_sources a ON a.story_id = t.story_id AND a.sentence = t.position AND a.user_id = t.user_id
-		 WHERE s.user_id = ? AND s.edition_id = ?
-		 ORDER BY t.story_id, t.position, a.article`, userID, id)
+// editionSentences reads the sentences of the events of userID that scope names by id, by the id of
+// their event, each with its kind and the positions of its articles.
+func editionSentences(ctx context.Context, tx *sql.Tx, userID string, scope storyScope, id int64) (map[int64][]EditionSentence, error) {
+	rows, err := tx.QueryContext(ctx, scope.sentences, userID, id)
 	if err != nil {
 		return nil, fmt.Errorf("sentences: %w", err)
 	}
@@ -176,14 +191,14 @@ func editionSentences(ctx context.Context, tx *sql.Tx, userID string, id int64) 
 	for rows.Next() {
 		var (
 			storyID, rank int64
-			text          string
+			text, kind    string
 			article       sql.Null[int]
 		)
-		if err := rows.Scan(&storyID, &rank, &text, &article); err != nil {
+		if err := rows.Scan(&storyID, &rank, &text, &kind, &article); err != nil {
 			return nil, fmt.Errorf("sentences: %w", err)
 		}
 		if storyID != lastStory || rank != lastRank {
-			sentences[storyID] = append(sentences[storyID], EditionSentence{Text: text})
+			sentences[storyID] = append(sentences[storyID], EditionSentence{Text: text, Kind: kind})
 			lastStory, lastRank = storyID, rank
 		}
 		if article.Valid {

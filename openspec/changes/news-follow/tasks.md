@@ -4,24 +4,24 @@ Tests first: each scenario is one test, written, seen failing, then made to pass
 
 ## 1. Rules, vocabulary, decision, contract and migration
 
-- [ ] 1.1 `docs/metier.md`: RG-128 and RG-129 added, RG-92, RG-114, RG-115, RG-118, RG-121, RG-122 and RG-124 completed, in the wording of « Rules to write » (the previous mornings as Ghislain answers Open Question 1); `docs/glossary.md`: the terms of « Vocabulary », through `domain-modeling`; ADR-0048 written by `/new-adr` (D2), and listed in `docs/adr/README.md`; E8-06 in progress in `docs/backlog.md`. Verify `make check-docs`.
-- [ ] 1.2 `api/openapi.yaml` (D3 to D5): the tag `follows`; `listFollows`, `getFollow`, `followEvent`, `changeFollow` with their statuses; `FollowList`, `FollowHead`, `FollowOrigin`, `Follow`, `FollowStep`, `NewFollow`, `FollowChange`, `EditionFollow`; `Edition.followed` and `followed_quiet`, `EditionStory.follow`, `EditionSentence.kind`; the conventions (a follow is a ULID chosen by the app); the meaning of `news-limit` and `ai-refused`; version 0.18.0. `make generate`, `make lint-api`, `make check-generated`.
-- [ ] 1.3 `00027_news_follow.sql` (D2, D11) and `latestVersion`. Tests on the pinned driver: `json_valid` refuses a body that is not JSON; the composite keys refuse a step and a link of another user; `NO ACTION` refuses deleting a follow that an edition links; the editions kept answer `followed_quiet` 0 and their sentences `fact` (« An edition without follows has no next step »).
+- [x] 1.1 `docs/metier.md`: RG-128 and RG-129 added, RG-92, RG-114, RG-115, RG-118, RG-121, RG-122 and RG-124 completed, in the wording of « Rules to write » (the previous mornings as Ghislain answers Open Question 1); `docs/glossary.md`: the terms of « Vocabulary », through `domain-modeling`; ADR-0048 written by `/new-adr` (D2), and listed in `docs/adr/README.md`; E8-06 in progress in `docs/backlog.md`. Verify `make check-docs`.
+- [x] 1.2 `api/openapi.yaml` (D3 to D5): the tag `follows`; `listFollows`, `getFollow`, `followEvent`, `changeFollow` with their statuses; `FollowList`, `FollowHead`, `FollowOrigin`, `Follow`, `FollowStep`, `NewFollow`, `FollowChange`, `EditionFollow`; `Edition.followed` and `followed_quiet`, `EditionStory.follow`, `EditionSentence.kind`; the conventions (a follow is a ULID chosen by the app); the meaning of `news-limit` and `ai-refused`; version 0.18.0. `make generate`, `make lint-api`, `make check-generated`.
+- [x] 1.3 `00027_news_follow.sql` (D2, D11) and `latestVersion`. Tests on the pinned driver: `json_valid` refuses a body that is not JSON; the composite keys refuse a step and a link of another user; `NO ACTION` refuses deleting a follow that an edition links; the editions kept answer `followed_quiet` 0 and their sentences `fact` (« An edition without follows has no next step »).
 
 ## 2. Backend: following
 
-- [ ] 2.1 `store/follows.go`: create from an event of an edition (D3, D4), the step copied (D2), the count of 10 and the refusals in the writing transaction; `Follows`, `Follow`. Scenarios of `news-following`: the three of « An event of an edition is followed by its place », the three of « Following is applied once », the two of « An event that no medium lets the AI read cannot be followed », the two of « Ten events are followed at most », the three of « An event that is not there is not found ».
-- [ ] 2.2 The stop and the taking up again (D4). The three scenarios of « A follow is stopped and taken up again ».
-- [ ] 2.3 `httpapi/follows.go`, `problem.go` (`news-limit`, `ai-refused` for the follows). The three scenarios of « The follows and their threads are read », the two of « The follows of another user are out of reach »; the isolation sweep gains the four operations.
-- [ ] 2.4 `PurgeFollows`, called by `cmd/hippo/maintenance.go` right after `PurgeEditions` (D11). The three scenarios of « A stopped follow is deleted thirty days later, after its editions », « The routes of the items answer nothing of a follow », « Following and reading log no content ».
-- [ ] 2.5 `docs/spec-v1.md` (data model, API, the follows), `docs/dev/conventions-backend.md` if a rule appears, the mandatory tests of `docs/dev/testing.md` (isolation and RG-12 for the follows).
-- [ ] 2.6 `code-reviewer` on the slice, then the commit.
+- [x] 2.1 `store/follows.go`: create from an event of an edition (D3, D4), the step copied (D2), the count of 10 and the refusals in the writing transaction; `Follows`, `Follow`. Scenarios of `news-following`: the three of « An event of an edition is followed by its place », the three of « Following is applied once », the two of « An event that no medium lets the AI read cannot be followed », the two of « Ten events are followed at most », the three of « An event that is not there is not found ».
+- [x] 2.2 The stop and the taking up again (D4). The three scenarios of « A follow is stopped and taken up again ».
+- [x] 2.3 `httpapi/follows.go`, `problem.go` (`news-limit`, `ai-refused` for the follows). The three scenarios of « The follows and their threads are read », the two of « The follows of another user are out of reach »; the isolation sweep gains the four operations.
+- [x] 2.4 `PurgeFollows`, called by `cmd/hippo/maintenance.go` right after `PurgeEditions` (D11). The three scenarios of « A stopped follow is deleted thirty days later, after its editions », « The routes of the items answer nothing of a follow », « Following and reading log no content ».
+- [x] 2.5 `docs/spec-v1.md` (data model, API, the follows), `docs/dev/conventions-backend.md` if a rule appears, the mandatory tests of `docs/dev/testing.md` (isolation and RG-12 for the follows).
+- [x] 2.6 `code-reviewer` on the slice, then the commit.
 
 ## 3. Prompts and their schemas (through `prompt-engineer`)
 
-- [ ] 3.1 `docs/prompt/edition/sort-prompt.md` version 2 and its history, `sort-general.schema.json`, `sort-tech.schema.json`: `followed` in the request, `follows` on an event (D6, D7). The fixed part stays under 8,000 bytes (`make check-schemas`).
-- [ ] 3.2 `write-prompt.md` version 4 and its history, `write-events.schema.json`: `previous`, which is never a source, what is new first, `disagreement` for a next step only, who affirms what, two media (D8). The fixed part stays under 8,000 bytes: what is trimmed elsewhere is listed in the history.
-- [ ] 3.3 `docs/prompt/edition/README.md`: the two requests and their answers with fictional examples, the table of the checks (next step, disagreement), the trial and its criteria (D15). `make generate`, `make check-generated`.
+- [x] 3.1 `docs/prompt/edition/sort-prompt.md` version 2 and its history, `sort-general.schema.json`, `sort-tech.schema.json`: `followed` in the request, `follows` on an event (D6, D7). The fixed part stays under 8,000 bytes (`make check-schemas`).
+- [x] 3.2 `write-prompt.md` version 4 and its history, `write-events.schema.json`: `previous`, which is never a source, what is new first, `disagreement` for a next step only, who affirms what, two media (D8). The fixed part stays under 8,000 bytes: what is trimmed elsewhere is listed in the history.
+- [x] 3.3 `docs/prompt/edition/README.md`: the two requests and their answers with fictional examples, the table of the checks (next step, disagreement), the trial and its criteria (D15). `make generate`, `make check-generated`.
 
 ## 4. Backend: the edition
 

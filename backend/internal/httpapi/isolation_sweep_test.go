@@ -242,6 +242,12 @@ func (f fixture) sweepLibrary(t *testing.T, lib *userLibrary, other bool) {
 			Sentences: []store.EditionSentence{{Text: "phrase " + m, Sources: []int{1}}},
 		}}})
 	}
+	// The event of the edition of the day followed, under the same identifier for both users; the
+	// other user follows the event of their day alone too (news-follow).
+	f.followed(t, lib.token, newFollow(sweepFollowID, sweepEditionDay, fixtureStart, "tech", 1), http.StatusCreated)
+	if other {
+		f.followed(t, lib.token, newFollow(sweepOtherFollowID, sweepOtherEditionDay, fixtureStart, "tech", 1), http.StatusCreated)
+	}
 	// A recipe in the shopping list and a line typed by hand. The other user has one more line; the
 	// change ids are the same for both, as the line ids: a user never meets the other's.
 	put := putRecipe("C01", "R01", "recette "+m, 6, 1.5, ingredient("A01", "ingrédient "+m, "quantité "+m))
@@ -255,6 +261,14 @@ func (f fixture) sweepLibrary(t *testing.T, lib *userLibrary, other bool) {
 // sweepOtherLine is a line of the shopping list that the other user alone has, and sweepUnknownLine
 // one nobody has.
 const sweepOtherLine, sweepUnknownLine = "A22", "A99"
+
+// sweepFollowID is the identifier of a follow of each user, sweepOtherFollowID one of the other user
+// alone, and unknownFollowID one nobody has.
+const (
+	sweepFollowID      = "01JFQ0F0110W000000000000S1"
+	sweepOtherFollowID = "01JFQ0F0110W000000000000S2"
+	unknownFollowID    = "01JFQ0F0110W000000000000S9"
+)
 
 var (
 	// sweepEditionDay is the day of the edition of each user, the one the sweep runs on.
@@ -433,6 +447,16 @@ var sweepEntries = []sweepEntry{
 	{op: "getShoppingList", calls: func(*testing.T, *sweep) []sweepCall {
 		return []sweepCall{sweepGet("the shopping list", shoppingPath, http.StatusOK)}
 	}},
+	{op: "listFollows", calls: func(*testing.T, *sweep) []sweepCall {
+		return []sweepCall{sweepGet("the follows", "/api/follows", http.StatusOK)}
+	}},
+	{op: "getFollow", calls: func(*testing.T, *sweep) []sweepCall {
+		return []sweepCall{
+			sweepGet("the user's follow", "/api/follows/"+sweepFollowID, http.StatusOK),
+			sweepGet("the other user's follow", "/api/follows/"+sweepOtherFollowID, http.StatusNotFound).
+				asUnknown("/api/follows/"+unknownFollowID, ""),
+		}
+	}},
 	{op: "listCategories", calls: func(*testing.T, *sweep) []sweepCall {
 		return []sweepCall{sweepGet("the categories", "/api/categories", http.StatusOK)}
 	}},
@@ -533,6 +557,26 @@ var sweepEntries = []sweepEntry{
 			sweepSend("the user's edition read", http.MethodPut, "/api/editions/"+sweepEditionDay+"/read", "", http.StatusOK),
 			sweepSend("the other user's edition read", http.MethodPut, "/api/editions/"+sweepOtherEditionDay+"/read", "", http.StatusNotFound).
 				asUnknown("/api/editions/"+unknownEditionDay+"/read", ""),
+		}
+	}},
+	{op: "followEvent", write: true, calls: func(t *testing.T, _ *sweep) []sweepCall {
+		follow := func(id, day string) string { return newFollow(id, day, fixtureStart, "tech", 1).json(t) }
+		return []sweepCall{
+			sweepSend("the user's event followed again", http.MethodPost, "/api/follows", follow(sweepFollowID, sweepEditionDay), http.StatusOK),
+			// The other user's identifier, on the user's event already followed, answers the user's follow, never theirs.
+			sweepSend("the user's event followed with the other user's identifier", http.MethodPost, "/api/follows",
+				follow(sweepOtherFollowID, sweepEditionDay), http.StatusOK),
+			sweepSend("an event of the other user's edition followed", http.MethodPost, "/api/follows",
+				follow(unknownFollowID, sweepOtherEditionDay), http.StatusNotFound).
+				asUnknown("/api/follows", follow(unknownFollowID, unknownEditionDay)),
+		}
+	}},
+	{op: "changeFollow", write: true, calls: func(*testing.T, *sweep) []sweepCall {
+		return []sweepCall{
+			sweepSend("the user's follow stopped", http.MethodPatch, "/api/follows/"+sweepFollowID, `{"stopped": true}`, http.StatusOK),
+			sweepSend("the other user's follow stopped", http.MethodPatch, "/api/follows/"+sweepOtherFollowID, `{"stopped": true}`, http.StatusNotFound).
+				asUnknown("/api/follows/"+unknownFollowID, `{"stopped": true}`),
+			sweepSend("the user's follow taken up again", http.MethodPatch, "/api/follows/"+sweepFollowID, `{"stopped": false}`, http.StatusOK),
 		}
 	}},
 	{op: "changeShoppingList", write: true, calls: func(t *testing.T, s *sweep) []sweepCall {
@@ -907,6 +951,7 @@ func newSweep(t *testing.T, reversed bool) *sweep {
 		foreignValue{"the other user's id", s.other.userID},
 		foreignValue{"the other user's token", s.other.token},
 		foreignValue{"the day of an edition the other user alone has", sweepOtherEditionDay},
+		foreignValue{"a follow the other user alone has", sweepOtherFollowID},
 	)
 	return s
 }
@@ -1229,6 +1274,11 @@ func (s *sweep) stateOf(t *testing.T, lib *userLibrary) sweepState {
 	for _, path := range []string{"/api/stats", "/api/categories", "/api/tags", shoppingPath} {
 		st.parts[path] = string(s.readOK(t, path, lib.token, http.StatusOK))
 	}
+	follows, raw := f.followList(t, lib.token)
+	st.parts["follows"] = string(raw)
+	for _, head := range follows {
+		st.parts["follow "+head.ID] = string(s.readOK(t, "/api/follows/"+head.ID, lib.token, http.StatusOK))
+	}
 	editions, raw := wantBody[struct {
 		Editions []editionHead `json:"editions"`
 	}](t, f.get(t, "/api/editions", lib.token), "EditionList")
@@ -1460,7 +1510,10 @@ func sweepScenarios(t *testing.T, operations map[string]contractRoute, reversed 
 					t.Errorf("the leak check misses %s in the other user's own answers: it would prove nothing", want)
 				}
 			}
-			for _, what := range []string{"every item", "a full sync", "the review", "the edition", "the shopping list", "the categories", "the tags", "the choices of the watch"} {
+			for _, what := range []string{
+				"every item", "a full sync", "the review", "the edition", "the shopping list", "the categories", "the tags",
+				"the choices of the watch", "the user's follow",
+			} {
 				holds := false
 				for _, a := range s.answers {
 					holds = holds || (a.call.what == what && bytes.Contains(a.body, []byte(s.user.marker)))
@@ -1492,9 +1545,12 @@ func sweepScenarios(t *testing.T, operations map[string]contractRoute, reversed 
 			// Every operation whose path takes an identifier of a user's data, and every one whose
 			// body or query refers to a category, a tag, a topic, a source or a line of the list, is called
 			// with the other user's.
-			want := map[string]bool{"listItems": true, "updateItem": true, "createCategory": true, "arrangeCategories": true, "changeShoppingList": true, "followTopic": true, "addFeed": true}
+			want := map[string]bool{
+				"listItems": true, "updateItem": true, "createCategory": true, "arrangeCategories": true, "changeShoppingList": true,
+				"followTopic": true, "addFeed": true, "followEvent": true,
+			}
 			for op, route := range operations {
-				for _, param := range []string{"{item_id}", "{asset_id}", "{category_id}", "{tag_id}", "{date}", "{topic_id}", "{feed_id}"} {
+				for _, param := range []string{"{item_id}", "{asset_id}", "{category_id}", "{tag_id}", "{date}", "{topic_id}", "{feed_id}", "{follow_id}"} {
 					if strings.Contains(route.path, param) {
 						want[op] = true
 					}
