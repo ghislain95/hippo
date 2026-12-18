@@ -128,7 +128,7 @@ When an edition holds the next step of a follow (`news-writing`), the same save 
 - **THEN** its thread holds the step of that morning, and it is still stopped, by the user
 
 ### Requirement: A follow stops by itself after fourteen quiet mornings
-A follow active when an edition starts SHALL gain a quiet morning when that edition is saved without its next step, and every sorting it was sent to answered. At its fourteenth, it SHALL be stopped, `stopped_by` `quiet`, at the time the edition was made. A morning without the AI, a sorting that did not answer, a try postponed, an edition that could not be saved and a day without edition SHALL not count; a follow made after the edition started SHALL count from the next one (RG-114, RG-116, RG-128).
+A follow active when an edition starts SHALL gain a quiet morning when that edition is saved without its next step, and the AI could look for the next step of every follow active when it started: each was sent to a sorting, and every sorting asked answered. At its fourteenth, it SHALL be stopped, `stopped_by` `quiet`, at the time the edition was made. A morning without the AI, a sorting that did not answer, a follow with nothing to send, a morning without any article to sort, a try postponed, an edition that could not be saved and a day without edition SHALL not count, for any follow; a follow made after the edition started SHALL count from the next one (RG-114, RG-116, RG-128).
 
 #### Scenario: Fourteen quiet mornings stop a follow
 - **GIVEN** a follow with 13 quiet mornings
@@ -144,6 +144,16 @@ A follow active when an edition starts SHALL gain a quiet morning when that edit
 - **GIVEN** a follow with 3 quiet mornings, a valid sorting of the general news, and two unusable answers to the sorting of the tech watch
 - **WHEN** the edition is made
 - **THEN** it still has 3 quiet mornings
+
+#### Scenario: A follow with nothing to send leaves the morning uncounted
+- **GIVEN** two follows with 3 quiet mornings, the second one of a step without text whose articles are all link-only or refused that morning
+- **WHEN** the edition is made with the AI, without any next step
+- **THEN** the sorting is told the first follow alone, both still have 3 quiet mornings, and `followed_quiet` is null
+
+#### Scenario: A morning without any article to sort does not count
+- **GIVEN** a follow with 3 quiet mornings, and sources read without any article
+- **WHEN** the edition is made
+- **THEN** no sorting is asked, the follow still has 3 quiet mornings, and `followed_quiet` is null
 
 #### Scenario: A day without edition does not count
 - **GIVEN** a follow with 3 quiet mornings, and a service stopped from 11:00 on 17 December to 13:00 on 18 December

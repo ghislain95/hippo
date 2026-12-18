@@ -35,21 +35,22 @@ type try struct {
 	active       []store.ActiveFollow // the follows active when the try starts
 	patient      bool                 // a silent AI is waited for
 
-	// sent are the follows sent to a sorting, and looked tells whether every sorting asked answered
+	// sent are the follows sent to a sorting, and looked is false once a sorting asked did not answer
 	// (news-follow design D10).
 	sent   []*following
 	looked bool
 }
 
 // result is what a try made: the events of the edition, the sentences removed for length, and the
-// follows it looked for.
+// follows.
 type result struct {
 	stories []store.EditionStory
 	cut     int
-	// followed and looked are those of store.Edition: when nothing could be sent, the follows active
-	// when the try started, not looked for.
+	// followed and looked are those of store.Edition: followed are the follows active when the try
+	// started; looked tells whether the AI could look for the next step of each of them (RG-128).
 	followed []int64
 	looked   bool
+	sent     int // follows sent to a sorting, for the log
 }
 
 // run sorts both sections, then tells them, and returns what it made. Its only error is errPostponed.
@@ -97,12 +98,15 @@ func (t *try) run(ctx context.Context, generalGroups, techGroups []*group) (resu
 	cut := shorten(generalSteps, techSteps, general, tech)
 	return result{
 		stories: storiesOf(general, tech, generalSteps, techSteps), cut: cut,
-		followed: seqsOf(t.sent, func(f *following) int64 { return f.seq }), looked: t.looked,
+		followed: seqsOf(t.active, func(f store.ActiveFollow) int64 { return f.Seq }), sent: len(t.sent),
+		// Only a morning when the AI could look for every follow counts (RG-128): not when one had
+		// nothing to send, nor when no sorting was asked, nor when one did not answer.
+		looked: t.looked && len(t.sent) == len(t.active),
 	}, nil
 }
 
 // withoutAny is the edition made without the AI: nothing is linked to the follows, which were not
-// looked for (RG-129).
+// looked for, nor sent (RG-129).
 func withoutAny(generalGroups, techGroups []*group, active []store.ActiveFollow) result {
 	return result{
 		stories:  storiesOf(withoutAI(generalGroups, store.SectionGeneral), withoutAI(techGroups, store.SectionTech), nil, nil),

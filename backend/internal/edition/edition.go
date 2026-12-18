@@ -153,12 +153,12 @@ func (m *Maker) makeFor(ctx context.Context, userID string) error {
 	if err != nil {
 		return err
 	}
-	m.logMade(ctx, edition, saved, len(candidates), made.cut)
+	m.logMade(ctx, edition, saved, len(candidates), made.cut, made.sent)
 	return nil
 }
 
 // stories makes the events of the edition of date, with the AI when there is one and the time for
-// it, and tells which follows it looked for (news-follow design D10). The follows are read when the
+// it, and tells which follows were active and whether all were looked for (news-follow design D10). The follows are read when the
 // try starts: one made later counts from the next edition.
 func (m *Maker) stories(ctx context.Context, userID, date string, now, closes time.Time, candidates []store.EditionCandidate) (result, error) {
 	active, err := m.store.ActiveFollows(ctx, userID)
@@ -216,7 +216,7 @@ func (m *Maker) waitedEnough(userID string, now, opens, closes time.Time) bool {
 	return now.Sub(since) >= networkWait || !now.Before(closes.Add(-lastCall))
 }
 
-func (m *Maker) logMade(ctx context.Context, made store.Edition, saved store.SavedEdition, considered, cut int) {
+func (m *Maker) logMade(ctx context.Context, made store.Edition, saved store.SavedEdition, considered, cut, sent int) {
 	groups, articles, told := map[string]int{}, 0, 0
 	for _, s := range made.Stories {
 		if s.Follow == 0 {
@@ -235,6 +235,6 @@ func (m *Maker) logMade(ctx context.Context, made store.Edition, saved store.Sav
 	m.logger.Log(ctx, level, "news edition made", slog.String("date", made.Date), slog.Bool("unread", made.Unread),
 		slog.Int("considered", considered), slog.Int("general", groups[store.SectionGeneral]), slog.Int("tech", groups[store.SectionTech]),
 		slog.Int("articles", articles), slog.Int("told", told), slog.Int("cut", cut),
-		slog.Int("followed", len(made.Followed)), slog.Int("steps", saved.Steps), slog.Int("quiet", saved.Quiet), slog.Int("stopped", saved.Stopped),
+		slog.Int("followed", sent), slog.Int("steps", saved.Steps), slog.Int("quiet", saved.Quiet), slog.Int("stopped", saved.Stopped),
 		slog.Duration("duration", m.clock.Now().Sub(made.MadeAt)))
 }

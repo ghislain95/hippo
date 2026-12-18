@@ -24,12 +24,17 @@ Following, stopping and taking up again SHALL be written to the queue, with the 
 - **THEN** it received the mark of the edition, then the creation, then the capture
 
 ### Requirement: A gesture the server refuses is dropped and said once
-A creation answered `409` or `404` SHALL be dropped and said once: « Une nouvelle n'a pas été suivie : tu en suis déjà 10. » for `news-limit`, « Une nouvelle n'a pas été suivie : ses médias refusent l'IA. » for `ai-refused`, « Une nouvelle n'a pas été suivie : son édition n'est plus disponible. » for `404`. A stop or a taking up again answered `404` SHALL be dropped without any message; one answered `409` SHALL be dropped and said once: « Une nouvelle n'a pas été reprise : tu en suis déjà 10. ». A creation answered `200` with another identifier SHALL replace the follow of the app by that one, and drop its waiting gestures. Any other failure SHALL keep the gesture: `408`, `429`, `5xx` or an unreadable body SHALL not hold back the captures; `401` or no answer SHALL stop the replay (RG-102, RG-128).
+A creation answered by a `4xx` other than `401`, `408` and `429` SHALL be dropped with the gestures made after it, and said once: « Une nouvelle n'a pas été suivie : tu en suis déjà 10. » for `news-limit`, « Une nouvelle n'a pas été suivie : ses médias refusent l'IA. » for `ai-refused`, « Une nouvelle n'a pas été suivie : son édition n'est plus disponible. » for `404`, « Une nouvelle n'a pas été suivie. » for any other (a `400`). A stop answered by such a `4xx` SHALL be dropped without any message. A taking up again answered `404` SHALL be dropped without any message; answered by another such `4xx`, it SHALL be dropped and said once: « Une nouvelle n'a pas été reprise : tu en suis déjà 10. » for `news-limit`, « Une nouvelle n'a pas été reprise. » otherwise. A creation answered `200` with another identifier SHALL replace the follow of the app by that one, and drop its waiting gestures. Any other failure SHALL keep the gesture: `408`, `429`, `5xx` or an unreadable body SHALL not hold back the captures; `401` or no answer SHALL stop the replay (RG-102, RG-128).
 
 #### Scenario: A follow refused at the replay is said once
 - **GIVEN** an event followed without network, while the other iPhone made the tenth follow
 - **WHEN** the server answers `409` with the type `urn:hippo:problem:news-limit`, and the replay runs again
 - **THEN** « Une nouvelle n'a pas été suivie : tu en suis déjà 10. » was shown once, the event offers « Suivre », and the queue is empty
+
+#### Scenario: A creation refused for its form is said once
+- **GIVEN** an event followed without network
+- **WHEN** the server answers the creation `400`, and the replay runs again
+- **THEN** « Une nouvelle n'a pas été suivie. » was shown once, the event offers « Suivre », and the queue is empty
 
 #### Scenario: A stop of a follow deleted meanwhile is dropped silently
 - **GIVEN** a stop waiting, and a server that answers `404`

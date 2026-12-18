@@ -6,7 +6,7 @@ import { router } from 'expo-router';
 
 import { anEdition } from '@/features/offline/__fixtures__/builders';
 import { tearDown } from '@/features/offline/__fixtures__/harness';
-import { press, styleOf } from '@/testing/renderApp';
+import { press, styleOf, topTitle } from '@/testing/renderApp';
 import tokens from '@/ui/theme/tokens.json';
 
 import {
@@ -56,6 +56,28 @@ describe('Following is usable with VoiceOver and at any text size', () => {
     app.server.follows.kept?.push(followOf(DAY, 2));
     await sync(app);
     expect(focused()).toEqual([]);
+  });
+
+  test('the titles of « Tu suis », of the list and of its parts are headers', async () => {
+    const step = aStory('Lorme, la suite', {
+      follow: { id: '01JFOLLOW00000000000000001', since: '2026-12-14', previous: null },
+    });
+    const server = new FollowServer({
+      editions: [anEdition(DAY, { followed: [step], general: [anEvent('Corval')] })],
+      follows: [
+        followOf(DAY, 1),
+        followOf('2026-12-10', 1, { stopped_at: '2026-12-15T05:00:00Z', stopped_by: 'user' }),
+      ],
+    });
+    await showFollowing(server);
+    expect(today().getByRole('header', { name: 'Tu suis' })).toBeVisible();
+
+    await press(today().getByRole('button', { name: 'Nouvelles suivies · 1' }));
+
+    // The large title of the native bar, which VoiceOver reads as a header.
+    expect(topTitle('today')).toBe('Nouvelles suivies');
+    expect(top().getByRole('header', { name: 'Suivies' })).toBeVisible();
+    expect(top().getByRole('header', { name: 'Arrêtées' })).toBeVisible();
   });
 
   test.each([

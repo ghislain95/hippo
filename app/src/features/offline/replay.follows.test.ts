@@ -199,6 +199,22 @@ describe('A gesture the server refuses is dropped and said once', () => {
     expect(await h.follows.all()).toEqual([]);
   });
 
+  test('A creation refused for its form is said once', async () => {
+    const h = await offline();
+    const said = refusalsOf(h);
+    await h.engine.follow(EVENT);
+    h.writes.answer(writeAnswers.problem(400));
+
+    await backOnline(h);
+    h.engine.requestReplay();
+    await h.engine.idle();
+
+    expect(said).toEqual([[{ kind: 'follow', problemType: 'about:blank' }]]);
+    expect(refusalAlert(said[0] ?? []).message).toBe("Une nouvelle n'a pas été suivie.");
+    expect(await followed(h)).toBeNull();
+    expect(await h.follows.all()).toEqual([]);
+  });
+
   test('A creation of an edition the server no longer has is said once', async () => {
     const h = await offline();
     const said = refusalsOf(h);

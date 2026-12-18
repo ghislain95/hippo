@@ -158,9 +158,14 @@ describe('« Suivre » says when it cannot follow', () => {
     expect(shows(LIMIT)).toBe(true);
     expect(announced()).toContain(LIMIT);
     await press(control('Voir les nouvelles suivies'));
-
-    expect(app.writes.requests).toEqual([]);
     expect(app.pathname()).toBe('/follows');
+
+    // Nothing was kept for « Corval »: with the network back, only « Lorme » leaves.
+    expect((await app.follows.all()).map(({ kind }) => kind)).toEqual(['follow']);
+    await server.up(app);
+    expect(followsSent(app).map(({ method, body }) => [method, body])).toEqual([
+      ['POST', creationOf(1)],
+    ]);
   });
 
   test('the limit is said as long as it holds', async () => {

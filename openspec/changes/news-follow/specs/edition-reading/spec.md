@@ -27,7 +27,7 @@ Each sentence of an edition SHALL carry `kind`: `fact`, or `disagreement` for wh
 - **THEN** its sentences have the kinds `fact`, `fact` and `disagreement`, in this order
 
 ### Requirement: An edition tells how many followed events had nothing new
-`GET /api/editions/{date}` SHALL answer `followed_quiet`: the number of follows active when the edition was made that had no next step that morning; 0 when none was followed, and for an edition made before the update; null when the AI could not look for all of them (RG-116, RG-129).
+`GET /api/editions/{date}` SHALL answer `followed_quiet`: the number of follows active when the edition was made that had no next step that morning; 0 when none was followed, and for an edition made before the update; null when the AI could not look for all of them: without the AI, a sorting that did not answer, a follow with nothing to send, or no article to sort (RG-116, RG-129).
 
 #### Scenario: A morning with the AI counts the quiet follows
 - **GIVEN** three follows, one continued that morning

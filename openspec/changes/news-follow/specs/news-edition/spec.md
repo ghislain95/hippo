@@ -14,7 +14,7 @@ When an edition cannot be saved, or the service stops while making it, nothing o
 - **THEN** the first follow has 2 quiet mornings, the thread of the second holds no new step, and its title is unchanged
 
 ### Requirement: The logs of the edition hold no content
-Each edition SHALL write one log line with its day, whether its sources could be read, the number of articles considered, of groups in each section and of articles kept, the number of events told by the AI, the numbers of follows sent, of next steps, of quiet follows and of follows stopped by themselves, and its duration. No line SHALL hold a title, a sentence, an address, the name of a media nor the identifier of a follow (RG-114, RG-128).
+Each edition SHALL write one log line with its day, whether its sources could be read, the number of articles considered, of groups in each section and of articles kept, the number of events told by the AI, the numbers of follows sent to a sorting (0 without the AI), of next steps, of quiet follows and of follows stopped by themselves, and its duration. No line SHALL hold a title, a sentence, an address, the name of a media nor the identifier of a follow (RG-114, RG-128).
 
 #### Scenario: The log line counts and holds no content
 - **GIVEN** an event of two media in general news and three tech articles

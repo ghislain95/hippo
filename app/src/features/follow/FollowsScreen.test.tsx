@@ -91,6 +91,34 @@ describe('The list of the followed events tells what moved', () => {
     expect(top().getByRole('header', { name: 'Brumal 5.1 : une faille corrigée' })).toBeVisible();
   });
 
+  test('A follow made this morning waits for the next edition', async () => {
+    const fresh = aFollow({
+      title: 'Port de Lorme : un accord',
+      thread: [aFollowStep('2026-12-17'), aFollowStep('2026-12-16')],
+    });
+    const madeThisMorning = aFollow({
+      title: 'Valbrune rouvre son musée',
+      thread: [aFollowStep('2026-12-17')],
+    });
+    const sinceYesterday = aFollow({
+      title: 'Brumal 5.1 : une faille corrigée',
+      thread: [aFollowStep('2026-12-16'), aFollowStep('2026-12-15')],
+      quiet_mornings: 1,
+    });
+    await showEdition([], {
+      now: ON_17,
+      initialUrl: '/follows',
+      // In disorder: the list puts them in their order.
+      follows: [sinceYesterday, madeThisMorning, fresh],
+    });
+
+    expect(rowLabels()).toEqual([
+      'Port de Lorme : un accord, Du nouveau ce matin',
+      'Valbrune rouvre son musée, Dès la prochaine édition',
+      'Brumal 5.1 : une faille corrigée, Rien de nouveau depuis hier',
+    ]);
+  });
+
   test('a stop made here is dated by the gesture, and a waiting follow says so', async () => {
     const lorme = followOf('2026-12-16', 1, { title: 'Lorme suivie' });
     const server = new FollowServer({ follows: [lorme], down: true });
@@ -249,9 +277,12 @@ describe('« Ne plus suivre » stops at once, and the follow can be taken up aga
       jest.mocked(AccessibilityInfo.announceForAccessibility).mock.calls.map(([text]) => text),
     ).toContain('Suivie depuis le 12 décembre');
     await act(async () => router.navigate('/follows'));
-    expect(textsOf('follows-screen').slice(0, 2)).toEqual([
+    // In « Suivies » now, and « Arrêtées » is gone.
+    expect(textsOf('follows-screen')).toEqual([
       '1 sur 10 au plus. Pas de notification.',
       'Suivies',
+      quiet.title,
+      'Rien de nouveau depuis le 12 décembre',
     ]);
   });
 

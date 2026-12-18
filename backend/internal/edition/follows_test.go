@@ -209,22 +209,55 @@ func TestFollowedSorting(t *testing.T) {
 		}
 	})
 
-	t.Run("a follow with nothing to send is left out, and not counted", func(t *testing.T) {
+	t.Run("A follow with nothing to send leaves the morning uncounted", func(t *testing.T) {
 		e := newToldEnv(t, fiveAM, marais, dune)
+		written := stepStory("ecrit", "Le pont de Corval est fermé", "Le pont est fermé.")
 		step := stepStory("refus", "")
 		step.Sentences = nil
 		step.Articles[0].LinkOnly = true
-		e.followAt(followA, "2026-12-15", e.edited("2026-12-15", step), 1)
+		madeAt := e.edited("2026-12-15", written, step)
+		e.followAt(followA, "2026-12-15", madeAt, 1)
+		e.followAt(followB, "2026-12-15", madeAt, 2)
 		storetest.SetQuietMornings(t, e.path, e.userID, followA, 3)
+		storetest.SetQuietMornings(t, e.path, e.userID, followB, 3)
 		e.sites.refused[step.Articles[1].URL] = true
 		e.twoMedia(1)
 		e.today()
-		if got := e.writer.sorts[0].Followed; got != nil {
-			t.Errorf("followed %+v, want none", got)
+		if got := e.writer.sorts[0].Followed; len(got) != 1 || got[0].Title != "Le pont de Corval est fermé" {
+			t.Errorf("followed %+v, want the written follow alone", got)
+		}
+		if heads := e.heads(); heads[followA].QuietMornings != 3 || heads[followB].QuietMornings != 3 {
+			t.Errorf("follows %+v, want 3 quiet mornings each", heads)
+		}
+		if quiet := e.reading().FollowedQuiet; quiet != nil {
+			t.Errorf("followed_quiet %v, want null", *quiet)
+		}
+		if l := e.logLines("news edition made"); len(l) != 1 || l[0]["followed"] != 1.0 || l[0]["quiet"] != 0.0 {
+			t.Errorf("log lines %v, want one follow sent and none quiet", l)
+		}
+	})
+
+	t.Run("A morning without any article to sort does not count", func(t *testing.T) {
+		e := newToldEnv(t, fiveAM, marais, dune)
+		e.following(followA)
+		storetest.SetQuietMornings(t, e.path, e.userID, followA, 3)
+		e.announce(marais, fiveAM) // read, without any article
+		e.today()
+		if len(e.writer.sorts) != 0 {
+			t.Errorf("sortings %+v, want none", e.writer.sorts)
 		}
 		if got := e.heads()[followA].QuietMornings; got != 3 {
 			t.Errorf("%d quiet mornings, want 3", got)
 		}
+		if quiet := e.reading().FollowedQuiet; quiet != nil {
+			t.Errorf("followed_quiet %v, want null", *quiet)
+		}
+	})
+
+	t.Run("a morning without any article to sort of a user without follows has nothing quiet", func(t *testing.T) {
+		e := newToldEnv(t, fiveAM, marais, dune)
+		e.announce(marais, fiveAM)
+		e.today()
 		if quiet := e.reading().FollowedQuiet; quiet == nil || *quiet != 0 {
 			t.Errorf("followed_quiet %v, want 0", quiet)
 		}
@@ -742,6 +775,9 @@ func TestFollowedQuiet(t *testing.T) {
 		e.today()
 		if reading := e.reading(); reading.FollowedQuiet != nil || len(reading.Followed) != 0 {
 			t.Errorf("followed_quiet %v and next steps %+v, want null and none", reading.FollowedQuiet, reading.Followed)
+		}
+		if l := e.logLines("news edition made"); len(l) != 1 || l[0]["followed"] != 0.0 || l[0]["quiet"] != 0.0 {
+			t.Errorf("log lines %v, want no follow sent", l)
 		}
 	})
 

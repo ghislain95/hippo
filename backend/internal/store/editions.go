@@ -32,12 +32,11 @@ type Edition struct {
 	// follows (Follow not 0) are saved after the other events of their section (news-follow design
 	// D5), in their order.
 	Stories []EditionStory
-	// Followed are the follows, by their seq, that the edition looked for: those sent to a sorting,
-	// or, when nothing could be sent, those active when it started (news-follow design D10). Written
-	// by SaveEdition, never read back.
+	// Followed are the follows, by their seq, active when the try started (news-follow design D10).
+	// Written by SaveEdition, never read back.
 	Followed []int64
-	// Looked: every sorting asked of that morning answered, so that a follow of Followed without a
-	// next step had a quiet morning (RG-128). Written by SaveEdition, never read back.
+	// Looked: each follow of Followed was sent to a sorting and every sorting asked answered, so that
+	// one without a next step had a quiet morning (RG-128). Written by SaveEdition, never read back.
 	Looked bool
 }
 
@@ -275,7 +274,7 @@ const maxQuietMornings = 14
 // its day and no quiet morning, the follow staying as it is, stopped or not. Then, when the edition
 // Looked, each follow of Followed without a next step that is still active gains a quiet morning, and
 // at its fourteenth is stopped, by itself, at the time the edition was made. editions.followed_quiet
-// is how many gained one, 0 without any follow looked for, NULL when they were not all looked for.
+// is how many gained one, 0 without any active follow, NULL when they were not all looked for.
 func (s *Store) SaveEdition(ctx context.Context, userID string, edition Edition) (SavedEdition, error) {
 	saved, err := s.saveEdition(ctx, userID, edition)
 	if err != nil {
