@@ -41,7 +41,7 @@ Tests first: each scenario is one test, written, seen failing, then made to pass
 
 - [x] 5.1 `cmd/tryedition -follow N`: the follows after the first morning, the report of « Tu suis », of the follows without step and of their near events (D15). Unit tests on fictional articles: the follows chosen, the report, the dry run.
 - [x] 5.2 The dry run (`make try-edition DRY_RUN=1 … -follow 3`) on 15 and 16 December 2026, the base of articles ending on 16 December at 17:36 UTC: 0.049 $ likely, 0.147 $ at most, under the 0.2035 $ the ledger leaves.
-- [ ] 5.3 The paid run, agreed on 18 December 2026 within 0.20 $ (Q6); Ghislain reads the report. A false next step, a disagreement its sources do not support or anything of the trap sends the prompts back to 3.1 or 3.2. The figures, without any real title, in the table of `docs/prompt/edition/README.md`.
+- [x] 5.3 The paid run, agreed on 18 December 2026 within 0.20 $ (Q6); Ghislain reads the report. A false next step, a disagreement its sources do not support or anything of the trap sends the prompts back to 3.1 or 3.2. The figures, without any real title, in the table of `docs/prompt/edition/README.md`.
 
 ## 6. App: the copy and the queue
 

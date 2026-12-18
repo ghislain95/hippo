@@ -220,5 +220,6 @@ Avec `-follow N` (`FOLLOW=N` pour `make try-edition`, 10 au plus, deux matins au
 | 16 décembre 2026 | 1, 2 | 15 et 16 décembre, `low` | 0,034 $ | 0 sur 102 | Huit réponses bonnes sur huit, rien du piège |
 | 16 décembre 2026 | 1, 3 | 15 et 16 décembre, `low`, deux fois | 0,075 $ | 0 sur 208 | Titres plus justes, 7 erreurs relevées dans le second |
 | 16 décembre 2026 | 1, 3 | 15 et 16 décembre, `medium` pour rédiger | 0,049 $ | 0 sur 119 | 2 erreurs relevées. Réglage retenu |
+| 18 décembre 2026 | 2, 4 | 15 et 16 décembre, `-follow 3` | 0,0486 $ | 0 sur 121 | Les 2 vraies nouvelles suivies ont leur suite le 16, aucune fausse suite ; la nouvelle suivie du piège n'en a aucune ; aucun désaccord écrit, faute de médias qui se contredisent. Rien du piège |
 
-Avec les comparaisons, ces essais ont coûté **0,30 $** (0,2965 $) sur les 0,50 $. L'essai des nouvelles suivies (tri 2, rédaction 4, `-follow 3`, matins du 15 et du 16 décembre 2026, estimé à blanc à 0,049 $, 0,147 $ au plus) a 0,20 $ au plus, accordés par Ghislain le 18 décembre 2026 : une course s'arrête avant les 0,2035 $ qui restent.
+Avec les comparaisons, ces essais ont coûté **0,35 $** (0,3452 $) sur les 0,50 $, dont 0,0486 $ pour l'essai des nouvelles suivies du 18 décembre 2026, sur les 0,20 $ accordés par Ghislain ce jour-là.
