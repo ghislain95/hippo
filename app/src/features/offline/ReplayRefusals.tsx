@@ -1,6 +1,7 @@
 import { useContext, useEffect } from 'react';
 import { Alert } from 'react-native';
 
+import { NO_BREAK_SPACE } from '@/features/library/itemText';
 import type { Refusal } from '@/features/offline/replay';
 import { SyncContext } from '@/features/offline/useSyncState';
 
@@ -12,6 +13,9 @@ function messageOf(refusal: Refusal): string {
   if (refusal.kind === 'shopping') {
     return "Un changement de la liste de courses n'a pas pu être appliqué.";
   }
+  if (refusal.kind === 'follow' || refusal.kind === 'resume') {
+    return followMessageOf(refusal);
+  }
   switch (refusal.problemType) {
     case `${PROBLEM}unknown-category`:
       return "La catégorie choisie n'existe plus. L'élément garde celle du serveur.";
@@ -22,6 +26,27 @@ function messageOf(refusal: Refusal): string {
       return "Ces tags n'ont pas été acceptés. L'élément garde ceux du serveur.";
     default:
       return "Le serveur a refusé cette modification. L'élément garde la valeur du serveur.";
+  }
+}
+
+/** What a gesture on a followed event refused says (news-follow design D13). */
+function followMessageOf(refusal: Extract<Refusal, { kind: 'follow' | 'resume' }>): string {
+  const colon = `${NO_BREAK_SPACE}:`;
+  if (refusal.kind === 'resume') {
+    return refusal.problemType === `${PROBLEM}news-limit`
+      ? `Une nouvelle n'a pas été reprise${colon} tu en suis déjà 10.`
+      : "Une nouvelle n'a pas été reprise.";
+  }
+  if (refusal.gone === true) {
+    return `Une nouvelle n'a pas été suivie${colon} son édition n'est plus disponible.`;
+  }
+  switch (refusal.problemType) {
+    case `${PROBLEM}news-limit`:
+      return `Une nouvelle n'a pas été suivie${colon} tu en suis déjà 10.`;
+    case `${PROBLEM}ai-refused`:
+      return `Une nouvelle n'a pas été suivie${colon} ses médias refusent l'IA.`;
+    default:
+      return "Une nouvelle n'a pas été suivie.";
   }
 }
 

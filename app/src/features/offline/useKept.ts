@@ -1,7 +1,7 @@
 import { useContext, useMemo } from 'react';
 
 import type { components } from '@/api/schema.gen';
-import type { Edition } from '@/features/offline/editions';
+import { storiesOf, type Edition } from '@/features/offline/editions';
 import { isUndoable, keepArticle, keptPages, type KeptPage } from '@/features/offline/kept';
 import type { SyncEngine } from '@/features/offline/sync';
 import { useCopyQuery } from '@/features/offline/useCopyQuery';
@@ -25,11 +25,11 @@ export type KeptPages = ReadonlyMap<string, KeptPage>;
  * each change of the copy or of the queue; null until it is known. The same map while nothing
  * changes.
  */
-export function useKeptPages({ date, made_at, general, tech }: Edition): KeptPages | null {
+export function useKeptPages(edition: Edition): KeptPages | null {
   const engine = useEngine();
-  const { value } = useCopyQuery(['kept', date, made_at], async () => {
+  const { value } = useCopyQuery(['kept', edition.date, edition.made_at], async () => {
     const stores = await engine.stores();
-    const urls = [...general, ...tech].flatMap(({ articles }) => articles.map(({ url }) => url));
+    const urls = storiesOf(edition).flatMap(({ articles }) => articles.map(({ url }) => url));
     return stores === null ? [] : keptPages(stores, urls, engine.isSending);
   });
   return useMemo(

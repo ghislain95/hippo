@@ -14,6 +14,9 @@ export type Edition = components['schemas']['Edition'];
 export type EditionHead = components['schemas']['EditionHead'];
 export type EditionStory = components['schemas']['EditionStory'];
 export type ShoppingLine = components['schemas']['ShoppingLine'];
+export type Follow = components['schemas']['Follow'];
+export type FollowHead = components['schemas']['FollowHead'];
+export type FollowStep = components['schemas']['FollowStep'];
 
 const CROCKFORD = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
 let itemSequence = 0;
@@ -207,9 +210,10 @@ export function anEditionStory(overrides: Partial<EditionStory> = {}): EditionSt
     title: 'Arvenel : le budget adopté après trois semaines',
     importance: 'notable',
     topic: null,
+    follow: null,
     sentences: [
-      { text: "Le conseil d'Arvenel a voté le budget.", sources: [1, 2] },
-      { text: 'Le vote a duré trois semaines.', sources: [2] },
+      { text: "Le conseil d'Arvenel a voté le budget.", kind: 'fact', sources: [1, 2] },
+      { text: 'Le vote a duré trois semaines.', kind: 'fact', sources: [2] },
     ],
     articles: [
       {
@@ -237,6 +241,8 @@ export function anEdition(date: Edition['date'], overrides: Partial<Edition> = {
     read_at: null,
     sources_failed: false,
     reading_minutes: 1,
+    followed: [],
+    followed_quiet: 0,
     general: [anEditionStory({ title: titleOfDay(date) })],
     tech: [],
     ...overrides,
@@ -264,4 +270,37 @@ export function aShoppingLine(name: string, overrides: Partial<ShoppingLine> = {
     factor: null,
     ...overrides,
   };
+}
+
+/** A step of a thread: the event of `date`, of one fact told by « Octet ». */
+export function aFollowStep(date: string, overrides: Partial<FollowStep> = {}): FollowStep {
+  const { sentences, articles } = anEditionStory();
+  return { date, title: `Lorme au matin du ${date}`, sentences, articles, ...overrides };
+}
+
+/**
+ * A followed event, active, of these steps (the latest first), its origin the first general event
+ * of the edition of its last step; one step of `2026-12-16` without any.
+ */
+export function aFollow(overrides: Partial<Follow> = {}): Follow {
+  const thread = overrides.thread ?? [aFollowStep('2026-12-16')];
+  const first = thread.at(-1)?.date ?? '2026-12-16';
+  return {
+    id: nextItemId(),
+    title: thread[0]?.title ?? 'Lorme',
+    started_on: first,
+    last_step_on: thread[0]?.date ?? first,
+    steps: thread.length,
+    quiet_mornings: 0,
+    stopped_at: null,
+    stopped_by: null,
+    origin: { date: first, made_at: `${first}T04:10:00Z`, section: 'general', position: 1 },
+    thread,
+    ...overrides,
+  };
+}
+
+/** What the list answers of a followed event. */
+export function followHeadOf({ thread: _, ...head }: Follow): FollowHead {
+  return head;
 }

@@ -13,6 +13,7 @@ import type { CacheDb } from '@/features/offline/db/CacheDb';
 import { captureFiles } from '@/features/offline/queue/captureFiles';
 import { CaptureQueue } from '@/features/offline/queue/CaptureQueue';
 import { EditionReads } from '@/features/offline/queue/EditionReads';
+import { FollowWrites } from '@/features/offline/queue/FollowWrites';
 import { openQueue } from '@/features/offline/queue/queueSchema';
 import { ShoppingQueue } from '@/features/offline/queue/ShoppingQueue';
 import { WriteQueue } from '@/features/offline/queue/WriteQueue';
@@ -92,6 +93,11 @@ export type Harness = {
   editionReads: EditionReads;
   /** The changes of the shopping list of the queue, to read them. */
   shopping: ShoppingQueue;
+  /**
+   * The gestures on the followed events of the queue, to read them, and to write one as a killed
+   * app did.
+   */
+  follows: FollowWrites;
   server: FakeSyncServer;
   /** The server of what the replay sends: the item writes and the captures, images included. */
   writes: FakeWrites;
@@ -129,6 +135,7 @@ export async function setUp(
     captures: new CaptureQueue(queueDb),
     editionReads: new EditionReads(queueDb),
     shopping: new ShoppingQueue(queueDb),
+    follows: new FollowWrites(queueDb),
     server,
     writes,
     engine,

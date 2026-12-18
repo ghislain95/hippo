@@ -1,0 +1,311 @@
+// The list and the thread of the followed events (follow-screens, news-follow design D14): what
+// each says, read without network; the gesture of the thread. On the app's real routes, a real copy
+// and a real queue; every title is fictitious.
+import { act } from 'expo-router/testing-library';
+import { router } from 'expo-router';
+import { AccessibilityInfo, Linking } from 'react-native';
+
+import { aFollow, aFollowStep } from '@/features/offline/__fixtures__/builders';
+import { tearDown } from '@/features/offline/__fixtures__/harness';
+import { allTexts, press, textOf, within } from '@/testing/renderApp';
+import { writeAnswers } from '@/testing/fakeWrites';
+
+import { setFontScale, showEdition, story, top } from '@/features/edition/__fixtures__/edition';
+import { accepts, control } from '@/features/edition/__fixtures__/keep';
+
+import {
+  anEditionToFollow,
+  followOf,
+  FollowServer,
+  pressAndWait,
+  sync,
+} from './__fixtures__/follow';
+
+const openURL = () => jest.mocked(Linking.openURL);
+
+beforeEach(() => {
+  openURL().mockReset().mockResolvedValue(undefined);
+});
+
+afterEach(async () => {
+  await setFontScale(1);
+  jest.restoreAllMocks();
+  await tearDown();
+});
+
+const ON_17 = '2026-12-17T07:00:00+01:00';
+const textsOf = (testID: string) =>
+  allTexts(top().getByTestId(testID)).map((node) => textOf(node).replaceAll(' ', ' '));
+const rowLabels = () =>
+  top()
+    .queryAllByTestId('follow-row')
+    .map((row) => String(row.props.accessibilityLabel).replaceAll('\u00a0', ' '));
+
+describe('The list of the followed events tells what moved', () => {
+  test('The list tells each state', async () => {
+    const stoppedAlone = aFollow({
+      title: 'Norvane rachète les chantiers',
+      stopped_at: '2026-12-10T04:30:00Z',
+      stopped_by: 'quiet',
+      quiet_mornings: 14,
+    });
+    const fresh = aFollow({
+      title: 'Port de Lorme : un accord',
+      thread: [aFollowStep('2026-12-17'), aFollowStep('2026-12-16')],
+    });
+    const sinceTwelfth = aFollow({
+      title: "Pont de Corval : l'enquête",
+      thread: [aFollowStep('2026-12-12'), aFollowStep('2026-12-11')],
+      quiet_mornings: 5,
+    });
+    const sinceYesterday = aFollow({
+      title: 'Brumal 5.1 : une faille corrigée',
+      thread: [aFollowStep('2026-12-16'), aFollowStep('2026-12-15')],
+      quiet_mornings: 1,
+    });
+    await showEdition([], {
+      now: ON_17,
+      initialUrl: '/follows',
+      // In disorder: the list puts them in their order.
+      follows: [stoppedAlone, sinceTwelfth, sinceYesterday, fresh],
+    });
+
+    const texts = textsOf('follows-screen');
+    expect(texts).toEqual([
+      '3 sur 10 au plus. Pas de notification.',
+      'Suivies',
+      'Port de Lorme : un accord',
+      'Du nouveau ce matin',
+      'Brumal 5.1 : une faille corrigée',
+      'Rien de nouveau depuis hier',
+      "Pont de Corval : l'enquête",
+      "Rien de nouveau depuis le 12 décembre · s'arrête seule le 26",
+      'Arrêtées',
+      'Norvane rachète les chantiers',
+      'Sans nouvelle pendant 14 jours · effacée le 9 janvier',
+    ]);
+    expect(top().getByRole('header', { name: 'Suivies' })).toBeVisible();
+    expect(top().getByRole('header', { name: 'Arrêtées' })).toBeVisible();
+
+    await press(top().getByRole('button', { name: /^Brumal 5\.1/ }));
+    expect(top().getByRole('header', { name: 'Brumal 5.1 : une faille corrigée' })).toBeVisible();
+  });
+
+  test('A follow made this morning waits for the next edition', async () => {
+    const fresh = aFollow({
+      title: 'Port de Lorme : un accord',
+      thread: [aFollowStep('2026-12-17'), aFollowStep('2026-12-16')],
+    });
+    const madeThisMorning = aFollow({
+      title: 'Valbrune rouvre son musée',
+      thread: [aFollowStep('2026-12-17')],
+    });
+    const sinceYesterday = aFollow({
+      title: 'Brumal 5.1 : une faille corrigée',
+      thread: [aFollowStep('2026-12-16'), aFollowStep('2026-12-15')],
+      quiet_mornings: 1,
+    });
+    await showEdition([], {
+      now: ON_17,
+      initialUrl: '/follows',
+      // In disorder: the list puts them in their order.
+      follows: [sinceYesterday, madeThisMorning, fresh],
+    });
+
+    expect(rowLabels()).toEqual([
+      'Port de Lorme : un accord, Du nouveau ce matin',
+      'Valbrune rouvre son musée, Dès la prochaine édition',
+      'Brumal 5.1 : une faille corrigée, Rien de nouveau depuis hier',
+    ]);
+  });
+
+  test('a stop made here is dated by the gesture, and a waiting follow says so', async () => {
+    const lorme = followOf('2026-12-16', 1, { title: 'Lorme suivie' });
+    const server = new FollowServer({ follows: [lorme], down: true });
+    await showEdition(server.options().editions ?? [], server.options());
+    await press(story('Lorme'));
+    await pressAndWait(control('Ne plus suivre'));
+    await press(story('Corval'));
+    await pressAndWait(top().getByRole('button', { name: 'Suivre, Corval' }));
+
+    await act(async () => router.navigate('/follows'));
+
+    expect(rowLabels()).toEqual([
+      'Corval, Sur cet iPhone. Partira au retour du réseau.',
+      'Lorme suivie, Arrêtée le 16 décembre · effacée le 15 janvier',
+    ]);
+  });
+
+  test('An empty list says how to follow', async () => {
+    await showEdition([anEditionToFollow()], {
+      follows: [],
+      writes: (writes) => writes.answer(writeAnswers.problem(409, 'urn:hippo:problem:news-limit')),
+    });
+    await press(story('Lorme'));
+    await pressAndWait(control('Suivre'));
+
+    await act(async () => router.navigate('/follows'));
+
+    expect(
+      top().getByText(
+        "Tu ne suis aucune nouvelle. Déplie un événement de l'édition et touche « Suivre ».",
+      ),
+    ).toBeVisible();
+  });
+});
+
+describe('The thread is read without network', () => {
+  const lorme = aFollow({
+    title: 'Port de Lorme : un accord met fin au blocage',
+    thread: [
+      aFollowStep('2026-12-17', {
+        title: 'Port de Lorme : un accord met fin au blocage',
+        articles: ['La Dune', 'Octet', 'Le Marais'].map(accepts),
+        sentences: [
+          { text: 'Les dockers ont signé un accord.', kind: 'fact', sources: [1, 2] },
+          {
+            text: 'Selon La Dune, 11 terminaux ; selon Le Marais, 7.',
+            kind: 'disagreement',
+            sources: [1, 3],
+          },
+        ],
+      }),
+      aFollowStep('2026-12-16', { title: 'À Lorme, les dockers bloquent neuf terminaux' }),
+      aFollowStep('2026-12-15', {
+        title: 'Les dockers de Lorme votent la grève',
+        articles: [accepts('Le Marais')],
+        sentences: [{ text: 'Les dockers ont voté la grève.', kind: 'fact', sources: [1] }],
+      }),
+    ],
+  });
+
+  test('A thread of three mornings is read offline', async () => {
+    await showEdition([], { now: ON_17, initialUrl: `/follows/${lorme.id}`, follows: [lorme] });
+
+    expect(textsOf('thread-screen')).toEqual([
+      'Port de Lorme : un accord met fin au blocage',
+      'Suivie depuis le 15 décembre',
+      'Jeudi 17 décembre',
+      'Port de Lorme : un accord met fin au blocage',
+      'Les dockers ont signé un accord.',
+      'La Dune',
+      'Octet',
+      'Les médias ne disent pas la même chose',
+      'Selon La Dune, 11 terminaux ; selon Le Marais, 7.',
+      'La Dune',
+      'Le Marais',
+      'Mercredi 16 décembre',
+      'À Lorme, les dockers bloquent neuf terminaux',
+      "Le conseil d'Arvenel a voté le budget.",
+      'Octet',
+      'La Dune',
+      'Le vote a duré trois semaines.',
+      'La Dune',
+      'Mardi 15 décembre',
+      'Les dockers de Lorme votent la grève',
+      'Les dockers ont voté la grève.',
+      'Le Marais',
+      "Textes rédigés par l'IA à partir des médias cités.",
+      'Ne plus suivre',
+      "S'arrête seule après 14 jours sans nouveauté.",
+    ]);
+
+    const first = within(top().getAllByTestId('thread-step')[2]!);
+    await press(first.getByRole('link', { name: /^Le Marais/ }));
+    expect(openURL().mock.calls).toEqual([['https://lemarais.example.com/a']]);
+  });
+
+  test('A follow deleted meanwhile says so', async () => {
+    const gone = aFollow({ stopped_at: '2026-11-16T06:00:00Z', stopped_by: 'user' });
+    const server = new FollowServer({ follows: [gone] });
+    const app = await showEdition(server.options().editions ?? [], {
+      ...server.options(),
+      initialUrl: `/follows/${gone.id}`,
+    });
+    expect(top().getByText('Arrêtée · effacée le 16 décembre')).toBeVisible();
+
+    server.follows.splice(0);
+    await sync(app);
+
+    expect(top().getByText("Cette nouvelle suivie n'est plus disponible.")).toBeVisible();
+  });
+
+  test('A follow not yet sent shows its first step', async () => {
+    const server = new FollowServer({ down: true });
+    await showEdition(server.options().editions ?? [], server.options());
+    await press(story('Corval'));
+    await pressAndWait(control('Suivre'));
+    await act(async () => router.navigate('/follows'));
+
+    await press(top().getByRole('button', { name: /^Corval, / }));
+
+    expect(textsOf('thread-screen')).toEqual([
+      'Corval',
+      'Suivie depuis le 16 décembre',
+      'Mercredi 16 décembre',
+      'Corval',
+      'Phrase de Corval.',
+      'Octet',
+      "Textes rédigés par l'IA à partir des médias cités.",
+      'Ne plus suivre',
+      "S'arrête seule après 14 jours sans nouveauté.",
+    ]);
+  });
+});
+
+describe('« Ne plus suivre » stops at once, and the follow can be taken up again', () => {
+  test('A follow stopped is taken up again from its thread', async () => {
+    const quiet = followOf('2026-12-12', 1, {
+      stopped_at: '2026-12-15T04:30:00Z',
+      stopped_by: 'quiet',
+      quiet_mornings: 14,
+    });
+    const server = new FollowServer({ follows: [quiet] });
+    const app = await showEdition(server.options().editions ?? [], {
+      ...server.options(),
+      initialUrl: `/follows/${quiet.id}`,
+    });
+    expect(top().getByText('Tu peux la reprendre pendant 30 jours.')).toBeVisible();
+
+    await pressAndWait(top().getByRole('button', { name: /^Suivre de nouveau, / }));
+
+    expect(app.writes.requests.map(({ method, path, body }) => [method, path, body])).toEqual([
+      ['PATCH', `/api/follows/${quiet.id}`, { stopped: false }],
+    ]);
+    expect(top().getByRole('button', { name: /^Ne plus suivre, / })).toBeVisible();
+    expect(
+      jest.mocked(AccessibilityInfo.announceForAccessibility).mock.calls.map(([text]) => text),
+    ).toContain('Suivie depuis le 12 décembre');
+    await act(async () => router.navigate('/follows'));
+    // In « Suivies » now, and « Arrêtées » is gone.
+    expect(textsOf('follows-screen')).toEqual([
+      '1 sur 10 au plus. Pas de notification.',
+      'Suivies',
+      quiet.title,
+      'Rien de nouveau depuis le 12 décembre',
+    ]);
+  });
+
+  test('taking one up again at ten says the limit, and sends nothing', async () => {
+    const ten = Array.from({ length: 10 }, (_, i) => followOf('2026-12-12', i + 1));
+    const quiet = followOf('2026-12-11', 1, {
+      stopped_at: '2026-12-15T04:30:00Z',
+      stopped_by: 'quiet',
+    });
+    const server = new FollowServer({ follows: [...ten, quiet] });
+    const app = await showEdition(server.options().editions ?? [], {
+      ...server.options(),
+      initialUrl: `/follows/${quiet.id}`,
+    });
+
+    await pressAndWait(top().getByRole('button', { name: /^Suivre de nouveau, / }));
+
+    expect(
+      top().getByText('Tu suis déjà 10 nouvelles. Arrête-en une pour suivre celle-ci.'),
+    ).toBeVisible();
+    expect(app.writes.requests).toEqual([]);
+    expect(
+      jest.mocked(AccessibilityInfo.announceForAccessibility).mock.calls.map(([text]) => text),
+    ).toContain('Tu suis déjà 10\u00a0nouvelles. Arrête-en une pour suivre celle-ci.');
+  });
+});

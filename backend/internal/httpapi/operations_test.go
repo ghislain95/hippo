@@ -28,6 +28,7 @@ var pathValues = map[string]string{
 	"{tag_id}":      "1",
 	"{type_key}":    "recipe",
 	"{date}":        "2026-12-16",
+	"{follow_id}":   "01JB8Z6Q4M1X2Y3Z4A5B6C7D8G",
 }
 
 // implementedOperations answer for real: the sweep skips them.
@@ -54,6 +55,11 @@ var implementedOperations = map[string]bool{
 	// shopping-list (E7-05)
 	"getShoppingList":    true,
 	"changeShoppingList": true,
+	// news-follow (E8-06)
+	"listFollows":  true,
+	"getFollow":    true,
+	"followEvent":  true,
+	"changeFollow": true,
 	// manage-categories (E4-07)
 	"listCategories":    true,
 	"createCategory":    true,

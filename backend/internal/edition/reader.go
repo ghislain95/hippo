@@ -38,8 +38,13 @@ type Reading struct {
 	store.EditionHead
 	// SourcesFailed: no source could be read since the edition before (store.Edition.Unread).
 	SourcesFailed bool
-	Minutes       *int // to read its titles and sentences, nil without any event
+	Minutes       *int // to read its titles and sentences, the next steps included; nil without any event
 	General, Tech []Story
+	// Followed are the next steps of the follows, those of the general news first, each in its order
+	// (news-follow design D5); none is in General or Tech.
+	Followed []Story
+	// FollowedQuiet is store.KeptEdition.FollowedQuiet.
+	FollowedQuiet *int
 }
 
 // Story is an event as it is shown.
@@ -49,6 +54,8 @@ type Story struct {
 	Topic      string // the name its topic had that morning, "" without any
 	Sentences  []store.EditionSentence
 	Articles   []store.EditionArticle
+	// Follow is what a next step continues, nil on any other event.
+	Follow *store.StoryFollow
 }
 
 // Recent returns the editions of userID of today and of the six days before, the latest first.
@@ -68,18 +75,21 @@ func (r *Reader) Read(ctx context.Context, userID, date string) (Reading, error)
 	}
 	reading := Reading{
 		EditionHead:   store.EditionHead{Date: kept.Date, MadeAt: kept.MadeAt, ReadAt: kept.ReadAt},
-		SourcesFailed: kept.Unread,
+		SourcesFailed: kept.Unread, FollowedQuiet: kept.FollowedQuiet,
 	}
 	words := 0
 	for _, s := range kept.Stories {
 		story := Story{
 			Title: shownTitle(s.Title, s.Articles[0]), Importance: s.Importance, Topic: s.TopicName,
-			Sentences: s.Sentences, Articles: s.Articles,
+			Sentences: s.Sentences, Articles: s.Articles, Follow: s.Continues,
 		}
 		words += shownWords(story.Title, story.Sentences)
-		if s.Section == store.SectionGeneral {
+		switch {
+		case s.Continues != nil: // the store reads the general news first
+			reading.Followed = append(reading.Followed, story)
+		case s.Section == store.SectionGeneral:
 			reading.General = append(reading.General, story)
-		} else {
+		default:
 			reading.Tech = append(reading.Tech, story)
 		}
 	}

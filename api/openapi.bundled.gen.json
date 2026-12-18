@@ -2,9 +2,9 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Hippo API",
-    "version": "0.17.0",
+    "version": "0.18.0",
     "summary": "Personal second brain — capture, nightly analysis, reading.",
-    "description": "Contract between the Hippo backend (Go, on the home NAS) and the Expo app and its share\nextension. This file is the source of truth (ADR-0017): the Go server and the TypeScript\ntypes are generated from it (ADR-0031), through `api/openapi.bundled.gen.json`, which\n`make generate` assembles with the fiche components of `api/fiches.gen.json` (ADR-0035).\n\n## Conventions\n\n- Every route lives under `/api` and requires `Authorization: Bearer <token>`, except\n  `/healthz` (ADR-0016). A missing or wrong token answers `401` before any routing.\n- JSON in `snake_case`; dates in ISO 8601 UTC (`format: date-time`).\n- Identifiers (ADR-0035): ULIDs for items, assets and batches; integers for categories,\n  tags, followed topics and sources of the watch; content types are named by their `key`. An item references its category, content\n  type and tags by identifier, never by name. A morning edition is named by its day.\n- Collections are paginated by cursor: query parameters `cursor` and `limit`; the response\n  carries `next_cursor`, `null` on the last page. Three exceptions: the review (`getReview`)\n  answers everything to review in one response, the list of the editions (`listEditions`)\n  holds 7 of them at most, and the shopping list (`getShoppingList`) is answered whole.\n- Nullability: a nullable value is declared on its property; in a `PATCH` body an absent\n  field changes nothing and an explicit `null` clears the value.\n- The fiche of an item is rendered by `fiche.template`, never by the item's content type:\n  the two differ after a type correction (RG-60), a type merge (RG-72) or for a proposed\n  type. `schema_version` tells which version of the fiche schema produced it (RG-64).\n- Operations and schemas are binding. The status codes and problem types listed for each\n  operation are provisional until the story that implements it, which amends them here\n  first.\n- An operation, request format or field declared here but not implemented yet answers\n  `501` with the problem type `urn:hippo:problem:not-implemented`.\n- The JSON body of an implemented operation is strict: a member this contract does not\n  declare, or data after the JSON value, answers `400` with `about:blank` before the\n  operation runs, so that a misspelt field is refused rather than silently ignored.\n- A JSON body is 1 MiB at most; a larger one answers `413` with `about:blank`. A\n  multipart body is 21 MiB at most, each of its text fields 1 MiB.\n- Every response carries `X-Content-Type-Options: nosniff`.\n\n## Problem types\n\nErrors use `application/problem+json` (RFC 9457, schema `Problem`); `detail` is in French\nand can be shown as is. Generic HTTP errors (`400` for a request that breaks this\ncontract, `401`, `404` for an unknown route or another user's resource, `415`) use\n`about:blank`. Business errors use one of these types:\n\n| Type (`urn:hippo:problem:…`) | Status | Meaning |\n| --- | --- | --- |\n| `invalid-url` | 400 | The URL of a capture is not a valid `http` or `https` URL (RG-02), nor is the address given for a source of the watch, which holds no user name nor password and 2,000 characters at most (RG-127) |\n| `empty-note` | 400 | The text of a note is empty (RG-02), for a capture or an edit |\n| `empty-capture` | 400 | The capture holds neither a URL, a note nor an image (RG-02) |\n| `ambiguous-capture` | 400 | The capture holds a URL and a note, or a note and a capture note (RG-07) |\n| `unsupported-image` | 400 | The image is not JPEG, PNG, HEIC or WebP (RG-02) |\n| `invalid-tag` | 400 | A tag name holds another character than unaccented lower-case letters, digits and dashes once normalised, or is empty (RG-58) |\n| `too-many-tags` | 400 | More than 5 distinct tags once normalised (RG-58, RG-60) |\n| `unknown-category` | 400 | The category is unknown, deleted or another user's (RG-50, RG-90) |\n| `unknown-content-type` | 400 | The content type is unknown, deleted or merged (RG-57, RG-72) |\n| `unknown-tag` | 400 | The tag is unknown, merged or another user's (RG-74, RG-90) |\n| `image-too-large` | 413 | The image exceeds 20 MB (RG-02) |\n| `private-item` | 409 | A private item is never sent to the AI nor reanalysed (RG-12, RG-14, RG-33) |\n| `link-only-item` | 409 | An article kept from an edition whose site refuses the AI is never sent to it (RG-33, RG-125) |\n| `budget-exceeded` | 409 | The monthly AI budget is reached (RG-81) |\n| `not-ready` | 409 | The item is still being extracted (RG-33) |\n| `already-submitted` | 409 | The item is already in tonight's batch (RG-33) |\n| `analysis-busy` | 409 | Another analysis is running (RG-33) |\n| `analysis-unavailable` | 503 | No usable answer can come from the AI service (RG-33) |\n| `not-retryable` | 409 | Only a failed or analysed item can be queued again (RG-35) |\n| `name-taken` | 409 | Another category under the same parent, another content type, or another tag of the user has this normalised name: at a creation, a renaming, a move or an arrangement (RG-54, RG-72, RG-74, RG-132). Another followed topic has it (RG-126) |\n| `category-loop` | 400 | A category can be placed neither under itself nor under a category below it, by an edit or by an arrangement (RG-51, RG-132) |\n| `category-not-empty` | 409 | Only an empty category can be deleted: no live item, private ones included, and no live subcategory, proposed ones included (RG-74) |\n| `invalid-merge-target` | 400 | A category, type or tag cannot be merged into itself, nor a category into one below it, at any level (RG-74) |\n| `type-not-proposed` | 409 | Only a proposed content type can be merged into another one (RG-72) |\n| `sync-expired` | 410 | The sync token or cursor is no longer valid (older than 30 days, older than a purged tombstone, from another database or a restored backup): drop the cache and sync again without a token (ADR-0035) |\n| `address-not-public` | 400 | The address of a source, or the one it leads to, is local or private (RG-27, RG-127) |\n| `unknown-feed` | 400 | A source of the body is unknown, another user's or not in the catalogue (RG-90, RG-127) |\n| `unknown-topic` | 400 | A followed topic of the body is unknown or another user's (RG-90, RG-126) |\n| `already-followed` | 409 | The proposed topic is followed already, or the user has a source at this address already (RG-126, RG-127) |\n| `no-feed` | 409 | The site answers, but no feed is found there (RG-127) |\n| `site-unreachable` | 409 | The site of a source gives no usable answer in time (RG-127) |\n| `ai-refused` | 409 | The site refuses to be read by the AI: its source cannot serve a topic, but one the catalogue proposes it for (RG-112, RG-127) |\n| `news-limit` | 409 | 20 topics are followed, or 120 sources read (RG-126, RG-127) |\n| `not-implemented` | 501 | Declared in this contract, not implemented yet |\n"
+    "description": "Contract between the Hippo backend (Go, on the home NAS) and the Expo app and its share\nextension. This file is the source of truth (ADR-0017): the Go server and the TypeScript\ntypes are generated from it (ADR-0031), through `api/openapi.bundled.gen.json`, which\n`make generate` assembles with the fiche components of `api/fiches.gen.json` (ADR-0035).\n\n## Conventions\n\n- Every route lives under `/api` and requires `Authorization: Bearer <token>`, except\n  `/healthz` (ADR-0016). A missing or wrong token answers `401` before any routing.\n- JSON in `snake_case`; dates in ISO 8601 UTC (`format: date-time`).\n- Identifiers (ADR-0035): ULIDs for items, assets and batches; integers for categories,\n  tags, followed topics and sources of the watch; content types are named by their `key`. An item references its category, content\n  type and tags by identifier, never by name. A morning edition is named by its day, an event of\n  it by its place in its section. A followed event is named by a ULID the app chooses, so that it\n  can be stopped offline before its creation is answered (RG-102, RG-128).\n- Collections are paginated by cursor: query parameters `cursor` and `limit`; the response\n  carries `next_cursor`, `null` on the last page. Three exceptions: the review (`getReview`)\n  answers everything to review in one response, the list of the editions (`listEditions`)\n  holds 7 of them at most, and the shopping list (`getShoppingList`) and the followed events\n  (`listFollows`) are answered whole.\n- Nullability: a nullable value is declared on its property; in a `PATCH` body an absent\n  field changes nothing and an explicit `null` clears the value.\n- The fiche of an item is rendered by `fiche.template`, never by the item's content type:\n  the two differ after a type correction (RG-60), a type merge (RG-72) or for a proposed\n  type. `schema_version` tells which version of the fiche schema produced it (RG-64).\n- Operations and schemas are binding. The status codes and problem types listed for each\n  operation are provisional until the story that implements it, which amends them here\n  first.\n- An operation, request format or field declared here but not implemented yet answers\n  `501` with the problem type `urn:hippo:problem:not-implemented`.\n- The JSON body of an implemented operation is strict: a member this contract does not\n  declare, or data after the JSON value, answers `400` with `about:blank` before the\n  operation runs, so that a misspelt field is refused rather than silently ignored.\n- A JSON body is 1 MiB at most; a larger one answers `413` with `about:blank`. A\n  multipart body is 21 MiB at most, each of its text fields 1 MiB.\n- Every response carries `X-Content-Type-Options: nosniff`.\n\n## Problem types\n\nErrors use `application/problem+json` (RFC 9457, schema `Problem`); `detail` is in French\nand can be shown as is. Generic HTTP errors (`400` for a request that breaks this\ncontract, `401`, `404` for an unknown route or another user's resource, `415`) use\n`about:blank`. Business errors use one of these types:\n\n| Type (`urn:hippo:problem:…`) | Status | Meaning |\n| --- | --- | --- |\n| `invalid-url` | 400 | The URL of a capture is not a valid `http` or `https` URL (RG-02), nor is the address given for a source of the watch, which holds no user name nor password and 2,000 characters at most (RG-127) |\n| `empty-note` | 400 | The text of a note is empty (RG-02), for a capture or an edit |\n| `empty-capture` | 400 | The capture holds neither a URL, a note nor an image (RG-02) |\n| `ambiguous-capture` | 400 | The capture holds a URL and a note, or a note and a capture note (RG-07) |\n| `unsupported-image` | 400 | The image is not JPEG, PNG, HEIC or WebP (RG-02) |\n| `invalid-tag` | 400 | A tag name holds another character than unaccented lower-case letters, digits and dashes once normalised, or is empty (RG-58) |\n| `too-many-tags` | 400 | More than 5 distinct tags once normalised (RG-58, RG-60) |\n| `unknown-category` | 400 | The category is unknown, deleted or another user's (RG-50, RG-90) |\n| `unknown-content-type` | 400 | The content type is unknown, deleted or merged (RG-57, RG-72) |\n| `unknown-tag` | 400 | The tag is unknown, merged or another user's (RG-74, RG-90) |\n| `image-too-large` | 413 | The image exceeds 20 MB (RG-02) |\n| `private-item` | 409 | A private item is never sent to the AI nor reanalysed (RG-12, RG-14, RG-33) |\n| `link-only-item` | 409 | An article kept from an edition whose site refuses the AI is never sent to it (RG-33, RG-125) |\n| `budget-exceeded` | 409 | The monthly AI budget is reached (RG-81) |\n| `not-ready` | 409 | The item is still being extracted (RG-33) |\n| `already-submitted` | 409 | The item is already in tonight's batch (RG-33) |\n| `analysis-busy` | 409 | Another analysis is running (RG-33) |\n| `analysis-unavailable` | 503 | No usable answer can come from the AI service (RG-33) |\n| `not-retryable` | 409 | Only a failed or analysed item can be queued again (RG-35) |\n| `name-taken` | 409 | Another category under the same parent, another content type, or another tag of the user has this normalised name: at a creation, a renaming, a move or an arrangement (RG-54, RG-72, RG-74, RG-132). Another followed topic has it (RG-126) |\n| `category-loop` | 400 | A category can be placed neither under itself nor under a category below it, by an edit or by an arrangement (RG-51, RG-132) |\n| `category-not-empty` | 409 | Only an empty category can be deleted: no live item, private ones included, and no live subcategory, proposed ones included (RG-74) |\n| `invalid-merge-target` | 400 | A category, type or tag cannot be merged into itself, nor a category into one below it, at any level (RG-74) |\n| `type-not-proposed` | 409 | Only a proposed content type can be merged into another one (RG-72) |\n| `sync-expired` | 410 | The sync token or cursor is no longer valid (older than 30 days, older than a purged tombstone, from another database or a restored backup): drop the cache and sync again without a token (ADR-0035) |\n| `address-not-public` | 400 | The address of a source, or the one it leads to, is local or private (RG-27, RG-127) |\n| `unknown-feed` | 400 | A source of the body is unknown, another user's or not in the catalogue (RG-90, RG-127) |\n| `unknown-topic` | 400 | A followed topic of the body is unknown or another user's (RG-90, RG-126) |\n| `already-followed` | 409 | The proposed topic is followed already, or the user has a source at this address already (RG-126, RG-127) |\n| `no-feed` | 409 | The site answers, but no feed is found there (RG-127) |\n| `site-unreachable` | 409 | The site of a source gives no usable answer in time (RG-127) |\n| `ai-refused` | 409 | The site refuses to be read by the AI: its source cannot serve a topic, but one the catalogue proposes it for (RG-112, RG-127); or every medium of an event refuses it: it cannot be followed (RG-128) |\n| `news-limit` | 409 | 20 topics are followed, or 120 sources read (RG-126, RG-127); or 10 events are followed (RG-128) |\n| `not-implemented` | 501 | Declared in this contract, not implemented yet |\n"
   },
   "servers": [
     {
@@ -47,6 +47,10 @@
     {
       "name": "editions",
       "description": "Morning editions of the watch"
+    },
+    {
+      "name": "follows",
+      "description": "Followed events of the editions and their threads"
     },
     {
       "name": "news",
@@ -722,6 +726,207 @@
           },
           "404": {
             "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/api/follows": {
+      "get": {
+        "operationId": "listFollows",
+        "summary": "The followed events",
+        "description": "Every followed event of the user, active and stopped, without its thread (RG-128), the\nlatest made first; an empty list when there is none. A stopped one is deleted 30 days after\nits stop.\n\n`steps` tells whether the thread changed since the app last read it: a step is only ever\nadded. The followed events are apart from `syncChanges`, the search and the export, which\nanswer nothing of them (RG-91, RG-128). Not paginated: 10 active at most, and the stopped\nones of 30 days.\n",
+        "tags": [
+          "follows"
+        ],
+        "responses": {
+          "200": {
+            "description": "The followed events, without their threads.",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always `no-store`.",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FollowList"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      },
+      "post": {
+        "operationId": "followEvent",
+        "summary": "Follow an event of an edition",
+        "description": "Follows the event at `position`, from 1, of the array `general` or `tech` that `getEdition`\nanswers for the edition of `date` made at `made_at` (RG-128). An edition of any day it still\nkeeps is accepted, on purpose: the app offers the 7 mornings it shows (RG-128), and an older\none changes nothing for the server. The thread starts on its day. The thread holds one step, a copy of the\nevent as the edition answers it, which outlives the edition (ADR-0048).\n\n**Applied once** (RG-102): a creation whose `id` the user already has answers `200` with\nthat followed event, unchanged, whatever the body says; a creation of an event that is the\norigin of another followed event of the user answers `200` with that one, under its own\n`id`, taken up again when it was stopped. Neither makes a second one.\n\nThe count of 10 and the checks are made in the write itself: two iPhones cannot pass the\nlimit together.\n\nRefusals: `400 about:blank` for a body that breaks this contract (an `id` that is no ULID,\nan unknown `section`, a `position` below 1, a member undeclared or missing); `404\nabout:blank` for a day without edition of the user, an edition of another user, a `made_at`\nthat is not the one of the edition, or a position beyond its section (RG-90); `409\nai-refused` when every article of the event is `link_only` (RG-112, RG-121); `409\nnews-limit` when 10 events are followed already. Nothing is written then.\n",
+        "tags": [
+          "follows"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewFollow"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The followed event the user had already, by its `id` or by its event.",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always `no-store`.",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FollowHead"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "The event, followed; its thread holds one step.",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always `no-store`.",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FollowHead"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`about:blank` for a body that breaks this contract.",
+            "$ref": "#/components/responses/Problem"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "description": "`ai-refused`, `news-limit`.",
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/api/follows/{follow_id}": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/FollowId"
+        }
+      ],
+      "get": {
+        "operationId": "getFollow",
+        "summary": "Read a followed event and its thread",
+        "description": "The followed event with its thread, its steps the latest first (RG-128). The thread holds\nwhat the editions told of it, even once those editions are deleted (RG-124). `404` for an\nunknown, deleted or another user's followed event (RG-90).\n",
+        "tags": [
+          "follows"
+        ],
+        "responses": {
+          "200": {
+            "description": "The followed event and its thread.",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always `no-store`.",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Follow"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      },
+      "patch": {
+        "operationId": "changeFollow",
+        "summary": "Stop or take up again a followed event",
+        "description": "`{\"stopped\": true}` stops an active followed event, by the user, at the server's time;\n`{\"stopped\": false}` takes up again a stopped one, its quiet mornings back to 0 (RG-128).\nThe same state again changes nothing and answers the same, its first date of stop kept: a\ngesture sent again is applied once (RG-102). Its thread never changes here.\n\nRefusals: `400 about:blank` for a body that breaks this contract; `404 about:blank` for an\nunknown, deleted or another user's followed event (RG-90); `409 news-limit` when taking it\nup again would make more than 10 active. Nothing is written then.\n",
+        "tags": [
+          "follows"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FollowChange"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The followed event, changed.",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always `no-store`.",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FollowHead"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`about:blank` for a body that breaks this contract.",
+            "$ref": "#/components/responses/Problem"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "description": "`news-limit`.",
+            "$ref": "#/components/responses/Problem"
           }
         }
       }
@@ -1894,6 +2099,15 @@
         "schema": {
           "type": "string",
           "format": "date"
+        }
+      },
+      "FollowId": {
+        "name": "follow_id",
+        "in": "path",
+        "required": true,
+        "description": "The identifier of a followed event, chosen by the app.",
+        "schema": {
+          "$ref": "#/components/schemas/Ulid"
         }
       }
     },
@@ -3455,6 +3669,8 @@
           "read_at",
           "sources_failed",
           "reading_minutes",
+          "followed",
+          "followed_quiet",
           "general",
           "tech"
         ],
@@ -3487,18 +3703,34 @@
               "null"
             ],
             "minimum": 1,
-            "description": "Reading time of the titles and the sentences, at the speed of RG-25, rounded up; null without any event."
+            "description": "Reading time of the titles and the sentences, at the speed of RG-25, rounded up, the next steps of `followed` included; null without any event."
+          },
+          "followed": {
+            "type": "array",
+            "maxItems": 10,
+            "description": "The next steps of the followed events that morning, the section the app calls « Tu suis » (RG-129): those of the general news first, then those of the tech watch, each in its order. Each carries `follow`. They are in neither `general` nor `tech`, and take none of their places; empty when there is none, and for an edition made before the follows.",
+            "items": {
+              "$ref": "#/components/schemas/EditionStory"
+            }
+          },
+          "followed_quiet": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "description": "How many of the events followed when the edition was made had no next step that morning (RG-116, RG-129); 0 when none was followed, and for an edition made before the follows; null when the AI could not look for all of them."
           },
           "general": {
             "type": "array",
-            "description": "The events of the general news, in their order (RG-115, RG-117).",
+            "description": "The events of the general news, in their order (RG-115, RG-117). An event is named by its place here, from 1 (`followEvent`).",
             "items": {
               "$ref": "#/components/schemas/EditionStory"
             }
           },
           "tech": {
             "type": "array",
-            "description": "The events of the followed topics, the section the app calls « Ta veille », in their order (RG-118) - 2 at most for each topic, 10 in all.",
+            "description": "The events of the followed topics, the section the app calls « Ta veille », in their order (RG-118) - 2 at most for each topic, 10 in all. An event is named by its place here, from 1 (`followEvent`).",
             "items": {
               "$ref": "#/components/schemas/EditionStory"
             }
@@ -3522,6 +3754,7 @@
           "title",
           "importance",
           "topic",
+          "follow",
           "sentences",
           "articles"
         ],
@@ -3548,9 +3781,20 @@
             ],
             "description": "The name of the followed topic of an event of `tech` (RG-118), to show as is - the one it had when the edition was made, whatever became of the topic since (RG-126); null without any."
           },
+          "follow": {
+            "description": "On a next step of `followed`, the followed event it continues (RG-129); null on any other event.",
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EditionFollow"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "sentences": {
             "type": "array",
-            "description": "What the AI wrote of the event, the most important first; empty when the event is shown by its articles alone (RG-116).",
+            "description": "What the AI wrote of the event, the most important first, the facts before the disagreements; empty when the event is shown by its articles alone (RG-116).",
             "items": {
               "$ref": "#/components/schemas/EditionSentence"
             }
@@ -3569,11 +3813,15 @@
         "type": "object",
         "required": [
           "text",
+          "kind",
           "sources"
         ],
         "properties": {
           "text": {
             "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/EditionSentenceKind"
           },
           "sources": {
             "type": "array",
@@ -3582,6 +3830,354 @@
               "type": "integer",
               "minimum": 1
             }
+          }
+        }
+      },
+      "EditionSentenceKind": {
+        "type": "string",
+        "description": "`fact`, or `disagreement` for what the media do not say alike, who affirms what, in a next step only, from two media at least (RG-129). The sentences of the editions made before the follows are facts.",
+        "enum": [
+          "fact",
+          "disagreement"
+        ]
+      },
+      "EditionSection": {
+        "type": "string",
+        "description": "`general` for the array `general` of an edition, `tech` for `tech`.",
+        "enum": [
+          "general",
+          "tech"
+        ]
+      },
+      "EditionFollow": {
+        "type": "object",
+        "description": "The followed event a next step continues, as the thread was when the step was added.",
+        "required": [
+          "id",
+          "since",
+          "previous"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/Ulid"
+          },
+          "since": {
+            "type": "string",
+            "format": "date",
+            "description": "The day of the first step of its thread, in Paris."
+          },
+          "previous": {
+            "description": "The step before this one in the thread; null when there is none.",
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PreviousStep"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "PreviousStep": {
+        "type": "object",
+        "description": "A step of a thread, by its day and its title, as the thread keeps it; never written again by the AI.",
+        "required": [
+          "date",
+          "title"
+        ],
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date",
+            "description": "The day of its edition, in Paris."
+          },
+          "title": {
+            "type": "string",
+            "description": "The title to show of the step."
+          }
+        }
+      },
+      "FollowOrigin": {
+        "type": "object",
+        "description": "The event followed, as `followEvent` named it.",
+        "required": [
+          "date",
+          "made_at",
+          "section",
+          "position"
+        ],
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date",
+            "description": "The day of its edition, in Paris."
+          },
+          "made_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When its edition was made."
+          },
+          "section": {
+            "$ref": "#/components/schemas/EditionSection"
+          },
+          "position": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Its place in the array of its section, from 1."
+          }
+        }
+      },
+      "FollowStopper": {
+        "type": "string",
+        "description": "`user` when the user stopped it; `quiet` when it stopped by itself after 14 quiet mornings (RG-128).",
+        "enum": [
+          "user",
+          "quiet"
+        ]
+      },
+      "FollowList": {
+        "type": "object",
+        "required": [
+          "follows"
+        ],
+        "properties": {
+          "follows": {
+            "type": "array",
+            "description": "Active and stopped, the latest made first.",
+            "items": {
+              "$ref": "#/components/schemas/FollowHead"
+            }
+          }
+        }
+      },
+      "FollowHead": {
+        "type": "object",
+        "description": "A followed event, without its thread (RG-128).",
+        "required": [
+          "id",
+          "title",
+          "started_on",
+          "last_step_on",
+          "steps",
+          "quiet_mornings",
+          "stopped_at",
+          "stopped_by",
+          "origin"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/Ulid",
+            "description": "Chosen by the app."
+          },
+          "title": {
+            "type": "string",
+            "description": "The title to show of its last step."
+          },
+          "started_on": {
+            "type": "string",
+            "format": "date",
+            "description": "The day of the first step of its thread, in Paris."
+          },
+          "last_step_on": {
+            "type": "string",
+            "format": "date",
+            "description": "The day of the last step of its thread, in Paris."
+          },
+          "steps": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "The number of steps of its thread; a step is only ever added, so another number tells a thread that changed."
+          },
+          "quiet_mornings": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 14,
+            "description": "The mornings without a next step since the last one, or since it was taken up again; at 14 it stops by itself (RG-128)."
+          },
+          "stopped_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "When it was stopped; null while active. It is deleted 30 days later."
+          },
+          "stopped_by": {
+            "description": "Who stopped it; null while active.",
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FollowStopper"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "origin": {
+            "$ref": "#/components/schemas/FollowOrigin"
+          }
+        }
+      },
+      "Follow": {
+        "type": "object",
+        "description": "A followed event with its thread (RG-128); the members of `FollowHead`, and `thread`.",
+        "required": [
+          "id",
+          "title",
+          "started_on",
+          "last_step_on",
+          "steps",
+          "quiet_mornings",
+          "stopped_at",
+          "stopped_by",
+          "origin",
+          "thread"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/Ulid",
+            "description": "Chosen by the app."
+          },
+          "title": {
+            "type": "string",
+            "description": "As in `FollowHead`."
+          },
+          "started_on": {
+            "type": "string",
+            "format": "date",
+            "description": "As in `FollowHead`."
+          },
+          "last_step_on": {
+            "type": "string",
+            "format": "date",
+            "description": "As in `FollowHead`."
+          },
+          "steps": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "As in `FollowHead`; the length of `thread`."
+          },
+          "quiet_mornings": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 14,
+            "description": "As in `FollowHead`."
+          },
+          "stopped_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "As in `FollowHead`."
+          },
+          "stopped_by": {
+            "description": "As in `FollowHead`.",
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FollowStopper"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "origin": {
+            "$ref": "#/components/schemas/FollowOrigin"
+          },
+          "thread": {
+            "type": "array",
+            "minItems": 1,
+            "description": "Its steps, one a morning it moved, the latest first; the last one is the event followed.",
+            "items": {
+              "$ref": "#/components/schemas/FollowStep"
+            }
+          }
+        }
+      },
+      "FollowStep": {
+        "type": "object",
+        "description": "A step of a thread: a copy of the event as its edition told it that morning, kept as long as the followed event, even once the edition is deleted (RG-124, ADR-0048).",
+        "required": [
+          "date",
+          "title",
+          "sentences",
+          "articles"
+        ],
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date",
+            "description": "The day of its edition, in Paris."
+          },
+          "title": {
+            "type": "string",
+            "description": "The title to show - the one written for the event, else the one of its first article."
+          },
+          "sentences": {
+            "type": "array",
+            "description": "As in `EditionStory`; empty for a step shown by its articles alone.",
+            "items": {
+              "$ref": "#/components/schemas/EditionSentence"
+            }
+          },
+          "articles": {
+            "type": "array",
+            "minItems": 1,
+            "description": "As in `EditionStory`.",
+            "items": {
+              "$ref": "#/components/schemas/EditionArticle"
+            }
+          }
+        }
+      },
+      "NewFollow": {
+        "type": "object",
+        "description": "An event of an edition to follow, named by its place.",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "date",
+          "made_at",
+          "section",
+          "position"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/Ulid",
+            "description": "Chosen by the app; a creation sent again with the same id makes nothing more."
+          },
+          "date": {
+            "type": "string",
+            "format": "date",
+            "description": "The day of the edition, in Paris."
+          },
+          "made_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the edition was made, as `getEdition` answered it; another value is another edition."
+          },
+          "section": {
+            "$ref": "#/components/schemas/EditionSection"
+          },
+          "position": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "The place of the event in the array `general` or `tech`, from 1."
+          }
+        }
+      },
+      "FollowChange": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "stopped"
+        ],
+        "properties": {
+          "stopped": {
+            "type": "boolean",
+            "description": "True to stop it, false to take it up again."
           }
         }
       },

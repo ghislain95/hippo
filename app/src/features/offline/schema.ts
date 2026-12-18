@@ -2,7 +2,7 @@ import type { CacheDb, CacheExecutor } from '@/features/offline/db/CacheDb';
 import { sha256Hex } from '@/features/offline/sha256';
 
 /** The schema version of the copy this build creates (`PRAGMA user_version`, design D3). */
-export const SCHEMA_VERSION = 5;
+export const SCHEMA_VERSION = 6;
 
 /** The live copy's tables, or the next copy's a full sync fills (design D8). */
 export type CopyTarget = 'live' | 'next';
@@ -171,6 +171,20 @@ export const MIGRATIONS: readonly ((tx: CacheExecutor) => Promise<void>)[] = [
       'CREATE TABLE shopping_list (id INTEGER PRIMARY KEY CHECK (id = 1), body TEXT NOT NULL) STRICT',
     );
   },
+  // Entry 6: the followed events (news-follow design D13), one row each: `head` as the list
+  // answered it, `thread` as its own read answered it, and `steps` the number of steps of that
+  // thread, 0 until it is read, which tells whether it must be asked again. Not in `tablesOf`
+  // either: a full sync keeps them. Nothing of the editions held changes: none of them has a next
+  // step.
+  async (tx) => {
+    await tx.exec(`
+      CREATE TABLE follows (
+        id TEXT PRIMARY KEY,
+        steps INTEGER NOT NULL,
+        head TEXT NOT NULL,
+        thread TEXT NOT NULL
+      ) STRICT;`);
+  },
 ];
 
 /**
@@ -217,7 +231,7 @@ export async function openCopy(db: CacheDb, fingerprint: string): Promise<void> 
       await tx.exec(`
         DELETE FROM items; DELETE FROM item_tags; DELETE FROM categories;
         DELETE FROM content_types; DELETE FROM tags; DELETE FROM items_fts;
-        DELETE FROM editions; DELETE FROM shopping_list;
+        DELETE FROM editions; DELETE FROM shopping_list; DELETE FROM follows;
         UPDATE sync_state SET sync_token = NULL, next_cursor = NULL, last_success_ms = NULL,
           review_known = 0, last_review_ms = NULL, editions_checked_ms = NULL;`);
     } else if (state?.next_cursor == null) {

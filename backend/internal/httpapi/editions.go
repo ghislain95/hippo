@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -105,33 +106,85 @@ func editionHeadOf(head store.EditionHead) (EditionHead, error) {
 	return EditionHead{Date: openapi_types.Date{Time: day}, MadeAt: head.MadeAt, ReadAt: nullableOf(head.ReadAt)}, nil
 }
 
-// editionOf maps an edition to the Edition of the contract: every array empty, never null.
+// editionOf maps an edition to the Edition of the contract: every array empty, never null. The next
+// steps of the followed events are in followed alone (news-follow design D5).
 func editionOf(reading edition.Reading) (Edition, error) {
 	head, err := editionHeadOf(reading.EditionHead)
+	if err != nil {
+		return Edition{}, err
+	}
+	general, err := editionStoriesOf(reading.General)
+	if err != nil {
+		return Edition{}, err
+	}
+	tech, err := editionStoriesOf(reading.Tech)
+	if err != nil {
+		return Edition{}, err
+	}
+	followed, err := editionStoriesOf(reading.Followed)
 	if err != nil {
 		return Edition{}, err
 	}
 	return Edition{
 		Date: head.Date, MadeAt: head.MadeAt, ReadAt: head.ReadAt,
 		SourcesFailed: reading.SourcesFailed, ReadingMinutes: nullableOf(reading.Minutes),
-		General: editionStoriesOf(reading.General), Tech: editionStoriesOf(reading.Tech),
+		Followed: followed, FollowedQuiet: nullableOf(reading.FollowedQuiet),
+		General: general, Tech: tech,
 	}, nil
 }
 
-func editionStoriesOf(stories []edition.Story) []EditionStory {
+func editionStoriesOf(stories []edition.Story) ([]EditionStory, error) {
 	mapped := make([]EditionStory, 0, len(stories))
 	for _, s := range stories {
+		follow, err := editionFollowOf(s.Follow)
+		if err != nil {
+			return nil, err
+		}
 		story := EditionStory{
 			Title: s.Title, Importance: nullableOf(enumOf[EditionImportance](textOf(s.Importance))), Topic: nullableOf(textOf(s.Topic)),
-			Sentences: make([]EditionSentence, 0, len(s.Sentences)), Articles: make([]EditionArticle, 0, len(s.Articles)),
-		}
-		for _, sentence := range s.Sentences {
-			story.Sentences = append(story.Sentences, EditionSentence{Text: sentence.Text, Sources: append([]int{}, sentence.Sources...)})
-		}
-		for _, a := range s.Articles {
-			story.Articles = append(story.Articles, EditionArticle{Media: a.Media, Title: a.Title, Url: a.URL, LinkOnly: a.LinkOnly})
+			Follow: nullableOf(follow), Sentences: editionSentencesOf(s.Sentences), Articles: editionArticlesOf(s.Articles),
 		}
 		mapped = append(mapped, story)
+	}
+	return mapped, nil
+}
+
+// editionFollowOf maps what a next step continues, nil on any other event.
+func editionFollowOf(follow *store.StoryFollow) (*EditionFollow, error) {
+	if follow == nil {
+		return nil, nil
+	}
+	since, err := time.Parse(time.DateOnly, follow.Since)
+	if err != nil {
+		return nil, fmt.Errorf("first step of a follow: %w", err)
+	}
+	var previous *PreviousStep
+	if follow.Previous != nil {
+		day, err := time.Parse(time.DateOnly, follow.Previous.Date)
+		if err != nil {
+			return nil, fmt.Errorf("previous step: %w", err)
+		}
+		previous = &PreviousStep{Date: openapi_types.Date{Time: day}, Title: follow.Previous.Title}
+	}
+	return &EditionFollow{Id: follow.ID, Since: openapi_types.Date{Time: since}, Previous: nullableOf(previous)}, nil
+}
+
+// editionSentencesOf maps sentences, a sentence without kind a fact: an empty array, never null.
+func editionSentencesOf(sentences []store.EditionSentence) []EditionSentence {
+	mapped := make([]EditionSentence, 0, len(sentences))
+	for _, s := range sentences {
+		mapped = append(mapped, EditionSentence{
+			Text: s.Text, Kind: EditionSentenceKind(cmp.Or(s.Kind, store.SentenceFact)), Sources: append([]int{}, s.Sources...),
+		})
+	}
+	return mapped
+}
+
+// editionArticlesOf maps articles: an empty array, never null.
+func editionArticlesOf(articles []store.EditionArticle) []EditionArticle {
+	mapped := make([]EditionArticle, 0, len(articles))
+	for _, a := range articles {
+		mapped = append(mapped, EditionArticle{Media: a.Media, Title: a.Title, Url: a.URL, LinkOnly: a.LinkOnly})
 	}
 	return mapped
 }

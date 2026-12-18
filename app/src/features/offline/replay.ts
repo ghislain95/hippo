@@ -2,6 +2,7 @@ import { CaptureReplay, type CaptureReplayDeps } from '@/features/offline/captur
 import { boundedRequest } from '@/features/offline/boundedRequest';
 import type { CacheExecutor } from '@/features/offline/db/CacheDb';
 import type { EditionReads } from '@/features/offline/queue/EditionReads';
+import type { FollowWrites, QueuedFollowWrite } from '@/features/offline/queue/FollowWrites';
 import type { FieldKind, QueuedWrite, ReadingKind } from '@/features/offline/queue/WriteQueue';
 import { RETRIED_LATER, WRITE_TIMEOUT_MS } from '@/features/offline/replayRules';
 import type { Stores } from '@/features/offline/sync';
@@ -13,7 +14,12 @@ import type { Stores } from '@/features/offline/sync';
 export type Refusal =
   | { kind: FieldKind | ReadingKind; problemType: string }
   /** A change of the shopping list (RG-109). */
-  | { kind: 'shopping' };
+  | { kind: 'shopping' }
+  /**
+   * A gesture on a followed event (news-follow design D13): a creation refused, `gone` when its
+   * edition is (`404`), or a taking up again refused (`409`).
+   */
+  | { kind: 'follow' | 'resume'; problemType: string; gone?: boolean };
 
 type Answer =
   | { kind: 'accepted' }
@@ -42,13 +48,18 @@ export type ReplayerDeps = CaptureReplayDeps & {
   recompute: (itemIds: readonly string[]) => Promise<void>;
 };
 
+/** What the server answered a gesture on a followed event. */
+type FollowAnswer =
+  /** `id`, the followed event a creation answered; null for a change. */
+  { kind: 'accepted'; id: string | null } | Exclude<Answer, { kind: 'accepted' }>;
+
 /**
  * Sends the queue to the server, the changes of the shopping list first, then the writes of items,
- * the finished editions and the captures (item-fiche design D6, news-today design D5, app-capture
- * design D3: neither a pin nor « J'ai terminé » waits for an image of 20 MB): asked after each local
- * write and at the end of each sync that ends up to date; never during a sync (asked meanwhile, it
- * waits for the end of one that ends up to date); never two at a time, a replay asked while one runs
- * running once after it.
+ * the finished editions, the gestures on the followed events and the captures (item-fiche design
+ * D6, news-today design D5, news-follow design D13, app-capture design D3: neither a pin nor « J'ai
+ * terminé » waits for an image of 20 MB): asked after each local write and at the end of each sync
+ * that ends up to date; never during a sync (asked meanwhile, it waits for the end of one that ends
+ * up to date); never two at a time, a replay asked while one runs running once after it.
  */
 export class Replayer {
   private readonly deps: ReplayerDeps;
@@ -115,36 +126,25 @@ export class Replayer {
     const onAnswer = () => {
       answered = true;
     };
+    // Said at once, whatever stops the run.
+    const refusals: Refusal[] = [];
     try {
       if (
-        (await this.sendChanges(stores, onAnswer)) &&
-        (await this.sendFinishes(stores.editionReads, onAnswer))
+        (await this.deps.sendShopping(stores, () => refusals.push({ kind: 'shopping' }))) &&
+        (await this.sendWrites(stores, refusals, onAnswer)) &&
+        (await this.sendFinishes(stores.editionReads, onAnswer)) &&
+        (await this.sendFollows(stores.follows, refusals, onAnswer))
       ) {
         await this.captureReplay.run(stores.captures, onAnswer);
       }
-    } finally {
-      if (answered) {
-        this.deps.sync();
-      }
-    }
-  }
-
-  /**
-   * Sends the changes of the list, then the writes of items, and says what was refused of both at
-   * once; false when the replay must stop.
-   */
-  private async sendChanges(stores: Stores, onAnswer: () => void): Promise<boolean> {
-    const refusals: Refusal[] = [];
-    try {
-      return (
-        (await this.deps.sendShopping(stores, () => refusals.push({ kind: 'shopping' }))) &&
-        (await this.sendWrites(stores, refusals, onAnswer))
-      );
     } finally {
       if (refusals.length > 0) {
         for (const listener of this.listeners) {
           listener(refusals);
         }
+      }
+      if (answered) {
+        this.deps.sync();
       }
     }
   }
@@ -233,6 +233,80 @@ export class Replayer {
       onAnswer();
     }
     return true;
+  }
+
+  /**
+   * Sends the gestures on the followed events, in their order; false when the replay must stop, all
+   * kept (D13). A refused creation drops the gestures made after it, and is said; a change of a
+   * followed event that is gone is dropped silently. One the server fails on keeps the gestures
+   * after it waiting, without holding back the captures.
+   */
+  private async sendFollows(
+    follows: FollowWrites,
+    refusals: Refusal[],
+    onAnswer: () => void,
+  ): Promise<boolean> {
+    let lastSeq = 0;
+    for (;;) {
+      const next = (await follows.all()).find(
+        (write) => write.acceptedMs === null && write.seq > lastSeq,
+      );
+      if (next === undefined) {
+        return true;
+      }
+      lastSeq = next.seq;
+      const answer = await this.sendFollow(next);
+      const creation = next.kind === 'follow';
+      switch (answer.kind) {
+        case 'accepted':
+          if (creation && answer.id !== null && answer.id !== next.followId) {
+            await follows.replace(next.seq, answer.id, this.deps.tick());
+          } else {
+            // Kept, and shown, until a refresh of the follows started after now.
+            await follows.accept(next.seq, this.deps.tick());
+          }
+          break;
+        case 'gone':
+        case 'refused':
+          if (creation) {
+            await follows.dropFollow(next.followId);
+            refusals.push(
+              answer.kind === 'gone'
+                ? { kind: 'follow', problemType: 'about:blank', gone: true }
+                : { kind: 'follow', problemType: answer.problemType },
+            );
+          } else {
+            await follows.drop(next.seq);
+            if (answer.kind === 'refused' && next.kind === 'resume') {
+              refusals.push({ kind: 'resume', problemType: answer.problemType });
+            }
+          }
+          break;
+        case 'later':
+          return true;
+        case 'stop':
+          return false;
+      }
+      onAnswer();
+      this.deps.changed();
+    }
+  }
+
+  private async sendFollow(write: QueuedFollowWrite): Promise<FollowAnswer> {
+    let id: string | null = null;
+    const answer = await this.ask(async (signal) => {
+      if (write.kind === 'follow') {
+        const sent = await this.deps.client.POST('/api/follows', { body: write.body, signal });
+        id = sent.data?.id ?? null;
+        return sent;
+      }
+      return this.deps.client.PATCH('/api/follows/{follow_id}', {
+        params: { path: { follow_id: write.followId } },
+        body: write.body,
+        signal,
+      });
+    });
+    return answer.kind === 'accepted' ? { kind: 'accepted', id } : answer;
   }
 
   private send(write: QueuedWrite): Promise<Answer> {

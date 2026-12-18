@@ -39,12 +39,19 @@ type event struct {
 
 	title     string
 	sentences []store.EditionSentence
+
+	// names is the follow the answer says it continues, nil for none; follow is that follow once the
+	// event is its next step (news-follow design D7).
+	names, follow *following
 }
 
 func (e *event) story(section string) store.EditionStory {
 	story := e.group.story(section)
 	story.Title, story.Sentences = e.title, e.sentences
 	story.Importance, story.Topic, story.TopicName = e.importance, e.topic, e.topicName
+	if e.follow != nil {
+		story.Follow = e.follow.seq
+	}
 	return story
 }
 
@@ -67,13 +74,14 @@ type sortedEvents struct {
 	aside  map[int64]bool
 }
 
-// tie puts the articles of groups together as the sorting s of the request that held sent says. An
+// tie puts the articles of groups together as the sorting s of the request that held sent and the
+// follows of followed, by their numbers, says. An
 // article goes to the first event that names it. Those the AI saw and did not name join the only
 // event named that holds others of their group: alone, they would tell it twice. When several do,
 // the AI split the group on purpose, and when none does it forgot it: they stay together, as info.
 // Those it did not see follow most of their group, to the event named first on a tie; a group it saw
 // nothing of is an event of its own.
-func tie(groups []*group, sent map[int]int64, s Sorting) sortedEvents {
+func tie(groups []*group, sent map[int]int64, followed map[int]*following, s Sorting) sortedEvents {
 	made := sortedEvents{seen: map[int64]bool{}, aside: map[int64]bool{}}
 	for _, id := range sent {
 		made.seen[id] = true
@@ -113,7 +121,7 @@ func tie(groups []*group, sent map[int]int64, s Sorting) sortedEvents {
 				ids = append(ids, id)
 			}
 		}
-		add(&event{sent: true, importance: named.Importance, topic: named.Topic}, ids)
+		add(&event{sent: true, importance: named.Importance, topic: named.Topic, names: followed[named.Follows]}, ids)
 	}
 	for _, g := range groups {
 		var seen, others []int64
@@ -178,10 +186,7 @@ func (s sortedEvents) hasNews(e *event) bool {
 func generalNews(s sortedEvents) []*event {
 	var kept []*event
 	for _, e := range s.events {
-		e.topic = ""
-		if e.sent && !slices.Contains(importances, e.importance) {
-			e.importance = store.ImportanceInfo
-		}
+		judgedGeneral(e)
 		weighty := e.importance == store.ImportanceImportant || e.importance == store.ImportanceMajor
 		if s.hasNews(e) && (weighty || e.media() >= minMedia) {
 			kept = append(kept, e)
@@ -191,6 +196,14 @@ func generalNews(s sortedEvents) []*event {
 		return cmp.Or(cmp.Compare(rank(b.importance), rank(a.importance)), byImportance(&a.group, &b.group))
 	})
 	return kept[:min(len(kept), maxStories)]
+}
+
+// judgedGeneral gives e, an event of the general news, an importance the edition knows and no topic.
+func judgedGeneral(e *event) {
+	e.topic = ""
+	if e.sent && !slices.Contains(importances, e.importance) {
+		e.importance = store.ImportanceInfo
+	}
 }
 
 // rank is the place of an importance among them. An event without any, told only by titles that the
@@ -221,15 +234,30 @@ func techWatch(s sortedEvents, topics []Topic) []*event {
 	return kept
 }
 
-// shorten cuts the events of an edition, in their order, to its length, and returns the number of
-// sentences it removed: those beyond the number of their section, then, while the whole is too
-// long, the last one of an event, from the last event to the first, and again. The first sentence
-// of an event always stays.
-func shorten(general, tech []*event) (cut int) {
-	events, words := slices.Concat(general, tech), 0
+// judgedTech gives the next steps of the tech watch the topic the answer gave them when the request
+// held it, none otherwise: a next step takes no place of its topic (news-follow design D7).
+func judgedTech(steps []*event, topics []Topic) {
+	for _, e := range steps {
+		e.importance = ""
+		i := slices.IndexFunc(topics, func(t Topic) bool { return t.Key == e.topic })
+		if i < 0 {
+			e.topic = ""
+			continue
+		}
+		e.topicName = topics[i].Name
+	}
+}
+
+// shorten cuts the events of an edition to its length, and returns the number of sentences it removed:
+// those beyond the number of their section, then, while the whole is too long, the last one of an
+// event, from the last event of the tech watch to the first of the general news, then from the last
+// next step to the first, and again (news-follow design D9). A next step has the number of its
+// section. The first sentence of an event always stays.
+func shorten(generalSteps, techSteps, general, tech []*event) (cut int) {
+	events, words := slices.Concat(generalSteps, techSteps, general, tech), 0
 	for i, e := range events {
 		most := maxTechSentences
-		if i < len(general) {
+		if i < len(generalSteps) || i >= len(generalSteps)+len(techSteps) && i < len(generalSteps)+len(techSteps)+len(general) {
 			most = maxGeneralSentences
 		}
 		if extra := len(e.sentences) - most; extra > 0 {

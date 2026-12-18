@@ -39,6 +39,7 @@ export const arvenel = (articles: Article[], ...sources: number[][]): EditionSto
     articles,
     sentences: (sources.length === 0 ? [[1]] : sources).map((cited, i) => ({
       text: `Phrase ${i + 1}.`,
+      kind: 'fact',
       sources: cited,
     })),
   });

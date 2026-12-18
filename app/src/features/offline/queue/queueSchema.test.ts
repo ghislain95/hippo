@@ -15,6 +15,7 @@ import {
   createQueueVersion1,
   createQueueVersion2,
   createQueueVersion3,
+  createQueueVersion4,
 } from '@/features/offline/__fixtures__/olderQueue';
 import { cacheFolderFrom } from '@/features/offline/db/cacheFolder';
 import type { CacheDb } from '@/features/offline/db/CacheDb';
@@ -31,7 +32,14 @@ afterEach(tearDown);
 
 const TOKEN_A = 'token-a-0123456789abcdef0123456789';
 const TOKEN_B = 'token-b-0123456789abcdef0123456789';
-const TABLES = ['captures', 'edition_reads', 'queue_state', 'shopping_changes', 'writes'];
+const TABLES = [
+  'captures',
+  'edition_reads',
+  'follow_writes',
+  'queue_state',
+  'shopping_changes',
+  'writes',
+];
 const opened: CacheDb[] = [];
 
 afterEach(async () => {
@@ -71,7 +79,7 @@ describe('The queue lives next to the copy, out of the backups, bound to its tok
     expect(queue).not.toBeNull();
     expect(copy).not.toBeNull();
     expect(await versionOf(queue as CacheDb)).toBe(QUEUE_VERSION);
-    expect(QUEUE_VERSION).toBe(4);
+    expect(QUEUE_VERSION).toBe(5);
   });
 
   test('An unexpected default folder opens no queue', async () => {
@@ -180,16 +188,19 @@ describe('A new version of the queue keeps what waits in it', () => {
     const fresh = openNodeCacheDb(join(tempFolder(), QUEUE_FILE));
     const second = await createQueueVersion2(tempFolder(), FINGERPRINT);
     const third = await createQueueVersion3(tempFolder(), FINGERPRINT);
-    opened.push(older, fresh, second, third);
+    const fourth = await createQueueVersion4(tempFolder(), FINGERPRINT);
+    opened.push(older, fresh, second, third, fourth);
 
     await openQueue(older, FINGERPRINT);
     await openQueue(second, FINGERPRINT);
     await openQueue(third, FINGERPRINT);
+    await openQueue(fourth, FINGERPRINT);
     await openQueue(fresh, FINGERPRINT);
 
     expect(await schemaOf(older)).toEqual(await schemaOf(fresh));
     expect(await schemaOf(second)).toEqual(await schemaOf(fresh));
     expect(await schemaOf(third)).toEqual(await schemaOf(fresh));
+    expect(await schemaOf(fourth)).toEqual(await schemaOf(fresh));
   });
 
   test('a migration that fails recreates the queue, empty', async () => {

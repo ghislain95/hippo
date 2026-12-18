@@ -141,6 +141,11 @@ func TestStrictJSONBodiesMemberNames(t *testing.T) {
 			changeShoppingListPattern, `{"changes": []}`, "changes", "[]",
 			[]string{`{"changes": [{"id": "a", "put_recipe": {"item_id": "b", "title": "c", "portions": null, "lines": [{"id": "d", "name": "e", "quantity": null, "factor": 1}]}}]}`},
 		},
+		{
+			followEventPattern, `{"id": "a", "date": "2026-12-17", "made_at": "2026-12-17T04:05:00Z", "section": "general", "position": 1}`,
+			"section", `"general"`, nil,
+		},
+		{changeFollowPattern, `{"stopped": true}`, "stopped", "true", nil},
 	}
 	covered := map[string]bool{}
 	for _, b := range bodies {
@@ -157,8 +162,12 @@ func TestStrictJSONBodiesMemberNames(t *testing.T) {
 		}
 		t.Run(b.pattern, func(t *testing.T) {
 			for _, body := range append([]string{b.valid, `null`}, b.nullable...) {
-				if code := serveStrict(b.pattern, body); code != http.StatusNoContent {
-					t.Errorf("%s answers %d, want it passed on", body, code)
+				want := http.StatusNoContent
+				if body == `null` && nullRefused(b.pattern) {
+					want = http.StatusBadRequest // the zero value would be a gesture
+				}
+				if code := serveStrict(b.pattern, body); code != want {
+					t.Errorf("%s answers %d, want %d", body, code, want)
 				}
 			}
 			upper, title := strings.ToUpper(b.member), strings.ToUpper(b.member[:1])+b.member[1:]

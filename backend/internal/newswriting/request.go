@@ -37,7 +37,21 @@ type sortMessage struct {
 	Section  string        `json:"section"`
 	Topics   []topic       `json:"topics,omitempty"`
 	Told     []told        `json:"told"`
+	Followed []followed    `json:"followed,omitempty"` // absent when the user follows nothing
 	Articles []sortArticle `json:"articles"`
+}
+
+// followed is the last step of a followed event (news-follow design D6): its text, or its titles.
+type followed struct {
+	ID        int      `json:"id,omitempty"` // absent in a writing
+	Title     string   `json:"title,omitempty"`
+	Sentences []string `json:"sentences,omitempty"`
+	Titles    []string `json:"titles,omitempty"`
+}
+
+// followedOf is f as the requests give it.
+func followedOf(f edition.Followed) followed {
+	return followed{ID: f.ID, Title: f.Title, Sentences: f.Sentences, Titles: f.Titles}
 }
 
 type topic struct {
@@ -63,6 +77,9 @@ type sortArticle struct {
 // groups, from the end of req.Keep. Those that fit are sent in the order of req.Groups.
 func (w *Writer) sortBody(c *call, req edition.SortRequest) (leftOut []int, err error) {
 	message := sortMessage{Section: req.Section, Told: toldOf(req.Told)}
+	for _, f := range req.Followed {
+		message.Followed = append(message.Followed, followedOf(f))
+	}
 	for _, t := range req.Topics {
 		message.Topics = append(message.Topics, topic{Key: t.Key, Name: t.Name, Text: t.Text})
 	}
@@ -154,6 +171,9 @@ type writeEvent struct {
 	Event    int            `json:"event"`
 	Topic    *topic         `json:"topic,omitempty"`
 	Articles []writeArticle `json:"articles"`
+	// Previous is the last step of the follow of a next step (news-follow design D8). Like told, it
+	// is never a source: the checks read the articles only.
+	Previous *followed `json:"previous,omitempty"`
 }
 
 type writeArticle struct {
@@ -173,6 +193,11 @@ func (w *Writer) writeBody(c *call, req edition.WriteRequest) ([]writeEvent, err
 	var texts, summaries []*string
 	for _, e := range req.Events {
 		sent := writeEvent{Event: e.ID, Articles: make([]writeArticle, 0, len(e.Articles))}
+		if e.Previous != nil {
+			previous := followedOf(*e.Previous)
+			previous.ID = 0
+			sent.Previous = &previous
+		}
 		if req.Section == store.SectionTech {
 			sent.Topic = &topic{Name: e.Topic.Name, Text: e.Topic.Text}
 		}

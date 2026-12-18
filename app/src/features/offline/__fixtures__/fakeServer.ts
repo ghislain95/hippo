@@ -1,11 +1,18 @@
 // A fake server behind the generated client (testing.md, « Appli »): each request to
 // GET /api/sync takes the next scripted answer, recorded with its parameters. The requests about
-// the editions and the shopping list are answered by their path and recorded apart (news-today
-// design D4, shopping-list design D3).
+// the editions, the shopping list and the followed events are answered by their path and recorded
+// apart (news-today design D4, shopping-list design D3, news-follow design D13).
 import { createApiClient, type ApiClient } from '@/api/client';
 import { requestSignal } from '@/testing/requestSignal';
 
-import { headOf, type Edition, type ShoppingLine, type SyncPage } from './builders';
+import {
+  followHeadOf,
+  headOf,
+  type Edition,
+  type Follow,
+  type ShoppingLine,
+  type SyncPage,
+} from './builders';
 
 export const TEST_SERVER_URL = 'http://hippo.test';
 export const TEST_TOKEN = 'test-token-0123456789abcdef012345';
@@ -144,12 +151,61 @@ export class FakeShoppingList extends RequestLog {
   }
 }
 
+const FOLLOWS_PATH = '/api/follows';
+
+/**
+ * GET /api/follows and GET /api/follows/{follow_id}: those of `kept`, their heads in the list and
+ * each whole by its identifier; `404` to the list without any, as an older server answers.
+ */
+export class FakeFollows extends RequestLog {
+  /** The followed events of the server, with their threads; a test changes them between syncs. */
+  kept: Follow[] | null = null;
+  private readonly script = new Map<string, Answer[]>();
+
+  /** Scripts the next answers to the list, or to a followed event by its id, before `kept`. */
+  answer(to: 'list' | string, ...next: Answer[]): this {
+    const path = to === 'list' ? FOLLOWS_PATH : `${FOLLOWS_PATH}/${to}`;
+    this.script.set(path, [...(this.script.get(path) ?? []), ...next]);
+    return this;
+  }
+
+  /** How many times the list was asked. */
+  get listsAsked(): number {
+    return this.requests.filter(({ path }) => path === FOLLOWS_PATH).length;
+  }
+
+  /** The followed events asked one by one, in order. */
+  get threadsAsked(): string[] {
+    return this.requests
+      .filter(({ path }) => path !== FOLLOWS_PATH)
+      .map(({ path }) => path.slice(FOLLOWS_PATH.length + 1));
+  }
+
+  handle(request: Request): Promise<Response> {
+    const seen = this.record(request);
+    return respond(request, seen, this.script.get(seen.path)?.shift() ?? this.keptAt(seen.path));
+  }
+
+  private keptAt(path: string): Answer {
+    if (this.kept === null) {
+      return answers.status(404);
+    }
+    if (path === FOLLOWS_PATH) {
+      return answers.json({ follows: this.kept.map(followHeadOf) });
+    }
+    const follow = this.kept.find(({ id }) => path === `${FOLLOWS_PATH}/${id}`);
+    return follow === undefined ? answers.status(404) : answers.json(follow);
+  }
+}
+
 export class FakeSyncServer extends RequestLog {
   readonly client: ApiClient;
   /** Its editions, whose requests are not among `requests`. */
   readonly editions = new FakeEditions();
   /** Its shopping list, whose requests are not among `requests`. */
   readonly shopping = new FakeShoppingList();
+  /** Its followed events, whose requests are not among `requests`. */
+  readonly follows = new FakeFollows();
   /** The highest number of requests in flight at once. */
   maxInFlight = 0;
   /** The answer to a request the script does not cover. */
@@ -189,6 +245,9 @@ export class FakeSyncServer extends RequestLog {
     }
     if (pathname === SHOPPING_PATH) {
       return this.shopping.handle(request);
+    }
+    if (pathname === FOLLOWS_PATH || pathname.startsWith(`${FOLLOWS_PATH}/`)) {
+      return this.follows.handle(request);
     }
     const seen = this.record(request);
     this.inFlight += 1;

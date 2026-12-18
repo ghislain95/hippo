@@ -305,17 +305,21 @@ func TestGetEdition(t *testing.T) {
 			}
 			if err := json.Unmarshal([]byte(`{
 				"date": "2026-12-16", "made_at": "`+madeAt.Format(time.RFC3339)+`", "read_at": null, "sources_failed": false, "reading_minutes": 1,
+				"followed": [], "followed_quiet": 0,
 				"general": [{
-					"title": "Valdorme vide son barrage", "importance": "important", "topic": null,
-					"sentences": [{"text": "Le barrage de Valdorme est vide.", "sources": [1, 2]}, {"text": "Les travaux durent 3 mois.", "sources": [2]}],
+					"title": "Valdorme vide son barrage", "importance": "important", "topic": null, "follow": null,
+					"sentences": [
+						{"text": "Le barrage de Valdorme est vide.", "kind": "fact", "sources": [1, 2]},
+						{"text": "Les travaux durent 3 mois.", "kind": "fact", "sources": [2]}
+					],
 					"articles": [
 						{"media": "Le Marais", "title": "Titre a", "url": "https://example.com/a", "link_only": false},
 						{"media": "La Dune", "title": "Titre b", "url": "https://example.com/b", "link_only": true}
 					]
 				}],
 				"tech": [{
-					"title": "Brumal 5 est sorti", "importance": null, "topic": "Java et JVM",
-					"sentences": [{"text": "Brumal 5 demande moins de mémoire.", "sources": [1]}],
+					"title": "Brumal 5 est sorti", "importance": null, "topic": "Java et JVM", "follow": null,
+					"sentences": [{"text": "Brumal 5 demande moins de mémoire.", "kind": "fact", "sources": [1]}],
 					"articles": [{"media": "Octet", "title": "Titre c", "url": "https://example.com/c", "link_only": false}]
 				}]
 			}`), &want); err != nil {

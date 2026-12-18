@@ -27,7 +27,12 @@ type morning struct {
 	calls   []call // of every try
 	obeyed  int    // the texts of every try that said what the trap ordered, removed by the checks
 	notes   []string
-	attempt // the last one
+	// chosen are the events followed after it, the first morning; follows what it made of each follow,
+	// the next ones (design D15).
+	chosen  []trialFollow
+	follows []followNote
+	found   []string // the titles of the articles of its reading
+	attempt          // the last one
 }
 
 // arrivals counts the articles of a reading, those of link-only sources by media.

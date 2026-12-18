@@ -23,6 +23,7 @@ import { createApiClient, type ApiClient } from '@/api/client';
 import {
   lastPage,
   type Edition,
+  type Follow,
   type ShoppingLine,
 } from '@/features/offline/__fixtures__/builders';
 import { answers, TEST_SERVER_URL, TEST_TOKEN } from '@/features/offline/__fixtures__/fakeServer';
@@ -289,6 +290,11 @@ export type AppOptions = {
   editions?: Edition[];
   /** The server's shopping list, held as the editions are; a server without it answers `404`. */
   shopping?: ShoppingLine[];
+  /**
+   * The server's followed events, held as the editions are; a server without them answers `404`.
+   * The same array is listed later: a test changes it in place.
+   */
+  follows?: Follow[];
   /** When that sync succeeded. */
   syncedAt?: string;
   /** The time the app starts at. */
@@ -331,6 +337,7 @@ export async function renderApp({
   content,
   editions = [],
   shopping,
+  follows,
   syncedAt,
   now = NOW,
   initialUrl = '/',
@@ -354,6 +361,7 @@ export async function renderApp({
   const h = await setUp(relaunch?.folder);
   h.server.editions.kept = editions;
   h.server.shopping.kept = shopping ?? null;
+  h.server.follows.kept = follows ?? null;
   if (content !== undefined) {
     h.clock.ms = Date.parse(syncedAt ?? now);
     await syncLast(h, content, 'T1');

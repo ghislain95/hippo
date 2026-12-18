@@ -58,11 +58,12 @@ type Removal struct {
 
 // The reasons of a Removal, in the order they are looked for.
 const (
-	ReasonForm     = "form"     // too long, blank, on several lines, with a hidden character
-	ReasonLink     = "link"     // an address
-	ReasonSource   = "source"   // no article of its event
-	ReasonForecast = "forecast" // an advice, or a price forecast that may not be told (RG-120)
-	ReasonFigure   = "figure"   // a fact that its sources do not hold
+	ReasonForm         = "form"         // too long, blank, on several lines, with a hidden character
+	ReasonLink         = "link"         // an address
+	ReasonSource       = "source"       // no article of its event
+	ReasonDisagreement = "disagreement" // a disagreement of a next step whose sources are of one media (RG-129)
+	ReasonForecast     = "forecast"     // an advice, or a price forecast that may not be told (RG-120)
+	ReasonFigure       = "figure"       // a fact that its sources do not hold
 )
 
 // SetAside is an article that the AI put aside, for the reason it gave: already_told or

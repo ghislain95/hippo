@@ -148,20 +148,27 @@ type answer struct {
 	leftOut []string
 }
 
-// named is an event of an answer, of the importance or of the topic what.
+// named is an event of an answer, of the importance or of the topic what, and the number of the follow
+// it continues, 0 for none.
 type named struct {
-	what   string
-	titles []string
+	what    string
+	titles  []string
+	follows int
 }
 
 func event(what string, titles ...string) named { return named{what: what, titles: titles} }
+
+// stepOf is an event of an answer that names the follow of number follows of its request.
+func stepOf(what string, follows int, titles ...string) named {
+	return named{what: what, titles: titles, follows: follows}
+}
 
 // sorted has the AI answer a to the sorting of section, as many times as it is asked.
 func (e *env) sorted(section string, a answer) {
 	e.writer.sort[section] = func(_ context.Context, req edition.SortRequest) (edition.Sorting, error) {
 		sorting := edition.Sorting{SetAside: numbers(req, a.aside), LeftOut: numbers(req, a.leftOut)}
 		for _, n := range a.events {
-			sorted := edition.SortedEvent{Articles: numbers(req, n.titles)}
+			sorted := edition.SortedEvent{Articles: numbers(req, n.titles), Follows: n.follows}
 			if section == store.SectionTech {
 				sorted.Topic = n.what
 			} else {

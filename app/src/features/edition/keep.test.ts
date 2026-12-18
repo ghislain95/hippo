@@ -13,7 +13,7 @@ const article = (media: string, refuses: boolean | undefined, url = `https://${m
 const aStory = (articles: EditionArticle[], ...sources: number[][]): EditionStory =>
   anEditionStory({
     articles,
-    sentences: sources.map((cited) => ({ text: 'Phrase.', sources: cited })),
+    sentences: sources.map((cited) => ({ text: 'Phrase.', kind: 'fact', sources: cited })),
   });
 
 const proposed = (story: EditionStory) => proposedArticle(story)?.name;

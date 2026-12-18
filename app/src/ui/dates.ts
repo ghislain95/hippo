@@ -168,6 +168,24 @@ export function formatDateAlone(date: string): string | null {
   );
 }
 
+/**
+ * « 15 décembre », « 1er janvier »: a day written `YYYY-MM-DD`, as `formatDateAlone`, without its
+ * weekday.
+ */
+export function formatDayOfMonth(date: string): string | null {
+  return formatDateAlone(date) === null
+    ? null
+    : format(Date.parse(`${date}T12:00:00Z`), { day: 'numeric', month: 'long', timeZone: 'UTC' });
+}
+
+/**
+ * The day `days` after a day written `YYYY-MM-DD` (before, when negative), written the same way.
+ */
+export function shiftDay(date: string, days: number): string {
+  const noon = Date.parse(`${date}T12:00:00Z`);
+  return new Date(noon + days * 86_400_000).toISOString().slice(0, 10);
+}
+
 /** The date in Paris, `daysBefore` days before: by date, a day may last 23 or 25 hours. */
 function parisDate(now: number, daysBefore: number): string {
   const { year, month, day } = inParis(now);

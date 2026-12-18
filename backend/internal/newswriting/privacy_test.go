@@ -16,10 +16,10 @@ import (
 func TestItems(t *testing.T) {
 	t.Parallel()
 
-	t.Run("An edition sends nothing of the items", func(t *testing.T) {
-		e := aDay(t, fiveAM)
-		e.follow("Vélo à Lille", "Les pistes.") // the topics of the user leave, and nothing else of theirs
-		var words []string
+	// itemsOf gives the owner of e a private item and a public one, and returns the words of their own
+	// that each part of them holds.
+	itemsOf := func(t *testing.T, e *env) (words []string) {
+		t.Helper()
 		for _, private := range []bool{true, false} {
 			// word is a word of its own for each part of the item.
 			word := func(part string) string {
@@ -41,16 +41,24 @@ func TestItems(t *testing.T) {
 			storetest.SetAnnotations(t, e.path, e.userID, item.ID, &annotation)
 			storetest.AddTagsCarriedBy(t, e.path, e.userID, []string{word("tag")}, item.ID)
 		}
-		e.today()
+		return words
+	}
+	// wantNone checks that no request of e and no site holds words, nor the identifier of the follow,
+	// and that every request holds sent, the last step of the follow.
+	wantNone := func(t *testing.T, e *env, words []string, sent string) {
+		t.Helper()
 		received := e.ai.requests("")
 		if len(received) != 4 || len(words) != 12 {
 			t.Fatalf("%d requests and %d words, want 4 and 12; logs:\n%s", len(received), len(words), e.logs)
 		}
 		for _, r := range received {
-			for _, word := range append(words, "zibeline") {
+			for _, word := range append(words, "zibeline", followID) {
 				if strings.Contains(string(r.raw), word) {
 					t.Errorf("the request to %s holds %q", r.step(), word)
 				}
+			}
+			if r.step() == "sort general" && !strings.Contains(r.user, sent) {
+				t.Errorf("the request to %s does not hold the follow: %.300s", r.step(), r.user)
 			}
 		}
 		for _, asked := range e.web.requests() {
@@ -58,6 +66,23 @@ func TestItems(t *testing.T) {
 				t.Errorf("the site of an item was asked for %s", asked)
 			}
 		}
+	}
+
+	t.Run("An edition sends nothing of the items", func(t *testing.T) {
+		e := aDay(t, fiveAM)
+		e.follow("Vélo à Lille", "Les pistes.") // the topics of the user leave, and nothing else of theirs
+		e.followed(lorme("Les dockers de Lorme bloquent le port", "Les dockers bloquent le port de Lorme."))
+		words := itemsOf(t, e)
+		e.today()
+		wantNone(t, e, words, "Les dockers bloquent le port de Lorme.")
+	})
+
+	t.Run("Nothing of an item reaches a follow", func(t *testing.T) {
+		e := aDay(t, fiveAM)
+		e.followed(lorme("")) // a step without text: the titles of its articles leave
+		words := itemsOf(t, e)
+		e.today()
+		wantNone(t, e, words, "Lorme, article 1")
 	})
 }
 
@@ -103,7 +128,7 @@ func TestLogs(t *testing.T) {
 
 		type line = map[string]any
 		common := line{"level": "INFO", "msg": "news edition call", "outcome": "ok", "status": 0.0, "error_type": "", "model": "claude-haiku-5-5", "left_out": 0.0, "duration": 0.0}
-		removed := line{"removed_form": 0.0, "removed_source": 0.0, "removed_figure": 0.0, "removed_link": 0.0, "removed_forecast": 0.0, "removed_titles": 0.0}
+		removed := line{"removed_form": 0.0, "removed_source": 0.0, "removed_figure": 0.0, "removed_link": 0.0, "removed_forecast": 0.0, "removed_disagreement": 0.0, "removed_titles": 0.0}
 		with := func(base line, more ...any) line {
 			l := line{}
 			for k, v := range base {

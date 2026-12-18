@@ -373,6 +373,7 @@ Tous les champs sont `NOT NULL`. Index `analysis_calls_user_created` sur `(user_
 | made_at | TEXT | Fabrication de l'édition ; un article relevé après est nouveau pour la suivante |
 | unread | INTEGER (0/1) | 1 = les sources n'ont pas pu être lues |
 | read_at | TEXT, nullable | Première fois que l'utilisateur a marqué l'édition lue (RG-123), à l'heure du serveur ; nul : pas lue. Sans rapport avec `unread`. Ajouté par E8-03 (change `news-today`, migration `00021_edition_read.sql`) |
+| followed_quiet | INTEGER, nullable | Nombre de **nouvelles suivies** sans suite ce matin-là (RG-116, RG-129) ; nul quand l'IA n'a pas pu chercher la suite de toutes. Ajouté par E8-06 (change `news-follow`, migration `00027_news_follow.sql`) avec la valeur 0 : les éditions déjà gardées ne suivaient rien |
 
 **edition_stories** — les **groupes** d'une édition, ou ses **événements** quand l'IA les a triés, créée par la même migration. `title`, `importance` et `topic` viennent de la migration `00020_edition_text.sql` (change `news-writing`), `topic_name` de `00025_news_choices.sql` (change `news-sources`) ; les quatre sont nuls dans une édition sans IA (RG-116).
 
@@ -407,6 +408,7 @@ Tous les champs sont `NOT NULL`. Index `analysis_calls_user_created` sur `(user_
 | story_id | INTEGER | Événement |
 | position | INTEGER | Place dans l'événement, à partir de 1 : la plus importante d'abord |
 | text | TEXT | La phrase, 300 caractères au plus |
+| kind | TEXT | `fact`, ou `disagreement` pour un **désaccord** d'une suite (RG-129). Ajouté par E8-06 (migration `00027_news_follow.sql`) avec la valeur `fact` : les phrases déjà gardées sont des faits |
 
 **edition_sentence_sources** — les articles dont vient une phrase (RG-119), créée par la même migration. Clé primaire `(story_id, sentence, article)`.
 
@@ -423,6 +425,38 @@ Tous les champs sont `NOT NULL`. Index `analysis_calls_user_created` sur `(user_
 - `edition_sentence_sources` a deux autres clés, en cascade aussi : vers la phrase, et `(story_id, article)` vers `edition_articles`. La base refuse donc elle-même une source prise dans un autre événement (RG-119).
 - Rien ne marque l'événement à la une, c'est le premier de Ta veille, ni une édition sans IA, qui n'a ni importance, ni thème, ni phrase.
 - Le nombre de médias d'un groupe se compte sur ses lignes ; il n'est pas stocké.
+
+**follows** — les **nouvelles suivies** d'un utilisateur (RG-128, [ADR-0048](adr/0048-copie-des-nouvelles-suivies.md)), créée par E8-06 (change `news-follow`, migration `00027_news_follow.sql`).
+
+| Champ | Type | Rôle |
+| --- | --- | --- |
+| seq, user_id | INTEGER, TEXT | Clé interne, jamais répondue, et propriétaire |
+| id | TEXT (ULID) | Identifiant choisi par l'appli, unique par utilisateur : le même chez un autre utilisateur est une autre nouvelle suivie (RG-90) |
+| origin_date, origin_made_at, origin_section, origin_position | TEXT, TEXT, TEXT, INTEGER | L'événement suivi, tel que l'appli l'a nommé : le jour et la fabrication de son édition, `general` ou `tech`, sa place dans la section à partir de 1. Sans clé vers `editions` : la nouvelle suivie survit à l'édition. Unique par utilisateur : un événement se suit une fois |
+| title | TEXT | Titre affiché de sa dernière étape |
+| created_at | TEXT | Création, à l'heure du serveur |
+| last_step_date, steps | TEXT, INTEGER | Jour de sa dernière étape, et nombre d'étapes de son fil : une étape ne fait que s'ajouter, l'appli compare ce nombre |
+| quiet_mornings | INTEGER | **Matins calmes** depuis sa dernière suite ou sa reprise, de 0 à 14 |
+| stopped_at, stopped_by | TEXT, TEXT, nullables ensemble | **Arrêtée** : quand, et par qui, `user` ou `quiet` (après 14 matins calmes) ; nuls tant qu'elle est suivie |
+
+**follow_steps** — le **fil** d'une nouvelle suivie, créée par la même migration. Clé primaire `(follow_seq, date)` : une étape par matin.
+
+| Champ | Type | Rôle |
+| --- | --- | --- |
+| user_id, follow_seq | TEXT, INTEGER | Propriétaire et nouvelle suivie ; clé `(follow_seq, user_id)` vers `follows`, en `ON DELETE CASCADE` |
+| date | TEXT | Jour de l'édition de l'étape, à Paris |
+| body | TEXT (JSON) | **Copie** de l'événement ce matin-là, refusée par la base si ce n'est pas du JSON (`json_valid`) : `title` (écrit, `""` sans), `section`, `importance`, `topic`, `topic_name`, `sentences` (`text`, `kind`, `sources`) et `articles` (`media`, `title`, `url`, `published_at`, `link_only`). Écrite une fois, lue entière, jamais cherchée ni modifiée |
+
+**edition_story_follows** — le lien d'une **suite** à sa nouvelle suivie (RG-129), créée par la même migration. `story_id` est la clé primaire : un événement continue une nouvelle suivie au plus.
+
+| Champ | Type | Rôle |
+| --- | --- | --- |
+| story_id, user_id | INTEGER, TEXT | L'événement ; clé `(story_id, user_id)` vers `edition_stories`, en `ON DELETE CASCADE` : le lien part avec l'édition |
+| follow_seq | INTEGER | La nouvelle suivie ; clé `(follow_seq, user_id)` vers `follows`, sans action : la base refuse d'effacer une nouvelle suivie qu'une édition gardée relie |
+
+- Les trois tables sont `STRICT` et non synchronisées ; aucune écriture n'avance la séquence. Leurs clés composites lient chaque ligne à l'utilisateur de la nouvelle suivie (RG-90).
+- Le fil est une copie, comme `edition_articles` : il garde ce que les éditions ont dit de l'événement après leur suppression (RG-124, ADR-0048). Une suite est écrite après les autres événements de sa section.
+- Une nouvelle suivie n'est pas un élément : rien d'elle n'est dans la recherche, la synchronisation, l'export ni le batch de la nuit.
 
 **edition_calls** — les **appels d'édition** (RG-121, [ADR-0044](adr/0044-edition-en-appels-directs.md)), créée par E8-02 (change `news-writing`, migration `00019_edition_calls.sql`). Une ligne par appel, écrite **avant** son départ, pour le plafond des éditions et la [dépense du mois](#tokens-et-coût). Non synchronisée.
 
@@ -1143,9 +1177,9 @@ La taille d'un groupe est son nombre de médias distincts. L'ordre est le même 
 
 **L'essai** — une fabrication de l'édition. Il part toujours de zéro : rien n'est gardé d'un essai à l'autre, pas même une réponse déjà payée.
 
-1. Lire les articles pris, les thèmes suivis et les événements racontés par les éditions des deux jours précédents, puis faire les groupes. Un thème changé pendant l'essai compte à l'essai suivant.
+1. Lire les articles pris, les nouvelles suivies actives avec leur dernière étape (`store.ActiveFollows`), les thèmes suivis et les événements racontés par les éditions des deux jours précédents, puis faire les groupes. Un thème changé ou une nouvelle suivie créée pendant l'essai compte à l'essai suivant.
 2. Lire le `robots.txt` du site de chaque page qui n'est pas en lien seul. Un refus met l'article en lien seul pour cet essai ([règles de lecture](dev/conventions-backend.md#http-sortant)), et l'édition garde cette marque (`edition_articles.link_only`). Si aucun fichier n'a pu être lu, ou si le temps est écoulé, les marques de l'essai sont annulées : une panne du NAS ne dit rien des sites.
-3. Trier les Actualités et choisir ce qui y entre. Trier ensuite Ta veille : les événements choisis pour les Actualités lui sont donnés comme déjà racontés.
+3. Trier les Actualités et choisir ce qui y entre, et les [suites](#les-nouvelles-suivies). Trier ensuite Ta veille : les événements choisis pour les Actualités et leurs suites lui sont donnés comme déjà racontés, et les nouvelles suivies que les Actualités ont continuées ne lui sont pas données.
 4. Rédiger les Actualités. Elles passent avant la lecture des pages, qui peut prendre tout le temps restant.
 5. Lire une page pour chaque événement choisi pour Ta veille, puis la rédiger.
 6. Couper à 6 minutes et enregistrer.
@@ -1155,7 +1189,7 @@ Une section dont aucun article ne peut partir n'est pas demandée à l'IA.
 **Ce qui part** — la structure des quatre demandes est avec [les consignes](prompt/edition/README.md#structure-dune-requête). Ce qui part est choisi dans `feed_entries`, jamais dans la copie que garde une édition. La marque `link_only` de cette copie ne sert qu'à l'affichage et aux nouvelles gardées.
 
 - **Déjà racontés** : seulement les événements qui ont un texte. Un événement montré par ses titres peut venir d'une source en lien seul. La rédaction les reçoit aussi, pour dire ce qui est nouveau ; ils ne sont jamais une source.
-- **Tri trop long** : les derniers groupes sont laissés de côté, entiers. L'ordre qui décide dépend de la section ; ceux qui restent partent toujours dans l'ordre de l'édition.
+- **Tri trop long** : les derniers groupes sont laissés de côté, entiers. L'ordre qui décide dépend de la section ; ceux qui restent partent toujours dans l'ordre de l'édition. Quand l'utilisateur suit une nouvelle, dans les deux sections, les groupes dont un titre a trois points communs avec la dernière étape d'une nouvelle suivie (son titre écrit, sinon ses titres) passent d'abord, puis l'ordre de la section (E8-06, design D12).
   - Actualités : le plus de médias, puis les plus récents.
   - Ta veille (`edition/turns.go`) : les groupes qui ont un article nouveau, puis le plus de médias, puis **chaque source à son tour** : le groupe le plus récent de chacune, puis le deuxième de chacune, etc. Un groupe compte pour la source de son dernier article. Une source qui publie peu n'est donc pas écartée par celles qui publient toute la nuit.
 - **Sources d'un événement** : 6 articles au plus, les plus utiles d'abord. Ce sont les nouveaux, puis les anciens, puis ceux que l'IA a écartés ; dans chaque lot, un article par média pas encore pris, puis les autres. Les articles choisis partent dans l'ordre de leurs dates.
@@ -1184,28 +1218,39 @@ L'heure est celle du début de l'essai. Une édition faite au réveil du NAS, à
 
 **Ce qui entre dans Ta veille** (RG-118) — les événements rattachés à un thème suivi et qui ont du nouveau, dans l'ordre de l'IA, 2 au plus par thème et 10 en tout. Rien d'autre. Les thèmes sont ceux de la table `topics`, avec les mots de l'utilisateur ([ce qui part](prompt/edition/README.md#les-seize-thèmes)). Leurs liens ne classent rien : un article peut entrer dans un thème que sa source ne sert pas (RG-126).
 
-**Les contrôles** (RG-119, RG-120) — le code relit chaque phrase et chaque titre, et retire ce qui ne passe pas ; il ne corrige rien. La liste est avec [les consignes](prompt/edition/README.md#ce-que-le-code-contrôle). Les chiffres se comparent à ce qui a été envoyé des articles nommés (titre, résumé, texte), avec leur échelle : « 2.5 billion » vaut « 2,5 milliards », pas « 2,5 millions ». Un conseil d'achat ou de vente est retiré même dans une prévision dont l'auteur est nommé. Un événement sans phrase valable garde sa place, ses titres et ses liens.
+**Les contrôles** (RG-119, RG-120, RG-129) — le code relit chaque phrase et chaque titre, et retire ce qui ne passe pas ; il ne corrige rien. Un **désaccord** ne reste tel que dans une suite et avec des sources d'au moins 2 médias, sinon il est retiré ; sur un autre événement, la marque tombe et la phrase est contrôlée comme un fait. Dans un événement, les faits viennent d'abord, puis les désaccords, chacun dans l'ordre écrit. La liste est avec [les consignes](prompt/edition/README.md#ce-que-le-code-contrôle). Les chiffres se comparent à ce qui a été envoyé des articles nommés (titre, résumé, texte), avec leur échelle : « 2.5 billion » vaut « 2,5 milliards », pas « 2,5 millions ». Un conseil d'achat ou de vente est retiré même dans une prévision dont l'auteur est nommé. Un événement sans phrase valable garde sa place, ses titres et ses liens.
 
 **La longueur** (RG-114)
 
 - 3 phrases au plus par événement des Actualités, 5 dans Ta veille : les suivantes sont retirées.
-- Titres affichés et phrases de toute l'édition : 1 380 mots au plus, soit 6 minutes à la vitesse de RG-25. Au-delà, la dernière phrase d'un événement est retirée, du dernier événement au premier, puis on recommence. Un événement garde toujours sa première phrase.
+- Titres affichés et phrases de toute l'édition, suites comprises : 1 380 mots au plus, soit 6 minutes à la vitesse de RG-25. Au-delà, la dernière phrase d'un événement est retirée, du dernier événement de Ta veille au premier des Actualités, puis de la dernière suite à la première, puis on recommence. Un événement garde toujours sa première phrase. Une suite a autant de phrases que sa section, désaccords compris.
+
+### Les nouvelles suivies
+
+E8-06, change `news-follow` (18 décembre 2026) ; RG-128, RG-129, design D6 à D10. Les routes des nouvelles suivies sont [plus bas](#nouvelles-suivies).
+
+- **Ce que le tri reçoit** : la dernière étape de chaque nouvelle suivie active au début de l'essai, numérotée de 1 dans chaque demande. Son titre écrit et ses phrases, faits et désaccords ; sans phrase, les titres de ses articles qui n'étaient pas en lien seul ce matin-là, dont l'hôte n'est pas devenu celui d'une source en lien seul de l'utilisateur ou d'une page qu'elle a annoncée (`store.ActiveFollows`), **et** dont le site accepte l'IA ce matin. Ces `robots.txt` sont lus à l'étape 2, après ceux des articles, et comptés dans la ligne `news edition sites`. Jamais le titre affiché d'une étape sans texte, qui peut être celui d'un article en lien seul, ni `follows.title`. Une nouvelle suivie sans rien à envoyer est absente, et le matin ne compte pour aucune (RG-128).
+- **Les suites** : un événement que la réponse relie à une nouvelle suivie (`follows`, un numéro inconnu est ignoré) en est la suite s'il a du nouveau, quel que soit son nombre de médias. Une suite par nouvelle suivie : celle des Actualités d'abord, puis, dans l'ordre de la réponse, le premier événement qui la nomme et a du nouveau. Un autre qui la nomme est un événement ordinaire. Une suite ne prend ni l'une des 10 places des Actualités ni l'une des 2 places d'un thème ; en Actualités, son importance est jugée comme ailleurs ; dans Ta veille, elle garde le thème de la réponse s'il est suivi.
+- **La rédaction** : la suite est rédigée après les autres événements de sa section, avec `previous`, sa dernière étape telle que le tri l'a reçue, qui n'est jamais une source.
+- **L'enregistrement**, dans la transaction de l'édition (`store.SaveEdition`) : chaque suite est écrite après les autres événements de sa section, reliée à sa nouvelle suivie (`edition_story_follows`) et copiée dans son fil ; la nouvelle suivie prend son titre, son jour et aucun matin calme, arrêtée ou non. Puis, si l'IA a pu chercher la suite de chaque nouvelle suivie active au début de l'essai (chacune envoyée à un tri, chaque tri demandé a répondu), chaque nouvelle suivie sans suite et encore active gagne un **matin calme**, et s'arrête seule au quatorzième, à l'heure de l'édition. `editions.followed_quiet` en compte le nombre ; 0 sans nouvelle suivie active ; nul sinon.
+- **Rien ne compte**, pour aucune nouvelle suivie, un matin sans l'IA, un tri sans réponse, une nouvelle suivie sans rien à envoyer, un matin sans aucun article à trier, un essai reporté, une édition refusée ou un jour sans édition.
 
 ### Suppression et logs
 
-**Suppression** — `store.PurgeEditions` supprime les éditions faites depuis plus de 30 jours, en même temps que les vieux articles de veille, que le relevé soit en marche ou non. La date de lecture est dans la ligne supprimée : elle part avec l'édition (RG-124).
+**Suppression** — `store.PurgeEditions` supprime les éditions faites depuis plus de 30 jours, en même temps que les vieux articles de veille, que le relevé soit en marche ou non. Juste après, `store.PurgeFollows` efface les nouvelles suivies arrêtées depuis plus de 30 jours, avec leur fil (RG-128), sauf celles qu'une édition encore gardée relie : elles attendent sa suppression (design D11). La date de lecture est dans la ligne supprimée : elle part avec l'édition (RG-124).
 
 **Logs** — des nombres et des classes seulement : ni titre, ni phrase, ni adresse, ni site, ni source, ni média.
 
 | Ligne | Niveau | Champs |
 | --- | --- | --- |
 | `news edition sites` | info | `hosts` (sites interrogés), `refused` (sites qui refusent une page au moins), `unreadable` (sites dont le fichier n'a pas pu être lu), `articles_refused`, `duration` ; une par essai |
-| `news edition call` | info ; warn sauf `ok` | `section`, `kind` (`sort`, `write`), `outcome`, `status`, `error_type`, `model`, `prompt_version`, `sent` (articles partis), `left_out` (laissés de côté faute de place : articles d'un tri, textes et résumés d'une rédaction), `input_tokens`, `output_tokens`, `cost_usd`, `duration` ; pour une rédaction, ce qui a été retiré : `removed_form`, `removed_source`, `removed_figure`, `removed_link`, `removed_forecast`, `removed_titles` (`removed_form` : vide, trop long ou sur plusieurs lignes ; une phrase compte une fois, pour la première raison trouvée) ; une par envoi ou par refus de partir |
+| `news edition call` | info ; warn sauf `ok` | `section`, `kind` (`sort`, `write`), `outcome`, `status`, `error_type`, `model`, `prompt_version`, `sent` (articles partis), `left_out` (laissés de côté faute de place : articles d'un tri, textes et résumés d'une rédaction), `input_tokens`, `output_tokens`, `cost_usd`, `duration` ; pour une rédaction, ce qui a été retiré : `removed_form`, `removed_source`, `removed_figure`, `removed_link`, `removed_forecast`, `removed_disagreement` (désaccord d'une suite d'un seul média), `removed_titles` (`removed_form` : vide, trop long ou sur plusieurs lignes ; une phrase compte une fois, pour la première raison trouvée) ; une par envoi ou par refus de partir |
 | `news edition call not settled` | error | `section`, `kind`, `error` ; le vrai coût n'a pas pu être enregistré, le plus élevé reste compté |
 | `news edition postponed` | warn | `date` ; l'essai est reporté |
-| `news edition made` | info ; warn si `unread` | `date`, `unread`, `considered` (articles pris), `general` et `tech` (événements), `articles` (gardés), `told` (événements qui ont un texte, 0 sans l'IA), `cut` (phrases retirées pour la longueur), `duration` |
+| `news edition made` | info ; warn si `unread` | `date`, `unread`, `considered` (articles pris), `general` et `tech` (événements), `articles` (gardés), `told` (événements qui ont un texte, 0 sans l'IA), `cut` (phrases retirées pour la longueur), `followed` (nouvelles suivies envoyées au tri, 0 sans l'IA), `steps` (suites), `quiet` (matins calmes comptés), `stopped` (nouvelles suivies arrêtées seules), `duration` ; `general` et `tech` ne comptent pas les suites |
 | `news edition failed` | error | `error` |
 | `purge news editions` | info, error en cas d'échec | `count` ; `error` |
+| `purge follows` | info, error en cas d'échec | `count` (nouvelles suivies effacées) ; `error` |
 
 Valeurs d'`outcome` :
 
@@ -1238,6 +1283,8 @@ Le contrat fait foi : `api/openapi.yaml` ([ADR-0017](adr/0017-contrat-openapi.md
 | GET | /api/editions | Éditions des 7 derniers jours, sans leur contenu : jour, fabrication, date de lecture ([détail](#lire-une-édition)) |
 | GET | /api/editions/{date} | Une édition entière, tant qu'elle est gardée ; `404` pour un jour sans édition, `400` pour un jour qui n'est pas une date ([détail](#lire-une-édition)) |
 | PUT | /api/editions/{date}/read | Marquer une édition lue, sans corps : `200` avec la date de la première fois ; `404` et `400` comme ci-dessus ([détail](#lire-une-édition)) |
+| GET, POST | /api/follows | Nouvelles suivies, actives et arrêtées, sans leur fil ; suivre un événement d'une édition par sa place : `201`, `200` si l'utilisateur la suit déjà ; `404` ; `409` `ai-refused`, `news-limit` ([détail](#nouvelles-suivies)) |
+| GET, PATCH | /api/follows/{follow_id} | Une nouvelle suivie et son fil ; l'arrêter ou la reprendre : `200` ; `404` ; `409 news-limit` ([détail](#nouvelles-suivies)) |
 | GET | /api/news | Thèmes suivis, sources avec leur état, catalogue, coût des éditions du mois et leur plafond ; en une seule réponse ([détail](#thèmes-et-sources-de-veille)) |
 | POST | /api/news/topics | Suivre un thème proposé, ou en créer un, avec ses sources : `201` ; `400 unknown-feed` ; `409` `already-followed`, `name-taken`, `ai-refused`, `news-limit` ([détail](#thèmes-et-sources-de-veille)) |
 | PATCH, DELETE | /api/news/topics/{topic_id} | Changer le nom ou les mots d'un thème : `200` ; `409 name-taken`. Ne plus le suivre : `204` ([détail](#thèmes-et-sources-de-veille)) |
@@ -1371,6 +1418,25 @@ Le prix : une requête de plus après une synchronisation.
 - **`rss` sur une note ou une image** : `400 about:blank`.
 - **Ensuite** : l'[extraction](#extraction-dun-élément) décide si l'élément est en lien seul. `Item` et `ItemSummary` portent `link_only`, faux jusque-là.
 - L'édition ne change pas. L'élément reste quand elle est supprimée (RG-124).
+
+**Ce que l'édition répond des nouvelles suivies** (E8-06, change `news-follow`, design D5) — `followed` : les suites du matin, à part des deux sections, celles des Actualités d'abord, chacune dans son ordre ; `general` et `tech` n'en contiennent aucune, et la place d'un événement (`followEvent`) se compte sans elles. `follow` est nul sauf sur une suite : la nouvelle suivie, le jour de sa première étape et `previous`, le jour et le titre affiché de l'étape d'avant dans le fil, lus au moment de la lecture parmi les étapes antérieures au jour de l'édition : la réponse d'une édition gardée ne change pas quand une étape s'ajoute. `kind` : `fact` ou `disagreement`, `fact` pour les éditions faites avant. `followed_quiet` : la valeur d'`editions.followed_quiet`, 0 pour une édition faite avant. Le temps de lecture compte les suites.
+
+### Nouvelles suivies
+
+E8-06, change `news-follow` (18 décembre 2026) ; RG-128, [ADR-0048](adr/0048-copie-des-nouvelles-suivies.md). Le store fait les vérifications et les écritures, les handlers vérifient la forme du corps ; les réponses exactes sont dans le contrat (`listFollows`, `getFollow`, `followEvent`, `changeFollow`). Ces routes répondent aussi quand la veille est coupée. Rien de ces routes n'atteint l'IA.
+
+- **Suivre** (`POST /api/follows`, corps `{id, date, made_at, section, position}`) : `id` est un ULID choisi par l'appli, pour qu'un « Ne plus suivre » hors ligne puisse nommer une nouvelle suivie dont la création n'a pas encore de réponse. L'événement est nommé par sa place, à partir de 1, dans `general` ou `tech` de l'édition de `date` faite à `made_at` : une édition refaite est une autre édition, et un geste en attente ne suit pas l'événement qui a pris sa place. Toute édition encore gardée est acceptée ; le fil commence à son jour. Dans une seule transaction d'écriture, dans cet ordre :
+  1. un `id` déjà connu de l'utilisateur : `200` avec cette nouvelle suivie, inchangée, quoi que dise le corps (rejeu, RG-102) ;
+  2. l'édition, son `made_at` et l'événement à cette place parmi ceux de la section qui ne sont pas des suites : sinon `404 about:blank` (RG-90) ;
+  3. un événement déjà suivi sous un autre `id` (deux iPhone) : `200` avec cette nouvelle suivie, reprise si elle était arrêtée ;
+  4. tous ses articles en lien seul : `409 ai-refused` (RG-112, RG-121) ;
+  5. 10 nouvelles suivies actives déjà : `409 news-limit` ;
+  6. sinon `201` : la nouvelle suivie, et la première étape de son fil, copie de l'événement tel que l'édition le répond.
+- **Arrêter, reprendre** (`PATCH /api/follows/{follow_id}`, corps `{stopped}`) : `true` l'arrête, par l'utilisateur, à l'heure du serveur ; `false` la reprend, ses matins calmes remis à 0, `409 news-limit` au-delà de 10 actives. Le même état renvoyé ne change rien et répond `200` : un arrêt garde sa première date. Le fil ne change jamais ici. Une nouvelle suivie ne se supprime pas par l'utilisateur : elle est effacée 30 jours après son arrêt.
+- **Lire** : `GET /api/follows` répond les têtes de toutes les nouvelles suivies, actives et arrêtées, la plus récente d'abord, sans leur fil et sans pagination ; `GET /api/follows/{follow_id}` répond la tête et le fil, la dernière étape d'abord. Le titre d'une étape est le titre écrit, sinon celui de son premier article. `steps` dit à l'appli si le fil a changé.
+- **Refus** : `400 about:blank` pour un corps hors contrat (membre inconnu, manquant ou nul, corps `null`, `id` qui n'est pas un ULID canonique, section inconnue, position sous 1) ; `404 about:blank` pour une nouvelle suivie inconnue, effacée, d'un autre utilisateur, ou un identifiant mal formé. Le membre `instance` d'un problème vaut toujours `/api/follows`, jamais le chemin qui porte l'identifiant.
+- **Aucun cache** : les réponses `200` et `201` portent `Cache-Control: no-store`.
+- **Logs** : `follow event` (info, `made`) et `change follow` (info, `stopped`), sans titre, média, lien ni identifiant de nouvelle suivie.
 
 ### Thèmes et sources de veille
 
@@ -1860,6 +1926,20 @@ Change `news-today` (E8-03, 16 décembre 2026), RG-122 à RG-124. Tout vient de 
 - **Rien n'est stocké** : cet état est lu dans la copie et dans la file à chaque changement. Il est donc juste sur l'autre iPhone, et après une suppression.
 - **Un serveur plus ancien que l'appli** ne dit pas qui refuse l'IA : ni pastille, ni « Garder ».
 
+**« Tu suis »** (RG-129, change `news-follow`, E8-06, 18 décembre 2026) — la première section de l'édition, avant « Actualités », quand l'édition a une [suite](#nouvelles-suivies) ou des matins calmes à dire. Ses suites sont comptées dans « 4 événements », toutes montrées, sans « Voir les N autres », et ne prennent aucune place des Actualités ni de Ta veille.
+
+- **Suite repliée** : son titre, puis « Du nouveau depuis hier », ou « depuis le 12 décembre », le jour de l'étape précédente.
+- **Suite dépliée** : ses faits avec leurs médias ; puis, s'il y en a, « Les médias ne disent pas la même chose » et les désaccords avec leurs médias, dans un encadré ; puis « Hier » ou le jour de l'étape précédente, et son titre tel que le fil le garde ; puis « Voir le fil », qui ouvre le fil ; puis qui a écrit le texte, « Garder » et « Suivre ».
+- **Ligne sous la section** : « Rien de nouveau sur les 2 autres nouvelles que tu suis. » (« sur l'autre nouvelle », ou sans suite « sur les 3 nouvelles », « sur la nouvelle ») ; un matin où l'IA n'a pas pu chercher : « L'IA n'a pas pu chercher la suite des nouvelles que tu suis. » (« des autres nouvelles » à côté d'une suite). Une édition d'un serveur plus ancien n'a ni la section ni la ligne.
+
+**« Suivre »** (RG-128, même change) — au bas d'un événement déplié, sous « Garder », pour l'édition du jour comme pour les matins précédents.
+
+- **Avant le geste** : « Suivre », « La suite, les matins où il y a du nouveau. ». Sans réseau aussi : le geste part par la [file d'écritures](#gestes-sur-les-nouvelles-suivies), et l'événement est nommé par son jour, son `made_at`, sa section et sa place.
+- **Après** : « Suivie », même replié, puis « Dès la prochaine édition » (suivie depuis l'édition du jour, ou pas encore dans la copie : aucune édition ne l'a encore cherchée), « Depuis le 15 décembre », ou « Sur cet iPhone. Partira au retour du réseau. » tant que le serveur n'a pas reçu le geste ; et « Ne plus suivre », sans confirmation, qui rend aussitôt « Suivre ». « Suivre » sur un événement dont la nouvelle suivie est arrêtée la reprend.
+- **Impossible** : un événement dont tous les articles sont en lien seul n'a pas de bouton et dit « Pas de suivi possible : ses médias refusent l'IA. ». À 10 nouvelles suivies (celles de la copie et celles qui attendent), « Suivre » n'envoie rien et dit « Tu suis déjà 10 nouvelles. Arrête-en une pour suivre celle-ci. », avec « Voir les nouvelles suivies ».
+- **Rien n'est stocké** : l'état est lu dans la copie et dans la file à chaque changement, comme pour « Garder ». Une édition d'un serveur plus ancien (sans `followed`) n'offre pas « Suivre ».
+- **VoiceOver** : après « Suivre », le focus va sur « Suivie » ; après « Ne plus suivre », sur « Suivre » ; une synchronisation ne le prend jamais. Le libellé d'un événement replié dit « suivie », ou « du nouveau depuis hier » pour une suite.
+
 **« J'ai terminé »** (RG-123) — l'édition se replie aussitôt sur « Édition du matin lue », et l'écran remonte en haut. Toucher cette ligne la rouvre sur place, sans « J'ai terminé ». La marque part par la [file d'écritures](#éditions-lues). Si l'iPhone ne peut pas la garder, l'édition se déplie de nouveau.
 
 **Ce que le bloc montre**, à l'heure de Paris :
@@ -1875,6 +1955,8 @@ Change `news-today` (E8-03, 16 décembre 2026), RG-122 à RG-124. Tout vient de 
 L'heure est relue à minuit et au retour au premier plan : une appli laissée ouverte à 5 h change au retour suivant.
 
 **« Matins précédents »** (RG-124) — une ligne à la fin du bloc, dans tous ses états, dès que la copie tient une autre édition des 7 derniers jours. La liste va du plus récent au plus ancien (« Mardi 15 décembre », « 16 événements » ou « Aucun événement ») ; vide, elle dit « Aucun matin précédent. ». Elle ne dit pas lesquelles ont été lues. Une édition partie de la copie, ou un lien vers un jour qui n'existe pas, dit « Cette édition n'est plus disponible. ».
+
+**« Nouvelles suivies · 3 »** (RG-128, change `news-follow`) — la première ligne sous l'édition, avant « Matins précédents », dans tous les états où le bloc montre quelque chose, dès que la copie ou la file tient une nouvelle suivie, active ou arrêtée. Le nombre est celui des actives. Elle ouvre les [nouvelles suivies](#nouvelles-suivies-dans-lappli), dans la pile d'Aujourd'hui.
 
 **« Régler ta veille »** (RG-122, change `news-sources`) — la dernière ligne du bloc, chaque fois qu'il montre quelque chose. Elle ouvre [Ta veille](#ta-veille-dans-lappli).
 
@@ -1921,6 +2003,14 @@ Change `news-sources` (E8-05, 17 décembre 2026), RG-126 et RG-127. La page où 
 | Changement refusé, ou sans réponse | L'état d'avant, et la raison ; rien ne partira plus tard. Une source qu'un site trop lent laisse sans réponse « a peut-être été ajoutée » : la page relit les choix pour le savoir |
 | Retour dans l'appli après plus d'une heure | Les choix sont relus |
 
+### Nouvelles suivies dans l'appli
+
+Change `news-follow` (E8-06, maquettes validées par Ghislain le 18 décembre 2026), RG-128. Tout se lit dans la [copie](#nouvelles-suivies-dans-la-copie), sans réseau. Textes et cas exacts : spec OpenSpec `follow-screens`. Côté serveur : [Nouvelles suivies](#nouvelles-suivies).
+
+- **La liste** (« Nouvelles suivies ») : « 3 sur 10 au plus. Pas de notification. », puis « Suivies » : celles qui ont une suite ce matin d'abord (« Du nouveau ce matin »), puis la dernière étape la plus récente d'abord, avec « Rien de nouveau depuis hier », « Rien de nouveau depuis le 12 décembre », suivi de « · s'arrête seule le 26 » dès deux matins calmes (le jour d'édition plus les matins qui restent avant 14) ; « Dès la prochaine édition » pour une nouvelle suivie ce matin, ou que la copie ne tient pas encore ; « Sur cet iPhone. Partira au retour du réseau. » tant que sa création attend. Puis « Arrêtées », la plus récemment arrêtée d'abord : « Sans nouvelle pendant 14 jours · effacée le 9 janvier » ou « Arrêtée le 18 décembre · effacée le 17 janvier », 30 jours après l'arrêt. Vide : « Tu ne suis aucune nouvelle. Déplie un événement de l'édition et touche « Suivre ». ».
+- **Le fil** : le titre, « Suivie depuis le 15 décembre » ou « Arrêtée · effacée le 16 janvier », puis les étapes, la plus récente d'abord : le jour, le titre, les faits avec leurs médias, les désaccords sous « Les médias ne disent pas la même chose », ou, sans phrase, le titre et le média de chaque article. « Textes rédigés par l'IA à partir des médias cités. » quand une étape a une phrase. Puis « Ne plus suivre » et « S'arrête seule après 14 jours sans nouveauté. », ou « Suivre de nouveau » et « Tu peux la reprendre pendant 30 jours. » (à 10 actives, la limite est dite et rien ne part). Une nouvelle suivie dont la création attend montre son événement, lu dans l'édition de la copie. Une nouvelle suivie que la copie ne tient plus dit « Cette nouvelle suivie n'est plus disponible. ».
+- **Accessibilité** : titres de section et titre de chaque étape en en-têtes ; chaque ligne est un bouton d'au moins 44 points dont le libellé porte le titre entier et sa ligne ; aucun titre coupé. La limite de 10 est annoncée par VoiceOver, et le nouvel état du fil après « Ne plus suivre » ou « Suivre de nouveau ».
+
 ### Fiche
 
 Change `item-fiche` (E5-04, socle, 7 décembre 2026 ; maquettes E1 à G6 validées par Ghislain le 7 décembre 2026), puis change `fiche-templates` (fin d'E5-04 : les cinq autres templates et la coloration du code ; maquettes H1 à J2 validées le 7 décembre 2026). Une carte ouvre la fiche de son élément, dans son onglet ; l'écran provisoire du change `library` (« La fiche arrive avec la prochaine version. ») n'existe plus. Textes et cas exacts : spec OpenSpec `item-fiche`.
@@ -1965,7 +2055,7 @@ Change `shopping-list` (E7-05, maquettes validées par Ghislain le 17 décembre 
 
 ### Hors ligne
 
-E5-09, change `offline-cache` (2 décembre 2026) : la lecture et la recherche sans réseau (RG-97, [ADR-0018](adr/0018-lecture-hors-ligne.md)). Change `item-fiche` (E5-04, 7 décembre 2026) : les **écritures d'un élément** sans réseau (RG-102), par la [file d'écritures](#file-décritures). Change `app-capture` (E5-05, 15 décembre 2026) : les **captures** de l'appli, par la même file (RG-06). Change `news-today` (E8-03, 16 décembre 2026) : les [éditions du matin](#éditions-du-matin-dans-la-copie) des 7 derniers jours (RG-124), et leur marque « lue » par la même file (RG-123). Change `shopping-list` (E7-05, 17 décembre 2026) : la [liste de courses](#changements-de-la-liste-de-courses) (RG-109). Les images ne sont pas copiées : elles viennent à la demande, avec la [fiche](#fiche). Code : [conventions de l'appli, « Copie locale »](dev/conventions-app.md#copie-locale).
+E5-09, change `offline-cache` (2 décembre 2026) : la lecture et la recherche sans réseau (RG-97, [ADR-0018](adr/0018-lecture-hors-ligne.md)). Change `item-fiche` (E5-04, 7 décembre 2026) : les **écritures d'un élément** sans réseau (RG-102), par la [file d'écritures](#file-décritures). Change `app-capture` (E5-05, 15 décembre 2026) : les **captures** de l'appli, par la même file (RG-06). Change `news-today` (E8-03, 16 décembre 2026) : les [éditions du matin](#éditions-du-matin-dans-la-copie) des 7 derniers jours (RG-124), et leur marque « lue » par la même file (RG-123). Change `shopping-list` (E7-05, 17 décembre 2026) : la [liste de courses](#changements-de-la-liste-de-courses) (RG-109). Change `news-follow` (E8-06, 18 décembre 2026) : les [nouvelles suivies](#nouvelles-suivies-dans-la-copie) et leurs fils, et leurs [gestes](#gestes-sur-les-nouvelles-suivies) par la même file (RG-128). Les images ne sont pas copiées : elles viennent à la demande, avec la [fiche](#fiche). Code : [conventions de l'appli, « Copie locale »](dev/conventions-app.md#copie-locale).
 
 **Copie locale** (`hippo-cache.db`) — une copie jetable de la bibliothèque de l'utilisateur. Chaque élément y garde l'`Item` tel que `GET /api/sync` l'a répondu ([synchronisation](#lecture-recherche-et-synchronisation)), écrit seulement par la synchronisation ; ce que les listes, filtres, compteurs et la recherche en montrent tient compte en plus des écritures en attente de la file. Les écrans la lisent toujours, même en ligne ; jamais l'API.
 
@@ -1975,10 +2065,10 @@ E5-09, change `offline-cache` (2 décembre 2026) : la lecture et la recherche sa
 - Couleur d'une catégorie : sa couleur ; sinon celle de la catégorie la plus proche au-dessus d'elle qui en a une ; sinon le `display_color` reçu pour la plus haute, dans la copie, au-dessus d'elle (elle-même si elle n'en a pas) (RG-59). Une catégorie recolorée ou décolorée change donc celles sous elle sans que le serveur les réécrive ; il réécrit pourtant celles qui en héritent (E4-07, [catégories](#catégories)), pour que sa propre réponse ne change jamais sans que la synchronisation le dise. La copie n'en dépend pas.
 - Icône d'une catégorie (RG-130) : la même règle, avec `icon` puis `display_icon`, et le dossier à défaut. Les deux sont lues dans la réponse gardée en JSON : une copie remplie avant les icônes montre des dossiers, puis la synchronisation suivante la complète, sans la refaire.
 - Dossier `Library/Caches` de l'appli, hors des sauvegardes iCloud et ordinateur de l'iPhone (RG-92). iOS peut vider ce dossier faute de place : l'appli resynchronise alors tout.
-- Liée à son serveur et à son token par une empreinte (16 octets d'un SHA-256 de l'URL et du token ; le token n'est jamais gardé) : une copie remplie pour une autre empreinte est vidée, éditions et liste de courses comprises, et resynchronisée (RG-90).
+- Liée à son serveur et à son token par une empreinte (16 octets d'un SHA-256 de l'URL et du token ; le token n'est jamais gardé) : une copie remplie pour une autre empreinte est vidée, éditions, liste de courses et nouvelles suivies comprises, et resynchronisée (RG-90).
 - Les éléments privés y sont comme les autres (RG-11). Rien de la copie n'est loggé ni envoyé ailleurs ; rien ne va à l'IA (RG-12).
 - **Pour le bloc de la revue** (change `review`, E5-06) : chaque élément garde sa date d'analyse en millisecondes (`analyzed_ms`, nulle s'il n'a jamais été analysé), remplacée par chaque ligne reçue ; la copie garde la date de revue (`last_review_at`) de la **dernière page** de la dernière synchronisation, remplacée et jamais maximisée, comparée comme un instant. Une dernière page sans ce membre (un serveur plus ancien) ou avec une valeur illisible la laisse **inconnue**, sans faire échouer la synchronisation ; une synchronisation coupée avant sa dernière page la garde. Une copie remplie pour une autre empreinte l'oublie. La revue elle-même se fait en ligne seulement ([Revue de la nuit](#application-mobile)).
-- **Schéma versionné** (`PRAGMA user_version`) : une copie plus ancienne est migrée en une transaction, ses lignes, son jeton et une complète interrompue gardés ; la version 2 ajoute la date d'analyse, déduite de l'`Item` déjà gardé, sans synchronisation complète, et la date de revue, inconnue jusqu'à la synchronisation suivante ; la version 3 ajoute les éditions, vides jusqu'à la synchronisation suivante ; la version 4 (change `news-keep`) les garde lisibles et les fait redemander une fois, pour savoir quels médias refusent l'IA ; la version 5 (change `shopping-list`) ajoute la liste de courses, vide jusqu'à la synchronisation suivante. Une version inconnue ou une migration qui échoue efface la copie, qui se resynchronise.
+- **Schéma versionné** (`PRAGMA user_version`) : une copie plus ancienne est migrée en une transaction, ses lignes, son jeton et une complète interrompue gardés ; la version 2 ajoute la date d'analyse, déduite de l'`Item` déjà gardé, sans synchronisation complète, et la date de revue, inconnue jusqu'à la synchronisation suivante ; la version 3 ajoute les éditions, vides jusqu'à la synchronisation suivante ; la version 4 (change `news-keep`) les garde lisibles et les fait redemander une fois, pour savoir quels médias refusent l'IA ; la version 5 (change `shopping-list`) ajoute la liste de courses, vide jusqu'à la synchronisation suivante ; la version 6 (change `news-follow`) ajoute les nouvelles suivies, vides jusqu'à la synchronisation suivante, sans redemander aucune édition. Une version inconnue ou une migration qui échoue efface la copie, qui se resynchronise.
 
 **Déclencheurs** — l'ouverture de l'appli, chaque retour au premier plan, et la demande d'un écran (tirer pour rafraîchir, dans la Bibliothèque, rayons et listes ; « Réessayer », sans copie ; « Synchroniser maintenant », dans Réglages). Une seule synchronisation à la fois : une demande pendant qu'une tourne en lance **une seule** à la suite, pour qu'une capture partagée entre-temps ne soit jamais manquée. Passer en arrière-plan annule la synchronisation en cours, la lecture de la liste de courses et le rafraîchissement des éditions, sans afficher « hors ligne ». Ni minuterie, ni synchronisation en arrière-plan.
 
@@ -2032,18 +2122,34 @@ Change `news-today` (E8-03, 16 décembre 2026), RG-124. La copie garde les édit
 
 **Effacement** — à l'ouverture de l'appli et au début de chaque synchronisation, même sans réseau, les éditions de plus de 7 jours sont supprimées. Leur texte est écrasé dans le fichier de la copie. Il peut rester dans le journal de SQLite jusqu'à l'ouverture suivante de l'appli, qui le vide. Une synchronisation complète ne touche pas aux éditions.
 
+#### Nouvelles suivies dans la copie
+
+Change `news-follow` (E8-06, 18 décembre 2026), RG-128. La copie garde chaque nouvelle suivie de l'utilisateur, active ou arrêtée : sa tête telle que la liste la répond, et son fil tel que sa propre lecture le répond (table `follows`). Elles ne passent pas par `/api/sync` : elles ont [leurs propres routes](#nouvelles-suivies).
+
+**Quand** — juste après les éditions, dans le même travail qui suit une synchronisation ; un échec des éditions n'empêche pas de les demander.
+
+**Comment** :
+
+1. L'appli demande la liste (`GET /api/follows`). Un `404` (un serveur plus ancien que l'appli), une autre erreur ou une réponse illisible ne change rien.
+2. Les gestes que le serveur avait acceptés avant cette liste quittent la file. Une nouvelle suivie absente de la liste quitte la copie ; une tête qui a changé (arrêtée, reprise, un matin calme de plus) est réécrite tout de suite ; une nouvelle suivie arrive avec sa tête, sans fil.
+3. L'appli demande une à une (`GET /api/follows/{id}`) celles dont le nombre d'étapes diffère du fil gardé, et garde chacune dès qu'elle arrive. Un fil illisible ou en erreur est sauté, les autres demandés, et redemandé à la synchronisation suivante ; pas de réponse : arrêt, ce qui est gardé reste.
+
+**La bibliothèque n'attend jamais les nouvelles suivies**, comme les éditions. Une synchronisation complète les garde ; leurs écritures écrasent dans le fichier ce qu'elles remplacent, comme celles des éditions.
+
+**Ce qui est montré** — la copie, puis les gestes de la file, dans leur ordre : une création ajoute son événement (lu dans l'édition de la copie) tant que la copie ne tient pas la nouvelle suivie ; un arrêt l'arrête maintenant ; une reprise efface l'arrêt et les matins calmes. Un événement est suivi quand une nouvelle suivie active a pour origine son jour, son `made_at`, sa section et sa place ; une suite, par l'identifiant de sa nouvelle suivie. Rien de cet état n'est stocké.
+
 #### File d'écritures
 
-Change `item-fiche` (E5-04, 7 décembre 2026), RG-102. L'épingle, les annotations, la position et le statut de lecture forcé, le type, la catégorie et les tags d'un élément s'écrivent d'abord dans la **file d'écritures** de l'iPhone, s'affichent tout de suite, et partent au serveur par le **rejeu**, avec ou sans réseau. Supprimer, analyser maintenant et relancer ne passent jamais par la file : ils demandent le réseau. Depuis le change `app-capture` (E5-05, 15 décembre 2026), la file garde aussi les [captures à envoyer](#captures-à-envoyer) ; depuis le change `news-today` (E8-03, 16 décembre 2026), les [éditions lues](#éditions-lues) ; depuis le change `shopping-list` (E7-05, 17 décembre 2026), les [changements de la liste de courses](#changements-de-la-liste-de-courses).
+Change `item-fiche` (E5-04, 7 décembre 2026), RG-102. L'épingle, les annotations, la position et le statut de lecture forcé, le type, la catégorie et les tags d'un élément s'écrivent d'abord dans la **file d'écritures** de l'iPhone, s'affichent tout de suite, et partent au serveur par le **rejeu**, avec ou sans réseau. Supprimer, analyser maintenant et relancer ne passent jamais par la file : ils demandent le réseau. Depuis le change `app-capture` (E5-05, 15 décembre 2026), la file garde aussi les [captures à envoyer](#captures-à-envoyer) ; depuis le change `news-today` (E8-03, 16 décembre 2026), les [éditions lues](#éditions-lues) ; depuis le change `shopping-list` (E7-05, 17 décembre 2026), les [changements de la liste de courses](#changements-de-la-liste-de-courses) ; depuis le change `news-follow` (E8-06, 18 décembre 2026), les [gestes sur les nouvelles suivies](#gestes-sur-les-nouvelles-suivies).
 
-**La file** (`hippo-writes.db`) — un fichier à part, à côté de la copie dans `Library/Caches` (hors des sauvegardes, RG-92), avec sa propre version de schéma ; jamais effacé avec la copie, qui reste jetable. Liée à la même empreinte de serveur et de token que la copie, jamais au token lui-même : ouverte avec une autre empreinte, elle est vidée, captures, images, éditions lues et changements de la liste compris (RG-90). **Version 4** : une file plus ancienne est migrée en une transaction, tout ce qui y attend gardé ; seule une version plus récente, ou une migration qui échoue, la recrée vide. La copie et la file s'ouvrent ensemble ; l'une indisponible rend la copie indisponible. Elle garde, par élément :
+**La file** (`hippo-writes.db`) — un fichier à part, à côté de la copie dans `Library/Caches` (hors des sauvegardes, RG-92), avec sa propre version de schéma ; jamais effacé avec la copie, qui reste jetable. Liée à la même empreinte de serveur et de token que la copie, jamais au token lui-même : ouverte avec une autre empreinte, elle est vidée, captures, images, éditions lues, changements de la liste et gestes sur les nouvelles suivies compris (RG-90). **Version 5** (change `news-follow`, la table `follow_writes`) : une file plus ancienne est migrée en une transaction, tout ce qui y attend gardé ; seule une version plus récente, ou une migration qui échoue, la recrée vide. La copie et la file s'ouvrent ensemble ; l'une indisponible rend la copie indisponible. Elle garde, par élément :
 
 - **une ligne par champ** (épingle, annotations, catégorie, type, tags), son corps `PATCH /api/items/{id}` exact, réduit à ce champ : une nouvelle écriture du même champ remplace la ligne en attente et passe en fin de file (pour un champ, la dernière gagne, RG-102). Annotations rognées à leurs bords (RG-09), vides effacées (`null`) ; tags déjà normalisés (RG-58), cinq au plus ; À trier est la catégorie `null` ;
 - **au plus deux lignes de lecture**, dans cet ordre, pour que le serveur finisse dans l'état que RG-75 donne aux gestes dans leur ordre : une ligne « Non lu » (`{"read_status":"to_read"}`), qui remplace toutes les lignes de lecture d'avant ; puis une ligne de lecture, où « Lu » et la position fusionnent (`{"read_status":"read","read_progress":p}` : le serveur donne le même état que les deux envois successifs). Une position après « Non lu » est donc une seconde requête. Chaque position garde la date d'analyse de la fiche sur laquelle elle a été mesurée.
 
 **Ce que montre la copie** — l'élément tel que le serveur l'a répondu, ses écritures de la file appliquées dans leur ordre, la lecture recalculée comme le serveur le fera (RG-75), datée du moment du geste. Une position mesurée sur une autre fiche que celle de la copie est ignorée (RG-62). Un tag nouveau d'une écriture, que la copie ne connaît pas encore, est cherché et nommé tout de suite, mais ne compte dans aucun filtre ni compteur avant la synchronisation qui apporte le tag. Chaque page appliquée, le remplacement d'une copie complète et l'ouverture de l'appli montrent de nouveau les écritures en attente.
 
-**Rejeu** — après chaque synchronisation qui finit à jour (donc à l'ouverture et à chaque retour au premier plan) et après chaque écriture, édition lue, capture ou changement de la liste mis en file ; jamais pendant une synchronisation (demandé pendant l'une, il attend sa fin à jour) ; jamais deux à la fois. Il envoie d'abord les [changements de la liste de courses](#changements-de-la-liste-de-courses), puis les écritures d'éléments en attente dans leur ordre, puis les [éditions lues](#éditions-lues), puis les [captures à envoyer](#captures-à-envoyer), une requête à la fois, chacune bornée à 15 s (330 s pour une image) ; l'ordre ne compte qu'au sein d'un élément. Avant d'envoyer une position, il compare sa date d'analyse à celle de la copie : différente, la position est abandonnée sans rien dire, un « Lu » envoyé avec elle gardé. Après un rejeu qui a reçu au moins une réponse, une synchronisation de plus est demandée, sauf si seule la liste de courses a été envoyée. Aucune détection du réseau : une écriture faite sans réseau coûte une requête qui échoue.
+**Rejeu** — après chaque synchronisation qui finit à jour (donc à l'ouverture et à chaque retour au premier plan) et après chaque écriture, édition lue, capture ou changement de la liste mis en file ; jamais pendant une synchronisation (demandé pendant l'une, il attend sa fin à jour) ; jamais deux à la fois. Il envoie d'abord les [changements de la liste de courses](#changements-de-la-liste-de-courses), puis les écritures d'éléments en attente dans leur ordre, puis les [éditions lues](#éditions-lues), puis les [gestes sur les nouvelles suivies](#gestes-sur-les-nouvelles-suivies), puis les [captures à envoyer](#captures-à-envoyer), une requête à la fois, chacune bornée à 15 s (330 s pour une image) ; l'ordre ne compte qu'au sein d'un élément. Avant d'envoyer une position, il compare sa date d'analyse à celle de la copie : différente, la position est abandonnée sans rien dire, un « Lu » envoyé avec elle gardé. Après un rejeu qui a reçu au moins une réponse, une synchronisation de plus est demandée, sauf si seule la liste de courses a été envoyée. Aucune détection du réseau : une écriture faite sans réseau coûte une requête qui échoue.
 
 | Réponse à une écriture d'élément | Effet |
 | --- | --- |
@@ -2080,6 +2186,23 @@ Change `news-today` (E8-03, 16 décembre 2026), RG-123. « J'ai terminé » s'é
 | `401`, pas de réponse, 15 s | arrêt, tout gardé |
 
 Limite acceptée : la marque ne nomme qu'un jour. Une édition finie sans réseau, puis refaite le même matin après le retour d'une sauvegarde, est marquée lue sans l'avoir été.
+
+##### Gestes sur les nouvelles suivies
+
+Change `news-follow` (E8-06, 18 décembre 2026), RG-128. « Suivre », « Ne plus suivre » et la reprise s'écrivent dans la file (table `follow_writes`, une ligne par geste, jamais fusionnée), avec ou sans réseau, et s'affichent tout de suite. Une création porte l'identifiant (ULID) que l'appli choisit : un arrêt fait sans réseau juste après la nomme déjà. Le rejeu les envoie après les éditions lues et avant les captures, dans l'ordre fait : `POST /api/follows`, puis `PATCH /api/follows/{id}`. Un geste accepté reste montré jusqu'à la première liste des nouvelles suivies demandée **après** la réponse.
+
+| Réponse | Effet |
+| --- | --- |
+| `2xx` à une création, même identifiant | acceptée |
+| `200` à une création, avec une autre nouvelle suivie du même événement (l'autre iPhone) | elle remplace celle de l'appli ; les gestes qui attendaient sous l'identifiant de l'appli sont abandonnés sans être envoyés |
+| `409` à une création | abandonnée avec ses gestes, et dite une fois : « Une nouvelle n'a pas été suivie : tu en suis déjà 10. » (`news-limit`), « … : ses médias refusent l'IA. » (`ai-refused`) ; l'événement offre de nouveau « Suivre » |
+| `404` à une création | de même : « Une nouvelle n'a pas été suivie : son édition n'est plus disponible. » |
+| `400` ou `409` à une reprise | abandonnée : « Une nouvelle n'a pas été reprise : tu en suis déjà 10. » (`news-limit`), sinon « Une nouvelle n'a pas été reprise. » |
+| `404` à un arrêt ou une reprise | abandonné sans rien dire |
+| `408`, `429`, `5xx`, réponse illisible | gardé, avec les gestes suivants, pour le rejeu suivant ; celui-ci **continue** avec les captures |
+| `401`, pas de réponse, 15 s | arrêt, tout gardé |
+
+Un autre refus d'une création (`400`) est dit « Une nouvelle n'a pas été suivie. » ; un refus d'un arrêt est abandonné sans rien dire. Limite acceptée (design D13) : un arrêt fait sur un iPhone avant que sa création atteigne le serveur, pendant que l'autre iPhone suit le même événement, est perdu avec elle ; la nouvelle suivie reste dans la liste, où l'arrêter.
 
 ##### Captures à envoyer
 

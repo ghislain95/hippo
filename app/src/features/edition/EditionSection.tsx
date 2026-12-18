@@ -6,7 +6,7 @@ import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
 import { useFocusWhen } from '@/ui/useFocusWhen';
 
-import { surplusOf, type EditionStory } from './stories';
+import { surplusOf, type Edition, type EditionStory } from './stories';
 import { StoryRow } from './StoryRow';
 import { editionTexts, seeOthers } from './texts';
 
@@ -16,12 +16,14 @@ const SHOWN = { general: 6, tech: 4 } as const;
 type Props = {
   of: keyof typeof SHOWN;
   stories: EditionStory[];
+  /** The edition they are of, for « Suivre » (news-follow design D14). */
+  edition: Edition;
   reducedMotion: boolean;
   pages: KeptPages | null;
 };
 
 /** A section of an edition: its title, its events, its surplus folded; empty, it says so. */
-export function EditionSection({ of, stories, reducedMotion, pages }: Props) {
+export function EditionSection({ of, stories, edition, reducedMotion, pages }: Props) {
   const theme = useTheme();
   const [whole, setWhole] = useState(false);
   // The first of the others takes the place of the button that showed them.
@@ -65,6 +67,7 @@ export function EditionSection({ of, stories, reducedMotion, pages }: Props) {
               key={index}
               ref={index === SHOWN[of] ? firstOther : undefined}
               story={story}
+              edition={edition}
               tech={of === 'tech'}
               first={index === 0}
               reducedMotion={reducedMotion}

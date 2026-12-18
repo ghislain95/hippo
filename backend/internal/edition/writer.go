@@ -18,7 +18,9 @@ type Store interface {
 	EditionCandidates(ctx context.Context, userID string, window store.EditionWindow) ([]store.EditionCandidate, error)
 	Topics(ctx context.Context, userID string) ([]store.Topic, error)
 	ToldStories(ctx context.Context, userID, from, to string) ([]store.ToldStory, error)
-	SaveEdition(ctx context.Context, userID string, edition store.Edition) error
+	// ActiveFollows are read when a try starts: a follow made later counts from the next edition.
+	ActiveFollows(ctx context.Context, userID string) ([]store.ActiveFollow, error)
+	SaveEdition(ctx context.Context, userID string, edition store.Edition) (store.SavedEdition, error)
 }
 
 // Writer asks the AI for the two passes of a section: the sorting, then the writing. It sends
@@ -80,6 +82,20 @@ type SortRequest struct {
 	// Keep are the places in Groups, the first to keep first, when their own order is not the one in
 	// which they are kept: what does not fit is then left out from the end of it.
 	Keep []int
+	// Followed are the last steps of the follows the answer may name, numbered from 1 in this
+	// request; none when the user follows nothing (RG-129).
+	Followed []Followed
+}
+
+// Followed is the last step of a followed event as a request gives it (news-follow design D6): the
+// text the AI wrote of it, or, without any sentence, the titles of its articles that the AI may read
+// that morning. Never an identifier of the database or of the app, nor a title of a link-only
+// article (RG-12, RG-112, RG-121).
+type Followed struct {
+	ID        int      // its number in a sorting, from 1; 0 in a writing
+	Title     string   // the one written, "" without any
+	Sentences []string // as written, facts and disagreements
+	Titles    []string // only without any sentence
 }
 
 // Sorting is the answer to a SortRequest. Its articles are numbers of the request. A number the
@@ -99,6 +115,9 @@ type SortedEvent struct {
 	Articles   []int
 	Importance string // general news only: store.ImportanceInfo to store.ImportanceMajor
 	Topic      string // tech watch only: the Key of a topic of the request
+	// Follows is the number of the follow of the request whose next step it is, 0 for none. A number
+	// the request does not hold is ignored.
+	Follows int
 }
 
 // WriteRequest asks for the text of the events chosen for a section.
@@ -118,6 +137,9 @@ type WriteEvent struct {
 	// Articles are its sources, 6 at most, the first published first. Their numbers are unique in
 	// the whole request.
 	Articles []Article
+	// Previous is, on a next step only, the last step of its follow as the sorting was given it.
+	// Never a source (RG-119, RG-129).
+	Previous *Followed
 }
 
 // The longest title and sentence of an event, in Unicode code points: what the database holds.
@@ -160,4 +182,7 @@ type Sentence struct {
 	// Sources are the numbers of the articles it comes from. One that its event does not hold is
 	// ignored, and a sentence without any other is left out.
 	Sources []int
+	// Disagreement: it tells what the media do not say alike, in a next step only (RG-129). The
+	// Writer drops the mark on any other event.
+	Disagreement bool
 }

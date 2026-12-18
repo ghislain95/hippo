@@ -427,6 +427,42 @@ func (e EditionImportance) Valid() bool {
 	}
 }
 
+// Defines values for EditionSection.
+const (
+	EditionSectionGeneral EditionSection = "general"
+	EditionSectionTech    EditionSection = "tech"
+)
+
+// Valid indicates whether the value is a known member of the EditionSection enum.
+func (e EditionSection) Valid() bool {
+	switch e {
+	case EditionSectionGeneral:
+		return true
+	case EditionSectionTech:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for EditionSentenceKind.
+const (
+	Disagreement EditionSentenceKind = "disagreement"
+	Fact         EditionSentenceKind = "fact"
+)
+
+// Valid indicates whether the value is a known member of the EditionSentenceKind enum.
+func (e EditionSentenceKind) Valid() bool {
+	switch e {
+	case Disagreement:
+		return true
+	case Fact:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ExtractionMode.
 const (
 	Fallback ExtractionMode = "fallback"
@@ -568,6 +604,24 @@ func (e FicheTutorialTemplate) Valid() bool {
 	}
 }
 
+// Defines values for FollowStopper.
+const (
+	Quiet FollowStopper = "quiet"
+	User  FollowStopper = "user"
+)
+
+// Valid indicates whether the value is a known member of the FollowStopper enum.
+func (e FollowStopper) Valid() bool {
+	switch e {
+	case Quiet:
+		return true
+	case User:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ForcedReadStatus.
 const (
 	ForcedReadStatusRead   ForcedReadStatus = "read"
@@ -672,16 +726,16 @@ func (e NewsFeedFailure) Valid() bool {
 
 // Defines values for NewsFeedSection.
 const (
-	General NewsFeedSection = "general"
-	Tech    NewsFeedSection = "tech"
+	NewsFeedSectionGeneral NewsFeedSection = "general"
+	NewsFeedSectionTech    NewsFeedSection = "tech"
 )
 
 // Valid indicates whether the value is a known member of the NewsFeedSection enum.
 func (e NewsFeedSection) Valid() bool {
 	switch e {
-	case General:
+	case NewsFeedSectionGeneral:
 		return true
-	case Tech:
+	case NewsFeedSectionTech:
 		return true
 	default:
 		return false
@@ -1110,7 +1164,13 @@ type Edition struct {
 	// Date The day of the edition, in Paris.
 	Date openapi_types.Date `json:"date"`
 
-	// General The events of the general news, in their order (RG-115, RG-117).
+	// Followed The next steps of the followed events that morning, the section the app calls « Tu suis » (RG-129): those of the general news first, then those of the tech watch, each in its order. Each carries `follow`. They are in neither `general` nor `tech`, and take none of their places; empty when there is none, and for an edition made before the follows.
+	Followed []EditionStory `json:"followed"`
+
+	// FollowedQuiet How many of the events followed when the edition was made had no next step that morning (RG-116, RG-129); 0 when none was followed, and for an edition made before the follows; null when the AI could not look for all of them.
+	FollowedQuiet nullable.Nullable[int] `json:"followed_quiet"`
+
+	// General The events of the general news, in their order (RG-115, RG-117). An event is named by its place here, from 1 (`followEvent`).
 	General []EditionStory `json:"general"`
 
 	// MadeAt When the edition was made.
@@ -1119,13 +1179,13 @@ type Edition struct {
 	// ReadAt When the user first marked the edition read (RG-123); null until then.
 	ReadAt nullable.Nullable[time.Time] `json:"read_at"`
 
-	// ReadingMinutes Reading time of the titles and the sentences, at the speed of RG-25, rounded up; null without any event.
+	// ReadingMinutes Reading time of the titles and the sentences, at the speed of RG-25, rounded up, the next steps of `followed` included; null without any event.
 	ReadingMinutes nullable.Nullable[int] `json:"reading_minutes"`
 
 	// SourcesFailed True when no source could be read since the edition before, which tells an empty edition from the one of a calm day (RG-114).
 	SourcesFailed bool `json:"sources_failed"`
 
-	// Tech The events of the followed topics, the section the app calls « Ta veille », in their order (RG-118) - 2 at most for each topic, 10 in all.
+	// Tech The events of the followed topics, the section the app calls « Ta veille », in their order (RG-118) - 2 at most for each topic, 10 in all. An event is named by its place here, from 1 (`followEvent`).
 	Tech []EditionStory `json:"tech"`
 }
 
@@ -1140,6 +1200,20 @@ type EditionArticle struct {
 
 	// Url Link to the article, `http` or `https`.
 	Url string `json:"url"`
+}
+
+// EditionFollow The followed event a next step continues, as the thread was when the step was added.
+type EditionFollow struct {
+	// Id ULID, sortable by creation time.
+	//
+	// Examples: 01JB8Z6Q4M1X2Y3Z4A5B6C7D8E
+	Id Ulid `json:"id"`
+
+	// Previous The step before this one in the thread; null when there is none.
+	Previous nullable.Nullable[PreviousStep] `json:"previous"`
+
+	// Since The day of the first step of its thread, in Paris.
+	Since openapi_types.Date `json:"since"`
 }
 
 // EditionHead A morning edition, without what it tells.
@@ -1163,22 +1237,34 @@ type EditionList struct {
 	Editions []EditionHead `json:"editions"`
 }
 
+// EditionSection `general` for the array `general` of an edition, `tech` for `tech`.
+type EditionSection string
+
 // EditionSentence defines model for EditionSentence.
 type EditionSentence struct {
+	// Kind `fact`, or `disagreement` for what the media do not say alike, who affirms what, in a next step only, from two media at least (RG-129). The sentences of the editions made before the follows are facts.
+	Kind EditionSentenceKind `json:"kind"`
+
 	// Sources The articles the sentence comes from (RG-119), by their position in `articles`, from 1.
 	Sources []int  `json:"sources"`
 	Text    string `json:"text"`
 }
+
+// EditionSentenceKind `fact`, or `disagreement` for what the media do not say alike, who affirms what, in a next step only, from two media at least (RG-129). The sentences of the editions made before the follows are facts.
+type EditionSentenceKind string
 
 // EditionStory An event of an edition, told by one article or more.
 type EditionStory struct {
 	// Articles Every article of the event, the first published first.
 	Articles []EditionArticle `json:"articles"`
 
+	// Follow On a next step of `followed`, the followed event it continues (RG-129); null on any other event.
+	Follow nullable.Nullable[EditionFollow] `json:"follow"`
+
 	// Importance Null in the tech watch, and for an event the AI did not judge.
 	Importance nullable.Nullable[EditionImportance] `json:"importance"`
 
-	// Sentences What the AI wrote of the event, the most important first; empty when the event is shown by its articles alone (RG-116).
+	// Sentences What the AI wrote of the event, the most important first, the facts before the disagreements; empty when the event is shown by its articles alone (RG-116).
 	Sentences []EditionSentence `json:"sentences"`
 
 	// Title The title to show - the one written for the event, else the one of its first article.
@@ -1483,6 +1569,118 @@ type FicheTutorial struct {
 // FicheTutorialTemplate defines model for FicheTutorial.Template.
 type FicheTutorialTemplate string
 
+// Follow A followed event with its thread (RG-128); the members of `FollowHead`, and `thread`.
+type Follow struct {
+	// Id Chosen by the app.
+	//
+	// Examples: 01JB8Z6Q4M1X2Y3Z4A5B6C7D8E
+	Id Ulid `json:"id"`
+
+	// LastStepOn As in `FollowHead`.
+	LastStepOn openapi_types.Date `json:"last_step_on"`
+
+	// Origin The event followed, as `followEvent` named it.
+	Origin FollowOrigin `json:"origin"`
+
+	// QuietMornings As in `FollowHead`.
+	QuietMornings int `json:"quiet_mornings"`
+
+	// StartedOn As in `FollowHead`.
+	StartedOn openapi_types.Date `json:"started_on"`
+
+	// Steps As in `FollowHead`; the length of `thread`.
+	Steps int `json:"steps"`
+
+	// StoppedAt As in `FollowHead`.
+	StoppedAt nullable.Nullable[time.Time] `json:"stopped_at"`
+
+	// StoppedBy As in `FollowHead`.
+	StoppedBy nullable.Nullable[FollowStopper] `json:"stopped_by"`
+
+	// Thread Its steps, one a morning it moved, the latest first; the last one is the event followed.
+	Thread []FollowStep `json:"thread"`
+
+	// Title As in `FollowHead`.
+	Title string `json:"title"`
+}
+
+// FollowChange defines model for FollowChange.
+type FollowChange struct {
+	// Stopped True to stop it, false to take it up again.
+	Stopped bool `json:"stopped"`
+}
+
+// FollowHead A followed event, without its thread (RG-128).
+type FollowHead struct {
+	// Id Chosen by the app.
+	//
+	// Examples: 01JB8Z6Q4M1X2Y3Z4A5B6C7D8E
+	Id Ulid `json:"id"`
+
+	// LastStepOn The day of the last step of its thread, in Paris.
+	LastStepOn openapi_types.Date `json:"last_step_on"`
+
+	// Origin The event followed, as `followEvent` named it.
+	Origin FollowOrigin `json:"origin"`
+
+	// QuietMornings The mornings without a next step since the last one, or since it was taken up again; at 14 it stops by itself (RG-128).
+	QuietMornings int `json:"quiet_mornings"`
+
+	// StartedOn The day of the first step of its thread, in Paris.
+	StartedOn openapi_types.Date `json:"started_on"`
+
+	// Steps The number of steps of its thread; a step is only ever added, so another number tells a thread that changed.
+	Steps int `json:"steps"`
+
+	// StoppedAt When it was stopped; null while active. It is deleted 30 days later.
+	StoppedAt nullable.Nullable[time.Time] `json:"stopped_at"`
+
+	// StoppedBy Who stopped it; null while active.
+	StoppedBy nullable.Nullable[FollowStopper] `json:"stopped_by"`
+
+	// Title The title to show of its last step.
+	Title string `json:"title"`
+}
+
+// FollowList defines model for FollowList.
+type FollowList struct {
+	// Follows Active and stopped, the latest made first.
+	Follows []FollowHead `json:"follows"`
+}
+
+// FollowOrigin The event followed, as `followEvent` named it.
+type FollowOrigin struct {
+	// Date The day of its edition, in Paris.
+	Date openapi_types.Date `json:"date"`
+
+	// MadeAt When its edition was made.
+	MadeAt time.Time `json:"made_at"`
+
+	// Position Its place in the array of its section, from 1.
+	Position int `json:"position"`
+
+	// Section `general` for the array `general` of an edition, `tech` for `tech`.
+	Section EditionSection `json:"section"`
+}
+
+// FollowStep A step of a thread: a copy of the event as its edition told it that morning, kept as long as the followed event, even once the edition is deleted (RG-124, ADR-0048).
+type FollowStep struct {
+	// Articles As in `EditionStory`.
+	Articles []EditionArticle `json:"articles"`
+
+	// Date The day of its edition, in Paris.
+	Date openapi_types.Date `json:"date"`
+
+	// Sentences As in `EditionStory`; empty for a step shown by its articles alone.
+	Sentences []EditionSentence `json:"sentences"`
+
+	// Title The title to show - the one written for the event, else the one of its first article.
+	Title string `json:"title"`
+}
+
+// FollowStopper `user` when the user stopped it; `quiet` when it stopped by itself after 14 quiet mornings (RG-128).
+type FollowStopper string
+
 // ForcedReadStatus A read status the user forces (RG-75); `in_progress` only comes from a position.
 type ForcedReadStatus string
 
@@ -1717,6 +1915,26 @@ type KeyTombstone struct {
 	Id ContentTypeKey `json:"id"`
 }
 
+// NewFollow An event of an edition to follow, named by its place.
+type NewFollow struct {
+	// Date The day of the edition, in Paris.
+	Date openapi_types.Date `json:"date"`
+
+	// Id Chosen by the app; a creation sent again with the same id makes nothing more.
+	//
+	// Examples: 01JB8Z6Q4M1X2Y3Z4A5B6C7D8E
+	Id Ulid `json:"id"`
+
+	// MadeAt When the edition was made, as `getEdition` answered it; another value is another edition.
+	MadeAt time.Time `json:"made_at"`
+
+	// Position The place of the event in the array `general` or `tech`, from 1.
+	Position int `json:"position"`
+
+	// Section `general` for the array `general` of an edition, `tech` for `tech`.
+	Section EditionSection `json:"section"`
+}
+
 // NewsCatalogue What Hippo proposes, the same for every user but for `feed_id`.
 type NewsCatalogue struct {
 	// General The sources of the general news.
@@ -1818,6 +2036,15 @@ type NewsTopic struct {
 
 	// Text What interests the user, and what does not. Sent to the AI each morning with the name.
 	Text string `json:"text"`
+}
+
+// PreviousStep A step of a thread, by its day and its title, as the thread keeps it; never written again by the AI.
+type PreviousStep struct {
+	// Date The day of its edition, in Paris.
+	Date openapi_types.Date `json:"date"`
+
+	// Title The title to show of the step.
+	Title string `json:"title"`
 }
 
 // Problem Error body (RFC 9457).
@@ -2162,6 +2389,11 @@ type EditionDate = openapi_types.Date
 // FeedId defines model for FeedId.
 type FeedId = int64
 
+// FollowId ULID, sortable by creation time.
+//
+// Examples: 01JB8Z6Q4M1X2Y3Z4A5B6C7D8E
+type FollowId = Ulid
+
 // ItemId ULID, sortable by creation time.
 //
 // Examples: 01JB8Z6Q4M1X2Y3Z4A5B6C7D8E
@@ -2245,6 +2477,12 @@ type UpdateContentTypeJSONRequestBody = ContentTypePatch
 
 // MergeContentTypeJSONRequestBody defines body for MergeContentType for application/json ContentType.
 type MergeContentTypeJSONRequestBody = ContentTypeMerge
+
+// FollowEventJSONRequestBody defines body for FollowEvent for application/json ContentType.
+type FollowEventJSONRequestBody = NewFollow
+
+// ChangeFollowJSONRequestBody defines body for ChangeFollow for application/json ContentType.
+type ChangeFollowJSONRequestBody = FollowChange
 
 // CreateItemJSONRequestBody defines body for CreateItem for application/json ContentType.
 type CreateItemJSONRequestBody = CaptureRequest
@@ -2646,6 +2884,18 @@ type ServerInterface interface {
 	// ExportArchive Markdown export
 	// (GET /api/export)
 	ExportArchive(w http.ResponseWriter, r *http.Request)
+	// ListFollows The followed events
+	// (GET /api/follows)
+	ListFollows(w http.ResponseWriter, r *http.Request)
+	// FollowEvent Follow an event of an edition
+	// (POST /api/follows)
+	FollowEvent(w http.ResponseWriter, r *http.Request)
+	// GetFollow Read a followed event and its thread
+	// (GET /api/follows/{follow_id})
+	GetFollow(w http.ResponseWriter, r *http.Request, followId FollowId)
+	// ChangeFollow Stop or take up again a followed event
+	// (PATCH /api/follows/{follow_id})
+	ChangeFollow(w http.ResponseWriter, r *http.Request, followId FollowId)
 	// ListItems List, filter and search items
 	// (GET /api/items)
 	ListItems(w http.ResponseWriter, r *http.Request, params ListItemsParams)
@@ -3024,6 +3274,86 @@ func (siw *ServerInterfaceWrapper) ExportArchive(w http.ResponseWriter, r *http.
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ExportArchive(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListFollows operation middleware
+func (siw *ServerInterfaceWrapper) ListFollows(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListFollows(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// FollowEvent operation middleware
+func (siw *ServerInterfaceWrapper) FollowEvent(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.FollowEvent(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetFollow operation middleware
+func (siw *ServerInterfaceWrapper) GetFollow(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "follow_id" -------------
+	var followId FollowId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "follow_id", r.PathValue("follow_id"), &followId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "follow_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetFollow(w, r, followId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ChangeFollow operation middleware
+func (siw *ServerInterfaceWrapper) ChangeFollow(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "follow_id" -------------
+	var followId FollowId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "follow_id", r.PathValue("follow_id"), &followId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "follow_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ChangeFollow(w, r, followId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -3926,6 +4256,10 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/editions/{date}", wrapper.GetEdition)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/editions/{date}/read", wrapper.MarkEditionRead)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/export", wrapper.ExportArchive)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/follows", wrapper.ListFollows)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/follows", wrapper.FollowEvent)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/follows/{follow_id}", wrapper.GetFollow)
+	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/api/follows/{follow_id}", wrapper.ChangeFollow)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/items", wrapper.ListItems)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/items", wrapper.CreateItem)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/items/{item_id}", wrapper.DeleteItem)
@@ -4923,6 +5257,330 @@ func (response ExportArchive500ApplicationProblemPlusJSONResponse) VisitExportAr
 	}
 	w.Header().Set("Content-Type", "application/problem+json")
 	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListFollowsRequestObject struct {
+}
+
+type ListFollowsResponseObject interface {
+	VisitListFollowsResponse(w http.ResponseWriter) error
+}
+
+type ListFollows200ResponseHeaders struct {
+	CacheControl *string
+}
+
+type ListFollows200JSONResponse struct {
+	Body    FollowList
+	Headers ListFollows200ResponseHeaders
+}
+
+func (response ListFollows200JSONResponse) VisitListFollowsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.CacheControl != nil {
+		w.Header().Set("Cache-Control", fmt.Sprint(*response.Headers.CacheControl))
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListFollows401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ListFollows401ApplicationProblemPlusJSONResponse) VisitListFollowsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type FollowEventRequestObject struct {
+	Body *FollowEventJSONRequestBody
+}
+
+type FollowEventResponseObject interface {
+	VisitFollowEventResponse(w http.ResponseWriter) error
+}
+
+type FollowEvent200ResponseHeaders struct {
+	CacheControl *string
+}
+
+type FollowEvent200JSONResponse struct {
+	Body    FollowHead
+	Headers FollowEvent200ResponseHeaders
+}
+
+func (response FollowEvent200JSONResponse) VisitFollowEventResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.CacheControl != nil {
+		w.Header().Set("Cache-Control", fmt.Sprint(*response.Headers.CacheControl))
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type FollowEvent201ResponseHeaders struct {
+	CacheControl *string
+}
+
+type FollowEvent201JSONResponse struct {
+	Body    FollowHead
+	Headers FollowEvent201ResponseHeaders
+}
+
+func (response FollowEvent201JSONResponse) VisitFollowEventResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.CacheControl != nil {
+		w.Header().Set("Cache-Control", fmt.Sprint(*response.Headers.CacheControl))
+	}
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type FollowEvent400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response FollowEvent400ApplicationProblemPlusJSONResponse) VisitFollowEventResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type FollowEvent401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response FollowEvent401ApplicationProblemPlusJSONResponse) VisitFollowEventResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type FollowEvent404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response FollowEvent404ApplicationProblemPlusJSONResponse) VisitFollowEventResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type FollowEvent409ApplicationProblemPlusJSONResponse Problem
+
+func (response FollowEvent409ApplicationProblemPlusJSONResponse) VisitFollowEventResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetFollowRequestObject struct {
+	FollowId FollowId `json:"follow_id"`
+}
+
+type GetFollowResponseObject interface {
+	VisitGetFollowResponse(w http.ResponseWriter) error
+}
+
+type GetFollow200ResponseHeaders struct {
+	CacheControl *string
+}
+
+type GetFollow200JSONResponse struct {
+	Body    Follow
+	Headers GetFollow200ResponseHeaders
+}
+
+func (response GetFollow200JSONResponse) VisitGetFollowResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.CacheControl != nil {
+		w.Header().Set("Cache-Control", fmt.Sprint(*response.Headers.CacheControl))
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetFollow401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetFollow401ApplicationProblemPlusJSONResponse) VisitGetFollowResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetFollow404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response GetFollow404ApplicationProblemPlusJSONResponse) VisitGetFollowResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeFollowRequestObject struct {
+	FollowId FollowId `json:"follow_id"`
+	Body     *ChangeFollowJSONRequestBody
+}
+
+type ChangeFollowResponseObject interface {
+	VisitChangeFollowResponse(w http.ResponseWriter) error
+}
+
+type ChangeFollow200ResponseHeaders struct {
+	CacheControl *string
+}
+
+type ChangeFollow200JSONResponse struct {
+	Body    FollowHead
+	Headers ChangeFollow200ResponseHeaders
+}
+
+func (response ChangeFollow200JSONResponse) VisitChangeFollowResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.CacheControl != nil {
+		w.Header().Set("Cache-Control", fmt.Sprint(*response.Headers.CacheControl))
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeFollow400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response ChangeFollow400ApplicationProblemPlusJSONResponse) VisitChangeFollowResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeFollow401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ChangeFollow401ApplicationProblemPlusJSONResponse) VisitChangeFollowResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeFollow404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ChangeFollow404ApplicationProblemPlusJSONResponse) VisitChangeFollowResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeFollow409ApplicationProblemPlusJSONResponse Problem
+
+func (response ChangeFollow409ApplicationProblemPlusJSONResponse) VisitChangeFollowResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -6786,6 +7444,18 @@ type StrictServerInterface interface {
 	// ExportArchive Markdown export
 	// (GET /api/export)
 	ExportArchive(ctx context.Context, request ExportArchiveRequestObject) (ExportArchiveResponseObject, error)
+	// ListFollows The followed events
+	// (GET /api/follows)
+	ListFollows(ctx context.Context, request ListFollowsRequestObject) (ListFollowsResponseObject, error)
+	// FollowEvent Follow an event of an edition
+	// (POST /api/follows)
+	FollowEvent(ctx context.Context, request FollowEventRequestObject) (FollowEventResponseObject, error)
+	// GetFollow Read a followed event and its thread
+	// (GET /api/follows/{follow_id})
+	GetFollow(ctx context.Context, request GetFollowRequestObject) (GetFollowResponseObject, error)
+	// ChangeFollow Stop or take up again a followed event
+	// (PATCH /api/follows/{follow_id})
+	ChangeFollow(ctx context.Context, request ChangeFollowRequestObject) (ChangeFollowResponseObject, error)
 	// ListItems List, filter and search items
 	// (GET /api/items)
 	ListItems(ctx context.Context, request ListItemsRequestObject) (ListItemsResponseObject, error)
@@ -7298,6 +7968,120 @@ func (sh *strictHandler) ExportArchive(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ExportArchiveResponseObject); ok {
 		if err := validResponse.VisitExportArchiveResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListFollows operation middleware
+func (sh *strictHandler) ListFollows(w http.ResponseWriter, r *http.Request) {
+	var request ListFollowsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListFollows(ctx, request.(ListFollowsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListFollows")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListFollowsResponseObject); ok {
+		if err := validResponse.VisitListFollowsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// FollowEvent operation middleware
+func (sh *strictHandler) FollowEvent(w http.ResponseWriter, r *http.Request) {
+	var request FollowEventRequestObject
+
+	var body FollowEventJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.FollowEvent(ctx, request.(FollowEventRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "FollowEvent")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(FollowEventResponseObject); ok {
+		if err := validResponse.VisitFollowEventResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetFollow operation middleware
+func (sh *strictHandler) GetFollow(w http.ResponseWriter, r *http.Request, followId FollowId) {
+	var request GetFollowRequestObject
+
+	request.FollowId = followId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetFollow(ctx, request.(GetFollowRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetFollow")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetFollowResponseObject); ok {
+		if err := validResponse.VisitGetFollowResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ChangeFollow operation middleware
+func (sh *strictHandler) ChangeFollow(w http.ResponseWriter, r *http.Request, followId FollowId) {
+	var request ChangeFollowRequestObject
+
+	request.FollowId = followId
+
+	var body ChangeFollowJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ChangeFollow(ctx, request.(ChangeFollowRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ChangeFollow")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ChangeFollowResponseObject); ok {
+		if err := validResponse.VisitChangeFollowResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

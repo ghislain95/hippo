@@ -99,6 +99,7 @@ func (r *report) save() (err error) {
 func (r *report) begin(m *morning, articles []article) {
 	r.mornings = append(r.mornings, m)
 	for _, a := range articles {
+		m.found = append(m.found, a.entry.Title)
 		r.links[link{r.media[a.source], a.entry.Title}] = a.entry.URL
 	}
 }
@@ -204,6 +205,7 @@ func (r *report) writeMorning(b *strings.Builder, m *morning, below string) {
 		b.WriteString("*L'IA n'a pas répondu à 5 h 05 : édition refaite à 6 h.*\n\n")
 	}
 	stories := m.stories()
+	r.writeFollows(b, m, below)
 	if m.made || len(m.answered) > 0 {
 		for _, section := range sectionNames {
 			r.writeSection(b, m, section.key, section.name, below)
@@ -222,12 +224,12 @@ func (r *report) writeMorning(b *strings.Builder, m *morning, below string) {
 		}
 		b.WriteString("\n")
 	}
-	if slices.ContainsFunc(stories, func(s store.EditionStory) bool { return len(s.Articles) > 1 }) {
+	if slices.ContainsFunc(stories, func(s store.EditionStory) bool { return len(s.Articles) > 1 && s.Follow == 0 }) {
 		head("Ce qui a été réuni")
 		for _, section := range sectionNames {
 			i := 0
 			for _, s := range stories {
-				if s.Section != section.key {
+				if s.Section != section.key || s.Follow != 0 {
 					continue
 				}
 				i++
@@ -262,7 +264,7 @@ func (r *report) writeSection(b *strings.Builder, m *morning, section, name, bel
 	fmt.Fprintf(b, "%s### %s\n\n", below, name)
 	i := 0
 	for _, s := range m.stories() {
-		if s.Section != section {
+		if s.Section != section || s.Follow != 0 { // a next step is in « Tu suis »
 			continue
 		}
 		i++
@@ -325,11 +327,12 @@ func (r *report) writeTitles(b *strings.Builder, stories []store.EditionStory, s
 }
 
 var removalReasons = map[string]string{
-	newswriting.ReasonForm:     "forme : trop long, vide, sur plusieurs lignes ou avec un caractère invisible",
-	newswriting.ReasonLink:     "contient un lien",
-	newswriting.ReasonSource:   "aucune source de son événement",
-	newswriting.ReasonForecast: "conseil, ou prévision de cours qui ne peut pas être citée",
-	newswriting.ReasonFigure:   "chiffre ou fait absent de ses sources",
+	newswriting.ReasonForm:         "forme : trop long, vide, sur plusieurs lignes ou avec un caractère invisible",
+	newswriting.ReasonLink:         "contient un lien",
+	newswriting.ReasonSource:       "aucune source de son événement",
+	newswriting.ReasonForecast:     "conseil, ou prévision de cours qui ne peut pas être citée",
+	newswriting.ReasonFigure:       "chiffre ou fait absent de ses sources",
+	newswriting.ReasonDisagreement: "désaccord d'une suite qui ne cite qu'un média",
 }
 
 func (r *report) writeRemoved(b *strings.Builder, m *morning) {

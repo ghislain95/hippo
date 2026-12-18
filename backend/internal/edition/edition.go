@@ -137,7 +137,7 @@ func (m *Maker) makeFor(ctx context.Context, userID string) error {
 	if err != nil {
 		return err
 	}
-	stories, cut, err := m.stories(ctx, userID, date, now, closes, candidates)
+	made, err := m.stories(ctx, userID, date, now, closes, candidates)
 	if errors.Is(err, errPostponed) {
 		m.logger.WarnContext(ctx, "news edition postponed", slog.String("date", date))
 		return nil
@@ -145,29 +145,38 @@ func (m *Maker) makeFor(ctx context.Context, userID string) error {
 	if err != nil {
 		return err
 	}
-	made := store.Edition{
-		Date: date, MadeAt: now, Stories: stories,
+	edition := store.Edition{
+		Date: date, MadeAt: now, Stories: made.stories, Followed: made.followed, Looked: made.looked,
 		Unread: facts.LastSuccess == nil || !facts.LastSuccess.After(since),
 	}
-	if err := m.store.SaveEdition(ctx, userID, made); err != nil {
+	saved, err := m.store.SaveEdition(ctx, userID, edition)
+	if err != nil {
 		return err
 	}
-	m.logMade(ctx, made, len(candidates), cut)
+	m.logMade(ctx, edition, saved, len(candidates), made.cut, made.sent)
 	return nil
 }
 
 // stories makes the events of the edition of date, with the AI when there is one and the time for
-// it, and returns the number of sentences removed for length.
-func (m *Maker) stories(ctx context.Context, userID, date string, now, closes time.Time, candidates []store.EditionCandidate) (stories []store.EditionStory, cut int, err error) {
+// it, and tells which follows were active and whether all were looked for (news-follow design D10). The follows are read when the
+// try starts: one made later counts from the next edition.
+func (m *Maker) stories(ctx context.Context, userID, date string, now, closes time.Time, candidates []store.EditionCandidate) (result, error) {
+	active, err := m.store.ActiveFollows(ctx, userID)
+	if err != nil {
+		return result{}, err
+	}
 	left := min(aiTime, closes.Add(-aiMargin).Sub(now))
 	if m.writer == nil || left <= 0 {
-		stories, err = compose(ctx, candidates)
-		return stories, 0, err
+		general, tech, err := groupBoth(ctx, candidates)
+		if err != nil {
+			return result{}, err
+		}
+		return withoutAny(general, tech, active), nil
 	}
 	// With ctx: the time of the AI starts after them.
 	general, tech, err := groupBoth(ctx, candidates)
 	if err != nil {
-		return nil, 0, err
+		return result{}, err
 	}
 	year, month, day := now.In(m.location).Date()
 	// By days and not by hours: a try that starts a few seconds later than the one of two days ago
@@ -175,23 +184,24 @@ func (m *Maker) stories(ctx context.Context, userID, date string, now, closes ti
 	twoDaysAgo := time.Date(year, month, day-toldDays, 0, 0, 0, 0, time.UTC).Format(time.DateOnly)
 	told, err := m.store.ToldStories(ctx, userID, twoDaysAgo, date)
 	if err != nil {
-		return nil, 0, err
+		return result{}, err
 	}
 	topics, err := m.store.Topics(ctx, userID)
 	if err != nil {
-		return nil, 0, err
+		return result{}, err
 	}
 	t := &try{
 		writer: m.writer, sites: m.newSites(), clock: m.clock, logger: m.logger,
-		userID: userID, date: date, told: told, topics: topicsOf(topics), patient: now.Before(silenceEnds.RunAt(year, month, day, m.location)),
+		userID: userID, date: date, told: told, topics: topicsOf(topics), active: active,
+		patient: now.Before(silenceEnds.RunAt(year, month, day, m.location)),
 	}
 	timed, cancel := context.WithTimeout(ctx, left)
 	defer cancel()
-	stories, cut, err = t.run(timed, general, tech)
+	made, err := t.run(timed, general, tech)
 	if ctx.Err() != nil {
-		return nil, 0, ctx.Err() // a stop, not the end of the time
+		return result{}, ctx.Err() // a stop, not the end of the time
 	}
-	return stories, cut, err
+	return made, err
 }
 
 // waitedEnough tells whether the edition of userID, whose sources were not asked since opens, is
@@ -206,10 +216,12 @@ func (m *Maker) waitedEnough(userID string, now, opens, closes time.Time) bool {
 	return now.Sub(since) >= networkWait || !now.Before(closes.Add(-lastCall))
 }
 
-func (m *Maker) logMade(ctx context.Context, made store.Edition, considered, cut int) {
+func (m *Maker) logMade(ctx context.Context, made store.Edition, saved store.SavedEdition, considered, cut, sent int) {
 	groups, articles, told := map[string]int{}, 0, 0
 	for _, s := range made.Stories {
-		groups[s.Section]++
+		if s.Follow == 0 {
+			groups[s.Section]++
+		}
 		articles += len(s.Articles)
 		if len(s.Sentences) > 0 {
 			told++
@@ -219,7 +231,10 @@ func (m *Maker) logMade(ctx context.Context, made store.Edition, considered, cut
 	if made.Unread {
 		level = slog.LevelWarn
 	}
+	// Counts only: never a title, nor anything that names a follow (news-follow design D16).
 	m.logger.Log(ctx, level, "news edition made", slog.String("date", made.Date), slog.Bool("unread", made.Unread),
 		slog.Int("considered", considered), slog.Int("general", groups[store.SectionGeneral]), slog.Int("tech", groups[store.SectionTech]),
-		slog.Int("articles", articles), slog.Int("told", told), slog.Int("cut", cut), slog.Duration("duration", m.clock.Now().Sub(made.MadeAt)))
+		slog.Int("articles", articles), slog.Int("told", told), slog.Int("cut", cut),
+		slog.Int("followed", sent), slog.Int("steps", saved.Steps), slog.Int("quiet", saved.Quiet), slog.Int("stopped", saved.Stopped),
+		slog.Duration("duration", m.clock.Now().Sub(made.MadeAt)))
 }

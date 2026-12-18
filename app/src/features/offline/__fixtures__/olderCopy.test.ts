@@ -7,7 +7,7 @@ import type { CacheExecutor } from '@/features/offline/db/CacheDb';
 import { MIGRATIONS, schemaVersion } from '@/features/offline/schema';
 import { openNodeCacheDb } from '@/features/offline/testing/nodeCacheDb';
 
-import { asVersion1, asVersion2, asVersion3, asVersion4 } from './olderCopy';
+import { asVersion1, asVersion2, asVersion3, asVersion4, asVersion5 } from './olderCopy';
 
 afterEach(tearDown);
 
@@ -56,6 +56,7 @@ describe.each([
   [2, asVersion2],
   [3, asVersion3],
   [4, asVersion4],
+  [5, asVersion5],
 ])('asVersion%d', (version, asVersion) => {
   test('leaves the tables and the columns the entries up to it create', async () => {
     const h = await setUp();

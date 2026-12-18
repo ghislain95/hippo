@@ -14,8 +14,9 @@ import (
 )
 
 // Editions reads, read-only, every morning edition of userID by date, with its events in the
-// order of their section (general, then tech) and position, their articles and their text, apart
-// from store.KeptEdition, which it helps to check. It fails the test when the positions of a
+// order of their section (general, then tech) and position, their articles and their text (each
+// sentence of its kind), and the follow of a next step, apart from store.KeptEdition, which it helps
+// to check. It fails the test when the positions of a
 // section, of an event or of its sentences are not 1, 2, 3…
 func Editions(t testing.TB, path, userID string) []store.Edition {
 	t.Helper()
@@ -23,9 +24,10 @@ func Editions(t testing.TB, path, userID string) []store.Edition {
 	defer func() { _ = db.Close() }() // read-only: nothing to flush
 	rows, err := db.QueryContext(context.Background(),
 		`SELECT e.id, e.date, e.made_at, e.unread, s.id, s.section, s.position,
-		   s.title, s.importance, s.topic, s.topic_name, a.position, a.source, a.media, a.title, a.url, a.normalized_url, a.published_at, a.link_only
+		   s.title, s.importance, s.topic, s.topic_name, l.follow_seq, a.position, a.source, a.media, a.title, a.url, a.normalized_url, a.published_at, a.link_only
 		 FROM editions e
 		 LEFT JOIN edition_stories s ON s.edition_id = e.id AND s.user_id = e.user_id
+		 LEFT JOIN edition_story_follows l ON l.story_id = s.id AND l.user_id = s.user_id
 		 LEFT JOIN edition_articles a ON a.story_id = s.id AND a.user_id = s.user_id
 		 WHERE e.user_id = ? ORDER BY e.date, s.section, s.position, a.position`, userID)
 	if err != nil {
@@ -49,10 +51,11 @@ func Editions(t testing.TB, path, userID string) []store.Edition {
 			source, media, title, address, publish sql.Null[string]
 			normalized                             sql.Null[string]
 			written, importance, topic, topicName  sql.Null[string]
+			follow                                 sql.Null[int64]
 			linkOnly                               sql.Null[bool]
 		)
 		if err := rows.Scan(&id, &edition.Date, &made, &edition.Unread, &story, &inSection, &storyPosition,
-			&written, &importance, &topic, &topicName, &position, &source, &media, &title, &address, &normalized, &publish, &linkOnly); err != nil {
+			&written, &importance, &topic, &topicName, &follow, &position, &source, &media, &title, &address, &normalized, &publish, &linkOnly); err != nil {
 			t.Fatalf("read editions: %v", err)
 		}
 		if id != editionID {
@@ -70,6 +73,7 @@ func Editions(t testing.TB, path, userID string) []store.Edition {
 			}
 			current.Stories = append(current.Stories, store.EditionStory{
 				Section: section, Title: written.V, Importance: importance.V, Topic: topic.V, TopicName: topicName.V, Sentences: texts[story.V],
+				Follow: follow.V,
 			})
 			storyID, articles = story.V, 0
 			storyCount++
@@ -95,7 +99,7 @@ func Editions(t testing.TB, path, userID string) []store.Edition {
 func storedSentences(t testing.TB, db *sql.DB, userID string) map[int64][]store.EditionSentence {
 	t.Helper()
 	rows, err := db.QueryContext(context.Background(),
-		`SELECT s.story_id, s.position, s.text, a.article
+		`SELECT s.story_id, s.position, s.text, s.kind, a.article
 		 FROM edition_sentences s
 		 LEFT JOIN edition_sentence_sources a ON a.story_id = s.story_id AND a.sentence = s.position AND a.user_id = s.user_id
 		 WHERE s.user_id = ? ORDER BY s.story_id, s.position, a.article`, userID)
@@ -109,13 +113,14 @@ func storedSentences(t testing.TB, db *sql.DB, userID string) map[int64][]store.
 			story    int64
 			position int
 			text     string
+			kind     string
 			article  sql.Null[int]
 		)
-		if err := rows.Scan(&story, &position, &text, &article); err != nil {
+		if err := rows.Scan(&story, &position, &text, &kind, &article); err != nil {
 			t.Fatalf("read the sentences of the editions: %v", err)
 		}
 		if position == len(texts[story])+1 {
-			texts[story] = append(texts[story], store.EditionSentence{Text: text})
+			texts[story] = append(texts[story], store.EditionSentence{Text: text, Kind: kindOf(kind)})
 		}
 		if position != len(texts[story]) {
 			t.Fatalf("a sentence at position %d, want %d", position, len(texts[story])+1)
@@ -131,10 +136,19 @@ func storedSentences(t testing.TB, db *sql.DB, userID string) map[int64][]store.
 	return texts
 }
 
+// kindOf is the kind of a sentence as the tests write it: a fact is left empty, as the edition gives
+// it to SaveEdition.
+func kindOf(kind string) string {
+	if kind == store.SentenceFact {
+		return ""
+	}
+	return kind
+}
+
 // AddEdition saves edition for userID, through the store.
 func AddEdition(t testing.TB, st *store.Store, userID string, edition store.Edition) {
 	t.Helper()
-	if err := st.SaveEdition(context.Background(), userID, edition); err != nil {
+	if _, err := st.SaveEdition(context.Background(), userID, edition); err != nil {
 		t.Fatalf("SaveEdition: %v", err)
 	}
 }
@@ -145,6 +159,32 @@ func RefuseEditionWrites(t testing.TB, path string) (allow func()) {
 	t.Helper()
 	const name = "storetest_refuse_edition_article"
 	refuseOn(t, path, "INSERT", "edition_articles", name, "1")
+	return func() {
+		t.Helper()
+		ExecWithoutSequence(t, path, `DROP TRIGGER `+name)
+	}
+}
+
+// RefuseEditionSentenceWrites makes the database at path refuse the sentences of every new edition, as
+// RefuseEditionWrites does its articles.
+func RefuseEditionSentenceWrites(t testing.TB, path string) (allow func()) {
+	t.Helper()
+	const name = "storetest_refuse_edition_sentence"
+	refuseOn(t, path, "INSERT", "edition_sentences", name, "1")
+	return func() {
+		t.Helper()
+		ExecWithoutSequence(t, path, `DROP TRIGGER `+name)
+	}
+}
+
+// RefuseEditionQuietCount makes the database at path refuse the count of the quiet follows of every
+// new edition, the last statement of store.SaveEdition (news-follow design D10), until allow is
+// called: everything else of the edition, its next steps and its quiet mornings included, was written
+// before the refusal.
+func RefuseEditionQuietCount(t testing.TB, path string) (allow func()) {
+	t.Helper()
+	const name = "storetest_refuse_edition_quiet"
+	refuseOn(t, path, "UPDATE OF followed_quiet", "editions", name, "1")
 	return func() {
 		t.Helper()
 		ExecWithoutSequence(t, path, `DROP TRIGGER `+name)

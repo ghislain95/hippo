@@ -149,9 +149,9 @@ eval-prompt: ## Play the prompt eval set, PAID; free estimate with DRY_RUN=1 (CA
 # low strict" also plays the first morning in those ways. Its variables are read as those of eval-prompt;
 # a dry run does not even load the local environment.
 .PHONY: try-edition
-try-edition: ## Play saved mornings through the edition, PAID (0.50 $ over all runs); free estimate with DRY_RUN=1 (ARTICLES, MORNINGS, OUT, COMPARE)
+try-edition: ## Play saved mornings through the edition, PAID (0.50 $ over all runs); free estimate with DRY_RUN=1 (ARTICLES, MORNINGS, OUT, COMPARE, FOLLOW)
 	@cd backend && go build -o bin/tryedition ./cmd/tryedition
-	@args=(-articles "$$ARTICLES" -mornings "$$MORNINGS" -out "$$OUT" $${COMPARE:+-compare "$$COMPARE"} \
+	@args=(-articles "$$ARTICLES" -mornings "$$MORNINGS" -out "$$OUT" $${COMPARE:+-compare "$$COMPARE"} $${FOLLOW:+-follow "$$FOLLOW"} \
 		$(if $(filter-out 0,$(DRY_RUN)),-dry-run)); \
 	$(if $(filter-out 0,$(DRY_RUN)),,$(LOAD_LOCAL_ENV);) backend/bin/tryedition "$${args[@]}"
 

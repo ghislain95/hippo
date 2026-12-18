@@ -45,11 +45,20 @@ export async function editionLinks(db: CacheExecutor, firstDay: string): Promise
   for (const { date } of await heldEditions(db)) {
     const stored = date < firstDay ? null : await editionOf(db, date);
     if (stored !== null) {
-      const { general, tech } = stored.edition;
-      links.push(...[...general, ...tech].flatMap(({ articles }) => articles.map((a) => a.url)));
+      links.push(
+        ...storiesOf(stored.edition).flatMap(({ articles }) => articles.map((a) => a.url)),
+      );
     }
   }
   return links;
+}
+
+/**
+ * Every event of an edition: the next steps of `followed` (news-follow design D5), which a server
+ * older than the app does not answer, then `general` and `tech`.
+ */
+export function storiesOf({ followed, general, tech }: Edition): Edition['general'] {
+  return [...(followed ?? []), ...general, ...tech];
 }
 
 /** A morning of the copy, as the list of the previous ones shows it. */
@@ -63,10 +72,14 @@ export type HeldMornings = {
   checkedMs: number | null;
 };
 
-/** The mornings the copy holds; their events are counted without reading what they tell. */
+/**
+ * The mornings the copy holds; their events are counted without reading what they tell, the next
+ * steps included (news-follow design D14).
+ */
 export async function heldMornings(db: CacheExecutor, day: string): Promise<HeldMornings> {
   const mornings = await db.all<Morning>(
-    `SELECT date, json_array_length(body, '$.general') + json_array_length(body, '$.tech') AS events
+    `SELECT date, json_array_length(body, '$.general') + json_array_length(body, '$.tech')
+       + coalesce(json_array_length(body, '$.followed'), 0) AS events
      FROM editions ORDER BY date DESC`,
   );
   return { day, mornings, checkedMs: await editionsCheckedMs(db) };
@@ -241,12 +254,12 @@ function isRead(head: EditionHead, finished: ReadonlySet<string>): boolean {
   return head.read_at !== null || finished.has(head.date);
 }
 
-const isRecord = (body: unknown): body is Record<string, unknown> =>
+export const isRecord = (body: unknown): body is Record<string, unknown> =>
   typeof body === 'object' && body !== null;
 
-const isText = (body: unknown): body is string => typeof body === 'string';
+export const isText = (body: unknown): body is string => typeof body === 'string';
 
-const isListOf = (check: (element: unknown) => boolean, body: unknown): body is unknown[] =>
+export const isListOf = (check: (element: unknown) => boolean, body: unknown): body is unknown[] =>
   Array.isArray(body) && body.every(check);
 
 function isEditionHead(body: unknown): body is EditionHead {
@@ -264,7 +277,8 @@ function isEditionList(body: unknown): body is components['schemas']['EditionLis
 
 /**
  * A body shaped as the Edition of `date`, down to what a screen draws: one it could not draw would
- * take the app down at each opening.
+ * take the app down at each opening. `followed`, which a server older than the app does not answer,
+ * may be absent (news-follow design D5).
  */
 function isEditionOf(date: string, body: unknown): body is Edition {
   return (
@@ -272,6 +286,7 @@ function isEditionOf(date: string, body: unknown): body is Edition {
     body.date === date &&
     isListOf(isStory, body.general) &&
     isListOf(isStory, body.tech) &&
+    (body.followed === undefined || isListOf(isStep, body.followed)) &&
     isEditionHead(body)
   );
 }
@@ -288,11 +303,27 @@ function isStory(body: unknown): boolean {
   );
 }
 
-function isArticle(body: unknown): boolean {
+/** A next step: an event that names the followed event it continues. */
+function isStep(body: unknown): boolean {
+  return (
+    isStory(body) &&
+    isRecord(body) &&
+    isRecord(body.follow) &&
+    isText(body.follow.id) &&
+    isText(body.follow.since) &&
+    (body.follow.previous === null ||
+      (isRecord(body.follow.previous) &&
+        isText(body.follow.previous.date) &&
+        isText(body.follow.previous.title)))
+  );
+}
+
+export function isArticle(body: unknown): boolean {
   return isRecord(body) && isText(body.media) && isText(body.title) && isText(body.url);
 }
 
-function isSentence(body: unknown): boolean {
+/** A sentence without `kind`, of a server older than the follows, is a fact. */
+export function isSentence(body: unknown): boolean {
   return (
     isRecord(body) &&
     isText(body.text) &&

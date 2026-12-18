@@ -83,8 +83,8 @@ describe('An event unfolds in place, each sentence with its media', () => {
         aStory('Arvenel', {
           articles: articlesOf('La Croix', 'Octet', 'La Dune'),
           sentences: [
-            { text: 'Première phrase.', sources: [1, 2] },
-            { text: 'Seconde phrase.', sources: [2] },
+            { text: 'Première phrase.', kind: 'fact', sources: [1, 2] },
+            { text: 'Seconde phrase.', kind: 'fact', sources: [2] },
           ],
         }),
       ],
@@ -111,7 +111,7 @@ describe('An event unfolds in place, each sentence with its media', () => {
       general: [
         aStory('Arvenel', {
           articles: articlesOf('Octet', 'Octet'),
-          sentences: [{ text: 'Une phrase.', sources: [1, 2] }],
+          sentences: [{ text: 'Une phrase.', kind: 'fact', sources: [1, 2] }],
         }),
       ],
     });
@@ -280,7 +280,10 @@ describe('Only web links are opened', () => {
         ...article,
         url: links[i]!,
       }));
-      const sentences = kind === 'without' ? [] : [{ text: 'Une phrase.', sources: [1, 2, 3] }];
+      const sentences =
+        kind === 'without'
+          ? []
+          : [{ text: 'Une phrase.', kind: 'fact' as const, sources: [1, 2, 3] }];
       await showEdition({ general: [aStory('Arvenel', { articles, sentences })] });
 
       await press(story('Arvenel'));

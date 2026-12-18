@@ -1,5 +1,6 @@
 import { StyleSheet, View } from 'react-native';
 
+import { storiesOf } from '@/features/offline/editions';
 import { useKeptPages } from '@/features/offline/useKept';
 import { tint } from '@/ui/colour';
 import { Icon } from '@/ui/Icon';
@@ -10,6 +11,7 @@ import { useReducedMotion } from '@/ui/useReducedMotion';
 
 import { AiMark } from './AiMark';
 import { EditionSection } from './EditionSection';
+import { FollowedSection } from './FollowedSection';
 import { acceptsAi } from './keep';
 import type { Edition } from './stories';
 import { editionTexts, summaryOf } from './texts';
@@ -25,8 +27,8 @@ type Props = {
 };
 
 /**
- * An edition, whole (RG-122): how much there is to read, its two sections, then its end and what
- * its mark means. Shared by Aujourd'hui and the previous mornings.
+ * An edition, whole (RG-122): how much there is to read, « Tu suis » (RG-129), its two sections,
+ * then its end and what its mark means. Shared by Aujourd'hui and the previous mornings.
  */
 export function EditionView({ edition, title, end, next }: Props) {
   const theme = useTheme();
@@ -34,9 +36,7 @@ export function EditionView({ edition, title, end, next }: Props) {
   const large = useAccessibilityTextSize();
   // Once for the edition: its events read nothing themselves.
   const pages = useKeptPages(edition);
-  const marked = [...edition.general, ...edition.tech].some(({ articles }) =>
-    articles.some(acceptsAi),
-  );
+  const marked = storiesOf(edition).some(({ articles }) => articles.some(acceptsAi));
   return (
     <View style={{ gap: theme.spacing.xl }}>
       <View style={{ gap: theme.spacing.xxs }}>
@@ -54,15 +54,18 @@ export function EditionView({ edition, title, end, next }: Props) {
           {summaryOf(edition)}
         </ThemedText>
       </View>
+      <FollowedSection edition={edition} reducedMotion={reducedMotion} pages={pages} />
       <EditionSection
         of="general"
         stories={edition.general}
+        edition={edition}
         reducedMotion={reducedMotion}
         pages={pages}
       />
       <EditionSection
         of="tech"
         stories={edition.tech}
+        edition={edition}
         reducedMotion={reducedMotion}
         pages={pages}
       />

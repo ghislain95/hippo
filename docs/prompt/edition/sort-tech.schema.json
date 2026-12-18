@@ -8,7 +8,7 @@
   "properties": {
     "events": {
       "type": "array",
-      "description": "Les événements utiles à un sujet suivi, du plus utile au moins utile. Liste vide si rien n'est utile.",
+      "description": "Les événements utiles à un sujet suivi, du plus utile au moins utile, et la suite de chaque histoire suivie qui en a une. Liste vide s'il n'y en a pas.",
       "items": {
         "type": "object",
         "description": "Un fait précis et les articles qui le racontent.",
@@ -25,7 +25,8 @@
             "type": "string",
             "minLength": 1,
             "description": "La key du sujet suivi le plus proche, recopiée de topics."
-          }
+          },
+          "follows": { "type": "integer", "minimum": 1, "description": "Seulement sur la suite d'une histoire de followed : son id, recopié de followed. Champ absent sur tout autre événement." }
         }
       }
     },
@@ -41,7 +42,7 @@
           "article": { "type": "integer", "minimum": 1, "description": "L'id d'un article reçu." },
           "reason": {
             "enum": ["already_told", "price_forecast"],
-            "description": "already_told : aucun fait nouveau par rapport à told. price_forecast : rien d'autre qu'une prévision de cours."
+            "description": "already_told : aucun fait nouveau par rapport à told ou à la dernière étape d'une histoire suivie. price_forecast : rien d'autre qu'une prévision de cours."
           }
         }
       }

@@ -1,9 +1,11 @@
 package store_test
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"reflect"
+	"slices"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -43,6 +45,19 @@ func mark(t *testing.T, st *store.Store, userID, date string) time.Time {
 	return *head.ReadAt
 }
 
+// factsOf is edition as it is read, a sentence saved without a kind a fact (news-follow design D8).
+func factsOf(edition store.Edition) store.Edition {
+	stories := slices.Clone(edition.Stories)
+	for i := range stories {
+		stories[i].Sentences = slices.Clone(stories[i].Sentences)
+		for j := range stories[i].Sentences {
+			stories[i].Sentences[j].Kind = cmp.Or(stories[i].Sentences[j].Kind, store.SentenceFact)
+		}
+	}
+	edition.Stories = stories
+	return edition
+}
+
 func TestEditionHeads(t *testing.T) {
 	t.Run("gives the editions of the user between two dates, both included, the latest first", func(t *testing.T) {
 		st, _, userID, otherID := readingStore(t)
@@ -80,7 +95,7 @@ func TestKeptEdition(t *testing.T) {
 		storetest.AddEdition(t, st, userID, written)
 		storetest.AddEdition(t, st, userID, editionOf("2026-12-15", editionTime))
 		for id, want := range map[string]store.Edition{userID: written, otherID: others} {
-			if got := kept(t, st, id, "2026-12-16"); got.ReadAt != nil || !reflect.DeepEqual(got.Edition, want) {
+			if got := kept(t, st, id, "2026-12-16"); got.ReadAt != nil || !reflect.DeepEqual(got.Edition, factsOf(want)) {
 				t.Errorf("edition\n%+v, want, not read,\n%+v", got, want)
 			}
 		}
