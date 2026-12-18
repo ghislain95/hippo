@@ -2,6 +2,7 @@
 
 - **Statut** : Accepté
 - **Date** : 2026-12-15
+- **Amendé par** : [ADR-0048](0048-copie-des-nouvelles-suivies.md) : le fil d'une nouvelle suivie garde le titre, le média et le lien de ses articles après leur suppression
 
 ## Contexte
 

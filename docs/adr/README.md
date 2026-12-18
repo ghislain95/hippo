@@ -46,10 +46,11 @@ Chaque décision structurante du projet, avec son contexte et les alternatives �
 | [0038](0038-limite-memoire-384-mo.md) | Limite mémoire du conteneur à 384 Mo | Accepté | Infra |
 | [0039](0039-sauvegardes-sur-le-nas.md) | Sauvegardes sur le NAS, sans copie externe | Accepté | Infra, backend |
 | [0040](0040-mise-a-jour-automatique-de-nuit.md) | Mise à jour automatique de nuit sur le NAS | Accepté | Infra |
-| [0041](0041-articles-de-veille-a-part.md) | Les articles de veille sont à part des éléments | Accepté | Données, métier |
+| [0041](0041-articles-de-veille-a-part.md) | Les articles de veille sont à part des éléments | Accepté, ce qui reste d'un article supprimé amendé par 0048 | Données, métier |
 | [0042](0042-categories-sans-profondeur-maximale.md) | Des catégories sans profondeur maximale | Accepté | Métier |
 | [0043](0043-haiku-5-5.md) | Analyse par Claude Haiku 5.5 | Accepté | IA |
 | [0044](0044-edition-en-appels-directs.md) | L'édition est rédigée par des appels directs le matin, sous son propre plafond | Accepté | IA, backend |
 | [0045](0045-legende-des-reels-sans-compte.md) | Reels Instagram : la légende, sans compte | Accepté, outil de la voix choisi par 0047 | Backend |
 | [0046](0046-choix-de-veille-a-l-utilisateur.md) | Les choix de veille appartiennent à l'utilisateur, le catalogue les propose | Accepté | Données, métier, IA |
 | [0047](0047-voix-des-reels-par-voxtral.md) | La voix des reels, transcrite par Voxtral | Accepté | IA, backend |
+| [0048](0048-copie-des-nouvelles-suivies.md) | Une nouvelle suivie garde sa propre copie de ce que les éditions en ont dit | Accepté | Données, métier |

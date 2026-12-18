@@ -60,6 +60,6 @@ The edition tells an event once, then again only with a new fact, and forgets it
 
 ## Questions for Ghislain
 
-One, raised by the adversarial pass of 2026-12-18 (`design.md`, « Open Questions »): may an event of one of the 7 previous mornings be followed, as it may be kept (RG-125)? Recommendation: yes, its thread starting on that morning. The deltas are written that way.
+None left. Raised by the adversarial pass and answered by Ghislain on 2026-12-18: an event of one of the 7 previous mornings may be followed, as it may be kept (RG-125); its thread starts on that morning, and the mornings between are not linked.
 
 User QA: no checklist. Ghislain judges by using the app each morning; the merge needs a clean CI and a clean review.
