@@ -16,7 +16,6 @@ import {
   stories,
   story,
   storyTitles,
-  textsShown,
   today,
   top,
 } from './__fixtures__/edition';
@@ -60,7 +59,7 @@ describe('The edition is scanned by its titles and has an end', () => {
     expect(
       inOrder(
         "L'édition du matin",
-        '4 événements · 1 min de lecture',
+        '4 événements · 1 min · 4 non lues',
         'Tu suis',
         'Port de Lorme : un accord',
         'Actualités',
@@ -79,7 +78,7 @@ describe('« Tu suis » holds the next steps and says what stayed quiet', () => 
     expect(storyTitles()[0]).toBe('Port de Lorme : un accord');
     expect(shown.getByText('Du nouveau depuis hier')).toBeVisible();
     expect(story('Port de Lorme : un accord').props.accessibilityLabel).toMatch(
-      /, du nouveau depuis hier$/,
+      /^Port de Lorme : un accord, du nouveau depuis hier, /,
     );
     expect(
       shown.getByText('Rien de nouveau sur les 2 autres nouvelles que tu suis.'),
@@ -155,7 +154,7 @@ describe('« Tu suis » holds the next steps and says what stayed quiet', () => 
   });
 });
 
-describe('An unfolded next step shows what the media disagree on and what came before', () => {
+describe('The screen of a next step shows what the media disagree on and what came before', () => {
   const lorme = aStep('Port de Lorme : un accord', {
     articles: ['La Dune', 'Octet', 'Le Marais'].map(accepts),
     sentences: [
@@ -177,7 +176,7 @@ describe('An unfolded next step shows what the media disagree on and what came b
 
     await press(story('Port de Lorme : un accord'));
 
-    const drawn = textsShown();
+    const drawn = storyScreenTexts();
     const from = drawn.indexOf('Un accord a été signé mercredi soir.');
     expect(drawn.slice(from, drawn.indexOf(PREVIOUS) + 1)).toEqual([
       'Un accord a été signé mercredi soir.',
@@ -193,13 +192,13 @@ describe('An unfolded next step shows what the media disagree on and what came b
       PREVIOUS,
     ]);
     expect(
-      today().getByRole('header', { name: 'Les médias ne disent pas la même chose' }),
+      top().getByRole('header', { name: 'Les médias ne disent pas la même chose' }),
     ).toBeVisible();
-    expect(today().getByTestId('previous-step').props.accessibilityLabel).toBe(
+    expect(top().getByTestId('previous-step').props.accessibilityLabel).toBe(
       `Avant, hier\u00a0: ${PREVIOUS}`,
     );
 
-    await press(today().getByRole('button', { name: 'Voir le fil, Port de Lorme : un accord' }));
+    await press(top().getByRole('button', { name: 'Voir le fil, Port de Lorme : un accord' }));
 
     expect(app.pathname()).toBe(`/follows/${FOLLOW_ID}`);
     expect(top().getByRole('header', { name: 'Port de Lorme : un accord' })).toBeVisible();
@@ -210,8 +209,8 @@ describe('An unfolded next step shows what the media disagree on and what came b
 
     await press(story('Port de Lorme'));
 
-    expect(today().queryByText('Les médias ne disent pas la même chose')).toBeNull();
-    expect(today().getByText('Hier')).toBeVisible();
+    expect(top().queryByText('Les médias ne disent pas la même chose')).toBeNull();
+    expect(top().getByText('Hier')).toBeVisible();
   });
 
   test('a next step without a step before shows no previous one', async () => {
@@ -220,8 +219,8 @@ describe('An unfolded next step shows what the media disagree on and what came b
     expect(followedSection().getByText('Du nouveau')).toBeVisible();
     await press(story('Port de Lorme'));
 
-    expect(today().queryByTestId('previous-step')).toBeNull();
-    expect(today().getByRole('button', { name: 'Voir le fil, Port de Lorme' })).toBeVisible();
+    expect(top().queryByTestId('previous-step')).toBeNull();
+    expect(top().getByRole('button', { name: 'Voir le fil, Port de Lorme' })).toBeVisible();
   });
 });
 
@@ -254,6 +253,13 @@ describe('The line under the edition opens the followed events', () => {
 /** Every text under `root`, in order. */
 function allIn(root: Parameters<typeof within>[0]): string[] {
   return within(root)
+    .queryAllByText(/.+/)
+    .map((node) => textOf(node));
+}
+
+/** Every text drawn on the screen of the event on top of Aujourd'hui, in order. */
+function storyScreenTexts(): string[] {
+  return within(top().getByTestId('story-screen'))
     .queryAllByText(/.+/)
     .map((node) => textOf(node));
 }

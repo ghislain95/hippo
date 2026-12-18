@@ -1,148 +1,238 @@
+import { useRouter } from 'expo-router';
 import { memo, useState, type Ref } from 'react';
 import { Pressable, StyleSheet, View, type ViewInstance } from 'react-native';
 
 import { FOLLOW_ICON } from '@/features/follow/icon';
 import { followMark } from '@/features/follow/view';
+import type { StoryState } from '@/features/offline/useEditions';
 import { useFollows } from '@/features/offline/useFollows';
+import type { EditionGestures } from '@/features/offline/useGestures';
 import type { KeptPages } from '@/features/offline/useKept';
-import { FoldArrow } from '@/ui/FoldArrow';
+import { ContextMenu, type MenuAction } from '@/ui/ContextMenu';
 import { Icon } from '@/ui/Icon';
+import { menuAccessibility } from '@/ui/menuAccessibility';
 import { useAccessibilityTextSize } from '@/ui/textScale';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
 
-import { foldedText, keptOf } from './keep';
-import type { Edition, EditionStory } from './stories';
-import { StoryText } from './StoryText';
-import { captionOf, labelOf } from './texts';
+import { isKeptHere, keptOf, lineText } from './keep';
+import { MediaInitials } from './MediaInitials';
+import { storyKey } from './navigation';
+import { mediaOf, type Edition, type EditionStory } from './stories';
+import { actionFor, actionTexts, type StoryAction } from './storyActions';
+import { SwipeRow } from './SwipeRow';
+import { labelOf, lineHint, mediaText, overlineOf } from './texts';
+import { useStoryActions } from './useStoryActions';
 
-/** The most lines of a folded title, which may be the 300 characters of an article's. */
-const FOLDED_LINES = 4;
+/** The most lines of a title at a standard text size, which may be the 300 characters of an article's. */
+const TITLE_LINES = 3;
 
 type Props = {
   story: EditionStory;
   /** The edition it was read with (news-follow design D14). */
   edition: Edition;
+  /** Read, and dismissed, as the copy and the queue tell it. */
+  state: StoryState;
   tech: boolean;
   /** The first of its section: on the front page for a topic, and without a line above it. */
   first: boolean;
   /** « À la une » for the first of a topic; never for a next step of « Tu suis ». */
   front?: boolean;
-  reducedMotion: boolean;
   /** The pages of the edition in the library, or about to be; null until it is known. */
   pages: KeptPages | null;
+  /** The action of each side of a swipe (RG-134). */
+  gestures: EditionGestures;
+  reducedMotion: boolean;
+  /** It was just dismissed here (`EditionSection` moves the focus of VoiceOver). */
+  onDismissed?: () => void;
   /** Its button. */
   ref?: Ref<ViewInstance>;
 };
 
 /**
- * An event of an edition (RG-122): its title and its caption as one button, which unfolds what it
- * tells in place. Unfolded as long as it is drawn: nothing is stored. Kept, it says so (RG-125);
- * followed, or a next step, too (RG-128, RG-129).
+ * An event of an edition, on one line (RG-122, edition-redesign design D12): whether it is read, its
+ * overline, its title, its media, whether it is kept or followed, and a chevron; touched, it opens
+ * the screen of the event. It swipes, and a long press or VoiceOver gives every action (RG-134).
  */
 export const StoryRow = memo(function StoryRow({
   story,
   edition,
+  state,
   tech,
   first,
   front = first,
-  reducedMotion,
   pages,
+  gestures,
+  reducedMotion,
+  onDismissed,
   ref,
 }: Props) {
   const theme = useTheme();
+  const router = useRouter();
   const large = useAccessibilityTextSize();
-  const [expanded, setExpanded] = useState(false);
-  const { strong, rest } = captionOf(story, { tech, first: front });
-  const kept = keptOf(story, pages);
-  const mark = kept === null ? null : foldedText(kept);
+  // A plain style for the menu's link (`ContextMenu`): the pressed look by hand.
+  const [pressed, setPressed] = useState(false);
+  const place = { tech, first: front };
+  const kept = pages === null ? null : keptOf(story, pages);
+  const keptMark = kept === null ? null : lineText(kept);
   const { value: follows } = useFollows();
-  const followed = followMark(edition, story, follows ?? null);
-  const marks = [followed, mark].filter((part) => part !== null).length;
+  const mark = followMark(edition, story, follows ?? null);
+  const step = story.follow != null ? mark : null;
+  const followed = story.follow != null ? null : mark;
+  const overline = overlineOf(story, place, step);
+  const unread = !state.read;
+  const { actions, run } = useStoryActions({ story, edition, state, pages, onDismissed });
+
+  const open = () =>
+    router.push({
+      pathname: '/editions/[date]/[story]',
+      params: { date: edition.date, story: storyKey(edition, story) },
+    });
+  const menu: MenuAction[] = [
+    { key: 'open', title: actionTexts.open, icon: 'arrow.up.right.square', onPress: open },
+    ...actions.map((action) => toMenu(action, run)),
+  ];
+  // VoiceOver opens it by activating it: « Ouvrir » is the menu's only.
+  const accessibility = menuAccessibility(menu.slice(1));
 
   return (
-    <View
-      style={{
-        borderTopWidth: first ? 0 : StyleSheet.hairlineWidth,
-        borderTopColor: theme.colors.border,
+    <SwipeRow
+      first={first}
+      reducedMotion={reducedMotion}
+      actions={{
+        right: actionFor(actions, gestures.right),
+        left: actionFor(actions, gestures.left),
       }}
+      onSwiped={run}
     >
-      <Pressable
-        ref={ref}
-        accessibilityRole="button"
-        accessibilityLabel={labelOf(story, { tech, first: front }, mark, followed)}
-        accessibilityState={{ expanded }}
-        onPress={() => setExpanded((before) => !before)}
-        style={({ pressed }) => [
-          styles.row,
-          {
-            gap: theme.spacing.md,
+      <ContextMenu actions={menu}>
+        <Pressable
+          ref={ref}
+          testID="edition-story"
+          accessibilityRole="button"
+          accessibilityLabel={labelOf(story, place, { followed, kept: keptMark, unread }, step)}
+          accessibilityHint={lineHint}
+          {...accessibility}
+          onPress={open}
+          onPressIn={() => setPressed(true)}
+          onPressOut={() => setPressed(false)}
+          style={{
+            ...styles.row,
+            gap: theme.spacing.sm,
             minHeight: theme.sizes.target,
-            paddingHorizontal: theme.spacing.lg,
+            paddingLeft: theme.spacing.sm,
+            paddingRight: theme.spacing.lg,
             paddingVertical: theme.spacing.md,
-            backgroundColor: pressed ? theme.colors.border : undefined,
-          },
-        ]}
-      >
-        <View style={[styles.texts, { gap: theme.spacing.xs }]}>
-          <ThemedText
-            testID="edition-story-title"
-            weight="semibold"
-            numberOfLines={expanded || large ? undefined : FOLDED_LINES}
-          >
-            {story.title}
-          </ThemedText>
-          <View style={[styles.caption, { columnGap: theme.spacing.xs }]}>
-            <ThemedText testID="edition-story-caption" size="caption" color="textMuted">
-              {strong === null ? null : (
-                <ThemedText size="caption" weight="semibold">
-                  {strong}
-                </ThemedText>
-              )}
-              {strong === null ? rest.join(' · ') : ` · ${rest.join(' · ')}`}
-              {marks > 0 ? ' ·' : null}
-            </ThemedText>
-            {followed === null ? null : (
-              <View style={[styles.mark, { gap: theme.spacing.xs }]}>
-                <Icon name={FOLLOW_ICON} color="accent" />
-                <ThemedText size="caption" weight="semibold" color="accent" style={styles.markText}>
-                  {mark === null ? followed : `${followed} ·`}
-                </ThemedText>
-              </View>
-            )}
-            {mark === null ? null : (
-              <View style={[styles.mark, { gap: theme.spacing.xs }]}>
-                <Icon name="bookmark.fill" color="success" />
-                <ThemedText
-                  size="caption"
-                  weight="semibold"
-                  color="success"
-                  style={styles.markText}
-                >
-                  {mark}
-                </ThemedText>
-              </View>
-            )}
+            backgroundColor: pressed ? theme.colors.border : theme.colors.surface,
+          }}
+        >
+          <View style={[styles.dotPlace, { width: theme.sizes.dot, paddingTop: theme.spacing.sm }]}>
+            {unread ? (
+              <View
+                testID="unread-dot"
+                style={{
+                  width: theme.sizes.dot,
+                  height: theme.sizes.dot,
+                  borderRadius: theme.radius.pill,
+                  backgroundColor: theme.colors.accent,
+                }}
+              />
+            ) : null}
           </View>
-        </View>
-        <FoldArrow expanded={expanded} reducedMotion={reducedMotion} />
-      </Pressable>
-      {expanded ? (
-        <StoryText story={story} edition={edition} kept={pages === null ? undefined : kept} />
-      ) : null}
-    </View>
+          <View style={[styles.texts, { gap: theme.spacing.xxs }]}>
+            {overline.length === 0 ? null : (
+              <ThemedText testID="edition-story-overline" size="caption" weight="semibold">
+                {overline.map(({ text, colour }, index) => (
+                  <ThemedText key={text} size="caption" weight="semibold" color={colour}>
+                    {index === 0 ? text : ` · ${text}`}
+                  </ThemedText>
+                ))}
+              </ThemedText>
+            )}
+            <ThemedText
+              testID="edition-story-title"
+              weight={unread ? 'semibold' : 'regular'}
+              color={unread ? 'text' : 'textMuted'}
+              numberOfLines={large ? undefined : TITLE_LINES}
+            >
+              {story.title}
+            </ThemedText>
+            <View
+              style={[
+                styles.marks,
+                {
+                  columnGap: theme.spacing.sm,
+                  rowGap: theme.spacing.xxs,
+                  marginTop: theme.spacing.xxs,
+                },
+              ]}
+            >
+              <View style={[styles.mark, { gap: theme.spacing.xs }]}>
+                <MediaInitials media={mediaOf(story)} />
+                <ThemedText testID="edition-story-media" size="caption" color="textMuted">
+                  {mediaText(story)}
+                </ThemedText>
+              </View>
+              {keptMark === null || kept === null ? null : (
+                <View style={[styles.mark, { gap: theme.spacing.xxs }]}>
+                  <Icon
+                    name={isKeptHere(kept) ? 'bookmark.fill' : 'checkmark'}
+                    color={isKeptHere(kept) ? 'success' : 'textMuted'}
+                  />
+                  <ThemedText
+                    size="caption"
+                    weight="semibold"
+                    color={isKeptHere(kept) ? 'success' : 'textMuted'}
+                    style={styles.markText}
+                  >
+                    {keptMark}
+                  </ThemedText>
+                </View>
+              )}
+              {followed === null ? null : (
+                <View style={[styles.mark, { gap: theme.spacing.xxs }]}>
+                  <Icon name={FOLLOW_ICON} color="accent" />
+                  <ThemedText
+                    size="caption"
+                    weight="semibold"
+                    color="accent"
+                    style={styles.markText}
+                  >
+                    {followed}
+                  </ThemedText>
+                </View>
+              )}
+            </View>
+          </View>
+          <Icon name="chevron.right" />
+        </Pressable>
+      </ContextMenu>
+    </SwipeRow>
   );
 });
+
+/** An action in the menu, and among those of VoiceOver: it does what its swipe does. */
+function toMenu(action: StoryAction, run: (action: StoryAction) => Promise<boolean>): MenuAction {
+  return {
+    key: action.key,
+    title: action.title,
+    icon: action.icon,
+    onPress: () => void run(action),
+  };
+}
 
 const styles = StyleSheet.create({
   row: {
     alignItems: 'center',
     flexDirection: 'row',
   },
+  dotPlace: {
+    alignSelf: 'flex-start',
+  },
   texts: {
     flex: 1,
   },
-  caption: {
+  marks: {
     alignItems: 'center',
     flexDirection: 'row',
     flexWrap: 'wrap',

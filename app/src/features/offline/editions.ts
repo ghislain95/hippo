@@ -4,7 +4,7 @@ import { boundedRequest } from '@/features/offline/boundedRequest';
 import type { CacheDb, CacheExecutor } from '@/features/offline/db/CacheDb';
 import type { EditionReads } from '@/features/offline/queue/EditionReads';
 import type { StoryMarks } from '@/features/offline/queue/StoryMarks';
-import { editionDay, firstEditionDay } from '@/ui/dates';
+import { editionDay, firstEditionDay, shiftDay } from '@/ui/dates';
 
 // The morning editions of the copy (news-today design D4). No log in this module: what an edition
 // tells, its links and its day never leave it (ADR-0027).
@@ -87,8 +87,12 @@ export function storiesOf({ followed, general, tech }: Edition): Edition['genera
 /** A morning of the copy, as the list of the previous ones shows it. */
 export type Morning = { date: string; events: number };
 
-/** What the copy holds of the mornings, for the edition day `day`. */
+/** What the copy holds of the mornings, on a day in Paris. */
 export type HeldMornings = {
+  /**
+   * The day of the edition Aujourd'hui shows (edition-redesign design D7): that day when the copy
+   * holds its edition, else the day before when it holds that one, else that day.
+   */
   day: string;
   /** The latest first, the one of `day` included. */
   mornings: Morning[];
@@ -96,16 +100,27 @@ export type HeldMornings = {
 };
 
 /**
- * The mornings the copy holds; their events are counted without reading what they tell, the next
- * steps included (news-follow design D14).
+ * The mornings the copy holds on `today` (the date in Paris), and the day of the one Aujourd'hui
+ * shows; their events are counted without reading what they tell, the next steps included
+ * (news-follow design D14).
  */
-export async function heldMornings(db: CacheExecutor, day: string): Promise<HeldMornings> {
+export async function heldMornings(db: CacheExecutor, today: string): Promise<HeldMornings> {
   const mornings = await db.all<Morning>(
     `SELECT date, json_array_length(body, '$.general') + json_array_length(body, '$.tech')
        + coalesce(json_array_length(body, '$.followed'), 0) AS events
      FROM editions ORDER BY date DESC`,
   );
-  return { day, mornings, checkedMs: await editionsCheckedMs(db) };
+  return { day: shownDay(today, mornings), mornings, checkedMs: await editionsCheckedMs(db) };
+}
+
+/**
+ * From midnight until the edition of the day is in the copy, the one of the day before (RG-122,
+ * edition-redesign design D7); at most until the end of the day: then neither.
+ */
+export function shownDay(today: string, mornings: readonly Morning[]): string {
+  const yesterday = shiftDay(today, -1);
+  const held = (day: string) => mornings.some(({ date }) => date === day);
+  return !held(today) && held(yesterday) ? yesterday : today;
 }
 
 /**

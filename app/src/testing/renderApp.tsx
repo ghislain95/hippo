@@ -20,6 +20,7 @@ import {
 } from 'react-native';
 
 import { createApiClient, type ApiClient } from '@/api/client';
+import type { components } from '@/api/schema.gen';
 import {
   lastPage,
   type Edition,
@@ -59,8 +60,16 @@ const mockApp: {
   client: ApiClient | null;
   /** The props of each child the context menu was given, in order of drawing. */
   menuChildren: Record<string, unknown>[];
-  /** The titles of the actions of each context menu drawn, by the `testID` of its child. */
-  menuTitles: { testID: unknown; titles: string[] }[];
+  /**
+   * The titles of the actions of each context menu drawn, by the `testID` and the accessibility
+   * label of its child, with what each action does.
+   */
+  menuTitles: {
+    testID: unknown;
+    label: unknown;
+    titles: string[];
+    actions: { title: string; onPress: () => void }[];
+  }[];
   /** What the clipboard gives: its text, empty without any; an error when it cannot be read. */
   clipboard: ClipboardContent;
   /** How many times its content was read: iOS may ask the user at each. */
@@ -111,13 +120,15 @@ jest.mock('@/ui/ContextMenu', () => ({
     actions,
     children,
   }: {
-    actions: { title: string }[];
+    actions: { title: string; onPress: () => void }[];
     children: ReactElement<Record<string, unknown>>;
   }) => {
     mockApp.menuChildren.push(children.props);
     mockApp.menuTitles.push({
       testID: children.props.testID,
+      label: children.props.accessibilityLabel,
       titles: actions.map((action) => action.title),
+      actions,
     });
     return children;
   },
@@ -295,6 +306,8 @@ export type AppOptions = {
    * The same array is listed later: a test changes it in place.
    */
   follows?: Follow[];
+  /** The server's swipe setting, held as the editions are; without it, `404` and the defaults. */
+  gestures?: components['schemas']['EditionGestures'];
   /** When that sync succeeded. */
   syncedAt?: string;
   /** The time the app starts at. */
@@ -338,6 +351,7 @@ export async function renderApp({
   editions = [],
   shopping,
   follows,
+  gestures,
   syncedAt,
   now = NOW,
   initialUrl = '/',
@@ -362,6 +376,7 @@ export async function renderApp({
   h.server.editions.kept = editions;
   h.server.shopping.kept = shopping ?? null;
   h.server.follows.kept = follows ?? null;
+  h.server.gestures.kept = gestures ?? null;
   if (content !== undefined) {
     h.clock.ms = Date.parse(syncedAt ?? now);
     await syncLast(h, content, 'T1');
@@ -946,6 +961,28 @@ export function menuChildStylesOf(testID: string): unknown[] {
 export function menuTitlesOf(testID: string): string[] | null {
   const drawn = mockApp.menuTitles.filter((menu) => menu.testID === testID);
   return drawn.at(-1)?.titles ?? null;
+}
+
+/**
+ * The titles of the native menu drawn last around the child whose accessibility label starts with
+ * `label`, in order; null when none was drawn.
+ */
+export function menuTitlesLabelled(label: string): string[] | null {
+  return lastMenuLabelled(label)?.titles ?? null;
+}
+
+/** Chooses an action of the native menu of the child labelled `label…`, as the long press does. */
+export async function chooseInMenu(label: string, title: string): Promise<void> {
+  const action = lastMenuLabelled(label)?.actions.find((one) => one.title === title);
+  if (action === undefined) {
+    throw new Error(`No menu action ${title} on ${label}`);
+  }
+  await act(async () => action.onPress());
+  await settle(50);
+}
+
+function lastMenuLabelled(label: string) {
+  return mockApp.menuTitles.filter((menu) => String(menu.label).startsWith(label)).at(-1);
 }
 
 /** The fiche's « ⋯ » menu, drawn as plain buttons in jest. */

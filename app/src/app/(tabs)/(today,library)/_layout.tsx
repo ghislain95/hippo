@@ -25,7 +25,9 @@ export default function TabLayout({ segment }: { segment: string }) {
               name="editions/index"
               options={{ title: 'Matins précédents' }}
             />,
-            <Stack.Screen key="edition" name="editions/[date]" options={{ title: '' }} />,
+            <Stack.Screen key="edition" name="editions/[date]/index" options={{ title: '' }} />,
+            // Its title is in the page, whole (edition-redesign design D11).
+            <Stack.Screen key="story" name="editions/[date]/[story]" options={named} />,
             <Stack.Screen key="news" name="news/index" options={{ title: 'Ta veille' }} />,
             // Their name is in the page, whole: a large title would cut it.
             <Stack.Screen key="general" name="news/general" options={named} />,

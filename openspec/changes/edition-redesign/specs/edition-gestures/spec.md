@@ -105,7 +105,7 @@ After an action, a message SHALL say what it did, above the tab bar, with « Ann
 - **THEN** « Lue. » and « Annuler » are no longer shown, and the event is still read
 
 ### Requirement: An impossible action does nothing and says why
-An action that cannot be done SHALL change nothing, queue nothing, and say why, without « Annuler »: « Pas de suivi possible : ses médias refusent l'IA. »; « Tu suis déjà 10 nouvelles. Arrête-en une pour suivre celle-ci. »; « Déjà dans ta bibliothèque. » for a page captured otherwise; « Rien à annuler ici : supprime l'élément depuis sa fiche. » for an item kept that « Annuler » could no longer remove; « Rien à garder dans cet événement. » when no article can be kept (RG-125, RG-128, RG-134).
+An action that cannot be done SHALL change nothing, queue nothing, and say why, without « Annuler »: « Pas de suivi possible : ses médias refusent l'IA. »; « Tu suis déjà 10 nouvelles. Arrête-en une pour suivre celle-ci. »; « Déjà dans ta bibliothèque. » for a page captured otherwise; « Rien à annuler ici : supprime l'élément depuis sa fiche. » for an item kept that « Annuler » could no longer remove; « Annulation impossible : serveur injoignable. Réessaie avec le réseau. » for an item kept and sent, without network (news-keep); « Rien à garder dans cet événement. » when no article can be kept (RG-125, RG-128, RG-134).
 
 #### Scenario: An event of media that refuse the AI is not followed
 - **GIVEN** the setting `{"right":"follow","left":"dismiss"}`, and an event whose articles are all `link_only`

@@ -25,22 +25,23 @@ function useEngine(): SyncEngine {
 }
 
 /**
- * The mornings of the copy for an edition day, and the edition of that day with the state of its
- * events, the marks waiting laid over (edition-redesign design D14), read together.
+ * The mornings of the copy on `today` (the date in Paris), and the edition Aujourd'hui shows, of
+ * `today` or of the day before (edition-redesign design D7), with the state of its events, the marks
+ * waiting laid over (D14), read together.
  */
 export function useEditionOfDay(
-  day: string,
+  today: string,
 ): CopyQuery<HeldMornings & { edition: ShownEdition | null }> {
   const engine = useEngine();
-  return useCopyQuery(['editions', day], async (db) => ({
-    ...(await heldMornings(db, day)),
-    edition: await engine.shownEdition(day),
-  }));
+  return useCopyQuery(['editions', today], async (db) => {
+    const held = await heldMornings(db, today);
+    return { ...held, edition: await engine.shownEdition(held.day) };
+  });
 }
 
-/** The mornings of the copy alone. */
-export function useMornings(day: string): CopyQuery<HeldMornings> {
-  return useCopyQuery(['mornings', day], (db) => heldMornings(db, day));
+/** The mornings of the copy alone, on `today`. */
+export function useMornings(today: string): CopyQuery<HeldMornings> {
+  return useCopyQuery(['mornings', today], (db) => heldMornings(db, today));
 }
 
 /** An edition of the copy with the state of its events; null when it does not hold it. */

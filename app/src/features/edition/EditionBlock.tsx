@@ -3,9 +3,10 @@ import { useEffect, useRef } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { lineText } from '@/features/follow/texts';
-import type { HeldMornings, StoredEdition } from '@/features/offline/editions';
+import type { HeldMornings } from '@/features/offline/editions';
 import { listedFollows } from '@/features/follow/view';
 import { activeCount } from '@/features/offline/follows';
+import type { ShownEdition } from '@/features/offline/useEditions';
 import { useFollows } from '@/features/offline/useFollows';
 import { Icon } from '@/ui/Icon';
 import { Notice } from '@/ui/Notice';
@@ -13,12 +14,12 @@ import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
 
 import { MorningEdition } from './MorningEdition';
-import { shownEdition } from './shown';
-import { editionTexts, missingTexts } from './texts';
+import { blockState } from './shown';
+import { awaitedText, editionTexts } from './texts';
 
 type Props = {
   now: number;
-  held: HeldMornings & { edition: StoredEdition | null };
+  held: HeldMornings & { edition: ShownEdition | null };
   /** « J'ai terminé » was pressed. */
   onFinished: () => void;
   /** The edition shown gave way to another, or to none, or was read on the other iPhone. */
@@ -26,14 +27,15 @@ type Props = {
 };
 
 /**
- * What Aujourd'hui shows of the morning editions (RG-122, RG-124): the one of the edition day, or
- * what is known of it, then the ways to the followed events (RG-128), when there is any, to the
+ * What Aujourd'hui shows of the morning editions (RG-122, RG-124): the one of the day, or the one of
+ * yesterday until it is there, under what is known of it from 05:00 (edition-redesign design D7),
+ * or that alone; then the ways to the followed events (RG-128), when there is any, to the
  * previous mornings and to « Ta veille ». Nothing before any edition.
  */
 export function EditionBlock({ now, held, onFinished, onChanged }: Props) {
   const theme = useTheme();
   const router = useRouter();
-  const shown = shownEdition(now, held);
+  const shown = blockState(now, held);
   const { edition: stored } = held;
   // Those the list shows, and counts.
   const follows = listedFollows(useFollows().value ?? []);
@@ -53,8 +55,13 @@ export function EditionBlock({ now, held, onFinished, onChanged }: Props) {
   }
   return (
     <View testID="edition" style={{ gap: theme.spacing.sm }}>
+      {shown.kind === 'edition' && shown.awaited !== null ? (
+        <Notice icon="newspaper" text={awaitedText(shown.awaited, true)} />
+      ) : null}
       {shown.kind === 'missing' ? (
-        <Notice icon="newspaper" text={missingTexts[shown.why]} />
+        shown.why === null ? null : (
+          <Notice icon="newspaper" text={awaitedText(shown.why, false)} />
+        )
       ) : stored === null ? (
         <Notice icon="newspaper" text={editionTexts.gone} />
       ) : (

@@ -32,7 +32,12 @@ type Outcome = WriteOutcome<unknown> | { kind: 'worked' } | { kind: 'analysed' }
 export function useUndoKeep(
   { item, capture }: KeptPage,
   onUndo: (undoing: boolean) => void,
-): { undo: () => void; undoing: boolean } {
+): {
+  undo: () => void;
+  /** The same, telling whether the news item is kept no more. */
+  undone: () => Promise<boolean>;
+  undoing: boolean;
+} {
   const { removeCapture } = useCaptureActions();
   const { isUndoable } = useKeeping();
   const { forgetItem } = useItemWrites();
@@ -87,23 +92,26 @@ export function useUndoKeep(
     return itemGone('delete', outcome);
   };
 
-  const undo = async () => {
+  const undo = async (): Promise<boolean> => {
     if (pressed.current) {
-      return;
+      return false;
     }
     pressed.current = true;
     onUndo(true);
     try {
-      if (!(await remove())) {
+      const removed = await remove();
+      if (!removed) {
         onUndo(false);
       }
+      return removed;
     } catch {
       onUndo(false);
       tell({ title: keepTexts.notUndone, message: keepTexts.notUndoneHint });
+      return false;
     } finally {
       pressed.current = false;
     }
   };
 
-  return { undo: () => void undo(), undoing: isPending };
+  return { undo: () => void undo(), undone: undo, undoing: isPending };
 }

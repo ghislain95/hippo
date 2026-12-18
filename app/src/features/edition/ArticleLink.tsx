@@ -4,10 +4,7 @@ import { isOpenable } from '@/ui/links';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
 
-import { AiMark } from './AiMark';
-import { acceptsAi } from './keep';
 import type { NamedArticle } from './stories';
-import { editionTexts } from './texts';
 
 type Props = {
   named: NamedArticle;
@@ -18,15 +15,11 @@ type Props = {
 
 /**
  * An article of an event, opened outside the app; plain text when its link is not a web one (RG-02).
- * Its medium is marked when it accepts the AI (RG-122).
  */
 export function ArticleLink({ named: { article, name }, withTitle = false, onOpen }: Props) {
   const theme = useTheme();
   const openable = isOpenable(article.url);
-  const marked = acceptsAi(article) === true;
-  const label = [name, marked ? editionTexts.markLabel : null, article.title]
-    .filter((part) => part !== null)
-    .join(', ');
+  const label = `${name}, ${article.title}`;
   const nameColour = withTitle || !openable ? 'textMuted' : 'accent';
   const content = (
     <>
@@ -41,7 +34,6 @@ export function ArticleLink({ named: { article, name }, withTitle = false, onOpe
         >
           {name}
         </ThemedText>
-        {marked ? <AiMark /> : null}
       </View>
     </>
   );

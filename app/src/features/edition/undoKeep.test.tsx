@@ -12,7 +12,15 @@ import { createItemWrites } from '@/features/offline/itemWrites';
 import { captureConsole } from '@/testing/captureConsole';
 import { writeAnswers } from '@/testing/fakeWrites';
 import { act } from 'expo-router/testing-library';
-import { alertsShown, inLibraryList, openList, press, pressTab, settle } from '@/testing/renderApp';
+import {
+  alertsShown,
+  goBack,
+  inLibraryList,
+  openList,
+  press,
+  pressTab,
+  settle,
+} from '@/testing/renderApp';
 
 import { focused, setFontScale, story, top } from './__fixtures__/edition';
 import {
@@ -109,10 +117,9 @@ describe('Keeping can be undone while nothing would be lost', () => {
     await press(top().getByRole('button', { name: 'Voir les 2 autres' }));
     for (const { title } of items) {
       await press(story(`Actualité ${title}`));
+      expect([controls('Ouvrir').length, controls('Annuler').length]).toEqual([1, 0]);
+      await goBack();
     }
-
-    expect(controls('Ouvrir')).toHaveLength(items.length);
-    expect(controls('Annuler')).toEqual([]);
   });
 
   test('A capture whose answer was lost is undone whole', async () => {
@@ -237,12 +244,13 @@ describe('Keeping can be undone while nothing would be lost', () => {
       ...news(),
       { ...arvenel([accepts('La Dune')]), title: 'Corval' },
     ]);
-    await press(story('Arvenel'));
     await press(story('Corval'));
     const held = app.writes.hold();
     app.writes.answer(held.answer);
     await press(top().getByRole('button', { name: 'Annuler, Corval' }));
     expect(app.writes.requests).toHaveLength(1);
+    await goBack();
+    await press(story('Arvenel'));
 
     await press(top().getByRole('button', { name: 'Annuler, Arvenel' }));
 

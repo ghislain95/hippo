@@ -12,7 +12,7 @@ import { useCopyGate } from '@/features/offline/useCopyGate';
 import { useEditionOfDay } from '@/features/offline/useEditions';
 import { BudgetAlert } from '@/features/settings/BudgetAlert';
 import { useStats } from '@/features/settings/useStats';
-import { editionDay, formatToday } from '@/ui/dates';
+import { formatToday, parisTime } from '@/ui/dates';
 import { Screen } from '@/ui/Screen';
 import { ScrollToTop } from '@/ui/ScrollToTop';
 import { StateMessage } from '@/ui/StateMessage';
@@ -37,7 +37,7 @@ export function TodayScreen() {
   const theme = useTheme();
   const now = useNow();
   const today = useToday();
-  const editions = useEditionOfDay(editionDay(now));
+  const editions = useEditionOfDay(parisTime(now).date);
   const gate = useCopyGate(today.unavailable);
   const { stats } = useStats();
   const router = useRouter();

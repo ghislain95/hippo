@@ -31,14 +31,14 @@ Tests first: each scenario is one test, written, seen failing, then made to pass
 
 ## 5. App: the list and the swipes
 
-- [ ] 5.1 Spike on the iPhone 18 Pro simulator (D8): `useSwipe` on one `StoryRow` in Aujourd'hui's `ScrollView`; horizontal swipe without vertical drift, vertical scroll untouched, no swipe during momentum. Write the outcome in `design.md` D8. If neither shape holds: stop and ask Ghislain (new dependency).
-- [ ] 5.2 `shown.ts` and `MorningEdition`, `EditionBlock` (D7): the seven scenarios of « The screen says what it knows of the edition of the day », the four of « The previous mornings stay readable », the three of « Another edition brings the screen back to its top ».
-- [ ] 5.3 `StoryRow` as a line, `MediaInitials`, `summaryOf` (D12); `StoryText`, `SourceLinks`, `AiMark` and their tests removed. The four scenarios of « The edition is scanned by its titles and has an end », the two of « A line tells whether its event is read », the three of « An event says that it is in the library », the five of « Tu suis… », the four of « What is missing is said without filling », the five of « J'ai terminé… », and « The importance is told soberly » still green.
-- [ ] 5.4 `EditionSection` and `DismissedLine` (D12): the three scenarios of « A surplus is folded, never thrown away », the four of « A dismissed event leaves the list and can be put back ».
-- [ ] 5.5 `storyActions.ts` (pure) and `useStoryActions` (D9): unit tests of each action and reason.
-- [ ] 5.6 `ui/Toast.tsx`, `ToastProvider` (D10): the four scenarios of « Each action says what it did, with « Annuler » ».
-- [ ] 5.7 `SwipeRow` on the lines, `ContextMenu`, `menuAccessibility` (D8, D9): the four scenarios of « A swipe beyond a third of the line… », the four of « Each action toggles… », the four of « An impossible action… », the two of « A long press gives every action », the one of « VoiceOver reaches every action… », the three of « Swipes are offered in the list of an edition only ».
-- [ ] 5.8 Accessibility of the list: the four scenarios of « The list of the edition is usable with VoiceOver and at any text size ».
+- [x] 5.1 Spike on the iPhone 18 Pro simulator (D8): `useSwipe` on one `StoryRow` in Aujourd'hui's `ScrollView`; horizontal swipe without vertical drift, vertical scroll untouched, no swipe during momentum. Write the outcome in `design.md` D8. If neither shape holds: stop and ask Ghislain (new dependency).
+- [x] 5.2 `shown.ts` and `MorningEdition`, `EditionBlock` (D7): the seven scenarios of « The screen says what it knows of the edition of the day », the four of « The previous mornings stay readable », the three of « Another edition brings the screen back to its top ».
+- [x] 5.3 `StoryRow` as a line, `MediaInitials`, `summaryOf` (D12); `StoryText`, `SourceLinks`, `AiMark` and their tests removed. The four scenarios of « The edition is scanned by its titles and has an end », the two of « A line tells whether its event is read », the three of « An event says that it is in the library », the five of « Tu suis… », the four of « What is missing is said without filling », the five of « J'ai terminé… », and « The importance is told soberly » still green.
+- [x] 5.4 `EditionSection` and `DismissedLine` (D12): the three scenarios of « A surplus is folded, never thrown away », the four of « A dismissed event leaves the list and can be put back ».
+- [x] 5.5 `storyActions.ts` (pure) and `useStoryActions` (D9): unit tests of each action and reason.
+- [x] 5.6 `ui/Toast.tsx`, `ToastProvider` (D10): the four scenarios of « Each action says what it did, with « Annuler » ».
+- [x] 5.7 `SwipeRow` on the lines, `ContextMenu`, `menuAccessibility` (D8, D9): the four scenarios of « A swipe beyond a third of the line… », the four of « Each action toggles… », the four of « An impossible action… », the two of « A long press gives every action », the one of « VoiceOver reaches every action… », the three of « Swipes are offered in the list of an edition only ».
+- [x] 5.8 Accessibility of the list: the four scenarios of « The list of the edition is usable with VoiceOver and at any text size ».
 - [ ] 5.9 `docs/spec-v1.md` (« Application mobile »: Aujourd'hui), `docs/dev/conventions-app.md` (« Glisser une ligne »: the swipe of a row). `code-reviewer`, `/web-design-guidelines`, `/review-animations` on the slice, then the commit.
 
 ## 6. App: the screen of the event

@@ -249,7 +249,43 @@ export function anEdition(date: Edition['date'], overrides: Partial<Edition> = {
     tech: [],
     ...overrides,
   };
-  return { ...edition, story_states: overrides.story_states ?? statesOf(edition) };
+  const named = withOwnIds(edition);
+  return { ...named, story_states: overrides.story_states ?? statesOf(named) };
+}
+
+/**
+ * Each event of an edition with an `id` of its own, as the server numbers them: an id given twice
+ * (every `anEditionStory` has 1) is replaced by the next free one, in the order of the edition; an
+ * event without id (a server older than the marks) keeps none. The same edition built twice has the
+ * same ids.
+ */
+function withOwnIds(edition: Edition): Edition {
+  // A test may leave `followed` out, as a server older than the follows.
+  const followed: EditionStory[] | undefined = edition.followed;
+  const all = [...(followed ?? []), ...edition.general, ...edition.tech];
+  const ids = all.flatMap((story: EditionStory | null) =>
+    typeof story?.id === 'number' ? [story.id] : [],
+  );
+  let next = Math.max(0, ...ids) + 1;
+  const seen = new Set<number>();
+  const own = (stories: EditionStory[]) =>
+    stories.map((story: EditionStory | null) => {
+      if (story === null || typeof story.id !== 'number') {
+        return story;
+      }
+      if (!seen.has(story.id)) {
+        seen.add(story.id);
+        return story;
+      }
+      seen.add(next);
+      return { ...story, id: next++ };
+    }) as EditionStory[];
+  return {
+    ...edition,
+    ...(followed === undefined ? {} : { followed: own(followed) }),
+    general: own(edition.general),
+    tech: own(edition.tech),
+  };
 }
 
 /**

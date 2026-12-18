@@ -7,7 +7,7 @@ import { AccessibilityInfo, Linking } from 'react-native';
 
 import { aFollow, aFollowStep } from '@/features/offline/__fixtures__/builders';
 import { tearDown } from '@/features/offline/__fixtures__/harness';
-import { allTexts, press, textOf, within } from '@/testing/renderApp';
+import { allTexts, goBack, press, textOf, within } from '@/testing/renderApp';
 import { writeAnswers } from '@/testing/fakeWrites';
 
 import { setFontScale, showEdition, story, top } from '@/features/edition/__fixtures__/edition';
@@ -125,6 +125,7 @@ describe('The list of the followed events tells what moved', () => {
     await showEdition(server.options().editions ?? [], server.options());
     await press(story('Lorme'));
     await pressAndWait(control('Ne plus suivre'));
+    await goBack();
     await press(story('Corval'));
     await pressAndWait(top().getByRole('button', { name: 'Suivre, Corval' }));
 

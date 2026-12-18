@@ -8,7 +8,7 @@ import { AccessibilityInfo } from 'react-native';
 
 import { anEdition } from '@/features/offline/__fixtures__/builders';
 import { tearDown } from '@/features/offline/__fixtures__/harness';
-import { alertsShown, press } from '@/testing/renderApp';
+import { alertsShown, goBack, press } from '@/testing/renderApp';
 
 import {
   DAY,
@@ -79,7 +79,7 @@ describe('An event is followed from its unfolded text', () => {
     expect([shows('Suivie'), shows(HERE)]).toEqual([true, true]);
 
     const app = await showFollowing(server, { content: undefined, relaunch: first });
-    expect(story('Lorme').props.accessibilityLabel).toMatch(/, suivie$/);
+    expect(story('Lorme').props.accessibilityLabel).toMatch(/, suivie, non lue$/);
     await press(story('Lorme'));
     expect([shows('Suivie'), shows(HERE)]).toEqual([true, true]);
     await server.up(app);
@@ -118,7 +118,7 @@ describe('An event is followed from its unfolded text', () => {
     server.follows.push(followOf('2026-12-15', 2, { quiet_mornings: 1 }));
     await sync(app);
 
-    expect(corval().props.accessibilityLabel).toMatch(/, suivie$/);
+    expect(corval().props.accessibilityLabel).toMatch(/, suivie, non lue$/);
     expect(shows('Suivie')).toBe(true);
     await press(corval());
     expect([shows('Depuis le 15 décembre'), offers('Ne plus suivre')]).toEqual([true, true]);
@@ -152,6 +152,7 @@ describe('« Suivre » says when it cannot follow', () => {
     app.writes.networkOff = true;
     await press(story('Lorme'));
     await pressAndWait(control('Suivre'));
+    await goBack();
     await press(story('Corval'));
 
     await pressAndWait(control('Suivre'));

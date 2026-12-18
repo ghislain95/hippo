@@ -1,7 +1,7 @@
 // The texts of the morning edition (news-today design D6, D7). Pure.
 import { NO_BREAK_SPACE } from '@/features/library/itemText';
 
-import type { ShownEdition } from './shown';
+import type { Awaited } from './shown';
 import { eventsOf, mediaOf, type Edition, type EditionStory } from './stories';
 
 export const editionTexts = {
@@ -23,11 +23,6 @@ export const editionTexts = {
   news: 'Régler ta veille',
   noPastMorning: 'Aucun matin précédent.',
   gone: "Cette édition n'est plus disponible.",
-  byAi: "Texte rédigé par l'IA à partir des médias cités.",
-  byMedia: "Titres des médias, sans texte de l'IA.",
-  /** What the mark beside a medium means, then as VoiceOver reads it after its name. */
-  mark: "Média qui accepte l'IA",
-  markLabel: "accepte l'IA",
 } as const;
 
 /** « Tu suis », the next steps of the followed events (news-follow design D14, RG-129). */
@@ -71,8 +66,6 @@ export const keepTexts = {
   keepLink: 'Garder le lien',
   otherMedium: 'Autre média',
   kept: 'Gardée',
-  /** A page captured otherwise, folded then unfolded. */
-  foldedOther: 'Dans ta bibliothèque',
   other: 'Déjà dans ta bibliothèque',
   open: 'Ouvrir',
   undo: 'Annuler',
@@ -138,22 +131,42 @@ export const morningTexts = {
   },
 } as const;
 
-export const missingTexts: Record<Extract<ShownEdition, { kind: 'missing' }>['why'], string> = {
-  awaited: NEXT,
-  late: "L'édition de ce matin n'est pas encore arrivée.",
-  none: "Pas d'édition aujourd'hui.",
-};
+/**
+ * What is known of the edition of the day while the copy does not hold it, above the one of
+ * yesterday (`yesterday`) or alone (RG-122, edition-redesign design D7).
+ */
+export function awaitedText(why: Awaited, yesterday: boolean): string {
+  switch (why) {
+    case 'awaited':
+      return yesterday ? `${AWAITED} En attendant, celle d'hier.` : AWAITED;
+    case 'late':
+      return "L'édition de ce matin n'est pas encore arrivée.";
+    case 'none':
+      return "Pas d'édition aujourd'hui.";
+  }
+}
+
+const AWAITED = `L'édition de ce matin arrive vers 6${NO_BREAK_SPACE}h${NO_BREAK_SPACE}15.`;
 
 /** « Aucun événement », « 1 événement », « 16 événements ». */
 export function eventCount(count: number): string {
   return count === 0 ? 'Aucun événement' : `${count} ${count < 2 ? 'événement' : 'événements'}`;
 }
 
-/** « 16 événements · 6 min de lecture ». */
-export function summaryOf(edition: Edition): string {
+/**
+ * « 9 événements · 5 min · 6 non lues » (RG-122): every event of the edition, the dismissed ones
+ * included, then how many are not read; nothing of the reading time when the server does not tell
+ * it, nor of the unread when none is left.
+ */
+export function summaryOf(edition: Edition, unread: number): string {
   const minutes = edition.reading_minutes;
-  const events = eventCount(eventsOf(edition));
-  return minutes === null ? events : `${events} · ${minutes}${NO_BREAK_SPACE}min de lecture`;
+  return [
+    eventCount(eventsOf(edition)),
+    minutes === null ? null : `${minutes}${NO_BREAK_SPACE}min`,
+    unread === 0 ? null : `${unread}${NO_BREAK_SPACE}${unread < 2 ? 'non lue' : 'non lues'}`,
+  ]
+    .filter((part) => part !== null)
+    .join(' · ');
 }
 
 /** What an edition without event says, and whether its sources are the reason (RG-114). */
@@ -167,54 +180,97 @@ export const seeOthers = (count: number) => `Voir les ${count} autres`;
 /** Where an event is: in which section, and whether it opens it. */
 export type Place = { tech: boolean; first: boolean };
 
-/**
- * Under the title of an event: its importance, the two highest levels only, or its topic, which
- * stand out; then « À la une » and its media (RG-117, RG-118). A level the app does not know says
- * nothing.
- */
-export function captionOf(
-  story: EditionStory,
-  { tech, first }: Place,
-): { strong: string | null; rest: string[] } {
-  const media = mediaOf(story);
-  const told = media.length === 1 ? media : [`${media.length} médias`];
-  if (tech) {
-    return { strong: story.topic, rest: story.topic !== null && first ? [FRONT, ...told] : told };
-  }
-  return { strong: importanceOf(story), rest: told };
-}
+/** A word above the title of an event, and its colour. */
+export type OverlinePart = {
+  text: string;
+  colour: 'danger' | 'warning' | 'accent' | 'textMuted';
+};
 
 const FRONT = 'À la une';
 
-function importanceOf({ importance }: EditionStory): string | null {
-  switch (importance) {
+/**
+ * Above the title of an event (edition-redesign design D12): « Majeur » and « Important » only
+ * (RG-117), or its topic and « À la une » (RG-118); for a next step, what it brings (`step`,
+ * RG-129). A level the app does not know says nothing.
+ */
+export function overlineOf(
+  story: EditionStory,
+  { tech, first }: Place,
+  step: string | null = null,
+): OverlinePart[] {
+  if (step !== null) {
+    return [{ text: step, colour: 'accent' }];
+  }
+  if (tech) {
+    return story.topic === null
+      ? []
+      : [
+          { text: story.topic, colour: 'accent' },
+          ...(first ? [{ text: FRONT, colour: 'textMuted' as const }] : []),
+        ];
+  }
+  switch (story.importance) {
     case 'major':
-      return 'Majeur';
+      return [{ text: 'Majeur', colour: 'danger' }];
     case 'important':
-      return 'Important';
+      return [{ text: 'Important', colour: 'warning' }];
     default:
-      return null;
+      return [];
   }
 }
 
+/** « Octet » for the only medium, « 3 médias » for several (RG-119). */
+export function mediaText(story: EditionStory): string {
+  const media = mediaOf(story);
+  return media.length === 1 ? media[0]! : `${media.length}${NO_BREAK_SPACE}médias`;
+}
+
+/** What a line says besides its title and overline. */
+export type LineMarks = {
+  /** « Suivie »; null when it is not followed, and for a next step, which says it above. */
+  followed?: string | null;
+  /** « Gardée » or « Déjà dans ta bibliothèque ». */
+  kept?: string | null;
+  unread?: boolean;
+};
+
+const lowered = (text: string) => `${text.charAt(0).toLowerCase()}${text.slice(1)}`;
+
 /**
- * An event as VoiceOver reads it: its whole title, then its caption, whether it is followed or a
- * next step, and where it is kept.
+ * A line as VoiceOver reads it (edition-screen, « The list of the edition is usable with
+ * VoiceOver »): its whole title, its overline, its media, whether it is followed or kept, and
+ * « non lue ». A topic keeps its capital.
  */
 export function labelOf(
   story: EditionStory,
   place: Place,
-  kept: string | null = null,
-  followed: string | null = null,
+  { followed = null, kept = null, unread = false }: LineMarks = {},
+  step: string | null = null,
 ): string {
-  const { strong, rest } = captionOf(story, place);
+  const overline = overlineOf(story, place, step).map(({ text }) =>
+    place.tech && step === null && text === story.topic ? text : lowered(text),
+  );
   return [
     story.title,
-    place.tech ? strong : strong?.toLowerCase(),
-    ...rest.map((part) => (part === FRONT ? part.toLowerCase() : part)),
-    followed?.toLowerCase(),
-    kept?.toLowerCase(),
+    ...overline,
+    mediaText(story),
+    followed === null ? null : lowered(followed),
+    kept === null ? null : lowered(kept),
+    unread ? 'non lue' : null,
   ]
-    .filter((part) => part != null)
+    .filter((part) => part !== null)
     .join(', ');
 }
+
+/** « 1 écartée · Revoir », « 2 écartées · Revoir » (RG-133). */
+export const dismissedCount = (count: number) =>
+  `${count}${NO_BREAK_SPACE}${count < 2 ? 'écartée' : 'écartées'}`;
+
+/** The dismissed events of a section (edition-redesign design D12). */
+export const dismissedTexts = {
+  review: 'Revoir',
+  putBack: 'Remettre',
+} as const;
+
+/** What a line tells VoiceOver it does when activated. */
+export const lineHint = "Ouvre l'événement.";

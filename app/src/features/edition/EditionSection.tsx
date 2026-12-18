@@ -1,14 +1,17 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { stateOf, type StoryStates } from '@/features/offline/useEditions';
+import type { EditionGestures } from '@/features/offline/useGestures';
 import type { KeptPages } from '@/features/offline/useKept';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
-import { useFocusWhen } from '@/ui/useFocusWhen';
 
+import { DismissedLine } from './DismissedLine';
 import { surplusOf, type Edition, type EditionStory } from './stories';
 import { StoryRow } from './StoryRow';
 import { editionTexts, seeOthers } from './texts';
+import { lineKey, useLineFocus } from './useLineFocus';
 
 /** How many events a section shows before « Voir les N autres » (RG-122). */
 const SHOWN = { general: 6, tech: 4 } as const;
@@ -16,22 +19,41 @@ const SHOWN = { general: 6, tech: 4 } as const;
 type Props = {
   of: keyof typeof SHOWN;
   stories: EditionStory[];
-  /** The edition they are of, for « Suivre » (news-follow design D14). */
+  /** The edition they are of, for « Suivre » (news-follow design D14) and the marks. */
   edition: Edition;
+  states: StoryStates;
+  gestures: EditionGestures;
   reducedMotion: boolean;
   pages: KeptPages | null;
 };
 
-/** A section of an edition: its title, its events, its surplus folded; empty, it says so. */
-export function EditionSection({ of, stories, edition, reducedMotion, pages }: Props) {
+/**
+ * A section of an edition (RG-122, RG-133, edition-redesign design D12): its title, one card of its
+ * events but those dismissed, its surplus folded, then how many are dismissed and « Revoir »; empty,
+ * it says so.
+ */
+export function EditionSection({
+  of,
+  stories,
+  edition,
+  states,
+  gestures,
+  reducedMotion,
+  pages,
+}: Props) {
   const theme = useTheme();
   const [whole, setWhole] = useState(false);
-  // The first of the others takes the place of the button that showed them.
-  const firstOther = useFocusWhen(whole);
   const texts = editionTexts[of];
-  const surplus = whole ? 0 : surplusOf(stories.length, SHOWN[of]);
-  const shown = surplus === 0 ? stories : stories.slice(0, SHOWN[of]);
+  const kept = stories.filter((story) => !stateOf(states, story).dismissed);
+  const dismissed = stories.filter((story) => stateOf(states, story).dismissed);
+  // The six shown are six not dismissed.
+  const surplus = whole ? 0 : surplusOf(kept.length, SHOWN[of]);
+  const shown = surplus === 0 ? kept : kept.slice(0, SHOWN[of]);
   const titlesOnly = stories.length > 0 && stories.every(({ sentences }) => sentences.length === 0);
+  const { lines, dismissedAt, endLine } = useLineFocus(
+    shown.map(lineKey),
+    whole ? SHOWN[of] : null,
+  );
 
   return (
     <View style={{ gap: theme.spacing.sm }}>
@@ -63,15 +85,19 @@ export function EditionSection({ of, stories, edition, reducedMotion, pages }: P
         >
           {shown.map((story, index) => (
             <StoryRow
-              // An edition never changes once made: the place of an event is its own.
-              key={index}
-              ref={index === SHOWN[of] ? firstOther : undefined}
+              // An event is named by its id; an older server gives none, and its edition never
+              // changes once made.
+              key={lineKey(story, index)}
+              ref={lines[index]}
               story={story}
               edition={edition}
+              state={stateOf(states, story)}
               tech={of === 'tech'}
               first={index === 0}
-              reducedMotion={reducedMotion}
               pages={pages}
+              gestures={gestures}
+              reducedMotion={reducedMotion}
+              onDismissed={dismissedAt[index]}
             />
           ))}
           {surplus === 0 ? null : (
@@ -93,6 +119,15 @@ export function EditionSection({ of, stories, edition, reducedMotion, pages }: P
                 {seeOthers(surplus)}
               </ThemedText>
             </Pressable>
+          )}
+          {dismissed.length === 0 ? null : (
+            <DismissedLine
+              ref={endLine}
+              stories={dismissed}
+              edition={edition}
+              first={shown.length === 0}
+              reducedMotion={reducedMotion}
+            />
           )}
         </View>
       )}

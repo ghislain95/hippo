@@ -1929,17 +1929,25 @@ Code et conventions : [conventions de l'appli, « Swift de l'extension »](dev/c
 
 Change `news-today` (E8-03, 16 décembre 2026), RG-122 à RG-124. Tout vient de la [copie locale](#éditions-du-matin-dans-la-copie), donc se lit hors ligne. Textes et cas exacts : spec OpenSpec `edition-screen`. Code : [conventions de l'appli](dev/conventions-app.md#organisation).
 
-**Le bloc d'Aujourd'hui** — sous « Revue de la nuit », au-dessus de « Reprendre la lecture » et « À lire ».
+**Le bloc d'Aujourd'hui** — sous « Revue de la nuit », au-dessus de « Reprendre la lecture » et « À lire ». Liste groupée depuis le change `edition-redesign` (E8-07, 18 décembre 2026, RG-122, RG-123, RG-133, RG-134) ; textes et cas exacts : specs OpenSpec `edition-screen` et `edition-gestures`.
 
-- **En-tête** : « L'édition du matin », puis « 16 événements · 6 min de lecture ».
-- **Événement replié** : son titre, puis une ligne. En Actualités : « Majeur » ou « Important », et les médias. Dans Ta veille : le thème, « À la une » pour le premier, et les médias. Les médias sont un nombre (« 3 médias »), ou le nom du seul.
-- **Événement déplié** : chaque phrase suivie de ses médias, puis « Aussi dans » pour les articles qu'aucune phrase ne cite. Deux articles d'un même média se distinguent : « Octet », « Octet (2) ». Plusieurs événements peuvent être dépliés ensemble.
-- **Surplus** : « Voir les 3 autres », au-delà de 6 Actualités et de 4 événements de Ta veille ; jamais pour un seul.
+- **En-tête** : « L'édition du matin », puis « 9 événements · 5 min · 6 non lues ». Le premier nombre compte tous les événements, suites et écartés compris ; le dernier, ceux qui restent non lus, et disparaît à zéro.
+- **Une carte par section, une ligne par événement**, séparées par un filet, dans l'ordre de l'édition. Une ligne : un point bleu tant qu'il n'est pas lu ; au-dessus du titre, « Majeur » (rouge) ou « Important » (orange) en Actualités, le thème (couleur d'accent) et « À la une » pour le premier de Ta veille, « Du nouveau depuis hier » pour une suite ; le titre, sur trois lignes au plus aux tailles standard, entier aux tailles d'accessibilité ; les initiales de trois de ses médias et « 3 médias », ou le nom du seul ; « Gardée » (vert), « Déjà dans ta bibliothèque » ou « Suivie » ; un chevron. Aucune phrase.
+- **Lu** : le point disparaît, le titre passe en gris et en graisse normale, la ligne garde sa place. L'état vient de la copie et des marques qui attendent dans la file ([état des événements](#éditions-du-matin-dans-la-copie)).
+- **Toucher une ligne** ouvre l'écran de l'événement (`editions/[date]/[story]`), poussé dans la pile de l'onglet, d'Aujourd'hui comme d'un matin précédent. Un appui long ouvre le menu natif ; VoiceOver lit la ligne comme un seul bouton (« titre, important, 5 médias, gardée, non lue », indice « Ouvre l'événement. ») et offre les mêmes actions que le menu, sauf « Ouvrir ».
+- **Écartés** (« Pas pour moi », RG-133) : la ligne quitte sa section ; au bas de la carte, « 2 écartées · Revoir » montre leurs titres, chacun avec « Remettre », qui le remet à sa place, toujours lu. Une section entièrement écartée ne montre que cette ligne. VoiceOver va sur la ligne qui a pris la place de l'écarté, ou sur « Revoir ».
+- **Surplus** : « Voir les 3 autres », au-delà de 6 Actualités et de 4 événements de Ta veille non écartés ; jamais pour un seul.
 - **Section vide** : « Rien de marquant. » ou « Rien d'utile à tes thèmes. ». Section sans aucune phrase : « Les titres seuls, sans texte rédigé. ».
-- **Qui a écrit le texte** (change `news-keep`) : un événement déplié dit « Texte rédigé par l'IA à partir des médias cités. », ou « Titres des médias, sans texte de l'IA. ».
-- **Fin** : « C'est tout pour ce matin », « Prochaine édition vers 6 h 15. », le sens de la pastille, puis « J'ai terminé ».
-- **Pastille** (RG-122, change `news-keep`) : elle suit le nom de chaque média qui accepte l'IA. La fin de l'édition dit ce qu'elle veut dire : « Média qui accepte l'IA ». VoiceOver lit « accepte l'IA » après le nom.
-- **Lien** : l'article s'ouvre hors de l'appli. Un lien qui n'est ni `http` ni `https` est un simple texte. Un échec se dit : « Impossible d'ouvrir l'article. ».
+- **Fin** : « C'est tout pour ce matin », « Prochaine édition vers 6 h 15. », puis « J'ai terminé ». La pastille « accepte l'IA » et sa légende ont disparu.
+
+**Gestes sur une ligne** (RG-134, change `edition-redesign`) — dans la liste d'une édition seulement (Aujourd'hui et un matin précédent).
+
+- **Glisser** vers la droite ou vers la gauche montre sous la ligne la couleur, l'icône et le mot de l'action du côté : « Lue » / « Non lue » (accent), « Garder » / « Ne plus garder » (vert), « Suivre » / « Ne plus suivre » (accent), « Pas pour moi » (gris). Relâchée au-delà du tiers de sa largeur, la ligne fait l'action ; avant, elle revient. Un côté réglé sur « aucune » ne bouge pas. Par défaut : lue à droite, « Pas pour moi » à gauche ; sinon le réglage que la copie tient. « Pas pour moi » fait sortir la ligne en glissant. Avec « Réduire les animations », la ligne va droit à sa place finale.
+- **Menu (appui long)** : « Ouvrir », « Marquer lue » ou « Marquer non lue », « Garder » ou « Ne plus garder », « Suivre » ou « Ne plus suivre », « Pas pour moi », quel que soit le réglage. Une édition sans identifiants (serveur plus ancien) n'offre ni lu, ni non lu, ni « Pas pour moi ».
+- **Message** : au-dessus de la barre d'onglets, 5 s (10 s avec VoiceOver), annoncé, avec « Annuler » : « Lue. », « Non lue. », « Gardée : La Dune, fiche la nuit prochaine. », « Gardée : Le Cap, sans fiche. », « Gardée sur cet iPhone : partira au retour du réseau. », « Plus gardée. », « Suivie. », « Plus suivie. », « Écartée. ». Le suivant remplace le précédent. « Annuler » remet l'événement comme avant ; celui de « Suivre » arrête la nouvelle suivie (RG-128).
+- **Impossible** : rien n'est fait ni mis en file, le message dit pourquoi, sans « Annuler » : « Pas de suivi possible : ses médias refusent l'IA. », « Tu suis déjà 10 nouvelles. Arrête-en une pour suivre celle-ci. », « Déjà dans ta bibliothèque. », « Rien à annuler ici : supprime l'élément depuis sa fiche. », « Rien à garder dans cet événement. ».
+
+**L'écran de l'événement** (RG-122, change `edition-redesign`) — en cours : il montre pour l'instant le titre, ce que dit une suite, « Garder » et « Suivre » ci-dessous ; la section 6 du change apporte le reste (qui a écrit le texte, les étiquettes des phrases, les médias, « Pas pour moi », « Précédente » et « Suivante », la marque lue à l'ouverture).
 
 **« Garder »** (RG-125, change `news-keep`, E8-04, 17 décembre 2026) — au bas d'un événement déplié, pour l'édition du jour comme pour les matins précédents.
 
@@ -1964,17 +1972,19 @@ Change `news-today` (E8-03, 16 décembre 2026), RG-122 à RG-124. Tout vient de 
 - **Rien n'est stocké** : l'état est lu dans la copie et dans la file à chaque changement, comme pour « Garder ». Une édition d'un serveur plus ancien (sans `followed`) n'offre pas « Suivre ».
 - **VoiceOver** : après « Suivre », le focus va sur « Suivie » ; après « Ne plus suivre », sur « Suivre » ; une synchronisation ne le prend jamais. Le libellé d'un événement replié dit « suivie », ou « du nouveau depuis hier » pour une suite.
 
-**« J'ai terminé »** (RG-123) — l'édition se replie aussitôt sur « Édition du matin lue », et l'écran remonte en haut. Toucher cette ligne la rouvre sur place, sans « J'ai terminé ». La marque part par la [file d'écritures](#éditions-lues). Si l'iPhone ne peut pas la garder, l'édition se déplie de nouveau.
+**« J'ai terminé »** (RG-123) — l'édition se replie aussitôt sur « Édition du matin lue », ses événements non lus deviennent lus, et l'écran remonte en haut. Toucher cette ligne la rouvre sur place, sans « J'ai terminé ». La marque part par la [file d'écritures](#éditions-lues). Si l'iPhone ne peut pas la garder, l'édition se déplie de nouveau.
 
-**Ce que le bloc montre**, à l'heure de Paris :
+**Ce que le bloc montre**, à l'heure de Paris (change `edition-redesign`, RG-122 : l'édition d'hier reste jusqu'à l'arrivée de celle du jour) :
 
 | Dans la copie | Avant 5 h | À partir de 5 h |
 | --- | --- | --- |
-| l'édition du [jour d'édition](glossary.md#veille), à lire | « L'édition d'hier », entière, qui finit par « Fin de l'édition » | « L'édition du matin », entière |
-| la même, lue | « Édition d'hier lue » | « Édition du matin lue » |
-| la même, sans événement | « Un jour calme : rien à raconter. » ou « Les sources n'ont pas pu être lues. », sans « J'ai terminé » | de même |
-| pas celle-là, mais une autre des 7 derniers jours | « Prochaine édition vers 6 h 15. » | de même jusqu'à 6 h 15, puis « L'édition de ce matin n'est pas encore arrivée. » ; « Pas d'édition aujourd'hui. » si le serveur l'a confirmé après midi |
+| l'édition du jour, à lire | « L'édition du matin », entière | de même |
+| pas celle du jour, mais celle d'hier | « L'édition d'hier », entière, qui finit par « Fin de l'édition » ; lue : « Édition d'hier lue » | la même, sous « L'édition de ce matin arrive vers 6 h 15. En attendant, celle d'hier. » jusqu'à 6 h 15, puis « L'édition de ce matin n'est pas encore arrivée. » ; « Pas d'édition aujourd'hui. » si le serveur l'a confirmé après midi |
+| l'édition montrée, sans événement | « Un jour calme : rien à raconter. » ou « Les sources n'ont pas pu être lues. », sans « J'ai terminé » | de même |
+| ni celle du jour ni celle d'hier, mais une autre des 7 derniers jours | rien de l'édition, seulement les lignes du bloc | « L'édition de ce matin arrive vers 6 h 15. » jusqu'à 6 h 15, puis les deux autres phrases, seules |
 | aucune des 7 derniers jours | rien | rien |
+
+« J'ai terminé » marque l'édition montrée, donc celle d'hier quand c'est elle. « Matins précédents » ne la liste pas.
 
 L'heure est relue à minuit et au retour au premier plan : une appli laissée ouverte à 5 h change au retour suivant.
 
