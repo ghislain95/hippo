@@ -67,8 +67,8 @@ Tests first: each scenario is one test, written, seen failing, then made to pass
 
 ## 9. Integration checks
 
-- [ ] 9.1 `make check` is green; no log in the app's folders touched; `git diff` of `infra/`, `app/package.json` and `backend/go.mod` is empty.
-- [ ] 9.2 On the simulator (iPhone 18 Pro), against a local backend with fictional editions and follows: follow, stop, take up again, without network then with it; « Tu suis » with a step, a disagreement and the quiet line; the list and the thread; light, dark, the largest text size.
+- [x] 9.1 `make check` is green; no log in the app's folders touched; `git diff` of `infra/`, `app/package.json` and `backend/go.mod` is empty.
+- [x] 9.2 On the simulator (iPhone 18 Pro), against a local backend with fictional editions and follows: follow, stop, take up again, without network then with it; « Tu suis » with a step, a disagreement and the quiet line; the list and the thread; light, dark, the largest text size.
 - [ ] 9.3 `code-reviewer`, `/web-design-guidelines` on the diff, findings settled, then `/opsx:verify`.
 - [ ] 9.4 Just before merging: `main` merged into the branch, the numbers of the migration, the contract, the ADR, the prompts, the copy and the queue settled against `main` and the open pull requests, the CI green again.
 - [ ] 9.5 `/dod-check` passes (make check green, definition of done in docs/dev/workflow.md)
