@@ -5,12 +5,19 @@ import { useAccessibilityTextSize } from '@/ui/textScale';
 import { useTheme } from '@/ui/theme/useTheme';
 
 /** The bottom of an event, under a line: side by side, or one under the other at the large sizes. */
-export function KeepBox({ children }: { children: ReactNode }) {
+export function KeepBox({
+  children,
+  testID = 'keep-row',
+}: {
+  children: ReactNode;
+  /** `follow-box` for « Suivre » (news-follow design D14). */
+  testID?: string;
+}) {
   const theme = useTheme();
   const large = useAccessibilityTextSize();
   return (
     <View
-      testID="keep-row"
+      testID={testID}
       style={[
         large ? styles.column : styles.row,
         {

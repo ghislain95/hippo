@@ -4,6 +4,7 @@ import {
   formatAgo,
   formatCopyDate,
   formatDateAlone,
+  formatDayOfMonth,
   formatMonth,
   formatNextMonthStart,
   formatSyncedAt,
@@ -11,6 +12,7 @@ import {
   formatWhen,
   nextMidnight,
   parisTime,
+  shiftDay,
   startOfWeek,
 } from '@/ui/dates';
 import { phoneInTokyo, phoneInUtc } from '@/testing/phoneInUtc';
@@ -242,5 +244,30 @@ describe('A moment alone', () => {
     ['2026-12-19T10:00:00+01:00', '19 décembre'],
   ])('%s', (ms, expected) => {
     expect(formatWhen(at(ms), now)).toBe(expected);
+  });
+});
+
+describe('A day of a followed event (news-follow design D14)', () => {
+  test.each([
+    ['2026-12-15', '15 décembre'],
+    ['2027-01-01', '1er janvier'],
+    ['2026-02-30', null],
+    ['hier', null],
+  ])('%s is written %s, whatever the time zone', (date, expected) => {
+    const back = phoneInTokyo();
+    try {
+      expect(formatDayOfMonth(date)).toBe(expected);
+    } finally {
+      back();
+    }
+  });
+
+  test.each([
+    ['2026-12-10', 30, '2027-01-09'],
+    ['2026-12-17', 9, '2026-12-26'],
+    ['2026-03-29', 1, '2026-03-30'],
+    ['2026-01-01', -1, '2025-12-31'],
+  ])('%s and %d days make %s', (date, days, expected) => {
+    expect(shiftDay(date, days)).toBe(expected);
   });
 });

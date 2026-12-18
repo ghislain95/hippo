@@ -15,7 +15,7 @@ export function mediaOf({ articles }: EditionStory): string[] {
 }
 
 /** The articles of the event, those of one medium told apart by their rank. */
-export function articlesOf({ articles }: EditionStory): NamedArticle[] {
+export function articlesOf({ articles }: Pick<EditionStory, 'articles'>): NamedArticle[] {
   const seen = new Map<string, number>();
   return articles.map((article) => {
     const rank = (seen.get(article.media) ?? 0) + 1;
@@ -24,11 +24,20 @@ export function articlesOf({ articles }: EditionStory): NamedArticle[] {
   });
 }
 
+/** A sentence of an event, with the articles it comes from. */
+export type ToldSentence = {
+  text: string;
+  /** `disagreement` in a next step only (RG-129); a sentence of an older server is a fact. */
+  kind: 'fact' | 'disagreement';
+  articles: NamedArticle[];
+};
+
 /** The sentences of the event, each with the articles it comes from (RG-119). */
-export function sentencesOf(story: EditionStory): { text: string; articles: NamedArticle[] }[] {
+export function sentencesOf(story: Pick<EditionStory, 'sentences' | 'articles'>): ToldSentence[] {
   const articles = articlesOf(story);
-  return story.sentences.map(({ text, sources }) => ({
+  return story.sentences.map(({ text, kind, sources }) => ({
     text,
+    kind: kind === 'disagreement' ? 'disagreement' : 'fact',
     // Positions from 1; one that is no article is left out.
     articles: [...new Set(sources)].flatMap((source) => articles[source - 1] ?? []),
   }));
@@ -48,8 +57,10 @@ export function surplusOf(count: number, limit: number): number {
   return count - limit >= 2 ? count - limit : 0;
 }
 
-export function eventsOf({ general, tech }: Edition): number {
-  return general.length + tech.length;
+/** Its events, the next steps of « Tu suis » included (news-follow design D14). */
+export function eventsOf({ followed, general, tech }: Edition): number {
+  // `followed` is missing from an edition of a server older than the follows.
+  return (followed?.length ?? 0) + general.length + tech.length;
 }
 
 /** An edition with something to read that was not finished: an empty one is not (RG-122). */

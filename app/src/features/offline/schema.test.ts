@@ -34,7 +34,7 @@ describe("The copy's schema is versioned and never blocks the app", () => {
   test('A new copy is created at the current version', async () => {
     const db = await openTestCopy(tempFolder());
 
-    expect(SCHEMA_VERSION).toBe(5);
+    expect(SCHEMA_VERSION).toBe(6);
     expect(await schemaVersion(db)).toBe(SCHEMA_VERSION);
     // 2 is INCREMENTAL: a replaced copy frees its space (D3).
     expect(await db.first('PRAGMA auto_vacuum')).toEqual({ auto_vacuum: 2 });

@@ -30,6 +30,41 @@ export const editionTexts = {
   markLabel: "accepte l'IA",
 } as const;
 
+/** « Tu suis », the next steps of the followed events (news-follow design D14, RG-129). */
+export const followedTexts = {
+  title: 'Tu suis',
+  disagreement: 'Les médias ne disent pas la même chose',
+  yesterday: 'Hier',
+  thread: 'Voir le fil',
+} as const;
+
+/** The step before a next step, as VoiceOver reads it: « Avant, hier : <its title> ». */
+export const previousLabel = (day: string, title: string) =>
+  `Avant, ${day.charAt(0).toLowerCase()}${day.slice(1)}${NO_BREAK_SPACE}: ${title}`;
+
+/**
+ * The line under « Tu suis »: how many followed events had nothing new, or that the AI could not
+ * look (`followed_quiet` null); null when nothing is to be said, and for an edition of a server
+ * older than the follows (`undefined`).
+ */
+export function quietLine(quiet: number | null | undefined, steps: number): string | null {
+  if (quiet === undefined || quiet === 0) {
+    return null;
+  }
+  if (quiet === null) {
+    const which = steps > 0 ? 'des autres nouvelles' : 'des nouvelles';
+    return `L'IA n'a pas pu chercher la suite ${which} que tu suis.`;
+  }
+  if (steps > 0) {
+    return quiet === 1
+      ? "Rien de nouveau sur l'autre nouvelle que tu suis."
+      : `Rien de nouveau sur les ${quiet}${NO_BREAK_SPACE}autres nouvelles que tu suis.`;
+  }
+  return quiet === 1
+    ? 'Rien de nouveau sur la nouvelle que tu suis.'
+    : `Rien de nouveau sur les ${quiet}${NO_BREAK_SPACE}nouvelles que tu suis.`;
+}
+
 /** Keeping a news item (news-keep design D5 to D7, RG-125). */
 export const keepTexts = {
   keep: 'Garder',
@@ -162,13 +197,22 @@ function importanceOf({ importance }: EditionStory): string | null {
   }
 }
 
-/** An event as VoiceOver reads it: its whole title, then its caption, and where it is kept. */
-export function labelOf(story: EditionStory, place: Place, kept: string | null = null): string {
+/**
+ * An event as VoiceOver reads it: its whole title, then its caption, whether it is followed or a
+ * next step, and where it is kept.
+ */
+export function labelOf(
+  story: EditionStory,
+  place: Place,
+  kept: string | null = null,
+  followed: string | null = null,
+): string {
   const { strong, rest } = captionOf(story, place);
   return [
     story.title,
     place.tech ? strong : strong?.toLowerCase(),
     ...rest.map((part) => (part === FRONT ? part.toLowerCase() : part)),
+    followed?.toLowerCase(),
     kept?.toLowerCase(),
   ]
     .filter((part) => part != null)

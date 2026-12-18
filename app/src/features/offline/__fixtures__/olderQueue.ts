@@ -1,7 +1,8 @@
-// A queue of version 1, as the builds before app-capture created it (design D1), one of version 2, as
-// those before news-today did, and one of version 3, as those before shopping-list did: the SQL
-// below is what they shipped, frozen here apart from the app's migrations, so that editing a shipped
-// entry fails a test. The state of a test is then written by the app's own methods (testing.md).
+// A queue of version 1, as the builds before app-capture created it (design D1), one of version 2,
+// as those before news-today did, one of version 3, as those before shopping-list did, and one of
+// version 4, as those before news-follow did: the SQL below is what they shipped, frozen here apart
+// from the app's migrations, so that editing a shipped entry fails a test. The state of a test is
+// then written by the app's own methods (testing.md).
 import { join } from 'node:path';
 
 import type { CacheDb } from '@/features/offline/db/CacheDb';
@@ -51,6 +52,15 @@ const VERSION_3 = `
     accepted_ms INTEGER
   ) STRICT;`;
 
+/** Never edited: what version 4 of `queueSchema.ts` added, at commit 5df0c93. */
+const VERSION_4 = `
+  CREATE TABLE shopping_changes (
+    seq INTEGER PRIMARY KEY AUTOINCREMENT,
+    id TEXT NOT NULL UNIQUE,
+    body TEXT NOT NULL,
+    written_ms INTEGER NOT NULL
+  ) STRICT;`;
+
 /** Creates the queue of version 1 in `folder`, bound to `fingerprint`; the test closes it. */
 export function createQueueVersion1(folder: string, fingerprint: string): Promise<CacheDb> {
   return createQueue(folder, fingerprint, [VERSION_1]);
@@ -64,6 +74,11 @@ export function createQueueVersion2(folder: string, fingerprint: string): Promis
 /** Creates the queue of version 3, as `createQueueVersion1`. */
 export function createQueueVersion3(folder: string, fingerprint: string): Promise<CacheDb> {
   return createQueue(folder, fingerprint, [VERSION_1, VERSION_2, VERSION_3]);
+}
+
+/** Creates the queue of version 4, as `createQueueVersion1`. */
+export function createQueueVersion4(folder: string, fingerprint: string): Promise<CacheDb> {
+  return createQueue(folder, fingerprint, [VERSION_1, VERSION_2, VERSION_3, VERSION_4]);
 }
 
 async function createQueue(

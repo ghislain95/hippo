@@ -1,5 +1,6 @@
 import { Stack } from 'expo-router';
 
+import { listTexts as followTexts } from '@/features/follow/texts';
 import { TabStack } from '@/features/navigation/TabStack';
 import { listTexts } from '@/features/shopping/texts';
 
@@ -30,6 +31,13 @@ export default function TabLayout({ segment }: { segment: string }) {
             <Stack.Screen key="general" name="news/general" options={named} />,
             <Stack.Screen key="topic" name="news/topic/[id]" options={named} />,
             <Stack.Screen key="feed" name="news/feed/[id]" options={named} />,
+            <Stack.Screen
+              key="follows"
+              name="follows/index"
+              options={{ title: followTexts.title }}
+            />,
+            // Its title is in the page, whole, as those of « Ta veille ».
+            <Stack.Screen key="thread" name="follows/[id]" options={named} />,
           ]
         : [
             <Stack.Screen key="library" name="library" options={{ title: 'Bibliothèque' }} />,

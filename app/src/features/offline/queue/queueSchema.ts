@@ -1,7 +1,7 @@
 import type { CacheDb, CacheExecutor } from '@/features/offline/db/CacheDb';
 
 /** The schema version of the queue this build creates (`PRAGMA user_version`, design D2). */
-export const QUEUE_VERSION = 4;
+export const QUEUE_VERSION = 5;
 
 /**
  * The migrations, in order: entry n brings a queue from version n to n + 1. A later version adds
@@ -64,6 +64,19 @@ const MIGRATIONS: readonly string[] = [
     body TEXT NOT NULL,
     written_ms INTEGER NOT NULL
   ) STRICT;`,
+  // Entry 5 (news-follow design D13), the gestures on the followed events, one row each, in the
+  // order made: `follow_id` is the identifier the app chose, or the one the server answered for the
+  // same event; `body` is the JSON sent, exactly; `accepted_ms` is null until the server accepted
+  // it, the row then kept until a refresh of the follows started later.
+  `
+  CREATE TABLE follow_writes (
+    seq INTEGER PRIMARY KEY AUTOINCREMENT,
+    follow_id TEXT NOT NULL,
+    kind TEXT NOT NULL CHECK (kind IN ('follow', 'stop', 'resume')),
+    body TEXT NOT NULL,
+    written_ms INTEGER NOT NULL,
+    accepted_ms INTEGER
+  ) STRICT;`,
 ];
 
 /**
@@ -96,7 +109,7 @@ export async function openQueue(db: CacheDb, fingerprint: string): Promise<void>
       // The images of these captures have no row any more: the engine deletes them (D7, D8).
       await tx.exec(`
         DELETE FROM writes; DELETE FROM captures; DELETE FROM edition_reads;
-        DELETE FROM shopping_changes;`);
+        DELETE FROM shopping_changes; DELETE FROM follow_writes;`);
     }
     await tx.run('UPDATE queue_state SET fingerprint = ? WHERE id = 1', [fingerprint]);
   });

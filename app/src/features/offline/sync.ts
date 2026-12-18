@@ -27,6 +27,12 @@ import {
   showRead,
 } from '@/features/offline/editions';
 import { FollowUp } from '@/features/offline/followUp';
+import {
+  refreshFollows,
+  shownFollows,
+  type EventPlace,
+  type ShownFollow,
+} from '@/features/offline/follows';
 import { normalizeUrl } from '@/features/offline/normalizeUrl';
 import { recomputeOverlay } from '@/features/offline/overlay';
 import type { CaptureFiles } from '@/features/offline/queue/captureFiles';
@@ -36,6 +42,7 @@ import {
   type QueuedCapture,
 } from '@/features/offline/queue/CaptureQueue';
 import { EditionReads } from '@/features/offline/queue/EditionReads';
+import { FollowWrites } from '@/features/offline/queue/FollowWrites';
 import { ShoppingQueue } from '@/features/offline/queue/ShoppingQueue';
 import { WriteQueue } from '@/features/offline/queue/WriteQueue';
 import { Replayer, type Refusal } from '@/features/offline/replay';
@@ -138,8 +145,8 @@ export type ShownShoppingList = {
 };
 
 /**
- * The copy, and its queue of item writes, captures, finished editions and changes of the shopping
- * list, opened together.
+ * The copy, and its queue of item writes, captures, finished editions, changes of the shopping list
+ * and gestures on the followed events, opened together.
  */
 export type Stores = {
   db: CacheDb;
@@ -147,7 +154,11 @@ export type Stores = {
   captures: CaptureQueue;
   editionReads: EditionReads;
   shopping: ShoppingQueue;
+  follows: FollowWrites;
 };
+
+/** An event of an edition to follow, as a creation names it (news-follow design D3). */
+export type FollowedEvent = EventPlace & { date: string; madeAt: string };
 
 type Deferred = { promise: Promise<void>; resolve: () => void };
 
@@ -363,6 +374,38 @@ export class SyncEngine {
     await showRead(db, [date]);
     this.applied();
     this.requestReplay();
+  };
+
+  /**
+   * « Suivre » (RG-128, news-follow design D13), online or not: the queue under a new identifier,
+   * then the screens told, then the replay asked. Answers that identifier; rejects when the copy is
+   * unavailable.
+   */
+  follow = async ({ date, madeAt, section, position }: FollowedEvent): Promise<string> => {
+    const { captures, follows } = await this.requireStores();
+    const nowMs = this.now();
+    const id = await captures.newId(nowMs);
+    await follows.follow({ id, date, made_at: madeAt, section, position }, nowMs);
+    this.applied();
+    this.requestReplay();
+    return id;
+  };
+
+  /**
+   * « Ne plus suivre », or a taking up again (RG-128), online or not, as `follow`. Rejects when the
+   * copy is unavailable.
+   */
+  changeFollow = async (id: string, stopped: boolean): Promise<void> => {
+    const { follows } = await this.requireStores();
+    await follows.change(id, stopped, this.now());
+    this.applied();
+    this.requestReplay();
+  };
+
+  /** The followed events as the screens show them; none when the copy is unavailable. */
+  follows = async (): Promise<ShownFollow[]> => {
+    const stores = await this.stores();
+    return stores === null ? [] : shownFollows(stores);
   };
 
   /**
@@ -624,6 +667,7 @@ export class SyncEngine {
           captures: new CaptureQueue(queueDb),
           editionReads: new EditionReads(queueDb),
           shopping: new ShoppingQueue(queueDb),
+          follows: new FollowWrites(queueDb),
         };
         // Repairs an app killed between a write of the queue and its write of the copy (D5).
         // A failure leaves the copy as the sync wrote it; the next write of an item redoes it.
@@ -714,21 +758,30 @@ export class SyncEngine {
     }
   }
 
+  /**
+   * The editions, then the followed events (news-follow design D13), whose steps come with them: a
+   * refresh of the editions that fails does not keep the follows from being asked.
+   */
   private async refreshEditions(signal: AbortSignal): Promise<void> {
     const stores = await this.stores();
     if (stores === null || signal.aborted) {
       return;
     }
-    await refreshEditions({
+    const common = {
       db: stores.db,
-      reads: stores.editionReads,
       client: this.options.client,
       signal,
       timeoutMs: this.timeoutMs,
-      now: this.now,
       tick: () => this.tick(),
       changed: () => this.applied(),
-    });
+    };
+    // Silent, as any failure of what follows a sync: the next one makes up for it.
+    await refreshEditions({ ...common, reads: stores.editionReads, now: this.now }).catch(
+      () => undefined,
+    );
+    if (!signal.aborted) {
+      await refreshFollows({ ...common, writes: stores.follows });
+    }
   }
 
   private async runOnce(run: Run): Promise<void> {

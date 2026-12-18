@@ -2,7 +2,11 @@ import { useRouter } from 'expo-router';
 import { useEffect, useRef } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { lineText } from '@/features/follow/texts';
 import type { HeldMornings, StoredEdition } from '@/features/offline/editions';
+import { listedFollows } from '@/features/follow/view';
+import { activeCount } from '@/features/offline/follows';
+import { useFollows } from '@/features/offline/useFollows';
 import { Icon } from '@/ui/Icon';
 import { Notice } from '@/ui/Notice';
 import { ThemedText } from '@/ui/ThemedText';
@@ -23,14 +27,16 @@ type Props = {
 
 /**
  * What Aujourd'hui shows of the morning editions (RG-122, RG-124): the one of the edition day, or
- * what is known of it, then the ways to the previous ones and to « Ta veille ». Nothing before any
- * edition.
+ * what is known of it, then the ways to the followed events (RG-128), when there is any, to the
+ * previous mornings and to « Ta veille ». Nothing before any edition.
  */
 export function EditionBlock({ now, held, onFinished, onChanged }: Props) {
   const theme = useTheme();
   const router = useRouter();
   const shown = shownEdition(now, held);
   const { edition: stored } = held;
+  // Those the list shows, and counts.
+  const follows = listedFollows(useFollows().value ?? []);
   // What is unfolded belongs to one edition; the same day may be made again.
   const version = stored === null ? null : `${stored.edition.date} ${stored.edition.made_at}`;
 
@@ -60,6 +66,13 @@ export function EditionBlock({ now, held, onFinished, onChanged }: Props) {
           onReadElsewhere={onChanged}
         />
       )}
+      {follows.length === 0 ? null : (
+        <BlockLink
+          label={lineText(activeCount(follows))}
+          highlighted
+          onPress={() => router.navigate('/follows')}
+        />
+      )}
       {shown.others ? (
         <BlockLink label={editionTexts.pastMornings} onPress={() => router.navigate('/editions')} />
       ) : null}
@@ -68,8 +81,18 @@ export function EditionBlock({ now, held, onFinished, onChanged }: Props) {
   );
 }
 
-/** A line under the edition, which opens another screen of the tab. */
-function BlockLink({ label, onPress }: { label: string; onPress: () => void }) {
+/**
+ * A line under the edition, which opens another screen of the tab; the followed events stand out.
+ */
+function BlockLink({
+  label,
+  highlighted = false,
+  onPress,
+}: {
+  label: string;
+  highlighted?: boolean;
+  onPress: () => void;
+}) {
   const theme = useTheme();
   return (
     <Pressable
@@ -85,10 +108,15 @@ function BlockLink({ label, onPress }: { label: string; onPress: () => void }) {
         },
       ]}
     >
-      <ThemedText size="callout" color="textMuted" style={styles.linkText}>
+      <ThemedText
+        size="callout"
+        color={highlighted ? 'accent' : 'textMuted'}
+        weight={highlighted ? 'semibold' : 'regular'}
+        style={styles.linkText}
+      >
         {label}
       </ThemedText>
-      <Icon name="chevron.right" />
+      <Icon name="chevron.right" color={highlighted ? 'accent' : 'textMuted'} />
     </Pressable>
   );
 }

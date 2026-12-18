@@ -1,6 +1,9 @@
 import { memo, useState, type Ref } from 'react';
 import { Pressable, StyleSheet, View, type ViewInstance } from 'react-native';
 
+import { FOLLOW_ICON } from '@/features/follow/icon';
+import { followMark } from '@/features/follow/view';
+import { useFollows } from '@/features/offline/useFollows';
 import type { KeptPages } from '@/features/offline/useKept';
 import { FoldArrow } from '@/ui/FoldArrow';
 import { Icon } from '@/ui/Icon';
@@ -9,7 +12,7 @@ import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
 
 import { foldedText, keptOf } from './keep';
-import type { EditionStory } from './stories';
+import type { Edition, EditionStory } from './stories';
 import { StoryText } from './StoryText';
 import { captionOf, labelOf } from './texts';
 
@@ -18,9 +21,13 @@ const FOLDED_LINES = 4;
 
 type Props = {
   story: EditionStory;
+  /** The edition it was read with (news-follow design D14). */
+  edition: Edition;
   tech: boolean;
   /** The first of its section: on the front page for a topic, and without a line above it. */
   first: boolean;
+  /** « À la une » for the first of a topic; never for a next step of « Tu suis ». */
+  front?: boolean;
   reducedMotion: boolean;
   /** The pages of the edition in the library, or about to be; null until it is known. */
   pages: KeptPages | null;
@@ -30,12 +37,15 @@ type Props = {
 
 /**
  * An event of an edition (RG-122): its title and its caption as one button, which unfolds what it
- * tells in place. Unfolded as long as it is drawn: nothing is stored. Kept, it says so (RG-125).
+ * tells in place. Unfolded as long as it is drawn: nothing is stored. Kept, it says so (RG-125);
+ * followed, or a next step, too (RG-128, RG-129).
  */
 export const StoryRow = memo(function StoryRow({
   story,
+  edition,
   tech,
   first,
+  front = first,
   reducedMotion,
   pages,
   ref,
@@ -43,9 +53,12 @@ export const StoryRow = memo(function StoryRow({
   const theme = useTheme();
   const large = useAccessibilityTextSize();
   const [expanded, setExpanded] = useState(false);
-  const { strong, rest } = captionOf(story, { tech, first });
+  const { strong, rest } = captionOf(story, { tech, first: front });
   const kept = keptOf(story, pages);
   const mark = kept === null ? null : foldedText(kept);
+  const { value: follows } = useFollows();
+  const followed = followMark(edition, story, follows ?? null);
+  const marks = [followed, mark].filter((part) => part !== null).length;
 
   return (
     <View
@@ -57,7 +70,7 @@ export const StoryRow = memo(function StoryRow({
       <Pressable
         ref={ref}
         accessibilityRole="button"
-        accessibilityLabel={labelOf(story, { tech, first }, mark)}
+        accessibilityLabel={labelOf(story, { tech, first: front }, mark, followed)}
         accessibilityState={{ expanded }}
         onPress={() => setExpanded((before) => !before)}
         style={({ pressed }) => [
@@ -87,8 +100,16 @@ export const StoryRow = memo(function StoryRow({
                 </ThemedText>
               )}
               {strong === null ? rest.join(' · ') : ` · ${rest.join(' · ')}`}
-              {mark === null ? null : ' ·'}
+              {marks > 0 ? ' ·' : null}
             </ThemedText>
+            {followed === null ? null : (
+              <View style={[styles.mark, { gap: theme.spacing.xs }]}>
+                <Icon name={FOLLOW_ICON} color="accent" />
+                <ThemedText size="caption" weight="semibold" color="accent" style={styles.markText}>
+                  {mark === null ? followed : `${followed} ·`}
+                </ThemedText>
+              </View>
+            )}
             {mark === null ? null : (
               <View style={[styles.mark, { gap: theme.spacing.xs }]}>
                 <Icon name="bookmark.fill" color="success" />
@@ -106,7 +127,9 @@ export const StoryRow = memo(function StoryRow({
         </View>
         <FoldArrow expanded={expanded} reducedMotion={reducedMotion} />
       </Pressable>
-      {expanded ? <StoryText story={story} kept={pages === null ? undefined : kept} /> : null}
+      {expanded ? (
+        <StoryText story={story} edition={edition} kept={pages === null ? undefined : kept} />
+      ) : null}
     </View>
   );
 });
