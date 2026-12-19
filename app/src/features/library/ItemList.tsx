@@ -94,7 +94,10 @@ export function ItemList({ list, gate, header, empty, of }: Props) {
           ) : undefined
         }
       />
-      <BackToTop list={scroll} offset={offset} of={of} />
+      {/* The text of the list shown, which keeps the former one until the copy answers: erased while
+          the field stays open, the bar is still short when what is listed changes (ListScreen test
+          « A search goes back to the top of the bar iOS shows while it is typed »). */}
+      <BackToTop list={scroll} offset={offset} of={of} searching={q !== ''} />
     </>
   );
 }

@@ -502,6 +502,7 @@ RG-97 · ADR-0018
 ### E5-10 — Animations et retour haptique · C
 
 - Transition fluide de la carte vers la fiche, retour haptique sur les actions principales.
+- Fait (change `app-display-touch-ups`, 19 décembre 2026) : retour haptique quand un glissé de ligne de l'édition passe le tiers.
 
 ---
 
@@ -646,6 +647,5 @@ Sans détail pour l'instant ; chaque ligne deviendra un epic le moment venu. La 
 | V3 | Serveur MCP sur la base |
 | Plus tard | Questions posées à la base, suggestions de sujets, radar techno, widget iOS |
 | Plus tard | « Creuser » une nouvelle, à la demande : un dossier de faits publiés, ce qui va dans son sens, ce qui la contredit, les sources de chaque point, sans conclusion ni conseil. Idée du 16 décembre 2026 avec Ghislain, née des prévisions de cours ; coût à mesurer avant |
-| Plus tard | Garder l'édition de la veille affichée jusqu'à l'arrivée de la nouvelle, au lieu de la remplacer par une ligne à 5 h (RG-122). Idée du 17 décembre 2026 avec Ghislain |
 | Plus tard | État de la mise à jour automatique du NAS visible dans l'appli (RG-99, ADR-0040) |
 | Plus tard | Sortir le dossier du projet du partage `docker` d'UGOS, pour fermer la course sur les montages de la mise à jour automatique (ADR-0040, risque accepté le 24 novembre 2026) ; à reconsidérer si ce partage est monté sur un autre appareil |

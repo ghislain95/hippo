@@ -23,11 +23,13 @@ import {
 } from '@/features/offline/useEditions';
 import { useKeptPages } from '@/features/offline/useKept';
 import { firstEditionDay } from '@/ui/dates';
+import { headerIcon } from '@/ui/headerIcon';
 import { Icon } from '@/ui/Icon';
 import { Notice } from '@/ui/Notice';
 import { Screen } from '@/ui/Screen';
 import { ScrollToTop } from '@/ui/ScrollToTop';
 import { ThemedText } from '@/ui/ThemedText';
+import type { Theme } from '@/ui/theme/theme';
 import { useTheme } from '@/ui/theme/useTheme';
 import { useAnnounced } from '@/ui/useAnnounced';
 import { useFocusWhen } from '@/ui/useFocusWhen';
@@ -54,13 +56,13 @@ type Props = {
   storyKey: string;
 };
 
-/** No item at the right of the bar: neither « Lue » nor the stack's « Capturer » and « Réglages ». */
+/** No item at the right of the bar: neither the envelope nor the stack's « Capturer » and « Réglages ». */
 const NO_ITEM = () => [];
 
 /**
  * The screen of an event (RG-122, RG-123, RG-133, edition-redesign design D11), pushed in the stack
  * of the tab from its line: its overline and title, who wrote its text, its sentences and their
- * tags, « Garder », « Suivre », its media, « Pas pour moi », « Lue » in the bar and the way to its
+ * tags, « Garder », « Suivre », its media, « Pas pour moi », the envelope in the bar and the way to its
  * neighbours at the bottom. Arriving on it marks the event read. « Précédente » and « Suivante »
  * change the event in the route in place: going back always shows the edition.
  */
@@ -173,7 +175,7 @@ function StoryContent({ shown, story, settled, turned, screen, sizes, bottom }: 
   });
   const reveal = useReveal(screen, sizes);
 
-  // Arriving marks it read, once (RG-123): « Non lue » touched here then stays until it is opened
+  // Arriving marks it read, once (RG-123): « Marquer non lue » touched here then stays until it is opened
   // again. Only on what the copy says now, never on an answer read before a mark.
   const arrived = useRef(false);
   useEffect(() => {
@@ -183,7 +185,7 @@ function StoryContent({ shown, story, settled, turned, screen, sizes, bottom }: 
     arrived.current = true;
     const marked = markedStory(edition, story);
     if (marked !== null && !state.read) {
-      // The bar keeps « Non lue » when the queue cannot be written.
+      // The bar keeps « Marquer lue » when the queue cannot be written.
       marks.setRead(marked, true).catch(() => undefined);
     }
   }, [edition, marks, settled, state.read, story]);
@@ -215,7 +217,7 @@ function StoryContent({ shown, story, settled, turned, screen, sizes, bottom }: 
       <Stack.Screen
         options={{
           unstable_headerRightItems:
-            toggle === undefined ? NO_ITEM : () => [readItem(toggle, story, run)],
+            toggle === undefined ? NO_ITEM : () => [readItem(theme, toggle, story, run)],
         }}
       />
       <StoryHeader ref={title} story={story} edition={edition} />
@@ -271,24 +273,22 @@ function StoryContent({ shown, story, settled, turned, screen, sizes, bottom }: 
 }
 
 /**
- * « Lue » or « Non lue » at the right of the bar: a native item, which iOS keeps from scrolling the
- * screen to its top when touched (conventions-app, « Routes et navigation »). It changes the state
- * without a message: the bar says it.
+ * The envelope at the right of the bar, as in Mail: « Marquer non lue » on a read event, « Marquer
+ * lue » on an unread one, the same action, icon and words as the menu of its line. A native item,
+ * which iOS keeps from scrolling the screen to its top when touched (conventions-app, « Routes et
+ * navigation »). It changes the state without a message: the icon says it.
  */
 function readItem(
+  theme: Theme,
   toggle: StoryAction,
   story: EditionStory,
   run: StoryActions['run'],
 ): NativeStackHeaderItemButton {
-  const read = toggle.key === 'unread';
-  const label = read ? storyTexts.read : storyTexts.unread;
-  return {
-    type: 'button',
-    label,
-    accessibilityLabel: controlLabel(label, story),
-    accessibilityHint: read ? storyTexts.readHint : storyTexts.unreadHint,
+  return headerIcon(theme, {
+    label: controlLabel(toggle.title, story),
+    icon: toggle.icon,
     onPress: () => void run(toggle, { quiet: true }),
-  };
+  });
 }
 
 /**
