@@ -38,7 +38,7 @@ Tests first: each scenario is one test, written, seen failing, then made to pass
 - [x] 6.1 Through `prompt-engineer` (D10): `docs/prompt/edition/sort-prompt.md` version 3 and its history, `sort-general.schema.json` and `sort-tech.schema.json` (`dismissed_like`), the fixed part under 8,000 bytes (its test). Verify `make check` (schemas bundled and tests of the fixed part).
 - [x] 6.2 `docs/prompt/edition/README.md`: `dismissed` in « Trier », `dismissed_like` in « Réponses », the rows « Écarts » and « Événements » (3, 2 or 1 by weight) of « Ce que le code contrôle ». Verify `make check-docs`.
 - [x] 6.3 `cmd/tryedition` (D12): `-dismiss N` and `DISMISS` in the Makefile, disjoint from `-follow`; the report's sections; `capUSD` 0.70 with its test and comments; `backend/CLAUDE.md` and the Makefile's help say 0.70 $. Tests in `cmd/tryedition` with the fake service. Verify `go test ./cmd/tryedition/...`.
-- [ ] 6.4 Dry run: `make try-edition DRY_RUN=1 MORNINGS="…" FOLLOW=3 DISMISS=6` on three saved mornings. It must estimate 0.35 $ at most and fit within what the ledger leaves under 0.70 $; otherwise stop and ask Ghislain.
+- [x] 6.4 Dry run: `make try-edition DRY_RUN=1 MORNINGS="…" FOLLOW=3 DISMISS=6` on three saved mornings. It must estimate 0.35 $ at most and fit within what the ledger leaves under 0.70 $; otherwise stop and ask Ghislain.
 - [ ] 6.5 Paid run (agreement of Ghislain, 19 December 2026, Q4): once with `DISMISS=6`, plus one morning without dismissal to compare with version 2. Read the report: wrong removals and missed next steps counted; more than one wrong removal in five sends the prompt back to 6.1. Write the outcome and the cost in `design.md` (« Trial »). Then the commit.
 
 ## 7. App: the copy
@@ -58,7 +58,7 @@ Tests first: each scenario is one test, written, seen failing, then made to pass
 ## 9. Integration checks
 
 - [x] 9.1 `make check` is green; `git diff` of `infra/`, `app/package.json` and `backend/go.mod` is empty; no title in the logs of a local run of the edition.
-- [x] 9.2 On the simulator (iPhone 18 Pro), against a local backend with fictional editions: dismiss (both toasts), the close line and « Remettre », the proposal line (« Moins », « Non merci », offline), the weight on a topic's page, « Écartés ces 7 jours » offline then online; light, dark, the largest text size, VoiceOver on the new lines.
+- [x] 9.2 On the simulator (iPhone 18 Pro; done on the iPhone 17, the 18 Pro being in use; the toasts, offline, the largest text size and VoiceOver announcements left to the tests, see design « Simulator check »), against a local backend with fictional editions: dismiss (both toasts), the close line and « Remettre », the proposal line (« Moins », « Non merci », offline), the weight on a topic's page, « Écartés ces 7 jours » offline then online; light, dark, the largest text size, VoiceOver on the new lines.
 - [ ] 9.3 `code-reviewer` and `/web-design-guidelines` on the whole diff, findings settled, then `/opsx:verify`.
 - [ ] 9.4 Just before merging: `main` merged into the branch, the numbers of the migration, the contract, the copy and the prompt settled against `main` and the open pull requests (D13), the CI green again.
 - [ ] 9.5 `/dod-check` passes (make check green, definition of done in docs/dev/workflow.md)

@@ -48,7 +48,7 @@ export function DismissedWeek() {
   const remettre = (dismissedStory: DismissedStory) => {
     const marked = markedStory(dismissedStory.edition, dismissedStory.story);
     if (marked !== null) {
-      putBack(marked).then(
+      void putBack(marked).then(
         // Its line leaves the list: VoiceOver is told.
         () => AccessibilityInfo.announceForAccessibility(putBackText(dismissedStory.story.title)),
         () => tell({ title: followTexts.notKept, message: followTexts.notKeptHint }),

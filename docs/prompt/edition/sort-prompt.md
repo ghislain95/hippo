@@ -150,8 +150,7 @@ Range les événements du plus utile au moins utile, tous sujets mêlés : le
 premier sera à la une. Jusqu'à trois événements de chaque sujet pourront être
 gardés : une dizaine en tout suffit. Ne remplis pas : un sujet peut n'avoir rien, et une
 liste vide est une bonne réponse. La suite d'une histoire suivie (partie 3) est
-nommée en plus, avec le sujet le plus proche ; ni elle ni un événement marqué
-dismissed_like ne compte dans ces places.
+nommée en plus, avec le sujet le plus proche ; elle ne compte pas dans ces places.
 
 # Ta réponse
 

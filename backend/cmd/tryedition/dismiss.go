@@ -239,5 +239,5 @@ func (r *report) outcomeOf(m *morning, mark likeMark) string {
 		}
 		return "Marque ignorée : l'événement est dans l'édition."
 	}
-	return "Retiré, sans être gardé : il ne serait pas entré."
+	return "Absent de l'édition et des proches : sans place dans sa section, ou au-delà des 10 proches."
 }
