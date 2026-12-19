@@ -59,5 +59,5 @@ Tests first: each scenario is one test, written, seen failing, then made to pass
 - [x] 8.1 `make check` is green; no log in the app's folders touched; `git diff` of `infra/`, `app/package.json` and `backend/go.mod` is empty.
 - [x] 8.2 On the simulator (iPhone 18 Pro), against a local backend with fictional editions: swipe each action both ways, the long press, VoiceOver actions, the screen with « Précédente » / « Suivante », dismiss and « Revoir », yesterday's edition before 5:00 and after, offline then online; light, dark, the largest text size, reduced motion.
 - [x] 8.3 `code-reviewer` and `/web-design-guidelines` on the whole diff, findings settled, then `/opsx:verify`.
-- [ ] 8.4 Just before merging: `main` merged into the branch, the numbers of the migration, the contract, the copy and the queue settled against `main` and the open pull requests, the CI green again.
-- [ ] 8.5 `/dod-check` passes (make check green, definition of done in docs/dev/workflow.md)
+- [x] 8.4 Just before merging: `main` merged into the branch, the numbers of the migration, the contract, the copy and the queue settled against `main` and the open pull requests, the CI green again.
+- [x] 8.5 `/dod-check` passes (make check green, definition of done in docs/dev/workflow.md)
