@@ -114,7 +114,9 @@ export class FakeNews extends FakeWrites {
     if (former === undefined) {
       return writeAnswers.problem(404);
     }
-    const topic = { ...former, ...changes };
+    // `decline_less` records a refusal on the server; the topic answered does not carry it.
+    const { decline_less: _declined, ...kept } = changes;
+    const topic = { ...former, ...kept };
     this.save({ topics: this.choices.topics.map((other) => (other === former ? topic : other)) });
     return writeAnswers.ok(topic);
   }

@@ -1,23 +1,34 @@
 import { useNavigation, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Pressable } from 'react-native';
+import { Pressable, View } from 'react-native';
 
 import { confirm } from '@/features/classification/dialogs';
+import { ChoiceSegment, type SegmentOption } from '@/ui/ChoiceSegment';
 import { RowGroup } from '@/ui/RowGroup';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
 import { useNow } from '@/ui/useNow';
 
 import { ActionRow } from './ActionRow';
-import { topicOf, topicRows, type NewsChoices, type NewsTopic, type SourceRow } from './choices';
+import {
+  topicOf,
+  topicRows,
+  type NewsChoices,
+  type NewsTopic,
+  type SourceRow,
+  type TopicWeight,
+} from './choices';
 import { lookOf } from './looks';
 import { NewsPage } from './NewsPage';
 import { PageTitle } from './PageTitle';
 import { SourceSwitch } from './SourceSwitch';
-import { newsTexts, stopConfirmation } from './texts';
+import { newsTexts, stopConfirmation, weightNames } from './texts';
 import { useNewsWrites, wasDone } from './useNewsWrites';
 
-/** The page of a topic (RG-126): its words, its sources and those proposed for it, and its end. */
+/**
+ * The page of a topic (RG-126): its words, its place in Ta veille (RG-141), its sources and those
+ * proposed for it, and its end.
+ */
 export function TopicScreen({ topicId }: { topicId: number }) {
   return (
     <NewsPage testID="news-topic-screen">
@@ -84,6 +95,7 @@ function TopicPage({ choices, topic, editable }: Props) {
           onPress={() => router.navigate({ pathname: '/news-topic', params })}
         />
       </RowGroup>
+      <Weight topic={topic} editable={editable} />
       <RowGroup
         title={newsTexts.itsSources}
         // Under the rows, which stay in place when the last one is untied.
@@ -116,6 +128,41 @@ function TopicPage({ choices, topic, editable }: Props) {
         />
       </RowGroup>
     </>
+  );
+}
+
+const WEIGHTS: readonly SegmentOption<TopicWeight>[] = (['more', 'normal', 'less'] as const).map(
+  (value) => ({ value, label: weightNames[value] }),
+);
+
+/**
+ * « Place dans Ta veille » (RG-141, dismiss-learns design D8): « Plus », « Normal », « Moins », sent
+ * at once as every change of the page; the choice shows until the server answers, then the topic it
+ * answered, or the weight before when it did not.
+ */
+function Weight({ topic, editable }: { topic: NewsTopic; editable: boolean }) {
+  const theme = useTheme();
+  const writes = useNewsWrites();
+  const [asked, setAsked] = useState<TopicWeight | null>(null);
+
+  const choose = async (weight: TopicWeight) => {
+    setAsked(weight);
+    wasDone(await writes.updateTopic({ id: topic.id, body: { weight } }), 'topic');
+    setAsked(null);
+  };
+
+  return (
+    <RowGroup title={newsTexts.weight} footnote={newsTexts.weightNote}>
+      <View style={{ padding: theme.spacing.sm }}>
+        <ChoiceSegment
+          label={newsTexts.weight}
+          options={WEIGHTS}
+          selected={asked ?? topic.weight}
+          disabled={!editable}
+          onChange={(weight) => void choose(weight)}
+        />
+      </View>
+    </RowGroup>
   );
 }
 

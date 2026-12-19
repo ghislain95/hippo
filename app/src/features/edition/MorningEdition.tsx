@@ -5,15 +5,15 @@ import { useFinishEdition, type ShownEdition } from '@/features/offline/useEditi
 import { Button } from '@/ui/Button';
 import { FoldArrow } from '@/ui/FoldArrow';
 import { Icon } from '@/ui/Icon';
-import { Notice } from '@/ui/Notice';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
 import { useFocusWhen } from '@/ui/useFocusWhen';
 import { useReducedMotion } from '@/ui/useReducedMotion';
 
 import { EditionView } from './EditionView';
+import { EmptyEdition } from './EmptyEdition';
 import { eventsOf } from './stories';
-import { editionTexts, emptyText, morningTexts } from './texts';
+import { editionTexts, morningTexts } from './texts';
 
 type Props = {
   stored: ShownEdition;
@@ -53,7 +53,7 @@ export function MorningEdition({
   const texts = past ? morningTexts.yesterday : morningTexts.today;
 
   if (eventsOf(edition) === 0) {
-    return <Notice icon="newspaper" text={emptyText(edition)} />;
+    return <EmptyEdition edition={edition} />;
   }
   if (!read && !finished) {
     const finish = () => {
@@ -70,6 +70,7 @@ export function MorningEdition({
           title={texts.title}
           end={texts.end}
           next={texts.next}
+          proposes
         />
         <Button label={editionTexts.done} onPress={finish} />
       </View>
@@ -109,6 +110,7 @@ export function MorningEdition({
           title={null}
           end={texts.end}
           next={texts.next}
+          proposes
         />
       ) : null}
     </View>

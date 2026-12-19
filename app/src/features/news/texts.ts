@@ -3,9 +3,22 @@ import { NO_BREAK_SPACE } from '@/features/library/itemText';
 import { formatUsd } from '@/features/settings/statsText';
 import { formatAgo, formatWhen } from '@/ui/dates';
 
-import { topicsUsing, type FoundFeed, type NewsChoices, type NewsFeed } from './choices';
+import {
+  topicsUsing,
+  type FoundFeed,
+  type NewsChoices,
+  type NewsFeed,
+  type TopicWeight,
+} from './choices';
 
 const NBSP = NO_BREAK_SPACE;
+
+/** The weights of a topic, in the order of the page (RG-141). */
+export const weightNames: Record<TopicWeight, string> = {
+  more: 'Plus',
+  normal: 'Normal',
+  less: 'Moins',
+};
 
 export const newsTexts = {
   sides: 'Côté',
@@ -18,7 +31,7 @@ export const newsTexts = {
   followed: 'Ce que tu suis',
   noTopic: 'Tu ne suis aucun thème.',
   create: 'Créer un thème',
-  perMorning: '10 événements au plus par matin, 2 par thème.',
+  perMorning: '10 événements au plus par matin, 1 à 3 par thème selon sa place.',
   proposed: 'Proposés par Hippo',
   proposedHint: 'Montre ses mots et ses sources',
   cost: 'Coût des éditions ce mois-ci',
@@ -34,6 +47,13 @@ export const newsTexts = {
   opensSource: 'Ouvre la source',
 
   words: "Ce qui t'intéresse, avec tes mots",
+  /** The events dismissed in the editions the iPhone holds (RG-133, dismiss-learns design D8). */
+  dismissedWeek: `Écartés ces 7${NBSP}jours`,
+  dismissedFollowed: 'Tu suis',
+  dismissedTech: 'Ta veille',
+  /** The weight of a topic (RG-141, dismiss-learns design D8). */
+  weight: 'Place dans Ta veille',
+  weightNote: `Plus${NBSP}: 3 événements au plus. Normal${NBSP}: 2. Moins${NBSP}: 1.`,
   changeWords: 'Modifier',
   wordsHint: 'Change le nom et les mots',
   itsSources: 'Ses sources',

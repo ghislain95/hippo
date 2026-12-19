@@ -13,6 +13,7 @@ import { useReducedMotion } from '@/ui/useReducedMotion';
 
 import { EditionSection } from './EditionSection';
 import { FollowedSection } from './FollowedSection';
+import { LessProposal } from './LessProposal';
 import type { Edition } from './stories';
 import { summaryOf } from './texts';
 
@@ -26,13 +27,15 @@ type Props = {
   /** What its end says, and what comes next. */
   end: string;
   next: string | null;
+  /** The edition of Aujourd'hui: the proposal of less room comes under its tech watch (RG-141). */
+  proposes?: boolean;
 };
 
 /**
  * An edition, whole (RG-122): how much there is to read, « Tu suis » (RG-129), its two sections, then
  * its end. Shared by Aujourd'hui and the previous mornings, whose lines swipe alike (RG-134).
  */
-export function EditionView({ edition, states, title, end, next }: Props) {
+export function EditionView({ edition, states, title, end, next, proposes = false }: Props) {
   const theme = useTheme();
   const reducedMotion = useReducedMotion();
   const large = useAccessibilityTextSize();
@@ -62,6 +65,7 @@ export function EditionView({ edition, states, title, end, next }: Props) {
       <FollowedSection {...shared} />
       <EditionSection of="general" stories={edition.general} {...shared} />
       <EditionSection of="tech" stories={edition.tech} {...shared} />
+      {proposes ? <LessProposal /> : null}
       <View style={[styles.end, { gap: theme.spacing.xs }]}>
         <View
           style={{

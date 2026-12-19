@@ -3,6 +3,7 @@ import type { components } from '@/api/schema.gen';
 import { boundedRequest } from '@/features/offline/boundedRequest';
 import type { CacheDb, CacheExecutor } from '@/features/offline/db/CacheDb';
 import type { EditionReads } from '@/features/offline/queue/EditionReads';
+import { proposalsOf, replaceProposals } from '@/features/offline/proposals';
 import type { StoryMarks } from '@/features/offline/queue/StoryMarks';
 import { editionDay, firstEditionDay, shiftDay } from '@/ui/dates';
 
@@ -82,6 +83,19 @@ export async function editionLinks(db: CacheExecutor, firstDay: string): Promise
  */
 export function storiesOf({ followed, general, tech }: Edition): Edition['general'] {
   return [...(followed ?? []), ...general, ...tech];
+}
+
+export type EditionCloseStory = components['schemas']['EditionCloseStory'];
+
+/**
+ * The close events of a section (dismiss-learns design D8, RG-140): none for an edition of a server
+ * older than them, which does not answer them.
+ */
+export function closeOf(edition: Edition, section: 'general' | 'tech'): EditionCloseStory[] {
+  // The type of the contract says they are there; a former server's body has none.
+  const close: EditionCloseStory[] | undefined =
+    section === 'general' ? edition.general_close : edition.tech_close;
+  return close ?? [];
 }
 
 /** A morning of the copy, as the list of the previous ones shows it. */
@@ -182,6 +196,11 @@ export type EditionRefresh = {
   tick: () => number;
   /** The visible copy changed. */
   changed: () => void;
+  /**
+   * Whether a proposal of less room was answered since this refresh started: a list asked before
+   * that answer never stores its proposals over it (dismiss-learns design D8).
+   */
+  proposalsSuperseded?: () => boolean;
 };
 
 /**
@@ -193,6 +212,7 @@ export type EditionRefresh = {
  */
 export async function refreshEditions(refresh: EditionRefresh): Promise<void> {
   const { db, reads, marks, client, signal, timeoutMs, now, changed } = refresh;
+  const proposalsSuperseded = refresh.proposalsSuperseded ?? (() => false);
   const startedMs = refresh.tick();
   const list = await boundedRequest(
     timeoutMs,
@@ -211,7 +231,14 @@ export async function refreshEditions(refresh: EditionRefresh): Promise<void> {
   // after the states and the editions made again they led to: a screen that reads in between shows
   // them twice, never zero times.
   const finished = await reads.daysAfter(startedMs);
-  const applied = await writeEditions(db, async (tx) => applyList(tx, heads, finished));
+  // The proposals of less room come with the list (dismiss-learns design D8), and are written with it.
+  const proposals = proposalsOf(list.data);
+  const applied = await writeEditions(db, async (tx) => {
+    const listed = await applyList(tx, heads, finished);
+    const replaced =
+      proposals !== null && !proposalsSuperseded() && (await replaceProposals(tx, proposals));
+    return { ...listed, changed: listed.changed || replaced };
+  });
   if (applied.changed) {
     changed();
   }
@@ -365,8 +392,8 @@ function isEditionList(body: unknown): body is components['schemas']['EditionLis
 
 /**
  * A body shaped as the Edition of `date`, down to what a screen draws: one it could not draw would
- * take the app down at each opening. `followed`, which a server older than the app does not answer,
- * may be absent (news-follow design D5).
+ * take the app down at each opening. `followed`, `general_close` and `tech_close`, which a server
+ * older than the app does not answer, may be absent (news-follow design D5, dismiss-learns D8).
  */
 function isEditionOf(date: string, body: unknown): body is Edition {
   return (
@@ -375,6 +402,8 @@ function isEditionOf(date: string, body: unknown): body is Edition {
     isListOf(isStory, body.general) &&
     isListOf(isStory, body.tech) &&
     (body.followed === undefined || isListOf(isStep, body.followed)) &&
+    (body.general_close === undefined || isListOf(isCloseStory, body.general_close)) &&
+    (body.tech_close === undefined || isListOf(isCloseStory, body.tech_close)) &&
     isEditionHead(body)
   );
 }
@@ -392,6 +421,24 @@ function isStory(body: unknown): boolean {
     isListOf(isArticle, body.articles) &&
     body.articles.length > 0 &&
     isListOf(isSentence, body.sentences)
+  );
+}
+
+/**
+ * A close event (dismiss-learns design D4): its articles, and the dismissed event it resembles, or
+ * null when that one is deleted.
+ */
+function isCloseStory(body: unknown): boolean {
+  return (
+    isRecord(body) &&
+    isListOf(isArticle, body.articles) &&
+    body.articles.length > 0 &&
+    (body.dismissed === null ||
+      (isRecord(body.dismissed) &&
+        isText(body.dismissed.date) &&
+        isText(body.dismissed.made_at) &&
+        typeof body.dismissed.story_id === 'number' &&
+        isText(body.dismissed.title)))
   );
 }
 

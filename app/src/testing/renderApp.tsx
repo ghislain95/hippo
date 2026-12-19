@@ -308,6 +308,8 @@ export type AppOptions = {
   follows?: Follow[];
   /** The server's swipe setting, held as the editions are; without it, `404` and the defaults. */
   gestures?: components['schemas']['EditionGestures'];
+  /** The proposals of less room the list of the editions answers, held as the editions are. */
+  lessProposals?: components['schemas']['LessProposal'][];
   /** When that sync succeeded. */
   syncedAt?: string;
   /** The time the app starts at. */
@@ -352,6 +354,7 @@ export async function renderApp({
   shopping,
   follows,
   gestures,
+  lessProposals = [],
   syncedAt,
   now = NOW,
   initialUrl = '/',
@@ -377,6 +380,7 @@ export async function renderApp({
   h.server.shopping.kept = shopping ?? null;
   h.server.follows.kept = follows ?? null;
   h.server.gestures.kept = gestures ?? null;
+  h.server.editions.lessProposals = lessProposals;
   if (content !== undefined) {
     h.clock.ms = Date.parse(syncedAt ?? now);
     await syncLast(h, content, 'T1');

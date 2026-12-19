@@ -1,8 +1,12 @@
 import { useContext, useMemo } from 'react';
 
-import { heldMornings, type HeldMornings } from '@/features/offline/editions';
+import { heldEditions, heldMornings, type HeldMornings } from '@/features/offline/editions';
 import type { MarkedStory } from '@/features/offline/queue/StoryMarks';
-import type { ShownEdition } from '@/features/offline/storyStates';
+import {
+  dismissedOf,
+  type DismissedStory,
+  type ShownEdition,
+} from '@/features/offline/storyStates';
 import type { SyncEngine } from '@/features/offline/sync';
 import { useCopyQuery, type CopyQuery } from '@/features/offline/useCopyQuery';
 import { SyncContext } from '@/features/offline/useSyncState';
@@ -10,6 +14,7 @@ import { SyncContext } from '@/features/offline/useSyncState';
 export type { MarkedStory } from '@/features/offline/queue/StoryMarks';
 export {
   markedStory,
+  type DismissedStory,
   stateOf,
   type ShownEdition,
   type StoryState,
@@ -48,6 +53,25 @@ export function useMornings(today: string): CopyQuery<HeldMornings> {
 export function useEdition(date: string): CopyQuery<ShownEdition | null> {
   const engine = useEngine();
   return useCopyQuery(['edition', date], () => engine.shownEdition(date));
+}
+
+/**
+ * The events dismissed in the editions the copy holds since `firstDay` (RG-133, dismiss-learns
+ * design D8), the marks waiting laid over, offline too: the latest edition first, then in the order
+ * of each edition.
+ */
+export function useDismissedStories(firstDay: string): CopyQuery<DismissedStory[]> {
+  const engine = useEngine();
+  return useCopyQuery(['dismissed', firstDay], async (db) => {
+    const shown: ShownEdition[] = [];
+    for (const { date } of await heldEditions(db)) {
+      const edition = date < firstDay ? null : await engine.shownEdition(date);
+      if (edition !== null) {
+        shown.push(edition);
+      }
+    }
+    return dismissedOf(shown);
+  });
 }
 
 /**

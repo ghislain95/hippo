@@ -21,7 +21,14 @@ export type StoryState = { read: boolean; dismissed: boolean };
 export type StoryStates = Readonly<Record<number, StoryState>>;
 
 /** An edition of the copy, with the state of its events as the screens show it. */
-export type ShownEdition = StoredEdition & { states: StoryStates };
+export type ShownEdition = StoredEdition & {
+  states: StoryStates;
+  /**
+   * Whether the server told the states of its events (a list or the edition): until then, a server
+   * older than them, an event shown not dismissed may be (dismiss-learns design D8).
+   */
+  statesKnown: boolean;
+};
 
 /** What an event is until its state is known: neither read nor dismissed (offline-cache). */
 export const UNMARKED: StoryState = { read: false, dismissed: false };
@@ -95,5 +102,37 @@ export async function shownEditionOf(
     return null;
   }
   const { edition, read, states } = held;
-  return { edition, read, states: laidOverStates(edition, states, finished, waiting) };
+  return {
+    edition,
+    read,
+    states: laidOverStates(edition, states, finished, waiting),
+    statesKnown: states !== null,
+  };
+}
+
+/** Where a dismissed event is: « Tu suis », « Actualités » or « Ta veille ». */
+export type DismissedStory = {
+  edition: Edition;
+  story: Edition['general'][number];
+  section: 'followed' | 'general' | 'tech';
+};
+
+/**
+ * The dismissed events of editions as the screens show them (pure, dismiss-learns design D8): the
+ * editions in the order given, then the order of each edition.
+ */
+export function dismissedOf(editions: readonly ShownEdition[]): DismissedStory[] {
+  return editions.flatMap(({ edition, states }) =>
+    (
+      [
+        ['followed', edition.followed ?? []],
+        ['general', edition.general],
+        ['tech', edition.tech],
+      ] as const
+    ).flatMap(([section, stories]) =>
+      stories
+        .filter((story) => stateOf(states, story).dismissed)
+        .map((story) => ({ edition, story, section })),
+    ),
+  );
 }

@@ -17,6 +17,11 @@ import { useNewsChoices, type ReadProblem } from './useNewsChoices';
 type Props = {
   /** `editable`: the last read succeeded, so a change can be sent. */
   children: (choices: NewsChoices, editable: boolean) => ReactNode;
+  /**
+   * What the page shows from the iPhone, whatever the server answers (« Écartés ces 7 jours »):
+   * above the choices, or under why there are none.
+   */
+  always?: ReactNode;
 };
 
 const refusedToken = alertFor({ kind: 'tokenRefused' }, 'feed');
@@ -33,7 +38,7 @@ const PROBLEMS: Record<ReadProblem, { title: string; text: string }> = {
  * choices of the session, dated and unchangeable when the last read failed; without any, why, and
  * « Réessayer ».
  */
-export function NewsGate({ children }: Props) {
+export function NewsGate({ children, always = null }: Props) {
   const { choices, answeredAt, problem, readAgain } = useNewsChoices();
   /** Why it failed, kept while « Réessayer » waits: the query forgets it then. */
   const [trying, setTrying] = useState<ReadProblem | null>(null);
@@ -61,16 +66,21 @@ export function NewsGate({ children }: Props) {
   );
 
   if (choices === null) {
-    return shown === null ? (
-      <StateMessage title={newsTexts.reading} text={newsTexts.readingText} />
-    ) : (
-      <StateMessage
-        icon={shown === 'offline' ? 'wifi.slash' : 'exclamationmark.triangle'}
-        title={PROBLEMS[shown].title}
-        text={PROBLEMS[shown].text}
-      >
-        {retry}
-      </StateMessage>
+    return (
+      <>
+        {shown === null ? (
+          <StateMessage title={newsTexts.reading} text={newsTexts.readingText} />
+        ) : (
+          <StateMessage
+            icon={shown === 'offline' ? 'wifi.slash' : 'exclamationmark.triangle'}
+            title={PROBLEMS[shown].title}
+            text={PROBLEMS[shown].text}
+          >
+            {retry}
+          </StateMessage>
+        )}
+        {always}
+      </>
     );
   }
   return (
@@ -86,6 +96,7 @@ export function NewsGate({ children }: Props) {
           {retry}
         </StaleNotice>
       )}
+      {always}
       {children(choices, shown === null)}
     </>
   );

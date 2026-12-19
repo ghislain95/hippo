@@ -271,6 +271,48 @@ export const dismissedTexts = {
   putBack: 'Remettre',
 } as const;
 
+/**
+ * « 1 proche de ce que tu as écarté », « 2 proches de ce que tu as écarté » (RG-140): the events the
+ * AI set aside as close to a dismissal.
+ */
+export const closeCount = (count: number) =>
+  `${count}${NO_BREAK_SPACE}${count < 2 ? 'proche' : 'proches'} de ce que tu as écarté`;
+
+/** The close events of a section (dismiss-learns design D8). */
+export const closeTexts = {
+  see: 'Voir',
+  putBack: 'Remettre',
+  putBackDone: 'Remis',
+} as const;
+
+/** What VoiceOver is told once a dismissed event is put back: « Remis : <titre>. » */
+export const putBackText = (title: string) => `Remis${NO_BREAK_SPACE}: ${title}.`;
+
+/** « Ressemble à : <titre> », the dismissed event a close event resembles. */
+export const resemblesText = (title: string) => `Ressemble à${NO_BREAK_SPACE}: ${title}`;
+
+/** The proposal of less room under Ta veille (RG-141, dismiss-learns design D8). */
+export const lessTexts = {
+  less: 'Moins',
+  decline: 'Non merci',
+} as const;
+
+/** « Moins de place pour « Java et JVM » ? » */
+export const lessQuestion = (name: string) =>
+  `Moins de place pour «${NO_BREAK_SPACE}${name}${NO_BREAK_SPACE}»${NO_BREAK_SPACE}?`;
+
+/** What VoiceOver is told once « Moins » is answered. */
+export const lessDone = (name: string) =>
+  `Moins de place pour «${NO_BREAK_SPACE}${name}${NO_BREAK_SPACE}».`;
+
+/** What VoiceOver is told once « Non merci » is answered: the refusal lasts 30 days (RG-141). */
+export const declineDone = (name: string) =>
+  `Plus de proposition pour «${NO_BREAK_SPACE}${name}${NO_BREAK_SPACE}» pendant 30${NO_BREAK_SPACE}jours.`;
+
+/** « Tu as écarté 3 de ses événements ces 7 jours. » */
+export const lessReason = (dismissed: number) =>
+  `Tu as écarté ${dismissed} de ses événements ces 7${NO_BREAK_SPACE}jours.`;
+
 /** What a line tells VoiceOver it does when activated. */
 export const lineHint = "Ouvre l'événement.";
 

@@ -8,7 +8,7 @@ import { followTexts } from '@/features/follow/texts';
 import type { FollowState } from '@/features/follow/view';
 import type { IconName } from '@/ui/Icon';
 
-import { isKeptHere, proposedArticle, type Kept } from './keep';
+import { acceptsAi, isKeptHere, proposedArticle, type Kept } from './keep';
 import type { EditionStory } from './stories';
 import { keepTexts } from './texts';
 
@@ -209,7 +209,20 @@ export const doneTexts = {
   followed: 'Suivie.',
   unfollowed: 'Plus suivie.',
   dismissed: 'Écartée.',
+  dismissedWeighs: 'Écartée. Les prochaines éditions en tiendront compte.',
 } as const;
+
+/**
+ * What a dismissal says (RG-133, dismiss-learns design D8): that it weighs on the next editions,
+ * unless the event is followed (a next step, or `followed`: its follow state says so) or every
+ * article refuses the AI, which cannot weigh. A site that refuses the AI later is not known here.
+ */
+export function dismissedText(story: EditionStory, followed: boolean): string {
+  const refused = story.articles.every((article) => acceptsAi(article) === false);
+  return followed || story.follow !== null || refused
+    ? doneTexts.dismissed
+    : doneTexts.dismissedWeighs;
+}
 
 /** « Gardée : La Dune, fiche la nuit prochaine. », « Gardée : Le Cap, sans fiche. » */
 export const keptText = (name: string, accepts: boolean) =>
