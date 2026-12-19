@@ -13,7 +13,7 @@ See `proposal.md` for the why, and RG-137 (`docs/metier.md`) for the rule, which
 
 **Goals:** RG-137 with no new mechanism: the same contract shape, the same table shape, the same swipe, the same toast; the setting stack of the app taking « which setting » instead of being copied.
 
-**Non-Goals:** swipes in the Bibliothèque or on « Reprendre la lecture »; any change to the swipe of the editions or its setting; a generic per-user settings table on the server; haptics (`ui-touch-ups`).
+**Non-Goals:** swipes in the Bibliothèque or on « Reprendre la lecture »; any change to the swipe of the editions or its setting; a generic per-user settings table on the server; a haptic tick of its own: the cards inherit the one `ui/useSwipe` gives at the third (`app-display-touch-ups`, proven by its test on the lines of the edition, same module), without a scenario of their own.
 
 ## What it touches
 
@@ -259,7 +259,7 @@ Added to `docs/glossary.md` (Lecture et organisation): **Gestes de « À lire »
 
 ## Risks / Trade-offs
 
-- [The swipe of a card feels different from a line] → same hook, checked on the simulator (task 7.3) in light and dark.
+- [The swipe of a card feels different from a line] → same hook, checked on the simulator (task 6.1) in light and dark.
 - [A toast replaced by the next one loses its « Annuler »] → as in Mail and the edition; the menu undoes too.
 - [A card marked read leaves a gap until the block is read again (up to the 300 ms grouping)] → the card slid out already; the next one comes up after; accepted.
 - [Two near-identical store files on the server] → D2, accepted over a disjunctive `CHECK` and a data migration.
@@ -291,4 +291,4 @@ Not tried on the simulator, proven by the tests: offline then online, the larges
 
 ## Numbers settled against `main` (2026-12-19, task 7.4)
 
-`main` merged again after `morning-notification` (#113) and `ios-widget` (#114). They took **RG-135** (morning notification) and **RG-136** (edition widget) in `docs/metier.md`: the rule of this change is **RG-137**, renumbered everywhere it is cited by this change (contract, code comments, docs, these artifacts). Unchanged, still free on `main` and in no open pull request: migration `00029`, contract `0.20.0`, copy version 8. Réglages now orders « Gestes de l'édition », « Gestes de « À lire » », then « Notification du matin ».
+`main` merged again after `morning-notification` (#113) and `ios-widget` (#114). They took **RG-135** (morning notification) and **RG-136** (edition widget) in `docs/metier.md`: the rule of this change is **RG-137**, renumbered everywhere it is cited by this change (contract, code comments, docs, these artifacts). Unchanged, still free on `main` and in no open pull request: migration `00029`, contract `0.20.0`, copy version 8. Réglages now orders « Gestes de l'édition », « Gestes de « À lire » », then « Notification du matin »; the MODIFIED requirement of the delta `settings-screen` was brought in line with `main` (the section « Notification du matin » and RG-135 kept), and the test « The switch works offline » of `morning-notification` now looks for the offline line inside the section of the edition, since Réglages has two sections of gestures.

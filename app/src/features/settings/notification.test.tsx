@@ -92,7 +92,9 @@ describe('Réglages turns the morning notification on and off', () => {
       stats: statsAnswers.noAnswer(),
     });
     // Réglages says the gestures need the network: the app is offline.
-    expect(screen.getByTestId('gestures-offline')).toBeVisible();
+    expect(
+      within(screen.getByTestId('gestures-edition')).getByTestId('gestures-offline'),
+    ).toBeVisible();
 
     await turn(false);
 
