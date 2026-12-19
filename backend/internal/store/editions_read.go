@@ -34,7 +34,8 @@ type StoryState struct {
 type StoryChange struct {
 	// MadeAt is the made_at of the edition the event is of: another value is another edition.
 	MadeAt time.Time
-	// Read is ignored when Dismissed is true: a dismissed event is read (RG-133).
+	// Read may not be false when Dismissed is true: a dismissed event is read (RG-133); the handler
+	// refuses that pair.
 	Read, Dismissed *bool
 }
 

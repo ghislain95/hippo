@@ -188,8 +188,12 @@ Where task 7.1 departs from, or settles, D13:
 - **A copy that cannot be read** (`useShownGestures` answers `unknown`): both rows are disabled, show « – », and say « Réglage illisible : copie locale indisponible. Ferme puis rouvre l'appli. » under them and as their hint; the sheet lists no choice. A choice sends both sides, so the other side would overwrite the setting of the server with the defaults; reading the server before writing would be a second request for a state the engine keeps until the app is launched again.
 - **A read older than a change**: the engine counts the settings Réglages keeps (`keepGestures`); a `refreshGestures` whose read started before one of them does not store its answer (checked inside the write), the next sync reads the setting again.
 - **Offline** (the sync state), both rows are greyed, disabled, with « Disponible avec le réseau » under them and as their hint; the iPhone keeps showing the last setting it holds.
-- **The note** says « Vaut pour tes iPhone. Toutes les actions restent dans l'appui long et dans l'écran de chaque nouvelle. » (`settings-screen` delta aligned). The names of the actions are those of the menu of a line (`actionTexts`), « Lue ou non lue » for `read`, then « Aucune ».
+- **The note** says « Vaut pour tes iPhone. Toutes les actions restent dans l'appui long et dans l'écran de chaque événement. » (`settings-screen` delta aligned). The names of the actions are those of the menu of a line (`actionTexts`), « Lue ou non lue » for `read`, then « Aucune ».
 - **The sheet** is the route `gesture-side` (`?side=right|left`, any other value back to Réglages), a sheet of the root stack beside `settings`.
+
+## Simulator check (2026-12-19, task 8.2)
+
+On the iPhone 18 Pro simulator, against a local backend with fictional editions: right swipe (read, then unread again), left swipe (dismissed, then kept once Réglages set « Garder » on that side), a short swipe that does nothing, the vertical scroll left intact, « Annuler » of a keep, « 1 écartée · Revoir » and « Remettre », the long-press menu, the screen of an event with its tags, its list of media, « Précédente » / « Suivante » and the read state in the bar, Réglages changing a side (`PUT /api/news/gestures` received), yesterday's edition kept under « L'édition de ce matin n'est pas encore arrivée », light and dark. Not checked by hand, left to the tests: VoiceOver, the largest text size, reduced motion, offline then online.
 
 ## Adversarial pass (2026-12-18)
 
@@ -224,6 +228,7 @@ Added to `docs/glossary.md` (Veille): **Écran de l'événement** (`StoryScreen`
 
 - [The swipe with React Native alone feels worse than Mail's] → spike first on the simulator (D8); stop case if neither shape holds.
 - [A toast replaced by the next one loses its « Annuler »] → as in Mail; the menu and « Revoir » still undo.
+- [A copy that never received the swipe setting shows the defaults; changing one side there sends the other at its default, over a choice made on the other iPhone] → only before the first sync after the update, since every sync reads the setting; accepted, since the setting is sent whole (D13).
 - [« Annuler » after « Suivre » online leaves a stopped follow in the list for 30 days] → accepted reading of RG-128; Ghislain's feedback decides if a deletion of a fresh follow is worth a route.
 - [Marks of a remade edition are lost (backup put back)] → rare (ADR-0039), said nowhere, as a finish of a deleted edition.
 - [Each line runs `useFollow`, `useKeptPages` and a responder] → at most 30 lines; `StoryRow` stays memoised on plain values.

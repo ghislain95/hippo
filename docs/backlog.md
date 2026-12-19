@@ -595,7 +595,7 @@ Cadrée avec Ghislain le 17 décembre 2026, en deux moitiés :
 
 ## E8 — Veille (V2)
 
-Cadré avec Ghislain les 15 et 16 décembre 2026 : sept changes, dans l'ordre. E8-02 en compte deux. `news-today` donne la première version utilisable. E8-07 ajoutée le 18 décembre 2026, au retour d'usage de l'édition par Ghislain.
+Cadré avec Ghislain les 15 et 16 décembre 2026 : sept changes, dans l'ordre (huit avec E8-07). E8-02 en compte deux. `news-today` donne la première version utilisable. E8-07 ajoutée le 18 décembre 2026, au retour d'usage de l'édition par Ghislain.
 
 | ID | Story | Change | Statut |
 | --- | --- | --- | --- |

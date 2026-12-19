@@ -257,9 +257,12 @@ export class Replayer {
       if (first === undefined || unfinished.has(first.date)) {
         continue;
       }
+      const fields = Object.fromEntries(group.map(({ field, value }) => [field, value]));
       const body = {
         made_at: first.madeAt,
-        ...Object.fromEntries(group.map(({ field, value }) => [field, value])),
+        ...fields,
+        // A dismissed event is read (RG-133); the server refuses one left unread.
+        ...(fields.dismissed === true ? { read: true } : {}),
       };
       const answer = await this.ask((signal) =>
         this.deps.client.PATCH('/api/editions/{date}/stories/{story_id}', {

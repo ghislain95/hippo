@@ -3,7 +3,7 @@
 ## ADDED Requirements
 
 ### Requirement: Réglages sets the swipes of the edition
-The section « Gestes de l'édition » SHALL show « Glisser vers la droite » and « Glisser vers la gauche », each with the name of its action, the one the copy holds, the defaults while it holds none, and the note « Vaut pour tes iPhone. Toutes les actions restent dans l'appui long et dans l'écran de chaque nouvelle. ». Each SHALL open the choice of « Lue ou non lue », « Garder », « Suivre », « Pas pour moi » and « Aucune », the current one checked (RG-134).
+The section « Gestes de l'édition » SHALL show « Glisser vers la droite » and « Glisser vers la gauche », each with the name of its action, the one the copy holds, the defaults while it holds none, and the note « Vaut pour tes iPhone. Toutes les actions restent dans l'appui long et dans l'écran de chaque événement. ». Each SHALL open the choice of « Lue ou non lue », « Garder », « Suivre », « Pas pour moi » and « Aucune », the current one checked (RG-134).
 
 #### Scenario: The defaults are shown
 - **GIVEN** a copy that never received the setting

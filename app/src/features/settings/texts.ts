@@ -21,7 +21,7 @@ export const gestureTexts = {
     right: 'Glisser vers la droite',
     left: 'Glisser vers la gauche',
   } satisfies Record<GestureSide, string>,
-  note: "Vaut pour tes iPhone. Toutes les actions restent dans l'appui long et dans l'écran de chaque nouvelle.",
+  note: "Vaut pour tes iPhone. Toutes les actions restent dans l'appui long et dans l'écran de chaque événement.",
   unsaved: 'Réglage non enregistré\u00a0: serveur injoignable. Réessaie avec le réseau.',
   /** The copy cannot be read: the setting held is not known, so it is not changed. */
   unknown: "Réglage illisible\u00a0: copie locale indisponible. Ferme puis rouvre l'appli.",

@@ -149,6 +149,23 @@ describe('The marks of an event are queued and shown at once', () => {
     expect(await h.marks.all()).toEqual([]);
   });
 
+  test('an unread mark after a dismissal does not break the dismissal', async () => {
+    const h = await offline();
+
+    await dismiss(h);
+    await setRead(h, false);
+    await backOnline(h);
+
+    expect(received(h)).toEqual([`PATCH ${MARK_PATH}`]);
+    // The server refuses a dismissed event left unread (RG-133): the dismissal wins.
+    expect(h.writes.requests[0]?.body).toEqual({
+      made_at: EDITION.made_at,
+      dismissed: true,
+      read: true,
+    });
+    expect(await h.marks.all()).toEqual([]);
+  });
+
   test('For one field the last mark wins', async () => {
     const h = await offline();
 

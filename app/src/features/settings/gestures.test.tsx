@@ -24,7 +24,7 @@ afterEach(tearDown);
 type Gestures = components['schemas']['EditionGestures'];
 
 const NOTE =
-  "Vaut pour tes iPhone. Toutes les actions restent dans l'appui long et dans l'écran de chaque nouvelle.";
+  "Vaut pour tes iPhone. Toutes les actions restent dans l'appui long et dans l'écran de chaque événement.";
 const UNSAVED = 'Réglage non enregistré\u00a0: serveur injoignable. Réessaie avec le réseau.';
 const CHOICES = ['Lue ou non lue', 'Garder', 'Suivre', 'Pas pour moi', 'Aucune'];
 const UNKNOWN = "Réglage illisible\u00a0: copie locale indisponible. Ferme puis rouvre l'appli.";
