@@ -1,4 +1,4 @@
-// Keeping a news item from its event (edition-screen, news-keep design D5, D6): the gesture, the
+// Keeping a news item from the screen of its event (story-screen, news-keep design D5, D6): the gesture, the
 // medium named before it, what the event says after it. On the app's real routes, a real copy and a
 // real queue.
 import {
@@ -12,6 +12,7 @@ import {
   actionSheetsShown,
   alertsShown,
   chooseInActionSheet,
+  goBack,
   press,
   settle,
   styleOf,
@@ -61,7 +62,7 @@ async function keep(name = 'Garder'): Promise<void> {
   await settle();
 }
 
-describe('A news item is kept from its unfolded event', () => {
+describe('A news item is kept from the screen of its event', () => {
   test('A news item is kept in one gesture', async () => {
     const app = await showNews(new NewsServer(), [arvenel([accepts('Octet')])]);
     await press(story('Arvenel'));
@@ -125,12 +126,6 @@ describe('A news item is kept from its unfolded event', () => {
     expect(says(KEPT)).toBe(true);
   });
 
-  test('A folded event has no button to keep it', async () => {
-    await showNews(new NewsServer(), [arvenel([accepts('Octet')])]);
-
-    expect(offers('Garder')).toBe(false);
-  });
-
   test('pressed twice, it captures once', async () => {
     const app = await showNews(new NewsServer(), [arvenel([accepts('Octet')])]);
     await press(story('Arvenel'));
@@ -170,19 +165,23 @@ describe('A news item is kept from its unfolded event', () => {
   test('refused, it is offered again, and « À envoyer » says why', async () => {
     const server = new NewsServer();
     const app = await showNews(server, [arvenel([accepts('Octet')])]);
+    await press(story('Arvenel'));
+    // Once the mark « read » of the event opened is sent.
+    await settle();
     app.writes.answer({
       kind: 'problem',
       status: 400,
       type: 'about:blank',
       detail: 'Lien refusé.',
     });
-    await press(story('Arvenel'));
 
     await keep();
 
     expect(offers('Garder')).toBe(true);
-    expect(says('À envoyer · 1')).toBe(true);
-    expect(says('Refusée : Lien refusé.')).toBe(true);
+    await goBack();
+    expect(today().getByText('À envoyer · 1')).toBeVisible();
+    expect(today().getByText('Refusée : Lien refusé.')).toBeVisible();
+    await press(story('Arvenel'));
     await keep();
     expect(captured(app)).toHaveLength(2);
     expect(says(KEPT)).toBe(true);
@@ -276,8 +275,8 @@ describe('An event says that it is in the library', () => {
     await sync(app);
 
     expect(says(KEPT)).toBe(true);
-    expect(story('Arvenel').props.accessibilityLabel).toBe('Arvenel, Octet, gardée');
-    expect(story('Corval').props.accessibilityLabel).toBe('Corval, Octet');
+    expect(story('Arvenel').props.accessibilityLabel).toBe('Arvenel, Octet, gardée, non lue');
+    expect(story('Corval').props.accessibilityLabel).toBe('Corval, Octet, non lue');
     await press(story('Arvenel'));
     expect(says('Sa fiche est prête.')).toBe(true);
     await press(control('Ouvrir'));
@@ -288,7 +287,9 @@ describe('An event says that it is in the library', () => {
   test('A page captured before is already there', async () => {
     const item = anItem({ url: `${OCTET}?utm_source=x`, source: 'share' });
     await showNews(new NewsServer({ items: [item] }), [arvenel([accepts('Octet')])]);
-    expect(story('Arvenel').props.accessibilityLabel).toBe('Arvenel, Octet, dans ta bibliothèque');
+    expect(story('Arvenel').props.accessibilityLabel).toBe(
+      'Arvenel, Octet, déjà dans ta bibliothèque, non lue',
+    );
 
     await press(story('Arvenel'));
 
@@ -320,6 +321,48 @@ describe('An event says that it is in the library', () => {
   });
 });
 
+describe('The screen says that the event is in the library', () => {
+  test('A kept news item is told on the other iPhone', async () => {
+    const server = new NewsServer();
+    const app = await showNews(server, [arvenel([accepts('Octet')])]);
+    await press(story('Arvenel'));
+    expect(offers('Garder')).toBe(true);
+
+    const item = aKeptItem({
+      status: 'analyzed',
+      content_ok: true,
+      fiche: genericFiche('Le budget est voté.'),
+    });
+    server.items = [item];
+    await sync(app);
+
+    expect([says(KEPT), says('Sa fiche est prête.'), offers('Ouvrir')]).toEqual([true, true, true]);
+    await press(control('Ouvrir'));
+    expect(app.pathname()).toBe(`/item/${item.id}`);
+  });
+
+  test('A page captured before is already there', async () => {
+    const item = anItem({ url: `${OCTET}?utm_source=x`, source: 'share' });
+    await showNews(new NewsServer({ items: [item] }), [arvenel([accepts('Octet')])]);
+
+    await press(story('Arvenel'));
+
+    expect(says('Déjà dans ta bibliothèque')).toBe(true);
+    expect(['Ouvrir', 'Garder', 'Annuler'].map(offers)).toEqual([true, false, false]);
+  });
+
+  test('A deleted item can be kept again', async () => {
+    const item = aKeptItem();
+    const app = await showNews(new NewsServer({ items: [item] }), [arvenel([accepts('Octet')])]);
+    await press(story('Arvenel'));
+    expect(says(KEPT)).toBe(true);
+
+    await app.syncs({ deletedItems: [item.id] });
+
+    expect(offers('Garder')).toBe(true);
+  });
+});
+
 describe('Keeping is usable with VoiceOver and at any text size', () => {
   test('The focus follows the gesture', async () => {
     const server = new NewsServer({ down: true });
@@ -330,11 +373,17 @@ describe('Keeping is usable with VoiceOver and at any text size', () => {
 
     await keep();
     expect(focused()).toEqual([`Gardée, ${HERE}`]);
+    await goBack();
+    // Read since its screen was opened.
     expect(label()).toBe('Arvenel, Octet, gardée');
+    await press(story('Arvenel'));
+    await settle(50);
+    focused();
 
     await press(control('Annuler'));
     await settle();
     expect(focused()).toEqual(['Garder, Arvenel']);
+    await goBack();
     expect(label()).toBe('Arvenel, Octet');
   });
 
@@ -394,19 +443,22 @@ describe('Keeping is usable with VoiceOver and at any text size', () => {
       { content: { items: [aKeptItem()], categories: [aCategory(1, 'Dev')] } },
     );
     await setFontScale(fontScale);
-    await press(story('Arvenel'));
-    await press(story('Corval'));
+    const tallEnough = (names: string[]) => {
+      for (const name of names) {
+        expect(Number(styleOf(control(name)).minHeight)).toBeGreaterThanOrEqual(
+          tokens.sizes.target,
+        );
+      }
+      expect(styleOf(top().getByTestId('keep-row')).flexDirection).toBe(direction);
+    };
 
-    for (const name of ['Garder', 'Autre média', 'Ouvrir', 'Annuler']) {
-      expect(Number(styleOf(control(name)).minHeight)).toBeGreaterThanOrEqual(tokens.sizes.target);
-    }
+    await press(story('Arvenel'));
+    tallEnough(['Garder', 'Autre média']);
     expect(control('Garder').props.accessibilityLabel).toBe('Garder, Arvenel');
+    await goBack();
+    await press(story('Corval'));
+    tallEnough(['Ouvrir', 'Annuler']);
     expect(control('Ouvrir').props.accessibilityLabel).toBe('Ouvrir, Corval');
-    expect(
-      top()
-        .getAllByTestId('keep-row')
-        .map((row) => styleOf(row).flexDirection),
-    ).toEqual([direction, direction]);
   });
 
   test('a news item kept adds no « À envoyer » above the edition', async () => {
@@ -414,7 +466,8 @@ describe('Keeping is usable with VoiceOver and at any text size', () => {
     await press(story('Arvenel'));
 
     await keep();
+    await goBack();
 
-    expect(says(/^À envoyer/)).toBe(false);
+    expect(today().queryByText(/^À envoyer/)).toBeNull();
   });
 });

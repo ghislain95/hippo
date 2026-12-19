@@ -34,8 +34,8 @@ export const anEditionToFollow = (date = DAY, overrides: Partial<Edition> = {}):
   });
 
 /**
- * The NAS of these scenarios: it follows, stops and takes up again as the contract says, lists what
- * it holds to the refresh, and accepts every other write. Out of reach from the launch on with
+ * The NAS of these scenarios: it follows, stops and takes up again as the contract says, marks the
+ * events of its editions, lists what it holds to the refresh, and accepts every other write. Out of reach from the launch on with
  * `down`, until `up`.
  */
 export class FollowServer {
@@ -74,6 +74,10 @@ export class FollowServer {
     const { method, path, body } = request ?? { method: '', path: '', body: null };
     if (method === 'POST' && path === '/api/follows') {
       return this.follow(body as NewFollow);
+    }
+    const mark = /^\/api\/editions\/([^/]+)\/stories\/(\d+)$/.exec(path);
+    if (method === 'PATCH' && mark !== null) {
+      return this.mark(mark[1]!, Number(mark[2]), body as { read?: boolean; dismissed?: boolean });
     }
     const follow = this.follows.find(({ id }) => path === `/api/follows/${id}`);
     if (method === 'PATCH' && path.startsWith('/api/follows/')) {
@@ -127,6 +131,23 @@ export class FollowServer {
     });
     this.follows.unshift(follow);
     return writeAnswers.created(followHeadOf(follow));
+  }
+
+  /** A mark of an event (edition-reading): the fields sent, dismissed then read. */
+  private mark(
+    date: string,
+    storyId: number,
+    { read, dismissed }: { read?: boolean; dismissed?: boolean },
+  ): WriteAnswer {
+    const state = this.editions
+      .find((edition) => edition.date === date)
+      ?.story_states.find(({ id }) => id === storyId);
+    if (state === undefined) {
+      return writeAnswers.problem(404);
+    }
+    state.read = dismissed === true ? true : (read ?? state.read);
+    state.dismissed = dismissed ?? state.dismissed;
+    return writeAnswers.ok({ ...state });
   }
 
   private active(): number {

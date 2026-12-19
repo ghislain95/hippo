@@ -28,9 +28,9 @@ type Props = {
 };
 
 /**
- * The bottom of an unfolded event, under « Garder » (RG-128, news-follow design D14): « Suivre »,
+ * On the screen of an event, under « Garder » (RG-128, edition-redesign design D11): « Suivre »,
  * or what is followed and « Ne plus suivre ». A client of `useFollow`, whole by itself: it names
- * the event by the edition it is given, and knows nothing of the unfolding. Nothing for an edition
+ * the event by the edition it is given, and knows nothing of the screen. Nothing for an edition
  * of a server older than the follows.
  */
 export function FollowRow({ story, edition }: Props) {

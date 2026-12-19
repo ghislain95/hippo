@@ -262,3 +262,10 @@ func Holding(t testing.TB, path, text string) []string {
 	}
 	return places
 }
+
+// EditionStoryStates returns the state of every event of every edition, every user's, one line
+// each: its id, its user, whether it is read and dismissed (edition-redesign).
+func EditionStoryStates(t testing.TB, path string) []string {
+	t.Helper()
+	return tableRows(t, path, "edition_stories", `SELECT id, user_id, read, dismissed FROM edition_stories ORDER BY id`)
+}

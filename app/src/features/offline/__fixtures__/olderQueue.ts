@@ -1,8 +1,7 @@
-// A queue of version 1, as the builds before app-capture created it (design D1), one of version 2,
-// as those before news-today did, one of version 3, as those before shopping-list did, and one of
-// version 4, as those before news-follow did: the SQL below is what they shipped, frozen here apart
-// from the app's migrations, so that editing a shipped entry fails a test. The state of a test is
-// then written by the app's own methods (testing.md).
+// A queue of each former version, as the builds before app-capture (version 1), news-today (2),
+// shopping-list (3), news-follow (4) and edition-redesign (5) created it: the SQL below is what they
+// shipped, frozen here apart from the app's migrations, so that editing a shipped entry fails a
+// test. The state of a test is then written by the app's own methods (testing.md).
 import { join } from 'node:path';
 
 import type { CacheDb } from '@/features/offline/db/CacheDb';
@@ -61,6 +60,17 @@ const VERSION_4 = `
     written_ms INTEGER NOT NULL
   ) STRICT;`;
 
+/** Never edited: what version 5 of `queueSchema.ts` added, at commit aff4f01. */
+const VERSION_5 = `
+  CREATE TABLE follow_writes (
+    seq INTEGER PRIMARY KEY AUTOINCREMENT,
+    follow_id TEXT NOT NULL,
+    kind TEXT NOT NULL CHECK (kind IN ('follow', 'stop', 'resume')),
+    body TEXT NOT NULL,
+    written_ms INTEGER NOT NULL,
+    accepted_ms INTEGER
+  ) STRICT;`;
+
 /** Creates the queue of version 1 in `folder`, bound to `fingerprint`; the test closes it. */
 export function createQueueVersion1(folder: string, fingerprint: string): Promise<CacheDb> {
   return createQueue(folder, fingerprint, [VERSION_1]);
@@ -79,6 +89,11 @@ export function createQueueVersion3(folder: string, fingerprint: string): Promis
 /** Creates the queue of version 4, as `createQueueVersion1`. */
 export function createQueueVersion4(folder: string, fingerprint: string): Promise<CacheDb> {
   return createQueue(folder, fingerprint, [VERSION_1, VERSION_2, VERSION_3, VERSION_4]);
+}
+
+/** Creates the queue of version 5, as `createQueueVersion1`. */
+export function createQueueVersion5(folder: string, fingerprint: string): Promise<CacheDb> {
+  return createQueue(folder, fingerprint, [VERSION_1, VERSION_2, VERSION_3, VERSION_4, VERSION_5]);
 }
 
 async function createQueue(

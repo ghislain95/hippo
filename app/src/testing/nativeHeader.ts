@@ -8,6 +8,8 @@ import type { ComponentType, ReactNode } from 'react';
 export type NativeHeaderItem = {
   type: string;
   buttonId: string;
+  /** The text of a text button (`label`). */
+  title?: string;
   sfSymbolName?: string;
   accessibilityLabel?: string;
   tintColor?: unknown;

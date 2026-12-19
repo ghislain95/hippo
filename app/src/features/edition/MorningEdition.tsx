@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import type { StoredEdition } from '@/features/offline/editions';
-import { useFinishEdition } from '@/features/offline/useEditions';
+import { useFinishEdition, type ShownEdition } from '@/features/offline/useEditions';
 import { Button } from '@/ui/Button';
 import { FoldArrow } from '@/ui/FoldArrow';
 import { Icon } from '@/ui/Icon';
@@ -17,8 +16,8 @@ import { eventsOf } from './stories';
 import { editionTexts, emptyText, morningTexts } from './texts';
 
 type Props = {
-  stored: StoredEdition;
-  /** Between midnight and 05:00: it is the one of the day before. */
+  stored: ShownEdition;
+  /** The edition of yesterday, until the one of the day is there (edition-redesign design D7). */
   past: boolean;
   /** « J'ai terminé » was pressed: the edition is folded in the same drawing. */
   onFinished: () => void;
@@ -31,7 +30,7 @@ type Props = {
  * read; then one line, which shows it again in place. Keyed by its day and when it was made.
  */
 export function MorningEdition({
-  stored: { edition, read },
+  stored: { edition, read, states },
   past,
   onFinished,
   onReadElsewhere,
@@ -65,7 +64,13 @@ export function MorningEdition({
     };
     return (
       <View style={{ gap: theme.spacing.sm }}>
-        <EditionView edition={edition} title={texts.title} end={texts.end} next={texts.next} />
+        <EditionView
+          edition={edition}
+          states={states}
+          title={texts.title}
+          end={texts.end}
+          next={texts.next}
+        />
         <Button label={editionTexts.done} onPress={finish} />
       </View>
     );
@@ -98,7 +103,13 @@ export function MorningEdition({
         <FoldArrow expanded={reopened} reducedMotion={reducedMotion} />
       </Pressable>
       {reopened ? (
-        <EditionView edition={edition} title={null} end={texts.end} next={texts.next} />
+        <EditionView
+          edition={edition}
+          states={states}
+          title={null}
+          end={texts.end}
+          next={texts.next}
+        />
       ) : null}
     </View>
   );

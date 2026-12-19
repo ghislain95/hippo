@@ -49,6 +49,8 @@ var strictBodies = map[string]func() any{
 	changeShoppingListPattern:    func() any { return &ShoppingChanges{} },
 	followEventPattern:           func() any { return &NewFollow{} },
 	changeFollowPattern:          func() any { return &FollowChange{} },
+	markEditionStoryPattern:      func() any { return &EditionStoryChange{} },
+	setEditionGesturesPattern:    func() any { return &EditionGestures{} },
 }
 
 // strictBody returns an empty value of the JSON body declared for the operation pattern, or
@@ -105,6 +107,10 @@ func nonNullMembers(pattern string) []string {
 		return []string{"id", "date", "made_at", "section", "position"}
 	case changeFollowPattern:
 		return []string{"stopped"}
+	case markEditionStoryPattern:
+		return []string{"made_at", "read", "dismissed"}
+	case setEditionGesturesPattern:
+		return []string{"right", "left"}
 	default:
 		return nil
 	}
@@ -130,6 +136,12 @@ func requiredMembers(pattern string) []string {
 	case changeFollowPattern:
 		// A missing stopped decodes to false, which takes the follow up again.
 		return []string{"stopped"}
+	case markEditionStoryPattern:
+		// A missing made_at decodes to the zero date, which names no edition.
+		return []string{"made_at"}
+	case setEditionGesturesPattern:
+		// A missing side decodes to "", refused by its form too.
+		return []string{"right", "left"}
 	}
 	return nil
 }
@@ -138,7 +150,8 @@ func requiredMembers(pattern string) []string {
 // generated decoder would make of it a zero value the operation accepts: a change of a follow would
 // take it up again (news-follow).
 func nullRefused(pattern string) bool {
-	return pattern == followEventPattern || pattern == changeFollowPattern
+	return pattern == followEventPattern || pattern == changeFollowPattern ||
+		pattern == markEditionStoryPattern || pattern == setEditionGesturesPattern
 }
 
 // errMissingMember reports a required member that is absent or the empty string.
@@ -440,6 +453,9 @@ const (
 	// The gestures on the followed events (news-follow, E8-06).
 	followEventPattern  = "POST " + followsPath
 	changeFollowPattern = "PATCH " + followsPath + "/{follow_id}"
+	// The marks of the events and the swipe setting (edition-redesign, E8-07).
+	markEditionStoryPattern   = "PATCH " + editionsPath + "/{date}/stories/{story_id}"
+	setEditionGesturesPattern = "PUT " + gesturesPath
 	// analyzeItemPattern waits for a direct call to the AI service: up to a few minutes.
 	analyzeItemPattern = "POST /api/items/{item_id}/analyze"
 	// exportPattern streams an archive for as long as bytes flow (markdown-export, E4-10). It

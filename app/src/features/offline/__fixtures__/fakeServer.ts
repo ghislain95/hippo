@@ -1,8 +1,10 @@
 // A fake server behind the generated client (testing.md, « Appli »): each request to
 // GET /api/sync takes the next scripted answer, recorded with its parameters. The requests about
-// the editions, the shopping list and the followed events are answered by their path and recorded
-// apart (news-today design D4, shopping-list design D3, news-follow design D13).
+// the editions, the shopping list, the followed events and the swipe setting are answered by their
+// path and recorded apart (news-today design D4, shopping-list design D3, news-follow design D13,
+// edition-redesign design D13).
 import { createApiClient, type ApiClient } from '@/api/client';
+import type { components } from '@/api/schema.gen';
 import { requestSignal } from '@/testing/requestSignal';
 
 import {
@@ -198,6 +200,26 @@ export class FakeFollows extends RequestLog {
   }
 }
 
+const GESTURES_PATH = '/api/news/gestures';
+
+/** GET /api/news/gestures: `kept`, or `404` without any, as an older server answers. */
+export class FakeGestures extends RequestLog {
+  /** The setting of the server; a test changes it between two syncs. */
+  kept: components['schemas']['EditionGestures'] | null = null;
+  private readonly script: Answer[] = [];
+
+  /** Scripts the next answers, before `kept`. */
+  answer(...next: Answer[]): this {
+    this.script.push(...next);
+    return this;
+  }
+
+  handle(request: Request): Promise<Response> {
+    const kept = this.kept === null ? answers.status(404) : answers.json(this.kept);
+    return respond(request, this.record(request), this.script.shift() ?? kept);
+  }
+}
+
 export class FakeSyncServer extends RequestLog {
   readonly client: ApiClient;
   /** Its editions, whose requests are not among `requests`. */
@@ -206,6 +228,8 @@ export class FakeSyncServer extends RequestLog {
   readonly shopping = new FakeShoppingList();
   /** Its followed events, whose requests are not among `requests`. */
   readonly follows = new FakeFollows();
+  /** Its swipe setting, whose requests are not among `requests`. */
+  readonly gestures = new FakeGestures();
   /** The highest number of requests in flight at once. */
   maxInFlight = 0;
   /** The answer to a request the script does not cover. */
@@ -248,6 +272,9 @@ export class FakeSyncServer extends RequestLog {
     }
     if (pathname === FOLLOWS_PATH || pathname.startsWith(`${FOLLOWS_PATH}/`)) {
       return this.follows.handle(request);
+    }
+    if (pathname === GESTURES_PATH) {
+      return this.gestures.handle(request);
     }
     const seen = this.record(request);
     this.inFlight += 1;

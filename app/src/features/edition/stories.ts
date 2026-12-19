@@ -43,15 +43,6 @@ export function sentencesOf(story: Pick<EditionStory, 'sentences' | 'articles'>)
   }));
 }
 
-/** The articles that no sentence names; none for an event without a sentence, which shows them all. */
-export function otherArticles(story: EditionStory): NamedArticle[] {
-  if (story.sentences.length === 0) {
-    return [];
-  }
-  const cited = new Set(story.sentences.flatMap(({ sources }) => sources));
-  return articlesOf(story).filter((_, index) => !cited.has(index + 1));
-}
-
 /** How many of `count` events are folded beyond `limit`: never one alone (RG-122). */
 export function surplusOf(count: number, limit: number): number {
   return count - limit >= 2 ? count - limit : 0;

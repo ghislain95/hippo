@@ -3,7 +3,7 @@
 import { anEditionStory } from '@/features/offline/__fixtures__/builders';
 import type { KeptItem, KeptPage } from '@/features/offline/kept';
 
-import { foldedText, keepableArticles, keptOf, keptView, proposedArticle } from './keep';
+import { lineText, keepableArticles, keptOf, keptView, proposedArticle } from './keep';
 import type { EditionArticle, EditionStory } from './stories';
 
 /** An article of `media`; `refuses` undefined: the server does not tell. */
@@ -92,7 +92,7 @@ function said(
     return null;
   }
   const { title, detail, itemId, canUndo } = keptView(kept, { offline });
-  return [foldedText(kept), title, detail, itemId !== null && 'Ouvrir', canUndo && 'Annuler'];
+  return [lineText(kept), title, detail, itemId !== null && 'Ouvrir', canUndo && 'Annuler'];
 }
 
 const NIGHT = 'Octet · fiche la nuit prochaine';
@@ -189,7 +189,7 @@ describe('What an event says of its keeping', () => {
     [
       'an item of another source',
       [{ item: item({ fromEdition: false, undoable: false }), capture: null }],
-      ['Dans ta bibliothèque', 'Déjà dans ta bibliothèque', null, 'Ouvrir', false],
+      ['Déjà dans ta bibliothèque', 'Déjà dans ta bibliothèque', null, 'Ouvrir', false],
     ],
     [
       'an item and its capture, whose answer was lost',

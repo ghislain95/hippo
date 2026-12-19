@@ -69,11 +69,26 @@ func TestEditionHeads(t *testing.T) {
 		mark(t, st, otherID, "2026-12-16")
 		readAt := mark(t, st, userID, "2026-12-14")
 		got, err := st.EditionHeads(t.Context(), userID, "2026-12-13", "2026-12-16")
+		// Each with the states of its three events, those of the edition finished read (edition-redesign).
+		states := func(date string, read bool) []store.StoryState {
+			var want []store.StoryState
+			for _, s := range kept(t, st, userID, date).States {
+				want = append(want, store.StoryState{ID: s.ID, Read: read})
+			}
+			return want
+		}
 		want := []store.EditionHead{
-			{Date: "2026-12-16", MadeAt: editionTime}, {Date: "2026-12-14", MadeAt: editionTime, ReadAt: &readAt}, {Date: "2026-12-13", MadeAt: editionTime},
+			{Date: "2026-12-16", MadeAt: editionTime, States: states("2026-12-16", false)},
+			{Date: "2026-12-14", MadeAt: editionTime, ReadAt: &readAt, States: states("2026-12-14", true)},
+			{Date: "2026-12-13", MadeAt: editionTime, States: states("2026-12-13", false)},
 		}
 		if err != nil || !reflect.DeepEqual(got, want) {
 			t.Errorf("EditionHeads = %+v, %v; want %+v", got, err, want)
+		}
+		for _, head := range want {
+			if len(head.States) != 3 {
+				t.Errorf("the edition of %s has %d states, want 3: the test would prove less", head.Date, len(head.States))
+			}
 		}
 	})
 }
@@ -157,7 +172,7 @@ func TestMarkEditionRead(t *testing.T) {
 		}
 		mark(t, st, userID, "2026-12-16")
 		for _, date := range []string{"2026-12-14", "2026-12-15"} {
-			if got, err := st.MarkEditionRead(t.Context(), userID, date); !errors.Is(err, store.ErrNotFound) || got != (store.EditionHead{}) {
+			if got, err := st.MarkEditionRead(t.Context(), userID, date); !errors.Is(err, store.ErrNotFound) || !reflect.DeepEqual(got, store.EditionHead{}) {
 				t.Errorf("MarkEditionRead of %s = %+v, %v; want ErrNotFound", date, got, err)
 			}
 		}

@@ -1,4 +1,4 @@
-// Following an event from its unfolded text (follow-screens, news-follow design D14): the gesture,
+// Following an event from its screen (follow-screens, news-follow design D14): the gesture,
 // what the event says after it, what it says when it cannot follow, and the stop. On the app's real
 // routes, a real copy and a real queue; every title is fictitious.
 import { router } from 'expo-router';
@@ -8,7 +8,7 @@ import { AccessibilityInfo } from 'react-native';
 
 import { anEdition } from '@/features/offline/__fixtures__/builders';
 import { tearDown } from '@/features/offline/__fixtures__/harness';
-import { alertsShown, press } from '@/testing/renderApp';
+import { alertsShown, goBack, press } from '@/testing/renderApp';
 
 import {
   DAY,
@@ -56,7 +56,7 @@ const creationOf = (position: number, section = 'general') => ({
   position,
 });
 
-describe('An event is followed from its unfolded text', () => {
+describe('An event is followed from its screen', () => {
   test('An event is followed in one gesture', async () => {
     const app = await showFollowing(new FollowServer());
     await press(story('Corval'));
@@ -79,6 +79,7 @@ describe('An event is followed from its unfolded text', () => {
     expect([shows('Suivie'), shows(HERE)]).toEqual([true, true]);
 
     const app = await showFollowing(server, { content: undefined, relaunch: first });
+    // Read since its screen was opened.
     expect(story('Lorme').props.accessibilityLabel).toMatch(/, suivie$/);
     await press(story('Lorme'));
     expect([shows('Suivie'), shows(HERE)]).toEqual([true, true]);
@@ -118,16 +119,10 @@ describe('An event is followed from its unfolded text', () => {
     server.follows.push(followOf('2026-12-15', 2, { quiet_mornings: 1 }));
     await sync(app);
 
-    expect(corval().props.accessibilityLabel).toMatch(/, suivie$/);
+    expect(corval().props.accessibilityLabel).toMatch(/, suivie, non lue$/);
     expect(shows('Suivie')).toBe(true);
     await press(corval());
     expect([shows('Depuis le 15 décembre'), offers('Ne plus suivre')]).toEqual([true, true]);
-  });
-
-  test('A folded event has no button to follow it', async () => {
-    await showFollowing(new FollowServer());
-
-    expect(offers('Suivre')).toBe(false);
   });
 });
 
@@ -152,6 +147,7 @@ describe('« Suivre » says when it cannot follow', () => {
     app.writes.networkOff = true;
     await press(story('Lorme'));
     await pressAndWait(control('Suivre'));
+    await goBack();
     await press(story('Corval'));
 
     await pressAndWait(control('Suivre'));

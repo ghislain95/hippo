@@ -27,6 +27,7 @@ import {
   showRead,
 } from '@/features/offline/editions';
 import { FollowUp } from '@/features/offline/followUp';
+import { refreshGestures, storeGestures, type EditionGestures } from '@/features/offline/gestures';
 import {
   refreshFollows,
   shownFollows,
@@ -44,6 +45,11 @@ import {
 import { EditionReads } from '@/features/offline/queue/EditionReads';
 import { FollowWrites } from '@/features/offline/queue/FollowWrites';
 import { ShoppingQueue } from '@/features/offline/queue/ShoppingQueue';
+import {
+  StoryMarks,
+  type MarkedStory,
+  type StoryChange,
+} from '@/features/offline/queue/StoryMarks';
 import { WriteQueue } from '@/features/offline/queue/WriteQueue';
 import { Replayer, type Refusal } from '@/features/offline/replay';
 import { createNextCopy, dropNextCopy, tablesOf } from '@/features/offline/schema';
@@ -55,6 +61,7 @@ import {
   type ShoppingLine,
 } from '@/features/offline/shopping';
 import { ShoppingSync } from '@/features/offline/shoppingSync';
+import { shownEditionOf, type ShownEdition } from '@/features/offline/storyStates';
 import { firstEditionDay } from '@/ui/dates';
 
 // No log in this module (design D10): an error keeps only its category, never a URL (it holds
@@ -145,8 +152,8 @@ export type ShownShoppingList = {
 };
 
 /**
- * The copy, and its queue of item writes, captures, finished editions, changes of the shopping list
- * and gestures on the followed events, opened together.
+ * The copy, and its queue of item writes, captures, finished editions, changes of the shopping list,
+ * gestures on the followed events and marks of the events of the editions, opened together.
  */
 export type Stores = {
   db: CacheDb;
@@ -155,6 +162,7 @@ export type Stores = {
   editionReads: EditionReads;
   shopping: ShoppingQueue;
   follows: FollowWrites;
+  marks: StoryMarks;
 };
 
 /** An event of an edition to follow, as a creation names it (news-follow design D3). */
@@ -191,6 +199,8 @@ export class SyncEngine {
   private readonly editionRefresh = new FollowUp();
   private readonly shoppingSync: ShoppingSync;
   private lastTick = 0;
+  /** The settings Réglages kept (`keepGestures`), so that an older read never stores over one. */
+  private gestureWrites = 0;
   private readonly replayer: Replayer;
   private readonly noticeListeners = new Set<(notice: CaptureNotice) => void>();
   /** The notices given before anyone listened: what is lost is always said (RG-06). */
@@ -370,10 +380,31 @@ export class SyncEngine {
    */
   finishEdition = async (date: string): Promise<void> => {
     const { db, editionReads } = await this.requireStores();
-    await editionReads.add(date, this.now());
+    // What was unread before the finish is read by it (edition-redesign design D5).
+    await editionReads.add(date, this.now(), (tx) => StoryMarks.dropUnread(tx, date));
     await showRead(db, [date]);
     this.applied();
     this.requestReplay();
+  };
+
+  /**
+   * A mark of an event (RG-123, RG-133, edition-redesign design D4), online or not: the queue, then
+   * the screens told, then the replay asked. Rejects when the copy is unavailable.
+   */
+  markStory = async (story: MarkedStory, change: StoryChange): Promise<void> => {
+    const { marks } = await this.requireStores();
+    await marks.mark(story, change, this.now());
+    this.applied();
+    this.requestReplay();
+  };
+
+  /**
+   * The edition of `date` with the state of its events as the screens show it (edition-redesign
+   * design D14); null when the copy does not hold it, or is unavailable.
+   */
+  shownEdition = async (date: string): Promise<ShownEdition | null> => {
+    const stores = await this.stores();
+    return stores === null ? null : shownEditionOf(stores, date);
   };
 
   /**
@@ -400,6 +431,20 @@ export class SyncEngine {
     await follows.change(id, stopped, this.now());
     this.applied();
     this.requestReplay();
+  };
+
+  /**
+   * The swipe setting the server answered to Réglages (RG-134, edition-redesign design D13): the
+   * copy, then the screens told, so that the list of the edition follows at once. Nothing is
+   * queued; rejects when the copy is unavailable.
+   */
+  keepGestures = async (gestures: EditionGestures): Promise<void> => {
+    // Counted before any wait: a refresh whose read started earlier no longer stores its answer.
+    this.gestureWrites += 1;
+    const { db } = await this.requireStores();
+    if (await storeGestures(db, gestures)) {
+      this.applied();
+    }
   };
 
   /** The followed events as the screens show them; none when the copy is unavailable. */
@@ -668,6 +713,7 @@ export class SyncEngine {
           editionReads: new EditionReads(queueDb),
           shopping: new ShoppingQueue(queueDb),
           follows: new FollowWrites(queueDb),
+          marks: new StoryMarks(queueDb),
         };
         // Repairs an app killed between a write of the queue and its write of the copy (D5).
         // A failure leaves the copy as the sync wrote it; the next write of an item redoes it.
@@ -759,8 +805,9 @@ export class SyncEngine {
   }
 
   /**
-   * The editions, then the followed events (news-follow design D13), whose steps come with them: a
-   * refresh of the editions that fails does not keep the follows from being asked.
+   * The editions, then the followed events (news-follow design D13), whose steps come with them,
+   * then the swipe setting (edition-redesign design D13): one that fails does not keep the next ones
+   * from being asked.
    */
   private async refreshEditions(signal: AbortSignal): Promise<void> {
     const stores = await this.stores();
@@ -776,11 +823,21 @@ export class SyncEngine {
       changed: () => this.applied(),
     };
     // Silent, as any failure of what follows a sync: the next one makes up for it.
-    await refreshEditions({ ...common, reads: stores.editionReads, now: this.now }).catch(
-      () => undefined,
-    );
+    await refreshEditions({
+      ...common,
+      reads: stores.editionReads,
+      marks: stores.marks,
+      now: this.now,
+    }).catch(() => undefined);
     if (!signal.aborted) {
-      await refreshFollows({ ...common, writes: stores.follows });
+      await refreshFollows({ ...common, writes: stores.follows }).catch(() => undefined);
+    }
+    if (!signal.aborted) {
+      const writes = this.gestureWrites;
+      await refreshGestures({
+        ...common,
+        superseded: () => this.gestureWrites !== writes,
+      }).catch(() => undefined);
     }
   }
 

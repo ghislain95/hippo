@@ -74,11 +74,10 @@ export type KeptView = {
 /** Whether an event's page was kept from an edition, rather than captured otherwise. */
 export const isKeptHere = ({ page: { item } }: Kept) => item === null || item.fromEdition;
 
-/** Under the title of an event, folded too: « Gardée » or « Dans ta bibliothèque ». */
-export const foldedText = (kept: Kept) =>
-  isKeptHere(kept) ? keepTexts.kept : keepTexts.foldedOther;
+/** On the line of an event (RG-122): « Gardée » or « Déjà dans ta bibliothèque ». */
+export const lineText = (kept: Kept) => (isKeptHere(kept) ? keepTexts.kept : keepTexts.other);
 
-/** What an unfolded event says of the article kept, and what it offers. */
+/** What the screen of an event says of the article kept, and what it offers. */
 export function keptView(kept: Kept, { offline }: { offline: boolean }): KeptView {
   const { item, capture } = kept.page;
   if (!isKeptHere(kept)) {

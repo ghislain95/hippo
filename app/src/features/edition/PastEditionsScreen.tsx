@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { CopyGate } from '@/features/offline/CopyGate';
 import { useCopyGate } from '@/features/offline/useCopyGate';
 import { useMornings } from '@/features/offline/useEditions';
-import { editionDay, formatDateAlone } from '@/ui/dates';
+import { formatDateAlone, parisTime } from '@/ui/dates';
 import { Icon } from '@/ui/Icon';
 import { Notice } from '@/ui/Notice';
 import { Screen } from '@/ui/Screen';
@@ -20,7 +20,7 @@ export function PastEditionsScreen() {
   const theme = useTheme();
   const router = useRouter();
   const now = useNow();
-  const { value, unavailable } = useMornings(editionDay(now));
+  const { value, unavailable } = useMornings(parisTime(now).date);
   const gate = useCopyGate(unavailable);
   const mornings = value === undefined ? null : pastMornings(now, value);
 

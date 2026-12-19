@@ -1,33 +1,41 @@
-// An edition on screen (edition-screen): its titles, its events, its links, its end. On the app's
+// An edition on screen (edition-screen, edition-redesign design D12): its lines, read or not, its
+// dismissed events, its surplus, its end, and how VoiceOver and the text sizes read it. On the app's
 // real routes and a real copy; every title is fictitious.
-import { AccessibilityInfo, Linking } from 'react-native';
+import { within } from 'expo-router/testing-library';
+import { AccessibilityInfo } from 'react-native';
 
-import { anEdition } from '@/features/offline/__fixtures__/builders';
+import { anEdition, anItem } from '@/features/offline/__fixtures__/builders';
 import { tearDown } from '@/features/offline/__fixtures__/harness';
-import { captureConsole } from '@/testing/captureConsole';
-import { press, styleOf, textOf } from '@/testing/renderApp';
+import { chooseInMenu, press, scrollCommands, settle, styleOf, textOf } from '@/testing/renderApp';
 import tokens from '@/ui/theme/tokens.json';
 
 import {
   articlesOf,
   aStory,
+  DAY,
   focused,
+  hasDot,
+  pressUndo,
   inOrder,
-  linksIn,
   setFontScale,
   showEdition,
   stories,
   story,
   storyTitles,
+  swipe,
   textsShown,
+  titleColour,
   today,
 } from './__fixtures__/edition';
 
-const openURL = () => jest.mocked(Linking.openURL);
+const nb = '\u00a0';
+const { light } = tokens.colors;
+/** Every text drawn in Aujourd'hui, its no-break spaces plain. */
+const plain = (text: string) => text.replaceAll(nb, ' ');
+const said = (text: string) => textsShown().map(plain).includes(text);
 
 beforeEach(() => {
-  // Already a mock in React Native's jest setup, which `restoreAllMocks` does not empty.
-  openURL().mockReset().mockResolvedValue(undefined);
+  jest.mocked(AccessibilityInfo.isReduceMotionEnabled).mockResolvedValue(false);
 });
 
 afterEach(async () => {
@@ -50,7 +58,7 @@ describe('The edition is scanned by its titles and has an end', () => {
     expect(
       inOrder(
         "L'édition du matin",
-        '3 événements · 6 min de lecture',
+        '3 événements · 6 min · 3 non lues',
         'Actualités',
         'Arvenel vote son budget',
         '3 médias',
@@ -72,99 +80,153 @@ describe('The edition is scanned by its titles and has an end', () => {
       general: [aStory('Arvenel', { articles: articlesOf('Octet', 'La Dune', 'Octet') })],
     });
 
-    expect(today().getByText('2 médias')).toBeVisible();
+    expect(said('2 médias')).toBe(true);
+    const initials = within(story('Arvenel')).getByTestId('media-initials', {
+      includeHiddenElements: true,
+    });
+    expect(
+      within(initials)
+        .getAllByText(/./, { includeHiddenElements: true })
+        .map((node) => textOf(node)),
+    ).toEqual(['O', 'D']);
+  });
+
+  test('The unread are counted', async () => {
+    const events = stories(9);
+    await showEdition({
+      reading_minutes: 5,
+      general: events,
+      story_states: events.map((_, i) => ({ id: i + 1, read: i < 3, dismissed: i === 2 })),
+    });
+
+    expect(said('9 événements · 5 min · 6 non lues')).toBe(true);
+  });
+
+  test('a line shows its media by their initials, three at most', async () => {
+    await showEdition({
+      general: [
+        aStory('Arvenel', { articles: articlesOf('Octet', 'la Dune', 'Phare', '24 Heures') }),
+      ],
+    });
+    const initials = within(story('Arvenel')).getByTestId('media-initials', {
+      includeHiddenElements: true,
+    });
+
+    expect(
+      within(initials)
+        .getAllByText(/./, { includeHiddenElements: true })
+        .map((node) => textOf(node)),
+    ).toEqual(['O', 'D', 'P']);
+    expect(said('4 médias')).toBe(true);
   });
 });
 
-describe('An event unfolds in place, each sentence with its media', () => {
-  test('Each sentence opens its articles', async () => {
-    await showEdition({
-      general: [
-        aStory('Arvenel', {
-          articles: articlesOf('La Croix', 'Octet', 'La Dune'),
-          sentences: [
-            { text: 'Première phrase.', kind: 'fact', sources: [1, 2] },
-            { text: 'Seconde phrase.', kind: 'fact', sources: [2] },
-          ],
-        }),
-      ],
-    });
+describe('A line tells whether its event is read', () => {
+  test('A read event keeps its place', async () => {
+    await showEdition({ general: stories(3) });
 
-    await press(story('Arvenel'));
+    await chooseInMenu('Actualité 2,', 'Marquer lue');
 
-    const drawn = textsShown();
-    expect(drawn.slice(drawn.indexOf('Première phrase.'), drawn.indexOf('La Dune') + 1)).toEqual([
-      'Première phrase.',
-      'La Croix',
-      'Octet',
-      'Seconde phrase.',
-      'Octet',
-      'Aussi dans',
-      'La Dune',
-    ]);
-    await press(today().getAllByRole('link', { name: 'Octet, Titre 2' })[1]!);
-    expect(openURL().mock.calls).toEqual([['https://exemple.test/2']]);
+    expect(storyTitles()).toEqual(['Actualité 1', 'Actualité 2', 'Actualité 3']);
+    expect(['Actualité 1', 'Actualité 2', 'Actualité 3'].map(hasDot)).toEqual([true, false, true]);
+    expect(titleColour('Actualité 2')).toBe(light.textMuted);
+    expect(titleColour('Actualité 1')).toBe(light.text);
+    const weight = (title: string) =>
+      styleOf(within(story(title)).getByTestId('edition-story-title')).fontWeight;
+    expect([weight('Actualité 1'), weight('Actualité 2')]).toEqual(['600', '400']);
   });
 
-  test('Two articles of one media are told apart', async () => {
-    await showEdition({
-      general: [
-        aStory('Arvenel', {
-          articles: articlesOf('Octet', 'Octet'),
-          sentences: [{ text: 'Une phrase.', kind: 'fact', sources: [1, 2] }],
-        }),
-      ],
-    });
+  test('An event read on the other iPhone is read here', async () => {
+    const edition = anEdition(DAY, { general: stories(2) });
+    const app = await showEdition([edition]);
+    expect(hasDot('Actualité 1')).toBe(true);
+    scrollCommands();
 
-    await press(story('Arvenel'));
+    app.server.editions.kept = [
+      {
+        ...edition,
+        story_states: [
+          { id: 1, read: true, dismissed: false },
+          { id: 2, read: false, dismissed: false },
+        ],
+      },
+    ];
+    await app.syncs({});
 
-    expect(textsShown().slice(textsShown().indexOf('Une phrase.')).slice(0, 3)).toEqual([
-      'Une phrase.',
-      'Octet',
-      'Octet (2)',
-    ]);
-    expect(linksIn(today())).toEqual(['Octet, Titre 1', 'Octet (2), Titre 2']);
-    for (const link of today().getAllByRole('link')) {
-      await press(link);
-    }
-    expect(openURL().mock.calls).toEqual([['https://exemple.test/1'], ['https://exemple.test/2']]);
+    expect(hasDot('Actualité 1')).toBe(false);
+    expect(hasDot('Actualité 2')).toBe(true);
+    expect(scrollCommands()).toEqual([]);
+  });
+});
+
+describe('A dismissed event leaves the list and can be put back', () => {
+  const dismissedLine = () => today().getByTestId('dismissed-line');
+
+  test('A dismissed event is counted at the bottom of its section', async () => {
+    await showEdition({ general: stories(4) });
+
+    await swipe('Actualité 2', 'left');
+    await swipe('Actualité 3', 'left');
+
+    expect(storyTitles()).toEqual(['Actualité 1', 'Actualité 4']);
+    expect(said('2 écartées · Revoir')).toBe(true);
+    expect(inOrder('Actualités', 'Actualité 4', '2 écartées · Revoir', 'Ta veille')).toBe(true);
   });
 
-  test('An event without text shows its titles and links', async () => {
-    const media = Array.from({ length: 13 }, (_, i) => `Média ${i + 1}`);
-    await showEdition({
-      general: [aStory('Arvenel', { sentences: [], articles: articlesOf(...media) })],
-    });
+  test('A dismissed event is put back', async () => {
+    await showEdition({ general: stories(3) });
+    await swipe('Actualité 2', 'left');
 
-    await press(story('Arvenel'));
+    await press(dismissedLine());
+    expect(dismissedLine()).toBeExpanded();
+    const row = today().getByTestId('dismissed-story');
+    expect(within(row).getByText('Actualité 2')).toBeVisible();
+    await press(within(row).getByRole('button', { name: 'Remettre, Actualité 2' }));
+    await settle();
 
-    expect(linksIn(today())).toEqual(media.map((name, i) => `${name}, Titre ${i + 1}`));
-    for (const [i, name] of media.entries()) {
-      expect(today().getByText(`Titre ${i + 1}`)).toBeVisible();
-      expect(today().getByText(name)).toBeVisible();
-    }
-    expect(today().queryByText('Aussi dans')).toBeNull();
-    await press(today().getByRole('link', { name: 'Média 13, Titre 13' }));
-    expect(openURL().mock.calls).toEqual([['https://exemple.test/13']]);
+    expect(storyTitles()).toEqual(['Actualité 1', 'Actualité 2', 'Actualité 3']);
+    expect(hasDot('Actualité 2')).toBe(false);
+    expect(today().queryByTestId('dismissed-line')).toBeNull();
   });
 
-  test('Unfolding an event leaves the others', async () => {
-    await showEdition({ general: stories(2) });
-    const unfolded = () =>
-      ['Actualité 1', 'Actualité 2'].filter(
-        (title) => today().queryByText(`Phrase de ${title}.`) !== null,
-      );
+  test('A dismissal on the other iPhone is shown here', async () => {
+    const edition = anEdition(DAY, { general: stories(5) });
+    const app = await showEdition([edition]);
 
-    await press(story('Actualité 1'));
-    await press(story('Actualité 2'));
-    expect(unfolded()).toEqual(['Actualité 1', 'Actualité 2']);
-    await press(story('Actualité 1'));
+    app.server.editions.kept = [
+      {
+        ...edition,
+        story_states: edition.story_states.map((state) =>
+          state.id === 1 ? { ...state, read: true, dismissed: true } : state,
+        ),
+      },
+    ];
+    await app.syncs({});
 
-    expect(unfolded()).toEqual(['Actualité 2']);
+    expect(storyTitles()).toHaveLength(4);
+    expect(storyTitles()).not.toContain('Actualité 1');
+    expect(said('1 écartée · Revoir')).toBe(true);
+  });
+
+  test('A section all dismissed keeps its line', async () => {
+    await showEdition({ general: stories(1), tech: stories(1, 'Outil') });
+
+    await swipe('Outil 1', 'left');
+
+    expect(inOrder('Ta veille', '1 écartée · Revoir')).toBe(true);
+    expect(said("Rien d'utile à tes thèmes.")).toBe(false);
   });
 });
 
 describe('The importance is told soberly, the topic always', () => {
+  const overlines = () =>
+    today()
+      .queryAllByTestId('edition-story')
+      .map((line) => {
+        const overline = within(line).queryByTestId('edition-story-overline');
+        return overline === null ? null : plain(textOf(overline));
+      });
+
   test('Only the two highest levels are written', async () => {
     const levels = ['major', 'important', 'notable', 'info', null, 'cosmic'];
     await showEdition({
@@ -174,14 +236,7 @@ describe('The importance is told soberly, the topic always', () => {
       ),
     });
 
-    expect(today().getAllByTestId('edition-story-caption').map(textOfNode)).toEqual([
-      'Majeur · Octet',
-      'Important · Octet',
-      'Octet',
-      'Octet',
-      'Octet',
-      'Octet',
-    ]);
+    expect(overlines()).toEqual(['Majeur', 'Important', null, null, null, null]);
   });
 
   test('A tech event shows its topic', async () => {
@@ -193,10 +248,7 @@ describe('The importance is told soberly, the topic always', () => {
       ],
     });
 
-    expect(today().getAllByTestId('edition-story-caption').map(textOfNode)).toEqual([
-      'Java et JVM · À la une · Octet',
-      'Bases de données · Octet',
-    ]);
+    expect(overlines()).toEqual(['Java et JVM · À la une', 'Bases de données']);
   });
 
   test('A tech watch without topics has no front page', async () => {
@@ -219,7 +271,7 @@ describe('A surplus is folded, never thrown away', () => {
     expect(storyTitles().slice(0, 9)).toEqual(stories(9).map(({ title }) => title));
     expect(today().queryByRole('button', { name: 'Voir les 3 autres' })).toBeNull();
     // Its button is gone: VoiceOver goes on from the first event it showed.
-    expect(focused()).toEqual(['Actualité 7, Octet']);
+    expect(focused()).toEqual(['Actualité 7, Octet, non lue']);
   });
 
   test('One event more is shown', async () => {
@@ -228,13 +280,25 @@ describe('A surplus is folded, never thrown away', () => {
     expect(storyTitles()).toHaveLength(7);
     expect(today().queryByText(/^Voir/)).toBeNull();
   });
+
+  test('A dismissed event leaves room', async () => {
+    const events = stories(8);
+    await showEdition({
+      general: events,
+      story_states: events.map((_, i) => ({ id: i + 1, read: i < 2, dismissed: i < 2 })),
+    });
+
+    expect(storyTitles()).toEqual(events.slice(2).map(({ title }) => title));
+    expect(today().queryByText(/^Voir/)).toBeNull();
+    expect(inOrder('Actualité 8', '2 écartées · Revoir')).toBe(true);
+  });
 });
 
 describe('What is missing is said without filling', () => {
   test('A poor day is short and says so', async () => {
     await showEdition({ general: stories(1), tech: [], reading_minutes: 1 });
 
-    expect(today().getByText('1 événement · 1 min de lecture')).toBeVisible();
+    expect(said('1 événement · 1 min · 1 non lue')).toBe(true);
     expect(inOrder('Ta veille', "Rien d'utile à tes thèmes.")).toBe(true);
     expect(today().queryByText('Les titres seuls, sans texte rédigé.')).toBeNull();
   });
@@ -271,144 +335,51 @@ describe('What is missing is said without filling', () => {
   });
 });
 
-describe('Only web links are opened', () => {
-  test.each([['with sentences'], ['without']])(
-    'Another kind of link is not a link: %s',
-    async (kind) => {
-      const links = ['javascript:alert(1)', 'tel:15', 'HTTPS://octet.example.com/a'];
-      const articles = articlesOf('Alpha', 'Beta', 'Gamma').map((article, i) => ({
-        ...article,
-        url: links[i]!,
-      }));
-      const sentences =
-        kind === 'without'
-          ? []
-          : [{ text: 'Une phrase.', kind: 'fact' as const, sources: [1, 2, 3] }];
-      await showEdition({ general: [aStory('Arvenel', { articles, sentences })] });
-
-      await press(story('Arvenel'));
-      for (const name of ['Alpha', 'Beta', 'Gamma']) {
-        await press(today().getByText(name));
-      }
-
-      expect(linksIn(today())).toEqual(['Gamma, Titre 3']);
-      expect(openURL().mock.calls).toEqual([['HTTPS://octet.example.com/a']]);
-    },
-  );
-
-  test('A link that cannot be opened says so', async () => {
-    const printed = captureConsole();
-    openURL().mockRejectedValue(new Error('Unable to open URL: https://exemple.test/1'));
-    const announced = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
-    await showEdition({ general: stories(2) });
-    await press(story('Actualité 1'));
-
-    await press(today().getByRole('link', { name: 'Octet, Titre 1' }));
-
-    const text = "Impossible d'ouvrir l'article.";
-    expect(today().getByRole('alert')).toHaveTextContent(text);
-    expect(inOrder('Phrase de Actualité 1.', text, 'Actualité 2')).toBe(true);
-    expect(announced).toHaveBeenCalledWith(text);
-    expect(printed()).not.toContain('exemple.test');
-
-    openURL().mockResolvedValue(undefined);
-    await press(today().getByRole('link', { name: 'Octet, Titre 1' }));
-    expect(today().queryByRole('alert')).toBeNull();
-  });
-});
-
-describe('The edition is usable with VoiceOver and at any text size', () => {
+describe('The list of the edition is usable with VoiceOver and at any text size', () => {
   const LONG = `${'Arvenel et le marais '.repeat(14)}enfin.`;
 
-  test('An event is one button that tells its state', async () => {
+  test('A line is one button that tells its state', async () => {
     const media = ['Alpha', 'Beta', 'Gamma', 'Delta', 'Epsilon'];
-    await showEdition({
-      general: [aStory(LONG, { importance: 'important', articles: articlesOf(...media) })],
-    });
-    const event = () => today().getByRole('button', { name: `${LONG}, important, 5 médias` });
+    const [alpha] = articlesOf(...media);
+    await showEdition(
+      { general: [aStory(LONG, { importance: 'important', articles: articlesOf(...media) })] },
+      // Kept from the edition: an item of the source `rss`.
+      { content: { items: [anItem({ url: alpha!.url, source: 'rss' })] } },
+    );
 
     expect(LONG).toHaveLength(300);
-    expect(event()).toBeCollapsed();
-    await press(event());
-    expect(event()).toBeExpanded();
-  });
-
-  test('A link says where it goes', async () => {
-    await showEdition({
-      general: [
-        aStory('Arvenel', {
-          articles: [
-            {
-              media: 'Octet',
-              title: 'Le marais gagne du terrain',
-              url: 'https://octet.example/marais',
-              link_only: true,
-            },
-          ],
-        }),
-      ],
+    const line = today().getByRole('button', {
+      name: `${LONG}, important, 5${nb}médias, gardée, non lue`,
     });
-    await press(story('Arvenel'));
-
-    expect(today().getByRole('link', { name: 'Octet, Le marais gagne du terrain' })).toBeVisible();
+    expect(line.props.accessibilityHint).toBe("Ouvre l'événement.");
+    expect(within(line).queryAllByRole('button')).toEqual([]);
   });
 
-  test('A long title is whole where it is read', async () => {
+  test('A long title is whole at an accessibility size', async () => {
     await showEdition({ general: [aStory(LONG)] });
     const lines = () => today().getByTestId('edition-story-title').props.numberOfLines;
 
-    expect(lines()).toBe(4);
-    await press(story(LONG));
-    expect(lines()).toBeUndefined();
-    await press(story(LONG));
+    expect(lines()).toBe(3);
     await setFontScale(2);
     expect(lines()).toBeUndefined();
-  });
-
-  test('the title of the edition is smaller at the accessibility sizes, to hold in the width', async () => {
-    await showEdition({ general: stories(1) });
-    const size = () => styleOf(today().getByText("L'édition du matin")).fontSize;
-
-    expect(size()).toBe(tokens.textSizes.heading);
-    await setFontScale(2);
-    expect(size()).toBe(tokens.textSizes.subheading);
-  });
-
-  test('the media of a sentence wrap', async () => {
-    await showEdition({
-      general: [aStory('Arvenel', { articles: articlesOf('Octet', 'La Dune') })],
-    });
-    await press(story('Arvenel'));
-
-    const rows = today().getAllByTestId('edition-sources');
-    expect(rows).toHaveLength(2);
-    for (const row of rows) {
-      expect(styleOf(row)).toMatchObject({ flexDirection: 'row', flexWrap: 'wrap' });
-    }
   });
 
   test('Every control of the edition is tall enough', async () => {
-    const [first, ...others] = stories(9);
+    const events = stories(9);
     await showEdition([
-      anEdition('2026-12-16', {
-        general: [
-          { ...first!, articles: articlesOf('Octet', 'La Dune') },
-          { ...others[0]!, sentences: [] },
-          ...others.slice(1),
-        ],
+      anEdition(DAY, {
+        general: events,
+        story_states: events.map((_, i) => ({ id: i + 1, read: i === 0, dismissed: i === 0 })),
       }),
       anEdition('2026-12-15'),
     ]);
-    await press(story('Actualité 1'));
-    await press(story('Actualité 2'));
 
-    const named = ['Voir les 3 autres', "J'ai terminé", 'Matins précédents', 'Régler ta veille'];
+    const named = [/^Voir les 2 autres/, /Revoir$/, /^J'ai terminé/, /^Matins précédents/];
     const controls = [
       ...storyTitles().map(story),
-      ...today().getAllByRole('link'),
       ...named.map((name) => today().getByRole('button', { name })),
     ];
-    expect(controls).toHaveLength(6 + 3 + 4);
+    expect(controls).toHaveLength(6 + 4);
     for (const control of controls) {
       expect(Number(styleOf(control).minHeight)).toBeGreaterThanOrEqual(tokens.sizes.target);
     }
@@ -421,8 +392,62 @@ describe('The edition is usable with VoiceOver and at any text size', () => {
       expect(today().getByRole('header', { name })).toBeVisible();
     }
   });
-});
 
-function textOfNode(node: Parameters<typeof textOf>[0]): string {
-  return textOf(node).replaceAll(' ', ' ');
-}
+  test('once an event is dismissed, the focus is on the line that took its place', async () => {
+    await showEdition({ general: stories(3) });
+    focused();
+
+    await chooseInMenu('Actualité 2,', 'Pas pour moi');
+    await settle();
+    expect(focused()).toEqual(['Actualité 3, Octet, non lue']);
+
+    await chooseInMenu('Actualité 3,', 'Pas pour moi');
+    await settle();
+    expect(focused().map(plain)).toEqual(['2 écartées, Revoir']);
+  });
+
+  test('in a folded section, the focus goes to the line that took the place of the dismissed one', async () => {
+    await showEdition({ general: stories(9) });
+    focused();
+
+    await chooseInMenu('Actualité 2,', 'Pas pour moi');
+    await settle();
+
+    expect(storyTitles()).toHaveLength(6);
+    expect(focused()).toEqual(['Actualité 3, Octet, non lue']);
+    // Nothing waits: a later change of the list takes no focus.
+    await chooseInMenu('Actualité 1,', 'Marquer lue');
+    await settle();
+    expect(focused()).toEqual([]);
+  });
+
+  test('a dismissal undone before the list changes leaves no focus waiting', async () => {
+    await showEdition({ general: stories(3) });
+    focused();
+
+    await chooseInMenu('Actualité 2,', 'Pas pour moi');
+    await settle();
+    await pressUndo();
+    await settle();
+    expect(focused()).toEqual(['Actualité 3, Octet, non lue']);
+    await chooseInMenu('Actualité 1,', 'Marquer lue');
+    await settle();
+
+    expect(focused()).toEqual([]);
+  });
+
+  test('in « Tu suis », the focus goes to the next step that took the place of the dismissed one', async () => {
+    const step = (title: string) =>
+      aStory(title, { follow: { id: 'F1', since: '2026-12-14', previous: null } });
+    await showEdition({ followed: [step('Lorme'), step('Corval')], general: stories(1) });
+    focused();
+
+    await chooseInMenu('Lorme,', 'Pas pour moi');
+    await settle();
+    expect(focused()).toEqual(['Corval, du nouveau, Octet, non lue']);
+
+    await chooseInMenu('Corval,', 'Pas pour moi');
+    await settle();
+    expect(focused().map(plain)).toEqual(['2 écartées, Revoir']);
+  });
+});

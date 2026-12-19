@@ -3,6 +3,7 @@ import { boundedRequest } from '@/features/offline/boundedRequest';
 import type { CacheExecutor } from '@/features/offline/db/CacheDb';
 import type { EditionReads } from '@/features/offline/queue/EditionReads';
 import type { FollowWrites, QueuedFollowWrite } from '@/features/offline/queue/FollowWrites';
+import type { QueuedStoryMark, StoryMarks } from '@/features/offline/queue/StoryMarks';
 import type { FieldKind, QueuedWrite, ReadingKind } from '@/features/offline/queue/WriteQueue';
 import { RETRIED_LATER, WRITE_TIMEOUT_MS } from '@/features/offline/replayRules';
 import type { Stores } from '@/features/offline/sync';
@@ -55,9 +56,10 @@ type FollowAnswer =
 
 /**
  * Sends the queue to the server, the changes of the shopping list first, then the writes of items,
- * the finished editions, the gestures on the followed events and the captures (item-fiche design
- * D6, news-today design D5, news-follow design D13, app-capture design D3: neither a pin nor « J'ai
- * terminé » waits for an image of 20 MB): asked after each local write and at the end of each sync
+ * the finished editions, the marks of their events, the gestures on the followed events and the
+ * captures (item-fiche design D6, news-today design D5, edition-redesign design D5, news-follow
+ * design D13, app-capture design D3: neither a pin nor « J'ai terminé » waits for an image of
+ * 20 MB): asked after each local write and at the end of each sync
  * that ends up to date; never during a sync (asked meanwhile, it waits for the end of one that ends
  * up to date); never two at a time, a replay asked while one runs running once after it.
  */
@@ -133,6 +135,7 @@ export class Replayer {
         (await this.deps.sendShopping(stores, () => refusals.push({ kind: 'shopping' }))) &&
         (await this.sendWrites(stores, refusals, onAnswer)) &&
         (await this.sendFinishes(stores.editionReads, onAnswer)) &&
+        (await this.sendMarks(stores.marks, stores.editionReads, onAnswer)) &&
         (await this.sendFollows(stores.follows, refusals, onAnswer))
       ) {
         await this.captureReplay.run(stores.captures, onAnswer);
@@ -229,6 +232,57 @@ export class Replayer {
         await reads.accept(date, this.deps.tick());
       } else {
         await reads.drop(date);
+      }
+      onAnswer();
+    }
+    return true;
+  }
+
+  /**
+   * Sends the marks of the events (edition-redesign design D4): one request per event, every field
+   * waiting in it, in the order of their first mark; false when the replay must stop, all kept. One
+   * that is gone or refused is dropped without a word (RG-123); one the server fails on waits for
+   * the next replay without holding back the follows nor the captures. The marks of an edition whose
+   * finish still waits wait with it: sent first, a mark « unread » would be read again by the finish
+   * (D5).
+   */
+  private async sendMarks(
+    marks: StoryMarks,
+    reads: EditionReads,
+    onAnswer: () => void,
+  ): Promise<boolean> {
+    const unfinished = new Set(await reads.pending());
+    for (const group of byStory(await marks.all())) {
+      const [first] = group;
+      if (first === undefined || unfinished.has(first.date)) {
+        continue;
+      }
+      const fields = Object.fromEntries(group.map(({ field, value }) => [field, value]));
+      const body = {
+        made_at: first.madeAt,
+        ...fields,
+        // A dismissed event is read (RG-133); the server refuses one left unread.
+        ...(fields.dismissed === true ? { read: true } : {}),
+      };
+      const answer = await this.ask((signal) =>
+        this.deps.client.PATCH('/api/editions/{date}/stories/{story_id}', {
+          params: { path: { date: first.date, story_id: first.storyId } },
+          body,
+          signal,
+        }),
+      );
+      if (answer.kind === 'stop') {
+        return false;
+      }
+      if (answer.kind === 'later') {
+        continue;
+      }
+      if (answer.kind === 'accepted') {
+        // Kept, and shown, until a refresh of the editions started after now.
+        await marks.accept(group, this.deps.tick());
+      } else {
+        await marks.drop(group);
+        this.deps.changed();
       }
       onAnswer();
     }
@@ -346,6 +400,20 @@ export class Replayer {
       return { kind: error instanceof SyntaxError ? 'later' : 'stop' };
     }
   }
+}
+
+/**
+ * The marks waiting, by event of an edition as it was made, in the order of the first mark of each.
+ */
+function byStory(marks: readonly QueuedStoryMark[]): QueuedStoryMark[][] {
+  const groups = new Map<string, QueuedStoryMark[]>();
+  for (const mark of marks) {
+    if (mark.acceptedMs === null) {
+      const key = JSON.stringify([mark.date, mark.madeAt, mark.storyId]);
+      groups.set(key, [...(groups.get(key) ?? []), mark]);
+    }
+  }
+  return [...groups.values()];
 }
 
 /** The analysis date of the copy's item: null when never analysed, undefined when absent. */

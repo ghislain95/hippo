@@ -34,6 +34,7 @@ import {
   aStory,
   DAY,
   focused,
+  hasDot,
   inOrder,
   marksSent,
   MORNING,
@@ -59,7 +60,7 @@ afterEach(async () => {
 
 const READ_AT = '2026-12-16T05:50:00Z';
 const LATE = "L'édition de ce matin n'est pas encore arrivée.";
-const NEXT = 'Prochaine édition vers 6 h 15.';
+const AWAITED = "L'édition de ce matin arrive vers 6\u00a0h\u00a015. En attendant, celle d'hier.";
 const NONE = "Pas d'édition aujourd'hui.";
 const PAST = 'Matins précédents';
 const DONE = "J'ai terminé";
@@ -85,7 +86,6 @@ describe("« J'ai terminé » alone makes the edition read", () => {
     );
     // Its large title folds while the reader goes down; the top is where it is unfolded.
     await setHeaderHeight(168);
-    await press(story('Actualité 1'));
     await setHeaderHeight(116);
     scrollCommands();
 
@@ -129,6 +129,8 @@ describe("« J'ai terminé » alone makes the edition read", () => {
     const app = await showEdition({ general: stories(3) });
     for (const title of storyTitles()) {
       await press(story(title));
+      expect(top().getByRole('header', { name: title })).toBeVisible();
+      await goBack();
     }
     const { fireEvent } = jest.requireActual<typeof import('expo-router/testing-library')>(
       'expo-router/testing-library',
@@ -145,10 +147,25 @@ describe("« J'ai terminé » alone makes the edition read", () => {
     await pressTab('today');
     await settle();
 
+    expect(storyTitles().map(hasDot)).toEqual([false, false, false]);
     expect(done()).toBeVisible();
     expect(storyTitles()).toHaveLength(3);
     expect(await heldEditions(app.db)).toMatchObject([{ read: false }]);
-    expect(marksSent(app)).toEqual([]);
+    expect(marksSent(app).filter(([method]) => method === 'PUT')).toEqual([]);
+  });
+
+  test('Finishing reads the unread events', async () => {
+    await showEdition({ general: stories(3) });
+
+    await press(done());
+    await press(readLine());
+
+    expect(storyTitles()).toEqual(['Actualité 1', 'Actualité 2', 'Actualité 3']);
+    expect(['Actualité 1', 'Actualité 2', 'Actualité 3'].map(hasDot)).toEqual([
+      false,
+      false,
+      false,
+    ]);
   });
 
   test('An edition read on the other iPhone is one line', async () => {
@@ -238,11 +255,13 @@ describe("« J'ai terminé » alone makes the edition read", () => {
 });
 
 describe('The screen says what it knows of the edition of the day', () => {
+  /** The line above the edition of yesterday, and the one of the day when it is alone. */
+  const above = (text: string) => inOrder(text.replaceAll('\u00a0', ' '), "L'édition d'hier");
+
   test('Midnight does not take the edition away', async () => {
     const app = await shownAt('2026-12-16T23:59:00+01:00', [
       anEdition(DAY, { general: stories(2) }),
     ]);
-    await press(story('Actualité 2'));
     expect(today().getByText("L'édition du matin")).toBeVisible();
     scrollCommands();
 
@@ -251,7 +270,7 @@ describe('The screen says what it knows of the edition of the day', () => {
     expect(today().getByText("L'édition d'hier")).toBeVisible();
     expect(today().getByText("Fin de l'édition")).toBeVisible();
     expect(today().queryByText("C'est tout pour ce matin")).toBeNull();
-    expect(today().getByText('Phrase de Actualité 2.')).toBeVisible();
+    expect(storyTitles()).toEqual(['Actualité 1', 'Actualité 2']);
     expect(scrollCommands()).toEqual([]);
     await press(done());
     await settle();
@@ -260,20 +279,26 @@ describe('The screen says what it knows of the edition of the day', () => {
   });
 
   test("From five o'clock the new edition is awaited", async () => {
-    const yesterday = [anEdition('2026-12-15'), anEdition('2026-12-14')];
-    for (const [time, text] of [
-      ['04:59', "L'édition d'hier"],
-      ['05:00', NEXT],
+    const held = [anEdition('2026-12-15'), anEdition('2026-12-14')];
+    for (const [time, line] of [
+      ['04:59', null],
+      ['05:00', AWAITED],
       ['06:15', LATE],
-    ]) {
-      await shownAt(`2026-12-16T${time}:00+01:00`, yesterday);
+    ] as const) {
+      await shownAt(`2026-12-16T${time}:00+01:00`, held);
 
-      expect(today().getByText(text!)).toBeVisible();
+      expect(today().getByText("L'édition d'hier")).toBeVisible();
+      for (const text of [AWAITED, LATE, NONE]) {
+        expect(textsShown().includes(text)).toBe(text === line);
+      }
+      if (line !== null) {
+        expect(above(line)).toBe(true);
+      }
       expect(today().getByRole('button', { name: PAST })).toBeVisible();
     }
   });
 
-  test('an app that comes back after five o’clock awaits the new edition', async () => {
+  test('an app that comes back after five o’clock awaits the new edition above yesterday’s', async () => {
     const listeners: ((state: AppStateStatus) => void)[] = [];
     jest.spyOn(AppState, 'addEventListener').mockImplementation((_type, listener) => {
       listeners.push(listener as (state: AppStateStatus) => void);
@@ -281,6 +306,7 @@ describe('The screen says what it knows of the edition of the day', () => {
     });
     await shownAt('2026-12-16T04:30:00+01:00', [anEdition('2026-12-15')]);
     expect(today().getByText("L'édition d'hier")).toBeVisible();
+    expect(today().queryByText(AWAITED)).toBeNull();
     await setHeaderHeight(168);
     scrollCommands();
 
@@ -288,9 +314,9 @@ describe('The screen says what it knows of the edition of the day', () => {
     await act(async () => listeners.forEach((listener) => listener('active')));
     await settle();
 
-    expect(today().getByText(NEXT)).toBeVisible();
-    expect(today().queryByText("L'édition d'hier")).toBeNull();
-    expect(scrollCommands()).toEqual([{ y: -168, animated: false }]);
+    expect(above(AWAITED)).toBe(true);
+    // The same edition: the screen stays where it is.
+    expect(scrollCommands()).toEqual([]);
   });
 
   test('An unreachable server does not say there is no edition', async () => {
@@ -301,18 +327,31 @@ describe('The screen says what it knows of the edition of the day', () => {
     );
 
     expect(today().getByText(LATE)).toBeVisible();
+    expect(today().queryByText(/^L'édition (d'hier|du matin)$/)).toBeNull();
+    expect(today().getByRole('button', { name: PAST })).toBeVisible();
     expect(today().getByText(/^Hors ligne/)).toBeVisible();
   });
 
   test('A day without edition says so after noon', async () => {
     const app = await shownAt('2026-12-16T11:50:00+01:00', [anEdition('2026-12-15')]);
     await app.syncs({});
-    expect(today().getByText(LATE)).toBeVisible();
+    expect(above(LATE)).toBe(true);
 
     app.clock.ms = at('2026-12-16T12:10:00+01:00');
     await app.syncs({});
 
-    expect(today().getByText(NONE)).toBeVisible();
+    expect(above(NONE)).toBe(true);
+  });
+
+  test("Yesterday's edition leaves at the end of the day", async () => {
+    await shownAt('2026-12-17T00:01:00+01:00', [anEdition('2026-12-15')]);
+
+    expect(today().queryByText(/^L'édition (d'hier|du matin)$/)).toBeNull();
+    // Before 05:00, nothing is said of the edition of the day (RG-122).
+    expect(today().queryByText(/^L'édition de ce matin/)).toBeNull();
+    expect(storyTitles()).toEqual([]);
+    await press(today().getByRole('button', { name: PAST }));
+    expect(top().getByRole('button', { name: /^Mardi 15 décembre/ })).toBeVisible();
   });
 
   test('The day of the edition is the one of Paris', async () => {
@@ -322,6 +361,9 @@ describe('The screen says what it knows of the edition of the day', () => {
 
     expect(today().getByText('Jeudi 17 décembre')).toBeVisible();
     expect(today().getByText("L'édition d'hier")).toBeVisible();
+    for (const text of [AWAITED, LATE, NONE]) {
+      expect(today().queryByText(text)).toBeNull();
+    }
   });
 
   test('Without any edition nothing is shown', async () => {
@@ -344,18 +386,19 @@ describe('The screen says what it knows of the edition of the day', () => {
 
 describe('Another edition brings the screen back to its top', () => {
   test('An edition made again starts folded, at the top', async () => {
-    const app = await showEdition({ general: stories(2) });
-    await press(story('Actualité 1'));
-    expect(story('Actualité 1')).toBeExpanded();
+    const app = await showEdition({ general: stories(9) });
+    await press(today().getByRole('button', { name: 'Voir les 3 autres' }));
+    expect(storyTitles()).toHaveLength(9);
     await setHeaderHeight(168);
     scrollCommands();
 
     app.server.editions.kept = [
-      anEdition(DAY, { general: stories(2), made_at: '2026-12-16T05:40:00Z' }),
+      anEdition(DAY, { general: stories(9), made_at: '2026-12-16T05:40:00Z' }),
     ];
     await app.syncs({});
 
-    expect(story('Actualité 1')).toBeCollapsed();
+    expect(storyTitles()).toHaveLength(6);
+    expect(today().getByRole('button', { name: 'Voir les 3 autres' })).toBeVisible();
     expect(scrollCommands()).toEqual([{ y: -168, animated: false }]);
     // Its title was unfolded: nothing waits to settle.
     await setHeaderHeight(116);
@@ -383,37 +426,43 @@ describe('Another edition brings the screen back to its top', () => {
   });
 
   test('The edition of the next day takes the place of the one shown', async () => {
-    const listeners: ((state: AppStateStatus) => void)[] = [];
-    jest.spyOn(AppState, 'addEventListener').mockImplementation((_type, listener) => {
-      listeners.push(listener as (state: AppStateStatus) => void);
-      return { remove: () => undefined };
-    });
-    await shownAt('2026-12-16T04:30:00+01:00', [
-      anEdition('2026-12-15', { read_at: READ_AT }),
-      anEdition(DAY),
-    ]);
+    const app = await shownAt('2026-12-16T06:00:00+01:00', [anEdition('2026-12-15')]);
+    expect(today().getByText("L'édition d'hier")).toBeVisible();
     await setHeaderHeight(168);
     scrollCommands();
 
-    jest.setSystemTime(at('2026-12-16T05:30:00+01:00'));
-    await act(async () => listeners.forEach((listener) => listener('active')));
-    await settle();
+    app.clock.ms = at('2026-12-16T06:20:00+01:00');
+    app.server.editions.kept = [anEdition('2026-12-15'), anEdition(DAY)];
+    await app.syncs({});
 
     expect(today().getByText("L'édition du matin")).toBeVisible();
+    expect(today().queryByText("L'édition d'hier")).toBeNull();
     expect(scrollCommands()).toEqual([{ y: -168, animated: false }]);
   });
 
   test('The same edition leaves the screen where it is', async () => {
-    const app = await showEdition([anEdition('2026-12-15')]);
-    expect(today().getByText(LATE)).toBeVisible();
+    const app = await shownAt('2026-12-15T23:59:00+01:00', [anEdition('2026-12-15')]);
+    expect(today().getByText("L'édition du matin")).toBeVisible();
     scrollCommands();
 
-    app.server.editions.kept = [anEdition('2026-12-15'), anEdition(DAY)];
-    await app.syncs({});
-    expect(today().getByText("L'édition du matin")).toBeVisible();
+    await settle(60_000);
+    expect(today().getByText("L'édition d'hier")).toBeVisible();
     await app.syncs({ items: [anItem({ title: 'Élément 1' })] });
     expect(today().getByText('À lire')).toBeVisible();
 
+    expect(today().getByText(titleOfDay('2026-12-15'))).toBeVisible();
+    expect(scrollCommands()).toEqual([]);
+  });
+
+  test('an edition that arrives where there was none leaves the screen where it is', async () => {
+    const app = await showEdition([anEdition('2026-12-14')]);
+    expect(today().getByText(LATE)).toBeVisible();
+    scrollCommands();
+
+    app.server.editions.kept = [anEdition('2026-12-14'), anEdition(DAY)];
+    await app.syncs({});
+
+    expect(today().getByText("L'édition du matin")).toBeVisible();
     expect(scrollCommands()).toEqual([]);
   });
 });
@@ -615,13 +664,17 @@ describe('The previous mornings stay readable', () => {
     await press(top().getByRole('button', { name: /^Mardi 15 décembre/ }));
     expect(app.pathname()).toBe('/editions/2026-12-15');
     expect(topTitle('today')).toBe('Mardi 15 décembre');
-    await press(top().getByRole('button', { name: /^Actualité 2/ }));
-    expect(top().getByText('Phrase de Actualité 2.')).toBeVisible();
-    expect(top().getByRole('link', { name: 'Octet, Titre 1' })).toBeVisible();
     expect(top().getByText("Fin de l'édition")).toBeVisible();
     expect(top().queryByText(DONE)).toBeNull();
-    expect(top().queryByText(NEXT)).toBeNull();
+    expect(top().queryByText(/^Prochaine édition/)).toBeNull();
+    await press(top().getByRole('button', { name: /^Actualité 2/ }));
+    expect(app.pathname()).toBe('/editions/2026-12-15/2');
+    expect(top().getByRole('header', { name: 'Actualité 2' })).toBeVisible();
+    expect(top().getByText('Phrase de Actualité 2.')).toBeVisible();
+    expect(top().getByRole('button', { name: 'Octet' })).toBeVisible();
 
+    await goBack();
+    expect(app.pathname()).toBe('/editions/2026-12-15');
     await goBack();
     await press(top().getByRole('button', { name: /^Dimanche 13 décembre/ }));
     expect(top().getByText('Un jour calme : rien à raconter.')).toBeVisible();
@@ -636,6 +689,19 @@ describe('The previous mornings stay readable', () => {
     const line = today().getByRole('button', { name: PAST });
     expect(styleOf(line).maxWidth).toBe('100%');
     expect(styleOf(within(line).getByText(PAST)).flexShrink).toBe(1);
+  });
+
+  test("Yesterday's edition shown is not a previous morning", async () => {
+    await showEdition([anEdition('2026-12-15'), anEdition('2026-12-14')]);
+    expect(today().getByText("L'édition d'hier")).toBeVisible();
+
+    await press(today().getByRole('button', { name: PAST }));
+
+    expect(
+      top()
+        .getAllByTestId('past-morning')
+        .map((row) => row.props.accessibilityLabel),
+    ).toEqual(['Lundi 14 décembre, 1 événement']);
   });
 
   test('Without another morning there is no line', async () => {
@@ -678,20 +744,20 @@ describe('The previous mornings stay readable', () => {
   });
 
   test('a previous morning made again starts folded', async () => {
-    const yesterday = anEdition('2026-12-15', { general: stories(1) });
+    const yesterday = anEdition('2026-12-15', { general: stories(9) });
     const app = await showEdition([yesterday], { initialUrl: '/editions/2026-12-15' });
-    const event = () => top().getByRole('button', { name: /^Actualité 1/ });
-    await press(event());
-    expect(event()).toBeExpanded();
+    const titles = () => top().queryAllByTestId('edition-story-title');
+    await press(top().getByRole('button', { name: 'Voir les 3 autres' }));
+    expect(titles()).toHaveLength(9);
 
     app.server.editions.kept = [{ ...yesterday, made_at: '2026-12-15T05:40:00Z' }];
     await app.syncs({});
 
-    expect(event()).toBeCollapsed();
+    expect(titles()).toHaveLength(6);
   });
 
   test('A past edition has the new name of the section', async () => {
-    await showEdition([anEdition('2026-12-15', { tech: stories(1, 'Outil') })]);
+    await showEdition([anEdition('2026-12-14', { tech: stories(1, 'Outil') })]);
     await press(today().getByRole('button', { name: PAST }));
     await press(top().getByTestId('past-morning'));
     await settle();
@@ -701,7 +767,7 @@ describe('The previous mornings stay readable', () => {
   });
 
   test('the mornings of the list are tall enough', async () => {
-    await showEdition([anEdition('2026-12-15')], { initialUrl: '/editions' });
+    await showEdition([anEdition('2026-12-14')], { initialUrl: '/editions' });
 
     const row = top().getByTestId('past-morning');
     expect(Number(styleOf(row).minHeight)).toBeGreaterThanOrEqual(tokens.sizes.target);

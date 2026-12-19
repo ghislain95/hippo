@@ -5,31 +5,29 @@ import { formatDateAlone, shiftDay } from '@/ui/dates';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
 
-import { ArticleLink } from './ArticleLink';
 import { Disagreement } from './Disagreement';
 import { RowAction } from './RowAction';
-import { SourceLinks } from './SourceLinks';
-import { articlesOf, otherArticles, sentencesOf, type EditionStory } from './stories';
-import { controlLabel, editionTexts, followedTexts, previousLabel } from './texts';
+import { SourceTag } from './SourceTag';
+import { sentencesOf, type EditionStory, type ToldSentence } from './stories';
+import { controlLabel, followedTexts, previousLabel } from './texts';
 
 type Props = {
   /** A next step of `followed`: it carries `follow`. */
   story: EditionStory;
   /** The day of its edition, to say « Hier » of the step before. */
   date: string;
-  onOpen: (url: string) => void;
+  /** A tag is touched: the media unfold, its articles marked. */
+  onTag: (sentence: ToldSentence) => void;
 };
 
 /**
- * What an unfolded next step tells (RG-129, news-follow design D14): its facts with their media,
- * or the title and the medium of each of its articles without a sentence, then what the media
- * disagree on, then the step before as the thread keeps it, and « Voir le fil ». Whole by itself:
- * it names the thread by the step's `follow`.
+ * What a next step tells after its facts (RG-129, news-follow design D14, edition-redesign design
+ * D11): what the media disagree on, each sentence with its tag, then the step before as the thread
+ * keeps it, and « Voir le fil ». Whole by itself: it names the thread by the step's `follow`.
  */
-export function StepText({ story, date, onOpen }: Props) {
+export function StepText({ story, date, onTag }: Props) {
   const theme = useTheme();
   const router = useRouter();
-  const sentences = sentencesOf(story);
   const previous = story.follow?.previous ?? null;
   const id = story.follow?.id;
   const previousDay =
@@ -41,23 +39,9 @@ export function StepText({ story, date, onOpen }: Props) {
 
   return (
     <View>
-      {sentences.length === 0
-        ? articlesOf(story).map((named) => (
-            <ArticleLink key={named.name} named={named} withTitle onOpen={onOpen} />
-          ))
-        : null}
-      {sentences
-        .filter(({ kind }) => kind === 'fact')
-        .map(({ text, articles }, index) => (
-          <View key={index}>
-            <ThemedText>{text}</ThemedText>
-            <SourceLinks articles={articles} onOpen={onOpen} />
-          </View>
-        ))}
-      <SourceLinks articles={otherArticles(story)} intro={editionTexts.alsoIn} onOpen={onOpen} />
       <Disagreement
-        sentences={sentences.filter(({ kind }) => kind === 'disagreement')}
-        onOpen={onOpen}
+        sentences={sentencesOf(story).filter(({ kind }) => kind === 'disagreement')}
+        sources={(sentence) => <SourceTag sentence={sentence} onPress={onTag} />}
       />
       {previous === null || previousDay === null ? null : (
         <View

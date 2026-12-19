@@ -25,6 +25,8 @@ export class FakeNews extends FakeWrites {
   };
   /** What the next search finds. */
   found: Schemas['FoundFeed'] | null = null;
+  /** The swipe setting of the editions, changed whole by `PUT /api/news/gestures`. */
+  gestures: Schemas['EditionGestures'] = { right: 'read', left: 'dismiss' };
 
   private lastId = 1000;
 
@@ -41,6 +43,14 @@ export class FakeNews extends FakeWrites {
   }
 
   private serve({ method, path, body }: SeenWrite): WriteAnswer {
+    if (path === '/api/news/gestures') {
+      if (method === 'PUT') {
+        this.gestures = body as Schemas['EditionGestures'];
+      }
+      return method === 'PUT' || method === 'GET'
+        ? writeAnswers.ok(this.gestures)
+        : writeAnswers.problem(405);
+    }
     const [, root, topicId, , linkedId] =
       /^\/api\/news\/(topics|feeds)(?:\/(\w+))?(?:\/(feeds|retry))?(?:\/(\d+))?$/.exec(path) ?? [];
     const id = Number(topicId);

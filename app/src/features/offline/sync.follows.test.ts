@@ -196,7 +196,8 @@ describe('The follows follow the life of the copy', () => {
     await syncAll(h);
 
     expect(h.server.requests.map(({ syncToken }) => syncToken)).toEqual(['T1', 'T1']);
-    expect(h.server.editions.daysAsked).toEqual([]);
+    // Asked again by the migration to version 7, for the identifiers of its events.
+    expect(h.server.editions.daysAsked).toEqual(['2026-12-16']);
     expect(await heldIds(h.db)).toEqual([FIRST]);
   });
 

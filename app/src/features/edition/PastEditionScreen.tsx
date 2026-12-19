@@ -20,7 +20,8 @@ export function PastEditionScreen({ date }: { date: string }) {
   const now = useNow();
   const { value, unavailable, answered } = useEdition(date);
   const gate = useCopyGate(unavailable);
-  const edition = date < firstEditionDay(now) ? null : value?.edition;
+  const shown = date < firstEditionDay(now) ? null : value;
+  const edition = shown?.edition;
 
   return (
     <>
@@ -36,6 +37,7 @@ export function PastEditionScreen({ date }: { date: string }) {
           <EditionView
             key={edition.made_at}
             edition={edition}
+            states={shown?.states ?? {}}
             title={null}
             end={morningTexts.yesterday.end}
             next={null}

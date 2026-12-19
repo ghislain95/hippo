@@ -12,7 +12,16 @@ import { createItemWrites } from '@/features/offline/itemWrites';
 import { captureConsole } from '@/testing/captureConsole';
 import { writeAnswers } from '@/testing/fakeWrites';
 import { act } from 'expo-router/testing-library';
-import { alertsShown, inLibraryList, openList, press, pressTab, settle } from '@/testing/renderApp';
+import {
+  alertsShown,
+  goBack,
+  inLibraryList,
+  openList,
+  press,
+  pressTab,
+  settle,
+  type App,
+} from '@/testing/renderApp';
 
 import { focused, setFontScale, story, top } from './__fixtures__/edition';
 import {
@@ -39,6 +48,9 @@ afterEach(async () => {
 });
 
 const news = () => [arvenel([accepts('Octet')])];
+/** What the server received about the items: the marks of the events opened aside. */
+const itemRequests = (app: App) =>
+  app.writes.requests.filter(({ path }) => !path.startsWith('/api/editions'));
 const WORKED = 'Tu as déjà travaillé sur cet élément : supprime-le depuis sa fiche.';
 const UNREACHED = 'Annulation impossible : serveur injoignable. Réessaie avec le réseau.';
 
@@ -101,7 +113,12 @@ describe('Keeping can be undone while nothing would be lost', () => {
       items.map(({ title }) => ({ ...arvenel([accepts(title)]), title: `Actualité ${title}` })),
       { content: { items, categories: [aCategory(1, 'Dev')], tags: [aTag(1, 'potager')] } },
     );
-    app.writes.answer(writeAnswers.problem(503));
+    // The category of « Corail » keeps waiting while the marks « read » of the events opened go.
+    const answer = app.writes.fallback;
+    app.writes.fallback = (seen) =>
+      seen.path === `/api/items/${pending.id}` && seen.method === 'PATCH'
+        ? writeAnswers.problem(503)
+        : answer(seen);
     await act(() => createItemWrites(app.engine).setCategory(pending.id, 1));
     await settle();
     expect(await app.queue.pending()).toHaveLength(1);
@@ -109,10 +126,9 @@ describe('Keeping can be undone while nothing would be lost', () => {
     await press(top().getByRole('button', { name: 'Voir les 2 autres' }));
     for (const { title } of items) {
       await press(story(`Actualité ${title}`));
+      expect([controls('Ouvrir').length, controls('Annuler').length]).toEqual([1, 0]);
+      await goBack();
     }
-
-    expect(controls('Ouvrir')).toHaveLength(items.length);
-    expect(controls('Annuler')).toEqual([]);
   });
 
   test('A capture whose answer was lost is undone whole', async () => {
@@ -237,19 +253,20 @@ describe('Keeping can be undone while nothing would be lost', () => {
       ...news(),
       { ...arvenel([accepts('La Dune')]), title: 'Corval' },
     ]);
-    await press(story('Arvenel'));
     await press(story('Corval'));
     const held = app.writes.hold();
     app.writes.answer(held.answer);
     await press(top().getByRole('button', { name: 'Annuler, Corval' }));
-    expect(app.writes.requests).toHaveLength(1);
+    expect(itemRequests(app)).toHaveLength(1);
+    await goBack();
+    await press(story('Arvenel'));
 
     await press(top().getByRole('button', { name: 'Annuler, Arvenel' }));
 
     expect(alertsShown().map(({ title }) => title)).toEqual([
       'Une autre action est en cours. Réessaie dans un instant.',
     ]);
-    expect(app.writes.requests).toHaveLength(1);
+    expect(itemRequests(app)).toHaveLength(1);
     held.release(writeAnswers.problem(404));
     await settle();
   });

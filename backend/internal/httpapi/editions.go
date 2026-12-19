@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"strconv"
 	"time"
 
 	openapi_types "github.com/oapi-codegen/runtime/types"
@@ -87,6 +88,41 @@ func (h *handlers) MarkEditionRead(ctx context.Context, request MarkEditionReadR
 	return MarkEditionRead200JSONResponse{Body: body, Headers: MarkEditionRead200ResponseHeaders{CacheControl: noStore()}}, nil
 }
 
+// MarkEditionStory marks an event of an edition of the authenticated user read, unread, dismissed
+// or put back, PATCH /api/editions/{date}/stories/{story_id}. Another user's answers 404 (RG-90).
+// The members undeclared, null or given twice, and a missing made_at, are refused before by
+// strictJSONBodies.
+func (h *handlers) MarkEditionStory(ctx context.Context, request MarkEditionStoryRequestObject) (MarkEditionStoryResponseObject, error) {
+	userID, ok := auth.UserID(ctx)
+	if !ok {
+		return nil, errors.New("mark event: no authenticated user")
+	}
+	date := request.Date.String()
+	instance := editionsPath + "/" + date + "/stories/" + strconv.FormatInt(request.StoryId, 10)
+	if request.Body == nil || request.StoryId < 1 {
+		return MarkEditionStory400ApplicationProblemPlusJSONResponse{invalidStoryMark(instance)}, nil
+	}
+	b := *request.Body
+	// minProperties 2: a field to change; a dismissed event is read (RG-133).
+	if (b.Read == nil && b.Dismissed == nil) || (b.Dismissed != nil && *b.Dismissed && b.Read != nil && !*b.Read) {
+		return MarkEditionStory400ApplicationProblemPlusJSONResponse{invalidStoryMark(instance)}, nil
+	}
+	state, err := h.editions.MarkStory(ctx, userID, date, request.StoryId,
+		store.StoryChange{MadeAt: b.MadeAt, Read: b.Read, Dismissed: b.Dismissed})
+	if errors.Is(err, store.ErrNotFound) {
+		return MarkEditionStory404ApplicationProblemPlusJSONResponse{editionNotFound(instance)}, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("mark event: %w", err)
+	}
+	return MarkEditionStory200JSONResponse{Body: storyStateOf(state), Headers: MarkEditionStory200ResponseHeaders{CacheControl: noStore()}}, nil
+}
+
+func invalidStoryMark(instance string) ProblemApplicationProblemPlusJSONResponse {
+	return ProblemApplicationProblemPlusJSONResponse(newProblem(
+		http.StatusBadRequest, problemTypeBlank, "Bad request", "La requête est invalide.", instance))
+}
+
 func noStore() *string {
 	value := "no-store"
 	return &value
@@ -103,7 +139,22 @@ func editionHeadOf(head store.EditionHead) (EditionHead, error) {
 	if err != nil {
 		return EditionHead{}, fmt.Errorf("day of the edition: %w", err)
 	}
-	return EditionHead{Date: openapi_types.Date{Time: day}, MadeAt: head.MadeAt, ReadAt: nullableOf(head.ReadAt)}, nil
+	return EditionHead{
+		Date: openapi_types.Date{Time: day}, MadeAt: head.MadeAt, ReadAt: nullableOf(head.ReadAt), StoryStates: storyStatesOf(head.States),
+	}, nil
+}
+
+// storyStatesOf maps the states of the events: an empty array, never null.
+func storyStatesOf(states []store.StoryState) []EditionStoryState {
+	mapped := make([]EditionStoryState, 0, len(states))
+	for _, s := range states {
+		mapped = append(mapped, storyStateOf(s))
+	}
+	return mapped
+}
+
+func storyStateOf(state store.StoryState) EditionStoryState {
+	return EditionStoryState{Id: state.ID, Read: state.Read, Dismissed: state.Dismissed}
 }
 
 // editionOf maps an edition to the Edition of the contract: every array empty, never null. The next
@@ -126,7 +177,7 @@ func editionOf(reading edition.Reading) (Edition, error) {
 		return Edition{}, err
 	}
 	return Edition{
-		Date: head.Date, MadeAt: head.MadeAt, ReadAt: head.ReadAt,
+		Date: head.Date, MadeAt: head.MadeAt, ReadAt: head.ReadAt, StoryStates: head.StoryStates,
 		SourcesFailed: reading.SourcesFailed, ReadingMinutes: nullableOf(reading.Minutes),
 		Followed: followed, FollowedQuiet: nullableOf(reading.FollowedQuiet),
 		General: general, Tech: tech,
@@ -141,7 +192,7 @@ func editionStoriesOf(stories []edition.Story) ([]EditionStory, error) {
 			return nil, err
 		}
 		story := EditionStory{
-			Title: s.Title, Importance: nullableOf(enumOf[EditionImportance](textOf(s.Importance))), Topic: nullableOf(textOf(s.Topic)),
+			Id: s.ID, Title: s.Title, Importance: nullableOf(enumOf[EditionImportance](textOf(s.Importance))), Topic: nullableOf(textOf(s.Topic)),
 			Follow: nullableOf(follow), Sentences: editionSentencesOf(s.Sentences), Articles: editionArticlesOf(s.Articles),
 		}
 		mapped = append(mapped, story)

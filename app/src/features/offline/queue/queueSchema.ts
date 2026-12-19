@@ -1,7 +1,7 @@
 import type { CacheDb, CacheExecutor } from '@/features/offline/db/CacheDb';
 
 /** The schema version of the queue this build creates (`PRAGMA user_version`, design D2). */
-export const QUEUE_VERSION = 5;
+export const QUEUE_VERSION = 6;
 
 /**
  * The migrations, in order: entry n brings a queue from version n to n + 1. A later version adds
@@ -77,6 +77,22 @@ const MIGRATIONS: readonly string[] = [
     written_ms INTEGER NOT NULL,
     accepted_ms INTEGER
   ) STRICT;`,
+  // Entry 6 (edition-redesign design D4), the marks of the events of the editions, one row per
+  // event and field: `made_at` is the making of the edition the event is of; `field` is `read` or
+  // `dismissed` and `value` what it was set to; a new mark of a field replaces the row; `accepted_ms`
+  // is null until the server accepted it, the row then kept until a refresh of the editions started
+  // later.
+  `
+  CREATE TABLE story_marks (
+    date TEXT NOT NULL,
+    made_at TEXT NOT NULL,
+    story_id INTEGER NOT NULL,
+    field TEXT NOT NULL CHECK (field IN ('read', 'dismissed')),
+    value INTEGER NOT NULL CHECK (value IN (0, 1)),
+    written_ms INTEGER NOT NULL,
+    accepted_ms INTEGER,
+    PRIMARY KEY (date, story_id, field)
+  ) STRICT;`,
 ];
 
 /**
@@ -109,7 +125,7 @@ export async function openQueue(db: CacheDb, fingerprint: string): Promise<void>
       // The images of these captures have no row any more: the engine deletes them (D7, D8).
       await tx.exec(`
         DELETE FROM writes; DELETE FROM captures; DELETE FROM edition_reads;
-        DELETE FROM shopping_changes; DELETE FROM follow_writes;`);
+        DELETE FROM shopping_changes; DELETE FROM follow_writes; DELETE FROM story_marks;`);
     }
     await tx.run('UPDATE queue_state SET fingerprint = ? WHERE id = 1', [fingerprint]);
   });

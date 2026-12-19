@@ -6,7 +6,7 @@ import { router } from 'expo-router';
 
 import { anEdition } from '@/features/offline/__fixtures__/builders';
 import { tearDown } from '@/features/offline/__fixtures__/harness';
-import { press, styleOf, topTitle } from '@/testing/renderApp';
+import { goBack, press, settle, styleOf, topTitle } from '@/testing/renderApp';
 import tokens from '@/ui/theme/tokens.json';
 
 import {
@@ -46,10 +46,15 @@ describe('Following is usable with VoiceOver and at any text size', () => {
 
     await pressAndWait(control('Suivre'));
     expect(focused()).toEqual(['Suivie, Dès la prochaine édition']);
+    await goBack();
     expect(story('Lorme').props.accessibilityLabel).toMatch(/, suivie$/);
+    await press(story('Lorme'));
+    await settle(50);
+    focused();
 
     await pressAndWait(control('Ne plus suivre'));
     expect(focused()).toEqual(['Suivre, Lorme']);
+    await goBack();
     expect(story('Lorme').props.accessibilityLabel).not.toMatch(/suivie/);
 
     // A refresh brings what the other iPhone did: it takes no focus.
@@ -106,24 +111,26 @@ describe('Following is usable with VoiceOver and at any text size', () => {
     });
     await showFollowing(server);
     await setFontScale(fontScale);
-    await press(story(long));
-    await press(story('Corval'));
-    await press(story('Valbrune'));
-
-    for (const name of ['Suivre', 'Ne plus suivre', 'Voir le fil']) {
-      for (const node of top().getAllByRole('button', { name: new RegExp(`^${name}, `) })) {
-        expect(tall(node)).toBe(true);
-      }
-    }
-    expect(control('Voir le fil').props.accessibilityLabel).toBe(`Voir le fil, ${long}`);
     const line = today().getByRole('button', { name: 'Nouvelles suivies · 2' });
     expect(tall(line)).toBe(true);
-    // Unfolded, or at the largest size, a title is whole.
+    // At the largest size, a title is whole.
     expect(
       today()
         .getAllByTestId('edition-story-title')
         .map((title) => title.props.numberOfLines),
-    ).toEqual([undefined, undefined, undefined]);
+    ).toEqual(fontScale > 1.5 ? [undefined, undefined, undefined] : [3, 3, 3]);
+    for (const title of [long, 'Corval', 'Valbrune']) {
+      await press(story(title));
+      for (const name of ['Suivre', 'Ne plus suivre', 'Voir le fil']) {
+        for (const node of top().queryAllByRole('button', { name: new RegExp(`^${name}, `) })) {
+          expect(tall(node)).toBe(true);
+        }
+      }
+      if (title === long) {
+        expect(control('Voir le fil').props.accessibilityLabel).toBe(`Voir le fil, ${long}`);
+      }
+      await goBack();
+    }
 
     await act(async () => router.navigate('/follows'));
     const rows = top().getAllByTestId('follow-row');

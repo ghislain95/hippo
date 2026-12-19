@@ -247,6 +247,8 @@ func (f fixture) sweepLibrary(t *testing.T, lib *userLibrary, other bool) {
 	f.followed(t, lib.token, newFollow(sweepFollowID, sweepEditionDay, fixtureStart, "tech", 1), http.StatusCreated)
 	if other {
 		f.followed(t, lib.token, newFollow(sweepOtherFollowID, sweepOtherEditionDay, fixtureStart, "tech", 1), http.StatusCreated)
+		// A swipe setting of their own (edition-gestures), the user keeping the defaults.
+		wantBody[members](t, f.do(t, http.MethodPut, gesturesPath, lib.token, "application/json", `{"right": "keep", "left": "follow"}`), "EditionGestures")
 	}
 	// A recipe in the shopping list and a line typed by hand. The other user has one more line; the
 	// change ids are the same for both, as the line ids: a user never meets the other's.
@@ -444,6 +446,9 @@ var sweepEntries = []sweepEntry{
 				asUnknown("/api/editions/"+unknownEditionDay, ""),
 		}
 	}},
+	{op: "getEditionGestures", calls: func(*testing.T, *sweep) []sweepCall {
+		return []sweepCall{sweepGet("the swipe setting", gesturesPath, http.StatusOK)}
+	}},
 	{op: "getShoppingList", calls: func(*testing.T, *sweep) []sweepCall {
 		return []sweepCall{sweepGet("the shopping list", shoppingPath, http.StatusOK)}
 	}},
@@ -558,6 +563,28 @@ var sweepEntries = []sweepEntry{
 			sweepSend("the other user's edition read", http.MethodPut, "/api/editions/"+sweepOtherEditionDay+"/read", "", http.StatusNotFound).
 				asUnknown("/api/editions/"+unknownEditionDay+"/read", ""),
 		}
+	}},
+	// « An event of another user cannot be marked » of edition-reading (edition-redesign): the other
+	// user's event of an edition of the same day, made at the same time, then of a day they alone have.
+	{op: "markEditionStory", write: true, calls: func(t *testing.T, s *sweep) []sweepCall {
+		mark := func(dismissed bool) string {
+			return members{"made_at": fixtureStart.Format(time.RFC3339), "dismissed": dismissed}.json(t)
+		}
+		path := func(day string, id int64) string { return fmt.Sprintf("/api/editions/%s/stories/%d", day, id) }
+		own := s.storyID(t, s.user.token, sweepEditionDay)
+		theirs, theirsAlone := s.storyID(t, s.other.token, sweepEditionDay), s.storyID(t, s.other.token, sweepOtherEditionDay)
+		return []sweepCall{
+			sweepSend("the user's event dismissed", http.MethodPatch, path(sweepEditionDay, own), mark(true), http.StatusOK),
+			sweepSend("an event of the other user's edition of the same day dismissed", http.MethodPatch, path(sweepEditionDay, theirs),
+				mark(true), http.StatusNotFound).asUnknown(path(sweepEditionDay, unknownNumber), mark(true)),
+			sweepSend("an event of the other user's edition dismissed", http.MethodPatch, path(sweepOtherEditionDay, theirsAlone),
+				mark(true), http.StatusNotFound).asUnknown(path(unknownEditionDay, unknownNumber), mark(true)),
+			sweepSend("the user's event put back", http.MethodPatch, path(sweepEditionDay, own), mark(false), http.StatusOK),
+		}
+	}},
+	// « Two users have their own setting » of edition-gestures (edition-redesign).
+	{op: "setEditionGestures", write: true, calls: func(*testing.T, *sweep) []sweepCall {
+		return []sweepCall{sweepSend("the user's swipe setting", http.MethodPut, gesturesPath, `{"right": "none", "left": "none"}`, http.StatusOK)}
 	}},
 	{op: "followEvent", write: true, calls: func(t *testing.T, _ *sweep) []sweepCall {
 		follow := func(id, day string) string { return newFollow(id, day, fixtureStart, "tech", 1).json(t) }
@@ -1286,6 +1313,7 @@ func (s *sweep) stateOf(t *testing.T, lib *userLibrary) sweepState {
 	for _, head := range editions.Editions {
 		st.parts["edition "+head.Date] = string(s.readOK(t, "/api/editions/"+head.Date, lib.token, http.StatusOK))
 	}
+	st.parts["swipe setting"] = string(s.readOK(t, gesturesPath, lib.token, http.StatusOK))
 	choices, raw := wantBody[choicesBody](t, f.get(t, "/api/news", lib.token), "NewsChoices")
 	st.parts["choices of the watch"], st.choices = string(raw), raw
 	for _, topic := range choices.Topics {
@@ -1305,6 +1333,21 @@ func (s *sweep) stateOf(t *testing.T, lib *userLibrary) sweepState {
 		st.parts["export: "+name] = normalisedEntry(name, archive.read(t, name))
 	}
 	return st
+}
+
+// storyID is the id of the event of the edition of day of the owner of token (sweepLibrary gives
+// each edition one event, in the tech watch).
+func (s *sweep) storyID(t *testing.T, token, day string) int64 {
+	t.Helper()
+	body, _ := wantBody[struct {
+		Tech []struct {
+			ID int64 `json:"id"`
+		} `json:"tech"`
+	}](t, s.f.get(t, "/api/editions/"+day, token), "Edition")
+	if len(body.Tech) != 1 {
+		t.Fatalf("the edition of %s holds %d events of the tech watch, want 1", day, len(body.Tech))
+	}
+	return body.Tech[0].ID
 }
 
 // readOK sends GET path for the owner of token, checks its status and returns its body.

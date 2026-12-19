@@ -55,6 +55,8 @@ async function offline(items: Item[] = [], folder?: string): Promise<Offline> {
   h.writes.networkOff = true;
   h.writes.fallback = () => writeAnswers.created(anItem());
   h.server.fallback = () => answers.page(lastPage({}, 'T2'));
+  // The replay and the editions that follow the sync end before the test starts.
+  await h.engine.idle();
   return listening(h);
 }
 

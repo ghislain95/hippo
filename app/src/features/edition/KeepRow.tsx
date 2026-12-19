@@ -12,8 +12,9 @@ type Props = {
 };
 
 /**
- * The bottom of an unfolded event (RG-125): « Garder », or what became of it. What is kept is read
- * from the copy and the queue; only the medium chosen and the last gesture are the row's own.
+ * On the screen of an event, under its text (RG-125): « Garder », or what became of it. What is
+ * kept is read from the copy and the queue; only the medium chosen and the last gesture are the
+ * row's own.
  */
 export function KeepRow({ story, kept }: Props) {
   const [chosen, setChosen] = useState<NamedArticle | null>(null);

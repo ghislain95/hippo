@@ -18,6 +18,7 @@ import {
   alertsShown,
   chooseInActionSheet,
   clipboardTexts,
+  goBack,
   inTab,
   listedTitles,
   press,
@@ -130,6 +131,7 @@ describe('The block leaves out the news items kept', () => {
 
     app.server.editions.kept = [];
     await app.syncs({});
+    await goBack();
 
     expect(block().getByText('octet.example.com/budget')).toBeVisible();
   });

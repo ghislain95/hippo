@@ -1,0 +1,180 @@
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
+import { AccessibilityInfo, Animated, Pressable, StyleSheet, View } from 'react-native';
+import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
+
+import { ThemedText } from './ThemedText';
+import { useTheme } from './theme/useTheme';
+import { useReducedMotion } from './useReducedMotion';
+
+/** How long a message stays; twice as long while VoiceOver runs, to reach « Annuler ». */
+const SHOWN_MS = 5_000;
+const SHOWN_WITH_VOICEOVER_MS = 10_000;
+/** How long it takes to rise into place, and from how far below. */
+const RISE_MS = 180;
+
+export type Toast = {
+  /** What the action did, or why it did nothing. */
+  text: string;
+  /** Brings back what was before the action; without it, no « Annuler ». */
+  undo?: () => void;
+};
+
+const UNDO = 'Annuler';
+
+const ShowContext = createContext<(toast: Toast) => void>(() => undefined);
+
+/** Shows a message above the tab bar (`ToastProvider`); the same function at each render. */
+export const useToast = (): ((toast: Toast) => void) => useContext(ShowContext);
+
+/**
+ * The message of an action (edition-redesign design D10), above every screen: one at a time, the
+ * newest replacing the former, whose « Annuler » is then lost, as in Mail; announced to VoiceOver.
+ */
+export function ToastProvider({ children }: { children: ReactNode }) {
+  const [shown, setShown] = useState<(Toast & { key: number }) | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const count = useRef(0);
+  useEffect(() => () => clearTimeout(timer.current), []);
+
+  const show = useCallback((toast: Toast) => {
+    count.current += 1;
+    const key = count.current;
+    clearTimeout(timer.current);
+    setShown({ ...toast, key });
+    AccessibilityInfo.announceForAccessibility(toast.text);
+    const hideAfter = (ms: number) => {
+      // A newer message has its own timer.
+      if (count.current === key) {
+        clearTimeout(timer.current);
+        timer.current = setTimeout(() => setShown(null), ms);
+      }
+    };
+    hideAfter(SHOWN_MS);
+    AccessibilityInfo.isScreenReaderEnabled().then(
+      (running) => {
+        if (running) {
+          hideAfter(SHOWN_WITH_VOICEOVER_MS);
+        }
+      },
+      () => undefined,
+    );
+  }, []);
+
+  const undo = useCallback((toast: Toast) => {
+    clearTimeout(timer.current);
+    setShown(null);
+    toast.undo?.();
+  }, []);
+
+  return (
+    <ShowContext.Provider value={show}>
+      <View style={styles.fill}>
+        {children}
+        {shown === null ? null : <ToastView key={shown.key} toast={shown} onUndo={undo} />}
+      </View>
+    </ShowContext.Provider>
+  );
+}
+
+function ToastView({ toast, onUndo }: { toast: Toast; onUndo: (toast: Toast) => void }) {
+  const theme = useTheme();
+  const reducedMotion = useReducedMotion();
+  // Outside a provider (a test of one component), the screen has no inset.
+  const bottom = useContext(SafeAreaInsetsContext)?.bottom ?? 0;
+  // It rises from below, never fades: a message half seen is not read.
+  const [rise] = useState(() => new Animated.Value(reducedMotion ? 0 : theme.spacing.lg));
+  useEffect(() => {
+    if (reducedMotion) {
+      rise.stopAnimation();
+      rise.setValue(0);
+    } else {
+      Animated.timing(rise, { toValue: 0, duration: RISE_MS, useNativeDriver: true }).start();
+    }
+  }, [rise, reducedMotion]);
+
+  return (
+    <View
+      testID="toast"
+      pointerEvents="box-none"
+      style={[
+        styles.place,
+        {
+          paddingHorizontal: theme.spacing.lg,
+          bottom: bottom + theme.sizes.tabBar + theme.spacing.sm,
+        },
+      ]}
+    >
+      <Animated.View
+        style={[
+          styles.toast,
+          {
+            transform: [{ translateY: rise }],
+            gap: theme.spacing.md,
+            minHeight: theme.sizes.target,
+            paddingLeft: theme.spacing.lg,
+            paddingRight: toast.undo === undefined ? theme.spacing.lg : theme.spacing.xs,
+            paddingVertical: theme.spacing.xs,
+            borderRadius: theme.radius.card,
+            // The text of the screen, as a dark bar in light and a light one in dark.
+            backgroundColor: theme.colors.text,
+          },
+        ]}
+      >
+        <ThemedText size="callout" style={[styles.text, { color: theme.colors.surface }]}>
+          {toast.text}
+        </ThemedText>
+        {toast.undo === undefined ? null : (
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => onUndo(toast)}
+            style={({ pressed }) => [
+              styles.undo,
+              {
+                minHeight: theme.sizes.target,
+                minWidth: theme.sizes.target,
+                paddingHorizontal: theme.spacing.md,
+                opacity: pressed ? 0.6 : 1,
+              },
+            ]}
+          >
+            <ThemedText size="callout" weight="semibold" style={{ color: theme.colors.background }}>
+              {UNDO}
+            </ThemedText>
+          </Pressable>
+        )}
+      </Animated.View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  fill: {
+    flex: 1,
+  },
+  place: {
+    alignItems: 'center',
+    left: 0,
+    position: 'absolute',
+    right: 0,
+  },
+  toast: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    maxWidth: '100%',
+  },
+  text: {
+    flexShrink: 1,
+  },
+  undo: {
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+});
