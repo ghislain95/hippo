@@ -62,4 +62,4 @@ Tests first: each scenario is one test, written, seen failing, then made to pass
 - [x] 9.3 `code-reviewer` and `/web-design-guidelines` on the whole diff, findings settled, then `/opsx:verify`.
 - [x] 9.4 Just before merging: `main` merged into the branch, the numbers of the migration, the contract, the copy and the prompt settled against `main` and the open pull requests (D13). Main merged, numbers settled on 19 December 2026 (D13: `00030`, 0.21.0, copy 9, story E8-09), local `make check` green.
 - [ ] 9.4.1 The CI green again after the merge of `main` (9.4).
-- [ ] 9.5 `/dod-check` passes (make check green, definition of done in docs/dev/workflow.md)
+- [x] 9.5 `/dod-check` passes (make check green, definition of done in docs/dev/workflow.md)
