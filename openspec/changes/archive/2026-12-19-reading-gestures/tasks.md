@@ -41,9 +41,9 @@ Tests first: each scenario is one test, written, seen failing, then made to pass
 
 ## 7. Integration checks
 
-- [ ] 7.1 `make check` is green; no log in the folders touched (`git grep -n "console\." app/src/features/today app/src/features/offline app/src/features/settings app/src/ui` empty but for tests); `git diff` of `infra/`, `app/package.json` and `backend/go.mod` is empty.
-- [ ] 7.2 `code-reviewer` and `/web-design-guidelines` on the whole diff, findings settled.
-- [ ] 7.3 `/opsx:verify`: every scenario of the deltas named by a test.
+- [x] 7.1 `make check` is green; no log in the folders touched (`git grep -n "console\." app/src/features/today app/src/features/offline app/src/features/settings app/src/ui` empty but for tests); `git diff` of `infra/`, `app/package.json` and `backend/go.mod` is empty.
+- [x] 7.2 `code-reviewer` and `/web-design-guidelines` on the whole diff, findings settled.
+- [x] 7.3 `/opsx:verify`: every scenario of the deltas named by a test.
 - [x] 7.4 Just before merging: `main` merged into the branch, the numbers of the migration, the contract and the copy settled against `main` and the open pull requests (D14), the CI green again.
-- [ ] 7.5 `/opsx:archive` and the post-archive steps of `docs/dev/workflow.md` (E9-07 done in `docs/backlog.md`, doc impact through `doc-keeper`, Purpose of `item-gestures`, `graphify update .`), committed as `chore(reading-gestures)`.
-- [ ] 7.6 `/dod-check` passes (make check green, definition of done in docs/dev/workflow.md)
+- [x] 7.5 `/opsx:archive` and the post-archive steps of `docs/dev/workflow.md` (E9-07 done in `docs/backlog.md`, doc impact through `doc-keeper`, Purpose of `item-gestures`, `graphify update .`), committed as `chore(reading-gestures)`.
+- [x] 7.6 `/dod-check` passes (make check green, definition of done in docs/dev/workflow.md)
