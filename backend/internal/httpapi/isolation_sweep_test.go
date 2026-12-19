@@ -249,6 +249,8 @@ func (f fixture) sweepLibrary(t *testing.T, lib *userLibrary, other bool) {
 		f.followed(t, lib.token, newFollow(sweepOtherFollowID, sweepOtherEditionDay, fixtureStart, "tech", 1), http.StatusCreated)
 		// A swipe setting of their own (edition-gestures), the user keeping the defaults.
 		wantBody[members](t, f.do(t, http.MethodPut, gesturesPath, lib.token, "application/json", `{"right": "keep", "left": "follow"}`), "EditionGestures")
+		// A swipe setting of « À lire » of their own (item-gestures), the user keeping the defaults.
+		wantBody[members](t, f.do(t, http.MethodPut, itemGesturesPath, lib.token, "application/json", `{"right": "correct", "left": "annotate"}`), "ItemGestures")
 	}
 	// A recipe in the shopping list and a line typed by hand. The other user has one more line; the
 	// change ids are the same for both, as the line ids: a user never meets the other's.
@@ -449,6 +451,9 @@ var sweepEntries = []sweepEntry{
 	{op: "getEditionGestures", calls: func(*testing.T, *sweep) []sweepCall {
 		return []sweepCall{sweepGet("the swipe setting", gesturesPath, http.StatusOK)}
 	}},
+	{op: "getItemGestures", calls: func(*testing.T, *sweep) []sweepCall {
+		return []sweepCall{sweepGet("the swipe setting of « À lire »", itemGesturesPath, http.StatusOK)}
+	}},
 	{op: "getShoppingList", calls: func(*testing.T, *sweep) []sweepCall {
 		return []sweepCall{sweepGet("the shopping list", shoppingPath, http.StatusOK)}
 	}},
@@ -585,6 +590,10 @@ var sweepEntries = []sweepEntry{
 	// « Two users have their own setting » of edition-gestures (edition-redesign).
 	{op: "setEditionGestures", write: true, calls: func(*testing.T, *sweep) []sweepCall {
 		return []sweepCall{sweepSend("the user's swipe setting", http.MethodPut, gesturesPath, `{"right": "none", "left": "none"}`, http.StatusOK)}
+	}},
+	// « Two users have their own setting of « À lire » » of item-gestures (reading-gestures).
+	{op: "setItemGestures", write: true, calls: func(*testing.T, *sweep) []sweepCall {
+		return []sweepCall{sweepSend("the user's swipe setting of « À lire »", http.MethodPut, itemGesturesPath, `{"right": "none", "left": "none"}`, http.StatusOK)}
 	}},
 	{op: "followEvent", write: true, calls: func(t *testing.T, _ *sweep) []sweepCall {
 		follow := func(id, day string) string { return newFollow(id, day, fixtureStart, "tech", 1).json(t) }
@@ -1322,6 +1331,7 @@ func (s *sweep) stateOf(t *testing.T, lib *userLibrary) sweepState {
 		st.parts["edition "+head.Date] = string(s.readOK(t, "/api/editions/"+head.Date, lib.token, http.StatusOK))
 	}
 	st.parts["swipe setting"] = string(s.readOK(t, gesturesPath, lib.token, http.StatusOK))
+	st.parts["swipe setting of « À lire »"] = string(s.readOK(t, itemGesturesPath, lib.token, http.StatusOK))
 	choices, raw := wantBody[choicesBody](t, f.get(t, "/api/news", lib.token), "NewsChoices")
 	st.parts["choices of the watch"], st.choices = string(raw), raw
 	for _, topic := range choices.Topics {

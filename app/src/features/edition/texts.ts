@@ -318,10 +318,6 @@ export const lineHint = "Ouvre l'événement.";
 
 /** The screen of an event (story-screen, edition-redesign design D11). */
 export const storyTexts = {
-  read: 'Lue',
-  unread: 'Non lue',
-  readHint: "Marque l'événement non lu.",
-  unreadHint: "Marque l'événement lu.",
   previous: 'Précédente',
   next: 'Suivante',
   dismiss: 'Pas pour moi',

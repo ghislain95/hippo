@@ -6,14 +6,14 @@ import { stateOf, type StoryStates } from '@/features/offline/useEditions';
 import type { EditionGestures } from '@/features/offline/useGestures';
 import type { KeptPages } from '@/features/offline/useKept';
 import { ThemedText } from '@/ui/ThemedText';
+import { useLineFocus } from '@/ui/useLineFocus';
 import { useTheme } from '@/ui/theme/useTheme';
 
 import { CloseLine } from './CloseLine';
 import { DismissedLine } from './DismissedLine';
-import { surplusOf, type Edition, type EditionStory } from './stories';
+import { lineKey, surplusOf, type Edition, type EditionStory } from './stories';
 import { StoryRow } from './StoryRow';
 import { editionTexts, seeOthers } from './texts';
-import { lineKey, useLineFocus } from './useLineFocus';
 
 /** How many events a section shows before « Voir les N autres » (RG-122). */
 const SHOWN = { general: 6, tech: 4 } as const;
@@ -54,10 +54,7 @@ export function EditionSection({
   const shown = surplus === 0 ? kept : kept.slice(0, SHOWN[of]);
   const closes = closeOf(edition, of);
   const titlesOnly = stories.length > 0 && stories.every(({ sentences }) => sentences.length === 0);
-  const { lines, dismissedAt, endLine } = useLineFocus(
-    shown.map(lineKey),
-    whole ? SHOWN[of] : null,
-  );
+  const { lines, leftAt, endLine } = useLineFocus(shown.map(lineKey), whole ? SHOWN[of] : null);
 
   return (
     <View style={{ gap: theme.spacing.sm }}>
@@ -101,7 +98,7 @@ export function EditionSection({
               pages={pages}
               gestures={gestures}
               reducedMotion={reducedMotion}
-              onDismissed={dismissedAt[index]}
+              onDismissed={leftAt[index]}
             />
           ))}
           {surplus === 0 ? null : (

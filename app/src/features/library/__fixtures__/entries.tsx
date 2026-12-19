@@ -7,6 +7,7 @@ import type { ReactNode } from 'react';
 
 import { setUp, syncLast, type Harness } from '@/features/offline/__fixtures__/harness';
 import { listItems, type LibraryEntry } from '@/features/offline/queries';
+import { SyncContext } from '@/features/offline/useSyncState';
 
 type Content = Parameters<typeof syncLast>[1];
 
@@ -29,12 +30,15 @@ export async function drawEntries(
 ): Promise<void> {
   jest.useRealTimers();
   const entries = await listItems(h.db);
+  // The engine of the copy: a card of « À lire » writes through it (`useItemWrites`).
   const Entries = () => (
-    <View>
-      {entries.map((entry) => (
-        <View key={entry.summary.id}>{draw(entry)}</View>
-      ))}
-    </View>
+    <SyncContext.Provider value={h.engine}>
+      <View>
+        {entries.map((entry) => (
+          <View key={entry.summary.id}>{draw(entry)}</View>
+        ))}
+      </View>
+    </SyncContext.Provider>
   );
   await renderRouter({ index: Entries });
 }

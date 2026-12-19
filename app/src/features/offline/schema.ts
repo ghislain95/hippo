@@ -2,7 +2,7 @@ import type { CacheDb, CacheExecutor } from '@/features/offline/db/CacheDb';
 import { sha256Hex } from '@/features/offline/sha256';
 
 /** The schema version of the copy this build creates (`PRAGMA user_version`, design D3). */
-export const SCHEMA_VERSION = 8;
+export const SCHEMA_VERSION = 9;
 
 /** The live copy's tables, or the next copy's a full sync fills (design D8). */
 export type CopyTarget = 'live' | 'next';
@@ -196,7 +196,16 @@ export const MIGRATIONS: readonly ((tx: CacheExecutor) => Promise<void>)[] = [
       CREATE TABLE gesture_setting (id INTEGER PRIMARY KEY CHECK (id = 1), body TEXT NOT NULL) STRICT;
       UPDATE editions SET made_at = '';`);
   },
-  // Entry 8 (dismiss-learns design D8): the proposals of less room as the last list of the editions
+  // Entry 8 (reading-gestures design D4): the swipe settings, one row per kind (`edition`, `item`),
+  // each as the server answered it, no row before the first one; the row of the edition moved from
+  // `gesture_setting`. No CHECK on the kind: a later one needs no entry. Not in `tablesOf` either.
+  async (tx) => {
+    await tx.exec(`
+      CREATE TABLE gesture_settings (kind TEXT PRIMARY KEY, body TEXT NOT NULL) STRICT;
+      INSERT INTO gesture_settings (kind, body) SELECT 'edition', body FROM gesture_setting;
+      DROP TABLE gesture_setting;`);
+  },
+  // Entry 9 (dismiss-learns design D8): the proposals of less room as the last list of the editions
   // answered them, in its order (`position`, from 0). Not in `tablesOf` either: a full sync keeps
   // them. The editions held are not asked again: their close events are in their body as answered,
   // and an edition answered without them is read with none.
@@ -256,7 +265,7 @@ export async function openCopy(db: CacheDb, fingerprint: string): Promise<void> 
         DELETE FROM items; DELETE FROM item_tags; DELETE FROM categories;
         DELETE FROM content_types; DELETE FROM tags; DELETE FROM items_fts;
         DELETE FROM editions; DELETE FROM shopping_list; DELETE FROM follows;
-        DELETE FROM gesture_setting; DELETE FROM less_proposals;
+        DELETE FROM gesture_settings; DELETE FROM less_proposals;
         UPDATE sync_state SET sync_token = NULL, next_cursor = NULL, last_success_ms = NULL,
           review_known = 0, last_review_ms = NULL, editions_checked_ms = NULL;`);
     } else if (state?.next_cursor == null) {

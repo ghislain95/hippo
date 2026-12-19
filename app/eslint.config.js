@@ -26,12 +26,13 @@ const symbols = {
   group: ['expo-symbols', 'expo-symbols/*'],
   message: 'Icons are drawn by @/ui/Icon only (library design D11).',
 };
-// The copy's file is opened by one module, the theme choice's key-value file by another (settings
-// design D2): any other import of expo-sqlite would be a second door to a database.
+// The copy's file is opened by one module, the iPhone's settings key-value file by another (settings
+// design D2, morning-notification design D8): any other import of expo-sqlite would be a second
+// door to a database.
 const sqlite = {
   group: ['expo-sqlite', 'expo-sqlite/*'],
   message:
-    'Only @/features/offline/db/expoCacheDb and @/features/settings/themeChoiceStore open SQLite (settings design D2).',
+    'Only @/features/offline/db/expoCacheDb and @/features/settings/deviceSettings open SQLite (settings design D2).',
 };
 // The export's download and an image's upload are the only HTTP paths outside @/api/client
 // (settings design D6, app-capture design D4); the images of the queue have their own module.
@@ -40,10 +41,32 @@ const fileSystem = {
   message:
     'Only @/api/download, @/api/upload and @/features/offline/queue/captureFiles touch the file system (app-capture design D7).',
 };
+// iOS notifications and background tasks each have one door (morning-notification design D4).
+const notifications = {
+  group: ['expo-notifications', 'expo-notifications/*'],
+  message:
+    'Only @/features/notification/notifier talks to iOS notifications (morning-notification design D4).',
+};
+const backgroundTasks = {
+  group: [
+    'expo-background-task',
+    'expo-background-task/*',
+    'expo-task-manager',
+    'expo-task-manager/*',
+  ],
+  message:
+    'Only @/features/notification/backgroundTask asks iOS for background tasks (morning-notification design D4).',
+};
 const prism = {
   group: ['prismjs', 'prismjs/*'],
   message:
     'prismjs is imported by @/features/fiche/code/prismLanguages only: the order of its imports matters (fiche-templates design D7).',
+};
+// The widget is reloaded from SyncProvider only (ios-widget design D8); the package's storage
+// functions need an App Group, which Hippo never has (ADR-0013, ADR-0049).
+const appleTargets = {
+  group: ['@bacons/apple-targets', '@bacons/apple-targets/*'],
+  message: 'Only @/features/offline/SyncProvider reloads the widget (ios-widget design D8).',
 };
 const testOnly = [
   {
@@ -79,11 +102,23 @@ module.exports = defineConfig([
     ],
   },
   {
-    files: ['src/**/*.{ts,tsx}'],
+    files: ['src/**/*.{ts,tsx}', 'index.ts'],
     rules: {
       'no-restricted-imports': [
         'error',
-        { ...transitive, patterns: [...transitive.patterns, symbols, prism, sqlite, fileSystem] },
+        {
+          ...transitive,
+          patterns: [
+            ...transitive.patterns,
+            appleTargets,
+            symbols,
+            prism,
+            sqlite,
+            fileSystem,
+            notifications,
+            backgroundTasks,
+          ],
+        },
       ],
     },
   },
@@ -97,7 +132,17 @@ module.exports = defineConfig([
         'error',
         {
           paths: transitive.paths,
-          patterns: [...transitive.patterns, symbols, prism, sqlite, fileSystem, ...testOnly],
+          patterns: [
+            ...transitive.patterns,
+            appleTargets,
+            symbols,
+            prism,
+            sqlite,
+            fileSystem,
+            notifications,
+            backgroundTasks,
+            ...testOnly,
+          ],
         },
       ],
     },
@@ -109,7 +154,16 @@ module.exports = defineConfig([
         'error',
         {
           paths: transitive.paths,
-          patterns: [...transitive.patterns, prism, sqlite, fileSystem, ...testOnly],
+          patterns: [
+            ...transitive.patterns,
+            appleTargets,
+            prism,
+            sqlite,
+            fileSystem,
+            notifications,
+            backgroundTasks,
+            ...testOnly,
+          ],
         },
       ],
     },
@@ -121,15 +175,24 @@ module.exports = defineConfig([
         'error',
         {
           paths: transitive.paths,
-          patterns: [...transitive.patterns, symbols, prism, fileSystem, ...testOnly],
+          patterns: [
+            ...transitive.patterns,
+            appleTargets,
+            symbols,
+            prism,
+            fileSystem,
+            notifications,
+            backgroundTasks,
+            ...testOnly,
+          ],
         },
       ],
     },
   },
   {
-    // The theme choice's store needs the key-value store only, never the database API. A
-    // negated pattern cannot re-include a path under an excluded one: the root is a path.
-    files: ['src/features/settings/themeChoiceStore.ts'],
+    // The iPhone's settings need the key-value store only, never the database API. A negated
+    // pattern cannot re-include a path under an excluded one: the root is a path.
+    files: ['src/features/settings/deviceSettings.ts'],
     rules: {
       'no-restricted-imports': [
         'error',
@@ -137,9 +200,12 @@ module.exports = defineConfig([
           paths: [...transitive.paths, { name: 'expo-sqlite', message: sqlite.message }],
           patterns: [
             ...transitive.patterns,
+            appleTargets,
             symbols,
             prism,
             fileSystem,
+            notifications,
+            backgroundTasks,
             { ...sqlite, group: ['expo-sqlite/*', '!expo-sqlite/kv-store'] },
             ...testOnly,
           ],
@@ -158,7 +224,58 @@ module.exports = defineConfig([
         'error',
         {
           paths: transitive.paths,
-          patterns: [...transitive.patterns, symbols, prism, sqlite, ...testOnly],
+          patterns: [
+            ...transitive.patterns,
+            appleTargets,
+            symbols,
+            prism,
+            sqlite,
+            notifications,
+            backgroundTasks,
+            ...testOnly,
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ['src/features/notification/notifier.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: transitive.paths,
+          patterns: [
+            ...transitive.patterns,
+            appleTargets,
+            symbols,
+            prism,
+            sqlite,
+            fileSystem,
+            backgroundTasks,
+            ...testOnly,
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ['src/features/notification/backgroundTask.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: transitive.paths,
+          patterns: [
+            ...transitive.patterns,
+            appleTargets,
+            symbols,
+            prism,
+            sqlite,
+            fileSystem,
+            notifications,
+            ...testOnly,
+          ],
         },
       ],
     },
@@ -170,7 +287,57 @@ module.exports = defineConfig([
         'error',
         {
           paths: transitive.paths,
-          patterns: [...transitive.patterns, symbols, sqlite, fileSystem, ...testOnly],
+          patterns: [
+            ...transitive.patterns,
+            appleTargets,
+            symbols,
+            sqlite,
+            fileSystem,
+            notifications,
+            backgroundTasks,
+            ...testOnly,
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ['src/features/offline/SyncProvider.tsx'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: transitive.paths,
+          patterns: [
+            ...transitive.patterns,
+            symbols,
+            prism,
+            sqlite,
+            fileSystem,
+            notifications,
+            backgroundTasks,
+            ...testOnly,
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ['src/features/offline/SyncProvider.test.tsx'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          ...transitive,
+          patterns: [
+            ...transitive.patterns,
+            symbols,
+            prism,
+            sqlite,
+            fileSystem,
+            notifications,
+            backgroundTasks,
+          ],
         },
       ],
     },

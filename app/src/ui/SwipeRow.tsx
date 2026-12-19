@@ -1,39 +1,61 @@
 import type { ReactNode } from 'react';
 import { Animated, StyleSheet, View } from 'react-native';
 
-import { Icon } from '@/ui/Icon';
-import { ThemedText } from '@/ui/ThemedText';
-import { useTheme } from '@/ui/theme/useTheme';
-
-import type { StoryAction } from './storyActions';
+import { Icon, type IconName } from './Icon';
+import { ThemedText } from './ThemedText';
+import { useTheme } from './theme/useTheme';
 import { useSwipe, type SwipeSide } from './useSwipe';
 
 /** The icon grows once the release would do the action. */
 const SMALL = 0.85;
 const LARGE = 1.15;
 
-type Props = {
-  /** The action of each side (`actionFor`); null where the side does nothing. */
-  actions: Record<SwipeSide, StoryAction | null>;
+/** What a side of a row does, as the swipe shows it under the row. */
+export type SwipeAction = {
+  /** Under the row while it is swiped. */
+  word: string;
+  icon: IconName;
+  /** The background of the swipe. */
+  colour: 'accent' | 'warning' | 'success' | 'textMuted';
+  /** The action takes the row out of its list: it slides out first, and comes back if not done. */
+  leaves: boolean;
+};
+
+/** `line`: a line of a grouped list, hairline above unless `first`; `card`: a rounded card. */
+export type SwipeShape = { kind: 'line'; first: boolean } | { kind: 'card' };
+
+type Props<A extends SwipeAction> = {
+  /** The action of each side; null where the side does nothing. */
+  actions: Record<SwipeSide, A | null>;
   reducedMotion: boolean;
   /** Released beyond a third: resolves whether it was done. */
-  onSwiped: (action: StoryAction) => Promise<boolean>;
-  /** The line, opaque: the action of a side shows under it as it moves. */
+  onSwiped: (action: A) => Promise<boolean>;
+  /**
+   * The row: the action of a side shows under it as it moves. A line is drawn on the surface here;
+   * a card draws its own surface and border, opaque.
+   */
   children: ReactNode;
-  /** The hairline above it. */
-  first: boolean;
+  shape: SwipeShape;
 };
 
 /**
- * A line of the edition that swipes (RG-134, edition-redesign design D8): under it, the colour, the
- * icon and the word of the action of the side it goes to; released beyond a third of its width, it
- * does it. Decorative for VoiceOver, which reaches the same actions on the line itself.
+ * A row that swipes (RG-134, RG-137; edition-redesign design D8, reading-gestures design D6): under
+ * it, the colour, the icon and the word of the action of the side it goes to; released beyond a
+ * third of its width, it does it. Decorative for VoiceOver, which reaches the same actions on the
+ * row itself. A card is rounded both outside and on what moves, with no background of its own, so
+ * that no square corner shows over the colour while it moves.
  */
-export function SwipeRow({ actions, reducedMotion, onSwiped, children, first }: Props) {
+export function SwipeRow<A extends SwipeAction>({
+  actions,
+  reducedMotion,
+  onSwiped,
+  children,
+  shape,
+}: Props<A>) {
   const theme = useTheme();
   const swipe = useSwipe({
     enabled: { right: actions.right !== null, left: actions.left !== null },
-    leaves: (side) => actions[side]?.key === 'dismiss',
+    leaves: (side) => actions[side]?.leaves ?? false,
     reducedMotion,
     onSwiped: (side) => {
       const action = actions[side];
@@ -50,10 +72,12 @@ export function SwipeRow({ actions, reducedMotion, onSwiped, children, first }: 
       {...swipe.handlers}
       style={[
         styles.row,
-        {
-          borderTopWidth: first ? 0 : StyleSheet.hairlineWidth,
-          borderTopColor: theme.colors.border,
-        },
+        shape.kind === 'card'
+          ? { borderRadius: theme.radius.card }
+          : {
+              borderTopWidth: shape.first ? 0 : StyleSheet.hairlineWidth,
+              borderTopColor: theme.colors.border,
+            },
       ]}
     >
       {shown === null || swipe.side === null ? null : (
@@ -97,10 +121,13 @@ export function SwipeRow({ actions, reducedMotion, onSwiped, children, first }: 
         </View>
       )}
       <Animated.View
-        style={{
-          backgroundColor: theme.colors.surface,
-          transform: [{ translateX: swipe.offset }],
-        }}
+        testID="swipe-moving"
+        style={[
+          shape.kind === 'card'
+            ? { borderRadius: theme.radius.card }
+            : { backgroundColor: theme.colors.surface },
+          { transform: [{ translateX: swipe.offset }] },
+        ]}
       >
         {children}
       </Animated.View>

@@ -89,6 +89,13 @@ describe('The actions of an event', () => {
     ]);
     expect(words({ state: { read: true, dismissed: false } })[0]).toEqual(['Non lue', 'accent']);
   });
+
+  test('only « Pas pour moi » takes the line out of its card', () => {
+    const leaving = storyActions(input())
+      .filter(({ leaves }) => leaves)
+      .map(({ title }) => title);
+    expect(leaving).toEqual(['Pas pour moi']);
+  });
 });
 
 describe('Why an action cannot be done', () => {

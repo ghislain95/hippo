@@ -6,6 +6,7 @@ import {
   type ViewProps,
 } from 'react-native';
 
+import { tick } from '@/ui/haptics';
 import { useScrollLock } from '@/ui/scrollLock';
 
 /** How far the finger goes sideways before the row takes the touch, in points. */
@@ -53,9 +54,10 @@ export type Swipe = {
 };
 
 /**
- * Swiping a row of an edition sideways (edition-redesign design D8), with React Native alone, as
- * « Organiser » drags (`useDrag`): no other module of the app knows how the touch is followed, so
- * that another engine would change this file only. The row takes the touch in the capture phase,
+ * Swiping a row sideways (edition-redesign design D8), with React Native alone, as « Organiser »
+ * drags (`useDrag`): no other module of the app knows how the touch is followed, so that another
+ * engine would change this file only. `SwipeRow` draws it, for a line of an edition and a card of
+ * « À lire » alike (reading-gestures design D6). The row takes the touch in the capture phase,
  * once the finger went sideways, never gives it back, and stops the scroll of the screen meanwhile
  * (`useScrollLock`): React Native blocks a native scroll only when the responder is an ancestor of
  * the scroll view. To be seen again on the simulator at each update of React Native.
@@ -71,6 +73,8 @@ export function useSwipe(options: Options): Swipe {
   const [width, setWidth] = useState(0);
   const start = useRef<{ x: number; y: number } | null>(null);
   const moved = useRef(0);
+  /** The finger is beyond the third: a release would do the action. */
+  const beyond = useRef(false);
   /** The scroll of the screen is stopped by this row: it must be given back, whatever happens. */
   const [holding] = useState(createHolding);
 
@@ -106,6 +110,7 @@ export function useSwipe(options: Options): Swipe {
 
   const end = useCallback(() => {
     start.current = null;
+    beyond.current = false;
     holding.let();
     lock(false);
   }, [holding, lock]);
@@ -141,6 +146,13 @@ export function useSwipe(options: Options): Swipe {
     const allowed = dx === 0 || latest.current.enabled[sideOf(dx)] ? dx : 0;
     moved.current = allowed;
     offset.setValue(allowed);
+    // A tick each time the third is crossed, either way, as in Mail (E5-10): from then on, a release
+    // does the action, or no longer does it.
+    const past = width > 0 && Math.abs(allowed) >= width * THRESHOLD;
+    if (past !== beyond.current) {
+      beyond.current = past;
+      tick();
+    }
     if (allowed !== 0) {
       setSide(sideOf(allowed));
     }

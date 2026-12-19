@@ -42,7 +42,7 @@ export function EditionView({ edition, states, title, end, next, proposes = fals
   // Once for the edition: its events read nothing themselves.
   const pages = useKeptPages(edition);
   // Read once for the edition too; the defaults until the copy answers.
-  const gestures = useGestures().value ?? DEFAULT_GESTURES;
+  const gestures = useGestures('edition').value ?? DEFAULT_GESTURES.edition;
   const unread = storiesOf(edition).filter((story) => !stateOf(states, story).read).length;
   const shared = { edition, states, gestures, reducedMotion, pages };
   return (

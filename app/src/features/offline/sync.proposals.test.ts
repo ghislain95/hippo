@@ -4,7 +4,8 @@
 import { anEdition, anItem, headOf, lastPage } from '@/features/offline/__fixtures__/builders';
 import { answers } from '@/features/offline/__fixtures__/fakeServer';
 import { closeApp, setUp, tearDown, type Harness } from '@/features/offline/__fixtures__/harness';
-import { asVersion7 } from '@/features/offline/__fixtures__/olderCopy';
+import { asVersion8 } from '@/features/offline/__fixtures__/olderCopy';
+import { heldGestures } from '@/features/offline/gestures';
 import { heldProposals, type LessProposal } from '@/features/offline/proposals';
 import { SCHEMA_VERSION, schemaVersion } from '@/features/offline/schema';
 
@@ -145,10 +146,12 @@ describe('The copy holds the proposals of less room', () => {
     expect(await heldProposals(h.db)).toEqual([]);
   });
 
-  test('a copy of version 7 gets the table of the proposals, its editions kept', async () => {
+  test('a copy of version 8 gets the table of the proposals, its editions kept', async () => {
     const first = await morning();
+    first.server.gestures.kept = { right: 'follow', left: 'dismiss' };
+    first.server.itemGestures.kept = { right: 'pin', left: 'read' };
     await syncAll(first);
-    await asVersion7(first.db);
+    await asVersion8(first.db);
     await closeApp(first);
 
     const h = await morning(first.folder);
@@ -159,5 +162,8 @@ describe('The copy holds the proposals of less room', () => {
     expect(await schemaVersion(h.db)).toBe(SCHEMA_VERSION);
     expect(await heldProposals(h.db)).toEqual([]);
     expect(await h.db.all('SELECT date FROM editions')).toEqual([{ date: '2026-12-17' }]);
+    // The swipe settings of version 8 stay as they were.
+    expect(await heldGestures(h.db, 'edition')).toEqual({ right: 'follow', left: 'dismiss' });
+    expect(await heldGestures(h.db, 'item')).toEqual({ right: 'pin', left: 'read' });
   });
 });

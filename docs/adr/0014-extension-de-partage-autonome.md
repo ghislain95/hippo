@@ -1,6 +1,6 @@
 # ADR-0014 — Extension de partage autonome
 
-- **Statut** : Accepté, confirmé par le prototype E1 le 2026-10-27 — précisé par [ADR-0036](0036-extension-de-partage-swift.md)
+- **Statut** : Accepté, confirmé par le prototype E1 le 2026-10-27 — précisé par [ADR-0036](0036-extension-de-partage-swift.md), étendu au widget de l'édition par [ADR-0049](0049-widget-de-l-edition-autonome.md)
 - **Date** : 2026-10-10
 
 ## Contexte

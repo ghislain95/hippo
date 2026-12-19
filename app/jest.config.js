@@ -7,7 +7,11 @@ module.exports = {
   preset: 'jest-expo',
   globalSetup: '<rootDir>/jest.globalSetup.js',
   // Here and not in `renderApp`: a test file may load the native header before it.
-  setupFiles: ['<rootDir>/src/testing/nativeHeader.ts'],
+  setupFiles: [
+    '<rootDir>/src/testing/nativeHeader.ts',
+    '<rootDir>/src/testing/appState.ts',
+    '<rootDir>/src/testing/deviceMocks.ts',
+  ],
   // The first test of a screen suite loads every route of the app on a cold worker; on the CI
   // runner, with coverage and parallel workers, that alone passed jest's 5 s default (item-fiche,
   // PR #61), then every later test of the suite failed on overlapping act() calls. Locally the

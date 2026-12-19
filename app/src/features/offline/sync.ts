@@ -27,7 +27,13 @@ import {
   showRead,
 } from '@/features/offline/editions';
 import { FollowUp } from '@/features/offline/followUp';
-import { refreshGestures, storeGestures, type EditionGestures } from '@/features/offline/gestures';
+import {
+  GESTURE_KINDS,
+  refreshGestures,
+  storeGestures,
+  type GestureKind,
+  type Gestures,
+} from '@/features/offline/gestures';
 import {
   refreshFollows,
   shownFollows,
@@ -200,8 +206,11 @@ export class SyncEngine {
   private readonly editionRefresh = new FollowUp();
   private readonly shoppingSync: ShoppingSync;
   private lastTick = 0;
-  /** The settings Réglages kept (`keepGestures`), so that an older read never stores over one. */
-  private gestureWrites = 0;
+  /**
+   * The settings Réglages kept (`keepGestures`), counted per kind, so that an older read never
+   * stores over one, and a change of one setting never holds back a read of the other.
+   */
+  private readonly gestureWrites: Record<GestureKind, number> = { edition: 0, item: 0 };
   /** The proposals answered (`dropProposal`), so that an older list never brings one back. */
   private proposalAnswers = 0;
   private readonly replayer: Replayer;
@@ -326,7 +335,10 @@ export class SyncEngine {
     return this.opened;
   }
 
-  /** Resolves once neither a sync, a replay nor what follows a sync runs, nor comes next (tests). */
+  /**
+   * Resolves once neither a sync, a replay nor what follows a sync runs, nor comes next: for the
+   * tests, and the background task of the morning notification (morning-notification design D5).
+   */
   async idle(): Promise<void> {
     for (;;) {
       if (this.running !== null) {
@@ -437,15 +449,16 @@ export class SyncEngine {
   };
 
   /**
-   * The swipe setting the server answered to Réglages (RG-134, edition-redesign design D13): the
-   * copy, then the screens told, so that the list of the edition follows at once. Nothing is
-   * queued; rejects when the copy is unavailable.
+   * A swipe setting the server answered to Réglages (RG-134, RG-137; edition-redesign design D13,
+   * reading-gestures design D4): the copy, then the screens told, so that the list of the edition
+   * or the cards of « À lire » follow at once. Nothing is queued; rejects when the copy is
+   * unavailable.
    */
-  keepGestures = async (gestures: EditionGestures): Promise<void> => {
+  keepGestures = async <K extends GestureKind>(kind: K, gestures: Gestures<K>): Promise<void> => {
     // Counted before any wait: a refresh whose read started earlier no longer stores its answer.
-    this.gestureWrites += 1;
+    this.gestureWrites[kind] += 1;
     const { db } = await this.requireStores();
-    if (await storeGestures(db, gestures)) {
+    if (await storeGestures(db, kind, gestures)) {
       this.applied();
     }
   };
@@ -822,8 +835,8 @@ export class SyncEngine {
 
   /**
    * The editions, then the followed events (news-follow design D13), whose steps come with them,
-   * then the swipe setting (edition-redesign design D13): one that fails does not keep the next ones
-   * from being asked.
+   * then the swipe settings, of the edition then of « À lire » (edition-redesign design D13,
+   * reading-gestures design D4): one that fails does not keep the next ones from being asked.
    */
   private async refreshEditions(signal: AbortSignal): Promise<void> {
     const stores = await this.stores();
@@ -850,11 +863,15 @@ export class SyncEngine {
     if (!signal.aborted) {
       await refreshFollows({ ...common, writes: stores.follows }).catch(() => undefined);
     }
-    if (!signal.aborted) {
-      const writes = this.gestureWrites;
+    for (const kind of GESTURE_KINDS) {
+      if (signal.aborted) {
+        return;
+      }
+      const writes = this.gestureWrites[kind];
       await refreshGestures({
         ...common,
-        superseded: () => this.gestureWrites !== writes,
+        kind,
+        superseded: () => this.gestureWrites[kind] !== writes,
       }).catch(() => undefined);
     }
   }

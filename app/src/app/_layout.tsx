@@ -8,10 +8,11 @@ import { CaptureNotices } from '@/features/capture/CaptureNotices';
 import { captureTexts } from '@/features/capture/texts';
 import { LibraryFilters } from '@/features/library/LibraryFilters';
 import { NewsNotices } from '@/features/news/NewsNotices';
+import { MorningNotifications } from '@/features/notification/MorningNotifications';
 import { clearLeftoverPhotos } from '@/features/offline/queue/captureFiles';
 import { ReplayRefusals } from '@/features/offline/ReplayRefusals';
 import { SyncProvider } from '@/features/offline/SyncProvider';
-import { createThemeChoiceStore } from '@/features/settings/themeChoiceStore';
+import { createThemeChoiceStore } from '@/features/settings/deviceSettings';
 import { sheetTexts } from '@/features/shopping/texts';
 import { navigationThemeFor } from '@/ui/theme/theme';
 import { ThemeChoiceProvider } from '@/ui/theme/themeChoice';
@@ -54,60 +55,75 @@ function RootStack() {
   return (
     <QueryClientProvider client={queryClient}>
       <SyncProvider>
-        <ReplayRefusals />
-        <CaptureNotices />
-        <LibraryFilters>
-          <NewsNotices>
-            <ThemeProvider value={navigationTheme}>
-              {/* Above the tabs; a sheet, drawn by iOS, covers it: the message of an action on an event. */}
-              <ToastProvider>
-                <Stack
-                  screenOptions={{ contentStyle: { backgroundColor: theme.colors.background } }}
-                >
-                  <Stack.Screen name="(tabs)" options={{ title: 'Hippo', headerShown: false }} />
-                  <Stack.Screen name="settings" options={{ ...sheet, title: 'Réglages' }} />
-                  <Stack.Screen name="gesture-side" options={sheet} />
-                  <Stack.Screen
-                    name="capture"
-                    options={{ ...sheet, sheetAllowedDetents: [1], title: captureTexts.title }}
-                  />
-                  <Stack.Screen
-                    name="filter"
-                    options={{ ...sheet, contentStyle: { backgroundColor: theme.colors.surface } }}
-                  />
-                  <Stack.Screen name="category/new" options={sheet} />
-                  <Stack.Screen name="category/[id]" options={sheet} />
-                  <Stack.Screen
-                    name="merge/[kind]/[id]"
-                    options={{ ...sheet, contentStyle: { backgroundColor: theme.colors.surface } }}
-                  />
-                  <Stack.Screen
-                    name="arrange"
-                    options={{ presentation: 'fullScreenModal', title: 'Organiser' }}
-                  />
-                  <Stack.Screen name="move/[id]" options={sheet} />
-                  <Stack.Screen name="annotations/[id]" options={sheet} />
-                  <Stack.Screen name="transcript/[id]" options={sheet} />
-                  <Stack.Screen
-                    name="shopping/[id]"
-                    options={{ ...sheet, sheetAllowedDetents: [1], title: sheetTexts.title }}
-                  />
-                  <Stack.Screen
-                    name="correct/[id]"
-                    options={{ ...sheet, contentStyle: { backgroundColor: theme.colors.surface } }}
-                  />
-                  <Stack.Screen
-                    name="news-topic"
-                    options={{ ...sheet, sheetAllowedDetents: [1] }}
-                  />
-                  <Stack.Screen name="news-feed" options={{ ...sheet, sheetAllowedDetents: [1] }} />
-                  <Stack.Screen name="+not-found" options={{ title: '' }} />
-                </Stack>
-              </ToastProvider>
-              <StatusBar style="auto" />
-            </ThemeProvider>
-          </NewsNotices>
-        </LibraryFilters>
+        <MorningNotifications>
+          <ReplayRefusals />
+          <CaptureNotices />
+          <LibraryFilters>
+            <NewsNotices>
+              <ThemeProvider value={navigationTheme}>
+                {/* Above the tabs; a sheet, drawn by iOS, covers it: the message of an action on an event. */}
+                <ToastProvider>
+                  <Stack
+                    screenOptions={{ contentStyle: { backgroundColor: theme.colors.background } }}
+                  >
+                    <Stack.Screen name="(tabs)" options={{ title: 'Hippo', headerShown: false }} />
+                    <Stack.Screen name="settings" options={{ ...sheet, title: 'Réglages' }} />
+                    <Stack.Screen name="gesture-side" options={sheet} />
+                    <Stack.Screen name="notification-hour" options={sheet} />
+                    <Stack.Screen
+                      name="capture"
+                      options={{ ...sheet, sheetAllowedDetents: [1], title: captureTexts.title }}
+                    />
+                    <Stack.Screen
+                      name="filter"
+                      options={{
+                        ...sheet,
+                        contentStyle: { backgroundColor: theme.colors.surface },
+                      }}
+                    />
+                    <Stack.Screen name="category/new" options={sheet} />
+                    <Stack.Screen name="category/[id]" options={sheet} />
+                    <Stack.Screen
+                      name="merge/[kind]/[id]"
+                      options={{
+                        ...sheet,
+                        contentStyle: { backgroundColor: theme.colors.surface },
+                      }}
+                    />
+                    <Stack.Screen
+                      name="arrange"
+                      options={{ presentation: 'fullScreenModal', title: 'Organiser' }}
+                    />
+                    <Stack.Screen name="move/[id]" options={sheet} />
+                    <Stack.Screen name="annotations/[id]" options={sheet} />
+                    <Stack.Screen name="transcript/[id]" options={sheet} />
+                    <Stack.Screen
+                      name="shopping/[id]"
+                      options={{ ...sheet, sheetAllowedDetents: [1], title: sheetTexts.title }}
+                    />
+                    <Stack.Screen
+                      name="correct/[id]"
+                      options={{
+                        ...sheet,
+                        contentStyle: { backgroundColor: theme.colors.surface },
+                      }}
+                    />
+                    <Stack.Screen
+                      name="news-topic"
+                      options={{ ...sheet, sheetAllowedDetents: [1] }}
+                    />
+                    <Stack.Screen
+                      name="news-feed"
+                      options={{ ...sheet, sheetAllowedDetents: [1] }}
+                    />
+                    <Stack.Screen name="+not-found" options={{ title: '' }} />
+                  </Stack>
+                </ToastProvider>
+                <StatusBar style="auto" />
+              </ThemeProvider>
+            </NewsNotices>
+          </LibraryFilters>
+        </MorningNotifications>
       </SyncProvider>
     </QueryClientProvider>
   );

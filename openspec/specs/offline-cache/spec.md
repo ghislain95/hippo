@@ -1,7 +1,7 @@
 # offline-cache Specification
 
 ## Purpose
-Gives the iPhone app its local copy of the user's library: how `GET /api/sync` fills it and keeps it in step, what happens on `410`, an error or an interrupted sync, the sync state the screens show, and the list, filters, search and counts that read it without the network, the pending writes of the queue (`offline-writes`) included; and how it holds the morning editions of the last 7 days, apart from the sync (RG-97, RG-102, RG-124, ADR-0018, ADR-0035).
+Gives the iPhone app its local copy of the user's library: how `GET /api/sync` fills it and keeps it in step, what happens on `410`, an error or an interrupted sync, the sync state the screens show, and the list, filters, search and counts that read it without the network, the pending writes of the queue (`offline-writes`) included; and how it holds, apart from the sync, the morning editions of the last 7 days and the two swipe settings, of the edition and of « À lire » (RG-97, RG-102, RG-124, RG-134, RG-137, ADR-0018, ADR-0035).
 
 Terms used below: **the copy** is the app's local database of the user's items, categories, content types and tags; **the server** answers `GET /api/sync` as `offline-sync` specifies, simulated at the generated API client; a **page** is one answer of `GET /api/sync`; a **full sync** is a sync without `sync_token`, an **incremental sync** one with the stored token. Every scenario runs in jest on a real SQLite database in a temporary folder, with every local migration applied; nothing mocks SQLite.
 
@@ -101,12 +101,17 @@ A sync requested while another runs SHALL NOT run beside it: exactly one more sy
 - **THEN** once both syncs ended, the copy holds the new item
 
 ### Requirement: Going to the background stops the sync without reporting offline
-When the app goes to the background, the running sync SHALL be cancelled: what it applied stays, its state SHALL NOT become offline, and coming back to the foreground SHALL start a new sync (ADR-0018).
+When the app goes to the background, the running sync SHALL be cancelled: what it applied stays, its state SHALL NOT become offline, and coming back to the foreground SHALL start a new sync (ADR-0018). A sync asked by the background task of the morning notification runs in the background and SHALL be cancelled only when iOS ends the task (RG-135).
 
 #### Scenario: A sync cancelled by the background is not offline
 - **GIVEN** a copy last synced at 2026-12-01 18:04 UTC, and a sync whose page has not been answered
 - **WHEN** the app goes to the background
 - **THEN** the request is cancelled, and the state is not offline: it is up to date since 2026-12-01 18:04 UTC
+
+#### Scenario: The end of the background task cancels its sync
+- **GIVEN** the background task running, its sync waiting for a page
+- **WHEN** iOS ends the task
+- **THEN** the request is cancelled, and what the sync applied stays
 
 ### Requirement: A full sync cut before its end resumes where it stopped
 A full sync that did not reach its last page SHALL continue, at the next sync, from the page after the last one applied; if the server refuses that cursor (`400` or `410`), the full sync SHALL start over without a cursor. The current copy SHALL stay readable until the replacement (RG-97, RG-98, ADR-0035).
@@ -156,7 +161,7 @@ The copy SHALL be stored in the app's caches folder (`Library/Caches`), never in
 - **THEN** no folder is chosen, the copy is not opened, and the state is copy unavailable
 
 ### Requirement: The app syncs when it opens, comes back to the foreground, or is asked to
-The app SHALL request a sync when it starts, each time it comes back to the foreground, and when a screen asks for one (pull to refresh); it SHALL NOT sync on a timer (ADR-0018).
+The app SHALL request a sync when it starts, each time it comes back to the foreground, when a screen asks for one (pull to refresh), and when iOS runs the background task of the morning notification; it SHALL NOT sync on a timer of its own (ADR-0018, RG-135). An app that iOS started in the background SHALL sync when it first comes to the foreground.
 
 #### Scenario: The app syncs when it starts and when it comes back to the foreground
 - **WHEN** the app starts, goes to the background, then comes back to the foreground
@@ -165,6 +170,11 @@ The app SHALL request a sync when it starts, each time it comes back to the fore
 #### Scenario: A screen can ask for a sync
 - **GIVEN** the app started and synced
 - **WHEN** a screen asks for a sync
+- **THEN** one more sync is sent
+
+#### Scenario: An app started in the background syncs when it is opened
+- **GIVEN** the app started by iOS in the background, its sync at the start ended
+- **WHEN** the app comes to the foreground
 - **THEN** one more sync is sent
 
 ### Requirement: The sync state tells what the copy is worth
@@ -927,3 +937,44 @@ A copy of the former version SHALL be migrated with its library, its sync token,
 - **GIVEN** a copy of schema version 6 with an item, its sync token and an edition read
 - **WHEN** the app opens it without network, then syncs
 - **THEN** the item and the edition were shown without network, the sync went on from its token, and the edition is held again, still read, with an identifier for each event
+
+### Requirement: The copy holds the swipe setting of « À lire »
+After each sync the server answered, but for a refused token, the app SHALL ask the swipe setting of « À lire » and store it, after the setting of the edition; a failure of either SHALL keep the one held and not keep the other from being asked, and change nothing of the sync. Without any setting held, the defaults SHALL be used (`read` on the right, `pin` on the left). A read that started before Réglages kept a change SHALL not store over it. A copy opened for another server or token SHALL lose it; a full resync SHALL keep it (RG-90, RG-97, RG-137).
+
+#### Scenario: The setting of « À lire » chosen on the other iPhone arrives
+- **GIVEN** a copy with the defaults, and a server whose setting of « À lire » is `{"right":"annotate","left":"none"}`
+- **WHEN** the app syncs
+- **THEN** the copy holds `{"right":"annotate","left":"none"}` for « À lire », and the setting of the edition is unchanged
+
+#### Scenario: Without network the last setting of « À lire » is kept
+- **GIVEN** a copy that holds `{"right":"pin","left":"read"}` for « À lire », and a server that does not answer
+- **WHEN** the app is opened again
+- **THEN** the setting of « À lire » is still `{"right":"pin","left":"read"}`
+
+#### Scenario: A failure of the setting of the edition does not keep the other from arriving
+- **GIVEN** a copy with the defaults, and a server that answers `500` to the setting of the edition and `{"right":"correct","left":"pin"}` to the setting of « À lire »
+- **WHEN** the app syncs
+- **THEN** the copy holds `{"right":"correct","left":"pin"}` for « À lire », and the defaults for the edition
+
+#### Scenario: A server without the setting of « À lire » leaves the defaults
+- **GIVEN** a copy with the defaults, and a server that answers `404` to `/api/item-gestures`
+- **WHEN** the app syncs
+- **THEN** the sync succeeded, and the setting of « À lire » is still the defaults
+
+#### Scenario: A read older than a change of « À lire » does not overwrite it
+- **GIVEN** a sync whose read of the setting of « À lire » waits, the server holding `{"right":"read","left":"pin"}`
+- **WHEN** Réglages keeps `{"right":"none","left":"pin"}` from the server, then the read answers
+- **THEN** the copy holds `{"right":"none","left":"pin"}`
+
+#### Scenario: Another token loses the setting of « À lire »
+- **GIVEN** a copy that holds `{"right":"annotate","left":"none"}` for « À lire »
+- **WHEN** it is opened with another token
+- **THEN** the setting of « À lire » is the defaults
+
+### Requirement: An older copy keeps the swipe setting of the edition it holds
+A copy of the former version SHALL be migrated with the swipe setting of the edition it holds, its library and its sync token kept; it SHALL hold no setting of « À lire » until the next sync brings one (RG-97, RG-134, RG-137).
+
+#### Scenario: A copy of the former version keeps its setting of the edition
+- **GIVEN** a copy of schema version 7 that holds `{"right":"follow","left":"dismiss"}` for the edition, with an item and its sync token
+- **WHEN** the app opens it without network
+- **THEN** the setting of the edition is still `{"right":"follow","left":"dismiss"}`, the setting of « À lire » is the defaults, and the item is shown

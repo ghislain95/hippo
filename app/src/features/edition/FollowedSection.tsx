@@ -4,12 +4,12 @@ import { stateOf, type StoryStates } from '@/features/offline/useEditions';
 import type { EditionGestures } from '@/features/offline/useGestures';
 import type { KeptPages } from '@/features/offline/useKept';
 import { ThemedText } from '@/ui/ThemedText';
+import { useLineFocus } from '@/ui/useLineFocus';
 import { useTheme } from '@/ui/theme/useTheme';
 
-import type { Edition } from './stories';
+import { lineKey, type Edition } from './stories';
 import { DismissedLine } from './DismissedLine';
 import { StoryRow } from './StoryRow';
-import { lineKey, useLineFocus } from './useLineFocus';
 import { followedTexts, quietLine } from './texts';
 
 type Props = {
@@ -32,7 +32,7 @@ export function FollowedSection({ edition, states, gestures, reducedMotion, page
   const steps = all.filter((story) => !stateOf(states, story).dismissed);
   const dismissed = all.filter((story) => stateOf(states, story).dismissed);
   const quiet = quietLine(edition.followed_quiet, all.length);
-  const { lines, dismissedAt, endLine } = useLineFocus(steps.map(lineKey), null);
+  const { lines, leftAt, endLine } = useLineFocus(steps.map(lineKey), null);
   if (all.length === 0 && quiet === null) {
     return null;
   }
@@ -56,7 +56,7 @@ export function FollowedSection({ edition, states, gestures, reducedMotion, page
             <StoryRow
               key={lineKey(story, index)}
               ref={lines[index]}
-              onDismissed={dismissedAt[index]}
+              onDismissed={leftAt[index]}
               story={story}
               edition={edition}
               state={stateOf(states, story)}

@@ -23,7 +23,13 @@ export function EmptyEdition({ edition }: { edition: Edition }) {
     return notice;
   }
   // No event: no state, no swipe, no page kept.
-  const shared = { edition, states: {}, gestures: DEFAULT_GESTURES, reducedMotion, pages: null };
+  const shared = {
+    edition,
+    states: {},
+    gestures: DEFAULT_GESTURES.edition,
+    reducedMotion,
+    pages: null,
+  };
   return (
     <View style={{ gap: theme.spacing.xl }}>
       {notice}

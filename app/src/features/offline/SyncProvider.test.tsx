@@ -1,3 +1,4 @@
+import { ExtensionStorage } from '@bacons/apple-targets';
 import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { AppState, Pressable, Text, type AppStateStatus } from 'react-native';
@@ -128,6 +129,20 @@ describe('The app syncs when it opens, comes back to the foreground, or is asked
     expect(h.server.requests[1]?.syncToken).toBe('T1');
   });
 
+  test('An app started in the background syncs when it is opened', async () => {
+    jest.replaceProperty(AppState, 'currentState', 'background');
+    const h = await setUp();
+    h.server.fallback = () => answers.page(lastPage({}, 'T1'));
+    await mount(h);
+    await screen.findByText('state upToDate');
+    expect(h.server.requests).toHaveLength(1);
+
+    await moveAppTo('active');
+    await act(() => h.server.receivedRequests(2));
+
+    expect(h.server.requests).toHaveLength(2);
+  });
+
   test('A screen can ask for a sync', async () => {
     const h = await setUp();
     h.server.fallback = () => answers.page(lastPage({}, 'T1'));
@@ -154,5 +169,30 @@ describe('The app syncs when it opens, comes back to the foreground, or is asked
 
     expect(h.server.requests[0]?.aborted).toBe(true);
     expect(screen.queryByText('state offline')).toBeNull();
+  });
+});
+
+describe('The widget refreshes on a schedule and when the app leaves', () => {
+  test('The app asks a reload when it goes to the background', async () => {
+    const reload = jest.spyOn(ExtensionStorage, 'reloadWidget');
+    try {
+      const h = await setUp();
+      h.server.fallback = () => answers.page(lastPage({}, 'T1'));
+      await mount(h);
+      await screen.findByText('state upToDate');
+
+      await moveAppTo('inactive');
+      expect(reload).not.toHaveBeenCalled();
+
+      await moveAppTo('background');
+      expect(reload).toHaveBeenCalledTimes(1);
+      // Every kind of widget: Hippo has one, and the call needs no name.
+      expect(reload).toHaveBeenCalledWith();
+
+      await moveAppTo('active');
+      expect(reload).toHaveBeenCalledTimes(1);
+    } finally {
+      reload.mockRestore();
+    }
   });
 });

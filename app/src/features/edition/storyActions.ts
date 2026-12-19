@@ -6,7 +6,7 @@ import type { StoryState } from '@/features/offline/useEditions';
 import { FOLLOW_ICON } from '@/features/follow/icon';
 import { followTexts } from '@/features/follow/texts';
 import type { FollowState } from '@/features/follow/view';
-import type { IconName } from '@/ui/Icon';
+import type { SwipeAction } from '@/ui/SwipeRow';
 
 import { acceptsAi, isKeptHere, proposedArticle, type Kept } from './keep';
 import type { EditionStory } from './stories';
@@ -18,16 +18,13 @@ export type Gesture = Exclude<EditionGestureAction, 'none'>;
 export type StoryActionKey =
   'read' | 'unread' | 'keep' | 'unkeep' | 'follow' | 'unfollow' | 'dismiss';
 
-export type StoryAction = {
+/** Its word, icon and colour show under the line while it is swiped; « Pas pour moi » leaves. */
+export type StoryAction = SwipeAction & {
   key: StoryActionKey;
   /** The setting of a side that does it. */
   gesture: Gesture;
   /** In the menu and among the actions of VoiceOver. */
   title: string;
-  /** Under the line while it is swiped. */
-  word: string;
-  icon: IconName;
-  /** The background of the swipe. */
   colour: 'accent' | 'success' | 'textMuted';
   /** Why it cannot be done; null when it can. */
   reason: string | null;
@@ -101,6 +98,7 @@ function readAction(read: boolean): StoryAction {
         word: actionTexts.unreadWord,
         icon: 'envelope.badge',
         colour: 'accent',
+        leaves: false,
         reason: null,
       }
     : {
@@ -110,6 +108,7 @@ function readAction(read: boolean): StoryAction {
         word: actionTexts.readWord,
         icon: 'envelope.open',
         colour: 'accent',
+        leaves: false,
         reason: null,
       };
 }
@@ -122,6 +121,7 @@ function keepAction({ story, kept, canUndoKeep, offline }: ActionInput): StoryAc
     word: actionTexts.keep,
     icon: 'bookmark',
     colour: 'success',
+    leaves: false,
     reason: proposedArticle(story) === null ? actionTexts.nothingToKeep : null,
   };
   if (kept === null) {
@@ -139,6 +139,7 @@ function keepAction({ story, kept, canUndoKeep, offline }: ActionInput): StoryAc
     word: actionTexts.unkeep,
     icon: 'bookmark.slash',
     colour: 'success',
+    leaves: false,
     reason: null,
   };
   if (canUndoKeep) {
@@ -159,6 +160,7 @@ function followAction(follow: FollowState): StoryAction | null {
     gesture: 'follow',
     icon: FOLLOW_ICON,
     colour: 'accent',
+    leaves: false,
   } as const;
   switch (follow.kind) {
     case 'none':
@@ -197,6 +199,8 @@ const dismissAction: StoryAction = {
   word: actionTexts.dismiss,
   icon: 'eye.slash',
   colour: 'textMuted',
+  // The event leaves its card (RG-134): the line slides out first.
+  leaves: true,
   reason: null,
 };
 

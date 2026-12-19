@@ -11,6 +11,7 @@ import type { KeptPages } from '@/features/offline/useKept';
 import { ContextMenu, type MenuAction } from '@/ui/ContextMenu';
 import { Icon } from '@/ui/Icon';
 import { menuAccessibility } from '@/ui/menuAccessibility';
+import { SwipeRow } from '@/ui/SwipeRow';
 import { useAccessibilityTextSize } from '@/ui/textScale';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
@@ -20,7 +21,6 @@ import { MediaInitials } from './MediaInitials';
 import { storyKey } from './navigation';
 import { mediaOf, type Edition, type EditionStory } from './stories';
 import { actionFor, actionTexts, type StoryAction } from './storyActions';
-import { SwipeRow } from './SwipeRow';
 import { labelOf, lineHint, mediaText, overlineOf } from './texts';
 import { useStoryActions } from './useStoryActions';
 
@@ -97,7 +97,7 @@ export const StoryRow = memo(function StoryRow({
 
   return (
     <SwipeRow
-      first={first}
+      shape={{ kind: 'line', first }}
       reducedMotion={reducedMotion}
       actions={{
         right: actionFor(actions, gestures.right),

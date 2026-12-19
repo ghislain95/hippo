@@ -9,6 +9,13 @@ export type EditionArticle = components['schemas']['EditionArticle'];
 /** An article of an event, and the name it has everywhere in it: « Octet », « Octet (2) ». */
 export type NamedArticle = { article: EditionArticle; name: string };
 
+/**
+ * A line of a card, named by its event's identifier for `useLineFocus` and React; an older server
+ * gives none, and its edition never changes once made: its place then.
+ */
+export const lineKey = (story: { id?: number }, index: number): string =>
+  story.id === undefined ? `@${index}` : String(story.id);
+
 /** The media that tell the event, each once. */
 export function mediaOf({ articles }: EditionStory): string[] {
   return [...new Set(articles.map(({ media }) => media))];

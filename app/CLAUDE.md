@@ -6,7 +6,7 @@ Appli iPhone de capture et de lecture, Expo + React Native + TypeScript strict, 
 
 - Tout HTTP passe par `src/api/client.ts` (openapi-fetch), sauf le téléchargement natif de l'export, dans `src/api/download.ts` seul (archive supprimée après la feuille de partage et au lancement), et l'envoi natif d'une image capturée, dans `src/api/upload.ts` seul ; `src/api/schema.gen.ts` ne s'édite jamais (`make generate`). Détail : [conventions, « Données »](../docs/dev/conventions-app.md#données).
 - État serveur dans TanStack Query ; configuration (URL, token) injectée au build par `app.config.ts`, jamais en dur.
-- Copie locale (`src/features/offline/`) : les écrans la lisent par TanStack Query (clés `['offline', …]`) ; seul `db/expoCacheDb.ts` ouvre la copie avec `expo-sqlite` (l'autre importateur est `features/settings/themeChoiceStore.ts`, `expo-sqlite/kv-store`, pour le thème choisi), jamais son API synchrone ; un seul écrivain ; base dans `Library/Caches`, hors sauvegarde ; aucun log ; tests sur `node:sqlite`, jamais de mock. Détail : [conventions, « Copie locale »](../docs/dev/conventions-app.md#copie-locale).
+- Copie locale (`src/features/offline/`) : les écrans la lisent par TanStack Query (clés `['offline', …]`) ; seul `db/expoCacheDb.ts` ouvre la copie avec `expo-sqlite` (l'autre importateur est `features/settings/deviceSettings.ts`, `expo-sqlite/kv-store`, pour les réglages propres à l'iPhone : le thème choisi et la notification du matin), jamais son API synchrone ; un seul écrivain ; base dans `Library/Caches`, hors sauvegarde ; aucun log ; tests sur `node:sqlite`, jamais de mock. Détail : [conventions, « Copie locale »](../docs/dev/conventions-app.md#copie-locale).
 - Écritures de gestion (`src/features/classification/`) : en ligne seulement, sans file ni nouvel essai, une à la fois, suivies d'une synchronisation ; elles n'écrivent jamais la copie ; aucun log ; `ui/ContextMenu` est le seul utilisateur de `Link.Menu`. Détail : [conventions, « Écritures de gestion »](../docs/dev/conventions-app.md#écritures-de-gestion).
 - Seul `src/features/offline/` écrit la copie : `items.item` par la synchronisation seulement, le reste par la superposition des écritures en attente ([conventions, « Copie locale »](../docs/dev/conventions-app.md#copie-locale)). Les écritures d'un élément (RG-102) passent toujours par `useItemWrites` et la file ; retry, analyse et suppression, jamais (`useFicheActions`) ; `FicheMenu` est le seul utilisateur de `Stack.Toolbar`. Détail : [conventions, « Écritures d'un élément »](../docs/dev/conventions-app.md#écritures-dun-élément).
 - Une capture passe toujours par la file (`useCaptureActions`, `useCapturesToSend`), avec ou sans réseau, jamais par le client depuis un écran ; ses images vivent dans `queue/captureFiles.ts`, seul importateur d'`expo-file-system` avec `api/download.ts` et `api/upload.ts` ; aucun log. Détail : [conventions, « Copie locale »](../docs/dev/conventions-app.md#copie-locale).
@@ -15,6 +15,7 @@ Appli iPhone de capture et de lecture, Expo + React Native + TypeScript strict, 
 - Une adresse reçue (élément, fiche, édition) ne s'ouvre hors de l'appli que si `isOpenable` (`ui/links`) l'accepte.
 - Un écran lit la copie par `useCopyQuery` ; `openLibrary` est le seul chemin vers une liste de la Bibliothèque ; le premier enfant d'un écran est sa vue qui défile. Détail : [conventions, « Routes et navigation »](../docs/dev/conventions-app.md#routes-et-navigation).
 - Aucun import d'un paquet transitif ; `ui/Icon` est le seul importateur d'`expo-symbols` ([conventions, « Dépendances »](../docs/dev/conventions-app.md#dépendances)).
+- Notification du matin (`src/features/notification/`, RG-135) : locale seulement, jamais de push ni d'entitlement APNs ; `notifier.ts` est le seul importateur d'`expo-notifications`, `backgroundTask.ts` le seul d'`expo-background-task` et d'`expo-task-manager` ; la tâche de fond est définie par l'entrée `index.ts`, avant `expo-router/entry` ; aucun titre dans une notification ; aucun log. Détail : [conventions, « Dépendances »](../docs/dev/conventions-app.md#dépendances).
 - Textes de l'interface en français, vocabulaire du glossaire ; identifiants en anglais.
 - Pas d'`any`, de `@ts-ignore` ni d'`eslint-disable` sans raison écrite.
 - Couleurs et tailles depuis le thème ; accessibilité (labels, Dynamic Type, contraste) ; écrans maquettés avant d'être codés.
@@ -24,8 +25,8 @@ Appli iPhone de capture et de lecture, Expo + React Native + TypeScript strict, 
 - Liste de courses (RG-109) : lue et changée seulement par `features/offline/useShoppingList.ts` ; une quantité ne se lit que dans `features/recipe/`.
 - Routes dans `src/app/` (expo-router), rien d'autre dedans ; imports internes par l'alias `@/`.
 - React Native Testing Library 14 : `render` est asynchrone (`await render(...)`).
-- Extension de partage en Swift dans `targets/` : logique pure dans `targets/share/Core`, testée par `swift test` ; rien d'autre que la cible sous `targets/share/` ; aucun log ; aucun App Group. Détail : [conventions, « Swift de l'extension »](../docs/dev/conventions-app.md#swift-de-lextension).
-- Tout prebuild exige `HIPPO_API_TOKEN` ; l'URL et le token sont écrits dans `targets/share/BuildConfig.generated.swift`, ignoré par git, jamais édité ([configuration au build](../docs/dev/conventions-app.md#configuration-au-build)).
+- Extension de partage et widget de l'édition en Swift dans `targets/` : logique pure dans `targets/share/Core` et `targets/widget/Core`, testée par `swift test` ; rien d'autre que la cible sous `targets/share/` et `targets/widget/` ; aucun log ; aucun App Group. L'appli ne parle au widget que pour lui demander un redessin, par `ExtensionStorage.reloadWidget`, depuis `SyncProvider` seulement ; jamais `ExtensionStorage.set` ni `get`. Détail : [conventions, « Swift des extensions »](../docs/dev/conventions-app.md#swift-des-extensions).
+- Tout prebuild exige `HIPPO_API_TOKEN` ; l'URL et le token sont écrits dans `targets/share/BuildConfig.generated.swift` et `targets/widget/BuildConfig.generated.swift`, ignorés par git, jamais édités ([configuration au build](../docs/dev/conventions-app.md#configuration-au-build)).
 
 ## Commandes (depuis la racine du dépôt)
 
@@ -36,7 +37,7 @@ make test-app               # jest
 make doctor-app             # expo-doctor, sans le contrôle des versions du SDK (dépend du registre du jour)
 make doctor-app-versions    # expo-doctor complet : paquets alignés sur le SDK ? sinon npx expo install --fix
 cd app && npx expo run:ios  # compile et installe le development build (Xcode requis)
-make check-swift            # lint-swift + test-swift (logique pure de l'extension)
+make check-swift            # lint-swift + test-swift (logique pure des deux extensions)
 make lint-swift             # swift format lint --strict (règles : app/targets/.swift-format)
 make format-swift           # swift format en place
 make test-swift             # swift test dans app/targets

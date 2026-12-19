@@ -20,6 +20,9 @@ import {
 } from 'react-native';
 
 import { createApiClient, type ApiClient } from '@/api/client';
+// The entry of the app defines the background task of the morning notification (index.ts): the
+// routes do not, so every app of a test has it defined, as the app has.
+import '@/features/notification/morningTask';
 import type { components } from '@/api/schema.gen';
 import {
   lastPage,
@@ -40,6 +43,18 @@ import { createSyncEngine, type SyncEngine } from '@/features/offline/sync';
 
 import { answerUploadsWith, resetFileSystem, type FakeExport } from './fakeFileSystem';
 import { resetImagePicker, type FakeImagePicker } from './fakeImagePicker';
+import { FakeItemGestures } from './fakeItemGestures';
+import {
+  resetNotifications,
+  type FakeBackgroundTasks,
+  type FakeNotifications,
+  type FakePermission,
+} from './fakeNotifications';
+import {
+  currentMorningChoice,
+  resetMorningChoice,
+  type MemoryMorningChoiceStore,
+} from './morningChoiceMemory';
 import { FakeNews } from './fakeNews';
 import { FakeStats, type StatsAnswer } from './fakeStats';
 import { FakeWrites } from './fakeWrites';
@@ -68,7 +83,7 @@ const mockApp: {
     testID: unknown;
     label: unknown;
     titles: string[];
-    actions: { title: string; onPress: () => void }[];
+    actions: { title: string; disabled?: boolean; onPress: () => void }[];
   }[];
   /** What the clipboard gives: its text, empty without any; an error when it cannot be read. */
   clipboard: ClipboardContent;
@@ -86,7 +101,10 @@ const mockApp: {
   openLibrary: null,
 };
 
-jest.mock('@/features/offline/appEngine', () => ({ createAppEngine: () => mockApp.engine }));
+jest.mock('@/features/offline/appEngine', () => ({
+  createAppEngine: () => mockApp.engine,
+  appEngine: () => mockApp.engine,
+}));
 jest.mock('@/api/client', () =>
   // A getter: the client changes with each test, after this module is loaded.
   Object.defineProperty(
@@ -120,7 +138,7 @@ jest.mock('@/ui/ContextMenu', () => ({
     actions,
     children,
   }: {
-    actions: { title: string; onPress: () => void }[];
+    actions: { title: string; disabled?: boolean; onPress: () => void }[];
     children: ReactElement<Record<string, unknown>>;
   }) => {
     mockApp.menuChildren.push(children.props);
@@ -140,12 +158,6 @@ jest.mock('@/config', () => ({
     apiUrl: 'http://hippo.test',
     apiToken: 'test-token-0123456789abcdef012345',
   }),
-}));
-// The theme choice's file (expo-sqlite/kv-store) is in memory, kept across a relaunch on demand.
-jest.mock('@/features/settings/themeChoiceStore', () => ({
-  createThemeChoiceStore: () =>
-    jest.requireActual<typeof import('./themeChoiceMemory')>('./themeChoiceMemory')
-      .themeChoiceMemory.store,
 }));
 // The caches folder and the native download of the export, in memory (settings design D6).
 jest.mock(
@@ -275,12 +287,20 @@ export type App = Harness & {
   stats: FakeStats;
   /** /api/news, which holds the topics and sources of the watch. */
   news: FakeNews;
+  /** /api/item-gestures for the app's own client: Réglages changing the setting of « À lire ». */
+  itemGestures: FakeItemGestures;
   /** The native download of GET /api/export, and the caches folder it writes in. */
   export: FakeExport;
   /** The iOS photo picker: cancelled, until the test says what the user chooses. */
   picker: FakeImagePicker;
   /** The theme choice's store, in memory. */
   themeStore: MemoryThemeChoiceStore;
+  /** iOS's notifications of the app, its permission and the touches (morning-notification). */
+  notifications: FakeNotifications;
+  /** The background tasks asked of iOS, which a test runs as iOS would. */
+  tasks: FakeBackgroundTasks;
+  /** The morning notification's choice kept on the phone. */
+  morningStore: MemoryMorningChoiceStore;
   /** The writes, management and item ones, and the captures: every other `/api/…` but the sync. */
   writes: FakeWrites;
   pathname: () => string;
@@ -310,6 +330,13 @@ export type AppOptions = {
   gestures?: components['schemas']['EditionGestures'];
   /** The proposals of less room the list of the editions answers, held as the editions are. */
   lessProposals?: components['schemas']['LessProposal'][];
+  /**
+   * The server's swipe setting of « À lire »: the sync reads it, and `app.itemGestures` starts from
+   * it; without it, the sync is answered `404`, and the copy keeps the defaults.
+   */
+  itemGestures?: components['schemas']['ItemGestures'];
+  /** Prepares the answers to Réglages changing the setting of « À lire », before the app starts. */
+  itemGestureServer?: (fake: FakeItemGestures) => void;
   /** When that sync succeeded. */
   syncedAt?: string;
   /** The time the app starts at. */
@@ -335,6 +362,10 @@ export type AppOptions = {
   holdThemeChoice?: boolean;
   /** Files in the caches folder at launch, by their path under it (`export/old.zip`). */
   cacheFiles?: string[];
+  /** What iOS allows Hippo's notifications at launch; granted by default. */
+  permission?: FakePermission;
+  /** The raw morning notification choice kept before the app starts; an error: unreadable. */
+  morningChoice?: string | Error;
   /**
    * The app opened again on the same phone as this previous `renderApp`, which it ends, whatever it
    * was doing: its copy, its queue and its files are kept. The servers and the picker are new.
@@ -355,6 +386,8 @@ export async function renderApp({
   follows,
   gestures,
   lessProposals = [],
+  itemGestures: itemGesturesHeld,
+  itemGestureServer,
   syncedAt,
   now = NOW,
   initialUrl = '/',
@@ -368,6 +401,8 @@ export async function renderApp({
   keepThemeChoice = false,
   holdThemeChoice = false,
   cacheFiles,
+  permission = 'granted',
+  morningChoice,
   relaunch,
 }: AppOptions = {}): Promise<App> {
   await cleanup();
@@ -381,6 +416,7 @@ export async function renderApp({
   h.server.follows.kept = follows ?? null;
   h.server.gestures.kept = gestures ?? null;
   h.server.editions.lessProposals = lessProposals;
+  h.server.itemGestures.kept = itemGesturesHeld ?? null;
   if (content !== undefined) {
     h.clock.ms = Date.parse(syncedAt ?? now);
     await syncLast(h, content, 'T1');
@@ -401,6 +437,11 @@ export async function renderApp({
   answerUploadsWith(writes.receiveUpload);
   const news = new FakeNews();
   prepareNews?.(news);
+  const itemGestures = new FakeItemGestures();
+  if (itemGesturesHeld !== undefined) {
+    itemGestures.gestures = itemGesturesHeld;
+  }
+  itemGestureServer?.(itemGestures);
   const stats = new FakeStats();
   if (statsAnswer !== undefined) {
     stats.answer = statsAnswer;
@@ -416,6 +457,9 @@ export async function renderApp({
       }
       if (pathname === '/api/news' || pathname.startsWith('/api/news/')) {
         return news.handle(request);
+      }
+      if (pathname === '/api/item-gestures') {
+        return itemGestures.handle(request);
       }
       return pathname.startsWith('/api/') ? writes.handle(request) : health.handle(request);
     },
@@ -445,6 +489,13 @@ export async function renderApp({
   }
   const exportServer = relaunch?.export ?? resetFileSystem(cacheFiles);
   const picker = resetImagePicker();
+  // The same phone on a relaunch: its notifications, its tasks and its choice are kept.
+  const { notifications, tasks } = relaunch ?? resetNotifications();
+  if (relaunch === undefined) {
+    notifications.permission = permission;
+  }
+  const morningStore =
+    relaunch === undefined ? resetMorningChoice(morningChoice ?? null) : currentMorningChoice();
 
   recordSearchCommands();
   recordAlerts();
@@ -464,9 +515,13 @@ export async function renderApp({
     health,
     stats,
     news,
+    itemGestures,
     export: exportServer,
     picker,
     themeStore,
+    notifications,
+    tasks,
+    morningStore,
     writes,
     pathname: () => router.getPathname(),
     syncs: async (next, token = 'T9') => {
@@ -973,6 +1028,13 @@ export function menuTitlesOf(testID: string): string[] | null {
  */
 export function menuTitlesLabelled(label: string): string[] | null {
   return lastMenuLabelled(label)?.titles ?? null;
+}
+
+/** The titles of the actions greyed in the native menu of the child labelled `label…`, in order. */
+export function menuDisabledLabelled(label: string): string[] {
+  return (lastMenuLabelled(label)?.actions ?? [])
+    .filter((action) => action.disabled === true)
+    .map((action) => action.title);
 }
 
 /** Chooses an action of the native menu of the child labelled `label…`, as the long press does. */

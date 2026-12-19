@@ -539,6 +539,68 @@ paths:
           description: "`private-item`, `not-retryable`."
           $ref: "#/components/responses/Problem"
 
+  /api/item-gestures:
+    get:
+      operationId: getItemGestures
+      summary: The swipe setting of « À lire »
+      description: |
+        The action of each side of a swipe on a card of « À lire » (RG-137). A user who never
+        changed it gets `right` `read` and `left` `pin`. One setting for every iPhone of the
+        user, apart from the setting of the editions (`getEditionGestures`) and from
+        `syncChanges`.
+      tags: [items]
+      responses:
+        "200":
+          description: The setting.
+          headers:
+            Cache-Control:
+              description: Always `no-store`.
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ItemGestures"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+    put:
+      operationId: setItemGestures
+      summary: Change the swipe setting of « À lire »
+      description: |
+        Replaces the setting whole, both sides at once (RG-137); the same action may be on both
+        sides. The same body sent again answers the same. The setting of the editions is left as
+        it is. The app changes it online only.
+
+        Refusals: `400 about:blank` for a body that breaks this contract (a side missing or
+        `null`, an action that is not one of the five, an undeclared member). Nothing is written
+        then.
+      tags: [items]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ItemGestures"
+      responses:
+        "200":
+          description: The setting, stored.
+          headers:
+            Cache-Control:
+              description: Always `no-store`.
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ItemGestures"
+        "400":
+          description: "`about:blank` for a body that breaks this contract."
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
   /api/assets/{asset_id}:
     parameters:
       - $ref: "#/components/parameters/AssetId"
@@ -2610,6 +2672,25 @@ components:
           maximum: 1
         read_status:
           $ref: "#/components/schemas/ForcedReadStatus"
+
+    ItemGestures:
+      type: object
+      description: The action of each side of a swipe on a card of « À lire » (RG-137).
+      additionalProperties: false
+      required: [right, left]
+      properties:
+        right:
+          $ref: "#/components/schemas/ItemGestureAction"
+        left:
+          $ref: "#/components/schemas/ItemGestureAction"
+
+    ItemGestureAction:
+      type: string
+      description: >-
+        `read` toggles read and unread (RG-75), `pin` pins or unpins (RG-77), `annotate` opens the
+        annotations (RG-78), `correct` opens the correction of the type, the category and the tags
+        (RG-60), `none` leaves the side still (RG-137).
+      enum: [read, pin, annotate, correct, none]
 
     Category:
       type: object

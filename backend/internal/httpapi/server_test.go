@@ -325,6 +325,7 @@ func serveSetup(t *testing.T, st *store.Store, dbPath string, clock *testClock, 
 		Export: export.NewService(st, files, export.Config{
 			Now: clock.Now, Location: paris, PageSize: 2, Logger: logger, AfterPage: hook.call,
 		}),
+		ItemGestures:      st,
 		ExportIdleTimeout: setup.exportIdle,
 		ExportMaxDuration: setup.exportMax,
 		AssetFiles:        assets,

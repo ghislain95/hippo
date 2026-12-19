@@ -21,6 +21,7 @@ import { ExportSection } from './ExportSection';
 import { FailuresSection } from './FailuresSection';
 import { GesturesSection } from './GesturesSection';
 import { NewsSection } from './NewsSection';
+import { NotificationSection } from './NotificationSection';
 import { SettingsRow } from './SettingsRow';
 import { PENDING_VALUE } from './texts';
 import { useStats } from './useStats';
@@ -46,7 +47,9 @@ export function SettingsScreen() {
         <ServerSection />
         <AnalysisSection view={stats} />
         <NewsSection />
-        <GesturesSection />
+        <GesturesSection kind="edition" />
+        <GesturesSection kind="item" />
+        <NotificationSection />
         <FailuresSection />
         <RowGroup title="Apparence">
           <View style={{ padding: theme.spacing.sm }}>
