@@ -2,6 +2,7 @@
 // (edition-gestures, edition-redesign design D8, D9, D10). On the app's real routes, a real copy and
 // a real queue; every title and medium is fictitious.
 import { screen, within } from 'expo-router/testing-library';
+import * as Haptics from 'expo-haptics';
 import { AccessibilityInfo } from 'react-native';
 
 import {
@@ -33,6 +34,7 @@ import {
   DAY,
   hasDot,
   interruptSwipe,
+  moveSwipe,
   offsetOf,
   pressUndo,
   releaseSwipe,
@@ -412,6 +414,66 @@ describe('An impossible action does nothing and says why', () => {
     expect(toastUndo()).toBeNull();
     expect(await app.follows.all()).toEqual([]);
     expect(await app.marks.all()).toEqual([]);
+  });
+});
+
+describe('A swipe that crosses the third gives a haptic tick', () => {
+  const ticks = () => jest.mocked(Haptics.impactAsync).mock.calls;
+
+  beforeEach(() => {
+    jest.spyOn(Haptics, 'impactAsync').mockResolvedValue(undefined);
+  });
+
+  test('one light tick each time the third is crossed, either way', async () => {
+    await showEdition({ general: stories(2) });
+
+    await startSwipe(story('Actualité 1'), 'right', 0.2);
+    await moveSwipe('right', 0.3);
+    expect(ticks()).toEqual([]);
+    await moveSwipe('right', 0.4);
+    expect(ticks()).toEqual([[Haptics.ImpactFeedbackStyle.Light]]);
+    await moveSwipe('right', 0.6);
+    expect(ticks()).toHaveLength(1);
+    await moveSwipe('right', 0.2);
+    expect(ticks()).toHaveLength(2);
+    await releaseSwipe();
+
+    expect(ticks()).toHaveLength(2);
+    expect(hasDot('Actualité 1')).toBe(true);
+  });
+
+  test('a short swipe gives none', async () => {
+    await showEdition({ general: stories(2) });
+
+    await swipe('Actualité 1', 'right', 0.25);
+
+    expect(ticks()).toEqual([]);
+  });
+
+  test('a side set to none gives none', async () => {
+    await showEdition({ general: stories(2) }, { gestures: { right: 'read', left: 'none' } });
+
+    // Refused from the start: the line is not taken.
+    await swipe('Actualité 1', 'left', 0.6);
+    expect(ticks()).toEqual([]);
+
+    // Taken to the right, then brought to the side that does nothing, which does not move: a
+    // release would no longer act.
+    await startSwipe(story('Actualité 1'), 'right', 0.4);
+    await moveSwipe('left', 0.4);
+    expect(ticks()).toHaveLength(2);
+    await releaseSwipe();
+    expect(ticks()).toHaveLength(2);
+    expect(hasDot('Actualité 1')).toBe(true);
+  });
+
+  test('the next swipe starts without the tick of the last one', async () => {
+    await showEdition({ general: stories(3) });
+
+    await swipe('Actualité 1', 'right', 0.5);
+    await swipe('Actualité 2', 'right', 0.5);
+
+    expect(ticks()).toHaveLength(2);
   });
 });
 
