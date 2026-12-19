@@ -637,7 +637,7 @@ Sans détail pour l'instant ; chaque ligne deviendra un epic le moment venu. La 
 | V1.5 | Transcription des vidéos YouTube (ADR-0037), avec l'outil des reels |
 | V1.5 | Découpage des contenus très longs |
 | V1.5 ou plus tard | Mémo vocal transcrit |
-| V2 | Notification locale du matin (l'édition du matin est dans E8) |
+| V2 | Notification locale du matin (l'édition du matin est dans E8) — ✅ `morning-notification` (19 décembre 2026, RG-135) |
 | V2 | Surlignage |
 | V3 | Avis de pertinence |
 | V3 | Questions de révision |
