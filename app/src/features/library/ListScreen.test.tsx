@@ -1100,6 +1100,51 @@ describe('A change of what is listed goes back to the top', () => {
     expect(listCommands()).toEqual([toTop]);
   });
 
+  test('The large title unfolds again after a change of the filters', async () => {
+    // Shown with its title unfolded, then scrolled until it folds.
+    await showScrolled();
+    const FOLDED = 116;
+    await setHeaderHeight(FOLDED);
+    scrollCommands();
+
+    await openFilters();
+    await press(button('Épinglés'));
+    // Never to minus the folded height: iOS would stop there, the title left in the bar.
+    expect(listCommands()).toEqual([toTop]);
+    // iOS unfolds it and pushes the content down by as much: once more to the top.
+    await setHeaderHeight(HEADER);
+    expect(listCommands()).toEqual([toTop]);
+    await setHeaderHeight(HEADER);
+    expect(listCommands()).toEqual([]);
+  });
+
+  test('A search goes back to the top of the bar iOS shows while it is typed', async () => {
+    await showScrolled();
+    // Typed, the search moves into the bar and the large title leaves it: a shorter bar.
+    const SEARCHING = 100;
+    const toSearchTop = { animated: false, y: -SEARCHING };
+
+    await search('élément');
+    await setHeaderHeight(SEARCHING);
+    await scrollTo(-SEARCHING);
+    scrollCommands();
+    // At the top of the results: nothing is sent, no void opens above them.
+    await search('élément 1');
+    expect(listCommands()).toEqual([]);
+    await scrollTo(500);
+    await search('élément 2');
+    expect(listCommands()).toEqual([toSearchTop]);
+    // Nothing more once the bar has its height again.
+    await setHeaderHeight(SEARCHING);
+    expect(listCommands()).toEqual([]);
+    // The text erased, the field still open: the bar is still short, and the top is under it, no
+    // void above the list.
+    await scrollTo(500);
+    scrollCommands();
+    await search('');
+    expect(listCommands()).toEqual([toSearchTop]);
+  });
+
   test('A sync does not move the list', async () => {
     const app = await showScrolled(ALL);
 
