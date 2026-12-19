@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: A section shows what the AI set aside as close to a dismissal
-A section with close events SHALL end, under the line of its dismissed events, with « 1 proche de ce que tu as écarté · Voir » or « N proches de ce que tu as écarté · Voir ». « Voir » SHALL show each, with its articles, media and titles, each opening its link, and « Ressemble à : <titre> », the event it resembles; no swipe, menu nor screen of the event. They SHALL count in neither the events, the minutes nor the unread of the edition (RG-122, RG-140).
+A section with close events SHALL end, under the line of its dismissed events, with « 1 proche de ce que tu as écarté · Voir » or « N proches de ce que tu as écarté · Voir ». « Voir » SHALL show each, with its articles, media and titles, each opening its link, and « Ressemble à : <titre> », the event it resembles, unless the server answered it without any; no swipe, menu nor screen of the event. They SHALL count in neither the events, the minutes nor the unread of the edition (RG-122, RG-140).
 
 #### Scenario: The close events of a section are behind one line
 - **GIVEN** an edition whose tech watch holds three events and two close events
@@ -40,6 +40,11 @@ Under a close event, « Remettre » SHALL put back the dismissed event it resemb
 - **GIVEN** a close event that resembles an event of an edition no longer in the copy
 - **WHEN** its section's close events are shown
 - **THEN** « Ressemble à : » and the title are shown, without « Remettre »
+
+#### Scenario: A close event without its dismissed event shows no resemblance
+- **GIVEN** a close event answered with `dismissed` null
+- **WHEN** its section's close events are shown
+- **THEN** its articles are shown, without « Ressemble à » nor « Remettre »
 
 ### Requirement: Hippo proposes less room under Ta veille
 Under the tech watch of the latest edition of Aujourd'hui, a line SHALL propose the first topic of the proposals the copy holds: « Moins de place pour « <thème> » ? », then « Tu as écarté N de ses événements ces 7 jours. », with « Moins » and « Non merci ». Each SHALL be sent at once, online only; once answered, the line SHALL leave, and a failure SHALL say « Réglage non enregistré : serveur injoignable. Réessaie avec le réseau. » and keep it (RG-141).

@@ -65,7 +65,15 @@ export function aTopic(
   feedIds: number[] = [],
   overrides: Partial<NewsTopic> = {},
 ): NewsTopic {
-  return { id, key: null, name, text: `Les mots de ${name}.`, feed_ids: feedIds, ...overrides };
+  return {
+    id,
+    key: null,
+    name,
+    text: `Les mots de ${name}.`,
+    weight: 'normal',
+    feed_ids: feedIds,
+    ...overrides,
+  };
 }
 
 export function aProposedFeed(name: string, overrides: Partial<CatalogueFeed> = {}): CatalogueFeed {

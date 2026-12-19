@@ -326,7 +326,8 @@ func catalogueFeedsOf(sources []news.ProposedSource) []CatalogueFeed {
 }
 
 func newsTopicOf(topic store.FollowedTopic) NewsTopic {
-	return NewsTopic{Id: topic.ID, Key: nullableOf(textOf(topic.Key)), Name: topic.Name, Text: topic.Text, FeedIds: append([]int64{}, topic.FeedIDs...)}
+	// The weight is read from the store from task 5.1 of dismiss-learns; every topic is normal until then.
+	return NewsTopic{Id: topic.ID, Key: nullableOf(textOf(topic.Key)), Name: topic.Name, Text: topic.Text, Weight: TopicWeightNormal, FeedIds: append([]int64{}, topic.FeedIDs...)}
 }
 
 func newsFeedOf(source news.Source) NewsFeed {

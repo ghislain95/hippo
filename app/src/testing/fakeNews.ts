@@ -199,6 +199,7 @@ export class FakeNews extends FakeWrites {
       key: key ?? null,
       name,
       text,
+      weight: 'normal',
       feed_ids: [...feed_ids, ...added],
     };
     this.save({ topics: [...this.choices.topics, topic], feeds: this.readAgain(feed_ids) });

@@ -393,6 +393,11 @@ export interface paths {
          *     RG-133). An edition of a day the app holds with another `made_at` was made again, after a
          *     backup was put back.
          *
+         *     It also answers `less_proposals`, computed at each request: the followed topics for which
+         *     Hippo proposes less room (RG-141). They are not part of any edition: a weight changed or a
+         *     proposal declined (`updateTopic`), from this iPhone or another one, is seen at the next
+         *     list.
+         *
          *     The editions are apart from `syncChanges`, which answers nothing of them (RG-113). Not
          *     paginated: 7 at most.
          */
@@ -417,8 +422,9 @@ export interface paths {
         };
         /**
          * Read an edition
-         * @description The edition of a day, whole (RG-114 to RG-119, RG-122). Any edition still kept is
-         *     answered, until the nightly deletion that follows its 30 days, even one that
+         * @description The edition of a day, whole (RG-114 to RG-119, RG-122), with the events of each section set
+         *     aside as close to a dismissal apart (`general_close`, `tech_close`, RG-140). Any edition
+         *     still kept is answered, until the nightly deletion that follows its 30 days, even one that
          *     `listEditions` no longer holds. `404` for a day without edition, whose edition was deleted, or that only another
          *     user has (RG-90).
          */
@@ -484,8 +490,10 @@ export interface paths {
          *     whether `read` is sent or not; `dismissed` false puts it back and leaves `read` as it is.
          *     The same body sent again answers the same; for one field, the last request received wins
          *     (RG-102). Nothing else of the edition changes, nor its `read_at`, nor any follow: a next
-         *     step dismissed stays followed. A dismissal is a mask: the making of the next editions never
-         *     reads it (RG-133).
+         *     step dismissed stays followed. A dismissal weighs on the editions of the 7 days after the
+         *     day of its edition, from the first one started after it reached the server, and so does
+         *     a putting back (RG-133); it changes no edition already made, nor the close events that
+         *     name it (RG-140).
          *
          *     Refusals: `400 about:blank` for a body that breaks this contract (no `made_at`, neither
          *     `read` nor `dismissed`, an undeclared member, a value that is not a boolean, `dismissed`
@@ -693,9 +701,18 @@ export interface paths {
         options?: never;
         head?: never;
         /**
-         * Change the name or the words of a topic
+         * Change the name, the words or the weight of a topic, or decline less room for it
          * @description Applies the members given in one write; an absent one changes nothing. It counts from the next
          *     edition, and those already made keep the former name (RG-126).
+         *
+         *     `weight` sets the places of the topic in Ta veille (RG-141); `decline_less` records, at the
+         *     server's time, that the proposal of less room for the topic is declined for 30 days, and
+         *     leaves `less_proposals` of `listEditions` without it. Neither changes the name nor the
+         *     words, and `decline_less` changes no weight. Nothing else changes a weight: neither a
+         *     dismissal, nor a proposal, nor an update of the service (RG-133, RG-141).
+         *
+         *     `400 about:blank` for a body that breaks this contract (an unknown `weight`, a
+         *     `decline_less` that is not `true`); nothing is changed then.
          */
         patch: operations["updateTopic"];
         trace?: never;
@@ -1931,8 +1948,22 @@ export interface components {
         EditionList: {
             /** @description The latest first. */
             editions: components["schemas"]["EditionHead"][];
+            /** @description The followed topics for which Hippo proposes less room (RG-141): not at `less`, whose proposal was not declined in the last 30 days, with 3 or more events of the tech watch tied to them in the editions of today and the six days before, in Paris, still dismissed and not followed. The most dismissed first, then by name; empty when there is none. Computed at each request, apart from the editions. */
+            less_proposals: components["schemas"]["LessProposal"][];
         };
-        /** @description A morning edition, whole. It holds public articles only, and never changes but for `read_at` and `story_states`. */
+        /** @description A proposal of less room for a followed topic (RG-141), answered by `updateTopic` with `weight` `less` or `decline_less`. */
+        LessProposal: {
+            /**
+             * Format: int64
+             * @description The `id` of the followed topic, as `NewsTopic.id`.
+             */
+            topic_id: number;
+            /** @description The name of the topic now, to show as is. */
+            name: string;
+            /** @description How many of its events of the tech watch are dismissed in the 7 days counted, not followed. */
+            dismissed: number;
+        };
+        /** @description A morning edition, whole. It holds public articles only, and never changes but for `read_at` and `story_states`. Its close events (`general_close`, `tech_close`) are not events of the edition: they have no state, no place and no reading time. */
         Edition: {
             /**
              * Format: date
@@ -1953,7 +1984,7 @@ export interface components {
             story_states: components["schemas"]["EditionStoryState"][];
             /** @description True when no source could be read since the edition before, which tells an empty edition from the one of a calm day (RG-114). */
             sources_failed: boolean;
-            /** @description Reading time of the titles and the sentences, at the speed of RG-25, rounded up, the next steps of `followed` included; null without any event. */
+            /** @description Reading time of the titles and the sentences, at the speed of RG-25, rounded up, the next steps of `followed` included, the close events not; null without any event. */
             reading_minutes: number | null;
             /** @description The next steps of the followed events that morning, the section the app calls « Tu suis » (RG-129): those of the general news first, then those of the tech watch, each in its order. Each carries `follow`. They are in neither `general` nor `tech`, and take none of their places; empty when there is none, and for an edition made before the follows. */
             followed: components["schemas"]["EditionStory"][];
@@ -1961,8 +1992,12 @@ export interface components {
             followed_quiet: number | null;
             /** @description The events of the general news, in their order (RG-115, RG-117). An event is named by its place here, from 1 (`followEvent`). */
             general: components["schemas"]["EditionStory"][];
-            /** @description The events of the followed topics, the section the app calls « Ta veille », in their order (RG-118) - 2 at most for each topic, 10 in all. An event is named by its place here, from 1 (`followEvent`). */
+            /** @description The events of the followed topics, the section the app calls « Ta veille », in their order (RG-118) - 3, 2 or 1 at most for each topic as its weight is (RG-141), 10 in all. An event is named by its place here, from 1 (`followEvent`). */
             tech: components["schemas"]["EditionStory"][];
+            /** @description The events of the general news the AI set aside because they continue a dismissed event (RG-133, RG-140), in the order of its answer; empty when there is none, and for an edition made before them. In neither `general`, `story_states` nor the reading time. */
+            general_close: components["schemas"]["EditionCloseStory"][];
+            /** @description As `general_close`, for the tech watch: the events that continue a dismissed event or are close to one of the same topic (RG-118, RG-140). */
+            tech_close: components["schemas"]["EditionCloseStory"][];
         };
         /**
          * @description The importance of an event of the general news, the lowest first (RG-117).
@@ -2014,7 +2049,7 @@ export interface components {
             id: number;
             /** @description The user read it, by its screen, a gesture or the finish of the edition. */
             read: boolean;
-            /** @description « Pas pour moi » - a mask on the event, read by nothing of the making of the next editions (RG-133). A dismissed event is read. */
+            /** @description « Pas pour moi » (RG-133). A dismissed event is read, and weighs on the editions of the 7 days after the day of its edition, unless it is followed: the sorting is told its title, or without a title of the AI 3 titles of its articles at most that the AI may read (RG-121), and sets aside its next step, but one of the general news judged important or major, which enters on its own terms (RG-117), and, in Ta veille, an event close to it of the same topic (RG-118, RG-140). */
             dismissed: boolean;
         };
         /** @description What a gesture changes of an event (RG-123, RG-133): only the fields sent. `dismissed` true with `read` false is refused. */
@@ -2189,6 +2224,33 @@ export interface components {
             /** @description The AI may not read it (RG-112, RG-121): its source is link-only, or its site refused that morning. Kept, it has no fiche (RG-125). */
             link_only: boolean;
         };
+        /** @description An event the AI set aside as close to a dismissal (RG-140): its articles as they were that morning, and the dismissed event it resembles. No title of its own, no sentence, no state, no action but the links of its articles; its pages are given by the edition (RG-114). */
+        EditionCloseStory: {
+            /** @description Every article of the event, the first published first. */
+            articles: components["schemas"]["EditionArticle"][];
+            /** @description The dismissed event it resembles, read from its edition; null when that event is deleted since, its edition deleted or made again (RG-124): the app then shows neither « Ressemble à » nor « Remettre ». */
+            dismissed: components["schemas"]["DismissedRef"] | null;
+        };
+        /** @description The dismissed event a close event resembles, read from its own edition, which is kept: an edition deleted leaves nothing of what it told (RG-124). With `date` and `made_at`, `story_id` names it for `markEditionStory`. */
+        DismissedRef: {
+            /**
+             * Format: date
+             * @description The day of its edition, in Paris.
+             */
+            date: string;
+            /**
+             * Format: date-time
+             * @description The `made_at` of its edition.
+             */
+            made_at: string;
+            /**
+             * Format: int64
+             * @description Its `id` in its edition.
+             */
+            story_id: number;
+            /** @description Its title as its edition shows it (`EditionStory.title`), to show as is after « Ressemble à : ». */
+            title: string;
+        };
         /** @description What the user chose of the watch, and what Hippo proposes (RG-126, RG-127). */
         NewsChoices: {
             /** @description The followed topics, in the order they were followed. */
@@ -2216,6 +2278,7 @@ export interface components {
             name: string;
             /** @description What interests the user, and what does not. Sent to the AI each morning with the name. */
             text: string;
+            weight: components["schemas"]["TopicWeight"];
             /** @description The sources tied to it, those that are cut included. */
             feed_ids: number[];
         };
@@ -2332,7 +2395,18 @@ export interface components {
             name?: string;
             /** @description As in `TopicFollow`. */
             text?: string;
+            weight?: components["schemas"]["TopicWeight"];
+            /**
+             * @description Declines the proposal of less room for the topic for 30 days (RG-141); changes neither its weight nor its words. Any other value is refused.
+             * @constant
+             */
+            decline_less?: true;
         };
+        /**
+         * @description The weight of a followed topic (RG-141), « Plus », « Normal » or « Moins »: 3, 2 or 1 of the places of Ta veille, 10 in all. `normal` when the topic is followed; changed by the user only. Kept by Hippo: never sent to the AI.
+         * @enum {string}
+         */
+        TopicWeight: "more" | "normal" | "less";
         FeedLookup: {
             /** @description The address of a site or of a feed, with or without `https://`; 2,000 characters at most as it is asked, `https://` and percent-encoding included. */
             address: string;

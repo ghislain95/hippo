@@ -33,7 +33,8 @@ func (h *handlers) ListEditions(ctx context.Context, _ ListEditionsRequestObject
 	if err != nil {
 		return nil, fmt.Errorf("list editions: %w", err)
 	}
-	list := EditionList{Editions: make([]EditionHead, 0, len(heads))}
+	// The proposals are computed from task 5.2 of dismiss-learns; empty until then.
+	list := EditionList{Editions: make([]EditionHead, 0, len(heads)), LessProposals: []LessProposal{}}
 	for _, head := range heads {
 		mapped, err := editionHeadOf(head)
 		if err != nil {
@@ -181,6 +182,8 @@ func editionOf(reading edition.Reading) (Edition, error) {
 		SourcesFailed: reading.SourcesFailed, ReadingMinutes: nullableOf(reading.Minutes),
 		Followed: followed, FollowedQuiet: nullableOf(reading.FollowedQuiet),
 		General: general, Tech: tech,
+		// The close events are read from task 5.2 of dismiss-learns; none until then.
+		GeneralClose: []EditionCloseStory{}, TechClose: []EditionCloseStory{},
 	}, nil
 }
 

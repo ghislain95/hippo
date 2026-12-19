@@ -898,6 +898,42 @@ func (e ReelSourcesVoice) Valid() bool {
 	}
 }
 
+// Defines values for TopicPatchDeclineLess.
+const (
+	DeclineLessTrue TopicPatchDeclineLess = true
+)
+
+// Valid indicates whether the value is a known member of the TopicPatchDeclineLess enum.
+func (e TopicPatchDeclineLess) Valid() bool {
+	switch e {
+	case DeclineLessTrue:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TopicWeight.
+const (
+	TopicWeightLess   TopicWeight = "less"
+	TopicWeightMore   TopicWeight = "more"
+	TopicWeightNormal TopicWeight = "normal"
+)
+
+// Valid indicates whether the value is a known member of the TopicWeight enum.
+func (e TopicWeight) Valid() bool {
+	switch e {
+	case TopicWeightLess:
+		return true
+	case TopicWeightMore:
+		return true
+	case TopicWeightNormal:
+		return true
+	default:
+		return false
+	}
+}
+
 // AnalysisError Why the last analysis attempt of an item failed (RG-35, RG-36). A closed set of codes, never a message:
 // `invalid_response`: the AI's response was rejected by the validation (wrong tool call, schema, template, type or category);
 // `request_errored`: the AI service reported the request in error;
@@ -1186,7 +1222,22 @@ type ContentTypePatchStatus string
 // CorrectedField A field the user corrected by hand (RG-60).
 type CorrectedField string
 
-// Edition A morning edition, whole. It holds public articles only, and never changes but for `read_at` and `story_states`.
+// DismissedRef The dismissed event a close event resembles, read from its own edition, which is kept: an edition deleted leaves nothing of what it told (RG-124). With `date` and `made_at`, `story_id` names it for `markEditionStory`.
+type DismissedRef struct {
+	// Date The day of its edition, in Paris.
+	Date openapi_types.Date `json:"date"`
+
+	// MadeAt The `made_at` of its edition.
+	MadeAt time.Time `json:"made_at"`
+
+	// StoryId Its `id` in its edition.
+	StoryId int64 `json:"story_id"`
+
+	// Title Its title as its edition shows it (`EditionStory.title`), to show as is after « Ressemble à : ».
+	Title string `json:"title"`
+}
+
+// Edition A morning edition, whole. It holds public articles only, and never changes but for `read_at` and `story_states`. Its close events (`general_close`, `tech_close`) are not events of the edition: they have no state, no place and no reading time.
 type Edition struct {
 	// Date The day of the edition, in Paris.
 	Date openapi_types.Date `json:"date"`
@@ -1200,13 +1251,16 @@ type Edition struct {
 	// General The events of the general news, in their order (RG-115, RG-117). An event is named by its place here, from 1 (`followEvent`).
 	General []EditionStory `json:"general"`
 
+	// GeneralClose The events of the general news the AI set aside because they continue a dismissed event (RG-133, RG-140), in the order of its answer; empty when there is none, and for an edition made before them. In neither `general`, `story_states` nor the reading time.
+	GeneralClose []EditionCloseStory `json:"general_close"`
+
 	// MadeAt When the edition was made.
 	MadeAt time.Time `json:"made_at"`
 
 	// ReadAt When the user first marked the edition read (RG-123); null until then.
 	ReadAt nullable.Nullable[time.Time] `json:"read_at"`
 
-	// ReadingMinutes Reading time of the titles and the sentences, at the speed of RG-25, rounded up, the next steps of `followed` included; null without any event.
+	// ReadingMinutes Reading time of the titles and the sentences, at the speed of RG-25, rounded up, the next steps of `followed` included, the close events not; null without any event.
 	ReadingMinutes nullable.Nullable[int] `json:"reading_minutes"`
 
 	// SourcesFailed True when no source could be read since the edition before, which tells an empty edition from the one of a calm day (RG-114).
@@ -1215,8 +1269,11 @@ type Edition struct {
 	// StoryStates As `EditionHead.story_states`, one for each event of `followed`, `general` and `tech`, in that order.
 	StoryStates []EditionStoryState `json:"story_states"`
 
-	// Tech The events of the followed topics, the section the app calls « Ta veille », in their order (RG-118) - 2 at most for each topic, 10 in all. An event is named by its place here, from 1 (`followEvent`).
+	// Tech The events of the followed topics, the section the app calls « Ta veille », in their order (RG-118) - 3, 2 or 1 at most for each topic as its weight is (RG-141), 10 in all. An event is named by its place here, from 1 (`followEvent`).
 	Tech []EditionStory `json:"tech"`
+
+	// TechClose As `general_close`, for the tech watch: the events that continue a dismissed event or are close to one of the same topic (RG-118, RG-140).
+	TechClose []EditionCloseStory `json:"tech_close"`
 }
 
 // EditionArticle defines model for EditionArticle.
@@ -1230,6 +1287,15 @@ type EditionArticle struct {
 
 	// Url Link to the article, `http` or `https`.
 	Url string `json:"url"`
+}
+
+// EditionCloseStory An event the AI set aside as close to a dismissal (RG-140): its articles as they were that morning, and the dismissed event it resembles. No title of its own, no sentence, no state, no action but the links of its articles; its pages are given by the edition (RG-114).
+type EditionCloseStory struct {
+	// Articles Every article of the event, the first published first.
+	Articles []EditionArticle `json:"articles"`
+
+	// Dismissed The dismissed event it resembles, read from its edition; null when that event is deleted since, its edition deleted or made again (RG-124): the app then shows neither « Ressemble à » nor « Remettre ».
+	Dismissed nullable.Nullable[DismissedRef] `json:"dismissed"`
 }
 
 // EditionFollow The followed event a next step continues, as the thread was when the step was added.
@@ -1280,6 +1346,9 @@ type EditionImportance string
 type EditionList struct {
 	// Editions The latest first.
 	Editions []EditionHead `json:"editions"`
+
+	// LessProposals The followed topics for which Hippo proposes less room (RG-141): not at `less`, whose proposal was not declined in the last 30 days, with 3 or more events of the tech watch tied to them in the editions of today and the six days before, in Paris, still dismissed and not followed. The most dismissed first, then by name; empty when there is none. Computed at each request, apart from the editions.
+	LessProposals []LessProposal `json:"less_proposals"`
 }
 
 // EditionSection `general` for the array `general` of an edition, `tech` for `tech`.
@@ -1334,7 +1403,7 @@ type EditionStoryChange struct {
 
 // EditionStoryState The state of an event of an edition (RG-123, RG-133), apart from what it tells.
 type EditionStoryState struct {
-	// Dismissed « Pas pour moi » - a mask on the event, read by nothing of the making of the next editions (RG-133). A dismissed event is read.
+	// Dismissed « Pas pour moi » (RG-133). A dismissed event is read, and weighs on the editions of the 7 days after the day of its edition, unless it is followed: the sorting is told its title, or without a title of the AI 3 titles of its articles at most that the AI may read (RG-121), and sets aside its next step, but one of the general news judged important or major, which enters on its own terms (RG-117), and, in Ta veille, an event close to it of the same topic (RG-118, RG-140).
 	Dismissed bool `json:"dismissed"`
 
 	// Id The `id` of the event.
@@ -1985,6 +2054,18 @@ type KeyTombstone struct {
 	Id ContentTypeKey `json:"id"`
 }
 
+// LessProposal A proposal of less room for a followed topic (RG-141), answered by `updateTopic` with `weight` `less` or `decline_less`.
+type LessProposal struct {
+	// Dismissed How many of its events of the tech watch are dismissed in the 7 days counted, not followed.
+	Dismissed int `json:"dismissed"`
+
+	// Name The name of the topic now, to show as is.
+	Name string `json:"name"`
+
+	// TopicId The `id` of the followed topic, as `NewsTopic.id`.
+	TopicId int64 `json:"topic_id"`
+}
+
 // NewFollow An event of an edition to follow, named by its place.
 type NewFollow struct {
 	// Date The day of the edition, in Paris.
@@ -2106,6 +2187,9 @@ type NewsTopic struct {
 
 	// Text What interests the user, and what does not. Sent to the AI each morning with the name.
 	Text string `json:"text"`
+
+	// Weight The weight of a followed topic (RG-141), « Plus », « Normal » or « Moins »: 3, 2 or 1 of the places of Ta veille, 10 in all. `normal` when the topic is followed; changed by the user only. Kept by Hippo: never sent to the AI.
+	Weight TopicWeight `json:"weight"`
 }
 
 // PreviousStep A step of a thread, by its day and its title, as the thread keeps it; never written again by the AI.
@@ -2425,12 +2509,24 @@ type TopicFollow struct {
 
 // TopicPatch defines model for TopicPatch.
 type TopicPatch struct {
+	// DeclineLess Declines the proposal of less room for the topic for 30 days (RG-141); changes neither its weight nor its words. Any other value is refused.
+	DeclineLess *TopicPatchDeclineLess `json:"decline_less,omitempty"`
+
 	// Name As in `TopicFollow`.
 	Name *string `json:"name,omitempty"`
 
 	// Text As in `TopicFollow`.
 	Text *string `json:"text,omitempty"`
+
+	// Weight The weight of a followed topic (RG-141), « Plus », « Normal » or « Moins »: 3, 2 or 1 of the places of Ta veille, 10 in all. `normal` when the topic is followed; changed by the user only. Kept by Hippo: never sent to the AI.
+	Weight *TopicWeight `json:"weight,omitempty"`
 }
+
+// TopicPatchDeclineLess Declines the proposal of less room for the topic for 30 days (RG-141); changes neither its weight nor its words. Any other value is refused.
+type TopicPatchDeclineLess bool
+
+// TopicWeight The weight of a followed topic (RG-141), « Plus », « Normal » or « Moins »: 3, 2 or 1 of the places of Ta veille, 10 in all. `normal` when the topic is followed; changed by the user only. Kept by Hippo: never sent to the AI.
+type TopicWeight string
 
 // Ulid ULID, sortable by creation time.
 //
@@ -3029,7 +3125,7 @@ type ServerInterface interface {
 	// UnfollowTopic Stop following a topic
 	// (DELETE /api/news/topics/{topic_id})
 	UnfollowTopic(w http.ResponseWriter, r *http.Request, topicId TopicId)
-	// UpdateTopic Change the name or the words of a topic
+	// UpdateTopic Change the name, the words or the weight of a topic, or decline less room for it
 	// (PATCH /api/news/topics/{topic_id})
 	UpdateTopic(w http.ResponseWriter, r *http.Request, topicId TopicId)
 	// UnlinkFeed Untie a source from a topic
@@ -7857,7 +7953,7 @@ type StrictServerInterface interface {
 	// UnfollowTopic Stop following a topic
 	// (DELETE /api/news/topics/{topic_id})
 	UnfollowTopic(ctx context.Context, request UnfollowTopicRequestObject) (UnfollowTopicResponseObject, error)
-	// UpdateTopic Change the name or the words of a topic
+	// UpdateTopic Change the name, the words or the weight of a topic, or decline less room for it
 	// (PATCH /api/news/topics/{topic_id})
 	UpdateTopic(ctx context.Context, request UpdateTopicRequestObject) (UpdateTopicResponseObject, error)
 	// UnlinkFeed Untie a source from a topic

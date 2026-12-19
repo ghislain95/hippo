@@ -41,7 +41,7 @@ An edition SHALL be made from the articles collected during the last 48 hours wh
 ## ADDED Requirements
 
 ### Requirement: The events close to a dismissal are kept with their edition
-An edition SHALL keep, apart from its events and in the order of the answer, the events of each section set aside as close to a dismissal, 10 at most a section: a copy of the titles, media, links and link-only state of their articles, and the day, the making, the identifier and the title shown of the dismissed event they resemble. They SHALL be saved with the edition, whole or not at all, and deleted with it (RG-114, RG-124, RG-140).
+An edition SHALL keep, apart from its events and in the order of the answer, the events of each section set aside as close to a dismissal, 10 at most a section: a copy of the titles, media, links and link-only state of their articles, and a reference to the dismissed event they resemble, whose day, making, identifier and title shown are read from its edition, never copied. They SHALL be saved with the edition, whole or not at all, and deleted with it; the dismissed event deleted with its own edition SHALL leave the close event without any resemblance (RG-114, RG-124, RG-140).
 
 #### Scenario: Close events are kept apart from the events
 - **GIVEN** an answer of the general news with two events, the second marked as continuing a dismissed event of 15 December
@@ -58,10 +58,10 @@ An edition SHALL keep, apart from its events and in the order of the answer, the
 - **WHEN** the nightly backup runs
 - **THEN** nothing of that close event nor of its articles is left
 
-#### Scenario: A close event keeps the title of a dismissed event deleted since
+#### Scenario: A close event whose dismissed event is deleted shows no resemblance
 - **GIVEN** an edition of 20 December whose close event resembles an event of 14 December
 - **WHEN** the edition of 14 December is deleted, and the user reads the edition of 20 December
-- **THEN** the close event still gives the title and the day of the dismissed event
+- **THEN** the close event is answered with its articles and `dismissed` null, and nothing of the event of 14 December is left in the database
 
 #### Scenario: An edition that cannot be saved keeps no close event
 - **GIVEN** a database that refuses to write the articles of a close event

@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: An edition answers its events close to a dismissal apart
-`GET /api/editions/{date}` SHALL answer `general_close` and `tech_close`: the events of each section kept as close to a dismissal, in their order, each with its articles (media, title, link, whether its site refuses the AI) and `dismissed`, the `date`, `made_at`, `story_id` and `title` of the event it resembles. They SHALL have no title of their own, no sentence, no state, and be in neither `story_states` nor the reading time; empty for an edition without any (RG-122, RG-140).
+`GET /api/editions/{date}` SHALL answer `general_close` and `tech_close`: the events of each section kept as close to a dismissal, in their order, each with its articles (media, title, link, whether its site refuses the AI) and `dismissed`, the `date`, `made_at`, `story_id` and `title` of the event it resembles, read from its edition, or null when that event is deleted (RG-124). They SHALL have no title of their own, no sentence, no state, and be in neither `story_states` nor the reading time; empty for an edition without any (RG-122, RG-140).
 
 #### Scenario: A close event is answered apart
 - **GIVEN** an edition of 17 December 2026 with two general events and one close event of the general news, which resembles the event 41 of 16 December

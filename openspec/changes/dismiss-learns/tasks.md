@@ -4,13 +4,13 @@ Tests first: each scenario is one test, written, seen failing, then made to pass
 
 ## 1. Contract and migration
 
-- [ ] 1.1 `api/openapi.yaml` (D7, D8, design « What it touches »): `TopicWeight`, `NewsTopic.weight`, `TopicPatch.weight` and `decline_less`, `LessProposal`, `EditionList.less_proposals`, `DismissedRef`, `EditionCloseStory`, `Edition.general_close` and `tech_close`, the descriptions of `updateTopic`, `Edition.tech`, `listEditions`; version 0.20.0; `docs/glossary.md`: the terms of « Vocabulary » of `design.md`, and the line « Événement écarté » rewritten (no longer a mask). Verify `make generate`, `make lint-api`, `make check-generated`, `make check-docs`.
-- [ ] 1.2 `00029_dismiss_learns.sql` (D6) and `latestVersion`. Tests on the pinned driver in `migrations_dismiss_learns_test.go`: the `CHECK` refuses a weight `double`; a topic of the catalogue gets `topic_id` on its events of an edition kept, a `theme-1` gets none; deleting an edition deletes its close stories and articles. Verify `make test-backend`.
+- [x] 1.1 `api/openapi.yaml` (D7, D8, design « What it touches »): `TopicWeight`, `NewsTopic.weight`, `TopicPatch.weight` and `decline_less`, `LessProposal`, `EditionList.less_proposals`, `DismissedRef`, `EditionCloseStory`, `Edition.general_close` and `tech_close`, the descriptions of `updateTopic`, `Edition.tech`, `listEditions`; version 0.20.0; `docs/glossary.md`: the terms of « Vocabulary » of `design.md`, and the line « Événement écarté » rewritten (no longer a mask). Verify `make generate`, `make lint-api`, `make check-generated`, `make check-docs`.
+- [x] 1.2 `00029_dismiss_learns.sql` (D6) and `latestVersion`. Tests on the pinned driver in `migrations_dismiss_learns_test.go`: the `CHECK` refuses a weight `double`; a topic of the catalogue gets `topic_id` on its events of an edition kept, a `theme-1` gets none; deleting an edition deletes its close stories and articles. Verify `make test-backend`.
 
 ## 2. Backend: the store
 
 - [ ] 2.1 `store/dismissals.go` `WeighingDismissals` (D1): failing tests first, then the query. Store-level tests of the window (E-7 to E-1), put back, the three cases of « A followed event does not weigh », the order, `user_id`. Verify `go test ./internal/store/...`.
-- [ ] 2.2 `store/editions.go` (D4): `SaveEdition` writes the close events in its transaction; `EditionCandidates` excludes their pages; `store/editions_read.go` reads them for `KeptEdition`; `topic_id` written with each event. Tests: the scenario « A page close to a dismissal does not come back » (`news-edition`), « Close events are deleted with their edition », « An edition that cannot be saved keeps no close event », « A close event keeps the title of a dismissed event deleted since ».
+- [ ] 2.2 `store/editions.go` (D4): `SaveEdition` writes the close events in its transaction; `EditionCandidates` excludes their pages; `store/editions_read.go` reads them for `KeptEdition`; `topic_id` written with each event. Tests: the scenario « A page close to a dismissal does not come back » (`news-edition`), « Close events are deleted with their edition », « An edition that cannot be saved keeps no close event », « A close event whose dismissed event is deleted shows no resemblance » (the join on `dismissed_story_id` and `user_id`, `dismissed` null once the key is set to null).
 - [ ] 2.3 `store/topics.go` (D5, D7): weight read with each topic, `SetTopicWeight`, `DeclineLess`; `store.LessProposals`. Tests: the seven scenarios of « The list proposes less room for a topic » at the store level, the two of « A followed topic has a weight » at the store level.
 - [ ] 2.4 `docs/spec-v1.md` (« Modèle de données »: `topics.weight`, `less_declined_at`, `edition_stories.topic_id`, `edition_close_*`). `code-reviewer` on the slice, then the commit.
 
@@ -48,7 +48,7 @@ Tests first: each scenario is one test, written, seen failing, then made to pass
 
 ## 8. App: the screens
 
-- [ ] 8.1 `features/edition/CloseLine.tsx` in `EditionSection` (D8): the five scenarios of « A section shows what the AI set aside as close to a dismissal », the two of « A dismissal is put back from its close event while its edition is on the iPhone ».
+- [ ] 8.1 `features/edition/CloseLine.tsx` in `EditionSection` (D8): the five scenarios of « A section shows what the AI set aside as close to a dismissal », the three of « A dismissal is put back from its close event while its edition is on the iPhone ».
 - [ ] 8.2 `features/edition/LessProposal.tsx` (D8): the six scenarios of « Hippo proposes less room under Ta veille ».
 - [ ] 8.3 `features/edition/storyActions.ts`, `texts.ts` (D8): the two toasts; the modified scenarios of « Each action says what it did, with « Annuler » » (`edition-gestures`).
 - [ ] 8.4 `features/news/TopicScreen.tsx`, `useNewsWrites.ts` (D8): the three scenarios of « The page of a topic sets its weight ».
