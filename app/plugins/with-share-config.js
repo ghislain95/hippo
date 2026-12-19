@@ -1,10 +1,12 @@
-// Build-time configuration of the share extension (design D1, ADR-0014, ADR-0016, ADR-0027).
+// Build-time configuration of the extensions (share-extension design D1, ios-widget design D3,
+// ADR-0014, ADR-0016, ADR-0027, ADR-0049).
 //
 // At `expo prebuild` only, it checks HIPPO_API_URL and HIPPO_API_TOKEN, then writes them into
-// `targets/share/BuildConfig.generated.swift`, a git-ignored file that the extension's target
-// compiles. Evaluating the Expo config (`expo config`, expo-doctor, jest) checks nothing, so that
-// the CI, which has no variables, keeps working. Error messages name the variable and the rule,
-// never the value.
+// `targets/share/BuildConfig.generated.swift` and `targets/widget/BuildConfig.generated.swift`,
+// git-ignored files that the targets of the share extension and of the widget compile: the same
+// checked values for both, so that the app and the two extensions never diverge. Evaluating the
+// Expo config (`expo config`, expo-doctor, jest) checks nothing, so that the CI, which has no
+// variables, keeps working. Error messages name the variable and the rule, never the value.
 const fs = require('node:fs');
 const path = require('node:path');
 
@@ -20,8 +22,11 @@ const UNSAFE_URL_CHARACTERS = /[\u0000-\u0020\u007f-\u009f\s]/u;
 // On the simulator, these addresses are the Mac; on a device, they are the phone itself.
 const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost']);
 
-/** Path of the generated Swift file, relative to the app folder. */
-const GENERATED_FILE = 'targets/share/BuildConfig.generated.swift';
+/** Paths of the generated Swift files, one per extension, relative to the app folder. */
+const GENERATED_FILES = [
+  'targets/share/BuildConfig.generated.swift',
+  'targets/widget/BuildConfig.generated.swift',
+];
 
 /**
  * The server URL the app and the extension use, without its trailing slashes.
@@ -103,7 +108,7 @@ enum BuildConfig {
 }
 
 /**
- * Expo config plugin: writes the extension's configuration at prebuild.
+ * Expo config plugin: writes the configuration of both extensions at prebuild.
  * @param {import('expo/config').ExpoConfig} config
  * @returns {import('expo/config').ExpoConfig}
  */
@@ -111,10 +116,12 @@ function withShareConfig(config) {
   return withDangerousMod(config, [
     'ios',
     async (modConfig) => {
-      const buildConfig = checkBuildConfig(process.env);
-      const file = path.join(modConfig.modRequest.projectRoot, GENERATED_FILE);
-      fs.mkdirSync(path.dirname(file), { recursive: true });
-      fs.writeFileSync(file, buildConfigSource(buildConfig));
+      const source = buildConfigSource(checkBuildConfig(process.env));
+      for (const generated of GENERATED_FILES) {
+        const file = path.join(modConfig.modRequest.projectRoot, generated);
+        fs.mkdirSync(path.dirname(file), { recursive: true });
+        fs.writeFileSync(file, source);
+      }
       return modConfig;
     },
   ]);
@@ -126,5 +133,5 @@ module.exports.checkBuildConfig = checkBuildConfig;
 module.exports.buildConfigSource = buildConfigSource;
 module.exports.resolveApiUrl = resolveApiUrl;
 module.exports.usesPlainHttp = usesPlainHttp;
-module.exports.GENERATED_FILE = GENERATED_FILE;
+module.exports.GENERATED_FILES = GENERATED_FILES;
 module.exports.DEFAULT_API_URL = DEFAULT_API_URL;

@@ -62,6 +62,12 @@ const prism = {
   message:
     'prismjs is imported by @/features/fiche/code/prismLanguages only: the order of its imports matters (fiche-templates design D7).',
 };
+// The widget is reloaded from SyncProvider only (ios-widget design D8); the package's storage
+// functions need an App Group, which Hippo never has (ADR-0013, ADR-0049).
+const appleTargets = {
+  group: ['@bacons/apple-targets', '@bacons/apple-targets/*'],
+  message: 'Only @/features/offline/SyncProvider reloads the widget (ios-widget design D8).',
+};
 const testOnly = [
   {
     group: ['node:*'],
@@ -104,6 +110,7 @@ module.exports = defineConfig([
           ...transitive,
           patterns: [
             ...transitive.patterns,
+            appleTargets,
             symbols,
             prism,
             sqlite,
@@ -127,6 +134,7 @@ module.exports = defineConfig([
           paths: transitive.paths,
           patterns: [
             ...transitive.patterns,
+            appleTargets,
             symbols,
             prism,
             sqlite,
@@ -148,6 +156,7 @@ module.exports = defineConfig([
           paths: transitive.paths,
           patterns: [
             ...transitive.patterns,
+            appleTargets,
             prism,
             sqlite,
             fileSystem,
@@ -168,6 +177,7 @@ module.exports = defineConfig([
           paths: transitive.paths,
           patterns: [
             ...transitive.patterns,
+            appleTargets,
             symbols,
             prism,
             fileSystem,
@@ -190,6 +200,7 @@ module.exports = defineConfig([
           paths: [...transitive.paths, { name: 'expo-sqlite', message: sqlite.message }],
           patterns: [
             ...transitive.patterns,
+            appleTargets,
             symbols,
             prism,
             fileSystem,
@@ -215,6 +226,7 @@ module.exports = defineConfig([
           paths: transitive.paths,
           patterns: [
             ...transitive.patterns,
+            appleTargets,
             symbols,
             prism,
             sqlite,
@@ -235,6 +247,7 @@ module.exports = defineConfig([
           paths: transitive.paths,
           patterns: [
             ...transitive.patterns,
+            appleTargets,
             symbols,
             prism,
             sqlite,
@@ -255,6 +268,7 @@ module.exports = defineConfig([
           paths: transitive.paths,
           patterns: [
             ...transitive.patterns,
+            appleTargets,
             symbols,
             prism,
             sqlite,
@@ -275,12 +289,54 @@ module.exports = defineConfig([
           paths: transitive.paths,
           patterns: [
             ...transitive.patterns,
+            appleTargets,
             symbols,
             sqlite,
             fileSystem,
             notifications,
             backgroundTasks,
             ...testOnly,
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ['src/features/offline/SyncProvider.tsx'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: transitive.paths,
+          patterns: [
+            ...transitive.patterns,
+            symbols,
+            prism,
+            sqlite,
+            fileSystem,
+            notifications,
+            backgroundTasks,
+            ...testOnly,
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ['src/features/offline/SyncProvider.test.tsx'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          ...transitive,
+          patterns: [
+            ...transitive.patterns,
+            symbols,
+            prism,
+            sqlite,
+            fileSystem,
+            notifications,
+            backgroundTasks,
           ],
         },
       ],
