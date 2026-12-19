@@ -44,10 +44,11 @@ Un seul utilisateur en V1 ; le modèle de données prévoit plusieurs utilisateu
 | Mémo vocal transcrit | V1.5 ou plus tard |
 | Questions posées à la base | Plus tard |
 | Veille, édition du matin, actualité générale | V2 |
+| Widget de l'édition sur l'écran d'accueil (E8-08) | V2 |
 | Surlignage de passages | V2 |
 | Questions de révision, badge « peut-être obsolète » | V3 |
 | Avis de pertinence, serveur MCP | V3 |
-| Suggestions de thèmes, radar techno, widget iOS | Après V2 |
+| Suggestions de thèmes, radar techno | Après V2 |
 
 ## Architecture et stack
 
@@ -56,7 +57,8 @@ Un seul binaire Go sur le NAS porte l'API, le stockage SQLite, l'extraction et l
 ```
 iPhone ──HTTPS (Tailscale)──► service Go ──► SQLite (+ images sur disque)
  ├─ appli Expo                    │
- └─ extension de partage          ├──► sites web (extraction, relevé de la veille, robots.txt, pages de l'édition et des nouvelles gardées)
+ ├─ extension de partage          │
+ └─ widget de l'édition           ├──► sites web (extraction, relevé de la veille, robots.txt, pages de l'édition et des nouvelles gardées)
                                   └──► API Anthropic (Haiku 5.5 : batch, appels directs)
 ```
 
@@ -69,7 +71,7 @@ iPhone ──HTTPS (Tailscale)──► service Go ──► SQLite (+ images su
 | Copie des images pour l'IA | `golang.org/x/image` (WebP, mise à l'échelle) et `github.com/gen2brain/h265` (HEIC), dans un processus enfant (voir [Copie de l'image](#copie-de-limage)) | [0038](adr/0038-limite-memoire-384-mo.md) |
 | Sortie de l'IA | Outil `classify_item`, proposé après une réflexion, validé par JSON Schema | [0006](adr/0006-sortie-structuree.md), [0043](adr/0043-haiku-5-5.md) |
 | Contrat d'API | OpenAPI 3.1, `oapi-codegen` côté Go, client TypeScript généré | [0017](adr/0017-contrat-openapi.md) |
-| Mobile | Expo (React Native), development build, extension de partage en Swift | [0012](adr/0012-appli-expo.md), [0014](adr/0014-extension-de-partage-autonome.md), [0036](adr/0036-extension-de-partage-swift.md) |
+| Mobile | Expo (React Native), development build, extension de partage et widget de l'édition en Swift | [0012](adr/0012-appli-expo.md), [0014](adr/0014-extension-de-partage-autonome.md), [0036](adr/0036-extension-de-partage-swift.md), [0049](adr/0049-widget-de-l-edition-autonome.md) |
 | Installation iOS | Compte Apple gratuit + SideStore | [0013](adr/0013-distribution-ios-gratuite.md) |
 | Réseau | Tailscale, HTTPS via `tailscale serve` | [0015](adr/0015-reseau-tailscale.md) |
 | Authentification | Token d'API statique (Bearer) | [0016](adr/0016-authentification-token.md) |
@@ -1802,7 +1804,7 @@ Toute autre erreur de lecture d'une image interrompt l'export. Un lien ou une no
 
 ## Application mobile
 
-Une appli de lecture avant tout : dix écrans, une extension de partage, et un template par type de contenu. La dernière colonne donne la story de la [backlog](backlog.md#e5--appli-mobile) qui apporte l'écran.
+Une appli de lecture avant tout : dix écrans, une extension de partage, un [widget de l'édition](#widget-de-lédition) et un template par type de contenu. La dernière colonne donne la story de la [backlog](backlog.md#e5--appli-mobile) qui apporte l'écran.
 
 | Écran | Contenu | Story |
 | --- | --- | --- |
@@ -1922,9 +1924,9 @@ Textes et cas exacts : specs OpenSpec `capture-screen`, `today` et `library`.
 - **Délais** : confirmation en moins de 5 secondes avec un bon réseau, d'« Enregistrer » à l'écran de confirmation. Sans aucun octet reçu pendant 10 s, le serveur est injoignable ; un envoi dure au plus 30 s pour un lien ou une note, 330 s pour une image (le serveur accorde 5 minutes).
 - **« Annuler »** reste actif pendant l'envoi : il l'interrompt et ferme la feuille. La capture a pu arriver au serveur ; un nouveau partage tire un nouvel identifiant et peut donc créer une seconde image ou note.
 
-Code et conventions : [conventions de l'appli, « Swift de l'extension »](dev/conventions-app.md#swift-de-lextension) ; build et installation : [runbook iOS](runbook-ios.md).
+Code et conventions : [conventions de l'appli, « Swift des extensions »](dev/conventions-app.md#swift-des-extensions) ; build et installation : [runbook iOS](runbook-ios.md).
 
-**Librairies prévues** : expo-router, TanStack Query, expo-sqlite, expo-symbols (icônes SF Symbols, accord de Ghislain le 3 décembre 2026) et expo-font, qu'elle exige (accord du 4 décembre 2026), expo-clipboard (« Copier » d'un bloc de code, puis « Coller » et « Copier » de la capture, accord de Ghislain le 7 décembre 2026), prismjs (coloration syntaxique, en JavaScript pur, accord de Ghislain le 7 décembre 2026) et expo-keep-awake (écran allumé du mode « Pas à pas », déjà installé par `expo` et déclaré, accord du 7 décembre 2026), expo-file-system (téléchargement de l'export, puis images des captures, déjà installé par `expo` et déclaré, accord de Ghislain le 7 décembre 2026), expo-image-picker (photo d'une capture, accord de Ghislain le 8 décembre 2026), react-native-reanimated, expo-haptics. Extension de partage en Swift, générée par `@bacons/apple-targets` ([ADR-0036](adr/0036-extension-de-partage-swift.md)).
+**Librairies prévues** : expo-router, TanStack Query, expo-sqlite, expo-symbols (icônes SF Symbols, accord de Ghislain le 3 décembre 2026) et expo-font, qu'elle exige (accord du 4 décembre 2026), expo-clipboard (« Copier » d'un bloc de code, puis « Coller » et « Copier » de la capture, accord de Ghislain le 7 décembre 2026), prismjs (coloration syntaxique, en JavaScript pur, accord de Ghislain le 7 décembre 2026) et expo-keep-awake (écran allumé du mode « Pas à pas », déjà installé par `expo` et déclaré, accord du 7 décembre 2026), expo-file-system (téléchargement de l'export, puis images des captures, déjà installé par `expo` et déclaré, accord de Ghislain le 7 décembre 2026), expo-image-picker (photo d'une capture, accord de Ghislain le 8 décembre 2026), react-native-reanimated, expo-haptics. Extension de partage et widget de l'édition en Swift, générés par `@bacons/apple-targets` ([ADR-0036](adr/0036-extension-de-partage-swift.md), [ADR-0049](adr/0049-widget-de-l-edition-autonome.md)) ; l'appli n'utilise de son module `ExtensionStorage` que `reloadWidget`.
 
 ### L'édition dans l'appli
 
@@ -2004,6 +2006,22 @@ L'heure est relue à minuit et au retour au premier plan : une appli laissée ou
 **« Nouvelles suivies · 3 »** (RG-128, change `news-follow`) — la première ligne sous l'édition, avant « Matins précédents », dans tous les états où le bloc montre quelque chose, dès que la copie ou la file tient une nouvelle suivie, active ou arrêtée. Le nombre est celui des actives. Elle ouvre les [nouvelles suivies](#nouvelles-suivies-dans-lappli), dans la pile d'Aujourd'hui.
 
 **« Régler ta veille »** (RG-122, change `news-sources`) — la dernière ligne du bloc, chaque fois qu'il montre quelque chose. Elle ouvre [Ta veille](#ta-veille-dans-lappli).
+
+### Widget de l'édition
+
+Change `ios-widget` (E8-08, 19 décembre 2026), RG-135, [ADR-0049](adr/0049-widget-de-l-edition-autonome.md). Textes et cas exacts : spec OpenSpec `edition-widget`. Code : [conventions, « Swift des extensions »](dev/conventions-app.md#swift-des-extensions) ; l'ajouter sur l'écran d'accueil : [runbook iOS](runbook-ios.md#ajouter-le-widget).
+
+- **Forme** : une extension Swift et SwiftUI, `HippoWidget`, en petite et moyenne taille, claire et sombre. Ni écran de verrouillage, ni grande taille, ni bouton.
+- **Quelle édition** : celle qu'Aujourd'hui montrerait, à l'heure de Paris : celle du jour, sinon celle de la veille. Avec celle de la veille, à partir de 5 h, une ligne dit que celle du jour n'est pas encore là, puis, à partir de midi, « Pas d'édition aujourd'hui » (RG-122). Une édition plus ancienne n'est jamais montrée : « Pas d'édition ».
+- **Petite taille** : « Édition du jour » ou « Édition d'hier », le nombre d'événements non lus (« 5 non lues »), ou « Tout est lu », puis « 6 min · 9 événements », écartés compris.
+- **Moyenne taille** : en plus, « Édition du 19 décembre » et les titres des trois premiers événements non lus, dans l'ordre de l'édition, sans les écartés (RG-133), chacun sous un surtitre (« Tu suis », « Majeur », « Important », le thème). Rien de non lu : « Tout est lu. Rien de nouveau avant demain matin. » ; sur l'édition de la veille, seulement « Tout est lu. », celle du jour pouvant encore arriver.
+- **Édition vide** : « Un jour calme : rien à raconter. » ou « Les sources n'ont pas pu être lues. » (RG-114).
+- **Toucher** un titre ouvre l'écran de l'événement, qui le marque lu (RG-123) ; ailleurs, Aujourd'hui. Le widget n'écrit rien.
+- **Lecture du serveur** : il lit lui-même `GET /api/editions`, puis `GET /api/editions/{date}` quand il ne tient pas l'édition à montrer, avec l'URL et le token injectés au build. Les états lu et écarté viennent toujours de la liste. Il ne lit jamais `/api/sync` ni un élément : aucun élément privé n'y paraît (RG-12).
+- **Ce qu'il garde** : sa dernière réponse, dans son propre conteneur (`Library/Caches`, hors sauvegarde). Rien ne passe entre l'appli et le widget, aucun App Group.
+- **Serveur injoignable** : le dernier état reçu, avec son âge (« il y a 2 h ») ; sans rien de reçu, « Serveur injoignable ». **`401`** : « Accès refusé », le token ne correspond plus.
+- **Rafraîchissement** : il demande une mise à jour toutes les 30 minutes de 5 h à midi, toutes les 2 heures ensuite, sans dépasser 5 h la nuit ; iOS peut espacer. L'appli demande aussi un redessin chaque fois qu'elle passe en arrière-plan (`ExtensionStorage.reloadWidget`, depuis `SyncProvider`). Un geste fait sans réseau n'y paraît qu'une fois envoyé.
+- **Aucun log.**
 
 ### Ta veille dans l'appli
 
@@ -2334,6 +2352,7 @@ Tokens mesurés au même passage, réflexion comprise dans la sortie. Les coûts
 | Risque | Parade | Quand vérifier |
 | --- | --- | --- |
 | L'extension de partage refuse de se signer avec un compte Apple gratuit | Config injectée au build, sans App Groups ; extension Swift ([ADR-0036](adr/0036-extension-de-partage-swift.md)) | ✅ Écarté par le prototype E1 (2026-10-27) |
+| Le widget de l'édition n'est pas signé par SideStore avec l'extension de partage, ou ne joint pas le NAS par Tailscale depuis son processus | Aucun droit ni App Group, comme l'extension ([ADR-0049](adr/0049-widget-de-l-edition-autonome.md)) ; serveur injoignable, il montre le dernier état et son âge | Usage sur l'iPhone après la première installation avec le widget (E8-08) |
 | SideStore et Tailscale sont deux VPN, iOS n'en garde qu'un actif | Couper Tailscale le temps du rafraîchissement hebdomadaire ([runbook](runbook-ios.md)) | ✅ Écarté par le prototype E1 (2026-10-27) |
 | Apple casse la connexion de SideStore (erreur `-80045` en octobre 2026) | Contournement par le serveur Anisette ([runbook](runbook-ios.md)) ; à défaut, réinstallation depuis Xcode chaque semaine (ADR-0013) | À chaque rafraîchissement |
 | SideStore demande un premier appairage depuis un ordinateur | Fait une seule fois sur le Mac | Installation |

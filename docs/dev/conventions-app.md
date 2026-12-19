@@ -19,7 +19,7 @@ app/
 │   └── ui/                 composants transverses (ThemedText, Screen, Icon), dates, couleurs, liens, useNow, et thème (theme/tokens.json)
 ├── plugins/                plugins de configuration Expo locaux (with-share-config.js)
 ├── scripts/                builds du simulateur et du .ipa (make build-ios-sim, make ipa)
-├── targets/                extension de partage en Swift (voir « Swift de l'extension »)
+├── targets/                extension de partage et widget de l'édition en Swift (voir « Swift des extensions »)
 ├── app.config.ts           configuration Expo (nom, bundle id, plugins, variables de build)
 └── jest.config.js, jest.globalSetup.js, eslint.config.js, tsconfig.json
 ```
@@ -209,7 +209,7 @@ La [copie locale](../glossary.md#lecture-et-organisation) du serveur, lue hors l
 
 ## Configuration au build
 
-L'URL du serveur et le token sont **injectés au build**, pour l'appli et pour l'extension ([ADR-0014](../adr/0014-extension-de-partage-autonome.md), [ADR-0016](../adr/0016-authentification-token.md)). Jamais écrits en dur, jamais commités. Procédure de Ghislain pour l'iPhone : [runbook iOS](../runbook-ios.md#5-construire-et-installer-lappli-avec-sidestore).
+L'URL du serveur et le token sont **injectés au build**, pour l'appli et pour ses deux extensions, celle de partage et le widget de l'édition ([ADR-0014](../adr/0014-extension-de-partage-autonome.md), [ADR-0016](../adr/0016-authentification-token.md), [ADR-0049](../adr/0049-widget-de-l-edition-autonome.md)). Jamais écrits en dur, jamais commités. Procédure de Ghislain pour l'iPhone : [runbook iOS](../runbook-ios.md#5-construire-et-installer-lappli-avec-sidestore).
 
 | Variable | Rôle | Si absente | Règle vérifiée au prebuild |
 | --- | --- | --- | --- |
@@ -218,21 +218,21 @@ L'URL du serveur et le token sont **injectés au build**, pour l'appli et pour l
 | `HIPPO_APPLE_TEAM_ID` | `ios.appleTeamId`, pour un build signé | avertissement de `@bacons/apple-targets` au prebuild, sans effet sur un build non signé | aucune ; jamais commité |
 
 - **Appli** : `app.config.ts` lit les variables et les expose dans `extra`, lu par `src/config.ts`. Le `Info.plist` de l'appli reçoit `NSAllowsLocalNetworking` seulement quand l'URL est en `http`.
-- **Extension** : le plugin local `app/plugins/with-share-config.js` (CommonJS, `expo/config-plugins`, enregistré après `@bacons/apple-targets`) vérifie les variables puis écrit `app/targets/share/BuildConfig.generated.swift` (`BuildConfig.serverURL`, `BuildConfig.apiToken`). Ce fichier contient le token : il est ignoré par git et ne s'édite jamais.
-- **Une seule règle d'URL** : `app.config.ts` utilise `resolveApiUrl` du plugin, si bien que l'appli et l'extension reçoivent la même URL.
+- **Extensions** : le plugin local `app/plugins/with-share-config.js` (CommonJS, `expo/config-plugins`, enregistré après `@bacons/apple-targets`) vérifie les variables puis écrit le même `BuildConfig` (`BuildConfig.serverURL`, `BuildConfig.apiToken`) dans `app/targets/share/BuildConfig.generated.swift` et dans `app/targets/widget/BuildConfig.generated.swift`. Il garde son nom : il configure les deux extensions. Ces fichiers contiennent le token : ignorés par git, ils ne s'éditent jamais.
+- **Une seule règle d'URL** : `app.config.ts` utilise `resolveApiUrl` du plugin, si bien que l'appli et les deux extensions reçoivent la même URL.
 - **Quand le plugin vérifie** : seulement à `expo prebuild`. Évaluer la configuration (`expo config`, `expo-doctor`, jest) ne vérifie rien : la CI n'a pas ces variables.
 - **Échecs du prebuild** : token absent ; token trop court ou avec un caractère hors liste ; URL invalide, avec un espace ou un caractère de contrôle ; URL `http` vers une autre adresse que `127.0.0.1` ou `localhost`. Le message nomme la variable et la règle, jamais la valeur.
-- **Changer l'URL ou le token** demande `expo prebuild --clean` puis un build. Les deux cibles ci-dessous font les deux dans une seule commande, avec le même environnement : l'appli et l'extension ne divergent jamais. Le build depuis l'interface de Xcode n'est pas pris en charge : ses phases de build ne voient pas les variables du terminal, et l'appli embarquerait un token vide.
-- Le token reste lisible dans l'appli et l'extension construites, comme dans le bundle JavaScript : accepté pour un usage personnel ([ADR-0016](../adr/0016-authentification-token.md), [ADR-0027](../adr/0027-depot-public.md)). Un `.ipa` ne se publie jamais.
+- **Changer l'URL ou le token** demande `expo prebuild --clean` puis un build. Les deux cibles ci-dessous font les deux dans une seule commande, avec le même environnement : l'appli et les extensions ne divergent jamais. Le build depuis l'interface de Xcode n'est pas pris en charge : ses phases de build ne voient pas les variables du terminal, et l'appli embarquerait un token vide.
+- Le token reste lisible dans l'appli et les extensions construites, comme dans le bundle JavaScript : accepté pour un usage personnel ([ADR-0016](../adr/0016-authentification-token.md), [ADR-0027](../adr/0027-depot-public.md)). Un `.ipa` ne se publie jamais.
 
 | Cible | Ce qu'elle fait | Variables | Sortie |
 | --- | --- | --- | --- |
 | `make build-ios-sim` | `expo prebuild --clean -p ios`, puis `xcodebuild` Debug pour `generic/platform=iOS Simulator`, sans signature | `HIPPO_API_TOKEN` (n'importe quel token valide, par exemple `openssl rand -hex 32`) ; URL locale par défaut | `app/build/DerivedData/…/Hippo.app` |
-| `make ipa` | refuse une `HIPPO_API_URL` qui n'est pas en `https` avant le prebuild ; `expo prebuild --clean -p ios` ; `xcodebuild archive` Release pour `generic/platform=iOS`, sans signature ; échoue si `PlugIns/HippoShare.appex` manque | `HIPPO_API_URL` en `https`, `HIPPO_API_TOKEN` | `app/build/Hippo.ipa` et `app/build/Hippo.ipa.zip` (pour AirDrop) |
+| `make ipa` | refuse une `HIPPO_API_URL` qui n'est pas en `https` avant le prebuild ; `expo prebuild --clean -p ios` ; `xcodebuild archive` Release pour `generic/platform=iOS`, sans signature ; échoue si `PlugIns/HippoShare.appex` ou `PlugIns/HippoWidget.appex` manque | `HIPPO_API_URL` en `https`, `HIPPO_API_TOKEN` | `app/build/Hippo.ipa` et `app/build/Hippo.ipa.zip` (pour AirDrop) |
 
 Les deux scripts (`app/scripts/`) exportent `LANG=en_US.UTF-8` s'il n'est pas défini (CocoaPods refuse un autre encodage). Tout ce qu'ils produisent va dans `app/build/`, ignoré par git.
 
-La CI ne construit pas la cible de l'extension : un change qui touche l'extension, `app.config.ts`, un plugin ou une dépendance native passe `make build-ios-sim` en local avant la PR.
+La CI ne construit pas les cibles des extensions : un change qui touche une extension, `app.config.ts`, un plugin ou une dépendance native passe `make build-ios-sim` en local avant la PR.
 
 ## Fiches et templates
 
@@ -327,55 +327,62 @@ Change `category-icons` (RG-130, 16 décembre 2026). `ui/CategoryIcon` est le **
 - **Deux importateurs d'`expo-sqlite`, trois d'`expo-file-system`** (change `settings`, 7 décembre 2026, dépendance acceptée par Ghislain), tenus par ESLint dans chaque bloc `no-restricted-imports` (un bloc remplace la règle du précédent : chaque liste est complète). `features/offline/db/expoCacheDb.ts` ouvre la copie ; `features/settings/themeChoiceStore.ts` n'importe que `expo-sqlite/kv-store`, API asynchrone seulement, pour garder le thème choisi dans `hippo-settings.db`. Ce fichier est à part de la copie, pour qu'effacer ou remplacer la copie garde le choix, et dans le dossier par défaut d'`expo-sqlite` (`Documents/SQLite`), donc dans les sauvegardes de l'iPhone : il ne tient qu'une préférence, aucune donnée d'élément (RG-92 porte sur la copie). `expo-file-system` n'est permis que dans `api/download.ts` (téléchargement de l'export), `api/upload.ts` (envoi d'une image) et `features/offline/queue/captureFiles.ts` (images des captures), ces deux-là depuis le change `app-capture`.
 - **`expo-image-picker`** (change `app-capture`, dépendance acceptée par Ghislain le 8 décembre 2026) : le sélecteur de photos d'iOS, sans demande d'accès. Son plugin est listé dans `app.config.ts` avec ses trois permissions à `false` ; il ne faut pas l'en retirer : Expo l'applique de lui-même, et le `Info.plist` déclarerait alors l'usage des photos, de l'appareil photo et du micro.
 - Pas d'EAS : l'appli se compile sur le Mac et s'installe avec SideStore (ADR-0013).
-- **`@bacons/apple-targets` est épinglé à `5.0.0` exactement** ([ADR-0036](../adr/0036-extension-de-partage-swift.md)) : il réécrit le projet Xcode à chaque prebuild. Le monter de version est un change délibéré, avec `make build-ios-sim` et la vérification de l'override ci-dessous. Il apporte un module natif, `ExtensionStorage`, inutilisé.
+- **`@bacons/apple-targets` est épinglé à `5.0.0` exactement** ([ADR-0036](../adr/0036-extension-de-partage-swift.md)) : il réécrit le projet Xcode à chaque prebuild. Le monter de version est un change délibéré, avec `make build-ios-sim` et la vérification de l'override ci-dessous. Il apporte un module natif, `ExtensionStorage`, lié automatiquement : l'appli n'en utilise que `reloadWidget`, appelé par `SyncProvider` quand elle passe en arrière-plan (change `ios-widget`), qui ne demande aucun App Group ; jamais `set` ni `get`, qui en demandent un. Sans le module natif (jest), chaque fonction ne fait rien.
 - **Override `@xmldom/xmldom`** (décidé par Ghislain le 13 novembre 2026) : `@bacons/apple-targets` 5.0.0 tire `@bacons/xcode`, dont `@expo/plist` épingle `@xmldom/xmldom` `~0.7.0`, touché par une faille haute (`npm audit`, avis jusqu'à 0.8.14). `app/package.json` force la version corrigée sur cette seule branche : `"overrides": { "@bacons/xcode": { "@xmldom/xmldom": "0.8.15" } }`, pour ne pas faire descendre la 0.9 utilisée ailleurs. Seul `DOMParser.parseFromString` sert, inchangé en 0.8 ; le prebuild lit `share/Info.plist` correctement avec. **Retirer l'override** quand `@bacons/apple-targets` dépend lui-même d'une version corrigée. Les alertes modérées restantes viennent d'outils du prebuild, rien n'est embarqué dans l'appli.
 
 ## Development build
 
 L'appli ne tourne pas dans Expo Go (l'extension de partage l'exige, ADR-0012). `npx expo run:ios` compile le development build (Xcode requis), puis `make app` lance le serveur de développement. Les dossiers natifs `ios/` et `android/` sont générés (`expo prebuild`) et ne sont pas versionnés. Tout prebuild exige `HIPPO_API_TOKEN` ([Configuration au build](#configuration-au-build)).
 
-## Swift de l'extension
+## Swift des extensions
 
-L'extension de partage est en Swift et SwiftUI ; sa cible Xcode est générée par `@bacons/apple-targets` à chaque prebuild ([ADR-0036](../adr/0036-extension-de-partage-swift.md)). Son comportement : [spec, « Application mobile »](../spec-v1.md#application-mobile).
+L'appli a deux extensions, en Swift et SwiftUI : l'**extension de partage** (`HippoShare`, `share/`) et le **widget de l'édition** (`HippoWidget`, `widget/`). Leurs cibles Xcode sont générées par `@bacons/apple-targets` à chaque prebuild ([ADR-0036](../adr/0036-extension-de-partage-swift.md), [ADR-0049](../adr/0049-widget-de-l-edition-autonome.md)). Leur comportement : [spec, « Application mobile »](../spec-v1.md#application-mobile) et [« Widget de l'édition »](../spec-v1.md#widget-de-lédition).
 
 ```
 app/targets/
-├── Package.swift          paquet SwiftPM : bibliothèque ShareCore (share/Core) et tests ShareCoreTests
+├── Package.swift          paquet SwiftPM : bibliothèques ShareCore (share/Core) et WidgetCore (widget/Core), tests ShareCoreTests et WidgetCoreTests
 ├── .swift-format          règles de swift format, versionnées
 ├── share/                 la cible HippoShare : tout le dossier est compilé dans l'extension
 │   ├── expo-target.config.js, Info.plist   configuration de la cible, règles d'activation
 │   ├── ShareViewController, ShareModel, ShareView, AttachmentLoader, CaptureSender   UIKit, SwiftUI, réseau
 │   └── Core/              logique pure
-└── ShareCoreTests/        tests swift test, hors de la cible
+├── widget/                la cible HippoWidget : tout le dossier est compilé dans le widget
+│   ├── expo-target.config.js, Info.plist   configuration de la cible
+│   ├── HippoWidgetBundle, EditionWidget, EditionWidgetView, EditionFetcher   WidgetKit, SwiftUI, réseau
+│   └── Core/              logique pure
+├── ShareCoreTests/        tests swift test de share/Core, hors de la cible
+└── WidgetCoreTests/       tests swift test de widget/Core, hors de la cible
 ```
 
 ### Disposition
 
-- **Tout `share/` est la cible** : `@bacons/apple-targets` y compile chaque fichier, récursivement, sauf `Info.plist` et `expo-target.config.js`. Aucun `Package.swift`, aucun test, aucun import de `XCTest` ou `Testing` sous `share/` : il serait compilé dans l'extension.
-- **`share/Core/` est compilé deux fois** : dans l'extension, dans le même module que le reste (aucun `import ShareCore`), et par SwiftPM comme bibliothèque `ShareCore`, que les tests importent par `@testable import ShareCore`. SwiftPM refuse des sources hors de la racine du paquet : c'est pourquoi `Package.swift` est dans `app/targets/`.
-- **`Core` ne dépend que de Foundation, UniformTypeIdentifiers et ImageIO**. Il porte toute décision : forme de la capture, choix du format d'image, contrôles de taille, corps des requêtes, identifiant de capture, classement des réponses, transitions de la feuille et textes français des écrans.
-- **La couche UIKit et SwiftUI** (`ShareViewController`, `ShareModel`, `ShareView`, `AttachmentLoader`, `CaptureSender`) charge, affiche et envoie, sans décider. Compilée par la cible seule, elle se vérifie par `make build-ios-sim` et la QA sur l'iPhone.
-- **Deux modes de langage** : la cible est générée en Swift 5 (`SWIFT_VERSION = 5.0`), SwiftPM compile `Core` en Swift 6. `Core` compile sans avertissement dans les deux.
-- **Aucune bibliothèque Swift** : l'identifiant de capture (ULID, [ADR-0035](../adr/0035-contrat-identifiants-et-synchronisation.md)) est écrit à la main. Pas de client généré : les deux formes de requête (JSON, multipart) sont écrites à la main, et des tests comparent leurs membres au contrat (`api/openapi.bundled.gen.json`).
-- **`Info.plist` versionné et statique** : il porte les règles d'activation ; le prebuild ne le réécrit jamais ; un test le lit.
-- **Aucun App Group, aucun `entitlements`** dans `expo-target.config.js` ([ADR-0013](../adr/0013-distribution-ios-gratuite.md), [ADR-0014](../adr/0014-extension-de-partage-autonome.md)). L'extension ne stocke rien : session réseau éphémère, fichiers temporaires supprimés à la fermeture de la feuille.
+- **Tout `share/` et tout `widget/` sont des cibles** : `@bacons/apple-targets` y compile chaque fichier, récursivement, sauf `Info.plist` et `expo-target.config.js`. Aucun `Package.swift`, aucun test, aucun import de `XCTest` ou `Testing` sous l'un ou l'autre : il serait compilé dans l'extension.
+- **Chaque `Core/` est compilé deux fois** : dans son extension, dans le même module que le reste (aucun `import ShareCore` ni `import WidgetCore`), et par SwiftPM comme bibliothèque (`ShareCore`, `WidgetCore`), que les tests importent par `@testable import`. SwiftPM refuse des sources hors de la racine du paquet : c'est pourquoi `Package.swift` est dans `app/targets/`.
+- **Aucun code Swift partagé** entre les deux extensions : les deux bibliothèques sont indépendantes ; ce qu'elles partagent, c'est le contrat (ADR-0036).
+- **`share/Core` ne dépend que de Foundation, UniformTypeIdentifiers et ImageIO**. Il porte toute décision : forme de la capture, choix du format d'image, contrôles de taille, corps des requêtes, identifiant de capture, classement des réponses, transitions de la feuille et textes français des écrans.
+- **`widget/Core` ne dépend que de Foundation**. Il porte toute décision : décodage, édition montrée et ligne d'attente (heure de Paris, `TimeZone(identifier: "Europe/Paris")`, jamais celle de l'iPhone), non lus et événements listés, surtitres, textes de chaque état et taille, âge, liens, rythme de mise à jour, fichier gardé, et plan de lecture du serveur (quelles requêtes, ce qu'une réponse change au fichier gardé).
+- **La couche UIKit, WidgetKit et SwiftUI** charge, affiche et envoie, sans décider : `ShareViewController`, `ShareModel`, `ShareView`, `AttachmentLoader`, `CaptureSender` pour le partage ; `HippoWidgetBundle`, `EditionWidget` (le `TimelineProvider`), `EditionWidgetView`, `EditionFetcher` (les requêtes que `Core` demande) pour le widget. Compilée par sa cible seule, elle se vérifie par `make build-ios-sim`, le simulateur et l'usage sur l'iPhone.
+- **Deux modes de langage** : les cibles sont générées en Swift 5 (`SWIFT_VERSION = 5.0`), SwiftPM compile chaque `Core` en Swift 6. Chaque `Core` compile sans avertissement dans les deux.
+- **Aucune bibliothèque Swift** : l'identifiant de capture (ULID, [ADR-0035](../adr/0035-contrat-identifiants-et-synchronisation.md)) est écrit à la main. Pas de client généré : les requêtes et le décodage sont écrits à la main, et des tests comparent leurs membres au contrat (`api/openapi.bundled.gen.json`).
+- **`Info.plist` versionné et statique** : celui du partage porte les règles d'activation ; celui du widget, seulement `NSExtensionPointIdentifier` et `NSAllowsLocalNetworking` (le simulateur joint `http://127.0.0.1:8080`). Le prebuild ne les réécrit jamais ; un test lit chacun.
+- **Aucun App Group, aucun `entitlements`** dans les `expo-target.config.js` ([ADR-0013](../adr/0013-distribution-ios-gratuite.md), [ADR-0014](../adr/0014-extension-de-partage-autonome.md), [ADR-0049](../adr/0049-widget-de-l-edition-autonome.md)). Chaque extension a sa session réseau éphémère. Celle de partage ne stocke rien : fichiers temporaires supprimés à la fermeture de la feuille. Le widget garde un seul fichier, sa dernière réponse, dans son propre `Library/Caches` (hors sauvegarde) ; rien ne passe entre l'appli et lui, sauf la demande de redessin (`ExtensionStorage.reloadWidget`, depuis `SyncProvider`).
 - **Couleurs et textes** : les couleurs viennent de `tokens.json` ([Interface](#interface)), écrites en jeux de couleurs au prebuild et lues par `Color("success")` ; les textes utilisent les styles de SwiftUI (`.body`, `.headline`), qui suivent Dynamic Type.
 
 ### Aucun log
 
-L'extension n'écrit aucun log : ni `print`, ni `os_log`, ni `Logger`, aucun écran de mesure. Un échec se dit à l'écran. `make lint-swift` ne le vérifie pas : la relecture le fait (`git grep -nE 'print\(|os_log|Logger' app/targets/share` doit être vide).
+Aucune des deux extensions n'écrit de log : ni `print`, ni `os_log`, ni `Logger`, aucun écran de mesure. Un échec se dit à l'écran. `make lint-swift` ne le vérifie pas : la relecture le fait (`git grep -nE 'print\(|os_log|Logger' app/targets/share app/targets/widget` doit être vide).
 
 ### Format et tests
 
 - **Format** : `swift format`, fourni avec Xcode (aucun paquet). Ses règles sont dans `app/targets/.swift-format`, configuration complète figée (2 espaces, 100 colonnes) pour ne pas bouger avec Xcode. `make lint-swift` (strict) lit les fichiers `.swift` que git n'ignore pas, suivis ou nouveaux ; `make format-swift` les formate. Le hook lefthook de pre-commit lint les fichiers indexés.
-- **Tests** : `make test-swift` (`swift test`, Swift Testing) dans `ShareCoreTests/`. Chaque scénario de la spec `share-extension` a son test. Les images sont générées par le test, sans fichier binaire.
+- **Tests** : `make test-swift` (`swift test`, Swift Testing) lance `ShareCoreTests/` et `WidgetCoreTests/`. Chaque scénario des specs `share-extension` et `edition-widget` a son test. Les images sont générées par le test, sans fichier binaire.
 - `make check-swift` (lint et tests) fait partie de `make check`. En CI, le job `swift` tourne sur un runner macOS, quand `app/targets/` ou `api/` change ([testing.md](testing.md#ce-qui-bloque-en-ci)).
 
 ### Fichiers générés, ignorés par git
 
 | Chemin | Produit par | Contenu |
 | --- | --- | --- |
-| `app/targets/share/BuildConfig.generated.swift` | `with-share-config.js`, au prebuild | URL du serveur et **token** |
-| `app/targets/share/Assets.xcassets/` | `@bacons/apple-targets`, au prebuild | jeux de couleurs tirés de `tokens.json` |
+| `app/targets/share/BuildConfig.generated.swift`, `app/targets/widget/BuildConfig.generated.swift` | `with-share-config.js`, au prebuild | URL du serveur et **token** |
+| `app/targets/share/Assets.xcassets/`, `app/targets/widget/Assets.xcassets/` | `@bacons/apple-targets`, au prebuild | jeux de couleurs tirés de `tokens.json` |
 | `app/targets/.build/`, `app/targets/.swiftpm/` | SwiftPM | build des tests |
 | `app/ios/`, `app/build/` | prebuild, scripts de build | projet Xcode, `.app`, `.ipa` |

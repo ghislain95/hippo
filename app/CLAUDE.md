@@ -24,8 +24,8 @@ Appli iPhone de capture et de lecture, Expo + React Native + TypeScript strict, 
 - Liste de courses (RG-109) : lue et changée seulement par `features/offline/useShoppingList.ts` ; une quantité ne se lit que dans `features/recipe/`.
 - Routes dans `src/app/` (expo-router), rien d'autre dedans ; imports internes par l'alias `@/`.
 - React Native Testing Library 14 : `render` est asynchrone (`await render(...)`).
-- Extension de partage en Swift dans `targets/` : logique pure dans `targets/share/Core`, testée par `swift test` ; rien d'autre que la cible sous `targets/share/` ; aucun log ; aucun App Group. Détail : [conventions, « Swift de l'extension »](../docs/dev/conventions-app.md#swift-de-lextension).
-- Tout prebuild exige `HIPPO_API_TOKEN` ; l'URL et le token sont écrits dans `targets/share/BuildConfig.generated.swift`, ignoré par git, jamais édité ([configuration au build](../docs/dev/conventions-app.md#configuration-au-build)).
+- Extension de partage et widget de l'édition en Swift dans `targets/` : logique pure dans `targets/share/Core` et `targets/widget/Core`, testée par `swift test` ; rien d'autre que la cible sous `targets/share/` et `targets/widget/` ; aucun log ; aucun App Group. L'appli ne parle au widget que pour lui demander un redessin, par `ExtensionStorage.reloadWidget`, depuis `SyncProvider` seulement ; jamais `ExtensionStorage.set` ni `get`. Détail : [conventions, « Swift des extensions »](../docs/dev/conventions-app.md#swift-des-extensions).
+- Tout prebuild exige `HIPPO_API_TOKEN` ; l'URL et le token sont écrits dans `targets/share/BuildConfig.generated.swift` et `targets/widget/BuildConfig.generated.swift`, ignorés par git, jamais édités ([configuration au build](../docs/dev/conventions-app.md#configuration-au-build)).
 
 ## Commandes (depuis la racine du dépôt)
 
@@ -36,7 +36,7 @@ make test-app               # jest
 make doctor-app             # expo-doctor, sans le contrôle des versions du SDK (dépend du registre du jour)
 make doctor-app-versions    # expo-doctor complet : paquets alignés sur le SDK ? sinon npx expo install --fix
 cd app && npx expo run:ios  # compile et installe le development build (Xcode requis)
-make check-swift            # lint-swift + test-swift (logique pure de l'extension)
+make check-swift            # lint-swift + test-swift (logique pure des deux extensions)
 make lint-swift             # swift format lint --strict (règles : app/targets/.swift-format)
 make format-swift           # swift format en place
 make test-swift             # swift test dans app/targets

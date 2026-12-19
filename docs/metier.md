@@ -56,9 +56,9 @@ Ces principes servent à trancher quand une règle ne couvre pas un cas.
 | --- | --- |
 | **V1 — Capture** | Capture de liens, images et notes ; extraction ; analyse de nuit ; 7 types de contenu ; catégories et types proposés ; revue ; lecture avec position ; recherche plein texte ; hors ligne ; export Markdown. |
 | **V1.5 — Recherche** | Recherche sémantique, éléments liés, extraction des reels Instagram, transcription des vidéos YouTube, découpage des contenus très longs, mémo vocal transcrit. |
-| **V2 — Veille** | Sujets suivis, sources, édition du matin, actualité générale, importance, regroupement, surlignage. |
+| **V2 — Veille** | Sujets suivis, sources, édition du matin, actualité générale, importance, regroupement, widget de l'édition (RG-135), surlignage. |
 | **V3 — Boucle** | Avis de pertinence, questions de révision, badge « peut-être obsolète », serveur MCP. |
-| **Plus tard** | Questions posées à la base, suggestions de sujets, radar techno, widget iOS. |
+| **Plus tard** | Questions posées à la base, suggestions de sujets, radar techno. |
 
 Le détail par fonctionnalité est dans la [spec V1](spec-v1.md#périmètre).
 
