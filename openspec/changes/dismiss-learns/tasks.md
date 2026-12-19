@@ -57,8 +57,8 @@ Tests first: each scenario is one test, written, seen failing, then made to pass
 
 ## 9. Integration checks
 
-- [ ] 9.1 `make check` is green; `git diff` of `infra/`, `app/package.json` and `backend/go.mod` is empty; no title in the logs of a local run of the edition.
-- [ ] 9.2 On the simulator (iPhone 18 Pro), against a local backend with fictional editions: dismiss (both toasts), the close line and « Remettre », the proposal line (« Moins », « Non merci », offline), the weight on a topic's page, « Écartés ces 7 jours » offline then online; light, dark, the largest text size, VoiceOver on the new lines.
+- [x] 9.1 `make check` is green; `git diff` of `infra/`, `app/package.json` and `backend/go.mod` is empty; no title in the logs of a local run of the edition.
+- [x] 9.2 On the simulator (iPhone 18 Pro), against a local backend with fictional editions: dismiss (both toasts), the close line and « Remettre », the proposal line (« Moins », « Non merci », offline), the weight on a topic's page, « Écartés ces 7 jours » offline then online; light, dark, the largest text size, VoiceOver on the new lines.
 - [ ] 9.3 `code-reviewer` and `/web-design-guidelines` on the whole diff, findings settled, then `/opsx:verify`.
 - [ ] 9.4 Just before merging: `main` merged into the branch, the numbers of the migration, the contract, the copy and the prompt settled against `main` and the open pull requests (D13), the CI green again.
 - [ ] 9.5 `/dod-check` passes (make check green, definition of done in docs/dev/workflow.md)
