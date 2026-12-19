@@ -1,11 +1,11 @@
 // Command tryedition plays the morning editions again on articles saved earlier, with the real AI,
 // and writes a report for Ghislain to read (news-writing design D14). It costs real money: run it by
-// `make try-edition`, after a dry run. Its runs cost 0.50 $ at most, all together (ledger.go).
+// `make try-edition`, after a dry run. Its runs cost 0.70 $ at most, all together (ledger.go).
 //
 // Usage:
 //
 //	tryedition -articles hippo.db -mornings "2026-12-15 2026-12-16" -out folder
-//	           [-compare "tool low strict"] [-follow N] [-dry-run]
+//	           [-compare "tool low strict"] [-follow N] [-dismiss N] [-dry-run]
 //	tryedition extract-page   read one page, as the child of the extraction (internal use)
 //
 // The articles and the report stay outside any repository. It reads ANTHROPIC_API_KEY from its
@@ -119,6 +119,8 @@ type options struct {
 	out      string
 	dryRun   bool
 	follows  int // events followed after the first morning
+	// dismissals are the events dismissed after the first morning, never one that is followed.
+	dismissals int
 }
 
 // run plays the mornings args select.
@@ -155,10 +157,10 @@ func run(ctx context.Context, args []string, w world) (err error) {
 	notice := func(format string, args ...any) { fmt.Fprintf(w.stdout, format, args...) }
 	p := &player{
 		dir: dir, paris: paris, catalogue: w.catalogue, sources: starting, trap: bait, articles: opts.articles, readings: opts.readings, invented: factcheck.Invented,
-		follows: opts.follows, notice: notice,
+		follows: opts.follows, dismissals: opts.dismissals, notice: notice,
 		report: &report{
 			started: time.Now().In(paris), versions: fmt.Sprintf("tri %d, rédaction %d", prompts.Sort.Version, prompts.Write.Version),
-			trap: bait, stop: stop, media: media, topics: map[string]string{}, links: map[link]string{},
+			trap: bait, stop: stop, media: media, topics: map[string]string{}, links: map[link]string{}, dismissedTitles: map[int64]string{},
 		},
 	}
 	if opts.dryRun {
@@ -176,6 +178,7 @@ func parse(ctx context.Context, args []string, w world, paris *time.Location) (o
 	compare := flags.String("compare", "", "other ways to play the first morning in too: tool (forced), low (effort), strict")
 	flags.BoolVar(&opts.dryRun, "dry-run", false, "contact no site, send nothing, print the estimate")
 	flags.IntVar(&opts.follows, "follow", 0, "events of the general news to follow after the first morning, 10 at most")
+	flags.IntVar(&opts.dismissals, "dismiss", 0, "events to dismiss after the first morning, the two sections in turn, never one followed, 20 at most")
 	if err := flags.Parse(args); err != nil {
 		return options{}, err
 	}
@@ -200,6 +203,10 @@ func parse(ctx context.Context, args []string, w world, paris *time.Location) (o
 		return options{}, fmt.Errorf("follow %d: want 0 to %d events", opts.follows, maxFollows)
 	case opts.follows > 0 && len(opts.readings) < 2:
 		return options{}, errors.New("follow: the events are followed after the first morning, play two at least")
+	case opts.dismissals < 0 || opts.dismissals > maxDismissals:
+		return options{}, fmt.Errorf("dismiss %d: want 0 to %d events", opts.dismissals, maxDismissals)
+	case opts.dismissals > 0 && len(opts.readings) < 2:
+		return options{}, errors.New("dismiss: the events are dismissed after the first morning, play two at least")
 	}
 	if *out != "" || !opts.dryRun {
 		if opts.out, err = paidrun.OutsideRepository(*out); err != nil {

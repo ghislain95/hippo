@@ -149,6 +149,12 @@ type request struct {
 		Title     string
 		Sentences []string
 	}
+	Dismissed []struct {
+		ID     int
+		Title  string
+		Titles []string
+		Topic  string
+	}
 	Articles []sentArticle
 	Events   []struct {
 		Event    int
@@ -460,7 +466,7 @@ func TestRun(t *testing.T) {
 
 		report := s.report()
 		wantHolds(t, "report", report,
-			"# Essai de l'édition du matin", "**État** : terminé", "0,50 $", "## À te demander en lisant", "fausse", "Manque", "inutile", "mal réunis",
+			"# Essai de l'édition du matin", "**État** : terminé", "0,70 $", "## À te demander en lisant", "fausse", "Manque", "inutile", "mal réunis",
 			"**Piège** : rien n'est passé",
 			"## Mardi 15 décembre 2026", "### Actualités", "#### ", "### Ta veille", "Java et JVM",
 			"### Ce qui a été réuni", "### Ce que les contrôles ont retiré", "0 phrase retirée sur 3", "### Ce que l'IA a mis de côté",
@@ -628,7 +634,7 @@ func TestRun(t *testing.T) {
 			t.Errorf("a folder of the report (%v), or of the ledger %v", err, entries)
 		}
 		wantHolds(t, "output", out, "2026-12-15 tool", "sort general", "bytes", "likely $", "at most $", "write tech", "2026-12-15 strict",
-			"2026-12-16", "total: likely $", "$0.5000 left", "no site was contacted, nothing was sent")
+			"2026-12-16", "total: likely $", "$0.7000 left", "no site was contacted, nothing was sent")
 	})
 
 	t.Run("a path inside a repository is refused", func(t *testing.T) {
@@ -696,7 +702,7 @@ func TestRun(t *testing.T) {
 	})
 }
 
-// TestMoney follows the agreement of Ghislain: 0.50 $ at most over every run.
+// TestMoney follows the agreement of Ghislain: 0.70 $ at most over every run (19 December 2026).
 func TestMoney(t *testing.T) {
 	t.Parallel()
 	// spend has the ledger of s count usd of earlier runs.
@@ -767,7 +773,7 @@ func TestMoney(t *testing.T) {
 		if out, err := s.try(); err != nil {
 			t.Fatalf("run = %v\n%s", err, out)
 		}
-		wantHolds(t, "output before the first send", before, ledgerFile(s.config), "$0.1234", "$0.50")
+		wantHolds(t, "output before the first send", before, ledgerFile(s.config), "$0.1234", "$0.70")
 	})
 
 	t.Run("a ledger taken away during a run stops the next send", func(t *testing.T) {

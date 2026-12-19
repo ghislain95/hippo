@@ -143,15 +143,17 @@ eval-prompt: ## Play the prompt eval set, PAID; free estimate with DRY_RUN=1 (CA
 		$(if $(filter 0,$(THINKING)),-thinking=false) $(if $(filter-out 0,$(DRY_RUN)),-dry-run)); \
 	$(LOAD_LOCAL_ENV); backend/bin/evalprompt "$${args[@]}"
 
-# The trial of the morning editions calls the AI service too (news-writing, design D14): 0.50 $ at
-# most over all its runs, a constant of the command that no variable raises. ARTICLES is a database of
+# The trial of the morning editions calls the AI service too (news-writing, design D14): 0.70 $ at
+# most over all its runs (agreed by Ghislain on 19 December 2026, dismiss-learns design D12), a
+# constant of the command that no variable raises. FOLLOW=N follows, DISMISS=N dismisses, never the
+# same, N events after the first morning. ARTICLES is a database of
 # Hippo, only read, and OUT the folder of the report, both outside any repository; COMPARE="tool
 # low strict" also plays the first morning in those ways. Its variables are read as those of eval-prompt;
 # a dry run does not even load the local environment.
 .PHONY: try-edition
-try-edition: ## Play saved mornings through the edition, PAID (0.50 $ over all runs); free estimate with DRY_RUN=1 (ARTICLES, MORNINGS, OUT, COMPARE, FOLLOW)
+try-edition: ## Play saved mornings through the edition, PAID (0.70 $ over all runs); free estimate with DRY_RUN=1 (ARTICLES, MORNINGS, OUT, COMPARE, FOLLOW, DISMISS)
 	@cd backend && go build -o bin/tryedition ./cmd/tryedition
-	@args=(-articles "$$ARTICLES" -mornings "$$MORNINGS" -out "$$OUT" $${COMPARE:+-compare "$$COMPARE"} $${FOLLOW:+-follow "$$FOLLOW"} \
+	@args=(-articles "$$ARTICLES" -mornings "$$MORNINGS" -out "$$OUT" $${COMPARE:+-compare "$$COMPARE"} $${FOLLOW:+-follow "$$FOLLOW"} $${DISMISS:+-dismiss "$$DISMISS"} \
 		$(if $(filter-out 0,$(DRY_RUN)),-dry-run)); \
 	$(if $(filter-out 0,$(DRY_RUN)),,$(LOAD_LOCAL_ENV);) backend/bin/tryedition "$${args[@]}"
 
