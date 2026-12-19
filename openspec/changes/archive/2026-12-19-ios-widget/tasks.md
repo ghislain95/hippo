@@ -38,5 +38,5 @@
 ## 7. Docs and merge
 
 - [x] 7.1 `doc-keeper`: glossary (widget de l'édition), `docs/spec-v1.md`, `docs/dev/conventions-app.md` (Swift of the extensions), `app/CLAUDE.md`, `docs/runbook-ios.md` (3 App IDs, adding the widget), backlog E8-08 and « Plus tard », `docs/metier.md` § roadmap
-- [ ] 7.2 `/opsx:archive`, post-archive, `chore(ios-widget)` commit
+- [x] 7.2 `/opsx:archive`, post-archive, `chore(ios-widget)` commit
 - [ ] 7.3 `/dod-check`, push, PR, Auto-fix, merge
