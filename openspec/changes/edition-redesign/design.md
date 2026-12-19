@@ -195,6 +195,10 @@ Where task 7.1 departs from, or settles, D13:
 
 On the iPhone 18 Pro simulator, against a local backend with fictional editions: right swipe (read, then unread again), left swipe (dismissed, then kept once Réglages set « Garder » on that side), a short swipe that does nothing, the vertical scroll left intact, « Annuler » of a keep, « 1 écartée · Revoir » and « Remettre », the long-press menu, the screen of an event with its tags, its list of media, « Précédente » / « Suivante » and the read state in the bar, Réglages changing a side (`PUT /api/news/gestures` received), yesterday's edition kept under « L'édition de ce matin n'est pas encore arrivée », light and dark. Not checked by hand, left to the tests: VoiceOver, the largest text size, reduced motion, offline then online.
 
+## Verification (2026-12-19, task 8.3)
+
+`code-reviewer` on each slice and on the whole diff, every finding settled; `/opsx:verify`: 32 of 36 tasks before the merge steps, the 180 scenarios of the deltas each named by a test, no log added, nothing changed in `infra/`, `app/package.json` or `backend/go.mod`. `/web-design-guidelines` reads web pages and was not run on these React Native screens: their accessibility (labels, VoiceOver actions, 44-point controls, text size, reduced motion) is held by the tests named after the scenarios.
+
 ## Adversarial pass (2026-12-18)
 
 | # | Objection | Class | Resolution |
