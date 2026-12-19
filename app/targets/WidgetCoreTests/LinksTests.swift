@@ -3,7 +3,7 @@ import Testing
 
 @testable import WidgetCore
 
-/// Requirement: a tap opens the event or Aujourd'hui (RG-123, RG-135, design D7). The routes are
+/// Requirement: a tap opens the event or Aujourd'hui (RG-123, RG-136, design D7). The routes are
 /// the app's (expo-router): `/` for Aujourd'hui, `/editions/[date]/[story]` for an event.
 struct LinksTests {
   @Test("Link of an event")

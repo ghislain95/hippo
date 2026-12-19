@@ -3,7 +3,7 @@ import Testing
 
 @testable import WidgetCore
 
-/// Requirement: each state of the widget has its text (RG-114, RG-122, RG-135, design D6).
+/// Requirement: each state of the widget has its text (RG-114, RG-122, RG-136, design D6).
 struct ContentTests {
   private let nbsp = Build.nbsp
   private let morning = Build.paris("2026-12-19 08:00")

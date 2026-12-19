@@ -14,7 +14,7 @@ Facts checked for this change (2026-12-19):
 
 ## Goals / Non-Goals
 
-Goals: RG-135 as written, in small and medium sizes, light and dark, with no App Group and no new dependency.
+Goals: RG-136 as written, in small and medium sizes, light and dark, with no App Group and no new dependency.
 
 Non-goals: see the proposal.
 
@@ -60,7 +60,7 @@ The states (read, dismissed) always come from the heads, never from the edition'
 
 ### D5 — Which edition, which line
 
-Paris time through `TimeZone(identifier: "Europe/Paris")`, never the device's zone. Today = the Paris date of `now`; yesterday = the Paris date before. Shown = the head of today, else of yesterday, else none. The awaited line, only when showing yesterday's: from 05:00 to 11:59 « Celle du jour n'est pas encore là », from 12:00 « Pas d'édition aujourd'hui ». This is a simpler form of the app's `blockState` (no 06:15 promise, no « late »): a widget line has no room for the distinction, and RG-135 asks only these two.
+Paris time through `TimeZone(identifier: "Europe/Paris")`, never the device's zone. Today = the Paris date of `now`; yesterday = the Paris date before. Shown = the head of today, else of yesterday, else none. The awaited line, only when showing yesterday's: from 05:00 to 11:59 « Celle du jour n'est pas encore là », from 12:00 « Pas d'édition aujourd'hui ». This is a simpler form of the app's `blockState` (no 06:15 promise, no « late »): a widget line has no room for the distinction, and RG-136 asks only these two.
 
 ### D6 — What each size shows, and in which priority
 
@@ -106,7 +106,7 @@ iPhone 18 Pro, iOS 27, local backend with a made-up edition of 7 events (one rea
 
 ## Risks / Trade-offs
 
-- **Tailscale off** (SideStore refresh) → the widget shows the last state with its age. Accepted: that is RG-135.
+- **Tailscale off** (SideStore refresh) → the widget shows the last state with its age. Accepted: that is RG-136.
 - **The widget's budget**: iOS may space timelines more than asked; the reload when the app leaves keeps it right after use.
 - **Token in a third binary**: same exposure as the app and the share extension (ADR-0016, ADR-0027).
 - **One more App ID** at the first install (3 instead of 2 of the 10 a week).

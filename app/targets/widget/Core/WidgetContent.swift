@@ -56,7 +56,7 @@ struct MediumContent: Equatable, Sendable {
   let link: URL
 }
 
-/// What each size shows in each state, and in which priority (RG-135, design D6).
+/// What each size shows in each state, and in which priority (RG-136, design D6).
 enum WidgetContent {
   static func small(_ state: WidgetState, now: Date) -> SmallContent {
     let situation = Situation(state, now: now)

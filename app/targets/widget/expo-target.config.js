@@ -1,4 +1,4 @@
-// Home-screen widget of the morning edition (RG-135, ADR-0049, ios-widget design D2). No
+// Home-screen widget of the morning edition (RG-136, ADR-0049, ios-widget design D2). No
 // `entitlements`: no App Group and no shared keychain (ADR-0013, ADR-0014); the widget reads the
 // server itself. The Info.plist next to this file is versioned and never rewritten by the plugin.
 const tokens = require('../../src/ui/theme/tokens.json');

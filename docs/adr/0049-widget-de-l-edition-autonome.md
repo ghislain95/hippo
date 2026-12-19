@@ -5,7 +5,7 @@
 
 ## Contexte
 
-Ghislain veut voir l'édition du matin sur l'écran d'accueil de l'iPhone (RG-135). Un widget iOS est une extension : il tourne dans son propre processus, sans l'appli, et lit d'habitude ce que l'appli lui laisse dans un **App Group**. Or l'appli est signée avec un compte Apple gratuit et installée par SideStore (ADR-0013), qui ne gèrent pas les App Groups de façon fiable : SideStore réécrit les identifiants avec celui de l'équipe. L'extension de partage s'en passe déjà en parlant elle-même au serveur (ADR-0014, ADR-0036).
+Ghislain veut voir l'édition du matin sur l'écran d'accueil de l'iPhone (RG-136). Un widget iOS est une extension : il tourne dans son propre processus, sans l'appli, et lit d'habitude ce que l'appli lui laisse dans un **App Group**. Or l'appli est signée avec un compte Apple gratuit et installée par SideStore (ADR-0013), qui ne gèrent pas les App Groups de façon fiable : SideStore réécrit les identifiants avec celui de l'équipe. L'extension de partage s'en passe déjà en parlant elle-même au serveur (ADR-0014, ADR-0036).
 
 Constaté le 2026-12-19 : `@bacons/apple-targets` 5.0.0, déjà dépendance, génère une cible widget, sans droit tant qu'on ne lui en donne pas ; son module `ExtensionStorage`, déjà lié à l'appli, permet à l'appli de demander à iOS de redessiner le widget (`reloadWidget`), sans App Group. Les éditions se lisent par deux routes existantes (`GET /api/editions`, `GET /api/editions/{date}`) et ne tiennent que des articles publics.
 

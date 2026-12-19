@@ -1,6 +1,6 @@
 import Foundation
 
-/// When the widget asks its next timeline (RG-135, design D8): 30 minutes later from 05:00 to noon
+/// When the widget asks its next timeline (RG-136, design D8): 30 minutes later from 05:00 to noon
 /// in Paris, else 2 hours later but no later than the next 05:00. iOS may space them more.
 enum RefreshSchedule {
   static let morning: TimeInterval = 30 * 60

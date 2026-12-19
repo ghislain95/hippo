@@ -2,7 +2,7 @@
 
 ## 1. Framing
 
-- [x] 1.1 RG-135 in `docs/metier.md`, ADR-0049, proposal, spec delta `edition-widget`, design, tasks; commit `docs(ios-widget)`
+- [x] 1.1 RG-136 in `docs/metier.md`, ADR-0049, proposal, spec delta `edition-widget`, design, tasks; commit `docs(ios-widget)`
 
 ## 2. Swift package and target
 

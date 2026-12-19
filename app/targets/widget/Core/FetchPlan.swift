@@ -26,7 +26,7 @@ enum FetchStep: Equatable, Sendable {
   case askEdition(date: String, heads: [EditionHead])
 }
 
-/// How the widget reads the server and what each answer changes (RG-135, ADR-0049, design D4):
+/// How the widget reads the server and what each answer changes (RG-136, ADR-0049, design D4):
 /// the list first; the edition it shows only when it does not hold that day with the same
 /// `made_at`. A 401 refuses and keeps nothing new; any other failure draws what was kept.
 struct FetchPlan: Sendable {

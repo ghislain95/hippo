@@ -3,7 +3,7 @@ import Testing
 
 @testable import WidgetCore
 
-/// Requirement: the widget shows the edition Aujourd'hui would show (RG-122, RG-124, RG-135,
+/// Requirement: the widget shows the edition Aujourd'hui would show (RG-122, RG-124, RG-136,
 /// design D5).
 struct EditionChoiceTests {
   private let both = [Build.head("2026-12-19"), Build.head("2026-12-18")]

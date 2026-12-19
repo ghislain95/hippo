@@ -27,7 +27,7 @@ struct Shown: Equatable, Sendable {
   let awaited: Awaited?
 }
 
-/// Which edition Aujourd'hui would show (RG-122, RG-135, design D5): the one of the day in Paris,
+/// Which edition Aujourd'hui would show (RG-122, RG-136, design D5): the one of the day in Paris,
 /// else the one of the day before; with neither, none. A simpler form of the app's `blockState`:
 /// no 06:15 promise, no « late ».
 enum EditionChoice {

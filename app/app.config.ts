@@ -30,13 +30,18 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   // The photo picker runs in iOS's own process and asks no access (app-capture design D7): its
   // plugin, applied even when it is not listed, must declare no use of the photos, the camera nor
   // the microphone. The share extension's target comes from targets/share/ (ADR-0036); its
-  // configuration is written after it, at prebuild.
+  // configuration is written after it, at prebuild. The morning notification is local (RG-135,
+  // morning-notification design D11): its plugin, applied even when it is not listed, would add the
+  // APNs entitlement, which a free Apple account cannot sign; the background task adds
+  // `UIBackgroundModes: processing` and its identifier, no entitlement.
   plugins: [
     'expo-router',
     [
       'expo-image-picker',
       { photosPermission: false, cameraPermission: false, microphonePermission: false },
     ],
+    ['expo-notifications', { enableRemoteNotifications: false }],
+    'expo-background-task',
     '@bacons/apple-targets',
     './plugins/with-share-config',
   ],

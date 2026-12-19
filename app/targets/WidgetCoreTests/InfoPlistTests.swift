@@ -1,7 +1,7 @@
 import Foundation
 import Testing
 
-/// Requirement: the widget is an extension without any shared capability (RG-135, ADR-0013,
+/// Requirement: the widget is an extension without any shared capability (RG-136, ADR-0013,
 /// ADR-0014, ADR-0049, design D2). Reads the versioned files of `widget/`.
 struct InfoPlistTests {
   private let widgetFolder = URL(fileURLWithPath: #filePath)

@@ -3,7 +3,7 @@ import Testing
 
 @testable import WidgetCore
 
-/// Requirement: the widget refreshes on a schedule (RG-135, ADR-0049, design D8).
+/// Requirement: the widget refreshes on a schedule (RG-136, ADR-0049, design D8).
 struct RefreshScheduleTests {
   @Test("Every 30 minutes in the morning")
   func every30MinutesInTheMorning() {

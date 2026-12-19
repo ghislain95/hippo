@@ -1,6 +1,6 @@
 import Foundation
 
-/// The French texts of the widget (RG-135, design D6), written as the app writes its own: a
+/// The French texts of the widget (RG-136, design D6), written as the app writes its own: a
 /// NO-BREAK SPACE between a number and its unit and before « : » (`features/edition/texts.ts`).
 /// Each count has a shown form and a spoken one, for VoiceOver.
 enum WidgetTexts {

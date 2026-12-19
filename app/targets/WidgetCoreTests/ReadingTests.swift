@@ -4,7 +4,7 @@ import Testing
 @testable import WidgetCore
 
 /// Requirement: the widget counts the unread events and lists the first three (RG-122, RG-123,
-/// RG-133, RG-135, design D6).
+/// RG-133, RG-136, design D6).
 struct ReadingTests {
   @Test("Read and dismissed events are not unread")
   func readAndDismissedEventsAreNotUnread() {

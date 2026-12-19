@@ -144,6 +144,7 @@ describe('Réglages shows its sections in order', () => {
       'Analyse',
       'Ta veille',
       "Gestes de l'édition",
+      'Notification du matin',
       'Échecs',
       'Apparence',
       'Export',

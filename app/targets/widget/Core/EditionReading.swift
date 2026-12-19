@@ -13,7 +13,7 @@ struct ListedEvent: Equatable, Sendable {
   }
 }
 
-/// What the widget reads of the edition it shows (RG-122, RG-123, RG-133, RG-135): how many events
+/// What the widget reads of the edition it shows (RG-122, RG-123, RG-133, RG-136): how many events
 /// are unread and which come first. The states come from the head, never from the edition.
 struct EditionReading: Equatable, Sendable {
   /// The sections of an edition, in its order.

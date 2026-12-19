@@ -3,7 +3,7 @@ import Testing
 
 @testable import WidgetCore
 
-/// Requirement: the widget reads the server itself and keeps its last answer (RG-90, RG-135,
+/// Requirement: the widget reads the server itself and keeps its last answer (RG-90, RG-136,
 /// ADR-0014, ADR-0049, design D4).
 struct FetchPlanTests {
   private let now = Build.paris("2026-12-19 10:05")

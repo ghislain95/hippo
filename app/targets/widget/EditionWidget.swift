@@ -1,7 +1,7 @@
 import SwiftUI
 import WidgetKit
 
-/// The widget of the edition, small and medium (RG-135, design D2, D8). The app asks every kind to
+/// The widget of the edition, small and medium (RG-136, design D2, D8). The app asks every kind to
 /// reload when it goes to the background (`ExtensionStorage.reloadWidget()`).
 struct EditionWidget: Widget {
   static let kind = "EditionWidget"
