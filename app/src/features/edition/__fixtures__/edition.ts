@@ -194,6 +194,17 @@ export async function startSwipe(
   return true;
 }
 
+/** Moves the finger of `startSwipe` to `share` of the line's width from where it started. */
+export async function moveSwipe(side: 'right' | 'left', share: number): Promise<void> {
+  const held = swiped;
+  if (held === null) {
+    return;
+  }
+  const x = LINE_WIDTH / 2 + (side === 'right' ? 1 : -1) * share * LINE_WIDTH;
+  await act(async () => held.host.props.onResponderMove(touchAt(x)));
+  swiped = { host: held.host, x };
+}
+
 /** Lifts the finger of `startSwipe`, then lets the action, its message and the copy end. */
 export async function releaseSwipe(): Promise<void> {
   const held = swiped;
