@@ -9,7 +9,7 @@ import (
 )
 
 // The scenario « The next edition is made as if nothing were dismissed » of
-// openspec/changes/edition-redesign/specs/edition-reading/spec.md, with a fake AI (edition-redesign
+// openspec/specs/edition-reading/spec.md, with a fake AI (edition-redesign
 // design D6): the making of an edition never reads which events were read or dismissed (RG-133).
 func TestDismissedEvents(t *testing.T) {
 	t.Parallel()

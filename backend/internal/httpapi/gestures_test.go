@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-// The tests of this file follow openspec/changes/edition-redesign/specs/edition-gestures/spec.md,
+// The tests of this file follow openspec/specs/edition-gestures/spec.md,
 // for the API: one subtest per scenario, named after it, grouped by requirement.
 
 const gesturesPath = "/api/news/gestures"

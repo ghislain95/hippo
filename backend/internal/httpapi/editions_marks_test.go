@@ -12,7 +12,7 @@ import (
 	"github.com/ghislain95/hippo/backend/internal/store/storetest"
 )
 
-// The tests of this file follow openspec/changes/edition-redesign/specs/edition-reading/spec.md, for
+// The tests of this file follow openspec/specs/edition-reading/spec.md, for
 // the state of the events: one subtest per scenario, named after it, grouped by requirement. The
 // scenarios it modifies of the editions as a whole are in editions_test.go.
 
