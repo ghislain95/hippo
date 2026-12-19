@@ -175,6 +175,16 @@ Contrasts computed from `app/src/ui/theme/tokens.json` with WCAG 2.2 relative lu
 
 Migration `00029`, contract `0.20.0`, copy version 8, story E9-07: those of `main` on 19 December 2026. Before the merge, `git fetch` and take the next free ones from `main` and from the open pull requests (rename the migration file, `latestVersion`, `SCHEMA_VERSION`, the contract version, the tests that name them).
 
+## Implementation notes (2026-12-19, backend)
+
+Where the backend departs from, or settles, what is written above:
+
+- **`httpapi/body.go` too**: « refused before by `strictJSONBodies` » (D3) needs the operation registered there, as `setEditionGestures` is: `setItemGesturesPattern` (`PUT /api/item-gestures`) in `strictBodies`, `nonNullMembers`, `requiredMembers` and `nullRefused`; `body_internal_test.go` gains its line in `TestStrictJSONBodiesMemberNames`. « What it touches » did not list the file.
+- **Generated enum names** (D3, task 1.2): oapi-codegen v2.8.1 gives `ItemGestureActionRead`, `…Pin`, `…Annotate`, `…Correct`, `…None`; no constant of another enum is renamed (`api.gen.go` gains lines only).
+- **Store constants**: `store.ItemGestureRead`, `ItemGesturePin`, `ItemGestureAnnotate`, `ItemGestureCorrect`, `ItemGestureNone`, beside the edition's `GestureRead`…`GestureNone`, which keep their names.
+- **Tests beyond the scenarios**: `store/item_gestures_test.go` (defaults, each user their own, an edition's action refused, the edition's setting untouched) and `store/migrations_reading_gestures_test.go` (the `CHECK` on each side, nothing else changed, the sequence untouched, an older binary applies nothing); in `httpapi/item_gestures_test.go`, a subtest beside the scenarios refuses `null`, an empty body, a doubled member and a member in another case, and checks that a body sent twice answers the same. The isolation sweep gives the other user a setting of « À lire » of their own (`correct`, `annotate`) and reads it in each state it compares.
+- **Wiring**: `ItemGestures` is placed in `httpapi.Options`, `handlers`, `cmd/hippo/main.go` and the test server where a comment or a longer key isolates it, so that gofmt realigns no existing line.
+
 ## Adversarial pass (2026-12-19)
 
 | # | Objection | Class | Resolution |

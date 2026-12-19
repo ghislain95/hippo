@@ -279,6 +279,39 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/item-gestures": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The swipe setting of « À lire »
+         * @description The action of each side of a swipe on a card of « À lire » (RG-135). A user who never
+         *     changed it gets `right` `read` and `left` `pin`. One setting for every iPhone of the
+         *     user, apart from the setting of the editions (`getEditionGestures`) and from
+         *     `syncChanges`.
+         */
+        get: operations["getItemGestures"];
+        /**
+         * Change the swipe setting of « À lire »
+         * @description Replaces the setting whole, both sides at once (RG-135); the same action may be on both
+         *     sides. The same body sent again answers the same. The setting of the editions is left as
+         *     it is. The app changes it online only.
+         *
+         *     Refusals: `400 about:blank` for a body that breaks this contract (a side missing or
+         *     `null`, an action that is not one of the five, an undeclared member). Nothing is written
+         *     then.
+         */
+        put: operations["setItemGestures"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/assets/{asset_id}": {
         parameters: {
             query?: never;
@@ -1704,6 +1737,16 @@ export interface components {
             read_progress?: number;
             read_status?: components["schemas"]["ForcedReadStatus"];
         };
+        /** @description The action of each side of a swipe on a card of « À lire » (RG-135). */
+        ItemGestures: {
+            right: components["schemas"]["ItemGestureAction"];
+            left: components["schemas"]["ItemGestureAction"];
+        };
+        /**
+         * @description `read` toggles read and unread (RG-75), `pin` pins or unpins (RG-77), `annotate` opens the annotations (RG-78), `correct` opens the correction of the type, the category and the tags (RG-60), `none` leaves the side still (RG-135).
+         * @enum {string}
+         */
+        ItemGestureAction: "read" | "pin" | "annotate" | "correct" | "none";
         Category: {
             /** Format: int64 */
             id: number;
@@ -3046,6 +3089,58 @@ export interface operations {
             404: components["responses"]["NotFound"];
             /** @description `private-item`, `not-retryable`. */
             409: components["responses"]["Problem"];
+        };
+    };
+    getItemGestures: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The setting. */
+            200: {
+                headers: {
+                    /** @description Always `no-store`. */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemGestures"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setItemGestures: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ItemGestures"];
+            };
+        };
+        responses: {
+            /** @description The setting, stored. */
+            200: {
+                headers: {
+                    /** @description Always `no-store`. */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemGestures"];
+                };
+            };
+            /** @description `about:blank` for a body that breaks this contract. */
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Unauthorized"];
         };
     };
     getAsset: {

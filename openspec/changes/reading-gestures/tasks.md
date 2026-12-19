@@ -4,15 +4,15 @@ Tests first: each scenario is one test, written, seen failing, then made to pass
 
 ## 1. Vocabulary, contract and migration
 
-- [ ] 1.1 `docs/glossary.md`: « Gestes de « À lire » » and the retouch of « Gestes de l'édition » (design « Vocabulary »). RG-135 and E9-07 are already in `docs/metier.md` and `docs/backlog.md`. Verify `make check-docs`.
-- [ ] 1.2 `api/openapi.yaml` (D1, D3): path `/api/item-gestures`, `getItemGestures`, `setItemGestures` (tag `items`, `no-store`, `400 about:blank`, `401`), schemas `ItemGestures`, `ItemGestureAction`; version 0.20.0. `make generate`, `make lint-api`, `make check-generated`; `httpapi/stubs.go` answers both `501` until group 2. If oapi-codegen renames constants of another enum, follow it in the code that uses them and write it in `design.md` (D3).
-- [ ] 1.3 `backend/internal/store/migrations/00029_reading_gestures.sql` (D2) and `latestVersion`. Test on the pinned driver: the `CHECK` refuses an unknown action (`keep`) on each side.
+- [x] 1.1 `docs/glossary.md`: « Gestes de « À lire » » and the retouch of « Gestes de l'édition » (design « Vocabulary »). RG-135 and E9-07 are already in `docs/metier.md` and `docs/backlog.md`. Verify `make check-docs`.
+- [x] 1.2 `api/openapi.yaml` (D1, D3): path `/api/item-gestures`, `getItemGestures`, `setItemGestures` (tag `items`, `no-store`, `400 about:blank`, `401`), schemas `ItemGestures`, `ItemGestureAction`; version 0.20.0. `make generate`, `make lint-api`, `make check-generated`; `httpapi/stubs.go` answers both `501` until group 2. If oapi-codegen renames constants of another enum, follow it in the code that uses them and write it in `design.md` (D3).
+- [x] 1.3 `backend/internal/store/migrations/00029_reading_gestures.sql` (D2) and `latestVersion`. Test on the pinned driver: the `CHECK` refuses an unknown action (`keep`) on each side.
 
 ## 2. Backend: the setting of « À lire »
 
-- [ ] 2.1 Write the failing tests in `httpapi/item_gestures_test.go`: the scenario of « The swipe setting of « À lire » is read from the server », the two of « … is changed whole », the one of « … is apart from the setting of the edition », the one of « … of another user is out of reach »; `getItemGestures` and `setItemGestures` in `operations_test.go` and in the isolation sweep (D13).
-- [ ] 2.2 `store/item_gestures.go` (`ItemGestures`, `SetItemGestures`, `DefaultItemGestures`), interface `ItemGestureSettings` and option in `httpapi/server.go`, the two handlers in `httpapi/gestures.go`, the store wired in `cmd/hippo/main.go` and in the test server; stubs removed. Tests of 2.1 green.
-- [ ] 2.3 `docs/spec-v1.md` (« Modèle de données »: `item_gestures`; « API REST »: the line of `/api/item-gestures` and its detail). `make check-backend`, `code-reviewer` on the slice, then the commit.
+- [x] 2.1 Write the failing tests in `httpapi/item_gestures_test.go`: the scenario of « The swipe setting of « À lire » is read from the server », the two of « … is changed whole », the one of « … is apart from the setting of the edition », the one of « … of another user is out of reach »; `getItemGestures` and `setItemGestures` in `operations_test.go` and in the isolation sweep (D13).
+- [x] 2.2 `store/item_gestures.go` (`ItemGestures`, `SetItemGestures`, `DefaultItemGestures`), interface `ItemGestureSettings` and option in `httpapi/server.go`, the two handlers in `httpapi/gestures.go`, the store wired in `cmd/hippo/main.go` and in the test server; stubs removed. Tests of 2.1 green.
+- [x] 2.3 `docs/spec-v1.md` (« Modèle de données »: `item_gestures`; « API REST »: the line of `/api/item-gestures` and its detail). `make check-backend`, `code-reviewer` on the slice, then the commit.
 
 ## 3. App: one setting stack for both kinds
 

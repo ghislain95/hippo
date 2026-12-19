@@ -469,6 +469,13 @@ L'`id` d'un événement le nomme dans l'API (`EditionStory.id`), avec le jour et
 | user_id | TEXT | Clé primaire et propriétaire |
 | right_action, left_action | TEXT | Action du balayage vers la droite et vers la gauche : `read`, `keep`, `follow`, `dismiss` ou `none`. Nommées ainsi parce que `RIGHT` et `LEFT` sont des mots réservés de SQLite |
 
+**item_gestures** — les **gestes de « À lire »** d'un utilisateur (RG-135), créée par E9-07 (change `reading-gestures`, migration `00029_reading_gestures.sql`). Une ligne pour un utilisateur qui a changé le réglage ; sans ligne, les valeurs par défaut : `read` à droite, `pin` à gauche. `STRICT, WITHOUT ROWID`, non synchronisée. À part d'`edition_gestures` : les actions des deux réglages diffèrent.
+
+| Champ | Type | Rôle |
+| --- | --- | --- |
+| user_id | TEXT | Clé primaire et propriétaire |
+| right_action, left_action | TEXT | Action du balayage d'une carte vers la droite et vers la gauche : `read`, `pin`, `annotate`, `correct` ou `none`. Nommées comme celles d'`edition_gestures` |
+
 **edition_calls** — les **appels d'édition** (RG-121, [ADR-0044](adr/0044-edition-en-appels-directs.md)), créée par E8-02 (change `news-writing`, migration `00019_edition_calls.sql`). Une ligne par appel, écrite **avant** son départ, pour le plafond des éditions et la [dépense du mois](#tokens-et-coût). Non synchronisée.
 
 | Champ | Type | Rôle |
@@ -1290,6 +1297,7 @@ Le contrat fait foi : `api/openapi.yaml` ([ADR-0017](adr/0017-contrat-openapi.md
 | DELETE | /api/items/{item_id} | Supprimer pour de bon (RG-79) : `204`, aussi pour un élément déjà supprimé et pas encore purgé ; `404` pour un élément inconnu, purgé ou d'un autre utilisateur ([détail](#supprimer-un-élément)) |
 | POST | /api/items/{item_id}/analyze | Analyse immédiate, synchrone ([détail](#analyse-immédiate)) : `200` avec l'élément quelle que soit l'issue de la réponse de l'IA ; `409` `private-item`, `link-only-item`, `not-ready`, `already-submitted`, `analysis-busy`, `budget-exceeded` ; `503 analysis-unavailable`. Non idempotente (ci-dessous) |
 | POST | /api/items/{item_id}/retry | « Relancer » : remettre un élément `failed`, ou `analyzed` pour sa réanalyse, dans la file de la nuit ([détail](#relancer)) ; `200` avec l'élément ; `409` `private-item`, `not-retryable` |
+| GET, PUT | /api/item-gestures | Gestes de « À lire » : l'action de chaque côté du balayage d'une carte, `{right, left}` ; le changer en entier : `200` ; `400` ([détail](#gestes-de--à-lire-)) |
 | GET | /api/assets/{asset_id} | Récupérer une image, intacte, à son propriétaire seul (voir ci-dessous) |
 | GET | /api/review | Éléments analysés depuis la dernière revue, propositions, dates ; en une seule réponse ([détail](#revue)) |
 | POST | /api/review/done | Marquer la revue comme faite ; corps `{reviewed_until}`, réponse `200` avec la date enregistrée ; corps hors contrat : `400 about:blank` ([détail](#revue)) |
@@ -1368,6 +1376,14 @@ E4-04, change `edit-and-delete` (2 décembre 2026). Les règles vivent dans `edi
 - **Rien d'autre ne change** : statut de traitement, fiche, privé, `user_edited` ; un élément privé se lit comme un autre (RG-11, RG-61). Rien n'est mis en file d'analyse.
 - Un élément inconnu, supprimé ou d'un autre utilisateur répond `404` (RG-90).
 - Log `update reading` en debug : l'id de l'élément et le nom des membres reçus, jamais la position.
+
+### Gestes de « À lire »
+
+E9-07, change `reading-gestures` (19 décembre 2026). Le stockage est `store.ItemGestures` et `store.SetItemGestures`, sans service : aucune règle au-delà des valeurs par défaut et du `CHECK` de la table ; les réponses exactes, dans le contrat (`getItemGestures`, `setItemGestures`).
+
+- **Le réglage** (`GET`, `PUT /api/item-gestures`, `{right, left}`) : l'action de chaque côté du balayage d'une carte du bloc « À lire », parmi `read`, `pin`, `annotate`, `correct`, `none` ; `read` et `pin` pour qui ne l'a jamais changé (RG-135). Le `PUT` remplace les deux côtés, en une requête (`INSERT … ON CONFLICT`) ; la même action peut être des deux côtés. Un côté manquant, nul, une action inconnue (`keep`, une action de l'édition, en est une) ou un membre de plus : `400 about:blank`, rien d'écrit. Les deux réponses portent `Cache-Control: no-store`.
+- **À part** : un réglage par utilisateur, pour tous ses iPhone, à part de `/api/sync` et des [gestes de l'édition](#lire-une-édition) ; changer l'un laisse l'autre tel quel. La route est à la racine de `/api`, et non sous `/api/items/`, pour que `gestures` ne soit jamais lu comme un `item_id` : un serveur plus ancien la répond `404` comme toute route inconnue.
+- Rien n'est envoyé à l'IA ; les handlers ne loguent que leur statut.
 
 ### Supprimer un élément
 

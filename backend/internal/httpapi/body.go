@@ -51,6 +51,7 @@ var strictBodies = map[string]func() any{
 	changeFollowPattern:          func() any { return &FollowChange{} },
 	markEditionStoryPattern:      func() any { return &EditionStoryChange{} },
 	setEditionGesturesPattern:    func() any { return &EditionGestures{} },
+	setItemGesturesPattern:       func() any { return &ItemGestures{} },
 }
 
 // strictBody returns an empty value of the JSON body declared for the operation pattern, or
@@ -109,7 +110,7 @@ func nonNullMembers(pattern string) []string {
 		return []string{"stopped"}
 	case markEditionStoryPattern:
 		return []string{"made_at", "read", "dismissed"}
-	case setEditionGesturesPattern:
+	case setEditionGesturesPattern, setItemGesturesPattern:
 		return []string{"right", "left"}
 	default:
 		return nil
@@ -139,7 +140,7 @@ func requiredMembers(pattern string) []string {
 	case markEditionStoryPattern:
 		// A missing made_at decodes to the zero date, which names no edition.
 		return []string{"made_at"}
-	case setEditionGesturesPattern:
+	case setEditionGesturesPattern, setItemGesturesPattern:
 		// A missing side decodes to "", refused by its form too.
 		return []string{"right", "left"}
 	}
@@ -151,7 +152,7 @@ func requiredMembers(pattern string) []string {
 // take it up again (news-follow).
 func nullRefused(pattern string) bool {
 	return pattern == followEventPattern || pattern == changeFollowPattern ||
-		pattern == markEditionStoryPattern || pattern == setEditionGesturesPattern
+		pattern == markEditionStoryPattern || pattern == setEditionGesturesPattern || pattern == setItemGesturesPattern
 }
 
 // errMissingMember reports a required member that is absent or the empty string.
@@ -456,6 +457,8 @@ const (
 	// The marks of the events and the swipe setting (edition-redesign, E8-07).
 	markEditionStoryPattern   = "PATCH " + editionsPath + "/{date}/stories/{story_id}"
 	setEditionGesturesPattern = "PUT " + gesturesPath
+	// The swipe setting of « À lire » (reading-gestures, E9-07).
+	setItemGesturesPattern = "PUT " + itemGesturesPath
 	// analyzeItemPattern waits for a direct call to the AI service: up to a few minutes.
 	analyzeItemPattern = "POST /api/items/{item_id}/analyze"
 	// exportPattern streams an archive for as long as bytes flow (markdown-export, E4-10). It

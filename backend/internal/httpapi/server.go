@@ -88,6 +88,14 @@ type Editions interface {
 	SetGestures(ctx context.Context, userID string, g store.EditionGestures) (store.EditionGestures, error)
 }
 
+// ItemGestureSettings reads and changes the swipe setting of « À lire » of a user (internal/store,
+// *store.Store): the handlers check the form of a gesture and map it, no rule lives here
+// (reading-gestures design D2, D3).
+type ItemGestureSettings interface {
+	ItemGestures(ctx context.Context, userID string) (store.ItemGestures, error)
+	SetItemGestures(ctx context.Context, userID string, g store.ItemGestures) (store.ItemGestures, error)
+}
+
 // Watch reads and changes the topics and the sources a user follows (internal/news, *news.Choices):
 // the handlers map its rows and refusals, no rule lives here (news-sources design D6). Not
 // NewsChoices, the name of the contract's schema.
@@ -168,6 +176,8 @@ type Options struct {
 	Categories Categories
 	Stats      Statistics
 	Export     Exporter
+	// ItemGestures is the swipe setting of « À lire » (reading-gestures).
+	ItemGestures ItemGestureSettings
 	// ExportIdleTimeout aborts an export after this long without a byte accepted by the client,
 	// and ExportMaxDuration at this long after its start (markdown-export design D9); zero means
 	// 2 minutes and 2 hours.
@@ -194,7 +204,7 @@ func newServer(opts Options, serve func(*handlers) StrictServerInterface) http.H
 	handlers := &handlers{
 		store: opts.Store, capture: opts.Capture, assets: opts.Assets, items: opts.Items, library: opts.Library,
 		reviews: opts.Reviews, editions: opts.Editions, shopping: opts.Shopping, follows: opts.Follows, watch: opts.Watch,
-		categories: opts.Categories, stats: opts.Stats, export: opts.Export, exportLimits: limits,
+		categories: opts.Categories, stats: opts.Stats, export: opts.Export, exportLimits: limits, itemGestures: opts.ItemGestures,
 		analyses: opts.Analyses, assetFiles: opts.AssetFiles, logger: opts.Logger, version: opts.Version,
 	}
 	strict := NewStrictHandlerWithOptions(serve(handlers), nil, StrictHTTPServerOptions{
@@ -261,6 +271,8 @@ type handlers struct {
 	categories Categories
 	stats      Statistics
 	export     Exporter
+	// itemGestures is the swipe setting of « À lire » (reading-gestures).
+	itemGestures ItemGestureSettings
 	// exportLimits are the deadlines of an export (markdown-export design D9).
 	exportLimits exportLimits
 	analyses     Analyses

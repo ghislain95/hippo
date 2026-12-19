@@ -315,6 +315,9 @@ func runWith(ctx context.Context, args []string, getenv func(string) string, std
 		Categories: classification.NewService(st, logger),
 		// The statistics compare the month's spend to the very budget of the analysis guards.
 		Stats: stats.NewService(st, stats.Config{Now: time.Now, Location: paris, BudgetUSD: cfg.MonthlyBudgetUSD}),
+		// The swipe setting of « À lire », straight from the store: no rule beyond its defaults
+		// (reading-gestures design D2).
+		ItemGestures: st,
 		// The archive is named after the Paris date and reads the image files through the
 		// assets directory's os.Root; its deadlines are httpapi's defaults (markdown-export D9, D12).
 		Export: export.NewService(st, assets, export.Config{
