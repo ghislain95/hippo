@@ -1,25 +1,19 @@
 import { useEffect, useLayoutEffect, useState } from 'react';
 import { AccessibilityInfo, type ViewInstance } from 'react-native';
 
-/**
- * A line of a card, named by its event's identifier; an older server gives none, and its edition
- * never changes once made: its place then.
- */
-export const lineKey = (story: { id?: number }, index: number): string =>
-  story.id === undefined ? `@${index}` : String(story.id);
-
-/** The most lines a card draws: 10 events, all shown, or 10 next steps. */
+/** The most lines a list draws: a card of the edition, 10 events, all shown, or 10 next steps. */
 const MOST = 10;
 
 type LineRef = (view: ViewInstance | null) => void;
 
 /**
- * VoiceOver's focus in a card of the edition (RG-122, RG-133): once the others are shown, on the
- * first of them (`firstOther`); once an event is dismissed here, on the line that took its place,
- * or on « N écartées · Revoir » when it was the last. `keys` names the lines drawn, in order: a
- * folded section keeps its number of lines, the dismissed one gives way to the next. The focus is
- * given at the first change of the lines after the dismissal, or not at all: nothing waits. The
- * same callbacks at each render, for the memoised lines.
+ * VoiceOver's focus in a list whose lines can leave it (RG-122, RG-133; reading-gestures design
+ * D8): once more lines are shown, on the first of them (`firstOther`); once a line left the list
+ * here (an event dismissed), on the line that took its place, or on the end line (`endLine`, « N
+ * écartées · Revoir ») when it was the last. `keys` names the lines drawn, in order, each without a
+ * space: a folded list keeps its number of lines, the one that left gives way to the next. The
+ * focus is given at the first change of the lines after the leaving, or not at all: nothing waits.
+ * The same callbacks at each render, for the memoised lines.
  */
 export function useLineFocus(keys: readonly string[], firstOther: number | null) {
   const [focus] = useState(createLineFocus);
@@ -38,7 +32,7 @@ export function useLineFocus(keys: readonly string[], firstOther: number | null)
     return target === null ? undefined : focusLater(target);
   }, [drawn, focus]);
 
-  return { lines: focus.lines, dismissedAt: focus.dismissed, endLine: focus.end };
+  return { lines: focus.lines, leftAt: focus.left, endLine: focus.end };
 }
 
 /** What the focus needs, held outside React: views and a gesture, no drawing depends on them. */
@@ -46,14 +40,14 @@ function createLineFocus() {
   const views: (ViewInstance | null)[] = [];
   let endView: ViewInstance | null = null;
   let keys: readonly string[] = [];
-  /** The line just dismissed, and where it was. */
+  /** The line that just left, and where it was. */
   let pending: { key: string; index: number } | null = null;
 
   return {
     lines: Array.from({ length: MOST * 2 }, (_, index): LineRef => (view) => {
       views[index] = view;
     }),
-    dismissed: Array.from({ length: MOST * 2 }, (_, index) => () => {
+    left: Array.from({ length: MOST * 2 }, (_, index) => () => {
       const key = keys[index];
       pending = key === undefined ? null : { key, index };
     }),
@@ -64,7 +58,7 @@ function createLineFocus() {
       keys = now;
     },
     line: (index: number) => views[index] ?? null,
-    /** The view to focus once the lines changed after a dismissal; null otherwise. */
+    /** The view to focus once the lines changed after a line left; null otherwise. */
     afterChange: (now: readonly string[]): (() => ViewInstance | null) | null => {
       const was = pending;
       pending = null;

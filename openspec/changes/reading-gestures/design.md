@@ -198,6 +198,18 @@ Where group 3 departs from, or settles, D4 and D5:
 - **Test fixtures**: `FakeGestures<T>` is generic, `h.server.itemGestures` answers `/api/item-gestures` to the sync (`404` without `kept`); `testing/fakeItemGestures.ts` (`app.itemGestures`) holds the setting the app's client changes; `renderApp({ itemGestures, itemGestureServer })`; `asVersion7` moves the edition's row back into `gesture_setting`, and `asVersion6` goes through it.
 - **Tests beyond the scenarios**: a refused token asks neither setting; the edition's setting without answer does not keep the other from arriving; an answer of « À lire » with an edition's action is not stored; a change of the edition does not discard a read of « À lire » (counters per kind); a full resync keeps the setting of « À lire »; a version-7 copy without any setting holds both defaults; one setting write at a time across both sections; `gesture-side` without a kind, with an unknown kind, or an unknown side goes back to Réglages.
 
+## Implementation notes (2026-12-19, swipe in `ui/`)
+
+Where group 4 departs from, or settles, D6 and D8:
+
+- **Merged, not rebased** (task 4.1): `main` with `app-display-touch-ups` (PR #112, the haptic tick of `useSwipe`) was merged into this branch (dd86210) before the `git mv`; the hook keeps its signature, its options and its haptic, only its doc comment changes.
+- **`lineKey` lives in `features/edition/stories.ts`**, beside the other pure rules of an event; `useLineFocus` now speaks of a line that left (`leftAt`, `left`) and says that a key holds no space (it joins them).
+- **`SwipeShape` is exported** beside `SwipeAction`; `StoryAction` is `SwipeAction & { key, gesture, title, colour, reason, later? }`, its `colour` narrowed to the three it uses. The moving view gets `testID="swipe-moving"`, which the unit tests read; the line's styles are those of before, in an array.
+- **Test helpers**: `src/testing/swipe.ts` holds `swipeHostOf`, `startSwipe`, `moveSwipe`, `releaseSwipe`, `interruptSwipe`, `underSwipe`, `offsetOf` and `SWIPE_WIDTH` (the former `LINE_WIDTH`, which no test imported); `swipe(title, side, share)` stays in `features/edition/__fixtures__/edition.ts`, since it finds a line by its event's title. `gestures.test.tsx` changes its imports and the grouping of its scenarios (below).
+- **Scenario names**: in `gestures.test.tsx`, « A previous morning is swiped too » and « An older server offers no mark » now sit under « The setting of the edition swipes the lines of an edition only »; « À lire has no swipe » stays alone under the removed requirement until task 5.4 replaces it.
+- **Tests beyond 4.2**: `storyActions.test.ts` « only « Pas pour moi » takes the line out of its card » (`leaves` is data now); `ui/SwipeRow.test.tsx` adds, beside the three of the shape `card`, a card whose action stays coming back, one whose action leaves staying out, one whose leaving action fails coming back, and the line's hairline and surface. The three tests of the shape fail on the former drawing. A native-driver offset is read again only at the next render: a card that left is checked by what still shows under it, not by `offsetOf`.
+- **Doc**: `docs/dev/testing.md` (« Glisser ») follows the helpers to `src/testing/swipe.ts`, beside `conventions-app.md` (task 4.3).
+
 ## Adversarial pass (2026-12-19)
 
 | # | Objection | Class | Resolution |

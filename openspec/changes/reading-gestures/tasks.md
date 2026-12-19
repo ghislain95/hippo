@@ -23,9 +23,9 @@ Tests first: each scenario is one test, written, seen failing, then made to pass
 
 ## 4. App: the swipe shared in `ui/`
 
-- [ ] 4.1 `git fetch`; if `ui-touch-ups` is merged, rebase this branch on `main` first. `git mv` `features/edition/useSwipe.ts` → `ui/useSwipe.ts` without changing its signature nor its options (D6); `SwipeRow` → `ui/SwipeRow.tsx`, generic (`SwipeAction`, `shape`); `StoryAction.leaves`; `features/edition/useLineFocus.ts` → `ui/useLineFocus.ts` (`dismissedAt` → `leftAt`, `lineKey` stays); swipe test helpers → `src/testing/swipe.ts`. Every test of `features/edition` and `features/follow` still green, among them the scenarios of `edition-gestures` (« A previous morning is swiped too », « An older server offers no mark » now under « The setting of the edition swipes the lines of an edition only »).
-- [ ] 4.2 Unit tests of `SwipeRow` shape `card`: radius on the outer and the moving view, no hairline, no own background (D6).
-- [ ] 4.3 `docs/dev/conventions-app.md` (« Glisser une ligne »: the module in `ui/`, the shapes, `useLineFocus`; « Organisation » if it names the edition's swipe). `make check-app`, `code-reviewer` on the slice, then the commit.
+- [x] 4.1 `git fetch`; if `ui-touch-ups` is merged, rebase this branch on `main` first. `git mv` `features/edition/useSwipe.ts` → `ui/useSwipe.ts` without changing its signature nor its options (D6); `SwipeRow` → `ui/SwipeRow.tsx`, generic (`SwipeAction`, `shape`); `StoryAction.leaves`; `features/edition/useLineFocus.ts` → `ui/useLineFocus.ts` (`dismissedAt` → `leftAt`, `lineKey` stays); swipe test helpers → `src/testing/swipe.ts`. Every test of `features/edition` and `features/follow` still green, among them the scenarios of `edition-gestures` (« A previous morning is swiped too », « An older server offers no mark » now under « The setting of the edition swipes the lines of an edition only »).
+- [x] 4.2 Unit tests of `SwipeRow` shape `card`: radius on the outer and the moving view, no hairline, no own background (D6).
+- [x] 4.3 `docs/dev/conventions-app.md` (« Glisser une ligne »: the module in `ui/`, the shapes, `useLineFocus`; « Organisation » if it names the edition's swipe). `make check-app`, `code-reviewer` on the slice, then the commit.
 
 ## 5. App: the cards of « À lire »
 

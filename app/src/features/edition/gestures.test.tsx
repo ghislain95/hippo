@@ -27,19 +27,22 @@ import {
   settle,
   type App,
 } from '@/testing/renderApp';
+import {
+  interruptSwipe,
+  moveSwipe,
+  offsetOf,
+  releaseSwipe,
+  startSwipe,
+  underSwipe,
+} from '@/testing/swipe';
 import tokens from '@/ui/theme/tokens.json';
 
 import {
   aStory,
   DAY,
   hasDot,
-  interruptSwipe,
-  moveSwipe,
-  offsetOf,
   pressUndo,
-  releaseSwipe,
   showEdition,
-  startSwipe,
   stories,
   story,
   storyTitles,
@@ -48,7 +51,6 @@ import {
   toastText,
   today,
   top,
-  underSwipe,
 } from './__fixtures__/edition';
 import {
   accepts,
@@ -567,7 +569,7 @@ describe('VoiceOver reaches every action without a swipe', () => {
   });
 });
 
-describe('Swipes are offered in the list of an edition only', () => {
+describe('The setting of the edition swipes the lines of an edition only', () => {
   test('A previous morning is swiped too', async () => {
     const app = await showEdition([
       anEdition(DAY),
@@ -586,22 +588,6 @@ describe('Swipes are offered in the list of an edition only', () => {
     ]);
   });
 
-  test('À lire has no swipe', async () => {
-    const app = await showEdition(
-      { general: stories(1) },
-      {
-        content: {
-          items: [anItem({ title: 'Élément à lire', fiche: genericFiche('Le budget est voté.') })],
-        },
-      },
-    );
-    const card = today().getByRole('button', { name: /^Élément à lire/ });
-
-    expect(await startSwipe(card, 'right', 0.5)).toBe(false);
-    expect(await app.marks.all()).toEqual([]);
-    expect(await app.queue.pending()).toEqual([]);
-  });
-
   test('An older server offers no mark', async () => {
     const app = await showEdition({
       // As a server older than the marks answers them.
@@ -618,5 +604,25 @@ describe('Swipes are offered in the list of an edition only', () => {
 
     expect(app.pathname()).toBe(`/editions/${DAY}/@0`);
     expect(top().getByRole('header', { name: 'Actualité 1' })).toBeVisible();
+  });
+});
+
+// The requirement this scenario belongs to is removed by reading-gestures: it holds until the cards
+// of « À lire » swipe, then gives way to « À lire does not use the setting of the edition ».
+describe('Swipes are offered in the list of an edition only', () => {
+  test('À lire has no swipe', async () => {
+    const app = await showEdition(
+      { general: stories(1) },
+      {
+        content: {
+          items: [anItem({ title: 'Élément à lire', fiche: genericFiche('Le budget est voté.') })],
+        },
+      },
+    );
+    const card = today().getByRole('button', { name: /^Élément à lire/ });
+
+    expect(await startSwipe(card, 'right', 0.5)).toBe(false);
+    expect(await app.marks.all()).toEqual([]);
+    expect(await app.queue.pending()).toEqual([]);
   });
 });

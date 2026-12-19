@@ -54,9 +54,10 @@ export type Swipe = {
 };
 
 /**
- * Swiping a row of an edition sideways (edition-redesign design D8), with React Native alone, as
- * « Organiser » drags (`useDrag`): no other module of the app knows how the touch is followed, so
- * that another engine would change this file only. The row takes the touch in the capture phase,
+ * Swiping a row sideways (edition-redesign design D8), with React Native alone, as « Organiser »
+ * drags (`useDrag`): no other module of the app knows how the touch is followed, so that another
+ * engine would change this file only. `SwipeRow` draws it, for a line of an edition and a card of
+ * « À lire » alike (reading-gestures design D6). The row takes the touch in the capture phase,
  * once the finger went sideways, never gives it back, and stops the scroll of the screen meanwhile
  * (`useScrollLock`): React Native blocks a native scroll only when the responder is an ancestor of
  * the scroll view. To be seen again on the simulator at each update of React Native.
