@@ -57,6 +57,9 @@ var implementedOperations = map[string]bool{
 	"markEditionStory":   true,
 	"getEditionGestures": true,
 	"setEditionGestures": true,
+	// reading-gestures (E9-07)
+	"getItemGestures": true,
+	"setItemGestures": true,
 	// shopping-list (E7-05)
 	"getShoppingList":    true,
 	"changeShoppingList": true,

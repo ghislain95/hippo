@@ -16,6 +16,7 @@ import {
 } from '@/features/offline/__fixtures__/builders';
 import { syncLast, tearDown } from '@/features/offline/__fixtures__/harness';
 import type { LibraryEntry } from '@/features/offline/queries';
+import { DEFAULT_GESTURES } from '@/features/offline/useGestures';
 import { categoryIconIn, within } from '@/testing/renderApp';
 import tokens from '@/ui/theme/tokens.json';
 
@@ -31,7 +32,9 @@ const DEV = aCategory(1, 'Dev');
 const JAVA = aCategory(2, 'Java & Spring', { parent_id: 1 });
 const ARTICLE = aContentType('tech_article', 'Article technique');
 
-const card = (entry: LibraryEntry) => <ItemCard entry={entry} />;
+const card = (entry: LibraryEntry) => (
+  <ItemCard entry={entry} gestures={DEFAULT_GESTURES.item} reducedMotion={false} />
+);
 
 const showCards = (items: Item[], categories: Category[] = [], contentTypes: ContentType[] = []) =>
   showEntries({ items, categories, contentTypes }, card);

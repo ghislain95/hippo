@@ -700,6 +700,33 @@ func (e HealthStatus) Valid() bool {
 	}
 }
 
+// Defines values for ItemGestureAction.
+const (
+	ItemGestureActionAnnotate ItemGestureAction = "annotate"
+	ItemGestureActionCorrect  ItemGestureAction = "correct"
+	ItemGestureActionNone     ItemGestureAction = "none"
+	ItemGestureActionPin      ItemGestureAction = "pin"
+	ItemGestureActionRead     ItemGestureAction = "read"
+)
+
+// Valid indicates whether the value is a known member of the ItemGestureAction enum.
+func (e ItemGestureAction) Valid() bool {
+	switch e {
+	case ItemGestureActionAnnotate:
+		return true
+	case ItemGestureActionCorrect:
+		return true
+	case ItemGestureActionNone:
+		return true
+	case ItemGestureActionPin:
+		return true
+	case ItemGestureActionRead:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ItemKind.
 const (
 	ItemKindImage ItemKind = "image"
@@ -1889,6 +1916,18 @@ type Item struct {
 	UserNote nullable.Nullable[string] `json:"user_note"`
 }
 
+// ItemGestureAction `read` toggles read and unread (RG-75), `pin` pins or unpins (RG-77), `annotate` opens the annotations (RG-78), `correct` opens the correction of the type, the category and the tags (RG-60), `none` leaves the side still (RG-137).
+type ItemGestureAction string
+
+// ItemGestures The action of each side of a swipe on a card of « À lire » (RG-137).
+type ItemGestures struct {
+	// Left `read` toggles read and unread (RG-75), `pin` pins or unpins (RG-77), `annotate` opens the annotations (RG-78), `correct` opens the correction of the type, the category and the tags (RG-60), `none` leaves the side still (RG-137).
+	Left ItemGestureAction `json:"left"`
+
+	// Right `read` toggles read and unread (RG-75), `pin` pins or unpins (RG-77), `annotate` opens the annotations (RG-78), `correct` opens the correction of the type, the category and the tags (RG-60), `none` leaves the side still (RG-137).
+	Right ItemGestureAction `json:"right"`
+}
+
 // ItemKind What was captured (glossary "Forme de l'élément").
 type ItemKind string
 
@@ -2560,6 +2599,9 @@ type FollowEventJSONRequestBody = NewFollow
 // ChangeFollowJSONRequestBody defines body for ChangeFollow for application/json ContentType.
 type ChangeFollowJSONRequestBody = FollowChange
 
+// SetItemGesturesJSONRequestBody defines body for SetItemGestures for application/json ContentType.
+type SetItemGesturesJSONRequestBody = ItemGestures
+
 // CreateItemJSONRequestBody defines body for CreateItem for application/json ContentType.
 type CreateItemJSONRequestBody = CaptureRequest
 
@@ -2978,6 +3020,12 @@ type ServerInterface interface {
 	// ChangeFollow Stop or take up again a followed event
 	// (PATCH /api/follows/{follow_id})
 	ChangeFollow(w http.ResponseWriter, r *http.Request, followId FollowId)
+	// GetItemGestures The swipe setting of « À lire »
+	// (GET /api/item-gestures)
+	GetItemGestures(w http.ResponseWriter, r *http.Request)
+	// SetItemGestures Change the swipe setting of « À lire »
+	// (PUT /api/item-gestures)
+	SetItemGestures(w http.ResponseWriter, r *http.Request)
 	// ListItems List, filter and search items
 	// (GET /api/items)
 	ListItems(w http.ResponseWriter, r *http.Request, params ListItemsParams)
@@ -3477,6 +3525,34 @@ func (siw *ServerInterfaceWrapper) ChangeFollow(w http.ResponseWriter, r *http.R
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ChangeFollow(w, r, followId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetItemGestures operation middleware
+func (siw *ServerInterfaceWrapper) GetItemGestures(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetItemGestures(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetItemGestures operation middleware
+func (siw *ServerInterfaceWrapper) SetItemGestures(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetItemGestures(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -4412,6 +4488,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/follows", wrapper.FollowEvent)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/follows/{follow_id}", wrapper.GetFollow)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/api/follows/{follow_id}", wrapper.ChangeFollow)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/item-gestures", wrapper.GetItemGestures)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/item-gestures", wrapper.SetItemGestures)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/items", wrapper.ListItems)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/items", wrapper.CreateItem)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/items/{item_id}", wrapper.DeleteItem)
@@ -5817,6 +5895,117 @@ func (response ChangeFollow409ApplicationProblemPlusJSONResponse) VisitChangeFol
 	}
 	w.Header().Set("Content-Type", "application/problem+json")
 	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetItemGesturesRequestObject struct {
+}
+
+type GetItemGesturesResponseObject interface {
+	VisitGetItemGesturesResponse(w http.ResponseWriter) error
+}
+
+type GetItemGestures200ResponseHeaders struct {
+	CacheControl *string
+}
+
+type GetItemGestures200JSONResponse struct {
+	Body    ItemGestures
+	Headers GetItemGestures200ResponseHeaders
+}
+
+func (response GetItemGestures200JSONResponse) VisitGetItemGesturesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.CacheControl != nil {
+		w.Header().Set("Cache-Control", fmt.Sprint(*response.Headers.CacheControl))
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetItemGestures401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetItemGestures401ApplicationProblemPlusJSONResponse) VisitGetItemGesturesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetItemGesturesRequestObject struct {
+	Body *SetItemGesturesJSONRequestBody
+}
+
+type SetItemGesturesResponseObject interface {
+	VisitSetItemGesturesResponse(w http.ResponseWriter) error
+}
+
+type SetItemGestures200ResponseHeaders struct {
+	CacheControl *string
+}
+
+type SetItemGestures200JSONResponse struct {
+	Body    ItemGestures
+	Headers SetItemGestures200ResponseHeaders
+}
+
+func (response SetItemGestures200JSONResponse) VisitSetItemGesturesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.CacheControl != nil {
+		w.Header().Set("Cache-Control", fmt.Sprint(*response.Headers.CacheControl))
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetItemGestures400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response SetItemGestures400ApplicationProblemPlusJSONResponse) VisitSetItemGesturesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetItemGestures401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response SetItemGestures401ApplicationProblemPlusJSONResponse) VisitSetItemGesturesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -7806,6 +7995,12 @@ type StrictServerInterface interface {
 	// ChangeFollow Stop or take up again a followed event
 	// (PATCH /api/follows/{follow_id})
 	ChangeFollow(ctx context.Context, request ChangeFollowRequestObject) (ChangeFollowResponseObject, error)
+	// GetItemGestures The swipe setting of « À lire »
+	// (GET /api/item-gestures)
+	GetItemGestures(ctx context.Context, request GetItemGesturesRequestObject) (GetItemGesturesResponseObject, error)
+	// SetItemGestures Change the swipe setting of « À lire »
+	// (PUT /api/item-gestures)
+	SetItemGestures(ctx context.Context, request SetItemGesturesRequestObject) (SetItemGesturesResponseObject, error)
 	// ListItems List, filter and search items
 	// (GET /api/items)
 	ListItems(ctx context.Context, request ListItemsRequestObject) (ListItemsResponseObject, error)
@@ -8472,6 +8667,61 @@ func (sh *strictHandler) ChangeFollow(w http.ResponseWriter, r *http.Request, fo
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ChangeFollowResponseObject); ok {
 		if err := validResponse.VisitChangeFollowResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetItemGestures operation middleware
+func (sh *strictHandler) GetItemGestures(w http.ResponseWriter, r *http.Request) {
+	var request GetItemGesturesRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetItemGestures(ctx, request.(GetItemGesturesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetItemGestures")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetItemGesturesResponseObject); ok {
+		if err := validResponse.VisitGetItemGesturesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SetItemGestures operation middleware
+func (sh *strictHandler) SetItemGestures(w http.ResponseWriter, r *http.Request) {
+	var request SetItemGesturesRequestObject
+
+	var body SetItemGesturesJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.SetItemGestures(ctx, request.(SetItemGesturesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SetItemGestures")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SetItemGesturesResponseObject); ok {
+		if err := validResponse.VisitSetItemGesturesResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

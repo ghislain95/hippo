@@ -144,6 +144,7 @@ describe('Réglages shows its sections in order', () => {
       'Analyse',
       'Ta veille',
       "Gestes de l'édition",
+      'Gestes de «\u00a0À lire\u00a0»',
       'Notification du matin',
       'Échecs',
       'Apparence',

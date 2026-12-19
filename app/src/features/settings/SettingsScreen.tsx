@@ -47,7 +47,8 @@ export function SettingsScreen() {
         <ServerSection />
         <AnalysisSection view={stats} />
         <NewsSection />
-        <GesturesSection />
+        <GesturesSection kind="edition" />
+        <GesturesSection kind="item" />
         <NotificationSection />
         <FailuresSection />
         <RowGroup title="Apparence">
