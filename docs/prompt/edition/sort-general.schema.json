@@ -25,7 +25,20 @@
             "enum": ["info", "notable", "important", "major"],
             "description": "Ce que l'événement change pour les gens, en France et dans le monde. Entre deux niveaux, le plus bas."
           },
-          "follows": { "type": "integer", "minimum": 1, "description": "Seulement sur la suite d'une histoire de followed : son id, recopié de followed. Champ absent sur tout autre événement." }
+          "follows": { "type": "integer", "minimum": 1, "description": "Seulement sur la suite d'une histoire de followed : son id, recopié de followed. Champ absent sur tout autre événement." },
+          "dismissed_like": {
+            "type": "object",
+            "description": "Seulement sur un événement qui rappelle un événement de dismissed, et jamais avec follows. Champ absent sur tout autre événement.",
+            "additionalProperties": false,
+            "required": ["id", "how"],
+            "properties": {
+              "id": { "type": "integer", "minimum": 1, "description": "L'id de l'événement écarté, recopié de dismissed." },
+              "how": {
+                "enum": ["continues"],
+                "description": "continues : la même affaire, avec les mêmes acteurs, qui a avancé depuis l'événement écarté. Quelle que soit l'importance."
+              }
+            }
+          }
         }
       }
     },

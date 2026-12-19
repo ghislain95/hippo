@@ -26,7 +26,20 @@
             "minLength": 1,
             "description": "La key du sujet suivi le plus proche, recopiée de topics."
           },
-          "follows": { "type": "integer", "minimum": 1, "description": "Seulement sur la suite d'une histoire de followed : son id, recopié de followed. Champ absent sur tout autre événement." }
+          "follows": { "type": "integer", "minimum": 1, "description": "Seulement sur la suite d'une histoire de followed : son id, recopié de followed. Champ absent sur tout autre événement." },
+          "dismissed_like": {
+            "type": "object",
+            "description": "Seulement sur un événement qui rappelle un événement de dismissed, et jamais avec follows. Champ absent sur tout autre événement.",
+            "additionalProperties": false,
+            "required": ["id", "how"],
+            "properties": {
+              "id": { "type": "integer", "minimum": 1, "description": "L'id de l'événement écarté, recopié de dismissed." },
+              "how": {
+                "enum": ["continues", "close"],
+                "description": "continues : la même affaire, avec les mêmes acteurs, qui a avancé depuis l'événement écarté. close : un événement du même topic que l'écarté, qui parle de la même chose sans en être la suite."
+              }
+            }
+          }
         }
       }
     },
