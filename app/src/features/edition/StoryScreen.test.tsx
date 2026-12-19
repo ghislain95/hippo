@@ -54,8 +54,17 @@ const silent: AppOptions['writes'] = (writes) => {
 /** The marks waiting in the queue. */
 const queued = async (app: App) =>
   (await app.marks.all()).map(({ storyId, field, value }) => ({ storyId, field, value }));
-/** The text of the item at the right of the bar: « Lue » or « Non lue ». */
-const barText = () => topBarItems('today').map(({ title }) => title);
+/**
+ * The item at the right of the bar: what VoiceOver says it does, without the event it names, and
+ * its symbol, the bar drawing the icon alone.
+ */
+const barText = () =>
+  topBarItems('today').map(
+    ({ accessibilityLabel, sfSymbolName }) =>
+      `${accessibilityLabel?.split(',')[0]} (${sfSymbolName})`,
+  );
+const MARK_UNREAD = 'Marquer non lue (envelope.badge)';
+const MARK_READ = 'Marquer lue (envelope.open)';
 /** The title of the event shown. */
 const shownTitle = () =>
   String(
@@ -155,7 +164,7 @@ describe('Opening the screen marks the event read', () => {
 
     await press(story('Actualité 1'));
     await settle();
-    expect(barText()).toEqual(['Lue']);
+    expect(barText()).toEqual([MARK_UNREAD]);
     await goBack();
 
     expect(hasDot('Actualité 1')).toBe(false);
@@ -169,9 +178,9 @@ describe('Opening the screen marks the event read', () => {
     await press(story('Actualité 1'));
     await settle();
 
-    await press(top().getByRole('button', { name: 'Lue, Actualité 1' }));
+    await press(top().getByRole('button', { name: 'Marquer non lue, Actualité 1' }));
     await settle();
-    expect(barText()).toEqual(['Non lue']);
+    expect(barText()).toEqual([MARK_READ]);
     // The bar says it: no message.
     expect(toastText()).toBeNull();
     await goBack();
@@ -192,11 +201,11 @@ describe('Opening the screen marks the event read', () => {
     await press(story('Actualité 1'));
     await settle();
 
-    expect(barText()).toEqual(['Lue']);
+    expect(barText()).toEqual([MARK_UNREAD]);
     expect(await queued(app)).toEqual([]);
   });
 
-  test('an event of a server older than the marks is opened without a mark nor « Lue »', async () => {
+  test('an event of a server older than the marks is opened without a mark nor the envelope', async () => {
     const edition = anEdition(DAY, { general: stories(2) });
     const older = {
       ...edition,
@@ -517,9 +526,13 @@ describe('The screen is usable with VoiceOver and at any text size', () => {
     for (const control of controls) {
       expect(tall(control)).toBe(true);
     }
-    // « Lue » is an item of the native bar, which iOS draws 44 points high.
+    // The envelope is an item of the native bar, which iOS draws 44 points high.
     expect(topBarItems('today')).toEqual([
-      expect.objectContaining({ type: 'button', title: 'Lue', accessibilityLabel: `Lue, ${long}` }),
+      expect.objectContaining({
+        type: 'button',
+        sfSymbolName: 'envelope.badge',
+        accessibilityLabel: `Marquer non lue, ${long}`,
+      }),
     ]);
     expect(top().getByText(long).props.numberOfLines).toBeUndefined();
   });
