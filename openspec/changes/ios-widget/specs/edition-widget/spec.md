@@ -72,7 +72,7 @@ An event SHALL count as unread when its state says neither read nor dismissed. T
 - **THEN** that event counts as unread
 
 ### Requirement: Each state of the widget has its text
-The small widget SHALL show its label, then « Tout est lu » when the edition has events and none unread, else the number of unread events with « non lue » or « non lues »; then a foot with the reading minutes and the number of events of the edition, dismissed ones included (« 6 min · 9 événements »), the minutes left out when the server gives none. The medium widget SHALL show the same label, the number of unread events and the minutes in its header, and the listed events, or « Tout est lu. Rien de nouveau avant demain matin. » when none is unread. The label SHALL be « Édition du jour » for the edition of the day and « Édition d'hier » for the one of the day before; the medium widget names the day of the edition of the day, « Édition du 19 décembre ». An edition without events SHALL say « Un jour calme : rien à raconter. », or « Les sources n'ont pas pu être lues. » when its sources failed. Without edition the widget SHALL say « Pas d'édition » (RG-114, RG-122, RG-135).
+The small widget SHALL show its label, then « Tout est lu » when the edition has events and none unread, else the number of unread events with « non lue » or « non lues »; then a foot with the reading minutes and the number of events of the edition, dismissed ones included (« 6 min · 9 événements »), the minutes left out when the server gives none. The medium widget SHALL show the same label, the number of unread events and the minutes in its header, and the listed events, or « Tout est lu. Rien de nouveau avant demain matin. » when none is unread, only « Tout est lu. » over the edition of the day before, since the day's may still come. The label SHALL be « Édition du jour » for the edition of the day and « Édition d'hier » for the one of the day before; the medium widget names the day of the edition of the day, « Édition du 19 décembre ». An edition without events SHALL say « Un jour calme : rien à raconter. », or « Les sources n'ont pas pu être lues. » when its sources failed. Without edition the widget SHALL say « Pas d'édition » (RG-114, RG-122, RG-135).
 
 #### Scenario: Unread count, minutes and events
 - **GIVEN** the edition of the day with 9 events, 5 unread, read in 6 minutes
@@ -89,6 +89,16 @@ The small widget SHALL show its label, then « Tout est lu » when the edition h
 - **WHEN** the small and medium widgets are described
 - **THEN** the small one reads « Tout est lu » and « 9 événements »
 - **AND** the medium one reads « Tout est lu. Rien de nouveau avant demain matin. »
+
+#### Scenario: Nothing left to read in yesterday's edition says nothing of tomorrow
+- **GIVEN** yesterday's edition with every event read
+- **WHEN** the medium widget is described in the morning
+- **THEN** it reads « Tout est lu. »
+
+#### Scenario: Empty list without its edition says it has no event
+- **GIVEN** a list whose edition of the day has no event, the edition itself not received
+- **WHEN** the small and medium widgets are described
+- **THEN** both say « Aucun événement »
 
 #### Scenario: No reading time
 - **GIVEN** an edition with events whose reading minutes are null

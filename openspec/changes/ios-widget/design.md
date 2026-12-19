@@ -22,7 +22,7 @@ Non-goals: see the proposal.
 
 ### D1 — The widget reads the server itself (ADR-0049)
 
-Ghislain's answer to Q1. The alternatives were an App Group (contradicts ADR-0013 and ADR-0014, unreliable with SideStore, which rewrites identifiers with the team id) and a paid account (99 $ a year, a new ADR replacing ADR-0013). The widget is the share extension's twin: same build-time configuration, same transport rules, its own network session (`URLSessionConfiguration.ephemeral`, timeout 10 s for the request, 20 s for the whole fetch). iOS routes a widget's traffic through the system VPN like any process, so Tailscale applies; this is confirmed only on the iPhone (QA list below).
+Ghislain's answer to Q1. The alternatives were an App Group (contradicts ADR-0013 and ADR-0014, unreliable with SideStore, which rewrites identifiers with the team id) and a paid account (99 $ a year, a new ADR replacing ADR-0013). The widget is the share extension's twin: same build-time configuration, same transport rules, its own network session (`URLSessionConfiguration.ephemeral`, timeouts of 10 s without any byte and 20 s for the whole of each of the two requests). iOS routes a widget's traffic through the system VPN like any process, so Tailscale applies; this is confirmed only on the iPhone (QA list below).
 
 ### D2 — Target layout
 
@@ -74,7 +74,7 @@ Accessibility: each listed event is one element, read « <overline>, <title> »;
 
 ### D7 — Links
 
-Built by `Core`, opened by the app's own routing (expo-router): the widget `hippo:///`, an event `hippo:///editions/<date>/<id>`. The exact form is checked on the simulator with `xcrun simctl openurl` (task 6.3) and recorded here. Opening the screen of the event marks it read through the app's own path (RG-123): the widget writes nothing.
+Built by `Core` (`WidgetLinks`), opened by the app's own routing (expo-router): the widget `hippo:///`, an event `hippo:///editions/<date>/<id>`. Checked on the simulator (iPhone 18 Pro, iOS 27, 2026-12-19) by tapping the widget itself: a title opened the screen of its event, marked « Lue »; the small widget opened Aujourd'hui. Opening the screen of the event marks it read through the app's own path (RG-123): the widget writes nothing.
 
 ### D8 — Refresh
 
@@ -83,6 +83,26 @@ The timeline holds one entry, `now`, and the policy `.after(next)` (D8 rule of t
 ### D9 — Colours and look
 
 Colours come from `tokens.json` as colour sets, like the share extension: `surface` (container background), `text`, `textMuted`, `accent` (label, unread dot), `border` (hairlines). The mockups (`ios-widget-mockups.html`, notes of the session) are the reference.
+
+### Settled at implementation (2026-12-19)
+
+Deviations from the decisions above, and details they left open:
+
+- **D6, medium foot**: the awaited line is a foot under the list, as in the mockups (« Idem, avec la même ligne en pied »), not the right of the header: next to « Édition d'hier » it would truncate. The header keeps « 2 non lues · 4 min » (« il y a 2 h » in place of the minutes when the server could not be reached).
+- **D6, rows that fit**: the medium widget lays out three rows, else two, else one (`ViewThatFits`), so that a large Dynamic Type size never cuts a row in half. At the default size the three fit.
+- **D6, typography**: as the app's `texts.ts`, a NO-BREAK SPACE goes between a number and its unit (« 6 min », « 5 non lues », and the ages « il y a 2 h ») and before « : »; « 9 événements » keeps a plain space, as the app's `eventCount`. VoiceOver reads spoken forms (« 6 minutes », « il y a 2 heures »).
+- **D6, states without an edition**: the small label stays « Édition du jour », the medium one names the day of `now` (« Édition du 19 décembre »). A refused token reads « Édition du jour, Accès refusé ».
+- **D6, empty head without its edition** (the edition request failed): « Aucun événement », as the app writes it: without the edition, `sources_failed` is unknown and the widget does not say « Un jour calme ».
+- **D4, refusal on the edition request**: a `401` there is a refusal too, and keeps nothing new.
+- **D4, file**: `Library/Caches/edition-widget.json`; `receivedAt` is written in Foundation's default date form. A file without `version`, or of another, is nothing.
+- **Gallery** (not in the spec): name « Édition du matin », description « Ce qui reste à lire de l'édition du jour. ». The gallery and the masked widget show a sample of the mockups (9 events, 5 unread, 6 min) whose titles say « Titre d'un événement de l'édition » (`Placeholder`); `getSnapshot` shows the kept state without its age, else that sample.
+- **D8, age**: one entry per timeline, so « il y a 2 h » is written when the timeline is made and stays until the next one.
+- **App**: no wrapper module; `SyncProvider` calls `ExtensionStorage.reloadWidget()` itself (app/CLAUDE.md: from `SyncProvider` only), and its test spies on it. The package's JavaScript imports cleanly under jest (`expo.modules` exists there; the call is a no-op).
+- **D6, all read over yesterday's edition** (found at review): the medium widget says only « Tout est lu. », since « Rien de nouveau avant demain matin » would contradict « Celle du jour n'est pas encore là » below it; spec updated.
+
+## Simulator check (task 6.3, 2026-12-19)
+
+iPhone 18 Pro, iOS 27, local backend with a made-up edition of 7 events (one read, one dismissed): the widget « Édition du matin » is offered in the gallery in both sizes; small « 5 non lues · 1 min · 7 événements », medium the three first unread with « Majeur », none, « Swift »; light and dark; a title opens its event, read; back on the home screen the reload asked by the app shows « 4 non lues » at once; the backend stopped, the widget keeps the last state with the unreachable mark and « à l'instant ». Not seen: « Accès refusé », the awaited line and an empty edition (covered by `swift test` only).
 
 ## Risks / Trade-offs
 

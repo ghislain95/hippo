@@ -203,32 +203,32 @@ app: ## Start the Expo dev server for the development build (HIPPO_API_URL, HIPP
 	cd app && npx --no-install expo start --dev-client
 
 .PHONY: build-ios-sim
-build-ios-sim: ## Prebuild and build the app and its share extension for the simulator (HIPPO_API_TOKEN)
+build-ios-sim: ## Prebuild and build the app and its extensions for the simulator (HIPPO_API_TOKEN)
 	app/scripts/build-ios-sim.sh
 
 .PHONY: ipa
 ipa: ## Build the unsigned app/build/Hippo.ipa for SideStore (HIPPO_API_URL https, HIPPO_API_TOKEN)
 	app/scripts/build-ipa.sh
 
-# --- Share extension (Swift) ------------------------------------------------------
+# --- Extensions (Swift) -----------------------------------------------------------
 # swift format ships with Xcode; the rules are in app/targets/.swift-format (design D12). Only
 # files git does not ignore are linted, so the generated build configuration never matters.
 
 SWIFT_FILES = git ls-files -z --cached --others --exclude-standard -- 'app/targets/*.swift'
 
 .PHONY: check-swift
-check-swift: lint-swift test-swift ## Lint and test the Swift code of the share extension
+check-swift: lint-swift test-swift ## Lint and test the Swift code of the extensions
 
 .PHONY: lint-swift
-lint-swift: ## Lint the Swift code of the share extension (swift format, strict)
+lint-swift: ## Lint the Swift code of the extensions (swift format, strict)
 	$(SWIFT_FILES) | xargs -0 swift format lint --strict --configuration app/targets/.swift-format
 
 .PHONY: format-swift
-format-swift: ## Format the Swift code of the share extension in place
+format-swift: ## Format the Swift code of the extensions in place
 	$(SWIFT_FILES) | xargs -0 swift format format --in-place --configuration app/targets/.swift-format
 
 .PHONY: test-swift
-test-swift: ## Run the tests of the share extension's pure logic (swift test)
+test-swift: ## Run the tests of the extensions' pure logic (swift test)
 	cd app/targets && swift test
 
 # --- Local stack (Docker Compose, without Tailscale) ----------------------------
