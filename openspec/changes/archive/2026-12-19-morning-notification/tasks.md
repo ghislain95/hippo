@@ -33,4 +33,4 @@ No contract, no migration, no generated code: the work starts with the dependenc
 - [x] 5.2 `code-reviewer` on the uncommitted diff, `/web-design-guidelines` on the Réglages files; no 🛑 nor 🔴 left
 - [x] 5.3 Simulator iPhone 18 Pro: the question of iOS at the first launch, the section and the hour sheet (design, Risks: the delivery and the touch could not be shown there, the background task cannot run there; both proven in jest)
 - [x] 5.4 `/opsx:verify`
-- [ ] 5.5 /dod-check passes (make check green, definition of done in docs/dev/workflow.md)
+- [x] 5.5 /dod-check passes (make check green, definition of done in docs/dev/workflow.md)
