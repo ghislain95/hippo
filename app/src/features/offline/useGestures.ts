@@ -17,7 +17,7 @@ export {
 } from '@/features/offline/gestures';
 
 /**
- * A swipe setting as the copy holds it (RG-134, RG-135; edition-redesign design D13,
+ * A swipe setting as the copy holds it (RG-134, RG-137; edition-redesign design D13,
  * reading-gestures design D4): the last one the server answered, the defaults without any (for the
  * edition, `read` on the right and `dismiss` on the left; for « À lire », `read` and `pin`). Read
  * only: Réglages changes it online, then `useKeepGestures`.

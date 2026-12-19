@@ -4,7 +4,7 @@ Tests first: each scenario is one test, written, seen failing, then made to pass
 
 ## 1. Vocabulary, contract and migration
 
-- [x] 1.1 `docs/glossary.md`: « Gestes de « À lire » » and the retouch of « Gestes de l'édition » (design « Vocabulary »). RG-135 and E9-07 are already in `docs/metier.md` and `docs/backlog.md`. Verify `make check-docs`.
+- [x] 1.1 `docs/glossary.md`: « Gestes de « À lire » » and the retouch of « Gestes de l'édition » (design « Vocabulary »). RG-137 and E9-07 are already in `docs/metier.md` and `docs/backlog.md`. Verify `make check-docs`.
 - [x] 1.2 `api/openapi.yaml` (D1, D3): path `/api/item-gestures`, `getItemGestures`, `setItemGestures` (tag `items`, `no-store`, `400 about:blank`, `401`), schemas `ItemGestures`, `ItemGestureAction`; version 0.20.0. `make generate`, `make lint-api`, `make check-generated`; `httpapi/stubs.go` answers both `501` until group 2. If oapi-codegen renames constants of another enum, follow it in the code that uses them and write it in `design.md` (D3).
 - [x] 1.3 `backend/internal/store/migrations/00029_reading_gestures.sql` (D2) and `latestVersion`. Test on the pinned driver: the `CHECK` refuses an unknown action (`keep`) on each side.
 
@@ -44,6 +44,6 @@ Tests first: each scenario is one test, written, seen failing, then made to pass
 - [ ] 7.1 `make check` is green; no log in the folders touched (`git grep -n "console\." app/src/features/today app/src/features/offline app/src/features/settings app/src/ui` empty but for tests); `git diff` of `infra/`, `app/package.json` and `backend/go.mod` is empty.
 - [ ] 7.2 `code-reviewer` and `/web-design-guidelines` on the whole diff, findings settled.
 - [ ] 7.3 `/opsx:verify`: every scenario of the deltas named by a test.
-- [ ] 7.4 Just before merging: `main` merged into the branch, the numbers of the migration, the contract and the copy settled against `main` and the open pull requests (D14), the CI green again.
+- [x] 7.4 Just before merging: `main` merged into the branch, the numbers of the migration, the contract and the copy settled against `main` and the open pull requests (D14), the CI green again.
 - [ ] 7.5 `/opsx:archive` and the post-archive steps of `docs/dev/workflow.md` (E9-07 done in `docs/backlog.md`, doc impact through `doc-keeper`, Purpose of `item-gestures`, `graphify update .`), committed as `chore(reading-gestures)`.
 - [ ] 7.6 `/dod-check` passes (make check green, definition of done in docs/dev/workflow.md)

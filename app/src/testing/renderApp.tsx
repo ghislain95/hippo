@@ -20,6 +20,9 @@ import {
 } from 'react-native';
 
 import { createApiClient, type ApiClient } from '@/api/client';
+// The entry of the app defines the background task of the morning notification (index.ts): the
+// routes do not, so every app of a test has it defined, as the app has.
+import '@/features/notification/morningTask';
 import type { components } from '@/api/schema.gen';
 import {
   lastPage,
@@ -41,6 +44,17 @@ import { createSyncEngine, type SyncEngine } from '@/features/offline/sync';
 import { answerUploadsWith, resetFileSystem, type FakeExport } from './fakeFileSystem';
 import { resetImagePicker, type FakeImagePicker } from './fakeImagePicker';
 import { FakeItemGestures } from './fakeItemGestures';
+import {
+  resetNotifications,
+  type FakeBackgroundTasks,
+  type FakeNotifications,
+  type FakePermission,
+} from './fakeNotifications';
+import {
+  currentMorningChoice,
+  resetMorningChoice,
+  type MemoryMorningChoiceStore,
+} from './morningChoiceMemory';
 import { FakeNews } from './fakeNews';
 import { FakeStats, type StatsAnswer } from './fakeStats';
 import { FakeWrites } from './fakeWrites';
@@ -87,7 +101,10 @@ const mockApp: {
   openLibrary: null,
 };
 
-jest.mock('@/features/offline/appEngine', () => ({ createAppEngine: () => mockApp.engine }));
+jest.mock('@/features/offline/appEngine', () => ({
+  createAppEngine: () => mockApp.engine,
+  appEngine: () => mockApp.engine,
+}));
 jest.mock('@/api/client', () =>
   // A getter: the client changes with each test, after this module is loaded.
   Object.defineProperty(
@@ -141,12 +158,6 @@ jest.mock('@/config', () => ({
     apiUrl: 'http://hippo.test',
     apiToken: 'test-token-0123456789abcdef012345',
   }),
-}));
-// The theme choice's file (expo-sqlite/kv-store) is in memory, kept across a relaunch on demand.
-jest.mock('@/features/settings/themeChoiceStore', () => ({
-  createThemeChoiceStore: () =>
-    jest.requireActual<typeof import('./themeChoiceMemory')>('./themeChoiceMemory')
-      .themeChoiceMemory.store,
 }));
 // The caches folder and the native download of the export, in memory (settings design D6).
 jest.mock(
@@ -284,6 +295,12 @@ export type App = Harness & {
   picker: FakeImagePicker;
   /** The theme choice's store, in memory. */
   themeStore: MemoryThemeChoiceStore;
+  /** iOS's notifications of the app, its permission and the touches (morning-notification). */
+  notifications: FakeNotifications;
+  /** The background tasks asked of iOS, which a test runs as iOS would. */
+  tasks: FakeBackgroundTasks;
+  /** The morning notification's choice kept on the phone. */
+  morningStore: MemoryMorningChoiceStore;
   /** The writes, management and item ones, and the captures: every other `/api/…` but the sync. */
   writes: FakeWrites;
   pathname: () => string;
@@ -343,6 +360,10 @@ export type AppOptions = {
   holdThemeChoice?: boolean;
   /** Files in the caches folder at launch, by their path under it (`export/old.zip`). */
   cacheFiles?: string[];
+  /** What iOS allows Hippo's notifications at launch; granted by default. */
+  permission?: FakePermission;
+  /** The raw morning notification choice kept before the app starts; an error: unreadable. */
+  morningChoice?: string | Error;
   /**
    * The app opened again on the same phone as this previous `renderApp`, which it ends, whatever it
    * was doing: its copy, its queue and its files are kept. The servers and the picker are new.
@@ -377,6 +398,8 @@ export async function renderApp({
   keepThemeChoice = false,
   holdThemeChoice = false,
   cacheFiles,
+  permission = 'granted',
+  morningChoice,
   relaunch,
 }: AppOptions = {}): Promise<App> {
   await cleanup();
@@ -462,6 +485,13 @@ export async function renderApp({
   }
   const exportServer = relaunch?.export ?? resetFileSystem(cacheFiles);
   const picker = resetImagePicker();
+  // The same phone on a relaunch: its notifications, its tasks and its choice are kept.
+  const { notifications, tasks } = relaunch ?? resetNotifications();
+  if (relaunch === undefined) {
+    notifications.permission = permission;
+  }
+  const morningStore =
+    relaunch === undefined ? resetMorningChoice(morningChoice ?? null) : currentMorningChoice();
 
   recordSearchCommands();
   recordAlerts();
@@ -485,6 +515,9 @@ export async function renderApp({
     export: exportServer,
     picker,
     themeStore,
+    notifications,
+    tasks,
+    morningStore,
     writes,
     pathname: () => router.getPathname(),
     syncs: async (next, token = 'T9') => {

@@ -1916,15 +1916,15 @@ type Item struct {
 	UserNote nullable.Nullable[string] `json:"user_note"`
 }
 
-// ItemGestureAction `read` toggles read and unread (RG-75), `pin` pins or unpins (RG-77), `annotate` opens the annotations (RG-78), `correct` opens the correction of the type, the category and the tags (RG-60), `none` leaves the side still (RG-135).
+// ItemGestureAction `read` toggles read and unread (RG-75), `pin` pins or unpins (RG-77), `annotate` opens the annotations (RG-78), `correct` opens the correction of the type, the category and the tags (RG-60), `none` leaves the side still (RG-137).
 type ItemGestureAction string
 
-// ItemGestures The action of each side of a swipe on a card of « À lire » (RG-135).
+// ItemGestures The action of each side of a swipe on a card of « À lire » (RG-137).
 type ItemGestures struct {
-	// Left `read` toggles read and unread (RG-75), `pin` pins or unpins (RG-77), `annotate` opens the annotations (RG-78), `correct` opens the correction of the type, the category and the tags (RG-60), `none` leaves the side still (RG-135).
+	// Left `read` toggles read and unread (RG-75), `pin` pins or unpins (RG-77), `annotate` opens the annotations (RG-78), `correct` opens the correction of the type, the category and the tags (RG-60), `none` leaves the side still (RG-137).
 	Left ItemGestureAction `json:"left"`
 
-	// Right `read` toggles read and unread (RG-75), `pin` pins or unpins (RG-77), `annotate` opens the annotations (RG-78), `correct` opens the correction of the type, the category and the tags (RG-60), `none` leaves the side still (RG-135).
+	// Right `read` toggles read and unread (RG-75), `pin` pins or unpins (RG-77), `annotate` opens the annotations (RG-78), `correct` opens the correction of the type, the category and the tags (RG-60), `none` leaves the side still (RG-137).
 	Right ItemGestureAction `json:"right"`
 }
 

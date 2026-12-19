@@ -1,5 +1,5 @@
 // The swipe settings in the copy (offline-cache; edition-redesign design D13, RG-134;
-// reading-gestures design D4, RG-135): the real engine on node:sqlite, the setting of the edition
+// reading-gestures design D4, RG-137): the real engine on node:sqlite, the setting of the edition
 // answered by `h.server.gestures`, the one of « À lire » by `h.server.itemGestures`.
 import { anItem, lastPage } from '@/features/offline/__fixtures__/builders';
 import { answers } from '@/features/offline/__fixtures__/fakeServer';

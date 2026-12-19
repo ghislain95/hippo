@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Builds the app and its share extension for the iOS simulator, unsigned (design D13). The CI does
-# not build the extension's target, so this build is part of the definition of done.
+# Builds the app, its share extension and its widget for the iOS simulator, unsigned (design D13).
+# The CI does not build the extensions' targets, so this build is part of the definition of done.
 #
 #   HIPPO_API_TOKEN=<32 characters or more> make build-ios-sim
 #
 # HIPPO_API_URL defaults to the local backend (http://127.0.0.1:8080). Prebuild and build run in
-# one command with the same environment, so the app and the extension never get different values
+# one command with the same environment, so the app and the extensions never get different values
 # (design D1). The token is checked, never printed, by plugins/with-share-config.js.
 set -euo pipefail
 cd "$(dirname "$0")/.."

@@ -21,7 +21,7 @@ type Props<K extends GestureKind> = { kind: K; side: GestureSide };
 
 /**
  * The choice of what a swipe does, for the edition (RG-134, edition-redesign design D13) or for
- * « À lire » (RG-135, reading-gestures design D5): the five actions, the current one checked. A
+ * « À lire » (RG-137, reading-gestures design D5): the five actions, the current one checked. A
  * touch on another sends both sides of that setting at once, online only; once the server
  * answered, the sheet closes. Without an answer, or refused, it says so and nothing changes. A copy
  * that cannot be read lists no choice: the other side would be sent at a value not known.

@@ -401,7 +401,7 @@ RG-01 à RG-06, RG-10 · ADR-0014, ADR-0036
 - Extension en Swift et SwiftUI, cible générée par `@bacons/apple-targets` (nouvelle dépendance de l'appli, ADR-0036).
 - Tranché au cadrage avec Ghislain le 13 novembre 2026 (change `app-foundation-share`) :
   - format des images (point ouvert par le prototype E1) : l'original quand l'appli source le propose, HEIC, puis PNG, puis WebP, sinon JPEG (RG-02, [spec](spec-v1.md#application-mobile)) ;
-  - conventions du code Swift (point ouvert par le prototype E1) : `swift format` et `swift test`, sans dépendance ([conventions](dev/conventions-app.md#swift-de-lextension)) ;
+  - conventions du code Swift (point ouvert par le prototype E1) : `swift format` et `swift test`, sans dépendance ([conventions](dev/conventions-app.md#swift-des-extensions)) ;
   - taille de l'image (héritée d'E2-04) : vérifiée avant l'envoi, pour qu'une image trop lourde ne s'affiche jamais comme « serveur injoignable » ;
   - fichier PDF (hérité d'E2-08) : partager un fichier, PDF ou autre, est hors V1 ; un lien vers un PDF reste un lien ;
   - texte partagé : il devient une note, ou la note de capture d'un lien ou d'une image (RG-01, précisée le même jour).
@@ -596,7 +596,7 @@ Cadrée avec Ghislain le 17 décembre 2026, en deux moitiés :
 
 ## E8 — Veille (V2)
 
-Cadré avec Ghislain les 15 et 16 décembre 2026 : sept changes, dans l'ordre (huit avec E8-07). E8-02 en compte deux. `news-today` donne la première version utilisable. E8-07 ajoutée le 18 décembre 2026, au retour d'usage de l'édition par Ghislain.
+Cadré avec Ghislain les 15 et 16 décembre 2026 : sept changes, dans l'ordre (huit avec E8-07). E8-02 en compte deux. `news-today` donne la première version utilisable. E8-07 ajoutée le 18 décembre 2026, au retour d'usage de l'édition par Ghislain ; E8-08 le 19 décembre 2026, tirée du « Plus tard » (widget iOS).
 
 | ID | Story | Change | Statut |
 | --- | --- | --- | --- |
@@ -608,6 +608,7 @@ Cadré avec Ghislain les 15 et 16 décembre 2026 : sept changes, dans l'ordre (h
 | E8-05 | Choisir ses thèmes et ses sources dans l'appli, sur une page « Ta veille » ouverte depuis l'édition et depuis Réglages : suivre un thème proposé avec ses sources, en changer les mots, en créer un, ne plus le suivre ; relier une source à plusieurs thèmes, en ajouter une par l'adresse de son site, couper n'importe laquelle ; distinguer une source en panne d'une source silencieuse, et voir ce que chacune apporte. La seconde section de l'édition devient « Ta veille », 10 événements au plus ; les éditions coûtent 1,50 $ par mois au plus (RG-92, RG-110, RG-111, RG-114, RG-116 à RG-118, RG-121, RG-122, RG-126, RG-127). Idée de Ghislain du 16 décembre 2026, décidée avec lui le 17 décembre 2026 | `news-sources` | ✅ |
 | E8-06 | Suivre une actualité dans le temps : « Suivre », sous « Garder », fait d'un événement une nouvelle suivie, aussi pour les 7 derniers matins ; les matins où elle a du nouveau, sa suite vient en tête de l'édition, dans « Tu suis », hors des places des sections, avec ce sur quoi les médias ne sont pas d'accord ; son fil se lit sans réseau et reste 30 jours après son arrêt ; dix au plus, arrêt seul après 14 matins sans nouveauté, aucune notification (RG-92, RG-114, RG-115, RG-118, RG-121, RG-122, RG-124, RG-128, RG-129, [ADR-0048](adr/0048-copie-des-nouvelles-suivies.md)). Cadré avec Ghislain le 17 décembre 2026 sur maquettes, décidé avec lui le 18 décembre 2026 : l'IA reconnaît la suite pendant le tri du matin, essai payant de 0,20 $ au plus | `news-follow` | ✅ 18 décembre 2026 ([archive](../openspec/changes/archive/2026-12-18-news-follow/proposal.md)) |
 | E8-07 | Lire l'édition en liste groupée et traiter chaque événement : le toucher ouvre l'écran de l'événement (qui a écrit le texte, les médias de chaque phrase, « Garder », « Suivre », ce que l'IA a lu de chaque article, « Précédente » et « Suivante ») et le marque lu ; « Pas pour moi » l'écarte, sur les deux iPhone ; un glissé vers la droite ou la gauche fait l'action choisie dans Réglages, que l'appui long et VoiceOver donnent aussi ; la pastille par média disparaît ; l'édition d'hier reste jusqu'à l'arrivée de celle du jour (RG-102, RG-122, RG-123, RG-125, RG-128, RG-129, RG-133, RG-134). Retour d'usage de Ghislain, décidé avec lui le 18 décembre 2026 sur maquettes | `edition-redesign` | ✅ 19 décembre 2026 ([archive](../openspec/changes/archive/2026-12-19-edition-redesign/proposal.md)) |
+| E8-08 | Voir l'édition du matin sur l'écran d'accueil : un widget en petite et moyenne taille dit combien d'événements restent non lus et, en moyenne, les titres des trois premiers ; un toucher ouvre l'événement ou Aujourd'hui ; il lit le serveur lui-même, sans App Group (RG-122, RG-123, RG-133, RG-136, [ADR-0049](adr/0049-widget-de-l-edition-autonome.md)). Cadré avec Ghislain le 19 décembre 2026 sur maquettes | `ios-widget` || ✅ 19 décembre 2026 ([archive](../openspec/changes/archive/2026-12-19-ios-widget/proposal.md)) |
 
 ---
 
@@ -623,7 +624,7 @@ Cadré avec Ghislain les 15 et 16 décembre 2026 : cinq changes (la Bibliothèqu
 | E9-05 | Ranger ses catégories dans l'ordre de son choix : « Organiser » en glissant, « Déplacer vers… » à l'appui long (RG-132) | `category-order` | ✅ 16 décembre 2026 ([archive](../openspec/changes/archive/2026-12-16-category-order/proposal.md)) |
 | E9-04 | Laisser l'IA proposer des catégories jusqu'au troisième niveau (RG-55) : prompt version 6, trois cas du jeu de test sur une arborescence de quatre niveaux. Mesuré avec `free-sections`, en un seul passage | `proposal-depth` | ✅ 16 décembre 2026 ([archive](../openspec/changes/archive/2026-12-16-proposal-depth/proposal.md)) |
 | E9-06 | Proposer une catégorie à côté d'une autre du même genre : « Bruges » quand « Lille » existe, au lieu de ranger au plus large (RG-53). Prompt version 9, mesurée sur 34 cas fictifs ; elle écrit aussi un fait une seule fois et une mesure par ligne | `sibling-proposals` | ✅ 17 décembre 2026 ([archive](../openspec/changes/archive/2026-12-17-sibling-proposals/proposal.md)) |
-| E9-07 | Traiter un élément « À lire » d'Aujourd'hui d'un glissé : lu ou non lu, épingler, annoter, corriger, l'action de chaque côté choisie dans Réglages ; les mêmes actions à l'appui long (RG-135). Option B de la question Q5 du cadrage `edition-redesign`, cadrée avec Ghislain le 19 décembre 2026 | `reading-gestures` | En cours |
+| E9-07 | Traiter un élément « À lire » d'Aujourd'hui d'un glissé : lu ou non lu, épingler, annoter, corriger, l'action de chaque côté choisie dans Réglages ; les mêmes actions à l'appui long (RG-137). Option B de la question Q5 du cadrage `edition-redesign`, cadrée avec Ghislain le 19 décembre 2026 | `reading-gestures` | En cours |
 
 ---
 
@@ -639,13 +640,13 @@ Sans détail pour l'instant ; chaque ligne deviendra un epic le moment venu. La 
 | V1.5 | Transcription des vidéos YouTube (ADR-0037), avec l'outil des reels |
 | V1.5 | Découpage des contenus très longs |
 | V1.5 ou plus tard | Mémo vocal transcrit |
-| V2 | Notification locale du matin (l'édition du matin est dans E8) |
+| V2 | Notification locale du matin (l'édition du matin est dans E8) — ✅ `morning-notification` (19 décembre 2026, RG-135) |
 | V2 | Surlignage |
 | V3 | Avis de pertinence |
 | V3 | Questions de révision |
 | V3 | Badge « peut-être obsolète » |
 | V3 | Serveur MCP sur la base |
-| Plus tard | Questions posées à la base, suggestions de sujets, radar techno, widget iOS |
+| Plus tard | Questions posées à la base, suggestions de sujets, radar techno (le widget iOS est devenu E8-08) |
 | Plus tard | « Creuser » une nouvelle, à la demande : un dossier de faits publiés, ce qui va dans son sens, ce qui la contredit, les sources de chaque point, sans conclusion ni conseil. Idée du 16 décembre 2026 avec Ghislain, née des prévisions de cours ; coût à mesurer avant |
 | Plus tard | État de la mise à jour automatique du NAS visible dans l'appli (RG-99, ADR-0040) |
 | Plus tard | Sortir le dossier du projet du partage `docker` d'UGOS, pour fermer la course sur les montages de la mise à jour automatique (ADR-0040, risque accepté le 24 novembre 2026) ; à reconsidérer si ce partage est monté sur un autre appareil |

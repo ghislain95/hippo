@@ -2,7 +2,7 @@
 
 ## Context
 
-See `proposal.md` for the why, and RG-135 (`docs/metier.md`) for the rule, which wins. Today (`main` at 046c74f, after `edition-redesign`):
+See `proposal.md` for the why, and RG-137 (`docs/metier.md`) for the rule, which wins. Today (`main` at 046c74f, after `edition-redesign`):
 
 - The editions already have the whole mechanism (archive `2026-12-19-edition-redesign`, spec `edition-gestures`): table `edition_gestures` (migration 00028), `GET`/`PUT /api/news/gestures` (`EditionGestures`, `EditionGestureAction`), `store/edition_gestures.go`, `httpapi/gestures.go` through the `Editions` interface; in the app, the copy's table `gesture_setting` (one row, `id = 1`, copy version 7), `features/offline/gestures.ts` (`heldGestures`, `storeGestures`, `refreshGestures`), `useGestures.ts`, `engine.keepGestures` with its supersede counter, the follow-up `editionRefresh`; Réglages' `GesturesSection`, `GestureSideSheet`, `useGestureWrite`, `useShownGestures`, `texts.ts`, route `gesture-side.tsx`; the swipe `features/edition/useSwipe.ts` and `SwipeRow.tsx`, the list of actions `storyActions.ts` / `useStoryActions.ts`, `ui/Toast`, `ui/ContextMenu`, `ui/menuAccessibility`, and `features/edition/useLineFocus.ts` (VoiceOver's focus after a line leaves).
 - « À lire » is `features/today/ReadingBlock.tsx` drawing at most five `ItemCard` (a rounded card, `radius.card`, hairline border) inside Aujourd'hui's `Screen`; its list is `listItems(db, { readStatus: 'to_read', hasFiche: true, limit: 5 })` (`useToday`). Every item it shows is therefore « À lire ».
@@ -11,7 +11,7 @@ See `proposal.md` for the why, and RG-135 (`docs/metier.md`) for the rule, which
 
 ## Goals / Non-Goals
 
-**Goals:** RG-135 with no new mechanism: the same contract shape, the same table shape, the same swipe, the same toast; the setting stack of the app taking « which setting » instead of being copied.
+**Goals:** RG-137 with no new mechanism: the same contract shape, the same table shape, the same swipe, the same toast; the setting stack of the app taking « which setting » instead of being copied.
 
 **Non-Goals:** swipes in the Bibliothèque or on « Reprendre la lecture »; any change to the swipe of the editions or its setting; a generic per-user settings table on the server; haptics (`ui-touch-ups`).
 
@@ -231,15 +231,15 @@ Where group 5 departs from, or settles, D7 to D11:
 | # | Objection | Class | Resolution |
 | --- | --- | --- | --- |
 | 1 | `/api/items/gestures` collides with `/api/items/{item_id}`: precedence-dependent, `gestures` becomes a reserved id, an older server answers it as a malformed item. | blocking | D1: `/api/item-gestures`, top-level, tag `items`. |
-| 2 | The spec `edition-gestures` says « À lire has no swipe » (scenario of « Swipes are offered in the list of an edition only »): the change contradicts a living spec. | blocking | Delta `edition-gestures`: the requirement is replaced by « The setting of the edition swipes the lines of an edition only », with « À lire does not use the setting of the edition » (RG-135: « distinct de celui de l'édition »). |
+| 2 | The spec `edition-gestures` says « À lire has no swipe » (scenario of « Swipes are offered in the list of an edition only »): the change contradicts a living spec. | blocking | Delta `edition-gestures`: the requirement is replaced by « The setting of the edition swipes the lines of an edition only », with « À lire does not use the setting of the edition » (RG-137: « distinct de celui de l'édition »). |
 | 3 | Copying the setting stack (copy table, refresh, hooks, section, sheet, route) for a second setting doubles five files and their tests. | blocking | D4, D5: parametrised by `kind`; copy version 8 moves the edition's row into `gesture_settings`. |
 | 4 | The copy's `gesture_setting` has `CHECK (id = 1)`: no second row fits, and SQLite cannot change a `CHECK`. | to clarify | D4: a new table keyed by kind, the row moved in the same migration; a failed migration recreates the copy, which refills at the next sync (`offline-cache`). |
 | 5 | « Annuler » after « Lu » could lose a reading position or a first reading date. | blocking | D10: every item of the block is `to_read`, whose reading is always zero on the server (`progress.go:71-73`); « Non lu » restores it exactly, and offline replaces the « Lu » in the queue. Scenarios « A read is undone » and « A read undone without network sends nothing that reads it ». |
 | 6 | « Annuler » pressed before the block is read again leaves the card slid out of view for good (`SwipeRow` keeps its offset, the entries do not change). | blocking | D8: a `round` key remounts the row on the undo of a leaving action; scenario « « Annuler » pressed at once brings the card back ». |
 | 7 | The item changes under the finger (pinned or read on the other iPhone, deleted). | to clarify | D11: the release does what the side shows then; a card that leaves is unmounted, does nothing, gives the scroll back; two scenarios. |
-| 8 | Two iPhones: setting changed on one, the other offline; read on one while undone on the other. | to clarify | RG-135 and D12: the server's setting, read after each sync, the last known kept offline, changed online only; item writes follow RG-102 (last write wins). |
+| 8 | Two iPhones: setting changed on one, the other offline; read on one while undone on the other. | to clarify | RG-137 and D12: the server's setting, read after each sync, the last known kept offline, changed online only; item writes follow RG-102 (last write wins). |
 | 9 | Undo of « Non lu » would lose the first reading date and the position. | minor | D10: not reachable in the block (every item is to read); written down for a later change that swipes read items. |
-| 10 | Annotate and correct open sheets from Aujourd'hui: are the routes reachable outside the fiche, and does the card stay? | to clarify | They are root-stack sheets (`app/_layout.tsx`), opened by `annotationsHref` / `correctionHref` as the fiche does; the card does not leave (`leaves: false`), no message (RG-135). |
+| 10 | Annotate and correct open sheets from Aujourd'hui: are the routes reachable outside the fiche, and does the card stay? | to clarify | They are root-stack sheets (`app/_layout.tsx`), opened by `annotationsHref` / `correctionHref` as the fiche does; the card does not leave (`leaves: false`), no message (RG-137). |
 | 11 | VoiceOver: no swipe; a card that leaves drops the focus at the top of the screen. | blocking | D7, D8: the menu's actions as custom actions; `useLineFocus` moved to `ui/`, focus on the card that took the place, else « À lire »; three scenarios. |
 | 12 | Dynamic Type: the word under the card can be longer than the third at accessibility sizes; the title must stay whole. | minor | D9: the word is decorative and hidden from VoiceOver; the threshold is a share of the width, not of the text; scenario « A card swipes at an accessibility size ». |
 | 13 | A rounded card is not a line: the coloured background would show square corners, the hairline would be wrong, and `ContextMenu` breaks a `Pressable` whose style is a function. | blocking | D6 (`shape: card`: radius on the outer and the moving view, no own background, no hairline), D8 (plain style, pressed by `onPressIn`/`onPressOut`). |
@@ -251,11 +251,11 @@ Where group 5 departs from, or settles, D7 to D11:
 | 19 | « Non lu. » is listed by the proposal but no gesture of the block can produce it. | minor | Proposal amended: it is the toggle's message on a read item; the pure list has it, unit-tested, no scenario. |
 | 20 | « Annoter » (fiche menu) and « Annoter… » (Ghislain's list) differ. | minor | D9: menu titles from `menuTexts` as they are, the setting's names as Ghislain listed them; to raise at his feedback if it bothers him. |
 
-No objection needed a rule absent from RG-135: no question is left for Ghislain.
+No objection needed a rule absent from RG-137: no question is left for Ghislain.
 
 ## Vocabulary
 
-Added to `docs/glossary.md` (Lecture et organisation): **Gestes de « À lire »** — `ItemGestures` (`right`, `left`), `ItemGestureAction`: `read`, `pin`, `annotate`, `correct`, `none`; table `item_gestures`, `/api/item-gestures`; the action of a swipe of a card of « À lire » to the right and to the left, chosen in Réglages; at first « Lu ou non lu » on the right, « Épingler » on the left (RG-135); kept on the server, the same on all the user's iPhones; distinct from the **Gestes de l'édition**. The entry « Gestes de l'édition » gains the copy's table `gesture_settings` (kind `edition`) in place of `gesture_setting`. In code, « which setting » is `GestureKind` (`edition`, `item`), not a term of the glossary.
+Added to `docs/glossary.md` (Lecture et organisation): **Gestes de « À lire »** — `ItemGestures` (`right`, `left`), `ItemGestureAction`: `read`, `pin`, `annotate`, `correct`, `none`; table `item_gestures`, `/api/item-gestures`; the action of a swipe of a card of « À lire » to the right and to the left, chosen in Réglages; at first « Lu ou non lu » on the right, « Épingler » on the left (RG-137); kept on the server, the same on all the user's iPhones; distinct from the **Gestes de l'édition**. The entry « Gestes de l'édition » gains the copy's table `gesture_settings` (kind `edition`) in place of `gesture_setting`. In code, « which setting » is `GestureKind` (`edition`, `item`), not a term of the glossary.
 
 ## Risks / Trade-offs
 
@@ -288,3 +288,7 @@ On the iPhone 18 Pro simulator, development build of this branch, against a loca
 - **Vertical scroll** of Aujourd'hui over the cards is intact.
 
 Not tried on the simulator, proven by the tests: offline then online, the largest text size, reduced motion, VoiceOver; the colour under a card while it moves (the tool releases before a screenshot can be taken). The haptic tick cannot be felt on the simulator.
+
+## Numbers settled against `main` (2026-12-19, task 7.4)
+
+`main` merged again after `morning-notification` (#113) and `ios-widget` (#114). They took **RG-135** (morning notification) and **RG-136** (edition widget) in `docs/metier.md`: the rule of this change is **RG-137**, renumbered everywhere it is cited by this change (contract, code comments, docs, these artifacts). Unchanged, still free on `main` and in no open pull request: migration `00029`, contract `0.20.0`, copy version 8. Réglages now orders « Gestes de l'édition », « Gestes de « À lire » », then « Notification du matin ».

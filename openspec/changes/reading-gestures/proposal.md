@@ -2,7 +2,7 @@
 
 Backlog story: **E9-07 — Traiter un élément « À lire » d'un glissé** (epic E9 — Organiser la bibliothèque). Framed with Ghislain on 2026-12-19 from option B of question Q5 of the `edition-redesign` framing, with clickable mockups (private design canvas, light and dark); every behaviour below is his answer or was accepted with the text of the rule.
 
-Rules: RG-60, RG-75, RG-76, RG-77, RG-78, RG-79, RG-90, RG-100, RG-102, RG-134 · **RG-135 (new)** · ADRs: ADR-0017, ADR-0022, ADR-0026, ADR-0027, ADR-0031, ADR-0032, ADR-0033. No new ADR expected: the change repeats, for the items, the mechanism RG-134 settled for the editions.
+Rules: RG-60, RG-75, RG-76, RG-77, RG-78, RG-79, RG-90, RG-100, RG-102, RG-134 · **RG-137 (new)** · ADRs: ADR-0017, ADR-0022, ADR-0026, ADR-0027, ADR-0031, ADR-0032, ADR-0033. No new ADR expected: the change repeats, for the items, the mechanism RG-134 settled for the editions.
 
 ## Why
 
@@ -10,10 +10,10 @@ Since `edition-redesign`, an event of the morning edition is dealt with by a swi
 
 ## What Changes
 
-- **Swipes on « À lire »** (RG-135): each card of the block « À lire » of Aujourd'hui swipes to the right or to the left; released beyond a third of its width, it does the action chosen for that side; before, nothing. Under the card, the colour, the icon and the name of the action show while it moves; a side set to « Aucune » does not move.
+- **Swipes on « À lire »** (RG-137): each card of the block « À lire » of Aujourd'hui swipes to the right or to the left; released beyond a third of its width, it does the action chosen for that side; before, nothing. Under the card, the colour, the icon and the name of the action show while it moves; a side set to « Aucune » does not move.
 - **The actions of an item**: « Lu » or « Non lu » (RG-75, toggles the forced read status), « Épingler » or « Ne plus épingler » (RG-77), « Annoter… » (opens the annotations sheet, RG-78), « Corriger… » (opens the correction sheet, RG-60), « Aucune ». Read and pin go through the queue of the item writes (RG-102), offline too, and say what they did with « Annuler » (« Lu. », « Épinglé. », « Plus épinglé. »; « Non lu. » is the message of the toggle on a read item, which the block never shows: every item of « À lire » is to read); an item marked read leaves the block, the next one comes up (RG-100), and « Annuler » brings it back as it was, to read, without position nor reading date (design D10). Annotate and correct open their sheet, without a message. Deleting is never a gesture (RG-79).
 - **Every action without the gesture**: a long press on a card gives « Ouvrir » and every action, in the native iOS menu, with the titles and the order of the fiche's menu; VoiceOver gives them as custom actions on the card, and its focus goes to the card that takes the place of one that left. The fiche keeps its own menu.
-- **The setting of the sides** (RG-135): a section « Gestes de « À lire » » in Réglages, under « Gestes de l'édition », one row per side, each opening the list of the five choices. Default: « Lu » on the right, « Épingler » on the left. The setting is the user's, on the server, the same on all his iPhones; changed online only; an iPhone offline keeps the last one it knows. Distinct from the setting of the editions (RG-134).
+- **The setting of the sides** (RG-137): a section « Gestes de « À lire » » in Réglages, under « Gestes de l'édition », one row per side, each opening the list of the five choices. Default: « Lu » on the right, « Épingler » on the left. The setting is the user's, on the server, the same on all his iPhones; changed online only; an iPhone offline keeps the last one it knows. Distinct from the setting of the editions (RG-134).
 - **Shared swipe**: `useSwipe` and `SwipeRow` move from `features/edition/` to `src/ui/`, since two features use them (app/CLAUDE.md), with `useLineFocus` (VoiceOver's focus after a line leaves); `useSwipe` keeps its signature and options; `SwipeRow` takes a generic action (word, icon, colour, whether the row leaves) instead of an action of an event, and draws a rounded card as well as a line of a grouped list.
 - **One stack for both settings**: the copy, the hooks, the section and the sheet of Réglages that hold the setting of the editions take « which setting » (`edition` or `item`) instead of being copied (design D4, D5).
 

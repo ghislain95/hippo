@@ -23,7 +23,7 @@ type Props<K extends GestureKind> = { kind: K };
 
 /**
  * « Gestes de l'édition » (RG-134, edition-redesign design D13) or « Gestes de « À lire » »
- * (RG-135, reading-gestures design D5): what each swipe does, as the copy holds it, each side
+ * (RG-137, reading-gestures design D5): what each swipe does, as the copy holds it, each side
  * opening its choice; greyed offline, or when the copy cannot be read, where it cannot be changed.
  */
 export function GesturesSection<K extends GestureKind>({ kind }: Props<K>) {
@@ -40,7 +40,7 @@ export function GesturesSection<K extends GestureKind>({ kind }: Props<K>) {
     <View testID={`gestures-${kind}`}>
       <RowGroup title={gestureTexts.title[kind]} footnote={gestureTexts.note[kind]}>
         {sides.map((side) => (
-          <SideRow
+          <SettingsValueRow
             key={side}
             label={gestureTexts.side[side]}
             value={gestures === null || gestures === 'unknown' ? null : names[gestures[side]]}
@@ -63,16 +63,22 @@ export function GesturesSection<K extends GestureKind>({ kind }: Props<K>) {
   );
 }
 
-type SideProps = {
+type SettingsValueRowProps = {
   label: string;
-  /** The name of its action; null until the copy is read, or when it cannot be. */
+  /** Its value; null until it is read, or when it cannot be. */
   value: string | null;
-  /** Why the side cannot be changed now; null when it can. */
+  /** Why it cannot be changed now; null when it can. */
   disabledBecause: string | null;
   onPress: () => void;
 };
 
-function SideRow({ label, value, disabledBecause, onPress }: SideProps) {
+/** A row of Réglages that names a choice, its value and a chevron, opening the choice's sheet. */
+export function SettingsValueRow({
+  label,
+  value,
+  disabledBecause,
+  onPress,
+}: SettingsValueRowProps) {
   const disabled = disabledBecause !== null;
   const theme = useTheme();
   // At the accessibility sizes, the chevron goes: the value wraps under the name, never cut.

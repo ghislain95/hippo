@@ -3,7 +3,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: A card is one accessible button
-A card of Aujourd'hui SHALL be one button whose label holds the whole title, the category path, the type, and every state it shows; the title SHALL be cut after three lines at the standard text sizes only, never at the accessibility sizes. A card of « À lire » SHALL also offer, as custom actions, the actions of its long-press menu but « Ouvrir » (`item-gestures`) (RG-77, RG-11, RG-135).
+A card of Aujourd'hui SHALL be one button whose label holds the whole title, the category path, the type, and every state it shows; the title SHALL be cut after three lines at the standard text sizes only, never at the accessibility sizes. A card of « À lire » SHALL also offer, as custom actions, the actions of its long-press menu but « Ouvrir » (`item-gestures`) (RG-77, RG-11, RG-137).
 
 #### Scenario: A card is read as one button
 - **GIVEN** a pinned private item in progress

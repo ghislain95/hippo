@@ -51,7 +51,7 @@ func gesturesOf(g store.EditionGestures) EditionGestures {
 	return EditionGestures{Right: EditionGestureAction(g.Right), Left: EditionGestureAction(g.Left)}
 }
 
-// The swipe setting of « À lire » (RG-135, reading-gestures design D1 to D3): one for every iPhone
+// The swipe setting of « À lire » (RG-137, reading-gestures design D1 to D3): one for every iPhone
 // of the user, apart from the sync and from the setting of the editions.
 
 // itemGesturesPath is the path of the swipe setting of « À lire », the instance of its problems.

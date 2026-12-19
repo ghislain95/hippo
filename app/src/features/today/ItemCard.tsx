@@ -30,7 +30,7 @@ import { useItemActions } from './useItemActions';
 
 type Props = {
   entry: LibraryEntry;
-  /** The action of each side of a swipe (RG-135). */
+  /** The action of each side of a swipe (RG-137). */
   gestures: ItemGestures;
   reducedMotion: boolean;
   /** An action took it out of « À lire » (`ReadingBlock` moves the focus of VoiceOver). */
@@ -41,7 +41,7 @@ type Props = {
 
 /**
  * One item of « À lire », as one button that opens it. It swipes, and a long press or VoiceOver
- * gives every action (RG-135, reading-gestures design D8).
+ * gives every action (RG-137, reading-gestures design D8).
  */
 export const ItemCard = memo(function ItemCard({
   entry,

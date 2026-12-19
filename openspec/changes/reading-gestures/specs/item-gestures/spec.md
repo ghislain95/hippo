@@ -5,7 +5,7 @@ Terms used below: **the block** is « À lire » of Aujourd'hui (`today`); **a c
 ## ADDED Requirements
 
 ### Requirement: The swipe setting of « À lire » is read from the server
-`GET /api/item-gestures` SHALL answer `200` with the action of each side, `right` and `left`, each one of `read`, `pin`, `annotate`, `correct` or `none`; a user who never changed it SHALL get `right` `read` and `left` `pin`. The answer SHALL forbid any cache to store it (RG-90, RG-135).
+`GET /api/item-gestures` SHALL answer `200` with the action of each side, `right` and `left`, each one of `read`, `pin`, `annotate`, `correct` or `none`; a user who never changed it SHALL get `right` `read` and `left` `pin`. The answer SHALL forbid any cache to store it (RG-90, RG-137).
 
 #### Scenario: A user who never chose gets the defaults of « À lire »
 - **GIVEN** a new user
@@ -13,7 +13,7 @@ Terms used below: **the block** is « À lire » of Aujourd'hui (`today`); **a c
 - **THEN** the answer is `200` with `{"right":"read","left":"pin"}` and `Cache-Control: no-store`
 
 ### Requirement: The swipe setting of « À lire » is changed whole
-`PUT /api/item-gestures` SHALL take both sides and answer `200` with the setting stored; the same action MAY be on both sides. A body without one side, with a side `null`, with an action that is not one of the five, or with an undeclared member SHALL be refused `400` with type `about:blank`, and the setting left as it was (RG-135).
+`PUT /api/item-gestures` SHALL take both sides and answer `200` with the setting stored; the same action MAY be on both sides. A body without one side, with a side `null`, with an action that is not one of the five, or with an undeclared member SHALL be refused `400` with type `about:blank`, and the setting left as it was (RG-137).
 
 #### Scenario: A setting of « À lire » is changed then read again
 - **GIVEN** a user with the defaults
@@ -26,7 +26,7 @@ Terms used below: **the block** is « À lire » of Aujourd'hui (`today`); **a c
 - **THEN** the four answers are `400` with type `about:blank`, and the setting is still `{"right":"correct","left":"none"}`
 
 ### Requirement: The swipe setting of « À lire » is apart from the setting of the edition
-The swipe setting of « À lire » and the swipe setting of the editions (`edition-gestures`) SHALL be read and changed independently: changing one SHALL leave the other as it was (RG-134, RG-135).
+The swipe setting of « À lire » and the swipe setting of the editions (`edition-gestures`) SHALL be read and changed independently: changing one SHALL leave the other as it was (RG-134, RG-137).
 
 #### Scenario: Changing one setting leaves the other
 - **GIVEN** a user with both defaults
@@ -42,7 +42,7 @@ The swipe setting of « À lire » SHALL be read and changed for the authenticat
 - **THEN** the first reads `{"right":"none","left":"none"}`, and the second still `{"right":"correct","left":"annotate"}`
 
 ### Requirement: A swipe beyond a third of a card does the action of its side
-A card of the block swiped to the right or to the left SHALL show, under it, the colour, the icon and the name of the action of that side; released beyond a third of its width it SHALL do that action, and released before, nothing. A side whose action is `none` SHALL not move. The action SHALL be the one the copy holds for that side, the defaults while it holds none; the setting of the edition SHALL never be used (RG-135).
+A card of the block swiped to the right or to the left SHALL show, under it, the colour, the icon and the name of the action of that side; released beyond a third of its width it SHALL do that action, and released before, nothing. A side whose action is `none` SHALL not move. The action SHALL be the one the copy holds for that side, the defaults while it holds none; the setting of the edition SHALL never be used (RG-137).
 
 #### Scenario: A swipe to the right marks the item read
 - **GIVEN** the default setting, and six analysed items to read
@@ -70,7 +70,7 @@ A card of the block swiped to the right or to the left SHALL show, under it, the
 - **THEN** « Épingler » was shown, and the item is pinned
 
 ### Requirement: Each action of a card does what its name says
-« Lu » SHALL force the reading status of an item to read, and « Non lu » of a read item to read; « Épingler » SHALL pin an item not pinned and « Ne plus épingler » unpin a pinned one; « Annoter » SHALL open the annotations sheet of the item and « Corriger » its correction sheet, without a message, the card staying at its place. An item marked read SHALL leave the block; a pinned one SHALL keep its place (RG-60, RG-75, RG-77, RG-78, RG-100, RG-135).
+« Lu » SHALL force the reading status of an item to read, and « Non lu » of a read item to read; « Épingler » SHALL pin an item not pinned and « Ne plus épingler » unpin a pinned one; « Annoter » SHALL open the annotations sheet of the item and « Corriger » its correction sheet, without a message, the card staying at its place. An item marked read SHALL leave the block; a pinned one SHALL keep its place (RG-60, RG-75, RG-77, RG-78, RG-100, RG-137).
 
 #### Scenario: A swipe on a pinned item unpins it
 - **GIVEN** the default setting, and a pinned item to read
@@ -93,7 +93,7 @@ A card of the block swiped to the right or to the left SHALL show, under it, the
 - **THEN** the first left the block, the second shows its pin, and both writes wait in the queue
 
 ### Requirement: Read and pin say what they did, with « Annuler »
-After « Lu » or « Épingler » or their opposite, a message SHALL say what was done, above the tab bar, with « Annuler », for 5 seconds, or 10 while VoiceOver runs, and SHALL be announced: « Lu. », « Non lu. », « Épinglé. », « Plus épinglé. ». « Annuler » SHALL bring the item back to what it was: an item marked read from the block SHALL come back to it, at its place, to read, without reading position nor reading date (RG-75, RG-77, RG-102, RG-135).
+After « Lu » or « Épingler » or their opposite, a message SHALL say what was done, above the tab bar, with « Annuler », for 5 seconds, or 10 while VoiceOver runs, and SHALL be announced: « Lu. », « Non lu. », « Épinglé. », « Plus épinglé. ». « Annuler » SHALL bring the item back to what it was: an item marked read from the block SHALL come back to it, at its place, to read, without reading position nor reading date (RG-75, RG-77, RG-102, RG-137).
 
 #### Scenario: A read is undone
 - **GIVEN** the default setting, an item to read, and a server that answers
@@ -121,7 +121,7 @@ After « Lu » or « Épingler » or their opposite, a message SHALL say what wa
 - **THEN** the card is shown at its place, not moved aside, and the item is to read
 
 ### Requirement: The action is the one the card shows at the release
-A card SHALL do, at its release, the action its side shows at that moment, for the item as the copy holds it then; a card that leaves the block during its swipe SHALL do nothing and give the scroll back (RG-102, RG-135).
+A card SHALL do, at its release, the action its side shows at that moment, for the item as the copy holds it then; a card that leaves the block during its swipe SHALL do nothing and give the scroll back (RG-102, RG-137).
 
 #### Scenario: An item pinned on the other iPhone during the swipe is unpinned
 - **GIVEN** the default setting, and an item to read not pinned, whose card is being swiped to the left beyond a third
@@ -134,7 +134,7 @@ A card SHALL do, at its release, the action its side shows at that moment, for t
 - **THEN** the card left the block, nothing was queued, and Aujourd'hui scrolls again
 
 ### Requirement: A long press on a card gives every action
-A long press on a card SHALL open the native menu with « Ouvrir », then, in the order of the fiche's menu, « Épingler » or « Ne plus épingler », « Annoter », « Marquer comme lu » or « Marquer comme non lu », and « Corriger… », whatever the setting and with or without network; each SHALL do what its swipe does, and say it the same way. Neither deleting, reanalysing nor retrying SHALL be offered (RG-79, RG-135).
+A long press on a card SHALL open the native menu with « Ouvrir », then, in the order of the fiche's menu, « Épingler » or « Ne plus épingler », « Annoter », « Marquer comme lu » or « Marquer comme non lu », and « Corriger… », whatever the setting and with or without network; each SHALL do what its swipe does, and say it the same way. Neither deleting, reanalysing nor retrying SHALL be offered (RG-79, RG-137).
 
 #### Scenario: The menu marks an item read when no side does
 - **GIVEN** the setting `{"right":"none","left":"none"}`, and an item to read
@@ -152,7 +152,7 @@ A long press on a card SHALL open the native menu with « Ouvrir », then, in th
 - **THEN** its fiche is shown in the tab Aujourd'hui
 
 ### Requirement: VoiceOver reaches every action of a card without a swipe
-Each card SHALL be one button that opens the item, whose custom actions are those of its menu but « Ouvrir », in the same order and with the same names. Once a card leaves the block by an action, VoiceOver's focus SHALL go to the card that took its place, or to the title « À lire » when none did and cards remain; when the block itself goes, its last card gone (RG-100), the app SHALL not move the focus, and iOS places it (RG-135).
+Each card SHALL be one button that opens the item, whose custom actions are those of its menu but « Ouvrir », in the same order and with the same names. Once a card leaves the block by an action, VoiceOver's focus SHALL go to the card that took its place, or to the title « À lire » when none did and cards remain; when the block itself goes, its last card gone (RG-100), the app SHALL not move the focus, and iOS places it (RG-137).
 
 #### Scenario: A card offers its actions to VoiceOver
 - **GIVEN** an item to read not pinned
@@ -170,7 +170,7 @@ Each card SHALL be one button that opens the item, whose custom actions are thos
 - **THEN** VoiceOver's focus is on « À lire »
 
 ### Requirement: A card swipes at any text size and with reduced motion
-A card SHALL swipe at every text size, its title whole at the accessibility sizes, and under « Réduire les animations » SHALL go straight to its final place, without sliding nor springing (RG-135).
+A card SHALL swipe at every text size, its title whole at the accessibility sizes, and under « Réduire les animations » SHALL go straight to its final place, without sliding nor springing (RG-137).
 
 #### Scenario: A card swipes at an accessibility size
 - **GIVEN** the default setting, an accessibility text size, and an item to read with a long title
@@ -183,7 +183,7 @@ A card SHALL swipe at every text size, its title whole at the accessibility size
 - **THEN** the card was moved out at once, without an animation, and the item is read
 
 ### Requirement: Swipes are offered on the cards of « À lire » only
-Swipes, the long-press menu and the VoiceOver actions of this capability SHALL be offered on the cards of the block, and not on « Reprendre la lecture » (RG-101, RG-135).
+Swipes, the long-press menu and the VoiceOver actions of this capability SHALL be offered on the cards of the block, and not on « Reprendre la lecture » (RG-101, RG-137).
 
 #### Scenario: Reprendre la lecture has no swipe
 - **GIVEN** an item in progress shown in « Reprendre la lecture »

@@ -1,5 +1,5 @@
 // The swipe settings in the copy (edition-redesign design D13, RG-134; reading-gestures design D4,
-// RG-135): one row of `gesture_settings` per kind, the setting as the server answered it, asked
+// RG-137): one row of `gesture_settings` per kind, the setting as the server answered it, asked
 // after each sync the server answered. No log in this module.
 import type { ApiClient } from '@/api/client';
 import type { components } from '@/api/schema.gen';
@@ -22,7 +22,7 @@ export type Gestures<K extends GestureKind> = { right: GestureAction<K>; left: G
 
 /**
  * What a user who never changed a setting has: for the edition, read on the right and dismiss on
- * the left (RG-134); for « À lire », read on the right and pin on the left (RG-135).
+ * the left (RG-134); for « À lire », read on the right and pin on the left (RG-137).
  */
 export const DEFAULT_GESTURES: { readonly [K in GestureKind]: Gestures<K> } = {
   edition: { right: 'read', left: 'dismiss' },

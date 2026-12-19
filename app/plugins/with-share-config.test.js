@@ -2,10 +2,12 @@
  * @jest-environment node
  */
 const { execFileSync } = require('node:child_process');
+const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
 
 const {
-  GENERATED_FILE,
+  GENERATED_FILES,
   buildConfigSource,
   checkBuildConfig,
   resolveApiUrl,
@@ -121,12 +123,44 @@ describe('The extension receives the same URL and token as the app', () => {
 
   test('The generated file is ignored by git', () => {
     const appDir = path.resolve(path.dirname(require.resolve('./with-share-config')), '..');
-    const output = execFileSync('git', ['check-ignore', GENERATED_FILE], {
+    const output = execFileSync('git', ['check-ignore', ...GENERATED_FILES], {
       cwd: appDir,
       encoding: 'utf8',
     });
 
-    expect(output.trim()).toBe(GENERATED_FILE);
+    expect(output.trim().split('\n')).toEqual(GENERATED_FILES);
+  });
+
+  test('the share extension and the widget receive the same configuration (ios-widget design D3)', async () => {
+    expect(GENERATED_FILES).toEqual([
+      'targets/share/BuildConfig.generated.swift',
+      'targets/widget/BuildConfig.generated.swift',
+    ]);
+    const projectRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'hippo-build-config-'));
+    const saved = { url: process.env.HIPPO_API_URL, token: process.env.HIPPO_API_TOKEN };
+    process.env.HIPPO_API_URL = 'https://hippo.example.ts.net';
+    process.env.HIPPO_API_TOKEN = VALID_TOKEN;
+    try {
+      const config = withShareConfig({ name: 'Hippo', slug: 'hippo' });
+      await config.mods.ios.dangerous({ modRequest: { projectRoot } });
+
+      const expected = buildConfigSource({
+        url: 'https://hippo.example.ts.net',
+        token: VALID_TOKEN,
+      });
+      for (const generated of GENERATED_FILES) {
+        expect(fs.readFileSync(path.join(projectRoot, generated), 'utf8')).toBe(expected);
+      }
+    } finally {
+      for (const [name, value] of [
+        ['HIPPO_API_URL', saved.url],
+        ['HIPPO_API_TOKEN', saved.token],
+      ]) {
+        if (value === undefined) delete process.env[name];
+        else process.env[name] = value;
+      }
+      fs.rmSync(projectRoot, { recursive: true, force: true });
+    }
   });
 
   test('the app reads the same URL, without its trailing slashes', () => {

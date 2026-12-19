@@ -43,7 +43,7 @@ const NO_ACTION = 'Aucune';
 
 /**
  * The name of what a side does. For the edition, as its list names its actions (RG-134): « Lue ou
- * non lue », « Garder », « Suivre », « Pas pour moi », « Aucune ». For « À lire » (RG-135): « Lu ou
+ * non lue », « Garder », « Suivre », « Pas pour moi », « Aucune ». For « À lire » (RG-137): « Lu ou
  * non lu », « Épingler », « Annoter… », « Corriger… », « Aucune », as the actions of an item name
  * them (`itemActionTexts.names`).
  */

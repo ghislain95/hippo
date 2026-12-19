@@ -1,14 +1,15 @@
+import { ExtensionStorage } from '@bacons/apple-targets';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState, type ReactNode } from 'react';
 import { AppState } from 'react-native';
 
-import { createAppEngine } from '@/features/offline/appEngine';
+import { appEngine } from '@/features/offline/appEngine';
 import type { SyncEngine } from '@/features/offline/sync';
 import { OFFLINE_QUERY_KEY, SyncContext } from '@/features/offline/useSyncState';
 
 type Props = {
   children: ReactNode;
-  /** The engine to use; the app's own (expo-sqlite, the build's server) when absent. */
+  /** The engine to use; the app's own (expo-sqlite, the build's server, `appEngine`) when absent. */
   engine?: SyncEngine;
 };
 
@@ -20,10 +21,14 @@ export const INVALIDATION_GROUP_MS = 300;
  * each time the app comes back from the background, cancels the running sync when it goes to
  * the background, and invalidates the `['offline', …]` queries when the visible copy changed: at
  * once, then the changes of the next 300 ms together. Never syncs on a timer (ADR-0018).
+ *
+ * Going to the background also asks iOS to redraw the widget of the edition (RG-136, ios-widget
+ * design D8), which then reads the server itself: what was read here shows on the home screen once
+ * sent. The only thing the app ever tells the widget (ADR-0049): never `ExtensionStorage.set`/`get`.
  */
 export function SyncProvider({ children, engine: given }: Props) {
   const queryClient = useQueryClient();
-  const [engine] = useState(() => given ?? createAppEngine());
+  const [engine] = useState(() => given ?? appEngine());
 
   useEffect(() => {
     let grouping: ReturnType<typeof setTimeout> | null = null;
@@ -55,11 +60,13 @@ export function SyncProvider({ children, engine: given }: Props) {
 
   useEffect(() => {
     void engine.sync();
-    let inBackground = false;
+    // Started by iOS for the background task, the app is already there: its first opening syncs.
+    let inBackground = AppState.currentState === 'background';
     const subscription = AppState.addEventListener('change', (next) => {
       if (next === 'background') {
         inBackground = true;
         engine.cancel();
+        ExtensionStorage.reloadWidget();
       } else if (next === 'active' && inBackground) {
         inBackground = false;
         void engine.sync();

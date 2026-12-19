@@ -496,7 +496,7 @@
       "get": {
         "operationId": "getItemGestures",
         "summary": "The swipe setting of « À lire »",
-        "description": "The action of each side of a swipe on a card of « À lire » (RG-135). A user who never\nchanged it gets `right` `read` and `left` `pin`. One setting for every iPhone of the\nuser, apart from the setting of the editions (`getEditionGestures`) and from\n`syncChanges`.\n",
+        "description": "The action of each side of a swipe on a card of « À lire » (RG-137). A user who never\nchanged it gets `right` `read` and `left` `pin`. One setting for every iPhone of the\nuser, apart from the setting of the editions (`getEditionGestures`) and from\n`syncChanges`.\n",
         "tags": [
           "items"
         ],
@@ -528,7 +528,7 @@
       "put": {
         "operationId": "setItemGestures",
         "summary": "Change the swipe setting of « À lire »",
-        "description": "Replaces the setting whole, both sides at once (RG-135); the same action may be on both\nsides. The same body sent again answers the same. The setting of the editions is left as\nit is. The app changes it online only.\n\nRefusals: `400 about:blank` for a body that breaks this contract (a side missing or\n`null`, an action that is not one of the five, an undeclared member). Nothing is written\nthen.\n",
+        "description": "Replaces the setting whole, both sides at once (RG-137); the same action may be on both\nsides. The same body sent again answers the same. The setting of the editions is left as\nit is. The app changes it online only.\n\nRefusals: `400 about:blank` for a body that breaks this contract (a side missing or\n`null`, an action that is not one of the five, an undeclared member). Nothing is written\nthen.\n",
         "tags": [
           "items"
         ],
@@ -3219,7 +3219,7 @@
       },
       "ItemGestures": {
         "type": "object",
-        "description": "The action of each side of a swipe on a card of « À lire » (RG-135).",
+        "description": "The action of each side of a swipe on a card of « À lire » (RG-137).",
         "additionalProperties": false,
         "required": [
           "right",
@@ -3236,7 +3236,7 @@
       },
       "ItemGestureAction": {
         "type": "string",
-        "description": "`read` toggles read and unread (RG-75), `pin` pins or unpins (RG-77), `annotate` opens the annotations (RG-78), `correct` opens the correction of the type, the category and the tags (RG-60), `none` leaves the side still (RG-135).",
+        "description": "`read` toggles read and unread (RG-75), `pin` pins or unpins (RG-77), `annotate` opens the annotations (RG-78), `correct` opens the correction of the type, the category and the tags (RG-60), `none` leaves the side still (RG-137).",
         "enum": [
           "read",
           "pin",

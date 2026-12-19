@@ -3,7 +3,7 @@
 ## ADDED Requirements
 
 ### Requirement: The copy holds the swipe setting of « À lire »
-After each sync the server answered, but for a refused token, the app SHALL ask the swipe setting of « À lire » and store it, after the setting of the edition; a failure of either SHALL keep the one held and not keep the other from being asked, and change nothing of the sync. Without any setting held, the defaults SHALL be used (`read` on the right, `pin` on the left). A read that started before Réglages kept a change SHALL not store over it. A copy opened for another server or token SHALL lose it; a full resync SHALL keep it (RG-90, RG-97, RG-135).
+After each sync the server answered, but for a refused token, the app SHALL ask the swipe setting of « À lire » and store it, after the setting of the edition; a failure of either SHALL keep the one held and not keep the other from being asked, and change nothing of the sync. Without any setting held, the defaults SHALL be used (`read` on the right, `pin` on the left). A read that started before Réglages kept a change SHALL not store over it. A copy opened for another server or token SHALL lose it; a full resync SHALL keep it (RG-90, RG-97, RG-137).
 
 #### Scenario: The setting of « À lire » chosen on the other iPhone arrives
 - **GIVEN** a copy with the defaults, and a server whose setting of « À lire » is `{"right":"annotate","left":"none"}`
@@ -36,7 +36,7 @@ After each sync the server answered, but for a refused token, the app SHALL ask 
 - **THEN** the setting of « À lire » is the defaults
 
 ### Requirement: An older copy keeps the swipe setting of the edition it holds
-A copy of the former version SHALL be migrated with the swipe setting of the edition it holds, its library and its sync token kept; it SHALL hold no setting of « À lire » until the next sync brings one (RG-97, RG-134, RG-135).
+A copy of the former version SHALL be migrated with the swipe setting of the edition it holds, its library and its sync token kept; it SHALL hold no setting of « À lire » until the next sync brings one (RG-97, RG-134, RG-137).
 
 #### Scenario: A copy of the former version keeps its setting of the edition
 - **GIVEN** a copy of schema version 7 that holds `{"right":"follow","left":"dismiss"}` for the edition, with an item and its sync token

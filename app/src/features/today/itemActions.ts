@@ -1,4 +1,4 @@
-// What can be done to an item of « À lire » (reading-gestures design D7, D9, RG-135): one list,
+// What can be done to an item of « À lire » (reading-gestures design D7, D9, RG-137): one list,
 // which the swipes, the long-press menu and VoiceOver all read. Its titles and icons are those of
 // the fiche's menu (`ficheActions`), in its order; never a deletion, a reanalysis nor a retry
 // (RG-79, RG-102). Pure.
@@ -38,7 +38,7 @@ export const itemActionTexts = {
   annotateWord: menuTexts.annotate,
   correctWord: 'Corriger',
   /**
-   * The name of what a side set to it does, in Réglages (RG-135): the fiche's menu, with an
+   * The name of what a side set to it does, in Réglages (RG-137): the fiche's menu, with an
    * ellipsis on the two that open a sheet (Ghislain's list, design D5, D9).
    */
   names: {

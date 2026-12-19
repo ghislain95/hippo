@@ -7,11 +7,11 @@ import (
 	"fmt"
 )
 
-// The swipe setting of « À lire » (RG-135, reading-gestures design D2): one row for a user who
+// The swipe setting of « À lire » (RG-137, reading-gestures design D2): one row for a user who
 // changed it, none for the defaults. Apart from the setting of the editions (edition_gestures.go),
 // whose actions differ. Not synced: the app reads it after each sync.
 
-// The actions of a side of a swipe on a card of « À lire » (RG-135).
+// The actions of a side of a swipe on a card of « À lire » (RG-137).
 const (
 	ItemGestureRead     = "read"     // read, or unread when it is read (RG-75)
 	ItemGesturePin      = "pin"      // pin, or unpin when it is pinned (RG-77)
@@ -26,7 +26,7 @@ type ItemGestures struct {
 	Right, Left string
 }
 
-// DefaultItemGestures returns the setting of a user who never changed it (RG-135).
+// DefaultItemGestures returns the setting of a user who never changed it (RG-137).
 func DefaultItemGestures() ItemGestures {
 	return ItemGestures{Right: ItemGestureRead, Left: ItemGesturePin}
 }

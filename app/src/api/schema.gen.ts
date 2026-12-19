@@ -288,7 +288,7 @@ export interface paths {
         };
         /**
          * The swipe setting of « À lire »
-         * @description The action of each side of a swipe on a card of « À lire » (RG-135). A user who never
+         * @description The action of each side of a swipe on a card of « À lire » (RG-137). A user who never
          *     changed it gets `right` `read` and `left` `pin`. One setting for every iPhone of the
          *     user, apart from the setting of the editions (`getEditionGestures`) and from
          *     `syncChanges`.
@@ -296,7 +296,7 @@ export interface paths {
         get: operations["getItemGestures"];
         /**
          * Change the swipe setting of « À lire »
-         * @description Replaces the setting whole, both sides at once (RG-135); the same action may be on both
+         * @description Replaces the setting whole, both sides at once (RG-137); the same action may be on both
          *     sides. The same body sent again answers the same. The setting of the editions is left as
          *     it is. The app changes it online only.
          *
@@ -1737,13 +1737,13 @@ export interface components {
             read_progress?: number;
             read_status?: components["schemas"]["ForcedReadStatus"];
         };
-        /** @description The action of each side of a swipe on a card of « À lire » (RG-135). */
+        /** @description The action of each side of a swipe on a card of « À lire » (RG-137). */
         ItemGestures: {
             right: components["schemas"]["ItemGestureAction"];
             left: components["schemas"]["ItemGestureAction"];
         };
         /**
-         * @description `read` toggles read and unread (RG-75), `pin` pins or unpins (RG-77), `annotate` opens the annotations (RG-78), `correct` opens the correction of the type, the category and the tags (RG-60), `none` leaves the side still (RG-135).
+         * @description `read` toggles read and unread (RG-75), `pin` pins or unpins (RG-77), `annotate` opens the annotations (RG-78), `correct` opens the correction of the type, the category and the tags (RG-60), `none` leaves the side still (RG-137).
          * @enum {string}
          */
         ItemGestureAction: "read" | "pin" | "annotate" | "correct" | "none";

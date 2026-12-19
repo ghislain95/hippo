@@ -54,3 +54,4 @@ Chaque décision structurante du projet, avec son contexte et les alternatives �
 | [0046](0046-choix-de-veille-a-l-utilisateur.md) | Les choix de veille appartiennent à l'utilisateur, le catalogue les propose | Accepté | Données, métier, IA |
 | [0047](0047-voix-des-reels-par-voxtral.md) | La voix des reels, transcrite par Voxtral | Accepté | IA, backend |
 | [0048](0048-copie-des-nouvelles-suivies.md) | Une nouvelle suivie garde sa propre copie de ce que les éditions en ont dit | Accepté | Données, métier |
+| [0049](0049-widget-de-l-edition-autonome.md) | Le widget de l'édition lit le serveur lui-même, sans App Group | Accepté | Appli, iOS |

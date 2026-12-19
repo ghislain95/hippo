@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Builds the unsigned Release .ipa of the app and its share extension, for SideStore, which signs
-# both with the free Apple account (design D13, docs/runbook-ios.md).
+# Builds the unsigned Release .ipa of the app, its share extension and its widget, for SideStore,
+# which signs all three with the free Apple account (design D13, docs/runbook-ios.md).
 #
 #   HIPPO_API_URL=https://<server> HIPPO_API_TOKEN=<token> make ipa
 #
@@ -34,6 +34,10 @@ mkdir -p build/Payload
 cp -R build/Hippo.xcarchive/Products/Applications/Hippo.app build/Payload/
 if [ ! -d build/Payload/Hippo.app/PlugIns/HippoShare.appex ]; then
   echo "The share extension is missing from Hippo.app (PlugIns/HippoShare.appex)." >&2
+  exit 1
+fi
+if [ ! -d build/Payload/Hippo.app/PlugIns/HippoWidget.appex ]; then
+  echo "The widget is missing from Hippo.app (PlugIns/HippoWidget.appex)." >&2
   exit 1
 fi
 (cd build && zip -qry Hippo.ipa Payload && zip -q Hippo.ipa.zip Hippo.ipa)

@@ -332,7 +332,10 @@ export class SyncEngine {
     return this.opened;
   }
 
-  /** Resolves once neither a sync, a replay nor what follows a sync runs, nor comes next (tests). */
+  /**
+   * Resolves once neither a sync, a replay nor what follows a sync runs, nor comes next: for the
+   * tests, and the background task of the morning notification (morning-notification design D5).
+   */
   async idle(): Promise<void> {
     for (;;) {
       if (this.running !== null) {
@@ -443,7 +446,7 @@ export class SyncEngine {
   };
 
   /**
-   * A swipe setting the server answered to Réglages (RG-134, RG-135; edition-redesign design D13,
+   * A swipe setting the server answered to Réglages (RG-134, RG-137; edition-redesign design D13,
    * reading-gestures design D4): the copy, then the screens told, so that the list of the edition
    * or the cards of « À lire » follow at once. Nothing is queued; rejects when the copy is
    * unavailable.

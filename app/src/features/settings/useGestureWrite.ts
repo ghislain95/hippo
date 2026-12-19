@@ -20,7 +20,7 @@ const SENDS: { readonly [K in GestureKind]: Send<Gestures<K>, Gestures<K>> } = {
 };
 
 /**
- * Changes a swipe setting (RG-134, RG-135; edition-redesign design D13, reading-gestures design
+ * Changes a swipe setting (RG-134, RG-137; edition-redesign design D13, reading-gestures design
  * D5), as the management writes: online only, never queued nor retried, one at a time, bounded to
  * 15 seconds. Both sides of that setting are sent, nothing of the other; once the server answers,
  * the copy keeps its answer and the screens follow (no sync needed). Never throws. No log.

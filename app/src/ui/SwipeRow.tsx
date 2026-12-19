@@ -39,7 +39,7 @@ type Props<A extends SwipeAction> = {
 };
 
 /**
- * A row that swipes (RG-134, RG-135; edition-redesign design D8, reading-gestures design D6): under
+ * A row that swipes (RG-134, RG-137; edition-redesign design D8, reading-gestures design D6): under
  * it, the colour, the icon and the word of the action of the side it goes to; released beyond a
  * third of its width, it does it. Decorative for VoiceOver, which reaches the same actions on the
  * row itself. A card is rounded both outside and on what moves, with no background of its own, so

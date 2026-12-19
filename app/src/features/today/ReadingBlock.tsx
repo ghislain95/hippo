@@ -20,7 +20,7 @@ type Props = {
 
 /**
  * « À lire » (RG-100): the newest items ready to read, and the list of all of them. Each card swipes
- * by the setting of « À lire » (RG-135), never by the edition's; once one leaves, VoiceOver's focus
+ * by the setting of « À lire » (RG-137), never by the edition's; once one leaves, VoiceOver's focus
  * goes to the card that took its place, or to the title (reading-gestures design D8).
  */
 export function ReadingBlock({ entries, total }: Props) {

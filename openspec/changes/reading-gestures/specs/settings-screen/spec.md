@@ -3,7 +3,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: Réglages shows its sections in order
-Réglages SHALL show, top to bottom: the budget alert when the budget is reached, then the sections « Serveur », « Analyse », « Ta veille », « Gestes de l'édition », « Gestes de « À lire » », « Échecs », « Apparence », « Export » and « Application » (the version) (RG-81, RG-82, RG-126, RG-134, RG-135).
+Réglages SHALL show, top to bottom: the budget alert when the budget is reached, then the sections « Serveur », « Analyse », « Ta veille », « Gestes de l'édition », « Gestes de « À lire » », « Échecs », « Apparence », « Export » and « Application » (the version) (RG-81, RG-82, RG-126, RG-134, RG-137).
 
 #### Scenario: Sections are shown in order
 - **GIVEN** statistics with the budget not reached
@@ -18,7 +18,7 @@ Réglages SHALL show, top to bottom: the budget alert when the budget is reached
 ## ADDED Requirements
 
 ### Requirement: Réglages sets the swipes of « À lire »
-The section « Gestes de « À lire » » SHALL show « Glisser vers la droite » and « Glisser vers la gauche », each with the name of its action, the one the copy holds, the defaults while it holds none, and the note « Vaut pour tes iPhone. Toutes les actions restent dans l'appui long et dans la fiche. ». Each SHALL open the choice of « Lu ou non lu », « Épingler », « Annoter… », « Corriger… » and « Aucune », in that order, the current one checked. Offline, both rows SHALL be greyed with « Disponible avec le réseau », still naming the setting held (RG-134, RG-135).
+The section « Gestes de « À lire » » SHALL show « Glisser vers la droite » and « Glisser vers la gauche », each with the name of its action, the one the copy holds, the defaults while it holds none, and the note « Vaut pour tes iPhone. Toutes les actions restent dans l'appui long et dans la fiche. ». Each SHALL open the choice of « Lu ou non lu », « Épingler », « Annoter… », « Corriger… » and « Aucune », in that order, the current one checked. Offline, both rows SHALL be greyed with « Disponible avec le réseau », still naming the setting held (RG-134, RG-137).
 
 #### Scenario: The defaults of « À lire » are shown
 - **GIVEN** a copy that never received the setting of « À lire »
@@ -36,7 +36,7 @@ The section « Gestes de « À lire » » SHALL show « Glisser vers la droite �
 - **THEN** both rows of « Gestes de « À lire » » are disabled, say « Annoter… » and « Aucune », and « Disponible avec le réseau » is shown under them
 
 ### Requirement: A swipe setting of « À lire » is changed online only
-Choosing an action for a side of « À lire » SHALL send both sides of « À lire » to the server, and nothing of the setting of the edition; once it answers, the copy and both rows SHALL show it. Without an answer, or refused, it SHALL say « Réglage non enregistré : serveur injoignable. Réessaie avec le réseau. » and leave the setting as it was. Nothing SHALL be queued (RG-102, RG-135).
+Choosing an action for a side of « À lire » SHALL send both sides of « À lire » to the server, and nothing of the setting of the edition; once it answers, the copy and both rows SHALL show it. Without an answer, or refused, it SHALL say « Réglage non enregistré : serveur injoignable. Réessaie avec le réseau. » and leave the setting as it was. Nothing SHALL be queued (RG-102, RG-137).
 
 #### Scenario: A side of « À lire » is changed
 - **GIVEN** both defaults, and a server that answers
@@ -49,7 +49,7 @@ Choosing an action for a side of « À lire » SHALL send both sides of « À li
 - **THEN** « Réglage non enregistré : serveur injoignable. Réessaie avec le réseau. » is shown, the row still says « Lu ou non lu », and the queue is empty
 
 ### Requirement: An unreadable copy does not change the swipe setting of « À lire »
-When the copy cannot be read, the two rows of « Gestes de « À lire » » SHALL be greyed out, without the name of an action, with « Réglage illisible : copie locale indisponible. Ferme puis rouvre l'appli. », and their sheet SHALL offer no choice (RG-135).
+When the copy cannot be read, the two rows of « Gestes de « À lire » » SHALL be greyed out, without the name of an action, with « Réglage illisible : copie locale indisponible. Ferme puis rouvre l'appli. », and their sheet SHALL offer no choice (RG-137).
 
 #### Scenario: The setting of « À lire » cannot be changed from an unreadable copy
 - **GIVEN** a copy that cannot be read
