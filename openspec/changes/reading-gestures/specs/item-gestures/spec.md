@@ -152,7 +152,7 @@ A long press on a card SHALL open the native menu with « Ouvrir », then, in th
 - **THEN** its fiche is shown in the tab Aujourd'hui
 
 ### Requirement: VoiceOver reaches every action of a card without a swipe
-Each card SHALL be one button that opens the item, whose custom actions are those of its menu but « Ouvrir », in the same order and with the same names. Once a card leaves the block by an action, VoiceOver's focus SHALL go to the card that took its place, or to the title « À lire » when none did (RG-135).
+Each card SHALL be one button that opens the item, whose custom actions are those of its menu but « Ouvrir », in the same order and with the same names. Once a card leaves the block by an action, VoiceOver's focus SHALL go to the card that took its place, or to the title « À lire » when none did and cards remain; when the block itself goes, its last card gone (RG-100), the app SHALL not move the focus, and iOS places it (RG-135).
 
 #### Scenario: A card offers its actions to VoiceOver
 - **GIVEN** an item to read not pinned

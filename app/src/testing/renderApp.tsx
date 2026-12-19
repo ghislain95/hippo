@@ -69,7 +69,7 @@ const mockApp: {
     testID: unknown;
     label: unknown;
     titles: string[];
-    actions: { title: string; onPress: () => void }[];
+    actions: { title: string; disabled?: boolean; onPress: () => void }[];
   }[];
   /** What the clipboard gives: its text, empty without any; an error when it cannot be read. */
   clipboard: ClipboardContent;
@@ -121,7 +121,7 @@ jest.mock('@/ui/ContextMenu', () => ({
     actions,
     children,
   }: {
-    actions: { title: string; onPress: () => void }[];
+    actions: { title: string; disabled?: boolean; onPress: () => void }[];
     children: ReactElement<Record<string, unknown>>;
   }) => {
     mockApp.menuChildren.push(children.props);
@@ -991,6 +991,13 @@ export function menuTitlesOf(testID: string): string[] | null {
  */
 export function menuTitlesLabelled(label: string): string[] | null {
   return lastMenuLabelled(label)?.titles ?? null;
+}
+
+/** The titles of the actions greyed in the native menu of the child labelled `label…`, in order. */
+export function menuDisabledLabelled(label: string): string[] {
+  return (lastMenuLabelled(label)?.actions ?? [])
+    .filter((action) => action.disabled === true)
+    .map((action) => action.title);
 }
 
 /** Chooses an action of the native menu of the child labelled `label…`, as the long press does. */

@@ -605,24 +605,41 @@ describe('The setting of the edition swipes the lines of an edition only', () =>
     expect(app.pathname()).toBe(`/editions/${DAY}/@0`);
     expect(top().getByRole('header', { name: 'Actualité 1' })).toBeVisible();
   });
-});
 
-// The requirement this scenario belongs to is removed by reading-gestures: it holds until the cards
-// of « À lire » swipe, then gives way to « À lire does not use the setting of the edition ».
-describe('Swipes are offered in the list of an edition only', () => {
-  test('À lire has no swipe', async () => {
+  test('À lire does not use the setting of the edition', async () => {
+    const card = (title: string) =>
+      today().getByRole('button', { name: new RegExp(`^${title}, `) });
+    const pinned = (title: string) =>
+      within(card(title)).queryByLabelText('Épinglé', { includeHiddenElements: true }) !== null;
+    const fiche = genericFiche('Le budget est voté.');
     const app = await showEdition(
       { general: stories(1) },
       {
+        // The copy holds the setting of the edition, and none of « À lire »: the server answers
+        // none (`404`, its defaults).
+        gestures: { right: 'dismiss', left: 'none' },
         content: {
-          items: [anItem({ title: 'Élément à lire', fiche: genericFiche('Le budget est voté.') })],
+          items: [
+            anItem({ title: 'Élément 1', created_at: '2026-11-20T09:00:00Z', fiche }),
+            anItem({ title: 'Élément 2', created_at: '2026-11-19T09:00:00Z', fiche }),
+          ],
         },
       },
     );
-    const card = today().getByRole('button', { name: /^Élément à lire/ });
 
-    expect(await startSwipe(card, 'right', 0.5)).toBe(false);
+    await startSwipe(card('Élément 1'), 'right', 0.5);
+    expect(underSwipe()?.word).toBe('Lu');
+    await releaseSwipe();
+    expect(today().queryByRole('button', { name: /^Élément 1, / })).toBeNull();
+    await startSwipe(card('Élément 2'), 'left', 0.5);
+    expect(underSwipe()?.word).toBe('Épingler');
+    await releaseSwipe();
+
+    expect(pinned('Élément 2')).toBe(true);
+    expect((await app.queue.pending()).map(({ kind, body }) => ({ kind, body }))).toEqual([
+      { kind: 'reading', body: { read_status: 'read' } },
+      { kind: 'pin', body: { is_pinned: true } },
+    ]);
     expect(await app.marks.all()).toEqual([]);
-    expect(await app.queue.pending()).toEqual([]);
   });
 });

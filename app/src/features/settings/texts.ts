@@ -1,10 +1,11 @@
 // The texts of « Échecs », « Export », « Gestes de l'édition » and « Gestes de « À lire » » in
 // Réglages (mockups S1 to S5, settings design D5, D6; edition-redesign design D13;
 // reading-gestures design D5). Pure: no React. The reasons of a failure are the fiche's
-// (`failureReasonOf`), the names of the actions those of the edition's list and of the fiche's menu.
+// (`failureReasonOf`), the names of the actions those of the edition's list and of the actions of
+// an item of « À lire » (`itemActionTexts`).
 import { actionTexts } from '@/features/edition/storyActions';
-import { menuTexts } from '@/features/fiche/texts';
 import type { GestureAction, GestureKind } from '@/features/offline/useGestures';
+import { itemActionTexts } from '@/features/today/itemActions';
 
 /** A value not known yet, drawn as a dash; VoiceOver reads the session text « en attente ». */
 export const PENDING_VALUE = '–';
@@ -43,8 +44,8 @@ const NO_ACTION = 'Aucune';
 /**
  * The name of what a side does. For the edition, as its list names its actions (RG-134): « Lue ou
  * non lue », « Garder », « Suivre », « Pas pour moi », « Aucune ». For « À lire » (RG-135): « Lu ou
- * non lu », « Épingler », « Annoter… », « Corriger… », « Aucune », the fiche's menu with an
- * ellipsis on the two that open a sheet.
+ * non lu », « Épingler », « Annoter… », « Corriger… », « Aucune », as the actions of an item name
+ * them (`itemActionTexts.names`).
  */
 export const gestureNames: {
   readonly [K in GestureKind]: Readonly<Record<GestureAction<K>, string>>;
@@ -56,13 +57,7 @@ export const gestureNames: {
     dismiss: actionTexts.dismiss,
     none: NO_ACTION,
   },
-  item: {
-    read: 'Lu ou non lu',
-    pin: menuTexts.pin,
-    annotate: `${menuTexts.annotate}…`,
-    correct: menuTexts.correct,
-    none: NO_ACTION,
-  },
+  item: { ...itemActionTexts.names, none: NO_ACTION },
 };
 
 /**

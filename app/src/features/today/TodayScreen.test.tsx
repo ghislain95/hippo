@@ -12,6 +12,7 @@ import { answers } from '@/features/offline/__fixtures__/fakeServer';
 import { tearDown } from '@/features/offline/__fixtures__/harness';
 import { statsAnswers } from '@/testing/fakeStats';
 import {
+  actionsOf,
   activeFilters,
   goBack,
   inLibraryList,
@@ -196,6 +197,38 @@ describe("A card opens the item's fiche", () => {
     expect(shownTab()).toBe('today');
     expect(today().getByText('Jeudi 3 décembre')).toBeVisible();
     expect(screen.queryByText(plain(fiche.tldr))).toBeNull();
+  });
+});
+
+describe('A card is one accessible button', () => {
+  test('A card of À lire keeps its label with its actions', async () => {
+    await renderApp({
+      content: {
+        items: [
+          anItem({
+            title: 'Élément épinglé',
+            is_pinned: true,
+            category_id: 1,
+            content_type: 'tech_article',
+          }),
+        ],
+        categories: [aCategory(1, 'Dev')],
+        contentTypes: [aContentType('tech_article', 'Article technique')],
+      },
+    });
+
+    const cards = today().getAllByRole('button', { name: /^Élément épinglé, / });
+    expect(cards).toHaveLength(1);
+    const label = String(cards[0]!.props.accessibilityLabel);
+    for (const part of ['Élément épinglé', 'Dev', 'Article technique', 'épinglé']) {
+      expect(label).toContain(part);
+    }
+    expect(actionsOf(cards[0]!)).toEqual([
+      'Ne plus épingler',
+      'Annoter',
+      'Marquer comme lu',
+      'Corriger…',
+    ]);
   });
 });
 
