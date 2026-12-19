@@ -1,7 +1,7 @@
 // A copy of an older schema version, for the migration tests (review design D13): a copy filled by
 // sync pages at the current version, then the schema of the later entries reversed. The only schema
-// SQL of the fixtures; it writes no data, so the state stays the one the sync pages set
-// (testing.md).
+// SQL of the fixtures; it writes no data but the rows it moves back to their former table, so the
+// state stays the one the sync pages set (testing.md).
 import type { CacheDb, CacheExecutor } from '@/features/offline/db/CacheDb';
 
 async function hasTable(tx: CacheExecutor, name: string): Promise<boolean> {
@@ -13,10 +13,27 @@ async function hasTable(tx: CacheExecutor, name: string): Promise<boolean> {
 }
 
 /**
+ * Turns a copy of the current version back into a copy of version 7, its rows kept: the swipe
+ * setting of the edition goes back to the one row of `gesture_setting`, the one of « À lire » is
+ * lost, as version 7 had none (reading-gestures design D4).
+ */
+export async function asVersion7(db: CacheDb): Promise<void> {
+  await db.write((tx) =>
+    tx.exec(`
+      CREATE TABLE gesture_setting (id INTEGER PRIMARY KEY CHECK (id = 1), body TEXT NOT NULL) STRICT;
+      INSERT INTO gesture_setting (id, body)
+        SELECT 1, body FROM gesture_settings WHERE kind = 'edition';
+      DROP TABLE gesture_settings;
+      PRAGMA user_version = 7;`),
+  );
+}
+
+/**
  * Turns a copy of the current version back into a copy of version 6, its rows kept but the states
  * of the editions and the swipe setting.
  */
 export async function asVersion6(db: CacheDb): Promise<void> {
+  await asVersion7(db);
   await db.write((tx) =>
     tx.exec(`
       DROP TABLE gesture_setting;

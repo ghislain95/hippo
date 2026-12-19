@@ -40,6 +40,7 @@ import { createSyncEngine, type SyncEngine } from '@/features/offline/sync';
 
 import { answerUploadsWith, resetFileSystem, type FakeExport } from './fakeFileSystem';
 import { resetImagePicker, type FakeImagePicker } from './fakeImagePicker';
+import { FakeItemGestures } from './fakeItemGestures';
 import { FakeNews } from './fakeNews';
 import { FakeStats, type StatsAnswer } from './fakeStats';
 import { FakeWrites } from './fakeWrites';
@@ -275,6 +276,8 @@ export type App = Harness & {
   stats: FakeStats;
   /** /api/news, which holds the topics and sources of the watch. */
   news: FakeNews;
+  /** /api/item-gestures for the app's own client: Réglages changing the setting of « À lire ». */
+  itemGestures: FakeItemGestures;
   /** The native download of GET /api/export, and the caches folder it writes in. */
   export: FakeExport;
   /** The iOS photo picker: cancelled, until the test says what the user chooses. */
@@ -308,6 +311,13 @@ export type AppOptions = {
   follows?: Follow[];
   /** The server's swipe setting, held as the editions are; without it, `404` and the defaults. */
   gestures?: components['schemas']['EditionGestures'];
+  /**
+   * The server's swipe setting of « À lire »: the sync reads it, and `app.itemGestures` starts from
+   * it; without it, the sync is answered `404`, and the copy keeps the defaults.
+   */
+  itemGestures?: components['schemas']['ItemGestures'];
+  /** Prepares the answers to Réglages changing the setting of « À lire », before the app starts. */
+  itemGestureServer?: (fake: FakeItemGestures) => void;
   /** When that sync succeeded. */
   syncedAt?: string;
   /** The time the app starts at. */
@@ -352,6 +362,8 @@ export async function renderApp({
   shopping,
   follows,
   gestures,
+  itemGestures: itemGesturesHeld,
+  itemGestureServer,
   syncedAt,
   now = NOW,
   initialUrl = '/',
@@ -377,6 +389,7 @@ export async function renderApp({
   h.server.shopping.kept = shopping ?? null;
   h.server.follows.kept = follows ?? null;
   h.server.gestures.kept = gestures ?? null;
+  h.server.itemGestures.kept = itemGesturesHeld ?? null;
   if (content !== undefined) {
     h.clock.ms = Date.parse(syncedAt ?? now);
     await syncLast(h, content, 'T1');
@@ -397,6 +410,11 @@ export async function renderApp({
   answerUploadsWith(writes.receiveUpload);
   const news = new FakeNews();
   prepareNews?.(news);
+  const itemGestures = new FakeItemGestures();
+  if (itemGesturesHeld !== undefined) {
+    itemGestures.gestures = itemGesturesHeld;
+  }
+  itemGestureServer?.(itemGestures);
   const stats = new FakeStats();
   if (statsAnswer !== undefined) {
     stats.answer = statsAnswer;
@@ -412,6 +430,9 @@ export async function renderApp({
       }
       if (pathname === '/api/news' || pathname.startsWith('/api/news/')) {
         return news.handle(request);
+      }
+      if (pathname === '/api/item-gestures') {
+        return itemGestures.handle(request);
       }
       return pathname.startsWith('/api/') ? writes.handle(request) : health.handle(request);
     },
@@ -460,6 +481,7 @@ export async function renderApp({
     health,
     stats,
     news,
+    itemGestures,
     export: exportServer,
     picker,
     themeStore,

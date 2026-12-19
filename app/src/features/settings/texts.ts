@@ -1,8 +1,10 @@
-// The texts of « Échecs », « Export » and « Gestes de l'édition » in Réglages (mockups S1 to S5,
-// settings design D5, D6; edition-redesign design D13). Pure: no React. The reasons of a failure
-// are the fiche's (`failureReasonOf`), the names of the actions those of the edition's list.
+// The texts of « Échecs », « Export », « Gestes de l'édition » and « Gestes de « À lire » » in
+// Réglages (mockups S1 to S5, settings design D5, D6; edition-redesign design D13;
+// reading-gestures design D5). Pure: no React. The reasons of a failure are the fiche's
+// (`failureReasonOf`), the names of the actions those of the edition's list and of the fiche's menu.
 import { actionTexts } from '@/features/edition/storyActions';
-import type { EditionGestureAction } from '@/features/offline/useGestures';
+import { menuTexts } from '@/features/fiche/texts';
+import type { GestureAction, GestureKind } from '@/features/offline/useGestures';
 
 /** A value not known yet, drawn as a dash; VoiceOver reads the session text « en attente ». */
 export const PENDING_VALUE = '–';
@@ -16,37 +18,61 @@ export const newsSectionTexts = {
 export type GestureSide = 'right' | 'left';
 
 export const gestureTexts = {
-  title: "Gestes de l'édition",
+  /** The title of each section. */
+  title: {
+    edition: "Gestes de l'édition",
+    item: 'Gestes de «\u00a0À lire\u00a0»',
+  } satisfies Record<GestureKind, string>,
   side: {
     right: 'Glisser vers la droite',
     left: 'Glisser vers la gauche',
   } satisfies Record<GestureSide, string>,
-  note: "Vaut pour tes iPhone. Toutes les actions restent dans l'appui long et dans l'écran de chaque événement.",
+  /** The note under each section. */
+  note: {
+    edition:
+      "Vaut pour tes iPhone. Toutes les actions restent dans l'appui long et dans l'écran de chaque événement.",
+    item: "Vaut pour tes iPhone. Toutes les actions restent dans l'appui long et dans la fiche.",
+  } satisfies Record<GestureKind, string>,
   unsaved: 'Réglage non enregistré\u00a0: serveur injoignable. Réessaie avec le réseau.',
   /** The copy cannot be read: the setting held is not known, so it is not changed. */
   unknown: "Réglage illisible\u00a0: copie locale indisponible. Ferme puis rouvre l'appli.",
 } as const;
 
+const NO_ACTION = 'Aucune';
+
 /**
- * The name of what a side does, as the list of the edition names its actions (RG-134): « Lue ou
- * non lue », « Garder », « Suivre », « Pas pour moi », « Aucune ».
+ * The name of what a side does. For the edition, as its list names its actions (RG-134): « Lue ou
+ * non lue », « Garder », « Suivre », « Pas pour moi », « Aucune ». For « À lire » (RG-135): « Lu ou
+ * non lu », « Épingler », « Annoter… », « Corriger… », « Aucune », the fiche's menu with an
+ * ellipsis on the two that open a sheet.
  */
-export const gestureNames: Readonly<Record<EditionGestureAction, string>> = {
-  read: `${actionTexts.readWord} ou ${actionTexts.unreadWord.toLowerCase()}`,
-  keep: actionTexts.keep,
-  follow: actionTexts.follow,
-  dismiss: actionTexts.dismiss,
-  none: 'Aucune',
+export const gestureNames: {
+  readonly [K in GestureKind]: Readonly<Record<GestureAction<K>, string>>;
+} = {
+  edition: {
+    read: `${actionTexts.readWord} ou ${actionTexts.unreadWord.toLowerCase()}`,
+    keep: actionTexts.keep,
+    follow: actionTexts.follow,
+    dismiss: actionTexts.dismiss,
+    none: NO_ACTION,
+  },
+  item: {
+    read: 'Lu ou non lu',
+    pin: menuTexts.pin,
+    annotate: `${menuTexts.annotate}…`,
+    correct: menuTexts.correct,
+    none: NO_ACTION,
+  },
 };
 
-/** The choices of a side, in the order of the menu of a line, then « Aucune ». */
-export const GESTURE_CHOICES: readonly EditionGestureAction[] = [
-  'read',
-  'keep',
-  'follow',
-  'dismiss',
-  'none',
-];
+/**
+ * The choices of a side, then « Aucune »: for the edition in the order of the menu of a line, for
+ * « À lire » in Ghislain's order (reading-gestures design D5).
+ */
+export const GESTURE_CHOICES: { readonly [K in GestureKind]: readonly GestureAction<K>[] } = {
+  edition: ['read', 'keep', 'follow', 'dismiss', 'none'],
+  item: ['read', 'pin', 'annotate', 'correct', 'none'],
+};
 
 export const failureTexts = {
   title: 'Échecs',

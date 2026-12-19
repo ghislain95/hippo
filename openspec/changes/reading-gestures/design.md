@@ -185,6 +185,19 @@ Where the backend departs from, or settles, what is written above:
 - **Tests beyond the scenarios**: `store/item_gestures_test.go` (defaults, each user their own, an edition's action refused, the edition's setting untouched) and `store/migrations_reading_gestures_test.go` (the `CHECK` on each side, nothing else changed, the sequence untouched, an older binary applies nothing); in `httpapi/item_gestures_test.go`, a subtest beside the scenarios refuses `null`, an empty body, a doubled member and a member in another case, and checks that a body sent twice answers the same. The isolation sweep gives the other user a setting of « À lire » of their own (`correct`, `annotate`) and reads it in each state it compares.
 - **Wiring**: `ItemGestures` is placed in `httpapi.Options`, `handlers`, `cmd/hippo/main.go` and the test server where a comment or a longer key isolates it, so that gofmt realigns no existing line.
 
+## Implementation notes (2026-12-19, app setting stack)
+
+Where group 3 departs from, or settles, D4 and D5:
+
+- **The setting's type is `Gestures<K>`**, `{ right: GestureAction<K>; left: GestureAction<K> }` with `GestureAction<K>` indexed on `{ edition: EditionGestureAction; item: ItemGestureAction }`, in place of `GestureSettings[K]`: TypeScript 5 cannot index `GestureSettings[K][side]` by a generic `K` (the section's `names[gestures[side]]` did not type-check). `Gestures<'edition'>` and `Gestures<'item'>` are structurally `EditionGestures` and `ItemGestures`, which stay exported. `gestures.ts` also exports `GESTURE_KINDS` (the order a sync asks them), which `refreshEditions` iterates.
+- **`KINDS` holds `actions` and `read` only**; its `read` answers `{ data?: unknown }`, checked by `isGestures` before it is stored. The `PUT` of each kind is `SENDS` in `features/settings/useGestureWrite.ts`: `Send` belongs to `features/classification`, which `features/offline` does not import.
+- **Item names in `settings/texts.ts`**: `itemActionTexts` (D7) comes with group 5. The names are « Lu ou non lu », then `menuTexts.pin`, `menuTexts.annotate` + « … », `menuTexts.correct` (« Corriger… ») and « Aucune »: one source with the fiche's menu. Group 5 takes them from there, or moves them into `itemActionTexts` and points `gestureNames.item` at it.
+- **Only `EditionView` calls `useGestures`** in `features/edition` (`MorningEdition` and `PastEditionScreen` go through it): one caller passes `'edition'`.
+- **Each section is wrapped in a `View` `gestures-<kind>`**, so that the rows, `gestures-offline` and `gestures-unknown` of two sections are told apart (tests scope by it).
+- **The route needs its kind**: `/gesture-side?side=right` without `kind` now goes back to Réglages, like any unknown value; the edition's test opens `/gesture-side?kind=edition&side=right`.
+- **Test fixtures**: `FakeGestures<T>` is generic, `h.server.itemGestures` answers `/api/item-gestures` to the sync (`404` without `kept`); `testing/fakeItemGestures.ts` (`app.itemGestures`) holds the setting the app's client changes; `renderApp({ itemGestures, itemGestureServer })`; `asVersion7` moves the edition's row back into `gesture_setting`, and `asVersion6` goes through it.
+- **Tests beyond the scenarios**: a refused token asks neither setting; the edition's setting without answer does not keep the other from arriving; an answer of « À lire » with an edition's action is not stored; a change of the edition does not discard a read of « À lire » (counters per kind); a full resync keeps the setting of « À lire »; a version-7 copy without any setting holds both defaults; one setting write at a time across both sections; `gesture-side` without a kind, with an unknown kind, or an unknown side goes back to Réglages.
+
 ## Adversarial pass (2026-12-19)
 
 | # | Objection | Class | Resolution |

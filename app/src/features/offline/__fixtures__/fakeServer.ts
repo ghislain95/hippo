@@ -201,11 +201,15 @@ export class FakeFollows extends RequestLog {
 }
 
 const GESTURES_PATH = '/api/news/gestures';
+const ITEM_GESTURES_PATH = '/api/item-gestures';
 
-/** GET /api/news/gestures: `kept`, or `404` without any, as an older server answers. */
-export class FakeGestures extends RequestLog {
+/**
+ * GET of a swipe setting (`/api/news/gestures`, `/api/item-gestures`): `kept`, or `404` without
+ * any, as an older server answers.
+ */
+export class FakeGestures<T> extends RequestLog {
   /** The setting of the server; a test changes it between two syncs. */
-  kept: components['schemas']['EditionGestures'] | null = null;
+  kept: T | null = null;
   private readonly script: Answer[] = [];
 
   /** Scripts the next answers, before `kept`. */
@@ -228,8 +232,10 @@ export class FakeSyncServer extends RequestLog {
   readonly shopping = new FakeShoppingList();
   /** Its followed events, whose requests are not among `requests`. */
   readonly follows = new FakeFollows();
-  /** Its swipe setting, whose requests are not among `requests`. */
-  readonly gestures = new FakeGestures();
+  /** Its swipe setting of the editions, whose requests are not among `requests`. */
+  readonly gestures = new FakeGestures<components['schemas']['EditionGestures']>();
+  /** Its swipe setting of « À lire », whose requests are not among `requests`. */
+  readonly itemGestures = new FakeGestures<components['schemas']['ItemGestures']>();
   /** The highest number of requests in flight at once. */
   maxInFlight = 0;
   /** The answer to a request the script does not cover. */
@@ -275,6 +281,9 @@ export class FakeSyncServer extends RequestLog {
     }
     if (pathname === GESTURES_PATH) {
       return this.gestures.handle(request);
+    }
+    if (pathname === ITEM_GESTURES_PATH) {
+      return this.itemGestures.handle(request);
     }
     const seen = this.record(request);
     this.inFlight += 1;

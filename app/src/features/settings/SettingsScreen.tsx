@@ -46,7 +46,8 @@ export function SettingsScreen() {
         <ServerSection />
         <AnalysisSection view={stats} />
         <NewsSection />
-        <GesturesSection />
+        <GesturesSection kind="edition" />
+        <GesturesSection kind="item" />
         <FailuresSection />
         <RowGroup title="Apparence">
           <View style={{ padding: theme.spacing.sm }}>
