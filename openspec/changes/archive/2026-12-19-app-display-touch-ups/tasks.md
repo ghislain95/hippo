@@ -17,5 +17,5 @@
 
 - [x] 4.1 `make check` green.
 - [x] 4.2 On the simulator: the title unfolds after a filter change, the envelope in the bar of an event, the swipes still do their action.
-- [ ] 4.3 `code-reviewer` on the whole diff, findings settled, then `/opsx:verify`.
-- [ ] 4.4 `/dod-check` passes.
+- [x] 4.3 `code-reviewer` on the whole diff, findings settled, then `/opsx:verify`.
+- [x] 4.4 `/dod-check` passes.
