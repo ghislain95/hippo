@@ -343,3 +343,65 @@ describe('The sources of the general news are chosen too', () => {
     expect(app.pathname()).toBe('/news/feed/2');
   });
 });
+
+describe('The page of a topic sets its weight', () => {
+  const java = (weight: 'more' | 'normal' | 'less' = 'normal') =>
+    aChoices({ topics: [aTopic(7, 'Java et JVM', [1], { weight })], feeds: [aFeed(1, 'Zinc')] });
+  const weightTab = (name: string) => page().getByRole('tab', { name });
+  const chosen = () =>
+    ['Plus', 'Normal', 'Moins'].filter(
+      (name) => weightTab(name).props.accessibilityState?.selected === true,
+    );
+
+  test('The weight is chosen on the page of a topic', async () => {
+    const app = await openNews(java(), { url: '/news/topic/7' });
+    expect(groupUnder('Place dans Ta veille')).toEqual([
+      'Plus',
+      'Normal',
+      'Moins',
+      'Plus : 3 événements au plus. Normal : 2. Moins : 1.',
+    ]);
+    expect(chosen()).toEqual(['Normal']);
+
+    await press(weightTab('Plus'));
+    await settle();
+
+    expect(app.news.sent()).toEqual([['PATCH', '/api/news/topics/7', { weight: 'more' }]]);
+    expect(chosen()).toEqual(['Plus']);
+  });
+
+  test('A weight without answer is undone', async () => {
+    const app = await openNews(java(), { url: '/news/topic/7' });
+    app.news.answer(writeAnswers.never());
+
+    await press(weightTab('Moins'));
+    expect(chosen()).toEqual(['Moins']);
+    await settle(15_000);
+
+    expect(chosen()).toEqual(['Normal']);
+    expect(alertsShown().at(-1)?.title).toBe('Pas de réseau');
+    await settle(60_000);
+    expect(app.news.sent()).toEqual([['PATCH', '/api/news/topics/7', { weight: 'less' }]]);
+  });
+
+  test('Offline, the weight is shown and not changed', async () => {
+    const app = await openNews(java('less'));
+    app.news.networkOff = true;
+    await settle(12 * 60_000);
+    await pressTab('library');
+    await pressTab('today');
+    await settle();
+
+    await press(row('Java et JVM'));
+    await settle();
+
+    expect(chosen()).toEqual(['Moins']);
+    for (const name of ['Plus', 'Normal', 'Moins']) {
+      expect(weightTab(name)).toBeDisabled();
+    }
+    await press(weightTab('Plus'));
+    await settle();
+    expect(chosen()).toEqual(['Moins']);
+    expect(app.news.sent()).toEqual([]);
+  });
+});

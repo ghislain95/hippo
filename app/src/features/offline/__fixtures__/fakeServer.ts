@@ -97,6 +97,11 @@ const EDITIONS_PATH = '/api/editions';
 export class FakeEditions extends RequestLog {
   /** The editions of the server, in any order; a test changes them between two syncs. */
   kept: Edition[] = [];
+  /**
+   * The proposals of less room the list answers (dismiss-learns design D7); null leaves them out of
+   * the list, as a server older than them answers.
+   */
+  lessProposals: components['schemas']['LessProposal'][] | null = [];
   private readonly script = new Map<string, Answer[]>();
 
   /** Scripts the next answers to the list, or to an edition by its date, before those of `kept`. */
@@ -126,7 +131,12 @@ export class FakeEditions extends RequestLog {
   private keptAt(path: string): Answer {
     if (path === EDITIONS_PATH) {
       const latestFirst = this.kept.toSorted((a, b) => b.date.localeCompare(a.date));
-      return answers.json({ editions: latestFirst.map(headOf) });
+      const editions = latestFirst.map(headOf);
+      return answers.json(
+        this.lessProposals === null
+          ? { editions }
+          : { editions, less_proposals: this.lessProposals },
+      );
     }
     const edition = this.kept.find(({ date }) => path === `${EDITIONS_PATH}/${date}`);
     return edition === undefined ? answers.status(404) : answers.json(edition);

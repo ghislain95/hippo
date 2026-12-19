@@ -228,7 +228,7 @@ func TestListEditions(t *testing.T) {
 			f := newFixture(t)
 			f.clock.Set(dec16(7, 0))
 			heads, raw := f.editions(t)
-			if strings.TrimSpace(string(raw)) != `{"editions":[]}` {
+			if strings.TrimSpace(string(raw)) != `{"editions":[],"less_proposals":[]}` {
 				t.Errorf("editions %+v, want none: %s", heads, raw)
 			}
 		})
@@ -326,7 +326,8 @@ func TestGetEdition(t *testing.T) {
 					"id": 2, "title": "Brumal 5 est sorti", "importance": null, "topic": "Java et JVM", "follow": null,
 					"sentences": [{"text": "Brumal 5 demande moins de mémoire.", "kind": "fact", "sources": [1]}],
 					"articles": [{"media": "Octet", "title": "Titre c", "url": "https://example.com/c", "link_only": false}]
-				}]
+				}],
+				"general_close": [], "tech_close": []
 			}`), &want); err != nil {
 				t.Fatal(err)
 			}

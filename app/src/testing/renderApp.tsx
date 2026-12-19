@@ -328,6 +328,8 @@ export type AppOptions = {
   follows?: Follow[];
   /** The server's swipe setting, held as the editions are; without it, `404` and the defaults. */
   gestures?: components['schemas']['EditionGestures'];
+  /** The proposals of less room the list of the editions answers, held as the editions are. */
+  lessProposals?: components['schemas']['LessProposal'][];
   /**
    * The server's swipe setting of « À lire »: the sync reads it, and `app.itemGestures` starts from
    * it; without it, the sync is answered `404`, and the copy keeps the defaults.
@@ -383,6 +385,7 @@ export async function renderApp({
   shopping,
   follows,
   gestures,
+  lessProposals = [],
   itemGestures: itemGesturesHeld,
   itemGestureServer,
   syncedAt,
@@ -412,6 +415,7 @@ export async function renderApp({
   h.server.shopping.kept = shopping ?? null;
   h.server.follows.kept = follows ?? null;
   h.server.gestures.kept = gestures ?? null;
+  h.server.editions.lessProposals = lessProposals;
   h.server.itemGestures.kept = itemGesturesHeld ?? null;
   if (content !== undefined) {
     h.clock.ms = Date.parse(syncedAt ?? now);

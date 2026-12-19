@@ -42,7 +42,9 @@ type report struct {
 	media    map[string]string // of each source, by key
 	topics   map[string]string // the name of each followed topic, by key
 	links    map[link]string
-	ended    string // how the run ended, "" while it lasts
+	// dismissedTitles are the shown titles of the events the run dismissed, by edition_stories.id.
+	dismissedTitles map[int64]string
+	ended           string // how the run ended, "" while it lasts
 }
 
 // create makes the file of the report in folder, which may not exist yet.
@@ -206,6 +208,7 @@ func (r *report) writeMorning(b *strings.Builder, m *morning, below string) {
 	}
 	stories := m.stories()
 	r.writeFollows(b, m, below)
+	r.writeDismissals(b, m, below)
 	if m.made || len(m.answered) > 0 {
 		for _, section := range sectionNames {
 			r.writeSection(b, m, section.key, section.name, below)

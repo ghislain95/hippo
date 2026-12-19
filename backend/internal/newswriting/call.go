@@ -64,6 +64,7 @@ type call struct {
 	effort                      string // of the thinking
 	body                        []byte
 	sent, leftOut               int // articles sent; articles, or texts and summaries of a writing, left out
+	dismissed                   int // dismissed events sent in a sorting (dismiss-learns design D11)
 }
 
 // line is what the log tells of one send.
@@ -74,12 +75,16 @@ type line struct {
 	tokens    store.EditionTokens
 	costUSD   float64
 	removed   []Removal
+	// close is the number of events of a sorting marked as like a dismissed event of its request, the
+	// marks dropped by the reading aside: the edition keeps those that would have entered.
+	close int
 }
 
-// ask sends c and gives the input of its tool call to read, which refuses it with errForm. An
-// unusable answer is asked again once, at once. The error is edition.ErrNoText or ErrSilent, or the
-// one of a ledger that fails.
-func (w *Writer) ask(ctx context.Context, c call, read func(answer []byte) ([]Removal, error)) error {
+// ask sends c and gives the input of its tool call to read, which refuses it with errForm, and
+// returns what it removed and the events it read as like a dismissed event. An unusable answer is
+// asked again once, at once. The error is edition.ErrNoText or ErrSilent, or the one of a ledger that
+// fails.
+func (w *Writer) ask(ctx context.Context, c call, read func(answer []byte) ([]Removal, int, error)) error {
 	for range maxForms {
 		if ctx.Err() != nil {
 			return w.silence(ctx, c) // nothing is reserved for nothing
@@ -121,7 +126,7 @@ func (w *Writer) silence(ctx context.Context, c call) error {
 
 // send reserves the highest cost of c, sends it once and records its real cost. The error is the
 // one of a ledger that could not reserve: nothing left.
-func (w *Writer) send(ctx context.Context, c call, read func(answer []byte) ([]Removal, error)) (line, error) {
+func (w *Writer) send(ctx context.Context, c call, read func(answer []byte) ([]Removal, int, error)) (line, error) {
 	now, highest := w.opts.Now(), HighestCost(len(c.body), c.maxTokens)
 	from, to := schedule.MonthBounds(now, w.opts.Location)
 	id, err := w.opts.Ledger.ReserveEditionCall(ctx, c.userID,
@@ -157,7 +162,7 @@ func (w *Writer) send(ctx context.Context, c call, read func(answer []byte) ([]R
 		l.outcome = outcomeCut
 	}
 	if answer.StopReason == "tool_use" && len(answer.ToolCalls) == 1 && answer.ToolCalls[0].Name == c.tool {
-		if l.removed, err = read(answer.ToolCalls[0].Input); err == nil {
+		if l.removed, l.close, err = read(answer.ToolCalls[0].Input); err == nil {
 			l.outcome = outcomeOK
 		}
 	}
@@ -233,6 +238,10 @@ func (w *Writer) log(ctx context.Context, c call, l line, duration time.Duration
 		slog.Int("sent", c.sent), slog.Int("left_out", c.leftOut),
 		slog.Int64("input_tokens", l.tokens.Input), slog.Int64("output_tokens", l.tokens.Output), slog.Float64("cost_usd", l.costUSD),
 		slog.Duration("duration", duration),
+	}
+	if c.kind == kindSort {
+		// Counts only: never a title of a dismissed or close event, nor a topic (dismiss-learns design D11).
+		fields = append(fields, slog.Int("dismissed", c.dismissed), slog.Int("close", l.close))
 	}
 	if c.kind == kindWrite {
 		titles, sentences := 0, map[string]int{} // by reason

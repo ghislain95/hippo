@@ -18,9 +18,10 @@ import (
 	"github.com/ghislain95/hippo/backend/internal/newswriting"
 )
 
-// capUSD is what every run of the trial may spend, all together: what Ghislain agreed to on
-// 2026-12-16. Nothing raises it but a new agreement and a change of this line.
-const capUSD = 0.50
+// capUSD is what every run of the trial may spend, all together: 0.50 $ agreed to by Ghislain on
+// 2026-12-16, raised to 0.70 $ by Ghislain on 19 December 2026 for the trial of the dismissals
+// (dismiss-learns design D12). Nothing raises it but a new agreement and a change of this line.
+const capUSD = 0.70
 
 var (
 	// errCap: the request could make the runs cost more than capUSD.

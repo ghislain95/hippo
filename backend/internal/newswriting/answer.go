@@ -19,16 +19,25 @@ var errForm = errors.New("the answer has not the form of the tool")
 // reasons are those an article may be set aside for.
 var reasons = map[string]bool{"already_told": true, "price_forecast": true}
 
+// likes are the ways an event may be like a dismissed event in each section: « close » is for the
+// tech watch only (dismiss-learns design D3).
+var likes = map[string]map[string]bool{
+	store.SectionGeneral: {edition.LikeContinues: true},
+	store.SectionTech:    {edition.LikeContinues: true, edition.LikeClose: true},
+}
+
 // readSorting reads the input of sort_general or sort_tech, and returns the reasons of the articles
-// set aside beside it, in the same order. A pointer left nil, or a list, tells a
-// member that is missing or null.
-func readSorting(raw []byte, section string) (sorting edition.Sorting, why []string, err error) {
+// set aside beside it, in the same order. A pointer left nil, or a list, tells a member that is
+// missing or null. A mark dismissed_like whose id is not among dismissed, the numbers of the dismissed
+// events of the request, or whose how the section does not know, is dropped, its event kept.
+func readSorting(raw []byte, section string, dismissed map[int]bool) (sorting edition.Sorting, why []string, err error) {
 	var answer struct {
 		Events []struct {
-			Articles   []int          `json:"articles"`
-			Importance jsontext.Value `json:"importance"`
-			Topic      jsontext.Value `json:"topic"`
-			Follows    jsontext.Value `json:"follows"`
+			Articles      []int          `json:"articles"`
+			Importance    jsontext.Value `json:"importance"`
+			Topic         jsontext.Value `json:"topic"`
+			Follows       jsontext.Value `json:"follows"`
+			DismissedLike jsontext.Value `json:"dismissed_like"`
 		} `json:"events"`
 		SetAside []struct {
 			Article *int    `json:"article"`
@@ -39,7 +48,7 @@ func readSorting(raw []byte, section string) (sorting edition.Sorting, why []str
 		return edition.Sorting{}, nil, errForm
 	}
 	for _, e := range answer.Events {
-		sorted := edition.SortedEvent{Articles: e.Articles, Follows: numberOf(e.Follows)}
+		sorted := edition.SortedEvent{Articles: e.Articles, Follows: numberOf(e.Follows), Like: likeOf(e.DismissedLike, section, dismissed)}
 		worth, dest := e.Importance, &sorted.Importance
 		if section == store.SectionTech {
 			worth, dest = e.Topic, &sorted.Topic
@@ -59,6 +68,26 @@ func readSorting(raw []byte, section string) (sorting edition.Sorting, why []str
 		}
 	}
 	return sorting, why, nil
+}
+
+// likeOf is the mark value holds, none for anything else: a dismissed_like that is absent, null, not
+// an object of a known id and a known how costs its mark alone (dismiss-learns design D3).
+func likeOf(value jsontext.Value, section string, dismissed map[int]bool) edition.DismissedLike {
+	if value.Kind() != '{' {
+		return edition.DismissedLike{}
+	}
+	var mark struct {
+		ID  jsontext.Value `json:"id"`
+		How *string        `json:"how"`
+	}
+	if json.Unmarshal(value, &mark) != nil || mark.How == nil {
+		return edition.DismissedLike{}
+	}
+	id := numberOf(mark.ID)
+	if !dismissed[id] || !likes[section][*mark.How] {
+		return edition.DismissedLike{}
+	}
+	return edition.DismissedLike{ID: id, How: *mark.How}
 }
 
 // numberOf is the number value holds, 0 for anything else: a follows that is absent, null, or not a

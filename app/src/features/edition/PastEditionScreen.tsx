@@ -9,8 +9,9 @@ import { Screen } from '@/ui/Screen';
 import { useNow } from '@/ui/useNow';
 
 import { EditionView } from './EditionView';
+import { EmptyEdition } from './EmptyEdition';
 import { eventsOf } from './stories';
-import { editionTexts, emptyText, morningTexts } from './texts';
+import { editionTexts, morningTexts } from './texts';
 
 /**
  * A previous morning (RG-124), shown as in Aujourd'hui but for « J'ai terminé »; `date` comes from
@@ -32,7 +33,7 @@ export function PastEditionScreen({ date }: { date: string }) {
         ) : !answered ? null : edition == null ? (
           <Notice icon="newspaper" text={editionTexts.gone} />
         ) : eventsOf(edition) === 0 ? (
-          <Notice icon="newspaper" text={emptyText(edition)} />
+          <EmptyEdition edition={edition} />
         ) : (
           <EditionView
             key={edition.made_at}

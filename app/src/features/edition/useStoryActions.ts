@@ -11,6 +11,7 @@ import { useToast } from '@/ui/Toast';
 import { acceptsAi, keptOf, keptView, proposedArticle } from './keep';
 import type { Edition, EditionStory } from './stories';
 import {
+  dismissedText,
   doneTexts,
   keptText,
   storyActions,
@@ -137,7 +138,8 @@ export function useStoryActions({
             const before = state.read;
             await marks.dismiss(marked);
             onDismissed?.();
-            say(doneTexts.dismissed, () => told(marks.putBack(marked, before)));
+            const followed = follow.state.kind === 'followed' || follow.state.kind === 'waiting';
+            say(dismissedText(story, followed), () => told(marks.putBack(marked, before)));
             return true;
           }
           case 'keep': {

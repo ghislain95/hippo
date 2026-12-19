@@ -347,7 +347,7 @@ func TestLogs(t *testing.T) {
 		wantLine(t, lines[0], map[string]any{
 			"level": "INFO", "date": "2026-12-16", "unread": false,
 			"considered": 5.0, "general": 1.0, "tech": 3.0, "articles": 5.0, "told": 0.0, "cut": 0.0, "duration": 0.0,
-			"followed": 0.0, "steps": 0.0, "quiet": 0.0, "stopped": 0.0,
+			"followed": 0.0, "steps": 0.0, "quiet": 0.0, "stopped": 0.0, "close_general": 0.0, "close_tech": 0.0,
 		})
 		for _, leak := range []string{"brume", "example", "http", "Marais", "Dune", "Octet", "marais", "octet"} {
 			if strings.Contains(e.logs.String(), leak) {

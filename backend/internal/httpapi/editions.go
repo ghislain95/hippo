@@ -22,8 +22,8 @@ import (
 // editionsPath is the path of the editions, the instance of their problems.
 const editionsPath = "/api/editions"
 
-// ListEditions answers the editions of the last seven days of the authenticated user, GET
-// /api/editions.
+// ListEditions answers the editions of the last seven days of the authenticated user, and the
+// proposals of less room for a topic, GET /api/editions.
 func (h *handlers) ListEditions(ctx context.Context, _ ListEditionsRequestObject) (ListEditionsResponseObject, error) {
 	userID, ok := auth.UserID(ctx)
 	if !ok {
@@ -33,7 +33,14 @@ func (h *handlers) ListEditions(ctx context.Context, _ ListEditionsRequestObject
 	if err != nil {
 		return nil, fmt.Errorf("list editions: %w", err)
 	}
-	list := EditionList{Editions: make([]EditionHead, 0, len(heads))}
+	proposals, err := h.editions.LessProposals(ctx, userID)
+	if err != nil {
+		return nil, fmt.Errorf("list editions: %w", err)
+	}
+	list := EditionList{Editions: make([]EditionHead, 0, len(heads)), LessProposals: make([]LessProposal, 0, len(proposals))}
+	for _, p := range proposals {
+		list.LessProposals = append(list.LessProposals, LessProposal{TopicId: p.TopicID, Name: p.Name, Dismissed: p.Dismissed})
+	}
 	for _, head := range heads {
 		mapped, err := editionHeadOf(head)
 		if err != nil {
@@ -176,12 +183,39 @@ func editionOf(reading edition.Reading) (Edition, error) {
 	if err != nil {
 		return Edition{}, err
 	}
+	generalClose, err := closeStoriesOf(reading.GeneralClose)
+	if err != nil {
+		return Edition{}, err
+	}
+	techClose, err := closeStoriesOf(reading.TechClose)
+	if err != nil {
+		return Edition{}, err
+	}
 	return Edition{
 		Date: head.Date, MadeAt: head.MadeAt, ReadAt: head.ReadAt, StoryStates: head.StoryStates,
 		SourcesFailed: reading.SourcesFailed, ReadingMinutes: nullableOf(reading.Minutes),
 		Followed: followed, FollowedQuiet: nullableOf(reading.FollowedQuiet),
 		General: general, Tech: tech,
+		GeneralClose: generalClose, TechClose: techClose,
 	}, nil
+}
+
+// closeStoriesOf maps the events close to a dismissal: an empty array, never null; dismissed null once
+// the dismissed event is deleted (dismiss-learns design D4).
+func closeStoriesOf(stories []store.CloseStory) ([]EditionCloseStory, error) {
+	mapped := make([]EditionCloseStory, 0, len(stories))
+	for _, c := range stories {
+		var dismissed *DismissedRef
+		if d := c.Dismissed; d != nil {
+			day, err := time.Parse(time.DateOnly, d.Date)
+			if err != nil {
+				return nil, fmt.Errorf("day of a dismissed event: %w", err)
+			}
+			dismissed = &DismissedRef{Date: openapi_types.Date{Time: day}, MadeAt: d.MadeAt, StoryId: d.StoryID, Title: d.Title}
+		}
+		mapped = append(mapped, EditionCloseStory{Articles: editionArticlesOf(c.Articles), Dismissed: nullableOf(dismissed)})
+	}
+	return mapped, nil
 }
 
 func editionStoriesOf(stories []edition.Story) ([]EditionStory, error) {

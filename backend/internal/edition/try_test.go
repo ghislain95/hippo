@@ -90,7 +90,7 @@ func TestRequests(t *testing.T) {
 		if !reflect.DeepEqual(general.Told, []store.ToldStory{before}) || general.Topics != nil {
 			t.Errorf("sorting of the general news %+v, want the event of the day before and no topic", general)
 		}
-		if !reflect.DeepEqual(tech.Told, []store.ToldStory{before, {Title: eventTitle(1)}}) || !reflect.DeepEqual(tech.Topics, fiveTopics()) {
+		if !reflect.DeepEqual(tech.Told, []store.ToldStory{before, {Title: eventTitle(1)}}) || !reflect.DeepEqual(sentTopics(tech.Topics), fiveTopics()) {
 			t.Errorf("sorting of the tech watch %+v, want both events and the topics", tech)
 		}
 	})
@@ -547,7 +547,7 @@ func TestToldLogs(t *testing.T) {
 		"news edition sites": {"hosts": 7.0, "refused": 2.0, "unreadable": 0.0, "articles_refused": 3.0, "duration": 0.0},
 		"news edition made": {
 			"date": "2026-12-16", "unread": false, "considered": 7.0, "general": 1.0, "tech": 1.0, "articles": 3.0, "told": 2.0, "cut": 0.0, "duration": 0.0,
-			"followed": 0.0, "steps": 0.0, "quiet": 0.0, "stopped": 0.0,
+			"followed": 0.0, "steps": 0.0, "quiet": 0.0, "stopped": 0.0, "close_general": 0.0, "close_tech": 0.0,
 		},
 	} {
 		lines := e.logLines(msg)

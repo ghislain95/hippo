@@ -169,6 +169,8 @@ func (f newsFixture) changeEverything(t *testing.T) {
 		}
 	}
 	wantBody[topicBody](t, f.write(t, http.MethodPatch, numbered("/api/news/topics/{}", topic.ID), members{"text": "Mots vison."}), "NewsTopic")
+	wantBody[topicBody](t, f.write(t, http.MethodPatch, numbered("/api/news/topics/{}", topic.ID), members{"weight": "more"}), "NewsTopic")
+	wantBody[topicBody](t, f.write(t, http.MethodPatch, numbered("/api/news/topics/{}", topic.ID), members{"decline_less": true}), "NewsTopic")
 	f.patched(t, added.ID, members{"active": false})
 	f.patched(t, added.ID, members{"active": true, "address": "hermine.example/feed"})
 	f.round(t, "2026-12-15 05:00") // rose fails

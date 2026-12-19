@@ -16,8 +16,9 @@ import (
 	"github.com/ghislain95/hippo/backend/internal/newswriting"
 )
 
-// The ledger of the trial is the agreement of Ghislain on 2026-12-16: 0.50 $ at most, every run
-// together (news-writing design D14).
+// The ledger of the trial is the agreement of Ghislain: 0.50 $ at most, every run together, on
+// 2026-12-16 (news-writing design D14), raised to 0.70 $ by Ghislain on 19 December 2026
+// (dismiss-learns design D12).
 
 func ledgerFile(dir string) string { return filepath.Join(dir, "hippo", "edition-trial.jsonl") }
 
@@ -71,8 +72,8 @@ func mustReserve(t *testing.T, l *ledger, usd float64) int {
 
 func TestCap(t *testing.T) {
 	t.Parallel()
-	if capUSD != 0.50 {
-		t.Errorf("the cap is %v, want the 0.50 $ Ghislain agreed to", capUSD)
+	if capUSD != 0.70 {
+		t.Errorf("the cap is %v, want the 0.70 $ Ghislain agreed to on 19 December 2026", capUSD)
 	}
 }
 
@@ -103,8 +104,8 @@ func TestLedger(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			call := mustReserve(t, l, 0.2)
-			if err := l.settle(call, 0.2); err != nil {
+			call := mustReserve(t, l, 0.3)
+			if err := l.settle(call, 0.3); err != nil {
 				t.Fatal(err)
 			}
 			if err := l.Close(); err != nil {
@@ -112,7 +113,7 @@ func TestLedger(t *testing.T) {
 			}
 		}
 		l := opened(t, dir)
-		wantSpent(t, l.spent(), 0.4)
+		wantSpent(t, l.spent(), 0.6)
 		before := content(t, dir)
 		if _, err := l.reserve(0.11); !errors.Is(err, errCap) {
 			t.Errorf("reserve over the cap = %v, want errCap", err)
@@ -126,9 +127,9 @@ func TestLedger(t *testing.T) {
 	t.Run("a refused request gives its money back, once", func(t *testing.T) {
 		t.Parallel()
 		l := opened(t, t.TempDir())
-		call := mustReserve(t, l, 0.4)
+		call := mustReserve(t, l, 0.6)
 		if l.fits(0.2) {
-			t.Error("0.2 fits beside 0.4")
+			t.Error("0.2 fits beside 0.6")
 		}
 		if err := l.settle(call, 0); err != nil {
 			t.Fatal(err)
@@ -143,7 +144,7 @@ func TestLedger(t *testing.T) {
 		t.Parallel()
 		dir := t.TempDir()
 		l := opened(t, dir)
-		if err := l.settle(mustReserve(t, l, 0.01), 0.51); err != nil {
+		if err := l.settle(mustReserve(t, l, 0.01), 0.71); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := l.reserve(0.0001); !errors.Is(err, errCap) {

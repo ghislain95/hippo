@@ -6,6 +6,7 @@ import { byName } from '@/features/offline/categoryTree';
 type Schemas = components['schemas'];
 export type NewsChoices = Schemas['NewsChoices'];
 export type NewsTopic = Schemas['NewsTopic'];
+export type TopicWeight = Schemas['TopicWeight'];
 export type NewsFeed = Schemas['NewsFeed'];
 export type CatalogueTopic = Schemas['CatalogueTopic'];
 export type CatalogueFeed = Schemas['CatalogueFeed'];

@@ -223,9 +223,14 @@ type message struct {
 		Title     string
 		Sentences []string
 	}
-	Articles []sent
-	Followed []followedStep
-	Events   []struct {
+	Articles  []sent
+	Followed  []followedStep
+	Dismissed []struct {
+		ID           int
+		Title, Topic string
+		Titles       []string
+	}
+	Events []struct {
 		Event    int
 		Topic    *struct{ Name, Text string }
 		Articles []sent

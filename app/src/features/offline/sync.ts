@@ -41,6 +41,7 @@ import {
   type ShownFollow,
 } from '@/features/offline/follows';
 import { normalizeUrl } from '@/features/offline/normalizeUrl';
+import { dropProposal } from '@/features/offline/proposals';
 import { recomputeOverlay } from '@/features/offline/overlay';
 import type { CaptureFiles } from '@/features/offline/queue/captureFiles';
 import {
@@ -210,6 +211,8 @@ export class SyncEngine {
    * stores over one, and a change of one setting never holds back a read of the other.
    */
   private readonly gestureWrites: Record<GestureKind, number> = { edition: 0, item: 0 };
+  /** The proposals answered (`dropProposal`), so that an older list never brings one back. */
+  private proposalAnswers = 0;
   private readonly replayer: Replayer;
   private readonly noticeListeners = new Set<(notice: CaptureNotice) => void>();
   /** The notices given before anyone listened: what is lost is always said (RG-06). */
@@ -456,6 +459,19 @@ export class SyncEngine {
     this.gestureWrites[kind] += 1;
     const { db } = await this.requireStores();
     if (await storeGestures(db, kind, gestures)) {
+      this.applied();
+    }
+  };
+
+  /**
+   * A proposal of less room the server answered (« Moins », « Non merci », dismiss-learns design
+   * D8): it leaves the copy, then the screens are told. Rejects when the copy is unavailable.
+   */
+  dropProposal = async (topicId: number): Promise<void> => {
+    // Counted before any wait: a refresh whose list was asked earlier no longer stores its proposals.
+    this.proposalAnswers += 1;
+    const { db } = await this.requireStores();
+    if (await dropProposal(db, topicId)) {
       this.applied();
     }
   };
@@ -836,11 +852,13 @@ export class SyncEngine {
       changed: () => this.applied(),
     };
     // Silent, as any failure of what follows a sync: the next one makes up for it.
+    const answers = this.proposalAnswers;
     await refreshEditions({
       ...common,
       reads: stores.editionReads,
       marks: stores.marks,
       now: this.now,
+      proposalsSuperseded: () => this.proposalAnswers !== answers,
     }).catch(() => undefined);
     if (!signal.aborted) {
       await refreshFollows({ ...common, writes: stores.follows }).catch(() => undefined);

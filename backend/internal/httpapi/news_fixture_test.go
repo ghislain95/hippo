@@ -310,6 +310,7 @@ type (
 		Key     *string `json:"key"`
 		Name    string  `json:"name"`
 		Text    string  `json:"text"`
+		Weight  string  `json:"weight"`
 		FeedIDs []int64 `json:"feed_ids"`
 	}
 	feedBody struct {
