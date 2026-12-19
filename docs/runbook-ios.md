@@ -137,6 +137,8 @@ Ce qu'affiche le prebuild : un avertissement sur `ios.appleTeamId` quand `HIPPO_
 5. Réactiver Tailscale.
 6. Vérifier : l'appli s'ouvre sur Aujourd'hui, et Réglages (⚙) affiche « Serveur joignable » ; dans Safari, Partager › **Hippo** ouvre le formulaire de l'extension.
 
+**Mise à jour du 19 décembre 2026 (notification du matin, change `morning-notification`)** : cette version ajoute des capacités natives (notifications locales, tâche de fond). Il faut reconstruire le `.ipa` et le réinstaller (« Construire le `.ipa` », puis « Installer »). Au premier lancement, iOS demande d'autoriser les notifications de Hippo. Si SideStore refuse de signer cette version, le signaler : elle n'ajoute aucun entitlement, mais sa signature par le compte gratuit n'a pas encore été vérifiée.
+
 SideStore ajoute l'identifiant d'équipe à la fin des identifiants de bundle (`….spike.<équipe>` en E1). Rien ne doit en dépendre.
 
 ### Changer d'URL ou de token
@@ -165,7 +167,7 @@ Une appli expirée ne fait rien perdre : les données sont sur le NAS, sauf les 
 | 3 applis actives, SideStore compris | il reste 2 places | ne garder que Hippo |
 | 10 identifiants d'appli (App ID) par période de 7 jours | chaque installation sous un **nouvel** identifiant en consomme ; l'extension compte aussi (2 App ID par installation, vu en E1) | ne jamais changer les identifiants de bundle de l'appli et de l'extension |
 | Expiration après 7 jours | l'appli ne s'ouvre plus | rafraîchir chaque semaine (section 6) |
-| Pas d'App Groups fiables, pas de push | — | extension autonome, sans App Group, et n'en ajouter aucun (ADR-0014) ; notifications locales (ADR-0013) |
+| Pas d'App Groups fiables, pas de push | — | extension autonome, sans App Group, et n'en ajouter aucun (ADR-0014) ; notifications locales (ADR-0013) : la notification du matin (RG-135) est faite par l'iPhone, sans entitlement APNs ni service extérieur, et ne demande rien au compte |
 
 ## En cas de problème
 
@@ -179,6 +181,8 @@ Une appli expirée ne fait rien perdre : les données sont sur le NAS, sauf les 
 | SideStore : erreur de connexion ou d'AFC | LocalDevVPN connecté **et** Wi-Fi actif ; sinon remplacer le fichier d'appairage |
 | SideStore : « Failed to sign in », erreur `-80045` | voir ci-dessous |
 | L'appli ne s'ouvre plus | elle a expiré : rafraîchir (section 6) |
+| La notification du matin n'arrive pas | Réglages d'iOS › Notifications › Hippo : autoriser ; puis Réglages de Hippo › « Notification du matin » : interrupteur allumé, heure voulue. Elle n'arrive pas non plus le matin où l'édition est déjà terminée, ni après 7 jours sans que l'appli soit ouverte ou réveillée par iOS (RG-135) |
+| La notification dit « L'édition du matin · Ouvre Hippo pour la recevoir. », sans les nombres | l'iPhone n'a pas pu chercher l'édition en arrière-plan avant l'heure : Actualisation en arrière-plan coupée pour Hippo (Réglages d'iOS › Général), Tailscale coupé, mode économie d'énergie, ou iOS qui ne l'a pas lancée. Rien à réparer : le texte ne promet alors rien, et l'édition arrive à l'ouverture |
 
 ### Erreur `-80045` à la connexion de SideStore
 

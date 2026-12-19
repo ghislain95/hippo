@@ -35,7 +35,7 @@ export function GesturesSection() {
   return (
     <RowGroup title={gestureTexts.title} footnote={gestureTexts.note}>
       {sides.map((side) => (
-        <SideRow
+        <SettingsValueRow
           key={side}
           label={gestureTexts.side[side]}
           value={gestures === null || gestures === 'unknown' ? null : gestureNames[gestures[side]]}
@@ -57,16 +57,22 @@ export function GesturesSection() {
   );
 }
 
-type SideProps = {
+type SettingsValueRowProps = {
   label: string;
-  /** The name of its action; null until the copy is read, or when it cannot be. */
+  /** Its value; null until it is read, or when it cannot be. */
   value: string | null;
-  /** Why the side cannot be changed now; null when it can. */
+  /** Why it cannot be changed now; null when it can. */
   disabledBecause: string | null;
   onPress: () => void;
 };
 
-function SideRow({ label, value, disabledBecause, onPress }: SideProps) {
+/** A row of Réglages that names a choice, its value and a chevron, opening the choice's sheet. */
+export function SettingsValueRow({
+  label,
+  value,
+  disabledBecause,
+  onPress,
+}: SettingsValueRowProps) {
   const disabled = disabledBecause !== null;
   const theme = useTheme();
   // At the accessibility sizes, the chevron goes: the value wraps under the name, never cut.

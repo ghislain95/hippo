@@ -128,6 +128,20 @@ describe('The app syncs when it opens, comes back to the foreground, or is asked
     expect(h.server.requests[1]?.syncToken).toBe('T1');
   });
 
+  test('An app started in the background syncs when it is opened', async () => {
+    jest.replaceProperty(AppState, 'currentState', 'background');
+    const h = await setUp();
+    h.server.fallback = () => answers.page(lastPage({}, 'T1'));
+    await mount(h);
+    await screen.findByText('state upToDate');
+    expect(h.server.requests).toHaveLength(1);
+
+    await moveAppTo('active');
+    await act(() => h.server.receivedRequests(2));
+
+    expect(h.server.requests).toHaveLength(2);
+  });
+
   test('A screen can ask for a sync', async () => {
     const h = await setUp();
     h.server.fallback = () => answers.page(lastPage({}, 'T1'));
