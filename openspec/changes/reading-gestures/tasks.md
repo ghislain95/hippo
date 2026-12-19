@@ -37,7 +37,7 @@ Tests first: each scenario is one test, written, seen failing, then made to pass
 
 ## 6. On the simulator
 
-- [ ] 6.1 iPhone 18 Pro simulator, local backend with fictional items: each of the five choices on each side set from Réglages and swiped; a short swipe; the vertical scroll of Aujourd'hui intact with the edition's lines and the cards; « Annuler » of « Lu » and of « Épingler »; the long press on a card and « Ouvrir »; annotate and correct sheets; offline then online; light, dark, the largest text size, reduced motion. Write the outcome in `design.md`.
+- [x] 6.1 iPhone 18 Pro simulator, local backend with fictional items: each of the five choices on each side set from Réglages and swiped; a short swipe; the vertical scroll of Aujourd'hui intact with the edition's lines and the cards; « Annuler » of « Lu » and of « Épingler »; the long press on a card and « Ouvrir »; annotate and correct sheets; offline then online; light, dark, the largest text size, reduced motion. Write the outcome in `design.md`.
 
 ## 7. Integration checks
 

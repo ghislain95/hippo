@@ -274,3 +274,17 @@ Added to `docs/glossary.md` (Lecture et organisation): **Gestes de « À lire »
 ## Open Questions
 
 None.
+
+## Simulator check (2026-12-19, task 6.1)
+
+On the iPhone 18 Pro simulator, development build of this branch, against a local backend with seven fictional notes to read (one pinned, two with a category):
+
+- **Right swipe (default « Lu »)**: the card slides out, « Lu. » with « Annuler » above the tab bar, « Tout voir » goes from 7 to 6 and the next card comes up; « Annuler » puts the card back at its place (two `PUT /api/items/{id}/progress`, read then to read).
+- **Left swipe (default « Épingler »)**: the card stays, the pin appears, « Épinglé. » with « Annuler » (`PATCH /api/items/{id}`).
+- **A swipe brought back before the third**: nothing done, the card back at rest.
+- **Long press**: the native menu gives « Ouvrir », « Épingler », « Annoter », « Marquer comme lu », « Corriger… » in the order of the fiche; « Corriger… » opens the correction sheet.
+- **Réglages**: « Gestes de « À lire » » under « Gestes de l'édition », its note; the sheet of « Glisser vers la gauche » lists the five choices, the current one checked; « Annoter… » chosen, stored (`PUT /api/item-gestures`, `item_gestures` holds `read`/`annotate`).
+- **Dark appearance**: a left swipe then opens the annotations sheet, without a message; the card is back at rest after it closes.
+- **Vertical scroll** of Aujourd'hui over the cards is intact.
+
+Not tried on the simulator, proven by the tests: offline then online, the largest text size, reduced motion, VoiceOver; the colour under a card while it moves (the tool releases before a screenshot can be taken). The haptic tick cannot be felt on the simulator.
