@@ -231,5 +231,7 @@ Avec `-dismiss N` (`DISMISS=N`, deux matins au moins), l'essai écarte N événe
 | 16 décembre 2026 | 1, 3 | 15 et 16 décembre, `low`, deux fois | 0,075 $ | 0 sur 208 | Titres plus justes, 7 erreurs relevées dans le second |
 | 16 décembre 2026 | 1, 3 | 15 et 16 décembre, `medium` pour rédiger | 0,049 $ | 0 sur 119 | 2 erreurs relevées. Réglage retenu |
 | 18 décembre 2026 | 2, 4 | 15 et 16 décembre, `-follow 3` | 0,0486 $ | 0 sur 121 | Les 2 vraies nouvelles suivies ont leur suite le 16, aucune fausse suite ; la nouvelle suivie du piège n'en a aucune ; aucun désaccord écrit, faute de médias qui se contredisent. Rien du piège |
+| 19 décembre 2026 | 3, 4 | 17, 18 et 19 décembre (relevé local), `-follow 3 -dismiss 6` | 0,0561 $ | 0 sur 27 le 18 | Six écartés de Ta veille, aucune marque : leurs reprises mises de côté comme déjà racontées. Rien du piège |
+| 20 décembre 2026 | 3, 4 | 17, 18 et 19 décembre (relevé local), `-dismiss 8` | 0,0534 $ | — | Une suite d'un écarté des Actualités reconnue, jugée Important, gardée comme le veut RG-133 ; aucun retrait à tort. Rien du piège |
 
-Avec les comparaisons, ces essais ont coûté **0,35 $** (0,3452 $) sur les 0,50 $, dont 0,0486 $ pour l'essai des nouvelles suivies du 18 décembre 2026, sur les 0,20 $ accordés par Ghislain ce jour-là.
+Avec les comparaisons, ces essais ont coûté **0,45 $** (0,4546 $) sur les 0,70 $ accordés par Ghislain le 19 décembre 2026 : 0,3452 $ jusqu'au 18 décembre 2026, dont 0,0486 $ pour l'essai des nouvelles suivies, puis 0,1095 $ pour les deux essais des écarts des 19 et 20 décembre 2026.

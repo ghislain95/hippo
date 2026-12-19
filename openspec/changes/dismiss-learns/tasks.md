@@ -39,7 +39,7 @@ Tests first: each scenario is one test, written, seen failing, then made to pass
 - [x] 6.2 `docs/prompt/edition/README.md`: `dismissed` in « Trier », `dismissed_like` in « Réponses », the rows « Écarts » and « Événements » (3, 2 or 1 by weight) of « Ce que le code contrôle ». Verify `make check-docs`.
 - [x] 6.3 `cmd/tryedition` (D12): `-dismiss N` and `DISMISS` in the Makefile, disjoint from `-follow`; the report's sections; `capUSD` 0.70 with its test and comments; `backend/CLAUDE.md` and the Makefile's help say 0.70 $. Tests in `cmd/tryedition` with the fake service. Verify `go test ./cmd/tryedition/...`.
 - [x] 6.4 Dry run: `make try-edition DRY_RUN=1 MORNINGS="…" FOLLOW=3 DISMISS=6` on three saved mornings. It must estimate 0.35 $ at most and fit within what the ledger leaves under 0.70 $; otherwise stop and ask Ghislain.
-- [ ] 6.5 Paid run (agreement of Ghislain, 19 December 2026, Q4): once with `DISMISS=6`, plus one morning without dismissal to compare with version 2. Read the report: wrong removals and missed next steps counted; more than one wrong removal in five sends the prompt back to 6.1. Write the outcome and the cost in `design.md` (« Trial »). Then the commit.
+- [x] 6.5 Paid run (agreement of Ghislain, 19 December 2026, Q4): once with `DISMISS=6`, plus one morning without dismissal to compare with version 2. Read the report: wrong removals and missed next steps counted; more than one wrong removal in five sends the prompt back to 6.1. Write the outcome and the cost in `design.md` (« Trial »). Then the commit.
 
 ## 7. App: the copy
 
