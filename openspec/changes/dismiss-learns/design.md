@@ -20,13 +20,13 @@ See `proposal.md` for the why. Today (`main` at 046c74f, after `edition-redesign
 
 ## What it touches
 
-- **Contract** (`api/openapi.yaml`, 0.20.0):
+- **Contract** (`api/openapi.yaml`, 0.21.0):
   - `NewsTopic.weight` (required), schema `TopicWeight` (`more`, `normal`, `less`).
   - `TopicPatch.weight` (`TopicWeight`) and `TopicPatch.decline_less` (`const: true`); `minProperties: 1` stays. The description of `updateTopic` says that `weight` and `decline_less` change neither the name nor the words, and that nothing else changes a weight.
   - `EditionList.less_proposals` (required, `maxItems: 20`) of `LessProposal` `{topic_id, name, dismissed}`.
   - `Edition.general_close` and `Edition.tech_close` (required, `maxItems: 10`) of `EditionCloseStory` `{articles, dismissed}`; `articles` of `EditionArticle`; `dismissed` (nullable) of `DismissedRef` `{date, made_at, story_id, title}`, read by a join, null once the dismissed event is deleted (D4).
   - The descriptions of `Edition.tech` (« 3, 2 or 1 for each topic as its weight is, 10 in all »), `Edition` and `listEditions` (an edition changes only by `read_at` and `story_states`: still true; the proposals are not part of an edition).
-- **Migration** (one new file, provisional `00029_dismiss_learns.sql`; never an edit of 00017 to 00028): see D6.
+- **Migration** (one new file, `00030_dismiss_learns.sql`; never an edit of 00017 to 00029): see D6.
 - **Backend**: `internal/store` (`editions.go`: close events saved and excluded from the candidates; new `dismissals.go`: the dismissed events that weigh and the proposals; `topics.go`: weight and refusal; `editions_read.go`: close events read), `internal/edition` (`edition.go`, `try.go`, `events.go`, `topics.go`, new `dismissals.go`), `internal/newswriting` (`request.go`, `answer.go`, `call.go` log), `internal/news` (`choices.go`: weight and refusal checked), `internal/httpapi` (`editions.go`, `news.go`; the isolation sweep), `cmd/tryedition` (`-dismiss`, ledger cap, report).
 - **Prompt and schemas**: `docs/prompt/edition/sort-prompt.md` version 3, `sort-general.schema.json`, `sort-tech.schema.json`, `docs/prompt/edition/README.md`. The writing prompt and `write-events.schema.json` do not change.
 - **App**: `src/features/edition/` (`EditionSection.tsx`, new `CloseLine.tsx`, new `LessProposal.tsx`, `storyActions.ts` toast, `texts.ts`), `src/features/news/` (`TopicScreen.tsx` weight, `NewsScreen.tsx` / `TopicsSide.tsx` the dismissed events, `useNewsWrites.ts`), `src/features/offline/` (`schema.ts` version 8, `editions.ts`, new `proposals.ts`, `followUp.ts`).
@@ -88,7 +88,7 @@ The `theme-N` of the editions already kept cannot be resolved: those events have
 
 ### D8. The app
 
-- **Copy version 8**: table `less_proposals` (`topic_id`, `name`, `dismissed`, `position`), replaced by each refresh of the list in `refreshEditions`, emptied by `openCopy` for another fingerprint, kept by a full resync (as `gesture_setting`). The close events stay in the stored body; an edition of a former server has none (`?? []`).
+- **Copy version 9**: table `less_proposals` (`topic_id`, `name`, `dismissed`, `position`), replaced by each refresh of the list in `refreshEditions`, emptied by `openCopy` for another fingerprint, kept by a full resync (as `gesture_settings`). The close events stay in the stored body; an edition of a former server has none (`?? []`).
 - **Close line** (`CloseLine.tsx`, under `DismissedLine` in `EditionSection`): « 1 proche de ce que tu as écarté · Voir » / « N proches de ce que tu as écarté · Voir ». Each close event: its articles as `ArticleRow` (media, title, « Titre seul : son site refuse l'IA » when so, the link), then « Ressemble à : <titre> » when `dismissed` is not null (D4), and « Remettre », only when the dismissed event's edition is in the copy with the same `made_at` and its state is dismissed; « Remis » after. No `SwipeRow`, no `ContextMenu`, no route. An empty section shows its empty text, then the line.
 - **Proposal line** (`LessProposal.tsx`, under the tech section of the latest edition shown by Aujourd'hui only): « Moins de place pour « <thème> » ? », « Tu as écarté N de ses événements ces 7 jours. », buttons « Moins » and « Non merci ». The first proposal of the copy only. Each button is a management write (`PATCH /api/news/topics/{id}`), one at a time, `retry: 0`, never queued; on success the proposal leaves the copy; on failure « Réglage non enregistré : serveur injoignable. Réessaie avec le réseau. » (the message of the swipe setting).
 - **Weight** (`TopicScreen.tsx`, under the words): « Place dans Ta veille », a segmented control « Plus » / « Normal » / « Moins », and « Plus : 3 événements au plus. Normal : 2. Moins : 1. », sent through `useNewsWrites` like the other changes of the page (online only, one at a time, undone on failure).
@@ -125,6 +125,8 @@ Each sorting's log line gains `dismissed` (events sent) and `close` (events kept
 ### D13. Numbers settled just before the merge
 
 Migration `00029`, contract `0.20.0`, copy version 8, prompt version 3, story E8-08: those of `main` on 19 December 2026. Before the merge, `git fetch`, then the next free numbers from `main` and the open pull requests (rename the migration file, `latestVersion`, the versions, the tests that name them). Only one pull request with a migration is merged at a time.
+
+*Settled on 19 December 2026*, after `main` received `reading-gestures` (migration `00029_reading_gestures.sql`, contract 0.20.0, copy version 8 with `gesture_settings`, RG-137) and `ios-widget` (story E8-08), no other pull request open: migration `00030_dismiss_learns.sql` (`latestVersion` 30), contract 0.21.0, copy version 9 (entry 9 creates `less_proposals` on top of `main`'s version 8, `gesture_settings` untouched; `asVersion8` in the fixtures), story E8-09. The sort prompt stays at version 3: `main` did not change it. The queue stays at version 6: neither side moved it.
 
 ### As built: the backend (groups 2 to 5, 19 December 2026)
 

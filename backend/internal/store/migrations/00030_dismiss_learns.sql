@@ -1,5 +1,5 @@
 -- +goose Up
--- E8-08 (change dismiss-learns): the dismissals that weigh, the events close to a dismissal and the
+-- E8-09 (change dismiss-learns): the dismissals that weigh, the events close to a dismissal and the
 -- weight of a followed topic (RG-133, RG-140, RG-141; design D4, D5, D6). Three columns, one
 -- backfill of a new column and two new tables. Not synced: no change_seq, no tombstone, and this
 -- migration advances no sequence.

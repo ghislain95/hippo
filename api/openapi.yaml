@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Hippo API
-  version: 0.20.0
+  version: 0.21.0
   summary: Personal second brain — capture, nightly analysis, reading.
   description: |
     Contract between the Hippo backend (Go, on the home NAS) and the Expo app and its share

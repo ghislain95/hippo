@@ -14,7 +14,7 @@ import (
 
 // dismissLearnsVersion is the number of *_dismiss_learns.sql: the one place of this file to change
 // when the migration is renumbered (with latestVersion, for the whole package).
-const dismissLearnsVersion = 29
+const dismissLearnsVersion = 30
 
 // closeStoryRow inserts a close event (D4) of a user, an edition, a section and a position, which
 // resembles a dismissed event (an edition_stories.id, or nil); closeArticleRow an article of a user,

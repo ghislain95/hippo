@@ -4,8 +4,8 @@ Tests first: each scenario is one test, written, seen failing, then made to pass
 
 ## 1. Contract and migration
 
-- [x] 1.1 `api/openapi.yaml` (D7, D8, design « What it touches »): `TopicWeight`, `NewsTopic.weight`, `TopicPatch.weight` and `decline_less`, `LessProposal`, `EditionList.less_proposals`, `DismissedRef`, `EditionCloseStory`, `Edition.general_close` and `tech_close`, the descriptions of `updateTopic`, `Edition.tech`, `listEditions`; version 0.20.0; `docs/glossary.md`: the terms of « Vocabulary » of `design.md`, and the line « Événement écarté » rewritten (no longer a mask). Verify `make generate`, `make lint-api`, `make check-generated`, `make check-docs`.
-- [x] 1.2 `00029_dismiss_learns.sql` (D6) and `latestVersion`. Tests on the pinned driver in `migrations_dismiss_learns_test.go`: the `CHECK` refuses a weight `double`; a topic of the catalogue gets `topic_id` on its events of an edition kept, a `theme-1` gets none; deleting an edition deletes its close stories and articles. Verify `make test-backend`.
+- [x] 1.1 `api/openapi.yaml` (D7, D8, design « What it touches »): `TopicWeight`, `NewsTopic.weight`, `TopicPatch.weight` and `decline_less`, `LessProposal`, `EditionList.less_proposals`, `DismissedRef`, `EditionCloseStory`, `Edition.general_close` and `tech_close`, the descriptions of `updateTopic`, `Edition.tech`, `listEditions`; version 0.20.0 (0.21.0 after the merge of `main`, 9.4); `docs/glossary.md`: the terms of « Vocabulary » of `design.md`, and the line « Événement écarté » rewritten (no longer a mask). Verify `make generate`, `make lint-api`, `make check-generated`, `make check-docs`.
+- [x] 1.2 `00029_dismiss_learns.sql` (D6; `00030` after the merge of `main`, 9.4) and `latestVersion`. Tests on the pinned driver in `migrations_dismiss_learns_test.go`: the `CHECK` refuses a weight `double`; a topic of the catalogue gets `topic_id` on its events of an edition kept, a `theme-1` gets none; deleting an edition deletes its close stories and articles. Verify `make test-backend`.
 
 ## 2. Backend: the store
 
@@ -43,7 +43,7 @@ Tests first: each scenario is one test, written, seen failing, then made to pass
 
 ## 7. App: the copy
 
-- [x] 7.1 Copy version 8 (D8): table `less_proposals`; `openCopy` empties it for another fingerprint, a full resync keeps it; `refreshEditions` replaces it from the list. Tests: the four scenarios of « The copy holds the proposals of less room », the two of « The copy holds the close events with their edition », and « The copy's schema is versioned » still green.
+- [x] 7.1 Copy version 8 (D8; version 9 after the merge of `main`, 9.4): table `less_proposals`; `openCopy` empties it for another fingerprint, a full resync keeps it; `refreshEditions` replaces it from the list. Tests: the four scenarios of « The copy holds the proposals of less room », the two of « The copy holds the close events with their edition », and « The copy's schema is versioned » still green.
 - [x] 7.2 `docs/dev/conventions-app.md` (« Copie locale »: the proposals). `code-reviewer` on the slice, then the commit.
 
 ## 8. App: the screens
@@ -60,5 +60,6 @@ Tests first: each scenario is one test, written, seen failing, then made to pass
 - [x] 9.1 `make check` is green; `git diff` of `infra/`, `app/package.json` and `backend/go.mod` is empty; no title in the logs of a local run of the edition.
 - [x] 9.2 On the simulator (iPhone 18 Pro; done on the iPhone 17, the 18 Pro being in use; the toasts, offline, the largest text size and VoiceOver announcements left to the tests, see design « Simulator check »), against a local backend with fictional editions: dismiss (both toasts), the close line and « Remettre », the proposal line (« Moins », « Non merci », offline), the weight on a topic's page, « Écartés ces 7 jours » offline then online; light, dark, the largest text size, VoiceOver on the new lines.
 - [ ] 9.3 `code-reviewer` and `/web-design-guidelines` on the whole diff, findings settled, then `/opsx:verify`.
-- [ ] 9.4 Just before merging: `main` merged into the branch, the numbers of the migration, the contract, the copy and the prompt settled against `main` and the open pull requests (D13), the CI green again.
+- [x] 9.4 Just before merging: `main` merged into the branch, the numbers of the migration, the contract, the copy and the prompt settled against `main` and the open pull requests (D13). Main merged, numbers settled on 19 December 2026 (D13: `00030`, 0.21.0, copy 9, story E8-09), local `make check` green.
+- [ ] 9.4.1 The CI green again after the merge of `main` (9.4).
 - [ ] 9.5 `/dod-check` passes (make check green, definition of done in docs/dev/workflow.md)

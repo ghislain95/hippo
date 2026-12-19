@@ -49,7 +49,7 @@ None: every behaviour belongs to an existing capability.
 
 ## Impact
 
-- **Story**: E8-08 (`docs/backlog.md`), epic E8.
+- **Story**: E8-09 (`docs/backlog.md`), epic E8.
 - **Rules**: RG-133 (rewritten), RG-118, RG-121, RG-126, RG-129 (completed), RG-140 and RG-141 (new), all decided with Ghislain on 19 December 2026; also RG-12, RG-81, RG-90, RG-102, RG-112, RG-114, RG-116, RG-117, RG-124, RG-128.
 - **ADR**: ADR-0009 (the AI proposes, the user decides: the weight is only proposed), ADR-0021 (budget checked before each send), ADR-0022 (`user_id` in every query), ADR-0027 (fictional data in tests), ADR-0035 (integer ids for server rows), ADR-0043 (Haiku 5.5). No ADR is challenged.
 - **AI cost**: no new call. `dismissed` is capped at 40 events, 3 titles each and 6,000 bytes, about 1,500 tokens, in each of the two sortings a day: at most 0.0003 $ a morning, under 0.01 $ a month, within the 1.50 $ of the editions (RG-121). The request keeps its 180,000-byte limit, so the highest cost of a call checked before it leaves does not change; on a full morning, `dismissed` takes its bytes from the articles sent. Prompt version 3 adds some 1,500 bytes to the fixed part, still under 8,000. The trials: 0.35 $ at most for this change, under the 0.70 $ ceiling of all the trials.

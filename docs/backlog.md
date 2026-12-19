@@ -649,6 +649,6 @@ Sans détail pour l'instant ; chaque ligne deviendra un epic le moment venu. La 
 | V3 | Serveur MCP sur la base |
 | Plus tard | Questions posées à la base, suggestions de sujets, radar techno (le widget iOS est devenu E8-08) |
 | Plus tard | « Creuser » une nouvelle, à la demande : un dossier de faits publiés, ce qui va dans son sens, ce qui la contredit, les sources de chaque point, sans conclusion ni conseil. Idée du 16 décembre 2026 avec Ghislain, née des prévisions de cours ; coût à mesurer avant |
-| Plus tard | Faire remonter dans le bloc « À lire » d'Aujourd'hui (RG-100) les éléments proches des thèmes à Plus (RG-141) : demande de relier les catégories des éléments aux thèmes de la veille. Idée du 19 décembre 2026 avec Ghislain, laissée hors d'E8-08 |
+| Plus tard | Faire remonter dans le bloc « À lire » d'Aujourd'hui (RG-100) les éléments proches des thèmes à Plus (RG-141) : demande de relier les catégories des éléments aux thèmes de la veille. Idée du 19 décembre 2026 avec Ghislain, laissée hors d'E8-09 |
 | Plus tard | État de la mise à jour automatique du NAS visible dans l'appli (RG-99, ADR-0040) |
 | Plus tard | Sortir le dossier du projet du partage `docker` d'UGOS, pour fermer la course sur les montages de la mise à jour automatique (ADR-0040, risque accepté le 24 novembre 2026) ; à reconsidérer si ce partage est monté sur un autre appareil |
