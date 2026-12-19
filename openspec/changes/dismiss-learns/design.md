@@ -95,6 +95,15 @@ The `theme-N` of the editions already kept cannot be resolved: those events have
 - **Dismissed events** (page « Ta veille », above the two sides): « Écartés ces 7 jours », read from the copy and the queue (`shownEditionOf` for each edition held), the latest edition first; each line: title, « Actualités », the topic's name or « Tu suis », and « Remettre » (`useStoryMarks().putBack`, queued, offline too). This list does not obey the page's « online only » rule: it is the edition's state, not a choice.
 - **Toasts** (`storyActions.ts`): « Écartée. Les prochaines éditions en tiendront compte. » unless the event is followed (a next step, or the follow state says so) or every article is `link_only`, then « Écartée. ». A site that starts refusing the AI later is not known to the app: the long text may then promise too much, once.
 
+As built (groups 7 and 8, 19 December 2026):
+- The list's `less_proposals` are written in the same write as the list (`replaceProposals`); absent (a former server), they are stored empty; out of the contract, those held are kept and the editions still apply. A counter in the engine (`proposalAnswers`, like `gestureWrites`) keeps a list asked before an answer from bringing the proposal back.
+- « Moins » and « Non merci » go through `useNewsWrites().updateTopic`. Besides `done`, a `404` (`gone`: the topic is no longer followed) also drops the proposal: there is nothing left to propose. `busy` (another change of Ta veille waits) sends nothing and keeps the line: `NewsNotices` announces « Un changement était déjà en cours. Refais ce geste. » to VoiceOver, and its bar, drawn by the pages of Ta veille only, shows nothing on Aujourd'hui. Once answered, VoiceOver is told « Moins de place pour « <thème> ». » or « Plus de proposition pour « <thème> » pendant 30 jours. ».
+- The proposal line is drawn by `EditionView` with `proposes`, which `MorningEdition` alone passes: it shows while the edition of Aujourd'hui is unfolded (before « J'ai terminé », or reopened after), not on its folded line.
+- An edition without any event (`EmptyEdition`, Aujourd'hui and the previous mornings) shows its notice, then, when it has close events, each section with its empty text and its close line (RG-133, RG-140), without « J'ai terminé » (RG-123) nor proposal (scenario « An edition without events still shows its close events », added to `edition-reading` and `edition-screen` at the review of groups 7 and 8).
+- « Remis » is shown whenever the dismissed event's edition is held as made, its states told by the server (`ShownEdition.statesKnown`), and the event is no longer dismissed, also when it was put back elsewhere (the page Ta veille, the other iPhone): the close event names a dismissed event, so « not dismissed » means put back. States not told yet (a server older than them): neither « Remettre » nor « Remis ». A putting back, from a close event or from « Écartés ces 7 jours », announces « Remis : <titre>. ».
+- « Écartés ces 7 jours » is passed to `NewsGate` as `always`: above the two sides when the choices are read, under « Hors ligne » or « Lecture de ta veille… » when none are. A tech event without topic says « Ta veille ».
+- The footnote of « Ce que tu suis » said « 2 par thème »; it now says « 10 événements au plus par matin, 1 à 3 par thème selon sa place. » (RG-141), so as not to contradict the weight.
+
 ### D9. Guarantees on the paths touched
 
 - **`user_id` (RG-90, ADR-0022)**: every new query (`WeighingDismissals`, `LessProposals`, the close events saved and read, the weight and the refusal) filters by `user_id`; the new tables carry it in every key. The isolation sweep of `httpapi` covers `updateTopic` with `weight` and `decline_less`, and the scenarios of the specs cover another user's dismissals and close events.
@@ -116,6 +125,17 @@ Each sorting's log line gains `dismissed` (events sent) and `close` (events kept
 ### D13. Numbers settled just before the merge
 
 Migration `00029`, contract `0.20.0`, copy version 8, prompt version 3, story E8-08: those of `main` on 19 December 2026. Before the merge, `git fetch`, then the next free numbers from `main` and the open pull requests (rename the migration file, `latestVersion`, the versions, the tests that name them). Only one pull request with a migration is merged at a time.
+
+### As built: the backend (groups 2 to 5, 19 December 2026)
+
+- **D1**: `WeighingDismissals` is read in `Maker.stories` on the path with the AI only, beside `ToldStories`, after `ActiveFollows`: an edition made without a `Writer`, or without time left, reads no dismissal. The order puts the next steps of stopped follows first, as `story_states`.
+- **D2**: an event without a title also counts an article as link-only when its host is now the one of a link-only source of the user (`linkOnlyHosts`, as `ActiveFollows`). The sites are asked until 3 allowed titles are found, and not for the events beyond the 40th. The 6,000 bytes are measured in `edition` (`dismissedOf`), by marshalling the shape of D2 with `encoding/json`, whose escapes make it never shorter than the request's.
+- **D3**: `newswriting` drops, when it reads the answer, a mark of an unknown `id`, an unknown `how`, and `close` in the general news (its schema has `continues` only); `edition` applies the table of D3 again on what is left (`sortedEvents.closeEvents`).
+- **D4**: `store.CloseStory` (`Edition.Close`, `KeptEdition.Close`); `edition.Reading` gains `GeneralClose` and `TechClose`. `edition_stories.topic_id` is written, never read back.
+- **D5, D7**: no `SetTopicWeight` nor `DeclineLess` methods: `store.TopicEdit` gains `Weight` and `DeclineLess`, written by `UpdateTopic` in its one transaction, with the name and the words. The values are checked by `news.Choices.UpdateTopic` (`ValidationError`, `400 about:blank`), the `CHECK` of the column last.
+- **D7**: `store.LessProposals(ctx, userID, from, to, declinedBefore)`, not `now`: `edition.Reader.LessProposals` gives the start of the Paris day 29 days before today, so a refusal of 1 December is still counted on 30 December and no longer on 31 December, whatever its hour. `httpapi.Editions` gains `LessProposals`.
+- **D11**: the `close` of a sorting's line counts the marks the reading kept, not the close events: the edition decides which are kept after the answer (importance, media, topic), and counts those in `close_general` and `close_tech`.
+- `internal/edition/dismissed_test.go` holds the tests of `news-writing` and `news-edition` that the making answers; the test of the removed requirement of `edition-reading` is gone.
 
 ## Adversarial pass (2026-12-19)
 
@@ -160,3 +180,6 @@ To add to `docs/glossary.md` (Veille):
 2. The prompt version 3 ships with the backend, only after the paid trial (D12).
 3. The NAS updates itself at night (ADR-0040); the app is installed after. A new app on a former server finds no close arrays (read as empty) and no `less_proposals` (no line shown); a `PATCH` with `weight` refused `400` is said as any refused change of the page.
 4. Rollback: the migration is additive (three columns, two tables, one backfill of a new column) and, like every migration here, has no `-- +goose Down` section; the prompt goes back to version 2 by reverting its file and the schemas together.
+
+
+*As built (groups 2 to 5, method)*: the backend tests were written after the code, not seen failing first. To check that they test something, each rule was broken on purpose (the pages of the close events, the places of the follows, next steps before close events, the important exception, the topic check, the 6,000-byte cut) and the tests failed each time. The review of `code-reviewer` found no 🛑 nor 🔴; its minor finding (a `null` weight sent with another member) is fixed and tested.

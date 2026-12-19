@@ -28,6 +28,11 @@ A section with close events SHALL end, under the line of its dismissed events, w
 - **WHEN** Aujourd'hui is shown
 - **THEN** « Ta veille » says « Rien d'utile à tes thèmes. » and « 1 proche de ce que tu as écarté · Voir »
 
+#### Scenario: An edition without events still shows its close events
+- **GIVEN** an edition without any event, with one close event of the general news
+- **WHEN** Aujourd'hui is shown
+- **THEN** « Un jour calme : rien à raconter. » is shown, then « Actualités », « Rien de marquant. » and « 1 proche de ce que tu as écarté · Voir », then « Ta veille » and « Rien d'utile à tes thèmes. », without « J'ai terminé »
+
 ### Requirement: A dismissal is put back from its close event while its edition is on the iPhone
 Under a close event, « Remettre » SHALL put back the dismissed event it resembles, through the queue, offline too, when the edition of that event is in the copy and the event still dismissed; it SHALL say « Remis » once put back, and be absent when that edition is not in the copy (RG-102, RG-124, RG-133, RG-140).
 

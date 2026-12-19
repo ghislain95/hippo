@@ -18,6 +18,11 @@
 - **WHEN** the user reads it
 - **THEN** `general_close` and `tech_close` are empty
 
+#### Scenario: An edition without events still shows its close events
+- **GIVEN** an edition of 17 December 2026 whose sections hold no event, and one close event of the general news
+- **WHEN** the user reads it
+- **THEN** the answer is `200`, `general` and `tech` are empty, `general_close` holds the close event with its articles and `dismissed`, and `story_states` is empty
+
 #### Scenario: A dismissed event is put back from its close event
 - **GIVEN** an edition of 17 December whose close event names the event 41 of 16 December, dismissed
 - **WHEN** the user sends `{"dismissed":false}` with the `made_at` it names for the event 41 of 16 December

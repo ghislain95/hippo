@@ -165,9 +165,16 @@ type named struct {
 	what    string
 	titles  []string
 	follows int
+	like    edition.DismissedLike
 }
 
 func event(what string, titles ...string) named { return named{what: what, titles: titles} }
+
+// likeOf is an event of an answer marked as like the dismissed event of number id of its request, as
+// how says: edition.LikeContinues or edition.LikeClose.
+func likeOf(what string, id int, how string, titles ...string) named {
+	return named{what: what, titles: titles, like: edition.DismissedLike{ID: id, How: how}}
+}
 
 // stepOf is an event of an answer that names the follow of number follows of its request.
 func stepOf(what string, follows int, titles ...string) named {
@@ -179,7 +186,7 @@ func (e *env) sorted(section string, a answer) {
 	e.writer.sort[section] = func(_ context.Context, req edition.SortRequest) (edition.Sorting, error) {
 		sorting := edition.Sorting{SetAside: numbers(req, a.aside), LeftOut: numbers(req, a.leftOut)}
 		for _, n := range a.events {
-			sorted := edition.SortedEvent{Articles: numbers(req, n.titles), Follows: n.follows}
+			sorted := edition.SortedEvent{Articles: numbers(req, n.titles), Follows: n.follows, Like: n.like}
 			if section == store.SectionTech {
 				sorted.Topic = n.what
 			} else {

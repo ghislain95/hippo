@@ -20,6 +20,9 @@ type Store interface {
 	ToldStories(ctx context.Context, userID, from, to string) ([]store.ToldStory, error)
 	// ActiveFollows are read when a try starts: a follow made later counts from the next edition.
 	ActiveFollows(ctx context.Context, userID string) ([]store.ActiveFollow, error)
+	// WeighingDismissals are read when a try starts, with the follows: a dismissal or a putting back
+	// that reaches the server later counts from the next edition (RG-133).
+	WeighingDismissals(ctx context.Context, userID, from, to string) ([]store.WeighingDismissal, error)
 	SaveEdition(ctx context.Context, userID string, edition store.Edition) (store.SavedEdition, error)
 }
 
@@ -85,6 +88,10 @@ type SortRequest struct {
 	// Followed are the last steps of the follows the answer may name, numbered from 1 in this
 	// request; none when the user follows nothing (RG-129).
 	Followed []Followed
+	// Dismissed are the events dismissed in the 7 days before, not followed, numbered from 1 apart
+	// from Followed, the latest edition first: the same in both sortings of an edition; none when
+	// there is none (RG-133, dismiss-learns design D2).
+	Dismissed []Dismissed
 }
 
 // Followed is the last step of a followed event as a request gives it (news-follow design D6): the
@@ -118,6 +125,9 @@ type SortedEvent struct {
 	// Follows is the number of the follow of the request whose next step it is, 0 for none. A number
 	// the request does not hold is ignored.
 	Follows int
+	// Like is the dismissed event of the request it continues or resembles, ID 0 for none. A number
+	// the request does not hold, or another way than LikeContinues and LikeClose, is ignored.
+	Like DismissedLike
 }
 
 // WriteRequest asks for the text of the events chosen for a section.

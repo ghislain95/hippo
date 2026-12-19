@@ -794,9 +794,17 @@ var sweepEntries = []sweepEntry{
 	{op: "updateTopic", write: true, calls: func(t *testing.T, s *sweep) []sweepCall {
 		u, o := s.user, s.other
 		body := members{"name": "thème changé " + u.marker, "text": "mots changés " + u.marker}.json(t)
+		// The weight and the refusal of a proposal (dismiss-learns, RG-141).
+		weight, decline := `{"weight": "less"}`, `{"decline_less": true}`
 		return []sweepCall{
 			sweepSend("the user's topic", http.MethodPatch, topicPath(u.topic), body, http.StatusOK),
 			sweepSend("the other user's topic", http.MethodPatch, topicPath(o.topic), body, http.StatusNotFound).asUnknown(topicPath(unknownNumber), body),
+			sweepSend("the weight of the user's topic", http.MethodPatch, topicPath(u.topic), weight, http.StatusOK),
+			sweepSend("the weight of the other user's topic", http.MethodPatch, topicPath(o.topic), weight, http.StatusNotFound).
+				asUnknown(topicPath(unknownNumber), weight),
+			sweepSend("a refusal for the user's topic", http.MethodPatch, topicPath(u.topic), decline, http.StatusOK),
+			sweepSend("a refusal for the other user's topic", http.MethodPatch, topicPath(o.topic), decline, http.StatusNotFound).
+				asUnknown(topicPath(unknownNumber), decline),
 		}
 	}},
 	{op: "addFeed", write: true, calls: func(t *testing.T, s *sweep) []sweepCall {

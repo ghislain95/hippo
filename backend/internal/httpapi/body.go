@@ -94,7 +94,9 @@ func nonNullMembers(pattern string) []string {
 	case followTopicPattern:
 		return []string{"key", "name", "text", "feed_ids", "catalogue_feeds"}
 	case updateTopicPattern:
-		return []string{"name", "text"}
+		// weight and decline_less too (dismiss-learns): a null beside another member would change it
+		// alone.
+		return []string{"name", "text", "weight", "decline_less"}
 	case lookupFeedPattern:
 		return []string{"address"}
 	case addFeedPattern:

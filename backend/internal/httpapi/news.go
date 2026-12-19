@@ -69,14 +69,23 @@ func (h *handlers) FollowTopic(ctx context.Context, request FollowTopicRequestOb
 	return FollowTopic201JSONResponse(newsTopicOf(topic)), nil
 }
 
-// UpdateTopic changes the name or the words of a topic of the authenticated user, PATCH
-// /api/news/topics/{topic_id}.
+// UpdateTopic changes the name, the words or the weight of a topic of the authenticated user, or
+// declines the proposal of less room for it, PATCH /api/news/topics/{topic_id}.
 func (h *handlers) UpdateTopic(ctx context.Context, request UpdateTopicRequestObject) (UpdateTopicResponseObject, error) {
 	userID, ok := auth.UserID(ctx)
 	if !ok {
 		return nil, errors.New("update topic: no authenticated user")
 	}
-	topic, err := h.watch.UpdateTopic(ctx, userID, request.TopicId, request.Body.Name, request.Body.Text)
+	change := news.TopicChange{Name: request.Body.Name, Text: request.Body.Text}
+	if w := request.Body.Weight; w != nil {
+		weight := string(*w)
+		change.Weight = &weight
+	}
+	if d := request.Body.DeclineLess; d != nil {
+		decline := bool(*d)
+		change.DeclineLess = &decline
+	}
+	topic, err := h.watch.UpdateTopic(ctx, userID, request.TopicId, change)
 	if err != nil {
 		problem, ok := newsProblem(err, "Ce thème", topicPath(request.TopicId))
 		if !ok {
@@ -326,8 +335,10 @@ func catalogueFeedsOf(sources []news.ProposedSource) []CatalogueFeed {
 }
 
 func newsTopicOf(topic store.FollowedTopic) NewsTopic {
-	// The weight is read from the store from task 5.1 of dismiss-learns; every topic is normal until then.
-	return NewsTopic{Id: topic.ID, Key: nullableOf(textOf(topic.Key)), Name: topic.Name, Text: topic.Text, Weight: TopicWeightNormal, FeedIds: append([]int64{}, topic.FeedIDs...)}
+	return NewsTopic{
+		Id: topic.ID, Key: nullableOf(textOf(topic.Key)), Name: topic.Name, Text: topic.Text, Weight: TopicWeight(topic.Weight),
+		FeedIds: append([]int64{}, topic.FeedIDs...),
+	}
 }
 
 func newsFeedOf(source news.Source) NewsFeed {

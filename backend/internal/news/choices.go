@@ -266,10 +266,31 @@ func (c *Choices) Follow(ctx context.Context, userID string, topic NewTopic) (st
 	return c.store.FollowTopic(ctx, userID, followed, c.rules)
 }
 
-// UpdateTopic changes the name or the words of a topic, or both: nil changes nothing.
-func (c *Choices) UpdateTopic(ctx context.Context, userID string, id int64, name, text *string) (store.FollowedTopic, error) {
-	if name == nil && text == nil {
+// TopicChange is what a user changes of a topic: nil changes nothing.
+type TopicChange struct {
+	Name, Text *string
+	// Weight is store.WeightMore, store.WeightNormal or store.WeightLess (RG-141).
+	Weight *string
+	// DeclineLess, true, declines the proposal of less room for the topic for 30 days; any other value
+	// is refused. Neither changes the words of the topic (dismiss-learns design D7).
+	DeclineLess *bool
+}
+
+// weights are the weights of a topic (RG-141).
+var weights = []string{store.WeightMore, store.WeightNormal, store.WeightLess}
+
+// UpdateTopic changes the name, the words or the weight of a topic, or declines a proposal of less
+// room for it, in one write. Nothing else changes a weight (RG-141).
+func (c *Choices) UpdateTopic(ctx context.Context, userID string, id int64, change TopicChange) (store.FollowedTopic, error) {
+	name, text := change.Name, change.Text
+	if name == nil && text == nil && change.Weight == nil && change.DeclineLess == nil {
 		return store.FollowedTopic{}, &ValidationError{Field: "body", Reason: "no member"}
+	}
+	if change.Weight != nil && !slices.Contains(weights, *change.Weight) {
+		return store.FollowedTopic{}, &ValidationError{Field: "weight", Reason: "unknown"}
+	}
+	if change.DeclineLess != nil && !*change.DeclineLess {
+		return store.FollowedTopic{}, &ValidationError{Field: "decline_less", Reason: "not true"}
 	}
 	for _, words := range []struct {
 		field string
@@ -285,7 +306,9 @@ func (c *Choices) UpdateTopic(ctx context.Context, userID string, id int64, name
 		}
 		*words.value = &checked
 	}
-	return c.store.UpdateTopic(ctx, userID, id, store.TopicEdit{Name: name, Text: text})
+	return c.store.UpdateTopic(ctx, userID, id, store.TopicEdit{
+		Name: name, Text: text, Weight: change.Weight, DeclineLess: change.DeclineLess != nil,
+	})
 }
 
 // Unfollow forgets a topic, its words and its links.

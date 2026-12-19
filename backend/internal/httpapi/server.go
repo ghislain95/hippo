@@ -81,6 +81,8 @@ type Reviews interface {
 // design D1 to D5). Read, MarkRead and MarkStory return store.ErrNotFound for a day without edition.
 type Editions interface {
 	Recent(ctx context.Context, userID string) ([]store.EditionHead, error)
+	// LessProposals are computed at each call (dismiss-learns design D7).
+	LessProposals(ctx context.Context, userID string) ([]store.LessProposal, error)
 	Read(ctx context.Context, userID, date string) (edition.Reading, error)
 	MarkRead(ctx context.Context, userID, date string) (store.EditionHead, error)
 	MarkStory(ctx context.Context, userID, date string, storyID int64, change store.StoryChange) (store.StoryState, error)
@@ -94,7 +96,7 @@ type Editions interface {
 type Watch interface {
 	Read(ctx context.Context, userID string) (news.Overview, error)
 	Follow(ctx context.Context, userID string, topic news.NewTopic) (store.FollowedTopic, error)
-	UpdateTopic(ctx context.Context, userID string, id int64, name, text *string) (store.FollowedTopic, error)
+	UpdateTopic(ctx context.Context, userID string, id int64, change news.TopicChange) (store.FollowedTopic, error)
 	Unfollow(ctx context.Context, userID string, id int64) error
 	Link(ctx context.Context, userID string, topicID, feedID int64) error
 	Unlink(ctx context.Context, userID string, topicID, feedID int64) error

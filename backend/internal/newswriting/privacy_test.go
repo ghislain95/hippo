@@ -84,6 +84,53 @@ func TestItems(t *testing.T) {
 		e.today()
 		wantNone(t, e, words, "Lorme, article 1")
 	})
+
+	t.Run("Nothing of an item reaches a dismissal", func(t *testing.T) {
+		e := aDay(t, fiveAM)
+		// A dismissed event without a title of its own: the titles of its articles leave. Its article
+		// was kept as an item, then made private; another item is public.
+		story := e.pastStory("", "Le port de Lorme ferme sa digue")
+		page := story.Articles[0].URL
+		e.dismissedFor(e.userID, "2026-12-15", story)
+		var words []string
+		for _, private := range []bool{true, false} {
+			word := func(part string) string {
+				w := fmt.Sprintf("hermine%s%t", part, private)
+				words = append(words, w)
+				return w
+			}
+			url := "http://autre.example.com/" + fmt.Sprint(private)
+			if private {
+				url = page
+			}
+			note, content := "Une "+word("note"), "Une page de "+word("contenu")
+			item, _, err := e.st.CaptureItem(t.Context(), e.userID, store.NewItem{
+				Kind: "link", Source: "share", Status: "queued", Title: "Une " + word("titre"), URL: &url, UserNote: &note, IsPrivate: private,
+			}, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if ok, err := e.st.WriteExtraction(t.Context(), e.userID, item.ID, store.Extraction{Mode: "full", ContentText: &content}); err != nil || !ok {
+				t.Fatalf("WriteExtraction = %v, %v", ok, err)
+			}
+			storetest.AddTagsCarriedBy(t, e.path, e.userID, []string{word("tag")}, item.ID)
+		}
+		e.today()
+		received := e.ai.requests("")
+		if len(received) != 4 || len(words) != 8 {
+			t.Fatalf("%d requests and %d words, want 4 and 8; logs:\n%s", len(received), len(words), e.logs)
+		}
+		for _, r := range received {
+			for _, word := range append(words, "hermine") {
+				if strings.Contains(string(r.raw), word) {
+					t.Errorf("the request to %s holds %q", r.step(), word)
+				}
+			}
+			if strings.HasPrefix(r.step(), "sort") && !strings.Contains(r.user, "Le port de Lorme ferme sa digue") {
+				t.Errorf("the request to %s does not hold the dismissed event: %.300s", r.step(), r.user)
+			}
+		}
+	})
 }
 
 // TestUsers follows « Each user's edition is sent and counted apart ».
@@ -143,7 +190,8 @@ func TestLogs(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		sorted, written := with(common, "prompt_version", float64(prompts.Sort.Version)), with(common, "prompt_version", float64(prompts.Write.Version))
+		sorted := with(common, "prompt_version", float64(prompts.Sort.Version), "dismissed", 0.0, "close", 0.0)
+		written := with(common, "prompt_version", float64(prompts.Write.Version))
 		for k, v := range removed {
 			written[k] = v
 		}
