@@ -19,17 +19,27 @@ While the choice is on and iOS allows the notifications, the app SHALL plan one 
 - **THEN** seven notifications are planned, at 7:00 on 19 to 25 December
 
 #### Scenario: A change of hour keeps the local hour
-- **GIVEN** the choice on at 7:00 and the time 20:00 on 24 March, the night before summer time
+- **GIVEN** the choice on at 7:00, the time 20:00 on 24 March 2027, and summer time starting on 28 March
 - **WHEN** the notifications are planned
 - **THEN** the notification of 29 March is planned at 7:00 local time
 
 ### Requirement: Each planning replaces the previous one
-Each planning SHALL first remove every notification the app planned before, so that only the notifications of the latest planning are left; plannings asked while one runs SHALL run one after the other, the last one last (RG-135).
+Each planning SHALL hand iOS each notification under the identifier of its day, which replaces the one planned before, then remove the other notifications the app planned; a notification less than a minute ahead SHALL not be planned, and one that iOS refuses SHALL not stop the others. Plannings asked while one runs SHALL run one after the other, the last one last (RG-135).
 
 #### Scenario: A second planning leaves only its own notifications
-- **GIVEN** seven notifications planned at 7:00
+- **GIVEN** six notifications planned at 7:00, the time 21:00
 - **WHEN** the hour becomes 8:00 and the notifications are planned again
-- **THEN** seven notifications are planned, all at 8:00, and none at 7:00
+- **THEN** six notifications are planned, all at 8:00, and none at 7:00
+
+#### Scenario: A notification iOS refuses does not stop the others
+- **GIVEN** six notifications planned at 7:00, and iOS refusing the one of 22 December
+- **WHEN** the hour becomes 8:00 and the notifications are planned again
+- **THEN** the five others are planned at 8:00, and none is left for 22 December
+
+#### Scenario: A morning less than a minute ahead is not planned
+- **GIVEN** the choice on at 7:00
+- **WHEN** the notifications are planned at 6:59:30
+- **THEN** the first notification planned is the one of the next day
 
 #### Scenario: Two plannings at once end with the latest choice
 - **GIVEN** a planning running for 7:00
@@ -76,12 +86,17 @@ A notification of a day whose edition the copy does not hold SHALL say « L'édi
 - **THEN** today's notification has the title « L'édition du matin » and the text « Ouvre Hippo pour la recevoir. »
 
 ### Requirement: A finished edition has no notification
-When today's edition is finished in the copy (RG-123), no notification SHALL be planned for today (RG-135).
+When the edition of a morning is finished in the copy (RG-123), no notification SHALL be planned for that morning; an edition finished on another iPhone counts once this iPhone has synced (RG-135).
 
 #### Scenario: Finishing before the hour drops today's notification
 - **GIVEN** today's notification planned at 8:00 with the numbers of its edition
 - **WHEN** « J'ai terminé » is pressed at 7:40
 - **THEN** no notification is planned for today, and the six following days still are
+
+#### Scenario: A planning at 0:30 keeps the morning after yesterday's finished edition
+- **GIVEN** yesterday's edition finished in the copy, and the time 0:30
+- **WHEN** the notifications are planned
+- **THEN** today's notification at 7:00 is planned, and promises nothing
 
 ### Requirement: The notification shows no title of the edition
 No planned notification SHALL hold a title, a sentence, a medium, a topic or a link of an edition or of an item: only the texts above and numbers (RG-12, RG-135).
@@ -113,12 +128,17 @@ When the choice is off, or iOS does not allow Hippo's notifications, the app SHA
 - **THEN** no notification of the app is planned
 
 ### Requirement: The permission is asked at the first launch
-At a launch where iOS has never been asked for Hippo's notifications, the app SHALL ask iOS once, for alerts and sounds, without a badge; it SHALL never ask again at a later launch (RG-135).
+At a launch where iOS has never been asked for Hippo's notifications, the app SHALL ask iOS once, for alerts and sounds, without a badge, while it is shown: an app that iOS started in the background SHALL ask when it first comes to the foreground. It SHALL never ask again at a later launch (RG-135).
 
 #### Scenario: The first launch asks
 - **GIVEN** iOS never asked for Hippo's notifications
 - **WHEN** the app is launched
 - **THEN** iOS is asked once for the permission, and the notifications are planned once it is given
+
+#### Scenario: An app started in the background asks at its first opening
+- **GIVEN** iOS never asked for Hippo's notifications, and the app started by iOS in the background
+- **WHEN** the app comes to the foreground
+- **THEN** iOS is asked once, and the notifications are planned
 
 #### Scenario: A later launch does not ask
 - **GIVEN** Hippo's notifications refused in iOS
@@ -126,7 +146,7 @@ At a launch where iOS has never been asked for Hippo's notifications, the app SH
 - **THEN** iOS is not asked for the permission
 
 ### Requirement: The choice belongs to the iPhone
-The choice SHALL be kept on the iPhone, outside the copy, so that erasing or replacing the copy keeps it; it SHALL never be sent to the server. Without a choice kept, or with one that cannot be read, the choice SHALL be on, at 7:00 (RG-92, RG-135).
+The choice SHALL be kept on the iPhone, outside the copy, so that erasing or replacing the copy keeps it; it SHALL never be sent to the server. Without a choice kept, or with one that does not parse or names an hour not offered, the choice SHALL be on, at 7:00. When the file of the choice cannot be read, the notifications planned SHALL stay as they were (RG-92, RG-135).
 
 #### Scenario: Without a kept choice the notification is on at 7:00
 - **GIVEN** no choice kept on the iPhone, and iOS allowing
@@ -138,8 +158,13 @@ The choice SHALL be kept on the iPhone, outside the copy, so that erasing or rep
 - **WHEN** the copy is erased and filled again
 - **THEN** the notifications are planned at 8:30
 
+#### Scenario: A file that cannot be read keeps what was planned
+- **GIVEN** six notifications planned at 8:00
+- **WHEN** the file of the choice cannot be read and the notifications are planned again
+- **THEN** the six notifications at 8:00 are still planned
+
 ### Requirement: A background task looks for the edition
-While the choice is on, the app SHALL ask iOS for a background task; when iOS runs it, the app SHALL sync the copy, editions included, then plan the notifications. With the choice off, the task SHALL be withdrawn. The task SHALL write no log (RG-135, ADR-0027).
+While the choice is on and iOS allows the notifications, the app SHALL ask iOS for a background task, and the notifications SHALL be planned even when iOS refuses it; when iOS runs it, the app SHALL sync the copy, editions included, then plan the notifications. With the choice off, the task SHALL be withdrawn. The task SHALL write no log (RG-135, ADR-0027).
 
 #### Scenario: The background task brings the numbers
 - **GIVEN** the app in the background, the choice on at 7:00, today's notification planned without numbers, and the server holding today's edition with 6 events and 4 minutes
@@ -151,6 +176,11 @@ While the choice is on, the app SHALL ask iOS for a background task; when iOS ru
 - **WHEN** iOS runs the background task
 - **THEN** the task ends without failing, and today's notification is still planned, without numbers
 
+#### Scenario: iOS refusing the task never stops the notifications
+- **GIVEN** the choice on, and background tasks unavailable on the iPhone
+- **WHEN** the notifications are planned
+- **THEN** they are planned, and no task is asked of iOS
+
 #### Scenario: Turning the notification off withdraws the task
 - **GIVEN** the background task asked of iOS
 - **WHEN** the choice is turned off
@@ -160,6 +190,11 @@ While the choice is on, the app SHALL ask iOS for a background task; when iOS ru
 Touching a notification of the app SHALL open the app on Aujourd'hui, whatever screen was open (RG-122, RG-135).
 
 #### Scenario: A touch from the Bibliothèque opens Aujourd'hui
-- **GIVEN** the app open on an item of the Bibliothèque
+- **GIVEN** the app open on the Bibliothèque
 - **WHEN** the morning notification is touched
 - **THEN** Aujourd'hui is shown
+
+#### Scenario: A touch while Réglages is open shows Aujourd'hui
+- **GIVEN** Réglages open above the tabs
+- **WHEN** the morning notification is touched
+- **THEN** Réglages is closed, and Aujourd'hui is shown

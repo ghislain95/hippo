@@ -36,6 +36,7 @@ The morning edition is made from 5:00, but nothing says it is there: Ghislain ha
 ### Modified Capabilities
 
 - `settings-screen`: the section « Notification du matin » (switch, hour sheet, refused permission) and its place in the order of the sections.
+- `offline-cache`: the sync asked by the background task, and the first opening of an app started in the background.
 
 ## Impact
 
@@ -46,5 +47,7 @@ The morning edition is made from 5:00, but nothing says it is there: Ghislain ha
 - **API contract**: none.
 - **Prompts and fiche schemas**: none.
 - **Dependencies**: `expo-notifications`, `expo-background-task`, `expo-task-manager` (accepted). The native build changes: Ghislain reinstalls the app (new `.ipa` through SideStore). `UIBackgroundModes: processing` and `BGTaskSchedulerPermittedIdentifiers` are added by prebuild; no entitlement is added.
-- **Verification limit**: the background task does not run in the iOS Simulator (Expo documentation); it is proven by unit tests and by Ghislain's daily use.
+- **Modified capability `offline-cache`**: a sync asked by the background task runs in the background, cancelled only when iOS ends the task; an app started by iOS in the background syncs at its first opening (adversarial pass).
+- **Entry of the app**: `app/index.ts` defines the background task before `expo-router/entry` (`"main"` of `package.json`).
+- **Verification limit**: the background task does not run in the iOS Simulator (Expo documentation), nor the launch of a killed app by iOS, its expiration or the signature by SideStore; they are proven by tests of the executor and of the configuration, and by Ghislain's daily use.
 - **User QA: no** (Ghislain checks by daily use, then sends his feedback).
