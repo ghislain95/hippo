@@ -66,6 +66,7 @@ function RootStack() {
                 >
                   <Stack.Screen name="(tabs)" options={{ title: 'Hippo', headerShown: false }} />
                   <Stack.Screen name="settings" options={{ ...sheet, title: 'Réglages' }} />
+                  <Stack.Screen name="gesture-side" options={sheet} />
                   <Stack.Screen
                     name="capture"
                     options={{ ...sheet, sheetAllowedDetents: [1], title: captureTexts.title }}

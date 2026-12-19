@@ -59,7 +59,7 @@ Each sentence SHALL be followed by a tag that names its first medium and, with o
 - **THEN** it is followed by « Octet », without « +1 »
 
 ### Requirement: The articles of the event are listed with what the AI did of them
-The screen SHALL end with « Les N médias · K lus par l'IA », folded, which unfolds every article of the event, the first published first: its medium, its title, and « Lu par l'IA » or « Titre seul : son site refuse l'IA »; each SHALL open its article. An event without sentence SHALL show its articles unfolded. A server that does not tell what the AI may read SHALL show neither « K lus par l'IA » nor what each article says of it (RG-112, RG-116, RG-121, RG-122).
+The screen SHALL end with « Les N médias · K lus par l'IA », folded, N the distinct media of the event and K those with an article the AI read, « aucun lu par l'IA » when K is 0, and for a single medium « Le média · lu par l'IA » or « Le média · pas lu par l'IA »; it unfolds every article of the event, the first published first: its medium, its title, and « Lu par l'IA » or « Titre seul : son site refuse l'IA »; each SHALL open its article. An event without sentence SHALL show its articles unfolded. A server that does not tell what the AI may read SHALL show neither « K lus par l'IA » nor what each article says of it (RG-112, RG-116, RG-121, RG-122).
 
 #### Scenario: Each article says whether the AI read it
 - **GIVEN** an event with sentences, of an article of « Octet » the AI read and one of « Le Cap » that refuses it
@@ -80,9 +80,9 @@ The bottom bar SHALL show « Précédente », the place of the event among those
 - **THEN** the screens were the next step « 1 sur 3 », the first general « 2 sur 3 », the third general « 3 sur 3 » without « Suivante », and the edition is shown
 
 #### Scenario: Suivante crosses the folded events
-- **GIVEN** an edition of 7 general events and 1 tech event, the seventh folded under « Voir les autres »
-- **WHEN** the screen of the sixth is opened, then « Suivante » touched twice
-- **THEN** the seventh, then the tech event were shown, both marked read
+- **GIVEN** an edition of 8 general events and 1 tech event, the seventh and the eighth folded under « Voir les 2 autres »
+- **WHEN** the screen of the sixth is opened, then « Suivante » touched three times
+- **THEN** the seventh, the eighth, then the tech event were shown, all marked read
 
 ### Requirement: The screen gives « Garder », « Suivre » and « Pas pour moi »
 Under the text, the screen SHALL give « Garder » with its medium, then « Suivre », as the keeping and the following say (RG-125, RG-128), and, after the articles, « Pas pour moi ». « Pas pour moi » SHALL dismiss the event, go back to the edition, and say « Écartée. » with « Annuler » (RG-133).
@@ -227,12 +227,12 @@ A link SHALL be opened outside the app, and only when it starts with `http://` o
 - **THEN** « Impossible d'ouvrir l'article. » is shown as an alert
 
 ### Requirement: The screen is usable with VoiceOver and at any text size
-The title SHALL be a header, whole at any text size. A tag SHALL be a button labelled with all its media; an article, a link labelled with its medium, its title and what the AI did of it. « Précédente », « Suivante », « Lue », « Garder », « Suivre », « Pas pour moi » and the list of the media SHALL be controls at least 44 points high that name the event. Once « Suivante » or « Précédente » is touched, the focus SHALL be on the new title (RG-122).
+The title SHALL be a header, whole at any text size. A tag SHALL be a button whose label starts with what it shows, then names its other media, « La Croix +1, avec Octet »; an article, a link labelled with its medium, its title and what the AI did of it. « Précédente », « Suivante », « Lue », « Garder », « Suivre », « Pas pour moi » and the list of the media SHALL be controls at least 44 points high that name the event. Once « Suivante » or « Précédente » is touched, the focus SHALL be on the new title (RG-122).
 
 #### Scenario: A tag and an article say where they go
 - **GIVEN** a sentence of « La Croix » and « Octet », and an article of « Octet » titled « Le marais gagne du terrain » read by the AI
 - **WHEN** they are read by their roles
-- **THEN** the tag is a button labelled « La Croix, Octet », and the article a link labelled « Octet, Le marais gagne du terrain, lu par l'IA »
+- **THEN** the tag is a button labelled « La Croix +1, avec Octet », and the article a link labelled « Octet, Le marais gagne du terrain, lu par l'IA »
 
 #### Scenario: Every control of the screen is tall enough
 - **GIVEN** the screen of an event with sentences, several media and a neighbour on each side, at the largest text size

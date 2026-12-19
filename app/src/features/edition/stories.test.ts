@@ -1,6 +1,6 @@
 import { anEditionStory, type EditionStory } from '@/features/offline/__fixtures__/builders';
 
-import { articlesOf, mediaOf, otherArticles, sentencesOf, surplusOf } from './stories';
+import { articlesOf, mediaOf, sentencesOf, surplusOf } from './stories';
 
 /** An event told by these media, one article each, and by sentences of these sources. */
 function aStory(media: string[], ...sources: number[][]): EditionStory {
@@ -37,17 +37,12 @@ describe('What an event is told by', () => {
       ['Octet', 'Octet (2)'],
       ['Octet (2)'],
     ]);
-    expect(otherArticles(story).map(({ name }) => name)).toEqual(['La Dune', 'Octet (3)']);
   });
 
   test('a source named twice is shown once, one that is no article not at all', () => {
     const [sentence] = sentencesOf(aStory(['Octet', 'La Dune'], [2, 2, 0, 3]));
 
     expect(sentence?.articles.map(({ name }) => name)).toEqual(['La Dune']);
-  });
-
-  test('without any sentence, no article is said to be beside them', () => {
-    expect(otherArticles(aStory(['Octet']))).toEqual([]);
   });
 });
 

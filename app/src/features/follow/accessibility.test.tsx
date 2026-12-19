@@ -6,7 +6,7 @@ import { router } from 'expo-router';
 
 import { anEdition } from '@/features/offline/__fixtures__/builders';
 import { tearDown } from '@/features/offline/__fixtures__/harness';
-import { goBack, press, styleOf, topTitle } from '@/testing/renderApp';
+import { goBack, press, settle, styleOf, topTitle } from '@/testing/renderApp';
 import tokens from '@/ui/theme/tokens.json';
 
 import {
@@ -46,6 +46,11 @@ describe('Following is usable with VoiceOver and at any text size', () => {
 
     await pressAndWait(control('Suivre'));
     expect(focused()).toEqual(['Suivie, Dès la prochaine édition']);
+    await goBack();
+    expect(story('Lorme').props.accessibilityLabel).toMatch(/, suivie$/);
+    await press(story('Lorme'));
+    await settle(50);
+    focused();
 
     await pressAndWait(control('Ne plus suivre'));
     expect(focused()).toEqual(['Suivre, Lorme']);

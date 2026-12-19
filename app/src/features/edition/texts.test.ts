@@ -5,9 +5,13 @@ import {
   emptyText,
   eventCount,
   labelOf,
+  mediaListText,
   mediaText,
   overlineOf,
   summaryOf as summary,
+  tagLabel,
+  tagText,
+  writtenByText,
 } from './texts';
 
 const media = (...names: string[]) =>
@@ -86,5 +90,46 @@ describe('The line of an event', () => {
     expect(labelOf(java, tech, { followed: 'Suivie', kept: 'Gardée' })).toBe(
       `Brumal 5.0, Java et JVM, à la une, 2${NO_BREAK_SPACE}médias, suivie, gardée`,
     );
+  });
+});
+
+describe('The screen of an event says who wrote it and what the AI read', () => {
+  const plain = (text: string) => text.replaceAll(NO_BREAK_SPACE, ' ');
+
+  test('the box names how many media, one in the singular', () => {
+    expect(plain(writtenByText(1))).toBe(
+      "Résumé rédigé par l'IA d'après 1 média. Elle peut se tromper : chaque phrase renvoie à ses articles.",
+    );
+  });
+
+  test('a tag names the first medium and counts the others', () => {
+    expect(['Octet', 'La Dune +1', 'La Dune +2'].map(plain)).toEqual(
+      [
+        tagText(['Octet']),
+        tagText(['La Dune', 'Octet']),
+        tagText(['La Dune', 'Octet', 'Le Cap']),
+      ].map(plain),
+    );
+  });
+
+  test('the label of a tag starts with its text, then names the other media', () => {
+    expect(
+      [
+        tagLabel(['Octet']),
+        tagLabel(['La Dune', 'Le Marais']),
+        tagLabel(['La Dune', 'Octet', 'Le Cap']),
+      ].map(plain),
+    ).toEqual(['Octet', 'La Dune +1, avec Le Marais', 'La Dune +2, avec Octet et Le Cap']);
+  });
+
+  test.each([
+    [3, 2, "Les 3 médias · 2 lus par l'IA"],
+    [2, 1, "Les 2 médias · 1 lu par l'IA"],
+    [2, 0, "Les 2 médias · aucun lu par l'IA"],
+    [1, 1, "Le média · lu par l'IA"],
+    [1, 0, "Le média · pas lu par l'IA"],
+    [4, null, 'Les 4 médias'],
+  ])('the list of %s media, %s read by the AI', (count, read, text) => {
+    expect(plain(mediaListText(count, read))).toBe(text);
   });
 });

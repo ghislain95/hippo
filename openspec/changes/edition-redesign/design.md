@@ -160,6 +160,37 @@ Where tasks 5.2 to 5.8 depart from, or settle, what is written above (the spike 
 - **The toast** rises 16 points in 180 ms rather than fading in (jest does not run native-driver animations, and a half-transparent message reads badly), at `sizes.tabBar` (a new token, 49 points) above the safe area. The initials of the media have their token too (`sizes.initial`, 20 points, scaled by the text size).
 - **Test fixtures**: `anEdition` gives each event its own `id`; `FollowServer` applies the marks to its editions; `renderApp({ gestures })`; the `ContextMenu` mock keeps the actions (`chooseInMenu`, `menuTitlesLabelled`); swipe helpers in `features/edition/__fixtures__/edition.ts` (`docs/dev/testing.md`).
 
+## Implementation notes (2026-12-18, app: the screen of the event)
+
+Where tasks 6.1 to 6.4 depart from, or settle, D11:
+
+- **Read on arrival**: `StoryContent` is keyed by the `made_at` of the edition and the event in the route, so that each arrival, by its line or by « Précédente » / « Suivante », mounts it again and marks the event read once (`useStoryMarks().setRead`, through the queue). It marks only once the copy read is the latest (`settled`), never on an answer read before a mark; a queue that cannot be written leaves « Non lue » in the bar. « Reaching the end does not make the edition read » now checks that every event opened is read.
+- **« Lue » / « Non lue »** is a native item of the bar (`unstable_headerRightItems`, labelled with the title), which iOS keeps from scrolling the screen to its top; it runs the action of `useStoryActions` with `{ quiet: true }`: no toast, the bar says it. While the screen shows no event (gate, edition gone), the bar has no item at all, neither « Lue » nor the stack's « Capturer » and « Réglages ».
+- **An event of an older server** (without `id`, named `@3` in the route) opens without a mark, without « Lue » and without « Pas pour moi », and keeps « Précédente » / « Suivante ».
+- **`walkOf`** (pure): the events of `storiesOf` (`followed`, `general`, `tech`), the dismissed ones left out, the folded ones in; an event dismissed meanwhile keeps its neighbours without a place.
+- **The scenario « Suivante crosses the folded events »** had 7 general events, the seventh folded; RG-122 never folds one alone (`surplusOf`). It now has 8, the seventh and the eighth folded, and « Suivante » touched three times (`story-screen` delta aligned).
+- **`StoryPager`** is drawn after the scroll view, absolute above the tab bar; the screen leaves its height free under its content. « Précédente » and « Suivante » are labelled with the event they show.
+- **A tag** unfolds the list of the media, marks the articles of its sentence (`accessibilityState.selected`, a 12 % accent tint), scrolls the list under the bar within what the screen can scroll (`useReveal`, `Screen` gains `onLayout` and `onContentSizeChange`) and gives VoiceOver the title of the list. Touching the title of the list folds it and unmarks.
+- **The list of the media** counts distinct media, as the box « d'après N médias »: « Le média · lu par l'IA », « Les 3 médias · aucun lu par l'IA »; « K lus » counts the media with an article the AI read. Without `link_only` on one article, neither part nor the line of each article is said.
+- **Links**: `ArticleRow` is a `link` only when `isOpenable` (`http`, `https`, any case), else plain text without the arrow; a refused `Linking.openURL` says « Impossible d'ouvrir l'article. » in a line `alert`, announced, without keeping the error (it may hold the address).
+- **A next step**: `StoryBody` draws its facts with their tags, then `StepText` (its disagreements, the previous step, « Voir le fil »). `Disagreement` takes what follows each sentence as a render prop: tags on the screen, `SourceLinks` in the thread. `otherArticles` and « Aussi dans » go: every article is in the list of the media.
+- **« Pas pour moi »** runs the `dismiss` action of `useStoryActions` (its toast « Écartée. » with « Annuler »), then `router.back()`.
+- **Wording**: the empty « Nouvelles suivies » now says « Ouvre un événement de l'édition et touche « Suivre ». » (`follow-screens` delta: « The list of the followed events tells what moved » and « « Ne plus suivre » stops at once… », whose scenario named an unfolded event, are MODIFIED; `docs/spec-v1.md` aligned). The comments of `KeepRow`, `FollowRow` and `keptView` no longer speak of an unfolded event.
+- **Tests**: `StoryScreen.test.tsx` and `navigation.test.ts` hold the scenarios of 6.1, 6.2 and 6.4; those of 6.3 stay in `KeepRow.test.tsx`, `undoKeep.test.tsx`, `FollowRow.test.tsx` and `followed.test.tsx`, now through the screen. « An event opens on its own screen » and « An event opened is read » run with writes unanswered, the first checks that Aujourd'hui was not scrolled; « The focus follows the gesture » (keep and follow) checks the label of the line between the two gestures. `nativeHeader.ts` gives the `title` of a text item.
+
+## Implementation notes (2026-12-18, app: Réglages)
+
+Where task 7.1 departs from, or settles, D13:
+
+- **The write**: `features/settings/useGestureWrite` sends both sides (`PUT /api/news/gestures`) as a management write, under the mutation key `['gestures']`, one at a time (a second touch while one waits sends nothing), `sendBounded` (15 s), `networkMode: 'always'`, `retry: 0`, never queued. Once the server answers, `engine.keepGestures` (`useKeepGestures`) writes the answer in the copy (`storeGestures`) and tells the screens, without a sync: the list of the edition follows at once. A copy that cannot be written gets it from the next `refreshGestures`.
+- **One message for every failure**: no answer, a refusal and a `401` all say « Réglage non enregistré : serveur injoignable. Réessaie avec le réseau. » in the sheet, and change neither the copy nor the queue.
+- **The current choice** closes the sheet without sending anything.
+- **A copy that cannot be read** (`useShownGestures` answers `unknown`): both rows are disabled, show « – », and say « Réglage illisible : copie locale indisponible. Ferme puis rouvre l'appli. » under them and as their hint; the sheet lists no choice. A choice sends both sides, so the other side would overwrite the setting of the server with the defaults; reading the server before writing would be a second request for a state the engine keeps until the app is launched again.
+- **A read older than a change**: the engine counts the settings Réglages keeps (`keepGestures`); a `refreshGestures` whose read started before one of them does not store its answer (checked inside the write), the next sync reads the setting again.
+- **Offline** (the sync state), both rows are greyed, disabled, with « Disponible avec le réseau » under them and as their hint; the iPhone keeps showing the last setting it holds.
+- **The note** says « Vaut pour tes iPhone. Toutes les actions restent dans l'appui long et dans l'écran de chaque nouvelle. » (`settings-screen` delta aligned). The names of the actions are those of the menu of a line (`actionTexts`), « Lue ou non lue » for `read`, then « Aucune ».
+- **The sheet** is the route `gesture-side` (`?side=right|left`, any other value back to Réglages), a sheet of the root stack beside `settings`.
+
 ## Adversarial pass (2026-12-18)
 
 | # | Objection | Class | Resolution |

@@ -28,10 +28,20 @@ export async function heldGestures(db: CacheExecutor): Promise<EditionGestures> 
   return isGestures(body) ? { right: body.right, left: body.left } : DEFAULT_GESTURES;
 }
 
-/** Stores the setting as the server answered it; true when it changed what the copy held. */
-export async function storeGestures(db: CacheDb, gestures: EditionGestures): Promise<boolean> {
+/**
+ * Stores the setting as the server answered it; true when it changed what the copy held. `stale`,
+ * asked inside the write, keeps the copy as it is when it answers true.
+ */
+export async function storeGestures(
+  db: CacheDb,
+  gestures: EditionGestures,
+  stale: () => boolean = () => false,
+): Promise<boolean> {
   const text = JSON.stringify({ right: gestures.right, left: gestures.left });
   return db.write(async (tx) => {
+    if (stale()) {
+      return false;
+    }
     const row = await tx.first<{ body: string }>('SELECT body FROM gesture_setting WHERE id = 1');
     if (row?.body === text) {
       return false;
@@ -53,6 +63,11 @@ export type GestureRefresh = {
   timeoutMs: number;
   /** What the screens show changed. */
   changed: () => void;
+  /**
+   * Whether Réglages kept a setting since this refresh started: a read made before that write
+   * never stores over it (the next sync reads the setting again).
+   */
+  superseded: () => boolean;
 };
 
 /**
@@ -65,13 +80,14 @@ export async function refreshGestures({
   signal,
   timeoutMs,
   changed,
+  superseded,
 }: GestureRefresh): Promise<void> {
   const { data } = await boundedRequest(
     timeoutMs,
     (bounded) => client.GET('/api/news/gestures', { signal: bounded }),
     signal,
   );
-  if (isGestures(data) && (await storeGestures(db, data))) {
+  if (isGestures(data) && (await storeGestures(db, data, superseded))) {
     changed();
   }
 }

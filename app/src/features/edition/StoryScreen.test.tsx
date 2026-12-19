@@ -1,0 +1,538 @@
+// The screen of an event (story-screen, edition-redesign design D11): how it opens and marks the
+// event read, who wrote its text, the tags of its sentences, its media, « Pas pour moi », the way to
+// its neighbours, and how VoiceOver and the text sizes read it. On the app's real routes, a real
+// copy and a real queue; every title and medium is fictitious.
+import { within } from 'expo-router/testing-library';
+import { AccessibilityInfo, Linking } from 'react-native';
+
+import { anEdition, type EditionStory } from '@/features/offline/__fixtures__/builders';
+import { tearDown } from '@/features/offline/__fixtures__/harness';
+import { captureConsole } from '@/testing/captureConsole';
+import { writeAnswers } from '@/testing/fakeWrites';
+import {
+  goBack,
+  press,
+  scrollCommands,
+  settle,
+  styleOf,
+  textOf,
+  topBarItems,
+  type App,
+  type AppOptions,
+} from '@/testing/renderApp';
+import tokens from '@/ui/theme/tokens.json';
+
+import {
+  articlesOf,
+  aStory,
+  DAY,
+  focused,
+  hasDot,
+  pressUndo,
+  setFontScale,
+  showEdition,
+  stories,
+  story,
+  storyTitles,
+  titleColour,
+  toastText,
+  today,
+  top,
+} from './__fixtures__/edition';
+import { accepts, refuses } from './__fixtures__/keep';
+
+const nb = '\u00a0';
+const { light } = tokens.colors;
+const GONE = "Cette édition n'est plus disponible.";
+const openURL = () => jest.mocked(Linking.openURL);
+const plain = (text: string) => text.replaceAll(nb, ' ');
+
+/** A server that does not answer the writes either. */
+const silent: AppOptions['writes'] = (writes) => {
+  writes.fallback = () => writeAnswers.noAnswer();
+};
+/** The marks waiting in the queue. */
+const queued = async (app: App) =>
+  (await app.marks.all()).map(({ storyId, field, value }) => ({ storyId, field, value }));
+/** The text of the item at the right of the bar: « Lue » or « Non lue ». */
+const barText = () => topBarItems('today').map(({ title }) => title);
+/** The title of the event shown. */
+const shownTitle = () =>
+  String(
+    top()
+      .getAllByRole('header')
+      .map((node) => node.props.accessibilityLabel)
+      .find((label) => label !== undefined),
+  );
+/** « 3 sur 9 » at the bottom; null without it. */
+const placeShown = () => {
+  const bar = top().getByTestId('story-pager');
+  const place = within(bar).queryByText(/ sur /);
+  return place === null ? null : textOf(place);
+};
+const pager = (name: 'Précédente' | 'Suivante') =>
+  within(top().getByTestId('story-pager')).queryByRole('button', {
+    name: new RegExp(`^${name}, `),
+  });
+/** The texts of the tags of the sentences, in order. */
+const tags = () =>
+  top()
+    .queryAllByTestId('source-tag')
+    .map((tag) => plain(textOf(within(tag).getAllByText(/.+/)[0]!)));
+/** Each article of the list of the media, and whether it is marked. */
+const articleRows = () =>
+  top()
+    .queryAllByTestId('article-row')
+    .map((row) => [String(row.props.accessibilityLabel), row.props.accessibilityState?.selected]);
+type Host = ReturnType<ReturnType<typeof top>['getByTestId']>;
+
+/** The test ids under `root`, in the order they are drawn. */
+function testIdsIn(root: Host): string[] {
+  const ids: string[] = [];
+  const walk = (node: Host | string) => {
+    if (typeof node === 'string') {
+      return;
+    }
+    if (typeof node.props.testID === 'string') {
+      ids.push(node.props.testID);
+    }
+    node.children.forEach(walk);
+  };
+  walk(root);
+  return ids;
+}
+const tall = (node: Parameters<typeof styleOf>[0]) =>
+  Number(styleOf(node).minHeight) >= tokens.sizes.target;
+
+beforeEach(() => {
+  jest.mocked(AccessibilityInfo.isReduceMotionEnabled).mockResolvedValue(false);
+  // Already a mock in React Native's jest setup, which `restoreAllMocks` does not empty.
+  openURL().mockReset().mockResolvedValue(undefined);
+});
+
+afterEach(async () => {
+  await setFontScale(1);
+  jest.restoreAllMocks();
+  await tearDown();
+});
+
+describe('Touching a line opens the screen of its event', () => {
+  test('An event opens on its own screen', async () => {
+    const app = await showEdition({ general: stories(3) }, { writes: silent });
+    scrollCommands();
+
+    await press(story('Actualité 2'));
+    expect(app.pathname()).toBe(`/editions/${DAY}/2`);
+    expect(top().getByRole('header', { name: 'Actualité 2' })).toBeVisible();
+    await goBack();
+
+    expect(app.pathname()).toBe('/');
+    expect(storyTitles()).toEqual(['Actualité 1', 'Actualité 2', 'Actualité 3']);
+    // Nothing scrolled Aujourd'hui: the list is where it was left.
+    expect(scrollCommands()).toEqual([]);
+  });
+
+  test('An event of an edition gone says so', async () => {
+    const tenth = '2026-12-10';
+    const app = await showEdition([anEdition(DAY), anEdition(tenth)], {
+      initialUrl: `/editions/${tenth}/1`,
+    });
+    expect(top().getByRole('header', { name: `Arvenel au matin du ${tenth}` })).toBeVisible();
+
+    app.clock.ms = Date.parse('2026-12-17T07:00:00+01:00');
+    app.server.editions.kept = [anEdition(DAY)];
+    await app.syncs({});
+
+    expect(top().getByText(GONE)).toBeVisible();
+    expect(top().queryByTestId('story-pager')).toBeNull();
+    expect(barText()).toEqual([]);
+  });
+});
+
+describe('Opening the screen marks the event read', () => {
+  test('An event opened is read', async () => {
+    const app = await showEdition({ general: stories(2) }, { writes: silent });
+
+    await press(story('Actualité 1'));
+    await settle();
+    expect(barText()).toEqual(['Lue']);
+    await goBack();
+
+    expect(hasDot('Actualité 1')).toBe(false);
+    expect(titleColour('Actualité 1')).toBe(light.textMuted);
+    expect(hasDot('Actualité 2')).toBe(true);
+    expect(await queued(app)).toEqual([{ storyId: 1, field: 'read', value: true }]);
+  });
+
+  test('An event made unread on its screen stays unread', async () => {
+    const app = await showEdition({ general: stories(2) });
+    await press(story('Actualité 1'));
+    await settle();
+
+    await press(top().getByRole('button', { name: 'Lue, Actualité 1' }));
+    await settle();
+    expect(barText()).toEqual(['Non lue']);
+    // The bar says it: no message.
+    expect(toastText()).toBeNull();
+    await goBack();
+
+    expect(hasDot('Actualité 1')).toBe(true);
+    expect(await queued(app)).toEqual([{ storyId: 1, field: 'read', value: false }]);
+  });
+
+  test('A read event opened again sends nothing', async () => {
+    const app = await showEdition({
+      general: stories(2),
+      story_states: [
+        { id: 1, read: true, dismissed: false },
+        { id: 2, read: false, dismissed: false },
+      ],
+    });
+
+    await press(story('Actualité 1'));
+    await settle();
+
+    expect(barText()).toEqual(['Lue']);
+    expect(await queued(app)).toEqual([]);
+  });
+
+  test('an event of a server older than the marks is opened without a mark nor « Lue »', async () => {
+    const edition = anEdition(DAY, { general: stories(2) });
+    const older = {
+      ...edition,
+      general: edition.general.map(({ id: _, ...rest }) => rest as EditionStory),
+    };
+    const app = await showEdition([older]);
+
+    await press(story('Actualité 2'));
+    await settle();
+
+    expect(app.pathname()).toBe(`/editions/${DAY}/@1`);
+    expect(barText()).toEqual([]);
+    expect(top().queryByRole('button', { name: /^Pas pour moi/ })).toBeNull();
+    expect(placeShown()).toBe('2 sur 2');
+    expect(await queued(app)).toEqual([]);
+  });
+});
+
+describe('The screen says who wrote the text', () => {
+  test('A text of the AI says so, titles of the media too', async () => {
+    await showEdition({
+      general: [
+        aStory('Arvenel', {
+          articles: articlesOf('La Croix', 'Octet', 'La Dune'),
+          sentences: [
+            { text: 'Phrase 1.', kind: 'fact', sources: [1, 2] },
+            { text: 'Phrase 2.', kind: 'fact', sources: [3] },
+          ],
+        }),
+        aStory('Corval', { sentences: [] }),
+      ],
+    });
+    const said = () => plain(textOf(within(top().getByTestId('written-by')).getByText(/.+/)));
+
+    await press(story('Arvenel'));
+    expect(said()).toBe(
+      "Résumé rédigé par l'IA d'après 3 médias. Elle peut se tromper : chaque phrase renvoie à ses articles.",
+    );
+    await goBack();
+    await press(story('Corval'));
+
+    expect(said()).toBe("Titres des médias, sans texte de l'IA.");
+  });
+});
+
+describe('Each sentence names its first medium and opens its media', () => {
+  test('A sentence of three articles names one and counts the others', async () => {
+    await showEdition({
+      general: [
+        aStory('Arvenel', {
+          articles: [accepts('La Croix'), accepts('Octet'), accepts('La Dune')],
+          sentences: [
+            { text: 'Phrase 1.', kind: 'fact', sources: [1, 2] },
+            { text: 'Phrase 2.', kind: 'fact', sources: [3] },
+          ],
+        }),
+      ],
+    });
+    await press(story('Arvenel'));
+    expect(tags()).toEqual(['La Croix +1', 'La Dune']);
+    // Its label starts with what it shows, as Voice Control names it.
+    expect(
+      top()
+        .getAllByTestId('source-tag')
+        .map((tag) => plain(String(tag.props.accessibilityLabel))),
+    ).toEqual(['La Croix +1, avec Octet', 'La Dune']);
+    expect(articleRows()).toEqual([]);
+
+    await press(top().getByRole('button', { name: /^La Croix.\+1, avec Octet$/ }));
+
+    expect(articleRows()).toEqual([
+      ["La Croix, Titre de La Croix, lu par l'IA", true],
+      ["Octet, Titre de Octet, lu par l'IA", true],
+      ["La Dune, Titre de La Dune, lu par l'IA", false],
+    ]);
+    expect(
+      top().getByRole('button', { name: "Les 3 médias · 3 lus par l'IA" }).props.accessibilityState,
+    ).toMatchObject({ expanded: true });
+  });
+
+  test('Two articles of one media count for one', async () => {
+    await showEdition({
+      general: [
+        aStory('Arvenel', {
+          articles: articlesOf('Octet', 'Octet'),
+          sentences: [{ text: 'Phrase 1.', kind: 'fact', sources: [1, 2] }],
+        }),
+      ],
+    });
+
+    await press(story('Arvenel'));
+
+    expect(tags()).toEqual(['Octet']);
+  });
+});
+
+describe('The articles of the event are listed with what the AI did of them', () => {
+  test('Each article says whether the AI read it', async () => {
+    await showEdition({
+      general: [aStory('Arvenel', { articles: [accepts('Octet'), refuses('Le Cap')] })],
+    });
+    await press(story('Arvenel'));
+
+    await press(top().getByRole('button', { name: "Les 2 médias · 1 lu par l'IA" }));
+    await press(top().getByRole('link', { name: /^Le Cap, / }));
+
+    expect(articleRows()).toEqual([
+      ["Octet, Titre de Octet, lu par l'IA", false],
+      [`Le Cap, Titre de Le Cap, titre seul${nb}: son site refuse l'IA`, false],
+    ]);
+    expect(top().getByText("Lu par l'IA")).toBeVisible();
+    expect(top().getByText(`Titre seul${nb}: son site refuse l'IA`)).toBeVisible();
+    expect(openURL().mock.calls).toEqual([['https://lecap.example.com/a']]);
+  });
+
+  test('An event without text shows its titles and links', async () => {
+    const media = Array.from({ length: 13 }, (_, i) => `Média ${i + 1}`);
+    await showEdition({
+      general: [aStory('Arvenel', { sentences: [], articles: articlesOf(...media) })],
+    });
+
+    await press(story('Arvenel'));
+
+    for (const [i, name] of media.entries()) {
+      expect(top().getByText(`Titre ${i + 1}`)).toBeVisible();
+      expect(top().getByText(name)).toBeVisible();
+    }
+    await press(top().getByRole('link', { name: /^Média 13, Titre 13, / }));
+    expect(openURL().mock.calls).toEqual([['https://exemple.test/13']]);
+  });
+
+  test('a server that does not tell what the AI may read says nothing of it', async () => {
+    const { link_only: _, ...untold } = accepts('Octet');
+    await showEdition({
+      general: [aStory('Arvenel', { articles: [untold as ReturnType<typeof accepts>] })],
+    });
+    await press(story('Arvenel'));
+
+    await press(top().getByRole('button', { name: 'Le média' }));
+
+    expect(articleRows()).toEqual([['Octet, Titre de Octet', false]]);
+    expect(within(top().getByTestId('media-list')).queryByText(/par l'IA/)).toBeNull();
+  });
+});
+
+describe('« Précédente » and « Suivante » follow the edition without the dismissed events', () => {
+  test('Suivante skips a dismissed event', async () => {
+    const step = aStory('Port de Lorme', {
+      follow: { id: '01JFOLLOW00000000000000001', since: '2026-12-14', previous: null },
+    });
+    const app = await showEdition({
+      followed: [step],
+      general: stories(3),
+      story_states: [1, 2, 3, 4].map((id) => ({ id, read: id === 3, dismissed: id === 3 })),
+    });
+
+    await press(story('Port de Lorme'));
+    const seen = [[shownTitle(), placeShown(), pager('Précédente') === null]];
+    await press(pager('Suivante')!);
+    seen.push([shownTitle(), placeShown(), pager('Précédente') === null]);
+    await press(pager('Suivante')!);
+    seen.push([shownTitle(), placeShown(), pager('Suivante') === null]);
+    await goBack();
+
+    expect(seen).toEqual([
+      ['Port de Lorme', '1 sur 3', true],
+      ['Actualité 1', '2 sur 3', false],
+      ['Actualité 3', '3 sur 3', true],
+    ]);
+    expect(app.pathname()).toBe('/');
+    expect(today().getByTestId('today-screen')).toBeVisible();
+  });
+
+  test('Suivante crosses the folded events', async () => {
+    const app = await showEdition({ general: stories(8), tech: stories(1, 'Outil') });
+    expect(today().getByRole('button', { name: 'Voir les 2 autres' })).toBeVisible();
+
+    await press(story('Actualité 6'));
+    const seen = [];
+    for (let i = 0; i < 3; i += 1) {
+      await press(pager('Suivante')!);
+      await settle();
+      seen.push(shownTitle());
+    }
+
+    expect(seen).toEqual(['Actualité 7', 'Actualité 8', 'Outil 1']);
+    expect(app.pathname()).toBe(`/editions/${DAY}/9`);
+    expect(await queued(app)).toEqual(
+      [6, 7, 8, 9].map((storyId) => ({ storyId, field: 'read', value: true })),
+    );
+  });
+});
+
+describe('The screen gives « Garder », « Suivre » and « Pas pour moi »', () => {
+  test('An event is dismissed from its screen', async () => {
+    const app = await showEdition({ general: stories(3) });
+    await press(story('Actualité 2'));
+
+    await press(top().getByRole('button', { name: 'Pas pour moi, Actualité 2' }));
+    await settle();
+
+    expect(app.pathname()).toBe('/');
+    expect(storyTitles()).toEqual(['Actualité 1', 'Actualité 3']);
+    expect(toastText()).toBe('Écartée.');
+    await pressUndo();
+    await settle();
+    await settle();
+    expect(storyTitles()).toEqual(['Actualité 1', 'Actualité 2', 'Actualité 3']);
+  });
+
+  test('« Garder » and « Suivre » come under the text, « Pas pour moi » after the media', async () => {
+    await showEdition({ general: [aStory('Arvenel', { articles: [accepts('Octet')] })] });
+
+    await press(story('Arvenel'));
+
+    expect(
+      testIdsIn(top().getByTestId('story-screen')).filter((id) =>
+        ['story-body', 'keep-row', 'follow-box', 'media-list'].includes(id),
+      ),
+    ).toEqual(['story-body', 'keep-row', 'follow-box', 'media-list']);
+    expect(top().getByRole('button', { name: 'Pas pour moi, Arvenel' })).toBeVisible();
+  });
+});
+
+describe('Only web links are opened from the screen', () => {
+  test('Another kind of link is not a link', async () => {
+    const links = ['javascript:alert(1)', 'tel:15', 'HTTPS://octet.example.com/a'];
+    const articles = articlesOf('Alpha', 'Beta', 'Gamma').map((article, i) => ({
+      ...article,
+      url: links[i]!,
+    }));
+    await showEdition({ general: [aStory('Arvenel', { articles })] });
+    await press(story('Arvenel'));
+
+    await press(top().getByRole('button', { name: /^Les 3 médias/ }));
+    for (const name of ['Alpha', 'Beta', 'Gamma']) {
+      await press(within(top().getByTestId('media-list')).getByText(name));
+    }
+
+    expect(
+      top()
+        .getAllByRole('link')
+        .map((link) => link.props.accessibilityLabel),
+    ).toEqual([`Gamma, Titre 3, titre seul${nb}: son site refuse l'IA`]);
+    expect(openURL().mock.calls).toEqual([['HTTPS://octet.example.com/a']]);
+  });
+
+  test('A link that cannot be opened says so', async () => {
+    const printed = captureConsole();
+    openURL().mockRejectedValue(new Error('Unable to open URL: https://exemple.test/1'));
+    const announced = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
+    await showEdition({ general: [aStory('Arvenel', { sentences: [] })] });
+    await press(story('Arvenel'));
+
+    await press(top().getByRole('link', { name: /^Octet, Titre 1/ }));
+
+    const text = "Impossible d'ouvrir l'article.";
+    expect(top().getByRole('alert')).toHaveTextContent(text);
+    expect(announced).toHaveBeenCalledWith(text);
+    expect(printed()).not.toContain('exemple.test');
+
+    openURL().mockResolvedValue(undefined);
+    await press(top().getByRole('link', { name: /^Octet, Titre 1/ }));
+    expect(top().queryByRole('alert')).toBeNull();
+  });
+});
+
+describe('The screen is usable with VoiceOver and at any text size', () => {
+  test('A tag and an article say where they go', async () => {
+    await showEdition({
+      general: [
+        aStory('Arvenel', {
+          articles: [
+            accepts('La Croix'),
+            { ...accepts('Octet'), title: 'Le marais gagne du terrain' },
+          ],
+          sentences: [{ text: 'Phrase 1.', kind: 'fact', sources: [1, 2] }],
+        }),
+      ],
+    });
+    await press(story('Arvenel'));
+    const tag = top().getByTestId('source-tag');
+    expect(plain(String(tag.props.accessibilityLabel))).toBe('La Croix +1, avec Octet');
+    expect(tag.props.accessibilityHint).toBe('Montre ses articles.');
+
+    await press(tag);
+
+    expect(
+      top().getByRole('link', { name: "Octet, Le marais gagne du terrain, lu par l'IA" }),
+    ).toBeVisible();
+    // VoiceOver goes to the list it unfolded.
+    await settle(50);
+    expect(focused().map(plain)).toContain("Les 2 médias · 2 lus par l'IA");
+  });
+
+  test('Every control of the screen is tall enough', async () => {
+    const long = 'Arvenel : '.padEnd(280, 'un titre très long ').trim();
+    await setFontScale(3.1);
+    await showEdition({
+      general: [
+        aStory('Corval'),
+        aStory(long, { articles: [accepts('Octet'), accepts('La Dune')] }),
+        aStory('Valbrune'),
+      ],
+    });
+
+    await press(story(long));
+
+    const controls = [
+      pager('Précédente')!,
+      pager('Suivante')!,
+      ...top().getAllByTestId('source-tag'),
+      top().getByRole('button', { name: `Garder, ${long}` }),
+      top().getByRole('button', { name: `Suivre, ${long}` }),
+      top().getByRole('button', { name: `Pas pour moi, ${long}` }),
+      top().getByRole('button', { name: /^Les 2 médias/ }),
+    ];
+    for (const control of controls) {
+      expect(tall(control)).toBe(true);
+    }
+    // « Lue » is an item of the native bar, which iOS draws 44 points high.
+    expect(topBarItems('today')).toEqual([
+      expect.objectContaining({ type: 'button', title: 'Lue', accessibilityLabel: `Lue, ${long}` }),
+    ]);
+    expect(top().getByText(long).props.numberOfLines).toBeUndefined();
+  });
+
+  test('The focus follows Suivante', async () => {
+    await showEdition({ general: stories(2) });
+    await press(story('Actualité 1'));
+    await settle(50);
+    focused();
+
+    await press(pager('Suivante')!);
+    await settle(50);
+
+    expect(focused()).toEqual(['Actualité 2']);
+  });
+});

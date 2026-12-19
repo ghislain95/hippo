@@ -1,5 +1,6 @@
 // « Tu suis » and the next steps in the edition (edition-screen, news-follow design D14): where
-// they come, what stayed quiet, what an unfolded step tells, and the line to the followed events.
+// they come, what stayed quiet, what the screen of a step tells (story-screen), and the line to the
+// followed events.
 // On the app's real routes and a real copy; every title and medium is fictitious.
 import { within } from 'expo-router/testing-library';
 
@@ -180,17 +181,20 @@ describe('The screen of a next step shows what the media disagree on and what ca
     const from = drawn.indexOf('Un accord a été signé mercredi soir.');
     expect(drawn.slice(from, drawn.indexOf(PREVIOUS) + 1)).toEqual([
       'Un accord a été signé mercredi soir.',
-      'La Dune',
-      'Octet',
+      'La Dune +1',
       'La prime de nuit augmente.',
       'La Dune',
       'Les médias ne disent pas la même chose',
       'Selon La Dune, 11 terminaux ont rouvert ; selon Le Marais, 7.',
-      'La Dune',
-      'Le Marais',
+      'La Dune +1',
       'Hier',
       PREVIOUS,
     ]);
+    expect(
+      within(top().getByTestId('disagreement')).getByRole('button', {
+        name: 'La Dune\u00a0+1, avec Le Marais',
+      }),
+    ).toBeVisible();
     expect(
       top().getByRole('header', { name: 'Les médias ne disent pas la même chose' }),
     ).toBeVisible();
@@ -261,5 +265,5 @@ function allIn(root: Parameters<typeof within>[0]): string[] {
 function storyScreenTexts(): string[] {
   return within(top().getByTestId('story-screen'))
     .queryAllByText(/.+/)
-    .map((node) => textOf(node));
+    .map((node) => textOf(node).replaceAll('\u00a0', ' '));
 }

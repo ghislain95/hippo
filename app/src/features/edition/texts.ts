@@ -14,7 +14,6 @@ export const editionTexts = {
     empty: "Rien d'utile à tes thèmes.",
   },
   titlesOnly: 'Les titres seuls, sans texte rédigé.',
-  alsoIn: 'Aussi dans',
   linkFailed: "Impossible d'ouvrir l'article.",
   calmDay: `Un jour calme${NO_BREAK_SPACE}: rien à raconter.`,
   sourcesFailed: "Les sources n'ont pas pu être lues.",
@@ -274,3 +273,67 @@ export const dismissedTexts = {
 
 /** What a line tells VoiceOver it does when activated. */
 export const lineHint = "Ouvre l'événement.";
+
+/** The screen of an event (story-screen, edition-redesign design D11). */
+export const storyTexts = {
+  read: 'Lue',
+  unread: 'Non lue',
+  readHint: "Marque l'événement non lu.",
+  unreadHint: "Marque l'événement lu.",
+  previous: 'Précédente',
+  next: 'Suivante',
+  dismiss: 'Pas pour moi',
+  dismissHint: "L'écarte de l'édition.",
+  titlesOnly: `Titres des médias, sans texte de l'IA.`,
+  readByAi: "Lu par l'IA",
+  titleOnly: `Titre seul${NO_BREAK_SPACE}: son site refuse l'IA`,
+  tagHint: 'Montre ses articles.',
+} as const;
+
+/** « 3 médias », « 1 média ». */
+const mediaCount = (count: number) => `${count}${NO_BREAK_SPACE}${count < 2 ? 'média' : 'médias'}`;
+
+/** Who wrote the text of an event with sentences (RG-116, RG-119, RG-122). */
+export const writtenByText = (media: number) =>
+  `Résumé rédigé par l'IA d'après ${mediaCount(media)}. Elle peut se tromper${NO_BREAK_SPACE}: chaque phrase renvoie à ses articles.`;
+
+/** « 3 sur 9 ». */
+export const placeText = (place: number, count: number) => `${place} sur ${count}`;
+
+/** The tag after a sentence: its first medium, and « +2 » for the others. */
+export const tagText = (media: readonly string[]) =>
+  media.length < 2 ? (media[0] ?? '') : `${media[0]}${NO_BREAK_SPACE}+${media.length - 1}`;
+
+/**
+ * What VoiceOver says of a tag: its text first, as Voice Control names it by what it shows, then the
+ * other media: « La Dune +2, avec Octet et Le Cap ».
+ */
+export function tagLabel(media: readonly string[]): string {
+  const others = media.slice(1);
+  if (others.length === 0) {
+    return tagText(media);
+  }
+  const last = others.at(-1)!;
+  const named = others.length < 2 ? last : `${others.slice(0, -1).join(', ')} et ${last}`;
+  return `${tagText(media)}, avec ${named}`;
+}
+
+/**
+ * The title of the list of the articles: « Les 3 médias · 2 lus par l'IA », « Le média · lu par
+ * l'IA »; without the second part when the server does not tell what the AI may read (`read` null).
+ */
+export function mediaListText(media: number, read: number | null): string {
+  const named = media < 2 ? 'Le média' : `Les ${mediaCount(media)}`;
+  if (read === null) {
+    return named;
+  }
+  const told =
+    media < 2
+      ? read === 0
+        ? "pas lu par l'IA"
+        : "lu par l'IA"
+      : read === 0
+        ? "aucun lu par l'IA"
+        : `${read} ${read < 2 ? 'lu' : 'lus'} par l'IA`;
+  return `${named} · ${told}`;
+}

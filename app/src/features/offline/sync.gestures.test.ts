@@ -99,6 +99,30 @@ describe('The copy holds the swipe setting', () => {
     expect(await heldGestures(h.db)).toEqual({ right: 'dismiss', left: 'read' });
   });
 
+  test('a setting read before Réglages changed it does not write over the change', async () => {
+    const h = await morning();
+    const held = h.server.hold();
+    h.server.gestures.answer(held.answer);
+
+    const syncing = syncAll(h);
+    await h.server.gestures.receivedRequests(1);
+    await h.engine.keepGestures({ right: 'keep', left: 'dismiss' });
+    held.release(answers.json({ right: 'read', left: 'dismiss' }));
+    await syncing;
+
+    expect(await heldGestures(h.db)).toEqual({ right: 'keep', left: 'dismiss' });
+  });
+
+  test('a setting read after Réglages changed it is stored', async () => {
+    const h = await morning();
+    await h.engine.keepGestures({ right: 'keep', left: 'dismiss' });
+    h.server.gestures.kept = { right: 'follow', left: 'none' };
+
+    await syncAll(h);
+
+    expect(await heldGestures(h.db)).toEqual({ right: 'follow', left: 'none' });
+  });
+
   test('a full resync keeps the setting', async () => {
     const h = await holding({ right: 'follow', left: 'none' });
     h.server.gestures.answer(answers.noAnswer());

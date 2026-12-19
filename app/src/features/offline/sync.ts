@@ -27,7 +27,7 @@ import {
   showRead,
 } from '@/features/offline/editions';
 import { FollowUp } from '@/features/offline/followUp';
-import { refreshGestures } from '@/features/offline/gestures';
+import { refreshGestures, storeGestures, type EditionGestures } from '@/features/offline/gestures';
 import {
   refreshFollows,
   shownFollows,
@@ -199,6 +199,8 @@ export class SyncEngine {
   private readonly editionRefresh = new FollowUp();
   private readonly shoppingSync: ShoppingSync;
   private lastTick = 0;
+  /** The settings Réglages kept (`keepGestures`), so that an older read never stores over one. */
+  private gestureWrites = 0;
   private readonly replayer: Replayer;
   private readonly noticeListeners = new Set<(notice: CaptureNotice) => void>();
   /** The notices given before anyone listened: what is lost is always said (RG-06). */
@@ -429,6 +431,20 @@ export class SyncEngine {
     await follows.change(id, stopped, this.now());
     this.applied();
     this.requestReplay();
+  };
+
+  /**
+   * The swipe setting the server answered to Réglages (RG-134, edition-redesign design D13): the
+   * copy, then the screens told, so that the list of the edition follows at once. Nothing is
+   * queued; rejects when the copy is unavailable.
+   */
+  keepGestures = async (gestures: EditionGestures): Promise<void> => {
+    // Counted before any wait: a refresh whose read started earlier no longer stores its answer.
+    this.gestureWrites += 1;
+    const { db } = await this.requireStores();
+    if (await storeGestures(db, gestures)) {
+      this.applied();
+    }
   };
 
   /** The followed events as the screens show them; none when the copy is unavailable. */
@@ -817,7 +833,11 @@ export class SyncEngine {
       await refreshFollows({ ...common, writes: stores.follows }).catch(() => undefined);
     }
     if (!signal.aborted) {
-      await refreshGestures(common).catch(() => undefined);
+      const writes = this.gestureWrites;
+      await refreshGestures({
+        ...common,
+        superseded: () => this.gestureWrites !== writes,
+      }).catch(() => undefined);
     }
   }
 

@@ -140,7 +140,13 @@ describe('The list of the followed events tells what moved', () => {
   test('An empty list says how to follow', async () => {
     await showEdition([anEditionToFollow()], {
       follows: [],
-      writes: (writes) => writes.answer(writeAnswers.problem(409, 'urn:hippo:problem:news-limit')),
+      writes: (writes) => {
+        // The mark « read » of the event opened is answered; its follow is refused.
+        writes.fallback = ({ path }) =>
+          path === '/api/follows'
+            ? writeAnswers.problem(409, 'urn:hippo:problem:news-limit')
+            : writeAnswers.ok({});
+      },
     });
     await press(story('Lorme'));
     await pressAndWait(control('Suivre'));
@@ -149,7 +155,7 @@ describe('The list of the followed events tells what moved', () => {
 
     expect(
       top().getByText(
-        "Tu ne suis aucune nouvelle. Déplie un événement de l'édition et touche « Suivre ».",
+        "Tu ne suis aucune nouvelle. Ouvre un événement de l'édition et touche « Suivre ».",
       ),
     ).toBeVisible();
   });

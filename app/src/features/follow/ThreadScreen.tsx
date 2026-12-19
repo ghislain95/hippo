@@ -174,7 +174,7 @@ function ThreadStep({
               ))}
         <Disagreement
           sentences={sentences.filter(({ kind }) => kind === 'disagreement')}
-          onOpen={onOpen}
+          sources={({ articles }) => <SourceLinks articles={articles} onOpen={onOpen} />}
         />
       </View>
     </View>

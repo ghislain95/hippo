@@ -58,6 +58,42 @@ An event whose articles are all `link_only` SHALL offer no « Suivre » on its s
 - **WHEN** they are shown at the largest text size
 - **THEN** « Suivre », « Ne plus suivre », « Voir le fil », « Nouvelles suivies · 2 » and the rows of the list are buttons at least 44 points high, and no title is cut
 
+### Requirement: « Ne plus suivre » stops at once, and the follow can be taken up again
+« Ne plus suivre » SHALL stop the follow without confirmation, from its event or its thread, with or without network; the event SHALL offer « Suivre » again, which takes it up again. In its thread, « Suivre de nouveau » SHALL take it up again, while it is not deleted (RG-102, RG-128).
+
+#### Scenario: A follow is stopped from its event
+- **GIVEN** the screen of a followed event, and a server that does not answer
+- **WHEN** « Ne plus suivre » is pressed, then the server answers
+- **THEN** no confirmation was asked, « Suivre » was offered at once, the follow is in « Arrêtées », and the server received one stop
+
+#### Scenario: A follow stopped is taken up again from its thread
+- **GIVEN** a follow stopped by itself
+- **WHEN** « Suivre de nouveau » is pressed in its thread
+- **THEN** it is in « Suivies », « Ne plus suivre » is offered, and the server received one taking up again
+
+#### Scenario: A follow followed, stopped and taken up again offline is sent in order
+- **GIVEN** a server that does not answer
+- **WHEN** an event is followed, stopped, then followed again, and the server answers
+- **THEN** the server received a creation, a stop and a taking up again, in this order, and the follow is active
+
+### Requirement: The list of the followed events tells what moved
+« Nouvelles suivies » SHALL show « N sur 10 au plus. Pas de notification. », then « Suivies »: those with a step of the edition day first, then the latest step first, each with its title and « Du nouveau ce matin », « Rien de nouveau depuis hier », or « Rien de nouveau depuis le D » with « s'arrête seule le D' » once two mornings are quiet; a follow whose only step is of the edition day, or that the copy does not hold yet, says « Dès la prochaine édition », ranked by the day of its last step; then « Arrêtées », the latest stopped first, with « Sans nouvelle pendant 14 jours » or « Arrêtée le D », and « effacée le D' », 30 days after the stop. Each row SHALL open its thread. A follow waiting in the queue SHALL be listed with « Sur cet iPhone. Partira au retour du réseau. ». Without any: « Tu ne suis aucune nouvelle. Ouvre un événement de l'édition et touche « Suivre ». » (RG-97, RG-128).
+
+#### Scenario: The list tells each state
+- **GIVEN** on 17 December 2026 a follow with a step of that day, one quiet since 12 December with 5 quiet mornings, one quiet since 16 December, and one stopped by itself on 10 December
+- **WHEN** the list is shown without network
+- **THEN** « 3 sur 10 au plus. Pas de notification. », then « Du nouveau ce matin », « Rien de nouveau depuis hier », « Rien de nouveau depuis le 12 décembre · s'arrête seule le 26 », in this order, then « Sans nouvelle pendant 14 jours · effacée le 9 janvier »
+
+#### Scenario: A follow made this morning waits for the next edition
+- **GIVEN** on 17 December 2026 a follow with a step of that day, one made that morning from the edition of that day, and one quiet since 16 December
+- **WHEN** the list is shown
+- **THEN** « Du nouveau ce matin », « Dès la prochaine édition » and « Rien de nouveau depuis hier » come in this order
+
+#### Scenario: An empty list says how to follow
+- **GIVEN** a copy without follows, and one creation refused
+- **WHEN** the list is shown
+- **THEN** « Tu ne suis aucune nouvelle. Ouvre un événement de l'édition et touche « Suivre ». » is visible
+
 ## REMOVED Requirements
 
 ### Requirement: An event is followed from its unfolded text

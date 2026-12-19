@@ -3,7 +3,7 @@
 ## ADDED Requirements
 
 ### Requirement: Réglages sets the swipes of the edition
-The section « Gestes de l'édition » SHALL show « Glisser vers la droite » and « Glisser vers la gauche », each with the name of its action, the one the copy holds, the defaults while it holds none, and the note « Toutes les actions restent dans l'appui long et dans l'écran de chaque nouvelle. ». Each SHALL open the choice of « Lue ou non lue », « Garder », « Suivre », « Pas pour moi » and « Aucune », the current one checked (RG-134).
+The section « Gestes de l'édition » SHALL show « Glisser vers la droite » and « Glisser vers la gauche », each with the name of its action, the one the copy holds, the defaults while it holds none, and the note « Vaut pour tes iPhone. Toutes les actions restent dans l'appui long et dans l'écran de chaque nouvelle. ». Each SHALL open the choice of « Lue ou non lue », « Garder », « Suivre », « Pas pour moi » and « Aucune », the current one checked (RG-134).
 
 #### Scenario: The defaults are shown
 - **GIVEN** a copy that never received the setting
@@ -27,6 +27,14 @@ Choosing an action SHALL send both sides to the server; once it answers, the cop
 - **GIVEN** the defaults, and a server that does not answer
 - **WHEN** « Suivre » is chosen for « Glisser vers la gauche »
 - **THEN** « Réglage non enregistré : serveur injoignable. Réessaie avec le réseau. » is shown, the row still says « Pas pour moi », and the queue is empty
+
+### Requirement: An unreadable copy does not change the swipe setting
+When the copy cannot be read, the two rows of « Gestes de l'édition » SHALL be greyed out, without the name of an action, with « Réglage illisible : copie locale indisponible. Ferme puis rouvre l'appli. », and their sheet SHALL offer no choice: choosing a side would send the other one at an unknown value (RG-134).
+
+#### Scenario: The setting cannot be changed from an unreadable copy
+- **GIVEN** a copy that cannot be read
+- **WHEN** Réglages is shown
+- **THEN** both rows are disabled, show no action, and say « Réglage illisible : copie locale indisponible. Ferme puis rouvre l'appli. », and nothing is sent to the server
 
 ## MODIFIED Requirements
 

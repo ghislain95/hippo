@@ -43,16 +43,16 @@ Tests first: each scenario is one test, written, seen failing, then made to pass
 
 ## 6. App: the screen of the event
 
-- [ ] 6.1 Routes `editions/[date]/index.tsx` (moved) and `editions/[date]/[story].tsx`, `(today,library)/_layout.tsx`; `StoryScreen`, `navigation.ts` (D11). The two scenarios of « Touching a line opens the screen of its event », the three of « Opening the screen marks the event read », the two of « Précédente and Suivante… ».
-- [ ] 6.2 `WrittenBy`, `StoryBody`, `SourceTag`, `MediaList`, `ArticleRow` (D11): the scenario of « The screen says who wrote the text », the two of « Each sentence names its first medium… », the two of « The articles of the event are listed… », the two of « Only web links are opened from the screen », the two of « The screen of a next step… ».
-- [ ] 6.3 `KeepRow` and `FollowRow` on the screen, « Pas pour moi » (D9, D11): the scenario of « The screen gives Garder, Suivre and Pas pour moi », the three of « A news item is kept from the screen of its event », the three of « The article kept is named before the gesture », the one of « A medium that refuses the AI is kept as a link », the three of « The screen says that the event is in the library », the six of « Keeping can be undone… »; in `follow-screens`, the four of « An event is followed from its screen », the three of « Suivre says when it cannot follow ».
-- [ ] 6.4 Accessibility: the three scenarios of « The screen is usable with VoiceOver… », the two of « Keeping is usable with VoiceOver… » (`story-screen`), the two of « Following is usable with VoiceOver… » (`follow-screens`).
-- [ ] 6.5 `docs/dev/conventions-app.md` (« Routes et navigation »: the two routes), `docs/spec-v1.md`. `code-reviewer`, `/web-design-guidelines` on the slice, then the commit.
+- [x] 6.1 Routes `editions/[date]/index.tsx` (moved) and `editions/[date]/[story].tsx`, `(today,library)/_layout.tsx`; `StoryScreen`, `navigation.ts` (D11). The two scenarios of « Touching a line opens the screen of its event », the three of « Opening the screen marks the event read », the two of « Précédente and Suivante… ».
+- [x] 6.2 `WrittenBy`, `StoryBody`, `SourceTag`, `MediaList`, `ArticleRow` (D11): the scenario of « The screen says who wrote the text », the two of « Each sentence names its first medium… », the two of « The articles of the event are listed… », the two of « Only web links are opened from the screen », the two of « The screen of a next step… ».
+- [x] 6.3 `KeepRow` and `FollowRow` on the screen, « Pas pour moi » (D9, D11): the scenario of « The screen gives Garder, Suivre and Pas pour moi », the three of « A news item is kept from the screen of its event », the three of « The article kept is named before the gesture », the one of « A medium that refuses the AI is kept as a link », the three of « The screen says that the event is in the library », the six of « Keeping can be undone… »; in `follow-screens`, the four of « An event is followed from its screen », the three of « Suivre says when it cannot follow ».
+- [x] 6.4 Accessibility: the three scenarios of « The screen is usable with VoiceOver… », the two of « Keeping is usable with VoiceOver… » (`story-screen`), the two of « Following is usable with VoiceOver… » (`follow-screens`).
+- [x] 6.5 `docs/dev/conventions-app.md` (« Routes et navigation »: the two routes), `docs/spec-v1.md`. `code-reviewer`, `/web-design-guidelines` on the slice, then the commit.
 
 ## 7. App: Réglages
 
-- [ ] 7.1 `GesturesSection`, the sheet `gesture-side.tsx` (D13): the two scenarios of « Réglages sets the swipes of the edition », the two of « A swipe setting is changed online only », the two of « Réglages shows its sections in order ».
-- [ ] 7.2 `docs/spec-v1.md` (Réglages). `code-reviewer`, `/web-design-guidelines` on the slice, then the commit.
+- [x] 7.1 `GesturesSection`, the sheet `gesture-side.tsx` (D13): the two scenarios of « Réglages sets the swipes of the edition », the two of « A swipe setting is changed online only », the two of « Réglages shows its sections in order ».
+- [x] 7.2 `docs/spec-v1.md` (Réglages). `code-reviewer`, `/web-design-guidelines` on the slice, then the commit.
 
 ## 8. Integration checks
 

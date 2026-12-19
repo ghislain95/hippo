@@ -147,7 +147,7 @@ describe("« J'ai terminé » alone makes the edition read", () => {
     await pressTab('today');
     await settle();
 
-    // That every event opened is read comes with the screen of the event (task 6.1).
+    expect(storyTitles().map(hasDot)).toEqual([false, false, false]);
     expect(done()).toBeVisible();
     expect(storyTitles()).toHaveLength(3);
     expect(await heldEditions(app.db)).toMatchObject([{ read: false }]);
@@ -667,10 +667,11 @@ describe('The previous mornings stay readable', () => {
     expect(top().getByText("Fin de l'édition")).toBeVisible();
     expect(top().queryByText(DONE)).toBeNull();
     expect(top().queryByText(/^Prochaine édition/)).toBeNull();
-    // Its sentences and their tags come with the screen of the event (task 6.2).
     await press(top().getByRole('button', { name: /^Actualité 2/ }));
     expect(app.pathname()).toBe('/editions/2026-12-15/2');
     expect(top().getByRole('header', { name: 'Actualité 2' })).toBeVisible();
+    expect(top().getByText('Phrase de Actualité 2.')).toBeVisible();
+    expect(top().getByRole('button', { name: 'Octet' })).toBeVisible();
 
     await goBack();
     expect(app.pathname()).toBe('/editions/2026-12-15');

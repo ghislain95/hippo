@@ -6,15 +6,7 @@ import { AccessibilityInfo } from 'react-native';
 
 import { anEdition, anItem } from '@/features/offline/__fixtures__/builders';
 import { tearDown } from '@/features/offline/__fixtures__/harness';
-import {
-  chooseInMenu,
-  goBack,
-  press,
-  scrollCommands,
-  settle,
-  styleOf,
-  textOf,
-} from '@/testing/renderApp';
+import { chooseInMenu, press, scrollCommands, settle, styleOf, textOf } from '@/testing/renderApp';
 import tokens from '@/ui/theme/tokens.json';
 
 import {
@@ -34,7 +26,6 @@ import {
   textsShown,
   titleColour,
   today,
-  top,
 } from './__fixtures__/edition';
 
 const nb = '\u00a0';
@@ -127,20 +118,6 @@ describe('The edition is scanned by its titles and has an end', () => {
         .map((node) => textOf(node)),
     ).toEqual(['O', 'D', 'P']);
     expect(said('4 médias')).toBe(true);
-  });
-});
-
-describe('Touching a line opens the screen of its event', () => {
-  test('An event opens on its own screen', async () => {
-    const app = await showEdition({ general: stories(3) });
-
-    await press(story('Actualité 2'));
-    expect(app.pathname()).toBe(`/editions/${DAY}/2`);
-    expect(top().getByRole('header', { name: 'Actualité 2' })).toBeVisible();
-    await goBack();
-
-    expect(app.pathname()).toBe('/');
-    expect(storyTitles()).toEqual(['Actualité 1', 'Actualité 2', 'Actualité 3']);
   });
 });
 

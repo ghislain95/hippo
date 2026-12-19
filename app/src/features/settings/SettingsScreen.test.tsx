@@ -143,6 +143,7 @@ describe('Réglages shows its sections in order', () => {
       'Serveur',
       'Analyse',
       'Ta veille',
+      "Gestes de l'édition",
       'Échecs',
       'Apparence',
       'Export',

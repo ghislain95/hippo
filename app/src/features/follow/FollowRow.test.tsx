@@ -1,4 +1,4 @@
-// Following an event from its unfolded text (follow-screens, news-follow design D14): the gesture,
+// Following an event from its screen (follow-screens, news-follow design D14): the gesture,
 // what the event says after it, what it says when it cannot follow, and the stop. On the app's real
 // routes, a real copy and a real queue; every title is fictitious.
 import { router } from 'expo-router';
@@ -56,7 +56,7 @@ const creationOf = (position: number, section = 'general') => ({
   position,
 });
 
-describe('An event is followed from its unfolded text', () => {
+describe('An event is followed from its screen', () => {
   test('An event is followed in one gesture', async () => {
     const app = await showFollowing(new FollowServer());
     await press(story('Corval'));
@@ -79,7 +79,8 @@ describe('An event is followed from its unfolded text', () => {
     expect([shows('Suivie'), shows(HERE)]).toEqual([true, true]);
 
     const app = await showFollowing(server, { content: undefined, relaunch: first });
-    expect(story('Lorme').props.accessibilityLabel).toMatch(/, suivie, non lue$/);
+    // Read since its screen was opened.
+    expect(story('Lorme').props.accessibilityLabel).toMatch(/, suivie$/);
     await press(story('Lorme'));
     expect([shows('Suivie'), shows(HERE)]).toEqual([true, true]);
     await server.up(app);
@@ -122,12 +123,6 @@ describe('An event is followed from its unfolded text', () => {
     expect(shows('Suivie')).toBe(true);
     await press(corval());
     expect([shows('Depuis le 15 décembre'), offers('Ne plus suivre')]).toEqual([true, true]);
-  });
-
-  test('A folded event has no button to follow it', async () => {
-    await showFollowing(new FollowServer());
-
-    expect(offers('Suivre')).toBe(false);
   });
 });
 

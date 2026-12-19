@@ -34,9 +34,10 @@ export type StoryActions = {
   actions: StoryAction[];
   /**
    * Does an action and says it, with « Annuler » (edition-redesign design D9, D10); one that
-   * cannot be done says why and does nothing. Resolves whether it was done.
+   * cannot be done says why and does nothing. Resolves whether it was done. `quiet`: what it did
+   * is shown elsewhere, without a message (« Lue » in the bar of the screen of an event).
    */
-  run: (action: StoryAction) => Promise<boolean>;
+  run: (action: StoryAction, options?: { quiet?: boolean }) => Promise<boolean>;
 };
 
 const NO_PAGE = { url: '', item: null, capture: null };
@@ -220,5 +221,8 @@ export function useStoryActions({
     }
   }, [actions, run]);
 
-  return useMemo(() => ({ actions, run: (action) => run(action, false) }), [actions, run]);
+  return useMemo(
+    () => ({ actions, run: (action, options) => run(action, options?.quiet ?? false) }),
+    [actions, run],
+  );
 }

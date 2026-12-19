@@ -1,5 +1,8 @@
-// The texts of « Échecs » and « Export » in Réglages (mockups S1 to S5, settings design D5, D6).
-// Pure: no React. The reasons of a failure are the fiche's (`failureReasonOf`).
+// The texts of « Échecs », « Export » and « Gestes de l'édition » in Réglages (mockups S1 to S5,
+// settings design D5, D6; edition-redesign design D13). Pure: no React. The reasons of a failure
+// are the fiche's (`failureReasonOf`), the names of the actions those of the edition's list.
+import { actionTexts } from '@/features/edition/storyActions';
+import type { EditionGestureAction } from '@/features/offline/useGestures';
 
 /** A value not known yet, drawn as a dash; VoiceOver reads the session text « en attente ». */
 export const PENDING_VALUE = '–';
@@ -9,6 +12,41 @@ export const newsSectionTexts = {
   title: 'Ta veille',
   open: 'Thèmes et sources',
 } as const;
+
+export type GestureSide = 'right' | 'left';
+
+export const gestureTexts = {
+  title: "Gestes de l'édition",
+  side: {
+    right: 'Glisser vers la droite',
+    left: 'Glisser vers la gauche',
+  } satisfies Record<GestureSide, string>,
+  note: "Vaut pour tes iPhone. Toutes les actions restent dans l'appui long et dans l'écran de chaque nouvelle.",
+  unsaved: 'Réglage non enregistré\u00a0: serveur injoignable. Réessaie avec le réseau.',
+  /** The copy cannot be read: the setting held is not known, so it is not changed. */
+  unknown: "Réglage illisible\u00a0: copie locale indisponible. Ferme puis rouvre l'appli.",
+} as const;
+
+/**
+ * The name of what a side does, as the list of the edition names its actions (RG-134): « Lue ou
+ * non lue », « Garder », « Suivre », « Pas pour moi », « Aucune ».
+ */
+export const gestureNames: Readonly<Record<EditionGestureAction, string>> = {
+  read: `${actionTexts.readWord} ou ${actionTexts.unreadWord.toLowerCase()}`,
+  keep: actionTexts.keep,
+  follow: actionTexts.follow,
+  dismiss: actionTexts.dismiss,
+  none: 'Aucune',
+};
+
+/** The choices of a side, in the order of the menu of a line, then « Aucune ». */
+export const GESTURE_CHOICES: readonly EditionGestureAction[] = [
+  'read',
+  'keep',
+  'follow',
+  'dismiss',
+  'none',
+];
 
 export const failureTexts = {
   title: 'Échecs',
