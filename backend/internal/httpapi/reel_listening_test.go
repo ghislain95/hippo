@@ -785,8 +785,9 @@ func TestTranscriptNeverPaidTwice(t *testing.T) {
 		f.web.wantAsked(0, "")
 		f.analysed(t, seed.Analysed)
 		f.wantVoice(t, "read", seed.Analysed)
-		if content, transcript, err := f.store.ItemSource(t.Context(), f.userID, seed.Analysed); err != nil || content == nil || *content != "Le contenu" || transcript == nil {
-			t.Errorf("content %v, transcript %v, %v; want the caption unchanged", content, transcript, err)
+		if sources, err := f.store.ItemSource(t.Context(), f.userID, seed.Analysed); err != nil || sources.Content == nil ||
+			*sources.Content != "Le contenu" || sources.Transcript == nil {
+			t.Errorf("content %v, transcript %v, %v; want the caption unchanged", sources.Content, sources.Transcript, err)
 		}
 	})
 

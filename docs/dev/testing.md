@@ -65,9 +65,9 @@ Dès que le chemin existe, ces tests sont exigés par la relecture :
 ### Commandes
 
 ```bash
-make test-backend                                  # go test -race -cover ./...
-cd backend && go test -race -run 'TestCapture/rejects' ./internal/httpapi/
-cd backend && go test -race -coverprofile=coverage.out ./... && go tool cover -func=coverage.out
+make test-backend                                  # go test -race -cover ./... (avec -tags=noasm)
+cd backend && go test -tags noasm -race -run 'TestCapture/rejects' ./internal/httpapi/
+cd backend && go test -tags noasm -race -coverprofile=coverage.out ./... && go tool cover -func=coverage.out
 ```
 
 ## Appli

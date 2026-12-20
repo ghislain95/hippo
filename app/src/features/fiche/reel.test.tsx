@@ -44,6 +44,10 @@ const voice = (overrides: Partial<ReelSources> = {}): ReelSources => ({
   voice: 'unavailable',
   in_fiche: false,
   transcript: null,
+  screen: null,
+  screen_in_fiche: false,
+  screen_text: null,
+  screen_shown: null,
   ...overrides,
 });
 const heard = (overrides: Partial<ReelSources> = {}) =>

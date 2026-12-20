@@ -10,8 +10,10 @@ COPY . .
 ARG TARGETOS=linux
 ARG TARGETARCH=amd64
 ARG VERSION=dev
+# noasm: no assembly in front of a hostile video or image (reel-images, design D1, D15); without the
+# tag the build stops on buildWithTagNoasm.
 RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH \
-    go build -trimpath -ldflags "-s -w -X main.version=${VERSION}" -o /out/hippo ./cmd/hippo
+    go build -tags noasm -trimpath -ldflags "-s -w -X main.version=${VERSION}" -o /out/hippo ./cmd/hippo
 
 FROM gcr.io/distroless/static-debian12:nonroot
 COPY --from=build /out/hippo /hippo

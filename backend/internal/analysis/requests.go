@@ -233,9 +233,9 @@ func (r *Requests) Add(ctx context.Context, item store.AnalysisQueueItem) (added
 	if err := ctx.Err(); err != nil {
 		return false, fmt.Errorf("request of item %s: %w", item.ID, err)
 	}
-	var content, transcript *string
+	var sources store.ItemSources
 	if item.Kind == capture.KindLink {
-		content, transcript, err = r.cfg.Contents.ItemSource(ctx, r.cfg.UserID, item.ID)
+		sources, err = r.cfg.Contents.ItemSource(ctx, r.cfg.UserID, item.ID)
 		if errors.Is(err, store.ErrNotFound) {
 			return false, fmt.Errorf("request of item %s: %w", item.ID, ErrItemGone)
 		}
@@ -252,7 +252,7 @@ func (r *Requests) Add(ctx context.Context, item store.AnalysisQueueItem) (added
 	out := &limitedWriter{w: io.NewOffsetWriter(r.segW, r.end), room: room}
 	buf := bufio.NewWriterSize(out, segmentBuffer)
 	r.pending = r.pending[:0]
-	length, prefix, err := r.write(ctx, buf, item, content, transcript)
+	length, prefix, err := r.write(ctx, buf, item, sources.Content, sources.Transcript)
 	if err == nil {
 		err = buf.Flush()
 	}

@@ -13,6 +13,8 @@
 //	                    analysis (internal use)
 //	hippo copy-sound    copy the sound of the video of descriptor 3 to descriptor 4, as the child
 //	                    of the analysis (internal use)
+//	hippo grab-frames   take the frames of the video of descriptor 3 to descriptor 4, and their
+//	                    sheets to descriptor 5, as the child of the analysis (internal use)
 package main
 
 import (
@@ -46,6 +48,7 @@ import (
 	"github.com/ghislain95/hippo/backend/internal/edition"
 	"github.com/ghislain95/hippo/backend/internal/export"
 	"github.com/ghislain95/hippo/backend/internal/extraction"
+	"github.com/ghislain95/hippo/backend/internal/framegrab"
 	"github.com/ghislain95/hippo/backend/internal/httpapi"
 	"github.com/ghislain95/hippo/backend/internal/imagecopy"
 	"github.com/ghislain95/hippo/backend/internal/library"
@@ -83,6 +86,11 @@ func main() {
 	// (internal/soundcopy, RunChild).
 	if len(os.Args) > 1 && os.Args[1] == soundcopy.ChildCommand {
 		os.Exit(soundcopy.RunChild(os.Stdin, os.Stdout))
+	}
+	// The child that takes the frames of one reel out of its video, under the same rules
+	// (internal/framegrab, RunChild).
+	if len(os.Args) > 1 && os.Args[1] == framegrab.ChildCommand {
+		os.Exit(framegrab.RunChild(os.Stdin, os.Stdout))
 	}
 	// `hippo backup` runs beside the service and a batch's child in the container's memory: a
 	// soft limit on its Go heap (nightly-backup design D13).

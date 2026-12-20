@@ -28,9 +28,14 @@ export function sourcesText({ caption, voice, in_fiche }: ReelSources): string |
     : missing.charAt(0).toUpperCase() + missing.slice(1);
 }
 
-/** Why there is no voice; an outcome of a newer server is still said, without its reason. */
+/**
+ * Why there is no voice; an outcome of a newer server is still said, without its reason, and so is a
+ * voice never listened to (`null`: the server has no transcription key, reel-images design D12).
+ */
 function missingVoice(voice: Exclude<ReelSources['voice'], 'read'>): string {
-  return Object.hasOwn(voiceMissingTexts, voice) ? voiceMissingTexts[voice] : voiceNotHeard();
+  return voice !== null && Object.hasOwn(voiceMissingTexts, voice)
+    ? voiceMissingTexts[voice]
+    : voiceNotHeard();
 }
 
 /**
@@ -46,5 +51,5 @@ export function listensToVoice({
   if (is_private || url === null || !isInstagramPost(url)) {
     return false;
   }
-  return !reel_sources || LISTENED_AGAIN.has(reel_sources.voice);
+  return !reel_sources || (reel_sources.voice !== null && LISTENED_AGAIN.has(reel_sources.voice));
 }

@@ -59,8 +59,8 @@ A new package, `internal/framegrab`, the only one that imports `github.com/gen2b
 
 - **Use**: `mp4.Open(r io.ReaderAt, size)` (`demux@v0.1.2/mp4/mp4.go:182`), `File.Video()` (`:264`), `avc.NewVideo(samples)` (`h264@v0.1.3/avc/video.go:45`), `Video.Next()` in display order (`video.go:112`), `Picture.ToRGBA` (`avc/rgba.go:192`), `Picture.Release` (`avc/picture.go:175`).
 - **One thread**: `Decoder.Threads = 1` (`avc/decoder.go:220`; zero means `GOMAXPROCS`, `avc/thread.go:196`). The child has two processors for its memory watch.
-- **Pixel limit**: `Decoder.SizeLimit = 1080 * 1920` luma samples (`avc/decoder.go:217`, default 2^25). Reels of the trials are 720 × 1280; 1080p is accepted.
-- **Tables bounded before the decoder**: the child reads the top-level boxes itself and refuses a `moov` over 4 MiB, as `soundcopy` does, before `mp4.Open`, whose own bound is 2^23 samples (`mp4.go:65`), too many for 160 MiB.
+- **Pixel limit**: `Decoder.SizeLimit = 68 * 120 * 256` luma samples (`avc/decoder.go:217`, default 2^25), that is 1080 × 1920 rounded up to whole macroblocks: the decoder compares the coded size, in macroblocks of 16 × 16 (`decoder.go:540`), and `1080 * 1920` would refuse every 1080p reel, whose coded width is 1088 (implementation, 2026-12-20). Reels of the trials are 720 × 1280; 1080p is accepted. The child reads the sequence parameter sets of the descriptions before decoding and answers `too_large` above the limit; a larger set met later in the stream stops the decoder, `damaged`.
+- **Tables bounded before the demuxer**: the child reads the top-level boxes itself and refuses a `moov` over 4 MiB, as `soundcopy` does, before `mp4.Open`. 4 MiB of tables do not bound the samples: the demuxer allocates 32 bytes a sample from the count of a sample size box, not from its bytes (`demux@v0.1.2/mp4/track.go:403-417`), up to its own bound of 2^23 samples (`mp4.go:65`), 256 MiB. A `stsz` of a uniform size announces 2^23 samples in 20 bytes, a `stz2` of 4-bit fields about 2^23 in 4 MiB; measured on 2026-12-20 (relecture): 256 and 289 MiB allocated, too fast for the guard sampled every 10 ms, and enough for the cgroup of 384 MB to stop more than the child. So the child reads the `moov` (4 MiB at most) and adds the counts of every `stsz` and `stz2` of its tracks before `mp4.Open`: **2^17 samples at most for all tracks together**, `too_large` above, 4 MiB in the demuxer. 301 s at 60 pictures a second are 18 060 samples, and their sound 14 110 packets at 48 kHz, 28 220 at 96 kHz: 46 280 at most for a real reel, a margin of almost three. A file in fragments (`moof`) is refused there too, `codec`: its tables would lie outside the `moov`, and `soundcopy` refuses it already, so no voice is lost.
 - **`noasm`**: every assembly file of `avc` is built under `!noasm` and `dsp_noasm.go` takes their place under `noasm` (`avc/dsp_noasm.go:1`, `avc/idct_amd64.s:1`). The tag is global to the binary: it also removes the assembly of the colour conversion of the HEIC decoder (`h265@v0.3.2/heic/color_amd64.go:1`, `color_noasm.go:1`), the only assembly of `h265`.
 - **A build without the tag does not compile**: `internal/framegrab/noasm_required.go`, built under `//go:build !noasm`, refers to a name that exists nowhere, `buildWithTagNoasm`, so that `go build`, `go test` and `go vet` without `-tags noasm` stop on that name. Production can never run assembly in front of a hostile video by a forgotten flag.
 - **The type carries the promise**: `framegrab.Picture` has no exported field and is made by this package only, from bytes it encoded; the screen request accepts nothing else, or a copy made by `imagecopy` (D3). No code can hand it the video by mistake.
@@ -77,12 +77,13 @@ From the first picture whose presentation time reaches each whole second, 0 to 3
 | Frame | its own size when it fits in 720 × 1280 (1280 × 720 for a landscape video), else scaled down to fit, never up | JPEG quality 85, no metadata (`image/jpeg`) |
 | Thumbnail | fitted in a cell of 144 × 256, letterboxed in black | drawn on a sheet |
 | Sheet | 8 columns × 6 rows, gaps of 2 px: **1166 × 1546**, the size of the trial | JPEG quality 80 |
-| Number | the second, top left of its cell, yellow on a black box, digits 20 px high | drawn from ten glyphs of 5 × 7 cells kept in the package, scaled by 4: no font, no dependency |
+| Number | the second, top left of its cell, yellow on a black box, digits 21 px high | drawn from ten glyphs of 5 × 7 cells kept in the package, scaled by 3 (15 × 21 px, the 20 px of the trial; scaled by 4 they would be 28 px high): no font, no dependency |
 
 - At most **301 frames** and **7 sheets** (`ceil(301 / 48)`).
 - **Bounds of the child**: 160 MiB of memory (soft 128), sampled every 10 ms (`GuardEvery`, as `imagecopy`); **60 s** of time, spawn included; at **45 s** of decoding it stops by itself, builds the sheets from the frames it has and answers `partial: true`. The frames file 128 MiB at most, the sheets 16 MiB; a request over these limits is refused by the child.
 - **Answer** (64 KiB at most): `{reason, seconds, width, height, partial, frames: [{second, offset, size}], sheets: [{offset, size}], peak_bytes}`. The parent checks each place against the size of its file, refuses overlaps, and reads a frame only when it is chosen.
-- **Reasons**: `ok`; `no_video` (no image track); `too_long` (a frame past 300 s); `codec` (not AVC); `too_large` (pictures over the pixel limit, files over their bounds, `moov` over 4 MiB); `damaged`; `timeout`; `memory`; `failed`. All but `ok` and `too_long` give `unreadable`.
+- **Reasons**: `ok`; `no_video` (no image track); `too_long` (a picture shown at 301 s or later, read from the tables before decoding, and again while decoding; `seconds` then gives the end of the video); `codec` (not AVC, or in fragments); `too_large` (pictures over the pixel limit, files over their bounds, `moov` over 4 MiB); `damaged`; `timeout` (the parent's 60 s, or the soft stop reached before any frame); `memory`; `failed`. All but `ok` and `too_long` give `unreadable`.
+- **A refusal after frames were written** (a stream damaged in its middle, a file over its bound) answers its reason and no frame; the bytes already written stay in the two files, which the parent closes unread. `width` and `height` are the size of the pictures of the video, cropped.
 - **Measures to take at implementation** (task 3.5), in the container of the NAS, with the guard: a fictional video of 300 s at 720 × 1280 and one at 1080 × 1920, time, peak resident, size of the files. The gate of 2026-12-20 ran without `childproc.Guard`; if the guard slows it beyond the soft stop, the interval goes to 20 ms.
 
 *Set aside*: only key frames (one every 3 to 5 s: a text shown 2 s is lost); frames kept in the child's memory until the choice (the child would live across a network call); decoding twice, once for the sheets and once for the chosen frames (twice the time).
@@ -196,10 +197,11 @@ The window left is the upload of a call. A reel made private during the reading 
 ALTER TABLE items ADD COLUMN screen_outcome TEXT CHECK (screen_outcome IS NULL OR (link_only = 0 AND screen_outcome IN
   ('read', 'cover', 'blank', 'no_video', 'too_long', 'too_large', 'unreadable', 'unavailable', 'budget'))); -- RG-107; NULL: never looked at
 ALTER TABLE items ADD COLUMN screen_at TEXT;             -- when the outcome was written
-ALTER TABLE items ADD COLUMN screen_text TEXT CHECK (screen_text IS NULL OR screen_outcome IN ('read', 'cover'));
-ALTER TABLE items ADD COLUMN screen_shown TEXT CHECK (screen_shown IS NULL OR screen_outcome IN ('read', 'cover'));
-ALTER TABLE items ADD COLUMN screen_model TEXT;          -- the model that read it (RG-64)
-ALTER TABLE items ADD COLUMN screen_prompt_version INTEGER; -- the version of the reading prompts
+-- IS, not IN (implementation): a CHECK accepts NULL, and NULL IN (…) is NULL.
+ALTER TABLE items ADD COLUMN screen_text TEXT CHECK (screen_text IS NULL OR screen_outcome IS 'read' OR screen_outcome IS 'cover');
+ALTER TABLE items ADD COLUMN screen_shown TEXT CHECK (screen_shown IS NULL OR screen_outcome IS 'read' OR screen_outcome IS 'cover');
+ALTER TABLE items ADD COLUMN screen_model TEXT;          -- the model that answered the reading (RG-64)
+ALTER TABLE items ADD COLUMN screen_prompt_version INTEGER; -- the version of the reading prompts, with it
 
 CREATE TABLE screen_calls (
     id            INTEGER PRIMARY KEY,
@@ -233,7 +235,7 @@ type NewScreenCall struct {
 type ScreenUsage struct{ InputTokens, OutputTokens int64; CostUSD float64 }
 type Seen struct {
 	Outcome            string
-	Text, Shown, Model string // Text and Shown only with read or cover
+	Text, Shown, Model string // Text and Shown only with read or cover; Model and PromptVersion with read, cover or blank
 	PromptVersion      int
 }
 type ItemSources struct{ Content, Transcript, ScreenText, ScreenShown *string }
@@ -244,7 +246,7 @@ func (s *Store) WriteScreenOutcome(ctx context.Context, userID, itemID string, s
 func (s *Store) ItemSource(ctx context.Context, userID, id string) (ItemSources, error) // replaces (content, transcript)
 ```
 
-`SettleScreenCall` writes the real cost, then, under a savepoint, the cost of the item: a refusal of the item alone never takes the cost out of the month (`analysis-cost` D3). The outcome is written by `WriteScreenOutcome` after the reading, or after the failure that ends the screen. `ItemSource` changes its signature: its three callers (`links.go`, `requests.go`, the second pass through `Contents`) move in the same task.
+`SettleScreenCall` writes the real cost, never above the highest reserved (`MIN` in the statement), then, under a savepoint, the cost of the item with a new revision (`addCallCost`): a refusal of the item alone never takes the cost out of the month (`analysis-cost` D3). `WriteScreenOutcome` refuses an outcome it does not know, texts without a reading (`read`, `cover`), a model or a prompt version without an answer of the reading (`read`, `cover`, `blank`: `blank` is a final answer, and keeps the model and the prompts that gave it, RG-64), an answer without them, a reading without text, invalid UTF-8 and texts over 20 000 and 4 000 characters; it keeps a reading (`read`, `cover`, `blank`) on an item made private meanwhile, as RG-14 does, and writes a failure on a public item only; never on an item deleted, another user's or in link alone. An item reads four of the six columns (outcome, date, both texts); the model and the prompt version are written, never read but by the tests. The review reads the outcome and its date, never the texts. The outcome is written by `WriteScreenOutcome` after the reading, or after the failure that ends the screen. `ItemSource` changes its signature: its three callers (`links.go`, `requests.go`, the second pass through `Contents`) move in the same task.
 
 ### D7. Budget and cost
 
@@ -356,6 +358,8 @@ Through `prompt-engineer`, its eval sets (D11), and Ghislain's agreement on the 
 
 ### D12. The contract
 
+Written (implementation): `voice` and `screen` are `anyOf` a named enum (`VoiceOutcome`, `ScreenOutcome`) and `null`, the form of `Item.last_error`: an `enum` that holds `null` makes `oapi-codegen` write a constant `"<nil>"`. The JSON is the same as below.
+
 ```yaml
 ReelSources:
   type: object
@@ -407,10 +411,19 @@ One line per screen, `reel screen`: `user_id`, `item_id`, `outcome`, `reason` (t
 
 ### D15. Build, lint, CI
 
-- `Makefile`: `GOFLAGS += -tags=noasm` for `build`, `test-backend`, `eval-prompt`, `try-edition`, `try-screen`, `dev`; `backend/Dockerfile`: `go build -tags noasm …`; `.golangci.yml`: `run.build-tags: [noasm]`; CI goes through `make`. A missing tag fails the build (D1), never silently.
+- `Makefile`: `export GOFLAGS += -tags=noasm` once, at its top, so that every Go command of every target has it (`build-backend`, `test-backend`, `eval-prompt`, `try-edition`, `try-screen`, `dev`, and `generate`, which needs it not); `backend/Dockerfile`: `go build -tags noasm …`; `.golangci.yml`: `run.build-tags: [noasm]`, which the lint action of the CI reads; the tests and the build of the CI go through `make`. A missing tag fails the build (D1), never silently: seen on 2026-12-20, `go build ./...`, `go vet` and `go test` without it stop on `buildWithTagNoasm`.
+- `depguard` (implementation): `image-decoding-only-in-imagecopy` keeps `golang.org/x/image` in `imagecopy` and `framegrab`; `heic-decoding-only-in-imagecopy` keeps `gen2brain/h265` in `imagecopy`; `video-decoding-only-in-framegrab` keeps `gen2brain/h264` and `gen2brain/demux` in `framegrab`; `framegrab-sends-nothing` refuses `net/http`, `store` and `analysis` there.
 - `hippo grab-frames` dispatched by `cmd/hippo/main.go` and by `child_test.go`, as `copy-sound`.
-- **Fuzzing**: ten minutes on the child from the fictional videos and their defects (as `soundcopy`), no crash, every answer within its bounds.
+- **Fuzzing**: ten minutes on the child from the fictional videos and their defects (as `soundcopy`), no crash, every answer within its bounds. **Run on 2026-12-20** (`FuzzGrab`, on the Mac, Apple M4 Max, `-fuzztime 10m`, the decoding in the process with a soft stop counted at 400 pictures): 5 782 061 runs, 135 inputs in the corpus, no failure. Seeds: `small-480.mp4`, `landscape-1920.mp4`, `short-12s.mp4` and the defects of the first. A first short run found that a stream refused in its middle leaves bytes in the files: the parent drops them, and the test checks the answer, not the files.
 - **HEIC without assembly**: `copy-image` of a 48 Mpx HEIC measured again in the container of the NAS; if it passes 20 s of its 30, the copy timeout is raised in the same change.
+
+## Implementation notes (tasks 1.3 to 3.4, 2026-12-20)
+
+- **Fixtures** (`backend/testdata/screen/`, `make-videos.sh`, 1.4 MB together, each under 400 KB): the five videos of D11 and the cover, and for the decoder `long-100s.mp4` (720 × 1280), `short-12s.mp4`, `large-1080.mp4` (1080 × 1920, 10 s), and three more than planned: `landscape-1920.mp4` (1920 × 1080, 4 s), `small-480.mp4` (480 × 854, 4 s, never scaled up) and `frames-301s.mp4` (144 × 256, one picture a second from 0 to 300 s: the 301 frames and 7 sheets of the bound, without a patch). **Frame rates**: the race detector makes the decoding about 25 times slower (the grab tests took 6 min 32 s with 30 pictures a second), so the videos the tests decode keep few pictures: 10 a second for the videos of D11 and `short-12s.mp4`, 5 for `large-1080`, `landscape-1920` and `small-480`, 1 for `frames-301s`; `long-100s.mp4` keeps the 30 of a reel, for the measures and the soft stop. With `TestGrab` in parallel, `go test -race ./internal/framegrab/` takes 29 s on the Mac.
+- **Defects derived in code** (`video_test.go`): cut, no image track (`hdlr` to `text`), tables out of the file (`stco`), `moov` over 4 MiB, an SPS of 2160 × 3840 (written bit by bit), an image track that is not AVC (`hvc1`), fragments, not an MP4, too long (each sample made 40 times longer), a marker over the encoder name of the metadata and one over the x264 message of the first picture.
+- **Measures on the Mac** (dev, Apple M4 Max, `BenchmarkGrabInChild`, the real child under its guard, 3 runs each): `short-12s` (12 s, 10 pictures a second) 0.72 s, held 63 MB, resident 71 MB; `dev-install` (40 s) 2.36 s, 65 MB, 74 MB; `long-100s` (100 s, 30 a second) 5.73 s, 68 MB, 77 MB, frames 1.9 MB and sheets 0.26 MB; `large-1080` (10 s, 5 a second) 1.34 s, held 127 MB, resident 136 MB. The memory held follows the soft limit of 128 MiB: the collector lets garbage grow up to it.
+- **Live heap** (relecture, `BenchmarkGrabLiveHeap`: the grab in the process under the guard of the child, its limits and `GOMAXPROCS=2`, the heap found alive by the collector read before each picture, `/gc/heap/live:bytes`): `large-1080` **120 MB alive**, 128 MB held; `long-100s` (720 × 1280) 44 MB alive. The cause is the fixture, not the size: `-preset veryslow` gives 16 reference pictures, which the decoder keeps, about 6 MB each in 1080p with their motion vectors; the same 1080p encoded with `-preset medium` (3 references, a file made for the measure and not kept) is 43 MB alive, 69 MB held. 16 references are the most H.264 allows (its level 5.1 allows them in 1080p), so 120 MB alive is about the ceiling of a 1080p reel: under the hard limit of 160 MiB with 40 MB to spare, above the soft limit of 128 MiB at its peak, where the collector then works at every allocation (384 ms for the 50 pictures of `large-1080`, against 1.34 s through the child with its spawn). To be watched in the measures of 3.5 on the NAS; if a 1080p reel with 16 references there gives `memory`, the limit of the child goes to 192 MiB (soft 160) and the worst sum of D8 is checked again.
+- The NAS measures of 3.5 remain.
 
 ## The rules, as they go into `docs/metier.md`
 

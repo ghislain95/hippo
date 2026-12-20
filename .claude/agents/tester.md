@@ -35,5 +35,5 @@ Les scénarios des spec deltas du change (`openspec/changes/<id>/specs/`). **Un 
 ```bash
 make test-backend
 make test-app
-cd backend && go test -race -run 'TestName/scenario' ./internal/...
+cd backend && go test -tags noasm -race -run 'TestName/scenario' ./internal/...   # sans -tags noasm, la compilation s'arrête (reel-images D1)
 ```

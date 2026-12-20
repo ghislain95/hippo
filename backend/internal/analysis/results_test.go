@@ -406,8 +406,8 @@ func TestResultValidation(t *testing.T) {
 		if it.Status != "failed" || it.Attempts != 3 || it.LastError == nil || *it.LastError != store.LastErrorInvalidResponse {
 			t.Errorf("item is %s with %d attempts, last_error %v; want failed, 3, invalid_response", it.Status, it.Attempts, it.LastError)
 		}
-		if content, _, err := e.st.ItemSource(context.Background(), e.userID, ids[0]); err != nil || content == nil {
-			t.Errorf("extracted content = %v, %v; want it kept", content, err)
+		if sources, err := e.st.ItemSource(context.Background(), e.userID, ids[0]); err != nil || sources.Content == nil {
+			t.Errorf("extracted content = %v, %v; want it kept", sources.Content, err)
 		}
 		if report.Counts.Failed != 1 || report.Counts.Invalid != 1 {
 			t.Errorf("counts %+v, want one invalid and failed", report.Counts)
@@ -681,8 +681,8 @@ func TestResultApplication(t *testing.T) {
 		if it.Status != "failed" || it.LastError == nil || *it.LastError != store.LastErrorTooLong || it.Attempts != 0 {
 			t.Errorf("item %s with %d attempts, last_error %v; want failed, 0, too_long", it.Status, it.Attempts, it.LastError)
 		}
-		if content, _, err := e.st.ItemSource(ctx, e.userID, ids[0]); err != nil || content == nil {
-			t.Errorf("extracted content = %v, %v; want it kept", content, err)
+		if sources, err := e.st.ItemSource(ctx, e.userID, ids[0]); err != nil || sources.Content == nil {
+			t.Errorf("extracted content = %v, %v; want it kept", sources.Content, err)
 		}
 		if report.Counts.TooLong != 1 || report.Counts.Failed != 1 {
 			t.Errorf("counts %+v, want one too_long and failed", report.Counts)

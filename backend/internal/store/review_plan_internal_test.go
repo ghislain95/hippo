@@ -32,10 +32,11 @@ func planOf(t *testing.T, s *Store, query string, args ...any) string {
 	return strings.Join(lines, "\n")
 }
 
-// The columns of the review are those of an item, the four contents left out aside.
+// The columns of the review are those of an item, the six contents left out aside.
 func TestReviewColumns(t *testing.T) {
-	want := strings.NewReplacer("i.user_note", "NULL", "i.annotations", "NULL", "i.fiche_json", "NULL", "i.transcript", "NULL").Replace(itemColumns)
-	if reviewColumns != want || strings.Count(want, "NULL") != 4 {
+	want := strings.NewReplacer("i.user_note", "NULL", "i.annotations", "NULL", "i.fiche_json", "NULL", "i.transcript", "NULL",
+		"i.screen_text", "NULL", "i.screen_shown", "NULL").Replace(itemColumns)
+	if reviewColumns != want || strings.Count(want, "NULL") != 6 {
 		t.Errorf("reviewColumns = %s\nwant %s", reviewColumns, want)
 	}
 }

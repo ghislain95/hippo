@@ -47,9 +47,9 @@ func sourceOf(item store.AnalysisQueueItem, content, transcript *string) (source
 // which writes nothing on it.
 func (p *Pass) withKnownLinks(ctx context.Context, userID, itemID string, a store.Analysis) (store.Analysis, int, error) {
 	item, err := p.cfg.Store.ItemForAnalysis(ctx, userID, itemID)
-	var content, transcript *string
+	var sources store.ItemSources
 	if err == nil && item.Kind == capture.KindLink {
-		content, transcript, err = p.cfg.Store.ItemSource(ctx, userID, itemID)
+		sources, err = p.cfg.Store.ItemSource(ctx, userID, itemID)
 	}
 	switch {
 	case errors.Is(err, store.ErrNotFound):
@@ -57,7 +57,7 @@ func (p *Pass) withKnownLinks(ctx context.Context, userID, itemID string, a stor
 	case err != nil:
 		return store.Analysis{}, 0, fmt.Errorf("links of item %s: %w", itemID, err)
 	}
-	source, ok := sourceOf(item, content, transcript)
+	source, ok := sourceOf(item, sources.Content, sources.Transcript)
 	if !ok {
 		return a, 0, nil
 	}

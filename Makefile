@@ -6,6 +6,12 @@ SHELL := /bin/bash
 
 VERSION ?= $(shell git describe --always --dirty 2>/dev/null || echo dev)
 
+# Every Go command of the backend builds without assembly (reel-images, design D1, D15): the
+# decoders of internal/framegrab and internal/imagecopy read hostile files, and Go checks the bounds
+# of every line that reads them. A build without the tag stops on buildWithTagNoasm
+# (internal/framegrab/noasm_required.go), never silently.
+export GOFLAGS += -tags=noasm
+
 # Generated files: never edited by hand, checked up to date by `make check-generated`.
 GENERATED := api/fiches.gen.json \
 	api/openapi.bundled.gen.json \

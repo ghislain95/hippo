@@ -8,6 +8,10 @@ const sources = (overrides: Partial<ReelSources> = {}): ReelSources => ({
   voice: 'read',
   in_fiche: false,
   transcript: null,
+  screen: null,
+  screen_in_fiche: false,
+  screen_text: null,
+  screen_shown: null,
   ...overrides,
 });
 
@@ -51,6 +55,17 @@ describe('The fiche of a reel says what it was written from', () => {
 
   test('a fiche written from neither the caption nor the voice names no source', () => {
     expect(line({ caption: false, voice: 'read', in_fiche: false })).toBeNull();
+  });
+
+  test('a voice never listened to, by a server without transcription key, reads as not heard', () => {
+    expect(line({ voice: null })).toBe('Sources : légende · voix non écoutée');
+    expect(
+      listensToVoice({
+        url: 'https://www.instagram.com/reel/FICTIF00001/',
+        is_private: false,
+        reel_sources: sources({ voice: null }),
+      }),
+    ).toBe(false);
   });
 
   test('an outcome named as a member of every object is not known either', () => {

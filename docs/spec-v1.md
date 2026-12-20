@@ -128,6 +128,11 @@ Identifiants ([ADR-0035](adr/0035-contrat-identifiants-et-synchronisation.md)) :
 | voice_at | TEXT, nullable | Date d'écriture de cette issue. La voix est dans la fiche quand elle est antérieure ou égale à `analyzed_at` |
 | transcript | TEXT, nullable | **Transcription** de la voix, 20 000 caractères au plus ; un `CHECK` ne l'accepte qu'avec l'issue `read`. Ni cherchée, ni exportée |
 | transcript_model | TEXT, nullable | Modèle qui l'a écrite (RG-64) |
+| screen_outcome | TEXT, nullable | Issue de la **lecture de l'écran** d'un reel (RG-107) : `read`, `cover`, `blank`, `no_video`, `too_long`, `too_large`, `unreadable`, `unavailable`, `budget` ; nulle tant qu'il n'a jamais été regardé. Un `CHECK` la refuse à un élément en lien seul ; ajoutée par E7-04 (change `reel-images`), comme les cinq suivantes |
+| screen_at | TEXT, nullable | Date d'écriture de cette issue. L'écran est dans la fiche quand elle est antérieure ou égale à `analyzed_at` |
+| screen_text | TEXT, nullable | **Lu à l'écran** : ce qui est écrit, copié mot pour mot par l'IA, 20 000 caractères au plus ; un `CHECK` ne l'accepte qu'avec l'issue `read` ou `cover`. Ni cherché, ni exporté |
+| screen_shown | TEXT, nullable | **Montré** : une phrase par image, 4 000 caractères au plus, aux mêmes conditions |
+| screen_model, screen_prompt_version | TEXT, INTEGER, nullables | Modèle et version des consignes de lecture qui ont répondu (RG-64), avec `read`, `cover` ou `blank` seulement : `blank` est une réponse finale qui n'a rien trouvé |
 | batch_id | TEXT (ULID), nullable | Batch de la nuit qui porte l'élément (`batches.id`), écrit à l'envoi ; remis à nul par toute écriture d'une analyse immédiate ; ajouté par E3-01 |
 | created_at, updated_at, extracted_at, analyzed_at, read_at, deleted_at | TEXT | Horodatage |
 | change_seq | INTEGER | Séquence de modification, pour la synchronisation |
@@ -146,10 +151,11 @@ La table `items` naît avec E2-01 (migration `00002_items.sql`). Elle évolue ai
 | `analysis_cost_micro_usd` | E7-03 (change `analysis-cost`, migration `00022_item_analysis_cost.sql`) | Le coût de chaque élément (RG-105). Nulle pour les éléments existants, même quand un de leurs coûts est connu : la migration n'écrit aucune ligne et n'avance pas la séquence, donc aucun élément n'est synchronisé de nouveau |
 | `link_only` | E8-04 (change `news-keep`, migration `00023_news_keep.sql`) | Les éléments en lien seul (RG-125). 0 pour les éléments existants ; la séquence n'avance pas |
 | `voice_outcome`, `voice_at`, `transcript`, `transcript_model` | E7-04 (change `reel-voice`, migration `00026_reel_voice.sql`) | La voix des reels (RG-106). Nulles pour les éléments existants ; la séquence n'avance pas : un reel déjà gardé est écouté à sa prochaine analyse |
+| `screen_outcome`, `screen_at`, `screen_text`, `screen_shown`, `screen_model`, `screen_prompt_version` | E7-04 (change `reel-images`, migration `00031_reel_screen.sql`) | L'écran des reels (RG-107). Nulles pour les éléments existants ; la séquence n'avance pas : un reel déjà gardé est regardé à sa prochaine analyse |
 
 **Élément supprimé** (E4-05, change `edit-and-delete`, 2 décembre 2026) — la ligne reste comme marque de suppression jusqu'à la [purge](#supprimer-un-élément) (RG-79) :
 
-- **Vidées** : `title` et `search_text` (chaîne vide), `user_edited` (`[]`), `is_pinned` (0), et à nul `url`, `normalized_url`, `site_name`, `user_note`, `content_text`, `fiche_json`, `content_ok`, `content_issue`, `language`, `freshness`, `annotations`, `reading_minutes`, `type_id`, `category_id`, `model`, `prompt_version`, `schema_version`, `envelope_version`, `last_error`, `read_progress_at`, `analysis_cost_micro_usd`, `voice_outcome`, `voice_at`, `transcript`, `transcript_model`.
+- **Vidées** : `title` et `search_text` (chaîne vide), `user_edited` (`[]`), `is_pinned` (0), et à nul `url`, `normalized_url`, `site_name`, `user_note`, `content_text`, `fiche_json`, `content_ok`, `content_issue`, `language`, `freshness`, `annotations`, `reading_minutes`, `type_id`, `category_id`, `model`, `prompt_version`, `schema_version`, `envelope_version`, `last_error`, `read_progress_at`, `analysis_cost_micro_usd`, `voice_outcome`, `voice_at`, `transcript`, `transcript_model`, `screen_outcome`, `screen_at`, `screen_text`, `screen_shown`, `screen_model`, `screen_prompt_version`.
 - **Gardées** : `id`, `user_id`, `kind`, `source`, `status`, `batch_id`, `is_private`, `link_only`, `extraction_mode`, `content_truncated`, `incomplete_retried`, `attempts`, `read_status`, `read_progress`, `change_seq` et les dates. Aucune n'est un contenu ; elles tiennent les contraintes `NOT NULL` et `CHECK` de la table, et un résultat d'analyse qui revient pour l'élément trouve encore une ligne supprimée, qu'il n'écrit pas.
 - Vider `normalized_url` libère l'index unique : la même URL capturée ensuite crée un nouvel élément (RG-04).
 
@@ -521,6 +527,20 @@ L'`id` d'un événement le nomme dans l'API (`EditionStory.id`), avec le jour et
 | created_at | TEXT | Départ du son ; il compte dans le mois de Paris de son départ |
 
 - Table `STRICT`. Index `transcription_calls_user_created` sur `(user_id, created_at)`. Les lignes sont gardées.
+
+**screen_calls** — les appels de la lecture de l'écran d'un reel à l'IA d'analyse (RG-107, [ADR-0050](adr/0050-images-des-reels.md)), créée par E7-04 (change `reel-images`, migration `00031_reel_screen.sql`). Une ligne par appel, écrite **avant** son départ, pour la [dépense du mois](#tokens-et-coût). Non synchronisée.
+
+| Champ | Type | Rôle |
+| --- | --- | --- |
+| id, user_id | INTEGER, TEXT | Clé et propriétaire |
+| item_id | TEXT | L'élément, par son seul identifiant : le coût survit à sa suppression |
+| step | TEXT | `choose` (le repérage sur les planches) ou `read` (la lecture des images choisies) |
+| model | TEXT | Modèle demandé |
+| input_tokens, output_tokens | INTEGER, nullables | Tokens de la réponse, 0 pour un refus du service ; nuls tant que l'appel n'est pas réglé |
+| cost_usd | REAL | Le coût le plus élevé possible, puis le vrai, jamais au-dessus du premier |
+| created_at | TEXT | Départ de l'appel ; il compte dans le mois de Paris de son départ |
+
+- Table `STRICT`. Index `screen_calls_user_created` sur `(user_id, created_at)`. Les lignes sont gardées.
 
 **shopping_lines** — les **lignes** de la [liste de courses](#liste-de-courses) d'un utilisateur (RG-109), créée par E7-05 (change `shopping-list`).
 
@@ -951,7 +971,8 @@ Le bloc `<tags>` du référentiel (RG-52, format dans [`prompt/system-prompt.md`
   | Tout le reste (5xx, coupure, délai, arrêt, réponse illisible) | Le plus élevé possible reste : l'appel a pu être facturé |
 
 - **Coût d'une écoute** (RG-106, change `reel-voice`) : 0,0035 $ la minute, plus 10 % pour le point d'accès européen, donc 0,00385 $, dans le code avec le modèle. `store.ReserveTranscription` enregistre avant le départ le coût des minutes commencées, dans la transaction qui relit l'élément (existant, public, pas en lien seul) et refuse un envoi qui ferait **atteindre** le budget. `store.SettleTranscription` le remplace par celui des secondes entendues, arrondies à la seconde supérieure, et écrit la transcription et le coût de l'élément. Les issues comptent comme celles d'un appel d'édition : le vrai coût pour une réponse lue, zéro pour un refus (4xx), le plus élevé pour tout le reste.
-- **Dépense du mois** (`store.MonthSpend`) : somme des `cost_usd` des batchs, des appels directs des analyses, des écoutes et des appels d'édition de l'utilisateur dont `created_at` tombe dans `[début, fin)` du mois de Paris, chaque table filtrée par `user_id`. Toutes les gardes du budget lisent cette même somme : la passe de nuit, chaque appel direct d'une analyse, la réservation d'une écoute et celle d'un appel d'édition. Les bornes du mois viennent de `schedule.MonthBounds`. `GET /api/stats` montre la même somme, par la même requête lue dans son instantané (`store.Stats`), entre les mêmes bornes (E4-11) ; un batch dont le coût n'est pas encore enregistré n'y compte pas.
+- **Coût d'un appel de l'écran** (RG-107, change `reel-images`) : le plein tarif de l'analyse (`CallCost`, mêmes prix), deux appels par reel, le repérage puis la lecture. `store.ReserveScreenCall` enregistre avant le départ le coût le plus élevé, calculé sur ce que Hippo envoie (images bornées en taille, plafond de sortie), dans la transaction qui relit l'élément (existant, public, pas en lien seul) et refuse un appel qui ferait **atteindre** le budget. `store.SettleScreenCall` le remplace par le vrai, jamais au-dessus, et l'ajoute au coût de l'élément ; l'issue s'écrit à part (`store.WriteScreenOutcome`). Les issues comptent comme celles d'une écoute : le vrai coût pour une réponse lue, zéro pour un refus (4xx), le plus élevé pour tout le reste.
+- **Dépense du mois** (`store.MonthSpend`) : somme des `cost_usd` des batchs, des appels directs des analyses, des écoutes, des appels de l'écran et des appels d'édition de l'utilisateur dont `created_at` tombe dans `[début, fin)` du mois de Paris, chaque table filtrée par `user_id`. Toutes les gardes du budget lisent cette même somme : la passe de nuit, chaque appel direct d'une analyse, la réservation d'une écoute, celle d'un appel de l'écran et celle d'un appel d'édition. Les bornes du mois viennent de `schedule.MonthBounds`. `GET /api/stats` montre la même somme, par la même requête lue dans son instantané (`store.Stats`), entre les mêmes bornes (E4-11) ; un batch dont le coût n'est pas encore enregistré n'y compte pas.
 
 #### Logs
 
@@ -2386,6 +2407,7 @@ Deux conteneurs : le service Go et un sidecar Tailscale qui le publie en HTTPS s
 - **Appels directs** : environ 0,35 $, avec les fréquences du [passage de validation](../backend/testdata/eval/reports/2026-12-16-prompt-v5-2.md) du jeu de test (16 décembre 2026, 36 fiches) : 2 réponses redemandées et 5 secondes passes. Les analyses immédiates demandées à la main viennent en plus.
 - **Sections libres** (change `free-sections`) : 0,10 à 0,30 $ de plus, une estimation, surtout pour les secondes passes des fiches `resource`. Le jeu de test ne mesure pas un mois, mais il ne la contredit pas : 67 fiches pour 0,1067 $ en appels directs ([trois essais de chaque cas](../backend/testdata/eval/reports/2026-12-16-prompt-v7-10.md), [huit des deux plus difficiles](../backend/testdata/eval/reports/2026-12-16-prompt-v7-11.md)), soit 0,0016 $ en moyenne par fiche, nouvelles demandes et secondes passes comprises : 0,0014 $ sur les trois essais de chaque cas, autant qu'avant les sections libres à un dix-millième près, et 0,0022 $ sur les deux cas difficiles. Une seconde passe peut ne servir à rien : une page de dépôt dont la seule ligne manquante est une version datée (« Latest: 0.9.2, 14 September 2026. ») en demande une, et l'IA laisse la date de côté.
 - **Voix des reels** (RG-106) : 0,0039 $ par minute de son, une seule fois par reel, soit environ 0,12 $ pour 30 reels d'une minute. Pas de tarif de nuit.
+- **Écran des reels** (RG-107) : environ 0,003 $ par reel public avec vidéo (essais du 19 décembre 2026 : 0,0005 à 0,001 $ pour le repérage, 0,0014 à 0,0027 $ pour la lecture), une seule fois par reel, soit environ 0,10 $ pour 30 reels et 0,35 $ pour 100. Plein tarif : ce sont des appels directs. Réservé au plus haut avant chaque appel : 0,0029 $ pour le repérage sur 7 planches, 0,0062 $ pour la lecture de 16 images.
 - **Au pire** : rien que des articles techniques, chacun redemandé puis complété, environ 4,70 $ par mois, tout près du budget de 5 $, qui arrête alors le reste (RG-81).
 
 Tarifs de Haiku 5.5 relevés le 15 décembre 2026 : 0,10 $ / 0,50 $ par million de tokens (entrée / sortie), moitié prix via l'API Batch. Ils sont en configuration, à vérifier sur la page de tarifs d'Anthropic quand le modèle change ([prix et formule du coût](#tokens-et-coût)).
