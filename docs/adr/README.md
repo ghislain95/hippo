@@ -13,7 +13,7 @@ Chaque décision structurante du projet, avec son contexte et les alternatives �
 | [0005](0005-haiku-batch.md) | Analyse par Claude Haiku, en batch de nuit | Accepté, édition du matin amendée par 0044 | IA |
 | [0006](0006-sortie-structuree.md) | Sortie structurée forcée et validée | Accepté | IA |
 | [0007](0007-fiche-json-source-de-verite.md) | La fiche JSON est la source de vérité, le Markdown est généré | Accepté | Données |
-| [0008](0008-extraction-et-reanalyse.md) | Extraction locale et conservation du contenu original | Accepté, YouTube amendé par 0037, vidéo d'un reel par 0047 | Backend, IA |
+| [0008](0008-extraction-et-reanalyse.md) | Extraction locale et conservation du contenu original | Accepté, YouTube amendé par 0037, vidéo d'un reel par 0047, couverture et images d'un reel par 0050 | Backend, IA |
 | [0009](0009-ia-propose-utilisateur-dispose.md) | Classement : l'IA propose, l'utilisateur dispose | Accepté | Métier, IA |
 | [0010](0010-categorie-unique-et-tags.md) | Une seule catégorie par élément, deux niveaux, des tags | Accepté, limite de deux niveaux remplacée par 0042 | Métier |
 | [0011](0011-types-de-contenu-et-templates.md) | Types de contenu avec une fiche et un template dédiés | Accepté | Métier, appli |
@@ -52,6 +52,7 @@ Chaque décision structurante du projet, avec son contexte et les alternatives �
 | [0044](0044-edition-en-appels-directs.md) | L'édition est rédigée par des appels directs le matin, sous son propre plafond | Accepté | IA, backend |
 | [0045](0045-legende-des-reels-sans-compte.md) | Reels Instagram : la légende, sans compte | Accepté, outil de la voix choisi par 0047 | Backend |
 | [0046](0046-choix-de-veille-a-l-utilisateur.md) | Les choix de veille appartiennent à l'utilisateur, le catalogue les propose | Accepté | Données, métier, IA |
-| [0047](0047-voix-des-reels-par-voxtral.md) | La voix des reels, transcrite par Voxtral | Accepté | IA, backend |
+| [0047](0047-voix-des-reels-par-voxtral.md) | La voix des reels, transcrite par Voxtral | Accepté, complété par 0050 | IA, backend |
 | [0048](0048-copie-des-nouvelles-suivies.md) | Une nouvelle suivie garde sa propre copie de ce que les éditions en ont dit | Accepté | Données, métier |
 | [0049](0049-widget-de-l-edition-autonome.md) | Le widget de l'édition lit le serveur lui-même, sans App Group | Accepté | Appli, iOS |
+| [0050](0050-images-des-reels.md) | Les images des reels : décodées sur le NAS en Go, choisies et lues par le modèle d'analyse | Accepté | IA, backend |
