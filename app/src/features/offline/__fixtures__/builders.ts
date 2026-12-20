@@ -247,6 +247,8 @@ export function anEdition(date: Edition['date'], overrides: Partial<Edition> = {
     followed_quiet: 0,
     general: [anEditionStory({ title: titleOfDay(date) })],
     tech: [],
+    general_close: [],
+    tech_close: [],
     ...overrides,
   };
   const named = withOwnIds(edition);

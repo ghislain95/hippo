@@ -12,12 +12,23 @@ import (
 // The topics of the watch a user follows (RG-126, news-sources design D2). They are not synced: no
 // write here advances the modification sequence.
 
+// The weights of a followed topic (RG-141, dismiss-learns design D5): 3, 2 or 1 of the places of
+// Ta veille. Changed by the user only.
+const (
+	WeightMore   = "more"
+	WeightNormal = "normal"
+	WeightLess   = "less"
+)
+
 // Topic is a followed topic: what interests the user, in their words.
 type Topic struct {
 	ID   int64
 	Key  string // in the catalogue, "" for a topic the user created
 	Name string
 	Text string
+	// Weight is WeightMore, WeightNormal or WeightLess; WeightNormal when it is followed. Kept by
+	// Hippo: never sent to the AI (RG-141).
+	Weight string
 }
 
 // Topics returns the topics userID follows, in the order they were followed.
@@ -27,7 +38,7 @@ func (s *Store) Topics(ctx context.Context, userID string) ([]Topic, error) {
 
 func topicsOf(ctx context.Context, db querier, userID string) ([]Topic, error) {
 	rows, err := db.QueryContext(ctx,
-		`SELECT id, coalesce(key, ''), name, text FROM topics WHERE user_id = ? ORDER BY id`, userID)
+		`SELECT id, coalesce(key, ''), name, text, weight FROM topics WHERE user_id = ? ORDER BY id`, userID)
 	if err != nil {
 		return nil, fmt.Errorf("list topics: %w", err)
 	}
@@ -35,7 +46,7 @@ func topicsOf(ctx context.Context, db querier, userID string) ([]Topic, error) {
 	var topics []Topic
 	for rows.Next() {
 		var t Topic
-		if err := rows.Scan(&t.ID, &t.Key, &t.Name, &t.Text); err != nil {
+		if err := rows.Scan(&t.ID, &t.Key, &t.Name, &t.Text, &t.Weight); err != nil {
 			return nil, fmt.Errorf("list topics: %w", err)
 		}
 		topics = append(topics, t)
@@ -189,11 +200,18 @@ func checkTopicNameFree(ctx context.Context, tx *sql.Tx, userID, nameKey string,
 	return nil
 }
 
-// TopicEdit is what a user changes of a topic: nil changes nothing.
-type TopicEdit struct{ Name, Text *string }
+// TopicEdit is what a user changes of a topic: nil, or false, changes nothing.
+type TopicEdit struct {
+	Name, Text *string
+	// Weight is one of the Weight constants; the database refuses any other (RG-141).
+	Weight *string
+	// DeclineLess records that the proposal of less room for the topic is declined, now by the store's
+	// clock: it is not made again for 30 days (RG-141, design D7).
+	DeclineLess bool
+}
 
-// UpdateTopic changes the topic id of userID and returns it. It refuses with ErrNotFound, another user's
-// topic included (RG-90), and ErrNameTaken.
+// UpdateTopic changes the topic id of userID and returns it, in one transaction. It refuses with
+// ErrNotFound, another user's topic included (RG-90), and ErrNameTaken.
 func (s *Store) UpdateTopic(ctx context.Context, userID string, id int64, edit TopicEdit) (FollowedTopic, error) {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -210,12 +228,21 @@ func (s *Store) UpdateTopic(ctx context.Context, userID string, id int64, edit T
 	if edit.Text != nil {
 		topic.Text = *edit.Text
 	}
+	if edit.Weight != nil {
+		topic.Weight = *edit.Weight
+	}
+	declined := sql.Null[string]{}
+	if edit.DeclineLess {
+		declined = sql.Null[string]{V: s.now().UTC().Format(TimeLayout), Valid: true}
+	}
 	nameKey := naming.CategoryKey(topic.Name)
 	if err := checkTopicNameFree(ctx, tx, userID, nameKey, id); err != nil {
 		return FollowedTopic{}, fmt.Errorf("update topic: %w", err)
 	}
-	if _, err := tx.ExecContext(ctx, `UPDATE topics SET name = ?, name_key = ?, text = ? WHERE user_id = ? AND id = ?`,
-		topic.Name, nameKey, topic.Text, userID, id); err != nil {
+	if _, err := tx.ExecContext(ctx,
+		`UPDATE topics SET name = ?, name_key = ?, text = ?, weight = ?, less_declined_at = COALESCE(?, less_declined_at)
+		 WHERE user_id = ? AND id = ?`,
+		topic.Name, nameKey, topic.Text, topic.Weight, declined, userID, id); err != nil {
 		return FollowedTopic{}, fmt.Errorf("update topic: %w", err)
 	}
 	if err := tx.Commit(); err != nil {

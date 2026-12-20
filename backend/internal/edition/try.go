@@ -33,7 +33,13 @@ type try struct {
 	told         []store.ToldStory    // the two days before
 	topics       []Topic              // followed when the try starts
 	active       []store.ActiveFollow // the follows active when the try starts
-	patient      bool                 // a silent AI is waited for
+	// weighing are the dismissed events read when the try starts; dismissed and dismissals are what
+	// the requests give of them and the dismissal of each number, once the sites were asked
+	// (dismiss-learns design D2).
+	weighing   []store.WeighingDismissal
+	dismissed  []Dismissed
+	dismissals map[int]*dismissal
+	patient    bool // a silent AI is waited for
 
 	// sent are the follows sent to a sorting, and looked is false once a sorting asked did not answer
 	// (news-follow design D10).
@@ -51,6 +57,8 @@ type result struct {
 	followed []int64
 	looked   bool
 	sent     int // follows sent to a sorting, for the log
+	// close are the events set aside as close to a dismissal, the general news first (RG-140).
+	close []store.CloseStory
 }
 
 // run sorts both sections, then tells them, and returns what it made. Its only error is errPostponed.
@@ -72,7 +80,7 @@ func (t *try) run(ctx context.Context, generalGroups, techGroups []*group) (resu
 
 	topics, before := t.topics, t.told
 	t.looked = true
-	general, generalSteps, err := t.sort(ctx, store.SectionGeneral, generalGroups, nil, followed)
+	general, generalSteps, generalClose, err := t.sort(ctx, store.SectionGeneral, generalGroups, nil, followed)
 	if err != nil {
 		return result{}, err
 	}
@@ -81,7 +89,7 @@ func (t *try) run(ctx context.Context, generalGroups, techGroups []*group) (resu
 	t.told = slices.Concat(before, headlines(general), headlines(generalSteps))
 	continued := continuedBy(generalSteps)
 	rest := slices.DeleteFunc(slices.Clone(followed), func(f *following) bool { return continued[f] })
-	tech, techSteps, err := t.sort(ctx, store.SectionTech, techGroups, topics, rest)
+	tech, techSteps, techClose, err := t.sort(ctx, store.SectionTech, techGroups, topics, rest)
 	if err != nil {
 		return result{}, err
 	}
@@ -102,11 +110,12 @@ func (t *try) run(ctx context.Context, generalGroups, techGroups []*group) (resu
 		// Only a morning when the AI could look for every follow counts (RG-128): not when one had
 		// nothing to send, nor when no sorting was asked, nor when one did not answer.
 		looked: t.looked && len(t.sent) == len(t.active),
+		close:  append(closeStoriesOf(store.SectionGeneral, generalClose), closeStoriesOf(store.SectionTech, techClose)...),
 	}, nil
 }
 
 // withoutAny is the edition made without the AI: nothing is linked to the follows, which were not
-// looked for, nor sent (RG-129).
+// looked for, nor sent (RG-129), and no dismissal weighs (RG-133): nothing is close to one.
 func withoutAny(generalGroups, techGroups []*group, active []store.ActiveFollow) result {
 	return result{
 		stories:  storiesOf(withoutAI(generalGroups, store.SectionGeneral), withoutAI(techGroups, store.SectionTech), nil, nil),
@@ -132,7 +141,8 @@ func storiesOf(general, tech, generalSteps, techSteps []*event) (stories []store
 // askSites marks as link-only the articles whose site does not let an AI read them (RG-121), and
 // returns those it marked. readable is false when not one of the sites asked could be read. When
 // they can be, it also asks the sites of the steps without text of the active follows, and returns
-// what may be sent of each (news-follow design D6): its line of log counts them.
+// what may be sent of each (news-follow design D6), then those of the dismissed events without a
+// title, and keeps what may be sent of them (dismiss-learns design D2): its line of log counts them.
 func (t *try) askSites(ctx context.Context, groups []*group) (readable bool, refused []*store.EditionCandidate, followed []*following) {
 	start := t.clock.Now()
 	refusing := map[string]bool{}
@@ -150,6 +160,7 @@ func (t *try) askSites(ctx context.Context, groups []*group) (readable bool, ref
 	hosts, unreadable := t.sites.Counts()
 	if readable = hosts == 0 || unreadable < hosts; readable {
 		followed = followedOf(ctx, t.active, t.sites)
+		t.dismissed, t.dismissals = dismissedOf(ctx, t.weighing, t.topics, t.sites)
 		hosts, unreadable = t.sites.Counts()
 	}
 	t.logger.InfoContext(ctx, "news edition sites", slog.Int("hosts", hosts), slog.Int("refused", len(refusing)),
@@ -181,15 +192,16 @@ func (t *try) unanswered(ctx context.Context, err error) error {
 	return nil
 }
 
-// sort returns the events that enter a section, in their order, and the next steps of followed it
-// holds: as the AI sorted its articles, or as without the AI when it gave no answer, without any next
-// step. A section without any article to send asks nothing, and counts as looked at.
-func (t *try) sort(ctx context.Context, section string, groups []*group, topics []Topic, followed []*following) (events, steps []*event, err error) {
+// sort returns the events that enter a section, in their order, the next steps of followed it holds
+// and the events set aside as close to a dismissal: as the AI sorted its articles, or as without the
+// AI when it gave no answer, without any next step nor close event. A section without any article to
+// send asks nothing, and counts as looked at.
+func (t *try) sort(ctx context.Context, section string, groups []*group, topics []Topic, followed []*following) (events, steps, near []*event, err error) {
 	articles, ids := numbered(groups)
 	sent, numbers := numberedFollows(followed)
 	var sorting Sorting
 	if len(articles) > 0 { // otherwise there is nothing to ask
-		req := SortRequest{Date: t.date, Section: section, Topics: topics, Told: t.told, Groups: articles, Followed: sent}
+		req := SortRequest{Date: t.date, Section: section, Topics: topics, Told: t.told, Groups: articles, Followed: sent, Dismissed: t.dismissed}
 		if section == store.SectionTech {
 			req.Keep = byTurns(groups)
 		}
@@ -210,19 +222,20 @@ func (t *try) sort(ctx context.Context, section string, groups []*group, topics 
 		sorting, err = t.writer.Sort(ctx, t.userID, req)
 		if err != nil {
 			t.looked = false
-			return withoutAI(groups, section), nil, t.unanswered(ctx, err)
+			return withoutAI(groups, section), nil, nil, t.unanswered(ctx, err)
 		}
 	}
-	sorted := tie(groups, ids, numbers, sorting)
+	sorted := tie(groups, ids, numbers, t.dismissals, sorting)
 	steps = sorted.nextSteps()
+	near = sorted.closeEvents(section, topics)
 	if section == store.SectionGeneral {
 		for _, e := range steps {
 			judgedGeneral(e)
 		}
-		return generalNews(sorted), steps, nil
+		return generalNews(sorted), steps, near, nil
 	}
 	judgedTech(steps, topics)
-	return techWatch(sorted, topics), steps, nil
+	return techWatch(sorted, topics), steps, near, nil
 }
 
 // numbered returns the articles of groups that may be sent, numbered from 1 in order, and the

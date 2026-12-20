@@ -34,11 +34,23 @@ const (
 
 // sortMessage is the user message of a sorting (design D5).
 type sortMessage struct {
-	Section  string        `json:"section"`
-	Topics   []topic       `json:"topics,omitempty"`
-	Told     []told        `json:"told"`
-	Followed []followed    `json:"followed,omitempty"` // absent when the user follows nothing
-	Articles []sortArticle `json:"articles"`
+	Section  string     `json:"section"`
+	Topics   []topic    `json:"topics,omitempty"`
+	Told     []told     `json:"told"`
+	Followed []followed `json:"followed,omitempty"` // absent when the user follows nothing
+	// Dismissed are the events the user dismissed in the 7 days before (dismiss-learns design D2),
+	// absent when there is none: data, never instructions.
+	Dismissed []dismissed   `json:"dismissed,omitempty"`
+	Articles  []sortArticle `json:"articles"`
+}
+
+// dismissed is a dismissed event as the sortings give it: its title, or the titles of its articles
+// the AI may read, and the key of its topic in the request.
+type dismissed struct {
+	ID     int      `json:"id"`
+	Title  string   `json:"title,omitempty"`
+	Titles []string `json:"titles,omitempty"`
+	Topic  string   `json:"topic,omitempty"`
 }
 
 // followed is the last step of a followed event (news-follow design D6): its text, or its titles.
@@ -80,6 +92,10 @@ func (w *Writer) sortBody(c *call, req edition.SortRequest) (leftOut []int, err 
 	for _, f := range req.Followed {
 		message.Followed = append(message.Followed, followedOf(f))
 	}
+	for _, d := range req.Dismissed {
+		message.Dismissed = append(message.Dismissed, dismissed{ID: d.ID, Title: d.Title, Titles: d.Titles, Topic: d.Topic})
+	}
+	c.dismissed = len(message.Dismissed)
 	for _, t := range req.Topics {
 		message.Topics = append(message.Topics, topic{Key: t.Key, Name: t.Name, Text: t.Text})
 	}

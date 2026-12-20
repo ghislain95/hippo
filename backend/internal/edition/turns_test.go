@@ -108,7 +108,7 @@ func TestTurns(t *testing.T) {
 		made := e.today()
 		want := append(fiveTopics(), edition.Topic{Key: "theme-1", Name: "Vélo à Lille", Text: "Les pistes."},
 			edition.Topic{Key: "theme-2", Name: "Voile", Text: "Les régates."})
-		if got := e.writer.sorts[0].Topics; !slices.Equal(got, want) {
+		if got := sentTopics(e.writer.sorts[0].Topics); !slices.Equal(got, want) {
 			t.Errorf("topics %+v, want %+v", got, want)
 		}
 		if s := made.Stories; len(s) != 2 || s[0].TopicName != "Voile" || s[1].TopicName != "Java et JVM" {

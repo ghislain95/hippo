@@ -165,6 +165,18 @@ func RefuseEditionWrites(t testing.TB, path string) (allow func()) {
 	}
 }
 
+// RefuseCloseArticleWrites makes the database at path refuse the articles of every new close event
+// (dismiss-learns design D4), as RefuseEditionWrites does those of the events.
+func RefuseCloseArticleWrites(t testing.TB, path string) (allow func()) {
+	t.Helper()
+	const name = "storetest_refuse_close_article"
+	refuseOn(t, path, "INSERT", "edition_close_articles", name, "1")
+	return func() {
+		t.Helper()
+		ExecWithoutSequence(t, path, `DROP TRIGGER `+name)
+	}
+}
+
 // RefuseEditionSentenceWrites makes the database at path refuse the sentences of every new edition, as
 // RefuseEditionWrites does its articles.
 func RefuseEditionSentenceWrites(t testing.TB, path string) (allow func()) {

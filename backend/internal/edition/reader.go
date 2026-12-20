@@ -13,9 +13,14 @@ import (
 // recentDays is the number of days whose edition stays at hand, the one of today included (RG-124).
 const recentDays = 7
 
+// lessDeclinedDays is how long a proposal of less room declined is not made again, in Paris days
+// (RG-141).
+const lessDeclinedDays = 30
+
 // ReaderStore is what a Reader needs of the store.
 type ReaderStore interface {
 	EditionHeads(ctx context.Context, userID, from, to string) ([]store.EditionHead, error)
+	LessProposals(ctx context.Context, userID, from, to string, declinedBefore time.Time) ([]store.LessProposal, error)
 	KeptEdition(ctx context.Context, userID, date string) (store.KeptEdition, error)
 	MarkEditionRead(ctx context.Context, userID, date string) (store.EditionHead, error)
 	MarkEditionStory(ctx context.Context, userID, date string, storyID int64, change store.StoryChange) (store.StoryState, error)
@@ -50,6 +55,9 @@ type Reading struct {
 	Followed []Story
 	// FollowedQuiet is store.KeptEdition.FollowedQuiet.
 	FollowedQuiet *int
+	// GeneralClose and TechClose are the events of each section kept as close to a dismissal, in their
+	// order (RG-140): no title of their own, no text, no state, no reading time.
+	GeneralClose, TechClose []store.CloseStory
 }
 
 // Story is an event as it is shown.
@@ -70,6 +78,16 @@ func (r *Reader) Recent(ctx context.Context, userID string) ([]store.EditionHead
 	year, month, day := r.now().In(r.location).Date()
 	date := func(day int) string { return time.Date(year, month, day, 0, 0, 0, 0, time.UTC).Format(time.DateOnly) }
 	return r.store.EditionHeads(ctx, userID, date(day-recentDays+1), date(day))
+}
+
+// LessProposals returns the followed topics of userID for which Hippo proposes less room (RG-141,
+// dismiss-learns design D7): counted on the editions of today and of the six days before, as Recent;
+// a proposal declined on a day comes back on the thirtieth day after it.
+func (r *Reader) LessProposals(ctx context.Context, userID string) ([]store.LessProposal, error) {
+	year, month, day := r.now().In(r.location).Date()
+	date := func(day int) string { return time.Date(year, month, day, 0, 0, 0, 0, time.UTC).Format(time.DateOnly) }
+	declinedBefore := time.Date(year, month, day-lessDeclinedDays+1, 0, 0, 0, 0, r.location)
+	return r.store.LessProposals(ctx, userID, date(day-recentDays+1), date(day), declinedBefore)
 }
 
 // Read returns the edition of date (YYYY-MM-DD) of userID as it is shown, however old, or
@@ -99,6 +117,13 @@ func (r *Reader) Read(ctx context.Context, userID, date string) (Reading, error)
 			reading.General, general = append(reading.General, story), append(general, state)
 		default:
 			reading.Tech, tech = append(reading.Tech, story), append(tech, state)
+		}
+	}
+	for _, c := range kept.Close {
+		if c.Section == store.SectionGeneral {
+			reading.GeneralClose = append(reading.GeneralClose, c)
+		} else {
+			reading.TechClose = append(reading.TechClose, c)
 		}
 	}
 	// In the order of the edition, as the list gives them (store.EditionHead.States).

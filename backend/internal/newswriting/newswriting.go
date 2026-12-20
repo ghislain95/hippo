@@ -136,10 +136,20 @@ func (w *Writer) Sort(ctx context.Context, userID string, req edition.SortReques
 		sorting edition.Sorting
 		reasons []string // of sorting.SetAside
 	)
-	err = w.ask(ctx, c, func(answer []byte) ([]Removal, error) {
+	sentDismissed := map[int]bool{}
+	for _, d := range req.Dismissed {
+		sentDismissed[d.ID] = true
+	}
+	err = w.ask(ctx, c, func(answer []byte) ([]Removal, int, error) {
 		var err error
-		sorting, reasons, err = readSorting(answer, req.Section)
-		return nil, err
+		sorting, reasons, err = readSorting(answer, req.Section, sentDismissed)
+		marks := 0
+		for _, e := range sorting.Events {
+			if e.Like.ID != 0 {
+				marks++
+			}
+		}
+		return nil, marks, err
 	})
 	if err != nil {
 		return edition.Sorting{}, err
@@ -172,13 +182,13 @@ func (w *Writer) Write(ctx context.Context, userID string, req edition.WriteRequ
 	}
 	var texts []edition.Text
 	var removed []Removal
-	err = w.ask(ctx, c, func(answer []byte) ([]Removal, error) {
+	err = w.ask(ctx, c, func(answer []byte) ([]Removal, int, error) {
 		written, err := readTexts(answer)
 		if err != nil {
-			return nil, err
+			return nil, 0, err
 		}
 		texts, removed = w.check(written, sent)
-		return removed, nil
+		return removed, 0, nil
 	})
 	if err != nil {
 		return nil, err

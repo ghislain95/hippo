@@ -31,8 +31,10 @@ type morning struct {
 	// the next ones (design D15).
 	chosen  []trialFollow
 	follows []followNote
-	found   []string // the titles of the articles of its reading
-	attempt          // the last one
+	// dismissed are the events dismissed after it, the first morning (dismiss-learns design D12).
+	dismissed []trialDismissal
+	found     []string // the titles of the articles of its reading
+	attempt            // the last one
 }
 
 // arrivals counts the articles of a reading, those of link-only sources by media.
@@ -52,6 +54,11 @@ type attempt struct {
 	refusedSites map[string]int    // articles of each site that does not let the AI read them
 	unreadable   int               // sites whose robots.txt could not be read
 	cut          int               // sentences removed for length
+	// sentDismissed is what the sortings were sent of the dismissed events, marks the events they
+	// marked as like one, and close those the edition kept apart (dismiss-learns design D12).
+	sentDismissed []edition.Dismissed
+	marks         []likeMark
+	close         []store.CloseStory
 }
 
 // removal is a text removed by the checks, with the first title of its event.
@@ -136,6 +143,7 @@ func (r *recorder) Sort(ctx context.Context, userID string, req edition.SortRequ
 	if err != nil {
 		r.morning.unsorted[req.Section] = true
 	}
+	marksOf(r.morning, req, sorting)
 	for _, a := range slices.Concat(req.Groups...) {
 		if slices.Contains(sorting.LeftOut, a.ID) {
 			r.morning.leftOut = append(r.morning.leftOut, a)

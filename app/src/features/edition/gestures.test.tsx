@@ -230,15 +230,45 @@ describe('Each action toggles what the event already is', () => {
 
 describe('Each action says what it did, with « Annuler »', () => {
   test('A dismissal is undone', async () => {
-    await showEdition({ general: stories(3) });
+    const [first, second, third] = stories(3);
+    await showEdition({
+      general: [first!, { ...second!, articles: [accepts('Octet'), refuses('La Dune')] }, third!],
+    });
 
     await swipe('Actualité 2', 'left');
-    expect(message()).toBe('Écartée.');
+    expect(message()).toBe('Écartée. Les prochaines éditions en tiendront compte.');
     await pressUndo();
 
     expect(storyTitles()).toEqual(['Actualité 1', 'Actualité 2', 'Actualité 3']);
     expect(hasDot('Actualité 2')).toBe(true);
     expect(today().queryByText(/écartée/)).toBeNull();
+  });
+
+  test('A dismissal that cannot weigh says less', async () => {
+    const step = aStory('Port de Lorme : un accord', {
+      articles: [accepts('Octet')],
+      follow: { id: '01JFOLLOW00000000000000001', since: '2026-12-14', previous: null },
+    });
+    await showEdition({
+      followed: [step],
+      general: [aStory('Corval', { articles: [refuses('Octet'), refuses('La Dune')] })],
+    });
+
+    await swipe('Port de Lorme : un accord', 'left');
+    expect(message()).toBe('Écartée.');
+    await swipe('Corval', 'left');
+    expect(message()).toBe('Écartée.');
+  });
+
+  test('a dismissal of an event followed from its line says less', async () => {
+    const follow = aFollow({
+      origin: { date: DAY, made_at: `${DAY}T04:10:00Z`, section: 'general', position: 1 },
+    });
+    await showFollowing(new FollowServer({ follows: [follow] }));
+
+    await swipe('Lorme', 'left');
+
+    expect(message()).toBe('Écartée.');
   });
 
   test('A keeping without network says so', async () => {

@@ -38,6 +38,36 @@ type Edition struct {
 	// Looked: each follow of Followed was sent to a sorting and every sorting asked answered, so that
 	// one without a next step had a quiet morning (RG-128). Written by SaveEdition, never read back.
 	Looked bool
+	// Close are the events set aside as close to a dismissal, apart from Stories: the general news
+	// first, each section in the order of the answer, MaxCloseStories at most a section (RG-140,
+	// dismiss-learns design D4).
+	Close []CloseStory
+}
+
+// MaxCloseStories is the number of events of a section kept as close to a dismissal (RG-140).
+const MaxCloseStories = 10
+
+// CloseStory is an event the AI set aside because it continues or resembles a dismissed event
+// (RG-140): its articles, and the dismissed event it resembles. It has no title, no text, no state
+// and no place.
+type CloseStory struct {
+	Section  string           // SectionGeneral or SectionTech
+	Articles []EditionArticle // the first published first
+	// DismissedID is the edition_stories.id of the dismissed event, written by SaveEdition only when it
+	// is an event of the same user; 0 for none.
+	DismissedID int64
+	// Dismissed is that event as its edition shows it, read by KeptEdition; nil once it is deleted
+	// (RG-124).
+	Dismissed *DismissedRef
+}
+
+// DismissedRef is a dismissed event that a close event resembles, read from its edition, never
+// copied (design D4).
+type DismissedRef struct {
+	Date    string // in Paris, YYYY-MM-DD
+	MadeAt  time.Time
+	StoryID int64
+	Title   string // the shown title: its own, or the one of its first article
 }
 
 // EditionStory is an event: the articles of one section that tell it, one at least, and what the AI
@@ -53,6 +83,9 @@ type EditionStory struct {
 	// TopicName the name it had when the edition was made.
 	Topic     string
 	TopicName string
+	// TopicID is the id of that topic (topics.id), 0 without any: the key « theme-N » of a created
+	// topic changes when another is forgotten (dismiss-learns design D6). Written, never read back.
+	TopicID   int64
 	Sentences []EditionSentence // the most important first
 	// Follow is the seq of the follow whose next step it is (RG-129), 0 for any other event.
 	Follow int64
@@ -165,7 +198,7 @@ type EditionCandidate struct {
 }
 
 // EditionCandidates returns the articles of userID in window whose page no edition kept gave yet,
-// in the order they were first kept: those of the sources to read now (readFeeds), whenever they were
+// among its events or its close events (RG-140), in the order they were first kept: those of the sources to read now (readFeeds), whenever they were
 // collected (RG-127).
 func (s *Store) EditionCandidates(ctx context.Context, userID string, window EditionWindow) ([]EditionCandidate, error) {
 	previous := "" // before any date
@@ -178,6 +211,7 @@ func (s *Store) EditionCandidates(ctx context.Context, userID string, window Edi
 		 FROM feed_entries e JOIN feeds f ON f.id = e.feed_id AND f.user_id = e.user_id
 		 WHERE e.user_id = ?1 AND `+readFeeds+` AND e.collected_at BETWEEN ?3 AND ?4 AND e.published_at >= ?3
 		   AND e.normalized_url NOT IN (SELECT normalized_url FROM edition_articles WHERE user_id = ?1)
+		   AND e.normalized_url NOT IN (SELECT normalized_url FROM edition_close_articles WHERE user_id = ?1)
 		 ORDER BY e.id`,
 		userID, previous, window.Oldest.UTC().Format(TimeLayout), window.Now.UTC().Format(TimeLayout))
 	if err != nil {
@@ -322,6 +356,9 @@ func (s *Store) saveEdition(ctx context.Context, userID string, edition Edition)
 			}
 		}
 	}
+	if err := saveCloseStories(ctx, tx, userID, editionID, edition.Close); err != nil {
+		return SavedEdition{}, err
+	}
 	quiet := sql.Null[int]{V: 0, Valid: len(edition.Followed) == 0}
 	if edition.Looked {
 		for _, seq := range edition.Followed {
@@ -402,9 +439,9 @@ func quietMorning(ctx context.Context, tx *sql.Tx, userID string, seq int64, mad
 // name them, and returns its id.
 func saveStory(ctx context.Context, tx *sql.Tx, userID string, editionID int64, position int, story EditionStory) (storyID int64, err error) {
 	if err := tx.QueryRowContext(ctx,
-		`INSERT INTO edition_stories (user_id, edition_id, section, position, title, importance, topic, topic_name)
-		 VALUES (?, ?, ?, ?, NULLIF(?, ''), NULLIF(?, ''), NULLIF(?, ''), NULLIF(?, '')) RETURNING id`,
-		userID, editionID, story.Section, position, story.Title, story.Importance, story.Topic, story.TopicName).Scan(&storyID); err != nil {
+		`INSERT INTO edition_stories (user_id, edition_id, section, position, title, importance, topic, topic_name, topic_id)
+		 VALUES (?, ?, ?, ?, NULLIF(?, ''), NULLIF(?, ''), NULLIF(?, ''), NULLIF(?, ''), ?) RETURNING id`,
+		userID, editionID, story.Section, position, story.Title, story.Importance, story.Topic, story.TopicName, nullID(story.TopicID)).Scan(&storyID); err != nil {
 		return 0, fmt.Errorf("group: %w", err)
 	}
 	for i, a := range story.Articles {
@@ -430,6 +467,32 @@ func saveStory(ctx context.Context, tx *sql.Tx, userID string, editionID int64, 
 		}
 	}
 	return storyID, nil
+}
+
+// saveCloseStories writes the close events of the edition editionID of userID, each section in its
+// order, with their articles (design D4). The dismissed event is referenced only when it is an event
+// of userID (RG-90); the database refuses more than MaxCloseStories in a section.
+func saveCloseStories(ctx context.Context, tx *sql.Tx, userID string, editionID int64, stories []CloseStory) error {
+	positions := map[string]int{}
+	for _, c := range stories {
+		positions[c.Section]++
+		var id int64
+		if err := tx.QueryRowContext(ctx,
+			`INSERT INTO edition_close_stories (user_id, edition_id, section, position, dismissed_story_id)
+			 VALUES (?1, ?2, ?3, ?4, (SELECT id FROM edition_stories WHERE id = ?5 AND user_id = ?1)) RETURNING id`,
+			userID, editionID, c.Section, positions[c.Section], c.DismissedID).Scan(&id); err != nil {
+			return fmt.Errorf("close event: %w", err)
+		}
+		for i, a := range c.Articles {
+			if _, err := tx.ExecContext(ctx,
+				`INSERT INTO edition_close_articles (user_id, close_story_id, position, source, media, title, url, normalized_url, published_at, link_only)
+				 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+				userID, id, i+1, a.Source, a.Media, a.Title, a.URL, a.NormalizedURL, a.PublishedAt.UTC().Format(TimeLayout), a.LinkOnly); err != nil {
+				return fmt.Errorf("article of a close event: %w", err)
+			}
+		}
+	}
+	return nil
 }
 
 // EditionRetention is how long an edition is kept after it was made (RG-114).

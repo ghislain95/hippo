@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { closeOf } from '@/features/offline/editions';
 import { stateOf, type StoryStates } from '@/features/offline/useEditions';
 import type { EditionGestures } from '@/features/offline/useGestures';
 import type { KeptPages } from '@/features/offline/useKept';
@@ -8,6 +9,7 @@ import { ThemedText } from '@/ui/ThemedText';
 import { useLineFocus } from '@/ui/useLineFocus';
 import { useTheme } from '@/ui/theme/useTheme';
 
+import { CloseLine } from './CloseLine';
 import { DismissedLine } from './DismissedLine';
 import { lineKey, surplusOf, type Edition, type EditionStory } from './stories';
 import { StoryRow } from './StoryRow';
@@ -29,8 +31,9 @@ type Props = {
 
 /**
  * A section of an edition (RG-122, RG-133, edition-redesign design D12): its title, one card of its
- * events but those dismissed, its surplus folded, then how many are dismissed and « Revoir »; empty,
- * it says so.
+ * events but those dismissed, its surplus folded, then how many are dismissed and « Revoir », then
+ * how many the AI set aside as close to a dismissal and « Voir » (RG-140, dismiss-learns design D8);
+ * empty, it says so, its close line kept.
  */
 export function EditionSection({
   of,
@@ -49,6 +52,7 @@ export function EditionSection({
   // The six shown are six not dismissed.
   const surplus = whole ? 0 : surplusOf(kept.length, SHOWN[of]);
   const shown = surplus === 0 ? kept : kept.slice(0, SHOWN[of]);
+  const closes = closeOf(edition, of);
   const titlesOnly = stories.length > 0 && stories.every(({ sentences }) => sentences.length === 0);
   const { lines, leftAt, endLine } = useLineFocus(shown.map(lineKey), whole ? SHOWN[of] : null);
 
@@ -69,7 +73,7 @@ export function EditionSection({
           </ThemedText>
         ) : null}
       </View>
-      {stories.length === 0 ? null : (
+      {stories.length === 0 && closes.length === 0 ? null : (
         <View
           style={[
             styles.group,
@@ -123,6 +127,13 @@ export function EditionSection({
               stories={dismissed}
               edition={edition}
               first={shown.length === 0}
+              reducedMotion={reducedMotion}
+            />
+          )}
+          {closes.length === 0 ? null : (
+            <CloseLine
+              closes={closes}
+              first={shown.length === 0 && dismissed.length === 0}
               reducedMotion={reducedMotion}
             />
           )}

@@ -146,7 +146,7 @@ func (m *Maker) makeFor(ctx context.Context, userID string) error {
 		return err
 	}
 	edition := store.Edition{
-		Date: date, MadeAt: now, Stories: made.stories, Followed: made.followed, Looked: made.looked,
+		Date: date, MadeAt: now, Stories: made.stories, Followed: made.followed, Looked: made.looked, Close: made.close,
 		Unread: facts.LastSuccess == nil || !facts.LastSuccess.After(since),
 	}
 	saved, err := m.store.SaveEdition(ctx, userID, edition)
@@ -190,9 +190,16 @@ func (m *Maker) stories(ctx context.Context, userID, date string, now, closes ti
 	if err != nil {
 		return result{}, err
 	}
+	// The editions of the 7 days before, by dates as told (RG-133): fixed when the try starts.
+	weekAgo := time.Date(year, month, day-dismissedDays, 0, 0, 0, 0, time.UTC).Format(time.DateOnly)
+	yesterday := time.Date(year, month, day-1, 0, 0, 0, 0, time.UTC).Format(time.DateOnly)
+	weighing, err := m.store.WeighingDismissals(ctx, userID, weekAgo, yesterday)
+	if err != nil {
+		return result{}, err
+	}
 	t := &try{
 		writer: m.writer, sites: m.newSites(), clock: m.clock, logger: m.logger,
-		userID: userID, date: date, told: told, topics: topicsOf(topics), active: active,
+		userID: userID, date: date, told: told, topics: topicsOf(topics), active: active, weighing: weighing,
 		patient: now.Before(silenceEnds.RunAt(year, month, day, m.location)),
 	}
 	timed, cancel := context.WithTimeout(ctx, left)
@@ -217,7 +224,10 @@ func (m *Maker) waitedEnough(userID string, now, opens, closes time.Time) bool {
 }
 
 func (m *Maker) logMade(ctx context.Context, made store.Edition, saved store.SavedEdition, considered, cut, sent int) {
-	groups, articles, told := map[string]int{}, 0, 0
+	groups, articles, told, closeBy := map[string]int{}, 0, 0, map[string]int{}
+	for _, c := range made.Close {
+		closeBy[c.Section]++
+	}
 	for _, s := range made.Stories {
 		if s.Follow == 0 {
 			groups[s.Section]++
@@ -231,10 +241,12 @@ func (m *Maker) logMade(ctx context.Context, made store.Edition, saved store.Sav
 	if made.Unread {
 		level = slog.LevelWarn
 	}
-	// Counts only: never a title, nor anything that names a follow (news-follow design D16).
+	// Counts only: never a title, nor anything that names a follow or a topic (news-follow design D16,
+	// dismiss-learns design D11).
 	m.logger.Log(ctx, level, "news edition made", slog.String("date", made.Date), slog.Bool("unread", made.Unread),
 		slog.Int("considered", considered), slog.Int("general", groups[store.SectionGeneral]), slog.Int("tech", groups[store.SectionTech]),
 		slog.Int("articles", articles), slog.Int("told", told), slog.Int("cut", cut),
 		slog.Int("followed", sent), slog.Int("steps", saved.Steps), slog.Int("quiet", saved.Quiet), slog.Int("stopped", saved.Stopped),
+		slog.Int("close_general", closeBy[store.SectionGeneral]), slog.Int("close_tech", closeBy[store.SectionTech]),
 		slog.Duration("duration", m.clock.Now().Sub(made.MadeAt)))
 }

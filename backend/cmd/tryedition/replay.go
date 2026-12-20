@@ -66,6 +66,9 @@ type player struct {
 	// follows (design D15).
 	follows  int
 	followed []trialFollow
+	// dismissals is how many events the run dismisses after its first morning (dismiss-learns design
+	// D12).
+	dismissals int
 	// notice prints a line on the terminal: never a title.
 	notice func(format string, args ...any)
 }
@@ -207,7 +210,7 @@ func (p *player) play(ctx context.Context, v variant, readings []time.Time) (err
 			return err
 		}
 		err := p.makeTold(ctx, told, m)
-		if err == nil && v.key == "" && p.follows > 0 {
+		if err == nil && v.key == "" && (p.follows > 0 || p.dismissals > 0) {
 			err = p.follow(ctx, told, m, i)
 		}
 		if saveErr := p.report.save(); err == nil {
@@ -226,13 +229,24 @@ func (p *player) play(ctx context.Context, v variant, readings []time.Time) (err
 	return nil
 }
 
-// follow chooses the events to follow after the first morning, and tells what the next ones made of
-// them.
+// follow chooses the events to follow, then those to dismiss, after the first morning, and tells
+// what the next ones made of the follows. The dismissed events are chosen among those not followed.
 func (p *player) follow(ctx context.Context, d *database, m *morning, i int) error {
-	if i == 0 {
-		return p.chooseFollows(ctx, d, m)
+	switch {
+	case i > 0 && p.follows > 0:
+		return p.noteFollows(ctx, d, m)
+	case i > 0:
+		return nil
 	}
-	return p.noteFollows(ctx, d, m)
+	if p.follows > 0 {
+		if err := p.chooseFollows(ctx, d, m); err != nil {
+			return err
+		}
+	}
+	if p.dismissals > 0 {
+		return p.chooseDismissals(ctx, d, m)
+	}
+	return nil
 }
 
 // arrived counts articles by section; those of link-only sources also by media.
@@ -299,7 +313,7 @@ func (p *player) makeTold(ctx context.Context, d *database, m *morning) error {
 		case ctx.Err() != nil:
 			return context.Cause(ctx)
 		case d.saved != nil:
-			m.edition, m.made = d.saved.Stories, true
+			m.edition, m.close, m.made = d.saved.Stories, d.saved.Close, true
 			return nil
 		case p.refusals() > refusals:
 			return errRefused

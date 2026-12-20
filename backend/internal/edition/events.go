@@ -12,8 +12,6 @@ import (
 // D6, D7, D10). The AI says what belongs together and what it is worth; the rules are here.
 
 const (
-	// maxOfTopic is the number of events of one followed topic (RG-118).
-	maxOfTopic = 2
 	// wordsPerMinute is the reading speed of RG-25.
 	wordsPerMinute = 230
 	// maxWords is what the titles and sentences of an edition hold: 6 minutes (RG-114).
@@ -35,6 +33,7 @@ type event struct {
 	sent              bool
 	importance, topic string
 	topicName         string         // of topic, in the tech watch
+	topicID           int64          // of topic, in the tech watch: never sent
 	aside             map[int64]bool // the articles set aside, of the whole section
 
 	title     string
@@ -43,12 +42,16 @@ type event struct {
 	// names is the follow the answer says it continues, nil for none; follow is that follow once the
 	// event is its next step (news-follow design D7).
 	names, follow *following
+	// like is the dismissed event the answer says it continues or resembles, nil for none or for a
+	// number the request did not hold, and how (dismiss-learns design D3).
+	like *dismissal
+	how  string
 }
 
 func (e *event) story(section string) store.EditionStory {
 	story := e.group.story(section)
 	story.Title, story.Sentences = e.title, e.sentences
-	story.Importance, story.Topic, story.TopicName = e.importance, e.topic, e.topicName
+	story.Importance, story.Topic, story.TopicName, story.TopicID = e.importance, e.topic, e.topicName, e.topicID
 	if e.follow != nil {
 		story.Follow = e.follow.seq
 	}
@@ -74,14 +77,14 @@ type sortedEvents struct {
 	aside  map[int64]bool
 }
 
-// tie puts the articles of groups together as the sorting s of the request that held sent and the
-// follows of followed, by their numbers, says. An
+// tie puts the articles of groups together as the sorting s of the request that held sent, the
+// follows of followed and the dismissed events of dismissed, by their numbers, says. An
 // article goes to the first event that names it. Those the AI saw and did not name join the only
 // event named that holds others of their group: alone, they would tell it twice. When several do,
 // the AI split the group on purpose, and when none does it forgot it: they stay together, as info.
 // Those it did not see follow most of their group, to the event named first on a tie; a group it saw
 // nothing of is an event of its own.
-func tie(groups []*group, sent map[int]int64, followed map[int]*following, s Sorting) sortedEvents {
+func tie(groups []*group, sent map[int]int64, followed map[int]*following, dismissed map[int]*dismissal, s Sorting) sortedEvents {
 	made := sortedEvents{seen: map[int64]bool{}, aside: map[int64]bool{}}
 	for _, id := range sent {
 		made.seen[id] = true
@@ -121,7 +124,8 @@ func tie(groups []*group, sent map[int]int64, followed map[int]*following, s Sor
 				ids = append(ids, id)
 			}
 		}
-		add(&event{sent: true, importance: named.Importance, topic: named.Topic, names: followed[named.Follows]}, ids)
+		like, how := likeOf(named.Like, dismissed)
+		add(&event{sent: true, importance: named.Importance, topic: named.Topic, names: followed[named.Follows], like: like, how: how}, ids)
 	}
 	for _, g := range groups {
 		var seen, others []int64
@@ -215,19 +219,19 @@ func rank(importance string) int {
 	return slices.Index(importances, importance)
 }
 
-// techWatch returns the events that enter the tech watch, the most relevant first (RG-118): 2 for each
-// topic and maxStories in all. Nothing fills it.
+// techWatch returns the events that enter the tech watch, the most relevant first (RG-118): the Places
+// of each topic, as its weight is (RG-141), and maxStories in all. Nothing fills it.
 func techWatch(s sortedEvents, topics []Topic) []*event {
-	places, names := map[string]int{}, map[string]string{}
+	places, byKey := map[string]int{}, map[string]Topic{}
 	for _, t := range topics {
-		places[t.Key], names[t.Key] = maxOfTopic, t.Name
+		places[t.Key], byKey[t.Key] = t.Places, t
 	}
 	var kept []*event
 	for _, e := range s.events {
 		e.importance = ""
 		if s.hasNews(e) && places[e.topic] > 0 && len(kept) < maxStories {
 			places[e.topic]--
-			e.topicName = names[e.topic]
+			e.topicName, e.topicID = byKey[e.topic].Name, byKey[e.topic].ID
 			kept = append(kept, e)
 		}
 	}
@@ -244,7 +248,7 @@ func judgedTech(steps []*event, topics []Topic) {
 			e.topic = ""
 			continue
 		}
-		e.topicName = topics[i].Name
+		e.topicName, e.topicID = topics[i].Name, topics[i].ID
 	}
 }
 

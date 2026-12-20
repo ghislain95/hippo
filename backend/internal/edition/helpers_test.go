@@ -117,6 +117,15 @@ func fiveTopics() (topics []edition.Topic) {
 	return topics
 }
 
+// sentTopics are topics as a request sends them: their keys, names and words, without what stays in
+// the process (dismiss-learns design D5).
+func sentTopics(topics []edition.Topic) (sent []edition.Topic) {
+	for _, t := range topics {
+		sent = append(sent, edition.Topic{Key: t.Key, Name: t.Name, Text: t.Text})
+	}
+	return sent
+}
+
 // follow has the owner follow a topic they created.
 func (e *env) follow(name, text string) {
 	e.t.Helper()

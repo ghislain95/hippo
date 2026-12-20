@@ -82,7 +82,7 @@ func TestApplyCatalogue(t *testing.T) {
 		if err != nil || len(topics) != 2 || topics[0].ID == 0 {
 			t.Fatalf("Topics = %+v, %v; want two", topics, err)
 		}
-		for i, want := range []store.Topic{{Key: "java", Name: "Java et JVM", Text: "Un texte."}, {Key: "ai", Name: "IA pour le dev", Text: "Un autre."}} {
+		for i, want := range []store.Topic{{Key: "java", Name: "Java et JVM", Text: "Un texte.", Weight: store.WeightNormal}, {Key: "ai", Name: "IA pour le dev", Text: "Un autre.", Weight: store.WeightNormal}} {
 			want.ID = topics[i].ID
 			if topics[i] != want {
 				t.Errorf("topic %+v, want %+v", topics[i], want)

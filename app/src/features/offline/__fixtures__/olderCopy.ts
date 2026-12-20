@@ -12,12 +12,22 @@ async function hasTable(tx: CacheExecutor, name: string): Promise<boolean> {
   return row !== null;
 }
 
+/** Turns a copy of the current version back into a copy of version 8, its rows kept but the proposals. */
+export async function asVersion8(db: CacheDb): Promise<void> {
+  await db.write((tx) =>
+    tx.exec(`
+      DROP TABLE less_proposals;
+      PRAGMA user_version = 8;`),
+  );
+}
+
 /**
  * Turns a copy of the current version back into a copy of version 7, its rows kept: the swipe
  * setting of the edition goes back to the one row of `gesture_setting`, the one of « À lire » is
  * lost, as version 7 had none (reading-gestures design D4).
  */
 export async function asVersion7(db: CacheDb): Promise<void> {
+  await asVersion8(db);
   await db.write((tx) =>
     tx.exec(`
       CREATE TABLE gesture_setting (id INTEGER PRIMARY KEY CHECK (id = 1), body TEXT NOT NULL) STRICT;

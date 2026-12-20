@@ -184,8 +184,12 @@ func (s *Store) KeptEdition(ctx context.Context, userID, date string) (KeptEditi
 	if err := continuedFollows(ctx, tx, userID, head.Date, stories); err != nil {
 		return KeptEdition{}, fmt.Errorf("read edition: %w", err)
 	}
+	closeStories, err := closeStoriesOf(ctx, tx, userID, id)
+	if err != nil {
+		return KeptEdition{}, fmt.Errorf("read edition: %w", err)
+	}
 	kept := KeptEdition{
-		Edition: Edition{Date: head.Date, MadeAt: head.MadeAt, Unread: unread, Stories: stories},
+		Edition: Edition{Date: head.Date, MadeAt: head.MadeAt, Unread: unread, Stories: stories, Close: closeStories},
 		ReadAt:  head.ReadAt,
 		States:  states,
 	}
@@ -193,6 +197,64 @@ func (s *Store) KeptEdition(ctx context.Context, userID, date string) (KeptEditi
 		kept.FollowedQuiet = &quiet.V
 	}
 	return kept, nil
+}
+
+// closeStoriesOf reads the close events of the edition of id of userID, the general news first, each
+// section in its order, with their articles and the dismissed event each resembles, read through its
+// key from its edition, of userID too (RG-90, design D4): nil once that event is deleted.
+func closeStoriesOf(ctx context.Context, tx *sql.Tx, userID string, editionID int64) ([]CloseStory, error) {
+	rows, err := tx.QueryContext(ctx,
+		`SELECT c.id, c.section, a.source, a.media, a.title, a.url, a.normalized_url, a.published_at, a.link_only,
+		   d.id, de.date, de.made_at,
+		   COALESCE(d.title, (SELECT f.title FROM edition_articles f WHERE f.story_id = d.id AND f.user_id = d.user_id ORDER BY f.position LIMIT 1))
+		 FROM edition_close_stories c
+		 JOIN edition_close_articles a ON a.close_story_id = c.id AND a.user_id = c.user_id
+		 LEFT JOIN edition_stories d ON d.id = c.dismissed_story_id AND d.user_id = c.user_id
+		 LEFT JOIN editions de ON de.id = d.edition_id AND de.user_id = d.user_id
+		 WHERE c.user_id = ? AND c.edition_id = ?
+		 ORDER BY c.section, c.position, a.position`, userID, editionID)
+	if err != nil {
+		return nil, fmt.Errorf("close events: %w", err)
+	}
+	defer func() { _ = rows.Close() }() // read only
+	var (
+		stories []CloseStory
+		last    int64 // the ids start at 1
+	)
+	for rows.Next() {
+		var (
+			id                int64
+			story             CloseStory
+			article           EditionArticle
+			published         string
+			dismissedID       sql.Null[int64]
+			date, made, title sql.Null[string]
+		)
+		if err := rows.Scan(&id, &story.Section, &article.Source, &article.Media, &article.Title, &article.URL, &article.NormalizedURL,
+			&published, &article.LinkOnly, &dismissedID, &date, &made, &title); err != nil {
+			return nil, fmt.Errorf("close events: %w", err)
+		}
+		if article.PublishedAt, err = parseTime(published); err != nil {
+			return nil, fmt.Errorf("close events: %w", err)
+		}
+		if id != last {
+			if dismissedID.Valid && date.Valid && made.Valid && title.Valid {
+				madeAt, err := parseTime(made.V)
+				if err != nil {
+					return nil, fmt.Errorf("close events: %w", err)
+				}
+				story.DismissedID = dismissedID.V
+				story.Dismissed = &DismissedRef{Date: date.V, MadeAt: madeAt, StoryID: dismissedID.V, Title: title.V}
+			}
+			stories, last = append(stories, story), id
+		}
+		current := &stories[len(stories)-1]
+		current.Articles = append(current.Articles, article)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("close events: %w", err)
+	}
+	return stories, nil
 }
 
 // continuedFollows gives each next step of stories, of the edition of date of userID, what it
