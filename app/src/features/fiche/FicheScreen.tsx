@@ -35,18 +35,16 @@ import { ficheActions, type FicheActionKey } from './menu';
 import { analysisStateOf, noticesOf } from './notices';
 import { OpenOriginal } from './OpenOriginal';
 import { ResumeOffer } from './ResumeOffer';
-import { listensToVoice, sourcesText } from './sources';
+import { machineTextsOf, reelSourcesOf, sourcesText, waitingHint } from './sources';
 import { FicheTemplate } from './templates/FicheTemplate';
 import {
   actionTexts,
   analysisCostText,
   GONE,
-  isShown,
   menuTexts,
   plainSpaces,
   readingTexts,
   readLabel,
-  transcriptTexts,
 } from './texts';
 import { transcriptHref } from './TranscriptSheet';
 import { useFicheActions, type FicheActions } from './useFicheActions';
@@ -242,8 +240,9 @@ function FicheContent({
   const analysis = analysisStateOf(item, { offline });
   const withFiche = hasFiche(item);
   const analyzing = actions.pending === 'analyze';
-  // Absent from an item an older server answered, which the contract's type cannot say.
-  const reelSources = item.reel_sources ?? null;
+  // Absent from an item an older server answered, its screen from one synced before the screens.
+  const reelSources = reelSourcesOf(item);
+  const machineTexts = machineTextsOf(reelSources);
   return (
     <>
       {item.kind === 'image' && asset !== undefined ? (
@@ -258,7 +257,7 @@ function FicheContent({
       <WritePending
         pending={actions.pending !== null}
         text={analyzing ? actionTexts.analyzing : undefined}
-        hint={analyzing && listensToVoice(item) ? actionTexts.listening : null}
+        hint={analyzing ? waitingHint(item) : null}
       />
       <FicheNotices notices={noticesOf(item)} />
       {analysis === null ? null : (
@@ -284,13 +283,13 @@ function FicheContent({
       <Annotations annotations={item.annotations} onEdit={onAnnotate} />
       <ItemText item={item} />
       {item.url === null ? null : <OpenOriginal url={item.url} />}
-      {isShown(reelSources?.transcript) ? (
+      {machineTexts === null ? null : (
         <Button
-          label={transcriptTexts.open}
+          label={machineTexts.open}
           kind="secondary"
           onPress={() => onOpenSheet(transcriptHref(item.id))}
         />
-      ) : null}
+      )}
       <QuietLine text={withFiche && reelSources !== null ? sourcesText(reelSources) : null} />
       {/* Absent from an older server's item, as the sources. */}
       <AnalysisCost microUsd={item.analysis_cost_micro_usd ?? null} />
