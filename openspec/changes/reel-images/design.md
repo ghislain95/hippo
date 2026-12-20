@@ -503,3 +503,7 @@ Taken by the session and told in the report, not decided against Ghislain: the b
 | The wait of « Analyser maintenant » at its worst is 7 min 30 | Bounds only; typical is about 20 to 30 s more than today |
 | H.264 patents (the README of `gen2brain/h264`) | A personal, non-commercial use, as ffmpeg would be; written in the ADR |
 | Other sessions on the contract and the migrations | `main` merged into the branch before the pull request; numbers settled last |
+
+## Simulator check (2026-12-20, task 9.1)
+
+On the iPhone 18 Pro simulator, development build of the branch, against a local backend with four fictional reels written in its database: a reel read, heard and looked at shows « Lire la transcription et l'écran », the sheet « Transcription et écran » with « Voix », « Lu à l'écran » (the address as plain text, not a link) and « Montré », and « Sources : légende, voix, écran »; a reel without speech whose screen shows no text shows « Lire l'écran », the sheet « Lu à l'écran » with « Montré » only and the warning « à partir des images », and « Sources : légende, écran · pas de voix dans ce reel »; a reel without video shows « Sources : légende, couverture · voix non écoutée (vidéo non disponible) »; a reel whose screen could not be read shows « Lire la transcription » and « Sources : légende, voix · écran non lu (service indisponible) ». In the dark theme of the app. Not checked by hand, left to the tests: the waiting lines during « Analyser maintenant », the light theme, the largest text size, offline.

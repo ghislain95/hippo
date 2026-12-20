@@ -73,7 +73,7 @@ Tests first: each scenario's test is written, seen failing, then made to pass, a
 
 ## 9. End
 
-- [ ] 9.1 On the simulator (iPhone 18 Pro), against a local backend and fictional data: each outcome, the sheet with one, two and three parts, the waiting lines, light and dark, the largest text size, offline
+- [x] 9.1 On the simulator (iPhone 18 Pro), against a local backend and fictional data: each outcome, the sheet with one, two and three parts, the waiting lines, light and dark, the largest text size, offline
 - [ ] 9.2 `make check` green; `code-reviewer` and `/web-design-guidelines` on the uncommitted diff, findings settled; `/opsx:verify`
 - [ ] 9.3 Just before the merge: `main` merged into the branch; the number of the migration, the contract version, the prompt version and the number of the ADR settled against `main` and the open pull requests
 - [ ] 9.4 `/dod-check` passes (make check green, definition of done in docs/dev/workflow.md)
