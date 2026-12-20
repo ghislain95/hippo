@@ -32,6 +32,7 @@ backend/
 │   ├── soundcopy/          son d'un reel sorti de sa vidéo, dans l'enfant `hippo copy-sound`
 │   │   └── soundtest/      vidéos fictives des tests, construites en code
 │   ├── framegrab/          images d'un reel et leurs planches, décodées dans l'enfant `hippo grab-frames`
+│   │   └── framegrabtest/  vidéos fictives de backend/testdata/screen et leurs défauts, construits en code
 │   ├── schedule/           horaire quotidien à l'heure de Paris (BATCH_SCHEDULE, BACKUP_SCHEDULE),
 │   │                       bornes du mois de Paris (MonthBounds)
 │   ├── backup/             sauvegarde de la base et des images dans BACKUP_DIR ; ni réseau ni IA
@@ -54,14 +55,16 @@ backend/
 │   │                       sans client de l'IA, reçu de cmd/evalprompt
 │   ├── paidrun/            ce que les deux commandes payantes partagent : client HTTP, dossiers
 │   │                       refusés dans un dépôt git
-│   ├── analysis/           passe d'analyse : gardes, sélection, requêtes, soumission, réconciliation,
-│   │                       suivi des batchs, validation et application des résultats, coût
+│   ├── analysis/           passe d'analyse : gardes, sélection, voix et écran des reels, requêtes,
+│   │                       soumission, réconciliation, suivi des batchs, validation et application
+│   │                       des résultats, coût
 │   │   ├── anthropic/      client de l'API Anthropic derrière analysis.Analyzer (seul importeur du SDK)
 │   │   ├── mistral/        client de la transcription derrière analysis.Transcriber (RG-106)
 │   │   ├── analysistest/   fausse Analyzer des tests (envois, états de batch, fichiers de résultats)
 │   │   ├── factcheck/      contrôle de la fiche sans IA (RG-39) : faits et passages manquants, comparaison
 │   │   │                   de deux fiches ; pur, sans E/S ni log
-│   │   ├── prompt/         partie fixe du prompt (prompt.gen.json, généré), embarquée
+│   │   ├── prompt/         partie fixe du prompt (prompt.gen.json) et consignes de l'écran d'un reel
+│   │   │                   (screen.gen.json), générées, embarquées
 │   │   └── schema/         schéma classify_item assemblé (généré), embarqué ; validateur compilé au démarrage ;
 │   │                       schéma d'envoi de l'outil (Wire) et retour (Repair)
 │   └── <domaine>/          un package par domaine métier, créé par le change qui l'introduit

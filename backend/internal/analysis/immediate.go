@@ -18,9 +18,14 @@ import (
 // the code of a result line; or an item put back in the nightly queue, without any call.
 
 const (
-	// DirectAnalysisTimeout bounds an immediate analysis once it holds the pass: request
-	// building, image copy, call and writes (design D9).
-	DirectAnalysisTimeout = 4 * time.Minute
+	// DirectAnalysisTimeout bounds an immediate analysis once it holds the pass: the step of a reel
+	// (ReelTimeout) and what it may run past it (reelOverrun), then request building, image copy,
+	// call and writes (design D9, reel-images D8). The call keeps its whole DirectCallTimeout.
+	DirectAnalysisTimeout = ReelTimeout + reelOverrun + DirectCallTimeout
+	// reelOverrun is what the step of a reel may run past its bound: every step of it starts only
+	// when its whole time remains, but a write after an answer has its 10 s (writeTimeout), and a
+	// child ends after its context.
+	reelOverrun = 15 * time.Second
 	// DirectCallTimeout bounds the direct call itself, under the transport's response header
 	// timeout, which a non-streaming answer waits for whole (design D9).
 	DirectCallTimeout = 3 * time.Minute
@@ -111,7 +116,7 @@ type immediateLine struct {
 // Analyze analyses the item itemID of userID now (design D1, D12) and returns it as the call
 // left it. The refusals come in a fixed order, before anything is sent: the item (unknown,
 // private, link-only, queued, submitted), the API key, another analysis running, the month's spend. A
-// reel not listened to yet is listened to first (listen.go). The request is the nightly batch's, from
+// reel not listened to or looked at yet is first (reel.go). The request is the nightly batch's, from
 // the stored content; its privacy is checked again just before the call. The call is sent once, under a context detached from ctx: a client that
 // leaves does not abort a call that may be billed; Abort does. An answered call records its
 // cost before its outcome is written, as a result line's. A rejected answer is asked again once
@@ -165,15 +170,16 @@ func (p *Pass) analyze(ctx context.Context, line *immediateLine) (store.Item, er
 	}
 
 	// From here the work no longer depends on the client: bounded, ended by Abort.
-	hasTime := p.timeLeft(p.cfg.Now().Add(DirectAnalysisTimeout))
-	work, cancel := context.WithTimeout(context.WithoutCancel(ctx), DirectAnalysisTimeout)
+	bound := p.analysisBound()
+	hasTime := p.timeLeft(p.cfg.Now().Add(bound))
+	work, cancel := context.WithTimeout(context.WithoutCancel(ctx), bound)
 	defer cancel()
 	stop := context.AfterFunc(p.life, cancel)
 	defer stop()
 
-	// 6. The voice of a reel not listened to yet, which the request then holds (RG-106). Whatever it
-	// gives, the analysis goes on.
-	(&listening{p: p}).listen(work, userID, item)
+	// 6. The voice and the screen of a reel not listened to or looked at yet, which the request then
+	// holds (RG-106, RG-107). Whatever they give, the analysis goes on, with the time of its call.
+	(&reelPass{p: p}).run(work, userID, item)
 
 	// 7. The call and its outcome.
 	reqs, err := p.requestsOf(work, line)
@@ -198,6 +204,16 @@ func (p *Pass) analyze(ctx context.Context, line *immediateLine) (store.Item, er
 		return analysed, nil
 	}
 	return p.asLeft(ctx, analysed)
+}
+
+// analysisBound is DirectAnalysisTimeout for the bounds of p: the step of a reel, what it may run past
+// it, and the whole time of the call.
+func (p *Pass) analysisBound() time.Duration {
+	reel := ReelTimeout
+	if p.cfg.Reels != nil {
+		reel = p.cfg.Reels.ReelTimeout
+	}
+	return reel + reelOverrun + p.cfg.CallTimeout
 }
 
 // underBudget refuses the call of line when the month's spend reached the budget (RG-81).

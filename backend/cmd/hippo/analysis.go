@@ -20,8 +20,9 @@ type analysisOptions struct {
 	Store *store.Store
 	// Analyzer is nil without ANTHROPIC_API_KEY: the pass then sends and reconciles nothing.
 	Analyzer analysis.Analyzer
-	// Voice is nil without MISTRAL_API_KEY: no reel is listened to (RG-106).
-	Voice     *analysis.VoiceConfig
+	// Reels is nil without ANTHROPIC_API_KEY: no reel is looked at (RG-107); its Voice is nil
+	// without MISTRAL_API_KEY: no reel is listened to (RG-106).
+	Reels     *analysis.ReelConfig
 	Model     string
 	Prompt    prompt.Prompt
 	BudgetUSD float64
@@ -64,7 +65,7 @@ func startAnalysis(ctx context.Context, opts analysisOptions) (pass *analysis.Pa
 		Assets:    opts.Assets,
 		Copier:    imagecopy.NewCopier(opts.CopierCommand, imagecopy.DefaultLimits()),
 		Temp:      opts.Temp,
-		Voice:     opts.Voice,
+		Reels:     opts.Reels,
 		Logger:    opts.Logger,
 	})
 	if err != nil {

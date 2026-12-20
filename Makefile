@@ -19,11 +19,13 @@ GENERATED := api/fiches.gen.json \
 	backend/internal/analysis/schema/classify-item.bundled.json \
 	backend/internal/analysis/prompt/prompt.gen.json \
 	backend/internal/newswriting/prompt/prompt.gen.json \
+	backend/internal/analysis/prompt/screen.gen.json \
 	app/src/api/schema.gen.ts
 
 # Fiche schemas → bundled classify_item schema and OpenAPI fiche components (ADR-0031, ADR-0035);
 # system prompt → embedded copy of its fixed part and version (submit-nightly-batch, design.md D4);
-# prompts and tool schemas of the editions → embedded copy (news-writing, design.md D12).
+# prompts and tool schemas of the editions → embedded copy (news-writing, design.md D12);
+# prompts of the screen of a reel → embedded copy (reel-images, design.md D10).
 SCHEMABUNDLE := cd backend && go run ./cmd/schemabundle -schemas ../docs/prompt/schemas \
 	-examples ../docs/prompt/schemas/examples \
 	-out internal/analysis/schema/classify-item.bundled.json \
@@ -31,7 +33,9 @@ SCHEMABUNDLE := cd backend && go run ./cmd/schemabundle -schemas ../docs/prompt/
 	-prompt ../docs/prompt/system-prompt.md \
 	-prompt-out internal/analysis/prompt/prompt.gen.json \
 	-edition ../docs/prompt/edition \
-	-edition-out internal/newswriting/prompt/prompt.gen.json
+	-edition-out internal/newswriting/prompt/prompt.gen.json \
+	-screen ../docs/prompt/screen \
+	-screen-out internal/analysis/prompt/screen.gen.json
 
 # infra/.env is optional for the local targets: without it, variables come from the shell.
 LOCAL_ENV_FILE := infra/.env

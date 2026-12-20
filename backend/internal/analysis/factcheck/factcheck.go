@@ -32,6 +32,10 @@ type Item struct {
 	// Spoken is what the voice of a reel says, written by a machine (RG-106). It holds facts as Source
 	// does, but gives no link: one letter misheard opens another site (Links).
 	Spoken string
+	// Screen is what is written on the screen of a reel, read by a machine (RG-107): facts as Source
+	// and Spoken, never a link: one letter misread opens another site (Links). What the screen shows
+	// is never here: it gives no fact.
+	Screen string
 	// Title is the stored title: it holds facts as the fiche does.
 	Title string
 	// URL is the link of the item as the AI got it, empty for a note, and Note the capture note of a
@@ -39,12 +43,16 @@ type Item struct {
 	URL, Note string
 }
 
-// facts is the text whose facts a fiche is to hold: what is written, then what is said.
+// facts is the text whose facts a fiche is to hold: what is written, what is said, then what is
+// written on screen.
 func (i Item) facts() string {
-	if i.Source == "" || i.Spoken == "" {
-		return i.Source + i.Spoken
+	var parts []string
+	for _, part := range []string{i.Source, i.Spoken, i.Screen} {
+		if part != "" {
+			parts = append(parts, part)
+		}
 	}
-	return i.Source + "\n" + i.Spoken
+	return strings.Join(parts, "\n")
 }
 
 // HasText tells whether there is anything to compare a fiche with.

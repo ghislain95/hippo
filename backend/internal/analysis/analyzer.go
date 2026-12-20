@@ -33,7 +33,7 @@ type Analyzer interface {
 	// Message sends the body of one Messages API request, size bytes read from body, once:
 	// never retried, since a second call would be a second bill (design D10 of
 	// analyze-and-retry). It returns the result of an answered call (Kind ResultSucceeded,
-	// StopReason, ToolCalls, Usage; no CustomID), a *RejectedError for a client error status
+	// StopReason, ToolCalls, Text, Usage; no CustomID), a *RejectedError for a client error status
 	// (4xx), a *ServerError for a server error status (5xx), an error wrapping
 	// ErrUnreadableAnswer for an answer that cannot be read, or another error when no answer
 	// came (none, cut, the context done).
@@ -86,9 +86,12 @@ type Result struct {
 	Kind string
 	// StopReason is the stop reason of a succeeded request.
 	StopReason string
-	// ToolCalls are the tool_use blocks of a succeeded response, in order; text blocks are not
-	// kept.
+	// ToolCalls are the tool_use blocks of a succeeded response, in order.
 	ToolCalls []ToolCall
+	// Text is the text blocks of a succeeded direct call (Message), joined in order, within the
+	// bound of its answer: the reading of the screen of a reel answers so (reel-images design D4).
+	// A line of a batch never has it: the batch and the analysis read the tool calls alone.
+	Text string
 	// Usage are the tokens of a succeeded request.
 	Usage Usage
 	// ErrorType is the API error type of an errored request, never its message, which may

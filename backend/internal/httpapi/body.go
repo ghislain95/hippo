@@ -420,9 +420,9 @@ const (
 const transferTimeout = 5 * time.Minute
 
 // analysisTimeout is the time an immediate analysis has to be answered, beyond the server's
-// 60 s: the analysis itself is bounded at 4 minutes (analysis.DirectAnalysisTimeout,
-// analyze-and-retry design D9).
-const analysisTimeout = 5 * time.Minute
+// 60 s: the analysis itself is bounded at 6 min 15 s, the step of a reel, its margin and the call
+// (analysis.DirectAnalysisTimeout, analyze-and-retry design D9, reel-images design D8).
+const analysisTimeout = 7 * time.Minute
 
 // Route patterns (http.Request.Pattern) of the operations that move image files or have a
 // strict JSON body.

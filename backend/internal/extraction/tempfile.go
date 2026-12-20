@@ -114,6 +114,11 @@ func (d *TempDir) checkRoom(size uint64) error {
 	return nil
 }
 
+// CheckRoom tells, as a storage failure, that the volume cannot hold size bytes more and
+// freespace.Margin: the frames of a reel are not taken without the room for their files (RG-107,
+// reel-images design D8).
+func (d *TempDir) CheckRoom(size uint64) error { return d.checkRoom(size) }
+
 // tempFile is a file without name: the service writes the PDF to w, the child reads it from r.
 type tempFile struct {
 	w, r *os.File

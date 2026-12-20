@@ -681,7 +681,7 @@ Une vidéo YouTube est lue pour ses métadonnées, sans transcription en V1 (E2-
 
 **Reels Instagram**
 
-Un reel ou une publication Instagram est lu pour sa légende, sans compte ni cookie gardé (E7-03, change `reel-caption`, RG-104, [ADR-0045](adr/0045-legende-des-reels-sans-compte.md)). Sa voix est écoutée plus tard, [juste avant son analyse](#voix-des-reels).
+Un reel ou une publication Instagram est lu pour sa légende, sans compte ni cookie gardé (E7-03, change `reel-caption`, RG-104, [ADR-0045](adr/0045-legende-des-reels-sans-compte.md)). Sa voix est écoutée et son écran lu plus tard, [juste avant son analyse](#voix-des-reels) ([écran](#écran-des-reels)).
 
 - **Reconnaissance** (`capture.InstagramPostOf`, la même fonction pour la normalisation de RG-05 et pour l'extraction) : hôte `instagram.com`, `www.instagram.com` ou `m.instagram.com`, et chemin `/reel/<id>`, `/reels/<id>` ou `/p/<id>`, seul ou après un nom d'utilisateur, l'identifiant ayant 10 à 40 caractères (`A-Z`, `a-z`, `0-9`, `-`, `_`). Toute autre adresse d'Instagram est lue comme une page web : un profil, `/reels/audio/…`, et `/share/reel/…`, dont le jeton n'est pas un identifiant.
 - **Page d'intégration** : `https://www.instagram.com/reel/<id>/embed/captioned/` (`/p/` pour une publication) est demandée en premier, construite à partir du seul identifiant. Ni le paramètre de suivi, ni le nom d'utilisateur de l'URL capturée ne quittent le NAS.
@@ -797,7 +797,7 @@ Les écritures après l'envoi passent par un contexte non annulable, borné à 1
 
 ### Voix des reels
 
-Mise en œuvre de RG-106, avec RG-12, RG-27, RG-33, RG-63, RG-81, RG-92, RG-105 et RG-125 (E7-04, change `reel-voice`, décembre 2026, [ADR-0047](adr/0047-voix-des-reels-par-voxtral.md)). `internal/analysis/listen.go` ; vidéo dans `internal/extraction/reel.go`, son dans `internal/soundcopy`, transcription dans `internal/analysis/mistral`.
+Mise en œuvre de RG-106, avec RG-12, RG-27, RG-33, RG-63, RG-81, RG-92, RG-105 et RG-125 (E7-04, change `reel-voice`, décembre 2026, [ADR-0047](adr/0047-voix-des-reels-par-voxtral.md)). `internal/analysis/listen.go`, dans l'étape d'un reel (`internal/analysis/reel.go`) qui lit aussi son [écran](#écran-des-reels) ; vidéo dans `internal/extraction/reel.go`, son dans `internal/soundcopy`, transcription dans `internal/analysis/mistral`.
 
 **Quand** : juste avant l'analyse, sous son verrou. La nuit, après la sélection et avant la construction des requêtes : les reels sélectionnés sont écoutés l'un après l'autre, puis la dépense du mois est relue et le batch est construit depuis la base. À la demande, après les refus et avant la requête. Une réponse redemandée (RG-35) et une seconde passe (RG-39) n'écoutent jamais.
 
@@ -805,12 +805,12 @@ Mise en œuvre de RG-106, avec RG-12, RG-27, RG-33, RG-63, RG-81, RG-92, RG-105 
 
 **Étapes et gardes**, la première qui échoue arrête l'écoute de ce reel, jamais son analyse :
 
-1. Une clé (`MISTRAL_API_KEY`). Sans elle, rien n'est demandé, écrit ni logué ; une ligne au démarrage le dit.
+1. Une clé (`MISTRAL_API_KEY`). Sans elle, la voix n'est ni écoutée, ni écrite, ni loguée (`voice` reste nul) ; une ligne au démarrage le dit. La vidéo est tout de même demandée pour l'écran, s'il y a une clé de l'IA d'analyse.
 2. Élément relu : supprimé, privé ou en lien seul, rien n'est demandé ni écrit.
 3. Page d'intégration, demandée du seul identifiant : adresse de la vidéo, durée, « pas une vidéo » (`is_video`), « bloquée » (`copyright_blocked`, à côté des données du reel). Plus de 300 s : `too_long`, rien n'est téléchargé.
 4. Élément relu, comme en 2.
 5. Vidéo : `https` seulement, redirections comprises, 80 Mio au plus, dans un fichier sans nom de `DATA_DIR/tmp`.
-6. Son : l'enfant `hippo copy-sound` copie les paquets de la première piste de son dans un M4A, sans rien décoder, et refuse une vidéo dont un paquet de son partage un octet avec un autre paquet ([règles](dev/conventions-backend.md#processus-enfants)). La durée vient des paquets et du taux de la configuration AAC, jamais d'un en-tête. La vidéo est effacée aussitôt.
+6. Son : l'enfant `hippo copy-sound` copie les paquets de la première piste de son dans un M4A, sans rien décoder, et refuse une vidéo dont un paquet de son partage un octet avec un autre paquet ([règles](dev/conventions-backend.md#processus-enfants)). La durée vient des paquets et du taux de la configuration AAC, jamais d'un en-tête. La vidéo est gardée, sans nom, pour l'écran, puis effacée.
 7. Réservation (`store.ReserveTranscription`) : dernière relecture de l'élément et du budget, dans la transaction qui laisse partir le son. Refusée quand le coût le plus élevé ferait **atteindre** `MONTHLY_BUDGET_USD`.
 8. Envoi du modèle et du son seul, puis règlement (`store.SettleTranscription`) : vrai coût, issue, transcription nettoyée (texte valide, sans caractère de contrôle sauf les retours à la ligne) et coupée après un mot à 20 000 caractères. Le son est effacé.
 
@@ -837,12 +837,76 @@ Un élément coché Privé pendant l'envoi garde sa transcription et n'est pas a
 
 **Bornes**
 
-- Un reel : 60 s, soit 5 s pour la page (lecture comprise), 20 s pour la vidéo, 5 s pour le son et 30 s pour l'appel. Le son ne part que si ces 30 s restent entières : un appel sans réponse dit donc que le service est en panne, jamais que le NAS était lent. Un service muet coûte une attente et un coût le plus élevé par nuit.
-- Une nuit : 30 minutes pour tous les reels ensemble ; aucun ne commence avec moins de 60 s. Les autres sont analysés sur leur légende la même nuit, `unavailable`. Pendant ce temps, une analyse immédiate répond `409 analysis-busy`.
-- À la demande : les 4 minutes de l'analyse ne changent pas.
+- Un reel : les 60 premières secondes des 3 minutes de son étape (voix et écran), soit 5 s pour la page (lecture comprise), 20 s pour la vidéo, 5 s pour le son et 30 s pour l'appel. Le son ne part que si ces 30 s restent entières : un appel sans réponse dit donc que le service est en panne, jamais que le NAS était lent. Un service muet coûte une attente et un coût le plus élevé par nuit.
+- Une nuit : 30 minutes pour tous les reels ensemble, voix et écran ; aucun ne commence sans sa borne entière : 3 minutes avec un écran à lire, 60 s pour une voix seule. Les autres sont analysés sur ce qu'ils ont la même nuit, `unavailable`. Pendant ce temps, une analyse immédiate répond `409 analysis-busy`.
+- À la demande : l'analyse a 6 min 15 s, les 3 minutes de l'étape du reel, 15 s de marge, puis les 3 minutes de son appel ([Analyse immédiate](#analyse-immédiate)).
 - Mesures du 17 décembre 2026 (darwin/arm64), pire cas, une vidéo de 80 Mio et 15 Mio de son : mémoire du service +2 Mio, enfant 7 Mio tenus et 15 Mio résidents, 0,2 s sans réseau.
 
 **Logs** : une ligne par écoute (`reel voice`) : `user_id`, `item_id`, `outcome` (l'issue, ou `private_item`, `link_only_item`, `deleted`, `stopped`, `failed`, `item_cost_not_added`), `reason` (classe de l'étape : `page_timeout`, `page_no_video_address`, `video_status`, `video_blocked`, `sound_fragmented`, `sound_shared`, `service_status`, `service_no_answer`, `service_timeout`, `service_down`, `instagram_login`, `instagram_wait`, `instagram_down`, `no_time_left`…), `http_status`, `video_bytes`, `sound_bytes`, `sound_tracks` quand il y en a plusieurs, `seconds`, `cost_usd`, `duration_ms`. La ligne de la passe compte les reels auxquels le service a répondu (`listened`). Jamais une adresse, l'identifiant du reel, un texte, la clé ni le message du service ; un test le vérifie.
+
+### Écran des reels
+
+Mise en œuvre de RG-107, avec RG-12, RG-33, RG-37, RG-39, RG-63, RG-81, RG-92 et RG-105 (E7-04, change `reel-images`, décembre 2026, [ADR-0050](adr/0050-images-des-reels.md)). `internal/analysis/look.go`, dans l'étape d'un reel (`internal/analysis/reel.go`) ; images dans `internal/framegrab` (enfant `hippo grab-frames`), couverture dans `internal/extraction/reel.go` puis `internal/imagecopy`, corps des appels dans `internal/analysis/screen_request.go`, réponses dans `internal/analysis/screen_answer.go`, consignes dans [`prompt/screen/`](prompt/screen/README.md).
+
+**Quand** : dans la même étape que la [voix](#voix-des-reels), juste après elle, depuis la vidéo téléchargée une seule fois. L'étape existe dès qu'il y a une clé de l'IA d'analyse (`ANTHROPIC_API_KEY`), avec ou sans clé de transcription. Une réponse redemandée (RG-35) et une seconde passe (RG-39) lisent le texte gardé.
+
+**Quoi** : un lien reconnu par `capture.InstagramPostOf`, public, pas en lien seul, dont `screen_outcome` est nul, `unavailable`, `unreadable` ou `budget`. Les autres issues sont définitives. Un reel dont la voix est définitive est redemandé à Instagram pour son seul écran.
+
+**Étapes et gardes**, dans l'ordre ; un refus commun (page, durée, vidéo) arrête la voix et l'écran, jamais l'analyse :
+
+1. Les gardes de la passe : Instagram laissé tranquille, appels de l'écran arrêtés pour la passe, temps de la nuit.
+2. Élément relu (lecture 1), puis la page : plus de 300 s, `too_long` pour les deux ; sans vidéo, la voix est `no_video` et l'écran passe à la couverture.
+3. Élément relu (lecture 2), puis la vidéo, 80 Mio au plus : `too_large` pour les deux.
+4. La voix, si elle est à écouter.
+5. Élément relu (lecture 3), place sur le disque (128 + 16 Mio et la marge), puis les images : l'enfant `hippo grab-frames` garde une image par seconde (0 à 300 s), à 720 × 1280 au plus, et des planches de 48 vignettes de 144 × 256 numérotées par leur seconde ; il s'arrête de lui-même à 45 s et garde ce qu'il a (`partial`).
+6. Plus de 16 images : le **repérage**, sur les planches. Sa réponse donne au plus 16 secondes ; illisible ou sans numéro valide, 16 images à intervalles réguliers (`fallback`). Il ne part que s'il reste son temps et celui de la lecture.
+7. La **lecture**, des images choisies (toutes jusqu'à 16), chacune annoncée « Image N (à X s) ».
+8. Chaque appel réserve son coût le plus élevé (`store.ReserveScreenCall`), avec la dernière lecture de l'élément et du budget (lectures 4 et 5), puis le règle au vrai (`store.SettleScreenCall`), ajouté au coût de l'élément.
+
+**La couverture** : une page qui dit que ce n'est pas une vidéo, ou qu'elle est bloquée (`copyright_blocked`), et qui donne `display_url` en `https` : élément relu, couverture téléchargée sous la politique de la vidéo (`https` seulement, redirections comprises, 5 s, 8 Mio), copiée par `hippo copy-image` (sans métadonnées), puis lue seule, « Image 1 (couverture) » ; l'issue est `cover`. Sans `display_url` : `no_video`. Une page sans vidéo ni raison ne donne pas de couverture : la vidéo peut revenir, l'écran est `unavailable` comme la voix.
+
+**Ce qui part** : le modèle d'analyse, le texte système et la consigne de [`prompt/screen/`](prompt/screen/README.md), un libellé par image et des JPEG réencodés par Hippo sans métadonnées. Ni la vidéo, ni la couverture telle qu'Instagram la donne, ni légende, transcription, adresse, identifiant, note ou nom. `thinking` désactivé. Le corps est écrit dans un fichier sans nom, puis envoyé une fois.
+
+**Issues**
+
+| Ce qui s'est passé | `screen_outcome` | Coût dans le mois | Appels de l'écran pendant la passe |
+| --- | --- | --- | --- |
+| Lecture avec un texte | `read` (`cover` pour une couverture) | le vrai | oui |
+| Lecture sans rien d'écrit ni de montré | `blank`, définitive | le vrai | oui |
+| Lecture coupée par son plafond | `read`, lignes entières gardées, définitive ; `cut` dans le log | le vrai | oui |
+| Lecture sans aucun texte | `unavailable` | le vrai | oui |
+| La page dit que ce n'est pas une vidéo, sans couverture | `no_video` | rien | oui |
+| Plus de 300 s, d'après la page ou les images | `too_long` | rien | oui |
+| Vidéo de plus de 80 Mio | `too_large` | rien | oui |
+| Vidéo illisible (coupée, sans piste d'images, pas H.264, plus de 1080 × 1920, mémoire, temps), couverture qui n'est pas une image, `400 invalid_request_error` | `unreadable` | rien | oui |
+| Coût qui ferait atteindre le budget | `budget` | rien (un repérage déjà payé reste) | oui |
+| Page, vidéo ou couverture non lue, plus le temps d'un appel entier, disque plein, enfant qui ne démarre pas | `unavailable` | rien | oui |
+| Autre refus (4xx) : clé, crédit, `429`, modèle | `unavailable` | rien | **non** |
+| Erreur du service (5xx), connexion refusée ou coupée, réponse illisible, aucune réponse dans son temps | `unavailable` | le plus élevé, **jamais renvoyé** | **non** |
+| Élément devenu privé, supprimé ou en lien seul avant un envoi | aucune | rien de plus | oui |
+| Arrêt du service | aucune | le plus élevé si l'appel était parti | — |
+
+Un élément coché Privé pendant la lecture garde son texte et n'est pas analysé ; supprimé, il ne garde rien et le coût reste dans le mois. Quand l'analyse qui suit est indisponible, le texte et son coût restent ; la fiche, sa date, le statut et les tentatives ne bougent pas (RG-33), et `screen_in_fiche` est faux.
+
+**Réponses** : le repérage est le premier objet `{…}` de son texte, `{"choix": [{"n": …}]}` ; les numéros hors de la vidéo ou répétés sont écartés, au-delà de 16 on en garde 16 à intervalles réguliers ; `raison` n'est ni gardée ni loguée. La lecture est coupée à sa dernière ligne exactement « MONTRÉ » ; texte nettoyé (UTF-8 valide, sans caractère de contrôle ni de format sauf les retours à la ligne, `＜` et `＞` de pleine chasse rendus `<` et `>`), balises du message d'analyse neutralisées, espaces entre `<`, `/` et le nom compris (`<` devient `‹`), partie écrite bornée à 20 000 caractères et partie montrée à 4 000, coupées à une ligne entière.
+
+**Dans la requête d'analyse** : après `<transcription>`, `<ecran_ecrit>` puis `<ecran_montre>`, chacun seulement avec un texte, dans l'analyse et la seconde passe ; jamais une image. Le contrôle de la fiche compte ce qui est écrit comme une source de faits, jamais ce qui est montré ; une adresse seulement lue à l'écran n'est jamais un lien (RG-37).
+
+**Bornes**
+
+| | Borne |
+| --- | --- |
+| Images (l'enfant) | 60 s, arrêt de lui-même à 45 s ; 160 Mio ; 301 images ; fichiers de 128 et 16 Mio |
+| Couverture | 5 s, 8 Mio ; copie 30 s au plus |
+| Repérage | 20 s, toujours entières, avec les 40 s de la lecture |
+| Lecture | 40 s, toujours entières |
+| Un reel, voix et écran | 3 minutes : 60 s pour la voix, puis 120 s pour l'écran |
+| Les reels d'une nuit | 30 minutes ; aucun ne commence sans ses 3 minutes |
+| Une analyse immédiate | 6 min 15 s : l'étape du reel, 15 s de marge, puis les 3 minutes de l'appel ; le serveur attend 7 minutes |
+
+Coût le plus élevé : 1 300 tokens une image, 2 600 une planche ou une couverture (plus, d'après sa taille, pour une couverture plus grande qu'une planche), 1 000 tokens de texte pour le repérage et 1 500 pour la lecture, plus `max_tokens` (2 000 et 8 000) : 0,0029 $ pour 7 planches, 0,0062 $ pour 16 images, aux prix de Haiku 5.5.
+
+**Logs** : une ligne par écran (`reel screen`) : `user_id`, `item_id`, `outcome` (l'issue, ou `private_item`, `link_only_item`, `deleted`, `stopped`, `failed`, `item_cost_not_added`), `reason` (classe de ce qui l'a arrêté : `grab_<raison>`, `choose_status`, `read_status`, `choose_no_answer`, `read_no_answer`, `read_unreadable`, `read_empty`, `cover_<raison>`, `service_down`, `instagram_down`, `no_time_left`, `budget`…), `http_status`, `frames`, `sheets`, `decode_ms`, `peak_bytes`, `chosen`, `fallback`, `partial`, `cut`, `input_tokens`, `output_tokens`, `cost_usd`, `duration_ms`. La ligne de la passe compte les reels dont la lecture a répondu (`looked`). Jamais une adresse, l'identifiant du reel, un texte, les raisons du repérage, la clé ni un message du service ; un test le vérifie.
 
 ### Copie de l'image
 
@@ -1029,7 +1093,7 @@ Mise en œuvre de RG-12 à RG-14, RG-33, RG-35, RG-36, RG-61 à RG-64, RG-79 à 
 **Délais et arrêt**
 
 - Une fois le verrou pris, le travail ne dépend plus du client : un client qui se déconnecte (appli mise en arrière-plan, changement de réseau) n'annule pas un appel peut-être déjà facturé. Le résultat est écrit ; l'appli le reçoit à sa synchronisation suivante.
-- Bornes : 4 minutes pour tout le travail sous le verrou (`DirectAnalysisTimeout` : voix d'un reel, construction, copie de l'image, appels, écritures), dont 3 minutes au plus par appel (`DirectCallTimeout`) et 30 s pour la copie de l'image ; 10 s pour chaque écriture après la réponse. Le serveur HTTP accorde 5 minutes à la réponse de la route ([API REST](#api-rest)).
+- Bornes : 6 min 15 s pour tout le travail sous le verrou (`DirectAnalysisTimeout` : les 3 minutes de l'étape d'un reel, voix et écran, et 15 s de marge pour ce qui la prolonge (une écriture après une réponse, la fin d'un enfant), puis construction, copie de l'image, appels, écritures), dont 3 minutes au plus par appel (`DirectCallTimeout`) et 30 s pour la copie de l'image ; 10 s pour chaque écriture après la réponse. L'appel garde ses 3 minutes même quand l'étape du reel a pris les siennes. Le serveur HTTP accorde 7 minutes à la réponse de la route ([API REST](#api-rest)).
 - **Arrêt du service** : dès le début de l'arrêt du serveur HTTP, l'appel en cours est abandonné (`Pass.Abort`) : rien n'est écrit, aucun coût, la route répond `503`, et l'arrêt n'attend pas son délai de grâce de 10 s. La passe est fermée (`Pass.Close`) après ses goroutines et avant la base : aucune écriture dans une base fermée. Une passe fermée répond `503`.
 
 **Logs**
@@ -1046,7 +1110,7 @@ Mise en œuvre de RG-35, avec RG-12, RG-80, RG-81 et RG-90 (change `haiku-5-5`, 
 - **Requête** : reconstruite depuis la base, référentiel compris : rien de ce qui est devenu privé ne part (RG-12).
 - **Gardes, juste avant l'appel** : aucun arrêt demandé ; élément relu, qui existe, n'est pas privé et est encore `extracted` ; dépense du mois sous `MONTHLY_BUDGET_USD`. Le coût est enregistré comme celui de tout appel direct.
 - **Issue** : celle d'une analyse immédiate. Une seconde réponse rejetée, ou une requête refusée comme invalide, compte sa tentative. Sans réponse utilisable, l'élément reste comme le premier rejet l'a laissé. Une réponse valide passe ensuite au contrôle et, s'il le faut, à la seconde passe, avec un référentiel relu.
-- **Analyse immédiate** : dans la même requête HTTP, sous le même verrou et la même borne de 4 minutes, s'il reste 90 secondes.
+- **Analyse immédiate** : dans la même requête HTTP, sous le même verrou et la même borne de 6 min 15 s, s'il reste 90 secondes.
 - **Batch** : avec les secondes passes, après l'envoi de la nuit, dans leurs bornes ([ci-dessous](#contrôle-de-la-fiche-et-seconde-passe)), aussi quand la lecture des résultats a été coupée. Un élément déjà reparti dans le batch de la nuit est `submitted` : il est laissé.
 - **Logs** : une ligne par nouvelle demande (`analysis retry`), avec les champs et les issues de `immediate analysis`, plus `changed` (l'élément n'attend plus) et `no_time`. La ligne `immediate analysis` garde l'issue de la première réponse.
 
@@ -1069,7 +1133,7 @@ Mise en œuvre de RG-39, avec RG-12, RG-14, RG-37, RG-41, RG-61, RG-62, RG-64, R
 
 - La première fiche est écrite comme toujours. Elle est ensuite relue avec l'élément et son contenu, en une lecture, et contrôlée.
 - Aucune seconde passe : image, `content_ok` faux (RG-37), contenu et transcription vides, élément qui n'est plus `analyzed`, ou aucun fait manquant. Tous les types de fiche sont contrôlés : une fiche `resource` aussi depuis le change `free-sections`, car ses versions, options et commandes ont une place dans ses sections libres (RG-103).
-- **Analyse immédiate** : dans la même requête HTTP, sous le même verrou et la même borne de 4 minutes, avec les octets du système du premier appel. Elle ne commence que s'il reste 90 secondes.
+- **Analyse immédiate** : dans la même requête HTTP, sous le même verrou et la même borne de 6 min 15 s, avec les octets du système du premier appel. Elle ne commence que s'il reste 90 secondes.
 - **Batch** : après la lecture de tous les batchs du suivi, une à la fois, avec les [réponses redemandées](#réponse-rejetée-redemandée-tout-de-suite), le référentiel relu avant chaque appel (un tag ou une catégorie qui ne doit plus partir ne part pas, RG-12). Aucune ne commence après 30 minutes. La première sans réponse utilisable arrête la série, sauf un `400 invalid_request_error` hors facturation, qui ne concerne que son élément ; le budget atteint et un coût qui ne s'enregistre pas l'arrêtent aussi. La liste est en mémoire : les éléments non atteints ne sont pas complétés plus tard.
 
 **Faits et passages manquants**
@@ -1388,7 +1452,7 @@ Le contrat fait foi : `api/openapi.yaml` ([ADR-0017](adr/0017-contrat-openapi.md
 
 **Analyse immédiate et « Relancer »** (E3-06, E3-07, change `analyze-and-retry`, novembre 2026) — comportement : [Analyse immédiate](#analyse-immédiate), [Relancer](#relancer).
 
-- `analyzeItem` attend la réponse de l'IA : jusqu'à quelques minutes. Le serveur lui accorde 5 minutes (`analysisTimeout`) pour ses délais de lecture et d'écriture, au lieu des 60 s des autres routes : passé le délai de lecture, `net/http` annulerait le contexte de la requête pendant l'appel.
+- `analyzeItem` attend la réponse de l'IA : jusqu'à quelques minutes. Le serveur lui accorde 7 minutes (`analysisTimeout`, pour les 6 min 15 s de l'analyse) pour ses délais de lecture et d'écriture, au lieu des 60 s des autres routes : passé le délai de lecture, `net/http` annulerait le contexte de la requête pendant l'appel.
 - **Non idempotente** : chaque appel peut être facturé. Un client ne la rejoue jamais de lui-même : après un délai ou une connexion perdue, l'appel a pu continuer et écrire son résultat ; le client relit l'élément à la place.
 - Trois types d'erreur ([catalogue du contrat](../api/openapi.yaml)) : `analysis-busy` (`409`, une autre analyse tourne), `analysis-unavailable` (`503`, aucune réponse utilisable ne peut venir du service d'IA : rien n'est écrit, aucune tentative), `not-retryable` (`409`, seul un élément en échec ou analysé peut être relancé). `not-failed` est retiré : il n'a jamais été servi, la route répondait `501`. `private-item` cite aussi RG-14 : un élément privé n'est ni envoyé ni réanalysé.
 - `link-only-item` (`409`, E8-04) : un élément en lien seul n'est jamais envoyé à l'IA (RG-125). Vérifié juste après `private-item` : ces deux refus disent « jamais », les autres « pas maintenant ».
@@ -2161,7 +2225,7 @@ Change `news-follow` (E8-06, maquettes validées par Ghislain le 18 décembre 20
 
 Change `item-fiche` (E5-04, socle, 7 décembre 2026 ; maquettes E1 à G6 validées par Ghislain le 7 décembre 2026), puis change `fiche-templates` (fin d'E5-04 : les cinq autres templates et la coloration du code ; maquettes H1 à J2 validées le 7 décembre 2026). Une carte ouvre la fiche de son élément, dans son onglet ; l'écran provisoire du change `library` (« La fiche arrive avec la prochaine version. ») n'existe plus. Textes et cas exacts : spec OpenSpec `item-fiche`.
 
-- **Écran** : une seule vue qui défile ; en haut, collée sous la barre, la barre de progression de la lecture, dans la couleur de la catégorie ; puis l'image d'un élément image, l'en-tête (chemin de la catégorie, titre, « site · type · N min », « Épinglé », « Privé », tags), « Hors ligne · N modifications en attente » quand il y en a, les mentions, le template (ou pourquoi il n'y en a pas), « Lu ✓ », « Mes annotations », la note de capture ou le texte d'une note, « Ouvrir l'original », pour un reel « Lire la transcription » et ses sources ([ci-dessous](#voix-dun-reel-dans-la-fiche)), et pour finir « Coût de l'analyse : 0,0014 $ » (RG-105, change `analysis-cost`) : toujours quatre décimales, « 0,0001 $ » au moins, avec ou sans fiche à lire, et aucune ligne tant que rien n'a été compté. Le titre passe dans la barre une fois l'en-tête dépassé. Tout est lu dans la copie locale, avec les écritures en attente ([Hors ligne](#hors-ligne)).
+- **Écran** : une seule vue qui défile ; en haut, collée sous la barre, la barre de progression de la lecture, dans la couleur de la catégorie ; puis l'image d'un élément image, l'en-tête (chemin de la catégorie, titre, « site · type · N min », « Épinglé », « Privé », tags), « Hors ligne · N modifications en attente » quand il y en a, les mentions, le template (ou pourquoi il n'y en a pas), « Lu ✓ », « Mes annotations », la note de capture ou le texte d'une note, « Ouvrir l'original », pour un reel « Lire la transcription et l'écran » (ou « Lire la transcription », « Lire l'écran ») et ses sources ([ci-dessous](#voix-et-écran-dun-reel-dans-la-fiche)), et pour finir « Coût de l'analyse : 0,0014 $ » (RG-105, change `analysis-cost`) : toujours quatre décimales, « 0,0001 $ » au moins, avec ou sans fiche à lire, et aucune ligne tant que rien n'a été compté. Le titre passe dans la barre une fois l'en-tête dépassé. Tout est lu dans la copie locale, avec les écritures en attente ([Hors ligne](#hors-ligne)).
 - **Templates** : `tech_article` (TL;DR, versions en badges, « Ce qui change », sections de détail avec leur code, « Pièges », « Liens »), `tutorial` (« Objectif », « Prérequis », « Étapes » numérotées et toutes dépliées avec leur code, « Résultat attendu » s'il y en a un, « Dépannage ») et `generic` (résumé, sections avec leur code, « Points clés »). `tip` (« Astuce », « Étapes » numérotées, « Matériel », « Précautions »), `recipe` (« Portions » à changer, « Préparation » et « Cuisson » en minutes, « Ingrédients » à cocher, « Étapes » numérotées avec « Pas à pas », « Conseils »), `place` (« Lieu », « Type de lieu », « Ville », « Adresse », « Ouvrir dans Plans », « À faire », « Infos pratiques », « Meilleur moment », « Site »), `resource` (« Nom », « Lien », « Prix ou licence », « C'est quoi », « Cas d'usage », « Quand l'utiliser », « Alternatives ») et `note` (« L'idée », « Points clés », « Pistes »). Libellés de l'[export](#export-markdown). Une liste vide ou une valeur nulle n'a pas de titre (RG-42). `**gras**` et `` `code` `` s'affichent sans leurs marques ; toute autre marque reste telle quelle (RG-40, RG-41).
 - **Sections libres** (RG-103, change `free-sections`) : dans une fiche `tutorial`, `tip`, `recipe`, `place`, `resource` ou `note`, chacune après la dernière partie du template, dans leur ordre : son titre, son texte, puis ses blocs de code à copier ; sans titre commun, et rien de plus quand il n'y en a pas. Elles comptent dans la position de lecture et passent avant « Mes annotations » et « Texte de la note ». « Pas à pas » ne les montre pas. Des sections libres illisibles envoient la fiche au repli.
 - **Ingrédients** (décidé avec Ghislain le 7 décembre 2026) : dans leur ordre, chaque suite d'un même groupe sous son nom, les ingrédients sans groupe sous « Autres ingrédients » dès qu'un groupe existe (règle de l'export). Toucher une ligne la coche (barrée, grisée) ou la décoche. Les coches durent le temps de la fiche ouverte, appli en arrière-plan comprise, et sont perdues en la quittant ; elles ne vont ni au serveur, ni dans la copie, ni dans la file (RG-44 : ce n'est pas une modification de la fiche).
@@ -2180,13 +2244,18 @@ Change `item-fiche` (E5-04, socle, 7 décembre 2026 ; maquettes E1 à G6 validé
 - **Annotations** : « Mes annotations » avec « Modifier », ou « ＋ Ajouter une annotation » ; la feuille « Annotations » enregistre le texte rogné, un texte vide les efface (RG-09, RG-78) ; la fermer avec des changements demande « Abandonner les modifications ? ».
 - **Un élément absent** de la copie (inconnu, ou supprimé pendant qu'il est affiché) : « Cet élément n'est plus dans ta bibliothèque. », et rien n'est enregistré.
 
-#### Voix d'un reel dans la fiche
+#### Voix et écran d'un reel dans la fiche
 
-RG-106, change `reel-voice`, maquettes validées le 17 décembre 2026. Tout vient de `reel_sources`, gardé dans la copie locale : rien ne demande le réseau, et un élément qui ne l'a pas (tout ce qui n'est pas un reel écouté, une copie plus ancienne) ne montre rien de plus.
+RG-106 et RG-107, changes `reel-voice` (maquettes validées le 17 décembre 2026) et `reel-images` (maquettes validées le 19 décembre 2026, option A : une seule feuille). Tout vient de `reel_sources`, gardé dans la copie locale : rien ne demande le réseau, et un élément qui ne l'a pas (tout ce qui n'est pas un reel écouté ou regardé, une copie plus ancienne) ne montre rien de plus. Un reel gardé dans la copie avant `reel-images` n'a pas les quatre membres de l'écran : ils se lisent comme nuls (`reelSourcesOf`), sans migrer la copie ; ses sources et sa transcription s'affichent comme avant.
 
-- **Sources** : juste avant le coût, dans le même style, seulement avec une fiche. « Sources : légende, voix » quand la fiche a été écrite avec la voix ; « Sources : légende » quand la voix a été lue après elle. Sans voix, la ligne dit pourquoi : « Sources : légende · pas de voix dans ce reel », ou « Sources : légende · voix non écoutée (…) », avec « vidéo non disponible », « plus de 5 minutes », « vidéo trop lourde », « son illisible », « service indisponible » ou « budget du mois atteint ». Une issue que l'appli ne connaît pas : « voix non écoutée », sans raison. Sans légende : « Sources : voix », ou la raison seule (« Voix non écoutée (service indisponible) ») ; aucune ligne pour une fiche écrite sans l'une ni l'autre.
-- **« Lire la transcription »**, sous « Ouvrir l'original », dès qu'il y a une transcription, avec ou sans fiche : une feuille « Transcription » qui dit d'abord « Transcription automatique, elle peut contenir des erreurs. », puis le texte entier, sélectionnable ; « OK » la ferme. L'ouvrir n'est pas quitter la fiche : la position de lecture ne bouge pas (RG-75).
-- **Pendant une analyse immédiate** d'un reel ou d'une publication Instagram publics pas encore écoutés, ou dont l'écoute est à refaire : « Hippo écoute aussi la voix, c'est un peu plus long. » sous « Analyse en cours… ». VoiceOver le dit une seule fois, avec la première ligne. L'appli reconnaît l'adresse, le serveur seul décide d'écouter : sans clé Mistral sur le NAS, la ligne s'affiche à tort (accepté).
+- **Sources** : juste avant le coût, dans le même style, seulement avec une fiche. « Sources : », puis ce à partir de quoi la fiche a été écrite, dans cet ordre, séparé par « , » : « légende », « voix » et « écran », ou « couverture » pour un reel sans vidéo dont la couverture seule a été lue. La voix et l'écran ne sont nommés que si la fiche a été écrite après eux (`in_fiche`, `screen_in_fiche`) : « Sources : légende, voix » quand l'écran a été lu après elle. Puis ce qui manque, chacun après « · », la voix d'abord :
+  - la voix : « pas de voix dans ce reel », ou « voix non écoutée (…) », avec « vidéo non disponible », « plus de 5 minutes », « vidéo trop lourde », « son illisible », « service indisponible » ou « budget du mois atteint » ;
+  - l'écran : « rien à lire à l'écran » (`blank`), ou « écran non lu (…) », avec « vidéo non disponible », « plus de 5 minutes », « vidéo trop lourde », « vidéo illisible », « service indisponible » ou « budget du mois atteint ».
+
+  Une issue que l'appli ne connaît pas : « voix non écoutée » ou « écran non lu », sans raison. Une voix ou un écran nuls (jamais écoutée, le NAS n'ayant pas de clé Mistral ; jamais regardé) : rien n'en est dit. Exemples : « Sources : légende, voix, écran » ; « Sources : légende, écran · pas de voix dans ce reel » ; « Sources : légende, couverture · voix non écoutée (vidéo non disponible) » ; « Sources : légende, voix · écran non lu (service indisponible) ». Sans rien de nommé, les raisons seules, la première lettre en capitale (« Voix non écoutée (service indisponible) », « Écran non lu (service indisponible) ») ; aucune ligne pour une fiche écrite sans légende, voix ni écran, et sans raison à dire.
+- **Le bouton**, sous « Ouvrir l'original », avec ou sans fiche : « Lire la transcription et l'écran » avec une transcription et un texte de l'écran (« Lu à l'écran » ou « Montré »), « Lire l'écran » avec un texte de l'écran seul, « Lire la transcription » avec une transcription seule, aucun sans texte.
+- **La feuille** (`transcript/[id]`) : « OK » la ferme ; l'ouvrir n'est pas quitter la fiche : la position de lecture ne bouge pas (RG-75). Avec une transcription seule, comme avant : titre « Transcription », « Transcription automatique, elle peut contenir des erreurs. », puis le texte entier. Avec un texte de l'écran : titre « Transcription et écran », ou « Lu à l'écran » sans transcription ; « Écrit par une machine, à partir du son et des images : il peut contenir des erreurs. », ou « … à partir des images … » sans transcription ; puis « Voix », « Lu à l'écran » et « Montré », chacune seulement avec son texte. Chaque texte est entier, sélectionnable, coupé en morceaux de 4 000 caractères au plus (`transcriptPieces`) ; aucun lien n'est reconnu : une adresse lue à l'écran se sélectionne et ne s'ouvre pas. « Montré » garde une phrase par ligne, telle que l'IA l'a écrite. Ouverte par son adresse pour un élément absent ou sans aucun texte : « Cet élément n'est plus dans ta bibliothèque. », jamais une feuille vide.
+- **Pendant une analyse immédiate** d'un reel ou d'une publication Instagram publics, sous « Analyse en cours… » : « Hippo écoute la voix et lit l'écran, c'est un peu plus long. » quand les deux sont à faire, « Hippo écoute aussi la voix, c'est un peu plus long. » quand seule la voix l'est, « Hippo lit aussi l'écran, c'est un peu plus long. » quand seul l'écran l'est. La voix est à faire sans `reel_sources` ou quand son issue se retente (`unreadable`, `unavailable`, `budget`) ; l'écran, sans `reel_sources`, quand il est nul, ou quand son issue se retente (les mêmes trois). Une voix nulle ne l'est pas : le NAS n'a pas de clé Mistral. VoiceOver le dit une seule fois, avec la première ligne. L'appli reconnaît l'adresse, le serveur seul décide d'écouter et de regarder : sans clé Mistral pour un reel jamais écouté, ou sans clé Anthropic, la ligne en dit trop (accepté). L'appli attend la réponse 7 min 30 (`ANALYZE_TIMEOUT_MS`, 450 000 ms : les 6 minutes de l'analyse, que le serveur attend 7 minutes, et une marge).
 
 ### Liste de courses dans l'appli
 

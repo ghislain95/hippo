@@ -30,26 +30,26 @@ Tests first: each scenario's test is written, seen failing, then made to pass, a
 
 ## 4. The calls and the cover
 
-- [ ] 4.1 `Result.Text` in `internal/analysis/anthropic` (D4): the text blocks of a succeeded message, in order; the batch and the analysis unchanged; tests against an `httptest` server
-- [ ] 4.2 The cover (D3): `display_url` in the format `instagram_video` of `extract-page`; its download under the policy of the video, 5 s, 8 MiB; then `imagecopy`. Scenario: « A local address is never asked for a cover »
-- [ ] 4.3 The reading prompts, version 1 (D10), in `docs/prompt/screen/` (`README.md`, `choose-prompt.md`, `read-prompt.md`, the wording of the trial), assembled by `cmd/schemabundle` into `internal/analysis/prompt`; `make generate`, `make check-generated`. Through `prompt-engineer`
-- [ ] 4.4 `screen_request.go` (D4, D7): the bodies of the choice and the reading, written in a file without name, `thinking` disabled, the labels « Planche N » and « Image N (à X s) », only `framegrab.Picture` or an `imagecopy` copy; the highest cost of each. Unit tests: the bytes hold no caption, transcript, address, id, note nor user name; the highest cost of 7 sheets and of 16 frames as in D7; no picture made by Hippo larger than its bound
-- [ ] 4.5 The answers (D4, D9): the choice read, its fallbacks; the reading split at its last « MONTRÉ », cleaned, cut at whole lines, its tags neutralised. Scenarios of « The model chooses the pictures it reads » (with a fake service) and of « A screen text is kept clean and bounded »
+- [x] 4.1 `Result.Text` in `internal/analysis/anthropic` (D4): the text blocks of a succeeded message, in order; the batch and the analysis unchanged; tests against an `httptest` server
+- [x] 4.2 The cover (D3): `display_url` in the format `instagram_video` of `extract-page`; its download under the policy of the video, 5 s, 8 MiB; then `imagecopy`. Scenario: « A local address is never asked for a cover »
+- [x] 4.3 The reading prompts, version 1 (D10), in `docs/prompt/screen/` (`README.md`, `choose-prompt.md`, `read-prompt.md`, the wording of the trial), assembled by `cmd/schemabundle` into `internal/analysis/prompt`; `make generate`, `make check-generated`. Through `prompt-engineer`
+- [x] 4.4 `screen_request.go` (D4, D7): the bodies of the choice and the reading, written in a file without name, `thinking` disabled, the labels « Planche N » and « Image N (à X s) », only `framegrab.Picture` or an `imagecopy` copy; the highest cost of each. Unit tests: the bytes hold no caption, transcript, address, id, note nor user name; the highest cost of 7 sheets and of 16 frames as in D7; no picture made by Hippo larger than its bound
+- [x] 4.5 The answers (D4, D9): the choice read, its fallbacks; the reading split at its last « MONTRÉ », cleaned, cut at whole lines, its tags neutralised. Scenarios of « The model chooses the pictures it reads » (with a fake service) and of « A screen text is kept clean and bounded »
 
 ## 5. The step of a reel, in the pass
 
-- [ ] 5.1 The fake servers of the tests (D5): Instagram that serves the fictional videos and covers; Anthropic for the screen calls and for the analysis, which records every byte and can hold, lose or refuse an answer; the real child
-- [ ] 5.2 `reel.go` (D3): `ReelConfig`, `VoiceConfig` inside it, `cmd/hippo` builds it with an Anthropic key and adds the voice with a Mistral key; one download for both; every test of `reel-voice` passes. Scenarios: « Without a key nothing changes », « Without a transcription key the screen is still read », « One download serves the voice and the screen », « A capture looks at nothing », « Another link is never looked at »
-- [ ] 5.3 `look.go` in an immediate analysis (D3, D4, D7, D8): `DirectAnalysisTimeout` 6 min, `analysisTimeout` of `httpapi` 7 min. Scenarios of « A public reel is looked at just before its analysis » (immediate), « Only pictures made by Hippo leave the NAS, with nothing about the user », « A reel too long, too heavy or too large is not looked at », « The highest cost of each screen call is reserved before it leaves », « A reel without video has its cover read », and « A screen that fails never stops the analysis » for one reel
-- [ ] 5.4 The same step at night: one reel at a time, 3 min a reel and 30 min a night, a call only with its whole time, what stops the screen calls for the pass, the budget read again before the batch. The remaining scenarios of these requirements, « Several reels are looked at one at a time » and the modified « A voice that fails never stops the analysis » (« The voices of a night are bounded », « A refused key is asked once in a night », « A silent service is waited for once in a night »)
-- [ ] 5.5 **The mandatory test of RG-12**: every scenario of « A private item is never looked at »; the line of `docs/dev/testing.md`
-- [ ] 5.6 Scenarios of « A reel whose screen was read is never paid twice », the modified « A reel that has its transcript is never paid twice », « A screen read before an unavailable analysis is kept », « A screen reading leaves nothing behind », « A screen reading logs no content », « A screen text comes with the next sync »
-- [ ] 5.7 `make test-backend` with `-race`. Docs: `docs/spec-v1.md` (« Reels Instagram », the night, the immediate analysis and its bounds, the line `reel screen`), `docs/runbook-nas.md` (the line `reel screen`, its reasons, what to do)
+- [x] 5.1 The fake servers of the tests (D5): Instagram that serves the fictional videos and covers; Anthropic for the screen calls and for the analysis, which records every byte and can hold, lose or refuse an answer; the real child
+- [x] 5.2 `reel.go` (D3): `ReelConfig`, `VoiceConfig` inside it, `cmd/hippo` builds it with an Anthropic key and adds the voice with a Mistral key; one download for both; every test of `reel-voice` passes. Scenarios: « Without a key nothing changes », « Without a transcription key the screen is still read », « One download serves the voice and the screen », « A capture looks at nothing », « Another link is never looked at »
+- [x] 5.3 `look.go` in an immediate analysis (D3, D4, D7, D8): `DirectAnalysisTimeout` 6 min, `analysisTimeout` of `httpapi` 7 min. Scenarios of « A public reel is looked at just before its analysis » (immediate), « Only pictures made by Hippo leave the NAS, with nothing about the user », « A reel too long, too heavy or too large is not looked at », « The highest cost of each screen call is reserved before it leaves », « A reel without video has its cover read », and « A screen that fails never stops the analysis » for one reel
+- [x] 5.4 The same step at night: one reel at a time, 3 min a reel and 30 min a night, a call only with its whole time, what stops the screen calls for the pass, the budget read again before the batch. The remaining scenarios of these requirements, « Several reels are looked at one at a time » and the modified « A voice that fails never stops the analysis » (« The voices of a night are bounded », « A refused key is asked once in a night », « A silent service is waited for once in a night »)
+- [x] 5.5 **The mandatory test of RG-12**: every scenario of « A private item is never looked at »; the line of `docs/dev/testing.md`
+- [x] 5.6 Scenarios of « A reel whose screen was read is never paid twice », the modified « A reel that has its transcript is never paid twice », « A screen read before an unavailable analysis is kept », « A screen reading leaves nothing behind », « A screen reading logs no content », « A screen text comes with the next sync »
+- [x] 5.7 `make test-backend` with `-race`. Docs: `docs/spec-v1.md` (« Reels Instagram », the night, the immediate analysis and its bounds, the line `reel screen`), `docs/runbook-nas.md` (the line `reel screen`, its reasons, what to do)
 
 ## 6. The request and the check
 
-- [ ] 6.1 `<ecran_ecrit>` and `<ecran_montre>` in both messages (D9), every other message byte for byte as before. Scenarios of « The item message of a reel carries what was read on its screen »
-- [ ] 6.2 `factcheck.Item.Screen` (D9): facts and inventions from the written part, never from the shown part, never a link. Scenarios of « A fiche is checked against what is written on screen »
+- [x] 6.1 `<ecran_ecrit>` and `<ecran_montre>` in both messages (D9), every other message byte for byte as before. Scenarios of « The item message of a reel carries what was read on its screen »
+- [x] 6.2 `factcheck.Item.Screen` (D9): facts and inventions from the written part, never from the shown part, never a link. Scenarios of « A fiche is checked against what is written on screen »
 
 ## 7. The prompts and their runs, with Ghislain's agreement
 
@@ -64,12 +64,12 @@ Tests first: each scenario's test is written, seen failing, then made to pass, a
 
 ## 8. The app
 
-- [ ] 8.1 `sources.ts` (pure): the line for each pair of outcomes, the cover, the null voice and screen, the reels whose analysis looks. Scenarios of « The fiche of a reel says what it was written from » (« A missing screen says why », « A screen outcome the app does not know is still said » and the unchanged ones)
-- [ ] 8.2 The line in `FicheScreen`. Scenarios: « A reel read, heard and looked at shows three sources », « A cover is named as such », « A reel without speech names its screen », « A reel looked at without a voice says nothing of the voice », « A fiche older than its screen does not claim it », « A reel without caption nor voice names its screen alone »
-- [ ] 8.3 The button and the sheet (D13), `transcriptPieces.ts` for each part. Scenarios of « The screen text of a reel can be read » and of the modified « The transcript of a reel can be read »
-- [ ] 8.4 The waiting line, `ANALYZE_TIMEOUT_MS` 450 000. Scenarios of the modified « An analysis that listens says it takes longer »
-- [ ] 8.5 A copy without the screen members. Scenario: « A copy synced before the update reads its reels without screen »
-- [ ] 8.6 Docs: `docs/spec-v1.md` (the fiche screen, the sheet), `docs/dev/conventions-app.md`, `docs/glossary.md`
+- [x] 8.1 `sources.ts` (pure): the line for each pair of outcomes, the cover, the null voice and screen, the reels whose analysis looks. Scenarios of « The fiche of a reel says what it was written from » (« A missing screen says why », « A screen outcome the app does not know is still said » and the unchanged ones)
+- [x] 8.2 The line in `FicheScreen`. Scenarios: « A reel read, heard and looked at shows three sources », « A cover is named as such », « A reel without speech names its screen », « A reel looked at without a voice says nothing of the voice », « A fiche older than its screen does not claim it », « A reel without caption nor voice names its screen alone »
+- [x] 8.3 The button and the sheet (D13), `transcriptPieces.ts` for each part. Scenarios of « The screen text of a reel can be read » and of the modified « The transcript of a reel can be read »
+- [x] 8.4 The waiting line, `ANALYZE_TIMEOUT_MS` 450 000. Scenarios of the modified « An analysis that listens says it takes longer »
+- [x] 8.5 A copy without the screen members. Scenario: « A copy synced before the update reads its reels without screen »
+- [x] 8.6 Docs: `docs/spec-v1.md` (the fiche screen, the sheet), `docs/dev/conventions-app.md`, `docs/glossary.md`
 
 ## 9. End
 

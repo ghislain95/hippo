@@ -252,7 +252,7 @@ func (r *Requests) Add(ctx context.Context, item store.AnalysisQueueItem) (added
 	out := &limitedWriter{w: io.NewOffsetWriter(r.segW, r.end), room: room}
 	buf := bufio.NewWriterSize(out, segmentBuffer)
 	r.pending = r.pending[:0]
-	length, prefix, err := r.write(ctx, buf, item, sources.Content, sources.Transcript)
+	length, prefix, err := r.write(ctx, buf, item, sources)
 	if err == nil {
 		err = buf.Flush()
 	}
@@ -283,8 +283,8 @@ func (r *Requests) Add(ctx context.Context, item store.AnalysisQueueItem) (added
 
 // write writes the request of item to w and returns its length and the length of its prefix
 // before the params.
-func (r *Requests) write(ctx context.Context, w *bufio.Writer, item store.AnalysisQueueItem, content, transcript *string) (length, prefix int64, err error) {
-	text, err := elementText(item, content, transcript)
+func (r *Requests) write(ctx context.Context, w *bufio.Writer, item store.AnalysisQueueItem, sources store.ItemSources) (length, prefix int64, err error) {
+	text, err := elementText(item, sources)
 	if err != nil {
 		return 0, 0, err
 	}

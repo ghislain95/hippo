@@ -253,8 +253,8 @@ func TestResults(t *testing.T) {
 			t.Fatalf("read %v, %v; want one result", results, errs)
 		}
 		got := results[0]
-		if got.CustomID != "01JITEM" || got.Kind != analysis.ResultSucceeded || got.StopReason != "tool_use" {
-			t.Errorf("result = %+v", got)
+		if got.CustomID != "01JITEM" || got.Kind != analysis.ResultSucceeded || got.StopReason != "tool_use" || got.Text != "" {
+			t.Errorf("result = %+v; want no text: a batch keeps only its tool calls", got)
 		}
 		if len(got.ToolCalls) != 1 || got.ToolCalls[0].Name != "classify_item" ||
 			string(got.ToolCalls[0].Input) != `{"title":"Un titre","tags":["go","testing"]}` {
