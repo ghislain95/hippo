@@ -207,6 +207,18 @@ func TestInventedNumbers(t *testing.T) {
 		"Image 3, 200 g de farine.":                "200",
 		"Image 3 - 200 g de farine.":               "200",
 		"1. On verse 40 ml.":                       "40",
+		"1. (8 s) Un écran sombre.":                "",
+		"(à 8 s) Un écran sombre.":                 "",
+		"4. Image 4 : ajout du citron.":            "",
+		"2. Les images 2 à 5 sont les mêmes.":      "",
+		"3. À partir de l'image 6, une bannière.":  "",
+		"Images 2-5 : une main.":                   "",
+		"4. Image 4 : ajout de 40 g de sel.":       "40",
+		"1. (8 g) de sel.":                         "8",
+		"Un four pendant (8 s).":                   "8",
+		"Image 3 et 200 g de farine.":              "200",
+		"Images 1, 200 g et 3 lampes.":             "200 3",
+		"2. Les images 2 à 5 montrent 40 g.":       "40",
 	} {
 		if got := strings.Join(inventedNumbers("", shown), " "); got != want {
 			t.Errorf("%q: %q, want %q", shown, got, want)

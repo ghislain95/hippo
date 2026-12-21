@@ -84,10 +84,13 @@ func selectVideos(names string) ([]video, error) {
 const pictureNumber = `\d+(?:\s*\(à\s*\d+\s*s\))?`
 
 var (
-	// ownNumber is how a line of the shown part names its pictures: « Image 3 (à 12 s) », « Images 1, 2
-	// et 3 : », « 3. », « 3 : », « 3) ». A number that starts a line otherwise is an amount: « 200 g ».
-	ownNumber = regexp.MustCompile(`(?i)^[\s*•-]*(?:images?\s*(?:` + pictureNumber + `(?:\s*(?:et|à|,|-|–)\s*` + pictureNumber + `)+[\s*]*:|` +
-		pictureNumber + `)|\d+[\s*]*[.:)](?:[\s*]|$))`)
+	// lineHead is how a line of the shown part is numbered, with the second of its picture or not:
+	// « 3. », « 3 : », « 3) », « 1. (8 s) ». A number that starts a line otherwise is an amount: « 200 g ».
+	lineHead = regexp.MustCompile(`(?i)^[\s*•-]*(?:\d+[\s*]*[.:)](?:[\s*]+|$))?(?:\((?:à\s*)?\d+\s*s\))?`)
+	// pictures is how a line names pictures, anywhere: « Image 3 (à 12 s) », « l'image 6 », « les
+	// images 2 à 5 », « Images 1, 2 et 3 ». What follows is an amount: « Image 3, 200 g ».
+	pictures = regexp.MustCompile(`(?i)\bimages\s*` + pictureNumber + `(?:\s*,\s*` + pictureNumber + `)*(?:\s*(?:et|à)\s*|[-–])` +
+		pictureNumber + `|\bimages?\s*` + pictureNumber)
 	number = regexp.MustCompile(`\d+(?:[.,]\d+)?`)
 )
 
@@ -97,13 +100,13 @@ func plain(text string) string {
 	return strings.ReplaceAll(strings.Join(strings.Fields(text), " "), "œ", "oe")
 }
 
-// inventedNumbers returns the numbers of the shown part that the written one does not hold, the number
-// of the picture that starts a line aside: the prompt allows there no quantity that is not written.
+// inventedNumbers returns the numbers of the shown part that the written one does not hold, the numbers
+// of the pictures aside: the prompt allows there no quantity that is not written.
 func inventedNumbers(written, shown string) []string {
 	known := number.FindAllString(written, -1)
 	var invented []string
 	for line := range strings.Lines(shown) {
-		for _, n := range number.FindAllString(ownNumber.ReplaceAllString(line, ""), -1) {
+		for _, n := range number.FindAllString(pictures.ReplaceAllString(lineHead.ReplaceAllString(line, ""), ""), -1) {
 			if !slices.Contains(known, n) {
 				invented = append(invented, n)
 			}
