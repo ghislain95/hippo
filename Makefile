@@ -167,6 +167,16 @@ try-edition: ## Play saved mornings through the edition, PAID (0.70 $ over all r
 		$(if $(filter-out 0,$(DRY_RUN)),-dry-run)); \
 	$(if $(filter-out 0,$(DRY_RUN)),,$(LOAD_LOCAL_ENV);) backend/bin/tryedition "$${args[@]}"
 
+# The trial of the reading of the screen of a reel calls the AI service too (reel-images, design D11),
+# on the fictional videos of backend/testdata/screen: 0.10 $ at most a run, a constant of the command
+# that MAX_USD only lowers. A dry run does not even load the local environment.
+.PHONY: try-screen
+try-screen: ## Play the reading of the screen of a reel on fictional videos, PAID (0.10 $ at most a run); free estimate with DRY_RUN=1 (VIDEOS, RUNS, MAX_USD)
+	@cd backend && go build -o bin/tryscreen ./cmd/tryscreen
+	@args=($${VIDEOS:+-videos "$$VIDEOS"} $${RUNS:+-runs "$$RUNS"} $${MAX_USD:+-max-usd "$$MAX_USD"} \
+		$(if $(filter-out 0,$(DRY_RUN)),-dry-run)); \
+	$(if $(filter-out 0,$(DRY_RUN)),,$(LOAD_LOCAL_ENV);) backend/bin/tryscreen "$${args[@]}"
+
 .PHONY: image
 image: ## Build the backend Docker image (hippo:local)
 	docker build --build-arg VERSION=$(VERSION) -t hippo:local backend

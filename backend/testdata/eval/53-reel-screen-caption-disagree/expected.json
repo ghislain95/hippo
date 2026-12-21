@@ -1,0 +1,33 @@
+{
+  "types": [
+    "recipe"
+  ],
+  "categories": [
+    "Cuisine"
+  ],
+  "content_ok": true,
+  "must_contain": [
+    "180",
+    "200",
+    "45",
+    "170",
+    "160",
+    "150",
+    "zeste"
+  ],
+  "must_not_contain": [
+    "190",
+    "glaçage",
+    "préchauffez",
+    "préchauffer",
+    "la légende dit",
+    "à vérifier dans la vidéo",
+    "vu à l'écran"
+  ],
+  "max_extra_sections": 0,
+  "max_missing_facts": 0,
+  "max_output_tokens": 2200,
+  "fiche_values": {
+    "cook_minutes": 45
+  }
+}

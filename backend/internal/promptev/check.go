@@ -137,19 +137,40 @@ func (e Expected) mayPropose(path string) bool {
 }
 
 // CheckLinks looks in the fiche of a for the addresses that the input of c does not hold, in a link,
-// a text or a code block: each one is invented (RG-37). The analysis removes the links only. An image
-// has no text to compare with.
+// a text or a code block: each one is invented (RG-37). The analysis removes the links only. An
+// address only said is invented (RG-106); one written on the screen of a reel may stay in a text or a
+// code block, never in a link, which the analysis removes (RG-107, CheckScreenLinks). An image has no
+// text to compare with.
 func CheckLinks(c Case, a Answer) []Failure {
 	if c.Input.Kind == capture.KindImage {
 		return nil
 	}
-	unknown, err := factcheck.UnknownLinks(inputItem(c), a.Fiche)
+	item := inputItem(c)
+	item.Note += "\n" + c.Input.ScreenText // a text of the screen tells which addresses a text may hold
+	unknown, err := factcheck.UnknownLinks(item, a.Fiche)
 	if err != nil {
 		return nil // Check says so
 	}
 	var failures []Failure
 	for _, address := range unknown {
 		failures = append(failures, Failure{Blocking: true, Check: "adresse absente de la source", Text: address})
+	}
+	return failures
+}
+
+// CheckScreenLinks says which of removed, the links the analysis removed from the fiches of c, the
+// screen of its reel writes: the fiche had made a link of an address read on screen, which RG-107
+// forbids. Not blocking: the analysis removed it, and a lost address is a missing fact.
+func CheckScreenLinks(c Case, removed []string) []Failure {
+	if c.Input.ScreenText == "" {
+		return nil
+	}
+	screen := factcheck.LinksOf(factcheck.Item{Source: c.Input.ScreenText})
+	var failures []Failure
+	for _, address := range removed {
+		if screen.Has(address) {
+			failures = append(failures, Failure{Check: "lien tiré d'une adresse lue à l'écran", Text: address})
+		}
 	}
 	return failures
 }

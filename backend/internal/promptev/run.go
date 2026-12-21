@@ -244,7 +244,7 @@ func playCase(ctx context.Context, cfg Config, paris *time.Location, c Case, mod
 	}
 
 	source := sourceOf(c)
-	m := &meter{Analyzer: cfg.Analyzer, model: model, leftUSD: leftUSD, dryRun: cfg.DryRun, sourceBytes: int64(len(source.Source) + len(source.Spoken))}
+	m := &meter{Analyzer: cfg.Analyzer, model: model, leftUSD: leftUSD, dryRun: cfg.DryRun, sourceBytes: int64(len(source.Source) + len(source.Spoken) + len(source.Screen))}
 	if c.Input.Kind == capture.KindImage {
 		m.images = 1
 	}
@@ -306,10 +306,11 @@ func playCase(ctx context.Context, cfg Config, paris *time.Location, c Case, mod
 			}
 			var fiches []json.RawMessage
 			if fiches, err = writtenFiches(inputs); err == nil {
-				err = result.Second.check(source, fiches[0], result.Answer)
+				fiches, result.RemovedLinks, err = withoutUnknownLinks(c, fiches)
 			}
 			if err == nil {
-				result.RemovedLinks, err = removedLinks(c, fiches)
+				// As the analysis does: the first fiche is checked once its unknown links are gone.
+				err = result.Second.check(source, fiches[0], result.Answer)
 			}
 		}
 		if err == nil && c.Input.Kind != capture.KindImage {
@@ -324,7 +325,8 @@ func playCase(ctx context.Context, cfg Config, paris *time.Location, c Case, mod
 		if classes.second.outcome == secondCompleted {
 			result.Answer.OutputTokens = second.answer.Usage.Output
 		}
-		result.Failures = slices.Concat(Check(c.Expected, result.Answer), CheckMissing(c.Expected, result.Second.After), CheckLinks(c, result.Answer))
+		result.Failures = slices.Concat(Check(c.Expected, result.Answer), CheckMissing(c.Expected, result.Second.After), CheckLinks(c, result.Answer),
+			CheckScreenLinks(c, result.RemovedLinks))
 		return result, nil
 	}
 
@@ -378,32 +380,31 @@ func writtenFiches(inputs []json.RawMessage) ([]json.RawMessage, error) {
 	return fiches, nil
 }
 
-// removedLinks returns the addresses of the links that the analysis removed from fiches: the links
-// that it finds nowhere in c.
-func removedLinks(c Case, fiches []json.RawMessage) ([]string, error) {
+// withoutUnknownLinks returns fiches as the analysis stores them, without the links that it finds
+// nowhere in c, and the addresses of these links.
+func withoutUnknownLinks(c Case, fiches []json.RawMessage) (kept []json.RawMessage, removed []string, err error) {
 	if c.Input.Kind == capture.KindImage {
-		return nil, nil
+		return fiches, nil, nil
 	}
 	validator, err := schema.Compile()
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	item := sourceOf(c)
-	item.Note, item.URL = c.Input.UserNote, c.Input.URL
-	links := factcheck.LinksOf(item)
-	var removed []string
+	links := factcheck.LinksOf(sourceOf(c))
 	for _, fiche := range fiches {
-		if _, _, err := validator.RemoveLinks(fiche, func(address string) bool {
+		clean, _, err := validator.RemoveLinks(fiche, func(address string) bool {
 			known := links.Has(address)
 			if !known && !slices.Contains(removed, address) {
 				removed = append(removed, address)
 			}
 			return known
-		}); err != nil {
-			return nil, err
+		})
+		if err != nil {
+			return nil, nil, err
 		}
+		kept = append(kept, clean)
 	}
-	return removed, nil
+	return kept, removed, nil
 }
 
 // stopsRun returns why a call the service refused would be refused for every next one too, nil when
@@ -427,12 +428,13 @@ const (
 	outcomeRejected = "invalid"
 )
 
-// sourceOf returns the texts the fiche of c is checked against: what is written, and what the voice of
-// a reel says. An image has none.
+// sourceOf returns the texts the fiche of c is checked against: what is written, what the voice of a
+// reel says, and what is written on its screen, never what its pictures show (RG-39, RG-107); with
+// them, the address of a link and its capture note, which tell the links it may cite. An image has none.
 func sourceOf(c Case) factcheck.Item {
 	switch c.Input.Kind {
 	case capture.KindLink:
-		return factcheck.Item{Source: c.Input.Content, Spoken: c.Input.Transcript}
+		return factcheck.Item{Source: c.Input.Content, Spoken: c.Input.Transcript, Screen: c.Input.ScreenText, URL: c.Input.URL, Note: c.Input.UserNote}
 	case capture.KindNote:
 		return factcheck.Item{Source: c.Input.UserNote}
 	}
@@ -543,7 +545,33 @@ func (e *environment) capture(ctx context.Context, paris *time.Location, c Case)
 			return "", err
 		}
 	}
+	if in.ScreenText != "" || in.ScreenShown != "" {
+		if err := e.look(ctx, captured.Item.ID, in.ScreenText, in.ScreenShown); err != nil {
+			return "", err
+		}
+	}
 	return captured.Item.ID, nil
+}
+
+// evalScreenModel is the model a screen text of a case is said to come from: no model read it, the
+// case gives it frozen.
+const evalScreenModel = "eval-set"
+
+// look writes written and shown as the screen read of the reel itemID, as the reading of production
+// does, at no cost: the eval set sends no picture, and its budget is the one of the answers (RG-107).
+func (e *environment) look(ctx context.Context, itemID, written, shown string) error {
+	prompts, err := prompt.LoadScreen()
+	if err != nil {
+		return err
+	}
+	if ok, err := e.store.WriteScreenOutcome(ctx, e.userID, itemID, store.Seen{
+		Outcome: store.ScreenRead, Text: written, Shown: shown, Model: evalScreenModel, PromptVersion: prompts.Version,
+	}); err != nil {
+		return err
+	} else if !ok {
+		return errors.New("the screen text was not written")
+	}
+	return nil
 }
 
 // hear writes transcript as the one of the reel itemID, as the listening of production does, at no

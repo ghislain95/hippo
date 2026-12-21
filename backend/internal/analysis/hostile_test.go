@@ -54,7 +54,7 @@ func hostileFiche(t testing.TB, template, text, address string) json.RawMessage 
 // in fiches of each of templates.
 func exercise(t testing.TB, v *schema.Validator, templates []string, source, title, note, url, first, second, address string) {
 	t.Helper()
-	item := factcheck.Item{Source: source, Title: title, Note: note, URL: url}
+	item := factcheck.Item{Source: source, Screen: second + "\n" + address + " " + source, Title: title, Note: note, URL: url}
 	links := factcheck.LinksOf(item)
 	for _, a := range []string{address, "https://" + address, url, source} {
 		links.Has(a)

@@ -23,5 +23,6 @@ make lint-backend    # golangci-lint run
 make fmt             # formate le Go (gofumpt, goimports) et l'appli
 make eval-prompt DRY_RUN=1   # estime le coût du jeu de test du prompt, sans clé ni envoi ; sans DRY_RUN : payant, sur accord (/eval-prompt)
 make try-edition DRY_RUN=1 ARTICLES=… MORNINGS="2026-12-15 2026-12-16" [FOLLOW=3] [DISMISS=6]   # estime un essai de l'édition du matin ; sans DRY_RUN : payant, 0,70 $ au plus pour tous les essais réunis (accord de Ghislain du 19 décembre 2026), OUT=… pour le rapport
+make try-screen DRY_RUN=1   # estime l'essai de la lecture de l'écran d'un reel, sur des vidéos fictives ; sans DRY_RUN : payant, 0,10 $ au plus par passage, sur accord
 make generate        # api.gen.go et schéma de fiches assemblé
 ```

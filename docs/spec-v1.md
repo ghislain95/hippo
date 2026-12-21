@@ -1119,9 +1119,9 @@ Mise en œuvre de RG-35, avec RG-12, RG-80, RG-81 et RG-90 (change `haiku-5-5`, 
 Mise en œuvre de RG-37 (change `haiku-5-5`, décembre 2026), sans IA ni E/S : `schema.RemoveLinks` et `factcheck.Links`.
 
 - **Quand** : avant l'écriture de toute fiche d'un lien ou d'une note, première ou seconde, et avant la comparaison des deux. Le texte de recherche suit la fiche enregistrée. Les liens d'une image restent : il n'y a pas de texte à comparer.
-- **Adresses gardées** : celles du contenu et de la note de capture, avec ou sans `https://`, celle de l'élément, et la racine de son site. `http` ou `https`, `www.`, la barre finale, la ponctuation qui suit, la casse de l'hôte et l'encodage (`/Café`, `/Caf%C3%A9`) ne comptent pas. Pour l'adresse de l'élément seulement, les paramètres de tracking et le fragment non plus (RG-05). Une partie d'une adresse plus longue n'est pas la même adresse, et une adresse sans hôte (`https:///docs`) n'en est pas une. **La transcription d'un reel n'en donne aucune** : une adresse seulement dite reste dans le texte (RG-106).
+- **Adresses gardées** : celles du contenu et de la note de capture, avec ou sans `https://`, celle de l'élément, et la racine de son site. `http` ou `https`, `www.`, la barre finale, la ponctuation qui suit, la casse de l'hôte et l'encodage (`/Café`, `/Caf%C3%A9`) ne comptent pas. Pour l'adresse de l'élément seulement, les paramètres de tracking et le fragment non plus (RG-05). Une partie d'une adresse plus longue n'est pas la même adresse, et une adresse sans hôte (`https:///docs`) n'en est pas une. **La transcription d'un reel et ce qui est écrit à son écran n'en donnent aucune** : une adresse seulement dite, ou seulement lue à l'écran, reste dans le texte (RG-106, RG-107).
 - **Retrait** : l'entrée de `links` disparaît ; `resource.url` et `place.website` passent à `null`. Les champs qui sont des liens sont lus dans le schéma de la fiche (motif `^https?://`) ; un test échoue si un schéma ajoute un lien sans ce motif.
-- **Pas touchée** : une adresse dans un texte ou un bloc de code. Le [jeu de test](prompt/eval-set.md#contrôles-automatiques-bloquants) la signale, et une seconde fiche qui en ajoute une est refusée.
+- **Pas touchée** : une adresse dans un texte ou un bloc de code. Le [jeu de test](prompt/eval-set.md#contrôles-automatiques-bloquants) la signale, et une seconde fiche qui en ajoute une est refusée, sauf une adresse lue à l'écran d'un reel.
 - L'extraction ne garde pas la cible des liens d'une page : seules survivent les adresses écrites en toutes lettres et celle de l'élément.
 - **Logs** : le nombre de liens retirés (`removed_links`), jamais leurs adresses.
 
@@ -1138,9 +1138,10 @@ Mise en œuvre de RG-39, avec RG-12, RG-14, RG-37, RG-41, RG-61, RG-62, RG-64, R
 
 **Faits et passages manquants**
 
-- Faits : les nombres et versions, les options (`--option`, `-Xmx512m`), les noms à points, les noms `snake_case` et `CLÉ=valeur` du contenu, et de la transcription d'un reel (RG-106). Présents s'ils sont dans un texte ou un nombre de la fiche, ou dans le titre, quelle que soit l'écriture : séparateurs français ou anglais, nombre en lettres, même long (« cent quatre-vingts » vaut 180), heures en minutes.
+- Faits : les nombres et versions, les options (`--option`, `-Xmx512m`), les noms à points, les noms `snake_case` et `CLÉ=valeur` du contenu, de la transcription d'un reel (RG-106) et de ce qui est écrit à son écran (RG-107). Présents s'ils sont dans un texte ou un nombre de la fiche, ou dans le titre, quelle que soit l'écriture : séparateurs français ou anglais, nombre en lettres, même long (« cent quatre-vingts » vaut 180), heures en minutes.
+- Une adresse que seul l'écran d'un reel écrit est aussi un fait (RG-107), puisque son lien est toujours retiré : avec `https://`, `www.`, ou sans l'un ni l'autre si un chemin la suit. Présente si un texte, un bloc de code ou le titre l'écrit, avec ou sans `https://`. Pas une adresse que la légende ou la note de capture donne, ni une adresse seulement dite, ni une adresse de plus de 150 octets.
 - Écartés : les passages qui ne sont qu'une date, un temps de lecture, une note ou un compte (avis, commentaires, commits ; branches, tags, releases, étoiles, forks, observateurs et contributeurs d'un dépôt de code), la ligne des parts de langages d'un dépôt (« Languages: Java 97.8 %, Shell 2.2 % »), les phrases qui renvoient à d'autres pages (« À lire aussi… », « Vous aimerez aussi… », « Voir aussi : … »), sauf si elles contiennent une option, un nom de code ou `CLÉ=valeur`, les numéros d'une liste ou d'une étape, emojis numérotés compris (`1️⃣`).
-- 40 passages de 300 caractères au plus partent à l'IA, dans l'ordre du contenu, puis de la transcription.
+- 40 passages de 300 caractères au plus partent à l'IA, dans l'ordre du contenu, puis de la transcription, puis de l'écran.
 
 **Requête** : même modèle, même outil, même réflexion, même système que la première ; plafond de 18 000 tokens ; un message de quatre blocs, cinq avec la transcription d'un reel ([format](prompt/system-prompt.md#message-utilisateur--la-seconde-passe)).
 
@@ -1150,7 +1151,7 @@ Mise en œuvre de RG-39, avec RG-12, RG-14, RG-37, RG-41, RG-61, RG-62, RG-64, R
 
 1. elle a le même template que la première fiche (le type a pu être corrigé à la main) ;
 2. elle apporte au moins un fait manquant et garde tous les faits du contenu que la première avait ;
-3. elle n'a aucun nombre ni mot de code absent du contenu et de la première fiche, et, dans un texte ou un bloc de code, aucune adresse absente de la première fiche et des [adresses gardées](#liens-absents-de-la-source) (RG-37) ;
+3. elle n'a aucun nombre ni mot de code absent du contenu et de la première fiche, et, dans un texte ou un bloc de code, aucune adresse absente de la première fiche, des [adresses gardées](#liens-absents-de-la-source) et de l'écran du reel (RG-37, RG-107) ;
 4. aucune liste de premier niveau n'est plus courte, aucun champ rempli n'est vidé, chaque bloc de code est encore entier, et le texte de recherche n'est pas plus court.
 
 Sinon la première fiche reste. Il n'y a jamais de troisième passe.

@@ -6,8 +6,8 @@ Tests first: each scenario's test is written, seen failing, then made to pass, a
 
 ## 1. Rules, decision, contract, build
 
-- [ ] 1.1 `docs/metier.md`: RG-107 added; RG-12, RG-20, RG-33, RG-37, RG-39, RG-63, RG-81, RG-92, RG-104, RG-105 and RG-106 amended, with the wording of design.md once Ghislain has read it
-- [ ] 1.2 ADR-0050 (written by `architect`): number checked against `main` and the open pull requests; the statuses of ADR-0008 and ADR-0047 and the index; `docs/glossary.md` (design, Vocabulary); `make check-docs`
+- [x] 1.1 `docs/metier.md`: RG-107 added; RG-12, RG-20, RG-33, RG-37, RG-39, RG-63, RG-81, RG-92, RG-104, RG-105 and RG-106 amended, with the wording of design.md once Ghislain has read it
+- [x] 1.2 ADR-0050 (written by `architect`): number checked against `main` and the open pull requests; the statuses of ADR-0008 and ADR-0047 and the index; `docs/glossary.md` (design, Vocabulary); `make check-docs`
 - [x] 1.3 `api/openapi.yaml` (D12): `ReelSources` with its four new required members and `voice` nullable, the descriptions of `Item` and `analyzeItem` (the wait), the next minor version; `make generate`, `make lint-api`, `make check-generated`
 - [x] 1.4 The least that keeps both sides compiling: `internal/httpapi/items.go` answers the new members null and false; the complete items of the app's tests carry them; the app reads a null `voice` without crashing
 - [x] 1.5 The build without assembly (D1, D15): `gen2brain/h264` v0.1.3 and `gen2brain/demux` v0.1.2 in `go.mod`; `-tags noasm` in the `Makefile`, `backend/Dockerfile`, `.golangci.yml` (`run.build-tags`) and CI; `internal/framegrab/noasm_required.go`; seen failing: `go build ./...` without the tag stops on `buildWithTagNoasm`. The `depguard` rules: `gen2brain/h264` and `demux` in `framegrab` only, `h265` in `imagecopy` only, `x/image` in both, `framegrab-sends-nothing`. Docs: `docs/dev/conventions-backend.md` (« Organisation », « Processus enfants »), `backend/CLAUDE.md`
@@ -53,12 +53,12 @@ Tests first: each scenario's test is written, seen failing, then made to pass, a
 
 ## 7. The prompts and their runs, with Ghislain's agreement
 
-- [ ] 7.1 **Stop: Q1 of design.md answered by Ghislain** (the voice and the screen disagree); the answer in design.md, RG-107 and case 59
-- [ ] 7.2 `screen_text` and `screen_shown` in `input.json` (`internal/promptev`), kept by the store as a real screen text; cases 51 to 59 exactly as D11 says, written before any run; `docs/prompt/eval-set.md`; « vu à l'écran » among the exceptions of `TestCommittedCases`
-- [ ] 7.3 `prompt-engineer`: analysis prompt version 12, its history, the message, the description of `content_ok` (D10); `make generate`; the golden file of the wire schema; the tests that name the version; `docs/prompt/README.md` (the structure of a request, the screen calls)
-- [ ] 7.4 `cmd/tryscreen` and `make try-screen` (D11): the real child and the real calls on the fictional videos, a report, `MAX_USD`; `DRY_RUN=1` gives its estimate without a key
-- [ ] 7.5 `code-reviewer` on the prompts, the cases and the harness, before any paid run
-- [ ] 7.6 **Stop: Ghislain's agreement on the amount, 0.60 $ at most** (0.10 $ for `make try-screen`, 0.50 $ for `/eval-prompt`). Refused: stop and ask
+- [x] 7.1 **Stop: Q1 of design.md answered by Ghislain** (the voice and the screen disagree); the answer in design.md, RG-107 and case 59
+- [x] 7.2 `screen_text` and `screen_shown` in `input.json` (`internal/promptev`), kept by the store as a real screen text; cases 51 to 59 exactly as D11 says, written before any run; `docs/prompt/eval-set.md`; « vu à l'écran » among the exceptions of `TestCommittedCases`
+- [x] 7.3 `prompt-engineer`: analysis prompt version 12, its history, the message, the description of `content_ok` (D10); `make generate`; the golden file of the wire schema; the tests that name the version; `docs/prompt/README.md` (the structure of a request, the screen calls)
+- [x] 7.4 `cmd/tryscreen` and `make try-screen` (D11): the real child and the real calls on the fictional videos, a report, `MAX_USD`; `DRY_RUN=1` gives its estimate without a key
+- [x] 7.5 `code-reviewer` on the prompts, the cases and the harness, before any paid run
+- [x] 7.6 **Stop: Ghislain's agreement on the amount, 0.60 $ at most** (0.10 $ for `make try-screen`, 0.50 $ for `/eval-prompt`). Refused: stop and ask
 - [ ] 7.7 `make try-screen`, three plays of each video, `MAX_USD=0.10`; read the report against D11; a wording changed means the run again, within the amount
 - [ ] 7.8 `/eval-prompt`: `DRY_RUN=1`, then cases 1 to 39 and 48 to 59 three times; then cases 40 to 47 three times, the wording final; the results in design.md, the reports committed
 

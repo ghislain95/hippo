@@ -1,0 +1,26 @@
+{
+  "types": [
+    "tip",
+    "tutorial"
+  ],
+  "categories": [
+    "Plantes"
+  ],
+  "content_ok": true,
+  "must_contain": [
+    "vu à l'écran",
+    "3",
+    "5",
+    "volume",
+    "filtr",
+    "terreau"
+  ],
+  "must_not_contain": [
+    "10 volumes",
+    "cuillère",
+    "zerodechet"
+  ],
+  "max_extra_sections": 0,
+  "max_missing_facts": 0,
+  "max_output_tokens": 1500
+}

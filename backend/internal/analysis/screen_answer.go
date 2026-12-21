@@ -139,6 +139,13 @@ func readAnswer(answer string, cut bool) (written, shown string) {
 	return screenPart(written, MaxScreenText), screenPart(shown, MaxScreenShown)
 }
 
+// KeptScreen returns the written and the shown parts of a reading as Hippo keeps them: cleaned, their
+// tags neutralised, bounded (design D9). A case of the eval set gives them as kept already
+// (internal/promptev): one that KeptScreen would change is no screen text Hippo could send.
+func KeptScreen(written, shown string) (keptWritten, keptShown string) {
+	return screenPart(written, MaxScreenText), screenPart(shown, MaxScreenShown)
+}
+
 // screenPart is text as it is kept (RG-24): valid, without control nor format characters but line
 // breaks, the signs « < » and « > » of full width or small made plain, its tags neutralised, trimmed,
 // and cut at the last whole line within bound characters, else after a word, else at the bound. A

@@ -1,0 +1,12 @@
+{
+  "kind": "link",
+  "url": "https://www.instagram.example/reel/DqR5sJ8mXb1/",
+  "site_name": "Instagram",
+  "title": "Mes notes, chez moi, sans abonnement 🤫",
+  "extraction": "full",
+  "truncated": false,
+  "content": "Mes notes, chez moi, sans abonnement 🤫\n\nToute l'installation est dans la vidéo 👆\n\n#dev #selfhosted",
+  "transcript": "Mes notes ne quittent plus la maison. Tu ouvres ton terminal, tu colles ce lien, puis tu tapes les commandes dans l'ordre. À la fin, ton serveur de notes tourne tout seul. Le guide complet est sur la page que tu vois en haut. Abonne-toi pour la suite.",
+  "screen_text": "Moussaillon, tes notes chez toi\nGuide : moussaillon.example/premiers-pas\n$ curl -fsSL https://moussaillon.example/install.sh | sh\n$ moussaillon init --dossier notes\n$ moussaillon config set port 8420\n$ moussaillon backup --toutes-les 6h\n$ moussaillon start --fond",
+  "screen_shown": "Image 1 : un terminal ouvert sur un écran d'ordinateur.\nImage 2 : les commandes s'ajoutent l'une sous l'autre."
+}

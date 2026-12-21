@@ -41,7 +41,8 @@ type Verdict struct {
 // Compare tells whether second, a fiche completed from source, may replace first, the stored one
 // (RG-39). It may when it has the same template, adds a missing fact, loses none that first held,
 // invents none nor any link (RG-37), and shortens nothing. The stored title, which the replacement
-// does not change, counts for both. The caller has validated second against its schema.
+// does not change, counts for both. The caller has validated second against its schema, and removed
+// its links that Links does not have: an address read on screen is then in its texts only.
 func Compare(item Item, first, second Fiche) (Verdict, error) {
 	old, err := readFiche(first.JSON)
 	if err != nil {
@@ -51,12 +52,13 @@ func Compare(item Item, first, second Fiche) (Verdict, error) {
 	if err != nil {
 		return Verdict{}, err
 	}
-	source := item.facts()
-	facts, known := scan(source)
+	source, facts, known := item.readFacts()
 	_, before := scan(item.Title + "\n" + old.text)
+	before.holdAddresses(item.Title+"\n"+old.prose, facts)
 	written, after := scan(completed.text)
 	_, stored := scan(item.Title)
 	maps.Copy(after, stored)
+	after.holdAddresses(item.Title+"\n"+completed.prose, facts)
 
 	_, lacked := missing(source, facts, before)
 	left, lacks := missing(source, facts, after)
@@ -104,8 +106,9 @@ func invents(written []fact, source, first keys) bool {
 func isKnown(f fact, known keys) bool { return known.holds(f) || known.hasAll(f.pieces) }
 
 // inventsLink tells whether the text of a completed fiche has a link that neither item nor the
-// first fiche has.
+// first fiche has. A text may hold an address read on screen, which a link may not.
 func inventsLink(item Item, first, completed string) bool {
+	item.Note += "\n" + item.Screen
 	links := LinksOf(item)
 	links.addAll(first)
 	return len(links.missingFrom(completed)) > 0

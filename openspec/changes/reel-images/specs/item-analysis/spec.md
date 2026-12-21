@@ -26,7 +26,7 @@ The request of a reel whose screen was read SHALL carry, after its content and i
 - **THEN** its message holds the same `<ecran_ecrit>` as the analysis, and the missing passage
 
 ### Requirement: A fiche is checked against what is written on screen
-The check of the fiche of a reel SHALL count the figures, versions, options and commands written on its screen as facts the fiche may hold and should not lose, like its transcript; what is shown SHALL be neither. An address that is only written on screen SHALL never stay a link of the fiche (RG-37, RG-39, RG-107).
+The check of the fiche of a reel SHALL count the figures, versions, options and commands written on its screen as facts the fiche may hold and should not lose, like its transcript; what is shown SHALL be neither. An address that is only written on screen SHALL never stay a link of the fiche, and SHALL be a missing fact when no text nor code block of the fiche writes it, with or without its scheme (RG-37, RG-39, RG-107).
 
 #### Scenario: A figure only written on screen is missing
 - **GIVEN** an analysed reel whose screen text alone holds `--keep-originals`, and whose fiche lacks it
@@ -47,6 +47,11 @@ The check of the fiche of a reel SHALL count the figures, versions, options and 
 - **GIVEN** a reel whose screen text alone holds `depot.example/grivelle`, and an answer whose fiche links it
 - **WHEN** the fiche is written
 - **THEN** the link is removed, and its address is a missing passage
+
+#### Scenario: An address read on screen comes back as a text
+- **GIVEN** a reel whose screen text alone holds `https://depot.example/grivelle`, an answer whose fiche holds it in a link only, and a second pass that writes it in a text
+- **WHEN** the reel is analysed
+- **THEN** the address is a missing passage of the second pass, and the fiche kept holds it in its text and in no link
 
 #### Scenario: An address of the caption stays a link when the screen shows it too
 - **GIVEN** a reel whose caption and screen text both hold `https://depot.example/grivelle`, and an answer whose fiche links it

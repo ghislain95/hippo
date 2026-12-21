@@ -2,4 +2,5 @@ bin/
 coverage.*
 *.test
 testdata/eval/reports/
+testdata/screen/reports/
 CLAUDE.md

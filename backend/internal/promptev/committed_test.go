@@ -13,8 +13,9 @@ import (
 )
 
 // askedByThePrompt are the words that a fiche must hold because the prompt asks for them, whatever the
-// input says: the mark of a doubtful quantity (reel-voice design D10).
-var askedByThePrompt = []string{"à vérifier dans la vidéo"}
+// input says: the mark of a doubtful quantity (reel-voice design D10), and the one of an amount only
+// seen on screen (reel-images design D10).
+var askedByThePrompt = []string{"à vérifier dans la vidéo", "vu à l'écran"}
 
 // TestCommittedCases checks the fictional cases of the repository without any call: a case that
 // cannot be played, or that expects what its own input does not hold, is found here, not during
@@ -73,7 +74,7 @@ func TestCommittedCases(t *testing.T) {
 				}
 			}
 			if c.Input.Kind != "image" {
-				source := strings.Join([]string{c.Input.URL, c.Input.SiteName, c.Input.Title, c.Input.Content, c.Input.Transcript, c.Input.UserNote}, "\n")
+				source := strings.Join([]string{c.Input.URL, c.Input.SiteName, c.Input.Title, c.Input.Content, c.Input.Transcript, c.Input.ScreenText, c.Input.ScreenShown, c.Input.UserNote}, "\n")
 				for _, text := range c.Expected.MustContain {
 					if slices.Contains(askedByThePrompt, text) {
 						continue

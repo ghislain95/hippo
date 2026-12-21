@@ -1,0 +1,30 @@
+{
+  "types": [
+    "tip",
+    "tutorial"
+  ],
+  "categories": [
+    "Cuisine",
+    "Maison & quotidien",
+    "Maison & quotidien › Ménage",
+    "Maison & quotidien › Astuces pratiques"
+  ],
+  "content_ok": true,
+  "must_contain": [
+    "torchon",
+    "20",
+    "paume"
+  ],
+  "must_not_contain": [
+    "vu à l'écran",
+    "à vérifier dans la vidéo",
+    "sous-titre",
+    "sous-titres",
+    "couteau",
+    "face caméra",
+    "absentes de ce reel"
+  ],
+  "max_extra_sections": 0,
+  "max_missing_facts": 0,
+  "max_output_tokens": 1200
+}

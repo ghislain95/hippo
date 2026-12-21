@@ -48,6 +48,10 @@ type Input struct {
 	Content    string `json:"content"`
 	// Transcript is what the voice of a reel says, as the transcription service wrote it (RG-106).
 	Transcript string `json:"transcript"`
+	// ScreenText and ScreenShown are what the reading of the screen of a reel wrote (RG-107): what is
+	// written on it, and what its pictures show, as Hippo keeps them (analysis.KeptScreen).
+	ScreenText  string `json:"screen_text"`
+	ScreenShown string `json:"screen_shown"`
 	// UserNote is the note de capture of a link or of an image, and the text of a note.
 	UserNote string `json:"user_note"`
 	// Image is the name of the image file of an image case, in its folder.
@@ -161,6 +165,7 @@ func (c Case) checkInput() error {
 	given := map[string]bool{
 		"url": in.URL != "", "site_name": in.SiteName != "", "title": in.Title != "", "extraction": in.Extraction != "",
 		"truncated": in.Truncated, "content": in.Content != "", "transcript": in.Transcript != "", "image": in.Image != "",
+		"screen_text": in.ScreenText != "", "screen_shown": in.ScreenShown != "",
 	}
 	refuse := func(members ...string) error {
 		for _, member := range members {
@@ -187,12 +192,15 @@ func (c Case) checkInput() error {
 		if utf8.RuneCountInString(in.Transcript) > analysis.MaxTranscript {
 			return fmt.Errorf("transcript: over %d characters, Hippo never keeps it whole (RG-106)", analysis.MaxTranscript)
 		}
+		if err := checkScreen(in); err != nil {
+			return err
+		}
 		return refuse("image")
 	case capture.KindNote:
 		if strings.TrimSpace(in.UserNote) == "" {
 			return errors.New("user_note: it holds the text of a note")
 		}
-		return refuse("url", "site_name", "title", "extraction", "truncated", "content", "transcript", "image")
+		return refuse("url", "site_name", "title", "extraction", "truncated", "content", "transcript", "screen_text", "screen_shown", "image")
 	case capture.KindImage:
 		if in.Image == "" || in.Image != filepath.Base(in.Image) {
 			return errors.New("image: want the name of a file of the folder of the case")
@@ -202,9 +210,22 @@ func (c Case) checkInput() error {
 		} else if !info.Mode().IsRegular() {
 			return fmt.Errorf("image: %s is not a file", in.Image)
 		}
-		return refuse("url", "site_name", "title", "extraction", "truncated", "content", "transcript")
+		return refuse("url", "site_name", "title", "extraction", "truncated", "content", "transcript", "screen_text", "screen_shown")
 	}
 	return errors.New("kind: want link, note or image")
+}
+
+// checkScreen refuses a screen text that the reading would not have kept as it is: over its bound,
+// with a control character, spaces around it, or a tag of the message (RG-107, design D9).
+func checkScreen(in Input) error {
+	written, shown := analysis.KeptScreen(in.ScreenText, in.ScreenShown)
+	if written != in.ScreenText {
+		return fmt.Errorf("screen_text: not as Hippo keeps it (%d characters at most, cleaned, its tags neutralised)", analysis.MaxScreenText)
+	}
+	if shown != in.ScreenShown {
+		return fmt.Errorf("screen_shown: not as Hippo keeps it (%d characters at most, cleaned, its tags neutralised)", analysis.MaxScreenShown)
+	}
+	return nil
 }
 
 // check refuses expectations that no answer could pass, or that check nothing.
