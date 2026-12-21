@@ -26,7 +26,7 @@ func TestCachedGrabIsTheRealOne(t *testing.T) {
 		t.Fatal(err)
 	}
 	limits := framegrab.DefaultLimits()
-	limits.Timeout = 5 * time.Minute
+	limits.Timeout, limits.SoftStop = 5*time.Minute, framegrab.MaxSoftStop
 	type grab struct {
 		frames          []framegrab.Frame
 		seconds         float64

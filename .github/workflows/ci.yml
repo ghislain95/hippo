@@ -148,6 +148,9 @@ jobs:
       - name: Test (unit and integration on a real SQLite, race detector)
         if: matrix.part != 'lint-build'
         run: make test-backend
+      - name: Test the bounds of production (without the race detector)
+        if: matrix.part == 'lint-build'
+        run: make test-backend-bounds
       - name: Build
         if: matrix.part == 'lint-build'
         run: make build-backend

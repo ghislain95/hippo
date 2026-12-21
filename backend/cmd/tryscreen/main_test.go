@@ -9,6 +9,7 @@ import (
 	"strings"
 	"syscall"
 	"testing"
+	"time"
 
 	"github.com/ghislain95/hippo/backend/internal/analysis"
 	"github.com/ghislain95/hippo/backend/internal/analysis/analysistest"
@@ -60,8 +61,10 @@ func tryOut(t *testing.T, service *analysistest.Analyzer, args ...string) (out, 
 	if service != nil {
 		key = "key-of-the-test"
 	}
+	limits := framegrab.DefaultLimits() // with more time: the decoding is slow under the race detector
+	limits.Timeout, limits.SoftStop = 5*time.Minute, framegrab.MaxSoftStop
 	var stdout bytes.Buffer
-	err = run(context.Background(), append([]string{"-dir", dir}, args...), func(string) string { return key }, &stdout,
+	err = run(context.Background(), append([]string{"-dir", dir}, args...), func(string) string { return key }, &stdout, limits,
 		func(string) (analysis.Analyzer, error) { return service, nil })
 	reports, globErr := filepath.Glob(filepath.Join(dir, "reports", "*.md"))
 	if globErr != nil {

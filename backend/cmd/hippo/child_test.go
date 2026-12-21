@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/ghislain95/hippo/backend/internal/capture/imagetest"
 	"github.com/ghislain95/hippo/backend/internal/extraction"
@@ -98,7 +99,9 @@ func TestGrabFramesCommand(t *testing.T) {
 		}
 		defer func() { _ = files.Close() }()
 
-		grabber := framegrab.NewGrabber([]string{os.Args[0], framegrab.ChildCommand}, files, framegrab.DefaultLimits())
+		limits := framegrab.DefaultLimits()
+		limits.Timeout, limits.SoftStop = 5*time.Minute, framegrab.MaxSoftStop
+		grabber := framegrab.NewGrabber([]string{os.Args[0], framegrab.ChildCommand}, files, limits)
 		res, err := grabber.Grab(context.Background(), video)
 		if err != nil || res.Reason != framegrab.ReasonOK || len(res.Frames) != 4 || res.Sheets != 1 {
 			t.Errorf("Grab: %+v, %v; want ok, four frames on one sheet", res, err)

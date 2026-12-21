@@ -55,9 +55,7 @@ type TrialReading struct {
 
 // Video reads the screen of video.
 func (t ScreenTrial) Video(ctx context.Context, video *os.File) (reading TrialReading, err error) {
-	grabbing, cancel := context.WithTimeout(ctx, framegrab.Timeout)
-	grabbed, err := t.Frames.Grab(grabbing, video)
-	cancel()
+	grabbed, err := t.Frames.Grab(ctx, video) // the grabber bounds its time itself
 	defer func() { err = errors.Join(err, grabbed.Close()) }()
 	if err != nil {
 		return reading, fmt.Errorf("take the frames: %w", err)

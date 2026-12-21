@@ -218,7 +218,7 @@ func newReelFixture(t *testing.T, change ...func(*voiceBounds)) *reelFixture {
 func newReelFixtureAt(t *testing.T, dbPath string, change ...func(*voiceBounds)) *reelFixture {
 	t.Helper()
 	limits := framegrab.DefaultLimits()
-	limits.Timeout = 5 * time.Minute // under the race detector, the decoding is slow
+	limits.Timeout, limits.SoftStop = 5*time.Minute, framegrab.MaxSoftStop // under the race detector, the decoding is slow
 	bounds := voiceBounds{reel: 10 * time.Minute, client: 5 * time.Minute, screen: 20 * time.Minute, grab: 5 * time.Minute, grabLimits: limits}
 	for _, c := range change {
 		c(&bounds)

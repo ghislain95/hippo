@@ -58,6 +58,9 @@ const (
 	Timeout = 60 * time.Second
 	// SoftStop is how long the child decodes before it stops by itself and keeps the frames it has.
 	SoftStop = 45 * time.Second
+	// MaxSoftStop is the longest soft stop the child accepts: SoftStop, but for tests under the race
+	// detector, whose decoding is many times slower and must not end as a partial one.
+	MaxSoftStop = SoftStop * slowdown
 	// MaxFramesBytes and MaxSheetsBytes bound the two files the child writes.
 	MaxFramesBytes = 128 << 20
 	MaxSheetsBytes = 16 << 20
@@ -108,7 +111,7 @@ type request struct {
 
 func (r request) valid() bool {
 	return r.MemoryLimit > 0 && r.MemoryLimit <= ChildMemoryLimit &&
-		r.SoftStopMS > 0 && r.SoftStopMS <= SoftStop.Milliseconds() &&
+		r.SoftStopMS > 0 && r.SoftStopMS <= MaxSoftStop.Milliseconds() &&
 		r.FramesLimit > 0 && r.FramesLimit <= MaxFramesBytes &&
 		r.SheetsLimit > 0 && r.SheetsLimit <= MaxSheetsBytes
 }

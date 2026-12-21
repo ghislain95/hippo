@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/ghislain95/hippo/backend/internal/analysis/prompt"
 	"github.com/ghislain95/hippo/backend/internal/extraction"
@@ -34,7 +35,7 @@ func grabbedFixture(t *testing.T, name string) *framegrab.Result {
 	}
 	t.Cleanup(func() { _ = video.Close() })
 	limits := framegrab.DefaultLimits()
-	limits.Timeout, limits.SoftStop = 0, 0
+	limits.Timeout, limits.SoftStop = 5*time.Minute, framegrab.MaxSoftStop
 	got, err := framegrab.NewGrabber([]string{os.Args[0], framegrab.ChildCommand}, tmp, limits).Grab(t.Context(), video)
 	if err != nil || got.Reason != framegrab.ReasonOK {
 		t.Fatalf("Grab(%s) = %+v, %v", name, got, err)

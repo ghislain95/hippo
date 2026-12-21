@@ -161,7 +161,7 @@ func video(t testing.TB, name string) *os.File {
 // not fail on a loaded machine, nor under the race detector.
 func patientLimits() framegrab.Limits {
 	limits := framegrab.DefaultLimits()
-	limits.Timeout = 10 * time.Minute
+	limits.Timeout, limits.SoftStop = 10*time.Minute, framegrab.MaxSoftStop
 	return limits
 }
 
@@ -293,7 +293,7 @@ func TestGrabber(t *testing.T) {
 		"memory": func(l *framegrab.Limits) { l.Memory = framegrab.ChildMemoryLimit + 1 },
 		"frames": func(l *framegrab.Limits) { l.FramesBytes = framegrab.MaxFramesBytes + 1 },
 		"sheets": func(l *framegrab.Limits) { l.SheetsBytes = framegrab.MaxSheetsBytes + 1 },
-		"stop":   func(l *framegrab.Limits) { l.SoftStop = framegrab.SoftStop + time.Millisecond },
+		"stop":   func(l *framegrab.Limits) { l.SoftStop = framegrab.MaxSoftStop + time.Millisecond },
 	} {
 		t.Run("a limit above the one of the child is refused: "+name, func(t *testing.T) {
 			limits := patientLimits()

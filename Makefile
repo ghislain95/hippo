@@ -117,7 +117,7 @@ lint-api: ## Lint the OpenAPI contract (Redocly)
 # --- Backend -----------------------------------------------------------------
 
 .PHONY: check-backend
-check-backend: lint-backend test-backend build-backend ## Lint, test and build the backend
+check-backend: lint-backend test-backend test-backend-bounds build-backend ## Lint, test and build the backend
 
 .PHONY: lint-backend
 lint-backend: ## Lint the Go code (golangci-lint, depguard architecture rules)
@@ -127,10 +127,10 @@ lint-backend: ## Lint the Go code (golangci-lint, depguard architecture rules)
 # open a copy of a migrated database and those of internal/httpapi run in parallel
 # (docs/dev/testing.md), the longest package under -race on a CI runner takes under 5 minutes
 # (internal/analysis, 275 s on 2026-12-07).
-# PART plays a part of the packages, for the parallel jobs of the CI: httpapi, analysis, or others,
-# which is every package that the two first leave, so that a new package is never forgotten.
+# PART plays a part of the packages, for the parallel jobs of the CI: httpapi, analysis (with the
+# store and the commands that take long), or others, which is every package that the two first leave, so that a new package is never forgotten.
 TEST_PART_httpapi := /internal/httpapi$$
-TEST_PART_analysis := /internal/analysis$$|/cmd/hippo$$
+TEST_PART_analysis := /internal/(analysis|store)$$|/cmd/(hippo|tryedition)$$
 .PHONY: test-backend
 test-backend: ## Run the Go tests (unit and integration on a real SQLite), with the race detector (PART=httpapi|analysis|others)
 	@cd backend && case "$(PART)" in \
@@ -139,6 +139,12 @@ test-backend: ## Run the Go tests (unit and integration on a real SQLite), with 
 		httpapi|analysis) packages=$$(go list ./... | grep -E '$(TEST_PART_$(PART))') ;; \
 		*) echo "PART: httpapi, analysis or others" >&2; exit 2 ;; \
 	esac && echo "go test -race -cover: $(or $(PART),every package)" && go test -race -cover $$packages
+
+# Under the race detector the child accepts a longer decoding (framegrab.MaxSoftStop): the bound of
+# production is tested without it.
+.PHONY: test-backend-bounds
+test-backend-bounds: ## Test the bounds of the decoding of a video as in production, without the race detector
+	cd backend && go test -run 'TestGrabber' ./internal/framegrab
 
 .PHONY: build-backend
 build-backend: ## Build the backend binary into backend/bin/

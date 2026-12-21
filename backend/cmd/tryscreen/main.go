@@ -60,7 +60,7 @@ func main() {
 		}
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	err := run(ctx, os.Args[1:], os.Getenv, os.Stdout, func(key string) (analysis.Analyzer, error) {
+	err := run(ctx, os.Args[1:], os.Getenv, os.Stdout, framegrab.DefaultLimits(), func(key string) (analysis.Analyzer, error) {
 		return anthropic.New(key, anthropic.WithHTTPClient(paidrun.NewHTTPClient(os.Stderr)))
 	})
 	stop()
@@ -70,8 +70,8 @@ func main() {
 	}
 }
 
-// run plays the videos args select. open gives the AI service for a key; a dry run never calls it.
-func run(ctx context.Context, args []string, getenv func(string) string, stdout io.Writer, open func(key string) (analysis.Analyzer, error)) (err error) {
+// run plays the videos args select, decoded under limits. open gives the AI service for a key; a dry run never calls it.
+func run(ctx context.Context, args []string, getenv func(string) string, stdout io.Writer, limits framegrab.Limits, open func(key string) (analysis.Analyzer, error)) (err error) {
 	flags := flag.NewFlagSet("tryscreen", flag.ContinueOnError)
 	flags.SetOutput(stdout)
 	dir := flags.String("dir", defaultDir, "folder of the fictional videos, and of the reports")
@@ -117,7 +117,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdout 
 		screen: analysis.ScreenTrial{
 			Model: config.DefaultAnalysisModel, Prompts: prompts, Temp: temp,
 			Prices: analysis.Prices{InputPerMTok: config.DefaultInputPricePerMTok, OutputPerMTok: config.DefaultOutputPricePerMTok},
-			Frames: framegrab.NewGrabber([]string{executable, framegrab.ChildCommand}, temp, framegrab.DefaultLimits()),
+			Frames: framegrab.NewGrabber([]string{executable, framegrab.ChildCommand}, temp, limits),
 			Covers: imagecopy.NewCopier([]string{executable, imagecopy.ChildCommand}, imagecopy.DefaultLimits()),
 		},
 	}
