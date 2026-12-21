@@ -127,9 +127,18 @@ lint-backend: ## Lint the Go code (golangci-lint, depguard architecture rules)
 # open a copy of a migrated database and those of internal/httpapi run in parallel
 # (docs/dev/testing.md), the longest package under -race on a CI runner takes under 5 minutes
 # (internal/analysis, 275 s on 2026-12-07).
+# PART plays a part of the packages, for the parallel jobs of the CI: httpapi, analysis, or others,
+# which is every package that the two first leave, so that a new package is never forgotten.
+TEST_PART_httpapi := /internal/httpapi$$
+TEST_PART_analysis := /internal/analysis$$|/cmd/hippo$$
 .PHONY: test-backend
-test-backend: ## Run the Go tests (unit and integration on a real SQLite), with the race detector
-	cd backend && go test -race -cover ./...
+test-backend: ## Run the Go tests (unit and integration on a real SQLite), with the race detector (PART=httpapi|analysis|others)
+	@cd backend && case "$(PART)" in \
+		"") packages=./... ;; \
+		others) packages=$$(go list ./... | grep -Ev '$(TEST_PART_httpapi)|$(TEST_PART_analysis)') ;; \
+		httpapi|analysis) packages=$$(go list ./... | grep -E '$(TEST_PART_$(PART))') ;; \
+		*) echo "PART: httpapi, analysis or others" >&2; exit 2 ;; \
+	esac && echo "go test -race -cover: $(or $(PART),every package)" && go test -race -cover $$packages
 
 .PHONY: build-backend
 build-backend: ## Build the backend binary into backend/bin/

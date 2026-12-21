@@ -248,8 +248,8 @@ func newReelFixtureAt(t *testing.T, dbPath string, change ...func(*voiceBounds))
 		if err != nil {
 			t.Fatal(err)
 		}
-		limits := soundcopy.DefaultLimits()
-		limits.Timeout = 5 * time.Minute
+		soundLimits := soundcopy.DefaultLimits()
+		soundLimits.Timeout = 5 * time.Minute
 		cfg.Reels = &analysis.ReelConfig{
 			Reels: extraction.NewReelReader(extraction.ReelReaderOptions{
 				Policy:   func(addr netip.AddrPort) bool { return addr != bounds.local },
@@ -257,14 +257,14 @@ func newReelFixtureAt(t *testing.T, dbPath string, change ...func(*voiceBounds))
 				ReaderCommand: []string{os.Args[0], extraction.ChildCommand}, TempDir: tmp,
 				PageTimeout: 5 * time.Minute, VideoTimeout: 5 * time.Minute, CoverTimeout: 5 * time.Minute,
 			}),
-			Frames:       &hookedGrabber{grabber: framegrab.NewGrabber([]string{os.Args[0], framegrab.ChildCommand}, tmp, bounds.grabLimits), f: f},
+			Frames:       &hookedGrabber{grabber: framegrab.NewGrabber(grabCommand(bounds.grabLimits != limits || bounds.grab < time.Minute), tmp, bounds.grabLimits), f: f},
 			Covers:       imagecopy.NewCopier([]string{os.Args[0], imagecopy.ChildCommand}, imagecopy.DefaultLimits()),
 			VoiceTimeout: bounds.reel, ReelTimeout: bounds.reel + bounds.screen, GrabTimeout: bounds.grab,
 			ChooseTimeout: bounds.choose, ReadTimeout: bounds.read, Pause: 10 * time.Millisecond,
 		}
 		if !bounds.noVoice {
 			cfg.Reels.Voice = &analysis.VoiceConfig{
-				Transcriber: client, Sounds: soundcopy.NewCopier([]string{os.Args[0], soundcopy.ChildCommand}, tmp, limits), CallTimeout: bounds.call,
+				Transcriber: client, Sounds: soundcopy.NewCopier([]string{os.Args[0], soundcopy.ChildCommand}, tmp, soundLimits), CallTimeout: bounds.call,
 			}
 		}
 		// The screen calls go to their own fake; the analysis calls and the batches to the fixture's.
