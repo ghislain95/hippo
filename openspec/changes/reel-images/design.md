@@ -84,7 +84,17 @@ From the first picture whose presentation time reaches each whole second, 0 to 3
 - **Answer** (64 KiB at most): `{reason, seconds, width, height, partial, frames: [{second, offset, size}], sheets: [{offset, size}], peak_bytes}`. The parent checks each place against the size of its file, refuses overlaps, and reads a frame only when it is chosen.
 - **Reasons**: `ok`; `no_video` (no image track); `too_long` (a picture shown at 301 s or later, read from the tables before decoding, and again while decoding; `seconds` then gives the end of the video); `codec` (not AVC, or in fragments); `too_large` (pictures over the pixel limit, files over their bounds, `moov` over 4 MiB); `damaged`; `timeout` (the parent's 60 s, or the soft stop reached before any frame); `memory`; `failed`. All but `ok` and `too_long` give `unreadable`.
 - **A refusal after frames were written** (a stream damaged in its middle, a file over its bound) answers its reason and no frame; the bytes already written stay in the two files, which the parent closes unread. `width` and `height` are the size of the pictures of the video, cropped.
-- **Measures to take at implementation** (task 3.5), in the container of the NAS, with the guard: a fictional video of 300 s at 720 × 1280 and one at 1080 × 1920, time, peak resident, size of the files. The gate of 2026-12-20 ran without `childproc.Guard`; the interval goes to 20 ms if the same video of 10 s takes over 10 % longer with a sample every 10 ms than every 20 ms: a dense video of 300 s may reach the soft stop whatever the guard.
+- **Measured on the NAS on 2026-12-21** (task 3.5: Pentium Gold 8505, `--memory 384m`, the real child processes under their guard, fictional files; Hippo running beside):
+
+  | | Time | Held | Resident | Seen |
+  | --- | --- | --- | --- | --- |
+  | 720 × 1280, 10 s, a sample every 10 ms, or every 20 ms | 3.0 s, 3.0 s | 36 MiB | 50, 48 MiB | whole |
+  | 1080 × 1920, 10 s, 16 references | 7.2 s | 129 MiB of 160 | 144 MiB | whole |
+  | 720 × 1280, 300 s | 45.0 s, soft stop | 43 MiB | 58 MiB | 150 s; files 12.2 MiB, 4 sheets |
+  | 1080 × 1920, 300 s | 45.0 s, soft stop | 70 MiB | 84 MiB | 69 s; files 5.7 MiB, 2 sheets |
+  | HEIC of 48 Mpx, with assembly, without | 4.5 s, 4.0 s of 30 | 128, 117 MiB of 256 | 142, 132 MiB | whole |
+
+  No bound changes: the guard costs nothing measurable, so the interval stays 10 ms; the memory of a 1080p video with 16 references stays 31 MiB under its limit; the copy of a photo is no slower without assembly. The container peaked at 146 MiB, no kill. The two videos of 300 s are dense on purpose (a moving fractal with grain, about 15 % heavier on the Mac than the heaviest real reel at hand): the real one of 124 s took 15.9 s on 2026-12-20.
 
 *Set aside*: only key frames (one every 3 to 5 s: a text shown 2 s is lost); frames kept in the child's memory until the choice (the child would live across a network call); decoding twice, once for the sheets and once for the chosen frames (twice the time).
 
@@ -280,7 +290,7 @@ func (s *Store) ItemSource(ctx context.Context, userID, id string) (ItemSources,
 | **An immediate analysis** | **6 min 15 s** (`DirectAnalysisTimeout`): the reel, 15 s of margin, then the 3 min of its call; the server waits **7 min**, the app **7 min 30** | about 20 to 30 s more than today |
 
 - A call starts only when its whole time remains in the 3 minutes of its reel: a slow decoding is never taken for a silent Anthropic.
-- **Past 45 s of decoding**, the child keeps what it has: a long reel on a slow NAS (0.25 s per second of video, the slowest rate measured) is read on its first 180 s; the log line says `partial`. Nothing in the app: the fiche is checked as usual.
+- **Past 45 s of decoding**, the child keeps what it has: a long and dense reel is read on its beginning only, the first 150 s at 720 × 1280 and 69 s at 1080 × 1920 in the worst cases measured on the NAS (D2), the fourteen reels of the trials, 124 s at most, whole; the log line says `partial`. Nothing in the app: the fiche is checked as usual.
 - **A night**: 20 reels at about 25 s each are 8 to 10 minutes before the batch leaves; past 30 minutes, the reels left are analysed the same night on what they have, voice and screen `unavailable`, and the batch leaves before the backup of 3 a.m.
 - **Memory** (ADR-0038, 384 MB): the service (60 to 80 MB during a pass), the extraction child (48 MiB), and **one** of the children of the pass at a time: `copy-sound` (48 MiB), `grab-frames` (160 MiB), `copy-image` (256 MiB, for a cover or an image item). 80 + 48 + 256 = 384 remains the worst sum; `grab-frames` stays under it. The parent holds one chosen frame at a time while it writes the body (base64 streamed into the file).
 - **Disk**: the video (80 MiB), the frames (128 MiB) and the sheets (16 MiB) at once, plus the body of a call (about 3 MiB); the room is checked first, with `freespace.Margin`. Files without name: a crash leaves nothing, a backup never sees them.
@@ -418,7 +428,7 @@ One line per screen, `reel screen`: `user_id`, `item_id`, `outcome`, `reason` (t
 - `depguard` (implementation): `image-decoding-only-in-imagecopy` keeps `golang.org/x/image` in `imagecopy` and `framegrab`; `heic-decoding-only-in-imagecopy` keeps `gen2brain/h265` in `imagecopy`; `video-decoding-only-in-framegrab` keeps `gen2brain/h264` and `gen2brain/demux` in `framegrab`; `framegrab-sends-nothing` refuses `net/http`, `store` and `analysis` there.
 - `hippo grab-frames` dispatched by `cmd/hippo/main.go` and by `child_test.go`, as `copy-sound`.
 - **Fuzzing**: ten minutes on the child from the fictional videos and their defects (as `soundcopy`), no crash, every answer within its bounds. **Run on 2026-12-20** (`FuzzGrab`, on the Mac, Apple M4 Max, `-fuzztime 10m`, the decoding in the process with a soft stop counted at 400 pictures): 5 782 061 runs, 135 inputs in the corpus, no failure. Seeds: `small-480.mp4`, `landscape-1920.mp4`, `short-12s.mp4` and the defects of the first. A first short run found that a stream refused in its middle leaves bytes in the files: the parent drops them, and the test checks the answer, not the files.
-- **HEIC without assembly**: `copy-image` of a 48 Mpx HEIC measured again in the container of the NAS; if it passes 20 s of its 30, the copy timeout is raised in the same change.
+- **HEIC without assembly**: `copy-image` of a 48 Mpx HEIC takes 4.0 s in the container of the NAS, 4.5 s with assembly (2026-12-21): its timeout of 30 s stays.
 
 ## Implementation notes (tasks 1.3 to 3.4, 2026-12-20)
 
@@ -515,7 +525,7 @@ Taken by the session and told in the report, not decided against Ghislain: the b
 
 | Risk | Answer |
 | --- | --- |
-| The guard of the child slows the decoding, unmeasured at the gate | Measured at task 3.5 in the container; interval 10 ms, else 20 ms; the soft stop keeps what is decoded |
+| The guard of the child slows the decoding, unmeasured at the gate | Measured at task 3.5 in the container: no difference between 10 and 20 ms; the soft stop keeps what is decoded |
 | Reels of another shape (HEVC, AV1, fragmented) | `unreadable`, seen in the logs, tried again at the next analysis: a download, no AI call |
 | Haiku counts more tokens for a picture than the vision guide says | The bound of 1 300 a frame is 9 % above the measure; the real cost is settled anyway |
 | A reading cut by its cap loses the end of the text | 8 000 tokens are 3.6 times the longest measured; kept whole lines, logged `cut` |

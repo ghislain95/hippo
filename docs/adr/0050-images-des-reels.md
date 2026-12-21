@@ -35,8 +35,8 @@ Mesures, toutes faites hors du dépôt sur les quatorze reels de la liste d'essa
 - Environ 0,003 $ de plus par reel : 0,10 $ par mois pour 30 reels, 0,35 $ pour 100. Le plus élevé réservé est d'environ 0,009 $ par reel.
 - Une analyse immédiate d'un reel peut durer jusqu'à 6 min 15 s au pire (3 min pour le reel, 3 pour l'appel, 15 s de marge), contre 4 ; en pratique 20 à 30 s de plus.
 - Deux dépendances jeunes, d'un seul auteur ; leur interface est petite, ffmpeg peut les remplacer. Le README de `gen2brain/h264` rappelle que le décodeur ne donne aucun droit sur les brevets H.264 : l'usage d'Hippo est personnel et non commercial, comme le serait celui de ffmpeg.
-- `noasm` retire aussi l'assembleur de la conversion de couleurs du décodeur HEIC déjà utilisé (`gen2brain/h265`) : sa durée est mesurée de nouveau sur le NAS.
-- Le décodage est 1,5 fois plus lent sans assembleur ; un reel long sur un NAS lent peut n'être lu que sur ses premières minutes.
+- `noasm` retire aussi l'assembleur du décodeur HEIC déjà utilisé (`gen2brain/h265`). Mesuré sur le NAS le 21 décembre 2026 : une photo de 48 Mpx se copie en 4,0 s, contre 4,5 s avec assembleur.
+- Le décodage est 1,5 fois plus lent sans assembleur ; un reel à la fois long et chargé n'est lu que sur son début : au pire mesuré sur le NAS, 150 s en 720 × 1280 et 69 s en 1080 × 1920. Un vrai reel de 124 s est lu en entier, en 16 s.
 - La vidéo et la couverture sont téléchargées au moment de l'analyse : l'exception à l'[ADR-0008](0008-extraction-et-reanalyse.md) ouverte par l'ADR-0047 couvre désormais la voix et l'écran.
 - Le texte lu à l'écran peut contenir des erreurs de lecture : une quantité vue seulement à l'écran porte « vu à l'écran », une adresse lue reste un texte, et le texte se lit dans l'appli.
 

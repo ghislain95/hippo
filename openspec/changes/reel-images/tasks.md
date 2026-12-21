@@ -26,7 +26,7 @@ Tests first: each scenario's test is written, seen failing, then made to pass, a
 - [x] 3.2 Failing table tests of the frames (D2): one frame per whole second numbered by it, sizes within 720 × 1280, landscape within 1280 × 720, never scaled up; thumbnails letterboxed in 144 × 256; sheets of 1166 × 1546, 48 cells, the digits of each number found at their place by pixels; no metadata segment in any JPEG; 301 frames at most and `too_long` past 300 s; `codec`, `too_large`, `damaged`, `no_video`. Then implement the decoding, the scaling (`x/image/draw`, as `imagecopy/scale.go`), the digits and the sheets
 - [x] 3.3 The child `hippo grab-frames` and its parent `Grabber` (D1, D2): descriptors 3 to 5, request and answer, the answer's places checked against the files, overlaps refused; `Picture` built by this package only; the limits of memory (160 MiB, sampled every 10 ms), of time (60 s), of files (128 and 16 MiB), and the soft stop at 45 s that answers `partial`; tests of each limit with a fake slow or greedy decoding; `cmd/hippo` and `child_test.go` route the subcommand before reading the configuration
 - [x] 3.4 A fuzz test whose seeds are 3.1 and its defects; run it ten minutes once, and write the result in design.md (D15)
-- [ ] 3.5 Measures in the container of the NAS (`linux/amd64`, `--memory 384m`), fictional videos only: 300 s at 720 × 1280 and 1080 × 1920 through `grab-frames` with its guard (time, peak, file sizes), and `copy-image` of a 48 Mpx HEIC without assembly. Write them in design.md (D2, D8, D15); if a sample every 10 ms makes a video of 10 s over 10 % longer than every 20 ms, the interval goes to 20 ms; if the HEIC passes 20 s, the copy timeout is raised
+- [x] 3.5 Measures in the container of the NAS (`linux/amd64`, `--memory 384m`), fictional videos only: 300 s at 720 × 1280 and 1080 × 1920 through `grab-frames` with its guard (time, peak, file sizes), and `copy-image` of a 48 Mpx HEIC without assembly. Write them in design.md (D2, D8, D15); if a sample every 10 ms makes a video of 10 s over 10 % longer than every 20 ms, the interval goes to 20 ms; if the HEIC passes 20 s, the copy timeout is raised
 
 ## 4. The calls and the cover
 
@@ -74,6 +74,6 @@ Tests first: each scenario's test is written, seen failing, then made to pass, a
 ## 9. End
 
 - [x] 9.1 On the simulator (iPhone 18 Pro), against a local backend and fictional data: each outcome, the sheet with one, two and three parts, the waiting lines, light and dark, the largest text size, offline
-- [ ] 9.2 `make check` green; `code-reviewer` and `/web-design-guidelines` on the uncommitted diff, findings settled; `/opsx:verify`
-- [ ] 9.3 Just before the merge: `main` merged into the branch; the number of the migration, the contract version, the prompt version and the number of the ADR settled against `main` and the open pull requests
-- [ ] 9.4 `/dod-check` passes (make check green, definition of done in docs/dev/workflow.md)
+- [x] 9.2 `make check` green; `code-reviewer` and `/web-design-guidelines` on the uncommitted diff, findings settled; `/opsx:verify`
+- [x] 9.3 Just before the merge: `main` merged into the branch; the number of the migration, the contract version, the prompt version and the number of the ADR settled against `main` and the open pull requests
+- [x] 9.4 `/dod-check` passes (make check green, definition of done in docs/dev/workflow.md)
