@@ -37,6 +37,5 @@
   "fiche_values": {
     "alternatives": []
   },
-  "max_extra_sections": 4,
   "max_output_tokens": 3000
 }

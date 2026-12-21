@@ -60,7 +60,7 @@ Tests first: each scenario's test is written, seen failing, then made to pass, a
 - [x] 7.5 `code-reviewer` on the prompts, the cases and the harness, before any paid run
 - [x] 7.6 **Stop: Ghislain's agreement on the amount, 0.60 $ at most** (0.10 $ for `make try-screen`, 0.50 $ for `/eval-prompt`). Refused: stop and ask
 - [x] 7.7 `make try-screen`, three plays of each video, `MAX_USD=0.10`; read the report against D11; a wording changed means the run again, within the amount. Done on 2026-12-21 (0.021 $): the reading prompts are unchanged; its five failures were numbers of pictures, a fault of the check, replayed for free on the texts of the report once corrected
-- [ ] 7.8 `/eval-prompt`: `DRY_RUN=1`, then cases 1 to 39 and 48 to 59 three times; then cases 40 to 47 three times, the wording final; the results in design.md, the reports committed
+- [x] 7.8 `/eval-prompt`: `DRY_RUN=1`, then cases 1 to 39 and 48 to 59 three times; then cases 40 to 47 three times, the wording final; the results in design.md, the reports committed
 
 ## 8. The app
 
