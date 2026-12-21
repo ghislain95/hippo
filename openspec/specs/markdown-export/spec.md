@@ -172,7 +172,7 @@ Private items SHALL be exported like the others, with `private: true` in their f
 - **THEN** its file is under `À trier/`, embeds its image and holds its capture note and `private: true`
 
 ### Requirement: The extracted text is never exported
-The archive SHALL hold no part of an item's extracted content nor of the transcript of a reel (RG-91, RG-106).
+The archive SHALL hold no part of an item's extracted content, of the transcript of a reel, nor of what was read on its screen (RG-91, RG-106, RG-107).
 
 #### Scenario: No extracted text in the archive
 - **GIVEN** analysed and waiting links whose extracted content holds a marker string found nowhere else
@@ -183,6 +183,11 @@ The archive SHALL hold no part of an item's extracted content nor of the transcr
 - **GIVEN** an analysed reel whose transcript holds a marker string found nowhere else
 - **WHEN** the user exports
 - **THEN** no entry of the archive contains the marker
+
+#### Scenario: No screen text in the archive
+- **GIVEN** an analysed reel whose written and shown screen texts each hold a marker string found nowhere else
+- **WHEN** the user exports
+- **THEN** no entry of the archive contains either marker
 
 ### Requirement: Images are exported unchanged and embedded by a relative path
 Each image of a live item SHALL be in the archive under `images/<image id>.<ext>` of the root folder (`jpg`, `png`, `webp`, `heic` from its type), byte for byte. A JPEG, PNG or WebP image SHALL be embedded in the item's file by a Markdown image whose path is relative to that file (RG-91).
