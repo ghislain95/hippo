@@ -2549,5 +2549,4 @@ Le détail des étapes est dans la [backlog](backlog.md).
 
 - **Nom définitif** : Hippo est provisoire ; autres pistes Engram, Mnemo, Cortex, Synapse.
 - **Questions posées à la base** : en local sur le NAS si des modèles plus légers et performants sortent, sinon via Haiku.
-- **Reels Instagram** : l'outil qui lira leurs images (E7-04). Leur voix est transcrite par Voxtral ([ADR-0047](adr/0047-voix-des-reels-par-voxtral.md)).
 - **Compte Apple Developer payant** : seulement si d'autres projets iOS le justifient.

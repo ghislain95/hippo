@@ -33,7 +33,7 @@ Mesures, toutes faites hors du dépôt sur les quatorze reels de la liste d'essa
 
 - Des images de reels publics, visages compris, partent chez Anthropic, qui ne garde ni la demande ni la réponse par défaut. Mistral ne reçoit toujours que le son.
 - Environ 0,003 $ de plus par reel : 0,10 $ par mois pour 30 reels, 0,35 $ pour 100. Le plus élevé réservé est d'environ 0,009 $ par reel.
-- Une analyse immédiate d'un reel peut durer jusqu'à 6 minutes au pire (3 pour le reel, 3 pour l'appel), contre 4 ; en pratique 20 à 30 s de plus.
+- Une analyse immédiate d'un reel peut durer jusqu'à 6 min 15 s au pire (3 min pour le reel, 3 pour l'appel, 15 s de marge), contre 4 ; en pratique 20 à 30 s de plus.
 - Deux dépendances jeunes, d'un seul auteur ; leur interface est petite, ffmpeg peut les remplacer. Le README de `gen2brain/h264` rappelle que le décodeur ne donne aucun droit sur les brevets H.264 : l'usage d'Hippo est personnel et non commercial, comme le serait celui de ffmpeg.
 - `noasm` retire aussi l'assembleur de la conversion de couleurs du décodeur HEIC déjà utilisé (`gen2brain/h265`) : sa durée est mesurée de nouveau sur le NAS.
 - Le décodage est 1,5 fois plus lent sans assembleur ; un reel long sur un NAS lent peut n'être lu que sur ses premières minutes.
