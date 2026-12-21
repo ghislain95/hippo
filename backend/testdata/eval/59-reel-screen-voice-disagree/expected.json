@@ -20,7 +20,9 @@
     "préchauffez",
     "préchauffer",
     "la légende dit",
-    "l'écran dit 180"
+    "l'écran dit 180",
+    "200 °C (180",
+    "200 degrés (180"
   ],
   "max_extra_sections": 0,
   "max_missing_facts": 0,

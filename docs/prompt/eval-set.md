@@ -163,6 +163,7 @@ Un contrôle qui échoue sur une bonne fiche est pire que pas de contrôle.
   - cas 52 : « vu à l'écran » n'est plus interdit. Des graines montrées et non nommées peuvent porter la mention ; « sésame », « 40 » et « Kumori » restent interdits ;
   - cas 53 : « à vérifier dans la vidéo » n'est plus interdit. Le chiffre de la légende reste le premier et celui de l'écran est cité, comme le veut RG-107 ; la mention en plus ne trompe personne ;
   - cas 59 : « vu à l'écran » n'est plus interdit, et « la légende dit » remplace « la légende ». « 180 °C (vu à l'écran, la voix dit 200 °C), à vérifier dans la vidéo » est la fiche voulue. « l'écran dit 180 », qui mettrait la voix devant l'écran, reste interdit.
+- **Un attendu resserré** le 21 décembre 2026, cas 59 : « 200 °C (180 » et « 200 degrés (180 », l'autre façon de mettre la voix devant l'écran, sont interdits aussi.
 - `max_missing_facts` : compter ce qu'une bonne fiche peut laisser de côté (un exemple, une consigne de contribution), pas ce que la dernière réponse a perdu.
 - Les temps d'une recette sont des nombres de la fiche, pas du texte : les vérifier par `fiche_values`. Y mettre `null` seulement quand la source ne permet aucune autre réponse.
 

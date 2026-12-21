@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 )
 
@@ -86,7 +87,8 @@ const pictureNumber = `\d+(?:\s*\(à\s*\d+\s*s\))?`
 var (
 	// lineHead is how a line of the shown part is numbered, with the second of its picture or not:
 	// « 3. », « 3 : », « 3) », « 1. (8 s) ». A number that starts a line otherwise is an amount: « 200 g ».
-	lineHead = regexp.MustCompile(`(?i)^[\s*•-]*(?:\d+[\s*]*[.:)](?:[\s*]+|$))?(?:\((?:à\s*)?\d+\s*s\))?`)
+	// Its group is the second, which may be a duration instead: « (45 s) de cuisson ».
+	lineHead = regexp.MustCompile(`(?i)^[\s*•-]*(?:\d+[\s*]*[.:)](?:[\s*]+|$))?(?:\((?:à\s*)?(\d+)\s*s\))?`)
 	// pictures is how a line names pictures, anywhere: « Image 3 (à 12 s) », « l'image 6 », « les
 	// images 2 à 5 », « Images 1, 2 et 3 ». What follows is an amount: « Image 3, 200 g ».
 	pictures = regexp.MustCompile(`(?i)\bimages\s*` + pictureNumber + `(?:\s*,\s*` + pictureNumber + `)*(?:\s*(?:et|à)\s*|[-–])` +
@@ -101,12 +103,18 @@ func plain(text string) string {
 }
 
 // inventedNumbers returns the numbers of the shown part that the written one does not hold, the numbers
-// of the pictures aside: the prompt allows there no quantity that is not written.
-func inventedNumbers(written, shown string) []string {
+// of the pictures and their seconds, those of chosen, aside: the prompt allows there no quantity that is
+// not written.
+func inventedNumbers(written, shown string, chosen []int) []string {
 	known := number.FindAllString(written, -1)
 	var invented []string
 	for line := range strings.Lines(shown) {
-		for _, n := range number.FindAllString(pictures.ReplaceAllString(lineHead.ReplaceAllString(line, ""), ""), -1) {
+		head := lineHead.FindStringSubmatch(line) // it always matches, an empty head at least
+		rest := line[len(head[0]):]
+		if head[1] != "" && !slices.ContainsFunc(chosen, func(second int) bool { return strconv.Itoa(second) == head[1] }) {
+			rest = head[1] + " " + rest
+		}
+		for _, n := range number.FindAllString(pictures.ReplaceAllString(rest, ""), -1) {
 			if !slices.Contains(known, n) {
 				invented = append(invented, n)
 			}
@@ -144,7 +152,7 @@ func (t *trial) judge() []string {
 					fail("texte interdit dans la partie montrée : " + text)
 				}
 			}
-			if invented := inventedNumbers(r.reading.Written, r.reading.Shown); len(invented) > 0 {
+			if invented := inventedNumbers(r.reading.Written, r.reading.Shown, r.reading.Chosen); len(invented) > 0 {
 				fail("nombre montré qui n'est pas écrit : " + strings.Join(invented, ", "))
 			}
 			if r.reading.Fallback {
