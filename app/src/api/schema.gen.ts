@@ -228,11 +228,12 @@ export interface paths {
          * Analyse an item now
          * @description Analyses the item at once, out of the nightly batch, by one direct call to the AI
          *     service at the standard price, built from the stored content (RG-33, RG-63). A public
-         *     Instagram reel or post without transcript is listened to first: up to one minute more,
-         *     and a voice that fails never stops the analysis (RG-106, `reel_sources`). An invalid
-         *     response is asked again once, at once (RG-35). When facts of the source are missing from
-         *     the fiche, one more call may complete it (RG-39). The request waits for all of them: up to
-         *     a few minutes. Accepted for an `extracted`,
+         *     Instagram reel or post without transcript or screen text is listened to and looked at
+         *     first: up to three minutes more, and a voice or a screen that fails never stops the
+         *     analysis (RG-106, RG-107, `reel_sources`). An invalid response is asked again once, at
+         *     once (RG-35). When facts of the source are missing from the fiche, one more call may
+         *     complete it (RG-39). The request waits for all of them: up to six minutes and a quarter, so that a
+         *     client waits seven and a half. Accepted for an `extracted`,
          *     `analyzed` (immediate reanalysis) or `failed` public item; a `failed` item counts its
          *     attempts from zero. Whatever the outcome of the response, the answer is `200` with the
          *     item as the calls left it: `analyzed` for a valid response; one attempt counted, back to
@@ -1540,24 +1541,46 @@ export interface components {
          * @enum {string}
          */
         CorrectedField: "content_type" | "category" | "tags";
-        /** @description What the fiche of an Instagram reel or post was written from (RG-104, RG-106). */
+        /** @description What the fiche of an Instagram reel or post was written from (RG-104, RG-106, RG-107). */
         ReelSources: {
             /** @description Its caption was read. */
             caption: boolean;
-            /**
-             * @description How its voice was listened to. `read`: `transcript` holds it; `no_speech`: nothing is
-             *     said; `no_video`: Instagram gives no video; `too_long`: over 5 minutes; `too_large`:
-             *     over 80 MiB; `unreadable`: the sound cannot be read; `unavailable`: Instagram or the
-             *     transcription service gave no usable answer; `budget`: the month's budget would be
-             *     reached (RG-81). The last three are tried again at the next analysis.
-             * @enum {string}
-             */
-            voice: "read" | "no_speech" | "no_video" | "too_long" | "too_large" | "unreadable" | "unavailable" | "budget";
+            /** @description How its voice was listened to (RG-106); `null`, never listened to, the server having no transcription key, its screen being looked at. */
+            voice: components["schemas"]["VoiceOutcome"] | null;
             /** @description The fiche was written after the voice was read; false without fiche. */
             in_fiche: boolean;
             /** @description What the voice says, written by a machine; only with the voice `read`. */
             transcript: string | null;
+            /** @description How its screen was read (RG-107); `null`, never looked at. */
+            screen: components["schemas"]["ScreenOutcome"] | null;
+            /** @description The fiche was written after the screen was read; false without fiche. */
+            screen_in_fiche: boolean;
+            /** @description What is written on screen, copied word for word by a machine; only with the screen `read` or `cover`. Never a link. */
+            screen_text: string | null;
+            /** @description What the pictures show, one sentence a line, written by a machine; only with the screen `read` or `cover`. */
+            screen_shown: string | null;
         };
+        /**
+         * @description How the voice of a reel was listened to (RG-106). `read`: `transcript` holds it;
+         *     `no_speech`: nothing is said; `no_video`: Instagram gives no video; `too_long`: over 5
+         *     minutes; `too_large`: over 80 MiB; `unreadable`: the sound cannot be read; `unavailable`:
+         *     Instagram or the transcription service gave no usable answer; `budget`: the month's
+         *     budget would be reached (RG-81). The last three are tried again at the next analysis.
+         * @enum {string}
+         */
+        VoiceOutcome: "read" | "no_speech" | "no_video" | "too_long" | "too_large" | "unreadable" | "unavailable" | "budget";
+        /**
+         * @description How the screen of a reel was read (RG-107). `read`: pictures of its video were read,
+         *     `screen_text` and `screen_shown` hold what was found; `cover`: without video, its cover
+         *     alone was read; `blank`: nothing is written nor shown; `no_video`: Instagram gives
+         *     neither video nor cover; `too_long`: over 5 minutes; `too_large`: over 80 MiB, or
+         *     pictures over the size the server decodes; `unreadable`: the video cannot be decoded, or
+         *     a picture was refused; `unavailable`: Instagram or the AI service gave no usable answer;
+         *     `budget`: the month's budget would be reached (RG-81). The last three are tried again at
+         *     the next analysis.
+         * @enum {string}
+         */
+        ScreenOutcome: "read" | "cover" | "blank" | "no_video" | "too_long" | "too_large" | "unreadable" | "unavailable" | "budget";
         /** @description An image of an item, stored on the NAS. */
         Asset: {
             id: components["schemas"]["Ulid"];
@@ -1663,10 +1686,10 @@ export interface components {
             last_error: components["schemas"]["AnalysisError"] | null;
             /**
              * Format: int64
-             * @description What the analyses of this item have cost since it is counted (RG-105), in millionths of a US dollar - nightly batches, immediate analyses, answers asked again, second passes, the transcription of the voice of a reel (RG-106); null when nothing was counted.
+             * @description What the analyses of this item have cost since it is counted (RG-105), in millionths of a US dollar - nightly batches, immediate analyses, answers asked again, second passes, the transcription of the voice of a reel (RG-106) and the reading of its screen (RG-107); null when nothing was counted.
              */
             analysis_cost_micro_usd: number | null;
-            /** @description Null for an item whose voice was never listened to - anything but an Instagram reel or post, a private one, one not analysed since it is listened to, or any item of a backend without transcription key. */
+            /** @description Null for an item neither listened to nor looked at - anything but an Instagram reel or post, a private one, one not analysed since it is listened to and looked at, or any item of a backend without key of the AI service. */
             reel_sources: components["schemas"]["ReelSources"] | null;
             assets: components["schemas"]["Asset"][];
             /** Format: date-time */

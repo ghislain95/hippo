@@ -19,13 +19,20 @@ type CompletionItem struct {
 	AnalysisQueueItem
 	Content    *string // the extracted content of a link
 	Transcript *string // what the voice of a reel says (RG-106)
-	TypeKey    string
-	CategoryID *int64
-	Tags       []string // the names of its tags, sorted
-	FicheJSON  json.RawMessage
-	SearchText string
-	ContentOK  bool
-	AnalyzedAt time.Time
+	// ScreenText and ScreenShown are what is written and shown on the screen of a reel (RG-107).
+	ScreenText, ScreenShown *string
+	TypeKey                 string
+	CategoryID              *int64
+	Tags                    []string // the names of its tags, sorted
+	FicheJSON               json.RawMessage
+	SearchText              string
+	ContentOK               bool
+	AnalyzedAt              time.Time
+}
+
+// Sources are the texts the fiche of item is written from.
+func (item CompletionItem) Sources() ItemSources {
+	return ItemSources{Content: item.Content, Transcript: item.Transcript, ScreenText: item.ScreenText, ScreenShown: item.ScreenShown}
 }
 
 // ItemForCompletion returns the item id of userID with its content and its fiche, whatever its
@@ -41,18 +48,18 @@ func (s *Store) ItemForCompletion(ctx context.Context, userID, id string) (Compl
 	var (
 		item                                   CompletionItem
 		content, typeKey, searchText, analyzed sql.Null[string]
-		transcript                             sql.Null[string]
+		transcript, screenText, screenShown    sql.Null[string]
 		fiche                                  string
 		categoryID                             sql.Null[int64]
 		contentOK                              sql.Null[bool]
 	)
 	row := tx.QueryRowContext(ctx,
 		`SELECT `+analysisItemColumns+`, content_text, (SELECT key FROM content_types WHERE id = items.type_id), category_id,
-		   fiche_json, search_text, content_ok, analyzed_at, transcript
+		   fiche_json, search_text, content_ok, analyzed_at, transcript, screen_text, screen_shown
 		 FROM items WHERE user_id = ? AND id = ? AND deleted_at IS NULL AND fiche_json IS NOT NULL AND analyzed_at IS NOT NULL`,
 		userID, id)
 	item.AnalysisQueueItem, err = scanAnalysisItem(func(dest ...any) error {
-		return row.Scan(append(dest, &content, &typeKey, &categoryID, &fiche, &searchText, &contentOK, &analyzed, &transcript)...)
+		return row.Scan(append(dest, &content, &typeKey, &categoryID, &fiche, &searchText, &contentOK, &analyzed, &transcript, &screenText, &screenShown)...)
 	})
 	if errors.Is(err, sql.ErrNoRows) {
 		return CompletionItem{}, ErrNotFound
@@ -64,6 +71,7 @@ func (s *Store) ItemForCompletion(ctx context.Context, userID, id string) (Compl
 		return CompletionItem{}, fmt.Errorf("read item for completion: analyzed_at: %w", err)
 	}
 	item.Content, item.Transcript = ptr(content), ptr(transcript)
+	item.ScreenText, item.ScreenShown = ptr(screenText), ptr(screenShown)
 	item.CategoryID, item.FicheJSON = ptr(categoryID), json.RawMessage(fiche)
 	item.TypeKey, item.SearchText, item.ContentOK = typeKey.V, searchText.V, contentOK.V
 

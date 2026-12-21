@@ -80,10 +80,10 @@ var (
 	errBodyFull = errors.New("body limit reached")
 )
 
-// ContentReader reads the extracted content of one item and the transcript of its voice, so that one
-// content at a time is in memory (store.Store).
+// ContentReader reads the extracted content of one item, the transcript of its voice and what was
+// read on its screen, so that one content at a time is in memory (store.Store).
 type ContentReader interface {
-	ItemSource(ctx context.Context, userID, id string) (content, transcript *string, err error)
+	ItemSource(ctx context.Context, userID, id string) (store.ItemSources, error)
 }
 
 // AssetOpener opens a stored image read-only, from its path relative to the directory of the

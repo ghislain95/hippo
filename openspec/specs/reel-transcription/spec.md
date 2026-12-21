@@ -176,12 +176,12 @@ Before a sound leaves, its highest cost SHALL be recorded in the month's spend, 
 - **THEN** the transcription service received its sound, and the cost is the user's
 
 ### Requirement: A voice that fails never stops the analysis
-Whatever prevents a listening, the item SHALL be analysed the same night, or in the same immediate analysis, on what it has, and the outcome SHALL be kept. One reel SHALL take at most 60 seconds and the reels of a night 30 minutes together, and a sound SHALL leave only when the whole time of its call remains. The transcription service SHALL not be asked again during the same pass after a refusal (`4xx`) that is not about the file, an error of the service, a connection refused or cut, or a call that had its whole time and got no answer; a sound that does not leave because the whole time of its call no longer remains SHALL never count as such. Instagram SHALL not be asked again during the same pass after a `429` or a redirect to its login (RG-30, RG-33, RG-106).
+Whatever prevents a listening, the item SHALL be analysed the same night, or in the same immediate analysis, on what it has, and the outcome SHALL be kept. The voice of one reel SHALL take at most 60 seconds of the bound of its reel, and the reels of a night, voice and screen, 30 minutes together; a sound SHALL leave only when the whole time of its call remains. The transcription service SHALL not be asked again during the same pass after a refusal (`4xx`) that is not about the file, an error of the service, a connection refused or cut, or a call that had its whole time and got no answer; a sound that does not leave because the whole time of its call no longer remains SHALL never count as such. Instagram SHALL not be asked again during the same pass after a `429` or a redirect to its login (RG-30, RG-33, RG-106, RG-107).
 
 #### Scenario: Without a key nothing changes
 - **GIVEN** no `MISTRAL_API_KEY`, and a public reel
 - **WHEN** the backend starts and the nightly pass runs
-- **THEN** a log line says that the voice is not listened to, Instagram received no request, the request of the reel is the one of before this change, and `reel_sources` is null
+- **THEN** a log line says that the voice is not listened to, the transcription service received no request, the request of the reel holds no transcription block, and `reel_sources` has `voice` null
 
 #### Scenario: A reel without video is analysed on its caption
 - **GIVEN** public posts whose embed pages give a caption and say, one that it is no video, the other that it is blocked by copyright
@@ -211,7 +211,7 @@ Whatever prevents a listening, the item SHALL be analysed the same night, or in 
 #### Scenario: A refused key is asked once in a night
 - **GIVEN** a transcription service that answers `401`, and three public reels
 - **WHEN** the nightly pass runs
-- **THEN** it received one sound, Instagram was asked for one reel, nothing is added to the month's spend, the three voices are `unavailable`, and the batch leaves with the three items
+- **THEN** it received one sound, nothing is added to the month's spend, the three voices are `unavailable`, and the batch leaves with the three items
 
 #### Scenario: Any other refusal stops the listening of the night
 - **GIVEN** public reels, and a transcription service that answers in turn, night after night, `400` about the model, `404`, `408`, `410`, `413`, `415` and `422`
@@ -221,7 +221,7 @@ Whatever prevents a listening, the item SHALL be analysed the same night, or in 
 #### Scenario: A silent service is waited for once in a night
 - **GIVEN** a transcription service that receives a sound and never answers, and three public reels
 - **WHEN** the nightly pass runs
-- **THEN** it received one sound, Instagram was asked for one reel, the month's spend holds one highest cost, the three voices are `unavailable`, and the batch leaves the same night with the three items
+- **THEN** it received one sound, the month's spend holds one highest cost, the three voices are `unavailable`, and the batch leaves the same night with the three items
 
 #### Scenario: A sound that has no time left is not sent
 - **GIVEN** a listening whose page, video and sound left less than the time of a call
@@ -251,18 +251,18 @@ Whatever prevents a listening, the item SHALL be analysed the same night, or in 
 #### Scenario: The voices of a night are bounded
 - **GIVEN** public reels that take more than 30 minutes together to listen to
 - **WHEN** the nightly pass runs
-- **THEN** no listening starts with less than 60 seconds left of the 30 minutes, the reels left have the voice `unavailable`, and the batch leaves with all of them
+- **THEN** no reel starts with less than its whole bound left of the 30 minutes, the reels left have the voice `unavailable`, and the batch leaves with all of them
 
 ### Requirement: A reel that has its transcript is never paid twice
-A reel whose voice is `read`, `no_speech`, `no_video`, `too_long` or `too_large` SHALL never be listened to again. Any other, a reel saved before this rule included, SHALL be listened to at its next analysis, and never by itself (RG-35, RG-39, RG-63, RG-106).
+A reel whose voice is `read`, `no_speech`, `no_video`, `too_long` or `too_large` SHALL never be listened to again: Instagram SHALL be asked again only for a screen still to be read. Any other, a reel saved before this rule included, SHALL be listened to at its next analysis, and never by itself (RG-35, RG-39, RG-63, RG-106, RG-107).
 
 #### Scenario: A reanalysis reads the transcript already kept
-- **GIVEN** an `analyzed` public reel with its transcript
+- **GIVEN** an `analyzed` public reel with its transcript and its screen `read`
 - **WHEN** the user analyses it now, then asks for « Relancer » and the nightly pass runs
 - **THEN** neither Instagram nor the transcription service received a request, and both analyses received the transcript
 
 #### Scenario: A reel without voice is not listened to again
-- **GIVEN** public reels whose voices are `no_speech`, `no_video`, `too_long` and `too_large`
+- **GIVEN** public reels whose voices are `no_speech`, `no_video`, `too_long` and `too_large`, and whose screens are final
 - **WHEN** the user analyses them now
 - **THEN** neither Instagram nor the transcription service received a request
 

@@ -7,7 +7,8 @@ Binaire Go unique : API HTTP, stockage SQLite, extraction, batch nocturne ([ADR-
 - Librairie standard (`net/http`, `log/slog`) ; aucune dépendance nouvelle sans accord de Ghislain.
 - Contrat d'abord : `api/openapi.yaml`, puis `make generate`. `*.gen.go` ne s'édite jamais.
 - `user_id` dans chaque requête sur une table métier (RG-90) ; jamais d'élément privé vers l'IA (RG-12) ; budget vérifié avant chaque envoi (RG-81).
-- Handlers sans logique métier ; seul `internal/analysis/anthropic` importe le SDK Anthropic, seul `internal/imagecopy` importe les décodeurs `golang.org/x/image` et `github.com/gen2brain/h265`, seul `internal/naming` importe `golang.org/x/text` (règles `depguard` de `.golangci.yml`).
+- Handlers sans logique métier ; seul `internal/analysis/anthropic` importe le SDK Anthropic, seuls `internal/imagecopy` et `internal/framegrab` importent `golang.org/x/image`, seul `internal/imagecopy` le décodeur HEIC `github.com/gen2brain/h265`, seul `internal/framegrab` le décodeur vidéo `github.com/gen2brain/h264` et `github.com/gen2brain/demux`, seul `internal/naming` importe `golang.org/x/text` (règles `depguard` de `.golangci.yml`).
+- **Tout se construit avec `-tags noasm`** (décodeurs sans assembleur devant un fichier hostile) : les cibles `make` l'ajoutent ; une commande `go` lancée à la main le prend aussi, sinon la compilation s'arrête sur `buildWithTagNoasm`.
 - Migrations : nouveau fichier `internal/store/migrations/NNNNN_<nom>.sql`, jamais la modification d'un fichier existant.
 - Logs JSON sans secret ni contenu d'élément.
 - Tests d'intégration sur vraie SQLite (`t.TempDir()`), sans réseau ; un scénario OpenSpec = un sous-test nommé d'après lui.
@@ -22,5 +23,6 @@ make lint-backend    # golangci-lint run
 make fmt             # formate le Go (gofumpt, goimports) et l'appli
 make eval-prompt DRY_RUN=1   # estime le coût du jeu de test du prompt, sans clé ni envoi ; sans DRY_RUN : payant, sur accord (/eval-prompt)
 make try-edition DRY_RUN=1 ARTICLES=… MORNINGS="2026-12-15 2026-12-16" [FOLLOW=3] [DISMISS=6]   # estime un essai de l'édition du matin ; sans DRY_RUN : payant, 0,70 $ au plus pour tous les essais réunis (accord de Ghislain du 19 décembre 2026), OUT=… pour le rapport
+make try-screen DRY_RUN=1   # estime l'essai de la lecture de l'écran d'un reel, sur des vidéos fictives ; sans DRY_RUN : payant, 0,10 $ au plus par passage, sur accord
 make generate        # api.gen.go et schéma de fiches assemblé
 ```

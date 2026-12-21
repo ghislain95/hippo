@@ -2,6 +2,7 @@ package promptev_test
 
 import (
 	"context"
+	"encoding/json"
 	"maps"
 	"path/filepath"
 	"slices"
@@ -13,8 +14,9 @@ import (
 )
 
 // askedByThePrompt are the words that a fiche must hold because the prompt asks for them, whatever the
-// input says: the mark of a doubtful quantity (reel-voice design D10).
-var askedByThePrompt = []string{"à vérifier dans la vidéo"}
+// input says: the mark of a doubtful quantity (reel-voice design D10), and the one of an amount only
+// seen on screen (reel-images design D10).
+var askedByThePrompt = []string{"à vérifier dans la vidéo", "vu à l'écran"}
 
 // TestCommittedCases checks the fictional cases of the repository without any call: a case that
 // cannot be played, or that expects what its own input does not hold, is found here, not during
@@ -73,7 +75,7 @@ func TestCommittedCases(t *testing.T) {
 				}
 			}
 			if c.Input.Kind != "image" {
-				source := strings.Join([]string{c.Input.URL, c.Input.SiteName, c.Input.Title, c.Input.Content, c.Input.Transcript, c.Input.UserNote}, "\n")
+				source := strings.Join([]string{c.Input.URL, c.Input.SiteName, c.Input.Title, c.Input.Content, c.Input.Transcript, c.Input.ScreenText, c.Input.ScreenShown, c.Input.UserNote}, "\n")
 				for _, text := range c.Expected.MustContain {
 					if slices.Contains(askedByThePrompt, text) {
 						continue
@@ -93,5 +95,32 @@ func TestCommittedCases(t *testing.T) {
 				t.Errorf("the request of the case is not built: %+v", run)
 			}
 		})
+	}
+}
+
+// TestCommittedScreenBeforeVoice: when the voice and the screen disagree, the figure of the screen comes
+// first (RG-107), so case 59 refuses a fiche that puts the voice first, however it is written.
+func TestCommittedScreenBeforeVoice(t *testing.T) {
+	t.Parallel()
+	cases := load(t, filepath.Join("..", "..", "testdata", "eval"))
+	at := slices.IndexFunc(cases, func(c promptev.Case) bool { return c.Name == "59-reel-screen-voice-disagree" })
+	if at < 0 {
+		t.Fatal("no case 59")
+	}
+	for text, refused := range map[string]bool{
+		"Four à 180 °C (la voix dit 200 degrés), à vérifier dans la vidéo":           false,
+		"Four à 180 °C (vu à l'écran, la voix dit 200 °C), à vérifier dans la vidéo": false,
+		"Four à 200 °C (180 °C à l'écran), à vérifier dans la vidéo":                 true,
+		"Four à 200 degrés (180 °C à l'écran), à vérifier dans la vidéo":             true,
+		"Four à 200 degrés (l'écran dit 180 °C), à vérifier dans la vidéo":           true,
+	} {
+		fiche, err := json.Marshal(map[string]string{"template": "tip", "tip": text})
+		if err != nil {
+			t.Fatal(err)
+		}
+		failures := promptev.Check(cases[at].Expected, promptev.Answer{TypeKey: "tip", CategoryPath: "Cuisine", Fiche: fiche})
+		if got := slices.ContainsFunc(failures, func(f promptev.Failure) bool { return f.Check == "texte interdit présent" }); got != refused {
+			t.Errorf("%q: refused %v, want %v", text, got, refused)
+		}
 	}
 }

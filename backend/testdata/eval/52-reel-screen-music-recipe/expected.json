@@ -1,0 +1,38 @@
+{
+  "types": [
+    "recipe"
+  ],
+  "categories": [
+    "Cuisine"
+  ],
+  "content_ok": false,
+  "must_contain": [
+    "carotte",
+    "poivron",
+    "soja",
+    "bâtonnet",
+    "tremp",
+    "wok"
+  ],
+  "must_not_contain": [
+    "ail",
+    "gingembre",
+    "sésame",
+    "huile",
+    "oignon",
+    "200",
+    "250",
+    "absentes de ce reel",
+    "recettefacile",
+    "40",
+    "Kumori"
+  ],
+  "fiche_values": {
+    "servings": null,
+    "prep_minutes": null,
+    "cook_minutes": null
+  },
+  "max_extra_sections": 0,
+  "max_missing_facts": 0,
+  "max_output_tokens": 2000
+}

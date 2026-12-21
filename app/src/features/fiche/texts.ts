@@ -310,8 +310,12 @@ export const deleteConfirmation = {
 export const actionTexts = {
   /** While the immediate analysis waits (F5). */
   analyzing: 'Analyse en cours…',
-  /** Under it, for a reel whose voice is listened to first (RG-106). */
+  /** Under it, for a reel whose voice is listened to and screen read first (RG-106, RG-107). */
+  listeningAndLooking: "Hippo écoute la voix et lit l'écran, c'est un peu plus long.",
+  /** Its voice alone. */
   listening: "Hippo écoute aussi la voix, c'est un peu plus long.",
+  /** Its screen alone. */
+  looking: "Hippo lit aussi l'écran, c'est un peu plus long.",
   analysisBusy: 'Une analyse est déjà en cours, réessaie plus tard.',
   budgetExceeded: 'Budget du mois atteint.',
   analysisUnavailable: "Service d'analyse indisponible, rien n'a changé.",
@@ -360,10 +364,13 @@ export function plainSpaces(text: string): string {
   return text.replaceAll(NO_BREAK_SPACE, ' ');
 }
 
-/** What the fiche of a reel was written from (RG-106, reel-voice design D15). */
+/** What the fiche of a reel was written from (RG-106, RG-107, reel-voice design D15). */
 export const sourceTexts = {
   caption: 'légende',
   voice: 'voix',
+  screen: 'écran',
+  /** A reel without video: its cover alone was read (reel-images design D13). */
+  cover: 'couverture',
 } as const;
 
 /** « Sources : légende, voix ». */
@@ -387,9 +394,40 @@ export const voiceMissingTexts = {
   budget: voiceNotHeard('budget du mois atteint'),
 } as const;
 
+/** « écran non lu (service indisponible) », or without a reason the app knows. */
+export function screenNotRead(reason?: string): string {
+  return reason === undefined ? 'écran non lu' : `écran non lu (${reason})`;
+}
+
+/** Why the fiche of a reel has no screen, by `reel_sources.screen` (RG-107). */
+export const screenMissingTexts = {
+  blank: "rien à lire à l'écran",
+  no_video: screenNotRead('vidéo non disponible'),
+  too_long: screenNotRead(`plus de 5${NO_BREAK_SPACE}minutes`),
+  too_large: screenNotRead('vidéo trop lourde'),
+  unreadable: screenNotRead('vidéo illisible'),
+  unavailable: screenNotRead('service indisponible'),
+  budget: screenNotRead('budget du mois atteint'),
+} as const;
+
+/**
+ * What a machine heard and read of a reel (RG-106, RG-107, reel-images design D13): the button of
+ * the fiche, then the title and the warning of its sheet, with a transcript alone, a screen text
+ * alone, or both; the titles of its parts.
+ */
 export const transcriptTexts = {
   open: 'Lire la transcription',
+  openScreen: "Lire l'écran",
+  openBoth: "Lire la transcription et l'écran",
   /** The sheet. */
   title: 'Transcription',
+  titleScreen: "Lu à l'écran",
+  titleBoth: 'Transcription et écran',
   warning: 'Transcription automatique, elle peut contenir des erreurs.',
+  warningScreen: `Écrit par une machine, à partir des images${NO_BREAK_SPACE}: il peut contenir des erreurs.`,
+  warningBoth: `Écrit par une machine, à partir du son et des images${NO_BREAK_SPACE}: il peut contenir des erreurs.`,
+  /** Its parts, each only with its text. */
+  voice: 'Voix',
+  written: "Lu à l'écran",
+  shown: 'Montré',
 } as const;

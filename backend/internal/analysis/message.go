@@ -24,8 +24,9 @@ const noExtraction = "aucune"
 // elementText returns the text block of the user message of item (design.md D5): the <element>
 // block, its lines in the order of the prompt contract, absent fields left out; then, for a
 // link with content or for a note, the <contenu> block; then, for a reel whose voice was read, its
-// <transcription> (RG-106). content and transcript are those of a link, nil when it has none; they
-// are not read for a note nor an image.
+// <transcription> (RG-106); then, for a reel whose screen was read, what is written on it in
+// <ecran_ecrit> and what it shows in <ecran_montre> (RG-107), each only when it holds a text. src are
+// the texts of a link, each nil when it has none; they are not read for a note nor an image.
 //
 //   - link: forme, url (without its user info), site, titre_original (unless it is still the
 //     provisional title, the host, RG-26), extraction, contenu_tronqué, note_de_capture;
@@ -34,7 +35,7 @@ const noExtraction = "aucune"
 //
 // The site and the title are written on one line; the note de capture stays as written, last
 // line of the block. Nothing is escaped: the prompt treats the block as data.
-func elementText(item store.AnalysisQueueItem, content, transcript *string) (string, error) {
+func elementText(item store.AnalysisQueueItem, src store.ItemSources) (string, error) {
 	var b strings.Builder
 	line := func(key, value string) {
 		b.WriteString(key)
@@ -47,7 +48,7 @@ func elementText(item store.AnalysisQueueItem, content, transcript *string) (str
 			line("note_de_capture", *item.UserNote)
 		}
 	}
-	var body, spoken *string
+	var body, spoken, written, shown *string
 	b.WriteString("<element>\n")
 	switch item.Kind {
 	case capture.KindLink:
@@ -70,7 +71,7 @@ func elementText(item store.AnalysisQueueItem, content, transcript *string) (str
 		}
 		line("contenu_tronqué", map[bool]string{true: "oui", false: "non"}[item.ContentTruncated])
 		captureNote()
-		body, spoken = content, transcript
+		body, spoken, written, shown = src.Content, src.Transcript, src.ScreenText, src.ScreenShown
 	case capture.KindNote:
 		line("forme", capture.KindNote)
 		line("extraction", noExtraction)
@@ -87,7 +88,7 @@ func elementText(item store.AnalysisQueueItem, content, transcript *string) (str
 	for _, block := range []struct {
 		tag  string
 		text *string
-	}{{"contenu", body}, {"transcription", spoken}} {
+	}{{"contenu", body}, {"transcription", spoken}, {"ecran_ecrit", written}, {"ecran_montre", shown}} {
 		if block.text != nil && *block.text != "" {
 			b.WriteString("\n<" + block.tag + ">\n" + *block.text + "\n</" + block.tag + ">")
 		}
@@ -100,10 +101,10 @@ func elementText(item store.AnalysisQueueItem, content, transcript *string) (str
 // then <fiche_actuelle>, the stored values of the item, and <passages_manquants>, one line per
 // passage. Like the content, the fiche and the passages are data: nothing is escaped.
 func completionText(item store.CompletionItem, passages []string) (string, error) {
-	if source, ok := sourceOf(item.AnalysisQueueItem, item.Content, item.Transcript); !ok || !source.HasText() || len(passages) == 0 {
+	if source, ok := sourceOf(item.AnalysisQueueItem, item.Sources()); !ok || !source.HasText() || len(passages) == 0 {
 		return "", errors.New("item message: a second pass needs a link or a note, its text and a missing passage")
 	}
-	text, err := elementText(item.AnalysisQueueItem, item.Content, item.Transcript)
+	text, err := elementText(item.AnalysisQueueItem, item.Sources())
 	if err != nil {
 		return "", err
 	}

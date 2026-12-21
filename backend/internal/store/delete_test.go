@@ -40,6 +40,7 @@ func (e *editEnv) fullItem(t *testing.T, clientID string) store.Item {
 		t.Fatal(err)
 	}
 	storetest.GiveVoice(t, e.st, e.owner, item.ID, e.clock.Now(), store.VoiceRead, "zanzibar spoken", 0.004)
+	storetest.GiveScreen(t, e.st, e.owner, item.ID, e.clock.Now(), store.ScreenRead, "zanzibar written", "zanzibar shown", 0.003)
 	return e.item(t, e.owner, item.ID)
 }
 
@@ -77,6 +78,7 @@ func TestDeleteItem(t *testing.T) {
 			"language", "freshness", "annotations", "reading_minutes", "type_id", "category_id", "model", "prompt_version",
 			"schema_version", "envelope_version", "last_error", "read_progress_at", "analysis_cost_micro_usd",
 			"voice_outcome", "voice_at", "transcript", "transcript_model",
+			"screen_outcome", "screen_at", "screen_text", "screen_shown", "screen_model", "screen_prompt_version",
 		} {
 			if row[column] != nil {
 				t.Errorf("%s = %#v, want NULL", column, row[column])

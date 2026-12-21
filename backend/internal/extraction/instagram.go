@@ -55,6 +55,7 @@ type instagramMedia struct {
 	VideoDuration json.RawMessage `json:"video_duration"`
 	VideoURL      json.RawMessage `json:"video_url"`
 	IsVideo       json.RawMessage `json:"is_video"`
+	DisplayURL    json.RawMessage `json:"display_url"` // the picture of a post, the cover of a reel
 }
 
 // readInstagram reads the caption of the reel or post id in the data of its embed page, and the

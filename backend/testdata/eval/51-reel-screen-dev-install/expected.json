@@ -1,0 +1,36 @@
+{
+  "types": [
+    "tutorial",
+    "resource"
+  ],
+  "categories": [
+    "Infra & DevOps",
+    "Infra & DevOps › Auto-hébergement",
+    "Dev"
+  ],
+  "may_propose_category": true,
+  "proposed_under": [
+    "Infra & DevOps",
+    "Dev"
+  ],
+  "content_ok": true,
+  "must_contain": [
+    "Moussaillon",
+    "moussaillon.example/premiers-pas"
+  ],
+  "must_not_contain": [
+    "localhost",
+    "Docker",
+    "GitHub",
+    "selfhosted"
+  ],
+  "max_missing_facts": 0,
+  "max_output_tokens": 2200,
+  "code_verbatim": [
+    "curl -fsSL https://moussaillon.example/install.sh | sh",
+    "moussaillon init --dossier notes",
+    "moussaillon config set port 8420",
+    "moussaillon backup --toutes-les 6h",
+    "moussaillon start --fond"
+  ]
+}

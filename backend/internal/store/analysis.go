@@ -31,26 +31,28 @@ type AnalysisQueueItem struct {
 	Status string
 	// VoiceOutcome is how the voice of a reel was listened to, nil when it never was (RG-106).
 	VoiceOutcome *string
-	Assets       []Asset // never nil
+	// ScreenOutcome is how the screen of a reel was read, nil when it never was (RG-107).
+	ScreenOutcome *string
+	Assets        []Asset // never nil
 }
 
 // analysisItemColumns are the columns of an AnalysisQueueItem, read by scanAnalysisItem.
 const analysisItemColumns = `id, kind, url, site_name, title, extraction_mode, content_truncated, user_note, incomplete_retried,
-	is_private, link_only, status, voice_outcome`
+	is_private, link_only, status, voice_outcome, screen_outcome`
 
 // scanAnalysisItem reads the analysisItemColumns of a row, without the assets.
 func scanAnalysisItem(scan func(dest ...any) error) (AnalysisQueueItem, error) {
 	var (
 		item                                AnalysisQueueItem
 		url, siteName, extractionMode, note sql.Null[string]
-		voice                               sql.Null[string]
+		voice, screen                       sql.Null[string]
 	)
 	if err := scan(&item.ID, &item.Kind, &url, &siteName, &item.Title, &extractionMode, &item.ContentTruncated,
-		&note, &item.IncompleteRetried, &item.IsPrivate, &item.LinkOnly, &item.Status, &voice); err != nil {
+		&note, &item.IncompleteRetried, &item.IsPrivate, &item.LinkOnly, &item.Status, &voice, &screen); err != nil {
 		return AnalysisQueueItem{}, err
 	}
 	item.URL, item.SiteName, item.ExtractionMode, item.UserNote = ptr(url), ptr(siteName), ptr(extractionMode), ptr(note)
-	item.VoiceOutcome = ptr(voice)
+	item.VoiceOutcome, item.ScreenOutcome = ptr(voice), ptr(screen)
 	return item, nil
 }
 

@@ -63,7 +63,9 @@ func (s *Store) DeleteItem(ctx context.Context, userID, itemID string) (DeletedI
 		   content_ok = NULL, content_issue = NULL, language = NULL, freshness = NULL, annotations = NULL,
 		   reading_minutes = NULL, type_id = NULL, category_id = NULL, model = NULL, prompt_version = NULL,
 		   schema_version = NULL, envelope_version = NULL, last_error = NULL, read_progress_at = NULL,
-		   analysis_cost_micro_usd = NULL, voice_outcome = NULL, voice_at = NULL, transcript = NULL, transcript_model = NULL
+		   analysis_cost_micro_usd = NULL, voice_outcome = NULL, voice_at = NULL, transcript = NULL, transcript_model = NULL,
+		   screen_outcome = NULL, screen_at = NULL, screen_text = NULL, screen_shown = NULL, screen_model = NULL,
+		   screen_prompt_version = NULL
 		 WHERE user_id = ? AND id = ? AND deleted_at IS NULL`,
 		date, date, seq, userID, itemID); err != nil {
 		return DeletedItem{}, fmt.Errorf("delete item: %w", err)

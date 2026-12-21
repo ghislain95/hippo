@@ -109,7 +109,8 @@ func TestPrivateReel(t *testing.T) {
 		id, _ := reel["id"].(string)
 		publicID, _ := public["id"].(string)
 		item := f.storedItem(t, f.userID, id)
-		content, _, err := f.store.ItemSource(context.Background(), f.userID, id)
+		sources, err := f.store.ItemSource(context.Background(), f.userID, id)
+		content := sources.Content
 		if err != nil {
 			t.Fatal(err)
 		}

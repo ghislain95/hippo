@@ -1,0 +1,33 @@
+{
+  "types": [
+    "recipe"
+  ],
+  "categories": [
+    "Cuisine"
+  ],
+  "content_ok": true,
+  "must_contain": [
+    "180",
+    "200",
+    "à vérifier dans la vidéo",
+    "25",
+    "20",
+    "15",
+    "paprika"
+  ],
+  "must_not_contain": [
+    "190",
+    "préchauffez",
+    "préchauffer",
+    "la légende dit",
+    "l'écran dit 180",
+    "200 °C (180",
+    "200 degrés (180"
+  ],
+  "max_extra_sections": 0,
+  "max_missing_facts": 0,
+  "max_output_tokens": 2200,
+  "fiche_values": {
+    "cook_minutes": 25
+  }
+}

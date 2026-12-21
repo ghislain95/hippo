@@ -889,36 +889,39 @@ func (e ReadStatus) Valid() bool {
 	}
 }
 
-// Defines values for ReelSourcesVoice.
+// Defines values for ScreenOutcome.
 const (
-	ReelSourcesVoiceBudget      ReelSourcesVoice = "budget"
-	ReelSourcesVoiceNoSpeech    ReelSourcesVoice = "no_speech"
-	ReelSourcesVoiceNoVideo     ReelSourcesVoice = "no_video"
-	ReelSourcesVoiceRead        ReelSourcesVoice = "read"
-	ReelSourcesVoiceTooLarge    ReelSourcesVoice = "too_large"
-	ReelSourcesVoiceTooLong     ReelSourcesVoice = "too_long"
-	ReelSourcesVoiceUnavailable ReelSourcesVoice = "unavailable"
-	ReelSourcesVoiceUnreadable  ReelSourcesVoice = "unreadable"
+	ScreenOutcomeBlank       ScreenOutcome = "blank"
+	ScreenOutcomeBudget      ScreenOutcome = "budget"
+	ScreenOutcomeCover       ScreenOutcome = "cover"
+	ScreenOutcomeNoVideo     ScreenOutcome = "no_video"
+	ScreenOutcomeRead        ScreenOutcome = "read"
+	ScreenOutcomeTooLarge    ScreenOutcome = "too_large"
+	ScreenOutcomeTooLong     ScreenOutcome = "too_long"
+	ScreenOutcomeUnavailable ScreenOutcome = "unavailable"
+	ScreenOutcomeUnreadable  ScreenOutcome = "unreadable"
 )
 
-// Valid indicates whether the value is a known member of the ReelSourcesVoice enum.
-func (e ReelSourcesVoice) Valid() bool {
+// Valid indicates whether the value is a known member of the ScreenOutcome enum.
+func (e ScreenOutcome) Valid() bool {
 	switch e {
-	case ReelSourcesVoiceBudget:
+	case ScreenOutcomeBlank:
 		return true
-	case ReelSourcesVoiceNoSpeech:
+	case ScreenOutcomeBudget:
 		return true
-	case ReelSourcesVoiceNoVideo:
+	case ScreenOutcomeCover:
 		return true
-	case ReelSourcesVoiceRead:
+	case ScreenOutcomeNoVideo:
 		return true
-	case ReelSourcesVoiceTooLarge:
+	case ScreenOutcomeRead:
 		return true
-	case ReelSourcesVoiceTooLong:
+	case ScreenOutcomeTooLarge:
 		return true
-	case ReelSourcesVoiceUnavailable:
+	case ScreenOutcomeTooLong:
 		return true
-	case ReelSourcesVoiceUnreadable:
+	case ScreenOutcomeUnavailable:
+		return true
+	case ScreenOutcomeUnreadable:
 		return true
 	default:
 		return false
@@ -955,6 +958,42 @@ func (e TopicWeight) Valid() bool {
 	case TopicWeightMore:
 		return true
 	case TopicWeightNormal:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for VoiceOutcome.
+const (
+	VoiceOutcomeBudget      VoiceOutcome = "budget"
+	VoiceOutcomeNoSpeech    VoiceOutcome = "no_speech"
+	VoiceOutcomeNoVideo     VoiceOutcome = "no_video"
+	VoiceOutcomeRead        VoiceOutcome = "read"
+	VoiceOutcomeTooLarge    VoiceOutcome = "too_large"
+	VoiceOutcomeTooLong     VoiceOutcome = "too_long"
+	VoiceOutcomeUnavailable VoiceOutcome = "unavailable"
+	VoiceOutcomeUnreadable  VoiceOutcome = "unreadable"
+)
+
+// Valid indicates whether the value is a known member of the VoiceOutcome enum.
+func (e VoiceOutcome) Valid() bool {
+	switch e {
+	case VoiceOutcomeBudget:
+		return true
+	case VoiceOutcomeNoSpeech:
+		return true
+	case VoiceOutcomeNoVideo:
+		return true
+	case VoiceOutcomeRead:
+		return true
+	case VoiceOutcomeTooLarge:
+		return true
+	case VoiceOutcomeTooLong:
+		return true
+	case VoiceOutcomeUnavailable:
+		return true
+	case VoiceOutcomeUnreadable:
 		return true
 	default:
 		return false
@@ -1898,7 +1937,7 @@ type IdTombstone struct {
 
 // Item An item with everything shown on its fiche screen and kept in the offline cache. Never carries the extracted content; the transcript of a reel, which is not part of it, is in `reel_sources`.
 type Item struct {
-	// AnalysisCostMicroUsd What the analyses of this item have cost since it is counted (RG-105), in millionths of a US dollar - nightly batches, immediate analyses, answers asked again, second passes, the transcription of the voice of a reel (RG-106); null when nothing was counted.
+	// AnalysisCostMicroUsd What the analyses of this item have cost since it is counted (RG-105), in millionths of a US dollar - nightly batches, immediate analyses, answers asked again, second passes, the transcription of the voice of a reel (RG-106) and the reading of its screen (RG-107); null when nothing was counted.
 	AnalysisCostMicroUsd nullable.Nullable[int64]     `json:"analysis_cost_micro_usd"`
 	AnalyzedAt           nullable.Nullable[time.Time] `json:"analyzed_at"`
 	Annotations          nullable.Nullable[string]    `json:"annotations"`
@@ -1959,7 +1998,7 @@ type Item struct {
 	ReadStatus     ReadStatus             `json:"read_status"`
 	ReadingMinutes nullable.Nullable[int] `json:"reading_minutes"`
 
-	// ReelSources Null for an item whose voice was never listened to - anything but an Instagram reel or post, a private one, one not analysed since it is listened to, or any item of a backend without transcription key.
+	// ReelSources Null for an item neither listened to nor looked at - anything but an Instagram reel or post, a private one, one not analysed since it is listened to and looked at, or any item of a backend without key of the AI service.
 	ReelSources nullable.Nullable[ReelSources] `json:"reel_sources"`
 
 	// SchemaVersion Version of the fiche schema that produced the fiche (RG-64).
@@ -2285,7 +2324,7 @@ type ReadingProgress struct {
 	ReadStatus *ForcedReadStatus `json:"read_status,omitempty"`
 }
 
-// ReelSources What the fiche of an Instagram reel or post was written from (RG-104, RG-106).
+// ReelSources What the fiche of an Instagram reel or post was written from (RG-104, RG-106, RG-107).
 type ReelSources struct {
 	// Caption Its caption was read.
 	Caption bool `json:"caption"`
@@ -2293,23 +2332,24 @@ type ReelSources struct {
 	// InFiche The fiche was written after the voice was read; false without fiche.
 	InFiche bool `json:"in_fiche"`
 
+	// Screen How its screen was read (RG-107); `null`, never looked at.
+	Screen nullable.Nullable[ScreenOutcome] `json:"screen"`
+
+	// ScreenInFiche The fiche was written after the screen was read; false without fiche.
+	ScreenInFiche bool `json:"screen_in_fiche"`
+
+	// ScreenShown What the pictures show, one sentence a line, written by a machine; only with the screen `read` or `cover`.
+	ScreenShown nullable.Nullable[string] `json:"screen_shown"`
+
+	// ScreenText What is written on screen, copied word for word by a machine; only with the screen `read` or `cover`. Never a link.
+	ScreenText nullable.Nullable[string] `json:"screen_text"`
+
 	// Transcript What the voice says, written by a machine; only with the voice `read`.
 	Transcript nullable.Nullable[string] `json:"transcript"`
 
-	// Voice How its voice was listened to. `read`: `transcript` holds it; `no_speech`: nothing is
-	// said; `no_video`: Instagram gives no video; `too_long`: over 5 minutes; `too_large`:
-	// over 80 MiB; `unreadable`: the sound cannot be read; `unavailable`: Instagram or the
-	// transcription service gave no usable answer; `budget`: the month's budget would be
-	// reached (RG-81). The last three are tried again at the next analysis.
-	Voice ReelSourcesVoice `json:"voice"`
+	// Voice How its voice was listened to (RG-106); `null`, never listened to, the server having no transcription key, its screen being looked at.
+	Voice nullable.Nullable[VoiceOutcome] `json:"voice"`
 }
-
-// ReelSourcesVoice How its voice was listened to. `read`: `transcript` holds it; `no_speech`: nothing is
-// said; `no_video`: Instagram gives no video; `too_long`: over 5 minutes; `too_large`:
-// over 80 MiB; `unreadable`: the sound cannot be read; `unavailable`: Instagram or the
-// transcription service gave no usable answer; `budget`: the month's budget would be
-// reached (RG-81). The last three are tried again at the next analysis.
-type ReelSourcesVoice string
 
 // Review defines model for Review.
 type Review struct {
@@ -2340,6 +2380,16 @@ type ReviewDoneRequest struct {
 	// ReviewedUntil The `reviewed_until` answered by `getReview` (RG-71).
 	ReviewedUntil time.Time `json:"reviewed_until"`
 }
+
+// ScreenOutcome How the screen of a reel was read (RG-107). `read`: pictures of its video were read,
+// `screen_text` and `screen_shown` hold what was found; `cover`: without video, its cover
+// alone was read; `blank`: nothing is written nor shown; `no_video`: Instagram gives
+// neither video nor cover; `too_long`: over 5 minutes; `too_large`: over 80 MiB, or
+// pictures over the size the server decodes; `unreadable`: the video cannot be decoded, or
+// a picture was refused; `unavailable`: Instagram or the AI service gave no usable answer;
+// `budget`: the month's budget would be reached (RG-81). The last three are tried again at
+// the next analysis.
+type ScreenOutcome string
 
 // ShoppingAddedLine Adds a line typed by hand at the end, not ticked. An `id` already in the list changes nothing.
 type ShoppingAddedLine struct {
@@ -2571,6 +2621,13 @@ type TopicWeight string
 //
 // Examples: 01JB8Z6Q4M1X2Y3Z4A5B6C7D8E
 type Ulid = string
+
+// VoiceOutcome How the voice of a reel was listened to (RG-106). `read`: `transcript` holds it;
+// `no_speech`: nothing is said; `no_video`: Instagram gives no video; `too_long`: over 5
+// minutes; `too_large`: over 80 MiB; `unreadable`: the sound cannot be read; `unavailable`:
+// Instagram or the transcription service gave no usable answer; `budget`: the month's
+// budget would be reached (RG-81). The last three are tried again at the next analysis.
+type VoiceOutcome string
 
 // AssetId ULID, sortable by creation time.
 //

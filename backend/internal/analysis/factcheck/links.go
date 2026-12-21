@@ -13,7 +13,7 @@ import (
 )
 
 // Links are the addresses a fiche may cite (RG-37; haiku-5-5 design D12): those that the source and
-// the capture note of its item hold, never what is only said (Item.Spoken), with or without their scheme, the address of the item, its
+// the capture note of its item hold, never what is only said (Item.Spoken) nor what is read on screen (Item.Screen), with or without their scheme, the address of the item, its
 // tracking parameters and its fragment aside (RG-05), and the root of its site.
 type Links struct {
 	texts []linkText

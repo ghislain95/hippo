@@ -10,6 +10,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"strings"
 
 	sdk "github.com/anthropics/anthropic-sdk-go/v2"
 	"github.com/anthropics/anthropic-sdk-go/v2/option"
@@ -246,6 +247,7 @@ type messageBody struct {
 		Type  string          `json:"type"`
 		Name  string          `json:"name"`
 		Input json.RawMessage `json:"input"`
+		Text  string          `json:"text"`
 	} `json:"content"`
 	Usage struct {
 		InputTokens              int64 `json:"input_tokens"`
@@ -257,6 +259,17 @@ type messageBody struct {
 			Ephemeral1h int64 `json:"ephemeral_1h_input_tokens"`
 		} `json:"cache_creation"`
 	} `json:"usage"`
+}
+
+// text is the text blocks of m, in order: what a direct call that answers in text says.
+func (m *messageBody) text() string {
+	var b strings.Builder
+	for _, block := range m.Content {
+		if block.Type == "text" {
+			b.WriteString(block.Text)
+		}
+	}
+	return b.String()
 }
 
 // fill sets the stop reason, the tool calls and the usage of m on result.

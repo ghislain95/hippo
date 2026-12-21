@@ -6,6 +6,12 @@ SHELL := /bin/bash
 
 VERSION ?= $(shell git describe --always --dirty 2>/dev/null || echo dev)
 
+# Every Go command of the backend builds without assembly (reel-images, design D1, D15): the
+# decoders of internal/framegrab and internal/imagecopy read hostile files, and Go checks the bounds
+# of every line that reads them. A build without the tag stops on buildWithTagNoasm
+# (internal/framegrab/noasm_required.go), never silently.
+export GOFLAGS += -tags=noasm
+
 # Generated files: never edited by hand, checked up to date by `make check-generated`.
 GENERATED := api/fiches.gen.json \
 	api/openapi.bundled.gen.json \
@@ -13,11 +19,13 @@ GENERATED := api/fiches.gen.json \
 	backend/internal/analysis/schema/classify-item.bundled.json \
 	backend/internal/analysis/prompt/prompt.gen.json \
 	backend/internal/newswriting/prompt/prompt.gen.json \
+	backend/internal/analysis/prompt/screen.gen.json \
 	app/src/api/schema.gen.ts
 
 # Fiche schemas → bundled classify_item schema and OpenAPI fiche components (ADR-0031, ADR-0035);
 # system prompt → embedded copy of its fixed part and version (submit-nightly-batch, design.md D4);
-# prompts and tool schemas of the editions → embedded copy (news-writing, design.md D12).
+# prompts and tool schemas of the editions → embedded copy (news-writing, design.md D12);
+# prompts of the screen of a reel → embedded copy (reel-images, design.md D10).
 SCHEMABUNDLE := cd backend && go run ./cmd/schemabundle -schemas ../docs/prompt/schemas \
 	-examples ../docs/prompt/schemas/examples \
 	-out internal/analysis/schema/classify-item.bundled.json \
@@ -25,7 +33,9 @@ SCHEMABUNDLE := cd backend && go run ./cmd/schemabundle -schemas ../docs/prompt/
 	-prompt ../docs/prompt/system-prompt.md \
 	-prompt-out internal/analysis/prompt/prompt.gen.json \
 	-edition ../docs/prompt/edition \
-	-edition-out internal/newswriting/prompt/prompt.gen.json
+	-edition-out internal/newswriting/prompt/prompt.gen.json \
+	-screen ../docs/prompt/screen \
+	-screen-out internal/analysis/prompt/screen.gen.json
 
 # infra/.env is optional for the local targets: without it, variables come from the shell.
 LOCAL_ENV_FILE := infra/.env
@@ -107,7 +117,7 @@ lint-api: ## Lint the OpenAPI contract (Redocly)
 # --- Backend -----------------------------------------------------------------
 
 .PHONY: check-backend
-check-backend: lint-backend test-backend build-backend ## Lint, test and build the backend
+check-backend: lint-backend test-backend test-backend-bounds build-backend ## Lint, test and build the backend
 
 .PHONY: lint-backend
 lint-backend: ## Lint the Go code (golangci-lint, depguard architecture rules)
@@ -117,9 +127,24 @@ lint-backend: ## Lint the Go code (golangci-lint, depguard architecture rules)
 # open a copy of a migrated database and those of internal/httpapi run in parallel
 # (docs/dev/testing.md), the longest package under -race on a CI runner takes under 5 minutes
 # (internal/analysis, 275 s on 2026-12-07).
+# PART plays a part of the packages, for the parallel jobs of the CI: httpapi, analysis (with the
+# store and the commands that take long), or others, which is every package that the two first leave, so that a new package is never forgotten.
+TEST_PART_httpapi := /internal/httpapi$$
+TEST_PART_analysis := /internal/(analysis|store)$$|/cmd/(hippo|tryedition)$$
 .PHONY: test-backend
-test-backend: ## Run the Go tests (unit and integration on a real SQLite), with the race detector
-	cd backend && go test -race -cover ./...
+test-backend: ## Run the Go tests (unit and integration on a real SQLite), with the race detector (PART=httpapi|analysis|others)
+	@cd backend && case "$(PART)" in \
+		"") packages=./... ;; \
+		others) packages=$$(go list ./... | grep -Ev '$(TEST_PART_httpapi)|$(TEST_PART_analysis)') ;; \
+		httpapi|analysis) packages=$$(go list ./... | grep -E '$(TEST_PART_$(PART))') ;; \
+		*) echo "PART: httpapi, analysis or others" >&2; exit 2 ;; \
+	esac && echo "go test -race -cover: $(or $(PART),every package)" && go test -race -cover $$packages
+
+# Under the race detector the child accepts a longer decoding (framegrab.MaxSoftStop): the bound of
+# production is tested without it.
+.PHONY: test-backend-bounds
+test-backend-bounds: ## Test the bounds of the decoding of a video as in production, without the race detector
+	cd backend && go test -run 'TestGrabber' ./internal/framegrab
 
 .PHONY: build-backend
 build-backend: ## Build the backend binary into backend/bin/
@@ -156,6 +181,16 @@ try-edition: ## Play saved mornings through the edition, PAID (0.70 $ over all r
 	@args=(-articles "$$ARTICLES" -mornings "$$MORNINGS" -out "$$OUT" $${COMPARE:+-compare "$$COMPARE"} $${FOLLOW:+-follow "$$FOLLOW"} $${DISMISS:+-dismiss "$$DISMISS"} \
 		$(if $(filter-out 0,$(DRY_RUN)),-dry-run)); \
 	$(if $(filter-out 0,$(DRY_RUN)),,$(LOAD_LOCAL_ENV);) backend/bin/tryedition "$${args[@]}"
+
+# The trial of the reading of the screen of a reel calls the AI service too (reel-images, design D11),
+# on the fictional videos of backend/testdata/screen: 0.10 $ at most a run, a constant of the command
+# that MAX_USD only lowers. A dry run does not even load the local environment.
+.PHONY: try-screen
+try-screen: ## Play the reading of the screen of a reel on fictional videos, PAID (0.10 $ at most a run); free estimate with DRY_RUN=1 (VIDEOS, RUNS, MAX_USD)
+	@cd backend && go build -o bin/tryscreen ./cmd/tryscreen
+	@args=($${VIDEOS:+-videos "$$VIDEOS"} $${RUNS:+-runs "$$RUNS"} $${MAX_USD:+-max-usd "$$MAX_USD"} \
+		$(if $(filter-out 0,$(DRY_RUN)),-dry-run)); \
+	$(if $(filter-out 0,$(DRY_RUN)),,$(LOAD_LOCAL_ENV);) backend/bin/tryscreen "$${args[@]}"
 
 .PHONY: image
 image: ## Build the backend Docker image (hippo:local)

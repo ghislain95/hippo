@@ -679,6 +679,7 @@ Juste avant, une ligne `purge tombstones` : les suppressions de plus de 30 jours
 | L'interface montre `healthy` mais rien ne répond par Tailscale | le conteneur Tailscale a été redémarré seul, ou a planté et été relancé par Docker : redémarrer les deux conteneurs en SSH (section 6) |
 | Aucune ligne `news round` depuis plus de 2 heures, ou une ligne `news source failing` | section 12 |
 | Aucun reel n'est écouté, ou une ligne `reel voice` avec `unavailable` | section 13 |
+| Aucun écran de reel n'est lu, ou une ligne `reel screen` avec `unavailable` ou `unreadable` | section 13, « L'écran des reels » |
 | Pas de ligne `news edition made` le matin | section 12, « L'édition du matin » |
 | Pas de ligne de la nuit dans le journal de mise à jour | NAS éteint à 4 h (pas de rattrapage) ; ligne cron ou script effacés par une mise à jour d'UGOS, ou `cron` arrêté : section 11, « Après chaque mise à jour d'UGOS » ; sinon le script s'est arrêté avant d'écrire : le lancer à la main (section 11, « Mettre en marche », point 2) et lire ce qu'il affiche |
 | `failed` dans le journal de mise à jour | le tableau des `reason`, section 11 |
@@ -1043,3 +1044,33 @@ Une ligne par reel écouté : `outcome` dit comment, `reason` pourquoi, `seconds
 | `failed`, `item_cost_not_added` | la base a refusé une écriture | section 10, et vérifier la place du volume |
 
 Un reel `unavailable`, `unreadable` ou `budget` n'est réécouté qu'à sa prochaine analyse, jamais tout seul : « Analyser maintenant » ou « Relancer » dans l'appli.
+
+### L'écran des reels
+
+Juste après la voix, depuis la même vidéo, Hippo tire sur le NAS une image par seconde, et l'IA d'analyse (la clé `ANTHROPIC_API_KEY`, rien d'autre à poser) choisit puis lit ce qui est écrit et montré à l'écran (RG-107, [ADR-0050](adr/0050-images-des-reels.md)). Sans clé Mistral, l'écran est lu quand même. Les images ne quittent jamais le NAS que réencodées, sans rien sur l'élément, et ne sont jamais gardées.
+
+```bash
+sudo docker compose -f "$HIPPO_DIR/docker-compose.yml" logs --since 24h hippo | grep '"msg":"reel screen"'
+```
+
+Une ligne par reel regardé : `outcome` dit comment, `reason` pourquoi, `frames`, `chosen` et `cost_usd` ce que la lecture a compté. Le reel est analysé dans tous les cas, sur ce qu'il a quand l'écran manque.
+
+| `outcome`, `reason` | Sens | Que faire |
+| --- | --- | --- |
+| `read`, `cover`, `blank`, `no_video`, `too_long`, `too_large` | définitif : écran lu, couverture lue, rien à l'écran, pas de vidéo ni d'image, plus de 5 minutes, plus de 80 Mio | rien |
+| `read` avec `partial` | décodage arrêté à 45 s : la fin de la vidéo n'est pas vue | rien ; si c'est fréquent, le signaler avec la ligne (`decode_ms`, `peak_bytes`) |
+| `read` avec `cut` | lecture coupée à son plafond : la fin du texte manque | rien ; si c'est fréquent, le signaler |
+| `unreadable`, `grab_…` | vidéo que Hippo ne sait pas lire (`grab_codec`, `grab_too_large`, `grab_damaged`, `grab_memory`, `grab_timeout`…) | le signaler avec la ligne : elle ne contient ni adresse, ni texte |
+| `unreadable`, `read_status` avec `http_status` 400 | une image refusée par l'IA | rien ; réessayé à la prochaine analyse |
+| `unavailable`, `choose_status` ou `read_status` avec `http_status` 401, 402, 403 ou 429 | clé refusée, crédit épuisé, limite de dépense atteinte ou service saturé : les autres écrans de la nuit ne sont pas lus | la console d'Anthropic ; la même clé que l'analyse |
+| `unavailable`, `…_no_answer`, `…_unreadable`, ou `http_status` 5xx | panne d'Anthropic : une seule attente et un seul coût par nuit | rien ; les reels sont regardés de nouveau à leur prochaine analyse |
+| `unavailable`, `service_down` ou `instagram_down` | pas demandé : l'IA, ou Instagram, avait déjà refusé cette nuit-là | lire la première ligne de la nuit |
+| `unavailable`, `cover_…` | couverture pas téléchargée (adresse locale, redirection en `http`, statut) | rien ; plusieurs nuits de suite, le signaler |
+| `unreadable`, `cover_…` | couverture de plus de 8 Mio (`cover_too_large`), ou que la copie refuse : pas une image, abîmée, trop grande | rien ; réessayé à la prochaine analyse ; souvent, le signaler avec la ligne |
+| `unavailable`, `read_empty` | l'IA n'a rendu aucun texte | rien ; réessayé à la prochaine analyse |
+| `unavailable`, `no_time_left` | plus assez de temps pour ce reel (3 minutes), pour cette nuit (30 minutes en tout), ou pour un appel entier | rien |
+| `unavailable`, `grab_unavailable` ou `…storage_unavailable` | l'enfant `hippo grab-frames` ne démarre pas, ou le disque n'a pas la place (144 Mio et la marge) | section 10, et vérifier la place du volume |
+| `budget` | un appel aurait fait atteindre le budget du mois (RG-81) | rien, ou augmenter `MONTHLY_BUDGET_USD` |
+| `failed`, `item_cost_not_added` | la base a refusé une écriture | section 10, et vérifier la place du volume |
+
+Un écran `unavailable`, `unreadable` ou `budget` n'est relu qu'à la prochaine analyse du reel, jamais tout seul : « Analyser maintenant » ou « Relancer » dans l'appli. « Analyser maintenant » sur un reel peut prendre jusqu'à 6 min 15 s (20 à 30 secondes de plus d'habitude).

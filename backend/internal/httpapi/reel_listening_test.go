@@ -44,7 +44,7 @@ func TestReelListenedToBeforeItsAnalysis(t *testing.T) {
 		f.wantVoice(t, "read", id)
 		f.wantVoice(t, "", page)
 		f.web.wantAsked(0, "blog.example.com")
-		if !strings.Contains(f.logs.String(), `"listened":1,"submitted":2`) {
+		if !strings.Contains(f.logs.String(), `"listened":1,"looked":0,"submitted":2`) {
 			t.Errorf("no line of the pass with one reel listened to:\n%s", f.logs.String())
 		}
 	})
@@ -536,7 +536,7 @@ func TestVoiceThatFails(t *testing.T) {
 		f.service.answers(refuses(401, ""))
 		f.night(t)
 		f.wantSounds(t, 1)
-		f.web.wantAsked(1, "www.instagram.com")
+		f.web.wantAsked(3, "www.instagram.com") // for their screen (RG-107): the voice is not asked again
 		f.wantSpent(t, 0)
 		f.wantVoice(t, "unavailable", ids...)
 		f.wantBatch(t, ids...)
@@ -611,10 +611,11 @@ func TestVoiceThatFails(t *testing.T) {
 	})
 
 	t.Run("The voices of a night are bounded", func(t *testing.T) {
-		f := newReelFixture(t, func(b *voiceBounds) { b.reel = time.Minute })
+		// A reel with a screen to read starts with its whole 3 minutes left.
+		f := newReelFixture(t, func(b *voiceBounds) { b.reel, b.screen, b.grab = time.Minute, 2*time.Minute, time.Minute })
 		ids := f.reels(t, 4)
 		f.service.answers(func(rw http.ResponseWriter, r *http.Request) {
-			f.clock.Advance(14*time.Minute + 31*time.Second) // 29 min 2 s after two reels: less than a minute is left
+			f.clock.Advance(14*time.Minute + 31*time.Second) // 29 min 2 s after two reels: less than 3 minutes are left
 			hears(spoken, 60)(rw, r)
 		})
 		f.night(t)
@@ -640,7 +641,7 @@ func TestSilentVoice(t *testing.T) {
 		})
 		f.night(t)
 		f.wantSounds(t, 1)
-		f.web.wantAsked(1, "www.instagram.com")
+		f.web.wantAsked(3, "www.instagram.com") // for their screen (RG-107): the voice is not asked again
 		f.wantCalls(t, 0.00385)
 		f.wantVoice(t, "unavailable", ids...)
 		f.wantBatch(t, ids...)
@@ -722,6 +723,7 @@ func TestTranscriptNeverPaidTwice(t *testing.T) {
 		f := newReelFixture(t)
 		id := f.stored(t, 1, reel{caption: captionOf(1)})
 		storetest.GiveVoice(t, f.store, f.userID, id, f.clock.Now(), store.VoiceRead, spoken, 0.00385)
+		f.giveScreen(t, id, store.ScreenRead)
 		f.analyse(t, id, "tip", tipFiche, "testing", "go")
 		f.analysed(t, id)
 		capturedItem(t, f.retry(t, testToken, id), http.StatusOK)
@@ -740,6 +742,7 @@ func TestTranscriptNeverPaidTwice(t *testing.T) {
 			if written, err := f.store.WriteVoiceOutcome(t.Context(), f.userID, ids[i], outcome); err != nil || !written {
 				t.Fatalf("WriteVoiceOutcome = %t, %v", written, err)
 			}
+			f.giveScreen(t, ids[i], store.ScreenNoVideo) // final: only the voice is to be tried again
 		}
 		return ids
 	}
@@ -785,8 +788,9 @@ func TestTranscriptNeverPaidTwice(t *testing.T) {
 		f.web.wantAsked(0, "")
 		f.analysed(t, seed.Analysed)
 		f.wantVoice(t, "read", seed.Analysed)
-		if content, transcript, err := f.store.ItemSource(t.Context(), f.userID, seed.Analysed); err != nil || content == nil || *content != "Le contenu" || transcript == nil {
-			t.Errorf("content %v, transcript %v, %v; want the caption unchanged", content, transcript, err)
+		if sources, err := f.store.ItemSource(t.Context(), f.userID, seed.Analysed); err != nil || sources.Content == nil ||
+			*sources.Content != "Le contenu" || sources.Transcript == nil {
+			t.Errorf("content %v, transcript %v, %v; want the caption unchanged", sources.Content, sources.Transcript, err)
 		}
 	})
 
