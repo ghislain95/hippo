@@ -64,7 +64,7 @@ The référentiel SHALL be a `<referentiel>` block holding, in this order: a `<t
 - **THEN** the `<types>` block is, byte for byte, the one sent before a type could have a description
 
 ### Requirement: A proposed type is created without template and keeps a generic fiche
-When a valid response proposes a type whose key no type holds, or only one deleted by hand (`content-type-management`), the backend SHALL create it `proposed` with its key, name and reason and without template, the item keeping its `generic` fiche. When the key is a live type's, the item SHALL be filed under that type with its `generic` fiche; when it is a merged type's whose tombstone is not purged, under the live type its merges end at, with its `generic` fiche, without an attempt counted. Types stay shared by all users (RG-57, RG-72, ADR-0022).
+When a valid response proposes a type whose key no type holds, or only one deleted by hand (`content-type-management`) or merged into one deleted by hand since, the backend SHALL create it `proposed` with its key, name and reason and without template, the item keeping its `generic` fiche. When the key is a live type's, the item SHALL be filed under that type with its `generic` fiche; when it is a merged type's whose tombstone is not purged, under the live type its merges end at, with its `generic` fiche, without an attempt counted. Types stay shared by all users (RG-57, RG-72, ADR-0022).
 
 #### Scenario: A proposed type is created
 - **GIVEN** a valid response proposing the type `event` « Évènement » with a reason, and a `generic` fiche
@@ -95,3 +95,8 @@ When a valid response proposes a type whose key no type holds, or only one delet
 - **GIVEN** `podcast` merged into `resource` 31 days ago and purged, and a valid response proposing the type `podcast` « Podcast »
 - **WHEN** the batch is applied
 - **THEN** a new type `podcast` exists, `proposed`, and the item has it
+
+#### Scenario: A proposal of a key merged into a type deleted since takes the key back
+- **GIVEN** `audio` merged into `podcast`, then `podcast` deleted by hand, and two `submitted` items whose valid responses carry a `generic` fiche, one proposing the type `audio` « Audio » with a reason, the other choosing `podcast`
+- **WHEN** the batch is applied
+- **THEN** `audio` is live again, `proposed`, with this name and reason, the first item is `analyzed` with the type `audio` and `attempts` 0, `podcast` stays deleted and the second item is `extracted` with one more attempt

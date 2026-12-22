@@ -362,6 +362,7 @@ place | Lieu
 resource | Ressource
 note | Note perso
 {{types proposés : clé | nom | proposed}}
+{{type décrit par l'utilisateur, actif ou proposé : clé | nom | statut | description}}
 </types>
 <categories>
 {{une ligne par catégorie : id | chemin | statut | description}}
@@ -373,6 +374,8 @@ note | Note perso
 </tags>
 </referentiel>
 ```
+
+Un type que l'utilisateur a décrit a sa ligne à quatre champs, comme une catégorie : `podcast | Podcast | active | Un épisode à écouter.` Un type sans description garde la forme courte, octet pour octet. La raison d'une proposition n'est jamais envoyée : elle parle d'un élément qui a pu devenir privé (RG-12, RG-57).
 
 ## Message utilisateur : l'élément
 

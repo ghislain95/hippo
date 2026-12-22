@@ -142,8 +142,10 @@ type Categories interface {
 	Merge(ctx context.Context, userID string, id, targetID int64) (store.SyncCategory, error)
 	Arrange(ctx context.Context, userID string, a store.CategoryArrangement) error
 	ListContentTypes(ctx context.Context, userID string) ([]store.SyncContentType, error)
+	CreateContentType(ctx context.Context, userID string, c classification.TypeCreation) (store.SyncContentType, error)
 	EditContentType(ctx context.Context, userID, key string, e classification.TypeEdit) (store.SyncContentType, error)
 	MergeContentType(ctx context.Context, userID, key, targetKey string) (store.SyncContentType, error)
+	DeleteContentType(ctx context.Context, key string) error
 	ListTags(ctx context.Context, userID string) ([]store.SyncTag, error)
 	RenameTag(ctx context.Context, userID string, id int64, name string) (store.SyncTag, error)
 	MergeTag(ctx context.Context, userID string, id, targetID int64) (store.SyncTag, error)

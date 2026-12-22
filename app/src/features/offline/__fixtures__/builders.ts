@@ -111,6 +111,7 @@ export function aContentType(key: string, name: string, overrides: Partial<Conte
   const type: ContentType = {
     key,
     name,
+    description: null,
     status: 'active',
     has_template: true,
     proposal_reason: null,

@@ -1,6 +1,7 @@
 package naming_test
 
 import (
+	"regexp"
 	"strings"
 	"testing"
 	"unicode/utf8"
@@ -37,6 +38,37 @@ func TestTag(t *testing.T) {
 			}
 			if n := utf8.RuneCountInString(got); n > naming.MaxTagLength {
 				t.Errorf("Tag(%q) has %d runes, want at most %d", tt.in, n, naming.MaxTagLength)
+			}
+		})
+	}
+}
+
+func TestTypeKey(t *testing.T) {
+	keyPattern := regexp.MustCompile(`^[a-z][a-z0-9_]{1,30}$`) // ContentTypeKey of api/openapi.yaml
+	for _, tt := range []struct{ name, in, want string }{
+		{"a plain name is lower-cased", "Podcast", "podcast"},
+		{"accents go and a space becomes an underscore", "Idée de cadeau", "idee_de_cadeau"},
+		{"a run of other characters gives one underscore", "Jeu  &  société", "jeu_societe"},
+		{"edges are trimmed", " «Film» ! ", "film"},
+		{"a letter without decomposition is no letter of a key", "Cœur", "c_ur"},
+		{"digits inside are kept", "Plan B 2", "plan_b_2"},
+		{"a digit first gets type_", "3D", "type_3d"},
+		{"a digit after a trimmed edge gets type_", "(3) D", "type_3_d"},
+		{"one character gets type_", "C", "type_c"},
+		{"a name of another script gives type", "本", "type"},
+		{"an empty name gives type", "", "type"},
+		{"two characters are enough", "BD", "bd"},
+		{"a key is cut to 31 characters", strings.Repeat("a", 40), strings.Repeat("a", 31)},
+		{"a cut leaves no underscore at the edge", strings.Repeat("a", 30) + " bcd", strings.Repeat("a", 30)},
+		{"type_ counts in the 31 characters", strings.Repeat("7", 40), "type_" + strings.Repeat("7", 26)},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			got := naming.TypeKey(tt.in)
+			if got != tt.want {
+				t.Errorf("TypeKey(%q) = %q, want %q", tt.in, got, tt.want)
+			}
+			if !keyPattern.MatchString(got) {
+				t.Errorf("TypeKey(%q) = %q, not a content type key", tt.in, got)
 			}
 		})
 	}
