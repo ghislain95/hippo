@@ -17,7 +17,7 @@ Chaque décision structurante du projet, avec son contexte et les alternatives �
 | [0009](0009-ia-propose-utilisateur-dispose.md) | Classement : l'IA propose, l'utilisateur dispose | Accepté | Métier, IA |
 | [0010](0010-categorie-unique-et-tags.md) | Une seule catégorie par élément, deux niveaux, des tags | Accepté, limite de deux niveaux remplacée par 0042 | Métier |
 | [0011](0011-types-de-contenu-et-templates.md) | Types de contenu avec une fiche et un template dédiés | Accepté | Métier, appli |
-| [0012](0012-appli-expo.md) | Appli mobile en Expo (React Native) | Accepté, précisé par 0036 | Appli |
+| [0012](0012-appli-expo.md) | Appli mobile en Expo (React Native) | Accepté, précisé par 0036 et 0051 | Appli |
 | [0013](0013-distribution-ios-gratuite.md) | Distribution iOS avec un compte Apple gratuit et SideStore | Accepté, confirmé par E1 | Appli |
 | [0014](0014-extension-de-partage-autonome.md) | Extension de partage autonome | Accepté, confirmé par E1, précisé par 0036 | Appli |
 | [0015](0015-reseau-tailscale.md) | Accès réseau par Tailscale, en HTTPS, sans port ouvert | Accepté | Infra |
@@ -56,3 +56,4 @@ Chaque décision structurante du projet, avec son contexte et les alternatives �
 | [0048](0048-copie-des-nouvelles-suivies.md) | Une nouvelle suivie garde sa propre copie de ce que les éditions en ont dit | Accepté | Données, métier |
 | [0049](0049-widget-de-l-edition-autonome.md) | Le widget de l'édition lit le serveur lui-même, sans App Group | Accepté | Appli, iOS |
 | [0050](0050-images-des-reels.md) | Les images des reels : décodées sur le NAS en Go, choisies et lues par le modèle d'analyse | Accepté | IA, backend |
+| [0051](0051-reanimated-et-gesture-handler.md) | Reanimated et Gesture Handler pour le mouvement et les gestes | Accepté | Appli |
