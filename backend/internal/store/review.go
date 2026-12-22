@@ -13,7 +13,7 @@ import (
 type ReviewData struct {
 	// LastReviewAt is the user's review date, nil before any review.
 	LastReviewAt *time.Time
-	// Items are the live items analysed since, latest analysis first, with their tags but
+	// Items are the live items analysed since, latest analysis first, with their tags and covers but
 	// without fiche, capture note, annotations nor assets: what an ItemSummary shows.
 	Items                []Item
 	ProposedCategories   []SyncCategory
@@ -85,7 +85,7 @@ func readReview(ctx context.Context, tx *sql.Tx, userID string) (ReviewData, err
 	return data, nil
 }
 
-// reviewItems reads the live items of userID analysed after since, with their tags.
+// reviewItems reads the live items of userID analysed after since, with their tags and covers.
 func reviewItems(ctx context.Context, tx *sql.Tx, userID string, since *time.Time) ([]Item, error) {
 	after := "" // before every date
 	if since != nil {
@@ -106,6 +106,9 @@ func reviewItems(ctx context.Context, tx *sql.Tx, userID string, since *time.Tim
 		items = append(items, item)
 	}
 	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("read analysed items: %w", err)
+	}
+	if err := loadCovers(ctx, tx, userID, items); err != nil {
 		return nil, fmt.Errorf("read analysed items: %w", err)
 	}
 	if err := loadTags(ctx, tx, userID, items); err != nil {

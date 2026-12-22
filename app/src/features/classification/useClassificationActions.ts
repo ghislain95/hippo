@@ -3,11 +3,11 @@ import { useRouter } from 'expo-router';
 import type { components } from '@/api/schema.gen';
 import type { CategoryNode } from '@/features/offline/categoryTree';
 
-import { deleteConfirmation } from './confirmations';
+import { deleteConfirmation, typeDeleteConfirmation } from './confirmations';
 import { askName, confirm, tell } from './dialogs';
 import { categoryActions, tagActions, typeActions, type MenuEntry } from './menus';
 import { alertOf, type Subject, type WriteOutcome } from './problems';
-import { renameDecision, renamePrompt, type RenameSubject } from './renamePrompt';
+import { renameDecision, renamePrompt } from './renamePrompt';
 import { useClassificationWrites } from './useClassificationWrites';
 
 type Category = components['schemas']['Category'];
@@ -28,7 +28,7 @@ export function reportOutcome(outcome: WriteOutcome<unknown>, subject: Subject):
 /**
  * The management gestures with their UI, for the shelves of the library and the review (explore
  * design D9): each row's gestures in order, disabled while a write waits, and the creation of a
- * category.
+ * category or a type.
  */
 export function useClassificationActions() {
   const router = useRouter();
@@ -60,26 +60,22 @@ export function useClassificationActions() {
   const arrange = (unfolded: readonly number[]) =>
     router.navigate({ pathname: '/arrange', params: { unfolded: unfolded.join(',') } });
 
-  /** Prompts for a name, then sends it when it is one to send. */
-  const rename = async (
-    subject: RenameSubject,
-    send: (name: string) => Promise<WriteOutcome<unknown>>,
-  ) => {
-    const typed = await askName(renamePrompt(subject));
+  /** Prompts for the name of a tag, then sends it when it is one to send. */
+  const renameTag = async (tag: Tag) => {
+    const typed = await askName(renamePrompt(tag.name));
     if (typed === null) {
       return;
     }
-    const decision = renameDecision(typed, subject);
-    if (decision.kind === 'tooLong') {
-      tell({ title: decision.message });
-    } else if (decision.kind === 'send') {
-      reportOutcome(await send(decision.name), subject.kind);
+    const decision = renameDecision(typed, tag.name);
+    if (decision.kind === 'send') {
+      reportOutcome(await writes.renameTag({ id: tag.id, body: { name: decision.name } }), 'tag');
     }
   };
 
   return {
     pending,
     newCategory,
+    newType: () => router.navigate('/type/new'),
     arrange,
     categoryActions: (category: Category, tree: CategoryNode[]): RowAction[] =>
       bind(categoryActions(category, tree, pending), {
@@ -108,18 +104,18 @@ export function useClassificationActions() {
             await writes.updateContentType({ key: type.key, body: { status: 'active' } }),
             'type',
           ),
-        rename: () =>
-          rename({ kind: 'type', name: type.name, proposed: type.status === 'proposed' }, (name) =>
-            writes.updateContentType({ key: type.key, body: { name } }),
-          ),
+        // Not `/type/<key>`: a type may have the key `new`, which would open the creation.
+        edit: () => router.navigate({ pathname: '/type/edit/[key]', params: { key: type.key } }),
         merge: () => mergeSheet('type', type.key),
+        delete: async () => {
+          if (await confirm(typeDeleteConfirmation(type.name))) {
+            reportOutcome(await writes.deleteContentType(type.key), 'type');
+          }
+        },
       }),
     tagActions: (tag: Tag, tags: Tag[]): RowAction[] =>
       bind(tagActions(tag, tags, pending), {
-        rename: () =>
-          rename({ kind: 'tag', name: tag.name }, (name) =>
-            writes.renameTag({ id: tag.id, body: { name } }),
-          ),
+        rename: () => renameTag(tag),
         merge: () => mergeSheet('tag', String(tag.id)),
       }),
   };

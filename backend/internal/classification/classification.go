@@ -2,7 +2,8 @@
 // listing, creating, editing, deleting and merging a category (E4-07, RG-51, RG-59, RG-72, RG-74;
 // manage-categories design D3), arranging several at once (RG-132, category-order design D3); and
 // of the content types and the tags: listing, accepting, renaming and merging them (E4-08, RG-57,
-// RG-58, RG-72, RG-74; manage-types-and-tags design D3). The forms that
+// RG-58, RG-72, RG-74; manage-types-and-tags design D3), creating, describing and deleting a type
+// (E9-08, content-type-create design D2, D4). The forms that
 // need no database are here; the store checks the rest inside the transaction that writes. It knows
 // neither HTTP nor the AI (depguard rule classification-knows-no-http), and the analysis may
 // not import it: the AI never renames, moves, merges nor deletes a category (RG-56, ADR-0009).
@@ -28,8 +29,10 @@ type Store interface {
 	MergeCategory(ctx context.Context, userID string, id, targetID int64) (store.CategoryMerge, error)
 	ArrangeCategories(ctx context.Context, userID string, a store.CategoryArrangement) (store.CategoryArranged, error)
 	ListContentTypes(ctx context.Context, userID string) ([]store.SyncContentType, error)
+	CreateContentType(ctx context.Context, userID string, c store.ContentTypeCreate) (store.SyncContentType, error)
 	UpdateContentType(ctx context.Context, userID, key string, edit store.ContentTypeEdit) (store.SyncContentType, error)
 	MergeContentType(ctx context.Context, userID, key, targetKey string) (store.ContentTypeMerge, error)
+	DeleteContentType(ctx context.Context, key string) (deleted bool, id int64, err error)
 	ListTags(ctx context.Context, userID string) ([]store.SyncTag, error)
 	RenameTag(ctx context.Context, userID string, id int64, name string) (store.SyncTag, error)
 	MergeTag(ctx context.Context, userID string, id, targetID int64) (store.TagMerge, error)

@@ -2,7 +2,6 @@ package httpapi_test
 
 import (
 	"context"
-	"encoding/json"
 	"net/http"
 	"slices"
 	"testing"
@@ -106,6 +105,36 @@ func TestSyncTypesAndTags(t *testing.T) {
 		}
 	})
 
+	t.Run("A created type comes to every user with its description", func(t *testing.T) {
+		f := newFixture(t)
+		_, token := f.fullSync(t)
+		wantType(t, f.postType(t, otherToken, `{"name": "Podcast", "description": "Un épisode à écouter."}`), http.StatusCreated)
+		p := next(t, f, token)
+		wantSameIDs(t, "entries", p.entries(), "content_types:podcast")
+		assertMembers(t, row(t, p.ContentTypes, "podcast"), map[string]any{
+			"status": "active", "description": "Un épisode à écouter.", "item_count": float64(0),
+		})
+	})
+
+	t.Run("A type deleted then created again comes alive only", func(t *testing.T) {
+		f := newFixture(t)
+		f.createdType(t, members{"name": "Podcast", "description": "Un épisode à écouter."})
+		pages, first := f.fullSync(t)
+		assertMembers(t, row(t, all(pages).ContentTypes, "podcast"), map[string]any{"name": "Podcast"})
+		f.deletedType(t, "podcast")
+		deleted := next(t, f, first)
+		wantIDs(t, "entries after the deletion", deleted.entries(), "deleted.content_types:podcast")
+		if deleted.SyncToken == nil {
+			t.Fatal("the second sync has no token")
+		}
+		f.createdType(t, members{"name": "Podcast"})
+		for what, token := range map[string]string{"with the first token": first, "with the second": *deleted.SyncToken} {
+			p := next(t, f, token)
+			wantIDs(t, "entries "+what, p.entries(), "content_types:podcast")
+			assertMembers(t, row(t, p.ContentTypes, "podcast"), map[string]any{"name": "Podcast", "description": nil})
+		}
+	})
+
 	t.Run("The tombstone of a type merge comes last", func(t *testing.T) {
 		f := newFixture(t)
 		first := f.proposedType(t, "podcast", "Podcast", "Raison fictive")
@@ -138,16 +167,7 @@ func TestSyncTypesAndTags(t *testing.T) {
 			counts.ContentTypes != 1 {
 			t.Fatalf("PurgeTombstones = %+v, %v; want the merged type", counts, err)
 		}
-		id := f.syncLink(t, testToken, false)
-		written, err := f.store.WriteAnalysis(context.Background(), f.userID, f.submit(t, id), id, 0, store.Analysis{
-			Type:     store.TypeChoice{Proposed: &store.ProposedType{Key: "podcast", Name: "Podcast", Reason: "Raison fictive"}},
-			Template: "generic", Category: store.CategoryChoice{ID: f.categoryID(t, "Dev")}, Tags: []string{"go", "testing"},
-			Title: "Un titre fictif", FicheJSON: json.RawMessage(genericFiche), SearchText: "Un résumé fictif.",
-			Language: "fr", Freshness: "timeless", ContentOK: true, SchemaVersion: 1,
-		})
-		if err != nil || written.Settlement != store.SettledAnalyzed {
-			t.Fatalf("WriteAnalysis = %+v, %v", written, err)
-		}
+		f.typeProposedByAnswer(t, "podcast", "Podcast", "Raison fictive")
 		wantExpired(t, f.sync(t, testToken, params("sync_token", token)))
 		pages, _ := f.fullSync(t)
 		assertMembers(t, row(t, all(pages).ContentTypes, "podcast"), map[string]any{"status": "proposed", "item_count": float64(1)})

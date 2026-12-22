@@ -96,6 +96,7 @@ func itemSummaryFromStore(item store.Item) ItemSummary {
 		ContentType:    nullableOf(item.TypeKey),
 		CategoryId:     nullableOf(item.CategoryID),
 		TagIds:         tagIDs,
+		Cover:          nullableOf(coverFromStore(item.Cover)),
 		CreatedAt:      item.CreatedAt,
 		UpdatedAt:      item.UpdatedAt,
 	}

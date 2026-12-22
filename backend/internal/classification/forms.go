@@ -10,8 +10,9 @@ import (
 	"github.com/ghislain95/hippo/backend/internal/store"
 )
 
-// Lengths of a category's name and description at most, in code points once trimmed (RG-74), as
-// the AI's envelope bounds them, and of a content type's name (RG-72).
+// Lengths of a category's name at most, in code points once trimmed (RG-74), as the AI's envelope
+// bounds it, of the description of a category or a content type (RG-72, RG-74), and of a content
+// type's name (RG-72).
 const (
 	MaxNameLength        = 50
 	MaxDescriptionLength = 200
@@ -45,10 +46,10 @@ func checkName(name string, maxLength int) (string, error) {
 	return name, nil
 }
 
-// checkDescription returns c with its value trimmed, a blank one clearing the member (RG-09,
-// RG-74), or a *ValidationError: MaxDescriptionLength characters at most, no control character
-// but line breaks and tabs, no separator U+2028 nor U+2029, which the référentiel, a line per
-// category, would keep.
+// checkDescription returns c, the description of a category or a content type, with its value
+// trimmed, a blank one clearing the member (RG-09, RG-72, RG-74), or a *ValidationError:
+// MaxDescriptionLength characters at most, no control character but line breaks and tabs, no
+// separator U+2028 nor U+2029, which the référentiel, a line per category and per type, would keep.
 func checkDescription(c store.Change[string]) (store.Change[string], error) {
 	if !c.Set || c.Value == nil {
 		return c, nil

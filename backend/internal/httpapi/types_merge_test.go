@@ -20,7 +20,7 @@ const genericFiche = `{"template":"generic","summary":"Un résumé fictif.","sec
 
 func TestMergeContentType(t *testing.T) {
 	t.Parallel()
-	// Requirement « A merge moves the items of a proposed type, then deletes it ».
+	// Requirement « A merge moves the items of a type without its own template, then deletes it ».
 	t.Run("A proposed type is merged into an active type", func(t *testing.T) {
 		f := newFixture(t)
 		first := f.proposedType(t, "podcast", "Podcast", "Raison fictive")
@@ -94,6 +94,29 @@ func TestMergeContentType(t *testing.T) {
 		f.listedType(t, "podcast")
 	})
 
+	t.Run("A created type is merged into an active type", func(t *testing.T) {
+		f := newFixture(t)
+		f.createdType(t, members{"name": "Podcast", "description": "Un épisode à écouter."})
+		public, private := f.extracted(t, "public"), f.extracted(t, "private")
+		for _, id := range []string{public, private} {
+			f.analyse(t, id, "podcast", genericFiche)
+		}
+		f.patchOK(t, private, `{"is_private": true}`)
+		before, queue := f.listedType(t, "tutorial"), f.queueOf(t, f.userID)
+		before["item_count"] = float64(2)
+		assertMembers(t, f.mergedType(t, "podcast", "tutorial"), before)
+		for _, id := range []string{public, private} {
+			it := f.storedItem(t, f.userID, id)
+			if it.TypeKey == nil || *it.TypeKey != "tutorial" || string(it.FicheJSON) != genericFiche || it.Status != "analyzed" {
+				t.Errorf("item %s of type %v, fiche %s; want analyzed, tutorial, its generic fiche", it.Status, it.TypeKey, it.FicheJSON)
+			}
+		}
+		if got := f.queueOf(t, f.userID); !slices.Equal(got, queue) {
+			t.Errorf("queue %v, want %v unchanged", got, queue)
+		}
+		f.typeNotListed(t, "podcast")
+	})
+
 	// Requirement « A type merge keeps fiches, statuses and corrections ».
 	t.Run("A merge queues nothing", func(t *testing.T) {
 		f := newFixture(t)
@@ -153,7 +176,7 @@ func TestMergeContentType(t *testing.T) {
 		}
 	})
 
-	// Requirement « A type merge is refused in a fixed order ».
+	// Requirement « A type merge is refused for fixed reasons, in a fixed order ».
 	t.Run("A type is not merged into itself", func(t *testing.T) {
 		f := newFixture(t)
 		f.proposedType(t, "podcast", "Podcast", "Raison fictive")
@@ -171,10 +194,10 @@ func TestMergeContentType(t *testing.T) {
 		f.listedType(t, "podcast")
 	})
 
-	t.Run("An active type is not merged", func(t *testing.T) {
+	t.Run("A type with its own template is not merged", func(t *testing.T) {
 		f := newFixture(t)
 		ids := f.typed(t, f.userID, "tip", false)
-		f.refusedTypeMerge(t, "tip", members{"target_key": "resource"}.json(t), http.StatusConflict, problemTypeNotProposed)
+		f.refusedTypeMerge(t, "tip", members{"target_key": "resource"}.json(t), http.StatusConflict, problemTypeHasTemplate)
 		assertMembers(t, f.listedType(t, "tip"), map[string]any{"item_count": float64(1)})
 		if key := f.typeOf(t, f.userID, ids[0]); key != "tip" {
 			t.Errorf("the item of tip is of type %s", key)
@@ -228,11 +251,17 @@ func TestMergeContentType(t *testing.T) {
 		f.refusedTypeMerge(t, "podcast", members{"target_key": "resource"}.json(t), http.StatusNotFound, blankType)
 	})
 
-	// Requirement « The tombstone of a type keeps its key and where it went only ».
-	t.Run("A merged type leaves no name nor reason", func(t *testing.T) {
+	// Requirement « The tombstone of a merged or deleted type keeps no content ».
+	t.Run("A merged or deleted type leaves no content", func(t *testing.T) {
 		f := newFixture(t)
 		f.proposedType(t, "podcast", "Zanzibar", "zanzibar")
+		empty := f.proposedType(t, "audio", "Zanzibar audio", "zanzibar")
+		f.patchOK(t, empty, `{"content_type": "resource"}`)
+		for _, key := range []string{"podcast", "audio"} {
+			f.editedType(t, key, members{"description": "Tout sur zanzibar."})
+		}
 		f.mergedType(t, "podcast", "resource")
+		f.deletedType(t, "audio")
 		if rows := strings.Join(storetest.ContentTypeRows(t, f.dbPath), "\n"); strings.Contains(strings.ToLower(rows), "zanzibar") {
 			t.Errorf("content types hold zanzibar:\n%s", rows)
 		}
@@ -242,7 +271,11 @@ func TestMergeContentType(t *testing.T) {
 		f := newFixture(t)
 		f.proposedType(t, "podcast", "Podcast", "Raison fictive")
 		f.mergedType(t, "podcast", "resource")
-		f.refusedTypeEdit(t, "podcast", members{"status": "active"}.json(t), http.StatusNotFound, blankType)
+		f.createdType(t, members{"name": "Audio"})
+		f.deletedType(t, "audio")
+		for _, key := range []string{"podcast", "audio"} {
+			f.refusedTypeEdit(t, key, members{"status": "active"}.json(t), http.StatusNotFound, blankType)
+		}
 	})
 
 	t.Run("A merged type cannot be chosen by hand", func(t *testing.T) {
@@ -278,8 +311,10 @@ func TestContentTypeGuards(t *testing.T) {
 		f.proposedType(t, "podcast", "Podcast", "Raison fictive")
 		requests := []categoryRequest{
 			{"list", http.MethodGet, "/api/content-types", ""},
+			{"create", http.MethodPost, "/api/content-types", `{"name": "Émission"}`},
 			{"edit", http.MethodPatch, typePath("podcast"), `{"status": "active"}`},
 			{"merge", http.MethodPost, typePath("podcast") + "/merge", `{"target_key": "resource"}`},
+			{"delete", http.MethodDelete, typePath("podcast"), ""},
 		}
 		f.writesNothing(t, func() {
 			for _, r := range requests {
@@ -318,9 +353,12 @@ func TestContentTypeGuards(t *testing.T) {
 		queues := [][]string{f.queueOf(t, f.userID), f.queueOf(t, f.otherID)}
 
 		f.contentTypes(t)
+		f.createdType(t, members{"name": "Émission", "description": "Une émission à regarder."})
+		f.editedType(t, "podcast", members{"description": "Un épisode à écouter."})
 		f.editedType(t, "tip", members{"name": "Astuce rapide"})
 		f.editedType(t, "audio", members{"status": "active"})
 		f.mergedType(t, "podcast", "resource")
+		f.deletedType(t, "emission")
 
 		if calls := f.ai.Calls(); calls != 0 {
 			t.Errorf("the AI service received %d calls, want none", calls)
@@ -351,23 +389,33 @@ func TestContentTypeGuards(t *testing.T) {
 			}
 		}
 		send(f.get(t, "/api/content-types", testToken))
-		send(f.patchType(t, testToken, marker+"_bis", `{"name": "Zanzibar 2"}`))               // renaming accepts it
+		send(f.postType(t, testToken, `{"name": "Zanzibar 2", "description": "Tout sur zanzibar."}`))
+		send(f.postType(t, testToken, `{"name": "Zanzibar 2"}`))                               // name taken
+		send(f.postType(t, testToken, `{"name": "`+strings.Repeat(marker, 6)+`"}`))            // outside the contract
+		send(f.patchType(t, testToken, marker, `{"description": "Tout sur zanzibar."}`))       // described
+		send(f.patchType(t, testToken, marker+"_bis", `{"name": "Zanzibar 3"}`))               // renaming accepts it
 		send(f.patchType(t, testToken, marker, `{"name": "`+marker+`", "key": "`+marker+`"}`)) // outside the contract
 		send(f.patchType(t, testToken, marker, `{"name": "Recette"}`))                         // name taken
 		send(f.postTypeMerge(t, testToken, marker, `{"target_key": "`+marker+`"}`))            // into itself
 		send(f.postTypeMerge(t, testToken, marker, `{"target_key": "`+marker+`_ter"}`))        // unknown target
-		send(f.postTypeMerge(t, testToken, "tip", `{"target_key": "`+marker+`"}`))             // not proposed
+		send(f.postTypeMerge(t, testToken, "tip", `{"target_key": "`+marker+`"}`))             // its own template
+		send(f.deleteType(t, testToken, marker))                                               // not empty
+		send(f.deleteType(t, testToken, marker+"_ter"))                                        // not found
 		send(f.patchType(t, testToken, marker+"_ter", `{"status": "active"}`))                 // not found
 		storetest.RefuseItemWrites(t, f.dbPath, f.userID, id, "")
 		send(f.postTypeMerge(t, testToken, marker, `{"target_key": "resource"}`)) // a database error
 		storetest.ExecWithoutSequence(t, f.dbPath, `DROP TRIGGER storetest_refuse_item_`+id)
 		send(f.postTypeMerge(t, testToken, marker, `{"target_key": "resource"}`))
 		send(f.patchType(t, testToken, marker, `{"status": "active"}`)) // merged
-		if !strings.Contains(f.logs.String(), `"msg":"merge content type"`) || !strings.Contains(f.logs.String(), `"msg":"handler failed"`) {
-			t.Errorf("the logs lack the merge or the failure:\n%s", f.logs.String())
+		send(f.deleteType(t, testToken, marker))                        // merged already
+		send(f.deleteType(t, testToken, marker+"_2"))                   // empty
+		for _, line := range []string{"create content type", "edit content type", "merge content type", "delete content type", "handler failed"} {
+			if !strings.Contains(f.logs.String(), `"msg":"`+line+`"`) {
+				t.Errorf("the logs lack %q:\n%s", line, f.logs.String())
+			}
 		}
-		if len(problems) != 8 {
-			t.Errorf("%d problems, want 8: %v", len(problems), problems)
+		if len(problems) != 12 {
+			t.Errorf("%d problems, want 12: %v", len(problems), problems)
 		}
 		for _, text := range append(problems, f.logs.String()) {
 			if strings.Contains(strings.ToLower(text), marker) {

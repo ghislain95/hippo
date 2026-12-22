@@ -217,6 +217,25 @@ func TestBackupCommand(t *testing.T) {
 		}
 	})
 
+	// Scenario of item-covers: the covers are in the same folder as the images, copied whole.
+	t.Run("A backup holds the covers", func(t *testing.T) {
+		env := serviceEnv(t)
+		const content = "octets de la couverture"
+		cover := coveredLink(t, env, content)
+		out := &syncBuffer{}
+		if err := backupCommand(context.Background(), func(name string) string { return env[name] }, out, time.Second); err != nil {
+			t.Fatalf("backupCommand: %v\n%s", err, out)
+		}
+		names := backupNames(t, env["BACKUP_DIR"])
+		if len(names) != 1 {
+			t.Fatalf("backups %v, want one", names)
+		}
+		saved, err := os.ReadFile(filepath.Join(env["BACKUP_DIR"], names[0], "assets", filepath.FromSlash(cover)))
+		if err != nil || string(saved) != content {
+			t.Errorf("the cover saved holds %q, %v; want %q", saved, err, content)
+		}
+	})
+
 	t.Run("The command exits non-zero when the backup fails", func(t *testing.T) {
 		env := serviceEnv(t)
 		startService(t, env)

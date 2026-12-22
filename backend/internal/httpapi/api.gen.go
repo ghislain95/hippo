@@ -1238,11 +1238,14 @@ type CategoryPatchStatus string
 
 // ContentType defines model for ContentType.
 type ContentType struct {
+	// Description When to use this type, written by the user; null, none. Given to the AI (RG-52, RG-57).
+	Description nullable.Nullable[string] `json:"description"`
+
 	// HasTemplate False for a type rendered with the generic template (RG-57).
 	HasTemplate bool `json:"has_template"`
 	ItemCount   int  `json:"item_count"`
 
-	// Key Key of a content type, in English snake_case (`tech_article`, `recipe`…).
+	// Key Key of a content type, in snake_case (`tech_article`, `recipe`…); made by the server from its name for a type the user creates. It never changes.
 	//
 	// Examples: recipe
 	Key ContentTypeKey `json:"key"`
@@ -1255,7 +1258,16 @@ type ContentType struct {
 	Status ProposalStatus `json:"status"`
 }
 
-// ContentTypeKey Key of a content type, in English snake_case (`tech_article`, `recipe`…).
+// ContentTypeCreate defines model for ContentTypeCreate.
+type ContentTypeCreate struct {
+	// Description 200 characters at most after trimming (RG-09); blank or null, none. Given to the AI (RG-52, RG-57).
+	Description nullable.Nullable[string] `json:"description,omitempty"`
+
+	// Name 1 to 40 characters after trimming (RG-09), on one line, with at least one visible one (RG-72). The server makes the key from it.
+	Name string `json:"name"`
+}
+
+// ContentTypeKey Key of a content type, in snake_case (`tech_article`, `recipe`…); made by the server from its name for a type the user creates. It never changes.
 //
 // Examples: recipe
 type ContentTypeKey = string
@@ -1275,6 +1287,9 @@ type ContentTypeMerge struct {
 
 // ContentTypePatch defines model for ContentTypePatch.
 type ContentTypePatch struct {
+	// Description 200 characters at most after trimming (RG-09); blank or null clears it. Given to the AI (RG-52, RG-57).
+	Description nullable.Nullable[string] `json:"description,omitempty"`
+
 	// Name 1 to 40 characters after trimming (RG-09), on one line, with at least one visible one (RG-72). Never changes the key.
 	Name *string `json:"name,omitempty"`
 
@@ -1287,6 +1302,22 @@ type ContentTypePatchStatus string
 
 // CorrectedField A field the user corrected by hand (RG-60).
 type CorrectedField string
+
+// Cover The image Hippo keeps for a link: a reduced JPEG copy of the one its page gives, 800
+// pixels on its longer side at most, served by `GET /api/assets/{asset_id}` (RG-147).
+// It never goes to the AI.
+type Cover struct {
+	// Height Of the copy, in pixels.
+	Height int `json:"height"`
+
+	// Id ULID, sortable by creation time.
+	//
+	// Examples: 01JB8Z6Q4M1X2Y3Z4A5B6C7D8E
+	Id Ulid `json:"id"`
+
+	// Width Of the copy, in pixels.
+	Width int `json:"width"`
+}
 
 // DismissedRef The dismissed event a close event resembles, read from its own edition, which is kept: an edition deleted leaves nothing of what it told (RG-124). With `date` and `made_at`, `story_id` names it for `markEditionStory`.
 type DismissedRef struct {
@@ -1955,7 +1986,10 @@ type Item struct {
 	ContentTruncated bool `json:"content_truncated"`
 
 	// ContentType Content type key; null until analysed or sorted.
-	ContentType    nullable.Nullable[ContentTypeKey] `json:"content_type"`
+	ContentType nullable.Nullable[ContentTypeKey] `json:"content_type"`
+
+	// Cover Its cover (RG-147); null for an item without one.
+	Cover          nullable.Nullable[Cover]          `json:"cover"`
 	CreatedAt      time.Time                         `json:"created_at"`
 	ExtractedAt    nullable.Nullable[time.Time]      `json:"extracted_at"`
 	ExtractionMode nullable.Nullable[ExtractionMode] `json:"extraction_mode"`
@@ -2054,7 +2088,7 @@ type ItemPatch struct {
 	// CategoryId New category; null moves the item to À trier.
 	CategoryId nullable.Nullable[int64] `json:"category_id,omitempty"`
 
-	// ContentType Key of a content type, in English snake_case (`tech_article`, `recipe`…).
+	// ContentType Key of a content type, in snake_case (`tech_article`, `recipe`…); made by the server from its name for a type the user creates. It never changes.
 	//
 	// Examples: recipe
 	ContentType *ContentTypeKey `json:"content_type,omitempty"`
@@ -2076,7 +2110,10 @@ type ItemSummary struct {
 
 	// ContentType Content type key; null until analysed or sorted.
 	ContentType nullable.Nullable[ContentTypeKey] `json:"content_type"`
-	CreatedAt   time.Time                         `json:"created_at"`
+
+	// Cover Its cover (RG-147); null for an item without one.
+	Cover     nullable.Nullable[Cover] `json:"cover"`
+	CreatedAt time.Time                `json:"created_at"`
 
 	// Id ULID, sortable by creation time.
 	//
@@ -2122,11 +2159,11 @@ type ItemTombstone struct {
 	Id Ulid `json:"id"`
 }
 
-// KeyTombstone A deleted (merged) content type; its id is its key.
+// KeyTombstone A deleted or merged content type; its id is its key.
 type KeyTombstone struct {
 	DeletedAt time.Time `json:"deleted_at"`
 
-	// Id Key of a content type, in English snake_case (`tech_article`, `recipe`…).
+	// Id Key of a content type, in snake_case (`tech_article`, `recipe`…); made by the server from its name for a type the user creates. It never changes.
 	//
 	// Examples: recipe
 	Id ContentTypeKey `json:"id"`
@@ -2637,7 +2674,7 @@ type AssetId = Ulid
 // CategoryId defines model for CategoryId.
 type CategoryId = int64
 
-// ContentTypeKeyPath Key of a content type, in English snake_case (`tech_article`, `recipe`…).
+// ContentTypeKeyPath Key of a content type, in snake_case (`tech_article`, `recipe`…); made by the server from its name for a type the user creates. It never changes.
 //
 // Examples: recipe
 type ContentTypeKeyPath = ContentTypeKey
@@ -2736,6 +2773,9 @@ type UpdateCategoryJSONRequestBody = CategoryPatch
 
 // MergeCategoryJSONRequestBody defines body for MergeCategory for application/json ContentType.
 type MergeCategoryJSONRequestBody = CategoryMerge
+
+// CreateContentTypeJSONRequestBody defines body for CreateContentType for application/json ContentType.
+type CreateContentTypeJSONRequestBody = ContentTypeCreate
 
 // UpdateContentTypeJSONRequestBody defines body for UpdateContentType for application/json ContentType.
 type UpdateContentTypeJSONRequestBody = ContentTypePatch
@@ -3140,10 +3180,16 @@ type ServerInterface interface {
 	// ListContentTypes Content types
 	// (GET /api/content-types)
 	ListContentTypes(w http.ResponseWriter, r *http.Request)
-	// UpdateContentType Rename or accept a content type
+	// CreateContentType Create a content type
+	// (POST /api/content-types)
+	CreateContentType(w http.ResponseWriter, r *http.Request)
+	// DeleteContentType Delete an empty content type
+	// (DELETE /api/content-types/{type_key})
+	DeleteContentType(w http.ResponseWriter, r *http.Request, typeKey ContentTypeKeyPath)
+	// UpdateContentType Rename, describe or accept a content type
 	// (PATCH /api/content-types/{type_key})
 	UpdateContentType(w http.ResponseWriter, r *http.Request, typeKey ContentTypeKeyPath)
-	// MergeContentType Merge a proposed content type into another
+	// MergeContentType Merge a content type without its own template into another
 	// (POST /api/content-types/{type_key}/merge)
 	MergeContentType(w http.ResponseWriter, r *http.Request, typeKey ContentTypeKeyPath)
 	// ListEditions The editions of the last seven days
@@ -3431,6 +3477,46 @@ func (siw *ServerInterfaceWrapper) ListContentTypes(w http.ResponseWriter, r *ht
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListContentTypes(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateContentType operation middleware
+func (siw *ServerInterfaceWrapper) CreateContentType(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateContentType(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteContentType operation middleware
+func (siw *ServerInterfaceWrapper) DeleteContentType(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "type_key" -------------
+	var typeKey ContentTypeKeyPath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "type_key", r.PathValue("type_key"), &typeKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "type_key", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteContentType(w, r, typeKey)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -4630,6 +4716,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/api/categories/{category_id}", wrapper.UpdateCategory)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/categories/{category_id}/merge", wrapper.MergeCategory)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/content-types", wrapper.ListContentTypes)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/content-types", wrapper.CreateContentType)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/content-types/{type_key}", wrapper.DeleteContentType)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/api/content-types/{type_key}", wrapper.UpdateContentType)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/content-types/{type_key}/merge", wrapper.MergeContentType)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/editions", wrapper.ListEditions)
@@ -4742,17 +4830,25 @@ func (response GetAsset401ApplicationProblemPlusJSONResponse) VisitGetAssetRespo
 	return err
 }
 
+type GetAsset404ResponseHeaders struct {
+	CacheControl *string
+}
+
 type GetAsset404ApplicationProblemPlusJSONResponse struct {
-	NotFoundApplicationProblemPlusJSONResponse
+	Body    Problem
+	Headers GetAsset404ResponseHeaders
 }
 
 func (response GetAsset404ApplicationProblemPlusJSONResponse) VisitGetAssetResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.CacheControl != nil {
+		w.Header().Set("Cache-Control", fmt.Sprint(*response.Headers.CacheControl))
+	}
 	w.WriteHeader(404)
 	_, err := buf.WriteTo(w)
 	return err
@@ -5194,6 +5290,154 @@ func (response ListContentTypes401ApplicationProblemPlusJSONResponse) VisitListC
 	}
 	w.Header().Set("Content-Type", "application/problem+json")
 	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateContentTypeRequestObject struct {
+	Body *CreateContentTypeJSONRequestBody
+}
+
+type CreateContentTypeResponseObject interface {
+	VisitCreateContentTypeResponse(w http.ResponseWriter) error
+}
+
+type CreateContentType201JSONResponse ContentType
+
+func (response CreateContentType201JSONResponse) VisitCreateContentTypeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateContentType400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response CreateContentType400ApplicationProblemPlusJSONResponse) VisitCreateContentTypeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateContentType401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response CreateContentType401ApplicationProblemPlusJSONResponse) VisitCreateContentTypeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateContentType409ApplicationProblemPlusJSONResponse Problem
+
+func (response CreateContentType409ApplicationProblemPlusJSONResponse) VisitCreateContentTypeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteContentTypeRequestObject struct {
+	TypeKey ContentTypeKeyPath `json:"type_key"`
+}
+
+type DeleteContentTypeResponseObject interface {
+	VisitDeleteContentTypeResponse(w http.ResponseWriter) error
+}
+
+type DeleteContentType204Response struct {
+}
+
+func (response DeleteContentType204Response) VisitDeleteContentTypeResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteContentType400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteContentType400ApplicationProblemPlusJSONResponse) VisitDeleteContentTypeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteContentType401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteContentType401ApplicationProblemPlusJSONResponse) VisitDeleteContentTypeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteContentType404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteContentType404ApplicationProblemPlusJSONResponse) VisitDeleteContentTypeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteContentType409ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteContentType409ApplicationProblemPlusJSONResponse) VisitDeleteContentTypeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -8115,10 +8359,16 @@ type StrictServerInterface interface {
 	// ListContentTypes Content types
 	// (GET /api/content-types)
 	ListContentTypes(ctx context.Context, request ListContentTypesRequestObject) (ListContentTypesResponseObject, error)
-	// UpdateContentType Rename or accept a content type
+	// CreateContentType Create a content type
+	// (POST /api/content-types)
+	CreateContentType(ctx context.Context, request CreateContentTypeRequestObject) (CreateContentTypeResponseObject, error)
+	// DeleteContentType Delete an empty content type
+	// (DELETE /api/content-types/{type_key})
+	DeleteContentType(ctx context.Context, request DeleteContentTypeRequestObject) (DeleteContentTypeResponseObject, error)
+	// UpdateContentType Rename, describe or accept a content type
 	// (PATCH /api/content-types/{type_key})
 	UpdateContentType(ctx context.Context, request UpdateContentTypeRequestObject) (UpdateContentTypeResponseObject, error)
-	// MergeContentType Merge a proposed content type into another
+	// MergeContentType Merge a content type without its own template into another
 	// (POST /api/content-types/{type_key}/merge)
 	MergeContentType(ctx context.Context, request MergeContentTypeRequestObject) (MergeContentTypeResponseObject, error)
 	// ListEditions The editions of the last seven days
@@ -8506,6 +8756,63 @@ func (sh *strictHandler) ListContentTypes(w http.ResponseWriter, r *http.Request
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ListContentTypesResponseObject); ok {
 		if err := validResponse.VisitListContentTypesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateContentType operation middleware
+func (sh *strictHandler) CreateContentType(w http.ResponseWriter, r *http.Request) {
+	var request CreateContentTypeRequestObject
+
+	var body CreateContentTypeJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.CreateContentType(ctx, request.(CreateContentTypeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateContentType")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateContentTypeResponseObject); ok {
+		if err := validResponse.VisitCreateContentTypeResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteContentType operation middleware
+func (sh *strictHandler) DeleteContentType(w http.ResponseWriter, r *http.Request, typeKey ContentTypeKeyPath) {
+	var request DeleteContentTypeRequestObject
+
+	request.TypeKey = typeKey
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.DeleteContentType(ctx, request.(DeleteContentTypeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteContentType")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteContentTypeResponseObject); ok {
+		if err := validResponse.VisitDeleteContentTypeResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

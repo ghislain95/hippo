@@ -1,15 +1,13 @@
 import { Fragment } from 'react';
-import { Pressable, StyleSheet } from 'react-native';
 
 import type { components } from '@/api/schema.gen';
 import { oneLine, placeLabel } from '@/features/classification/names';
 import type { CategoryRowOfTree } from '@/features/offline/categoryTree';
 import { CategoryIcon } from '@/ui/CategoryIcon';
 import type { MenuAction } from '@/ui/ContextMenu';
+import { CreationRow } from '@/ui/CreationRow';
 import { Icon } from '@/ui/Icon';
 import { itemCount } from '@/ui/itemCount';
-import { ThemedText } from '@/ui/ThemedText';
-import { useTheme } from '@/ui/theme/useTheme';
 
 import { menuTitle, rowLabel } from './labels';
 import { categoryProposal } from './proposals';
@@ -37,7 +35,6 @@ type Props = {
  * library-shelves design D8).
  */
 export function CategoryTree({ rows, reducedMotion, actionsOf, onToggle, onOpen, onNew }: Props) {
-  const theme = useTheme();
   return (
     <>
       {rows.map(({ category, parents, depth, unfolded }, index) => {
@@ -87,32 +84,7 @@ export function CategoryTree({ rows, reducedMotion, actionsOf, onToggle, onOpen,
           </Fragment>
         );
       })}
-      <Pressable
-        accessibilityRole="button"
-        onPress={onNew}
-        style={({ pressed }) => [
-          styles.add,
-          {
-            gap: theme.spacing.md,
-            minHeight: theme.sizes.shelf,
-            paddingVertical: theme.spacing.sm,
-            paddingHorizontal: theme.spacing.lg,
-            borderTopWidth: rows.length === 0 ? 0 : StyleSheet.hairlineWidth,
-            borderTopColor: theme.colors.border,
-            backgroundColor: pressed ? theme.colors.border : theme.colors.surface,
-          },
-        ]}
-      >
-        <Icon name="plus" size="body" color="accent" />
-        <ThemedText color="accent">Nouvelle catégorie</ThemedText>
-      </Pressable>
+      <CreationRow label="Nouvelle catégorie" first={rows.length === 0} onPress={onNew} />
     </>
   );
 }
-
-const styles = StyleSheet.create({
-  add: {
-    alignItems: 'center',
-    flexDirection: 'row',
-  },
-});

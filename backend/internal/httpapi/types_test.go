@@ -13,14 +13,11 @@ import (
 )
 
 // The tests of this file and types_merge_test.go follow
-// openspec/changes/manage-types-and-tags/specs/content-type-management/spec.md: one subtest per
+// openspec/specs/content-type-management/spec.md, changed by content-type-create: one subtest per
 // scenario, named after it, grouped by requirement. Proposed types and the other user's items are
 // written by storetest helpers.
 
-const (
-	problemUnknownContentType = "urn:hippo:problem:unknown-content-type"
-	problemTypeNotProposed    = "urn:hippo:problem:type-not-proposed"
-)
+const problemUnknownContentType = "urn:hippo:problem:unknown-content-type"
 
 // startingTypes are the seven starting types, in the order of docs/metier.md section 7.
 var startingTypes = []string{"tech_article", "tutorial", "tip", "recipe", "place", "resource", "note"}
@@ -247,15 +244,16 @@ func TestEditContentType(t *testing.T) {
 		f := newFixture(t)
 		before := f.listedType(t, "recipe")
 		f.writesNothing(t, func() {
-			assertMembers(t, f.editedType(t, "recipe", members{"name": "  Recette  ", "status": "active"}), before)
+			assertMembers(t, f.editedType(t, "recipe", members{"name": "  Recette  ", "description": "  ", "status": "active"}), before)
 		})
 	})
 
 	t.Run("A refused member applies none", func(t *testing.T) {
 		f := newFixture(t)
 		f.proposedType(t, "podcast", "Podcast", "Raison fictive")
-		f.refusedTypeEdit(t, "podcast", members{"status": "active", "name": strings.Repeat("a", 41)}.json(t), http.StatusBadRequest, blankType)
-		assertMembers(t, f.listedType(t, "podcast"), map[string]any{"status": "proposed", "name": "Podcast"})
+		body := members{"status": "active", "description": "Un épisode à écouter.", "name": strings.Repeat("a", 41)}
+		f.refusedTypeEdit(t, "podcast", body.json(t), http.StatusBadRequest, blankType)
+		assertMembers(t, f.listedType(t, "podcast"), map[string]any{"status": "proposed", "name": "Podcast", "description": nil})
 	})
 
 	// Requirement « Accepting or renaming a proposed type makes it active ».
@@ -362,6 +360,54 @@ func TestContentTypeNames(t *testing.T) {
 	})
 }
 
+func TestContentTypeDescriptions(t *testing.T) {
+	t.Parallel()
+	// Requirement « The description of a type is trimmed and holds 200 characters at most ».
+	t.Run("A starting type is described", func(t *testing.T) {
+		f := newFixture(t)
+		before := f.listedType(t, "tip")
+		got := f.editedType(t, "tip", members{"description": "  Un geste court à refaire.  "})
+		before["description"] = "Un geste court à refaire."
+		assertMembers(t, got, before) // its name, its status and has_template too
+		assertMembers(t, got, map[string]any{"status": "active", "has_template": true})
+		assertMembers(t, f.listedType(t, "tip"), got)
+	})
+
+	t.Run("Describing a proposed type does not accept it", func(t *testing.T) {
+		f := newFixture(t)
+		f.proposedType(t, "podcast", "Podcast", "Raison fictive")
+		assertMembers(t, f.editedType(t, "podcast", members{"description": "Un épisode à écouter."}), map[string]any{
+			"status": "proposed", "description": "Un épisode à écouter.", "proposal_reason": "Raison fictive",
+		})
+	})
+
+	t.Run("A description is cleared", func(t *testing.T) {
+		f := newFixture(t)
+		f.createdType(t, members{"name": "Podcast", "description": "Un épisode à écouter."})
+		assertMembers(t, f.editedType(t, "podcast", members{"description": nil}), map[string]any{"description": nil})
+		f.writesNothing(t, func() {
+			assertMembers(t, f.editedType(t, "podcast", members{"description": "   "}), map[string]any{"description": nil})
+		})
+	})
+
+	t.Run("A type the AI proposes has no description", func(t *testing.T) {
+		f := newFixture(t)
+		f.typeProposedByAnswer(t, "podcast", "Podcast", "Raison fictive")
+		assertMembers(t, f.listedType(t, "podcast"), map[string]any{
+			"status": "proposed", "proposal_reason": "Raison fictive", "description": nil,
+		})
+	})
+
+	t.Run("a description of 200 characters on two lines is accepted, a longer one is not", func(t *testing.T) {
+		f := newFixture(t)
+		description := strings.Repeat("é", 99) + "\n" + strings.Repeat("é", 100)
+		assertMembers(t, f.editedType(t, "tip", members{"description": " " + description + " "}), map[string]any{"description": description})
+		for _, refused := range []string{description + "é", "Un geste\u2029court", "Un geste\x00court"} {
+			f.refusedTypeEdit(t, "tip", members{"description": refused}.json(t), http.StatusBadRequest, blankType)
+		}
+	})
+}
+
 func TestContentTypeBodies(t *testing.T) {
 	t.Parallel()
 	// Requirement « The type bodies follow the contract strictly ».
@@ -389,6 +435,7 @@ func TestContentTypeBodies(t *testing.T) {
 		f := newFixture(t)
 		f.refusedTypeEdit(t, "Tip", members{"name": "Astuce"}.json(t), http.StatusBadRequest, blankType)
 		f.refusedTypeMerge(t, "1podcast", members{"target_key": "resource"}.json(t), http.StatusBadRequest, blankType)
+		f.refusedTypeDeletion(t, "Tip", http.StatusBadRequest, blankType)
 	})
 }
 

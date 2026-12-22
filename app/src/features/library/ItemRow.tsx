@@ -1,10 +1,13 @@
 import { useRouter } from 'expo-router';
 import { memo } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
+import { CoverImage } from '@/features/covers/CoverImage';
+import { coverOf } from '@/features/covers/coverOf';
 import type { LibraryEntry } from '@/features/offline/queries';
 import { CategoryIcon } from '@/ui/CategoryIcon';
 import { Icon } from '@/ui/Icon';
+import { Pressable } from '@/ui/motion/Pressable';
 import { useAccessibilityTextSize } from '@/ui/textScale';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
@@ -86,6 +89,7 @@ export const ItemRow = memo(function ItemRow({ entry, q, first = false, last = f
       </View>
       {/* At the largest sizes they would leave the title no room: they are then under it. */}
       {large ? null : <View style={[styles.end, { gap: theme.spacing.xs }]}>{marks}</View>}
+      {large ? null : <CoverImage cover={coverOf(summary)} kind={summary.kind} place="row" />}
     </Pressable>
   );
 });

@@ -1,10 +1,11 @@
 import { useRouter } from 'expo-router';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { menuTexts } from '@/features/fiche/texts';
 import type { GestureAction, GestureKind } from '@/features/offline/useGestures';
 import { useSyncSelector } from '@/features/offline/useSyncState';
 import { Icon } from '@/ui/Icon';
+import { Pressable } from '@/ui/motion/Pressable';
 import { RowGroup } from '@/ui/RowGroup';
 import { useAccessibilityTextSize } from '@/ui/textScale';
 import { ThemedText } from '@/ui/ThemedText';

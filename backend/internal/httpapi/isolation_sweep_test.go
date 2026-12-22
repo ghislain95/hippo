@@ -54,10 +54,12 @@ const (
 	unknownAssetID = "01JB8Z6Q4M1X2Y3Z4A5B6C7D9D"
 	unknownNumber  = int64(999999)
 	// The shared content types of the sweep (ADR-0022): userType is proposed for an item of the
-	// user, otherType and otherNamedType for items of the other user. None carries a marker.
+	// user, otherType and otherNamedType for items of the other user; the user creates createdType,
+	// then deletes it. None carries a marker.
 	userType       = "carnet_a"
 	otherType      = "carnet_b"
 	otherNamedType = "carnet_c"
+	createdType    = "carnet_d"
 )
 
 // sharedTypes are the content types the sweep renames, accepts or merges: their changes reach
@@ -68,7 +70,8 @@ var sharedTypes = map[string]bool{userType: true, otherType: true, otherNamedTyp
 // sharedTypeNames are the names the sweep gives its shared types, and the name the user gives
 // otherNamedType (sweepRenamedType).
 var sharedTypeNames = map[string]string{
-	userType: "Carnet A", otherType: "Carnet B", otherNamedType: "Carnet C", "renamed": "Carnet partagé",
+	userType: "Carnet A", otherType: "Carnet B", otherNamedType: "Carnet C", createdType: "Carnet D",
+	"renamed": "Carnet partagé",
 }
 
 // userLibrary is a user of the sweep and what they own (design D2).
@@ -82,6 +85,9 @@ type userLibrary struct {
 	// The image of the captured image item, and its bytes.
 	assetID    string
 	imageBytes []byte
+	// The covers of the extracted link and of the private analysed one (RG-147), whose bytes carry the
+	// marker.
+	coverID, privateCoverID string
 	// Categories: a root, its subcategory, an empty root and a proposed root; the third and fourth
 	// levels under the subcategory; a second branch, whose two lower levels have the names of sub
 	// and third, to merge with the first (RG-51, RG-74). Two tags.
@@ -211,6 +217,8 @@ func (f fixture) sweepLibrary(t *testing.T, lib *userLibrary, other bool) {
 		title: "commun " + m + " analysé", extracted: "contenu " + m, analysed: true, category: &lib.sub,
 		fiche: summaryFiche(t, "résumé "+m), annotations: text("annotation " + m),
 	})
+	lib.coverID = f.covered(t, lib.userID, lib.extracted, "couverture "+m).ID
+	lib.privateCoverID = f.covered(t, lib.userID, lib.privateAnalysed, "couverture "+m+" "+secret).ID
 	lib.deleted = seeded(seed{title: "commun " + m + " supprimé"})
 	storetest.DeleteItem(t, f.dbPath, lib.userID, lib.deleted)
 	// A batch, an immediate analysis and a call of an edition cost this Paris month.
@@ -426,6 +434,11 @@ var sweepEntries = []sweepEntry{
 		return []sweepCall{
 			sweepGet("the user's image", "/api/assets/"+s.user.assetID, http.StatusOK),
 			sweepGet("the other user's image", "/api/assets/"+s.other.assetID, http.StatusNotFound).
+				asUnknown("/api/assets/"+unknownAssetID, ""),
+			sweepGet("the user's cover", "/api/assets/"+s.user.coverID, http.StatusOK),
+			sweepGet("the other user's cover", "/api/assets/"+s.other.coverID, http.StatusNotFound).
+				asUnknown("/api/assets/"+unknownAssetID, ""),
+			sweepGet("the cover of the other user's private item", "/api/assets/"+s.other.privateCoverID, http.StatusNotFound).
 				asUnknown("/api/assets/"+unknownAssetID, ""),
 		}
 	}},
@@ -738,6 +751,16 @@ var sweepEntries = []sweepEntry{
 				asUnknown(categoryPath(unknownNumber), ""),
 		}
 	}},
+	{op: "createContentType", write: true, calls: func(t *testing.T, _ *sweep) []sweepCall {
+		create := func(what, name string, status int) sweepCall {
+			return sweepSend(what, http.MethodPost, "/api/content-types",
+				members{"name": name, "description": "Des carnets fictifs."}.json(t), status)
+		}
+		return []sweepCall{
+			create("a content type for every user", sharedTypeNames[createdType], http.StatusCreated),
+			create("the name of a type of the other user's item", sharedTypeNames[otherType], http.StatusConflict).refused(problemNameTaken),
+		}
+	}},
 	{op: "updateContentType", write: true, calls: func(t *testing.T, _ *sweep) []sweepCall {
 		return []sweepCall{
 			sweepSend(sweepRenamedType, http.MethodPatch, typePath(otherNamedType),
@@ -748,6 +771,15 @@ var sweepEntries = []sweepEntry{
 	{op: "mergeContentType", write: true, calls: func(t *testing.T, _ *sweep) []sweepCall {
 		return []sweepCall{
 			sweepSend(sweepMergedType, http.MethodPost, typePath(otherType)+"/merge", members{"target_key": userType}.json(t), http.StatusOK),
+		}
+	}},
+	{op: "deleteContentType", write: true, calls: func(*testing.T, *sweep) []sweepCall {
+		remove := func(what, key string, status int) sweepCall {
+			return sweepSend(what, http.MethodDelete, typePath(key), "", status)
+		}
+		return []sweepCall{
+			remove("the type created by the sweep", createdType, http.StatusNoContent),
+			remove(sweepRefusedDeletion, otherNamedType, http.StatusConflict).refused(problemTypeNotEmpty),
 		}
 	}},
 	{op: "updateTag", write: true, calls: func(t *testing.T, s *sweep) []sweepCall {
@@ -883,6 +915,8 @@ const (
 	sweepRenamedType   = "the other user's type renamed"
 	sweepAcceptedType  = "the user's type accepted"
 	sweepMergedType    = "the other user's type merged into the user's"
+	// sweepRefusedDeletion is the deletion of a type only an item of the other user has.
+	sweepRefusedDeletion = "the type of the other user's item"
 )
 
 // sweepCoverage compares the entries with the operations of the contract: the operations
@@ -1269,6 +1303,11 @@ func (s *sweep) stateOf(t *testing.T, lib *userLibrary) sweepState {
 				st.foreign.values = append(st.foreign.values, foreignValue{"the other user's image " + id, id})
 				st.parts["asset "+id] = string(s.readOK(t, "/api/assets/"+id, lib.token, http.StatusOK))
 			}
+		}
+		if cover, _ := item["cover"].(map[string]any); cover != nil {
+			id, _ := cover["id"].(string)
+			st.foreign.values = append(st.foreign.values, foreignValue{"the other user's cover " + id, id})
+			st.parts["cover "+id] = string(s.readOK(t, "/api/assets/"+id, lib.token, http.StatusOK))
 		}
 	}
 	for _, item := range sum.Deleted.Items {
@@ -1754,6 +1793,10 @@ func sweepScenarios(t *testing.T, operations map[string]contractRoute, reversed 
 				}
 				count(what, map[string]map[string]any{key(answer): answer}, want.key, want.count)
 			}
+			// The user sees no item of otherNamedType: the refusal to delete it says no more.
+			if a := s.answerOf(t, sweepRefusedDeletion); a.status != http.StatusConflict {
+				t.Errorf("%s: status %d, want 409", a.call.what, a.status)
+			}
 			// The merge moved the other user's item, which the user's counts leave out.
 			after, _ := s.f.contentTypesOf(t, s.user.token)
 			afterByKey := map[string]map[string]any{}
@@ -1766,7 +1809,7 @@ func sweepScenarios(t *testing.T, operations map[string]contractRoute, reversed 
 				t.Errorf("the other user's item is of type %q after the merge, want %s", typeKey, userType)
 			}
 			for _, a := range s.answers {
-				if a.op != "listContentTypes" && a.op != "updateContentType" && a.op != "mergeContentType" {
+				if !strings.HasSuffix(a.op, "ContentType") && a.op != "listContentTypes" {
 					continue
 				}
 				for _, leak := range s.foreign.leaks(t, a.op, a.path, a.header, a.body) {

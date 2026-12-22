@@ -1,8 +1,9 @@
-import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { tint } from '@/ui/colour';
 import { Icon } from '@/ui/Icon';
 import { isOpenable } from '@/ui/links';
+import { Pressable } from '@/ui/motion/Pressable';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
 

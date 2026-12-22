@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import type { components } from '@/api/schema.gen';
 import { oneLine } from '@/features/classification/names';
 import { ContextMenu, type MenuAction } from '@/ui/ContextMenu';
 import { itemCount } from '@/ui/itemCount';
 import { menuAccessibility } from '@/ui/menuAccessibility';
+import { Pressable } from '@/ui/motion/Pressable';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
 

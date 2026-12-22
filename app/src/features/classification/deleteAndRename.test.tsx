@@ -23,6 +23,9 @@ afterEach(tearDown);
 
 const lastAlert = () => alertsShown().at(-1);
 const menage = { categories: [aCategory(9, 'Ménage')] };
+const podcast = {
+  contentTypes: [aContentType('podcast', 'Podcast', { has_template: false })],
+};
 
 describe('An empty category is deleted after a confirmation', () => {
   test('A confirmed deletion is sent, then syncs', async () => {
@@ -74,6 +77,57 @@ describe('An empty category is deleted after a confirmation', () => {
   });
 });
 
+describe('An empty type is deleted after a confirmation', () => {
+  test('A confirmed deletion of a type is sent, then syncs', async () => {
+    const app = await showShelves({ content: podcast });
+    const held = app.writes.hold();
+    app.writes.answer(held.answer);
+    const syncsBefore = app.server.requests.length;
+
+    await chooseAction(row('Podcast'), 'Supprimer');
+    expect(lastAlert()).toEqual({
+      title: 'Supprimer le type « Podcast » ?',
+      message: "Il est vide. La suppression ne s'annule pas.",
+      buttons: [
+        expect.objectContaining({ text: 'Annuler', style: 'cancel' }),
+        expect.objectContaining({ text: 'Supprimer', style: 'destructive' }),
+      ],
+    });
+    expect(app.writes.requests).toHaveLength(0);
+    await pressAlertButton('Supprimer');
+    expect(app.server.requests).toHaveLength(syncsBefore);
+    held.release(writeAnswers.noContent());
+    await settle();
+
+    expect(sent(app)).toEqual([['DELETE', '/api/content-types/podcast', null]]);
+    expect(app.server.requests).toHaveLength(syncsBefore + 1);
+  });
+
+  test('a cancelled deletion of a type sends nothing', async () => {
+    const app = await showShelves({ content: podcast });
+
+    await chooseAction(row('Podcast'), 'Supprimer');
+    await pressAlertButton('Annuler');
+    await settle();
+
+    expect(app.writes.requests).toHaveLength(0);
+  });
+
+  test('A type the server finds not empty is not deleted', async () => {
+    const detail =
+      'Seul un type sans élément peut être supprimé. Fusionne-le dans un autre pour le vider.';
+    const app = await showShelves({ content: podcast });
+    app.writes.answer(writeAnswers.problem(409, 'urn:hippo:problem:type-not-empty', detail));
+
+    await chooseAction(row('Podcast'), 'Supprimer');
+    await pressAlertButton('Supprimer');
+    await settle();
+
+    expect(lastAlert()).toMatchObject({ title: 'Hippo a refusé', message: detail });
+    expect(row('Podcast')).toBeVisible();
+  });
+});
+
 describe('A gesture writes to the server, then asks for a sync', () => {
   test('A refused write also asks for a sync', async () => {
     const app = await showShelves({ content: menage });
@@ -91,7 +145,7 @@ describe('A gesture writes to the server, then asks for a sync', () => {
   });
 });
 
-describe('A type or a tag is renamed in a native prompt', () => {
+describe('A tag is renamed in a native prompt', () => {
   test('A tag is renamed and shown as the server kept it', async () => {
     const item = anItem({ tag_ids: [8] });
     const app = await showShelves({ content: { tags: [aTag(8, 'helm')], items: [item] } });
@@ -132,58 +186,17 @@ describe('A type or a tag is renamed in a native prompt', () => {
 
   test('An unchanged or blank name sends nothing', async () => {
     const app = await showShelves({
-      content: {
-        contentTypes: [aContentType('tutorial', 'Tuto')],
-        tags: [aTag(8, 'helm')],
-        items: [anItem({ tag_ids: [8] })],
-      },
+      content: { tags: [aTag(8, 'helm')], items: [anItem({ tag_ids: [8] })] },
     });
 
-    await chooseAction(row('Tuto'), 'Renommer…');
-    expect(promptsShown().at(-1)).toMatchObject({
-      title: 'Renommer le type',
-      message: undefined,
-      defaultValue: 'Tuto',
-    });
-    await answerPrompt(' Tuto ', 'Renommer');
+    await chooseAction(tagRow('helm'), 'Renommer…');
+    await answerPrompt('helm', 'Renommer');
     await chooseAction(tagRow('helm'), 'Renommer…');
     await answerPrompt('   ', 'Renommer');
     await settle();
 
+    expect(promptsShown()).toHaveLength(2);
     expect(app.writes.requests).toHaveLength(0);
     expect(alertsShown()).toEqual([]);
-  });
-
-  test('A type is renamed with the name typed', async () => {
-    const app = await showShelves({
-      content: {
-        contentTypes: [
-          aContentType('video_guide', 'Guide vidéo', { status: 'proposed', has_template: false }),
-        ],
-      },
-    });
-    app.writes.answer(writeAnswers.ok(aContentType('video_guide', 'Vidéo pas à pas')));
-
-    await chooseAction(row('Guide vidéo'), 'Renommer…');
-    await answerPrompt('Vidéo pas à pas', 'Renommer');
-    await settle();
-
-    expect(promptsShown().at(-1)?.message).toBe("Proposé par l'IA. Renommer l'accepte.");
-    expect(sent(app)).toEqual([
-      ['PATCH', '/api/content-types/video_guide', { name: 'Vidéo pas à pas' }],
-    ]);
-  });
-
-  test('A type name too long is refused before sending', async () => {
-    const app = await showShelves({
-      content: { contentTypes: [aContentType('tutorial', 'Tuto')] },
-    });
-
-    await chooseAction(row('Tuto'), 'Renommer…');
-    await answerPrompt('T'.repeat(41), 'Renommer');
-    await settle();
-
-    expect(lastAlert()?.title).toBe("Le nom d'un type a 40 caractères au plus.");
-    expect(app.writes.requests).toHaveLength(0);
   });
 });

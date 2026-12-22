@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
 import { memo, useState, type Ref } from 'react';
-import { Pressable, StyleSheet, View, type ViewInstance } from 'react-native';
+import { StyleSheet, View, type ViewInstance } from 'react-native';
 
 import { FOLLOW_ICON } from '@/features/follow/icon';
 import { followMark } from '@/features/follow/view';
@@ -11,6 +11,7 @@ import type { KeptPages } from '@/features/offline/useKept';
 import { ContextMenu, type MenuAction } from '@/ui/ContextMenu';
 import { Icon } from '@/ui/Icon';
 import { menuAccessibility } from '@/ui/menuAccessibility';
+import { Pressable } from '@/ui/motion/Pressable';
 import { SwipeRow } from '@/ui/SwipeRow';
 import { useAccessibilityTextSize } from '@/ui/textScale';
 import { ThemedText } from '@/ui/ThemedText';

@@ -66,6 +66,118 @@ func TestUpdateContentType(t *testing.T) {
 	})
 }
 
+func TestCreateContentTypeStore(t *testing.T) {
+	ctx := context.Background()
+	podcast := store.ContentTypeCreate{Name: "Podcast", Key: "podcast"}
+
+	t.Run("one sequence value, the row of a type deleted by hand taken back", func(t *testing.T) {
+		e := newResultsEnv(t)
+		described := podcast
+		described.Description = ptr("Un épisode à écouter.")
+		before := store.SequenceForTest(t, e.st)
+		created, err := e.st.CreateContentType(ctx, e.users[0], described)
+		if err != nil || created.Key != "podcast" || created.ChangeSeq != before+1 || created.Description == nil {
+			t.Fatalf("CreateContentType = %+v, %v; want podcast, described, sequence %d", created, err, before+1)
+		}
+		if deleted, id, err := e.st.DeleteContentType(ctx, "podcast"); err != nil || !deleted || id != created.ID {
+			t.Fatalf("DeleteContentType = %t, %d, %v; want podcast (%d) deleted", deleted, id, err, created.ID)
+		}
+		rows := len(store.ContentTypeRowsForTest(t, e.st))
+		again, err := e.st.CreateContentType(ctx, e.users[1], podcast)
+		if err != nil || again.ID != created.ID || again.Key != "podcast" || again.Description != nil || again.ChangeSeq != before+3 {
+			t.Errorf("created again = %+v, %v; want the row %d, no description, sequence %d", again, err, created.ID, before+3)
+		}
+		if after := len(store.ContentTypeRowsForTest(t, e.st)); after != rows {
+			t.Errorf("%d rows of types → %d, want none added", rows, after)
+		}
+	})
+
+	t.Run("two creations of one name sent together give one type", func(t *testing.T) {
+		e := newResultsEnv(t)
+		var (
+			wg   sync.WaitGroup
+			errs [2]error
+		)
+		for i := range 2 {
+			wg.Go(func() { _, errs[i] = e.st.CreateContentType(ctx, e.users[i], podcast) })
+		}
+		wg.Wait()
+		if (errs[0] == nil) == (errs[1] == nil) || !errors.Is(errors.Join(errs[0], errs[1]), store.ErrNameTaken) {
+			t.Errorf("creations: %v and %v, want one done and one ErrNameTaken", errs[0], errs[1])
+		}
+	})
+
+	t.Run("a creation never takes a merged key, even once its target was deleted by hand", func(t *testing.T) {
+		e := newResultsEnv(t)
+		if _, err := e.st.CreateContentType(ctx, e.users[0], podcast); err != nil {
+			t.Fatal(err)
+		}
+		_, itemID := e.proposedType(t, "son", "Son")
+		if _, err := e.st.MergeContentType(ctx, e.users[0], "son", "podcast"); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := e.st.DeleteItem(ctx, e.users[0], itemID); err != nil {
+			t.Fatal(err)
+		}
+		if deleted, _, err := e.st.DeleteContentType(ctx, "podcast"); err != nil || !deleted {
+			t.Fatalf("DeleteContentType = %t, %v; want podcast deleted", deleted, err)
+		}
+		for _, c := range []struct{ name, key, want string }{{"Son", "son", "son_2"}, {"Podcast", "podcast", "podcast"}} {
+			if got, err := e.st.CreateContentType(ctx, e.users[0], store.ContentTypeCreate{Name: c.name, Key: c.key}); err != nil || got.Key != c.want {
+				t.Errorf("create « %s » = %+v, %v; want the key %s", c.name, got, err, c.want)
+			}
+		}
+	})
+}
+
+func TestDeleteContentTypeStore(t *testing.T) {
+	ctx := context.Background()
+
+	t.Run("the refusals come in their order and write nothing", func(t *testing.T) {
+		e := newResultsEnv(t)
+		_, itemID := e.proposedType(t, "podcast", "Podcast")
+		storetest.SetItemType(t, e.path, e.users[0], itemID, "tip")
+		theirs := e.captured(t, e.users[1])
+		storetest.SetItemType(t, e.path, e.users[1], theirs, "podcast")
+		before := store.SequenceForTest(t, e.st)
+		for _, c := range []struct {
+			key  string
+			want error
+		}{{"book", store.ErrNotFound}, {"tip", store.ErrTypeHasTemplate}, {"note", store.ErrTypeHasTemplate}, {"podcast", store.ErrTypeNotEmpty}} {
+			if deleted, _, err := e.st.DeleteContentType(ctx, c.key); deleted || !errors.Is(err, c.want) {
+				t.Errorf("delete %s: %t, %v; want %v", c.key, deleted, err, c.want)
+			}
+		}
+		if after := store.SequenceForTest(t, e.st); after != before {
+			t.Errorf("sequence %d → %d, want nothing written", before, after)
+		}
+	})
+
+	t.Run("one sequence value, a tombstone that leads nowhere, then nothing", func(t *testing.T) {
+		e := newResultsEnv(t)
+		_, itemID := e.proposedType(t, "podcast", "Podcast")
+		if _, err := e.st.DeleteItem(ctx, e.users[0], itemID); err != nil {
+			t.Fatal(err)
+		}
+		before := store.SequenceForTest(t, e.st)
+		for i, want := range []bool{true, false} {
+			if deleted, id, err := e.st.DeleteContentType(ctx, "podcast"); err != nil || deleted != want || id != e.typeID(t, "podcast") {
+				t.Errorf("delete %d = %t, %d, %v; want %t", i+1, deleted, id, err, want)
+			}
+		}
+		if after := store.SequenceForTest(t, e.st); after != before+1 {
+			t.Errorf("sequence %d → %d, want one value", before, after)
+		}
+		rows := store.ContentTypeRowsForTest(t, e.st)
+		if last := rows[len(rows)-1]; last.Key != "podcast" || !last.Deleted || last.Name != "" || last.ProposalReason != nil {
+			t.Errorf("tombstone %+v, want podcast deleted, no name nor reason", last)
+		}
+		if _, err := e.st.MergeContentType(ctx, e.users[0], "podcast", "resource"); !errors.Is(err, store.ErrNotFound) {
+			t.Errorf("merge a type deleted by hand: %v, want ErrNotFound", err)
+		}
+	})
+}
+
 func TestMergeContentTypeStore(t *testing.T) {
 	ctx := context.Background()
 
@@ -81,7 +193,7 @@ func TestMergeContentTypeStore(t *testing.T) {
 			{"tip", "tip", store.ErrInvalidMergeTarget},
 			{"tip", "book", store.ErrUnknownContentType},
 			{"podcast", "book", store.ErrUnknownContentType},
-			{"tip", "resource", store.ErrTypeNotProposed},
+			{"tip", "resource", store.ErrTypeHasTemplate},
 		} {
 			if _, err := e.st.MergeContentType(ctx, e.users[0], c.key, c.target); !errors.Is(err, c.want) {
 				t.Errorf("merge %s into %s: %v, want %v", c.key, c.target, err, c.want)
