@@ -220,6 +220,37 @@ func TestImageCopy(t *testing.T) {
 	})
 }
 
+// A link has no image among its assets: its cover is kept elsewhere (RG-147, item-covers design D1).
+// Were one put there, it would still not leave (RG-12).
+func TestOnlyAnImageItemSendsItsImage(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	userID := e.user(t, "owner")
+	photo, file := e.image(t, userID, imagetest.JPEG(64, 48), "image/jpeg", nil)
+	id, err := e.st.NewID()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(filepath.Dir(file), id+".jpg"), imagetest.JPEG(64, 48), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	link := e.capture(t, userID, store.NewItem{
+		Kind: "link", Source: "share", Status: "queued", Title: "example.com", URL: ptr("https://example.com/a"),
+		Asset: &store.NewAsset{ID: id, Path: userID + "/" + id + ".jpg", MimeType: "image/jpeg", SizeBytes: 1},
+	}, store.Extraction{Mode: "full", ContentText: ptr("Un contenu")})
+	queue, err := e.st.AnalysisQueue(t.Context(), userID, 2)
+	if err != nil || len(queue) != 2 || queue[1].ID != link || len(queue[1].Assets) != 1 {
+		t.Fatalf("queue %+v, %v; want the link with an asset: the test proves nothing", queue, err)
+	}
+	_, parsed := e.build(t, userID)
+	if n := len(parsed.of(t, photo).images(t)); n != 1 {
+		t.Errorf("the image item left with %d images, want 1", n)
+	}
+	if n := len(parsed.of(t, link).images(t)); n != 0 {
+		t.Errorf("the link left with %d images, want none", n)
+	}
+}
+
 func TestPrivateItem(t *testing.T) {
 	t.Parallel()
 	t.Run("A private item reaching the request building stops the batch", func(t *testing.T) {

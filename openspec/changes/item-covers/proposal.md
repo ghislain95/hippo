@@ -1,6 +1,6 @@
 # Proposal
 
-Backlog story: **E10-02** (« Une image pour chaque lien »), epic « Refonte visuelle », opened by the change `motion-foundation` (E10-01).
+Backlog story: **E10-04** (« Une image pour chaque lien »), epic « Refonte visuelle », opened by the change `motion-foundation` (E10-01).
 
 Rules: **RG-147 (new: the cover of an item)**; amended: **RG-23, RG-63, RG-91, RG-92, RG-107**; also RG-12, RG-20, RG-27, RG-79, RG-90, RG-97, RG-98, RG-104, RG-125 · ADRs: **a new one, ADR-0054 (the cover of an item)**, which amends ADR-0008 and ADR-0050; also ADR-0004, ADR-0017, ADR-0018, ADR-0022, ADR-0023, ADR-0027, ADR-0032, ADR-0035, ADR-0038, ADR-0039, ADR-0045.
 
@@ -27,7 +27,7 @@ RG-23 already names a preview image, never fetched (docs/spec-v1.md). ADR-0050 w
 
 - **AI cost**: none. No call, no token, no change of a request.
 - **Private items**: a private link has a cover too. Its image is asked to the site that hosts it, as its page is today; it then stays on the NAS and the iPhone. No cover, private or not, ever goes to an AI, and a test proves it (RG-12).
-- **Persisted data**: a new table, migration `00034`; existing rows are not touched. About 60 MB for 1,000 links (estimate), 300 MB at the very most, and as much again in the backups, which share their files.
+- **Persisted data**: a new table, migration `00032`; existing rows are not touched. About 60 MB for 1,000 links (estimate), 300 MB at the very most, and as much again in the backups, which share their files.
 - **API contract**: `0.25.0`, additive.
 - **Prompt, fiche schemas**: none.
 - **Requests**: one more per link captured; at most 40 a night for the links already there (redirects aside), until each was looked at once.
@@ -53,5 +53,7 @@ None. What was decided without Ghislain is in design.md, « Decisions taken alon
 - `item-covers`: where a cover comes from, when it is asked, what is kept, who receives it, the links already there, how the app shows it.
 
 ### Modified Capabilities
+- `image-assets`: the `404` of an image is never cached, whether a captured image or a cover.
 - `item-deletion`: the start-up removal of orphan files knows the covers.
 - `reel-screen`: the reading of a screen still leaves nothing; the cover kept for the item is not its business.
+- `offline-cache`: a copy filled by an app older than the covers gives them to its lists, without a full sync.

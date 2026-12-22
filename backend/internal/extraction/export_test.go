@@ -76,6 +76,12 @@ func WithAfterPass(opts Options, afterPass func()) Options {
 	return opts
 }
 
+// WithAfterNight returns opts with a function the worker calls after each night of covers.
+func WithAfterNight(opts Options, afterNight func()) Options {
+	opts.afterNight = afterNight
+	return opts
+}
+
 // ChildMeasure is what a measure of the child reports.
 type ChildMeasure struct {
 	ExitCode  int

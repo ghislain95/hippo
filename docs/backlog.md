@@ -20,6 +20,7 @@ Le travail de la V1, découpé en epics et en user stories, **dans l'ordre de r�
 | [E6](#e6--mise-en-production) | Faire tourner Hippo sur le NAS, sauvegardé | E2 |
 | [E8](#e8--veille-v2) | V2 : une édition du matin, l'actualité générale et les thèmes suivis | E5, E6 |
 | [E9](#e9--organiser-la-bibliothèque) | Organiser librement ses catégories, dans un seul onglet Bibliothèque | E4, E5 |
+| [E10](#e10--refonte-visuelle) | Refaire le dessin et le mouvement de l'appli, sans perdre une fonction | E5, E8, E9 |
 
 E2 à E4 peuvent commencer en parallèle de E1 : ils n'en dépendent pas. Mais **si E1 échoue, on revoit les ADR 0012 à 0014 avant d'avancer sur E5**. E1 a réussi : ADR-0013 et ADR-0014 sont confirmés, et l'extension sera en Swift ([ADR-0036](adr/0036-extension-de-partage-swift.md)).
 
@@ -626,6 +627,14 @@ Cadré avec Ghislain les 15 et 16 décembre 2026 : cinq changes (la Bibliothèqu
 | E9-04 | Laisser l'IA proposer des catégories jusqu'au troisième niveau (RG-55) : prompt version 6, trois cas du jeu de test sur une arborescence de quatre niveaux. Mesuré avec `free-sections`, en un seul passage | `proposal-depth` | ✅ 16 décembre 2026 ([archive](../openspec/changes/archive/2026-12-16-proposal-depth/proposal.md)) |
 | E9-06 | Proposer une catégorie à côté d'une autre du même genre : « Bruges » quand « Lille » existe, au lieu de ranger au plus large (RG-53). Prompt version 9, mesurée sur 34 cas fictifs ; elle écrit aussi un fait une seule fois et une mesure par ligne | `sibling-proposals` | ✅ 17 décembre 2026 ([archive](../openspec/changes/archive/2026-12-17-sibling-proposals/proposal.md)) |
 | E9-07 | Traiter un élément « À lire » d'Aujourd'hui d'un glissé : lu ou non lu, épingler, annoter, corriger, l'action de chaque côté choisie dans Réglages ; les mêmes actions à l'appui long (RG-137). Option B de la question Q5 du cadrage `edition-redesign`, cadrée avec Ghislain le 19 décembre 2026 | `reading-gestures` | ✅ 19 décembre 2026 ([archive](../openspec/changes/archive/2026-12-19-reading-gestures/proposal.md)) |
+
+---
+
+## E10 — Refonte visuelle
+
+| ID | Story | Change | Statut |
+| --- | --- | --- | --- |
+| E10-02 | Une image pour chaque lien, sa couverture : celle de la page, du reel ou de la vidéo, en une petite copie, montrée dans Aujourd'hui, la Bibliothèque et la fiche ; les liens déjà là la reçoivent peu à peu, la nuit, sans IA (RG-147, [ADR-0054](adr/0054-couverture-d-un-element.md)). Décidé avec Ghislain le 22 décembre 2026 | `item-covers` | En cours |
 
 ---
 

@@ -82,6 +82,9 @@ type userLibrary struct {
 	// The image of the captured image item, and its bytes.
 	assetID    string
 	imageBytes []byte
+	// The covers of the extracted link and of the private analysed one (RG-147), whose bytes carry the
+	// marker.
+	coverID, privateCoverID string
 	// Categories: a root, its subcategory, an empty root and a proposed root; the third and fourth
 	// levels under the subcategory; a second branch, whose two lower levels have the names of sub
 	// and third, to merge with the first (RG-51, RG-74). Two tags.
@@ -211,6 +214,8 @@ func (f fixture) sweepLibrary(t *testing.T, lib *userLibrary, other bool) {
 		title: "commun " + m + " analysé", extracted: "contenu " + m, analysed: true, category: &lib.sub,
 		fiche: summaryFiche(t, "résumé "+m), annotations: text("annotation " + m),
 	})
+	lib.coverID = f.covered(t, lib.userID, lib.extracted, "couverture "+m).ID
+	lib.privateCoverID = f.covered(t, lib.userID, lib.privateAnalysed, "couverture "+m+" "+secret).ID
 	lib.deleted = seeded(seed{title: "commun " + m + " supprimé"})
 	storetest.DeleteItem(t, f.dbPath, lib.userID, lib.deleted)
 	// A batch, an immediate analysis and a call of an edition cost this Paris month.
@@ -426,6 +431,11 @@ var sweepEntries = []sweepEntry{
 		return []sweepCall{
 			sweepGet("the user's image", "/api/assets/"+s.user.assetID, http.StatusOK),
 			sweepGet("the other user's image", "/api/assets/"+s.other.assetID, http.StatusNotFound).
+				asUnknown("/api/assets/"+unknownAssetID, ""),
+			sweepGet("the user's cover", "/api/assets/"+s.user.coverID, http.StatusOK),
+			sweepGet("the other user's cover", "/api/assets/"+s.other.coverID, http.StatusNotFound).
+				asUnknown("/api/assets/"+unknownAssetID, ""),
+			sweepGet("the cover of the other user's private item", "/api/assets/"+s.other.privateCoverID, http.StatusNotFound).
 				asUnknown("/api/assets/"+unknownAssetID, ""),
 		}
 	}},
@@ -1269,6 +1279,11 @@ func (s *sweep) stateOf(t *testing.T, lib *userLibrary) sweepState {
 				st.foreign.values = append(st.foreign.values, foreignValue{"the other user's image " + id, id})
 				st.parts["asset "+id] = string(s.readOK(t, "/api/assets/"+id, lib.token, http.StatusOK))
 			}
+		}
+		if cover, _ := item["cover"].(map[string]any); cover != nil {
+			id, _ := cover["id"].(string)
+			st.foreign.values = append(st.foreign.values, foreignValue{"the other user's cover " + id, id})
+			st.parts["cover "+id] = string(s.readOK(t, "/api/assets/"+id, lib.token, http.StatusOK))
 		}
 	}
 	for _, item := range sum.Deleted.Items {

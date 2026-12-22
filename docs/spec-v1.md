@@ -184,9 +184,26 @@ Clé primaire : `(user_id, client_id)`. Une capture fusionnée dans un doublon y
 | created_at | TEXT | Réception de l'image |
 
 - Clé étrangère `(item_id, user_id)` vers `items (id, user_id)` (index unique `items_id_user`) : une image n'appartient qu'à un élément du même utilisateur (RG-90). Index `assets_item` sur `item_id`.
-- `assets` n'est pas réservée à `kind = image` : RG-23 prévoit une image d'aperçu pour un lien.
+- `assets` ne tient que des images capturées : la couverture d'un lien (RG-147) est dans `item_covers`, parce que l'analyse et l'export lisent toutes les images d'un élément ([ADR-0054](adr/0054-couverture-d-un-element.md)).
 - La table n'est pas synchronisée seule : les images voyagent dans `Item` (`SyncPage.items`). Elles sont insérées dans la transaction qui avance le `change_seq` de l'élément ; toute modification ultérieure des images d'un élément doit l'avancer aussi.
 - Le fichier est écrit et renommé **avant** la transaction, et supprimé si elle n'aboutit pas ; à la suppression d'un élément, il est retiré **après** la transaction ([conventions du backend](dev/conventions-backend.md#fichiers-des-images)) : aucune ligne ne pointe vers un fichier absent. Un fichier orphelin reste possible après un crash pendant une capture, ou un fichier qui n'a pas pu être retiré à une suppression ; il est retiré au démarrage suivant ([fichiers orphelins](#supprimer-un-élément)).
+
+**item_covers** — la [couverture](#couverture-dun-lien) d'un lien (RG-147, [ADR-0054](adr/0054-couverture-d-un-element.md)), créée par E10-04 (change `item-covers`, migration `00032_item_covers.sql`). Une ligne par lien cherché ; sans ligne, il ne l'a jamais été.
+
+| Champ | Type | Rôle |
+| --- | --- | --- |
+| item_id | TEXT (ULID) | Clé primaire : le lien |
+| user_id | TEXT | Propriétaire, le même que celui de l'élément |
+| outcome | TEXT | `kept` (gardée), `none` (aucune, pour de bon) ou `later` (à redemander) |
+| tries | INTEGER | Nombre d'essais, de 1 à 3 |
+| looked_at | TEXT | Dernier essai |
+| id | TEXT (ULID), nullable | Identifiant de la couverture, servie par `GET /api/assets/{asset_id}` ; unique |
+| path | TEXT, nullable | `<user_id>/<id>.jpg`, relatif à `DATA_DIR/assets` |
+| width, height, size_bytes | INTEGER, nullable | Dimensions et taille de la copie |
+
+- Les cinq derniers champs sont remplis si et seulement si `outcome` vaut `kept` (`CHECK`).
+- Clé étrangère `(item_id, user_id)` vers `items (id, user_id)` (RG-90). `Item` et `ItemSummary` portent `cover` (`id`, `width`, `height`), jamais le chemin.
+- Garder une couverture avance le `change_seq` et l'`updated_at` de l'élément ; `none` et `later` n'avancent rien. La migration n'écrit aucune ligne et n'avance aucune séquence : aucun élément n'est synchronisé de nouveau.
 
 **extraction_attempts** — la tentative d'extraction en cours d'un lien, créée par E2-05 (migration `00005_extraction_attempts.sql`). Rôle : [marqueur de tentative](#extraction-dun-élément).
 
@@ -625,7 +642,7 @@ Mise en œuvre de RG-20 à RG-28 : les pages web, livrées par E2-05 (change `ex
 | `full` (reel ou publication Instagram) | Légende lue dans la page d'intégration (RG-104) | Titre : la première ligne de la légende qui a une lettre ou un chiffre, coupée à 80 caractères, sinon le titre provisoire. Site : `Instagram`. Contenu : la légende entière, coupée à ~120 000 caractères (RG-24). Temps de lecture : la durée de la vidéo, sinon celui de la légende (RG-25). Sans légende lue, la page du reel est lue comme toute page web. Voir « Reels Instagram » ci-dessous |
 | `none` | Note, image | Rien |
 
-L'image d'aperçu de RG-23 n'est pas récupérée : aucune image n'est créée pour un lien.
+L'image d'aperçu de RG-23 est la [couverture](#couverture-dun-lien) de l'élément : cherchée une fois l'extraction écrite, elle ne change ni son mode, ni son titre, ni son contenu.
 
 **Nouvelle gardée** (E8-04, change `news-keep`, RG-112, RG-125)
 
@@ -727,6 +744,50 @@ Avant de télécharger un lien, `started_at` est renseigné dans sa ligne `extra
 [ADR-0008](adr/0008-extraction-et-reanalyse.md) retient go-readability. Le module d'origine, `github.com/go-shiori/go-readability`, est archivé depuis le 30 décembre 2025 et renvoie vers son fork maintenu, `codeberg.org/readeck/go-readability/v2`, épinglé en v2.1.3 (accord de Ghislain le 1er novembre 2026). Le choix de l'ADR ne change pas. `golang.org/x/net/html` lit les balises `og:*` et `html/charset` décode l'encodage déclaré.
 
 Les PDF sont lus par `github.com/ledongthuc/pdf` (BSD-3, sans dépendance transitive, environ +0,6 Mo de binaire), épinglé à la pseudo-version `v0.0.0-20261020125853-5e46805f718e` faute d'étiquette (accord de Ghislain le 2 novembre 2026), avec notre couche de mise en page plutôt que son `GetPlainText`, qui garde tout le texte d'une page en mémoire (231 Mio sur une page piégée) et perd les espaces que seules les positions donnent. Quatre librairies ont été comparées le 2 novembre 2026 sur des PDF fictifs : `github.com/digitorus/pdf` ne décode pas les polices Type0, cas courant sur le web ; `github.com/pdfcpu/pdfcpu` n'extrait pas le texte ; `github.com/klippa-app/go-pdfium` en WebAssembly lit le mieux mais tient 36 Mio pour un petit PDF et 264 Mio au premier démarrage, au-delà de l'enfant et du conteneur. Seul `internal/extraction` importe la librairie (règle `depguard`) ; elle n'ouvre aucun fichier ni connexion d'elle-même.
+
+### Couverture d'un lien
+
+Mise en œuvre de RG-147, avec RG-12, RG-23, RG-27, RG-63, RG-90 et RG-92 (E10-04, change `item-covers`, décembre 2026, [ADR-0054](adr/0054-couverture-d-un-element.md)). `internal/extraction` (`cover.go` : l'adresse ; `coverlook.go` : la demande et la copie ; `night.go` : les liens déjà là), `store/covers.go`, fichiers par `cmd/hippo/covers.go`. Aucun appel à l'IA.
+
+**L'adresse**, lue par l'enfant qui lit déjà la page, sur une réponse 2xx seulement :
+
+| Lien | Image |
+| --- | --- |
+| Page web, page en repli comprise | La première utilisable de `og:image`, `og:image:url`, `og:image:secure_url`, `twitter:image`, `twitter:image:src` |
+| Reel ou publication Instagram | `display_url` de la page d'intégration, avec ou sans légende ; à défaut, l'image annoncée par la page du reel. Jamais celle d'une page de connexion |
+| Vidéo YouTube | La vignette la plus large des données du lecteur ; à défaut, l'image annoncée par la page. Rien n'est demandé à oEmbed |
+| PDF, lien seul (RG-125), note, image | Aucune |
+
+Elle est résolue sur l'adresse finale de la page, demandée en `https` même annoncée en `http`, 2 048 caractères au plus. Une adresse qui ramène à la page elle-même (`#`, `?`, la sienne) est ignorée. Une seule est demandée : si elle échoue, la suivante ne l'est pas.
+
+**Quand** : juste après l'écriture de l'extraction, avant le lien suivant. L'élément est déjà `extracted` ; le suivant attend 15 s au plus.
+
+**La demande** : même politique d'adresses que les pages (RG-27), `https` seulement, redirections comprises, 5 s, 8 Mio, ni cookie ni référent.
+
+**La copie** : par `hippo copy-image` ([Copie de l'image](#copie-de-limage)) sous d'autres limites : 800 px au plus sur le grand côté, jamais agrandie, JPEG qualité 80, 300 Kio, 8 millions de pixels à lire, 48 Mio de mémoire, 10 s. Une copie dont le petit côté fait moins de 200 px est jetée. L'original n'est jamais gardé. Mesures du 22 décembre 2026 (darwin/arm64, images fictives dessinées par le code) : 32 à 88 Kio la copie, 11 Mio et 27 à 39 ms pour une image de partage. À 8 millions de pixels : JPEG 21 Mio, PNG 41 Mio ; un JPEG progressif et un PNG 16 bits sont refusés faute de mémoire. Un JPEG progressif de 4 millions de pixels passe (37 Mio).
+
+**Ce qui est écrit** ([`item_covers`](#modèle-de-données)) :
+
+| Cas | Issue |
+| --- | --- |
+| Copie gardée | `kept` |
+| Pas d'image annoncée, adresse refusée, statut d'erreur, délai, trop lourde, illisible, trop petite | `none` |
+| Panne du réseau ou du disque du NAS, processus enfant qui ne démarre pas, refus d'Instagram (`429`, page de connexion pour un reel ou une publication) | `later`, puis `none` au 3e essai |
+| Arrêt ou crash | Rien : une nuit la cherchera |
+| Les deux cas précédents pour une nouvelle gardée (source `rss`), que la nuit ne redemande pas | `none` (rien après un crash) |
+| Page de connexion pour un autre lien Instagram, un profil par exemple | `none` |
+
+**Les liens déjà là** : chaque nuit à 2 h 15, heure de Paris (heure fixe, dans la plage où le NAS reste allumé ; une nuit manquée n'est pas rattrapée), le worker cherche la couverture des liens jamais cherchés, et de nouveau celle des `later`, liens neufs compris, une page par lien et rien d'autre de l'élément.
+
+- 20 liens au plus, tous utilisateurs ensemble, dont 5 chez Instagram, 10 s entre deux : 17 minutes au pire, finies avant la sauvegarde de 3 h.
+- À côté du batch de 2 h : un enfant de l'analyse et un enfant du worker (48 Mio) au plus à la fois, comme en journée, dans la limite de 384 Mo ([ADR-0038](adr/0038-limite-memoire-384-mo.md)).
+- Changements d'heure : une seule fois, à 3 h la nuit de mars où 2 h 15 n'existe pas, à la première des deux en octobre.
+- D'abord les jamais cherchés, du plus récent au plus ancien, puis les `later`. Ni les liens seuls, ni les nouvelles gardées (source `rss`), ni les éléments en file ou supprimés.
+- Une capture passe toujours avant : elle est extraite pendant la pause.
+- Trois pannes du NAS de suite arrêtent la nuit ; un refus d'Instagram arrête Instagram pour la nuit. Un profil renvoyé vers la connexion ne l'arrête pas ; il compte dans les 5.
+- Rien n'est demandé à Instagram tant qu'un reel ou une publication attend son extraction ou le batch : un refus lui coûterait sa légende, sa voix ou son écran (RG-104, RG-106, RG-107). Les liens Instagram passent alors à la nuit suivante ; ils attendent aussi longtemps que ces reels, par exemple sans clé d'IA ou budget atteint.
+
+**Log** : une ligne `item cover` par lien cherché, avec `item_id`, `outcome`, `reason`, `http_status` et `duration_ms`. Jamais une adresse, un hôte, un titre ni un chemin.
 
 ### Envoi du batch de la nuit
 
@@ -863,7 +924,7 @@ Mise en œuvre de RG-107, avec RG-12, RG-33, RG-37, RG-39, RG-63, RG-81, RG-92 e
 7. La **lecture**, des images choisies (toutes jusqu'à 16), chacune annoncée « Image N (à X s) ».
 8. Chaque appel réserve son coût le plus élevé (`store.ReserveScreenCall`), avec la dernière lecture de l'élément et du budget (lectures 4 et 5), puis le règle au vrai (`store.SettleScreenCall`), ajouté au coût de l'élément.
 
-**La couverture** : une page qui dit que ce n'est pas une vidéo, ou qu'elle est bloquée (`copyright_blocked`), et qui donne `display_url` en `https` : élément relu, couverture téléchargée sous la politique de la vidéo (`https` seulement, redirections comprises, 5 s, 8 Mio), copiée par `hippo copy-image` (sans métadonnées), puis lue seule, « Image 1 (couverture) » ; l'issue est `cover`. Sans `display_url` : `no_video`. Une page sans vidéo ni raison ne donne pas de couverture : la vidéo peut revenir, l'écran est `unavailable` comme la voix.
+**La couverture donnée par Instagram** (jamais celle que l'élément garde, [Couverture d'un lien](#couverture-dun-lien), que cette lecture ne lit ni ne change) : une page qui dit que ce n'est pas une vidéo, ou qu'elle est bloquée (`copyright_blocked`), et qui donne `display_url` en `https` : élément relu, couverture téléchargée sous la politique de la vidéo (`https` seulement, redirections comprises, 5 s, 8 Mio), copiée par `hippo copy-image` (sans métadonnées), puis lue seule, « Image 1 (couverture) » ; l'issue est `cover`. Sans `display_url` : `no_video`. Une page sans vidéo ni raison ne donne pas de couverture : la vidéo peut revenir, l'écran est `unavailable` comme la voix.
 
 **Ce qui part** : le modèle d'analyse, le texte système et la consigne de [`prompt/screen/`](prompt/screen/README.md), un libellé par image et des JPEG réencodés par Hippo sans métadonnées. Ni la vidéo, ni la couverture telle qu'Instagram la donne, ni légende, transcription, adresse, identifiant, note ou nom. `thinking` désactivé. Le corps est écrit dans un fichier sans nom, puis envoyé une fois.
 
@@ -1414,7 +1475,7 @@ Le contrat fait foi : `api/openapi.yaml` ([ADR-0017](adr/0017-contrat-openapi.md
 | POST | /api/items/{item_id}/analyze | Analyse immédiate, synchrone ([détail](#analyse-immédiate)) : `200` avec l'élément quelle que soit l'issue de la réponse de l'IA ; `409` `private-item`, `link-only-item`, `not-ready`, `already-submitted`, `analysis-busy`, `budget-exceeded` ; `503 analysis-unavailable`. Non idempotente (ci-dessous) |
 | POST | /api/items/{item_id}/retry | « Relancer » : remettre un élément `failed`, ou `analyzed` pour sa réanalyse, dans la file de la nuit ([détail](#relancer)) ; `200` avec l'élément ; `409` `private-item`, `not-retryable` |
 | GET, PUT | /api/item-gestures | Gestes de « À lire » : l'action de chaque côté du balayage d'une carte, `{right, left}` ; le changer en entier : `200` ; `400` ([détail](#gestes-de--à-lire-)) |
-| GET | /api/assets/{asset_id} | Récupérer une image, intacte, à son propriétaire seul (voir ci-dessous) |
+| GET | /api/assets/{asset_id} | Récupérer une image, intacte, ou la couverture d'un lien, à son propriétaire seul (voir ci-dessous) |
 | GET | /api/review | Éléments analysés depuis la dernière revue, propositions, dates ; en une seule réponse ([détail](#revue)) |
 | POST | /api/review/done | Marquer la revue comme faite ; corps `{reviewed_until}`, réponse `200` avec la date enregistrée ; corps hors contrat : `400 about:blank` ([détail](#revue)) |
 | GET | /api/editions | Éditions des 7 derniers jours, sans leur contenu : jour, fabrication, date de lecture, état de chaque événement ; et `less_proposals`, les propositions « Moins » ([détail](#lire-une-édition)) |
@@ -1468,7 +1529,7 @@ Le contrat fait foi : `api/openapi.yaml` ([ADR-0017](adr/0017-contrat-openapi.md
 - Rien n'est stocké en cas de refus. Une capture rejouée répond `200` avec l'élément et son image existante, sans nouveau fichier (RG-08) ; une image n'est jamais un doublon (RG-04). Rejouée après la suppression de son élément, elle crée un nouvel élément et stocke l'image à nouveau (`201`).
 - L'ordre exact des vérifications est dans le contrat.
 
-**Lecture d'une image** — `GET /api/assets/{asset_id}` renvoie le fichier tel que capturé, métadonnées comprises, avec son `Content-Type` enregistré et `Cache-Control: private, max-age=31536000, immutable`. Une image d'un autre utilisateur ou inconnue répond `404`. Toutes les réponses portent `X-Content-Type-Options: nosniff`.
+**Lecture d'une image** — `GET /api/assets/{asset_id}` renvoie le fichier tel que capturé, métadonnées comprises, avec son `Content-Type` enregistré et `Cache-Control: private, max-age=31536000, immutable`. Elle sert aussi la couverture d'un lien (RG-147) par son identifiant : la petite copie JPEG faite par Hippo, avec le même en-tête de cache. Une image d'un autre utilisateur ou inconnue répond `404`, avec `Cache-Control: no-store` : l'iPhone rejouerait un `404` gardé même une fois l'image là. Toutes les réponses portent `X-Content-Type-Options: nosniff`.
 
 ### Modifier un élément
 
@@ -1505,8 +1566,8 @@ E9-07, change `reading-gestures` (19 décembre 2026). Le stockage est `store.Ite
 
 E4-05, change `edit-and-delete` (2 décembre 2026) ; RG-79. Les règles vivent dans `editing.Delete` et `store.DeleteItem` ; les réponses exactes, dans le contrat (`deleteItem`).
 
-- **Une transaction** : la ligne devient une [marque de suppression](#modèle-de-données) (contenu vidé, `deleted_at`, `updated_at`, nouveau `change_seq`), puis ses lignes `item_tags`, `assets`, `extraction_attempts` et `capture_ids` sont supprimées. L'index de recherche perd la ligne de l'élément dans la même transaction.
-- **Puis les fichiers** : `editing.Delete` retire chaque image après la validation, par l'interface `AssetRemover` (`*assetfs.Dir`, passé par `httpapi` à chaque appel). Un fichier qui ne peut pas être retiré ne fait pas échouer la suppression : la réponse reste `204`, et le fichier est retiré au démarrage suivant ([ordre et rattrapage](dev/conventions-backend.md#fichiers-des-images)).
+- **Une transaction** : la ligne devient une [marque de suppression](#modèle-de-données) (contenu vidé, `deleted_at`, `updated_at`, nouveau `change_seq`), puis ses lignes `item_tags`, `assets`, `item_covers`, `extraction_attempts` et `capture_ids` sont supprimées. L'index de recherche perd la ligne de l'élément dans la même transaction.
+- **Puis les fichiers** : `editing.Delete` retire chaque image et la couverture après la validation, par l'interface `AssetRemover` (`*assetfs.Dir`, passé par `httpapi` à chaque appel). Un fichier qui ne peut pas être retiré ne fait pas échouer la suppression : la réponse reste `204`, et le fichier est retiré au démarrage suivant ([ordre et rattrapage](dev/conventions-backend.md#fichiers-des-images)).
 - **Rejouable** : un élément déjà supprimé et pas encore purgé répond `204` sans rien écrire, pour la file hors ligne de l'appli. Inconnu, purgé ou d'un autre utilisateur : `404` (RG-90).
 - **À tout statut** : un élément en file, soumis dans le batch de la nuit ou en analyse immédiate se supprime. Un élément supprimé avant l'envoi de son batch en est retiré ([soumission et envoi](#envoi-du-batch-de-la-nuit)) ; un résultat qui revient pour lui n'écrit rien (compteur `deleted` du suivi).
 - **Après** : `GET`, `PATCH` et `PUT /progress` répondent `404` ; la synchronisation incrémentale répond la marque de suppression jusqu'à la purge. La même URL ou le même `client_id` crée un nouvel élément (RG-04, RG-08).
@@ -1518,7 +1579,7 @@ E4-05, change `edit-and-delete` (2 décembre 2026) ; RG-79. Les règles vivent d
 - Relève l'**horizon de purge** (`sync_sequence.purged_through`) au plus grand `change_seq` purgé, sans avancer la séquence : une purge n'écrit aucune ligne synchronisée. Un ancien nom n'est pas une marque de suppression et ne relève pas l'horizon. Quand des éléments partent, `optimize` réécrit l'index de recherche sans leurs mots. Rien à purger : rien n'est écrit.
 - Log `purge tombstones` en info, avec le nombre par table (`items`, `categories`, `content_types`, `tags`, `former_tag_names`) et `purged_through` ; en erreur avec `error` en cas d'échec, qui n'arrête ni le démarrage ni la sauvegarde.
 
-**Fichiers orphelins** — au démarrage seulement, après la purge et avant que le serveur accepte une capture, `cmd/hippo` retire les fichiers d'images qu'aucune ligne `assets` ne référence : un crash pendant une capture, ou un fichier qui n'a pas pu être retiré à une suppression. Gardes et logs : [conventions du backend](dev/conventions-backend.md#fichiers-des-images).
+**Fichiers orphelins** — au démarrage seulement, après la purge et avant que le serveur accepte une capture, `cmd/hippo` retire les fichiers d'images qu'aucune ligne `assets` ni `item_covers` ne référence : un crash pendant une capture ou une couverture, ou un fichier qui n'a pas pu être retiré à une suppression. Gardes et logs : [conventions du backend](dev/conventions-backend.md#fichiers-des-images).
 
 ### Revue
 
@@ -1800,7 +1861,7 @@ E4-01, E4-02 et E4-09, change `read-api` (30 novembre 2026). Le contrat donne ch
 
 E4-10, change `markdown-export` (7 décembre 2026) ; RG-91, RG-92, [ADR-0007](adr/0007-fiche-json-source-de-verite.md). Les règles vivent dans `internal/export` ([conventions du backend](dev/conventions-backend.md#dépendances-entre-couches)), la lecture dans `store.ExportPage` ; les réponses exactes, dans le contrat (`exportArchive`). Rien de cette route n'atteint l'IA (RG-12).
 
-**Contenu** — tous les éléments non supprimés de l'utilisateur, privés compris (RG-92), avec ou sans fiche ; jamais le contenu extrait, la position de lecture, l'épingle ni les propositions de la revue. L'archive est écrite en flux dans la réponse et rien n'est écrit sur le disque du serveur (RG-91).
+**Contenu** — tous les éléments non supprimés de l'utilisateur, privés compris (RG-92), avec ou sans fiche ; jamais le contenu extrait, la couverture d'un lien (RG-147), la position de lecture, l'épingle ni les propositions de la revue. L'archive est écrite en flux dans la réponse et rien n'est écrit sur le disque du serveur (RG-91).
 
 **Arborescence** :
 
@@ -1960,6 +2021,15 @@ Une appli de lecture avant tout : dix écrans, une extension de partage, un [wid
 
 **États** : chaque onglet montre une **ligne de synchro**, qui dit ce que vaut la copie locale ([états de la synchronisation](#hors-ligne)). Sans aucune copie, l'onglet dit pourquoi il est vide ; avec une copie, une erreur garde le contenu affiché. Textes et cas exacts : specs OpenSpec `app-shell` (ligne, première synchronisation, serveur injoignable, Réglages), `library-shelves` (rayons), `library` (listes, tranches, recherche, filtres, listes vides), `today` (blocs, cartes, « Rien à lire »), `edition-screen` (édition du matin, matins précédents) et `news-choices-screen` (Ta veille).
 
+**Couverture d'un lien dans l'appli** (RG-147, E10-04, change `item-covers`, 22 décembre 2026 ; ce que Hippo garde : [Couverture d'un lien](#couverture-dun-lien)) :
+
+- **Où** : une vignette carrée à droite du titre d'une carte d'« À lire » (64 points) et tout à droite d'une ligne d'une liste (44 points) ; en tête de la fiche, sur toute la largeur, jamais plus haute que 16:9, sans plein écran. Ni sur « Reprendre la lecture », ni dans la revue, ni dans le widget. Aux tailles de texte d'accessibilité, la carte et la ligne n'en montrent pas ; la fiche, si.
+- **Sans couverture**, ou sur un élément copié avant elles, tout est comme avant : aucune place vide.
+- **Pas chargée** (hors ligne et jamais vue) : l'icône du genre de l'élément, dans le même cadre, sans message ; redemandée après la prochaine synchronisation réussie, comme l'image d'un élément image. Rien ne bouge quand l'image arrive ou manque.
+- **Pendant la lecture** : une couverture qu'une synchronisation apporte à une fiche ouverte attend la prochaine ouverture, pour ne pas pousser le texte sous les yeux (RG-76). Sans fiche à lire, elle s'affiche aussitôt.
+- **VoiceOver** ne la rencontre jamais ; ce qu'il lit d'une carte ou d'une ligne ne change pas.
+- **Hors ligne** : gardée par le cache d'URL du système, comme les images capturées ([Fiche](#fiche)) ; iOS décide de sa taille et la vide, une couverture ancienne peut donc redevenir une icône.
+
 **Gestes sur une carte d'« À lire »** (RG-137, change `reading-gestures`, décidé avec Ghislain le 19 décembre 2026) — sur les cartes du bloc « À lire » d'Aujourd'hui seulement, jamais sur « Reprendre la lecture » ; textes et cas exacts : spec OpenSpec `item-gestures`.
 
 - **Glisser** une carte vers la droite ou vers la gauche montre dessous la couleur, l'icône et le mot de l'action du côté : « Lu » / « Non lu » (accent), « Épingler » / « Ne plus épingler » (orange), « Annoter » et « Corriger » (gris). Relâchée au-delà du tiers de sa largeur, la carte fait l'action ; avant, elle revient. Un côté réglé sur « aucune » ne bouge pas. Par défaut : lu à droite, épingler à gauche ; sinon le réglage « Gestes de « À lire » » de Réglages que la copie tient, jamais celui de l'édition. L'action est celle que la carte montre au relâchement, pour l'élément tel que la copie le tient alors ; une carte qui quitte le bloc pendant son glissé (lue sur l'autre iPhone) ne fait rien. Avec « Réduire les animations », la carte va droit à sa place finale.
@@ -1981,7 +2051,7 @@ Une appli de lecture avant tout : dix écrans, une extension de partage, un [wid
 
 - **Page d'une catégorie** : sous le titre, son icône, le chemin au-dessus d'elle et son nombre d'éléments (« Tech · 12 éléments »), puis « Tout » et ses sous-catégories directes, qui resserrent la liste sur l'une d'elles. Elle suit la copie : une catégorie renommée change de titre.
 - **Tranches** : « Épinglés », « Cette semaine » (depuis lundi), « Plus tôt en décembre », puis un mois par tranche, avec son année quand ce n'est pas celle en cours. Le nombre d'une tranche est celui de la tranche entière. Une recherche garde l'ordre de pertinence, sans tranche ; « À trier » ne met pas les épinglés en tête (RG-77).
-- **Ligne** : l'icône de la catégorie (sinon du genre), le titre, « catégorie · site · temps », et à droite un point pour un élément à lire, « 45 % », une coche, une épingle, un cadenas ; « En attente », « Échec » et « À trier » sur leur propre ligne.
+- **Ligne** : l'icône de la catégorie (sinon du genre), le titre, « catégorie · site · temps », et à droite un point pour un élément à lire, « 45 % », une coche, une épingle, un cadenas, puis la [couverture](#application-mobile) du lien s'il en a une ; « En attente », « Échec » et « À trier » sur leur propre ligne.
 - **« Filtrer »** : une feuille pour Épinglés, À lire, En cours, Lu, À trier, la catégorie, le type et les tags, qui se combinent entre eux et avec la recherche (RG-96), sans ce que la liste nomme déjà. Les filtres actifs sont écrits au-dessus de la liste, tous visibles, et se retirent d'un toucher ; une autre liste s'ouvre sans filtre.
 
 **Capture** (change `app-capture`, E5-05, décidé avec Ghislain les 8 et 15 décembre 2026) : une feuille en pleine hauteur, ouverte par ＋ sur « Lien ».
@@ -2226,7 +2296,7 @@ Change `news-follow` (E8-06, maquettes validées par Ghislain le 18 décembre 20
 
 Change `item-fiche` (E5-04, socle, 7 décembre 2026 ; maquettes E1 à G6 validées par Ghislain le 7 décembre 2026), puis change `fiche-templates` (fin d'E5-04 : les cinq autres templates et la coloration du code ; maquettes H1 à J2 validées le 7 décembre 2026). Une carte ouvre la fiche de son élément, dans son onglet ; l'écran provisoire du change `library` (« La fiche arrive avec la prochaine version. ») n'existe plus. Textes et cas exacts : spec OpenSpec `item-fiche`.
 
-- **Écran** : une seule vue qui défile ; en haut, collée sous la barre, la barre de progression de la lecture, dans la couleur de la catégorie ; puis l'image d'un élément image, l'en-tête (chemin de la catégorie, titre, « site · type · N min », « Épinglé », « Privé », tags), « Hors ligne · N modifications en attente » quand il y en a, les mentions, le template (ou pourquoi il n'y en a pas), « Lu ✓ », « Mes annotations », la note de capture ou le texte d'une note, « Ouvrir l'original », pour un reel « Lire la transcription et l'écran » (ou « Lire la transcription », « Lire l'écran ») et ses sources ([ci-dessous](#voix-et-écran-dun-reel-dans-la-fiche)), et pour finir « Coût de l'analyse : 0,0014 $ » (RG-105, change `analysis-cost`) : toujours quatre décimales, « 0,0001 $ » au moins, avec ou sans fiche à lire, et aucune ligne tant que rien n'a été compté. Le titre passe dans la barre une fois l'en-tête dépassé. Tout est lu dans la copie locale, avec les écritures en attente ([Hors ligne](#hors-ligne)).
+- **Écran** : une seule vue qui défile ; en haut, collée sous la barre, la barre de progression de la lecture, dans la couleur de la catégorie ; puis l'image d'un élément image ou la [couverture](#application-mobile) d'un lien, l'en-tête (chemin de la catégorie, titre, « site · type · N min », « Épinglé », « Privé », tags), « Hors ligne · N modifications en attente » quand il y en a, les mentions, le template (ou pourquoi il n'y en a pas), « Lu ✓ », « Mes annotations », la note de capture ou le texte d'une note, « Ouvrir l'original », pour un reel « Lire la transcription et l'écran » (ou « Lire la transcription », « Lire l'écran ») et ses sources ([ci-dessous](#voix-et-écran-dun-reel-dans-la-fiche)), et pour finir « Coût de l'analyse : 0,0014 $ » (RG-105, change `analysis-cost`) : toujours quatre décimales, « 0,0001 $ » au moins, avec ou sans fiche à lire, et aucune ligne tant que rien n'a été compté. Le titre passe dans la barre une fois l'en-tête dépassé. Tout est lu dans la copie locale, avec les écritures en attente ([Hors ligne](#hors-ligne)).
 - **Templates** : `tech_article` (TL;DR, versions en badges, « Ce qui change », sections de détail avec leur code, « Pièges », « Liens »), `tutorial` (« Objectif », « Prérequis », « Étapes » numérotées et toutes dépliées avec leur code, « Résultat attendu » s'il y en a un, « Dépannage ») et `generic` (résumé, sections avec leur code, « Points clés »). `tip` (« Astuce », « Étapes » numérotées, « Matériel », « Précautions »), `recipe` (« Portions » à changer, « Préparation » et « Cuisson » en minutes, « Ingrédients » à cocher, « Étapes » numérotées avec « Pas à pas », « Conseils »), `place` (« Lieu », « Type de lieu », « Ville », « Adresse », « Ouvrir dans Plans », « À faire », « Infos pratiques », « Meilleur moment », « Site »), `resource` (« Nom », « Lien », « Prix ou licence », « C'est quoi », « Cas d'usage », « Quand l'utiliser », « Alternatives ») et `note` (« L'idée », « Points clés », « Pistes »). Libellés de l'[export](#export-markdown). Une liste vide ou une valeur nulle n'a pas de titre (RG-42). `**gras**` et `` `code` `` s'affichent sans leurs marques ; toute autre marque reste telle quelle (RG-40, RG-41).
 - **Sections libres** (RG-103, change `free-sections`) : dans une fiche `tutorial`, `tip`, `recipe`, `place`, `resource` ou `note`, chacune après la dernière partie du template, dans leur ordre : son titre, son texte, puis ses blocs de code à copier ; sans titre commun, et rien de plus quand il n'y en a pas. Elles comptent dans la position de lecture et passent avant « Mes annotations » et « Texte de la note ». « Pas à pas » ne les montre pas. Des sections libres illisibles envoient la fiche au repli.
 - **Ingrédients** (décidé avec Ghislain le 7 décembre 2026) : dans leur ordre, chaque suite d'un même groupe sous son nom, les ingrédients sans groupe sous « Autres ingrédients » dès qu'un groupe existe (règle de l'export). Toucher une ligne la coche (barrée, grisée) ou la décoche. Les coches durent le temps de la fiche ouverte, appli en arrière-plan comprise, et sont perdues en la quittant ; elles ne vont ni au serveur, ni dans la copie, ni dans la file (RG-44 : ce n'est pas une modification de la fiche).
@@ -2284,7 +2354,7 @@ E5-09, change `offline-cache` (2 décembre 2026) : la lecture et la recherche sa
 - Liée à son serveur et à son token par une empreinte (16 octets d'un SHA-256 de l'URL et du token ; le token n'est jamais gardé) : une copie remplie pour une autre empreinte est vidée, éditions, liste de courses et nouvelles suivies comprises, et resynchronisée (RG-90).
 - Les éléments privés y sont comme les autres (RG-11). Rien de la copie n'est loggé ni envoyé ailleurs ; rien ne va à l'IA (RG-12).
 - **Pour le bloc de la revue** (change `review`, E5-06) : chaque élément garde sa date d'analyse en millisecondes (`analyzed_ms`, nulle s'il n'a jamais été analysé), remplacée par chaque ligne reçue ; la copie garde la date de revue (`last_review_at`) de la **dernière page** de la dernière synchronisation, remplacée et jamais maximisée, comparée comme un instant. Une dernière page sans ce membre (un serveur plus ancien) ou avec une valeur illisible la laisse **inconnue**, sans faire échouer la synchronisation ; une synchronisation coupée avant sa dernière page la garde. Une copie remplie pour une autre empreinte l'oublie. La revue elle-même se fait en ligne seulement ([Revue de la nuit](#application-mobile)).
-- **Schéma versionné** (`PRAGMA user_version`) : une copie plus ancienne est migrée en une transaction, ses lignes, son jeton et une complète interrompue gardés ; la version 2 ajoute la date d'analyse, déduite de l'`Item` déjà gardé, sans synchronisation complète, et la date de revue, inconnue jusqu'à la synchronisation suivante ; la version 3 ajoute les éditions, vides jusqu'à la synchronisation suivante ; la version 4 (change `news-keep`) les garde lisibles et les fait redemander une fois, pour savoir quels médias refusent l'IA ; la version 5 (change `shopping-list`) ajoute la liste de courses, vide jusqu'à la synchronisation suivante ; la version 6 (change `news-follow`) ajoute les nouvelles suivies, vides jusqu'à la synchronisation suivante, sans redemander aucune édition. Une version inconnue ou une migration qui échoue efface la copie, qui se resynchronise.
+- **Schéma versionné** (`PRAGMA user_version`) : une copie plus ancienne est migrée en une transaction, ses lignes, son jeton et une complète interrompue gardés ; la version 2 ajoute la date d'analyse, déduite de l'`Item` déjà gardé, sans synchronisation complète, et la date de revue, inconnue jusqu'à la synchronisation suivante ; la version 3 ajoute les éditions, vides jusqu'à la synchronisation suivante ; la version 4 (change `news-keep`) les garde lisibles et les fait redemander une fois, pour savoir quels médias refusent l'IA ; la version 5 (change `shopping-list`) ajoute la liste de courses, vide jusqu'à la synchronisation suivante ; la version 6 (change `news-follow`) ajoute les nouvelles suivies, vides jusqu'à la synchronisation suivante, sans redemander aucune édition ; celle du change `item-covers` donne aux listes les couvertures qu'une appli plus ancienne a reçues sans savoir les montrer. Une version inconnue ou une migration qui échoue efface la copie, qui se resynchronise.
 
 **Déclencheurs** — l'ouverture de l'appli, chaque retour au premier plan, et la demande d'un écran (tirer pour rafraîchir, dans la Bibliothèque, rayons et listes ; « Réessayer », sans copie ; « Synchroniser maintenant », dans Réglages). Une seule synchronisation à la fois : une demande pendant qu'une tourne en lance **une seule** à la suite, pour qu'une capture partagée entre-temps ne soit jamais manquée. Passer en arrière-plan annule la synchronisation en cours, la lecture de la liste de courses et le rafraîchissement des éditions, sans afficher « hors ligne ». Ni minuterie, ni synchronisation en arrière-plan.
 
@@ -2518,6 +2588,7 @@ Tokens mesurés au même passage, réflexion comprise dans la sortie. Les coûts
 | L'arborescence part dans tous les sens | Dédoublonnage des propositions, revue, fusion en un geste ; l'IA propose au plus jusqu'au troisième niveau (RG-55) | Après un mois |
 | Une page contient des instructions destinées à l'IA | Le prompt traite tout le contenu comme des données ; cas dédié dans le jeu de test | Jeu de test |
 | Reels Instagram : Instagram change ou ferme sa page d'intégration, ou bloque l'adresse de la maison | Aucun compte en jeu ; repli automatique sur la page du reel ; `embed_reason` dans les logs ([Reels Instagram](#extraction-dun-élément)) | Premiers reels après la mise en service, puis les logs |
+| Instagram refuse le NAS à cause des couvertures des liens déjà là, et les légendes des nouveaux reels avec | 5 liens Instagram par nuit, 10 s entre deux, arrêt au premier refus ; si les lignes `item cover` montrent des refus (`instagram_wait`, `instagram_login`), baisser ce nombre | Premières nuits après la mise en service |
 | Une mise à jour d'UGOS efface la ligne cron ou le script de la mise à jour automatique, ou change les droits du dossier du projet, sans bruit | Contrôle du journal de mise à jour ([runbook NAS](runbook-nas.md#après-chaque-mise-à-jour-dugos)) | Après chaque mise à jour d'UGOS |
 | Disques du NAS pas encore livrés | Développement et tests sur le Mac avec le même compose | Dès maintenant |
 

@@ -10,6 +10,10 @@
 // to extract. It is the only domain that imports net/http, and the only package that imports
 // Readability, golang.org/x/net/html and the PDF reader (docs/dev/conventions-backend.md).
 //
+// Once a link is extracted, the worker keeps a small copy of the image its page gives, its cover, under
+// the same address policy (RG-147). At each CatchUp, once a night, it does so for some of the links
+// already there, behind the captures. No cover ever goes to an AI.
+//
 // Before it loads the page of an article kept from an edition, the worker finds out whether its site
 // lets the AI read it, and keeps the link alone when it does not (RG-112, RG-125).
 //
@@ -53,7 +57,8 @@ const (
 	MaxNetworkRetries = 3
 	// writeTimeout bounds the writes that must happen even when the worker is stopping.
 	writeTimeout = 10 * time.Second
-	// reasonStopped: the backend is stopping; the item stays queued. Never logged.
+	// reasonStopped: the backend is stopping; the item stays queued. Logged for the cover of a kept
+	// article only.
 	reasonStopped = "stopped"
 )
 
@@ -82,23 +87,28 @@ type Options struct {
 	TempDir *TempDir
 	// After is time.After when nil; tests control the safety net and the outage pause with it.
 	After func(time.Duration) <-chan time.Time
-	// Now is time.Now when nil; it measures the durations logged.
+	// Now is time.Now when nil; it measures the durations logged, and dates the nights of CatchUp.
 	Now func() time.Time
+	// Covers keeps the cover of each link (RG-147); nil keeps none.
+	Covers *CoverOptions
 
-	afterPass func() // called after each pass; tests wait on it instead of sleeping
+	afterPass  func() // called after each pass; tests wait on it instead of sleeping
+	afterNight func() // called after each night of CatchUp, as afterPass
 }
 
 // Worker extracts queued items, one at a time, oldest first, in a single goroutine (Run).
 type Worker struct {
-	store     *store.Store
-	fetcher   *fetcher
-	reader    *pageReader
-	timeout   time.Duration // a whole download, the two requests of a video or a reel together (RG-23)
-	logger    *slog.Logger
-	after     func(time.Duration) <-chan time.Time
-	now       func() time.Time
-	wake      chan struct{}
-	afterPass func()
+	store                 *store.Store
+	fetcher               *fetcher
+	reader                *pageReader
+	timeout               time.Duration // a whole download, the two requests of a video or a reel together (RG-23)
+	logger                *slog.Logger
+	after                 func(time.Duration) <-chan time.Time
+	now                   func() time.Time
+	wake                  chan struct{}
+	covers                *CoverOptions // nil: no cover is looked for
+	night                 chan struct{} // CatchUp was called
+	afterPass, afterNight func()
 
 	// Owned by the goroutine of Run. siteAnswers counts the links whose download reached their
 	// site since start-up; postponedAt holds its value at the last outage of each link.
@@ -128,9 +138,20 @@ func NewWorker(opts Options) *Worker {
 	if readTimeout == 0 {
 		readTimeout = ReadTimeout
 	}
-	afterPass := opts.afterPass
+	afterPass, afterNight := opts.afterPass, opts.afterNight
 	if afterPass == nil {
 		afterPass = func() {}
+	}
+	if afterNight == nil {
+		afterNight = func() {}
+	}
+	var covers *CoverOptions
+	if opts.Covers != nil {
+		kept := *opts.Covers
+		if kept.Timeout == 0 {
+			kept.Timeout = CoverTimeout
+		}
+		covers = &kept
 	}
 	return &Worker{
 		store:       opts.Store,
@@ -141,7 +162,10 @@ func NewWorker(opts Options) *Worker {
 		after:       after,
 		now:         now,
 		wake:        make(chan struct{}, 1),
+		covers:      covers,
+		night:       make(chan struct{}, 1),
 		afterPass:   afterPass,
+		afterNight:  afterNight,
 		postponedAt: map[string]uint64{},
 	}
 }
@@ -155,23 +179,44 @@ func (w *Worker) Wake() {
 	}
 }
 
-// Run extracts queued items each time the worker is woken, and every SafetyInterval, until ctx
-// is done. A download under way when ctx is done is abandoned and its item stays queued. Run
-// returns once nothing is being written any more, so that the store can be closed.
+// Run extracts queued items each time the worker is woken, and every SafetyInterval, and looks for the
+// covers of the links already there at each CatchUp, until ctx is done. A download under way when ctx
+// is done is abandoned and its item stays queued. Run returns once nothing is being written any more,
+// so that the store can be closed.
 func (w *Worker) Run(ctx context.Context) {
 	for {
+		var result step
 		select {
 		case <-ctx.Done():
 			return
 		case <-w.wake:
+			result = w.pass(ctx)
 		case <-w.after(SafetyInterval):
+			result = w.pass(ctx)
+		case <-w.night:
+			result = w.catchUp(ctx)
 		}
-		for w.pass(ctx) == stepOutage {
-			select {
-			case <-ctx.Done():
+		for result == stepOutage {
+			if !w.outagePause(ctx) {
 				return
-			case <-w.after(OutagePause):
 			}
+			result = w.pass(ctx)
+		}
+	}
+}
+
+// outagePause waits OutagePause. A night that comes meanwhile runs at once, not hours later, and tells
+// by itself whether the network is back. ok is false when the worker is stopping.
+func (w *Worker) outagePause(ctx context.Context) (ok bool) {
+	over := w.after(OutagePause)
+	for {
+		select {
+		case <-ctx.Done():
+			return false
+		case <-over:
+			return true
+		case <-w.night:
+			w.catchUp(ctx)
 		}
 	}
 }
@@ -263,7 +308,7 @@ func (w *Worker) extract(ctx context.Context, userID string, item store.QueuedIt
 	start := w.now()
 	if item.Kind != "link" {
 		// A note or an image has nothing to extract.
-		w.write(ctx, userID, item.ID, outcome{Reason: reasonOK, Extraction: store.Extraction{Mode: ModeNone}}, start, false)
+		w.write(ctx, userID, item, outcome{Reason: reasonOK, Extraction: store.Extraction{Mode: ModeNone}}, start, false)
 		return stepNext
 	}
 
@@ -273,7 +318,7 @@ func (w *Worker) extract(ctx context.Context, userID string, item store.QueuedIt
 	}
 	target, err := url.Parse(rawURL)
 	if err != nil || target.Hostname() == "" {
-		w.write(ctx, userID, item.ID, fallback(reasonUnreachable, link{title: item.Title}), start, false)
+		w.write(ctx, userID, item, fallback(reasonUnreachable, link{title: item.Title}), start, false)
 		return stepNext
 	}
 	// The host in the form of the provisional title (RG-26): the site name of a fallback.
@@ -291,7 +336,7 @@ func (w *Worker) extract(ctx context.Context, userID string, item store.QueuedIt
 		// After a crash, where the page led is unknown: its site may refuse the AI, and a fallback would
 		// be sent to it (news-keep design D3).
 		if known.LinkOnly || item.AttemptStarted {
-			w.write(ctx, userID, item.ID, linkOnly(known.Media, l), start, false)
+			w.write(ctx, userID, item, linkOnly(known.Media, l), start, false)
 			return stepNext
 		}
 		kept = &keptLink{media: known.Media, sites: newSiteReader(w.fetcher, w.now)}
@@ -299,7 +344,7 @@ func (w *Worker) extract(ctx context.Context, userID string, item store.QueuedIt
 	if item.AttemptStarted {
 		// The previous attempt never finished: the page may have crashed the backend. It is not
 		// downloaded again.
-		w.write(ctx, userID, item.ID, fallback(reasonCrashedBefore, l), start, false)
+		w.write(ctx, userID, item, fallback(reasonCrashedBefore, l), start, false)
 		return stepNext
 	}
 
@@ -346,6 +391,7 @@ func (w *Worker) extract(ctx context.Context, userID string, item store.QueuedIt
 		target, timeout = postPage(post), w.timeout/3
 	}
 	resp, err := w.fetcher.fetch(ctx, target, pageRequest(timeout))
+	embed.refusedBy(resp)
 	if resp.PDF != nil {
 		// Both descriptors of the file are closed on every path; its data goes with them.
 		defer func() { _ = resp.PDF.Close() }() // no name, nothing to flush: a failure loses nothing
@@ -375,7 +421,7 @@ func (w *Worker) extract(ctx context.Context, userID string, item store.QueuedIt
 				out = pdfFallback(reason, resp.URL, l)
 			}
 			// A refusal of the address policy never reached the site.
-			w.write(ctx, userID, item.ID, embed.mark(out), start, embed.reachedSite || reason != reasonBlocked)
+			w.write(ctx, userID, item, embed.mark(out), start, embed.reachedSite || reason != reasonBlocked)
 			return stepNext
 		}
 	}
@@ -403,25 +449,37 @@ func (w *Worker) extract(ctx context.Context, userID string, item store.QueuedIt
 		}
 	}
 	out.Status = resp.Status
-	w.write(ctx, userID, item.ID, embed.mark(out), start, true)
+	if isLogin(resp) {
+		out.Cover = "" // the image of a login page is the one of the site
+	}
+	w.write(ctx, userID, item, embed.mark(out), start, true)
 	return stepNext
 }
 
-// embedAttempt tells why the embed page of a reel or post gave no caption; its zero value is a link
-// that is neither.
+// embedAttempt tells why the embed page of a reel or post gave no caption, and what is known of its
+// cover before the page read instead; its zero value is a link that is neither.
 type embedAttempt struct {
 	reason string
 	status int // the HTTP status of the embed page, 0 when there was no answer
 	// reachedSite tells that the request got as far as Instagram.
 	reachedSite bool
+	// cover is the picture the embed page gives, refusal why Instagram gives none for now, "" else.
+	cover, refusal string
 }
 
-// mark returns out, the outcome of the page read instead, with why the caption was not read.
+// mark returns out, the outcome of the page read instead, with why the caption was not read. The cover
+// of the embed page goes before the one of out.
 func (e embedAttempt) mark(out outcome) outcome {
 	if e.reason != "" {
 		out.Format, out.EmbedReason, out.EmbedStatus = formatInstagram, e.reason, e.status
 	}
+	out.Cover, out.CoverRefusal = firstOf(e.cover, out.Cover), e.refusal
 	return out
+}
+
+// refusedBy records that Instagram asks, by answer, to wait or to log in.
+func (e *embedAttempt) refusedBy(answer response) {
+	e.refusal = firstOf(e.refusal, instagramRefusal(answer, e.reason != ""))
 }
 
 // extractCaption extracts the reel or post of item, whose attempt has started, from its embed page:
@@ -434,6 +492,7 @@ func (w *Worker) extractCaption(ctx context.Context, userID string, item store.Q
 	if next, ok := w.mayRead(ctx, userID, item, kept, page.URL, l, start); !ok {
 		return attempt, next, true
 	}
+	attempt.refusal = instagramRefusal(page, true)
 	if err != nil {
 		attempt.reason = classify(ctx, err)
 		switch attempt.reason {
@@ -462,11 +521,11 @@ func (w *Worker) extractCaption(ctx context.Context, userID string, item store.Q
 			slog.String("reason", reasonReaderUnavailable), slog.String("error", err.Error()), w.duration(start))
 		return attempt, stepPause, true
 	case out.Reason != reasonOK:
-		attempt.reason = out.Reason
+		attempt.reason, attempt.cover = out.Reason, out.Cover
 		return attempt, stepNext, false
 	}
 	out.Format, out.Status = formatInstagram, page.Status
-	w.write(ctx, userID, item.ID, out, start, true)
+	w.write(ctx, userID, item, out, start, true)
 	return embedAttempt{}, stepNext, true
 }
 
@@ -532,18 +591,19 @@ func (w *Worker) extractVideo(ctx context.Context, userID string, item store.Que
 			reachedSite = true
 			oembedStatus = answer.Status
 		}
-		var ok bool
+		cover, ok := out.Cover, false // of the page: oEmbed is not asked for an image
 		if err == nil && isSuccess(answer.Status) && isYouTube(answer.URL.Hostname()) && !answer.TooLarge {
 			out, ok = oembedOutcome(answer.Body, l)
 		}
 		if !ok {
 			out = fallback(reason, l)
 		}
+		out.Cover = cover
 	}
 	out.Format = formatYouTube
 	out.Status = page.Status
 	out.OEmbedStatus = oembedStatus
-	w.write(ctx, userID, itemID, out, start, reachedSite)
+	w.write(ctx, userID, item, out, start, reachedSite)
 	return stepNext
 }
 
@@ -583,7 +643,7 @@ func (w *Worker) mayRead(ctx context.Context, userID string, item store.QueuedIt
 		return w.networkOutage(ctx, userID, item, linkOnly(kept.media, l), start), false
 	case !allowed:
 		sites, unreadable := kept.sites.Counts()
-		w.write(ctx, userID, item.ID, linkOnly(kept.media, l), start, unreadable < sites)
+		w.write(ctx, userID, item, linkOnly(kept.media, l), start, unreadable < sites)
 		return stepNext, false
 	}
 	return stepNext, true
@@ -625,7 +685,7 @@ func (w *Worker) networkOutage(ctx context.Context, userID string, item store.Qu
 		retries++
 	}
 	if retries >= MaxNetworkRetries {
-		w.write(ctx, userID, item.ID, out, start, false)
+		w.write(ctx, userID, item, out, start, false)
 		return stepOutage
 	}
 	w.postponedAt[item.ID] = w.siteAnswers
@@ -639,11 +699,12 @@ func (w *Worker) networkOutage(ctx context.Context, userID string, item store.Qu
 	return stepOutage
 }
 
-// write stores the outcome of an item and logs it. The write happens even when the worker is
-// stopping: a page already read is not lost, and its attempt row does not survive to make it
-// fall back at the next start. reachedSite tells that the download got as far as the site
-// (an answer, or a failure of the site itself): the network of the NAS works.
-func (w *Worker) write(ctx context.Context, userID, itemID string, out outcome, start time.Time, reachedSite bool) {
+// write stores the outcome of item and logs it, then looks for its cover (RG-147). The write happens
+// even when the worker is stopping: a page already read is not lost, and its attempt row does not
+// survive to make it fall back at the next start. reachedSite tells that the download got as far as
+// the site (an answer, or a failure of the site itself): the network of the NAS works.
+func (w *Worker) write(ctx context.Context, userID string, item store.QueuedItem, out outcome, start time.Time, reachedSite bool) {
+	itemID := item.ID
 	delete(w.postponedAt, itemID)
 	writeCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), writeTimeout)
 	defer cancel()
@@ -680,6 +741,7 @@ func (w *Worker) write(ctx context.Context, userID, itemID string, out outcome, 
 	}
 	attrs = append(attrs, w.duration(start))
 	w.logger.LogAttrs(ctx, slog.LevelInfo, "item extracted", attrs...)
+	w.coverOf(ctx, userID, item, out)
 }
 
 // releaseAttempt marks the attempt of an item left queued on purpose (stop, failed write) as no

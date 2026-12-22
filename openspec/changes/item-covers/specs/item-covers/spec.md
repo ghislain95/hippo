@@ -3,7 +3,7 @@
 ## ADDED Requirements
 
 ### Requirement: The cover of a link is the image its page gives
-A link whose page answers with a success status SHALL have as cover the image that page declares: `og:image`, else `twitter:image`, resolved against the final address of the page and asked in https. For an Instagram reel or post it SHALL be the cover its page gives, for a YouTube video the largest thumbnail its page gives. A PDF, a note, an image and a link-only item SHALL have none (RG-147, RG-23, RG-104, RG-125).
+A link whose page answers with a success status SHALL have as cover the image that page declares: `og:image`, else `twitter:image`, resolved against the final address of the page and asked in https. For an Instagram reel or post it SHALL be the cover its page gives, for a YouTube video the largest thumbnail its page gives. An address that leads to the page itself SHALL count as none. A PDF, a note, an image and a link-only item SHALL have none (RG-147, RG-23, RG-104, RG-125).
 
 #### Scenario: The preview image of a page becomes the cover
 - **GIVEN** a page that declares an `og:image` and a `twitter:image`
@@ -40,8 +40,13 @@ A link whose page answers with a success status SHALL have as cover the image th
 - **WHEN** they have been extracted
 - **THEN** each has `cover` null, and no image was asked
 
+#### Scenario: A page that names itself as its image is asked once
+- **GIVEN** pages whose `og:image` is `#`, `?` and their own address
+- **WHEN** their links have been extracted
+- **THEN** each has `cover` null, and its page was asked once
+
 ### Requirement: A cover never delays nor fails an extraction
-The cover SHALL be asked once the item is `extracted`, and SHALL change nothing else of it. A cover that does not come SHALL leave the item without cover and never be asked again. Only a stop of the backend, an outage of the network and a refusal of Instagram SHALL leave the link to the night (RG-147, RG-20).
+The cover SHALL be asked once the item is `extracted`, and SHALL change nothing else of it. A cover that does not come SHALL leave the item without cover and never be asked again. Only a stop of the backend, an outage of the network and a refusal of Instagram SHALL leave the link to the night, three tries in all; an article kept from an edition, which the night never asks, SHALL then have no cover for good (RG-147, RG-20, RG-125).
 
 #### Scenario: The item is extracted before its cover comes
 - **GIVEN** a page whose image does not answer yet
@@ -57,6 +62,11 @@ The cover SHALL be asked once the item is `extracted`, and SHALL change nothing 
 - **GIVEN** a link `extracted` whose image is being downloaded
 - **WHEN** the backend stops, starts again, and the next night comes
 - **THEN** no file was left by the stop, and the item has its cover after that night
+
+#### Scenario: A kept article has one look for its cover
+- **GIVEN** two articles kept from an edition: the network fails while the image of one is asked, the backend stops while the image of the other is downloaded
+- **WHEN** the backend runs again with the network, and a night passes
+- **THEN** both are `extracted` with `cover` null, and the night asked neither their pages nor their images
 
 ### Requirement: The address of an image follows the network policy
 An image SHALL be asked under the address policy of a page: no local nor private address, redirects included, ten redirects at most and in https. It SHALL have 5 seconds and 8 MiB at most, and its request SHALL say nothing of the user, the item nor the page (RG-147, RG-27, RG-92).
@@ -118,7 +128,7 @@ Hippo SHALL keep of an image one JPEG copy it made: 800 pixels on its longer sid
 - **THEN** the sync answers no item
 
 ### Requirement: A cover is served to its owner only
-`GET /api/assets/{asset_id}` SHALL answer the copy kept to its owner, as `image/jpeg`, with the headers of an image, and `404` to anyone else (RG-147, RG-90, ADR-0018).
+`GET /api/assets/{asset_id}` SHALL answer the copy kept to its owner, as `image/jpeg`, with the headers of an image, and to anyone else the `404` of an image, which no cache keeps (RG-147, RG-90, ADR-0018).
 
 #### Scenario: A cover is downloaded
 - **GIVEN** a link of the user with a cover
@@ -128,7 +138,7 @@ Hippo SHALL keep of an image one JPEG copy it made: 800 pixels on its longer sid
 #### Scenario: Another user's cover is not found
 - **GIVEN** a cover of another user
 - **WHEN** the user requests it, lists, syncs and exports
-- **THEN** the request answers `404`, and no answer holds its id nor its bytes
+- **THEN** the request answers `404` with `Cache-Control: no-store`, and no answer holds its id nor its bytes
 
 ### Requirement: No cover ever reaches an AI
 No request to an AI service SHALL hold the bytes, the id nor the address of a cover, for any item. A private link SHALL have its cover like another; it SHALL go from its site to the NAS and to its owner only (RG-147, RG-12, RG-92).
@@ -170,7 +180,7 @@ A backup SHALL hold the covers with the images. The Markdown export SHALL hold n
 - **THEN** the archive holds the captured image alone, and the file of the link embeds no image
 
 ### Requirement: Links already there are looked at once by night
-Each night Hippo SHALL look for the cover of at most 20 links never looked at, the newest first, of which at most 5 on Instagram, one at a time and without AI, and take nothing else from their pages. Each link SHALL be looked at once ever; one that fails on the network or that Instagram refuses SHALL go behind the others, three tries at most. Link-only items, kept news and deleted items SHALL never be looked at (RG-147, RG-63, RG-125).
+Each night Hippo SHALL look for the cover of at most 20 links never looked at, the newest first, of which at most 5 on Instagram, one at a time and without AI, and take nothing else from their pages. Each link SHALL be looked at once ever; one that fails on the network or that Instagram refuses SHALL go behind the others, three tries at most. A refusal SHALL end the turn of Instagram for the night; the login page is one for a reel or a post only, and leaves another link of Instagram without cover for good. Instagram SHALL be asked nothing while a reel or a post waits for its extraction or for the batch. Link-only items, kept news and deleted items SHALL never be looked at (RG-147, RG-63, RG-125).
 
 #### Scenario: A night looks at the twenty newest links
 - **GIVEN** 25 links extracted before the update, whose pages declare an image
@@ -196,6 +206,16 @@ Each night Hippo SHALL look for the cover of at most 20 links never looked at, t
 - **GIVEN** 3 reels and a page of before the update, and an Instagram that answers `429`
 - **WHEN** a night passes, and Instagram answers again the next one
 - **THEN** the first night asked Instagram once and gave the page its cover, and the next gives the 3 reels theirs
+
+#### Scenario: A profile behind the login page does not end the turn of the reels
+- **GIVEN** 3 reels of before the update and 2 newer Instagram profiles, whose pages send to the login page
+- **WHEN** a night passes, then another
+- **THEN** the 3 reels have their covers after the first, and each profile was asked once and has `cover` null
+
+#### Scenario: The reels that wait for their analysis go before the covers of Instagram
+- **GIVEN** 2 reels and a page of before the update, and a new reel, of this user or another, that waits for its extraction or for the batch
+- **WHEN** a night passes, then another once the batch has taken the new reel
+- **THEN** the first night gave the page its cover and asked Instagram nothing, and the next gives the 2 reels theirs
 
 #### Scenario: An outage of the network ends the night
 - **GIVEN** 5 links of before the update and a NAS without network
@@ -226,7 +246,7 @@ No log line SHALL hold the address or the host of an image or of its page, a tit
 - **THEN** no log line holds the marker, a host nor a title
 
 ### Requirement: The app shows the cover where the item already stands
-A card of Aujourd'hui and a row of the Bibliothèque SHALL show the cover of their item as a thumbnail, at the standard text sizes; the fiche of a link SHALL show it on top, in a frame never taller than 16:9. It SHALL be asked at `/api/assets/{id}` with the build's token and kept by the system's cache. Without a cover, each SHALL be as before (RG-147, ADR-0018).
+A card of Aujourd'hui and a row of the Bibliothèque SHALL show the cover of their item as a thumbnail, at the standard text sizes; the fiche of a link SHALL show it on top, in a frame never taller than 16:9. It SHALL be asked at `/api/assets/{id}` with the build's token and kept by the system's cache. Without a cover, each SHALL be as before (RG-147, ADR-0018). A cover that a sync brings to a fiche already open SHALL wait for its next opening, so that the text being read never moves; while the item has no fiche to read, it SHALL show at once (RG-76).
 
 #### Scenario: A card shows the cover of its item
 - **GIVEN** a link to read with the cover C1
@@ -253,8 +273,18 @@ A card of Aujourd'hui and a row of the Bibliothèque SHALL show the cover of the
 - **WHEN** its card and its row are shown at an accessibility text size
 - **THEN** neither shows the thumbnail, and its fiche shows the cover
 
+#### Scenario: A cover that comes during the reading waits for the next opening
+- **GIVEN** the fiche of a link without cover, open and scrolled
+- **WHEN** a sync brings its cover, then the fiche is closed and opened again
+- **THEN** the open fiche shows no cover, and the next opening shows it on top
+
+#### Scenario: A cover that comes before there is a fiche shows at once
+- **GIVEN** the open screen of a link just captured, without cover nor fiche
+- **WHEN** a sync brings its cover, then another its fiche
+- **THEN** the cover is shown after the first, and still after the second
+
 ### Requirement: A cover that is not loaded says nothing
-A cover that does not load SHALL leave the icon of the item's kind in its place, at the same size, without a message, and be asked again once the network is back. A cover SHALL be hidden from VoiceOver, and the labels of cards and rows SHALL not change (RG-147, RG-97).
+A cover that does not load SHALL leave the icon of the item's kind in its place, at the same size, without a message, and be asked again after the next sync that succeeds, whatever the failure came from. A cover SHALL be hidden from VoiceOver, and the labels of cards and rows SHALL not change (RG-147, RG-97).
 
 #### Scenario: Offline, a cover never seen leaves an icon
 - **GIVEN** the app offline and a link whose image does not load
@@ -264,6 +294,11 @@ A cover that does not load SHALL leave the icon of the item's kind in its place,
 #### Scenario: A cover is asked again once the network is back
 - **GIVEN** a card whose cover did not load offline
 - **WHEN** a sync succeeds
+- **THEN** its image is asked again
+
+#### Scenario: A cover that failed while the app was not offline is asked again
+- **GIVEN** an app up to date, and a card whose cover did not load
+- **WHEN** the next sync succeeds
 - **THEN** its image is asked again
 
 #### Scenario: VoiceOver reads a card as before

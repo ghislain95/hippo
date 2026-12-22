@@ -512,12 +512,12 @@ func TestImageAssets(t *testing.T) {
 		t.Run("Another user's asset", func(t *testing.T) {
 			f := newFixture(t)
 			_, item := capturedItem(t, f.captureImage(t, testToken, imagePart(imagetest.PNG(8, 8))), http.StatusCreated)
-			assertProblem(t, f.get(t, "/api/assets/"+singleAsset(t, item)["id"].(string), otherToken), http.StatusNotFound)
+			assertNoImage(t, f.get(t, "/api/assets/"+singleAsset(t, item)["id"].(string), otherToken))
 		})
 
 		t.Run("Unknown asset", func(t *testing.T) {
 			f := newFixture(t)
-			assertProblem(t, f.get(t, "/api/assets/01JB8Z6Q4M1X2Y3Z4A5B6C7D99", testToken), http.StatusNotFound)
+			assertNoImage(t, f.get(t, "/api/assets/01JB8Z6Q4M1X2Y3Z4A5B6C7D99", testToken))
 		})
 
 		t.Run("Asset without token", func(t *testing.T) {
@@ -548,6 +548,16 @@ func TestImageAssets(t *testing.T) {
 			t.Errorf("logs should name asset %s and no path:\n%s", assetID, logs)
 		}
 	})
+}
+
+// assertNoImage checks that resp is the 404 of an image, which no cache keeps: the iPhone would answer it
+// again once the image is there.
+func assertNoImage(t *testing.T, resp *http.Response) {
+	t.Helper()
+	assertProblem(t, resp, http.StatusNotFound)
+	if got := resp.Header.Get("Cache-Control"); got != "no-store" {
+		t.Errorf("Cache-Control %q, want no-store", got)
+	}
 }
 
 // TestTransferDeadlines checks, on a real server, that the per-route deadlines of an upload and

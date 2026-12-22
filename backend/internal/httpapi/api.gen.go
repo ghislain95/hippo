@@ -1288,6 +1288,22 @@ type ContentTypePatchStatus string
 // CorrectedField A field the user corrected by hand (RG-60).
 type CorrectedField string
 
+// Cover The image Hippo keeps for a link: a reduced JPEG copy of the one its page gives, 800
+// pixels on its longer side at most, served by `GET /api/assets/{asset_id}` (RG-147).
+// It never goes to the AI.
+type Cover struct {
+	// Height Of the copy, in pixels.
+	Height int `json:"height"`
+
+	// Id ULID, sortable by creation time.
+	//
+	// Examples: 01JB8Z6Q4M1X2Y3Z4A5B6C7D8E
+	Id Ulid `json:"id"`
+
+	// Width Of the copy, in pixels.
+	Width int `json:"width"`
+}
+
 // DismissedRef The dismissed event a close event resembles, read from its own edition, which is kept: an edition deleted leaves nothing of what it told (RG-124). With `date` and `made_at`, `story_id` names it for `markEditionStory`.
 type DismissedRef struct {
 	// Date The day of its edition, in Paris.
@@ -1955,7 +1971,10 @@ type Item struct {
 	ContentTruncated bool `json:"content_truncated"`
 
 	// ContentType Content type key; null until analysed or sorted.
-	ContentType    nullable.Nullable[ContentTypeKey] `json:"content_type"`
+	ContentType nullable.Nullable[ContentTypeKey] `json:"content_type"`
+
+	// Cover Its cover (RG-147); null for an item without one.
+	Cover          nullable.Nullable[Cover]          `json:"cover"`
 	CreatedAt      time.Time                         `json:"created_at"`
 	ExtractedAt    nullable.Nullable[time.Time]      `json:"extracted_at"`
 	ExtractionMode nullable.Nullable[ExtractionMode] `json:"extraction_mode"`
@@ -2076,7 +2095,10 @@ type ItemSummary struct {
 
 	// ContentType Content type key; null until analysed or sorted.
 	ContentType nullable.Nullable[ContentTypeKey] `json:"content_type"`
-	CreatedAt   time.Time                         `json:"created_at"`
+
+	// Cover Its cover (RG-147); null for an item without one.
+	Cover     nullable.Nullable[Cover] `json:"cover"`
+	CreatedAt time.Time                `json:"created_at"`
 
 	// Id ULID, sortable by creation time.
 	//
@@ -4742,17 +4764,25 @@ func (response GetAsset401ApplicationProblemPlusJSONResponse) VisitGetAssetRespo
 	return err
 }
 
+type GetAsset404ResponseHeaders struct {
+	CacheControl *string
+}
+
 type GetAsset404ApplicationProblemPlusJSONResponse struct {
-	NotFoundApplicationProblemPlusJSONResponse
+	Body    Problem
+	Headers GetAsset404ResponseHeaders
 }
 
 func (response GetAsset404ApplicationProblemPlusJSONResponse) VisitGetAssetResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.CacheControl != nil {
+		w.Header().Set("Cache-Control", fmt.Sprint(*response.Headers.CacheControl))
+	}
 	w.WriteHeader(404)
 	_, err := buf.WriteTo(w)
 	return err

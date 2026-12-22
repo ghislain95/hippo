@@ -39,9 +39,9 @@ type Capturer interface {
 	CaptureImage(ctx context.Context, userID string, req capture.ImageRequest) (capture.Result, error)
 }
 
-// AssetStore reads the asset rows of a user (internal/store).
+// AssetStore finds the image files of a user, the covers included (internal/store).
 type AssetStore interface {
-	Asset(ctx context.Context, userID, id string) (store.Asset, error)
+	ServedImage(ctx context.Context, userID, id string) (store.ServedImage, error)
 }
 
 // ItemEditor changes the items of a user (internal/editing, *editing.Service): the handlers map

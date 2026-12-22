@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime/debug"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -199,6 +200,8 @@ func TestScreenLeavesNothing(t *testing.T) {
 		before := unlinkedFiles(t)
 		video, markers := framegrabtest.WithMarkers(t, framegrabtest.Fixture(t, "short-12s.mp4"))
 		f.serveCover(2, framegrabtest.Fixture(t, "cover.jpg"))
+		const keptCover = "octets de la couverture"
+		var kept store.NewCover
 		for n, c := range []struct {
 			screen string
 			r      reel
@@ -213,14 +216,32 @@ func TestScreenLeavesNothing(t *testing.T) {
 				f.screen.read = func(int) screenAnswer { return screenAnswer{Answer: analysistest.Answer{NoAnswer: true}} }
 			}
 			id := f.stored(t, n+1, c.r)
+			if c.screen == store.ScreenCover {
+				kept = f.covered(t, f.userID, id, keptCover)
+			}
 			f.lookedAt(t, id)
 			f.wantScreen(t, c.screen, id)
 			if n := unlinkedFiles(t); n != before {
 				t.Errorf("%d descriptors open on a file without name after the screen %s, want %d", n, c.screen, before)
 			}
-			if item := f.storedItem(t, f.userID, id); len(item.Assets) != 0 {
+			item := f.storedItem(t, f.userID, id)
+			if len(item.Assets) != 0 {
 				t.Errorf("the reel has %d images", len(item.Assets))
 			}
+			if c.screen == store.ScreenCover {
+				if item.Cover == nil || item.Cover.ID != kept.ID {
+					t.Errorf("the cover of the reel is %+v, want the one of its extraction, %s", item.Cover, kept.ID)
+				}
+			} else if item.Cover != nil {
+				t.Errorf("the screen %s gave a cover to the reel", c.screen)
+			}
+		}
+		// The cover kept at the extraction is alone in the images folder, unchanged.
+		if files := f.assetFiles(t); !slices.Equal(files, []string{kept.Path}) {
+			t.Errorf("images folder %v, want %s alone", files, kept.Path)
+		}
+		if content, err := os.ReadFile(filepath.Join(f.assetsDir, filepath.FromSlash(kept.Path))); err != nil || string(content) != keptCover {
+			t.Errorf("the cover holds %q, %v; want it unchanged", content, err)
 		}
 		left, err := os.ReadDir(f.tmp)
 		if err != nil || len(left) != 0 {
