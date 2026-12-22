@@ -48,6 +48,7 @@ func (f fixture) extractAll(t *testing.T, pages http.Handler, hosts ...string) {
 		Resolver: resolveTo(server.Listener.Addr().(*net.TCPAddr).AddrPort()),
 		Logger:   slog.New(slog.NewJSONHandler(f.logs, nil)), Version: "test",
 		ReaderCommand: []string{os.Args[0], extraction.ChildCommand}, TempDir: tmp,
+		Covers: f.covers(),
 		After: func(time.Duration) <-chan time.Time {
 			select {
 			case waiting <- struct{}{}:

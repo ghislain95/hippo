@@ -3,13 +3,13 @@
 ### Requirement: A copy made before the other categories gets them without a full sync
 A copy of an older version SHALL be migrated with the other categories its stored items already carry, none for the others, keeping its rows, its token and an interrupted full sync (RG-50, RG-97).
 
-#### Scenario: A copy of version 9 is migrated with the other categories it received
-- **GIVEN** a copy of version 9 with token T1, holding an item answered by a newer server with IA and Infra as another category, and an item answered by an older server without the member
+#### Scenario: A copy of version 10 is migrated with the other categories it received
+- **GIVEN** a copy of version 10 with token T1, holding an item answered by a newer server with IA and Infra as another category, and an item answered by an older server without the member
 - **WHEN** the copy is opened, then the app syncs with a server that answers no row
 - **THEN** the sync sent T1, Infra lists and counts the first item, and the second has no other category
 
-#### Scenario: A full sync interrupted under version 9 keeps the other categories
-- **GIVEN** a copy of version 9 with a full sync interrupted after a page holding an item in IA, and in Infra as another category
+#### Scenario: A full sync interrupted under version 10 keeps the other categories
+- **GIVEN** a copy of version 10 with a full sync interrupted after a page holding an item in IA, and in Infra as another category
 - **WHEN** the copy is opened, then the full sync ends
 - **THEN** Infra lists the item
 

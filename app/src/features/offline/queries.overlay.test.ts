@@ -19,7 +19,7 @@ import {
   writtenByAnOlderApp,
   type Harness,
 } from '@/features/offline/__fixtures__/harness';
-import { asVersion9 } from '@/features/offline/__fixtures__/olderCopy';
+import { asVersion10 } from '@/features/offline/__fixtures__/olderCopy';
 import { createItemWrites, type ItemWrites } from '@/features/offline/itemWrites';
 import {
   countItems,
@@ -177,7 +177,7 @@ describe('The copy lists, filters, counts and searches an item with its pending 
     await writtenByAnOlderApp(h, item.id, { category_id: 4 });
     // As that app left the copy, its write shown in it.
     await syncLast(h, { items: [item] }, 'T2');
-    await asVersion9(h.db);
+    await asVersion10(h.db);
     await closeApp(h);
 
     const opened = await setUp(h.folder);

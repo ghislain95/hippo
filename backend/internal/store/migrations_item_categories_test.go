@@ -12,7 +12,7 @@ import (
 
 // itemCategoriesVersion is the number of *_item_categories.sql: the one place of this file to
 // change when the migration is renumbered (with latestVersion, for the whole package).
-const itemCategoriesVersion = 33
+const itemCategoriesVersion = 34
 
 // TestMigrationItemCategories checks the migration of the other categories of an item
 // (secondary-categories design D1), on the pinned driver.

@@ -15,8 +15,8 @@
 
 ## What it touches
 
-- **Contract** 0.23.0 → 0.24.0: `secondary_category_ids` on `Item` and `ItemSummary` (required, ascending, `[]` without any) and on `ItemPatch` (`maxItems: 50`); texts of `category_id`, of the `category` filter, of `CorrectedField` and of the table of problem types (`no-main-category`).
-- **Migration**: a new file `00033_item_categories.sql`. No migration edited.
+- **Contract** 0.24.0 → 0.25.0: `secondary_category_ids` on `Item` and `ItemSummary` (required, ascending, `[]` without any) and on `ItemPatch` (`maxItems: 50`); texts of `category_id`, of the `category` filter, of `CorrectedField` and of the table of problem types (`no-main-category`).
+- **Migration**: a new file `00034_item_categories.sql`. No migration edited.
 - **Backend**: `internal/store` (new `item_categories.go`; `edit.go`, `reading.go`, `sync.go`, `export.go`, `category_merge.go`, `category_edit.go`, `delete.go`), `internal/editing`, `internal/httpapi` (`items.go`, `reading.go`, `edit.go`, `problem.go`), `internal/export`, `storetest`.
 - **App**: `features/offline` (`schema.ts`, `apply.ts`, `overlay.ts`, `queries.ts`, `categoryTree.ts`, `itemWrites.ts`, `queue/WriteQueue.ts`), `features/classification` (tree brick, `filing.ts`, `FilingSheet.tsx`, `CorrectSheet.tsx`; `CategorySheet.tsx` goes), `features/library/shelves`, `features/fiche/FicheHeader.tsx`, `features/review`, routes `app/filing/[id].tsx` and `app/item-type/[id].tsx`.
 - **Prompt and fiche schemas**: none.
@@ -94,9 +94,9 @@ So `listQuery` names the user once and for all: in `filedUnder` with a category,
 
 One file, in the folder of the main category. `other_categories` comes after `category`, only when there is one: a list of paths in the form the app shows, « IA › Modèles », readable by Obsidian, which does not show lists of lists (unverified). A category gone is left out.
 
-### D6. Copy version 10
+### D6. Copy version 11
 
-`item_categories (item_id, category_id)`, live and `next`, filled from `item` (`$.secondary_category_ids`, absent = none), without the id `items.category_id` holds. It follows `item_tags` everywhere: `createNextCopy`, `tablesOf`, `dropNextCopy`, `replaceCopy`, `writeItemRow`, `deleteItem`, `openCopy`. `summaryOf` carries the member; the names come from it, not from the table: an item of the review may not be in the copy, and its names must still be found. Entry 10 therefore completes the summaries of the items that have some, from `item`, in the same transaction. The number is written once, in `SCHEMA_VERSION`, which a test compares to the length of `MIGRATIONS`; the entry assumes nothing but the tables of the version before, so that it can follow another one.
+`item_categories (item_id, category_id)`, live and `next`, filled from `item` (`$.secondary_category_ids`, absent = none), without the id `items.category_id` holds. It follows `item_tags` everywhere: `createNextCopy`, `tablesOf`, `dropNextCopy`, `replaceCopy`, `writeItemRow`, `deleteItem`, `openCopy`. `summaryOf` carries the member; the names come from it, not from the table: an item of the review may not be in the copy, and its names must still be found. Entry 11 therefore completes the summaries of the items that have some, from `item`, in the same transaction. The number is written once, in `SCHEMA_VERSION`, which a test compares to the length of `MIGRATIONS`; the entry assumes nothing but the tables of the version before, so that it can follow another one.
 
 - **Filter**: `selectionOf` as D3. **Names**: `Names` gains `otherCategories: { id, name }[]`, in the order of the tree.
 - **Numbers**: `categoryTree(rows, filed)`, `filed` being `{ single: Map<id, n>, several: number[][] }`: the items in one category, by category, then the categories of each other item. The first are summed as today; each of the second adds one to the union of its categories and of those above them. « Organiser », which recomputes the tree on its draft, keeps the same function.
@@ -174,8 +174,8 @@ Accepted as a whole by the coordinator on 22 December 2026. The gestures of « R
 - **Sum of the numbers above the total**: accepted (ADR-0052).
 - **Two touches in the same turn**, before the screen showed the first: the second starts from the filing without it, and the first is lost. → Accepted: the box shows it.
 - **A copy that fails after the queue took the write**: « Enregistrement impossible » is said of a change that will be sent. → Accepted: the next sync shows it.
-- **Conflicts**: `motion-foundation` and the redesign touch `FoldArrow`, the rows and the header; `item-covers` takes 00034 and 0.25.0. → Group 5 moves the brick alone, in one commit; numbers checked against `main` before the merge.
+- **Conflicts**: `motion-foundation` and the redesign touch `FoldArrow`, the rows and the header; `item-covers`, merged first, took 00033, 0.24.0 and the copy 10. → Group 5 moves the brick alone, in one commit; numbers checked against `main` before the merge.
 
 ## Migration Plan
 
-Server first: migration 00033 adds an empty table; an older app ignores the new member and keeps the others when it changes the main category. Then the app: copy 9 → 10 in one transaction, without a full sync. Going back means restoring the backup taken before the update (RG-98).
+Server first: migration 00034 adds an empty table; an older app ignores the new member and keeps the others when it changes the main category. Then the app: copy 9 → 10 in one transaction, without a full sync. Going back means restoring the backup taken before the update (RG-98).

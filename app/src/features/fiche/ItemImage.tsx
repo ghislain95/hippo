@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { Image, StyleSheet, View } from 'react-native';
 
 import type { components } from '@/api/schema.gen';
-import { useSyncSelector } from '@/features/offline/useSyncState';
+import { useFailedImage } from '@/features/offline/useFailedImage';
 import { Icon } from '@/ui/Icon';
 import { Pressable } from '@/ui/motion/Pressable';
 import { ThemedText } from '@/ui/ThemedText';
@@ -19,21 +19,12 @@ const DEFAULT_RATIO = 4 / 3;
 
 /**
  * The image of an image item, on top of its fiche (G5, design D15): loaded on demand with the
- * token; not loaded, it says so, and is asked again once the network is back; pressed, it is
- * shown full screen (RG-45).
+ * token; not loaded, it says so, and is asked again after the next sync that succeeds; pressed, it
+ * is shown full screen (RG-45).
  */
 export function ItemImage({ asset, label }: { asset: Asset; label: string }) {
   const theme = useTheme();
-  const [failed, setFailed] = useState(false);
-  // Not loaded offline, it is asked again once the network is back: a sync left « offline ».
-  const offline = useSyncSelector((state) => state.kind === 'offline');
-  const [wasOffline, setWasOffline] = useState(offline);
-  if (offline !== wasOffline) {
-    setWasOffline(offline);
-    if (!offline) {
-      setFailed(false);
-    }
-  }
+  const [failed, onError] = useFailedImage();
   const [full, setFull] = useState(false);
   const source = useMemo(() => assetSource(asset.id), [asset.id]);
   const ratio =
@@ -73,7 +64,7 @@ export function ItemImage({ asset, label }: { asset: Asset; label: string }) {
           testID="item-image"
           source={source}
           resizeMode="contain"
-          onError={() => setFailed(true)}
+          onError={onError}
           style={[
             styles.image,
             {

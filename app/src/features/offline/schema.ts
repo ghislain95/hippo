@@ -2,7 +2,7 @@ import type { CacheDb, CacheExecutor } from '@/features/offline/db/CacheDb';
 import { sha256Hex } from '@/features/offline/sha256';
 
 /** The schema version of the copy this build creates (`PRAGMA user_version`, design D3). */
-export const SCHEMA_VERSION = 10;
+export const SCHEMA_VERSION = 11;
 
 /** The live copy's tables, or the next copy's a full sync fills (design D8). */
 export type CopyTarget = 'live' | 'next';
@@ -115,10 +115,21 @@ async function addAnalysisColumn(tx: CacheExecutor, target: CopyTarget): Promise
 }
 
 /**
+ * Gives the summaries of a target the covers its items already have. Frozen with its entry
+ * (item-covers design D9).
+ */
+async function addCovers(tx: CacheExecutor, target: CopyTarget): Promise<void> {
+  const { items } = tablesOf(target);
+  await tx.exec(`
+    UPDATE ${items} SET summary = json_set(summary, '$.cover', json(json_extract(item, '$.cover')))
+    WHERE json_type(item, '$.cover') = 'object'`);
+}
+
+/**
  * Adds the other categories of a target's items (RG-50, secondary-categories design D6), and fills
  * them from the Item stored, as the server answered it: none without the member (an older server),
  * nor for an item in À trier, and never the main one the copy shows, a pending write included. The
- * summaries say them too. Frozen with entry 10.
+ * summaries say them too. Frozen with entry 11.
  */
 async function addItemCategories(tx: CacheExecutor, target: CopyTarget): Promise<void> {
   const { items, itemCategories } = tablesOf(target);
@@ -136,7 +147,7 @@ async function addItemCategories(tx: CacheExecutor, target: CopyTarget): Promise
       WHERE id IN (SELECT item_id FROM ${itemCategories});`);
 }
 
-/** The index of the live other categories, as those of `createIndexes`. Frozen with entry 10. */
+/** The index of the live other categories, as those of `createIndexes`. Frozen with entry 11. */
 export async function indexItemCategories(tx: CacheExecutor): Promise<void> {
   await tx.exec('CREATE INDEX item_categories_category ON item_categories (category_id)');
 }
@@ -247,7 +258,16 @@ export const MIGRATIONS: readonly ((tx: CacheExecutor) => Promise<void>)[] = [
         position INTEGER NOT NULL
       ) STRICT;`);
   },
-  // Entry 10 (secondary-categories design D6): the categories an item is in besides its main one.
+  // The covers (item-covers design D9): the NAS updates itself, the app does not. An app older than
+  // the covers stored them in the items it synced and left them out of the summaries its lists
+  // read; no later sync brings those items again.
+  async (tx) => {
+    await addCovers(tx, 'live');
+    if (await hasTable(tx, tablesOf('next').items)) {
+      await addCovers(tx, 'next');
+    }
+  },
+  // Entry 11 (secondary-categories design D6): the categories an item is in besides its main one.
   // The NAS updates itself, the app does not: the items a newer server sent carry them already. It
   // reads the items alone, whatever an entry before it did.
   async (tx) => {

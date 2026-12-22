@@ -8,23 +8,27 @@ import (
 	"time"
 )
 
-// DeletedItem is what DeleteItem did: nothing for an item already deleted, or else the asset
-// rows it deleted, whose files the caller removes after the commit.
+// DeletedItem is what DeleteItem did: nothing for an item already deleted, or else the asset rows
+// and the cover it deleted, whose files the caller removes after the commit.
 type DeletedItem struct {
 	AlreadyDeleted bool
-	Assets         []Asset // never nil
+	Assets         []Asset       // never nil
+	Cover          *DeletedCover // nil without cover
 }
+
+// DeletedCover is the cover of a deleted item: its id, and the path of its file.
+type DeletedCover struct{ ID, Path string }
 
 // DeleteItem deletes the item itemID of userID for good, in one write transaction (E4-05,
 // RG-79, edit-and-delete design D6). The row stays as a tombstone for the sync until the purge:
 // deleted_at and updated_at now, a new change_seq, every content column cleared (title, text,
 // note, annotations, URL and normalised URL, extraction, fiche, classification, pin, date of the
 // last reading write, cost), the identity and the processing columns kept, so that a batch result
-// that comes back for it still finds a deleted row. Its tags, other categories, asset rows,
+// that comes back for it still finds a deleted row. Its tags, other categories, asset rows, cover,
 // extraction attempt and capture ids are deleted after the tombstone is written, so that the search index triggers
 // leave it out: the same link or a replayed capture then creates a new item (RG-04, RG-08).
 //
-// It returns the deleted asset rows; their files are still on disk, and the caller removes them
+// It returns the deleted asset rows and cover; their files are still on disk, and the caller removes them
 // after the commit: a crash in between leaves orphan files, never a row without file. An item
 // already deleted and not purged yet returns AlreadyDeleted and writes nothing; an unknown,
 // purged or another user's item returns ErrNotFound (RG-90).
@@ -47,6 +51,10 @@ func (s *Store) DeleteItem(ctx context.Context, userID, itemID string) (DeletedI
 		return DeletedItem{AlreadyDeleted: true, Assets: []Asset{}}, nil
 	}
 	assets, err := assetsOfItem(ctx, tx, userID, itemID)
+	if err != nil {
+		return DeletedItem{}, fmt.Errorf("delete item: %w", err)
+	}
+	cover, err := coverFile(ctx, tx, userID, itemID)
 	if err != nil {
 		return DeletedItem{}, fmt.Errorf("delete item: %w", err)
 	}
@@ -76,6 +84,7 @@ func (s *Store) DeleteItem(ctx context.Context, userID, itemID string) (DeletedI
 		`DELETE FROM item_tags WHERE user_id = ? AND item_id = ?`,
 		`DELETE FROM item_categories WHERE user_id = ? AND item_id = ?`,
 		`DELETE FROM assets WHERE user_id = ? AND item_id = ?`,
+		`DELETE FROM item_covers WHERE user_id = ? AND item_id = ?`,
 		`DELETE FROM extraction_attempts WHERE user_id = ? AND item_id = ?`,
 		`DELETE FROM capture_ids WHERE user_id = ? AND item_id = ?`,
 	} {
@@ -86,7 +95,7 @@ func (s *Store) DeleteItem(ctx context.Context, userID, itemID string) (DeletedI
 	if err := tx.Commit(); err != nil {
 		return DeletedItem{}, fmt.Errorf("delete item: %w", err)
 	}
-	return DeletedItem{Assets: assets}, nil
+	return DeletedItem{Assets: assets, Cover: cover}, nil
 }
 
 // TombstoneRetention is how long a tombstone stays for the sync before the purge removes it
@@ -267,12 +276,12 @@ func purgeRows(ctx context.Context, tx *sql.Tx, statement, cutoff string) (int, 
 	return n, highest, nil
 }
 
-// AssetPaths returns the path of every asset of every user, relative to the assets directory,
+// AssetPaths returns the path of every asset and cover of every user, relative to the assets directory,
 // for the start-up removal of orphan image files (edit-and-delete design D9). Maintenance across
 // users, as PurgeTombstones: it reads paths built from server identifiers only and answers no
 // client (exception to RG-90).
 func (s *Store) AssetPaths(ctx context.Context) (map[string]bool, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT path FROM assets`)
+	rows, err := s.db.QueryContext(ctx, `SELECT path FROM assets UNION ALL SELECT path FROM item_covers WHERE outcome = 'kept'`)
 	if err != nil {
 		return nil, fmt.Errorf("list asset paths: %w", err)
 	}

@@ -93,6 +93,7 @@ func itemSummaryFromStore(item store.Item) ItemSummary {
 		CategoryId:           nullableOf(item.CategoryID),
 		SecondaryCategoryIds: idsOf(item.SecondaryCategoryIDs),
 		TagIds:               idsOf(item.TagIDs),
+		Cover:                nullableOf(coverFromStore(item.Cover)),
 		CreatedAt:            item.CreatedAt,
 		UpdatedAt:            item.UpdatedAt,
 	}

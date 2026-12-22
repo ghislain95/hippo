@@ -7,8 +7,8 @@ Tests first: each scenario is one test, written, seen failing, then made to pass
 ## 1. Rules, contract and table
 
 - [x] 1.1 `docs/metier.md`: RG-50, RG-51, RG-60, RG-74, RG-91, word for word from `design.md`. `docs/glossary.md`: section « Vocabulary ». `docs/backlog.md`: E9-09. ADR-0052, its line in the index and the status of ADR-0010 are written. Verify `make check-docs`.
-- [x] 1.2 `api/openapi.yaml` 0.24.0: `secondary_category_ids` on `Item`, `ItemSummary` and `ItemPatch`, the texts of `category_id`, of the `category` filter and of `CorrectedField`, the problem type `no-main-category`. `make generate`, `make lint-api`, `make check-generated`; the app's fixtures of an item take `secondary_category_ids: []`.
-- [x] 1.3 `store/migrations/00033_item_categories.sql` (D1) and `latestVersion`; a migration test: a base of version 32 keeps its items, no `change_seq` moves; a row naming a category of another user is refused by the database.
+- [x] 1.2 `api/openapi.yaml` 0.25.0: `secondary_category_ids` on `Item`, `ItemSummary` and `ItemPatch`, the texts of `category_id`, of the `category` filter and of `CorrectedField`, the problem type `no-main-category`. `make generate`, `make lint-api`, `make check-generated`; the app's fixtures of an item take `secondary_category_ids: []`.
+- [x] 1.3 `store/migrations/00034_item_categories.sql` (D1) and `latestVersion`; a migration test: a base of version 33 keeps its items, no `change_seq` moves; a row naming a category of another user is refused by the database.
 
 ## 2. Backend: give and read
 
@@ -36,7 +36,7 @@ Tests first: each scenario is one test, written, seen failing, then made to pass
 ## 6. App: copy and queue
 
 - [x] 6.1 Failing tests: every new scenario of `offline-cache` and `offline-writes`; `categoryTree` against a naive count on random trees; migration from a real file of version 9.
-- [x] 6.2 `schema.ts` version 10 (live and `next`), `apply.ts`, `overlay.ts` (D6, D7).
+- [x] 6.2 `schema.ts` version 11 (live and `next`), `apply.ts`, `overlay.ts` (D6, D7).
 - [x] 6.3 `selectionOf`, `Names.otherCategories`, `listCategoryRows` and `categoryTree` (D6), « Organiser » included; `setFiling` in `itemWrites.ts` and `WriteQueue.ts`, called by `CorrectSheet`. Tests of 6.1 green.
 
 ## 7. App: Ranger, the type, Corriger
@@ -48,13 +48,13 @@ Tests first: each scenario is one test, written, seen failing, then made to pass
 
 ## 8. App: docs and look
 
-- [ ] 8.1 `docs/spec-v1.md` (« Application mobile », local copy version 10), `docs/dev/conventions-app.md` (the tree brick). `make check-app`, `code-reviewer`, `/web-design-guidelines` and `break-ui` (long names, five levels, ten categories, largest text) on the slice, then the commit. Docs and `make check-app` done on 22 December 2026; the reviews and the commit remain.
+- [ ] 8.1 `docs/spec-v1.md` (« Application mobile », local copy version 11), `docs/dev/conventions-app.md` (the tree brick). `make check-app`, `code-reviewer`, `/web-design-guidelines` and `break-ui` (long names, five levels, ten categories, largest text) on the slice, then the commit. Docs and `make check-app` done on 22 December 2026; the reviews and the commit remain.
 
 ## 9. Integration checks
 
 - [ ] 9.1 `make check` green; `git diff` of `infra/`, `docs/prompt/`, `app/package.json` and `backend/go.mod` empty.
 - [ ] 9.2 `code-reviewer` on the whole diff, findings settled; `/opsx:verify`: every scenario of the deltas named by a test.
-- [ ] 9.3 One grouped check on the simulator (iPhone 18 Pro), then shut down: « Ranger » on a deep tree (box and row told apart by touch and by VoiceOver), « En principale », « Annuler », a copy of version 9 opened by the new build.
+- [ ] 9.3 One grouped check on the simulator (iPhone 18 Pro), then shut down: « Ranger » on a deep tree (box and row told apart by touch and by VoiceOver), « En principale », « Annuler », a copy of version 9 or 10 opened by the new build.
 - [ ] 9.4 `main` merged into the branch; the numbers of the migration, of the contract and of the copy checked against `main` and the open pull requests.
 - [ ] 9.5 `/opsx:archive` and the post-archive steps (E9-09 done, Purposes, `graphify update .`), committed as `chore(secondary-categories)`.
 - [ ] 9.6 `/dod-check` passes (make check green, definition of done in docs/dev/workflow.md)

@@ -85,11 +85,13 @@ func TestAssets(t *testing.T) {
 		}
 		assertAsset(t, asset, want)
 
-		byID, err := st.Asset(ctx, owner, asset.ID)
+		served, err := st.ServedImage(ctx, owner, asset.ID)
 		if err != nil {
-			t.Fatalf("Asset: %v", err)
+			t.Fatalf("ServedImage: %v", err)
 		}
-		assertAsset(t, byID, want)
+		if want := (store.ServedImage{ID: asset.ID, Path: in.Asset.Path, MimeType: "image/png"}); served != want {
+			t.Errorf("ServedImage = %+v, want %+v", served, want)
+		}
 		reread, err := st.Item(ctx, owner, item.ID)
 		if err != nil {
 			t.Fatalf("Item: %v", err)
@@ -120,11 +122,11 @@ func TestAssets(t *testing.T) {
 		if err != nil {
 			t.Fatalf("CaptureItem: %v", err)
 		}
-		if _, err := st.Asset(ctx, other, item.Assets[0].ID); !errors.Is(err, store.ErrNotFound) {
-			t.Errorf("Asset of another user: err = %v, want ErrNotFound", err)
+		if _, err := st.ServedImage(ctx, other, item.Assets[0].ID); !errors.Is(err, store.ErrNotFound) {
+			t.Errorf("ServedImage of another user: err = %v, want ErrNotFound", err)
 		}
-		if _, err := st.Asset(ctx, owner, "01JB8Z6Q4M1X2Y3Z4A5B6C7D99"); !errors.Is(err, store.ErrNotFound) {
-			t.Errorf("unknown Asset: err = %v, want ErrNotFound", err)
+		if _, err := st.ServedImage(ctx, owner, "01JB8Z6Q4M1X2Y3Z4A5B6C7D99"); !errors.Is(err, store.ErrNotFound) {
+			t.Errorf("unknown ServedImage: err = %v, want ErrNotFound", err)
 		}
 		assets, err := store.ItemAssetsForTest(t, st, other, item.ID)
 		if err != nil || len(assets) != 0 {

@@ -17,7 +17,7 @@ import {
   tearDown,
   tempFolder,
 } from '@/features/offline/__fixtures__/harness';
-import { asVersion9 } from '@/features/offline/__fixtures__/olderCopy';
+import { asVersion10 } from '@/features/offline/__fixtures__/olderCopy';
 import type { CacheDb } from '@/features/offline/db/CacheDb';
 import { getEntry, listCategories, listItems } from '@/features/offline/queries';
 import { SCHEMA_VERSION, schemaVersion } from '@/features/offline/schema';
@@ -42,14 +42,14 @@ const othersOf = async (db: CacheDb, id: string) =>
   (await getEntry(db, id))?.otherCategories.map(({ name }) => name);
 
 describe('A copy made before the other categories gets them without a full sync', () => {
-  test('A copy of version 9 is migrated with the other categories it received', async () => {
+  test('A copy of version 10 is migrated with the other categories it received', async () => {
     const folder = tempFolder();
     const first = await setUp(folder);
     const both = anItem({ title: 'Deux', category_id: 2, secondary_category_ids: [4] });
     const older = olderServer(anItem({ title: 'Une', category_id: 2 }));
     await syncLast(first, { items: [both, older], categories: [IA, INFRA] }, 'T1');
-    await asVersion9(first.db);
-    expect(await schemaVersion(first.db)).toBe(9);
+    await asVersion10(first.db);
+    expect(await schemaVersion(first.db)).toBe(10);
     await closeApp(first);
 
     const h = await setUp(folder);
@@ -63,13 +63,13 @@ describe('A copy made before the other categories gets them without a full sync'
     expect(await othersOf(h.db, older.id)).toEqual([]);
   });
 
-  test('A full sync interrupted under version 9 keeps the other categories', async () => {
+  test('A full sync interrupted under version 10 keeps the other categories', async () => {
     const folder = tempFolder();
     const first = await setUp(folder);
     const both = anItem({ title: 'Deux', category_id: 2, secondary_category_ids: [4] });
     first.server.answer(answers.page(middlePage({ items: [both] }, 'P1')), answers.noAnswer());
     await first.engine.sync();
-    await asVersion9(first.db);
+    await asVersion10(first.db);
     await closeApp(first);
 
     const h = await setUp(folder);
@@ -88,7 +88,7 @@ describe('A copy made before the other categories gets them without a full sync'
     first.writes.networkOff = true;
     await createItemWrites(first.engine).setFiling(item.id, { main: null, others: [] });
     await first.engine.idle();
-    await asVersion9(first.db);
+    await asVersion10(first.db);
     await closeApp(first);
 
     const h = await setUp(folder);

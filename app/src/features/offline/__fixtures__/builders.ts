@@ -8,6 +8,7 @@ export type Item = components['schemas']['Item'];
 export type Category = components['schemas']['Category'];
 export type ContentType = components['schemas']['ContentType'];
 export type Tag = components['schemas']['Tag'];
+export type Cover = components['schemas']['Cover'];
 export type SyncPage = components['schemas']['SyncPage'];
 export type Fiche = components['schemas']['Fiche'];
 export type Edition = components['schemas']['Edition'];
@@ -78,6 +79,7 @@ export function anItem(overrides: Partial<Item> = {}): Item {
     analysis_cost_micro_usd: null,
     reel_sources: null,
     assets: [],
+    cover: null,
     created_at: '2026-11-01T10:00:00Z',
     updated_at: '2026-11-01T10:00:00Z',
     extracted_at: null,
@@ -86,6 +88,17 @@ export function anItem(overrides: Partial<Item> = {}): Item {
     read_progress_at: null,
     ...overrides,
   };
+}
+
+/** A cover as the server answers it (RG-147), its size the one of a preview image. */
+export function aCover(id: string, overrides: Partial<Cover> = {}): Cover {
+  return { id, width: 800, height: 533, ...overrides };
+}
+
+/** `item` as a server older than the covers answered it: without the member. */
+export function beforeCovers(item: Item): Item {
+  const { cover: _, ...older } = item;
+  return older as Item;
 }
 
 export function aCategory(id: number, name: string, overrides: Partial<Category> = {}): Category {

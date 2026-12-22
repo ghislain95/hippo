@@ -38,7 +38,7 @@ None.
 - `item-deletion`: the other categories go with the item.
 - `classification`: nothing of them is given to the AI.
 - `markdown-export`: one file per item; `other_categories`.
-- `offline-cache`: copy version 10, filters, numbers, names, pending writes.
+- `offline-cache`: copy version 11, filters, numbers, names, pending writes.
 - `offline-writes`: the main category and the others are one write.
 - `item-fiche`: header, « Ranger », type from the header, « Annuler »; the category step of « Corriger ».
 - `library`, `review-screen`, `app-shell`: what a row, a card of the review and the icons show.
@@ -49,7 +49,7 @@ None.
 - **AI cost**: none. No request changes, which a scenario proves byte for byte.
 - **Prompt and fiche schemas**: none.
 - **Private items**: filed like the others, by the user only; nothing sent (RG-12).
-- **Persisted data**: migration `00033_item_categories.sql`, one new table, empty. No row rewritten.
-- **API contract**: 0.24.0. `secondary_category_ids` on `Item`, `ItemSummary` (always answered) and `ItemPatch` (optional); problem type `no-main-category`. An older app that changes the main category leaves the others as they are.
-- **App copy**: version 10, filled from the items it holds, without a full sync. Write queue: version 6, unchanged.
+- **Persisted data**: migration `00034_item_categories.sql`, one new table, empty. No row rewritten.
+- **API contract**: 0.25.0. `secondary_category_ids` on `Item`, `ItemSummary` (always answered) and `ItemPatch` (optional); problem type `no-main-category`. An older app that changes the main category leaves the others as they are.
+- **App copy**: version 11, filled from the items it holds, without a full sync. Write queue: version 6, unchanged.
 - **User QA: yes** (visible in the app); by daily use, as Ghislain decided.
