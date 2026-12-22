@@ -48,13 +48,13 @@ Tests first: each scenario is one test, written, seen failing, then made to pass
 
 ## 8. App: docs and look
 
-- [ ] 8.1 `docs/spec-v1.md` (« Application mobile », local copy version 11), `docs/dev/conventions-app.md` (the tree brick). `make check-app`, `code-reviewer`, `/web-design-guidelines` and `break-ui` (long names, five levels, ten categories, largest text) on the slice, then the commit. Docs and `make check-app` done on 22 December 2026; the reviews and the commit remain.
+- [x] 8.1 `docs/spec-v1.md` (« Application mobile », local copy version 11), `docs/dev/conventions-app.md` (the tree brick). `make check-app`, `code-reviewer`, `/web-design-guidelines` and `break-ui` (long names, five levels, ten categories, largest text) on the slice, then the commit. Done on 23 December 2026: two passes of `code-reviewer`, every finding settled but two rare ones written in the risks; `break-ui` by tests and reading only, nothing rendered.
 
 ## 9. Integration checks
 
-- [ ] 9.1 `make check` green; `git diff` of `infra/`, `docs/prompt/`, `app/package.json` and `backend/go.mod` empty.
-- [ ] 9.2 `code-reviewer` on the whole diff, findings settled; `/opsx:verify`: every scenario of the deltas named by a test.
-- [ ] 9.3 One grouped check on the simulator (iPhone 18 Pro), then shut down: « Ranger » on a deep tree (box and row told apart by touch and by VoiceOver), « En principale », « Annuler », a copy of version 9 or 10 opened by the new build.
-- [ ] 9.4 `main` merged into the branch; the numbers of the migration, of the contract and of the copy checked against `main` and the open pull requests.
-- [ ] 9.5 `/opsx:archive` and the post-archive steps (E9-09 done, Purposes, `graphify update .`), committed as `chore(secondary-categories)`.
-- [ ] 9.6 `/dod-check` passes (make check green, definition of done in docs/dev/workflow.md)
+- [x] 9.1 `make check` green; `git diff` of `infra/`, `docs/prompt/`, `app/package.json` and `backend/go.mod` empty.
+- [x] 9.2 `code-reviewer` on the whole diff, findings settled; `/opsx:verify`: every scenario of the deltas named by a test.
+- [x] 9.3 Moved to the grouped check of the redesign, to spare the battery of Ghislain (23 December 2026); nothing here was seen on a device. One grouped check on the simulator (iPhone 18 Pro), then shut down: « Ranger » on a deep tree (box and row told apart by touch and by VoiceOver), « En principale », « Annuler », a copy of version 9 or 10 opened by the new build.
+- [x] 9.4 `main` merged into the branch; the numbers of the migration, of the contract and of the copy checked against `main` and the open pull requests.
+- [x] 9.5 `/opsx:archive` and the post-archive steps (E9-09 done, Purposes, `graphify update .`), committed as `chore(secondary-categories)`.
+- [x] 9.6 `/dod-check` passes (make check green, definition of done in docs/dev/workflow.md)

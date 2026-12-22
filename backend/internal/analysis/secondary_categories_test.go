@@ -20,7 +20,7 @@ func (e *env) alsoIn(t *testing.T, userID, id string, main int64, others ...int6
 }
 
 // TestSecondaryCategoriesAndAI follows the requirement « The other categories of an item are not given
-// to the AI » of openspec/changes/secondary-categories/specs/classification/spec.md (RG-12, RG-50,
+// to the AI » of openspec/specs/classification/spec.md (RG-12, RG-50,
 // RG-61): one subtest per scenario, named after it.
 func TestSecondaryCategoriesAndAI(t *testing.T) {
 	t.Parallel()

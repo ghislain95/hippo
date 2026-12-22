@@ -41,7 +41,7 @@ Terms used below: **the user** is the authenticated user, **another user** a sec
 - **THEN** the note comes first and the link second, with its `created_at` of 10:00
 
 ### Requirement: Each listed entry is an item summary
-Each entry of a page SHALL be an `ItemSummary`: the item's content type key, category id and the ids of its live tags in ascending order, never its extracted content, fiche nor capture note (RG-79, ADR-0035).
+Each entry of a page SHALL be an `ItemSummary`: the item's content type key, category id, the ids of its other categories and those of its live tags in ascending order, never its extracted content, fiche nor capture note (RG-79, ADR-0035).
 
 #### Scenario: A listed item carries its classification
 - **GIVEN** an analysed item of the user of type `tip`, in a category, with the tags `go` and `testing`, the second tag `golang` of the item being deleted
@@ -51,7 +51,7 @@ Each entry of a page SHALL be an `ItemSummary`: the item's content type key, cat
 #### Scenario: An item not analysed yet is listed without classification
 - **GIVEN** a queued item of the user
 - **WHEN** the user lists the items
-- **THEN** its entry has `content_type` null, `category_id` null and `tag_ids` `[]`
+- **THEN** its entry has `content_type` null, `category_id` null, `secondary_category_ids` `[]` and `tag_ids` `[]`
 
 ### Requirement: Pages follow each other by cursor
 A page SHALL hold at most `limit` entries (default 50); `next_cursor` SHALL be null on the last page only, and the next page SHALL start right after the last entry of the previous one, without gap nor repeat. Without `q`, an item captured between two pages MUST NOT shift the next page (RG-96, ADR-0035).
@@ -137,7 +137,7 @@ A cursor SHALL be opaque. A cursor that cannot be read, or that is sent with oth
 - **THEN** the answer is `200` with the item
 
 ### Requirement: Filters select the user's items and combine
-`type` (key), `category` (with every category below it), `tag` (every one required), `status`, `read_status`, `pinned=true` and `unsorted=true` (no category, À trier) SHALL each restrict the page and SHALL combine with each other and with `q`. `pinned=false` and `unsorted=false` SHALL filter nothing (RG-13, RG-77, RG-96).
+`type` (key), `category` (with every category below it, an item being in each of its categories, the main one and the others), `tag` (every one required), `status`, `read_status`, `pinned=true` and `unsorted=true` (no category, À trier) SHALL each restrict the page and SHALL combine with each other and with `q`. `pinned=false` and `unsorted=false` SHALL filter nothing (RG-13, RG-50, RG-77, RG-96).
 
 #### Scenario: Filter by content type
 - **GIVEN** an item of type `recipe` and an item of type `tip` of the user
@@ -198,6 +198,11 @@ A cursor SHALL be opaque. A cursor that cannot be read, or that is sent with oth
 - **GIVEN** « Tech » holding « Dev », which holds « Java & Spring », an item in each, and an item in « Cuisine »
 - **WHEN** the user lists the items with `category` set to the id of « Tech », then of « Dev »
 - **THEN** the first page holds the three items of « Tech », the second those of « Dev » and « Java & Spring » only
+
+#### Scenario: Filter by category finds the items it is another category of
+- **GIVEN** « Tech » holding « Infra », an item in « IA » and in « Infra » as another category, and an item in « IA » only
+- **WHEN** the user lists the items with `category` set to « Infra », then « Tech », then « IA »
+- **THEN** the first two pages hold the first item, once each, with `category_id` « IA », and the third holds both
 
 ### Requirement: A filter on what the user does not own answers an empty page
 A `type`, `category` or `tag` that is unknown, deleted, or another user's SHALL answer `200` with an empty page and `next_cursor` null, never the items of another user; the subcategories of a category SHALL be the user's only (RG-90, RG-96).

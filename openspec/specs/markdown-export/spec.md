@@ -31,7 +31,7 @@ Terms used below: **the user** is the authenticated user, **another user** a sec
 - **THEN** the answer is `200` and the archive opens and holds no Markdown file
 
 ### Requirement: Each item is in the folder of its category
-An item's file SHALL be in the folder of its category under the root folder, nested as the categories are, whatever the depth (`<root category>/<sub-category>/…/`), for an active or a proposed category alike. An item without a category, or whose category no longer exists, SHALL be in the folder `À trier/` (RG-50, RG-51, RG-91).
+An item's file SHALL be, once, in the folder of its main category under the root folder, nested as the categories are, whatever the depth (`<root category>/<sub-category>/…/`), for an active or a proposed category alike. An item without a category, or whose category no longer exists, SHALL be in the folder `À trier/` (RG-50, RG-51, RG-91).
 
 #### Scenario: An item in a sub-category is in its nested folder
 - **GIVEN** an item in the sub-category « Spring » of the root category « Java »
@@ -58,8 +58,13 @@ An item's file SHALL be in the folder of its category under the root folder, nes
 - **WHEN** the user exports
 - **THEN** its file is under `Tech/Dev/Java/Spring Boot/`, its front matter gives the four names, root first, and its image is embedded from `../../../../images/`
 
+#### Scenario: An item in several categories has one file
+- **GIVEN** an item in « IA », and in « Infra » as another category
+- **WHEN** the user exports
+- **THEN** its file is under `IA/`, and the archive holds no other file of this item
+
 ### Requirement: The front matter holds the item's fields and nothing else
-An item's file SHALL start with a YAML front matter holding, in this order: `title`, `url` (when the item has one), `type` (content type name) and `type_key` (when it has one), `category` (the category names, root first, as written; empty in À trier), `tags` (the live tag names), `captured_at`, `analyzed_at` (when analysed), `id` and `private`. Dates SHALL be ISO 8601 UTC (RG-91).
+An item's file SHALL start with a YAML front matter holding, in this order: `title`, `url` (when the item has one), `type` (content type name) and `type_key` (when it has one), `category` (the category names, root first, as written; empty in À trier), `other_categories` (the path of each other category, « Racine › Sous-catégorie », in the order of the category ids, only when there is one), `tags` (the live tag names), `captured_at`, `analyzed_at` (when analysed), `id` and `private`. Dates SHALL be ISO 8601 UTC (RG-91).
 
 #### Scenario: An analysed link has every field
 - **GIVEN** an analysed link in « Java/Spring », content type « Article tech » (`tech_article`), tags `spring-boot` and `java`
@@ -75,6 +80,11 @@ An item's file SHALL start with a YAML front matter holding, in this order: `tit
 - **GIVEN** an item titled `Spring: "le" guide` followed by a line break and the line `---`
 - **WHEN** the user exports
 - **THEN** its front matter parses as YAML and `title` reads back exactly as the item's title
+
+#### Scenario: The other categories are in the front matter
+- **GIVEN** an item in « IA », and in « Infra » and « Modèles », under « IA », as other categories
+- **WHEN** the user exports
+- **THEN** its front matter has `category` with `"IA"`, then `other_categories` with `"Infra"` and `"IA › Modèles"`, in the order of the category ids, then `tags`
 
 ### Requirement: An item's file follows a fixed order
 After the front matter, an item's file SHALL hold, in this order: the title as a level-1 heading, its images, its capture note under « Note de capture » (or, for an item of kind `note`, its text under « Note »), its fiche, then its annotations under « Annotations ». A part the item does not have SHALL be left out with its heading (RG-45, RG-91).
