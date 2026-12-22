@@ -1,9 +1,10 @@
 import { useRef } from 'react';
-import { ActionSheetIOS, Pressable, StyleSheet } from 'react-native';
+import { ActionSheetIOS, StyleSheet } from 'react-native';
 
 import { tell } from '@/features/classification/dialogs';
 import { useKeeping } from '@/features/offline/useKept';
 import { Icon } from '@/ui/Icon';
+import { Pressable } from '@/ui/motion/Pressable';
 import { useAccessibilityTextSize } from '@/ui/textScale';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';

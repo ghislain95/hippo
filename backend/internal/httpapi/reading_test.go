@@ -350,6 +350,7 @@ func TestListItems(t *testing.T) {
 			f.titled(t, "")
 			p := f.list(t, "")
 			assertMembers(t, p.Entries[0], map[string]any{"status": "queued", "content_type": nil, "category_id": nil})
+			assertEmptyArray(t, p.Entries[0], "secondary_category_ids")
 			assertEmptyArray(t, p.Entries[0], "tag_ids")
 			wantPageSchema(t, p.Raw)
 		})
@@ -564,6 +565,36 @@ func TestListItems(t *testing.T) {
 			for _, search := range []string{"", "&q=tarte"} {
 				wantSameIDs(t, "category Tech"+search, f.list(t, fmt.Sprintf("category=%d%s", ids[0], search)).IDs, tech, dev, java)
 				wantSameIDs(t, "category Dev"+search, f.list(t, fmt.Sprintf("category=%d%s", ids[1], search)).IDs, dev, java)
+			}
+		})
+
+		t.Run("Filter by category finds the items it is another category of", func(t *testing.T) {
+			f := newFixture(t)
+			branch := f.branch(t, "Tech", "Infra")
+			tech, infra, ia := branch[0], branch[1], f.categoryID(t, "IA")
+			several, one := f.titled(t, "Une tarte"), f.titled(t, "Une tarte")
+			f.inCategory(t, ia, several, one)
+			storetest.SetSecondaryCategories(t, f.dbPath, f.userID, several, infra)
+			for _, search := range []string{"", "&q=tarte"} {
+				for name, id := range map[string]int64{"Infra": infra, "Tech": tech} {
+					p := f.list(t, fmt.Sprintf("category=%d%s", id, search))
+					wantIDs(t, name+search, p.IDs, several)
+					assertMembers(t, p.Entries[0], map[string]any{"category_id": float64(ia)})
+				}
+				wantSameIDs(t, "IA"+search, f.list(t, fmt.Sprintf("category=%d%s", ia, search)).IDs, several, one)
+			}
+			// In the category and in one below it: still once, on one page and over the pages.
+			storetest.SetSecondaryCategories(t, f.dbPath, f.userID, several, infra, tech)
+			wantIDs(t, "Tech twice", f.list(t, fmt.Sprintf("category=%d", tech)).IDs, several)
+			f.inCategory(t, tech, one)
+			first := f.list(t, fmt.Sprintf("category=%d&limit=1", tech))
+			if len(first.IDs) != 1 || first.Next == nil {
+				t.Fatalf("first page = %v, cursor %v; want one item and a cursor", first.IDs, first.Next)
+			}
+			second := f.list(t, params("category", idKey(tech), "limit", "1", "cursor", *first.Next))
+			wantSameIDs(t, "both pages", append(first.IDs, second.IDs...), several, one)
+			if second.Next != nil {
+				t.Errorf("a third page follows")
 			}
 		})
 

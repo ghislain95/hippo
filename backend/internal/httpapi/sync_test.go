@@ -486,6 +486,19 @@ func TestSyncChanges(t *testing.T) {
 			}
 		})
 
+		t.Run("An item in several categories counts once in each and above them", func(t *testing.T) {
+			f := newFixture(t)
+			tech := f.under(t, 0, "Tech")
+			dev, ia, cuisine := f.under(t, tech, "Dev"), f.under(t, tech, "IA"), f.categoryID(t, "Cuisine")
+			f.filedAlso(t, dev, ia, cuisine)
+			gone := f.filedAlso(t, dev, ia)
+			storetest.DeleteItem(t, f.dbPath, f.userID, gone)
+			p := f.syncOK(t, testToken, "limit=100")
+			for _, id := range []int64{tech, dev, ia, cuisine} {
+				assertMembers(t, row(t, p.Categories, idKey(id)), map[string]any{"item_count": float64(1)})
+			}
+		})
+
 		t.Run("A category inherits from the nearest category above that has a colour", func(t *testing.T) {
 			f := newFixture(t)
 			ids := f.branch(t, "Un", "Deux", "Trois")

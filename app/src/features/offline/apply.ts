@@ -184,6 +184,7 @@ function summaryOf(item: Item): ItemSummary {
     link_only: item.link_only,
     content_type: item.content_type,
     category_id: item.category_id,
+    secondary_category_ids: item.secondary_category_ids,
     tag_ids: item.tag_ids,
     is_pinned: item.is_pinned,
     read_status: item.read_status,

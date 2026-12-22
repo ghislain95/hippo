@@ -1,6 +1,6 @@
 # ADR-0010 — Une seule catégorie par élément, deux niveaux, des tags transversaux
 
-- **Statut** : Accepté — limite de deux niveaux remplacée par [ADR-0042](0042-categories-sans-profondeur-maximale.md)
+- **Statut** : Accepté — limite de deux niveaux remplacée par [ADR-0042](0042-categories-sans-profondeur-maximale.md), catégorie unique remplacée par [ADR-0052](0052-categories-secondaires.md)
 - **Date** : 2026-10-10
 
 ## Contexte

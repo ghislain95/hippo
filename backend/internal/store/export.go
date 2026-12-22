@@ -32,6 +32,9 @@ type ExportItem struct {
 	// CategoryID is the item's category, nil for À trier. It may name a category gone since:
 	// the export reads the tree on its own (store.Categories).
 	CategoryID *int64
+	// SecondaryCategoryIDs are its other categories, ascending, none for À trier; never nil. They
+	// too may name a category gone since.
+	SecondaryCategoryIDs []int64
 	// Tags are the names of the item's live tags, by name; never nil.
 	Tags       []string
 	CreatedAt  time.Time
@@ -76,7 +79,7 @@ func (s *Store) ExportPage(ctx context.Context, userID string, after ExportCurso
 		last := page.Items[limit-1]
 		page.Next = &ExportCursor{CreatedAt: last.CreatedAt.UTC().Format(TimeLayout), ID: last.ID}
 	}
-	if err := exportTagsAndAssets(ctx, tx, userID, page.Items); err != nil {
+	if err := exportRelated(ctx, tx, userID, page.Items); err != nil {
 		return ExportPage{}, err
 	}
 	return page, nil
@@ -142,13 +145,13 @@ func scanExportItem(scan func(dest ...any) error) (ExportItem, error) {
 		}
 		item.AnalyzedAt = &parsed
 	}
-	item.Tags, item.Assets = []string{}, []Asset{}
+	item.Tags, item.SecondaryCategoryIDs, item.Assets = []string{}, []int64{}, []Asset{}
 	return item, nil
 }
 
-// exportTagsAndAssets reads the live tag names and the images of items in one query per table,
-// filtered by userID (RG-90), and sets them on each item.
-func exportTagsAndAssets(ctx context.Context, db querier, userID string, items []ExportItem) error {
+// exportRelated reads the live tag names, the other categories and the images of items in one query
+// per table, filtered by userID (RG-90), and sets them on each item.
+func exportRelated(ctx context.Context, db querier, userID string, items []ExportItem) error {
 	if len(items) == 0 {
 		return nil
 	}
@@ -181,6 +184,14 @@ func exportTagsAndAssets(ctx context.Context, db querier, userID string, items [
 	}
 	if err := rows.Close(); err != nil {
 		return fmt.Errorf("export page tags: %w", err)
+	}
+
+	others, err := bulkSecondaryCategories(ctx, db, in, args)
+	if err != nil {
+		return fmt.Errorf("export page: %w", err)
+	}
+	for itemID, ids := range others {
+		items[index[itemID]].SecondaryCategoryIDs = ids
 	}
 
 	assetRows, err := db.QueryContext(ctx,

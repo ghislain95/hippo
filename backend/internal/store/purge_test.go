@@ -150,6 +150,27 @@ func TestPurgeTombstones(t *testing.T) {
 		}
 	})
 
+	t.Run("a category tombstone that is another category of an item is kept", func(t *testing.T) {
+		// The store never leaves such a row: a merge replaces the category, a deletion is refused.
+		e := newEditEnv(t)
+		item := e.link(t, e.owner)
+		ids := e.newCategories(t, "Principale fictive", "Autre fictive")
+		storetest.SetItemCategory(t, e.path, e.owner, item.ID, &ids[0])
+		storetest.SetSecondaryCategories(t, e.path, e.owner, item.ID, ids[1])
+		storetest.DeleteCategory(t, e.path, e.owner, ids[1])
+		if counts := e.purge(t, afterEveryTombstone()); counts.Categories != 0 || !store.RowExistsForTest(t, e.st, "categories", ids[1]) {
+			t.Errorf("purged %+v, want the category's tombstone kept", counts)
+		}
+		// It goes with the item, whose tombstone written by SQL keeps its rows.
+		storetest.DeleteItem(t, e.path, e.owner, item.ID)
+		if counts := e.purge(t, afterEveryTombstone()); counts.Items != 1 || counts.Categories != 1 {
+			t.Errorf("purged %+v, want the item and its other category", counts)
+		}
+		if store.RowExistsForTest(t, e.st, "categories", ids[1]) || storetest.IntegrityCheck(t, e.path) != "ok" {
+			t.Error("the category's tombstone is left, or the database fails its integrity check")
+		}
+	})
+
 	t.Run("a deleted parent and its deleted subcategory go in one purge", func(t *testing.T) {
 		e := newEditEnv(t)
 		root := storetest.AddCategory(t, e.path, e.owner, storetest.NewCategory{Name: "Racine fictive", Status: "active"})

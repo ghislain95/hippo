@@ -1,6 +1,6 @@
 import { useIsMutating } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { categoryPath } from '@/features/library/itemText';
 import { failureReasonOf, headerTexts, menuTexts } from '@/features/fiche/texts';
@@ -8,6 +8,7 @@ import { CLASSIFICATION_MUTATION_KEY } from '@/features/classification/useClassi
 import { FICHE_MUTATION_KEY, useFicheActions } from '@/features/fiche/useFicheActions';
 import type { FailedEntry } from '@/features/offline/queries';
 import { CategoryIcon } from '@/ui/CategoryIcon';
+import { Pressable } from '@/ui/motion/Pressable';
 import { useAccessibilityTextSize } from '@/ui/textScale';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';

@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import {
   categoryPath,
@@ -9,6 +9,7 @@ import {
   percentRead,
   percentText,
 } from '@/features/library/itemText';
+import { Pressable } from '@/ui/motion/Pressable';
 import { ProgressBar } from '@/ui/ProgressBar';
 import type { LibraryEntry } from '@/features/offline/queries';
 import { categoryColour, tint } from '@/ui/colour';

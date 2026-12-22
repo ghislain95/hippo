@@ -167,12 +167,17 @@ A proposed category or type SHALL carry « Proposée » or « Proposé »; a fol
 - **THEN** « 1 proposé » is on « Types », then « Proposé » on Guide vidéo only
 
 ### Requirement: Types are listed under their row
-« Types » SHALL show the number of content types of the copy, read « 7 types », and, unfolded, list each by name with its number of items, zero included (RG-57, RG-72, ADR-0022).
+« Types » SHALL show the number of content types of the copy, read « 7 types », and, unfolded, list each by name with its number of items, zero included, then « Nouveau type », which opens the creation of a type (RG-57, RG-72, ADR-0022).
 
 #### Scenario: Types are listed by name with their counts and badge
 - **GIVEN** the active type Tuto with two items and the proposed type Guide vidéo with one item
 - **WHEN** « Types » is unfolded
 - **THEN** it reads « Types » 2, then Guide vidéo 1 with « Proposé », then Tuto 2 without it
+
+#### Scenario: Nouveau type comes last and opens the creation sheet
+- **GIVEN** « Types » folded, then unfolded
+- **WHEN** « Nouveau type », absent before, is pressed
+- **THEN** it is after the last type, and the sheet « Nouveau type » is shown
 
 ### Requirement: Tags are listed under their row with their numbers
 « Tags » SHALL show the number of tags carried by at least one item, read « 5 tags », and, unfolded, show each of them by name with its number written; a tag carried by no item MUST NOT be shown nor counted (RG-58, RG-74).

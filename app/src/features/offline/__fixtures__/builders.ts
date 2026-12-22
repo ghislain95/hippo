@@ -59,6 +59,7 @@ export function anItem(overrides: Partial<Item> = {}): Item {
     reading_minutes: 4,
     content_type: null,
     category_id: null,
+    secondary_category_ids: [],
     tag_ids: [],
     content_ok: true,
     content_issue: null,
@@ -111,6 +112,7 @@ export function aContentType(key: string, name: string, overrides: Partial<Conte
   const type: ContentType = {
     key,
     name,
+    description: null,
     status: 'active',
     has_template: true,
     proposal_reason: null,

@@ -17,7 +17,7 @@ func TestFrontMatter(t *testing.T) {
 		got := frontMatter(meta{
 			Title: "Pâtes au citron et au parmesan", URL: strPtr("https://example.com/pates"),
 			Type: strPtr("Recette"), TypeKey: strPtr("recipe"), Category: []string{"Cuisine"},
-			Tags: []string{"pates", "rapide"}, CapturedAt: captured, AnalyzedAt: &analyzed,
+			OtherCategories: []string{"Maison › Menus: la semaine", "Santé"}, Tags: []string{"pates", "rapide"}, CapturedAt: captured, AnalyzedAt: &analyzed,
 			ID: "01JF00000000000000000000AB", Private: false,
 		})
 		want := `---
@@ -27,6 +27,9 @@ type: "Recette"
 type_key: "recipe"
 category:
   - "Cuisine"
+other_categories:
+  - "Maison › Menus: la semaine"
+  - "Santé"
 tags:
   - "pates"
   - "rapide"

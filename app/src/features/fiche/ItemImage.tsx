@@ -1,9 +1,10 @@
 import { useMemo, useState } from 'react';
-import { Image, Pressable, StyleSheet, View } from 'react-native';
+import { Image, StyleSheet, View } from 'react-native';
 
 import type { components } from '@/api/schema.gen';
 import { useSyncSelector } from '@/features/offline/useSyncState';
 import { Icon } from '@/ui/Icon';
+import { Pressable } from '@/ui/motion/Pressable';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
 
@@ -66,6 +67,7 @@ export function ItemImage({ asset, label }: { asset: Asset; label: string }) {
         accessibilityRole="button"
         accessibilityLabel={imageTexts.enlarge}
         onPress={() => setFull(true)}
+        style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
       >
         <Image
           testID="item-image"

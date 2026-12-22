@@ -107,8 +107,11 @@ type Item struct {
 	BatchID *string
 	// TypeKey is the key of the item's content type, nil until analysed or sorted.
 	TypeKey *string
-	// CategoryID is the item's category, nil for À trier.
+	// CategoryID is the item's main category, nil for À trier (RG-50, ADR-0052).
 	CategoryID *int64
+	// SecondaryCategoryIDs are its other categories, ascending, never the main one; none without a
+	// main one; never nil.
+	SecondaryCategoryIDs []int64
 	// TagIDs are the ids of the item's non-deleted tags, ascending; never nil.
 	TagIDs []int64
 	// FicheJSON is the stored fiche, nil until analysed.
@@ -440,7 +443,7 @@ const itemsFrom = ` FROM items i LEFT JOIN content_types ct ON ct.id = i.type_id
 func itemByID(ctx context.Context, db querier, userID, id string) (Item, error) {
 	row := db.QueryRowContext(ctx,
 		`SELECT `+itemColumns+itemsFrom+` WHERE i.user_id = ? AND i.id = ? AND i.deleted_at IS NULL`, userID, id)
-	return withAssetsAndTags(ctx, db, row)
+	return withRelated(ctx, db, row)
 }
 
 // itemByClientID returns the item a capture of userID with clientID resolved to. Both tables
@@ -450,7 +453,7 @@ func itemByClientID(ctx context.Context, db querier, userID, clientID string) (I
 		`SELECT `+itemColumns+itemsFrom+`
 		 WHERE i.user_id = ? AND i.deleted_at IS NULL
 		   AND i.id = (SELECT item_id FROM capture_ids WHERE user_id = ? AND client_id = ?)`, userID, userID, clientID)
-	return withAssetsAndTags(ctx, db, row)
+	return withRelated(ctx, db, row)
 }
 
 // itemByNormalizedURL returns the item of userID with this normalised URL (RG-04). The
@@ -459,12 +462,12 @@ func itemByClientID(ctx context.Context, db querier, userID, clientID string) (I
 func itemByNormalizedURL(ctx context.Context, db querier, userID, normalizedURL string) (Item, error) {
 	row := db.QueryRowContext(ctx,
 		`SELECT `+itemColumns+itemsFrom+` WHERE i.user_id = ? AND i.normalized_url = ?`, userID, normalizedURL)
-	return withAssetsAndTags(ctx, db, row)
+	return withRelated(ctx, db, row)
 }
 
-// withAssetsAndTags reads the item of row, its assets and its tags, so that every item read back
-// carries them.
-func withAssetsAndTags(ctx context.Context, db querier, row *sql.Row) (Item, error) {
+// withRelated reads the item of row, its assets, its tags and its other categories, so that every
+// item read back carries them.
+func withRelated(ctx context.Context, db querier, row *sql.Row) (Item, error) {
 	item, err := scanItem(row.Scan)
 	if err != nil {
 		return Item{}, err
@@ -473,6 +476,9 @@ func withAssetsAndTags(ctx context.Context, db querier, row *sql.Row) (Item, err
 		return Item{}, fmt.Errorf("read item %s: %w", item.ID, err)
 	}
 	if item.TagIDs, err = tagsOfItem(ctx, db, item.UserID, item.ID); err != nil {
+		return Item{}, fmt.Errorf("read item %s: %w", item.ID, err)
+	}
+	if item.SecondaryCategoryIDs, err = secondaryCategoriesOf(ctx, db, item.UserID, item.ID); err != nil {
 		return Item{}, fmt.Errorf("read item %s: %w", item.ID, err)
 	}
 	return item, nil

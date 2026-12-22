@@ -19,15 +19,16 @@ type ContentTypeMerge struct {
 	MovedItems, Users int
 }
 
-// MergeContentType merges the proposed content type key into the live type targetKey, active or
-// proposed, in one write transaction, all or nothing (E4-08, RG-57, RG-72, manage-types-and-tags
-// design D4). Every live item of the type, of every user, private ones included, moves to the
-// target: its type_id, updated_at and change_seq only, each item with its own change_seq, by
-// user then by id. Its fiche, status, pin, annotations, reading, analysis date and corrections by
-// hand stay, and no item is queued (Q6): a type corrected by hand stays locked, on the target
-// (RG-61). The target keeps its name and status. The type is then a tombstone, written last so
-// that every moved item comes before it in a sync, that keeps its key, its template flag and the
-// target (merged_into_id), its name and reason cleared.
+// MergeContentType merges the content type key, active or proposed, without its own template, into
+// the live type targetKey, active or proposed, in one write transaction, all or nothing (E4-08,
+// E9-08, RG-57, RG-72, manage-types-and-tags design D4, content-type-create design D5). Every live
+// item of the type, of every user, private ones included, moves to the target: its type_id,
+// updated_at and change_seq only, each item with its own change_seq, by user then by id. Its fiche,
+// status, pin, annotations, reading, analysis date and corrections by hand stay, and no item is
+// queued (Q6): a type corrected by hand stays locked, on the target (RG-61). The target keeps its
+// name and status. The type is then a tombstone, written last so that every moved item comes before
+// it in a sync, that keeps its key, its template flag and the target (merged_into_id), its name,
+// description and reason cleared.
 //
 // Content types are shared (ADR-0022): the merge writes every user's items, from the request of
 // userID, a limit of V1 (Q1). Listing the users is the one maintenance exception of this write
@@ -37,7 +38,8 @@ type ContentTypeMerge struct {
 // It returns, in this order, ErrNotFound for an unknown or purged key; for a type already merged,
 // the final type with AlreadyMerged when the requested target ends where the type ends, else
 // ErrNotFound; ErrInvalidMergeTarget for a merge into itself; ErrUnknownContentType for a target
-// that is no live type; ErrTypeNotProposed for an active type. Nothing is written then.
+// that is no live type; ErrTypeHasTemplate for a type with its own template. Nothing is written
+// then.
 func (s *Store) MergeContentType(ctx context.Context, userID, key, targetKey string) (ContentTypeMerge, error) {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -46,12 +48,11 @@ func (s *Store) MergeContentType(ctx context.Context, userID, key, targetKey str
 	defer func() { _ = tx.Rollback() }() // no-op after Commit
 
 	var (
-		sourceID int64
-		status   string
-		deleted  bool
+		sourceID             int64
+		hasTemplate, deleted bool
 	)
 	err = tx.QueryRowContext(ctx,
-		`SELECT id, status, deleted_at IS NOT NULL FROM content_types WHERE key = ?`, key).Scan(&sourceID, &status, &deleted)
+		`SELECT id, has_template, deleted_at IS NOT NULL FROM content_types WHERE key = ?`, key).Scan(&sourceID, &hasTemplate, &deleted)
 	switch {
 	case errors.Is(err, sql.ErrNoRows):
 		return ContentTypeMerge{}, ErrNotFound
@@ -69,8 +70,8 @@ func (s *Store) MergeContentType(ctx context.Context, userID, key, targetKey str
 		return ContentTypeMerge{}, ErrUnknownContentType
 	case err != nil:
 		return ContentTypeMerge{}, err
-	case status != "proposed":
-		return ContentTypeMerge{}, ErrTypeNotProposed
+	case hasTemplate:
+		return ContentTypeMerge{}, ErrTypeHasTemplate
 	}
 
 	merged := ContentTypeMerge{SourceID: sourceID}
@@ -78,14 +79,8 @@ func (s *Store) MergeContentType(ctx context.Context, userID, key, targetKey str
 	if merged.MovedItems, merged.Users, err = moveTypeItems(ctx, tx, sourceID, target.id, date); err != nil {
 		return ContentTypeMerge{}, fmt.Errorf("merge content type %d into %d: %w", sourceID, target.id, err)
 	}
-	seq, err := nextChangeSeq(ctx, tx)
-	if err != nil {
-		return ContentTypeMerge{}, err
-	}
-	if _, err := tx.ExecContext(ctx,
-		`UPDATE content_types SET name = '', proposal_reason = NULL, merged_into_id = ?, deleted_at = ?, updated_at = ?, change_seq = ?
-		 WHERE id = ? AND deleted_at IS NULL`, target.id, date, date, seq, sourceID); err != nil {
-		return ContentTypeMerge{}, fmt.Errorf("merge content type %d into %d: tombstone: %w", sourceID, target.id, err)
+	if err := writeTypeTombstone(ctx, tx, sourceID, &target.id, date); err != nil {
+		return ContentTypeMerge{}, fmt.Errorf("merge content type %d into %d: %w", sourceID, target.id, err)
 	}
 	if merged.Target, err = syncContentTypeOf(ctx, tx, userID, targetKey); err != nil {
 		return ContentTypeMerge{}, err

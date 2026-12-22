@@ -21,7 +21,7 @@ The backend SHALL hold, for every user, the seven starting content types of `met
 - **THEN** both référentiels have the same `<types>` block
 
 ### Requirement: The référentiel lists types and categories in a stable order
-The référentiel SHALL be a `<referentiel>` block holding, in this order: a `<types>` block with one `key | name` line per non-deleted type by creation order, a proposed type ending with `| proposed`; a `<categories>` block with one `id | path | status | description` line per non-deleted category of the user, each category followed by all those below it, the categories of one parent by creation order, the path joining every name from the root down with ` › `, whatever the depth; and the `<tags>` block of the user's tags. It MUST NOT hold the icon nor the colour of a category (RG-52, RG-130).
+The référentiel SHALL be a `<referentiel>` block holding, in this order: a `<types>` block with one line per non-deleted type by creation order, `key | name | status | description` for a type that has a description, `key | name` for another, ending with `| proposed` for a proposed one; a `<categories>` block with one `id | path | status | description` line per non-deleted category of the user, each category followed by all those below it, the categories of one parent by creation order, the path joining every name from the root down with ` › `, whatever the depth; and the `<tags>` block of the user's tags. It MUST NOT hold the icon nor the colour of a category, the reason of a proposed type, nor anything of a private item (RG-12, RG-52, RG-57, RG-130).
 
 #### Scenario: A sub-category follows its root with its path
 - **GIVEN** a user just created
@@ -67,6 +67,21 @@ The référentiel SHALL be a `<referentiel>` block holding, in this order: a `<t
 - **GIVEN** a user with one `extracted` public item, whose request was read
 - **WHEN** the user gives « Cuisine » the icon `carrot`, then the pass sends the batch
 - **THEN** the référentiel is, byte for byte, the one of before, and holds no key of an icon
+
+#### Scenario: A created type reaches the AI by its name and description only
+- **GIVEN** the created type `podcast` « Podcast » described « Un épisode à écouter. », given to a private item titled `zanzibar` with the note `zanzibar`, and one `extracted` public item
+- **WHEN** the pass sends the batch
+- **THEN** the `<types>` block ends with `podcast | Podcast | active | Un épisode à écouter.`, and the request holds neither `zanzibar` nor the private item
+
+#### Scenario: A described proposed type is listed with its status, never its reason
+- **GIVEN** a type `event` « Évènement » proposed for the reason `zanzibar`, then described over two lines by the user
+- **WHEN** the pass sends the batch
+- **THEN** its line reads `event | Évènement | proposed | <the description on one line>`, and the request does not hold `zanzibar`
+
+#### Scenario: Types without a description give the same block as before
+- **GIVEN** the seven starting types, a proposed type `event` and an accepted type `podcast`, none described
+- **WHEN** the pass sends the batch
+- **THEN** the `<types>` block is, byte for byte, the one sent before a type could have a description
 
 ### Requirement: The tags block lists the tags of the user's public items
 The `<tags>` block SHALL hold one line of the names of the user's non-deleted tags carried by at least one non-private, non-deleted item, separated by `, `, most carried first, then by name, 300 at most; nothing else (RG-12, RG-52, RG-90).
@@ -163,7 +178,7 @@ After the parent is corrected, a proposed category SHALL be matched against the 
 - **THEN** a new proposed root « Plantes » is created, and the deleted one stays deleted
 
 ### Requirement: A proposed type is created without template and keeps a generic fiche
-When a valid response proposes a type whose key no type holds, the backend SHALL create it `proposed` with its key, name and reason and without template, the item keeping its `generic` fiche. When the key is a live type's, the item SHALL be filed under that type with its `generic` fiche; when it is a merged type's whose tombstone is not purged, under the live type its merges end at, with its `generic` fiche, without an attempt counted. Types stay shared by all users (RG-57, RG-72, ADR-0022).
+When a valid response proposes a type whose key no type holds, or only one deleted by hand (`content-type-management`) or merged into one deleted by hand since, the backend SHALL create it `proposed` with its key, name and reason and without template, the item keeping its `generic` fiche. When the key is a live type's, the item SHALL be filed under that type with its `generic` fiche; when it is a merged type's whose tombstone is not purged, under the live type its merges end at, with its `generic` fiche, without an attempt counted. Types stay shared by all users (RG-57, RG-72, ADR-0022).
 
 #### Scenario: A proposed type is created
 - **GIVEN** a valid response proposing the type `event` « Évènement » with a reason, and a `generic` fiche
@@ -194,6 +209,11 @@ When a valid response proposes a type whose key no type holds, the backend SHALL
 - **GIVEN** `podcast` merged into `resource` 31 days ago and purged, and a valid response proposing the type `podcast` « Podcast »
 - **WHEN** the batch is applied
 - **THEN** a new type `podcast` exists, `proposed`, and the item has it
+
+#### Scenario: A proposal of a key merged into a type deleted since takes the key back
+- **GIVEN** `audio` merged into `podcast`, then `podcast` deleted by hand, and two `submitted` items whose valid responses carry a `generic` fiche, one proposing the type `audio` « Audio » with a reason, the other choosing `podcast`
+- **WHEN** the batch is applied
+- **THEN** `audio` is live again, `proposed`, with this name and reason, the first item is `analyzed` with the type `audio` and `attempts` 0, `podcast` stays deleted and the second item is `extracted` with one more attempt
 
 ### Requirement: The analysis never changes an existing category, type or tag
 Applying results SHALL only create categories, types and tags and attach them to items; it SHALL never rename, move, merge, delete or otherwise change one that existed before (RG-56, ADR-0009).

@@ -22,6 +22,15 @@ export function deleteConfirmation(stored: string): Confirmation {
   };
 }
 
+/** An empty content type deleted (content-type-create design D7). */
+export function typeDeleteConfirmation(stored: string): Confirmation {
+  return {
+    title: `Supprimer le type « ${oneLine(stored)} » ?`,
+    message: "Il est vide. La suppression ne s'annule pas.",
+    verb: 'Supprimer',
+  };
+}
+
 /**
  * G2: a category merged; one with subcategories says where they go. The target is named by its whole
  * path (`pathOf`): two branches may hold the same name, and a merge is final.
@@ -50,7 +59,10 @@ export function categoryMergeConfirmation(
   };
 }
 
-/** G3: a proposed type merged; its fiches stay generic until a reanalysis (RG-63, RG-72). */
+/**
+ * G3: a type without its own template merged; the fiches of its items, not all generic (RG-60), keep
+ * their format until a reanalysis (RG-63, RG-72).
+ */
 export function typeMergeConfirmation(
   source: { name: string; item_count: number },
   target: { name: string },
@@ -60,8 +72,8 @@ export function typeMergeConfirmation(
     count === 0
       ? "Il n'a aucun élément."
       : count === 1
-        ? "Son élément y passe. Sa fiche reste générique jusqu'à une réanalyse."
-        : `Ses ${count} éléments y passent. Leurs fiches restent génériques jusqu'à une réanalyse.`;
+        ? "Son élément y passe. Sa fiche garde son format jusqu'à une réanalyse."
+        : `Ses ${count} éléments y passent. Leurs fiches gardent leur format jusqu'à une réanalyse.`;
   return {
     title: `Fusionner le type « ${oneLine(source.name)} » dans « ${oneLine(target.name)} » ?`,
     message: `${items} ${FINAL_MERGE}`,
