@@ -636,7 +636,7 @@ Validée par Ghislain sur maquette le 22 décembre 2026. La direction artistique
 
 | ID | Story | Change | Statut |
 | --- | --- | --- | --- |
-| E10-01 | Poser le mouvement : les bibliothèques, les courbes, une pression qui répond sur les boutons, cartes et lignes, une entrée qui ne joue qu'une fois, le défilement partagé, le mouvement réduit partout ([ADR-0051](adr/0051-reanimated-et-gesture-handler.md)) | `motion-foundation` | En cours |
+| E10-01 | Poser le mouvement : les bibliothèques, les courbes, une pression qui répond sur les boutons, cartes et lignes, une entrée qui ne joue qu'une fois, le défilement partagé, le mouvement réduit partout ([ADR-0051](adr/0051-reanimated-et-gesture-handler.md)) | `motion-foundation` | ✅ 22 décembre 2026 ([archive](../openspec/changes/archive/2026-12-22-motion-foundation/proposal.md)) |
 | E10-02 | Appliquer la direction artistique : couleurs, polices, mascotte, icône, dessin décoratif (Skia accepté, son ADR viendra avec elle) | — | Attend la direction artistique |
 | E10-03 | Refaire l'accueil : Aujourd'hui, l'édition du matin, « À lire » | — | À cadrer |
 | E10-04 | Garder l'image de couverture d'un élément, et dire ce qui la remplace quand il n'y en a pas | — | À cadrer |

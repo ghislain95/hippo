@@ -23,7 +23,7 @@ Tests first: each scenario of `specs/app-motion/spec.md` is one test that bears 
 
 ## 4. Integration checks
 
-- [ ] 4.1 `make check` is green.
+- [x] 4.1 `make check` is green.
 - [x] 4.2 `code-reviewer` on the uncommitted diff, twice, findings settled. The motion read against `emil-design-eng` (curves, durations, scale, reduced motion). No `/web-design-guidelines`: no screen is drawn here.
 - [x] 4.3 `/opsx:verify`: every scenario of the delta named by a test.
-- [ ] 4.4 `/dod-check` passes (make check green, definition of done in docs/dev/workflow.md)
+- [x] 4.4 `/dod-check` passes (make check green, definition of done in docs/dev/workflow.md)
