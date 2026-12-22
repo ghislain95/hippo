@@ -16,6 +16,7 @@ import (
 	"github.com/ghislain95/hippo/backend/internal/analysis"
 	"github.com/ghislain95/hippo/backend/internal/analysis/analysistest"
 	"github.com/ghislain95/hippo/backend/internal/analysis/anthropic"
+	"github.com/ghislain95/hippo/backend/internal/analysis/envelopetest"
 	"github.com/ghislain95/hippo/backend/internal/store"
 	"github.com/ghislain95/hippo/backend/internal/store/storetest"
 )
@@ -89,11 +90,11 @@ func (f fixture) failed(t *testing.T, name string) string {
 // classifyInput is a valid classify_item input of a tip in Dev with fiche.
 func (f fixture) classifyInput(t *testing.T, fiche string) json.RawMessage {
 	t.Helper()
-	raw, err := json.Marshal(map[string]any{
+	raw, err := json.Marshal(envelopetest.Filled(map[string]any{
 		"type": map[string]any{"key": "tip"}, "category": map[string]any{"id": f.categoryID(t, "Dev")},
 		"tags": []any{"go", "testing"}, "title": "Un titre fictif", "fiche": json.RawMessage(fiche),
 		"language": "en", "freshness": "timeless", "content_ok": true, "content_issue": nil,
-	})
+	}))
 	if err != nil {
 		t.Fatal(err)
 	}

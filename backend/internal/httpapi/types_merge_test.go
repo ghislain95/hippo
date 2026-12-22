@@ -157,7 +157,9 @@ func TestMergeContentType(t *testing.T) {
 		id := f.extracted(t, "corrected")
 		f.patchOK(t, id, `{"content_type": "podcast"}`)
 		f.mergedType(t, "podcast", "resource")
-		f.analyse(t, id, "tip", tipFiche)
+		// The answer names another type, its fiche in the format of the corrected one (RG-60).
+		f.analyse(t, id, "tip", `{"template":"resource","name":"Vannelle","what_it_is":"Une librairie fictive.","use_cases":[],`+
+			`"when_to_use":null,"url":null,"pricing":null,"alternatives":[]}`)
 		it := f.storedItem(t, f.userID, id)
 		if it.TypeKey == nil || *it.TypeKey != "resource" || !slices.Contains(it.UserEdited, "content_type") {
 			t.Errorf("item of type %v, user_edited %v; want resource, content_type locked", it.TypeKey, it.UserEdited)

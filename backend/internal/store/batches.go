@@ -33,6 +33,11 @@ type NewBatch struct {
 	Model           string
 	PromptVersion   int
 	EnvelopeVersion int
+	// ShownItems are the ids of the items whose titles the requests show, all different.
+	ShownItems []string
+	// Notes are the capture notes that the requests hold, by item; an item without one has none. An
+	// answer is told apart when the note is no longer that one (RG-34).
+	Notes map[string]string
 }
 
 // Batch is a batch row of a user.
@@ -167,6 +172,13 @@ func (s *Store) SubmitBatch(ctx context.Context, userID string, b NewBatch, ids 
 	}
 	defer func() { _ = tx.Rollback() }() // no-op after Commit
 
+	withdrawn, err := titleWithdrawn(ctx, tx, userID, b.ShownItems)
+	if err != nil {
+		return "", nil, fmt.Errorf("submit batch: %w", err)
+	}
+	if withdrawn {
+		return "", nil, fmt.Errorf("submit batch: %w", ErrTitleWithdrawn)
+	}
 	seen := make(map[string]bool, len(ids))
 	for _, id := range ids {
 		if seen[id] {
@@ -207,8 +219,9 @@ func (s *Store) SubmitBatch(ctx context.Context, userID string, b NewBatch, ids 
 			return "", nil, fmt.Errorf("submit batch: %w", err)
 		}
 		if _, err := tx.ExecContext(ctx,
-			`UPDATE items SET status = 'submitted', batch_id = ?, updated_at = ?, change_seq = ? WHERE user_id = ? AND id = ?`,
-			batchID, date, seq, userID, id); err != nil {
+			`UPDATE items SET status = 'submitted', batch_id = ?, note_changed = user_note IS NOT ?, updated_at = ?, change_seq = ?
+			 WHERE user_id = ? AND id = ?`,
+			batchID, sentNote(b.Notes, id), date, seq, userID, id); err != nil {
 			return "", nil, fmt.Errorf("submit batch: move item %s: %w", id, err)
 		}
 	}
@@ -216,6 +229,14 @@ func (s *Store) SubmitBatch(ctx context.Context, userID string, b NewBatch, ids 
 		return "", nil, fmt.Errorf("submit batch: %w", err)
 	}
 	return batchID, moved, nil
+}
+
+// sentNote is the capture note that the request of the item id holds, nil for none.
+func sentNote(notes map[string]string, id string) *string {
+	if note, ok := notes[id]; ok {
+		return &note
+	}
+	return nil
 }
 
 // MarkBatchSent records that Anthropic accepted the pending batch batchID of userID under

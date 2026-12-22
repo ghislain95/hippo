@@ -59,9 +59,9 @@ func TestDeleteCategory(t *testing.T) {
 		plantes := f.categoryID(t, "Plantes")
 		f.deletedCategory(t, plantes)
 		f.wantNotListed(t, plantes)
-		referentiel, err := analysis.LoadReferentiel(ctx, f.store, f.userID)
-		if err != nil || strings.Contains(referentiel, "Plantes") || !strings.Contains(referentiel, "Cuisine") {
-			t.Errorf("référentiel (%v):\n%s\nwant it without Plantes", err, referentiel)
+		referentiel, err := analysis.LoadReferentiel(ctx, f.store, f.userID, true)
+		if err != nil || strings.Contains(referentiel.Text, "Plantes") || !strings.Contains(referentiel.Text, "Cuisine") {
+			t.Errorf("référentiel (%v):\n%s\nwant it without Plantes", err, referentiel.Text)
 		}
 	})
 

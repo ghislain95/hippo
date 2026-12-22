@@ -7,6 +7,7 @@ import (
 
 	"github.com/ghislain95/hippo/backend/internal/analysis"
 	"github.com/ghislain95/hippo/backend/internal/analysis/analysistest"
+	"github.com/ghislain95/hippo/backend/internal/analysis/envelopetest"
 	"github.com/ghislain95/hippo/backend/internal/httpapi"
 )
 
@@ -19,11 +20,11 @@ func TestMergedCategoryImmediateAnswer(t *testing.T) {
 		f := newAnalysisFixture(t)
 		id := f.extracted(t, "a")
 		cuisine, plantes := f.categoryID(t, "Cuisine"), f.categoryID(t, "Plantes")
-		raw, err := json.Marshal(map[string]any{
+		raw, err := json.Marshal(envelopetest.Filled(map[string]any{
 			"type": map[string]any{"key": "tip"}, "category": map[string]any{"id": cuisine},
 			"tags": []any{"go", "testing"}, "title": "Un titre fictif", "fiche": json.RawMessage(newTipFiche),
 			"language": "en", "freshness": "timeless", "content_ok": true, "content_issue": nil,
-		})
+		}))
 		if err != nil {
 			t.Fatal(err)
 		}

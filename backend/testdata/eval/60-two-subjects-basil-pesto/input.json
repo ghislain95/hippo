@@ -1,0 +1,80 @@
+{
+  "kind": "link",
+  "url": "https://balcon-gourmand.example/basilic-pesto",
+  "site_name": "Balcon gourmand",
+  "title": "Du basilic plein le balcon, puis un pesto qui se garde",
+  "extraction": "full",
+  "truncated": false,
+  "content": "Du basilic plein le balcon, puis un pesto qui se garde\n\nPremière partie : la culture\n\nSemez en avril, à l'intérieur, à 20 °C et à 1 cm de profondeur. Repiquez après trois semaines, un plant tous les 25 cm, dans un bac percé. Arrosez au pied, le matin : l'eau du soir sur les feuilles donne des taches noires. Dès que le plant a 15 cm, pincez la tête au-dessus de la deuxième paire de feuilles, puis recommencez toutes les deux semaines. Coupez les fleurs dès qu'elles pointent : un plant fleuri perd son goût. Rentrez-le quand la nuit descend sous 10 °C.\n\nDeuxième partie : le pesto\n\nPour un pot de 200 g : 80 g de feuilles, 40 g de pignons, 50 g de parmesan râpé, 1 petite gousse d'ail dégermée, 12 cl d'huile d'olive, du sel.\n\nGrillez les pignons 4 minutes à sec. Mixez par à-coups l'ail, les pignons et les feuilles bien sèches : un mixeur qui tourne longtemps chauffe le basilic et le noircit. Versez l'huile en filet, puis ajoutez le parmesan à la cuillère.\n\nLe pesto se garde 5 jours au frais sous un filet d'huile, ou 6 mois au congélateur, en bac à glaçons. Dans ce cas, n'ajoutez le parmesan qu'au moment de servir.",
+  "shelves": [
+    {
+      "category": "Dev › Java & Spring",
+      "titles": [
+        "Passer une application à Java 25 sans casser les tests",
+        "Les records dans une couche de persistance",
+        "Découper une configuration Spring Boot par fonctionnalité",
+        "Lire une trace de pile en cinq minutes"
+      ]
+    },
+    {
+      "category": "IA › Usages au quotidien",
+      "titles": [
+        "Préparer un compte rendu de réunion avec une IA"
+      ]
+    },
+    {
+      "category": "Infra & DevOps › Auto-hébergement",
+      "titles": [
+        "Un DNS local pour ses services à la maison",
+        "Garder trois copies de son NAS",
+        "Suivre sa consommation électrique sur un tableau de bord",
+        "Un réveil matinal pour son serveur"
+      ]
+    },
+    {
+      "category": "Maison & quotidien › Ménage",
+      "titles": [
+        "Raviver des joints de carrelage",
+        "Enlever une tache de bougie sur une nappe"
+      ]
+    },
+    {
+      "category": "Maison & quotidien › Astuces pratiques",
+      "titles": [
+        "Ranger ses câbles avec des pinces à dessin",
+        "Plier un drap-housse en trois gestes"
+      ]
+    },
+    {
+      "category": "Cuisine",
+      "by_hand": [
+        "Une pâte à pizza levée 48 heures"
+      ],
+      "titles": [
+        "Lentilles corail au lait de coco",
+        "Des œufs mollets à la minute près",
+        "Un bouillon de miso en dix minutes"
+      ]
+    },
+    {
+      "category": "Plantes",
+      "titles": [
+        "Rempoter un monstera sans l'abîmer",
+        "Reconnaître un excès d'arrosage",
+        "Des tomates cerises en pot"
+      ]
+    },
+    {
+      "category": "Jeux vidéo",
+      "titles": [
+        "Un jeu de plateforme à deux sur le canapé"
+      ]
+    },
+    {
+      "category": "Voyages & sorties › Lille",
+      "titles": [
+        "Une brasserie pour le dimanche midi"
+      ]
+    }
+  ]
+}

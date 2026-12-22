@@ -1544,7 +1544,7 @@ type FicheCodeBlock struct {
 	Language string `json:"language"`
 }
 
-// FicheExtraSections Sections libres : ce qui est important dans la source et n'a sa place dans aucun autre champ de la fiche. Liste vide sinon : ne pas remplir, ne pas répéter un autre champ. Quatre sections au plus.
+// FicheExtraSections Sections libres : ce qui est important dans la source et n'a sa place dans aucun autre champ de la fiche. Une section par sujet, autant que le contenu en demande, dans l'ordre utile à la lecture. Liste vide sinon : ne pas remplir, ne pas répéter un autre champ.
 type FicheExtraSections = []FicheSection
 
 // FicheGeneric defines model for FicheGeneric.
@@ -1552,7 +1552,7 @@ type FicheGeneric struct {
 	// KeyPoints Points clés à retenir.
 	KeyPoints FicheTextList `json:"key_points"`
 
-	// Sections Le contenu détaillé, organisé en sections. Liste vide si le résumé suffit.
+	// Sections Tout le détail du contenu, une section par sujet, dans l'ordre utile à la lecture. Liste vide si le résumé suffit.
 	Sections []FicheSection `json:"sections"`
 
 	// Summary L'essentiel en quelques phrases.
@@ -1573,7 +1573,7 @@ type FicheLink struct {
 
 // FicheNote defines model for FicheNote.
 type FicheNote struct {
-	// ExtraSections Sections libres : ce qui est important dans la source et n'a sa place dans aucun autre champ de la fiche. Liste vide sinon : ne pas remplir, ne pas répéter un autre champ. Quatre sections au plus.
+	// ExtraSections Sections libres : ce qui est important dans la source et n'a sa place dans aucun autre champ de la fiche. Une section par sujet, autant que le contenu en demande, dans l'ordre utile à la lecture. Liste vide sinon : ne pas remplir, ne pas répéter un autre champ.
 	ExtraSections *FicheExtraSections `json:"extra_sections,omitempty"`
 
 	// Idea L'idée reformulée proprement, fidèle à ce que Ghislain a écrit ou dicté. Corriger la forme (dictée, fautes), jamais le fond.
@@ -1601,7 +1601,7 @@ type FichePlace struct {
 	// City Ville. null si inconnue.
 	City nullable.Nullable[string] `json:"city"`
 
-	// ExtraSections Sections libres : ce qui est important dans la source et n'a sa place dans aucun autre champ de la fiche. Liste vide sinon : ne pas remplir, ne pas répéter un autre champ. Quatre sections au plus.
+	// ExtraSections Sections libres : ce qui est important dans la source et n'a sa place dans aucun autre champ de la fiche. Une section par sujet, autant que le contenu en demande, dans l'ordre utile à la lecture. Liste vide sinon : ne pas remplir, ne pas répéter un autre champ.
 	ExtraSections *FicheExtraSections `json:"extra_sections,omitempty"`
 
 	// MapsQuery Texte à chercher dans Plans pour trouver le lieu : nom + adresse ou ville.
@@ -1630,7 +1630,7 @@ type FicheRecipe struct {
 	// CookMinutes Temps de cuisson en minutes. null si la source ne le donne pas : ne pas estimer.
 	CookMinutes nullable.Nullable[int] `json:"cook_minutes"`
 
-	// ExtraSections Sections libres : ce qui est important dans la source et n'a sa place dans aucun autre champ de la fiche. Liste vide sinon : ne pas remplir, ne pas répéter un autre champ. Quatre sections au plus.
+	// ExtraSections Sections libres : ce qui est important dans la source et n'a sa place dans aucun autre champ de la fiche. Une section par sujet, autant que le contenu en demande, dans l'ordre utile à la lecture. Liste vide sinon : ne pas remplir, ne pas répéter un autre champ.
 	ExtraSections *FicheExtraSections `json:"extra_sections,omitempty"`
 
 	// Ingredients Tous les ingrédients, avec leurs quantités exactes.
@@ -1669,7 +1669,7 @@ type FicheResource struct {
 		Note nullable.Nullable[string] `json:"note,omitempty"`
 	} `json:"alternatives"`
 
-	// ExtraSections Sections libres : ce qui est important dans la source et n'a sa place dans aucun autre champ de la fiche. Liste vide sinon : ne pas remplir, ne pas répéter un autre champ. Quatre sections au plus.
+	// ExtraSections Sections libres : ce qui est important dans la source et n'a sa place dans aucun autre champ de la fiche. Une section par sujet, autant que le contenu en demande, dans l'ordre utile à la lecture. Liste vide sinon : ne pas remplir, ne pas répéter un autre champ.
 	ExtraSections *FicheExtraSections `json:"extra_sections,omitempty"`
 	Name          string              `json:"name"`
 
@@ -1739,7 +1739,7 @@ type FicheTextList = []FicheText
 
 // FicheTip defines model for FicheTip.
 type FicheTip struct {
-	// ExtraSections Sections libres : ce qui est important dans la source et n'a sa place dans aucun autre champ de la fiche. Liste vide sinon : ne pas remplir, ne pas répéter un autre champ. Quatre sections au plus.
+	// ExtraSections Sections libres : ce qui est important dans la source et n'a sa place dans aucun autre champ de la fiche. Une section par sujet, autant que le contenu en demande, dans l'ordre utile à la lecture. Liste vide sinon : ne pas remplir, ne pas répéter un autre champ.
 	ExtraSections *FicheExtraSections `json:"extra_sections,omitempty"`
 
 	// Materials Matériel ou produits nécessaires, avec les quantités si la source les donne. Liste vide si aucun.
@@ -1764,7 +1764,7 @@ type FicheTutorial struct {
 	// ExpectedResult Comment vérifier que ça a marché. null si la source ne le dit pas.
 	ExpectedResult nullable.Nullable[string] `json:"expected_result"`
 
-	// ExtraSections Sections libres : ce qui est important dans la source et n'a sa place dans aucun autre champ de la fiche. Liste vide sinon : ne pas remplir, ne pas répéter un autre champ. Quatre sections au plus.
+	// ExtraSections Sections libres : ce qui est important dans la source et n'a sa place dans aucun autre champ de la fiche. Une section par sujet, autant que le contenu en demande, dans l'ordre utile à la lecture. Liste vide sinon : ne pas remplir, ne pas répéter un autre champ.
 	ExtraSections *FicheExtraSections `json:"extra_sections,omitempty"`
 
 	// Goal Ce qu'on obtient à la fin, en une ou deux phrases.

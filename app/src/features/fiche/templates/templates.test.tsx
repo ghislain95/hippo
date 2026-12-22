@@ -732,6 +732,18 @@ describe('Free sections are shown after the template', () => {
     ]);
   });
 
+  test('Nine free sections are all shown, in their order', async () => {
+    const headings = Array.from({ length: 9 }, (_, i) => `Sujet ${i + 1}`);
+    const fiche = {
+      ...without(resourceExample()),
+      extra_sections: headings.map((heading) => ({ heading, body: `Le texte de : ${heading}.` })),
+    };
+    await openFiche([anAnalysedItem(fiche, { title: 'Un outil' })]);
+
+    expect(headers().slice(-9)).toEqual(headings);
+    expectInOrder(headings.flatMap((heading) => [heading, `Le texte de : ${heading}.`]));
+  });
+
   test('The code of a free section is copied exactly', async () => {
     const code = '  cache:\n\tsize: 20';
     const fiche = {

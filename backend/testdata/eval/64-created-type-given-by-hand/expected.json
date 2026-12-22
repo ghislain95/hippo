@@ -1,0 +1,26 @@
+{
+  "types": [
+    "podcast"
+  ],
+  "categories": [
+    "Dev › Architecture & pratiques",
+    "Dev"
+  ],
+  "max_secondary": 0,
+  "web_question": false,
+  "content_ok": true,
+  "must_contain": [
+    "14 modules",
+    "34",
+    "212",
+    "38 tables",
+    "facturation",
+    "catalogue"
+  ],
+  "must_not_contain": [
+    "Kubernetes",
+    "Spring Modulith"
+  ],
+  "max_missing_facts": 3,
+  "max_output_tokens": 3500
+}

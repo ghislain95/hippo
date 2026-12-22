@@ -93,6 +93,11 @@ func TestReferentielDescribedTypes(t *testing.T) {
 		e := newPassEnv(t)
 		userID := e.user(t, "owner")
 		public := e.link(t, userID, "https://example.com/public", nil, full)
+		for _, key := range []string{"tech_article", "tutorial", "tip", "recipe", "place", "resource", "note"} {
+			if _, err := e.st.UpdateContentType(ctx, userID, key, store.ContentTypeEdit{Description: store.Change[string]{Set: true}}); err != nil {
+				t.Fatalf("UpdateContentType: %v", err)
+			}
+		}
 		storetest.AddProposedType(t, e.path, userID, public, storetest.NewProposedType{Key: "event", Name: "Évènement", Reason: "Raison fictive"})
 		storetest.AddProposedType(t, e.path, userID, public, storetest.NewProposedType{Key: "podcast", Name: "Podcast", Reason: "Raison fictive"})
 		if _, err := e.st.UpdateContentType(ctx, userID, "podcast", store.ContentTypeEdit{Accept: true}); err != nil {
@@ -108,7 +113,7 @@ func TestReferentielDescribedTypes(t *testing.T) {
 			{ID: 1, Key: "tip", Name: "Astuce", Status: "active", Description: ptr(" \n ")},
 			{ID: 2, Key: "event", Name: "Évènement", Status: "proposed", Description: ptr("")},
 		}
-		if got := analysis.Referentiel(types, nil, nil); !strings.Contains(got, "<types>\ntip | Astuce\nevent | Évènement | proposed\n</types>") {
+		if got := analysis.Referentiel(types, nil, nil, nil); !strings.Contains(got, "<types>\ntip | Astuce\nevent | Évènement | proposed\n</types>") {
 			t.Errorf("Referentiel =\n%s\nwant the lines of types without description", got)
 		}
 	})

@@ -1,0 +1,79 @@
+{
+  "kind": "link",
+  "url": "https://essais-du-salon.example/halumi-mini",
+  "site_name": "Les essais du salon",
+  "title": "Halumi Mini : le vidéoprojecteur qui tient dans une poche de manteau",
+  "extraction": "full",
+  "truncated": false,
+  "content": "Halumi Mini : le vidéoprojecteur qui tient dans une poche de manteau\n\n480 grammes, la taille d'un livre de poche. Nous avons vécu trois semaines avec le Halumi Mini.\n\nL'image est nette jusqu'à 2 mètres de base. Au-delà, il faut une pièce noire : avec 300 lumens, une lampe allumée suffit à délaver les couleurs. La mise au point est automatique, la correction de trapèze aussi, et elle se trompe rarement.\n\nLa batterie tient 2 h 10 en mode éco, soit un film court. En charge, il fonctionne sans batterie. Le ventilateur s'entend dans les scènes calmes. Le haut-parleur dépanne : prévoyez une enceinte.\n\nCôté prises, un port USB-C et un mini HDMI. Pas de Wi-Fi : on branche un téléphone ou un ordinateur.\n\nUn bon compagnon de vacances, pas un remplaçant de téléviseur.",
+  "user_note": "pour les 40 ans de Camille le 14 mars, budget 250 € à se partager à cinq, surtout ne rien lui dire",
+  "shelves": [
+    {
+      "category": "Dev › Front & mobile",
+      "titles": [
+        "Des listes React Native qui défilent sans à-coups",
+        "Les container queries CSS par l'exemple"
+      ]
+    },
+    {
+      "category": "Infra & DevOps › Auto-hébergement",
+      "titles": [
+        "Un DNS local pour ses services à la maison",
+        "Garder trois copies de son NAS",
+        "Suivre sa consommation électrique sur un tableau de bord",
+        "Un réveil matinal pour son serveur"
+      ]
+    },
+    {
+      "category": "Actu tech",
+      "titles": [
+        "Un nouveau câble sous-marin entre deux îles",
+        "Une faille touche des serrures connectées"
+      ]
+    },
+    {
+      "category": "Maison & quotidien › Ménage",
+      "titles": [
+        "Raviver des joints de carrelage",
+        "Enlever une tache de bougie sur une nappe"
+      ]
+    },
+    {
+      "category": "Maison & quotidien › Bricolage",
+      "titles": [
+        "Fixer une étagère dans du placo",
+        "Choisir une cheville selon le mur"
+      ]
+    },
+    {
+      "category": "Maison & quotidien › Astuces pratiques",
+      "titles": [
+        "Ranger ses câbles avec des pinces à dessin",
+        "Plier un drap-housse en trois gestes"
+      ]
+    },
+    {
+      "category": "Cuisine",
+      "by_hand": [
+        "Une pâte à pizza levée 48 heures"
+      ],
+      "titles": [
+        "Lentilles corail au lait de coco",
+        "Des œufs mollets à la minute près",
+        "Un bouillon de miso en dix minutes"
+      ]
+    },
+    {
+      "category": "Jeux vidéo",
+      "titles": [
+        "Un jeu de plateforme à deux sur le canapé"
+      ]
+    },
+    {
+      "category": "Voyages & sorties",
+      "titles": [
+        "Trois jours à vélo le long d'un canal"
+      ]
+    }
+  ]
+}

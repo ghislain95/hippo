@@ -50,6 +50,7 @@ None.
 - `item-analysis`: the corrected type and category in the message, the format of a corrected type, the three new members, sections without a bound.
 - `classification`: descriptions, numbers and titles in the référentiel, three categories at most, the generic fiche of a type without a format.
 - `item-deletion`: the subjects and the question go with the item.
+- `content-type-management`, `offline-sync`, `category-management`: scenarios reworded, since the starting types and sub-categories have a description and a corrected type its own format. Their behaviour does not change.
 
 ## Non-goals
 

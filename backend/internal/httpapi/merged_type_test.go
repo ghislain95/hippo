@@ -8,6 +8,7 @@ import (
 
 	"github.com/ghislain95/hippo/backend/internal/analysis"
 	"github.com/ghislain95/hippo/backend/internal/analysis/analysistest"
+	"github.com/ghislain95/hippo/backend/internal/analysis/envelopetest"
 	"github.com/ghislain95/hippo/backend/internal/httpapi"
 	"github.com/ghislain95/hippo/backend/internal/store/storetest"
 )
@@ -16,11 +17,11 @@ import (
 // fiche and tags, filed in Dev.
 func (f fixture) answerWith(t *testing.T, key, fiche string, tags ...any) {
 	t.Helper()
-	raw, err := json.Marshal(map[string]any{
+	raw, err := json.Marshal(envelopetest.Filled(map[string]any{
 		"type": map[string]any{"key": key}, "category": map[string]any{"id": f.categoryID(t, "Dev")},
 		"tags": tags, "title": "Un titre fictif", "fiche": json.RawMessage(fiche),
 		"language": "en", "freshness": "timeless", "content_ok": true, "content_issue": nil,
-	})
+	}))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -247,8 +247,8 @@ func (s *Store) mergeDuplicate(ctx context.Context, tx *sql.Tx, existing Item, i
 	}
 	if noteChanged {
 		if _, err := tx.ExecContext(ctx,
-			`UPDATE items SET user_note = ?, updated_at = ?, change_seq = ? WHERE user_id = ? AND id = ?`,
-			note, now.Format(TimeLayout), seq, existing.UserID, existing.ID); err != nil {
+			`UPDATE items SET `+replaceNote+`updated_at = ?, change_seq = ? WHERE user_id = ? AND id = ?`,
+			note, note, note, now.Format(TimeLayout), seq, existing.UserID, existing.ID); err != nil {
 			return Item{}, fmt.Errorf("update item note: %w", err)
 		}
 	}

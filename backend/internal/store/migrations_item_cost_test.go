@@ -30,6 +30,7 @@ func TestMigrationItemCost(t *testing.T) {
 		seed := storetest.SeedBeforeItemCost(t, path)
 		before, epoch := dumpRows(t, rawDB(t, path)), storetest.DatabaseEpoch(t, path)
 
+		after := withoutNewColumns(dumpRows(t, upToDescriptions(t, path)))
 		st := storetest.OpenAt(t, path, time.Now)
 
 		item, err := st.Item(t.Context(), seed.UserID, seed.Analysed)
@@ -40,7 +41,7 @@ func TestMigrationItemCost(t *testing.T) {
 			t.Errorf("cost = %d, want none", *item.AnalysisCostMicroUSD)
 		}
 		// Every row is as it was, its updated_at, its change_seq and the sequence included.
-		if after := withoutNewColumns(dumpRows(t, rawDB(t, path))); !slices.Equal(before, after) {
+		if !slices.Equal(before, after) {
 			t.Errorf("rows changed by the migration:\nbefore %v\nafter  %v", before, after)
 		}
 		if got := storetest.DatabaseEpoch(t, path); got != epoch {

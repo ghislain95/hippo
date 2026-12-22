@@ -1,0 +1,82 @@
+{
+  "kind": "link",
+  "url": "https://carnet-back.example/quenotte",
+  "site_name": "Carnet back",
+  "title": "Quenotte a remplacé la moitié de mes tests d'intégration",
+  "extraction": "full",
+  "truncated": false,
+  "content": "Quenotte a remplacé la moitié de mes tests d'intégration\n\nJe cherchais depuis longtemps un moyen de rejouer en local de vraies requêtes HTTP. Quenotte enregistre le trafic d'un environnement de recette, masque les champs que je lui désigne, puis rejoue tout contre ma branche et me montre les réponses qui ont changé.\n\nSur notre API de commandes, 1 800 requêtes enregistrées un mardi matin rejouent en 50 secondes. En un mois, il a trouvé trois régressions que nos tests ne voyaient pas : un arrondi, un en-tête Cache-Control disparu et une date au mauvais fuseau.\n\nIl faut penser à deux choses. Les requêtes qui écrivent sont ignorées par défaut : je les rejoue sur une base jetable. Et les champs qui changent à chaque appel, comme un identifiant ou une date, doivent être déclarés, sinon tout apparaît en rouge.\n\nJe ne reviendrai pas en arrière.",
+  "shelves": [
+    {
+      "category": "Dev › Java & Spring",
+      "titles": [
+        "Passer une application à Java 25 sans casser les tests",
+        "Les records dans une couche de persistance",
+        "Découper une configuration Spring Boot par fonctionnalité",
+        "Lire une trace de pile en cinq minutes"
+      ]
+    },
+    {
+      "category": "Dev › Bases de données",
+      "by_hand": [
+        "Lire un plan d'exécution PostgreSQL"
+      ],
+      "titles": [
+        "Choisir entre UUID et entier pour une clé primaire",
+        "Quand une migration SQL verrouille toute une table"
+      ]
+    },
+    {
+      "category": "Dev › Front & mobile",
+      "titles": [
+        "Des listes React Native qui défilent sans à-coups",
+        "Les container queries CSS par l'exemple"
+      ]
+    },
+    {
+      "category": "Dev › Architecture & pratiques",
+      "titles": [
+        "Écrire une décision d'architecture en une page",
+        "Relire une pull request de 800 lignes",
+        "Nommer ses erreurs d'API une fois pour toutes"
+      ]
+    },
+    {
+      "category": "IA › Outils & agents",
+      "titles": [
+        "Un agent qui trie les tickets de support",
+        "Écrire des consignes courtes pour un assistant de code",
+        "Comparer trois assistants de code sur un vrai dépôt"
+      ]
+    },
+    {
+      "category": "Infra & DevOps › Conteneurs & orchestration",
+      "titles": [
+        "Alléger une image Docker de 900 à 120 Mo",
+        "Les sondes de santé d'un déploiement Kubernetes"
+      ]
+    },
+    {
+      "category": "Infra & DevOps › CI/CD",
+      "titles": [
+        "Un cache de dépendances qui divise le build par deux",
+        "Publier une version avec un simple tag Git"
+      ]
+    },
+    {
+      "category": "Maison & quotidien › Bricolage",
+      "titles": [
+        "Fixer une étagère dans du placo",
+        "Choisir une cheville selon le mur"
+      ]
+    },
+    {
+      "category": "Plantes",
+      "titles": [
+        "Rempoter un monstera sans l'abîmer",
+        "Reconnaître un excès d'arrosage",
+        "Des tomates cerises en pot"
+      ]
+    }
+  ]
+}

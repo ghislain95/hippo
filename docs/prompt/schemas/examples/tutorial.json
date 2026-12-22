@@ -1,7 +1,9 @@
 {
   "type": { "key": "tutorial" },
   "category": { "id": 12 },
+  "secondary_category_ids": [],
   "tags": ["docker", "compose", "healthcheck"],
+  "subjects": ["Docker Compose", "healthcheck"],
   "title": "Ajouter un healthcheck à un service Docker Compose",
   "fiche": {
     "template": "tutorial",
@@ -30,5 +32,6 @@
   "language": "fr",
   "freshness": "timeless",
   "content_ok": true,
-  "content_issue": null
+  "content_issue": null,
+  "web_question": null
 }

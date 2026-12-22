@@ -14,6 +14,7 @@ import (
 
 	"github.com/ghislain95/hippo/backend/internal/analysis"
 	"github.com/ghislain95/hippo/backend/internal/analysis/analysistest"
+	"github.com/ghislain95/hippo/backend/internal/analysis/envelopetest"
 	"github.com/ghislain95/hippo/backend/internal/analysis/prompt"
 	"github.com/ghislain95/hippo/backend/internal/store"
 	"github.com/ghislain95/hippo/backend/internal/store/storetest"
@@ -50,11 +51,11 @@ type input map[string]any
 
 // tipInput is a valid input choosing the type tip and the category categoryID.
 func tipInput(categoryID int64) input {
-	return input{
+	return envelopetest.Filled(input{
 		"type": map[string]any{"key": "tip"}, "category": map[string]any{"id": categoryID},
 		"tags": []any{"go", "testing"}, "title": "Un titre fictif", "fiche": tipFiche,
 		"language": "en", "freshness": "timeless", "content_ok": true, "content_issue": nil,
-	}
+	})
 }
 
 // with returns a copy of in with key set to value.
@@ -130,6 +131,12 @@ func (e *resultsEnv) items(t *testing.T, userID string, n int) []string {
 func (e *resultsEnv) sent(t *testing.T, userID string, nb store.NewBatch, ids ...string) store.Batch {
 	t.Helper()
 	ctx := context.Background()
+	nb.Notes = map[string]string{}
+	for _, id := range ids {
+		if note := e.item(t, userID, id).UserNote; note != nil {
+			nb.Notes[id] = *note
+		}
+	}
 	batchID, moved, err := e.st.SubmitBatch(ctx, userID, nb, ids)
 	if err != nil || len(moved) != len(ids) {
 		t.Fatalf("SubmitBatch = %v, %v", moved, err)
@@ -555,7 +562,7 @@ func TestResultApplication(t *testing.T) {
 	t.Run("The versions come from the batch", func(t *testing.T) {
 		e := newResultsEnv(t)
 		ids := e.items(t, e.userID, 1)
-		b := e.sent(t, e.userID, store.NewBatch{Model: "claude-haiku-4-5", PromptVersion: 3, EnvelopeVersion: 1}, ids...)
+		b := e.sent(t, e.userID, store.NewBatch{Model: "claude-haiku-4-5", PromptVersion: 3, EnvelopeVersion: 2}, ids...)
 		cfg := e.cfg
 		cfg.Model = "claude-another-model"
 		e.ended(b, valid(t, ids[0], tipInput(e.categoryID(t, e.userID, "Dev"))))
@@ -564,7 +571,7 @@ func TestResultApplication(t *testing.T) {
 		}
 		it := e.item(t, e.userID, ids[0])
 		if it.Model == nil || *it.Model != "claude-haiku-4-5" || it.PromptVersion == nil || *it.PromptVersion != 3 ||
-			it.EnvelopeVersion == nil || *it.EnvelopeVersion != 1 {
+			it.EnvelopeVersion == nil || *it.EnvelopeVersion != 2 {
 			t.Errorf("item recorded model %v, prompt %v, envelope %v", it.Model, it.PromptVersion, it.EnvelopeVersion)
 		}
 	})
@@ -740,12 +747,12 @@ func TestResultApplication(t *testing.T) {
 
 	t.Run("A batch sent with another envelope version goes back without attempt", func(t *testing.T) {
 		e := newResultsEnv(t)
-		if e.prompt.EnvelopeVersion != 1 {
-			t.Fatalf("embedded envelope version %d, the scenario assumes 1", e.prompt.EnvelopeVersion)
+		if e.prompt.EnvelopeVersion != 2 {
+			t.Fatalf("embedded envelope version %d, the scenario assumes 2", e.prompt.EnvelopeVersion)
 		}
 		ids := e.items(t, e.userID, 1)
 		nb := e.newBatch()
-		nb.EnvelopeVersion = 2
+		nb.EnvelopeVersion = 1
 		b := e.sent(t, e.userID, nb, ids...)
 		report := e.apply(t, b, valid(t, ids[0], tipInput(e.categoryID(t, e.userID, "Dev"))))
 		it := e.item(t, e.userID, ids[0])
@@ -878,7 +885,7 @@ func TestResultApplication(t *testing.T) {
 		if len(created) != 1 {
 			t.Fatalf("categories Kubernetes %+v, want one", created)
 		}
-		want := fmt.Sprintf("%d | Infra & DevOps › Kubernetes | proposed | Orchestration de conteneurs.", created[0].ID)
+		want := fmt.Sprintf("%d | Infra & DevOps › Kubernetes | proposed | 1 élément | Orchestration de conteneurs.", created[0].ID)
 		if got := refBlock(t, e.referentielOf(t, e.userID), "categories"); indexOf(got, want) < 0 {
 			t.Errorf("<categories> lacks %q:\n%s", want, strings.Join(got, "\n"))
 		}

@@ -57,7 +57,7 @@ A valid answer SHALL replace the subjects of the item with the first three of th
 - **THEN** no answer and no file holds `zanzibar`
 
 ### Requirement: An analysis keeps the question to search, for a link only
-A valid answer SHALL replace the question of a link with the one it gives, or with none when it is empty, over 200 characters or holds an address. A note and an image SHALL never have one. A question that holds a number, or an uncommon word of four letters or more, found in the capture note and nowhere in the content, the transcript, the text read on screen nor the name of the site SHALL be dropped; the title is no such source, since a former analysis may have written it. This change SHALL send the question nowhere, and no route of the API, no export and no search SHALL give it (RG-12, RG-34, RG-91).
+A valid answer SHALL replace the question of a link with the one it gives, or with none when it is empty, over 200 characters or holds an address. A note and an image SHALL never have one. A question that holds a number, or a word of three letters or more that is not grammatical, found in the capture note, or in a title that a former analysis wrote, and nowhere in the content, the transcript, the text read on screen nor the name of the site SHALL be dropped, whatever the case, the accents and the usual French plural of the word in each; the title is no such source, since a former analysis may have written it. A question SHALL be dropped too when the capture note is no longer the one that the request held, whatever changed it, and a change of the capture note SHALL clear the question of the item in the same write. This change SHALL send the question nowhere, and no route of the API, no export and no search SHALL give it (RG-12, RG-34, RG-91).
 
 #### Scenario: The question of a link is kept
 - **GIVEN** a `submitted` link and a valid response with a question that names its subject
@@ -79,6 +79,11 @@ A valid answer SHALL replace the question of a link with the one it gives, or wi
 - **WHEN** each is applied
 - **THEN** only the third question is kept, and the item is `analyzed` each time
 
+#### Scenario: A word of the note in its other number is dropped
+- **GIVEN** a link whose capture note says « offrir des tulipes », words its content does not have, and a valid response whose question holds « tulipe »
+- **WHEN** the batch is applied
+- **THEN** the item is `analyzed` without a question
+
 #### Scenario: A word of the note that the content has is allowed
 - **GIVEN** a link whose content and capture note both hold « Halumi », and a valid response whose question holds « Halumi »
 - **WHEN** the batch is applied
@@ -88,6 +93,31 @@ A valid answer SHALL replace the question of a link with the one it gives, or wi
 - **GIVEN** an `analyzed` link whose title and capture note both hold « Camille », a word its content does not have, queued again, and a valid response whose question holds « camille »
 - **WHEN** the batch is applied
 - **THEN** the item is `analyzed` without a question
+
+#### Scenario: A word that only a title of the AI has drops the question
+- **GIVEN** a link analysed with the title « Un aspirateur pour Camille », whose capture note was erased since, and a content that says neither
+- **WHEN** a reanalysis, in turn in a batch and now, gives a question that holds `Camille`, then one that holds nothing of the title but `aspirateur`, a word of the content
+- **THEN** the item is `analyzed` without a question the first time, and with it the second
+
+#### Scenario: A capture note changed during the batch drops the question
+- **GIVEN** a `submitted` link sent with the capture note « cadeau pour Camille », then its note erased, or replaced by another
+- **WHEN** the batch is applied with a valid response whose question holds `Camille`
+- **THEN** the item is `analyzed` without a question
+
+#### Scenario: A capture note changed before the batch leaves drops the question
+- **GIVEN** a link whose request is written with the capture note « cadeau pour Camille », then its note erased before the batch is recorded
+- **WHEN** the batch is applied with a valid response whose question holds `Camille`
+- **THEN** the item is `analyzed` without a question
+
+#### Scenario: A capture note changed during a direct call drops the question
+- **GIVEN** a link with the capture note « cadeau pour Camille », analysed now, whose note is erased or replaced during the call
+- **WHEN** the answer gives a question that holds `Camille`
+- **THEN** the item is `analyzed` without a question
+
+#### Scenario: Changing the capture note clears the question
+- **GIVEN** three `analyzed` links with a question
+- **WHEN** the user changes the capture note of the first, erases that of the second, and captures the third again with a note
+- **THEN** none of the three has a question any more
 
 #### Scenario: A reel is read with its voice and its screen
 - **GIVEN** two reels whose capture note holds « Halumi », found in the transcript of the first and in the text read on the screen of the second, and valid responses whose questions hold « Halumi »

@@ -261,6 +261,19 @@ A new user SHALL be created with the starting tree of `metier.md` §6: six activ
 - **WHEN** the batch is applied
 - **THEN** « Kubernetes » is created `proposed` directly under « Infra & DevOps », on the third level, and the item is filed in it
 
+### Requirement: The référentiel follows the changes of the types and tags
+The next référentiel SHALL list a type under its current name and status, without the types merged, and the `<tags>` block the user's live tags under their current names; a former name of a tag MUST NOT be listed (RG-52, RG-57, RG-72, RG-74).
+
+#### Scenario: A renamed, accepted and merged type reach the référentiel
+- **GIVEN** `tip` renamed « Astuce rapide », a proposed `podcast` accepted, and a proposed `audio` merged into `resource`
+- **WHEN** the pass sends the user's batch
+- **THEN** the `<types>` block holds `tip | Astuce rapide | active | Conseil court et pratique.` and `podcast | Podcast` without `| proposed`, and no line `audio`
+
+#### Scenario: A renamed or merged tag is listed under its current name only
+- **GIVEN** public items carrying `golang`, renamed `go`, and `k8s`, merged into `kubernetes`
+- **WHEN** the pass sends the user's batch
+- **THEN** the `<tags>` block holds `go` and `kubernetes`, and neither `golang` nor `k8s`
+
 ### Requirement: The other categories of an item are not given to the AI
 No request to the AI SHALL depend on the other categories of an item, public or private; the number and the titles a category shows SHALL come from the items whose main category it is, and a valid answer SHALL leave the categories of an item corrected by hand as they are (RG-12, RG-50, RG-60, RG-61).
 

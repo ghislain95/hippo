@@ -35,7 +35,7 @@ func TestReferentielFollowsTypesAndTags(t *testing.T) {
 			t.Fatalf("MergeContentType: %v", err)
 		}
 		lines := refBlock(t, e.referentielOf(t, userID), "types")
-		for _, want := range []string{"tip | Astuce rapide", "podcast | Podcast"} {
+		for _, want := range []string{"tip | Astuce rapide | active | Conseil court et pratique.", "podcast | Podcast"} {
 			if !slices.Contains(lines, want) {
 				t.Errorf("<types> = %v, want the line %s", lines, want)
 			}

@@ -5965,7 +5965,7 @@
             "description": "Points clés à retenir."
           },
           "sections": {
-            "description": "Le contenu détaillé, organisé en sections. Liste vide si le résumé suffit.",
+            "description": "Tout le détail du contenu, une section par sujet, dans l'ordre utile à la lecture. Liste vide si le résumé suffit.",
             "items": {
               "$ref": "#/components/schemas/FicheSection"
             },
@@ -5986,12 +5986,12 @@
           "sections",
           "key_points"
         ],
-        "title": "Fiche : générique (type proposé)",
+        "title": "Fiche : générique (type sans fiche à lui)",
         "type": "object",
         "x-schema-version": 1
       },
       "FicheExtraSections": {
-        "description": "Sections libres : ce qui est important dans la source et n'a sa place dans aucun autre champ de la fiche. Liste vide sinon : ne pas remplir, ne pas répéter un autre champ. Quatre sections au plus.",
+        "description": "Sections libres : ce qui est important dans la source et n'a sa place dans aucun autre champ de la fiche. Une section par sujet, autant que le contenu en demande, dans l'ordre utile à la lecture. Liste vide sinon : ne pas remplir, ne pas répéter un autre champ.",
         "items": {
           "$ref": "#/components/schemas/FicheSection"
         },

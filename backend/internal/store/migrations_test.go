@@ -49,13 +49,14 @@ func TestMigrationAnalysis(t *testing.T) {
 			if _, err := time.Parse(store.TimeLayout, row.UpdatedAt); err != nil {
 				t.Errorf("content type %s updated_at %q is not in the storage format: %v", row.Key, row.UpdatedAt, err)
 			}
-			if row.ChangeSeq <= sequence || row.ChangeSeq > sequence+7 || seen[row.ChangeSeq] {
-				t.Errorf("content type %s change_seq = %d, want a distinct value in (%d, %d]", row.Key, row.ChangeSeq, sequence, sequence+7)
+			// Each is written twice: by the seeding, then by *_analysis_subjects.sql, which describes it.
+			if row.ChangeSeq <= sequence+7 || row.ChangeSeq > sequence+14 || seen[row.ChangeSeq] {
+				t.Errorf("content type %s change_seq = %d, want a distinct value in (%d, %d]", row.Key, row.ChangeSeq, sequence+7, sequence+14)
 			}
 			seen[row.ChangeSeq] = true
 		}
-		if got := store.SequenceForTest(t, st); got != sequence+7 {
-			t.Errorf("sequence after the migration = %d, want %d", got, sequence+7)
+		if got := store.SequenceForTest(t, st); got != sequence+14 {
+			t.Errorf("sequence after the migration = %d, want %d", got, sequence+14)
 		}
 	})
 

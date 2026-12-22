@@ -26,15 +26,17 @@ func TestMigrationCategoryPosition(t *testing.T) {
 		sequence, purged := sequenceRow(t, v.db)
 		epoch := storetest.DatabaseEpoch(t, v.path)
 
-		st := startService(t, v.path)
-
-		db := rawDB(t, v.path)
+		db := upToDescriptions(t, v.path)
 		if value, horizon := sequenceRow(t, db); value != sequence || horizon != purged {
 			t.Errorf("sync_sequence = %d, purged_through %d; want %d, %d unchanged", value, horizon, sequence, purged)
 		}
 		if got := storetest.DatabaseEpoch(t, v.path); got != epoch {
 			t.Errorf("epoch = %q, want %q unchanged: the tokens would be refused", got, epoch)
 		}
+		after, afterRows := columnsByID(t, db), dumpRows(t, db)
+		// The sync gives what *_analysis_subjects.sql described, run too, and nothing of the positions.
+		described := map[string]int{v.owner: 15 - 1, v.next: 0}
+		st := startService(t, v.path)
 		for userID, want := range map[string]int{v.owner: 24 - 1 + 3, v.next: 2} {
 			listed := listedByID(t, st, userID)
 			if len(listed) != want {
@@ -49,11 +51,12 @@ func TestMigrationCategoryPosition(t *testing.T) {
 			if err != nil {
 				t.Fatalf("ReadSync: %v", err)
 			}
-			if n := len(page.Items) + len(page.Categories) + len(page.ContentTypes) + len(page.Tags) + len(page.Tombstones); n != 0 || page.More {
-				t.Errorf("a sync from before the migration answers %d rows, more %t; want none", n, page.More)
+			if n := len(page.Items) + len(page.Tags) + len(page.Tombstones); n != 0 || page.More ||
+				len(page.Categories) != described[userID] || len(page.ContentTypes) != 7 {
+				t.Errorf("a sync from before the migration answers %d categories, %d types, %d other rows, more %t; want %d, 7 and none",
+					len(page.Categories), len(page.ContentTypes), n, page.More, described[userID])
 			}
 		}
-		after := columnsByID(t, db)
 		if len(after) != len(before) {
 			t.Errorf("%d categories, want %d", len(after), len(before))
 		}
@@ -66,7 +69,7 @@ func TestMigrationCategoryPosition(t *testing.T) {
 		others := func(lines []string) []string {
 			return slices.DeleteFunc(lines, func(line string) bool { return strings.HasPrefix(line, "categories: ") })
 		}
-		if want, got := others(rows), others(withoutNewColumns(dumpRows(t, db))); !slices.Equal(want, got) {
+		if want, got := others(rows), others(withoutNewColumns(afterRows)); !slices.Equal(want, got) {
 			t.Errorf("rows of other tables changed:\nbefore %v\nafter  %v", want, got)
 		}
 		if got := storetest.MigrationVersion(t, v.path); got != latestVersion {

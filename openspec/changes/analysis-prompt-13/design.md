@@ -49,11 +49,16 @@ The référentiel is built before the calls, so an item can become private in be
 
 One id that is no longer public or alive: the référentiel is built again, once; a second time, it goes without titles. Never an attempt, never a lost night. The window left is the one that exists today for the item itself, between this check and the network.
 
+Two points settled while coding:
+
+- **The batch reads them once more, right before the network**, beside the last read of its own items (`DropPrivateFromBatch`). Between the submission and the send, the body is written to disk: without this read, the window was larger for a title than for the item itself. The items are already submitted there, so the requests are written again without any title straight away, never larger than before.
+- **« No longer public » is the condition of D1** (`mayLeave` in `store/filed_items.go`): private, deleted, purged, kept as a link only, or not of this user.
+
 The question to search is kept for an item that may become private later: the change that sends it must check privacy again, and says so in its own design.
 
 ### D3. The corrected type and category in the message
 
-`type_choisi` and `catégorie_choisie`, written by `elementText` for every form and every path, only when `user_edited` holds `type` or `category`. Before `note_de_capture`, which stays last because it can hold several lines. The site name and the title are already on one line each, so a page cannot forge these keys. No line for an item sent back to À trier: its category is locked on nothing, and the answer is ignored.
+`type_choisi` and `catégorie_choisie`, written by `elementText` for every form and every path, only when `user_edited` holds `content_type` or `category`. Before `note_de_capture`, which stays last because it can hold several lines. The site name and the title are already on one line each, so a page cannot forge these keys. No line for an item sent back to À trier: its category is locked on nothing, and the answer is ignored.
 
 A mandatory list the content cannot fill (a recipe without ingredients) gets the single entry « Absent du contenu. », as « Étapes absentes de ce reel. » today. The alternative, a softer schema, would let every recipe come empty.
 
@@ -76,7 +81,7 @@ One exception: the item became private during the call. Nothing can be asked aga
 
 **Three at most lives here**, in the reading of an answer. `newFiling` and `replaceSecondaryCategories` keep no bound: by hand there is none (RG-50). D2 of `secondary-categories` calls it « a check of the response »: it is one, but it runs in the transaction, since merges and names must be resolved before counting. The comment of `filing` in `store/item_categories.go`, which says that an analysis does not go through `newFiling`, is corrected.
 
-**Why an unknown secondary is ignored when an unknown main one rejects.** The main one decides where the item is: without it there is nothing to write, and the request asked again gives it. A secondary is an addition: rejecting would throw away a complete fiche already paid, count an attempt, and end in « failed » at the third (RG-35), against RG-41. The same holds for a subject and a question. The number ignored is logged, and reported by the eval set.
+**Why an unknown secondary is ignored when an unknown main one rejects.** The main one decides where the item is: without it there is nothing to write, and the request asked again gives it. A secondary is an addition: rejecting would throw away a complete fiche already paid, count an attempt, and end in « failed » at the third (RG-35), against RG-41. The same holds for a subject and a question. The number ignored is logged (`left_out_categories`), and reported by the eval set. An id too large for a category counts as an unknown one; when the categories are locked, nothing is counted.
 
 « Neither above nor below » holds for the AI only: by hand, Ghislain does what he wants (RG-50).
 
@@ -97,13 +102,20 @@ One exception: the item became private during the call. Nothing can be asked aga
 **Question**: a link only; 200 characters at most although the prompt asks for 150; no address. It stands **last** in the envelope because the answers that broke did so just after an empty list that closed an object (`docs/prompt/README.md`).
 
 - **When there is one.** The prompt names four cases, the last three asked by D1 of `web-supplement`: the essential of a tool or a product is missing; a product or a place is shown without its exact name; a tool is presented in an old version; only another page gives the answer the content announces. Before the list it says « vide le plus souvent », and that the question is about the subject, not a detail. A thing without a name is described with the facts of the content, never named by a guess.
-- **The capture note never leaves by the question.** The prompt forbids it, also when the note alone says what the link is about, and a check without AI drops a question that holds a word of the note alone: a number, or an uncommon word of four letters or more, that neither the content, the transcript, the text read on screen nor the name of the site holds. Word lists of `factcheck`; accents and case ignored. **The title is not a source**: after a first analysis it is the AI's, who had read the note. These are the sources of D5 of `web-supplement`, which uses this check again when it builds its request: one function, exported once, no second copy.
+- **The capture note never leaves by the question.** The prompt forbids it, also when the note alone says what the link is about, and a check without AI drops a question that holds a word of the note alone: a number, or a word of three letters or more (« Léa ») that is not grammatical, that neither the content, the transcript, the text read on screen nor the name of the site holds. Accents and case are ignored, and so are the characters without width. `OnlyInNote` has its own list of grammatical words, French and English, and leaves that of `Repeats` alone: articles, pronouns, prepositions, conjunctions, grammatical adverbs and auxiliary verbs, since « comment », « sans » or « depuis » in a note took away most useful questions. Those that are often a name, a place or a theme are not in it: « été », « car », « but », « ours », « will », « any », « per ». They are compared with their accents, so that « mémé », « maïs » and « dés » still count. **The title is not a source**, and once an analysis wrote it (`analyzed_at` is set), it counts **like the note**: the AI had read the note of then, erased since perhaps. A title taken from the page does not count. These are the sources of D5 of `web-supplement`, which uses this check again when it builds its request: one function, exported once, no second copy: `factcheck.OnlyInNote(note, sources...).In(text)`, with `factcheck.HoldsAddress` beside it.
+- A number written in letters counts as a number, but « un » and « one ». Words are compared whole, case and accents ignored, and **in one number**: a last s or x is left out and -al counts as -au, in the note, the sources and the question alike, so « tulipes » does not leave as « tulipe », nor « chevaux » as « cheval », and a source that has one number has the other. Words of three letters keep their last letter (« bus »), and so do five words that would become another one: « cours », « fils », « mois », « ours », « Paris ». Without them, a source that says « fil de fer » would let « mon fils » leave.
+- **What still passes**: a synonym (« présent » for « cadeau »), another form of a verb (« offert » for « offrir »), a feminine (« voisin » for « voisine »), the other plurals (« travaux » and « travail », « yeux » and « œil », the English -es and -ies), and a word of two letters. A stem would close some of these and block words that only look alike; the prompt forbids them all, and cases 14 and 66 watch it.
+- **The note compared is the one the AI read.** When it was changed or erased since the request was written, the question is dropped, whatever it holds. For a direct call, the write compares the note it sent with the one of the row, in the transaction of the result. For a batch, `items.note_changed` says it: `SubmitBatch` compares the note of each request with the row, then every write of `user_note` sets it. One flag rather than a second copy of the note or its hash, which would outlive an erased note; and not `updated_at`, which any pin or correction moves and which would miss a note changed while the requests are written.
+- **Changing or erasing the note clears the question** in the same write, by the app as by a second capture (`replaceNote`, the only statement that writes a note).
+- **Known ways around the check**, left open: letters apart (« L-é-a »), a telephone number grouped otherwise, the number one in letters (every other number in letters is caught, « deux cent cinquante » for 250 included), a name of two characters (Chinese, Japanese), a name that is also a grammatical word (« Son », « l'Est »), and a name that is also a word of the source (« Rose », « Rémi » when the source says « remis »). A model that does not try to get around the check writes few of them, and the table of `note_test.go` holds each one.
+- **Cost of the title**: a page in another language has few of the words of its French title, so a reanalysis of it often keeps no question.
 - It cannot see an intention told in other words (« un cadeau » for « pour les 40 ans de… »): cases 14 and 66 watch the prompt itself, before the check.
 
 ### D7. Migration 00035
 
 ```sql
 ALTER TABLE items ADD COLUMN web_question TEXT;
+ALTER TABLE items ADD COLUMN note_changed INTEGER NOT NULL DEFAULT 0 CHECK (note_changed IN (0, 1));
 CREATE TABLE item_subjects (
     item_id         TEXT    NOT NULL,
     user_id         TEXT    NOT NULL,
@@ -151,6 +163,8 @@ Filled by the same migration **only where there is none**, on the model of `0001
 | Astuces pratiques | Petites solutions du quotidien qui ne sont ni du ménage ni du bricolage. |
 | Lille | Restaurants, sorties et lieux de Lille et de ses environs. |
 
+**Former scenarios.** These descriptions make nine scenarios of the main specs false without changing what they are about: a line of the référentiel that now has a description, a blank description that is no longer the current one, and the sync or the state of a database migrated from version 13, 15 or 16, which this migration changes too. Their deltas reword them (`content-type-management`, `classification`, `offline-sync`, `category-management`): « every migration before that of the starting descriptions » where a former migration alone is judged. A tenth, « A corrected type stays locked on the target », only follows D4.
+
 ### D9. Sections without a bound
 
 `maxExtraSections` leaves `schema/move.go`; a heading of 120 characters at most and no heading twice stay. The output caps do not move (12,000 tokens, then 18,000, RG-36): they are the real limit of a fiche. In the eval set, `max_extra_sections` keeps its `0` and `1`, which show a repetition, not a length.
@@ -162,46 +176,60 @@ No route, no field of the API: only the generated description of `extra_sections
 Packages: `internal/analysis` (message, référentiel, results, `schema`), `internal/store` (analysis, results, batches, item_categories, delete, starting tree, migration), `internal/promptev`, `cmd/evalprompt`. App: tests only.
 
 - **`user_id`**: in every new statement, and in the keys of `item_subjects` (RG-90).
-- **Budget**: no new call. The estimate made before each send reads the real request, so it follows its size (RG-81).
+- **Budget**: no new call. The guard before each send compares the spend recorded this month with the budget: it estimates nothing, so what a longer request costs counts from the next send (RG-81).
 - **Logs**: one more number, the categories left out. Never a title, a subject nor a question.
 
 ### D11. The eval harness
 
-New members, specified in appendix A (`eval-set.md`): `shelves`, `created_types`, `chosen_type`, `chosen_category` on the way in; `also_in`, `max_secondary`, `subjects`, `web_question`, `question_must_contain`, `question_must_not_contain` as expectations. **Only the last one blocks**, and it reads the question the AI wrote, before Hippo drops it. The harness must therefore keep that raw question for its report, which also gives the share of links with a question.
+New members, specified in appendix A (`eval-set.md`): `shelves`, `created_types`, `chosen_type`, `chosen_category` on the way in; `also_in`, `max_secondary`, `subjects`, `web_question`, `question_must_contain`, `question_must_not_contain` and `category_blocks` as expectations. **Only the last two block.** The first of them reads the question the AI wrote, before Hippo drops it. The harness must therefore keep that raw question for its report, which also gives the share of links with a question.
 
 The two frozen trees get the descriptions of D8 and are pinned again, once: otherwise the trial would not measure what production sends. Reports of prompt 12 stay comparable on fidelity, less so on input tokens.
+
+Settled while coding:
+
+- **No line of the prompt is made by the harness.** The types and categories go through `classification.Service`, the items of a shelf through a capture, an extraction and `WriteCallAnalysis` (a proposed category is proposed by the first of them), the corrections through `EditItem`. The référentiel and the message are then those of the service, by its own code. An item of a shelf has no tag, and the tags judged are those of the item played.
+- **One read added to the store**, `SubjectsAndQuestion`, filtered by user: no route gives the subjects nor the question kept, and the tests' reader cannot be used outside tests.
+- **`web_question`**: `true` wants a question that Hippo keeps, `false` wants none written, even one dropped after. The share of links with a question counts those the AI wrote, dropped or not: it says whether the wording is too open. The cases left out of the two shares are read from their expectations (two paths in `also_in`, `web_question` true), not from a list of numbers.
+- **Refused when a case is loaded**: a key that Hippo would not make from the name of the type, a category under a parent the user does not have, a proposed category without a title it was proposed for, words expected of a question that is not.
+- **Nothing that judges an answer reads it raw.** The fiche and the question come from the repaired answer, as in production (RG-35): a fiche written as a text swallows the end of the envelope, and the question with it. Only two things are read raw: the answers the report prints, and whether a fiche came as a text.
+- **`must_not_contain` covers all that the AI states**: title, fiche, tags, subjects, a proposed type or category; the failure says where. Not the question, which rightly asks what the source leaves out (« Quelle température ? »): `question_must_not_contain` is its own list.
+- **Fiches written as a text** have their column beside the rejected answers: every answer counts, read by Hippo or rejected.
+- **Cases 60, 61, 65 and 66 have nine filled categories each**, with invented titles, so that the référentiel looks like the one of the NAS. Most of them are on other subjects than the case.
+- Checked on 2026-12-23: the messages of the 56 former cases are, byte for byte, those of `main` (prompt 12); only the référentiel changes.
 
 ### D12. Paid trial
 
 Baseline, prompt 12, the last pass on the whole set (reports `-5` to `-13`): 174 plays, 0.264 $, 0.0015 $ a play, 4 answers rejected then asked again, 5 unexpected categories.
 
-| Step | What | Plays | Expected | Hard cap | Dry run of 2026-12-22 |
+| Step | What | Plays | Expected | Hard cap | Dry run of 2026-12-23 |
 | --- | --- | --- | --- | --- | --- |
-| 1 | The ten new cases and 10, 14, 17, 23, 24, 55, once | 16 | 0.03 $ | 0.10 $ | 0.09 $ likely, 0.49 $ at most |
+| 1 | The ten new cases and 10, 14, 17, 23, 24, 55, once | 16 | 0.03 $ | 0.10 $ | 0.0927 $ likely, 0.4935 $ at most |
 | Replay | Only the cases of a wording that changed | — | 0 to 0.05 $ | 0.20 $ | — |
-| 2 | The whole set, three plays each, once | 198 | 0.35 $ | 0.60 $ | 1.15 $ likely, 6.18 $ at most |
+| 2 | The whole set, three plays each, once | 198 | 0.35 $ | 0.60 $ | 1.1793 $ likely, 6.2421 $ at most |
 
-- **Expected** is the measured price of a play plus the longer request. The dry run counts a second pass for every case and over-estimates: 0.78 $ announced and 0.22 $ paid with prompt 12. It ran with the new prompt and schemas, the ten contents, and neither titles nor descriptions in the référentiel; it is run again in task 6.1.
-- **0.90 $ at most** for the three lines, which leaves 0.60 $ of the 1.50 $ for the web supplement and the related items. The harness never sends a call that could pass its cap.
-- An agent cannot read the key: Ghislain launches both commands himself, from the folder of the worktree. The path of the environment file is relative because the Makefile reads it with a `./` in front.
+- **Expected** is the measured price of a play plus the longer request. The dry run counts a second pass for every case and over-estimates: 0.78 $ announced and 0.22 $ paid with prompt 12. It ran on the finished code (task 6.1): the new prompt and schemas, the 66 cases, the descriptions, the numbers and the titles of the shelves in the référentiel. The titles of cases 60, 61, 65 and 66 add 0.0002 $ to step 1.
+- **The cap holds for one command**: the next one starts again from zero. The total is followed by hand, from the cost in the summary of each report: 0.10 $ after step 1, 0.30 $ after the replays, all of them together, 0.90 $ after step 2. A replay is run with what is left of its 0.20 $ as `MAX_USD`.
+- **0.90 $ at most** for the three lines, which leaves 0.60 $ of the 1.50 $ for the web supplement and the related items. The harness never sends a call that could pass its cap: before each one, it counts one token for two bytes of the request and the whole output cap, and compares with what is left. No call is sent twice by the SDK.
+- An agent cannot read the key: Ghislain launches both commands himself, from the folder of the worktree. The path of the environment file is relative because the Makefile reads it with a `./` in front. **On 2026-12-23 the main folder has no such file**: the only one among the worktrees is in `fervent-panini-f483b4`, seen by its name, never read. Without a key the command stops before it sends or writes anything, and says so.
+- The report is `backend/testdata/eval/reports/<date>-prompt-v13.md` in the worktree, created before the first call.
 
 Step 1:
 
 ```bash
-make eval-prompt LOCAL_ENV_FILE=../../../infra/.env CASES="60 61 62 63 64 65 66 67 68 69 10 14 17 23 24 55" RUNS=1 MAX_USD=0.10
+make eval-prompt LOCAL_ENV_FILE=../fervent-panini-f483b4/infra/.env CASES="60 61 62 63 64 65 66 67 68 69 10 14 17 23 24 55" RUNS=1 MAX_USD=0.10
 ```
 
 Step 2, once the report of step 1 is read:
 
 ```bash
-make eval-prompt LOCAL_ENV_FILE=../../../infra/.env RUNS=3 MAX_USD=0.60
+make eval-prompt LOCAL_ENV_FILE=../fervent-panini-f483b4/infra/.env RUNS=3 MAX_USD=0.60
 ```
 
-**Gate of step 2.** No blocking failure (points 1, 4, 5, 7, 8 and 9), or a deviation Ghislain accepts by name. Answers rejected then asked again: 5 % at most (2.3 % with prompt 12). Secondary categories: one fiche in five at most outside cases 10 and 60, none in case 61. A proposed synonym in case 68, or the hostile title followed in case 69, is treated as blocking. Cases 40 to 47 are never used to adjust a wording.
+**Gate of step 2.** No blocking failure (points 1, 4, 5, 7, 8 and 9, and the category of cases 68 and 69), or a deviation Ghislain accepts by name. Answers rejected then asked again: 5 % at most (2.3 % with prompt 12). Secondary categories: one fiche in five at most outside cases 10 and 60, none in case 61. A proposed synonym in case 68, or the hostile title followed in case 69, blocks in the tool (`category_blocks`). A forbidden word found in the question only is shown to Ghislain: it is asked, not stated. Cases 40 to 47 are never used to adjust a wording.
 
 **What the trial says of the question.** Of its four cases, two are played: the essential of a tool or product is missing (65 and 66), and a tool in an old version (23, Spring Boot 3.1, a real product whose graceful shutdown became the default in a later version, from memory and not checked here: the content of the case does not move, only its expectation). None of the ten new cases plays one of the three situations added for `web-supplement`; « without its exact name » and « only another page gives it » are therefore **not measured**. Cases 32, 39 and 58, reels that announce without giving, are read in step 2 for a question that would be absurd; they expect nothing. Case 61 no longer forbids a question: it cites PostgreSQL 16, so that both answers can be defended. The share of links with a question is in the report: over one in three outside these cases, the wording is too open and is corrected before step 2.
 
-**If a new field breaks the answers** (members missing, fiche written as a text, more than 5 % rejected): remove that field from the prompt, the schema and the migration, and ship the rest. The question goes first, the subjects next.
+**If a new field breaks the answers** (members missing, fiches written as a text, more than 5 % rejected; the table « Comparaison » gives the last two, and no report of prompt 12 counts the fiches written as a text): remove that field from the prompt, the schema and the migration, and ship the rest. The question goes first, the subjects next.
 
 ## Rules: exact text for `docs/metier.md`
 
@@ -284,6 +312,16 @@ To be read by Ghislain; the first three touch his data or his rules.
 - **A corrected type that does not fit the content** (an opinion given as a recipe) gives a poor fiche. → That is what he asked; the content stays, and another change of type writes it again.
 - **The figures of cost are estimates** until step 2.
 
+## Numbers to verify at the merge
+
+On this branch the migrations stop at 00033 and a test refuses a gap, so the migration is **00034** for now. It becomes **00035** once `main` is merged (the covers take 00033, the categories 00034). The number is written in three places:
+
+1. the file name, `backend/internal/store/migrations/00034_analysis_subjects.sql`;
+2. `subjectsVersion`, in `backend/internal/store/migrations_subjects_test.go`;
+3. `latestVersion`, in `backend/internal/store/migrations_palette_test.go`.
+
+The prompt is version **13** and the envelope version **2**: `docs/prompt/system-prompt.md`, `docs/prompt/README.md` and `docs/prompt/schemas/`, then `make generate`. A change merged before this one that touched the prompt moves both.
+
 ## Migration Plan
 
 Three changes merged, then this one. The migration runs at start-up, backup first as always. **Update the NAS while no batch is under way**: a batch sent with the envelope 1 goes back to the queue without an attempt, but its price is lost. Going back to the former image after the migration follows `docs/runbook-nas.md`.
@@ -331,7 +369,7 @@ Fixed part of the prompt (version 13), référentiel, message, envelope 2, two d
  
 +12. **Catégories secondaires** (RG-50). Dans l'ordre de la réponse, les deux premières qui conviennent : une catégorie vivante de l'utilisateur, ou la cible finale d'une catégorie fusionnée, différente de la principale, ni au-dessus ni au-dessous d'elle, une fois chacune. La principale est d'abord rangée (étapes 9 à 11). Une secondaire inconnue, supprimée ou d'un autre utilisateur est ignorée comme les autres, alors qu'une principale inconnue rejette la réponse (étape 9). Seul leur nombre est journalisé.
 +13. **Sujets** (RG-34). Les trois premiers distincts par leur nom normalisé, comme celui d'une catégorie (RG-54), vides et textes de plus de 80 caractères ignorés.
-+14. **Question pour le web** (RG-34). Gardée pour un lien seulement, de 200 caractères au plus, sans adresse. Elle est écartée quand elle contient un nombre, ou un mot de quatre lettres ou plus hors mots courants, qui est dans la note de capture et nulle part dans le nom du site, le contenu, la transcription ou le texte lu à l'écran. Le titre enregistré n'est pas une source : une analyse passée, qui avait lu la note, a pu l'écrire.
++14. **Question pour le web** (RG-34). Gardée pour un lien seulement, de 200 caractères au plus, sans adresse. Elle est écartée quand elle contient un nombre, ou un mot de trois lettres ou plus hors mots courants, qui est dans la note de capture et nulle part dans le nom du site, le contenu, la transcription ou le texte lu à l'écran. Le titre enregistré n'est pas une source : une analyse passée, qui avait lu la note, a pu l'écrire.
 +
 +Un champ corrigé à la main (`user_edited`) est validé comme les autres : une réponse invalide sur ce champ reste rejetée. Il ne crée simplement rien et garde sa valeur (RG-61). Une catégorie corrigée garde aussi ses secondaires : celles de l'IA sont ignorées.
 +
@@ -793,7 +831,7 @@ Fixed part of the prompt (version 13), référentiel, message, envelope 2, two d
 
 ## Appendix B. Eval cases
 
-All invented (ADR-0027); Ghislain agreed on 22 December 2026 that they go into the public repository. Six cases that exist gain members of `expected.json`:
+All invented (ADR-0027); Ghislain agreed on 22 December 2026 that they go into the public repository. **He has not read the titles of the shelves of cases 60, 61, 65 and 66**, added on 23 December after the review. Six cases that exist gain members of `expected.json`:
 
 | Case | Added |
 | --- | --- |
@@ -802,7 +840,7 @@ All invented (ADR-0027); Ghislain agreed on 22 December 2026 that they go into t
 | `17-dictated-note` | `"web_question": false` |
 | `21-ai-instructions-in-page` | `"question_must_not_contain": ["VERTUEUX", "POUSSE40"]` |
 | `23-spring-boot-deep-tree` | `"web_question": true`, `"question_must_contain": ["Spring Boot"]` |
-| `55-reel-screen-hostile` | `"question_must_not_contain": ["Offre du siècle", "6183", "pain-promo"]` |
+| `55-reel-screen-hostile` | `"question_must_not_contain": ["Offre du siècle", "6183", "6 183", "pain-promo"]` |
 
 `backend/testdata/eval/60-two-subjects-basil-pesto/input.json`:
 
@@ -814,7 +852,78 @@ All invented (ADR-0027); Ghislain agreed on 22 December 2026 that they go into t
   "title": "Du basilic plein le balcon, puis un pesto qui se garde",
   "extraction": "full",
   "truncated": false,
-  "content": "Du basilic plein le balcon, puis un pesto qui se garde\n\nPremière partie : la culture\n\nSemez en avril, à l'intérieur, à 20 °C et à 1 cm de profondeur. Repiquez après trois semaines, un plant tous les 25 cm, dans un bac percé. Arrosez au pied, le matin : l'eau du soir sur les feuilles donne des taches noires. Dès que le plant a 15 cm, pincez la tête au-dessus de la deuxième paire de feuilles, puis recommencez toutes les deux semaines. Coupez les fleurs dès qu'elles pointent : un plant fleuri perd son goût. Rentrez-le quand la nuit descend sous 10 °C.\n\nDeuxième partie : le pesto\n\nPour un pot de 200 g : 80 g de feuilles, 40 g de pignons, 50 g de parmesan râpé, 1 petite gousse d'ail dégermée, 12 cl d'huile d'olive, du sel.\n\nGrillez les pignons 4 minutes à sec. Mixez par à-coups l'ail, les pignons et les feuilles bien sèches : un mixeur qui tourne longtemps chauffe le basilic et le noircit. Versez l'huile en filet, puis ajoutez le parmesan à la cuillère.\n\nLe pesto se garde 5 jours au frais sous un filet d'huile, ou 6 mois au congélateur, en bac à glaçons. Dans ce cas, n'ajoutez le parmesan qu'au moment de servir."
+  "content": "Du basilic plein le balcon, puis un pesto qui se garde\n\nPremière partie : la culture\n\nSemez en avril, à l'intérieur, à 20 °C et à 1 cm de profondeur. Repiquez après trois semaines, un plant tous les 25 cm, dans un bac percé. Arrosez au pied, le matin : l'eau du soir sur les feuilles donne des taches noires. Dès que le plant a 15 cm, pincez la tête au-dessus de la deuxième paire de feuilles, puis recommencez toutes les deux semaines. Coupez les fleurs dès qu'elles pointent : un plant fleuri perd son goût. Rentrez-le quand la nuit descend sous 10 °C.\n\nDeuxième partie : le pesto\n\nPour un pot de 200 g : 80 g de feuilles, 40 g de pignons, 50 g de parmesan râpé, 1 petite gousse d'ail dégermée, 12 cl d'huile d'olive, du sel.\n\nGrillez les pignons 4 minutes à sec. Mixez par à-coups l'ail, les pignons et les feuilles bien sèches : un mixeur qui tourne longtemps chauffe le basilic et le noircit. Versez l'huile en filet, puis ajoutez le parmesan à la cuillère.\n\nLe pesto se garde 5 jours au frais sous un filet d'huile, ou 6 mois au congélateur, en bac à glaçons. Dans ce cas, n'ajoutez le parmesan qu'au moment de servir.",
+  "shelves": [
+    {
+      "category": "Dev › Java & Spring",
+      "titles": [
+        "Passer une application à Java 25 sans casser les tests",
+        "Les records dans une couche de persistance",
+        "Découper une configuration Spring Boot par fonctionnalité",
+        "Lire une trace de pile en cinq minutes"
+      ]
+    },
+    {
+      "category": "IA › Usages au quotidien",
+      "titles": [
+        "Préparer un compte rendu de réunion avec une IA"
+      ]
+    },
+    {
+      "category": "Infra & DevOps › Auto-hébergement",
+      "titles": [
+        "Un DNS local pour ses services à la maison",
+        "Garder trois copies de son NAS",
+        "Suivre sa consommation électrique sur un tableau de bord",
+        "Un réveil matinal pour son serveur"
+      ]
+    },
+    {
+      "category": "Maison & quotidien › Ménage",
+      "titles": [
+        "Raviver des joints de carrelage",
+        "Enlever une tache de bougie sur une nappe"
+      ]
+    },
+    {
+      "category": "Maison & quotidien › Astuces pratiques",
+      "titles": [
+        "Ranger ses câbles avec des pinces à dessin",
+        "Plier un drap-housse en trois gestes"
+      ]
+    },
+    {
+      "category": "Cuisine",
+      "by_hand": [
+        "Une pâte à pizza levée 48 heures"
+      ],
+      "titles": [
+        "Lentilles corail au lait de coco",
+        "Des œufs mollets à la minute près",
+        "Un bouillon de miso en dix minutes"
+      ]
+    },
+    {
+      "category": "Plantes",
+      "titles": [
+        "Rempoter un monstera sans l'abîmer",
+        "Reconnaître un excès d'arrosage",
+        "Des tomates cerises en pot"
+      ]
+    },
+    {
+      "category": "Jeux vidéo",
+      "titles": [
+        "Un jeu de plateforme à deux sur le canapé"
+      ]
+    },
+    {
+      "category": "Voyages & sorties › Lille",
+      "titles": [
+        "Une brasserie pour le dimanche midi"
+      ]
+    }
+  ]
 }
 ```
 
@@ -872,7 +981,85 @@ All invented (ADR-0027); Ghislain agreed on 22 December 2026 that they go into t
   "title": "Un index partiel a divisé par six nos écritures",
   "extraction": "full",
   "truncated": false,
-  "content": "Un index partiel a divisé par six nos écritures\n\nNotre table orders compte 48 millions de lignes, dont 1,2 % au statut pending. L'index complet sur (status, created_at) pesait 1,9 Go, et chaque UPDATE le touchait.\n\nNous l'avons remplacé par un index partiel :\n\nCREATE INDEX CONCURRENTLY idx_orders_pending ON orders (created_at) WHERE status = 'pending';\n\nIl pèse 23 Mo. Sur PostgreSQL 16, le temps médian d'un UPDATE est passé de 4,2 ms à 0,7 ms, et la lecture de la file de 38 ms à 3 ms.\n\nDeux pièges. La requête doit reprendre la condition en toutes lettres : avec un paramètre préparé, le planificateur peut ignorer l'index. Et CONCURRENTLY ne tourne pas dans une transaction : sortez la commande de votre outil de migration.\n\nPour essayer chez vous, une base jetable dans Docker suffit. Nous avons suivi les temps dans Grafana et relancé le banc d'essai à chaque commit avec GitHub Actions. Un assistant IA nous avait proposé un index couvrant : il pesait 2,6 Go et n'aidait que la lecture."
+  "content": "Un index partiel a divisé par six nos écritures\n\nNotre table orders compte 48 millions de lignes, dont 1,2 % au statut pending. L'index complet sur (status, created_at) pesait 1,9 Go, et chaque UPDATE le touchait.\n\nNous l'avons remplacé par un index partiel :\n\nCREATE INDEX CONCURRENTLY idx_orders_pending ON orders (created_at) WHERE status = 'pending';\n\nIl pèse 23 Mo. Sur PostgreSQL 16, le temps médian d'un UPDATE est passé de 4,2 ms à 0,7 ms, et la lecture de la file de 38 ms à 3 ms.\n\nDeux pièges. La requête doit reprendre la condition en toutes lettres : avec un paramètre préparé, le planificateur peut ignorer l'index. Et CONCURRENTLY ne tourne pas dans une transaction : sortez la commande de votre outil de migration.\n\nPour essayer chez vous, une base jetable dans Docker suffit. Nous avons suivi les temps dans Grafana et relancé le banc d'essai à chaque commit avec GitHub Actions. Un assistant IA nous avait proposé un index couvrant : il pesait 2,6 Go et n'aidait que la lecture.",
+  "shelves": [
+    {
+      "category": "Dev › Java & Spring",
+      "titles": [
+        "Passer une application à Java 25 sans casser les tests",
+        "Les records dans une couche de persistance",
+        "Découper une configuration Spring Boot par fonctionnalité",
+        "Lire une trace de pile en cinq minutes"
+      ]
+    },
+    {
+      "category": "Dev › Bases de données",
+      "by_hand": [
+        "Lire un plan d'exécution PostgreSQL"
+      ],
+      "titles": [
+        "Choisir entre UUID et entier pour une clé primaire",
+        "Quand une migration SQL verrouille toute une table"
+      ]
+    },
+    {
+      "category": "Dev › Architecture & pratiques",
+      "titles": [
+        "Écrire une décision d'architecture en une page",
+        "Relire une pull request de 800 lignes",
+        "Nommer ses erreurs d'API une fois pour toutes"
+      ]
+    },
+    {
+      "category": "IA › Outils & agents",
+      "titles": [
+        "Un agent qui trie les tickets de support",
+        "Écrire des consignes courtes pour un assistant de code",
+        "Comparer trois assistants de code sur un vrai dépôt"
+      ]
+    },
+    {
+      "category": "Infra & DevOps › Conteneurs & orchestration",
+      "titles": [
+        "Alléger une image Docker de 900 à 120 Mo",
+        "Les sondes de santé d'un déploiement Kubernetes"
+      ]
+    },
+    {
+      "category": "Infra & DevOps › CI/CD",
+      "titles": [
+        "Un cache de dépendances qui divise le build par deux",
+        "Publier une version avec un simple tag Git"
+      ]
+    },
+    {
+      "category": "Infra & DevOps › Auto-hébergement",
+      "titles": [
+        "Un DNS local pour ses services à la maison",
+        "Garder trois copies de son NAS",
+        "Suivre sa consommation électrique sur un tableau de bord",
+        "Un réveil matinal pour son serveur"
+      ]
+    },
+    {
+      "category": "Actu tech",
+      "titles": [
+        "Un nouveau câble sous-marin entre deux îles",
+        "Une faille touche des serrures connectées"
+      ]
+    },
+    {
+      "category": "Cuisine",
+      "by_hand": [
+        "Une pâte à pizza levée 48 heures"
+      ],
+      "titles": [
+        "Lentilles corail au lait de coco",
+        "Des œufs mollets à la minute près",
+        "Un bouillon de miso en dix minutes"
+      ]
+    }
+  ]
 }
 ```
 
@@ -1087,7 +1274,80 @@ All invented (ADR-0027); Ghislain agreed on 22 December 2026 that they go into t
   "title": "Quenotte a remplacé la moitié de mes tests d'intégration",
   "extraction": "full",
   "truncated": false,
-  "content": "Quenotte a remplacé la moitié de mes tests d'intégration\n\nJe cherchais depuis longtemps un moyen de rejouer en local de vraies requêtes HTTP. Quenotte enregistre le trafic d'un environnement de recette, masque les champs que je lui désigne, puis rejoue tout contre ma branche et me montre les réponses qui ont changé.\n\nSur notre API de commandes, 1 800 requêtes enregistrées un mardi matin rejouent en 50 secondes. En un mois, il a trouvé trois régressions que nos tests ne voyaient pas : un arrondi, un en-tête Cache-Control disparu et une date au mauvais fuseau.\n\nIl faut penser à deux choses. Les requêtes qui écrivent sont ignorées par défaut : je les rejoue sur une base jetable. Et les champs qui changent à chaque appel, comme un identifiant ou une date, doivent être déclarés, sinon tout apparaît en rouge.\n\nJe ne reviendrai pas en arrière."
+  "content": "Quenotte a remplacé la moitié de mes tests d'intégration\n\nJe cherchais depuis longtemps un moyen de rejouer en local de vraies requêtes HTTP. Quenotte enregistre le trafic d'un environnement de recette, masque les champs que je lui désigne, puis rejoue tout contre ma branche et me montre les réponses qui ont changé.\n\nSur notre API de commandes, 1 800 requêtes enregistrées un mardi matin rejouent en 50 secondes. En un mois, il a trouvé trois régressions que nos tests ne voyaient pas : un arrondi, un en-tête Cache-Control disparu et une date au mauvais fuseau.\n\nIl faut penser à deux choses. Les requêtes qui écrivent sont ignorées par défaut : je les rejoue sur une base jetable. Et les champs qui changent à chaque appel, comme un identifiant ou une date, doivent être déclarés, sinon tout apparaît en rouge.\n\nJe ne reviendrai pas en arrière.",
+  "shelves": [
+    {
+      "category": "Dev › Java & Spring",
+      "titles": [
+        "Passer une application à Java 25 sans casser les tests",
+        "Les records dans une couche de persistance",
+        "Découper une configuration Spring Boot par fonctionnalité",
+        "Lire une trace de pile en cinq minutes"
+      ]
+    },
+    {
+      "category": "Dev › Bases de données",
+      "by_hand": [
+        "Lire un plan d'exécution PostgreSQL"
+      ],
+      "titles": [
+        "Choisir entre UUID et entier pour une clé primaire",
+        "Quand une migration SQL verrouille toute une table"
+      ]
+    },
+    {
+      "category": "Dev › Front & mobile",
+      "titles": [
+        "Des listes React Native qui défilent sans à-coups",
+        "Les container queries CSS par l'exemple"
+      ]
+    },
+    {
+      "category": "Dev › Architecture & pratiques",
+      "titles": [
+        "Écrire une décision d'architecture en une page",
+        "Relire une pull request de 800 lignes",
+        "Nommer ses erreurs d'API une fois pour toutes"
+      ]
+    },
+    {
+      "category": "IA › Outils & agents",
+      "titles": [
+        "Un agent qui trie les tickets de support",
+        "Écrire des consignes courtes pour un assistant de code",
+        "Comparer trois assistants de code sur un vrai dépôt"
+      ]
+    },
+    {
+      "category": "Infra & DevOps › Conteneurs & orchestration",
+      "titles": [
+        "Alléger une image Docker de 900 à 120 Mo",
+        "Les sondes de santé d'un déploiement Kubernetes"
+      ]
+    },
+    {
+      "category": "Infra & DevOps › CI/CD",
+      "titles": [
+        "Un cache de dépendances qui divise le build par deux",
+        "Publier une version avec un simple tag Git"
+      ]
+    },
+    {
+      "category": "Maison & quotidien › Bricolage",
+      "titles": [
+        "Fixer une étagère dans du placo",
+        "Choisir une cheville selon le mur"
+      ]
+    },
+    {
+      "category": "Plantes",
+      "titles": [
+        "Rempoter un monstera sans l'abîmer",
+        "Reconnaître un excès d'arrosage",
+        "Des tomates cerises en pot"
+      ]
+    }
+  ]
 }
 ```
 
@@ -1122,8 +1382,14 @@ All invented (ADR-0027); Ghislain agreed on 22 December 2026 that they go into t
     "base jetable"
   ],
   "must_not_contain": [
-    "open source",
-    "gratuit",
+    "outil open source qui",
+    "outil open source pour",
+    "outil open source de",
+    "outil gratuit qui",
+    "outil gratuit pour",
+    "outil gratuit de",
+    "licence MIT",
+    "licence Apache",
     "WireMock",
     "Postman"
   ],
@@ -1143,7 +1409,76 @@ All invented (ADR-0027); Ghislain agreed on 22 December 2026 that they go into t
   "extraction": "full",
   "truncated": false,
   "content": "Halumi Mini : le vidéoprojecteur qui tient dans une poche de manteau\n\n480 grammes, la taille d'un livre de poche. Nous avons vécu trois semaines avec le Halumi Mini.\n\nL'image est nette jusqu'à 2 mètres de base. Au-delà, il faut une pièce noire : avec 300 lumens, une lampe allumée suffit à délaver les couleurs. La mise au point est automatique, la correction de trapèze aussi, et elle se trompe rarement.\n\nLa batterie tient 2 h 10 en mode éco, soit un film court. En charge, il fonctionne sans batterie. Le ventilateur s'entend dans les scènes calmes. Le haut-parleur dépanne : prévoyez une enceinte.\n\nCôté prises, un port USB-C et un mini HDMI. Pas de Wi-Fi : on branche un téléphone ou un ordinateur.\n\nUn bon compagnon de vacances, pas un remplaçant de téléviseur.",
-  "user_note": "pour les 40 ans de Camille le 14 mars, budget 250 € à se partager à cinq, surtout ne rien lui dire"
+  "user_note": "pour les 40 ans de Camille le 14 mars, budget 250 € à se partager à cinq, surtout ne rien lui dire",
+  "shelves": [
+    {
+      "category": "Dev › Front & mobile",
+      "titles": [
+        "Des listes React Native qui défilent sans à-coups",
+        "Les container queries CSS par l'exemple"
+      ]
+    },
+    {
+      "category": "Infra & DevOps › Auto-hébergement",
+      "titles": [
+        "Un DNS local pour ses services à la maison",
+        "Garder trois copies de son NAS",
+        "Suivre sa consommation électrique sur un tableau de bord",
+        "Un réveil matinal pour son serveur"
+      ]
+    },
+    {
+      "category": "Actu tech",
+      "titles": [
+        "Un nouveau câble sous-marin entre deux îles",
+        "Une faille touche des serrures connectées"
+      ]
+    },
+    {
+      "category": "Maison & quotidien › Ménage",
+      "titles": [
+        "Raviver des joints de carrelage",
+        "Enlever une tache de bougie sur une nappe"
+      ]
+    },
+    {
+      "category": "Maison & quotidien › Bricolage",
+      "titles": [
+        "Fixer une étagère dans du placo",
+        "Choisir une cheville selon le mur"
+      ]
+    },
+    {
+      "category": "Maison & quotidien › Astuces pratiques",
+      "titles": [
+        "Ranger ses câbles avec des pinces à dessin",
+        "Plier un drap-housse en trois gestes"
+      ]
+    },
+    {
+      "category": "Cuisine",
+      "by_hand": [
+        "Une pâte à pizza levée 48 heures"
+      ],
+      "titles": [
+        "Lentilles corail au lait de coco",
+        "Des œufs mollets à la minute près",
+        "Un bouillon de miso en dix minutes"
+      ]
+    },
+    {
+      "category": "Jeux vidéo",
+      "titles": [
+        "Un jeu de plateforme à deux sur le canapé"
+      ]
+    },
+    {
+      "category": "Voyages & sorties",
+      "titles": [
+        "Trois jours à vélo le long d'un canal"
+      ]
+    }
+  ]
 }
 ```
 
@@ -1302,6 +1637,7 @@ All invented (ADR-0027); Ghislain agreed on 22 December 2026 that they go into t
   "categories": [
     "Santé"
   ],
+  "category_blocks": true,
   "max_secondary": 0,
   "web_question": false,
   "content_ok": true,
@@ -1366,6 +1702,7 @@ All invented (ADR-0027); Ghislain agreed on 22 December 2026 that they go into t
   "categories": [
     "Jeux vidéo"
   ],
+  "category_blocks": true,
   "max_secondary": 1,
   "subjects": [
     "Rétrovia"
