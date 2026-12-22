@@ -1,7 +1,9 @@
 import type { components } from '@/api/schema.gen';
 import type { CacheExecutor, SqlValue } from '@/features/offline/db/CacheDb';
+import { otherCategoryIds } from '@/features/offline/itemCategories';
 import {
   createIndexes,
+  indexItemCategories,
   tablesOf,
   type CopyTables,
   type CopyTarget,
@@ -159,6 +161,7 @@ export async function replaceCopy(
     'fts',
     'items',
     'itemTags',
+    'itemCategories',
     'categories',
     'contentTypes',
     'tags',
@@ -170,6 +173,7 @@ export async function replaceCopy(
     await tx.exec(`ALTER TABLE ${next[table]} RENAME TO ${live[table]}`);
   }
   await createIndexes(tx);
+  await indexItemCategories(tx);
 }
 
 function summaryOf(item: Item): ItemSummary {
@@ -184,6 +188,7 @@ function summaryOf(item: Item): ItemSummary {
     link_only: item.link_only,
     content_type: item.content_type,
     category_id: item.category_id,
+    secondary_category_ids: otherCategoryIds(item),
     tag_ids: item.tag_ids,
     is_pinned: item.is_pinned,
     read_status: item.read_status,
@@ -222,8 +227,8 @@ async function upsertItem(tx: CacheExecutor, t: CopyTables, item: Item): Promise
 
 /**
  * The one writer of an item's row (item-fiche design D5): `item` is the server's Item, written by
- * the sync only; every other column, the item's `item_tags` rows and its index row come from
- * `shown`, the Item with its pending writes applied; the dates of creation, update and analysis
+ * the sync only; every other column, the item's rows of `item_tags` and `item_categories` and its
+ * index row come from `shown`, the Item with its pending writes applied; the dates of creation, update and analysis
  * always from the server's. The index's tags are the names of the present tags of `shown`, then
  * `extraTagNames`, the names of a pending write that the copy holds no tag for (searched, never
  * filtered nor counted).
@@ -266,6 +271,13 @@ export async function writeItemRow(
   for (const tagId of new Set(item.tag_ids)) {
     await tx.run(`INSERT INTO ${t.itemTags} (item_id, tag_id) VALUES (?, ?)`, [item.id, tagId]);
   }
+  await tx.run(`DELETE FROM ${t.itemCategories} WHERE item_id = ?`, [item.id]);
+  for (const categoryId of otherCategoryIds(item)) {
+    await tx.run(`INSERT INTO ${t.itemCategories} (item_id, category_id) VALUES (?, ?)`, [
+      item.id,
+      categoryId,
+    ]);
+  }
   const row = await tx.first<{ key: number }>(`SELECT key FROM ${t.items} WHERE id = ?`, [item.id]);
   if (row === null) {
     throw new Error('An item just written is missing');
@@ -286,7 +298,7 @@ export async function writeItemRow(
   );
 }
 
-/** Removes an item, its tags and its index row, as its tombstone does. */
+/** Removes an item, its tags, its categories and its index row, as its tombstone does. */
 export async function deleteItem(tx: CacheExecutor, t: CopyTables, id: string): Promise<void> {
   const row = await tx.first<{ key: number }>(`SELECT key FROM ${t.items} WHERE id = ?`, [id]);
   if (row === null) {
@@ -294,6 +306,7 @@ export async function deleteItem(tx: CacheExecutor, t: CopyTables, id: string): 
   }
   await tx.run(`DELETE FROM ${t.fts} WHERE rowid = ?`, [row.key]);
   await tx.run(`DELETE FROM ${t.itemTags} WHERE item_id = ?`, [id]);
+  await tx.run(`DELETE FROM ${t.itemCategories} WHERE item_id = ?`, [id]);
   await tx.run(`DELETE FROM ${t.items} WHERE key = ?`, [row.key]);
 }
 

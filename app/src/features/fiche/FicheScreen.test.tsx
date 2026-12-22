@@ -42,8 +42,10 @@ import {
   topTitle,
   typeSearch,
   within,
+  styleOf,
   type App,
 } from '@/testing/renderApp';
+import tokens from '@/ui/theme/tokens.json';
 
 /** Two presses in a row, before the app has drawn anything, as a finger does. */
 const pressEvent = { stopPropagation: () => undefined, nativeEvent: {} };
@@ -106,6 +108,36 @@ describe('The fiche shows what the item is', () => {
     });
 
     expect(fiche().getByText('Tech › Dev › Java & Spring › Spring Boot')).toBeVisible();
+  });
+
+  test('The header names the other categories', async () => {
+    const item = anAnalysedItem(techArticleFiche(), {
+      category_id: 2,
+      secondary_category_ids: [3, 4],
+    });
+    await openFiche([item], {
+      content: {
+        categories: [
+          aCategory(9, 'Tech'),
+          aCategory(2, 'IA', { parent_id: 9 }),
+          aCategory(3, 'Dev', { parent_id: 9, position: 2 }),
+          aCategory(4, 'Infra', { parent_id: 9, position: 1 }),
+        ],
+      },
+    });
+
+    expect(fiche().getByText('Tech › IA')).toBeVisible();
+    expect(fiche().getByText('Aussi dans Infra, Dev')).toBeVisible();
+  });
+
+  test('the two lines of the header that open a sheet are 44 points high', async () => {
+    const item = anAnalysedItem(techArticleFiche(), { category_id: 2, content_type: null });
+    await openFiche([item], { content: { categories: [aCategory(2, 'IA')] } });
+
+    for (const name of [/^Ranger, /, /^Type, /]) {
+      const { minHeight } = styleOf(fiche().getByRole('button', { name }));
+      expect(Number(minHeight)).toBeGreaterThanOrEqual(tokens.sizes.target);
+    }
   });
 
   test('A private item shows its lock', async () => {

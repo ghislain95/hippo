@@ -65,7 +65,7 @@ afterEach(async () => {
 
 type Content = NonNullable<Parameters<typeof renderApp>[0]>['content'];
 
-const button = (name: string) => screen.getByRole('button', { name });
+const button = (name: string | RegExp) => screen.getByRole('button', { name });
 /** A category of the shelves. */
 const shelf = (name: string) =>
   inLibraryList().getByRole('button', { name: new RegExp(`^${name}, `) });
@@ -165,6 +165,41 @@ describe('Organiser opens the whole tree for rearranging', () => {
     const bars = /^RNS(TabsHostIOS|SearchBar)$/;
     expect(modal?.queryAll((node) => bars.test(node.type))).toEqual([]);
     expect(within(modal!).queryByText('Nouvelle catégorie')).toBeNull();
+  });
+
+  test('an item in several categories counts once in each and above them', async () => {
+    await showArrange(
+      {
+        categories: [TECH, DEV, IA, CUISINE],
+        items: [
+          anItem({ category_id: 3, secondary_category_ids: [1, 2] }),
+          anItem({ category_id: 1 }),
+        ],
+      },
+      'Tech',
+    );
+    const counted = () => labels().map((label) => label.replace(/, \d+ sur \d+$/, ''));
+    expect(counted()).toEqual([
+      'Cuisine, 1 élément',
+      'Tech, 2 éléments',
+      'Dev, dans Tech, 2 éléments',
+      'IA, dans Tech, 1 élément',
+    ]);
+
+    // Dev taken out of Tech: the item of both is still counted once in each.
+    await chooseAction(row('Dev'), 'Déplacer vers…');
+    await press(
+      within(screen.getByTestId('places')).getByRole('button', {
+        name: 'Tout en haut, sans parent',
+      }),
+    );
+
+    expect(counted()).toEqual([
+      'Cuisine, 1 élément',
+      'Dev, 2 éléments',
+      'Tech, 1 élément',
+      'IA, dans Tech, 1 élément',
+    ]);
   });
 
   test('A lone category is not arranged', async () => {
@@ -1049,10 +1084,14 @@ describe('Every list of categories has the same order', () => {
     /** Those of the order shown by a screen, in its order. */
     const listed = () => {
       const top = screen.root?.queryAll((node) => node.type === 'RNSScreen').at(-1);
-      return within(top!)
-        .getAllByLabelText(/./)
-        .map((choice) => String(choice.props.accessibilityLabel).split(', ')[0])
-        .filter((name) => ORDER.includes(name ?? ''));
+      return (
+        within(top!)
+          .getAllByLabelText(/./)
+          .map((choice) => String(choice.props.accessibilityLabel).split(', ')[0])
+          .filter((name) => ORDER.includes(name ?? ''))
+          // The box of a category to check and its row are two controls.
+          .filter((name, index, all) => name !== all[index - 1])
+      );
     };
     const open = async (url: Parameters<typeof router.push>[0]) => {
       await act(async () => router.push(url));
@@ -1078,6 +1117,12 @@ describe('Every list of categories has the same order', () => {
 
     await open(`/correct/${item.id}`);
     await press(button('Catégorie, À trier'));
+    await press(button(/^Tech, /));
+    expect(listed()).toEqual(ORDER);
+    await back();
+
+    await open(`/filing/${item.id}`);
+    await press(button(/^Tech, /));
     expect(listed()).toEqual(ORDER);
     await back();
 

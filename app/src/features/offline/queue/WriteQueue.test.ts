@@ -40,14 +40,14 @@ describe('WriteQueue, the queuing rules (design D3)', () => {
     const queue = await newQueue();
     await queue.setPinned(A, true, 1);
     await queue.setAnnotations(A, 'À relire.', 2);
-    await queue.setCategory(A, 3, 3);
+    await queue.setFiling(A, { main: 3, others: [] }, 3);
     await queue.setContentType(A, 'tutorial', 4);
     await queue.setTags(A, ['go', 'java'], 5);
 
     expect(await rows(queue)).toEqual([
       ['A', 'pin', { is_pinned: true }],
       ['A', 'annotations', { annotations: 'À relire.' }],
-      ['A', 'category', { category_id: 3 }],
+      ['A', 'category', { category_id: 3, secondary_category_ids: [] }],
       ['A', 'content_type', { content_type: 'tutorial' }],
       ['A', 'tags', { tags: ['go', 'java'] }],
     ]);
@@ -57,13 +57,13 @@ describe('WriteQueue, the queuing rules (design D3)', () => {
 
   test('a replacement moves the row to the end, with its new value', async () => {
     const queue = await newQueue();
-    await queue.setCategory(A, 3, 1);
+    await queue.setFiling(A, { main: 3, others: [] }, 1);
     await queue.setPinned(A, true, 2);
-    await queue.setCategory(A, 5, 3);
+    await queue.setFiling(A, { main: 5, others: [] }, 3);
 
     expect(await rows(queue)).toEqual([
       ['A', 'pin', { is_pinned: true }],
-      ['A', 'category', { category_id: 5 }],
+      ['A', 'category', { category_id: 5, secondary_category_ids: [] }],
     ]);
     const writes = await queue.pending();
     expect(writes[1]?.seq).toBeGreaterThan(writes[0]?.seq ?? Infinity);
@@ -72,9 +72,20 @@ describe('WriteQueue, the queuing rules (design D3)', () => {
 
   test('À trier is the category null', async () => {
     const queue = await newQueue();
-    await queue.setCategory(A, null, 1);
+    await queue.setFiling(A, { main: null, others: [] }, 1);
 
-    expect(await rows(queue)).toEqual([['A', 'category', { category_id: null }]]);
+    expect(await rows(queue)).toEqual([
+      ['A', 'category', { category_id: null, secondary_category_ids: [] }],
+    ]);
+  });
+
+  test('the other categories go with the main one, in their order', async () => {
+    const queue = await newQueue();
+    await queue.setFiling(A, { main: 3, others: [8, 5] }, 1);
+
+    expect(await rows(queue)).toEqual([
+      ['A', 'category', { category_id: 3, secondary_category_ids: [8, 5] }],
+    ]);
   });
 
   test('Lu then a position are merged into one reading row', async () => {

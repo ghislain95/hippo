@@ -116,6 +116,17 @@ func TestDeleteCategory(t *testing.T) {
 		f.keptCategory(t, plantes)
 	})
 
+	t.Run("Another category of an item is kept", func(t *testing.T) {
+		f := newFixture(t)
+		maison, plantes := f.categoryID(t, "Maison & quotidien"), f.categoryID(t, "Plantes")
+		id := f.syncLink(t, testToken, true)
+		f.patchOK(t, id, members{"category_id": maison, "secondary_category_ids": []int64{plantes}}.json(t))
+		f.keptCategory(t, plantes)
+		wantCategories(t, f.listEntry(t, id), maison, plantes)
+		f.patchOK(t, id, `{"secondary_category_ids": []}`)
+		f.deletedCategory(t, plantes)
+	})
+
 	t.Run("a deleted subcategory does not keep its root", func(t *testing.T) {
 		f := newFixture(t)
 		f.deletedCategory(t, f.categoryID(t, "Lille"))

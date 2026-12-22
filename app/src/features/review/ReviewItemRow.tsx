@@ -2,7 +2,7 @@ import { useRouter } from 'expo-router';
 import { memo, useCallback, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { correctionHref } from '@/features/classification';
+import { alsoIn, correctionHref } from '@/features/classification';
 import { HighlightedTitle } from '@/features/library/HighlightedTitle';
 import { categoryPath, metaParts, standingOf } from '@/features/library/itemText';
 import type { ReviewEntry } from '@/features/offline/queries';
@@ -22,8 +22,8 @@ type Props = {
 };
 
 /**
- * An item filed since the last review (mockup R2, review design D6): its category, title, site
- * and type, tags as chips, a proposed category or type with its badge (warning, as on the shelves).
+ * An item filed since the last review (mockup R2, review design D6): its categories, title,
+ * site and type, tags as chips, a proposed category or type with its badge (warning, as on the shelves).
  * A touch opens the item in the tab; a long press opens its native menu, « Ouvrir » and
  * « Corriger… », offered to VoiceOver too (review-correct design D1, D2): « Corriger… » opens the
  * Corriger sheet above the review, never disabled (D3). Memoised: a first review may list the whole
@@ -34,6 +34,7 @@ export const ReviewItemRow = memo(function ReviewItemRow({ entry }: Props) {
   const router = useRouter();
   const { summary, category } = entry;
   const path = categoryPath(category);
+  const others = alsoIn(entry.otherCategories);
   const standing = standingOf(summary);
   const meta = metaParts({ ...summary, reading_minutes: null }, entry.contentTypeName);
   // Not a style function: the link of the context menu drops it (ui/ContextMenu), so the pressed
@@ -102,6 +103,11 @@ export const ReviewItemRow = memo(function ReviewItemRow({ entry }: Props) {
             </View>
           ) : null}
         </View>
+        {others === null ? null : (
+          <ThemedText size="caption" color="textMuted">
+            {others}
+          </ThemedText>
+        )}
         <HighlightedTitle title={summary.title} q="" lines={3} />
         <View style={[styles.row, { columnGap: theme.spacing.sm, rowGap: theme.spacing.xs }]}>
           <ThemedText size="caption" color="textMuted" style={styles.shrink}>

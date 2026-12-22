@@ -293,6 +293,40 @@ describe('The items are listed latest analysis first, with their category, type 
     expect(within(itemRow('Tarte tatin')).getByText('Cuisine')).toBeVisible();
   });
 
+  test('The other categories of an item are named in the review', async () => {
+    const dev = aCategory(5, 'Dev');
+    const helm = anItem({
+      title: 'Helm',
+      category_id: 7,
+      secondary_category_ids: [5],
+      analyzed_at: at('02:01'),
+    });
+    const late = anItem({
+      title: 'Tarte tatin',
+      category_id: 3,
+      secondary_category_ids: [5],
+      analyzed_at: at('02:00'),
+    });
+    await showReview(aReview({ items: [helm, late] }), {
+      content: copyWithBlock({
+        categories: [
+          aCategory(3, 'Infra & DevOps'),
+          aCategory(7, 'Kubernetes', { parent_id: 3 }),
+          dev,
+        ],
+        items: [helm],
+      }),
+    });
+
+    expect(within(itemRow('Helm')).getByText('Infra & DevOps › Kubernetes')).toBeVisible();
+    expect(within(itemRow('Helm')).getByText('Aussi dans Dev')).toBeVisible();
+    expect(itemRow('Helm').props.accessibilityLabel).toMatch(
+      /^Helm, Infra & DevOps › Kubernetes, aussi dans Dev, /,
+    );
+    // Not in the copy yet: as the review answered it.
+    expect(within(itemRow('Tarte tatin')).getByText('Aussi dans Dev')).toBeVisible();
+  });
+
   test('A private item with a result is listed', async () => {
     const secret = anItem({
       title: 'Secret',

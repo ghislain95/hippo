@@ -801,6 +801,27 @@ func SetItemCategory(t testing.TB, path, userID, itemID string, categoryID *int6
 	})
 }
 
+// SetSecondaryCategories replaces the other categories of the item itemID of userID by SQL, with a
+// new change_seq of the item: unlike a correction by hand it leaves user_edited alone, and it checks
+// nothing but the foreign keys, so that a test can give a deleted category.
+func SetSecondaryCategories(t testing.TB, path, userID, itemID string, categoryIDs ...int64) {
+	t.Helper()
+	writeSynced(t, path, "set secondary categories", func(tx *sql.Tx, seq int64, date string) (sql.Result, error) {
+		ctx := context.Background()
+		if _, err := tx.ExecContext(ctx, `DELETE FROM item_categories WHERE user_id = ? AND item_id = ?`, userID, itemID); err != nil {
+			return nil, err
+		}
+		for _, id := range categoryIDs {
+			if _, err := tx.ExecContext(ctx,
+				`INSERT INTO item_categories (item_id, category_id, user_id) VALUES (?, ?, ?)`, itemID, id, userID); err != nil {
+				return nil, err
+			}
+		}
+		return tx.ExecContext(ctx,
+			`UPDATE items SET updated_at = ?, change_seq = ? WHERE user_id = ? AND id = ?`, date, seq, userID, itemID)
+	})
+}
+
 // SetCategoryColor writes the colour of the category id of userID, nil for none, by SQL, until
 // E4-07 writes the colour of a category (RG-59).
 func SetCategoryColor(t testing.TB, path, userID string, id int64, color *string) {

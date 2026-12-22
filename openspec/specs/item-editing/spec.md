@@ -1,7 +1,7 @@
 # item-editing Specification
 
 ## Purpose
-Describes how the user changes an existing item through `PATCH /api/items/{item_id}`, all or nothing: content type, category and tags (manual corrections that no reanalysis overwrites, RG-60, RG-61), pin, annotations, capture note or note text, and the privacy flag, which never changes the processing status except to cancel a queued reanalysis (RG-14).
+Describes how the user changes an existing item through `PATCH /api/items/{item_id}`, all or nothing: content type, categories (the main one and the others, RG-50) and tags (manual corrections that no reanalysis overwrites, RG-60, RG-61), pin, annotations, capture note or note text, and the privacy flag, which never changes the processing status except to cancel a queued reanalysis (RG-14).
 
 ## Requirements
 
@@ -102,7 +102,7 @@ The body of `PATCH /api/items/{item_id}` SHALL be a JSON object with at least on
 - **THEN** the answer is `400` with type `about:blank`
 
 ### Requirement: An answered item carries its classification and its fiche
-Every `Item` the API answers SHALL carry the item's content type key, category id, tag ids in ascending order and fiche once analysed, and `null`, `[]` and no fiche before; `last_error` SHALL be `null` or one of the codes `invalid_response`, `request_errored`, `too_long`, `storage_failed` (RG-34, RG-35, RG-36, ADR-0017, ADR-0035).
+Every `Item` the API answers SHALL carry the item's content type key, category id, the ids of its other categories and of its tags in ascending order, and fiche once analysed, and `null`, `[]` and no fiche before; `last_error` SHALL be `null` or one of the codes `invalid_response`, `request_errored`, `too_long`, `storage_failed` (RG-34, RG-35, RG-36, ADR-0017, ADR-0035).
 
 #### Scenario: An analysed item is answered with its classification
 - **GIVEN** an `analyzed` item of the user with the type `tip`, a category, the tags `go` and `testing`, and a `tip` fiche
@@ -112,7 +112,7 @@ Every `Item` the API answers SHALL carry the item's content type key, category i
 #### Scenario: An item not analysed yet has no classification
 - **GIVEN** an `extracted` item of the user
 - **WHEN** the user sends `{"is_private": true}` for this item
-- **THEN** the answer is `200` with `content_type` null, `category_id` null, `tag_ids` `[]` and no `fiche` member
+- **THEN** the answer is `200` with `content_type` null, `category_id` null, `secondary_category_ids` `[]`, `tag_ids` `[]` and no `fiche` member
 
 #### Scenario: A deleted tag is not answered
 - **GIVEN** an `analyzed` item of the user carrying the tags `go` and `golang`, the tag `golang` being deleted
@@ -165,7 +165,7 @@ Every `Item` the API answers SHALL carry the item's content type key, category i
 - **THEN** the answer is `400` with type `urn:hippo:problem:unknown-content-type`
 
 ### Requirement: The category can be corrected or cleared
-`category_id` SHALL file the item in this live category of the user, active or proposed, without accepting a proposed one; `null` SHALL move it to À trier. An unknown, deleted or another user's category SHALL answer `400` with type `urn:hippo:problem:unknown-category` (RG-13, RG-50, RG-60, RG-73, RG-90).
+`category_id` SHALL make this live category of the user, active or proposed, the main one of the item, without accepting a proposed one, and leave its other categories as they are, but the one that becomes the main one; `null` SHALL move it to À trier, out of every category. An unknown, deleted or another user's category SHALL answer `400` with type `urn:hippo:problem:unknown-category` (RG-13, RG-50, RG-60, RG-73, RG-90).
 
 #### Scenario: An item is filed in another category
 - **GIVEN** an `analyzed` item of the user in the category « Dev »
@@ -196,6 +196,16 @@ Every `Item` the API answers SHALL carry the item's content type key, category i
 - **GIVEN** a deleted category of the user
 - **WHEN** the user sends its id as `category_id` for one of their items
 - **THEN** the answer is `400` with type `urn:hippo:problem:unknown-category`
+
+#### Scenario: A new main category leaves the others
+- **GIVEN** an item of the user in « IA », and in « Infra » and « Cuisine » as other categories
+- **WHEN** the user sends `{"category_id": <id of « Dev »>}`, then `{"category_id": <id of « Infra »>}`, for this item
+- **THEN** the first answer has `category_id` « Dev » and both others, the second `category_id` « Infra » and « Cuisine » as its only other category
+
+#### Scenario: À trier leaves every category
+- **GIVEN** an item of the user in « IA », and in « Infra » as another category
+- **WHEN** the user sends `{"category_id": null}` for this item
+- **THEN** the answer is `200` with `category_id` null and `secondary_category_ids` `[]`, and neither « IA » nor « Infra » lists the item
 
 ### Requirement: The tags are replaced by name
 `tags` SHALL replace the item's tags by the named ones: each name normalised as the AI's tags are (lower case, no accent, spaces and `_` as dashes, 40 characters at most), duplicates merged, a name with no live tag of the user creating one. `[]` SHALL remove every tag. A name still holding another character than unaccented lower-case letters, digits and dashes SHALL answer `400` with type `urn:hippo:problem:invalid-tag`; more than 5 distinct names once normalised SHALL answer `400` with type `urn:hippo:problem:too-many-tags` (RG-58, RG-60, RG-90).
@@ -232,7 +242,7 @@ Every `Item` the API answers SHALL carry the item's content type key, category i
 - **THEN** a sync with the token of the full sync answers the item and the new tag `rust`
 
 ### Requirement: Only a real change is a manual correction
-A content type, category or tags set to a value different from the current one SHALL add that field (`content_type`, `category`, `tags`, the values of `CorrectedField`) to `user_edited` once. A value equal to the current one SHALL add nothing; tags are compared as a set of tags. No other member SHALL ever be added to `user_edited` (RG-60, RG-71).
+A content type, category or tags set to a value different from the current one SHALL add that field (`content_type`, `category`, `tags`, the values of `CorrectedField`) to `user_edited` once. A value equal to the current one SHALL add nothing; the main category and the others count as one value, the field `category`, and the other categories, as the tags, are compared as a set. No other member SHALL ever be added to `user_edited` (RG-60, RG-71).
 
 #### Scenario: The current category sent again is not a correction
 - **GIVEN** an `analyzed` item of the user in the category « Dev », with `user_edited` empty
@@ -257,6 +267,16 @@ A content type, category or tags set to a value different from the current one S
 - **GIVEN** an `analyzed` item of the user moved by `PATCH` to the category « Cuisine », then queued again with « Relancer »
 - **WHEN** the nightly batch answers a valid response filing it in « Dev »
 - **THEN** the item is `analyzed` with its new fiche and still in « Cuisine »
+
+#### Scenario: Another category alone is a correction
+- **GIVEN** an `analyzed` item of the user in « IA », with `user_edited` empty
+- **WHEN** the user sends `{"secondary_category_ids": [<id of « Infra »>]}` for this item
+- **THEN** the answer has `user_edited` holding `category`, and `category_id` still « IA »
+
+#### Scenario: The same other categories in another order are not a correction
+- **GIVEN** an item of the user in « IA », and in « Dev » and « Infra » as other categories, all given by fixture, with `user_edited` empty
+- **WHEN** the user sends its `category_id` with `secondary_category_ids` holding « Infra », « Dev », « Infra » and « IA »
+- **THEN** the answer has `user_edited` empty, and the item's `change_seq` is unchanged
 
 ### Requirement: The pin can be set and removed
 `is_pinned` SHALL pin or unpin the item (RG-77).
@@ -328,3 +348,50 @@ The log lines of `PATCH /api/items/{item_id}` SHALL not contain the annotations,
 #### Scenario: Annotations, note and tags are not logged
 - **WHEN** the user sends `{"annotations": "zanzibar-annot", "user_note": "zanzibar-note", "tags": ["zanzibar-tag"]}` for one of their links
 - **THEN** no log line of this request contains `zanzibar`
+
+### Requirement: An item can be in other categories than its main one
+`secondary_category_ids` SHALL replace the other categories of the item by these live categories of the user, active or proposed, at any place of the tree, without any limit of the product; the contract takes 50 at most in one body, a technical bound. They are a set, from which the main one is left out. An unknown, deleted, merged or another user's category SHALL answer `400` with type `urn:hippo:problem:unknown-category`, and other categories for an item left without a main one `400` with type `urn:hippo:problem:no-main-category` (RG-50, RG-60, RG-73, RG-90, ADR-0052).
+
+#### Scenario: Other categories are given
+- **GIVEN** an item of the user in « IA »
+- **WHEN** the user sends `{"secondary_category_ids": [<« Infra »>, <« Dev »>, <« Infra »>]}` for this item
+- **THEN** the answer is `200` with `category_id` « IA » and `secondary_category_ids` holding « Dev » and « Infra » once each, ascending, and `GET /api/items/{item_id}`, the list and a sync with the former token answer the same
+
+#### Scenario: The main category and the others are sent together
+- **GIVEN** an item of the user in « IA », and in « Infra » as another category
+- **WHEN** the user sends `{"category_id": <« Infra »>, "secondary_category_ids": [<« IA »>, <« Infra »>]}` for this item
+- **THEN** the answer has `category_id` « Infra » and « IA » as its only other category
+
+#### Scenario: The other categories are removed
+- **GIVEN** an item of the user in « IA », and in « Infra » as another category
+- **WHEN** the user sends `{"secondary_category_ids": []}` for this item
+- **THEN** the answer has `category_id` « IA » and `secondary_category_ids` `[]`
+
+#### Scenario: A category under or above the main one can be another category
+- **GIVEN** « Tech » holding « Dev », and an item of the user in « Dev »
+- **WHEN** the user sends `{"secondary_category_ids": [<« Tech »>]}` for this item
+- **THEN** the answer is `200` with « Tech » as another category, and « Tech » counts the item once
+
+#### Scenario: A category that is not live is refused among the others
+- **GIVEN** a deleted category, a merged one, and an item of the user in « IA »
+- **WHEN** the user sends for this item `secondary_category_ids` holding « Infra » and, in turn, the deleted one, the merged one and an unknown id
+- **THEN** each answer is `400` with type `urn:hippo:problem:unknown-category`, and the item is unchanged
+
+#### Scenario: Another user's category is refused among the others
+- **GIVEN** a category of another user, and an item of the user in « IA »
+- **WHEN** the user sends `{"secondary_category_ids": [<its id>]}` for this item
+- **THEN** the answer is `400` with type `urn:hippo:problem:unknown-category`, the item is unchanged, and the other user's category counts no more items than before
+
+#### Scenario: Other categories without a main one are refused
+- **GIVEN** an item of the user in À trier, and another one in « IA »
+- **WHEN** the user sends `{"secondary_category_ids": [<« Infra »>]}` for the first, and `{"category_id": null, "secondary_category_ids": [<« Infra »>]}` for the second
+- **THEN** both answers are `400` with type `urn:hippo:problem:no-main-category`, and both items are unchanged
+
+#### Scenario: Other categories outside the contract are refused
+- **WHEN** the user sends, in turn, `secondary_category_ids` null alone, null beside `is_pinned`, holding a text, a null, an id below 1, then 51 ids
+- **THEN** each answer is `400` with type `about:blank`, and the item is unchanged
+
+#### Scenario: A private item is given other categories
+- **GIVEN** a private item of the user in « Maison »
+- **WHEN** the user sends `{"secondary_category_ids": [<« Jardin »>]}` for this item
+- **THEN** the answer is `200` with « Jardin » as another category, the item still private, its `status` unchanged

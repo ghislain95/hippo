@@ -1127,7 +1127,7 @@ type Category struct {
 	Icon nullable.Nullable[CategoryIcon] `json:"icon"`
 	Id   int64                           `json:"id"`
 
-	// ItemCount Items in the category and in every category below it.
+	// ItemCount Items in the category, as their main one or another one, and in every category below it, each item once (RG-51).
 	ItemCount int    `json:"item_count"`
 	Name      string `json:"name"`
 
@@ -1300,7 +1300,7 @@ type ContentTypePatch struct {
 // ContentTypePatchStatus `active` accepts a proposed type.
 type ContentTypePatchStatus string
 
-// CorrectedField A field the user corrected by hand (RG-60).
+// CorrectedField A field the user corrected by hand (RG-60). `category` stands for the main category and the others together.
 type CorrectedField string
 
 // Cover The image Hippo keeps for a link: a reduced JPEG copy of the one its page gives, 800
@@ -1975,7 +1975,7 @@ type Item struct {
 	Assets               []Asset                      `json:"assets"`
 	Attempts             int                          `json:"attempts"`
 
-	// CategoryId Category; null means À trier.
+	// CategoryId Main category, which gives the item its colour, its icon, its path and its export folder (RG-50); null means À trier.
 	CategoryId nullable.Nullable[int64] `json:"category_id"`
 
 	// ContentIssue What is missing, according to the AI (RG-37).
@@ -2036,8 +2036,11 @@ type Item struct {
 	ReelSources nullable.Nullable[ReelSources] `json:"reel_sources"`
 
 	// SchemaVersion Version of the fiche schema that produced the fiche (RG-64).
-	SchemaVersion nullable.Nullable[int]    `json:"schema_version"`
-	SiteName      nullable.Nullable[string] `json:"site_name"`
+	SchemaVersion nullable.Nullable[int] `json:"schema_version"`
+
+	// SecondaryCategoryIds The other categories of the item, ascending, never the main one; empty without any, as in À trier (RG-50).
+	SecondaryCategoryIds []int64                   `json:"secondary_category_ids"`
+	SiteName             nullable.Nullable[string] `json:"site_name"`
 
 	// Source Where the capture comes from; `rss` is an article kept from a morning edition (RG-125).
 	Source CaptureSource `json:"source"`
@@ -2085,7 +2088,7 @@ type ItemPage struct {
 type ItemPatch struct {
 	Annotations nullable.Nullable[string] `json:"annotations,omitempty"`
 
-	// CategoryId New category; null moves the item to À trier.
+	// CategoryId New main category; the others stay, but the one that becomes the main one. Null moves the item to À trier, out of every category.
 	CategoryId nullable.Nullable[int64] `json:"category_id,omitempty"`
 
 	// ContentType Key of a content type, in snake_case (`tech_article`, `recipe`…); made by the server from its name for a type the user creates. It never changes.
@@ -2095,6 +2098,9 @@ type ItemPatch struct {
 	IsPinned    *bool           `json:"is_pinned,omitempty"`
 	IsPrivate   *bool           `json:"is_private,omitempty"`
 
+	// SecondaryCategoryIds Replaces the other categories of the item: live categories of the user, active or proposed, as a set from which the main one is left out. `[]` removes them all. At most 50 ids, a technical bound; refused for an item left without a main category.
+	SecondaryCategoryIds *[]int64 `json:"secondary_category_ids,omitempty"`
+
 	// Tags Replaces the tags of the item by name: normalised as the AI's (RG-58), duplicates merged, unknown names created; 0 to 5 distinct tags once normalised, so a longer list whose names merge is accepted. `[]` removes every tag.
 	Tags     *[]string                 `json:"tags,omitempty"`
 	UserNote nullable.Nullable[string] `json:"user_note,omitempty"`
@@ -2102,7 +2108,7 @@ type ItemPatch struct {
 
 // ItemSummary An item as shown in a list (cards of the library and of the review).
 type ItemSummary struct {
-	// CategoryId Category; null means À trier.
+	// CategoryId Main category, which gives the item its colour, its icon, its path and its export folder (RG-50); null means À trier.
 	CategoryId nullable.Nullable[int64] `json:"category_id"`
 
 	// ContentOk False when the AI found the content too poor (RG-37); null until analysed.
@@ -2136,8 +2142,11 @@ type ItemSummary struct {
 	ReadStatus ReadStatus `json:"read_status"`
 
 	// ReadingMinutes Reading time of the original, computed at extraction (RG-25).
-	ReadingMinutes nullable.Nullable[int]    `json:"reading_minutes"`
-	SiteName       nullable.Nullable[string] `json:"site_name"`
+	ReadingMinutes nullable.Nullable[int] `json:"reading_minutes"`
+
+	// SecondaryCategoryIds The other categories of the item, ascending, never the main one; empty without any, as in À trier (RG-50).
+	SecondaryCategoryIds []int64                   `json:"secondary_category_ids"`
+	SiteName             nullable.Nullable[string] `json:"site_name"`
 
 	// Status Where the item is in the pipeline (glossary "Statut de traitement").
 	Status    ProcessingStatus `json:"status"`
@@ -2727,7 +2736,7 @@ type ListItemsParams struct {
 	// Type Content type key; an unknown or deleted key answers an empty page.
 	Type *ContentTypeKey `form:"type,omitempty" json:"type,omitempty"`
 
-	// Category Category id; includes every category below it, at any level (RG-51). An unknown, deleted or another user's category answers an empty page.
+	// Category Category id: the items it is the main category of, or another one, and those of every category below it, at any level, each item once (RG-50, RG-51). An unknown, deleted or another user's category answers an empty page.
 	Category *int64 `form:"category,omitempty" json:"category,omitempty"`
 
 	// Tag Tag id; repeat the parameter to require several tags (every one required). A repeated id counts once; at most 20 distinct ids. An unknown, deleted or another user's tag answers an empty page.

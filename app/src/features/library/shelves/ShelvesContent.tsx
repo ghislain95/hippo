@@ -1,6 +1,16 @@
 import { useRouter } from 'expo-router';
 import { useMemo } from 'react';
 
+import { CategoryTree } from '@/features/classification/tree/CategoryTree';
+import { menuTitle, rowLabel } from '@/features/classification/tree/labels';
+import { typesProposal } from '@/features/classification/tree/proposals';
+import { ShelfRow } from '@/features/classification/tree/ShelfRow';
+import { shownRows } from '@/features/classification/tree/shownRows';
+import {
+  categoryKey,
+  unfoldedCategories,
+  type useUnfolded,
+} from '@/features/classification/tree/useUnfolded';
 import {
   useClassificationActions,
   type RowAction,
@@ -12,22 +22,18 @@ import { useShoppingList } from '@/features/offline/useShoppingList';
 import { shoppingRows } from '@/features/shopping/rows';
 import { leftToBuy, listTexts } from '@/features/shopping/texts';
 import type { MenuAction } from '@/ui/ContextMenu';
+import { CreationRow } from '@/ui/CreationRow';
 import { Icon } from '@/ui/Icon';
 import { itemCount } from '@/ui/itemCount';
 import { ThemedText } from '@/ui/ThemedText';
 import { useReducedMotion } from '@/ui/useReducedMotion';
 
 import { CategoriesHeading } from './CategoriesHeading';
-import { CategoryTree } from './CategoryTree';
-import { rowLabel } from './labels';
-import { typesProposal } from './proposals';
-import { ShelfRow } from './ShelfRow';
 import { ShelfSection } from './ShelfSection';
 import { Shortcuts } from './Shortcuts';
 import { TagList } from './TagList';
 import { TypeList } from './TypeList';
 import type { Shelves } from './useShelves';
-import { categoryKey, unfoldedCategories, type useUnfolded } from './useUnfolded';
 
 type Props = {
   shelves: Shelves;
@@ -69,12 +75,7 @@ export function ShelvesContent({ shelves, folding, onOpen }: Props) {
   const { unfolded, toggle, foldCategories } = folding;
   const carried = tags.filter((tag) => tag.item_count > 0);
 
-  const rows = flattenTree(categories)
-    .filter(({ parents }) => parents.every((parent) => unfolded.has(categoryKey(parent.id))))
-    .map((row) => ({
-      ...row,
-      unfolded: row.category.subcategories.length > 0 && unfolded.has(categoryKey(row.category.id)),
-    }));
+  const rows = shownRows(categories, unfolded);
   const typesUnfolded = unfolded.has('types');
   const tagsUnfolded = unfolded.has('tags');
   const typesBadge = typesProposal(types, typesUnfolded);
@@ -115,13 +116,47 @@ export function ShelvesContent({ shelves, folding, onOpen }: Props) {
           />
         }
       >
-        <CategoryTree
-          rows={rows}
-          reducedMotion={reducedMotion}
-          actionsOf={(category) => menuOf(actions.categoryActions(category, categories))}
-          onToggle={(category) => toggle(categoryKey(category.id))}
-          onOpen={({ id, name }) => onOpen({ kind: 'category', id, name })}
-          onNew={() => actions.newCategory()}
+        <CategoryTree rows={rows} reducedMotion={reducedMotion}>
+          {(row, category, place) => {
+            const whole = `Tout ${row.name}`;
+            const open = () => onOpen({ kind: 'category', id: category.id, name: category.name });
+            return (
+              <>
+                <ShelfRow
+                  {...row}
+                  testID="category"
+                  label={rowLabel([
+                    row.name,
+                    place,
+                    row.badge?.toLowerCase(),
+                    itemCount(row.count),
+                  ])}
+                  menuTitle={menuTitle(category, 'Proposée')}
+                  actions={menuOf(actions.categoryActions(category, categories))}
+                  onPress={() =>
+                    row.expanded === undefined ? open() : toggle(categoryKey(category.id))
+                  }
+                />
+                {row.expanded ? (
+                  <ShelfRow
+                    testID="whole-category"
+                    name={whole}
+                    count={row.count}
+                    label={rowLabel([whole, itemCount(row.count)])}
+                    depth={row.depth + 1}
+                    leading={<Icon name="tray.full" size="callout" color="accent" />}
+                    accent
+                    onPress={open}
+                  />
+                ) : null}
+              </>
+            );
+          }}
+        </CategoryTree>
+        <CreationRow
+          label="Nouvelle catégorie"
+          first={rows.length === 0}
+          onPress={() => actions.newCategory()}
         />
       </ShelfSection>
       {types.length + carried.length === 0 ? null : (

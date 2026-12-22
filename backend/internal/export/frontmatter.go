@@ -14,21 +14,23 @@ const dateLayout = "2006-01-02T15:04:05Z"
 // meta holds the fields of an item's front matter (RG-91, design D4). Names are as stored: only
 // paths are cleaned.
 type meta struct {
-	Title      string
-	URL        *string
-	Type       *string // the content type's name
-	TypeKey    *string
-	Category   []string // root first; empty in À trier
-	Tags       []string
-	CapturedAt time.Time
-	AnalyzedAt *time.Time
-	ID         string
-	Private    bool
+	Title    string
+	URL      *string
+	Type     *string // the content type's name
+	TypeKey  *string
+	Category []string // root first; empty in À trier
+	// OtherCategories are the paths of the other categories, « Racine › Sous-catégorie ».
+	OtherCategories []string
+	Tags            []string
+	CapturedAt      time.Time
+	AnalyzedAt      *time.Time
+	ID              string
+	Private         bool
 }
 
 // frontMatter writes m as a YAML front matter, from its opening to its closing ---, without a
-// final line feed. The keys and their order are fixed; url, type, type_key and analyzed_at are
-// left out without a value; category and tags are always present. Every string from the data
+// final line feed. The keys and their order are fixed; url, type, type_key, other_categories and
+// analyzed_at are left out without a value; category and tags are always present. Every string from the data
 // is a JSON string, which is a valid YAML 1.2 double-quoted scalar: no value can break the
 // YAML. Dates, the ULID and the flag are written plain: they hold no YAML indicator.
 func frontMatter(m meta) string {
@@ -44,6 +46,9 @@ func frontMatter(m meta) string {
 	optional("type", m.Type)
 	optional("type_key", m.TypeKey)
 	yamlList(&b, "category", m.Category)
+	if len(m.OtherCategories) > 0 {
+		yamlList(&b, "other_categories", m.OtherCategories)
+	}
 	yamlList(&b, "tags", m.Tags)
 	b.WriteString("captured_at: " + m.CapturedAt.UTC().Format(dateLayout) + "\n")
 	if m.AnalyzedAt != nil {
