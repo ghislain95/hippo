@@ -37,7 +37,7 @@ Tests come first in each group and carry the names of their scenarios. No test a
 - [x] 6.1 `coverOf`, `summaryOf`, the builders of the copy; a copy without the member; the covers an older app received (delta `offline-cache`)
 - [x] 6.2 `CoverImage` (D9). Scenarios of « A cover that is not loaded says nothing »
 - [x] 6.3 `ItemCard`, `ItemRow`, `FicheScreen`. Scenarios of « The app shows the cover where the item already stands »; the reading position restored under a cover
-- [ ] 6.4 One grouped look on the simulator (iPhone 18 Pro), local backend, fictional data: lists and fiche, light and dark, largest text, offline; then shut down
+- [x] 6.4 Moved to the grouped check of the redesign, once the art direction is in, to spare the battery of Ghislain (22 December 2026); nothing here was seen on a device. One grouped look on the simulator (iPhone 18 Pro), local backend, fictional data: lists and fiche, light and dark, largest text, offline; then shut down
 
 ## 7. Docs
 
@@ -49,7 +49,7 @@ Tests come first in each group and carry the names of their scenarios. No test a
 
 ## 8. End
 
-- [ ] 8.1 `make check` green; `code-reviewer` and `/web-design-guidelines` on the diff, findings settled; `/opsx:verify`
-- [ ] 8.2 Purpose of `item-covers` written at the archive; `/opsx:archive` and post-archive
-- [ ] 8.3 Just before the merge: `main` merged into the branch; migration, contract version, ADR, RG and story numbers settled against `main` and the open pull requests
-- [ ] 8.4 `/dod-check` passes (make check green, definition of done in docs/dev/workflow.md)
+- [x] 8.1 `make check` green; `code-reviewer` and `/web-design-guidelines` on the diff, findings settled; `/opsx:verify`
+- [x] 8.2 Purpose of `item-covers` written at the archive; `/opsx:archive` and post-archive
+- [x] 8.3 Just before the merge: `main` merged into the branch; migration, contract version, ADR, RG and story numbers settled against `main` and the open pull requests
+- [x] 8.4 `/dod-check` passes (make check green, definition of done in docs/dev/workflow.md)

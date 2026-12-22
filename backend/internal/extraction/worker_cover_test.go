@@ -31,7 +31,7 @@ import (
 	"github.com/ghislain95/hippo/backend/internal/store/storetest"
 )
 
-// The cover of a new link (RG-147): the scenarios of openspec/changes/item-covers/specs/item-covers/
+// The cover of a new link (RG-147): the scenarios of openspec/specs/item-covers/
 // spec.md that the worker answers, one subtest each, named after it, grouped by requirement. The
 // images are fictional and made here, the copier is the real child. The nights are in
 // worker_night_test.go.

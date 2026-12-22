@@ -22,7 +22,7 @@ import (
 	"github.com/ghislain95/hippo/backend/internal/store/storetest"
 )
 
-// The scenarios of openspec/changes/item-covers/specs/item-covers/spec.md that the API answers
+// The scenarios of openspec/specs/item-covers/spec.md that the API answers
 // (RG-147): one subtest each, named after it, grouped by requirement. Those of the worker are in
 // internal/extraction, those of the AI in covers_private_test.go.
 
