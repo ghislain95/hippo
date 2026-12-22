@@ -26,7 +26,7 @@ Tests first: each scenario is one test, written, seen failing, then made to pass
 
 - [x] 4.1 Failing tests: the three new scenarios of « The référentiel lists types and categories… » (private item, reason never sent, same bytes without a description); the request of an eval case is byte for byte the one of `main`.
 - [x] 4.2 `Referentiel` (D6). `docs/prompt/system-prompt.md`, « Partie variable » only; `prompt-engineer` reads it; `make generate` leaves `prompt.gen.json` unchanged. No paid run. Read by `prompt-engineer` on 22 December 2026: favourable, nothing to change.
-- [ ] 4.3 `docs/spec-v1.md`: data model, table of the routes, « Types de contenu », « Écriture d'une réponse valide »; `docs/prompt/README.md` step 7 (a proposed key deleted by hand); `docs/dev/conventions-backend.md` (`internal/classification`, exception of the users read). `make check-backend`, `code-reviewer` on the slice, then the commit. Reviewed on 22 December 2026: nothing blocking, findings settled (a proposal takes back a key merged into a deleted type, D3); the commit remains.
+- [x] 4.3 `docs/spec-v1.md`: data model, table of the routes, « Types de contenu », « Écriture d'une réponse valide »; `docs/prompt/README.md` step 7 (a proposed key deleted by hand); `docs/dev/conventions-backend.md` (`internal/classification`, exception of the users read). `make check-backend`, `code-reviewer` on the slice, then the commit. Reviewed on 22 December 2026: nothing blocking, findings settled (a proposal takes back a key merged into a deleted type, D3).
 
 # App
 
@@ -35,12 +35,13 @@ Tests first: each scenario is one test, written, seen failing, then made to pass
 - [x] 5.1 Failing tests: `classification-actions` (gestures of a row, the seven scenarios of the sheet, the three of the deletion, the tag prompt, the refusal) and `library-shelves` (« Nouveau type comes last… »); unit tests of `typeChanges.ts`, `menus.ts` and `confirmations.ts`.
 - [x] 5.2 `createContentType` and `deleteContentType` in `useClassificationWrites`; `typeChanges.ts`, `TypeForm.tsx`, the two routes (D7); `typeActions`, `typeDeleteConfirmation`, `MergeTargetSheet`; the `type` branch of `renamePrompt.ts` removed. Tests green.
 - [x] 5.3 `TypeList` with « Nouveau type », the creation row shared with `CategoryTree`. Tests green.
-- [ ] 5.4 `docs/spec-v1.md` (« Application mobile », rayons), `docs/dev/conventions-app.md` if a section lists the sheets. `make check-app`, `code-reviewer` and `/web-design-guidelines` on the slice, then the commit.
+- [x] 5.4 `docs/spec-v1.md` (« Application mobile », rayons), `docs/dev/conventions-app.md` if a section lists the sheets. `make check-app`, `code-reviewer` and `/web-design-guidelines` on the slice. Read on 22 December 2026: findings settled; nothing found by the interface guidelines.
+- [x] 5.5 The commit of the app.
 
 ## 6. Integration checks
 
-- [ ] 6.1 `make check` green; `git diff` of `infra/`, `app/package.json` and `backend/go.mod` empty.
-- [ ] 6.2 `code-reviewer` on the whole diff, findings settled; `/opsx:verify`: every scenario of the deltas named by a test.
-- [ ] 6.3 `main` merged into the branch; the numbers of the migration and of the contract checked against `main` and the open pull requests.
-- [ ] 6.4 `/opsx:archive` and the post-archive steps (E9-08 done, Purpose of `content-type-management`, `graphify update .`), committed as `chore(content-type-create)`.
-- [ ] 6.5 `/dod-check` passes (make check green, definition of done in docs/dev/workflow.md)
+- [x] 6.1 `make check` green; `git diff` of `infra/`, `app/package.json` and `backend/go.mod` empty.
+- [x] 6.2 `code-reviewer` on the whole diff, findings settled; `/opsx:verify`: every scenario of the deltas named by a test.
+- [x] 6.3 `main` merged into the branch; the numbers of the migration and of the contract checked against `main` and the open pull requests.
+- [x] 6.4 `/opsx:archive` and the post-archive steps (E9-08 done, Purpose of `content-type-management`, `graphify update .`), committed as `chore(content-type-create)`.
+- [x] 6.5 `/dod-check` passes (make check green, definition of done in docs/dev/workflow.md)

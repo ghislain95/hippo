@@ -82,16 +82,26 @@ A type with a description is written like a category: `key | name | status | des
 ### D7. App
 
 - `TypeForm({ typeKey })`, on the model of `CategoryForm`: a snapshot of the copy at the first fresh read, `changedMembers` / `creationBody` in `typeChanges.ts` (pure), errors under the field, `useClassificationWrites` (`createContentType`, `deleteContentType` added). Routes in the root stack with the options of `category/new`. As built, the edition is `app/type/edit/[key].tsx`, not `app/type/[key].tsx`: a type named « New » has the key `new`, and `/type/new` opened the creation instead of its edition (a test proves it). A creation reads nothing of the copy.
+- As built after the review of the screens, for `TypeForm` and `CategoryForm` alike:
+  - `ui/SheetScroll` (from `features/news`, its `NoticeBar` left there, with `useRevealFocused` from `features/capture`) holds the fields: the one typed in stays above the keyboard, and a refused name brings the sheet back to its top.
+  - `ui/useLeaving` (from `features/news`): closing with a change asks « Abandonner tes changements ? ». Once sent, and unlike « Ta veille », these sheets close at once: what was typed is on its way, and a refusal that comes after is said by an alert.
+  - `useSheetWrite` holds what the answer does. A creation answered `404` is a refusal like another (`creationOutcome`). An edition without answer is remembered by its members, which the next one sends again (`changedIn`): putting a name back is then a change, since the server may hold the other one.
 - `typeActions`: `accept` (proposed), `edit`, `merge` (`!has_template` and another type exists), `delete` (`!has_template` and `item_count` 0 in the copy; the server decides). `rename` stays for tags; the `type` branch of `renamePrompt.ts` goes, `TYPE_NAME_MAX` stays for the review; as built, in `typeChanges.ts`, `renamePrompt.ts` being for tags only.
-- `MergeTargetSheet` takes as source any type without a template.
+- `MergeTargetSheet` takes as source any type without a template; another one says « Ce type a son propre format : il ne se fusionne pas. ». The confirmation says that the fiches keep their format, not that they stay generic: an item given this type by hand keeps the fiche of its former type (RG-60).
 - `TypeList` ends with « Nouveau type », drawn as « Nouvelle catégorie »: the row of `CategoryTree` becomes one shared brick; as built, `ui/CreationRow`, outside the shelves so that `secondary-categories` can use it. The banner of a proposal is shared with `CategoryForm` too (`ProposalBanner`).
 - Behaviour only: colours and drawings follow the redesign.
+- **Known leftover**: the review still writes « 4 éléments · fiche générique » under a proposed type (`review/texts.ts`), false for an item corrected by hand to it. The redesign of the review settles it.
+- **For the grouped check on the simulator**: the keyboard over both sheets at their two heights (0.5 and 1), at the standard and the largest text sizes. Jest draws neither.
 
 ## Rules: exact text for `docs/metier.md`
 
 **RG-57**, added at the end:
 
 > L'utilisateur peut aussi **créer** un type, avec un nom et une phrase facultative qui dit quand l'utiliser : il est actif tout de suite, et ses fiches prennent le format générique. Il peut modifier le nom et la phrase de tout type. L'IA reçoit d'un type sa clé, son nom, son statut et cette phrase ; jamais un de ses éléments privés, ni la raison d'une proposition (RG-12). La clé d'un type supprimé à la main est libre tout de suite, pour une création comme pour une proposition de l'IA. *(Complétée le 22 décembre 2026 avec Ghislain : créer, décrire et supprimer un type.)* Une clé fusionnée dont la cible a été supprimée est libre elle aussi pour une proposition. *(Précision technique du 22 décembre 2026.)*
+
+**RG-72**, « y déplace ses éléments, avec leur fiche générique ; leur remise au format […] (RG-63). » becomes:
+
+> y déplace ses éléments, avec leur fiche, qui garde son format jusqu'à une réanalyse (RG-60) ; leur remise au format […] (RG-63). *(Précision du 22 décembre 2026.)*
 
 **RG-72**, « Seul un type proposé se fusionne ; la cible, active ou proposée, garde son statut. » becomes:
 

@@ -9,8 +9,8 @@ import (
 )
 
 // The tests of this file follow the scenarios of content-type-management, and one of classification,
-// in openspec/changes/content-type-create/specs, that an answer of the AI plays: a type created by
-// hand, the key of one deleted by hand, and a key merged into such a type (design D3).
+// in openspec/specs, that an answer of the AI plays: a type created by hand, the key of one deleted
+// by hand, and a key merged into such a type (content-type-create design D3).
 
 // createType creates the content type name of key with the store, as a user does.
 func (e *resultsEnv) createType(t *testing.T, key, name string) {

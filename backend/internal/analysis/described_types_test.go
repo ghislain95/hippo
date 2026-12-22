@@ -26,8 +26,8 @@ event | Évènement | proposed
 podcast | Podcast`
 
 // TestReferentielDescribedTypes follows the requirement « The référentiel lists types and categories
-// in a stable order » of openspec/changes/content-type-create/specs/classification/spec.md: the
-// description of a type, and nothing else of it, reaches the AI (RG-12, RG-57).
+// in a stable order » of openspec/specs/classification/spec.md: the description of a type, and
+// nothing else of it, reaches the AI (RG-12, RG-57).
 func TestReferentielDescribedTypes(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
