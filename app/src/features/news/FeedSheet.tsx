@@ -4,6 +4,7 @@ import { ActivityIndicator, Keyboard, TextInput, View } from 'react-native';
 
 import { HeaderButton } from '@/ui/HeaderButton';
 import { RowGroup } from '@/ui/RowGroup';
+import { SheetScroll } from '@/ui/SheetScroll';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
 import { useAnnounced } from '@/ui/useAnnounced';
@@ -13,10 +14,10 @@ import { ActionRow } from './ActionRow';
 import { feedOf, topicOf, type NewsChoices } from './choices';
 import { FoundSource } from './FoundSource';
 import { NewsGate } from './NewsGate';
+import { NoticeBar } from './NoticeBar';
 import { OtherSources } from './OtherSources';
 import { lookupFailure } from './problems';
 import { ResultCard } from './ResultCard';
-import { SheetScroll } from './SheetScroll';
 import { formTexts, newsTexts, sheetTexts } from './texts';
 import { useFeedLookup } from './useFeedLookup';
 
@@ -45,6 +46,7 @@ export function FeedSheet({ mode }: { mode: FeedSheetMode }) {
           )}
         </NewsGate>
       </SheetScroll>
+      <NoticeBar />
     </>
   );
 }

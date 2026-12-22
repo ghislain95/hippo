@@ -35,7 +35,8 @@ Tests first: each scenario is one test, written, seen failing, then made to pass
 - [x] 5.1 Failing tests: `classification-actions` (gestures of a row, the seven scenarios of the sheet, the three of the deletion, the tag prompt, the refusal) and `library-shelves` (« Nouveau type comes last… »); unit tests of `typeChanges.ts`, `menus.ts` and `confirmations.ts`.
 - [x] 5.2 `createContentType` and `deleteContentType` in `useClassificationWrites`; `typeChanges.ts`, `TypeForm.tsx`, the two routes (D7); `typeActions`, `typeDeleteConfirmation`, `MergeTargetSheet`; the `type` branch of `renamePrompt.ts` removed. Tests green.
 - [x] 5.3 `TypeList` with « Nouveau type », the creation row shared with `CategoryTree`. Tests green.
-- [ ] 5.4 `docs/spec-v1.md` (« Application mobile », rayons), `docs/dev/conventions-app.md` if a section lists the sheets. `make check-app`, `code-reviewer` and `/web-design-guidelines` on the slice, then the commit.
+- [x] 5.4 `docs/spec-v1.md` (« Application mobile », rayons), `docs/dev/conventions-app.md` if a section lists the sheets. `make check-app`, `code-reviewer` and `/web-design-guidelines` on the slice.
+- [ ] 5.5 The commit of the app.
 
 ## 6. Integration checks
 

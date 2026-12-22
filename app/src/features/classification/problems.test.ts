@@ -1,4 +1,4 @@
-import { alertOf, failureOutcome, outcomeOf, type WriteOutcome } from './problems';
+import { alertOf, creationOutcome, failureOutcome, outcomeOf, type WriteOutcome } from './problems';
 
 function answer(status: number, body?: unknown, contentType = 'application/problem+json') {
   const response = new Response(
@@ -70,16 +70,28 @@ describe('outcomeOf', () => {
     ],
     [
       '409 of another type is not a taken name',
-      answer(409, problem(409, 'urn:hippo:problem:type-not-proposed', 'Seul un type proposé.')),
+      answer(409, problem(409, 'urn:hippo:problem:type-not-empty', 'Seul un type sans élément.')),
       {
         kind: 'refused',
         status: 409,
-        type: 'urn:hippo:problem:type-not-proposed',
-        detail: 'Seul un type proposé.',
+        type: 'urn:hippo:problem:type-not-empty',
+        detail: 'Seul un type sans élément.',
       },
     ],
   ])('%s', (_name, given, expected) => {
     expect(outcomeOf(given)).toEqual(expected);
+  });
+});
+
+describe('creationOutcome', () => {
+  test('a creation has nothing to be gone: its 404 is a refusal like another', () => {
+    expect(creationOutcome({ kind: 'gone' })).toEqual({
+      kind: 'refused',
+      status: 404,
+      type: null,
+      detail: null,
+    });
+    expect(creationOutcome({ kind: 'nameTaken' })).toEqual({ kind: 'nameTaken' });
   });
 });
 
