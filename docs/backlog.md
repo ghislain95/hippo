@@ -1,6 +1,6 @@
 # Backlog
 
-Le travail de la V1, découpé en epics et en user stories, **dans l'ordre de réalisation**, puis l'epic de la veille (E8, V2). Le reste des versions suivantes est listé à la fin, sans détail.
+Le travail de la V1, découpé en epics et en user stories, **dans l'ordre de réalisation**, puis les epics de la veille (E8, V2), de la bibliothèque (E9) et de la refonte visuelle (E10). Le reste des versions suivantes est listé à la fin, sans détail.
 
 - Chaque story cite les règles métier (`RG-xx`, voir [`metier.md`](metier.md)) et les ADR qu'elle met en œuvre. En cas de doute, ce sont eux qui font foi.
 - Une story est **terminée** quand ses critères d'acceptation sont couverts par des tests automatisés (sauf mention contraire), que la CI passe et que la doc concernée est à jour.
@@ -627,14 +627,25 @@ Cadré avec Ghislain les 15 et 16 décembre 2026 : cinq changes (la Bibliothèqu
 | E9-04 | Laisser l'IA proposer des catégories jusqu'au troisième niveau (RG-55) : prompt version 6, trois cas du jeu de test sur une arborescence de quatre niveaux. Mesuré avec `free-sections`, en un seul passage | `proposal-depth` | ✅ 16 décembre 2026 ([archive](../openspec/changes/archive/2026-12-16-proposal-depth/proposal.md)) |
 | E9-06 | Proposer une catégorie à côté d'une autre du même genre : « Bruges » quand « Lille » existe, au lieu de ranger au plus large (RG-53). Prompt version 9, mesurée sur 34 cas fictifs ; elle écrit aussi un fait une seule fois et une mesure par ligne | `sibling-proposals` | ✅ 17 décembre 2026 ([archive](../openspec/changes/archive/2026-12-17-sibling-proposals/proposal.md)) |
 | E9-07 | Traiter un élément « À lire » d'Aujourd'hui d'un glissé : lu ou non lu, épingler, annoter, corriger, l'action de chaque côté choisie dans Réglages ; les mêmes actions à l'appui long (RG-137). Option B de la question Q5 du cadrage `edition-redesign`, cadrée avec Ghislain le 19 décembre 2026 | `reading-gestures` | ✅ 19 décembre 2026 ([archive](../openspec/changes/archive/2026-12-19-reading-gestures/proposal.md)) |
+| E9-08 | Créer, décrire, fusionner et supprimer un type de contenu : un nom et une phrase « Quand l'utiliser » lue par l'IA, une fiche générique, la fusion ouverte à tout type sans format à lui, la suppression d'un type vide (RG-57, RG-72). Point B2 du cadrage du 22 décembre 2026 avec Ghislain | `content-type-create` | ✅ 22 décembre 2026 ([archive](../openspec/changes/archive/2026-12-22-content-type-create/proposal.md)) |
 
 ---
 
 ## E10 — Refonte visuelle
 
+Validée par Ghislain sur maquette le 22 décembre 2026. La direction artistique (couleurs, polices, mascotte, icône, langage visuel) se fait hors du dépôt : rien de cela n'est codé avant son retour. Aucune fonction ne se perd.
+
 | ID | Story | Change | Statut |
 | --- | --- | --- | --- |
-| E10-02 | Une image pour chaque lien, sa couverture : celle de la page, du reel ou de la vidéo, en une petite copie, montrée dans Aujourd'hui, la Bibliothèque et la fiche ; les liens déjà là la reçoivent peu à peu, la nuit, sans IA (RG-147, [ADR-0054](adr/0054-couverture-d-un-element.md)). Décidé avec Ghislain le 22 décembre 2026 | `item-covers` | En cours |
+| E10-01 | Poser le mouvement : les bibliothèques, les courbes, une pression qui répond sur les boutons, cartes et lignes, une entrée qui ne joue qu'une fois, le défilement partagé, le mouvement réduit partout ([ADR-0051](adr/0051-reanimated-et-gesture-handler.md)) | `motion-foundation` | ✅ 22 décembre 2026 ([archive](../openspec/changes/archive/2026-12-22-motion-foundation/proposal.md)) |
+| E10-02 | Appliquer la direction artistique : couleurs, polices, mascotte, icône, dessin décoratif (Skia accepté, son ADR viendra avec elle) | — | Attend la direction artistique |
+| E10-03 | Refaire l'accueil : Aujourd'hui, l'édition du matin, « À lire » | — | À cadrer |
+| E10-04 | Une image pour chaque lien, sa couverture : celle de la page, du reel ou de la vidéo, en une petite copie, montrée dans Aujourd'hui, la Bibliothèque et la fiche ; les liens déjà là la reçoivent peu à peu, la nuit, sans IA (RG-147, [ADR-0054](adr/0054-couverture-d-un-element.md)). Ce qui remplace l'image quand il n'y en a pas vient avec la direction artistique (E10-02). Décidé avec Ghislain le 22 décembre 2026 | `item-covers` | En cours |
+| E10-05 | Refaire la fiche : sommaire, mises en page par type, « Pas à pas », rangement | — | À cadrer |
+| E10-06 | Refaire la Bibliothèque : catégories en tuiles, page d'une catégorie | — | À cadrer |
+| E10-07 | Refaire la revue de la nuit en cartes, la fiche lisible en entier | — | À cadrer |
+| E10-08 | Refaire la capture, les états vides et le lancement | — | À cadrer |
+| E10-09 | Ajouter l'écran « Plonger », après les autres | — | À cadrer |
 
 ---
 

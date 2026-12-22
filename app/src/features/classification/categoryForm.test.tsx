@@ -5,7 +5,19 @@ import { aCategory, lastPage, type Category } from '@/features/offline/__fixture
 import { answers } from '@/features/offline/__fixtures__/fakeServer';
 import { tearDown } from '@/features/offline/__fixtures__/harness';
 import { writeAnswers } from '@/testing/fakeWrites';
-import { alertsShown, chooseAction, press, settle, shownTab, styleOf } from '@/testing/renderApp';
+import {
+  alertsShown,
+  chooseAction,
+  press,
+  pressAlertButton,
+  renderApp,
+  scrollCommands,
+  setHeaderHeight,
+  settle,
+  shownTab,
+  styleOf,
+  swipeSheetDown,
+} from '@/testing/renderApp';
 
 import { CATEGORY_ICONS } from '@/ui/categoryIcons';
 import tokens from '@/ui/theme/tokens.json';
@@ -678,6 +690,140 @@ test('a sync after a creation shows the new category on the shelves', async () =
   await settle();
 
   expect(row('Jardin')).toBeVisible();
+});
+
+describe('The sheet of a category or a type keeps what was typed', () => {
+  const cuisine = aCategory(2, 'Cuisine', { description: 'Recettes', color: '#BC5805' });
+
+  test.each([
+    ['« Annuler »', () => press(button('Annuler'))],
+    ['pulling it down', swipeSheetDown],
+  ])('Closing a sheet with changes asks first, a category by %s', async (_name, leave) => {
+    const app = await showShelves({ content: { categories: [cuisine] } });
+    await chooseAction(row('Cuisine'), 'Modifier…');
+    await press(button('Vert'));
+
+    await leave();
+    expect(alertsShown().at(-1)?.title).toBe('Abandonner tes changements ?');
+    await pressAlertButton('Continuer');
+    expect(selected('Vert')).toBeVisible();
+
+    await leave();
+    await pressAlertButton('Abandonner');
+    await settle();
+    expect(app.pathname()).toBe('/library');
+    expect(app.writes.requests).toHaveLength(0);
+  });
+
+  test('Closing a sheet without changes asks nothing, a subcategory under its parent', async () => {
+    const app = await showShelves({ content: { categories: [aCategory(4, 'Voyages')] } });
+
+    await chooseAction(row('Voyages'), 'Nouvelle sous-catégorie');
+    await press(button('Annuler'));
+
+    expect(alertsShown()).toEqual([]);
+    expect(app.pathname()).toBe('/library');
+  });
+
+  test('A name refused after the sheet was closed is said, for a category', async () => {
+    const app = await showShelves({ content: {} });
+    const held = app.writes.hold();
+    app.writes.answer(held.answer);
+    await openNew();
+    await type('Nom', 'Jardin');
+    await press(button('Créer'));
+
+    await press(button('Annuler'));
+    held.release(writeAnswers.problem(409, 'urn:hippo:problem:name-taken'));
+    await settle();
+
+    expect(alertsShown().map(({ title }) => title)).toEqual([
+      '« Jardin » existe déjà à la racine. Pour réunir les deux, fusionne-les.',
+    ]);
+    expect(app.pathname()).toBe('/library');
+  });
+
+  test('Nothing is chosen in a sheet that is being sent', async () => {
+    const app = await showShelves({ content: {} });
+    const held = app.writes.hold();
+    app.writes.answer(held.answer);
+    await openNew();
+    await type('Nom', 'Jardin');
+    await press(button('Créer'));
+
+    await press(button('Vert'));
+    await press(button('Sous une autre catégorie…'));
+    held.release(writeAnswers.problem(409, 'urn:hippo:problem:name-taken'));
+    await settle();
+
+    expect(screen.getByLabelText('Nom')).toBeVisible();
+    expect(selected('Vert')).toBeNull();
+
+    // Answered: the sheet takes choices again.
+    await press(button('Vert'));
+    expect(selected('Vert')).toBeVisible();
+  });
+
+  test('A refused name brings the sheet back to its top, for a category', async () => {
+    const app = await showShelves({ content: {} });
+    app.writes.answer(writeAnswers.problem(409, 'urn:hippo:problem:name-taken'));
+    await openNew();
+    await setHeaderHeight(60);
+    await type('Nom', 'Jardin');
+    scrollCommands();
+
+    await press(button('Créer'));
+    await settle();
+
+    expect(scrollCommands()).toEqual([{ y: -60, animated: true }]);
+  });
+
+  test('A creation the server does not know keeps what was typed, for a category', async () => {
+    const app = await showShelves({ content: {} });
+    app.writes.answer(writeAnswers.problem(404));
+
+    await openNew();
+    await type('Nom', 'Jardin');
+    await press(button('Créer'));
+    await settle();
+
+    expect(alertsShown().at(-1)).toMatchObject({
+      title: 'Hippo a refusé',
+      message: 'Le serveur a refusé ce changement (HTTP 404).',
+    });
+    expect(app.pathname()).toBe('/category/new');
+    expect(field('Nom').props.value).toBe('Jardin');
+  });
+
+  test('An edition without answer sends its members again, for a category', async () => {
+    const app = await showShelves({ content: { categories: [cuisine] } });
+    app.writes.answer(writeAnswers.noAnswer(), writeAnswers.ok(cuisine));
+
+    await chooseAction(row('Cuisine'), 'Modifier…');
+    await press(button('Vert'));
+    await press(button('Enregistrer'));
+    await settle();
+    await press(button('Orange'));
+    await type('Nom', 'Plats');
+    await press(button('Enregistrer'));
+    await settle();
+
+    expect(sent(app)).toEqual([
+      ['PATCH', '/api/categories/2', { color: '#32851B' }],
+      ['PATCH', '/api/categories/2', { name: 'Plats', color: '#BC5805' }],
+    ]);
+  });
+
+  test('a category gone before its sheet opened is said gone', async () => {
+    const app = await renderApp({
+      content: { categories: [cuisine] },
+      initialUrl: '/category/9',
+    });
+
+    expect(app.pathname()).toBe('/category/9');
+    expect(screen.getByText("Cette catégorie n'existe plus.")).toBeVisible();
+    expect(button('Annuler')).toBeVisible();
+  });
 });
 
 describe('The sheet of a category, opened and closed', () => {

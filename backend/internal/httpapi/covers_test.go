@@ -200,4 +200,4 @@ func TestItemCovers(t *testing.T) {
 }
 
 // beforeItemCovers is the version just before *_item_covers.sql: to change with its number.
-const beforeItemCovers = 31
+const beforeItemCovers = 32

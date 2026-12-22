@@ -1,6 +1,6 @@
 # ADR-0012 — Appli mobile en Expo (React Native)
 
-- **Statut** : Accepté — précisé par [ADR-0036](0036-extension-de-partage-swift.md) (extension de partage en Swift, sans `expo-share-extension`)
+- **Statut** : Accepté — précisé par [ADR-0036](0036-extension-de-partage-swift.md) (extension de partage en Swift, sans `expo-share-extension`) et par [ADR-0051](0051-reanimated-et-gesture-handler.md) (mouvement et gestes)
 - **Date** : 2026-10-10
 
 ## Contexte

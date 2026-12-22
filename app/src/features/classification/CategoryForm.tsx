@@ -1,6 +1,6 @@
 import { Stack, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, TextInput, View } from 'react-native';
 
 import type { components } from '@/api/schema.gen';
 import { CopyGate } from '@/features/offline/CopyGate';
@@ -9,9 +9,11 @@ import { listCategories } from '@/features/offline/queries';
 import { useCopyQuery } from '@/features/offline/useCopyQuery';
 import { FormSection } from '@/ui/FormSection';
 import { HeaderButton } from '@/ui/HeaderButton';
+import { SheetScroll } from '@/ui/SheetScroll';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
 import { useAnnounced } from '@/ui/useAnnounced';
+import { useLeaving } from '@/ui/useLeaving';
 
 import {
   changedMembers,
@@ -33,10 +35,11 @@ import { oneLine } from './names';
 import { OptionRow } from './OptionRow';
 import { PlacePicker, SUBCATEGORIES_FOLLOW } from './PlacePicker';
 import { alertOf } from './problems';
-import { reportOutcome } from './useClassificationActions';
+import { ProposalBanner } from './ProposalBanner';
 import { useCloseSheet } from './useCloseSheet';
 import { WritePending } from './WritePending';
 import { useClassificationWrites } from './useClassificationWrites';
+import { useSheetWrite } from './useSheetWrite';
 
 type Category = components['schemas']['Category'];
 
@@ -116,22 +119,24 @@ function CategoryFormBody({ category, initial, tree }: BodyProps) {
   const close = useCloseSheet();
   const [fields, setFields] = useState(initial);
   const [view, setView] = useState<'form' | 'place'>('form');
-  const [taken, setTaken] = useState<string | null>(null);
 
   const creating = category === null;
-  const patch = creating ? null : changedMembers(initial, fields);
-  const checksName = patch === null || 'name' in patch;
-  const checksDescription = patch === null || 'description' in patch;
+  const write = useSheetWrite('category', creating);
+  const changed = changedMembers(initial, fields, write.unanswered);
+  const isChanged = Object.keys(changed).length > 0;
+  const leave = useLeaving({ holds: isChanged && !write.sending });
+  const checksName = creating || 'name' in changed;
+  const checksDescription = creating || 'description' in changed;
   const nameProblem = checksName ? nameError(fields.name) : null;
   const descriptionProblem = checksDescription ? descriptionError(fields.description) : null;
-  const nameSaid = nameProblem ?? taken;
+  const nameSaid = nameProblem ?? write.taken;
   useAnnounced(nameSaid);
   useAnnounced(descriptionProblem);
   const canSend =
     !writes.pending &&
     (!checksName || isNameValid(fields.name)) &&
     descriptionProblem === null &&
-    (patch === null || Object.keys(patch).length > 0);
+    (creating || isChanged);
   const follows = category !== null && hasSubcategories(category, tree);
   const parent = fields.parentId === null ? null : findInTree(tree, fields.parentId);
   const title = creating ? 'Nouvelle catégorie' : 'Modifier';
@@ -146,29 +151,18 @@ function CategoryFormBody({ category, initial, tree }: BodyProps) {
     if (!canSend) {
       return;
     }
-    const outcome =
-      category === null
-        ? await writes.createCategory(creationBody(fields))
-        : await writes.updateCategory({ id: category.id, body: patch ?? {} });
-    switch (outcome.kind) {
-      case 'done':
-        close();
-        break;
-      case 'nameTaken':
-        setTaken(
-          takenNameMessage(
-            fields.name.trim(),
-            parent === null ? null : oneLine(parent.category.name),
-          ),
-        );
-        break;
-      case 'gone':
-        reportOutcome(outcome, 'category');
-        close();
-        break;
-      default:
-        reportOutcome(outcome, 'category');
-    }
+    await write.send({
+      request: () =>
+        category === null
+          ? writes.createCategory(creationBody(fields))
+          : writes.updateCategory({ id: category.id, body: changed }),
+      members: creating ? [] : Object.keys(changed),
+      takenMessage: takenNameMessage(
+        fields.name.trim(),
+        parent === null ? null : oneLine(parent.category.name),
+      ),
+      leave: () => leave(close),
+    });
   };
 
   if (view === 'place') {
@@ -225,37 +219,19 @@ function CategoryFormBody({ category, initial, tree }: BodyProps) {
             ),
         }}
       />
-      <ScrollView
-        style={{ backgroundColor: theme.colors.background }}
-        contentInsetAdjustmentBehavior="automatic"
-        keyboardShouldPersistTaps="handled"
-        contentContainerStyle={{ padding: theme.spacing.lg, gap: theme.spacing.lg }}
-      >
+      <SheetScroll testID="category-form" refusals={write.refusals}>
         <WritePending pending={writes.pending} />
-        {category?.status === 'proposed' ? (
-          <View
-            style={[
-              styles.banner,
-              {
-                padding: theme.spacing.md,
-                borderRadius: theme.radius.control,
-                borderColor: theme.colors.warning,
-                backgroundColor: theme.colors.surface,
-              },
-            ]}
-          >
-            <ThemedText size="callout">{PROPOSAL}</ThemedText>
-          </View>
-        ) : null}
+        {category?.status === 'proposed' ? <ProposalBanner text={PROPOSAL} /> : null}
         <FormSection title="Nom" error={nameSaid}>
           <TextInput
             accessibilityLabel="Nom"
             accessibilityHint={nameSaid ?? undefined}
             value={fields.name}
             onChangeText={(name) => {
-              setTaken(null);
+              write.forgetTaken();
               change({ name });
             }}
+            editable={!write.sending}
             autoCapitalize="sentences"
             returnKeyType="done"
             style={input}
@@ -273,6 +249,7 @@ function CategoryFormBody({ category, initial, tree }: BodyProps) {
             onChangeText={(description) => change({ description })}
             placeholder="Ce qui va dans cette catégorie"
             placeholderTextColor={theme.colors.textMuted}
+            editable={!write.sending}
             multiline
             style={[input, { minHeight: theme.sizes.target * 2, textAlignVertical: 'top' }]}
           />
@@ -282,6 +259,7 @@ function CategoryFormBody({ category, initial, tree }: BodyProps) {
             label="Catégorie racine"
             selected={fields.parentId === null}
             first
+            disabled={write.sending}
             onPress={() => change({ parentId: null })}
           />
           <OptionRow
@@ -292,6 +270,7 @@ function CategoryFormBody({ category, initial, tree }: BodyProps) {
             }
             selected={fields.parentId !== null}
             opens
+            disabled={write.sending}
             onPress={() => setView('place')}
           />
         </FormSection>
@@ -299,6 +278,7 @@ function CategoryFormBody({ category, initial, tree }: BodyProps) {
           <ColourSwatches
             value={fields.color}
             withParentColour={fields.parentId !== null}
+            disabled={write.sending}
             onChange={(color) => change({ color })}
           />
         </FormSection>
@@ -306,16 +286,11 @@ function CategoryFormBody({ category, initial, tree }: BodyProps) {
           <IconPicker
             value={fields.icon}
             withParentIcon={fields.parentId !== null}
+            disabled={write.sending}
             onChange={chooseIcon}
           />
         </FormSection>
-      </ScrollView>
+      </SheetScroll>
     </>
   );
 }
-
-const styles = StyleSheet.create({
-  banner: {
-    borderWidth: StyleSheet.hairlineWidth,
-  },
-});

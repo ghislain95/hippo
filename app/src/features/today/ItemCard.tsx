@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
 import { memo, useCallback, useState, type Ref } from 'react';
-import { Pressable, StyleSheet, View, type ViewInstance } from 'react-native';
+import { StyleSheet, View, type ViewInstance } from 'react-native';
 
 import { CoverImage } from '@/features/covers/CoverImage';
 import { coverOf } from '@/features/covers/coverOf';
@@ -22,6 +22,7 @@ import { categoryColour } from '@/ui/colour';
 import { ContextMenu, type MenuAction } from '@/ui/ContextMenu';
 import { Icon } from '@/ui/Icon';
 import { menuAccessibility } from '@/ui/menuAccessibility';
+import { Pressable } from '@/ui/motion/Pressable';
 import { ProgressBar } from '@/ui/ProgressBar';
 import { SwipeRow } from '@/ui/SwipeRow';
 import { useAccessibilityTextSize } from '@/ui/textScale';

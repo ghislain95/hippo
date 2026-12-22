@@ -111,9 +111,9 @@ func TestHostileTexts(t *testing.T) {
 }
 
 // TestHostileTextsAreBounded plays texts half as long as a content may be (RG-24), made of one fragment
-// repeated: the worst case of a search that starts again at each place.
+// repeated: the worst case of a search that starts again at each place. It measures a time: it is not
+// parallel (docs/dev/testing.md).
 func TestHostileTextsAreBounded(t *testing.T) {
-	t.Parallel()
 	v := newSchema(t)
 	const length, bound = 60_000, 30 * time.Second // about 2 s each under -race; far more if the time were quadratic
 	timed := func(name, source, url, first, second, address string) {

@@ -27,8 +27,8 @@ RG-23 already names a preview image, never fetched (docs/spec-v1.md). ADR-0050 w
 
 - **AI cost**: none. No call, no token, no change of a request.
 - **Private items**: a private link has a cover too. Its image is asked to the site that hosts it, as its page is today; it then stays on the NAS and the iPhone. No cover, private or not, ever goes to an AI, and a test proves it (RG-12).
-- **Persisted data**: a new table, migration `00032`; existing rows are not touched. About 60 MB for 1,000 links (estimate), 300 MB at the very most, and as much again in the backups, which share their files.
-- **API contract**: `0.25.0`, additive.
+- **Persisted data**: a new table, migration `00033`; existing rows are not touched. About 60 MB for 1,000 links (estimate), 300 MB at the very most, and as much again in the backups, which share their files.
+- **API contract**: `0.24.0`, additive.
 - **Prompt, fiche schemas**: none.
 - **Requests**: one more per link captured; at most 40 a night for the links already there (redirects aside), until each was looked at once.
 

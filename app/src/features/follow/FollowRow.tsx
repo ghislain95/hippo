@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import type { components } from '@/api/schema.gen';
 import { tell } from '@/features/classification/dialogs';
@@ -10,6 +10,7 @@ import { RowAction } from '@/features/edition/RowAction';
 import { controlLabel } from '@/features/edition/texts';
 import { useFocusOnShown } from '@/features/edition/useFocusOnShown';
 import { Icon } from '@/ui/Icon';
+import { Pressable } from '@/ui/motion/Pressable';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
 import { useAnnounced } from '@/ui/useAnnounced';

@@ -1,5 +1,6 @@
 // Package naming holds the normalisations of names: the form of a tag (RG-58), the normalised
-// name of a category, its key for the match of a proposal (RG-54), and the NFC form and the
+// name of a category, its key for the match of a proposal (RG-54), the key of a content type the
+// user creates (RG-57, content-type-create design D2), and the NFC form and the
 // collision key of a file name of the Markdown export (RG-91, markdown-export design D3). All
 // are pure functions. It is a leaf package, and the only importer of golang.org/x/text (depguard
 // rule text-normalisation-only-in-naming).
@@ -67,6 +68,45 @@ func Tag(s string) string {
 		runes = runes[:MaxTagLength]
 	}
 	return strings.TrimRight(string(runes), "-")
+}
+
+// MaxTypeKeyLength is the length of the key of a content type at most (ContentTypeKey in
+// api/openapi.yaml).
+const MaxTypeKeyLength = 31
+
+// typeKeyPrefix comes before a key its name alone does not give.
+const typeKeyPrefix = "type_"
+
+// TypeKey returns the key of a content type made from its name (RG-57, content-type-create design
+// D2): lower case, accents removed, each run of other characters than unaccented letters and digits
+// as one `_`, none at an edge, type_ before a key that would start with a digit or be shorter than
+// two characters, cut to MaxTypeKeyLength. « Idée de cadeau » gives idee_de_cadeau, « 3D » type_3d,
+// « 本 » type. The result is always a ContentTypeKey; whether another type holds it is for the store
+// to tell.
+func TypeKey(name string) string {
+	var b strings.Builder
+	gap := false
+	for _, r := range unaccented(name) {
+		if (r < 'a' || r > 'z') && (r < '0' || r > '9') {
+			gap = true
+			continue
+		}
+		if gap && b.Len() > 0 {
+			b.WriteByte('_')
+		}
+		gap = false
+		b.WriteRune(r)
+	}
+	key := b.String()
+	if len(key) < 2 || key[0] <= '9' {
+		key = typeKeyPrefix + key
+	}
+	return CutTypeKey(key, MaxTypeKeyLength)
+}
+
+// CutTypeKey returns key, of ASCII characters, cut to length characters, without a `_` at its end.
+func CutTypeKey(key string, length int) string {
+	return strings.TrimRight(key[:min(len(key), length)], "_")
 }
 
 // unaccented returns s lower-cased, without its combining marks: the canonical decomposition

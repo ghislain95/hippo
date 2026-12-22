@@ -4,8 +4,8 @@ Tests come first in each group and carry the names of their scenarios. No test a
 
 ## 1. Contract, migration, generated code
 
-- [x] 1.1 `api/openapi.yaml` `0.25.0` (D8): `Cover`, `cover` on `Item` and `ItemSummary`, the description of `getAsset`; `make generate`; the names generated checked (`ScreenOutcome` has a value `cover`); `make lint-api`
-- [x] 1.2 `00032_item_covers.sql` (D1) with its migration test. Scenario: « The update of the covers brings no item again »
+- [x] 1.1 `api/openapi.yaml` `0.24.0` (D8): `Cover`, `cover` on `Item` and `ItemSummary`, the description of `getAsset`; `make generate`; the names generated checked (`ScreenOutcome` has a value `cover`); `make lint-api`
+- [x] 1.2 `00033_item_covers.sql` (D1) with its migration test. Scenario: « The update of the covers brings no item again »
 
 ## 2. Store and API
 
@@ -44,7 +44,7 @@ Tests come first in each group and carry the names of their scenarios. No test a
 - [x] 7.1 `docs/metier.md`: RG-147 and the amendments of RG-23, RG-63, RG-91, RG-92, RG-107, word for word from design.md
 - [x] 7.2 `docs/glossary.md`: « Couverture » (« Vocabulary » of design.md), « Copie de l'image » (a second use), the outcomes of a cover
 - [x] 7.3 `docs/spec-v1.md`: data model (`item_covers`, and the sentence on `assets` and RG-23), extraction (« L'image d'aperçu de RG-23 n'est pas récupérée » replaced, the catch-up and its bounds), écran des reels, API (reading an image, orphan files), sync, export, app (cards, rows, fiche, offline), nightly schedule, risks
-- [ ] 7.4 `docs/dev/conventions-backend.md` (outgoing HTTP, image files, `depguard` note, `AssetPaths`), `docs/dev/conventions-app.md` (Images, `features/covers`), `docs/dev/testing.md` (the mandatory test of RG-12 for covers), `docs/backlog.md` (E10-04)
+- [x] 7.4 `docs/dev/conventions-backend.md` (outgoing HTTP, image files, `depguard` note, `AssetPaths`), `docs/dev/conventions-app.md` (Images, `features/covers`), `docs/dev/testing.md` (the mandatory test of RG-12 for covers), `docs/backlog.md` (E10-04)
 - [x] 7.5 `docs/adr/0054-couverture-d-un-element.md`, its row in the index and the status lines of ADR-0008 and ADR-0050: written with this design; read again against the code
 
 ## 8. End

@@ -1,7 +1,8 @@
 import type { Ref } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, type ViewInstance } from 'react-native';
+import { ActivityIndicator, StyleSheet, type ViewInstance } from 'react-native';
 
 import { Icon, type IconName } from '@/ui/Icon';
+import { Pressable } from '@/ui/motion/Pressable';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
 

@@ -2,11 +2,11 @@
 
 ## Numbers to check before the merge
 
-Reserved, not final: migration **00032**, contract **0.25.0**, **ADR-0054**, **RG-147**, story **E10-04**. `main` holds 00031, 0.22.0, ADR-0050 and RG-141; other changes in progress hold the numbers between. They are settled against `main` and the open pull requests just before the merge (task 8.3).
+Migration **00033**, contract **0.24.0**, **ADR-0054**, **RG-147**, story **E10-04**, offline copy **10**, right after `content-type-create` (00032, 0.23.0). `secondary-categories` is merged after this change and takes the next ones. They are settled against `main` and the open pull requests just before the merge (task 8.3).
 
-The migration was reserved as 00034, but a test refuses a gap in the numbers, so it is 00032 on this branch. To renumber it: rename `00032_item_covers.sql`, then change `itemCoversVersion` (`migrations_item_covers_test.go`), `latestVersion` (`migrations_palette_test.go`) and `beforeItemCovers` (`httpapi/covers_test.go`). The number is also written in `docs/spec-v1.md` (« item_covers »), in this file (the two paragraphs of this section, D1), in `proposal.md` (Impact) and in `tasks.md` (1.2). A number used twice fails the tests. A number **lower** than one already applied on the NAS would be refused by goose at the start: the last merged takes the highest.
+To renumber the migration: rename `*_item_covers.sql`, then change `itemCoversVersion` (`migrations_item_covers_test.go`), `latestVersion` (`migrations_palette_test.go`) and `beforeItemCovers` (`httpapi/covers_test.go`). The number is also written in `docs/spec-v1.md` (« item_covers »), here, in `proposal.md` (Impact) and in `tasks.md` (1.2). A number used twice, or a gap, fails the tests. A number **lower** than one already applied on the NAS would be refused by goose at the start: the last merged takes the highest.
 
-The offline copy of the app is version **10** on this branch (D9); `main` and the open branches hold 9 on 22 December 2026. If another change takes 10 first: move the entry of the covers after its own in `MIGRATIONS` (`offline/schema.ts`) and raise `SCHEMA_VERSION`, the only place that writes the number; then `asVersion9`, named as its neighbours after the version it goes back to, takes the next number (`olderCopy.ts`, its test, `offline/covers.test.ts`, `docs/dev/testing.md`).
+To renumber the offline copy (D9): move the entry of the covers after the other one in `MIGRATIONS` (`offline/schema.ts`) and raise `SCHEMA_VERSION`, the only place that writes the number; then `asVersion9`, named as its neighbours after the version it goes back to, takes the next number (`olderCopy.ts`, its test, `offline/covers.test.ts`, `docs/dev/testing.md`).
 
 ## Context
 
@@ -28,7 +28,7 @@ A cover stored in `assets` would leave with the item to the AI (RG-12) and into 
 
 Alternatives: `assets` with a `role` column (the leak above); columns on `items` (nullable group of six, and the state of the catch-up on every item).
 
-Migration `00032_item_covers.sql`, new, no existing migration touched, no row written, `sync_sequence` untouched (so no item comes again). One row per link looked at:
+Migration `00033_item_covers.sql`, new, no existing migration touched, no row written, `sync_sequence` untouched (so no item comes again). One row per link looked at:
 
 | Column | Meaning |
 | --- | --- |
@@ -116,7 +116,7 @@ Yes, because without it the lists would stay without images for all that Ghislai
 - **Clock changes** (`schedule.Daily`, tested in `cmd/hippo/covers_test.go`): in March 2:15 does not exist and the night runs once, at 3:00; in October it exists twice and the night runs once, at the first. In March the batch, the catch-up and the backup thus start at the same instant. Harmless: the backup copies the database before it lists the files, so a cover kept meanwhile is at worst a file without row in that backup, removed at the start after a restore; and the night is over by 3:17, before the update.
 - **Memory, beside the batch** (ADR-0038, 384 MiB): the batch runs under one lock and starts its children one at a time, the largest being the copy of an image (256 MiB; `grab-frames` 160, `extract-page` and `copy-sound` 48). The worker has one child at a time too, reading or copying a cover, 48 MiB each. So at most one child of each side, as by day when an analysis is asked during an extraction: 80 MB for the service, 256 and 48 MiB, the sum ADR-0038 was sized on, without margin. What is measured is lower: 289 MiB for the container with the heaviest image (a PNG of 48 million pixels, docs/spec-v1.md). A copy refused for its memory was seen at 63 MiB resident for an instant, over its 48 (D5): 289 + 63 still holds. The two together were **not measured** in the container. If memory lacks, the kernel kills the largest process, the copy of the image, and its item leaves without it (ADR-0038).
 
-### D8. Contract `0.25.0`
+### D8. Contract `0.24.0`
 
 - `Cover {id, width, height}`, all required. `Item.cover` and `ItemSummary.cover`, required, `anyOf: [{$ref: Cover}, {type: "null"}]`.
 - `getAsset`: no new operation. Its description says that it also serves the cover of an item, a reduced copy made by Hippo; same authentication, `404` and cache header. Its `404` now carries `Cache-Control: no-store`, for an image as for a cover: the iPhone keeps a `404` that says nothing, and answers it again once the image is there. `store.ServedImage(ctx, userID, id)` looks in both tables with `user_id`, and replaces `Store.Asset`, which had no other caller.

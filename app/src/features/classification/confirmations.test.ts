@@ -3,6 +3,7 @@ import {
   categoryMergeLine,
   deleteConfirmation,
   tagMergeConfirmation,
+  typeDeleteConfirmation,
   typeMergeConfirmation,
 } from './confirmations';
 
@@ -22,6 +23,14 @@ describe('confirmations', () => {
     expect(deleteConfirmation('Mé\nnage')).toEqual({
       title: 'Supprimer « Mé nage » ?',
       message: "Elle est vide. La suppression ne s'annule pas.",
+      verb: 'Supprimer',
+    });
+  });
+
+  test('a type deleted, its name on one line', () => {
+    expect(typeDeleteConfirmation('Pod\ncast')).toEqual({
+      title: 'Supprimer le type « Pod cast » ?',
+      message: "Il est vide. La suppression ne s'annule pas.",
       verb: 'Supprimer',
     });
   });
@@ -48,9 +57,9 @@ describe('confirmations', () => {
   test.each([
     [
       4,
-      `Ses 4 éléments y passent. Leurs fiches restent génériques jusqu'à une réanalyse. ${FINAL}`,
+      `Ses 4 éléments y passent. Leurs fiches gardent leur format jusqu'à une réanalyse. ${FINAL}`,
     ],
-    [1, `Son élément y passe. Sa fiche reste générique jusqu'à une réanalyse. ${FINAL}`],
+    [1, `Son élément y passe. Sa fiche garde son format jusqu'à une réanalyse. ${FINAL}`],
     [0, `Il n'a aucun élément. ${FINAL}`],
   ])('a type of %i items', (count, message) => {
     expect(
@@ -88,6 +97,7 @@ describe('confirmations', () => {
 test('French quotes hold non-breaking spaces, never plain ones', () => {
   const texts = [
     deleteConfirmation('Ménage'),
+    typeDeleteConfirmation('Podcast'),
     categoryMergeConfirmation({ name: 'A', item_count: 2 }, 'B', true),
     typeMergeConfirmation({ name: 'A', item_count: 2 }, { name: 'B' }),
     tagMergeConfirmation({ name: 'a', item_count: 2 }, { name: 'b' }),

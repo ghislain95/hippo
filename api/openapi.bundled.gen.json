@@ -2,9 +2,9 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Hippo API",
-    "version": "0.25.0",
+    "version": "0.24.0",
     "summary": "Personal second brain — capture, nightly analysis, reading.",
-    "description": "Contract between the Hippo backend (Go, on the home NAS) and the Expo app and its share\nextension. This file is the source of truth (ADR-0017): the Go server and the TypeScript\ntypes are generated from it (ADR-0031), through `api/openapi.bundled.gen.json`, which\n`make generate` assembles with the fiche components of `api/fiches.gen.json` (ADR-0035).\n\n## Conventions\n\n- Every route lives under `/api` and requires `Authorization: Bearer <token>`, except\n  `/healthz` (ADR-0016). A missing or wrong token answers `401` before any routing.\n- JSON in `snake_case`; dates in ISO 8601 UTC (`format: date-time`).\n- Identifiers (ADR-0035): ULIDs for items, assets and batches; integers for categories,\n  tags, followed topics and sources of the watch; content types are named by their `key`. An item references its category, content\n  type and tags by identifier, never by name. A morning edition is named by its day, an event of\n  it by its place in its section to be followed, and by its `id`, with its edition's `made_at`,\n  to be marked read or dismissed. A followed event is named by a ULID the app chooses, so that it\n  can be stopped offline before its creation is answered (RG-102, RG-128).\n- Collections are paginated by cursor: query parameters `cursor` and `limit`; the response\n  carries `next_cursor`, `null` on the last page. Three exceptions: the review (`getReview`)\n  answers everything to review in one response, the list of the editions (`listEditions`)\n  holds 7 of them at most, and the shopping list (`getShoppingList`) and the followed events\n  (`listFollows`) are answered whole.\n- Nullability: a nullable value is declared on its property; in a `PATCH` body an absent\n  field changes nothing and an explicit `null` clears the value.\n- The fiche of an item is rendered by `fiche.template`, never by the item's content type:\n  the two differ after a type correction (RG-60), a type merge (RG-72) or for a proposed\n  type. `schema_version` tells which version of the fiche schema produced it (RG-64).\n- Operations and schemas are binding. The status codes and problem types listed for each\n  operation are provisional until the story that implements it, which amends them here\n  first.\n- An operation, request format or field declared here but not implemented yet answers\n  `501` with the problem type `urn:hippo:problem:not-implemented`.\n- The JSON body of an implemented operation is strict: a member this contract does not\n  declare, or data after the JSON value, answers `400` with `about:blank` before the\n  operation runs, so that a misspelt field is refused rather than silently ignored.\n- A JSON body is 1 MiB at most; a larger one answers `413` with `about:blank`. A\n  multipart body is 21 MiB at most, each of its text fields 1 MiB.\n- Every response carries `X-Content-Type-Options: nosniff`.\n\n## Problem types\n\nErrors use `application/problem+json` (RFC 9457, schema `Problem`); `detail` is in French\nand can be shown as is. Generic HTTP errors (`400` for a request that breaks this\ncontract, `401`, `404` for an unknown route or another user's resource, `415`) use\n`about:blank`. Business errors use one of these types:\n\n| Type (`urn:hippo:problem:…`) | Status | Meaning |\n| --- | --- | --- |\n| `invalid-url` | 400 | The URL of a capture is not a valid `http` or `https` URL (RG-02), nor is the address given for a source of the watch, which holds no user name nor password and 2,000 characters at most (RG-127) |\n| `empty-note` | 400 | The text of a note is empty (RG-02), for a capture or an edit |\n| `empty-capture` | 400 | The capture holds neither a URL, a note nor an image (RG-02) |\n| `ambiguous-capture` | 400 | The capture holds a URL and a note, or a note and a capture note (RG-07) |\n| `unsupported-image` | 400 | The image is not JPEG, PNG, HEIC or WebP (RG-02) |\n| `invalid-tag` | 400 | A tag name holds another character than unaccented lower-case letters, digits and dashes once normalised, or is empty (RG-58) |\n| `too-many-tags` | 400 | More than 5 distinct tags once normalised (RG-58, RG-60) |\n| `unknown-category` | 400 | The category is unknown, deleted or another user's (RG-50, RG-90) |\n| `unknown-content-type` | 400 | The content type is unknown, deleted or merged (RG-57, RG-72) |\n| `unknown-tag` | 400 | The tag is unknown, merged or another user's (RG-74, RG-90) |\n| `image-too-large` | 413 | The image exceeds 20 MB (RG-02) |\n| `private-item` | 409 | A private item is never sent to the AI nor reanalysed (RG-12, RG-14, RG-33) |\n| `link-only-item` | 409 | An article kept from an edition whose site refuses the AI is never sent to it (RG-33, RG-125) |\n| `budget-exceeded` | 409 | The monthly AI budget is reached (RG-81) |\n| `not-ready` | 409 | The item is still being extracted (RG-33) |\n| `already-submitted` | 409 | The item is already in tonight's batch (RG-33) |\n| `analysis-busy` | 409 | Another analysis is running (RG-33) |\n| `analysis-unavailable` | 503 | No usable answer can come from the AI service (RG-33) |\n| `not-retryable` | 409 | Only a failed or analysed item can be queued again (RG-35) |\n| `name-taken` | 409 | Another category under the same parent, another content type, or another tag of the user has this normalised name: at a creation, a renaming, a move or an arrangement (RG-54, RG-72, RG-74, RG-132). Another followed topic has it (RG-126) |\n| `category-loop` | 400 | A category can be placed neither under itself nor under a category below it, by an edit or by an arrangement (RG-51, RG-132) |\n| `category-not-empty` | 409 | Only an empty category can be deleted: no live item, private ones included, and no live subcategory, proposed ones included (RG-74) |\n| `invalid-merge-target` | 400 | A category, type or tag cannot be merged into itself, nor a category into one below it, at any level (RG-74) |\n| `type-not-proposed` | 409 | Only a proposed content type can be merged into another one (RG-72) |\n| `sync-expired` | 410 | The sync token or cursor is no longer valid (older than 30 days, older than a purged tombstone, from another database or a restored backup): drop the cache and sync again without a token (ADR-0035) |\n| `address-not-public` | 400 | The address of a source, or the one it leads to, is local or private (RG-27, RG-127) |\n| `unknown-feed` | 400 | A source of the body is unknown, another user's or not in the catalogue (RG-90, RG-127) |\n| `unknown-topic` | 400 | A followed topic of the body is unknown or another user's (RG-90, RG-126) |\n| `already-followed` | 409 | The proposed topic is followed already, or the user has a source at this address already (RG-126, RG-127) |\n| `no-feed` | 409 | The site answers, but no feed is found there (RG-127) |\n| `site-unreachable` | 409 | The site of a source gives no usable answer in time (RG-127) |\n| `ai-refused` | 409 | The site refuses to be read by the AI: its source cannot serve a topic, but one the catalogue proposes it for (RG-112, RG-127); or every medium of an event refuses it: it cannot be followed (RG-128) |\n| `news-limit` | 409 | 20 topics are followed, or 120 sources read (RG-126, RG-127); or 10 events are followed (RG-128) |\n| `not-implemented` | 501 | Declared in this contract, not implemented yet |\n"
+    "description": "Contract between the Hippo backend (Go, on the home NAS) and the Expo app and its share\nextension. This file is the source of truth (ADR-0017): the Go server and the TypeScript\ntypes are generated from it (ADR-0031), through `api/openapi.bundled.gen.json`, which\n`make generate` assembles with the fiche components of `api/fiches.gen.json` (ADR-0035).\n\n## Conventions\n\n- Every route lives under `/api` and requires `Authorization: Bearer <token>`, except\n  `/healthz` (ADR-0016). A missing or wrong token answers `401` before any routing.\n- JSON in `snake_case`; dates in ISO 8601 UTC (`format: date-time`).\n- Identifiers (ADR-0035): ULIDs for items, assets and batches; integers for categories,\n  tags, followed topics and sources of the watch; content types are named by their `key`. An item references its category, content\n  type and tags by identifier, never by name. A morning edition is named by its day, an event of\n  it by its place in its section to be followed, and by its `id`, with its edition's `made_at`,\n  to be marked read or dismissed. A followed event is named by a ULID the app chooses, so that it\n  can be stopped offline before its creation is answered (RG-102, RG-128).\n- Collections are paginated by cursor: query parameters `cursor` and `limit`; the response\n  carries `next_cursor`, `null` on the last page. Three exceptions: the review (`getReview`)\n  answers everything to review in one response, the list of the editions (`listEditions`)\n  holds 7 of them at most, and the shopping list (`getShoppingList`) and the followed events\n  (`listFollows`) are answered whole.\n- Nullability: a nullable value is declared on its property; in a `PATCH` body an absent\n  field changes nothing and an explicit `null` clears the value.\n- The fiche of an item is rendered by `fiche.template`, never by the item's content type:\n  the two differ after a type correction (RG-60), a type merge (RG-72) or for a type without\n  its own template (RG-57). `schema_version` tells which version of the fiche schema produced it (RG-64).\n- Operations and schemas are binding. The status codes and problem types listed for each\n  operation are provisional until the story that implements it, which amends them here\n  first.\n- An operation, request format or field declared here but not implemented yet answers\n  `501` with the problem type `urn:hippo:problem:not-implemented`.\n- The JSON body of an implemented operation is strict: a member this contract does not\n  declare, or data after the JSON value, answers `400` with `about:blank` before the\n  operation runs, so that a misspelt field is refused rather than silently ignored.\n- A JSON body is 1 MiB at most; a larger one answers `413` with `about:blank`. A\n  multipart body is 21 MiB at most, each of its text fields 1 MiB.\n- Every response carries `X-Content-Type-Options: nosniff`.\n\n## Problem types\n\nErrors use `application/problem+json` (RFC 9457, schema `Problem`); `detail` is in French\nand can be shown as is. Generic HTTP errors (`400` for a request that breaks this\ncontract, `401`, `404` for an unknown route or another user's resource, `415`) use\n`about:blank`. Business errors use one of these types:\n\n| Type (`urn:hippo:problem:…`) | Status | Meaning |\n| --- | --- | --- |\n| `invalid-url` | 400 | The URL of a capture is not a valid `http` or `https` URL (RG-02), nor is the address given for a source of the watch, which holds no user name nor password and 2,000 characters at most (RG-127) |\n| `empty-note` | 400 | The text of a note is empty (RG-02), for a capture or an edit |\n| `empty-capture` | 400 | The capture holds neither a URL, a note nor an image (RG-02) |\n| `ambiguous-capture` | 400 | The capture holds a URL and a note, or a note and a capture note (RG-07) |\n| `unsupported-image` | 400 | The image is not JPEG, PNG, HEIC or WebP (RG-02) |\n| `invalid-tag` | 400 | A tag name holds another character than unaccented lower-case letters, digits and dashes once normalised, or is empty (RG-58) |\n| `too-many-tags` | 400 | More than 5 distinct tags once normalised (RG-58, RG-60) |\n| `unknown-category` | 400 | The category is unknown, deleted or another user's (RG-50, RG-90) |\n| `unknown-content-type` | 400 | The content type is unknown, deleted or merged (RG-57, RG-72) |\n| `unknown-tag` | 400 | The tag is unknown, merged or another user's (RG-74, RG-90) |\n| `image-too-large` | 413 | The image exceeds 20 MB (RG-02) |\n| `private-item` | 409 | A private item is never sent to the AI nor reanalysed (RG-12, RG-14, RG-33) |\n| `link-only-item` | 409 | An article kept from an edition whose site refuses the AI is never sent to it (RG-33, RG-125) |\n| `budget-exceeded` | 409 | The monthly AI budget is reached (RG-81) |\n| `not-ready` | 409 | The item is still being extracted (RG-33) |\n| `already-submitted` | 409 | The item is already in tonight's batch (RG-33) |\n| `analysis-busy` | 409 | Another analysis is running (RG-33) |\n| `analysis-unavailable` | 503 | No usable answer can come from the AI service (RG-33) |\n| `not-retryable` | 409 | Only a failed or analysed item can be queued again (RG-35) |\n| `name-taken` | 409 | Another category under the same parent, another content type, or another tag of the user has this normalised name: at a creation, a renaming, a move or an arrangement (RG-54, RG-72, RG-74, RG-132). Another followed topic has it (RG-126) |\n| `category-loop` | 400 | A category can be placed neither under itself nor under a category below it, by an edit or by an arrangement (RG-51, RG-132) |\n| `category-not-empty` | 409 | Only an empty category can be deleted: no live item, private ones included, and no live subcategory, proposed ones included (RG-74) |\n| `invalid-merge-target` | 400 | A category, type or tag cannot be merged into itself, nor a category into one below it, at any level (RG-74) |\n| `type-has-template` | 409 | A content type with its own template, a starting type among them, is neither merged nor deleted (RG-72) |\n| `type-not-empty` | 409 | Only a content type without any live item, of any user, private ones included, can be deleted (RG-72) |\n| `sync-expired` | 410 | The sync token or cursor is no longer valid (older than 30 days, older than a purged tombstone, from another database or a restored backup): drop the cache and sync again without a token (ADR-0035) |\n| `address-not-public` | 400 | The address of a source, or the one it leads to, is local or private (RG-27, RG-127) |\n| `unknown-feed` | 400 | A source of the body is unknown, another user's or not in the catalogue (RG-90, RG-127) |\n| `unknown-topic` | 400 | A followed topic of the body is unknown or another user's (RG-90, RG-126) |\n| `already-followed` | 409 | The proposed topic is followed already, or the user has a source at this address already (RG-126, RG-127) |\n| `no-feed` | 409 | The site answers, but no feed is found there (RG-127) |\n| `site-unreachable` | 409 | The site of a source gives no usable answer in time (RG-127) |\n| `ai-refused` | 409 | The site refuses to be read by the AI: its source cannot serve a topic, but one the catalogue proposes it for (RG-112, RG-127); or every medium of an event refuses it: it cannot be followed (RG-128) |\n| `news-limit` | 409 | 20 topics are followed, or 120 sources read (RG-126, RG-127); or 10 events are followed (RG-128) |\n| `not-implemented` | 501 | Declared in this contract, not implemented yet |\n"
   },
   "servers": [
     {
@@ -1866,7 +1866,7 @@
       "get": {
         "operationId": "listContentTypes",
         "summary": "Content types",
-        "description": "Every live content type, active and proposed, in creation order (by id), each as the sync\nanswers it, with the count of the user's live items of that type, private ones included.\nContent types are shared by every user (ADR-0022); a merged type is never answered\n(RG-57, RG-72).\n",
+        "description": "Every live content type, active and proposed, in creation order (by id), each as the sync\nanswers it, with the count of the user's live items of that type, private ones included.\nContent types are shared by every user (ADR-0022); a merged or deleted type is never\nanswered (RG-57, RG-72).\n",
         "tags": [
           "classification"
         ],
@@ -1885,6 +1885,47 @@
             "$ref": "#/components/responses/Unauthorized"
           }
         }
+      },
+      "post": {
+        "operationId": "createContentType",
+        "summary": "Create a content type",
+        "description": "Creates an `active` content type without its own template, for every user (ADR-0022, a limit\nof V1), and answers it as the sync does, `proposal_reason` null and `item_count` 0. An item\nthe analysis files under it gets a `generic` fiche (RG-57).\n\n**Key**: made by the server from the name, in lower case without accents, every run of other\ncharacters than letters and digits as one `_`, `type_` before a key that would start with a\ndigit or be shorter than two characters, 31 characters at most. A key held by a live or a\nmerged type, and `generic`, are never given: the first free suffix `_2`, `_3`… is added. The\nkey of a type deleted by hand is free at once: the type comes back with the new name and\ndescription only. The key never changes after.\n\n**Name** and **description** follow the rules of `updateContentType`. Nothing is queued for\nanalysis nor sent to the AI.\n\nRefusals, in this order: `400 about:blank` (body, forms); `409 name-taken` (a live type,\nactive or proposed, has the same normalised name, RG-54). Nothing is written then. A creation\nsent again after a lost answer answers `409 name-taken`.\n",
+        "tags": [
+          "classification"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContentTypeCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The created content type.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContentType"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`about:blank` for a body that breaks this contract (undeclared member, data after the value, wrong type, missing or null name, a name or description outside its form).",
+            "$ref": "#/components/responses/Problem"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "409": {
+            "description": "`name-taken`: another live content type has this normalised name (RG-54, RG-72).",
+            "$ref": "#/components/responses/Problem"
+          }
+        }
       }
     },
     "/api/content-types/{type_key}": {
@@ -1895,8 +1936,8 @@
       ],
       "patch": {
         "operationId": "updateContentType",
-        "summary": "Rename or accept a content type",
-        "description": "Applies `name` and `status` in one write, all or nothing: when one member is refused,\nnothing is applied. An absent member changes nothing; a body that changes nothing writes\nnothing, `updated_at` included. The key of a type never changes.\n\n**Acceptance** (RG-72): `status` `active`, or a name that differs, once trimmed, from the\nstored name trimmed, makes a proposed type `active`; `proposal_reason` is kept. An active\ntype never becomes proposed again. Any type, active or proposed, can be renamed.\n\n**Name** (RG-09, RG-72): trimmed, 1 to 40 characters on one line, with at least one\nvisible one. Another live type, active or proposed, with the same normalised name (RG-54)\nanswers `409 name-taken`, checked only when the name really changes: sending the current\nname never answers `409`. A merged type's name is free.\n\nContent types are shared by every user (ADR-0022): accepting or renaming a type holds for\nevery one of them, a limit of V1.\n\nRefusals, in this order: `400 about:blank` (malformed key, body, forms); `404` (the type\nis unknown, merged or purged); `409 name-taken`. Nothing is written then.\n",
+        "summary": "Rename, describe or accept a content type",
+        "description": "Applies `name`, `description` and `status` in one write, all or nothing: when one member is\nrefused, nothing is applied. An absent member changes nothing; a body that changes nothing\nwrites nothing, `updated_at` included. The key of a type never changes.\n\n**Acceptance** (RG-72): `status` `active`, or a name that differs, once trimmed, from the\nstored name trimmed, makes a proposed type `active`; `proposal_reason` is kept. An active\ntype never becomes proposed again. Any type, active or proposed, can be renamed and\ndescribed. Describing a type does not accept it.\n\n**Name** (RG-09, RG-72): trimmed, 1 to 40 characters on one line, with at least one\nvisible one. Another live type, active or proposed, with the same normalised name (RG-54)\nanswers `409 name-taken`, checked only when the name really changes: sending the current\nname never answers `409`. A merged or deleted type's name is free.\n\n**Description** (RG-09, RG-57): the sentence that tells the AI when to choose this type,\ntrimmed, 200 characters at most, without control character but line breaks and tabs, nor\nU+2028 or U+2029. Null or blank, it is cleared.\n\nContent types are shared by every user (ADR-0022): accepting, renaming or describing a type\nholds for every one of them, a limit of V1.\n\nRefusals, in this order: `400 about:blank` (malformed key, body, forms); `404` (the type\nis unknown, merged, deleted or purged); `409 name-taken`. Nothing is written then.\n",
         "tags": [
           "classification"
         ],
@@ -1922,7 +1963,7 @@
             }
           },
           "400": {
-            "description": "`about:blank` for a malformed key or a body that breaks this contract (undeclared member, data after the value, wrong type, `{}`, null for `name` or `status`, another status than `active`, a name outside its form).",
+            "description": "`about:blank` for a malformed key or a body that breaks this contract (undeclared member, data after the value, wrong type, `{}`, null for `name` or `status`, another status than `active`, a name or description outside its form).",
             "$ref": "#/components/responses/Problem"
           },
           "401": {
@@ -1936,6 +1977,32 @@
             "$ref": "#/components/responses/Problem"
           }
         }
+      },
+      "delete": {
+        "operationId": "deleteContentType",
+        "summary": "Delete an empty content type",
+        "description": "Deletes for good, for every user, a content type, active or proposed, without its own\ntemplate and without any live item of any user, private ones included: an item never loses\nits type by a deletion, merging is what empties a type (RG-72). Only a tombstone that keeps\nthe key stays for the sync, purged after 30 days (RG-79). The deleted type leads nowhere: its\nkey is free at once, for a creation as for a proposal of the AI (RG-57).\n\nRefusals, in this order: `400 about:blank` (malformed key); `404` (the type is unknown or\npurged); `409 type-has-template`; `409 type-not-empty`, which says nothing of who holds the\nitem. Nothing is written then. A type already deleted or merged, and not purged yet, answers\n`204` and writes nothing.\n",
+        "tags": [
+          "classification"
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted, now or before."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "description": "`type-has-template`, `type-not-empty`.",
+            "$ref": "#/components/responses/Problem"
+          }
+        }
       }
     },
     "/api/content-types/{type_key}/merge": {
@@ -1946,8 +2013,8 @@
       ],
       "post": {
         "operationId": "mergeContentType",
-        "summary": "Merge a proposed content type into another",
-        "description": "Moves every live item of the proposed type, of every user, private ones included, to the\ntarget, active or proposed, then deletes the type, in one write, all or nothing (RG-72).\nIt cannot be undone.\n\n- The target keeps its name and status. The fiche, the processing status, the pin, the\n  annotations, the reading status and position, the analysis date and the corrections by\n  hand of each item do not change: a type corrected by hand stays locked, on the target\n  (RG-61). **Nothing is queued** for analysis: an item keeps its generic fiche until a\n  reanalysis asked by hand (RG-63). No item comes back to the review (RG-70).\n- Content types are shared by every user (ADR-0022): the items of every user move, a\n  limit of V1; the answer counts the user's items only.\n- The merged type leaves a tombstone that keeps its key and its target. As long as it\n  exists (30 days), an answer of the AI that chooses or proposes that key is filed under\n  the live type its merges end at, with its generic fiche, without an attempt counted\n  (RG-57).\n\nRefusals, in this order: `400 about:blank` (malformed key, body); `404` (the type is\nunknown or purged); a merge sent again (below); `400 invalid-merge-target` (into itself);\n`400 unknown-content-type` (the target is unknown or merged); `409 type-not-proposed`\n(the type is active). Nothing is written then.\n\n**Sent again**: a type already merged, and not purged yet, merged into a type whose\nmerges end where its own end answers `200` with that final type and writes nothing; into\nany other type, `404`.\n",
+        "summary": "Merge a content type without its own template into another",
+        "description": "Moves every live item of a type without its own template, active or proposed, of every user,\nprivate ones included, to the target, active or proposed, then deletes the type, in one\nwrite, all or nothing (RG-72). It cannot be undone.\n\n- The target keeps its name and status. The fiche, the processing status, the pin, the\n  annotations, the reading status and position, the analysis date and the corrections by\n  hand of each item do not change: a type corrected by hand stays locked, on the target\n  (RG-61). **Nothing is queued** for analysis: an item keeps its fiche until a reanalysis\n  asked by hand (RG-63). No item comes back to the review (RG-70).\n- Content types are shared by every user (ADR-0022): the items of every user move, a\n  limit of V1; the answer counts the user's items only.\n- The merged type leaves a tombstone that keeps its key and its target. As long as it\n  exists (30 days), an answer of the AI that chooses or proposes that key is filed under\n  the live type its merges end at, with its generic fiche, without an attempt counted\n  (RG-57).\n\nRefusals, in this order: `400 about:blank` (malformed key, body); `404` (the type is\nunknown or purged); a merge sent again (below); `400 invalid-merge-target` (into itself);\n`400 unknown-content-type` (the target is unknown, deleted or merged); `409\ntype-has-template` (the type has its own template, a starting type among them). Nothing is\nwritten then.\n\n**Sent again**: a type already merged, and not purged yet, merged into a type whose\nmerges end where its own end answers `200` with that final type and writes nothing; into\nany other type, `404`.\n",
         "tags": [
           "classification"
         ],
@@ -1983,7 +2050,7 @@
             "$ref": "#/components/responses/NotFound"
           },
           "409": {
-            "description": "`type-not-proposed`.",
+            "description": "`type-has-template`.",
             "$ref": "#/components/responses/Problem"
           }
         }
@@ -2483,7 +2550,7 @@
       },
       "ContentTypeKey": {
         "type": "string",
-        "description": "Key of a content type, in English snake_case (`tech_article`, `recipe`…).",
+        "description": "Key of a content type, in snake_case (`tech_article`, `recipe`…); made by the server from its name for a type the user creates. It never changes.",
         "pattern": "^[a-z][a-z0-9_]{1,30}$",
         "examples": [
           "recipe"
@@ -3776,6 +3843,7 @@
         "required": [
           "key",
           "name",
+          "description",
           "status",
           "has_template",
           "proposal_reason",
@@ -3788,6 +3856,13 @@
           "name": {
             "type": "string",
             "description": "Name shown in the app, in French."
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "When to use this type, written by the user; null, none. Given to the AI (RG-52, RG-57)."
           },
           "status": {
             "$ref": "#/components/schemas/ProposalStatus"
@@ -3821,6 +3896,29 @@
           }
         }
       },
+      "ContentTypeCreate": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40,
+            "description": "1 to 40 characters after trimming (RG-09), on one line, with at least one visible one (RG-72). The server makes the key from it."
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 200,
+            "description": "200 characters at most after trimming (RG-09); blank or null, none. Given to the AI (RG-52, RG-57)."
+          }
+        }
+      },
       "ContentTypePatch": {
         "type": "object",
         "additionalProperties": false,
@@ -3831,6 +3929,14 @@
             "minLength": 1,
             "maxLength": 40,
             "description": "1 to 40 characters after trimming (RG-09), on one line, with at least one visible one (RG-72). Never changes the key."
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 200,
+            "description": "200 characters at most after trimming (RG-09); blank or null clears it. Given to the AI (RG-52, RG-57)."
           },
           "status": {
             "type": "string",
@@ -5713,7 +5819,7 @@
       },
       "KeyTombstone": {
         "type": "object",
-        "description": "A deleted (merged) content type; its id is its key.",
+        "description": "A deleted or merged content type; its id is its key.",
         "required": [
           "id",
           "deleted_at"

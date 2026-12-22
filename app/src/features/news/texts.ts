@@ -120,9 +120,6 @@ export const formTexts = {
   untick: 'Ses sources, décoche celles que tu ne veux pas',
   nameTaken: 'Un autre thème porte déjà ce nom.',
   placeholder: "Ce que tu veux lire, et ce que tu n'aimerais pas",
-  abandon: 'Abandonner tes changements ?',
-  abandonVerb: 'Abandonner',
-  goOn: 'Continuer',
 } as const;
 
 /** The sheet of a source: added, or given another address. */

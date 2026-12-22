@@ -38,7 +38,7 @@ const target = (name: string) =>
   targets().getByRole('button', { name: new RegExp(`^${name}(, dans .+)?, \\d+ éléments?$`) });
 const lastAlert = () => alertsShown().at(-1);
 
-describe('A merge chooses a valid target, then asks for confirmation', () => {
+describe('A merge offers its valid targets, then asks for confirmation', () => {
   test('The category targets leave out what is impossible', async () => {
     await showShelves({
       content: {
@@ -206,7 +206,7 @@ describe('A merge chooses a valid target, then asks for confirmation', () => {
     );
   });
 
-  test('A type merge says the fiches stay generic', async () => {
+  test('A type merge says the fiches keep their format', async () => {
     const app = await showShelves({
       content: {
         contentTypes: [
@@ -223,7 +223,7 @@ describe('A merge chooses a valid target, then asks for confirmation', () => {
     expect(lastAlert()).toMatchObject({
       title: 'Fusionner le type « Guide vidéo » dans « Tuto » ?',
       message:
-        "Ses 4 éléments y passent. Leurs fiches restent génériques jusqu'à une réanalyse. Une fusion ne s'annule pas.",
+        "Ses 4 éléments y passent. Leurs fiches gardent leur format jusqu'à une réanalyse. Une fusion ne s'annule pas.",
     });
     await pressAlertButton('Fusionner');
     await settle();
@@ -264,9 +264,35 @@ describe('A merge chooses a valid target, then asks for confirmation', () => {
   });
 });
 
-describe('A refusal of the server is said', () => {
-  test('A type accepted meanwhile is not merged', async () => {
-    const detail = 'Seul un type de contenu proposé peut être fusionné.';
+describe('An empty type is deleted after a confirmation', () => {
+  test('A created type is merged from the shelves', async () => {
+    const app = await showShelves({
+      content: {
+        contentTypes: [
+          aContentType('podcast', 'Podcast', { has_template: false }),
+          aContentType('tutorial', 'Tuto'),
+        ],
+        items: items(2, { content_type: 'podcast' }),
+      },
+    });
+    app.writes.answer(writeAnswers.ok(aContentType('tutorial', 'Tuto')));
+
+    await chooseAction(row('Podcast'), 'Fusionner dans…');
+    expect(offered()).toEqual(['Tuto']);
+    await press(target('Tuto'));
+    await pressAlertButton('Fusionner');
+    await settle();
+
+    expect(sent(app)).toEqual([
+      ['POST', '/api/content-types/podcast/merge', { target_key: 'tutorial' }],
+    ]);
+    expect(app.pathname()).toBe('/library');
+  });
+});
+
+describe('A refused gesture says why', () => {
+  test('A type given its own template meanwhile is not merged', async () => {
+    const detail = 'Un type qui a son propre format ne se fusionne pas et ne se supprime pas.';
     const app = await showShelves({
       content: {
         contentTypes: [
@@ -275,7 +301,7 @@ describe('A refusal of the server is said', () => {
         ],
       },
     });
-    app.writes.answer(writeAnswers.problem(409, 'urn:hippo:problem:type-not-proposed', detail));
+    app.writes.answer(writeAnswers.problem(409, 'urn:hippo:problem:type-has-template', detail));
 
     await chooseAction(row('Guide vidéo'), 'Fusionner dans…');
     await press(target('Tuto'));
@@ -323,13 +349,14 @@ describe('A merge whose answer is lost can be sent again as is', () => {
   });
 });
 
-describe('An unknown merge or category link', () => {
+describe('An unknown merge, category or type link', () => {
   test('opens the shelves', async () => {
     for (const url of [
       '/merge/folder/1',
       '/merge/category/abc',
       '/merge/type/Bad-Key',
       '/category/0',
+      '/type/edit/Bad-Key',
     ]) {
       const app = await renderApp({ content: {}, initialUrl: url });
       // As `/filter/unknown` (navigation.test.tsx): the path, not the native bar, is checked.
@@ -346,7 +373,7 @@ describe('An unknown merge or category link', () => {
     expect(offered()).toEqual(['kubernetes']);
   });
 
-  test('a type that is not proposed offers no target', async () => {
+  test('A type with its own template says it does not merge', async () => {
     const app = await renderApp({
       content: {
         contentTypes: [
@@ -359,7 +386,8 @@ describe('An unknown merge or category link', () => {
 
     expect(app.pathname()).toBe('/merge/type/tutorial');
     expect(screen.queryByTestId('merge-targets')).toBeNull();
-    expect(screen.getByText("Ce type n'existe plus.")).toBeVisible();
+    expect(screen.getByText('Ce type a son propre format : il ne se fusionne pas.')).toBeVisible();
+    expect(screen.queryByText("Ce type n'existe plus.")).toBeNull();
   });
 });
 

@@ -12,7 +12,7 @@ import (
 
 // itemCoversVersion is the number of *_item_covers.sql: the one place of this file to change when the
 // migration is renumbered (with latestVersion, for the whole package).
-const itemCoversVersion = 32
+const itemCoversVersion = 33
 
 // TestMigrationItemCovers checks the migration of the covers (RG-147, item-covers design D1), on the
 // pinned driver.
