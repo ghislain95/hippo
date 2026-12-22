@@ -4,6 +4,7 @@
 import { act, screen } from 'expo-router/testing-library';
 import { AppState } from 'react-native';
 
+import { busyCopy } from '@/features/classification/__fixtures__/followedItem';
 import { anAnalysedItem, genericExample, openFiche } from '@/features/fiche/__fixtures__/fiche';
 import { anItem, lastPage, type Item } from '@/features/offline/__fixtures__/builders';
 import { answers } from '@/features/offline/__fixtures__/fakeServer';
@@ -117,6 +118,29 @@ describe('Opening a fiche to read starts its reading', () => {
     await settle();
 
     expect(progressBodies(app)).toEqual([]);
+  });
+
+  test('Opened again before the copy has its last position, the fiche keeps it', async () => {
+    const item = anAnalysedItem(genericExample(), { title: 'Conférence Go' });
+    const app = await openFiche([inProgress(0.4, { title: 'Une autre' }), item], {
+      writes: (writes) => {
+        writes.networkOff = true;
+      },
+    });
+    await goBack();
+    const free = busyCopy(app);
+    await press(row('Conférence Go'));
+    await layOutFiche({ templateBottom: TEMPLATE_BOTTOM });
+    await scrollFiche(at(0.5));
+    await goBack();
+
+    await press(row('Conférence Go'));
+    await settle();
+
+    expect((await app.queue.pendingFor(item.id)).map(({ body }) => body)).toEqual([
+      { read_progress: 0.5 },
+    ]);
+    await free();
   });
 
   test('Opening an item without fiche records nothing', async () => {

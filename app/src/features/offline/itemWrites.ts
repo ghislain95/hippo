@@ -17,6 +17,8 @@ export type ItemWrites = {
   setContentType(itemId: string, key: string): Promise<void>;
   /** Names already normalised and checked (RG-58), five at most. */
   setTags(itemId: string, names: readonly string[]): Promise<void>;
+  /** A fiche to read is opened (RG-75); nothing when the queue already knows how far it was read. */
+  startReading(itemId: string, analyzedAt: string): Promise<void>;
   /**
    * A position measured on the fiche analysed at `analyzedAt`: only a fiche records one (RG-76);
    * `notify: false` keeps the screens around
@@ -51,6 +53,8 @@ export function createItemWrites(engine: SyncEngine): ItemWrites {
       engine.writeItem(itemId, (queue, ms) => queue.setContentType(itemId, key, ms), notified),
     setTags: (itemId, names) =>
       engine.writeItem(itemId, (queue, ms) => queue.setTags(itemId, names, ms), notified),
+    startReading: (itemId, analyzedAt) =>
+      engine.writeItem(itemId, (queue, ms) => queue.startReading(itemId, analyzedAt, ms), notified),
     recordPosition: (itemId, position, analyzedAt, options) =>
       engine.writeItem(
         itemId,
