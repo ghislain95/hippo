@@ -1,5 +1,6 @@
-import { Pressable, StyleSheet } from 'react-native';
+import { StyleSheet } from 'react-native';
 
+import { Pressable } from './motion/Pressable';
 import { useAccessibilityTextSize } from './textScale';
 import { ThemedText } from './ThemedText';
 import { useTheme } from './theme/useTheme';

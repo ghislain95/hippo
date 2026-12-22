@@ -3,7 +3,6 @@ import { useHeaderHeight } from 'expo-router/react-navigation';
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import {
   Linking,
-  Pressable,
   StyleSheet,
   View,
   type LayoutChangeEvent,
@@ -25,6 +24,7 @@ import { useKeptPages } from '@/features/offline/useKept';
 import { firstEditionDay } from '@/ui/dates';
 import { headerIcon } from '@/ui/headerIcon';
 import { Icon } from '@/ui/Icon';
+import { Pressable } from '@/ui/motion/Pressable';
 import { Notice } from '@/ui/Notice';
 import { Screen } from '@/ui/Screen';
 import { ScrollToTop } from '@/ui/ScrollToTop';

@@ -1,10 +1,11 @@
 import { useRouter } from 'expo-router';
 import { memo } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import type { LibraryEntry } from '@/features/offline/queries';
 import { CategoryIcon } from '@/ui/CategoryIcon';
 import { Icon } from '@/ui/Icon';
+import { Pressable } from '@/ui/motion/Pressable';
 import { useAccessibilityTextSize } from '@/ui/textScale';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';

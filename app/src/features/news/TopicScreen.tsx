@@ -1,9 +1,10 @@
 import { useNavigation, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 
 import { confirm } from '@/features/classification/dialogs';
 import { ChoiceSegment, type SegmentOption } from '@/ui/ChoiceSegment';
+import { Pressable } from '@/ui/motion/Pressable';
 import { RowGroup } from '@/ui/RowGroup';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';

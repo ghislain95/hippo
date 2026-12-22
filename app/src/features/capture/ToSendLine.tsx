@@ -4,7 +4,6 @@ import {
   ActionSheetIOS,
   ActivityIndicator,
   Alert,
-  Pressable,
   StyleSheet,
   View,
 } from 'react-native';
@@ -12,6 +11,7 @@ import {
 import type { CaptureToSend } from '@/features/offline/captures';
 import { useCaptureActions } from '@/features/offline/useCaptures';
 import { Icon, type IconName } from '@/ui/Icon';
+import { Pressable } from '@/ui/motion/Pressable';
 import { ThemedText } from '@/ui/ThemedText';
 import { useAccessibilityTextSize } from '@/ui/textScale';
 import { useTheme } from '@/ui/theme/useTheme';
