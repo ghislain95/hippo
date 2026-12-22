@@ -6,32 +6,32 @@ Tests first: each scenario is one test, written, seen failing, then made to pass
 
 ## 1. Rules, contract and table
 
-- [ ] 1.1 `docs/metier.md`: RG-50, RG-51, RG-60, RG-74, RG-91, word for word from `design.md`. `docs/glossary.md`: section « Vocabulary ». `docs/backlog.md`: E9-09. ADR-0052, its line in the index and the status of ADR-0010 are written. Verify `make check-docs`.
-- [ ] 1.2 `api/openapi.yaml` 0.24.0: `secondary_category_ids` on `Item`, `ItemSummary` and `ItemPatch`, the texts of `category_id`, of the `category` filter and of `CorrectedField`, the problem type `no-main-category`. `make generate`, `make lint-api`, `make check-generated`; the app's fixtures of an item take `secondary_category_ids: []`.
-- [ ] 1.3 `store/migrations/00033_item_categories.sql` (D1) and `latestVersion`; a migration test: a base of version 32 keeps its items, no `change_seq` moves; a row naming a category of another user is refused by the database.
+- [x] 1.1 `docs/metier.md`: RG-50, RG-51, RG-60, RG-74, RG-91, word for word from `design.md`. `docs/glossary.md`: section « Vocabulary ». `docs/backlog.md`: E9-09. ADR-0052, its line in the index and the status of ADR-0010 are written. Verify `make check-docs`.
+- [x] 1.2 `api/openapi.yaml` 0.24.0: `secondary_category_ids` on `Item`, `ItemSummary` and `ItemPatch`, the texts of `category_id`, of the `category` filter and of `CorrectedField`, the problem type `no-main-category`. `make generate`, `make lint-api`, `make check-generated`; the app's fixtures of an item take `secondary_category_ids: []`.
+- [x] 1.3 `store/migrations/00033_item_categories.sql` (D1) and `latestVersion`; a migration test: a base of version 32 keeps its items, no `change_seq` moves; a row naming a category of another user is refused by the database.
 
 ## 2. Backend: give and read
 
-- [ ] 2.1 Failing tests: every scenario of `item-editing`; « A listed item… » and « Filter by category finds the items it is another category of » (`item-reading`); « An item in several categories counts once… » (`offline-sync`). Unit table of the rule of D2.
-- [ ] 2.2 `store/item_categories.go`; `ItemEdit.SecondaryCategoryIDs`, `planEdit`, `ErrNoMainCategory` (D2); checks in `editing`; mapping and problem in `httpapi`; the member read in the detail, the list, the review and the sync.
-- [ ] 2.3 The filter of `listQuery` and the count of `syncCategoriesSelect` (D3). Tests of 2.1 green; `updateItem` of the isolation sweep sends the other user's category among the others.
+- [x] 2.1 Failing tests: every scenario of `item-editing`; « A listed item… » and « Filter by category finds the items it is another category of » (`item-reading`); « An item in several categories counts once… » (`offline-sync`). Unit table of the rule of D2.
+- [x] 2.2 `store/item_categories.go`; `ItemEdit.SecondaryCategoryIDs`, `planEdit`, `ErrNoMainCategory` (D2); checks in `editing`; mapping and problem in `httpapi`; the member read in the detail, the list, the review and the sync.
+- [x] 2.3 The filter of `listQuery` and the count of `syncCategoriesSelect` (D3). Tests of 2.1 green; `updateItem` of the isolation sweep sends the other user's category among the others.
 
 ## 3. Backend: merge, delete, export
 
-- [ ] 3.1 Failing tests: the four new scenarios of `category-management`, « A merge comes with the items it is another category of », « A deleted item leaves its other categories empty », the two of `markdown-export`; the property test of the merges with other categories.
-- [ ] 3.2 `itemMoves` and `moveItems`, `DeleteCategory`, `DeleteItem`, `purgeItemCategories`, `purgeCategories` (D4), with a unit test of the purge on a tombstone still referenced.
-- [ ] 3.3 `ExportItem.SecondaryCategoryIDs`, `other_categories` (D5). Tests of 3.1 green.
+- [x] 3.1 Failing tests: the four new scenarios of `category-management`, « A merge comes with the items it is another category of », « A deleted item leaves its other categories empty », the two of `markdown-export`; the property test of the merges with other categories.
+- [x] 3.2 `itemMoves` and `moveItems`, `DeleteCategory`, `DeleteItem`, `purgeItemCategories`, `purgeCategories` (D4), with a unit test of the purge on a tombstone still referenced.
+- [x] 3.3 `ExportItem.SecondaryCategoryIDs`, `other_categories` (D5). Tests of 3.1 green.
 
 ## 4. Backend: nothing for the AI
 
-- [ ] 4.1 The two scenarios of `classification`: they pass without any code; if one does not, stop and say so.
-- [ ] 4.2 `docs/spec-v1.md`: data model, `PATCH /api/items`, sync, export, merge; `docs/dev/conventions-backend.md` if it lists the tables read by `user_id`. `make check-backend`, `code-reviewer` on the slice, then the commit.
+- [x] 4.1 The two scenarios of `classification`: they pass without any code; if one does not, stop and say so.
+- [x] 4.2 `docs/spec-v1.md`: data model, `PATCH /api/items`, sync, export, merge; `docs/dev/conventions-backend.md` if it lists the tables read by `user_id`. `make check-backend`, `code-reviewer` on the slice, then the commit. Reviewed on 22 December 2026: nothing blocking, findings settled.
 
 # App
 
 ## 5. App: one tree brick
 
-- [ ] 5.1 `CategoryTree`, `ShelfRow`, the unfolding and `shownRows` moved to `features/classification/tree/` (D8), the shelves on top of them. No test of `library-shelves` changes but its imports. One commit, nothing else in it.
+- [ ] 5.1 `CategoryTree`, `ShelfRow`, the unfolding and `shownRows` moved to `features/classification/tree/` (D8), the shelves on top of them. No test of `library-shelves` changes but its imports.
 
 ## 6. App: copy and queue
 

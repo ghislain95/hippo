@@ -207,6 +207,17 @@ func TestSyncCategoryChanges(t *testing.T) {
 		assertMembers(t, row(t, p.Categories, idKey(film)), map[string]any{"parent_id": float64(dev)})
 	})
 
+	t.Run("A merge comes with the items it is another category of", func(t *testing.T) {
+		f := newFixture(t)
+		ia, k8s, kubernetes := f.categoryID(t, "IA"), f.under(t, 0, "K8s"), f.under(t, 0, "Kubernetes")
+		id := f.filedAlso(t, ia, k8s)
+		_, token := f.fullSync(t)
+		f.merged(t, k8s, kubernetes)
+		p := f.syncOK(t, testToken, params("sync_token", token))
+		wantIDs(t, "entries", p.entries(), "items:"+id, "deleted.categories:"+idKey(k8s))
+		wantCategories(t, row(t, p.Items, id), ia, kubernetes)
+	})
+
 	t.Run("A target made active comes", func(t *testing.T) {
 		f := newFixture(t)
 		cuisine, root := f.categoryID(t, "Cuisine"), f.proposedCategory(t, "Recettes", nil)

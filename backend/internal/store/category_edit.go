@@ -272,8 +272,8 @@ func writeChangedDisplays(ctx context.Context, tx *sql.Tx, userID string, before
 // DeleteCategory deletes the category id of userID for good, in one write transaction (E4-07,
 // RG-74, manage-categories design D6, D7): the row stays as a tombstone without content until the
 // purge (writeCategoryTombstone). It tells whether it deleted it, and returns ErrCategoryNotEmpty, writing nothing, while the
-// category holds a live item of the user, private ones included, or a live subcategory, proposed
-// ones included. A category already deleted or merged, and not purged yet, is false without error
+// category holds a live item of the user, private ones and those it is only another category of
+// included, or a live subcategory, proposed ones included. A category already deleted or merged, and not purged yet, is false without error
 // and writes nothing; an unknown, purged or another user's one is ErrNotFound (RG-90).
 func (s *Store) DeleteCategory(ctx context.Context, userID string, id int64) (bool, error) {
 	tx, err := s.db.BeginTx(ctx, nil)
@@ -295,8 +295,10 @@ func (s *Store) DeleteCategory(ctx context.Context, userID string, id int64) (bo
 	}
 	var hasItems bool
 	if err := tx.QueryRowContext(ctx,
-		`SELECT EXISTS (SELECT 1 FROM items WHERE user_id = ? AND category_id = ? AND deleted_at IS NULL)`,
-		userID, id).Scan(&hasItems); err != nil {
+		`SELECT EXISTS (SELECT 1 FROM items WHERE user_id = ? AND category_id = ? AND deleted_at IS NULL)
+		     OR EXISTS (SELECT 1 FROM item_categories ic JOIN items i ON i.id = ic.item_id AND i.user_id = ic.user_id
+		                 WHERE ic.user_id = ? AND ic.category_id = ? AND i.deleted_at IS NULL)`,
+		userID, id, userID, id).Scan(&hasItems); err != nil {
 		return false, fmt.Errorf("delete category %d: %w", id, err)
 	}
 	hasChildren, err := hasSubcategories(ctx, tx, userID, id)

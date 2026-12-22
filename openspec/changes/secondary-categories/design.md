@@ -50,9 +50,17 @@ The model of `item_tags` (00007): the pair of foreign keys refuses a category of
 2. others = the ones sent, as a set, else the current ones; main is left out;
 3. without a main: others sent and not empty → `ErrNoMainCategory`; else none.
 
-Every id sent is checked first (`checkCategoryOf`, `ErrUnknownCategory`). A result different from the current one, on either side, adds `category` to `user_edited` once and advances the sequence once. `editing` refuses null and more than 50 ids (`400 about:blank`): a bound against an absurd body, not a rule.
+Every id sent is checked first (`checkCategoryOf`, `ErrUnknownCategory`). A result different from the current one, on either side, adds `category` to `user_edited` once and advances the sequence once. A null member, an id below 1 (a null in the list is read as 0) and more than 50 ids break the contract (`400 about:blank`); 50 is a bound against an absurd body, not a rule.
 
-An analysis changes nothing here: it writes `category_id` only when `category` is not locked, and until `analysis-prompt-13` an item with others was always corrected by hand, so is always locked.
+An analysis changes nothing here. `writeAnalysis` (`results.go`) writes `category_id` alone, without `newFiling`, only when `category` is not in `user_edited`. The invariants of D1 hold because an item with others was given them by hand, so is locked, until `analysis-prompt-13`.
+
+**What `analysis-prompt-13` will have to do**, once an analysis gives several categories (RG-50):
+
+1. Take three at most, the main one included: a check of the response, not of the store, which has no limit.
+2. Resolve every one first: the final target of a merged category (`checkCategory`), the existing category of the same name for a proposed one (`resolveProposedCategory`). Two answers can end at the same category, and one of the others at the main one: `newFiling` comes after this, on the final ids, never on those of the answer.
+3. Call `replaceSecondaryCategories` even with an empty list: a reanalysis that gives the main one alone must erase the others the former analysis gave. Otherwise they stay, and one of them can be the new main one.
+4. Keep one lock: `category` in `user_edited` covers the main one and the others (RG-60, RG-61). Locked, neither is written.
+5. Write the main one and the others in the transaction of the result, with the one `change_seq` the item gets there.
 
 ### D3. Reads: main or other, in the subtree, once
 
@@ -60,15 +68,25 @@ Both filters and the server's count share one form, the subtree being computed o
 
 ```sql
 WITH RECURSIVE under(id) AS (…)
-… i.category_id IN (SELECT id FROM under)
-  OR i.id IN (SELECT ic.item_id FROM item_categories ic WHERE ic.user_id = i.user_id AND ic.category_id IN (SELECT id FROM under))
+… (i.user_id = :user AND i.category_id IN (SELECT id FROM under))
+  OR (i.user_id = :user AND i.id IN (SELECT ic.item_id FROM item_categories ic WHERE ic.user_id = :user AND ic.category_id IN (SELECT id FROM under)))
 ```
 
-A condition on `items`, never a join: an item comes and counts once, and the cursor pages, the pinned first and the search do not change. À trier stays `category_id IS NULL`.
+A condition on `items` (`filedUnder`, `reading.go`), never a join: an item comes and counts once, and the cursor pages, the pinned first and the search do not change. À trier stays `category_id IS NULL`.
+
+The user stands on both sides of the `OR` and nowhere else in the query, and `:user` is a placeholder or a column of the outer query, not `i.user_id`. Written in front of the `OR`, alone as first drawn here or in addition, it makes SQLite read every item of the user; in the form above it searches each side by its index. Measured on the Mac, 5,000 items of 15 KB:
+
+| Query | User in front of the `OR` | On both sides only |
+| --- | --- | --- |
+| Count of 24 categories (11 ms before this change) | 3.3 s | 16 to 23 ms |
+| First page of a small category | 7.8 ms | 2.7 ms |
+| First page of a category holding most of the items | 19 ms | 20 ms |
+
+So `listQuery` names the user once and for all: in `filedUnder` with a category, in front without one (RG-90). `TestCategoryCountQueryPlan` and `TestCategoryListQueryPlan` hold the searches, `TestCategoryListIsOfOneUser` the isolation. A search starts from its words, with a category or not.
 
 ### D4. Merge, deletion, purge
 
-- **Merge**: `itemMoves` reads the live items whose main category or one of the others is merged. For each, `into` is applied to the whole, then the rule of D2 (a set, main left out). The item is written once, with one `change_seq`, in the order of the ids, before the tombstones as today. `user_edited` does not change. The reference model of the property tests (`storetest/merges.go`) gets the others too.
+- **Merge**: `itemMoves` reads the live items whose main category or one of the others is merged. For each, `into` is applied to the whole, then the rule of D2 (a set, main left out). The item is written once, with one `change_seq`, in the order of the ids, before the tombstones as today. `user_edited` does not change. No property test of the category merges existed (`storetest/merges.go` only dates merges of types and tags in the past): `store/item_categories_test.go` brings one, a naive model of the tree, the items and the merge, written from the rules, against which it checks the categories of each item, every number, every list and what can be deleted, on random trees.
 - **Deletion of a category**: `hasItems` also looks at `item_categories` of live items.
 - **Deletion of an item**: its rows go in the same transaction. The purge gets `purgeItemCategories`, and `purgeCategories` one more `NOT EXISTS`.
 

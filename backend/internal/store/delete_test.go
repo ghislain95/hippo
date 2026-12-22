@@ -3,6 +3,8 @@ package store_test
 import (
 	"context"
 	"errors"
+	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -100,6 +102,19 @@ func TestDeleteItem(t *testing.T) {
 		}
 		if _, err := e.st.Item(ctx, e.owner, item.ID); !errors.Is(err, store.ErrNotFound) {
 			t.Errorf("Item after the deletion: %v, want ErrNotFound", err)
+		}
+	})
+
+	t.Run("its other categories are deleted with it, those of another item stay", func(t *testing.T) {
+		e := newEditEnv(t)
+		ia, dev := e.categoryID(t, "IA"), e.categoryID(t, "Dev")
+		gone, kept := e.filedAlso(t, ia, dev), e.filedAlso(t, ia, dev)
+		if _, err := e.remove(t, e.owner, gone.ID); err != nil {
+			t.Fatal(err)
+		}
+		rows := slices.DeleteFunc(dumpRows(t, rawDB(t, e.path)), func(line string) bool { return !strings.HasPrefix(line, "item_categories: ") })
+		if len(rows) != 1 || !strings.Contains(rows[0], kept.ID) {
+			t.Errorf("rows left = %v, want that of the item kept", rows)
 		}
 	})
 

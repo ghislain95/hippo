@@ -39,8 +39,8 @@
 - **THEN** both answers are `400` with type `urn:hippo:problem:no-main-category`, and both items are unchanged
 
 #### Scenario: Other categories outside the contract are refused
-- **WHEN** the user sends `secondary_category_ids` null, then holding a text, then 51 ids
-- **THEN** the three answers are `400` with type `about:blank`, and the item is unchanged
+- **WHEN** the user sends, in turn, `secondary_category_ids` null alone, null beside `is_pinned`, holding a text, a null, an id below 1, then 51 ids
+- **THEN** each answer is `400` with type `about:blank`, and the item is unchanged
 
 #### Scenario: A private item is given other categories
 - **GIVEN** a private item of the user in « Maison »

@@ -144,8 +144,11 @@ func TestReview(t *testing.T) {
 			f := newFixture(t)
 			id := f.extracted(t, "a")
 			dev := f.analyse(t, id, "recipe", recipeFiche(t), "levain", "pain")
+			cuisine := f.categoryID(t, "Cuisine")
+			storetest.SetSecondaryCategories(t, f.dbPath, f.userID, id, cuisine)
 			got := row(t, f.review(t, testToken).Items, id)
-			assertMembers(t, got, map[string]any{"content_type": "recipe", "category_id": float64(dev)})
+			assertMembers(t, got, map[string]any{"content_type": "recipe"})
+			wantCategories(t, got, dev, cuisine)
 			if !reflect.DeepEqual(got["tag_ids"], f.tagIDs(t, "levain", "pain")) {
 				t.Errorf("tag_ids = %v, want levain and pain", got["tag_ids"])
 			}

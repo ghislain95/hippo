@@ -85,7 +85,8 @@ func readReview(ctx context.Context, tx *sql.Tx, userID string) (ReviewData, err
 	return data, nil
 }
 
-// reviewItems reads the live items of userID analysed after since, with their tags.
+// reviewItems reads the live items of userID analysed after since, with their tags and their other
+// categories.
 func reviewItems(ctx context.Context, tx *sql.Tx, userID string, since *time.Time) ([]Item, error) {
 	after := "" // before every date
 	if since != nil {
@@ -108,7 +109,7 @@ func reviewItems(ctx context.Context, tx *sql.Tx, userID string, since *time.Tim
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("read analysed items: %w", err)
 	}
-	if err := loadTags(ctx, tx, userID, items); err != nil {
+	if err := loadClassification(ctx, tx, userID, items); err != nil {
 		return nil, fmt.Errorf("read analysed items: %w", err)
 	}
 	return items, nil
