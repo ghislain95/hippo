@@ -12,8 +12,6 @@ export const correctTexts = {
   unsorted: 'À trier',
   /** The type and tags rows without any. */
   none: 'Aucun',
-  proposedCategory: 'Proposée',
-  proposedType: 'Proposé',
   correctionKept: "Une correction n'est jamais défaite par une réanalyse.",
   addTag: 'Ajouter un tag',
   add: 'Ajouter',

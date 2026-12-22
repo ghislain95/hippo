@@ -14,7 +14,7 @@ L'[ADR-0010](0010-categorie-unique-et-tags.md) donnait une seule catégorie à c
 - Un élément a une **catégorie principale**, celle de son sujet principal. Elle seule donne ce qui demande une seule réponse : la couleur, l'icône, le chemin et le dossier d'export.
 - Il peut être aussi dans d'autres catégories, dites **secondaires**. On le retrouve en parcourant ou en filtrant chacune, où sa ligne montre toujours sa catégorie principale.
 - **Pas de secondaire sans principale** : « À trier » veut toujours dire « sans catégorie ».
-- **L'utilisateur en ajoute sans limite.** L'IA en propose trois au plus en tout, la principale comprise (change `analysis-prompt-13`).
+- **L'utilisateur en ajoute autant qu'il veut.** Le serveur en prend 51 au plus, la principale comprise : une borne technique, que personne ne devrait rencontrer. L'IA en propose trois au plus en tout, la principale comprise (change `analysis-prompt-13`).
 - **Un élément compte une fois** par catégorie, celles qui sont au-dessus comprises : jamais deux fois dans Tech parce qu'il est dans Dev et dans IA.
 - **La principale reste `items.category_id` ; les secondaires vont dans une table à part**, `item_categories`. Aucune ligne existante n'est réécrite.
 - **Une seule correction manuelle pour l'ensemble** : changer la principale ou une secondaire verrouille la catégorie de l'élément (RG-60).

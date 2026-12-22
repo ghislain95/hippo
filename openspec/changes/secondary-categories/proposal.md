@@ -42,6 +42,7 @@ None.
 - `offline-writes`: the main category and the others are one write.
 - `item-fiche`: header, « Ranger », type from the header, « Annuler »; the category step of « Corriger ».
 - `library`, `review-screen`, `app-shell`: what a row, a card of the review and the icons show.
+- `category-arrangement`: « Ranger » is one more list in the order of the user.
 
 ## Impact
 

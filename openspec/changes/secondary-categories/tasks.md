@@ -31,24 +31,24 @@ Tests first: each scenario is one test, written, seen failing, then made to pass
 
 ## 5. App: one tree brick
 
-- [ ] 5.1 `CategoryTree`, `ShelfRow`, the unfolding and `shownRows` moved to `features/classification/tree/` (D8), the shelves on top of them. No test of `library-shelves` changes but its imports.
+- [x] 5.1 `CategoryTree`, `ShelfRow`, the unfolding and `shownRows` moved to `features/classification/tree/` (D8), the shelves on top of them. No test of `library-shelves` changes but its imports.
 
 ## 6. App: copy and queue
 
-- [ ] 6.1 Failing tests: every new scenario of `offline-cache` and `offline-writes`; `categoryTree` against a naive count on random trees; migration from a real file of version 9.
-- [ ] 6.2 `schema.ts` version 10 (live and `next`), `apply.ts`, `overlay.ts` (D6, D7).
-- [ ] 6.3 `selectionOf`, `Names.otherCategories`, `listCategoryRows` and `categoryTree` (D6), « Organiser » included; `setFiling` in `itemWrites.ts` and `WriteQueue.ts`, called by `CorrectSheet`. Tests of 6.1 green.
+- [x] 6.1 Failing tests: every new scenario of `offline-cache` and `offline-writes`; `categoryTree` against a naive count on random trees; migration from a real file of version 9.
+- [x] 6.2 `schema.ts` version 10 (live and `next`), `apply.ts`, `overlay.ts` (D6, D7).
+- [x] 6.3 `selectionOf`, `Names.otherCategories`, `listCategoryRows` and `categoryTree` (D6), « Organiser » included; `setFiling` in `itemWrites.ts` and `WriteQueue.ts`, called by `CorrectSheet`. Tests of 6.1 green.
 
 ## 7. App: Ranger, the type, Corriger
 
-- [ ] 7.1 Failing tests: every scenario of `item-fiche`, those of `library`, `review-screen` and `app-shell`; unit tests of `filing.ts` (`openFiling`, `toggle`, `makeMain`: order at the opening, order of the checks, exchange, last one unchecked, category absent from the copy).
-- [ ] 7.2 `filing.ts`, `FilingTree.tsx` (box, « Principale », « En principale », sentence of À trier, VoiceOver); the category step of `CorrectSheet` on it, from the fiche, the lists and the review alike, `CategorySheet.tsx` removed.
-- [ ] 7.3 `FilingSheet.tsx` with the types under the tree and « Nouveau type », the choice of the type alone, the two routes, the message with « Annuler » (D8).
-- [ ] 7.4 `FicheHeader`: category and type as buttons, « Aussi dans … », « Choisir un type »; « Aussi dans … » on the card of the review. Tests of 7.1 green.
+- [x] 7.1 Failing tests: every scenario of `item-fiche`, those of `library`, `review-screen` and `app-shell`; unit tests of `filing.ts` (`openFiling`, `toggle`, `makeMain`: order at the opening, order of the checks, exchange, last one unchecked, category absent from the copy).
+- [x] 7.2 `filing.ts`, `FilingTree.tsx` (box, « Principale », « En principale », sentence of À trier, VoiceOver); the category step of `CorrectSheet` on it, from the fiche, the lists and the review alike, `CategorySheet.tsx` removed.
+- [x] 7.3 `FilingSheet.tsx` with the types under the tree and « Nouveau type », the choice of the type alone, the two routes, the message with « Annuler » (D8).
+- [x] 7.4 `FicheHeader`: category and type as buttons, « Aussi dans … », « Choisir un type »; « Aussi dans … » on the card of the review. Tests of 7.1 green.
 
 ## 8. App: docs and look
 
-- [ ] 8.1 `docs/spec-v1.md` (« Application mobile », local copy version 10), `docs/dev/conventions-app.md` (the tree brick). `make check-app`, `code-reviewer`, `/web-design-guidelines` and `break-ui` (long names, five levels, ten categories, largest text) on the slice, then the commit.
+- [ ] 8.1 `docs/spec-v1.md` (« Application mobile », local copy version 10), `docs/dev/conventions-app.md` (the tree brick). `make check-app`, `code-reviewer`, `/web-design-guidelines` and `break-ui` (long names, five levels, ten categories, largest text) on the slice, then the commit. Docs and `make check-app` done on 22 December 2026; the reviews and the commit remain.
 
 ## 9. Integration checks
 

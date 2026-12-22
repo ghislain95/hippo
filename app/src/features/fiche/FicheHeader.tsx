@@ -1,10 +1,14 @@
+import type { Href } from 'expo-router';
+import type { ReactNode } from 'react';
 import { StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 
+import { alsoIn, alsoInLabel, filingHref, itemTypeHref } from '@/features/classification';
 import { categoryPath, metaParts, standingOf } from '@/features/library/itemText';
 import type { FicheEntry } from '@/features/offline/queries';
 import { Badge } from '@/ui/Badge';
 import { CategoryIcon } from '@/ui/CategoryIcon';
 import { Icon } from '@/ui/Icon';
+import { Pressable } from '@/ui/motion/Pressable';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
 
@@ -16,45 +20,79 @@ type Props = {
   showPending: boolean;
   /** Said to VoiceOver with the meta line: how far the fiche is read. */
   readLabel: string | null;
+  /** Opens a sheet of the fiche, which is not left (design D12). */
+  onOpenSheet: (href: Href) => void;
   onLayout?: (event: LayoutChangeEvent) => void;
 };
 
 /**
- * What the item is (E1): category path, or « À trier » as its card says (G3, RG-13), title, « site · type · N min », pin and lock, tags, all
- * as they stand with the pending writes (RG-11, RG-59, RG-77, RG-102).
+ * What the item is (E1): category path, or « À trier » as its card says (G3, RG-13), and the other
+ * categories, title, « site · type · N min », pin and lock, tags, all as they stand with the pending
+ * writes (RG-11, RG-50, RG-59, RG-77, RG-102). A touch on the categories opens « Ranger », one on the
+ * line of the type the choice of the type (secondary-categories design D8).
  */
-export function FicheHeader({ entry, showPending, readLabel, onLayout }: Props) {
+export function FicheHeader({ entry, showPending, readLabel, onOpenSheet, onLayout }: Props) {
   const theme = useTheme();
   const { item, category } = entry;
   const path = categoryPath(category);
+  const others = alsoIn(entry.otherCategories);
+  const { unsorted } = standingOf(item);
   const meta = metaParts(item, entry.contentTypeName).join(' · ');
+  const typeless = item.content_type === null;
+  const typeLine = typeless ? `${meta} · ${headerTexts.chooseType}` : meta;
   return (
     <View testID="fiche-header" style={{ gap: theme.spacing.sm }} onLayout={onLayout}>
-      {category !== null ? (
-        <View style={[styles.row, { gap: theme.spacing.sm }]}>
-          <CategoryIcon icon={category.icon} colour={category.color} />
-          <ThemedText size="caption" weight="semibold" style={styles.shrink}>
-            {path}
-          </ThemedText>
-        </View>
-      ) : standingOf(item).unsorted ? (
-        <View style={[styles.row, { gap: theme.spacing.sm }]}>
-          <Icon name="tray" />
-          <ThemedText size="caption" weight="semibold" color="textMuted">
-            {headerTexts.unsorted}
-          </ThemedText>
-        </View>
-      ) : null}
+      {category === null && others === null && !unsorted ? null : (
+        <HeaderLine
+          label={[
+            headerTexts.file,
+            path ?? (unsorted ? headerTexts.unsorted : null),
+            alsoInLabel(entry.otherCategories),
+          ]}
+          onPress={() => onOpenSheet(filingHref(item.id))}
+        >
+          <View style={[styles.row, { gap: theme.spacing.sm }]}>
+            {category !== null ? (
+              <CategoryIcon icon={category.icon} colour={category.color} />
+            ) : unsorted ? (
+              <Icon name="tray" />
+            ) : null}
+            <View style={styles.shrink}>
+              {path === null && !unsorted ? null : (
+                <ThemedText
+                  size="caption"
+                  weight="semibold"
+                  color={path === null ? 'textMuted' : 'text'}
+                >
+                  {path ?? headerTexts.unsorted}
+                </ThemedText>
+              )}
+              {others === null ? null : (
+                <ThemedText size="caption" color="textMuted">
+                  {others}
+                </ThemedText>
+              )}
+            </View>
+          </View>
+        </HeaderLine>
+      )}
       <ThemedText size="heading" weight="bold" accessibilityRole="header" selectable>
         {item.title}
       </ThemedText>
-      <ThemedText
-        size="callout"
-        color="textMuted"
-        accessibilityLabel={readLabel === null ? undefined : `${meta}, ${readLabel}`}
+      <HeaderLine
+        label={[headerTexts.type, typeLine, readLabel]}
+        onPress={() => onOpenSheet(itemTypeHref(item.id))}
       >
-        {meta}
-      </ThemedText>
+        <ThemedText size="callout" color="textMuted">
+          {meta}
+          {typeless ? ' · ' : null}
+          {typeless ? (
+            <ThemedText size="callout" color="accent">
+              {headerTexts.chooseType}
+            </ThemedText>
+          ) : null}
+        </ThemedText>
+      </HeaderLine>
       {showPending ? (
         <ThemedText size="caption" color="warning" weight="semibold">
           {pendingLine(entry.pendingCount)}
@@ -77,6 +115,38 @@ export function FicheHeader({ entry, showPending, readLabel, onLayout }: Props) 
   );
 }
 
+type LineProps = {
+  /** What VoiceOver reads: the gesture, then what the line shows. */
+  label: (string | null | undefined)[];
+  onPress: () => void;
+  children: ReactNode;
+};
+
+/** A line of the header that opens a sheet, with its chevron after its text. */
+function HeaderLine({ label, onPress, children }: LineProps) {
+  const theme = useTheme();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label.filter(Boolean).join(', ')}
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.row,
+        styles.line,
+        {
+          gap: theme.spacing.xs,
+          minHeight: theme.sizes.target,
+          borderRadius: theme.radius.control,
+          backgroundColor: pressed ? theme.colors.border : 'transparent',
+        },
+      ]}
+    >
+      <View style={styles.shrink}>{children}</View>
+      <Icon name="chevron.right" />
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
   row: {
     alignItems: 'center',
@@ -84,6 +154,10 @@ const styles = StyleSheet.create({
   },
   wrap: {
     flexWrap: 'wrap',
+  },
+  line: {
+    alignSelf: 'flex-start',
+    maxWidth: '100%',
   },
   shrink: {
     flexShrink: 1,

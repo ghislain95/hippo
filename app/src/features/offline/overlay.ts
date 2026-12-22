@@ -1,6 +1,7 @@
 import type { components } from '@/api/schema.gen';
 import { writeItemRow } from '@/features/offline/apply';
 import type { CacheExecutor } from '@/features/offline/db/CacheDb';
+import { otherCategoryIds } from '@/features/offline/itemCategories';
 import type { QueuedWrite } from '@/features/offline/queue/WriteQueue';
 import { nextReading, type ReadingState, type ReadingWrite } from '@/features/offline/reading';
 import { tablesOf, type CopyTarget } from '@/features/offline/schema';
@@ -12,7 +13,7 @@ export type Overlay = { shown: Item; extraTagNames: string[] };
 
 /**
  * The server's item with its writes of the queue applied in `seq` order, pending and accepted
- * alike (item-fiche design D5): pin, annotations, category, type, tags (each name to the id of
+ * alike (item-fiche design D5): pin, annotations, categories, type, tags (each name to the id of
  * the copy's tag of that exact name, a name without tag kept apart), and the reading as the
  * server will compute it (RG-75, `nextReading`), dated when the write was made. A position
  * measured on another fiche than the item's (another analysis date) is ignored (RG-62). Pure;
@@ -42,6 +43,12 @@ export function overlayItem(
         if (write.body.category_id !== undefined) {
           shown.category_id = write.body.category_id;
         }
+        // As the server does (secondary-categories design D2): a write of an older app, without the
+        // others, keeps them.
+        if (write.body.secondary_category_ids !== undefined) {
+          shown.secondary_category_ids = write.body.secondary_category_ids;
+        }
+        shown.secondary_category_ids = otherCategoryIds(shown);
         break;
       case 'content_type':
         if (write.body.content_type !== undefined) {

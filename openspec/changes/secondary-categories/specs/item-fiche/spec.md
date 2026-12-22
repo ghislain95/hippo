@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: An item is filed from its fiche
-Touching the category of the header, « À trier » included, or « Aussi dans », SHALL open the sheet « Ranger » of the item, for any item of the copy, private ones included. Each change made in it SHALL be saved at once, with or without network, and the sheet SHALL stay open until it is closed (RG-13, RG-50, RG-60, RG-73, RG-102).
+Touching the category of the header, « À trier » included, or « Aussi dans », SHALL open the sheet « Ranger » of the item, for any item of the copy, private ones included. Each change made in it SHALL be saved at once, with or without network, and the sheet SHALL stay open until it is closed. It SHALL open on the item as its last write makes it, even before the copy shows that write, and show what the item has again once the server refused one (RG-13, RG-50, RG-60, RG-73, RG-102).
 
 #### Scenario: Touching the category opens Ranger and a change is saved at once
 - **GIVEN** the fiche of an item in Dev, with network
@@ -17,6 +17,16 @@ Touching the category of the header, « À trier » included, or « Aussi dans �
 - **GIVEN** the sheet « Ranger » of an item in Dev, under Tech, and Maison holding Jardin
 - **WHEN** Maison is unfolded, Tech folded, and the sheet closed
 - **THEN** nothing was sent nor queued, and no message is shown
+
+#### Scenario: Ranger opened again at once starts from the last choice
+- **GIVEN** « Ranger » opened on an item in IA, Cuisine checked, IA unchecked and the sheet closed
+- **WHEN** « Ranger » is opened again at once, then Dev checked
+- **THEN** it opened with Cuisine alone checked, and the last request received is `{"category_id":<Cuisine>,"secondary_category_ids":[<Dev>]}`
+
+#### Scenario: A change the server refuses leaves the box as it was
+- **GIVEN** « Ranger » opened on an item in IA, and a server that refuses the next write
+- **WHEN** Dev is checked, the refusal received, and the sheet closed
+- **THEN** Dev was no longer checked before the sheet was closed, the item is in IA only, and no « Rangé dans » is shown
 
 ### Requirement: Ranger shows the tree of the library with a box on each category
 « Ranger » SHALL show the categories as the shelves of the library do (`library-shelves`), in the order of the user, with their icon, their number and « Proposée », each with a box at its left, in the colour of the category, checked when the item is in it. When the sheet opens, the branches that hold a checked category SHALL be unfolded, and the others folded. On a category that has subcategories, the box SHALL check it, and the rest of the row and its arrow unfold it or fold it; on another, the whole row SHALL check it. What is unfolded in the sheet MUST NOT change the shelves (RG-50, RG-51, RG-59, RG-73, RG-130, RG-131, RG-132).
@@ -47,7 +57,7 @@ Touching the category of the header, « À trier » included, or « Aussi dans �
 - **THEN** Dev is read with its place and its number, checked, « catégorie principale »; Cuisine checked, with the action « En principale »; the box of Tech is read « Tech », not checked, apart from its row, read folded or unfolded; and each has a target of 44 points at least
 
 ### Requirement: The categories of an item are checked, one of them the main one
-In « Ranger », checking a category SHALL put the item in it and unchecking it take the item out, without any limit. The first one checked SHALL be the main one and carry « Principale »; each other one checked SHALL carry « En principale », which exchanges the two, the former main one then coming first among the others. Unchecking the main one SHALL make the first of the others the main one: those the item had when the sheet opened, in the order of the tree, then those checked since, in the order they were. Without any left, the item SHALL go to À trier, and the sheet SHALL say « Sans catégorie, l'élément est dans À trier. » (RG-13, RG-50, RG-60).
+In « Ranger », checking a category SHALL put the item in it and unchecking it take the item out, as many as wanted: only a category beyond the 50 others the server takes SHALL be refused, in words, before anything is written. The first one checked SHALL be the main one and carry « Principale »; each other one checked SHALL carry « En principale », which exchanges the two, the former main one then coming first among the others. Unchecking the main one SHALL make the first of the others the main one: those the item had when the sheet opened, in the order of the tree, then those checked since, in the order they were. Without any left, the item SHALL go to À trier, and the sheet SHALL say « Sans catégorie, l'élément est dans À trier. » (RG-13, RG-50, RG-60).
 
 #### Scenario: Categories are checked and unchecked
 - **GIVEN** « Ranger » opened on an item in IA
@@ -58,6 +68,11 @@ In « Ranger », checking a category SHALL put the item in it and unchecking it 
 - **GIVEN** « Ranger » opened on an item in IA, and four other categories
 - **WHEN** the four are checked
 - **THEN** the item is in the five, IA is still the main one, and no message limits their number
+
+#### Scenario: One category more than the server takes is refused in words
+- **GIVEN** « Ranger » opened on an item in IA, and in 50 other categories
+- **WHEN** Dev is touched
+- **THEN** « 51 catégories au plus » is said, Dev is not checked, and nothing was sent; once one of the others is unchecked, Dev can be checked
 
 #### Scenario: En principale exchanges the two
 - **GIVEN** « Ranger » opened on an item in IA, and in Infra as another category
@@ -111,7 +126,7 @@ Touching the type in the header, or « Choisir un type » when the item has none
 - **THEN** the sheet is closed, and nothing was sent nor queued
 
 ### Requirement: A filing made from the fiche can be undone
-Once « Ranger » or the choice of the type is closed after a change, a message SHALL say what the item is now, « Rangé dans <main category>. » or « Dans À trier. » when its categories changed, followed by « Type : <type>. » when its type did, with « Annuler », which SHALL write back what it was when the sheet was opened; a type given to an item that had none is said without « Annuler » (RG-60, RG-102).
+Once « Ranger » or the choice of the type is closed after a change, a message SHALL say what the item is now, « Rangé dans <main category>. » or « Dans À trier. » when its categories changed, followed by « Type : <type>. » when its type did, with « Annuler », which SHALL write back what it was just before the first change made in the sheet. An item that is no longer where the last change put it, moved from elsewhere or that change refused, SHALL get no message for it. A type given to an item that had none is said without « Annuler », or stays and is said to when « Annuler » brings back the categories. When one of the categories to bring back no longer exists, nothing SHALL be written for them and a message SHALL say it (RG-60, RG-74, RG-102).
 
 #### Scenario: Annuler brings back every category
 - **GIVEN** an item in IA, and in Infra as another category, both unchecked in « Ranger », then Cuisine checked, and the sheet closed
@@ -122,6 +137,11 @@ Once « Ranger » or the choice of the type is closed after a change, a message 
 - **GIVEN** « Ranger » opened on an item in Dev
 - **WHEN** Cuisine is checked, then unchecked, and the sheet closed
 - **THEN** the item is in Dev only, and no message is shown
+
+#### Scenario: An item moved from elsewhere after the last gesture is not said
+- **GIVEN** « Ranger » opened on an item in IA, and Cuisine checked
+- **WHEN** a sync brings the item moved to Maison, and the sheet is closed
+- **THEN** no message is shown, the item is in Maison, and nothing else was sent
 
 #### Scenario: Annuler brings back the type
 - **GIVEN** an item of type Astuce given the type Tuto from the header
@@ -138,8 +158,18 @@ Once « Ranger » or the choice of the type is closed after a change, a message 
 - **WHEN** the message « Type : Note. » is shown
 - **THEN** it has no « Annuler »
 
+#### Scenario: Annuler brings back the categories and leaves a first type
+- **GIVEN** an item in Dev, without type, put in Cuisine too and given the type Note in one opening of « Ranger »
+- **WHEN** « Annuler » is pressed in « Rangé dans Dev. Type : Note. »
+- **THEN** the item is in Dev only, « Le type reste : Note. » is said, and no write of the type was sent
+
+#### Scenario: A category deleted meanwhile is not brought back
+- **GIVEN** an item moved from IA to Cuisine in « Ranger », the sheet closed, then IA deleted from elsewhere and the copy synced
+- **WHEN** « Annuler » is pressed
+- **THEN** « Une de ces catégories n'existe plus. L'élément reste où il est. » is said, nothing is sent, and the header shows Cuisine
+
 ### Requirement: The Corriger sheet corrects the categories, the type and the tags
-« Corriger… » SHALL open the sheet « Corriger » with the rows Catégorie, Type and Tags showing their current value; each opens its choice, that of the category being the tree of « Ranger », with the same gestures; « OK » writes each changed field alone, with or without network, and « Annuler » writes nothing. The sheet SHALL open for any item of the copy by its id (RG-50, RG-58, RG-60, RG-73, RG-102).
+« Corriger… » SHALL open the sheet « Corriger » with the rows Catégorie, Type and Tags showing their current value; each opens its choice, that of the category being the tree of « Ranger », with the same gestures; « OK » writes each changed field alone, with or without network, and « Annuler » writes nothing. A category that leaves the copy while the sheet is open SHALL leave the draft alone, the rest of it staying: the one it was merged into takes its place when the item was in it, else the main one gives its place to the first of the others. A draft left without any by this SHALL go back to the categories of the item; one the user emptied SHALL stay in À trier. When « OK » could not keep a change on the iPhone, « Enregistrement impossible » SHALL be said and the sheet SHALL stay open with its draft; « OK » again SHALL write only what was not kept. The sheet SHALL open for any item of the copy by its id (RG-50, RG-58, RG-60, RG-73, RG-102).
 
 #### Scenario: Corriger shows the current values
 - **GIVEN** an item in Dev › Java & Spring, of type Article technique, tagged `java`
@@ -190,6 +220,26 @@ Once « Ranger » or the choice of the type is closed after a change, a message 
 - **GIVEN** the Corriger sheet of an item in IA
 - **WHEN** Infra is checked in the category choice, « Corriger » pressed to go back, then « OK »
 - **THEN** the row Catégorie read « IA, Infra », and the server received one `PATCH /api/items/{id}` with `{"category_id":<IA>,"secondary_category_ids":[<Infra>]}`
+
+#### Scenario: A category of the draft deleted meanwhile leaves the others
+- **GIVEN** the Corriger sheet of an item in IA, where Cuisine, Infra then Dev were checked and IA unchecked
+- **WHEN** a sync takes Infra out of the copy, then another one Cuisine, and « OK » is pressed
+- **THEN** the row Catégorie read « Cuisine, Dev », then « Dev », and the server received `{"category_id":<Dev>,"secondary_category_ids":[]}`
+
+#### Scenario: A draft left without any category goes back to those of the item
+- **GIVEN** the Corriger sheet of an item in IA, where Cuisine was checked and IA unchecked
+- **WHEN** a sync takes Cuisine out of the copy, and « OK » is pressed
+- **THEN** the row Catégorie read « IA », and nothing was sent
+
+#### Scenario: OK that could not be kept leaves the sheet open with its draft
+- **GIVEN** the Corriger sheet of an item in Dev, where Cuisine was checked and the type Tutoriel chosen, and an iPhone that cannot keep the categories
+- **WHEN** « OK » is pressed, then « OK » again once it can
+- **THEN** « Enregistrement impossible » was said, the sheet still showing « Dev, Cuisine » and « Tutoriel », then it is closed, and the server received the type once and the categories once
+
+#### Scenario: A category merged meanwhile gives its place in the draft
+- **GIVEN** the Corriger sheet of an item in IA, where Cuisine was checked
+- **WHEN** a sync brings IA merged into Infra, and « OK » is pressed
+- **THEN** the row Catégorie read « Infra, Cuisine », and the server received `{"category_id":<Infra>,"secondary_category_ids":[<Cuisine>]}`
 
 ## MODIFIED Requirements
 
