@@ -57,3 +57,4 @@ Chaque décision structurante du projet, avec son contexte et les alternatives �
 | [0049](0049-widget-de-l-edition-autonome.md) | Le widget de l'édition lit le serveur lui-même, sans App Group | Accepté | Appli, iOS |
 | [0050](0050-images-des-reels.md) | Les images des reels : décodées sur le NAS en Go, choisies et lues par le modèle d'analyse | Accepté | IA, backend |
 | [0051](0051-reanimated-et-gesture-handler.md) | Reanimated et Gesture Handler pour le mouvement et les gestes | Accepté | Appli |
+| [0053](0053-relier-deux-fiches.md) | Relier deux fiches par une phrase, sans en réécrire aucune | Accepté | IA, données |

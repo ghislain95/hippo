@@ -627,6 +627,7 @@ Cadré avec Ghislain les 15 et 16 décembre 2026 : cinq changes (la Bibliothèqu
 | E9-04 | Laisser l'IA proposer des catégories jusqu'au troisième niveau (RG-55) : prompt version 6, trois cas du jeu de test sur une arborescence de quatre niveaux. Mesuré avec `free-sections`, en un seul passage | `proposal-depth` | ✅ 16 décembre 2026 ([archive](../openspec/changes/archive/2026-12-16-proposal-depth/proposal.md)) |
 | E9-06 | Proposer une catégorie à côté d'une autre du même genre : « Bruges » quand « Lille » existe, au lieu de ranger au plus large (RG-53). Prompt version 9, mesurée sur 34 cas fictifs ; elle écrit aussi un fait une seule fois et une mesure par ligne | `sibling-proposals` | ✅ 17 décembre 2026 ([archive](../openspec/changes/archive/2026-12-17-sibling-proposals/proposal.md)) |
 | E9-07 | Traiter un élément « À lire » d'Aujourd'hui d'un glissé : lu ou non lu, épingler, annoter, corriger, l'action de chaque côté choisie dans Réglages ; les mêmes actions à l'appui long (RG-137). Option B de la question Q5 du cadrage `edition-redesign`, cadrée avec Ghislain le 19 décembre 2026 | `reading-gestures` | ✅ 19 décembre 2026 ([archive](../openspec/changes/archive/2026-12-19-reading-gestures/proposal.md)) |
+| E9-11 | Relier deux fiches qui parlent de la même chose : l'ancienne montre, en une phrase écrite par l'IA, ce que la nouvelle apporte de plus, avec son titre ; la nouvelle montre l'ancienne ; aucune n'est réécrite, et un lien retiré ne revient jamais (RG-144, RG-145, [ADR-0053](adr/0053-relier-deux-fiches.md)). Point C6 du cadrage du 22 décembre 2026 avec Ghislain ; demande les sujets de `analysis-prompt-13` (E9-10) | `related-items` | En cours |
 
 ---
 
@@ -655,7 +656,7 @@ Sans détail pour l'instant ; chaque ligne deviendra un epic le moment venu. La 
 | Version | Epic |
 | --- | --- |
 | V1.5 | Recherche sémantique (embeddings locaux) et recherche hybride |
-| V1.5 | Éléments liés |
+| V1.5 | Éléments liés : story [E9-11](#e9--organiser-la-bibliothèque), par les sujets et non par des vecteurs ([ADR-0053](adr/0053-relier-deux-fiches.md)) |
 | V1.5 | Extraction des reels Instagram ([ADR-0045](adr/0045-legende-des-reels-sans-compte.md)) : epic E7 |
 | V1.5 | Transcription des vidéos YouTube (ADR-0037), avec l'outil des reels |
 | V1.5 | Découpage des contenus très longs |
