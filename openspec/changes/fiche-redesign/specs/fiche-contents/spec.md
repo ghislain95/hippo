@@ -1,0 +1,174 @@
+# fiche-contents
+
+## Purpose
+The table of contents of a fiche (« Sommaire »): when it is offered, what it lists, how it goes to a section and comes back, and what it does to the reading position.
+
+## ADDED Requirements
+
+### Requirement: A fiche of three sections or more offers its table of contents
+A fiche whose template shows three titled sections or more, free sections included, its essential and what is below the template not counted, SHALL show a round button at the bottom right, above the tab bar, whatever the scroll. VoiceOver SHALL name it « Sommaire, N sections, lu à N % ». The end of the content SHALL stay clear of it. A fiche with fewer sections, a fiche shown by the fallback and an item without fiche MUST NOT show it (RG-42, RG-149).
+
+#### Scenario: Three sections bring the button
+- **GIVEN** a `generic` fiche with two sections, then the same with three, neither with « Points clés »
+- **WHEN** each is opened
+- **THEN** the first has no button « Sommaire », and the second has one, named « Sommaire, 3 sections, lu à 0 % »
+
+#### Scenario: What is below the fiche does not bring the button
+- **GIVEN** a `tip` fiche with its tip and its steps alone, with annotations and a capture note
+- **WHEN** it is opened
+- **THEN** no button « Sommaire » is shown
+
+#### Scenario: A fiche shown by the fallback has no table of contents
+- **GIVEN** a fiche of a template the app does not know, with ten texts
+- **WHEN** it is opened
+- **THEN** every text is visible, and no button « Sommaire » is shown
+
+#### Scenario: The button says how far the fiche is read
+- **GIVEN** a fiche of five sections
+- **WHEN** it is scrolled by the user to 42 %
+- **THEN** the button is named « Sommaire, 5 sections, lu à 42 % »
+
+#### Scenario: The end of the fiche is not under the button
+- **GIVEN** a fiche with a table of contents
+- **WHEN** it is scrolled to its end
+- **THEN** its last line, the cost, is above the button
+
+#### Scenario: The table of contents stands beside the bar of the review
+- **GIVEN** a fiche of five sections opened from a card of the review
+- **WHEN** it is shown
+- **THEN** « Corriger », « Bien rangé » and « Sommaire » are all visible, none over another
+
+### Requirement: The table of contents lists what the fiche really shows
+The button SHALL open a sheet « Sommaire » that lists, each whole at any length and at any text size: « Début de la fiche »; the title of each section the template shows, in the order of the screen, an empty list having none; then, apart, what is present below the template, in the order of the screen: « Mes annotations », then « Note de capture » or « Texte de la note ». The last title that has reached the top of the visible area, « Début de la fiche » before the first one, SHALL be marked by the words « Tu es ici ». Nothing SHALL be marked as read. « OK » SHALL close the sheet and leave the fiche where it was. It is read from the copy, also offline (RG-42, RG-97, RG-103, RG-149).
+
+#### Scenario: Every section shown has its line, in its order
+- **GIVEN** in turn the example fiche of each content type with three sections or more, with two free sections where its template allows them
+- **WHEN** its « Sommaire » is opened
+- **THEN** the lines between « Début de la fiche » and the parts below are exactly the titles of sections of the fiche, in the same order
+
+#### Scenario: An empty list has no line
+- **GIVEN** the `tech_article` example with no pitfall and no link, and three other sections
+- **WHEN** its « Sommaire » is opened
+- **THEN** neither « Pièges » nor « Liens » is listed
+
+#### Scenario: A long title is whole
+- **GIVEN** a section whose title has 180 characters, at the largest text size
+- **WHEN** the « Sommaire » is opened
+- **THEN** the whole title is on its line, with no limit of lines
+
+#### Scenario: Two sections of the same title are two lines
+- **GIVEN** a fiche with two sections titled « Installation »
+- **WHEN** the second line « Installation » is pressed
+- **THEN** the fiche is scrolled to the second of them
+
+#### Scenario: The parts below the fiche are listed when present
+- **GIVEN** a note with annotations, and a link without annotation nor capture note, each with a fiche of three sections
+- **WHEN** the « Sommaire » of each is opened
+- **THEN** the first lists « Mes annotations » then « Texte de la note » last, and the second ends with its last section
+
+#### Scenario: The section being read is said in words
+- **GIVEN** a fiche of six sections scrolled until « Pièges », the fourth, is the last title that has reached the top of the visible area
+- **WHEN** its « Sommaire » is opened
+- **THEN** « Tu es ici » is on the line « Pièges » alone, and VoiceOver reads « Pièges, section 4 sur 6, tu es ici »
+
+#### Scenario: OK leaves the fiche where it was
+- **GIVEN** a fiche read to 42 %, its « Sommaire » open
+- **WHEN** « OK » is pressed
+- **THEN** the fiche is where it was, and no position was sent because of the sheet
+
+#### Scenario: The table of contents is read offline
+- **GIVEN** the sync state offline
+- **WHEN** the « Sommaire » is opened and a line pressed
+- **THEN** the fiche goes to that section
+
+#### Scenario: A table of contents opened for an item that is gone says so
+- **WHEN** the sheet is opened with an id the copy does not hold
+- **THEN** « Cet élément n'est plus dans ta bibliothèque. » is visible, and « OK » closes it
+
+### Requirement: Choosing a section takes the fiche there
+Pressing a line SHALL close the sheet and scroll the fiche until the title is just under the native bar and the progress bar, or to the end of the content when what follows is shorter than the screen, never further. The scroll SHALL be animated, and at once when iOS is set to reduce motion. VoiceOver SHALL then be on the title chosen. A section not laid out yet SHALL be reached as soon as it is; one that is gone, the fiche having been analysed again, SHALL move nothing (RG-62, RG-149, ADR-0051).
+
+#### Scenario: A line takes the fiche to its section
+- **GIVEN** a fiche whose section « Pièges » starts 2 400 points down the content, under a bar of 116 points
+- **WHEN** « Pièges » is pressed in the « Sommaire »
+- **THEN** the sheet is closed, and the fiche is asked to scroll, animated, so that « Pièges » is right under the progress bar
+
+#### Scenario: A short last section stops at the end of the content
+- **GIVEN** a last section of 100 points at the end of the content
+- **WHEN** its line is pressed
+- **THEN** the fiche is scrolled to the end of its content, not beyond
+
+#### Scenario: Début de la fiche goes back to the top
+- **GIVEN** a fiche scrolled to its middle
+- **WHEN** « Début de la fiche » is pressed
+- **THEN** the fiche is scrolled to its top, the cover and the header visible
+
+#### Scenario: With reduced motion the fiche is there at once
+- **GIVEN** iOS set to reduce motion
+- **WHEN** a line is pressed
+- **THEN** the scroll asked is not animated
+
+#### Scenario: VoiceOver is on the title chosen
+- **WHEN** a line is pressed and the sheet is closed
+- **THEN** the focus of VoiceOver is asked on the title of that section
+
+#### Scenario: A section not laid out yet is reached once it is
+- **GIVEN** a fiche whose last sections are not laid out
+- **WHEN** the line of the last one is pressed, then the section is laid out
+- **THEN** the fiche is scrolled to it after its layout, once
+
+#### Scenario: A section gone after another analysis moves nothing
+- **GIVEN** a « Sommaire » open while a sync brings another fiche without the section « Pièges »
+- **WHEN** the sheet shows the new sections, or « Pièges » is pressed just before
+- **THEN** the fiche does not scroll, and shows no error
+
+### Requirement: Going to a section is not reading
+A jump of the table of contents SHALL change neither the position kept, nor the progress bar, nor the read status, whatever the section, the last one included. The reading SHALL count again, from where the fiche then is, once the user has scrolled the fiche by hand by a full visible height since the jump, or by half of what the fiche can be scrolled when that is less; a scroll below the template MUST NOT count for it. Until then, leaving the fiche SHALL record the position read before the jump, if it is not already (RG-75, RG-76, RG-149).
+
+#### Scenario: A jump to the last section does not read the fiche
+- **GIVEN** a fiche in progress at 30 %, ten screens long
+- **WHEN** its last section is chosen in the « Sommaire », the fiche scrolled by 100 points, then left
+- **THEN** the progress bar stayed at 30 %, no position was sent after the jump, and the item is still « En cours »
+
+#### Scenario: Reading from the section chosen counts again
+- **GIVEN** the same fiche, taken by the « Sommaire » to a section at 60 %
+- **WHEN** the user scrolls down by a full visible height
+- **THEN** the progress bar shows the position reached, above 60 %, and it is recorded as any other
+
+#### Scenario: Reading what is below the fiche does not count
+- **GIVEN** a fiche in progress at 30 %, with long annotations below it
+- **WHEN** « Mes annotations » is chosen, then read to their end
+- **THEN** the progress bar shows 30 %, and leaving records nothing
+
+#### Scenario: A jump from a place not recorded yet records it when leaving
+- **GIVEN** a fiche scrolled by hand from 30 % to 34 %, less than five seconds ago
+- **WHEN** a section is chosen, then the fiche is left
+- **THEN** the position sent is 34 %
+
+#### Scenario: A short fiche counts again too
+- **GIVEN** a fiche that can be scrolled by 600 points only, in a visible area of 675
+- **WHEN** its last section is chosen, then the user scrolls back up by 300 points
+- **THEN** the reading counts again from there
+
+### Requirement: The place read before a jump can be found again
+After a jump, the « Sommaire » SHALL offer first « Revenir à N % », the last position at which the reading counted, 1 % or more; pressing it SHALL scroll there as « Reprendre à N % » does, and the reading SHALL count again from there. Several jumps in a row SHALL keep the same place. The offer SHALL go once used, when the fiche is analysed again, and when the fiche is left. A jump made while « Reprendre à N % » is shown SHALL remove it and offer the same place in the « Sommaire » (RG-62, RG-76, RG-149).
+
+#### Scenario: Revenir goes back to the place read
+- **GIVEN** a fiche read by hand to 30 %, then taken to « Pièges », then to « Liens »
+- **WHEN** the « Sommaire » is opened and « Revenir à 30 % » pressed
+- **THEN** the fiche is scrolled to 30 %, and the next « Sommaire » no longer offers it
+
+#### Scenario: Without a jump nothing is offered
+- **GIVEN** a fiche read by hand to 30 %
+- **WHEN** its « Sommaire » is opened
+- **THEN** no line « Revenir à » is shown
+
+#### Scenario: A jump keeps the place offered at the opening
+- **GIVEN** a fiche in progress at 42 % just opened, « Reprendre à 42 % » shown
+- **WHEN** a section is chosen in the « Sommaire », then the « Sommaire » opened again
+- **THEN** « Reprendre à 42 % » is gone from the fiche, and « Revenir à 42 % » is the first line
+
+#### Scenario: Another analysis forgets the place
+- **GIVEN** a fiche read to 30 % and taken to « Pièges »
+- **WHEN** a sync brings another analysis of the item, and the « Sommaire » is opened
+- **THEN** no line « Revenir à » is shown
