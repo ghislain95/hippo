@@ -14,7 +14,7 @@ import { items, row, shelves, showShelves } from './__fixtures__/shelves';
 
 afterEach(tearDown);
 
-describe('A row offers the gestures its state allows', () => {
+describe('A row offers the gestures of its kind and state', () => {
   test('A proposed subcategory with items offers accept, edit and merge', async () => {
     await showShelves({
       content: {
@@ -99,27 +99,44 @@ describe('A row offers the gestures its state allows', () => {
     expect(actionsOf(row('Desserts'))).toContain('Déplacer vers…');
   });
 
-  test('An active type offers renaming only', async () => {
+  test('A type with its own template offers its edition only', async () => {
     await showShelves({
       content: {
         contentTypes: [aContentType('tutorial', 'Tuto'), aContentType('recipe', 'Recette')],
       },
     });
 
-    expect(actionsOf(row('Tuto'))).toEqual(['Renommer…']);
+    expect(actionsOf(row('Tuto'))).toEqual(['Modifier…']);
   });
 
-  test('A proposed type offers accept, rename and merge', async () => {
+  test('A proposed type offers accept, edit and merge', async () => {
     await showShelves({
       content: {
         contentTypes: [
           aContentType('video_guide', 'Guide vidéo', { status: 'proposed', has_template: false }),
           aContentType('tutorial', 'Tuto'),
         ],
+        items: [anItem({ content_type: 'video_guide' })],
       },
     });
 
-    expect(actionsOf(row('Guide vidéo'))).toEqual(['Accepter', 'Renommer…', 'Fusionner dans…']);
+    expect(actionsOf(row('Guide vidéo'))).toEqual(['Accepter', 'Modifier…', 'Fusionner dans…']);
+  });
+
+  test('An empty created type offers its deletion', async () => {
+    const app = await showShelves({
+      content: {
+        contentTypes: [
+          aContentType('podcast', 'Podcast', { has_template: false }),
+          aContentType('tutorial', 'Tuto'),
+        ],
+      },
+    });
+    expect(actionsOf(row('Podcast'))).toEqual(['Modifier…', 'Fusionner dans…', 'Supprimer']);
+
+    await app.syncs({ items: [anItem({ content_type: 'podcast' })] });
+
+    expect(actionsOf(row('Podcast'))).toEqual(['Modifier…', 'Fusionner dans…']);
   });
 
   test('A tag offers rename and merge', async () => {

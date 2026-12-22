@@ -111,6 +111,12 @@ const sendArrangeCategories: Send<Schemas['CategoryArrangement'], undefined> = (
   signal,
 ) => client.PATCH('/api/categories', { body, signal });
 
+const sendCreateContentType: Send<Schemas['ContentTypeCreate'], Schemas['ContentType']> = (
+  client,
+  body,
+  signal,
+) => client.POST('/api/content-types', { body, signal });
+
 const sendUpdateContentType: Send<
   { key: string; body: Schemas['ContentTypePatch'] },
   Schemas['ContentType']
@@ -118,6 +124,12 @@ const sendUpdateContentType: Send<
   client.PATCH('/api/content-types/{type_key}', {
     params: { path: { type_key: key } },
     body,
+    signal,
+  });
+
+const sendDeleteContentType: Send<string, undefined> = (client, key, signal) =>
+  client.DELETE('/api/content-types/{type_key}', {
+    params: { path: { type_key: key } },
     signal,
   });
 
@@ -156,7 +168,9 @@ export function useClassificationWrites() {
     deleteCategory: useWrite(sendDeleteCategory),
     mergeCategory: useWrite(sendMergeCategory),
     arrangeCategories: useWrite(sendArrangeCategories),
+    createContentType: useWrite(sendCreateContentType),
     updateContentType: useWrite(sendUpdateContentType),
+    deleteContentType: useWrite(sendDeleteContentType),
     mergeContentType: useWrite(sendMergeContentType),
     renameTag: useWrite(sendRenameTag),
     mergeTag: useWrite(sendMergeTag),

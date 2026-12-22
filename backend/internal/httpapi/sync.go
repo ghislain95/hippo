@@ -118,7 +118,7 @@ func categoryFromStore(c store.SyncCategory) Category {
 // ContentType of the contract.
 func contentTypeFromStore(ct store.SyncContentType) ContentType {
 	return ContentType{
-		Key: ct.Key, Name: ct.Name, Status: ProposalStatus(ct.Status), HasTemplate: ct.HasTemplate,
+		Key: ct.Key, Name: ct.Name, Description: nullableOf(ct.Description), Status: ProposalStatus(ct.Status), HasTemplate: ct.HasTemplate,
 		ProposalReason: nullableOf(ct.ProposalReason), ItemCount: ct.ItemCount,
 	}
 }

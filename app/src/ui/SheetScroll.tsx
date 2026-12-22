@@ -1,12 +1,10 @@
 import { useRef, type ComponentRef, type ReactNode } from 'react';
 import { ScrollView, type View } from 'react-native';
 
-import { useRevealFocused } from '@/features/capture/useRevealFocused';
-import { ScrollToTop } from '@/ui/ScrollToTop';
-import { useTheme } from '@/ui/theme/useTheme';
-import { useKeyboardHeight } from '@/ui/useKeyboardHeight';
-
-import { NoticeBar } from './NoticeBar';
+import { ScrollToTop } from './ScrollToTop';
+import { useTheme } from './theme/useTheme';
+import { useKeyboardHeight } from './useKeyboardHeight';
+import { useRevealFocused } from './useRevealFocused';
 
 type Props = {
   testID: string;
@@ -46,7 +44,6 @@ export function SheetScroll({ testID, refusals = 0, children }: Props) {
         {children}
       </ScrollView>
       <ScrollToTop screen={scroll} when={refusals} animated />
-      <NoticeBar />
     </>
   );
 }

@@ -143,6 +143,7 @@ export function ShelvesContent({ shelves, folding, onOpen }: Props) {
                   types={types}
                   actionsOf={(type) => menuOf(actions.typeActions(type, types))}
                   onOpen={({ key, name }) => onOpen({ kind: 'type', id: key, name })}
+                  onNew={actions.newType}
                 />
               ) : null}
             </>

@@ -46,7 +46,7 @@ func inSequencedTx(t testing.TB, path, what string, write func(tx *sql.Tx, next 
 // MergeContentType merges the live content type key into the live type targetKey at a date, by
 // SQL, as store.MergeContentType does: every live item of the type, of every user, moves to the
 // target, then the type is a tombstone that keeps its key, its template flag and its target, its
-// name and reason cleared. Neither the status of the type nor anything else is checked.
+// name, description and reason cleared. Neither the status of the type nor anything else is checked.
 func MergeContentType(t testing.TB, path, key, targetKey string, at time.Time) {
 	t.Helper()
 	ctx := context.Background()
@@ -70,7 +70,7 @@ func MergeContentType(t testing.TB, path, key, targetKey string, at time.Time) {
 			}
 		}
 		_, err = tx.ExecContext(ctx,
-			`UPDATE content_types SET name = '', proposal_reason = NULL, merged_into_id = ?, deleted_at = ?, updated_at = ?, change_seq = ?
+			`UPDATE content_types SET name = '', description = NULL, proposal_reason = NULL, merged_into_id = ?, deleted_at = ?, updated_at = ?, change_seq = ?
 			 WHERE id = ?`, targetID, date, date, next(), sourceID)
 		return err
 	})

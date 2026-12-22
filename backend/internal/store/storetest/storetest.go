@@ -887,14 +887,16 @@ func DetachTag(t testing.TB, path, userID, itemID string, tagID int64) {
 	})
 }
 
-// DeleteContentType marks the content type key deleted, by SQL, until E4-08 writes a merge of
-// types (RG-72). Content types are shared by every user (ADR-0022): no user_id.
+// DeleteContentType makes the content type key a tombstone without content nor redirection, as
+// store.DeleteContentType does (RG-72, RG-79), but by SQL and whatever the type: one of the start or
+// one that has items, which the store refuses to delete. Content types are shared by every user
+// (ADR-0022): no user_id.
 func DeleteContentType(t testing.TB, path, key string) {
 	t.Helper()
 	writeSynced(t, path, "delete content type", func(tx *sql.Tx, seq int64, date string) (sql.Result, error) {
 		return tx.ExecContext(context.Background(),
-			`UPDATE content_types SET deleted_at = ?, updated_at = ?, change_seq = ? WHERE key = ? AND deleted_at IS NULL`,
-			date, date, seq, key)
+			`UPDATE content_types SET name = '', description = NULL, proposal_reason = NULL, deleted_at = ?, updated_at = ?, change_seq = ?
+			 WHERE key = ? AND deleted_at IS NULL`, date, date, seq, key)
 	})
 }
 
