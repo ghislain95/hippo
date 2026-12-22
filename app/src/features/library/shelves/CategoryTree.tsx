@@ -1,5 +1,5 @@
 import { Fragment } from 'react';
-import { Pressable, StyleSheet } from 'react-native';
+import { StyleSheet } from 'react-native';
 
 import type { components } from '@/api/schema.gen';
 import { oneLine, placeLabel } from '@/features/classification/names';
@@ -8,6 +8,7 @@ import { CategoryIcon } from '@/ui/CategoryIcon';
 import type { MenuAction } from '@/ui/ContextMenu';
 import { Icon } from '@/ui/Icon';
 import { itemCount } from '@/ui/itemCount';
+import { Pressable } from '@/ui/motion/Pressable';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
 

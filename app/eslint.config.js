@@ -2,25 +2,42 @@
 const { defineConfig } = require('eslint/config');
 const expoConfig = require('eslint-config-expo/flat');
 
-// In node_modules through expo-router only, not dependencies of the app (library design D11): an
+// In node_modules through expo-router only, not a dependency of the app (library design D11): an
 // import would break with a later version of expo-router.
-const transitivePackages = [
-  'expo-glass-effect',
-  'react-native-reanimated',
-  'react-native-gesture-handler',
-  'react-native-worklets',
-];
-const transitive = {
-  paths: transitivePackages.map((name) => ({
-    name,
-    message: 'Only there through expo-router: not a dependency of the app.',
-  })),
+const transitivePackages = ['expo-glass-effect'];
+const transitiveMessage = 'Only there through expo-router: not a dependency of the app.';
+// Reduced motion has one source (motion-foundation design D6): Reanimated's hook never changes after
+// the launch, and its component overrides the setting of iOS.
+const reducedMotion = {
+  name: 'react-native-reanimated',
+  importNames: ['useReducedMotion', 'ReducedMotionConfig'],
+  message: 'Read @/ui/useReducedMotion, which follows iOS (motion-foundation design D6).',
+};
+/** What no file may import, whatever its block. */
+const everywhere = {
+  paths: [
+    ...transitivePackages.map((name) => ({ name, message: transitiveMessage })),
+    reducedMotion,
+  ],
   patterns: [
+    { group: transitivePackages.map((name) => `${name}/*`), message: transitiveMessage },
+    // Its inner files are another door to the same hook.
     {
-      group: transitivePackages.map((name) => `${name}/*`),
-      message: 'Only there through expo-router: not a dependency of the app.',
+      group: ['react-native-reanimated/*'],
+      message: 'Import react-native-reanimated itself (motion-foundation design D6).',
     },
   ],
+};
+// The motion libraries draw and follow a finger: no route, nothing of the server's client nor of the
+// copy does (motion-foundation design D7).
+const motion = {
+  group: [
+    'react-native-reanimated',
+    'react-native-gesture-handler',
+    'react-native-worklets',
+  ].flatMap((name) => [name, `${name}/*`]),
+  message:
+    'Movement and gestures live in @/ui and the features that draw, never in a route, @/api nor @/features/offline (motion-foundation design D7).',
 };
 const symbols = {
   group: ['expo-symbols', 'expo-symbols/*'],
@@ -107,9 +124,9 @@ module.exports = defineConfig([
       'no-restricted-imports': [
         'error',
         {
-          ...transitive,
+          ...everywhere,
           patterns: [
-            ...transitive.patterns,
+            ...everywhere.patterns,
             appleTargets,
             symbols,
             prism,
@@ -131,9 +148,58 @@ module.exports = defineConfig([
       'no-restricted-imports': [
         'error',
         {
-          paths: transitive.paths,
+          paths: everywhere.paths,
           patterns: [
-            ...transitive.patterns,
+            ...everywhere.patterns,
+            appleTargets,
+            symbols,
+            prism,
+            sqlite,
+            fileSystem,
+            notifications,
+            backgroundTasks,
+            ...testOnly,
+          ],
+        },
+      ],
+    },
+  },
+  {
+    // The routes, the client of the server and the copy: no movement there. A later block replaces
+    // the rule, so those of their own files below hold `motion` too.
+    files: ['src/app/**/*.{ts,tsx}', 'src/api/**/*.{ts,tsx}', 'src/features/offline/**/*.{ts,tsx}'],
+    ignores: appFiles.ignores,
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: everywhere.paths,
+          patterns: [
+            ...everywhere.patterns,
+            motion,
+            appleTargets,
+            symbols,
+            prism,
+            sqlite,
+            fileSystem,
+            notifications,
+            backgroundTasks,
+            ...testOnly,
+          ],
+        },
+      ],
+    },
+  },
+  {
+    // The only reader of what Reanimated knows of reduced motion, and its test.
+    files: ['src/ui/useReducedMotion.ts', 'src/ui/useReducedMotion.test.tsx'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: everywhere.paths.filter((path) => path !== reducedMotion),
+          patterns: [
+            ...everywhere.patterns,
             appleTargets,
             symbols,
             prism,
@@ -153,9 +219,9 @@ module.exports = defineConfig([
       'no-restricted-imports': [
         'error',
         {
-          paths: transitive.paths,
+          paths: everywhere.paths,
           patterns: [
-            ...transitive.patterns,
+            ...everywhere.patterns,
             appleTargets,
             prism,
             sqlite,
@@ -174,9 +240,10 @@ module.exports = defineConfig([
       'no-restricted-imports': [
         'error',
         {
-          paths: transitive.paths,
+          paths: everywhere.paths,
           patterns: [
-            ...transitive.patterns,
+            ...everywhere.patterns,
+            motion,
             appleTargets,
             symbols,
             prism,
@@ -197,9 +264,9 @@ module.exports = defineConfig([
       'no-restricted-imports': [
         'error',
         {
-          paths: [...transitive.paths, { name: 'expo-sqlite', message: sqlite.message }],
+          paths: [...everywhere.paths, { name: 'expo-sqlite', message: sqlite.message }],
           patterns: [
-            ...transitive.patterns,
+            ...everywhere.patterns,
             appleTargets,
             symbols,
             prism,
@@ -223,9 +290,10 @@ module.exports = defineConfig([
       'no-restricted-imports': [
         'error',
         {
-          paths: transitive.paths,
+          paths: everywhere.paths,
           patterns: [
-            ...transitive.patterns,
+            ...everywhere.patterns,
+            motion,
             appleTargets,
             symbols,
             prism,
@@ -244,9 +312,9 @@ module.exports = defineConfig([
       'no-restricted-imports': [
         'error',
         {
-          paths: transitive.paths,
+          paths: everywhere.paths,
           patterns: [
-            ...transitive.patterns,
+            ...everywhere.patterns,
             appleTargets,
             symbols,
             prism,
@@ -265,9 +333,9 @@ module.exports = defineConfig([
       'no-restricted-imports': [
         'error',
         {
-          paths: transitive.paths,
+          paths: everywhere.paths,
           patterns: [
-            ...transitive.patterns,
+            ...everywhere.patterns,
             appleTargets,
             symbols,
             prism,
@@ -286,9 +354,9 @@ module.exports = defineConfig([
       'no-restricted-imports': [
         'error',
         {
-          paths: transitive.paths,
+          paths: everywhere.paths,
           patterns: [
-            ...transitive.patterns,
+            ...everywhere.patterns,
             appleTargets,
             symbols,
             sqlite,
@@ -307,9 +375,10 @@ module.exports = defineConfig([
       'no-restricted-imports': [
         'error',
         {
-          paths: transitive.paths,
+          paths: everywhere.paths,
           patterns: [
-            ...transitive.patterns,
+            ...everywhere.patterns,
+            motion,
             symbols,
             prism,
             sqlite,
@@ -328,9 +397,9 @@ module.exports = defineConfig([
       'no-restricted-imports': [
         'error',
         {
-          ...transitive,
+          ...everywhere,
           patterns: [
-            ...transitive.patterns,
+            ...everywhere.patterns,
             symbols,
             prism,
             sqlite,

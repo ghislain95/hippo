@@ -1,11 +1,12 @@
 import { useState, type ReactNode } from 'react';
-import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { Badge } from '@/ui/Badge';
 import { ContextMenu, type MenuAction } from '@/ui/ContextMenu';
 import { FoldArrow } from '@/ui/FoldArrow';
 import { useIndentation } from '@/ui/indentation';
 import { menuAccessibility } from '@/ui/menuAccessibility';
+import { Pressable } from '@/ui/motion/Pressable';
 import { useAccessibilityTextSize } from '@/ui/textScale';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
