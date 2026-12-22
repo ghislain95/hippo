@@ -2,7 +2,7 @@ import type { CacheDb, CacheExecutor } from '@/features/offline/db/CacheDb';
 import { sha256Hex } from '@/features/offline/sha256';
 
 /** The schema version of the copy this build creates (`PRAGMA user_version`, design D3). */
-export const SCHEMA_VERSION = 9;
+export const SCHEMA_VERSION = 10;
 
 /** The live copy's tables, or the next copy's a full sync fills (design D8). */
 export type CopyTarget = 'live' | 'next';
@@ -113,6 +113,17 @@ async function addAnalysisColumn(tx: CacheExecutor, target: CopyTarget): Promise
 }
 
 /**
+ * Gives the summaries of a target the covers its items already have. Frozen with its entry
+ * (item-covers design D9).
+ */
+async function addCovers(tx: CacheExecutor, target: CopyTarget): Promise<void> {
+  const { items } = tablesOf(target);
+  await tx.exec(`
+    UPDATE ${items} SET summary = json_set(summary, '$.cover', json(json_extract(item, '$.cover')))
+    WHERE json_type(item, '$.cover') = 'object'`);
+}
+
+/**
  * The migrations, in order: entry n brings a copy from version n to n + 1. A later version adds
  * an entry, it never edits one (design D4). Exported for the migration tests only.
  */
@@ -217,6 +228,15 @@ export const MIGRATIONS: readonly ((tx: CacheExecutor) => Promise<void>)[] = [
         dismissed INTEGER NOT NULL,
         position INTEGER NOT NULL
       ) STRICT;`);
+  },
+  // The covers (item-covers design D9): the NAS updates itself, the app does not. An app older than
+  // the covers stored them in the items it synced and left them out of the summaries its lists
+  // read; no later sync brings those items again.
+  async (tx) => {
+    await addCovers(tx, 'live');
+    if (await hasTable(tx, tablesOf('next').items)) {
+      await addCovers(tx, 'next');
+    }
   },
 ];
 
