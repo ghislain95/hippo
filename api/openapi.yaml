@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Hippo API
-  version: 0.23.0
+  version: 0.24.0
   summary: Personal second brain — capture, nightly analysis, reading.
   description: |
     Contract between the Hippo backend (Go, on the home NAS) and the Expo app and its share
@@ -611,9 +611,10 @@ paths:
       summary: Download an image
       description: |
         The image file of an item, byte for byte as captured, to the user who owns it; `404`
-        for an unknown asset or another user's (RG-90). An asset never changes, so it may be
-        cached for good; range requests and validators are not supported. A download has 5
-        minutes.
+        for an unknown asset or another user's (RG-90). The id of a `Cover` answers the cover of
+        an item: a reduced copy made by Hippo, always `image/jpeg` (RG-147). Neither ever
+        changes, so it may be cached for good; range requests and validators are not supported.
+        A download has 5 minutes.
       tags: [items]
       responses:
         "200":
@@ -637,7 +638,19 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthorized"
         "404":
-          $ref: "#/components/responses/NotFound"
+          description: |
+            The image does not exist, or belongs to another user (RG-90). Never cached: a cache
+            would answer it again once the image is there.
+          headers:
+            Cache-Control:
+              description: Always `no-store`.
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
 
   /api/review:
     get:
@@ -2478,10 +2491,29 @@ components:
           type: integer
           format: int64
 
+    Cover:
+      type: object
+      description: |
+        The image Hippo keeps for a link: a reduced JPEG copy of the one its page gives, 800
+        pixels on its longer side at most, served by `GET /api/assets/{asset_id}` (RG-147).
+        It never goes to the AI.
+      required: [id, width, height]
+      properties:
+        id:
+          $ref: "#/components/schemas/Ulid"
+        width:
+          type: integer
+          minimum: 1
+          description: Of the copy, in pixels.
+        height:
+          type: integer
+          minimum: 1
+          description: Of the copy, in pixels.
+
     ItemSummary:
       type: object
       description: An item as shown in a list (cards of the library and of the review).
-      required: [id, kind, title, url, site_name, status, is_private, link_only, content_type, category_id, tag_ids, is_pinned, read_status, read_progress, read_progress_at, reading_minutes, content_ok, created_at, updated_at]
+      required: [id, kind, title, url, site_name, status, is_private, link_only, content_type, category_id, tag_ids, is_pinned, read_status, read_progress, read_progress_at, reading_minutes, content_ok, cover, created_at, updated_at]
       properties:
         id:
           $ref: "#/components/schemas/Ulid"
@@ -2534,6 +2566,11 @@ components:
         content_ok:
           type: [boolean, "null"]
           description: False when the AI found the content too poor (RG-37); null until analysed.
+        cover:
+          description: Its cover (RG-147); null for an item without one.
+          anyOf:
+            - $ref: "#/components/schemas/Cover"
+            - type: "null"
         created_at:
           type: string
           format: date-time
@@ -2544,7 +2581,7 @@ components:
     Item:
       type: object
       description: An item with everything shown on its fiche screen and kept in the offline cache. Never carries the extracted content; the transcript of a reel, which is not part of it, is in `reel_sources`.
-      required: [id, kind, source, title, url, site_name, user_note, is_private, link_only, status, extraction_mode, content_truncated, reading_minutes, content_type, category_id, tag_ids, content_ok, content_issue, language, freshness, model, prompt_version, schema_version, user_edited, annotations, is_pinned, read_status, read_progress, read_progress_at, attempts, last_error, analysis_cost_micro_usd, reel_sources, assets, created_at, updated_at, extracted_at, analyzed_at, read_at]
+      required: [id, kind, source, title, url, site_name, user_note, is_private, link_only, status, extraction_mode, content_truncated, reading_minutes, content_type, category_id, tag_ids, content_ok, content_issue, language, freshness, model, prompt_version, schema_version, user_edited, annotations, is_pinned, read_status, read_progress, read_progress_at, attempts, last_error, analysis_cost_micro_usd, reel_sources, assets, cover, created_at, updated_at, extracted_at, analyzed_at, read_at]
       properties:
         id:
           $ref: "#/components/schemas/Ulid"
@@ -2654,6 +2691,11 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Asset"
+        cover:
+          description: Its cover (RG-147); null for an item without one.
+          anyOf:
+            - $ref: "#/components/schemas/Cover"
+            - type: "null"
         created_at:
           type: string
           format: date-time

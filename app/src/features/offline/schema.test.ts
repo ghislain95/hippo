@@ -14,7 +14,7 @@ import {
 import { asVersion1 } from '@/features/offline/__fixtures__/olderCopy';
 import { storedReviewDate } from '@/features/offline/apply';
 import { getItem, listCategories, listItems, reviewCounts } from '@/features/offline/queries';
-import { SCHEMA_VERSION, schemaVersion } from '@/features/offline/schema';
+import { MIGRATIONS, SCHEMA_VERSION, schemaVersion } from '@/features/offline/schema';
 import { readSyncState } from '@/features/offline/sync';
 
 afterEach(tearDown);
@@ -34,7 +34,8 @@ describe("The copy's schema is versioned and never blocks the app", () => {
   test('A new copy is created at the current version', async () => {
     const db = await openTestCopy(tempFolder());
 
-    expect(SCHEMA_VERSION).toBe(9);
+    // One entry a version: its number is written in schema.ts only.
+    expect(SCHEMA_VERSION).toBe(MIGRATIONS.length);
     expect(await schemaVersion(db)).toBe(SCHEMA_VERSION);
     // 2 is INCREMENTAL: a replaced copy frees its space (D3).
     expect(await db.first('PRAGMA auto_vacuum')).toEqual({ auto_vacuum: 2 });

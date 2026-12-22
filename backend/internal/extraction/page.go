@@ -86,6 +86,11 @@ type outcome struct {
 	Extraction   store.Extraction
 	// Video is what the embed page of a reel says of its video, read for it alone.
 	Video *reelMedia
+	// Cover is the address of the image its page gives, in https, "" for none (RG-147). It is used once:
+	// neither stored nor logged.
+	Cover string
+	// CoverRefusal tells why Instagram gives no cover for now, "" when it does not refuse.
+	CoverRefusal string
 
 	needsPage bool // the answer is an HTML page: readPage decides, in the reading process
 	needsPDF  bool // the answer is a PDF: the reading process reads its file
@@ -185,7 +190,7 @@ func readPage(body []byte, contentType string, pageURL *url.URL, l link) (out ou
 	if err != nil {
 		return fallback(reasonNotHTML, l)
 	}
-	meta := readMeta(doc)
+	meta := readMeta(doc, pageURL)
 
 	parser := readability.NewParser()
 	parser.MaxElemsToParse = MaxElements
@@ -210,7 +215,7 @@ func readPage(body []byte, contentType string, pageURL *url.URL, l link) (out ou
 
 	content, truncated := truncate(text)
 	minutes := readingMinutes(text) // RG-25: the original, before truncation
-	return outcome{Reason: reasonOK, Extraction: store.Extraction{
+	return outcome{Reason: reasonOK, Cover: meta.covers.best(), Extraction: store.Extraction{
 		Mode:             ModeFull,
 		Title:            optional(cutTitle(firstOf(clean(article.Title()), meta.ogTitle, meta.title, l.title))),
 		SiteName:         optional(siteName),
@@ -224,6 +229,7 @@ func readPage(body []byte, contentType string, pageURL *url.URL, l link) (out ou
 // breaks.
 type pageMeta struct {
 	ogTitle, ogDescription, siteName, title string
+	covers                                  coverImages // the images it declares (RG-147)
 }
 
 // fallback is the outcome of a page read with a success status whose content is missing:
@@ -234,7 +240,7 @@ func (m pageMeta) fallback(reason, siteName string, l link) outcome {
 		siteName = cutTitle(firstOf(m.siteName, l.host))
 	}
 	description, truncated := truncate(m.ogDescription)
-	return outcome{Reason: reason, Extraction: store.Extraction{
+	return outcome{Reason: reason, Cover: m.covers.best(), Extraction: store.Extraction{
 		Mode:             ModeFallback,
 		Title:            optional(cutTitle(firstOf(m.ogTitle, m.title, l.title))),
 		SiteName:         optional(siteName),
@@ -243,8 +249,9 @@ func (m pageMeta) fallback(reason, siteName string, l link) outcome {
 	}}
 }
 
-// readMeta reads og:title, og:description, og:site_name and the first <title> of doc.
-func readMeta(doc *html.Node) pageMeta {
+// readMeta reads og:title, og:description, og:site_name, the images and the first <title> of doc, the
+// page served from pageURL.
+func readMeta(doc *html.Node, pageURL *url.URL) pageMeta {
 	var meta pageMeta
 	var walk func(*html.Node)
 	walk = func(n *html.Node) {
@@ -252,6 +259,7 @@ func readMeta(doc *html.Node) pageMeta {
 			switch n.Data {
 			case "meta":
 				key, content := metaKeyContent(n)
+				meta.covers.add(key, content, pageURL)
 				switch key {
 				case "og:title":
 					meta.ogTitle = firstOf(meta.ogTitle, clean(content))

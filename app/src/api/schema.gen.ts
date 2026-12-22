@@ -325,9 +325,10 @@ export interface paths {
         /**
          * Download an image
          * @description The image file of an item, byte for byte as captured, to the user who owns it; `404`
-         *     for an unknown asset or another user's (RG-90). An asset never changes, so it may be
-         *     cached for good; range requests and validators are not supported. A download has 5
-         *     minutes.
+         *     for an unknown asset or another user's (RG-90). The id of a `Cover` answers the cover of
+         *     an item: a reduced copy made by Hippo, always `image/jpeg` (RG-147). Neither ever
+         *     changes, so it may be cached for good; range requests and validators are not supported.
+         *     A download has 5 minutes.
          */
         get: operations["getAsset"];
         put?: never;
@@ -1635,6 +1636,18 @@ export interface components {
             /** Format: int64 */
             size_bytes: number;
         };
+        /**
+         * @description The image Hippo keeps for a link: a reduced JPEG copy of the one its page gives, 800
+         *     pixels on its longer side at most, served by `GET /api/assets/{asset_id}` (RG-147).
+         *     It never goes to the AI.
+         */
+        Cover: {
+            id: components["schemas"]["Ulid"];
+            /** @description Of the copy, in pixels. */
+            width: number;
+            /** @description Of the copy, in pixels. */
+            height: number;
+        };
         /** @description An item as shown in a list (cards of the library and of the review). */
         ItemSummary: {
             id: components["schemas"]["Ulid"];
@@ -1668,6 +1681,8 @@ export interface components {
             reading_minutes: number | null;
             /** @description False when the AI found the content too poor (RG-37); null until analysed. */
             content_ok: boolean | null;
+            /** @description Its cover (RG-147); null for an item without one. */
+            cover: components["schemas"]["Cover"] | null;
             /** Format: date-time */
             created_at: string;
             /** Format: date-time */
@@ -1731,6 +1746,8 @@ export interface components {
             /** @description Null for an item neither listened to nor looked at - anything but an Instagram reel or post, a private one, one not analysed since it is listened to and looked at, or any item of a backend without key of the AI service. */
             reel_sources: components["schemas"]["ReelSources"] | null;
             assets: components["schemas"]["Asset"][];
+            /** @description Its cover (RG-147); null for an item without one. */
+            cover: components["schemas"]["Cover"] | null;
             /** Format: date-time */
             created_at: string;
             /** Format: date-time */
@@ -3314,7 +3331,20 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
-            404: components["responses"]["NotFound"];
+            /**
+             * @description The image does not exist, or belongs to another user (RG-90). Never cached: a cache
+             *     would answer it again once the image is there.
+             */
+            404: {
+                headers: {
+                    /** @description Always `no-store`. */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
         };
     };
     getReview: {

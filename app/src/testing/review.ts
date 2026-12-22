@@ -26,6 +26,7 @@ export function asSummary(item: Item): ItemSummary {
     read_progress_at: item.read_progress_at,
     reading_minutes: item.reading_minutes,
     content_ok: item.content_ok,
+    cover: item.cover,
     created_at: item.created_at,
     updated_at: item.updated_at,
   };
