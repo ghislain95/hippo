@@ -166,9 +166,10 @@ export function useReadingPosition(
     }
     last.current = opening.progress;
     if (opening.status === 'to_read') {
-      record(0, true);
+      // Rejects only when the copy is unavailable: the screen already says so.
+      writes.startReading(itemId, opening.analyzedAt).catch(() => undefined);
     }
-  }, [openedWith, record]);
+  }, [openedWith, itemId, writes]);
 
   // A sync that replaces the fiche shown (another analysis, RG-62): what was measured on the
   // fiche before means nothing on this one. Its reading starts again from what the copy says.

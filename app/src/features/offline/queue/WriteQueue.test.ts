@@ -127,6 +127,43 @@ describe('WriteQueue, the queuing rules (design D3)', () => {
     ]);
   });
 
+  test('a fiche opened to read starts at 0', async () => {
+    const queue = await newQueue();
+    await queue.startReading(A, FICHE_AT, 1);
+    await queue.forceReadStatus(B, 'to_read', 2);
+    await queue.startReading(B, FICHE_AT, 3);
+
+    expect(await rows(queue)).toEqual([
+      ['A', 'reading', { read_progress: 0 }],
+      ['B', 'unread', { read_status: 'to_read' }],
+      ['B', 'reading', { read_progress: 0 }],
+    ]);
+  });
+
+  test('a fiche opened again does not take back what the queue says of its reading', async () => {
+    const queue = await newQueue();
+    await queue.recordPosition(A, 0.6, FICHE_AT, 1);
+    await queue.forceReadStatus(B, 'read', 2);
+
+    await queue.startReading(A, FICHE_AT, 3);
+    await queue.startReading(B, FICHE_AT, 4);
+
+    expect(await rows(queue)).toEqual([
+      ['A', 'reading', { read_progress: 0.6 }],
+      ['B', 'reading', { read_status: 'read' }],
+    ]);
+  });
+
+  test('a position on a fiche replaced since does not count for the new one', async () => {
+    const queue = await newQueue();
+    await queue.recordPosition(A, 0.6, '2026-11-01T03:00:00Z', 1);
+
+    await queue.startReading(A, FICHE_AT, 2);
+
+    expect(await rows(queue)).toEqual([['A', 'reading', { read_progress: 0 }]]);
+    expect((await queue.pending())[0]).toMatchObject({ analyzedAt: FICHE_AT });
+  });
+
   test('dropPositions keeps a forced Lu and deletes a position alone', async () => {
     const queue = await newQueue();
     await queue.forceReadStatus(A, 'read', 1);
