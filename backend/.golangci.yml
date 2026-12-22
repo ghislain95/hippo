@@ -4,6 +4,10 @@ version: "2"
 
 run:
   timeout: 5m
+  # The build of the binary (reel-images, design D15): without the tag, internal/framegrab does not
+  # compile (noasm_required.go).
+  build-tags:
+    - noasm
 
 linters:
   default: standard
@@ -244,6 +248,17 @@ linters:
           deny:
             - pkg: github.com/ghislain95/hippo/backend/internal/assetfs
               desc: capture consumes its capture.Image interface; httpapi hands it an assetfs.Upload
+        extraction-knows-no-file-store:
+          # The worker keeps the cover of a link through the CoverFiles it declares, and no path leads
+          # from it to the AI (RG-12, RG-147, item-covers design D6).
+          files:
+            - "**/internal/extraction/**"
+            - "!$test"
+          deny:
+            - pkg: github.com/ghislain95/hippo/backend/internal/assetfs
+              desc: extraction declares the CoverFiles it needs; cmd/hippo wires *assetfs.Dir
+            - pkg: github.com/ghislain95/hippo/backend/internal/analysis
+              desc: nothing in the extraction talks to the AI
         assetfs-is-a-leaf:
           files:
             - "**/internal/assetfs/**"
@@ -270,11 +285,41 @@ linters:
           files:
             - "$all"
             - "!**/internal/imagecopy/**"
+            - "!**/internal/framegrab/**"
           deny:
             - pkg: golang.org/x/image
-              desc: only internal/imagecopy decodes and scales images, in the child process that bounds them (E3-01)
-            - pkg: github.com/gen2brain
+              desc: only internal/imagecopy and internal/framegrab decode and scale images, in the child processes that bound them (E3-01, reel-images D1)
+        heic-decoding-only-in-imagecopy:
+          files:
+            - "$all"
+            - "!**/internal/imagecopy/**"
+          deny:
+            - pkg: github.com/gen2brain/h265
               desc: only internal/imagecopy decodes HEIC, in the child process that bounds it (E3-01)
+        video-decoding-only-in-framegrab:
+          # A video of a reel is decoded in the child that bounds it, built without assembly
+          # (reel-images design D1).
+          files:
+            - "$all"
+            - "!**/internal/framegrab/**"
+          deny:
+            - pkg: github.com/gen2brain/h264
+              desc: only internal/framegrab decodes a video, in the child process that bounds it (reel-images D1)
+            - pkg: github.com/gen2brain/demux
+              desc: only internal/framegrab reads the tracks of a video for its frames (reel-images D1)
+        framegrab-sends-nothing:
+          # The frames of a reel are taken out of its video here, and sent elsewhere: no path leads
+          # from the bytes of a video to the network, the database nor the AI (RG-12, RG-107,
+          # reel-images design D1).
+          files:
+            - "**/internal/framegrab/**"
+          deny:
+            - pkg: net/http
+              desc: the grab sends nothing; the screen request is given a framegrab.Picture
+            - pkg: github.com/ghislain95/hippo/backend/internal/store
+              desc: the grab knows a video and its frames, never an item
+            - pkg: github.com/ghislain95/hippo/backend/internal/analysis
+              desc: the analysis uses the grab, never the reverse, nor its subpackages
         soundcopy-sends-nothing:
           # The sound of a reel is taken out of its video here, and sent elsewhere: no path leads
           # from the bytes of a video to the network, the database nor the AI (RG-12, RG-106,

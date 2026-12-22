@@ -9,6 +9,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/ghislain95/hippo/backend/internal/analysis"
 )
 
 // deadlineRecorder is a response writer that records the deadlines http.ResponseController
@@ -68,13 +70,20 @@ func TestBoundTransfers(t *testing.T) {
 		}
 	})
 
-	t.Run("an immediate analysis gets 5 minutes to be answered", func(t *testing.T) {
+	t.Run("an immediate analysis gets 7 minutes to be answered", func(t *testing.T) {
 		r := httptest.NewRequest(http.MethodPost, "/api/items/01JB8Z6Q4M1X2Y3Z4A5B6C7D8E/analyze", nil)
 		r.Pattern = analyzeItemPattern
 		start := time.Now()
 		w := serve(t, r)
-		assertTransferDeadline(t, "write", w.write, start)
-		assertTransferDeadline(t, "read", w.read, start)
+		for name, deadline := range map[string]time.Time{"write": w.write, "read": w.read} {
+			if deadline.Before(start.Add(7*time.Minute)) || deadline.After(time.Now().Add(7*time.Minute)) {
+				t.Errorf("%s deadline = %v, want 7 minutes after %v", name, deadline, start)
+			}
+		}
+		// The step of a reel, its margin and the call, then 45 s to answer (reel-images design D8).
+		if analysisTimeout < analysis.DirectAnalysisTimeout+45*time.Second {
+			t.Errorf("analysisTimeout %v, under the %v of an immediate analysis and 45 s", analysisTimeout, analysis.DirectAnalysisTimeout)
+		}
 	})
 
 	t.Run("a retry keeps the server's timeouts", func(t *testing.T) {
@@ -128,7 +137,8 @@ func TestStrictJSONBodiesMemberNames(t *testing.T) {
 		{arrangeCategoriesPattern, `{"moves": []}`, "moves", "[]", []string{`{"moves": [{"category_id": 3, "parent_id": null}]}`}},
 		{updateCategoryPattern, `{"name": "Photo"}`, "name", `"Photo"`, []string{`{"color": null, "description": null}`}},
 		{mergeCategoryPattern, `{"target_id": 3}`, "target_id", "3", nil},
-		{updateContentTypePattern, `{"name": "Podcast"}`, "name", `"Podcast"`, nil},
+		{createContentTypePattern, `{"name": "Podcast"}`, "name", `"Podcast"`, []string{`{"name": "Podcast", "description": null}`}},
+		{updateContentTypePattern, `{"name": "Podcast"}`, "name", `"Podcast"`, []string{`{"description": null}`}},
 		{mergeContentTypePattern, `{"target_key": "resource"}`, "target_key", `"resource"`, nil},
 		{updateTagPattern, `{"name": "golang"}`, "name", `"golang"`, nil},
 		{mergeTagPattern, `{"target_id": 3}`, "target_id", "3", nil},

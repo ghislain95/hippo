@@ -33,6 +33,7 @@ import (
 	"github.com/ghislain95/hippo/backend/internal/extraction"
 	"github.com/ghislain95/hippo/backend/internal/extraction/pagestest"
 	"github.com/ghislain95/hippo/backend/internal/extraction/pdftest"
+	"github.com/ghislain95/hippo/backend/internal/imagecopy"
 	"github.com/ghislain95/hippo/backend/internal/store"
 	"github.com/ghislain95/hippo/backend/internal/store/storetest"
 )
@@ -58,13 +59,15 @@ type web struct {
 	lookups  atomic.Int64
 	failDNS  atomic.Bool
 	failing  map[string]bool // hosts whose resolution fails as on a NAS outage
+	// elsewhere are the hosts that resolve to another address than the server (resolveTo).
+	elsewhere map[string]netip.AddrPort
 }
 
 func newWeb(t *testing.T) *web {
 	t.Helper()
 	w := &web{
 		handlers: map[string]http.HandlerFunc{}, requests: map[string]int{}, headers: map[string]http.Header{}, failing: map[string]bool{},
-		videos: map[string]http.HandlerFunc{}, oembeds: map[string]http.HandlerFunc{},
+		videos: map[string]http.HandlerFunc{}, oembeds: map[string]http.HandlerFunc{}, elsewhere: map[string]netip.AddrPort{},
 	}
 	// The watch page and oEmbed of YouTube dispatch on their query: v for a page, the v of the
 	// page in url for oEmbed.
@@ -208,9 +211,13 @@ func (w *web) Resolve(_ context.Context, host string, _ uint16) ([]netip.AddrPor
 	w.lookups.Add(1)
 	w.mu.Lock()
 	failing := w.failing[host]
+	elsewhere, moved := w.elsewhere[host]
 	w.mu.Unlock()
 	if w.failDNS.Load() || failing {
 		return nil, &net.DNSError{Err: "dial udp: connect: network is unreachable", Name: host, IsTemporary: true}
+	}
+	if moved {
+		return []netip.AddrPort{elsewhere}, nil
 	}
 	for _, domain := range []string{"example.com", "youtube.com", "instagram.com"} {
 		if host == domain || strings.HasSuffix(host, "."+domain) {
@@ -264,6 +271,13 @@ func (p *policyRecorder) addresses() []netip.AddrPort {
 // testPolicy is the production policy that also allows loopback, for the httptest servers.
 func testPolicy(addr netip.AddrPort) bool {
 	return addr.Addr().Unmap().IsLoopback() || extraction.PublicAddress(addr)
+}
+
+// resolveTo has host resolve to addr.
+func (w *web) resolveTo(host string, addr netip.AddrPort) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.elsewhere[host] = addr
 }
 
 // relay forwards Wake to the worker currently running, so that the capture service outlives a
@@ -321,11 +335,31 @@ type harness struct {
 	relay    *relay
 	passes   chan struct{}
 	pause    chan time.Time
+
+	// The covers (RG-147, worker_cover_test.go): their folder, the copier, the time limit of a download,
+	// 0 for the one of production; the nights over, and the pauses between two links of a night, which
+	// end at once unless rest is set.
+	covers    *pagestest.CoverFolder
+	copier    extraction.CoverCopier
+	coverTime time.Duration
+	nights    chan struct{}
+	rested    atomic.Int64
+	rest      chan time.Time
+	days      atomic.Int64 // how many days the clock of the store and of the worker is ahead
 }
+
+// now is the clock of the store and of the worker: the real one, some days ahead.
+func (h *harness) now() time.Time { return time.Now().AddDate(0, 0, int(h.days.Load())) }
 
 func newHarness(t *testing.T) *harness {
 	t.Helper()
-	st, dbPath := storetest.OpenWithPath(t)
+	h := &harness{
+		t: t, policy: &policyRecorder{policy: testPolicy}, logs: &syncBuffer{}, relay: &relay{},
+		passes: make(chan struct{}, 1), pause: make(chan time.Time), nights: make(chan struct{}, 1),
+		covers: &pagestest.CoverFolder{Path: t.TempDir()},
+		copier: imagecopy.NewCopier(childArgv(imagecopy.ChildCommand), extraction.CoverLimits()),
+	}
+	st, dbPath := storetest.OpenWithClock(t, h.now)
 	ctx := context.Background()
 	owner, err := st.CreateUser(ctx, "owner", "hash-owner")
 	if err != nil {
@@ -339,11 +373,7 @@ func newHarness(t *testing.T) *harness {
 	if err != nil {
 		t.Fatalf("LoadParis: %v", err)
 	}
-	h := &harness{
-		t: t, store: st, dbPath: dbPath, owner: owner, other: other, web: newWeb(t),
-		policy: &policyRecorder{policy: testPolicy}, logs: &syncBuffer{}, relay: &relay{},
-		passes: make(chan struct{}, 1), pause: make(chan time.Time),
-	}
+	h.store, h.dbPath, h.owner, h.other, h.web = st, dbPath, owner, other, newWeb(t)
 	h.resolver = h.web
 	h.reader = childArgv(extraction.ChildCommand)
 	h.tmp, h.tmpPath = tempDir(t)
@@ -366,21 +396,28 @@ func (h *harness) start() (stop func()) {
 	opts := extraction.Options{
 		Store: h.store, Policy: h.policy.allow, Resolver: h.resolver, RootCAs: h.web.roots,
 		Logger:  slog.New(slog.NewJSONHandler(h.logs, &slog.HandlerOptions{Level: slog.LevelDebug})),
-		Version: "test", Timeout: h.timeout, ReaderCommand: h.reader, ReadTimeout: h.readFor, TempDir: h.tmp,
+		Version: "test", Timeout: h.timeout, ReaderCommand: h.reader, ReadTimeout: h.readFor, TempDir: h.tmp, Now: h.now,
+		Covers: &extraction.CoverOptions{Files: h.covers, Copier: h.copier, Timeout: h.coverTime},
 		// The safety net never fires; the outage pause ends when the test says so.
 		After: func(d time.Duration) <-chan time.Time {
-			if d == extraction.OutagePause {
+			switch d {
+			case extraction.OutagePause:
 				return h.pause
+			case extraction.CoverPause:
+				return h.betweenLinks()
 			}
 			return nil
 		},
 	}
-	worker := extraction.NewWorker(extraction.WithAfterPass(opts, func() {
-		select {
-		case h.passes <- struct{}{}:
-		default:
+	over := func(done chan struct{}) func() {
+		return func() {
+			select {
+			case done <- struct{}{}:
+			default:
+			}
 		}
-	}))
+	}
+	worker := extraction.NewWorker(extraction.WithAfterNight(extraction.WithAfterPass(opts, over(h.passes)), over(h.nights)))
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{})
 	go func() {
@@ -471,11 +508,11 @@ func (h *harness) item(userID, id string) store.Item {
 
 func (h *harness) content(id string) *string {
 	h.t.Helper()
-	content, _, err := h.store.ItemSource(context.Background(), h.owner, id)
+	sources, err := h.store.ItemSource(context.Background(), h.owner, id)
 	if err != nil {
 		h.t.Fatalf("ItemSource: %v", err)
 	}
-	return content
+	return sources.Content
 }
 
 func (h *harness) queued(userID string) []store.QueuedItem {
@@ -1876,20 +1913,6 @@ func TestPDFExtractionWorker(t *testing.T) {
 		}
 	})
 
-	t.Run("PDF too heavy to read", func(t *testing.T) {
-		h := newHarness(t)
-		const heavy, next = "https://example.com/docs/lourd.pdf", "https://blog.example.com/after"
-		h.web.page(next, "text/html", fixture(t, "article.html"))
-		item := h.extractPDF(heavy, hugeStringPDF())
-		assertPDFFallback(t, h, item, "lourd", "example.com")
-		if !strings.Contains(h.logs.String(), `"reason":"too_large"`) {
-			t.Errorf("logs do not tell the memory limit:\n%s", h.logs.String())
-		}
-		after := h.captureLink(next, false)
-		h.waitPass()
-		assertExtracted(t, h.item(h.owner, after.ID), "full")
-	})
-
 	// Requirement: Links left waiting as PDFs are picked up.
 
 	t.Run("Link left waiting as a PDF is extracted", func(t *testing.T) {
@@ -1922,7 +1945,8 @@ func TestPDFExtractionWorker(t *testing.T) {
 		if ownerItem.Title != "Document du premier" || !strings.HasPrefix(h.contentOf(ownerItem), "Texte du premier") {
 			t.Errorf("owner's item: title %q", ownerItem.Title)
 		}
-		otherContent, _, err := h.store.ItemSource(context.Background(), h.other, second.ID)
+		otherSources, err := h.store.ItemSource(context.Background(), h.other, second.ID)
+		otherContent := otherSources.Content
 		if otherItem.Title != "Document du second" || err != nil || otherContent == nil || !strings.HasPrefix(*otherContent, "Texte du second") {
 			t.Errorf("other user's item: title %q, content %v", otherItem.Title, err)
 		}
@@ -1957,6 +1981,22 @@ func TestPDFExtractionWorkerSerial(t *testing.T) {
 	// Requirement: A PDF that cannot be read falls back.
 
 	article, _ := pdftest.Article("", 2, 300)
+
+	// Here, since the reading must reach its memory limit before its deadline, whatever the other
+	// tests take of the machine.
+	t.Run("PDF too heavy to read", func(t *testing.T) {
+		h := newHarness(t)
+		const heavy, next = "https://example.com/docs/lourd.pdf", "https://blog.example.com/after"
+		h.web.page(next, "text/html", fixture(t, "article.html"))
+		item := h.extractPDF(heavy, hugeStringPDF())
+		assertPDFFallback(t, h, item, "lourd", "example.com")
+		if !strings.Contains(h.logs.String(), `"reason":"too_large"`) {
+			t.Errorf("logs do not tell the memory limit:\n%s", h.logs.String())
+		}
+		after := h.captureLink(next, false)
+		h.waitPass()
+		assertExtracted(t, h.item(h.owner, after.ID), "full")
+	})
 
 	t.Run("PDF whose structure loops", func(t *testing.T) {
 		for name, doc := range map[string]pdftest.Doc{

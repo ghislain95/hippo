@@ -42,6 +42,7 @@ import {
   topTitle,
   typeSearch,
   within,
+  type App,
 } from '@/testing/renderApp';
 
 /** Two presses in a row, before the app has drawn anything, as a finger does. */
@@ -260,6 +261,23 @@ describe('An image item shows its image, loaded on demand', () => {
       site_name: null,
       assets: [{ id: 'A1', mime_type: 'image/png', width: 800, height: 600, size_bytes: 5_000 }],
     });
+  const MISSING = 'Image disponible avec le réseau';
+  const failToLoad = async () => {
+    await fireEvent(fiche().getByTestId('item-image'), 'error', { nativeEvent: {} });
+    expect(fiche().getByText(MISSING)).toBeVisible();
+  };
+  /** A sync that succeeds a minute after the last one: the clock of the tests stands still. */
+  const syncsLater = async (app: App) => {
+    app.clock.ms += 60_000;
+    await app.syncs({});
+  };
+  const failsToSync = async (app: App) => {
+    app.clock.ms += 60_000;
+    app.server.answer(answers.status(500));
+    await act(() => app.engine.sync());
+    await settle();
+    expect(app.engine.getState().kind).toBe('failed');
+  };
 
   test('The image is asked with the token', async () => {
     await openFiche([imageItem()]);
@@ -274,9 +292,7 @@ describe('An image item shows its image, loaded on demand', () => {
   test('An image that does not load says so', async () => {
     await openFiche([imageItem()]);
 
-    await fireEvent(fiche().getByTestId('item-image'), 'error', { nativeEvent: {} });
-
-    expect(fiche().getByText('Image disponible avec le réseau')).toBeVisible();
+    await failToLoad();
   });
 
   test('an image that did not load offline is asked again once the network is back', async () => {
@@ -286,13 +302,45 @@ describe('An image item shows its image, loaded on demand', () => {
         server.fallback = () => answers.noAnswer();
       },
     });
-    await fireEvent(fiche().getByTestId('item-image'), 'error', { nativeEvent: {} });
-    expect(fiche().getByText('Image disponible avec le réseau')).toBeVisible();
+    await failToLoad();
 
-    await app.syncs({});
+    await syncsLater(app);
 
     expect(fiche().getByTestId('item-image')).toBeVisible();
-    expect(fiche().queryByText('Image disponible avec le réseau')).toBeNull();
+    expect(fiche().queryByText(MISSING)).toBeNull();
+  });
+
+  test('an image that failed while the app was not offline is asked again', async () => {
+    const app = await openFiche([imageItem()]);
+    expect(app.engine.getState().kind).toBe('upToDate');
+    await failToLoad();
+
+    await syncsLater(app);
+
+    expect(fiche().getByTestId('item-image')).toBeVisible();
+  });
+
+  test('an image that failed after a 500 waits for a sync that succeeds', async () => {
+    const app = await openFiche([imageItem()]);
+    await failsToSync(app);
+    await failToLoad();
+
+    await failsToSync(app);
+    expect(fiche().getByText(MISSING)).toBeVisible();
+
+    await syncsLater(app);
+    expect(fiche().getByTestId('item-image')).toBeVisible();
+  });
+
+  test('an image asked again that fails again is asked after the next sync', async () => {
+    const app = await openFiche([imageItem()]);
+    await failToLoad();
+    await syncsLater(app);
+    await failToLoad();
+
+    await syncsLater(app);
+
+    expect(fiche().getByTestId('item-image')).toBeVisible();
   });
 
   test('Pressing the image shows it full screen', async () => {

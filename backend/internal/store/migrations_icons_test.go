@@ -373,7 +373,7 @@ func TestMigrationCategoryIcons(t *testing.T) {
 		before, sequence := dumpRows(t, db), sequenceOf(t, db)
 		startService(t, path)
 		db = rawDB(t, path)
-		if after := dumpRows(t, db); !slices.Equal(before, after) {
+		if after := withoutTypeDescription(dumpRows(t, db)); !slices.Equal(before, after) {
 			t.Errorf("rows changed by the migration:\nbefore %v\nafter  %v", before, after)
 		}
 		if got := sequenceOf(t, db); got != sequence {

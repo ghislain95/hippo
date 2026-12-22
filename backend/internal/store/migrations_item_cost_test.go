@@ -11,12 +11,14 @@ import (
 )
 
 // withoutNewColumns is lines, a dump of a migrated database, without what the migrations 22,
-// 23 and 26 gave each item: no cost, no refusal of the AI and no voice.
+// 23, 26 and 31 gave each item, no cost, no refusal of the AI, no voice and no screen, and the
+// migration 32 each content type, no description.
 func withoutNewColumns(lines []string) []string {
 	out := make([]string, len(lines))
-	for i, line := range lines {
+	for i, line := range withoutTypeDescription(lines) {
 		out[i] = strings.TrimSuffix(line, ", analysis_cost_micro_usd=<nil>, link_only=0"+
-			", voice_outcome=<nil>, voice_at=<nil>, transcript=<nil>, transcript_model=<nil>")
+			", voice_outcome=<nil>, voice_at=<nil>, transcript=<nil>, transcript_model=<nil>"+
+			", screen_outcome=<nil>, screen_at=<nil>, screen_text=<nil>, screen_shown=<nil>, screen_model=<nil>, screen_prompt_version=<nil>")
 	}
 	return out
 }

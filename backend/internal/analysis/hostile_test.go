@@ -54,7 +54,7 @@ func hostileFiche(t testing.TB, template, text, address string) json.RawMessage 
 // in fiches of each of templates.
 func exercise(t testing.TB, v *schema.Validator, templates []string, source, title, note, url, first, second, address string) {
 	t.Helper()
-	item := factcheck.Item{Source: source, Title: title, Note: note, URL: url}
+	item := factcheck.Item{Source: source, Screen: second + "\n" + address + " " + source, Title: title, Note: note, URL: url}
 	links := factcheck.LinksOf(item)
 	for _, a := range []string{address, "https://" + address, url, source} {
 		links.Has(a)
@@ -111,9 +111,9 @@ func TestHostileTexts(t *testing.T) {
 }
 
 // TestHostileTextsAreBounded plays texts half as long as a content may be (RG-24), made of one fragment
-// repeated: the worst case of a search that starts again at each place.
+// repeated: the worst case of a search that starts again at each place. It measures a time: it is not
+// parallel (docs/dev/testing.md).
 func TestHostileTextsAreBounded(t *testing.T) {
-	t.Parallel()
 	v := newSchema(t)
 	const length, bound = 60_000, 30 * time.Second // about 2 s each under -race; far more if the time were quadratic
 	timed := func(name, source, url, first, second, address string) {

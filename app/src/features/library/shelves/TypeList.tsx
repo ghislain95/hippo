@@ -1,6 +1,7 @@
 import type { components } from '@/api/schema.gen';
 import { oneLine } from '@/features/classification/names';
 import type { MenuAction } from '@/ui/ContextMenu';
+import { CreationRow } from '@/ui/CreationRow';
 import { Icon, type IconName } from '@/ui/Icon';
 import { itemCount } from '@/ui/itemCount';
 
@@ -13,6 +14,7 @@ type Props = {
   types: ContentType[];
   actionsOf: (type: ContentType) => MenuAction[];
   onOpen: (type: ContentType) => void;
+  onNew: () => void;
 };
 
 /** The symbols of the starting types, by key (library-shelves design D11). */
@@ -26,8 +28,11 @@ const symbols = new Map<string, IconName>([
   ['note', 'note.text'],
 ]);
 
-/** The content types of the copy by name, with their counts and « Proposé ». */
-export function TypeList({ types, actionsOf, onOpen }: Props) {
+/**
+ * The content types of the copy by name, with their counts and « Proposé »; last, « Nouveau type »
+ * (RG-57).
+ */
+export function TypeList({ types, actionsOf, onOpen, onNew }: Props) {
   return (
     <>
       {types.map((type) => (
@@ -49,6 +54,7 @@ export function TypeList({ types, actionsOf, onOpen }: Props) {
           onPress={() => onOpen(type)}
         />
       ))}
+      <CreationRow label="Nouveau type" depth={1} onPress={onNew} />
     </>
   );
 }

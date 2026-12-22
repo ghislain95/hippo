@@ -13,11 +13,12 @@ import (
 // This file removes from a fiche, before it is stored, the links that its item does not hold (RG-37,
 // haiku-5-5 design D12). An address inside a text or a code block is left there.
 
-// sourceOf returns what the fiche of item is compared with, content and transcript being those of a
-// link: what is written, and what the voice of a reel says. ok is false for an image, which has no text to compare with.
-func sourceOf(item store.AnalysisQueueItem, content, transcript *string) (source factcheck.Item, ok bool) {
+// sourceOf returns what the fiche of item is compared with, src being the texts of a link: what is
+// written, what the voice of a reel says, and what is written on its screen; never what its screen
+// shows (RG-39, RG-107). ok is false for an image, which has no text to compare with.
+func sourceOf(item store.AnalysisQueueItem, src store.ItemSources) (source factcheck.Item, ok bool) {
 	source.Title = item.Title
-	text := content
+	text := src.Content
 	switch item.Kind {
 	case capture.KindLink:
 		if item.URL != nil {
@@ -28,8 +29,11 @@ func sourceOf(item store.AnalysisQueueItem, content, transcript *string) (source
 		if item.UserNote != nil {
 			source.Note = *item.UserNote
 		}
-		if transcript != nil {
-			source.Spoken = *transcript
+		if src.Transcript != nil {
+			source.Spoken = *src.Transcript
+		}
+		if src.ScreenText != nil {
+			source.Screen = *src.ScreenText
 		}
 	case capture.KindNote:
 		text = item.UserNote
@@ -47,9 +51,9 @@ func sourceOf(item store.AnalysisQueueItem, content, transcript *string) (source
 // which writes nothing on it.
 func (p *Pass) withKnownLinks(ctx context.Context, userID, itemID string, a store.Analysis) (store.Analysis, int, error) {
 	item, err := p.cfg.Store.ItemForAnalysis(ctx, userID, itemID)
-	var content, transcript *string
+	var sources store.ItemSources
 	if err == nil && item.Kind == capture.KindLink {
-		content, transcript, err = p.cfg.Store.ItemSource(ctx, userID, itemID)
+		sources, err = p.cfg.Store.ItemSource(ctx, userID, itemID)
 	}
 	switch {
 	case errors.Is(err, store.ErrNotFound):
@@ -57,7 +61,7 @@ func (p *Pass) withKnownLinks(ctx context.Context, userID, itemID string, a stor
 	case err != nil:
 		return store.Analysis{}, 0, fmt.Errorf("links of item %s: %w", itemID, err)
 	}
-	source, ok := sourceOf(item, content, transcript)
+	source, ok := sourceOf(item, sources)
 	if !ok {
 		return a, 0, nil
 	}

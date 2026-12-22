@@ -163,7 +163,7 @@ func checkedItem(item store.CompletionItem) (factcheck.Item, bool) {
 	if item.Status != "analyzed" || !item.ContentOK {
 		return factcheck.Item{}, false
 	}
-	checked, ok := sourceOf(item.AnalysisQueueItem, item.Content, item.Transcript)
+	checked, ok := sourceOf(item.AnalysisQueueItem, item.Sources())
 	return checked, ok && checked.HasText()
 }
 

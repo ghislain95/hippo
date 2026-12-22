@@ -115,12 +115,37 @@ describe('categoryActions', () => {
 
 describe('typeActions', () => {
   const tuto = aContentType('tutorial', 'Tuto');
-  const guide = aContentType('video_guide', 'Guide vidéo', { status: 'proposed' });
+  const guide = aContentType('video_guide', 'Guide vidéo', {
+    status: 'proposed',
+    has_template: false,
+    item_count: 1,
+  });
+  const podcast = aContentType('podcast', 'Podcast', { has_template: false });
+  const heard = { ...podcast, item_count: 2 };
 
   test.each([
-    ['an active type', tuto, [tuto, aContentType('recipe', 'Recette')], ['Renommer…']],
-    ['a proposed type', guide, [guide, tuto], ['Accepter', 'Renommer…', 'Fusionner dans…']],
-    ['a lone proposed type', guide, [guide], ['Accepter', 'Renommer…']],
+    [
+      'a type with its own template, without item',
+      tuto,
+      [tuto, aContentType('recipe', 'Recette')],
+      ['Modifier…'],
+    ],
+    ['a proposed type', guide, [guide, tuto], ['Accepter', 'Modifier…', 'Fusionner dans…']],
+    [
+      'an empty proposed type',
+      { ...guide, item_count: 0 },
+      [guide, tuto],
+      ['Accepter', 'Modifier…', 'Fusionner dans…', 'Supprimer'],
+    ],
+    ['a lone proposed type', guide, [guide], ['Accepter', 'Modifier…']],
+    ['a created type with items', heard, [heard, tuto], ['Modifier…', 'Fusionner dans…']],
+    [
+      'an empty created type',
+      podcast,
+      [podcast, tuto],
+      ['Modifier…', 'Fusionner dans…', 'Supprimer'],
+    ],
+    ['a lone empty created type', podcast, [podcast], ['Modifier…', 'Supprimer']],
   ])('%s', (_name, type, types, expected) => {
     expect(titles(typeActions(type, types))).toEqual(expected);
   });

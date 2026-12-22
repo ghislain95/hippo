@@ -37,6 +37,7 @@ var strictBodies = map[string]func() any{
 	arrangeCategoriesPattern:     func() any { return &CategoryArrangement{} },
 	updateCategoryPattern:        func() any { return &CategoryPatch{} },
 	mergeCategoryPattern:         func() any { return &CategoryMerge{} },
+	createContentTypePattern:     func() any { return &ContentTypeCreate{} },
 	updateContentTypePattern:     func() any { return &ContentTypePatch{} },
 	mergeContentTypePattern:      func() any { return &ContentTypeMerge{} },
 	updateTagPattern:             func() any { return &TagPatch{} },
@@ -78,7 +79,7 @@ func nonNullMembers(pattern string) []string {
 	case completeReviewPattern:
 		// A null date decodes to the zero date without error.
 		return []string{"reviewed_until"}
-	case createCategoryPattern:
+	case createCategoryPattern, createContentTypePattern:
 		return []string{"name"}
 	case arrangeCategoriesPattern:
 		return []string{"moves", "orders"}
@@ -420,9 +421,9 @@ const (
 const transferTimeout = 5 * time.Minute
 
 // analysisTimeout is the time an immediate analysis has to be answered, beyond the server's
-// 60 s: the analysis itself is bounded at 4 minutes (analysis.DirectAnalysisTimeout,
-// analyze-and-retry design D9).
-const analysisTimeout = 5 * time.Minute
+// 60 s: the analysis itself is bounded at 6 min 15 s, the step of a reel, its margin and the call
+// (analysis.DirectAnalysisTimeout, analyze-and-retry design D9, reel-images design D8).
+const analysisTimeout = 7 * time.Minute
 
 // Route patterns (http.Request.Pattern) of the operations that move image files or have a
 // strict JSON body.
@@ -440,7 +441,9 @@ const (
 	mergeCategoryPattern  = "POST /api/categories/{category_id}/merge"
 	// arrangeCategoriesPattern writes several categories at once (category-order).
 	arrangeCategoriesPattern = "PATCH /api/categories"
-	// The writes of the content types and the tags (manage-types-and-tags, E4-08).
+	// The writes of the content types and the tags that have a body (manage-types-and-tags, E4-08;
+	// content-type-create, E9-08).
+	createContentTypePattern = "POST " + contentTypesPath
 	updateContentTypePattern = "PATCH /api/content-types/{type_key}"
 	mergeContentTypePattern  = "POST /api/content-types/{type_key}/merge"
 	updateTagPattern         = "PATCH /api/tags/{tag_id}"

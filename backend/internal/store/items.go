@@ -86,11 +86,18 @@ type Item struct {
 	VoiceOutcome *string
 	VoiceAt      *time.Time
 	Transcript   *string
-	CreatedAt    time.Time
-	UpdatedAt    time.Time
-	ExtractedAt  *time.Time
-	AnalyzedAt   *time.Time
-	ReadAt       *time.Time
+	// ScreenOutcome is how the screen of a reel was read (ScreenRead…), nil when it never was;
+	// ScreenAt when that was written, ScreenText and ScreenShown what was written and shown on it,
+	// of a reading only (RG-107).
+	ScreenOutcome *string
+	ScreenAt      *time.Time
+	ScreenText    *string
+	ScreenShown   *string
+	CreatedAt     time.Time
+	UpdatedAt     time.Time
+	ExtractedAt   *time.Time
+	AnalyzedAt    *time.Time
+	ReadAt        *time.Time
 	// ReadProgressAt is the last write of the reading position or status (PUT /progress), nil
 	// until then and after « non lu ».
 	ReadProgressAt *time.Time
@@ -109,6 +116,8 @@ type Item struct {
 	// EnvelopeVersion is the envelope version of the batch that wrote the fiche (RG-64).
 	EnvelopeVersion *int64
 	Assets          []Asset // never nil
+	// Cover is the cover of a link, nil without one (RG-147). It never holds the path of its file.
+	Cover *Cover
 }
 
 // CaptureItem stores a capture of userID, in one write transaction (RG-04, RG-08, RG-90):
@@ -425,7 +434,8 @@ const itemColumns = `i.id, i.user_id, i.kind, i.source, i.title, i.url, i.site_n
 	i.prompt_version, i.schema_version, i.user_edited, i.annotations, i.is_pinned, i.read_status, i.read_progress, i.attempts,
 	i.last_error, i.created_at, i.updated_at, i.extracted_at, i.analyzed_at, i.read_at, i.change_seq, i.batch_id,
 	ct.key, i.category_id, i.fiche_json, i.envelope_version, i.read_progress_at,
-	i.analysis_cost_micro_usd, i.link_only, i.voice_outcome, i.voice_at, i.transcript`
+	i.analysis_cost_micro_usd, i.link_only, i.voice_outcome, i.voice_at, i.transcript,
+	i.screen_outcome, i.screen_at, i.screen_text, i.screen_shown`
 
 const itemsFrom = ` FROM items i LEFT JOIN content_types ct ON ct.id = i.type_id`
 
@@ -454,8 +464,8 @@ func itemByNormalizedURL(ctx context.Context, db querier, userID, normalizedURL 
 	return withAssetsAndTags(ctx, db, row)
 }
 
-// withAssetsAndTags reads the item of row, its assets and its tags, so that every item read back
-// carries them.
+// withAssetsAndTags reads the item of row, its assets, its tags and its cover, so that every item read
+// back carries them.
 func withAssetsAndTags(ctx context.Context, db querier, row *sql.Row) (Item, error) {
 	item, err := scanItem(row.Scan)
 	if err != nil {
@@ -467,7 +477,11 @@ func withAssetsAndTags(ctx context.Context, db querier, row *sql.Row) (Item, err
 	if item.TagIDs, err = tagsOfItem(ctx, db, item.UserID, item.ID); err != nil {
 		return Item{}, fmt.Errorf("read item %s: %w", item.ID, err)
 	}
-	return item, nil
+	covered := []Item{item}
+	if err := loadCovers(ctx, db, item.UserID, covered); err != nil {
+		return Item{}, fmt.Errorf("read item %s: %w", item.ID, err)
+	}
+	return covered[0], nil
 }
 
 // scanItem reads a row of itemColumns through scan (a *sql.Row or *sql.Rows Scan); a missing
@@ -486,6 +500,8 @@ func scanItem(scan func(dest ...any) error) (Item, error) {
 		batchID, typeKey, fiche                      sql.Null[string]
 		categoryID, envelopeVersion, analysisCost    sql.Null[int64]
 		voiceOutcome, voiceAt, transcript            sql.Null[string]
+		screenOutcome, screenAt                      sql.Null[string]
+		screenText, screenShown                      sql.Null[string]
 	)
 	err := scan(&item.ID, &item.UserID, &item.Kind, &item.Source, &item.Title, &url, &siteName, &userNote,
 		&item.IsPrivate, &item.Status, &extractionMode, &item.ContentTruncated, &readingMinutes,
@@ -493,7 +509,7 @@ func scanItem(scan func(dest ...any) error) (Item, error) {
 		&annotations, &item.IsPinned, &item.ReadStatus, &item.ReadProgress, &item.Attempts, &lastError,
 		&createdAt, &updatedAt, &extractedAt, &analyzedAt, &readAt, &item.ChangeSeq, &batchID,
 		&typeKey, &categoryID, &fiche, &envelopeVersion, &readProgressAt, &analysisCost, &item.LinkOnly,
-		&voiceOutcome, &voiceAt, &transcript)
+		&voiceOutcome, &voiceAt, &transcript, &screenOutcome, &screenAt, &screenText, &screenShown)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Item{}, ErrNotFound
 	}
@@ -508,6 +524,7 @@ func scanItem(scan func(dest ...any) error) (Item, error) {
 	item.ContentOK, item.BatchID = ptr(contentOK), ptr(batchID)
 	item.TypeKey, item.CategoryID, item.EnvelopeVersion = ptr(typeKey), ptr(categoryID), ptr(envelopeVersion)
 	item.AnalysisCostMicroUSD, item.VoiceOutcome, item.Transcript = ptr(analysisCost), ptr(voiceOutcome), ptr(transcript)
+	item.ScreenOutcome, item.ScreenText, item.ScreenShown = ptr(screenOutcome), ptr(screenText), ptr(screenShown)
 	if fiche.Valid {
 		item.FicheJSON = json.RawMessage(fiche.V)
 	}
@@ -534,6 +551,7 @@ func scanItem(scan func(dest ...any) error) (Item, error) {
 		{readAt, &item.ReadAt, "read_at"},
 		{readProgressAt, &item.ReadProgressAt, "read_progress_at"},
 		{voiceAt, &item.VoiceAt, "voice_at"},
+		{screenAt, &item.ScreenAt, "screen_at"},
 	} {
 		if !date.raw.Valid {
 			continue

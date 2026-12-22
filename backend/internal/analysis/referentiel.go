@@ -45,7 +45,9 @@ func LoadReferentiel(ctx context.Context, catalog Catalog, userID string) (strin
 // Referentiel writes the <referentiel> block of the system prompt (docs/prompt/system-prompt.md,
 // RG-52) from the types and the categories that are not deleted, and the tags in their order:
 //
-//   - <types>: one "key | name" line per type by id, " | proposed" added for a proposed type;
+//   - <types>: one line per type by id: "key | name | status | description" for a type the user
+//     described, else "key | name", " | proposed" added for a proposed type. The reason of a
+//     proposal is never written: it speaks of an item that may be private since (RG-12);
 //   - <categories>: one "id | path | status | description" line per category, the roots by id,
 //     each category followed by all those below it, by id within a parent, at any depth (RG-51);
 //     the path joins every name from the root down with " › "; a line without description ends
@@ -60,13 +62,7 @@ func Referentiel(types []store.ContentType, categories []store.Category, tags []
 	var b strings.Builder
 	b.WriteString("<referentiel>\n<types>\n")
 	for _, t := range slices.SortedFunc(slices.Values(types), func(x, y store.ContentType) int { return cmp.Compare(x.ID, y.ID) }) {
-		b.WriteString(oneLine.Replace(t.Key))
-		b.WriteString(" | ")
-		b.WriteString(oneLine.Replace(t.Name))
-		if t.Status == "proposed" {
-			b.WriteString(" | proposed")
-		}
-		b.WriteByte('\n')
+		writeType(&b, t)
 	}
 	b.WriteString("</types>\n<categories>\n")
 	writeCategories(&b, categories)
@@ -82,6 +78,32 @@ func Referentiel(types []store.ContentType, categories []store.Category, tags []
 	}
 	b.WriteString("</tags>\n</referentiel>")
 	return b.String()
+}
+
+// writeType writes the line of t. A type without description keeps the line it had before a type
+// could have one, so that the request of a user who describes none is unchanged, byte for byte
+// (content-type-create design D6).
+func writeType(b *strings.Builder, t store.ContentType) {
+	b.WriteString(oneLine.Replace(t.Key))
+	b.WriteString(" | ")
+	b.WriteString(oneLine.Replace(t.Name))
+	if description := descriptionLine(t.Description); description != "" {
+		b.WriteString(" | ")
+		b.WriteString(t.Status)
+		b.WriteString(" | ")
+		b.WriteString(description)
+	} else if t.Status == "proposed" {
+		b.WriteString(" | proposed")
+	}
+	b.WriteByte('\n')
+}
+
+// descriptionLine is a description on one line, trimmed; empty when there is none.
+func descriptionLine(description *string) string {
+	if description == nil {
+		return ""
+	}
+	return strings.TrimSpace(oneLine.Replace(*description))
 }
 
 // writeCategories writes the line of each category reached from a root, each parent before those
@@ -115,11 +137,9 @@ func writeCategory(b *strings.Builder, c store.Category, path string) {
 	b.WriteString(" | ")
 	b.WriteString(c.Status)
 	b.WriteString(" |")
-	if c.Description != nil {
-		if description := strings.TrimSpace(oneLine.Replace(*c.Description)); description != "" {
-			b.WriteByte(' ')
-			b.WriteString(description)
-		}
+	if description := descriptionLine(c.Description); description != "" {
+		b.WriteByte(' ')
+		b.WriteString(description)
 	}
 	b.WriteByte('\n')
 }

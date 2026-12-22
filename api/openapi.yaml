@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Hippo API
-  version: 0.21.0
+  version: 0.24.0
   summary: Personal second brain — capture, nightly analysis, reading.
   description: |
     Contract between the Hippo backend (Go, on the home NAS) and the Expo app and its share
@@ -28,8 +28,8 @@ info:
     - Nullability: a nullable value is declared on its property; in a `PATCH` body an absent
       field changes nothing and an explicit `null` clears the value.
     - The fiche of an item is rendered by `fiche.template`, never by the item's content type:
-      the two differ after a type correction (RG-60), a type merge (RG-72) or for a proposed
-      type. `schema_version` tells which version of the fiche schema produced it (RG-64).
+      the two differ after a type correction (RG-60), a type merge (RG-72) or for a type without
+      its own template (RG-57). `schema_version` tells which version of the fiche schema produced it (RG-64).
     - Operations and schemas are binding. The status codes and problem types listed for each
       operation are provisional until the story that implements it, which amends them here
       first.
@@ -74,7 +74,8 @@ info:
     | `category-loop` | 400 | A category can be placed neither under itself nor under a category below it, by an edit or by an arrangement (RG-51, RG-132) |
     | `category-not-empty` | 409 | Only an empty category can be deleted: no live item, private ones included, and no live subcategory, proposed ones included (RG-74) |
     | `invalid-merge-target` | 400 | A category, type or tag cannot be merged into itself, nor a category into one below it, at any level (RG-74) |
-    | `type-not-proposed` | 409 | Only a proposed content type can be merged into another one (RG-72) |
+    | `type-has-template` | 409 | A content type with its own template, a starting type among them, is neither merged nor deleted (RG-72) |
+    | `type-not-empty` | 409 | Only a content type without any live item, of any user, private ones included, can be deleted (RG-72) |
     | `sync-expired` | 410 | The sync token or cursor is no longer valid (older than 30 days, older than a purged tombstone, from another database or a restored backup): drop the cache and sync again without a token (ADR-0035) |
     | `address-not-public` | 400 | The address of a source, or the one it leads to, is local or private (RG-27, RG-127) |
     | `unknown-feed` | 400 | A source of the body is unknown, another user's or not in the catalogue (RG-90, RG-127) |
@@ -475,11 +476,12 @@ paths:
       description: |
         Analyses the item at once, out of the nightly batch, by one direct call to the AI
         service at the standard price, built from the stored content (RG-33, RG-63). A public
-        Instagram reel or post without transcript is listened to first: up to one minute more,
-        and a voice that fails never stops the analysis (RG-106, `reel_sources`). An invalid
-        response is asked again once, at once (RG-35). When facts of the source are missing from
-        the fiche, one more call may complete it (RG-39). The request waits for all of them: up to
-        a few minutes. Accepted for an `extracted`,
+        Instagram reel or post without transcript or screen text is listened to and looked at
+        first: up to three minutes more, and a voice or a screen that fails never stops the
+        analysis (RG-106, RG-107, `reel_sources`). An invalid response is asked again once, at
+        once (RG-35). When facts of the source are missing from the fiche, one more call may
+        complete it (RG-39). The request waits for all of them: up to six minutes and a quarter, so that a
+        client waits seven and a half. Accepted for an `extracted`,
         `analyzed` (immediate reanalysis) or `failed` public item; a `failed` item counts its
         attempts from zero. Whatever the outcome of the response, the answer is `200` with the
         item as the calls left it: `analyzed` for a valid response; one attempt counted, back to
@@ -609,9 +611,10 @@ paths:
       summary: Download an image
       description: |
         The image file of an item, byte for byte as captured, to the user who owns it; `404`
-        for an unknown asset or another user's (RG-90). An asset never changes, so it may be
-        cached for good; range requests and validators are not supported. A download has 5
-        minutes.
+        for an unknown asset or another user's (RG-90). The id of a `Cover` answers the cover of
+        an item: a reduced copy made by Hippo, always `image/jpeg` (RG-147). Neither ever
+        changes, so it may be cached for good; range requests and validators are not supported.
+        A download has 5 minutes.
       tags: [items]
       responses:
         "200":
@@ -635,7 +638,19 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthorized"
         "404":
-          $ref: "#/components/responses/NotFound"
+          description: |
+            The image does not exist, or belongs to another user (RG-90). Never cached: a cache
+            would answer it again once the image is there.
+          headers:
+            Cache-Control:
+              description: Always `no-store`.
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
 
   /api/review:
     get:
@@ -1734,8 +1749,8 @@ paths:
       description: |
         Every live content type, active and proposed, in creation order (by id), each as the sync
         answers it, with the count of the user's live items of that type, private ones included.
-        Content types are shared by every user (ADR-0022); a merged type is never answered
-        (RG-57, RG-72).
+        Content types are shared by every user (ADR-0022); a merged or deleted type is never
+        answered (RG-57, RG-72).
       tags: [classification]
       responses:
         "200":
@@ -1746,32 +1761,80 @@ paths:
                 $ref: "#/components/schemas/ContentTypeList"
         "401":
           $ref: "#/components/responses/Unauthorized"
+    post:
+      operationId: createContentType
+      summary: Create a content type
+      description: |
+        Creates an `active` content type without its own template, for every user (ADR-0022, a limit
+        of V1), and answers it as the sync does, `proposal_reason` null and `item_count` 0. An item
+        the analysis files under it gets a `generic` fiche (RG-57).
+
+        **Key**: made by the server from the name, in lower case without accents, every run of other
+        characters than letters and digits as one `_`, `type_` before a key that would start with a
+        digit or be shorter than two characters, 31 characters at most. A key held by a live or a
+        merged type, and `generic`, are never given: the first free suffix `_2`, `_3`… is added. The
+        key of a type deleted by hand is free at once: the type comes back with the new name and
+        description only. The key never changes after.
+
+        **Name** and **description** follow the rules of `updateContentType`. Nothing is queued for
+        analysis nor sent to the AI.
+
+        Refusals, in this order: `400 about:blank` (body, forms); `409 name-taken` (a live type,
+        active or proposed, has the same normalised name, RG-54). Nothing is written then. A creation
+        sent again after a lost answer answers `409 name-taken`.
+      tags: [classification]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ContentTypeCreate"
+      responses:
+        "201":
+          description: The created content type.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ContentType"
+        "400":
+          description: "`about:blank` for a body that breaks this contract (undeclared member, data after the value, wrong type, missing or null name, a name or description outside its form)."
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          description: "`name-taken`: another live content type has this normalised name (RG-54, RG-72)."
+          $ref: "#/components/responses/Problem"
 
   /api/content-types/{type_key}:
     parameters:
       - $ref: "#/components/parameters/ContentTypeKeyPath"
     patch:
       operationId: updateContentType
-      summary: Rename or accept a content type
+      summary: Rename, describe or accept a content type
       description: |
-        Applies `name` and `status` in one write, all or nothing: when one member is refused,
-        nothing is applied. An absent member changes nothing; a body that changes nothing writes
-        nothing, `updated_at` included. The key of a type never changes.
+        Applies `name`, `description` and `status` in one write, all or nothing: when one member is
+        refused, nothing is applied. An absent member changes nothing; a body that changes nothing
+        writes nothing, `updated_at` included. The key of a type never changes.
 
         **Acceptance** (RG-72): `status` `active`, or a name that differs, once trimmed, from the
         stored name trimmed, makes a proposed type `active`; `proposal_reason` is kept. An active
-        type never becomes proposed again. Any type, active or proposed, can be renamed.
+        type never becomes proposed again. Any type, active or proposed, can be renamed and
+        described. Describing a type does not accept it.
 
         **Name** (RG-09, RG-72): trimmed, 1 to 40 characters on one line, with at least one
         visible one. Another live type, active or proposed, with the same normalised name (RG-54)
         answers `409 name-taken`, checked only when the name really changes: sending the current
-        name never answers `409`. A merged type's name is free.
+        name never answers `409`. A merged or deleted type's name is free.
 
-        Content types are shared by every user (ADR-0022): accepting or renaming a type holds for
-        every one of them, a limit of V1.
+        **Description** (RG-09, RG-57): the sentence that tells the AI when to choose this type,
+        trimmed, 200 characters at most, without control character but line breaks and tabs, nor
+        U+2028 or U+2029. Null or blank, it is cleared.
+
+        Content types are shared by every user (ADR-0022): accepting, renaming or describing a type
+        holds for every one of them, a limit of V1.
 
         Refusals, in this order: `400 about:blank` (malformed key, body, forms); `404` (the type
-        is unknown, merged or purged); `409 name-taken`. Nothing is written then.
+        is unknown, merged, deleted or purged); `409 name-taken`. Nothing is written then.
       tags: [classification]
       requestBody:
         required: true
@@ -1787,7 +1850,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ContentType"
         "400":
-          description: "`about:blank` for a malformed key or a body that breaks this contract (undeclared member, data after the value, wrong type, `{}`, null for `name` or `status`, another status than `active`, a name outside its form)."
+          description: "`about:blank` for a malformed key or a body that breaks this contract (undeclared member, data after the value, wrong type, `{}`, null for `name` or `status`, another status than `active`, a name or description outside its form)."
           $ref: "#/components/responses/Problem"
         "401":
           $ref: "#/components/responses/Unauthorized"
@@ -1796,23 +1859,50 @@ paths:
         "409":
           description: "`name-taken`: another live content type has this normalised name (RG-54, RG-72)."
           $ref: "#/components/responses/Problem"
+    delete:
+      operationId: deleteContentType
+      summary: Delete an empty content type
+      description: |
+        Deletes for good, for every user, a content type, active or proposed, without its own
+        template and without any live item of any user, private ones included: an item never loses
+        its type by a deletion, merging is what empties a type (RG-72). Only a tombstone that keeps
+        the key stays for the sync, purged after 30 days (RG-79). The deleted type leads nowhere: its
+        key is free at once, for a creation as for a proposal of the AI (RG-57).
+
+        Refusals, in this order: `400 about:blank` (malformed key); `404` (the type is unknown or
+        purged); `409 type-has-template`; `409 type-not-empty`, which says nothing of who holds the
+        item. Nothing is written then. A type already deleted or merged, and not purged yet, answers
+        `204` and writes nothing.
+      tags: [classification]
+      responses:
+        "204":
+          description: Deleted, now or before.
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: "`type-has-template`, `type-not-empty`."
+          $ref: "#/components/responses/Problem"
 
   /api/content-types/{type_key}/merge:
     parameters:
       - $ref: "#/components/parameters/ContentTypeKeyPath"
     post:
       operationId: mergeContentType
-      summary: Merge a proposed content type into another
+      summary: Merge a content type without its own template into another
       description: |
-        Moves every live item of the proposed type, of every user, private ones included, to the
-        target, active or proposed, then deletes the type, in one write, all or nothing (RG-72).
-        It cannot be undone.
+        Moves every live item of a type without its own template, active or proposed, of every user,
+        private ones included, to the target, active or proposed, then deletes the type, in one
+        write, all or nothing (RG-72). It cannot be undone.
 
         - The target keeps its name and status. The fiche, the processing status, the pin, the
           annotations, the reading status and position, the analysis date and the corrections by
           hand of each item do not change: a type corrected by hand stays locked, on the target
-          (RG-61). **Nothing is queued** for analysis: an item keeps its generic fiche until a
-          reanalysis asked by hand (RG-63). No item comes back to the review (RG-70).
+          (RG-61). **Nothing is queued** for analysis: an item keeps its fiche until a reanalysis
+          asked by hand (RG-63). No item comes back to the review (RG-70).
         - Content types are shared by every user (ADR-0022): the items of every user move, a
           limit of V1; the answer counts the user's items only.
         - The merged type leaves a tombstone that keeps its key and its target. As long as it
@@ -1822,8 +1912,9 @@ paths:
 
         Refusals, in this order: `400 about:blank` (malformed key, body); `404` (the type is
         unknown or purged); a merge sent again (below); `400 invalid-merge-target` (into itself);
-        `400 unknown-content-type` (the target is unknown or merged); `409 type-not-proposed`
-        (the type is active). Nothing is written then.
+        `400 unknown-content-type` (the target is unknown, deleted or merged); `409
+        type-has-template` (the type has its own template, a starting type among them). Nothing is
+        written then.
 
         **Sent again**: a type already merged, and not purged yet, merged into a type whose
         merges end where its own end answers `200` with that final type and writes nothing; into
@@ -1850,7 +1941,7 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
         "409":
-          description: "`type-not-proposed`."
+          description: "`type-has-template`."
           $ref: "#/components/responses/Problem"
 
   /api/tags:
@@ -2271,7 +2362,7 @@ components:
 
     ContentTypeKey:
       type: string
-      description: Key of a content type, in English snake_case (`tech_article`, `recipe`…).
+      description: Key of a content type, in snake_case (`tech_article`, `recipe`…); made by the server from its name for a type the user creates. It never changes.
       pattern: "^[a-z][a-z0-9_]{1,30}$"
       examples: ["recipe"]
 
@@ -2321,21 +2412,17 @@ components:
       enum: [content_type, category, tags]
     ReelSources:
       type: object
-      description: What the fiche of an Instagram reel or post was written from (RG-104, RG-106).
-      required: [caption, voice, in_fiche, transcript]
+      description: What the fiche of an Instagram reel or post was written from (RG-104, RG-106, RG-107).
+      required: [caption, voice, in_fiche, transcript, screen, screen_in_fiche, screen_text, screen_shown]
       properties:
         caption:
           type: boolean
           description: Its caption was read.
         voice:
-          type: string
-          description: |
-            How its voice was listened to. `read`: `transcript` holds it; `no_speech`: nothing is
-            said; `no_video`: Instagram gives no video; `too_long`: over 5 minutes; `too_large`:
-            over 80 MiB; `unreadable`: the sound cannot be read; `unavailable`: Instagram or the
-            transcription service gave no usable answer; `budget`: the month's budget would be
-            reached (RG-81). The last three are tried again at the next analysis.
-          enum: [read, no_speech, no_video, too_long, too_large, unreadable, unavailable, budget]
+          description: How its voice was listened to (RG-106); `null`, never listened to, the server having no transcription key, its screen being looked at.
+          anyOf:
+            - $ref: "#/components/schemas/VoiceOutcome"
+            - type: "null"
         in_fiche:
           type: boolean
           description: The fiche was written after the voice was read; false without fiche.
@@ -2343,6 +2430,45 @@ components:
           type: [string, "null"]
           maxLength: 20000
           description: What the voice says, written by a machine; only with the voice `read`.
+        screen:
+          description: How its screen was read (RG-107); `null`, never looked at.
+          anyOf:
+            - $ref: "#/components/schemas/ScreenOutcome"
+            - type: "null"
+        screen_in_fiche:
+          type: boolean
+          description: The fiche was written after the screen was read; false without fiche.
+        screen_text:
+          type: [string, "null"]
+          maxLength: 20000
+          description: What is written on screen, copied word for word by a machine; only with the screen `read` or `cover`. Never a link.
+        screen_shown:
+          type: [string, "null"]
+          maxLength: 4000
+          description: What the pictures show, one sentence a line, written by a machine; only with the screen `read` or `cover`.
+
+    VoiceOutcome:
+      type: string
+      description: |
+        How the voice of a reel was listened to (RG-106). `read`: `transcript` holds it;
+        `no_speech`: nothing is said; `no_video`: Instagram gives no video; `too_long`: over 5
+        minutes; `too_large`: over 80 MiB; `unreadable`: the sound cannot be read; `unavailable`:
+        Instagram or the transcription service gave no usable answer; `budget`: the month's
+        budget would be reached (RG-81). The last three are tried again at the next analysis.
+      enum: [read, no_speech, no_video, too_long, too_large, unreadable, unavailable, budget]
+
+    ScreenOutcome:
+      type: string
+      description: |
+        How the screen of a reel was read (RG-107). `read`: pictures of its video were read,
+        `screen_text` and `screen_shown` hold what was found; `cover`: without video, its cover
+        alone was read; `blank`: nothing is written nor shown; `no_video`: Instagram gives
+        neither video nor cover; `too_long`: over 5 minutes; `too_large`: over 80 MiB, or
+        pictures over the size the server decodes; `unreadable`: the video cannot be decoded, or
+        a picture was refused; `unavailable`: Instagram or the AI service gave no usable answer;
+        `budget`: the month's budget would be reached (RG-81). The last three are tried again at
+        the next analysis.
+      enum: [read, cover, blank, no_video, too_long, too_large, unreadable, unavailable, budget]
 
     Asset:
       type: object
@@ -2365,10 +2491,29 @@ components:
           type: integer
           format: int64
 
+    Cover:
+      type: object
+      description: |
+        The image Hippo keeps for a link: a reduced JPEG copy of the one its page gives, 800
+        pixels on its longer side at most, served by `GET /api/assets/{asset_id}` (RG-147).
+        It never goes to the AI.
+      required: [id, width, height]
+      properties:
+        id:
+          $ref: "#/components/schemas/Ulid"
+        width:
+          type: integer
+          minimum: 1
+          description: Of the copy, in pixels.
+        height:
+          type: integer
+          minimum: 1
+          description: Of the copy, in pixels.
+
     ItemSummary:
       type: object
       description: An item as shown in a list (cards of the library and of the review).
-      required: [id, kind, title, url, site_name, status, is_private, link_only, content_type, category_id, tag_ids, is_pinned, read_status, read_progress, read_progress_at, reading_minutes, content_ok, created_at, updated_at]
+      required: [id, kind, title, url, site_name, status, is_private, link_only, content_type, category_id, tag_ids, is_pinned, read_status, read_progress, read_progress_at, reading_minutes, content_ok, cover, created_at, updated_at]
       properties:
         id:
           $ref: "#/components/schemas/Ulid"
@@ -2421,6 +2566,11 @@ components:
         content_ok:
           type: [boolean, "null"]
           description: False when the AI found the content too poor (RG-37); null until analysed.
+        cover:
+          description: Its cover (RG-147); null for an item without one.
+          anyOf:
+            - $ref: "#/components/schemas/Cover"
+            - type: "null"
         created_at:
           type: string
           format: date-time
@@ -2431,7 +2581,7 @@ components:
     Item:
       type: object
       description: An item with everything shown on its fiche screen and kept in the offline cache. Never carries the extracted content; the transcript of a reel, which is not part of it, is in `reel_sources`.
-      required: [id, kind, source, title, url, site_name, user_note, is_private, link_only, status, extraction_mode, content_truncated, reading_minutes, content_type, category_id, tag_ids, content_ok, content_issue, language, freshness, model, prompt_version, schema_version, user_edited, annotations, is_pinned, read_status, read_progress, read_progress_at, attempts, last_error, analysis_cost_micro_usd, reel_sources, assets, created_at, updated_at, extracted_at, analyzed_at, read_at]
+      required: [id, kind, source, title, url, site_name, user_note, is_private, link_only, status, extraction_mode, content_truncated, reading_minutes, content_type, category_id, tag_ids, content_ok, content_issue, language, freshness, model, prompt_version, schema_version, user_edited, annotations, is_pinned, read_status, read_progress, read_progress_at, attempts, last_error, analysis_cost_micro_usd, reel_sources, assets, cover, created_at, updated_at, extracted_at, analyzed_at, read_at]
       properties:
         id:
           $ref: "#/components/schemas/Ulid"
@@ -2531,9 +2681,9 @@ components:
           type: [integer, "null"]
           format: int64
           minimum: 1
-          description: What the analyses of this item have cost since it is counted (RG-105), in millionths of a US dollar - nightly batches, immediate analyses, answers asked again, second passes, the transcription of the voice of a reel (RG-106); null when nothing was counted.
+          description: What the analyses of this item have cost since it is counted (RG-105), in millionths of a US dollar - nightly batches, immediate analyses, answers asked again, second passes, the transcription of the voice of a reel (RG-106) and the reading of its screen (RG-107); null when nothing was counted.
         reel_sources:
-          description: Null for an item whose voice was never listened to - anything but an Instagram reel or post, a private one, one not analysed since it is listened to, or any item of a backend without transcription key.
+          description: Null for an item neither listened to nor looked at - anything but an Instagram reel or post, a private one, one not analysed since it is listened to and looked at, or any item of a backend without key of the AI service.
           anyOf:
             - $ref: "#/components/schemas/ReelSources"
             - type: "null"
@@ -2541,6 +2691,11 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Asset"
+        cover:
+          description: Its cover (RG-147); null for an item without one.
+          anyOf:
+            - $ref: "#/components/schemas/Cover"
+            - type: "null"
         created_at:
           type: string
           format: date-time
@@ -2974,13 +3129,16 @@ components:
 
     ContentType:
       type: object
-      required: [key, name, status, has_template, proposal_reason, item_count]
+      required: [key, name, description, status, has_template, proposal_reason, item_count]
       properties:
         key:
           $ref: "#/components/schemas/ContentTypeKey"
         name:
           type: string
           description: Name shown in the app, in French.
+        description:
+          type: [string, "null"]
+          description: When to use this type, written by the user; null, none. Given to the AI (RG-52, RG-57).
         status:
           $ref: "#/components/schemas/ProposalStatus"
         has_template:
@@ -3000,6 +3158,21 @@ components:
           items:
             $ref: "#/components/schemas/ContentType"
 
+    ContentTypeCreate:
+      type: object
+      additionalProperties: false
+      required: [name]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 40
+          description: 1 to 40 characters after trimming (RG-09), on one line, with at least one visible one (RG-72). The server makes the key from it.
+        description:
+          type: [string, "null"]
+          maxLength: 200
+          description: 200 characters at most after trimming (RG-09); blank or null, none. Given to the AI (RG-52, RG-57).
+
     ContentTypePatch:
       type: object
       additionalProperties: false
@@ -3010,6 +3183,10 @@ components:
           minLength: 1
           maxLength: 40
           description: 1 to 40 characters after trimming (RG-09), on one line, with at least one visible one (RG-72). Never changes the key.
+        description:
+          type: [string, "null"]
+          maxLength: 200
+          description: 200 characters at most after trimming (RG-09); blank or null clears it. Given to the AI (RG-52, RG-57).
         status:
           type: string
           enum: [active]
@@ -4240,7 +4417,7 @@ components:
 
     KeyTombstone:
       type: object
-      description: A deleted (merged) content type; its id is its key.
+      description: A deleted or merged content type; its id is its key.
       required: [id, deleted_at]
       properties:
         id:

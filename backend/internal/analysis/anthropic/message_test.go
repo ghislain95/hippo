@@ -72,6 +72,30 @@ func TestMessage(t *testing.T) {
 		}
 	})
 
+	t.Run("keeps the text blocks of the message, in order, and nothing of its thinking", func(t *testing.T) {
+		// The reading of the screen of a reel answers in text (reel-images design D4).
+		answer := `{"id":"msg_02","type":"message","role":"assistant","model":"claude-haiku-5-5","content":[` +
+			`{"type":"text","text":"ÉCRIT À L'ÉCRAN\n"},{"type":"thinking","thinking":"` + leak + `","signature":"c2ln"},` +
+			`{"type":"text","text":"$ fictif init\nMONTRÉ\n1. Un terminal."}],` +
+			`"stop_reason":"end_turn","usage":{"input_tokens":2400,"output_tokens":60}}`
+		s := newServer(t, func(w http.ResponseWriter, _ *http.Request) { _, _ = io.WriteString(w, answer) })
+		got, err := send(ctx, t, newClient(t, s))
+		want := "ÉCRIT À L'ÉCRAN\n$ fictif init\nMONTRÉ\n1. Un terminal."
+		if err != nil || got.Text != want || got.StopReason != "end_turn" || len(got.ToolCalls) != 0 || got.Usage.Input != 2400 || got.Usage.Output != 60 {
+			t.Errorf("Message = %+v, %v; want the text %q", got, err, want)
+		}
+		if strings.Contains(got.Text, leak) {
+			t.Errorf("the text holds the thinking: %q", got.Text)
+		}
+	})
+
+	t.Run("a message with a tool call keeps its text beside it", func(t *testing.T) {
+		s := newServer(t, func(w http.ResponseWriter, _ *http.Request) { _, _ = io.WriteString(w, messageAnswer(true)) })
+		if got, err := send(ctx, t, newClient(t, s)); err != nil || got.Text != "Voici." || len(got.ToolCalls) != 1 {
+			t.Errorf("Message = %+v, %v; want the text Voici. and the tool call", got, err)
+		}
+	})
+
 	t.Run("ignores the thinking of the model, and counts it in the output", func(t *testing.T) {
 		const thought = "Une zibeline réfléchit."
 		answer := strings.Replace(messageAnswer(true), `"content":[`, `"content":[`+

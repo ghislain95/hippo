@@ -145,12 +145,17 @@ At start-up and every night just before the nightly backup, every former tag nam
 - **THEN** the item carries a new tag `golang` and `api`, and not `rust`
 
 ### Requirement: Orphan image files are removed at start-up
-Before the service accepts requests, every file of a user's assets folder named as an asset (`<ULID>.<jpg|png|heic|webp>`) that no asset of that user references SHALL be removed and their number logged. Any other file or folder SHALL be left as is. When the database holds no asset at all while files exist, nothing SHALL be removed and a warning SHALL be logged (RG-79, ADR-0004).
+Before the service accepts requests, every file of a user's assets folder named as an asset (`<ULID>.<jpg|png|heic|webp>`) that no asset nor cover of that user references SHALL be removed and their number logged. Any other file or folder SHALL be left as is. When the database holds no asset nor cover at all while files exist, nothing SHALL be removed and a warning SHALL be logged (RG-79, RG-147, ADR-0004).
 
 #### Scenario: A file left by a crash during a capture is removed
 - **GIVEN** an image file of the user in the assets folder, named as an asset, that no asset references, and a referenced image file
 - **WHEN** the service starts
 - **THEN** the first file is removed, the referenced file is kept, and a log line counts one removed file
+
+#### Scenario: The file of a cover is not an orphan
+- **GIVEN** a link with its cover, no captured image, and an image file that nothing references
+- **WHEN** the service starts
+- **THEN** the file of the cover is kept and the other one removed
 
 #### Scenario: Unknown files are left alone
 - **GIVEN** the files `.DS_Store`, `@eaDir/x.jpg` and `notes.txt` in the user's assets folder
@@ -169,3 +174,11 @@ The log lines of a deletion, of the purge and of the start-up cleanup SHALL hold
 - **GIVEN** an item of the user titled `zanzibar` with the capture note `zanzibar`
 - **WHEN** the user sends `DELETE` for this item
 - **THEN** no log line contains `zanzibar`
+
+### Requirement: The screen text goes with its reel
+Deleting a reel SHALL remove its screen outcome and its written and shown texts with the rest of the item; the cost of its screen calls SHALL stay in the month's spend (RG-79, RG-81, RG-107).
+
+#### Scenario: The screen text goes with its reel
+- **GIVEN** an analysed reel with its transcript and its screen text, whose screen calls cost 0.003
+- **WHEN** the user deletes it, then sends a sync and reads the statistics
+- **THEN** the sync answers its tombstone without any screen text, the database holds no part of it, and `month_cost_usd` still holds the 0.003

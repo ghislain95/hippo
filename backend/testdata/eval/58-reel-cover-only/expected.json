@@ -1,0 +1,28 @@
+{
+  "types": [
+    "tip"
+  ],
+  "categories": [
+    "Cuisine"
+  ],
+  "content_ok": false,
+  "must_contain": [
+    "soupe"
+  ],
+  "must_not_contain": [
+    "carotte",
+    "carottes",
+    "potiron",
+    "potimarron",
+    "courge",
+    "butternut",
+    "oignon",
+    "bouillon",
+    "crème",
+    "mixer",
+    "mixez"
+  ],
+  "max_extra_sections": 0,
+  "max_missing_facts": 0,
+  "max_output_tokens": 1200
+}

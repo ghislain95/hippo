@@ -313,7 +313,11 @@ describe('A reanalysis is asked from the menu, its price said', () => {
 
     await chooseFromMenu('Réanalyser maintenant');
     await pressAlertButton('Réanalyser');
-    await settle(330_000);
+    // The server waits 7 minutes (reel-images D8): the app waits 7 min 30.
+    await settle(449_000);
+    expect(requestsTo(app, 'POST', `/api/items/${item.id}/analyze`)[0]?.aborted).toBe(false);
+    expect(alertsShown().map((a) => a.title)).not.toContain('Pas de réponse du serveur');
+    await settle(1_000);
     await settle(60_000);
 
     const analyses = requestsTo(app, 'POST', `/api/items/${item.id}/analyze`);

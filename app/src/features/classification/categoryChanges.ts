@@ -7,6 +7,7 @@ import {
 } from '@/features/offline/categoryTree';
 import type { CategoryIconKey } from '@/ui/categoryIcons';
 
+import { ANSWERED, changedIn } from './changedIn';
 import { lengthOf, oneLine } from './names';
 
 type Category = components['schemas']['Category'];
@@ -47,36 +48,34 @@ export function newFields(parentId: number | null): CategoryFields {
   return { name: '', description: '', parentId, color: null, icon: null };
 }
 
-function descriptionOf(description: string): string | null {
+/** A description as it is sent, of a category or a type: trimmed, null for a blank one. */
+export function descriptionOf(description: string): string | null {
   const trimmed = description.trim();
   return trimmed === '' ? null : trimmed;
 }
 
+/** The members of a category the sheet writes. */
+function membersOf({ name, description, parentId, color, icon }: CategoryFields) {
+  return {
+    name: name.trim(),
+    description: descriptionOf(description),
+    parent_id: parentId,
+    color,
+    icon,
+  };
+}
+
 /**
- * The members that changed from the fields shown when the sheet opened, and only those: a name or
- * a description the AI wrote and the user did not touch is never sent back (RG-52, RG-74).
+ * The members that changed from the fields shown when the sheet opened, and those sent without an
+ * answer, only: a name or a description the AI wrote and the user did not touch is never sent back
+ * (RG-52, RG-74).
  */
 export function changedMembers(
   initial: CategoryFields,
   fields: CategoryFields,
+  unanswered: ReadonlySet<string> = ANSWERED,
 ): components['schemas']['CategoryPatch'] {
-  const patch: components['schemas']['CategoryPatch'] = {};
-  if (fields.name.trim() !== initial.name.trim()) {
-    patch.name = fields.name.trim();
-  }
-  if (descriptionOf(fields.description) !== descriptionOf(initial.description)) {
-    patch.description = descriptionOf(fields.description);
-  }
-  if (fields.parentId !== initial.parentId) {
-    patch.parent_id = fields.parentId;
-  }
-  if (fields.color !== initial.color) {
-    patch.color = fields.color;
-  }
-  if (fields.icon !== initial.icon) {
-    patch.icon = fields.icon;
-  }
-  return patch;
+  return changedIn(membersOf(initial), membersOf(fields), unanswered);
 }
 
 /** The body of a creation: the name, then only the members set. */

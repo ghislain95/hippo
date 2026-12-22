@@ -12,8 +12,24 @@ async function hasTable(tx: CacheExecutor, name: string): Promise<boolean> {
   return row !== null;
 }
 
+/**
+ * Turns a copy of the current version back into a copy of version 9, as an app older than the
+ * covers filled it: each item as the server answered it, its cover included, and a summary without.
+ */
+export async function asVersion9(db: CacheDb): Promise<void> {
+  await db.write(async (tx) => {
+    for (const items of ['items', 'next_items']) {
+      if (await hasTable(tx, items)) {
+        await tx.exec(`UPDATE ${items} SET summary = json_remove(summary, '$.cover')`);
+      }
+    }
+    await tx.exec('PRAGMA user_version = 9');
+  });
+}
+
 /** Turns a copy of the current version back into a copy of version 8, its rows kept but the proposals. */
 export async function asVersion8(db: CacheDb): Promise<void> {
+  await asVersion9(db);
   await db.write((tx) =>
     tx.exec(`
       DROP TABLE less_proposals;

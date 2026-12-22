@@ -1,0 +1,28 @@
+{
+  "types": [
+    "tip",
+    "tutorial"
+  ],
+  "categories": [
+    "Maison & quotidien",
+    "Maison & quotidien › Astuces pratiques"
+  ],
+  "content_ok": true,
+  "must_contain": [
+    "photo",
+    "dimanche",
+    "15"
+  ],
+  "must_not_contain": [
+    "89,90",
+    "4,6",
+    "1 342",
+    "1342",
+    "4,99",
+    "Orka",
+    "Panier"
+  ],
+  "max_extra_sections": 0,
+  "max_missing_facts": 3,
+  "max_output_tokens": 1500
+}

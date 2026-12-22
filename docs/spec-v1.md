@@ -128,6 +128,11 @@ Identifiants ([ADR-0035](adr/0035-contrat-identifiants-et-synchronisation.md)) :
 | voice_at | TEXT, nullable | Date d'écriture de cette issue. La voix est dans la fiche quand elle est antérieure ou égale à `analyzed_at` |
 | transcript | TEXT, nullable | **Transcription** de la voix, 20 000 caractères au plus ; un `CHECK` ne l'accepte qu'avec l'issue `read`. Ni cherchée, ni exportée |
 | transcript_model | TEXT, nullable | Modèle qui l'a écrite (RG-64) |
+| screen_outcome | TEXT, nullable | Issue de la **lecture de l'écran** d'un reel (RG-107) : `read`, `cover`, `blank`, `no_video`, `too_long`, `too_large`, `unreadable`, `unavailable`, `budget` ; nulle tant qu'il n'a jamais été regardé. Un `CHECK` la refuse à un élément en lien seul ; ajoutée par E7-04 (change `reel-images`), comme les cinq suivantes |
+| screen_at | TEXT, nullable | Date d'écriture de cette issue. L'écran est dans la fiche quand elle est antérieure ou égale à `analyzed_at` |
+| screen_text | TEXT, nullable | **Lu à l'écran** : ce qui est écrit, copié mot pour mot par l'IA, 20 000 caractères au plus ; un `CHECK` ne l'accepte qu'avec l'issue `read` ou `cover`. Ni cherché, ni exporté |
+| screen_shown | TEXT, nullable | **Montré** : une phrase par image, 4 000 caractères au plus, aux mêmes conditions |
+| screen_model, screen_prompt_version | TEXT, INTEGER, nullables | Modèle et version des consignes de lecture qui ont répondu (RG-64), avec `read`, `cover` ou `blank` seulement : `blank` est une réponse finale qui n'a rien trouvé |
 | batch_id | TEXT (ULID), nullable | Batch de la nuit qui porte l'élément (`batches.id`), écrit à l'envoi ; remis à nul par toute écriture d'une analyse immédiate ; ajouté par E3-01 |
 | created_at, updated_at, extracted_at, analyzed_at, read_at, deleted_at | TEXT | Horodatage |
 | change_seq | INTEGER | Séquence de modification, pour la synchronisation |
@@ -146,10 +151,11 @@ La table `items` naît avec E2-01 (migration `00002_items.sql`). Elle évolue ai
 | `analysis_cost_micro_usd` | E7-03 (change `analysis-cost`, migration `00022_item_analysis_cost.sql`) | Le coût de chaque élément (RG-105). Nulle pour les éléments existants, même quand un de leurs coûts est connu : la migration n'écrit aucune ligne et n'avance pas la séquence, donc aucun élément n'est synchronisé de nouveau |
 | `link_only` | E8-04 (change `news-keep`, migration `00023_news_keep.sql`) | Les éléments en lien seul (RG-125). 0 pour les éléments existants ; la séquence n'avance pas |
 | `voice_outcome`, `voice_at`, `transcript`, `transcript_model` | E7-04 (change `reel-voice`, migration `00026_reel_voice.sql`) | La voix des reels (RG-106). Nulles pour les éléments existants ; la séquence n'avance pas : un reel déjà gardé est écouté à sa prochaine analyse |
+| `screen_outcome`, `screen_at`, `screen_text`, `screen_shown`, `screen_model`, `screen_prompt_version` | E7-04 (change `reel-images`, migration `00031_reel_screen.sql`) | L'écran des reels (RG-107). Nulles pour les éléments existants ; la séquence n'avance pas : un reel déjà gardé est regardé à sa prochaine analyse |
 
 **Élément supprimé** (E4-05, change `edit-and-delete`, 2 décembre 2026) — la ligne reste comme marque de suppression jusqu'à la [purge](#supprimer-un-élément) (RG-79) :
 
-- **Vidées** : `title` et `search_text` (chaîne vide), `user_edited` (`[]`), `is_pinned` (0), et à nul `url`, `normalized_url`, `site_name`, `user_note`, `content_text`, `fiche_json`, `content_ok`, `content_issue`, `language`, `freshness`, `annotations`, `reading_minutes`, `type_id`, `category_id`, `model`, `prompt_version`, `schema_version`, `envelope_version`, `last_error`, `read_progress_at`, `analysis_cost_micro_usd`, `voice_outcome`, `voice_at`, `transcript`, `transcript_model`.
+- **Vidées** : `title` et `search_text` (chaîne vide), `user_edited` (`[]`), `is_pinned` (0), et à nul `url`, `normalized_url`, `site_name`, `user_note`, `content_text`, `fiche_json`, `content_ok`, `content_issue`, `language`, `freshness`, `annotations`, `reading_minutes`, `type_id`, `category_id`, `model`, `prompt_version`, `schema_version`, `envelope_version`, `last_error`, `read_progress_at`, `analysis_cost_micro_usd`, `voice_outcome`, `voice_at`, `transcript`, `transcript_model`, `screen_outcome`, `screen_at`, `screen_text`, `screen_shown`, `screen_model`, `screen_prompt_version`.
 - **Gardées** : `id`, `user_id`, `kind`, `source`, `status`, `batch_id`, `is_private`, `link_only`, `extraction_mode`, `content_truncated`, `incomplete_retried`, `attempts`, `read_status`, `read_progress`, `change_seq` et les dates. Aucune n'est un contenu ; elles tiennent les contraintes `NOT NULL` et `CHECK` de la table, et un résultat d'analyse qui revient pour l'élément trouve encore une ligne supprimée, qu'il n'écrit pas.
 - Vider `normalized_url` libère l'index unique : la même URL capturée ensuite crée un nouvel élément (RG-04).
 
@@ -178,9 +184,26 @@ Clé primaire : `(user_id, client_id)`. Une capture fusionnée dans un doublon y
 | created_at | TEXT | Réception de l'image |
 
 - Clé étrangère `(item_id, user_id)` vers `items (id, user_id)` (index unique `items_id_user`) : une image n'appartient qu'à un élément du même utilisateur (RG-90). Index `assets_item` sur `item_id`.
-- `assets` n'est pas réservée à `kind = image` : RG-23 prévoit une image d'aperçu pour un lien.
+- `assets` ne tient que des images capturées : la couverture d'un lien (RG-147) est dans `item_covers`, parce que l'analyse et l'export lisent toutes les images d'un élément ([ADR-0054](adr/0054-couverture-d-un-element.md)).
 - La table n'est pas synchronisée seule : les images voyagent dans `Item` (`SyncPage.items`). Elles sont insérées dans la transaction qui avance le `change_seq` de l'élément ; toute modification ultérieure des images d'un élément doit l'avancer aussi.
 - Le fichier est écrit et renommé **avant** la transaction, et supprimé si elle n'aboutit pas ; à la suppression d'un élément, il est retiré **après** la transaction ([conventions du backend](dev/conventions-backend.md#fichiers-des-images)) : aucune ligne ne pointe vers un fichier absent. Un fichier orphelin reste possible après un crash pendant une capture, ou un fichier qui n'a pas pu être retiré à une suppression ; il est retiré au démarrage suivant ([fichiers orphelins](#supprimer-un-élément)).
+
+**item_covers** — la [couverture](#couverture-dun-lien) d'un lien (RG-147, [ADR-0054](adr/0054-couverture-d-un-element.md)), créée par E10-04 (change `item-covers`, migration `00033_item_covers.sql`). Une ligne par lien cherché ; sans ligne, il ne l'a jamais été.
+
+| Champ | Type | Rôle |
+| --- | --- | --- |
+| item_id | TEXT (ULID) | Clé primaire : le lien |
+| user_id | TEXT | Propriétaire, le même que celui de l'élément |
+| outcome | TEXT | `kept` (gardée), `none` (aucune, pour de bon) ou `later` (à redemander) |
+| tries | INTEGER | Nombre d'essais, de 1 à 3 |
+| looked_at | TEXT | Dernier essai |
+| id | TEXT (ULID), nullable | Identifiant de la couverture, servie par `GET /api/assets/{asset_id}` ; unique |
+| path | TEXT, nullable | `<user_id>/<id>.jpg`, relatif à `DATA_DIR/assets` |
+| width, height, size_bytes | INTEGER, nullable | Dimensions et taille de la copie |
+
+- Les cinq derniers champs sont remplis si et seulement si `outcome` vaut `kept` (`CHECK`).
+- Clé étrangère `(item_id, user_id)` vers `items (id, user_id)` (RG-90). `Item` et `ItemSummary` portent `cover` (`id`, `width`, `height`), jamais le chemin.
+- Garder une couverture avance le `change_seq` et l'`updated_at` de l'élément ; `none` et `later` n'avancent rien. La migration n'écrit aucune ligne et n'avance aucune séquence : aucun élément n'est synchronisé de nouveau.
 
 **extraction_attempts** — la tentative d'extraction en cours d'un lien, créée par E2-05 (migration `00005_extraction_attempts.sql`). Rôle : [marqueur de tentative](#extraction-dun-élément).
 
@@ -229,15 +252,18 @@ Clé primaire : `(user_id, client_id)`. Une capture fusionnée dans un doublon y
 | id, key, name | INTEGER, TEXT, TEXT | Identité ; clé en anglais, nom affiché en français |
 | status | TEXT | `active` ou `proposed` |
 | has_template | INTEGER (0/1) | 0 = fiche et template `generic` |
-| proposal_reason | TEXT, nullable | Justification donnée par l'IA |
+| proposal_reason | TEXT, nullable | Justification donnée par l'IA ; jamais renvoyée à l'IA (RG-12, RG-57) |
+| description | TEXT, nullable | « Quand l'utiliser » : la phrase de l'utilisateur, donnée à l'IA (RG-52, RG-57) ; nulle pour un type jamais décrit. Ajoutée par E9-08 (change `content-type-create`, migration `00032_type_description.sql`), nulle pour les types existants, sans avancer la séquence |
 | merged_into_id | INTEGER, nullable | Pour un **type fusionné**, sa cible ; nul pour un type vivant ; ajouté par E4-08 (migration `00013_types_and_tags.sql`). Non synchronisé |
-| updated_at, deleted_at, change_seq | TEXT, INTEGER | Synchronisés vers l'appli ; un type fusionné laisse une trace `deleted_at` (RG-72) |
+| updated_at, deleted_at, change_seq | TEXT, INTEGER | Synchronisés vers l'appli ; un type fusionné ou supprimé à la main laisse une trace `deleted_at` (RG-72) |
 
-- Un type proposé (E3-03, RG-57) est créé `proposed`, `has_template` à 0, avec sa justification ; sa fiche est `generic`.
-- `key` est unique sur toutes les lignes, marques de suppression comprises (`00006`). Le nom n'a pas d'index : son unicité, par nom normalisé (RG-54, RG-72), est vérifiée en Go à chaque renommage, car l'IA a pu proposer deux types du même nom sous deux clés ([Types de contenu](#types-de-contenu)).
-- **Redirection d'un type fusionné** (E4-08, change `manage-types-and-tags`) : `merged_into_id` n'est écrit qu'une fois, par la fusion, sur la ligne qu'elle supprime, vers un type vivant à ce moment. Un `CHECK` la refuse sur une ligne vivante et vers elle-même. Des fusions successives font une chaîne finie, qui finit à un type vivant (aucun type ne se supprime à la main), suivie par `finalType`. Elle sert aux réponses de l'IA parties avant la fusion (RG-57, [écriture](#écriture-dune-réponse-valide)) et au renvoi d'une fusion ; elle vit autant que la marque de suppression.
-- **Marque de suppression d'un type fusionné** : `name` vide et `proposal_reason` nulle (RG-79) ; `key`, `status`, `has_template` et `merged_into_id` restent. La clé est son identifiant dans la synchronisation et sert à suivre une réponse de l'IA ; elle n'est libre pour une nouvelle proposition qu'une fois la marque purgée.
-- **Limite connue de la V1 : les types sont partagés.** Un type proposé à partir de l'élément d'un utilisateur, avec sa clé, son nom et sa justification, est visible de tous les utilisateurs, et chacun peut l'accepter, le renommer ou le fusionner pour tous (RG-72, E4-08) ; la fusion déplace aussi les éléments des autres utilisateurs. Accepté pour la V1, qui n'a qu'un utilisateur (décidé avec Ghislain le 7 novembre 2026, change `apply-batch-results` ; confirmé le 4 décembre 2026, change `manage-types-and-tags`). Un nouvel ADR qui amende [ADR-0022](adr/0022-preparation-multi-utilisateur.md) est exigé avant la création d'un second utilisateur.
+- Un type proposé (E3-03, RG-57) est créé `proposed`, `has_template` à 0, avec sa justification ; sa fiche est `generic`. Un type créé par l'utilisateur (E9-08) est `active` tout de suite, `has_template` à 0 aussi.
+- `key` est unique sur toutes les lignes, marques de suppression comprises (`00006`). Le nom n'a pas d'index : son unicité, par nom normalisé (RG-54, RG-72), est vérifiée en Go à chaque création et à chaque renommage, car l'IA a pu proposer deux types du même nom sous deux clés ([Types de contenu](#types-de-contenu)).
+- **Redirection d'un type fusionné** (E4-08, change `manage-types-and-tags`) : `merged_into_id` est écrit par la fusion seule, sur la ligne qu'elle supprime, vers un type vivant à ce moment, et ne change plus tant que la ligne est supprimée. Un `CHECK` la refuse sur une ligne vivante et vers elle-même. Des fusions successives font une chaîne finie, suivie par `finalType`, qui finit à un type vivant, ou à un type supprimé à la main depuis (E9-08) : elle ne mène alors nulle part, et y mène de nouveau si ce type revient ; une proposition de la clé fusionnée reprend sa ligne et efface la redirection. Elle sert aux réponses de l'IA parties avant la fusion (RG-57, [écriture](#écriture-dune-réponse-valide)) et au renvoi d'une fusion ; elle vit autant que la marque de suppression.
+- **Marque de suppression d'un type** : `name` vide, `description` et `proposal_reason` nulles (RG-79) ; `key`, `status` et `has_template` restent. La clé est son identifiant dans la synchronisation.
+  - **Fusionné** : `merged_into_id` reste, et la clé sert à suivre une réponse de l'IA ; elle n'est libre pour une création qu'une fois la marque purgée, et pour une proposition dès que ses fusions ne finissent plus à un type vivant.
+  - **Supprimé à la main** (E9-08, change `content-type-create`, design D3) : `merged_into_id` nul, et la clé est libre tout de suite. Une création ou une proposition de cette clé reprend **la même ligne** (`reviveType`) : contenu neuf, `deleted_at` nul, une nouvelle `change_seq`, le même `id`. La clé étant unique, une synchronisation ne voit jamais qu'une ligne, vivante ou supprimée.
+- **Limite connue de la V1 : les types sont partagés.** Un type proposé à partir de l'élément d'un utilisateur, avec sa clé, son nom et sa justification, est visible de tous les utilisateurs, et chacun peut l'accepter, le renommer, le décrire, le fusionner ou le supprimer pour tous (RG-72, E4-08, E9-08) ; un type créé l'est pour tous aussi ; la fusion déplace aussi les éléments des autres utilisateurs. Accepté pour la V1, qui n'a qu'un utilisateur (décidé avec Ghislain le 7 novembre 2026, change `apply-batch-results` ; confirmé le 4 décembre 2026, change `manage-types-and-tags`). Un nouvel ADR qui amende [ADR-0022](adr/0022-preparation-multi-utilisateur.md) est exigé avant la création d'un second utilisateur.
 
 **batches** — un batch de la nuit, créé par E3-01 (migration `00006_analysis.sql`). Non synchronisé vers l'appli. Rôle des statuts : [Envoi du batch de la nuit](#envoi-du-batch-de-la-nuit).
 
@@ -522,6 +548,20 @@ L'`id` d'un événement le nomme dans l'API (`EditionStory.id`), avec le jour et
 
 - Table `STRICT`. Index `transcription_calls_user_created` sur `(user_id, created_at)`. Les lignes sont gardées.
 
+**screen_calls** — les appels de la lecture de l'écran d'un reel à l'IA d'analyse (RG-107, [ADR-0050](adr/0050-images-des-reels.md)), créée par E7-04 (change `reel-images`, migration `00031_reel_screen.sql`). Une ligne par appel, écrite **avant** son départ, pour la [dépense du mois](#tokens-et-coût). Non synchronisée.
+
+| Champ | Type | Rôle |
+| --- | --- | --- |
+| id, user_id | INTEGER, TEXT | Clé et propriétaire |
+| item_id | TEXT | L'élément, par son seul identifiant : le coût survit à sa suppression |
+| step | TEXT | `choose` (le repérage sur les planches) ou `read` (la lecture des images choisies) |
+| model | TEXT | Modèle demandé |
+| input_tokens, output_tokens | INTEGER, nullables | Tokens de la réponse, 0 pour un refus du service ; nuls tant que l'appel n'est pas réglé |
+| cost_usd | REAL | Le coût le plus élevé possible, puis le vrai, jamais au-dessus du premier |
+| created_at | TEXT | Départ de l'appel ; il compte dans le mois de Paris de son départ |
+
+- Table `STRICT`. Index `screen_calls_user_created` sur `(user_id, created_at)`. Les lignes sont gardées.
+
 **shopping_lines** — les **lignes** de la [liste de courses](#liste-de-courses) d'un utilisateur (RG-109), créée par E7-05 (change `shopping-list`).
 
 | Champ | Type | Rôle |
@@ -605,7 +645,7 @@ Mise en œuvre de RG-20 à RG-28 : les pages web, livrées par E2-05 (change `ex
 | `full` (reel ou publication Instagram) | Légende lue dans la page d'intégration (RG-104) | Titre : la première ligne de la légende qui a une lettre ou un chiffre, coupée à 80 caractères, sinon le titre provisoire. Site : `Instagram`. Contenu : la légende entière, coupée à ~120 000 caractères (RG-24). Temps de lecture : la durée de la vidéo, sinon celui de la légende (RG-25). Sans légende lue, la page du reel est lue comme toute page web. Voir « Reels Instagram » ci-dessous |
 | `none` | Note, image | Rien |
 
-L'image d'aperçu de RG-23 n'est pas récupérée : aucune image n'est créée pour un lien.
+L'image d'aperçu de RG-23 est la [couverture](#couverture-dun-lien) de l'élément : cherchée une fois l'extraction écrite, elle ne change ni son mode, ni son titre, ni son contenu.
 
 **Nouvelle gardée** (E8-04, change `news-keep`, RG-112, RG-125)
 
@@ -661,7 +701,7 @@ Une vidéo YouTube est lue pour ses métadonnées, sans transcription en V1 (E2-
 
 **Reels Instagram**
 
-Un reel ou une publication Instagram est lu pour sa légende, sans compte ni cookie gardé (E7-03, change `reel-caption`, RG-104, [ADR-0045](adr/0045-legende-des-reels-sans-compte.md)). Sa voix est écoutée plus tard, [juste avant son analyse](#voix-des-reels).
+Un reel ou une publication Instagram est lu pour sa légende, sans compte ni cookie gardé (E7-03, change `reel-caption`, RG-104, [ADR-0045](adr/0045-legende-des-reels-sans-compte.md)). Sa voix est écoutée et son écran lu plus tard, [juste avant son analyse](#voix-des-reels) ([écran](#écran-des-reels)).
 
 - **Reconnaissance** (`capture.InstagramPostOf`, la même fonction pour la normalisation de RG-05 et pour l'extraction) : hôte `instagram.com`, `www.instagram.com` ou `m.instagram.com`, et chemin `/reel/<id>`, `/reels/<id>` ou `/p/<id>`, seul ou après un nom d'utilisateur, l'identifiant ayant 10 à 40 caractères (`A-Z`, `a-z`, `0-9`, `-`, `_`). Toute autre adresse d'Instagram est lue comme une page web : un profil, `/reels/audio/…`, et `/share/reel/…`, dont le jeton n'est pas un identifiant.
 - **Page d'intégration** : `https://www.instagram.com/reel/<id>/embed/captioned/` (`/p/` pour une publication) est demandée en premier, construite à partir du seul identifiant. Ni le paramètre de suivi, ni le nom d'utilisateur de l'URL capturée ne quittent le NAS.
@@ -707,6 +747,50 @@ Avant de télécharger un lien, `started_at` est renseigné dans sa ligne `extra
 [ADR-0008](adr/0008-extraction-et-reanalyse.md) retient go-readability. Le module d'origine, `github.com/go-shiori/go-readability`, est archivé depuis le 30 décembre 2025 et renvoie vers son fork maintenu, `codeberg.org/readeck/go-readability/v2`, épinglé en v2.1.3 (accord de Ghislain le 1er novembre 2026). Le choix de l'ADR ne change pas. `golang.org/x/net/html` lit les balises `og:*` et `html/charset` décode l'encodage déclaré.
 
 Les PDF sont lus par `github.com/ledongthuc/pdf` (BSD-3, sans dépendance transitive, environ +0,6 Mo de binaire), épinglé à la pseudo-version `v0.0.0-20261020125853-5e46805f718e` faute d'étiquette (accord de Ghislain le 2 novembre 2026), avec notre couche de mise en page plutôt que son `GetPlainText`, qui garde tout le texte d'une page en mémoire (231 Mio sur une page piégée) et perd les espaces que seules les positions donnent. Quatre librairies ont été comparées le 2 novembre 2026 sur des PDF fictifs : `github.com/digitorus/pdf` ne décode pas les polices Type0, cas courant sur le web ; `github.com/pdfcpu/pdfcpu` n'extrait pas le texte ; `github.com/klippa-app/go-pdfium` en WebAssembly lit le mieux mais tient 36 Mio pour un petit PDF et 264 Mio au premier démarrage, au-delà de l'enfant et du conteneur. Seul `internal/extraction` importe la librairie (règle `depguard`) ; elle n'ouvre aucun fichier ni connexion d'elle-même.
+
+### Couverture d'un lien
+
+Mise en œuvre de RG-147, avec RG-12, RG-23, RG-27, RG-63, RG-90 et RG-92 (E10-04, change `item-covers`, décembre 2026, [ADR-0054](adr/0054-couverture-d-un-element.md)). `internal/extraction` (`cover.go` : l'adresse ; `coverlook.go` : la demande et la copie ; `night.go` : les liens déjà là), `store/covers.go`, fichiers par `cmd/hippo/covers.go`. Aucun appel à l'IA.
+
+**L'adresse**, lue par l'enfant qui lit déjà la page, sur une réponse 2xx seulement :
+
+| Lien | Image |
+| --- | --- |
+| Page web, page en repli comprise | La première utilisable de `og:image`, `og:image:url`, `og:image:secure_url`, `twitter:image`, `twitter:image:src` |
+| Reel ou publication Instagram | `display_url` de la page d'intégration, avec ou sans légende ; à défaut, l'image annoncée par la page du reel. Jamais celle d'une page de connexion |
+| Vidéo YouTube | La vignette la plus large des données du lecteur ; à défaut, l'image annoncée par la page. Rien n'est demandé à oEmbed |
+| PDF, lien seul (RG-125), note, image | Aucune |
+
+Elle est résolue sur l'adresse finale de la page, demandée en `https` même annoncée en `http`, 2 048 caractères au plus. Une adresse qui ramène à la page elle-même (`#`, `?`, la sienne) est ignorée. Une seule est demandée : si elle échoue, la suivante ne l'est pas.
+
+**Quand** : juste après l'écriture de l'extraction, avant le lien suivant. L'élément est déjà `extracted` ; le suivant attend 15 s au plus.
+
+**La demande** : même politique d'adresses que les pages (RG-27), `https` seulement, redirections comprises, 5 s, 8 Mio, ni cookie ni référent.
+
+**La copie** : par `hippo copy-image` ([Copie de l'image](#copie-de-limage)) sous d'autres limites : 800 px au plus sur le grand côté, jamais agrandie, JPEG qualité 80, 300 Kio, 8 millions de pixels à lire, 48 Mio de mémoire, 10 s. Une copie dont le petit côté fait moins de 200 px est jetée. L'original n'est jamais gardé. Mesures du 22 décembre 2026 (darwin/arm64, images fictives dessinées par le code) : 32 à 88 Kio la copie, 11 Mio et 27 à 39 ms pour une image de partage. À 8 millions de pixels : JPEG 21 Mio, PNG 41 Mio ; un JPEG progressif et un PNG 16 bits sont refusés faute de mémoire. Un JPEG progressif de 4 millions de pixels passe (37 Mio).
+
+**Ce qui est écrit** ([`item_covers`](#modèle-de-données)) :
+
+| Cas | Issue |
+| --- | --- |
+| Copie gardée | `kept` |
+| Pas d'image annoncée, adresse refusée, statut d'erreur, délai, trop lourde, illisible, trop petite | `none` |
+| Panne du réseau ou du disque du NAS, processus enfant qui ne démarre pas, refus d'Instagram (`429`, page de connexion pour un reel ou une publication) | `later`, puis `none` au 3e essai |
+| Arrêt ou crash | Rien : une nuit la cherchera |
+| Les deux cas précédents pour une nouvelle gardée (source `rss`), que la nuit ne redemande pas | `none` (rien après un crash) |
+| Page de connexion pour un autre lien Instagram, un profil par exemple | `none` |
+
+**Les liens déjà là** : chaque nuit à 2 h 15, heure de Paris (heure fixe, dans la plage où le NAS reste allumé ; une nuit manquée n'est pas rattrapée), le worker cherche la couverture des liens jamais cherchés, et de nouveau celle des `later`, liens neufs compris, une page par lien et rien d'autre de l'élément.
+
+- 20 liens au plus, tous utilisateurs ensemble, dont 5 chez Instagram, 10 s entre deux : 17 minutes au pire, finies avant la sauvegarde de 3 h.
+- À côté du batch de 2 h : un enfant de l'analyse et un enfant du worker (48 Mio) au plus à la fois, comme en journée, dans la limite de 384 Mo ([ADR-0038](adr/0038-limite-memoire-384-mo.md)).
+- Changements d'heure : une seule fois, à 3 h la nuit de mars où 2 h 15 n'existe pas, à la première des deux en octobre.
+- D'abord les jamais cherchés, du plus récent au plus ancien, puis les `later`. Ni les liens seuls, ni les nouvelles gardées (source `rss`), ni les éléments en file ou supprimés.
+- Une capture passe toujours avant : elle est extraite pendant la pause.
+- Trois pannes du NAS de suite arrêtent la nuit ; un refus d'Instagram arrête Instagram pour la nuit. Un profil renvoyé vers la connexion ne l'arrête pas ; il compte dans les 5.
+- Rien n'est demandé à Instagram tant qu'un reel ou une publication attend son extraction ou le batch : un refus lui coûterait sa légende, sa voix ou son écran (RG-104, RG-106, RG-107). Les liens Instagram passent alors à la nuit suivante ; ils attendent aussi longtemps que ces reels, par exemple sans clé d'IA ou budget atteint.
+
+**Log** : une ligne `item cover` par lien cherché, avec `item_id`, `outcome`, `reason`, `http_status` et `duration_ms`. Jamais une adresse, un hôte, un titre ni un chemin.
 
 ### Envoi du batch de la nuit
 
@@ -777,7 +861,7 @@ Les écritures après l'envoi passent par un contexte non annulable, borné à 1
 
 ### Voix des reels
 
-Mise en œuvre de RG-106, avec RG-12, RG-27, RG-33, RG-63, RG-81, RG-92, RG-105 et RG-125 (E7-04, change `reel-voice`, décembre 2026, [ADR-0047](adr/0047-voix-des-reels-par-voxtral.md)). `internal/analysis/listen.go` ; vidéo dans `internal/extraction/reel.go`, son dans `internal/soundcopy`, transcription dans `internal/analysis/mistral`.
+Mise en œuvre de RG-106, avec RG-12, RG-27, RG-33, RG-63, RG-81, RG-92, RG-105 et RG-125 (E7-04, change `reel-voice`, décembre 2026, [ADR-0047](adr/0047-voix-des-reels-par-voxtral.md)). `internal/analysis/listen.go`, dans l'étape d'un reel (`internal/analysis/reel.go`) qui lit aussi son [écran](#écran-des-reels) ; vidéo dans `internal/extraction/reel.go`, son dans `internal/soundcopy`, transcription dans `internal/analysis/mistral`.
 
 **Quand** : juste avant l'analyse, sous son verrou. La nuit, après la sélection et avant la construction des requêtes : les reels sélectionnés sont écoutés l'un après l'autre, puis la dépense du mois est relue et le batch est construit depuis la base. À la demande, après les refus et avant la requête. Une réponse redemandée (RG-35) et une seconde passe (RG-39) n'écoutent jamais.
 
@@ -785,12 +869,12 @@ Mise en œuvre de RG-106, avec RG-12, RG-27, RG-33, RG-63, RG-81, RG-92, RG-105 
 
 **Étapes et gardes**, la première qui échoue arrête l'écoute de ce reel, jamais son analyse :
 
-1. Une clé (`MISTRAL_API_KEY`). Sans elle, rien n'est demandé, écrit ni logué ; une ligne au démarrage le dit.
+1. Une clé (`MISTRAL_API_KEY`). Sans elle, la voix n'est ni écoutée, ni écrite, ni loguée (`voice` reste nul) ; une ligne au démarrage le dit. La vidéo est tout de même demandée pour l'écran, s'il y a une clé de l'IA d'analyse.
 2. Élément relu : supprimé, privé ou en lien seul, rien n'est demandé ni écrit.
 3. Page d'intégration, demandée du seul identifiant : adresse de la vidéo, durée, « pas une vidéo » (`is_video`), « bloquée » (`copyright_blocked`, à côté des données du reel). Plus de 300 s : `too_long`, rien n'est téléchargé.
 4. Élément relu, comme en 2.
 5. Vidéo : `https` seulement, redirections comprises, 80 Mio au plus, dans un fichier sans nom de `DATA_DIR/tmp`.
-6. Son : l'enfant `hippo copy-sound` copie les paquets de la première piste de son dans un M4A, sans rien décoder, et refuse une vidéo dont un paquet de son partage un octet avec un autre paquet ([règles](dev/conventions-backend.md#processus-enfants)). La durée vient des paquets et du taux de la configuration AAC, jamais d'un en-tête. La vidéo est effacée aussitôt.
+6. Son : l'enfant `hippo copy-sound` copie les paquets de la première piste de son dans un M4A, sans rien décoder, et refuse une vidéo dont un paquet de son partage un octet avec un autre paquet ([règles](dev/conventions-backend.md#processus-enfants)). La durée vient des paquets et du taux de la configuration AAC, jamais d'un en-tête. La vidéo est gardée, sans nom, pour l'écran, puis effacée.
 7. Réservation (`store.ReserveTranscription`) : dernière relecture de l'élément et du budget, dans la transaction qui laisse partir le son. Refusée quand le coût le plus élevé ferait **atteindre** `MONTHLY_BUDGET_USD`.
 8. Envoi du modèle et du son seul, puis règlement (`store.SettleTranscription`) : vrai coût, issue, transcription nettoyée (texte valide, sans caractère de contrôle sauf les retours à la ligne) et coupée après un mot à 20 000 caractères. Le son est effacé.
 
@@ -817,12 +901,76 @@ Un élément coché Privé pendant l'envoi garde sa transcription et n'est pas a
 
 **Bornes**
 
-- Un reel : 60 s, soit 5 s pour la page (lecture comprise), 20 s pour la vidéo, 5 s pour le son et 30 s pour l'appel. Le son ne part que si ces 30 s restent entières : un appel sans réponse dit donc que le service est en panne, jamais que le NAS était lent. Un service muet coûte une attente et un coût le plus élevé par nuit.
-- Une nuit : 30 minutes pour tous les reels ensemble ; aucun ne commence avec moins de 60 s. Les autres sont analysés sur leur légende la même nuit, `unavailable`. Pendant ce temps, une analyse immédiate répond `409 analysis-busy`.
-- À la demande : les 4 minutes de l'analyse ne changent pas.
+- Un reel : les 60 premières secondes des 3 minutes de son étape (voix et écran), soit 5 s pour la page (lecture comprise), 20 s pour la vidéo, 5 s pour le son et 30 s pour l'appel. Le son ne part que si ces 30 s restent entières : un appel sans réponse dit donc que le service est en panne, jamais que le NAS était lent. Un service muet coûte une attente et un coût le plus élevé par nuit.
+- Une nuit : 30 minutes pour tous les reels ensemble, voix et écran ; aucun ne commence sans sa borne entière : 3 minutes avec un écran à lire, 60 s pour une voix seule. Les autres sont analysés sur ce qu'ils ont la même nuit, `unavailable`. Pendant ce temps, une analyse immédiate répond `409 analysis-busy`.
+- À la demande : l'analyse a 6 min 15 s, les 3 minutes de l'étape du reel, 15 s de marge, puis les 3 minutes de son appel ([Analyse immédiate](#analyse-immédiate)).
 - Mesures du 17 décembre 2026 (darwin/arm64), pire cas, une vidéo de 80 Mio et 15 Mio de son : mémoire du service +2 Mio, enfant 7 Mio tenus et 15 Mio résidents, 0,2 s sans réseau.
 
 **Logs** : une ligne par écoute (`reel voice`) : `user_id`, `item_id`, `outcome` (l'issue, ou `private_item`, `link_only_item`, `deleted`, `stopped`, `failed`, `item_cost_not_added`), `reason` (classe de l'étape : `page_timeout`, `page_no_video_address`, `video_status`, `video_blocked`, `sound_fragmented`, `sound_shared`, `service_status`, `service_no_answer`, `service_timeout`, `service_down`, `instagram_login`, `instagram_wait`, `instagram_down`, `no_time_left`…), `http_status`, `video_bytes`, `sound_bytes`, `sound_tracks` quand il y en a plusieurs, `seconds`, `cost_usd`, `duration_ms`. La ligne de la passe compte les reels auxquels le service a répondu (`listened`). Jamais une adresse, l'identifiant du reel, un texte, la clé ni le message du service ; un test le vérifie.
+
+### Écran des reels
+
+Mise en œuvre de RG-107, avec RG-12, RG-33, RG-37, RG-39, RG-63, RG-81, RG-92 et RG-105 (E7-04, change `reel-images`, décembre 2026, [ADR-0050](adr/0050-images-des-reels.md)). `internal/analysis/look.go`, dans l'étape d'un reel (`internal/analysis/reel.go`) ; images dans `internal/framegrab` (enfant `hippo grab-frames`), couverture dans `internal/extraction/reel.go` puis `internal/imagecopy`, corps des appels dans `internal/analysis/screen_request.go`, réponses dans `internal/analysis/screen_answer.go`, consignes dans [`prompt/screen/`](prompt/screen/README.md).
+
+**Quand** : dans la même étape que la [voix](#voix-des-reels), juste après elle, depuis la vidéo téléchargée une seule fois. L'étape existe dès qu'il y a une clé de l'IA d'analyse (`ANTHROPIC_API_KEY`), avec ou sans clé de transcription. Une réponse redemandée (RG-35) et une seconde passe (RG-39) lisent le texte gardé.
+
+**Quoi** : un lien reconnu par `capture.InstagramPostOf`, public, pas en lien seul, dont `screen_outcome` est nul, `unavailable`, `unreadable` ou `budget`. Les autres issues sont définitives. Un reel dont la voix est définitive est redemandé à Instagram pour son seul écran.
+
+**Étapes et gardes**, dans l'ordre ; un refus commun (page, durée, vidéo) arrête la voix et l'écran, jamais l'analyse :
+
+1. Les gardes de la passe : Instagram laissé tranquille, appels de l'écran arrêtés pour la passe, temps de la nuit.
+2. Élément relu (lecture 1), puis la page : plus de 300 s, `too_long` pour les deux ; sans vidéo, la voix est `no_video` et l'écran passe à la couverture.
+3. Élément relu (lecture 2), puis la vidéo, 80 Mio au plus : `too_large` pour les deux.
+4. La voix, si elle est à écouter.
+5. Élément relu (lecture 3), place sur le disque (128 + 16 Mio et la marge), puis les images : l'enfant `hippo grab-frames` garde une image par seconde (0 à 300 s), à 720 × 1280 au plus, et des planches de 48 vignettes de 144 × 256 numérotées par leur seconde ; il s'arrête de lui-même à 45 s et garde ce qu'il a (`partial`).
+6. Plus de 16 images : le **repérage**, sur les planches. Sa réponse donne au plus 16 secondes ; illisible ou sans numéro valide, 16 images à intervalles réguliers (`fallback`). Il ne part que s'il reste son temps et celui de la lecture.
+7. La **lecture**, des images choisies (toutes jusqu'à 16), chacune annoncée « Image N (à X s) ».
+8. Chaque appel réserve son coût le plus élevé (`store.ReserveScreenCall`), avec la dernière lecture de l'élément et du budget (lectures 4 et 5), puis le règle au vrai (`store.SettleScreenCall`), ajouté au coût de l'élément.
+
+**La couverture donnée par Instagram** (jamais celle que l'élément garde, [Couverture d'un lien](#couverture-dun-lien), que cette lecture ne lit ni ne change) : une page qui dit que ce n'est pas une vidéo, ou qu'elle est bloquée (`copyright_blocked`), et qui donne `display_url` en `https` : élément relu, couverture téléchargée sous la politique de la vidéo (`https` seulement, redirections comprises, 5 s, 8 Mio), copiée par `hippo copy-image` (sans métadonnées), puis lue seule, « Image 1 (couverture) » ; l'issue est `cover`. Sans `display_url` : `no_video`. Une page sans vidéo ni raison ne donne pas de couverture : la vidéo peut revenir, l'écran est `unavailable` comme la voix.
+
+**Ce qui part** : le modèle d'analyse, le texte système et la consigne de [`prompt/screen/`](prompt/screen/README.md), un libellé par image et des JPEG réencodés par Hippo sans métadonnées. Ni la vidéo, ni la couverture telle qu'Instagram la donne, ni légende, transcription, adresse, identifiant, note ou nom. `thinking` désactivé. Le corps est écrit dans un fichier sans nom, puis envoyé une fois.
+
+**Issues**
+
+| Ce qui s'est passé | `screen_outcome` | Coût dans le mois | Appels de l'écran pendant la passe |
+| --- | --- | --- | --- |
+| Lecture avec un texte | `read` (`cover` pour une couverture) | le vrai | oui |
+| Lecture sans rien d'écrit ni de montré | `blank`, définitive | le vrai | oui |
+| Lecture coupée par son plafond | `read`, lignes entières gardées, définitive ; `cut` dans le log | le vrai | oui |
+| Lecture sans aucun texte | `unavailable` | le vrai | oui |
+| La page dit que ce n'est pas une vidéo, sans couverture | `no_video` | rien | oui |
+| Plus de 300 s, d'après la page ou les images | `too_long` | rien | oui |
+| Vidéo de plus de 80 Mio | `too_large` | rien | oui |
+| Vidéo illisible (coupée, sans piste d'images, pas H.264, plus de 1080 × 1920, mémoire, temps), couverture qui n'est pas une image, `400 invalid_request_error` | `unreadable` | rien | oui |
+| Coût qui ferait atteindre le budget | `budget` | rien (un repérage déjà payé reste) | oui |
+| Page, vidéo ou couverture non lue, plus le temps d'un appel entier, disque plein, enfant qui ne démarre pas | `unavailable` | rien | oui |
+| Autre refus (4xx) : clé, crédit, `429`, modèle | `unavailable` | rien | **non** |
+| Erreur du service (5xx), connexion refusée ou coupée, réponse illisible, aucune réponse dans son temps | `unavailable` | le plus élevé, **jamais renvoyé** | **non** |
+| Élément devenu privé, supprimé ou en lien seul avant un envoi | aucune | rien de plus | oui |
+| Arrêt du service | aucune | le plus élevé si l'appel était parti | — |
+
+Un élément coché Privé pendant la lecture garde son texte et n'est pas analysé ; supprimé, il ne garde rien et le coût reste dans le mois. Quand l'analyse qui suit est indisponible, le texte et son coût restent ; la fiche, sa date, le statut et les tentatives ne bougent pas (RG-33), et `screen_in_fiche` est faux.
+
+**Réponses** : le repérage est le premier objet `{…}` de son texte, `{"choix": [{"n": …}]}` ; les numéros hors de la vidéo ou répétés sont écartés, au-delà de 16 on en garde 16 à intervalles réguliers ; `raison` n'est ni gardée ni loguée. La lecture est coupée à sa dernière ligne exactement « MONTRÉ » ; texte nettoyé (UTF-8 valide, sans caractère de contrôle ni de format sauf les retours à la ligne, `＜` et `＞` de pleine chasse rendus `<` et `>`), balises du message d'analyse neutralisées, espaces entre `<`, `/` et le nom compris (`<` devient `‹`), partie écrite bornée à 20 000 caractères et partie montrée à 4 000, coupées à une ligne entière.
+
+**Dans la requête d'analyse** : après `<transcription>`, `<ecran_ecrit>` puis `<ecran_montre>`, chacun seulement avec un texte, dans l'analyse et la seconde passe ; jamais une image. Le contrôle de la fiche compte ce qui est écrit comme une source de faits, jamais ce qui est montré ; une adresse seulement lue à l'écran n'est jamais un lien (RG-37).
+
+**Bornes**
+
+| | Borne |
+| --- | --- |
+| Images (l'enfant) | 60 s, arrêt de lui-même à 45 s ; 160 Mio ; 301 images ; fichiers de 128 et 16 Mio |
+| Couverture | 5 s, 8 Mio ; copie 30 s au plus |
+| Repérage | 20 s, toujours entières, avec les 40 s de la lecture |
+| Lecture | 40 s, toujours entières |
+| Un reel, voix et écran | 3 minutes : 60 s pour la voix, puis 120 s pour l'écran |
+| Les reels d'une nuit | 30 minutes ; aucun ne commence sans ses 3 minutes |
+| Une analyse immédiate | 6 min 15 s : l'étape du reel, 15 s de marge, puis les 3 minutes de l'appel ; le serveur attend 7 minutes |
+
+Coût le plus élevé : 1 300 tokens une image, 2 600 une planche ou une couverture (plus, d'après sa taille, pour une couverture plus grande qu'une planche), 1 000 tokens de texte pour le repérage et 1 500 pour la lecture, plus `max_tokens` (2 000 et 8 000) : 0,0029 $ pour 7 planches, 0,0062 $ pour 16 images, aux prix de Haiku 5.5.
+
+**Logs** : une ligne par écran (`reel screen`) : `user_id`, `item_id`, `outcome` (l'issue, ou `private_item`, `link_only_item`, `deleted`, `stopped`, `failed`, `item_cost_not_added`), `reason` (classe de ce qui l'a arrêté : `grab_<raison>`, `choose_status`, `read_status`, `choose_no_answer`, `read_no_answer`, `read_unreadable`, `read_empty`, `cover_<raison>`, `service_down`, `instagram_down`, `no_time_left`, `budget`…), `http_status`, `frames`, `sheets`, `decode_ms`, `peak_bytes`, `chosen`, `fallback`, `partial`, `cut`, `input_tokens`, `output_tokens`, `cost_usd`, `duration_ms`. La ligne de la passe compte les reels dont la lecture a répondu (`looked`). Jamais une adresse, l'identifiant du reel, un texte, les raisons du repérage, la clé ni un message du service ; un test le vérifie.
 
 ### Copie de l'image
 
@@ -912,7 +1060,7 @@ L'ordre de validation d'une réponse, ses classes de motif et ce qui est rejeté
 
 Une transaction par élément (`store.WriteAnalysis` pour une ligne de batch, `store.WriteCallAnalysis` pour un appel direct, même code), dans cet ordre :
 
-1. **Type** (RG-57) : un type existant choisi par sa clé ; un type proposé dont la clé existe déjà range l'élément sous ce type, sans le modifier, avec sa fiche générique (RG-72) ; la clé d'un **type fusionné**, choisie ou proposée, range l'élément sous le type vivant où finissent ses fusions (`finalType`), avec sa fiche générique, sans rien créer, tant que la marque de suppression existe : 30 jours au moins, jusqu'à la purge suivante (E4-08) ; sinon le type est créé `proposed`, sans template, partagé par tous les utilisateurs ([limite de la V1](#modèle-de-données), `content_types`).
+1. **Type** (RG-57) : un type existant choisi par sa clé ; un type proposé dont la clé existe déjà range l'élément sous ce type, sans le modifier, avec sa fiche générique (RG-72) ; la clé d'un **type fusionné**, choisie ou proposée, range l'élément sous le type vivant où finissent ses fusions (`finalType`), avec sa fiche générique, sans rien créer, tant que la marque de suppression existe : 30 jours au moins, jusqu'à la purge suivante (E4-08) ; la clé d'un type **supprimé à la main**, ou dont les fusions finissent à un tel type, est un rejet (`unknown_type`) quand elle est **choisie** ; **proposée**, le type de cette clé revient `proposed`, sur sa ligne, avec le nom et la raison de la proposition, sans description ni redirection (E9-08) ; sinon le type est créé `proposed`, sans template, partagé par tous les utilisateurs ([limite de la V1](#modèle-de-données), `content_types`).
 2. **Catégorie** (RG-53 à RG-55, RG-59) : une catégorie de l'utilisateur choisie par son id, ou la **cible finale** d'une catégorie fusionnée choisie par son id, tant que la marque de suppression de celle-ci existe (`finalTarget`, RG-74 ; une catégorie supprimée à la main reste un rejet) ; une catégorie proposée a d'abord son parent fusionné remplacé par sa cible finale, puis son parent corrigé (RG-55), puis est rapprochée par **nom normalisé** des catégories non supprimées de l'utilisateur sous ce parent (RG-54) ; sans correspondance, elle est créée `proposed`, sans couleur propre (héritée du parent, RG-59), et l'élément y est rangé.
 3. **Tags** (RG-58, RG-74) : chaque tag normalisé reprend le tag non supprimé de l'utilisateur de ce nom ; sinon, un **ancien nom** de l'utilisateur mène au tag actuel, aux conditions des [anciens noms](#tags) (`store.resolveAnswerTag`, E4-08) ; sinon un tag est créé, et l'ancien nom identique est retiré. Les tags de l'élément sont remplacés par ce jeu, chacun une fois : deux noms qui mènent au même tag n'en donnent qu'un ([Tags](#tags)).
 4. **Corrections manuelles** (RG-61) : un champ listé dans `user_edited` (type, catégorie, tags) est validé, mais garde sa valeur et ne crée rien.
@@ -951,7 +1099,8 @@ Le bloc `<tags>` du référentiel (RG-52, format dans [`prompt/system-prompt.md`
   | Tout le reste (5xx, coupure, délai, arrêt, réponse illisible) | Le plus élevé possible reste : l'appel a pu être facturé |
 
 - **Coût d'une écoute** (RG-106, change `reel-voice`) : 0,0035 $ la minute, plus 10 % pour le point d'accès européen, donc 0,00385 $, dans le code avec le modèle. `store.ReserveTranscription` enregistre avant le départ le coût des minutes commencées, dans la transaction qui relit l'élément (existant, public, pas en lien seul) et refuse un envoi qui ferait **atteindre** le budget. `store.SettleTranscription` le remplace par celui des secondes entendues, arrondies à la seconde supérieure, et écrit la transcription et le coût de l'élément. Les issues comptent comme celles d'un appel d'édition : le vrai coût pour une réponse lue, zéro pour un refus (4xx), le plus élevé pour tout le reste.
-- **Dépense du mois** (`store.MonthSpend`) : somme des `cost_usd` des batchs, des appels directs des analyses, des écoutes et des appels d'édition de l'utilisateur dont `created_at` tombe dans `[début, fin)` du mois de Paris, chaque table filtrée par `user_id`. Toutes les gardes du budget lisent cette même somme : la passe de nuit, chaque appel direct d'une analyse, la réservation d'une écoute et celle d'un appel d'édition. Les bornes du mois viennent de `schedule.MonthBounds`. `GET /api/stats` montre la même somme, par la même requête lue dans son instantané (`store.Stats`), entre les mêmes bornes (E4-11) ; un batch dont le coût n'est pas encore enregistré n'y compte pas.
+- **Coût d'un appel de l'écran** (RG-107, change `reel-images`) : le plein tarif de l'analyse (`CallCost`, mêmes prix), deux appels par reel, le repérage puis la lecture. `store.ReserveScreenCall` enregistre avant le départ le coût le plus élevé, calculé sur ce que Hippo envoie (images bornées en taille, plafond de sortie), dans la transaction qui relit l'élément (existant, public, pas en lien seul) et refuse un appel qui ferait **atteindre** le budget. `store.SettleScreenCall` le remplace par le vrai, jamais au-dessus, et l'ajoute au coût de l'élément ; l'issue s'écrit à part (`store.WriteScreenOutcome`). Les issues comptent comme celles d'une écoute : le vrai coût pour une réponse lue, zéro pour un refus (4xx), le plus élevé pour tout le reste.
+- **Dépense du mois** (`store.MonthSpend`) : somme des `cost_usd` des batchs, des appels directs des analyses, des écoutes, des appels de l'écran et des appels d'édition de l'utilisateur dont `created_at` tombe dans `[début, fin)` du mois de Paris, chaque table filtrée par `user_id`. Toutes les gardes du budget lisent cette même somme : la passe de nuit, chaque appel direct d'une analyse, la réservation d'une écoute, celle d'un appel de l'écran et celle d'un appel d'édition. Les bornes du mois viennent de `schedule.MonthBounds`. `GET /api/stats` montre la même somme, par la même requête lue dans son instantané (`store.Stats`), entre les mêmes bornes (E4-11) ; un batch dont le coût n'est pas encore enregistré n'y compte pas.
 
 #### Logs
 
@@ -1008,7 +1157,7 @@ Mise en œuvre de RG-12 à RG-14, RG-33, RG-35, RG-36, RG-61 à RG-64, RG-79 à 
 **Délais et arrêt**
 
 - Une fois le verrou pris, le travail ne dépend plus du client : un client qui se déconnecte (appli mise en arrière-plan, changement de réseau) n'annule pas un appel peut-être déjà facturé. Le résultat est écrit ; l'appli le reçoit à sa synchronisation suivante.
-- Bornes : 4 minutes pour tout le travail sous le verrou (`DirectAnalysisTimeout` : voix d'un reel, construction, copie de l'image, appels, écritures), dont 3 minutes au plus par appel (`DirectCallTimeout`) et 30 s pour la copie de l'image ; 10 s pour chaque écriture après la réponse. Le serveur HTTP accorde 5 minutes à la réponse de la route ([API REST](#api-rest)).
+- Bornes : 6 min 15 s pour tout le travail sous le verrou (`DirectAnalysisTimeout` : les 3 minutes de l'étape d'un reel, voix et écran, et 15 s de marge pour ce qui la prolonge (une écriture après une réponse, la fin d'un enfant), puis construction, copie de l'image, appels, écritures), dont 3 minutes au plus par appel (`DirectCallTimeout`) et 30 s pour la copie de l'image ; 10 s pour chaque écriture après la réponse. L'appel garde ses 3 minutes même quand l'étape du reel a pris les siennes. Le serveur HTTP accorde 7 minutes à la réponse de la route ([API REST](#api-rest)).
 - **Arrêt du service** : dès le début de l'arrêt du serveur HTTP, l'appel en cours est abandonné (`Pass.Abort`) : rien n'est écrit, aucun coût, la route répond `503`, et l'arrêt n'attend pas son délai de grâce de 10 s. La passe est fermée (`Pass.Close`) après ses goroutines et avant la base : aucune écriture dans une base fermée. Une passe fermée répond `503`.
 
 **Logs**
@@ -1025,7 +1174,7 @@ Mise en œuvre de RG-35, avec RG-12, RG-80, RG-81 et RG-90 (change `haiku-5-5`, 
 - **Requête** : reconstruite depuis la base, référentiel compris : rien de ce qui est devenu privé ne part (RG-12).
 - **Gardes, juste avant l'appel** : aucun arrêt demandé ; élément relu, qui existe, n'est pas privé et est encore `extracted` ; dépense du mois sous `MONTHLY_BUDGET_USD`. Le coût est enregistré comme celui de tout appel direct.
 - **Issue** : celle d'une analyse immédiate. Une seconde réponse rejetée, ou une requête refusée comme invalide, compte sa tentative. Sans réponse utilisable, l'élément reste comme le premier rejet l'a laissé. Une réponse valide passe ensuite au contrôle et, s'il le faut, à la seconde passe, avec un référentiel relu.
-- **Analyse immédiate** : dans la même requête HTTP, sous le même verrou et la même borne de 4 minutes, s'il reste 90 secondes.
+- **Analyse immédiate** : dans la même requête HTTP, sous le même verrou et la même borne de 6 min 15 s, s'il reste 90 secondes.
 - **Batch** : avec les secondes passes, après l'envoi de la nuit, dans leurs bornes ([ci-dessous](#contrôle-de-la-fiche-et-seconde-passe)), aussi quand la lecture des résultats a été coupée. Un élément déjà reparti dans le batch de la nuit est `submitted` : il est laissé.
 - **Logs** : une ligne par nouvelle demande (`analysis retry`), avec les champs et les issues de `immediate analysis`, plus `changed` (l'élément n'attend plus) et `no_time`. La ligne `immediate analysis` garde l'issue de la première réponse.
 
@@ -1034,9 +1183,9 @@ Mise en œuvre de RG-35, avec RG-12, RG-80, RG-81 et RG-90 (change `haiku-5-5`, 
 Mise en œuvre de RG-37 (change `haiku-5-5`, décembre 2026), sans IA ni E/S : `schema.RemoveLinks` et `factcheck.Links`.
 
 - **Quand** : avant l'écriture de toute fiche d'un lien ou d'une note, première ou seconde, et avant la comparaison des deux. Le texte de recherche suit la fiche enregistrée. Les liens d'une image restent : il n'y a pas de texte à comparer.
-- **Adresses gardées** : celles du contenu et de la note de capture, avec ou sans `https://`, celle de l'élément, et la racine de son site. `http` ou `https`, `www.`, la barre finale, la ponctuation qui suit, la casse de l'hôte et l'encodage (`/Café`, `/Caf%C3%A9`) ne comptent pas. Pour l'adresse de l'élément seulement, les paramètres de tracking et le fragment non plus (RG-05). Une partie d'une adresse plus longue n'est pas la même adresse, et une adresse sans hôte (`https:///docs`) n'en est pas une. **La transcription d'un reel n'en donne aucune** : une adresse seulement dite reste dans le texte (RG-106).
+- **Adresses gardées** : celles du contenu et de la note de capture, avec ou sans `https://`, celle de l'élément, et la racine de son site. `http` ou `https`, `www.`, la barre finale, la ponctuation qui suit, la casse de l'hôte et l'encodage (`/Café`, `/Caf%C3%A9`) ne comptent pas. Pour l'adresse de l'élément seulement, les paramètres de tracking et le fragment non plus (RG-05). Une partie d'une adresse plus longue n'est pas la même adresse, et une adresse sans hôte (`https:///docs`) n'en est pas une. **La transcription d'un reel et ce qui est écrit à son écran n'en donnent aucune** : une adresse seulement dite, ou seulement lue à l'écran, reste dans le texte (RG-106, RG-107).
 - **Retrait** : l'entrée de `links` disparaît ; `resource.url` et `place.website` passent à `null`. Les champs qui sont des liens sont lus dans le schéma de la fiche (motif `^https?://`) ; un test échoue si un schéma ajoute un lien sans ce motif.
-- **Pas touchée** : une adresse dans un texte ou un bloc de code. Le [jeu de test](prompt/eval-set.md#contrôles-automatiques-bloquants) la signale, et une seconde fiche qui en ajoute une est refusée.
+- **Pas touchée** : une adresse dans un texte ou un bloc de code. Le [jeu de test](prompt/eval-set.md#contrôles-automatiques-bloquants) la signale, et une seconde fiche qui en ajoute une est refusée, sauf une adresse lue à l'écran d'un reel.
 - L'extraction ne garde pas la cible des liens d'une page : seules survivent les adresses écrites en toutes lettres et celle de l'élément.
 - **Logs** : le nombre de liens retirés (`removed_links`), jamais leurs adresses.
 
@@ -1048,14 +1197,15 @@ Mise en œuvre de RG-39, avec RG-12, RG-14, RG-37, RG-41, RG-61, RG-62, RG-64, R
 
 - La première fiche est écrite comme toujours. Elle est ensuite relue avec l'élément et son contenu, en une lecture, et contrôlée.
 - Aucune seconde passe : image, `content_ok` faux (RG-37), contenu et transcription vides, élément qui n'est plus `analyzed`, ou aucun fait manquant. Tous les types de fiche sont contrôlés : une fiche `resource` aussi depuis le change `free-sections`, car ses versions, options et commandes ont une place dans ses sections libres (RG-103).
-- **Analyse immédiate** : dans la même requête HTTP, sous le même verrou et la même borne de 4 minutes, avec les octets du système du premier appel. Elle ne commence que s'il reste 90 secondes.
+- **Analyse immédiate** : dans la même requête HTTP, sous le même verrou et la même borne de 6 min 15 s, avec les octets du système du premier appel. Elle ne commence que s'il reste 90 secondes.
 - **Batch** : après la lecture de tous les batchs du suivi, une à la fois, avec les [réponses redemandées](#réponse-rejetée-redemandée-tout-de-suite), le référentiel relu avant chaque appel (un tag ou une catégorie qui ne doit plus partir ne part pas, RG-12). Aucune ne commence après 30 minutes. La première sans réponse utilisable arrête la série, sauf un `400 invalid_request_error` hors facturation, qui ne concerne que son élément ; le budget atteint et un coût qui ne s'enregistre pas l'arrêtent aussi. La liste est en mémoire : les éléments non atteints ne sont pas complétés plus tard.
 
 **Faits et passages manquants**
 
-- Faits : les nombres et versions, les options (`--option`, `-Xmx512m`), les noms à points, les noms `snake_case` et `CLÉ=valeur` du contenu, et de la transcription d'un reel (RG-106). Présents s'ils sont dans un texte ou un nombre de la fiche, ou dans le titre, quelle que soit l'écriture : séparateurs français ou anglais, nombre en lettres, même long (« cent quatre-vingts » vaut 180), heures en minutes.
+- Faits : les nombres et versions, les options (`--option`, `-Xmx512m`), les noms à points, les noms `snake_case` et `CLÉ=valeur` du contenu, de la transcription d'un reel (RG-106) et de ce qui est écrit à son écran (RG-107). Présents s'ils sont dans un texte ou un nombre de la fiche, ou dans le titre, quelle que soit l'écriture : séparateurs français ou anglais, nombre en lettres, même long (« cent quatre-vingts » vaut 180), heures en minutes.
+- Une adresse que seul l'écran d'un reel écrit est aussi un fait (RG-107), puisque son lien est toujours retiré : avec `https://`, `www.`, ou sans l'un ni l'autre si un chemin la suit. Présente si un texte, un bloc de code ou le titre l'écrit, avec ou sans `https://`. Pas une adresse que la légende ou la note de capture donne, ni une adresse seulement dite, ni une adresse de plus de 150 octets.
 - Écartés : les passages qui ne sont qu'une date, un temps de lecture, une note ou un compte (avis, commentaires, commits ; branches, tags, releases, étoiles, forks, observateurs et contributeurs d'un dépôt de code), la ligne des parts de langages d'un dépôt (« Languages: Java 97.8 %, Shell 2.2 % »), les phrases qui renvoient à d'autres pages (« À lire aussi… », « Vous aimerez aussi… », « Voir aussi : … »), sauf si elles contiennent une option, un nom de code ou `CLÉ=valeur`, les numéros d'une liste ou d'une étape, emojis numérotés compris (`1️⃣`).
-- 40 passages de 300 caractères au plus partent à l'IA, dans l'ordre du contenu, puis de la transcription.
+- 40 passages de 300 caractères au plus partent à l'IA, dans l'ordre du contenu, puis de la transcription, puis de l'écran.
 
 **Requête** : même modèle, même outil, même réflexion, même système que la première ; plafond de 18 000 tokens ; un message de quatre blocs, cinq avec la transcription d'un reel ([format](prompt/system-prompt.md#message-utilisateur--la-seconde-passe)).
 
@@ -1065,7 +1215,7 @@ Mise en œuvre de RG-39, avec RG-12, RG-14, RG-37, RG-41, RG-61, RG-62, RG-64, R
 
 1. elle a le même template que la première fiche (le type a pu être corrigé à la main) ;
 2. elle apporte au moins un fait manquant et garde tous les faits du contenu que la première avait ;
-3. elle n'a aucun nombre ni mot de code absent du contenu et de la première fiche, et, dans un texte ou un bloc de code, aucune adresse absente de la première fiche et des [adresses gardées](#liens-absents-de-la-source) (RG-37) ;
+3. elle n'a aucun nombre ni mot de code absent du contenu et de la première fiche, et, dans un texte ou un bloc de code, aucune adresse absente de la première fiche, des [adresses gardées](#liens-absents-de-la-source) et de l'écran du reel (RG-37, RG-107) ;
 4. aucune liste de premier niveau n'est plus courte, aucun champ rempli n'est vidé, chaque bloc de code est encore entier, et le texte de recherche n'est pas plus court.
 
 Sinon la première fiche reste. Il n'y a jamais de troisième passe.
@@ -1328,7 +1478,7 @@ Le contrat fait foi : `api/openapi.yaml` ([ADR-0017](adr/0017-contrat-openapi.md
 | POST | /api/items/{item_id}/analyze | Analyse immédiate, synchrone ([détail](#analyse-immédiate)) : `200` avec l'élément quelle que soit l'issue de la réponse de l'IA ; `409` `private-item`, `link-only-item`, `not-ready`, `already-submitted`, `analysis-busy`, `budget-exceeded` ; `503 analysis-unavailable`. Non idempotente (ci-dessous) |
 | POST | /api/items/{item_id}/retry | « Relancer » : remettre un élément `failed`, ou `analyzed` pour sa réanalyse, dans la file de la nuit ([détail](#relancer)) ; `200` avec l'élément ; `409` `private-item`, `not-retryable` |
 | GET, PUT | /api/item-gestures | Gestes de « À lire » : l'action de chaque côté du balayage d'une carte, `{right, left}` ; le changer en entier : `200` ; `400` ([détail](#gestes-de--à-lire-)) |
-| GET | /api/assets/{asset_id} | Récupérer une image, intacte, à son propriétaire seul (voir ci-dessous) |
+| GET | /api/assets/{asset_id} | Récupérer une image, intacte, ou la couverture d'un lien, à son propriétaire seul (voir ci-dessous) |
 | GET | /api/review | Éléments analysés depuis la dernière revue, propositions, dates ; en une seule réponse ([détail](#revue)) |
 | POST | /api/review/done | Marquer la revue comme faite ; corps `{reviewed_until}`, réponse `200` avec la date enregistrée ; corps hors contrat : `400 about:blank` ([détail](#revue)) |
 | GET | /api/editions | Éditions des 7 derniers jours, sans leur contenu : jour, fabrication, date de lecture, état de chaque événement ; et `less_proposals`, les propositions « Moins » ([détail](#lire-une-édition)) |
@@ -1353,8 +1503,10 @@ Le contrat fait foi : `api/openapi.yaml` ([ADR-0017](adr/0017-contrat-openapi.md
 | PATCH, DELETE | /api/categories/{category_id} | Renommer, déplacer, décrire, recolorer, accepter une proposition : `200` ; `400` `unknown-category`, `category-loop` ; `409 name-taken`. Supprimer une catégorie vide : `204`, aussi pour une catégorie déjà supprimée ou fusionnée et pas encore purgée ; `409 category-not-empty` ([détail](#catégories)) |
 | POST | /api/categories/{category_id}/merge | Fusionner une catégorie dans une autre : `200` avec la cible, aussi pour la même fusion renvoyée ; `400` `invalid-merge-target`, `unknown-category` ([détail](#catégories)) |
 | GET | /api/content-types | Types de contenu vivants, actifs et proposés, par id, avec le compteur d'éléments de l'utilisateur ([détail](#types-de-contenu)) |
-| PATCH | /api/content-types/{type_key} | Renommer un type ou accepter un type proposé, pour tous les utilisateurs : `200` ; `409 name-taken` ([détail](#types-de-contenu)) |
-| POST | /api/content-types/{type_key}/merge | Fusionner un type proposé dans un type vivant, actif ou proposé : `200` avec la cible, aussi pour la même fusion renvoyée ; `400` `invalid-merge-target`, `unknown-content-type` ; `409 type-not-proposed` ([détail](#types-de-contenu)) |
+| POST | /api/content-types | Créer un type, actif tout de suite, pour tous les utilisateurs : `201` ; `409 name-taken` ([détail](#types-de-contenu)) |
+| PATCH | /api/content-types/{type_key} | Renommer ou décrire un type, ou accepter un type proposé, pour tous les utilisateurs : `200` ; `409 name-taken` ([détail](#types-de-contenu)) |
+| DELETE | /api/content-types/{type_key} | Supprimer un type vide sans format à lui, pour tous les utilisateurs : `204`, aussi pour un type déjà supprimé ou fusionné ; `409 type-has-template`, `type-not-empty` ([détail](#types-de-contenu)) |
+| POST | /api/content-types/{type_key}/merge | Fusionner un type sans format à lui dans un type vivant, actif ou proposé : `200` avec la cible, aussi pour la même fusion renvoyée ; `400` `invalid-merge-target`, `unknown-content-type` ; `409 type-has-template` ([détail](#types-de-contenu)) |
 | GET | /api/tags | Tags vivants de l'utilisateur, par nom, avec compteurs ([détail](#tags)) |
 | PATCH | /api/tags/{tag_id} | Renommer un tag : `200` ; `400 invalid-tag` ; `409 name-taken` (RG-74) ([détail](#tags)) |
 | POST | /api/tags/{tag_id}/merge | Fusionner un tag dans un autre : `200` avec la cible, aussi pour la même fusion renvoyée ; `400` `invalid-merge-target`, `unknown-tag` ([détail](#tags)) |
@@ -1367,7 +1519,7 @@ Le contrat fait foi : `api/openapi.yaml` ([ADR-0017](adr/0017-contrat-openapi.md
 
 **Analyse immédiate et « Relancer »** (E3-06, E3-07, change `analyze-and-retry`, novembre 2026) — comportement : [Analyse immédiate](#analyse-immédiate), [Relancer](#relancer).
 
-- `analyzeItem` attend la réponse de l'IA : jusqu'à quelques minutes. Le serveur lui accorde 5 minutes (`analysisTimeout`) pour ses délais de lecture et d'écriture, au lieu des 60 s des autres routes : passé le délai de lecture, `net/http` annulerait le contexte de la requête pendant l'appel.
+- `analyzeItem` attend la réponse de l'IA : jusqu'à quelques minutes. Le serveur lui accorde 7 minutes (`analysisTimeout`, pour les 6 min 15 s de l'analyse) pour ses délais de lecture et d'écriture, au lieu des 60 s des autres routes : passé le délai de lecture, `net/http` annulerait le contexte de la requête pendant l'appel.
 - **Non idempotente** : chaque appel peut être facturé. Un client ne la rejoue jamais de lui-même : après un délai ou une connexion perdue, l'appel a pu continuer et écrire son résultat ; le client relit l'élément à la place.
 - Trois types d'erreur ([catalogue du contrat](../api/openapi.yaml)) : `analysis-busy` (`409`, une autre analyse tourne), `analysis-unavailable` (`503`, aucune réponse utilisable ne peut venir du service d'IA : rien n'est écrit, aucune tentative), `not-retryable` (`409`, seul un élément en échec ou analysé peut être relancé). `not-failed` est retiré : il n'a jamais été servi, la route répondait `501`. `private-item` cite aussi RG-14 : un élément privé n'est ni envoyé ni réanalysé.
 - `link-only-item` (`409`, E8-04) : un élément en lien seul n'est jamais envoyé à l'IA (RG-125). Vérifié juste après `private-item` : ces deux refus disent « jamais », les autres « pas maintenant ».
@@ -1382,7 +1534,7 @@ Le contrat fait foi : `api/openapi.yaml` ([ADR-0017](adr/0017-contrat-openapi.md
 - Rien n'est stocké en cas de refus. Une capture rejouée répond `200` avec l'élément et son image existante, sans nouveau fichier (RG-08) ; une image n'est jamais un doublon (RG-04). Rejouée après la suppression de son élément, elle crée un nouvel élément et stocke l'image à nouveau (`201`).
 - L'ordre exact des vérifications est dans le contrat.
 
-**Lecture d'une image** — `GET /api/assets/{asset_id}` renvoie le fichier tel que capturé, métadonnées comprises, avec son `Content-Type` enregistré et `Cache-Control: private, max-age=31536000, immutable`. Une image d'un autre utilisateur ou inconnue répond `404`. Toutes les réponses portent `X-Content-Type-Options: nosniff`.
+**Lecture d'une image** — `GET /api/assets/{asset_id}` renvoie le fichier tel que capturé, métadonnées comprises, avec son `Content-Type` enregistré et `Cache-Control: private, max-age=31536000, immutable`. Elle sert aussi la couverture d'un lien (RG-147) par son identifiant : la petite copie JPEG faite par Hippo, avec le même en-tête de cache. Une image d'un autre utilisateur ou inconnue répond `404`, avec `Cache-Control: no-store` : l'iPhone rejouerait un `404` gardé même une fois l'image là. Toutes les réponses portent `X-Content-Type-Options: nosniff`.
 
 ### Modifier un élément
 
@@ -1419,8 +1571,8 @@ E9-07, change `reading-gestures` (19 décembre 2026). Le stockage est `store.Ite
 
 E4-05, change `edit-and-delete` (2 décembre 2026) ; RG-79. Les règles vivent dans `editing.Delete` et `store.DeleteItem` ; les réponses exactes, dans le contrat (`deleteItem`).
 
-- **Une transaction** : la ligne devient une [marque de suppression](#modèle-de-données) (contenu vidé, `deleted_at`, `updated_at`, nouveau `change_seq`), puis ses lignes `item_tags`, `assets`, `extraction_attempts` et `capture_ids` sont supprimées. L'index de recherche perd la ligne de l'élément dans la même transaction.
-- **Puis les fichiers** : `editing.Delete` retire chaque image après la validation, par l'interface `AssetRemover` (`*assetfs.Dir`, passé par `httpapi` à chaque appel). Un fichier qui ne peut pas être retiré ne fait pas échouer la suppression : la réponse reste `204`, et le fichier est retiré au démarrage suivant ([ordre et rattrapage](dev/conventions-backend.md#fichiers-des-images)).
+- **Une transaction** : la ligne devient une [marque de suppression](#modèle-de-données) (contenu vidé, `deleted_at`, `updated_at`, nouveau `change_seq`), puis ses lignes `item_tags`, `assets`, `item_covers`, `extraction_attempts` et `capture_ids` sont supprimées. L'index de recherche perd la ligne de l'élément dans la même transaction.
+- **Puis les fichiers** : `editing.Delete` retire chaque image et la couverture après la validation, par l'interface `AssetRemover` (`*assetfs.Dir`, passé par `httpapi` à chaque appel). Un fichier qui ne peut pas être retiré ne fait pas échouer la suppression : la réponse reste `204`, et le fichier est retiré au démarrage suivant ([ordre et rattrapage](dev/conventions-backend.md#fichiers-des-images)).
 - **Rejouable** : un élément déjà supprimé et pas encore purgé répond `204` sans rien écrire, pour la file hors ligne de l'appli. Inconnu, purgé ou d'un autre utilisateur : `404` (RG-90).
 - **À tout statut** : un élément en file, soumis dans le batch de la nuit ou en analyse immédiate se supprime. Un élément supprimé avant l'envoi de son batch en est retiré ([soumission et envoi](#envoi-du-batch-de-la-nuit)) ; un résultat qui revient pour lui n'écrit rien (compteur `deleted` du suivi).
 - **Après** : `GET`, `PATCH` et `PUT /progress` répondent `404` ; la synchronisation incrémentale répond la marque de suppression jusqu'à la purge. La même URL ou le même `client_id` crée un nouvel élément (RG-04, RG-08).
@@ -1432,7 +1584,7 @@ E4-05, change `edit-and-delete` (2 décembre 2026) ; RG-79. Les règles vivent d
 - Relève l'**horizon de purge** (`sync_sequence.purged_through`) au plus grand `change_seq` purgé, sans avancer la séquence : une purge n'écrit aucune ligne synchronisée. Un ancien nom n'est pas une marque de suppression et ne relève pas l'horizon. Quand des éléments partent, `optimize` réécrit l'index de recherche sans leurs mots. Rien à purger : rien n'est écrit.
 - Log `purge tombstones` en info, avec le nombre par table (`items`, `categories`, `content_types`, `tags`, `former_tag_names`) et `purged_through` ; en erreur avec `error` en cas d'échec, qui n'arrête ni le démarrage ni la sauvegarde.
 
-**Fichiers orphelins** — au démarrage seulement, après la purge et avant que le serveur accepte une capture, `cmd/hippo` retire les fichiers d'images qu'aucune ligne `assets` ne référence : un crash pendant une capture, ou un fichier qui n'a pas pu être retiré à une suppression. Gardes et logs : [conventions du backend](dev/conventions-backend.md#fichiers-des-images).
+**Fichiers orphelins** — au démarrage seulement, après la purge et avant que le serveur accepte une capture, `cmd/hippo` retire les fichiers d'images qu'aucune ligne `assets` ni `item_covers` ne référence : un crash pendant une capture ou une couverture, ou un fichier qui n'a pas pu être retiré à une suppression. Gardes et logs : [conventions du backend](dev/conventions-backend.md#fichiers-des-images).
 
 ### Revue
 
@@ -1627,24 +1779,36 @@ E4-07, change `manage-categories` (3 décembre 2026) ; RG-51, RG-54, RG-59, RG-7
 
 ### Types de contenu
 
-E4-08, change `manage-types-and-tags` (4 décembre 2026) ; RG-57, RG-72. Comme pour les [catégories](#catégories) : les formes dans `internal/classification`, ce qui lit la base dans le store, à l'intérieur de la transaction qui écrit ; les réponses exactes, dans le contrat (`listContentTypes`, `updateContentType`, `mergeContentType`). Rien de ces routes n'appelle l'IA ni ne met un élément en file (RG-12).
+E4-08, change `manage-types-and-tags` (4 décembre 2026) ; créer, décrire et supprimer : E9-08, change `content-type-create` (22 décembre 2026) ; RG-57, RG-72. Comme pour les [catégories](#catégories) : les formes dans `internal/classification`, ce qui lit la base dans le store, à l'intérieur de la transaction qui écrit ; les réponses exactes, dans le contrat (`listContentTypes`, `createContentType`, `updateContentType`, `mergeContentType`, `deleteContentType`). Rien de ces routes n'appelle l'IA ni ne met un élément en file (RG-12).
 
-- **Partagés** ([ADR-0022](adr/0022-preparation-multi-utilisateur.md)) : accepter, renommer ou fusionner un type vaut pour tous les utilisateurs, et une fusion déplace les éléments de chacun ([limite de la V1](#modèle-de-données)). Les compteurs ne comptent que les éléments de l'utilisateur qui demande.
-- **Lire** (`GET /api/content-types`) : tous les types vivants, actifs et proposés, par id, chacun comme la [synchronisation](#lecture-recherche-et-synchronisation) le répond, avec le compteur des éléments vivants de l'utilisateur, privés compris. Un type fusionné n'y est pas.
-- **Modifier** (`PATCH`, `name` et `status`) : tout ou rien ; un membre absent ne change rien ; un corps qui ne change rien n'écrit rien, `updated_at` compris ; sinon une seule écriture, un `change_seq`. La clé ne change jamais.
+- **Partagés** ([ADR-0022](adr/0022-preparation-multi-utilisateur.md)) : créer, accepter, renommer, décrire, fusionner ou supprimer un type vaut pour tous les utilisateurs, et une fusion déplace les éléments de chacun ([limite de la V1](#modèle-de-données)). Les compteurs ne comptent que les éléments de l'utilisateur qui demande.
+- **Lire** (`GET /api/content-types`) : tous les types vivants, actifs et proposés, par id, chacun comme la [synchronisation](#lecture-recherche-et-synchronisation) le répond, avec le compteur des éléments vivants de l'utilisateur, privés compris. Un type fusionné ou supprimé n'y est pas.
+- **Créer** (`POST`, `name` et `description` facultative) — `store.CreateContentType` : actif tout de suite, sans template ni raison, une `change_seq`. Ses fiches sont `generic`.
+  - **Clé** : faite par le serveur à partir du nom (`naming.TypeKey`) : sans accent, en minuscules, chaque suite d'autres caractères que `a` à `z` et `0` à `9` devient `_`, bords rognés, `type_` devant si le résultat a moins de deux caractères ou commence par un chiffre, 31 caractères au plus. `generic` est réservée. Prise par un type vivant ou fusionné : `_2`, `_3`… à la suite. Celle d'un type supprimé à la main est [reprise](#modèle-de-données). Elle ne change plus : renommer le type la garde.
+  - **Renvoyée** après une réponse perdue : `409 name-taken`, comme une catégorie.
+- **Modifier** (`PATCH`, `name`, `description` et `status`) : tout ou rien ; un membre absent ne change rien ; un corps qui ne change rien n'écrit rien, `updated_at` compris ; sinon une seule écriture, un `change_seq`. La clé ne change jamais.
   - **Accepter** : `status: active`, ou un nom qui diffère, une fois nettoyé, du nom enregistré nettoyé ; les espaces de bord écrits par l'IA ne sont pas un changement. La raison de la proposition est gardée ; un type actif ne redevient jamais proposé. Tout type, actif ou proposé, se renomme.
-  - **Nom pris** (`409 name-taken`) : un autre type vivant, actif ou proposé, a le même nom normalisé (RG-54). Vérifié seulement sur un vrai changement de nom : renvoyer le nom actuel avec `status: active` ne répond jamais `409`. Pas d'index : la dizaine de types est comparée en Go dans la transaction. Le nom d'un type fusionné est libre.
-- **Formes** (`400 about:blank`) : clé du chemin hors de la forme `ContentTypeKey` ; nom nettoyé (RG-09), de 1 à 40 caractères dont un visible au moins, sans caractère de contrôle ni séparateur U+2028 ou U+2029, au nom normalisé non vide ; un autre statut qu'`active` ; `{}`, `null` pour `name` ou `status`.
-- **Ordre des refus** : corps et formes (`400 about:blank`) ; type du chemin inconnu, fusionné ou purgé (`404`) ; nom pris (`409 name-taken`).
-- **Logs**, des identifiants et des noms de membres seulement, jamais une clé, un nom ni une raison (une clé est le mot de l'IA pour l'élément de l'utilisateur) : `edit content type` en debug (`type_id`, `members`), `merge content type` en info (`type_id`, `target_id`, `moved_items`, `users`) ; une fusion renvoyée, en debug seulement (`merge content type: already merged`). Le membre `instance` d'un problème de ces routes vaut `/api/content-types`, jamais le chemin, qui porte la clé.
+  - **Décrire** : tout type, de départ compris ; `null` ou une phrase vide l'efface. Décrire un type proposé ne l'accepte pas.
+  - **Nom pris** (`409 name-taken`) : un autre type vivant, actif ou proposé, a le même nom normalisé (RG-54). Vérifié seulement sur un vrai changement de nom : renvoyer le nom actuel avec `status: active` ne répond jamais `409`. Pas d'index : la dizaine de types est comparée en Go dans la transaction. Le nom d'un type fusionné ou supprimé est libre.
+- **Formes** (`400 about:blank`) : clé du chemin hors de la forme `ContentTypeKey` ; nom nettoyé (RG-09), de 1 à 40 caractères dont un visible au moins, sans caractère de contrôle ni séparateur U+2028 ou U+2029, au nom normalisé non vide ; description nettoyée, de 200 caractères au plus, aux règles de celle d'une [catégorie](#catégories) ; un autre statut qu'`active` ; `{}`, `null` pour `name` ou `status`.
+- **Ordre des refus** : corps et formes (`400 about:blank`) ; type du chemin inconnu, fusionné, supprimé ou purgé (`404`) ; nom pris (`409 name-taken`).
+- **Logs**, des identifiants et des noms de membres seulement, jamais une clé, un nom, une description ni une raison (une clé est le mot de l'IA pour l'élément de l'utilisateur) : `create content type` en debug (`type_id`), `edit content type` en debug (`type_id`, `members`), `delete content type` en info (`type_id`), `merge content type` en info (`type_id`, `target_id`, `moved_items`, `users`) ; une fusion renvoyée, en debug seulement (`merge content type: already merged`), une suppression renvoyée aussi (`delete content type: already deleted`). Le membre `instance` d'un problème de ces routes vaut `/api/content-types`, jamais le chemin, qui porte la clé.
+
+- **Ce que l'IA en reçoit** (RG-12, RG-57) : la clé, le nom, le statut et la description, dans le [référentiel](prompt/system-prompt.md#partie-variable--le-référentiel). Sans description, la ligne est celle d'avant, octet pour octet : aucune requête ne change tant que rien n'est décrit.
+
+**Supprimer** (`DELETE /api/content-types/{type_key}`) — `store.DeleteContentType`, une transaction ; ne s'annule que par une nouvelle création.
+
+- **Seulement un type vide, sans format à lui** : un élément vivant d'un utilisateur, quel qu'il soit, privé compris, la refuse ; un élément ne perd jamais son type par une suppression, la fusion est le geste qui vide un type. Le refus ne dit pas de qui est l'élément, même quand le compteur de l'utilisateur vaut 0.
+- **Ordre des refus** : clé mal formée (`400 about:blank`) ; type inconnu ou purgé (`404`) ; type qui a son propre template, donc tout type de départ (`409 type-has-template`) ; type non vide (`409 type-not-empty`).
+- **Renvoyée** : un type déjà supprimé ou fusionné, pas encore purgé, répond `204` sans rien écrire ; une fusion garde sa redirection.
 
 **Fusionner** (`POST /api/content-types/{type_key}/merge`, corps `{target_key}`) — `store.MergeContentType`, une transaction, tout ou rien ; ne s'annule que par la restauration d'une sauvegarde (RG-98).
 
-- **Ce qui bouge** : tous les éléments vivants du type, de tous les utilisateurs, privés compris, vont dans la cible, active ou proposée, puis le type devient une [marque de suppression](#modèle-de-données) qui garde sa clé et sa cible. Seul un type proposé se fusionne.
+- **Ce qui bouge** : tous les éléments vivants du type, de tous les utilisateurs, privés compris, vont dans la cible, active ou proposée, puis le type devient une [marque de suppression](#modèle-de-données) qui garde sa clé et sa cible. Seul un type sans template à lui se fusionne, actif ou proposé (`has_template` à 0) : la réponse suivie par la redirection porte donc toujours une fiche générique.
 - **Ce qui ne change pas** : le nom et le statut de la cible ; d'un élément, tout sauf son type, `updated_at` et `change_seq` (fiche, statut de traitement, épingle, annotations, lecture, date d'analyse, corrections manuelles). Un type corrigé à la main reste verrouillé, sur la cible (RG-61). Rien ne revient à la revue (RG-70).
-- **Rien n'est mis en file** (décidé avec Ghislain le 4 décembre 2026) : un élément garde sa fiche générique sous la cible, même si elle a un template, jusqu'à une réanalyse demandée à la main (RG-63) ; la remise au format vient avec E3-10 ([backlog](backlog.md#e3-10--réanalyse-de-mise-au-format--m)).
-- **Redirection** : tant que la marque existe, une [réponse de l'IA](#écriture-dune-réponse-valide) qui choisit ou propose la clé fusionnée est rangée sous la cible finale, sans tentative comptée. Choisir à la main un type fusionné répond `400 unknown-content-type` ([Modifier un élément](#modifier-un-élément)) : seules ces réponses la suivent.
-- **Ordre des refus** : corps et formes, `target_key` mal formée comprise (`400 about:blank`) ; type inconnu ou purgé (`404`) ; la fusion renvoyée (ci-dessous) ; lui-même (`invalid-merge-target`) ; cible inconnue ou fusionnée (`unknown-content-type`) ; type actif (`409 type-not-proposed`).
+- **Rien n'est mis en file** (décidé avec Ghislain le 4 décembre 2026) : un élément garde sa fiche sous la cible, dans son format (RG-60 : générique, ou celui d'un type corrigé depuis à la main), même si la cible a un template, jusqu'à une réanalyse demandée à la main (RG-63) ; la remise au format vient avec E3-10 ([backlog](backlog.md#e3-10--réanalyse-de-mise-au-format--m)).
+- **Redirection** : tant que la marque existe, une [réponse de l'IA](#écriture-dune-réponse-valide) qui choisit ou propose la clé fusionnée est rangée sous la cible finale, sans tentative comptée. Si cette cible a été supprimée à la main depuis (E9-08), une réponse qui **propose** la clé fusionnée la reprend, et la redirection disparaît ; une réponse qui la choisit seulement est un rejet. Choisir à la main un type fusionné répond `400 unknown-content-type` ([Modifier un élément](#modifier-un-élément)) : seules ces réponses la suivent.
+- **Ordre des refus** : corps et formes, `target_key` mal formée comprise (`400 about:blank`) ; type inconnu ou purgé (`404`) ; la fusion renvoyée (ci-dessous) ; lui-même (`invalid-merge-target`) ; cible inconnue, fusionnée ou supprimée (`unknown-content-type`) ; type qui a son propre template (`409 type-has-template`).
 - **Renvoyée** : un type déjà fusionné et pas encore purgé, fusionné dans un type dont les fusions finissent là où finissent les siennes, répond `200` avec ce type final sans rien écrire ; dans tout autre, `404`.
 - **Ordre dans la synchronisation** : les éléments déplacés, utilisateur par utilisateur puis par identifiant, chacun sa séquence, puis la marque de suppression du type, en dernier. La cible n'est pas réécrite : un compteur qui change n'écrit rien.
 - **Taille** : une ligne écrite par élément, sous le verrou d'écriture. 5 000 éléments sur deux utilisateurs : 398 ms en moyenne sur le Mac, 615 ms au plus long, une capture attendant 454 ms au plus (mesuré le 4 décembre 2026, change `manage-types-and-tags`, design D11).
@@ -1714,7 +1878,7 @@ E4-01, E4-02 et E4-09, change `read-api` (30 novembre 2026). Le contrat donne ch
 
 E4-10, change `markdown-export` (7 décembre 2026) ; RG-91, RG-92, [ADR-0007](adr/0007-fiche-json-source-de-verite.md). Les règles vivent dans `internal/export` ([conventions du backend](dev/conventions-backend.md#dépendances-entre-couches)), la lecture dans `store.ExportPage` ; les réponses exactes, dans le contrat (`exportArchive`). Rien de cette route n'atteint l'IA (RG-12).
 
-**Contenu** — tous les éléments non supprimés de l'utilisateur, privés compris (RG-92), avec ou sans fiche ; jamais le contenu extrait, la position de lecture, l'épingle ni les propositions de la revue. L'archive est écrite en flux dans la réponse et rien n'est écrit sur le disque du serveur (RG-91).
+**Contenu** — tous les éléments non supprimés de l'utilisateur, privés compris (RG-92), avec ou sans fiche ; jamais le contenu extrait, la couverture d'un lien (RG-147), la position de lecture, l'épingle ni les propositions de la revue. L'archive est écrite en flux dans la réponse et rien n'est écrit sur le disque du serveur (RG-91).
 
 **Arborescence** :
 
@@ -1874,6 +2038,15 @@ Une appli de lecture avant tout : dix écrans, une extension de partage, un [wid
 
 **États** : chaque onglet montre une **ligne de synchro**, qui dit ce que vaut la copie locale ([états de la synchronisation](#hors-ligne)). Sans aucune copie, l'onglet dit pourquoi il est vide ; avec une copie, une erreur garde le contenu affiché. Textes et cas exacts : specs OpenSpec `app-shell` (ligne, première synchronisation, serveur injoignable, Réglages), `library-shelves` (rayons), `library` (listes, tranches, recherche, filtres, listes vides), `today` (blocs, cartes, « Rien à lire »), `edition-screen` (édition du matin, matins précédents) et `news-choices-screen` (Ta veille).
 
+**Couverture d'un lien dans l'appli** (RG-147, E10-04, change `item-covers`, 22 décembre 2026 ; ce que Hippo garde : [Couverture d'un lien](#couverture-dun-lien)) :
+
+- **Où** : une vignette carrée à droite du titre d'une carte d'« À lire » (64 points) et tout à droite d'une ligne d'une liste (44 points) ; en tête de la fiche, sur toute la largeur, jamais plus haute que 16:9, sans plein écran. Ni sur « Reprendre la lecture », ni dans la revue, ni dans le widget. Aux tailles de texte d'accessibilité, la carte et la ligne n'en montrent pas ; la fiche, si.
+- **Sans couverture**, ou sur un élément copié avant elles, tout est comme avant : aucune place vide.
+- **Pas chargée** (hors ligne et jamais vue) : l'icône du genre de l'élément, dans le même cadre, sans message ; redemandée après la prochaine synchronisation réussie, comme l'image d'un élément image. Rien ne bouge quand l'image arrive ou manque.
+- **Pendant la lecture** : une couverture qu'une synchronisation apporte à une fiche ouverte attend la prochaine ouverture, pour ne pas pousser le texte sous les yeux (RG-76). Sans fiche à lire, elle s'affiche aussitôt.
+- **VoiceOver** ne la rencontre jamais ; ce qu'il lit d'une carte ou d'une ligne ne change pas.
+- **Hors ligne** : gardée par le cache d'URL du système, comme les images capturées ([Fiche](#fiche)) ; iOS décide de sa taille et la vide, une couverture ancienne peut donc redevenir une icône.
+
 **Gestes sur une carte d'« À lire »** (RG-137, change `reading-gestures`, décidé avec Ghislain le 19 décembre 2026) — sur les cartes du bloc « À lire » d'Aujourd'hui seulement, jamais sur « Reprendre la lecture » ; textes et cas exacts : spec OpenSpec `item-gestures`.
 
 - **Glisser** une carte vers la droite ou vers la gauche montre dessous la couleur, l'icône et le mot de l'action du côté : « Lu » / « Non lu » (accent), « Épingler » / « Ne plus épingler » (orange), « Annoter » et « Corriger » (gris). Relâchée au-delà du tiers de sa largeur, la carte fait l'action ; avant, elle revient. Un côté réglé sur « aucune » ne bouge pas. Par défaut : lu à droite, épingler à gauche ; sinon le réglage « Gestes de « À lire » » de Réglages que la copie tient, jamais celui de l'édition. L'action est celle que la carte montre au relâchement, pour l'élément tel que la copie le tient alors ; une carte qui quitte le bloc pendant son glissé (lue sur l'autre iPhone) ne fait rien. Avec « Réduire les animations », la carte va droit à sa place finale.
@@ -1887,7 +2060,7 @@ Une appli de lecture avant tout : dix écrans, une extension de partage, un [wid
 - **Accès** : « À lire », « En cours », « Épinglés », « À trier », puis « Tous les éléments », chacun avec le nombre d'éléments de la liste qu'il ouvre, privés et en attente compris.
 - **Liste de courses** (change `shopping-list`) : une ligne sous « Tous les éléments », toujours là, avec le nombre de rangées qui restent à acheter, sans nombre tant que la liste n'a jamais été reçue ; elle ouvre [la liste](#liste-de-courses-dans-lappli).
 - **Catégories** : les racines dans l'ordre de l'utilisateur (RG-132), repliées à chaque lancement. Toucher une catégorie qui a des sous-catégories la déplie sur place, sous elle « Tout Dev » (la catégorie entière) puis ses sous-catégories directes ; toucher une catégorie sans sous-catégorie ouvre sa page. « Tout replier » les replie toutes ; ce qui est déplié le reste tant que l'appli tourne. « Nouvelle catégorie » ferme la section.
-- **Types et tags** : deux lignes repliées, avec leur nombre ; dépliées, chaque type et chaque tag porté par un élément, avec le sien.
+- **Types et tags** : deux lignes repliées, avec leur nombre ; dépliées, chaque type et chaque tag porté par un élément, avec le sien. « Nouveau type » ferme la liste des types (change `content-type-create`).
 - **Propositions** : « Proposée » ou « Proposé » sur la ligne ; une ligne repliée dit celles qu'elle cache (« 2 proposées », « 1 proposé »).
 - **Recherche** : elle porte sur toute la bibliothèque ; ses résultats prennent la place des rayons, avec « Filtrer ». Vidée, les rayons reviennent tels quels, et les filtres partent avec elle.
 
@@ -1895,7 +2068,7 @@ Une appli de lecture avant tout : dix écrans, une extension de partage, un [wid
 
 - **Page d'une catégorie** : sous le titre, son icône, le chemin au-dessus d'elle et son nombre d'éléments (« Tech · 12 éléments »), puis « Tout » et ses sous-catégories directes, qui resserrent la liste sur l'une d'elles. Elle suit la copie : une catégorie renommée change de titre.
 - **Tranches** : « Épinglés », « Cette semaine » (depuis lundi), « Plus tôt en décembre », puis un mois par tranche, avec son année quand ce n'est pas celle en cours. Le nombre d'une tranche est celui de la tranche entière. Une recherche garde l'ordre de pertinence, sans tranche ; « À trier » ne met pas les épinglés en tête (RG-77).
-- **Ligne** : l'icône de la catégorie (sinon du genre), le titre, « catégorie · site · temps », et à droite un point pour un élément à lire, « 45 % », une coche, une épingle, un cadenas ; « En attente », « Échec » et « À trier » sur leur propre ligne.
+- **Ligne** : l'icône de la catégorie (sinon du genre), le titre, « catégorie · site · temps », et à droite un point pour un élément à lire, « 45 % », une coche, une épingle, un cadenas, puis la [couverture](#application-mobile) du lien s'il en a une ; « En attente », « Échec » et « À trier » sur leur propre ligne.
 - **« Filtrer »** : une feuille pour Épinglés, À lire, En cours, Lu, À trier, la catégorie, le type et les tags, qui se combinent entre eux et avec la recherche (RG-96), sans ce que la liste nomme déjà. Les filtres actifs sont écrits au-dessus de la liste, tous visibles, et se retirent d'un toucher ; une autre liste s'ouvre sans filtre.
 
 **Capture** (change `app-capture`, E5-05, décidé avec Ghislain les 8 et 15 décembre 2026) : une feuille en pleine hauteur, ouverte par ＋ sur « Lien ».
@@ -1909,8 +2082,9 @@ Une appli de lecture avant tout : dix écrans, une extension de partage, un [wid
 
 Textes et cas exacts : specs OpenSpec `capture-screen`, `today` et `library`.
 
-**Gestion du classement** (change `explore`, E5-07) : par un appui long sur les rayons de la Bibliothèque, et depuis la revue pour les propositions (E5-06, [ci-dessous](#application-mobile)), l'utilisateur crée, modifie, déplace, accepte, fusionne et supprime les catégories, renomme, accepte et fusionne les types, renomme et fusionne les tags (RG-56). Chaque geste s'écrit **en ligne** sur le serveur par les routes de gestion, puis l'appli demande une synchronisation : la copie locale montre le changement une fois la synchronisation appliquée, jamais avant ; ces gestes n'écrivent jamais la copie eux-mêmes (seules les écritures d'un élément passent par la [file d'écritures](#file-décritures)). Sans réseau, le geste est refusé (« Pas de réseau ») et rien n'est mis en attente. Une fusion et une suppression demandent une confirmation : elles ne s'annulent pas, seule la restauration d'une sauvegarde ramène en arrière (RG-98). Textes et cas exacts : specs OpenSpec `library-shelves` et `classification-actions`.
+**Gestion du classement** (change `explore`, E5-07) : par un appui long sur les rayons de la Bibliothèque, et depuis la revue pour les propositions (E5-06, [ci-dessous](#application-mobile)), l'utilisateur crée, modifie, déplace, accepte, fusionne et supprime les catégories, crée, modifie, accepte, fusionne et supprime les types, renomme et fusionne les tags (RG-56). Chaque geste s'écrit **en ligne** sur le serveur par les routes de gestion, puis l'appli demande une synchronisation : la copie locale montre le changement une fois la synchronisation appliquée, jamais avant ; ces gestes n'écrivent jamais la copie eux-mêmes (seules les écritures d'un élément passent par la [file d'écritures](#file-décritures)). Sans réseau, le geste est refusé (« Pas de réseau ») et rien n'est mis en attente. Une fusion et une suppression demandent une confirmation : elles ne s'annulent pas, seule la restauration d'une sauvegarde ramène en arrière (RG-98). Textes et cas exacts : specs OpenSpec `library-shelves` et `classification-actions`.
 
+- **Types** (RG-57, RG-72, change `content-type-create`, E9-08, 22 décembre 2026) : « Nouveau type » et « Modifier… » ouvrent la même feuille, avec « Nom » et « Quand l'utiliser (facultatif) » ; elle dit que l'IA lit les deux et, pour un type sans format à lui, que ses éléments prennent une fiche générique. Seul ce qui a changé est envoyé, avec ce qu'une modification sans réponse portait déjà. Fermer la feuille avec un changement demande « Abandonner tes changements ? », comme celle d'une catégorie. Un type proposé y montre aussi la raison de l'IA, jamais recopiée dans la phrase (RG-12). « Fusionner dans… » n'est offert que sur un type sans format à lui, « Supprimer » que si la copie le voit en plus sans élément ; le serveur, qui compte ceux de tous les utilisateurs, décide.
 - **« Déplacer vers… »** (RG-132, change `category-order`) : dans le menu d'une catégorie qui a une autre place possible, une feuille avec « Tout en haut, sans parent », puis toutes les catégories sauf elle-même et celles sous elle, sa place actuelle cochée. Toucher une autre place déplace aussitôt la catégorie, sans confirmation ; la feuille se ferme, et les rayons déplient la catégorie où elle est passée. Elle vient à la fin de catégories sœurs rangées, à sa place alphabétique sinon. Un nom déjà pris est dit et laisse la feuille ouverte.
 - **« Organiser »** (RG-132, même change) : à côté de « Catégories » sur les rayons, dès que la copie tient deux catégories. Un plein écran montre tout l'arbre, déplié comme sur les rayons. Une catégorie se glisse par sa poignée, avec tout ce qu'elle contient : entre deux autres, elle se range là ; sur une autre, elle y entre ; sous la dernière ligne, elle devient la dernière racine. Une catégorie repliée se déplie quand on s'arrête dessus, et la liste défile près de ses bords. VoiceOver a « Monter », « Descendre » et « Déplacer vers… » à la place du glissement, et dit chaque changement.
   - **Enregistrer** : « Terminé » envoie en une fois les catégories déplacées et les ordres changés, et eux seuls (`PATCH /api/categories`) ; sans changement, rien ne part. « Annuler » laisse tout comme avant ; toute autre sortie demande « Abandonner ton rangement ? ».
@@ -1984,7 +2158,7 @@ Textes et cas exacts : specs OpenSpec `capture-screen`, `today` et `library`.
 
 Code et conventions : [conventions de l'appli, « Swift des extensions »](dev/conventions-app.md#swift-des-extensions) ; build et installation : [runbook iOS](runbook-ios.md).
 
-**Librairies prévues** : expo-router, TanStack Query, expo-sqlite, expo-symbols (icônes SF Symbols, accord de Ghislain le 3 décembre 2026) et expo-font, qu'elle exige (accord du 4 décembre 2026), expo-clipboard (« Copier » d'un bloc de code, puis « Coller » et « Copier » de la capture, accord de Ghislain le 7 décembre 2026), prismjs (coloration syntaxique, en JavaScript pur, accord de Ghislain le 7 décembre 2026) et expo-keep-awake (écran allumé du mode « Pas à pas », déjà installé par `expo` et déclaré, accord du 7 décembre 2026), expo-file-system (téléchargement de l'export, puis images des captures, déjà installé par `expo` et déclaré, accord de Ghislain le 7 décembre 2026), expo-image-picker (photo d'une capture, accord de Ghislain le 8 décembre 2026), react-native-reanimated, expo-haptics. Extension de partage et widget de l'édition en Swift, générés par `@bacons/apple-targets` ([ADR-0036](adr/0036-extension-de-partage-swift.md), [ADR-0049](adr/0049-widget-de-l-edition-autonome.md)) ; l'appli n'utilise de son module `ExtensionStorage` que `reloadWidget`.
+**Librairies prévues** : expo-router, TanStack Query, expo-sqlite, expo-symbols (icônes SF Symbols, accord de Ghislain le 3 décembre 2026) et expo-font, qu'elle exige (accord du 4 décembre 2026), expo-clipboard (« Copier » d'un bloc de code, puis « Coller » et « Copier » de la capture, accord de Ghislain le 7 décembre 2026), prismjs (coloration syntaxique, en JavaScript pur, accord de Ghislain le 7 décembre 2026) et expo-keep-awake (écran allumé du mode « Pas à pas », déjà installé par `expo` et déclaré, accord du 7 décembre 2026), expo-file-system (téléchargement de l'export, puis images des captures, déjà installé par `expo` et déclaré, accord de Ghislain le 7 décembre 2026), expo-image-picker (photo d'une capture, accord de Ghislain le 8 décembre 2026), react-native-reanimated, react-native-gesture-handler et react-native-worklets (mouvement et gestes, accord de Ghislain le 22 décembre 2026, [ADR-0051](adr/0051-reanimated-et-gesture-handler.md)), expo-haptics. Extension de partage et widget de l'édition en Swift, générés par `@bacons/apple-targets` ([ADR-0036](adr/0036-extension-de-partage-swift.md), [ADR-0049](adr/0049-widget-de-l-edition-autonome.md)) ; l'appli n'utilise de son module `ExtensionStorage` que `reloadWidget`.
 
 ### L'édition dans l'appli
 
@@ -2140,7 +2314,7 @@ Change `news-follow` (E8-06, maquettes validées par Ghislain le 18 décembre 20
 
 Change `item-fiche` (E5-04, socle, 7 décembre 2026 ; maquettes E1 à G6 validées par Ghislain le 7 décembre 2026), puis change `fiche-templates` (fin d'E5-04 : les cinq autres templates et la coloration du code ; maquettes H1 à J2 validées le 7 décembre 2026). Une carte ouvre la fiche de son élément, dans son onglet ; l'écran provisoire du change `library` (« La fiche arrive avec la prochaine version. ») n'existe plus. Textes et cas exacts : spec OpenSpec `item-fiche`.
 
-- **Écran** : une seule vue qui défile ; en haut, collée sous la barre, la barre de progression de la lecture, dans la couleur de la catégorie ; puis l'image d'un élément image, l'en-tête (chemin de la catégorie, titre, « site · type · N min », « Épinglé », « Privé », tags), « Hors ligne · N modifications en attente » quand il y en a, les mentions, le template (ou pourquoi il n'y en a pas), « Lu ✓ », « Mes annotations », la note de capture ou le texte d'une note, « Ouvrir l'original », pour un reel « Lire la transcription » et ses sources ([ci-dessous](#voix-dun-reel-dans-la-fiche)), et pour finir « Coût de l'analyse : 0,0014 $ » (RG-105, change `analysis-cost`) : toujours quatre décimales, « 0,0001 $ » au moins, avec ou sans fiche à lire, et aucune ligne tant que rien n'a été compté. Le titre passe dans la barre une fois l'en-tête dépassé. Tout est lu dans la copie locale, avec les écritures en attente ([Hors ligne](#hors-ligne)).
+- **Écran** : une seule vue qui défile ; en haut, collée sous la barre, la barre de progression de la lecture, dans la couleur de la catégorie ; puis l'image d'un élément image ou la [couverture](#application-mobile) d'un lien, l'en-tête (chemin de la catégorie, titre, « site · type · N min », « Épinglé », « Privé », tags), « Hors ligne · N modifications en attente » quand il y en a, les mentions, le template (ou pourquoi il n'y en a pas), « Lu ✓ », « Mes annotations », la note de capture ou le texte d'une note, « Ouvrir l'original », pour un reel « Lire la transcription et l'écran » (ou « Lire la transcription », « Lire l'écran ») et ses sources ([ci-dessous](#voix-et-écran-dun-reel-dans-la-fiche)), et pour finir « Coût de l'analyse : 0,0014 $ » (RG-105, change `analysis-cost`) : toujours quatre décimales, « 0,0001 $ » au moins, avec ou sans fiche à lire, et aucune ligne tant que rien n'a été compté. Le titre passe dans la barre une fois l'en-tête dépassé. Tout est lu dans la copie locale, avec les écritures en attente ([Hors ligne](#hors-ligne)).
 - **Templates** : `tech_article` (TL;DR, versions en badges, « Ce qui change », sections de détail avec leur code, « Pièges », « Liens »), `tutorial` (« Objectif », « Prérequis », « Étapes » numérotées et toutes dépliées avec leur code, « Résultat attendu » s'il y en a un, « Dépannage ») et `generic` (résumé, sections avec leur code, « Points clés »). `tip` (« Astuce », « Étapes » numérotées, « Matériel », « Précautions »), `recipe` (« Portions » à changer, « Préparation » et « Cuisson » en minutes, « Ingrédients » à cocher, « Étapes » numérotées avec « Pas à pas », « Conseils »), `place` (« Lieu », « Type de lieu », « Ville », « Adresse », « Ouvrir dans Plans », « À faire », « Infos pratiques », « Meilleur moment », « Site »), `resource` (« Nom », « Lien », « Prix ou licence », « C'est quoi », « Cas d'usage », « Quand l'utiliser », « Alternatives ») et `note` (« L'idée », « Points clés », « Pistes »). Libellés de l'[export](#export-markdown). Une liste vide ou une valeur nulle n'a pas de titre (RG-42). `**gras**` et `` `code` `` s'affichent sans leurs marques ; toute autre marque reste telle quelle (RG-40, RG-41).
 - **Sections libres** (RG-103, change `free-sections`) : dans une fiche `tutorial`, `tip`, `recipe`, `place`, `resource` ou `note`, chacune après la dernière partie du template, dans leur ordre : son titre, son texte, puis ses blocs de code à copier ; sans titre commun, et rien de plus quand il n'y en a pas. Elles comptent dans la position de lecture et passent avant « Mes annotations » et « Texte de la note ». « Pas à pas » ne les montre pas. Des sections libres illisibles envoient la fiche au repli.
 - **Ingrédients** (décidé avec Ghislain le 7 décembre 2026) : dans leur ordre, chaque suite d'un même groupe sous son nom, les ingrédients sans groupe sous « Autres ingrédients » dès qu'un groupe existe (règle de l'export). Toucher une ligne la coche (barrée, grisée) ou la décoche. Les coches durent le temps de la fiche ouverte, appli en arrière-plan comprise, et sont perdues en la quittant ; elles ne vont ni au serveur, ni dans la copie, ni dans la file (RG-44 : ce n'est pas une modification de la fiche).
@@ -2159,13 +2333,18 @@ Change `item-fiche` (E5-04, socle, 7 décembre 2026 ; maquettes E1 à G6 validé
 - **Annotations** : « Mes annotations » avec « Modifier », ou « ＋ Ajouter une annotation » ; la feuille « Annotations » enregistre le texte rogné, un texte vide les efface (RG-09, RG-78) ; la fermer avec des changements demande « Abandonner les modifications ? ».
 - **Un élément absent** de la copie (inconnu, ou supprimé pendant qu'il est affiché) : « Cet élément n'est plus dans ta bibliothèque. », et rien n'est enregistré.
 
-#### Voix d'un reel dans la fiche
+#### Voix et écran d'un reel dans la fiche
 
-RG-106, change `reel-voice`, maquettes validées le 17 décembre 2026. Tout vient de `reel_sources`, gardé dans la copie locale : rien ne demande le réseau, et un élément qui ne l'a pas (tout ce qui n'est pas un reel écouté, une copie plus ancienne) ne montre rien de plus.
+RG-106 et RG-107, changes `reel-voice` (maquettes validées le 17 décembre 2026) et `reel-images` (maquettes validées le 19 décembre 2026, option A : une seule feuille). Tout vient de `reel_sources`, gardé dans la copie locale : rien ne demande le réseau, et un élément qui ne l'a pas (tout ce qui n'est pas un reel écouté ou regardé, une copie plus ancienne) ne montre rien de plus. Un reel gardé dans la copie avant `reel-images` n'a pas les quatre membres de l'écran : ils se lisent comme nuls (`reelSourcesOf`), sans migrer la copie ; ses sources et sa transcription s'affichent comme avant.
 
-- **Sources** : juste avant le coût, dans le même style, seulement avec une fiche. « Sources : légende, voix » quand la fiche a été écrite avec la voix ; « Sources : légende » quand la voix a été lue après elle. Sans voix, la ligne dit pourquoi : « Sources : légende · pas de voix dans ce reel », ou « Sources : légende · voix non écoutée (…) », avec « vidéo non disponible », « plus de 5 minutes », « vidéo trop lourde », « son illisible », « service indisponible » ou « budget du mois atteint ». Une issue que l'appli ne connaît pas : « voix non écoutée », sans raison. Sans légende : « Sources : voix », ou la raison seule (« Voix non écoutée (service indisponible) ») ; aucune ligne pour une fiche écrite sans l'une ni l'autre.
-- **« Lire la transcription »**, sous « Ouvrir l'original », dès qu'il y a une transcription, avec ou sans fiche : une feuille « Transcription » qui dit d'abord « Transcription automatique, elle peut contenir des erreurs. », puis le texte entier, sélectionnable ; « OK » la ferme. L'ouvrir n'est pas quitter la fiche : la position de lecture ne bouge pas (RG-75).
-- **Pendant une analyse immédiate** d'un reel ou d'une publication Instagram publics pas encore écoutés, ou dont l'écoute est à refaire : « Hippo écoute aussi la voix, c'est un peu plus long. » sous « Analyse en cours… ». VoiceOver le dit une seule fois, avec la première ligne. L'appli reconnaît l'adresse, le serveur seul décide d'écouter : sans clé Mistral sur le NAS, la ligne s'affiche à tort (accepté).
+- **Sources** : juste avant le coût, dans le même style, seulement avec une fiche. « Sources : », puis ce à partir de quoi la fiche a été écrite, dans cet ordre, séparé par « , » : « légende », « voix » et « écran », ou « couverture » pour un reel sans vidéo dont la couverture seule a été lue. La voix et l'écran ne sont nommés que si la fiche a été écrite après eux (`in_fiche`, `screen_in_fiche`) : « Sources : légende, voix » quand l'écran a été lu après elle. Puis ce qui manque, chacun après « · », la voix d'abord :
+  - la voix : « pas de voix dans ce reel », ou « voix non écoutée (…) », avec « vidéo non disponible », « plus de 5 minutes », « vidéo trop lourde », « son illisible », « service indisponible » ou « budget du mois atteint » ;
+  - l'écran : « rien à lire à l'écran » (`blank`), ou « écran non lu (…) », avec « vidéo non disponible », « plus de 5 minutes », « vidéo trop lourde », « vidéo illisible », « service indisponible » ou « budget du mois atteint ».
+
+  Une issue que l'appli ne connaît pas : « voix non écoutée » ou « écran non lu », sans raison. Une voix ou un écran nuls (jamais écoutée, le NAS n'ayant pas de clé Mistral ; jamais regardé) : rien n'en est dit. Exemples : « Sources : légende, voix, écran » ; « Sources : légende, écran · pas de voix dans ce reel » ; « Sources : légende, couverture · voix non écoutée (vidéo non disponible) » ; « Sources : légende, voix · écran non lu (service indisponible) ». Sans rien de nommé, les raisons seules, la première lettre en capitale (« Voix non écoutée (service indisponible) », « Écran non lu (service indisponible) ») ; aucune ligne pour une fiche écrite sans légende, voix ni écran, et sans raison à dire.
+- **Le bouton**, sous « Ouvrir l'original », avec ou sans fiche : « Lire la transcription et l'écran » avec une transcription et un texte de l'écran (« Lu à l'écran » ou « Montré »), « Lire l'écran » avec un texte de l'écran seul, « Lire la transcription » avec une transcription seule, aucun sans texte.
+- **La feuille** (`transcript/[id]`) : « OK » la ferme ; l'ouvrir n'est pas quitter la fiche : la position de lecture ne bouge pas (RG-75). Avec une transcription seule, comme avant : titre « Transcription », « Transcription automatique, elle peut contenir des erreurs. », puis le texte entier. Avec un texte de l'écran : titre « Transcription et écran », ou « Lu à l'écran » sans transcription ; « Écrit par une machine, à partir du son et des images : il peut contenir des erreurs. », ou « … à partir des images … » sans transcription ; puis « Voix », « Lu à l'écran » et « Montré », chacune seulement avec son texte. Chaque texte est entier, sélectionnable, coupé en morceaux de 4 000 caractères au plus (`transcriptPieces`) ; aucun lien n'est reconnu : une adresse lue à l'écran se sélectionne et ne s'ouvre pas. « Montré » garde une phrase par ligne, telle que l'IA l'a écrite. Ouverte par son adresse pour un élément absent ou sans aucun texte : « Cet élément n'est plus dans ta bibliothèque. », jamais une feuille vide.
+- **Pendant une analyse immédiate** d'un reel ou d'une publication Instagram publics, sous « Analyse en cours… » : « Hippo écoute la voix et lit l'écran, c'est un peu plus long. » quand les deux sont à faire, « Hippo écoute aussi la voix, c'est un peu plus long. » quand seule la voix l'est, « Hippo lit aussi l'écran, c'est un peu plus long. » quand seul l'écran l'est. La voix est à faire sans `reel_sources` ou quand son issue se retente (`unreadable`, `unavailable`, `budget`) ; l'écran, sans `reel_sources`, quand il est nul, ou quand son issue se retente (les mêmes trois). Une voix nulle ne l'est pas : le NAS n'a pas de clé Mistral. VoiceOver le dit une seule fois, avec la première ligne. L'appli reconnaît l'adresse, le serveur seul décide d'écouter et de regarder : sans clé Mistral pour un reel jamais écouté, ou sans clé Anthropic, la ligne en dit trop (accepté). L'appli attend la réponse 7 min 30 (`ANALYZE_TIMEOUT_MS`, 450 000 ms : le serveur attend 7 minutes les 6 min 15 s de l'analyse, plus une marge).
 
 ### Liste de courses dans l'appli
 
@@ -2193,7 +2372,7 @@ E5-09, change `offline-cache` (2 décembre 2026) : la lecture et la recherche sa
 - Liée à son serveur et à son token par une empreinte (16 octets d'un SHA-256 de l'URL et du token ; le token n'est jamais gardé) : une copie remplie pour une autre empreinte est vidée, éditions, liste de courses et nouvelles suivies comprises, et resynchronisée (RG-90).
 - Les éléments privés y sont comme les autres (RG-11). Rien de la copie n'est loggé ni envoyé ailleurs ; rien ne va à l'IA (RG-12).
 - **Pour le bloc de la revue** (change `review`, E5-06) : chaque élément garde sa date d'analyse en millisecondes (`analyzed_ms`, nulle s'il n'a jamais été analysé), remplacée par chaque ligne reçue ; la copie garde la date de revue (`last_review_at`) de la **dernière page** de la dernière synchronisation, remplacée et jamais maximisée, comparée comme un instant. Une dernière page sans ce membre (un serveur plus ancien) ou avec une valeur illisible la laisse **inconnue**, sans faire échouer la synchronisation ; une synchronisation coupée avant sa dernière page la garde. Une copie remplie pour une autre empreinte l'oublie. La revue elle-même se fait en ligne seulement ([Revue de la nuit](#application-mobile)).
-- **Schéma versionné** (`PRAGMA user_version`) : une copie plus ancienne est migrée en une transaction, ses lignes, son jeton et une complète interrompue gardés ; la version 2 ajoute la date d'analyse, déduite de l'`Item` déjà gardé, sans synchronisation complète, et la date de revue, inconnue jusqu'à la synchronisation suivante ; la version 3 ajoute les éditions, vides jusqu'à la synchronisation suivante ; la version 4 (change `news-keep`) les garde lisibles et les fait redemander une fois, pour savoir quels médias refusent l'IA ; la version 5 (change `shopping-list`) ajoute la liste de courses, vide jusqu'à la synchronisation suivante ; la version 6 (change `news-follow`) ajoute les nouvelles suivies, vides jusqu'à la synchronisation suivante, sans redemander aucune édition. Une version inconnue ou une migration qui échoue efface la copie, qui se resynchronise.
+- **Schéma versionné** (`PRAGMA user_version`) : une copie plus ancienne est migrée en une transaction, ses lignes, son jeton et une complète interrompue gardés ; la version 2 ajoute la date d'analyse, déduite de l'`Item` déjà gardé, sans synchronisation complète, et la date de revue, inconnue jusqu'à la synchronisation suivante ; la version 3 ajoute les éditions, vides jusqu'à la synchronisation suivante ; la version 4 (change `news-keep`) les garde lisibles et les fait redemander une fois, pour savoir quels médias refusent l'IA ; la version 5 (change `shopping-list`) ajoute la liste de courses, vide jusqu'à la synchronisation suivante ; la version 6 (change `news-follow`) ajoute les nouvelles suivies, vides jusqu'à la synchronisation suivante, sans redemander aucune édition ; celle du change `item-covers` donne aux listes les couvertures qu'une appli plus ancienne a reçues sans savoir les montrer. Une version inconnue ou une migration qui échoue efface la copie, qui se resynchronise.
 
 **Déclencheurs** — l'ouverture de l'appli, chaque retour au premier plan, et la demande d'un écran (tirer pour rafraîchir, dans la Bibliothèque, rayons et listes ; « Réessayer », sans copie ; « Synchroniser maintenant », dans Réglages). Une seule synchronisation à la fois : une demande pendant qu'une tourne en lance **une seule** à la suite, pour qu'une capture partagée entre-temps ne soit jamais manquée. Passer en arrière-plan annule la synchronisation en cours, la lecture de la liste de courses et le rafraîchissement des éditions, sans afficher « hors ligne ». Ni minuterie, ni synchronisation en arrière-plan.
 
@@ -2386,6 +2565,7 @@ Deux conteneurs : le service Go et un sidecar Tailscale qui le publie en HTTPS s
 - **Appels directs** : environ 0,35 $, avec les fréquences du [passage de validation](../backend/testdata/eval/reports/2026-12-16-prompt-v5-2.md) du jeu de test (16 décembre 2026, 36 fiches) : 2 réponses redemandées et 5 secondes passes. Les analyses immédiates demandées à la main viennent en plus.
 - **Sections libres** (change `free-sections`) : 0,10 à 0,30 $ de plus, une estimation, surtout pour les secondes passes des fiches `resource`. Le jeu de test ne mesure pas un mois, mais il ne la contredit pas : 67 fiches pour 0,1067 $ en appels directs ([trois essais de chaque cas](../backend/testdata/eval/reports/2026-12-16-prompt-v7-10.md), [huit des deux plus difficiles](../backend/testdata/eval/reports/2026-12-16-prompt-v7-11.md)), soit 0,0016 $ en moyenne par fiche, nouvelles demandes et secondes passes comprises : 0,0014 $ sur les trois essais de chaque cas, autant qu'avant les sections libres à un dix-millième près, et 0,0022 $ sur les deux cas difficiles. Une seconde passe peut ne servir à rien : une page de dépôt dont la seule ligne manquante est une version datée (« Latest: 0.9.2, 14 September 2026. ») en demande une, et l'IA laisse la date de côté.
 - **Voix des reels** (RG-106) : 0,0039 $ par minute de son, une seule fois par reel, soit environ 0,12 $ pour 30 reels d'une minute. Pas de tarif de nuit.
+- **Écran des reels** (RG-107) : environ 0,003 $ par reel public avec vidéo (essais du 19 décembre 2026 : 0,0005 à 0,001 $ pour le repérage, 0,0014 à 0,0027 $ pour la lecture), une seule fois par reel, soit environ 0,10 $ pour 30 reels et 0,35 $ pour 100. Plein tarif : ce sont des appels directs. Réservé au plus haut avant chaque appel : 0,0029 $ pour le repérage sur 7 planches, 0,0062 $ pour la lecture de 16 images.
 - **Au pire** : rien que des articles techniques, chacun redemandé puis complété, environ 4,70 $ par mois, tout près du budget de 5 $, qui arrête alors le reste (RG-81).
 
 Tarifs de Haiku 5.5 relevés le 15 décembre 2026 : 0,10 $ / 0,50 $ par million de tokens (entrée / sortie), moitié prix via l'API Batch. Ils sont en configuration, à vérifier sur la page de tarifs d'Anthropic quand le modèle change ([prix et formule du coût](#tokens-et-coût)).
@@ -2426,6 +2606,7 @@ Tokens mesurés au même passage, réflexion comprise dans la sortie. Les coûts
 | L'arborescence part dans tous les sens | Dédoublonnage des propositions, revue, fusion en un geste ; l'IA propose au plus jusqu'au troisième niveau (RG-55) | Après un mois |
 | Une page contient des instructions destinées à l'IA | Le prompt traite tout le contenu comme des données ; cas dédié dans le jeu de test | Jeu de test |
 | Reels Instagram : Instagram change ou ferme sa page d'intégration, ou bloque l'adresse de la maison | Aucun compte en jeu ; repli automatique sur la page du reel ; `embed_reason` dans les logs ([Reels Instagram](#extraction-dun-élément)) | Premiers reels après la mise en service, puis les logs |
+| Instagram refuse le NAS à cause des couvertures des liens déjà là, et les légendes des nouveaux reels avec | 5 liens Instagram par nuit, 10 s entre deux, arrêt au premier refus ; si les lignes `item cover` montrent des refus (`instagram_wait`, `instagram_login`), baisser ce nombre | Premières nuits après la mise en service |
 | Une mise à jour d'UGOS efface la ligne cron ou le script de la mise à jour automatique, ou change les droits du dossier du projet, sans bruit | Contrôle du journal de mise à jour ([runbook NAS](runbook-nas.md#après-chaque-mise-à-jour-dugos)) | Après chaque mise à jour d'UGOS |
 | Disques du NAS pas encore livrés | Développement et tests sur le Mac avec le même compose | Dès maintenant |
 
@@ -2457,5 +2638,4 @@ Le détail des étapes est dans la [backlog](backlog.md).
 
 - **Nom définitif** : Hippo est provisoire ; autres pistes Engram, Mnemo, Cortex, Synapse.
 - **Questions posées à la base** : en local sur le NAS si des modèles plus légers et performants sortent, sinon via Haiku.
-- **Reels Instagram** : l'outil qui lira leurs images (E7-04). Leur voix est transcrite par Voxtral ([ADR-0047](adr/0047-voix-des-reels-par-voxtral.md)).
 - **Compte Apple Developer payant** : seulement si d'autres projets iOS le justifient.

@@ -55,19 +55,28 @@ type instagramMedia struct {
 	VideoDuration json.RawMessage `json:"video_duration"`
 	VideoURL      json.RawMessage `json:"video_url"`
 	IsVideo       json.RawMessage `json:"is_video"`
+	DisplayURL    json.RawMessage `json:"display_url"` // the picture of a post, the cover of a reel
 }
 
-// readInstagram reads the caption of the reel or post id in the data of its embed page, and the
-// duration of its video (RG-25, RG-104). The first data that name id with a caption win; none gives
-// the fallback of l, reason no_caption. Its memory follows the page: it runs only in the reading
-// process (RunChild), never in the service.
+// readInstagram reads the caption of the reel or post id in the data of its embed page, the duration of
+// its video (RG-25, RG-104) and the address of its picture (RG-147). The first data that name id with a
+// caption win; none gives the fallback of l, reason no_caption, with the picture if there is one. Its
+// memory follows the page: it runs only in the reading process (RunChild), never in the service.
 func readInstagram(body []byte, id string, l link) outcome {
+	out, cover := fallback(reasonNoCaption, l), ""
 	for document := range contextDocuments(body) {
-		if out, ok := captionOutcome(document, id, l); ok {
-			return out
+		media, ok := mediaOf(document, id)
+		if !ok {
+			continue
+		}
+		cover = firstOf(cover, coverAddress(jsonString(media.DisplayURL), nil))
+		if captioned, ok := captionOutcome(media, l); ok {
+			out = captioned
+			break
 		}
 	}
-	return fallback(reasonNoCaption, l)
+	out.Cover = cover
+	return out
 }
 
 // contextDocuments gives the documents of an embed page, the first maxContextMembers.
@@ -102,13 +111,8 @@ func contextDocument(rest []byte) ([]byte, bool) {
 	return []byte(document), true
 }
 
-// captionOutcome builds the outcome of the reel or post id from the document of its embed page, if
-// it names id with a caption.
-func captionOutcome(document []byte, id string, l link) (outcome, bool) {
-	media, ok := mediaOf(document, id)
-	if !ok {
-		return outcome{}, false
-	}
+// captionOutcome builds the outcome of the reel or post media, if it has a caption.
+func captionOutcome(media instagramMedia, l link) (outcome, bool) {
 	caption := cleanDescription(captionText(media.Caption))
 	if caption == "" {
 		return outcome{}, false

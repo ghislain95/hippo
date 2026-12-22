@@ -69,8 +69,8 @@ const (
 // Reasons WriteAnalysis rejects a response for, at the validation steps that need the database
 // (design D6). They are classes for the logs, never stored.
 const (
-	// RejectUnknownType: the chosen type does not exist, or its key, chosen or proposed, is held
-	// by a deleted type that leads to no live one.
+	// RejectUnknownType: the chosen type does not exist, or its key is held by a deleted type that
+	// leads to no live one. A proposed type is never rejected for its key.
 	RejectUnknownType = "unknown_type"
 	// RejectTemplate: the fiche's template does not match the type.
 	RejectTemplate = "template"
@@ -580,7 +580,10 @@ func nextAnalysisDate(ctx context.Context, tx *sql.Tx, userID string, now time.T
 // rejection reason. A key held by the tombstone of a merged type, chosen or proposed, files the
 // item under the live type its merges end at, with a generic fiche, as long as the tombstone
 // exists (RG-57, RG-72, manage-types-and-tags design D7): a proposal of that key would otherwise
-// fail the unique key at every try.
+// fail the unique key at every try. A key whose tombstone leads to no live type, that of a type
+// deleted by hand or merged into one deleted since, is free for a proposal, which takes its row back
+// (insertProposedType); chosen without being proposed, it is a rejection, as a category deleted by
+// hand is (content-type-create design D3).
 func checkType(ctx context.Context, tx *sql.Tx, a Analysis) (int64, string, error) {
 	key := a.Type.Key
 	if a.Type.Proposed != nil {
@@ -610,14 +613,16 @@ func checkType(ctx context.Context, tx *sql.Tx, a Analysis) (int64, string, erro
 		return id, "", nil // id is 0 when not found: a proposed type to create
 	}
 	final, alive, err := finalType(ctx, tx, id)
-	if err != nil {
+	switch {
+	case err != nil:
 		return 0, "", err
+	case alive:
+		return final, "", nil
+	case a.Type.Proposed != nil:
+		return 0, "", nil // the proposal takes the key back
 	}
-	if !alive {
-		// A tombstone without redirection: a fixture's, no merge writes one.
-		return 0, RejectUnknownType, nil
-	}
-	return final, "", nil
+	// Deleted by hand, or merged into a type deleted by hand since.
+	return 0, RejectUnknownType, nil
 }
 
 // checkCategory runs the category step of the validation (design D6 step 3). It returns the id of

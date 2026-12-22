@@ -83,6 +83,8 @@ function RootStack() {
                     />
                     <Stack.Screen name="category/new" options={sheet} />
                     <Stack.Screen name="category/[id]" options={sheet} />
+                    <Stack.Screen name="type/new" options={sheet} />
+                    <Stack.Screen name="type/edit/[key]" options={sheet} />
                     <Stack.Screen
                       name="merge/[kind]/[id]"
                       options={{

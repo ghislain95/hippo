@@ -32,6 +32,7 @@ describe('Managing logs nothing', () => {
     await settle();
     expect(alertsShown().at(-1)?.title).toBe('Hippo a refusé');
     await press(screen.getByRole('button', { name: 'Annuler' }));
+    await pressAlertButton('Abandonner');
 
     await chooseAction(tagRow('vinaigre'), 'Fusionner dans…');
     await press(

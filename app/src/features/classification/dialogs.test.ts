@@ -16,7 +16,7 @@ describe('askName', () => {
   });
 
   test('confirms with « Renommer » without a verb', () => {
-    void askName({ title: 'Renommer le type', defaultValue: 'Tuto' });
+    void askName({ title: 'Renommer le tag', defaultValue: 'helm' });
     expect(promptButtons()).toEqual(['Annuler', 'Renommer']);
   });
 

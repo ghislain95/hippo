@@ -9,8 +9,8 @@
 //
 // Blind spots, accepted by the design: a lost idea without figure nor code-like word, a lost small
 // number that the fiche holds elsewhere (« un » and « une » hold 1), a figure kept but tied to the
-// wrong thing. Nor are facts: the digits inside a name (S3, sha256, p99), a link except its port,
-// and a word of more than 80 bytes. A link is compared whole, by Compare only.
+// wrong thing. Nor are facts: the digits inside a name (S3, sha256, p99), a link except its port and
+// except one that only the screen of a reel writes, and a word of more than 80 bytes. A link is compared whole, by Compare only.
 package factcheck
 
 import (
@@ -32,6 +32,11 @@ type Item struct {
 	// Spoken is what the voice of a reel says, written by a machine (RG-106). It holds facts as Source
 	// does, but gives no link: one letter misheard opens another site (Links).
 	Spoken string
+	// Screen is what is written on the screen of a reel, read by a machine (RG-107): facts as Source
+	// and Spoken, never a link: one letter misread opens another site (Links). An address that it alone
+	// writes is a fact too, to keep in a text or a block of code (address.go). What the screen shows is
+	// never here: it gives no fact.
+	Screen string
 	// Title is the stored title: it holds facts as the fiche does.
 	Title string
 	// URL is the link of the item as the AI got it, empty for a note, and Note the capture note of a
@@ -39,12 +44,16 @@ type Item struct {
 	URL, Note string
 }
 
-// facts is the text whose facts a fiche is to hold: what is written, then what is said.
+// facts is the text whose facts a fiche is to hold: what is written, what is said, then what is
+// written on screen.
 func (i Item) facts() string {
-	if i.Source == "" || i.Spoken == "" {
-		return i.Source + i.Spoken
+	var parts []string
+	for _, part := range []string{i.Source, i.Spoken, i.Screen} {
+		if part != "" {
+			parts = append(parts, part)
+		}
 	}
-	return i.Source + "\n" + i.Spoken
+	return strings.Join(parts, "\n")
 }
 
 // HasText tells whether there is anything to compare a fiche with.
@@ -67,9 +76,9 @@ func Check(item Item, fiche json.RawMessage) (Missing, error) {
 	if err != nil {
 		return Missing{}, err
 	}
-	source := item.facts()
-	facts, _ := scan(source)
+	source, facts, _ := item.readFacts()
 	_, held := scan(item.Title + "\n" + read.text)
+	held.holdAddresses(item.Title+"\n"+read.prose, facts)
 	found, _ := missing(source, facts, held)
 	return found, nil
 }

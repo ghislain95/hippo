@@ -20,6 +20,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"testing"
 	"time"
@@ -29,6 +30,8 @@ import (
 	"github.com/ghislain95/hippo/backend/internal/analysis/mistral"
 	"github.com/ghislain95/hippo/backend/internal/extraction"
 	"github.com/ghislain95/hippo/backend/internal/extraction/pagestest"
+	"github.com/ghislain95/hippo/backend/internal/framegrab"
+	"github.com/ghislain95/hippo/backend/internal/imagecopy"
 	"github.com/ghislain95/hippo/backend/internal/soundcopy"
 	"github.com/ghislain95/hippo/backend/internal/soundcopy/soundtest"
 	"github.com/ghislain95/hippo/backend/internal/store"
@@ -169,12 +172,18 @@ func refuses(status int, body string) http.HandlerFunc {
 
 func hangsUp(http.ResponseWriter, *http.Request) { panic(http.ErrAbortHandler) }
 
-// reelFixture is an API whose analysis listens to the reels.
+// reelFixture is an API whose analysis listens to the reels and reads their screen.
 type reelFixture struct {
 	fixture
 	web     *reelWeb
 	service *voiceService
-	tmp     string // the temporary folder of the pass
+	screen  *screenService
+	// duringGrab, when set, runs as the frames of a video are taken, before the real child; a
+	// grab that returns ok=false is answered by it instead.
+	duringGrab func(ctx context.Context) (res framegrab.Result, answered bool, err error)
+	// grabs counts the frames asked of the grabber.
+	grabs atomic.Int32
+	tmp   string // the temporary folder of the pass
 	// scripted tells that the AI has its answers; else analysed gives it one that holds spokenFiche.
 	scripted bool
 }
@@ -185,13 +194,19 @@ func (f *reelFixture) script(answers ...analysistest.Answer) {
 	f.scripted = true
 }
 
-// voiceBounds are the bounds of a listening in a test: those of production unless it sets them,
-// since the clock of the fixture does not move by itself. The steps before the call get minutes, so
-// that a loaded machine does not miss them.
+// voiceBounds are the bounds of the step of a reel in a test: those of production unless it sets
+// them, since the clock of the fixture does not move by itself. The steps before the calls get
+// minutes, so that a loaded machine does not miss them.
 type voiceBounds struct {
 	reel, call, client time.Duration
 	endpoint           string // of the transcription service; "" for the one of the fixture
 	local              netip.AddrPort
+	// noVoice is a NAS without transcription key: the screen alone is read.
+	noVoice bool
+	// screen is the bound of the screen, after the voice; grab, choose and read those of its steps,
+	// and grabLimits the limits of the child.
+	screen, grab, choose, read time.Duration
+	grabLimits                 framegrab.Limits
 }
 
 func newReelFixture(t *testing.T, change ...func(*voiceBounds)) *reelFixture {
@@ -202,7 +217,9 @@ func newReelFixture(t *testing.T, change ...func(*voiceBounds)) *reelFixture {
 // newReelFixtureAt is newReelFixture on the database at dbPath.
 func newReelFixtureAt(t *testing.T, dbPath string, change ...func(*voiceBounds)) *reelFixture {
 	t.Helper()
-	bounds := voiceBounds{reel: 10 * time.Minute, client: 5 * time.Minute}
+	limits := framegrab.DefaultLimits()
+	limits.Timeout, limits.SoftStop = 5*time.Minute, framegrab.MaxSoftStop // under the race detector, the decoding is slow
+	bounds := voiceBounds{reel: 10 * time.Minute, client: 5 * time.Minute, screen: 20 * time.Minute, grab: 5 * time.Minute, grabLimits: limits}
 	for _, c := range change {
 		c(&bounds)
 	}
@@ -216,6 +233,7 @@ func newReelFixtureAt(t *testing.T, dbPath string, change ...func(*voiceBounds))
 	f.service = &voiceService{}
 	f.service.server = httptest.NewServer(f.service)
 	t.Cleanup(f.service.server.Close)
+	f.screen = newScreenService(t)
 	if bounds.endpoint == "" {
 		bounds.endpoint = f.service.server.URL
 	}
@@ -226,23 +244,33 @@ func newReelFixtureAt(t *testing.T, dbPath string, change ...func(*voiceBounds))
 			t.Fatal(err)
 		}
 		cfg.Temp = tmp
+		// The real copier of the images: one sent by mistake would reach the AI, where a test looks for it.
+		cfg.Copier = imagecopy.NewCopier([]string{os.Args[0], imagecopy.ChildCommand}, imagecopy.DefaultLimits())
 		client, err := mistral.New(voiceKey, mistral.WithEndpoint(bounds.endpoint), mistral.WithTimeout(bounds.client))
 		if err != nil {
 			t.Fatal(err)
 		}
-		limits := soundcopy.DefaultLimits()
-		limits.Timeout = 5 * time.Minute
-		cfg.Voice = &analysis.VoiceConfig{
-			Transcriber: client,
+		soundLimits := soundcopy.DefaultLimits()
+		soundLimits.Timeout = 5 * time.Minute
+		cfg.Reels = &analysis.ReelConfig{
 			Reels: extraction.NewReelReader(extraction.ReelReaderOptions{
 				Policy:   func(addr netip.AddrPort) bool { return addr != bounds.local },
 				Resolver: resolveTo(f.web.server.Listener.Addr().(*net.TCPAddr).AddrPort()), RootCAs: roots, Version: "test",
 				ReaderCommand: []string{os.Args[0], extraction.ChildCommand}, TempDir: tmp,
-				PageTimeout: 5 * time.Minute, VideoTimeout: 5 * time.Minute,
+				PageTimeout: 5 * time.Minute, VideoTimeout: 5 * time.Minute, CoverTimeout: 5 * time.Minute,
 			}),
-			Sounds:      soundcopy.NewCopier([]string{os.Args[0], soundcopy.ChildCommand}, tmp, limits),
-			ReelTimeout: bounds.reel, CallTimeout: bounds.call, Pause: 10 * time.Millisecond,
+			Frames:       &hookedGrabber{grabber: framegrab.NewGrabber(grabCommand(bounds.grabLimits != limits || bounds.grab < time.Minute), tmp, bounds.grabLimits), f: f},
+			Covers:       imagecopy.NewCopier([]string{os.Args[0], imagecopy.ChildCommand}, imagecopy.DefaultLimits()),
+			VoiceTimeout: bounds.reel, ReelTimeout: bounds.reel + bounds.screen, GrabTimeout: bounds.grab,
+			ChooseTimeout: bounds.choose, ReadTimeout: bounds.read, Pause: 10 * time.Millisecond,
 		}
+		if !bounds.noVoice {
+			cfg.Reels.Voice = &analysis.VoiceConfig{
+				Transcriber: client, Sounds: soundcopy.NewCopier([]string{os.Args[0], soundcopy.ChildCommand}, tmp, soundLimits), CallTimeout: bounds.call,
+			}
+		}
+		// The screen calls go to their own fake; the analysis calls and the batches to the fixture's.
+		cfg.Analyzer = &screenRouter{Analyzer: cfg.Analyzer.(*analysistest.Analyzer), screen: f.screen}
 	})
 	return f
 }
@@ -251,6 +279,8 @@ func newReelFixtureAt(t *testing.T, dbPath string, change ...func(*voiceBounds))
 type reel struct {
 	caption string // "" when it could not be read: the item is in fallback
 	video   soundtest.Video
+	// file, when set, is the video served in place of video: a fictional one of testdata/screen.
+	file    []byte
 	seconds any // announced by the page
 	// onPage and onVideo run while Instagram answers.
 	onPage, onVideo func()
@@ -283,7 +313,10 @@ func (f *reelFixture) serve(n int, r reel) {
 	}
 	media := r.media
 	if media == nil {
-		file := r.video.Bytes()
+		file := r.file
+		if file == nil {
+			file = r.video.Bytes()
+		}
 		media = func(rw http.ResponseWriter, _ *http.Request) {
 			rw.Header().Set("Content-Type", "video/mp4")
 			_, _ = rw.Write(file)

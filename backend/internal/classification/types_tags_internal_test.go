@@ -2,8 +2,11 @@ package classification
 
 import (
 	"errors"
+	"reflect"
 	"strings"
 	"testing"
+
+	"github.com/ghislain95/hippo/backend/internal/store"
 )
 
 func TestTypeEditForm(t *testing.T) {
@@ -33,6 +36,22 @@ func TestTypeEditForm(t *testing.T) {
 	t.Run("another status is refused", func(t *testing.T) {
 		_, err := TypeEdit{Status: ptrTo("proposed")}.check()
 		wantRefused(t, err, "status")
+	})
+	t.Run("a description is trimmed, a blank one clears it, neither accepts", func(t *testing.T) {
+		for _, c := range []struct{ in, want store.Change[string] }{
+			{set("  Un épisode\nà écouter. "), set("Un épisode\nà écouter.")}, {set("  "), cleared()}, {cleared(), cleared()},
+		} {
+			edit, err := TypeEdit{Description: c.in}.check()
+			if err != nil || !reflect.DeepEqual(edit.Description, c.want) || edit.Accept || edit.Name != nil {
+				t.Errorf("check = %+v, %v; want the description %+v alone", edit, err, c.want)
+			}
+		}
+	})
+	t.Run("a description of 201 characters or with a separator is refused", func(t *testing.T) {
+		for _, description := range []string{strings.Repeat("é", MaxDescriptionLength+1), "Un épisode\u2028à écouter.", "Un épisode\x00"} {
+			_, err := TypeEdit{Description: set(description), Status: ptrTo("active")}.check()
+			wantRefused(t, err, "description", description)
+		}
 	})
 	t.Run("an edit without member is refused", func(t *testing.T) {
 		_, err := TypeEdit{}.check()

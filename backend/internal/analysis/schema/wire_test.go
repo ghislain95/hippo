@@ -99,8 +99,10 @@ var update = flag.Bool("update", false, "rewrite testdata/wire.golden.json")
 //
 //	go test ./internal/analysis/schema -run TestWireGolden -update
 //
-// This one gave 300 valid fiches of 300 plays on 2026-12-17, with prompt 11 (2026-12-17-prompt-v11.md
-// and -v11-2.md to -v11-4.md in testdata/eval/reports, at the root of the backend).
+// The one before gave 300 valid fiches of 300 plays on 2026-12-17, with prompt 11
+// (2026-12-17-prompt-v11.md and -v11-2.md to -v11-4.md in testdata/eval/reports, at the root of the
+// backend). This one names the screen of a reel in content_ok, for prompt 12: its run is the one of
+// task 7.8 of reel-images.
 func TestWireGolden(t *testing.T) {
 	const file = "testdata/wire.golden.json"
 	var got bytes.Buffer

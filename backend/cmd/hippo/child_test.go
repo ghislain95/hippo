@@ -5,19 +5,23 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/ghislain95/hippo/backend/internal/capture/imagetest"
 	"github.com/ghislain95/hippo/backend/internal/extraction"
+	"github.com/ghislain95/hippo/backend/internal/framegrab"
 	"github.com/ghislain95/hippo/backend/internal/imagecopy"
 	"github.com/ghislain95/hippo/backend/internal/soundcopy"
 	"github.com/ghislain95/hippo/backend/internal/soundcopy/soundtest"
 )
 
 // TestMain makes the test binary the binary of production when a test runs it with
-// imagecopy.ChildCommand, soundcopy.ChildCommand or backupCommandName: main dispatches it. main returns on a
-// successful backup, as the real binary ends with exit code 0: never run the tests then.
+// imagecopy.ChildCommand, soundcopy.ChildCommand, framegrab.ChildCommand or backupCommandName: main
+// dispatches it. main returns on a successful backup, as the real binary ends with exit code 0:
+// never run the tests then.
 func TestMain(m *testing.M) {
-	if len(os.Args) > 1 && (os.Args[1] == imagecopy.ChildCommand || os.Args[1] == soundcopy.ChildCommand || os.Args[1] == backupCommandName) {
+	if len(os.Args) > 1 && (os.Args[1] == imagecopy.ChildCommand || os.Args[1] == soundcopy.ChildCommand ||
+		os.Args[1] == framegrab.ChildCommand || os.Args[1] == backupCommandName) {
 		main()
 		os.Exit(0)
 	}
@@ -77,5 +81,31 @@ func TestCopySoundCommand(t *testing.T) {
 			t.Errorf("Copy: %+v, %v; want ok and two seconds", res, err)
 		}
 		_ = res.Sound.Close()
+	})
+}
+
+func TestGrabFramesCommand(t *testing.T) {
+	t.Run("the subcommand runs without any environment variable", func(t *testing.T) {
+		// As above: had main read the configuration first, the grab would fail.
+		dir := t.TempDir()
+		video, err := os.Open(filepath.Join("..", "..", "testdata", "screen", "small-480.mp4"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = video.Close() }()
+		files, _, err := extraction.OpenTempDir(filepath.Join(dir, "tmp"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = files.Close() }()
+
+		limits := framegrab.DefaultLimits()
+		limits.Timeout, limits.SoftStop = 5*time.Minute, framegrab.MaxSoftStop
+		grabber := framegrab.NewGrabber([]string{os.Args[0], framegrab.ChildCommand}, files, limits)
+		res, err := grabber.Grab(context.Background(), video)
+		if err != nil || res.Reason != framegrab.ReasonOK || len(res.Frames) != 4 || res.Sheets != 1 {
+			t.Errorf("Grab: %+v, %v; want ok, four frames on one sheet", res, err)
+		}
+		_ = res.Close()
 	})
 }

@@ -228,11 +228,12 @@ export interface paths {
          * Analyse an item now
          * @description Analyses the item at once, out of the nightly batch, by one direct call to the AI
          *     service at the standard price, built from the stored content (RG-33, RG-63). A public
-         *     Instagram reel or post without transcript is listened to first: up to one minute more,
-         *     and a voice that fails never stops the analysis (RG-106, `reel_sources`). An invalid
-         *     response is asked again once, at once (RG-35). When facts of the source are missing from
-         *     the fiche, one more call may complete it (RG-39). The request waits for all of them: up to
-         *     a few minutes. Accepted for an `extracted`,
+         *     Instagram reel or post without transcript or screen text is listened to and looked at
+         *     first: up to three minutes more, and a voice or a screen that fails never stops the
+         *     analysis (RG-106, RG-107, `reel_sources`). An invalid response is asked again once, at
+         *     once (RG-35). When facts of the source are missing from the fiche, one more call may
+         *     complete it (RG-39). The request waits for all of them: up to six minutes and a quarter, so that a
+         *     client waits seven and a half. Accepted for an `extracted`,
          *     `analyzed` (immediate reanalysis) or `failed` public item; a `failed` item counts its
          *     attempts from zero. Whatever the outcome of the response, the answer is `200` with the
          *     item as the calls left it: `analyzed` for a valid response; one attempt counted, back to
@@ -324,9 +325,10 @@ export interface paths {
         /**
          * Download an image
          * @description The image file of an item, byte for byte as captured, to the user who owns it; `404`
-         *     for an unknown asset or another user's (RG-90). An asset never changes, so it may be
-         *     cached for good; range requests and validators are not supported. A download has 5
-         *     minutes.
+         *     for an unknown asset or another user's (RG-90). The id of a `Cover` answers the cover of
+         *     an item: a reduced copy made by Hippo, always `image/jpeg` (RG-147). Neither ever
+         *     changes, so it may be cached for good; range requests and validators are not supported.
+         *     A download has 5 minutes.
          */
         get: operations["getAsset"];
         put?: never;
@@ -1129,12 +1131,32 @@ export interface paths {
          * Content types
          * @description Every live content type, active and proposed, in creation order (by id), each as the sync
          *     answers it, with the count of the user's live items of that type, private ones included.
-         *     Content types are shared by every user (ADR-0022); a merged type is never answered
-         *     (RG-57, RG-72).
+         *     Content types are shared by every user (ADR-0022); a merged or deleted type is never
+         *     answered (RG-57, RG-72).
          */
         get: operations["listContentTypes"];
         put?: never;
-        post?: never;
+        /**
+         * Create a content type
+         * @description Creates an `active` content type without its own template, for every user (ADR-0022, a limit
+         *     of V1), and answers it as the sync does, `proposal_reason` null and `item_count` 0. An item
+         *     the analysis files under it gets a `generic` fiche (RG-57).
+         *
+         *     **Key**: made by the server from the name, in lower case without accents, every run of other
+         *     characters than letters and digits as one `_`, `type_` before a key that would start with a
+         *     digit or be shorter than two characters, 31 characters at most. A key held by a live or a
+         *     merged type, and `generic`, are never given: the first free suffix `_2`, `_3`… is added. The
+         *     key of a type deleted by hand is free at once: the type comes back with the new name and
+         *     description only. The key never changes after.
+         *
+         *     **Name** and **description** follow the rules of `updateContentType`. Nothing is queued for
+         *     analysis nor sent to the AI.
+         *
+         *     Refusals, in this order: `400 about:blank` (body, forms); `409 name-taken` (a live type,
+         *     active or proposed, has the same normalised name, RG-54). Nothing is written then. A creation
+         *     sent again after a lost answer answers `409 name-taken`.
+         */
+        post: operations["createContentType"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1153,29 +1175,47 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Delete an empty content type
+         * @description Deletes for good, for every user, a content type, active or proposed, without its own
+         *     template and without any live item of any user, private ones included: an item never loses
+         *     its type by a deletion, merging is what empties a type (RG-72). Only a tombstone that keeps
+         *     the key stays for the sync, purged after 30 days (RG-79). The deleted type leads nowhere: its
+         *     key is free at once, for a creation as for a proposal of the AI (RG-57).
+         *
+         *     Refusals, in this order: `400 about:blank` (malformed key); `404` (the type is unknown or
+         *     purged); `409 type-has-template`; `409 type-not-empty`, which says nothing of who holds the
+         *     item. Nothing is written then. A type already deleted or merged, and not purged yet, answers
+         *     `204` and writes nothing.
+         */
+        delete: operations["deleteContentType"];
         options?: never;
         head?: never;
         /**
-         * Rename or accept a content type
-         * @description Applies `name` and `status` in one write, all or nothing: when one member is refused,
-         *     nothing is applied. An absent member changes nothing; a body that changes nothing writes
-         *     nothing, `updated_at` included. The key of a type never changes.
+         * Rename, describe or accept a content type
+         * @description Applies `name`, `description` and `status` in one write, all or nothing: when one member is
+         *     refused, nothing is applied. An absent member changes nothing; a body that changes nothing
+         *     writes nothing, `updated_at` included. The key of a type never changes.
          *
          *     **Acceptance** (RG-72): `status` `active`, or a name that differs, once trimmed, from the
          *     stored name trimmed, makes a proposed type `active`; `proposal_reason` is kept. An active
-         *     type never becomes proposed again. Any type, active or proposed, can be renamed.
+         *     type never becomes proposed again. Any type, active or proposed, can be renamed and
+         *     described. Describing a type does not accept it.
          *
          *     **Name** (RG-09, RG-72): trimmed, 1 to 40 characters on one line, with at least one
          *     visible one. Another live type, active or proposed, with the same normalised name (RG-54)
          *     answers `409 name-taken`, checked only when the name really changes: sending the current
-         *     name never answers `409`. A merged type's name is free.
+         *     name never answers `409`. A merged or deleted type's name is free.
          *
-         *     Content types are shared by every user (ADR-0022): accepting or renaming a type holds for
-         *     every one of them, a limit of V1.
+         *     **Description** (RG-09, RG-57): the sentence that tells the AI when to choose this type,
+         *     trimmed, 200 characters at most, without control character but line breaks and tabs, nor
+         *     U+2028 or U+2029. Null or blank, it is cleared.
+         *
+         *     Content types are shared by every user (ADR-0022): accepting, renaming or describing a type
+         *     holds for every one of them, a limit of V1.
          *
          *     Refusals, in this order: `400 about:blank` (malformed key, body, forms); `404` (the type
-         *     is unknown, merged or purged); `409 name-taken`. Nothing is written then.
+         *     is unknown, merged, deleted or purged); `409 name-taken`. Nothing is written then.
          */
         patch: operations["updateContentType"];
         trace?: never;
@@ -1192,16 +1232,16 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Merge a proposed content type into another
-         * @description Moves every live item of the proposed type, of every user, private ones included, to the
-         *     target, active or proposed, then deletes the type, in one write, all or nothing (RG-72).
-         *     It cannot be undone.
+         * Merge a content type without its own template into another
+         * @description Moves every live item of a type without its own template, active or proposed, of every user,
+         *     private ones included, to the target, active or proposed, then deletes the type, in one
+         *     write, all or nothing (RG-72). It cannot be undone.
          *
          *     - The target keeps its name and status. The fiche, the processing status, the pin, the
          *       annotations, the reading status and position, the analysis date and the corrections by
          *       hand of each item do not change: a type corrected by hand stays locked, on the target
-         *       (RG-61). **Nothing is queued** for analysis: an item keeps its generic fiche until a
-         *       reanalysis asked by hand (RG-63). No item comes back to the review (RG-70).
+         *       (RG-61). **Nothing is queued** for analysis: an item keeps its fiche until a reanalysis
+         *       asked by hand (RG-63). No item comes back to the review (RG-70).
          *     - Content types are shared by every user (ADR-0022): the items of every user move, a
          *       limit of V1; the answer counts the user's items only.
          *     - The merged type leaves a tombstone that keeps its key and its target. As long as it
@@ -1211,8 +1251,9 @@ export interface paths {
          *
          *     Refusals, in this order: `400 about:blank` (malformed key, body); `404` (the type is
          *     unknown or purged); a merge sent again (below); `400 invalid-merge-target` (into itself);
-         *     `400 unknown-content-type` (the target is unknown or merged); `409 type-not-proposed`
-         *     (the type is active). Nothing is written then.
+         *     `400 unknown-content-type` (the target is unknown, deleted or merged); `409
+         *     type-has-template` (the type has its own template, a starting type among them). Nothing is
+         *     written then.
          *
          *     **Sent again**: a type already merged, and not purged yet, merged into a type whose
          *     merges end where its own end answers `200` with that final type and writes nothing; into
@@ -1485,7 +1526,7 @@ export interface components {
          */
         Ulid: string;
         /**
-         * @description Key of a content type, in English snake_case (`tech_article`, `recipe`…).
+         * @description Key of a content type, in snake_case (`tech_article`, `recipe`…); made by the server from its name for a type the user creates. It never changes.
          * @example recipe
          */
         ContentTypeKey: string;
@@ -1540,24 +1581,46 @@ export interface components {
          * @enum {string}
          */
         CorrectedField: "content_type" | "category" | "tags";
-        /** @description What the fiche of an Instagram reel or post was written from (RG-104, RG-106). */
+        /** @description What the fiche of an Instagram reel or post was written from (RG-104, RG-106, RG-107). */
         ReelSources: {
             /** @description Its caption was read. */
             caption: boolean;
-            /**
-             * @description How its voice was listened to. `read`: `transcript` holds it; `no_speech`: nothing is
-             *     said; `no_video`: Instagram gives no video; `too_long`: over 5 minutes; `too_large`:
-             *     over 80 MiB; `unreadable`: the sound cannot be read; `unavailable`: Instagram or the
-             *     transcription service gave no usable answer; `budget`: the month's budget would be
-             *     reached (RG-81). The last three are tried again at the next analysis.
-             * @enum {string}
-             */
-            voice: "read" | "no_speech" | "no_video" | "too_long" | "too_large" | "unreadable" | "unavailable" | "budget";
+            /** @description How its voice was listened to (RG-106); `null`, never listened to, the server having no transcription key, its screen being looked at. */
+            voice: components["schemas"]["VoiceOutcome"] | null;
             /** @description The fiche was written after the voice was read; false without fiche. */
             in_fiche: boolean;
             /** @description What the voice says, written by a machine; only with the voice `read`. */
             transcript: string | null;
+            /** @description How its screen was read (RG-107); `null`, never looked at. */
+            screen: components["schemas"]["ScreenOutcome"] | null;
+            /** @description The fiche was written after the screen was read; false without fiche. */
+            screen_in_fiche: boolean;
+            /** @description What is written on screen, copied word for word by a machine; only with the screen `read` or `cover`. Never a link. */
+            screen_text: string | null;
+            /** @description What the pictures show, one sentence a line, written by a machine; only with the screen `read` or `cover`. */
+            screen_shown: string | null;
         };
+        /**
+         * @description How the voice of a reel was listened to (RG-106). `read`: `transcript` holds it;
+         *     `no_speech`: nothing is said; `no_video`: Instagram gives no video; `too_long`: over 5
+         *     minutes; `too_large`: over 80 MiB; `unreadable`: the sound cannot be read; `unavailable`:
+         *     Instagram or the transcription service gave no usable answer; `budget`: the month's
+         *     budget would be reached (RG-81). The last three are tried again at the next analysis.
+         * @enum {string}
+         */
+        VoiceOutcome: "read" | "no_speech" | "no_video" | "too_long" | "too_large" | "unreadable" | "unavailable" | "budget";
+        /**
+         * @description How the screen of a reel was read (RG-107). `read`: pictures of its video were read,
+         *     `screen_text` and `screen_shown` hold what was found; `cover`: without video, its cover
+         *     alone was read; `blank`: nothing is written nor shown; `no_video`: Instagram gives
+         *     neither video nor cover; `too_long`: over 5 minutes; `too_large`: over 80 MiB, or
+         *     pictures over the size the server decodes; `unreadable`: the video cannot be decoded, or
+         *     a picture was refused; `unavailable`: Instagram or the AI service gave no usable answer;
+         *     `budget`: the month's budget would be reached (RG-81). The last three are tried again at
+         *     the next analysis.
+         * @enum {string}
+         */
+        ScreenOutcome: "read" | "cover" | "blank" | "no_video" | "too_long" | "too_large" | "unreadable" | "unavailable" | "budget";
         /** @description An image of an item, stored on the NAS. */
         Asset: {
             id: components["schemas"]["Ulid"];
@@ -1572,6 +1635,18 @@ export interface components {
             height: number | null;
             /** Format: int64 */
             size_bytes: number;
+        };
+        /**
+         * @description The image Hippo keeps for a link: a reduced JPEG copy of the one its page gives, 800
+         *     pixels on its longer side at most, served by `GET /api/assets/{asset_id}` (RG-147).
+         *     It never goes to the AI.
+         */
+        Cover: {
+            id: components["schemas"]["Ulid"];
+            /** @description Of the copy, in pixels. */
+            width: number;
+            /** @description Of the copy, in pixels. */
+            height: number;
         };
         /** @description An item as shown in a list (cards of the library and of the review). */
         ItemSummary: {
@@ -1606,6 +1681,8 @@ export interface components {
             reading_minutes: number | null;
             /** @description False when the AI found the content too poor (RG-37); null until analysed. */
             content_ok: boolean | null;
+            /** @description Its cover (RG-147); null for an item without one. */
+            cover: components["schemas"]["Cover"] | null;
             /** Format: date-time */
             created_at: string;
             /** Format: date-time */
@@ -1663,12 +1740,14 @@ export interface components {
             last_error: components["schemas"]["AnalysisError"] | null;
             /**
              * Format: int64
-             * @description What the analyses of this item have cost since it is counted (RG-105), in millionths of a US dollar - nightly batches, immediate analyses, answers asked again, second passes, the transcription of the voice of a reel (RG-106); null when nothing was counted.
+             * @description What the analyses of this item have cost since it is counted (RG-105), in millionths of a US dollar - nightly batches, immediate analyses, answers asked again, second passes, the transcription of the voice of a reel (RG-106) and the reading of its screen (RG-107); null when nothing was counted.
              */
             analysis_cost_micro_usd: number | null;
-            /** @description Null for an item whose voice was never listened to - anything but an Instagram reel or post, a private one, one not analysed since it is listened to, or any item of a backend without transcription key. */
+            /** @description Null for an item neither listened to nor looked at - anything but an Instagram reel or post, a private one, one not analysed since it is listened to and looked at, or any item of a backend without key of the AI service. */
             reel_sources: components["schemas"]["ReelSources"] | null;
             assets: components["schemas"]["Asset"][];
+            /** @description Its cover (RG-147); null for an item without one. */
+            cover: components["schemas"]["Cover"] | null;
             /** Format: date-time */
             created_at: string;
             /** Format: date-time */
@@ -1889,6 +1968,8 @@ export interface components {
             key: components["schemas"]["ContentTypeKey"];
             /** @description Name shown in the app, in French. */
             name: string;
+            /** @description When to use this type, written by the user; null, none. Given to the AI (RG-52, RG-57). */
+            description: string | null;
             status: components["schemas"]["ProposalStatus"];
             /** @description False for a type rendered with the generic template (RG-57). */
             has_template: boolean;
@@ -1898,9 +1979,17 @@ export interface components {
         ContentTypeList: {
             content_types: components["schemas"]["ContentType"][];
         };
+        ContentTypeCreate: {
+            /** @description 1 to 40 characters after trimming (RG-09), on one line, with at least one visible one (RG-72). The server makes the key from it. */
+            name: string;
+            /** @description 200 characters at most after trimming (RG-09); blank or null, none. Given to the AI (RG-52, RG-57). */
+            description?: string | null;
+        };
         ContentTypePatch: {
             /** @description 1 to 40 characters after trimming (RG-09), on one line, with at least one visible one (RG-72). Never changes the key. */
             name?: string;
+            /** @description 200 characters at most after trimming (RG-09); blank or null clears it. Given to the AI (RG-52, RG-57). */
+            description?: string | null;
             /**
              * @description `active` accepts a proposed type.
              * @enum {string}
@@ -2604,7 +2693,7 @@ export interface components {
             /** Format: date-time */
             deleted_at: string;
         };
-        /** @description A deleted (merged) content type; its id is its key. */
+        /** @description A deleted or merged content type; its id is its key. */
         KeyTombstone: {
             id: components["schemas"]["ContentTypeKey"];
             /** Format: date-time */
@@ -3242,7 +3331,20 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
-            404: components["responses"]["NotFound"];
+            /**
+             * @description The image does not exist, or belongs to another user (RG-90). Never cached: a cache
+             *     would answer it again once the image is there.
+             */
+            404: {
+                headers: {
+                    /** @description Always `no-store`. */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
         };
     };
     getReview: {
@@ -4101,6 +4203,60 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
         };
     };
+    createContentType: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ContentTypeCreate"];
+            };
+        };
+        responses: {
+            /** @description The created content type. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContentType"];
+                };
+            };
+            /** @description `about:blank` for a body that breaks this contract (undeclared member, data after the value, wrong type, missing or null name, a name or description outside its form). */
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Unauthorized"];
+            /** @description `name-taken`: another live content type has this normalised name (RG-54, RG-72). */
+            409: components["responses"]["Problem"];
+        };
+    };
+    deleteContentType: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                type_key: components["parameters"]["ContentTypeKeyPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted, now or before. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            /** @description `type-has-template`, `type-not-empty`. */
+            409: components["responses"]["Problem"];
+        };
+    };
     updateContentType: {
         parameters: {
             query?: never;
@@ -4125,7 +4281,7 @@ export interface operations {
                     "application/json": components["schemas"]["ContentType"];
                 };
             };
-            /** @description `about:blank` for a malformed key or a body that breaks this contract (undeclared member, data after the value, wrong type, `{}`, null for `name` or `status`, another status than `active`, a name outside its form). */
+            /** @description `about:blank` for a malformed key or a body that breaks this contract (undeclared member, data after the value, wrong type, `{}`, null for `name` or `status`, another status than `active`, a name or description outside its form). */
             400: components["responses"]["Problem"];
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
@@ -4161,7 +4317,7 @@ export interface operations {
             400: components["responses"]["Problem"];
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
-            /** @description `type-not-proposed`. */
+            /** @description `type-has-template`. */
             409: components["responses"]["Problem"];
         };
     };

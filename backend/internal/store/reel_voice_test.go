@@ -150,8 +150,9 @@ func TestSettleTranscription(t *testing.T) {
 		if row := store.TombstoneColumnsForTest(t, e.st, e.users[0], id); row["transcript_model"] != storetest.TranscriptionModel {
 			t.Errorf("transcript_model = %v", row["transcript_model"])
 		}
-		if content, transcript, err := e.st.ItemSource(t.Context(), e.users[0], id); err != nil || content == nil || transcript == nil || *transcript != read.Transcript {
-			t.Errorf("ItemSource = %v, %v, %v", content, transcript, err)
+		if sources, err := e.st.ItemSource(t.Context(), e.users[0], id); err != nil || sources.Content == nil || sources.Transcript == nil ||
+			*sources.Transcript != read.Transcript || sources.ScreenText != nil {
+			t.Errorf("ItemSource = %+v, %v", sources, err)
 		}
 		if err := e.st.SettleTranscription(t.Context(), e.users[0], call, read); !errors.Is(err, store.ErrNotFound) {
 			t.Errorf("settled twice: %v, want ErrNotFound", err)
@@ -278,9 +279,10 @@ func TestMigrationReelVoice(t *testing.T) {
 	st := storetest.OpenAt(t, path, time.Now)
 
 	t.Run("no row is written again", func(t *testing.T) {
-		after := dumpRows(t, rawDB(t, path))
+		after := withoutTypeDescription(dumpRows(t, rawDB(t, path)))
 		for i, line := range after {
-			after[i] = strings.TrimSuffix(line, ", voice_outcome=<nil>, voice_at=<nil>, transcript=<nil>, transcript_model=<nil>")
+			after[i] = strings.TrimSuffix(line, ", voice_outcome=<nil>, voice_at=<nil>, transcript=<nil>, transcript_model=<nil>"+
+				", screen_outcome=<nil>, screen_at=<nil>, screen_text=<nil>, screen_shown=<nil>, screen_model=<nil>, screen_prompt_version=<nil>")
 		}
 		if !slices.Equal(before, after) {
 			t.Error("rows changed by the migration")

@@ -14,8 +14,8 @@ func TestLoad(t *testing.T) {
 		if err != nil {
 			t.Fatalf("Load: %v", err)
 		}
-		if p.Version != 11 || p.EnvelopeVersion != 1 {
-			t.Errorf("versions = prompt %d, envelope %d; want 11 and 1", p.Version, p.EnvelopeVersion)
+		if p.Version != 12 || p.EnvelopeVersion != 1 {
+			t.Errorf("versions = prompt %d, envelope %d; want 12 and 1", p.Version, p.EnvelopeVersion)
 		}
 	})
 

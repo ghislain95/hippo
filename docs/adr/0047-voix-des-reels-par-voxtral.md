@@ -1,6 +1,6 @@
 # ADR-0047 — La voix des reels, transcrite par Voxtral
 
-- **Statut** : Accepté
+- **Statut** : Accepté — complété par [ADR-0050](0050-images-des-reels.md) (une vidéo pour la voix et l'écran)
 - **Date** : 2026-12-17
 
 ## Contexte

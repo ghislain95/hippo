@@ -1,6 +1,6 @@
 # ADR-0008 — Extraction locale et conservation du contenu original
 
-- **Statut** : Accepté — vidéos YouTube sans transcription en V1, amendé par [ADR-0037](0037-youtube-sans-transcription.md) ; amendé par [ADR-0047](0047-voix-des-reels-par-voxtral.md) (la vidéo d'un reel)
+- **Statut** : Accepté — vidéos YouTube sans transcription en V1, amendé par [ADR-0037](0037-youtube-sans-transcription.md) ; amendé par [ADR-0047](0047-voix-des-reels-par-voxtral.md) (la vidéo d'un reel) ; amendé par [ADR-0050](0050-images-des-reels.md) (la couverture et les images d'un reel) ; amendé par [ADR-0054](0054-couverture-d-un-element.md) (l'image d'une page, et la page redemandée une fois pour elle)
 - **Date** : 2026-10-11
 
 ## Contexte

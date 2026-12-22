@@ -16,8 +16,12 @@ import { analyzeConfirmation, deleteConfirmation, firstAnalysisConfirmation } fr
 /** Every network action of the fiche runs under this key: one at a time, with the management writes. */
 export const FICHE_MUTATION_KEY = ['fiche'] as const;
 
-/** The server gives an immediate analysis 5 minutes (spec-v1, « Analyse immédiate »): plus a margin. */
-export const ANALYZE_TIMEOUT_MS = 330_000;
+/**
+ * The server gives an immediate analysis 6 min 15 s, the step of a reel (its voice and its screen)
+ * then its call, and the server waits 7 min (spec-v1, « Analyse immédiate »): plus a margin
+ * (reel-images D8, D13).
+ */
+export const ANALYZE_TIMEOUT_MS = 450_000;
 
 /** Deletes an item of the server: also what « Annuler » of a kept news item sends (RG-125). */
 export const deleteItem: Send<string, unknown> = (client, itemId, signal) =>

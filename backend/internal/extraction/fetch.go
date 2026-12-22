@@ -63,6 +63,8 @@ const (
 	// modeVideo streams the body to a temporary file whatever its type, up to MaxVideoSize,
 	// TooLarge beyond, and follows redirects to https only. The video of a reel (reel.go).
 	modeVideo
+	// modeCover is modeVideo up to MaxCoverSize: the cover of a reel without video (reel.go).
+	modeCover
 )
 
 // fetchRequest are the options of one download.
@@ -228,7 +230,7 @@ func (f *fetcher) fetch(ctx context.Context, target *url.URL, req fetchRequest) 
 		if err := checkRedirect(next, via); err != nil {
 			return err
 		}
-		if req.Mode == modeVideo && next.URL.Scheme != "https" {
+		if (req.Mode == modeVideo || req.Mode == modeCover) && next.URL.Scheme != "https" {
 			return errScheme
 		}
 		last = next.URL
@@ -276,9 +278,13 @@ func (f *fetcher) readBody(resp *http.Response, mode fetchMode, out response) (r
 	if mode == modeFeed {
 		return readFeed(resp.Body, out)
 	}
-	if mode == modeVideo {
+	if mode == modeVideo || mode == modeCover {
+		limit := int64(MaxVideoSize)
+		if mode == modeCover {
+			limit = MaxCoverSize
+		}
 		var err error
-		out.Video, out.TooLarge, err = f.download(resp.Body, resp.ContentLength, MaxVideoSize)
+		out.Video, out.TooLarge, err = f.download(resp.Body, resp.ContentLength, limit)
 		return out, err
 	}
 	if mode == modePage && mediaTypeOf(out.ContentType) == "application/pdf" && resp.ContentLength > MaxPDFSize {

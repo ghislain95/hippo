@@ -71,7 +71,7 @@ Conventions de ce document :
 
    Une tâche existante qui inclut l'un de ces dossiers : l'en exclure, ou s'arrêter et le signaler.
 
-5. **Alimentation** : UGOS › Panneau de configuration › Matériel et alimentation. Aucune extinction ni mise en veille programmée entre 2 h et 4 h 30 : le batch de nuit (2 h), la sauvegarde de nuit (3 h) et la mise à jour automatique (4 h) manqués ne sont pas rattrapés, ils partent la nuit suivante (RG-30, RG-98, RG-99).
+5. **Alimentation** : UGOS › Panneau de configuration › Matériel et alimentation. Aucune extinction ni mise en veille programmée entre 2 h et 4 h 30 : le batch de nuit (2 h), les couvertures des liens déjà là (2 h 15), la sauvegarde de nuit (3 h) et la mise à jour automatique (4 h) manqués ne sont pas rattrapés, ils partent la nuit suivante (RG-30, RG-147, RG-98, RG-99).
 
 6. **Console Tailscale** ([login.tailscale.com/admin](https://login.tailscale.com/admin)) :
    - **Machines** : aucune machine ne s'appelle déjà `hippo` (par exemple un essai depuis le Mac). Sinon, la supprimer d'abord : la nouvelle s'appellerait `hippo-1`, et ce nom finirait dans les journaux publics de certificats et dans l'adresse compilée dans l'appli.
@@ -676,9 +676,11 @@ Juste avant, une ligne `purge tombstones` : les suppressions de plus de 30 jours
 | Le Mac ne résout pas `hippo.<tailnet>.ts.net` | « Use Tailscale DNS » coupé sur le Mac |
 | `curl: (6) Could not resolve host` dans la session SSH | les tests `curl` se lancent depuis le Mac, pas depuis le NAS |
 | Rien n'est analysé la nuit | `ANTHROPIC_API_KEY` vide ? budget du mois atteint (RG-81) ? NAS éteint à 2 h ? Lire la ligne `analysis pass` (son `outcome`) |
+| Des liens déjà là restent sans image | « Couvertures de la nuit », à la fin de cette section |
 | L'interface montre `healthy` mais rien ne répond par Tailscale | le conteneur Tailscale a été redémarré seul, ou a planté et été relancé par Docker : redémarrer les deux conteneurs en SSH (section 6) |
 | Aucune ligne `news round` depuis plus de 2 heures, ou une ligne `news source failing` | section 12 |
 | Aucun reel n'est écouté, ou une ligne `reel voice` avec `unavailable` | section 13 |
+| Aucun écran de reel n'est lu, ou une ligne `reel screen` avec `unavailable` ou `unreadable` | section 13, « L'écran des reels » |
 | Pas de ligne `news edition made` le matin | section 12, « L'édition du matin » |
 | Pas de ligne de la nuit dans le journal de mise à jour | NAS éteint à 4 h (pas de rattrapage) ; ligne cron ou script effacés par une mise à jour d'UGOS, ou `cron` arrêté : section 11, « Après chaque mise à jour d'UGOS » ; sinon le script s'est arrêté avant d'écrire : le lancer à la main (section 11, « Mettre en marche », point 2) et lire ce qu'il affiche |
 | `failed` dans le journal de mise à jour | le tableau des `reason`, section 11 |
@@ -687,6 +689,14 @@ Juste avant, une ligne `purge tombstones` : les suppressions de plus de 30 jours
 | Le script lancé à la main refuse de tourner et parle de propriétaire, de droits, de lien symbolique ou d'ACL | le dossier du projet n'est plus réservé à root : section 11, « Vérifications », point 4 |
 | Le script lancé à la main affiche `hippo-update: cannot copy docker-compose.yml and .env into /var/lib/hippo-update/run.` | le disque système du NAS est sans doute plein : `df -h /var/lib`, libérer de la place, relancer. Rien n'a changé |
 | Une nouvelle version a démarré sans ligne `updated` ni sauvegarde | `docker compose pull`, ou `up -d` sans tag `latest` local, avec `HIPPO_IMAGE_TAG=latest` : section 11, « Avec `latest` » ; revenir en arrière si besoin (section 8) |
+
+**Couvertures de la nuit** (RG-147), le matin (NAS) :
+
+```bash
+sudo docker compose -f "$HIPPO_DIR/docker-compose.yml" logs --since 24h hippo | grep -E '"msg":"item cover"|"schedule":"covers"'
+```
+
+Attendu : à partir de 2 h 15, 20 lignes `item cover` au plus, avec `"outcome":"kept"` (gardée), `"none"` (la page n'a pas d'image utilisable, elle n'est plus redemandée) ou `"later"` (nouvel essai une autre nuit). 200 liens prennent 10 nuits. Une ligne `scheduled run missed` : le NAS dormait à 2 h 15 (section 0, point 5). Aucune ligne la nuit : NAS éteint, ou tous les liens ont déjà été cherchés. Les liens Instagram sont laissés à une autre nuit tant qu'un reel attend son extraction ou son analyse. Dans la journée, une ligne `item cover` suit chaque lien capturé.
 
 ## 11. Mise à jour automatique
 
@@ -1043,3 +1053,33 @@ Une ligne par reel écouté : `outcome` dit comment, `reason` pourquoi, `seconds
 | `failed`, `item_cost_not_added` | la base a refusé une écriture | section 10, et vérifier la place du volume |
 
 Un reel `unavailable`, `unreadable` ou `budget` n'est réécouté qu'à sa prochaine analyse, jamais tout seul : « Analyser maintenant » ou « Relancer » dans l'appli.
+
+### L'écran des reels
+
+Juste après la voix, depuis la même vidéo, Hippo tire sur le NAS une image par seconde, et l'IA d'analyse (la clé `ANTHROPIC_API_KEY`, rien d'autre à poser) choisit puis lit ce qui est écrit et montré à l'écran (RG-107, [ADR-0050](adr/0050-images-des-reels.md)). Sans clé Mistral, l'écran est lu quand même. Les images ne quittent jamais le NAS que réencodées, sans rien sur l'élément, et ne sont jamais gardées.
+
+```bash
+sudo docker compose -f "$HIPPO_DIR/docker-compose.yml" logs --since 24h hippo | grep '"msg":"reel screen"'
+```
+
+Une ligne par reel regardé : `outcome` dit comment, `reason` pourquoi, `frames`, `chosen` et `cost_usd` ce que la lecture a compté. Le reel est analysé dans tous les cas, sur ce qu'il a quand l'écran manque.
+
+| `outcome`, `reason` | Sens | Que faire |
+| --- | --- | --- |
+| `read`, `cover`, `blank`, `no_video`, `too_long`, `too_large` | définitif : écran lu, couverture lue, rien à l'écran, pas de vidéo ni d'image, plus de 5 minutes, plus de 80 Mio | rien |
+| `read` avec `partial` | décodage arrêté à 45 s : la fin de la vidéo n'est pas vue | rien ; si c'est fréquent, le signaler avec la ligne (`decode_ms`, `peak_bytes`) |
+| `read` avec `cut` | lecture coupée à son plafond : la fin du texte manque | rien ; si c'est fréquent, le signaler |
+| `unreadable`, `grab_…` | vidéo que Hippo ne sait pas lire (`grab_codec`, `grab_too_large`, `grab_damaged`, `grab_memory`, `grab_timeout`…) | le signaler avec la ligne : elle ne contient ni adresse, ni texte |
+| `unreadable`, `read_status` avec `http_status` 400 | une image refusée par l'IA | rien ; réessayé à la prochaine analyse |
+| `unavailable`, `choose_status` ou `read_status` avec `http_status` 401, 402, 403 ou 429 | clé refusée, crédit épuisé, limite de dépense atteinte ou service saturé : les autres écrans de la nuit ne sont pas lus | la console d'Anthropic ; la même clé que l'analyse |
+| `unavailable`, `…_no_answer`, `…_unreadable`, ou `http_status` 5xx | panne d'Anthropic : une seule attente et un seul coût par nuit | rien ; les reels sont regardés de nouveau à leur prochaine analyse |
+| `unavailable`, `service_down` ou `instagram_down` | pas demandé : l'IA, ou Instagram, avait déjà refusé cette nuit-là | lire la première ligne de la nuit |
+| `unavailable`, `cover_…` | couverture pas téléchargée (adresse locale, redirection en `http`, statut) | rien ; plusieurs nuits de suite, le signaler |
+| `unreadable`, `cover_…` | couverture de plus de 8 Mio (`cover_too_large`), ou que la copie refuse : pas une image, abîmée, trop grande | rien ; réessayé à la prochaine analyse ; souvent, le signaler avec la ligne |
+| `unavailable`, `read_empty` | l'IA n'a rendu aucun texte | rien ; réessayé à la prochaine analyse |
+| `unavailable`, `no_time_left` | plus assez de temps pour ce reel (3 minutes), pour cette nuit (30 minutes en tout), ou pour un appel entier | rien |
+| `unavailable`, `grab_unavailable` ou `…storage_unavailable` | l'enfant `hippo grab-frames` ne démarre pas, ou le disque n'a pas la place (144 Mio et la marge) | section 10, et vérifier la place du volume |
+| `budget` | un appel aurait fait atteindre le budget du mois (RG-81) | rien, ou augmenter `MONTHLY_BUDGET_USD` |
+| `failed`, `item_cost_not_added` | la base a refusé une écriture | section 10, et vérifier la place du volume |
+
+Un écran `unavailable`, `unreadable` ou `budget` n'est relu qu'à la prochaine analyse du reel, jamais tout seul : « Analyser maintenant » ou « Relancer » dans l'appli. « Analyser maintenant » sur un reel peut prendre jusqu'à 6 min 15 s (20 à 30 secondes de plus d'habitude).

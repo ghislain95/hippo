@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"mime/multipart"
 	"net/http"
+	"time"
 
 	"github.com/oapi-codegen/nullable"
 
@@ -237,6 +238,7 @@ func itemFromStore(item store.Item) (Item, error) {
 		AnalysisCostMicroUsd: nullableOf(item.AnalysisCostMicroUSD),
 		ReelSources:          nullableOf(reelSourcesOf(item)),
 		Assets:               assetsFromStore(item.Assets),
+		Cover:                nullableOf(coverFromStore(item.Cover)),
 		CreatedAt:            item.CreatedAt,
 		UpdatedAt:            item.UpdatedAt,
 		ExtractedAt:          nullableOf(item.ExtractedAt),
@@ -277,21 +279,43 @@ func assetsFromStore(assets []store.Asset) []Asset {
 	return mapped
 }
 
-// reelSourcesOf says what the fiche of a reel was written from, nil when its voice was never listened
-// to. The voice is in the fiche when it was read before: an item is listened to only at the start of
-// an analysis, never while a batch carries it, so that any fiche written later was asked with the
-// transcript (reel-voice design D6).
-func reelSourcesOf(item store.Item) *ReelSources {
-	if item.VoiceOutcome == nil {
+// coverFromStore maps the cover of an item, nil without one.
+func coverFromStore(cover *store.Cover) *Cover {
+	if cover == nil {
 		return nil
 	}
-	return &ReelSources{
-		Caption: item.ExtractionMode != nil && *item.ExtractionMode == string(ExtractionModeFull),
-		Voice:   ReelSourcesVoice(*item.VoiceOutcome),
-		InFiche: *item.VoiceOutcome == store.VoiceRead && item.FicheJSON != nil && item.AnalyzedAt != nil &&
-			item.VoiceAt != nil && !item.VoiceAt.After(*item.AnalyzedAt),
-		Transcript: nullableOf(item.Transcript),
+	return &Cover{Id: cover.ID, Width: cover.Width, Height: cover.Height}
+}
+
+// reelSourcesOf says what the fiche of a reel was written from, nil when it was neither listened to
+// nor looked at. The voice and the screen are in the fiche when they were read before it: an item is
+// listened to and looked at only at the start of an analysis, never while a batch carries it, so
+// that any fiche written later was asked with them (reel-voice design D6, reel-images design D6).
+func reelSourcesOf(item store.Item) *ReelSources {
+	if item.VoiceOutcome == nil && item.ScreenOutcome == nil {
+		return nil
 	}
+	fiche := func(at *time.Time) bool {
+		return item.FicheJSON != nil && item.AnalyzedAt != nil && at != nil && !at.After(*item.AnalyzedAt)
+	}
+	sources := &ReelSources{
+		Caption:     item.ExtractionMode != nil && *item.ExtractionMode == string(ExtractionModeFull),
+		Voice:       nullable.NewNullNullable[VoiceOutcome](),
+		InFiche:     item.VoiceOutcome != nil && *item.VoiceOutcome == store.VoiceRead && fiche(item.VoiceAt),
+		Transcript:  nullableOf(item.Transcript),
+		Screen:      nullable.NewNullNullable[ScreenOutcome](),
+		ScreenText:  nullableOf(item.ScreenText),
+		ScreenShown: nullableOf(item.ScreenShown),
+	}
+	if item.VoiceOutcome != nil {
+		sources.Voice.Set(VoiceOutcome(*item.VoiceOutcome))
+	}
+	if item.ScreenOutcome != nil {
+		sources.Screen.Set(ScreenOutcome(*item.ScreenOutcome))
+		reading := *item.ScreenOutcome == store.ScreenRead || *item.ScreenOutcome == store.ScreenCover
+		sources.ScreenInFiche = reading && fiche(item.ScreenAt)
+	}
+	return sources
 }
 
 // nullableOf is null for a nil pointer, the value otherwise.

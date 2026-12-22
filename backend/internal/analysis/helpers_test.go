@@ -18,6 +18,7 @@ import (
 	"github.com/ghislain95/hippo/backend/internal/analysis/prompt"
 	"github.com/ghislain95/hippo/backend/internal/assetfs"
 	"github.com/ghislain95/hippo/backend/internal/extraction"
+	"github.com/ghislain95/hippo/backend/internal/framegrab"
 	"github.com/ghislain95/hippo/backend/internal/imagecopy"
 	"github.com/ghislain95/hippo/backend/internal/store"
 	"github.com/ghislain95/hippo/backend/internal/store/storetest"
@@ -26,12 +27,15 @@ import (
 // testModel is the model of the tests' requests, the default of the configuration.
 const testModel = "claude-haiku-5-5"
 
-// TestMain makes the test binary the child that copies an image: the requests are built with
-// the real child, as in production.
+// TestMain makes the test binary the child that copies an image, and the one that takes the frames
+// of a video: the requests are built with the real children, as in production.
 func TestMain(m *testing.M) {
 	if len(os.Args) > 1 && os.Args[1] == imagecopy.ChildCommand {
 		// syscall.Exit: under -race, os.Exit(0) waits a second for the race detector.
 		syscall.Exit(imagecopy.RunChild(os.Stdin, os.Stdout))
+	}
+	if len(os.Args) > 1 && os.Args[1] == framegrab.ChildCommand {
+		syscall.Exit(framegrab.RunChild(os.Stdin, os.Stdout))
 	}
 	os.Exit(m.Run())
 }

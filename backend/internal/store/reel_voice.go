@@ -219,19 +219,3 @@ func (s *Store) writeVoice(ctx context.Context, tx *sql.Tx, userID, itemID strin
 	}
 	return true, nil
 }
-
-// ItemSource returns the texts the fiche of the item id of userID is written from: its extracted
-// content, which is the caption of a reel, and the transcript of a reel, each nil when it has none;
-// or ErrNotFound.
-func (s *Store) ItemSource(ctx context.Context, userID, id string) (content, transcript *string, err error) {
-	var text, spoken sql.Null[string]
-	err = s.db.QueryRowContext(ctx,
-		`SELECT content_text, transcript FROM items WHERE user_id = ? AND id = ? AND deleted_at IS NULL`, userID, id).Scan(&text, &spoken)
-	if errors.Is(err, sql.ErrNoRows) {
-		return nil, nil, ErrNotFound
-	}
-	if err != nil {
-		return nil, nil, fmt.Errorf("read item source: %w", err)
-	}
-	return ptr(text), ptr(spoken), nil
-}

@@ -395,7 +395,7 @@ When the displayed colour of a category changes, the category SHALL be answered 
 - **THEN** the answer holds « Argentique » and « Labo » with the `display_color` of « Dev », the tombstone of « Photo », and no other row
 
 ### Requirement: A change of the types and tags comes with the rows it changes
-An incremental sync SHALL answer every type accepted, renamed or merged, to every user, every tag of the user renamed or merged, every item of the user a merge moved, and the tombstone of every merged type or tag since its token. It MUST NOT answer an item for a tag rename, a row for a change of its `item_count` only, nor anything for an edit that changed nothing (RG-72, RG-74, RG-97, ADR-0018, ADR-0035).
+An incremental sync SHALL answer every type created, accepted, renamed or described, to every user, every tag of the user renamed or merged, every item of the user a merge moved, and the tombstone of every merged or deleted type and merged tag since its token. It MUST NOT answer an item for a tag rename, a row for a change of its `item_count` only, nor anything for an edit that changed nothing (RG-72, RG-74, RG-97, ADR-0018, ADR-0035).
 
 #### Scenario: An accepted and a renamed type come to every user
 - **GIVEN** a full sync done by the user, then another user accepting the proposed `podcast` and renaming `tip`
@@ -426,6 +426,16 @@ An incremental sync SHALL answer every type accepted, renamed or merged, to ever
 - **GIVEN** a full sync done, then `tip` edited with its current name and the tag `go` renamed « Go »
 - **WHEN** the user sends a sync with the token
 - **THEN** the answer is an empty last page
+
+#### Scenario: A created type comes to every user with its description
+- **GIVEN** a full sync done by the user, then another user creating « Podcast » with a description
+- **WHEN** the user sends a sync with the token
+- **THEN** the answer holds `podcast` `active` with its description and `item_count` 0, and no other row
+
+#### Scenario: A type deleted then created again comes alive only
+- **GIVEN** a full sync done holding `podcast`, then `podcast` deleted, a second sync, then « Podcast » created again
+- **WHEN** the user sends a sync with the first token, then with the second
+- **THEN** the second sync held the tombstone of `podcast` only, and each of these two answers holds `podcast` live and no tombstone
 
 ### Requirement: A type or tag merge is answered after what left it
 The items a type or tag merge moves SHALL come, in the order of a sync, before the tombstone it leaves, so that a copy that applied some pages only does not lack the type or tag of an item it holds, as long as nothing wrote these items again since the merge (RG-97, ADR-0035).
@@ -536,3 +546,21 @@ An item whose voice outcome changes SHALL be answered by the next incremental sy
 - **GIVEN** a database of before the update with analysed reels, and a token of its last sync
 - **WHEN** the backend starts with the update and the user sends a sync with that token
 - **THEN** the sync answers no item
+
+### Requirement: A screen reading brings its item again
+An item whose screen outcome changes SHALL be answered by the next incremental sync with its `reel_sources`, even when its analysis changes nothing yet; the update that brings the screen texts MUST NOT bring any item again (RG-97, RG-107, ADR-0035).
+
+#### Scenario: A screen text comes with the next sync
+- **GIVEN** a reel synced before its analysis, then looked at by a night whose batch is still in progress
+- **WHEN** the user sends a sync with the last token
+- **THEN** the sync answers the item `submitted`, with its screen text
+
+#### Scenario: The update of the screens brings no item again
+- **GIVEN** a database of before the update with analysed reels and their transcripts, and a token of its last sync
+- **WHEN** the backend starts with the update and the user sends a sync with that token
+- **THEN** the sync answers no item
+
+#### Scenario: A copy synced before the update reads its reels without screen
+- **GIVEN** a copy in the app that holds a reel synced before the update, without the screen members
+- **WHEN** its fiche is opened offline
+- **THEN** the fiche shows its sources as before, and no screen

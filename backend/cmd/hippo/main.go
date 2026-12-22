@@ -13,6 +13,8 @@
 //	                    analysis (internal use)
 //	hippo copy-sound    copy the sound of the video of descriptor 3 to descriptor 4, as the child
 //	                    of the analysis (internal use)
+//	hippo grab-frames   take the frames of the video of descriptor 3 to descriptor 4, and their
+//	                    sheets to descriptor 5, as the child of the analysis (internal use)
 package main
 
 import (
@@ -46,6 +48,7 @@ import (
 	"github.com/ghislain95/hippo/backend/internal/edition"
 	"github.com/ghislain95/hippo/backend/internal/export"
 	"github.com/ghislain95/hippo/backend/internal/extraction"
+	"github.com/ghislain95/hippo/backend/internal/framegrab"
 	"github.com/ghislain95/hippo/backend/internal/httpapi"
 	"github.com/ghislain95/hippo/backend/internal/imagecopy"
 	"github.com/ghislain95/hippo/backend/internal/library"
@@ -83,6 +86,11 @@ func main() {
 	// (internal/soundcopy, RunChild).
 	if len(os.Args) > 1 && os.Args[1] == soundcopy.ChildCommand {
 		os.Exit(soundcopy.RunChild(os.Stdin, os.Stdout))
+	}
+	// The child that takes the frames of one reel out of its video, under the same rules
+	// (internal/framegrab, RunChild).
+	if len(os.Args) > 1 && os.Args[1] == framegrab.ChildCommand {
+		os.Exit(framegrab.RunChild(os.Stdin, os.Stdout))
 	}
 	// `hippo backup` runs beside the service and a batch's child in the container's memory: a
 	// soft limit on its Go heap (nightly-backup design D13).
@@ -222,6 +230,12 @@ func runWith(ctx context.Context, args []string, getenv func(string) string, std
 		Version:       version,
 		ReaderCommand: []string{executable, extraction.ChildCommand},
 		TempDir:       tmp,
+		// The cover of each link, a small copy made by a child of this binary (`hippo copy-image`) once the
+		// one that reads its page is over (RG-147).
+		Covers: &extraction.CoverOptions{
+			Files:  coverFiles{assets},
+			Copier: imagecopy.NewCopier([]string{executable, imagecopy.ChildCommand}, extraction.CoverLimits()),
+		},
 	})
 	// The worker has its own context: a server that fails without any signal (port taken) stops
 	// it too, instead of waiting for a signal that never comes.
@@ -236,6 +250,8 @@ func runWith(ctx context.Context, args []string, getenv func(string) string, std
 		<-workerDone
 	}()
 	worker.Wake() // the items left queued at the last stop
+	stopCovers := startCovers(ctx, paris, schedule.SystemClock{}, logger, worker.CatchUp)
+	defer stopCovers()
 
 	// The nightly pass, and the reconciliation of the batches a stop left pending. Stopped
 	// before the store, the images and the temporary files are closed (deferred functions run
@@ -243,7 +259,7 @@ func runWith(ctx context.Context, args []string, getenv func(string) string, std
 	pass, stopAnalysis, err := startAnalysis(ctx, analysisOptions{
 		Store:         st,
 		Analyzer:      analyzer,
-		Voice:         voiceConfig(transcriber, executable, tmp),
+		Reels:         reelConfig(analyzer, transcriber, executable, tmp),
 		Model:         cfg.AnalysisModel,
 		Prompt:        analysisPrompt,
 		BudgetUSD:     cfg.MonthlyBudgetUSD,
@@ -382,20 +398,29 @@ func newTranscriber(apiKey string, logger *slog.Logger) (analysis.Transcriber, e
 	return client, nil
 }
 
-// voiceConfig is what the analysis needs to listen to the reels, nil without transcriber. Their
-// videos come under the address policy of the extraction (RG-27), and the sound is taken out of them
-// by a child of this binary (`hippo copy-sound`).
-func voiceConfig(transcriber analysis.Transcriber, executable string, tmp *extraction.TempDir) *analysis.VoiceConfig {
-	if transcriber == nil {
+// reelConfig is what the analysis needs to listen to the reels and read their screen, nil without
+// the AI service: then nothing is asked of Instagram (RG-106, RG-107). Their videos and covers come
+// under the address policy of the extraction (RG-27); the sound, the frames and the cover are taken
+// by children of this binary (`hippo copy-sound`, `hippo grab-frames`, `hippo copy-image`). Without a
+// transcriber, the voice is not listened to and the screen is still read.
+func reelConfig(analyzer analysis.Analyzer, transcriber analysis.Transcriber, executable string, tmp *extraction.TempDir) *analysis.ReelConfig {
+	if analyzer == nil {
 		return nil
 	}
-	return &analysis.VoiceConfig{
-		Transcriber: transcriber,
+	reels := &analysis.ReelConfig{
 		Reels: extraction.NewReelReader(extraction.ReelReaderOptions{
 			Policy: extraction.PublicAddress, Version: version, ReaderCommand: []string{executable, extraction.ChildCommand}, TempDir: tmp,
 		}),
-		Sounds: soundcopy.NewCopier([]string{executable, soundcopy.ChildCommand}, tmp, soundcopy.DefaultLimits()),
+		Frames: framegrab.NewGrabber([]string{executable, framegrab.ChildCommand}, tmp, framegrab.DefaultLimits()),
+		Covers: imagecopy.NewCopier([]string{executable, imagecopy.ChildCommand}, imagecopy.DefaultLimits()),
 	}
+	if transcriber != nil {
+		reels.Voice = &analysis.VoiceConfig{
+			Transcriber: transcriber,
+			Sounds:      soundcopy.NewCopier([]string{executable, soundcopy.ChildCommand}, tmp, soundcopy.DefaultLimits()),
+		}
+	}
+	return reels
 }
 
 // openAssets creates the assets directory if needed, removes the temporary files an

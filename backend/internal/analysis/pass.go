@@ -82,9 +82,10 @@ type PassConfig struct {
 	Assets AssetOpener
 	Copier ImageCopier
 	Temp   TempFiles
-	// Voice listens to the voice of the public reels before their analysis (RG-106); nil listens to
-	// none: no key of the transcription service is configured.
-	Voice *VoiceConfig
+	// Reels listens to the voice of the public reels and reads their screen before their analysis
+	// (RG-106, RG-107); nil looks at none: no key of the AI service is configured. Its Voice is nil
+	// without a key of the transcription service.
+	Reels *ReelConfig
 	// Logger receives the lines of the pass; nil discards them.
 	Logger *slog.Logger
 	// BodyLimit bounds the body of a batch; zero or less means MaxBodySize. Tests lower it.
@@ -157,12 +158,12 @@ func NewPass(cfg PassConfig) (*Pass, error) {
 		// A price of zero would make every batch free and the budget unreachable (RG-81).
 		return nil, errors.New("analysis pass: the input and output prices must be above zero")
 	}
-	if cfg.Voice != nil {
-		if cfg.Voice.Transcriber == nil || cfg.Voice.Reels == nil || cfg.Voice.Sounds == nil {
-			return nil, errors.New("analysis pass: the listening needs a transcriber, the reels and a sound copier")
+	if cfg.Reels != nil {
+		reels, err := cfg.Reels.withDefaults()
+		if err != nil {
+			return nil, err
 		}
-		voice := cfg.Voice.withDefaults()
-		cfg.Voice = &voice
+		cfg.Reels = &reels
 	}
 	validator, err := newValidator()
 	if err != nil {
@@ -223,7 +224,7 @@ func (p *Pass) Run(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("analysis pass: %w", err)
 	}
-	reels := &listening{p: p, night: true}
+	reels := &reelPass{p: p, night: true}
 	var followed []followedItems
 	for _, userID := range users {
 		if ctx.Err() != nil {
@@ -268,6 +269,7 @@ type userPass struct {
 	userID, outcome           string
 	selected, submitted       int
 	listened                  int // reels whose voice was listened to
+	looked                    int // reels whose screen was read
 	imagesWithoutCopy         int
 	bodyBytes                 int64
 	batchID, anthropicBatchID string
@@ -282,14 +284,15 @@ type userPass struct {
 
 // runUser runs the pass of userID, writes its log line and returns the items its follow-up wrote or
 // rejected.
-func (p *Pass) runUser(ctx context.Context, userID string, reels *listening) []followedItem {
+func (p *Pass) runUser(ctx context.Context, userID string, reels *reelPass) []followedItem {
 	start := p.cfg.Now()
 	line := &userPass{userID: userID, level: slog.LevelInfo}
 	p.sendUser(ctx, line, reels)
 
 	attrs := []slog.Attr{
 		slog.String("user_id", userID), slog.String("outcome", line.outcome),
-		slog.Int("selected", line.selected), slog.Int("listened", line.listened), slog.Int("submitted", line.submitted),
+		slog.Int("selected", line.selected), slog.Int("listened", line.listened), slog.Int("looked", line.looked),
+		slog.Int("submitted", line.submitted),
 		slog.Int("images_without_copy", line.imagesWithoutCopy), slog.Int64("body_bytes", line.bodyBytes),
 		slog.Int64("duration_ms", p.cfg.Now().Sub(start).Milliseconds()),
 	}
@@ -315,9 +318,9 @@ func (p *Pass) runUser(ctx context.Context, userID string, reels *listening) []f
 	return line.followed
 }
 
-// sendUser runs the guards, the selection, the listening to the reels, the request building, the
+// sendUser runs the guards, the selection, the step of the reels, the request building, the
 // submission and the send of userID, filling line.
-func (p *Pass) sendUser(ctx context.Context, line *userPass, reels *listening) {
+func (p *Pass) sendUser(ctx context.Context, line *userPass, reels *reelPass) {
 	userID := line.userID
 	fail := func(outcome string, level slog.Level, err error) {
 		line.outcome, line.level, line.err = outcome, level, err
@@ -369,12 +372,16 @@ func (p *Pass) sendUser(ctx context.Context, line *userPass, reels *listening) {
 		return
 	}
 
-	// The voice of the reels, one at a time, then the budget again, which they spent (RG-81, RG-106).
-	// The requests read the transcripts in the store.
-	if p.cfg.Voice != nil {
+	// The voice and the screen of the reels, one reel at a time, then the budget again, which they
+	// spent (RG-81, RG-106, RG-107). The requests read the transcripts and the screen texts in the store.
+	if p.cfg.Reels != nil {
 		for _, item := range queue {
-			if reels.listen(ctx, userID, item) {
+			heard, looked := reels.run(ctx, userID, item)
+			if heard {
 				line.listened++
+			}
+			if looked {
+				line.looked++
 			}
 		}
 		if err := ctx.Err(); err != nil {

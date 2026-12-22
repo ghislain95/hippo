@@ -75,14 +75,19 @@ export function categoryActions(
   );
 }
 
-/** The gestures of a content type: only a proposed type is accepted or merged (RG-72). */
+/**
+ * The gestures of a content type (RG-72): one with its own template is only edited; another is
+ * merged when another type exists, and deleted when the copy sees it without item (the server, which
+ * counts the items of every user, decides in the end).
+ */
 export function typeActions(type: ContentType, types: ContentType[], pending = false): MenuEntry[] {
-  const proposed = type.status === 'proposed';
+  const removable = !type.has_template;
   return menu(
     [
-      proposed && 'accept',
-      'rename',
-      proposed && typeMergeTargets(type, types).length > 0 && 'merge',
+      type.status === 'proposed' && 'accept',
+      'edit',
+      removable && typeMergeTargets(type, types).length > 0 && 'merge',
+      removable && type.item_count === 0 && 'delete',
     ],
     pending,
   );

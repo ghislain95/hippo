@@ -21,6 +21,10 @@ type Reel struct {
 	VideoURL string
 	// Blocked tells that its video is blocked by copyright: none is given.
 	Blocked bool
+	// CoverURL is the address of its cover (display_url), "" for a made-up one; NoCover leaves it
+	// out.
+	CoverURL string
+	NoCover  bool
 }
 
 // ReelMedia is the shortcode_media object of r, as a map, so that a test can give a field another
@@ -50,6 +54,12 @@ func ReelMedia(r Reel) map[string]any {
 			"id": "987654321", "username": "example.user", "is_verified": false,
 			"profile_pic_url": "https://scontent.cdninstagram.example/profile.jpg", "edge_followed_by": map[string]any{"count": 6789},
 		},
+	}
+	if r.CoverURL != "" {
+		media["display_url"] = r.CoverURL
+	}
+	if r.NoCover {
+		delete(media, "display_url")
 	}
 	if r.Seconds != nil {
 		media["video_duration"] = r.Seconds
