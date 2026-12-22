@@ -40,8 +40,8 @@ Tests first: each scenario is one test, written, seen failing, then made to pass
 
 ## 6. Integration checks
 
-- [ ] 6.1 `make check` green; `git diff` of `infra/`, `app/package.json` and `backend/go.mod` empty.
-- [ ] 6.2 `code-reviewer` on the whole diff, findings settled; `/opsx:verify`: every scenario of the deltas named by a test.
-- [ ] 6.3 `main` merged into the branch; the numbers of the migration and of the contract checked against `main` and the open pull requests.
-- [ ] 6.4 `/opsx:archive` and the post-archive steps (E9-08 done, Purpose of `content-type-management`, `graphify update .`), committed as `chore(content-type-create)`.
-- [ ] 6.5 `/dod-check` passes (make check green, definition of done in docs/dev/workflow.md)
+- [x] 6.1 `make check` green; `git diff` of `infra/`, `app/package.json` and `backend/go.mod` empty.
+- [x] 6.2 `code-reviewer` on the whole diff, findings settled; `/opsx:verify`: every scenario of the deltas named by a test.
+- [x] 6.3 `main` merged into the branch; the numbers of the migration and of the contract checked against `main` and the open pull requests.
+- [x] 6.4 `/opsx:archive` and the post-archive steps (E9-08 done, Purpose of `content-type-management`, `graphify update .`), committed as `chore(content-type-create)`.
+- [x] 6.5 `/dod-check` passes (make check green, definition of done in docs/dev/workflow.md)

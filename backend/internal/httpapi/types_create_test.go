@@ -12,9 +12,9 @@ import (
 )
 
 // The tests of this file and of types_delete_test.go follow
-// openspec/changes/content-type-create/specs/content-type-management/spec.md: one subtest per
-// scenario, named after it, grouped by requirement. The scenarios of an answer of the AI are in
-// internal/analysis (created_type_test.go).
+// openspec/specs/content-type-management/spec.md: one subtest per scenario, named after it, grouped
+// by requirement. The scenarios of an answer of the AI are in internal/analysis
+// (created_type_test.go).
 
 func (f fixture) postType(t *testing.T, token, body string) *http.Response {
 	t.Helper()
