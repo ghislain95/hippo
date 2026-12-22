@@ -57,3 +57,4 @@ Chaque décision structurante du projet, avec son contexte et les alternatives �
 | [0049](0049-widget-de-l-edition-autonome.md) | Le widget de l'édition lit le serveur lui-même, sans App Group | Accepté | Appli, iOS |
 | [0050](0050-images-des-reels.md) | Les images des reels : décodées sur le NAS en Go, choisies et lues par le modèle d'analyse | Accepté | IA, backend |
 | [0051](0051-reanimated-et-gesture-handler.md) | Reanimated et Gesture Handler pour le mouvement et les gestes | Accepté | Appli |
+| [0055](0055-complement-web-a-part.md) | Compléter une fiche par une recherche sur internet, à part | Accepté, amende 0021 | IA, données |
