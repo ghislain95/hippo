@@ -82,7 +82,7 @@ The screen SHALL show, in a section « Propositions » before the items, every p
 - **THEN** « Sous Tech › Infra & DevOps · 3 éléments » is visible
 
 ### Requirement: The items are listed latest analysis first, with their category, type and tags from the copy
-The screen SHALL list, in a section « Rangés cette nuit », every item of the review in the order answered, each with its category path, title, site and type name, and tags, and the badge « Proposée » on a proposed category or « Proposé » on a proposed type. The names and the classification SHALL be those the copy holds for the item, following each sync; an item the copy does not hold yet is shown as the review answered it, with the names the copy holds (RG-70, RG-73, ADR-0035).
+The screen SHALL list, in a section « Rangés cette nuit », every item of the review in the order answered, each with its category path, « Aussi dans » and the names of its other categories when there are some, title, site and type name, and tags, and the badge « Proposée » on a proposed category or « Proposé » on a proposed type. The names and the classification SHALL be those the copy holds for the item, following each sync; an item the copy does not hold yet is shown as the review answered it, with the names the copy holds (RG-50, RG-70, RG-73, ADR-0035).
 
 #### Scenario: Items are listed in the order of the review with their names
 - **GIVEN** a copy holding the items Helm (in Kubernetes under Infra & DevOps, type Tuto, tags `kubernetes` and `helm`, site helm.sh) and Tarte tatin (in Cuisine, type Recette), and a review answering Helm then Tarte tatin
@@ -113,6 +113,11 @@ The screen SHALL list, in a section « Rangés cette nuit », every item of the 
 - **GIVEN** the review screen showing Helm
 - **WHEN** Helm's card is pressed
 - **THEN** Helm is shown in the Aujourd'hui tab, and going back shows the review screen
+
+#### Scenario: The other categories of an item are named in the review
+- **GIVEN** a copy holding Helm in Kubernetes, and in Dev as another category, and a review answering Helm
+- **WHEN** the review screen is shown
+- **THEN** Helm's card shows « Infra & DevOps › Kubernetes » and « Aussi dans Dev »
 
 ### Requirement: Accepting a proposal is one gesture that stays shown
 « Accepter » SHALL write the status `active` at once, without confirmation; once the server answered `200`, the proposal SHALL stay in place, in green, with « ✓ Acceptée » for a category or « ✓ Accepté » for a type, and without its buttons, until the screen is left (RG-72, RG-73).
@@ -305,7 +310,7 @@ No log line of the app SHALL hold a title, a category, type or tag name, a propo
 - **THEN** no console output holds `Tarte tatin`, `Pâtisserie`, `Desserts` nor the `reviewed_until`
 
 ### Requirement: An item of the review can be corrected from its context menu
-A long press on an item of « Rangés cette nuit » SHALL open its native menu with « Ouvrir » and « Corriger… », offered to VoiceOver as actions of its card too. « Ouvrir » SHALL do what a touch does; « Corriger… » SHALL open the item's Corriger sheet above the review, whose writes are queued, with or without network. Back on the review, the review shown MUST NOT be read again and the card SHALL show the item as the copy holds it with its pending writes (RG-60, RG-71, RG-73, RG-102).
+A long press on an item of « Rangés cette nuit » SHALL open its native menu with « Ouvrir » and « Corriger… », offered to VoiceOver as actions of its card too. « Ouvrir » SHALL do what a touch does; « Corriger… » SHALL open the item's Corriger sheet above the review, whose category choice has the tree and the gestures of « Ranger » (`item-fiche`), and whose writes are queued, with or without network. Back on the review, the review shown MUST NOT be read again and the card SHALL show the item as the copy holds it with its pending writes (RG-50, RG-60, RG-71, RG-73, RG-102).
 
 #### Scenario: The menu of an item offers Ouvrir and Corriger
 - **GIVEN** the review screen showing Helm
@@ -329,8 +334,8 @@ A long press on an item of « Rangés cette nuit » SHALL open its native menu w
 
 #### Scenario: A correction is sent and shown on the card
 - **GIVEN** the Corriger sheet of Helm, id H, opened from the review, and a server that accepts writes
-- **WHEN** its category is changed to Cuisine and « OK » is pressed
-- **THEN** the review screen is shown, Helm's card shows « Cuisine » without « Proposée », the server received `PATCH /api/items/H` with the body `{"category_id":<Cuisine>}`, and one `GET /api/review` in all
+- **WHEN** Kubernetes is unchecked, Cuisine checked and « OK » pressed
+- **THEN** the review screen is shown, Helm's card shows « Cuisine » without « Proposée », the server received `PATCH /api/items/H` with the body `{"category_id":<Cuisine>,"secondary_category_ids":[]}`, and one `GET /api/review` in all
 
 #### Scenario: A correction without network is shown at once and sent later
 - **GIVEN** the review screen showing Helm, and a server that no longer answers
@@ -341,3 +346,8 @@ A long press on an item of « Rangés cette nuit » SHALL open its native menu w
 - **GIVEN** the review screen showing an item checked Privé after its analysis
 - **WHEN** « Corriger… » is chosen in its menu, its tags changed, and « OK » pressed
 - **THEN** the server received `PATCH /api/items/<id>` with its new tags, and nothing else was sent
+
+#### Scenario: The main category is exchanged from the review
+- **GIVEN** the Corriger sheet of Helm, id H, in Kubernetes, opened from the review
+- **WHEN** Cuisine is checked, « En principale » pressed on it, and « OK » pressed
+- **THEN** Helm's card shows « Cuisine » and « Aussi dans Kubernetes », and the server received one `PATCH /api/items/H` with the body `{"category_id":<Cuisine>,"secondary_category_ids":[<Kubernetes>]}`

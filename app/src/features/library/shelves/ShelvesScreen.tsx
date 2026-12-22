@@ -3,6 +3,7 @@ import { useMemo } from 'react';
 import { View } from 'react-native';
 
 import { ToSendBlock } from '@/features/capture/ToSendBlock';
+import { useUnfolded } from '@/features/classification/tree/useUnfolded';
 import { ActiveFilters } from '@/features/library/ActiveFilters';
 import { hasFilter, hasSearch } from '@/features/library/filters';
 import { ItemList } from '@/features/library/ItemList';
@@ -22,7 +23,6 @@ import { useTheme } from '@/ui/theme/useTheme';
 import { ShelvesContent } from './ShelvesContent';
 import { useLeavingSearchBar } from './useLeavingSearchBar';
 import { useShelves } from './useShelves';
-import { useUnfolded } from './useUnfolded';
 
 /**
  * The library opens on its shelves (RG-131). While a text is searched, the results of the whole

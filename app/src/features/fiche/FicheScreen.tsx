@@ -261,6 +261,7 @@ function FicheContent({
         entry={entry}
         showPending={offline && entry.pendingCount > 0}
         readLabel={withFiche && item.read_status === 'in_progress' ? readLabel(percent) : null}
+        onOpenSheet={onOpenSheet}
         onLayout={onHeaderLayout}
       />
       <WritePending

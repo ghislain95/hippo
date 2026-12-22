@@ -163,6 +163,34 @@ func TestEdit(t *testing.T) {
 		}
 	})
 
+	t.Run("more than 50 other categories are a validation error, before the store", func(t *testing.T) {
+		e := newEnv(t)
+		item := e.capture(t, linkItem())
+		var validation *editing.ValidationError
+		ids := slices.Repeat([]int64{999999}, 51) // an unknown one: the store would refuse it
+		_, err := e.svc.Edit(ctx, e.user, item.ID, editing.Patch{SecondaryCategoryIDs: &ids})
+		if !errors.As(err, &validation) || validation.Field != "secondary_category_ids" {
+			t.Errorf("err = %v, want a ValidationError of secondary_category_ids", err)
+		}
+		ids = ids[:50]
+		if _, err := e.svc.Edit(ctx, e.user, item.ID, editing.Patch{SecondaryCategoryIDs: &ids}); !errors.Is(err, store.ErrUnknownCategory) {
+			t.Errorf("50 ids: err = %v, want the store to answer", err)
+		}
+	})
+
+	t.Run("another category whose id is below 1 is a validation error, before the store", func(t *testing.T) {
+		e := newEnv(t)
+		item := e.capture(t, linkItem())
+		for _, id := range []int64{0, -1} {
+			var validation *editing.ValidationError
+			// The unknown one before it: the store would refuse it first.
+			_, err := e.svc.Edit(ctx, e.user, item.ID, editing.Patch{SecondaryCategoryIDs: &[]int64{999999, id}})
+			if !errors.As(err, &validation) || validation.Field != "secondary_category_ids" {
+				t.Errorf("id %d: err = %v, want a ValidationError of secondary_category_ids", id, err)
+			}
+		}
+	})
+
 	t.Run("annotations and note are trimmed, blank clears them", func(t *testing.T) {
 		e := newEnv(t)
 		item := e.capture(t, linkItem())

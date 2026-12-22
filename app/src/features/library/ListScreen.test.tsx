@@ -1,6 +1,6 @@
 // The lists of the library (library delta of library-shelves), on the app's real routes.
 import { router } from 'expo-router';
-import { act, isHiddenFromAccessibility, screen } from 'expo-router/testing-library';
+import { act, isHiddenFromAccessibility, screen, within } from 'expo-router/testing-library';
 
 import { anAnalysedItem, plain, techArticleFiche } from '@/features/fiche/__fixtures__/fiche';
 import {
@@ -310,6 +310,33 @@ describe('The page of a category says what the category is', () => {
     expect(list().getByText('Rien ici')).toBeVisible();
     expect(listedTitles()).toEqual([]);
   });
+});
+
+test('On the page of another category a row keeps its main one', async () => {
+  const item = anItem({
+    title: 'Un agent pour son infra',
+    site_name: 'spring.io',
+    reading_minutes: null,
+    category_id: 7,
+    secondary_category_ids: [8],
+  });
+  await showList(
+    {
+      content: {
+        categories: [
+          aCategory(7, 'IA', { icon: 'code', display_icon: 'code' }),
+          aCategory(8, 'Infra'),
+        ],
+        items: [item],
+      },
+    },
+    { kind: 'category', id: 8, name: 'Infra' },
+  );
+
+  expect(within(list().getByTestId('page-summary')).getByText('1 élément')).toBeVisible();
+  const row = list().getByRole('button', { name: /^Un agent pour son infra, IA, / });
+  expect(categoryIconIn(row)?.symbol).toBe('chevron.left.forwardslash.chevron.right');
+  expect(within(row).getByText('IA · spring.io')).toBeVisible();
 });
 
 describe('The page of a category narrows to one of its subcategories', () => {

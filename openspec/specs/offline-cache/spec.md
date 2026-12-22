@@ -239,7 +239,7 @@ The copy SHALL list its items newest capture first (`created_at`, then `id`, bot
 - **THEN** it holds the items of 2026-11-03, 2026-11-02 and 2026-11-01, in that order, and no request was sent
 
 ### Requirement: Filters select items and combine
-The list SHALL filter by content type key, by category with every category below it, by tags (every one required), by read status, by pinned, by « has a fiche » and by À trier (no category); filters SHALL combine with each other and with the search. A filter on a type, category or tag absent from the copy SHALL answer an empty list (RG-13, RG-51, RG-96).
+The list SHALL filter by content type key, by category with every category below it, an item being in each of its categories, by tags (every one required), by read status, by pinned, by « has a fiche » and by À trier (no category); filters SHALL combine with each other and with the search. A filter on a type, category or tag absent from the copy SHALL answer an empty list (RG-13, RG-50, RG-51, RG-96).
 
 #### Scenario: A category filter includes its subcategories
 - **GIVEN** an item in root category Dev, one in its subcategory Java & Spring and one in Cuisine
@@ -284,6 +284,11 @@ The list SHALL filter by content type key, by category with every category below
 - **GIVEN** Tech, Dev under it and Java & Spring under Dev, with one item in each, and one item in Cuisine
 - **WHEN** the list is filtered on Dev, then on Tech
 - **THEN** it holds the items of Dev and Java & Spring, then those of the three
+
+#### Scenario: A category filter finds the items it is another category of
+- **GIVEN** Tech with Infra under it, an item in IA and in Infra as another category, and an item in IA only
+- **WHEN** the list is filtered on Infra, on Tech, then on IA
+- **THEN** it holds the first item, once, with the category IA; the same; then both
 
 ### Requirement: The search matches every word from its start, ignoring case and accents
 A search SHALL find the items where each word of the query appears in the title, the fiche, the capture note, the annotations or the tag names, as a whole word or as the start of a word, ignoring case and accents; private items SHALL be found (RG-11, RG-78, RG-95, RG-97).
@@ -361,7 +366,7 @@ A change of an item's title, fiche, capture note, annotations or tags, a tag ren
 - **THEN** no item is found
 
 ### Requirement: Categories, types and tags carry counts computed from the copy
-The copy SHALL give the categories as a tree of any depth, every category of the copy exactly once, the content types and the tags, each with the number of live items of the copy: a category counts its own items and those of every category below it; the counts sent by the server are not used. Categories that the pages applied so far leave under each other SHALL be given too (RG-51, RG-57, RG-58, ADR-0035).
+The copy SHALL give the categories as a tree of any depth, every category of the copy exactly once, the content types and the tags, each with the number of live items of the copy: a category counts the items in it, as their main category or another one, and in every category below it, each item once; the counts sent by the server are not used. Categories that the pages applied so far leave under each other SHALL be given too (RG-50, RG-51, RG-57, RG-58, ADR-0035).
 
 #### Scenario: A category counts the items of its subcategories
 - **GIVEN** a root category with one item, and its subcategory with two items
@@ -393,6 +398,11 @@ The copy SHALL give the categories as a tree of any depth, every category of the
 - **WHEN** the categories are read, then the sync ends and they are read again
 - **THEN** Dev and Tech are both given, once each, with their counts, then Tech is under Dev, a root
 
+#### Scenario: An item in several categories counts once in each and above them
+- **GIVEN** Tech with Dev and IA under it, and Cuisine; an item in Dev, and in IA and Cuisine as other categories; an item in Dev only
+- **WHEN** the categories are read
+- **THEN** Tech counts 2, Dev 2, IA 1 and Cuisine 1
+
 ### Requirement: A category's colour is its own, else that of the nearest category above
 The copy SHALL give each category the colour to show: its own colour; else that of the nearest category above it in the copy that has one; else the `display_color` the server sent for the highest category above it in the copy, itself when there is none. A category recoloured or uncoloured thus changes those below it without the server rewriting them (RG-59).
 
@@ -422,7 +432,7 @@ The copy SHALL give each category the colour to show: its own colour; else that 
 - **THEN** Dev and Java & Spring are `#AA0000`, IA and Modèles `#123456`
 
 ### Requirement: Only rows still in the copy name, filter and index an item
-An item's category, content type and tags SHALL count, for the filters, the names given and the search, only while that category, type or tag is in the copy; a tag received or removed SHALL be reflected by the next search on every item carrying it. An item whose category was removed SHALL be neither in À trier nor under any category filter. Only the name of a new tag of a pending write is searched and named before the copy holds it (RG-58, RG-95, RG-96, RG-102, ADR-0035).
+An item's categories, content type and tags SHALL count, for the filters, the names given and the search, only while that category, type or tag is in the copy; a tag received or removed SHALL be reflected by the next search on every item carrying it. An item whose main category was removed SHALL not be in À trier, and be found under its other categories only. Only the name of a new tag of a pending write is searched and named before the copy holds it (RG-58, RG-95, RG-96, RG-102, ADR-0035).
 
 #### Scenario: A removed tag no longer finds nor filters its items
 - **GIVEN** an item tagged `helm` and `kubernetes`
@@ -438,6 +448,11 @@ An item's category, content type and tags SHALL count, for the filters, the name
 - **GIVEN** an item in Cuisine
 - **WHEN** a sync answers the tombstone of Cuisine, then the list is filtered on À trier
 - **THEN** the item is not listed, and it is still listed without filter
+
+#### Scenario: An item whose main category was removed stays in the others
+- **GIVEN** an item in Cuisine, and in Maison as another category
+- **WHEN** a sync answers the tombstone of Cuisine
+- **THEN** the filter on Maison lists the item, Maison counts it, and À trier does not list it
 
 ### Requirement: An item is read complete from the copy
 The copy SHALL give an item by its id as the complete `Item` the server answered, its fiche included, and nothing for an id it does not hold; a pending write of the queue (`offline-writes`) MUST NOT change this `Item`, which only a sync writes (ADR-0018, ADR-0035).
@@ -526,7 +541,7 @@ The copy SHALL give as the item to resume the item in progress whose `read_progr
 - **THEN** there is none
 
 ### Requirement: An item is read with the names the copy holds
-The copy SHALL give an item by its id with its category (name, those above it, colour, icon), its content type name and its tags as the list gives them, and nothing for an id it does not hold (RG-130, ADR-0035).
+The copy SHALL give an item by its id with its main category (name, those above it, colour, icon), the names of its other categories in the order of the tree, its content type name and its tags as the list gives them, and nothing for an id it does not hold (RG-50, RG-130, ADR-0035).
 
 #### Scenario: An item is read with its category and type names
 - **GIVEN** a recipe in Cuisine
@@ -536,6 +551,11 @@ The copy SHALL give an item by its id with its category (name, those above it, c
 #### Scenario: An unknown id has no names
 - **WHEN** an id the copy does not hold is read with its names
 - **THEN** there is none
+
+#### Scenario: An item is read with its other categories
+- **GIVEN** an item in IA, and in Dev, Infra and a category the copy does not hold as other categories, Infra arranged before Dev
+- **WHEN** it is read with its names
+- **THEN** its category is IA and its other categories are Infra, then Dev
 
 ### Requirement: The copy keeps each item's analysis date
 The copy SHALL keep, for each item, the instant of its `analyzed_at` as the last page holding it answered it, none for an item never analysed, replaced by every later row of the item, in the live copy and in the copy a full sync fills (RG-70, RG-97, ADR-0035).
@@ -617,7 +637,7 @@ The copy SHALL give, when its review date is known, the number of its items whos
 - **THEN** there are none
 
 ### Requirement: The copy lists, filters, counts and searches an item with its pending writes
-The list, the filters, the counts, the search and the names given for an item SHALL take its pending writes into account, as if the server had already accepted them: pin, annotations, read status and position, content type, category and tags (RG-77, RG-78, RG-95, RG-96, RG-102).
+The list, the filters, the counts, the search and the names given for an item SHALL take its pending writes into account, as if the server had already accepted them: pin, annotations, read status and position, content type, categories and tags (RG-77, RG-78, RG-95, RG-96, RG-102).
 
 #### Scenario: A pending write is listed, filtered, counted and searched
 - **GIVEN** a copy holding an item in Dev, not pinned, without annotations
@@ -628,6 +648,16 @@ The list, the filters, the counts, the search and the names given for an item SH
 - **GIVEN** a copy holding an item of type Article technique, tagged `java`
 - **WHEN** its type is set to Tuto and its tags to `java` and `go` without network, `go` being a tag of the copy
 - **THEN** the item read with its names has the type name « Tuto » and the tags `go` and `java`
+
+#### Scenario: Pending categories are filtered and counted
+- **GIVEN** a copy holding an item in IA, and in Infra as another category
+- **WHEN** it is filed in Dev with IA as its other category, without network
+- **THEN** Dev and IA list and count it, and Infra does neither
+
+#### Scenario: A pending write of an older app changes the main category only
+- **GIVEN** a queue holding a write of an older app, `{"category_id":<Infra>}` alone, for an item in IA, and in Infra and Dev as other categories
+- **WHEN** the copy is opened
+- **THEN** the item is shown in Infra, with Dev as its only other category
 
 ### Requirement: A sync keeps the pending writes shown
 Every page a sync applies to the live copy, and the replacement of the copy at the end of a full sync, SHALL show again the pending writes of the items they bring, and keep each item's analysis date as the server answered it (RG-97, RG-98, RG-102, ADR-0035).
@@ -1023,3 +1053,16 @@ A copy filled by an app older than the covers SHALL give its lists the covers of
 - **WHEN** the app of today opens each, and the second one syncs
 - **THEN** the lists of the first show that cover alone, before any sync, and its token is kept
 - **AND** the second one resumes at its cursor, and its lists show the cover of its first page
+
+### Requirement: A copy made before the other categories gets them without a full sync
+A copy of an older version SHALL be migrated with the other categories its stored items already carry, none for the others, keeping its rows, its token and an interrupted full sync (RG-50, RG-97).
+
+#### Scenario: A copy of version 10 is migrated with the other categories it received
+- **GIVEN** a copy of version 10 with token T1, holding an item answered by a newer server with IA and Infra as another category, and an item answered by an older server without the member
+- **WHEN** the copy is opened, then the app syncs with a server that answers no row
+- **THEN** the sync sent T1, Infra lists and counts the first item, and the second has no other category
+
+#### Scenario: A full sync interrupted under version 10 keeps the other categories
+- **GIVEN** a copy of version 10 with a full sync interrupted after a page holding an item in IA, and in Infra as another category
+- **WHEN** the copy is opened, then the full sync ends
+- **THEN** Infra lists the item

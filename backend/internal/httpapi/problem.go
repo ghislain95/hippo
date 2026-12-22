@@ -28,6 +28,7 @@ const (
 	problemTypeInvalidTag         = "urn:hippo:problem:invalid-tag"
 	problemTypeTooManyTags        = "urn:hippo:problem:too-many-tags"
 	problemTypeUnknownCategory    = "urn:hippo:problem:unknown-category"
+	problemTypeNoMainCategory     = "urn:hippo:problem:no-main-category"
 	problemTypeUnknownContentType = "urn:hippo:problem:unknown-content-type"
 	problemTypeUnknownTag         = "urn:hippo:problem:unknown-tag"
 

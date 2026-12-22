@@ -30,6 +30,17 @@ export type CategoryRow = {
 export type StoredCategory = Omit<Category, 'icon' | 'display_icon' | 'position'> &
   Partial<Pick<Category, 'icon' | 'display_icon' | 'position'>>;
 
+/**
+ * The categories of the items, for their numbers: how many items are in one category only, by
+ * category, then the categories of each of the others (secondary-categories design D6).
+ */
+export type Filed = {
+  single: ReadonlyMap<number, number>;
+  several: readonly (readonly number[])[];
+};
+
+const NOTHING_FILED: Filed = { single: new Map(), several: [] };
+
 /** What is shown of a category without any icon, nor above it (RG-130). */
 const DEFAULT_ICON: Category['display_icon'] = 'folder';
 
@@ -58,11 +69,11 @@ export function bySiblingOrder(
  *
  * Each category has the colour and the icon to show (its own, else that of the nearest category
  * above with one, else what the server sent for the highest, RG-59, RG-130) and the number of items
- * in it and below it, from `own`, the number directly in each.
+ * in it and below it, each counted once (RG-51), from `filed`.
  */
 export function categoryTree(
   rows: readonly CategoryRow[],
-  own: ReadonlyMap<number, number> = new Map(),
+  filed: Filed = NOTHING_FILED,
 ): CategoryNode[] {
   const byId = new Map(rows.map((row) => [row.id, row]));
   const parentOf = (row: CategoryRow) =>
@@ -98,7 +109,10 @@ export function categoryTree(
       icon: stored.icon ?? null,
       position: stored.position ?? null,
       ...display,
-      item_count: subcategories.reduce((sum, sub) => sum + sub.item_count, own.get(row.id) ?? 0),
+      item_count: subcategories.reduce(
+        (sum, sub) => sum + sub.item_count,
+        filed.single.get(row.id) ?? 0,
+      ),
       subcategories,
     };
   };
@@ -109,7 +123,31 @@ export function categoryTree(
       tree.push(nodeOf(firstOfLoop(row, parentOf), null));
     }
   }
+  countSeveral(tree, filed.several);
   return tree.sort(bySiblingOrder);
+}
+
+/**
+ * Adds the items in several categories to the numbers of a tree just built: one to each of their
+ * categories and to each above them, once.
+ */
+function countSeveral(tree: readonly CategoryNode[], several: Filed['several']): void {
+  const rows = flattenTree(tree);
+  const nodes = new Map(rows.map(({ category }) => [category.id, category]));
+  const pathIds = new Map(
+    rows.map(({ category, parents }) => [
+      category.id,
+      [...parents.map(({ id }) => id), category.id],
+    ]),
+  );
+  for (const ids of several) {
+    for (const id of new Set(ids.flatMap((own) => pathIds.get(own) ?? []))) {
+      const node = nodes.get(id);
+      if (node !== undefined) {
+        node.item_count += 1;
+      }
+    }
+  }
 }
 
 /** The category of smallest id in the loop found going up from a row no root reaches. */

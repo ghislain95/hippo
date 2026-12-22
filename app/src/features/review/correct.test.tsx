@@ -91,8 +91,12 @@ function acceptsWrites(app: App, item: Item): void {
 
 const sheet = () => within(screen.getByTestId('correct-sheet'));
 const row = (label: string) => sheet().getByRole('button', { name: new RegExp(`^${label}, `) });
-const choice = (testID: string, name: string) =>
-  within(screen.getByTestId(testID)).getByRole('button', { name: new RegExp(`^${name}, `) });
+const typeChoice = (name: string) =>
+  within(screen.getByTestId('type-choices')).getByRole('button', {
+    name: new RegExp(`^${name}, `),
+  });
+/** The box of a category, or its whole row when it has no subcategory. */
+const box = (name: string) => sheet().getByRole('checkbox', { name: new RegExp(`^${name}(, |$)`) });
 const ok = () => press(screen.getByRole('button', { name: 'OK' }));
 const reviewReads = (app: App) => requested(app).filter(([method]) => method === 'GET');
 
@@ -139,7 +143,9 @@ describe('An item of the review can be corrected from its context menu', () => {
     await chooseAction(itemRow('Helm'), 'Corriger…');
     await settle();
     await press(row('Catégorie'));
-    await press(choice('category-choices', 'Cuisine'));
+    await press(box('Kubernetes'));
+    await press(box('Cuisine'));
+    await press(screen.getByRole('button', { name: 'Corriger' }));
 
     await press(screen.getByRole('button', { name: 'Annuler' }));
     await settle();
@@ -159,15 +165,45 @@ describe('An item of the review can be corrected from its context menu', () => {
     await settle();
 
     await press(row('Catégorie'));
-    await press(choice('category-choices', 'Cuisine'));
+    await press(box('Kubernetes'));
+    await press(box('Cuisine'));
     await ok();
     await settle();
 
     expect(app.pathname()).toBe('/review');
     expect(within(itemRow('Helm')).getByText('Cuisine')).toBeVisible();
     expect(within(itemRow('Helm')).queryByText('Proposée')).toBeNull();
-    expect(sentWrites(app)).toEqual([['PATCH', `/api/items/${helm.id}`, { category_id: CUISINE }]]);
+    expect(sentWrites(app)).toEqual([
+      ['PATCH', `/api/items/${helm.id}`, { category_id: CUISINE, secondary_category_ids: [] }],
+    ]);
     expect(reviewReads(app)).toEqual([['GET', '/api/review']]);
+  });
+
+  test('The main category is exchanged from the review', async () => {
+    const app = await showItem();
+    acceptsWrites(app, {
+      ...helm,
+      category_id: CUISINE,
+      secondary_category_ids: [KUBERNETES],
+    });
+    await chooseAction(itemRow('Helm'), 'Corriger…');
+    await settle();
+
+    await press(row('Catégorie'));
+    await press(box('Cuisine'));
+    await press(sheet().getByRole('button', { name: 'En principale, Cuisine' }));
+    await ok();
+    await settle();
+
+    expect(within(itemRow('Helm')).getByText('Cuisine')).toBeVisible();
+    expect(within(itemRow('Helm')).getByText('Aussi dans Kubernetes')).toBeVisible();
+    expect(sentWrites(app)).toEqual([
+      [
+        'PATCH',
+        `/api/items/${helm.id}`,
+        { category_id: CUISINE, secondary_category_ids: [KUBERNETES] },
+      ],
+    ]);
   });
 
   test('A correction without network is shown at once and sent later', async () => {
@@ -179,7 +215,7 @@ describe('An item of the review can be corrected from its context menu', () => {
     await chooseAction(itemRow('Helm'), 'Corriger…');
     await settle();
     await press(row('Type'));
-    await press(choice('type-choices', 'Article technique'));
+    await press(typeChoice('Article technique'));
     await ok();
     await settle();
 

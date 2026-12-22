@@ -68,6 +68,10 @@ export { ITEM_GONE as GONE } from '@/ui/itemGone';
 export const headerTexts = {
   /** An item without category, as its card says (RG-13, G3). */
   unsorted: 'À trier',
+  /** An item without type; what VoiceOver reads before the categories and before the type. */
+  chooseType: 'Choisir un type',
+  file: 'Ranger',
+  type: 'Type',
   pinned: 'Épinglé',
   private: 'Privé',
 } as const;

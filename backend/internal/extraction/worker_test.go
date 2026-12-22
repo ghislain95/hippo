@@ -1913,20 +1913,6 @@ func TestPDFExtractionWorker(t *testing.T) {
 		}
 	})
 
-	t.Run("PDF too heavy to read", func(t *testing.T) {
-		h := newHarness(t)
-		const heavy, next = "https://example.com/docs/lourd.pdf", "https://blog.example.com/after"
-		h.web.page(next, "text/html", fixture(t, "article.html"))
-		item := h.extractPDF(heavy, hugeStringPDF())
-		assertPDFFallback(t, h, item, "lourd", "example.com")
-		if !strings.Contains(h.logs.String(), `"reason":"too_large"`) {
-			t.Errorf("logs do not tell the memory limit:\n%s", h.logs.String())
-		}
-		after := h.captureLink(next, false)
-		h.waitPass()
-		assertExtracted(t, h.item(h.owner, after.ID), "full")
-	})
-
 	// Requirement: Links left waiting as PDFs are picked up.
 
 	t.Run("Link left waiting as a PDF is extracted", func(t *testing.T) {
@@ -1995,6 +1981,22 @@ func TestPDFExtractionWorkerSerial(t *testing.T) {
 	// Requirement: A PDF that cannot be read falls back.
 
 	article, _ := pdftest.Article("", 2, 300)
+
+	// Here, since the reading must reach its memory limit before its deadline, whatever the other
+	// tests take of the machine.
+	t.Run("PDF too heavy to read", func(t *testing.T) {
+		h := newHarness(t)
+		const heavy, next = "https://example.com/docs/lourd.pdf", "https://blog.example.com/after"
+		h.web.page(next, "text/html", fixture(t, "article.html"))
+		item := h.extractPDF(heavy, hugeStringPDF())
+		assertPDFFallback(t, h, item, "lourd", "example.com")
+		if !strings.Contains(h.logs.String(), `"reason":"too_large"`) {
+			t.Errorf("logs do not tell the memory limit:\n%s", h.logs.String())
+		}
+		after := h.captureLink(next, false)
+		h.waitPass()
+		assertExtracted(t, h.item(h.owner, after.ID), "full")
+	})
 
 	t.Run("PDF whose structure loops", func(t *testing.T) {
 		for name, doc := range map[string]pdftest.Doc{
