@@ -1,0 +1,160 @@
+# Design
+
+## Context
+
+`proposal.md` says why, ADR-0052 the structuring choice; `docs/metier.md` wins. This change comes after `content-type-create` (migration 00032, contract 0.23.0). Where the category of an item lives today:
+
+- **Server**: `items.category_id`. Read by `store/edit.go`, `results.go`, `reading.go` (`listQuery`), `sync.go` (`syncCategoriesSelect`, already a count over the subtree), `export.go`, `review.go`; written by `edit.go`, `results.go`, `category_merge.go`, `delete.go`; guarded by `category_edit.go` (deletion) and the purge.
+- **App**: column `items.category_id` of the copy, `selectionOf` (filter), `listCategoryRows` and `categoryTree`, which **sums** the numbers of the subcategories: wrong as soon as an item is in two of them. `overlay.ts` applies the pending writes. `CategoryTree`, `ShelfRow` and `useUnfolded` draw and unfold the shelves; `CorrectSheet` has its own flat list, `CategorySheet`.
+
+## Goals / Non-Goals
+
+**Goals:** one source for « the categories of an item » on each side, so that numbers, filters and lists cannot disagree; one unfolding tree in the app; every existing row right without being rewritten.
+
+**Non-Goals:** those of the proposal.
+
+## What it touches
+
+- **Contract** 0.23.0 → 0.24.0: `secondary_category_ids` on `Item` and `ItemSummary` (required, ascending, `[]` without any) and on `ItemPatch` (`maxItems: 50`); texts of `category_id`, of the `category` filter, of `CorrectedField` and of the table of problem types (`no-main-category`).
+- **Migration**: a new file `00033_item_categories.sql`. No migration edited.
+- **Backend**: `internal/store` (new `item_categories.go`; `edit.go`, `reading.go`, `sync.go`, `export.go`, `category_merge.go`, `category_edit.go`, `delete.go`), `internal/editing`, `internal/httpapi` (`items.go`, `reading.go`, `edit.go`, `problem.go`), `internal/export`, `storetest`.
+- **App**: `features/offline` (`schema.ts`, `apply.ts`, `overlay.ts`, `queries.ts`, `categoryTree.ts`, `itemWrites.ts`, `queue/WriteQueue.ts`), `features/classification` (tree brick, `filing.ts`, `FilingSheet.tsx`, `CorrectSheet.tsx`; `CategorySheet.tsx` goes), `features/library/shelves`, `features/fiche/FicheHeader.tsx`, `features/review`, routes `app/filing/[id].tsx` and `app/item-type/[id].tsx`.
+- **Prompt and fiche schemas**: none.
+
+## Decisions
+
+### D1. One table for the others, `category_id` for the main one
+
+```sql
+-- The other categories of an item (RG-50, ADR-0052). The main one is items.category_id.
+CREATE TABLE item_categories (
+    item_id     TEXT    NOT NULL,
+    category_id INTEGER NOT NULL,
+    user_id     TEXT    NOT NULL,
+    PRIMARY KEY (item_id, category_id),
+    FOREIGN KEY (item_id, user_id) REFERENCES items (id, user_id),
+    FOREIGN KEY (category_id, user_id) REFERENCES categories (id, user_id)
+) STRICT, WITHOUT ROWID;
+CREATE INDEX item_categories_category ON item_categories (user_id, category_id);
+```
+
+The model of `item_tags` (00007): the pair of foreign keys refuses a category of another user in the database itself (RG-90). Nothing is copied into it. Invariants, kept by the writers: the main category is never in it; an item without a main category has no row.
+
+`store/item_categories.go` holds its reads and writes: `secondaryCategoriesOf` (one item), `bulkSecondaryCategories` (a page, on the model of `bulkTags`), `replaceSecondaryCategories`. Each statement filters by `user_id`.
+
+### D2. What a PATCH leaves
+
+`ItemEdit` gains `SecondaryCategoryIDs *[]int64`. A pure function gives the result, `(main, others)`:
+
+1. main = the one sent, else the current one;
+2. others = the ones sent, as a set, else the current ones; main is left out;
+3. without a main: others sent and not empty → `ErrNoMainCategory`; else none.
+
+Every id sent is checked first (`checkCategoryOf`, `ErrUnknownCategory`). A result different from the current one, on either side, adds `category` to `user_edited` once and advances the sequence once. `editing` refuses null and more than 50 ids (`400 about:blank`): a bound against an absurd body, not a rule.
+
+An analysis changes nothing here: it writes `category_id` only when `category` is not locked, and until `analysis-prompt-13` an item with others was always corrected by hand, so is always locked.
+
+### D3. Reads: main or other, in the subtree, once
+
+Both filters and the server's count share one form, the subtree being computed once:
+
+```sql
+WITH RECURSIVE under(id) AS (…)
+… i.category_id IN (SELECT id FROM under)
+  OR i.id IN (SELECT ic.item_id FROM item_categories ic WHERE ic.user_id = i.user_id AND ic.category_id IN (SELECT id FROM under))
+```
+
+A condition on `items`, never a join: an item comes and counts once, and the cursor pages, the pinned first and the search do not change. À trier stays `category_id IS NULL`.
+
+### D4. Merge, deletion, purge
+
+- **Merge**: `itemMoves` reads the live items whose main category or one of the others is merged. For each, `into` is applied to the whole, then the rule of D2 (a set, main left out). The item is written once, with one `change_seq`, in the order of the ids, before the tombstones as today. `user_edited` does not change. The reference model of the property tests (`storetest/merges.go`) gets the others too.
+- **Deletion of a category**: `hasItems` also looks at `item_categories` of live items.
+- **Deletion of an item**: its rows go in the same transaction. The purge gets `purgeItemCategories`, and `purgeCategories` one more `NOT EXISTS`.
+
+### D5. Export
+
+One file, in the folder of the main category. `other_categories` comes after `category`, only when there is one: a list of paths in the form the app shows, « IA › Modèles », readable by Obsidian, which does not show lists of lists (unverified). A category gone is left out.
+
+### D6. Copy version 10
+
+`item_categories (item_id, category_id)`, live and `next`, filled from `item` (`$.secondary_category_ids`, absent = none), without the id `items.category_id` holds. It follows `item_tags` everywhere: `createNextCopy`, `tablesOf`, `dropNextCopy`, `replaceCopy`, `writeItemRow`, `deleteItem`, `openCopy`. `summaryOf` carries the member; the names come from the table, as those of the tags.
+
+- **Filter**: `selectionOf` as D3. **Names**: `Names` gains `otherCategories: { id, name }[]`, in the order of the tree.
+- **Numbers**: `categoryTree(rows, filed)`, `filed` being `{ single: Map<id, n>, several: number[][] }`: the items in one category, by category, then the categories of each other item. The first are summed as today; each of the second adds one to the union of its categories and of those above them. « Organiser », which recomputes the tree on its draft, keeps the same function.
+
+### D7. One write for the whole
+
+`setCategory` becomes `setFiling(itemId, { main, others })`, queued under the kind `category` with both members, always. Leaving `secondary_category_ids` out when it is empty would be wrong: a former write may have reached the server without its answer, and the one that replaces it must erase what it left. `overlay.ts` applies the rule of D2; a write queued by an older app, without the member, keeps the others.
+
+### D8. App: one tree, two sheets
+
+- **The brick**: `CategoryTree`, `ShelfRow` and the unfolding of `useUnfolded` move to `features/classification/tree/`. `CategoryTree` takes `rows`, `onToggle`, `onChoose` (a row without subcategory), an optional first row under an unfolded category (« Tout Tech », given by the shelves only), and per row its menu, a control at its left and one at its end; « Nouvelle catégorie » stays with the shelves. `shownRows(tree, unfolded)` is pure. The shelves change neither look nor behaviour; their tests pass unchanged.
+- **`filing.ts`** (pure): a filing is `{ main, others }`, `others` in order. `openFiling` puts them in the order of the tree, the only one known at the opening (the contract gives a set), and leaves out a category the copy no longer holds. `toggle(id)` checks (without a main one it becomes it, else last of the others) or unchecks (the main one gives its place to the first of the others; none left, À trier). `makeMain(id)` exchanges, the former main one first of the others: unchecking the new one brings it back.
+- **`FilingTree`**: the tree with these gestures, controlled (`filing`, `onChange`): the box at the left of the icon, « Principale » or « En principale » at the end. The box of a category that has subcategories is a control of its own, the rest of its row unfolds; another row is one control. Its own unfolded set, starting from the categories above each checked one; checking later neither unfolds nor folds. VoiceOver: role checkbox and its state, « catégorie principale » in the label, « En principale » as an action of the row too.
+- There is no row « À trier »: unchecking everything leads there, and the sheet says it.
+- **« Ranger »** (`FilingSheet`): `FilingTree` whose `onChange` writes at once. The sheet reads the filing once, at the first fresh read of the copy, then holds it: a sync does not move it, and each write starts from what is on the screen.
+- **« Corriger »**: `FilingTree` on its draft, written by « OK ». `CategorySheet` goes.
+- **The type**: one list, `ContentTypeList`, at the bottom of « Ranger » (the sheet stays open) and alone in its own route, opened by the type of the header (one touch writes and closes). « Nouveau type » opens `type/new` over the sheet; the created type joins the list at the next read of the copy and is not given by itself.
+- **« Annuler »**: `useToast`, shown when the sheet goes away, whatever closed it: a sheet covers the message (`app/_layout.tsx`). It writes back the value at the opening. `category` or `content_type` then stays a manual correction if the server had received the change: two real changes were made (RG-60). A type cannot be cleared (`ItemPatch`), so a first type has no « Annuler ».
+
+## Rules: exact text for `docs/metier.md`
+
+« ADR-0052 » becomes a link to `adr/0052-categories-secondaires.md` once in `docs/metier.md`.
+
+**RG-50** becomes:
+
+> Chaque élément a une **catégorie principale**, celle de son sujet principal, qui donne sa couleur, son icône, son chemin et son dossier d'export. Il peut aussi être dans d'autres catégories, dites **secondaires**, à n'importe quel endroit de l'arbre ; on le retrouve aussi dans celles-ci. La première donnée est la principale ; retirer la principale donne sa place à la première des autres. Un élément sans catégorie est dans « À trier ». L'IA propose trois catégories au plus en tout, la principale comprise ; l'utilisateur en ajoute autant qu'il veut. Ce qui est transversal passe par les tags. *(Réécrite avec Ghislain, 22 décembre 2026 : auparavant, une seule catégorie, ADR-0052. Jusqu'au change `analysis-prompt-13`, l'IA ne donne que la principale.)*
+
+**RG-51**, after « comprennent toutes ses sous-catégories, à tous les niveaux. »:
+
+> Un élément y compte une seule fois, même s'il est dans plusieurs d'entre elles. *(Complétée le 22 décembre 2026.)*
+
+**RG-60**, after « Renvoyer un élément dans À trier est une correction de sa catégorie. »:
+
+> La catégorie principale et les secondaires forment un seul champ : changer l'une ou l'autre les verrouille ensemble. Renvoyer un élément dans À trier le retire de toutes. *(Complétée le 22 décembre 2026 avec Ghislain.)*
+
+**RG-74**, at the end:
+
+> La fusion vaut aussi pour les catégories secondaires : la cible y remplace la source, et un élément qui était dans les deux n'est plus qu'une fois dans la cible, comme principale si l'une des deux l'était. Une catégorie qui n'est que secondaire pour un élément n'est pas vide et ne se supprime pas. *(Complétée le 22 décembre 2026 avec Ghislain.)*
+
+**RG-91**, after « Les images sont incluses. »:
+
+> Un élément qui a des catégories secondaires a un seul fichier, dans le dossier de sa catégorie principale ; son en-tête porte aussi le chemin des autres. *(Complétée le 22 décembre 2026 avec Ghislain.)*
+
+## Vocabulary
+
+For `docs/glossary.md`:
+
+- **Catégorie**: « Une seule catégorie par élément » becomes « Un élément a une catégorie principale et, s'il le faut, des secondaires ».
+- **Catégorie principale** (`category_id`) and **catégorie secondaire** (`secondary_category_ids`, table `item_categories`). In the app a secondary one is said « Aussi dans … », never « secondaire ».
+- **Ranger** (`filing`): give an item its categories, from its fiche. **Corriger** stays the sheet of the three fields.
+
+## Decisions taken alone
+
+Accepted as a whole by the coordinator on 22 December 2026. The gestures of « Ranger » are not among them: they are those of the mockup Ghislain approved, with « À trier » reachable by unchecking everything.
+
+1. An item without a main category has no other: À trier keeps its meaning. The server refuses others without a main one rather than choosing one.
+2. A category above or below the main one is allowed by hand, against the scoping study: numbers count distinct items, so nothing is counted twice.
+3. One manual correction for the whole.
+4. 50 per body is a technical bound.
+5. An item only « also » in a category keeps it from being deleted; nothing is removed in silence.
+6. `other_categories` in the export; « Aussi dans … » in the review and in the header.
+7. A row of a list always shows the main category, even on the page of another one.
+8. « Ranger » stays open after a change, since several can follow; the choice of the type closes, since it is one.
+9. « Annuler » comes once, when the sheet closes, and brings back the state at its opening; none when the filing ends as it began.
+10. The types are at the bottom of « Ranger », as in the mockup. The type of the header also opens them alone: under a long tree they would be far from the finger.
+11. After « En principale », the former main category is the first of the others, as in the mockup.
+
+## Risks / Trade-offs
+
+- **The app before the server**: `secondary_category_ids` is unknown to an older server, which refuses the write (`400`): the correction is dropped and said (RG-102). → The NAS updates itself at night (RG-99); the app is rebuilt after.
+- **Passing by À trier**: unchecking the only category, then checking another, writes twice; online, the server sees both. → The last write wins (RG-102) and « Annuler » covers the whole; the item is locked either way (RG-60).
+- **Numbers of the shelves**: the one place where a wrong total can hide. → `categoryTree` is tested against a naive count on random trees.
+- **A category filled by mistake**: it can no longer be deleted while it is « also » the one of an item, and its page shows items of other categories. → The row shows their main one; the merge empties it.
+- **Sum of the numbers above the total**: accepted (ADR-0052).
+- **Conflicts**: `motion-foundation` and the redesign touch `FoldArrow`, the rows and the header; `item-covers` takes 00034 and 0.25.0. → Group 5 moves the brick alone, in one commit; numbers checked against `main` before the merge.
+
+## Migration Plan
+
+Server first: migration 00033 adds an empty table; an older app ignores the new member and keeps the others when it changes the main category. Then the app: copy 9 → 10 in one transaction, without a full sync. Going back means restoring the backup taken before the update (RG-98).
