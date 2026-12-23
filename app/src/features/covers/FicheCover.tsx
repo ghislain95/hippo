@@ -50,13 +50,20 @@ function Framed({ cover, kind, position, bleed, stretches }: Props & { cover: Co
           aspectRatio,
           marginTop: -bleed,
           marginHorizontal: -bleed,
-          // On the screen itself, whose colour is the one a thumbnail has on its card.
-          backgroundColor: theme.colors.surface,
         },
         stretches ? stretch : null,
       ]}
     >
-      <Animated.View testID="cover-picture" style={[styles.picture, slower]}>
+      <Animated.View
+        testID="cover-picture"
+        style={[
+          styles.picture,
+          // On the screen itself, whose colour is the one a thumbnail has on its card. It leaves with
+          // the picture: on the frame, it was a band above it, seen through the native bar.
+          { backgroundColor: theme.colors.surface },
+          slower,
+        ]}
+      >
         <CoverPicture cover={cover} kind={kind} size="heading" />
       </Animated.View>
     </Animated.View>

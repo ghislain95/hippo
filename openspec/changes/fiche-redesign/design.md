@@ -24,7 +24,7 @@ Goals: the important first, everything there, one touch to any part, the origin 
 
 ## Folders touched
 
-`app/` only: `features/fiche` (most of it), `ui/motion` (four bricks), `ui/` (nothing new but the round button), the root layout and the route `contents/[id]`, `testing/`. **No OpenAPI operation nor schema changed, no migration, no version of the copy, no prompt nor fiche schema, no dependency.** RG-90, RG-12 and RG-81 are on no path touched: no request is added.
+`app/` only: `features/fiche` (most of it), `features/covers` (the cover of the fiche), `features/review` (its bar, and the card of a proposal), `features/offline` (what an address is the address of), `ui/motion` (four bricks), `ui/` (nothing new but the round button), the root layout and the route `contents/[id]`, `testing/`. **No OpenAPI operation nor schema changed, no migration, no version of the copy, no prompt nor fiche schema, no dependency.** RG-90, RG-12 and RG-81 are on no path touched: no request is added.
 
 `graphify affected`: `useReadingPosition` and `FicheTemplate` reach `FicheScreen` and its route only; `SectionTitle` reaches the eight templates. `TrackedScrollView` reaches ten screens: it is **not** modified (D6).
 
@@ -166,7 +166,9 @@ Inventory, sections 12, 13 and 15, and « Facile à perdre » 9 to 14. Nothing i
 
 | Function | Where | Fate |
 | --- | --- | --- |
-| Icon and path of the category, title, « site · type · N min », pinned, private, tags | header | kept (`secondary-categories`) |
+| Icon and path of the category, « À trier », « Aussi dans », title, « site · type · N min » and its choice of the type, pinned, private, tags | header | kept (`secondary-categories`) |
+| Bar « Corriger » / « Bien rangé » of the review | laid over the bottom | kept (`review-deck`), « Sommaire » at its right |
+| The copy being made, or unreadable | in place of the fiche | kept |
 | « Hors ligne · N modifications en attente » | header | kept |
 | Title in the native bar | D6 | kept |
 | Image of an item, full screen, « Image disponible avec le réseau » | under the bar | kept, does not stretch |
@@ -229,6 +231,17 @@ Nothing below is seen by jest; none of it was checked while writing this.
 19. « Énoncer l'écran » of iOS (two fingers down from the top) on a fiche never read: it is not VoiceOver, and React Native does not tell the app that it is on. It could skip a section that has not entered yet, which is at opacity 0. If it does, the entrance must keep some opacity, or go.
 20. The native link itself, **once on the simulator before the merge**: that the scroll of iOS does reach Reanimated on the `Animated.ScrollView` of the fiche. A section starts to enter while the finger is still down; if it only appears when the finger lets go, the link is broken and only the safety net plays.
 
+## Seen on the simulator (iPhone 18 Pro, iOS 27, 23 December 2026)
+
+Development build, invented items, films cut into pictures. Seen right: 13 (the arrival shows under the push of iOS, and no text flashes before it), 15, 16 after the correction below, 20 (sections enter while the finger is still down); the cover pulled in light; the « Sommaire », and going to a section; the bar of the review with the fiche opened by the zoom; the fiche in dark; two fiches at `accessibility-extra-large`. Corrected:
+
+- A band of the colour behind the cover showed above the picture, through the native bar, at the first points of a scroll. The colour now leaves with the picture.
+- In the review (`review-deck`, already merged), the card of a proposal was only as high as its text: the text and the buttons of the next card showed under it. It now fills the deck, as the card of an item does, its buttons at its bottom.
+
+Left as it was: at the largest text sizes a long word of the title is cut in two (« domestiqu-e »), since every size of the app grows by the same factor. To be looked at for the whole app with the text sizes of E10-02.
+
+Everything else of the list above is still to be seen: 1 in dark and from a card of the review, 2, 3 from one end to the other, 4 and 17 (a strong fling, 120 Hz), 5, 6 on six of the eight types, 7, 9 and 12 (VoiceOver), 8 (reduced motion), 10, 11, 14 (at a reading pace), 18 and 19 (« Énoncer l'écran »). The two corrections above were not looked at again.
+
 ## Rules, exact text for docs/metier.md
 
 > - **RG-149** — **Sommaire d'une fiche.** Une fiche de trois sections ou plus a un sommaire, ouvert par un bouton toujours visible en bas de la fiche. Il donne, dans l'ordre et en entier, le titre de chaque section que la fiche montre, puis ce qui est dessous (les annotations, la note), et dit où l'utilisateur se trouve. Toucher une ligne y mène. Aller à une section n'est pas la lire : ni la position gardée (RG-76) ni le statut de lecture (RG-75) ne changent. La lecture compte de nouveau, de là où elle est, quand l'utilisateur a fait défiler la fiche d'un écran, ou de la moitié si elle est courte. Le sommaire propose alors de revenir à l'endroit lu avant. *(Ajoutée le 22 décembre 2026.)*
@@ -237,7 +250,7 @@ Nothing below is seen by jest; none of it was checked while writing this.
 
 RG-145, added at its end, or creating the rule with this text if this change comes first (`docs/metier.md` holds this text alone here; the common part, with RG-144, comes with `related-items`):
 
-> La fiche dit en tête que l'IA l'a écrite, et d'après quoi : l'article, la page, le reel et ce qui en a été lu, la description d'une vidéo (RG-22), la note ou l'image ; quand seul l'aperçu de la page a pu être lu (RG-23), elle le dit. Ce que l'utilisateur a écrit est à part, sous « Noté par toi », et l'original, avec ce qu'une machine en a tiré, sous « L'original ». Qui a écrit le texte ne dit rien de ce que le site accepte (RG-112, RG-125). *(Complétée le 22 décembre 2026.)*
+> La fiche dit en tête que l'IA l'a écrite, et d'après quoi : l'article, la page, le reel et ce qui en a été lu, la description d'une vidéo (RG-22), la note ou l'image ; quand seul l'aperçu de la page a pu être lu (RG-23), elle le dit. Ce que l'utilisateur a écrit est à part, sous « Noté par toi », et l'original, avec ce qu'une machine en a tiré, sous « L'original ». Qui a écrit le texte ne dit rien de ce que le site accepte (RG-112, RG-125). *(Ajoutée le 22 décembre 2026.)*
 
 ## Vocabulary
 
@@ -275,7 +288,7 @@ Taken while coding (23 December 2026):
 20. Nothing is free any more for the progress bar at the top of the content: it covers 3 of the 16 points of air above the header, or the top of the cover.
 21. A finger that stops « Reprendre » or « Revenir » on the way: the reading counts from there after a screen, as after a jump.
 22. The net under the entrance of the sections catches up at the end of a gesture only. The press on the status bar has no handler of its own: nothing hidden can show at the top (D6).
-23. The values of the first reading, 24 points in 400 ms, 60 ms apart: an opinion of the review, not seen on a screen yet. One setting to change (`firstReading`).
+23. The values of the first reading, 24 points in 400 ms, 60 ms apart: an opinion of the review; the arrival and the entrances were then seen on the simulator, not yet judged at a reading pace. One setting to change (`firstReading`).
 24. A fiche opened once does not arrive again while the app runs, even left unread. This is remembered beside the query client and never written: after the app was closed, an unread fiche arrives once more. Another analysis is another fiche.
 
 ## Risks

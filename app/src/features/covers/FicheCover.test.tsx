@@ -9,6 +9,7 @@ import { aCover } from '@/features/offline/__fixtures__/builders';
 import { drawnStyle } from '@/testing/motion';
 import { followNativeScroll } from '@/testing/nativeScroll';
 import { useFollowedScroll } from '@/ui/motion/scroll';
+import tokens from '@/ui/theme/tokens.json';
 
 import { FicheCover } from './FicheCover';
 
@@ -63,6 +64,13 @@ afterEach(() => {
 });
 
 describe('The cover of a fiche fills the width and follows the scroll', () => {
+  test('The colour behind the picture leaves with it: no band shows above it, under the bar', async () => {
+    await render(<Fiche />);
+
+    expect(drawn('cover')).not.toHaveProperty('backgroundColor');
+    expect(drawn('cover-picture')).toHaveProperty('backgroundColor', tokens.colors.light.surface);
+  });
+
   test('The cover grows when the fiche is pulled', async () => {
     await render(<Fiche />);
     const layout = laidOut();

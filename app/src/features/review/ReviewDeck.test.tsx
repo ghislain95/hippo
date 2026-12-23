@@ -38,6 +38,7 @@ import {
   type App,
 } from '@/testing/renderApp';
 import { aReview, type Review } from '@/testing/review';
+import tokens from '@/ui/theme/tokens.json';
 
 import {
   at,
@@ -168,6 +169,20 @@ function focused(): string[] {
 const readLine = () => textOf(card().getByText(/^Lire la fiche entière/)).replaceAll('\u00a0', ' ');
 
 describe('The review opens card by card, what asks for a look first', () => {
+  test('The card of a proposal fills the deck: nothing of the next one shows under it', async () => {
+    await showItems([filed('A')], { proposed_categories: [aCategory(12, 'Jardin', proposed)] });
+
+    expect(styleOf(inReview().getByTestId('proposal:category:12'))).toMatchObject({
+      flexGrow: 1,
+      justifyContent: 'space-between',
+    });
+    // Its name is said as loud as the title of the card of an item.
+    expect(styleOf(inReview().getByText('Jardin'))).toMatchObject({
+      fontSize: tokens.textSizes.subheading,
+      fontWeight: '700',
+    });
+  });
+
   test('The first card is shown alone with its place', async () => {
     await showItems([filed('A'), filed('B'), filed('C')], {
       proposed_categories: [aCategory(12, 'Jardin', proposed)],
@@ -613,6 +628,8 @@ describe('The whole review can be seen as a list', () => {
 
     await showAll();
     expect(proposalOrder()).toEqual(['proposal:category:12', 'proposal:type:video_guide']);
+    // In the list, a proposal is as high as its text.
+    expect(styleOf(inReview().getByTestId('proposal:category:12'))).not.toHaveProperty('flexGrow');
     // A list draws its first rows, then the others as it scrolls: all of them are its data.
     const { data } = screen.getByTestId('review-screen').props as { data: { summary: Item }[] };
     expect(data.map(({ summary }) => summary.title)).toEqual(titles);

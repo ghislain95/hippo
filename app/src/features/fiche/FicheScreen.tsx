@@ -136,12 +136,12 @@ export function FicheScreen({ id, bar: Bar }: Props) {
   if (plays === null && item !== null) {
     setPlays(fiche.settled && !hasPlaceRead(item) && !wasOpened(client, id, analyzedAt));
   }
-  const drawn = item !== null;
+  const known = item !== null;
   useEffect(() => {
-    if (drawn) {
+    if (known) {
       markOpened(client, id, analyzedAt);
     }
-  }, [client, drawn, id, analyzedAt]);
+  }, [client, known, id, analyzedAt]);
   const reveals = useReveals(scrolled);
   const position = useReadingPosition(id, reading, gate === 'content' && fiche.settled, scrollRef, {
     coveredBottom: covered,
@@ -218,7 +218,6 @@ export function FicheScreen({ id, bar: Bar }: Props) {
     [measureTemplate, measureArea, serve],
   );
   // Another fiche under the reader's eyes (RG-62), or the first one: it is simply there.
-  const known = item !== null;
   useEffect(() => (known ? settle : undefined), [known, analyzedAt, settle]);
 
   const bottomBar =

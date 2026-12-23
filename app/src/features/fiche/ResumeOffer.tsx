@@ -13,6 +13,9 @@ type Props = {
   onDismiss: () => void;
 };
 
+/** What answers the finger alone when iOS reduces motion. */
+const PRESSED = 0.6;
+
 /** « Reprendre à N % » with its ✕, over the bottom of a fiche reopened in progress (E3). */
 export function ResumeOffer({ percent, onResume, onDismiss }: Props) {
   const theme = useTheme();
@@ -31,9 +34,10 @@ export function ResumeOffer({ percent, onResume, onDismiss }: Props) {
         accessibilityRole="button"
         accessibilityLabel={resumeLabel(percent)}
         onPress={onResume}
-        style={[
+        style={({ pressed }) => [
           styles.resume,
           {
+            opacity: pressed ? PRESSED : 1,
             minHeight: theme.sizes.target,
             paddingLeft: theme.spacing.lg,
             paddingRight: theme.spacing.sm,
@@ -48,12 +52,13 @@ export function ResumeOffer({ percent, onResume, onDismiss }: Props) {
         accessibilityRole="button"
         accessibilityLabel={readingTexts.dismissResume}
         onPress={onDismiss}
-        style={{
+        style={({ pressed }) => ({
           alignItems: 'center',
           justifyContent: 'center',
           minWidth: theme.sizes.target,
           minHeight: theme.sizes.target,
-        }}
+          opacity: pressed ? PRESSED : 1,
+        })}
       >
         <Icon name="xmark" size="callout" tintColor={theme.onAccent} />
       </Pressable>

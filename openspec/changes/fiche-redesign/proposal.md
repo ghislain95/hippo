@@ -20,6 +20,7 @@ The current screen also has two faults this change must remove before adding mov
 - **« Reprendre à N % »** is laid over the bottom of the fiche: nothing moves when it leaves.
 - **Movement**: the cover fills the width, stretches when pulled and recedes when scrolled; a section enters once when it first comes into view. Nothing moves with reduced motion, and nothing plays after a jump or a resume.
 - **A scroll no longer redraws the fiche.**
+- **A correction of the review by cards** (`review-deck`, merged on 23 December 2026), seen while looking at this change on the simulator: the card of a proposal fills the deck, so that nothing of the next card shows under it. No requirement changes: only the next card's edge was meant to show.
 
 ## Capabilities
 

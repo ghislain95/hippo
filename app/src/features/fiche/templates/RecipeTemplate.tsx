@@ -54,8 +54,8 @@ const NONE: ReadonlySet<number> = new Set();
 
 /**
  * A recipe (H2, H3): its portions to change (RG-108), the times as tiles, « Pas à pas », the
- * ingredients to tick, the steps numbered with « Pas à pas » again, the tips; a null time or an empty list without its label
- * (RG-42). The ticks and the portions live while the fiche is open, in memory only (design D4,
+ * ingredients to tick, the steps numbered with « Pas à pas » again, the tips; a null time or an empty
+ * list without its label (RG-42). The ticks and the portions live while the fiche is open, in memory only (design D4,
  * recipe-portions D5); they start from the portions of the shopping list when the recipe is in it
  * (RG-108, RG-109).
  */
