@@ -50,6 +50,20 @@ export function reelSourcesOf(item: {
 }
 
 /**
+ * What of a reel the fiche was written from, in words (RG-106, RG-107); a voice or a screen read
+ * after the fiche is not named. Said twice, by the origin of the fiche and by its sources.
+ */
+export function readPartsOf(sources: ReelSources): string[] {
+  const { caption, voice, in_fiche, screen, screen_in_fiche } = sources;
+  return [
+    ...(caption ? [sourceTexts.caption] : []),
+    ...(voice === 'read' && in_fiche ? [sourceTexts.voice] : []),
+    ...(screen === 'read' && screen_in_fiche ? [sourceTexts.screen] : []),
+    ...(screen === 'cover' && screen_in_fiche ? [sourceTexts.cover] : []),
+  ];
+}
+
+/**
  * « Sources : légende, voix, écran », what the fiche was written from, then why the voice or the
  * screen is missing, each after « · »; the reasons alone, capitalised, when nothing was read (RG-106,
  * RG-107, reel-images design D13). A voice or a screen read after the fiche is not named, and a null
@@ -57,13 +71,8 @@ export function reelSourcesOf(item: {
  * nothing that is named.
  */
 export function sourcesText(sources: ReelSources): string | null {
-  const { caption, voice, in_fiche, screen, screen_in_fiche } = sources;
-  const read = [
-    ...(caption ? [sourceTexts.caption] : []),
-    ...(voice === 'read' && in_fiche ? [sourceTexts.voice] : []),
-    ...(screen === 'read' && screen_in_fiche ? [sourceTexts.screen] : []),
-    ...(screen === 'cover' && screen_in_fiche ? [sourceTexts.cover] : []),
-  ];
+  const { voice, screen } = sources;
+  const read = readPartsOf(sources);
   const missing = [
     ...(voice === null || voice === 'read' ? [] : [missingVoice(voice)]),
     ...(screen === null || screen === 'read' || screen === 'cover' ? [] : [missingScreen(screen)]),

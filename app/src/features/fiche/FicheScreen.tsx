@@ -1,11 +1,18 @@
-import { Stack, useRouter, type Href } from 'expo-router';
+import { useRouter, type Href } from 'expo-router';
 import { useHeaderHeight } from 'expo-router/react-navigation';
-import { useMemo, useRef, useState, type ComponentType } from 'react';
+import {
+  memo,
+  useCallback,
+  useMemo,
+  useRef,
+  useState,
+  type ComponentType,
+  type ReactNode,
+} from 'react';
 import {
   ScrollView,
   StyleSheet,
   type ScrollViewInstance,
-  View,
   type LayoutChangeEvent,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
@@ -21,35 +28,49 @@ import { useCopyGate } from '@/features/offline/useCopyGate';
 import { useItemWrites } from '@/features/offline/useItemWrites';
 import { Button } from '@/ui/Button';
 import { categoryColour } from '@/ui/colour';
-import { ProgressBar } from '@/ui/ProgressBar';
+import { isOpenable } from '@/ui/links';
 import { useAccessibilityTextSize } from '@/ui/textScale';
+import type { SpokenAction } from '@/ui/menuAccessibility';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
 
 import { AnalysisState } from './AnalysisState';
+import { AnchorsContext, useAnchors } from './Anchor';
 import { Annotations } from './Annotations';
 import { annotationsHref } from './AnnotationsSheet';
+import { BarTitle } from './BarTitle';
+import { ContentsButton, useContentsButtonSize } from './ContentsButton';
+import { FicheFooter } from './FicheFooter';
 import { FicheMenu, type FicheMenuProps } from './FicheMenu';
 import { FicheHeader } from './FicheHeader';
 import { FicheNotices } from './FicheNotices';
 import { ItemImage } from './ItemImage';
 import { ItemText } from './ItemText';
+import { TitleActionsContext } from './ItemTitle';
+import { createLive, type Live } from './live';
 import { ficheActions, type FicheActionKey } from './menu';
 import { analysisStateOf, noticesOf } from './notices';
 import { OpenOriginal } from './OpenOriginal';
+import { OriginLine } from './OriginLine';
+import { ReadingProgress } from './ReadingProgress';
 import { ResumeOffer } from './ResumeOffer';
 import { machineTextsOf, reelSourcesOf, sourcesText, waitingHint } from './sources';
 import { FicheTemplate } from './templates/FicheTemplate';
+import { SectionTitle } from './templates/SectionTitle';
 import {
   actionTexts,
   analysisCostText,
+  contentsTexts,
   GONE,
   menuTexts,
+  NOTED_BY_YOU,
+  originalTexts,
   plainSpaces,
   readingTexts,
-  readLabel,
+  resumeLabel,
 } from './texts';
 import { transcriptHref } from './TranscriptSheet';
+import { useContents } from './useContents';
 import { useFicheActions, type FicheActions } from './useFicheActions';
 import { useFicheEntry } from '@/features/offline/useFicheEntry';
 import { useReadingPosition, type Reading } from './useReadingPosition';
@@ -62,6 +83,8 @@ export type FicheBarProps = {
   onCorrect: () => void;
   /** Laid over the bottom of the screen; at the accessibility text sizes, it ends the fiche. */
   fixed: boolean;
+  /** Fixed, what stands at its right: the button « Sommaire »; null without one. */
+  aside: ReactNode;
   /** Fixed, its height is left free under the fiche, and does not count as seen. */
   onLayout: (event: LayoutChangeEvent) => void;
 };
@@ -73,10 +96,11 @@ type Props = {
 };
 
 /**
- * The fiche of an item (E1 to G6, design D9): one scroll view, with the offer to resume, the image
- * or the cover, the header, the notices, the template (or why there is none), « Lu ✓ », the notes,
- * the original, the transcript and the sources of a reel, and the cost; the reading progress is
- * laid over it, under the native bar, and `bar` at its bottom, or after the cost with large texts.
+ * The fiche of an item (E1 to G6, design D9): one scroll view, with the image or the cover, the
+ * header, where the fiche comes from, the notices, the template (or why there is none), « Lu ✓ »,
+ * what the user noted, the original, the transcript and the sources of a reel, and the cost. Laid
+ * over it: the reading progress, under the native bar; at its bottom the button « Sommaire », the
+ * offer to resume and `bar`, which ends the fiche instead with large texts.
  */
 export function FicheScreen({ id, bar: Bar }: Props) {
   const theme = useTheme();
@@ -103,34 +127,66 @@ export function FicheScreen({ id, bar: Bar }: Props) {
   const actions = useFicheActions(id, position.stop);
   const writes = useItemWrites();
   const router = useRouter();
-  const [titleBottom, setTitleBottom] = useState<number | null>(null);
-  const [titleShown, setTitleShown] = useState(false);
+  const titleBottom = useRef<number | null>(null);
+  const [titlePassed] = useState(() => createLive(false));
   const barHeight = useHeaderHeight();
 
   const onScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
     position.onScroll(event);
     const { contentOffset } = event.nativeEvent;
-    const shown = titleBottom !== null && contentOffset.y + barHeight > titleBottom;
-    if (shown !== titleShown) {
-      setTitleShown(shown);
-    }
+    const bottom = titleBottom.current;
+    titlePassed.set(bottom !== null && contentOffset.y + barHeight > bottom);
   };
-  const onHeaderLayout = (event: LayoutChangeEvent) => {
+  const onHeaderLayout = useCallback((event: LayoutChangeEvent) => {
     const { y, height } = event.nativeEvent.layout;
-    setTitleBottom(y + height);
-  };
+    titleBottom.current = y + height;
+  }, []);
 
   /** A sheet of the fiche itself: going there is not leaving the fiche. Two presses open one. */
-  const openSheet = (href: Href) => {
-    position.openSheet();
-    router.navigate(href);
-  };
+  const { openSheet: keepReading } = position;
+  const openSheet = useCallback(
+    (href: Href) => {
+      keepReading();
+      router.navigate(href);
+    },
+    [keepReading, router],
+  );
+
+  const anchors = useAnchors();
+  const contents = useContents(id, item, position, anchors, openSheet);
+  const buttonSize = useContentsButtonSize();
+  const contentsButton =
+    contents.count === null ? null : (
+      <ContentsButton count={contents.count} percent={position.percent} onPress={contents.open} />
+    );
+  // The two are drawn after the whole fiche: VoiceOver finds them at its title too.
+  const titleActions: SpokenAction[] = [
+    ...(position.offer === null
+      ? []
+      : [{ key: 'resume', title: resumeLabel(position.offer), onPress: position.acceptOffer }]),
+    ...(contents.count === null
+      ? []
+      : [{ key: 'contents', title: contentsTexts.title, onPress: contents.open }]),
+  ];
+  const hasBar = Bar !== undefined && item !== null;
+  // A corner, not a band: its height is left free under the content, and still counts as seen.
+  const buttonInCorner = contentsButton !== null && !(hasBar && barFixed);
+  const { onTemplateLayout: measureTemplate } = position;
+  const { serve } = contents;
+  const onTemplateLayout = useCallback(
+    (event: LayoutChangeEvent) => {
+      measureTemplate(event);
+      serve();
+    },
+    [measureTemplate, serve],
+  );
 
   const bottomBar =
     Bar === undefined || item === null ? null : (
       <Bar
         itemId={id}
         fixed={barFixed}
+        aside={barFixed ? contentsButton : null}
         onCorrect={() => openSheet(correctionHref(id))}
         onLayout={(event) => setBottomBarHeight(event.nativeEvent.layout.height)}
       />
@@ -170,7 +226,7 @@ export function FicheScreen({ id, bar: Bar }: Props) {
 
   return (
     <>
-      <Stack.Screen options={{ title: titleShown && item !== null ? item.title : '' }} />
+      <BarTitle title={item?.title ?? ''} passed={titlePassed} />
       {menu === null ? null : <FicheMenu pin={menu.pin} actions={menu.actions} />}
       <ScrollView
         ref={scrollRef}
@@ -182,61 +238,66 @@ export function FicheScreen({ id, bar: Bar }: Props) {
         scrollToOverflowEnabled
         scrollEventThrottle={16}
         onScroll={onScroll}
-        onScrollBeginDrag={position.onScrollBeginDrag}
+        onScrollBeginDrag={() => {
+          contents.forget();
+          position.onScrollBeginDrag();
+        }}
         onLayout={position.onLayout}
+        onContentSizeChange={position.onContentSizeChange}
         contentContainerStyle={[
           styles.content,
           {
             gap: theme.spacing.lg,
             paddingHorizontal: theme.spacing.lg,
-            paddingBottom: theme.spacing.xxl + covered,
+            // The progress bar covers the top of the content at rest: its height is left free.
+            paddingTop: theme.spacing.lg + (reading === null ? 0 : theme.sizes.thinBar),
+            paddingBottom:
+              theme.spacing.xxl + covered + (buttonInCorner ? buttonSize + theme.spacing.sm : 0),
           },
         ]}
       >
-        {/* The progress bar covers the top of the content at rest: its height is left free. */}
-        <View style={{ paddingTop: reading === null ? 0 : theme.sizes.thinBar }}>
-          {position.offer === null ? null : (
-            <ResumeOffer
-              percent={position.offer}
-              onResume={position.acceptOffer}
-              onDismiss={position.dismissOffer}
-              onLayout={position.onOfferLayout}
-            />
-          )}
-        </View>
         {gate !== 'content' ? (
           <CopyGate gate={gate} />
         ) : entry !== null ? (
-          <FicheContent
-            entry={entry}
-            cover={cover}
-            offline={fiche.offline}
-            actions={actions}
-            onAnnotate={() => openSheet(annotationsHref(id))}
-            onOpenSheet={openSheet}
-            percent={position.percent}
-            onHeaderLayout={onHeaderLayout}
-            onTemplateLayout={position.onTemplateLayout}
-          />
+          <AnchorsContext.Provider value={anchors}>
+            <TitleActionsContext.Provider value={titleActions}>
+              <FicheContent
+                entry={entry}
+                cover={cover}
+                offline={fiche.offline}
+                actions={actions}
+                onOpenSheet={openSheet}
+                percent={position.percent}
+                onHeaderLayout={onHeaderLayout}
+                onTemplateLayout={onTemplateLayout}
+              />
+            </TitleActionsContext.Provider>
+          </AnchorsContext.Provider>
         ) : fiche.settled ? (
           <ThemedText>{GONE}</ThemedText>
         ) : null}
         {barFixed ? null : bottomBar}
       </ScrollView>
-      {/* Not a sticky child: React Native would stick it behind the native bar, whose height it
-          does not know. After the scroll view, which the native screen looks for first. */}
-      <View
-        testID="fiche-progress"
-        accessibilityElementsHidden
-        importantForAccessibility="no-hide-descendants"
-        accessibilityValue={{ min: 0, max: 100, now: position.percent }}
-        pointerEvents="none"
-        style={[styles.progress, { top: barHeight }]}
-      >
-        {reading === null ? null : (
-          <ProgressBar percent={position.percent} colour={colour} height="thinBar" />
-        )}
-      </View>
+      {/* After the scroll view, which the native screen looks for first. */}
+      <ReadingProgress
+        percent={position.percent}
+        shown={reading !== null}
+        colour={colour}
+        top={barHeight}
+      />
+      <FicheFooter
+        over={covered}
+        offer={
+          position.offer === null ? null : (
+            <ResumeOffer
+              percent={position.offer}
+              onResume={position.acceptOffer}
+              onDismiss={position.dismissOffer}
+            />
+          )
+        }
+        button={buttonInCorner ? contentsButton : null}
+      />
       {barFixed ? bottomBar : null}
     </>
   );
@@ -252,23 +313,22 @@ type ContentProps = {
   cover: Cover | null;
   offline: boolean;
   actions: FicheActions;
-  onAnnotate: () => void;
   onOpenSheet: (href: Href) => void;
-  percent: number;
+  percent: Live<number>;
   onHeaderLayout: (event: LayoutChangeEvent) => void;
   onTemplateLayout: (event: LayoutChangeEvent) => void;
 };
 
 /**
  * What the fiche shows of a known item; a fragment: each part is a child of the scroll view, so
- * that the template's layout gives its bottom in the content (design D12).
+ * that the template's layout gives its bottom in the content (design D12). Memoised: neither a scroll
+ * nor what is laid over the fiche draws it again.
  */
-function FicheContent({
+const FicheContent = memo(function FicheContent({
   entry,
   cover,
   offline,
   actions,
-  onAnnotate,
   onOpenSheet,
   percent,
   onHeaderLayout,
@@ -282,6 +342,7 @@ function FicheContent({
   // Absent from an item an older server answered, its screen from one synced before the screens.
   const reelSources = reelSourcesOf(item);
   const machineTexts = machineTextsOf(reelSources);
+  const opensOriginal = item.url !== null && isOpenable(item.url);
   return (
     <>
       {item.kind === 'image' && asset !== undefined ? (
@@ -291,10 +352,11 @@ function FicheContent({
       <FicheHeader
         entry={entry}
         showPending={offline && entry.pendingCount > 0}
-        readLabel={withFiche && item.read_status === 'in_progress' ? readLabel(percent) : null}
+        percent={withFiche && item.read_status === 'in_progress' ? percent : null}
         onOpenSheet={onOpenSheet}
         onLayout={onHeaderLayout}
       />
+      <OriginLine item={item} />
       <WritePending
         pending={actions.pending !== null}
         text={analyzing ? actionTexts.analyzing : undefined}
@@ -316,14 +378,24 @@ function FicheContent({
         />
       )}
       {withFiche ? (
-        <View testID="fiche-template" onLayout={onTemplateLayout}>
-          <FicheTemplate fiche={item.fiche} itemId={item.id} onOpenSheet={onOpenSheet} />
-        </View>
+        <FicheTemplate
+          fiche={item.fiche}
+          itemId={item.id}
+          onOpenSheet={onOpenSheet}
+          onLayout={onTemplateLayout}
+        />
       ) : null}
       {item.read_status === 'read' ? <ReadMark /> : null}
-      <Annotations annotations={item.annotations} onEdit={onAnnotate} />
+      <SectionTitle title={NOTED_BY_YOU} />
+      <Annotations
+        annotations={item.annotations}
+        onEdit={() => onOpenSheet(annotationsHref(item.id))}
+      />
       <ItemText item={item} />
-      {item.url === null ? null : <OpenOriginal url={item.url} />}
+      {opensOriginal || machineTexts !== null ? (
+        <SectionTitle title={originalTexts.heading} />
+      ) : null}
+      {item.url !== null && opensOriginal ? <OpenOriginal url={item.url} /> : null}
       {machineTexts === null ? null : (
         <Button
           label={machineTexts.open}
@@ -336,7 +408,7 @@ function FicheContent({
       <AnalysisCost microUsd={item.analysis_cost_micro_usd ?? null} />
     </>
   );
-}
+});
 
 /** « Lu ✓ » below the template once the item is read (E4, RG-75). */
 function ReadMark() {
@@ -380,10 +452,5 @@ const styles = StyleSheet.create({
   },
   centred: {
     textAlign: 'center',
-  },
-  progress: {
-    left: 0,
-    position: 'absolute',
-    right: 0,
   },
 });

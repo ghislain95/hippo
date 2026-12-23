@@ -405,12 +405,59 @@ describe('A fiche opened from a card of the review can be settled there', () => 
     await setFontScale(1.786);
     expect(inScroll().getByTestId('fiche-review-bar')).toBeVisible();
     expect(styleOf(bar()!).position).toBeUndefined();
-    expect(freeUnder()).toBe(alone);
+    // No bar over the fiche any more: the corner of the button « Sommaire » alone, and its air.
+    const button = screen.getByRole('button', { name: /^Sommaire, / });
+    expect(freeUnder()).toBe(alone + Number(styleOf(button).height) + 8);
     const lines = screenText(screen.getByTestId('fiche-scroll')).split('\n');
     expect(lines.slice(-2)).toEqual(['Corriger', 'Bien rangé']);
 
     await pressBar('Bien rangé');
     expect(cardShown()).toBe('Tarte tatin');
+  });
+
+  test('The table of contents stands beside the bar of the review', async () => {
+    await setFontScale(1);
+    const headings = ['Un', 'Deux', 'Trois', 'Quatre', 'Cinq'];
+    const fiche = {
+      ...genericExample(),
+      sections: headings.map((heading) => ({ heading, body: `Le texte de ${heading}.` })),
+      key_points: [],
+    };
+    await showItems([filed('Helm', { fiche: fiche as Item['fiche'] })]);
+    await openCard();
+
+    const inBar = within(bar()!);
+    expect(screenText(bar()!).split('\n')).toEqual(['Corriger', 'Bien rangé']);
+    expect(inBar.getAllByRole('button')).toHaveLength(3);
+    expect(inBar.getByRole('button', { name: /^Sommaire, 5 sections, / })).toBeVisible();
+    // In a row of its own space, and nowhere else on the screen.
+    const button = inBar.getByRole('button', { name: /^Sommaire, / });
+    expect(styleOf(button).position).toBeUndefined();
+    expect(screen.getAllByRole('button', { name: /^Sommaire, / })).toHaveLength(1);
+
+    await press(button);
+    expect(within(screen.getByTestId('contents-scroll')).getByText('Cinq')).toBeVisible();
+  });
+
+  test('« Reprendre » stands above the bar of the review', async () => {
+    await setFontScale(1);
+    await showItems([
+      filed('Helm', {
+        read_status: 'in_progress',
+        read_progress: 0.4,
+        read_progress_at: at('03:00'),
+      }),
+    ]);
+    await openCard();
+    const footer = () => Number(styleOf(screen.getByTestId('fiche-footer')).bottom);
+    const before = footer();
+
+    await fireEvent(bar()!, 'layout', {
+      nativeEvent: { layout: { x: 0, y: 620, width: 390, height: 180 } },
+    });
+
+    expect(within(screen.getByTestId('fiche-footer')).getByTestId('fiche-resume')).toBeVisible();
+    expect(footer()).toBe(before + 180);
   });
 
   test('A fiche opened from elsewhere has no such bar', async () => {

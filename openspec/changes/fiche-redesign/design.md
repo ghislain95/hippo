@@ -7,7 +7,7 @@ Written on `item-covers`, on `main` since PR 124 (E10-04), to be implemented **a
 - `secondary-categories`: the header (`FicheHeader`, `HeaderLine`), where touching the category opens « Ranger » and touching the type opens its sheet. **Filing is done there: this change does not touch it.**
 - `review-deck`: `features/fiche/templates/outline.ts` (`outlineOf`), the `bar` of `FicheScreen` with its height counted in `insetBottom`, `ui/ZoomLink`. The table of contents is built on that same `outlineOf`, not on a second list.
 
-None of the three requirements modified here is modified by a change in progress. Before group 1: compare again, and `openspec validate fiche-redesign --strict` on the new base.
+None of the five requirements modified here is modified by a change in progress. Two of them (« Annotations are written from the fiche », « Opening a fiche to read starts its reading ») change no behaviour: they write down what PR 126 delivered without its delta, and their tests already exist. Before group 1: compare again, and `openspec validate fiche-redesign --strict` on the new base.
 
 Numbers: **RG-149**, free on every branch on 22 December 2026, checked again just before the merge (RG-150 is the one of `fiche-step-by-step`). **RG-145** (« Origine de ce que montre une fiche ») is shared with `related-items` and `web-supplement`: whichever is merged first creates it, the others add their sentence. Story **E10-05**. No ADR: nothing here is hard to undo, and ADR-0051 already accepts the libraries.
 
@@ -34,13 +34,13 @@ Goals: the important first, everything there, one touch to any part, the origin 
 
 **The list** is `outlineOf(templateFor(fiche))`. Its `sections` become `{ key, title }[]` instead of `string[]`: a title is not an identity (two sections may be called « Installation »). `key` is stable inside one fiche: the field of the template (`pitfalls`), or its rank (`section:3`, `extra:0`). The card of the review only reads `sections.length`. The order of the list follows the new order of the templates (D2).
 
-What is below the template comes from a second pure function, `belowOf(entry): { key, title }[]`: today `annotations`, then `note`. **A neighbour adds one line there and one `Anchor` around its block**, see D3.
+What is below the template comes from a second pure function, `belowOf(entry): { key, title }[]`: today `annotations`, then `note`. **A neighbour adds one line there (`BELOW`, in `contents.ts`) and one `Anchor` around its block**, see D3.
 
 **From how many sections**: three titled sections of the template. With one or two, the eye finds them alone; the button would cost more than it gives. The essential and the parts below do not count. A fiche shown by the fallback has no titles, so no table.
 
 **The button** is round, 52 points (an existing symbol, `list.bullet`, `subheading` size, `lg` around it, so that it grows with the text), at the bottom right, above the tab bar, always there: hiding it on scroll would hide the only way to know where one is. VoiceOver reads « Sommaire, 6 sections, lu à 42 % ». **The spiral ring of the mockup is left to E10-02**: the button already receives the percentage, the drawing will only have to use it. Until then the neutral trace is the thin progress bar, unchanged.
 
-**The footer** (`FicheFooter`) is laid over the scroll view, as `StoryPager` is: at the right the button; at its left the bar of the review when the fiche comes from a card, else « Reprendre à N % » when offered; with both, « Reprendre » goes above. The height of the button is left free under the content once and for all. The button is a corner, not a band: it does not count in the reading measure, the bar of the review does (its own design, D7).
+**The footer** (`FicheFooter`) is laid over the scroll view, as `StoryPager` is: at the right the button; at its left the bar of the review when the fiche comes from a card, else « Reprendre à N % » when offered; with both, « Reprendre » goes above. The height of the button is left free under the content once and for all. The button is a corner, not a band: it does not count in the reading measure, the bar of the review does (its own design, D7). At the accessibility sizes the bar of the review ends the content, as before: the button stays alone in its corner, « Reprendre » above it. Drawn after the whole fiche, the two are also actions of the title of the item for VoiceOver, each only while its button is there: on a view around the title, since a text of React Native 0.88 gives VoiceOver none of its actions (`RCTParagraphComponentAccessibilityProvider.mm`).
 
 **The sheet** is the route `contents/[id]`, as the other sheets of the fiche (`formSheet`, detents 0.5 and 1, « OK »). It reads the copy itself and receives in its address the section being read and the percentage to come back to, never a title. It is opened by `position.openSheet()`: going there is not leaving. The choice comes back by a module-level emitter, as `savedPortions.ts` does, since a route has no result; the fiche acts at its next focus.
 
@@ -88,7 +88,7 @@ If they are merged before this change, task 1.1 adds the two lines here, and the
 | reel or post, parts named by `sourcesText` | « le reel : légende, voix, écran » (« la publication Instagram : … » for `/p/`) |
 | reel read (`full`), never listened to nor looked at | « la légende du reel » (« de la publication » for `/p/`, here and below) |
 | reel, nothing read | « l'aperçu du reel » |
-| YouTube host (as `isYouTube` of `backend/internal/extraction/youtube.go`) | « la description de la vidéo »: the transcript is never read (RG-22, ADR-0037) |
+| YouTube video (`isYouTubeVideo`, the forms of `videoID` in `backend/internal/extraction/youtube.go`) | « la description de la vidéo »: the transcript is never read (RG-22, ADR-0037). A channel, a list or the home page is a page |
 | link, `extraction_mode` `fallback` | « l'aperçu de la page » |
 | link, `tech_article` fiche / any other | « l'article » / « la page » |
 
@@ -104,11 +104,11 @@ Below: « Noté par toi » above the annotations and the note, « L'original » 
 
 `offsetOf` (pure): `templateY + sectionY − barHeight − thinBar − sm`, kept between the top (`−barHeight`) and the end of the content (`contentHeight + insetBottom − height`). **The upper bound is ours to compute**: the fiche sets `scrollToOverflowEnabled`, and iOS then clamps nothing (`react-native` 0.88.2, `RCTScrollViewComponentView.mm`, `scrollTo:y:animated:`), so a short last section would leave a hole under it.
 
-A line pressed: the sheet announces the key and closes; at its focus the fiche puts every section at rest (D6), scrolls (`animated: !reducedMotion`), then puts VoiceOver on the title (`ui/useFocusWhen`). A key not measured yet waits in a ref and is served by its `onLayout`; a key that no longer exists is dropped.
+A line pressed: the sheet announces the key and closes; at its focus the fiche puts every section at rest (D6), scrolls (`animated: !reducedMotion`), then puts VoiceOver on the title (`focusLater`, `ui/useFocusWhen`). A key not measured yet waits in a ref and is served by its `onLayout`; a key that no longer exists is dropped.
 
 **The reading (RG-75, RG-76)** must not be distorted: a jump to the last section would mark « Lu » a fiche never read. `useReadingPosition` gets a third state beside « not touched » and « dragged »: **away**, entered by a jump. While away, `onScroll` measures but changes nothing: neither percentage, nor position, nor « Lu ». It leaves this state when the position has moved, by the finger, by `min(viewport, span / 2)` points since the jump (`readsAgain`, pure). The position stops at the end of the template, so reading the annotations never counts. `current` keeps the last position read by hand: the timer and the leaving still record it.
 
-« Revenir à N % » is that same last position, kept by the hook at the first jump and dropped once used, at another analysis, or with the screen. It scrolls by the code of « Reprendre ».
+« Revenir à N % » is that same last position, kept by the hook at the first jump and dropped once used, at another analysis, or with the screen. It scrolls by the code of « Reprendre » (`goBackTo`): on its way back, the state is **returning**, and the scroll events are not read until the fiche is there.
 
 Alternatives left out: count at the first finger move after a jump, as today after any scroll by the app (one touch at the end marks « Lu »); record nothing at all until the user comes back (someone who jumps then reads five sections would lose his place).
 
@@ -137,7 +137,7 @@ Alternatives left out: count at the first finger move after a jump, as today aft
 
 - **Mounted**: everything, as today. No list that recycles: a recycled text cannot be selected across, is missing for VoiceOver, has no measured place, and changes the position of what follows.
 - **Measured**: the template, plus one `onLayout` per section, into a ref.
-- **Drawn again on scroll**: nothing of the fiche. The percentage leaves React state for a small store (`useSyncExternalStore`), told only when the rounded percentage changes, read by three small components: the bar, the « Lu à N % » of the header, the button. `FicheTemplate` is memoised on the fiche and stable callbacks: the title of the native bar, still a state of the screen, does not reach it.
+- **Drawn again on scroll**: nothing of the fiche. The percentage leaves React state for a small store (`live.ts`, `useSyncExternalStore`), told only when the rounded percentage changes, read by three small components: the bar, the « Lu à N % » of the header, the button. Whether the title is in the native bar is in such a store too (`BarTitle`). `FicheContent` and `FicheTemplate` are memoised, on stable callbacks.
 - **Animated**: the cover, and the few sections that come into view, by `transform` and `opacity`, on the UI thread. A section taller than the screen is never faded, which would make iOS compose it off screen.
 
 The time of the first drawing of such a fiche is not measured (no simulator here). If the grouped look finds it slow: draw the first screen, then the rest in a transition. Not done in advance: it delays the measures on which « Reprendre » and the table of contents rest.
@@ -150,7 +150,7 @@ The time of the first drawing of such a fiche is not measured (no simulator here
 
 - A difficulty or a total time of a recipe.
 - The figure strip of the mockup for types that hold no figure (« 3 chiffres clés »).
-- What the extraction really read (PDF, video): D4 deduces it from the address.
+- What the extraction really read (PDF, video): D4 deduces it from the address. **A video read by oEmbed gave its title and its channel alone, no description**: nothing in the copy tells it from the others, so its fiche says « d'après la description de la vidéo » too. To say it, the item would have to carry the reason of its extraction.
 
 ## What happens to each function of today
 
@@ -207,12 +207,18 @@ Nothing below is seen by jest; none of it was checked while writing this.
 6. The largest text size, on each of the eight types.
 7. VoiceOver: the focus after a jump; the scroll with three fingers. Whether it sends `onScrollBeginDrag`, on which the reading measure already rests, is unverified.
 8. Reduced motion, switched while a fiche is open.
+9. The focus after a jump again: iOS gives its own focus back when a sheet closes, and may do so after ours.
+10. The bar of the review with « Sommaire » at its right: the two buttons keep their labels whole on the smallest iPhone.
+11. The sheet « Sommaire » at half height with fifteen sections, and « Tu es ici » below its fold.
+12. VoiceOver on the title of the item: « Reprendre à N % » and « Sommaire » in its actions, and its text still selectable by touch.
 
 ## Rules, exact text for docs/metier.md
 
-> - **RG-149** — **Sommaire d'une fiche.** Une fiche de trois sections ou plus a un sommaire, ouvert par un bouton toujours visible en bas de la fiche. Il donne, dans l'ordre et en entier, le titre de chaque section que la fiche montre, puis ce qui est dessous (ce qui a été trouvé sur le web, les autres fiches, les annotations, la note), et dit où l'utilisateur se trouve. Toucher une ligne y mène. Aller à une section n'est pas la lire : ni la position gardée (RG-76) ni le statut de lecture (RG-75) ne changent. La lecture compte de nouveau, de là où elle est, quand l'utilisateur a fait défiler la fiche d'un écran, ou de la moitié si elle est courte. Le sommaire propose alors de revenir à l'endroit lu avant. *(Ajoutée le 22 décembre 2026.)*
+> - **RG-149** — **Sommaire d'une fiche.** Une fiche de trois sections ou plus a un sommaire, ouvert par un bouton toujours visible en bas de la fiche. Il donne, dans l'ordre et en entier, le titre de chaque section que la fiche montre, puis ce qui est dessous (les annotations, la note), et dit où l'utilisateur se trouve. Toucher une ligne y mène. Aller à une section n'est pas la lire : ni la position gardée (RG-76) ni le statut de lecture (RG-75) ne changent. La lecture compte de nouveau, de là où elle est, quand l'utilisateur a fait défiler la fiche d'un écran, ou de la moitié si elle est courte. Le sommaire propose alors de revenir à l'endroit lu avant. *(Ajoutée le 22 décembre 2026.)*
 
-RG-145, added at its end, or creating the rule with this text if this change comes first:
+`related-items` and `web-supplement` add their own block to the parenthesis of RG-149 when they bring it.
+
+RG-145, added at its end, or creating the rule with this text if this change comes first (`docs/metier.md` holds this text alone here; the common part, with RG-144, comes with `related-items`):
 
 > La fiche dit en tête que l'IA l'a écrite, et d'après quoi : l'article, la page, le reel et ce qui en a été lu, la description d'une vidéo (RG-22), la note ou l'image ; quand seul l'aperçu de la page a pu être lu (RG-23), elle le dit. Ce que l'utilisateur a écrit est à part, sous « Noté par toi », et l'original, avec ce qu'une machine en a tiré, sous « L'original ». Qui a écrit le texte ne dit rien de ce que le site accepte (RG-112, RG-125). *(Complétée le 22 décembre 2026.)*
 
@@ -234,6 +240,17 @@ To be told to Ghislain; each can be undone without touching the rest.
 5. « Points clés » before the sections of an ordinary fiche; warnings and material before the steps of a tip. The Markdown export keeps its own order.
 6. « Écrit par l'IA d'après la description de la vidéo » for YouTube, and « l'aperçu de la page » when the page could not be read: less pleasant than « la vidéo » or « l'article », and true.
 7. The ring of the button left to E10-02.
+
+Taken while coding (23 December 2026):
+
+8. At the accessibility sizes, a number, a bullet and the icon of a warning go above their text, not the number alone. The circle of an ingredient stays beside its name: it is a control, shared with « Pas à pas ».
+9. The button at the top of a recipe is « Pas à pas »; the one beside « Étapes » keeps its label « Suivre la recette pas à pas ».
+10. « Noté par toi » is always there, above « ＋ Ajouter une annotation » when nothing is written. « L'original » is there only with a link to open or a text a machine read.
+11. A YouTube channel, list or home page is « la page », or « l'aperçu de la page » when it could not be read. A reel of which nothing was read: « l'aperçu du reel ».
+12. The fiche acts on a line only when it opened the sheet itself: the same item may be open in both tabs. The line carries the date of its analysis: the third section of another fiche is another section.
+13. « Revenir » and « Reprendre » move the fiche by one same path (`goBackTo`): what it passes by is not read, and a finger that stops it on the way keeps the place, which the « Sommaire » then offers. Before, leaving a fiche while « Reprendre » was scrolling recorded the place it was passing by. Both are at once when iOS reduces motion.
+14. The place to come back to is the last position read by hand, or the one of an item « En cours » not scrolled yet. A fiche already « Lu » and just opened has none.
+15. After a jump to a last section shorter than the screen, « Tu es ici » is on an earlier title: it did not reach the top. This is what the requirement says; to be judged on the device.
 
 ## Risks
 

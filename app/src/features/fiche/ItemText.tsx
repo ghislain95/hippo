@@ -1,10 +1,9 @@
-import { View } from 'react-native';
-
 import type { components } from '@/api/schema.gen';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
 
-import { noteTexts } from './texts';
+import { Anchor, useAnchorTitle } from './Anchor';
+import { isShown, noteTexts } from './texts';
 
 type Item = components['schemas']['Item'];
 
@@ -14,12 +13,12 @@ type Item = components['schemas']['Item'];
  */
 export function ItemText({ item }: { item: Pick<Item, 'kind' | 'user_note'> }) {
   const theme = useTheme();
-  const text = item.user_note?.trim() ? item.user_note : null;
-  if (text === null) {
+  if (!isShown(item.user_note)) {
     return null;
   }
   return (
-    <View
+    <Anchor
+      id="note"
       style={{
         gap: theme.spacing.xs,
         padding: theme.spacing.lg,
@@ -27,10 +26,17 @@ export function ItemText({ item }: { item: Pick<Item, 'kind' | 'user_note'> }) {
         backgroundColor: theme.colors.surface,
       }}
     >
-      <ThemedText size="callout" weight="semibold" accessibilityRole="header">
-        {item.kind === 'note' ? noteTexts.note : noteTexts.capture}
-      </ThemedText>
-      <ThemedText selectable>{text}</ThemedText>
-    </View>
+      <Heading title={item.kind === 'note' ? noteTexts.note : noteTexts.capture} />
+      <ThemedText selectable>{item.user_note}</ThemedText>
+    </Anchor>
+  );
+}
+
+/** Its own component: the « Sommaire » finds it through the anchor around it. */
+function Heading({ title }: { title: string }) {
+  return (
+    <ThemedText ref={useAnchorTitle()} size="callout" weight="semibold" accessibilityRole="header">
+      {title}
+    </ThemedText>
   );
 }

@@ -6,7 +6,7 @@ The table of contents of a fiche (« Sommaire »): when it is offered, what it l
 ## ADDED Requirements
 
 ### Requirement: A fiche of three sections or more offers its table of contents
-A fiche whose template shows three titled sections or more, free sections included, its essential and what is below the template not counted, SHALL show a round button at the bottom right, above the tab bar, whatever the scroll. VoiceOver SHALL name it « Sommaire, N sections, lu à N % ». The end of the content SHALL stay clear of it. A fiche with fewer sections, a fiche shown by the fallback and an item without fiche MUST NOT show it (RG-42, RG-149).
+A fiche whose template shows three titled sections or more, free sections included, its essential and what is below the template not counted, SHALL show a round button at the bottom right, above the tab bar, whatever the scroll. VoiceOver SHALL name it « Sommaire, N sections, lu à N % ». The end of the content SHALL stay clear of it. VoiceOver SHALL also find « Sommaire », and « Reprendre à N % » while it is offered, among the actions of the title of the item. A fiche with fewer sections, a fiche shown by the fallback and an item without fiche MUST NOT show it (RG-42, RG-149).
 
 #### Scenario: Three sections bring the button
 - **GIVEN** a `generic` fiche with two sections, then the same with three, neither with « Points clés »
@@ -27,6 +27,11 @@ A fiche whose template shows three titled sections or more, free sections includ
 - **GIVEN** a fiche of five sections
 - **WHEN** it is scrolled by the user to 42 %
 - **THEN** the button is named « Sommaire, 5 sections, lu à 42 % »
+
+#### Scenario: VoiceOver reaches what is over the fiche from its title
+- **GIVEN** a fiche of six sections in progress at 40 %, just opened
+- **WHEN** « Reprendre à 40 % », then « Sommaire », are chosen among the actions of its title
+- **THEN** the fiche scrolls to 40 % and that action is gone, then the « Sommaire » is open
 
 #### Scenario: The end of the fiche is not under the button
 - **GIVEN** a fiche with a table of contents

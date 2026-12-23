@@ -16,7 +16,7 @@ The current screen also has two faults this change must remove before adding mov
 
 - **A table of contents** (« Sommaire »): a round button at the bottom right of a fiche of three sections or more opens a sheet with every title the fiche really shows, whole, then what is below it. One touch goes there. Going there is not reading: the position kept does not move, and the sheet offers to come back to the place that was being read.
 - **The essential first, for every type**: the essential in larger text without a box, then the facts, then the main gesture (« Pas à pas », « Ouvrir dans Plans »), then the sections. The warnings and the material of a tip come before its steps; « Points clés » comes right after the summary of an ordinary fiche, which is also the one of a type the user created. Nothing is folded nor cut.
-- **Where each thing comes from, in words**: « Écrit par l'IA d'après l'article de example.com » at the head, which opens the original; « Noté par toi » above the annotations and the note; « L'original » above what opens or was read from it.
+- **Where each thing comes from, in words**: « Écrit par l'IA d'après l'article » at the head, which opens the original; « Noté par toi » above the annotations and the note; « L'original » above what opens or was read from it.
 - **« Reprendre à N % »** is laid over the bottom of the fiche: nothing moves when it leaves.
 - **Movement**: the cover fills the width, stretches when pulled and recedes when scrolled; a section enters once when it first comes into view. Nothing moves with reduced motion, and nothing plays after a jump or a resume.
 - **A scroll no longer redraws the fiche.**
@@ -27,7 +27,7 @@ The current screen also has two faults this change must remove before adding mov
 - `fiche-contents`: the table of contents, going to a section, coming back, and what it does to the reading.
 
 ### Modified Capabilities
-- `item-fiche`: the order of a fiche, its origin in words, « Reprendre » over the content, the cover, the cost of a scroll.
+- `item-fiche`: the order of a fiche, its origin in words, « Reprendre » over the content, the cover, the cost of a scroll; and, without any change of behaviour, two points PR 126 delivered: the annotations sheet keeps a text that could not be saved, and opening a fiche to read never takes back a position the queue holds.
 - `app-motion`: what is further down enters once, when it first comes into view.
 
 ## Non-goals

@@ -1,6 +1,6 @@
 import { useFocusEffect } from 'expo-router';
 import { useHeaderHeight } from 'expo-router/react-navigation';
-import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import {
   AppState,
   type LayoutChangeEvent,
@@ -13,8 +13,11 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { components } from '@/api/schema.gen';
 import { READ_THRESHOLD } from '@/features/offline/reading';
 import { useItemWrites } from '@/features/offline/useItemWrites';
+import { useReducedMotion } from '@/ui/useReducedMotion';
 
-import { positionOf } from './position';
+import type { Frame } from './contents';
+import { createLive, type Live } from './live';
+import { positionOf, readsAgain } from './position';
 
 type ReadStatus = components['schemas']['ReadStatus'];
 
@@ -26,16 +29,33 @@ export const POSITION_INTERVAL_MS = 5_000;
 /** A smaller move is not recorded by the timer nor when leaving. */
 const MIN_MOVE = 0.01;
 
+/** The end of a scroll by the app, that iOS rounds to a pixel. */
+const ARRIVED = 1;
+
+/** Whether what moves the fiche is reading it (RG-75, RG-149). */
+type Mode =
+  /** Moved by iOS alone: not touched since the opening. */
+  | { kind: 'still' }
+  /** Scrolled by the user: the position counts. */
+  | { kind: 'reading' }
+  /** Taken somewhere by the « Sommaire »; `from`, where the user's finger then found it. */
+  | { kind: 'away'; from: number | null }
+  /** On its way back to the place read before, `to`: what it passes by is not read. */
+  | { kind: 'returning'; to: number };
+
 type Metrics = {
-  offsetY: number;
+  /** Null until iOS tells it: at rest under the native header. */
+  offsetY: number | null;
   /** What the native header covers, status bar included. */
   insetTop: number;
   /** What the native tab bar and the bar of the fiche above it cover. */
   insetBottom: number;
   /** The scroll view's height, what the bars cover included; null until laid out. */
   height: number | null;
-  /** The bottom of the template in the content; null until laid out. */
+  /** The template in the content; null until laid out. */
+  templateTop: number | null;
   templateBottom: number | null;
+  contentHeight: number | null;
 };
 
 /** The visible height: the scroll view's, without what the native bars cover. */
@@ -45,12 +65,27 @@ function viewport({ height, insetTop, insetBottom }: Metrics): number | null {
 
 /** The position measured, once the scroll view and the template are laid out. */
 function measure(metrics: Metrics) {
-  const { offsetY, insetTop, templateBottom } = metrics;
+  const { insetTop, templateBottom } = metrics;
   const visible = viewport(metrics);
   if (templateBottom === null || visible === null) {
     return null;
   }
-  return positionOf({ offsetY, insetTop, viewport: visible, templateBottom });
+  return positionOf({ offsetY: offsetOf(metrics), insetTop, viewport: visible, templateBottom });
+}
+
+function offsetOf({ offsetY, insetTop }: Metrics): number {
+  return offsetY ?? -insetTop;
+}
+
+/** Whether the user scrolled enough since a jump, from `from`, for the reading to count again. */
+function countsAgain(metrics: Metrics, from: number): boolean {
+  const { insetTop, templateBottom } = metrics;
+  const visible = viewport(metrics);
+  return (
+    templateBottom !== null &&
+    visible !== null &&
+    readsAgain({ from, to: offsetOf(metrics), insetTop, viewport: visible, templateBottom })
+  );
 }
 
 /** Whether `position` is far enough from the last one recorded to be recorded. */
@@ -59,8 +94,11 @@ function moved(last: number | null, position: number): boolean {
 }
 
 export type ReadingPosition = {
-  /** The percentage the progress bar shows: the position measured, else the one recorded. */
-  percent: number;
+  /**
+   * The percentage the progress bar shows: the position measured, else the one recorded. Not a
+   * state: a scroll draws only what reads it (design D7 of fiche-redesign).
+   */
+  percent: Live<number>;
   /** « Reprendre à N % », while offered (RG-76). */
   offer: number | null;
   acceptOffer: () => void;
@@ -72,11 +110,22 @@ export type ReadingPosition = {
    * is not leaving the fiche, which is not read for it (RG-76).
    */
   openSheet: () => void;
+  /** The fiche as it is laid out now, for the « Sommaire ». */
+  frame: () => Frame;
+  /**
+   * Takes the fiche to an offset without reading it (RG-149): neither the position kept nor the
+   * status change until the user has scrolled a screen from there. The place read is kept.
+   */
+  jump: (offsetY: number) => void;
+  /** The place read before the jumps, in percent; null without one worth going back to. */
+  placeLeft: () => number | null;
+  /** Takes the fiche back there, where the reading counts again. */
+  comeBack: () => void;
   onScroll: (event: NativeSyntheticEvent<NativeScrollEvent>) => void;
   onScrollBeginDrag: () => void;
   onLayout: (event: LayoutChangeEvent) => void;
   onTemplateLayout: (event: LayoutChangeEvent) => void;
-  onOfferLayout: (event: LayoutChangeEvent) => void;
+  onContentSizeChange: (width: number, height: number) => void;
 };
 
 /**
@@ -84,7 +133,8 @@ export type ReadingPosition = {
  * copy answered for the item as it is now: the opening is decided once, on that answer. Only a
  * fiche records a position, only while recording is on, and only a position the user scrolled to:
  * the insets iOS adjusts at the opening move the content without the user reading anything.
- * `coveredBottom` is what the fiche lays over its own bottom: what is under it is not seen.
+ * `coveredBottom` is what the fiche lays over its own bottom: what is under it is not seen. Going to
+ * a section is not reading either (RG-149, fiche-redesign design D5).
  */
 export function useReadingPosition(
   itemId: string,
@@ -98,12 +148,15 @@ export function useReadingPosition(
   useEffect(() => {
     latest.current = reading;
   }, [reading]);
+  const reducedMotion = useReducedMotion();
   const metrics = useRef<Metrics>({
-    offsetY: 0,
+    offsetY: null,
     insetTop: 0,
     insetBottom: 0,
     height: null,
+    templateTop: null,
     templateBottom: null,
+    contentHeight: null,
   });
   // The insets iOS adjusts are in no event: the `contentInset` of a scroll event is the scroll
   // view's own, zero here (`_scrollViewMetrics` of RCTScrollViewComponentView.mm).
@@ -114,15 +167,26 @@ export function useReadingPosition(
     metrics.current.insetTop = insetTop;
     metrics.current.insetBottom = insetBottom;
   }, [insetTop, insetBottom]);
-  /** The position the user scrolled to; null until a drag. */
+  /** The last position at which the reading counted; null until a drag. */
   const current = useRef<number | null>(null);
-  const dragged = useRef(false);
+  const mode = useRef<Mode>({ kind: 'still' });
+  /** The place read before the jumps, from 0 to 1: « Revenir à N % ». */
+  const left = useRef<number | null>(null);
   /** The position last recorded, or the copy's at the opening. */
   const last = useRef<number | null>(null);
   const recording = useRef(false);
   const opened = useRef(false);
   /** The percentage measured, on the fiche analysed at `on`: a fiche replaced shows its own. */
-  const [measured, setMeasured] = useState<{ percent: number; on: string } | null>(null);
+  const measured = useRef<{ percent: number; on: string } | null>(null);
+  const [percent] = useState(() => createLive(0));
+  useLayoutEffect(() => {
+    const mine = measured.current;
+    percent.set(
+      reading !== null && mine?.on === reading.analyzedAt
+        ? mine.percent
+        : Math.round((reading?.progress ?? 0) * 100),
+    );
+  }, [reading, percent]);
   const sheetOpen = useRef(false);
   // The reading at the opening, taken once while rendering: the offer to resume follows from it.
   const [openedWith, setOpenedWith] = useState<{ reading: Reading } | null>(null);
@@ -130,7 +194,6 @@ export function useReadingPosition(
     setOpenedWith({ reading });
   }
   const [offerClosed, setOfferClosed] = useState(false);
-  const offerHeight = useRef(0);
   const atOpening = openedWith?.reading ?? null;
   const analyzedAt = reading?.analyzedAt ?? null;
   // Another analysis starts again from 0 (RG-62): the position of the opening is not one of its own.
@@ -141,6 +204,17 @@ export function useReadingPosition(
     Math.round(atOpening.progress * 100) >= 1
       ? Math.round(atOpening.progress * 100)
       : null;
+
+  /** Shows a percentage measured on the fiche as it is now. */
+  const show = useCallback(
+    (measuredPercent: number) => {
+      if (latest.current !== null) {
+        measured.current = { percent: measuredPercent, on: latest.current.analyzedAt };
+        percent.set(measuredPercent);
+      }
+    },
+    [percent],
+  );
 
   const record = useCallback(
     (position: number, notify: boolean) => {
@@ -183,7 +257,8 @@ export function useReadingPosition(
     }
     measuredOn.current = analyzedAt;
     current.current = null;
-    dragged.current = false;
+    mode.current = { kind: 'still' };
+    left.current = null;
     last.current = reading?.progress ?? null;
   }, [analyzedAt, reading]);
 
@@ -255,12 +330,25 @@ export function useReadingPosition(
     }, [leave, record]),
   );
 
+  /** Whether what is shown now counts as read: the state left by a jump, or a way back, ends here. */
+  const counts = (): boolean => {
+    const { current: now } = mode;
+    const over =
+      now.kind === 'away'
+        ? now.from !== null && countsAgain(metrics.current, now.from)
+        : now.kind === 'returning' && Math.abs(offsetOf(metrics.current) - now.to) <= ARRIVED;
+    if (over) {
+      mode.current = { kind: 'reading' };
+    }
+    return mode.current.kind === 'reading';
+  };
+
   const onScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
     const { contentOffset, layoutMeasurement } = event.nativeEvent;
     const m = metrics.current;
     m.offsetY = contentOffset.y;
     m.height = layoutMeasurement?.height ?? m.height;
-    if (!dragged.current) {
+    if (!counts()) {
       return;
     }
     const position = measure(m);
@@ -268,67 +356,130 @@ export function useReadingPosition(
       return;
     }
     current.current = position.value;
-    if (latest.current !== null) {
-      setMeasured({ percent: Math.round(position.value * 100), on: latest.current.analyzedAt });
-    }
+    show(Math.round(position.value * 100));
     if (position.value >= READ_THRESHOLD && (last.current ?? 0) < READ_THRESHOLD) {
       record(position.value, true);
     }
   };
 
+  const scrollTo = useCallback(
+    (y: number) => scrollRef.current?.scrollTo({ y, animated: !reducedMotion }),
+    [scrollRef, reducedMotion],
+  );
+
+  /**
+   * Takes the fiche back to a place read before, « Reprendre » and « Revenir » alike; false when
+   * nothing is laid out. What it passes by is not read: the reading counts again once there. Not to
+   * the percentage shown: 94.6 % is offered as « 95 % », where the fiche becomes read (RG-75).
+   */
+  const goBackTo = useCallback(
+    (progress: number): boolean => {
+      const { templateBottom, insetTop: top } = metrics.current;
+      const visible = viewport(metrics.current);
+      if (templateBottom === null || visible === null) {
+        return false;
+      }
+      current.current = progress;
+      show(Math.round(progress * 100));
+      // Never above the top: the end of the fiche may show without scrolling by now.
+      const to = progress * Math.max(templateBottom - visible, 0) - top;
+      scrollTo(to);
+      // Already there, iOS sends no scroll event.
+      const there = Math.abs(offsetOf(metrics.current) - to) <= ARRIVED;
+      mode.current = there ? { kind: 'reading' } : { kind: 'returning', to };
+      return true;
+    },
+    [show, scrollTo],
+  );
+
   const acceptOffer = () => {
     setOfferClosed(true);
-    const { templateBottom } = metrics.current;
-    const visible = viewport(metrics.current);
-    if (offer === null || atOpening === null || templateBottom === null || visible === null) {
-      return;
+    if (offer !== null && atOpening !== null) {
+      goBackTo(atOpening.progress);
     }
-    // Not the percentage shown: 94.6 % is offered as « 95 % », where the fiche becomes read (RG-75).
-    const { progress } = atOpening;
-    dragged.current = true;
-    current.current = progress;
-    if (latest.current !== null) {
-      setMeasured({ percent: offer, on: latest.current.analyzedAt });
-    }
-    // The offer is above the template and goes now: the template ends that much higher.
-    const span = templateBottom - offerHeight.current - visible;
-    scrollRef.current?.scrollTo({
-      // Never above the top: the end of the fiche may show without scrolling by now.
-      y: progress * Math.max(span, 0) - insetTop,
-      animated: true,
-    });
   };
 
+  const jump = useCallback(
+    (y: number) => {
+      if (mode.current.kind !== 'away') {
+        // Several jumps in a row keep the place read before the first.
+        left.current =
+          current.current ?? (latest.current?.status === 'in_progress' ? last.current : null);
+      }
+      mode.current = { kind: 'away', from: null };
+      metrics.current.offsetY = y;
+      setOfferClosed(true);
+      scrollTo(y);
+    },
+    [scrollTo],
+  );
+
+  const placeLeft = useCallback(() => {
+    const place = Math.round((left.current ?? 0) * 100);
+    return place >= 1 ? place : null;
+  }, []);
+
+  const comeBack = useCallback(() => {
+    if (left.current !== null && goBackTo(left.current)) {
+      left.current = null;
+    }
+  }, [goBackTo]);
+
+  const frame = useCallback((): Frame => {
+    const { insetTop: barHeight, height, templateTop, contentHeight } = metrics.current;
+    return {
+      offsetY: offsetOf(metrics.current),
+      barHeight,
+      insetBottom: bottom,
+      height,
+      templateY: templateTop,
+      contentHeight,
+    };
+  }, [bottom]);
+
+  const stop = useCallback(() => {
+    recording.current = false;
+  }, []);
+  const openSheet = useCallback(() => {
+    sheetOpen.current = true;
+  }, []);
+  const onTemplateLayout = useCallback((event: LayoutChangeEvent) => {
+    const { y, height } = event.nativeEvent.layout;
+    metrics.current.templateTop = y;
+    metrics.current.templateBottom = y + height;
+  }, []);
+
   return {
-    percent:
-      measured !== null && measured.on === analyzedAt
-        ? measured.percent
-        : reading === null
-          ? 0
-          : Math.round(reading.progress * 100),
+    percent,
     offer,
     acceptOffer,
     dismissOffer: () => setOfferClosed(true),
-    stop: () => {
-      recording.current = false;
-    },
-    openSheet: () => {
-      sheetOpen.current = true;
-    },
+    stop,
+    openSheet,
+    frame,
+    jump,
+    placeLeft,
+    comeBack,
     onScroll,
     onScrollBeginDrag: () => {
-      dragged.current = true;
+      const { current: now } = mode;
+      if (now.kind === 'returning') {
+        // Stopped on its way: the place is still to go back to.
+        left.current = current.current;
+      }
+      if (now.kind === 'still') {
+        mode.current = { kind: 'reading' };
+      } else if (now.kind === 'returning' || (now.kind === 'away' && now.from === null)) {
+        mode.current = { kind: 'away', from: offsetOf(metrics.current) };
+      }
       setOfferClosed(true);
     },
     onLayout: (event) => {
       metrics.current.height = event.nativeEvent.layout.height;
     },
-    onTemplateLayout: (event) => {
-      const { y, height } = event.nativeEvent.layout;
-      metrics.current.templateBottom = y + height;
-    },
-    onOfferLayout: (event) => {
-      offerHeight.current = event.nativeEvent.layout.height;
+    onTemplateLayout,
+    onContentSizeChange: (_width, height) => {
+      metrics.current.contentHeight = height;
     },
   };
 }

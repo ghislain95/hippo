@@ -67,7 +67,7 @@ Every text of a fiche SHALL be shown without any gesture to unfold it, and witho
 - **THEN** no text of the fiche has a limit of lines, and the numbers of the steps are above their text
 
 ### Requirement: The fiche says in words where each thing comes from
-Under its header, an item with a fiche SHALL say « Écrit par l'IA d'après … », followed by what the AI really read: « l'article » for a `tech_article` fiche and « la page » for another link; « l'aperçu de la page » when only the preview of the page could be read; « la description de la vidéo » for a YouTube link; « le reel » or « la publication Instagram » with the parts that « Sources : » names, « la légende du reel » when only its caption was read, « l'aperçu du reel » when nothing of it was; « ta note »; « ton image ». For a link this line SHALL open the original, a failure being said under it. Below the fiche, the annotations and the note SHALL be under « Noté par toi », and « Ouvrir l'original » and what a machine read from it under « L'original ». None of these words SHALL say whether the site accepts the AI (RG-22, RG-23, RG-45, RG-104, RG-106, RG-107, RG-145).
+Under its header, an item with a fiche SHALL say « Écrit par l'IA d'après … », followed by what the AI really read: « l'article » for a `tech_article` fiche and « la page » for another link; « l'aperçu de la page » when only the preview of the page could be read; « la description de la vidéo » for a YouTube video, a channel or a list being a page as any other; « le reel » or « la publication Instagram » with the parts that « Sources : » names, « la légende du reel » when only its caption was read, « l'aperçu du reel » when nothing of it was; « ta note »; « ton image ». For a link to `http` or `https` this line SHALL open the original, a failure being said under it. Below the fiche, the annotations and the note SHALL be under « Noté par toi », and « Ouvrir l'original » and what a machine read from it under « L'original ». None of these words SHALL say whether the site accepts the AI (RG-22, RG-23, RG-45, RG-104, RG-106, RG-107, RG-145).
 
 #### Scenario: An article says it was read by the AI
 - **GIVEN** a link read whole with a `tech_article` fiche, then one with a `resource` fiche
@@ -85,9 +85,19 @@ Under its header, an item with a fiche SHALL say « Écrit par l'IA d'après …
 - **THEN** « Écrit par l'IA d'après l'aperçu de la page » is visible, and neither « l'article » nor « la page » alone is said
 
 #### Scenario: A video is said to be known by its description
-- **GIVEN** links to `youtube.com`, `m.youtube.com` and `youtu.be`, each with a fiche
+- **GIVEN** links to a video of `youtube.com`, `m.youtube.com` and `youtu.be`, each with a fiche
 - **WHEN** each is opened
 - **THEN** « Écrit par l'IA d'après la description de la vidéo » is visible
+
+#### Scenario: A channel is not said to be a video
+- **GIVEN** a link to a channel of `youtube.com` whose extraction is `fallback`, with a fiche
+- **WHEN** it is opened
+- **THEN** « Écrit par l'IA d'après l'aperçu de la page » is visible
+
+#### Scenario: A link that cannot be opened is not a button
+- **GIVEN** an item with a fiche whose address is neither `http` nor `https`
+- **WHEN** it is opened
+- **THEN** its origin is said, is not a button, and « Ouvrir l'original » is not shown
 
 #### Scenario: A reel names what was read of it
 - **GIVEN** a reel whose fiche was written from its caption, its voice and its screen, one whose voice was heard after its fiche, and one with a caption that was never listened to nor looked at
@@ -169,7 +179,7 @@ A fiche of template `tip` SHALL show « Astuce », « Précautions », « Matér
 - **THEN** « Astuce » and its text are visible, and neither « Étapes », « Matériel » nor « Précautions » is
 
 ### Requirement: Reopening a fiche in progress offers to resume
-Opening a fiche « En cours » whose position is 1 % or more SHALL show « Reprendre à N % » over the bottom of the fiche, above the tab bar and above the bar of the review when it is there, without covering the button « Sommaire »; it scrolls the fiche to that position. Its ✕, any scroll by the user, or a jump of the « Sommaire » SHALL remove it, and so SHALL another analysis that replaces the open fiche. Its coming and its leaving MUST NOT move the content. The position resumed SHALL be the one recorded, not the rounded percentage shown: resuming alone MUST NOT mark the fiche « Lu » (RG-62, RG-75, RG-76).
+Opening a fiche « En cours » whose position is 1 % or more SHALL show « Reprendre à N % » over the bottom of the fiche, above the tab bar and above the bar of the review when it is there, without covering the button « Sommaire »; it scrolls the fiche to that position. Its ✕, any scroll by the user, or a jump of the « Sommaire » SHALL remove it, and so SHALL another analysis that replaces the open fiche. Its coming and its leaving MUST NOT move the content. The position resumed SHALL be the one recorded, not the rounded percentage shown: resuming alone MUST NOT mark the fiche « Lu ». What the fiche passes by on its way there MUST NOT be read: until it is there, the position kept stays the one resumed (RG-62, RG-75, RG-76).
 
 #### Scenario: Reprendre scrolls to the position
 - **GIVEN** an item in progress at 40 % with a fiche
@@ -186,6 +196,11 @@ Opening a fiche « En cours » whose position is 1 % or more SHALL show « Repre
 - **WHEN** its fiche is opened, « Reprendre à 95 % » is pressed and the fiche is left
 - **THEN** no position is sent to the server and the item is still « En cours »
 
+#### Scenario: Leaving while the fiche goes back keeps the position
+- **GIVEN** an item in progress at 40 % whose « Reprendre à 40 % » was just pressed
+- **WHEN** the fiche is left while it scrolls by 5 %
+- **THEN** no position is sent, and the item is still at 40 %
+
 #### Scenario: The offer goes with its ✕ or a scroll
 - **GIVEN** an item in progress at 40 % opened twice
 - **WHEN** the ✕ of the offer is pressed the first time, and the fiche is scrolled the second time
@@ -200,3 +215,89 @@ Opening a fiche « En cours » whose position is 1 % or more SHALL show « Repre
 - **GIVEN** a fiche opened with « Reprendre à 40 % »
 - **WHEN** the user scrolls it by a few points
 - **THEN** the offer is gone, and every part of the fiche has the same place in the content as before
+
+### Requirement: Opening a fiche to read starts its reading
+Opening an item « À lire » that has a fiche SHALL record the position 0, so that it becomes « En cours », unless the queue of writes already says that it is read, or how far this same analysis was read; opening an item « En cours » or « Lu » SHALL record nothing at opening; opening an item without fiche SHALL never record a position (RG-75, RG-76).
+
+#### Scenario: Opening a fiche to read puts it in progress
+- **GIVEN** an item to read with a fiche
+- **WHEN** its fiche is opened
+- **THEN** the server received `PUT /api/items/{id}/progress` with `{"read_progress":0}`, and its row in the library is read « en cours »
+
+#### Scenario: Opening a fiche in progress or read records nothing
+- **GIVEN** an item in progress at 40 % and a read item, both with a fiche
+- **WHEN** each is opened and left without scrolling
+- **THEN** no progress request was sent for them
+
+#### Scenario: Opening an item without fiche records nothing
+- **GIVEN** an item to read without fiche
+- **WHEN** it is opened and left
+- **THEN** no progress request was sent and it is still to read
+
+#### Scenario: Opened again before the copy has its last position, the fiche keeps it
+- **GIVEN** an item to read, its fiche scrolled to 50 % and left, the copy busy
+- **WHEN** its fiche is opened again, still shown « À lire »
+- **THEN** the queue still holds the position 50 %, and no position 0
+
+#### Scenario: A fiche opened again does not take back what the queue says of its reading
+- **GIVEN** a queue that holds a position of 60 % for one item, and « Lu » for another
+- **WHEN** both fiches are opened to read
+- **THEN** the queue still says 60 % and « Lu »
+
+#### Scenario: A position on a fiche replaced since does not count for the new one
+- **GIVEN** a queue that holds a position of 60 % recorded on an earlier analysis of an item
+- **WHEN** its new fiche is opened to read
+- **THEN** the position 0 is recorded on the new analysis
+
+### Requirement: Annotations are written from the fiche
+The fiche SHALL show « Mes annotations » with their text and « Modifier », or « ＋ Ajouter une annotation » without any; « Annoter » and both open the annotations sheet, whose « Enregistrer » saves the text trimmed, a blank text clearing them; closing it with changes SHALL ask « Abandonner les modifications ? ». The sheet SHALL start from the last text written, even before the copy has it. While the text is being kept, nothing SHALL change in the sheet. It SHALL stay open, with its text, when the iPhone could not keep it, which « Enregistrement impossible » says, and when the item was deleted elsewhere, where it can no longer be saved (RG-09, RG-78, RG-102).
+
+#### Scenario: Saved annotations are shown and searchable at once
+- **GIVEN** an item without annotations, offline
+- **WHEN** « ＋ Ajouter une annotation » is pressed, « \n À relire avant la migration. \n » is typed and « Enregistrer » pressed
+- **THEN** « Mes annotations » shows « À relire avant la migration. », and a library search for `migration` finds the item
+
+#### Scenario: Emptying the text clears the annotations
+- **GIVEN** an item with annotations, and a server that answers the write
+- **WHEN** « Modifier » is pressed, the text is emptied and « Enregistrer » pressed
+- **THEN** the server received `{"annotations":null}` and « ＋ Ajouter une annotation » is visible
+
+#### Scenario: Closing with changes asks to abandon them
+- **GIVEN** the annotations sheet with a changed text
+- **WHEN** « Annuler » is pressed, then « Abandonner »
+- **THEN** « Abandonner les modifications ? » was shown, nothing was saved, and the sheet is closed
+
+#### Scenario: Closing without changes asks nothing
+- **GIVEN** the annotations sheet with its text unchanged
+- **WHEN** « Annuler » is pressed
+- **THEN** no alert was shown and the sheet is closed
+
+#### Scenario: Opened again before the copy has the last text, the sheet starts from it
+- **GIVEN** an item annotated « À relire. », a new text « À relire avant la migration. » written, the copy busy
+- **WHEN** « Modifier » is pressed
+- **THEN** the sheet shows « À relire avant la migration. », and still does once the copy is free
+
+#### Scenario: A text the iPhone could not keep is said, and stays in the sheet
+- **GIVEN** the annotations sheet with a changed text, on an iPhone that cannot write it
+- **WHEN** « Enregistrer » is pressed, then pressed again once the iPhone can write
+- **THEN** « Enregistrement impossible » is shown and the sheet keeps the text, then the text is saved and the sheet closed
+
+#### Scenario: Back to the first text after one the iPhone could not keep, it is written again
+- **GIVEN** a changed text the iPhone could not keep
+- **WHEN** the first text is typed again and « Enregistrer » pressed
+- **THEN** the first text is written
+
+#### Scenario: Nothing changes in the sheet while the text is being kept
+- **GIVEN** the annotations sheet with a changed text, the copy busy
+- **WHEN** « Enregistrer » is pressed
+- **THEN** the text cannot be edited and « Annuler » and « Enregistrer » are disabled, until it is kept and the sheet closes
+
+#### Scenario: An item deleted meanwhile leaves the text, which cannot be saved
+- **GIVEN** the annotations sheet with a changed text
+- **WHEN** a sync brings the deletion of the item
+- **THEN** the sheet still shows the text, and « Enregistrer » is disabled
+
+#### Scenario: A sheet covered while its text was kept can be used again
+- **GIVEN** the annotations sheet covered by another screen while its text was being kept
+- **WHEN** that screen is closed
+- **THEN** the sheet shows the text, it can be edited, and « Annuler » closes it without asking

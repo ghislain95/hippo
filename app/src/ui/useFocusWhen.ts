@@ -1,5 +1,5 @@
 import { useEffect, useRef, type RefObject } from 'react';
-import { AccessibilityInfo, type ViewInstance } from 'react-native';
+import { AccessibilityInfo, type TextInstance, type ViewInstance } from 'react-native';
 
 /**
  * Gives VoiceOver's focus to a view when `when` becomes true: for what takes the place of the
@@ -11,13 +11,21 @@ export function useFocusWhen(when: boolean): RefObject<ViewInstance | null> {
     if (!when) {
       return;
     }
-    // In a later task: React Native (0.88) sends this event before it mounts what was just drawn.
-    const sending = setTimeout(() => {
-      if (view.current !== null) {
-        AccessibilityInfo.sendAccessibilityEvent(view.current, 'focus');
-      }
-    }, 0);
-    return () => clearTimeout(sending);
+    return focusLater(() => view.current);
   }, [when]);
   return view;
+}
+
+/**
+ * Gives VoiceOver's focus to a view in a later task: React Native (0.88) sends the event before it
+ * mounts what was just drawn. Returns what gives it up.
+ */
+export function focusLater(view: () => ViewInstance | TextInstance | null): () => void {
+  const sending = setTimeout(() => {
+    const target = view();
+    if (target !== null) {
+      AccessibilityInfo.sendAccessibilityEvent(target, 'focus');
+    }
+  }, 0);
+  return () => clearTimeout(sending);
 }

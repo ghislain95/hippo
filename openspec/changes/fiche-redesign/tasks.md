@@ -4,30 +4,30 @@ Tests come first in each group and carry the names of their scenarios. No contra
 
 ## 1. Base and rules
 
-- [ ] 1.1 `secondary-categories` and `review-deck` merged into the branch; the three modified requirements of `item-fiche` compared with `openspec/specs/`; the names of design.md (« Base and numbers ») checked against their code; the lines of D3 added for `web-supplement` and `related-items` if they are there; `graphify update .`; `openspec validate fiche-redesign --strict`
-- [ ] 1.2 `docs/metier.md`: RG-149 and the sentence of RG-145, word for word from design.md; the numbers checked against every open branch
-- [ ] 1.3 `docs/glossary.md`: « Vocabulary » of design.md (« Sommaire », « Origine d'une fiche », « Fiche (écran) »)
+- [x] 1.1 `secondary-categories` and `review-deck` merged into the branch; the five modified requirements of `item-fiche` compared (two only write down what PR 126 delivered) with `openspec/specs/`; the names of design.md (« Base and numbers ») checked against their code; the lines of D3 added for `web-supplement` and `related-items` if they are there; `graphify update .`; `openspec validate fiche-redesign --strict`
+- [x] 1.2 `docs/metier.md`: RG-149 and the sentence of RG-145, word for word from design.md; the numbers checked against every open branch
+- [x] 1.3 `docs/glossary.md`: « Vocabulary » of design.md (« Sommaire », « Origine d'une fiche », « Fiche (écran) »)
 
 ## 2. A scroll that redraws nothing
 
-- [ ] 2.1 The percentage of `useReadingPosition` in a store read by the progress bar and the header alone (D7); `readingPosition.test.tsx` still green
-- [ ] 2.2 `FicheTemplate` memoised, its callbacks stable. Scenarios: « Scrolling redraws no section », « A fiche of 40,000 characters is whole »
+- [x] 2.1 The percentage of `useReadingPosition` in a store read by the progress bar and the header alone (D7); `readingPosition.test.tsx` still green
+- [x] 2.2 `FicheTemplate` memoised, its callbacks stable. Scenarios: « Scrolling redraws no section », « A fiche of 40,000 characters is whole »
 
 ## 3. The layouts
 
-- [ ] 3.1 `Lead` instead of `LeadBox`, `Facts` without a box around its rows, each template in one column (D2). Scenarios: « A long essential is whole », « One section leaves no empty place », « Fifteen sections are all open »
-- [ ] 3.2 The order of the eight templates and the main gesture at the top; `outlineOf` in the same order, with `{ key, title }`, and the card of the review adapted. Scenarios of « The essential comes first in every fiche », « The main gesture of a fiche is at its top » (« Both buttons open the whole Pas à pas » proves that `CookingMode` lost nothing; `CookingMode.tsx` itself is not modified), « The generic template… », « The tip template… »
-- [ ] 3.3 The eight examples at the largest text size and from heading to heading. Scenarios: « Every title is a heading », « Nothing is cut at the largest text size »
-- [ ] 3.4 `originOf`, by table, its line under the header, « Noté par toi » and « L'original ». Scenarios of « The fiche says in words where each thing comes from »
-- [ ] 3.5 `docs/spec-v1.md` (« Fiche »: screen, templates, origin), `docs/dev/conventions-app.md` (« Fiches et templates »: one column, `Lead`, `originOf`)
+- [x] 3.1 `Lead` instead of `LeadBox`, `Facts` without a box around its rows, each template in one column (D2). Scenarios: « A long essential is whole », « One section leaves no empty place », « Fifteen sections are all open »
+- [x] 3.2 The order of the eight templates and the main gesture at the top; `outlineOf` in the same order, with `{ key, title }`, and the card of the review adapted. Scenarios of « The essential comes first in every fiche », « The main gesture of a fiche is at its top » (« Both buttons open the whole Pas à pas » proves that `CookingMode` lost nothing; `CookingMode.tsx` itself is not modified), « The generic template… », « The tip template… »
+- [x] 3.3 The eight examples at the largest text size and from heading to heading. Scenarios: « Every title is a heading », « Nothing is cut at the largest text size »
+- [x] 3.4 `originOf`, by table, its line under the header, « Noté par toi » and « L'original ». Scenarios of « The fiche says in words where each thing comes from »
+- [x] 3.5 `docs/spec-v1.md` (« Fiche »: screen, templates, origin), `docs/dev/conventions-app.md` (« Fiches et templates »: one column, `Lead`, `originOf`)
 
 ## 4. The table of contents
 
-- [ ] 4.1 `Anchor`, `useAnchors`, `offsetOf` by table (top, end of the content, bars), and the test that ties the anchors drawn to `outlineOf` on every example (D5)
-- [ ] 4.2 The state « away » of `useReadingPosition`, `readsAgain` by table, the place to come back to. Scenarios of « Going to a section is not reading »
-- [ ] 4.3 `FicheFooter`: the button, the bar of the review, « Reprendre » over the content, its height no longer subtracted. Scenarios of « A fiche of three sections or more offers its table of contents », « Reopening a fiche in progress offers to resume »
-- [ ] 4.4 `belowOf`, the route `contents/[id]`, `ContentsSheet`, its emitter, the jump and the focus. Scenarios of « The table of contents lists what the fiche really shows », « Choosing a section takes the fiche there », « The place read before a jump can be found again »
-- [ ] 4.5 `docs/spec-v1.md` (« Fiche »: table of contents, reading), `docs/dev/conventions-app.md` (routes, the footer of a fiche, how a new block below gets its line), `docs/dev/testing.md` (laying out the sections of a fiche)
+- [x] 4.1 `Anchor`, `useAnchors`, `offsetOf` by table (top, end of the content, bars), and the test that ties the anchors drawn to `outlineOf` on every example (D5)
+- [x] 4.2 The state « away » of `useReadingPosition`, `readsAgain` by table, the place to come back to. Scenarios of « Going to a section is not reading »
+- [x] 4.3 `FicheFooter`: the button, the bar of the review, « Reprendre » over the content, its height no longer subtracted. Scenarios of « A fiche of three sections or more offers its table of contents », « Reopening a fiche in progress offers to resume »
+- [x] 4.4 `belowOf`, the route `contents/[id]`, `ContentsSheet`, its emitter, the jump and the focus. Scenarios of « The table of contents lists what the fiche really shows », « Choosing a section takes the fiche there », « The place read before a jump can be found again »
+- [x] 4.5 `docs/spec-v1.md` (« Fiche »: table of contents, reading), `docs/dev/conventions-app.md` (routes, the footer of a fiche, how a new block below gets its line), `docs/dev/testing.md` (laying out the sections of a fiche)
 
 ## 5. Movement
 

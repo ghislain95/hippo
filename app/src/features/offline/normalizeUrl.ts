@@ -13,14 +13,59 @@ export function normalizeUrl(url: string): string {
     return url;
   }
   const [authority, path] = authorityAndPath(afterScheme);
-  const kept = namesInstagramPost(authority, path) ? '' : normalizeQuery(query ?? '');
+  const kept = instagramKind(authority, path) !== null ? '' : normalizeQuery(query ?? '');
   return `${scheme.toLowerCase()}://${lowerHost(authority)}${path}${kept === '' ? '' : `?${kept}`}`;
 }
 
 /** Whether a link is the address of a reel or a post of Instagram (RG-104). */
 export function isInstagramPost(url: string): boolean {
+  return instagramKindOf(url) !== null;
+}
+
+/** What a link to Instagram is the address of: a reel, a post; null for anything else (RG-104). */
+export function instagramKindOf(url: string): InstagramKind | null {
   const [, afterScheme] = cut(cut(cut(url.trim(), '#')[0], '?')[0], '://');
-  return afterScheme !== null && namesInstagramPost(...authorityAndPath(afterScheme));
+  return afterScheme === null ? null : instagramKind(...authorityAndPath(afterScheme));
+}
+
+/** The first segments of a path of youtube.com whose second one is the id of a video. */
+const VIDEO_PATHS: ReadonlySet<string> = new Set(['shorts', 'live', 'embed', 'v']);
+
+/**
+ * Whether a link names a YouTube video: the twin of `videoID` (`backend/internal/extraction/youtube.go`),
+ * on the same cases. A channel, a list or the home page is read as any other page (RG-22, RG-23).
+ */
+export function isYouTubeVideo(url: string): boolean {
+  const [address, query] = cut(cut(url.trim(), '#')[0], '?');
+  const [, afterScheme] = cut(address, '://');
+  if (afterScheme === null) {
+    return false;
+  }
+  const [authority, path] = authorityAndPath(afterScheme);
+  const host = hostOf(authority);
+  const [first = '', second = ''] = (unescaped(path) ?? '').slice(1).split('/');
+  let id = '';
+  if (host === 'youtu.be') {
+    id = first;
+  } else if (host !== 'youtube.com' && !host.endsWith('.youtube.com')) {
+    return false;
+  } else if (first === 'watch') {
+    id = firstValue(query ?? '', 'v');
+  } else if (VIDEO_PATHS.has(first)) {
+    id = second;
+  }
+  return /^[\w-]{11}$/.test(id);
+}
+
+/** The value of the first pair of this name; a pair with an escape that is none does not count. */
+function firstValue(query: string, name: string): string {
+  for (const pair of query.split('&')) {
+    const [key, value] = cut(pair, '=').map((part) => unescaped(part ?? ''));
+    if (key === name && typeof value === 'string') {
+      return value;
+    }
+  }
+  return '';
 }
 
 /** What follows `://`, without its query: the authority, then the path without its last slash. */
@@ -47,6 +92,22 @@ function lowerHost(authority: string): string {
   return authority.slice(0, hostAt) + host.toLowerCase() + hostPort.slice(host.length);
 }
 
+/** The host alone, in lower case, without its final dot. */
+function hostOf(authority: string): string {
+  return authority
+    .slice(authority.lastIndexOf('@') + 1)
+    .replace(/:\d*$/, '')
+    .toLowerCase()
+    .replace(/\.$/, '');
+}
+
+/** Its escapes read byte by byte, for only ASCII counts here; null with an escape that is none. */
+function unescaped(text: string): string | null {
+  return /%(?![\da-f]{2})/i.test(text)
+    ? null
+    : text.replace(/%([\da-f]{2})/gi, (_, hex: string) => String.fromCharCode(parseInt(hex, 16)));
+}
+
 /** The pairs but the empty and the tracking ones, by name, those of one name in their order. */
 function normalizeQuery(query: string): string {
   return query
@@ -65,27 +126,26 @@ const INSTAGRAM: ReadonlySet<string> = new Set([
   'www.instagram.com',
   'm.instagram.com',
 ]);
-const POST_KINDS: ReadonlySet<string> = new Set(['reel', 'reels', 'p']);
+export type InstagramKind = 'reel' | 'post';
+const POST_KINDS: ReadonlyMap<string, InstagramKind> = new Map([
+  ['reel', 'reel'],
+  ['reels', 'reel'],
+  ['p', 'post'],
+]);
 
 /**
  * A reel or a post of Instagram, alone or after a user name, which loses its whole query (RG-05):
  * the twin of `capture.InstagramPostOf`, on the same cases. Its escapes are read first, as `url.Parse`
- * does; byte by byte, for only ASCII counts here. An escape that is none makes no address.
+ * does. An escape that is none makes no address.
  */
-function namesInstagramPost(authority: string, path: string): boolean {
-  const host = authority.slice(authority.lastIndexOf('@') + 1).replace(/:\d*$/, '');
-  if (!INSTAGRAM.has(host.toLowerCase().replace(/\.$/, ''))) {
-    return false;
+function instagramKind(authority: string, path: string): InstagramKind | null {
+  const read = unescaped(path);
+  if (!INSTAGRAM.has(hostOf(authority)) || read === null) {
+    return null;
   }
-  if (/%(?![\da-f]{2})/i.test(path)) {
-    return false;
-  }
-  const read = path.replace(/%([\da-f]{2})/gi, (_, hex: string) =>
-    String.fromCharCode(parseInt(hex, 16)),
-  );
   let [kind = '', id = '', next = ''] = read.slice(1).split('/');
   if (!POST_KINDS.has(kind) && /^[\w.]{1,30}$/.test(kind) && kind.toLowerCase() !== 'share') {
     [kind, id] = [id, next];
   }
-  return POST_KINDS.has(kind) && /^[\w-]{10,40}$/.test(id);
+  return /^[\w-]{10,40}$/.test(id) ? (POST_KINDS.get(kind) ?? null) : null;
 }

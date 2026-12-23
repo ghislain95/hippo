@@ -12,14 +12,16 @@ import { Pressable } from '@/ui/motion/Pressable';
 import { ThemedText } from '@/ui/ThemedText';
 import { useTheme } from '@/ui/theme/useTheme';
 
-import { headerTexts, pendingLine } from './texts';
+import { useLive, type Live } from './live';
+import { ItemTitle } from './ItemTitle';
+import { headerTexts, pendingLine, readLabel } from './texts';
 
 type Props = {
   entry: FicheEntry;
   /** Offline, the item's writes the server has not received: said under the title (G1). */
   showPending: boolean;
-  /** Said to VoiceOver with the meta line: how far the fiche is read. */
-  readLabel: string | null;
+  /** Of a fiche in progress, said to VoiceOver with the meta line: how far it is read. */
+  percent: Live<number> | null;
   /** Opens a sheet of the fiche, which is not left (design D12). */
   onOpenSheet: (href: Href) => void;
   onLayout?: (event: LayoutChangeEvent) => void;
@@ -31,7 +33,7 @@ type Props = {
  * writes (RG-11, RG-50, RG-59, RG-77, RG-102). A touch on the categories opens « Ranger », one on the
  * line of the type the choice of the type (secondary-categories design D8).
  */
-export function FicheHeader({ entry, showPending, readLabel, onOpenSheet, onLayout }: Props) {
+export function FicheHeader({ entry, showPending, percent, onOpenSheet, onLayout }: Props) {
   const theme = useTheme();
   const { item, category } = entry;
   const path = categoryPath(category);
@@ -39,7 +41,19 @@ export function FicheHeader({ entry, showPending, readLabel, onOpenSheet, onLayo
   const { unsorted } = standingOf(item);
   const meta = metaParts(item, entry.contentTypeName).join(' · ');
   const typeless = item.content_type === null;
-  const typeLine = typeless ? `${meta} · ${headerTexts.chooseType}` : meta;
+  const typeLabel = [headerTexts.type, typeless ? `${meta} · ${headerTexts.chooseType}` : meta];
+  const chooseType = () => onOpenSheet(itemTypeHref(item.id));
+  const typeText = (
+    <ThemedText size="callout" color="textMuted">
+      {meta}
+      {typeless ? ' · ' : null}
+      {typeless ? (
+        <ThemedText size="callout" color="accent">
+          {headerTexts.chooseType}
+        </ThemedText>
+      ) : null}
+    </ThemedText>
+  );
   return (
     <View testID="fiche-header" style={{ gap: theme.spacing.sm }} onLayout={onLayout}>
       {category === null && others === null && !unsorted ? null : (
@@ -76,23 +90,16 @@ export function FicheHeader({ entry, showPending, readLabel, onOpenSheet, onLayo
           </View>
         </HeaderLine>
       )}
-      <ThemedText size="heading" weight="bold" accessibilityRole="header" selectable>
-        {item.title}
-      </ThemedText>
-      <HeaderLine
-        label={[headerTexts.type, typeLine, readLabel]}
-        onPress={() => onOpenSheet(itemTypeHref(item.id))}
-      >
-        <ThemedText size="callout" color="textMuted">
-          {meta}
-          {typeless ? ' · ' : null}
-          {typeless ? (
-            <ThemedText size="callout" color="accent">
-              {headerTexts.chooseType}
-            </ThemedText>
-          ) : null}
-        </ThemedText>
-      </HeaderLine>
+      <ItemTitle title={item.title} />
+      {percent === null ? (
+        <HeaderLine label={typeLabel} onPress={chooseType}>
+          {typeText}
+        </HeaderLine>
+      ) : (
+        <ReadLine percent={percent} label={typeLabel} onPress={chooseType}>
+          {typeText}
+        </ReadLine>
+      )}
       {showPending ? (
         <ThemedText size="caption" color="warning" weight="semibold">
           {pendingLine(entry.pendingCount)}
@@ -121,6 +128,12 @@ type LineProps = {
   onPress: () => void;
   children: ReactNode;
 };
+
+/** The same, that also says how far the fiche is read: alone in the header to follow the scroll. */
+function ReadLine({ percent, label, ...props }: LineProps & { percent: Live<number> }) {
+  const read = useLive(percent);
+  return <HeaderLine {...props} label={[...label, readLabel(read)]} />;
+}
 
 /** A line of the header that opens a sheet, with its chevron after its text. */
 function HeaderLine({ label, onPress, children }: LineProps) {

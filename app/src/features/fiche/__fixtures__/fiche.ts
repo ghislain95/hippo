@@ -59,6 +59,19 @@ export const resourceExample = (): FicheOf<'resource'> => ({
 /** The `note` example. */
 export const noteExample = (): FicheOf<'note'> => ({ ...note.fiche, template: 'note' });
 
+/** The example of each template, by its name. */
+export const EXAMPLES = {
+  tech_article: techArticleFiche(),
+  tutorial: tutorialFiche(),
+  tip: tipExample(),
+  recipe: recipeExample(),
+  place: placeExample(),
+  resource: resourceExample(),
+  note: noteExample(),
+  generic: genericExample(),
+};
+export type ExampleName = keyof typeof EXAMPLES;
+
 /** When the example fiches were analysed. */
 export const ANALYZED_AT = '2026-11-20T03:00:00Z';
 

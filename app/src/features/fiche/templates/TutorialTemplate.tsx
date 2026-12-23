@@ -1,4 +1,4 @@
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 
 import type { components } from '@/api/schema.gen';
 import { ThemedText } from '@/ui/ThemedText';
@@ -7,7 +7,9 @@ import { useTheme } from '@/ui/theme/useTheme';
 import { CodeBlock } from '../CodeBlock';
 import { templateTexts } from '../texts';
 import { FicheText } from './FicheText';
-import { SectionTitle } from './SectionTitle';
+import { Lead } from './Lead';
+import { MarkedRow } from './MarkedRow';
+import { Part } from './Part';
 import { StepNumber } from './StepNumber';
 import { TextList } from './TextList';
 
@@ -21,47 +23,41 @@ type Step = Fiche['steps'][number];
 export function TutorialTemplate({ fiche }: { fiche: Fiche }) {
   const theme = useTheme();
   return (
-    <View style={{ gap: theme.spacing.xl }}>
-      <View style={{ gap: theme.spacing.sm }}>
-        <SectionTitle title={templateTexts.goal} />
-        <FicheText text={fiche.goal} />
-      </View>
+    <>
+      <Lead title={templateTexts.goal} text={fiche.goal} />
       {fiche.prerequisites.length === 0 ? null : (
-        <View style={{ gap: theme.spacing.sm }}>
-          <SectionTitle title={templateTexts.prerequisites} />
+        <Part id="prerequisites" title={templateTexts.prerequisites}>
           <TextList items={fiche.prerequisites} />
-        </View>
+        </Part>
       )}
       {fiche.steps.length === 0 ? null : (
-        <View style={{ gap: theme.spacing.lg }}>
-          <SectionTitle title={templateTexts.steps} />
-          {fiche.steps.map((step, index) => (
-            <TutorialStep key={index} step={step} number={index + 1} />
-          ))}
-        </View>
+        <Part id="steps" title={templateTexts.steps}>
+          <View style={{ gap: theme.spacing.lg }}>
+            {fiche.steps.map((step, index) => (
+              <TutorialStep key={index} step={step} number={index + 1} />
+            ))}
+          </View>
+        </Part>
       )}
       {fiche.expected_result === null ? null : (
-        <View style={{ gap: theme.spacing.sm }}>
-          <SectionTitle title={templateTexts.expectedResult} />
+        <Part id="expected_result" title={templateTexts.expectedResult}>
           <FicheText text={fiche.expected_result} />
-        </View>
+        </Part>
       )}
       {fiche.troubleshooting.length === 0 ? null : (
-        <View style={{ gap: theme.spacing.sm }}>
-          <SectionTitle title={templateTexts.troubleshooting} />
+        <Part id="troubleshooting" title={templateTexts.troubleshooting}>
           <TextList items={fiche.troubleshooting} />
-        </View>
+        </Part>
       )}
-    </View>
+    </>
   );
 }
 
 function TutorialStep({ step, number }: { step: Step; number: number }) {
   const theme = useTheme();
   return (
-    <View style={[styles.step, { gap: theme.spacing.md }]}>
-      <StepNumber number={number} />
-      <View style={[styles.body, { gap: theme.spacing.sm }]}>
+    <MarkedRow mark={<StepNumber number={number} />}>
+      <View style={{ gap: theme.spacing.sm }}>
         <ThemedText weight="semibold" accessibilityRole="header">
           {step.title}
         </ThemedText>
@@ -75,15 +71,6 @@ function TutorialStep({ step, number }: { step: Step; number: number }) {
           />
         ))}
       </View>
-    </View>
+    </MarkedRow>
   );
 }
-
-const styles = StyleSheet.create({
-  step: {
-    flexDirection: 'row',
-  },
-  body: {
-    flex: 1,
-  },
-});

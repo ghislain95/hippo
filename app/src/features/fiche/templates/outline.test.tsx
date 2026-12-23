@@ -4,16 +4,12 @@ import { screen } from 'expo-router/testing-library';
 
 import {
   anAnalysedItem,
-  genericExample,
-  noteExample,
+  EXAMPLES,
   openFiche,
-  placeExample,
   plain,
   recipeExample,
-  resourceExample,
-  techArticleFiche,
   tipExample,
-  tutorialFiche,
+  type ExampleName,
 } from '@/features/fiche/__fixtures__/fiche';
 import { tearDown } from '@/features/offline/__fixtures__/harness';
 import { screenText, styleOf, textOf } from '@/testing/renderApp';
@@ -26,24 +22,6 @@ afterEach(tearDown);
 
 const outline = (fiche: unknown) => outlineOf(templateFor(fiche));
 
-const EXAMPLES = {
-  tech_article: techArticleFiche(),
-  tutorial: tutorialFiche(),
-  tip: tipExample(),
-  recipe: recipeExample(),
-  place: placeExample(),
-  resource: resourceExample(),
-  note: noteExample(),
-  generic: genericExample(),
-};
-
-/** The title the opened fiche gives its essential, where it is one of its first level. */
-const ESSENTIAL_TITLE: Partial<Record<keyof typeof EXAMPLES, string>> = {
-  tutorial: 'Objectif',
-  place: 'À faire',
-  resource: "C'est quoi",
-};
-
 /** The titles of first level of the fiche on the screen, in order. */
 function shownTitles(): string[] {
   const size = themeFor('light').textSizes.subheading;
@@ -55,14 +33,15 @@ function shownTitles(): string[] {
 }
 
 describe('The number of sections is the one of the opened fiche', () => {
-  test.each(Object.keys(EXAMPLES) as (keyof typeof EXAMPLES)[])('%s', async (template) => {
+  test.each(Object.keys(EXAMPLES) as ExampleName[])('%s', async (template) => {
     const fiche = EXAMPLES[template];
     const { sections, essential } = outline(fiche);
     await openFiche([anAnalysedItem(fiche, { title: 'Exemple' })]);
 
-    const title = ESSENTIAL_TITLE[template];
     expect(sections.length).toBeGreaterThan(0);
-    expect(shownTitles()).toEqual(title === undefined ? sections : [title, ...sections]);
+    expect(shownTitles()).toEqual(sections.map(({ title }) => title));
+    // A title is not an identity: each section has its own key.
+    expect(new Set(sections.map(({ key }) => key)).size).toBe(sections.length);
     if (template !== 'recipe') {
       expect(screenText(screen.getByTestId('fiche-template'))).toContain(essential);
     }
@@ -128,7 +107,7 @@ describe('the sections of a fiche', () => {
         troubleshooting: [],
         extra_sections: [],
       }).sections,
-    ).toEqual(['Étapes']);
+    ).toEqual([{ key: 'steps', title: 'Étapes' }]);
     expect(
       outline({
         ...EXAMPLES.place,
@@ -143,9 +122,21 @@ describe('the sections of a fiche', () => {
   test('the free sections come last, under their own titles', () => {
     const extra = { heading: 'Accord vin', body: 'Un cidre brut.' };
 
-    expect(outline({ ...EXAMPLES.note, extra_sections: [extra] }).sections.at(-1)).toBe(
-      'Accord vin',
-    );
+    expect(outline({ ...EXAMPLES.note, extra_sections: [extra] }).sections.at(-1)).toEqual({
+      key: 'extra:0',
+      title: 'Accord vin',
+    });
+  });
+
+  test('two sections of the same title are two sections', () => {
+    const twice = { heading: 'Installation', body: 'Une étape fictive.' };
+
+    expect(
+      outline({ ...EXAMPLES.generic, key_points: [], sections: [twice, twice] }).sections,
+    ).toEqual([
+      { key: 'section:0', title: 'Installation' },
+      { key: 'section:1', title: 'Installation' },
+    ]);
   });
 
   test.each<[string, unknown]>([

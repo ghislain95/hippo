@@ -19,7 +19,7 @@ type Fields = Record<string, unknown>;
 export function FallbackTemplate({ fiche }: { fiche: unknown }) {
   const theme = useTheme();
   return (
-    <View style={{ gap: theme.spacing.md }}>
+    <View style={{ gap: theme.spacing.lg }}>
       <Value value={fiche} root />
     </View>
   );
@@ -63,7 +63,7 @@ function Value({ value, root = false }: { value: unknown; root?: boolean }) {
       !(typeof code === 'string' && (key === 'code' || key === 'language' || key === 'caption')),
   );
   return (
-    <View style={{ gap: theme.spacing.sm }}>
+    <View style={{ gap: root ? theme.spacing.lg : theme.spacing.sm }}>
       {typeof code === 'string' ? (
         <CodeBlock
           language={typeof value.language === 'string' ? value.language : ''}

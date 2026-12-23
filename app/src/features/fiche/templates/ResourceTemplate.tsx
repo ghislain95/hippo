@@ -8,14 +8,14 @@ import { alternativeNote, isShown, templateTexts } from '../texts';
 import { BulletRow } from './BulletRow';
 import { Facts, type Fact } from './Facts';
 import { FicheLink } from './FicheLink';
-import { FicheText } from './FicheText';
+import { Lead } from './Lead';
 import { Part } from './Part';
 import { TextList } from './TextList';
 
 type Fiche = components['schemas']['FicheResource'];
 
 /**
- * A resource (I2): name, link and pricing, what it is, its use cases, when to use it and its
+ * A resource (I2): what it is, its name, link and pricing, its use cases, when to use it and its
  * alternatives (name in bold, then its note); a null value or an empty list without its label
  * (RG-42).
  */
@@ -32,23 +32,21 @@ export function ResourceTemplate({ fiche }: { fiche: Fiche }) {
     facts.push({ label: templateTexts.pricing, value: fiche.pricing });
   }
   return (
-    <View style={{ gap: theme.spacing.xl }}>
+    <>
+      <Lead title={templateTexts.whatItIs} text={fiche.what_it_is} />
       <Facts facts={facts} layout="rows" />
-      <Part title={templateTexts.whatItIs}>
-        <FicheText text={fiche.what_it_is} />
-      </Part>
       {fiche.use_cases.length === 0 ? null : (
-        <Part title={templateTexts.useCases}>
+        <Part id="use_cases" title={templateTexts.useCases}>
           <TextList items={fiche.use_cases} />
         </Part>
       )}
       {fiche.when_to_use === null ? null : (
-        <Part title={templateTexts.whenToUse}>
+        <Part id="when_to_use" title={templateTexts.whenToUse}>
           <ThemedText selectable>{fiche.when_to_use}</ThemedText>
         </Part>
       )}
       {fiche.alternatives.length === 0 ? null : (
-        <Part title={templateTexts.alternatives}>
+        <Part id="alternatives" title={templateTexts.alternatives}>
           <View style={{ gap: theme.spacing.sm }}>
             {fiche.alternatives.map((alternative, index) => (
               <BulletRow key={index}>
@@ -61,6 +59,6 @@ export function ResourceTemplate({ fiche }: { fiche: Fiche }) {
           </View>
         </Part>
       )}
-    </View>
+    </>
   );
 }

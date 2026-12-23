@@ -1,0 +1,31 @@
+import { View } from 'react-native';
+
+import { ThemedText } from '@/ui/ThemedText';
+import { useTheme } from '@/ui/theme/useTheme';
+
+import { FicheText } from './FicheText';
+import { plainText } from './inlineText';
+
+/** The longest essential in larger text: beyond, it is read as the text it is. */
+const LARGE_UP_TO = 240;
+
+type Props = {
+  /** « TL;DR », « Astuce », « L'idée »; none for the summary of an ordinary fiche. */
+  title?: string;
+  text: string;
+};
+
+/** The essential of a fiche, which opens it: a small accent title, then its text, larger and whole. */
+export function Lead({ title, text }: Props) {
+  const theme = useTheme();
+  return (
+    <View style={{ gap: theme.spacing.xs }}>
+      {title === undefined ? null : (
+        <ThemedText size="caption" weight="bold" color="accent" accessibilityRole="header">
+          {title}
+        </ThemedText>
+      )}
+      <FicheText text={text} size={plainText(text).length <= LARGE_UP_TO ? 'subheading' : 'body'} />
+    </View>
+  );
+}
