@@ -215,6 +215,11 @@ export function formatTime(ms: number): string {
   return format(ms, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 }
 
+/** « 22 décembre 2026 »: a day whose year is always written, for what does not refresh by itself. */
+export function formatFullDay(ms: number): string {
+  return format(ms, { day: 'numeric', month: 'long', year: 'numeric' });
+}
+
 function formatDay(ms: number, now: number): string {
   return format(ms, {
     day: 'numeric',

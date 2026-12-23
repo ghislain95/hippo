@@ -3,7 +3,7 @@
 ## ADDED Requirements
 
 ### Requirement: The fiche shows what was found on the web, apart
-Below its template and « Lu ✓ », before « Dans tes autres fiches », the fiche of an item with a supplement SHALL show the heading « Trouvé sur le web », the words « Recherché et écrit par l'IA le … » with the date of the search in full, then each sentence, followed by « Source : » or « Sources : » and the name of each site. Without supplement nothing SHALL show, neither a waiting state nor a failure (RG-143, RG-145).
+Below its template and « Lu ✓ », before « Dans tes autres fiches », the fiche of an item with a supplement SHALL show the heading « Trouvé sur le web », the words « Recherché et écrit par l'IA le … » with the date of the search in full, then each sentence, followed by « Source : » or « Sources : » and the name of each site, with its rank when several pages of a sentence are on the same site. Without supplement nothing SHALL show, neither a waiting state nor a failure (RG-143, RG-145).
 
 #### Scenario: A supplement is shown below the fiche
 - **GIVEN** an item with a supplement of 22 December 2026: « Orane est sous licence MIT. », cited from `orane.example`
@@ -14,6 +14,11 @@ Below its template and « Lu ✓ », before « Dans tes autres fiches », the fi
 - **GIVEN** a sentence cited from `orane.example` and `tyl.example`
 - **WHEN** the fiche is opened
 - **THEN** « Sources : », `orane.example` and `tyl.example` are visible under it
+
+#### Scenario: Two pages of the same site are told apart
+- **GIVEN** a sentence cited from two pages of `orane.example` and one of `tyl.example`
+- **WHEN** the fiche is opened
+- **THEN** « orane.example (1) », « orane.example (2) » and « tyl.example » are visible, and VoiceOver reads the second as « Source : orane.example, page 2 sur 2, ouvre le navigateur »
 
 #### Scenario: The web comes before the other fiches
 - **GIVEN** an item with a supplement and a link to another fiche

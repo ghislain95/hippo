@@ -1,8 +1,11 @@
 // A copy of an older schema version, for the migration tests (review design D13): a copy filled by
 // sync pages at the current version, then the schema of the later entries reversed. The only schema
-// SQL of the fixtures; it writes no data but the rows it moves back to their former table, so the
-// state stays the one the sync pages set (testing.md).
+// SQL of the fixtures; it writes no data but the rows it moves back to their former table and what the
+// index held of the items, so the state stays the one the sync pages set (testing.md).
 import type { CacheDb, CacheExecutor } from '@/features/offline/db/CacheDb';
+import { searchText } from '@/features/offline/searchText';
+
+import type { Item } from './builders';
 
 async function hasTable(tx: CacheExecutor, name: string): Promise<boolean> {
   const row = await tx.first<{ found: number }>(
@@ -12,8 +15,33 @@ async function hasTable(tx: CacheExecutor, name: string): Promise<boolean> {
   return row !== null;
 }
 
+/**
+ * Turns a copy of the current version back into a copy of version 12, as an app older than the web
+ * supplement left it: each item as the server answered it, its supplement included, and an index of
+ * its fiche alone.
+ */
+export async function asVersion12(db: CacheDb): Promise<void> {
+  await db.write(async (tx) => {
+    for (const items of ['items', 'next_items']) {
+      if (!(await hasTable(tx, items))) {
+        continue;
+      }
+      const rows = await tx.all<{ key: number; item: string }>(`SELECT key, item FROM ${items}`);
+      for (const { key, item } of rows) {
+        const { fiche } = JSON.parse(item) as Item;
+        await tx.run(`UPDATE ${items}_fts SET fiche = ? WHERE rowid = ?`, [
+          fiche ? searchText(fiche) : '',
+          key,
+        ]);
+      }
+    }
+    await tx.exec('PRAGMA user_version = 12');
+  });
+}
+
 /** Turns a copy of the current version back into a copy of version 11, its rows kept but the cards passed. */
 export async function asVersion11(db: CacheDb): Promise<void> {
+  await asVersion12(db);
   await db.write((tx) =>
     tx.exec(`
       DROP TABLE passed_cards;
