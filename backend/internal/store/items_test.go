@@ -148,6 +148,7 @@ func withClientID(in store.NewItem, clientID string) store.NewItem {
 }
 
 func TestCreateUser(t *testing.T) {
+	t.Parallel()
 	t.Run("creates distinct users", func(t *testing.T) {
 		st := storetest.Open(t)
 		first, second := newUser(t, st, "a"), newUser(t, st, "b")
@@ -158,6 +159,7 @@ func TestCreateUser(t *testing.T) {
 }
 
 func TestCaptureItem(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 
 	t.Run("a new item is created with a change_seq above the previous write", func(t *testing.T) {
@@ -520,6 +522,7 @@ func TestCaptureItem(t *testing.T) {
 }
 
 func TestSetPrivate(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 
 	t.Run("sets the flag, keeps the status and advances the sequence only on change", func(t *testing.T) {
@@ -550,6 +553,7 @@ func TestSetPrivate(t *testing.T) {
 }
 
 func TestMigrationCaptureIDs(t *testing.T) {
+	t.Parallel()
 	t.Run("a client_id captured before the migration is still a replay", func(t *testing.T) {
 		path := filepath.Join(t.TempDir(), "hippo.db")
 		userID, itemID := store.SeedVersion2ForTest(t, path, testClientID)

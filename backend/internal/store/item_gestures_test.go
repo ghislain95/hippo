@@ -10,6 +10,7 @@ import (
 // proven through the API (httpapi/item_gestures_test.go); here, what the store guarantees.
 
 func TestItemGestures(t *testing.T) {
+	t.Parallel()
 	t.Run("gives the defaults to a user who never changed it, and each user their own", func(t *testing.T) {
 		st, _, userID, otherID := readingStore(t)
 		read := func(id string) store.ItemGestures {

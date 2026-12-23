@@ -10,6 +10,7 @@ import (
 // TestTitleWithdrawn checks which items make a request be built again: any that may not leave, or that
 // is not the user's (RG-12, RG-90, analysis-prompt-13 design D2).
 func TestTitleWithdrawn(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	e := newResultsEnv(t)
 	owner, other := e.users[0], e.users[1]

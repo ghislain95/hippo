@@ -28,6 +28,7 @@ func migrationNamed(t *testing.T, name string) int64 {
 
 // TestMigrationShoppingList checks the migration of the shopping list (shopping-list design D1).
 func TestMigrationShoppingList(t *testing.T) {
+	t.Parallel()
 	version := migrationNamed(t, "shopping_list")
 
 	t.Run("adds two empty tables and changes no row", func(t *testing.T) {

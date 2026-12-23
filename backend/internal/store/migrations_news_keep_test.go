@@ -16,6 +16,7 @@ const newsKeepVersion = 23
 
 // TestMigrationNewsKeep checks the migration of the refusals of the AI (news-keep design D2).
 func TestMigrationNewsKeep(t *testing.T) {
+	t.Parallel()
 	// before is a database just before the migration: an edition of the first user with three
 	// articles, announced by a link-only source, by an ordinary one, and by an ordinary one that a
 	// link-only source of the other user announced too.
@@ -110,6 +111,7 @@ func TestMigrationNewsKeep(t *testing.T) {
 // TestLinkOnlyItemInDatabase follows « A link-only item never reaches the AI » of news-keeping: the
 // database itself holds the rule, on the pinned driver.
 func TestLinkOnlyItemInDatabase(t *testing.T) {
+	t.Parallel()
 	t.Run("A text of a link-only item is refused by the database", func(t *testing.T) {
 		st, path, userID, _ := openWithOwnerAndOther(t, newClock())
 		item := extracted(t, st, userID, link("https://le-cap.example.com/a"), store.Extraction{Mode: "fallback", LinkOnly: true})

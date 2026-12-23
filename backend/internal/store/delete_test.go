@@ -80,6 +80,7 @@ func (e *editEnv) aboutWithNote(t *testing.T, name string, note *string) string 
 // Requirement « An analysis keeps the question to search, for a link only » of
 // openspec/changes/analysis-prompt-13/specs/item-analysis (RG-34).
 func TestQuestionAndNote(t *testing.T) {
+	t.Parallel()
 	question := func(t *testing.T, e *editEnv, id string) bool {
 		t.Helper()
 		return storetest.WebQuestion(t, e.path, e.owner, id) != nil
@@ -121,6 +122,7 @@ func (e *editEnv) remove(t *testing.T, userID, itemID string) (store.DeletedItem
 // TestDeleteItem follows design D6 of edit-and-delete: the item becomes a tombstone without
 // content in one transaction, its dependant rows go, its asset rows are returned for the files.
 func TestDeleteItem(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 
 	t.Run("a live item becomes a tombstone without content", func(t *testing.T) {

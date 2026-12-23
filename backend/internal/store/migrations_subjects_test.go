@@ -90,6 +90,7 @@ func describedBy(categories map[int64]store.SyncCategory) map[string]string {
 // who have none » of openspec/changes/analysis-prompt-13/specs/classification, one subtest per
 // scenario, then checks the rest of the migration (design D7 and D8).
 func TestMigrationAnalysisSubjects(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 
 	t.Run("A starting sub-category without a description gets one", func(t *testing.T) {

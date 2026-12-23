@@ -12,6 +12,7 @@ import (
 // TestReadProgressAt: the date of the last reading write (change edit-and-delete, design D5) is
 // read by the detail and the list, nil until written.
 func TestReadProgressAt(t *testing.T) {
+	t.Parallel()
 	t.Run("the detail and the list read the date of the last reading write", func(t *testing.T) {
 		e := newListEnv(t)
 		ctx := context.Background()

@@ -25,6 +25,7 @@ func wantItemCost(t *testing.T, item store.Item, want int64) {
 }
 
 func TestItemCostOfALine(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 
 	for _, outcome := range []store.Outcome{
@@ -71,6 +72,7 @@ func TestItemCostOfALine(t *testing.T) {
 }
 
 func TestItemCostOfACall(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	callOf := func(itemID string, costUSD float64, at time.Time) store.NewAnalysisCall {
 		return store.NewAnalysisCall{

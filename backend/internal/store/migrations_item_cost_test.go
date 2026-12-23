@@ -25,6 +25,7 @@ func withoutNewColumns(lines []string) []string {
 
 // « The cost of an item starts with the update that brings it » (analysis-cost, RG-105).
 func TestMigrationItemCost(t *testing.T) {
+	t.Parallel()
 	t.Run("Past analyses give no figure", func(t *testing.T) {
 		path := filepath.Join(t.TempDir(), "hippo.db")
 		seed := storetest.SeedBeforeItemCost(t, path)

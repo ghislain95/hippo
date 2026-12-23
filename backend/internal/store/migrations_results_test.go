@@ -14,6 +14,7 @@ import (
 )
 
 func TestMigrationResults(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 
 	// migrated seeds a version-6 base and applies 00007 only, without the backfill of Open.
@@ -150,6 +151,7 @@ func TestMigrationResults(t *testing.T) {
 }
 
 func TestCategoryKeysBackfill(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 
 	t.Run("a version-6 base gets the 24 normalised names once", func(t *testing.T) {

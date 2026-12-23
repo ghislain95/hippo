@@ -60,6 +60,7 @@ func wantRefusal(t *testing.T, what string, err error, refusal string) {
 
 // TestMigrationNews checks 00015_news.sql (news-collect design D2).
 func TestMigrationNews(t *testing.T) {
+	t.Parallel()
 	const checkRefused, keyRefused = "CHECK constraint failed", "FOREIGN KEY constraint failed"
 
 	t.Run("creates two empty tables and changes no existing row", func(t *testing.T) {

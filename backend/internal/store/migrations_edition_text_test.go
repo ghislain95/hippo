@@ -49,6 +49,7 @@ const editionArticleRow = `INSERT INTO edition_articles (user_id, story_id, posi
 // TestMigrationEditionText checks the migration of the texts of the editions (news-writing design
 // D11).
 func TestMigrationEditionText(t *testing.T) {
+	t.Parallel()
 	const uniqueRefused, checkRefused, keyRefused = "UNIQUE constraint failed", "CHECK constraint failed", "FOREIGN KEY constraint failed"
 
 	t.Run("gives the stories three empty columns, creates two empty tables and changes no other row", func(t *testing.T) {

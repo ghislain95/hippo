@@ -44,6 +44,7 @@ func afterEveryTombstone() time.Time {
 // purged after 30 days » of specs/item-deletion: the tombstones older than the cutoff go for
 // good, unless a row still references them; the purge horizon rises with them.
 func TestPurgeTombstones(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 
 	t.Run("the subjects left on a tombstone go with it", func(t *testing.T) {
@@ -428,6 +429,7 @@ func categoryByID(t *testing.T, e *editEnv, id int64) store.Category {
 // TestAssetPaths follows design D9 of edit-and-delete: the paths of every user's assets, for
 // the start-up removal of orphan files.
 func TestAssetPaths(t *testing.T) {
+	t.Parallel()
 	t.Run("every user's asset paths, and none of a deleted item", func(t *testing.T) {
 		e := newEditEnv(t)
 		mine, theirs, gone := image(t, e.st, e.owner, nil), image(t, e.st, e.other, nil), image(t, e.st, e.owner, nil)

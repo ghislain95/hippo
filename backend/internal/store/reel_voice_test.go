@@ -28,6 +28,7 @@ func soundOf(itemID string, at time.Time, maxCost float64) store.NewTranscriptio
 }
 
 func TestReserveTranscription(t *testing.T) {
+	t.Parallel()
 	t.Run("records the highest cost, and writes nothing on the item", func(t *testing.T) {
 		e := newResultsEnv(t)
 		id := e.extractedLink(t, e.users[0])
@@ -119,6 +120,7 @@ func TestReserveTranscription(t *testing.T) {
 }
 
 func TestSettleTranscription(t *testing.T) {
+	t.Parallel()
 	reserved := func(t *testing.T, e *resultsEnv, itemID string) int64 {
 		t.Helper()
 		id, err := e.st.ReserveTranscription(t.Context(), e.users[0], soundOf(itemID, e.clock.Now(), 0.25), spendAt(e.clock.Now()))
@@ -241,6 +243,7 @@ func TestSettleTranscription(t *testing.T) {
 }
 
 func TestWriteVoiceOutcome(t *testing.T) {
+	t.Parallel()
 	e := newResultsEnv(t)
 	public, private, theirs := e.extractedLink(t, e.users[0]), e.extractedLink(t, e.users[0]), e.extractedLink(t, e.users[1])
 	if _, err := e.st.SetPrivate(t.Context(), e.users[0], private, true); err != nil {
@@ -272,6 +275,7 @@ func TestWriteVoiceOutcome(t *testing.T) {
 }
 
 func TestMigrationReelVoice(t *testing.T) {
+	t.Parallel()
 	path := filepath.Join(t.TempDir(), "hippo.db")
 	seed := storetest.SeedBeforeItemCost(t, path)
 	storetest.CreateAtVersion(t, path, 25)

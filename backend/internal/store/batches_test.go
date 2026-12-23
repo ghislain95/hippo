@@ -49,6 +49,7 @@ func batches(t *testing.T, st *store.Store, userID string) []store.Batch {
 }
 
 func TestSubmitBatch(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 
 	t.Run("moves the items to submitted with one change_seq each and a pending batch", func(t *testing.T) {
@@ -141,6 +142,7 @@ func TestSubmitBatch(t *testing.T) {
 }
 
 func TestMarkBatchSent(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 
 	t.Run("records the Anthropic id and puts the batch in progress", func(t *testing.T) {
@@ -199,6 +201,7 @@ func TestMarkBatchSent(t *testing.T) {
 }
 
 func TestFailBatch(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 
 	t.Run("puts the items back to extracted without batch nor attempt, and fails the batch", func(t *testing.T) {
@@ -267,6 +270,7 @@ func TestFailBatch(t *testing.T) {
 }
 
 func TestPendingBatches(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 
 	t.Run("lists the user's pending batches only, oldest first", func(t *testing.T) {
@@ -298,6 +302,7 @@ func TestPendingBatches(t *testing.T) {
 }
 
 func TestHasBatchWithoutCost(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	date := time.Date(2027, 2, 1, 1, 0, 0, 0, time.UTC)
 	cost := 1.0
@@ -335,6 +340,7 @@ func TestHasBatchWithoutCost(t *testing.T) {
 }
 
 func TestMonthSpend(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 
 	t.Run("sums the user's costs of batches created in the bounds", func(t *testing.T) {
@@ -433,6 +439,7 @@ func TestMonthSpend(t *testing.T) {
 }
 
 func TestRecordAnalysisCall(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 
 	t.Run("writes every column of the call for the user", func(t *testing.T) {
@@ -480,6 +487,7 @@ func TestRecordAnalysisCall(t *testing.T) {
 }
 
 func TestWaitingCount(t *testing.T) {
+	t.Parallel()
 	t.Run("counts the user's extracted public items only", func(t *testing.T) {
 		st, _, _, users, items := twoUsers(t)
 		ctx := context.Background()
@@ -494,6 +502,7 @@ func TestWaitingCount(t *testing.T) {
 }
 
 func TestDropPrivateFromBatch(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 
 	t.Run("leaves out the items made private and lowers the item count", func(t *testing.T) {

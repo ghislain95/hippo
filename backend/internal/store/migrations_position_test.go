@@ -15,6 +15,7 @@ import (
 // siblings » of openspec/changes/category-order/specs/category-management/spec.md on a database
 // migrated from version 17 to 00018_category_position.sql.
 func TestMigrationCategoryPosition(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 
 	t.Run("An existing database gives no position", func(t *testing.T) {

@@ -30,6 +30,7 @@ func snapshotSource(t *testing.T) (st *store.Store, path, userID string) {
 }
 
 func TestSnapshot(t *testing.T) {
+	t.Parallel()
 	t.Run("copies the committed rows only while a write is in progress", func(t *testing.T) {
 		st, path, userID := snapshotSource(t)
 		rollback := store.HoldCaptureForTest(t, st, userID, store.NewItem{
@@ -189,6 +190,7 @@ func readFiles(t *testing.T, paths ...string) map[string][]byte {
 }
 
 func TestSnapshotErrors(t *testing.T) {
+	t.Parallel()
 	t.Run("an error of the stamping names no file", func(t *testing.T) {
 		_, path, _ := snapshotSource(t)
 		dir := t.TempDir()

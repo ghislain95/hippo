@@ -123,14 +123,14 @@ jobs:
     needs: changes
     if: needs.changes.outputs.backend == 'true'
     runs-on: ubuntu-latest
-    # Lint and build in one job, the tests under -race in three others: a single job reached its
+    # Lint and build in one job, the tests under -race in four others: a single job reached its
     # 20 minutes on 2026-12-20. The parts are those of make test-backend, which together play every
-    # package; ci-ok fails when one of the four jobs does.
+    # package; ci-ok fails when one of the five jobs does.
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        part: [lint-build, httpapi, analysis, others]
+        part: [lint-build, httpapi, store, analysis, others]
     env:
       PART: ${{ matrix.part }}
     steps:

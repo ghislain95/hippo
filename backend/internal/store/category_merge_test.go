@@ -103,6 +103,7 @@ func (m mergeTree) destination(category int64) int64 {
 }
 
 func TestMergeCategory(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 
 	t.Run("the rows are written in order, each with its own change_seq, the tombstones last", func(t *testing.T) {

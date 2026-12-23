@@ -10,6 +10,7 @@ import (
 // SQLite silently ignores an unknown pragma: check that the DSN really configures every
 // connection (docs/dev/conventions-backend.md, "Stockage SQLite").
 func TestConnectionSettings(t *testing.T) {
+	t.Parallel()
 	dir := filepath.Join(t.TempDir(), "with ? # % in the path")
 	if err := os.MkdirAll(dir, 0o750); err != nil {
 		t.Fatalf("mkdir: %v", err)
